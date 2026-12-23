@@ -4,11 +4,13 @@ import { Refused, type Actor, type Item, type ItemType } from '@inflite/contract
 import { cursorOf, iso, readCursor, spaceFor, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
 import { isFolder, removeAll } from './folders.ts';
+import { alertsOf } from './own-alerts.ts';
 import { count, listOf } from './views/say.ts';
 import { quoted } from './words.ts';
+import { letGo, type Pay } from './pays.ts';
 import { putBack } from './bin.ts';
 import { unmade } from './views/versions.ts';
-import { Stale, canEdit, commit, contentOf, erase, findAll, journalled, mayRead, mayWrite, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
+import { Stale, byOf, canEdit, commit, contentOf, erase, findAll, journalled, mayRead, mayWrite, onlyAlerts, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
 
 type Core = Handlers<'core', Env>;
 type Kept = Entry & { undone: number | null };
@@ -17,11 +19,13 @@ type Shown = Awaited<ReturnType<Core['journal.list']>>['entries'][number];
 export const KEPT = 30 * 864e5;
 /** An entry about many things made at once, all of one type, that nothing else was told of: a statement's payments, or what was in a file.
  *  A statement's is in `after`. Any other is in `before`: 2.1.2 takes every `after` here for a statement, would find nothing to take back, and count the line as undone. */
-export interface Together { type: ItemType; /** the bills they settled, by the entry that says so */ bills?: Its[]; /** the account's balance it changed, likewise */ balance?: Its; /** what brought them, when it wasn't a statement: a file, or a move from the older InFlite */ source?: string; /** a file's: how many, and what it's called */ n?: number; from?: string }
+export interface Together { type: ItemType; /** the bills they settled, by the entry that says so */ bills?: Its[]; /** the account's balance it changed, likewise */ balance?: Its; /** what brought them, when it wasn't a statement: a file, or a move from the older InFlite */ source?: string; /** a file's: how many, and what it's called */ n?: number; from?: string; /** payments it put down as what settled a bill. With an item, the bill's own, that's all it did */ pays?: Pay[] }
 interface Its { id: string; title: string }
 const together = (e: Pick<Kept, 'after' | 'before'>) => e.after ?? e.before, many = (e: Kept) => e.did === 'said' && together(e) !== null;
-/** Why this can't be undone, or null when it can. `row` is the item as it is now. */
-function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean, now: number): string | null {
+/** Where what's found in someone's mail comes from: ours, and the older InFlite's. */
+const READ = new Set(['mail', 'gen1-day']);
+/** Why this can't be undone, or null when it can. `row` is the item as it is now, and `me` whoever would undo it. */
+function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean, now: number, me: string): string | null {
   if (!many(e) && (!e.item || e.did === 'said')) return 'There’s nothing to put back.';
   if (e.at < now - KEPT) return 'It was too long ago.';
   if (many(e)) return mine(e.space) ? null : 'You can’t change it where it is now.';
@@ -31,12 +35,14 @@ function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean
   if (!mine(row.space)) return 'You can’t change it where it is now.';
   if (e.before && !mine((JSON.parse(e.before) as Row).space)) return 'You can’t put it back where it was.';
   // (what a feed let go of isn’t ours to put back: it may well be here from its own address by now, and there’s nowhere to put it. The line says whether it was, as the row forgets once that’s disconnected. What was found in their mail is InFlite’s own reading, which can be wrong, and is nowhere else)
-  if (e.did === 'removed' && e.by === 'connector' && row.deleted !== null) { const was = JSON.parse(e.before!) as Row; if (was.readonly && was.source !== 'mail') return 'It came from somewhere that doesn’t take changes.'; }
+  if (e.did === 'removed' && e.by === 'connector' && row.deleted !== null) { const was = JSON.parse(e.before!) as Row; if (was.readonly && !READ.has(was.source)) return 'It came from somewhere that doesn’t take changes.'; }
   // (removed again after more was done to it: what was there the first time would lose that)
   if (e.did === 'removed') return row.deleted === null ? 'It’s been put back already.' : row.version === e.version || contentOf({ ...JSON.parse(e.before!) as Row, deleted: row.deleted }) === contentOf(row) ? null : 'It’s been put back and removed again since.';
   if (row.deleted !== null) return 'It’s been removed since.';
   // (a source repeating what it was told isn't a change)
   if (row.version !== e.version && !(e.after && contentOf(JSON.parse(e.after) as Row) === contentOf(row))) return 'It’s been changed since.';
+  // (a price alert is put back by whoever's it is, and only while it's as this left it)
+  if (row.type === 'money' && e.before && e.after) { const after = JSON.parse(e.after) as Row, own = (r: Row) => JSON.stringify(alertsOf(r).filter((a) => a.id === me)); if (onlyAlerts(JSON.parse(e.before) as Row, after)) { if (e.account !== me) return 'It’s someone else’s price alert.'; if (own(after) !== own(row)) return 'It’s been changed since.'; } }
   // (what a rule put here from mail is InFlite’s own doing, and can be taken out again: nothing at the source changes)
   if (row.readonly && !(e.did === 'made' && e.by === 'rule')) return 'It comes from somewhere that doesn’t take changes.';
   return null;
@@ -46,7 +52,7 @@ async function shown(db: D1Database, actor: Actor, all: Kept[], now: number): Pr
   const rows = await findAll(db, all.flatMap((e) => e.item ? [e.item] : []));
   const { results } = await db.prepare("SELECT space FROM members WHERE account = ?1 AND role IN ('owner', 'edit')").bind(actor.account).all<{ space: string }>(), edits = new Set([actor.account, ...results.map((r) => r.space)]);
   return all.map((e) => {
-    const why = e.undone ? null : stopped(e, e.item ? rows.get(e.item) : undefined, (s) => edits.has(s), now);
+    const why = e.undone ? null : stopped(e, e.item ? rows.get(e.item) : undefined, (s) => edits.has(s), now, actor.account);
     return { id: e.id, at: iso(e.at), by: e.by === 'you' && e.account !== actor.account ? 'member' : e.by, who: e.who, ...(e.why ? { why: e.why } : {}), say: e.say, ...(e.item ? { item: e.item } : {}), space: spaceFor(actor, e.space), ...(e.plan ? { plan: e.plan } : {}), undo: e.undone ? 'done' : why ? 'cannot' : 'can', ...(why ? { reason: why } : {}) } as Shown;
   });
 }
@@ -64,16 +70,28 @@ async function further(c: Ctx, from: string): Promise<void> {
 /** Takes back what was made together. Anything that's been changed or shared since was meant to stay. */
 async function takeBack(c: Ctx, e: Kept): Promise<{ entry: Shown; item: null; left: string[] }> {
   const db = c.env.DB, type = typeOf(e)!, me = c.actor.account; if (!mayWrite(c.actor, type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
-  const reason = stopped(e, undefined, (s) => s === me, +c.now); if (reason) throw new Refused('cannot', reason);
-  const { bills: paid = [], balance, source = 'statement', from } = JSON.parse(together(e)!) as Together, left: string[] = [];
-  const where = 'owner = ?1 AND space = ?1 AND type = ?2 AND source = ?4 AND created = ?3 AND version = 1', binds = [me, type, e.at, source];
+  const reason = stopped(e, undefined, (s) => s === me, +c.now, me); if (reason) throw new Refused('cannot', reason);
+  const { bills: paid = [], balance, source = 'statement', from, pays } = JSON.parse(together(e)!) as Together, left: string[] = [];
+  // (being put down for a bill, or let go again, is no change to a payment: it goes with the rest unless something else has been done to it)
+  const { results: marks } = await db.prepare("SELECT after, undone FROM journal WHERE space = ?1 AND at >= ?2 AND did = 'said' AND json_extract(after, '$.pays') IS NOT NULL").bind(me, e.at).all<Pick<Kept, 'after' | 'undone'>>(), at: Record<string, number> = {}; for (const m of marks) for (const t of (JSON.parse(m.after!) as Together).pays!) at[t.id] = (at[t.id] ?? 1) + (m.undone ? 2 : 1);
+  const where = 'owner = ?1 AND space = ?1 AND type = ?2 AND source = ?4 AND created = ?3 AND (version = 1 OR version = (SELECT m.value FROM json_each(?5) m WHERE m.key = items.id))', binds = [me, type, e.at, source, JSON.stringify(at)];
   const r = source === 'inflite' ? await intoBin(c, where, binds) : { ...await sweep(db, { where, binds, keep: false, now: +c.now }), note: '' };
   // (and what those payments settled is owed again, and the balance as it was, in the same tap: each by its own entry, as if it had been undone by itself)
-  const put = async ({ id, title }: Its) => { try { await undo(c, id); return 1; } catch (x) { if (!(x instanceof Refused) || x.code === 'broken') throw x; if (x.code !== 'already_done') left.push(title); return 0; } };
+  if (pays?.length) await letGo(c, pays); const put = async ({ id, title }: Its) => { try { await undo(c, id); return 1; } catch (x) { if (!(x instanceof Refused) || x.code === 'broken') throw x; if (x.code !== 'already_done') left.push(title); return 0; } };
   let bills = 0; for (const b of paid) bills += await put(b); const held = balance ? await put(balance) : 0; if (held) await further(c, balance!.id); const back = [...(held ? ['the balance'] : []), ...(bills ? [count(bills, 'bill')] : [])];
-  const names = left.map((t) => `“${t}”`), say = source !== 'statement' ? await stays(c, e, type, source, `Took back ${counted(type, r.count)}${from ? ` from “${from}”` : ''}${r.note}`, left) : `Took back ${count(r.count, 'payment')} read from a statement${back.length ? `, and put ${listOf(back)} back as ${held + bills === 1 ? 'it was' : 'they were'}` : ''}${left.length ? `. ${listOf(names)} ${left.length === 1 ? 'has been changed since, so it stays as it is' : 'have been changed since, so they stay as they are'}` : ''}`;
+  const names = left.map((t) => `“${t}”`), was = `${listOf(back)} back as ${held + bills === 1 ? 'it was' : 'they were'}`, say = source !== 'statement' ? await stays(c, e, type, source, `Took back ${counted(type, r.count)}${from ? ` from “${from}”` : ''}${r.note}`, left) : `${r.count || !back.length ? `Took back ${r.count ? count(r.count, 'payment') : 'what was'} read from a statement${back.length ? `, and put ${was}` : ''}` : `Put ${was} before a statement was read`}${left.length ? `. ${listOf(names)} ${left.length === 1 ? 'has been changed since, so it stays as it is' : 'have been changed since, so they stay as they are'}` : ''}`;
   await db.batch([db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now), ...journalled(db, [{ ...said(c, me, say, 'you', c.actor.name), undoes: e.id }])]);
   c.touch(me, 'items', r.seqs.get(me)); const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null, left };
+}
+/** Takes every mark of one yes off again: the payments stay, and are down for nothing. */
+async function takeOff(c: Ctx, e: Kept): Promise<{ entry: Shown; item: null; left: string[] }> {
+  const db = c.env.DB, edits = await canEdit(db, c.actor, e.space), reason = stopped(e, undefined, () => edits, +c.now, c.actor.account); if (!mayWrite(c.actor, 'money')) throw new Refused('not_allowed', 'That key isn’t allowed to do this.'); if (reason) throw new Refused('cannot', reason);
+  const done = db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now), { count: n, left } = await letGo(c, (JSON.parse(e.after!) as Together).pays ?? []);
+  // (they've gone, or been let go of, some other way: nothing's said to have been done)
+  if (!n && !left.length) { await done.run(); throw new Refused('already_done', 'Those payments aren’t down for that bill any more.'); }
+  const say = `Took ${count(n, 'earlier payment')} off a bill again${left.length ? `. ${listOf(left.map((t) => `“${t}”`))} ${left.length === 1 ? 'has been put down for something else since, so it stays as it is' : 'have been put down for something else since, so they stay as they are'}` : ''}`;
+  await db.batch([done, ...journalled(db, [{ ...said(c, e.space, say, byOf(c.actor), c.actor.name), item: e.item, undoes: e.id }])]);
+  const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null, left };
 }
 /** What came from the older InFlite goes in the Bin, as anything else that's removed: a file can be read again, and a move doesn't bring twice what's been removed here. */
 async function intoBin(c: Ctx, where: string, binds: unknown[]): Promise<{ count: number; seqs: Map<string, number>; note: string }> {
@@ -106,10 +124,10 @@ export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: 
   const db = c.env.DB, e = await db.prepare('SELECT * FROM journal WHERE id = ?1').bind(id).first<Kept>();
   if (!e || !(await visible(db, c.actor)).includes(e.space) || !readable(c.actor, e)) throw new Refused('not_found');
   if (e.undone) throw new Refused('already_done', 'That’s been undone already.');
-  if (many(e)) return takeBack(c, e);
+  if (many(e)) return e.item ? takeOff(c, e) : takeBack(c, e);
   const row = e.item ? (await findAll(db, [e.item])).get(e.item) : undefined, edits = new Map<string, boolean>(); if (row && !mayWrite(c.actor, row.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   for (const s of new Set([row?.space, e.before ? (JSON.parse(e.before) as Row).space : undefined])) if (s) edits.set(s, await canEdit(db, c.actor, s));
-  const reason = stopped(e, row, (s) => edits.get(s) ?? false, +c.now); if (reason) throw new Refused('cannot', reason);
+  const reason = stopped(e, row, (s) => edits.get(s) ?? false, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason);
   const before = e.before ? JSON.parse(e.before) as Row : null, now = row!;
   // (whoever has it now keeps it: whose it is may have passed on since)
   let done;

@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Cash, Answer } from '../src/screens/money/sums.ts';
-import { ageSaid, between, costAll, costOf, currenciesOf, dueNow, gainSaid, heldTotals, holdingsOf, monthSaid, monthsOf, outBy, owedAfter, paidPatch, settledUp, shared, sharesOf, sumsSaid, totals } from '../src/screens/money/sums.ts';
+import { ageSaid, besides, between, costAll, costOf, costSaid, currenciesOf, dueNow, gainSaid, heldTotals, holdingsOf, monthSaid, monthsOf, outBy, owedAfter, paidPatch, settledUp, shared, sharesOf, sumsSaid, totals } from '../src/screens/money/sums.ts';
 import { paidPatch as corePaid } from '../../services/core/src/views/day.ts';
 import { calledIn } from '../src/parts/words.ts';
 import { blank, draftOf, itemFrom, patchFrom, textOf, unitsFrom, wrongWith } from '../src/screens/money/forms.ts';
@@ -67,3 +67,11 @@ test('writing one down: what’s wrong, what it becomes, and only what changed i
   const p = cash('Bakery', -620, { kind: 'payment', payee: 'BAKERY LTD' }, { allDay: '2026-12-16' }); assert.deepEqual(patchFrom({ ...draftOf(p, Z), amount: '6.30' }, p, Z), { data: { amount: -630 } }, 'who the bank said it was to is left as it was');
 });
 test('a file from a bank is read in whatever it was written in', () => { const e = new TextEncoder(); assert.equal(textOf(e.encode('Café £3')), 'Café £3'); assert.equal(textOf(new Uint8Array([67, 97, 102, 0xe9, 32, 0xa3, 51])), 'Café £3'); assert.equal(textOf(new Uint8Array([0xff, 0xfe, 65, 0, 66, 0])), 'AB'); assert.equal(textOf(new Uint8Array(6_000_001)), null); });
+test('what a newer InFlite kept in Money is shown for what it is, and changing one here leaves the rest of it alone', () => {
+  const trades = [{ id: 'a', on: '2025-01-02', units: 12, price: 3 }], held = cash('Rockets', 0, { kind: 'holding', symbol: 'RKT', units: 12, each: 3, quoted: 'USD', trades }, { allDay: '2026-12-01' }), sold = cash('Mill', 0, { kind: 'holding', symbol: 'MIL', units: 0, trades }), watch = cash('Kettle', 0, { kind: 'watch', symbol: 'KTL' }), isa = cash('ISA', 400000, { kind: 'isa' }), m = answer({ kept: [held, sold, watch, isa] });
+  assert.deepEqual(holdingsOf(m).map((h) => [h.name, h.value]), [['Rockets', null]], 'one with a price of its own isn’t worth nothing'); assert.deepEqual(besides(m).map((i) => i.title), ['Mill', 'Kettle', 'ISA']); assert.equal(costSaid(held.data), '$3 each'); assert.equal(costSaid(watch.data), null);
+  // (how many there are comes from what was bought and sold, and a cost that’s written another way needn’t be written again)
+  const d = draftOf(held, Z); assert.equal(patchFrom(d, held, Z), null); assert.deepEqual(wrongWith(d, T, false, held), {}); assert.deepEqual(patchFrom({ ...d, name: 'Rocket Co', account: 'ISA' }, held, Z), { title: 'Rocket Co', data: { account: 'ISA' } }); assert.deepEqual(patchFrom({ ...d, cost: '36' }, held, Z), { data: { cost: 3600 } });
+  const jar = cash('Jar', 5000, { kind: 'account', interest: { rate: 4 }, held: 'isa' }, { allDay: '2026-12-01' }); assert.deepEqual(patchFrom({ ...draftOf(jar, Z), amount: '60' }, jar, Z), { data: { amount: 6000 } }, 'its interest isn’t sent, so it isn’t lost');
+  const bill = cash('Water', -6000, { split: ['maya', 'tom'], shares: [{ id: 'tom', parts: 2 }] }); assert.deepEqual(owedAfter(bill, 'maya', T).map((o) => [o.who, o.amount]), [['tom', 4000]]);
+});

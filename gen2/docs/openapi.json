@@ -21984,7 +21984,9 @@
            "payment",
            "income",
            "holding",
-           "account"
+           "account",
+           "watch",
+           "isa"
           ]
          },
          "amount": {
@@ -22078,6 +22080,199 @@
             "on"
            ]
           }
+         },
+         "shares": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "amount": {
+             "type": "integer",
+             "minimum": 0,
+             "maximum": 9007199254740991
+            },
+            "parts": {
+             "type": "number",
+             "exclusiveMinimum": 0,
+             "maximum": 1000
+            }
+           },
+           "required": [
+            "id"
+           ]
+          }
+         },
+         "pays": {
+          "type": "object",
+          "properties": {
+           "bill": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+           },
+           "on": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+           }
+          },
+          "required": [
+           "bill",
+           "on"
+          ]
+         },
+         "trades": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "maxLength": 40
+            },
+            "on": {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "units": {
+             "type": "number"
+            },
+            "price": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1000000000
+            },
+            "times": {
+             "type": "number",
+             "exclusiveMinimum": 0,
+             "maximum": 10000
+            }
+           },
+           "required": [
+            "id",
+            "on"
+           ]
+          }
+         },
+         "quoted": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3
+         },
+         "each": {
+          "type": "number",
+          "minimum": 0
+         },
+         "since": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+         },
+         "held": {
+          "type": "string",
+          "enum": [
+           "isa",
+           "sipp",
+           "gia"
+          ]
+         },
+         "order": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+         },
+         "alerts": {
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "pct": {
+             "type": "number",
+             "minimum": 0.5,
+             "maximum": 50
+            },
+            "above": {
+             "type": "number",
+             "exclusiveMinimum": 0
+            },
+            "below": {
+             "type": "number",
+             "exclusiveMinimum": 0
+            }
+           },
+           "required": [
+            "id"
+           ]
+          }
+         },
+         "interest": {
+          "type": "object",
+          "properties": {
+           "rate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+           },
+           "above": {
+            "type": "object",
+            "properties": {
+             "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+             },
+             "rate": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+             }
+            },
+            "required": [
+             "limit",
+             "rate"
+            ]
+           },
+           "paid": {
+            "type": "object",
+            "properties": {
+             "on": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+             },
+             "every": {
+              "type": "string",
+              "enum": [
+               "month",
+               "quarter",
+               "year",
+               "once"
+              ]
+             },
+             "end": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "on",
+             "every"
+            ]
+           }
+          },
+          "required": [
+           "rate"
+          ]
          }
         },
         "required": [
@@ -23494,7 +23689,9 @@
            "payment",
            "income",
            "holding",
-           "account"
+           "account",
+           "watch",
+           "isa"
           ]
          },
          "amount": {
@@ -23588,6 +23785,199 @@
             "on"
            ]
           }
+         },
+         "shares": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "amount": {
+             "type": "integer",
+             "minimum": 0,
+             "maximum": 9007199254740991
+            },
+            "parts": {
+             "type": "number",
+             "exclusiveMinimum": 0,
+             "maximum": 1000
+            }
+           },
+           "required": [
+            "id"
+           ]
+          }
+         },
+         "pays": {
+          "type": "object",
+          "properties": {
+           "bill": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+           },
+           "on": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+           }
+          },
+          "required": [
+           "bill",
+           "on"
+          ]
+         },
+         "trades": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "maxLength": 40
+            },
+            "on": {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "units": {
+             "type": "number"
+            },
+            "price": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1000000000
+            },
+            "times": {
+             "type": "number",
+             "exclusiveMinimum": 0,
+             "maximum": 10000
+            }
+           },
+           "required": [
+            "id",
+            "on"
+           ]
+          }
+         },
+         "quoted": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3
+         },
+         "each": {
+          "type": "number",
+          "minimum": 0
+         },
+         "since": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+         },
+         "held": {
+          "type": "string",
+          "enum": [
+           "isa",
+           "sipp",
+           "gia"
+          ]
+         },
+         "order": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+         },
+         "alerts": {
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "pct": {
+             "type": "number",
+             "minimum": 0.5,
+             "maximum": 50
+            },
+            "above": {
+             "type": "number",
+             "exclusiveMinimum": 0
+            },
+            "below": {
+             "type": "number",
+             "exclusiveMinimum": 0
+            }
+           },
+           "required": [
+            "id"
+           ]
+          }
+         },
+         "interest": {
+          "type": "object",
+          "properties": {
+           "rate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+           },
+           "above": {
+            "type": "object",
+            "properties": {
+             "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+             },
+             "rate": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+             }
+            },
+            "required": [
+             "limit",
+             "rate"
+            ]
+           },
+           "paid": {
+            "type": "object",
+            "properties": {
+             "on": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+             },
+             "every": {
+              "type": "string",
+              "enum": [
+               "month",
+               "quarter",
+               "year",
+               "once"
+              ]
+             },
+             "end": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "on",
+             "every"
+            ]
+           }
+          },
+          "required": [
+           "rate"
+          ]
          }
         },
         "required": [
@@ -25275,7 +25665,9 @@
            "payment",
            "income",
            "holding",
-           "account"
+           "account",
+           "watch",
+           "isa"
           ]
          },
          "amount": {
@@ -25369,6 +25761,199 @@
             "on"
            ]
           }
+         },
+         "shares": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "amount": {
+             "type": "integer",
+             "minimum": 0,
+             "maximum": 9007199254740991
+            },
+            "parts": {
+             "type": "number",
+             "exclusiveMinimum": 0,
+             "maximum": 1000
+            }
+           },
+           "required": [
+            "id"
+           ]
+          }
+         },
+         "pays": {
+          "type": "object",
+          "properties": {
+           "bill": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+           },
+           "on": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+           }
+          },
+          "required": [
+           "bill",
+           "on"
+          ]
+         },
+         "trades": {
+          "maxItems": 500,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "maxLength": 40
+            },
+            "on": {
+             "type": "string",
+             "format": "date",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "units": {
+             "type": "number"
+            },
+            "price": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1000000000
+            },
+            "times": {
+             "type": "number",
+             "exclusiveMinimum": 0,
+             "maximum": 10000
+            }
+           },
+           "required": [
+            "id",
+            "on"
+           ]
+          }
+         },
+         "quoted": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3
+         },
+         "each": {
+          "type": "number",
+          "minimum": 0
+         },
+         "since": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+         },
+         "held": {
+          "type": "string",
+          "enum": [
+           "isa",
+           "sipp",
+           "gia"
+          ]
+         },
+         "order": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+         },
+         "alerts": {
+          "maxItems": 1000,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "id": {
+             "type": "string",
+             "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+            },
+            "pct": {
+             "type": "number",
+             "minimum": 0.5,
+             "maximum": 50
+            },
+            "above": {
+             "type": "number",
+             "exclusiveMinimum": 0
+            },
+            "below": {
+             "type": "number",
+             "exclusiveMinimum": 0
+            }
+           },
+           "required": [
+            "id"
+           ]
+          }
+         },
+         "interest": {
+          "type": "object",
+          "properties": {
+           "rate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+           },
+           "above": {
+            "type": "object",
+            "properties": {
+             "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+             },
+             "rate": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+             }
+            },
+            "required": [
+             "limit",
+             "rate"
+            ]
+           },
+           "paid": {
+            "type": "object",
+            "properties": {
+             "on": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+             },
+             "every": {
+              "type": "string",
+              "enum": [
+               "month",
+               "quarter",
+               "year",
+               "once"
+              ]
+             },
+             "end": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "on",
+             "every"
+            ]
+           }
+          },
+          "required": [
+           "rate"
+          ]
          }
         },
         "required": [

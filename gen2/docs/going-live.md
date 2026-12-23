@@ -118,6 +118,8 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 | --- | --- |
 | 2.1.1 | Anyone’s notes, calendar, people or reminders live here. It lifts once everyone has gone back, in Settings, From the older InFlite |
 | 2.1.1 | From 2.1.2 on, for good: files can share what’s stored |
+| 2.2.1 | Chats live here. It lifts once they’ve gone back to the older Chat |
+| 2.2.1 | Money has anything in it that came with 2.3: buys, sales, interest, price alerts, uneven shares, or something that’s followed. 2.2.1 shows them, and keeps them as they are |
 
 - **What can’t be checked counts.** If Cloudflare doesn’t answer the question, try again before anything else.
 - **When a release fails and can’t go back,** what was sent stays and the rest is as it was. It says which. Put right what stopped it, and release again: nothing in between is lost.

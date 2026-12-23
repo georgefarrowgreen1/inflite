@@ -9,9 +9,11 @@ import { fits, removeAll } from './folders.ts';
 import { crossed, partsHere, sealedAway } from './homes.ts';
 import { safeHtml } from './html.ts';
 import { forgotten, readInside, wordsInside } from './inside.ts';
+import { alertsOf, keepAlerts, onlyOwn } from './own-alerts.ts';
 import { canEdit, mayRead, mayWrite, visible } from './spaces.ts';
 import { swapped, taken } from './stored.ts';
-import { dayAt, nextDay, timeAt, instantOn, zoneOr } from './views/when.ts';
+import { tidied } from './views/pool.ts';
+import { addDays, dayAt, nextDay, timeAt, instantOn, zoneOr } from './views/when.ts';
 import { quoted, sayChanged, sayMade, sayRemoved, wordsOf } from './words.ts';
 export { brief, whenOf } from './words.ts';
 export { visible, canEdit, mayRead, mayWrite, typesFor } from './spaces.ts';
@@ -38,7 +40,7 @@ export function toItem(r: Row, actor: Actor): Item {
   return {
     id: r.id, type: r.type, title: r.title, space: spaceFor(actor, r.space), owner: r.owner, source: r.source, ...(r.ref === null ? {} : { ref: r.ref }), sealed: !!r.sealed, ...(r.readonly ? { readonly: true } : {}),
     ...(r.starts === null ? {} : { starts: iso(r.starts) }), ...(r.ends === null ? {} : { ends: iso(r.ends) }), ...(r.all_day === null ? {} : { allDay: r.all_day }), ...(r.all_day_until === null ? {} : { allDayUntil: r.all_day_until }),
-    links: linksOf(r), data: dataOf(r), ...(because ? { because } : {}), version: r.version, created: iso(r.created), updated: iso(r.updated), ...(r.deleted === null ? {} : { deleted: isoOr(r.deleted) }),
+    links: linksOf(r), data: r.type === 'money' ? onlyOwn(dataOf(r), actor.account) : dataOf(r), ...(because ? { because } : {}), version: r.version, created: iso(r.created), updated: iso(r.updated), ...(r.deleted === null ? {} : { deleted: isoOr(r.deleted) }),
   } as Item;
 }
 const ITEM_GONE = 'That isn’t here any more.';
@@ -79,13 +81,28 @@ export function settled(r: Row): Row {
     const e = d as ItemData['event']; if (n.starts === null && n.all_day === null && !e.poll) throw new Refused('bad_request', 'An event needs a day or a time.', { field: 'starts' });
     if (e.zone && zoneOr(e.zone) !== e.zone) throw new Refused('bad_request', 'That time zone isn’t known here.', { field: 'data.zone' });
   }
+  // (a sum that isn't a number would be kept as nothing, and no change to it taken again)
+  if (r.type === 'money') { const t = tidied(d); if (![t.units ?? 0, t.each ?? 0].every(Number.isFinite)) throw new Refused('bad_request', 'Those buys and sales come to more than InFlite can count. Check how many there were.', { field: 'data.trades' }); Object.assign(d, t); }
   n.data = JSON.stringify(d); if (bytes(n.data) > BIGGEST) throw new Refused('too_big', 'That’s too long to keep in one piece.');
   n.links = JSON.stringify([...new Set(linksOf(r))].filter((x) => x !== r.id));
   return n;
 }
-/** The content two versions share or don't: everything a person would see as the thing itself. */
-export const contentOf = (r: Row) => JSON.stringify([r.type, r.title, r.space, r.sealed, r.starts, r.ends, r.all_day, r.all_day_until, sorted(JSON.parse(r.links)), sorted(JSON.parse(r.data)), r.deleted === null]);
+/** The content two versions share or don't: everything a person would see as the thing itself. (Someone's own price alert is beside it, and not part of it.) */
+export const contentOf = (r: Row) => JSON.stringify([r.type, r.title, r.space, r.sealed, r.starts, r.ends, r.all_day, r.all_day_until, sorted(JSON.parse(r.links)), sorted(r.type === 'money' ? onlyOwn(dataOf(r), '') : JSON.parse(r.data)), r.deleted === null]);
+export const sameAlerts = (a: Row, b: Row) => JSON.stringify(sorted(alertsOf(a))) === JSON.stringify(sorted(alertsOf(b)));
+/** Whether all that's different is an alert, which is told as that and no more: nothing of its figure, or whose it is. */
+export const onlyAlerts = (was: Row, now: Row) => contentOf(was) === contentOf(now) && !sameAlerts(was, now);
+export const ALERT_SAID = 'Changed a price alert';
 export function sorted(v: unknown): unknown { return Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, sorted(x)])) : v; }
+
+/** What a person or an app writes of what they hold has to be able to be so. (What's here already, or comes from where it's kept, is left as it is.) */
+export function sensible(c: Ctx, was: Row | null, now: Row): Row {
+  if (now.type !== 'money') return now; const d = dataOf<'money'>(now), b = was?.type === 'money' ? dataOf<'money'>(was) : null;
+  if (d.units !== undefined && d.units < 0 && d.units !== b?.units) throw new Refused('bad_request', 'There can’t be fewer than none.', { field: 'data.units' });
+  // (a day's grace: it's tomorrow already somewhere)
+  const last = addDays(dayAt('Europe/London', +c.now), 1), had = new Set((b?.trades ?? []).map((t) => `${t.id} ${t.on}`)), ahead = d.since && d.since > last && d.since !== b?.since ? 'since' : d.trades?.some((t) => t.on > last && !had.has(`${t.id} ${t.on}`)) ? 'trades' : null;
+  if (ahead) throw new Refused('bad_request', 'That day hasn’t come yet.', { field: `data.${ahead}` }); return now;
+}
 
 /* ---- writing ---- */
 export interface Entry { id: string; at: number; account: string; space: string; item: string | null; by: By; who: string; why: string | null; say: string; did: 'made' | 'changed' | 'removed' | 'said'; before: string | null; after: string | null; version: number | null; plan: string | null; undoes: string | null }
@@ -172,15 +189,18 @@ export function gen1For(r: Pick<Row, 'type' | 'space' | 'sealed' | 'data' | 'sta
   if (r.type === 'person') return 'gen1-people';
   if (r.type === 'task') { const p = d.repeat as ItemData['task']['repeat']; return !p || ((p.interval ?? 1) === 1 && (p.on?.length ?? 0) < 2 && !p.until && !p.count && !!d.due) ? 'gen1-reminders' : null; }
   // (a balance in pounds, or shares of something with a symbol to price it by: the rest it couldn't value)
-  if (r.type === 'money') return (d.kind === 'holding' && !!d.symbol && !!d.units) || (d.kind === 'account' && d.currency === 'GBP' && (d.amount as number) >= 0) ? 'gen1-markets' : null;
+  if (r.type === 'money') return (d.kind === 'holding' && !!d.symbol && (!!d.units || !!(d.trades as unknown[] | undefined)?.length)) || (d.kind === 'account' && d.currency === 'GBP' && (d.amount as number) >= 0) ? 'gen1-markets' : null;
   return null;
 }
+/** A holding of something with a price, with none left: one that's there already goes on there as followed. Only a new one has no place there. */
+const noneLeft = (r: Row) => { if (r.type !== 'money') return false; const d = dataOf<'money'>(r); return d.kind === 'holding' && !!d.symbol; };
 /** Kept here only: a source that doesn't know of these isn't told, and what it says doesn't clear them. */
-export const OURS: Record<ItemType, string[]> = { person: ['account', 'birthday', 'same'], event: ['leave', 'poll', 'people', 'alerts', 'series', 'except'], task: ['list', 'from', 'alert'], place: ['home', 'saved'], document: ['folder', 'expires'], message: [], activity: ['route', 'indoor'], money: ['paid', 'from', 'category', 'split', 'owed'], trip: ['packing'] };
+export const OURS: Record<ItemType, string[]> = { person: ['account', 'birthday', 'same'], event: ['leave', 'poll', 'people', 'alerts', 'series', 'except'], task: ['list', 'from', 'alert'], place: ['home', 'saved'], document: ['folder', 'expires'], message: [], activity: ['route', 'indoor'], money: ['paid', 'from', 'category', 'split', 'owed', 'order', 'shares', 'pays'], trip: ['packing'] };
 const STORED = ['file', 'mime', 'size'];
 const without = (json: string, keys: string[]) => JSON.stringify(sorted(Object.fromEntries(Object.entries(JSON.parse(json) as object).filter(([k]) => !keys.includes(k)))));
-/** Whether anything the source would recognise has changed. */
-export const matters = (was: Row, now: Row) => JSON.stringify([was.title, was.starts, was.ends, was.all_day, was.all_day_until, was.deleted, without(was.data, OURS[was.type])]) !== JSON.stringify([now.title, now.starts, now.ends, now.all_day, now.all_day_until, now.deleted, without(now.data, OURS[now.type])]);
+const theirs = (r: Row) => without(r.type === 'money' ? JSON.stringify(onlyOwn(dataOf(r), r.owner)) : r.data, OURS[r.type]);
+/** Whether anything the source would recognise has changed. (It's its owner's there, and knows of nobody else's alerts.) */
+export const matters = (was: Row, now: Row) => JSON.stringify([was.title, was.starts, was.ends, was.all_day, was.all_day_until, was.deleted, theirs(was)]) !== JSON.stringify([now.title, now.starts, now.ends, now.all_day, now.all_day_until, now.deleted, theirs(now)]);
 /** It's only InFlite's from now on. */
 export const detachQuietly = (r: Row) => { Object.assign(r, { source: 'inflite', ref: null, mark: null, chip: null, readonly: 0 }); };
 /** Takes an item away from its source, which is to lose its copy: an empty row keeps the old ref, so it can't come back as a new item. */
@@ -222,7 +242,7 @@ function yours(c: Ctx, was: Row | null, now: Row, why: Why): void {
 
 type Sent = Parameters<typeof JSON.stringify>[0] & SendItem;
 /** The row a new item would be, checked as it will be when it's made. */
-export const laid = (c: Ctx, input: SendItem, id: string, space: string): Row => settled({ ...blank(id, input.type, c), title: input.title, space, starts: input.starts ? ms(input.starts) : null, ends: input.ends ? ms(input.ends) : null, all_day: input.allDay ?? null, all_day_until: input.allDayUntil ?? null, links: JSON.stringify(input.links ?? []), data: JSON.stringify(input.data) });
+export const laid = (c: Ctx, input: SendItem, id: string, space: string): Row => sensible(c, null, settled({ ...blank(id, input.type, c), title: input.title, space, starts: input.starts ? ms(input.starts) : null, ends: input.ends ? ms(input.ends) : null, all_day: input.allDay ?? null, all_day_until: input.allDayUntil ?? null, links: JSON.stringify(input.links ?? []), data: JSON.stringify(input.data) }));
 async function drafted(c: Ctx, input: Sent, x: Extra, here: Set<string>, edits: Map<string, boolean>): Promise<Row> {
   if (!mayWrite(c.actor, input.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   const id = input.id ?? newId(prefixOf(input.type)), space = spaceOf(c.actor, input.space ?? 'me'), given = { ...(input.data as Record<string, unknown>) };
@@ -234,6 +254,7 @@ async function drafted(c: Ctx, input: Sent, x: Extra, here: Set<string>, edits: 
   // (made and ticked before it was ever sent: it comes round again just the same)
   if (input.type === 'task') rolled(given as ItemData['task'], c);
   const r = laid(c, { ...input, links: [...(input.links ?? []), ...(x.links ?? [])].slice(0, 200), data: given } as Sent, id, space);
+  await keepAlerts(c.env.DB, c.actor.account, null, r);
   const part = c.actor.gen1 ? gen1For(r) : null; yours(c, null, r, x); r.source = x.source ?? (part && !here.has(part) ? part : 'inflite'); r.ref = x.ref ?? null; r.chip = x.chip ?? null;
   return r;
 }
@@ -287,6 +308,8 @@ export function patched(r: Row, p: Omit<ItemPatch, 'version'>, c: Ctx): Row {
     const d = { ...dataOf(r) as Record<string, unknown> }; for (const [k, v] of Object.entries(p.data)) if (v === null) delete d[k]; else d[k] = v;
     if (r.type === 'event' && p.data.poll) d.poll = votesOnly(p.data.poll as Poll, dataOf<'event'>(r).poll);
     if (r.type === 'document' && p.data.sealed) { if (p.data.body == null) delete d.body; if (p.data.checks == null) delete d.checks; }
+    // (the last buy or sale taken off leaves none, unless they say how many there are: that number was only ever what the list came to)
+    if (r.type === 'money' && p.data.trades !== undefined && !(d.trades as unknown[] | undefined)?.length && dataOf<'money'>(r).trades?.length) { if (p.data.units === undefined) d.units = 0; if (p.data.each === undefined) delete d.each; }
     n.data = JSON.stringify(d);
   }
   // (when to set off moves with it)
@@ -299,9 +322,9 @@ export async function change(c: Ctx, id: string, patch: ItemPatch, because: Why 
   if (was.type === 'document' && STORED.some((k) => patch.data && k in patch.data)) throw new Refused('cannot', 'Add a file by uploading it.', { field: 'data.file' });
   let next = patched(was, patch, c), again = false;
   if (was.type === 'task' && patch.data?.done && !dataOf<'task'>(was).done) { const d = dataOf<'task'>(next); again = rolled(d, c); if (again) next = { ...next, data: JSON.stringify(d) }; }
-  const now = settled(next);
+  const now = sensible(c, was, settled(next));
   if (now.space !== was.space && !await canEdit(c.env.DB, c.actor, now.space)) throw new Refused('not_allowed', 'You can’t add things to that space.');
-  if (contentOf(now) === contentOf(was)) return { item: toItem(was, c.actor), row: was, journal: await lastEntry(c.env.DB, id) ?? newId('jrn') };
+  await keepAlerts(c.env.DB, c.actor.account, was, now); if (contentOf(now) === contentOf(was) && sameAlerts(now, was)) return { item: toItem(was, c.actor), row: was, journal: newId('jrn') }; // (an id of its own: the last one's would take back something else)
   return write(c, was, now, because, again ? `Finished “${was.title}”, which comes round again` : undefined);
 }
 /** Something goes only where its owner is, so that it's never in a place they can't see: to anywhere else, a copy goes instead. */
@@ -312,10 +335,12 @@ async function staysWith(c: Ctx, was: Row, now: Row, back: boolean): Promise<voi
 }
 /** The end of every change to one item: what it's called, what its source is told, and what sealing takes away. */
 export async function write(c: Ctx, was: Row, now: Row, because: Why = {}, say?: string, undoes: string | null = null): Promise<Done> {
+  // (undoing something from before an alert was last changed leaves the alert)
+  const aside = contentOf(now) === contentOf(was); await keepAlerts(c.env.DB, undoes !== null && !aside && now.version + 1 !== was.version ? null : c.actor.account, was, now);
   yours(c, was, now, because); const push = !HERE.has(was.source) && matters(was, now); if (push && was.readonly) throw new Refused('cannot', READONLY);
   if (now.space !== was.space) await staysWith(c, was, now, undoes !== null);
   Object.assign(now, { version: was.version + 1, updated: +c.now }); const writes: Write[] = [], also: D1PreparedStatement[] = []; let still = '';
-  let other = false; const sealing = !!now.sealed && !was.sealed, away = push && was.source.startsWith('gen1-') && was.source === gen1For({ ...was, sealed: 0, space: was.owner }) && gen1For({ ...now, space: now.owner }) === null;
+  let other = false; const sealing = !!now.sealed && !was.sealed, away = push && was.source.startsWith('gen1-') && was.source === gen1For({ ...was, sealed: 0, space: was.owner }) && gen1For({ ...now, space: now.owner }) === null && !noneLeft(now);
   if (sealing && !HERE.has(was.source) && !was.source.startsWith('gen1-')) throw new Refused('cannot', 'This lives in another service, which can read it. Copy it into a new note to seal it.');
   // (sealed again with a newer account key, what the older one opens goes, as when it was first sealed. And it never goes back to an older one)
   const newer = was.sealed && now.sealed ? keyOf(now) - keyOf(was) : 0; if (newer < 0 && keyOf(now)) throw new Refused('cannot', 'That was sealed with a key you’ve replaced. Open InFlite again on the device that has it.', { field: 'data.sealed' });
@@ -324,6 +349,8 @@ export async function write(c: Ctx, was: Row, now: Row, because: Why = {}, say?:
   if (was.type === 'document') { const a = dataOf<'document'>(was), b = dataOf<'document'>(now); if (b.file && b.file !== a.file) { also.push(...await swapped(c, was, now), ...forgotten(c.env.DB, now)); other = true; } if (b.kind === 'folder' && b.folder && b.folder !== a.folder) also.push(...await fits(c, was, now)); }
   const names = now.space === was.space ? null : { from: await spaceName(c, was.space), to: await spaceName(c, now.space) };
   const entry = explain(c, 'changed', was, now, '', because, undoes); entry.say = because.say ?? say ?? sayChanged(toItem(was, c.actor), toItem(now, c.actor), c.actor.zone, names); entry.say += still;
+  // (and it's no reason the thing is as it is: what was says so still)
+  if (onlyAlerts(was, now)) { const b = was.because && JSON.parse(was.because) as Told; Object.assign(entry, { why: null }, undoes === null ? { say: ALERT_SAID } : {}); now.because = b ? JSON.stringify({ ...b, v: b.v === was.version ? now.version : b.v }) : null; }
   if (sealing || newer > 0) { Object.assign(entry, { before: null, why: null }, newer > 0 ? { say: 'Sealed a note with your new key' } : {}); also.push(...forget(c.env.DB, now)); }
   writes.unshift({ was, now, entry, push: push && !away });
   await put(c, writes, also); if (other) c.later(readInside(c.env, now)); return { item: toItem(now, c.actor), row: now, journal: entry.id };
