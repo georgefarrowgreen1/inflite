@@ -24,8 +24,19 @@ async function sent(env: Env, d: Deps, actor: Parameters<typeof gen1Fetch>[1], t
   const made = b?.record ?? b?.action; if (status === 200 && made) return { state: (made.updatedAt ?? from) < from - BEFORE ? 'had' : 'sent' };
   // (one it broke on may be the only one it breaks on. Signed out, told to wait, or an outage page: that's about all of them)
   if (status === 500) return { state: 'later' }; if (typeof b?.error !== 'string' || !b.error || status < 400 || status > 499 || [401, 403, 408, 425, 429].includes(status)) return { state: 'later', over: true };
+  if (status === 409 && t.as === 'record') { const same = await already(env, actor, t); if (same !== false) return same ? { state: 'had' } : { state: 'later' }; }
   return { state: status === 409 ? 'clash' : 'refused', say: b.error.slice(0, 300) };
 }
+/** Whether what's there says the very same: it may have come from here already under another name, when someone goes back to the first InFlite, whose page sends its own, and
+ *  comes here again. Null when it doesn't say. */
+async function already(env: Env, actor: Parameters<typeof gen1Fetch>[1], t: Extract<LeftThing, { as: 'record' }>): Promise<boolean | null> {
+  try {
+    const r = await gen1Fetch(env, actor, 'account', `${AT}organise/record?${new URLSearchParams({ kind: t.kind, id: t.id })}`); if (r.status === 404) return t.deleted; if (!r.ok) return r.status > 499 || [401, 403, 408, 425, 429].includes(r.status) ? null : false;
+    const { id: _i, kind: _k, version: _v, deleted: _d, createdAt: _c, updatedAt: _u, linkedLabels: _l, ...has } = (await r.json() as { record: Record<string, unknown> }).record; return !t.deleted && plain(has) === plain(t.value);
+  } catch { return null; }
+}
+/** The same however it's written: its fields in any order, no space round its words, and nothing for what's empty. */
+const plain = (v: unknown): string => JSON.stringify(v, (_, x: unknown) => typeof x === 'string' ? x.trim() || undefined : Array.isArray(x) ? x.length ? x : undefined : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x ?? undefined) ?? '';
 /** Where what was sent is read from, so that it comes here too. */
 const readFrom = (t: LeftThing) => `sync:gen1-${t.as === 'record' ? t.kind : 'reminders'}` as const;
 

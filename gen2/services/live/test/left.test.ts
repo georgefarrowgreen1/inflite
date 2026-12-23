@@ -8,12 +8,12 @@ const env = { ORIGIN: 'https://2.inflite.ai', ORIGINS: 'https://2.inflite.ai, ht
 type Record = Extract<LeftThing, { as: 'record' }>; type Act = Extract<LeftThing, { as: 'action' }>;
 const note = (n: number, more: Partial<Record> = {}): Record => ({ as: 'record', key: hex(n + 1000), kind: 'notes', id: hex(n), version: 0, value: { title: `Note ${n}`, text: '', checklist: [], links: [] }, deleted: false, ...more });
 const act = (n: number, more: Partial<Act> = {}): Act => ({ as: 'action', key: hex(n + 1000), make: true, action: null, version: null, body: { title: 'Bins', notes: '', dueAt: null, notify: false }, ...more });
-interface Asked { path: string; method: string; body: { [k: string]: unknown }; text: string; cookie: string; owner: string }
+interface Asked { path: string; query: URLSearchParams; method: string; body: { [k: string]: unknown }; text: string; cookie: string; owner: string }
 /** The first InFlite: `answer` says what comes back, and otherwise it takes whatever it's given, as of now. */
 async function stage(answer: (a: Asked, n: number) => Response | object | undefined = () => undefined) {
   const w = await world(), asked: Asked[] = [], as = (a: Actor, id: string): Actor => ({ ...a, gen1: { id, cookie: `c-${id}` } }), ada = w.actors.acc_ada = as(w.ada, 'u-ada'), tom = w.actors.acc_tom = as(w.tom, 'u-tom');
   w.env.GEN1 = { async fetch(url, init) {
-    const h = new Headers(init!.headers), a: Asked = { path: new URL(String(url)).pathname, method: init!.method!, text: String(init!.body), body: JSON.parse(String(init!.body)), cookie: h.get('cookie')!, owner: h.get('x-inflite-owner')! }; asked.push(a);
+    const h = new Headers(init!.headers), at = new URL(String(url)), a: Asked = { path: at.pathname, query: at.searchParams, method: init!.method ?? 'GET', text: String(init!.body ?? ''), body: JSON.parse(String(init!.body ?? '{}')), cookie: h.get('cookie')!, owner: h.get('x-inflite-owner')! }; asked.push(a);
     const r = answer(a, asked.length) ?? { [a.path.endsWith('record') ? 'record' : 'action']: { id: a.body.id, version: 1, updatedAt: w.deps.now() } }; return r instanceof Response ? r : Response.json(r);
   } };
   const said = async (things: LeftThing[], who = ada) => (await w.t.ok(who, 'left.send', { body: { things } })).done, send = async (things: LeftThing[], who = ada) => (await said(things, who)).map((d) => d.state);
@@ -44,9 +44,17 @@ test('the same thing twice is had', async () => {
 });
 test('one bad among 25 doesn’t stop the rest, a clash is a clash, and each says why in its own words', async () => {
   const s = await stage((a) => a.body.id === hex(5) ? no(400, 'Check the note.') : a.body.id === hex(7) ? no(409, 'This item changed on another device. Review it before saving.') : a.body.id === hex(9) ? no(410, 'This item was deleted. Save your work as a new copy.') : a.body.id === hex(11) ? no(404, `${'That linked item is no longer available. '.repeat(20)}`) : undefined);
-  const done = await s.said(Array.from({ length: 25 }, (_, i) => note(i))); assert.equal(s.asked.length, 25);
+  const done = await s.said(Array.from({ length: 25 }, (_, i) => note(i))); assert.equal(s.asked.filter((a) => a.method === 'PUT').length, 25);
   assert.deepEqual(done.filter((d) => d.state !== 'sent').map((d) => [d.key, d.state, d.say?.slice(0, 40)]), [[hex(1005), 'refused', 'Check the note.'], [hex(1007), 'clash', 'This item changed on another device. Rev'], [hex(1009), 'refused', 'This item was deleted. Save your work as'], [hex(1011), 'refused', 'That linked item is no longer available.']]);
   assert.equal(done[11]!.say!.length, 300);
+});
+test('changed there to the very same words, it’s had: only what’s different is a clash', async () => {
+  const value = { title: 'Shed ', text: 'Paint', checklist: [{ id: hex(50), text: 'Brush', done: false }], links: [{ app: 'people', id: hex(1) }] }, there: { [id: string]: object | Response } = {
+    [hex(1)]: { record: { id: hex(1), kind: 'notes', version: 2, links: [{ id: hex(1), app: 'people' }], checklist: [{ done: false, id: hex(50), text: 'Brush' }], text: 'Paint', title: 'Shed', linkedLabels: [] } }, [hex(2)]: { record: { ...value, title: 'Shed', text: 'Paint, two coats' } }, [hex(3)]: { record: { title: 'Shed' } },
+    [hex(4)]: no(404, 'This item is no longer available.'), [hex(5)]: no(404, 'This item is no longer available.'), [hex(6)]: { record: { ...value, title: 'Shed' } }, [hex(7)]: new Response('<h1>Back soon</h1>', { status: 503 }) };
+  const s = await stage((a) => a.method === 'GET' ? there[a.query.get('id')!] : no(409, 'This item changed on another device. Review it before saving.'));
+  const done = await s.said([1, 2, 3, 4].map((n) => note(n, { value })).concat([5, 6].map((n) => note(n, { value, deleted: true, version: 1 })), note(7, { value }))); assert.deepEqual(done.map((d) => d.state), ['had', 'clash', 'clash', 'clash', 'had', 'clash', 'later']); assert.ok(done.every((d) => !!d.say === (d.state === 'clash')));
+  const read = s.asked.filter((a) => a.method === 'GET'); assert.equal(read.length, 7); assert.ok(read.every((a) => a.path === '/api/account/today/organise/record' && a.query.get('kind') === 'notes' && a.owner === 'u-ada'));
 });
 test('busy, signed out, switched off or an outage page is later, never refused, and nothing more is asked of it', async () => {
   const html = (status: number) => new Response('<h1>Back soon</h1>', { status, headers: { 'content-type': 'text/html' } });
@@ -107,15 +115,17 @@ test('a service is told to send them back to the address they’re using, and is
 /* ---- its own code, where it's beside this ---- */
 const beside = new URL('../../../../../georgefarrowgreen/', import.meta.url), skip = existsSync(new URL('functions/_organise400.js', beside)) ? false : 'the first generation isn’t beside this';
 test('the first InFlite’s own code takes each once, knows one it has had, and says what it won’t have', { skip }, async () => {
-  type Does = (env: unknown, owner: string, input: unknown) => Promise<object>; const { saveRecord } = await import(new URL('functions/_organise400.js', beside).href) as { saveRecord: Does }, { createAction, updateAction } = await import(new URL('functions/_system350.js', beside).href) as { createAction: Does; updateAction: Does };
+  type Does = (env: unknown, owner: string, input: unknown) => Promise<object>; const { saveRecord, getRecord } = await import(new URL('functions/_organise400.js', beside).href) as { saveRecord: Does; getRecord: Does }, { createAction, updateAction } = await import(new URL('functions/_system350.js', beside).href) as { createAction: Does; updateAction: Does };
   const DB = testDb(); await DB.exec(readFileSync(new URL('migrations/0001_baseline.sql', beside), 'utf8')); const cols = (await DB.prepare("SELECT name, type, dflt_value FROM pragma_table_info('pg_users') WHERE name = 'id' OR \"notnull\" = 1 AND dflt_value IS NULL").all<{ name: string; type: string }>()).results;
   await DB.prepare(`INSERT INTO pg_users (${cols.map((c) => c.name).join()}) VALUES (${cols.map((_, i) => `?${i + 1}`).join()})`).bind(...cols.map((c) => c.name === 'id' ? 'u-ada' : c.type === 'INTEGER' ? 1 : `ada-${c.name}`)).run();
   const s = await stage(); s.w.deps.now = Date.now;
-  s.w.env.GEN1 = { fetch: (url, init) => { const p = String(url), input = JSON.parse(String(init!.body)), f = p.endsWith('record') ? saveRecord : p.endsWith('actions') ? createAction : updateAction, r = f({ DB }, 'u-ada', input).then((x) => Response.json(x), (e: { status?: number; message: string }) => Response.json({ error: e.message }, { status: e.status ?? 500 })); return r; } };
+  s.w.env.GEN1 = { fetch: (url, init) => { const p = String(url), get = p.split('record?')[1]; if (get) return getRecord({ DB }, 'u-ada', Object.fromEntries(new URLSearchParams(get))).then((x) => Response.json(x), (e: { status?: number; message: string }) => Response.json({ error: e.message }, { status: e.status ?? 500 })); const input = JSON.parse(String(init!.body)), f = p.endsWith('record') ? saveRecord : p.endsWith('actions') ? createAction : updateAction, r = f({ DB }, 'u-ada', input).then((x) => Response.json(x), (e: { status?: number; message: string }) => Response.json({ error: e.message }, { status: e.status ?? 500 })); return r; } };
   const older = () => DB.batch(['UPDATE ifl_record_operations SET result = json_set(result, \'$.record.updatedAt\', 1, \'$.updatedAt\', 1)', 'UPDATE ifl_actions SET modified = 1'].map((q) => DB.prepare(q)));
   const person = note(1, { kind: 'people', value: { title: 'Tom', email: 'tom@home.example', phone: '', organisation: '', details: '', links: [] } }), shed = note(2, { value: { title: 'Shed', text: 'Paint', checklist: [{ id: hex(50), text: 'Brush', done: false }], links: [{ app: 'people', id: hex(1) }] } }), bins = act(3);
   assert.deepEqual(await s.said([person, shed, bins]), [person, shed, bins].map((t) => ({ key: t.key, state: 'sent' }))); await older(); assert.deepEqual(await s.send([person, shed, bins]), ['had', 'had', 'had']);
   const { id } = (await DB.prepare('SELECT id FROM ifl_actions').first<{ id: string }>())!, tick = act(4, { make: false, action: id, version: 1, body: { status: 'done' } }); assert.deepEqual(await s.send([tick]), ['sent']); await older(); assert.deepEqual(await s.send([tick]), ['had']);
+  // (gone back to, its own page sent the same words again under a name of its own, and was told no; and then they came here once more)
+  assert.deepEqual(await s.send([{ ...shed, key: hex(62), version: 0 }, { ...person, key: hex(63), version: 7 }]), ['had', 'had']);
   const late = await s.said([note(2, { key: hex(60), version: 0 }), note(6, { value: { title: '' } }), note(7, { value: { title: 'x', links: [{ app: 'notes', id: hex(99) }] } }), act(8, { make: false, action: id, version: 1, body: { status: 'open' } }), note(1, { kind: 'people', key: hex(61), version: 1, deleted: true })]);
   assert.deepEqual(late.map((d) => d.state), ['clash', 'refused', 'refused', 'clash', 'sent']); assert.ok(late.slice(0, 4).every((d) => d.say)); assert.deepEqual((await DB.prepare('SELECT count(*) AS n FROM ifl_records').first('n')), 2); assert.equal(await DB.prepare('SELECT count(*) AS n FROM ifl_actions').first('n'), 1);
 });
