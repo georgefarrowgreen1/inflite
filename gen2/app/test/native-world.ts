@@ -20,6 +20,7 @@ export async function call(name: string, a: { body?: Record<string, unknown>; pa
   if (name === 'token.make') { if (!me.peek()?.fresh) throw new CallFailed('confirm'); return { id: `tok_${++n}`, token: `if2_${'a'.repeat(43)}`, expires: new Date(Date.now() + 365 * 864e5).toISOString() }; } if (name === 'connections.start') return { state: 'on', key: `ifk_${'b'.repeat(43)}` }; return null;
 }
 export const confirmThen = async (go: () => Promise<unknown>) => { try { return await go(); } catch (e) { if (failed(e).code !== 'confirm') throw e; at.confirmed++; me.value = { ...me.peek()!, fresh: true }; return go(); } };
+const from = <T>(go: () => Promise<T>) => go(); export const load = Object.assign(from, { quietly: from, later: from });
 export const refresh = async () => {}, newId = (k: string) => `${k}_${++n}`, go = (to: string) => { at.went.push(to); }, say = (text: string) => { at.said.push(text); };
 export const kept = { get: async (k: string) => at.kept.get(k), set: async (k: string, v: unknown) => { at.kept.set(k, v); } };
 export const items = { all: async (want: (i: object) => boolean) => [...at.made.values()].filter(want), make: (i: { id: string }) => { at.made.set(i.id, i); at.order.push('make'); return { id: i.id, kept: Promise.resolve().then(() => { at.order.push('kept'); }), saved: new Promise(() => {}) }; } };

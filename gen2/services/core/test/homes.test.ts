@@ -126,7 +126,8 @@ test('going back keeps here what 1.0 can’t hold, and takes its old copy away',
 test('something shared and then removed stays removed once things go back, though its space has closed or they’ve left it', async () => {
   for (const how of ['spaces.remove', 'spaces.leave'] as const) {
     const s = stage(); await shared(s.env, 'spc_home', 'Home', how === 'spaces.remove' ? [[ada, 'owner'], [maya, 'edit']] : [[maya, 'owner'], [ada, 'edit']]); await s.apply(C, [event('e1'), event('e2')]); await s.move(C, all('e1', 'e2')); await s.drop(await s.edit(await s.named('Event e1'), { space: 'spc_home' })); await (how === 'spaces.remove' ? s.core.ok(ada, how, { params: { id: 'spc_home' } }) : s.core.ok(ada, how, { params: { id: 'spc_home', account: ada.account } }));
-    assert.equal((await s.back(C)).sent, 1, how); assert.deepEqual((await s.take(C)).map((x) => [x.did, x.item.ref, x.item.title]), [['removed', 'e1', '']]); await s.apply(C, [event('e1', { updated: 'e1.2' })]); assert.deepEqual((await s.list()).map((i) => i.title), ['Event e2']);
+    // (a space that closes leaves it in their own Bin, by its name)
+    assert.equal((await s.back(C)).sent, 1, how); assert.deepEqual((await s.take(C)).map((x) => [x.did, x.item.ref, x.item.title]), [['removed', 'e1', how === 'spaces.remove' ? 'Event e1' : '']]); await s.apply(C, [event('e1', { updated: 'e1.2' })]); assert.deepEqual((await s.list()).map((i) => i.title), ['Event e2']);
   }
 });
 test('what 1.0 said had gone, and they were never asked about, stays theirs when the rest goes back', async () => {

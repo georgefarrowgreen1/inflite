@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'; import { test } from 'node:test';
 import { openKeys, openPasskey, openRecovery } from '@inflite/crypto'; import { testActor } from '@inflite/server/testing.ts';
 import { Authenticator } from './support/authenticator.ts'; import { GEN2_KEY } from './support/gen1.ts';
-import { cookieOf, did, invited, join, joining, refused, resolved, who, world } from './support/people.ts';
+import { carryOn, cookieOf, did, invited, join, joining, refused, resolved, who, world, type Person, type World } from './support/people.ts';
 
 test('joins with a passkey, is signed in, and can open their own key', async () => {
   const w = world(), code = await invited(w), look = await w.t.ok(null, 'invite.look', { params: { code } }); assert.deepEqual({ ...look, expires: 0 }, { from: 'InFlite', space: null, role: 'member', expires: 0 });
@@ -74,4 +74,50 @@ test('inviting: shown once, listed, taken back; who joined and where they go is 
 });
 test('signed in as one person, joining as another ends the first on that browser', async () => {
   const w = world(), p = await join(w), a = await who(w, p), { body } = await joining(w, 'Tom'), r = await w.t.call(a, 'join.finish', { body }); assert.ok(r.ok); assert.notEqual(cookieOf(r), p.cookie); assert.equal(await resolved(w, { cookie: p.cookie }), null);
+});
+
+/* ---- an invitation, and someone who has an account already ---- */
+const invite = async (w: World, by: Person, body: object = {}) => (await w.t.ok(await who(w, by), 'invite.make', { body: body as never })).code, home = { space: 'spc_home', spaceName: 'Home', spaceKind: 'household' as const }, left = (w: World, code: string) => w.t.call(null, 'invite.look', { params: { code } }).then((r) => r.ok);
+test('an invitation taken by someone already here makes no account, and lets them in to the space', async () => {
+  const w = world(), tom = await join(w, 'Tom'), maya = await join(w), a = await who(w, maya), code = await invite(w, tom, { ...home, spaceRole: 'view' }), accept = (o = {}) => w.t.call(a, 'invite.accept', { body: { code }, ...o }), r = await accept(); assert.ok(r.ok);
+  assert.deepEqual(r.body, { space: { name: 'Home', kind: 'household' }, already: false, enter: { space: 'spc_home', role: 'view', by: tom.id } }); assert.deepEqual(r.tell!.map((x) => [x.account, x.title, x.body, x.kind]), [[tom.id, 'Maya accepted your invitation', 'They’ve joined Home.', 'space']]); assert.equal((await w.row<{ n: number }>('SELECT COUNT(*) n FROM accounts'))!.n, 2);
+  assert.equal((await w.row<{ say: string }>('SELECT say FROM events WHERE account = ? ORDER BY rowid DESC LIMIT 1', maya.id))!.say, 'Accepted an invitation from Tom'); assert.equal(await left(w, code), false); assert.equal((await w.t.ok(await who(w, tom), 'invite.list')).invites[0]!.state, 'used');
+  // (again, as someone whose front door stopped half way would: they're let in again, but not for ever, or somebody taken out of a space could put themselves back)
+  const again = await accept(); assert.deepEqual(again.ok && [again.body, again.tell], [{ space: { name: 'Home', kind: 'household' }, already: true, enter: { space: 'spc_home', role: 'view', by: tom.id } }, []]); await w.db.prepare('UPDATE invites SET used = used - 660000').run(); const late = await accept(); assert.deepEqual(late.ok && late.body, { space: { name: 'Home', kind: 'household' }, already: true });
+  assert.equal(await refused(w.t.call(await who(w, await join(w, 'Ada')), 'invite.accept', { body: { code } })), 'not_found'); for (const code of ['not-one-of-ours', 'x'.repeat(80)]) assert.equal(await refused(w.t.call(a, 'invite.accept', { body: { code } })), 'not_found');
+});
+test('a guest becomes a member if that’s what it offers, and it never lowers what they were', async () => {
+  const w = world(), tom = await join(w, 'Tom'), maya = await join(w, 'Maya', { code: await invited(w, { role: 'guest' }) }), role = async (p: Person) => (await w.t.ok(await who(w, p), 'me.get')).role, accept = async (p: Person, body: object) => w.t.ok(await who(w, p), 'invite.accept', { body: { code: await invite(w, tom, body) } }); assert.equal(await role(maya), 'guest');
+  assert.equal((await accept(maya, { role: 'guest', ...home })).already, false); assert.equal(await role(maya), 'guest'); assert.deepEqual(await accept(maya, { role: 'member' }), { space: null, already: false }); assert.equal(await role(maya), 'member');
+  await accept(maya, { role: 'guest', ...home }); assert.equal(await role(maya), 'member'); await w.db.prepare("UPDATE accounts SET role = 'owner' WHERE id = ?").bind(maya.id).run(); for (const r of ['guest', 'member']) await accept(maya, { role: r, ...home }); assert.equal(await role(maya), 'owner');
+});
+test('with no space it’s left for someone else', async () => {
+  const w = world(), tom = await join(w, 'Tom'), maya = await join(w), guest = await join(w, 'Zoe', { code: await invited(w, { role: 'guest' }) }), one = await invite(w, tom), two = await invite(w, tom, { role: 'guest' }); assert.deepEqual(await w.t.ok(await who(w, maya), 'invite.accept', { body: { code: one } }), { space: null, already: true }); assert.deepEqual(await w.t.ok(await who(w, guest), 'invite.accept', { body: { code: two } }), { space: null, already: true });
+  assert.ok(await left(w, one) && await left(w, two)); assert.equal((await join(w, 'Ada', { code: one })).name, 'Ada');
+});
+test('their own is refused, and still good for whoever it’s for', async () => {
+  const w = world(), tom = await join(w, 'Tom'), code = await invite(w, tom, home), r = await w.t.call(await who(w, tom), 'invite.accept', { body: { code } }); assert.ok(!r.ok && r.error.code === 'cannot'); assert.equal(r.error.message, 'This is an invitation you sent. Give the link to the person it’s for.'); assert.ok(await left(w, code));
+});
+test('two people at once: one gets it, whether they’ve an account or are making one; and one person twice is let in once', async () => {
+  const w = world(), tom = await join(w, 'Tom'), all = await Promise.all([await join(w), await join(w, 'Ada'), await join(w, 'Zoe')].map((p) => who(w, p))), code = await invite(w, tom, home), fresh = await joining(w, 'Sam', { code });
+  const r = await Promise.all([...all.map((a) => w.t.call(a, 'invite.accept', { body: { code } })), w.t.call(null, 'join.finish', { body: fresh.body })]); assert.equal(r.filter((x) => x.ok).length, 1); for (const x of r) if (!x.ok) assert.equal(x.error.code, 'not_found'); assert.equal((await w.row<{ n: number }>("SELECT COUNT(*) n FROM events WHERE say LIKE 'Accepted%'"))!.n, r.slice(0, 3).filter((x) => x.ok).length);
+  const next = await invite(w, tom, home), twice = await Promise.all([1, 2].map(() => w.t.ok(all[0]!, 'invite.accept', { body: { code: next } }))); assert.deepEqual(twice.map((x) => x.already).sort(), [false, true]);
+});
+
+/** Everything the answer to a beginning says, but what's made up afresh each time. */
+const shape = (x: Record<string, unknown>) => { const o = x.options as Record<string, unknown> & { user: { id: string } }; return { ...x, ceremony: 0, post: undefined, options: { ...o, challenge: 0, user: { ...o.user, id: 0 } } }; };
+test('opening an invitation answers the same for an address that’s here and one that isn’t', async () => {
+  const w = world(), tom = await join(w, 'Tom'), g = w.gen1.add({ email: 'Maya@home.example' }); await carryOn(w, g); const here = await invite(w, tom, { email: 'maya@home.example', ...home }), not = await invite(w, tom, { email: 'ada@home.example', ...home });
+  const [x, y] = await Promise.all([here, not].map((code) => w.t.ok(null, 'invite.look', { params: { code } }))); assert.deepEqual({ ...x, expires: 0 }, { ...y, expires: 0 });
+  const [p, q] = await Promise.all([here, not].map((invite) => w.t.call(null, 'join.start', { body: { invite, name: 'Maya' } }))); assert.ok(p!.ok && q!.ok); assert.deepEqual({ ...p, body: shape(p!.body as never) }, { ...q, body: shape(q!.body as never) }, 'but for the letter, which the front door takes off'); assert.ok((p!.body as { post?: unknown }).post && !(q!.body as { post?: unknown }).post);
+  for (const code of [here, not]) { const b = await joining(w, 'Maya', { code }), r = await w.t.call(null, 'join.finish', { body: b.body }); assert.ok(r.ok, 'and both can go on and join'); }
+});
+test('the one who’s here hears of it by email, once a week at most', async () => {
+  const w = world(), tom = await join(w, 'Tom'), maya = await join(w); await w.db.prepare("UPDATE accounts SET email = 'maya@home.example', email_own = 1 WHERE id = ?").bind(maya.id).run();
+  const opens = async () => (await w.t.ok(null, 'join.start', { body: { invite: await invite(w, tom, { email: 'MAYA@home.example' }), name: 'x' } })).post; assert.deepEqual(await opens(), { to: 'maya@home.example', kind: 'invited', values: {} }); assert.equal(await opens(), undefined); const on = (days: number) => w.db.prepare('UPDATE accounts SET invited_told = invited_told - ? WHERE id = ?').bind(days * 864e5, maya.id).run();
+  await on(6.9); assert.equal(await opens(), undefined); await on(0.2); assert.ok(await opens()); assert.equal(await opens(), undefined); await on(8); assert.equal((await Promise.all([1, 2, 3].map(opens))).filter(Boolean).length, 1, 'three at once are one');
+});
+test('an address nobody proved is never written to', async () => {
+  const w = world(), tom = await join(w, 'Tom'), email = 'maya@home.example'; await join(w, 'Maya', { code: await invite(w, tom, { email }) }); assert.equal((await w.row<{ email: string }>("SELECT email FROM accounts WHERE name = 'Maya'"))!.email, email); assert.equal((await w.t.ok(null, 'join.start', { body: { invite: await invite(w, tom, { email }), name: 'x' } })).post, undefined);
+  assert.equal((await w.t.ok(null, 'join.start', { body: { invite: await invite(w, tom), name: 'x' } })).post, undefined, 'nor when there’s none on it');
 });

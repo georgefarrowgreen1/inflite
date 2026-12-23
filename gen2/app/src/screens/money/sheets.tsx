@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button, Choice, Facts, Field, FileButton, Label, Progress, Row, Rows, Select, Sheet, Stack, Text, say } from '@inflite/ui';
 import type { AnswerOf } from '@inflite/contract';
 import { call, did, failed, items, me, online, refresh } from '../../data.ts';
-import { AddSheet } from '../../parts/add.tsx'; import { putBack } from '../../parts/acts.tsx'; import { useNow } from '../../parts/now.ts'; import { useSettled, TickRow } from '../../parts/pick.tsx'; import { NeedsConnection } from '../../parts/state.tsx'; import { Kept, LookOnly, MoveSheet, SpacePick, useSpaces, useWhyNot } from '../../parts/where.tsx'; import { Because } from '../../parts/why.tsx';
+import { AddSheet } from '../../parts/add.tsx'; import { putBack } from '../../parts/acts.tsx'; import { useNow } from '../../parts/now.ts'; import { useSettled, TickRow } from '../../parts/pick.tsx'; import { removedSaid } from '../../parts/removed.ts'; import { NeedsConnection } from '../../parts/state.tsx'; import { Kept, LookOnly, MoveSheet, SpacePick, useSpaces, useWhyNot } from '../../parts/where.tsx'; import { Because } from '../../parts/why.tsx';
 import { calledIn, count, dayAt, dayShort, daysName, dateName, listOf, money, repeatName, cap } from '../../parts/words.ts';
 import { ageSaid, costOf, gainSaid, passedSaid, settledUp, sharesOf, signed, unitsSaid, type Between, type Cash, type Holding } from './sums.ts';
 import { blank, draftOf, formOf, itemFrom, patchFrom, textOf, wrongWith, type Draft, type Form } from './forms.ts';
@@ -24,7 +24,7 @@ export function LineSheet({ item, holding, paid, onClose }: { item: Cash; holdin
   const { zone, now, today } = useNow(), fixed = useWhyNot(item), names = useNames(), mine = me.value?.account ?? '', [doing, set] = useState<'' | 'change' | 'split' | 'share' | 'remove'>(''), d = item.data, form = formOf(item), people = names.members(item.space), cost = costOf(item), split = d.split ?? [];
   if (doing === 'change') return form ? <FormSheet form={form} item={item} live={holding?.live} onClose={onClose} /> : <AddSheet kind="bill" item={item} onClose={onClose} />;
   if (doing === 'split') return <SplitSheet item={item} people={people} onClose={onClose} />; if (doing === 'share') return <MoveSheet item={item} onClose={onClose} />;
-  const remove = () => { try { did(`“${item.title}” is removed`, items.remove(item.id)); } catch (e) { say(failed(e).message); } onClose(); }, bill = d.kind === 'bill' || d.kind === 'subscription', gain = holding && gainSaid(holding);
+  const remove = () => { try { did(removedSaid(`“${item.title}”`), items.remove(item.id)); } catch (e) { say(failed(e).message); } onClose(); }, bill = d.kind === 'bill' || d.kind === 'subscription', gain = holding && gainSaid(holding);
   const facts: [string, string][] = [
     [d.kind === 'account' ? 'Balance' : d.kind === 'holding' ? 'Worth' : 'Amount', d.kind === 'holding' ? holding?.value === null ? 'No price just now' : money(holding?.value ?? d.amount, d.currency) : d.kind === 'account' ? signed(d.amount, d.currency) : `${money(d.amount, d.currency)}${bill && d.amount > 0 || d.kind === 'income' ? ' in' : ''}`],
     ...(d.kind === 'holding' ? [['How many', unitsSaid(d.units ?? 0)], ['Cost', d.cost === undefined ? 'Not written down' : `${money(d.cost, d.currency)}${gain ? `. ${gain}` : ''}`], [holding?.live ? 'Price' : 'Value', holding?.live ? ageSaid(holding.at, now, zone, 'Priced') : ageSaid(holding?.at ?? null, now, zone, 'Written down')]] as [string, string][] : []),

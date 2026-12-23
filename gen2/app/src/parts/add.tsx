@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Choice, Field, Fold, Glyph, Grid, Row, RoundButton, Rows, Select, Sheet, Stack, Switch, Text, say, type GlyphName } from '@inflite/ui';
 import type { Item } from '@inflite/contract';
 import type { KeyState } from '../session.ts';
-import { did, failed, items, newId, type Change } from '../data.ts';
+import { did, failed, items, load, newId, type Change } from '../data.ts';
 import { go } from '../router.ts';
 import { REMIND, addKindOf, begins, blank, bodyOf, check, checksOf, draftOf, endDay, newItemOf, oftenOf, onlyThis, ownItemOf, patchOf, repeatOf, type AddKind, type Draft, type Often, type Wrong } from './draft.ts';
 import { glyphOf, hrefOf } from './kinds.ts';
@@ -42,10 +42,10 @@ export function AddSheet({ kind, kinds = ALL, item, ...rest }: AddProps) {
 function Form({ kind, item, over, on, onClose, onDone }: Omit<AddProps, 'kind' | 'kinds'> & { kind: AddKind }) {
   const { today } = useNow(), a = useRef(nowHere()).current, own = item?.type === 'event' && item.data.repeat && on ? onlyThis(item, on, a) : null, [one, setOne] = useState(!!own);
   const first = (alone: boolean) => item ? draftOf(alone && own ? own.item : item, a) : blank(kind, a, over), [was, setWas] = useState(() => first(!!own)), [d, setD] = useState(was), set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
-  const [tried, setTried] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [leaving, setLeaving] = useState(false), [more, setMore] = useState(() => !!item && deeper(was)), [key, setKey] = useState<KeyState | null>(null), fixed = useWhyNot(item);
+  const [tried, setTried] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [leaving, setLeaving] = useState(false), [more, setMore] = useState(() => !!item && deeper(was)), [key, setKey] = useState<KeyState | 'lost' | null>(null), sealable = !!key && key !== 'none' && key !== 'lost', fixed = useWhyNot(item);
   const wrong: Wrong = tried ? check(d) : {}, words = KIND[kind], writes = kind === 'note' || kind === 'list', canSeal = writes && !item && d.space === 'me', dirty = JSON.stringify(d) !== JSON.stringify(was);
-  // (a new note is sealed unless its writer says otherwise, once it's known that this device can)
-  useEffect(() => { if (!writes || item) return; void import('../session.ts').then((s) => s.lookForKey()).then((k) => { setKey(k); if (kind === 'note' && k !== 'none') { setD((x) => x.space === 'me' ? { ...x, sealed: true } : x); setWas((x) => x.space === 'me' ? { ...x, sealed: true } : x); } }, () => setKey('none')); }, []);
+  // (a new note is sealed unless its writer says otherwise, once it's known that this device can. What seals it may not have come, which isn't the same as having no key)
+  useEffect(() => { if (!writes || item) return; void load(() => import('../session.ts')).then((s) => s.lookForKey().catch(() => 'none' as const), () => 'lost' as const).then((k) => { setKey(k); if (kind === 'note' && k !== 'none' && k !== 'lost') { setD((x) => x.space === 'me' ? { ...x, sealed: true } : x); setWas((x) => x.space === 'me' ? { ...x, sealed: true } : x); } }); }, []);
   const which = (alone: boolean) => { const next = first(alone); setOne(alone); setWas(next); setD(next); };
   const close = () => { if (dirty && !leaving && !busy) setLeaving(true); else onClose(); };
 
@@ -61,7 +61,7 @@ function Form({ kind, item, over, on, onClose, onDone }: Omit<AddProps, 'kind' |
         else { c = items.change(item.id, patch); did(`“${title}” is changed`, c); }
       } else {
         if (d.sealed && canSeal) {
-          const s = await import('../session.ts'); if (!await s.openKey()) throw new Error('That passkey can’t open your account key. Open it in Settings, or turn off Sealed.');
+          const s = await load(() => import('../session.ts')); if (!await s.openKey()) throw new Error('That passkey can’t open your account key. Open it in Settings, or turn off Sealed.');
           const id = newId('document'), sealed = await s.sealNote({ id, title, body: kind === 'note' ? bodyOf(d.notes) : '', checks: kind === 'list' ? checksOf(d.lines, () => newId('document')) : undefined }); c = items.make({ id, type: 'document', title: '', sealed: true, data: { kind: kind === 'list' ? 'list' : 'note', sealed } });
         } else c = items.make(newItemOf(d));
         did(`“${title}” is added`, c);
@@ -71,9 +71,9 @@ function Form({ kind, item, over, on, onClose, onDone }: Omit<AddProps, 'kind' |
   }
 
   const title = <Field label={words.title} value={d.title} onInput={(v) => set({ title: v })} error={wrong.title} maxLength={500} autoFocus={kind !== 'place'} onEnter={() => { void save(); }} />;
-  const space = !item && <SpacePick value={d.space} onChange={(v) => set({ space: v, sealed: v === 'me' && kind === 'note' && !!key && key !== 'none', vote: v !== 'me' && d.vote })} />;
+  const space = !item && <SpacePick value={d.space} onChange={(v) => set({ space: v, sealed: v === 'me' && kind === 'note' && sealable, vote: v !== 'me' && d.vote })} />;
   const notes = <Field label="Notes" rows={3} value={d.notes} onInput={(v) => set({ notes: v })} />;
-  const seal = canSeal && key && <Rows><Row wrap title="Sealed" detail={key === 'none' ? 'This needs an account key open on this device. You can see to that in Settings.' : 'Only your devices can open it, and search can’t find it.'} end={<Switch label="Sealed" on={d.sealed} disabled={key === 'none'} onChange={(v) => set({ sealed: v })} />} /></Rows>;
+  const seal = canSeal && key && <Rows><Row wrap title="Sealed" detail={key === 'lost' ? 'What seals it didn’t arrive, so this can’t be sealed yet. Check your connection, then open InFlite again.' : key === 'none' ? 'This needs an account key open on this device. You can see to that in Settings.' : 'Only your devices can open it, and search can’t find it.'} end={<Switch label="Sealed" on={d.sealed} disabled={!sealable} onChange={(v) => set({ sealed: v })} />} /></Rows>;
   const day = (label: string) => <Field label={label} type="date" value={d.day} onInput={(v) => setD(begins(d, { day: v }))} error={wrong.day} />;
   return <Sheet title={item ? `Change ${words.name.toLowerCase()}` : `New ${words.name.toLowerCase()}`} onClose={close} footer={fixed ? undefined : leaving ? <><Button onClick={() => setLeaving(false)}>Keep going</Button><Button kind="bad" onClick={onClose}>{item ? 'Leave it as it was' : 'Throw it away'}</Button></> : <Button kind="go" disabled={busy} onClick={() => { void save(); }}>{busy ? 'Saving' : item ? 'Save' : 'Add'}</Button>}>
     {item && fixed ? <LookOnly item={item} /> : <>

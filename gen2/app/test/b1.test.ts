@@ -45,8 +45,7 @@ test('coming back from a service says what happened there', () => {
   const all = [{ id: 'google', name: 'Google Calendar' }]; assert.equal(g.returned({}, all), null); assert.deepEqual([g.returned({ on: 'google' }, all)!.ok, g.returned({ not: 'google', why: 'no' }, all)!.ok], [true, false]);
   const why = ['no', 'late', 'down', 'whatever'].map((w) => g.returned({ not: 'google', why: w }, all)!.say); assert.equal(new Set(why).size, 4); assert.ok(why.every((s) => s.includes('Google Calendar'))); assert.match(g.returned({ not: '<b>', why: '<i>' }, all)!.say, /^That service/);
 });
-test('a rule says what each way of setting it does, and that its twin is off', () => {
-  for (const id of ['ride-weather', 'bookings', 'bills', 'leave', 'birthdays']) assert.equal(new Set(g.MODES.map((m) => g.modeSaid({ id, mode: m.value } as never))).size, 3, id);
+test('a rule says that its twin is off', () => {
   assert.equal(g.twinSaid({ id: 'ride-weather', mode: 'do' } as never, false), null); assert.equal(g.twinSaid({ id: 'bills', mode: 'do' } as never, true), null); assert.match(g.twinSaid({ id: 'ride-weather', mode: 'do' } as never, true)!, /has been turned off/); assert.match(g.twinSaid({ id: 'ride-weather', mode: 'quiet' } as never, true)!, /If you turn this one on/);
 });
 test('a code for a camera', () => {

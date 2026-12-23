@@ -2,7 +2,7 @@
 import { Refused, type Access, type Actor, type AnswerOf, type BodyOf, type Connection, type Missing, type RouteName, type Space } from '@inflite/contract';
 import type { z } from 'zod';
 import { endApp, endApps } from './apps.ts';
-import { asSystem, callOf, itself, say, send, serviceOf, sendRaw, within } from './calls.ts';
+import { asSystem, callOf, itself, letter, post, say, send, serviceOf, sendRaw, trouble as troubled, within } from './calls.ts';
 import type { Special, SpecialBytes, World } from './env.ts';
 type Conn = z.infer<typeof Connection>; type Gone = z.infer<typeof Missing>; type Way = z.infer<typeof Access>;
 
@@ -23,10 +23,12 @@ async function runs(w: World, a: Actor, id: string): Promise<z.infer<typeof Spac
   return s;
 }
 /** The invitation was good when it was sent. The person who sent it may have left the space since. */
-async function enter(w: World, who: { account: string; name: string }, to: { space: string; role: 'edit' | 'view'; by: string }) {
+async function enter(w: World, who: { account: string; name: string }, to: { space: string; role: 'edit' | 'view'; by: string }, again = false) {
   // (as themselves: core keeps the name it's given beside their membership)
   const { actor } = await send(w, 'actor.of', itself(to.by), { params: { account: to.by } }); if (!actor) return;
-  const by = asSystem(actor); try { await runs(w, by, to.space); } catch (e) { if (e instanceof Refused && ['not_found', 'not_allowed'].includes(e.code)) return; throw e; }
+  const by = asSystem(actor); let into; try { into = await runs(w, by, to.space); } catch (e) { if (e instanceof Refused && ['not_found', 'not_allowed'].includes(e.code)) return; throw e; }
+  // (taken a second time by someone who's in: what they may do there may have been changed since the first)
+  if (again && into.members.some((m) => m.account === who.account)) return;
   await send(w, 'spaces.enter', by, { params: { id: to.space }, body: { account: who.account, name: who.name, role: to.role } });
 }
 
@@ -146,7 +148,8 @@ async function trouble(w: World, a: Actor): Promise<Gone[]> {
 const looked = new Map<string, number>();
 /** Connections catch up when someone opens InFlite, not on every request they make. */
 function looking(w: World, a: Actor) {
-  if (a.via !== 'session') return; const now = Date.now(); if (now - (looked.get(a.account) ?? 0) < 60e3) return;
+  // (nothing of someone's who's leaving is brought up to date)
+  if (a.via !== 'session' || a.leaving) return; const now = Date.now(); if (now - (looked.get(a.account) ?? 0) < 60e3) return;
   if (looked.size > 5000) looked.clear(); looked.set(a.account, now);
   w.wait(send(w, 'live.sync', asSystem(a)).catch(() => {}));
 }
@@ -171,7 +174,7 @@ export const across: Special = {
   },
   'invite.accept': async (w, a, i) => {
     const { enter: to, pal, ...r } = await send(w, 'invite.accept', a, { body: i.body, key: w.key });
-    await Promise.all([to && surely(w, 'someone invited isn’t in their space', () => enter(w, a, to)), pal && inChat(w, a.account, pal)]);
+    await Promise.all([to && surely(w, 'someone who accepted an invitation isn’t in its space', () => enter(w, a, to, r.already)), pal && inChat(w, a.account, pal)]);
     return r;
   },
   // (someone locked out checks whose account it is before they go on, and its spaces say that best)
@@ -197,6 +200,17 @@ export const across: Special = {
     const [{ photos }, more] = await Promise.all([send(w, 'photo.list', a), within(photosOfFriends(w, a), 3000).catch(() => [])]), had = new Set(photos.map((p) => p.account));
     return { photos: [...photos, ...more.filter((p) => !had.has(p.account))] };
   },
+  // (the one letter that's waited for, since without it there's nothing they can do next)
+  'email.change': async (w, a, i) => {
+    const { post: code, ...r } = await send(w, 'email.change', a, { body: i.body, key: w.key });
+    if (code) try { await letter(w, code); } catch (e) { const { code: why, message, extra } = e as Refused; throw new Refused(why, why === 'source_down' ? 'InFlite can’t send email yet, so your address can’t be changed.' : message, { ...extra, ...(extra.field ? { field: 'email' } : {}) }); }
+    return r;
+  },
+  // (whoever opens that link needn't be signed in, so only identity knows whose sign-ins it ended)
+  'email.undo': async (w, _, i) => {
+    const r = await send(w, 'email.undo', null, { body: i.body, key: w.key }), { signedOut } = r as { signedOut?: string };
+    if (signedOut) await Promise.all([endStreams(w, itself(signedOut)), surely(w, 'apps’ sign-ins weren’t ended', () => endApps(w, signedOut))]); return r;
+  },
   'signout': async (w, a) => { const r = await send(w, 'signout', a, { key: w.key }); await endStreams(w, a, { access: [a.access] }); return r; },
   'signout.others': async (w, a) => { const r = await send(w, 'signout.others', a, { key: w.key }); await endStreams(w, a, { keep: a.access }); return r; },
   'access.list': async (w, a) => {
@@ -221,7 +235,19 @@ export const across: Special = {
     return { ...r, ended: r.ended + over.size };
   },
   'me.export': (w, a) => exported(w, a),
-  'me.delete': async (w, a, i) => { await removeFrom(w, a); const r = await send(w, 'me.delete', a, { body: i.body as BodyOf<'me.delete'>, key: w.key }); await endStreams(w, a); return r; },
+  'me.delete': async (w, a, i) => {
+    const ask = () => send(w, 'me.delete', a, { body: i.body as BodyOf<'me.delete'>, key: w.key });
+    if (i.body.now) { await removeFrom(w, a); const r = await ask(); await endStreams(w, a); return r; }
+    const r = await ask();
+    // (no date: an identity from before there was one has deleted it already, and nothing of theirs may be left behind)
+    if (!r.leaves) { await surely(w, 'someone who’s gone wasn’t removed everywhere', () => removeFrom(w, a)); await endStreams(w, a); return r; }
+    // (this device's own sign-in goes on, so that they can see what happened, and change their mind)
+    await Promise.all([endStreams(w, a, { keep: a.access }), surely(w, 'apps’ sign-ins weren’t ended', () => endApps(w, a.account))]); return r;
+  },
+  'me.keep': async (w, a) => {
+    const r = await send(w, 'me.keep', a, { key: w.key }), { leaving: _, ...back } = a;
+    await surely(w, 'what stopped hasn’t started again', () => send(w, 'live.sync', asSystem(back))); return r;
+  },
 };
 
 /** The same for what's answered in bytes. */
@@ -234,9 +260,13 @@ export const acrossBytes: SpecialBytes = {
   },
 };
 
-/** Once a day: those who asked to leave, and whose time is up, are removed. */
+/** Once a day: those who asked to leave, and whose time is up, are removed. One that stops halfway is finished the next day, since identity goes last and goes on naming them until then. */
 export async function sweep(w: World): Promise<{ removed: number; failed: number }> {
   let removed = 0, failed = 0; const { accounts } = await send(w, 'identity.gone', itself('acc_inflite'));
-  for (const id of accounts) try { await removeFrom(w, itself(id)); await send(w, 'identity.remove', itself(id)); await endStreams(w, itself(id)); removed++; } catch (e) { failed++; say('an account wasn’t removed', { code: (e as Refused).code }); }
+  for (const id of accounts) try {
+    // (their address goes with the rest, so it's asked for first. One that can't be read just now doesn't keep them here)
+    const to = await send(w, 'identity.reach', itself(id)).then((x) => x.email, () => null);
+    await removeFrom(w, itself(id)); await send(w, 'identity.remove', itself(id)); await endStreams(w, itself(id)); removed++; if (to) post(w, { to, kind: 'left', values: {} });
+  } catch (e) { failed++; say('an account wasn’t removed', { code: (e as Refused).code }); troubled(w, 'web', 'leaving', 'Someone whose time was up couldn’t be removed everywhere. It’s tried again tomorrow.'); }
   return { removed, failed };
 }

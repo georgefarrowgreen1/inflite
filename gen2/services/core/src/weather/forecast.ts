@@ -5,14 +5,14 @@ import { Refused, type AnswerOf } from '@inflite/contract';
 import { iso, type Context } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { DAY, HOUR, MIN, dayAt, isZone, timeAt } from '../views/when.ts';
-import { take, type Purse } from './budget.ts';
+import { BESIDE, take, turnedAway, type Purse } from './budget.ts';
 import { FALLS, QUARTER, sayRain, what } from './say.ts';
 
 type Fcast = AnswerOf<'weather.get'>;
 export type Hour = Fcast['hours'][number]; export type Sky = Hour['sky'];
 export interface Spot { lat: number; lon: number; label: string }
 /** Where forecasts and place names come from, for tests and for staging. */
-export type WeatherEnv = Env & { FORECAST_URL?: string; PLACES_URL?: string; AIR_URL?: string; SEA_URL?: string };
+export type WeatherEnv = Env & { FORECAST_URL?: string; PLACES_URL?: string; AIR_URL?: string; SEA_URL?: string; ARCHIVE_URL?: string };
 export const CREDIT = 'Weather by Open-Meteo.com';
 
 /* ---- keeping ---- */
@@ -24,10 +24,11 @@ export async function kept<T>(db: D1Database, key: string, now: number, fresh: n
   await db.batch([db.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = ?2, until = ?3').bind(key, JSON.stringify(v), now + fresh + stale), db.prepare('DELETE FROM cache WHERE until < ?1').bind(now)]);
   return v;
 }
-/** Asks, and spends from `purse` for it: `cost` is what it counts as there. `none`: a 400 is its way of saying that it has nothing for that spot. */
-export async function ask(db: D1Database, url: string, purse: Purse, { cost = 1, none = false } = {}): Promise<Record<string, unknown>> {
-  if (!await take(db, purse, cost)) throw new Refused('source_down', 'The forecast isn’t answering just now. Try again later.');
-  try { const r = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000) }); if (none && r.status === 400) return {}; if (r.ok) { const j = await r.json(); if (j && typeof j === 'object') return j as Record<string, unknown>; } } catch { /* said below */ }
+/** Asks, and spends from `purse` for it. `cost` is what it counts as there: one for each ten figures and each fortnight, the two multiplied, rounded up.
+ *  `none`: a 400 is its way of saying that it has nothing for that spot. `most`: it can wait, and stops once this much of the day's has gone. `wait`: how long it's given, in ms. */
+export async function ask(db: D1Database, url: string, purse: Purse, { cost = 1, none = false, most = Infinity, wait = 8000 } = {}): Promise<Record<string, unknown>> {
+  if (!await take(db, purse, cost, { most })) throw new Refused('source_down', 'The forecast isn’t answering just now. Try again later.');
+  try { const r = await fetch(url, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(wait) }); if (r.status === 429) await turnedAway(db); if (none && r.status === 400) return {}; if (r.ok) { const j = await r.json(); if (j && typeof j === 'object') return j as Record<string, unknown>; } } catch { /* said below */ }
   throw new Refused('source_down', 'The forecast isn’t answering. Try again in a few minutes.');
 }
 
@@ -82,7 +83,7 @@ export function shape(j: Record<string, unknown>, now: number): Forecast {
     signs: { pressure: p0 === null || p1 === null ? null : Math.round(p1 - p0), wind: at(h, 'wind_direction_10m', raw), later: at(h, 'wind_direction_10m', raw + 12), cape: Math.max(0, ...Array.from({ length: 12 }, (_, k) => at(h, 'cape', raw + k) ?? 0)) } };
 }
 /** Where something is, to a few kilometres: all that's ever said outside. */
-const cellOf = (spot: { lat: number; lon: number }) => { const cell = (v: number) => (Math.round(v / .05) * .05).toFixed(2); return { lat: cell(spot.lat), lon: cell(spot.lon) }; };
+export const cellOf = (spot: { lat: number; lon: number }) => { const cell = (v: number) => (Math.round(v / .05) * .05).toFixed(2); return { lat: cell(spot.lat), lon: cell(spot.lon) }; };
 /** The hours known by the quarter, from now on: one with a wet quarter still in it is wet, and one with none isn't. What's said of now and
  *  of the day follows them, so that nothing says rain while the next few hours, which are told by the quarter, say none, or the other way round. */
 function byQuarter(f: Forecast, now: number): Forecast {
@@ -95,10 +96,23 @@ function byQuarter(f: Forecast, now: number): Forecast {
   const here = left.find((s) => Date.parse(s.at) <= now), [sky, label] = here && here.mm < FALLS ? dry(f.now.sky, f.now.label) : [f.now.sky, f.now.label];
   return { ...f, hours, soon: left, now: { ...f.now, sky, label }, days: f.days.map((d) => { const waking = told.has(d.date) ? wakingOf(hours, f.zone, d.date) : [], wet = waking.filter((h) => h.rain); return waking.length > 8 ? { ...d, say: sayRain(waking, 'all day', left), sky: d.sky === 'storm' ? d.sky : wet.length ? what(wet) : dry(d.sky, '')[0] } : d; }) };
 }
+/** What a day looked like when a forecast was fetched, for saying what's changed since. */
+export interface Then { at: number; days: Pick<Forecast['days'][number], 'date' | 'high' | 'mm' | 'chance'>[] }
+/** The first forecast of each half day is kept as it was, for three days. Past a week off it changes every time, so that much isn't. */
+const halfDay = (cell: { lat: string; lon: string }, at: number) => `was:${cell.lat},${cell.lon}:${new Date(at).toISOString().slice(0, 10)}:${Math.floor(at % DAY / (12 * HOUR))}`;
+async function keepAsWas(db: D1Database, cell: { lat: string; lon: string }, f: Forecast): Promise<void> {
+  const today = dayAt(f.zone, f.updated), then: Then = { at: f.updated, days: f.days.filter((d) => d.date >= today).slice(0, 9).map(({ date, high, mm, chance }) => ({ date, high, mm, chance })) };
+  await db.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO NOTHING').bind(halfDay(cell, f.updated), JSON.stringify(then), f.updated + 3 * DAY).run();
+}
+/** The forecast there as it was nearest a day ago: twelve hours ago at the least, and a day and a half at the most. */
+export async function asItWas(db: D1Database, spot: { lat: number; lon: number }, now: number): Promise<Then | null> {
+  const cell = cellOf(spot), keys = [12, 24, 36].map((h) => halfDay(cell, now - h * HOUR)), { results } = await db.prepare('SELECT value FROM cache WHERE key IN (SELECT value FROM json_each(?1)) AND until > ?2').bind(JSON.stringify(keys), now).all<{ value: string }>();
+  const off = (t: Then) => Math.abs(now - t.at - DAY); return results.map((r) => JSON.parse(r.value) as Then).filter((t) => off(t) <= 12 * HOUR).sort((a, b) => off(a) - off(b))[0] ?? null;
+}
 /** Everything known about a spot's weather: yesterday, today and the next fifteen days. `purse`: whose allowance it's asked from. */
 export async function forecast(env: Env, spot: { lat: number; lon: number }, now: number, purse: Purse): Promise<Forecast> {
-  const { lat, lon } = cellOf(spot);
-  return byQuarter(await kept(env.DB, `wx2:${lat},${lon}`, now, 30 * MIN, 6 * HOUR, async () => shape(await ask(env.DB, `${(env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&current=${FIELDS.current}&hourly=${FIELDS.hourly}&daily=${FIELDS.daily}&minutely_15=${FIELDS.soon}&forecast_minutely_15=20&past_days=1&forecast_days=16&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh`, purse), now)), now);
+  const cell = cellOf(spot), { lat, lon } = cell;
+  return byQuarter(await kept(env.DB, `wx2:${lat},${lon}`, now, 30 * MIN, 6 * HOUR, async () => { const f = shape(await ask(env.DB, `${(env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&current=${FIELDS.current}&hourly=${FIELDS.hourly}&daily=${FIELDS.daily}&minutely_15=${FIELDS.soon}&forecast_minutely_15=20&past_days=1&forecast_days=16&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh`, purse, { cost: 5 }), now); await keepAsWas(env.DB, cell, f); return f; }), now);
 }
 /** The forecast as it is at this moment, with one story for now and for the hour it's in. What was measured stands until the
  *  clock is in a later hour, and then it's what that hour says. Rain that's still to come this hour is said to be coming. */
@@ -120,6 +134,8 @@ export function why(f: Forecast): string | undefined {
 }
 
 /* ---- what's beside the forecast: each from its own source, and none worth waiting long for ---- */
+/** Signed out, these are the first to go: the forecast itself carries on for as long as there's any left. */
+const canWait = (purse: Purse) => purse === 'out' ? { most: BESIDE } : {};
 /** The big models, asked separately, to see whether they agree. */
 const MODELS = ['ecmwf_ifs', 'ukmo_seamless', 'gfs_seamless', 'icon_seamless', 'meteofrance_seamless', 'gem_seamless', 'ecmwf_aifs025_single'];
 type Sure = NonNullable<Fcast['days'][number]['sure']>;
@@ -132,7 +148,7 @@ export function agree(j: Record<string, unknown>): Record<string, Sure> {
     out[dayAt(zone, t * 1000 + DAY / 2)] = { level: score >= 70 ? 'high' : score >= 45 ? 'medium' : 'low', models: said.length, wet, high: [tenth(low), tenth(top)] };
   }); return out;
 }
-const models = (env: Env, spot: Spot, now: number, purse: Purse) => { const { lat, lon } = cellOf(spot); return kept(env.DB, `agree:${lat},${lon}`, now, 3 * HOUR, 9 * HOUR, async () => agree(await ask(env.DB, `${(env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&models=${MODELS.join(',')}&daily=temperature_2m_max,precipitation_sum&forecast_days=10&timezone=auto&timeformat=unixtime`, purse))); };
+const models = (env: Env, spot: Spot, now: number, purse: Purse) => { const { lat, lon } = cellOf(spot); return kept(env.DB, `agree:${lat},${lon}`, now, 3 * HOUR, 9 * HOUR, async () => agree(await ask(env.DB, `${(env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&models=${MODELS.join(',')}&daily=temperature_2m_max,precipitation_sum&forecast_days=10&timezone=auto&timeformat=unixtime`, purse, { cost: 2, ...canWait(purse) }))); };
 
 /** Grains in a cubic metre from which each kind of pollen is moderate, high and very high. */
 const POLLEN: Record<string, [string, number, number, number]> = { grass_pollen: ['Grass', 30, 80, 200], birch_pollen: ['Birch', 20, 100, 400], alder_pollen: ['Alder', 20, 100, 400], olive_pollen: ['Olive', 20, 100, 400], ragweed_pollen: ['Ragweed', 10, 50, 200], mugwort_pollen: ['Mugwort', 10, 50, 200] };
@@ -142,7 +158,7 @@ export function airOf(j: Record<string, unknown>, now: number): Fcast['air'] {
   const all = Object.entries(POLLEN).flatMap(([k, [kind, ...from]]) => { const most = next.map((i) => at(h, k, i)).filter((v) => v !== null); if (!most.length) return []; const v = Math.max(...most); return [{ kind, n: from.filter((x) => v >= x).length, v }]; }).sort((a, b) => b.n - a.n || b.v - a.v), worst = all[0];
   return { index: Math.round(index), ...opt('fine', num(c?.pm2_5)), pollen: worst ? { kind: worst.kind, level: (['low', 'moderate', 'high', 'very high'] as const)[worst.n]! } : null };
 }
-const air = (env: Env, spot: Spot, now: number, purse: Purse) => { const { lat, lon } = cellOf(spot); return kept(env.DB, `air:${lat},${lon}`, now, HOUR, 6 * HOUR, async () => airOf(await ask(env.DB, `${(env as WeatherEnv).AIR_URL ?? 'https://air-quality-api.open-meteo.com'}/v1/air-quality?latitude=${lat}&longitude=${lon}&current=european_aqi,pm2_5&hourly=${Object.keys(POLLEN).join(',')}&forecast_days=2&timezone=auto&timeformat=unixtime`, purse), now)); };
+const air = (env: Env, spot: Spot, now: number, purse: Purse) => { const { lat, lon } = cellOf(spot); return kept(env.DB, `air:${lat},${lon}`, now, HOUR, 6 * HOUR, async () => airOf(await ask(env.DB, `${(env as WeatherEnv).AIR_URL ?? 'https://air-quality-api.open-meteo.com'}/v1/air-quality?latitude=${lat}&longitude=${lon}&current=european_aqi,pm2_5&hourly=${Object.keys(POLLEN).join(',')}&forecast_days=2&timezone=auto&timeformat=unixtime`, purse, canWait(purse)), now)); };
 
 /** Km from one to the other. */
 export const apart = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => { const r = Math.PI / 180; return 12742 * Math.asin(Math.sqrt(Math.sin((b.lat - a.lat) * r / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin((b.lon - a.lon) * r / 2) ** 2)); };
@@ -155,10 +171,25 @@ export function seaOf(j: Record<string, unknown>, spot: { lat: number; lon: numb
     const bend = a - 2 * b + c, off = bend ? Math.max(-.5, Math.min(.5, (a - c) / (2 * bend))) : 0; return [{ at: iso(t + Math.round(off * 4) * 15 * MIN), high }]; });
   return { km: Math.round(km), ...opt('temp', temp, tenth), ...opt('wave', wave, tenth), tides };
 }
-const sea = async (env: Env, spot: Spot, now: number, purse: Purse): Promise<Fcast['sea']> => {
-  const { lat, lon } = cellOf(spot), s = await kept(env.DB, `sea:${lat},${lon}`, now, 3 * HOUR, 9 * HOUR, async () => seaOf(await ask(env.DB, `${(env as WeatherEnv).SEA_URL ?? 'https://marine-api.open-meteo.com'}/v1/marine?latitude=${lat}&longitude=${lon}&hourly=wave_height,sea_surface_temperature,sea_level_height_msl&forecast_days=4&timezone=auto&timeformat=unixtime&cell_selection=sea`, purse, { none: true }), spot, now));
-  return s && { ...s, tides: s.tides.filter((x) => Date.parse(x.at) > now).slice(0, 4) };
-};
+/** How warm the sea is and how high, by the hour: ms, °C and m. For a swim or a sail, which aren't always now. */
+export type Water = [at: number, temp: number | null, wave: number | null][];
+const watered = (j: Record<string, unknown>): Water => { const h = j.hourly as Column; return (Array.isArray(h?.time) ? h.time as unknown[] : []).flatMap((s, i): Water => { const t = num(s), temp = at(h, 'sea_surface_temperature', i), wave = at(h, 'wave_height', i); return t === null || (temp === null && wave === null) ? [] : [[t * 1000, temp, wave]]; }); };
+/** The sea near a spot, now and by the hour; null inland. */
+export async function shore(env: Env, spot: { lat: number; lon: number }, now: number, purse: Purse): Promise<{ sea: NonNullable<Fcast['sea']>; hours: Water } | null> {
+  const { lat, lon } = cellOf(spot), s = await kept(env.DB, `sea2:${lat},${lon}`, now, 3 * HOUR, 9 * HOUR, async () => { const j = await ask(env.DB, `${(env as WeatherEnv).SEA_URL ?? 'https://marine-api.open-meteo.com'}/v1/marine?latitude=${lat}&longitude=${lon}&hourly=wave_height,sea_surface_temperature,sea_level_height_msl&forecast_days=4&timezone=auto&timeformat=unixtime&cell_selection=sea`, purse, { none: true, ...canWait(purse) }), near = seaOf(j, spot, now); return near && { sea: near, hours: watered(j) }; });
+  return s && { ...s, sea: { ...s.sea, tides: s.sea.tides.filter((x) => Date.parse(x.at) > now).slice(0, 4) } };
+}
+/** What drying the washing, the stars and a sunset need to know, by the hour from `from`: how thirsty the air is (kPa), the cloud at each height (%), how far you can see (m) and the sun in it (s). */
+export interface Finer { from: number; thirst: (number | null)[]; cloud: (number | null)[]; low: (number | null)[]; mid: (number | null)[]; high: (number | null)[]; seen: (number | null)[]; sun: (number | null)[] }
+export async function finer(env: Env, spot: { lat: number; lon: number }, now: number, purse: Purse): Promise<Finer> {
+  const { lat, lon } = cellOf(spot);
+  return kept(env.DB, `wx-more:${lat},${lon}`, now, 3 * HOUR, 6 * HOUR, async () => {
+    const h = (await ask(env.DB, `${(env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=vapour_pressure_deficit,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high,visibility,sunshine_duration&forecast_days=7&timezone=auto&timeformat=unixtime`, purse)).hourly as Column;
+    const times = Array.isArray(h?.time) ? h.time as unknown[] : [], from = num(times[0]), all = (k: string, on = 0) => times.map((_, i) => at(h, k, i + on)); if (from === null) throw new Refused('source_down', 'The forecast isn’t answering. Try again in a few minutes.');
+    // (the sun, like rain, is given for the hour before)
+    return { from: from * 1000, thirst: all('vapour_pressure_deficit'), cloud: all('cloud_cover'), low: all('cloud_cover_low'), mid: all('cloud_cover_mid'), high: all('cloud_cover_high'), seen: all('visibility'), sun: all('sunshine_duration', 1) };
+  });
+}
 /** Something beside the forecast, if it comes in time. Late, it's kept for whoever asks next; `undefined` says it isn't known. */
 export function beside<T>(c: Pick<Context<'weather.get', Env>, 'later'>, p: Promise<T>, ms = 2500): Promise<T | undefined> {
   const mine = p.catch(() => undefined); c.later(mine); let t: ReturnType<typeof setTimeout>;
@@ -166,6 +197,6 @@ export function beside<T>(c: Pick<Context<'weather.get', Env>, 'later'>, p: Prom
 }
 /** All that's beside the forecast, and the names of what couldn't be had. */
 export async function around(c: Pick<Context<'weather.get', Env>, 'env' | 'later'>, spot: Spot, now: number, purse: Purse): Promise<{ sure?: Record<string, Sure> } & Pick<Fcast, 'air' | 'sea' | 'missing'>> {
-  const [sure, breathe, shore] = await Promise.all([beside(c, models(c.env, spot, now, purse)), beside(c, air(c.env, spot, now, purse)), beside(c, sea(c.env, spot, now, purse))]);
-  return { ...(sure ? { sure } : {}), air: breathe ?? null, sea: shore ?? null, missing: ([['models', sure], ['air', breathe], ['sea', shore]] as const).flatMap(([k, v]) => v === undefined ? [k] : []) };
+  const [sure, breathe, water] = await Promise.all([beside(c, models(c.env, spot, now, purse)), beside(c, air(c.env, spot, now, purse)), beside(c, shore(c.env, spot, now, purse))]);
+  return { ...(sure ? { sure } : {}), air: breathe ?? null, sea: water?.sea ?? null, missing: ([['models', sure], ['air', breathe], ['sea', water]] as const).flatMap(([k, v]) => v === undefined ? [k] : []) };
 }

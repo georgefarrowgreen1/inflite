@@ -1,7 +1,7 @@
 // Keeps the parts apart: node tools/lint-walls.mjs
 // Calls go one way (web to the rest, live to core, mail, identity and chat, some of them to the first generation, nothing to web), only the front door
 // and the status page have an address, a part is used only by name, and staging never touches anything live.
-import { existsSync } from 'node:fs'; import { dirname, join } from 'node:path/posix'; import { files, jsonc, lineOf, report, root, uncommented } from './source.mjs';
+import { existsSync } from 'node:fs'; import { dirname, join } from 'node:path/posix'; import { code, files, jsonc, lineOf, report, root, uncommented } from './source.mjs';
 
 const all = ['@inflite/contract', '@inflite/server', '@inflite/server/service.ts'];
 /** What each part may import, besides its own files. A trailing `/` allows a package's own folders. */
@@ -64,6 +64,22 @@ export function lintImports(sources) {
   return found;
 }
 
+/** The app loads its parts one way, load() in app/src/data.ts: some browsers never ask twice for a file that didn't come, so a bare import() can leave a button dead. */
+const LOAD = /\bload(?:\.(?:quietly|later))?\(\s*\(\)\s*=>\s*$/, SCREEN = /[\w'-]+:\s*\(\)\s*=>\s*$/, OF_SCREEN = /^import\(\s*'\.\/screens\//;
+export function lintLoads(sources) {
+  const found = [];
+  for (const [name, text] of Object.entries(sources)) if (name.startsWith('app/src/') && !name.endsWith('.d.ts')) {
+    const only = code(text), told = uncommented(text);
+    for (const m of only.matchAll(/(\btypeof\s+)?(?<![\w$.])import\s*\(/g)) {
+      const at = m.index + (m[1]?.length ?? 0), before = only.slice(0, at), type = !!m[1] || /^import\s*\(\s*['"][^'"]*['"]\s*\)\s*\.\s*(?!then\b|catch\b|finally\b)[A-Z]/.test(told.slice(at));
+      // (the shell's list of screens is loaded by its fetchScreen)
+      if (type || LOAD.test(before) || (name === 'app/src/shell.tsx' && SCREEN.test(before) && OF_SCREEN.test(told.slice(at)))) continue;
+      found.push(`${name}:${lineOf(only, at)}: a bare import(). Some browsers never ask twice for a file that didn’t come, so what needs it would be dead until InFlite was opened again. Use load(() => import('./x.ts')) from app/src/data.ts (or load.ts, for a file that tests read without a browser) when someone’s waiting for it, load.quietly(() => import('./x.ts')) when what asked says so itself, or load.later(() => import('./x.ts')) when nobody’s asked for it yet`);
+    }
+  }
+  return found;
+}
+
 const named = (c) => [...(c.d1_databases ?? []).flatMap((x) => [x.database_name, x.database_id]), ...(c.r2_buckets ?? []).map((x) => x.bucket_name), ...(c.kv_namespaces ?? []).map((x) => x.id), ...(c.ratelimits ?? []).map((x) => x.namespace_id),
   ...(c.queues?.producers ?? []).map((x) => x.queue), ...(c.queues?.consumers ?? []).flatMap((x) => [x.queue, x.dead_letter_queue]), ...(c.services ?? []).map((x) => x.service), ...(c.durable_objects?.bindings ?? []).map((x) => x.script_name), ...(c.routes ?? []).map((x) => x.pattern ?? x), c.name].filter(Boolean);
 const bound = (c) => [...['d1_databases', 'r2_buckets', 'kv_namespaces', 'services', 'analytics_engine_datasets'].flatMap((k) => c[k] ?? []).map((x) => x.binding), ...(c.ratelimits ?? []).map((x) => x.name), ...(c.send_email ?? []).map((x) => x.name), ...(c.queues?.producers ?? []).map((x) => x.binding), ...(c.durable_objects?.bindings ?? []).map((x) => x.name), ...Object.keys(c.vars ?? {})];
@@ -110,5 +126,5 @@ export function lintBindings(services) {
 if (import.meta.main) {
   const sources = files(['packages/contract', 'packages/server', 'packages/crypto', 'packages/client', 'packages/ui', 'packages/radar', 'connectors', 'app/src', ...Object.keys(calls).map((s) => `services/${s}/src`), ...(existsSync(join(root, 'services/status/client')) ? ['services/status/client'] : [])], /\.tsx?$/), given = {};
   for (const [name, text] of Object.entries(files(['services'], /^wrangler\.jsonc?$/))) given[name.split('/')[1]] = { text, src: Object.entries(sources).filter(([f]) => f.startsWith(`services/${name.split('/')[1]}/`) || f.startsWith('packages/server/')).map(([, t]) => t).join('\n') };
-  report('Walls', [...lintImports(sources), ...lintBindings(given)]);
+  report('Walls', [...lintImports(sources), ...lintLoads(sources), ...lintBindings(given)]);
 }

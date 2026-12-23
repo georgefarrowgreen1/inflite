@@ -2,12 +2,13 @@
 // passkey can't, and the first generation's password for what was said there.
 import { useState } from 'preact/hooks';
 import { Button, Field, Sheet, Text, say } from '@inflite/ui';
+import { load } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import type { otherWays } from '../session.ts';
 import { unlock } from './sealed.ts';
 import { WriteDown } from './ways-back.tsx';
 
-const session = () => import('../session.ts');
+const session = () => load(() => import('../session.ts'));
 type Others = Awaited<ReturnType<typeof otherWays>>; type Asking = 'key' | Others;
 interface Opened { recovery?: string; chat?: 'brought' | 'locked' | 'none'; /** it isn't open: what else could do it */ other?: Others }
 /** `open` asks for the passkey, brings up the recovery key's sheet if it has to, and makes the account key for someone who's

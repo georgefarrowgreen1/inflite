@@ -765,7 +765,8 @@ export function radar(card, { lat, lon, time, savedRoute, day = () => "", miles 
     for (const x of otherMarks) x.mark.remove();
     otherMarks = others.map((o) => {
       const b = document.createElement("button"); b.type = "button"; b.className = "map-other";
-      b.innerHTML = '<span class="mo-b"><span class="mo-d"></span><b class="mo-v"></b></span><span class="mo-dot"></span><span class="mo-n"></span>';
+      // (a space between each, as its label has: they're words of their own)
+      b.innerHTML = '<span class="mo-b"><span class="mo-d"></span> <b class="mo-v"></b></span> <span class="mo-dot"></span><span class="mo-n"></span>';
       b.querySelector(".mo-n").textContent = o.name;
       const other = { o, b, mark: map.marker(b, o.lat, o.lon) };
       b.addEventListener("click", (e) => { e.stopPropagation(); if (touch && !exploring() && grows) grow(true); else other.o.go(); });
@@ -791,8 +792,19 @@ export function radar(card, { lat, lon, time, savedRoute, day = () => "", miles 
       b.dataset.kind = k; b.dataset.empty = v ? "" : "1";
       b.querySelector(".mo-v").textContent = v; b.querySelector(".mo-d").textContent = dir;
       pinColour(b, colour);
-      b.setAttribute("aria-label", `${o.name}${v ? `: ${dir ? `${dir} ` : ""}${v}${k === "wind" ? ` ${windUnit()}` : ""}` : ""}. Show it`);
+      // (what's seen first, in the order it's seen, so that saying it aloud presses it; then what isn't)
+      b.setAttribute("aria-label", `${dir ? `${dir} ` : ""}${v ? `${v} ` : ""}${o.name}${v && k === "wind" ? `, in ${windUnit()}` : ""}. Show it`);
     }
+    aside();
+  }
+  // (one so near the place itself that its bubble or name would be under the place's own is out of sight, and out of reach,
+  // until the map's close enough to have them apart: styles.css data-under)
+  const CLEAR = 56;
+  function aside() {
+    if (!map || !otherMarks.length) return;
+    const v = viewNow(); if (!v?.w) return;
+    const at0 = (la, lo) => [((lo - v.w0) / (v.e0 - v.w0)) * v.w, ((v.yN - mercY(la)) / (v.yN - v.yS)) * v.h], [hx, hy] = at0(here.lat, here.lon);
+    for (const { o, b } of otherMarks) { const [x, y] = at0(o.lat, o.lon); if (Math.hypot(x - hx, y - hy) < CLEAR) b.dataset.under = ""; else delete b.dataset.under; }
   }
   // Official warnings' areas (warnings(), from the page): each in its colour, while it's in force at the time on show
   const WARN_HUE = { yellow: "#ffd60a", amber: "#ff9f0a", orange: "#ff9f0a", red: "#ff453a" };
@@ -884,7 +896,7 @@ export function radar(card, { lat, lon, time, savedRoute, day = () => "", miles 
       taken.push([x - bw / 2, y - bh - 11, x + bw / 2, y - 6], [x - half, y + 6, x + half, y + 24]);
     };
     mark(here.lat, here.lon, 58, 58, pin.querySelector(".mp-name"));
-    for (const { o, b } of otherMarks) if (b.dataset.empty !== "1") mark(o.lat, o.lon, 40, 38, b.querySelector(".mo-n"));
+    for (const { o, b } of otherMarks) if (b.dataset.empty !== "1" && b.dataset.under == null) mark(o.lat, o.lon, 40, 38, b.querySelector(".mo-n"));
     // (where it could go, in order: over the spot, beside it either side, over it moved along, then under it; each
     // scored by how much of a bubble or name it covers, and of itself off the map: the first that scores nothing, else
     // the least)
@@ -1437,7 +1449,8 @@ export function radar(card, { lat, lon, time, savedRoute, day = () => "", miles 
         .map((r) => ({ x: r.left - b.left - 4, y: r.top - b.top - 4, w: r.width + 8, h: r.height + 8 })));
     };
     const sizes = new ResizeObserver(() => { clearTimeout(settle); settle = setTimeout(clear, 100); });
-    for (const x of [el, ...over, words]) sizes.observe(x);
+    // (and what's at the map's foot, which some of these are just above)
+    for (const x of [el, ...over, words, card.querySelector(".wx-radar-over")]) if (x) sizes.observe(x);
     undo.push(() => { sizes.disconnect(); clearTimeout(settle); });
     // (folded, the names may have the space its words had again)
     let clearT = 0;
@@ -1457,6 +1470,9 @@ export function radar(card, { lat, lon, time, savedRoute, day = () => "", miles 
       controls();
       fitRoom();
       drawOthers(); drawAreas(at, true);
+      let asideAt = 0;
+      map.on("move", () => { asideAt ||= requestAnimationFrame(() => { asideAt = 0; aside(); }); });
+      undo.push(() => { cancelAnimationFrame(asideAt); asideAt = 0; });
       // (the minutes between drawn again for what's in sight as the map's moved: once a frame, and not while it plays,
       // which draws them anyway)
       let moving = 0;

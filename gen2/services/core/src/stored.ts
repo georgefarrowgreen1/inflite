@@ -2,7 +2,7 @@
 // replaced has a new key, and the old one is a version of it until it's one too many. Several things may name one key,
 // so a copy costs nothing, and its bytes go once nothing does. A key that's been let go of is marked `gone` along with
 // the last thing that named it, so that nothing half way through can name it again, and its row is kept for a day after.
-import { Refused } from '@inflite/contract';
+import { Refused, itemTypes } from '@inflite/contract';
 import { newId, together } from '@inflite/server';
 import { broke, type Ctx, type Env } from './env.ts';
 import { emptied, type Row, type Write } from './store.ts';
@@ -70,14 +70,18 @@ export async function swapped(c: Ctx, was: Row, now: Row): Promise<D1PreparedSta
 }
 /** Lets go of keys that nothing names now. After the rows that named them have gone, never before. */
 export async function letGo(env: Env, keys: string[], now = Date.now()): Promise<void> { for (const some of lots(keys)) { await together(env.DB, loosed(env.DB, { keys: some }, now)); await clear(env, some); } }
-/** Empties removed items for good: what they said, what was found inside them, and how they were before. `keys` are to be let go of once it's done: they're marked here, so if that never happens the next tidying does it. One that's been put back meanwhile is left as it is. */
+/** What's left of each type of thing once it's been emptied, as JSON, to ask SQL for by type. */
+export const blanks = () => JSON.stringify(Object.fromEntries(itemTypes.map((t) => [t, emptied(t).data])));
+/** Empties removed items for good: what they said, what was found inside them, and how they were before, here and in what's still to be told to their source. `keys` are to be let go of once it's done: they're marked here, so if that never happens the next tidying does it. One that's been put back meanwhile is left as it is. */
 export async function emptying(db: D1Database, rows: Row[], now = Date.now()): Promise<{ all: D1PreparedStatement[]; keys: string[] }> {
   if (!rows.length) return { all: [], keys: [] };
   const ids = JSON.stringify(rows.map((r) => [r.id, r.version])), still = "(SELECT i.id FROM json_each(?1) w JOIN items i ON i.id = json_extract(w.value, '$[0]') WHERE i.version = json_extract(w.value, '$[1]') AND i.deleted IS NOT NULL)";
   const { results } = await db.prepare("SELECT v.key FROM json_each(?1) w JOIN versions v ON v.item = json_extract(w.value, '$[0]')").bind(ids).all<{ key: string }>();
   const keys = [...rows.flatMap((r) => bytesOf(r).file ?? []), ...results.map((r) => r.key)]; return { keys, all: [
     ...['versions', 'inside', 'pins'].map((t) => db.prepare(`DELETE FROM ${t} WHERE item IN ${still}`).bind(ids)),
-    ...rows.map((r) => { const e = emptied(r.type); return db.prepare('UPDATE items SET title = ?2, links = ?3, data = ?4, because = NULL WHERE id = ?1 AND version = ?5 AND deleted IS NOT NULL').bind(r.id, e.title, e.links, e.data, r.version); }),
+    db.prepare(`UPDATE items SET title = '', links = '[]', data = json_extract(?2, '$.' || type), because = NULL, chip = NULL, starts = NULL, ends = NULL, all_day = NULL, all_day_until = NULL, repeats = 0 WHERE id IN ${still}`).bind(ids, blanks()),
+    // (and without what it was, a source that won't let go of its copy can't bring it back: it's asked again)
+    db.prepare(`UPDATE outbox SET before = NULL WHERE item IN ${still}`).bind(ids),
     ...lots(keys).flatMap((some) => loosed(db, { keys: some }, now)),
   ] };
 }

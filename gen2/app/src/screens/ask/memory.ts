@@ -1,7 +1,7 @@
 // What someone has told Ask about themselves. It's kept by Hive's own vault on this device, locked with the secret that
 // only their account key opens, so nobody else who uses this browser can read it, and neither can InFlite.
 import { signal } from '@preact/signals';
-import { failed, me } from '../../data.ts';
+import { failed, load, me } from '../../data.ts';
 import { hive, type Row } from './hive.ts';
 
 export const MOST = 24, LONGEST = 280;
@@ -11,14 +11,15 @@ export const memory = signal<Memory | null>(null);
 const ALWAYS = 4102444800000; let key: { of: string; key: CryptoKey } | null = null;
 let whose: string | undefined;
 me.subscribe((who) => { if (who?.account === whose) return; whose = who?.account; key = null; memory.value = null; });
-async function keyFor(): Promise<CryptoKey> { const of = me.peek()?.account ?? ''; if (key?.of !== of) key = { of, key: await crypto.subtle.importKey('raw', new Uint8Array(await (await import('../../session.ts')).askKey()), 'AES-GCM', false, ['encrypt', 'decrypt']) }; return key.key; }
-async function edit(change?: { clear?: boolean; mutate?: (rows: Row[]) => Row[] }): Promise<Memory> {
-  const of = me.peek()?.account, box = of && await hive('private'); if (!of || !box) return memory.value = { state: 'off', why: 'What Ask remembers couldn’t be opened. Check your connection, then try again.' };
+async function keyFor(): Promise<CryptoKey> { const of = me.peek()?.account ?? ''; if (key?.of !== of) key = { of, key: await crypto.subtle.importKey('raw', new Uint8Array(await (await load.quietly(() => import('../../session.ts'))).askKey()), 'AES-GCM', false, ['encrypt', 'decrypt']) }; return key.key; }
+/** `waited`: someone's pressed for it, or opened the page that shows it. */
+async function edit(change?: { clear?: boolean; mutate?: (rows: Row[]) => Row[] }, waited = !!change): Promise<Memory> {
+  const of = me.peek()?.account, box = of && await hive('private', waited), s = box && await (waited ? load(() => import('../../session.ts')) : load.quietly(() => import('../../session.ts'))).catch(() => null); if (!of || !box || !s) return memory.value = { state: 'off', why: 'What Ask remembers couldn’t be opened. Check your connection, then try again.' };
   try { return memory.value = { state: 'open', rows: await box.memoryVault(of, () => me.peek()?.account === of, keyFor, localStorage).edit(change) }; }
-  catch (e) { const m = (e as Error).message; if (failed(e).code === 'broken' && m !== failed(e).message) return memory.value = { state: 'off', why: 'What Ask remembers couldn’t be opened on this device.' }; const s = await (await import('../../session.ts')).lookForKey().catch(() => 'locked' as const); return memory.value = s === 'open' ? { state: 'off', why: failed(e).message } : { state: s }; }
+  catch (e) { const m = (e as Error).message; if (failed(e).code === 'broken' && m !== failed(e).message) return memory.value = { state: 'off', why: 'What Ask remembers couldn’t be opened on this device.' }; const k = await s.lookForKey().catch(() => 'locked' as const); return memory.value = k === 'open' ? { state: 'off', why: failed(e).message } : { state: k }; }
 }
 /** What's remembered here. It asks for nothing: with the key locked there's simply nothing to go on. */
-export const recall = async (): Promise<Memory> => memory.peek()?.state === 'open' ? memory.peek()! : edit();
+export const recall = async (waited = false): Promise<Memory> => memory.peek()?.state === 'open' ? memory.peek()! : edit(undefined, waited);
 export const facts = async (): Promise<string[]> => { const m = await recall().catch(() => null); return m?.state === 'open' ? m.rows.map((r) => r.text) : []; };
 const cut = (s: string) => s.trim().slice(0, LONGEST);
 /** Null once it's kept, or why it isn't. (With the key locked, `memory` says so and it can be opened.) */
@@ -31,4 +32,4 @@ export const forget = (ids: string[]) => edit({ mutate: (rows) => rows.filter((r
 /** Everything, even when it can't be opened. */
 export const forgetAll = () => edit({ clear: true });
 /** After the key's been opened here. */
-export const reread = () => edit();
+export const reread = () => edit(undefined, true);

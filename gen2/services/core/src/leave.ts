@@ -2,9 +2,11 @@
 import { together, type Handlers } from '@inflite/server';
 import type { Env } from './env.ts';
 import { depart } from './households.ts';
+import { unread } from './inside.ts';
 import { KEPT } from './journal.ts';
 import { toItem, visible, type Row } from './store.ts';
-import { emptying, forsaken, known, letGo, strays } from './stored.ts';
+import { blanks, emptying, forsaken, known, letGo, strays } from './stored.ts';
+import { unseen } from './views/versions.ts';
 type Core = Handlers<'core', Env>;
 
 const LOT = 200;
@@ -13,8 +15,8 @@ export async function tidy(env: Env, account: string, now: number): Promise<void
   // (once a day is plenty, however often this is asked)
   if (!await db.prepare("INSERT INTO cache (key, value, until) VALUES (?1, '1', ?2) ON CONFLICT (key) DO UPDATE SET until = excluded.until WHERE until <= ?3 RETURNING key").bind(`tidy:${account}`, now + 864e5, now).first()) return;
   await known(env, { account });
-  const { results } = await db.prepare(`SELECT * FROM items WHERE owner = ?1 AND deleted < ?2 AND (title <> '' OR links <> '[]' OR json_extract(data, '$.file') IS NOT NULL OR json_extract(data, '$.sealed') IS NOT NULL OR json_extract(data, '$.body') IS NOT NULL
-    OR EXISTS (SELECT 1 FROM versions v WHERE v.item = items.id) OR EXISTS (SELECT 1 FROM inside x WHERE x.item = items.id)) LIMIT ?3`).bind(account, old, LOT).all<Row>(), gone = await emptying(db, results, now);
+  const { results } = await db.prepare(`SELECT * FROM items WHERE owner = ?1 AND deleted < ?2 AND (title <> '' OR links <> '[]' OR data <> json_extract(?4, '$.' || type)
+    OR EXISTS (SELECT 1 FROM versions v WHERE v.item = items.id) OR EXISTS (SELECT 1 FROM inside x WHERE x.item = items.id)) LIMIT ?3`).bind(account, old, LOT, blanks()).all<Row>(), gone = await emptying(db, results, now);
   await together(db, [
     ...gone.all,
     db.prepare('UPDATE journal SET before = NULL, after = NULL WHERE rowid IN (SELECT rowid FROM journal WHERE account = ?1 AND at < ?2 AND (before IS NOT NULL OR after IS NOT NULL) LIMIT 1000)').bind(account, old),
@@ -22,7 +24,7 @@ export async function tidy(env: Env, account: string, now: number): Promise<void
     db.prepare('DELETE FROM cache WHERE until < ?1').bind(now - 864e5), db.prepare('DELETE FROM wholes WHERE at < ?1').bind(now - 864e5),
   ]);
   // (the bytes only once nothing says they're there: left behind for a day is better than a file with nothing in it)
-  await letGo(env, gone.keys, now); await strays(env, account, now);
+  await letGo(env, gone.keys, now); await strays(env, account, now); await unread(env, account);
 }
 /** What came with 2.1: where things live now, the files as they were, what's kept at the top, and what's wanted from Weather. */
 async function more(all: <T>(sql: string) => Promise<T[]>) {
@@ -46,7 +48,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
     };
   },
   async 'core.remove'(c) {
-    const db = c.env.DB, me = c.actor.account;
+    const db = c.env.DB, me = c.actor.account; await unseen(db, me).run();
     // (each space first, while they're still in it: it finds itself someone else to run it, or closes)
     const { results: spaces } = await db.prepare('SELECT space FROM members WHERE account = ?1').bind(me).all<{ space: string }>(); for (const s of spaces) await depart(c, s.space, me);
     const { results: uploads } = await db.prepare('SELECT key, upload FROM uploads WHERE account = ?1').bind(me).all<{ key: string; upload: string }>();

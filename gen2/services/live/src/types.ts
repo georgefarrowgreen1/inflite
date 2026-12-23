@@ -49,7 +49,7 @@ export interface Deps {
 export const setting = (env: Env, name: string) => { const v = (env as unknown as Record<string, unknown>)[name]; return typeof v === 'string' && v ? v : undefined; };
 
 /* ---- an account's object ---- */
-export type Op = 'tell' | 'end' | 'look' | 'start' | 'back' | 'set' | 'stop' | 'receive' | 'devices' | 'mailOut' | 'nudge' | 'held' | 'move' | 'moveAll' | 'answer' | 'goBack' | 'stir' | 'remove';
+export type Op = 'tell' | 'end' | 'look' | 'start' | 'back' | 'set' | 'stop' | 'receive' | 'devices' | 'mailOut' | 'nudge' | 'held' | 'move' | 'moveAll' | 'answer' | 'goBack' | 'mornings' | 'depart' | 'stir' | 'remove';
 export type Said = { ok: true; v: unknown } | { ok: false; code: Refused['code']; message: string; extra: Refused['extra'] };
 export interface AccountStub { run(account: string, op: Op, args: unknown[]): Promise<Said>; fetch(r: Request): Promise<Response> }
 /** Asks an account's object to do something. (A refusal crosses as plain data: an error's own fields may not.) */

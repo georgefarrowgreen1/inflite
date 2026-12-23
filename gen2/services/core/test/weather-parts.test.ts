@@ -32,7 +32,7 @@ test('with a purse empty nothing’s asked, and what was kept is still given', a
   const env = envWith(), core = tester('core', handlers as Handlers<'core', Env>, env), get = () => core.ok(ada, 'weather.get');
   await online((u) => u.pathname === '/v1/forecast' && !u.searchParams.has('models') ? meteo('Europe/London', new Date().toISOString().slice(0, 10), 5) : undefined, async (asked) => {
     till.empty = true; try {
-      await assert.rejects(get(), /source_down: The forecast isn’t answering just now\. Try again later\./); assert.deepEqual(asked, []);
+      await assert.rejects(get(), /source_down: The forecast isn’t answering just now\. Try again later\./); assert.deepEqual(asked.filter((u) => u.includes('open-meteo')), []);
       till.empty = false; const first = await get(); await core.settled(); await env.DB.prepare("UPDATE cache SET until = until - 60 * 60000 WHERE key LIKE 'wx2:%'").run(); till.empty = true; const n = asked.length;
       const again = await get(); assert.equal(again.updated, first.updated); assert.equal(asked.length, n); assert.deepEqual(again.missing, ['models', 'air', 'sea']);
     } finally { till.empty = false; }

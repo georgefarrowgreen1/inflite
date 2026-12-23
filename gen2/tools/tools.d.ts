@@ -1,6 +1,6 @@
 // What tests use of the tools, which are plain JavaScript so that node runs them as they are.
 declare module '*/lint-design.mjs' { export function lint(files: Record<string, string>): string[] }
-declare module '*/lint-walls.mjs' { export function lintImports(files: Record<string, string>): string[]; export function lintBindings(services: Record<string, { text: string; src?: string }>): string[] }
+declare module '*/lint-walls.mjs' { export function lintImports(files: Record<string, string>): string[]; export function lintLoads(files: Record<string, string>): string[]; export function lintBindings(services: Record<string, { text: string; src?: string }>): string[] }
 declare module '*/docs.mjs' { export function docs(): Record<string, string>; export function brief(schema: unknown): string }
 declare module '*/browser.mjs' { export function launch(options?: import('playwright').LaunchOptions): Promise<import('playwright').Browser> }
 declare module '*/build.mjs' { export const facts: import('esbuild').Plugin; export const PUBLIC: string; export const MOST: number; export function run(o: { out?: string; quick?: boolean; entry?: string; say?: (line: string) => void }): Promise<unknown> }
@@ -11,8 +11,8 @@ declare module '*/ios-look.mjs' { export function swift(css: string): string; ex
 declare module '*/invite.mjs' { export function invitation(role?: 'member' | 'guest', email?: string | null, now?: number): Promise<{ code: string; row: { id: string; hash: string; role: string; email: string | null; created: number; expires: number } }> }
 declare module '*/turns.mjs' { export function turn(o?: { dir?: string; most?: number; every?: number; stale?: number; waiting?: () => void }): Promise<() => void> }
 declare module '*/shots.mjs' {
-  type Page = import('playwright').Page; export const SIZES: Record<'phone' | 'middle' | 'wide', { width: number; height: number }>; export function still(page: Page): Promise<void>; export function nameOf(path: string): string;
-  export function lookAt(page: Page, size: 'phone' | 'middle' | 'wide', name: string, out: string, o?: { long?: boolean }): Promise<{ wrong: string[] }>; export function look(page: Page, name: string, out: string, o?: { long?: boolean }): Promise<string[]>;
+  type Page = import('playwright').Page; type Size = 'phone' | 'middle' | 'wide' | 'large'; interface How { long?: boolean; big?: boolean } export const SIZES: Record<Size, { width: number; height: number }>; export function sizesOf(path: string, large?: boolean): Size[]; export function still(page: Page): Promise<void>; export function nameOf(path: string): string;
+  export function lookAt(page: Page, size: Size, name: string, out: string, o?: How): Promise<{ wrong: string[] }>; export function look(page: Page, name: string, out: string, o?: How): Promise<string[]>;
 }
 declare module '*/cloud.mjs' {
   export interface Said { ok: boolean; out: string; err: string } export interface Site { name: string; called: string; env: string; origin: string; first: boolean; services: Record<string, { name: string; vars: Record<string, string>; secrets?: { required: string[] }; d1_databases?: { database_name: string }[] }> }

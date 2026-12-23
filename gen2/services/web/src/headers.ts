@@ -4,12 +4,13 @@ import { b64std } from './hash.ts';
 /** Where Gen 1's screens fetch from by themselves: route weather, maps and prices. Nothing else leaves this origin. */
 const OUT = {
   connect: ['https://api.open-meteo.com', 'https://air-quality-api.open-meteo.com', 'https://geocoding-api.open-meteo.com', 'https://nominatim.openstreetmap.org', 'https://tiles.openfreemap.org', 'https://api.rainviewer.com', 'wss://streamer.finance.yahoo.com', 'wss://fitness.inflite.ai/api/fitness/ride-stream'],
-  img: ['https://tilecache.rainviewer.com', 'https://tiles.openfreemap.org'],
+  // (the last draws the rain map where a browser has no WebGL)
+  img: ['https://tilecache.rainviewer.com', 'https://tiles.openfreemap.org', 'https://tile.openstreetmap.org'],
 };
 export function pagePolicy(own: string, inline: { scripts: string[]; styles: string[] }) {
   const hashes = (l: string[]) => l.map((h) => ` 'sha256-${h}'`).join('');
-  // (the stream's own address is written out: older Safari doesn't count it as 'self')
-  return `default-src 'none'; script-src 'self'${hashes(inline.scripts)}; style-src 'self'${hashes(inline.styles)}; img-src 'self' data: blob: ${OUT.img.join(' ')}; font-src 'self'; connect-src 'self' ${own.replace(/^http/, 'ws')} ${OUT.connect.join(' ')}; media-src 'self' blob:; frame-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'${own.startsWith('https:') ? '; upgrade-insecure-requests' : ''}`;
+  // (the stream's own address is written out: older Safari doesn't count it as 'self'. A frame may show a blob: a file from the Library, once it's on the device)
+  return `default-src 'none'; script-src 'self'${hashes(inline.scripts)}; style-src 'self'${hashes(inline.styles)}; img-src 'self' data: blob: ${OUT.img.join(' ')}; font-src 'self'; connect-src 'self' ${own.replace(/^http/, 'ws')} ${OUT.connect.join(' ')}; media-src 'self' blob:; frame-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'${own.startsWith('https:') ? '; upgrade-insecure-requests' : ''}`;
 }
 /** A worker is held to its own file's policy, not the page's: so only Hive's engine and Chat's client (whose sums for a password are WebAssembly) may compile, only Hive's downloader may fetch a model, and only the rain map's may fetch a map. */
 export const workerPolicy = {
@@ -18,7 +19,7 @@ export const workerPolicy = {
   download: "default-src 'none'; frame-ancestors 'none'; script-src 'self'; worker-src 'self'; connect-src 'self' https://huggingface.co https://*.hf.co",
   map: "default-src 'none'; frame-ancestors 'none'; script-src 'self'; worker-src 'self'; connect-src 'self' https://tiles.openfreemap.org; img-src 'self' data: blob:",
 };
-export const policyOf = (path: string) => /^\/(hive\/local\/engine|chats\/roof\/core)\.js$/.test(path) ? workerPolicy.engine : path === '/hive/local/download.js' ? workerPolicy.download : path === '/weather/vendor/maplibre-gl-worker.mjs' ? workerPolicy.map : /\.m?js$/.test(path) ? workerPolicy.module : undefined;
+export const policyOf = (path: string) => /^\/(hive\/local\/engine|chats\/roof\/core)\.js$/.test(path) ? workerPolicy.engine : path === '/hive/local/download.js' ? workerPolicy.download : /^\/(?:weather|assets\/radar-[A-Z2-7]{8})\/vendor\/maplibre-gl-worker\.mjs$/.test(path) ? workerPolicy.map : /\.m?js$/.test(path) ? workerPolicy.module : undefined;
 
 const ONLY_DATA = "default-src 'none'; frame-ancestors 'none'";
 // (Bluetooth is for Astra: a turbo trainer, a heart strap)

@@ -73,12 +73,22 @@ export function mayDo(c: Pick<Connection, 'reads' | 'writes' | 'name' | 'signIn'
   return [c.reads.length ? `${c.signIn === 'key' ? 'Sends' : 'Reads'} ${named(c.reads)}.` : '', c.writes.length ? `Changes ${named(c.writes)} there when you change them here.` : `Never changes anything in ${c.name}.`].filter(Boolean);
 }
 export const connected = (c: Pick<Connection, 'state'>) => c.state !== 'off' && c.state !== 'soon';
+/** What's wrong with one of them, for Settings' own list: one that needs its owner first, and one that's only not answering isn't said to. */
+export const hurtSaid = (all: Pick<Connection, 'state' | 'name'>[]): string => { const by = (s: Connection['state']) => all.find((c) => c.state === s)?.name, out = by('signed-out'), down = by('failing'); return out ? `${out} needs you` : down ? `${down} isn’t answering` : ''; };
 /** Under a connection's name in the list. */
 export function connectionSaid(c: Connection, now: number, zone: string): string {
   switch (c.state) {
     case 'off': return c.gives; case 'soon': return c.note ?? 'Not ready yet.'; case 'paused': return 'Paused'; case 'signed-out': return 'Needs you to sign in again'; case 'failing': return c.note ?? 'Isn’t answering. InFlite keeps trying.';
     default: return c.lastSync ? `${c.signIn === 'key' ? 'Last sent' : 'Read'} ${lower(ago(c.lastSync, now, zone))}` : c.signIn === 'key' ? 'Waiting for the first one to be sent' : 'Reading for the first time';
   }
+}
+/** Whether it's doing just what it should: nothing about that is worth a line of its own. */
+const well = (c: Connection, now: number) => c.state === 'on' && c.signIn !== 'key' && !!c.lastSync && now - Date.parse(c.lastSync) < 36e5;
+/** A group of them, with what several would each say said once, over them all. A row then says only what's different about it: whose it is, what it
+ *  gives, or how it stands. What's wrong with one is always on its own row, however many it's wrong with. */
+export function saidOnce(all: Connection[], now: number, zone: string): { over?: string; rows: { of: Connection; detail: string }[] } {
+  const fine = all.filter((c) => well(c, now)).length > 1, notes = all.flatMap((c) => c.state === 'soon' ? [connectionSaid(c, now, zone)] : []), note = notes.find((n, i) => notes.indexOf(n) !== i);
+  return { over: fine ? 'Read in the last hour.' : note?.replace(/\bthis service\b/, 'each service'), rows: all.map((c) => { const said = connectionSaid(c, now, zone); return { of: c, detail: fine && well(c, now) ? c.account && c.account !== c.name ? c.account : c.gives : c.state === 'soon' && said === note ? c.gives : said }; }) };
 }
 /** What came of signing in to a service, from the address it sent them back to. */
 export function returned(q: Record<string, string>, all: Pick<Connection, 'id' | 'name'>[]): { ok: boolean; say: string; id: string } | null {
@@ -89,13 +99,14 @@ export function returned(q: Record<string, string>, all: Pick<Connection, 'id' |
 
 /* ---- rules ---- */
 export const MODES: { value: Rule['mode']; label: string }[] = [{ value: 'do', label: 'Do it' }, { value: 'suggest', label: 'Suggest' }, { value: 'quiet', label: 'Quiet' }];
-const DOES: Record<Rule['mode'], string> = { do: 'It’s done for you, and you’re told, with a way back.', suggest: 'You’re asked first.', quiet: 'It never happens.' };
+/** What each means, for every rule at once: said over them, by the name on its button. */
+export const modesSaid: [name: string, does: string][] = [['Do it', 'it’s done for you, and you’re told, with a way back.'], ['Suggest', 'you’re asked first.'], ['Quiet', 'it never happens.']];
 const OWN: Record<string, Partial<Record<Rule['mode'], string>>> = {
   birthdays: { do: 'They’re shown on the day.', suggest: 'They’re shown on the day, and you’re offered a reminder two days before.', quiet: 'They aren’t shown in your day.' },
   leave: { do: 'You’re shown when to leave.', suggest: 'You’re asked before it’s added.', quiet: 'You aren’t told when to leave.' },
 };
-/** What a rule does as it's set now. */
-export const modeSaid = (r: Pick<Rule, 'id' | 'mode'>) => OWN[r.id]?.[r.mode] ?? DOES[r.mode];
+/** What a rule does as it's set now, when that isn't just what they all do. */
+export const modeSaid = (r: Pick<Rule, 'id' | 'mode'>): string | undefined => OWN[r.id]?.[r.mode];
 /** The first generation has a rule that does the same, and both would move the same ride. */
 export const twinSaid = (r: Pick<Rule, 'id' | 'mode'>, gen1: boolean) => !gen1 || r.id !== 'ride-weather' ? null : r.mode === 'quiet' ? 'The InFlite you had before has a rule for this too. If you turn this one on, that one’s turned off, so that a ride’s only moved once.' : 'The same rule in the InFlite you had before has been turned off, so that a ride’s only moved once.';
 

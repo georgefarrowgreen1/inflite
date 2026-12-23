@@ -43,7 +43,7 @@ test('a list: ticking, adding, pasting and putting in order', () => {
 
 /* ---- keeping ---- */
 import { keeper, type Draft, type KeepDeps } from '../src/parts/keeping.ts'; import { patched, type Patch } from '../../packages/client/src/apply.ts';
-import { finder, grouped, recentWith, saidBy, snippetOf } from '../src/parts/find.ts'; import type { Item } from '@inflite/contract';
+import { finder, grouped, lineOf, recentWith, saidBy, snippetOf } from '../src/parts/find.ts'; import type { Item } from '@inflite/contract';
 const rest = (ms = 15) => new Promise((r) => setTimeout(r, ms)), QUICK = { pause: 20, most: 60, draft: 2 };
 const note = (words: Words, sealed = false): Doc => ({ id: 'itm_1', type: 'document', title: sealed ? 'Sealed note' : words.title, version: 1, space: 'me', sealed, links: [], updated: '2026-12-21T09:00:00.000Z', data: sealed ? { kind: 'note', sealed: JSON.stringify(words) } : { kind: 'note', body: words.body, checks: words.checks } }) as unknown as Doc;
 function desk(first: Words, sealed = false, kept: Draft | null = null) {
@@ -78,6 +78,7 @@ test('when it can’t be kept it says so, and still has it; while two versions w
 test('finding things on this device', () => {
   assert.ok(finder('blu lam')('The BLUE lamp')); assert.ok(!finder('lue')('blue')); assert.ok(finder('cafe')('Café')); assert.ok(!finder('  ')('a')); assert.equal(snippetOf('Title\nThe blue lamp', 'lam'), 'The blue lamp'); assert.match(snippetOf(`${'word '.repeat(60)}lamp ${'word '.repeat(60)}`, 'lamp'), /^….*lamp.*…$/); assert.equal(snippetOf('a (b', 'zz'), '');
   assert.equal(saidBy(note(w('<p>x</p>'), true)), ''); assert.match(saidBy(note(w('<p>x <b>y</b></p>', { checks: [c('Milk')] }))), /Milk[\s\S]*x/); const b = (id: string, type: string, detail = '') => ({ id, type, title: id, detail, space: 'me', source: 'inflite', updated: '' }) as never; assert.deepEqual(grouped([b('1', 'trip'), b('2', 'document'), b('3', 'trip')]).map(([g, all]) => [g, all.length]), [['Trips', 2], ['Notes and lists', 1]]);
+  const ride = (id: string, end: string) => lineOf({ id, type: 'activity', title: 'Morning ride', detail: '48 km', end, space: 'me', source: 'strava', updated: '' } as never); assert.deepEqual([ride('1', 'Saturday'), ride('2', '14 December')], ['Saturday · 48 km', '14 December · 48 km'], 'two of one name are told apart'); assert.equal(lineOf(b('1', 'trip', 'In March')), 'In March');
   assert.deepEqual(recentWith(['lam', 'boiler'], 'lamp'), ['lamp', 'boiler']); assert.deepEqual(recentWith(['boiler', 'lamp'], 'Lamp'), ['Lamp', 'boiler']); assert.deepEqual(recentWith(['a1'], 'x'), ['a1']);
 });
 test('the longest note there can be is made safe, and read, in no time, however its tags are written', () => {

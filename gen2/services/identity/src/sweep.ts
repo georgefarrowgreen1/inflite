@@ -5,23 +5,45 @@ import { Refused } from '@inflite/contract';
 import { chunks, together } from '@inflite/server';
 import { DAY, HOUR, type Env } from './env.ts';
 import { aliveOf, connected, ownWay, payOwed } from './gen1.ts';
+import { dayIn, GOING as SAY } from './store.ts';
 
-export interface Swept { tidied: number; back: number; owed: number; asked: number; missing: number; marked: number; held: boolean }
+export interface Swept { tidied: number; back: number; owed: number; asked: number; missing: number; marked: number; held: boolean; /** those whose going was put off, as a night was missed */ late: number }
+/** Longer than this since the last one, and a night was missed. */
+export const MISSED = 30 * HOUR;
+/** How long before anyone goes they're told so. */
+export const TOLD = 2 * DAY;
+/** Of someone marked as going: they asked to, and were told in time. Anything else is the version before's mark. */
+export const GOES = `(leaves IS NOT NULL AND leaves_told <= gone - ${TOLD})`;
 export async function sweep(env: Env, now = Date.now()): Promise<Swept> {
   const db = env.DB, r = await together(db, [
     db.prepare('DELETE FROM ceremonies WHERE expires < ?').bind(now), db.prepare('DELETE FROM qr WHERE expires < ?').bind(now), db.prepare('DELETE FROM recoveries WHERE expires < ?').bind(now),
     db.prepare("DELETE FROM wraps WHERE kind = 'device' AND whose IN (SELECT id FROM sessions WHERE seen < ?1 OR created < ?2)").bind(now - 180 * DAY, now - 365 * DAY), db.prepare('DELETE FROM sessions WHERE seen < ? OR created < ?').bind(now - 180 * DAY, now - 365 * DAY), db.prepare('DELETE FROM tokens WHERE expires < ?').bind(now),
     db.prepare('DELETE FROM invites WHERE COALESCE(used, expires) < ?').bind(now - 30 * DAY), db.prepare('DELETE FROM events WHERE at < ?').bind(now - 365 * DAY), db.prepare('DELETE FROM once WHERE at < ?').bind(now - DAY),
     db.prepare('DELETE FROM notices WHERE at < ?').bind(now - 2 * DAY), db.prepare('DELETE FROM names WHERE until < ?').bind(now),
+    db.prepare('DELETE FROM email_undos WHERE expires < ?').bind(now), db.prepare('DELETE FROM email_changes WHERE expires < ?1 AND day < ?1 - ?2').bind(now, DAY), db.prepare("DELETE FROM reports WHERE state = 'closed' AND closed < ?").bind(now - 365 * DAY),
   ]);
-  // (anyone going who didn't ask to was marked by the version before 2.1, for an older account that had gone. They're let back in, whether or not
-  //  the first generation answers, and it's looked at afresh. Whoever did ask is signed out)
-  const [back] = await db.batch([db.prepare('UPDATE accounts SET gone = NULL, gone_seen = ? WHERE gone IS NOT NULL AND leaves IS NULL').bind(now), ...['sessions', 'tokens', 'apps'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account IN (SELECT id FROM accounts WHERE gone IS NOT NULL AND leaves IS NOT NULL)`))]);
-  const out: Swept = { tidied: r.reduce((n, x) => n + x.meta.changes, 0), back: back!.meta.changes, owed: 0, asked: 0, missing: 0, marked: 0, held: false };
+  // (anyone going who didn't ask to, or not until later, was marked by the version before 2.1, for an older account that had gone. They're let back
+  //  in, whether or not the first generation answers, and it's looked at afresh. Whoever did ask is signed out)
+  const [back] = await db.batch([db.prepare(`UPDATE accounts SET gone = NULL, gone_seen = ? WHERE gone IS NOT NULL AND ${GOES} IS NOT TRUE`).bind(now), ...['sessions', 'tokens', 'apps'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account IN (SELECT id FROM accounts WHERE gone IS NOT NULL AND leaves IS NOT NULL)`))]);
+  const out: Swept = { tidied: r.reduce((n, x) => n + x.meta.changes, 0), back: back!.meta.changes, owed: 0, asked: 0, missing: 0, marked: 0, held: false, late: await putOff(db, now) };
   if (!connected(env)) return out;
   // (one that's failing says nothing about the rest)
   out.owed = await payOwed(env); const seen = await look(env, now); if (!seen) return { ...out, held: true };
   out.asked = seen.asked; out.missing = seen.gone.length; out.held = tooMany(out.missing, out.asked); if (!out.held) out.marked = await believe(env, seen, now); return out;
+}
+/** The version before takes no notice of anyone's date: whoever asked to go uses InFlite as though they hadn't. So if a night was missed, everyone
+ *  waiting has fourteen days again and hears so, before this one's written down. A day too long can be put right, and a day too short can't.
+ *  With nothing written down it's the first night there is, and there's nobody it could have missed. */
+async function putOff(db: D1Database, now: number): Promise<number> {
+  const last = await db.prepare("SELECT at FROM ran WHERE what = 'sweep'").first<number>('at'), leaves = now + 14 * DAY, ran = db.prepare("INSERT INTO ran (what, at) VALUES ('sweep', ?) ON CONFLICT (what) DO UPDATE SET at = MAX(at, excluded.at)").bind(now);
+  const going = last !== null && last < now - MISSED ? (await db.prepare('SELECT id, zone FROM accounts WHERE leaves IS NOT NULL AND gone IS NULL').all<{ id: string; zone: string }>()).results : []; if (!going.length) { await ran.run(); return 0; }
+  const list = JSON.stringify(going.map((a) => ({ id: a.id, title: `Your account will now be deleted on ${dayIn(a.zone, leaves)}` }))), which = "(SELECT value ->> 'id' FROM json_each(?1))";
+  await db.batch([
+    db.prepare(`DELETE FROM notices WHERE tag = 'leaving' AND account IN ${which}`).bind(list),
+    db.prepare(`${TELL} SELECT a.id, ?2, j.value ->> 'title', ?3, 'leaving' FROM json_each(?1) j JOIN accounts a ON a.id = j.value ->> 'id' WHERE a.leaves IS NOT NULL AND a.gone IS NULL`).bind(list, now, SAY),
+    db.prepare(`UPDATE accounts SET leaves = ?2, leaves_told = NULL WHERE id IN ${which} AND leaves IS NOT NULL AND gone IS NULL`).bind(list, leaves), ran,
+  ]);
+  return going.length;
 }
 
 /* ---- accounts deleted in the first generation ---- */

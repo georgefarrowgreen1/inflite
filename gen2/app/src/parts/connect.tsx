@@ -1,7 +1,7 @@
 // Connecting a service, by whichever way it signs in. For joining and settings.
 import { useState } from 'preact/hooks';
 import { Button, CopyBox, Field, Label, Stack, Steps, Text } from '@inflite/ui';
-import { call, confirmThen, refresh } from '../data.ts';
+import { call, confirmThen, load, refresh } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import type { Connection } from './getting-in.ts';
 import { inApp, usePhone } from './in-app.ts';
@@ -16,7 +16,7 @@ export function Connect({ of: c, again, onDone, main = true }: { of: Connection;
     const r = await doing.run(async () => {
       const got = await confirmThen(() => call('connections.start', { params: { id: c.id }, body: fields.length ? { fields: filled } : {} }));
       // (some services won't sign anyone in inside an app, so the app shows their page where Safari's sign-ins are. A new key stops this iPhone's own)
-      if (inApp()) { const n = await import('../native.ts'); if (got.state === 'go' && got.url) await n.signInTo(got.url, c.id); else if (got.key) await n.healthOff(c.id); } return got;
+      if (inApp()) { const n = await load(() => import('../native.ts')); if (got.state === 'go' && got.url) await n.signInTo(got.url, c.id); else if (got.key) await n.healthOff(c.id); } return got;
     }); if (!r.ok) return;
     if (r.got.state === 'go' && r.got.url) { if (!inApp()) location.assign(r.got.url); return; } void refresh((n, s) => s === 'live' || n === 'access.list'); if (r.got.key) show(r.got.key); else onDone(r.got.id);
   };

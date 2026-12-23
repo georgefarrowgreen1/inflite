@@ -3,6 +3,7 @@ import * as library from '@cloudflare/workers-oauth-provider';
 import { provider, type OAuth } from './apps.ts';
 import { itself, say, send } from './calls.ts';
 import { sweep, ties } from './across.ts';
+import { check } from './checkup.ts';
 import type { Env } from './env.ts';
 import { front, world } from './router.ts';
 
@@ -18,7 +19,8 @@ export default {
     // (what identity has to say at a time of its own goes out with the answer, as with any call)
     if (at.cron === '*/10 * * * *') {
       const now = async (what: string, go: () => Promise<unknown>) => { try { await go(); } catch (e) { say(what, { code: (e as { code?: string }).code ?? 'broken' }); } };
-      await Promise.all([now('due', () => send(world(env, ctx, own, o), 'identity.due', itself('acc_inflite'))), now('ties', () => ties(world(env, ctx, own, o)))]); return;
+      // (none of them waits for another)
+      await Promise.all([now('due', () => send(world(env, ctx, own, o), 'identity.due', itself('acc_inflite'))), now('check', () => check(world(env, ctx, own, o))), now('ties', () => ties(world(env, ctx, own, o)))]); return;
     }
     // (each by itself: one that can't doesn't stop the other)
     const [gone] = await Promise.allSettled([sweep(world(env, ctx, own, o)), env.OAUTH_KV ? o.tidy(env) : null]);

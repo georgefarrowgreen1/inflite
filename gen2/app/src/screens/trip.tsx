@@ -11,6 +11,7 @@ import { kindOf } from '../parts/kinds.ts';
 import { LinkSheet } from '../parts/link.tsx';
 import { useNow } from '../parts/now.ts';
 import { FilePick, TickRow } from '../parts/pick.tsx';
+import { removedSaid } from '../parts/removed.ts';
 import { staysWith, writable } from '../parts/rights.ts';
 import { Failed, Gone, MissingSources } from '../parts/state.tsx';
 import { PARTS, GOES, blankPart, checkPart, costOf, draftPart, inForecast, partOf, stopsOn, tripDays, withPart, type Part, type PartDraft, type Stop, type Trip } from '../parts/trip.ts';
@@ -35,8 +36,9 @@ function Whole({ trip, history }: { trip: Trip; history: Parameters<typeof Histo
   const groups: [string, Item[]][] = [['To decide', polls], ['Places', placed], ['Tickets and files', has('file', 'folder')], ['Notes and lists', has('note', 'list', 'document')], ['Routes', has('route')], ['To do', has('task')], ['People', has('person', 'business')]];
   const notes = plainOf(trip.data.notes);
   return <Detail title={trip.title} lead={[leadOf(trip, a), trip.data.place && !trip.title.includes(trip.data.place) && trip.data.place].filter(Boolean).join(', ') || undefined} from={footOf(trip, spaces, me.value?.account ?? '')}
-    actions={!fixed && <><Button onClick={() => set('change')}>Change</Button>{writable(spaces).length > 0 && <Button onClick={() => set('share')}>Who can see it</Button>}<Button kind="bad" onClick={() => { did(`“${trip.title}” is removed`, items.remove(trip.id)); closePane(); }}>Remove</Button></>}>
-    <LookOnly item={trip} /><Because item={trip} />{notes && <Written>{notes}</Written>}{!fixed && <Line><Button kind="go" glyph="plus" onClick={() => set('add')}>Add to the trip</Button></Line>}
+    main={!fixed && <><Button kind="go" glyph="plus" onClick={() => set('add')}>Add to the trip</Button><Button onClick={() => set('change')}>Change</Button></>}
+    more={fixed ? [] : [...(writable(spaces).length > 0 ? [{ label: 'Who can see it', glyph: 'people' as const, onPick: () => set('share') }] : []), { label: 'Remove', glyph: 'bin', onPick: () => { did(removedSaid(`“${trip.title}”`), items.remove(trip.id)); closePane(); } }]}>
+    <LookOnly item={trip} /><Because item={trip} />{notes && <Written>{notes}</Written>}
     {plans.data && <MissingSources all={plans.data.missing} />}
     {days.length ? <Days trip={trip} days={days} views={plans.data?.days} goes={goes} place={placed.find((p) => p.type === 'place')?.id} onPart={fixed ? undefined : (part) => set({ part })} /> : <Text tone="mut">{fixed ? 'It has no dates yet.' : 'It has no dates yet. Add what’s booked, or choose Change to say when it is.'}</Text>}
     <Packing trip={trip} fixed={!!fixed} />
