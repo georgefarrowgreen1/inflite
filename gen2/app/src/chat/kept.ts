@@ -15,7 +15,7 @@ import type { Media } from './media.ts';
 import type { ChatDb, Kept, Write } from './store.ts';
 
 export interface KeepingDeps {
-  db: ChatDb; call: Call; lock<T>(name: string, go: () => Promise<T>): Promise<T>; /** this person's Chat keys, the one in use first */ me(): Promise<Mine[]>;
+  db: ChatDb; call: Call; lock<T>(name: string, go: () => Promise<T>): Promise<T>; /** this person's Chat keys, the one in use first */ me(): Promise<Mine[]>; /** looks at them again, in case another device has put a new one in their place */ renew?(): Promise<unknown>;
   /** two devices' `keys` put together (trust.ts, `merged`). A group's list and a draft are seen to here */ together(mine: unknown, theirs: unknown): unknown;
   /** asks InFlite for what's new (wire.ts), when it won't have ours because another device's came first */ look(): Promise<void>;
   files: Pick<Media, 'ready' | 'knows' | 'file' | 'drop'>; online: ReadonlySignal<boolean>; /** the page is being looked at: when it's put away, nothing waits */ seen: ReadonlySignal<boolean>; now?(): number; pause?(ms: number): Promise<unknown>;
@@ -42,11 +42,13 @@ const writing = (x: unknown): Writing | null => { const w = x as Partial<Writing
 
 export function keeping(d: KeepingDeps): Keeping {
   const { db } = d, now = d.now ?? Date.now, pause = d.pause ?? ((ms: number) => new Promise((ok) => { setTimeout(ok, ms); }));
-  let over = false; const hearers = new Set<(name: string, here: boolean) => void>(), /** those opened already */ known = new Map<string, { box: string; version: number; v: unknown }>();
+  let over = false; const hearers = new Set<(name: string, here: boolean) => void>(), /** those opened already */ known = new Map<string, { box: string; version: number; v: unknown }>(), renewed = new Set<string>();
   /** Null: it's put away. Undefined: none of their keys opens it, and none ever will. */
   async function opened(name: string, box: string, version: number): Promise<unknown> {
     if (!box) return null; const had = known.get(name); if (had?.box === box && had.version === version) return had.v;
-    try { const v = await openKept(await d.me(), name, version, box); known.set(name, { box, version, v }); return v; } catch (e) { if (e instanceof LockError) return undefined; throw e; }
+    const go = async () => { try { const v = await openKept(await d.me(), name, version, box); known.set(name, { box, version, v }); return v; } catch (e) { if (e instanceof LockError) return undefined; throw e; } }, v = await go();
+    // (locked by a device that has a newer key than this one: without it this would put its own in place of what that one knows. It looks once for each)
+    if (v !== undefined || !isGuarded(name) || !d.renew || renewed.has(box)) return v; renewed.add(box); await d.renew().catch(() => { renewed.delete(box); }); return go();
   }
   const sealed = async (name: string, version: number, v: unknown) => { if (v === null) return ''; const [me] = await d.me(); if (!me) throw new LockError('missing'); const box = await sealKept(me, name, version, v as object); known.set(name, { box, version, v }); return box; };
   const rowOf = async (name: string) => { const k = await db.get('kept', name); return k && { ...k, v: await opened(name, k.box, k.version) }; };

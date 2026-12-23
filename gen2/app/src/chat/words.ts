@@ -108,10 +108,12 @@ export function shown(d: ShownDeps): Shown {
     }
   };
   const happened = (s: Said): Happened => ({ is: s.note!.is, who: (s.note!.who ?? [s.by]).map(them), ...(s.note!.name === undefined ? {} : { name: s.note!.name }), ...(s.note!.days === undefined ? {} : { days: s.note!.days }) });
+  /** What's waiting to be said, as it was last changed: undefined while it's being opened, null when it can't be. */
+  const waitingWords = (o: Out & { do: 'say' }, mine: Out[]): Body | null | undefined => { const e = mine.filter((x): x is Out & { do: 'edit' } => x.do === 'edit' && x.id === o.id && x.trouble?.why !== 'no').at(-1); return e && had<Body | null>(`out ${e.turn}`, e.box) || had<Body | null>(`out ${o.turn}`, o.box); };
   function lastLine(c: ChatRow, mine: Out[]): { line?: string; at: number; fresh?: { by?: string } } {
-    const tail = tails.value.get(c.id), hidden = new Set(mine.flatMap((o) => o.do === 'hide' ? [o.id] : [])), all = (tail?.said ?? []).filter((s) => !hidden.has(s.id) && !faded(s, c)), s = all.at(-1), waits = mine.filter((o) => o.do === 'say' && !all.some((x) => x.id === o.id)).at(-1), group = c.kind === 'group';
+    const tail = tails.value.get(c.id), hidden = new Set(mine.flatMap((o) => o.do === 'hide' ? [o.id] : [])), all = (tail?.said ?? []).filter((s) => !hidden.has(s.id) && !faded(s, c)), s = all.at(-1), waits = mine.filter((o): o is Out & { do: 'say' } => o.do === 'say' && !all.some((x) => x.id === o.id)).at(-1), group = c.kind === 'group';
     const lead = (by: string, words: string) => !group ? words : `${by === account ? 'You' : first(nameOf(by))}: ${words}`;
-    if (waits) { const b = had<Body | null>(`out ${waits.turn}`, 'box' in waits ? waits.box ?? '' : ''); return { ...(b ? { line: lead(account, d.short(b)) } : b === null ? { line: '' } : {}), at: Math.max(waits.at, ms(s?.at)) }; }
+    if (waits) { const b = waitingWords(waits, mine); return { ...(b ? { line: lead(account, d.short(b)) } : b === null ? { line: '' } : {}), at: Math.max(waits.at, ms(s?.at)) }; }
     const joined = ms(c.people.find((p) => p.account === account)?.joined), at = Math.max(ms(s?.at), ms(c.last)) || joined;
     if (!tail || !s && c.last) return { at };
     // (nothing's been said yet that this person has: only that there's a chat)
@@ -141,8 +143,8 @@ export function shown(d: ShownDeps): Shown {
     return o.trouble ? { state: 'stopped', why: o.trouble.why, ...(o.trouble.said ? { said: o.trouble.said } : {}) } : { state: 'waiting' };
   }
   const waits = (b: Body): Had[] => (b.files ?? []).map((f) => ({ ...f }));
-  function lineOfOut(o: Out & { do: 'say' }): Line {
-    const b = had<Body | null>(`out ${o.turn}`, o.box), known = opened.get(`out ${o.turn}`)?.sig === o.box;
+  function lineOfOut(o: Out & { do: 'say' }, mine: Out[]): Line {
+    const b = waitingWords(o, mine), known = opened.get(`out ${o.turn}`)?.sig === o.box;
     return { id: o.id, at: o.at, mine: true, by: account, name: nameOf(account), avatar: d.face(account) ?? null, ...(b ? { body: b } : { not: known ? 'locked' as const : 'opening' as const }), files: b ? waits(b) : [], marks: [], going: goingOf(o), can: { edit: false, back: false, forward: false, mark: false } };
   }
   function lineOf(s: Said, on: MarkRow[], c: ChatRow, mine: Out[]): Line {
@@ -224,7 +226,7 @@ export function shown(d: ShownDeps): Shown {
     const same = (l: Line): Line => { const sig = JSON.stringify({ ...l, body: undefined }), was = lines.get(l.id); if (was?.sig === sig && was.line.body === l.body) return was.line; lines.set(l.id, { sig, line: l }); return l; };
     const all = computed<Line[]>(() => {
       void more.value; const c = rows.value.get(w.chat.value ?? ''); if (!c) return []; const mine = outOf(c.id), hidden = new Set(mine.flatMap((o) => o.do === 'hide' ? [o.id] : [])), is = w.said.value.filter((s) => !hidden.has(s.id) && !faded(s, c)), has = new Set(is.map((s) => s.id));
-      return [...is.map((s) => same(lineOf(s, w.marks.value.get(s.id) ?? [], c, mine))), ...(w.short.value ? [] : mine.flatMap((o) => o.do === 'say' && !has.has(o.id) && !hidden.has(o.id) ? [same(lineOfOut(o))] : []))];
+      return [...is.map((s) => same(lineOf(s, w.marks.value.get(s.id) ?? [], c, mine))), ...(w.short.value ? [] : mine.flatMap((o) => o.do === 'say' && !has.has(o.id) && !hidden.has(o.id) ? [same(lineOfOut(o, mine))] : []))];
     });
     const later = computed<Later[]>(() => {
       void more.value; const id = w.chat.value, mine = out.value.filter((o) => o.chat === id), l = new Map<string, Later>(); for (const r of laters.value.values()) if (r.chat === id) { const b = had<Body | null>(`later ${r.id}`, `${r.version}`); l.set(r.id, { id: r.id, chat: r.chat, due: ms(r.due), ...(b ? { body: b } : {}), files: b ? waits(b) : [], ...(r.stuck ? { stuck: r.stuck } : {}) }); }

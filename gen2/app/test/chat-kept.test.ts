@@ -9,9 +9,9 @@ const stops: (() => void)[] = []; afterEach(() => { for (const f of stops.splice
 const newKey = async () => mineOf(await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair);
 type Known = Record<string, string>;
 /** One of Maya's devices: `keys` holds a word for each person, and two of them together have everybody. */
-function device(w: Talking, mine: Mine[], o: Parameters<typeof page>[2] = {}) {
+function device(w: Talking, mine: Mine[], o: Parameters<typeof page>[2] & { renew?: () => Promise<unknown> } = {}) {
   const p = page(w, MAYA, o), files = media({ db: p.db, call: p.call, online: p.online, now: w.now, draw: async (f) => ({ blob: new Blob([await f.arrayBuffer()], { type: 'image/jpeg' }), w: 40, h: 30 }) });
-  const kept = keeping({ db: p.db, call: p.call, lock: p.lock, me: async () => mine, together: (a, b) => ({ ...b as Known, ...a as Known }), look: p.wire.look, files, online: p.online, seen: p.seen, now: w.now, pause: p.time.pause }), heard: string[] = []; kept.heard((n, here) => { heard.push(`${n}${here ? '' : ' elsewhere'}`); });
+  const kept = keeping({ db: p.db, call: p.call, lock: p.lock, me: async () => mine, ...(o.renew ? { renew: o.renew } : {}), together: (a, b) => ({ ...b as Known, ...a as Known }), look: p.wire.look, files, online: p.online, seen: p.seen, now: w.now, pause: p.time.pause }), heard: string[] = []; kept.heard((n, here) => { heard.push(`${n}${here ? '' : ' elsewhere'}`); });
   const d = { ...p, kept, files, heard, add: (who: string, word: string) => kept.change<Known>('keys', (k) => ({ ...k, [who]: word })), look: async () => { p.told(); await p.rest(); } }; stops.push(() => { kept.stop(); files.stop(); p.stop(); }); return d;
 }
 const there = async (w: Talking, name: string) => (await all<{ box: string; version: number }>(w.DB, 'SELECT box, version FROM kept WHERE account = ?1 AND name = ?2', MAYA, name))[0];
@@ -25,6 +25,10 @@ test('it’s here at once, sent after, and on the other device; InFlite has only
 test('two devices that each changed it have both, whoever was first and whoever had no connection', async () => {
   const w = await talking(), me = await newKey(), a = device(w, [me]), b = device(w, [me]); await a.add('tom', 'one'); await a.rest(); await b.look(); b.online.value = false; await b.add('ada', 'two'); await b.add('nan', 'three'); await a.add('bo', 'four'); await a.rest(); await b.rest(); b.online.value = true; await b.rest(); await a.look(); await b.look(); await a.rest();
   const both = { tom: 'one', bo: 'four', ada: 'two', nan: 'three' }; for (const d of [a, b]) { assert.deepEqual(await d.kept.get('keys'), both); assert.ok(!(await d.db.get('kept', 'keys'))!.mine); } const is = (await there(w, 'keys'))!; assert.deepEqual(await openKept([me], 'keys', is.version, is.box), both);
+});
+test('a device whose key was changed on another looks for the new one, and keeps what that one knows', async () => {
+  const w = await talking(), old = await newKey(), next = await newKey(), had = [old]; let looks = 0; const a = device(w, [next, old]), b = device(w, had, { renew: async () => { looks++; had.unshift(next); } }); await b.add('tom', 'one'); await b.rest(); await a.look();
+  await a.add('ada', 'two'); await a.rest(); await b.look(); await b.rest(); const both = { tom: 'one', ada: 'two' }; assert.deepEqual(await b.kept.get('keys'), both); assert.equal(looks, 1); await b.add('bo', 'three'); await b.rest(); await a.look(); assert.deepEqual(await a.kept.get('keys'), { ...both, bo: 'three' });
 });
 test('sent, and the answer lost: it’s sent again and is one change, not two', async () => {
   const w = await talking(), me = await newKey(), a = device(w, [me]); await a.rest(); let lose = true; a.way.after = (n) => { if (lose && n === 'chat.keep') { lose = false; throw new CallFailed('offline'); } }; await a.add('tom', 'one'); await a.rest(); assert.ok((await a.db.get('kept', 'keys'))!.mine); await a.pass(2000); assert.equal((await there(w, 'keys'))!.version, 1); assert.ok(!(await a.db.get('kept', 'keys'))!.mine);
