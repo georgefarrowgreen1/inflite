@@ -11,6 +11,7 @@ import { MANY, baseOf, connectorFor, connectorOf, counted, going, live, logged, 
 import { goingOn } from './going-on.ts';
 import { quietAgain, quietThere, rouse } from './hush.ts';
 import { tellMailbox } from './mail-out.ts';
+import { homeOf } from './left.ts';
 import * as moving from './moving.ts';
 import { arrived, feed, isPart, livesHere, movingNow, settled } from './moves/diary.ts';
 import { bring, giveBack } from './moves/morning.ts';
@@ -95,7 +96,11 @@ export class Account {
     } catch (e) { broke('alarm', e); }
     try { await this.plan(); } catch (e) { broke('plan', e); await this.ctx.storage.setAlarm(this.d.now() + MIN); }
   }
-  nudge(name: 'rules' | 'out') { this.sooner(name, this.d.now() + 5000); }
+  /** Soon. A connection that's being read now is read once more after, since what it's wanted for may have come too late for this time; and one that was cut off part way waits its turn, as it does in `look`. */
+  nudge(name: 'rules' | 'out' | `sync:${string}`) {
+    const soon = () => this.sooner(name, this.d.now() + 5000), now = [...this.runs].find((r) => r.full && name === `sync:${r.id}`);
+    if (now) void now.done.then(() => { if (!now.stop.signal.aborted) soon(); return this.plan(); }).catch((e) => broke('nudge', e)); else if (!this.recall(`begun:${name.split(':')[1]}`)) soon();
+  }
   /** Something is waiting for quiet hours or a ride to end, which is worth looking at then. */
   held(at: number) { this.sooner('held', at); }
   /** No one to do anything as: they've gone, or are going. What's moving waits for them, and the rest starts again when they're next here. */
@@ -281,7 +286,7 @@ export class Account {
     const base = connectorOf(this.d, asked), typedIn = base.signIn.how === 'fields' ? typed(base.signIn.fields, given) : null, id = base.many && typedIn ? await this.which(baseOf(asked), typedIn.url ?? '') : asked, c = connectorOf(this.d, id), soon = waiting(this.env, c), s = c.signIn; if (soon) throw new Refused('cannot', soon);
     await this.still(id); if (c.kind === 'inflite' && !actor.gen1) throw new Refused('cannot', 'That’s for people who already have an InFlite account.');
     if ((await rowOf(this.env, this.account, id))?.state === 'ending') { try { await this.finish(id); } catch (e) { broke('end', e); throw new Refused('busy', `InFlite is still clearing up after the last time. Try again in a minute.`, { retry: 60 }); } }
-    if (s.how === 'oauth') return { state: 'go', url: await goTo(this.env, this.account, id, s, `${this.env.ORIGIN ?? origin}/v2/connections/${encodeURIComponent(id)}/back`, this.d.now()) };
+    if (s.how === 'oauth') return { state: 'go', url: await goTo(this.env, this.account, id, s, `${homeOf(this.env, origin)}/v2/connections/${encodeURIComponent(id)}/back`, this.d.now()) };
     if (s.how === 'key') { const key = `ifk_${secret(32)}`; await this.connect(c, actor, {}, await hashText(key)); return { state: 'on', key }; }
     await this.connect(c, actor, typedIn ? { fields: typedIn } : {}, null, called); return { state: 'on', ...c.many ? { id } : {} };
   }

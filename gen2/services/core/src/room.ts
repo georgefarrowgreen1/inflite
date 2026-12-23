@@ -43,7 +43,7 @@ export async function room(env: Env, owner: string, me: string, size: number, no
   throw new Refused('too_big', left < 1 ? `That’s ${said(size)}, and you have no room left. ${how}` : said(size) === said(left) ? `That’s just more than the ${said(left)} you have left. ${how}` : `That’s ${said(size)}, and you have ${said(left)} left. ${how}`);
 }
 /** Writes an upload down, only if there's still room for it. */
-export const begin = async (env: Env, u: Upload, owner: string): Promise<boolean> => !!await env.DB.prepare(`INSERT INTO uploads (${COLS.join(', ')}) SELECT ${COLS.map((_, i) => `?${i + 1}`).join(', ')} WHERE ${fits('?13', '?7', '?11', '?14')} RETURNING id`).bind(...COLS.map((k) => u[k]), owner, roomIn(env)).first();
+export const begin = async (env: Env, u: Upload, owner: string): Promise<boolean> => !!await env.DB.prepare(`INSERT INTO uploads (${COLS.join(', ')}) SELECT ${COLS.map((_, i) => `?${i + 1}`).join(', ')} WHERE ${fits('?13', '?7', '?11', '?14')} ON CONFLICT DO NOTHING RETURNING id`).bind(...COLS.map((k) => u[k]), owner, roomIn(env)).first();
 /** Keeps an upload's room for it as it goes on, and asks for it again if it had been quiet too long. */
 export async function goOn(env: Env, u: Upload, now: number): Promise<void> {
   if (u.at > now - QUIET / 2) return; const db = env.DB, owner = await db.prepare('SELECT owner FROM items WHERE id = ?1 AND deleted IS NULL').bind(u.replaces).first<string>('owner') ?? u.account;
