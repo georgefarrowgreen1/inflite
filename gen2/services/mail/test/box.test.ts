@@ -6,7 +6,7 @@ import { DAY, MIN } from '../src/env.ts';
 import { tick } from '../src/timer.ts';
 
 const start = async () => { const w = world(); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); await w.t.ok(w.tom, 'mail.claim', { body: { name: 'tom.reed' } }); return w; };
-const get = (w: World, o: Partial<Parameters<typeof eml>[0]> = {}, now?: number) => w.deliver(eml(o), 'ada@me.inflite.ai', 'x@lane.example', now);
+const get = (w: World, o: Partial<Parameters<typeof eml>[0]> = {}, now?: number) => w.deliver(eml(o), 'ada@inflite.ai', 'x@lane.example', now);
 const list = (w: World, query: object = {}, a = w.ada) => w.t.ok(a, 'mail.list', { query }), subjects = async (w: World, query: object) => (await list(w, query)).threads.map((t) => t.subject);
 const code = async (p: Promise<{ ok: boolean; error?: { code: string } }>) => { const r = await p; return r.ok ? 'ok' : r.error!.code; };
 const change = (w: World, id: string, body: object, a = w.ada) => w.t.ok(a, 'mail.change', { params: { id }, body });
@@ -18,7 +18,7 @@ test('page after page, nothing’s missed and nothing comes twice, even when man
 });
 test('searching finds the start of a word, an accent left out, a person and a file’s name, and only ever your own', async () => {
   const w = await start(); await get(w, { Subject: 'Café plans', body: 'Shall we try the bakery on Saturday?' }); await get(w, { From: 'Zoë Hill <zoe@hill.example>', Subject: 'Tickets', 'Content-Type': 'multipart/mixed; boundary=m', body: '--m\nContent-Type: text/plain\n\nHere\n--m\nContent-Type: application/pdf; name="seat map.pdf"\nContent-Disposition: attachment\n\nx\n--m--' });
-  await w.deliver(eml({ Subject: 'Café for Tom' }), 'tom.reed@me.inflite.ai');
+  await w.deliver(eml({ Subject: 'Café for Tom' }), 'tom.reed@inflite.ai');
   for (const [q, want] of [['cafe', ['Café plans']], ['bak', ['Café plans']], ['zoe', ['Tickets']], ['seat', ['Tickets']], ['cafe bakery', ['Café plans']], ['cafe tickets', []], ['zoe@hill.example', ['Tickets']], ['who : acc_tom', []], ['"', []], ['cafe" OR who : "acc_tom', []], ['NEAR(a b)', []], ['*', []]] as const) assert.deepEqual(await subjects(w, { q }), want, q);
   assert.deepEqual(await subjects(w, { person: 'Zoe@Hill.example' }), ['Tickets']); assert.deepEqual(await subjects(w, { person: 'oe@hill.example' }), [], 'not part of an address'); assert.deepEqual(await subjects(w, { person: 'maya@lane.example', q: 'bakery' }), ['Café plans']);
   const [t] = (await list(w, { q: 'bakery' })).threads; await change(w, t!.id, { box: 'archive' }); assert.deepEqual(await subjects(w, { q: 'bakery' }), ['Café plans'], 'filed away, it’s still found'); await change(w, t!.id, { box: 'bin' }); assert.deepEqual(await subjects(w, { q: 'bakery' }), []); assert.deepEqual(await subjects(w, { q: 'bakery', box: 'bin' }), ['Café plans']);
@@ -67,9 +67,9 @@ test('a file opens only for its owner, in part when asked, and never as a page',
 });
 
 test('an address is one each, kept for good, and never given to someone else after', async () => {
-  const w = await start(); assert.equal(await code(w.t.call(w.ada, 'mail.claim', { body: { name: 'ada2' } })), 'cannot'); assert.deepEqual(await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }), { address: 'ada@me.inflite.ai' }, 'asked twice, it’s still theirs');
+  const w = await start(); assert.equal(await code(w.t.call(w.ada, 'mail.claim', { body: { name: 'ada2' } })), 'cannot'); assert.deepEqual(await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }), { address: 'ada@inflite.ai' }, 'asked twice, it’s still theirs');
   const eve = { ...w.ada, account: 'acc_eve', name: 'Eve' }, both = await Promise.all([w.t.call(eve, 'mail.claim', { body: { name: 'eve' } }), w.t.call({ ...eve, account: 'acc_eva' }, 'mail.claim', { body: { name: 'e.v.e' } })]); assert.equal(both.filter((r) => r.ok).length, 1);
-  assert.deepEqual((await w.t.ok(w.ada, 'mail.addresses')).addresses, [{ address: 'ada@me.inflite.ai', main: true, kind: 'inflite', state: 'on' }]);
+  assert.deepEqual((await w.t.ok(w.ada, 'mail.addresses')).addresses, [{ address: 'ada@inflite.ai', main: true, kind: 'inflite', state: 'on' }]);
   await w.t.ok({ ...w.ada, via: 'system' }, 'mail.remove', { body: {} }); assert.equal(await code(w.t.call(eve, 'mail.claim', { body: { name: 'ada' } })), 'cannot'); assert.equal(await get(w), 'This address doesn’t exist.');
 });
 test('mail from a connected mailbox: once each, read where it was read, and its Sent as sent', async () => {
@@ -84,7 +84,7 @@ test('a mailbox that’s disconnected takes its mail with it, and only its own',
   await w.t.ok(sys, 'mail.remove', { body: { mailbox: 'con_1' } }); assert.deepEqual(await subjects(w, {}), ['Stays']); assert.deepEqual(await subjects(w, { q: 'goes' }), []); assert.equal(w.bucket.all.size, 2); assert.equal((await w.ingest(w.ada, eml(), 'con_1', '2')).status, 404, 'nothing more of its comes in'); assert.equal(await code(w.t.call(sys, 'mail.remove', { body: { mailbox: 'inflite' } })), 'not_found');
 });
 test('everything can be taken away, whole, and then everything can go', async () => {
-  const w = await start(), sys = { ...w.ada, via: 'system' as const }, blob = 'x'.repeat(10_000); await get(w, { Subject: 'One “quoted”', 'Content-Type': 'multipart/mixed; boundary=m', body: `--m\nContent-Type: text/plain\n\nHere\n--m\nContent-Type: text/plain; name=a.txt\nContent-Disposition: attachment\n\n${blob}\n--m--` }); const up = await w.t.raw(w.ada, 'mail.attach', { query: { name: 'b.bin' }, raw: new Uint8Array([1, 2, 3, 4]) }), { id: file } = await up.json() as { id: string }; await w.t.ok(w.ada, 'mail.draft', { params: { id: 'msg_draft0001' }, body: { subject: 'Half', text: 'done', files: [file] } }); await w.deliver(eml({ Subject: 'Tom’s' }), 'tom.reed@me.inflite.ai');
+  const w = await start(), sys = { ...w.ada, via: 'system' as const }, blob = 'x'.repeat(10_000); await get(w, { Subject: 'One “quoted”', 'Content-Type': 'multipart/mixed; boundary=m', body: `--m\nContent-Type: text/plain\n\nHere\n--m\nContent-Type: text/plain; name=a.txt\nContent-Disposition: attachment\n\n${blob}\n--m--` }); const up = await w.t.raw(w.ada, 'mail.attach', { query: { name: 'b.bin' }, raw: new Uint8Array([1, 2, 3, 4]) }), { id: file } = await up.json() as { id: string }; await w.t.ok(w.ada, 'mail.draft', { params: { id: 'msg_draft0001' }, body: { subject: 'Half', text: 'done', files: [file] } }); await w.deliver(eml({ Subject: 'Tom’s' }), 'tom.reed@inflite.ai');
   const r = await w.t.raw(sys, 'mail.export'), all = await r.json() as { addresses: unknown[]; next: null; messages: { subject: string; box: string; text: string; original: string | null; files: { name: string; content?: string }[] }[] }; assert.equal(all.next, null); assert.equal(all.addresses.length, 1); assert.deepEqual(all.messages.map((m) => m.subject).sort(), ['Half', 'One “quoted”']);
   const one = all.messages.find((m) => m.box === 'inbox')!, half = all.messages.find((m) => m.box === 'drafts')!; assert.ok(Buffer.from(one.original!, 'base64').toString().includes(blob)); assert.deepEqual(half.files, [{ name: 'b.bin', type: 'application/octet-stream', size: 4, content: 'AQIDBA==' }]); assert.ok(!JSON.stringify(all).includes('Tom’s'));
   await w.t.ok(sys, 'mail.remove', { body: {} }); assert.ok([...w.bucket.all.keys()].every((k) => k.startsWith('a/acc_tom/'))); for (const t of ['messages', 'threads', 'files', 'addresses', 'accounts', 'bookings', 'told', 'unwanted', 'once']) assert.equal(await w.env.DB.prepare(`SELECT count(*) AS n FROM ${t} WHERE account = 'acc_ada'`).first('n'), 0, t); assert.equal(await w.env.DB.prepare('SELECT count(*) AS n FROM words').first('n'), 1); assert.equal((await list(w, {}, w.tom)).threads.length, 1);
@@ -93,5 +93,5 @@ test('what’s for the other services only isn’t for a person to ask', async (
 test('one address at a time: only what came to it or went from it, drafts too', async () => {
   const w = await start(); await get(w, { Subject: 'Here' }); await w.t.ok({ ...w.ada, via: 'connector' }, 'mail.box', { params: { id: 'gm' }, body: { address: 'ada@lane.example', state: 'on' } }); await w.ingest(w.ada, eml({ To: 'ada@lane.example', Subject: 'There' }), 'gm', '1');
   await w.t.ok(w.ada, 'mail.draft', { params: { id: 'msg_draft0009' }, body: { from: 'ada@lane.example', subject: 'Begun' } });
-  assert.deepEqual((await subjects(w, {})).sort(), ['Here', 'There']); assert.deepEqual(await subjects(w, { mailbox: 'ADA@lane.example' }), ['There']); assert.deepEqual(await subjects(w, { mailbox: 'ada@me.inflite.ai' }), ['Here']); assert.deepEqual(await subjects(w, { mailbox: 'ada@lane.example', box: 'drafts' }), ['Begun']); assert.deepEqual(await subjects(w, { mailbox: 'someone@else.example' }), []);
+  assert.deepEqual((await subjects(w, {})).sort(), ['Here', 'There']); assert.deepEqual(await subjects(w, { mailbox: 'ADA@lane.example' }), ['There']); assert.deepEqual(await subjects(w, { mailbox: 'ada@inflite.ai' }), ['Here']); assert.deepEqual(await subjects(w, { mailbox: 'ada@lane.example', box: 'drafts' }), ['Begun']); assert.deepEqual(await subjects(w, { mailbox: 'someone@else.example' }), []);
 });

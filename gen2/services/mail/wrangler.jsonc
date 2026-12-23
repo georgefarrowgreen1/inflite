@@ -1,4 +1,5 @@
-// Mail for InFlite addresses, received and sent. Email Routing hands it whatever comes to MAIL_DOMAIN.
+// Mail: what InFlite sends itself, from noreply@MAIL_DOMAIN, and people's mailboxes. Nobody can choose an address at MAIL_DOMAIN
+// until CHOOSE_ADDRESS is "1", and it stays out of here until mail to them comes to this Worker.
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "inflite2-mail",
@@ -14,7 +15,7 @@
   "queues": { "producers": [{ "binding": "FOUND", "queue": "inflite2-jobs" }] },
   // the owner's mailbox stays in the first generation's Mail, and is shown from there
   "services": [{ "binding": "GEN1MAIL", "service": "inflite-email" }],
-  "vars": { "MAIL_DOMAIN": "me.inflite.ai", "ORIGIN": "https://2.inflite.ai" },
+  "vars": { "MAIL_DOMAIN": "inflite.ai", "ORIGIN": "https://2.inflite.ai" },
   "secrets": { "required": ["KEEP_KEY"] },
   "triggers": { "crons": ["* * * * *"] },
 
@@ -25,7 +26,7 @@
     "send_email": [{ "name": "EMAIL" }],
     "queues": { "producers": [{ "binding": "FOUND", "queue": "inflite2-next-jobs" }] },
     "services": [{ "binding": "GEN1MAIL", "service": "inflite2-next-gen1" }],
-    "vars": { "MAIL_DOMAIN": "me-next.inflite.ai", "ORIGIN": "https://2-next.inflite.ai" },
+    "vars": { "MAIL_DOMAIN": "home-next.inflite.ai", "ORIGIN": "https://2-next.inflite.ai" },
     "secrets": { "required": ["KEEP_KEY"] },
     "triggers": { "crons": ["* * * * *"] }
   } }

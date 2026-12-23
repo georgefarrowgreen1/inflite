@@ -3,7 +3,7 @@ import { Refused, type AnswerOf } from '@inflite/contract';
 import { b64u, iso, marks } from '@inflite/server';
 import { proposedTime } from '../../../../email/src/time-change.js';
 import { clean } from './clean.ts';
-import { MB, bodyOf, lower, parsed, type Chip, type Env, type FileRow, type Row, type Who } from './env.ts';
+import { MB, bodyOf, lower, parsed, type Chip, type Env, type FileRow, type Row, type Who, works } from './env.ts';
 import { inWords } from './plainer.ts';
 
 export type MailRow = AnswerOf<'mail.list'>['threads'][number];
@@ -38,7 +38,7 @@ export interface Own { address: string; name: string | null; mailbox: string; st
 /** The account's addresses here: its InFlite one first, then those of the mailboxes it's connected. */
 export async function owned(env: Env, account: string): Promise<Own[]> {
   const [a, b] = await env.DB.batch<{ address: string; id?: string; name?: string | null; state?: Own['state'] }>([env.DB.prepare('SELECT address FROM addresses WHERE account = ?1').bind(account), env.DB.prepare("SELECT id, address, name, state FROM mailboxes WHERE account = ?1 AND address <> '' ORDER BY at, id").bind(account)]);
-  return [...a!.results.map((r): Own => ({ address: r.address, name: null, mailbox: 'inflite', state: 'on' })), ...b!.results.map((r): Own => ({ address: r.address, name: r.name ?? null, mailbox: r.id!, state: r.state! }))];
+  return [...a!.results.filter((r) => works(env, r.address)).map((r): Own => ({ address: r.address, name: null, mailbox: 'inflite', state: 'on' })), ...b!.results.map((r): Own => ({ address: r.address, name: r.name ?? null, mailbox: r.id!, state: r.state! }))];
 }
 
 /* ---- lists ---- */
