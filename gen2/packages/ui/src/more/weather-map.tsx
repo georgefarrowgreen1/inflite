@@ -3,12 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Waiting } from '../base.tsx';
 import { Glyph } from '../glyphs.tsx';
+import { useDark } from '../map/theme.ts';
 
-const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
 /** `start` brings the map to life in its card, and gives what puts it away. It's called again when the theme changes, since the map is drawn for one. */
 export function RainMap({ start }: { start: (card: HTMLElement, light: boolean) => Promise<() => void> }) {
-  const card = useRef<HTMLDivElement>(null), [dark, set] = useState(isDark), [is, now] = useState<'coming' | 'here' | 'lost'>('coming'), [go, again] = useState(0), key = `${dark}${go}`;
-  useEffect(() => { const look = () => set(isDark()), m = matchMedia('(prefers-color-scheme: dark)'), o = new MutationObserver(look); m.addEventListener('change', look); o.observe(document.documentElement, { attributeFilter: ['data-theme'] }); return () => { m.removeEventListener('change', look); o.disconnect(); }; }, []);
+  const card = useRef<HTMLDivElement>(null), dark = useDark(), [is, now] = useState<'coming' | 'here' | 'lost'>('coming'), [go, again] = useState(0), key = `${dark}${go}`;
   useEffect(() => { let gone = false, stop: (() => void) | undefined; now('coming'); start(card.current!, !dark).then((end) => { if (gone) end(); else { stop = end; now('here'); } }, () => { if (!gone) now('lost'); }); return () => { gone = true; stop?.(); }; }, [key]);
   // (the module draws its bar before it has anything to put on it. Until there's a time to show, that's said in its place)
   const [rain, fell] = useState<'coming' | 'here' | 'none'>('coming');

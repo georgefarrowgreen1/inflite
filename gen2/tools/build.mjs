@@ -10,6 +10,8 @@ import { astra } from './astra.mjs'; import { styles } from './styles.mjs';
 export const root = resolve(import.meta.dirname, '..'), PUBLIC = join(root, 'services/web/public');
 /** The most script a first visit may load, compressed, in bytes. */
 export const MOST = 60_000;
+/** The same for what maps are made of here, which isn't any of it. (What draws the land is a file of its own.) */
+export const MAPS = 25_000;
 const LEAVE = ['index.html', 'manifest.webmanifest', 'sw.js', 'theme.js'];
 
 /** Replaces facts.ts, which reads the whole contract, with what it comes to. */
@@ -18,6 +20,12 @@ export const facts = { name: 'facts', setup(b) {
 } };
 /** Everything an output loads before it can run: itself, and what it imports without being asked to later. */
 export function firstOf(outputs, entry) { const seen = new Set(), visit = (f) => { if (seen.has(f) || !outputs[f]) return; seen.add(f); for (const i of outputs[f].imports) if (i.kind === 'import-statement' && !i.external) visit(i.path); }; visit(entry); return [...seen]; }
+const MAP = /(^|\/)(packages\/ui\/src\/map|app\/src\/parts\/map)\//;
+/** What a build's maps come to, compressed: what's in it from packages/ui/src/map and the app's parts/map, and whether any of what draws them is in the first load. `text` gives an output. */
+export function mapsOf(outputs, first, text) {
+  const size = (f) => { const { inputs, bytes } = outputs[f], mine = Object.entries(inputs).reduce((n, [i, x]) => n + (MAP.test(i) ? x.bytesInOutput : 0), 0); return mine ? gzipSync(text(f), { level: 9 }).length * mine / bytes : 0; };
+  return { bytes: Math.round(Object.keys(outputs).reduce((n, f) => n + size(f), 0)), early: first.flatMap((f) => Object.keys(outputs[f].inputs)).filter((f) => /ui\/src\/map\/(?!theme\.ts)|parts\/map\/(engine|map)\.tsx?$/.test(f)) };
+}
 /** The ground colour, light and dark, from the design tokens. */
 export function ground() { const m = /--ground:\s*light-dark\((#[0-9a-f]{3,8}),\s*(#[0-9a-f]{3,8})\)/i.exec(readFileSync(join(root, 'packages/ui/src/tokens.css'), 'utf8')); if (!m) throw new Error('packages/ui/src/tokens.css has no --ground: light-dark(…).'); return { light: m[1], dark: m[2] }; }
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]);
@@ -82,10 +90,12 @@ export async function run({ out = PUBLIC, quick = false, alone = false, entry: s
     say(`First load: ${kb(loads)} of script, ${kb(gzipSync(readFileSync(join(tmp, style)), { level: 9 }).length)} of styles, compressed. The most is ${kb(MOST)}.`);
     say(`Then: ${Object.entries(names).sort(([, a], [, b]) => b - a).map(([n, s]) => `${n} ${kb(s)}`).join(', ')}.`);
     if (!quick && loads > MOST) { const worst = Object.entries(outputs[entry].inputs).concat(...first.map((f) => Object.entries(outputs[f].inputs))).sort(([, a], [, b]) => b.bytesInOutput - a.bytesInOutput).slice(0, 8).map(([f, i]) => `  ${kb(i.bytesInOutput)}  ${f}`); throw new Error(`The first load is ${kb(loads)} of script, over the ${kb(MOST)} it may be. The largest parts, before compressing:\n${[...new Set(worst)].join('\n')}`); }
+    const maps = mapsOf(outputs, first, (f) => readFileSync(join(root, f))); say(`Maps: ${kb(maps.bytes)} of script. The most is ${kb(MAPS)}.`);
+    if (!quick && (maps.bytes > MAPS || maps.early.length)) throw new Error(maps.early.length ? `The first load has a map in it: ${maps.early.join(', ')}. A screen brings one with app/src/parts/map/map.tsx, and only a screen’s own file may import that.` : `Maps are ${kb(maps.bytes)} of script, over the ${kb(MAPS)} they may be.`);
     hiveFiles(tmp); if (!quick) await hiveEngine(tmp); if (!alone) { gen1Frame(tmp); if (!quick) say(`From the first generation: ${gen1Files(tmp).join(', ')}.`); }
     rmSync(out, { recursive: true, force: true }); renameSync(tmp, out);
     say(`Built ${version}: ${walk(out).length} files, ${(walk(out).reduce((n, f) => n + statSync(f).size, 0) / 1e6).toFixed(1)} MB, in ${relative(process.cwd(), out) || out}.`);
-    return { version, loads, files, names };
+    return { version, loads, files, names, maps: maps.bytes };
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 if (import.meta.main) {

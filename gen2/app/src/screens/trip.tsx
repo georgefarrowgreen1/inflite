@@ -1,14 +1,15 @@
 // A trip: its days, with what's booked and what's planned on each, and everything that goes with it, to look at together.
-import { useState } from 'preact/hooks';
-import { Button, DayNote, Detail, Field, Fold, Glyph, Grid, Label, Line, Moment, Row, Rows, Select, Sheet, Stack, Switch, Text, Waiting, Written, say, type GlyphName } from '@inflite/ui';
+import { useMemo, useState } from 'preact/hooks';
+import { Button, DayNote, Detail, Field, Fold, Glyph, Grid, Label, Line, Moment, RouteLine, Row, Rows, Select, Sheet, Stack, Switch, Text, Waiting, Written, say, type GlyphName } from '@inflite/ui';
 import type { Item } from '@inflite/contract';
 import { did, failed, items, newId, useItem, useRoute, type Change } from '../data.ts';
 import { AddSheet, type AddKind, type Draft } from '../parts/add.tsx';
 import { runName, type View } from '../parts/days.ts';
 import { footOf, leadOf, plainOf } from '../parts/facts.ts';
 import { ItemRow, MomentLine } from '../parts/item.tsx';
-import { kindOf } from '../parts/kinds.ts';
+import { hrefOf, kindOf } from '../parts/kinds.ts';
 import { LinkSheet } from '../parts/link.tsx';
+import { MapView } from '../parts/map/map.tsx';
 import { useNow } from '../parts/now.ts';
 import { FilePick, TickRow } from '../parts/pick.tsx';
 import { staysWith, writable } from '../parts/rights.ts';
@@ -16,9 +17,10 @@ import { Failed, Gone, MissingSources } from '../parts/state.tsx';
 import { PARTS, GOES, blankPart, checkPart, costOf, draftPart, inForecast, partOf, stopsOn, tripDays, withPart, type Part, type PartDraft, type Stop, type Trip } from '../parts/trip.ts';
 import { LookOnly, SpacePick, useSpaces, useWhyNot } from '../parts/where.tsx';
 import { Because, History } from '../parts/why.tsx';
-import { addDays, count, degrees } from '../parts/words.ts';
-import { closePane, useTitle, type ScreenProps } from '../router.ts';
+import { addDays, count, degrees, listOf } from '../parts/words.ts';
+import { closePane, go, useTitle, type ScreenProps } from '../router.ts';
 import { me } from '../data.ts';
+import { decode, drawn, lineSaid } from './fitness/route.ts';
 
 export default function OneTrip({ params }: ScreenProps) {
   const id = params.id!, { item } = useItem(id), r = useRoute('items.get', { params: { id } }); useTitle(item?.title);
@@ -39,7 +41,7 @@ function Whole({ trip, history }: { trip: Trip; history: Parameters<typeof Histo
     <LookOnly item={trip} /><Because item={trip} />{notes && <Written>{notes}</Written>}{!fixed && <Line><Button kind="go" glyph="plus" onClick={() => set('add')}>Add to the trip</Button></Line>}
     {plans.data && <MissingSources all={plans.data.missing} />}
     {days.length ? <Days trip={trip} days={days} views={plans.data?.days} goes={goes} place={placed.find((p) => p.type === 'place')?.id} onPart={fixed ? undefined : (part) => set({ part })} /> : <Text tone="mut">{fixed ? 'It has no dates yet.' : 'It has no dates yet. Add what’s booked, or choose Change to say when it is.'}</Text>}
-    <Packing trip={trip} fixed={!!fixed} />
+    <Where trip={trip} linked={linked} /><Packing trip={trip} fixed={!!fixed} />
     {groups.map(([name, all]) => all.length > 0 && <div key={name}><Label>{name}</Label><Rows>{all.map((x) => <ItemRow key={x.id} of={x} />)}</Rows></div>)}
     {costs.length > 0 && <div><Label end={<Text as="span" num>{costOf(costs)}</Text>}>Costs</Label><Rows>{costs.map((x) => <ItemRow key={x.id} of={x} />)}</Rows></div>}
     {history.length > 0 && <Fold label="History" open={past} onToggle={look}><History entries={history} label={null} /></Fold>}
@@ -70,6 +72,16 @@ function PartSheet({ trip, part, day, onClose }: { trip: Trip; part: Part | null
     <Field label="Reference" value={d.reference} onInput={(reference) => set({ reference })} maxLength={80} /><Field label="Notes" rows={2} value={d.notes} onInput={(notes) => set({ notes })} maxLength={2000} />
     <Rows><Row wrap title="Ticket" detail={d.ticket ? ticket?.title ?? 'A file' : 'A PDF or a picture, so that it’s to hand on the day.'} end={d.ticket ? <Button label="Take the ticket off" onClick={() => set({ ticket: '' })}>Take off</Button> : <Button label="Choose the ticket" onClick={() => picking(true)}>Choose</Button>} /></Rows>
     {error && <Text tone="bad" live>{error}</Text>}{part && <Button kind="bad" glyph="bin" onClick={() => put(null, `“${part.title}” is taken out`)}>Take it out of the trip</Button>}</Sheet>;
+}
+
+/* ---- where it all is ---- */
+/** Its places and its routes, on one map. Nothing with a spot of its own, and there's none. */
+function Where({ trip, linked }: { trip: Trip; linked: Item[] }) {
+  const [open, set] = useState(false), points = linked.flatMap((x) => x.type === 'place' && !x.sealed ? [{ id: x.id, at: [x.data.lat, x.data.lon] as [number, number], kind: 'place' as const, label: x.title }] : []);
+  const kept = linked.flatMap((x) => x.type === 'document' && !x.sealed && x.data.kind === 'route' && x.data.line ? [x] : []), key = kept.map((x) => x.id + x.data.line).join(), lines = useMemo(() => kept.flatMap((x) => { const line = decode(x.data.line!); return line.length > 1 ? [{ id: x.id, line }] : []; }), [key]);
+  if (!points.length && !lines.length) return null; const one = kept.find((x) => x.id === lines[0]?.id), box = one && drawn(lines[0]!.line), said = [points.length && count(points.length, 'place'), lines.length && count(lines.length, 'route')].filter(Boolean).join(' and ');
+  return <div><Label>On the map</Label><MapView label={`${trip.title}: ${said}`} lines={lines} points={points} view={{ is: 'fit' }} use={open ? 'open' : 'still'} onOpen={() => set(true)} size="card" onPoint={(id) => { const x = linked.find((l) => l.id === id); if (x) go(hrefOf(x)); }}
+    instead={box ? <RouteLine {...box} label={lineSaid(lines[0]!.line, one.data.distance ?? 0, one.data.climb ?? 0)} /> : <Text tone="mut">{`${points.length > 4 ? count(points.length, 'place') : listOf(points.map((x) => x.label))}.`}</Text>} /></div>;
 }
 
 /* ---- packing ---- */
