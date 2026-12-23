@@ -567,7 +567,10 @@ export async function leaving(): Promise<{ /** what's here and not in InFlite */
     async left() { return Math.max(await unsent() + shared + await more.count() - Number(!!rode && await more.has(rode)), Number(!!holding.peek())); },
     async send() { await Promise.race([Promise.all([flush(), load.quietly(() => import('./parts/post.ts')).then((p) => p.flush()), more.send()]).catch(() => {}), pause(5000)]); shared = known(); },
     // (nothing of theirs holds anything up after it, and that's how a ride that never got to the disk hears that they've gone)
-    async empty(also) { last = null; await moment(also, app?.ask('out', {})); await more.forget(); holding.value = null; await signedOut(); },
+    async empty(also) {
+      // (emptied without waiting for the rest: this page may hear it's out before they answer, and it'd be whoever has signed in since who was emptied)
+      last = null; const rest = moment(also, app?.ask('out', {})); await more.forget(); holding.value = null; await signedOut(); await rest;
+    },
   };
 }
 /** Signs this device out and empties it. When something here hasn't been sent, or is waiting for an answer, it gives how many and does nothing, unless `anyway`. */
@@ -579,5 +582,8 @@ export async function signOut(anyway = false): Promise<number> {
 async function out(anyway: boolean): Promise<number> {
   const all = await leaving(); if (await all.left()) { await all.send(); const left = anyway ? 0 : await all.left(); if (left) return left; }
   // (InFlite ends this sign-in's notifications with it. The rest waits for the browser's push company, the app or another tab, and they aren't kept signed in for that: it goes on by itself, or the next page does it)
-  await moment(forgotten()); await call('signout').catch((e: unknown) => { void stayOn().catch(() => {}); throw e; }); await all.empty(letGoHere()); return 0;
+  const off = forgotten().catch(() => {}); await moment(off);
+  // (one that had ended already, or whose answer was lost, is what they asked for. If they're still in, they're told things here again, once it's done being forgotten)
+  await call('signout').catch((e: unknown) => { if (failed(e).code === 'signed_out') return; void off.then(stayOn).catch(() => {}); throw e; });
+  await all.empty(letGoHere()); return 0;
 }

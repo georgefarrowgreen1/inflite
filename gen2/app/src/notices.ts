@@ -68,7 +68,9 @@ export async function stopNotifying(): Promise<void> {
 /* ---- signing out ---- */
 /** InFlite ends the sign-in's own with it, so this is only for an address left under an earlier one. It doesn't wait its turn, which may never come. */
 export async function forgotten(): Promise<void> {
-  const s = inApp() ? null : await (await worker())?.pushManager.getSubscription(), all = inApp() ? [await kept.get<string>(PLACE)] : [s?.endpoint, mine()?.at];
+  const who = me.peek()?.account, was = inApp() ? await kept.get<string>(PLACE) : mine()?.at, s = inApp() ? null : await (await worker())?.pushManager.getSubscription(), all = [s?.endpoint, was];
+  // (too late: it'd be asked as whoever's there now, and of theirs)
+  if (over(who)) return;
   await Promise.all([...new Set(all)].map(async (at) => { if (at) await call('push.off', { body: { endpoint: at } }); }));
 }
 /** Said in every tab at once, so whatever has its turn gives up; then the address is ended. */
@@ -82,8 +84,8 @@ let going: Promise<void> | null = null;
 export function stayOn(): Promise<void> { return going ??= (inApp() ? stayInApp() : alone(stay)).finally(() => { going = null; }); }
 async function stay(): Promise<void> {
   if (!able()) return; const who = me.peek()?.account, r = await worker(); if (!who || !r) return; const s = await r.pushManager.getSubscription(), w = wanted();
-  // (whoever was here before goes on being told nothing here, and whoever's here now hasn't asked)
-  if (w && w.who !== who) { want(null); await s?.unsubscribe(); return; }
+  // (whoever was here before goes on being told nothing here, and whoever's here now hasn't asked. It's known for theirs until it has gone, or it'd be taken for one from before this was remembered)
+  if (w && w.who !== who) { await s?.unsubscribe(); want(null); return; }
   // (one from before this was remembered counts as asked for)
   if (!w && (!s || await theirs(s))) return; if (!w) want({ who }); if (may() !== 'granted') return;
   // (it's told again only when InFlite has lost it, has it under a sign-in that will end, or knows it by another address)
