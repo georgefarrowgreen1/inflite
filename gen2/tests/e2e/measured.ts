@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'; import { createRequire } from 'node:modu
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 /** The widths everything's measured at: with a mouse, and by hand. (A browser is one or the other from when it's opened, so each is a page of its own: `hasTouch` for by hand.) */
-export const BY_MOUSE = [[1366, 860]] as const, BY_HAND = [[390, 844], [320, 568], [820, 1180]] as const;
+type Size = readonly [wide: number, tall: number]; export const BY_MOUSE: readonly Size[] = [[1366, 860]], BY_HAND: readonly Size[] = [[390, 844], [320, 568], [820, 1180]];
 
 /** Everything that can be measured at once, in the page. It leaves the page as it was, and does it all in one go, so nothing the page would do about being scrolled comes in between. */
 const measure = () => {
@@ -13,7 +13,7 @@ const measure = () => {
   const out: string[] = [], W = document.documentElement.clientWidth, H = innerHeight, style = new Map<Element, CSSStyleDeclaration>(), how = (e: Element) => style.get(e) ?? (style.set(e, getComputedStyle(e)), style.get(e)!);
   const say = (e: Element, words = e.getAttribute('aria-label') || e.textContent || '') => `“${words.trim().replace(/\s+/g, ' ').slice(0, 44)}”`, named = (e: Element) => { const c = e.closest('[class*="i-"]'); return `${e.tagName.toLowerCase()}${c ? ` in .${String(c.getAttribute('class')).split(' ')[0]}` : ''}`; };
   // (what says that something's been done goes again by itself, and isn't in the way for good)
-  const toasts = new CSSStyleSheet(); toasts.replaceSync('.i-toast { visibility: hidden !important; }');
+  const toasts = new CSSStyleSheet(); const jump = document.querySelector('.i-talk-down'); toasts.replaceSync(`.i-toast${/* (nor is the way down to the newest, where it's over the page: it goes as they come to the foot) */ jump && how(jump).position === 'fixed' ? ', .i-talk-down' : ''} { visibility: hidden !important; }`);
   // (what's over the page is looked at by itself, as whoever has it open does: a sheet, a menu, or what's open beside a list where there isn't room for both. The page under it is a state of its own)
   const pane = document.querySelector('#pane'), top: Element = [...document.querySelectorAll('dialog[open], [popover]:popover-open, .i-pop')].at(-1) ?? (pane && how(pane).position === 'fixed' && pane.checkVisibility() ? pane : document.body), dialog = top !== document.body;
   const all = [top, ...top.querySelectorAll('*'), ...(dialog ? document.querySelectorAll('.i-toast, .i-toast *') : [])].filter((e) => !e.closest('.i-sr, noscript, script, style, option, [inert]')), shown = (e: Element) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true, contentVisibilityAuto: true });
@@ -38,16 +38,20 @@ const measure = () => {
   /* ---- every line of words that's drawn ---- */
   interface Words { e: Element; text: string; range: Range; n: number }
   const words: Words[] = [], seen = new Set<string>(), once = (x: string) => { if (!seen.has(x)) { seen.add(x); out.push(x); } };
-  for (const e of all) for (const n of e.childNodes) if (n.nodeType === 3 && n.data.trim() && shown(e)) {
+  for (const e of all) for (const n of e.childNodes) if (n instanceof Text && n.data.trim() && shown(e)) {
     const range = document.createRange(); range.selectNodeContents(n); const lines = [...range.getClientRects()].filter((r) => r.width > 1 && r.height > 1); if (!lines.length) continue; words.push({ e, text: n.data, range, n: lines.length });
     for (const r of lines) { const c = cuts(e, r, r.height); if (c) once(`${c}: ${say(e, n.data)} (${named(e)})`); }
   }
-  const over = document.documentElement.scrollWidth - W; if (over > 0) once(`the page can be pushed sideways, by ${over}px`);
-  for (const e of all) if (holds(e, 'overflowY') === 'rolls' && e.scrollWidth > e.clientWidth + 1 && e.clientHeight > H * .3 && shown(e)) once(`it can be pushed sideways, by ${e.scrollWidth - e.clientWidth}px: ${named(e)}`);
+  /** What makes it so wide: the innermost thing that goes past its edge. */
+  const past = (x: Element) => { const r = x.getBoundingClientRect(), far = r.left + x.clientLeft + x.clientWidth, e = [...x.querySelectorAll('*')].filter((y) => shown(y) && y.getBoundingClientRect().right > far + 1 && how(y).position !== 'fixed').at(-1); return e ? `, for ${named(e)} ${say(e)}` : ''; };
+  const over = document.documentElement.scrollWidth - W; if (over > 0) once(`the page can be pushed sideways, by ${over}px${past(document.documentElement)}`);
+  for (const e of all) if (holds(e, 'overflowY') === 'rolls' && e.scrollWidth > e.clientWidth + 1 && e.clientHeight > H * .3 && shown(e)) once(`it can be pushed sideways, by ${e.scrollWidth - e.clientWidth}px: ${named(e)}${past(e)}`);
   // (a field's own words aren't in the page. They're measured in its own letters)
   const pen = document.createElement('canvas').getContext('2d')!;
   for (const e of all) if (e.matches('input:not([type=checkbox], [type=radio], [type=file], [type=range], [type=hidden]), textarea, select') && shown(e)) {
-    const f = e as HTMLInputElement, s = how(e), wraps = e.matches('textarea'), room = f.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); pen.font = s.font; const hint = f.value ? '' : f.placeholder, text = e instanceof HTMLSelectElement ? e.selectedOptions[0]?.text ?? '' : /* (a box that's written in goes on to another line, a word at a time) */ wraps ? hint.split(' ').sort((a, b) => b.length - a.length)[0]! : hint; if (text && pen.measureText(text).width > room + 1) once(`${f.value ? 'what it says' : 'its hint'} doesn’t fit: “${text}” in ${say(e, e.getAttribute('aria-label') || f.labels?.[0]?.textContent || f.name)}, by ${Math.ceil(pen.measureText(text).width - room)}px`);
+    const f = e as HTMLInputElement, s = how(e), wraps = e.matches('textarea'), room = f.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); pen.font = s.font; const hint = f.value ? '' : f.placeholder, short = getComputedStyle(e, '::placeholder').textOverflow === 'ellipsis' || !wraps && s.textOverflow === 'ellipsis' || s.maskImage !== 'none', all = e instanceof HTMLSelectElement ? e.selectedOptions[0]?.text ?? '' : hint;
+    // (one that's shortened says so, with three dots or by fading out, and still says something: its first word)
+    const text = short ? all.split(' ')[0]! : all; if (text && pen.measureText(text).width > room + 1) once(`${f.value ? 'what it says' : 'its hint'} doesn’t fit: “${text}” in ${say(e, e.getAttribute('aria-label') || f.labels?.[0]?.textContent || f.name)}, by ${Math.ceil(pen.measureText(text).width - room)}px`);
   }
 
   /* ---- colours ---- */
@@ -88,8 +92,8 @@ const measure = () => {
       const own = [e, ...((e as HTMLInputElement).labels ?? [])], big = () => own.map((x) => x.getBoundingClientRect()).sort((a, b) => b.width * b.height - a.width * a.height)[0]!, was = big(); if (was.width < 2 || was.height < 2 || was.right < 0) continue;
       const hits = (x: number, y: number) => { const at = document.elementFromPoint(x, y); return !!at && own.some((m) => m === at || m.contains(at)); }; e.scrollIntoView({ block: 'center', inline: 'center' }); let box = big(); const cx = Math.min(Math.max(box.x + box.width / 2, 0), W - 1), cy = Math.min(Math.max(box.y + box.height / 2, 0), H - 1);
       const mid = [[cx, cy], [box.x + box.width * .25, cy], [box.x + box.width * .75, cy], [cx, box.y + box.height * .25], [cx, box.y + box.height * .75]].some(([x, y]) => hits(x!, y!)); if (!mid) { const o = document.elementFromPoint(cx, cy); once(`can’t be pressed: ${say(e, e.getAttribute('aria-label') || e.textContent || own[1]?.textContent || e.tagName)}, under ${o ? `${named(o)} ${say(o)}` : 'nothing'}`); continue; }
-      if (!thumb || box.width >= 44 && box.height >= 44) continue; const reach = (dx: number, dy: number) => { let n = 0; while (n < 22 && hits(cx + dx * (n + 1), cy + dy * (n + 1))) n++; return n; }, wide = Math.max(box.width, reach(-1, 0) + reach(1, 0) + 1), tall = Math.max(box.height, reach(0, -1) + reach(0, 1) + 1);
-      if (wide < 43.5 || tall < 43.5) once(`under 44px: ${say(e, e.getAttribute('aria-label') || e.textContent || own[1]?.textContent || e.tagName)}, ${Math.round(wide)} by ${Math.round(tall)}`);
+      const least = thumb ? 44 : 24; if (box.width >= least && box.height >= least) continue; const reach = (dx: number, dy: number) => { let n = 0; while (n < 22 && hits(cx + dx * (n + 1), cy + dy * (n + 1))) n++; return n; }, wide = Math.max(box.width, reach(-1, 0) + reach(1, 0) + 1), tall = Math.max(box.height, reach(0, -1) + reach(0, 1) + 1);
+      if (wide < least - .5 || tall < least - .5) once(`under ${least}px: ${say(e, e.getAttribute('aria-label') || e.textContent || own[1]?.textContent || e.tagName)}, ${Math.round(wide)} by ${Math.round(tall)}`);
     }
   } finally { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== toasts); back(); }
   const lime = all.filter((e) => e.matches('[data-kind=go]') && e.checkVisibility({ visibilityProperty: true })); if (lime.length > 1) out.push(`more than one lime button: ${lime.map((e) => say(e)).join(', ')}`);
@@ -107,10 +111,11 @@ export const still = (page: Page) => page.evaluate(async () => {
 /** What axe finds: everything it knows of, or only whether words can be read against what's behind them. */
 async function axe(page: Page, contrast = false): Promise<string[]> {
   if (!await page.evaluate(() => 'axe' in globalThis)) await page.evaluate((s) => { (0, eval)(s); }, AXE);
-  return page.evaluate(async (only) => {
+  // (it takes what a toast is over for the size of what can be pressed there. The toast's own words are read when only contrast is)
+  return page.evaluate(async (only) => { const none = new CSSStyleSheet(); if (!only) { none.replaceSync('.i-toast { visibility: hidden !important; }'); document.adoptedStyleSheets = [...document.adoptedStyleSheets, none]; } try {
     type Said = { id: string; help: string; nodes: { target: string[]; any: { message: string }[]; html: string }[] }; const run = (globalThis as unknown as { axe: { run(at: Document, how: object): Promise<{ violations: Said[] }> } }).axe.run;
-    return (await run(document, { resultTypes: ['violations'], runOnly: only ? { type: 'rule', values: ['color-contrast'] } : ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] })).violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(', ')}${v.id === 'color-contrast' ? `. ${v.nodes[0]!.any[0]?.message ?? ''}` : ''})`);
-  }, contrast);
+    return (await run(document, { resultTypes: ['violations'], /* (measured above, where each can be seen: this counts one that's half under a bar as half its size) */ rules: { 'target-size': { enabled: false } }, runOnly: only ? { type: 'rule', values: ['color-contrast'] } : ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] })).violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length}: ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(', ')}${v.id === 'color-contrast' ? `. ${v.nodes[0]!.any[0]?.message ?? ''}` : ''})`);
+  } finally { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== none); } }, contrast);
 }
 
 export interface Look { /** Every fault in the page as it is now: at each width, light and dark, and with the words twice the size. `there` is what makes it this state, and `again` brings that back when a new width has put it away (a menu shuts, say). */ (name: string, there: Locator, again?: () => Promise<unknown>): Promise<void>; /** what's wrong, each once, with where it is */ faults(): string[]; seen: string[] }
@@ -119,7 +124,7 @@ export async function looking(page: Page): Promise<Look> {
   const wrong = new Map<string, string[]>(), seen: string[] = [], widths = await page.evaluate(() => matchMedia('(pointer: coarse)').matches) ? BY_HAND : BY_MOUSE;
   const size = (w: number, h: number) => page.setViewportSize({ width: w, height: h }), letters = (n: string) => page.evaluate((x) => { document.documentElement.style.fontSize = x; }, n); await size(...widths[0]!);
   const look = async (name: string, there: Locator, again?: () => Promise<unknown>) => {
-    seen.push(name); await there.waitFor(); const here = async (at: string) => { /* (from the top, or what a page shows once it's been moved is over what's at it) */ await page.evaluate(() => scrollTo(0, 0)); await still(page); if (!await there.isVisible()) { if (!again) throw new Error(`${name}: it’s gone at ${at}`); await again(); await there.waitFor(); await still(page); } };
+    seen.push(name); await there.waitFor(); const here = async (at: string) => { /* (from the top, or what a page shows once it's been moved is over what's at it) */ await page.evaluate(() => { scrollTo(0, 0); document.querySelector('.i-list')?.scrollTo(0, 0); }); await still(page); if (!await there.isVisible()) { if (!again) throw new Error(`${name}: it’s gone at ${at}`); await again(); await there.waitFor(); await still(page); } };
     for (const [w, h] of widths) {
       await size(w, h); const found = async (at: string, more: () => Promise<string[]>) => { if (process.env.LOOKS) console.log(new Date().toISOString().slice(17, 22), name, w, at); await here(at); for (const x of new Set([...await page.evaluate(measure), ...await more()])) wrong.set(x, [...wrong.get(x) ?? [], `${name}, ${w}${at}`]); }, first = w === widths[0]![0];
       await found('', () => axe(page, !first)); await page.emulateMedia({ colorScheme: 'dark' }); await found(' dark', () => axe(page, true)); await page.emulateMedia({ colorScheme: 'light' });
