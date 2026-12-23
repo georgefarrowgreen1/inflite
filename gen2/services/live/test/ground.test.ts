@@ -50,7 +50,7 @@ test('every notice has a kind by the time it’s sent, and the device isn’t to
   const w = await world(), said: Job[] = [], real = w.env.JOBS.sendBatch.bind(w.env.JOBS); w.env.JOBS.sendBatch = (async (all: { body: Job }[]) => { said.push(...all.map((m) => m.body)); return real(all as never); }) as never;
   await w.t.ok(sys(w), 'live.tell', { body: { touched: [], tell: [{ account: 'acc_ada', title: 'A', url: '/' }, { account: 'acc_ada', title: 'B', url: '/', kind: 'space', urgent: true }] } });
   assert.deepEqual(said.flatMap((j) => j.do === 'push' ? [[j.note.title, j.note.kind, j.note.urgent]] : []), [['A', 'account', undefined], ['B', 'space', true]]);
-  assert.equal(judge({ kind: 'mail' }, { zone: 'UTC', quiet: '22:00-07:00', off: ['mail'], ride: 'all', riding: null }, w.now()), 'go', 'nothing is held back until that’s built');
+  assert.equal(judge({ kind: 'mail' }, { zone: 'UTC', quiet: '22:00-07:00', off: ['mail'], ride: 'all', riding: null }, w.now()), 'drop', 'and what they’ve turned off isn’t sent');
 });
 test('a device goes by the same name to whoever turned it on as it does here', async () => {
   const w = await world(), { sub } = await browser(), { id } = await w.t.ok(w.ada, 'push.on', { body: sub }); assert.equal(id, await hashText(sub.endpoint)); assert.deepEqual(await rows(w, 'SELECT hash FROM devices'), [{ hash: id }]);
@@ -81,6 +81,6 @@ test('it goes after thirty days, and with the account it was for', async () => {
   for (const who of ['acc_ada', 'acc_tom']) { await w.env.DB.prepare("INSERT INTO lost (account, hash, name, at) VALUES (?1, 'h', 'Phone', 1)").bind(who).run(); await w.env.DB.prepare("INSERT INTO missed (account, at, note) VALUES (?1, 1, 'x')").bind(who).run(); }
   await w.t.ok(sys(w), 'live.remove'); assert.deepEqual(await rows(w, 'SELECT id FROM given_up'), []); for (const t of ['moves', 'lost', 'missed']) assert.deepEqual((await rows(w, `SELECT account FROM ${t}`)).map((r) => r.account), ['acc_tom'], t);
 });
-test('only one file sends to a device, and only jobs.ts and notices.ts may ask it to', () => {
-  const by = readdirSync(src).filter((f) => f.endsWith('.ts') && /import \{[^}]*\bnotify\b[^}]*\} from '\.\/push\.ts'/.test(readFileSync(new URL(f, src), 'utf8'))); assert.deepEqual(by.filter((f) => f !== 'jobs.ts' && f !== 'notices.ts'), []);
+test('only one file sends to a device, and only notices.ts may ask it to', () => {
+  const by = readdirSync(src).filter((f) => f.endsWith('.ts') && /import \{[^}]*\bnotify\b[^}]*\} from '\.\/push\.ts'/.test(readFileSync(new URL(f, src), 'utf8'))); assert.deepEqual(by, ['notices.ts']);
 });

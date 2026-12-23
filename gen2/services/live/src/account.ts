@@ -8,8 +8,10 @@ import { carry } from './carry.ts';
 import { dayThere, nextAt } from './clock.ts';
 import { MANY, baseOf, connectorFor, connectorOf, counted, going, live, logged, movedHere, rowOf, rowsOf, waiting, type Did, type Row } from './connections.ts';
 import { goingOn } from './going-on.ts';
+import { quietAgain, quietThere, rouse } from './hush.ts';
 import * as moving from './moving.ts';
 import { arrived, feed, isPart, livesHere, movingNow, settled } from './moves/diary.ts';
+import { bring, giveBack } from './moves/morning.ts';
 import { bringChoices, release } from './notices.ts';
 import { exchange, goTo, renew, revoke, type OAuth, type Tokens } from './oauth.ts';
 import { Stopped, apiFor, bytes } from './runtime.ts';
@@ -18,7 +20,7 @@ import { enqueue, tellAll } from './tell.ts';
 import { actorOf, asking, backoff, broke, system, type Deps, type Env, type Op, type Said, type Tell } from './types.ts';
 import { weatherTime } from './weather.ts';
 
-const OPS: Op[] = ['tell', 'end', 'look', 'start', 'back', 'set', 'stop', 'receive', 'devices', 'mailOut', 'nudge', 'held', 'move', 'moveAll', 'answer', 'goBack', 'remove'];
+const OPS: Op[] = ['tell', 'end', 'look', 'start', 'back', 'set', 'stop', 'receive', 'devices', 'mailOut', 'nudge', 'held', 'move', 'moveAll', 'answer', 'goBack', 'mornings', 'depart', 'remove'];
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 /** syncs at once; how long the clock waits on them before looking up; how long and how many pages one sync may take; how many streams one account may have, and for how long */
 const AT_ONCE = 4, LOOK_UP = 20e3, LONG = 3 * MIN, PAGES = 60, STREAMS = 40, STREAM = 12 * HOUR;
@@ -31,7 +33,7 @@ interface Haul { touched: Touched[]; tell: Tell[]; received: string[]; mail: num
 
 export class Account {
   private ctx: State; private env: Env; private d: Deps; private account = '';
-  private runs = new Set<Run>(); private tokens = new Map<string, Tokens>(); private renewing = new Map<string, Promise<string>>();
+  private runs = new Set<Run>(); private tokens = new Map<string, Tokens>(); private renewing = new Map<string, Promise<string>>(); /** it's being emptied: nothing new is begun */ private removing = false; private pressed: Promise<unknown> = Promise.resolve();
   constructor(ctx: State, env: Env, d: Deps) { this.ctx = ctx; this.env = env; this.d = d; this.tables(); this.account = this.recall('account') ?? ''; }
   /** Every call comes through here, saying whose object this is. */
   async run(account: string, op: Op, args: unknown[]): Promise<Said> {
@@ -72,9 +74,9 @@ export class Account {
   /** Never throws: an alarm that keeps failing is given up on, and then nothing here would ever happen again. */
   async alarm(): Promise<void> {
     try {
-      if (!this.account) return;
+      if (!this.account || this.removing) return;
       const now = this.d.now(), due = this.sql<{ name: string }>('SELECT name FROM timers WHERE at <= ?', now).map((t) => t.name);
-      const tasks: Record<string, () => Promise<number | null>> = { alerts: () => this.alerts(), morning: () => this.morning(), held: () => release(this.env, this.d, this.account), weather: () => weatherTime(this.env, this.d, this.account), out: () => this.sendOut(), rules: () => this.rules(), carry: () => carry(this.env, this.d, this.account), tidy: () => this.tidy() };
+      const tasks: Record<string, () => Promise<number | null>> = { alerts: () => this.alerts(), morning: () => this.morning(), held: () => release(this.env, this.d, this.account), weather: () => weatherTime(this.env, this.d, this.account), out: () => this.sendOut(), rules: () => this.rules(), carry: () => carry(this.env, this.d, this.account), tidy: () => this.tidy(), rouse: () => this.rouse() };
       // (one that a later version left behind would be due for ever. When that one's back it starts its own again: ./going-on.ts)
       for (const n of due) if (!(n in tasks) && !/^(sync|end|move):/.test(n)) this.timer(n, null);
       // (reminders first; a slow service must never hold one up)
@@ -94,7 +96,7 @@ export class Account {
   /** Something is waiting for quiet hours or a ride to end, which is worth looking at then. */
   held(at: number) { this.sooner('held', at); }
   /** No one to do anything as: they've gone, or are going. What's moving waits for them, and the rest starts again when they're next here. */
-  private rest() { this.sql("DELETE FROM timers WHERE name NOT LIKE 'move:%' AND name <> 'carry'"); }
+  private rest() { this.sql("DELETE FROM timers WHERE name NOT LIKE 'move:%' AND name NOT IN ('carry', 'rouse')"); }
 
   /* ---- moving here from the first generation ---- */
   /** What the machine may use of this. Nothing it does outlives `signal`. */
@@ -110,6 +112,7 @@ export class Account {
   }
   /** One step after another, beside everything else: a slow service there mustn't hold up a reminder here. */
   private beginMove(name: string) {
+    if (this.removing) return;
     const r: Run = { id: name, full: false, stop: new AbortController(), done: Promise.resolve() }, again = this.d.now() + 5 * MIN; this.runs.add(r); this.timer(name, again);
     r.done = moving.moveOn(this.hands(r.stop.signal), name.slice(5)).catch((e) => { if (!r.stop.signal.aborted) broke('task:move', e); return again; }).then((next) => { if (r.stop.signal.aborted) return; if (this.due(name) === again) this.timer(name, next); else if (next !== null) this.sooner(name, next); }).finally(async () => { this.runs.delete(r); if (!r.stop.signal.aborted) await this.plan().catch((e) => broke('plan', e)); });
   }
@@ -117,6 +120,30 @@ export class Account {
   moveAll() { return moving.moveAll(this.hands()); }
   answer(actor: Actor, area: MoveId, part: string, gone: 'keep' | 'remove') { return moving.answer(this.hands(), actor, area, part, gone); }
   goBack(actor: Actor, area: MoveId) { return moving.goBack(this.hands(), actor, area); }
+  /** The morning summary, brought here or given back: one press after another. */
+  mornings(actor: Actor, how: 'bring' | 'leave'): Promise<string | null> {
+    const go = async () => {
+      if (this.removing) throw new Refused('cannot', 'This account is being deleted.');
+      // (one that failed may have left ours on, and what's refused tells nobody: so its clock is set, and their screens told, from here)
+      try { if (how === 'bring') return await bring(this.env, this.d, actor); await giveBack(this.env, this.d, actor); return null; } catch (e) { this.tell([{ t: 'changed', kind: 'account', space: 'me' }]); throw e; }
+    };
+    const mine = this.pressed.then(go); this.pressed = mine.catch(() => {}); return mine;
+  }
+  /** They've asked for this account to go, and nothing here tells them anything from now on. What was made quiet in the first generation is told of there again: by a timer, since there may be a lot of it, and as the one who asked, since nobody can be asked for later. */
+  async depart(actor: Actor) { this.remember('departs', JSON.stringify({ since: this.d.now(), as: await keep(this.env.KEEP_KEY, 'departs', this.account, JSON.stringify(actor)) })); this.timer('rouse', this.d.now()); }
+  private async rouse(): Promise<number | null> {
+    const v = this.recall('departs'); if (!v) return null; const { since, as } = JSON.parse(v) as { since: number; as: string }, now = this.d.now();
+    if (now - since > DAY) { this.forget('departs'); broke('rouse', { name: 'given up' }); return null; }
+    if (await this.wakeThere(JSON.parse(await reveal(this.env.KEEP_KEY, 'departs', this.account, as)) as Actor)) { this.forget('departs'); return null; } return now + 2 * MIN;
+  }
+  /** Whatever else is under way may be making something quiet there, so it's stopped first. False: ask again. */
+  private async wakeThere(actor: Actor): Promise<boolean> { await Promise.all([...new Set([...this.runs].map((r) => r.id))].map((id) => this.halt(id))); return this.told((h) => rouse(h, actor)); }
+  /** Changes what the first generation tells them of: one thing at a time, the later stopping the one before. False: ask again. */
+  private async told(go: (h: moving.Hands) => Promise<boolean>): Promise<boolean> {
+    while ([...this.runs].some((r) => r.id === 'rouse')) await this.halt('rouse');
+    const stop = new AbortController(); let done!: () => void; const r: Run = { id: 'rouse', full: false, stop, done: new Promise((f) => { done = f; }) }; this.runs.add(r);
+    try { return await go(this.hands(stop.signal)); } catch (e) { if (!stop.signal.aborted && !(e instanceof Refused) && !(e instanceof TryLater) && !(e instanceof SignedOut)) broke('rouse', e); return false; } finally { this.runs.delete(r); done(); }
+  }
   /** How a part of their life that came through this connection is getting on, if it's one that moves. */
   private async part(id: string) { return isPart(id) ? moving.rowIn(this.env, this.account, 'diary', id) : null; }
   /** What the first generation's connectors pass over, and what they know InFlite made quiet: not the connection's own, which connecting it again replaces. */
@@ -199,7 +226,8 @@ export class Account {
   }
   private async tidy(): Promise<number | null> {
     const now = this.d.now(); this.sql('DELETE FROM done WHERE at < ?', now - 3 * DAY);
-    await this.env.DB.batch([this.env.DB.prepare('DELETE FROM oauth WHERE expires < ?1').bind(now), this.env.DB.prepare('DELETE FROM given_up WHERE at < ?1').bind(now - 30 * DAY)]); await tidyOnce(this.env.DB);
+    await this.env.DB.batch([this.env.DB.prepare('DELETE FROM oauth WHERE expires < ?1').bind(now), this.env.DB.prepare('DELETE FROM given_up WHERE at < ?1').bind(now - 30 * DAY),
+      this.env.DB.prepare('DELETE FROM lost WHERE account = ?1 AND at < ?2').bind(this.account, now - 30 * DAY), this.env.DB.prepare('DELETE FROM missed WHERE account = ?1 AND at < ?2').bind(this.account, now - 7 * DAY)]); await tidyOnce(this.env.DB);
     // (a sign-in that ran out by itself ends its notifications too: nobody is told when that happens. And one that was lost counts for only so long)
     if (this.recall('devices')) {
       const { access } = (await asking(this.env.IDENTITY, system(this.account), 'access.list')).body, still = JSON.stringify(access.map((x) => x.id));
@@ -218,6 +246,9 @@ export class Account {
   async look(actor: Actor) {
     // (deleted there: what it gave stays, and is theirs to change. Asked each time, until each has ended)
     if (actor.gen1gone) for (const r of await rowsOf(this.env, this.account)) if (going(r) && connectorFor(this.d, r.id)?.kind === 'inflite') await this.leave(r.id, true);
+    // (said just before they asked to go, and only here now: they aren't back)
+    if (this.removing) return; const roused = !!this.recall('departs') || !!this.recall('roused'); if (roused && !await actorOf(this.env, this.account, 'system')) return;
+    if (roused) { this.forget('departs'); this.timer('rouse', null); await this.halt('rouse'); }
     const now = this.d.now(), rows = new Map((await rowsOf(this.env, this.account)).map((r) => [r.id, r])); this.remember('seen', String(now));
     const here = await movedHere(this.env, this.account);
     for (const c of [...this.d.connectors, ...[...rows.keys()].filter((id) => id.includes('~')).flatMap((id) => connectorFor(this.d, id) ?? [])]) {
@@ -230,7 +261,7 @@ export class Account {
     this.sooner('rules', now + 30e3); if (this.due('tidy') === undefined) this.timer('tidy', now + DAY * this.d.random());
     if (this.recall('devices')) { if (this.due('alerts') === undefined) this.timer('alerts', now); if (this.due('morning') === undefined) this.timer('morning', now); }
     for (const n of await goingOn(this.env, this.account, actor)) if (this.due(n) === undefined) this.timer(n, now);
-    try { await moving.visit(this.hands(), actor); } catch (e) { broke('visit', e); }
+    try { await moving.visit(this.hands(), actor); if (actor.gen1 && this.recall('roused') && !this.removing) await this.told((h) => quietAgain(h, actor)); } catch (e) { broke('visit', e); }
     if (actor.gen1 && !this.recall('chosen')) try { if (await bringChoices(this.env, this.d, actor)) this.remember('chosen', '1'); } catch (e) { broke('choices', e); }
   }
   async start(actor: Actor, asked: string, given: Record<string, string>, origin: string, called?: string): Promise<{ state: 'on' | 'go'; id?: string; url?: string; key?: string }> {
@@ -311,7 +342,14 @@ export class Account {
     if (c.kind === 'mail' && this.env.MAIL) { if (keepData) await asking(this.env.MAIL, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: (await rowOf(this.env, this.account, c.id))?.who ?? '', state: 'signed-out' } }); else touched.push(...(await asking(this.env.MAIL, system(this.account), 'mail.remove', { body: { mailbox: c.id } })).touched); }
     await this.spread(touched);
   }
-  async remove() {
+  async remove(actor?: Actor) { this.removing = true; try { await this.empty(actor); } finally { this.removing = false; } }
+  private async empty(actor?: Actor) {
+    // (first what's quiet there, while it's still known what that was. Not answering can put this off once, and no more than that)
+    if (actor?.gen1 && await quietThere(this.env, this.account) && !await within(this.wakeThere(actor), 15e3)) {
+      for (const r of this.runs) if (r.id === 'rouse') r.stop.abort(); const now = this.d.now(), was = Number(this.recall('parting') ?? 0);
+      if (now - was > DAY) { this.remember('parting', String(now)); throw new Refused('source_down', 'The older InFlite didn’t answer, so its notifications to you would stay off. Nothing has been deleted. Try again in a minute. If it still doesn’t answer, your account is deleted anyway.'); }
+      broke('rouse', { name: 'left quiet' });
+    }
     this.sql('DELETE FROM timers'); const rows = await rowsOf(this.env, this.account);
     await Promise.all([...new Set([...this.runs].map((r) => r.id))].map((id) => this.halt(id)));
     await Promise.all(rows.map(async (r) => { const c = connectorFor(this.d, r.id); if (c?.signIn.how !== 'oauth' || !r.secret) return; const k = await this.open(r).catch(() => null); if (k?.tokens) await revoke(this.env, this.d, c.signIn, k.tokens); }));
@@ -372,6 +410,7 @@ export class Account {
     }
   }
   private begin(id: string, full: boolean) {
+    if (this.removing) return;
     const r: Run = { id, full, stop: new AbortController(), done: Promise.resolve() }, k = `begun:${id}`, n = Number(this.recall(k) ?? 0); this.runs.add(r);
     // (if this is stopped part way, by what it's reading say, it's a while before it reads it again, and longer each time)
     if (full) { this.remember(k, String(n + 1)); this.timer(`sync:${id}`, this.d.now() + backoff(n + 1, this.d.random(), 600) * 1000); }

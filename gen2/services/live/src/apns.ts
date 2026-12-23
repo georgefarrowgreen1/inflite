@@ -2,7 +2,7 @@
 // own key. Apple is given the same few general words for every note. The real ones go beside them, locked to that phone as a
 // browser's are (push.ts), and the app opens them there. Until the owner's key is set, the app is told this isn't ready.
 import { b64u, hashText } from '@inflite/server';
-import { lock, pack, type Sent, type Sub } from './push.ts';
+import { endsAt, lock, pack, type Sent, type Sub } from './push.ts';
 import { after, reach } from './safe.ts';
 import { broke, type Deps, type Env, type Note } from './types.ts';
 
@@ -34,7 +34,7 @@ const MOST = 4096, GONE = ['BadDeviceToken', 'DeviceTokenNotForTopic', 'Unregist
 const wrapped = (box?: Uint8Array) => JSON.stringify({ aps: { alert: { title: 'InFlite', body: 'Something new for you' }, sound: 'default', 'mutable-content': 1 }, ...(box ? { box: b64u(box) } : {}) });
 export async function sendApple(env: Env, d: Deps, sub: Sub, n: Note, at: number): Promise<Sent> {
   const app = appOf(env); if (!app || !appleReady(env) || !isApple(sub.endpoint)) return 'refused';
-  const text = await signature(env, app.team, d.now()), headers: Record<string, string> = { authorization: `bearer ${text}`, 'content-type': 'application/json', 'apns-topic': app.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-expiration': String(Math.round((at + 864e5) / 1000)) };
+  const text = await signature(env, app.team, d.now()), headers: Record<string, string> = { authorization: `bearer ${text}`, 'content-type': 'application/json', 'apns-topic': app.topic, 'apns-push-type': 'alert', 'apns-priority': '10', 'apns-expiration': String(Math.round(endsAt(n, at) / 1000)) };
   // (a newer note with the same tag takes the place of the last; Apple sees only a hash, different for each device)
   if (n.tag) headers['apns-collapse-id'] = (await hashText(`${sub.auth} ${n.tag}`)).slice(0, 32);
   // (one that's still too long once it's cut comes as the general words alone, and says the rest when it's opened)
