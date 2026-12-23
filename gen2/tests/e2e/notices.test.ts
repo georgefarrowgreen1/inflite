@@ -1,7 +1,7 @@
 // Notifications on the device, through every Worker as it's deployed. Two things are pretend: the service that browsers' go by,
 // and this browser's own end of it, which has no such service here. What's sent to it is delivered by the browser itself.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import type { AnswerOf } from '@inflite/contract'; import type { Browser, Page } from 'playwright'; import { Response as Said } from 'miniflare';
-import { launch } from '../../tools/browser.mjs'; import { look } from '../../tools/shots.mjs'; import { PHONE, device, join, type Device } from './people.ts'; import { stack, type Stack } from './stack.ts'; import type {} from './reaching.tsx';
+import { launch } from '../../tools/browser.mjs'; import { look } from '../../tools/shots.mjs'; import { PHONE, allowed, device, join, type Device } from './people.ts'; import { stack, type Stack } from './stack.ts'; import type {} from './reaching.tsx';
 
 const SHOTS = process.env.SHOTS ?? '/tmp/inflite-notices-shots', SERVICE = 'https://fcm.googleapis.com/fcm/send/', PAGE = '/settings/notifications', SWITCH = 'Notifications on this device';
 /** How the service answers for each address (201 when it isn't here), and which have been sent anything. */
@@ -21,7 +21,7 @@ const standIn = (SERVICE: string) => {
 let s: Stack, b: Browser, maya: Device, p: Page;
 before(async () => {
   [s, b] = await Promise.all([stack({ entry: 'tests/e2e/reaching.tsx', outside: (u) => { if (!u.href.startsWith(SERVICE)) return new Said('', { status: 503 }); went.push(u.href); return new Said('', { status: fate.get(u.href) ?? 201 }); } }), launch()]);
-  maya = await device(b, s, PHONE); p = maya.page; p.setDefaultTimeout(15_000); await maya.context.addInitScript(standIn, SERVICE); await maya.context.grantPermissions(['notifications']); await join(maya, await s.invite({ role: 'member' }), 'Maya');
+  maya = await device(b, s, PHONE); p = maya.page; p.setDefaultTimeout(15_000); await maya.context.addInitScript(standIn, SERVICE); await maya.context.grantPermissions(['notifications']); const { account } = await join(maya, await s.invite({ role: 'member' }), 'Maya'); await allowed(s, account);
 }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); });
 

@@ -7,12 +7,12 @@
 // SHOTS=<folder> keeps a photograph of each step.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join as at } from 'node:path';
 import type { Browser, Page } from 'playwright'; import { Response as Said } from 'miniflare'; import { launch } from '../../tools/browser.mjs'; import { look, still } from '../../tools/shots.mjs'; import { addDays, dayAt, timeAt } from '../../app/src/parts/words.ts';
-import { PHONE, device, join, type Device } from './people.ts'; import { service, tap, type Notice, type Reached } from './pushes.ts'; import { HOME, ZONE, outside } from './scene.ts'; import { stack, type Stack } from './stack.ts';
+import { PHONE, allowed, device, join, mailed, type Device } from './people.ts'; import { service, tap, type Notice, type Reached } from './pushes.ts'; import { HOME, ZONE, outside } from './scene.ts'; import { stack, type Stack } from './stack.ts';
 
 const DAY = 864e5, MIN = 60e3, NOTICES = '/settings/notifications', SWITCH = 'Notifications on this device', HOOK = 'https://hook.example/told', pushes = service(), hook = { up: true, told: [] as string[] }, out = process.env.SHOTS ?? mkdtempSync(at(tmpdir(), 'front-'));
 let s: Stack, b: Browser;
 before(async () => {
-  [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', outside: async (u, r) => { if (u.href === HOOK) { if (hook.up) hook.told.push(r.headers.get('webhook-id') ?? ''); return new Said('', { status: hook.up ? 200 : 503 }); } return await pushes.answer(u, r) ?? outside(u); } }), launch()]);
+  [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', outside: async (u, r) => { if (u.href === HOOK) { if (hook.up) hook.told.push(r.headers.get('webhook-id') ?? ''); return new Said('', { status: hook.up ? 200 : 503 }); } return await pushes.answer(u, r) ?? outside(u); } }), launch()]); await mailed(s, 'acc_owner');
 }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); if (!process.env.SHOTS) rmSync(out, { recursive: true, force: true }); });
 
@@ -70,7 +70,7 @@ test('nothing’s reaching them: Day says so, what was missed is there, and turn
   await makeToken(p); await tapped(maya, await reaches(maya, MADE)); await open(p, '/'); assert.equal(await p.getByText(CARD).count(), 0); quiet(maya); await maya.close();
 });
 test('quiet hours set, a message at midnight waits, and is there in the morning', { timeout: 120_000 }, async () => {
-  const maya = await someone('Maya'), p = maya.page, clockAt = (min: number) => timeAt(ZONE, Date.now() + min * MIN); await turnOn(maya); const address = await p.evaluate(async () => (await hands.data.call('mail.claim', { body: { name: 'maya-at-night' } })).address);
+  const maya = await someone('Maya'), p = maya.page, clockAt = (min: number) => timeAt(ZONE, Date.now() + min * MIN); await turnOn(maya); await allowed(s, maya.account); const address = await p.evaluate(async () => (await hands.data.call('mail.claim', { body: { name: 'maya-at-night' } })).address);
   // (it's midnight whenever this is run: they're quiet from two hours ago until two hours from now)
   const [from, to] = [clockAt(-120), clockAt(120)]; await p.getByRole('switch', { name: 'Quiet hours', exact: true }).click(); await p.getByLabel('From').fill(from); await p.getByLabel('To', { exact: true }).fill(to); await press(p, `Change them to ${from} to ${to}`); await until('they’re kept', () => p.evaluate(async () => (await hands.data.call('me.get')).quiet), (q) => q === `${from}-${to}`);
   assert.deepEqual(await s.deliver('ada@post.example', address, `Authentication-Results: mx.cloudflare.net; dkim=pass header.d=post.example; dmarc=pass header.from=post.example policy.dmarc=reject; spf=pass\nFrom: Ada Lind <ada@post.example>\nTo: ${address}\nSubject: The allotment\nMessage-ID: <night@post.example>\nDate: ${new Date().toUTCString()}\nContent-Type: text/plain; charset=utf-8\n\nThe frost is coming. Can you cover the beans?`), {});
@@ -121,7 +121,7 @@ test('let the days pass, and only they are gone: from every table, with a letter
   const ada = await someone('Ada'), { space, url } = await ada.page.evaluate(async () => { const { space } = await hands.data.call('spaces.make', { body: { name: 'Allotment', kind: 'group' } }); return { space: space.id, url: (await hands.data.confirmThen(() => hands.data.call('invite.make', { body: { space: space.id, spaceRole: 'edit', role: 'member' } }))).url }; }), before = await stored(), tom = await someone('Tom', url), p = tom.page, q = ada.page;
   /** Something of every kind that's kept for someone. */
   const fill = async (who: Person, box: string) => {
-    await turnOn(who); await set('UPDATE accounts SET email = ?2, email_own = 1 WHERE id = ?1', who.account, `${box}@home.example`);
+    await turnOn(who); await allowed(s, who.account); await set('UPDATE accounts SET email = ?2, email_own = 1 WHERE id = ?1', who.account, `${box}@home.example`);
     const address = await who.page.evaluate(async ({ space, box, name }) => {
       const { call, items } = hands.data, make = async (x: Parameters<typeof items.make>[0]) => { await items.make(x).saved; }, starts = new Date(Date.now() + 7 * 864e5).toISOString(); await hands.session.newRecovery().then((r) => r.save());
       await make({ type: 'event', title: `${name}’s dentist`, starts, data: {} }); await make({ type: 'document', title: `${name}’s seeds`, data: { kind: 'note', body: '<p>Broad beans</p>' } }); await make({ type: 'task', title: `${name} turns the compost`, space, data: {} });
