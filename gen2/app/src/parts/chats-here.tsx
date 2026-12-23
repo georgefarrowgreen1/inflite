@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { ComponentChildren, FunctionComponent } from 'preact';
 import { Avatar, Banner, Button, Card, CopyBox, Field, Glyph, Hidden, Label, Line, Menu, Person, QrCode, Row, Rows, Sheet, Stack, Text, Thing, Waiting, say, type GlyphName } from '@inflite/ui';
+import { chatDays } from '@inflite/client';
 import type { AnswerOf } from '@inflite/contract';
 import { friends, live, mine, pictureOf, requests } from '../chat.ts';
 import { home } from '../chat/home.ts';
@@ -48,7 +49,7 @@ export function ChatMenu({ of, onClose }: { of: Conversation; onClose: () => voi
     void run((c) => w === 'read' ? chat.unread ? c.read(chat.id, chat.at) : c.setChat(chat.id, { again: false }) : c.setChat(chat.id, w === 'unread' ? { again: true } : { pinned: w === 'pin' }));
   };
   if (open === 'over') return <Sheet title={group ? `Leave ${of.name}?` : `End your chat with ${first}?`} onClose={onClose} footer={<><Trouble of={doing.error} /><NeedsConnection /><Button onClick={onClose}>{group ? 'Stay' : 'Keep chatting'}</Button><Button kind="bad" disabled={!!doing.busy || away} onClick={() => { void run((c) => group ? c.leave(chat.id) : c.end(chat.id), group ? `You’ve left ${of.name}` : `Your chat with ${first} has ended`); }}>{group ? 'Leave' : 'End this chat'}</Button></>}>
-    <Text>{group ? `You won’t get what’s said after this, and everyone in it will see you’ve gone. What you had stays here to read.${chat.runs && chat.runs === me.value?.account && chat.people?.length ? ' Someone else will run it.' : ''}` : `${first} isn’t told. You both keep what was said. To chat again, one of you has to ask and the other say yes.`}</Text></Sheet>;
+    <Text>{group ? `You won’t get what’s said after this, and everyone in it will see you’ve gone. You can read what you had until it’s ${chatDays} days old.${chat.runs && chat.runs === me.value?.account && chat.people?.length ? ' Someone else will run it.' : ''}` : `${first} isn’t told. You can both read what was said until it’s ${chatDays} days old. To chat again, one of you has to ask and the other say yes.`}</Text></Sheet>;
   if (open === 'quieten') return <Sheet title={`Quieten ${of.name}`} onClose={onClose} footer={doing.error && <Trouble of={doing.error} />}><Stack gap={3}><Text size={2} tone="mut">{`${quietSaid(chat, clock)} You won’t be told of what’s said, and it isn’t counted. It’s all still here.`.trim()}</Text>
     <Rows>{quietFor(chat, clock).map((q) => <Row key={q.is} title={q.label} end={q.on ? <Glyph name="check" label="As it is now" /> : undefined} onOpen={() => { void run((c) => c.setChat(chat.id, q.to), q.is === 'off' ? `You’ll be told about ${of.name} again` : ''); }} />)}</Rows></Stack></Sheet>;
   return <Sheet title={of.name} onClose={onClose} footer={doing.error && <Trouble of={doing.error} />}><Rows>{doesFor(of).map((w) => <Row key={w} lead={<Glyph name={LOOKS[w]} />} title={CHAT_DOES[w]} onOpen={() => does(w)} />)}</Rows></Sheet>;
