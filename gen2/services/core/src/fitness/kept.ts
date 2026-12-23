@@ -5,7 +5,7 @@ import { iso } from '@inflite/server';
 import type { Ctx } from '../env.ts';
 import { dataOf, findAll, settled, type Row } from '../store.ts';
 import { clip } from '../views/say.ts';
-import { MIN, dayAt, instantOn, weekday } from '../views/when.ts';
+import { addDays, MIN, dayAt, instantOn, weekday } from '../views/when.ts';
 import { shaOf } from './bytes.ts';
 
 export interface Kept { id: string; account: string; day: string; sport: Sport; workout: string; why: string | null; eased: string | null; by: 'plan' | 'you' | 'rule' | 'older'; held: number; placed: number | null; state: Session['state']; given: string | null; activity: string | null; went: string | null; revision: number; made: number; updated: number }
@@ -71,10 +71,13 @@ export function workoutNow(s: Pick<Kept, 'id' | 'workout' | 'sport' | 'placed'>,
 }
 export const measure = (w: Workout, i: Row | null, n: Used): Measured => { const m = measured(w, n), d = i && dataOf<'activity'>(i); return w.steps.length || !d ? m : { ...m, minutes: Math.round(d.minutes ?? 0), load: Math.round(d.load ?? 0) }; };
 /** As it's shown. `activity`: null when whoever's asking may not know of it. */
-export function shown(s: Kept, i: Row, zone: string, was: Was, n: Used, activity: string | null): Session {
+export function shown(s: Kept, i: Row, zone: string, today: string, was: Was, n: Used, activity: string | null): Session {
   // (what was asked of a day that's been is as it was then, whatever has changed since)
   const workout = s.given && s.state !== 'planned' ? workoutIn(s.given, s.sport) : workoutNow(s, i, was, n);
-  return { id: s.id, version: i.version, day: dayOfItem(i, zone) ?? s.day, starts: i.starts === null ? null : iso(i.starts), sport: dataOf<'activity'>(i).sport, workout, is: measure(workout, i, n), why: s.why ?? '', eased: s.eased && !byHand(s, i) ? JSON.parse(s.eased) as Session['eased'] : null, held: byHand(s, i), by: s.by === 'older' ? 'plan' : s.by, state: s.state, activity, went: s.went ? JSON.parse(s.went) as Went : null, revision: s.revision };
+  const day = dayOfItem(i, zone) ?? s.day, held = byHand(s, i);
+  return { id: s.id, version: i.version, day, starts: i.starts === null ? null : iso(i.starts), sport: dataOf<'activity'>(i).sport, workout, is: measure(workout, i, n), why: s.why ?? '', eased: s.eased && !held ? JSON.parse(s.eased) as Session['eased'] : null, held, by: s.by === 'older' ? 'plan' : s.by, state: s.state, activity, went: s.went ? JSON.parse(s.went) as Went : null, revision: s.revision,
+    // (the plan makes the first week firm. What's after that is as it stands for now, unless somebody chose it)
+    ...(!held && s.state === 'planned' && (s.by === 'plan' || s.by === 'older') && day > addDays(today, 6) ? { light: true as const } : {}) };
 }
 
 /* ---- writing one ---- */
@@ -110,7 +113,10 @@ export function putRows(db: D1Database, rows: { now: Kept; was: number | null }[
     ...drop.length ? [db.prepare('DELETE FROM fit_sessions WHERE id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(drop.map((r) => r.id)))] : [],
     ...rows.length ? [db.prepare(`INSERT INTO fit_sessions (${COLS.join(', ')}) SELECT ${COLS.map(each).join(', ')} FROM json_each(?1) w WHERE true ON CONFLICT (id) DO UPDATE SET ${COLS.filter((k) => k !== 'id' && k !== 'account' && k !== 'made').map((k) => `${k} = excluded.${k}`).join(', ')}`).bind(JSON.stringify(rows.map((r) => r.now)))] : []];
 }
-/** Keeps what a session's workout was, so that an Undo has it to put back. */
-export function keepWas(db: D1Database, account: string, was: Was): D1PreparedStatement { return db.prepare("UPDATE fit_people SET told = json_set(told, '$.was', json(?2)) WHERE account = ?1").bind(account, JSON.stringify(was)); }
+/** Keeps what a session's workout was, so that an Undo has it to put back: from `was`, as it was read, to `now`. Only the sessions that differ are written, as another may have been changed since. Null when none do. */
+export function keepWas(db: D1Database, account: string, was: Was, now: Was): D1PreparedStatement | null {
+  const news = Object.fromEntries([...new Set([...Object.keys(was), ...Object.keys(now)])].filter((id) => JSON.stringify(was[id]) !== JSON.stringify(now[id])).map((id) => [id, now[id] ?? null])); if (!Object.keys(news).length) return null;
+  return db.prepare("UPDATE fit_people SET told = json_set(told, '$.was', json_patch(coalesce(json_extract(told, '$.was'), '{}'), ?2)) WHERE account = ?1").bind(account, JSON.stringify(news));
+}
 export const added = (was: Was, id: string, w: Workout): Was => ({ ...was, [id]: [w, ...(was[id] ?? []).filter((x) => JSON.stringify(x) !== JSON.stringify(w))].slice(0, 4) });
 export const rowFor = (c: Ctx, o: Pick<Kept, 'id' | 'day' | 'sport' | 'by'> & Partial<Kept> & { workout: string }): Kept => ({ account: c.actor.account, why: null, eased: null, held: 0, placed: null, state: 'planned', given: null, activity: null, went: null, revision: 0, made: +c.now, updated: +c.now, ...o });

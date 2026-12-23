@@ -10,7 +10,8 @@ import { numbersSaid, type Asking } from './form.ts';
 import { ridden } from './numbers.ts';
 
 type Kind = Goal['kind']; type Kept = { id: string; kind: Kind; sport: Sport | null; value: number; per: Goal['per'] | null; by: string | null; made: number; reached: number | null };
-const MOST = 20, SUMS = { distance: 'metres', time: 'seconds', climb: 'climb', count: '' } as const, held = (k: Kind): k is 'ftp' | 'kilo' => k === 'ftp' || k === 'kilo', to = (v: number, places: number) => Math.round(v * 10 ** places) / 10 ** places;
+/** `FAR`: ten years, in days */
+const MOST = 20, FAR = 3653, SUMS = { distance: 'metres', time: 'seconds', climb: 'climb', count: '' } as const, held = (k: Kind): k is 'ftp' | 'kilo' => k === 'ftp' || k === 'kilo', to = (v: number, places: number) => Math.round(v * 10 ** places) / 10 ** places;
 const DONE: Record<Sport, [string, string]> = { ride: ['ride', 'rides'], run: ['run', 'runs'], swim: ['swim', 'swims'], walk: ['walk', 'walks'], row: ['row', 'rows'], strength: ['strength session', 'strength sessions'], other: ['activity', 'activities'] };
 /** The days a sum is over: this week, month or year, or from when it was set until it's due. `to`: the day after the last. */
 function spanOf(g: Kept, today: string, zone: string): { from: string; to: string | null } {
@@ -37,7 +38,7 @@ export async function goalsOf(c: Asking, entries?: NumberEntry[], id?: string): 
       const on = (day: string) => { const n = numbersOn(said, day), ftp = n.ftp?.value ?? 0; return g.kind === 'ftp' ? ftp : n.weight ? to(ftp / n.weight.value, 2) : 0; }, now = on(today), from = on(begun);
       reached ??= from >= g.value ? begun : [...new Set(said.map((e) => e.day))].filter((d) => d > begun && d <= today).sort().find((d) => on(d) >= g.value) ?? null;
       const kilos = numbersOn(said, today).weight?.value, target = g.kind === 'ftp' ? g.value : kilos ? g.value * kilos : 0, eta = !reached && now && target ? goalEta(past, target, wallOf(today)) : null, expect = eta?.date ? dayOf(eta.date) : null;
-      return { ...base, now, share: reached || now >= g.value ? 1 : from < g.value && now > from ? to((now - from) / (g.value - from), 3) : 0, say: reached ? 'You’ve done it.' : !now ? g.kind === 'kilo' && numbersOn(said, today).ftp ? 'Add your weight to see how far you’ve come.' : 'Add your FTP to see how far you’ve come.' : left(g, g.value - now, miles), expect: expect && expect <= addDays(today, 5 * 365) ? expect : null, reached };
+      return { ...base, now, share: reached || now >= g.value ? 1 : from < g.value && now > from ? to((now - from) / (g.value - from), 3) : 0, say: reached ? 'You’ve done it.' : !now ? g.kind === 'kilo' && numbersOn(said, today).ftp ? 'Add your weight to see how far you’ve come.' : 'Add your FTP to see how far you’ve come.' : left(g, g.value - now, miles), expect: expect && expect > today && expect <= addDays(today, 5 * 365) ? expect : null, reached };
     }
     const { from, to: end } = spans.get(g.id)!, col = SUMS[g.kind as keyof typeof SUMS]; let now = 0, on: string | null = null;
     for (const d of days) if (d.day >= from && (!end || d.day < end) && (!g.sport || d.sport === g.sport)) { now += g.kind === 'count' ? d.count : (d[col as 'metres'] ?? 0) / (g.kind === 'time' ? 60 : 1); if (!on && now >= g.value - 1e-6) on = d.day; }
@@ -53,6 +54,7 @@ export const goalViews: Pick<Handlers<'core', Env>, 'goals.set' | 'goals.remove'
     const value = b.kind === 'kilo' ? to(b.value, 2) : Math.round(b.value), sum = !held(b.kind), g = { kind: b.kind, sport: sum ? b.sport ?? null : null, value, per: sum ? b.per ?? null : null, by: sum && b.per ? null : b.by ?? null };
     if (b.kind === 'ftp' && (value < 50 || value > 600)) throw no('value', 'FTP is usually between 50 and 600 W.'); if (b.kind === 'kilo' && (value < .5 || value > 10)) throw no('value', 'Watts a kilo are usually between 0.5 and 10.'); if (value <= 0) throw no('value', 'Choose something more than nothing.'); if (b.kind === 'count' && b.per === 'week' && value > 100) throw no('value', 'That’s more than a hundred a week. Choose fewer.');
     if (g.by && g.by < today && g.by !== had?.by) throw no('by', 'That day has gone. Choose one that’s still to come.');
+    if (g.by && g.by > addDays(today, FAR) && g.by !== had?.by) throw no('by', 'That’s more than ten years away. Choose a sooner day.');
     if (!had || (['kind', 'sport', 'value', 'per', 'by'] as const).some((k) => had[k] !== g[k])) {
       // (another sort of goal begins today; more or less of the same one goes on from where it was)
       const other = !!had && (had.kind !== g.kind || had.sport !== g.sport || had.per !== g.per);

@@ -52,12 +52,12 @@ async function rescaled(nums: Nums, s: Settled, sampled: boolean): Promise<Settl
   const old = f.was && !sampled ? JSON.parse(f.was) as Record<string, unknown> | null : null, had = old && ((old.sum && typeof old.sum === 'object' ? old.sum : old) as Record<string, unknown>);
   return { ...s, bests: null, row: theirs || d.load === load ? s.row : checkedRow({ ...s.row, data: JSON.stringify({ ...d, load }) }), fit: { ...f, ...(theirs ? {} : { load, how, wrote: JSON.stringify({ ...wrote, load }) }), sums: JSON.stringify(sums), ...(!old || had?.tss === undefined ? {} : { was: JSON.stringify({ ...(had === old ? {} : old), sum: { ...had, kind: sums.kind, tss: load, iF: sums.iF, ftp: sums.ftp ?? had.ftp, lthr: sums.lthr ?? had.lthr, zones: null, hrZones: null }, first: old.first ?? had }) }), ...(sampled ? { worked: 0 } : {}), updated: Math.max(s.fit.updated, (s.before?.updated ?? 0) + 1) } };
 }
-/** These, with the numbers as they are now, a hundred at a time. One with a recording is opened for its zones after this, by `workOut`. */
+/** These, with the numbers as they are now (and if one's changed again meanwhile, as they are then), a hundred at a time. One with a recording is opened for its zones after this, by `workOut`. */
 async function redo(c: Ctx, me: string, items: string[]): Promise<void> {
   const nums = await numbersFor(c, me);
   for (let i = 0; i < items.length; i += LOT) await steadily(async () => {
     const steps: Settled[] = []; for (const k of (await known(c.env.DB, items.slice(i, i + LOT))).values()) if (k.fit && k.row.deleted === null) steps.push(await one(c, me, nums, k as Known & { fit: object }));
-    await save(c, me, { steps });
+    await save(c, me, { nums, steps });
   }, BUSY);
 }
 async function one(c: Ctx, me: string, nums: Nums, { row, fit, sources }: Known): Promise<Settled> {
@@ -83,8 +83,8 @@ async function setTo(c: Ctx, { what, day, was, now: to }: { what: NumberName; da
       await commit(db, [], [
         db.prepare('INSERT INTO guard (ok) SELECT (SELECT value FROM fit_numbers WHERE account = ?1 AND what = ?2 AND day = ?3) IS ?4').bind(me, what, day, had?.value ?? null),
         to === null ? db.prepare('DELETE FROM fit_numbers WHERE account = ?1 AND what = ?2 AND day = ?3').bind(me, what, day) : db.prepare('INSERT INTO fit_numbers (account, what, day, value, how, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (account, what, day) DO UPDATE SET value = excluded.value, how = excluded.how, at = excluded.at').bind(me, what, day, to, how, +c.now),
-        // (marked as still to do before any is, so that if this stops part way the tick finishes it)
-        ...(all.length && !same ? [db.prepare('UPDATE fit_activities SET worked = 0, updated = updated + 1 WHERE item IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(all.map((r) => r.item)))] : []),
+        // (marked as still to do before any is, so that if this stops part way the tick finishes it. So is one that came in since they were read)
+        ...(n.of && !same ? [db.prepare(`UPDATE fit_activities AS a SET worked = 0, updated = updated + 1 WHERE a.account = ?1 AND a.day >= ?2 AND (?3 IS NULL OR a.day < ?3) AND ${n.of}`).bind(me, day, until)] : []),
         planDue(db, me, +c.now), ...(undoes ? [db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(undoes, +c.now)] : []), ...journalled(db, same ? [] : [line])]);
     } catch (e) { if (!(e instanceof Stale) || turn > 3) throw e instanceof Stale ? BUSY() : e; continue; }
     c.touch(me, 'fitness'); if (same) return 0; await redo(c, me, items); await again(c, today); const first = results.filter((r) => r.sampled).slice(0, SOON).map((r) => r.item); if (first.length) c.later(workOut(c, first).catch((e) => broke('work out', e))); return items.length;

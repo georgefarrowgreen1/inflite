@@ -44,17 +44,18 @@ export async function known(db: D1Database, ids: string[]): Promise<Map<string, 
 
 /* ---- numbers ---- */
 type Ridden = { start: number; sport: 'ride'; sum: { curve: Record<number, number> } };
-export interface Nums { on(day: string): Used; /** the FTP their rides say, this one's best among them, for someone who hasn't said */ seen(day: string, curve?: { [secs: string]: number }): Promise<number | undefined> }
-/** Someone's numbers, read once. */
+export interface Nums { on(day: string): Used; /** the FTP their rides say, this one's best among them, for someone who hasn't said */ seen(day: string, curve?: { [secs: string]: number }): Promise<number | undefined>;
+  /** what was read, for `save` to see that it still stands, and to read it again when it doesn't. Not on those that come with the thing itself */ kept?: { print(): string; anew(): Promise<void> } }
+/** Someone's numbers, read once, and again only when a `save` finds that they've changed. */
 export async function numbersFor(c: Pick<Ctx, 'env'>, account: string): Promise<Nums> {
-  const db = c.env.DB, { results: said } = await db.prepare('SELECT what, day, value, how FROM fit_numbers WHERE account = ?1').bind(account).all<NumberEntry>(), months = new Map<string, Promise<Ridden[]>>();
+  const db = c.env.DB, look = async () => (await db.prepare('SELECT what, day, value, how FROM fit_numbers WHERE account = ?1').bind(account).all<NumberEntry>()).results, months = new Map<string, Promise<Ridden[]>>(); let said = await look();
   // (a month's rides and the twelve weeks before it, which is as far back as this looks: not years of them for each one that comes in)
   const past = async (month: string) => {
     const { results } = await db.prepare("SELECT b.item, b.at, b.value, a.day FROM fit_activities a CROSS JOIN fit_bests b ON b.item = a.item AND b.kind = 'power' AND b.at IN (120, 300, 600, 1200) JOIN items i ON i.id = a.item WHERE a.account = ?1 AND a.day BETWEEN ?2 AND ?3 AND a.sport = 'ride' AND i.deleted IS NULL").bind(account, addDays(`${month}-01`, -84), `${month}-31`).all<{ item: string; at: number; value: number; day: string }>(), by = new Map<string, Ridden>();
     for (const r of results) { let a = by.get(r.item); if (!a) by.set(r.item, a = { start: wallOf(r.day), sport: 'ride', sum: { curve: {} } }); a.sum.curve[r.at] = r.value; } return [...by.values()];
   };
   return {
-    on: (day) => usedOn(said, day),
+    kept: { print: () => JSON.stringify(said.map((n) => [n.what, n.day, n.value])), async anew() { said = await look(); months.clear(); } }, on: (day) => usedOn(said, day),
     async seen(day, curve) {
       const today = wallOf(day), month = day.slice(0, 7); let rides = months.get(month); if (!rides) months.set(month, rides = past(month)); const acts = [...await rides, ...curve ? [{ start: today, sport: 'ride' as const, sum: { curve } }] : []], best = bestsOf(acts, today - 84 * DAY, today + DAY), guess = (best[1200]?.raw ?? 0) * .95;
       return guess ? ftpSeen(acts, today, 1, criticalPower(best, guess))?.ftp : undefined;
@@ -158,6 +159,7 @@ export async function settle(c: Ctx, account: string, nums: Nums, o: Change): Pr
 
 /* ---- writing ---- */
 export interface Saving {
+  /** the numbers its figures were worked out with: if one has changed since, nothing's written, and they're read again for the next go */ nums?: Nums;
   steps: (Settled & { entry?: Entry })[]; /** other items, a session's say */ writes?: Write[]; entries?: D1PreparedStatement[]; also?: D1PreparedStatement[];
   /** sources as they'll be, and as they were (null: there was none) */ sources?: { now: Src; was: Src | null }[];
   /** bytes that a row names from now on, and bytes none does */ named?: string[]; freed?: string[]; /** others it was worked out from, that go with this */ beside?: Fit[];
@@ -171,13 +173,14 @@ export async function save(c: Ctx, account: string, o: Saving): Promise<void> {
   const srcs = o.sources ?? [], guard = (sql: string, ...v: unknown[]) => db.prepare(`INSERT INTO guard (ok) SELECT ${sql}`).bind(...v), bests = o.steps.filter((s) => s.bests), freed = [...new Set(o.freed ?? [])];
   const also: D1PreparedStatement[] = [
     guard("NOT EXISTS (SELECT 1 FROM json_each(?1) w LEFT JOIN fit_activities a ON a.item = json_extract(w.value, '$[0]') WHERE coalesce(a.updated, -1) <> json_extract(w.value, '$[1]'))", JSON.stringify([...o.steps.map((s) => [s.fit.item, s.before?.updated ?? -1]), ...(o.beside ?? []).map((f) => [f.item, f.updated])])),
+    ...o.nums?.kept ? [guard("(SELECT count(*) FROM fit_numbers WHERE account = ?1) = json_array_length(?2) AND NOT EXISTS (SELECT 1 FROM json_each(?2) w WHERE NOT EXISTS (SELECT 1 FROM fit_numbers n WHERE n.account = ?1 AND n.what = json_extract(w.value, '$[0]') AND n.day = json_extract(w.value, '$[1]') AND abs(n.value - json_extract(w.value, '$[2]')) < 1e-6))", account, o.nums.kept.print())] : [],
     ...srcs.length ? [guard(`NOT EXISTS (SELECT 1 FROM json_each(?2) w LEFT JOIN fit_sources s ON s.account = ?1 AND s.source = json_extract(w.value, '$[0]') AND s.ref = json_extract(w.value, '$[1]') WHERE coalesce(${PRINT}, '') <> json_extract(w.value, '$[2]'))`, account, JSON.stringify(srcs.map(({ now, was }) => [now.source, now.ref, was ? print(was) : ''])))] : [],
     ...o.near?.starts.length ? [guard('NOT EXISTS (SELECT 1 FROM json_each(?2) w JOIN fit_activities a ON a.account = ?1 AND a.start BETWEEN w.value - ?4 AND w.value + ?4 JOIN items i ON i.id = a.item WHERE i.deleted IS NULL AND a.item NOT IN (SELECT value FROM json_each(?3)))', account, JSON.stringify(o.near.starts), JSON.stringify([...o.near.seen, ...o.steps.map((s) => s.fit.item)]), REACH)] : [],
     ...upsert(db, 'fit_activities', FIT, ['item'], o.steps.map((s) => s.fit)), ...upsert(db, 'fit_sources', SRC, ['account', 'source', 'ref'], srcs.map((s) => s.now)),
     ...bests.length ? [db.prepare('DELETE FROM fit_bests WHERE item IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(bests.map((s) => s.fit.item))), ...upsert(db, 'fit_bests', BEST, ['item', 'kind', 'at'], bests.flatMap((s) => s.bests!.filter((b) => b.value > 0).map((b) => ({ ...b, at: Math.round(b.at), item: s.fit.item, account, sport: s.fit.sport, day: s.fit.day }))))] : [],
     ...o.steps.length || o.writes?.length ? [db.prepare('UPDATE fit_people SET plan_due = ?2 WHERE account = ?1 AND plan_due IS NULL').bind(account, +c.now)] : [], ...namedNow(db, o.named ?? []), ...looseNow(db, freed, +c.now), ...o.entries ?? [], ...o.also ?? [],
   ];
-  try { if (writes.length) await commit(db, writes, also); else await together(db, [...also, db.prepare('DELETE FROM guard')]); } catch (e) { if (/CHECK constraint failed: stale|UNIQUE constraint failed: fit_/.test(String((e as Error).message))) throw new Stale(); throw e; }
+  try { if (writes.length) await commit(db, writes, also); else await together(db, [...also, db.prepare('DELETE FROM guard')]); } catch (e) { const stale = e instanceof Stale || /CHECK constraint failed: stale|UNIQUE constraint failed: fit_/.test(String((e as Error).message)); if (stale) await o.nums?.kept?.anew(); throw stale && !(e instanceof Stale) ? new Stale() : e; }
   for (const w of writes) c.touch(w.now.space, 'items', w.now.seq); c.touch(account, 'fitness');
 }
 /** Does it again from the start when something it read has moved on, a few times over. */

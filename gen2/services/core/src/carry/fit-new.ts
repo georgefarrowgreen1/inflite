@@ -20,7 +20,8 @@ export async function newHere(c: Ctx): Promise<boolean> {
   const db = c.env.DB, me = c.actor.account, now = +c.now, home = await fitnessHome(db, me); if (home === 'here') return true; if (c.actor.gen1) return false; const gone = !!c.actor.gen1gone; if (!gone && await trace(db, me)) return false;
   // (`step`: what it does is part of a switch, to be undone if they sign in to an older one before it's finished)
   let x = await crossing(db, me); if (!x) { await db.prepare(`INSERT INTO crossings (account, area, state, kept, started) VALUES (?1, '${AREA}', 'copying', '{"step":"others"}', ?2) ON CONFLICT DO NOTHING`).bind(me, now).run(); x = await crossing(db, me); }
-  const lock = await held(db, me); if (!lock) throw new Refused('busy', undefined, { retry: 5 });
+  // (opened from several places at once, one of them does it, which is soon done, and the rest wait for that)
+  let lock = 0; for (let i = 0; !(lock = await held(db, me)); i++) { if (i >= 10) throw new Refused('busy', undefined, { retry: 5 }); await new Promise((ok) => setTimeout(ok, 200)); if (await fitnessHome(db, me) === 'here') return true; }
   try {
     x = (await crossing(db, me))!; if (x.state === 'on') return true; const kept = JSON.parse(x.kept) as Kept, g: Go = { c: c as unknown as C, db, me, x, kept, now, zone: zoneOr(c.actor.zone), began: Date.now() };
     // (their account there went while it was being copied: whatever had come and been checked is all there is of it now, and is theirs)

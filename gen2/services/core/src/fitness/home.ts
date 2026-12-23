@@ -1,6 +1,6 @@
 // Where someone's Fitness lives. The first generation's, until they bring it; and then here, with every route below open.
 // It's the part 'gen1-fitness' in `homes`, whoever they are: someone who never had an account there has it too.
-import { Refused } from '@inflite/contract';
+import { Refused, type Actor } from '@inflite/contract';
 import type { Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import type { Row } from '../store.ts';
@@ -11,10 +11,12 @@ export async function fitnessHome(db: D1Database, account: string): Promise<'her
   const r = await db.prepare("SELECT EXISTS (SELECT 1 FROM homes WHERE account = ?1 AND part = ?2 AND back IS NULL) AS here, EXISTS (SELECT 1 FROM crossings WHERE account = ?1 AND area = 'fitness' AND state IN ('copying', 'checked')) AS moving").bind(account, FITNESS).first<{ here: number; moving: number }>();
   return r!.here ? 'here' : r!.moving ? 'moving' : 'older';
 }
-type Views = Partial<Handlers<'core', Env>>; type Any = (c: { env: Env; actor: { account: string } }) => Promise<unknown>;
-/** Every one of these answers only once their Fitness is here, so that no file of it has to remember to ask. One nobody has built yet (`not`) is left as it is. */
-export function onceHere<V extends Views>(views: V, not: unknown): V {
-  return Object.fromEntries(Object.entries(views).map(([n, f]) => [n, f === not ? f : async (c: Parameters<Any>[0]) => { if (await fitnessHome(c.env.DB, c.actor.account) !== 'here') throw new Refused('cannot', OLDER); return (f as unknown as Any)(c); }])) as V;
+type Views = Partial<Handlers<'core', Env>>; type Any = (c: { env: Env; actor: Pick<Actor, 'account' | 'via'> }) => Promise<unknown>;
+/** Asked by somebody, whichever way they came in, and not by InFlite itself: a job opens nothing for anyone. */
+const ASKED = new Set<Actor['via']>(['session', 'token', 'app', 'ask']);
+/** Every one of these answers only once their Fitness is here, so that no file of it has to remember to ask. One nobody has built yet (`not`) is left as it is. `open`: opens it for someone new, whichever they ask for first; false when it isn't theirs to open. */
+export function onceHere<V extends Views>(views: V, not: unknown, open: (c: Ctx) => Promise<boolean> = () => Promise.resolve(false)): V {
+  return Object.fromEntries(Object.entries(views).map(([n, f]) => [n, f === not ? f : async (c: Parameters<Any>[0]) => { if (await fitnessHome(c.env.DB, c.actor.account) !== 'here' && !(ASKED.has(c.actor.via) && await open(c as unknown as Ctx))) throw new Refused('cannot', OLDER); return (f as unknown as Any)(c); }])) as V;
 }
 /** The older one said something, after Fitness came here: nothing's written, and the next look there is made now and not within the hour. */
 export async function olderSpoke(c: Ctx): Promise<void> { await c.env.DB.prepare("UPDATE crossings SET looked = 0 WHERE account = ?1 AND area = 'fitness' AND state = 'on'").bind(c.actor.account).run(); }

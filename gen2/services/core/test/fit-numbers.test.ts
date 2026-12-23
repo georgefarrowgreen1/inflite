@@ -138,3 +138,14 @@ test('usual speed goes by rides out on the road, and off it along a gravel route
 test('what only Strava knows of is theirs alone: a key has the rest, and what’s made of it', async () => {
   const s = await stage(); await s.list('strava', [says('s', at(-1), { secs: 7200, data: { distance: 60000 } })]); await s.list('garmin', [says('g', at(-3), { secs: 3600, data: { distance: 25000 } })]); const me = await now(s), k = await now(s, key('rides:read')); assert.deepEqual([me.count, k.count], [2, 1]); assert.deepEqual([me.pace, k.pace], [{ road: 27.5 }, { road: 25 }]); assert.equal(k.first, day(-3)); assert.ok(!JSON.stringify(k).includes('line')); assert.equal((await now(s, maya)).count, 0);
 });
+test('a number changed again while the last change is still being worked out: every ride goes by the last one', async () => {
+  // (held at each lot of a hundred in turn, as a second device or an Undo might fall)
+  for (const hold of [1, 2]) {
+    const s = await stage(); await set(s, 'ftp', -400, 200); await s.list('garmin', Array.from({ length: 180 }, (_, i) => watts(-i - 1, 200))); const batch = s.db.batch.bind(s.db); let n = 0, there = () => {}, on = () => {}; const at = new Promise<void>((ok) => { there = ok; }), go = new Promise<void>((ok) => { on = ok; });
+    s.db.batch = (async (all: D1PreparedStatement[]) => { if (n++ === hold) { there(); await go; } return batch(all); }) as typeof s.db.batch; const first = set(s, 'ftp', -300, 250); await at; await set(s, 'ftp', -300, 300); on(); await first; assert.deepEqual(await s.rows('SELECT load, worked > 0 AS done, count(*) AS n FROM fit_activities GROUP BY 1, 2'), [{ load: 44, done: 1, n: 180 }], `held at ${hold}`); assert.deepEqual(await s.rows("SELECT json_extract(data, '$.load') AS load, count(*) AS n FROM items WHERE type = 'activity' GROUP BY 1"), [{ load: 44, n: 180 }]);
+  }
+});
+test('a number changed while a ride’s being put in: the ride goes by the new one', async () => {
+  const s = await stage(); await set(s, 'ftp', -30, 200); const batch = s.db.batch.bind(s.db); let once = false; s.db.batch = (async (all: D1PreparedStatement[]) => { if (!once) { once = true; await set(s, 'ftp', -30, 250); } return batch(all); }) as typeof s.db.batch;
+  await s.send(ada, asFit({ start: at(-3), secs: 3600, watts: 199 })); assert.equal(once, true); const [r] = await s.rows<{ load: number }>('SELECT load FROM fit_activities'); assert.ok(Math.abs(r!.load - 64) <= 2, `${r!.load}`);
+});

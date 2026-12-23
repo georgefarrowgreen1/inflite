@@ -1,6 +1,7 @@
 // Fitness, all of it: one object from each file here, and nothing else. They answer once their Fitness is here (home.ts),
 // all but the three the older pages lean on, which answer wherever it is.
 import { notYet } from '@inflite/server';
+import { newHere } from '../carry/fit-new.ts';
 import { activityViews } from './activities.ts';
 import { arriveViews } from './arrive.ts';
 import { byteViews } from './bytes.ts';
@@ -24,6 +25,6 @@ import { weekViews } from './week.ts';
 import { workoutViews } from './workouts.ts';
 
 export const fitnessViews = {
-  ...onceHere({ ...arriveViews, ...sameViews, ...byteViews, ...activityViews, ...recordViews, ...sendViews, ...numberViews, ...nightViews, ...progressViews, ...goalViews, ...gearViews, ...raceViews, ...settingViews, ...planViews, ...sessionViews, ...workoutViews, ...tickViews, ...shareViews }, notYet),
+  ...onceHere({ ...arriveViews, ...sameViews, ...byteViews, ...activityViews, ...recordViews, ...sendViews, ...numberViews, ...nightViews, ...progressViews, ...goalViews, ...gearViews, ...raceViews, ...settingViews, ...planViews, ...sessionViews, ...workoutViews, ...tickViews, ...shareViews }, notYet, newHere),
   ...nowViews, ...weekViews,
 };

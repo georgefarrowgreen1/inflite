@@ -14874,6 +14874,10 @@
                  "type": "integer",
                  "minimum": -9007199254740991,
                  "maximum": 9007199254740991
+                },
+                "light": {
+                 "type": "boolean",
+                 "const": true
                 }
                },
                "required": [
@@ -15553,6 +15557,10 @@
                "type": "integer",
                "minimum": -9007199254740991,
                "maximum": 9007199254740991
+              },
+              "light": {
+               "type": "boolean",
+               "const": true
               }
              },
              "required": [
@@ -16888,6 +16896,10 @@
                  "type": "integer",
                  "minimum": -9007199254740991,
                  "maximum": 9007199254740991
+                },
+                "light": {
+                 "type": "boolean",
+                 "const": true
                 }
                },
                "required": [
@@ -17567,6 +17579,10 @@
                "type": "integer",
                "minimum": -9007199254740991,
                "maximum": 9007199254740991
+              },
+              "light": {
+               "type": "boolean",
+               "const": true
               }
              },
              "required": [
@@ -18248,6 +18264,10 @@
                  "type": "integer",
                  "minimum": -9007199254740991,
                  "maximum": 9007199254740991
+                },
+                "light": {
+                 "type": "boolean",
+                 "const": true
                 }
                },
                "required": [
@@ -25426,6 +25446,10 @@
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
+             },
+             "light": {
+              "type": "boolean",
+              "const": true
              }
             },
             "required": [
@@ -26127,6 +26151,10 @@
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
+             },
+             "light": {
+              "type": "boolean",
+              "const": true
              }
             },
             "required": [
@@ -26629,6 +26657,10 @@
              "type": "integer",
              "minimum": -9007199254740991,
              "maximum": 9007199254740991
+            },
+            "light": {
+             "type": "boolean",
+             "const": true
             }
            },
            "required": [
@@ -27627,6 +27659,10 @@
              "type": "integer",
              "minimum": -9007199254740991,
              "maximum": 9007199254740991
+            },
+            "light": {
+             "type": "boolean",
+             "const": true
             }
            },
            "required": [
@@ -28337,6 +28373,10 @@
              "type": "integer",
              "minimum": -9007199254740991,
              "maximum": 9007199254740991
+            },
+            "light": {
+             "type": "boolean",
+             "const": true
             }
            },
            "required": [
@@ -28904,6 +28944,10 @@
              "type": "integer",
              "minimum": -9007199254740991,
              "maximum": 9007199254740991
+            },
+            "light": {
+             "type": "boolean",
+             "const": true
             }
            },
            "required": [

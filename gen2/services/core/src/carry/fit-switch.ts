@@ -84,7 +84,7 @@ async function joined(g: Go, groups: Group[]): Promise<void> {
     const gave = linksOf(x.row).map((l) => into.get(l) ?? l).filter((l) => l !== id && !had.includes(l)); stays.links = j([...had.map((l) => into.get(l) ?? l), ...gave].filter((l, i, a) => l !== id && a.indexOf(l) === i).slice(0, 200)); W.set(x.row.id, { was: x.row, now: away(x.row, now) });
     twins.push(blank(c, 'twin', x.row.id, x.row, { item: id, state: 'here', more: j({ links: its.map((r) => r.id), both, data, gave, sources: x.row.ref !== null && x.row.source !== 'inflite' ? [sourceOf(x.row)] : x.sources.map((s) => [s.source, s.ref]), fit: { effort: x.fit?.effort ?? null, gear: x.fit?.gear ?? null, wrote: x.fit?.wrote ?? j(fieldsOf(x.row)), device: x.fit?.device ?? null, was: x.fit?.was ?? null }, came: true } satisfies TwinMore & { both: string[]; data: string[]; gave: string[] }) }));
   }
-  const writes = [...W.values()]; await save(c, me, { steps, writes, sources: srcs, beside: over, freed, also: [...after, ...nobody.length ? [one('DELETE FROM items WHERE deleted IS NOT NULL AND id IN (SELECT value FROM json_each(?1))', j(nobody))] : [], ...unmade(db, writes), ...putCame(db, came), ...keep(db, me, twins)] }); await letGo(c.env, freed);
+  const writes = [...W.values()]; await save(c, me, { nums, steps, writes, sources: srcs, beside: over, freed, also: [...after, ...nobody.length ? [one('DELETE FROM items WHERE deleted IS NOT NULL AND id IN (SELECT value FROM json_each(?1))', j(nobody))] : [], ...unmade(db, writes), ...putCame(db, came), ...keep(db, me, twins)] }); await letGo(c.env, freed);
 }
 /** What their services had put in the diary about then, each by itself. */
 async function around(g: Go, from: number, to: number): Promise<Row[]> { return (await g.db.prepare("SELECT * FROM items WHERE owner = ?1 AND type = 'activity' AND deleted IS NULL AND ref IS NOT NULL AND source IN (SELECT value FROM json_each(?2)) AND json_extract(data, '$.done') = 1 AND starts BETWEEN ?3 AND ?4 ORDER BY starts, id").bind(g.me, j(CONNECTED), from, to).all<Row>()).results; }
@@ -206,13 +206,16 @@ async function last(g: Go): Promise<boolean> {
   }, busy); return true;
 }
 
+/** What they've chosen here already, and whether it's what stands. */
+export async function chosenHere(g: Pick<Go, 'db' | 'me' | 'kept'>): Promise<{ had?: object; own: boolean }> { const had = await g.db.prepare('SELECT data FROM fit_people WHERE account = ?1').bind(g.me).first<string>('data'); return { ...(had ? { had: JSON.parse(had) as object } : {}), own: !!had && !!g.kept.began }; }
+
 /** How many lots of rides one turn does: the store answers a thousand questions a turn and no more, and a lot is about two hundred. */
 export const LOTS = 3;
 /** From wherever it had got to, to the end of it if there's time. */
 export async function switchOver(g: Go): Promise<Answer> {
   const { db, me } = g, parts = (JSON.parse(g.x.counted ?? (await db.prepare(`SELECT counted FROM crossings WHERE account = ?1 AND area = '${AREA}'`).bind(me).first<string>('counted'))!) as Counted).parts, to = async (step: string) => { g.kept.step = step; await mark(db, me, { kept: g.kept }).run(); };
   if (!g.kept.step) { await db.prepare('DELETE FROM came WHERE account = ?1 AND settled = 1 AND source IN (SELECT value FROM json_each(?2)) AND item IN (SELECT item FROM fit_sources WHERE account = ?1)').bind(me, j([...CONNECTED, 'older'])).run(); await to('acts'); }
-  const r = await restOf(g), had = await db.prepare('SELECT data FROM fit_people WHERE account = ?1').bind(me).first<string>('data'), m = await made(r, { id: g.kept.id, zone: g.zone, now: g.now, first: await db.prepare('SELECT min(day) AS day FROM fit_activities WHERE account = ?1').bind(me).first<string>('day'), ...(had ? { had: JSON.parse(had) as object } : {}) }), left = staying(r), account = m.units ? { account: { units: m.units } } : {};
+  const r = await restOf(g), m = await made(r, { id: g.kept.id, zone: g.zone, now: g.now, first: await db.prepare('SELECT min(day) AS day FROM fit_activities WHERE account = ?1').bind(me).first<string>('day'), ...await chosenHere(g) }), left = staying(r), account = m.units ? { account: { units: m.units } } : {};
   const does: Record<string, [() => Promise<boolean>, string]> = { acts: [() => activities(g), 'others'], others: [() => others(g), 'nights'], nights: [() => nights(g), 'plan'], plan: [() => plan(g, r, m), 'extra'], extra: [async () => !g.c.actor.gen1 || extra(g, await restOf(g)), 'last'], last: [() => last(g), ''] };
   const wait = await ready(g); if (wait) return { state: 'checked', parts, stuck: 0, left: [wait, ...left], next: 60, ...account };
   let lots = 0; while (g.kept.step) { if (late(g) || lots >= LOTS) return { state: 'checked', parts, stuck: 0, left, next: 1, ...account }; const at = g.kept.step, [go, next] = does[at]!; if (!await go()) { if (at === 'acts' || at === 'others') lots++; } else if (next) await to(next); }
