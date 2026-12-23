@@ -131,7 +131,7 @@ export async function shown(env: Env, m: Row, files: FileRow[], images: boolean,
   return {
     id: m.id, from: { name: m.from_name, address: m.from_address }, to: parsed<Who[]>(m.to_json, []), cc: parsed<Who[]>(m.cc_json, []), ...(bcc.length ? { bcc } : {}), ...(m.reply_to && m.reply_to !== m.from_address ? { replyTo: m.reply_to } : {}), subject: m.subject, at: iso(m.at),
     html: safe?.html || null, text: text.trim() ? text : html ? inWords(html) : '', images: safe?.images ?? 'none', files: files.filter((f) => !f.cid || !safe?.used.has(f.cid)).map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size })),
-    state: m.state, ...(m.problem ? { problem: m.problem } : {}), ...(m.state === 'sending' && m.leaves && !m.claimed ? { leaves: iso(m.leaves) } : {}), ...(b.written?.reply ? { reply: b.written.reply } : {}), ...(b.written?.quote ? { quote: b.written.quote } : {}),
+    state: m.state, ...(m.doubt && !mine ? { unproved: true } : {}), ...(m.problem ? { problem: m.problem } : {}), ...(m.state === 'sending' && m.leaves && !m.claimed ? { leaves: iso(m.leaves) } : {}), ...(b.written?.reply ? { reply: b.written.reply } : {}), ...(b.written?.quote ? { quote: b.written.quote } : {}),
     ...(m.state === 'draft' ? { ...(m.chase ? { chase: iso(m.chase) } : {}), ...(m.sign === 0 ? { sign: false } : {}) } : mine ? {} : { ...(m.came ? { came: m.came } : {}), ...(m.proved === null ? {} : { proved: !!m.proved }), ...(m.raw ? { original: true } : {}) }),
   };
 }

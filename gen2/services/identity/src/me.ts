@@ -111,6 +111,9 @@ export const me = {
   },
 };
 export const actors = {
+  async 'identity.people'(c: C<'identity.people'>) {
+    const { results } = await c.env.DB.prepare('SELECT id, name, role, leaves FROM accounts WHERE gone IS NULL ORDER BY lower(name), id').all<Pick<Account, 'id' | 'name' | 'role' | 'leaves'>>(); return { people: results.map((a) => ({ account: a.id, name: a.name, role: a.role, leaving: a.leaves !== null })) };
+  },
   async 'actor.resolve'(c: C<'actor.resolve'>) {
     const now = c.now.getTime(), { cookie, token } = c.body, found = token ? await byToken(c.env, token, now) : cookie ? await bySession(c.env, cookie, now) : null;
     if (!found) return { actor: null, ...(cookie && !token ? { cookie: [dropCookie] } : {}) };

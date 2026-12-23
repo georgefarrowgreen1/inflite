@@ -4,7 +4,7 @@ import { become, sentThere, type Findings, type Kind, type OldFile, type OldMess
 export interface Older { db: D1Database; files: R2Bucket }
 /** The one arrangement of its tables this knows. */
 const SCHEMA = '16';
-export const OTHER = 'The first InFlite Mail has changed. This needs a new release.';
+export const OTHER = 'The older InFlite has changed. This needs a new release.';
 /** Its own mark of its last change, and whether it's still as this knows it. */
 export async function stampOf(o: Older): Promise<{ stamp: string; known: boolean }> {
   const { results } = await o.db.prepare("SELECT k, v FROM meta WHERE k IN ('v', 'schema')").all<{ k: string; v: string }>(), of = (k: string) => results.find((r) => r.k === k)?.v ?? ''; return { stamp: of('v') || '0', known: of('schema') === SCHEMA };

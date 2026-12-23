@@ -1,10 +1,10 @@
 // What Mail works out for itself, without a browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KEYS, MOST, acts, answer, answerTo, askOf, asked, backTo, blank, bodyOf, boxHref, changesOf, chases, check, claimable, doings, doneSaid, formatted, isAddress, isShown, itemOf, keyOf, laters, listingOf, manyIn, nameOf, narrowed, nextAfter, once, people, plain, reSubject, reopened, room, said, settled, showsIn, suggested, toldSaid, unreadLeft, untouched, type Letter, type Row } from '../src/parts/mail.ts';
+import { KEYS, MOST, acts, answer, answerTo, askOf, asked, backTo, blank, bodyOf, boxHref, changesOf, chases, check, claimable, claimed, doings, doneSaid, formatted, isAddress, isShown, itemOf, keyOf, laters, listingOf, manyIn, nameOf, narrowed, nextAfter, once, people, plain, reSubject, reopened, room, said, settled, showsIn, toldSaid, unreadLeft, untouched, type Letter, type Row } from '../src/parts/mail.ts';
 import { TALLEST, bare, heightNow, linkTo, tidy, wordsOf, type Leaf } from '../../packages/ui/src/more/mail-html.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
 
-const Z = 'Europe/London', at = (s: string) => Date.parse(s), maya = { name: 'Maya Lane', address: 'maya@lane.example' }, tom = { name: 'Tom', address: 'tom@reed.example' }, ada = { name: 'Ada', address: 'ada@me.inflite.ai' };
+const Z = 'Europe/London', at = (s: string) => Date.parse(s), maya = { name: 'Maya Lane', address: 'maya@lane.example' }, tom = { name: 'Tom', address: 'tom@reed.example' }, ada = { name: 'Ada', address: 'ada@inflite.ai' };
 const letter = (o: Partial<Letter> = {}): Letter => ({ id: 'msg_1', from: maya, to: [ada], cc: [], at: '2026-12-21T10:00:00Z', html: null, text: 'Hello', images: 'none', files: [], state: 'received', ...o });
 const row = (o: Partial<Row> = {}): Row => ({ id: 'a', subject: 'Dinner', from: 'Maya', address: 'maya@lane.example', preview: '', at: '2026-12-21T10:00:00Z', unread: true, count: 1, labels: [], files: 0, found: [], ...o });
 
@@ -23,11 +23,11 @@ test('people as they’re typed or pasted', () => {
   for (const bad of ['a@b', 'a b@c.example', '.a@b.example', 'a..b@c.example', '<x@y.example>', 'x@y.example>']) assert.equal(isAddress(bad), false, bad); assert.equal(once([maya, { name: '', address: 'MAYA@lane.example' }]).length, 1);
 });
 test('who an answer goes to', () => {
-  const own = ['ada@me.inflite.ai']; assert.deepEqual(answerTo(letter(), own, false), { to: [maya], cc: [] }); assert.deepEqual(answerTo(letter({ to: [ada, tom], cc: [maya] }), own, true), { to: [maya], cc: [tom] }); assert.equal(manyIn(letter(), own), false); assert.equal(manyIn(letter({ cc: [tom] }), own), true);
+  const own = ['ada@inflite.ai']; assert.deepEqual(answerTo(letter(), own, false), { to: [maya], cc: [] }); assert.deepEqual(answerTo(letter({ to: [ada, tom], cc: [maya] }), own, true), { to: [maya], cc: [tom] }); assert.equal(manyIn(letter(), own), false); assert.equal(manyIn(letter({ cc: [tom] }), own), true);
   assert.deepEqual(answerTo(letter({ from: ada, to: [tom], state: 'sent' }), own, false).to, [tom], 'your own goes on to them'); assert.deepEqual(answerTo(letter({ replyTo: 'list@lane.example' }), own, false).to, [{ name: '', address: 'list@lane.example' }]); assert.deepEqual(answerTo(letter({ from: ada, to: [ada], state: 'sent' }), own, false).to, [ada], 'a note to yourself');
 });
 test('an answer, and something passed on', () => {
-  const f = { id: 'fil_1', name: 'plan.pdf', mime: 'application/pdf', size: 9 }, r = answer('msg_x', letter({ files: [f], to: [{ ...ada, address: 'ADA@me.inflite.ai' }] }), 'reply', 'Dinner', ['ada@me.inflite.ai']); assert.deepEqual([r.subject, r.reply, r.quote, r.files.length, r.from], ['Re: Dinner', 'msg_1', 'reply', 0, 'ADA@me.inflite.ai']);
+  const f = { id: 'fil_1', name: 'plan.pdf', mime: 'application/pdf', size: 9 }, r = answer('msg_x', letter({ files: [f], to: [{ ...ada, address: 'ADA@inflite.ai' }] }), 'reply', 'Dinner', ['ada@inflite.ai']); assert.deepEqual([r.subject, r.reply, r.quote, r.files.length, r.from], ['Re: Dinner', 'msg_1', 'reply', 0, 'ADA@inflite.ai']);
   const g = answer('msg_x', letter({ files: [f] }), 'forward', 'Dinner', []); assert.deepEqual([g.subject, g.quote, g.files, g.to], ['Fwd: Dinner', 'forward', [f], []]); assert.equal(reSubject('RE: Dinner'), 'RE: Dinner'); assert.equal(reSubject('AW: Dinner'), 'AW: Dinner');
   assert.equal(bodyOf(g).quote, 'forward'); assert.deepEqual(reopened(letter({ state: 'draft', reply: 'msg_0', quote: 'none', subject: 'S', html: '<p>x</p>' })).quote, 'none');
 });
@@ -57,7 +57,7 @@ test('what can be done depends on where it is, and the keys leave the browser’
   assert.deepEqual(doings(row(), 'inbox'), ['archive', 'later', 'bin', 'read', 'spam']); assert.deepEqual(doings(row(), 'later').slice(0, 2), ['inbox', 'archive']); assert.deepEqual(doings(row(), 'spam'), ['inbox', 'bin']); assert.deepEqual(doings(row(), 'drafts'), ['bin']);
   const k = (key: string, o = {}) => keyOf({ key, ctrlKey: false, metaKey: false, altKey: false, ...o }); assert.deepEqual([k('e'), k('J'), k('#'), k('Delete'), k('r', { metaKey: true }), k('q'), k('Enter')], ['archive', 'next', 'bin', 'bin', null, null, null]);
 });
-test('a first address', () => { assert.equal(suggested('Zoë O’Hill'), 'zoe.o.hill'); assert.equal(suggested('李'), ''); for (const [s, ok] of [['maya', true], ['m', false], ['.maya', false], ['ma ya', false], ['maya@me.inflite.ai', true]] as const) assert.equal(!claimable(s), ok, s); });
+test('a first address', () => { assert.equal(claimed(' Maya.Lane@inflite.ai '), 'maya.lane'); for (const [s, ok] of [['maya', true], ['m', false], ['.maya', false], ['ma ya', false], ['ma_ya', false], ['ma-ya', true], ['a'.repeat(31), false], ['maya@inflite.ai', true]] as const) assert.equal(!claimable(s), ok, s); });
 test('what a finding became: itself, one of a run, or part of a trip', () => {
   const all = [{ id: 'i1', type: 'money', ref: 'bill:b1', data: {} }, { id: 'i2', type: 'event', ref: 'booking:k~2026-12-22', data: {} }, { id: 'i3', type: 'trip', ref: 'trip:t', data: { parts: [{ id: 'f1' }] } }]; const of = (ref?: string) => itemOf(all, { ref })?.id; assert.deepEqual([of('bill:b1'), of('booking:k'), of('booking:f1'), of('bill:none'), of()], ['i1', 'i2', 'i3', undefined, undefined]);
 });

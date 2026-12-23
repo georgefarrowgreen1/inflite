@@ -43,7 +43,7 @@ async function more(all: <T>(sql: string) => Promise<T[]>) {
 }
 /** What came with 2.3: what they've chosen for looking ahead, and what they wrote here that going back to the first generation set aside, by the item it was on. */
 async function savings(all: <T>(sql: string) => Promise<T[]>) {
-  const [plan, aside] = await Promise.all([all('SELECT goal, adding, reinvest, growth, evening, updated FROM money_plans WHERE account = ?1'), all<{ aside: string }>("SELECT json_extract(was, '$.aside') AS aside FROM homes WHERE account = ?1 AND json_extract(was, '$.aside') IS NOT NULL")]);
+  const [plan, aside] = await Promise.all([all('SELECT goal, adding, reinvest, growth, evening, amounts, updated FROM money_plans WHERE account = ?1'), all<{ aside: string }>("SELECT json_extract(was, '$.aside') AS aside FROM homes WHERE account = ?1 AND json_extract(was, '$.aside') IS NOT NULL")]);
   return { plan: plan[0] ?? null, aside: Object.assign({}, ...aside.map((x) => JSON.parse(x.aside) as object)) as object };
 }
 export const leave: Pick<Core, 'core.export' | 'core.remove'> = {

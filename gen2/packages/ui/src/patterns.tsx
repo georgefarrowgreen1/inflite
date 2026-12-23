@@ -74,7 +74,7 @@ export function Sheet({ title, onClose, children, footer, open = true }: Kids & 
   }, [open]);
   if (!open) return null;
   return <dialog class="i-sheet" ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    <header><h2 id={id}>{title}</h2><RoundButton glyph="close" label="Close" onClick={onClose} /></header><div>{children}</div>{footer && <footer>{footer}</footer>}<Toasts sheet /></dialog>;
+    <header><h2 id={id}>{title}</h2><RoundButton glyph="close" label="Close" onClick={onClose} /></header><div tabIndex={-1}>{children}</div>{footer && <footer>{footer}</footer>}<Toasts sheet /></dialog>;
 }
 
 /** Keeps what's just opened inside the window: along it as far as it needs to go, and over what opened it when there's no room under that. */

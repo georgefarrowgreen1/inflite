@@ -1,6 +1,6 @@
 // The Workers together, wired as their own configurations say: what one service does reaches the others.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { join as path } from 'node:path';
-import type { Browser } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { device, join, type Device } from './people.ts'; import { migrate, stack, statements, type Stack } from './stack.ts';
+import type { Browser } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { device, join, mailed, type Device } from './people.ts'; import { migrate, stack, statements, type Stack } from './stack.ts';
 import type {} from './hands.ts';
 
 let s: Stack, b: Browser, maya: Device, tom: Device;
@@ -23,7 +23,7 @@ test('someone invited to a space sees what’s in it, and what changes there', {
   await maya.page.evaluate(async (id) => { await hands.data.items.change(id, { title: 'Order the heating oil' }).saved; }, made.id); assert.equal(await heard, made.space); assert.equal(await title(), 'Order the heating oil');
 });
 test('mail arrives, is announced, and goes out again', { timeout: 90_000 }, async () => {
-  const address = await maya.page.evaluate(async () => (await hands.data.call('mail.claim', { body: { name: 'maya' } })).address), heard = maya.page.evaluate(() => new Promise<string>((ok) => { hands.data.onLive((n) => { if (n.t === 'changed' && n.kind === 'mail') ok('mail'); }); }));
+  await mailed(s, 'acc_owner', [await maya.page.evaluate(() => hands.data.me.value!.account)]); const address = await maya.page.evaluate(async () => (await hands.data.call('mail.claim', { body: { name: 'maya' } })).address), heard = maya.page.evaluate(() => new Promise<string>((ok) => { hands.data.onLive((n) => { if (n.t === 'changed' && n.kind === 'mail') ok('mail'); }); }));
   assert.match((await s.deliver('shop@post.example', `nobody@${address.split('@')[1]}`, `From: shop@post.example\nTo: x\nSubject: Hello\n\nHello`)).refused ?? '', /doesn’t exist/);
   assert.deepEqual(await s.deliver('ada@post.example', address, `From: Ada <ada@post.example>\nTo: ${address}\nSubject: The allotment\nMessage-ID: <one@post.example>\nDate: ${new Date().toUTCString()}\nContent-Type: text/plain; charset=utf-8\n\nAre you there on Saturday?`), {});
   assert.equal(await heard, 'mail'); const row = await until('the message is listed', () => maya.page.evaluate(async () => (await hands.data.call('mail.list', { query: {} })).threads.find((t) => t.subject === 'The allotment') ?? null)); assert.equal(row.address, 'ada@post.example');
@@ -32,7 +32,7 @@ test('mail arrives, is announced, and goes out again', { timeout: 90_000 }, asyn
 });
 test('a message is read by the quick reader, as the live site reads it', { timeout: 60_000 }, async () => {
   // (the other, which stands in for it when it can't be loaded, takes that name as it's written: utf-8''☕ tables.gif)
-  const raw = readFileSync(path(import.meta.dirname, '../../services/mail/reader/mail-read/corpus/mail-parser/eml/regressions/readme-example.eml'), 'latin1'); assert.deepEqual(await s.deliver('art@post.example', 'maya@me.inflite.ai', raw), {});
+  const raw = readFileSync(path(import.meta.dirname, '../../services/mail/reader/mail-read/corpus/mail-parser/eml/regressions/readme-example.eml'), 'latin1'); assert.deepEqual(await s.deliver('art@post.example', 'maya@inflite.ai', raw), {});
   const row = await until('the message is listed', () => maya.page.evaluate(async () => (await hands.data.call('mail.list', { query: {} })).threads.find((t) => /^Why not both/.test(t.subject)) ?? null));
   assert.deepEqual(await maya.page.evaluate(async (id) => (await hands.data.call('mail.thread', { params: { id }, query: {} })).messages[0]!.files.map((f) => f.name), row.id), ['Book about ☕ tables.gif']);
 });

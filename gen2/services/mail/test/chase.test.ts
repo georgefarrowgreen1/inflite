@@ -5,12 +5,12 @@ import { eml, world, type World } from './fakes.ts';
 import { DAY, HOUR, MIN, type Env } from '../src/env.ts';
 import { tick } from '../src/timer.ts';
 
-const T = Date.now(), at = (t: number) => new Date(t).toISOString(), OWN = 'ada@me.inflite.ai';
+const T = Date.now(), at = (t: number) => new Date(t).toISOString(), OWN = 'ada@inflite.ai';
 const start = async (o: Partial<Env> = {}) => { const w = world(o); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); return w; };
 const rows = async (w: World, sql: string, ...v: unknown[]) => (await w.env.DB.prepare(sql).bind(...v).all<Record<string, unknown>>()).results, run = (w: World, sql: string, ...v: unknown[]) => w.env.DB.prepare(sql).bind(...v).run();
 const post = (w: World, body: object = {}) => w.t.ok(w.ada, 'mail.send', { body: { to: ['priya@shah.example'], subject: 'Quote for the bathroom', text: 'How much?', chase: at(T + 2 * DAY), ...body } });
 /** Sent, and gone. `out`: its id where it went, which an answer names. */
-const sent = async (w: World, body: object = {}) => { const { id } = await post(w, body); await tick(w.env, Date.now() + 31_000); w.jobs.length = 0; return { id, out: `<out-${w.sent.length}@me.inflite.ai>`, thread: (await rows(w, 'SELECT thread FROM messages WHERE id = ?1', id))[0]!.thread as string }; };
+const sent = async (w: World, body: object = {}) => { const { id } = await post(w, body); await tick(w.env, Date.now() + 31_000); w.jobs.length = 0; return { id, out: `<out-${w.sent.length}@inflite.ai>`, thread: (await rows(w, 'SELECT thread FROM messages WHERE id = ?1', id))[0]!.thread as string }; };
 const thread = async (w: World, id: string) => (await rows(w, 'SELECT box, chase, chasing, quiet, woke, later FROM threads WHERE id = ?1', id))[0]!, told = (w: World) => w.jobs.flatMap((j) => j.do === 'found' ? j.tell ?? [] : []);
 const answer = (w: World, out: string, h: Record<string, string | null> = {}, now = Date.now()) => w.deliver(eml({ From: 'Priya Shah <priya@shah.example>', 'In-Reply-To': out, Subject: 'Re: Quote for the bathroom', ...h }), OWN, 'priya@shah.example', now);
 const change = (w: World, id: string, body: object, a = w.ada) => w.t.call(a, 'mail.change', { params: { id }, body });

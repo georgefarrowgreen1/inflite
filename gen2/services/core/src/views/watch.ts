@@ -18,8 +18,6 @@ type Note = AnswerOf<'money.watch'>['notes'][number]; export type What = 'pct' |
 const LONDON = 'Europe/London', EVENING = '16:35';
 /** how often to look while a market's open; how long after it opens the first look is; how long after it shuts its closing price can still come; how old a price may be, and how long after its market shuts it's still news; how late a price can be that they were looking at as they set one */
 const LOOK = 10 * MIN, OPENED = 5 * MIN, SETTLES = 45 * MIN, NEWS = 6 * HOUR, LATE = 20 * MIN;
-/** Whether the evening summary says how much. A notice can be read on a locked phone, so it doesn't unless the owner has said that it may. */
-const AMOUNTS: boolean = false;
 /** Bought and sold at any hour, so there's no waiting for it to shut. */
 const always = (q: Quote) => q.kind === 'crypto' || q.kind === 'currency';
 /** When the market its price is from shuts, or shut. Null when nothing says: the hours it has may be the next day's already. */
@@ -75,8 +73,10 @@ export function lookAgain(k: Kept<Quote> | null | undefined, now: number): numbe
 const isEvening = (now: number) => { const day = dayAt(LONDON, now); return weekday(day) <= 5 && now >= instantOn(LONDON, day, EVENING); };
 /** The next one after now. */
 function nextEvening(now: number): number { for (let day = dayAt(LONDON, now); ; day = addDays(day, 1)) { const at = instantOn(LONDON, day, EVENING); if (weekday(day) <= 5 && at > now) return at; } }
-/** How the day went, once every market they hold something in that traded today has shut and its last prices are in; and when to look again. */
-export function evening(held: readonly Thing[], quotes: Known<Quote>, rates: Kept<Rates>, now: number, amounts = AMOUNTS): { note: Note | null; next: number } {
+/** What a summary says to someone who hasn't said it may say how much: anyone can read a notice on a locked phone, so it's nothing of how they did, not even which way. */
+const PLAIN = { title: 'Your investments today are ready to see', body: 'Open Money for how the day went.' };
+/** How the day went, once every market they hold something in that traded today has shut and its last prices are in; and when to look again. `amounts`: they've said it may say how much. */
+export function evening(held: readonly Thing[], quotes: Known<Quote>, rates: Kept<Rates>, now: number, amounts = false): { note: Note | null; next: number } {
   const day = dayAt(LONDON, now), from = instantOn(LONDON, day, EVENING), over = startOf(LONDON, addDays(day, 1)), wait = (at: number) => ({ note: null, next: at < over ? at : nextEvening(now) }); if (!isEvening(now)) return { note: null, next: nextEvening(now) };
   // (an old price is no price, and nor is one with no rate to put it in pounds. One that has stopped coming holds up the rest until an hour after its market shuts, and then it's left out, and named)
   const symbols = [...new Set(held.map((t) => symbolOf(t.data)!))], behind = symbols.some((s) => { const k = quotes.get(s); return k === undefined || (k !== null && (k.stale || (k.value.currency !== 'GBP' && !rates.value.per[k.value.currency]))); }), good = new Map([...quotes].filter(([, k]) => k && !k.stale)), all = symbols.flatMap((s) => good.get(s)?.value ?? []), late = symbols.flatMap((s) => { const k = quotes.get(s); return k?.stale ? usualEnd(k.value, now) ?? [] : []; }), today = all.filter((q) => tradedToday(q, now)), markets = today.filter((q) => !always(q)), shuts = Math.max(from, ...late, ...markets.map((q) => shutsAt(q) ?? 0));
@@ -85,7 +85,7 @@ export function evening(held: readonly Thing[], quotes: Known<Quote>, rates: Kep
   if (!today.length || (!markets.length && !all.every(always))) return { note: null, next: nextEvening(now) };
   const w = valued(held, good, rates, now); if (w.lines.every((l) => l.value === null)) return wait(now + LOOK);
   const sign = Math.sign(w.change), most = w.lines.reduce((a, b) => b.made * sign > a.made * sign ? b : a), left = w.lines.filter((l) => l.value === null).map((l) => clip(l.thing.title, 60)), little = Math.abs(w.change) < minorOf(w.currency), some = Math.abs(w.change) >= 10 * minorOf(w.currency) ? pence(Math.round(w.change / minorOf(w.currency)), minorOf(w.currency))! : w.change;
-  const note = { id: `evening:${day}`, url: '/money/held', until: iso(over) }, next = nextEvening(now); if (!amounts) return { note: { ...note, title: 'Your investments today are ready to see', body: 'Open Money for how the day went.' }, next };
+  const note = { id: `evening:${day}`, url: '/money/held', until: iso(over) }, next = nextEvening(now); if (!amounts) return { note: { ...note, ...PLAIN }, next };
   const body = [!little && w.lines.length > 1 && most.made * sign > Math.abs(w.change) / 2 && `${clip(most.thing.title, 80)} did most of it.`, left.length > 0 && `This leaves out ${left.length > 3 ? `${left.length} that` : `${listOf(left)}, which`} InFlite couldn’t price.`].filter(Boolean).join(' ');
   return { note: { ...note, title: little ? 'Your investments have barely moved today' : `Your investments are ${sign < 0 ? 'down' : 'up'} ${money(some, w.currency)} today`, body }, next };
 }
@@ -107,8 +107,9 @@ export const watchWith = (from: typeof pricesFor): Pick<Handlers<'core', Env>, '
         notes.push(n);
       }
     }
-    if (tonight) { const abroad = [...new Set([...quotes.values()].flatMap((k) => k && k.value.currency !== 'GBP' ? [k.value.currency] : []))], e = evening(held, quotes, await prices!.rates(abroad), now); if (e.note) notes.push(e.note); next.push(e.next); } else if (held.length) next.push(nextEvening(now));
-    return { notes, next: next.length ? iso(Math.min(...next)) : null };
+    if (tonight) { const abroad = [...new Set([...quotes.values()].flatMap((k) => k && k.value.currency !== 'GBP' ? [k.value.currency] : []))], e = evening(held, quotes, await prices!.rates(abroad), now, !!plan.amounts); if (e.note) notes.push(e.note); next.push(e.next); } else if (held.length) next.push(nextEvening(now));
+    // (one that was told with amounts may be waiting for quiet hours to end: what they've said since goes for that too, whether or not there's a price just now to make another by)
+    return { notes, ...(!plan.evening ? { evening: null } : plan.amounts ? {} : { evening: PLAIN }), next: next.length ? iso(Math.min(...next)) : null };
   },
 });
 export const watchViews = watchWith(pricesFor);

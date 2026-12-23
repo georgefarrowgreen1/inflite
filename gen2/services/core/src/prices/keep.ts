@@ -4,11 +4,12 @@ import { Refused } from '@inflite/contract';
 import { broke, type Ctx } from '../env.ts';
 import type { Kept, Why } from './index.ts';
 import { DAY } from '../views/when.ts';
-import { FAILS, Line, ODD, REST, TurnedAway, Unclear, down, mayAsk, notSpent, spend, turnedAway, unspend, waitKey, welcome, type Place, type Wait } from './queue.ts';
+import { FAILS, Line, NEWS_AT_ONCE, ODD, REST, TurnedAway, Unclear, down, mayAsk, notSpent, spend, turnedAway, unspend, waitKey, welcome, type Place, type Wait } from './queue.ts';
 
 /** One question: where its answer is kept, how long that will do, and how long it's better than nothing after that. */
-export interface Ask<T> { key: string; source: string; until: (value: T, now: number) => number; give: number; get: () => Promise<T | null>; /** an answer that says less than one we had: it never takes that one's place */ poor?: (value: T) => boolean; symbol?: string }
-type Where = Pick<Ask<unknown>, 'key' | 'source'>;
+export interface Ask<T> { key: string; source: string; until: (value: T, now: number) => number; give: number; get: () => Promise<T | null>; /** an answer that says less than one we had: it never takes that one's place */ poor?: (value: T) => boolean; symbol?: string;
+  /** for news: the source of the prices it comes with. It's left alone whenever that is, and has a count, a line and a wait of its own, so that nothing it does keeps anyone from a price */ behind?: string }
+type Where = Pick<Ask<unknown>, 'key' | 'source' | 'behind'>;
 interface Row { key: string; value: string; at: number; until: number; held: number | null }
 interface Had<T> { kept: Kept<T | null>; good: boolean }
 /** What this copy of the Worker knows, for as long as it runs: who's asking, what's on its way, and what isn't answering. */
@@ -30,7 +31,7 @@ export class Keeper {
 
   /** What's kept of these, and how long each source is to be left alone. `light`: without the points of a chart. */
   async #read(asks: Where[], light: boolean): Promise<Map<string, Row>> {
-    const sources = [...new Set(asks.map((a) => a.source))], keys = [...asks.map((a) => a.key), ...sources.map(waitKey)];
+    const sources = [...new Set(asks.flatMap((a) => a.behind ? [a.source, a.behind] : [a.source]))], keys = [...asks.map((a) => a.key), ...sources.map(waitKey)];
     const { results } = await this.#db.prepare("SELECT key, CASE WHEN ?2 THEN json_remove(value, '$.points') ELSE value END AS value, at, until, held FROM prices WHERE key IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(keys), light ? 1 : 0).all<Row>(), rows = new Map(results.map((r) => [r.key, r]));
     // (one we've only just been told of may not have been there yet when this was read)
     for (const s of sources) { const w = rows.get(waitKey(s)); if (w) this.#desk.waits.set(s, { value: Number(w.value), until: w.until }); else if ((this.#desk.waits.get(s)?.until ?? 0) <= this.now()) this.#desk.waits.delete(s); }
@@ -38,7 +39,8 @@ export class Keeper {
   }
   #had<T>(a: Ask<T>, r: Row | undefined, now: number): Had<T> | null {
     if (!r) return null; const good = r.until > now; let value: T | null; try { value = JSON.parse(r.value) as T | null; } catch { return null; }
-    if (value === null) return good ? { kept: { value, at: r.at, stale: false }, good } : null;
+    // (there was no such thing, and nobody's said otherwise since: it's better than nothing for as long as a price is)
+    if (value === null) return good || now - r.at <= a.give ? { kept: { value, at: r.at, stale: !good }, good } : null;
     // (nothing's good for more than a day by itself. One that says it is, is what there was before the source said there's no such thing)
     const gone = r.until - r.at > DAY; if (now - r.at > a.give) return gone && good ? { kept: { value: null, at: r.at, stale: false }, good } : null;
     return { kept: { value, at: r.at, stale: gone || !good }, good };
@@ -48,15 +50,15 @@ export class Keeper {
     const keys = [...rows].filter((r) => (r.held ?? 0) < now - DAY).map((r) => r.key); if (keys.length) this.#c.later(this.#db.prepare('UPDATE prices SET held = ?1 WHERE key IN (SELECT value FROM json_each(?2))').bind(now, JSON.stringify(keys)).run().catch((e: unknown) => broke('prices.held', e)));
   }
   /** Whether it's any use asking just now. */
-  #open(a: Where, why: Why, now: number): boolean { const d = this.#desk; return mayAsk(d.waits.get(a.source), why, now) && now >= (d.fails.get(a.source)?.until ?? 0); }
+  #open(a: Where, why: Why, now: number): boolean { const d = this.#desk, clear = (source: string, w: Why) => mayAsk(d.waits.get(source), w, now) && now >= (d.fails.get(source)?.until ?? 0); return clear(a.source, why) && (!a.behind || clear(a.behind, 'looking')); }
 
   /** Sends it, in its turn, and keeps what comes. Null is "there's no such thing". */
   async #send<T>(a: Ask<T>, place: Place, had: Had<T> | null): Promise<{ value: T; at: number } | null> {
-    const d = this.#desk, db = this.#db; let line = d.lines.get(a.source); if (!line) d.lines.set(a.source, line = new Line());
+    const d = this.#desk, db = this.#db, news = !!a.behind; let line = d.lines.get(a.source); if (!line) d.lines.set(a.source, line = new Line(news ? NEWS_AT_ONCE : undefined));
     return line.turn(place, async () => {
-      const sent = this.now(); if (!this.#open(a, place.why, sent)) throw down(); const { who, why, first } = place; if (why === 'looking' || first) await spend(db, who, sent, why);
+      const sent = this.now(); if (!this.#open(a, place.why, sent)) throw down(); const { who, why, first } = place; if (why === 'looking' || first) await spend(db, who, sent, why, news);
       let value: T | null; try { value = await a.get(); } catch (e) {
-        const now = this.now(), odd = e instanceof Unclear; broke('prices.ask', e); if (why === 'held' && first && !odd) this.#c.later(unspend(db, who, sent).catch((x: unknown) => broke('prices.unspend', x)));
+        const now = this.now(), odd = e instanceof Unclear; broke('prices.ask', e); if (why === 'held' && first && !odd) this.#c.later(unspend(db, who, sent, news).catch((x: unknown) => broke('prices.unspend', x)));
         if (e instanceof TurnedAway) { d.waits.set(a.source, await turnedAway(db, a.source, sent, now, e.after)); throw down(); }
         if (!odd) { const f = d.fails.get(a.source) ?? { n: 0, until: 0 }; f.n++; if (f.n >= FAILS) { f.until = now + REST; f.n = 0; } d.fails.set(a.source, f); }
         if (d.sore.size > 2000) d.sore.clear(); d.sore.set(a.key, now + (odd && !had ? ODD : REST)); throw down();
@@ -91,7 +93,7 @@ export class Keeper {
   }
 
   async one<T>(a: Ask<T>, why: Why): Promise<Kept<T | null>> {
-    const now = this.now(), [rows] = await Promise.all([this.#read([a], false), why === 'looking' ? notSpent(this.#db, this.#c.actor.account, now) : null]), row = rows.get(a.key); if (why === 'held' && row) this.#want([row], now); return this.#answer(a, why, this.#had(a, row, now));
+    const now = this.now(), [rows] = await Promise.all([this.#read([a], false), why === 'looking' ? notSpent(this.#db, this.#c.actor.account, now, !!a.behind) : null]), row = rows.get(a.key); if (why === 'held' && row) this.#want([row], now); return this.#answer(a, why, this.#had(a, row, now));
   }
   /** Several at once, in the order they're given: never refused, and what can't be answered is left out. After `within` it's what's kept that's given, and the asking goes on. */
   async several<T>(asks: Ask<T>[], whyOf: (a: Ask<T>) => Why, within: number, light = false): Promise<Map<Ask<T>, Kept<T> | null>> {

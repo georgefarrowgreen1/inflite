@@ -5,6 +5,7 @@ import { attachmentDisposition } from '../reader/attachment-export.js';
 import { exported, removed, unboxed } from './account.ts';
 import { addressViews, ownOf } from './addresses.ts';
 import { changeThere, countOf, empty, erase, looked, said, wasIn } from './bin.ts';
+import { NOT_YOURS, allowedViews, asked, hasMail, mayUse, toldTo } from './allowed.ts';
 import { chasing } from './chase.ts';
 import { publish } from './found.ts';
 import * as gen1 from './gen1box.ts';
@@ -27,7 +28,7 @@ import { MB, bytesOf, broke, holdOf, keyOf, lower, type Env, type FileRow, type 
 const CONNECTED = 36 * MB, ok = { ok: true } as const;
 type Missing = AnswerOf<'mail.list'>['missing'][number];
 /** Gen 1's Mail not answering, for whatever reason, never keeps what's here from being shown. */
-const silent = (e: unknown): Missing => { if (!(e instanceof Refused)) broke('gen1', e); return { source: 'gen1-mail', label: 'Your first InFlite Mail', message: e instanceof Refused ? e.message : 'It isn’t answering.' }; };
+const silent = (e: unknown): Missing => { if (!(e instanceof Refused)) broke('gen1', e); return { source: 'gen1-mail', label: 'The older InFlite', message: e instanceof Refused ? e.message : 'It isn’t answering.' }; };
 
 /* ---- the list: this mailbox and, for the owner, Gen 1's beside it ---- */
 type At = [number, string];
@@ -79,7 +80,7 @@ async function change(c: Context<'mail.change', Env>): Promise<AnswerOf<'mail.ch
   if (!t) {
     // (while it changes over it's in neither place for a moment: what's asked for then would be lost, or not be found)
     if (gen1.isGen1(id) && (await crossedOf(db, c.mine))?.state === 'switching') throw moving();
-    if (!gen1.isGen1(id) || !await usesGen1(env, actor)) throw new Refused('not_found'); if (b.flag !== undefined || b.chase !== undefined) throw new Refused('cannot', `That one’s still in your first InFlite Mail, so InFlite can’t ${b.flag !== undefined ? 'flag it' : 'watch for an answer'} here yet.`); const r = await changeThere(c); c.touch(c.mine, 'mail'); return r;
+    if (!gen1.isGen1(id) || !await usesGen1(env, actor)) throw new Refused('not_found'); if (b.flag !== undefined || b.chase !== undefined) throw new Refused('cannot', `That one’s still in the older InFlite, so InFlite can’t ${b.flag !== undefined ? 'flag it' : 'watch for an answer'} here yet.`); const r = await changeThere(c); c.touch(c.mine, 'mail'); return r;
   }
   const before = { unread: t.unread > 0, box: t.box === 'sent' ? 'archive' : t.box, later: isoOr(t.later) ?? null, flag: t.flag !== null, chase: isoOr(t.chase) ?? null }, ops: (D1PreparedStatement | false)[] = [];
   // (one of your own that's been answered by nobody was never in the inbox, and goes back to where it was)
@@ -128,8 +129,10 @@ async function attach(c: Context<'mail.attach', Env>): Promise<AnswerOf<'mail.at
   return { id, size: b.length };
 }
 
-export const handlers: Handlers<'mail', Env> = {
-  ...noticeViews, ...healthViews, ...addressViews, ...senderViews, ...readAllViews, ...stopViews, ...markViews, ...originalViews, ...wrongViews, ...crossViews, 'mail.empty': (c) => empty(c, silent), 'mail.erase': erase,
+const OFF = () => new Refused('busy', 'Mail is off for them, so nothing’s read in.', { retry: 3600 });
+/** (every one of them asks first whether they've Mail at all: ./allowed.ts) */
+export const handlers: Handlers<'mail', Env> = asked<Handlers<'mail', Env>>({
+  ...allowedViews, ...noticeViews, ...healthViews, ...addressViews, ...senderViews, ...readAllViews, ...stopViews, ...markViews, ...originalViews, ...wrongViews, ...crossViews, 'mail.empty': (c) => empty(c, silent), 'mail.erase': erase,
   'mail.list': async (c) => { c.later(known(c.env, c.actor).catch((e) => broke('known', e))); return list(c); },
   'mail.thread': open, 'mail.change': change, 'mail.file': file, 'mail.attach': attach,
   'mail.send': async (c) => {
@@ -143,6 +146,8 @@ export const handlers: Handlers<'mail', Env> = {
   'mail.draft.remove': async (c) => { await sending.undraft(c.env, c.actor, c.params.id); c.touch(c.mine, 'mail'); return ok; },
 
   'mail.ingest': async (c) => {
+    // (it waits where it is, for if Mail's turned on again: it's never counted as read)
+    if (!await hasMail(c.env, c.mine)) { await c.raw?.cancel().catch(() => {}); throw OFF(); }
     const { mailbox, uid, seen, sent } = c.query, box = await c.env.DB.prepare('SELECT address, host, state FROM mailboxes WHERE account = ?1 AND id = ?2').bind(c.mine, mailbox).first<{ address: string; host: string | null; state: string }>();
     // (what's still on its way from a mailbox that's been disconnected isn't wanted any more)
     if (box?.state !== 'on') { await c.raw?.cancel().catch(() => {}); throw new Refused('not_found', 'That mailbox isn’t connected.'); }
@@ -154,12 +159,14 @@ export const handlers: Handlers<'mail', Env> = {
     if (r.fresh) c.touch(c.mine, 'mail'); if (r.tell) c.tell(r.tell); return { id: r.thread, fresh: r.fresh };
   },
   'mail.out': async (c) => new Response(await sending.out(c.env, c.mine, c.params.id, +c.now) as Uint8Array<ArrayBuffer>, { headers: { 'content-type': 'message/rfc822', 'cache-control': 'no-store' } }),
-  'mail.sent': async (c) => { const r = await sending.settled(c.env, c.mine, c.params.id, c.body.ok ? { ok: true } : { ok: false, say: c.body.message ?? 'The mailbox it’s from wouldn’t send it.' }); if (r) { c.touch(c.mine, 'mail'); for (const t of r.tell ?? []) c.tell(t); } return ok; },
+  'mail.sent': async (c) => { const r = await sending.settled(c.env, c.mine, c.params.id, c.body.ok ? { ok: true } : { ok: false, say: c.body.message ?? 'The mailbox it’s from wouldn’t send it.' }); if (r) { c.touch(c.mine, 'mail'); for (const t of (await toldTo(c.env, c.mine, r)).tell ?? []) c.tell(t); } return ok; },
   'mail.box': async (c) => {
     // (one connected from now on is kept in step from the start, since its page says so first. One that was here before is asked about)
+    // (one that's here can still be signed out, or disconnected. No other can begin)
+    if (!await mayUse(c.env, c.actor, +c.now) && !await c.env.DB.prepare('SELECT 1 FROM mailboxes WHERE account = ?1 AND id = ?2').bind(c.mine, c.params.id).first()) throw new Refused('not_allowed', NOT_YOURS);
     const db = c.env.DB, address = lower(c.body.address); await db.batch([...replaced(db, c.mine, c.params.id, address), db.prepare("INSERT INTO mailboxes (account, id, address, name, state, host, at, marks, mirror) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, coalesce(?8, 0), coalesce(?8, 0)) ON CONFLICT (account, id) DO UPDATE SET address = CASE WHEN ?3 = '' THEN address ELSE ?3 END, name = coalesce(?4, name), state = ?5, host = coalesce(?6, host), marks = coalesce(?8, marks)").bind(c.mine, c.params.id, address, c.body.name ? flat(c.body.name, 200) : null, c.body.state, c.body.host ? lower(c.body.host) : null, +c.now, c.body.marks === undefined ? null : Number(c.body.marks))]);
     c.touch(c.mine, 'mail'); return ok;
   },
   'mail.export': async (c) => exported(c.env, c.mine, c.query.cursor, c.later),
-  'mail.remove': async (c) => { if (c.body?.mailbox) { await unboxed(c.env, c.mine, c.body.mailbox); c.later(publish(c.env, c.mine, +c.now).catch((e) => broke('found', e))); } else await removed(c.env, c.mine); c.touch(c.mine, 'mail'); return ok; },
-};
+  'mail.remove': async (c) => { if (c.body?.mailbox) { await unboxed(c.env, c.mine, c.body.mailbox); c.later(publish(c.env, c.mine, +c.now, undefined, true).catch((e) => broke('found', e))); } else await removed(c.env, c.mine); c.touch(c.mine, 'mail'); return ok; },
+});

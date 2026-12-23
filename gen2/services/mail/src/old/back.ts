@@ -3,6 +3,8 @@
 // written over. Every name it's given is made from ours, so doing any of it twice does it once.
 import { hashText, together } from '@inflite/server';
 import { filesOf, rethread, subjectOf } from '../store.ts';
+import { isOn } from '../allowed.ts';
+import { worksAt } from '../names.ts';
 import { DAY, binned, bodyOf, broke, keyOf, parsed, type Env, type FileRow, type Row, type Who } from '../env.ts';
 import { forgotten, many, over, room, type Room } from './carry.ts';
 import { here, type Copied, type Kind } from './map.ts';
@@ -98,7 +100,7 @@ export async function leftHere(env: Env, c: Crossed): Promise<string[]> {
   // (what one that's gone from here said isn't kept here: the older one still has it)
   const there = new Map(nameless.length && o ? (await o.db.prepare('SELECT id, subject FROM messages WHERE id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(nameless)).all<{ id: string; subject: string | null }>()).results.map((m) => [m.id, m.subject]) : []), called = (some: Begun[]) => { const s = some.slice(0, 5).map((d) => subjectOf(d.subject ?? there.get(d.ref) ?? '').slice(0, 40)).join(', '); return some.length > 5 ? `${s} and ${some.length - 5} more` : s; };
   const own = all.filter(mineNow), went = all.filter((d) => d.state === 'sent' || d.state === 'sending'), thrown = all.filter((d) => d.state === null && d.here !== null), one = (n: number) => n === 1 ? '1 draft' : `${n} drafts`;
-  return [...own.length ? [`You changed ${one(own.length)} here that began there. Yours ${own.length === 1 ? 'stays' : 'stay'} here, and the older ${own.length === 1 ? 'one is' : 'ones are'} there too: ${called(own)}.`] : [], ...went.length ? [`${one(went.length)} you’ve sent since ${went.length === 1 ? 'is still a draft' : 'are still drafts'} there. Don’t send ${went.length === 1 ? 'it' : 'them'} twice: ${called(went)}.`] : [], ...thrown.length ? [`${one(thrown.length)} you’ve thrown away here ${thrown.length === 1 ? 'is' : 'are'} still there: ${called(thrown)}.`] : [], 'Notifications: turn them on again in the older Mail, on each device you want told.'];
+  return [...own.length ? [`You changed ${one(own.length)} here that began there. Yours ${own.length === 1 ? 'stays' : 'stay'} here, and the older ${own.length === 1 ? 'one is' : 'ones are'} there too: ${called(own)}.`] : [], ...went.length ? [`${one(went.length)} you’ve sent since ${went.length === 1 ? 'is still a draft' : 'are still drafts'} there. Don’t send ${went.length === 1 ? 'it' : 'them'} twice: ${called(went)}.`] : [], ...thrown.length ? [`${one(thrown.length)} you’ve thrown away here ${thrown.length === 1 ? 'is' : 'are'} still there: ${called(thrown)}.`] : [], 'Notifications: turn them on again in the older InFlite, on each device you want told.'];
 }
 
 /* ---- all of it ---- */
@@ -140,7 +142,10 @@ export async function goneBack(env: Env, c0: Crossed, o: Older, now: number): Pr
     await db.batch([db.prepare(`DELETE FROM domains WHERE domain = ?2 AND account = ?1 AND NOT EXISTS (SELECT 1 FROM carried WHERE account = ?1 AND kind = 'returned') AND NOT EXISTS (SELECT 1 FROM messages WHERE ${DIRECT})`).bind(c.account, home), ...gone(db, c.account, home)]); return kept(env, c, { state: 'back', told: Number(!keptOf(c).owed), stamp: null, error: null, counted: { counts: [], full: 0, pending: 0, left: [] } });
   }
   if (c.state === 'on') {
+    const no = await others(env, c.account, home); if (no) return kept(env, c, { error: no });
     if (!(await stampOf(o)).known) return kept(env, c, { error: OTHER }); c = await kept(env, c, { state: 'going back', error: null, told: 0, counted: { left: await leftHere(env, c), queued: 0 } }, ['on']); if (c.state !== 'going back') return c;
+    // (chosen in that very moment. From here on nobody can)
+    const late = await others(env, c.account, home); if (late) return kept(env, c, { state: 'on', error: late, told: 1 }, ['going back']);
   }
   if (!await received(env, c, o, now, r) || !await sent(env, c, o, now, r) || !await done(env, c, o, now, r)) return c;
   await added(env, c, o); await raised(o, now); await ownNow(env, c.account);
@@ -152,6 +157,11 @@ export async function goneBack(env: Env, c0: Crossed, o: Older, now: number): Pr
   if (await goingOut(env, c.account)) return c;
   await unCopied(env, c.account); await db.batch(gone(db, c.account, home));
   c = await kept(env, c, { state: 'back', stamp: null, counted: { counts: [], full: 0, pending: 0, queued: 0, asking: now } }, ['going back']); await env.FOUND.send({ do: 'found', account: c.account, items: [], touched: [{ space: c.account, kind: 'mail' }] }).catch((e) => broke('changed', e)); await follow(env, c, 'back', now).catch((e) => broke('crossing', e)); return c;
+}
+/** Why it can't go back yet: the older one gives the owner whatever's sent to the domain, so anyone else's mail there would be theirs to read. */
+async function others(env: Env, account: string, home: string): Promise<string | null> {
+  const n = await env.DB.prepare(`SELECT count(*) AS n FROM addresses WHERE account <> ?1 AND ${worksAt('?2')} AND ${isOn('addresses.account')}`).bind(account, home).first<number>('n') ?? 0;
+  return n ? `${n === 1 ? 'Someone else has' : `${n} people have`} an address at ${home}, and the older InFlite would give you their mail. Turn Mail off for them first, in Settings, under Mail.` : null;
 }
 /** Its addresses are the older one's again, so they're shown from there alone. */
 const gone = (db: D1Database, account: string, home: string) => [db.prepare("DELETE FROM manners WHERE account = ?1 AND address LIKE '%@' || ?2").bind(account, home), db.prepare('DELETE FROM home_addresses WHERE account = ?1 AND domain = ?2').bind(account, home)];

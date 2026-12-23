@@ -85,7 +85,7 @@ test('a day gone by is the pair’s own chart, asked for as something held', () 
 }));
 
 /* ---- keeping ---- */
-const spent = async (w: World, a: Actor, day = '2026-12-23') => Number(await w.env.DB.prepare('SELECT value FROM cache WHERE key = ?1').bind(`asked:${day}:${a.account}`).first<string>('value') ?? 0);
+const spent = async (w: World, a: Actor, day = '2026-12-23', what = 'asked') => Number(await w.env.DB.prepare('SELECT value FROM cache WHERE key = ?1').bind(`${what}:${day}:${a.account}`).first<string>('value') ?? 0);
 const usedUp = (w: World, a: Actor, n = 200) => w.env.DB.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = ?2').bind(`asked:2026-12-23:${a.account}`, String(n), NOON + DAY).run();
 const asked = (w: World, s: string) => symbolsIn(w).filter((x) => x === s).length;
 test('it’s asked once, kept for a minute while its market’s open, and then asked again', () => world(async (w) => {
@@ -247,7 +247,7 @@ test('a hundred characters are never cut through the middle of one, and finding 
   w.m.answer = () => ({ status: 404, type: 'text/html', text: 'no' }); await assert.rejects(w.as(ada).find('Harbour'), code('source_down'));
 }));
 test('news by a name of one word is the caller’s to say is theirs, and by a symbol never is', () => world(async (w) => {
-  await w.as(ada).stories('Oakmere', 'held'); assert.equal(await spent(w, ada), 0); await w.as(ada).stories('OAK.L', 'held'); assert.equal(await spent(w, ada), 1); await w.as(ada).stories(' TIDE.L ', 'held'); assert.equal(await spent(w, ada), 2, 'with a space beside it or not');
+  const read = () => spent(w, ada, undefined, 'news-asked'); await w.as(ada).stories('Oakmere', 'held'); assert.equal(await read(), 0); await w.as(ada).stories('OAK.L', 'held'); assert.equal(await read(), 1); await w.as(ada).stories(' TIDE.L ', 'held'); assert.equal(await read(), 2, 'with a space beside it or not'); assert.equal(await spent(w, ada), 0);
 }, { PRICES_NEWS: 'yes' }));
 test('what it has paid and how it has split; and an index is never asked', () => world(async (w) => {
   const p = w.as(ada), h = await p.history('TIDE.L'); assert.deepEqual(h.value!.splits, [{ on: '2026-06-03', times: 10 }]); assert.equal(h.value!.divs.at(-1)!.amount, .024); assert.deepEqual((await p.history('KSTL')).value, { divs: [], splits: [] }); assert.equal((await p.history('ZZ1.L')).value, null);
@@ -256,9 +256,35 @@ test('what it has paid and how it has split; and an index is never asked', () =>
 test('finding: one question as it’s typed, kept a day, and what isn’t bought and sold is left out', () => world(async (w) => {
   const p = w.as(ada), f = await p.find('  northern   lights '); assert.deepEqual(f.value, [{ symbol: 'NLT.L', name: 'Northern Lights', kind: 'trust', where: 'London' }]); await p.find('Northern Lights'); assert.equal(w.m.asked.length, 1); assert.deepEqual((await p.find('nothing like this')).value, []); assert.deepEqual((await p.find('')).value, []); assert.equal(w.m.asked.length, 2);
 }));
-test('news is off until the owner says yes, and then nothing’s asked', () => world(async (w) => { const p = w.as(ada); assert.equal(p.news, false); assert.deepEqual((await p.stories('HVL.L')).value, []); assert.equal(w.sent.length, 0); }));
+test('without its setting there’s no news, and nothing’s asked', () => world(async (w) => { const p = w.as(ada); assert.equal(p.news, false); assert.deepEqual((await p.stories('HVL.L')).value, []); assert.equal(w.sent.length, 0); }));
+/** Only what's asked for news, or only what isn't, goes wrong. */
+const breaks = (w: World, news: boolean, status: number) => { const real = w.m.answer; w.m.answer = (u) => /[?&]newsCount=[1-9]/.test(String(u)) === news ? (real(u), { status, type: 'text/plain', text: 'no' }) : real(u); return () => { w.m.answer = real; }; }, NEWS = { PRICES_NEWS: 'yes' };
+test('however much news someone reads in a day, they can still look up a price; and when that’s used up there’s still news', () => world(async (w) => {
+  for (let i = 0; i < 200; i += 10) await Promise.all(made(10, i).map((s) => w.as(ada).stories(s))); await assert.rejects(w.as(ada).stories('OAK.L'), code('slow_down')); assert.deepEqual([await spent(w, ada, undefined, 'news-asked'), await spent(w, ada)], [200, 0]);
+  assert.equal((await w.as(ada).chart('OAK.L', 'day')).value!.symbol, 'OAK.L'); assert.equal((await w.as(ada).find('Harbour')).value.length, 1); assert.equal(await spent(w, ada), 2); assert.ok((await w.as(tom).stories('OAK.L')).value.length, 'nor is it anyone else’s');
+  await w.env.DB.prepare("UPDATE cache SET value = '200' WHERE key LIKE 'asked:%'").run(); await assert.rejects(w.as(ada).chart('TIDE.L', 'day'), code('slow_down')); await w.env.DB.prepare("DELETE FROM cache WHERE key LIKE 'news-asked:%'").run(); assert.ok((await w.as(ada).stories('TIDE.L')).value.length);
+}, NEWS));
+test('news of what’s held that nothing was known of is counted apart from its price too', () => world(async (w) => {
+  await add(w.env, ada, holding('HVL.L')); await w.as(ada).stories('HVL.L', 'held'); assert.deepEqual([await spent(w, ada, undefined, 'news-new'), await spent(w, ada, undefined, 'new'), await spent(w, ada, undefined, 'news-asked')], [1, 0, 0]); await w.as(ada).quotes(['HVL.L']); assert.equal(await spent(w, ada, undefined, 'new'), 1);
+}, NEWS));
+test('finding out what a thing is, for its news, uses up none of a day’s prices, nor a turn of theirs, and is asked once', () => world(async (w) => {
+  assert.deepEqual(await w.as(ada).named('nlt.l'), { name: 'Northern Lights', kind: 'trust' }); assert.deepEqual([await spent(w, ada), await spent(w, ada, undefined, 'news-asked')], [0, 1]); await w.as(tom).named('NLT.L'); assert.equal(w.m.asked.length, 1); assert.equal(await w.as(ada).named('ZZ1.L'), null); assert.equal(await w.as(ada).named('no such thing'), null);
+  // (whatever a price of it has said already will do, however old, and nothing's asked)
+  await w.as(ada).chart('OAK.L', 'day'); const n = w.m.asked.length; assert.equal((await w.as(ada, NOON + 3 * DAY).named('OAK.L'))!.name, (await w.as(ada).chart('OAK.L', 'day')).value!.name); assert.equal(w.m.asked.length, n);
+  const mend = breaks(w, false, 429); await assert.rejects(w.as(ada).named('TIDE.L'), code('source_down')); mend(); assert.ok((await w.as(ada).chart('TIDE.L', 'day')).value, 'nor is a price kept from anyone when it’s turned away');
+}, NEWS));
+test('news that turns us away, or doesn’t answer, stops no price; while prices do, no news is asked for', () => world(async (w) => {
+  const all = ['HVL.L', 'TIDE.L', 'NLT.L', 'OAK.L', 'KSTL', 'MPLW', 'FJR.DE']; await many(w.env, ada, all); let mend = breaks(w, true, 429); await assert.rejects(w.as(ada).stories('HVL.L', 'held'), code('source_down')); assert.equal((await w.as(ada).quotes(all)).size, all.length); assert.ok((await w.as(tom).chart('ISF.L', 'day')).value, 'nor one that’s only looked at');
+  const n = w.m.asked.length; await assert.rejects(w.as(ada, NOON + 30e3).stories('TIDE.L', 'held'), code('source_down')); assert.equal(w.m.asked.length, n, 'it’s left alone for as long as it asked'); mend(); assert.ok((await w.as(ada, NOON + 2 * MIN).stories('TIDE.L', 'held')).value.length);
+  mend = breaks(w, true, 503); for (const s of all) await w.as(ada, NOON + HOUR).stories(s, 'held').catch(() => {}); assert.equal([...(await w.as(ada, NOON + HOUR).quotes(all)).values()].filter((k) => k && !k.stale).length, all.length); mend();
+  mend = breaks(w, false, 429); await w.as(ada, NOON + 2 * HOUR).quotes(['HVL.L']); const m = w.m.asked.length; await w.as(ada, NOON + 2 * HOUR).stories('OAK.L', 'held').catch(() => {}); await assert.rejects(w.as(tom, NOON + 2 * HOUR).stories('ISF.L'), code('source_down')); assert.equal(w.m.asked.length, m); mend();
+}, NEWS));
+test('a price never waits behind news, and only two of news are asked for at once', () => world(async (w) => {
+  let go!: () => void; await many(w.env, ada, made(9)); await add(w.env, tom, holding('HVL.L')); w.hold.until = new Promise<void>((f) => { go = f; }); const reads = made(9).map((s) => w.as(ada).stories(s, 'held')); await new Promise((ok) => setTimeout(ok, 30)); assert.equal(w.m.asked.length, 2);
+  const his = w.as(tom).quotes(['HVL.L']); await new Promise((ok) => setTimeout(ok, 30)); assert.deepEqual([w.m.asked.length, symbolsIn(w).at(-1)], [3, 'HVL.L'], 'it’s sent at once'); go(); assert.ok((await his).get('HVL.L')); await Promise.all(reads); assert.equal(w.m.asked.length, 10);
+}, NEWS));
 test('stories: their words made plain, and only over a safe address', () => world(async (w) => {
-  const s = await w.as(ada).stories('HVL.L'); assert.equal(s.value[0]!.title, 'Harbour & Vale plc says its year went as it hoped'); assert.equal(s.value[0]!.by, 'The Example Ledger'); assert.deepEqual(s.value[0]!.about, ['HVL.L']); assert.equal(await spent(w, ada), 1);
+  const s = await w.as(ada).stories('HVL.L'); assert.equal(s.value[0]!.title, 'Harbour & Vale plc says its year went as it hoped'); assert.equal(s.value[0]!.by, 'The Example Ledger'); assert.deepEqual(s.value[0]!.about, ['HVL.L']); assert.equal(await spent(w, ada, undefined, 'news-asked'), 1);
   w.m.answer = () => ({ status: 200, type: 'application/json', text: JSON.stringify({ news: [{ title: 'Fish &amp; chips', link: 'http://plain.example/a', providerPublishTime: S }, { title: 'Bad', link: 'javascript:alert(1)', providerPublishTime: S }, { title: 'Fish &amp; chips', publisher: 'A &#39;paper', link: 'https://safe.example/a', providerPublishTime: S, relatedTickers: ['hvl.l', 4, 'not one!'] }, { title: '', link: 'https://safe.example/b', providerPublishTime: S }, null, 7] }) });
   assert.deepEqual((await w.as(ada).stories('^FTSE')).value, [{ title: 'Fish & chips', url: 'https://safe.example/a', by: 'A \'paper', at: NOON, about: ['HVL.L'] }]);
 }, { PRICES_NEWS: 'yes' }));
@@ -272,3 +298,7 @@ test('it’s left for as long as it says, and an older answer never takes a newe
   await w.as(ada, NOON + 21 * MIN).quotes(['HVL.L']); const at = NOON + HOUR; await w.env.DB.prepare("UPDATE prices SET at = ?1, until = ?2 WHERE key = 'chart:HVL.L:day'").bind(at, NOON).run(); await w.as(ada, NOON + 30 * MIN).quotes(['HVL.L']); assert.equal(asked(w, 'HVL.L'), 2); assert.equal(await w.env.DB.prepare("SELECT at FROM prices WHERE key = 'chart:HVL.L:day'").first('at'), at);
 }));
 test('it asks where it’s told to', async () => { const s = sourceOf({ PRICES_URL: 'https://prices.example/x/' } as unknown as Env), real = globalThis.fetch, urls: string[] = []; globalThis.fetch = (async (u: string) => { urls.push(u); return new Response(null, { status: 404 }); }) as typeof fetch; try { assert.equal(await s.chart('HVL.L', 'week'), null); } finally { globalThis.fetch = real; } assert.deepEqual(urls, ['https://prices.example/x/v8/finance/chart/HVL.L?range=5d&interval=30m&includePrePost=false']); });
+test('one there’s no such thing as is still that a day later, when nobody’s answering', () => world(async ({ m, as, env }) => {
+  await add(env, ada, holding('ZZTOP.L')); assert.equal((await as(ada).quotes(['ZZTOP.L'])).get('ZZTOP.L'), null); m.goes(503); const later = await as(ada, NOON + 26 * HOUR).quotes(['ZZTOP.L']); assert.equal(later.has('ZZTOP.L'), true); assert.equal(later.get('ZZTOP.L'), null);
+  assert.equal((await as(ada, NOON + 40 * DAY).quotes(['ZZTOP.L'])).has('ZZTOP.L'), false);
+}));

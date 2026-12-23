@@ -11,6 +11,7 @@ import { quietThere } from './hush.ts';
 import { moveViews } from './moving.ts';
 import { withChats } from './moves/chat.ts';
 import { morningViews } from './moves/morning.ts';
+import { NO_MAIL, mayMail } from './may-mail.ts';
 import { noticeViews, openNote } from './notices.ts';
 import { comeBack } from './oauth.ts';
 import { remember, vapid, type Sub } from './push.ts';
@@ -51,6 +52,7 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
     } catch (e) { if (!(e instanceof Refused)) broke('back', e, { connector: id.slice(0, 40) }); return home({ not: id, why: e instanceof Refused && e.code === 'source_down' ? 'down' : 'failed' }); }
   },
   'connections.set': async (c) => {
+    if ((c.body.sync || c.body.paused === false) && connectorOf(d, c.params.id).kind === 'mail' && !await mayMail(c.env, c.actor)) throw new Refused('not_allowed', NO_MAIL);
     await inside(c.env, c.mine, 'set', c.params.id, c.body); return { connection: view(c.env, connectorOf(d, c.params.id), await rowOf(c.env, c.mine, c.params.id)) };
   },
   'connections.end': async (c) => { await inside(c.env, c.mine, 'stop', c.params.id, !!c.query.keep); return ok; },

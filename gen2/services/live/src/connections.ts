@@ -1,6 +1,7 @@
 // What's kept about each connection, and how a person sees it.
 import { Refused, type Actor, type Connector } from '@inflite/contract';
 import { iso, isoOr } from '@inflite/server';
+import { mayMail } from './may-mail.ts';
 import { setting, type Deps, type Env } from './types.ts';
 
 export interface Row { account: string; id: string; state: 'on' | 'failing' | 'signed-out' | 'ending' | 'off'; paused: number; secret: string | null; key_hash: string | null; who: string | null; cursor: string | null; note: string | null; keep: number; fails: number; read: number; changed: number; last: number | null; next: number | null; made: number }
@@ -27,8 +28,10 @@ export function view(env: Env, c: Connector, r: Row | null | undefined) {
 export const offered = (c: Connector, a: Actor, r: Row | undefined, here?: ReadonlySet<string>) => !here?.has(c.id) && (c.kind !== 'inflite' || !!a.gen1 || going(r));
 /** Each connection there is or could be. Of those there can be several of, each one that's connected, then one to add. (One from before there could be several has the plain id, so then it's that one that says more can be added.) */
 export async function list(env: Env, d: Deps, a: Actor) {
-  const all = await rowsOf(env, a.account), rows = new Map(all.map((r) => [r.id, r])), here = await movedHere(env, a.account);
-  return d.connectors.filter((c) => offered(c, a, rows.get(c.id), here)).flatMap((c) => [...c.many ? all.filter((r) => r.id !== c.id && baseOf(r.id) === c.id && going(r)).sort((x, y) => x.made - y.made).map((r) => view(env, { ...c, id: r.id }, r)) : [], view(env, c, rows.get(c.id))]);
+  // (mail not answering offers no mailbox, and says nothing of those there are)
+  const all = await rowsOf(env, a.account), rows = new Map(all.map((r) => [r.id, r])), here = await movedHere(env, a.account), mail = await mayMail(env, a).catch(() => null);
+  const seen = (v: ReturnType<typeof view>) => v.kind === 'mail' && mail === false ? { ...v, state: 'paused' as const, note: 'You don’t have Mail here now, so this isn’t looked at. The owner of this InFlite can turn it on. You can still disconnect it.', nextSync: undefined } : v;
+  return d.connectors.filter((c) => offered(c, a, rows.get(c.id), here) && (c.kind !== 'mail' || mail || all.some((r) => baseOf(r.id) === c.id && going(r)))).flatMap((c) => [...c.many ? all.filter((r) => r.id !== c.id && baseOf(r.id) === c.id && going(r)).sort((x, y) => x.made - y.made).map((r) => view(env, { ...c, id: r.id }, r)) : [], view(env, c, rows.get(c.id))]).map(seen);
 }
 /** The connections whose things live here now (./moving.ts). */
 export const movedHere = async (env: Env, account: string): Promise<ReadonlySet<string>> => new Set((await env.DB.prepare("SELECT part FROM moves WHERE account = ?1 AND state = 'moved'").bind(account).all<{ part: string }>()).results.map((r) => r.part));

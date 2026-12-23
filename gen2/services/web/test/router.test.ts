@@ -53,7 +53,7 @@ test('someone who’s leaving can keep it, take a copy or go, and nothing else',
 /** What has to have one thing or another, which its schema can't say. */
 const one: Partial<Record<RouteName, unknown>> = { 'chat.ask': { account: 'acc_ada' } };
 test('every other route reaches its own service once, with checked input, and its answer comes back', async () => {
-  const here = new Set<RouteName>([...SOCKETS, 'app.ask', 'app.allow', 'signin.gen1', 'signin.gen1.look', 'me.export', 'me.delete', 'access.notme', 'owner.look', 'health']);
+  const here = new Set<RouteName>([...SOCKETS, 'app.ask', 'app.allow', 'signin.gen1', 'signin.gen1.look', 'me.export', 'me.delete', 'access.notme', 'owner.look', 'health', 'mail.people', 'mail.give']);
   // (what has to have one thing or another, which its schema can't say)
   const one: Partial<Record<RouteName, unknown>> = { 'chat.ask': { account: 'acc_ada' } };
   for (const n of open.filter((x) => !here.has(x))) {
@@ -144,7 +144,7 @@ test('whoever’s cookie it is, looking signs nobody in and sets nothing, and no
   const old = console.error; console.error = () => {}; try { for (const no of [() => ({ ok: false, error: { code: 'busy', message: 'No.' } }), () => { throw new Error('down'); }, () => ({ name: 4 })]) { s.answers['signin.gen1.look'] = no; assert.deepEqual(await ask(s, theirs), none); } } finally { console.error = old; }
 });
 test('whatever changes something is waited for, signing in with Gen 1’s cookie too, so that a connection that drops leaves nothing half done', async () => {
-  for (const n of open.filter((x) => write(x) && !specOf(x).raw && !['app.allow', 'me.delete'].includes(x))) {
+  for (const n of open.filter((x) => write(x) && !specOf(x).raw && !['app.allow', 'me.delete', 'mail.give'].includes(x))) {
     const s = stage({ actor: specOf(n).access === 'owner' ? { role: 'owner' } : {} }); let begun = () => {}, done = () => {}, over = false; const at = new Promise<void>((y) => { begun = y; }); s.answers[n] = () => new Promise((y) => { done = () => y(answerOf(n)); begun(); });
     const sent = s.go(requestFor(n, { headers: { cookie: `__Host-inflite=good; __Secure-account=${'g'.repeat(43)}` }, body: one[n] })); await Promise.race([at, sent.then(async (r) => assert.fail(`${n}: ${r.status} ${await r.text()}`))]);
     const waited = s.settle().then(() => { over = true; }); await new Promise((r) => setImmediate(r)); assert.equal(over, false, n); done(); await waited; assert.ok((await sent).ok, n);

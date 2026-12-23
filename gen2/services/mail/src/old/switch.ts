@@ -6,6 +6,7 @@ import { publish } from '../found.ts';
 import { inWords } from '../plainer.ts';
 import { conversation, type Tell } from '../receive.ts';
 import { filesOf, rethread, subjectOf } from '../store.ts';
+import { opened } from '../allowed.ts';
 import { DAY, HOUR, MIN, binned, bodyOf, broke, lower, parsed, type Chip, type Env, type Who } from '../env.ts';
 import { copyAll, leftOf, many, look, over, room, slice, twin, type Room } from './carry.ts';
 import { allOf, chipOf, conversationsOf, here, uidOf, type Conversation, type Copied, type Kind, type Place } from './map.ts';
@@ -167,7 +168,7 @@ export async function switchOver(env: Env, c0: Crossed, o: Older, now: number): 
   const r = room(); let c = c0;
   if (c.state === 'copying' || c.state === 'copied') {
     c = await slice(env, c, o, now, r, true); const left = await leftOf(env, c.account); if (c.state !== 'copied' || c.error || left.found || left.stuck || !matches(keptOf(c))) return c;
-    const going = (await env.DB.prepare("SELECT count(*) AS n FROM messages WHERE account = ?1 AND state = 'sending' AND mailbox = 'gen1'").bind(c.account).first<number>('n')) ?? 0; if (going) return kept(env, c, { error: `${many(going, 'One message is', 'messages are')} still being sent by the first InFlite. Try again in a minute.` });
+    const going = (await env.DB.prepare("SELECT count(*) AS n FROM messages WHERE account = ?1 AND state = 'sending' AND mailbox = 'gen1'").bind(c.account).first<number>('n')) ?? 0; if (going) return kept(env, c, { error: `${many(going, 'One message is', 'messages are')} still being sent by the older InFlite. Try again in a minute.` });
     c = await kept(env, c, { state: 'switching', error: null, told: 0, switched: null, direct: null, old: null, quiet: null, spare: 0, asked: null }, ['copied']);
   }
   return c.state === 'switching' ? finished(env, c, now, r) : c;
@@ -191,17 +192,17 @@ export const over30 = (c: Crossed, now: number) => c.direct !== null && now > Ma
 export const due = (c: Crossed, now: number) => now - c.looked >= (over30(c, now) ? DAY : c.direct === null || now - (c.switched ?? 0) < HOUR ? MIN : 5 * MIN) - 5000;
 export async function behind(env: Env, c0: Crossed, o: Older, now: number): Promise<void> {
   let c = c0; const r = room(), done = over30(c, now);
-  if (c.direct === null && now - Math.max(c.switched ?? now, c.asked ?? 0) >= WEEK) { await env.FOUND.send({ do: 'found', account: c.account, items: [], tell: [{ account: c.account, title: 'New mail still arrives at the first InFlite', body: 'Move the rule in Cloudflare to have it come straight here', url: '/settings/moved', tag: 'mail:rule', kind: 'account' }] }); c = await kept(env, c, { asked: now }); }
+  if (c.direct === null && now - Math.max(c.switched ?? now, c.asked ?? 0) >= WEEK) { await env.FOUND.send({ do: 'found', account: c.account, items: [], tell: [{ account: c.account, title: 'New mail still arrives at the older InFlite', body: 'Move the rule in Cloudflare to have it come straight here', url: '/settings/moved', tag: 'mail:rule', kind: 'account' }] }); c = await kept(env, c, { asked: now }); }
   const { stamp, known } = await stampOf(o); if (!known) { if (c.error !== OTHER) await kept(env, c, { error: OTHER }); return; } if (c.error) c = await kept(env, c, { error: null });
   // (once an hour it's looked at without asking, as the older one can keep a message and fail to say so)
   if (stamp !== c.stamp || now - (keptOf(c).full ?? 0) >= HOUR) {
-    if (c.direct === null) { const at = await env.DB.prepare("SELECT min(at) AS at FROM messages WHERE account = ?1 AND state = 'received' AND mailbox = 'inflite' AND uid IS NULL AND at >= ?2 AND came LIKE '%@' || ?3").bind(c.account, c.switched, homeOf(env)).first<number>('at'); if (at) c = await kept(env, c, { direct: at }); }
+    if (c.direct === null) { const at = await env.DB.prepare("SELECT min(at) AS at FROM messages WHERE account = ?1 AND state = 'received' AND mailbox = 'inflite' AND uid IS NULL AND at >= ?2 AND came LIKE '%@' || ?3").bind(c.account, c.switched, homeOf(env)).first<number>('at'); if (at) { c = await kept(env, c, { direct: at }); await opened(env).catch((e) => broke('opened', e)); } }
     await look(env, c, o, now); c = await kept(env, c, { stamp, counted: { full: now } });
   }
   await copyAll(env, c, o, now, r); const got = await takenIn(env, c, o, now, r); if (!got.fresh) return;
   // (what was found in one is written there a moment after it, and nothing says so: the next look is a whole one)
   c = await kept(env, c, { old: now, stamp: null });
-  if (done) await env.FOUND.send({ do: 'found', account: c.account, items: [], tell: [{ account: c.account, title: 'New mail has arrived at the first InFlite again', body: 'It’s here too. If you didn’t mean it to, look at the rule in Cloudflare', url: '/settings/moved', tag: 'mail:rule', kind: 'account' }] });
+  if (done) await env.FOUND.send({ do: 'found', account: c.account, items: [], tell: [{ account: c.account, title: 'New mail has arrived at the older InFlite again', body: 'It’s here too. If you didn’t mean it to, look at the rule in Cloudflare', url: '/settings/moved', tag: 'mail:rule', kind: 'account' }] });
 }
 /** Puts in what's been copied since the switch: what's new, and what's changed there if nobody has touched it here. How many messages were new. */
 export async function takenIn(env: Env, c: Crossed, o: Older, now: number, r: Room): Promise<{ fresh: number }> {

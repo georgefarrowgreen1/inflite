@@ -3,7 +3,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 import { linkTo, posted } from '../src/notices.ts'; import { world } from './fakes.ts';
 
 type Letter = BodyOf<'mail.notice'>; const HOME = 'https://2-next.inflite.ai', itself = testActor({ account: 'acc_ada', via: 'system' }), KINDS = routes['mail.notice'].body.shape.kind.options;
-const stage = () => { const w = world({ ORIGIN: HOME, MAIL_DOMAIN: 'me-next.inflite.ai' }); return { ...w, async letter(kind: Letter['kind'], values: Letter['values'] = {}, to = 'ada@home.example') { await w.t.ok(itself, 'mail.notice', { body: { to, kind, values } }); return w.sent.at(-1)!; } }; };
+const stage = () => { const w = world({ ORIGIN: HOME, MAIL_DOMAIN: 'home-next.inflite.ai' }); return { ...w, async letter(kind: Letter['kind'], values: Letter['values'] = {}, to = 'ada@home.example') { await w.t.ok(itself, 'mail.notice', { body: { to, kind, values } }); return w.sent.at(-1)!; } }; };
 /** What a person would read of its HTML, and where it would take them. */
 const read = (html: string) => html.replace(/<(style|title)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' '), links = (html: string) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
 const no = async (p: Promise<unknown>) => { try { await p; } catch (e) { assert.ok(e instanceof Refused, String(e)); return e; } assert.fail('it went'); };
@@ -12,7 +12,7 @@ const quietly = async <T>(f: (said: string[]) => Promise<T>) => { const was = co
 test('every kind there is can be sent with nothing filled in but a code, says so in both forms, and goes from InFlite', async () => {
   const s = stage();
   for (const kind of KINDS) {
-    const m = await s.letter(kind, kind === 'email-code' ? { code: '204816' } : {}); assert.deepEqual(m.from, { email: 'noreply@me-next.inflite.ai', name: 'InFlite' }); assert.equal(m.to as unknown, 'ada@home.example'); assert.ok(m.subject.length > 10 && m.subject.length < 80, m.subject);
+    const m = await s.letter(kind, kind === 'email-code' ? { code: '204816' } : {}); assert.deepEqual(m.from, { email: 'noreply@home-next.inflite.ai', name: 'InFlite' }); assert.equal(m.to as unknown, 'ada@home.example'); assert.ok(m.subject.length > 10 && m.subject.length < 80, m.subject);
     assert.doesNotMatch(m.subject + m.text + read(m.html), /undefined|null|NaN|Invalid|[{}$]/, kind);
     // (the same words in each, so that whichever is shown says all of it)
     const seen = read(m.html); for (const line of m.text.split('\n').filter((l) => l && !l.startsWith('https://'))) assert.ok(seen.includes(line.replace(/:$/, '').replace(/\s+/g, ' ')), `${kind}: ${line}`);

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { Apps, Banner, Bar, Button, DropArea, Empty, Label, Line, Menu, RoundButton, Rows, Shelf, Stack, Text, Thing, Title, Waiting, say, useNarrow, type AppId, type MenuItem } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
 import { items, me, online, useItem, useRoute, type Read } from '../data.ts';
+import { useMayMail } from '../parts/may-mail.tsx';
 import { Me } from '../parts/me.tsx';
 import { AddSheet, type AddKind } from '../parts/add.tsx';
 import { CopySheet, FolderNew, FolderSheet } from '../parts/folders.tsx';
@@ -36,18 +37,18 @@ const NONE: Record<Section, [string, string, string?]> = {
 export default function Library(p: ScreenProps) { return p.params.search ? <Search {...p} /> : p.params.folder ? <Folder key={p.params.folder} id={p.params.folder} {...p} /> : <Home {...p} />; }
 
 function Home({ query, pane }: ScreenProps) {
-  const at = SECTIONS.find(([k]) => k === query.kind) ?? SECTIONS[0]!, [kind, name, about] = at, who = me.value, { spaces, nameOf } = useSpaces(), space = query.space && (query.space === 'me' || spaces.some((s) => s.id === query.space)) ? query.space : undefined, guest = who?.role === 'guest';
+  const at = SECTIONS.find(([k]) => k === query.kind) ?? SECTIONS[0]!, [kind, name, about] = at, who = me.value, { spaces, nameOf } = useSpaces(), space = query.space && (query.space === 'me' || spaces.some((s) => s.id === query.space)) ? query.space : undefined, mail = useMayMail();
   const to = (k: Section, s?: string) => { const q = new URLSearchParams({ ...(k === 'all' ? {} : { kind: k }), ...(s ? { space: s } : {}) }).toString(); return `/library${q ? `?${q}` : ''}`; }; useTitle(name);
   const shared = spaces.filter((s) => s.kind !== 'private'), filter: MenuItem[] = !shared.length ? [] : [{ label: 'Everything', glyph: 'library', on: !space, onPick: () => go(to(kind), { replace: true }) }, { label: 'Only yours', glyph: 'key', on: space === 'me', onPick: () => go(to(kind, 'me'), { replace: true }) }, ...shared.map((s) => ({ label: s.name, glyph: 'people' as const, on: space === s.id, onPick: () => go(to(kind, s.id), { replace: true }) }))];
   return <Page pane={pane} query={{ kind, space }} filter={filter} none={NONE[kind]} label={space ? space === 'me' ? 'Only yours' : nameOf(space) : 'Recent'} adds={kind === 'all' || kind === 'route' ? undefined : kind}
     title={(end) => !pane && <Title title={name} detail={about} sections={SECTIONS.map(([k, label]) => ({ label: k === 'all' ? 'Everything' : label, on: k === kind, href: to(k, space), glyph: k === 'all' ? 'library' as const : glyphOf({ id: '', type: k === 'trip' ? 'trip' : 'document', data: { kind: k } }) }))} end={<>{end}<Me /></>} />}>
-    {!guest && (kind === 'all' || kind === 'file') && <><Room /><Stopped /></>}{kind === 'all' && <Apps show={(['weather', 'fitness', 'money', ...(guest ? [] : ['mail'])]) as AppId[]} />}</Page>;
+    {who?.role !== 'guest' && (kind === 'all' || kind === 'file') && <><Room /><Stopped /></>}{kind === 'all' && <Apps show={(['weather', 'fitness', 'money', ...(mail ? ['mail'] : [])]) as AppId[]} />}</Page>;
 }
 /** Once there's little room left for files: how much, and what to clear first. */
 function Room() {
   const { data: r } = useRoute('files.room', {}, { fresh: 60e3 }), low = !!r && r.used >= .9 * r.limit; if (!r || !low) return null;
   const also = [r.bin > 0 && `${sizeName(r.bin)} of that is in the Bin`, r.versions > 0 && `${sizeName(r.versions)} ${r.bin > 0 ? 'is' : 'of that is'} earlier versions of files`].filter(Boolean).join(', and ');
-  return <Banner action={<Line gap={2}>{r.bin > 0 && <Button href="/bin?kind=file">Open the Bin</Button>}<Button kind={r.bin > 0 ? 'plain' : undefined} href="/settings/storage">Storage</Button></Line>}>{`${r.used < r.limit ? `You’ve used ${sizeName(r.used)} of ${sizeName(r.limit)}.` : `There’s no room left for files: all ${sizeName(r.limit)} of yours is used.`}${also ? ` ${also}.` : ''}`}</Banner>;
+  return <Banner action={<Line gap={2}>{r.bin > 0 && <Button href="/bin?kind=file">Open the Bin</Button>}<Button kind={r.bin > 0 ? 'plain' : undefined} href="/settings/storage">Storage</Button></Line>}>{`${r.used < r.limit ? `You’ve used ${sizeName(r.used)} of ${sizeName(r.limit)}.` : r.used > r.limit ? `Your files take ${sizeName(r.used)}, ${sizeName(r.used - r.limit)} more than you have room for. You can’t add more until you’ve cleared some.` : `There’s no room left for files: all ${sizeName(r.limit)} of yours is used.`}${also ? ` ${also}.` : ''}`}</Banner>;
 }
 /** What was being copied from the older InFlite has stopped for want of them. It isn't sent as a notification, since nothing's lost. Put away, it stays so until it's something else that's stopped. */
 function Stopped() {

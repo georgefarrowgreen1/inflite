@@ -37,7 +37,7 @@ export function sourceOf(env: Env): Source {
     const rows = all.map((x) => read(obj(x))); if (rows.length && rows.every((r) => r === undefined)) throw new Unclear('Its answer couldn’t be read'); return rows.flatMap((r) => r ?? []);
   }
   return {
-    id: 'yahoo', credit: 'Prices from Yahoo Finance, which may be delayed.', news: env.PRICES_NEWS === 'yes',
+    id: 'yahoo', credit: 'Prices from Yahoo Finance, which may be delayed.', news: env.PRICES_NEWS === 'yes', told: 'Headlines found by Yahoo Finance. InFlite doesn’t choose or check them.',
     chart: (symbol, range) => charted(symbol, `${SPANS[range]}&includePrePost=false`, (j) => readChart(j, symbol, range)),
     history: (symbol) => charted(symbol, 'range=max&interval=3mo&events=div,split', readHistory),
     find: (words) => search(`q=${encodeURIComponent(words)}&quotesCount=12&newsCount=0&enableFuzzyQuery=false&region=GB&lang=en-GB`, 'quotes', (x): Found | null | undefined => {

@@ -118,7 +118,7 @@ const OWN: Record<string, Partial<Record<Rule['mode'], string>>> = {
 export const modeSaid = (r: Pick<Rule, 'id' | 'mode'>): string | undefined => OWN[r.id]?.[r.mode];
 /** The first generation has rules that do the same as these, and both would do it to the same ride. */
 const TWINS: Record<string, string> = { 'ride-weather': 'moved', 'usual-ride': 'added' };
-export const twinSaid = (r: Pick<Rule, 'id' | 'mode'>, gen1: boolean) => !gen1 || !Object.hasOwn(TWINS, r.id) ? null : `${r.mode === 'quiet' ? 'The InFlite you had before has a rule for this too. If you turn this one on, that one’s turned off' : 'The same rule in the InFlite you had before has been turned off'}, so that a ride’s only ${TWINS[r.id]} once.`;
+export const twinSaid = (r: Pick<Rule, 'id' | 'mode'>, gen1: boolean) => !gen1 || !Object.hasOwn(TWINS, r.id) ? null : `${r.mode === 'quiet' ? 'The older InFlite has a rule for this too. If you turn this one on, that one’s turned off' : 'The same rule in the older InFlite has been turned off'}, so that a ride’s only ${TWINS[r.id]} once.`;
 
 /** What signing out here would lose, when there's something: a change, a file on its way up, or a whole ride. */
 export const lostBy = (n: number) => `${count(n, 'thing')} from this device ${n === 1 ? 'is' : 'are'} still waiting to be sent. If you sign out now, ${n === 1 ? 'it’s' : 'they’re'} lost.`;

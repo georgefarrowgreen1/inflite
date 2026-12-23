@@ -9,12 +9,13 @@ import type { Ctx } from './env.ts';
 import { unmade, type Came } from './homes.ts';
 import { textOf } from './html.ts';
 import { said } from './journal.ts';
+import { lateMoney } from './money-moves.ts';
 import { OURS, contentOf, dataOf, detachQuietly, explain, gen1For, linksOf, matters, toItem, whenOf, type Entry, type Row, type Write } from './store.ts';
 import { clip, count, listOf } from './views/say.ts';
 import { quoted, sayChanged, sayMade, sayRemoved } from './words.ts';
 
-export interface Arriving { c: Ctx; connector: string; who: string; /** the part lives here */ here: boolean; /** add links to what's as it was */ links: boolean; /** every item that anything arriving is known as, and copies made of them */ rows: Map<string, Row>; /** what's new to a part that lives here */ fresh: Write[]; /** writes nobody made, whose items count as untouched still */ untold: Write[]; /** what's new to be remembered: ref, item, mark, chip */ met: [string, string, string, string | null][]; /** and the mark each now has: ref, the one it had, the one it has */ seen: [string, string | null, string][]; writes: Write[]; also: D1PreparedStatement[]; entries: Entry[]; sum: { added: number; changed: number; removed: number; held: number; late: [string, string][] } }
-const DAY = 864e5, WHERE: Record<string, string> = { 'gen1-people': 'People', 'gen1-calendar': 'Calendar', 'gen1-notes': 'Notes', 'gen1-reminders': 'Reminders' };
+export interface Arriving { c: Ctx; connector: string; who: string; /** the part lives here */ here: boolean; /** add links to what's as it was */ links: boolean; /** every item that anything arriving is known as, and copies made of them */ rows: Map<string, Row>; /** of investments: what's here already of what's new there, or back there, by symbol; and what the older one last had of each, to be remembered by ref */ twins?: Map<string, Row>; there: [string, string][]; /** what's new to a part that lives here */ fresh: Write[]; /** writes nobody made, whose items count as untouched still */ untold: Write[]; /** what's new to be remembered: ref, item, mark, chip */ met: [string, string, string, string | null][]; /** and the mark each now has: ref, the one it had, the one it has */ seen: [string, string | null, string][]; writes: Write[]; also: D1PreparedStatement[]; entries: Entry[]; sum: { added: number; changed: number; removed: number; held: number; late: [string, string][] } }
+const DAY = 864e5, WHERE: Record<string, string> = { 'gen1-people': 'People', 'gen1-calendar': 'Calendar', 'gen1-notes': 'Notes', 'gen1-reminders': 'Reminders', 'gen1-markets': 'Investments' };
 const placeOf = (a: Arriving) => WHERE[a.connector] ?? a.who;
 
 /** The mark a record came with, on what's remembered of it. `c` is the copy made of it, and that copy's version. */
@@ -24,7 +25,8 @@ const seen = (a: Arriving, k: Came, mark: string, copy?: [string, number]) => { 
 export function noted(a: Arriving): D1PreparedStatement[] {
   const db = a.c.env.DB, on = (sql: string, all: unknown[]) => all.length ? [db.prepare(sql).bind(a.c.actor.account, a.connector, JSON.stringify(all))] : [], IT = "account = ?1 AND source = ?2 AND ref = json_extract(w.value, '$[0]')";
   return [...unmade(db, a.untold), ...on(`INSERT INTO guard (ok) SELECT NOT EXISTS (SELECT 1 FROM json_each(?3) w WHERE NOT EXISTS (SELECT 1 FROM came WHERE ${IT} AND mark IS json_extract(w.value, '$[1]')))`, a.seen), ...on(`UPDATE came SET mark = json_extract(w.value, '$[2]'), missing = NULL FROM json_each(?3) w WHERE ${IT}`, a.seen),
-    ...on("INSERT INTO came (account, source, ref, item, version, mark, chip, at) SELECT ?1, ?2, json_extract(w.value, '$[0]'), json_extract(w.value, '$[1]'), 1, json_extract(w.value, '$[2]'), json_extract(w.value, '$[3]'), json_extract(w.value, '$[4]') FROM json_each(?3) w", a.met.map((m) => [...m, +a.c.now]))];
+    ...on("INSERT INTO came (account, source, ref, item, version, mark, chip, at) SELECT ?1, ?2, json_extract(w.value, '$[0]'), json_extract(w.value, '$[1]'), 1, json_extract(w.value, '$[2]'), json_extract(w.value, '$[3]'), json_extract(w.value, '$[4]') FROM json_each(?3) w", a.met.map((m) => [...m, +a.c.now])),
+    ...on(`UPDATE came SET there = json_extract(w.value, '$[1]') FROM json_each(?3) w WHERE ${IT}`, a.there)];
 }
 const same = (k: Came, f: Found, mark: string) => { const had = markOf(k), m = JSON.parse(mark) as Mark; return had.h === m.h || (f.updated !== undefined && had.u === f.updated); };
 /** A write that nobody here made: what was untouched still is. */
@@ -44,7 +46,7 @@ function over(r: Row, f: Found, links: string[]): Row {
 }
 /** A record of a part that lives here. `k` is what it was known as, or null for one that's new, whose row is `r`. */
 export function late(a: Arriving, k: Came | null, r: Row, f: Found, mark: string, links: string[]): void {
-  const { c } = a, now = +c.now, by = { by: 'connector', who: a.who } as const, zone = c.actor.zone;
+  if (f.type === 'money' && lateMoney(a, k, r, f, mark)) return; const { c } = a, now = +c.now, by = { by: 'connector', who: a.who } as const, zone = c.actor.zone;
   if (!k) {
     detachQuietly(r); const title = `Came late from ${placeOf(a)}`, entry = { ...explain(c, 'made', null, r, sayMade(toItem(r, c.actor)), { ...by, title, text: 'It was added in the older InFlite.' }), before: null };
     const w: Write = { was: null, now: r, entry }; a.writes.push(w); a.fresh.push(w); a.sum.added++; a.sum.late.push([f.ref, r.id]); a.met.push([f.ref, r.id, mark, f.from?.slice(0, 80) ?? null]); return;

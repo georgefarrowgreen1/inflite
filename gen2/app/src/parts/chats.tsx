@@ -4,6 +4,7 @@ import { Avatar, Banner, Button, Empty, Field, Label, Person, Row, Rows, Sheet, 
 import { caughtUp, again, answer, ask, befriend, befriendAccount, block, blockedNow, bring, friends, live, mine, pictureOf, requests, standing, type Blocked } from '../chat.ts';
 import { failed, online, useRoute } from '../data.ts';
 import { go } from '../router.ts';
+import { faceOf } from './faces.ts';
 import { OldMessages, useUnlock } from './locked.tsx';
 import { TickRow } from './pick.tsx';
 import { askedSaid, chatHref, standingSaid, type Listed } from './talk.ts';
@@ -37,8 +38,8 @@ export function NewChat({ onClose }: { onClose: () => void }) {
   const byName = async () => { if (busy || s.length < 3) return; wait(true); no(''); try { const r = askedSaid(await befriend(handle)); if (/^(Asked|You)/.test(r)) { onClose(); say(r); void caughtUp(); } else no(r); } catch (e) { no(failed(e).message); } wait(false); };
   if (!live.value) return <Sheet title="Start a chat" onClose={onClose}><ChatsAway whole /></Sheet>;
   return <Sheet title="Start a chat" onClose={onClose}><Field label="Who with?" type="search" value={q} onInput={(v) => { set(v); no(''); }} placeholder="A name, or @ and their name in Chat" error={error || undefined} hint={mine.value ? `You’re @${mine.value.handle} there, for people who don’t know you here.` : undefined} />
-    {found.length > 0 && <Rows>{found.slice(0, 20).map((f) => <Person key={f.id} id={data?.people.find((p) => p.gen1 === f.id)?.id ?? f.id} name={f.name} src={pictureOf(f.avatar)} detail={`@${f.handle}`} href={chatHref(f.id)} />)}</Rows>}
-    {others.length > 0 && <div><Label>Ask them to chat</Label><Rows>{others.map((p) => <Row key={p.id} lead={<Avatar id={p.id} name={p.name} />} title={p.name} detail={p.detail} end={p.gen1 && asked.has(p.gen1) ? 'Asked' : <Button label={`Ask ${p.name} to chat`} onClick={() => { onClose(); void askThem(p.account!, p.name); }}>Ask</Button>} />)}</Rows></div>}
+    {found.length > 0 && <Rows>{found.slice(0, 20).map((f) => { const p = data?.people.find((x) => x.gen1 === f.id); return <Person key={f.id} id={p?.id ?? f.id} name={f.name} src={faceOf(p?.account) ?? pictureOf(f.avatar)} detail={`@${f.handle}`} href={chatHref(f.id)} />; })}</Rows>}
+    {others.length > 0 && <div><Label>Ask them to chat</Label><Rows>{others.map((p) => <Row key={p.id} lead={<Avatar id={p.id} name={p.name} src={faceOf(p.account)} />} title={p.name} detail={p.detail} end={p.gen1 && asked.has(p.gen1) ? 'Asked' : <Button label={`Ask ${p.name} to chat`} onClick={() => { onClose(); void askThem(p.account!, p.name); }}>Ask</Button>} />)}</Rows></div>}
     {s.length > 2 && !all.some((f) => f.handle === handle) && <Button disabled={busy || !online.value} onClick={() => { void byName(); }}>{`Ask @${handle}`}</Button>}
     {!all.length && !others.length && !s && <Text tone="mut">Nobody’s in Chat with you yet. Ask someone for their name there, and type it above.</Text>}
     {gone.length > 0 && !s && <div><Label>Blocked</Label><Rows>{gone.map((x) => <Row key={x.id} title={x.name || x.handle} detail="They can’t reach you, and aren’t told" end={<Button label={`Unblock ${x.name || x.handle}`} onClick={() => { void block(x.id, false).then(() => { setGone(gone.filter((y) => y.id !== x.id)); }, (e) => no(failed(e).message)); }}>Unblock</Button>} />)}</Rows></div>}</Sheet>;

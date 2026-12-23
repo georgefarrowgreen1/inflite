@@ -4,6 +4,7 @@ import { Refused, type AnswerOf } from '@inflite/contract';
 import { hashText, newId, together, type Context, type Handlers } from '@inflite/server';
 import { sameSender, siteOf } from '../reader/parcels.js';
 import { ownOf } from './addresses.ts';
+import { hasMail } from './allowed.ts';
 import * as gen1 from './gen1box.ts';
 import { wished, wishes } from './marks.ts';
 import { flat } from './mime.ts';
@@ -131,7 +132,7 @@ async function write(c: Context<'mail.unsubscribe', Env>, m: Row, o: Offer): Pro
 }
 async function unsubscribe(c: Context<'mail.unsubscribe', Env>): Promise<AnswerOf<'mail.unsubscribe'>> {
   const { env, mine, params: { id }, body: b } = c, m = await messageOf(env.DB, mine, b.message);
-  if (!m || m.thread !== id || m.state !== 'received') throw gen1.isGen1(id) && await usesGen1(env, c.actor) ? new Refused('cannot', 'That one’s still in your first InFlite Mail, so InFlite can’t ask them to stop from here yet.') : new Refused('not_found');
+  if (!m || m.thread !== id || m.state !== 'received') throw gen1.isGen1(id) && await usesGen1(env, c.actor) ? new Refused('cannot', 'That one’s still in the older InFlite, so InFlite can’t ask them to stop from here yet.') : new Refused('not_found');
   const o = await offerOf(env, mine, m); if (!o) throw new Refused('cannot', 'This message doesn’t give a way to unsubscribe that InFlite can use.');
   // (everything about where it goes and what it says is worked out again here, never taken from what was asked)
   if (o.way.way !== 'page' && ['can', 'failed'].includes(o.stop.state)) await (o.way.way === 'mail' ? write : press)(c, m, o);
@@ -148,7 +149,7 @@ export async function unanswered(env: Env, now: number): Promise<void> {
 
 export const stopViews: Pick<Handlers<'mail', Env>, 'mail.unsubscribe' | 'mail.stopping' | 'mail.stopped'> = {
   'mail.unsubscribe': unsubscribe,
-  'mail.stopping': async (c) => { const url = await c.env.DB.prepare("SELECT url FROM stops WHERE account = ?1 AND id = ?2 AND way = 'press' AND state = 'asked'").bind(c.mine, c.params.id).first<string>('url'); if (!url) throw new Refused('not_found'); return { url }; },
+  'mail.stopping': async (c) => { const url = await hasMail(c.env, c.mine) && await c.env.DB.prepare("SELECT url FROM stops WHERE account = ?1 AND id = ?2 AND way = 'press' AND state = 'asked'").bind(c.mine, c.params.id).first<string>('url'); if (!url) throw new Refused('not_found'); return { url }; },
   'mail.stopped': async (c) => {
     const { ok, page: self } = c.body, r = await c.env.DB.prepare("UPDATE stops SET state = ?3, said = ?4, url = CASE WHEN ?5 THEN NULL ELSE url END WHERE account = ?1 AND id = ?2 AND way = 'press' AND state = 'asked'").bind(c.mine, c.params.id, ok ? 'done' : 'failed', ok ? null : self ? YOURSELF : SILENT, Number(!ok && !!self)).run();
     if (r.meta.changes) c.touch(c.mine, 'mail'); return { ok: true };

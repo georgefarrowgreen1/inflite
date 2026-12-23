@@ -12,7 +12,7 @@ import { billsOf, compare, moneyOf, type Paid } from '../reader/bills.js';
 import { came, samples, zone } from './samples.ts';
 
 process.env.TZ = 'UTC';   // as a Worker's is
-const as = { envelopeFrom: 'x@lane.example', id: 'msg_1', domain: 'me.inflite.ai', now: came }, file = (name: string) => new Uint8Array(readFileSync(`${CORPUS}/${name}`)), DAY = 864e5;
+const as = { envelopeFrom: 'x@lane.example', id: 'msg_1', domain: 'inflite.ai', now: came }, file = (name: string) => new Uint8Array(readFileSync(`${CORPUS}/${name}`)), DAY = 864e5;
 async function by(mode: string | undefined, raw: Uint8Array, load?: () => Promise<never>) { const lines: string[] = [], read = await readIncoming(raw, as, mode, { log: (l) => lines.push(l), ...(load ? { load } : {}) }); return { read, lines, path: lines[0] && (JSON.parse(lines[0]) as { path: string }).path }; }
 
 test('the two readers differ over the awkward messages only as written down, with which is right and why', async () => {

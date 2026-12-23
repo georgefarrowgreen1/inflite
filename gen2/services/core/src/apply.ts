@@ -9,8 +9,9 @@ import { FITNESS, olderSpoke } from './fitness/home.ts';
 import { serviceGone } from './fitness/leave.ts';
 import { handedBack } from './fitness/same.ts';
 import { partsHere, remember, type Came } from './homes.ts';
-import { said } from './journal.ts';
+import { KEPT, broughtIn, reading, said } from './journal.ts';
 import { brake, copyOf, held, inOneLine, late, letGoThere, noted, ours, rejoined, tied, type Arriving } from './late.ts';
+import { MARKETS, stays, twins } from './money-moves.ts';
 import { keepAlerts, onlyOwn } from './own-alerts.ts';
 import { suggest } from './plans.ts';
 import { modeOf, type RuleId } from './rules.ts';
@@ -90,11 +91,15 @@ async function stored(c: Ctx, b: Parameters<typeof apply>[1]): ReturnType<typeof
     const { results: came } = await db.prepare(`SELECT * FROM came WHERE account = ?1 AND ${IN}`).bind(me, asked).all<Came>(), were = new Map(came.map((k) => [`${k.source}\n${k.ref}`, k])), things = await findAll(db, came.flatMap((k) => [k.item, ...copyOf(k)]));
     const before = (f: Found) => { const k = one ? were.get(`${plain}\n${f.ref}`) : undefined, r = k && things.get(k.item); return r && r.source !== 'inflite' ? undefined : k; }, wasKept = (f: Found) => were.get(`${b.connector}\n${f.ref}`) ?? before(f);
     const { results: pending } = await db.prepare('SELECT id, item, before, held, tries FROM outbox WHERE account = ?1 AND connector = ?2').bind(me, b.connector).all<Waiting>();
-    const known = new Map(rows.map((r) => [`${r.source}\n${r.ref}`, r])), waits = new Map(pending.map((o) => [o.item, o])), ids = new Map([...came.flatMap((k) => things.get(k.item)?.owner === me ? [[`${k.source}\n${k.ref}`, k.item] as const] : []), ...[...known].map(([k, r]) => [k, r.id] as const)]);
+    // (what a file brought once and has gone for good can be brought in again by hand: the empty row it left lets go of what it was known as)
+    const over = b.connector === 'file' ? rows.filter((r) => r.deleted !== null && (r.deleted <= now - KEPT || (r.title === '' && r.data === emptied(r.type).data))) : [];
+    const known = new Map(rows.filter((r) => !over.includes(r)).map((r) => [`${r.source}\n${r.ref}`, r])), waits = new Map(pending.map((o) => [o.item, o])), ids = new Map([...came.flatMap((k) => things.get(k.item)?.owner === me ? [[`${k.source}\n${k.ref}`, k.item] as const] : []), ...[...known].map(([k, r]) => [k, r.id] as const)]);
     // (made at the source a moment ago, and read back before the answer to that came: it's the same one)
     const sent = pending.filter((o) => o.tries > 0), { results: unnamed } = sent.length ? await db.prepare('SELECT * FROM items WHERE ref IS NULL AND id IN (SELECT value FROM json_each(?1))').bind(list(sent.map((o) => o.item))).all<Row>() : { results: [] as Row[] };
-    const writes: Write[] = [], also: D1PreparedStatement[] = [], entries: Entry[] = [], quiet: { id: string; mark: string }[] = [], sum = { added: 0, changed: 0, removed: 0, held: 0, late: [] as [string, string][] }, plans: Found[] = [], made: Write[] = [], a: Arriving = { c, connector: b.connector, who, here, links: b.links, rows: things, fresh: [], untold: [], met: [], seen: [], writes, also, entries, sum };
-    const at = (f: Found) => { const t = f.updated ? Date.parse(f.updated) : NaN; return t > 946684800000 && t < now ? t : now; };
+    const writes: Write[] = over.map((r) => ({ was: r, now: { ...r, ref: null, mark: null, version: r.version + 1, updated: now } })), also: D1PreparedStatement[] = [], entries: Entry[] = [], quiet: { id: string; mark: string }[] = [], sum = { added: 0, changed: 0, removed: 0, held: 0, late: [] as [string, string][] }, plans: Found[] = [], made: Write[] = [], a: Arriving = { c, connector: b.connector, who, here, links: b.links, rows: things, fresh: [], untold: [], there: [], ...here && b.connector === MARKETS ? { twins: await twins(db, me, all.filter((f) => { const k = wasKept(f); const r = k && things.get(k.item); return !r || r.deleted !== null || r.space !== me; })) } : {}, met: [], seen: [], writes, also, entries, sum };
+    // (a file isn't a source that goes on being right: it only adds, what's here stays as they have it, and all it gave is as old as its line of history)
+    const file = b.connector === 'file' && b.batch ? await reading(c, b.batch) : null;
+    const at = (f: Found) => { if (file) return file.at; const t = f.updated ? Date.parse(f.updated) : NaN; return t > 946684800000 && t < now ? t : now; };
     const fresh = (f: Found, id: string, mark: string | null, links: string[]) => merged({ id, type: f.type, title: '', space: me, owner: me, source: b.connector, ref: f.ref, sealed: 0, readonly: 0, starts: null, ends: null, all_day: null, all_day_until: null, repeats: 0, links: '[]', data: '{}', because: null, mark, chip: null, version: 1, seq: 0, created: at(f), updated: at(f), deleted: null, gone: null }, f, links);
     // (kept when this was disconnected, before what it was known as was: the same thing exactly is the same one)
     const owned = b.whole && !here && !modes ? await ours(c, b.connector, all.filter((f) => !known.has(`${b.connector}\n${f.ref}`) && !wasKept(f)).map((f) => fresh(f, '', null, []))) : new Map<string, Row>();
@@ -106,7 +111,7 @@ async function stored(c: Ctx, b: Parameters<typeof apply>[1]): ReturnType<typeof
       if (k) { const r = things.get(k.item); if (k.settled || !r || r.sealed || (r.owner !== me && (here || r.deleted !== null))) continue; if (r.owner === me) { (here ? late : rejoined)(a, k, r, f, mark, links); continue; } also.push(db.prepare('DELETE FROM came WHERE account = ?1 AND source = ?2 AND ref = ?3').bind(me, k.source, k.ref)); }
       if (same) { const now: Row = { ...fresh(f, same.id, mark, [...linksOf(same), ...links]), data: same.data, space: same.space, created: same.created, updated: same.updated, because: same.because, version: same.version + 1 }; writes.push({ was: same, now }); continue; }
       if (!was) { const i = unnamed.findIndex((r) => r.type === f.type && r.title === f.title.trim() && r.starts === (f.starts ? ms(f.starts) : null) && r.all_day === (f.allDay ?? null)); if (i >= 0) { const [r] = unnamed.splice(i, 1); quiet.push({ id: r!.id, mark }); also.push(db.prepare('UPDATE items SET ref = ?2 WHERE id = ?1 AND ref IS NULL').bind(r!.id, f.ref)); continue; } }
-      if (was && was.deleted !== null && was.gone === null) continue;
+      if (was && (file || (was.deleted !== null && was.gone === null))) continue;
       const had = was ? markOf(was) : {}; if (was && was.deleted === null && (had.h === marks.get(f.ref) || (f.updated !== undefined && had.u === f.updated))) { tied(a, was, links); continue; }
       if (!was) {
         const mode = modes?.get(RULED[f.type] as 'bookings' | 'bills'); if (mode === 'quiet') continue; if (mode === 'suggest') { plans.push(f); continue; }
@@ -138,7 +143,8 @@ async function stored(c: Ctx, b: Parameters<typeof apply>[1]): ReturnType<typeof
       const r: Row = { ...was, version: was.version + 1, updated: now, deleted: now, gone: now }; writes.push({ was, now: r, entry: explain(c, 'removed', was, r, sayRemoved(toItem(was, c.actor)), { by: 'connector', who }) }); r.because = null; sum.removed++;
     }
     // (a first sync is one line of history, not a thousand)
-    if (made.length > MANY) { for (const w of made) { delete w.entry; } entries.push(said(c, me, `${who} added ${count(made.length, 'thing')}`, 'connector', who)); }
+    if (file && made.length) { for (const w of made) { delete w.entry; } also.push(...broughtIn(c, file, made.map((w) => w.now))); }
+    else if (made.length > MANY) { for (const w of made) { delete w.entry; } entries.push(said(c, me, `${who} added ${count(made.length, 'thing')}`, 'connector', who)); }
     if (here) inOneLine(a, MANY);
     if (quiet.length) also.push(db.prepare("UPDATE items SET mark = json_extract(w.value, '$.mark') FROM json_each(?1) w WHERE items.id = json_extract(w.value, '$.id')").bind(list(quiet)));
     if (b.whole && b.last) also.push(db.prepare('DELETE FROM wholes WHERE account = ?1 AND connector = ?2').bind(me, b.connector));
@@ -224,8 +230,10 @@ async function refused(c: Ctx, row: Row, o: Waiting & { connector: string; did: 
   if (o.did === 'removed' && row.title === '' && row.because === null && !o.before) { await again(86400).run(); return; }
   const before = o.before ? JSON.parse(o.before) as Row : null, next: Row = o.did === 'made' || !before ? { ...row } : { ...before, space: row.space, owner: row.owner, ref: row.ref, source: row.source, mark: null, links: row.links, seq: 0 };
   if (o.did === 'made') detachQuietly(next); Object.assign(next, { version: row.version + 1, updated: now, deleted: null, gone: null }); await keepAlerts(db, c.actor.account, row, next);
+  // (investments going back to the older InFlite left what they'd bought and sold here behind. It stays, so it has them again)
+  const more = o.did === 'made' && o.connector === MARKETS ? await stays(c, next) : [];
   const say = o.did === 'made' ? `Kept ${sayMade(toItem(next, c.actor)).slice(6)} only in InFlite` : `Put back ${sayMade(toItem(next, c.actor)).slice(6)}, because ${who} wouldn’t take the change`;
-  const entry = explain(c, 'changed', row, next, say, { by: 'connector', who, title: o.did === 'made' ? 'Only in InFlite' : 'Put back', text }); await commit(db, [{ was: row, now: next, entry }], [finished]); c.touch(next.space, 'items', next.seq);
+  const entry = explain(c, 'changed', row, next, say, { by: 'connector', who, title: o.did === 'made' ? 'Only in InFlite' : 'Put back', text }); await commit(db, [{ was: row, now: next, entry }], [finished, ...more]); c.touch(next.space, 'items', next.seq);
 }
 /** It was read back as a new item before we heard it had been made: the one the person made stands, and the other goes. */
 async function twin(c: Ctx, row: Row, ref: string, out: string) {

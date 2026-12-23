@@ -54,9 +54,9 @@ export function tradesPatch(d: Data, trades: Trade[], quoted: string): Record<st
 /** How many, as they'd type it. */
 export const typedMany = (n: number) => n.toLocaleString('en-GB', { useGrouping: false, maximumFractionDigits: 8 });
 export const many = (n: number) => Math.abs(n).toLocaleString(LOCALE, { maximumFractionDigits: 8 });
-/** A price in the main unit: "£9.14", "£8", "52.4p", "$188.92". A penny's parts are only said where they're a good part of it. */
+/** A price in the main unit: "£9.14", "£8", "52.4p", "$188.92". With no currency known, only the number. A penny's parts are only said where they're a good part of it. */
 export function priceSaid(n: number, currency: string): string {
-  const v = Math.abs(n); if (currency === 'GBP' && v > 0 && v < 1) return `${(v * 100).toLocaleString(LOCALE, v < .01 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 })}p`;
+  const v = Math.abs(n); if (!currency) return v.toLocaleString(LOCALE, v > 0 && v < .01 ? { maximumSignificantDigits: 4 } : { maximumFractionDigits: 4 }); if (currency === 'GBP' && v > 0 && v < 1) return `${(v * 100).toLocaleString(LOCALE, v < .01 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 })}p`;
   try { return new Intl.NumberFormat(LOCALE, { style: 'currency', currency, currencyDisplay: 'narrowSymbol', ...(v > 0 && v < .01 ? { maximumSignificantDigits: 4 } : { maximumFractionDigits: Math.max(Math.log10(unitsOf(currency)), v < 2 ? 4 : 0) }) }).format(v).replace(/\.00$/, ''); } catch { return `${v.toFixed(2)} ${currency.slice(0, 3)}`; }
 }
 /** "10 for 1", "3 for 2", "1 for 10" */

@@ -1,0 +1,27 @@
+// Weather's places coming across from the first generation's real routes, and going back: its answers are what
+// tools/older/weather.mjs pretends. It needs a running first generation (see gen1.test.ts).
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import type { Browser } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { device, type Device } from './people.ts'; import { gen1Of, signInThere, stack, type Stack } from './stack.ts'; import type {} from './hands.ts';
+const folder = process.env.GEN1_STATE, skip = folder ? false : 'GEN1_STATE isn’t set', g = folder ? gen1Of(folder) : null; let s: Stack, b: Browser, d: Device;
+before(async () => { if (g) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder, vars: { live: { MOVES: 'weather:all' } } }), launch()]); }, { timeout: 120_000 });
+after(async () => { await b?.close(); await s?.stop(); });
+
+interface Kept { ver: number; data: { places: { name: string; lat: number; lon: number }[]; settings: Record<string, unknown> | null; notify: { places: { name: string; rain: boolean; warn: boolean }[]; brief: { name: string } | null; briefAt: string; email: { warn: boolean; brief: boolean } } } }
+/** Asked there as its own page asks. */
+async function there(put?: object): Promise<Kept> {
+  const p = g!.member, r = await fetch(`http://127.0.0.1:${g!.ports.weather}/api/weather/me`, { method: put ? 'PUT' : 'GET', headers: { cookie: p.cookie, origin: `http://weather.${new URL(g!.hub).host}`, 'content-type': 'application/json', 'x-forwarded-for': p.ip }, body: put && JSON.stringify(put) }), text = await r.text(); assert.equal(r.status, 200, text); return JSON.parse(text) as Kept;
+}
+const save = async (change: Partial<Kept['data']>) => { const { ver, data } = await there(); return there({ base: ver, data: { ...data, ...change } }); }, places = () => d.page.evaluate(async () => (await hands.data.call('weather.places')).places.map((p) => ({ label: p.label, id: !!p.id, home: !!p.home })));
+const until = async (state: string) => { let m; for (let i = 0; i < 120; i++) { m = await d.page.evaluate(async () => (await hands.data.call('moves.list')).moves.find((x) => x.id === 'weather')); if (m?.state === state) return m; await new Promise((f) => setTimeout(f, 250)); } throw new Error(`It’s ${JSON.stringify(m)}, not ${state}`); };
+
+test('their places, home and units come from the real thing, once each, and it’s told of there again when they go back', { skip, timeout: 240_000 }, async () => {
+  const at = (await there()).data.places.slice(0, 2), was = (await save({ settings: { temp: 'f', wind: 'mph', precip: 'mm', pressure: 'hpa', activities: [{ id: 'cycle', name: 'Ride', on: true }, { id: 'golf', name: 'Golf', on: false }], extras: { laundry: true, stars: false, sunset: false } }, notify: { places: [{ ...at[0]!, rain: true, warn: true }, { ...at[1]!, rain: false, warn: true }], brief: at[0]!, briefAt: '06:45', email: { warn: true, brief: true } } })).data, names = was.places.map((p) => p.name); assert.ok(names.length > 1 && was.notify.places.length === 2);
+  d = await device(b, s); await d.context.addCookies([{ name: 'account', value: await signInThere(g!, g!.member), url: s.url }]); await d.page.evaluate(async () => { await hands.session.carryOn(); });
+  const m = await until('moved'); assert.deepEqual([m.parts[0]!.there, m.parts[0]!.here, m.canGoBack], [names.length, names.length, true]); const me = await d.page.evaluate(() => hands.data.call('me.get')); assert.equal(me.home?.label, names[0]); assert.deepEqual(me.units, { temp: 'f', speed: 'mph', rain: 'mm', distance: 'mi', pressure: 'hpa' });
+  const all = await places(); assert.deepEqual(all.map((p) => p.label).sort(), [...names].sort()); assert.deepEqual(all.filter((p) => !p.id), [{ label: names[0], id: false, home: true }]); assert.deepEqual((await there()).data, was, 'and nothing there has changed');
+  const core = await s.db('core'); assert.deepEqual(JSON.parse((await core.prepare('SELECT data FROM weather_choices').first<string>('data'))!), { rain: [], warn: [], outings: ['ride'], also: ['washing'] });
+  // told from here for a while, and then back
+  const told = await d.page.evaluate(async () => hands.data.call('weather.bring', { body: { yes: true } })), key = told.places.find((p) => p.label === names[1])!.key; assert.deepEqual([told.older, told.choices.rain, told.choices.warn], [null, ['home'], ['home', key]]); assert.deepEqual((await there()).data, { ...was, notify: { ...was.notify, places: [], email: { warn: false, brief: true } } }, 'and nothing else of theirs is touched');
+  await d.page.evaluate(() => hands.data.call('moves.back', { params: { id: 'weather' } })); await until('offered'); assert.deepEqual((await there()).data, was, 'just as it was'); assert.deepEqual((await places()).map((p) => p.label).sort(), [...names].sort(), 'and nothing shows twice');
+  // one more saved there, and moved again: it comes, and none of the rest does twice
+  await save({ places: [...was.places, { name: 'Keswick', lat: 54.6013, lon: -3.1347 }] }); await d.page.evaluate(() => hands.data.call('moves.start', { params: { id: 'weather' }, body: {} })); const again = await until('moved'); assert.deepEqual([again.parts[0]!.there, again.parts[0]!.here], [names.length + 1, names.length + 1]); assert.deepEqual((await places()).map((p) => p.label).sort(), [...names, 'Keswick'].sort()); assert.deepEqual(d.errors, []);
+});

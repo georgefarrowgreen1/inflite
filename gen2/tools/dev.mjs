@@ -3,6 +3,8 @@
 //   --gen1          starts the first generation beside it (tools/gen1.mjs, half a minute) and prints a way in as each of its two people.
 //   --status        starts the status page too (docs/status.md), two ports up, looking at this one
 //   --gen1=folder   uses one that's already running: the GEN1_STATE it was started with
+//   --diary --files with --gen1, one of its people has the whole invented diary, or the awkward files, as well (tools/gen1.mjs)
+//   --moves=…       what may move here from it, as MOVES says it (services/live/wrangler.jsonc): diary:ask,files:ask
 import { spawn } from 'node:child_process'; import { existsSync, readFileSync, rmSync, watch } from 'node:fs'; import { createServer } from 'node:http'; import { join, resolve } from 'node:path';
 import { gen1Of, stack } from '../tests/e2e/stack.ts';
 const root = resolve(import.meta.dirname, '..'), arg = (n) => { const i = process.argv.findIndex((a) => a === `--${n}` || a.startsWith(`--${n}=`)); if (i < 0) return null; const a = process.argv[i]; return a.includes('=') ? a.slice(a.indexOf('=') + 1) : process.argv[i + 1]?.startsWith('--') === false ? process.argv[i + 1] : ''; };
@@ -17,7 +19,7 @@ if (folder === '') {
   folder = join(root, '.state/gen1');
   if (!alive(folder)) {
     console.log('Starting the first generation. This takes about half a minute.'); rmSync(join(folder, 'up'), { force: true });
-    child = spawn(process.execPath, [join(root, 'tools/gen1.mjs'), ...(arg('fresh') === null && existsSync(join(folder, 'accounts.json')) ? ['--keep'] : [])], { env: { ...process.env, GEN1_STATE: folder }, stdio: ['ignore', 'ignore', 'inherit'] });
+    child = spawn(process.execPath, [join(root, 'tools/gen1.mjs'), ...(arg('fresh') === null && existsSync(join(folder, 'accounts.json')) ? ['--keep'] : []), ...['diary', 'files'].filter((f) => arg(f) !== null).map((f) => `--${f}`)], { env: { ...process.env, GEN1_STATE: folder }, stdio: ['ignore', 'ignore', 'inherit'] });
     let ended = false; child.on('exit', () => { ended = true; }); while (!alive(folder)) { if (ended) { console.error(`The first generation didn’t start. Its own words are in ${folder}/log.`); process.exit(1); } await sleep(500); }
   }
 }
@@ -26,7 +28,7 @@ if (folder === '') {
 let now = null, busy = null, again = false;
 async function start() {
   const t = Date.now(); if (now) { const was = now; now = null; await was.stop(); }
-  now = await stack({ port, state, log: true, ...(arg('status') === null ? {} : { status: port + 2 }), outside: arg('no-internet') === null ? true : undefined, ...(folder ? { gen1: folder } : {}) }); return Date.now() - t;
+  now = await stack({ port, state, log: true, ...(arg('status') === null ? {} : { status: port + 2 }), outside: arg('no-internet') === null ? true : undefined, ...(folder ? { gen1: folder } : {}), ...(arg('moves') ? { vars: { live: { MOVES: arg('moves') } } } : {}) }); return Date.now() - t;
 }
 /** Made again after a change; one that doesn't build leaves nothing running until it's put right. */
 function remake(why) {

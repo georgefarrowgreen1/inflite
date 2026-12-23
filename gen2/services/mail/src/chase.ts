@@ -1,5 +1,6 @@
 // If nobody answers: a time to say so, kept with the conversation and let go of when someone does.
 import { Refused } from '@inflite/contract';
+import { NOT_OFF } from './allowed.ts';
 import { subjectOf } from './store.ts';
 import { DAY, broke, parsed, type Env, type Row, type Who } from './env.ts';
 
@@ -29,7 +30,7 @@ export const heard = (db: D1Database, account: string, m: { id: string; thread: 
 
 /** Each minute: those whose time has come go back in the inbox, and it's said once. Never one in Spam or the Bin. (A reminder, since they chose the time.) */
 export async function chased(env: Env, now: number): Promise<void> {
-  const db = env.DB, { results } = await db.prepare("UPDATE threads SET chase = NULL, quiet = ?1, box = 'inbox', later = NULL, woke = ?1, at = max(at, ?1) WHERE (account, id) IN (SELECT account, id FROM threads WHERE chase <= ?1 AND box NOT IN ('spam', 'bin') LIMIT 50) RETURNING account, id, chasing").bind(now).all<{ account: string; id: string; chasing: string | null }>();
+  const db = env.DB, { results } = await db.prepare(`UPDATE threads SET chase = NULL, quiet = ?1, box = 'inbox', later = NULL, woke = ?1, at = max(at, ?1) WHERE (account, id) IN (SELECT account, id FROM threads WHERE chase <= ?1 AND box NOT IN ('spam', 'bin') AND ${NOT_OFF} LIMIT 50) RETURNING account, id, chasing`).bind(now).all<{ account: string; id: string; chasing: string | null }>();
   for (const t of results) try {
     const m = await db.prepare("SELECT subject, to_json, cc_json, bcc_json FROM messages WHERE account = ?1 AND thread = ?2 AND state IN ('sending', 'sent') ORDER BY id = ?3 DESC, at DESC LIMIT 1").bind(t.account, t.id, t.chasing).first<Pick<Row, 'subject' | 'to_json' | 'cc_json' | 'bcc_json'>>();
     await env.FOUND.send({ do: 'found', account: t.account, items: [], touched: [{ space: t.account, kind: 'mail' }], ...(m ? { tell: [{ account: t.account, title: `No answer yet${await whom(db, t.account, m)}`.slice(0, 200), body: subjectOf(m.subject).slice(0, 200), url: `/people/mail/${t.id}`, tag: t.id, kind: 'reminder' as const }] } : {}) });

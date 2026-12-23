@@ -3,6 +3,7 @@ import { ALONE, jsonIn, notThere, siteOf, SERVICES, type Run, type Site } from '
 
 const said = (out = '', ok = true) => ({ ok, out: ok ? out : '', err: ok ? '' : out }), json = (v: unknown) => said(`Some words first\n${JSON.stringify(v)}\n`), gone = said('A request to the Cloudflare API failed. This Worker does not exist on your account. [code: 10007]', false);
 const STAND = 'The stand-in for InFlite 1.0', APP = 'ABCDE12345.ai.example.app', OLDER = 'https://georgefarrowgreen.com/.well-known/webauthn';
+const rule = (site: Site, to = `maya@${site.services.mail!.vars.MAIL_DOMAIN}`, on = true) => `Rule: 1\n  Name:     (none)\n  Enabled:  ${on}\n  Matchers: to:${to}\n  Actions:  worker:${site.services.mail!.name}\n  Priority: 0\n`, sending = (...all: [string, 'yes' | 'no'][]) => `┌─┬─┬─┐\n│ name │ enabled │ tag │\n├─┼─┼─┤\n${all.map(([name, on]) => `│ ${name} │ ${on} │ 0a1b │`).join('\n')}\n└─┴─┴─┘`;
 /** A Cloudflare with everything in place, and the first generation answering. `over`: what's different, by the start of the command. */
 const cloud = (site: Site, over: Record<string, ReturnType<typeof said>> = {}) => {
   const asked: string[] = [], run: Run = async (_site, service, args) => {
@@ -15,15 +16,15 @@ const cloud = (site: Site, over: Record<string, ReturnType<typeof said>> = {}) =
     if (line.startsWith('d1 execute')) return json([{ results: migrations(service).map((name) => ({ name })) }]);
     if (line.startsWith('secret list')) return json([...site.services[service]!.secrets?.required ?? [], ...['GOOGLE', 'MICROSOFT', 'STRAVA', 'WAHOO'].flatMap((k) => [`${k}_ID`, `${k}_SECRET`]), 'APNS_KEY_ID', 'APNS_KEY'].map((name) => ({ name, type: 'secret_text' })));
     if (line === 'versions list --json' && service === '../tools/older') return json([{ id: 'a', annotations: { 'workers/message': STAND } }, { id: 'b', annotations: {} }]);
-    if (line.startsWith('email routing')) return said(`Rule: 1\n  Name:     (none)\n  Enabled:  true\n  Matchers: to:maya@${site.services.mail!.vars.MAIL_DOMAIN}\n  Actions:  worker:${site.services.mail!.name}\n  Priority: 0\n\nCatch-all rule: enabled, action: worker:inflite-email`);
-    if (line.startsWith('email sending')) return said([site.services.mail!.vars.MAIL_DOMAIN, site.services.mail!.vars.HOME_DOMAIN].map((d) => `│ ${d} │ enabled │`).join('\n'));
+    if (line.startsWith('email routing')) return said(`${site.services.mail!.vars.MAIL_DOMAIN !== 'inflite.ai' ? rule(site) : 'No custom routing rules found.\n'}\nCatch-all rule: enabled, action: worker:inflite-email`);
+    if (line.startsWith('email sending')) return said(sending(...[...new Set([site.services.mail!.vars.MAIL_DOMAIN!, site.services.mail!.vars.HOME_DOMAIN!])].map((d): [string, 'yes'] => [d, 'yes'])));
     throw new Error(`Nothing should ask for: ${line}`);
   }; return { run, asked };
 };
 const outside = (over: Record<string, Response> = {}) => (async (url: string) => over[url] ?? (url.includes('/gen2/') ? new Response('', { status: 401 }) : url === OLDER ? Response.json({ origins: ['https://chat.inflite.ai', 'https://2.inflite.ai'] }) : new Response(`{"webcredentials":{"apps":["${APP}"]}}`))) as unknown as typeof fetch;
 const named = (name = 'live', app = APP) => { const s = siteOf(name); for (const k of ['web', 'live']) s.services[k]!.vars.APPLE_APP = app; for (const d of Object.values(s.services).flatMap((x) => x!.d1_databases ?? [])) if (!d.migrations_dir) d.database_id = 'an-id'; return s; };
 const mx = async () => [{ exchange: 'amir.mx.cloudflare.net', priority: 1 }], gf = `${import.meta.dirname}/nowhere`;
-const seen = async (site: Site, o: { over?: Parameters<typeof cloud>[1]; web?: Record<string, Response>; repo?: string } = {}) => { const c = cloud(site, o.over); return { ...c, found: await look(site, { run: c.run, fetch: outside(o.web), mx, repo: o.repo ?? gf, chat: true }) }; };
+const seen = async (site: Site, o: { over?: Parameters<typeof cloud>[1]; web?: Record<string, Response>; repo?: string; mx?: typeof mx } = {}) => { const c = cloud(site, o.over); return { ...c, found: await look(site, { run: c.run, fetch: outside(o.web), mx: o.mx ?? mx, repo: o.repo ?? gf, chat: true }) }; };
 const of = (found: Found[], kind: Found['kind']) => found.filter((f) => f.kind === kind).map((f) => f.what);
 
 /** The status page saying how things are. */
@@ -65,8 +66,8 @@ test('a new migration is said, and one it can’t ask about isn’t guessed', as
 });
 test('mail at inflite.ai may come here or go to the first InFlite, but not nowhere, and only practice must leave it alone', async () => {
   const rule = async (all: string, site = named(), more = {}) => (await seen(site, { over: { 'email routing': said(`No custom routing rules found.\n\nCatch-all rule: ${all}`), ...more } })).found, here = 'enabled, action: worker:inflite2-mail', there = 'enabled, action: worker:inflite-email';
-  const crossed = 'mail d1 execute inflite2-mail --remote --json --command SELECT state', straight = await rule(here, named(), { [crossed]: json([{ results: [{ state: 'on' }] }]) }); assert.ok(of(straight, 'open').some((w) => w.startsWith('No address at me.inflite.ai'))); assert.ok(of(straight, 'done').includes('Mail at inflite.ai comes straight here.')); assert.ok(of(await rule(there), 'done').includes('Mail at inflite.ai goes to the first InFlite, and is fetched across.'));
-  for (const yet of [[], [{ state: 'copying' }], [{ state: 'off' }]]) { const f = await rule(here, named(), { [crossed]: json([{ results: yet }]) }); assert.ok(of(f, 'open').includes('Mail at inflite.ai is sent here, and nothing here takes it yet, so it’s turned away.')); assert.ok(!of(f, 'done').some((w) => w.startsWith('Mail at inflite.ai'))); }
+  const crossed = 'mail d1 execute inflite2-mail --remote --json --command SELECT state', straight = await rule(here, named(), { [crossed]: json([{ results: [{ state: 'on' }] }]) }); assert.ok(!of(straight, 'open').some((w) => w.startsWith('No address at'))); assert.ok(of(await rule(there, named('next')), 'open').includes('No address at home-next.inflite.ai has mail sent to InFlite yet.'), 'each needs its own there'); assert.ok(of(straight, 'done').includes('Mail at inflite.ai comes straight here.')); assert.ok(of(await rule(there), 'done').includes('Mail at inflite.ai goes to the first InFlite, and is fetched across.'));
+  for (const yet of [[], [{ state: 'copying' }], [{ state: 'off' }]]) { const f = await rule(here, named(), { [crossed]: json([{ results: yet }]) }); assert.ok(of(f, 'open').includes('Mail at inflite.ai is sent here before the mailbox has moved, so the first InFlite’s Mail never gets it.')); assert.ok(!of(f, 'done').some((w) => w.startsWith('Mail at inflite.ai'))); }
   const dark = await rule(here, named(), { [crossed]: said('Not now.', false) }); assert.ok(of(dark, 'unsure').some((w) => w.startsWith('Whether mail at inflite.ai'))); assert.ok(!of(dark, 'done').some((w) => w.startsWith('Mail at inflite.ai')));
   for (const no of ['disabled, action: worker:inflite2-mail', 'disabled, action: drop', 'enabled, action: worker:something-else']) { const f = await rule(no); assert.ok(of(f, 'open').includes('Mail at inflite.ai goes nowhere.'), no); assert.ok(!of(f, 'release').length, 'and it never stops a release'); }
   assert.ok(of(await rule('enabled, action: worker:inflite2-next-mail', named('next')), 'open').some((w) => w.includes('only for practice'))); assert.ok(!of(await rule('disabled, action: drop', named('next')), 'open').some((w) => w.includes('Mail at inflite.ai')));
@@ -84,12 +85,26 @@ test('an id that’s another database’s is said, and nobody’s ever told to m
   const [none, ...more] = await stops(list('an-id', false)); assert.deepEqual([none!.what, more], ['The database inflite-email-db isn’t there.', []]); assert.doesNotMatch(none!.how!, /create/);
 });
 test('the first generation’s Mail is said to be needed until nothing has come by the old way for 30 days', async () => {
-  const DAY = 864e5, then = async (row: object, all = 'inflite2-mail') => (await seen(named(), { over: { 'email routing': said(`Rule: 1\n  Enabled:  true\n  Matchers: to:maya@me.inflite.ai\n  Actions:  worker:inflite2-mail\n\nCatch-all rule: enabled, action: worker:${all}`), 'mail d1 execute inflite2-mail --remote --json --command SELECT state': json([{ results: [row] }]) } })).found, on = { state: 'on', direct: Date.now() - 60 * DAY, old: null };
+  const DAY = 864e5, then = async (row: object, all = 'inflite2-mail') => (await seen(named(), { over: { 'email routing': said(`Rule: 1\n  Enabled:  true\n  Matchers: to:maya@inflite.ai\n  Actions:  worker:inflite2-mail\n\nCatch-all rule: enabled, action: worker:${all}`), 'mail d1 execute inflite2-mail --remote --json --command SELECT state': json([{ results: [row] }]) } })).found, on = { state: 'on', direct: Date.now() - 60 * DAY, old: null };
   assert.ok(of(await then(on), 'done').some((w) => w.startsWith('Nothing has come by the first InFlite’s Mail for 30 days'))); for (const row of [{ ...on, old: Date.now() - 5 * DAY }, { ...on, direct: Date.now() - DAY }]) assert.ok(of(await then(row), 'later').some((w) => w.startsWith('The first InFlite’s Mail is still needed until ')));
   assert.ok(of(await then({ ...on, direct: null }), 'later').some((w) => w === 'The first InFlite’s Mail is still needed: none has come straight here yet.')); assert.ok(of(await then(on, 'inflite-email'), 'owner').length); assert.ok(!(await then({ state: 'copied', direct: null, old: null })).some((f) => /still needed/.test(f.what)));
 });
 test('sending is looked at for both domains, and one isn’t taken for the other', async () => {
-  const { found } = await seen(named(), { over: { 'email sending': said('│ me.inflite.ai │ enabled │') } }); assert.deepEqual(of(found, 'open'), ['Mail can’t be sent from inflite.ai yet.']); assert.ok(of(found, 'done').includes('Mail can be sent from me.inflite.ai.'));
+  const apart = named(), only = { over: { 'email sending': said(sending(['inflite.ai', 'yes'])) } }, once = of((await seen(named(), only)).found, 'done').filter((w) => w.startsWith('Mail can be sent')); assert.deepEqual(once, ['Mail can be sent from inflite.ai.'], 'one domain is said once');
+  apart.services.mail!.vars.MAIL_DOMAIN = 'post.inflite.ai'; const { found } = await seen(apart, only); assert.deepEqual(of(found, 'open').filter((w) => /sent from/.test(w)), ['Mail can’t be sent from post.inflite.ai yet.']); assert.ok(of(found, 'done').includes('Mail can be sent from inflite.ai.'));
+});
+test('one address sent here before the mailbox has moved is said, and after it is nothing to put right', async () => {
+  const site = named(), at = async (r: string, state: object[] = []) => of((await seen(site, { over: { 'email routing': said(`${r}\nCatch-all rule: enabled, action: worker:inflite-email`), 'mail d1 execute inflite2-mail --remote --json --command SELECT state': json([{ results: state }]) } })).found, 'open');
+  assert.deepEqual(await at(rule(site)), ['Mail for one address is sent here before the mailbox has moved, so the first InFlite’s Mail never gets it.']); assert.deepEqual(await at(rule(site, undefined, false)), []); assert.deepEqual(await at(rule(site), [{ state: 'on', direct: null, old: null }]), []);
+});
+test('staging’s own name being sent mail can wait, and the live one can’t', async () => {
+  const at = (site: Site, kind: Found['kind']) => seen(site, { mx: async () => [] }).then((s) => of(s.found, kind).filter((w) => /sent mail/.test(w)));
+  assert.deepEqual([(await at(named('next'), 'later')).length, (await at(named('next'), 'open')).length, (await at(named(), 'open')).length], [1, 0, 1]);
+});
+test('sending is asked of the very name it sends from, and turned on', async () => {
+  const says = async (name: string, ...all: [string, 'yes' | 'no'][]) => of((await seen(named(name), { over: { 'email sending': said(sending(...all)) } })).found, 'open');
+  assert.deepEqual(await says('live', ['inflite.ai', 'yes']), []); assert.deepEqual(await says('next', ['inflite.ai', 'yes'], ['home-next.inflite.ai', 'yes']), []);
+  for (const x of [['home-next.inflite.ai', 'yes'], ['inflite.ai', 'no']] as const) assert.deepEqual(await says('live', [...x]), ['Mail can’t be sent from inflite.ai yet.']); assert.deepEqual(await says('next', ['inflite.ai', 'yes']), ['Mail can’t be sent from home-next.inflite.ai yet.']);
 });
 test('whether the first generation answers is told apart from not being able to ask', async () => {
   const at = 'https://account.inflite.ai/api/account/gen2/adopt', off = await seen(named(), { web: { [at]: new Response('', { status: 404 }) } }), odd = await seen(named(), { web: { [at]: new Response('', { status: 503 }) } });
@@ -131,6 +146,7 @@ test('the counts are right on both sides of 2.1, and only ever read', async () =
   person(after.db('identity'), 'nobody', { gone: 5 }); const all = await counts(site, { run: after.run }); assert.match(table(all), /without having asked +1 +After 2\.1’s first night, this has to be 0/); for (const q of [...before.asked, ...after.asked]) assert.match(q, /^SELECT [^;]+$/);
 });
 test('what couldn’t be counted isn’t called none', async () => { const all = await counts(siteOf('live'), { run: async () => said('timed out', false) }); assert.ok(all.every((c) => c.n === null)); assert.match(table(all), /Accounts +\? /); });
+test('a company’s news is on, on the live site and on staging', () => { for (const name of ['live', 'next'] as const) assert.equal(siteOf(name).services.core!.vars.PRICES_NEWS, 'yes', name); });
 
 /* ---- the status page, which goes out by itself ---- */
 test('an ordinary look says only whether the status page is there, and that stops a release once the front door is joined to it', async () => {
@@ -159,8 +175,8 @@ test('the first time, it says what to make for the status page, and how', async 
 test('the page has one owner, who can sign in to it, be reached, and has said where', async () => {
   const none = json([{ results: [{ n: 0 }] }]), two = json([{ results: [{ n: 2 }] }]), odd = said('timed out', false), open = async (over: Record<string, ReturnType<typeof said>>) => of((await alone('live', over)).found, 'open'), at = (db: string, sql: string) => `d1 execute inflite2-${db} --remote --json --command SELECT count(*) AS n FROM ${sql}`;
   assert.match((await open({ [at('identity', 'accounts')]: none })).join(), /has no owner/); assert.match((await open({ [at('identity', 'accounts')]: two })).join(), /more than one owner/); assert.match((await open({ [at('identity', 'passkeys')]: none })).join(), /no passkey made for inflite\.ai/);
-  assert.match((await open({ [at('status', 'owners')]: none })).join(), /hasn’t been told who the owner is/); assert.match((await open({ [at('status', 'subs')]: none })).join(), /None of the owner’s browsers/); assert.match((await open({ 'email sending': said('│ me-next.inflite.ai │ enabled │') })).join(), /can’t send email from me\.inflite\.ai/);
-  const taken = await alone('live', { [at('mail', 'addresses')]: json([{ results: [{ n: 1 }] }]) }); assert.deepEqual(of(taken.found, 'release'), ['Someone has the address status@me.inflite.ai, which its emails come from.']);
+  assert.match((await open({ [at('status', 'owners')]: none })).join(), /hasn’t been told who the owner is/); assert.match((await open({ [at('status', 'subs')]: none })).join(), /None of the owner’s browsers/); assert.match((await open({ 'email sending': said('│ home-next.inflite.ai │ enabled │') })).join(), /can’t send email from inflite\.ai/);
+  const taken = await alone('live', { [at('mail', 'addresses')]: json([{ results: [{ n: 1 }] }]) }); assert.deepEqual(of(taken.found, 'release'), ['Someone has the address status@inflite.ai, which its emails come from.']);
   const quiet = await alone('live', { 'd1 execute': odd }); assert.deepEqual([...of(quiet.found, 'release'), ...of(quiet.found, 'open')], [], 'what can’t be asked is never said to be missing'); assert.ok(of(quiet.found, 'unsure').includes('Whether InFlite has one owner.'));
 });
 test('what’s counted for the status page is asked of the real tables, and names nobody', async () => {
@@ -168,5 +184,5 @@ test('what’s counted for the status page is asked of the real tables, and name
   const run: Run = async (s, service, args, o) => { const sql = args.at(-1)!; if (!/count\(\*\) AS n/.test(sql)) return c.run(s, service, args, o); const rows = dbs[service]!.prepare(sql).all(); assert.deepEqual(Object.keys(rows[0]!), ['n']); return json([{ results: rows }]); }, look = async () => (await lookAlone(site, { run, fetch: (async () => saying()) as unknown as typeof fetch }));
   assert.match(of(await look(), 'open').join(), /has no owner/); person(dbs.identity!, 'maya', { role: 'owner' }); person(dbs.identity!, 'tom'); const key = (id: string, account: string, rp: string) => dbs.identity!.prepare("INSERT INTO passkeys (id, account, key, alg, rp, created) VALUES (?, ?, 'k', -7, ?, 1)").run(id, account, rp);
   key('a', 'maya', 'georgefarrowgreen.com'); key('b', 'tom', 'inflite.ai'); assert.match(of(await look(), 'open').join(), /no passkey made for/, 'one from the older address can’t be used there, nor can someone else’s'); key('c', 'maya', 'inflite.ai');
-  dbs.status!.exec("INSERT INTO owners (id, key, alg) VALUES ('c', 'k', -7); INSERT INTO subs (hash, sub, own, made) VALUES ('h', 's', 1, 1)"); assert.deepEqual((await look()).filter((f) => f.kind !== 'done'), []); dbs.mail!.exec("INSERT INTO addresses (address, plain, account, at) VALUES ('status@me.inflite.ai', 'status', 'tom', 1)"); assert.equal(of(await look(), 'release').length, 1);
+  dbs.status!.exec("INSERT INTO owners (id, key, alg) VALUES ('c', 'k', -7); INSERT INTO subs (hash, sub, own, made) VALUES ('h', 's', 1, 1)"); assert.deepEqual((await look()).filter((f) => f.kind !== 'done'), []); dbs.mail!.exec("INSERT INTO addresses (address, plain, account, at) VALUES ('status@inflite.ai', 'status', 'tom', 1)"); assert.equal(of(await look(), 'release').length, 1);
 });

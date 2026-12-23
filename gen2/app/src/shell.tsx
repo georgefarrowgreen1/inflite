@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { computed, effect, signal } from '@preact/signals';
 import { Banner, Button, Empty, Frame, Line, Stack, Text, Title, Waiting, say, useNarrow, whenWide, type SideLink } from '@inflite/ui';
 import { follow, held, home } from './chat/home.ts';
-import { afresh, call, failed, kept, load, me, onLive, online, problems, state, useRoute, waiting, written } from './data.ts';
+import { afresh, call, failed, kept, load, me, onLive, online, problems, refresh, state, useRoute, waiting, written } from './data.ts';
 import { older } from './older.ts';
 import type { OlderSheet } from './parts/older.tsx';
 import type { ReportSheet } from './parts/report.tsx';
 import { useFaces } from './parts/faces.ts';
 import { holding, whenFree } from './parts/hold.ts';
+import { useMayMail } from './parts/may-mail.tsx';
 import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roomy, upPane, type ScreenName, type ScreenProps, type Shown, type Where } from './router.ts';
 
 /* ---- screens, each fetched when it's first wanted ---- */
@@ -116,8 +117,8 @@ async function lookRound(account: string) {
 }
 export const Shell = () => <><Page /><AskOlder /></>;
 function Page() {
-  const w = at.value, times = useRef({ shut: 0, open: false }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, screen = w.pane ?? w.list;
-  const narrow = useNarrow(), { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
+  const w = at.value, times = useRef({ shut: 0, open: false }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, mail = useMayMail(), screen = w.pane ?? w.list, narrow = useNarrow();
+  const { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
   useEffect(() => { if (now === 'in') getReady(); }, [now]);
   arrived.value; const leaving = inside && !!who.leaves; useEffect(() => { if (leaving) void fetchScreen('leaving'); }, [leaving]); useFaces(inside);
   // (what Mail was waiting to send goes wherever InFlite is opened, not only when Mail is)
@@ -129,7 +130,7 @@ function Page() {
   if (leaving && !anyones(w) && here.get('leaving') !== null) return <Show of={LEAVING} />;
   if (w.bare) return <Show of={screen} />;
   const on = (path: string) => w.under === path || w.under.startsWith(`${path}/`) || w.under.startsWith(`${path}?`);
-  const pinned = (who?.pinned.length ? who.pinned : ['weather', 'fitness', 'money', 'mail']).flatMap((id): SideLink[] => APPS[id] ? [{ label: APPS[id], href: `/${id}`, on: on(`/${id}`) }] : []);
+  const pinned = (who?.pinned.length ? who.pinned : ['weather', 'fitness', 'money', 'mail']).flatMap((id): SideLink[] => APPS[id] && (id !== 'mail' || mail) ? [{ label: APPS[id], href: `/${id}`, on: on(`/${id}`) }] : []);
   const spaces = (data?.spaces ?? []).flatMap((s): SideLink[] => s.kind === 'private' ? [] : [{ label: s.name, href: `/space/${s.id}`, on: on(`/space/${s.id}`) }]);
   // (what's shown beside a list goes on as it is when it's opened, but once it's been shut it begins again)
   if (times.open && !w.pane) times.shut++; times.open = !!w.pane;
@@ -144,7 +145,8 @@ function Page() {
 /** Keeps the app itself on this device. A new version is offered, and taken by itself after a while away. */
 export async function offline(): Promise<void> {
   if (!('serviceWorker' in navigator)) return; const sw = navigator.serviceWorker, had = !!sw.controller; let mine = false, hid = 0;
-  sw.addEventListener('message', (e: MessageEvent<{ t?: string; url?: string }>) => { if (e.data?.t === 'go' && e.data.url) go(e.data.url); });
+  // (a notification that's tapped is newer than what this page was last told, however lately that was)
+  sw.addEventListener('message', (e: MessageEvent<{ t?: string; url?: string }>) => { if (e.data?.t === 'go' && e.data.url) { void refresh(() => true); go(e.data.url); } });
   sw.addEventListener('controllerchange', () => { if (had && mine) void written().then(() => location.reload()); });
   try {
     const r = await sw.register('/sw.js', { updateViaCache: 'none' }), take = () => { if (!r.waiting) return; if (holding.peek()) { say(`${holding.peek()} InFlite updates once that’s done.`); return; } mine = true; r.waiting.postMessage({ t: 'now' }); };

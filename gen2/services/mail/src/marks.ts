@@ -2,6 +2,7 @@
 // done there is done here. What's done here wins, and Later, Spam and the Bin stay in InFlite.
 import { Refused, type AnswerOf, type Mark } from '@inflite/contract';
 import { together, type Context, type Handlers } from '@inflite/server';
+import { NOT_OFF, hasMail } from './allowed.ts';
 import { DAY, HOUR, MIN, broke, type Env } from './env.ts';
 
 /** What's just been done to some conversations, as a mailbox would know it. */
@@ -26,8 +27,8 @@ export async function wished(env: Env, account: string): Promise<void> {
 }
 /** Every ten minutes: any still waiting after an hour are asked for again, less and less often if it comes to nothing, and in the end let go. */
 export async function unsaid(env: Env, now: number): Promise<void> {
-  const db = env.DB; await db.prepare('DELETE FROM marks WHERE (tries < 0 AND at < ?1) OR tries >= ?2 OR n < ?3 OR NOT EXISTS (SELECT 1 FROM mailboxes b WHERE b.account = marks.account AND b.id = marks.mailbox AND b.mirror = 1)').bind(now - MIN, TRIES, now - LONG).run();
-  const { results } = await db.prepare(`SELECT DISTINCT k.account, k.mailbox ${waits} AND k.at <= ?1 - (${HOUR} << k.tries) LIMIT 200`).bind(now).all<{ account: string; mailbox: string }>();
+  const db = env.DB; await db.prepare(`DELETE FROM marks WHERE ${NOT_OFF} AND ((tries < 0 AND at < ?1) OR tries >= ?2 OR n < ?3 OR NOT EXISTS (SELECT 1 FROM mailboxes b WHERE b.account = marks.account AND b.id = marks.mailbox AND b.mirror = 1))`).bind(now - MIN, TRIES, now - LONG).run();
+  const { results } = await db.prepare(`SELECT DISTINCT k.account, k.mailbox ${waits} AND k.at <= ?1 - (${HOUR} << k.tries) AND k.${NOT_OFF} LIMIT 200`).bind(now).all<{ account: string; mailbox: string }>();
   for (const k of results) try { await env.FOUND.send({ do: 'mark', ...k }); await db.prepare('UPDATE marks SET at = ?3 WHERE account = ?1 AND mailbox = ?2 AND tries >= 0').bind(k.account, k.mailbox, now).run(); } catch (e) { broke('marks', e); }
 }
 /** The same message, met again in its mailbox by another id: it was moved there, or they were all numbered again. It's known by the new one from now on. */
@@ -42,7 +43,7 @@ export function replaced(db: D1Database, account: string, mailbox: string, addre
   return address ? [`UPDATE messages SET uid = NULL WHERE uid IS NOT NULL AND ${other}`, `DELETE FROM marks WHERE ${other}`].map((sql) => db.prepare(sql).bind(account, mailbox, address)) : [];
 }
 
-const mirrored = async (env: Env, account: string, mailbox: string) => !!await env.DB.prepare('SELECT 1 FROM mailboxes WHERE account = ?1 AND id = ?2 AND mirror = 1').bind(account, mailbox).first();
+const mirrored = async (env: Env, account: string, mailbox: string) => await hasMail(env, account) && !!await env.DB.prepare('SELECT 1 FROM mailboxes WHERE account = ?1 AND id = ?2 AND mirror = 1').bind(account, mailbox).first();
 async function waiting(c: Context<'mail.marks', Env>): Promise<AnswerOf<'mail.marks'>> {
   const { id } = c.params, mirror = await mirrored(c.env, c.mine, id); if (!mirror) return { mirror, marks: [] };
   const { results } = await c.env.DB.prepare('SELECT uid, seen, box, n FROM marks WHERE account = ?1 AND mailbox = ?2 AND tries >= 0 ORDER BY n, uid LIMIT ?3').bind(c.mine, id, c.query.limit).all<{ uid: string; seen: number | null; box: 'inbox' | 'archive' | null; n: number }>();

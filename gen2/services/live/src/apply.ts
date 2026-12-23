@@ -13,7 +13,7 @@ export function sound(f: unknown, reads?: readonly ItemType[]): f is Found {
 }
 export interface Applied { added: number; changed: number; removed: number; /** left out */ hurt: number; touched: Touched[];
   /** kept back, though it's said to have gone: by any one of these calls, or altogether by now for a part that lives here. Null if core wasn't asked. And for a part that lives here, each record that came late, with its item */ held: number | null; late: [ref: string, item: string][] }
-interface Give { connector: string; actor: Actor; items: unknown[]; gone?: string[]; reads?: readonly ItemType[]; /** add links that can be named now to what's as it was; keep back what's too much to believe has gone */ links?: boolean; careful?: boolean; /** it's a part that lives here */ here?: boolean; /** asked before each call; throws to stop */ alive?(): void;
+interface Give { connector: string; actor: Actor; items: unknown[]; gone?: string[]; reads?: readonly ItemType[]; /** add links that can be named now to what's as it was; keep back what's too much to believe has gone */ links?: boolean; careful?: boolean; /** it's a part that lives here */ here?: boolean; /** one reading of a file: everything with this name is one line of history */ batch?: string; /** asked before each call; throws to stop */ alive?(): void;
   /** part of everything this connector has: core removes what isn't here when it's told the last has come */
   whole?: { batch: string; last: boolean; /** something in an earlier part was left out, so nothing may be removed */ hurt: boolean } }
 const theirs = (e: unknown) => e instanceof Refused && ['bad_request', 'cannot', 'broken', 'too_big', 'changed_elsewhere', 'not_found', 'not_allowed'].includes(e.code);
@@ -21,7 +21,7 @@ const theirs = (e: unknown) => e instanceof Refused && ['bad_request', 'cannot',
 export async function apply(env: Env, g: Give): Promise<Applied> {
   const sum: Applied = { added: 0, changed: 0, removed: 0, hurt: 0, touched: [], held: null, late: [] };
   const call = async (items: Found[], gone: string[], last: boolean) => {
-    g.alive?.(); const r = await asking(env.CORE, g.actor, 'item.apply', { body: { connector: g.connector, items: items as unknown as Record<string, unknown>[], gone, whole: !!g.whole, batch: g.whole?.batch, last: g.whole ? last : true, links: !!g.links, careful: !!g.careful } });
+    g.alive?.(); const r = await asking(env.CORE, g.actor, 'item.apply', { body: { connector: g.connector, items: items as unknown as Record<string, unknown>[], gone, whole: !!g.whole, batch: g.whole?.batch ?? g.batch, last: g.whole ? last : true, links: !!g.links, careful: !!g.careful } });
     sum.added += r.body.added; sum.changed += r.body.changed; sum.removed += r.body.removed; sum.touched.push(...r.touched); sum.late.push(...r.body.late ?? []); sum.held = g.here ? r.body.held ?? 0 : Math.max(sum.held ?? 0, r.body.held ?? 0);
   };
   let taken = 0, core = false;

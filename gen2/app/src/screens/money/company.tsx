@@ -56,12 +56,12 @@ function Priced({ m, item, of, all, symbol }: { m: Answer; item?: Cash; of?: Hol
       <Drawn symbol={symbol} quoted={quoted} trades={d?.trades} open={session === 'open' || session === 'delayed'} />
       {!owned && !fixed && <Line>{!item && <Button kind="go" onClick={() => { try { const n = follow({ symbol, name: c?.name ?? symbol, quoted: c?.quoted }); go(pathOf({ item: n, symbol }), { replace: true, still: true }); } catch (e) { say(failed(e).message); } }}>Follow</Button>}{buyable && <Button onClick={() => set({ is: 'own' })}>I own this</Button>}</Line>}
       {(theirs || sold) && <Yours of={of} item={item} all={all} sold={sold} price={price} quoted={quoted} act={!item || fixed ? null : older ? <Button onClick={() => set({ is: 'change' })}>Change</Button> : <><Button kind={sold ? undefined : 'go'} onClick={() => set({ is: 'buy' })}>Add a buy</Button>{!sold && <Button onClick={() => set({ is: 'sell' })}>Add a sale</Button>}</>} />}
-      {older && !fixed && <Text size={2} tone="mut">This is still kept in the InFlite you had before. How many you have and what they cost can be changed here, and the rest of it once your investments have moved.</Text>}
-      {!item && of && <Text size={2} tone="mut">This comes from the InFlite you had before, and is changed there until your investments have moved.</Text>}
+      {older && !fixed && <Text size={2} tone="mut">This is still kept in the older InFlite. How many you have and what they cost can be changed here, and the rest of it once your investments have moved.</Text>}
+      {!item && of && <Text size={2} tone="mut">This comes from the older InFlite, and is changed there until your investments have moved.</Text>}
       {!!d?.trades?.length && <Trades all={d.trades} quoted={boughtIn(d, quoted)} onOpen={fixed || older ? undefined : (id) => set({ is: 'trade', id })} />}
       {c && c.year && c.year.high > c.year.low && <Ranges c={c} />}
       {c?.dividend || (owned && item) ? <Paying c={c} item={owned ? item : undefined} units={of?.units ?? 0} quoted={quoted} /> : null}
-      {item && !sold && (ownAlert(item) || (!older && (!fixed || item.space !== 'me'))) && <div><Label>Alert</Label><Rows><Row wrap title={alertSaid(ownAlert(item), quoted) ?? 'No alert on it'} detail={older ? 'The InFlite you had before tells you of it, and it’s changed there until your investments have moved.' : fixed ? 'Only people who can change this can have an alert on it.' : ownAlert(item) ? 'Only you’re told. Press it to change it.' : 'Be told when it moves a lot in a day, or goes past a price.'} onOpen={fixed || older ? undefined : () => set({ is: 'alert' })} /></Rows></div>}
+      {item && !sold && (ownAlert(item) || (!older && (!fixed || item.space !== 'me'))) && <div><Label>Alert</Label><Rows><Row wrap title={alertSaid(ownAlert(item), quoted) ?? 'No alert on it'} detail={older ? 'The older InFlite tells you of it, and it’s changed there until your investments have moved.' : fixed ? 'Only people who can change this can have an alert on it.' : ownAlert(item) ? 'Only you’re told. Press it to change it.' : 'Be told when it moves a lot in a day, or goes past a price.'} onOpen={fixed || older ? undefined : () => set({ is: 'alert' })} /></Rows></div>}
       <News symbol={symbol} />
       {explained && <Why title={explained[0]}>{explained[1]}</Why>}
       {item && <><Because item={item} /><LookOnly item={item} /><Kept item={item} /></>}
@@ -109,10 +109,10 @@ function Paying({ c, item, units, quoted }: { c?: Told; item?: Cash; units: numb
   const facts: [string, string][] = [...(v ? [['Last one', `${priceSaid(v.each, quoted)} a share, on ${dateName(v.last, today)}`] as [string, string]] : []), ...(next ? [['Next one', `About ${coins(next.amount, 'GBP')}, around ${dateName(next.on, today)}`] as [string, string]] : []), ...(v ? [['Over a year', `${priceSaid(v.year, quoted)} a share${pays && pays.year > 0 && units > 0 ? `, ${coins(pays.year, 'GBP')} for yours` : ''}`] as [string, string]] : []), ...(c?.price && v ? [['Of its price', `${(v.year / c.price * 100).toFixed(1)}% a year`] as [string, string]] : [])];
   return <div><Label end={item && got.length > 0 && <Button kind="plain" href="/money/income">All your dividends</Button>}>Dividends</Label><Stack gap={2}><Facts items={facts} />{(next || v) && <Text size={2} tone="mut">{next ? 'The next one goes by what it paid last year. Nobody has promised it.' : 'That’s what it has paid, and no promise of what it will.'}</Text>}</Stack></div>;
 }
-/** Only where there's any to give: where there isn't, nothing's said of it. */
+/** Only where there's any to give: where there isn't, or it isn't answering, nothing's said of it. Each opens its own page, beside this one. */
 function News({ symbol }: { symbol: string }) {
   const { now, zone } = useNow(), read = useRoute('money.news', { query: { symbol } }, { fresh: 6e5 }), all = read.data?.offered ? read.data.stories : []; if (!all.length) return null; const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
-  return <div><Label>News</Label><Reads all={all.slice(0, 6).map((s) => ({ title: s.title, href: s.url, detail: `${s.by}${s.also.length ? `, and ${count(s.also.length, 'other')}` : ''}. ${ago(s.at, now, zone)}. Opens ${host(s.url)}` }))} /></div>;
+  return <div><Label>News</Label><Reads all={all.slice(0, 6).map((s) => ({ title: s.title, href: s.url, detail: `${s.by}${s.also.length ? `, and ${count(s.also.length, 'other')}` : ''}. ${ago(s.at, now, zone)}. Opens ${host(s.url)}` }))} />{read.data!.credit && <Text size={2} tone="mut">{read.data!.credit}</Text>}</div>;
 }
 
 /* ---- one that was only written down ---- */

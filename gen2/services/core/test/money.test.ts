@@ -204,9 +204,9 @@ test('buys that come to more than can be counted are refused, and what’s there
 test('why this went out before anything wrote them: a shape without the new fields drops them', () => {
   const now = Item.parse({ id: 'itm_1', type: 'money', title: 'x', space: 'me', owner: 'acc_ada', source: 'inflite', version: 1, created: '2026-12-01T09:00:00.000Z', updated: '2026-12-01T09:00:00.000Z', data: { kind: 'holding', amount: 0, currency: 'GBP', trades: T3, unheard: 1 } }) as Cash; assert.deepEqual(now.data, { kind: 'holding', amount: 0, currency: 'GBP', trades: T3 });
 });
-test('what’s still to be built says so, and a holding nobody has a price for is named and not counted', async () => {
+test('the count for a move is of what’s kept in the older one, and nobody’s to ask for but InFlite; and a holding nobody has a price for is named and not counted', async () => {
   const env = envWith(), c = all(env), sys = background(ada, 'system'); await add(env, ada, share({ units: 2 }));
-  const r = await c.call(sys, 'money.tally', { body: { quotes: {}, rates: {} } }); assert.ok(!r.ok && r.error.code === 'cannot', JSON.stringify(r));
+  assert.deepEqual(await c.ok(sys, 'money.tally', { body: { quotes: {}, rates: {} } }), { owned: 0, watching: 0, sold: 0, trades: 0, units: {}, each: {}, cash: { n: 0, pence: 0 }, alerts: 0, isa: null, worth: 0 }, 'what’s InFlite’s own isn’t in it');
   for (const symbol of ['', '../x', 'A B', 'x'.repeat(21), '.L']) assert.equal(routes['money.company'].query.safeParse({ symbol }).success, false, symbol); for (const r of [await c.call(ada, 'money.watch', {}), await c.call(ada, 'money.tally', { body: { quotes: {}, rates: {} } })]) assert.ok(!r.ok && r.error.code === 'not_found');
   const m = await c.ok(ada, 'money.get', {}); assert.deepEqual([m.watching, m.isa, m.plan, m.investments!.stale, m.investments!.left, m.investments!.cost, m.investments!.holdings[0]!.price], [[], null, { goal: null, adding: 0, reinvest: true, growth: null, evening: false }, true, ['Rolls-Royce'], null, null]);
 });
@@ -228,7 +228,7 @@ test('a plan’s step says buys, sales and what’s new in words, and shows no i
 test('what someone’s chosen for looking ahead, and what was set aside for them, is given to them and goes when they do', async () => {
   const env = envWith(), c = all(env), sys = background(ada, 'system'), aside = { itm_x: { trades: { added: T3 } } }; for (const a of ['acc_ada', 'acc_tom']) await env.DB.prepare('INSERT INTO money_plans (account, goal, adding, evening, updated) VALUES (?1, 10000, 5000, 1, 7)').bind(a).run();
   await env.DB.prepare("INSERT INTO homes (account, part, at, back, was) VALUES ('acc_ada', 'gen1-markets', 1, 2, ?1), ('acc_ada', 'gen1-notes', 1, NULL, '{}')").bind(JSON.stringify({ aside })).run();
-  const dump = await c.ok(sys, 'core.export') as { money: unknown }; assert.deepEqual(JSON.parse(JSON.stringify(dump.money)), { plan: { goal: 10000, adding: 5000, reinvest: 1, growth: null, evening: 1, updated: 7 }, aside });
+  const dump = await c.ok(sys, 'core.export') as { money: unknown }; assert.deepEqual(JSON.parse(JSON.stringify(dump.money)), { plan: { goal: 10000, adding: 5000, reinvest: 1, growth: null, evening: 1, amounts: 0, updated: 7 }, aside });
   await c.ok(sys, 'core.remove'); assert.deepEqual((await env.DB.prepare('SELECT account FROM money_plans').all<{ account: string }>()).results.map((r) => r.account), ['acc_tom']);
 });
 test('prices nobody wants any more are let go: what was looked at after a week, what’s held after two months, and the oldest past the most there may be', async () => {

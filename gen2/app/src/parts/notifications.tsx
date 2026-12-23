@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button, Choice, Empty, Field, Label, Line, Row, Rows, Stack, Switch, Text } from '@inflite/ui';
 import type { AnswerOf } from '@inflite/contract';
 import { call, load, me, online, refresh, useRoute, type Read } from '../data.ts';
+import { AmountsRow } from './amounts-row.tsx';
 import { Trouble, useDoing, useLatest } from './doing.tsx';
 import { KINDS, deviceSaid, groupsOf, hoursOf, testSaid, wentSaid, type Missed, type Mutable, type Notices } from './notified.ts';
+import { useMayMail } from './may-mail.tsx';
 import { useNow } from './now.ts';
 import { NeedsConnection, Ready } from './state.tsx';
 import { WeatherRow } from './weather-row.tsx';
@@ -48,9 +50,9 @@ function Devices({ of }: { of: Read<Notices> }) {
 
 /* ---- what may come, and when ---- */
 function Kinds({ guest }: { guest: boolean }) {
-  const kept = (me.value?.off ?? []) as Mutable[], put = useLatest((off: Mutable[]) => changeYou({ off })), off = put.shown ?? kept;
-  return <div><Label>What you’re told about</Label><Stack gap={2}><Rows>{KINDS.filter(({ kind }) => !guest || (kind !== 'mail' && kind !== 'fitness')).flatMap(({ kind, title, detail }) => [
-    <Row key={kind} wrap title={title} detail={detail} end={<Switch label={title} on={!off.includes(kind)} onChange={(on) => put.put(on ? off.filter((k) => k !== kind) : [...off, kind])} />} />, kind === 'weather' && <WeatherRow key="where" />])}</Rows>
+  const mails = useMayMail(), kept = (me.value?.off ?? []) as Mutable[], put = useLatest((off: Mutable[]) => changeYou({ off })), off = put.shown ?? kept;
+  return <div><Label>What you’re told about</Label><Stack gap={2}><Rows>{KINDS.filter(({ kind }) => kind === 'mail' ? mails : !guest || kind !== 'fitness').flatMap(({ kind, title, detail }) => [
+    <Row key={kind} wrap title={title} detail={detail} end={<Switch label={title} on={!off.includes(kind)} onChange={(on) => put.put(on ? off.filter((k) => k !== kind) : [...off, kind])} />} />, kind === 'weather' && <WeatherRow key="where" />, kind === 'money' && <AmountsRow key="amounts" />])}</Rows>
     <Text size={2} tone="mut">Reminders you set, your morning summary and anything about your account’s safety always come.</Text><Trouble of={put.error} /></Stack></div>;
 }
 function Quiet() {

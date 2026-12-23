@@ -4,10 +4,12 @@ import type { AnswerOf, Brief, Item, ItemOf, NewItem } from '@inflite/contract';
 import type { Entry, Moment, Space } from '../../parts/kinds.ts';
 import { detailOf, hrefOf } from '../../parts/kinds.ts';
 import { HOUR, addDays, dayAt, dayShort, daysFrom, instantOn, timeAt, weekday } from '../../parts/words.ts';
+import type { Back, Gone } from '../../parts/bin.ts';
+import type { Bin, Wanted } from './bin.ts';
 import { keywords, type Sport } from './read.ts';
 import { addMonths, type Clock, type Repeat } from './when.ts';
 
-export type DayView = AnswerOf<'day.get'>['days'][number]; export type Listed = AnswerOf<'people.list'>['people'][number]; export type Forecast = AnswerOf<'weather.get'>; export type Money = Pick<AnswerOf<'money.get'>, 'due' | 'subscriptions' | 'accounts' | 'investments'>; export type Week = Pick<AnswerOf<'fitness.week'>, 'days'>; export type Plan = AnswerOf<'plans.list'>['plans'][number]; /** A step as it's sent: what it makes needn't say everything an item has. */ export type Step = Omit<Plan['steps'][number], 'item'> & { item?: NewItem }; export type Letter = AnswerOf<'mail.list'>['threads'][number];
+export type DayView = AnswerOf<'day.get'>['days'][number]; export type Listed = AnswerOf<'people.list'>['people'][number]; export type Forecast = AnswerOf<'weather.get'>; export type Money = Pick<AnswerOf<'money.get'>, 'due' | 'subscriptions' | 'accounts' | 'investments' | 'kept' | 'watching' | 'isa'>; export type Income = AnswerOf<'money.income'>; export type Week = Pick<AnswerOf<'fitness.week'>, 'days'>; export type Plan = AnswerOf<'plans.list'>['plans'][number]; /** A step as it's sent: what it makes needn't say everything an item has. Putting something back is Ask's own: this device does that, as mail is in the Bin too and InFlite's plans have no such step. */ export type Step = Omit<Plan['steps'][number], 'item' | 'do'> & { do: Plan['steps'][number]['do'] | 'restore'; item?: NewItem; /** what's put back, and once it has been, where it is */ gone?: Gone; back?: Back; /** the space that's shared in */ space?: string }; export type Letter = AnswerOf<'mail.list'>['threads'][number];
 export type { Entry, Moment, Space };
 export interface Spot { label: string; lat: number; lon: number; place?: string }
 export interface Records {
@@ -15,7 +17,8 @@ export interface Records {
   /** Every item this device has. */ things(): Promise<Item[]>;
   /** Whole days, both ends included. */ days(from: string, to: string): Promise<DayView[]>;
   people(): Promise<Listed[]>; spaces(): Promise<Space[]>; search(q: string): Promise<(Brief & { snippet?: string })[]>;
-  money(): Promise<Money>; week(from: string): Promise<Week>; weather(at: Spot): Promise<Forecast>; places(q: string): Promise<Spot[]>; mail(q: { person?: string; q?: string }): Promise<Letter[]>; /** the newest from people, how many of theirs are unread, and how many updates */ unread(): Promise<{ threads: Letter[]; people: number; updates: number }>; plans(): Promise<Plan[]>;
+  money(): Promise<Money>; /** what investments have paid and may: everything, or what's in the tax year that starts in `year` */ income(year?: number): Promise<Income>; week(from: string): Promise<Week>; weather(at: Spot): Promise<Forecast>; places(q: string): Promise<Spot[]>; mail(q: { person?: string; q?: string }): Promise<Letter[]>; /** the newest from people, how many of theirs are unread, and how many updates */ unread(): Promise<{ threads: Letter[]; people: number; updates: number }>; plans(): Promise<Plan[]>;
+  /** What's been removed and can be put back, mail with the rest, the latest to go first. */ bin(q: Wanted): Promise<Bin>;
 }
 /** A line saying what an answer used, and where to look at it. */
 export interface Used { id: string; title: string; detail?: string; href: string }
@@ -37,8 +40,11 @@ export const SPORTS: Record<Sport, RegExp> = { ride: /^(?:rides?|cycles?|cycling
 /** What a word for a kind of thing means: "my ride" is any ride, whatever it's called. */
 export function kindAsked(q: string): ((i: { type: Item['type']; data?: unknown }) => boolean) | null {
   const t = flat(q), sport = (Object.keys(SPORTS) as Sport[]).find((s) => SPORTS[s].test(t)); if (sport) return (i) => i.type === 'activity' && (sport === 'other' || !i.data || (i.data as { sport?: string }).sport === sport);
-  const type = ({ event: 'event', appointment: 'event', meeting: 'event', trip: 'trip', holiday: 'trip', todo: 'task', 'to do': 'task', task: 'task', reminder: 'task', bill: 'money', session: 'activity' } as Record<string, Item['type']>)[t.replace(/s$/, '')]; return type ? (i) => i.type === type : null;
+  const type = ({ event: 'event', appointment: 'event', meeting: 'event', trip: 'trip', holiday: 'trip', todo: 'task', 'to do': 'task', task: 'task', reminder: 'task', bill: 'money', session: 'activity' } as Record<string, Item['type']>)[t.replace(/s$/, '')]; return type ? (i) => i.type === type && (t.replace(/s$/, '') !== 'bill' || owes(i)) : null;
 }
+
+/** What can be paid, moved and ticked off: not what someone owns, follows or has put by, though it's in Money too. */
+export const owes = (i: { type: Item['type']; data?: unknown }) => i.type !== 'money' || !['holding', 'watch', 'isa', 'account'].includes((i.data as { kind?: string } | undefined)?.kind ?? '');
 
 /* ---- people ---- */
 /** Everyone a name could be: a whole name first, then a first name or the start of one. */

@@ -5,6 +5,7 @@ import { newId } from '@inflite/server';
 import { apply } from './apply.ts';
 import { cross } from './cross.ts';
 import * as hooks from './hooks.ts';
+import { stillTheirs } from './may-mail.ts';
 import { arrive } from './notices.ts';
 import { letGo } from './running.ts';
 import { stop } from './stop.ts';
@@ -13,8 +14,8 @@ import { actorOf, backoff, broke, inside, type Deps, type Env, type Job } from '
 
 const TRIES = 8;
 interface Letter { id?: string; body: Job; attempts: number; ack(): void; retry(o?: { delaySeconds?: number }): void }
-async function found(env: Env, d: Deps, j: FoundJob) {
-  const actor = await actorOf(env, j.account, 'connector'); if (!actor) return;
+async function found(env: Env, d: Deps, all: FoundJob) {
+  const actor = await actorOf(env, all.account, 'connector'); if (!actor) return; const j = await stillTheirs(env, all);
   const r = await apply(env, { connector: 'mail', actor, items: j.items, gone: j.gone });
   await tellAll(env, [...r.touched, ...j.touched ?? []], j.tell ?? [], { now: d.now(), received: j.received?.length ? { [j.account]: j.received } : undefined });
   if (r.added + r.changed) await inside(env, j.account, 'nudge', 'rules');

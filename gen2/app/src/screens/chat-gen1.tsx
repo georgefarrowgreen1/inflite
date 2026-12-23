@@ -4,12 +4,13 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact
 import { Avatar, Banner, Button, ChatFile, ChatHead, ChatMarkButton, ChatMsg, ChatPane, ChatPhoto, ChatReply, ChatThread, ChatVoice, DayMark, Empty, Field, FileButton, Hidden, Line, Linkify, Menu, RoundButton, Row, Rows, Say, Sheet, Source, Stack, Text, Thread, Waiting, say } from '@inflite/ui';
 import { caughtUp, ask, block, friends, groups, keywarn, live, mine, outgoing, pictureOf, rows, sendMedia, sendText, shrunk, standing, useChat, useMedia, newestIn } from '../chat-gen1.ts';
 import { hold } from '../chat/home.ts';
-import { failed, online, useRoute, writing } from '../data.ts';
+import { failed, me as here, online, useRoute, writing } from '../data.ts';
 import { AddToGroup, ChatsAway } from '../parts/chats.tsx';
+import { faceOf } from '../parts/faces.ts';
 import { useNow } from '../parts/now.ts';
 import { useInHand } from '../parts/in-hand.ts';
 import { canRecord, useRecorder } from '../parts/record.ts';
-import { REACTIONS, aboutNow, byDay, canTakeBack, chatHref, digitsIn, footOf, markOf, membersSaid, quoteOf, saidIn, type Friend, type Group, type Msg } from '../parts/talk.ts';
+import { REACTIONS, aboutNow, byDay, canTakeBack, chatHref, digitsIn, footOf, markOf, membersSaid, quoteOf, saidIn, type Friend, type Group, type Listed, type Msg } from '../parts/talk.ts';
 import { ago, count, sizeName } from '../parts/words.ts';
 import { OnlyShown, go, type ScreenProps } from '../router.ts';
 
@@ -24,7 +25,7 @@ function Shown({ params }: ScreenProps) {
   const id = params.id!, clock = useNow(), up = live.value, row = rows.value?.find((r) => r.id === id), group = groups.value.find((g) => g.id === id), friend = friends.value.find((f) => f.id === id), { data } = useRoute('people.list', {}, { fresh: 60e3 }), person = data?.people.find((p) => p.gen1 === id), [said, set] = useState('');
   useEffect(() => { let on = true; set(''); if (up && row?.unread) void newestIn(id, row.at).then((x) => { if (on) set(x); }); return () => { on = false; }; }, [id, up, row?.at, row?.unread]);
   if (!row) return <Waiting lines={2} label="Opening your chat" />; const name = person?.name ?? row.name, words = said || row.line || (row.flying ? 'A pigeon is on its way' : row.at ? 'A sealed message' : 'Nothing’s been said yet');
-  return <ChatPane head={<ChatHead id={person?.id ?? id} name={name} src={pictureOf(row.avatar)} group={row.kind === 'group'} detail={<><Source sealed>Sealed</Source><span>{group ? membersSaid(group, mine.value?.id) : friend ? aboutNow(friend, clock) : ''}</span></>} />} bar={<Line><Button href={chatHref(id, row.kind === 'group')} glyph="chat">{row.unread ? 'Read and answer' : 'Open the chat'}</Button></Line>}>
+  return <ChatPane head={<ChatHead id={person?.id ?? id} name={name} src={faceOf(person?.account) ?? pictureOf(row.avatar)} group={row.kind === 'group'} detail={<><Source sealed>Sealed</Source><span>{group ? membersSaid(group, mine.value?.id) : friend ? aboutNow(friend, clock) : ''}</span></>} />} bar={<Line><Button href={chatHref(id, row.kind === 'group')} glyph="chat">{row.unread ? 'Read and answer' : 'Open the chat'}</Button></Line>}>
     <Thread label={`The last message with ${name}`}>{row.at > 0 && <DayMark>{ago(row.at, clock.now, clock.zone)}</DayMark>}<ChatMsg from={row.unread ? name : 'Last said'} quiet={!said && !row.line} foot={row.unread > 1 ? `The newest of ${row.unread}` : row.unread ? 'New' : undefined}>{words}</ChatMsg></Thread></ChatPane>;
 }
 function Open({ params }: ScreenProps) {
@@ -42,7 +43,7 @@ function Open({ params }: ScreenProps) {
 
   const nameOf = (m: Msg) => m.from === 'me' ? 'You' : isGroup ? group?.members.find((x) => x.id === m.from)?.name ?? 'Someone who’s left' : name, changed = isGroup ? (group?.members ?? []).filter((x) => x.id !== me && keywarn.value.friends.includes(x.id)) : friend?.keyChanged ? [{ id, name }] : [];
   const look = typing ? `${first} is typing` : isGroup ? group ? membersSaid(group, me) : '' : friend ? aboutNow(friend, clock) : '';
-  const head = <ChatHead id={isGroup ? id : person?.id ?? id} name={name} src={pictureOf(friend?.avatar)} group={isGroup} href={person && `/people/${encodeURIComponent(person.id)}`} detail={<><Source sealed>Sealed</Source>{look && <span>{look}</span>}</>}
+  const head = <ChatHead id={isGroup ? id : person?.id ?? id} name={name} src={faceOf(person?.account) ?? pictureOf(friend?.avatar)} group={isGroup} href={person && `/people/${encodeURIComponent(person.id)}`} detail={<><Source sealed>Sealed</Source>{look && <span>{look}</span>}</>}
     end={up && <Menu label="More about this chat" items={isGroup ? [{ label: 'People in it', glyph: 'people', onPick: () => set('people') }, { label: 'Add people', glyph: 'plus', onPick: () => set('add') }, { label: 'Change its name', glyph: 'edit', onPick: () => set('name') }, { label: group?.muted ? 'Tell me about new messages' : 'Stop telling me about it', glyph: 'bell', onPick: () => { void told(ask('meta', 'group-mute', { id, muted: !group?.muted }), group?.muted ? 'You’ll be told about new messages' : `You won’t be told about ${name}`); } }, { label: 'Leave it', glyph: 'close', onPick: () => set('leave') }]
       : [...(person ? [{ label: `${first}’s page`, glyph: 'people' as const, href: `/people/${encodeURIComponent(person.id)}` }] : []), { label: 'Check it’s them', glyph: 'key', onPick: () => set('safety') }, { label: 'End this chat', glyph: 'close', onPick: () => set('remove') }, { label: `Block ${first}`, glyph: 'lock', onPick: () => set('block') }]} />} />;
   const answered = (r: Msg) => { setReply(r); setOpen(''); document.querySelector<HTMLElement>('#pane textarea')?.focus(); };
@@ -62,7 +63,7 @@ function Open({ params }: ScreenProps) {
       {msgs.length === 0 && <Empty title="Nothing’s been said yet">{`What you write is sealed on this device. Only ${isGroup ? 'the people in this group' : `you and ${first}`} can read it.`}</Empty>}
       <ChatThread label={`Messages with ${name}`} last={last?.id ?? ''} mine={last?.from === 'me'}>{byDay(msgs, clock.zone).flatMap((d) => [<DayMark key={d.day}>{markOf(d.day, clock)}</DayMark>, ...d.msgs.map(line)])}</ChatThread><Hidden live>{typing ? `${first} is typing` : ''}</Hidden></>}</ChatPane>
     {doing === 'safety' && <Safety who={changed[0] ?? { id, name }} friend={isGroup ? undefined : friend} onClose={() => set(null)} />}
-    {doing === 'people' && group && <People group={group} me={me} people={data?.people ?? []} onClose={() => set(null)} />}{doing === 'add' && group && <AddToGroup id={id} had={group.members.map((m) => m.id)} onClose={() => set(null)} />}
+    {doing === 'people' && group && <People group={group} me={me} account={here.value?.account} people={data?.people ?? []} onClose={() => set(null)} />}{doing === 'add' && group && <AddToGroup id={id} had={group.members.map((m) => m.id)} onClose={() => set(null)} />}
     {doing === 'name' && <Rename id={id} name={name} onClose={() => set(null)} />}
     {doing === 'leave' && <Sure title={`Leave ${name}?`} go="Leave" onClose={() => set(null)} onGo={() => ask('meta', 'group-leave', { id })} said={`You’ve left ${name}`}>You won’t get what’s said after this, and what’s been said goes from here. Someone in it can add you again.</Sure>}
     {doing === 'remove' && <Sure title={`End your chat with ${first}?`} go="End it" onClose={() => set(null)} onGo={() => ask('meta', 'friends', { method: 'DELETE', id })} said={`You and ${first} can’t chat now`}>{`${first} isn’t told. To chat again, one of you has to ask and the other say yes.`}</Sure>}
@@ -131,8 +132,8 @@ function Rename({ id, name, onClose }: { id: string; name: string; onClose: () =
   const [v, set] = useState(name), [error, no] = useState(''), save = async () => { if (!v.trim()) return no('Give it a name.'); try { await ask('meta', 'group-name', { id, name: v.trim() }); await caughtUp(); onClose(); say(`It’s called ${v.trim()} now, for everyone in it`); } catch (e) { no(failed(e).message); } };
   return <Sheet title="Change its name" onClose={onClose} footer={<Button kind="go" onClick={() => { void save(); }}>Save</Button>}><Field label="What’s it called?" value={v} onInput={set} maxLength={40} error={error || undefined} onEnter={() => { void save(); }} /></Sheet>;
 }
-function People({ group, me, people, onClose }: { group: Group; me?: string; people: { id: string; name: string; gen1?: string }[]; onClose: () => void }) {
-  return <Sheet title={group.name} onClose={onClose}><Rows>{group.members.map((m) => { const p = people.find((x) => x.gen1 === m.id); return <Row key={m.id} lead={<Avatar id={p?.id ?? m.id} name={m.name} src={pictureOf(friends.value.find((f) => f.id === m.id)?.avatar)} />} title={m.id === me ? 'You' : m.name} href={p ? `/people/${encodeURIComponent(p.id)}` : undefined} />; })}</Rows></Sheet>;
+function People({ group, me, account, people, onClose }: { group: Group; /** who they are in Chat */ me?: string; /** and here */ account?: string; people: Listed[]; onClose: () => void }) {
+  return <Sheet title={group.name} onClose={onClose}><Rows>{group.members.map((m) => { const own = m.id === me, p = people.find((x) => x.gen1 === m.id); return <Row key={m.id} lead={<Avatar id={p?.id ?? m.id} name={m.name} hue={own ? 'navy' : undefined} src={faceOf(own ? account : p?.account) ?? pictureOf(friends.value.find((f) => f.id === m.id)?.avatar)} />} title={own ? 'You' : m.name} href={p ? `/people/${encodeURIComponent(p.id)}` : undefined} />; })}</Rows></Sheet>;
 }
 /** The number both of them see, if nobody's in between. */
 function Safety({ who, friend, onClose }: { who: { id: string; name: string }; friend?: Friend; onClose: () => void }) {

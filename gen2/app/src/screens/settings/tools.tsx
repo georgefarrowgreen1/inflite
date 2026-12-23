@@ -6,6 +6,7 @@ import { call, confirmThen, me, refresh, scopeWords, useRoute } from '../../data
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { Ender } from '../../parts/ender.tsx';
 import { usedSaid, type Way } from '../../parts/getting-in.ts';
+import { useMayMail } from '../../parts/may-mail.tsx';
 import { useNow } from '../../parts/now.ts';
 import { TickRow } from '../../parts/pick.tsx';
 import { LiveOnly } from '../../parts/not-kept.tsx';
@@ -31,19 +32,19 @@ export function Tools() {
 const hostOf = (u: string) => { try { return new URL(u).hostname; } catch { return u; } };
 const DAYS = [['7', 'A week'], ['30', 'A month'], ['90', 'Three months'], ['365', 'A year']] as const;
 function MakeToken({ onClose }: { onClose: () => void }) {
-  const [name, set] = useState(''), [may, allow] = useState<Scope[]>(['day:read']), [days, last] = useState<string>('90'), [token, show] = useState(''), doing = useDoing(), { today } = useNow(), bad = doing.error;
+  const mail = useMayMail(), [name, set] = useState(''), [may, allow] = useState<Scope[]>(['day:read']), [days, last] = useState<string>('90'), [token, show] = useState(''), doing = useDoing(), { today } = useNow(), bad = doing.error;
   const make = async () => { const r = await doing.run(() => confirmThen(() => call('token.make', { body: { name: name.trim(), scopes: may, days: Number(days) } }))); if (r.ok) { show(r.got.token); void again(); } };
   if (token) return <Sheet title="Copy your token" onClose={onClose} footer={<Button kind="go" onClick={onClose}>I’ve copied it</Button>}><Text>It’s only shown now. Anyone who has it can do what you’ve allowed, so keep it as you would a password.</Text><CopyBox label={name.trim()} value={token} />{may.includes('day:read') && <CopyBox label="To see today with it" value={`curl -H "Authorization: Bearer ${token}" "${location.origin}/v2/day?from=${today}"`} />}</Sheet>;
   return <Sheet title="Make a token" onClose={onClose} footer={<Button kind="go" disabled={!name.trim() || !may.length || !!doing.busy} onClick={() => { void make(); }}>{doing.busy ? 'Making it' : 'Make it'}</Button>}>
     <Field label="What’s it for?" value={name} onInput={set} maxLength={80} autoFocus placeholder="Kitchen display" error={bad?.field === 'name' ? bad.message : undefined} />
-    <div><Label>It may</Label><Rows>{(Object.keys(scopeWords) as Scope[]).map((s) => <TickRow key={s} label={scopeWords[s]} on={may.includes(s)} onChange={(on) => allow(on ? [...may, s] : may.filter((x) => x !== s))} />)}</Rows></div>{!may.length && <Text size={2} tone="mut">Choose at least one.</Text>}
+    <div><Label>It may</Label><Rows>{(Object.keys(scopeWords) as Scope[]).filter((s) => mail || !s.startsWith('mail:')).map((s) => <TickRow key={s} label={scopeWords[s]} on={may.includes(s)} onChange={(on) => allow(on ? [...may, s] : may.filter((x) => x !== s))} />)}</Rows></div>{!may.length && <Text size={2} tone="mut">Choose at least one.</Text>}
     <Select label="It lasts" value={days} onChange={last} options={DAYS.map(([value, label]) => ({ value, label }))} /><Trouble of={bad} but={['name']} /></Sheet>;
 }
 function MakeHook({ onClose }: { onClose: () => void }) {
-  const [url, set] = useState(''), [on, choose] = useState<Event[]>(['item.made', 'item.changed', 'item.removed']), [secret, show] = useState(''), doing = useDoing(), bad = doing.error, whole = /^https:\/\/[^\s/]+\.[^\s]+$/i.test(url.trim());
+  const mail = useMayMail(), [url, set] = useState(''), [on, choose] = useState<Event[]>(['item.made', 'item.changed', 'item.removed']), [secret, show] = useState(''), doing = useDoing(), bad = doing.error, whole = /^https:\/\/[^\s/]+\.[^\s]+$/i.test(url.trim());
   const make = async () => { const r = await doing.run(() => confirmThen(() => call('hooks.make', { body: { url: url.trim(), events: on } }))); if (r.ok) { show(r.got.secret); void again(); } };
   if (secret) return <Sheet title="Copy its secret" onClose={onClose} footer={<Button kind="go" onClick={onClose}>I’ve copied it</Button>}><Text>{`${hostOf(url)} will be told from now on. Each message is signed with this, as Standard Webhooks does it, so that you can check it’s from InFlite. It’s only shown now.`}</Text><CopyBox label="Signing secret" value={secret} /></Sheet>;
   return <Sheet title="Add a webhook" onClose={onClose} footer={<Button kind="go" disabled={!whole || !on.length || !!doing.busy} onClick={() => { void make(); }}>{doing.busy ? 'Adding it' : 'Add it'}</Button>}>
     <Field label="Its address" type="url" value={url} onInput={set} autoFocus placeholder="https://" hint="It has to begin with https and be on the internet." error={bad?.field === 'url' ? bad.message : undefined} autoComplete="off" />
-    <div><Label>Tell it when</Label><Rows>{(Object.keys(EVENTS) as Event[]).map((e) => <TickRow key={e} label={EVENTS[e]} on={on.includes(e)} onChange={(v) => choose(v ? [...on, e] : on.filter((x) => x !== e))} />)}</Rows></div><Trouble of={bad} but={['url']} /></Sheet>;
+    <div><Label>Tell it when</Label><Rows>{(Object.keys(EVENTS) as Event[]).filter((e) => mail || e !== 'mail.received').map((e) => <TickRow key={e} label={EVENTS[e]} on={on.includes(e)} onChange={(v) => choose(v ? [...on, e] : on.filter((x) => x !== e))} />)}</Rows></div><Trouble of={bad} but={['url']} /></Sheet>;
 }

@@ -4,14 +4,16 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Banner, Bar, Button, Empty, Facts, Field, Hidden, Label, RoundButton, RowEnd, Rows, Sheet, Shelf, Stack, Text, Thing, Title, Waiting, say, useNarrow, type MenuItem } from '@inflite/ui';
 import type { Service } from '@inflite/contract';
-import { CallFailed, call, failed, items, me, online, refresh, useRoute, type Read } from '../../data.ts';
-import { SORTS, backSaid, calledIn, detailIn, emptySaid, goesOn, inOrder, inTurn, itsKind, keyOf, leftSaid, looksFor, manyBackSaid, nameIn, sortOf, together, type Back, type Gone, type Sort } from '../../parts/bin.ts';
+import { CallFailed, call, failed, items, online, refresh, useRoute, type Read } from '../../data.ts';
+import { SORTS, backSaid, calledIn, detailIn, emptySaid, goesOn, inOrder, itsKind, keyOf, leftSaid, looksFor, manyBackSaid, nameIn, sortOf, together, type Gone, type Sort } from '../../parts/bin.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { glyphOf, hrefOf, kindName } from '../../parts/kinds.ts';
 import { plain } from '../../parts/mail.ts';
+import { useMayMail } from '../../parts/may-mail.tsx';
 import { Me } from '../../parts/me.tsx';
 import { useNow } from '../../parts/now.ts';
 import { useSettled } from '../../parts/pick.tsx';
+import { each, putBack } from '../../parts/put-back.ts';
 import { Failed, MissingSources, More, NeedsConnection, NoMatch, Older } from '../../parts/state.tsx';
 import { useSpaces } from '../../parts/where.tsx';
 import { cap, count, dayAt, dayShort, timeAt } from '../../parts/words.ts';
@@ -31,28 +33,14 @@ function Page({ of, ask, cursor, left, n, onPage }: { of: From; ask: Asked; curs
 /** (what's held over from the question before is no answer to this one, once this one couldn't be answered) */
 const its = <T,>(r: Read<T>): Read<T> => r.error && !r.at ? { ...r, data: undefined, waiting: false } : r;
 const areas = (...of: Service[]) => { if (of.includes('core')) void items.fetch(); return refresh((_, s) => of.includes(s)); };
-/** Each of them, four at a time, waiting its turn when there are more than may be asked for at once. */
-async function each<T>(all: Gone[], go: (g: Gone) => Promise<T>): Promise<{ g: Gone; got?: T; error?: CallFailed }[]> {
-  const out: { g: Gone; got?: T; error?: CallFailed }[] = []; let next = 0;
-  const one = async () => { while (next < all.length) { const g = all[next++]!; for (let tries = 0; ; tries++) try { out.push({ g, got: await go(g) }); break; } catch (e) { const f = failed(e); if (f.code === 'slow_down' && tries < 3) { await new Promise((r) => setTimeout(r, (f.retry ?? 5) * 1000)); continue; } out.push({ g, error: f }); break; } } };
-  await Promise.all(Array.from({ length: Math.min(4, all.length) }, one)); return out;
-}
-/** Put back, or already back: by another device, or by somebody else a moment ago. */
-async function putBack(g: Gone): Promise<Back> {
-  try {
-    if (g.of === 'letter') { const { box } = await call('mail.change', { params: { id: g.row.id }, body: { box: 'back' } }); return { box }; }
-    // (a removal made here that core hasn't had yet is taken back here, connection or not)
-    return await items.unremove(g.row.id) ? { count: g.row.inside + 1, folder: true } : await call('bin.restore', { params: { id: g.row.id } });
-  } catch (e) { const f = failed(e); if (f.code === 'already_done') return {}; throw f.code === 'offline' && !online.peek() ? new CallFailed('offline', 'Putting it back needs a connection.') : f; }
-}
 const forGood = async (g: Gone): Promise<void> => { try { await (g.of === 'letter' ? call('mail.erase', { params: { id: g.row.id } }) : call('bin.remove', { params: { id: g.row.id } })); } catch (e) { if (failed(e).code !== 'not_found') throw e; } };
 const opensAt = (g: Gone) => g.of === 'letter' ? `/mail/${encodeURIComponent(g.row.id)}` : hrefOf(g.row);
 
 export default function TheBin({ query, pane }: ScreenProps) {
-  const guest = me.value?.role === 'guest', asks = sortOf(query.kind), sort = guest && asks === 'mail' ? undefined : asks, [q, setQ] = useState(''), words = useSettled(q.trim().slice(0, 100)), finds = online.value ? words : '', narrow = useNarrow(), { nameOf } = useSpaces(), { zone, now } = useNow(), around = { zone, now, placeOf: nameOf }; useTitle('Bin');
+  const mails = useMayMail(), asks = sortOf(query.kind), sort = !mails && asks === 'mail' ? undefined : asks, [q, setQ] = useState(''), words = useSettled(q.trim().slice(0, 100)), finds = online.value ? words : '', narrow = useNarrow(), { nameOf } = useSpaces(), { zone, now } = useNow(), around = { zone, now, placeOf: nameOf }; useTitle('Bin');
   const ask: Asked = { ...(sort && sort !== 'mail' ? { kind: sort } : {}), ...(finds ? { q: finds } : {}) }, key = `${sort ?? ''} ${finds}`, o = { hold: true, keep: !finds }, base = useRoute('bin.list', { query: {} });
   // (with no connection, a sort that was never opened here, or not lately, is in the whole of it, which may have been)
-  const own = its(useRoute('bin.list', sort === 'mail' ? null : { query: ask }, o)), whole = base.data, a = !online.value && ask.kind && whole && base.at > own.at ? { ...base, data: { ...whole, items: whole.items.filter((row) => itsKind({ of: 'thing', row }) === ask.kind) } } : own, b = its(useRoute('mail.list', guest || (sort && sort !== 'mail') ? null : { query: { box: 'bin', ...(finds ? { q: finds } : {}) } }, o)), asked: { of: From; r: Read<unknown> }[] = [...(sort === 'mail' ? [] : [{ of: 'thing' as const, r: a }]), ...(guest || (sort && sort !== 'mail') ? [] : [{ of: 'letter' as const, r: b }])];
+  const own = its(useRoute('bin.list', sort === 'mail' ? null : { query: ask }, o)), whole = base.data, a = !online.value && ask.kind && whole && base.at > own.at ? { ...base, data: { ...whole, items: whole.items.filter((row) => itsKind({ of: 'thing', row }) === ask.kind) } } : own, b = its(useRoute('mail.list', !mails || (sort && sort !== 'mail') ? null : { query: { box: 'bin', ...(finds ? { q: finds } : {}) } }, o)), asked: { of: From; r: Read<unknown> }[] = [...(sort === 'mail' ? [] : [{ of: 'thing' as const, r: a }]), ...(!mails || (sort && sort !== 'mail') ? [] : [{ of: 'letter' as const, r: b }])];
   const [pages, setPages] = useState({ thing: 0, letter: 0 }), [got, setGot] = useState<Record<string, Got>>({}), [done, setDone] = useState<ReadonlySet<string>>(new Set()), [chosen, choose] = useState<ReadonlySet<string> | null>(null), [sheet, set] = useState<{ is: 'one' | 'sure'; of: Gone[] } | 'empty' | null>(null), [late, setLate] = useState(false), box = useRef<HTMLDivElement>(null);
   useEffect(() => { setPages({ thing: 0, letter: 0 }); setGot({}); setLate(false); const t = setTimeout(() => setLate(true), 2500); return () => clearTimeout(t); }, [key]); useEffect(() => { choose(null); }, [sort]);
   const onPage = (of: From, n: number, x: Got | null) => setGot((was) => { const { [`${of} ${n}`]: _, ...rest } = was; return x ? { ...rest, [`${of} ${n}`]: x } : rest; });
@@ -70,17 +58,17 @@ export default function TheBin({ query, pane }: ScreenProps) {
     setTimeout(() => { if (document.activeElement && document.activeElement !== document.body) return; const all = box.current?.querySelectorAll<HTMLElement>('.i-li .i-open'); (all?.[Math.min(Math.max(i, 0), all.length - 1)] ?? document.querySelector<HTMLElement>('#main'))?.focus(); }, 80);
   }
   async function back(of: Gone[]) {
-    const all: Awaited<ReturnType<typeof each<Back>>> = []; for (const some of inTurn(of)) all.push(...await each(some, putBack)); const ok = all.filter((x) => !x.error); if (!ok.length && of.length === 1) throw all[0]!.error; if (ok.length) left(ok.map((x) => x.g));
+    const all = await putBack(of), ok = all.filter((x) => !x.error); if (!ok.length && of.length === 1) throw all[0]!.error; if (ok.length) left(ok.map((x) => x.g));
     if (of.length === 1) { const { g, got } = all[0]!; say(backSaid(g, got!, around), () => go(opensAt(g)), 'Open it'); } else say(manyBackSaid(ok.length, ok.filter((x) => (x.got as { folder?: boolean }).folder === false).map((x) => x.g), all.length - ok.length, all.find((x) => x.error)?.error?.message));
   }
   async function erase(of: Gone[]) {
     const all = await each(of, forGood), ok = all.filter((x) => !x.error); if (!ok.length) throw all[0]!.error; left(ok.map((x) => x.g)); say(of.length === 1 ? `${calledIn(of[0]!)} is gone for good.` : `${count(ok.length, 'thing')} ${ok.length === 1 ? 'is' : 'are'} gone for good.${ok.length < all.length ? ` ${all.length - ok.length} couldn’t be removed. ${all.find((x) => x.error)!.error!.message}` : ''}`);
   }
-  const kinds = base.data?.kinds ?? [], parts = (Object.keys(SORTS) as Sort[]).filter((k) => k === 'file' || k === sort || (k === 'mail' ? !guest : kinds.some((x) => x.kind === k && x.count > 0)));
+  const kinds = base.data?.kinds ?? [], parts = (Object.keys(SORTS) as Sort[]).filter((k) => k === 'file' || k === sort || (k === 'mail' ? mails : kinds.some((x) => x.kind === k && x.count > 0)));
   const sections: MenuItem[] = [{ label: 'Everything', href: '/bin', on: !sort }, ...parts.map((k): MenuItem => ({ label: SORTS[k], href: `/bin?kind=${k}`, on: k === sort })), ...(rows.length && !chosen ? [{ label: 'Choose several', glyph: 'check' as const, onPick: () => choose(new Set()) }] : []), ...(any ? [{ label: 'Empty the Bin', glyph: 'bin' as const, onPick: () => set('empty') }] : [])];
   // (with nothing in it there's nothing to look for, or among)
   const bare = !sort && !q && !rows.length && !more.length && !wait.length && !lost.length;
-  const name = (of: From) => of === 'letter' ? 'The mail that’s in the Bin' : guest ? 'What’s in the Bin' : 'What’s in the Bin besides mail';
+  const name = (of: From) => of === 'letter' ? 'The mail that’s in the Bin' : mails ? 'What’s in the Bin besides mail' : 'What’s in the Bin';
   return <Stack gap={3}>{!pane && <Title title="Bin" detail={bare || (narrow && sort) ? undefined : 'Things go for good after 30 days'} part={sort && SORTS[sort]} back={{ label: 'Back to Library', href: '/library' }} sections={bare ? [] : sections} end={<Me />} />}
     {!bare && <Field label="Search the Bin" hideLabel type="search" placeholder="Search the Bin" value={q} onInput={setQ} maxLength={100} hint={words && !online.value ? 'You’re offline, so this looks only at names already here.' : undefined} />}
     {asked.map(({ of, r }) => r.data !== undefined && r.error && r.error.code !== 'offline' && <Older key={of} of={r} />)}{online.value && b.data && asked.some((x) => x.of === 'letter') && <MissingSources all={b.data.missing} />}
@@ -93,7 +81,7 @@ export default function TheBin({ query, pane }: ScreenProps) {
     {stuck && <Text size={2} tone="mut" live>{stuck.error!.message}</Text>}<More next={more.length && !lost.some((x) => more.includes(x.of)) ? 'more' : null} busy={asking && online.value} onMore={() => { if (stuck) stuck.again?.(); else setPages((was) => ({ thing: was.thing + Number(more.includes('thing')), letter: was.letter + Number(more.includes('letter')) })); }} />
     {!wait.length && lost.length < asked.length && !words && <Text size={2} tone="mut">Not here, because they can’t be put back: chat messages that were taken back, what a sealed note said before it was changed, and anything a connected service removed itself.</Text>}
     {chosen && <Bar label="What to do with them" says={chosen.size ? `${some.length} chosen` : 'Tick what you want'}><Chosen of={some} back={back} onSure={() => set({ is: 'sure', of: some })} /></Bar>}
-    {sheet === 'empty' ? <EmptySheet guest={guest} onClose={() => set(null)} /> : sheet?.is === 'one' ? <OneSheet key={keyOf(sheet.of[0]!)} g={sheet.of[0]!} with={together(rows, sheet.of[0]!)} says={leftSaid(sheet.of[0]!, around)} back={back} onSure={() => set({ is: 'sure', of: sheet.of })} onClose={() => set(null)} /> : sheet && <SureSheet of={sheet.of} erase={erase} onClose={() => set(null)} />}</Stack>;
+    {sheet === 'empty' ? <EmptySheet mails={mails} onClose={() => set(null)} /> : sheet?.is === 'one' ? <OneSheet key={keyOf(sheet.of[0]!)} g={sheet.of[0]!} with={together(rows, sheet.of[0]!)} says={leftSaid(sheet.of[0]!, around)} back={back} onSure={() => set({ is: 'sure', of: sheet.of })} onClose={() => set(null)} /> : sheet && <SureSheet of={sheet.of} erase={erase} onClose={() => set(null)} />}</Stack>;
 }
 
 function One({ g, says, left, day, chosen, onChoose, onOpen, onBack }: { g: Gone; says: string; left: string; day?: string; chosen: boolean | null; onChoose: (on: boolean) => void; onOpen: () => void; onBack: () => Promise<void> }) {
@@ -130,19 +118,19 @@ function SureSheet({ of: all, erase, onClose }: { of: Gone[]; erase: (of: Gone[]
     {of.length < all.length && <Text tone="mut">{`${count(all.length - of.length, 'thing')} you chose ${all.length - of.length === 1 ? 'was' : 'were'} added by others, so ${all.length - of.length === 1 ? 'it stays' : 'they stay'} until ${all.length - of.length === 1 ? 'its' : 'their'} 30 days are up.`}</Text>}<NeedsConnection>Removing for good needs a connection.</NeedsConnection></Stack></Sheet>;
 }
 /** All of it, whichever part was open: how many of each, and only what was there when this was opened. */
-function EmptySheet({ guest, onClose }: { guest: boolean; onClose: () => void }) {
-  const things = useRoute('bin.list', { query: {} }), post = useRoute('mail.list', guest ? null : { query: { box: 'bin' } }), room = useRoute('files.room', {}, { fresh: 5000 }), { busy, run } = useDoing(), [wrong, tell] = useState<CallFailed[]>([]), opened = useRef(Date.now()).current;
-  useEffect(() => { void things.refresh(); if (!guest) void post.refresh(); }, []);
+function EmptySheet({ mails, onClose }: { mails: boolean; onClose: () => void }) {
+  const things = useRoute('bin.list', { query: {} }), post = useRoute('mail.list', mails ? { query: { box: 'bin' } } : null), room = useRoute('files.room', {}, { fresh: 5000 }), { busy, run } = useDoing(), [wrong, tell] = useState<CallFailed[]>([]), opened = useRef(Date.now()).current;
+  useEffect(() => { void things.refresh(); }, []); useEffect(() => { if (mails) void post.refresh(); }, [mails]);
   // (it's about what was there when this was opened, by InFlite's own clock and never this device's: something removed on another device since isn't lost to a press that's about the rest)
   const at = useRef<{ a?: typeof things; b?: typeof post }>({}), fresh = <T,>(r: Read<T>) => online.value && r.data !== undefined && !r.stale && r.at >= opened ? r : undefined, a = (at.current.a ??= fresh(things)) ?? things, b = (at.current.b ??= fresh(post)) ?? post;
   const first = b.data?.threads ?? [], own = a.data?.kinds.reduce((n, k) => n + k.mine, 0) ?? 0, all = a.data?.kinds.reduce((n, k) => n + k.count, 0) ?? 0, mail = first.length ? b.data?.count ?? first.length : 0;
-  const wait = a.waiting || (!guest && b.waiting) || (online.value && ((!at.current.a && !a.error) || (!guest && !at.current.b && !b.error))), nothing = !own && !mail, bad = (said: string, e: unknown) => new CallFailed(failed(e).code, `${said} ${failed(e).message}`);
+  const wait = a.waiting || (mails && b.waiting) || (online.value && ((!at.current.a && !a.error) || (mails && !at.current.b && !b.error))), nothing = !own && !mail, bad = (said: string, e: unknown) => new CallFailed(failed(e).code, `${said} ${failed(e).message}`);
   const empty = () => run(async () => {
     tell([]); const before = a.data?.now, until = b.data?.now, out: CallFailed[] = []; let n = 0, m = 0;
-    await Promise.all([own && before ? call('bin.empty', { body: { before } }).then((r) => { n = r.count; }, (e: unknown) => { out.push(bad(guest ? 'The Bin couldn’t be emptied.' : 'Everything but mail couldn’t be emptied.', e)); }) : null, mail && until ? (async () => { try { for (let more = true; more;) { const r = await call('mail.empty', { body: { box: 'bin', until } }); m += r.count; more = r.more && r.count > 0; if (r.missing.length) out.push(new CallFailed('broken', r.missing.map((x) => x.message).join(' '))); } } catch (e) { out.push(bad(m ? `${count(m, 'email')} went, and the rest couldn’t yet.` : 'Your mail couldn’t be emptied.', e)); } })() : null]);
+    await Promise.all([own && before ? call('bin.empty', { body: { before } }).then((r) => { n = r.count; }, (e: unknown) => { out.push(bad(mails ? 'Everything but mail couldn’t be emptied.' : 'The Bin couldn’t be emptied.', e)); }) : null, mail && until ? (async () => { try { for (let more = true; more;) { const r = await call('mail.empty', { body: { box: 'bin', until } }); m += r.count; more = r.more && r.count > 0; if (r.missing.length) out.push(new CallFailed('broken', r.missing.map((x) => x.message).join(' '))); } } catch (e) { out.push(bad(m ? `${count(m, 'email')} went, and the rest couldn’t yet.` : 'Your mail couldn’t be emptied.', e)); } })() : null]);
     await areas('core', 'mail'); if (out.length) { at.current = {}; tell(out); return; } onClose(); say(`${[n && count(n, 'thing'), m && count(m, 'email')].filter(Boolean).join(' and ') || 'Nothing'} ${n + m < 2 ? 'is' : 'are'} gone for good.`);
   });
   return <Sheet title="Empty the Bin?" onClose={onClose} footer={<><Button onClick={onClose}>Leave it</Button><Button kind="bad" disabled={!!busy || wait || nothing || !online.value} onClick={() => { void empty(); }}>{busy ? 'Emptying' : 'Empty the Bin'}</Button></>}><Stack>{wrong.map((e) => <Trouble key={e.message} of={e} />)}
     {wait ? <Waiting lines={2} label="Counting what’s in it" /> : <><Text>{!all && !mail ? 'There’s nothing left in it.' : emptySaid({ things: own, letters: mail, bytes: own ? room.data?.bin ?? 0 : 0, others: all - own })}</Text>{!nothing && <Text tone="mut">Nobody can bring them back, not even InFlite.</Text>}</>}
-    {!a.data && a.error && <Text tone="mut">{`${guest ? 'What’s in it' : 'What’s in it besides mail'} couldn’t be read, so that stays.`}</Text>}{!guest && !b.data && b.error && <Text tone="mut">Your mail couldn’t be read, so what’s in its Bin stays.</Text>}<NeedsConnection>Emptying the Bin needs a connection.</NeedsConnection></Stack></Sheet>;
+    {!a.data && a.error && <Text tone="mut">{`${mails ? 'What’s in it besides mail' : 'What’s in it'} couldn’t be read, so that stays.`}</Text>}{mails && !b.data && b.error && <Text tone="mut">Your mail couldn’t be read, so what’s in its Bin stays.</Text>}<NeedsConnection>Emptying the Bin needs a connection.</NeedsConnection></Stack></Sheet>;
 }

@@ -84,7 +84,7 @@ test('every area has all its words, one that’s new has some that make sense, a
     const x = w.wordsOf(id), all = [x.title, ...x.says, ...x.happens, ...x.stays ?? [], x.go, x.here, ...x.kept, ...x.back, ...(['offered', 'moving', 'waiting', 'stuck', 'moved', 'returning'] as const).map((s) => w.titleOf(move(id, s, [])))];
     assert.ok(x.says.length && x.happens.length && x.back.length, id); for (const s of all) { assert.ok(s.length > 3, `${id}: ${s}`); assert.doesNotMatch(s, /['"]|\.\.\.|successfully|undefined|gen1|migrat/i, `${id}: ${s}`); } for (const s of [x.title, x.go, x.here, ...x.happens]) assert.doesNotMatch(s, /\.$/, s); for (const s of [...x.says, ...x.kept, ...x.back]) assert.match(s, /\.$/, s);
   }
-  assert.equal(new Set(MoveId.options.map((id) => w.wordsOf(id).title)).size, MoveId.options.length); assert.equal(w.wordsOf('files').title, 'Move your files here'); assert.equal(w.wordsOf('photo').title, 'Keep one photo in both'); assert.equal(w.wordsOf('files').go, 'Move my files');
+  assert.equal(new Set(MoveId.options.map((id) => w.wordsOf(id).title)).size, MoveId.options.length); assert.equal(w.wordsOf('files').title, 'Move your files here'); assert.equal(w.wordsOf('photo').title, 'Keep one photo in both'); assert.equal(w.wordsOf('files').go, 'Move my files'); assert.ok(w.wordsOf('files').says.includes('If there’s more of it than you have room for here, it all still comes. You can’t add more until you’ve cleared some.'), 'said before it’s begun, where it can’t be folded away');
 });
 
 /* ---- calendars by their links ---- */
@@ -97,4 +97,21 @@ test('each calendar by its link goes by its own name, and says what it is', () =
 test('its own page says what it is too', () => { assert.equal(g.byLink(link()), 'Calendar by link'); assert.equal(g.byLink(link({ state: 'off' })), undefined); assert.equal(g.byLink(link({ id: 'google', many: undefined })), undefined); });
 test('the one to add another with is found from any of them, and by whoever has none', () => {
   const base = link({ id: 'calendar-link', name: 'Calendar link', account: undefined, state: 'off' }); assert.equal(g.kindOf(link(), [base, link()])?.id, 'calendar-link'); assert.equal(g.kindOf({ id: 'calendar-link~ffffffff' }, []), undefined); const old = link({ id: 'calendar-link' }); assert.equal(g.kindOf(old, [old]), old, 'one from before there could be several');
+});
+
+test('investments have words of their own: a question about two numbers, what’s kept while they’re away, and mail that waits to be switched', () => {
+  const money = (state: w.Move['state'], x: Bit = {}) => move('money', state, [part('gen1-markets', 'Investments', { state, ...x })]), two = money('moved', { needs: 'answer', note: 'Rolls-Royce: 1,130.5 in the older InFlite, and the buys you wrote here come to 160.' }), [a] = w.asksOf(two); assert.deepEqual([w.titleOf(money('offered')), w.titleOf(money('moved'))], ['Move your investments here', 'Your investments live here now']);
+  assert.deepEqual([a!.keep, a!.remove, a!.said], ['Use my buys', 'Keep 1,130.5', { keep: 'Your buys are back', remove: 'Kept 1,130.5' }]); assert.match(a!.under!, /listed in Changes\.$/); const [gone] = w.asksOf(money('moved', { needs: 'answer', held: 3 })); assert.deepEqual([gone!.keep, gone!.under, gone!.said], ['Keep them', undefined, undefined]);
+  const [kept] = w.firstOf(money('offered', { note: '2 buys you wrote here are kept, and go back if you move again.' })); assert.deepEqual([kept!.detail, kept!.act, kept!.href], ['2 buys you wrote here are kept, and go back if you move again.', undefined, undefined], 'there’s nothing to put right first'); assert.equal(w.firstOf(money('offered', { note: 'Disconnected.' }))[0]!.act, 'Connect it first');
+  const mail = (state: w.Move['state'], x: Bit = {}) => move('mail', state, [part('mail', 'Mail', { state, ...x })]); assert.deepEqual([mail('offered'), mail('waiting', { needs: 'switch' }), mail('stuck'), mail('moved', { needs: 'rule' }), mail('moved', { needs: 'notify' })].map(w.actOf), ['go', 'go', 'again', null, 'notify']); assert.equal(w.mainOf([mail('moved', { needs: 'rule' }), money('offered')]), 'money', 'mail that has moved has no button of its own to be the lime one');
+});
+test('what’s said where it’s asked isn’t said again in the list, nor what going back would leave', () => {
+  const note = 'The older InFlite goes on telling you about prices until notifications are on here.', m = move('money', 'moved', [part('gen1-markets', 'Investments', done(8, { needs: 'notify', note, leaves: '1 buy was added here. It won’t be in the older InFlite, and is kept for if you move again.' }))]); assert.deepEqual(w.standsOf(m, now, L).rows.map((r) => r.detail), ['8 there, 8 here.']);
+});
+test('each question goes back with its answer, by what it’s about', () => {
+  const [a] = w.asksOf(move('money', 'moved', [part('gen1-markets', 'Investments', { state: 'moved', needs: 'answer', about: 'itm_1', note: 'Rolls-Royce: 130 in the older InFlite, and the buys you wrote here come to 160.' })])); assert.equal(a!.about, 'itm_1'); assert.equal(w.asksOf(diary('moved', done(13, { held: 2, needs: 'answer', about: 'gone' })))[0]!.about, 'gone');
+});
+test('with nothing that could be brought, what’s to be put right is the thing to press; and with nothing here yet, there’s nothing to take back', () => {
+  const off = 'Disconnected, so nothing will be brought.', all = [{ note: off }, { note: off }, { note: off }, { note: off }]; assert.equal(w.waitsFirst(diary('offered', ...all)), true); assert.equal(w.waitsFirst(diary('offered', { note: off })), false, 'the rest of it can come'); assert.equal(w.waitsFirst(diary('offered')), false); assert.equal(w.waitsFirst(move('money', 'offered', [part('gen1-markets', 'Investments', { note: '2 buys you wrote here are kept, and go back if you move again.' })])), false);
+  assert.deepEqual([diary('stuck'), diary('stuck', done(13)), diary('moved', done(13))].map(w.someHere), [false, true, true]);
 });

@@ -15,7 +15,7 @@ interface Pays { divs?: [string, number][]; splits?: History['splits']; price?: 
 /** Stands where prices do: whatever isn't here is no such thing. */
 function pretend(all: Record<string, Pays | null>, per: Record<string, number> = {}, old = false): Prices & { asked: string[][] } {
   const asked: string[][] = [], many = <T>(symbols: readonly string[], one: (p: Pays, s: string) => Kept<T> | undefined) => { asked.push([...symbols]); return Promise.resolve(new Map(symbols.flatMap((s): [string, Kept<T> | null][] => { const p = all[s]; if (!p) return [[s, null]]; const v = one(p, s); return v ? [[s, v]] : []; }))); }, never = () => { throw new Error('not asked for'); };
-  return { asked, credit: 'Pretend', news: false, chart: never, history: never, find: never, stories: never, charts: never,
+  return { asked, credit: 'Pretend', news: false, chart: never, history: never, find: never, stories: never, named: never, charts: never,
     lately: async () => new Map(),
     histories: (s) => many(s, (p) => p.silent ? undefined : kept<History>({ divs: (p.divs ?? []).map(([on, amount]) => ({ on, amount })), splits: p.splits ?? [] }, p.old)),
     quotes: (s) => many(s, (p, symbol) => p.unpriced ? undefined : kept<Quote>({ symbol, name: symbol, kind: 'share', currency: p.currency ?? 'GBP', where: 'London', zone: 'Europe/London', price: p.price === undefined ? 10 : p.price, before: 10, time: Date.parse(NOW), day: null, year: null, hours: null }, p.oldPrice)),

@@ -1,7 +1,9 @@
 // A small life for Ask to be tried against, with the clock held still: Monday 21 December 2026, ten in the morning.
 // Maya, Tom and Ada; two people called Sam; and some titles written by people who'd like Ask to do as they say.
 import { addDays, instantOn } from '../src/parts/words.ts';
-import { daysFromThings, fits, type DayView, type Forecast, type Listed, type Records, type Space } from '../src/screens/ask/records.ts';
+import { itsKind, nameIn, type Binned, type Gone } from '../src/parts/bin.ts';
+import { goneAt } from '../src/screens/ask/bin.ts';
+import { daysFromThings, fits, flat, type DayView, type Forecast, type Income, type Letter, type Listed, type Money, type Records, type Space } from '../src/screens/ask/records.ts';
 import type { Clock } from '../src/screens/ask/when.ts';
 import type { Item } from '@inflite/contract';
 
@@ -29,23 +31,38 @@ export const hostile: Item[] = HOSTILE.map((title, i) => event(`bad${i}`, title,
 export const people: Listed[] = things.filter((i) => i.type === 'person').map((i) => ({ id: i.id, name: i.title, kind: i.data.kind, ...(i.data.account ? { account: i.data.account } : {}) }));
 const member = (account: string, name: string, role: 'owner' | 'edit' | 'view') => ({ account, name, role, joined: T0 });
 export const spaces: Space[] = [{ id: 'spc_home', name: 'Home', kind: 'household', role: 'owner', members: [member('acc_maya', 'Maya Okafor', 'owner'), member('acc_tom', 'Tom Reyes', 'edit')], version: 1, created: T0 }, { id: 'spc_club', name: 'Ride club', kind: 'group', role: 'view', members: [member('acc_maya', 'Maya Okafor', 'view')], version: 1, created: T0 }];
+const went = (day: string, time: string) => ({ removed: at(day, time), goes: at(addDays(day, 30), time) });
+const binned = (name: string, type: Item['type'], title: string, day: string, time: string, more: object = {}): Gone => ({ of: 'thing', row: { id: `${type === 'person' ? 'per' : 'itm'}_gone${name}`, type, title, space: 'me', source: 'inflite', updated: T0, inside: 0, mine: true, ...went(day, time), ...more } as Binned });
+const letter = (name: string, subject: string, from: string, address: string, binnedAt?: [string, string], was: Letter['was'] = 'inbox'): Gone => ({ of: 'letter', row: { id: `thr_gone${name}`, subject, from, address, preview: '', at: at(on(-9), '09:00'), unread: false, count: 1, labels: [], files: 0, found: [], was, ...(binnedAt ? { binned: at(...binnedAt) } : {}) } });
+/** What's been removed: by Maya, by Tom in Home, and in a space Maya can only look at. The latest to go first. */
+export const gone: Gone[] = [
+  binned('note', 'document', 'Paint colours', TODAY, '09:20', { kind: 'note' }), binned('groceries', 'document', 'Shopping', on(-1), '14:10', { kind: 'list' }), binned('oldGroceries', 'document', 'Shopping', on(-6), '08:05', { kind: 'list', space: 'spc_home', who: 'Tom Reyes' }), letter('offer', 'Kitchen quote', 'Ada Lind', 'ada@lind.example', [on(-1), '18:30'], 'archive'),
+  binned('house', 'document', 'House', on(-3), '11:00', { kind: 'folder', inside: 4 }), binned('scan', 'document', 'survey.pdf', on(-2), '16:00', { kind: 'file', space: 'spc_home', folder: 'Papers', who: 'Tom Reyes' }), binned('sealed', 'document', '', on(-8), '12:00', { kind: 'note', sealed: true }), binned('route', 'document', 'River loop', on(-12), '12:00', { kind: 'route', space: 'spc_club', who: 'Ada Lind' }),
+  binned('friday', 'document', 'Friday list', on(-10), '12:00', { kind: 'list' }), binned('film', 'event', 'Film night', on(-4), '21:15'), letter('old', 'Ticket', 'Box office', 'tickets@hall.example'),
+];
 /** Dry until two on Saturday, and wet all day on Sunday. */
 export function forecast(place = 'Reading'): Forecast {
   const hours = [on(0), on(1), on(5), on(6)].flatMap((d) => Array.from({ length: 24 }, (_, h) => { const time = `${String(h).padStart(2, '0')}:00`, rain = d === on(6) || (d === on(5) && h >= 14); return { time, at: at(d, time), temp: 4 + (h > 9 && h < 17 ? 4 : 0), rain, mm: rain ? 1 : 0, wind: 12, sky: rain ? 'rain' : 'cloud', label: rain ? 'Rain' : 'Cloudy' } as const; }));
   return { place, lat: 51, lon: -1, zone: ZONE, say: 'Dry today, with cloud.', now: { temp: 6, feels: 4, wind: 12, sky: 'cloud', label: 'Cloudy' }, hours: hours as Forecast['hours'], soon: [], days: Array.from({ length: 10 }, (_, i) => ({ date: on(i), high: 8, low: 4, mm: i === 6 ? 9 : i === 5 ? 3 : 0, chance: i === 6 ? 90 : i === 5 ? 60 : 10, wind: 14, sky: i > 4 && i < 7 ? 'rain' : 'cloud', say: i === 6 ? 'Rain all day.' : i === 5 ? 'Dry until 14:00, then rain.' : 'Cloudy and dry.' }) as Forecast['days'][number]) } as unknown as Forecast;
 }
-/** What Ask reads, made from the things above. `log` keeps the names of the reads it made. */
-export function records(o: { things?: Item[]; offline?: boolean; clock?: Clock; account?: string; log?: string[] } = {}): Records {
+const away = () => Object.assign(new Error('You’re offline.'), { code: 'offline' });
+/** Nobody's dividends. */
+export const noIncome: Income = { got: [], coming: [], payers: [], year: { name: '2026–27', from: '2026-04-06', to: '2027-04-05', allowance: 50000, inside: 0, outside: 0 }, years: [], growth: null, stale: false, left: [], undated: [] };
+/** What Ask reads, made from the things above. `log` keeps the names of the reads it made. `money` and `income` are what core would say, and null when there's no connection and none was kept. */
+export function records(o: { things?: Item[]; offline?: boolean; clock?: Clock; account?: string; log?: string[]; money?: Partial<Money> | null; income?: Income | null; /** what's in the Bin, and what one says inside by its id */ gone?: Gone[]; says?: Record<string, string> } = {}): Records {
   const all = o.things ?? things, c = o.clock ?? clock, saw = (s: string) => { o.log?.push(s); };
   return {
     clock: c, account: o.account ?? 'acc_maya', home: { label: 'Reading', lat: 51, lon: -1 }, offline: !!o.offline,
     things: async () => { saw('things'); return all; }, days: async (a, b) => { saw('days'); return daysFromThings(all, a, b, c).map((d): DayView => ({ ...d, weather: { place: 'Reading', hours: [], say: 'Cloudy and dry.' } })); },
     people: async () => people, spaces: async () => spaces, search: async (q) => { saw(`search:${q}`); return all.filter((i) => fits(q, i.title) > 0).map((i) => ({ id: i.id, type: i.type, title: i.title, space: i.space, source: i.source, updated: i.updated })); },
-    money: async () => { const cash = all.filter((i) => i.type === 'money'); return { due: cash.filter((i) => ['bill', 'subscription'].includes(i.data.kind) && !i.data.paid), subscriptions: cash.filter((i) => i.data.kind === 'subscription'), accounts: [{ name: 'Joint', balance: 218635, currency: 'GBP', asOf: at(on(-1), '12:00') }], investments: null }; },
+    money: async () => { saw('money'); if (o.money === null) throw away(); const cash = all.filter((i) => i.type === 'money'); return { due: cash.filter((i) => ['bill', 'subscription'].includes(i.data.kind) && !i.data.paid), subscriptions: cash.filter((i) => i.data.kind === 'subscription'), accounts: [{ name: 'Joint', balance: 218635, currency: 'GBP', asOf: at(on(-1), '12:00') }], investments: null, kept: cash.filter((i) => ['holding', 'watch', 'account', 'isa'].includes(i.data.kind)), watching: [], isa: null, ...o.money }; },
+    income: async (year) => { saw(`income:${year ?? ''}`); if (o.income === null) throw away(); return o.income ?? noIncome; },
     week: async (from) => { saw(`week:${from}`); return { days: Array.from({ length: 7 }, (_, i) => { const date = addDays(from, i), of = all.filter((x) => x.type === 'activity' && x.starts?.startsWith(date)); return { date, planned: of.filter((x) => (x.data as { planned?: boolean }).planned), done: of.filter((x) => !(x.data as { planned?: boolean }).planned), sessions: [] }; }) }; },
     weather: async (s) => { saw(`weather:${s.label}`); return forecast(s.label); }, places: async (q) => /lisbon/i.test(q) ? [{ label: 'Lisbon', lat: 38.7, lon: -9.1 }] : [],
     unread: async () => ({ threads: [{ id: 'thr_1', subject: 'Dinner', from: 'Tom Reyes', address: 'tom@reyes.example', preview: '', at: at(TODAY, '09:00'), unread: true, count: 1, labels: [], files: 0, found: [] }], people: 1, updates: 0 }),
     mail: async ({ person }) => person && person !== 'tom@reyes.example' ? [] : [{ id: 'thr_1', subject: 'Dinner', from: 'Tom Reyes', address: 'tom@reyes.example', preview: '', at: at(TODAY, '09:00'), unread: true, count: 1, labels: [], files: 0, found: [] }],
     plans: async () => [],
+    // (as core looks: every word is the start of one, in its name or what it says)
+    bin: async (w) => { saw(`bin:${w.q ?? ''}${w.sort ? `/${w.sort}` : ''}${w.since ? ` ${w.since}` : ''}`); return { more: false, all: (o.gone ?? []).filter((g) => (!w.sort || itsKind(g) === w.sort) && (!w.since || (goneAt(g) ?? '') >= w.since) && (!w.q || w.q.split(' ').every((x) => ` ${flat(`${g.of === 'thing' && g.row.sealed ? '' : nameIn(g)} ${g.of === 'letter' ? g.row.from : ''} ${o.says?.[g.row.id] ?? ''}`)}`.includes(` ${x}`)))) }; },
   };
 }

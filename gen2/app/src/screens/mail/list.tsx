@@ -2,10 +2,11 @@
 // searched or cut down to what's unread, flagged or has files, several can be chosen at once, and each line can be dealt
 // with where it is: from its own menu, by what comes with the pointer, or by taking it sideways with a finger.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
 import type { AnswerOf } from '@inflite/contract';
 import { Address, Avatar, Banner, Bar, Button, Check, Choice, Empty, Field, Glyph, Grow, Hidden, LetterFrom, LetterLines, Line, Mark, Menu, RoundButton, Row, RowEnd, Rows, Sheet, Stack, Swipe, Text, Title, Waiting, say, type MenuItem } from '@inflite/ui';
-import { call, failed, me, online, refresh, useRoute, type CallFailed } from '../../data.ts';
-import { BOXES, LISTINGS, SHOWS, acts, askOf, boxHref, changesOf, claimable, doings, inBox, isShown, itemOf, laterSaid, narrowed, nextAfter, plain, settled, showsIn, suggested, unreadLeft, type Act, type Box, type Key, type Listing, type Row as Letter, type Show } from '../../parts/mail.ts';
+import { call, failed, kept, me, online, refresh, useRoute } from '../../data.ts';
+import { BOXES, LISTINGS, SHOWS, acts, askOf, boxHref, changesOf, doings, inBox, isShown, itemOf, laterSaid, narrowed, nextAfter, plain, settled, showsIn, unreadLeft, type Act, type Box, type Key, type Listing, type Row as Letter, type Show } from '../../parts/mail.ts';
 import { Me } from '../../parts/me.tsx';
 import { useNow } from '../../parts/now.ts';
 import { useSettled } from '../../parts/pick.tsx';
@@ -15,6 +16,7 @@ import type { Listed } from '../../parts/talk.ts';
 import { useWhose } from '../../parts/whose.ts';
 import { ago, count } from '../../parts/words.ts';
 import { at as place, besideNow, closePane, go, useBeside } from '../../router.ts';
+import { First, NoMailbox } from './choose.tsx';
 import { DOES, EmptySheet, EraseSheet, KeysSheet, LaterSheet, STAYS, doesIn, focusOn, inList, lost, useFromMail, useKeys, useOwn } from './shared.tsx';
 import { sameAddress } from './sender.tsx';
 
@@ -30,7 +32,7 @@ function Page({ ask, cursor, left, n, onPage }: { ask: Asked; cursor: string; le
 const keyed = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
 const hrefTo = (id: string) => `/mail/${encodeURIComponent(id)}`;
 export function Letters({ list, at, find }: { list: Listing; at?: string; find?: string }) {
-  const box = inBox(list), { now, zone } = useNow(), { route: own, all: addresses, domain } = useOwn(), whose = useWhose(), [q, setQ] = useState(find ?? ''), asked = useSettled(q.trim()), [show, setShow] = useState<Show | null>(null);
+  const box = inBox(list), { now, zone } = useNow(), { route: own, all: addresses, domain, choose, wait } = useOwn(), whose = useWhose(), [q, setQ] = useState(find ?? ''), asked = useSettled(q.trim()), [show, setShow] = useState<Show | null>(null);
   // (a search looks everywhere, so it's of everyone's. With no connection what's kept of the whole list is cut down here)
   const base: Asked = { ...(asked ? { box } : askOf(list)), ...(asked ? { q: asked } : {}), ...(at ? { mailbox: at } : {}) }, ask: Asked = show && online.value ? { ...base, show } : base, key = JSON.stringify(ask), where = `${list} ${at ?? ''}`, was = useRef(where);
   const first = useRoute('mail.list', { query: ask }, { hold: was.current === where, fresh: 5000 }), [pages, setPages] = useState(0), [got, setGot] = useState<Record<number, Got>>({}), jobs = under.value; if (first.data) was.current = where;
@@ -49,6 +51,8 @@ export function Letters({ list, at, find }: { list: Listing; at?: string; find?:
   // (the two parts of the inbox stay put while one of them's being fetched, so that whoever's going between them by key still can)
   const halves = useRef<Parts>(undefined); if (box !== 'inbox') halves.current = undefined; else if (first.data && !asked) halves.current = first.data.split; const split = halves.current, parted = list === 'updates' || !!split && (split.updates > 0 || split.from.length > 0), left = split && unreadLeft(split, first.data?.threads ?? [], moving, now);
   const missed = lost.value; useEffect(() => { if (open) lost.value = false; }, [open]); useEffect(() => () => { lost.value = false; }, []);
+  // (nothing to read or write from here. A mailbox that isn't answering is said instead)
+  const none = !!own.data && !addresses.length && !first.data?.missing.length;
 
   // (the newest is shown beside the list, still marked as new until it's opened. A draft is only opened to be written)
   const newest = rows.toSorted((a, b) => b.at.localeCompare(a.at))[0]; useBeside(box === 'drafts' ? null : newest ? hrefTo(newest.id) : first.data || first.error || (own.data && !addresses.length) ? null : undefined, (was) => rows.some((r) => hrefTo(r.id) === was), first.stale);
@@ -71,29 +75,31 @@ export function Letters({ list, at, find }: { list: Listing; at?: string; find?:
     if (open) go(hrefTo(rows[to]!.id), { replace: true }); else { links[to]?.focus(); links[to]?.scrollIntoView({ block: 'nearest' }); } return true;
   };
   useKeys((k: Key) => {
-    if (k === 'next') return step(1); if (k === 'before') return step(-1); if (k === 'new') { go('/mail/new'); return true; } if (k === 'help') { setSheet('keys'); return true; } if (k === 'choose') { setChosen(chosen ? null : new Set()); return true; } if (k === 'readall') { if (mayRead) markAll(); return mayRead; }
+    if (k === 'next') return step(1); if (k === 'before') return step(-1); if (k === 'new') { if (none) return false; go('/mail/new'); return true; } if (k === 'help') { setSheet('keys'); return true; } if (k === 'choose') { setChosen(chosen ? null : new Set()); return true; } if (k === 'readall') { if (mayRead) markAll(); return mayRead; }
     if (k === 'search') { document.querySelector<HTMLElement>('#main input[type="search"]')?.focus(); return true; } if (open) return false;
     const line = rows.find((r) => document.activeElement?.getAttribute('href') === hrefTo(r.id)), on = chosen?.size ? some : line ? [line] : []; if (!on.length) return false; const may = [...acts(on[0]!, box), ...(kept ? [flagOf(on)] : [])], want: Act | null = k === 'flag' ? flagOf(on) : k === 'unread' ? (on[0]!.unread ? 'read' : 'unread') : k === 'archive' || k === 'later' || k === 'bin' || k === 'spam' ? k : null;
     if (!want || !may.includes(want)) return false; does(on, want); return true;
   });
 
-  if (own.data && !addresses.length) return <Stack gap={5}><Title title="Mail" end={<Me />} /><ClaimForm domain={domain} /></Stack>;
+  // (what an address they had brought stays readable: only when there's nothing here is this all there is)
+  if (none && !rows.length && !asked && !show) return <Stack gap={5}><Title title="Mail" end={<Me />} />{me.value?.role === 'owner' && <Coming />}{choose ? <First domain={domain} /> : <NoMailbox wait={wait} />}</Stack>;
   /** Everything the list itself can do, once (a box is only emptied whole, so not while a part of it's shown): Title puts it in its menu on a phone, and in "More for Inbox" anywhere else. */
   const doesHere: MenuItem[] = [...(mayRead ? [{ label: 'Mark all as read', glyph: 'mail' as const, onPick: markAll }] : []), ...(rows.length > 0 && !chosen ? [{ label: 'Choose several', glyph: 'check' as const, onPick: () => setChosen(new Set()) }] : []),
     ...((box === 'bin' || box === 'spam') && rows.length > 0 && !asked && !show && !at ? [{ label: box === 'bin' ? 'Empty the Bin' : 'Empty Spam', glyph: 'bin' as const, onPick: () => setSheet({ is: 'empty', n: next || !first.data ? null : rows.length, until: new Date(Math.max(first.at, ...rows.map((r) => Date.parse(r.binned ?? r.at)))).toISOString() }) }] : []), ...(keyed() ? [{ label: 'Keys', glyph: 'list' as const, onPick: () => setSheet('keys') }] : [])];
   const boxes: MenuItem[] = [...(Object.keys(BOXES) as Box[]).map((b): MenuItem => ({ label: BOXES[b].name, href: boxHref(b, at), on: b === box })), ...(addresses.length > 1 ? [{ label: 'Every address', glyph: 'mail' as const, href: boxHref(list), on: !at, aside: true as const }, ...addresses.map((a): MenuItem => ({ label: a.address, glyph: 'mail', href: boxHref(list, a.address), on: a.address === at, aside: true }))] : []), ...doesHere];
   const detail = [box === 'inbox' && !parted && many && !at ? `${many.toLocaleString('en-GB')} unread` : '', at ?? (addresses.length === 1 ? addresses[0]!.address : '')].filter(Boolean).join(' · '), waits = jobs.flatMap((j) => j.do === 'send' && !j.now ? [j.draft] : []), shows = showsIn(box);
-  return <Stack gap={3}><Title title={BOXES[box].name} detail={detail && <Address>{detail}</Address>} sections={boxes} end={<><RoundButton glyph="edit" label="New message" href="/mail/new" kind={place.value.pane || besideNow() ? 'plain' : 'go'} /><Me /></>} />
-    <Line gap={1}><Grow><Field label="Search mail" hideLabel type="search" placeholder="Search mail" value={q} onInput={search} hint={asked && box === 'inbox' ? 'Everywhere but Spam and Bin' : undefined} /></Grow>
-      {shows.length > 0 && <Menu label="Show" glyph="list" items={[{ label: 'Everything', on: !show, onPick: () => setShow(null) }, ...shows.map((x) => ({ label: SHOWS[x].name, on: x === show, onPick: () => setShow(x) }))]} />}</Line>
+  return <Stack gap={3}><Title title={BOXES[box].name} detail={detail && <Address>{detail}</Address>} sections={boxes} end={<>{!none && <RoundButton glyph="edit" label="New message" href="/mail/new" kind={place.value.pane || besideNow() ? 'plain' : 'go'} />}<Me /></>} />
+    {(!none || rows.length > 0 || !!q) && <Line gap={1}><Grow><Field label="Search mail" hideLabel type="search" placeholder="Search mail" value={q} onInput={search} hint={asked && box === 'inbox' ? 'Everywhere but Spam and Bin' : undefined} /></Grow>
+      {shows.length > 0 && <Menu label="Show" glyph="list" items={[{ label: 'Everything', on: !show, onPick: () => setShow(null) }, ...shows.map((x) => ({ label: SHOWS[x].name, on: x === show, onPick: () => setShow(x) }))]} />}</Line>}
     {parted && !asked && <Halves on={list === 'updates' ? 'updates' : 'people'} at={at} left={at ? undefined : left} />}
     {missed && <Banner action={<Button onClick={() => { lost.value = false; }}>OK</Button>}>That conversation isn’t here any more.</Banner>}
     {me.value?.role === 'owner' && <Coming />}{!online.value ? null : <MissingSources all={first.data?.missing} />}{online.value && own.data && !own.data.asked && <InStep all={addresses.filter((a) => a.kind === 'connected' && a.mirror === 'off' && a.state === 'on').map((a) => a.address)} />}
+    {choose && <Another domain={domain} />}
     {waits.map((d) => <Banner key={d.id} action={<Button onClick={() => { void hold(d); }}>Take it back</Button>}>{`${d.subject.trim() ? `“${plain(d.subject)}”` : 'A message'} is waiting to go. It leaves when this device is online with InFlite open.`}</Banner>)}
     {show && <Line spread><Text size={2} tone="mut" live>{`${SHOWS[show].name} only`}</Text><Button kind="plain" onClick={() => setShow(null)}>Show everything</Button></Line>}
     {first.data && first.error && first.error.code !== 'offline' && <Older of={first} />}
     {!first.data && !rows.length ? first.error && !first.waiting ? <Failed error={first.error} what="Your mail" onRetry={() => { void first.refresh(); }} /> : <Waiting lines={6} label="Opening your mail" /> : !rows.length ? <None list={list} q={asked} show={show} updates={list === 'inbox' && parted ? at ? 0 : left?.updates ?? 0 : null} at={at} onClear={() => search('')} />
-      : <Rows>{rows.map((r) => <OneRow key={r.id} r={r} who={whose.of(r.address)} usual={at ?? addresses[0]?.address} box={box} news={!!asked && !!r.news} now={now} zone={zone} added={r.found.some((f) => !!itemOf(things, f))} open={r.id === (open ?? near)} chosen={chosen ? chosen.has(r.id) : null} onChoose={(on) => { const s = new Set(chosen); if (on) s.add(r.id); else s.delete(r.id); setChosen(s); }} onDo={(w) => does([r], w)} onMore={() => setSheet({ on: [r], is: 'acts' })} />)}</Rows>}
+      : <Rows>{rows.map((r) => <OneRow key={r.id} r={r} who={whose.of(r.address)} face={whose.face(r)} usual={at ?? addresses[0]?.address} box={box} news={!!asked && !!r.news} now={now} zone={zone} added={r.found.some((f) => !!itemOf(things, f))} open={r.id === (open ?? near)} chosen={chosen ? chosen.has(r.id) : null} onChoose={(on) => { const s = new Set(chosen); if (on) s.add(r.id); else s.delete(r.id); setChosen(s); }} onDo={(w) => does([r], w)} onMore={() => setSheet({ on: [r], is: 'acts' })} />)}</Rows>}
     <Hidden live>{asked && first.data ? `${count(rows.length, 'message')} found` : ''}</Hidden>
     {pages > 0 && first.data?.next && <Page key={key} ask={ask} cursor={first.data.next} left={pages} n={1} onPage={(n, x) => setGot((g) => { const { [n]: _, ...rest } = g; return x ? { ...rest, [n]: x } : rest; })} />}
     <More next={next} busy={pages > Object.keys(got).length && online.value} onMore={() => setPages((n) => n + 1)} />
@@ -118,6 +124,9 @@ function Coming() {
   const r = useRoute('mail.crossing', {}, { fresh: 60e3 }), on = r.data?.state === 'switching'; useEffect(() => { if (!on) return; const t = setInterval(() => { void refresh((_, s) => s === 'mail'); }, 5000); return () => clearInterval(t); }, [on]);
   return on ? <Banner>Bringing your mail across. The rest will be here in a moment.</Banner> : null;
 }
+/** For someone whose mail is all from elsewhere, until they say not now on this device. Settings has it for ever after. */
+const LATER = 'mail.choose', later = signal(true); void kept.get<boolean>(LATER).then((v) => { later.value = v === true; }, () => {});
+const Another = ({ domain }: { domain: string }) => later.value ? null : <Banner action={<Line gap={1}><Button href="/settings/mail">Choose it</Button><Button kind="plain" onClick={() => { later.value = true; void kept.set(LATER, true); say('It’s in Settings, under Mail, whenever you like'); }}>Not now</Button></Line>}>{`You can have an address at ${domain} too.`}</Banner>;
 /** Asked once: whether what's done here is done in a mailbox connected before InFlite could. Settings has it for ever after. */
 function InStep({ all }: { all: string[] }) {
   const [busy, setBusy] = useState(false); if (!all.length) return null;
@@ -125,13 +134,13 @@ function InStep({ all }: { all: string[] }) {
   return <Banner action={<Line gap={1}><Button disabled={busy} onClick={() => { void answer(true); }}>Yes</Button><Button kind="plain" disabled={busy} onClick={() => { void answer(false); }}>Not now</Button></Line>}>{`Keep ${all.length === 1 ? all[0] : `your ${all.length} other mailboxes`} in step with what you read and archive here?`}</Banner>;
 }
 
-function OneRow({ r, who, usual, box, news, now, zone, added, open, chosen, onChoose, onDo, onMore }: { r: Letter; who?: Listed; /** the address nobody needs telling it came to */ usual?: string; box: Box; /** say that it's an update: in a search, where they're among the rest */ news: boolean; now: number; zone: string; added: boolean; open: boolean; chosen: boolean | null; onChoose: (on: boolean) => void; onDo: (w: Act) => void; onMore: () => void }) {
+function OneRow({ r, who, face, usual, box, news, now, zone, added, open, chosen, onChoose, onDo, onMore }: { r: Letter; who?: Listed; /** their photo */ face?: string; /** the address nobody needs telling it came to */ usual?: string; box: Box; /** say that it's an update: in a search, where they're among the rest */ news: boolean; now: number; zone: string; added: boolean; open: boolean; chosen: boolean | null; onChoose: (on: boolean) => void; onDo: (w: Act) => void; onMore: () => void }) {
   const from = plain(r.from) || plain(r.address) || 'Unknown sender', subject = plain(r.subject) || 'No subject', may = doings(r, box), quick = may[0]!, when = r.later && box === 'later' ? r.later : r.at, waits = r.later && Date.parse(r.later) > now ? laterSaid(r.later, now, zone) : '', from1 = r.labels.find((l) => l.includes('@') && l.toLowerCase() !== usual?.toLowerCase()), said = plain(r.preview), preview = said.startsWith(subject) ? said.slice(subject.length).replace(/^[\s.:,–-]+/, '') : said;
   const marks = [r.labels.includes('Unverified') && <Mark key="u" glyph="alert" warn>Unverified</Mark>, r.labels.includes('No answer yet') && <Mark key="n" glyph="bell">No answer yet</Mark>, r.flag && <Mark key="g" glyph="flag">Flagged</Mark>, news && <Mark key="w" glyph="list">Updates</Mark>, waits && <Mark key="l" glyph="clock">{`Later, ${waits}`}</Mark>, ...r.found.slice(0, 2).map((f) => <Mark key={f.say} glyph={f.kind === 'bill' ? 'money' : f.kind === 'time' ? 'clock' : 'day'}>{plain(f.say)}</Mark>), added && <Mark key="d" glyph="check">Added to Day</Mark>, r.files > 0 && <Mark key="f" glyph="attach">{count(r.files, 'file')}</Mark>, from1 && <Mark key="a" glyph="mail">{plain(from1)}</Mark>].filter(Boolean);
   // (each of these is in the row's own menu too: what comes with the pointer isn't there for a finger, and neither is there on a narrow screen with a mouse)
   const does = (w: Act) => doesIn(w, box), aside = (w: Act | undefined) => w && chosen === null ? { glyph: DOES[w].glyph, label: does(w), onDo: () => onDo(w) } : undefined, first = quick === 'bin' ? undefined : quick;
   const menu = <RoundButton glyph={box === 'drafts' ? 'bin' : 'more'} label={`${box === 'drafts' ? 'Delete' : 'More for'}: ${subject}`} kind="plain" popup="dialog" onClick={() => box === 'drafts' ? onDo('bin') : onMore()} />;
-  return <Swipe right={aside(first)} left={aside((['later', 'bin'] as const).find((w) => may.includes(w)))}><Row on={open || chosen === true} href={chosen === null ? hrefTo(r.id) : undefined} onOpen={chosen === null ? undefined : () => onChoose(!chosen)} lead={chosen === null ? <Avatar id={who?.id ?? (r.address || r.id)} group={who?.kind === 'business'} name={plain(r.from).replace(/^To /, '').replace(/[\u2066-\u2069]/g, '')} /> : <Check label={`Choose ${from}: ${subject}`} on={chosen} onChange={onChoose} />}
+  return <Swipe right={aside(first)} left={aside((['later', 'bin'] as const).find((w) => may.includes(w)))}><Row on={open || chosen === true} href={chosen === null ? hrefTo(r.id) : undefined} onOpen={chosen === null ? undefined : () => onChoose(!chosen)} lead={chosen === null ? <Avatar id={who?.id ?? (r.address || r.id)} src={face} group={who?.kind === 'business'} name={plain(r.from).replace(/^To /, '').replace(/[\u2066-\u2069]/g, '')} /> : <Check label={`Choose ${from}: ${subject}`} on={chosen} onChange={onChoose} />}
     title={<LetterFrom unread={r.unread}>{from}{r.count > 1 ? ` (${r.count})` : ''}<Hidden>{`: ${subject}`}</Hidden></LetterFrom>} detail={<LetterLines subject={subject} preview={preview}>{marks.length > 0 ? marks : undefined}</LetterLines>}
     later={chosen === null && <>{first && <RoundButton glyph={DOES[first].glyph} label={`${does(first)}: ${subject}`} kind="plain" onClick={() => onDo(first)} />}{menu}</>} end={<RowEnd time={box === 'later' && waits ? '' : ago(when, now, zone)} dateTime={when}>{chosen === null && menu}</RowEnd>} /></Swipe>;
 }
@@ -141,13 +150,3 @@ function None({ list, q, show, updates, at, onClear }: { list: Listing; q: strin
 }
 /** A draft never goes to the Bin, so it's never said to. */
 export const DeleteSheet = ({ n, onDelete, onClose }: { n: number; onDelete: () => void; onClose: () => void }) => <Sheet title={n === 1 ? 'Delete this draft?' : `Delete ${n} drafts?`} onClose={onClose} footer={<><Button onClick={onClose}>Keep {n === 1 ? 'it' : 'them'}</Button><Button kind="bad" onClick={onDelete}>Delete {n === 1 ? 'it' : 'them'}</Button></>}><Text>{n === 1 ? 'It goes from all your devices and can’t be brought back.' : 'They go from all your devices and can’t be brought back.'}</Text></Sheet>;
-
-/** The first time: an address of your own, or one you have already. */
-export function ClaimForm({ domain }: { domain: string }) {
-  const [name, setName] = useState(''), [begun, setBegun] = useState(false), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), who = useRoute('me.get', {}, { fresh: 60e3 }).data?.name ?? ''; useEffect(() => { if (!begun && who) setName(suggested(who)); }, [who]);
-  const get = async () => { const bad = claimable(name); if (bad) return setWrong(bad); setBusy(true); try { const { address } = await call('mail.claim', { body: { name: name.trim().toLowerCase().replace(/@.*$/, '') } }); await refresh((_, s) => s === 'mail'); say(`${address} is yours`); focusOn(null); } catch (e) { setWrong((failed(e) as CallFailed).message); } finally { setBusy(false); } };
-  return <Stack gap={5}><Stack gap={3}><Text size={5} strong as="h2">Choose your address</Text><Text tone="mut">Mail to it comes here, and nobody else can read it. An address can’t be changed once it’s yours, so choose one you’ll keep.</Text>
-    <Field label={domain ? `The part before @${domain}` : 'Your address'} value={name} onInput={(v) => { setName(v); setBegun(true); setWrong(''); }} error={wrong} hint={name.trim() && !wrong && domain ? `You’d be ${name.trim().toLowerCase().replace(/@.*$/, '')}@${domain}` : undefined} autoComplete="off" maxLength={60} onEnter={() => { void get(); }} />
-    <Button kind="go" wide disabled={busy || !online.value} onClick={() => { void get(); }}>{busy ? 'Checking' : 'Get this address'}</Button>{!online.value && <Text size={2} tone="mut">Choosing an address needs a connection.</Text>}</Stack>
-    <Stack gap={3}><Text size={4} strong as="h2">Or use one you have</Text><Text tone="mut">Connect a mailbox from somewhere else, and read and answer it here.</Text><Button href="/settings/connections" wide>Connect a mailbox</Button></Stack></Stack>;
-}

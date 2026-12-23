@@ -2,7 +2,7 @@
 // your ISA, valued in pounds as Markets values them. All of it is read. How many, what they cost, balances and something new
 // can be changed from here; the rest is changed there until it has moved. Leaving out how many there are or what they cost
 // would clear it there, so both are always sent.
-import { connector, Refused, SignedOut, TryLater, type Api, type Change, type Found, type ItemOf } from '@inflite/contract';
+import { connector, Refused, SignedOut, TryLater, type Api, type Change, type Found, type ItemOf, type Tally } from '@inflite/contract';
 import { ask } from './lib/gen1.ts';
 import { differing, type Marks } from './lib/since.ts';
 import { clip, cursorOf, each, hash, titled } from './lib/text.ts';
@@ -31,10 +31,12 @@ async function tradesOf(api: Api, h: Holding): Promise<Trades> {
   if (!Array.isArray(buys) || buys.length !== h.buys || !buys.every((b) => b && number(b.qty) && number(b.at) && (b.price === null || number(b.price)))) throw new TryLater(60, HALF);
   return buys.map((b) => ({ id: `g1-${b.id}`, on: dayIn(LONDON, b.at), units: b.qty, ...(b.price === null ? {} : { price: b.price }) }));
 }
+/** The move they want to hear of, if it's one that can be asked for here. */
+const alertOf = (h: Holding) => number(h.alert) && h.alert >= .5 && h.alert <= 50 ? h.alert : undefined;
 /** One that's held, followed or sold, as an item. `trades` left out: they weren't read this time, so what's here stays. */
 function holdingOf(h: Holding, name: string | undefined, cur: string | undefined, worth: number, trades?: Trades): One {
   const owned = h.qty > 0, cost = owned && number(h.cost) ? h.cost : undefined, all = POUNDS(cur) && cur ? pence(h.qty * (cost ?? NaN)) : NaN, base = { type: 'money' as const, ref: `holding:${h.symbol}`, title: titled(h.name || name, h.symbol) };
-  const about = { amount: worth, currency: 'GBP', symbol: h.symbol.slice(0, 20), ...(cur?.length === 3 ? { quoted: cur } : {}), ...(number(h.alert) && h.alert >= .5 && h.alert <= 50 ? { alerts: [{ id: 'acc_me', pct: h.alert }] } : {}) };
+  const about = { amount: worth, currency: 'GBP', symbol: h.symbol.slice(0, 20), ...(cur?.length === 3 ? { quoted: cur } : {}), ...(alertOf(h) === undefined ? {} : { alerts: [{ id: 'acc_me', pct: alertOf(h) }] }) };
   if (!owned && !h.buys) return { ...base, ...told({ kind: 'watch', ...about }, 'alerts', 'units', 'cost', 'each', 'trades', 'since', 'held') };
   // (what it cost in dollars isn't said in pounds: that's what one cost, in the currency it's sold in, for)
   return { ...base, ...told({ kind: 'holding', ...about, units: owned ? h.qty : 0, ...(cost === undefined ? {} : { each: cost }), ...(Number.isSafeInteger(all) ? { cost: all } : {}), ...(number(h.since) ? { since: dayIn(LONDON, h.since) } : {}), ...(trades ? { trades } : {}), ...account(h.account) }, 'alerts', 'each', 'since', 'held', ...(cost === undefined ? ['cost' as const] : [])) };
@@ -42,6 +44,20 @@ function holdingOf(h: Holding, name: string | undefined, cur: string | undefined
 function interestOf(c: Cash): Interest | undefined {
   const p = c.payout, every = p ? EVERY[p.repeat] : undefined, limit = pence(c.tier?.limit), i: Interest = { rate: c.rate ?? 0, ...(c.tier && limit >= 1 ? { above: { limit, rate: c.tier.rate } } : {}), ...(p && every && isDay(p.date) ? { paid: { on: p.date, every, ...(p.monthEnd ? { end: true } : {}) } } : {}) };
   return i.rate || i.above || i.paid ? i : undefined;
+}
+
+/** What it all comes to there, by its own prices and rates: and those too, so that what's here is added up by the same ones. */
+export interface There extends Tally { /** of everything it holds or follows; nought where it has no price */ quotes: Record<string, { price: number; currency: string }>; rates: Record<string, number>; /** what each is called */ names: Record<string, string>; /** everything it has, by ref */ refs: string[] }
+async function tally({ api }: { api: Api }): Promise<There> {
+  const me = await now(api); if (!Array.isArray(me.cash)) throw new TryLater(300, HALF); const each: Record<string, number> = {}, units: Record<string, number> = {}, quotes: There['quotes'] = {}, names: Record<string, string> = {}, refs: string[] = [], year = /^\d{4}\/\d\d$/.test(me.isa?.year ?? ''), t = { owned: 0, watching: 0, sold: 0, trades: 0, alerts: 0, worth: 0 };
+  for (const h of me.holdings) {
+    const q = me.quotes?.[h.symbol], currency = q?.cur?.length === 3 ? q.cur : 'GBP', price = number(q?.price) && q.price > 0 ? q.price : 0; quotes[h.symbol] = { price, currency }; names[h.symbol] = titled(h.name || q?.name, h.symbol); refs.push(`holding:${h.symbol}`);
+    t.trades += h.buys ?? 0; if (alertOf(h) !== undefined) t.alerts++; if (!(h.qty > 0)) { if (h.buys) t.sold++; else t.watching++; continue; }
+    t.owned++; units[h.symbol] = +h.qty.toFixed(6); if (number(h.cost)) each[h.symbol] = h.cost; const value = pence(+h.qty.toFixed(6) * price * (me.rates?.[currency] ?? 0)); if (Number.isSafeInteger(value)) t.worth += value;
+  }
+  const cash = { n: me.cash.length, pence: 0 }; for (const c of me.cash) { cash.pence += pence(c.amount) || 0; refs.push(`cash:${c.id}`); names[`cash:${c.id}`] = titled(c.name, 'Cash'); }
+  const isa = me.isa?.said && year && Number.isSafeInteger(pence(me.isa.paid)) ? { year: me.isa.year, pence: pence(me.isa.paid) } : null; if (isa) refs.push(`isa:${isa.year}`);
+  return { ...t, worth: t.worth + cash.pence, units, each, cash, isa, quotes, rates: Object.fromEntries(Object.entries({ GBP: 1, ...me.rates }).filter((r): r is [string, number] => number(r[1]) && r[1] > 0)), names, refs };
 }
 
 export default connector({
@@ -73,6 +89,7 @@ export default connector({
     for (const ref of Object.keys(had)) if (!is[ref] && (ref.startsWith('isa:') ? isa?.said !== false || ref !== `isa:${isa.year}` : ref.startsWith('cash:') && !me.cash)) keep(ref, was[ref]);
     const d = await differing(had, items); return { items: d.items, gone: d.gone.filter((r) => !kept[r]), cursor: JSON.stringify({ marks: { ...d.marks, ...kept }, was: is }) };
   },
+  tally,
   async push({ change: c, api }) {
     // (one that's going may be only its ref: nothing else is left of what was taken away from here. And one put back while word of that
     // was on its way is new to core, but may still be there under the ref it had)
@@ -81,7 +98,8 @@ export default connector({
     // called goes by what it's held in, where they've said: any other name would last only until it's next read)
     const was = c.did === 'changed' ? c.before as Money | undefined : undefined, all = (x: Money) => [x.title, x.allDay, x.data], differ = (x: unknown, y: unknown) => JSON.stringify(x ?? null) !== JSON.stringify(y ?? null);
     if (kind === 'isa' ? c.did === 'removed' || (was && differ(all(was), all(i))) : was && [...THERE, ...(was.data.held ? ['account' as const] : [])].some((k) => differ(was.data[k], i.data[k]))) throw new Refused('cannot', LATER);
-    if (kind === 'isa') return { ref };
+    // (of this year's it can be told what has gone in, once it's back there. It keeps no other)
+    if (kind === 'isa') { const { isa } = await now(api); if (c.did === 'changed' && !was && isa && ref === `isa:${isa.year}` && pence(isa.paid) !== i.data.amount) await ask(api, `${at}isa`, { method: 'PUT', body: { paid: i.data.amount / 100 } }); return { ref }; }
     return kind === 'account' ? { ref: await cash(api, c, i, ref.replace(/^cash:/, '')) } : { ref: await holding(api, c, i, ref.replace(/^holding:/, '')) };
   },
 });

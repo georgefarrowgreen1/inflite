@@ -14,7 +14,7 @@ const tells = async (w: World, to: string[], h: Record<string, string> = {}) => 
 
 test('each address says what’s worth telling of: people, everything or nothing', async () => {
   const w = await start(), both = async (to: string) => [await tells(w, [to]), await tells(w, [to], bulk)]; assert.deepEqual(await both('hello'), [1, 0], 'nothing said: people'); assert.deepEqual(await both('never.made'), [1, 0]);
-  await manner(w, 'hello@marsh.example', 'all'); await manner(w, 'shop@marsh.example', 'none'); await manner(w, 'ada@me.inflite.ai', 'people'); assert.deepEqual([await both('hello'), await both('shop'), await both('ada@me.inflite.ai')], [[1, 1], [0, 0], [1, 0]]);
+  await manner(w, 'hello@marsh.example', 'all'); await manner(w, 'shop@marsh.example', 'none'); await manner(w, 'ada@inflite.ai', 'people'); assert.deepEqual([await both('hello'), await both('shop'), await both('ada@inflite.ai')], [[1, 1], [0, 0], [1, 0]]);
 });
 test('it’s where a message belongs that counts, not how it looks', async () => {
   const w = await start(); await manner(w, 'shop@marsh.example', 'people', 'updates'); assert.equal(await tells(w, ['shop']), 0); await run(w, "INSERT INTO senders (account, address, sort) VALUES ('acc_ada', 'maya@lane.example', 'people')"); assert.equal(await tells(w, ['hello'], bulk), 1); await run(w, "UPDATE senders SET sort = 'updates'"); assert.equal(await tells(w, ['hello']), 0);
