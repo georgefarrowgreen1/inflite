@@ -5,7 +5,7 @@
 //   join({ invite, name })        → { me, recovery? }    recovery: this device's passkey can't hold the key, so this code is the only way
 //                                                         back in. Show it, and don't go on until it's been written down
 //   signIn()                      → { me, key }          with a passkey
-//   carryOn()                     → { me, key, first }   with the InFlite account this browser is already signed in to
+//   carryOn(as?)                  → { me, key, first }   with the InFlite account this browser is already signed in to. `as`: only if it's this person's
 //   askPhone(told)                → { url, number, expires, done, stop }     shows a QR code here; `done` settles once the phone agrees
 //   lookQr(id, key) / answerQr()  the phone's side
 //   recoverWith(code)             back in with the recovery key
@@ -13,7 +13,8 @@
 //   answerThem(account) → helpThem(account, words) / turnAway(ask)      the other side: they're on the phone, and these are the words they said
 //   `key` says how the account key stands on this device: 'open', 'locked' (openKey() asks for the passkey, openWith() takes a recovery
 //   key) or 'none' (setUpKey() makes one, and brings the first generation's Chat key with it)
-//   confirm()                     asks for the passkey, to show it's you. data.ts's confirmThen does this for you
+//   confirm()                     asks for the passkey, to show it's you. data.ts's confirmThen does this for you. When this browser can't use
+//                                 theirs it opens ./parts/older.tsx and waits for that, whose own ways are carryOn(as), showMe() and showWith(code)
 //   keyOf(account) / trust(account, box)   someone who can let this person back in, once it's sure the key's theirs; myWords() is what they compare
 //   newKey(others)                replaces the account key; renewing follows the notes being sealed again
 //   addPasskey(), newRecovery(), sealNote(), openSealed(), account(), signOut()
@@ -22,11 +23,12 @@
 import { effect, signal, type Signal } from '@preact/signals';
 import type { AnswerOf, Item } from '@inflite/contract';
 import { LockError, PRF_SALT, askCommit, askWords, gen1, keptTo, keyWords, lockChat, lockNote, lockSecret, newAccountKey, newKeys, newPart, newRecoveryKey, noteEpoch, oneTimePair, openKeys, openPasskey, openRecovery, openSecret, openTo, openWas, proveOpened, recoveryHint, recoveryProof, wrapPasskey, wrapRecovery, wrapTo, type NewWrap, type Note, type Sealed, type Wrap } from '@inflite/crypto';
-import { CallFailed, call, confirmThen, failed, flush, items, kept, load, me, newId, signedIn, signedOut, unsent, waiting, type Me } from './data.ts';
+import { CallFailed, call, confirmThen, failed, flush, items, kept, load, me, newId, refresh, signedIn, signedOut, unsent, waiting, type Me } from './data.ts';
 import { deviceName, en, un, type Bytes } from './parts/browser.ts';
 import { inApp } from './parts/in-app.ts';
 import { openWithKey, renewNotes, renewal, type Key } from './parts/renew.ts';
-import { stopNotifying } from './notices.ts';
+import { stayOn, stopNotifying } from './notices.ts';
+import { askOlder } from './older.ts';
 export { keepNotified, notify, notifying, stopNotifying, type Notifying } from './notices.ts';
 
 const no = (message: string, field?: string) => new CallFailed('cannot', message, { field });
@@ -49,7 +51,7 @@ async function asked(go: () => Promise<Credential | null>, making: boolean, site
     if (e instanceof CallFailed) throw e; const name = (e as Error).name;
     if (name === 'InvalidStateError' && making) throw no('This device already has a passkey for InFlite. Sign in with that one.', 'passkey');
     // (one made at the first generation's old address works here only in a browser that lets the two be one)
-    if (name === 'SecurityError' && site && site !== location.hostname && !location.hostname.endsWith(`.${site}`)) throw no('Your passkey is from InFlite’s old address, and this browser can’t use it here. Sign in to your InFlite account again, then come back.', 'gen1');
+    if (name === 'SecurityError' && site && site !== location.hostname && !location.hostname.endsWith(`.${site}`)) throw no('Your passkey is from InFlite’s old address, and this browser can’t use it here.', 'gen1');
     if (name === 'SecurityError') throw no('Passkeys don’t work at this address. Open InFlite at its own address.', 'passkey');
     if (name === 'NotSupportedError' || name === 'ConstraintError') throw no('This device can’t make that kind of passkey. Try your phone.', 'passkey');
     throw no('That was cancelled, or took too long. Try again.', 'passkey');
@@ -100,11 +102,17 @@ export async function lookForKey(): Promise<KeyState> { if (await held()) return
 async function opened(): Promise<Key> { const k = await held(); if (!k) throw no('Your account key isn’t open on this device yet. Confirm it’s you to open it.', 'key'); return k; }
 
 type Entered = { me: Me; key: KeyState };
-async function entered(who: Me, sealed: Sealed[], k: Key | null): Promise<Entered> { await signedIn(who); if (k) await keep(k); else keyState.value = sealed.length ? 'locked' : 'none'; return { me: who, key: keyState.peek()! }; }
+async function entered(who: Me, sealed: Sealed[], k: Key | null): Promise<Entered> {
+  // (the same person again, on a page that's open: what they had open stays open, and this device goes on being told things, though it's a new sign-in)
+  const again = me.peek()?.account === who.account; await signedIn(who); if (k) await keep(k); else if (!again || !await held()) keyState.value = sealed.length ? 'locked' : 'none';
+  if (again) void stayOn().catch(() => {}); return { me: who, key: keyState.peek()! };
+}
 async function withPasskey(p: Proof, wraps: Wrap[], sealed: Sealed[]): Promise<Key | null> {
   const w = p.prf && wraps.find((x) => x.kind === 'passkey' && x.for === p.id); if (!w) return null;
   try { return await checked(await openPasskey(w, p.prf!), w.epoch, sealed); } catch (e) { if (e instanceof LockError) return null; throw e; }
 }
+
+const NOT_IN_USE = 'That isn’t the recovery key in use. A newer one may have been made.';
 
 /* ---- in ---- */
 export async function join({ invite, name }: { invite: string; name: string }): Promise<Entered & { recovery?: string }> {
@@ -120,20 +128,33 @@ export async function signIn(): Promise<Entered> {
   // (a passkey from the first generation: the one tap is enough to set the account key up too)
   return e.key === 'none' && p.prf ? { ...e, key: (await setUpKey().catch(() => null)) ? 'open' : 'none' } : e;
 }
-export async function carryOn(): Promise<Entered & { first: boolean }> {
-  const r = await call('signin.gen1', { body: { device: deviceName(), zone: zone() } }); return { ...await entered(r.me, r.sealed, null), first: r.first };
+/** `as`: whoever is in here already. They've looked at whose it is, but it could have changed since, and nobody carries on as somebody else. */
+export async function carryOn(as?: string): Promise<Entered & { first: boolean }> {
+  const r = await call('signin.gen1', { body: { device: deviceName(), zone: zone() } }); if (as && r.me.account !== as) { await call('signout').catch(() => {}); void refresh(() => true); throw no('Somebody else is signed in to the older InFlite in this browser now, so you’ve been signed out here.', 'account'); }
+  return { ...await entered(r.me, r.sealed, null), first: r.first };
 }
 /** The last passkey used here, for the moment it takes to set up a key with it. */
 let last: Proof | null = null, forgetting: ReturnType<typeof setTimeout> | undefined;
 const remember = (p: Proof) => { last = p; clearTimeout(forgetting); forgetting = setTimeout(() => { last?.prf?.fill(0); last = null; }, 5 * 60e3); };
 let confirming: Promise<void> | null = null;
-/** Asks for a passkey, and opens the account key with it if it's locked here. Two askers share one ask. */
+/** Asks for a passkey, and opens the account key with it if it's locked here. Two askers share one ask. One that this browser can't use, or
+ *  that they haven't got, is put right in a sheet of its own, and whatever asked carries on once that's done. */
 export function confirm(): Promise<void> {
   return confirming ??= (async () => {
-    const start = await call('signin.start', { body: { purpose: 'confirm' } }), p = await use(options(start.options)).catch(async (e: unknown) => { throw key && (await otherWays().catch(() => null))?.passkey === 'gone' ? no('That was cancelled, or took too long. If this device has no passkey of its own yet, add one first, in Settings, under Ways back in.', 'passkey') : e; });
-    const r = await call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName() } }); remember(p);
-    if (!await held()) { const k = await withPasskey(p, r.wraps, r.sealed); if (k) await keep(k); else keyState.value = r.sealed.length ? 'locked' : 'none'; } await signedIn(r.me);
+    let why: 'address' | 'none' = 'none';
+    try { await showMe(() => { why = 'address'; }); } catch (e) { if (failed(e).field !== 'gen1') throw e; await askOlder(why).catch(() => { throw no('InFlite couldn’t check that it’s you, so nothing was changed. Try again when you’re ready.', 'gen1'); }); }
   })().finally(() => { confirming = null; });
+}
+/** With a passkey, or not at all. `began`: they have one, and it's being asked for. */
+export async function showMe(began?: () => void): Promise<void> {
+  const start = await call('signin.start', { body: { purpose: 'confirm' } }); began?.();
+  const p = await use(options(start.options)).catch(async (e: unknown) => { throw failed(e).field !== 'gen1' && key && (await otherWays().catch(() => null))?.passkey === 'gone' ? no('That was cancelled, or took too long. If this device has no passkey of its own yet, add one first, in Settings, under Ways back in.', 'passkey') : e; });
+  const r = await call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName() } }); remember(p);
+  if (!await held()) { const k = await withPasskey(p, r.wraps, r.sealed); if (k) await keep(k); else keyState.value = r.sealed.length ? 'locked' : 'none'; } await signedIn(r.me);
+}
+/** With their recovery key, which makes a passkey that works here. One that's somebody else's would sign them in as that person, so it's looked at first. */
+export async function showWith(code: string): Promise<void> {
+  await plainly((async () => { const hint = await recoveryHint(code), { wraps } = await call('keys.get'); if (!wraps.some((w) => w.kind === 'recovery' && w.for === hint)) throw no(NOT_IN_USE, 'code'); })()); await recoverWith(code);
 }
 /** Opens the account key here with a passkey. False: that passkey can't, so it takes the recovery key. */
 export async function openKey(): Promise<boolean> { if (await held() || await openLeft()) return true; await confirm(); return !!await held(); }
@@ -151,7 +172,7 @@ async function mend(k: Key, wraps: Wrap[]) { const p = last; if (p?.prf && !wrap
 /** Opens the account key here with the recovery key, when no passkey can. */
 export async function openWith(code: string): Promise<void> {
   await plainly((async () => {
-    const hint = await recoveryHint(code), { wraps, sealed } = await call('keys.get'), w = wraps.find((x) => x.kind === 'recovery'); if (!w || w.for !== hint) throw no('That isn’t the recovery key in use. A newer one may have been made.', 'code');
+    const hint = await recoveryHint(code), { wraps, sealed } = await call('keys.get'), w = wraps.find((x) => x.kind === 'recovery'); if (!w || w.for !== hint) throw no(NOT_IN_USE, 'code');
     const k = await checked(await openRecovery(w, code), w.epoch, sealed); await keep(k); void mend(k, wraps);
   })());
 }
@@ -166,8 +187,9 @@ export async function otherWays(): Promise<{ recovery: boolean; trusted: boolean
 export async function setUpKey(password?: string): Promise<{ chat: 'brought' | 'locked' | 'none'; recovery?: string }> {
   return plainly(confirmThen(async () => {
     const had = await call('keys.get'); if (had.epoch) { if (!await openKey()) throw no('Your account key was set up on another device. Open it with your recovery key.', 'key'); return { chat: 'none' as const }; }
-    const p = last ?? (await confirm(), last!), old = had.old ?? (await call('keys.get')).old, jwk = await oldChat(old, p, password), ak = newAccountKey(), k = await newKeys(ak, 1, jwk ?? undefined);
-    const code = p.prf ? null : (await newRecoveryKey()).code, wrap = p.prf ? await wrapPasskey(ak, 1, p.id, p.prf) : await wrapRecovery(ak, 1, code!);
+    // (somebody who showed it's them by way of the older InFlite used no passkey, so there's none to lock it with)
+    const p = last ?? (await confirm(), last), old = had.old ?? (await call('keys.get')).old, jwk = await oldChat(old, p, password), ak = newAccountKey(), k = await newKeys(ak, 1, jwk ?? undefined);
+    const code = p?.prf ? null : (await newRecoveryKey()).code, wrap = p?.prf ? await wrapPasskey(ak, 1, p.id, p.prf) : await wrapRecovery(ak, 1, code!);
     await call('keys.start', { body: { keys: k.keys, wraps: [wrap], sealed: k.sealed } }); await keep({ ak, epoch: 1, sealed: k.sealed });
     return { chat: jwk ? 'brought' as const : old && (old.vault || old.passkeys.some((x) => x.vault)) ? 'locked' as const : 'none' as const, ...(code ? { recovery: code } : {}) };
   }));

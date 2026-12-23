@@ -34,6 +34,7 @@ What several screens need, so that they say it and do it the same way. `.ts` fil
 | `in-hand.ts` | `useInHand(on)`: something would be lost if the page went, such as a recording or a file going up. The browser asks first, and InFlite won't open itself again until it's done. A field that's written down as it's typed has `data-kept`. |
 | `not-kept.tsx` | `<LiveOnly>`: `Ready`, for what's never written to the device (what can get in, tokens, webhooks). |
 | `getting-in.ts`, `ways-back.tsx`, `connect.tsx`, `ender.tsx`, `you.tsx`, `page.tsx` | Joining, connecting and what can get in, for welcome and settings. `<Connect of onDone />` signs in to any service, whichever way it does it. `<Page>` is a step on a screen of its own. |
+| `coming-in.ts`, `invited.tsx` | An invitation, kept until it’s used, for someone new, someone here already, and someone from the older InFlite; and what a sign-in there means for whoever’s here (`foundThere`, `olderSite`, `useBack`). |
 | `faces.ts` | `faceOf(account)`: the address of someone's photo, for `src` beside their name, or undefined for their initial. The shell keeps the list. |
 | `kept-files.ts` | `srcOf(item)`: where a file is shown from. `bytesOf(item, signal)`: the file itself, to send on. Each from this device when it's kept here. |
 | `reaching.tsx`, `setup.tsx` | What Day says first, one at a time: `<Reaching><Setup on="day" /></Reaching>`. |

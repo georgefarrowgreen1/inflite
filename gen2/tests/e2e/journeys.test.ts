@@ -28,7 +28,7 @@ const today = () => dayAt(ZONE, Date.now());
 /* ---- arriving ---- */
 for (const [where, at] of BOTH) test(`an invitation becomes a useful Day in four steps, on ${where}`, { timeout: 90_000 }, async () => {
   const { url } = await c.maya.ok('invite.make', '/v2/invites', { method: 'POST', body: { name: 'Uma', space: c.ids.home, spaceRole: 'edit', role: 'member' } }), d = await fresh(at, '/welcome'), p = d.page; await p.goto(url);
-  await title(p, 'Maya Okafor invited you to InFlite'); await fine(p, at, 'join-1'); await press(p, 'Join with a passkey');
+  await title(p, 'Maya Okafor invited you to InFlite'); await fine(p, at, 'join-1'); await press(p, /^I’m new here/);
   await title(p, 'What should people call you?'); await p.getByLabel('Your name').fill(`Uma ${where}`); await press(p, 'Create account');
   await title(p, 'Choose a way back in'); await fine(p, at, 'join-3'); await press(p, 'Do this later');
   await title(p, 'Start your day'); await press(p, 'Say where home is'); await sheet(p).getByLabel('Find it').fill('Read'); await sheet(p).getByRole('button', { name: /^Reading/ }).click(); await button(p, /^Home: Reading/).waitFor();
