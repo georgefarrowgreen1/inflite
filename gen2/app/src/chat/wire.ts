@@ -30,7 +30,9 @@ export interface Wire {
 export const OLDER = 200, BREATH = 400, AGAIN = 2000, SELDOM = 60e3;
 /** InFlite takes it that a chat's open for 75 seconds after it's told so. Someone's typing until they've said nothing for `TYPES`, and while they are it's said every `SAYS`. */
 export const HERE = 45e3, TYPES = 9e3, SAYS = 4e3;
-const DAY = 864e5, HOUR = 36e5, FOLLOW = 'inflite:chat:follow';
+const DAY = 864e5, HOUR = 36e5;
+/** Held from asking what's new, or what was said before, until that's written down here. (send.ts holds it too, for what an answer made ready earlier would undo.) */
+export const FOLLOW = 'inflite:chat:follow';
 
 /** When something that fades goes, by the same sum as InFlite's, where this device can do it: so long after it's been read, once all the others have. In a group only InFlite
  *  knows when that was for someone else's, and where somebody doesn't show when they've read things it goes by other rules: those go when InFlite says so. */

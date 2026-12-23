@@ -68,13 +68,14 @@ export function shown(d: ShownDeps): Shown {
   const forSaid = (s: Said): Want => ({ key: s.id, sig: sigOf(s), at: s.at, go: () => opener.said(s).then((o) => quoting(o, s.chat)) }), forMark = (m: MarkRow): Want => ({ key: `${m.msg} ${m.by}`, sig: `${m.id} ${m.body.length}`, at: m.at, go: () => opener.mark(m) });
   const forLater = (l: LaterRow): Want => ({ key: `later ${l.id}`, sig: `${l.version}`, at: '', go: () => opener.later(l) }), forOut = (o: Out): Want => ({ key: `out ${o.turn}`, sig: 'box' in o ? o.box ?? '' : '', at: '~', go: () => opener.waiting(o) });
   const isWords = (s: Said) => !s.back && !s.note;
+  /** Whoever waits for what isn't wanted any more has it. */ const done = () => { for (const x of [...waiters]) { for (const k of x.keys) if (!wanted.has(k)) x.keys.delete(k); if (!x.keys.size) { waiters.splice(waiters.indexOf(x), 1); x.ok(); } } };
   function want(all: Want[], wake = false): void {
-    if (over || asleep && !wake) return; for (const w of all) { if (opened.get(w.key)?.sig === w.sig) continue; wanted.set(w.key, w); } if (busy || !wanted.size) return; busy = true;
+    if (over || asleep && !wake) return; for (const w of all) if (opened.get(w.key)?.sig !== w.sig && wanted.get(w.key)?.sig !== w.sig) wanted.set(w.key, w); if (busy || !wanted.size) return; busy = true;
     void (async () => {
       while (wanted.size && !over) {
         // (the newest first: that's what's being looked at)
-        const some = [...wanted.values()].sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0).slice(0, AT_ONCE); await Promise.all(some.map(async (w) => { let v: unknown; try { v = await w.go(); } catch { v = null; } opened.set(w.key, { sig: w.sig, v }); if (wanted.get(w.key) === w) wanted.delete(w.key); }));
-        for (const x of [...waiters]) { for (const w of some) x.keys.delete(w.key); if (!x.keys.size) { waiters.splice(waiters.indexOf(x), 1); x.ok(); } } more.value++; if (wanted.size) await pause(0);
+        const some = [...wanted.values()].sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0).slice(0, AT_ONCE); await Promise.all(some.map(async (w) => { let v: unknown; try { v = await w.go(); } catch { v = null; } /* (what's been changed since isn't put back to this) */ if (wanted.get(w.key) === w) { opened.set(w.key, { sig: w.sig, v }); wanted.delete(w.key); } }));
+        done(); more.value++; if (wanted.size) await pause(0);
       }
       busy = false;
     })();
@@ -166,12 +167,13 @@ export function shown(d: ShownDeps): Shown {
     const b = waitingWords(o, mine), known = opened.get(`out ${o.turn}`)?.sig === o.box;
     return { id: o.id, at: o.at, mine: true, by: account, name: nameOf(account), avatar: d.face(account) ?? null, ...(b ? { body: b } : { not: known ? 'locked' as const : 'opening' as const }), files: b ? waits(b) : [], marks: [], going: goingOf(o), can: { edit: false, back: false, forward: false, mark: false } };
   }
-  function lineOf(s: Said, on: MarkRow[], c: ChatRow, mine: Out[]): Line {
+  /** `was`: the line as it's drawn now. What's been changed stays as it was until what it was changed to is open, so that nothing's gone for a moment. */
+  function lineOf(s: Said, on: MarkRow[], c: ChatRow, mine: Out[], was?: Line): Line {
     const of = mine.filter((o) => o.id === s.id), last = <D extends Out['do']>(what: D) => of.filter((o): o is Out & { do: D } => o.do === what).at(-1), going = of.filter((o) => o.trouble?.why === 'no' || o.do === 'edit').at(-1), took = last('back'), edit = last('edit'), my = s.by === account, back = !!s.back || !!took && took.trouble?.why !== 'no';
-    const o = isWords(s) && !back ? saidIn(s) : undefined, changed = edit && edit.trouble?.why !== 'no' ? had<Body | null>(`out ${edit.turn}`, edit.box) : undefined, body = back || s.note ? undefined : changed ?? (o && 'body' in o ? o.body : undefined), open = !c.ended && !c.left;
+    const o = isWords(s) && !back ? saidIn(s) ?? (was?.body && { body: was.body }) : undefined, to = edit && edit.trouble?.why !== 'no' ? had<Body | null>(`out ${edit.turn}`, edit.box) : null, changed = to === undefined && was?.edited ? was.body : to, body = back || s.note ? undefined : changed ?? (o && 'body' in o ? o.body : undefined), open = !c.ended && !c.left;
     // (a file it names that InFlite doesn't have with it isn't there for anyone)
     const files = (body?.files ?? []).map((f): Had => { const is = s.files.find((x) => x.id === f.id), seen = !!is?.once && (my ? is.opened.some((a) => a !== account) : is.opened.includes(account) && !(clock.value - (undrawn.value.get(f.id) ?? -Infinity) < UNDRAWN)); return { ...f, ...(is?.once ? { once: true as const } : {}), ...(seen ? { seen: true as const } : {}), ...(!is || is.gone ? { gone: true as const } : {}) }; });
-    const mark = last('mark'), marks = on.filter((m) => m.by !== account || !mark || mark.trouble?.why === 'no').flatMap((m): Marked[] => { const v = had<Mark | null>(`${m.msg} ${m.by}`, `${m.id} ${m.body.length}`); return v ? [{ by: m.by, name: nameOf(m.by), mine: m.by === account, mark: v }] : []; }); if (mark?.box && mark.trouble?.why !== 'no') { const v = had<Mark | null>(`out ${mark.turn}`, mark.box); if (v) marks.push({ by: account, name: nameOf(account), mine: true, mark: v }); }
+    const mark = last('mark'), markOf = (key: string, sig: string, by: string) => { const v = had<Mark | null>(key, sig); return v === undefined ? was?.marks.find((m) => m.by === by)?.mark : v; }, marks = on.filter((m) => m.by !== account || !mark || mark.trouble?.why === 'no').flatMap((m): Marked[] => { const v = markOf(`${m.msg} ${m.by}`, `${m.id} ${m.body.length}`, m.by); return v ? [{ by: m.by, name: nameOf(m.by), mine: m.by === account, mark: v }] : []; }); if (mark?.box && mark.trouble?.why !== 'no') { const v = markOf(`out ${mark.turn}`, mark.box, account); if (v) marks.push({ by: account, name: nameOf(account), mine: true, mark: v }); }
     const them = others(c).filter((p) => p.joined <= s.at), read = them.filter((p) => p.read && p.read >= s.at).length, reached = them.filter((p) => p.got && p.got >= s.at || p.read && p.read >= s.at).length, fades = goesAt(s, c, { account, receipts: me.value?.receipts ?? true }), goes = fades && Math.min(fades, goesBy(s)), young = my && s.form !== 1 && open && !back && !s.note && clock.value - ms(s.at) < DAY;
     return {
       id: s.id, at: ms(s.at), mine: my, by: s.by, name: nameOf(s.by), avatar: d.face(s.by) ?? null, ...(body ? { body } : s.note ? { happened: happened(s) } : { not: back ? 'back' as const : !o ? 'opening' as const : 'not' in o ? o.not : 'locked' as const }), files, marks: back ? [] : marks, ...(going ? { going: goingOf(going) } : {}),
@@ -248,7 +250,7 @@ export function shown(d: ShownDeps): Shown {
     const all = computed<Line[]>(() => {
       void more.value; const c = rows.value.get(w.chat.value ?? ''); if (!c) return []; const mine = outOf(c.id), hidden = new Set(mine.flatMap((o) => o.do === 'hide' ? [o.id] : [])), is = w.said.value.filter((s) => !hidden.has(s.id) && !faded(s, c)), has = new Set(is.map((s) => s.id));
       // (what comes once there's something to look at is drawn when its words are open: drawn before, it'd be read out without them, and grow under whoever's reading)
-      const at = is.map((s) => lineOf(s, w.marks.value.get(s.id) ?? [], c, mine)); if (!drawn) drawn = w.ready.value && at.every((l) => l.not !== 'opening');
+      const at = is.map((s) => lineOf(s, w.marks.value.get(s.id) ?? [], c, mine, asleep ? undefined : lines.get(s.id)?.line)); if (!drawn) drawn = w.ready.value && at.every((l) => l.not !== 'opening');
       return [...(drawn ? at.filter((l) => l.not !== 'opening' || lines.has(l.id)) : at).map(same), ...(w.short.value ? [] : mine.flatMap((o) => o.do === 'say' && !has.has(o.id) && !hidden.has(o.id) && !isStale(o, clock.value) ? [same(lineOfOut(o, mine))] : []))];
     });
     const later = computed<Later[]>(() => {
@@ -274,9 +276,9 @@ export function shown(d: ShownDeps): Shown {
   /** Goes up as anything's written that a chat is made of. */ let wrote = 0;
   /** What's just gone was written here, so it needn't be opened to be read: a line would be without its words for a moment. */
   function known(all: Write[]): void {
-    const is = out.peek(), went = new Set(all.flatMap((x) => x.in === 'out' && 'drop' in x ? [x.drop] : [])); if (!is.length) return;
-    for (const x of all) if ('put' in x && x.in === 'said') { const s = x.put, o = is.filter((o) => o.id === s.id && (o.do === 'say' && !s.edited || o.do === 'edit' && went.has(o.turn))).at(-1), b = o && 'box' in o && had<Body | null>(`out ${o.turn}`, o.box ?? ''); if (b && isWords(s) && opened.get(s.id)?.sig !== sigOf(s)) opened.set(s.id, { sig: sigOf(s), v: { body: b } satisfies Opened }); }
-      else if ('put' in x && x.in === 'marks' && x.put.by === account) { const m = x.put, o = is.filter((o) => o.do === 'mark' && o.mark === m.id && went.has(o.turn)).at(-1), v = o && 'box' in o && o.box && had<Mark | null>(`out ${o.turn}`, o.box); if (v) opened.set(`${m.msg} ${m.by}`, { sig: `${m.id} ${m.body.length}`, v }); }
+    const knows = (key: string, o: Had1) => { opened.set(key, o); if (wanted.delete(key)) done(); }, is = out.peek(), went = new Set(all.flatMap((x) => x.in === 'out' && 'drop' in x ? [x.drop] : [])); if (!is.length) return;
+    for (const x of all) if ('put' in x && x.in === 'said') { const s = x.put, o = is.filter((o) => o.id === s.id && (o.do === 'say' && !s.edited || o.do === 'edit' && went.has(o.turn))).at(-1), b = o && 'box' in o && had<Body | null>(`out ${o.turn}`, o.box ?? ''); if (b && isWords(s) && opened.get(s.id)?.sig !== sigOf(s)) knows(s.id, { sig: sigOf(s), v: { body: b } satisfies Opened }); }
+      else if ('put' in x && x.in === 'marks' && x.put.by === account) { const m = x.put, o = is.filter((o) => o.do === 'mark' && o.mark === m.id && went.has(o.turn)).at(-1), v = o && 'box' in o && o.box && had<Mark | null>(`out ${o.turn}`, o.box); if (v) knows(`${m.msg} ${m.by}`, { sig: `${m.id} ${m.body.length}`, v }); }
   }
   const draftName = (k: string) => /^(?:draft|strip):(.*)$/.exec(k)?.[1], hasDraft = new Map<string, boolean>();
   const drafted = () => { const is = new Set([...hasDraft].flatMap(([k, on]) => on ? [draftName(k)!] : [])); if (is.size !== drafts.peek().size || [...is].some((c) => !drafts.peek().has(c))) drafts.value = is; };
@@ -346,7 +348,13 @@ export function shown(d: ShownDeps): Shown {
       const w = windowOf(id, at), key = `${id} ${at ?? ''}`;
       return { talk: w.talk, use() { if (w.over && !over) { w.over = w.left = w.begun = false; w.ready.value = false; windows.set(key, w); void begin(w); } w.used++; early.delete(w); if (w.left) { w.left = false; const c = rows.peek().get(w.chat.peek() ?? ''); if (c) { newAt(w, mineIn(c).unread, [c.mine.read, readTo.get(c.id) ?? ''].sort().at(-1)!); void draft(w, c.id); void afresh(w); } } let done = false; return () => { if (done) return; done = true; if (!--w.used) { w.left = true; void letGo(key, w); } }; } };
     },
-    async line(id) { const f = await whole(id); if (!f) { const its = () => out.peek().filter((x) => x.id === id), o = its().find((x) => x.do === 'say'); if (!o) return null; await until(its().filter((x) => 'box' in x && x.box).map(forOut)); return lineOfOut(o, its()); } const on = await db.marksOn([id]), of = out.peek().filter((o) => o.id === id && 'box' in o && o.box); await until([...(isWords(f.s) ? [forSaid(f.s)] : []), ...on.map(forMark), ...of.map(forOut)]); return lineOf(f.s, on, f.c, out.peek().filter((o) => o.chat === f.c.id)); },
+    async line(id) {
+      // (what's waiting may go while it's being opened, and then it's what was written in its place that's to be open)
+      for (;;) {
+        const n = wrote, f = await whole(id); if (!f) { const its = () => out.peek().filter((x) => x.id === id), o = its().find((x) => x.do === 'say'); if (!o) return null; await until(its().filter((x) => 'box' in x && x.box).map(forOut)); return lineOfOut(o, its()); }
+        const on = await db.marksOn([id]), of = out.peek().filter((o) => o.id === id && 'box' in o && o.box); await until([...(isWords(f.s) ? [forSaid(f.s)] : []), ...on.map(forMark), ...of.map(forOut)]); if (n === wrote || over) return lineOf(f.s, on, f.c, out.peek().filter((o) => o.chat === f.c.id));
+      }
+    },
     async readBy(id) {
       const f = await whole(id), r: ReadBy = { read: [], got: [], not: [], silent: [] }; if (!f) return r; const { s, c } = f, hides = me.peek()?.receipts === false, /* whoever was there first of those who've read it */ all = others(c).filter((p) => p.joined <= s.at).sort((a, b) => (a.read ?? '').localeCompare(b.read ?? ''));
       // (when is known of the last they'd read, and in a chat of two of one that fades: of any before it, only that it's been read)
@@ -360,7 +368,7 @@ export function shown(d: ShownDeps): Shown {
         if (page.length < 200) break;
       } return all;
     },
-    again() { for (const [k, o] of opened) if (o.v === null || (o.v as { not?: string }).not) opened.delete(k); more.value++; need(); },
+    again() { for (const [k, o] of opened) if (o.v === null || (o.v as { not?: string }).not) opened.delete(k); /* (nor is what's being opened with what was trusted before) */ for (const [k, w] of wanted) wanted.set(k, { ...w }); more.value++; need(); },
     stop() { over = true; for (const f of off) f(); for (const w of windows.values()) w.over = true; windows.clear(); wanted.clear(); opened.clear(); for (const x of waiters.splice(0)) x.ok(); },
   };
 }
