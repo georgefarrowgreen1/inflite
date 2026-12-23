@@ -6,9 +6,9 @@
 //   const n = await phone.next()                        the next that's come: { title, body, url, tag, chat }
 //   await phone.show(n)                                 what this device shows for it: { title, body, tag }
 //   await phone.press(tag)                              and where that takes them, as a path
-//   phone.sent                                          every one that's come, opened
+//   await phone.look()                                  every one that's come, once all that were on their way have: so that what isn't among them never went
 import assert from 'node:assert/strict'; import type { Page, Worker } from 'playwright'; import { Response as Said, type Request as Asked } from 'miniflare';
-import type { Device } from './people.ts'; import type { Stack } from './stack.ts'; import type {} from './hands.ts';
+import type { FoundJob } from '@inflite/contract'; import type { Device } from './people.ts'; import type { Stack } from './stack.ts'; import type {} from './hands.ts';
 
 export const SERVICE = 'https://fcm.googleapis.com/fcm/send/';
 export interface Sent { title: string; body?: string; url: string; tag?: string; chat?: string }
@@ -43,21 +43,25 @@ async function opened(h: Had, body: Bytes): Promise<Sent> {
 }
 
 interface There { shows: Shown[]; opens: string[]; registration: ServiceWorkerRegistration; clients: { openWindow(u: string): Promise<unknown> } }
-export interface Notified { sent: Sent[]; /** the next one, waited for */ next(): Promise<Sent>; show(n: Sent): Promise<Shown>; /** what's up, by its tag */ up(): Promise<Shown[]>; press(tag: string): Promise<string>; /** the page that's nothing of InFlite's */ bare: Page; worker: Worker; wrong: string[]; /** opens all that's come so far */ look(): Promise<Sent[]> }
+export interface Notified { /** the next one, waited for */ next(): Promise<Sent>; show(n: Sent): Promise<Shown>; /** what's up, by its tag */ up(): Promise<Shown[]>; press(tag: string): Promise<string>; /** the page that's nothing of InFlite's */ bare: Page; worker: Worker; wrong: string[]; /** all there are, the last of them come */ look(): Promise<Sent[]> }
 const until = async <T>(what: string, f: () => Promise<T | undefined | false> | T | undefined | false, ms = 30_000): Promise<T> => { for (const end = Date.now() + ms; ; await new Promise((ok) => { setTimeout(ok, 60); })) { const x = await f(); if (x) return x; if (Date.now() > end) assert.fail(`never happened: ${what}`); } };
 /** Turns notices on for this device, in Settings, as a person does it. Its page has to be signed in. */
 export async function notified(d: Device, s: Stack, post: Postbox): Promise<Notified> {
   await d.context.addInitScript(standIn, SERVICE); await d.context.grantPermissions(['notifications']); const p = await d.context.newPage(), wrong: string[] = []; await p.goto(`${s.url}/settings/notifications`); await p.evaluate(async () => { await navigator.serviceWorker.ready; });
-  const sw = p.getByRole('switch', { name: 'Notifications on this device', exact: true }); await sw.waitFor(); if (!await sw.isChecked()) await sw.click(); const had = await until('this device can be told', () => p.evaluate(() => JSON.parse(localStorage.getItem('test:push') ?? 'null') as Had | null ?? undefined)); await until('InFlite has its address', () => p.evaluate(async () => (await hands.data.call('push.list')).devices.some((x) => x.here)));
+  const sw = p.getByRole('switch', { name: 'Notifications on this device', exact: true }); await sw.waitFor(); if (!await sw.isChecked()) await sw.click(); const had = await until('this device can be told', () => p.evaluate(() => JSON.parse(localStorage.getItem('test:push') ?? 'null') as Had | null ?? undefined)); await until('InFlite has its address', () => p.evaluate(async () => (await hands.data.call('push.list')).devices.some((x) => x.here))); const account = await p.evaluate(async () => (await hands.data.call('me.get')).account);
   // (what's left open is a picture: nothing of InFlite's helps with what's shown)
   const bare = p; await bare.goto(`${s.url}/icon-192.png`); const worker = await until('the service worker', () => d.context.serviceWorkers()[0]), cdp = await d.context.newCDPSession(bare), reg = new Promise<string>((ok) => { cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => { const r = e.registrations.find((x) => !x.isDeleted); if (r) ok(r.registrationId); }); });
   cdp.on('ServiceWorker.workerErrorReported', (e) => wrong.push(e.errorMessage.errorMessage)); await cdp.send('ServiceWorker.enable'); const registrationId = await reg;
   // (asking a browser for its notifications while one's on its way can lose it, so the worker says when each is there)
   await worker.evaluate(() => { const w = globalThis as unknown as There, show = w.registration.showNotification.bind(w.registration); w.shows = []; w.opens = []; w.registration.showNotification = async (title, o) => { await show(title, o); w.shows.push({ title, body: o?.body, tag: o?.tag ?? '' }); }; w.clients.openWindow = async (u) => { w.opens.push(u); return null; }; });
-  const sent: Sent[] = []; let took = 0, n = 0; const look = async () => { const all = post.of(had.endpoint); while (sent.length < all.length) sent.push(await opened(had, all[sent.length]!)); return sent; };
+  const sent: Sent[] = [], LAST = 'the last'; let read = 0, took = 0, n = 0, last = 0; const open = async () => { const all = post.of(had.endpoint); while (read < all.length) { const x = await opened(had, all[read++]!); if (x.tag === LAST) last++; else sent.push(x); } };
+  // (one goes from the queue to live, and to the queue again, before it's here. So one that's only the test's goes the same way behind them, twice, as those that go together may come in any order)
+  const jobs = await s.mf.getQueueProducer<FoundJob>('JOBS', 'live'), look = async () => {
+    for (let i = 0; i < 2; i++) { const was = last; await jobs.send({ do: 'found', account, items: [], tell: [{ account, title: 'The last', url: '/', tag: LAST, kind: 'account' }] }); await until('all that’s on its way is here', async () => { await open(); return last > was; }); } return sent;
+  };
   return {
-    sent, bare, worker, wrong, look,
-    next: () => until('a notice comes', async () => { await look(); return sent.length > took && sent[took++]; }),
+    bare, worker, wrong, look,
+    next: () => until('a notice comes', async () => { await open(); return sent.length > took && sent[took++]; }),
     async show(m) { const at = n++; await cdp.send('ServiceWorker.deliverPushMessage', { origin: s.url, registrationId, data: JSON.stringify(m) }); return until('it’s shown', () => worker.evaluate((at) => (globalThis as unknown as There).shows[at], at)); },
     up: () => worker.evaluate(async () => (await (globalThis as unknown as There).registration.getNotifications()).map((x) => ({ title: x.title, body: x.body, tag: x.tag }))),
     // (an event that a script makes can't be waited for, and may only open a window if a person really pressed: the first is lent to it, and the second's written down)
