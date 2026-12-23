@@ -14,7 +14,7 @@ export interface Door {
   /** a message this mailbox gave, handed to mail */
   mail(raw: Uint8Array, at: { uid: string; seen: boolean; sent?: boolean }): Promise<void>;
   /** what's read and put away here is to be so there, and the other way about. Without it, `seen` is told of nothing */
-  mirror?: boolean; seen?(changes: Mark[]): Promise<void>;
+  mirror?: boolean; fitness?: boolean; seen?(changes: Mark[]): Promise<void>;
   /** the mailbox server it has just opened, whose word on who sent a message mail believes */
   reads(host: string): void;
 }
@@ -31,7 +31,7 @@ export function apiFor(o: Door): Api {
     } catch (e) { alive(); if (e instanceof Refused || e instanceof TryLater || e instanceof TooBig) throw e; throw new TryLater(300, `${c.name} isn’t answering`); }
   };
   const api: Api = {
-    fields: o.fields, zone: o.actor.zone, now: new Date(deps.now()), mirror: !!o.mirror,
+    fields: o.fields, zone: o.actor.zone, now: new Date(deps.now()), mirror: !!o.mirror, fitness: !!o.fitness,
     async fetch(url, init = {}) {
       alive(); let token = await o.token?.(), r = await go(url, init, token); alive();
       if (r.status === 401 && o.token) {

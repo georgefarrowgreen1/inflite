@@ -8,6 +8,7 @@ import { broke, type Ctx } from '../env.ts';
 import { follow } from '../fitness/arrive.ts';
 import { letGo } from '../fitness/bytes.ts';
 import { FITNESS } from '../fitness/home.ts';
+import { nightIn } from '../fitness/nights.ts';
 import { sharesJoined } from '../fitness/shares.ts';
 import { REACH, known, numbersFor, saidOf, save, settle, steadily, usedOf, wroteOf, type Fit, type Known, type Said, type Saving, type Src } from '../fitness/work.ts';
 import { unmade, type Came } from '../homes.ts';
@@ -109,10 +110,10 @@ async function activities(g: Go): Promise<boolean> {
     await joined(g, [...groups.values()]); return false;
   }, busy);
 }
-/** Rides only a service here had, and nobody in the older one: joined among themselves, and InFlite's from now on. */
+/** Rides only a service here had, and nobody in the older one: joined among themselves, and InFlite's from now on. (Apple Health's nights are kept as things done too, and aren't rides: `nights` has those) */
 export async function others(g: Go): Promise<boolean> {
   const { db, me } = g; return steadily(async () => {
-    const { results } = await db.prepare(`SELECT * FROM items WHERE owner = ?1 AND type = 'activity' AND deleted IS NULL AND ref IS NOT NULL AND source IN (SELECT value FROM json_each(?2)) AND json_extract(data, '$.done') = 1 ORDER BY starts, id LIMIT ${LOT}`).bind(me, j(CONNECTED)).all<Row>(); if (!results.length) return true;
+    const { results } = await db.prepare(`SELECT * FROM items WHERE owner = ?1 AND type = 'activity' AND deleted IS NULL AND ref IS NOT NULL AND source IN (SELECT value FROM json_each(?2)) AND json_extract(data, '$.done') = 1 AND NOT (source = 'apple-health' AND ref LIKE 'night:%') ORDER BY starts, id LIMIT ${LOT}`).bind(me, j(CONNECTED)).all<Row>(); if (!results.length) return true;
     const lastStart = results.at(-1)!.starts, all = [...(await known(db, results.map((r) => r.id))).values()].sort((a, b) => (a.row.starts ?? 0) - (b.row.starts ?? 0)), full = results.length === LOT, groups: Group[] = [], outs: (Outing & { x: Group })[] = [], said = await saidBy(db, me, all.map((k) => sourceOf(k.row))), owners = await known(db, [...new Set([...said.values()].map((s) => s.item))]), at = (id: string) => groups.find((x) => x.mine?.row.id === id || x.beside.some((k) => k.row.id === id));
     for (const k of all) {
       // (joined to another the last time, and still said of that one: it's that one's again, if it's still to be seen)
@@ -124,11 +125,6 @@ export async function others(g: Go): Promise<boolean> {
 }
 
 /* ---- what else had put things in the diary ---- */
-/** "Slept 7 h 12 min", read back out of the words Apple Health's nights were kept as. */
-export function nightIn(r: Pick<Row, 'title' | 'data' | 'ref'>) {
-  const notes = (JSON.parse(r.data) as { notes?: string }).notes ?? '', of = (re: RegExp) => { const m = re.exec(notes); return m ? Number(m[1]) : null; }, t = /^Slept (?:(\d+) h)? ?(?:(\d+) min)?$/.exec(r.title), minutes = t && (t[1] || t[2]) ? Number(t[1] ?? 0) * 60 + Number(t[2] ?? 0) : null;
-  return { day: r.ref!.slice(6), hrv: of(/Heart rate variability ([\d.]+)/), rest: of(/Resting heart rate (\d+)/), minutes };
-}
 export async function nights(g: Go): Promise<boolean> {
   const { c, db, me } = g, now = +c.now; return steadily(async () => {
     const { results } = await db.prepare(`SELECT * FROM items WHERE owner = ?1 AND source = 'apple-health' AND ref LIKE 'night:%' AND deleted IS NULL LIMIT ${LOT}`).bind(me).all<Row>(); if (!results.length) return true; const writes = results.map((r): Write => ({ was: r, now: away(r, now) })), read = results.map(nightIn).filter((n) => /^\d{4}-\d\d-\d\d$/.test(n.day) && (n.hrv ?? n.rest ?? n.minutes) !== null); await commit(db, writes, [
@@ -189,7 +185,7 @@ async function extra(g: Go, r: Rest): Promise<boolean> {
 /* ---- the one that shows it ---- */
 export const HOME = 'INSERT INTO homes (account, part, at, back, was) VALUES (?1, ?2, ?3, NULL, json_patch(\'{}\', ?4)) ON CONFLICT (account, part) DO UPDATE SET at = excluded.at, back = NULL, was = json_patch(homes.was, ?4)';
 /** An item that some place still calls its own: one of their connections, or the older one, spoke while this was going on. */
-const SPOKE = `SELECT 1 FROM items WHERE owner = ?1 AND type = 'activity' AND deleted IS NULL AND ref IS NOT NULL AND (source = '${FITNESS}' OR source IN (SELECT value FROM json_each(?2)) AND (json_extract(data, '$.done') = 1 OR ref LIKE 'night:%'))`;
+export const SPOKE = `SELECT 1 FROM items WHERE owner = ?1 AND type = 'activity' AND deleted IS NULL AND ref IS NOT NULL AND (source = '${FITNESS}' OR source IN (SELECT value FROM json_each(?2)) AND (json_extract(data, '$.done') = 1 OR ref LIKE 'night:%'))`;
 async function last(g: Go): Promise<boolean> {
   const { c, db, me } = g, now = +c.now, wait = await ready(g); if (wait) throw busy();
   // (then those steps are taken again, for that)

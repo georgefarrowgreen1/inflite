@@ -2,7 +2,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Actor, NewItem } from '@inflite/contract';
 import type { Handlers } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import type { Env } from '../src/env.ts';
-import { alertViews } from '../src/views/alerts.ts'; import { makeDays } from '../src/views/day.ts'; import { weekViews as fitnessViews } from '../src/fitness/week.ts'; import { morningViews, summary } from '../src/views/morning.ts'; import { fileName, headersFor, rangeOf } from '../src/views/files.ts';
+import { alertViews } from '../src/views/alerts.ts'; import { makeDays } from '../src/views/day.ts'; import { onceEach, weekViews as fitnessViews } from '../src/fitness/week.ts'; import { morningViews, summary } from '../src/views/morning.ts'; import { fileName, headersFor, rangeOf } from '../src/views/files.ts';
 import { addDays, dayAt } from '../src/views/when.ts';
 import { RHYTHM, done, planned } from './fit-stage.ts'; import { ada, add, addAll, at, envWith, gen1, maya, meteo, online, shared, tom } from './scene.ts';
 const core = (env: Env) => tester('core', { ...fitnessViews, ...alertViews, ...morningViews } as unknown as Handlers<'core', Env>, env), sys = (a: Actor): Actor => ({ ...a, via: 'system' }), today = dayAt('Europe/London', Date.now());
@@ -64,4 +64,8 @@ test('a file’s name can’t hide what it is, and only harmless kinds open in t
 });
 test('ranges', () => {
   for (const [r, x] of [['bytes=0-99', { offset: 0, length: 100 }], ['bytes=900-', { offset: 900, length: 100 }], ['bytes=-10', { offset: 990, length: 10 }], ['bytes=-5000', { offset: 0, length: 1000 }], ['bytes=990-5000', { offset: 990, length: 10 }], ['bytes=1000-', 'none'], ['bytes=-0', 'none'], ['bytes=5-2', null], ['bytes=0-1,5-6', null], ['items=0-1', null], ['bytes=-', null], [undefined, null]] as const) assert.deepEqual(rangeOf(r, 1000), x, r);
+});
+test('rowing that the older InFlite still calls something else, and a service calls rowing, is one outing', () => {
+  const row = (id: string, sport: string, starts = '2026-12-14T07:00:00.000Z', planned = false) => ({ id, starts, ends: new Date(Date.parse(starts) + 24e5).toISOString(), data: { sport, planned, minutes: 40, distance: 8000 } }) as never;
+  assert.equal(onceEach([row('a', 'other'), row('b', 'row')]).length, 1); assert.equal(onceEach([row('b', 'row'), row('a', 'other')]).length, 1); assert.equal(onceEach([row('a', 'row'), row('b', 'row', '2026-12-14T17:00:00.000Z')]).length, 2); assert.equal(onceEach([row('a', 'ride'), row('b', 'row')]).length, 2); assert.equal(onceEach([row('a', 'other', undefined, true), row('b', 'row')]).length, 2);
 });

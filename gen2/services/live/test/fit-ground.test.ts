@@ -39,10 +39,27 @@ test('one that needs signing in again says so to them, not to whoever borrowed i
 });
 
 /* ---- nights, and recordings ---- */
+const diary = (title = 'Slept 7 h 12 min') => ({ type: 'activity' as const, ref: 'night:2026-12-21', title, readonly: true, allDay: '2026-12-21', data: { sport: 'other' as const, planned: false, done: true, notes: '' } }), ride = { type: 'activity' as const, ref: 'r1', title: 'r1', data: { sport: 'ride' as const, planned: false } };
+/** Something that sends its nights and can't be asked for them again. */
+const sending = async (core: Answers) => { const w = await world({ core }), { key } = await w.t.ok(w.ada, 'connections.start', { params: { id: 'watch' }, body: {} }), send = async () => (await w.t.raw(null, 'connections.send', { params: { id: 'watch' }, raw: '{}', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' } })).status; w.does.receive = async () => ({ items: [ride], nights: [{ ...night, source: 'watch' }], diary: [diary()], cursor: null }); return { w, send }; };
+test('a night that’s sent before Fitness is here goes in the diary, once however often, and to Fitness from when it is', async () => {
+  let here = false; const { w, send } = await sending({ 'fitness.nights.apply': () => { if (!here) throw new Refused('cannot'); return { added: 1, changed: 0 }; } }), at = () => w.kept.get('night:2026-12-21') as { title: string } | undefined;
+  assert.equal(await send(), 200); assert.equal(await send(), 200); assert.deepEqual([...w.kept.keys()].sort(), ['night:2026-12-21', 'r1']); assert.equal(at()!.title, 'Slept 7 h 12 min'); const { batch: _, ...was } = at() as unknown as Record<string, unknown>; assert.deepEqual(was, diary(), 'word for word'); w.does.receive = async () => ({ items: [], nights: [night], diary: [diary('Slept 8 h 0 min')], cursor: null }); assert.equal(await send(), 200); assert.equal(at()!.title, 'Slept 8 h 0 min'); assert.ok((await w.state('watch')).lastSync);
+  here = true; w.kept.clear(); assert.equal(await send(), 200); assert.equal(at(), undefined, 'and not in both');
+});
+test('a night that can’t be kept anywhere is never said to have been', async () => {
+  const no = () => { throw new Refused('cannot'); }, busy = () => { throw new Refused('busy'); };
+  const a = await sending({ 'fitness.nights.apply': busy }); assert.notEqual(await a.send(), 200); assert.equal(a.w.kept.has('night:2026-12-21'), false, 'Fitness is here, or may be: it’s for that to have'); const b = await sending({ 'fitness.nights.apply': no }); b.w.does.receive = async () => ({ items: [ride], nights: [night], cursor: null }); assert.notEqual(await b.send(), 200);
+  const c = await sending({ 'fitness.nights.apply': no, 'item.apply': (x) => { const { items } = x.body as unknown as { items: { ref: string }[] }; if (items.some((i) => i.ref.startsWith('night:'))) throw new Refused('cannot'); return { added: items.length, changed: 0, removed: 0 }; } }); assert.notEqual(await c.send(), 200);
+});
 const read = async (core: Answers) => { const w = await world({ core }); w.does.pull = async () => ({ items: [event('a')], cursor: '1', nights: [night, { day: 'yesterday' }, { ...night, source: 7 }] as never }); await w.cloud(); await w.pass(1000); return w; };
-test('nights a service gives go to Fitness, the sound ones; and before it’s here nothing’s the matter', async () => {
+test('nights a service gives go to Fitness, the sound ones; before it’s here they aren’t asked for, nothing’s the matter, and any that come aren’t said to have been taken', async () => {
   const w = await read({ 'fitness.nights.apply': () => ({ added: 1, changed: 0 }) }); assert.deepEqual(w.asked('fitness.nights.apply').map((c) => c.body), [{ connector: 'cloud', nights: [night] }]); assert.equal(w.kept.size, 1);
-  const o = await read({ 'fitness.nights.apply': () => { throw new Refused('cannot'); } }); assert.equal(o.kept.size, 1); assert.deepEqual([(await o.state('cloud')).state, (await o.state('cloud')).note ?? null], ['on', null]);
+  let here = false; const seen: boolean[] = [], o = await world({ core: { 'fitness.nights.apply': () => { if (!here) throw new Refused('cannot', 'Your training is still in the older InFlite.'); return { added: 1, changed: 0 }; } } }), cursor = () => o.env.DB.prepare("SELECT cursor FROM connections WHERE id = 'cloud'").first<string | null>('cursor');
+  o.deps.connectors.find((c) => c.id === 'cloud')!.asks = true; o.does.pull = async ({ api }) => { seen.push(api.fitness); return { items: [event('a')], cursor: api.fitness ? 'slept' : 'not yet', ...(api.fitness ? { nights: [night] } : {}) }; }; await o.cloud(); await o.pass(1000);
+  assert.equal(o.kept.size, 1); assert.deepEqual([(await o.state('cloud')).state, (await o.state('cloud')).note ?? null, await cursor()], ['on', null, 'not yet']); here = true; await o.pass(HOUR); assert.deepEqual([seen[0], seen.at(-1), await cursor()], [false, true, 'slept']); assert.deepEqual(o.asked('fitness.nights.apply').at(-1)!.body, { connector: 'cloud', nights: [night] });
+  // (it went as they were being read: where they'd got to isn't kept, so they're read again)
+  o.does.pull = async () => { here = false; return { items: [], cursor: 'lost', nights: [night] }; }; await o.pass(35 * MIN); assert.equal(await cursor(), 'slept');
 });
 test('a recording goes to core as bytes, and mail still says what it is', async () => {
   const got: string[] = [], to = stub({ 'fitness.ingest': (c) => ({ id: 'itm_1', fresh: (c as unknown as { bytes: Uint8Array }).bytes.length === 3 }), 'mail.ingest': () => ({ id: 'm', fresh: true }) }), real = to.fetch.bind(to); to.fetch = async (r) => { got.push(r.headers.get('content-type')!); return real(r); }; const w = await world(), b = new Uint8Array([1, 2, 3]);

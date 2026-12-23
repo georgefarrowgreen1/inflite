@@ -3,7 +3,7 @@
 // (src/index.ts wraps it as a Durable Object. Nothing here is Cloudflare's own, so tests can run it as it is.)
 import { Refused, SignedOut, TryLater, type Actor, type Api, type Connector, type LiveNote, type Mark, type MoveId, type Pull, type Touched } from '@inflite/contract';
 import { background, hashText, iso, keep, ms, newId, reveal, secret, tidyOnce } from '@inflite/server';
-import { apply, applyNights, type Applied } from './apply.ts';
+import { apply, applyNights, fitnessHere, type Applied } from './apply.ts';
 import { endRiding, heedRiding } from './astra.ts';
 import { carry } from './carry.ts';
 import { dayThere, nextAt } from './clock.ts';
@@ -447,10 +447,10 @@ export class Account {
     })().finally(() => this.renewing.delete(c.id));
     this.renewing.set(c.id, p); return p;
   }
-  private door(c: Connector, actor: Actor, k: Kept, signal: AbortSignal, h: Haul, token?: (bad?: string) => Promise<string>, mirror = false, more: Record<string, string> = {}): Api {
+  private door(c: Connector, actor: Actor, k: Kept, signal: AbortSignal, h: Haul, token?: (bad?: string) => Promise<string>, mirror = false, more: Record<string, string> = {}, fitness = false): Api {
     let said = 0;
     return apiFor({ env: this.env, deps: this.d, connector: c, actor, fields: { ...k.fields, ...more }, signal, token: c.signIn.how === 'oauth' ? token ?? ((bad) => this.token(c, bad)) : undefined,
-      say: (line) => { if (said++ < 5 && !signal.aborted) this.log(c.id, 'read', line).catch((e) => broke('log', e)); }, mail: (raw, at) => this.mailIn(c, actor, h, raw, at), reads: (host) => { h.host = host; }, mirror, seen: (changes) => this.seenThere(c, actor, h, changes) });
+      say: (line) => { if (said++ < 5 && !signal.aborted) this.log(c.id, 'read', line).catch((e) => broke('log', e)); }, mail: (raw, at) => this.mailIn(c, actor, h, raw, at), reads: (host) => { h.host = host; }, mirror, fitness, seen: (changes) => this.seenThere(c, actor, h, changes) });
   }
   /** Whether what's read here is to be read there too. Mail knows, and one connected before there was such a thing is said to be able to, once. */
   private async mirrors(c: Connector, row: Row): Promise<boolean> {
@@ -510,7 +510,7 @@ export class Account {
     try {
       // (not looked at while Mail's off for them, which is nothing wrong with it. They look when they're next here, and it's read as soon as it's on)
       if (c.kind === 'mail') { if (!await mayMail(this.env, actor)) { this.remember(`off:${id}`, '1'); this.next(id, this.d.now() + 6 * HOUR); return; } this.forget(`off:${id}`); }
-      const api = this.door(c, actor, await this.open(row), signal, h, undefined, full && await this.mirrors(c, row), await this.older(id));
+      const api = this.door(c, actor, await this.open(row), signal, h, undefined, full && await this.mirrors(c, row), await this.older(id), full && !!c.asks && await fitnessHere(this.env, actor, id));
       if (c.push) { sent = await this.pushOut(c, actor, api, h, stopped); if (sent) { await this.env.DB.prepare('UPDATE connections SET changed = changed + ?3 WHERE account = ?1 AND id = ?2').bind(this.account, id, sent).run(); await this.log(id, 'changed', `Changed ${sent === 1 ? 'one thing' : `${sent} things`} there`, sent); } }
       if (!full) { if (sent) this.noteConnections(); return; }
       // (they've been asked whether what's missing there is to go, and told it's kept until they say)
@@ -561,7 +561,11 @@ export class Account {
       if (whole && !p.more && c.kind === 'inflite' && !(await actorOf(this.env, this.account, 'connector'))?.gen1) throw new Stopped();
       if (whole && !p.more && page + (cursor ? 1 : 0) > 1) this.remember(memo, JSON.stringify({ ...whole, last: true }));
       const r = take ? await take(p) : await apply(this.env, { connector: c.id, actor, items: p.items, gone: keeps ? p.gone?.filter(feed) : p.gone, reads: c.reads, alive: stopped, whole: whole ? { ...whole, last: !p.more } : undefined });
-      sum.added += r.added; sum.changed += r.changed; sum.removed += r.removed; h.hurt += r.hurt; h.touched.push(...r.touched); if (p.nights?.length) h.touched.push(...await applyNights(this.env, { connector: c.id, actor, nights: p.nights, alive: stopped })); if (whole && r.hurt) whole.hurt = true;
+      sum.added += r.added; sum.changed += r.changed; sum.removed += r.removed; h.hurt += r.hurt; h.touched.push(...r.touched); if (p.nights?.length) {
+        // (Fitness went back as they were being read: where this had got to isn't written down, so they're asked for again once it's here)
+        const slept = await applyNights(this.env, { connector: c.id, actor, nights: p.nights, alive: stopped }); if (!slept) throw new TryLater(60, 'Fitness isn’t here to take them'); h.touched.push(...slept);
+      }
+      if (whole && r.hurt) whole.hurt = true;
       // (more to come from the very same place would go round for ever)
       const next = p.cursor ?? null, more = !!p.more && next !== cursor; cursor = next; stopped();
       await this.env.DB.prepare('UPDATE connections SET cursor = ?3 WHERE account = ?1 AND id = ?2').bind(this.account, c.id, cursor).run();
@@ -610,8 +614,15 @@ export class Account {
     const h = haul(), stop = new AbortController(), stopped = () => { if (stop.signal.aborted) throw new Stopped(); }; let done!: () => void; const r: Run = { id, full: false, stop, done: new Promise((f) => { done = f; }) }; this.runs.add(r);
     try {
       const p = await c.receive({ body, api: this.door(c, actor, await this.open(row), stop.signal, h) }); stopped();
-      const a = await apply(this.env, { connector: id, actor, items: p.items, gone: p.gone, reads: c.reads, alive: stopped }), count = a.added + a.changed + a.removed; h.touched.push(...a.touched); if (p.nights?.length) h.touched.push(...await applyNights(this.env, { connector: id, actor, nights: p.nights, alive: stopped }));
-      if (a.hurt && a.hurt === p.items.length) throw new Refused('bad_request', 'InFlite couldn’t read that.');
+      const a = await apply(this.env, { connector: id, actor, items: p.items, gone: p.gone, reads: c.reads, alive: stopped }); h.touched.push(...a.touched);
+      if (p.nights?.length) {
+        // (it's sent once and never asked for again. So until their Fitness is here it goes in the diary, where the switch finds it; and if it can't be kept there either, whoever sent it is told)
+        const slept = await applyNights(this.env, { connector: id, actor, nights: p.nights, alive: stopped }); if (slept) h.touched.push(...slept); else {
+          if (!p.diary?.length) throw new Refused('busy', undefined, { retry: 60 }); const n = await apply(this.env, { connector: id, actor, items: p.diary, reads: c.reads, alive: stopped }); h.touched.push(...n.touched); if (n.hurt) throw new Refused('busy', undefined, { retry: 60 });
+          a.added += n.added; a.changed += n.changed;
+        }
+      }
+      const count = a.added + a.changed + a.removed; if (a.hurt && a.hurt === p.items.length) throw new Refused('bad_request', 'InFlite couldn’t read that.');
       await this.env.DB.prepare("UPDATE connections SET last = ?3, read = read + ?4, fails = 0, note = NULL, state = CASE WHEN state = 'failing' THEN 'on' ELSE state END WHERE account = ?1 AND id = ?2").bind(this.account, id, this.d.now(), count).run();
       if (count) { await this.log(id, 'read', counted(a), count); this.sooner('rules', this.d.now() + 10e3); this.noteConnections(); }
     } catch (e) {
