@@ -94,3 +94,24 @@ test('signed out within a moment, whatever notifications are waiting for, and th
     await c.close();
   }
 });
+test('signed out here already, asked who this is with no answer, or signed in again at once: signing out does just that', { timeout: 60_000 }, async () => {
+  // (InFlite had ended it, and the answer was lost or it was ended elsewhere: they asked to be out, and are)
+  let c = await open((path) => path === 'POST /v2/signout' || path === 'GET /v2/me' ? { error: { code: 'signed_out', message: 'Sign in again.' } } : { ok: true, spaces: [] }), p = await page(c); await signIn(p); assert.equal(await p.evaluate(() => it.session.signOut()), 0); assert.deepEqual(await p.evaluate(() => [it.data.state.value, it.data.me.value]), ['out', null]); await c.close();
+  // (who this is, never answered)
+  let asked = 0; c = await open((path) => path === 'GET /v2/me' ? (asked++, null) : { ok: true, spaces: [] }); p = await page(c); await signIn(p); await p.evaluate(() => { void it.data.open(); }); for (let i = 0; i < 100 && !asked; i++) await p.waitForTimeout(20); assert.ok(asked);
+  assert.ok(await p.evaluate(async () => { const from = performance.now(); await Promise.race([it.session.signOut(), new Promise((ok) => { setTimeout(ok, 5000); })]); return it.data.state.value === 'out' && performance.now() - from < 3000; })); await c.close();
+  // (their page can hear it’s out from its stream before the push company answers, and somebody else can be in by then)
+  let out = false; c = await open((path) => { if (path === 'POST /v2/signout') out = true; return { ok: true, spaces: [], devices: [], missed: [] }; }); await c.addInitScript(() => { Object.defineProperty(navigator, 'serviceWorker', { value: { getRegistration: async () => ({ active: {}, pushManager: { getSubscription: () => new Promise(() => {}) } }), addEventListener() {} } }); });
+  p = await page(c); await signIn(p); const done = p.evaluate(() => it.session.signOut()); for (let i = 0; i < 200 && !out; i++) await p.waitForTimeout(10); await p.waitForTimeout(150); await p.evaluate(() => it.data.signedIn({ ...it.person(), account: 'acc_tom', name: 'Tom' })); await done; await p.waitForTimeout(500);
+  assert.deepEqual(await p.evaluate(async () => [it.data.me.value?.name, await (await it.client.openDb()).get('meta', 'account')]), ['Tom', 'acc_tom']); await c.close();
+});
+test('signing out that didn’t work leaves them told things here, however late InFlite forgets this browser', { timeout: 30_000 }, async () => {
+  const asked: string[] = []; let known = true; const c = await open((path) => { asked.push(path); if (path === 'PUT /v2/push') known = true; return path === 'POST /v2/signout' ? { error: { code: 'busy', message: 'Try again in a moment.' } } : path === 'GET /v2/push/key' ? { key: 'BAAA' } : { ok: true, id: 'one', spaces: [], missed: [], devices: known ? [{ id: 'one', name: 'Here', here: true, made: '', state: 'ok' }] : [] }; });
+  await c.addInitScript(() => {
+    const sub = { endpoint: 'https://push.example/1', options: { applicationServerKey: new Uint8Array([4, 0, 0]).buffer }, getKey: () => new Uint8Array([4]).buffer, unsubscribe: async () => true }; Object.defineProperty(Notification, 'permission', { value: 'granted' });
+    Object.defineProperty(navigator, 'serviceWorker', { value: { getRegistration: async () => ({ active: {}, pushManager: { getSubscription: async () => sub } }), addEventListener() {} } });
+  });
+  const p = await page(c); await p.route(`${AT}v2/push`, async (r) => { if (r.request().method() !== 'DELETE') return r.fallback(); await new Promise((ok) => { setTimeout(ok, 1500); }); known = false; asked.push('forgotten'); await r.fulfill({ json: { ok: true } }); });
+  await signIn(p); await p.evaluate(() => { localStorage.setItem('inflite:notices', JSON.stringify({ who: it.data.me.value!.account, at: 'https://push.example/1', id: 'one' })); }); assert.equal(await p.evaluate(() => it.session.signOut().catch((e) => (e as { code: string }).code)), 'busy'); assert.equal(await p.evaluate(() => it.data.me.value?.name), 'Ada');
+  for (let i = 0; i < 100 && !(asked.includes('forgotten') && known); i++) await p.waitForTimeout(50); assert.ok(asked.indexOf('PUT /v2/push') > asked.indexOf('forgotten') && known, asked.join(', ')); await c.close();
+});

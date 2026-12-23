@@ -438,5 +438,9 @@ export async function signOut(anyway = false): Promise<number> {
   if (await unsent() || shared) { await Promise.race([Promise.all([flush(), load.quietly(() => import('./parts/post.ts')).then((p) => p.flush())]).catch(() => {}), pause(5000)]); if (app) shared = app.hello.peek()?.waiting ?? 0; const left = anyway ? 0 : await unsent() + shared; if (left) return left; }
   // (InFlite ends this sign-in's notifications with it. The rest waits for the browser's push company, the app or another tab, and they aren't kept signed in for that: it goes on by itself, or the next page does it)
   const moment = (...going: (Promise<unknown> | undefined)[]) => Promise.race([Promise.allSettled(going), pause(700)]);
-  await moment(forgotten()); await call('signout').catch((e: unknown) => { void stayOn().catch(() => {}); throw e; }); last = null; await moment(letGoHere(), app?.ask('out', {})); await signedOut(); return 0;
+  const off = forgotten().catch(() => {}); await moment(off);
+  // (one that had ended already, or whose answer was lost, is what they asked for. If they're still in, they're told things here again, once it's done being forgotten)
+  await call('signout').catch((e: unknown) => { if (failed(e).code === 'signed_out') return; void off.then(stayOn).catch(() => {}); throw e; }); last = null;
+  // (emptied without waiting for those: this page may hear it's out before they answer, and it'd be whoever has signed in since who was emptied)
+  const rest = moment(letGoHere(), app?.ask('out', {})); await signedOut(); await rest; return 0;
 }

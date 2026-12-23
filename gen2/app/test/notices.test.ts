@@ -90,6 +90,10 @@ test('a page that went before it could let go of the address: the next one does,
   for (const who of ['acc_maya', 'acc_tom']) { at.permission = 'granted'; at.sub = make(); at.store.set('inflite:notices', '{"who":""}'); me.value = { account: who }; await stayOn(); assert.deepEqual([at.sub, at.rows, at.store.size], [null, [], 0], who); }
   at.sub = make(); const was = at.sub; at.store.set('inflite:notices', '{"who":""}'); assert.equal(await notify(), 'on'); assert.notEqual(at.sub, was, 'never the last person’s own'); assert.deepEqual(mine(), [['acc_tom', 'one', true, 'ok']]);
 });
+test('somebody else’s there and the last one’s address wouldn’t go yet: it’s still known for theirs, and the next page ends it', async () => {
+  await notify(); const sub = at.sub!, end = sub.unsubscribe; sub.unsubscribe = async () => { throw new Error('AbortError'); }; me.value = { account: 'acc_tom' }; await stayOn().catch(() => {}); sub.unsubscribe = end; assert.equal(at.sub, sub);
+  assert.equal(await stayOn().then(notifying), 'off'); assert.deepEqual([at.sub, at.store.size, at.rows.filter((r) => r.account === 'acc_tom')], [null, 0, []]);
+});
 test('signed out in the iPhone app while iOS is still finding its address: the app’s are off, and whoever’s next is told nothing they didn’t ask for', async () => {
   Object.assign(globalThis, { webkit: { messageHandlers: { inflite: { postMessage: async () => {} } } } });
   for (const next of [null, { account: 'acc_tom' }]) { at.app = { notices: 'on', endpoint: 'https://push.example/phone' }; me.value = { account: 'acc_maya' }; const go = hold(), was = keepNotified().catch(() => {}); await later(); const gone = letGoHere(); me.value = next; go(); await was; await gone; assert.deepEqual([at.app.notices, at.rows, at.store.size, pushes()], ['off', [], 0, 0]); }
