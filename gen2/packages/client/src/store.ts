@@ -40,9 +40,12 @@ export interface Asked<T> {
   refresh(): Promise<void>;
 }
 interface Entry { key: string; name: RouteName; ask: Ask<RouteName>; raw: Signal<unknown>; data: ReadonlySignal<unknown>; error: Signal<CallFailed | null>; busy: Signal<boolean>; at: Signal<number>; old: Signal<boolean>; users: number; keep: boolean; disk?: Promise<void>; load?: Promise<void>; again: boolean; used: number; pub: Asked<unknown> }
-interface Kept { name: RouteName; ask: Ask<RouteName>; raw: unknown; at: number }
+interface Kept { name: RouteName; ask: Ask<RouteName>; raw: unknown; at: number; /** GREW, as it was then */ grew?: number }
 /** Answers that aren't written down: keys, one-time things, and what someone typed to search for. */
-const NEVER = new Set<RouteName>(['keys.get', 'signin.qr.look', 'recover.asks', 'app.ask', 'invite.look', 'keys.of', 'search', 'weather.find', 'access.list', 'push.key', 'hooks.list']);
+export const NEVER: ReadonlySet<RouteName> = new Set<RouteName>(['keys.get', 'signin.qr.look', 'recover.asks', 'app.ask', 'invite.look', 'keys.of', 'search', 'weather.find', 'access.list', 'push.key', 'hooks.list']);
+/** Answers that say more than they did when an earlier release kept them, and how many times they've grown. A screen counts on all of it, so one that was kept
+ *  before is passed over, and asked for again. test/answers.test.ts says when one is owed a place here. */
+export const GREW: Partial<Record<RouteName, number>> = { 'money.get': 1, 'mail.addresses': 1 };
 const ITEM = /^[a-z]{3}_[a-z0-9]{20}$/;
 const MOST = 300, CORE: Service[] = ['core'];
 const spell = (v: unknown): unknown => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== undefined && k !== 'signal' && k !== 'key').sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, spell(x)])) : v;
@@ -81,7 +84,7 @@ export function store(d: StoreDeps) {
     const e: Entry = { key, name, ask, raw, data, error, busy, at, old, users: 0, keep: o.keep !== false && !NEVER.has(name) && factOf(name).raw === undefined, again: false, used: now(),
       pub: { data, error, at, stale: old, waiting: computed(() => raw.value === undefined && (busy.value || !error.value)), refresh: () => load(e, true) } };
     entries.set(key, e);
-    if (e.keep) e.disk = d.db.get<Kept>('answers', key).then((k) => { if (k && raw.peek() === undefined && entries.get(key) === e) batch(() => { raw.value = k.raw; at.value = k.at; old.value = true; }); if (k && CORE.includes(factOf(name).service)) warm(k.raw); }, () => {});
+    if (e.keep) e.disk = d.db.get<Kept>('answers', key).then((had) => { const k = had && (had.grew ?? 0) >= (GREW[name] ?? 0) ? had : undefined; if (k && raw.peek() === undefined && entries.get(key) === e) batch(() => { raw.value = k.raw; at.value = k.at; old.value = true; }); if (k && CORE.includes(factOf(name).service)) warm(k.raw); }, () => {});
     return e;
   }
   function load(e: Entry, force = false): Promise<void> {
@@ -96,7 +99,7 @@ export function store(d: StoreDeps) {
           // (a change of ours was settled while this was on its way, so this may be from before it)
           if ((seen !== commits && CORE.includes(factOf(e.name).service) || e.again) && i < 3) continue;
           batch(() => { e.raw.value = raw; e.error.value = null; e.old.value = false; e.at.value = now(); }); if (CORE.includes(factOf(e.name).service)) warm(raw);
-          if (e.keep) await write([{ in: 'answers', key: e.key, put: { name: e.name, ask: spell(e.ask), raw, at: e.at.peek() } }], mine).catch(() => {});
+          if (e.keep) await write([{ in: 'answers', key: e.key, put: { name: e.name, ask: spell(e.ask), raw, at: e.at.peek(), grew: GREW[e.name] } }], mine).catch(() => {});
           // (and it may have been asked for again while it was being put away)
           if (mine !== life || !e.again) return;
         }

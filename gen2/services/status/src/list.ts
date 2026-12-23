@@ -19,8 +19,7 @@ export const list: readonly Part[] = [
   own('open', 'Opening InFlite', { by: 'page' }), own('signin', 'Signing in', { by: 'signin', id: 'signin' }), part('day', 'Your day, notes and files'), part('chat', 'Chat'), part('mail', 'Mail'),
   part('live', 'Notifications and connections'), part('routes', 'Planning routes'), part('jobs', 'Overnight work'),
   relies('x-weather', 'Weather forecasts', [{ url: `https://api.open-meteo.com/v1/forecast?${HERE}&hourly=temperature_2m&forecast_days=1` }, { url: 'https://geocoding-api.open-meteo.com/v1/search?name=Leeds&count=1' }]),
-  // (nothing of InFlite 2's own asks for prices yet. Whatever first does names its source here, and until then this isn't looked at or shown)
-  relies('x-prices', 'Share prices', []),
+  relies('x-prices', 'Share prices', [{ url: 'https://query1.finance.yahoo.com/v8/finance/chart/%5EFTSE?range=1d&interval=1d' }]),
   relies('x-google', 'Google', up('https://www.googleapis.com/calendar/v3', 'https://gmail.googleapis.com/gmail/v1/users/me/profile')), relies('x-microsoft', 'Microsoft', up('https://graph.microsoft.com/v1.0/me')),
   relies('x-icloud', 'iCloud', up('https://caldav.icloud.com/', 'https://contacts.icloud.com/')), relies('x-strava', 'Strava', up('https://www.strava.com/api/v3/athlete')), relies('x-garmin', 'Garmin', up('https://personal.connectapi.garmin.com/')),
   relies('x-wahoo', 'Wahoo', up('https://api.wahooligan.com/v1/user')), relies('x-push', 'Phone notifications', up('https://web.push.apple.com/', 'https://fcm.googleapis.com/')),

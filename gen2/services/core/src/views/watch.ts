@@ -90,14 +90,18 @@ export function evening(held: readonly Thing[], quotes: Known<Quote>, rates: Kep
   return { note: { ...note, title: little ? 'Your investments have barely moved today' : `Your investments are ${sign < 0 ? 'down' : 'up'} ${money(some, w.currency)} today`, body }, next };
 }
 
+/** Whether it's one the first InFlite has, and tells of itself: until their investments have moved. */
+export const olders = (me: string, here: ReadonlySet<string>) => (i: ItemOf<'money'>): boolean => i.source === 'gen1-markets' && i.owner === me && !here.has('gen1-markets');
+/** What they hold, so not what's followed or all sold: what an evening is about. */
+export const holds = (i: ItemOf<'money'>): boolean => i.data.kind === 'holding' && !sold(i.data);
+
 /** With whatever gives the prices: the one there is, or one a test makes up. */
 export const watchWith = (from: typeof pricesFor): Pick<Handlers<'core', Env>, 'money.watch'> => ({
   async 'money.watch'(c) {
     const db = c.env.DB, me = c.actor.account, now = +c.now, zone = zoneOr(c.actor.zone), [{ results }, plan, here] = await Promise.all([visible(db, c.actor).then((spaces) => db.prepare("SELECT * FROM items WHERE deleted IS NULL AND type = 'money' AND space IN (SELECT value FROM json_each(?1)) AND json_extract(data, '$.kind') IN ('holding', 'watch') ORDER BY owner <> ?2, title, id").bind(JSON.stringify(spaces), me).all<Row>()), planOf(db, me), partsHere(db, me)]);
-    // (until their investments have moved, the first InFlite has these and tells of them itself)
-    const all = results.map((r) => toItem(r, c.actor) as ItemOf<'money'>), there = (i: ItemOf<'money'>) => i.source === 'gen1-markets' && i.owner === me && !here.has('gen1-markets');
+    const all = results.map((r) => toItem(r, c.actor) as ItemOf<'money'>), there = olders(me, here);
     const asked = all.flatMap((i) => { const alert = i.data.alerts?.find((a) => a.id === me), symbol = symbolOf(i.data); return alert && symbol && !there(i) && !thingOf(i, zone).given ? [{ i, alert, symbol }] : []; });
-    const holdings = all.filter((i) => i.data.kind === 'holding' && !sold(i.data)), held = plan.evening && !holdings.some(there) ? holdings.map((i) => thingOf(i, zone)).filter((t) => !asSaid(t)) : [], tonight = held.length > 0 && isEvening(now);
+    const holdings = all.filter(holds), held = plan.evening && !holdings.some(there) ? holdings.map((i) => thingOf(i, zone)).filter((t) => !asSaid(t)) : [], tonight = held.length > 0 && isEvening(now);
     const want = [...new Set([...asked.map((x) => x.symbol), ...tonight ? held.map((t) => symbolOf(t.data)!) : []])], prices = want.length ? from(c) : null, quotes: Known<Quote> = prices ? await prices.quotes(want) : new Map(), notes: Note[] = [], next: number[] = [];
     for (const { i, alert, symbol } of asked) {
       const k = quotes.get(symbol); next.push(lookAgain(k, now)); if (!k) continue;

@@ -20,7 +20,8 @@ export const STRAIGHT = (d: string) => `EXISTS (SELECT 1 FROM domains d JOIN cro
 /** Why nobody can choose an address yet, in words for the owner; null once they can. */
 export async function waits(env: Env): Promise<string | null> {
   if (!shared(env)) return null; const domain = domainOf(env), r = await env.DB.prepare("SELECT c.state, c.direct FROM domains d LEFT JOIN crossings c ON c.account = d.account AND c.area = 'mail' WHERE d.domain = ?1").bind(domain).first<{ state: string | null; direct: number | null }>();
-  return r?.state !== 'on' ? `Mail to ${domain} still goes to the older InFlite. Move your own mail here first, in Settings, under Moved from the older InFlite.` : r.direct === null ? `Mail to ${domain} still goes to the older InFlite first. It has to come straight here, by the rule in Cloudflare.` : null;
+  // (where it's moved from is only there to press once their mail may move, so it isn't sent for before it's begun)
+  return r?.state !== 'on' ? `Mail to ${domain} still goes to the older InFlite${r?.state ? ', until you’ve moved your own mail here. That’s in Settings, From the older InFlite' : ''}.` : r.direct === null ? `Mail to ${domain} still goes to the older InFlite first. It has to come straight here, by the rule in Cloudflare.` : null;
 }
 
 const flat = (x: string) => `replace(replace(replace(${x}, '.', ''), '-', ''), '_', '')`;

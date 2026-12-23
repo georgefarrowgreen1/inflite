@@ -15,7 +15,7 @@ test('nothing that’s for the services, or that isn’t there, is answered at i
 });
 test('there’s one list, of every part, once, and what the front door’s health says of each is there to be asked', () => {
   assert.deepEqual(list.map((p) => p.id).sort(), [...StatusPart.options].sort()); assert.equal(new Set(list.map((p) => p.name)).size, list.length); const health = routes.health.output.shape.parts.element.shape.id.options as readonly string[];
-  for (const p of list) { assert.equal(p.group, p.id.startsWith('x-') ? 'relies' : 'own', p.id); if ('id' in p.how) assert.ok(health.includes(p.how.id), p.id); } assert.equal(partOf('open').how.by, 'page'); assert.ok(!shown.some((p) => p.id === 'x-prices'), 'what there’s nothing to ask of isn’t shown');
+  for (const p of list) { assert.equal(p.group, p.id.startsWith('x-') ? 'relies' : 'own', p.id); if ('id' in p.how) assert.ok(health.includes(p.how.id), p.id); } assert.equal(partOf('open').how.by, 'page'); assert.ok(shown.some((p) => p.id === 'x-prices'), 'Money asks for prices, so it’s looked at'); assert.ok(shown.every((p) => p.how.by !== 'asking' || p.how.all.length > 0), 'and nothing’s shown that there’s nothing to ask of');
 });
 test('what it asks of others are hosts that InFlite’s own code uses, with nobody’s key or place', () => {
   const used = Object.values(files(['connectors', 'services/core/src', 'services/live/src', 'packages/server/src'], /\.ts$/)).map(uncommented).join('\n'), push = ['web.push.apple.com', 'fcm.googleapis.com'];
