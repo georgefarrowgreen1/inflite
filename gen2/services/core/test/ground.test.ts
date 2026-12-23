@@ -19,7 +19,7 @@ test('one that was being written as notes moved isn’t: it’s stopped, and mad
   const sent = await s.out(); assert.equal((await s.note('two')).source, 'inflite'); assert.equal(moved, true); assert.equal(await s.out(), sent); assert.equal((await s.db.prepare("SELECT count(*) n FROM items WHERE title = 'two'").first<{ n: number }>())!.n, 1);
 });
 test('copying across is only asked for by InFlite itself, and an area nobody has built says so', async () => {
-  const s = stage(), r = await s.core.call(ada, 'carry.run', { body: { area: 'files', to: 'copy' } }); assert.ok(!r.ok && r.error.code === 'not_found'); for (const area of ['files', 'fitness'] as const) { const x = await s.core.call(background(ada, 'system'), 'carry.run', { body: { area, to: 'copy' } }); assert.ok(!x.ok && x.error.code === 'cannot', area); }
+  const s = stage(), r = await s.core.call(ada, 'carry.run', { body: { area: 'files', to: 'copy' } }); assert.ok(!r.ok && r.error.code === 'not_found'); for (const area of ['astra', 'fitness'] as const) { const x = await s.core.call(background(ada, 'system'), 'carry.run', { body: { area, to: 'copy' } }); assert.ok(!x.ok && x.error.code === 'cannot', area); }
 });
 test('how much each person may keep is the environment’s to say', () => { assert.equal(roomIn({ ...envWith(), ROOM_GB: '1' }), 1e9); assert.equal(roomIn(envWith()), 1e9); });
 test('files that were here already have their rows once the tables are made, and one bad record elsewhere stops nothing', async () => {

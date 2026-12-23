@@ -44,7 +44,7 @@ export const invites = {
     // (the same person again: they're in already. The front door may have stopped just before it let them in, so for a few minutes it's asked to again. Any later, and somebody taken out of a space could put themselves back)
     const again = async () => { const i = await db.prepare('SELECT * FROM invites WHERE hash = ? AND used_by = ?').bind(hash, me.id).first<InviteRow>(); return i && { space: spaceIn(i), already: true, ...(i.used! > now - 10 * MIN ? entering(i) : {}) }; };
     let i: Awaited<ReturnType<typeof openInvite>>; try { i = await openInvite(c, c.body.code); } catch (e) { const mine = await again(); if (mine) return mine; throw e; }
-    if (i.by === me.id) throw new Refused('cannot', 'This is an invitation you sent. Give the link to the person it’s for.');
+    if (i.by === me.id) throw new Refused('cannot', 'This is an invitation you sent. Give the link to the person it’s for.', { field: 'yours' });
     const raised = me.role === 'guest' && i.role === 'member'; if (!i.space && !raised && !(i.friend && i.by)) return { space: null, already: true };
     if (!await sure(db, [
       must(db, `SELECT 1 FROM invites WHERE id = ?1 AND ${OPEN} AND ${HERE}`, i.id, now), must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND gone IS NULL', me.id), db.prepare('UPDATE invites SET used = ?1, used_by = ?2 WHERE id = ?3').bind(now, me.id, i.id),
@@ -143,7 +143,7 @@ export const signin = {
     const { results } = await c.env.DB.prepare('SELECT id, rp FROM passkeys WHERE account = ? ORDER BY created').bind(a.account).all<PasskeyRow>();
     // (one made at the first generation's old address still shows it's them, though it can't sign in here)
     if (!results.some((p) => p.rp === rp)) rp = LEGACY_RP; const only = results.filter((p) => p.rp === rp).map((p) => p.id);
-    if (!only.length) throw new Refused('cannot', 'You don’t have a passkey yet. Sign in to your InFlite account again, then come back.', { field: 'gen1' });
+    if (!only.length) throw new Refused('cannot', 'You don’t have a passkey here yet.', { field: 'gen1' });
     const { id, challenge } = await begin(c, 'confirm', { rp }, { account: a.account, session: a.access }); return { ceremony: id, options: toUse({ challenge, rp, only }) };
   },
   async 'signin.finish'(c: C<'signin.finish'>) {
