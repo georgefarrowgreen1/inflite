@@ -44,7 +44,7 @@ export function oldHere(idb: () => IDBFactory = () => indexedDB): Old {
 /** Something under /api/pigeon/, as this person. */
 export type Ask = (path: string, init?: RequestInit) => Promise<Response>;
 type Point = { x?: string; y?: string } | string | null;
-export interface OldNow { me: { id: string; pub?: Point }; friends: { id: string; pub?: Point; vanish?: object | null }[]; groups: { id: string; members: { id: string; pub?: Point }[]; vanish?: object | null }[] }
+export interface OldNow { me: { id: string; pub?: Point }; friends: { id: string; pub?: Point; vanish?: { ms: number } | null }[]; groups: { id: string; members: { id: string; pub?: Point }[]; vanish?: { ms: number } | null }[] }
 /** Null: it says there's no such thing, or nobody there by this name. Throws when it can't be asked. */
 export async function there<T>(ask: Ask, path: string): Promise<T | null> {
   let r: Response; try { r = await ask(path); } catch (e) { throw failed(e).code === 'broken' ? new CallFailed('offline') : e; }
@@ -84,7 +84,7 @@ interface OldSeen { id: string; from: string; to?: string; ct?: string | null; b
 interface OldTalk { messages?: OldSeen[]; reacts?: OldSeen[] }
 /** What's kept of how it's gone. `since`: chats have been here since then, as this device knows it. `done`: what each of these was when it was last brought. `was`: what was being written here, when everyone last went back:
  *  if it's still that, whatever's there now is newer. */
-export interface Kept { since?: number; done?: Record<string, string>; was?: Record<string, number>; checked?: { all: number; open: number; at: number }; /** what InFlite wouldn't have */ turned?: number }
+export interface Kept { since?: number; done?: Record<string, string>; was?: Record<string, number>; checked?: { all: number; open: number; at: number }; /** how many InFlite wouldn't have: they're only there, so that store stays */ turned?: number }
 type Left = 'who' | 'shut';
 export const BRINGING = 'inflite:chat:bring', keptOf = async (db: ChatDb): Promise<Kept> => (await db.get('meta', 'bring'))?.v as Kept | undefined ?? {};
 const DAY = 864e5, MONTH = 30 * DAY, AGAIN = 5000, SELDOM = 300e3, BREATH = 200, MOST = 200, MOST_BYTES = 800_000, GONE_BY = 'The time you chose for this went by while it waited in the older Chat. Send it now, or delete it.', REFUSED = 'This didn’t go from the older Chat. Send it now, or delete it.';
@@ -100,8 +100,8 @@ export function bringing(d: BringDeps) {
   const { db, wire, media, kept, groups, open } = d.here, now = d.now ?? Date.now, pause = d.pause ?? ((ms: number) => new Promise((ok) => { setTimeout(ok, ms); })); let over = false, state: Brought = { ...NONE }, /** some of it's still to be fetched, and this device is sparing with data */ part = false;
   const tell = (to: Partial<Brought>) => { state = { ...state, ...to }; if (!state.said) delete state.said; if (!state.why) delete state.why; if (!over) d.tell?.(state); };
   const keep = async (to: Partial<Kept>) => { const v = await keptOf(db); await db.write([{ in: 'meta', put: { k: 'bring', v: { ...v, ...to } } }]); };
-  /** Something that's brought once, for as long as it's as it was. */
-  const once = async (name: string, what: unknown, go: () => Promise<void>) => { const is = await print(what); if ((await keptOf(db)).done?.[name] === is) return; await go(); await keep({ done: { ...(await keptOf(db)).done, [name]: is } }); };
+  /** Something that's brought once, for as long as it's as it was. (Stopped half way, it's begun again the next time.) */
+  const once = async (name: string, what: unknown, go: () => Promise<void>) => { const is = await print(what); if ((await keptOf(db)).done?.[name] === is) return; await go(); if (over) return; await keep({ done: { ...(await keptOf(db)).done, [name]: is } }); };
 
   /* ---- whose is whose ---- */
   let theirs: Promise<OldNow | null> | null = null; const asked = () => theirs ??= there<OldNow>(d.ask, 'sync?quiet=1').catch((e) => { theirs = null; throw e; });
@@ -137,7 +137,7 @@ export function bringing(d: BringDeps) {
   async function one(x: OldOut, uid: string, got: (x: OldOut) => Promise<ReadonlySet<string>>): Promise<Left | null> {
     const id = `msg_${x.id}`, has = async () => !!await db.said(id) || !!await db.get('later', id) || (await db.all('out')).some((o) => o.id === id); if (await has()) return null;
     const chat = await chatOf(x.to); if (!chat || chat.left || chat.ended) return 'who'; if ((await got(x)).has(x.id)) return null;
-    const is = await opened(x, uid, chat); if (!is) return 'shut'; const { files: [f] = [], ...rest } = is, file = f ? await filed(x, chat.id, f) : null; if (f && !file && !rest.t) return 'shut';
+    const is = await opened(x, uid, chat); if (!is) return 'shut'; const { files: [f] = [], ...rest } = is, file = f ? await filed(x, chat.id, f) : null; if (f && !file) return 'shut';
     const body: Body = { ...rest, ...(file ? { files: [file.sent] } : {}) }, due = Number(x.meta.landAt) || 0, ahead = due > now() + 9e4, [me] = await d.me(); if (!me) throw new LockError('missing');
     const trouble: { trouble?: Trouble } = due && !ahead ? { trouble: { why: 'no', said: GONE_BY } } : x.err ? { trouble: { why: 'no', said: REFUSED } } : {}, row = { turn: newTurn(), chat: chat.id, id, at: x.at ?? now(), tries: 0, box: await sealKept(me, waitingName({ do: 'say', id }), 0, body), files: file ? [file.out] : [], ...trouble };
     // (another device may have done it while this one was looking)
@@ -163,11 +163,12 @@ export function bringing(d: BringDeps) {
 
   /** What was seen there and isn't here: still sealed, and for this person alone until somebody else's device brings the same. */
   async function seen(old: Old, uid: string): Promise<void> {
-    const cache = await old.get(`cache:${uid}`) as { chats?: [string, OldTalk][] } | undefined; if (!Array.isArray(cache?.chats)) return;
-    await once('cache', cache.chats, async () => {
+    const cache = await old.get(`cache:${uid}`) as { chats?: [string, OldTalk][] } | undefined; if (!Array.isArray(cache?.chats)) return; const those = await Promise.all(cache.chats.map(async ([id, t]) => [id, t, await chatOf(id)] as const));
+    // (one of those chats may not have come across yet, and then it's looked at again)
+    await once('cache', [cache.chats, those.map(([, , c]) => c?.id)], async () => {
       type Held = { was: { id: string; from: string; to?: string; group?: string; type: 'msg' | 'react'; sentAt: number }; body: string; box?: string; msg?: string }; const said: Held[] = [], marks: Held[] = [];
-      for (const [id, t] of cache.chats!) {
-        const c = await chatOf(id); if (!c) continue; await whole(c.id); if (over) return; const group = c.kind === 'group', t_ = now(), put = new Set<string>();
+      for (const [id, t, c] of those) {
+        if (!c) continue; await whole(c.id); if (over) return; const group = c.kind === 'group', t_ = now(), put = new Set<string>();
         const held = (m: OldSeen, type: 'msg' | 'react'): Held | null => { const body = group ? m.body : m.ct; return UUID.test(m.id) && typeof body === 'string' && body && Number.isInteger(m.sentAt) && (!group || typeof m.key === 'string') ? { was: { id: m.id, from: m.from, ...(group ? { group: id } : { to: m.from === uid ? id : uid }), type, sentAt: m.sentAt }, body, ...(group ? { box: m.key! } : {}) } : null; };
         // (not what's still on its way, or was to be seen once, or goes after it's read)
         for (const m of t.messages ?? []) { if (m.flying || m.lost || m.waiting || m.stopover || m.recalled || m.once || m.vanish || m.sentAt > t_ || await db.said(`msg_${m.id}`)) continue; const h = held(m, 'msg'); if (h) { said.push(h); put.add(m.id); } }
@@ -189,7 +190,7 @@ export function bringing(d: BringDeps) {
   }
   /** The older Chat's store goes, once nothing in it is wanted by anybody. */
   async function tidy(old: Old, uid: string): Promise<void> {
-    const { since } = await keptOf(db); if (since === undefined || now() - since < MONTH || !await d.moved?.().catch(() => false)) return; const names = await old.names(), s = names.includes('session') ? await old.get('session') as { me?: { id?: string } } | undefined : undefined, go = names.filter((n) => n.endsWith(`:${uid}`) || n === 'session' && s?.me?.id === uid); if (go.length && !over) await old.drop(go);
+    const { since, turned } = await keptOf(db); if (since === undefined || turned || now() - since < MONTH || !await d.moved?.().catch(() => false)) return; const names = await old.names(), s = names.includes('session') ? await old.get('session') as { me?: { id?: string } } | undefined : undefined, go = names.filter((n) => n.endsWith(`:${uid}`) || n === 'session' && s?.me?.id === uid); if (go.length && !over) await old.drop(go);
   }
 
   /** All of it, from one of the older Chat's stores: what's left there. `theirs`: whether that could be told, as there may be somebody else's in it. */
@@ -208,8 +209,8 @@ export function bringing(d: BringDeps) {
       if ((await keptOf(db)).since === undefined) await keep({ since: now() }); if (anew) await d.renew?.().catch(() => {}); const is = await from(d.old), { left } = is; if (!over) await check(anew); if (over) return none; tries = 0; done(left);
       if (!left.length && (await d.old.names()).length) { const uid = await uidOf(); if (uid) await tidy(d.old, uid); } return is;
     } catch (e) {
-      const f = failed(e); theirs = null; if (over) return none; tell({ state: 'stopped', said: f.code === 'offline' ? 'There’s no connection, so this will go on when there is.' : 'The older Chat can’t be reached just now, so this will go on in a while.' });
-      void pause(Math.max((f.retry ?? 0) * 1000, Math.min(SELDOM, AGAIN * 2 ** tries++))).then(() => { if (mine === turn && !over && d.online.peek()) void run().catch(() => {}); }); throw WAITS.has(f.code) && f.code !== 'broken' ? f : new CallFailed('cannot', 'Your older messages can’t all be brought just now. Try again in a minute.');
+      const f = failed(e); theirs = null; if (over) return none; tell({ state: 'stopped', said: f.code === 'offline' ? 'There’s no connection, so this will go on when there is.' : !WAITS.has(f.code) ? f.message : 'The older Chat can’t be reached just now, so this will go on in a while.' });
+      void pause(Math.max((f.retry ?? 0) * 1000, Math.min(SELDOM, AGAIN * 2 ** tries++))).then(() => { if (mine === turn && !over && d.online.peek()) void run().catch(() => {}); }); throw f.code !== 'broken' ? f : new CallFailed('cannot', 'Your older messages can’t all be brought just now. Try again in a minute.');
     }
   }));
   let on = d.online.peek(); const off = d.online.subscribe((is) => { if (is && !on && state.state === 'stopped') void run().catch(() => {}); on = is; });
@@ -219,7 +220,7 @@ export function bringing(d: BringDeps) {
     /** Whether nothing's left in this browser's own older Chat. */ leftHere: () => run().then((x) => x.theirs && !x.left.length, () => false),
     /** The same, from a store another address handed over: true once nothing in it is wanted, so that it can go there. Somebody else's in it are left. */
     handedOver: (kv: Record<string, unknown>) => inTurn(() => d.lock(BRINGING, async () => {
-      const { left, theirs } = await from(oldOf(kv)), uid = theirs && Object.keys(kv).length ? await uidOf() : undefined; if (over || !theirs || left.length) return false; const more = Object.entries(kv).some(([n, v]) => /^(outbox|drafts):/.test(n) && n !== `outbox:${uid}` && n !== `drafts:${uid}` && (typeof v === 'string' ? !!v : Array.isArray(v) && v.length > 0)); return !more;
+      const { left, theirs } = await from(oldOf(kv)), uid = theirs && Object.keys(kv).length ? await uidOf() : undefined; if (over || !theirs || left.length || (await keptOf(db)).turned) return false; const more = Object.entries(kv).some(([n, v]) => /^(outbox|drafts):/.test(n) && n !== `outbox:${uid}` && n !== `drafts:${uid}` && (typeof v === 'string' ? !!v : Array.isArray(v) && v.length > 0)); return !more;
     })),
   };
 }
