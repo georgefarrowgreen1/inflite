@@ -1,11 +1,11 @@
 // What InFlite is connected to: what each may do, when it last read, what it has read and changed, and stopping it.
 import { useEffect, useState } from 'preact/hooks';
-import { Banner, Button, DayNote, Detail, Empty, Facts, Label, Line, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
+import { Banner, Button, DayNote, Detail, Empty, Facts, Label, Line, Row, Rows, Sheet, Stack, Text, Waiting, say, useNarrow } from '@inflite/ui';
 import { call, load, me, refresh, useRoute } from '../data.ts';
 import { at, go, useTitle, type ScreenProps } from '../router.ts';
 import { Connect } from '../parts/connect.tsx';
 import { Trouble, useDoing } from '../parts/doing.tsx';
-import { connected, mayDo, returned, saidOnce, type Connection } from '../parts/getting-in.ts';
+import { byLink, connected, kindOf, mayDo, returned, saidOnce, type Connection } from '../parts/getting-in.ts';
 import { inApp, usePhone } from '../parts/in-app.ts';
 import { useNow } from '../parts/now.ts';
 import { whenSaid } from '../parts/said.ts';
@@ -19,23 +19,28 @@ export default function Connections({ params, query }: ScreenProps) {
   useEffect(() => { if (query.on || query.not) { came(query); go(at.peek().path.split('?')[0]!, { replace: true }); void again(); } }, [query.on, query.not]);
   if (guest) return <Detail title="Connections"><Empty title="Guests can’t connect anything">You see what’s shared with you. To connect your own calendars and mail, ask whoever invited you to make you a member.</Empty></Detail>;
   const group = (label: string, all: Connection[]) => { const { over, rows } = saidOnce(all, now, zone); return all.length > 0 && <div><Label>{label}</Label>{over && <DayNote>{over}</DayNote>}<Rows>{rows.map(({ of: c, detail }) => <Row key={c.id} wrap title={c.name} detail={detail} href={c.state === 'soon' ? undefined : `/settings/connections/${c.id}`} />)}</Rows></div>; };
-  if (params.id) return <Ready of={all} what="That connection">{({ connections }) => { const c = connections.find((x) => x.id === params.id); return c ? <One key={c.id} of={c} /> : <Gone what="That connection" href="/settings/connections" back="See them all" />; }}</Ready>;
+  if (params.id) return <Ready of={all} what="That connection">{({ connections }) => { const c = connections.find((x) => x.id === params.id); return c ? <One key={c.id} of={c} all={connections} /> : <Elsewhere id={params.id!} />; }}</Ready>;
   return <Detail title="Connections" lead="Each one reads only what it says, and you can stop it at any time."><Ready of={all} what="Your connections" lines={5}>{({ connections }) => { const on = connections.filter(connected), off = connections.filter((c) => c.state === 'off'), soon = connections.filter((c) => c.state === 'soon'), said = back && returned(back, connections); return <Stack>
     {said && <Banner tone={said.ok ? undefined : 'bad'} action={!said.ok && connections.some((c) => c.id === said.id) ? <Button href={`/settings/connections/${said.id}`}>Try again</Button> : undefined}>{said.say}</Banner>}
     {group('Connected', on)}{!on.length && <Text>Nothing’s connected yet. A calendar’s a good one to start with.</Text>}
     {group(on.length ? 'You could add' : 'Choose one', off)}{group('Waiting on someone else', soon)}</Stack>; }}</Ready></Detail>;
 }
+/** One that isn't in the list. What has moved here from the older InFlite isn't something it's connected to any more, and it says so. */
+function Elsewhere({ id }: { id: string }) {
+  const { data, waiting } = useRoute('moves.list', id.startsWith('gen1-') ? {} : null), part = data?.moves.flatMap((m) => m.parts).find((p) => p.id === id); if (waiting) return <Waiting label="Opening that connection" />;
+  return part?.state === 'moved' ? <Detail title={part.name}><Empty title="It’s kept here now" action={<Button href="/settings/moved">See how it moved</Button>}>This came from the older InFlite, and has moved here. There’s nothing to connect any more.</Empty></Detail> : <Gone what="That connection" href="/settings/connections" back="See them all" />;
+}
 const DID = { read: 'Read', changed: 'Changed', connected: 'Connected', paused: 'Paused', failed: 'Failed', removed: 'Removed' };
-function One({ of: c }: { of: Connection }) {
-  const { now, zone, today } = useNow(), on = connected(c), log = useRoute('connections.log', on ? { params: { id: c.id } } : null), [ending, end] = useState(false), [anew, over] = useState(false), [few, less] = useState(true), [adding, added] = useState(!on), doing = useDoing(), theirs = c.signIn === 'key', phone = usePhone();
+function One({ of: c, all }: { of: Connection; all: Connection[] }) {
+  const { now, zone, today } = useNow(), on = connected(c), log = useRoute('connections.log', on ? { params: { id: c.id } } : null), [ending, end] = useState(false), [anew, over] = useState(false), [few, less] = useState(true), [adding, added] = useState(!on), doing = useDoing(), theirs = c.signIn === 'key', phone = usePhone(), [more, another] = useState(false), kind = c.many ? kindOf(c, all) : undefined, narrow = useNarrow();
   const set = async (body: { paused?: boolean; sync?: true }, said: string) => { if ((await doing.run(() => call('connections.set', { params: { id: c.id }, body }))).ok) { await again(); say(said); } };
   const stop = async (keep: boolean) => { if ((await doing.run(async () => { if (inApp()) await (await load(() => import('../native.ts'))).healthOff(c.id); return call('connections.end', { params: { id: c.id }, query: keep ? { keep: '1' } as never : {} }); })).ok) { end(false); void again(); say(keep ? `${c.name} is disconnected` : `${c.name} is disconnected, and what it brought is going`); go('/settings/connections', { replace: true }); } };
-  // (each calendar by its link is a connection of its own, with its own address, which is in the list by the time it's opened)
-  const done = async (id?: string) => { say(`${c.name} is connected`); await again(); added(false); if (id && id !== c.id && at.peek().path.split('?')[0] === `/settings/connections/${c.id}`) go(`/settings/connections/${id}`, { replace: true }); };
-  const back = <Line><Button href="/settings/connections" glyph="back">All connections</Button></Line>;
+  // (each calendar by its link is a connection of its own, with its own address, which is in the list by the time it's opened. The same address twice is the one there is)
+  const done = async (id?: string) => { const had = all.find((x) => x.id === id && x.state === 'on'); say(had ? `${had.name} was connected already` : `${kind?.name ?? c.name} is connected`); await again(); added(false); another(false); if (id && id !== c.id && at.peek().path.split('?')[0] === `/settings/connections/${c.id}`) go(`/settings/connections/${id}`, { replace: !on }); };
+  const back = !narrow && <Line><Button href="/settings/connections" glyph="back">All connections</Button></Line>;
   // (a key that's only shown once stays until it's been copied, though it's connected by then)
   if (!on || adding) return <Detail title={c.name} lead={c.gives}>{back}<div><Label>What it may do</Label><Stack gap={1}>{mayDo(c).map((x) => <Text key={x} tone="mut">{x}</Text>)}</Stack></div>{c.state === 'soon' ? <Banner>{c.note ?? 'This isn’t ready yet.'}</Banner> : <Connect of={c} onDone={(id) => { void done(id); }} />}</Detail>;
-  return <Detail title={c.name} lead={c.account ?? c.gives}>{back}
+  return <Detail title={c.name} lead={byLink(c) ?? c.account ?? c.gives}>{back}
     {c.state === 'signed-out' && <Banner tone="bad">{c.note ?? `${c.name} needs you to sign in again. What it brought before is still here.`}</Banner>}{c.state === 'failing' && <Banner tone="bad">{c.note ?? `${c.name} isn’t answering. InFlite keeps trying.`}</Banner>}{c.state === 'paused' && <Banner>It’s paused. Nothing’s read or changed until you start it again.</Banner>}
     {c.state === 'signed-out' ? <Connect of={c} again onDone={() => { say(`${c.name} is connected again`); }} /> : <Line gap={2}>{!theirs && c.state !== 'paused' && <Button disabled={!!doing.busy} glyph="repeat" onClick={() => { void set({ sync: true }, `Reading ${c.name} now`); }}>Read it now</Button>}<Button disabled={!!doing.busy} onClick={() => { void set({ paused: c.state !== 'paused' }, c.state === 'paused' ? `${c.name} is going again` : `${c.name} is paused`); }}>{c.state === 'paused' ? 'Start it again' : 'Pause it'}</Button><Button disabled={!!doing.busy} onClick={() => end(true)}>Disconnect</Button></Line>}
     <Trouble of={doing.error} /><NeedsConnection>Changing a connection needs one.</NeedsConnection>
@@ -44,5 +49,6 @@ function One({ of: c }: { of: Connection }) {
     <Ready of={log} what="What it’s done" lines={2}>{({ log: all }) => !all.length ? null : <div><Label>What it’s done</Label><Rows>{(few ? all.slice(0, 5) : all).map((l, i) => <Row key={`${l.at}${i}`} wrap title={l.say || DID[l.did]} detail={ago(l.at, now, zone)} />)}</Rows>{few && all.length > 5 && <Button kind="plain" onClick={() => less(false)}>{`Show all ${all.length}`}</Button>}</div>}</Ready>
     {theirs && <Line><Button onClick={() => over(true)}>Make a new key</Button></Line>}{anew && <Sheet title={`A new key for ${c.name}`} onClose={() => over(false)}><Connect of={c} again onDone={() => over(false)} /></Sheet>}
     {c.state === 'signed-out' && <Line><Button disabled={!!doing.busy} onClick={() => end(true)}>Disconnect</Button></Line>}
+    {kind && <Line><Button glyph="plus" onClick={() => another(true)}>Add another</Button></Line>}{more && kind && <Sheet title="Add another calendar" onClose={() => another(false)}><Connect of={kind} called="this calendar" onDone={(id) => { void done(id); }} /></Sheet>}
     {ending && <Sheet title={`Disconnect ${c.name}?`} onClose={() => end(false)} footer={<Button onClick={() => end(false)}>Stay connected</Button>}><Text>{`InFlite stops ${theirs ? 'taking things from' : 'reading'} ${c.name}, and forgets how to. Nothing’s deleted there.`}</Text><Stack gap={2}><Button kind="bad" wide disabled={!!doing.busy} onClick={() => { void stop(false); }}>Disconnect, and delete what it brought</Button><Button wide disabled={!!doing.busy} onClick={() => { void stop(true); }}>Disconnect, and keep what it brought</Button></Stack><Trouble of={doing.error} /></Sheet>}</Detail>;
 }

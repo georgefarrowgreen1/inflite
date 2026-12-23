@@ -19,20 +19,21 @@ export const BOXES: Record<Box, { name: string; none: string; next: string }> = 
   drafts: { name: 'Drafts', none: 'No drafts', next: 'A message you’ve begun is kept here, on every device, until you send it.' },
   archive: { name: 'Archive', none: 'Nothing in your archive', next: 'Archive a message when you’ve finished with it. It’s still here when you search.' },
   spam: { name: 'Spam', none: 'No spam', next: 'What looks like junk is put here, away from your inbox.' },
-  bin: { name: 'Bin', none: 'Your bin is empty', next: 'What you bin stays here for 30 days.' },
+  // (it's the one Bin, narrowed to mail, so it never says that it's empty itself)
+  bin: { name: 'Bin', none: '', next: '' },
 };
 export const boxOf = (s: string | undefined): Box => s && Object.hasOwn(BOXES, s) ? s as Box : 'inbox';
 /** Where a box is, for one address when there are several. */
-export const boxHref = (box: Box, mailbox?: string) => `${box === 'inbox' ? '/mail' : `/mail/box/${box}`}${mailbox ? `?at=${encodeURIComponent(mailbox)}` : ''}`;
+export const boxHref = (box: Box, mailbox?: string) => box === 'bin' ? '/bin?kind=mail' : `${box === 'inbox' ? '/mail' : `/mail/box/${box}`}${mailbox ? `?at=${encodeURIComponent(mailbox)}` : ''}`;
 /** What each box lets you do with what's in it. */
 export type Doing = 'archive' | 'inbox' | 'later' | 'bin' | 'spam' | 'unread' | 'read';
 export function doings(row: Pick<Row, 'unread' | 'later' | 'id'>, box: Box): Doing[] {
   if (box === 'drafts') return ['bin']; const seen: Doing = row.unread ? 'read' : 'unread';
-  if (box === 'spam' || box === 'bin') return ['inbox', ...(box === 'spam' ? ['bin' as const] : [])];
+  if (box === 'spam') return ['inbox', 'bin'];
   return [...(box === 'archive' ? ['inbox' as const] : box === 'later' ? ['inbox' as const, 'archive' as const] : ['archive' as const]), 'later', 'bin', seen, ...(box === 'sent' ? [] : ['spam' as const])];
 }
-/** What to ask for. (One that's waiting is in the inbox already: it only has to stop waiting. One in the Bin goes back to where it was) */
-export const changesOf = (what: Doing, box: Box, at: string | null = null): Changes => what === 'later' || (what === 'inbox' && box === 'later') ? { later: at } : what === 'unread' || what === 'read' ? { unread: what === 'unread' } : what === 'inbox' && box === 'bin' ? { box: 'back' } : { box: what };
+/** What to ask for. (One that's waiting is in the inbox already: it only has to stop waiting) */
+export const changesOf = (what: Doing, box: Box, at: string | null = null): Changes => what === 'later' || (what === 'inbox' && box === 'later') ? { later: at } : what === 'unread' || what === 'read' ? { unread: what === 'unread' } : { box: what };
 
 /* ---- later ---- */
 export interface Later { id: string; label: string; at: string; say: string }

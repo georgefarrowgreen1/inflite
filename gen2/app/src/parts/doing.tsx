@@ -1,8 +1,8 @@
 // One thing being done at a time, and what went wrong with it, said beside it. For sheets, forms and joining, where a
 // passing receipt would be missed.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Banner } from '@inflite/ui';
-import { failed, type CallFailed } from '../data.ts';
+import { Banner, Button } from '@inflite/ui';
+import { failed, load, refresh, type CallFailed } from '../data.ts';
 
 export interface Doing { /** what's being done, by the name it was given */ busy: string; error: CallFailed | null; run<T>(go: () => Promise<T>, name?: string): Promise<{ ok: true; got: T } | { ok: false }>; clear(): void }
 /** `run` does nothing while something else is being done, and never throws. */
@@ -22,4 +22,11 @@ export function useLatest<T>(save: (v: T) => Promise<unknown>): { shown: T | nul
   return { shown: shown && shown.v, error, put(v) { next.current = { v }; show({ v }); fail(null); void run(); } };
 }
 /** What went wrong, unless it's about a field that says so itself. */
-export const Trouble = ({ of, but = [] }: { of: CallFailed | null; but?: string[] }) => !of || (of.field && but.includes(of.field)) ? null : <Banner tone="bad">{of.message}</Banner>;
+export const Trouble = ({ of, but = [] }: { of: CallFailed | null; but?: string[] }) => !of || (of.field && but.includes(of.field)) ? null : of.field === 'first' ? <AddFirst said={of.message} /> : <Banner tone="bad">{of.message}</Banner>;
+/** They've nothing to confirm with, now that the older account they came from has gone. Their first passkey can be added here, and then what they asked for can be done. */
+function AddFirst({ said }: { said: string }) {
+  const [added, set] = useState(false), doing = useDoing(), box = useRef<HTMLDivElement>(null), add = () => void doing.run(async () => { await (await load(() => import('../session.ts'))).addPasskey(); set(true); void refresh((n) => n === 'access.list' || n === 'me.get'); });
+  // (it may be under a long form, and there's something to press)
+  useEffect(() => { box.current?.scrollIntoView({ block: 'nearest' }); }, [added]);
+  return <div ref={box}>{added ? <Banner>Your passkey is added. Now try that again.</Banner> : <Banner tone="bad" action={<Button disabled={!!doing.busy} onClick={add}>{doing.busy ? 'Adding it' : 'Add a passkey'}</Button>}>{doing.error?.message ?? said}</Banner>}</div>;
+}

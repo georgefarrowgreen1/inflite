@@ -31,5 +31,5 @@ function StepLine({ of: { title, detail, href, onOpen, on, state, tick, end } }:
   const id = useId(), opens = !!(href || onOpen), Whole = tick && !opens ? 'label' : 'div', is = state && STANDS[state];
   return <li data-on={on || undefined} data-done={tick?.on || state === 'done' || undefined}><Whole class="i-checks-in">{tick && <input type="checkbox" class="i-check" aria-label={title} aria-describedby={detail ? id : undefined} checked={tick.on} onChange={(e) => tick.onChange(e.currentTarget.checked)} />}
     <span class="i-checks-b">{href ? <a class="i-open" href={href} onClick={onOpen}>{title}</a> : onOpen ? <button type="button" class="i-open" onClick={onOpen}>{title}</button> : <b>{title}</b>}{detail && <small id={id}>{detail}</small>}</span>
-    {is && <span class="i-checks-is" data-state={state}><Glyph name={is[0]} />{is[1]}</span>}</Whole>{end && <div class="i-checks-end">{end}</div>}</li>;
+    {is && <span class="i-checks-is" data-state={state}><Glyph name={is[0]} />{is[1]}</span>}{opens && !tick && !is && !end && <span class="i-checks-is"><Glyph name="next" /></span>}</Whole>{end && <div class="i-checks-end">{end}</div>}</li>;
 }
