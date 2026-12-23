@@ -41,8 +41,8 @@ export function placesIn(tile: Uint8Array, square: string): Place[] {
 }
 
 const NEAR = 300, MOST = 160, AT_ONCE = 4, SAME = 60;
-/** Every one within 300 m of a route, in the order they're come to. `missed`: some of the way wasn't looked at. */
-export async function placesBy(way: Pick<RouteWay, 'line' | 'distance'>, d: { piece(path: string): Promise<ArrayBuffer>; /** 0 to 1 */ told?(done: number): void; signal?: AbortSignal }): Promise<{ found: Found[]; missed: boolean }> {
+/** Every one within 300 m of a route, in the order they're come to. `missed`: some of the way wasn't looked at. `lost`: some of that was asked for and didn't come, so it's worth asking again. */
+export async function placesBy(way: Pick<RouteWay, 'line' | 'distance'>, d: { piece(path: string): Promise<ArrayBuffer>; /** 0 to 1 */ told?(done: number): void; signal?: AbortSignal }): Promise<{ found: Found[]; missed: boolean; lost: boolean }> {
   const every = squaresBy(way.line, NEAR), by = Math.ceil(every.length / MOST), squares = every.filter((_, i) => i % by === 0), all: Place[] = []; let done = 0, read = 0, why: unknown;
   const next = squares.values(); await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (const s of next) { d.signal?.throwIfAborted(); try { all.push(...placesIn(new Uint8Array(await d.piece(`/${s}`)), s)); read++; } catch (e) { const { status } = e as { status?: number }; if (status === 404 || status === 410) read++; else why = e; } d.signal?.throwIfAborted(); d.told?.(++done / squares.length); } }));
   if (squares.length && !read) throw why instanceof TypeError ? new CallFailed('offline', 'The map can’t be reached. Check your connection.') : new CallFailed('source_down', 'The map isn’t answering. Try again in a few minutes.');
@@ -51,7 +51,7 @@ export async function placesBy(way: Pick<RouteWay, 'line' | 'distance'>, d: { pi
   for (const p of all) { const f = nearest(line, along, [p.lat, p.lon]); if (f.off <= NEAR) found.push({ ...p, at: Math.round(f.at), off: Math.round(f.off) }); }
   found.sort((a, b) => a.at - b.at || a.off - b.off); const once: Found[] = [];
   for (const f of found) if (!once.some((o) => { const [e, n] = flat([o.lat, o.lon], [f.lat, f.lon]); return o.kind === f.kind && (o.label ?? '').toLowerCase() === (f.label ?? '').toLowerCase() && Math.hypot(e, n) < SAME; })) once.push(f);
-  return { found: once, missed: by > 1 || read < squares.length };
+  return { found: once, missed: by > 1 || read < squares.length, lost: read < squares.length };
 }
 /** Where a line is nearest to a place: the first time it's by, if it comes by again. */
 function nearest(line: Point[], along: number[], p: Point): { at: number; off: number } {

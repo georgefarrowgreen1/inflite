@@ -42,6 +42,10 @@ test('a best start in a few words, and a day that isn’t forecast yet', () => {
   const r = riding(), words = (x: Riding, t: string) => bestSaid(x, lookAt(x, at(t)), METRIC); assert.equal(words(r, '09:15'), '09:15, dry and the wind behind you home'); assert.equal(words(riding(out, () => ({ dir: 180 })), '09:15'), '09:15, dry and the wind behind you'); assert.equal(words(riding(loop, () => ({ dir: 180 })), '09:15'), '09:15, dry, with a headwind home'); assert.equal(words(riding(loop, () => ({ wind: 5, dir: 180 })), '09:15'), '09:15, dry with little wind'); assert.equal(words(riding(loop, () => ({ dir: 90, gust: 52 })), '09:15'), '09:15, dry, with gusts of 52 km/h'); assert.equal(words(riding(loop, () => ({ dir: 90 })), '09:15'), '09:15, dry');
   assert.equal(comesInto('2027-01-06', '2026-12-26', '2027-01-04'), '2026-12-28');
 });
+test('a ride that goes on past the forecast says so, and the light is known if any place along it says', () => {
+  const r = { ...riding(), minutes: 300 }; assert.match(said(r, '20:00'), /^Leave at 20:00: dry, 6°, back by 01:00\. .* There’s no forecast for all of it\.$/); assert.doesNotMatch(said(r, '18:00'), /no forecast/);
+  const s = riding(); for (const x of [s.along.spots[0]!, s.along.spots.at(-1)!]) { delete x.rise; delete x.set; x.hours = []; } assert.deepEqual(quarters(s, DAY, at('00:00')), { first: '07:45', last: '15:45' }); assert.equal(lookAt(s, at('14:30')).dark?.is, 'after');
+});
 test('the light: back after sunset, off before sunrise, and neither', () => {
   const r = riding(); assert.equal(lookAt(r, at('09:00')).dark, null); assert.deepEqual(lookAt(r, at('14:30')).dark, { is: 'after', at: '15:56' }); assert.deepEqual(lookAt(r, at('07:45')).dark, { is: 'before', at: '08:06' });
 });

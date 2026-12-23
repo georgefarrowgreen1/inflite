@@ -11,7 +11,7 @@ export interface Busy { at: number; until: number; title: string }
 /** `asked`: the places the forecast was asked for at, as `along.spots` has them. */
 export interface Riding { line: Line; distance: number; minutes: number; asked: readonly Spot[]; along: Along; busy: readonly Busy[] }
 export interface Look {
-  /** ms, and the time there */ start: number; end: number; time: string; /** there's a forecast for it */ known: boolean; temps: [number, number] | null;
+  /** ms, and the time there */ start: number; end: number; time: string; /** there's a forecast for it, or most of it */ known: boolean; /** and for the whole of it */ whole: boolean; temps: [number, number] | null;
   /** 'dry', 'rain from 11:00' */ rain: string; /** 0 to 1 */ wet: number; chance: number; gust: number; parts: WindPart[]; /** km/h in their face on the way home, or below nought at their back */ home: number;
   dark: { is: 'before' | 'after'; at: string } | null; warnings: Along['warnings'];
 }
@@ -43,13 +43,15 @@ export function windSaid(parts: WindPart[], u?: Units): string {
 }
 
 /* ---- one start ---- */
+/** When it's light: at the start in the morning and at the end in the evening, or at the nearest place that says. */
+const lightOf = ({ spots }: Pick<Along, 'spots'>) => ({ rise: spots.find((s) => s.rise)?.rise, set: spots.findLast((s) => s.set)?.set });
 export function lookAt(r: Riding, start: number): Look {
   const all = forecasts(r), { zone, spots, warnings } = r.along, end = start + r.minutes * MIN, n = Math.max(1, Math.ceil(r.minutes / 15)), hours = Array.from({ length: n }, (_, i) => hourAt(all, r.distance * i / n, start + i * QUARTER)), had = hours.filter((h) => h !== null), temps = had.map((h) => h.temp);
   const wet = hours.map((h) => !!h?.rain), first = wet.indexOf(true), last = wet.lastIndexOf(true), share = wet.filter(Boolean).length / n, chance = Math.max(0, ...had.map((h) => h.chance ?? 0)), when = (i: number) => timeAt(zone, start + i * QUARTER), falls = had.filter((h) => h.rain).map((h) => h.sky), what = falls.includes('storm') ? 'storms' : falls.filter((s) => s === 'snow').length * 2 > falls.length ? 'snow' : 'rain', whole = wet.slice(first, last + 1).every(Boolean);
   const rain = first < 0 ? chance >= 40 ? `a ${chance}% chance of rain` : 'dry' : !whole ? `${what} on and off` : first === 0 ? last === n - 1 ? `${what} all the way` : `${what} until ${when(last + 1)}` : last === n - 1 ? `${what} from ${when(first)}` : `${what} from ${when(first)} to ${when(last + 1)}`;
-  const parts = partsOf(r, start), k = r.distance / (lengthOf(r.line) || 1), later = wind(r.line, all, start, r.minutes).filter((w) => !isLoop(r.line) || w.from * k >= r.distance / 2), rise = spots[0]?.rise, set = spots.at(-1)?.set;
+  const parts = partsOf(r, start), k = r.distance / (lengthOf(r.line) || 1), later = wind(r.line, all, start, r.minutes).filter((w) => !isLoop(r.line) || w.from * k >= r.distance / 2), { rise, set } = lightOf(r.along);
   return {
-    start, end, time: timeAt(zone, start), known: had.length * 2 >= n, temps: temps.length ? [Math.min(...temps), Math.max(...temps)] : null, rain, wet: share, chance, gust: Math.max(0, ...had.map((h) => h.gust ?? 0)), parts, home: later.reduce((m, w) => m + w.against, 0) / (later.length || 1),
+    start, end, time: timeAt(zone, start), known: had.length * 2 >= n, whole: had.length === n, temps: temps.length ? [Math.min(...temps), Math.max(...temps)] : null, rain, wet: share, chance, gust: Math.max(0, ...had.map((h) => h.gust ?? 0)), parts, home: later.reduce((m, w) => m + w.against, 0) / (later.length || 1),
     dark: set && end > Date.parse(set) ? { is: 'after', at: timeAt(zone, set) } : rise && start < Date.parse(rise) ? { is: 'before', at: timeAt(zone, rise) } : null, warnings: warnings.filter((w) => Date.parse(w.from) < end && (!w.to || Date.parse(w.to) > start)),
   };
 }
@@ -60,7 +62,7 @@ export const backSaid = (r: Pick<Riding, 'line' | 'along'>, l: Pick<Look, 'end'>
 /** "Leave at 09:00: dry, 14°, back by 11:20. A headwind of 22 km/h for the first 18 km, then behind you." */
 export function saidOf(r: Riding, l: Look, u?: Units): string {
   if (!l.known || !l.temps) return `Leave at ${l.time}, ${backSaid(r, l)}. There’s no forecast for all of it.`; const [low, high] = l.temps.map((t) => degrees(t, u)) as [string, string];
-  return `Leave at ${l.time}: ${l.rain}, ${low === high ? low : `${low} to ${high}`}, ${backSaid(r, l)}. ${windSaid(l.parts, u)}`.trimEnd();
+  return `Leave at ${l.time}: ${l.rain}, ${low === high ? low : `${low} to ${high}`}, ${backSaid(r, l)}. ${windSaid(l.parts, u)}${l.whole ? '' : ' There’s no forecast for all of it.'}`.trimEnd();
 }
 /** "Sunset is at 15:53. You’d be back at 16:40: take lights." */
 export const lightSaid = (r: Riding, l: Look): string | null => !l.dark ? null : l.dark.is === 'after' ? `Sunset is at ${l.dark.at}. You’d be ${isLoop(r.line) ? 'back' : 'there'} at ${timeAt(r.along.zone, l.end)}: take lights.` : `Sunrise is at ${l.dark.at}: take lights to begin with.`;
@@ -69,7 +71,7 @@ export const lightSaid = (r: Riding, l: Look): string | null => !l.dark ? null :
 const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)), clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`, up = (m: number) => Math.ceil(m / 15) * 15, down = (m: number) => Math.floor(m / 15) * 15;
 /** From first light to dusk, by the quarter hour, and only from now on; with the ride's own time in it. Null when there's none of it left. */
 export function quarters(r: Pick<Riding, 'along'>, day: string, now: number, own?: string): { first: string; last: string } | null {
-  const { zone, spots } = r.along, at = (i: string | undefined) => i === undefined ? null : minutes(timeAt(zone, i)), rise = at(spots[0]?.rise), set = at(spots.at(-1)?.set), begun = now - Date.parse(instantOn(zone, day, '00:00')), sofar = begun < 0 ? 0 : begun >= 24 * 60 * MIN ? 24 * 60 : up(Math.ceil((minutes(timeAt(zone, now)) * MIN + begun % MIN) / MIN)), mine = own === undefined || minutes(own) < sofar ? null : minutes(own);
+  const { zone } = r.along, light = lightOf(r.along), at = (i: string | undefined) => i === undefined ? null : minutes(timeAt(zone, i)), rise = at(light.rise), set = at(light.set), begun = now - Date.parse(instantOn(zone, day, '00:00')), sofar = begun < 0 ? 0 : begun >= 24 * 60 * MIN ? 24 * 60 : up(Math.ceil((minutes(timeAt(zone, now)) * MIN + begun % MIN) / MIN)), mine = own === undefined || minutes(own) < sofar ? null : minutes(own);
   let first = Math.max(sofar, rise === null || set === null ? 360 : up(Math.max(0, rise - 30))), last = rise === null || set === null ? 1260 : down(set); if (mine !== null) { if (first > last) first = last = down(mine); first = Math.min(first, down(mine)); last = Math.max(last, Math.min(1425, up(mine))); } first = Math.max(first, sofar);
   return first > last ? null : { first: clock(first), last: clock(last) };
 }
