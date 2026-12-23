@@ -8,7 +8,7 @@ import { nameOf } from './apply.ts';
 import type { Ctx, Env } from './env.ts';
 import { said } from './journal.ts';
 import { held } from './late.ts';
-import { MARKETS, asideSaid, fits, gather, keptSaid, putBack, rememberThere, setAside, tradesThere, writtenHere, type Asides } from './money-moves.ts';
+import { MARKETS, asideOf, asideSaid, fits, gather, keptSaid, putBack, rememberThere, setAside, tradesThere, writtenHere, type Asides } from './money-moves.ts';
 import { Stale, commit, dataOf, emptied, explain, findAll, gen1For, journalled, linksOf, sweep, toItem, type Entry, type Row, type Write } from './store.ts';
 import { count } from './views/say.ts';
 import { timeAt, zoneOr } from './views/when.ts';
@@ -173,8 +173,9 @@ function likeness(o: Row, news: Row[], own: string): Row | undefined {
   return all.find((n) => n.starts === o.starts && n.all_day === o.all_day) ?? repeats.findLast((n) => at(n) <= at(o)) ?? repeats[0];
 }
 
-export const homeViews: Pick<Handlers<'core', Env>, 'source.move' | 'source.back' | 'source.homes' | 'source.mark' | 'source.missing' | 'source.carry'> = {
+export const homeViews: Pick<Handlers<'core', Env>, 'source.move' | 'source.back' | 'source.homes' | 'source.mark' | 'source.missing' | 'source.carry' | 'moves.aside'> = {
   'source.move': move, 'source.back': back, 'source.carry': carry,
+  'moves.aside': async (c) => ({ items: c.params.id === 'money' ? await asideOf(c) : [] }),
   async 'source.homes'(c) { const { results } = await c.env.DB.prepare('SELECT part, at, back, was FROM homes WHERE account = ?1 AND back IS NULL ORDER BY part').bind(c.actor.account).all<Home & { part: string }>(), was = new Map(results.map((h) => [h.part, JSON.parse(h.was) as Record<string, unknown>])), money = results.find((h) => h.part === MARKETS);
     // (and of investments, how much going back now would set aside, to be said before they press it)
     if (money) { const { aside, ...rest } = was.get(MARKETS)!, made = (await c.env.DB.prepare(`SELECT i.* ${MADE}`).bind(c.actor.account, 'money', money.at, +c.now, 0).all<Row>()).results.filter((r) => gen1For(r) === MARKETS); was.set(MARKETS, { ...rest, written: await writtenHere(c.env.DB, c.actor.account, aside as Asides | undefined, made) }); }

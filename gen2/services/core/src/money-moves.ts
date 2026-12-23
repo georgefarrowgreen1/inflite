@@ -3,7 +3,7 @@
 // buys and sales, interest, what it's held in, since when, and their own alert are put together line by line
 // (views/pool.ts), against what the older one last had, which `came.there` keeps. What it can't be told when they go back
 // is set aside in `homes.was`, by item, and put back over what it has if they come again.
-import type { Found, ItemData } from '@inflite/contract';
+import type { AnswerOf, Found, ItemData } from '@inflite/contract';
 import type { Ctx } from './env.ts';
 import type { Came } from './homes.ts';
 import { said } from './journal.ts';
@@ -108,6 +108,14 @@ export function setAside(k: Pick<Came, 'there'> | null, r: Row, me: string): { d
 export const asideSaid = (c: Ctx, r: Row, a: Aside): Entry[] => wrote([...a.trades.added, ...a.trades.changed]).length ? [{ ...said(c, r.owner, `Set aside ${buys([...a.trades.added, ...a.trades.changed])} of ${quoted(toItem(r, c.actor))} written here, for if you move again`, 'you', c.actor.name), item: r.id, version: r.version, why: listed([...a.trades.added, ...a.trades.changed], dataOf<'money'>(r)) }] : [];
 export const keptSaid = (all: Asides): string => { const t = wrote(Object.values(all).flatMap((a) => a.trades.added)); return t.length ? ` ${buys(t)} written here ${t.length === 1 ? 'is' : 'are'} kept for if you move again.` : ''; };
 export const gather = (had: Aside | undefined, more: Aside | null) => gathered(had ?? null, more);
+/** What's away since they went back, thing by thing, for them to read and to keep a copy of. */
+export async function asideOf(c: Ctx): Promise<AnswerOf<'moves.aside'>['items']> {
+  const all = JSON.parse(await c.env.DB.prepare(`SELECT json_extract(was, '$.aside') AS aside FROM homes WHERE account = ?1 AND part = '${MARKETS}' AND back IS NOT NULL`).bind(c.actor.account).first<string>('aside') ?? '{}') as Asides, rows = await findAll(c.env.DB, Object.keys(all));
+  return Object.entries(all).map(([id, { trades: t, fields, there }]) => {
+    const r = rows.get(id), of = r && r.owner === c.actor.account && r.type === 'money' ? r : null, had = new Map((there.trades ?? []).map((x) => [x.id, x])), quoted = of ? dataOf<'money'>(of).quoted : undefined;
+    return { id, title: of?.title || 'Something that’s gone', ...quoted ? { quoted } : {}, added: wrote(t.added), changed: wrote(t.changed), removed: wrote(t.removed.flatMap((x) => had.get(x) ?? [])), fields: ([...KEYS] as (typeof KEYS)[number][]).filter((k): k is 'interest' | 'held' | 'since' | 'alerts' => k in fields && (k !== 'since' || !t.added.some((x) => x.id === 'start'))) };
+  }).filter((x) => x.added.length + x.changed.length + x.removed.length + x.fields.length).sort((a, b) => a.title.localeCompare(b.title));
+}
 /** What would be set aside if they went back now, with whatever is already. */
 export async function writtenHere(db: D1Database, me: string, had: Asides = {}, made: Row[] = []): Promise<Written> {
   const { results } = await db.prepare(`SELECT * FROM came WHERE account = ?1 AND source = '${MARKETS}' AND settled = 0`).bind(me).all<Came>(), rows = await findAll(db, results.map((k) => k.item)), all: Asides = { ...had }; let gone = 0;

@@ -3,7 +3,7 @@
 import { useState } from 'preact/hooks';
 import { Beside, Button, Card, Choice, Empty, Facts, Figure, Figures, Label, Meter, ReadChart, Row, Rows, Select, Stack, Text, say } from '@inflite/ui';
 import { me, online, useRoute } from '../../data.ts'; import { go } from '../../router.ts';
-import { useNow } from '../../parts/now.ts'; import { More } from '../../parts/state.tsx'; import { cap, dateName, dayAt, dayShort, monthName } from '../../parts/words.ts';
+import { keep } from '../../parts/copy.ts'; import { useNow } from '../../parts/now.ts'; import { More } from '../../parts/state.tsx'; import { cap, dateName, dayAt, dayShort, monthName } from '../../parts/words.ts';
 import { Unsure, WithDividends } from './dividends.tsx';
 import { aheadFrom, allowanceSaid, comingMonths, csv, healthSaid, heldSaid, monthAt, monthSaid, own, paidMonths, pounds, roughly, rowsOf, sharesSaid, taxMonths, taxYear, taxYearOf, taxed, undatedOf, yearly, yieldSaid, type Dividends, type Month, type Payout } from './earn.ts';
 import { axis, isCash, under, type Answer, type MoneyScreen } from './sums.ts';
@@ -66,5 +66,3 @@ function TaxYear({ m, r, today, year }: { m: Answer; r: Dividends; today: string
       <Facts items={[['In an ISA or a pension', pounds(t.inside)], ...(past ? [] : [[`Expected outside by ${end}`, t.due ? `About ${roughly(t.due)} more` : 'Nothing more'] as [string, string]])]} /></Stack></Card>
     {(t.got.length > 0 || t.due > 0) && <Bars all={taxMonths(r, start)} today={today} label={`Dividends in ${t.name}, by month`} nothing={past ? 'Nothing paid' : 'Nothing paid or expected'} summary={`${pounds(t.inside + t.outside)} was paid in ${t.name}.`} />}</Beside>;
 }
-/** Hands the browser a file it can save. */
-function keep(file: Blob, name: string) { const url = URL.createObjectURL(file), a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60e3); }

@@ -1048,6 +1048,14 @@ Say which payments were for which days of a bill. `money.past.keep`
 - Sent in the body: `{ payments: { id: string, on: string }[] }`
 - Answer: `{ kept: whole number, journal: string }`
 
+### GET /v2/moves/{id}/aside
+
+What was written here that the older InFlite can’t hold, kept since they went back for if they move again. Only money has any. `moves.aside`
+
+- Who: signed in, not a guest
+- Sent in the address: `{ id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat" }`
+- Answer: `{ items: ({ id: string, title: string, quoted?: string, added: { id: string, on: string, units?: number, price?: number, times?: number }[], changed: { id: string, on: string, units?: number, price?: number, times?: number }[], removed: { id: string, on: string, units?: number, price?: number, times?: number }[], fields: ("interest" | "held" | "since" | "alerts")[] })[] }`
+
 ## Mail
 
 ### GET /v2/mail/threads
