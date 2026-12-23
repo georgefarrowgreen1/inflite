@@ -5,8 +5,8 @@ import { appleReady } from './apns.ts';
 import { bringViews } from './bring.ts';
 import { connectorOf, list, offered, readLog, rowOf, view } from './connections.ts';
 import * as hooks from './hooks.ts';
-import { quietThere } from './hush.ts';
 // (moving.ts and what moves lean on each other, and it has to be the first of them)
+import { quietThere } from './hush.ts';
 import { moveViews } from './moving.ts';
 import { withChats } from './moves/chat.ts';
 import { morningViews } from './moves/morning.ts';

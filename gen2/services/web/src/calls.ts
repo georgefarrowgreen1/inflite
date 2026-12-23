@@ -70,7 +70,7 @@ export function takeAfter(w: World, h: Headers) {
 
 /* ---- what goes wrong with InFlite itself ---- */
 /** What each part is for, to whoever runs InFlite. */
-export const WHO: Record<Service, string> = { web: 'The front door', identity: 'The part that signs people in', core: 'The part that keeps people’s things', mail: 'Mail', live: 'The part that notifies people', routes: 'The route planner', chat: 'Chat', status: 'The page that says how InFlite is' };
+export const WHO: Record<Service, string> = { web: 'The front door', identity: 'The part that signs people in', core: 'The part that keeps people’s things', mail: 'Mail', live: 'The part that notifies people', routes: 'The route planner', chat: 'Chat', status: 'The status page' };
 const noted = new Map<string, number>();
 export const forgetTroubles = () => noted.clear();
 /** For whoever runs InFlite, in a sentence, and never anything of anybody's. It's said once a minute for each kind, nothing waits for it, and

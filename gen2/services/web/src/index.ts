@@ -16,10 +16,12 @@ export default {
   fetch: (r, env, ctx) => front(r, env, ctx, oauthFor),
   async scheduled(at, env, ctx) {
     const own = env.ORIGIN ?? 'https://2.inflite.ai', o = oauthFor(own);
+    // (what identity has to say at a time of its own goes out with the answer, as with any call)
     if (at.cron === '*/10 * * * *') {
       // (what identity has to say at a time of its own goes out with the answer, as with any call. None of them waits for another)
       const now = async (what: string, go: () => Promise<unknown>) => { try { await go(); } catch (e) { say(what, { code: (e as { code?: string }).code ?? 'broken' }); } };
-      await Promise.all([now('due', () => send(world(env, ctx, own, o), 'identity.due', itself('acc_inflite'))), now('ties', () => ties(world(env, ctx, own, o))), now('check', () => check(world(env, ctx, own, o)))]); return;
+      // (none of them waits for another)
+      await Promise.all([now('due', () => send(world(env, ctx, own, o), 'identity.due', itself('acc_inflite'))), now('check', () => check(world(env, ctx, own, o))), now('ties', () => ties(world(env, ctx, own, o)))]); return;
     }
     // (each by itself: one that can't doesn't stop the other)
     const [gone] = await Promise.allSettled([sweep(world(env, ctx, own, o)), env.OAUTH_KV ? o.tidy(env) : null]);

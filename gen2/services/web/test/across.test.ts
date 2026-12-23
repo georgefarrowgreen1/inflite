@@ -24,7 +24,7 @@ test('asked to delete it, nothing goes yet: the other streams and apps end, this
   assert.deepEqual(s.names().filter((n) => n.endsWith('.remove')), []); assert.deepEqual(s.asked.find((a) => a.name === 'live.end')!.call.body, { keep: 'ses_1' }); assert.deepEqual(ended, ['g1']); assert.deepEqual(letters(s), [post]); assert.equal(s.asked.find((a) => a.name === 'mail.notice')!.call.actor!.via, 'system');
 });
 test('an identity from before there was a date has deleted it by the time it answers, so nothing of theirs is left behind', async () => {
-  const s = stage(); s.answers['me.delete'] = () => ({ ok: true }); assert.equal((await goes(s)).status, 200); await s.settle(); assert.deepEqual(s.names(), ['me.delete', 'live.remove', 'mail.remove', 'core.remove', 'live.end']); assert.equal(s.asked.at(-1)!.call.body && 'keep' in (s.asked.at(-1)!.call.body as unknown as object), false, 'and this device is signed out with the rest');
+  const s = stage(); s.answers['me.delete'] = () => ({ ok: true }); assert.equal((await goes(s)).status, 200); await s.settle(); assert.deepEqual(s.names(), ['me.delete', 'live.remove', 'mail.remove', 'chat.remove', 'chat.ties', 'core.remove', 'live.end']); assert.equal(s.asked.at(-1)!.call.body && 'keep' in (s.asked.at(-1)!.call.body as unknown as object), false, 'and this device is signed out with the rest');
 });
 test('kept, what had stopped is started again, as someone who isn’t leaving', async () => {
   const s = stage({ actor: { leaving: true } }); assert.equal((await go(s, 'me.keep')).status, 200); await s.settle(); assert.deepEqual(s.names(), ['me.keep', 'live.sync']); const { actor } = s.asked[1]!.call; assert.deepEqual([actor!.account, actor!.via, 'leaving' in actor!], ['acc_test1', 'system', false]);

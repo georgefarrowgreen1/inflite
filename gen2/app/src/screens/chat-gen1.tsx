@@ -113,7 +113,7 @@ function Compose({ id, kind, name, draft, reply, onReply }: { id: string; kind: 
   };
   const rec = useRecorder((b) => { void put(b, 'voice'); }); useInHand(rec.on || !!busy || going.length > 0);
   // (chats may move while this is open: it stays until what's in hand has gone, or is back in the box)
-  const inHand = rec.on || !!busy || going.length > 0; useLayoutEffect(() => hold(inHand), [inHand]); useLayoutEffect(() => () => hold(false), []);
+  const inHand = rec.on || !!busy || going.length > 0; useInHand(inHand); useLayoutEffect(() => hold(inHand), [inHand]); useLayoutEffect(() => () => hold(false), []);
   return <>{going.map((g) => <ChatMsg key={g.key} mine from="You" foot="Sending">{g.text}</ChatMsg>)}{busy && <Text size={2} tone="mut" live>{busy}</Text>}
     {reply && <ChatReply who={`Answering ${reply.who === 'You' ? 'yourself' : reply.who}`} text={reply.text} onClose={onReply} />}{rec.error && <Text size={2} tone="bad" live>{rec.error}</Text>}
     {more && !rec.on && <Line><FileButton glyph="image" accept="image/*" onPick={(f) => { void put(f[0], 'photo'); }}>Photo, seen once</FileButton><FileButton glyph="image" accept="image/*" onPick={(f) => { void put(f[0], 'keep'); }}>Photo to keep</FileButton><FileButton glyph="file" onPick={(f) => { void put(f[0], 'file'); }}>File</FileButton>{canRecord() && <Button glyph="mic" onClick={() => { show(false); void rec.start(); }}>Record</Button>}</Line>}
