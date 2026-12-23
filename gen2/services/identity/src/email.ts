@@ -52,13 +52,13 @@ export const email = {
    *  in, is ended, and what was added since then to get in with goes, unless it's all there is. */
   async 'email.undo'(c: C<'email.undo'>) {
     const db = c.env.DB, now = c.now.getTime(), hash = await hashText(c.body.code), u = await db.prepare('SELECT * FROM email_undos WHERE hash = ? AND expires > ?').bind(hash, now).first<{ account: string; email: string; at: number }>(); if (!u) return { email: null };
-    const a = await db.prepare('SELECT * FROM accounts WHERE id = ? AND gone IS NULL').bind(u.account).first<Account>(); if (!a) return { email: null };
+    const a = await db.prepare('SELECT * FROM accounts WHERE id = ? AND gone IS NULL').bind(u.account).first<Account>(); if (!a) return { email: null }; const kept = a.leaves !== null && !a.leaves_by;
     const before = !!await db.prepare(BEFORE).bind(a.id, c.env.RP_ID, u.at).first(), since = (sql: string) => db.prepare(sql).bind(a.id, u.at);
     const had = (await since(`SELECT COUNT(CASE WHEN kind = 'recovery' AND proof IS NOT NULL THEN 1 END) AS keys, COUNT(CASE WHEN kind = 'trusted' AND ${OPENED} THEN 1 END) AS people FROM wraps WHERE account = ?1 AND created >= ?2`).first<{ keys: number; people: number }>())!;
     if (!await sure(db, [
       must(db, 'SELECT 1 FROM email_undos WHERE hash = ?1', hash), must(db, `SELECT 1 WHERE NOT EXISTS (${ELSEWHERE})`, u.email, a.id), must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND gone IS NULL', a.id), before && must(db, BEFORE, a.id, c.env.RP_ID, u.at),
-      // (nobody who's leaving can change their address, so if it's to be deleted that was asked for since, by whoever changed it)
-      db.prepare('UPDATE accounts SET email = ?2, email_own = 1, leaves = NULL, leaves_told = NULL WHERE id = ?1').bind(a.id, u.email), db.prepare("DELETE FROM notices WHERE account = ? AND tag = 'leaving'").bind(a.id), db.prepare(CLEAR).bind(a.id),
+      // (nobody who's leaving can change their address, so if it's to be deleted that was asked for since, by whoever changed it. Not if whoever runs InFlite removed it: only they can keep it)
+      db.prepare('UPDATE accounts SET email = ?2, email_own = 1 WHERE id = ?1').bind(a.id, u.email), db.prepare('UPDATE accounts SET leaves = NULL, leaves_told = NULL WHERE id = ? AND leaves_by IS NULL').bind(a.id), db.prepare("DELETE FROM notices WHERE account = ? AND tag = 'leaving' AND account IN (SELECT id FROM accounts WHERE leaves IS NULL)").bind(a.id), db.prepare(CLEAR).bind(a.id),
       // (and the way back from any change after this one, or whoever made it could undo this. One from before it is somebody else's to use)
       since('DELETE FROM email_undos WHERE account = ?1 AND at >= ?2'),
       ...endSessions(db, a.id, '1 = 1'), db.prepare('DELETE FROM tokens WHERE account = ?').bind(a.id), db.prepare('DELETE FROM apps WHERE account = ?').bind(a.id), db.prepare("DELETE FROM qr WHERE account = ? AND state <> 'done'").bind(a.id), ...(a.gen1_made ? [] : endOlder(db, a, now)), toRenew(db, a.id),
@@ -69,9 +69,9 @@ export const email = {
         since('INSERT OR IGNORE INTO removed (id, account) SELECT id, account FROM passkeys WHERE account = ?1 AND created >= ?2 AND carried = 1'), since('DELETE FROM passkeys WHERE account = ?1 AND created >= ?2'),
         had.keys > 0 && noted(db, a.id, 'Your recovery key was cancelled. Make a new one', null, now), had.people > 0 && noted(db, a.id, 'Whoever was chosen since then can’t help you back in', null, now),
       ] : []),
-      a.leaves !== null && noted(db, a.id, 'Kept your account', c.place, now), noted(db, a.id, 'Put your old email address back, and signed out everywhere', c.place, now),
+      kept && noted(db, a.id, 'Kept your account', c.place, now), noted(db, a.id, 'Put your old email address back, and signed out everywhere', c.place, now),
     ])) { if (await elsewhere(db, u.email, a.id)) throw new Refused('cannot', 'That address is on another InFlite account now, so it can’t be put back.', { field: 'code' }); return { email: null }; }
-    await afterEnding(c, a); warn(c, a.id, 'Your old email address was put back', `Everything was signed out${a.leaves === null ? '' : ', and your account won’t be deleted'}. Sign in, then look at what can get in.`);
+    await afterEnding(c, a); warn(c, a.id, 'Your old email address was put back', `Everything was signed out${kept ? ', and your account won’t be deleted' : ''}. Sign in, then look at what can get in.`);
     // (whose streams and apps the front door is to end, as nobody need be signed in to do this. It isn't shown)
     return { email: u.email, ...{ signedOut: a.id } };
   },

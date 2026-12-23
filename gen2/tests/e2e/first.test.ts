@@ -113,8 +113,8 @@ test('it’s kept until inflite.ai has been here a month, and while anybody’s 
   await page(); assert.deepEqual(await left(), []); await says(pane(), /^Not yet\. It’s worth waiting until \d+ \w+/); await cannot(); assert.match(await refused(), /^The older InFlite can be stopped from \d+ \w+, once a month has gone by with nothing sent to it\.$/); await run(STAGING.month); await (await s.db('live')).prepare(STAGING.quiet).run(); await page(); assert.ok(await pane().getByRole('button', { name: 'Stop using it', exact: true }).isEnabled());
 });
 const screens = async (q: Page) => q.evaluate(() => [...new Set(hands.router.ways.filter((w) => !w.bare && !/[:*]/.test(w.at)).map((w) => w.at)), ...['you', 'look', 'notifications', 'rules', 'chats', 'spaces', 'invitations', 'moved', 'storage', 'mail', 'running', 'people', 'people/first', 'fitness', 'recovery', 'key', 'changes', 'tools', 'export', 'delete', 'shortcuts'].map((x) => `/settings/${x}`)]);
-/** Every screen as one of them, until each has all it's going to have. What any of them says is wrong. (But for a map, as none can be drawn here; what Notifications calls one kind of them; and Fitness's and Astra's older pages, which aren't in the stand-in) */
-const EXPECTED = /: The map couldn’t be|^\/settings\/notifications: .*any of yours that couldn’t be sent$|^\/(fitness|astra)\b.*: ((The rest of Fitness|Astra) can’t be reached|The InFlite you had before isn’t answering)$/;
+/** Every screen as one of them, until each has all it's going to have. What any of them says is wrong. (But for a map, as none can be drawn here, and what Notifications calls one kind of them) */
+const EXPECTED = /: The map couldn’t be|^\/settings\/notifications: .*any of yours that couldn’t be sent$/;
 async function everywhere(d: Device): Promise<string[]> {
   const q = d.page, bad: string[] = [], asking = new Set<Request>(), ask = (r: Request) => { asking.add(r); }, had = (r: Request) => { asking.delete(r); }; q.on('request', ask).on('requestfinished', had).on('requestfailed', had);
   // (until nothing's been on its way for a moment. One that never comes holds nothing up)
