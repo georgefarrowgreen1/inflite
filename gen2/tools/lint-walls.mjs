@@ -16,11 +16,12 @@ export const imports = {
   'connectors': ['@inflite/contract', '@inflite/server/smtp.ts'],
   'app': ['type @inflite/contract', '@inflite/client', '@inflite/client/', '@inflite/crypto', '@inflite/crypto/', '@inflite/ui', '@inflite/ui/', 'preact', 'preact/', '@preact/signals'],
   'services/web': [...all, 'zod', '@cloudflare/workers-oauth-provider'],
-  'services/identity': [...all, '@inflite/crypto', '@inflite/crypto/', 'type zod'],
+  'services/identity': [...all, '@inflite/server/webauthn.ts', '@inflite/crypto', '@inflite/crypto/', 'type zod'],
   'services/core': [...all, '@inflite/radar/point.ts'], 'services/mail': all, 'services/routes': all,
-  'services/live': [...all, '@inflite/connectors', 'cloudflare:sockets'],
+  'services/live': [...all, '@inflite/server/webpush.ts', '@inflite/connectors', 'cloudflare:sockets'],
   'services/chat': [...all, '@inflite/crypto', '@inflite/crypto/'],
-  'services/status': [...all, '@inflite/ui', 'preact', 'preact/', 'preact-render-to-string'],
+  // (it has to know the owner and tell browsers by itself, with the same checks and locks as the two that do so for InFlite)
+  'services/status': [...all, '@inflite/server/webauthn.ts', '@inflite/server/webpush.ts', '@inflite/ui', 'preact', 'preact/', 'preact-render-to-string'],
 };
 /** What only one file of a part may use, though the part may. Chat opens nothing but a message whose own key came with a report of it. */
 const ONLY = { 'services/chat': [/^@inflite\/crypto/, 'services/chat/src/reports.ts'] };

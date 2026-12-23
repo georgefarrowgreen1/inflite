@@ -17,7 +17,7 @@ test('there’s one list, of every part, once, and what the front door’s healt
   for (const p of list) { assert.equal(p.group, p.id.startsWith('x-') ? 'relies' : 'own', p.id); if ('id' in p.how) assert.ok(health.includes(p.how.id), p.id); } assert.equal(partOf('open').how.by, 'page'); assert.ok(!shown.some((p) => p.id === 'x-prices'), 'what there’s nothing to ask of isn’t shown');
 });
 test('what it asks of others are hosts that InFlite’s own code uses, with nobody’s key or place', () => {
-  const used = Object.values(files(['connectors', 'services/core/src', 'services/live/src'], /\.ts$/)).map(uncommented).join('\n'), push = ['web.push.apple.com', 'fcm.googleapis.com'];
+  const used = Object.values(files(['connectors', 'services/core/src', 'services/live/src', 'packages/server/src'], /\.ts$/)).map(uncommented).join('\n'), push = ['web.push.apple.com', 'fcm.googleapis.com'];
   for (const p of list) if (p.how.by === 'asking') for (const { url } of p.how.all) { const u = new URL(url); assert.equal(u.protocol, 'https:'); assert.ok(push.includes(u.hostname) ? used.includes(u.hostname.replace(/^web\./, '*.')) : used.includes(u.hostname), `${p.name}: ${u.hostname}`); assert.doesNotMatch(url, /key|token|account/i); }
 });
 test('its tables load, and what it serves is made without anything of InFlite’s', async () => {
