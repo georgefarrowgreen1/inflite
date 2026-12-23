@@ -1,6 +1,6 @@
 // What the app's shared parts (app/src/parts) needed.
-import type { ComponentChildren } from 'preact';
-import { useId, useRef } from 'preact/hooks';
+import { Fragment, type ComponentChildren } from 'preact';
+import { useId, useLayoutEffect, useRef } from 'preact/hooks';
 import { Button } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
 
@@ -32,4 +32,9 @@ function StepLine({ of: { title, detail, href, onOpen, on, state, tick, end } }:
   return <li data-on={on || undefined} data-done={tick?.on || state === 'done' || undefined}><Whole class="i-checks-in">{tick && <input type="checkbox" class="i-check" aria-label={title} aria-describedby={detail ? id : undefined} checked={tick.on} onChange={(e) => tick.onChange(e.currentTarget.checked)} />}
     <span class="i-checks-b">{href ? <a class="i-open" href={href} onClick={onOpen}>{title}</a> : onOpen ? <button type="button" class="i-open" onClick={onOpen}>{title}</button> : <b>{title}</b>}{detail && <small id={id}>{detail}</small>}</span>
     {is && <span class="i-checks-is" data-state={state}><Glyph name={is[0]} />{is[1]}</span>}{opens && !tick && !is && !end && <span class="i-checks-is"><Glyph name="next" /></span>}</Whole>{end && <div class="i-checks-end">{end}</div>}</li>;
+}
+
+/** One of several steps that take each other's place. As `at` changes the cursor goes to the new one's words, so that they're read from the top and Tab goes on from there. Empty while the first isn't known yet. */
+export function Stage({ at, children }: { at: string; children?: ComponentChildren }) {
+  const ref = useRef<HTMLDivElement>(null), was = useRef(at); useLayoutEffect(() => { if (was.current && was.current !== at) ref.current?.focus(); was.current = at; }, [at]); return <div class="i-step" ref={ref} tabIndex={-1}><Fragment key={at}>{children}</Fragment></div>;
 }
