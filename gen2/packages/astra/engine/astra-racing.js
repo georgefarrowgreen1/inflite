@@ -258,7 +258,7 @@ export function raceRows(event,rows){
   });
 }
 
-const teamName=t=>t===1?"Jade":"Coral";
+const teamName=t=>t===1?"Blue":"Orange";
 export function relayStart(rows,me){
   let slot=me.relaySlot;
   if(!slot){
