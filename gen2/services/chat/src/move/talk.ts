@@ -2,7 +2,7 @@
 // from its old one, so it can be done again from the start at any time, by either of two people, and only what's missing is written.
 import type { ChatNote, ChatWas } from '@inflite/contract';
 import { b64u, hashText } from '@inflite/server';
-import { DAY, MIN, keyOf } from '../env.ts';
+import { DAY, KEEPS, MIN, keyOf } from '../env.ts';
 import { markId, spread } from '../feed.ts';
 import { filled, isOld, must, pairKey, parsed, type ChatRec, type MemberRow } from '../store.ts';
 import { HELD_AT, photo, talk, type OldChat, type OldMark, type OldSaid } from './old.ts';
@@ -15,7 +15,9 @@ export class Differs extends Error { constructor() { super('other words under th
 /** `held`: a device brought it, and the older Chat hasn't said it's so (held.ts). */
 export type Was = ChatWas & { held?: 1 };
 /** How something from there is opened. A group's own key to it is the wrap. */
-export const wasOf = (type: 'msg' | 'react', id: string, from: string, at: number, to: { to: string } | { group: string }): Was => ({ id, from, ...to, type, sentAt: at });
+export const wasOf = (type: 'msg' | 'react', id: string, from: string, at: number, to: { to: string } | { group: string }, landed = at): Was => ({ id, from, ...to, type, sentAt: at, ...(landed > at ? { landed } : {}) });
+/** The older Chat lets go of everything thirty days after it arrived, or in a group after it was sent. What's past that by its clock may be there for some minutes yet, and isn't brought or counted. */
+const past = (m: OldSaid, group: boolean, now: number) => !m.air && (group ? m.sent : m.landed) <= now - KEEPS;
 export const idOf = { said: (id: string) => `msg_${id}`, mark: (id: string) => `mrk_${id}`, file: (id: string) => `cfl_${id}`, group: (id: string) => `cht_${id}` };
 
 interface Had { id: string; chat: string; at: number; form: number; hash: string; back: number | null; edited: number | null; held: number | null; by: string; size: number }
@@ -50,9 +52,9 @@ export async function bringTalk(w: Work, chat: OldChat, key: string): Promise<Ta
   const tally = (more: Partial<Tally> = {}): Tally => ({ mark: chat.mark, run: w.place.run, there: { messages: 0, marks: 0, files: 0, unread: 0 }, here: { messages: 0, marks: 0, files: 0, unread: 0 }, apart: {}, missing: 0, ...more });
   const nobody = (id: string) => ({ id, name: null, handle: null, key: null });
   const all2 = [...(group ? chat.people : [nobody(chat.id)]), ...t.events.flatMap((e) => [e.by, ...(e.who ? [e.who] : [])]), nobody(gen1), ...t.said.map((m) => nobody(m.from)), ...t.marks.map((k) => nobody(k.from))]; let who = new Map<string, string>(), other: string | null = null; const of = (x: string) => who.get(x)!;
-  const said = t.said.filter((m) => !m.lost), byId = new Map(said.map((m) => [m.id, m])), hashes = new Map(await Promise.all(said.map(async (m) => [m.id, m.body === null ? '' : await hashText(m.body)] as const)));
+  const from0 = w.now(), said = t.said.filter((m) => !m.lost && !past(m, group, from0)), byId = new Map(said.map((m) => [m.id, m])), hashes = new Map(await Promise.all(said.map(async (m) => [m.id, m.body === null ? '' : await hashText(m.body)] as const)));
   const marks = t.marks.filter((k) => byId.has(k.msg)), ids = JSON.stringify(said.map((m) => idOf.said(m.id))), files = JSON.stringify(said.filter((m) => m.file !== 'none').map((m) => idOf.file(m.id)));
-  const events = await Promise.all(t.events.filter((e) => Object.hasOwn(NOTES, e.kind) && !(first !== null && e.at > first)).map(async (e) => ({ e, id: await madeOf('msg', chat.id, e.at, e.kind, e.by.id, e.who?.id ?? e.name ?? '') })));
+  const events = await Promise.all(t.events.filter((e) => Object.hasOwn(NOTES, e.kind) && e.at > from0 - KEEPS && !(first !== null && e.at > first)).map(async (e) => ({ e, id: await madeOf('msg', chat.id, e.at, e.kind, e.by.id, e.who?.id ?? e.name ?? '') })));
   const eventIds = JSON.stringify(events.map((e) => e.id)), from = least([...said.map((m) => m.sent), ...events.map((x) => x.e.at)]), to = most([...said.map((m) => m.landed), ...events.map((x) => x.e.at)]) + MIN;
 
   let id = '', outside: (m: { from: string; at: number }) => boolean = () => false, gone = new Set<string>(), letGo = new Set<string>();
@@ -82,7 +84,7 @@ export async function bringTalk(w: Work, chat: OldChat, key: string): Promise<Ta
     const bring = said.filter((m) => !m.air && !gone.has(m.id) && !outside({ from: m.from, at: m.sent })), news = (m: OldSaid) => first !== null && m.landed > first;
     const box = (m: { box: string }) => group ? m.box : '', all = group ? [me] : [me, other!], readBy = (m: OldSaid, account: string) => of(m.from) === account ? null : account === me ? m.read : m.to.find((x) => of(x.id) === account)?.read ?? null;
     const put: Put[] = [], wrapped: { msg: string; account: string; box: string; read: number | null; by: string; size: number }[] = [], sure2: { id: string; was: string; by: string; size: number; more: number }[] = [], instead: (Omit<Put, 'news'> & { had: Had })[] = [], seen: { msg: string; account: string; at: number }[] = [], at = new Map<string, number>();
-    const entry = (m: OldSaid, place: number): Put => ({ id: idOf.said(m.id), by: of(m.from), at: place, body: m.body, hash: hashes.get(m.id)!, size: m.body!.length + box(m).length, fade: m.fade, was: JSON.stringify(wasOf('msg', m.id, m.from, m.sent, group ? { group: chat.id } : { to: m.from === gen1 ? chat.id : gen1 })), note: null, to: all.filter((a) => !lost(idOf.said(m.id), a)).map((a) => ({ account: a, box: box(m), read: readBy(m, a) })), news: [] });
+    const entry = (m: OldSaid, place: number): Put => ({ id: idOf.said(m.id), by: of(m.from), at: place, body: m.body, hash: hashes.get(m.id)!, size: m.body!.length + box(m).length, fade: m.fade, was: JSON.stringify(wasOf('msg', m.id, m.from, m.sent, group ? { group: chat.id } : { to: m.from === gen1 ? chat.id : gen1 }, group ? m.sent : m.landed)), note: null, to: all.filter((a) => !lost(idOf.said(m.id), a)).map((a) => ({ account: a, box: box(m), read: readBy(m, a) })), news: [] });
 
     for (const m of bring) {
       const r = rows.get(idOf.said(m.id)); if (!r) continue; if (r.chat !== id) throw new Differs();
