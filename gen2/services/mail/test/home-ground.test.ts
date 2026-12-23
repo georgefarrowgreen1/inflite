@@ -44,7 +44,7 @@ test('waiting for an answer isn’t built yet, and says so without doing the res
 test('opening one always says who it’s from, or that there’s nobody to say', async () => { const w = await start(); await w.deliver(eml(), 'ada@me.inflite.ai'); await w.deliver(eml({ From: null, Subject: 'Nobody' }), 'ada@me.inflite.ai', ''); const about = async (subject: string) => (await w.t.ok(w.ada, 'mail.thread', { params: { id: (await rows(w, 'SELECT thread FROM messages WHERE subject = ?1', subject))[0]!.thread as string } })).about; assert.equal((await about('Hello'))!.address, 'maya@lane.example'); assert.equal(await about('Nobody'), null); });
 
 /* ---- what's still to come ---- */
-const YET = { 'mail.read': { body: { until: '2026-12-21T09:00:00.000Z' } }, 'mail.unsubscribe': { params: { id: 'x' }, body: { message: 'msg_1234' } }, 'mail.original': { params: { id: 'x' } } } as const;
+const YET = { 'mail.unsubscribe': { params: { id: 'x' }, body: { message: 'msg_1234' } }, 'mail.original': { params: { id: 'x' } } } as const;
 test('what isn’t built says it can’t yet, in words, and what’s between services isn’t for a person', async () => {
   const w = await start(); for (const [n, a] of Object.entries(YET)) { const r = await w.t.call(w.ada, n as 'mail.known', a as never); assert.ok(!r.ok && r.error.code === 'cannot' && /can’t do that yet/.test(r.error.message), `${n} ${JSON.stringify(r)}`); }
   const inside = { 'mail.cross': { body: { do: 'look', may: true } }, 'mail.crossed': { body: { part: 'refs' } }, 'mail.stopping': { params: { id: 'x' } }, 'mail.stopped': { params: { id: 'x' }, body: { ok: true } } } as const;
