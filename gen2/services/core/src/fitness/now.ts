@@ -38,4 +38,4 @@ export async function fitnessNow(c: Asking): Promise<Fitness> {
   return { home, settings, version, numbers, zones: zonesOf(numbers), form, today: { day: today, session, done: done.map((d) => d.item), night: nights.on(today), check, ready, best }, goals, next: sessions.find((s) => s.day > today && s.state === 'planned') ?? null, race: race ? { id: race.id, name: race.name, day: race.day, days: daysFrom(today, race.day) } : null,
     stopped: [], waiting: waiting ?? 0, pace, suggest, count: days.reduce((n, d) => n + d.count, 0), first: days[0]?.day ?? null, room: { used, limit: ROOM } };
 }
-export const nowViews: Pick<Handlers<'core', Env>, 'fitness.get'> = { async 'fitness.get'(c) { await newHere(c); return fitnessNow(c); } };
+export const nowViews: Pick<Handlers<'core', Env>, 'fitness.get'> = { async 'fitness.get'(c) { /* (once it's opened for someone new it's here for good, so a page that's only looking doesn't) */ if (!c.query.look) await newHere(c); return fitnessNow(c); } };

@@ -20,6 +20,12 @@ describe('an account there that was only made for them', () => {
   test('whatever they ask for first opens it, an app of theirs too, and what’s InFlite’s own doing opens nothing', async () => {
     const x = await joined(); assert.equal((await x.s.core.call(x.as({ via: 'system' }), 'gear.list', {})).ok, false); assert.equal(await x.homes(), 0); assert.deepEqual((await x.s.core.ok(x.as({ via: 'token', scopes: ['rides:read'] }), 'gear.list', {})).gear, []); assert.equal(await x.homes(), 1);
   });
+  test('a page that’s only looking opens nothing: Settings, a map, or a space with what’s shared there', async () => {
+    for (const gone of [{}, { gen1: undefined, gen1made: undefined, gen1gone: true as const }]) {
+      const x = await joined(), who = x.as(gone), look = async () => (await x.s.core.ok(who, 'fitness.get', { query: { look: '1' } })).home; assert.equal(await look(), 'older'); assert.equal((await x.s.core.call(who, 'share.list', { query: { space: 'me' } })).ok, false);
+      assert.deepEqual([await x.homes(), await x.s.one('SELECT count(*) FROM crossings'), x.asked], [0, 0, []]); assert.equal(await x.home(who), 'here'); assert.equal(await look(), 'here'); assert.deepEqual((await x.s.core.ok(who, 'share.list', { query: { space: 'me' } })).outings, []);
+    }
+  });
   test('and has one ride in it: they stay with the older one, where it is, and it isn’t asked again that day', async () => {
     const x = await joined(); await x.s.ride('i-1', at(-20, 8)); assert.equal(await x.home(), 'older'); await assert.rejects(x.s.core.ok(x.me, 'gear.list', {}), /still in the older/); const n = x.asked.length; x.s.wait(HOUR); assert.equal(await x.home(), 'older'); assert.equal(x.asked.length, n); assert.equal(await x.homes(), 0); assert.equal(await x.s.one('SELECT count(*) FROM crossings'), 0);
     // (they've taken it away there, so there's nothing to stay for)
