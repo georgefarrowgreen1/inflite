@@ -105,6 +105,8 @@
   .i-week-one[data-of-three] > a:first-child, .i-week-one[data-of-three] > .i-week-rest { padding-inline: 4px 0; } .i-week-one[data-of-three] small { text-overflow: clip; } .i-week-one[data-of-three] small > span, .i-week-rest[data-room="three"] > span { display: none; } .i-week-rest[data-room="three"] > i { display: inline; }
   .i-week-one > a:first-child, .i-week-bar { padding-inline: 8px; }
 }
+/* (with half a day or less, its first word needs the room more than its glyph does, and its edge has the same colour) */
+@container i-week (min-width: 62rem) and (max-width: 99.99rem) { .i-week-one[data-beside] b:has(> .i-glyph) { text-indent: 0; } .i-week-one[data-beside] b > .i-glyph { display: none; } }
 @container i-week (min-width: 100rem) { .i-week-one[data-of-three] small > span, .i-week-rest[data-room="three"] > :is(span, [data-word]) { display: inline; } .i-week-rest[data-room="three"] > i { display: none; } }
 
 /* a month */
