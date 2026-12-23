@@ -17,6 +17,8 @@ export const FLOORS = [
   // (gone back, the domain stays theirs here for as long as anything sent to it may still come)
   { version: '2.3.1', why: 'The first InFlite’s mail lives here now, and an older version would turn away what’s sent to it and show the rest twice. Go back to it first, in Settings.', when: { db: 'mail', sql: "SELECT count(*) AS n FROM crossings WHERE state IN ('switching', 'on', 'going back') OR (state = 'back' AND EXISTS (SELECT 1 FROM domains d WHERE d.account = crossings.account))" } },
   { version: '2.4.1', why: 'Someone’s training lives here now, and an older version would look for it in the older InFlite, and add their rides to neither.', when: { db: 'core', sql: "SELECT count(*) AS n FROM homes WHERE part = 'gen1-fitness' AND back IS NULL" } },
+  // (the release that first has them, whatever its number: both of these, and package.json, change together if that does)
+  { version: '2.4.2', why: 'Astra’s rooms, where people ride together, can’t be taken away again: Cloudflare won’t put back a version of live from before it had them, so everything else would go back without it.', once: '2.4.2' },
 ];
 
 /** What a release that doesn't say its number counts as: none did before 2.1. */

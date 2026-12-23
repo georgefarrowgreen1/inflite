@@ -1,12 +1,8 @@
-// Riding together on real workerd: the object as src/index.ts will wrap it, real sockets, an object that has been put away, and a road full of riders.
-import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { dirname } from 'node:path'; import { fileURLToPath } from 'node:url';
+// Riding together on real workerd: the object as src/index.ts wraps it, real sockets, an object that has been put away, and a road full of riders.
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild'; import { Miniflare, convertV4MiniflareOptions } from 'miniflare'; import type { Actor, Call, Reply } from '@inflite/contract'; import { newId, rawCall } from '@inflite/server'; import { testActor } from '@inflite/server/testing.ts';
 import { rider, tallied } from '../../../tools/astra-riders.mjs';
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url)), date = '2026-10-01', actor = (name: string): Actor => testActor({ account: `acc_${name}`, name: name[0]!.toUpperCase() + name.slice(1), access: `ses_${name}` });
-// (the lines src/index.ts gets when its rooms are made)
-const ENTRY = `export { default, Account } from './index.ts'; import { DurableObject } from 'cloudflare:workers'; import { World as Inside } from './world.ts';
-export class World extends DurableObject { constructor(ctx, env) { super(ctx, env); this.me = new Inside(ctx, env, { now: () => Date.now(), random: () => Math.random() }); ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong')); }
-  fetch(r) { return this.me.fetch(r); } alarm() { return this.me.alarm(); } webSocketMessage(ws, m) { return this.me.webSocketMessage(ws, m); } webSocketClose(ws) { this.me.webSocketClose(ws); } webSocketError(ws) { this.me.webSocketClose(ws); } }`;
 // (core and identity in one: everyone rides with everyone but whoever's been parted, and one race that began a minute ago)
 const AROUND = `import { WorkerEntrypoint } from 'cloudflare:workers'; const all = ['acc_ada', 'acc_tom', ...Array.from({ length: 32 }, (_, i) => 'acc_rider' + String(i).padStart(2, '0'))], parted = new Set(), rows = []; let began;
 export default class extends WorkerEntrypoint { async call(c) { const ok = (body, more) => ({ ok: true, body, ...more }), me = c.actor?.account; switch (c.route) {
@@ -16,7 +12,7 @@ export default class extends WorkerEntrypoint { async call(c) { const ok = (body
 const FRONT = `export default { async fetch(r, env) { const h = new URL(r.url).searchParams.get('call'); if (h) return env.LIVE.fetch(new Request('https://live/', { headers: { upgrade: r.headers.get('upgrade') ?? '', 'x-inflite-call': h } })); const c = await r.json(); return Response.json(await (c.route.startsWith('test.') ? env.AROUND : env.LIVE).call(c)); } }`;
 let mf: Miniflare, url: URL;
 before(async () => {
-  const src = at('../src/index.ts'), out = await build({ stdin: { contents: ENTRY, resolveDir: dirname(src), loader: 'ts' }, bundle: true, write: false, metafile: true, format: 'esm', target: 'es2024', conditions: ['workerd'], external: ['cloudflare:*'], plugins: [{ name: 'connectors', setup(b) { b.onResolve({ filter: /^@inflite\/connectors$/ }, () => ({ path: 'c', namespace: 'c' })); b.onLoad({ filter: /.*/, namespace: 'c' }, () => ({ contents: 'export const older = undefined, connectors = [];' })); } }] });
+  const out = await build({ entryPoints: [at('../src/index.ts')], bundle: true, write: false, metafile: true, format: 'esm', target: 'es2024', conditions: ['workerd'], external: ['cloudflare:*'], plugins: [{ name: 'connectors', setup(b) { b.onResolve({ filter: /^@inflite\/connectors$/ }, () => ({ path: 'c', namespace: 'c' })); b.onLoad({ filter: /.*/, namespace: 'c' }, () => ({ contents: 'export const older = undefined, connectors = [];' })); } }] });
   assert.ok(!Object.keys(out.metafile!.inputs).some((f) => f.includes('astra/engine')), 'the engine isn’t in the Worker');
   mf = new Miniflare(convertV4MiniflareOptions({ port: 0, cf: false, workers: [
     { name: 'front', modules: true, script: FRONT, compatibilityDate: date, serviceBindings: { LIVE: 'live', AROUND: 'around' } }, { name: 'around', modules: true, script: AROUND, compatibilityDate: date },

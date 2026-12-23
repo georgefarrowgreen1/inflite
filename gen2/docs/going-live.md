@@ -121,12 +121,44 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 | 2.2.1 | Chats live here. It lifts once they’ve gone back to the older Chat |
 | 2.3.1 | Money has anything in it that 2.2 has no place for: buys, sales, interest, price alerts or uneven shares |
 | 2.3.1 | The first InFlite’s mail lives here, or has gone back while its domain is still answered for here |
+| 2.4.2 | For good, from 2.4.2 on: `live` has Astra’s rooms, and Cloudflare itself won’t put back a version from before them ([below](#242-astras-rooms)) |
 
 - **What can’t be checked counts.** If Cloudflare doesn’t answer the question, try again before anything else.
 - **When a release fails and can’t go back,** what was sent stays and the rest is as it was. It says which. Put right what stopped it, and release again: nothing in between is lost.
 - **For one service alone,** `npx wrangler rollback` in its folder asks none of this. Don’t, unless this has said that release is safe.
 - **`--anyway`** goes back all the same, and first says what will go wrong. It’s the **owner’s** decision, by hand, and there’s no way to it from GitHub.
-- **A release that brings such a thing** adds its line to that file in the same change. So does one that changes how `live` keeps its accounts (`migrations` in its `wrangler.jsonc`), since Cloudflare itself won’t go back past that.
+- **A release that brings such a thing** adds its line to that file in the same change. So does one with a new kind of object (a new `tag` under `migrations` in `live`’s `wrangler.jsonc`), since Cloudflare itself won’t go back past that. The tests hold it to both.
+
+### 2.4.2: Astra’s rooms
+
+This release makes two new kinds of object in `live`: `World`, where people see each other ride, and `Pair`, where someone’s phone meets their ride. **Nothing else is in it, and nobody sees any difference.** Until Astra’s own pages come, in the release after, every way in to the rooms goes on saying that Astra hasn’t moved here yet. It goes out by itself because it’s the one release that can’t be undone: Cloudflare won’t put back a version of a Worker from before it had a new kind of object.
+
+**Before it**
+
+1. **Builder.** Try everything about going back to 2.4.1, or to anything earlier, on staging **first**. The same is true there: once staging has 2.4.2, only starting it again from nothing ([staging](staging.md)) brings an older one back.
+2. **Owner.** Be content with 2.4.1. This is the last day it, or anything before it, can be gone back to. Then say yes to this release by itself.
+3. Release it as any other. Before it changes anything it says that it won’t go back to 2.4.1 by itself, and why. That’s expected.
+
+**If something goes wrong,** nobody’s things are at risk: no database changes, and the rooms keep only which sign-ins have just ended.
+
+| What happened | What’s there now | Do |
+| --- | --- | --- |
+| It stopped before anything was sent | 2.4.1, whole | Put right what it says, and release again |
+| `routes`, `identity`, `core`, `mail` or `chat` couldn’t be sent | Those before it are 2.4.2, the rest 2.4.1. They’re the same but for their number, so everything works | Release again |
+| `live` couldn’t be sent | The same, unless Cloudflare took it and the answer was lost. Either way everything works | Release again. What’s already made isn’t made twice |
+| It was all sent, and the site doesn’t answer as it should | 2.4.2 | Read the errors. Put it right in a new release, 2.4.3 |
+| The rooms themselves turn out to be the trouble | 2.4.2 | Turn them off (below), as 2.4.3 |
+
+**What “going back” means from here on.** `--back` works as before between 2.4.2 and what comes after it. For 2.4.1 and earlier it refuses, and so does Cloudflare, by hand or in its dashboard. To have what an older version did, make a new release that does it, from the newest code. That release must still have:
+
+- `World`, `Pair` and `Account` in `services/live/src/index.ts`;
+- every `tag` under `migrations` in `services/live/wrangler.jsonc`, unchanged.
+
+**To turn the rooms off,** take the `WORLD` and `PAIR` lines out of `durable_objects` in that file, for live and for staging, and leave the rest. Each way in then says Astra isn’t here yet, everything else goes on, and putting the lines back turns them on again.
+
+- **Never delete or rename a kind of object** (`deleted_classes`, `renamed_classes`) to get round this. Deleting one deletes everything in it, at once and for good. In `Account`, that’s everyone’s timers and connections.
+- **`--anyway` doesn’t help.** Everything but `live` would go back, `live` would be refused, and it would say so. If that’s been done, release 2.4.2 again.
+- **If a mend has gone out as 2.4.2 first,** this release has the next number, and `tools/floor.mjs`, `package.json` and this page have to say that one before it’s sent.
 
 **One address of the first generation’s.** The iPhone app needs `inflite.ai/.well-known/apple-app-site-association` to come from `web`: iPhones read it to let the app use passkeys that belong to `inflite.ai`. The web app doesn’t need it, so it isn’t taken until step 6 of the iPhone app’s, below.
 

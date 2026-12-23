@@ -1,5 +1,5 @@
 // A phone beside the ride: one object for each account, between the screen they ride on and up to four phones. It only passes things on. The last moment of the ride is held in memory,
-// for a phone that opens late and to see that what's asked still fits, and is never kept. (Release A wraps it as a Durable Object in src/index.ts. Nothing here is Cloudflare's own, so tests
+// for a phone that opens late and to see that what's asked still fits, and is never kept. (src/index.ts wraps it as a Durable Object. Nothing here is Cloudflare's own, so tests
 // can run it as it is.) What may be shown and asked is packages/astra/rules/pair.js, and what each side says is in its pair.d.ts.
 import { publicRoute } from '@inflite/astra/rules/identity.js';
 import { GONE, command, due, frame, life, refused, rideAlert, type Alert, type Bye, type Frame, type ToPhone, type ToRide, type Told } from '@inflite/astra/rules/pair.js';

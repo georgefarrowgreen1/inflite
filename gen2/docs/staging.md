@@ -69,7 +69,11 @@ The iPhone app for staging is InFlite Next. It can be on a phone beside the live
 
 ## Go back
 
-Every release first notes what was running, in `.state/releases`, and goes back by itself if the site doesn’t answer afterwards. Once someone’s things have moved on staging it won’t go back past 2.1.1: have them go back first, in Settings, or add `--anyway`, which says what goes wrong. Go back with the newest copy of the code: one older than the site refuses. By hand:
+Every release first notes what was running, in `.state/releases`, and goes back by itself if the site doesn’t answer afterwards. Once someone’s things have moved on staging it won’t go back past 2.1.1: have them go back first, in Settings, or add `--anyway`, which says what goes wrong. Go back with the newest copy of the code: one older than the site refuses.
+
+Once staging has had 2.4.2, nothing older can be put back there at all, not even with `--anyway` ([going live](going-live.md), “2.4.2: Astra’s rooms”). So practise going back to 2.4.1 and before it first. To see an older one there after that, start again.
+
+By hand:
 
 ```sh
 node tools/release.mjs next --back .state/releases/next-….json

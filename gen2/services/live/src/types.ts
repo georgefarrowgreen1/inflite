@@ -17,7 +17,7 @@ export interface Env extends Gen1Env {
   /** the iPhone app, TEAMID.bundle.id; and the owner's Apple push key, its id and its .p8 text. Without all three the app isn't notified */ APPLE_APP?: string; APNS_KEY_ID?: string; APNS_KEY?: string;
   /** what may move here from the first generation, and for whom: see ./moving.ts */ MOVES?: string;
   CORE: ServiceBinding; IDENTITY: ServiceBinding; MAIL?: ServiceBinding; /** for moving chats across, and nothing else: only moves/chat.ts asks it */ CHAT?: ServiceBinding;
-  /** where people ride together, and where someone's phone meets their ride (./astra.ts). Not there until the release that makes them */
+  /** where people ride together, and where someone's phone meets their ride (./astra.ts). Without them each way in says it isn't here yet, and that's how to turn them off: the objects themselves are for good */
   WORLD?: Rooms; PAIR?: Rooms;
   ACCOUNT: { idFromName(name: string): DurableObjectId; get(id: DurableObjectId): AccountStub };
   JOBS: { send(job: Job, o?: { delaySeconds?: number }): Promise<unknown>; sendBatch(all: { body: Job; delaySeconds?: number }[]): Promise<unknown> };
