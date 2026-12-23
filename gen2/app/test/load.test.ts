@@ -53,15 +53,15 @@ test('one that InFlite says isn’t there is asked for again for a few seconds, 
 });
 test('a screen’s that never comes opens InFlite again by itself, a few times and no more; not with something in hand, nor for a lost connection', async () => {
   const w = world(); w.w.look = 'gone'; const f = file(Infinity), e = await why(w.load.quietly(f.from)); assert.equal(f.asked, 10); assert.equal(w.did.length, 0, 'only when it’s asked to');
-  w.w.hand = 'A file’s going up.'; assert.equal(await w.load.reopen(e), false); assert.ok(!w.did.includes('again'), 'and that isn’t one of the few'); w.w.hand = null;
-  for (let i = 0; i < 3; i++) assert.equal(await w.load.reopen(e), true); assert.equal(await w.load.reopen(e), false); assert.equal(w.did.filter((x) => x === 'reload').length, 3);
-  const l = world(), no = await why(l.load.quietly(file(Infinity).from)); assert.equal(await l.load.reopen(no), false); assert.equal(await l.load.reopen(new Error('something else')), false); assert.deepEqual(l.did, []);
+  w.w.hand = 'A file’s going up.'; assert.equal(await w.afresh(e), false); assert.ok(!w.did.includes('again'), 'and that isn’t one of the few'); w.w.hand = null;
+  for (let i = 0; i < 3; i++) assert.equal(await w.afresh(e), true); assert.equal(await w.afresh(e), false); assert.equal(w.did.filter((x) => x === 'reload').length, 3);
+  const l = world(), no = await why(l.load.quietly(file(Infinity).from)); assert.equal(await l.afresh(no), false); assert.equal(await l.afresh(new Error('something else')), false); assert.deepEqual(l.did, []);
 });
 test('where the file’s there and the browser won’t ask again, or this page is from before a release, it isn’t waited for', async () => {
-  const w = world(), f = file(Infinity); w.w.look = 'here'; const e = await why(w.load.quietly(f.from)); assert.equal(f.asked, 3); assert.equal(await w.load.reopen(e), true);
-  const o = world(), g = file(Infinity); o.w.look = 'gone'; o.w.newer = true; const x = await why(o.load.quietly(g.from)); assert.equal(g.asked, 2); assert.equal(await o.load.reopen(x), true);
+  const w = world(), f = file(Infinity); w.w.look = 'here'; const e = await why(w.load.quietly(f.from)); assert.equal(f.asked, 3); assert.equal(await w.afresh(e), true);
+  const o = world(), g = file(Infinity); o.w.look = 'gone'; o.w.newer = true; const x = await why(o.load.quietly(g.from)); assert.equal(g.asked, 2); assert.equal(await o.afresh(x), true);
   // (one that came and broke gives the same fault each time: opening it again would only break it again)
-  const b = world(), same = new TypeError('x is undefined'); b.w.look = 'here'; assert.equal(await b.load.reopen(await why(b.load.quietly(() => Promise.reject(same)))), false);
+  const b = world(), same = new TypeError('x is undefined'); b.w.look = 'here'; assert.equal(await b.afresh(await why(b.load.quietly(() => Promise.reject(same)))), false);
 });
 test('what’s become of a part is told by its own file and every one it can’t run without', async () => {
   const files: Record<string, string> = { 'a-ABCDEFGH': 'import{x}from"./b-ABCDEFGH.js";const y=()=>import("./later-ABCDEFGH.js");', 'b-ABCDEFGH': 'import"./c-ABCDEFGH.js";import"./a-ABCDEFGH.js";', 'c-ABCDEFGH': '' }, asked: string[] = [];

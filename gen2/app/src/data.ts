@@ -46,7 +46,7 @@ import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { AnswerOf, Item, RouteName } from '@inflite/contract';
 import { CallFailed, addressOf, caller, failed, keyOf, live, openDb, store, type Args, type Ask, type Change, type Extra, type RouteOptions, type Store, type TabNote } from '@inflite/client';
-import { say, typedHere } from '@inflite/ui'; import { openAgain } from '@inflite/ui/again.ts';
+import { say, typedHere } from '@inflite/ui'; import type {} from '@inflite/ui/opening.ts';
 import { load, loadWith, look } from './load.ts';
 import type { Far, To } from './parts/files-going.ts';
 export { addressOf, CallFailed, failed, messages, newId, patched, scopeWords, type Change, type Patch, type Problem, type Me } from '@inflite/client';
@@ -134,8 +134,9 @@ export { afresh, load } from './load.ts';
 const first = () => fetch('/', { cache: 'no-store', signal: AbortSignal.timeout(10e3) });
 loadWith({
   online, unwritten: shop.unwritten, written, say, inHand, kept: () => !!navigator.serviceWorker?.controller, pause: (ms) => new Promise((ok) => setTimeout(ok, ms)), reload: () => location.reload(),
-  there: () => first().then((r) => r.ok, () => false), look, again: openAgain,
-  newer: async () => { const at = document.querySelector<HTMLScriptElement>('script[type=module][src]')?.getAttribute('src'); try { const r = await first(); return !!at && r.ok && !(await r.text()).includes(at); } catch { return false; } },
+  there: () => first().then((r) => r.ok, () => false), look, again: () => !!globalThis.openAgain?.(),
+  // (a page names all of its own first files, and this is in one of them: the end of its name is what's in it)
+  newer: () => first().then(async (r) => r.ok && !(await r.text()).includes(import.meta.url.slice(-11)), () => false),
 });
 
 /* ---- the stream ---- */

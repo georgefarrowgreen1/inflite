@@ -24,14 +24,13 @@ follow({ who: computed(() => me.value?.account ?? null), ask: async () => (await
 /** A chat is drawn by the older InFlite's screen until chats live here, and changes over where it is, once that has nothing in hand (`stays`). Null while it's being found out. */
 const drawnBy = (name: ScreenName, stays = held.value): ScreenName | null => name === 'chat' ? home.value && (home.value === 'here' && !stays ? 'chat' : 'chat-gen1') : name;
 const here = new Map<ScreenName, Screen | null>(), arrived = signal(0), missing = signal<ReadonlySet<ScreenName>>(new Set());
-const isMissing = (name: ScreenName, is: boolean) => { if (missing.peek().has(name) !== is) missing.value = new Set([...missing.peek()].filter((x) => x !== name).concat(is ? name : [])); };
-/** What's being fetched, once however many ask for it, and what someone's looking at the place of: only for that may the page be opened again. */
-const coming = new Map<ScreenName, Promise<void>>(), looking = new Map<ScreenName, number>(), looks = (name: ScreenName, n: number) => { looking.set(name, (looking.get(name) ?? 0) + n); };
-async function fetchScreen(name: ScreenName) {
-  if (here.has(name)) return; let is = coming.get(name); if (is) return is;
-  is = (async () => {
-    try { here.set(name, (await load.quietly(screens[name])).default); isMissing(name, false); arrived.value++; } catch (e) { if (!(looking.get(name) && await load.reopen(e))) isMissing(name, true); } finally { coming.delete(name); }
-  })(); coming.set(name, is); return is;
+const isMissing = (name: ScreenName, is: boolean) => { const now = new Set(missing.peek()); if (now.has(name) !== is) { now[is ? 'add' : 'delete'](name); missing.value = now; } };
+/** What's here or on its way, fetched once however many ask for it; and what someone's looking at the place of, as only for that may the page be opened again. */
+const coming = new Map<ScreenName, Promise<void>>(), looking = new Set<ScreenName>();
+function fetchScreen(name: ScreenName): Promise<void> {
+  let is = coming.get(name); if (!is) coming.set(name, is = (async () => {
+    try { here.set(name, (await load.quietly(screens[name])).default); isMissing(name, false); arrived.value++; } catch (e) { if (!(looking.has(name) && await afresh(e))) isMissing(name, true); coming.delete(name); }
+  })()); return is;
 }
 // (a chat's comes after those, whenever it's known which it is, and the other if that changes)
 const quiet = signal(false); effect(() => { const by = quiet.value ? drawnBy('chat', false) : null; if (by) void fetchScreen(by); });
@@ -57,7 +56,7 @@ function Broken({ title, what, onAgain }: { title?: string; what: string; onAgai
 function Show({ of, pane = false }: { of: Shown; pane?: boolean }) {
   arrived.value; const by = drawnBy(of.screen), Inner = by ? here.get(by) : undefined, lost = !!by && missing.value.has(by);
   // (one that didn't come when it was fetched ahead is on its way again, until it's known that it won't)
-  useEffect(() => { if (!by) return; looks(by, 1); isMissing(by, false); void fetchScreen(by); return () => looks(by, -1); }, [by]);
+  useEffect(() => { if (!by) return; looking.add(by); isMissing(by, false); void fetchScreen(by); return () => { looking.delete(by); }; }, [by]);
   // (a browser may not ask for it again, or an update may have taken it away: then the page is opened again, if nothing would be lost)
   const again = () => { if (by) void fetchScreen(by).then(() => { if (!here.has(by)) void afresh(); }); };
   if (Inner) return <Safe of={`${by} ${JSON.stringify(of.params)}`} title={pane ? undefined : of.title}><Inner params={of.params} query={of.query} pane={pane} /></Safe>;

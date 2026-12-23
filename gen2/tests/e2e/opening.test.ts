@@ -64,10 +64,10 @@ test('what’s typed isn’t lost to it: with something in hand it only offers',
 });
 test('an older page asks for a file the new build doesn’t have: it’s opened again at once, as the new one', { timeout: 90_000 }, async () => {
   anew(); const d = await inside('/settings'), p = d.page; asked = []; lose(SCREEN);
-  // (the new build: its page names another first script, and once that page is open its own files are there)
-  sent = (path, text) => path.startsWith('/assets/app-') ? text : text.replace(/\/assets\/app-[A-Z0-9]{8}\.js/, '/assets/app-NEWNEWNE.js'); const on = front.listeners('request')[0] as (q: { url?: string }, a: unknown) => void, real = await p.evaluate(() => new URL(document.querySelector<HTMLScriptElement>('script[type=module]')!.src).pathname);
-  front.removeAllListeners('request'); front.on('request', (q, a) => { if (q.headers['sec-fetch-mode'] === 'navigate') lost = []; if (q.url === '/assets/app-NEWNEWNE.js') q.url = real; on(q, a); });
-  try { const at = Date.now(); await go(p, '/about'); await there(p); assert.equal(pages(), 1); assert.ok(Date.now() - at < 8000); assert.match(await p.evaluate(() => document.querySelector<HTMLScriptElement>('script[type=module]')!.src), /NEWNEWNE/); } finally { front.removeAllListeners('request'); front.on('request', on as never); }
+  // (the new build: its page names other files, which are the same ones here, and once that page is open its own screens are there)
+  const real = new Map<string, string>(); sent = (path, text) => path.startsWith('/assets/') ? text : text.replace(/(\/assets\/\w+-)([A-Z0-9]{8})\.js/g, (was, name: string, hash: string) => { const now = `${name}NEW${hash.slice(0, 5)}.js`; real.set(now, was); return now; });
+  const on = front.listeners('request')[0] as (q: { url?: string }, a: unknown) => void; front.removeAllListeners('request'); front.on('request', (q, a) => { if (q.headers['sec-fetch-mode'] === 'navigate') lost = []; q.url = real.get(q.url!) ?? q.url; on(q, a); });
+  try { const at = Date.now(); await go(p, '/about'); await there(p); assert.equal(pages(), 1); assert.ok(Date.now() - at < 8000); assert.match(await p.evaluate(() => document.querySelector<HTMLScriptElement>('script[type=module]')!.src), /-NEW/); } finally { front.removeAllListeners('request'); front.on('request', on as never); }
   await d.close();
 });
 
