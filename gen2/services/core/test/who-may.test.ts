@@ -102,7 +102,7 @@ const cases: Case[] = [
 ];
 /** Nothing in these names anyone else's thing: they make something of the caller's own, or are about no one. */
 const NOBODYS: Record<string, string> = { 'spaces.make': 'makes one of your own', 'rules.list': 'your own rules', 'rules.set': 'your own rules', 'weather.find': 'a search of place names', 'money.import': 'reads text into your own space', 'photo.put': 'your own photo', 'photo.remove': 'your own photo',
-  'bin.empty': 'only ever takes your own' };
+  'weather.warnings': 'the official warnings at a spot', 'weather.more': 'the weather at a spot, for what you like', 'bin.empty': 'only ever takes your own' };
 
 const sky = (u: URL) => /open-meteo/.test(u.hostname) ? meteo('Europe/London', day, 7) : undefined;
 for (const x of cases) test(`${x.route}${x.as ? `, ${x.as}` : ''}`, async () => {
