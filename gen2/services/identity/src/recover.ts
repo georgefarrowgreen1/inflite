@@ -10,7 +10,7 @@ import { hashText, iso, newId, same, secret } from '@inflite/server';
 import { begin, checkBox, checkWrap, saveWrap, take } from './ceremonies.ts';
 import { DAY, HOUR, MIN, type Any, type C } from './env.ts';
 import { enter } from './signin.ts';
-import { accountOf, knownAs, lockedOf, must, noted, notice, parsed, plain, sure, taken, usedSince, warn, wrapOut, type Account, type WrapOut } from './store.ts';
+import { accountOf, knownAs, lockedOf, must, noted, notice, parsed, plain, PROVED as theirs, provedOf, sure, taken, usedSince, warn, wrapOut, type Account, type WrapOut } from './store.ts';
 import { checkMade, toMake } from './webauthn.ts';
 
 interface Recovery {
@@ -21,8 +21,6 @@ const LONG = 15 * MIN, HOLD = DAY, IN_USE = 7 * DAY, MOST = 50, ok = { ok: true 
 /** The locked key it rests on is still there: the recovery key it was started with, or the trust of whoever helped. */
 export const VIA = 'EXISTS (SELECT 1 FROM wraps v WHERE v.account = r.account AND v.id = r.via)';
 export const GOING_ON = `r.state = 'ready' AND r.expires > unixepoch() * 1000 AND ${VIA}`;
-/** An email address that's been shown to be theirs, as the first generation does. One that was only written on an invitation could be anybody's. */
-const theirs = (a: string) => `CASE WHEN ${a}.gen1 IS NOT NULL AND ${a}.gen1_made = 0 THEN lower(${a}.email) END`;
 type Alike = (known: string, who: string) => string;
 const exactly: Alike = (known, who) => `${known} = ${who}`;
 /** For a helper a first name will do, whichever of the two it's missing from: it's how they'd say it. */
@@ -103,7 +101,7 @@ export const recover = {
     if (r.state !== 'ready') return { state: r.state, expires };
     if (!await rests(c, r)) return { state: 'refused' }; const by = r.helper ? { by: (await accountOf(db, r.helper)).name } : {}; if (r.ready > now) return { state: 'held', ...by, from: iso(r.ready), expires };
     // (whoever's asking sees whose account it is before they make a passkey for it: two people may go by one name)
-    const a = r.helper ? await accountOf(db, r.account!) : null; return { state: 'ready', ...by, expires, ...(a ? { whose: { account: a.id, name: a.name, email: a.gen1 && !a.gen1_made ? a.email : null, joined: iso(a.created) } } : {}), ...(r.wrap ? { wrap: parsed<WrapOut>(r.wrap)! } : {}), sealed: (await lockedOf(db, r.account!)).sealed };
+    const a = r.helper ? await accountOf(db, r.account!) : null; return { state: 'ready', ...by, expires, ...(a ? { whose: { account: a.id, name: a.name, email: provedOf(a), joined: iso(a.created) } } : {}), ...(r.wrap ? { wrap: parsed<WrapOut>(r.wrap)! } : {}), sealed: (await lockedOf(db, r.account!)).sealed };
   },
   async 'recover.asks'(c: C<'recover.asks'>) {
     return { asks: await Promise.all((await choseMe(c, c.actor.account)).map(async (a) => {

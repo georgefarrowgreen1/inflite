@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 import { routes, type Actor, type Call, type Reply, type RouteName, type RouteSpec, type ServiceBinding } from '@inflite/contract';
 import { testActor } from '@inflite/server/testing.ts';
 import { z } from 'zod';
-import { provider, type OAuth } from '../src/apps.ts'; import { forgetLooked } from '../src/across.ts'; import type { Env } from '../src/env.ts'; import { forgetLimits } from '../src/guard.ts'; import { front } from '../src/router.ts';
+import { provider, type OAuth } from '../src/apps.ts'; import { forgetLooked } from '../src/across.ts'; import { forgetTroubles } from '../src/calls.ts'; import type { Env } from '../src/env.ts'; import { forgetLimits } from '../src/guard.ts'; import { front } from '../src/router.ts';
 
 // (the OAuth library only needs this name from the Workers runtime)
 registerHooks({ resolve: (s, c, next) => s === 'cloudflare:workers' ? { url: 'data:text/javascript,export class WorkerEntrypoint{constructor(c,e){this.ctx=c;this.env=e}};export const env={}', shortCircuit: true } : next(s, c) });
@@ -50,7 +50,7 @@ export interface Asked { service: string; name: RouteName; call: Call; request?:
 export const INDEX = '<!DOCTYPE html><html><head><title>InFlite</title><style>a{}</style><script type="module" src="/app-ABCDEFGH.js"></script><script>document.documentElement.dataset.on=1</script></head><body></body></html>';
 export interface Stage { env: Env; asked: Asked[]; gen1: Request[]; answers: Partial<Record<RouteName, Answer>>; people: Record<string, Actor | null>; oauth: OAuth; settle(): Promise<void>; go(r: Request | string, init?: RequestInit): Promise<Response>; as(cookie: string): Record<string, string>; names(): RouteName[] }
 export function stage(o: { actor?: Partial<Actor>; env?: Partial<Env>; own?: string } = {}): Stage {
-  forgetLimits(); forgetLooked();
+  forgetLimits(); forgetLooked(); forgetTroubles();
   const asked: Asked[] = [], gen1: Request[] = [], answers: Stage['answers'] = {}, waits: Promise<unknown>[] = [], own = o.own ?? OWN;
   const people: Stage['people'] = { good: testActor(o.actor) };
   const replyTo = async (service: string, c: Call, request?: Request): Promise<Reply> => {

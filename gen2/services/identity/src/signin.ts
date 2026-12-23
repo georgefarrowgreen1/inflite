@@ -1,10 +1,11 @@
 // The ways in: an invitation, a passkey, the first generation's own sign-in, and a phone that's already in.
 import { Refused } from '@inflite/contract';
-import { b64u, hashText, iso, newId, notYet, same, secret } from '@inflite/server';
+import { b64u, faultOf, hashText, iso, newId, same, secret } from '@inflite/server';
 import { begin, checkBox, checkKeys, checkSealed, checkWrap, saveSealed, saveWrap, take } from './ceremonies.ts';
 import { DAY, MIN, homeOf, type Any, type C } from './env.ts';
 import { adoptable, carry, checkGen1, connected, owe, payOwed, type Adopted } from './gen1.ts';
-import { accountOf, dropCookie, endSessions, knownAs, lockedOf, meOf, must, newSession, parsed, plain, sure, taken, warn, whereabouts, type Account, type NewSession, type PasskeyRow, type SealedOut, type WrapOut } from './store.ts';
+import { firstIsNext } from './keys.ts';
+import { accountOf, dropCookie, endSessions, knownAs, lockedOf, meOf, must, newSession, noted, parsed, plain, PROVED, sure, taken, warn, whereabouts, type Account, type NewSession, type PasskeyRow, type Post, type SealedOut, type WrapOut } from './store.ts';
 import { checkMade, checkUsed, idOf, toMake, toUse } from './webauthn.ts';
 
 const AGAIN = 'Someone else got there first. Try again.';
@@ -26,15 +27,35 @@ async function readyGen1(c: Any, a: Account, o: { proved?: boolean; now?: boolea
 /* ---- invitations ---- */
 interface InviteRow { id: string; by: string | null; name: string | null; email: string | null; role: 'member' | 'guest'; space: string | null; space_name: string | null; space_kind: string | null; space_role: 'edit' | 'view' | null; expires: number; used: number | null }
 const NO_INVITE = 'That invitation has been used, taken back or run out. Ask for a new one.', OPEN = 'used IS NULL AND expires > ?2';
+/** Nor one from somebody who's leaving, or has left. (It works again if they stay) */
+const HERE = 'NOT EXISTS (SELECT 1 FROM accounts f WHERE f.id = invites.by AND (f.leaves IS NOT NULL OR f.gone IS NOT NULL))';
 async function openInvite(c: Any, code: string) {
-  const i = await c.env.DB.prepare(`SELECT i.*, a.name AS from_name, a.gone AS from_gone FROM invites i LEFT JOIN accounts a ON a.id = i.by WHERE i.hash = ?1 AND i.${OPEN}`).bind(await hashText(code), c.now.getTime()).first<InviteRow & { from_name: string | null; from_gone: number | null }>();
-  if (!i || i.from_gone) throw new Refused('not_found', NO_INVITE); return i;
+  const i = await c.env.DB.prepare(`SELECT *, (SELECT name FROM accounts a WHERE a.id = invites.by) AS from_name FROM invites WHERE hash = ?1 AND ${OPEN} AND ${HERE}`).bind(await hashText(code), c.now.getTime()).first<InviteRow & { from_name: string | null }>();
+  if (!i) throw new Refused('not_found', NO_INVITE); return i;
 }
+const spaceIn = (i: InviteRow) => i.space ? { name: i.space_name ?? 'A shared space', kind: i.space_kind ?? 'group' } : null;
+/** For the front door to let them in to the space it's for. */
+const entering = (i: InviteRow) => i.space && i.by ? { enter: { space: i.space, role: i.space_role ?? 'edit' as const, by: i.by } } : {};
 export const invites = {
-  'invite.accept': notYet,
+  /** An invitation, used by someone who has an account: they're let in to its space, and a guest can become a member. Nobody's lowered by one, and
+   *  one with nothing in it for them is left for whoever it was meant for. */
+  async 'invite.accept'(c: C<'invite.accept'>) {
+    const db = c.env.DB, now = c.now.getTime(), hash = await hashText(c.body.code), me = await accountOf(db, c.actor.account);
+    // (the same person again: they're in already. The front door may have stopped just before it let them in, so for a few minutes it's asked to again. Any later, and somebody taken out of a space could put themselves back)
+    const again = async () => { const i = await db.prepare('SELECT * FROM invites WHERE hash = ? AND used_by = ?').bind(hash, me.id).first<InviteRow>(); return i && { space: spaceIn(i), already: true, ...(i.used! > now - 10 * MIN ? entering(i) : {}) }; };
+    let i: Awaited<ReturnType<typeof openInvite>>; try { i = await openInvite(c, c.body.code); } catch (e) { const mine = await again(); if (mine) return mine; throw e; }
+    if (i.by === me.id) throw new Refused('cannot', 'This is an invitation you sent. Give the link to the person it’s for.');
+    const raised = me.role === 'guest' && i.role === 'member'; if (!i.space && !raised) return { space: null, already: true };
+    if (!await sure(db, [
+      must(db, `SELECT 1 FROM invites WHERE id = ?1 AND ${OPEN} AND ${HERE}`, i.id, now), must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND gone IS NULL', me.id), db.prepare('UPDATE invites SET used = ?1, used_by = ?2 WHERE id = ?3').bind(now, me.id, i.id),
+      raised && db.prepare("UPDATE accounts SET role = 'member' WHERE id = ? AND role = 'guest'").bind(me.id), noted(db, me.id, `Accepted an invitation${i.from_name ? ` from ${i.from_name}` : ''}`, c.place, now),
+    ])) { const mine = await again(); if (mine) return mine; throw new Refused('not_found', NO_INVITE); }
+    if (i.by) { c.tell({ account: i.by, title: `${me.name} accepted your invitation`, body: i.space ? `They’ve joined ${i.space_name ?? 'a space you share'}.` : 'They have all of InFlite now.', url: '/people', tag: 'joined', kind: 'space' }); c.touch(i.by, 'account'); }
+    c.touch(me.id, 'account'); return { space: spaceIn(i), already: false, ...entering(i) };
+  },
   async 'invite.look'(c: C<'invite.look'>) {
     const i = await openInvite(c, c.params.code);
-    return { from: i.from_name ?? 'InFlite', space: i.space ? { name: i.space_name ?? 'A shared space', kind: i.space_kind ?? 'group' } : null, role: i.role, expires: iso(i.expires) };
+    return { from: i.from_name ?? 'InFlite', space: spaceIn(i), role: i.role, expires: iso(i.expires) };
   },
   async 'invite.make'(c: C<'invite.make'>) {
     const b = c.body, db = c.env.DB, now = c.now.getTime(), id = newId('inv'), code = secret(24), expires = now + 14 * DAY;
@@ -64,19 +85,24 @@ interface Joining { rp: string; account: string; name: string; invite: string; [
 export const join = {
   async 'join.start'(c: C<'join.start'>) {
     const i = await openInvite(c, c.body.invite), account = newId('acc'), name = nameFor(c.body.name);
+    // (nothing here may say whether the address on an invitation has an account, since any member can write any address on one: the answer's the same, and
+    //  as long in coming, as something's written either way. Whoever has that address hears of it there, once a week at most, and only if it's been shown to be theirs)
+    const [told] = await c.env.DB.batch<{ email: string }>([
+      c.env.DB.prepare(`UPDATE accounts SET invited_told = ?2 WHERE id = (SELECT a.id FROM accounts a WHERE lower(a.email) = lower(?1) AND ${PROVED('a')} IS NOT NULL AND a.gone IS NULL ORDER BY a.created LIMIT 1) AND (invited_told IS NULL OR invited_told <= ?2 - ${7 * DAY}) RETURNING email`).bind(i.email, c.now.getTime()), c.env.DB.prepare('UPDATE invites SET expires = expires WHERE id = ?').bind(i.id),
+    ]), to = told!.results[0]?.email;
     const { id, challenge } = await begin(c, 'join', { rp: c.env.RP_ID, account, name, invite: i.id } satisfies Joining);
-    return { ceremony: id, options: toMake({ challenge, rp: c.env.RP_ID, user: account, name, not: [] }) };
+    return { ceremony: id, options: toMake({ challenge, rp: c.env.RP_ID, user: account, name, not: [] }), ...(to ? { post: { to, kind: 'invited', values: {} } satisfies Post } : {}) };
   },
   async 'join.finish'(c: C<'join.finish'>) {
     const b = c.body, db = c.env.DB, { data: d, expected } = await take<Joining>(c, b.ceremony, ['join']), p = await checkMade(b.credential, expected), now = c.now.getTime();
     await checkKeys(b.keys); checkSealed(b.sealed, 1); for (const w of b.wraps) checkWrap(w, 1, ['passkey', 'recovery', 'device']);
     if (b.wraps.some((w) => w.kind === 'passkey' && w.for !== p.id) || !b.wraps.some((w) => w.kind !== 'device')) throw new Refused('bad_request', 'Your account key has to be locked with your passkey or a recovery key.', { field: 'wraps' });
-    const i = await db.prepare(`SELECT * FROM invites WHERE id = ?1 AND ${OPEN}`).bind(d.invite, now).first<InviteRow>(); if (!i) throw new Refused('not_found', NO_INVITE);
+    const i = await db.prepare(`SELECT * FROM invites WHERE id = ?1 AND ${OPEN} AND ${HERE}`).bind(d.invite, now).first<InviteRow>(); if (!i) throw new Refused('not_found', NO_INVITE);
     const zone = zoned(b.zone), gen1 = connected(c.env) ? crypto.randomUUID() : null, a = d.account;
     const made = await newSession(c, { account: a, device: b.device, proved: true, passkey: p.id, say: 'Joined' });
     try {
       const done = await sure(db, [
-        must(db, `SELECT 1 FROM invites WHERE id = ?1 AND ${OPEN}`, i.id, now),
+        must(db, `SELECT 1 FROM invites WHERE id = ?1 AND ${OPEN} AND ${HERE}`, i.id, now),
         db.prepare('INSERT INTO accounts (id, name, known, role, email, zone, epoch, box, sign, gen1, gen1_made, gen1_wanted, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7, ?8, ?9, ?10, ?10, ?11)').bind(a, d.name, knownAs(d.name), i.role, i.email, zone, b.keys.box, b.keys.sign, gen1, Number(!!gen1), now),
         db.prepare('INSERT INTO passkeys (id, account, key, alg, count, rp, label, created, used) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)').bind(p.id, a, p.key, p.alg, p.count, p.rp, plain(b.device) || null, now),
         ...(await Promise.all(b.wraps.map((w) => saveWrap(db, a, w, now)))).flat(), ...b.sealed.map((s) => saveSealed(db, a, s, s.name === 'box' ? b.keys.box : s.name === 'sign' ? b.keys.sign : null)),
@@ -91,12 +117,14 @@ export const join = {
     // (Chat between the generations needs an account there too. If it can't be made now it's made later, and joining doesn't wait on it)
     if (gen1) await checkGen1(c.env, a, { now: true, proved: true });
     if (i.by) { c.tell({ account: i.by, title: `${d.name} joined InFlite`, body: 'They used your invitation.', url: '/people', tag: 'joined', kind: 'space' }); c.touch(i.by, 'account'); }
-    return { me: await meOf(c.env, await accountOf(db, a), true), ...(i.space && i.by ? { enter: { space: i.space, role: i.space_role ?? 'edit' as const, by: i.by } } : {}) };
+    return { me: await meOf(c.env, await accountOf(db, a), true), ...entering(i) };
   },
 };
 export function zoned(z: string) { try { return new Intl.DateTimeFormat('en-GB', { timeZone: z }).resolvedOptions().timeZone; } catch { throw new Refused('bad_request', 'That time zone isn’t one InFlite knows.', { field: 'zone' }); } }
 
 /* ---- signing in ---- */
+/** The first generation's cookie, as the front door hands it over. */
+const HANDED = /^[\w-]{20,100}$/;
 // (what's wrong is said the same whether it was never here or isn't any more)
 const unknown = () => new Refused('not_found', 'InFlite doesn’t know that passkey. Try another one, or get back in with your recovery key.', { field: 'passkey' });
 /** Whose passkey this is there, when it's one we've never seen. Nothing it says counts until the passkey's been checked. */
@@ -110,6 +138,8 @@ export const signin = {
     let rp = c.env.RP_ID; const a = c.actor;
     if (c.body.purpose === 'signin') { const { id, challenge } = await begin(c, 'signin', { rp }); return { ceremony: id, options: toUse({ challenge, rp }) }; }
     if (a?.via !== 'session') throw new Refused('signed_out');
+    // (their older account has gone, and they've no passkey here: there's nothing to confirm with, and passkey.start lets them add one)
+    if (await firstIsNext({ env: c.env, actor: a })) throw new Refused('cannot', 'Add a passkey to this device first.', { field: 'first' });
     const { results } = await c.env.DB.prepare('SELECT id, rp FROM passkeys WHERE account = ? ORDER BY created').bind(a.account).all<PasskeyRow>();
     // (one made at the first generation's old address still shows it's them, though it can't sign in here)
     if (!results.some((p) => p.rp === rp)) rp = LEGACY_RP; const only = results.filter((p) => p.rp === rp).map((p) => p.id);
@@ -135,11 +165,18 @@ export const signin = {
     await readyGen1(c, a, { proved: true });
     return enter(c, a, { device: c.body.device, proved: true, passkey: key.id, say: 'Signed in with a passkey' }, used);
   },
-  'signin.gen1.look': notYet,
+  /** Whose that cookie is, for a page to say before anything's done with it. It signs nobody in, writes nothing, and never fails: nobody is an answer. */
+  async 'signin.gen1.look'(c: C<'signin.gen1.look'>) {
+    const cookie = c.headers.gen1 ?? '', from = HANDED.test(cookie) ? await adoptable(c.env, { cookie }).catch((e: unknown) => { if (!(e instanceof Refused)) console.error(JSON.stringify({ where: 'identity:look', ...faultOf(e) })); return null; }) : null;
+    // (one that was made for them from here is no sign-in of their own)
+    if (!from || from.made) return { name: null, known: false, same: false, at: null };
+    const here = await c.env.DB.prepare('SELECT id FROM accounts WHERE gen1 = ? AND gone IS NULL').bind(from.id).first<string>('id');
+    return { name: plain(from.name) || null, known: !!here, same: !!here && here === c.actor?.account, at: from.authAt ? iso(from.authAt) : null };
+  },
   /** The front door reads the first generation's cookie and hands it over as `gen1`: it's used once, here, and not kept. */
   async 'signin.gen1'(c: C<'signin.gen1'>) {
     const cookie = c.headers.gen1 ?? '', not = () => new Refused('signed_out', 'You’re not signed in to InFlite on this device.'); if (!connected(c.env)) throw new Refused('source_down', 'Your InFlite account can’t be reached from here yet.');
-    const from = /^[\w-]{20,100}$/.test(cookie) ? await adoptable(c.env, { cookie }) : null; if (!from) throw not();
+    const from = HANDED.test(cookie) ? await adoptable(c.env, { cookie }) : null; if (!from) throw not();
     // (a sign-in handed on there from one of the two sites to the other is a new one, but says it was them no later than the first did)
     if (await c.env.DB.prepare('SELECT 1 FROM accounts WHERE gen1 = ? AND gen1_since > 0 AND gen1_since >= ?').bind(from.id, from.authAt).first()) throw new Refused('signed_out', 'A device was signed out since you last signed in to the older InFlite here. Sign in there again, then come back.');
     const { id, first } = await carry(c.env, from, zoned(c.body.zone), c.place), a = await accountOf(c.env.DB, id); await readyGen1(c, a, { now: true });

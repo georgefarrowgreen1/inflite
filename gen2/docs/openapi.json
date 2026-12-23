@@ -1712,7 +1712,7 @@
    },
    "delete": {
     "operationId": "me.delete",
-    "summary": "Delete your account and everything in it, at once",
+    "summary": "Delete your account and everything in it, in fourteen days. Until then it can be kept",
     "tags": [
      "me"
     ],

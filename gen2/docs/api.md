@@ -204,7 +204,7 @@ Everything InFlite holds about you. `me.export`
 
 ### DELETE /v2/me
 
-Delete your account and everything in it, at once. `me.delete`
+Delete your account and everything in it, in fourteen days. Until then it can be kept. `me.delete`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes. At most 3 a minute
 - Sent in the body: `{ sure: "delete my account", now?: true }`
@@ -1329,7 +1329,7 @@ Never served by the front door: only services bound to each other can call these
 | `identity.export` | identity | Everything identity holds about an account |
 | `identity.reach` | identity | How and when an account may be reached, one that’s leaving too |
 | `identity.health` | identity | How identity is |
-| `identity.gone` | identity | Accounts for the front door to remove everywhere |
+| `identity.gone` | identity | Accounts whose fourteen days are up, for the front door to remove everywhere |
 | `identity.due` | identity | Notices whose time has come: the front door passes them on |
 | `identity.remove` | identity | Delete it all, last of the services |
 | `item.apply` | core | What a connector read: added, changed or gone |
