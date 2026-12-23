@@ -6,12 +6,12 @@ import { me, useRoute } from '../../../data.ts'; import { go, type ScreenProps }
 import { putBack } from '../../../parts/acts.tsx'; import { sourceOf } from '../../../parts/kinds.ts'; import { useNow } from '../../../parts/now.ts'; import { worthSaying } from '../../../parts/said.ts'; import { Failed, Older } from '../../../parts/state.tsx'; import { useSpaces } from '../../../parts/where.tsx';
 import { Me } from '../../../parts/me.tsx';
 import { addDays, cap, dateName, isDay, lengthName, listOf, timeAt, weekdayName } from '../../../parts/words.ts';
-import { Offered } from '../offered.tsx'; import { First } from './first.tsx'; import { ActivitySheet, MoveSession, PlanSheet, RouteSheet, type Open } from './sheets.tsx';
+import { Offered } from '../offered.tsx'; import { olderParts } from '../top.tsx'; import { First } from './first.tsx'; import { ActivitySheet, MoveSession, PlanSheet, RouteSheet, type Open } from './sheets.tsx';
 import { MEASURES, daysOf, figuresOf, formSaid, load, missed, mondayOf, reasonOf, saidOf, signed, sinceSaid, stateSaid, sumsOf, trainers, weekName, weeksOf, type Day, type Measure, type Session, type Week } from '../week.ts';
 
 const PARTS = { '': 'This week', progress: 'Progress', routes: 'Routes' } as const; type Part = keyof typeof PARTS;
 export default function Fitness({ params, query, pane }: ScreenProps) {
-  const rest = params.rest, part: Part = (query.show ?? '') in PARTS ? (query.show ?? '') as Part : '', sections: MenuItem[] = [...(Object.keys(PARTS) as Part[]).map((p) => ({ label: PARTS[p], href: p ? `/fitness?show=${p}` : '/fitness', on: !rest && p === part })), { label: 'All of Fitness', href: '/fitness/today', on: !!rest && rest !== 'astra' }, { label: 'Astra', href: '/astra', on: rest === 'astra' }, { label: 'Bin', glyph: 'bin', href: '/bin?kind=activity', aside: true }];
+  const rest = params.rest, part: Part = (query.show ?? '') in PARTS ? (query.show ?? '') as Part : '', sections = olderParts(rest ? rest === 'astra' ? 'astra' : 'all' : part);
   return rest ? <First key={rest === 'astra' ? 'astra' : 'all'} rest={rest} sections={sections} /> : <Native query={query} part={part} pane={pane} sections={sections} />;
 }
 function Native({ query, part, pane, sections }: { query: Record<string, string>; part: Part; pane: boolean; sections: MenuItem[] }) {

@@ -12354,7 +12354,7 @@
   "/v2/fitness": {
    "get": {
     "operationId": "fitness.get",
-    "summary": "Your training today: how you are, what’s planned, and your numbers",
+    "summary": "Your training today: how you are, what’s planned, and your numbers. If `home` isn’t `here`, your training is in the older InFlite and this is empty for that reason, not because nothing’s been done: read_training_week has it",
     "tags": [
      "fitness"
     ],
@@ -12384,6 +12384,9 @@
             "moving",
             "older"
            ]
+          },
+          "note": {
+           "type": "string"
           },
           "settings": {
            "type": "object",
@@ -14406,6 +14409,9 @@
             "moving",
             "older"
            ]
+          },
+          "note": {
+           "type": "string"
           },
           "settings": {
            "type": "object",

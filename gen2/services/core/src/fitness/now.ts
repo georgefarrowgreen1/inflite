@@ -18,8 +18,12 @@ import { bestTime, sessionsOf } from './sessions.ts';
 import { FRESH, settingsOf } from './settings.ts';
 
 export { ROOM };
+/** Said in the answer itself: an assistant that's only given nought has taken it for somebody who does nothing. */
+const NOTE = 'This is empty because their training is in the older InFlite, and not because they’ve done nothing. The training week (read_training_week, GET /v2/fitness/week) has what’s planned and what’s been done.';
+/** (somebody new is 'older' too until they open it, and only looking doesn't ask which they are) */
+const UNOPENED = 'This is empty because their training is in the older InFlite, or because they’ve never opened Fitness. The training week (read_training_week, GET /v2/fitness/week) has what’s planned and what’s been done.';
 /** What there is to say while their training is in the older InFlite, which is where it is: the pages there say the rest. */
-const nothing = (home: Fitness['home'], day: string): Fitness => ({ home, settings: FRESH, version: 0, numbers: {}, zones: { power: null, heart: null, run: null }, form: null, today: { day, session: null, done: [], night: null, check: null, ready: null, best: null }, goals: [], next: null, race: null, stopped: [], waiting: 0, pace: {}, suggest: null, count: 0, first: null, room: { used: 0, limit: ROOM } });
+const nothing = (home: Fitness['home'], day: string): Fitness => ({ home, note: NOTE, settings: FRESH, version: 0, numbers: {}, zones: { power: null, heart: null, run: null }, form: null, today: { day, session: null, done: [], night: null, check: null, ready: null, best: null }, goals: [], next: null, race: null, stopped: [], waiting: 0, pace: {}, suggest: null, count: 0, first: null, room: { used: 0, limit: ROOM } });
 const AHEAD = 60, FAR = 10_000, LATELY = 90;
 /** Their usual speed outdoors, from rides of over 10 km. One along a gravel or mountain bike route was off road; of the rest, nobody has said that they were. */
 async function paceOf(c: Asking, today: string): Promise<Fitness['pace']> {
@@ -38,4 +42,4 @@ export async function fitnessNow(c: Asking): Promise<Fitness> {
   return { home, settings, version, numbers, zones: zonesOf(numbers), form, today: { day: today, session, done: done.map((d) => d.item), night: nights.on(today), check, ready, best }, goals, next: sessions.find((s) => s.day > today && s.state === 'planned') ?? null, race: race ? { id: race.id, name: race.name, day: race.day, days: daysFrom(today, race.day) } : null,
     stopped: [], waiting: waiting ?? 0, pace, suggest, count: days.reduce((n, d) => n + d.count, 0), first: days[0]?.day ?? null, room: { used, limit: ROOM } };
 }
-export const nowViews: Pick<Handlers<'core', Env>, 'fitness.get'> = { async 'fitness.get'(c) { /* (once it's opened for someone new it's here for good, so a page that's only looking doesn't) */ if (!c.query.look) await newHere(c); return fitnessNow(c); } };
+export const nowViews: Pick<Handlers<'core', Env>, 'fitness.get'> = { async 'fitness.get'(c) { /* (once it's opened for someone new it's here for good, so a page that's only looking doesn't) */ if (!c.query.look) await newHere(c); const f = await fitnessNow(c); return c.query.look && f.home === 'older' ? { ...f, note: UNOPENED } : f; } };

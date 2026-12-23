@@ -107,3 +107,6 @@ test('nothing of Mail’s is offered to an app, or by one, for someone who hasn�
   const t = talker({ scopes: ['day:read', 'mail:read'], role: 'member' }), names = async () => ((await t.say(call('tools/list'))).body!.result!.tools as { name: string }[]).map((x) => x.name); t.s.answers['mail.access'] = () => ({ on: true }); assert.ok((await names()).includes('list_mail'));
   t.s.answers['mail.access'] = () => ({ on: false }); assert.deepEqual((await names()).filter((n) => /mail/.test(n)), []); assert.ok((await names()).includes('read_day')); t.s.answers['mail.access'] = () => { throw new Error('not now'); }; assert.deepEqual((await names()).filter((n) => /mail/.test(n)), [], 'and if it can’t be asked, they’re left out');
 });
+test('an assistant is told, before it asks, that an empty read_fitness may be because their training is in the older InFlite', async () => {
+  const { say } = talker({ scopes: ['rides:read'], role: 'member' }), tools = (await say(call('tools/list'))).body!.result!.tools as { name: string; title: string; description: string }[], t = tools.find((x) => x.name === 'read_fitness')!; assert.equal(t.title, 'Your training today'); assert.match(t.description, /older InFlite.*empty for that reason.*read_training_week/); assert.ok(tools.some((x) => x.name === 'read_training_week'));
+});
