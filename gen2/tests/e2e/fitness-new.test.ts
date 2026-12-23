@@ -19,7 +19,7 @@ test('who’s new and only looks at Settings, at a space or at a page with a map
   const d = await device(b, s); t.after(() => d.close()); d.page.setDefaultTimeout(20_000); const { account } = await join(d, await s.invite(), 'Eve'), homes = async () => (await s.db('core')).prepare('SELECT count(*) AS n FROM homes WHERE account = ?1').bind(account).first('n');
   await d.page.setViewportSize({ width: 1280, height: 800 }); for (const at of ['/settings', '/settings/connections', '/settings/look', '/library']) { await d.page.evaluate((x) => hands.router.go(x), at); await still(d.page); }
   const trip = await d.page.evaluate(async () => { const at = hands.data.items.make({ type: 'place', title: 'The cottage', data: { lat: 54.4, lon: -.9 } }); await at.saved; const to = hands.data.items.make({ type: 'trip', title: 'A week on the moor', allDay: '2027-03-01', allDayUntil: '2027-03-06', links: [at.id], data: {} }); await to.saved; return to.id; });
-  await d.page.evaluate((x) => hands.router.go(`/trip/${x}`), trip); await main(d).getByRole('button', { name: 'Show the map' }).waitFor(); await still(d.page);
+  await d.page.evaluate((x) => hands.router.go(`/trip/${x}`), trip); await d.page.getByRole('button', { name: 'Show the map' }).waitFor(); await still(d.page);
   assert.equal(await homes(), 0); await d.page.evaluate(() => hands.router.go('/settings')); await still(d.page); const row = main(d).getByRole('link', { name: 'Fitness' }); assert.equal(await row.count(), 0);
   await open(d); await main(d).getByRole('link', { name: 'Say when you can train' }).waitFor(); assert.equal(await homes(), 1); await d.page.evaluate(() => hands.router.go('/settings')); await row.first().waitFor(); assert.deepEqual(d.errors, []);
 });

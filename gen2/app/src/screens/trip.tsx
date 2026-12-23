@@ -16,7 +16,7 @@ import { removedSaid } from '../parts/removed.ts';
 import { staysWith, writable } from '../parts/rights.ts';
 import { toKm } from '../parts/sky.ts';
 import { Failed, Gone, MissingSources } from '../parts/state.tsx';
-import { PARTS, GOES, blankPart, checkPart, costOf, draftPart, inForecast, partOf, stopsOn, tripDays, withPart, type Part, type PartDraft, type Stop, type Trip } from '../parts/trip.ts';
+import { PARTS, GOES, blankPart, checkPart, costOf, draftPart, inForecast, partOf, partsIn, stopsOn, tripDays, withPart, type Part, type PartDraft, type Stop, type Trip } from '../parts/trip.ts';
 import { LookOnly, SpacePick, useSpaces, useWhyNot } from '../parts/where.tsx';
 import { Because, History } from '../parts/why.tsx';
 import { addDays, count, degrees, listOf } from '../parts/words.ts';
@@ -63,7 +63,7 @@ function Days({ trip, days, views, goes, place, onPart }: { trip: Trip; days: st
 /** One booking: everything on the ticket that anyone will ask for on the day. */
 function PartSheet({ trip, part, day, onClose }: { trip: Trip; part: Part | null; day: string; onClose: () => void }) {
   const { zone } = useNow(), [d, setD] = useState<PartDraft>(() => part ? draftPart(part, zone) : blankPart(day)), [tried, setTried] = useState(false), [error, setError] = useState(''), [pick, picking] = useState(false), set = (p: Partial<PartDraft>) => setD({ ...d, ...p }), wrong = tried ? checkPart(d) : {}, goes = GOES.has(d.kind), stay = d.kind === 'stay', ticket = useItem(d.ticket || null).item;
-  const put = (p: Part | null, text: string) => { try { const id = part?.id ?? p!.id; did(text, items.change(trip.id, { data: { parts: withPart(trip.data.parts, id, p) }, ...(p?.ticket && !trip.links.includes(p.ticket) ? { links: [...trip.links, p.ticket] } : {}) })); onClose(); } catch (e) { setError(failed(e).message); } };
+  const put = (p: Part | null, text: string) => { try { const id = part?.id ?? p!.id; did(text, items.change(trip.id, { data: { parts: withPart(partsIn(trip), id, p) }, ...(p?.ticket && !trip.links.includes(p.ticket) ? { links: [...trip.links, p.ticket] } : {}) })); onClose(); } catch (e) { setError(failed(e).message); } };
   const save = () => { if (Object.keys(checkPart(d)).length) return setTried(true); const p = partOf(d, part?.id ?? newId('key'), zone); put(p, `“${p.title}” is ${part ? 'changed' : 'added'}`); };
   if (pick) return <FilePick title="Choose the ticket" space={trip.space === 'me' ? undefined : trip.space} onClose={() => picking(false)} onPick={(f) => { set({ ticket: f.id }); picking(false); }} />;
   return <Sheet title={part ? 'Change booking' : 'Something booked'} onClose={onClose} footer={<Button kind="go" onClick={save}>{part ? 'Save' : 'Add'}</Button>}>
