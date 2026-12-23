@@ -40,8 +40,8 @@ test('every one it’s about is there, oldest first, and none that it isn’t', 
 }));
 test('a photo, a recording, or something shared is said for what it is', () => run([TOM], async ({ w, on, maya, put, sent, shown }) => {
   const c = await two(w); await maya.look(); const tom = await on(TOM), file = (name: string, type: string) => new File([new Uint8Array(40)], name, { type });
-  const is = async (b: object) => { await put(tom, c, { t: '', ...b } as never); return (await shown(await sent(c))).body; };
-  assert.equal(await is({ files: [{ kind: 'photo', name: 'a.jpg', file: file('a.jpg', 'image/jpeg') }] }), 'Photo'); assert.equal(await is({ files: [{ kind: 'voice', name: 'a.webm', file: file('a.webm', 'audio/webm'), secs: 4 }] }), 'Recording');
+  const is = async (b: Partial<Draft>) => { await put(tom, c, { t: '', ...b }); return (await shown(await sent(c))).body; };
+  assert.equal(await is({ files: [{ id: 'p1', kind: 'photo', name: 'a.jpg', file: file('a.jpg', 'image/jpeg') }] }), 'Photo'); assert.equal(await is({ files: [{ id: 'p2', kind: 'voice', name: 'a.webm', file: file('a.webm', 'audio/webm'), secs: 4 }] }), 'Recording');
   assert.equal(await is({ card: { is: 'event', title: 'Sunday ride', starts: '2026-12-27T08:00:00.000Z', ends: '2026-12-27T10:00:00.000Z' } }), 'Shared an event');
 }));
 test('nobody’s words can be made to look like somebody else’s', () => run([TOM, ADA], async (o) => {
@@ -49,7 +49,7 @@ test('nobody’s words can be made to look like somebody else’s', () => run([T
 }));
 test('a group says who by, and one said to her by name says only that', () => run([TOM, ADA], async (o) => {
   const { c, tom, ada } = await three(o); await o.put(tom, c, 'Who’s in?'); await o.put(ada, c, 'Me'); let m = await o.sent(c, 2); assert.equal(m.title, 'Sunday riders'); assert.equal((await o.shown(m)).body, 'Tom: Who’s in?\nAda: Me'); assert.equal((await o.shown(m, { shows: 'none' })).title, 'InFlite');
-  await o.put(tom, c, { t: '@Maya can you bring the tent?', at: [{ who: MAYA, from: 0, to: 5 }] } as never); await o.put(ada, c, 'And a stove'); m = await o.sent(c, 2); assert.match(m.url!, /\?at=/); assert.equal((await o.shown(m)).body, 'Tom mentioned you: @Maya can you bring the tent?');
+  await o.put(tom, c, { t: '@Maya can you bring the tent?', at: [{ who: MAYA, from: 0, to: 5 }] }); await o.put(ada, c, 'And a stove'); m = await o.sent(c, 2); assert.match(m.url!, /\?at=/); assert.equal((await o.shown(m)).body, 'Tom mentioned you: @Maya can you bring the tent?');
 }));
 test('from anyone it isn’t sure of, it stays as it was sent', () => run([TOM, ADA, NAN], async (o) => {
   const { c, tom } = await three(o), { maya, w } = o, stays = async (m: Sent, why: string) => assert.deepEqual(await o.shown(m), m, why); await o.put(tom, c, 'Eight?'); const m = await o.sent(c); assert.notDeepEqual(await o.shown(m), m);
