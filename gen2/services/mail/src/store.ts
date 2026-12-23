@@ -122,7 +122,7 @@ export async function shown(env: Env, m: Row, files: FileRow[], images: boolean,
   return {
     id: m.id, from: { name: m.from_name, address: m.from_address }, to: parsed<Who[]>(m.to_json, []), cc: parsed<Who[]>(m.cc_json, []), ...(bcc.length ? { bcc } : {}), ...(m.reply_to && m.reply_to !== m.from_address ? { replyTo: m.reply_to } : {}), subject: m.subject, at: iso(m.at),
     html: safe?.html || null, text: text.trim() ? text : html ? inWords(html) : '', images: safe?.images ?? 'none', files: files.filter((f) => !f.cid || !safe?.used.has(f.cid)).map((f) => ({ id: f.id, name: f.name, mime: f.mime, size: f.size })),
-    state: m.state, ...(m.problem ? { problem: m.problem } : {}), ...(m.state === 'sending' && m.leaves && !m.claimed ? { leaves: iso(m.leaves) } : {}), ...(b.written?.reply ? { reply: b.written.reply } : {}), ...(b.written?.quote ? { quote: b.written.quote } : {}),
+    state: m.state, ...(m.doubt && !mine ? { unproved: true } : {}), ...(m.problem ? { problem: m.problem } : {}), ...(m.state === 'sending' && m.leaves && !m.claimed ? { leaves: iso(m.leaves) } : {}), ...(b.written?.reply ? { reply: b.written.reply } : {}), ...(b.written?.quote ? { quote: b.written.quote } : {}),
   };
 }
 const plain64 = (b: Uint8Array) => { const s = b64u(b).replaceAll('-', '+').replaceAll('_', '/'); return s + '='.repeat((4 - s.length % 4) % 4); };

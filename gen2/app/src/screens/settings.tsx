@@ -7,7 +7,7 @@ import { load, me, useRoute, type Me } from '../data.ts';
 import { at, useBeside, useTitle, type ScreenProps } from '../router.ts';
 import { isOpen } from '../parts/item.tsx';
 import { Trouble, useDoing } from '../parts/doing.tsx';
-import { faceOf } from '../parts/faces.ts';
+import { faceOf, faceless } from '../parts/faces.ts';
 import { connected, hurtSaid, lostBy } from '../parts/getting-in.ts';
 import { inApp, usePhone } from '../parts/in-app.ts';
 import Report from '../parts/report.tsx';
@@ -53,7 +53,7 @@ function List() {
   useBeside('/settings/you'); const narrow = useNarrow(), who = me.value, here = at.value.path.split('?')[0]!, guest = who?.role === 'guest', live = useRoute('connections.list', who && !guest ? {} : null, { fresh: 60e3 }).data?.connections, [leaving, leave] = useState<number | null>(null), [reporting, report] = useState(false), doing = useDoing(), moved = useMoved(!!who && !guest), room = useStorage(!!who), running = useRunning(who?.role === 'owner'), { state } = useNotifying(); if (!who) return null;
   const out = (anyway = false) => void doing.run(async () => { const left = await (await load(() => import('../session.ts'))).signOut(anyway); if (left) leave(left); }), hurt = hurtSaid(live ?? []), on = live?.filter(connected) ?? [], ways = [who.has.recovery && 'a recovery key', who.has.trusted > 0 && `${count(who.has.trusted, 'person', 'people')} you trust`].filter(Boolean);
   return <><Title title="Settings" back={narrow ? { label: 'Back to Day', href: '/' } : undefined} /><Stack gap={2}><Setup on="settings" />
-    <Rows><Row lead={<Avatar id={who.account} name={who.name} src={faceOf(who.account)} hue="navy" />} title={who.name} detail={[who.email, who.home?.label].filter(Boolean).join(', ') || 'Your name, home and time zone'} href="/settings/you" on={isOpen('/settings/you')} /></Rows>
+    <Rows><Row lead={<Avatar id={who.account} name={who.name} src={faceOf(who.account)} hue="navy" />} title={who.name} detail={faceless(who.account) ? 'Add a photo' : [who.email, who.home?.label].filter(Boolean).join(', ') || 'Your name, home and time zone'} href="/settings/you" on={isOpen('/settings/you')} /></Rows>
     {inApp() && <Rows><To here={here} to="iphone" glyph="gear" title="This iPhone" detail={guest ? 'Notifications' : 'Widgets, sharing, notifications and Health'} /></Rows>}
     <div><Label>Your day</Label><Rows><To here={here} to="look" glyph="sun" title="Look" detail={LOOKS[who.theme]} /><To here={here} to="notifications" glyph="bell" title="Notifications" detail={[state && (state === 'on' ? 'On, on this device' : state === 'lost' ? 'Stopped on this device' : 'Off on this device'), who.morning && `Morning summary at ${who.morning}`].filter(Boolean).join('. ') || undefined} /><To here={here} to="rules" glyph="repeat" title="Rules" detail="What InFlite may do by itself" /><To here={here} to="changes" glyph="undo" title="Changes" detail="What’s changed, and undoing it" /></Rows></div>
     <div><Label>With others</Label><Rows><To here={here} to="spaces" glyph="people" title="Spaces" detail="What you share, and with whom" />{!guest && <To here={here} to="invitations" glyph="plus" title="Invitations" detail="Ask someone to join" />}</Rows></div>

@@ -4,10 +4,12 @@ import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
 import { Moment as Line, Person, Rows, Thing } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
+import { useRoute } from '../data.ts';
 import { at, besideNow, go } from '../router.ts';
 import { Acts } from './acts.tsx';
 import { detailOf, glyphOf, hrefOf, kindName, kindOf, type Moment } from './kinds.ts';
 import { slotName } from './days.ts';
+import { faceOf } from './faces.ts';
 import { useNow } from './now.ts';
 import { timeAt } from './words.ts';
 
@@ -20,8 +22,10 @@ const isItem = (x: Item | Brief): x is Item => 'data' in x;
 export function ItemRow({ of, detail, end }: { of: Item | Brief; detail?: ComponentChildren; end?: ComponentChildren }) {
   const { zone, now } = useNow(), href = hrefOf(of), said = detail ?? (isItem(of) ? detailOf(of, zone, now) : of.detail), kind = kindOf(of), name = kindName(of), title = of.title || 'Untitled';
   const row = { detail: said || undefined, end: end ?? (isItem(of) ? name : of.end ?? (kind === 'document' ? undefined : name)), href, on: isOpen(href), sealed: of.sealed };
-  return kind === 'person' || kind === 'business' ? <Person {...row} id={of.id} name={title} group={kind === 'business'} /> : <Thing {...row} glyph={glyphOf(of)} title={title} />;
+  return kind === 'person' || kind === 'business' ? <Someone {...row} id={of.id} name={title} group={kind === 'business'} /> : <Thing {...row} glyph={glyphOf(of)} title={title} />;
 }
+/** (whose account it is comes from the list of people, never from the record: anyone can write that in one that's shared) */
+function Someone(p: Parameters<typeof Person>[0]) { const { data } = useRoute('people.list', {}, { fresh: 60e3 }); return <Person {...p} src={faceOf(data?.people.find((x) => x.id === p.id)?.account)} />; }
 export const ItemRows = ({ all }: { all: (Item | Brief)[] }) => <Rows>{all.map((x) => <ItemRow key={x.id} of={x} />)}</Rows>;
 /** One line of a day, as core gives it, with what can be done about it. `quiet` leaves the buttons out. */
 export function MomentLine({ of: m, zone, quiet }: { of: Moment; zone: string; quiet?: boolean }) {

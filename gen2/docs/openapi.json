@@ -21975,6 +21975,9 @@
        "draft"
       ]
      },
+     "unproved": {
+      "type": "boolean"
+     },
      "problem": {
       "type": "string"
      },
