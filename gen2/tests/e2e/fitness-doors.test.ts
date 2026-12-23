@@ -2,7 +2,7 @@
 // everyone's, and the rest of the new Fitness isn't: nothing shown to the first of them may lead to a page that sends them away again.
 // InFlite's answers are pretended (fit-pretend.ts).
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import type { Browser } from 'playwright';
-import { routeOf } from '@inflite/fit/route/route.ts'; import { loop } from '../../app/test/route-made.ts'; import { launch } from '../../tools/browser.mjs'; import { made, never, open as pretend, usual, type Made, type Seen } from './fit-pretend.ts';
+import { routeOf } from '@inflite/fit/route/route.ts'; import { loop } from '../../app/test/route-made.ts'; import { launch } from '../../tools/browser.mjs'; import { made, never, no, open as pretend, usual, type Made, type Seen } from './fit-pretend.ts';
 
 let b: Browser, m: Made; before(async () => { [b, m] = await Promise.all([launch(), made()]); }, { timeout: 120_000 }); after(async () => { await b?.close(); });
 const ID = 'itm_moor0000000000000000', ROUTE = `/fitness/routes/${ID}`, moor = { ...routeOf({ title: 'Round the moor', line: loop.line, heights: loop.heights, by: 'quiet', made: 'planned' }), id: ID, space: 'me', owner: 'acc_maya', source: 'inflite', sealed: false, readonly: false, version: 1, links: [], created: '2026-12-01T09:00:00Z', updated: '2026-12-01T09:00:00Z' };
@@ -16,6 +16,17 @@ test('a route whose Fitness is in the older InFlite, or on its way: it’s sent,
 });
 test('a route whose Fitness is here: Ride it, with the route', { timeout: 60_000 }, async (t) => {
   const x = await at(ROUTE, 'here'); t.after(() => x.close()); await ride(x).waitFor(); assert.equal(await ride(x).getAttribute('href'), `/fitness/record?route=${ID}`); assert.equal(await plan(x).count(), 0); await send(x).waitFor(); assert.deepEqual(x.errors, []);
+});
+test('a route that’s open in the older one’s pages opens there again after a reload', { timeout: 60_000 }, async (t) => {
+  for (const home of ['older', 'moving'] as const) { const x = await at('/fitness/routes/r7', home); t.after(() => x.close()); await main(x).getByRole('heading', { name: 'All of Fitness' }).waitFor(); assert.equal(await x.p.getByText('isn’t here').count(), 0, home); assert.equal(new URL(x.p.url()).pathname, '/fitness/routes/r7'); assert.ok(!x.asked.some((a) => a.name === 'items.get')); assert.deepEqual(x.errors, []); }
+});
+test('while their Fitness is in the older InFlite, something they’ve done is shared with no connection too, and goes when there is one', { timeout: 60_000 }, async (t) => {
+  const id = 'itm_ride0000000000000000', done = { id, type: 'activity', title: 'Round by the mill', space: 'me', owner: 'acc_maya', source: 'inflite', sealed: false, readonly: false, version: 1, links: [], created: '2026-12-01T09:00:00Z', updated: '2026-12-01T09:00:00Z', starts: '2026-12-20T09:00:00Z', data: { sport: 'ride', minutes: 60, distance: 20000, done: true } };
+  const u = usual(), x = await pretend(b, m, '/fitness', { 'fitness.get': { ...u['fitness.get'] as object, home: 'older' }, 'fitness.activity': no(409, 'cannot'), 'items.get': { item: done, history: [] }, 'items.change': (_: URL, b: unknown) => ({ item: { ...done, ...b as object, version: 2 }, journal: null }), 'spaces.list': { spaces: [{ id: 'spc_home', name: 'Home', kind: 'group', role: 'owner', members: [], sealed: false }] }, 'sync.pull': { spaces: [{ space: 'spc_maya', seq: 1, items: [done], gone: [], reset: false }], more: false } }); t.after(() => x.close());
+  await main(x).getByRole('heading').first().waitFor(); await x.go(`/item/${id}`); await x.p.getByRole('button', { name: 'More for Round by the mill' }).waitFor(); await x.offline(true);
+  await x.p.getByRole('button', { name: 'More for Round by the mill' }).click(); await x.p.getByRole('menuitem', { name: 'Share', exact: true }).click(); const sheet = x.p.getByRole('dialog'); await sheet.getByRole('heading', { name: 'Who can see this?' }).waitFor();
+  await sheet.getByLabel('Kept in').selectOption('spc_home'); await sheet.getByRole('button', { name: 'Share it' }).click(); await x.p.getByText('“Round by the mill” is shared with Home').waitFor(); const sent = () => x.asked.filter((a) => a.name === 'items.change'); assert.equal(sent().length, 0);
+  await x.offline(false); await x.p.evaluate(() => dispatchEvent(new Event('online'))); for (let n = 0; n < 60 && !sent().length; n++) { await x.p.clock.runFor(500); await x.p.waitForTimeout(100); } assert.equal(sent().length, 1); assert.equal((sent()[0]!.body as { space: string }).space, 'spc_home'); assert.deepEqual(x.errors, []);
 });
 test('while that isn’t known, neither is shown', { timeout: 60_000 }, async (t) => { const x = await at(ROUTE, never); t.after(() => x.close()); await send(x).waitFor(); await x.p.clock.fastForward(1500); assert.deepEqual([await ride(x).count(), await plan(x).count()], [0, 0]); });
 test('the list of routes has the menu of the Fitness they have, and Record only where it’s here', { timeout: 60_000 }, async (t) => {
