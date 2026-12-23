@@ -344,7 +344,7 @@ A new account key in place of one someone else may have. Every other locked copy
 The locked copies of the account key you had before you started again, while they’re kept. `keys.earlier`
 
 - Who: signed in
-- Answer: `{ earlier: { epoch: whole number, until: string, keys: { box: string, sign: string }, wraps: Wrap[], sealed: Sealed[] } | null }`
+- Answer: `{ earlier: { epoch: whole number, until: string, keys: { box: string, sign: string }, wraps: Wrap[], sealed: Sealed[] } | null, others?: { epoch: whole number, until: string, keys: { box: string, sign: string }, wraps: Wrap[], sealed: Sealed[] }[] }`
 
 ### POST /v2/keys/earlier
 

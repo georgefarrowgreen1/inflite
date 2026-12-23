@@ -51,6 +51,7 @@ public halves. It never gets the AK, a PRF result, a recovery key, a password or
 | `inflite2/words/2` | the two words |
 | `inflite2/key-words/1` | the six words for someone's public key |
 | `inflite2/renew/1` | what's signed when the AK is replaced |
+| `inflite2/join/1` | what's signed when an earlier AK is brought back beside the one in use |
 | `inflite2/chat/1` | everything said in Chat, its files, and what's kept there for oneself |
 | `inflite2/chat-list/1` | what a message in a group says of the list it was sealed for |
 | `inflite2/chat-safety/1` | the sixty digits |
@@ -109,7 +110,7 @@ character and any two swapped.
 | `chat` | the same, for a Chat key that isn't `box`: Gen 1's, brought across after `box` was made, or the one in use before the AK was replaced. When it's there, conversations use it; `box` still opens wraps. If it won't open, the rest still do |
 | `sign` | `utf8` of `{"ecdsa": <private JWK>}` |
 | `ask` | 32 random bytes |
-| `was` | `utf8` of `{"ak": {"1": b64u(32), …}, "box": [<private JWK>, …]}`: every AK before this one by its epoch, and every `box` before this one, newest first |
+| `was` | `utf8` of `{"ak": {"1": b64u(32), …}, "box": [<private JWK>, …], "ask"?: [b64u(32), …]}`: every AK before this one by its epoch, and every `box` before this one, newest first. `ask` is only there after an earlier AK was [brought back](#starting-again-and-bringing-the-earlier-key-back): Ask's keys from before, newest first |
 
 ## Sealed notes
 
@@ -174,9 +175,33 @@ For when someone else may have it. A device with the AK open does it, and nothin
   salt, iv, box, epoch, proof, with an empty string for what it hasn't got.
 - Afterwards each sealed note is opened with the AK for its own epoch (bytes 1–4), from `was` when it's an older one, and locked
   again with the new one. Until that's done both open. A device goes on doing it whenever it has the key open, so it can stop anywhere.
-- A device that holds an older AK than the account's epoch forgets it, and seals nothing with it.
+- A device that holds an older AK than the account's epoch seals nothing with it, and forgets it, unless that one has been put
+  aside (below): then it keeps its own copy for as long as the server does.
 
 What the old AK had locked and someone has already copied stays open to them. The Chat key isn't changed by this.
+
+## Starting again, and bringing the earlier key back
+
+Someone who's let back in with nothing that opens their AK may start again with a new one, made as when joining but at the next
+epoch. They couldn't open the old one, so nothing says they're who they say but how they got in. So the old one isn't thrown
+away: its public halves, wraps and sealed secrets are put aside for 30 days, as they were, and still open with whatever opened
+them. Nothing done with the new AK alone can end that. What others had locked to the old `box` can't be opened meanwhile, and doesn't
+count as a way back for them.
+
+**It was them.** A device with both AKs open puts into the present `was`, beside what's there: the earlier AK by its epoch; the
+earlier Chat key, its `box`, and every `box` in its own `was`; and the earlier `ask`, with any in its own `was`. `sealed` changes in
+nothing else. Then older notes, messages and helpers' wraps open as they do after a replacement, and notes are locked again in the
+same way. `proofs.now` and `proofs.then` are signatures (above) by the present and the earlier `sign` over one text, `join:` ‖ then ‖
+`:` ‖ now ‖ `:` ‖ b64u(SHA-256(`ctx("inflite2/join/1", then, now, was.iv, was.box, from.iv, from.box)`)). `then` and `now` are the two
+epochs, `was` is the new one, and `from` the one it's made from, with two empty strings if there was none. The server checks `from` is
+what it has, so nothing that was put there meanwhile is lost. What was put aside then goes, its recovery key with it.
+
+**It wasn't them.** The earlier AK is replaced, as above and signed by the earlier `sign`, with two differences: `from` is the earlier
+epoch, and the new one takes the epoch after the **present** one. An epoch never names two AKs, or a sealed note couldn't say which it
+takes. The present AK is put aside in its turn, but its recovery key gets nobody in.
+
+**Signed out, with only the earlier recovery key:** as with any recovery key, with the earlier wrap, sealed secrets and `sign`. The new
+passkey's wrap holds the earlier AK, and is kept with it, until whoever it is has said which of the two it was.
 
 ## Gen 1's vaults (only ever opened)
 
@@ -197,7 +222,7 @@ Gen 1's public key is `{"kty":"EC","crv":"P-256","x":…,"y":…}`: the same x a
   keeps its own copy: a `oneTimePair` in IndexedDB and a `device` wrap to it, `for` the device's id.
 - **Signing in by QR:** the new device makes a `oneTimePair`; the phone locks the AK to it, kind `device`, `for` the QR's id.
 - **Recovery key:** the hint finds the account, the proof gets the wrap, the key opens it. Then `proveOpened` with the
-  recovery's id, and a `passkey` wrap for the new passkey.
+  recovery's id, and a `passkey` wrap for the new passkey. An earlier one, [put aside](#starting-again-and-bringing-the-earlier-key-back), is found in the same way.
 - **Someone you trust:** they hold a `trusted` wrap `for` their account id, locked to their `keys.box`. To help, they open
   it, with an older `box` from `was` if it was locked to that, and lock the AK again to the asking device's one-time key, kind
   `device`, `for` the recovery's id. They keep the epoch of the wrap they opened. If the account's been used in the last week,

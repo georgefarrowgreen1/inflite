@@ -11,24 +11,34 @@ import { acted, NOT_NOW, other } from './people.ts';
 import { zoned } from './signin.ts';
 import { accountOf, endSessions, lockedOf, meOf, must, newSession, noted, notice, OPENS, plain, PROVED, provedOf, sure, usedSince, warn, whereabouts, type Account } from './store.ts';
 
-interface Back { id: string; account: string; by: 'self' | 'owner' | 'key'; hash: string; stop: string | null; session: string | null; tries: number; ready: number; created: number; expires: number; used: number | null; stopped: number | null }
+export interface Back { id: string; account: string; by: 'self' | 'owner' | 'key'; hash: string; stop: string | null; session: string | null; tries: number; ready: number; created: number; expires: number; used: number | null; stopped: number | null }
 type Waiting = Account & { waiting: number | null };
 const ok = { ok: true as const }, CODE = 15 * MIN, TRIES = 5, A_DAY = 5, LATELY = 7 * DAY;
 const OVER = 'That’s been used or has run out. Ask for another.', WRONG = 'That code isn’t right, or it’s run out. Check it, or ask for another.';
 
-/** One that can still get someone in, or will. (With no hash, a newer one has taken its place: it's kept for what can stop it, which is in an email) */
-const GOING = (b: string, now: string) => `${b}.hash <> '' AND ${b}.used IS NULL AND ${b}.stopped IS NULL AND ${b}.expires > ${now}`;
+/** One that can still get someone in, or will, or can still start the account again. (With no hash, a newer one has taken its place: it's kept for what can stop it, which is in an email) */
+export const GOING = (b: string, now: string) => `${b}.hash <> '' AND ${b}.used IS NULL AND ${b}.stopped IS NULL AND ${b}.expires > ${now}`;
+/** The same, for whoever's told of it: a new key can only be started by the sign-in that asked, so it's over once that is. */
+export const COMING = (b: string, now: string) => `${GOING(b, now)} AND (${b}.by <> 'key' OR EXISTS (SELECT 1 FROM sessions s WHERE s.id = ${b}.session))`;
 /** Account `a` has no way in of its own at this address, ?1: no passkey that works here, no recovery key, nobody trusted. */
 const NO_OTHER = (a: string, rp: string) => `NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = ${a}.id AND p.rp = ${rp}) AND NOT EXISTS (SELECT 1 FROM wraps w WHERE w.account = ${a}.id AND w.kind IN ('recovery', 'trusted') AND ${OPENS})`;
 /** Account ?1 has stopped one the owner made, since ?2. */
 const STOPPED = "SELECT 1 FROM backs b WHERE b.account = ?1 AND b.by = 'owner' AND b.stopped > ?2";
 /** What's waiting to let someone in to account ?1 at ?2, for the list of what can: beside whoever's being helped by someone they trust. */
-export const HELD_BACKS = `SELECT b.id, CASE b.by WHEN 'self' THEN 'code' ELSE b.by END AS how, NULL AS place, b.created AS at, b.ready, CASE b.by WHEN 'owner' THEN COALESCE((SELECT name FROM accounts WHERE role = 'owner' AND gone IS NULL ORDER BY created LIMIT 1), 'Whoever runs InFlite') WHEN 'self' THEN 'A code sent to your email' ELSE COALESCE((SELECT device FROM sessions WHERE id = b.session), 'Another device') END AS name FROM backs b WHERE b.account = ?1 AND ${GOING('b', '?2')} ORDER BY b.created`;
-/** `soon`: said again an hour before. It has a tag of its own, or it'd take the place of the one that can stop it by itself. */
-const tagOf = (id: string) => `held-${id}`, soonOf = (id: string) => `soon-${id}`;
+export const HELD_BACKS = `SELECT b.id, CASE b.by WHEN 'self' THEN 'code' ELSE b.by END AS how, NULL AS place, b.created AS at, b.ready, CASE b.by WHEN 'owner' THEN COALESCE((SELECT name FROM accounts WHERE role = 'owner' AND gone IS NULL ORDER BY created LIMIT 1), 'Whoever runs InFlite') WHEN 'self' THEN 'A code sent to your email' ELSE COALESCE((SELECT device FROM sessions WHERE id = b.session), 'Another device') END AS name FROM backs b WHERE b.account = ?1 AND ${COMING('b', '?2')} ORDER BY b.created`;
+/** `soon`: said again an hour before. It has a tag of its own, or it'd take the place of the one that can stop it by itself. `letter`: for their address, which `identity.due` writes to. */
+export const tagOf = (id: string) => `held-${id}`, soonOf = (id: string) => `soon-${id}`, LETTER = 'letter-', letterOf = (id: string) => LETTER + id;
+/** Which of them something still to be said is about, if any. */
+export const aboutBack = (tag: string) => /^(?:held|soon|letter)-(bk_.+)$/.exec(tag)?.[1];
+/** What can stop it, made afresh for a letter that's about to go, as only its hash is kept. Null: it's over. */
+export async function stopFor(db: D1Database, id: string, now: number): Promise<{ stop: string; ready: number } | null> {
+  const stop = secret(24), r = await db.prepare(`UPDATE backs AS b SET stop = ?2 WHERE b.id = ?1 AND ${COMING('b', '?3')} RETURNING ready`).bind(id, await hashText(stop), now).first<{ ready: number }>(); return r && { stop: `${id}.${stop}`, ready: r.ready };
+}
+/** What's still to be said about account ?1's, those in `ids`. */
+const unsaid = (ids: string) => `DELETE FROM notices WHERE account = ?1 AND tag IN (SELECT t.value || b.id FROM backs b, json_each('["held-","soon-","${LETTER}"]') t WHERE b.account = ?1 AND b.id IN (${ids}))`;
 /** All of them over, by whoever has just said that only this device is theirs. */
 export const endBacks = (db: D1Database, account: string, now: number) => [
-  db.prepare("DELETE FROM notices WHERE account = ?1 AND tag IN (SELECT 'soon-' || id FROM backs WHERE account = ?1)").bind(account), db.prepare(`UPDATE backs AS b SET stopped = ?2 WHERE account = ?1 AND ${GOING('b', '?2')}`).bind(account, now),
+  db.prepare(unsaid('SELECT id FROM backs WHERE account = ?1')).bind(account), db.prepare(`UPDATE backs AS b SET stopped = ?2 WHERE account = ?1 AND ${GOING('b', '?2')}`).bind(account, now),
 ];
 /** A time as it's said to someone: “Friday at 14:02”, where they are. */
 export function whenFor(at: number, zone: string): string { const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...o, timeZone: zone }).format(at); return `${f({ weekday: 'long' })} at ${f({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`; }
@@ -49,16 +59,20 @@ export function tellOf(c: Any, a: Pick<Account, 'id'>, m: Pick<Made, 'id' | 'sto
 const devicesOf = async (db: D1Database, a: string, now: number) => (await db.prepare('SELECT COUNT(*) AS n FROM sessions WHERE account = ? AND seen > ? AND created > ?').bind(a, now - 180 * DAY, now - 365 * DAY).first<number>('n')) ?? 0;
 
 /* ---- stopped ---- */
+/** The passkeys sign-in ?2 of account ?1 made. Not one that holds the account key: only somebody who had it open could have given it that. */
+const MADE = "SELECT p.id FROM passkeys p WHERE p.account = ?1 AND p.by = ?2 AND NOT EXISTS (SELECT 1 FROM wraps w WHERE w.account = ?1 AND w.kind = 'passkey' AND w.whose = p.id)";
 /** Stops one for good, and tells whoever has to know. One the owner made takes any that took its place with it: whoever says no to
  *  the first hasn't said yes to the second. (One that's been used, stopped or run out stops nothing: an old email isn't a say in a link made long
  *  after it.) `mine`: the sign-in it's stopped from. False: it's over already. */
 export async function stopBack(c: Any, b: Back, how: 'here' | 'email', mine?: string): Promise<boolean> {
   const db = c.env.DB, now = c.now.getTime(); if (b.used || b.stopped || b.expires <= now) return false;
   const at = b.by === 'owner' ? await db.prepare(`SELECT * FROM backs b WHERE b.account = ?1 AND b.by = 'owner' AND ${GOING('b', '?2')} ORDER BY b.created DESC LIMIT 1`).bind(b.account, now).first<Back>() : b; if (!at) return false;
-  if (!await sure(db, [must(db, `SELECT 1 FROM backs b WHERE b.id = ?1 AND ${GOING('b', '?2')}`, at.id, now), db.prepare('UPDATE backs SET stopped = ?2 WHERE id = ?1').bind(at.id, now), db.prepare('DELETE FROM notices WHERE account = ? AND tag = ?').bind(at.account, soonOf(at.id)),
+  // (whoever asked for a new key is the one being stopped, and the passkey that sign-in made goes too, or they'd be straight back in with it. Changing their own mind,
+  //  there or wherever else they use that passkey, signs nobody out)
+  const asked = at.by === 'key' && at.session !== mine && !(mine && await db.prepare('SELECT 1 FROM sessions s JOIN passkeys p ON p.id = s.passkey WHERE s.id = ? AND p.by = ?').bind(mine, at.session).first()) ? at.session : null;
+  if (!await sure(db, [must(db, `SELECT 1 FROM backs b WHERE b.id = ?1 AND ${GOING('b', '?2')}`, at.id, now), db.prepare('UPDATE backs SET stopped = ?2 WHERE id = ?1').bind(at.id, now), db.prepare(unsaid('?2')).bind(at.account, at.id),
     noted(db, at.account, how === 'here' ? 'You stopped someone being let in as you' : 'Someone being let in as you was stopped, from the email about it', how === 'here' ? c.place : null, now),
-    // (whoever asked for a new key is the one being stopped. Changing their own mind doesn't sign them out)
-    ...(at.by === 'key' && at.session && at.session !== mine ? endSessions(db, at.account, 'id = ?2', at.session) : [])])) return false;
+    ...(asked ? [...endSessions(db, at.account, `(id = ?2 OR passkey IN (${MADE}))`, asked), db.prepare(`DELETE FROM passkeys WHERE id IN (${MADE})`).bind(at.account, asked)] : [])])) return false;
   warn(c, at.account, 'Someone was stopped from getting in', how === 'here' ? 'You, or one of your devices, stopped them.' : 'They were stopped from the email that was sent about it.');
   if (at.by === 'owner') {
     const name = await db.prepare('SELECT name FROM accounts WHERE id = ?').bind(at.account).first<string>('name'), { results } = await db.prepare("SELECT id FROM accounts WHERE role = 'owner' AND gone IS NULL").all<{ id: string }>();

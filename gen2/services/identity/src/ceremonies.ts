@@ -42,12 +42,12 @@ export function fits(s: { iv: string; box: string; epoch: number }, epoch: numbe
 export async function checkKeys(k: { box: string; sign: string }) { try { await Promise.all([importPublic(k.box, ECDH), importPublic(k.sign, ECDSA)]); } catch { throw bad('Those public keys aren’t right.', 'keys'); } }
 export async function checkBox(key: string, field = 'key') { try { await importPublic(key, ECDH); } catch { throw bad('That public key isn’t right.', field); } }
 /** One of each kind for each thing it's for: a new one takes the old one's place. There's one recovery key. `pub`: a trusted
- *  person's key, as it is now. With another way to open the key, a copy kept only because it was the last one can go. */
+ *  person's key, as it is now. With another way to open the key, a copy kept only because it was the last one can go. (Not a trusted person's: that one may open again) */
 export async function saveWrap(db: D1Database, account: string, w: NewWrap, now: number, pub: string | null = null) {
   return [
     w.kind === 'recovery' ? db.prepare("DELETE FROM wraps WHERE account = ? AND kind = 'recovery'").bind(account) : db.prepare('DELETE FROM wraps WHERE account = ? AND kind = ? AND whose = ?').bind(account, w.kind, w.for),
     db.prepare('INSERT INTO wraps (id, account, kind, whose, alg, salt, iv, box, epoch, proof, pub, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(w.id, account, w.kind, w.for, w.alg, w.salt ?? null, w.iv ?? null, w.box, w.epoch, w.proof ? await hashText(w.proof) : null, pub, now),
-    ...(w.kind === 'device' ? [] : [db.prepare(`DELETE FROM wraps AS w WHERE account = ?1 AND kind <> 'device' AND id <> ?2 AND NOT ${OPENS}`).bind(account, w.id)]),
+    ...(w.kind === 'device' ? [] : [db.prepare(`DELETE FROM wraps AS w WHERE account = ?1 AND kind NOT IN ('device', 'trusted') AND id <> ?2 AND NOT ${OPENS}`).bind(account, w.id)]),
   ];
 }
 export const saveSealed = (db: D1Database, account: string, s: NewSealed, pub: string | null = null) =>

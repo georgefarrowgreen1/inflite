@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { askCommit, askWords, checkOpened, gen1, keptTo, keyWords, lockChat, lockNote, lockSecret, newAccountKey, newKeys, newPart, noteEpoch, oneTimePair, openKeys, openNote, openSecret, openTo, openWas, proveOpened, renewKeys, renewalText, wrapTo, type Renewal, type Sealed } from '../src/index.ts';
+import { askCommit, askWords, checkOpened, gen1, joinText, joinWas, keptTo, keyWords, lockChat, lockNote, lockSecret, newAccountKey, newKeys, newPart, noteEpoch, oneTimePair, openKeys, openNote, openSecret, openTo, openWas, proveOpened, renewKeys, renewalText, wrapTo, type Renewal, type Sealed } from '../src/index.ts';
 import { WORDS, words } from '../src/words.ts'; import { shared } from '../src/pairs.ts'; import { NewItem, Sealed as SealedShape, routes } from '@inflite/contract'; import { b, flip, un, v, why } from './lib.ts';
 const ak = un(v.ak), shut = why('wrong_key', v.ak);
 
@@ -76,6 +76,16 @@ test('a new account key: the old one opens none of it, and it opens all that the
   for (const [n, was] of [[two, first], [three, two.sealed]] as const) { const now = await openKeys(n.ak, n.sealed); assert.deepEqual(now.keys, n.keys); assert.notEqual(now.keys.box, k.keys.box); assert.deepEqual(now.chatJwk, (await openKeys(ak, first)).chatJwk); assert.equal(n.chat, k.keys.box, 'conversations keep their key'); assert.deepEqual([...await openSecret(n.ak, n.sealed.find((s) => s.name === 'ask')!)], [...ask]); for (const s of n.sealed) await assert.rejects(openSecret(was === first ? ak : two.ak, s), shut, s.name); }
   const w = await openWas(three.ak, three.sealed); assert.deepEqual([w.ak(1), w.ak(2), w.ak(3)], [new Uint8Array(ak), new Uint8Array(two.ak), undefined]); assert.equal(noteEpoch(note), 1); assert.equal((await openNote(w.ak(noteEpoch(note))!, note, 'doc_1')).body, 'B'); assert.equal(w.box.length, 2); assert.deepEqual(await openTo(theirs, w.box[1]!.privateKey), friend, 'what a friend had locked to the first');
   const none = await openWas(ak, first); assert.equal(none.ak(1), undefined); assert.deepEqual(none.box, []); assert.throws(() => noteEpoch('AQ'), shut);
+});
+test('an earlier key brought back: its notes, conversations and what others locked open beside the present one’s, and nothing’s there twice', async () => {
+  // (the first was itself replaced once; then someone started again, and has had Ask's key made anew)
+  const k = await newKeys(ak, 1), old = await renewKeys(ak, 1, [...k.sealed, await lockSecret(ak, 1, 'ask', new Uint8Array(32).fill(7))]), then = { ak: old.ak, epoch: 2, sealed: old.sealed }, fresh = newAccountKey(), f = await newKeys(fresh, 3), now = { ak: fresh, epoch: 3, sealed: [...f.sealed, await lockSecret(fresh, 3, 'ask', new Uint8Array(32).fill(8))] };
+  const was = await joinWas(now, then), sealed = [...now.sealed, was], w = await openWas(fresh, sealed); assert.deepEqual([was.name, was.epoch, w.ak(1), w.ak(2), w.ak(3)], ['was', 3, new Uint8Array(ak), new Uint8Array(old.ak), undefined]); assert.deepEqual(w.ask.map((x) => [...x]), [Array(32).fill(7)]);
+  const friend = newAccountKey(); for (const pub of [k.keys.box, old.keys.box]) { const x = await wrapTo(friend, 1, 'trusted', 'acc_maya', pub); assert.equal((await Promise.all(w.box.map((y) => openTo(x, y.privateKey).then(() => 1, () => 0)))).reduce((n, y) => n + y, 0), 1, 'the Chat key is the first `box`, and it’s there once'); } assert.equal(w.box.length, 2);
+  assert.deepEqual((await openWas(fresh, [...now.sealed, await joinWas({ ...now, sealed }, then)])).box.length, 2, 'joined twice'); await assert.rejects(joinWas(then, now), why('invalid')); await assert.rejects(joinWas({ ...now, ak }, then), shut);
+  // (it goes on into the next, which may take a number further on; and the text says all of what's signed)
+  const next = await renewKeys(fresh, 3, sealed, 9), n = await openWas(next.ak, next.sealed); assert.deepEqual([next.epoch, n.ak(2), n.ak(3), n.box.length, n.ask.length], [9, new Uint8Array(old.ak), new Uint8Array(fresh), 3, 1]); await assert.rejects(renewKeys(fresh, 3, sealed, 3), why('invalid'));
+  const says = await joinText(2, 3, was, null); assert.match(says, /^join:2:3:[\w-]{43}$/); for (const x of [joinText(1, 3, was, null), joinText(2, 4, was, null), joinText(2, 3, { ...was, box: flip(was.box, 0) }, null), joinText(2, 3, { ...was, iv: flip(was.iv, 0) }, null), joinText(2, 3, was, was)]) assert.notEqual(await x, says);
 });
 test('another client’s account of the keys before opens here, and what’s signed for a new key covers every part', async () => {
   const w = await openWas(un(v.was.ak), [v.was.sealed]); assert.deepEqual(w.ak(1), ak); assert.equal(w.box.length, 1);

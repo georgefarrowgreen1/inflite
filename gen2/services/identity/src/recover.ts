@@ -4,11 +4,12 @@
 // With someone you trust, each side sends its part of the two words before it learns the other's (docs/keys.md, "The two words"):
 // start: a hash of the asking device's key and nonce → answer: the helper's part → wait: the key and nonce → help: the words, as they were said.
 // While the account is still being used it then waits a day, and any of its own devices can stop it.
-import { Refused } from '@inflite/contract';
+import { Refused, type BodyOf } from '@inflite/contract';
 import { askWords, checkOpened, keptTo } from '@inflite/crypto';
 import { hashText, iso, newId, same, secret } from '@inflite/server';
 import { stopMine } from './back.ts';
 import { begin, checkBox, checkWrap, saveWrap, take } from './ceremonies.ts';
+import { asideAt, type Aside } from './earlier.ts';
 import { DAY, HOUR, MIN, type Any, type C } from './env.ts';
 import { enter } from './signin.ts';
 import { accountOf, knownAs, lockedOf, must, noted, notice, parsed, plain, PROVED as theirs, provedOf, sure, taken, usedSince, warn, wrapOut, type Account, type WrapOut } from './store.ts';
@@ -19,8 +20,10 @@ interface Recovery {
   helping: string | null; state: 'waiting' | 'answered' | 'ready' | 'refused' | 'done'; opened: number; helped: number | null; ready: number; created: number; seen: number; expires: number;
 }
 const LONG = 15 * MIN, HOLD = DAY, IN_USE = 7 * DAY, MOST = 50, ok = { ok: true as const }, OVER = 'That’s run out. Start again.', NOT_ASKING = 'They aren’t asking any more.';
+/** The recovery key it was started with opens one that's put aside, `o`. */
+const ASIDE = "old_keys o, json_each(o.body, '$.wraps') j WHERE o.account = r.account AND o.until > unixepoch() * 1000 AND j.value ->> 'id' = r.via AND j.value ->> 'proof' IS NOT NULL";
 /** The locked key it rests on is still there: the recovery key it was started with, or the trust of whoever helped. */
-export const VIA = 'EXISTS (SELECT 1 FROM wraps v WHERE v.account = r.account AND v.id = r.via)';
+export const VIA = `(EXISTS (SELECT 1 FROM wraps v WHERE v.account = r.account AND v.id = r.via) OR EXISTS (SELECT 1 FROM ${ASIDE}))`;
 export const GOING_ON = `r.state = 'ready' AND r.expires > unixepoch() * 1000 AND ${VIA}`;
 type Alike = (known: string, who: string) => string;
 const exactly: Alike = (known, who) => `${known} = ${who}`;
@@ -42,18 +45,28 @@ async function mine(c: Any, id: string, given: string): Promise<Recovery | null>
 }
 const rests = async (c: Any, r: Recovery) => !!await c.env.DB.prepare(`SELECT 1 FROM recoveries r WHERE r.id = ? AND ${VIA}`).bind(r.id).first();
 async function ready(c: Any, id: string, given: string): Promise<Recovery & { account: string }> { const r = await mine(c, id, given); if (r?.state !== 'ready' || !r.account || r.ready > c.now.getTime() || !await rests(c, r)) throw new Refused('not_found', OVER); return r as Recovery & { account: string }; }
+/** The earlier key it rests on, when it isn't the present one. */
+async function earlierOf(c: Any, r: { id: string; account: string }): Promise<Aside | null> { const epoch = await c.env.DB.prepare(`SELECT o.epoch FROM recoveries r, ${ASIDE} AND r.id = ?`).bind(r.id).first<number>('epoch'); return epoch === null ? null : asideAt(c.env.DB, r.account, epoch, c.now.getTime()); }
 type Ask = Pick<Recovery, 'id' | 'hash' | 'key' | 'nonce' | 'part' | 'expires' | 'place' | 'state'> & { mine: number };
 interface Chose { account: string; name: string; was: string | null; email: string | null; epoch: number; w_id: string; since: number }
 /** How many of the last hour's, this one too, are for them, whatever came of each. Counted no further than matters. */
 const TOLD = 3, reached = (which: string) => `(SELECT COUNT(*) FROM (SELECT 1 FROM recoveries x WHERE x.by = 'trusted' AND x.created > ?2 - ${HOUR} AND ${which} LIMIT ${TOLD + 1}))`;
 const ASKED = `r.by = 'trusted' AND r.state IN ('waiting', 'answered') AND r.expires > ?3 AND ${COULD_BE}`;
 /** Everyone who chose this helper and could be the one asking. */
-const choseMe = async (c: Any, helper: string, account: string | null = null) => (await c.env.DB.prepare(`SELECT a.id AS account, a.name, ${theirs('a')} AS email, a.epoch, w.id AS w_id, w.created AS since, (SELECT ${WAS} FROM recoveries r WHERE ${ASKED} ORDER BY r.created DESC LIMIT 1) AS was FROM wraps w JOIN accounts a ON a.id = w.account JOIN accounts h ON h.id = w.whose WHERE w.kind = 'trusted' AND w.whose = ?1 AND a.gone IS NULL AND (?2 IS NULL OR a.id = ?2)
+const choseMe = async (c: Any, helper: string, account: string | null = null) => (await c.env.DB.prepare(`SELECT a.id AS account, a.name, ${theirs('a')} AS email, a.epoch, w.id AS w_id, w.created AS since, (SELECT ${WAS} FROM recoveries r WHERE ${ASKED} ORDER BY r.created DESC LIMIT 1) AS was FROM wraps w JOIN accounts a ON a.id = w.account JOIN accounts h ON h.id = w.whose WHERE w.kind = 'trusted' AND w.shut IS NULL AND w.whose = ?1 AND a.gone IS NULL AND (?2 IS NULL OR a.id = ?2)
   AND EXISTS (SELECT 1 FROM recoveries r WHERE ${ASKED}) ORDER BY w.created, a.id LIMIT 50`).bind(helper, account, c.now.getTime()).all<Chose>()).results;
 /** What's been asked in one person's name, those looked at most lately first: whoever's really there is looking. */
 const asksFor = async (c: Any, helper: string, account: string, waiting = false) => (await c.env.DB.prepare(`SELECT r.id, r.hash, r.key, r.nonce, r.part, r.expires, r.place, r.state, r.state = 'waiting' OR (r.helper = ?1 AND r.account = ?2) AS mine FROM recoveries r JOIN accounts a ON a.id = ?2 JOIN accounts h ON h.id = ?1
   WHERE ${ASKED} AND (r.state = 'waiting' OR (?4 = 0 AND r.account = ?2)) ORDER BY mine DESC, r.state = 'answered' DESC, r.seen DESC LIMIT ${MOST}`).bind(helper, account, c.now.getTime(), Number(waiting)).all<Ask>()).results;
 
+/** A key somebody started again without, by the recovery key that opens it. */
+async function putAsideWith(db: D1Database, hint: string, proof: string, now: number) {
+  const { results } = await db.prepare("SELECT o.account, o.epoch, j.value ->> 'id' AS id, j.value ->> 'proof' AS proof FROM old_keys o JOIN accounts a ON a.id = o.account, json_each(o.body, '$.wraps') j WHERE o.until > ? AND a.gone IS NULL AND j.value ->> 'kind' = 'recovery' AND j.value ->> 'whose' = ?").bind(now, hint).all<{ account: string; epoch: number; id: string; proof: string | null }>();
+  const at = results.find((x) => same(x.proof ?? '', proof)), aside = at && await asideAt(db, at.account, at.epoch, now), wrap = aside?.wraps.find((w) => w.id === at!.id); return aside && wrap ? { aside, wrap: { ...wrap, account: at!.account } } : null;
+}
+const sealedIn = (o: Aside) => o.sealed.map(({ name, iv, box, epoch }) => ({ name, iv, box, epoch }));
+/** A new passkey's copy, as `wraps` would have it. */
+const rowOf = (w: BodyOf<'recover.finish'>['wrap'], created: number): Aside['wraps'][number] => ({ id: w.id, kind: w.kind, whose: w.for, alg: w.alg, salt: w.salt ?? null, iv: w.iv ?? null, box: w.box, epoch: w.epoch, proof: null, pub: null, created } as Aside['wraps'][number]);
 /** As much of a name as whoever's asking gave of it, or its first word. */
 const asGiven = (name: string, given: string | null) => { const all = name.split(' '); return all.map((_, i) => all.slice(0, i + 1).join(' ')).find((n) => knownAs(n) === given) ?? all[0]!; };
 
@@ -64,12 +77,12 @@ export const recover = {
       .bind(id, hash, b.by, o.who ?? null, o.account ?? null, o.via ?? null, o.hash ?? null, c.place, o.account ? 'ready' : 'waiting', now, o.expires, o.helping ?? null, JSON.stringify(o.no ?? []));
     if (b.by === 'recovery') {
       const { results } = await db.prepare("SELECT w.*, a.gone AS a_gone FROM wraps w JOIN accounts a ON a.id = w.account WHERE w.kind = 'recovery' AND w.whose = ? AND w.epoch = a.epoch AND a.gone IS NULL").bind(b.account.trim().toUpperCase()).all<Parameters<typeof wrapOut>[0] & { account: string; proof: string }>();
-      const proof = await hashText(b.proof ?? ''), w = results.find((x) => same(x.proof, proof));
+      const proof = await hashText(b.proof ?? ''), found = results.find((x) => same(x.proof ?? '', proof)), old = found ? null : await putAsideWith(db, b.account.trim().toUpperCase(), proof, now), w = found ?? old?.wrap;
       // (the same whichever part is wrong, so it can't be used to learn whether a key exists)
       if (!w) throw new Refused('cannot', 'That recovery key isn’t right, or isn’t in use any more. Check each part of it.', { field: 'proof' });
-      const expires = now + LONG; await db.batch([add({ account: w.account, via: w.id, expires }), noted(db, w.account, 'Your recovery key was used', c.place, now)]);
-      warn(c, w.account, 'Your recovery key was used', `${c.place ? `Near ${c.place}. ` : ''}If it wasn’t you, open this and choose This wasn’t me.`);
-      return { id, secret: s, wrap: wrapOut(w), sealed: (await lockedOf(db, w.account)).sealed, expires: iso(expires) };
+      const expires = now + LONG; await db.batch([add({ account: w.account, via: w.id, expires }), noted(db, w.account, old ? 'Your earlier recovery key was used' : 'Your recovery key was used', c.place, now)]);
+      warn(c, w.account, old ? 'Your earlier recovery key was used' : 'Your recovery key was used', `${c.place ? `Near ${c.place}. ` : ''}If it wasn’t you, open this and choose This wasn’t me.`);
+      return { id, secret: s, wrap: wrapOut(w), sealed: old ? sealedIn(old.aside) : (await lockedOf(db, w.account)).sealed, expires: iso(expires) };
     }
     if (!b.commit || !/^[\w-]{43}$/.test(b.commit)) throw new Refused('bad_request', 'This device’s part is missing.', { field: 'commit' });
     const who = knownAs(b.account), expires = now + HOUR; if (!who) throw new Refused('bad_request', 'Say what you’re called on InFlite.', { field: 'account' });
@@ -83,7 +96,7 @@ export const recover = {
     if (wrong) c.touch(wrong.account, 'account');
     // (what's said back is the same whoever that is, and if it's nobody. Each of them is told a few times at most, however often it's
     //  asked, and only what could be for them counts towards that)
-    const { results } = await db.prepare(`SELECT a.id, COALESCE(${WAS}, a.name) AS name, w.whose, ${reached(couldBe('x', 'h', false))} AS asked, ${reached(`EXISTS (SELECT 1 FROM wraps v JOIN accounts k ON k.id = v.whose WHERE v.account = a.id AND v.kind = 'trusted' AND ${couldBe('x', 'k', false)})`)} AS many FROM recoveries r JOIN accounts a JOIN wraps w ON w.account = a.id AND w.kind = 'trusted' JOIN accounts h ON h.id = w.whose AND ${COULD_BE} WHERE r.id = ?1 LIMIT 50`).bind(id, now).all<{ id: string; name: string; whose: string; asked: number; many: number }>();
+    const { results } = await db.prepare(`SELECT a.id, COALESCE(${WAS}, a.name) AS name, w.whose, ${reached(couldBe('x', 'h', false))} AS asked, ${reached(`EXISTS (SELECT 1 FROM wraps v JOIN accounts k ON k.id = v.whose WHERE v.account = a.id AND v.kind = 'trusted' AND v.shut IS NULL AND ${couldBe('x', 'k', false)})`)} AS many FROM recoveries r JOIN accounts a JOIN wraps w ON w.account = a.id AND w.kind = 'trusted' AND w.shut IS NULL JOIN accounts h ON h.id = w.whose AND ${COULD_BE} WHERE r.id = ?1 LIMIT 50`).bind(id, now).all<{ id: string; name: string; whose: string; asked: number; many: number }>();
     for (const h of results) if (h.asked <= TOLD) c.tell({ account: h.whose, title: `Someone says they’re ${h.name}, and is locked out`, body: 'Call them before you help. They’ll have two words to read to you.', url: '/settings/access', tag: `help-${id}`, kind: 'account' });
     for (const [a, h] of new Map(results.map((h) => [h.id, h]))) if (h.many <= TOLD) c.tell({ account: a, title: 'Someone’s asking to get back into your account', body: 'They’ve asked the people you trust. If it isn’t you, tell those people not to help.', url: '/settings/access', tag: `help-${id}`, kind: 'account' });
     return { id, secret: s, expires: iso(expires) };
@@ -153,19 +166,20 @@ export const recover = {
     await db.batch([noted(db, a, 'You stopped someone being let in as you', c.place, c.now.getTime()), db.prepare('UPDATE accounts SET renew = 1 WHERE id = ? AND epoch > 0').bind(a)]); warn(c, a, 'Someone was stopped from getting in', 'You, or one of your devices, stopped them.'); return ok;
   },
   async 'recover.passkey'(c: C<'recover.passkey'>) {
-    const r = await ready(c, c.params.id, c.body.secret), a = await accountOf(c.env.DB, r.account);
-    if (!a.sign || !await checkOpened(a.sign, r.id, c.body.proof)) throw new Refused('not_allowed', 'Your account key hasn’t been opened on this device.', { field: 'proof' });
+    const r = await ready(c, c.params.id, c.body.secret), a = await accountOf(c.env.DB, r.account), sign = (await earlierOf(c, r) ?? a).sign;
+    if (!sign || !await checkOpened(sign, r.id, c.body.proof)) throw new Refused('not_allowed', 'Your account key hasn’t been opened on this device.', { field: 'proof' });
     await c.env.DB.prepare('UPDATE recoveries SET opened = 1 WHERE id = ?').bind(r.id).run();
     const { id, challenge } = await begin(c, 'recover', { rp: c.env.RP_ID }, { account: a.id, session: r.id }); return { ceremony: id, options: toMake({ challenge, rp: c.env.RP_ID, user: a.id, name: a.name, not: [] }) };
   },
   async 'recover.finish'(c: C<'recover.finish'>) {
-    const b = c.body, db = c.env.DB, now = c.now.getTime(), r = await ready(c, c.params.id, b.secret), { expected } = await take(c, b.ceremony, ['recover'], { account: r.account, session: r.id }), p = await checkMade(b.credential, expected), a: Account = await accountOf(db, r.account);
-    checkWrap(b.wrap, a.epoch, ['passkey']); if (b.wrap.for !== p.id) throw new Refused('bad_request', 'That locked key is for another passkey.', { field: 'wrap' });
+    const b = c.body, db = c.env.DB, now = c.now.getTime(), r = await ready(c, c.params.id, b.secret), { expected } = await take(c, b.ceremony, ['recover'], { account: r.account, session: r.id }), p = await checkMade(b.credential, expected), a: Account = await accountOf(db, r.account), old = await earlierOf(c, r);
+    checkWrap(b.wrap, (old ?? a).epoch, ['passkey']); if (b.wrap.for !== p.id) throw new Refused('bad_request', 'That locked key is for another passkey.', { field: 'wrap' });
     try {
-      const { me } = await enter(c, a, { device: b.device, proved: true, passkey: p.id, say: r.by === 'recovery' ? 'Got back in with your recovery key' : 'Got back in with someone’s help' }, [
-        must(db, `SELECT 1 FROM recoveries r WHERE r.id = ?1 AND r.state = 'ready' AND r.opened = 1 AND ${VIA}`, r.id), must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND epoch = ?2', a.id, b.wrap.epoch),
+      const { me } = await enter(c, a, { device: b.device, proved: true, passkey: p.id, say: old ? 'Got back in with your earlier recovery key' : r.by === 'recovery' ? 'Got back in with your recovery key' : 'Got back in with someone’s help' }, [
+        must(db, `SELECT 1 FROM recoveries r WHERE r.id = ?1 AND r.state = 'ready' AND r.opened = 1 AND ${VIA}`, r.id), !old && must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND epoch = ?2', a.id, b.wrap.epoch),
         db.prepare('INSERT INTO passkeys (id, account, key, alg, count, rp, label, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').bind(p.id, a.id, p.key, p.alg, p.count, p.rp, plain(b.device) || null, now),
-        ...await saveWrap(db, a.id, b.wrap, now), db.prepare("UPDATE recoveries SET state = 'done', wrap = NULL WHERE id = ?").bind(r.id),
+        // (what it opened stays where it is, and so does the present one: whoever's back is asked which of the two it was, and this passkey opens the earlier until then)
+        ...(old ? [db.prepare("UPDATE old_keys SET body = json_insert(body, '$.wraps[#]', json(?3)) WHERE account = ?1 AND epoch = ?2").bind(a.id, old.epoch, JSON.stringify(rowOf(b.wrap, now)))] : await saveWrap(db, a.id, b.wrap, now)), db.prepare("UPDATE recoveries SET state = 'done', wrap = NULL WHERE id = ?").bind(r.id),
       ]);
       return { me };
     } catch (e) { if (taken(e, 'passkeys.id') || taken(e, 'wraps.')) throw new Refused('already_done', 'That passkey is already here. Sign in with it instead.', { field: 'passkey' }); throw e; }

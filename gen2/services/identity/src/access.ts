@@ -13,7 +13,7 @@ const ok = { ok: true as const };
 interface Kept { id: string; name: string; scopes: string; created: number; used: number | null; expires?: number; site?: string | null }
 /** Someone who's about to be let in, or can be already. */
 interface Held { id: string; how: 'trusted' | 'code' | 'owner' | 'key'; place: string | null; ready: number; at: number; name: string }
-interface Lock { id: string; kind: 'recovery' | 'trusted' | 'passkey'; whose: string; created: number; name: string | null; changed?: number; left?: number }
+interface Lock { id: string; kind: 'recovery' | 'trusted' | 'passkey'; whose: string; created: number; name: string | null; changed?: number; shut?: number | null; left?: number }
 /** The way in from the first generation, in the list. */
 const OLDER = 'gen1';
 /** How many lines of one kind are listed. */
@@ -34,7 +34,7 @@ export const access = {
     const db = c.env.DB, a = c.actor.account, now = c.now.getTime(), q = (sql: string, ...v: unknown[]) => db.prepare(sql).bind(a, ...v);
     const me = await accountOf(db, a), [devices, apps, tokens, own, locks, events, helping, ways, uses] = (await db.batch([
       q('SELECT * FROM sessions WHERE account = ? AND seen > ? AND created > ? ORDER BY seen DESC', now - 180 * DAY, now - 365 * DAY), q('SELECT * FROM apps WHERE account = ? ORDER BY created DESC'), q('SELECT * FROM tokens WHERE account = ? AND expires > ? ORDER BY created DESC', now), q('SELECT * FROM passkeys WHERE account = ? ORDER BY created'),
-      q(`SELECT w.id, w.kind, w.whose, w.created, a.name, w.pub <> a.box AS changed FROM wraps w LEFT JOIN accounts a ON a.id = w.whose AND w.kind = 'trusted' WHERE w.account = ? AND w.kind IN ('recovery', 'trusted') AND ${OPENS} ORDER BY w.created`), // (what can be done over and over never pushes out the rest)
+      q(`SELECT w.id, w.kind, w.whose, w.created, a.name, w.shut, w.pub <> a.box AS changed FROM wraps w LEFT JOIN accounts a ON a.id = w.whose AND w.kind = 'trusted' WHERE w.account = ? AND w.kind IN ('recovery', 'trusted') AND (${OPENS} OR w.shut IS NOT NULL) ORDER BY w.created`), // (what can be done over and over never pushes out the rest)
       q(`SELECT at, say, place FROM (SELECT rowid AS n, at, say, place, kind, ROW_NUMBER() OVER (PARTITION BY kind ORDER BY at DESC, rowid DESC) AS nth FROM events WHERE account = ? AND at > ?) WHERE kind IS NULL OR nth <= ${FEW} ORDER BY at DESC, n DESC LIMIT 50`, now - 90 * DAY),
       q(`SELECT r.id, 'trusted' AS how, r.place, r.helped AS at, r.ready, h.name FROM recoveries r JOIN accounts h ON h.id = r.helper WHERE r.account = ? AND r.state = 'ready' AND r.expires > ? AND ${VIA}`, now), q(HELD_BACKS, now), q('SELECT access, route, SUM(n) AS n FROM uses WHERE account = ? AND day > ? GROUP BY access, route', iso(now - 30 * DAY).slice(0, 10)),
     ])).map((r) => r.results) as unknown as [Session[], Kept[], Kept[], PasskeyRow[], Lock[], { at: number; say: string; place: string | null }[], Held[], Held[], { access: string; route: string; n: number }[]];
@@ -43,7 +43,7 @@ export const access = {
       ...apps.map((s) => ({ id: s.id, kind: 'app' as const, name: s.name, scopes: parsed<Scope[]>(s.scopes) ?? [], ...(s.site ? { site: s.site } : {}), ...latelyOf(uses, s.id), created: iso(s.created), ...usedAt(s.used), here: s.id === c.actor.access })),
       ...tokens.map((s) => ({ id: s.id, kind: 'token' as const, name: s.name, detail: `Runs out on ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: c.actor.zone }).format(s.expires)}`, scopes: parsed<Scope[]>(s.scopes) ?? [], ...latelyOf(uses, s.id), created: iso(s.created), ...usedAt(s.used), here: s.id === c.actor.access })),
       ...own.map((p) => ({ id: p.id, kind: 'key' as const, name: p.label ?? 'Passkey', detail: p.rp === LEGACY_RP ? 'Passkey from InFlite’s old address. It can confirm it’s you, but not sign you in here' : 'Passkey', created: iso(p.created), ...usedAt(p.used), here: false })),
-      ...locks.map((w) => ({ id: w.id, kind: 'key' as const, name: w.kind === 'recovery' ? 'Recovery key' : w.name ?? 'Someone who’s left', detail: w.kind === 'recovery' ? `Starts ${w.whose.slice(0, 4)}` : w.changed ? 'Has a new key. Choose them again' : 'Can help you back in', created: iso(w.created), ...(w.kind === 'trusted' ? { account: w.whose } : {}), here: false })),
+      ...locks.map((w) => ({ id: w.id, kind: 'key' as const, name: w.kind === 'recovery' ? 'Recovery key' : w.name ?? 'Someone who’s left', detail: w.kind === 'recovery' ? `Starts ${w.whose.slice(0, 4)}` : w.shut ? 'Has a new key, and can’t help just now. Choose them again' : w.changed ? 'Has a new key. Choose them again' : 'Can help you back in', created: iso(w.created), ...(w.kind === 'trusted' ? { account: w.whose } : {}), here: false })),
       ...(connected(c.env) && me.gen1 && !me.gen1_made && !me.gen1_gone ? [{ id: OLDER, kind: 'key' as const, name: 'The older InFlite', detail: me.gen1_shut ? 'Shut. Signing in there doesn’t let anyone in here' : 'Whoever signs in there can get in here', created: iso(me.created), here: false, off: !!me.gen1_shut }] : []),
     ];
     return { access: all, recent: events.map((e) => ({ at: iso(e.at), say: e.say, where: e.place })), held: [...helping, ...ways].sort((x, y) => x.ready - y.ready).map((r) => ({ id: r.id, how: r.how, by: r.name, where: r.place, at: iso(r.at), from: iso(r.ready) })) };
@@ -109,8 +109,8 @@ async function onlyThis(c: C<'access.notme'>) {
   //  passkey any more, so it never counts as something that opens it)
   const lost = sure ? ways.filter((w) => w.kind !== 'passkey' || bad.some((p) => p.id === w.whose)) : [];
   // (something has to be left that opens the account key, or what it locks is lost for good: the recovery key's copy, which by itself lets
-  //  nobody in, and whoever they've trusted longest, who's asked for nothing they may have lost. A passkey's own copy is kept then too, but never instead)
-  const last = ways.every((w) => lost.includes(w) || (w.kind === 'passkey' && !own.some((p) => p.id === w.whose))), copy = last && lost.some((w) => w.kind === 'recovery'), trusted = lost.filter((w) => w.kind === 'trusted'), still = last ? trusted.find((w) => w.name) ?? trusted[0] : undefined;
+  //  nobody in, and whoever they've trusted longest of those who can open it, who's asked for nothing they may have lost. A passkey's own copy is kept then too, but never instead)
+  const last = ways.every((w) => lost.includes(w) || (w.kind === 'passkey' && !own.some((p) => p.id === w.whose))), copy = last && lost.some((w) => w.kind === 'recovery'), trusted = lost.filter((w) => w.kind === 'trusted'), still = last ? trusted.find((w) => w.name && !w.left) ?? trusted.find((w) => w.name) ?? trusted[0] : undefined, helper = still?.left ? undefined : still?.name;
   const off = lost.filter((w) => !last || (w.kind === 'trusted' && w !== still)), cancelled = lost.some((w) => w.kind === 'recovery' && !w.left);
   // (all of that as it was read, this sign-in too: another device may be doing the same)
   const same = (what: string, ids: string[]) => must(db, `SELECT 1 WHERE (SELECT COUNT(*) FROM ${what}) = json_array_length(?2) AND NOT EXISTS (SELECT 1 FROM ${what} AND id NOT IN (SELECT value FROM json_each(?2)))`, a.id, JSON.stringify(ids));
@@ -126,5 +126,5 @@ async function onlyThis(c: C<'access.notme'>) {
   ]); if (!r) return null;
   await afterEnding(c, a);
   warn(c, a.id, 'You ended everything else', `Only ${whereabouts(here.device, here.place)} is signed in now.${copy ? ' Keep your written recovery key until you replace your account key: it still opens your notes.' : cancelled ? ' Make a new recovery key next.' : ''}`);
-  return { ended: [0, 1, 2].reduce((n, i) => n + r[as.length + ENDED + i]!.results.length, 0) + bad.length + lost.filter((w) => w.kind !== 'passkey' && w !== still && !w.left).length, keys: sure ? 'gone' as const : 'kept' as const, ...(still?.name ? { trusted: still.name } : {}), ...(copy ? { recovery: true as const } : {}), ...(last && !copy && !still?.name && ways.some((w) => w.kind === 'passkey') ? { passkey: true as const } : {}), ...(joined ? { older: shut || a.gen1_shut ? 'shut' as const : 'open' as const } : {}) };
+  return { ended: [0, 1, 2].reduce((n, i) => n + r[as.length + ENDED + i]!.results.length, 0) + bad.length + lost.filter((w) => w.kind !== 'passkey' && w !== still && !w.left).length, keys: sure ? 'gone' as const : 'kept' as const, ...(helper ? { trusted: helper } : {}), ...(copy ? { recovery: true as const } : {}), ...(last && !copy && !helper && ways.some((w) => w.kind === 'passkey') ? { passkey: true as const } : {}), ...(joined ? { older: shut || a.gen1_shut ? 'shut' as const : 'open' as const } : {}) };
 }

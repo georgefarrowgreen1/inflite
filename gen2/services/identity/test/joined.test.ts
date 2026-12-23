@@ -35,13 +35,6 @@ test('what’s put aside for someone, what their apps asked for and their ways b
 test('a way back has to be one of three kinds, and one to an address nobody has belongs to nobody', async () => {
   const db = testDb(migrations), add = (by: string) => db.prepare("INSERT INTO backs (id, account, by, hash, ready, created, expires) VALUES (?1, NULL, ?1, 'h', 1, 1, 2)").bind(by).run(); for (const by of ['self', 'owner', 'key']) await add(by); await assert.rejects(add('friend'));
 });
-test('what isn’t here yet says so, and changes nothing', async () => {
-  const w = world(), p = await join(w), a = { ...await who(w, p), role: 'owner' as const, fresh: true }, was = JSON.stringify((await w.db.prepare('SELECT * FROM accounts').all()).results), b64 = 'x'.repeat(8);
-  for (const [n, o, by] of [['keys.earlier', {}, a], ['keys.join', { body: { epoch: 1, was: { name: 'was', iv: b64, box: b64, epoch: 2 }, proofs: { now: b64, then: b64 } } }, a]] as const) {
-    const r = await w.t.call(by, n, o as never); assert.ok(!r.ok && r.error.code === 'cannot' && /can’t do that yet/.test(r.error.message), n);
-  }
-  assert.equal(JSON.stringify((await w.db.prepare('SELECT * FROM accounts').all()).results), was);
-});
 test('only whoever runs InFlite is shown its people, and nobody is asked the inside questions', async () => {
   const w = world(), a = await who(w, await join(w)); for (const n of ['people.all', 'letter.list', 'first.bring'] as const) { const r = await w.t.call(a, n, {}); assert.ok(!r.ok && r.error.code === 'not_allowed', n); }
   for (const [n, body] of [['identity.older'], ['identity.join', { to: 'shut' }], ['identity.help', { account: a.account, bare: true }], ['letter.take', { name: 'Ada', email: 'ada@home.example', words: 'Hello', from: 'x' }], ['access.used', { access: 'app_1', route: 'day.get' }]] as const) { const r = await w.t.call({ ...a, role: 'owner', fresh: true }, n, { body } as never); assert.ok(!r.ok && r.error.code === 'not_found', n); }

@@ -15,7 +15,7 @@ export interface Account {
 }
 export interface Session { id: string; account: string; created: number; seen: number; proved: number; lone: number; passkey: string | null; device: string; place: string | null }
 export interface PasskeyRow { id: string; account: string; key: string; alg: -7 | -257; count: number; rp: string; label: string | null; carried: number; created: number; used: number | null }
-interface WrapRow { id: string; kind: WrapOut['kind']; whose: string; alg: string; salt: string | null; iv: string | null; box: string; epoch: number; created: number; left?: number }
+export interface WrapRow { id: string; kind: WrapOut['kind']; whose: string; alg: string; salt: string | null; iv: string | null; box: string; epoch: number; created: number; left?: number }
 
 export const FRESH = 10 * MIN, IDLE = 180 * DAY, LONGEST = 365 * DAY, COOKIE = '__Host-inflite';
 const line = (value: string, age: number) => `${COOKIE}=${value}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`;
@@ -125,15 +125,16 @@ export async function byToken(env: Env, token: string, now: number): Promise<{ a
   return { actor: await actorFrom(env, f, { via: own ? 'token' : 'app', access: f.s_id, scopes: parsed<Scope[]>(f.s_scopes) ?? [], fresh: false }), account: f };
 }
 
-/** A locked copy, `w`, that's a way back in: not one for a passkey that's gone, or a recovery key that gets nobody in any more. */
-export const OPENS = "(w.kind = 'trusted' OR (w.kind = 'recovery' AND w.proof IS NOT NULL) OR (w.kind = 'passkey' AND EXISTS (SELECT 1 FROM passkeys p WHERE p.id = w.whose AND p.account = w.account)))";
+/** A locked copy, `w`, that's a way back in: not one for a passkey that's gone, a recovery key that gets nobody in any more, or someone who
+ *  started again with a new key, and can't open it unless their earlier one comes back (`shut`: which of theirs it takes). */
+export const OPENS = "((w.kind = 'trusted' AND w.shut IS NULL) OR (w.kind = 'recovery' AND w.proof IS NOT NULL) OR (w.kind = 'passkey' AND EXISTS (SELECT 1 FROM passkeys p WHERE p.id = w.whose AND p.account = w.account)))";
 /** Sign-in ?2 of account ?1 was made by a code or a link (`backs`), and there's been no passkey for this address, ?3, since. There's nothing to confirm with, so one can be
  *  added without: whoever the owner helped may still have the passkey of a phone they lost on the account, and can't show it's them with that. */
 export const CAME_BACK = `SELECT 1 FROM backs b JOIN sessions s ON s.id = b.session AND s.account = b.account WHERE b.account = ?1 AND s.id = ?2 AND b.by IN ('self', 'owner') AND b.used IS NOT NULL AND NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = ?1 AND p.rp = ?3 AND (b.by = 'self' OR p.created >= b.used))`;
 
 /* ---- what screens are told ---- */
 export async function meOf(env: Env, a: Account, fresh: boolean): Promise<MeOut> {
-  const n = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM passkeys WHERE account = ?1 AND rp = ?2) AS passkeys, (SELECT COUNT(*) FROM wraps w WHERE account = ?1 AND kind = 'recovery' AND ${OPENS}) AS recovery, (SELECT COUNT(*) FROM wraps WHERE account = ?1 AND kind = 'trusted') AS trusted,
+  const n = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM passkeys WHERE account = ?1 AND rp = ?2) AS passkeys, (SELECT COUNT(*) FROM wraps w WHERE account = ?1 AND kind = 'recovery' AND ${OPENS}) AS recovery, (SELECT COUNT(*) FROM wraps w WHERE account = ?1 AND kind = 'trusted' AND ${OPENS}) AS trusted,
     (SELECT COUNT(*) FROM older WHERE account = ?1) AS older, (SELECT COUNT(*) FROM old_keys WHERE account = ?1 AND until > ?3) AS earlier`).bind(a.id, env.RP_ID, Date.now()).first<{ passkeys: number; recovery: number; trusted: number; older: number; earlier: number }>();
   return {
     account: a.id, name: a.name, role: a.role, email: a.email, zone: a.zone, home: parsed<MeOut['home']>(a.home), theme: a.theme, morning: a.morning, pinned: parsed<string[]>(a.pinned) ?? [],

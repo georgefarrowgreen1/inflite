@@ -9,6 +9,7 @@
 //   back-code       { code } six digits, to get back in with
 //   back-link       { code, stop, ready, expires, zone, held? }: the way in from whoever runs InFlite, to an address that was proved
 //   back-made       { stop, ready, expires, zone, held? }: that there is one. Never the way in, or whose it is: the address may be somebody else's
+//                   With { key: 'yes' }, somebody who's back in wants to start the account with a new key
 //   left            nothing
 //   security        { title, body, url }, as their devices would have been told. `url` only chooses one of PAGES
 //   running         { title, body }, for whoever runs InFlite
@@ -82,6 +83,7 @@ const WORDS: Record<Letter['kind'], (v: Values) => Words> = {
   },
   'back-made'(v) {
     const stop = partOf(v.stop, 'stop'), from = v.held ? timeOf(v.ready, v.zone) : null;
+    if (v.key) return { subject: 'Someone wants to start your account with a new key', say: [`They’ve been let back in, and have nothing that opens the key your account has. ${from ? `They can start with a new one from ${from}.` : 'They can start with a new one now.'}`, 'If it’s you, there’s nothing to do. If it isn’t, stop them. That signs them out too.'], go: ['Stop it', `/welcome/stop#${stop}`], foot: 'This came here because the account has this address on it.' };
     return { subject: 'Someone made a way into an InFlite account', say: [`Someone who runs InFlite has made a way into the InFlite account with this address. ${from ? `It starts working on ${from}.` : 'It works now.'}`, 'If you asked for it, there’s nothing to do. If you didn’t, stop it.'], go: ['Stop it', `/welcome/stop#${stop}`], foot: 'This came here because the account has this address on it.' };
   },
   'security'(v) {

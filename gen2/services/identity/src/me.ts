@@ -1,6 +1,7 @@
 // You: what screens know about you, changing it, taking it with you and leaving. And who's asking, for the front door.
 import { Refused } from '@inflite/contract';
 import { iso } from '@inflite/server';
+import { aboutBack, COMING, LETTER, stopFor } from './back.ts';
 import { asideOf } from './earlier.ts';
 import { DAY, type C, type Env } from './env.ts';
 import { leftHere } from './first.ts';
@@ -96,12 +97,21 @@ export const me = {
   /** Those with a recovery in them only count while it's still going on. */
   async 'identity.due'(c: C<'identity.due'>) {
     const now = c.now.getTime(), { results } = await c.env.DB.prepare('DELETE FROM notices WHERE rowid IN (SELECT rowid FROM notices WHERE at <= ? ORDER BY at LIMIT 200) RETURNING *').bind(now).all<{ account: string; at: number; title: string; body: string; tag: string; recovery: string | null }>(); let told = 0;
-    for (const n of results) { if (n.recovery && !await c.env.DB.prepare(`SELECT 1 FROM recoveries r WHERE r.id = ? AND ${GOING_ON}`).bind(n.recovery).first()) continue; c.tell({ account: n.account, title: n.title, body: n.body, url: n.tag === 'running' ? '/settings/running' : n.tag === 'leaving' ? '/' : '/settings/access', tag: n.tag, kind: 'account' }); c.touch(n.account, 'account'); told++; }
+    const letters: Post[] = [];
+    for (const n of results) {
+      // (of a way back in, or a new key that's been asked for, only while it's still to come)
+      const back = aboutBack(n.tag); if (back && n.tag.startsWith(LETTER)) {
+        const a = await c.env.DB.prepare('SELECT email, zone FROM accounts WHERE id = ? AND gone IS NULL').bind(n.account).first<{ email: string | null; zone: string }>(), s = a?.email ? await stopFor(c.env.DB, back, now) : null;
+        if (s) letters.push({ to: a!.email!, kind: 'back-made', values: { key: 'yes', stop: s.stop, ready: iso(s.ready), zone: a!.zone, held: 'yes' } }); continue;
+      }
+      if (back && !await c.env.DB.prepare(`SELECT 1 FROM backs b WHERE b.id = ?1 AND ${COMING('b', '?2')}`).bind(back, now).first()) continue;
+      if (n.recovery && !await c.env.DB.prepare(`SELECT 1 FROM recoveries r WHERE r.id = ? AND ${GOING_ON}`).bind(n.recovery).first()) continue; c.tell({ account: n.account, title: n.title, body: n.body, url: n.tag === 'running' ? '/settings/running' : n.tag === 'leaving' ? '/' : '/settings/access', tag: n.tag, kind: 'account' }); c.touch(n.account, 'account'); told++;
+    }
     // (worked out from the date and not kept as a notice, so that one that's moved leaves none behind. Nobody goes until 48 hours after it. The front
     //  door passes on 200 at once, and the rest wait for the next time)
     const { results: going } = await c.env.DB.prepare('UPDATE accounts SET leaves_told = ?1 WHERE id IN (SELECT id FROM accounts WHERE leaves <= ?1 + ?2 AND leaves_told IS NULL AND gone IS NULL ORDER BY leaves LIMIT ?3) RETURNING id, leaves, leaves_by, zone').bind(now, TOLD, 200 - results.length).all<{ id: string; leaves: number; leaves_by: string | null; zone: string }>();
     for (const a of going) { c.tell({ account: a.id, title: `Your account will be deleted on ${dayIn(a.zone, Math.max(a.leaves, now + TOLD))}`, body: goingOf(a.leaves_by), url: '/', tag: 'leaving', kind: 'account' }); c.touch(a.id, 'account'); told++; }
-    return { told };
+    return { told, ...(letters.length ? { letters } : {}) };
   },
   /** Only those who asked to go, whose time is up, and who were told so two days ago or more; and only while this version's own sweep has run each
    *  night, since one that doesn't know of the date lets them go on as if they'd never asked. They're marked before anything's removed, so nobody can
