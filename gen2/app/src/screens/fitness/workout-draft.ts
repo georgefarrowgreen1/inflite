@@ -16,8 +16,8 @@ export function draftFrom(w: Workout, from: 'copy' | 'change' | 'file', at: numb
   let n = 0; const id = () => `n${++n}`, step = (s: Omit<EditStep, 'id'>): EditStep => ({ id: id(), ...s });
   return { v: 1, at, id: from === 'copy' ? null : w.id, from, name: from === 'copy' ? `${w.name.slice(0, 53)}, yours` : w.name, sport: w.sport, kind: KINDS.find((k) => isKind(w, k)) ?? (w.sport === 'strength' ? 'Strength' : 'Endurance'), about: w.about, steps: w.steps.map((s): EditPart => 'repeat' in s ? { id: id(), repeat: s.repeat, steps: s.steps.map(step) } : step(s)) };
 }
-/** Where one that's being written is kept: one for each way in, so that changing one of theirs doesn't lose another that's half written. */
-export const whichOf = (q: Record<string, string>) => q.change ? `workout:change:${q.change}` : q.from ? `workout:copy:${q.from}` : q.file ? 'workout:file' : 'workout:new';
+/** Where one that's being written is kept: one for each way in, so that changing one of theirs doesn't lose another that's half written. `draft:` is what's counted before signing out, and what waits for them when a sign-in runs out (packages/client/src/store.ts). */
+export const whichOf = (q: Record<string, string>) => `draft:workout:${q.change ? `change:${q.change}` : q.from ? `copy:${q.from}` : q.file ? 'file' : 'new'}`;
 /** Something's been written, so it's worth keeping. */
 export const begun = (d: WorkoutDraft) => d.from !== 'new' || !!(d.name.trim() || d.about.trim() || d.steps.length);
 export const keptWorkout = (x: unknown, now: number): WorkoutDraft | null => { const d = x as WorkoutDraft | null | undefined; return d?.v === 1 && now - d.at < 7 * 864e5 ? d : null; };

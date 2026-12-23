@@ -17933,13 +17933,21 @@
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
+             },
+             "said": {
+              "type": "string"
+             },
+             "drawn": {
+              "type": "boolean"
              }
             },
             "required": [
              "space",
              "name",
              "kudos",
-             "words"
+             "words",
+             "said",
+             "drawn"
             ]
            }
           },
@@ -18880,13 +18888,21 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+               },
+               "said": {
+                "type": "string"
+               },
+               "drawn": {
+                "type": "boolean"
                }
               },
               "required": [
                "space",
                "name",
                "kudos",
-               "words"
+               "words",
+               "said",
+               "drawn"
               ]
              }
             },
@@ -20127,13 +20143,21 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+               },
+               "said": {
+                "type": "string"
+               },
+               "drawn": {
+                "type": "boolean"
                }
               },
               "required": [
                "space",
                "name",
                "kudos",
-               "words"
+               "words",
+               "said",
+               "drawn"
               ]
              }
             },
@@ -21019,13 +21043,21 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+               },
+               "said": {
+                "type": "string"
+               },
+               "drawn": {
+                "type": "boolean"
                }
               },
               "required": [
                "space",
                "name",
                "kudos",
-               "words"
+               "words",
+               "said",
+               "drawn"
               ]
              }
             },
@@ -30383,12 +30415,10 @@
         "type": "object",
         "properties": {
          "words": {
-          "default": "",
           "type": "string",
           "maxLength": 500
          },
          "shape": {
-          "default": false,
           "type": "boolean"
          }
         }
@@ -31085,13 +31115,21 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+               },
+               "said": {
+                "type": "string"
+               },
+               "drawn": {
+                "type": "boolean"
                }
               },
               "required": [
                "space",
                "name",
                "kudos",
-               "words"
+               "words",
+               "said",
+               "drawn"
               ]
              }
             },
@@ -31968,13 +32006,21 @@
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+               },
+               "said": {
+                "type": "string"
+               },
+               "drawn": {
+                "type": "boolean"
                }
               },
               "required": [
                "space",
                "name",
                "kudos",
-               "words"
+               "words",
+               "said",
+               "drawn"
               ]
              }
             },
@@ -32505,6 +32551,10 @@
               "type": "string",
               "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
              },
+             "account": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
              "who": {
               "type": "string"
              },
@@ -32522,6 +32572,7 @@
             },
             "required": [
              "id",
+             "account",
              "who",
              "mine",
              "text",
@@ -32625,6 +32676,10 @@
               "type": "string",
               "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
              },
+             "account": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
              "who": {
               "type": "string"
              },
@@ -32642,6 +32697,7 @@
             },
             "required": [
              "id",
+             "account",
              "who",
              "mine",
              "text",
@@ -32732,6 +32788,10 @@
               "type": "string",
               "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
              },
+             "account": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
              "who": {
               "type": "string"
              },
@@ -32749,6 +32809,7 @@
             },
             "required": [
              "id",
+             "account",
              "who",
              "mine",
              "text",

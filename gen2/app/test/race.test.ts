@@ -2,8 +2,8 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { AnswerOf, FitBrief, Race } from '@inflite/contract'; import { planTimeTrial } from '@inflite/fit/pacing/model.js'; import { compareRace } from '@inflite/fit/pacing/comparison.js'; import { fitFromWorkout, workoutFromFit } from '@inflite/fit';
 import { alongs, at as spotAt, type Line } from '@inflite/fit/route/line.ts'; import { routeOf, wayOf, type RouteWay } from '@inflite/fit/route/route.ts'; import { spots } from '@inflite/fit/route/sample.ts';
-import { METRIC, instantOn, units, type Units } from '../src/parts/words.ts';
-import { askedOf, bestBefore, clockAt, coordsOf, courseOf, courseWrong, dayWrong, daysSaid, deviceOf, eachSaid, fileNamed, foodOf, gapSaid, ifsOf, inSaid, likeliest, metresAt, morningOf, noWindSaid, optionsOf, paceKept, pacedOf, pacedSaid, quickerSaid, rangeSaid, readingOf, secondsFrom, setupFor, sorted, splitsFile, splitsOf, stillRight, stretchesSaid, timeSaid, toKeep, turnedOn, warmUp, wayFor, wentSaid, windFor, workedSaid, type Paced, type Setup } from '../src/screens/fitness/race.ts';
+import { METRIC, dayAt, daysFrom, instantOn, units, type Units } from '../src/parts/words.ts';
+import { askedOf, bestBefore, clockAt, coordsOf, courseOf, courseWrong, dayWrong, daysSaid, deviceOf, eachSaid, fileNamed, foodOf, gapSaid, ifsOf, inSaid, likeliest, metresAt, morningOf, noWindSaid, optionsOf, paceKept, pacedOf, pacedSaid, quickerSaid, rangeSaid, readingOf, secondsFrom, setupFor, sorted, splitsFile, splitsOf, stillRight, stretchesSaid, timeSaid, toKeep, turnedOn, warmUp, wayFor, wentSaid, whenSaid, windFor, workedSaid, type Paced, type Setup } from '../src/screens/fitness/race.ts';
 
 const TODAY = '2026-12-22', ZONE = 'Europe/London', km = 1 / 111.195; let n = 0;
 const race = (over: Partial<Race> = {}): Race => ({ id: `rac_${++n}`, revision: 1, item: null, name: 'Mill Lane 10', kind: 'tt', day: '2026-12-26', ...over });
@@ -21,6 +21,14 @@ test('a day has to be one, in years that a race could be in', () => {
 test('the next one comes first, then the rest to come, then those that have been, the latest first', () => {
   const [a, b, c, d, e] = [race({ day: '2027-03-01' }), race({ day: TODAY, starts: `${TODAY}T14:00:00.000Z` }), race({ day: '2026-06-01', result: { seconds: 1500 } }), race({ day: '2026-09-01' }), race({ day: TODAY, starts: `${TODAY}T09:00:00.000Z`, result: { seconds: 1400 } })] as const, all = sorted([c, a, d, b, e], TODAY);
   assert.deepEqual([all.next?.id, all.ahead.map((r) => r.id), all.done.map((r) => r.id)], [b.id, [a.id], [e.id, d.id, c.id]], 'one today with its time has been'); assert.deepEqual(sorted([], TODAY), { next: null, ahead: [], done: [] }); assert.deepEqual([daysSaid(TODAY, TODAY), daysSaid('2026-12-23', TODAY), daysSaid('2026-12-26', TODAY), daysSaid('2026-12-21', TODAY)], ['Today', 'Tomorrow', '4 days to go', 'Yesterday']);
+});
+test('how many days there are to go is by the days where they are, right up to midnight and when the clocks change', () => {
+  // [where, the instant, what day it is there, the race's day, what's said]
+  for (const [zone, now, today, day, said] of [
+    [ZONE, '2026-12-22T23:59:59Z', '2026-12-22', '2026-12-26', '4 days to go'], [ZONE, '2026-12-23T00:00:00Z', '2026-12-23', '2026-12-26', '3 days to go'], [ZONE, '2026-12-25T23:59:00Z', '2026-12-25', '2026-12-26', 'Tomorrow'],
+    ['Pacific/Auckland', '2026-12-22T11:30:00Z', '2026-12-23', '2026-12-26', '3 days to go'], ['America/Los_Angeles', '2026-12-23T07:30:00Z', '2026-12-22', '2026-12-26', '4 days to go'],
+    [ZONE, '2026-03-27T23:30:00Z', '2026-03-27', '2026-03-30', '3 days to go'], [ZONE, '2026-06-20T23:30:00Z', '2026-06-21', '2026-06-23', '2 days to go'],
+  ] as const) { const t = dayAt(zone, Date.parse(now)); assert.equal(t, today, `${zone} ${now}`); assert.equal(daysSaid(day, t), said, `${zone} ${now}`); assert.equal(whenSaid({ day, starts: instantOn(zone, day, '10:00') }, zone, t).endsWith(', 10:00'), true); const n = daysFrom(t, day); assert.equal(new Date(Date.parse(t) + n * 864e5).toISOString().slice(0, 10), day); }
 });
 test('a time is read however it’s typed, and said one way', () => {
   for (const [typed, s] of [['24:31', 1471], ['1:05:00', 3900], [' 6:00:00 ', 21600], ['1h 5m', 3900], ['1 hour 5 min', 3900], ['90 min', 5400], ['24 min 31 s', 1471], ['75:00', 4500], ['1.05.00', 3900]] as const) assert.equal(secondsFrom(typed), s, typed);

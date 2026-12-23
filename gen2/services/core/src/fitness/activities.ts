@@ -76,6 +76,8 @@ async function reviewed(env: Env, f: Fit, workout: string | null): Promise<Revie
   const s = workout && f.streams ? await openStreams(env, f.streams) : null; if (!s) return null; const { by } = JSON.parse(f.sums) as Sum, speed = f.sport === 'swim' ? by?.swim && 100 / by.swim : by?.run && 1000 / by.run;
   const r = Review.safeParse(JSON.parse(JSON.stringify(reviewWorkout(JSON.parse(workout!) as never, { sport: f.sport, indoor: !!f.indoor, s: fromStreams(s).s }, { ...(by?.ftp ? { ftp: by.ftp } : {}), ...(speed ? { thresholdSpeed: speed } : {}) })))); return r.success ? r.data : null;
 }
+/** What InFlite's own recorder writes as the device in its files (packages/fit/src/formats.js), which is the app and no device of theirs. */
+const OURS = 'Fitness';
 async function whole1(c: Ctx, k: Known & { fit: Fit }): Promise<FitActivity> {
   const db = c.env.DB, me = c.actor.account, { row, fit: f, sources } = k, out = outside(c.actor), s = JSON.parse(f.sums) as Sum, used = usedOf(sources);
   const [brief, session, shares, sent, same, places] = await Promise.all([briefs(db, me, [{ ...f, title: row.title, starts: row.starts, power: s.avgPwr ?? null, heart: s.avgHr ?? null, recorded: Number(!!(f.file || f.streams)) }]),
@@ -83,7 +85,7 @@ async function whole1(c: Ctx, k: Known & { fit: Fit }): Promise<FitActivity> {
     sharesOf(db, me, f.item), sentOf(db, f.item), likeIt(db, me, f, c.actor),
     db.prepare(`SELECT b.kind, b.at, b.value, 1 + (SELECT count(*) FROM fit_bests o WHERE o.account = ?2 AND o.sport = b.sport AND o.kind = b.kind AND o.at = b.at AND ${BEATS('o', 'b')} AND ${ALIVE('o')}) AS rank FROM fit_bests b WHERE b.item = ?1 AND ${NAMED('b', 3)} ORDER BY b.kind DESC, b.at`).bind(f.item, me, SAID).all<FitActivity['places'][number]>()]);
   const d = dataOf<'activity'>(row), asked = session?.given ?? session?.workout ?? null;
-  return { ...brief[0]!, version: row.version, notes: d.notes, device: f.device ?? undefined, line: out ? undefined : f.line ?? undefined, sums: out ? { ...s, route: undefined } : s, laps: f.laps ? JSON.parse(f.laps) as Lap[] : [], sources: sources.map((x) => ({ source: x.source, ref: x.ref, said: saidWords(x, c.actor.units), page: saidOf(x).page, used: x === used })), ...(out ? { shape: undefined } : {}),
+  return { ...brief[0]!, version: row.version, notes: d.notes, device: f.device && f.device !== OURS ? f.device : undefined, line: out ? undefined : f.line ?? undefined, sums: out ? { ...s, route: undefined } : s, laps: f.laps ? JSON.parse(f.laps) as Lap[] : [], sources: sources.map((x) => ({ source: x.source, ref: x.ref, said: saidWords(x, c.actor.units), page: saidOf(x).page, used: x === used })), ...(out ? { shape: undefined } : {}),
     session: session ? { id: session.id, name: (JSON.parse(asked!) as Workout).name ?? '', state: session.state, went: session.went ? JSON.parse(session.went) as NonNullable<FitActivity['session']>['went'] : null, revision: session.revision, review: await reviewed(c.env, f, asked) } : null, shares, sent, alone: aloneOf(sources), same, places: places.results.map((p) => ({ ...p })) };
 }
 

@@ -1,8 +1,8 @@
 // What a planner is in the middle of: its places in order, what's asked for them, what came back, and the way back from each step.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { encode, lengthOf, type Line } from '@inflite/fit/route/line.ts'; import { routeOf, wayOf } from '@inflite/fit/route/route.ts';
-import { MOST, add, asked, atPlace, begin, bodyOf, called, chartOf, climbSaid, dottedOf, drawnFrom, first, foundBy, fromRoute, groundSaid, insert, matches, joined, keyOf, labelOf, may, move, moveTo, near, newRoute, nextOf, out, patchOf, rowsOf, sameSpot, tones, turned, wrongAt, type Draft, type Found, type Way } from '../src/screens/fitness/routes/draft.ts';
-import { again, amend, back, on, start, step } from '../src/screens/fitness/routes/undo.ts';
+import { decode, encode, lengthOf, type Line } from '@inflite/fit/route/line.ts'; import { routeOf, wayOf } from '@inflite/fit/route/route.ts';
+import { MOST, add, asked, atPlace, begin, bodyOf, called, dottedOf, drawnFrom, first, foundBy, fromRoute, insert, matches, keyOf, labelOf, may, move, moveTo, movedOn, near, newRoute, nextOf, out, patchOf, rowsOf, sameSpot, turned, wayIn, wrongAt, type Draft, type Found, type Left, type Way } from '../src/screens/fitness/routes/draft.ts';
+import { groundSaid, landOf, metresAlong, piecesOf, roadsSaid, spotOn } from '../src/screens/fitness/route.ts'; import { again, amend, back, on, start, step } from '../src/screens/fitness/routes/undo.ts';
 import { spotIn } from '../src/parts/given.ts';
 
 const HOME = { lat: 51.46, lon: -.3, label: 'Richmond' }, DORKING = { lat: 51.2328, lon: -.3306, label: 'Dorking' }, BOX = { lat: 51.2536, lon: -.3108, label: 'Box Hill' }, SEA = { lat: 50.5, lon: -.3 };
@@ -90,18 +90,21 @@ test('a change to a kept one takes off what the new way hasn’t got, and leaves
   const p = patchOf({ ...d, stops: was.stops! }, f, 'New name', was); assert.equal(p.title, 'New name'); assert.equal(p.data!.turns, null); assert.equal(p.data!.line, f.ways[0]!.line); assert.equal(p.data!.stops!.length, 1, 'one that’s miles from it now goes'); assert.ok(Math.abs(p.data!.stops![0]!.at - 12_500) < 800, String(p.data!.stops![0]!.at));
   // (only its name: nothing else is written, so a change from another device to where it goes isn't put back)
   assert.deepEqual(patchOf(d, f, 'New name', was, true), { title: 'New name' });
+  // (and the other way about: a new way says nothing of a name nobody touched)
+  assert.equal('title' in patchOf(d, f, was.title, was), false);
 });
-test('the ground, the climbs and the chart are said in words', () => {
-  const w = way([HOME, DORKING]); assert.equal(groundSaid(w), `80% tarmac, 20% gravel. 3.2 km on main roads, the longest 2.1 km.`); assert.equal(groundSaid({ ...w, ground: [[0, 'paved']], busy: [] }), 'All on tarmac. None of it’s on main roads.'); assert.equal(groundSaid({ ...w, ground: [[0, 'unknown']], busy: [] }), 'What it’s on isn’t known. None of it’s on main roads.'); assert.equal(groundSaid({ ...w, ground: [[0, 'paved'], [w.distance - 4, 'gravel']], busy: [[0, 1100]] }), 'All on tarmac. 1.1 km on main roads.');
-  assert.equal(climbSaid({ from: 4000, to: 6100, up: 126, grade: 6, steepest: 11.2 }), '4 km in, 2.1 km at 6%, steepest 11%');
-  const c = chartOf(w), n = c.points.length; assert.ok(n > 100 && n <= 240); assert.equal(c.points[0]!.at, 'The start'); assert.match(c.points[n - 1]!.at, /^25\.\d km$/); assert.ok(c.points.every((p) => /^\d+ m high/.test(p.said)), c.points[3]!.said); assert.deepEqual(c.pieces.map((p) => p.as), ['paved', 'gravel']); assert.equal(c.pieces[0]!.to, c.pieces[1]!.from); assert.equal(c.pieces[1]!.to, n - 1); const ticks = c.points.filter((p) => p.tick).map((p) => p.tick); assert.deepEqual(ticks, ['0', '5 km', '10 km', '15 km', '25 km'], 'each clear of the last');
-  assert.equal(chartOf({ ...w, heights: [] }).points.length, 0, 'with no heights there’s none to draw');
+test('a route that went another way since a change to it was begun has moved on; one that’s only called something else hasn’t', () => {
+  const d = to(HOME, DORKING), held = { id: 'itm_1', ...newRoute(d, found(d, way([HOME, DORKING, HOME])), 'x') } as unknown as NonNullable<Left['held']>, but = (x: object) => ({ ...held, version: 2, data: { ...held.data, ...x } }) as typeof held;
+  assert.equal(movedOn(held, { ...but({}), title: 'y' }), false); assert.equal(movedOn(held, but({ turns: null, through: held.data.through!.map(({ lat, lon, ...x }) => ({ ...x, lon, lat })) })), false, 'the same, said in another order'); assert.equal(movedOn(held, but({ line: 'x' })), true); assert.equal(movedOn(held, but({ stops: [{ lat: 51.3, lon: -.3, kind: 'cafe', at: 9 }] })), true);
+  // (it's kept with the draft, for as long as that is)
+  const left = { at: 5, draft: d, found: null, change: 'itm_1', held }; assert.deepEqual(drawnFrom(JSON.parse(JSON.stringify(left))), left); for (const bad of [{ id: 'itm_1' }, { ...held, id: 'itm_2' }, 'x']) assert.equal(drawnFrom({ ...left, held: bad })!.held, undefined);
 });
-test('a dot on the chart is a place on the line, and one on the line is a dot on the chart', () => {
-  const j = joined(way([HOME, DORKING])); assert.deepEqual(j.spot(0).map((x) => +x.toFixed(3)), [HOME.lat, HOME.lon]); assert.deepEqual(j.spot(j.n - 1).map((x) => +x.toFixed(3)), [+DORKING.lat.toFixed(3), +DORKING.lon.toFixed(3)]); assert.equal(j.near(0), 0); assert.equal(j.near(20), j.n - 1); const mid = j.near(10); assert.ok(Math.abs(mid - (j.n - 1) / 2) <= 1);
-});
-test('the map has the ground as pieces of the line, and main roads under it', () => {
-  const w = way([HOME, DORKING]), t = tones(w); assert.deepEqual(t.map((p) => p.tone).sort(), ['busy', 'busy', 'gravel', 'paved']); const ground = t.filter((p) => p.tone !== 'busy'); assert.equal(ground[0]!.from, 0); assert.equal(ground[0]!.to, ground[1]!.from); assert.equal(ground[1]!.to, 20); for (const p of t) assert.ok(p.to > p.from);
+test('a way that’s only been found is drawn and said as it will be once it’s kept', () => {
+  const d = to(HOME, DORKING), w = way([HOME, DORKING, HOME], { heights: Array.from({ length: 200 }, (_, i) => 140 + 100 * Math.sin(i / 12)) }), now = wayIn(w), kept = wayOf(newRoute(d, found(d, w), 'x'))!, land = landOf(now)!, all = metresAlong(now); assert.equal(groundSaid(now), '80% tarmac, 20% gravel.'); assert.equal(roadsSaid(now), '3.2 km on main roads, the longest 2.1 km.');
+  assert.deepEqual([groundSaid(now), roadsSaid(now), piecesOf(now, all)], [groundSaid(kept), roadsSaid(kept), piecesOf(kept, metresAlong(kept))]); assert.deepEqual([land.summary, land.marks, land.pieces, land.points.map((p) => p.tick)], ((l) => [l.summary, l.marks, l.pieces, l.points.map((p) => p.tick)])(landOf(kept)!)); assert.ok(land.climbs.length); assert.ok(land.points.every((p) => / m high$/.test(p.said))); assert.deepEqual(spotOn(now, 0, all), [HOME.lat, HOME.lon]);
+  assert.equal(roadsSaid(wayIn({ ...w, busy: [] })), 'None of it is on main roads.'); assert.equal(groundSaid(wayIn({ ...w, ground: [] })), ''); assert.equal(landOf(wayIn({ ...w, heights: [] })), null, 'with no heights there’s none to draw');
+  // (nobody has looked at the roads of one from a file, until it's found again)
+  const file = wayOf(routeOf({ title: 'x', line: decode(w.line), made: 'file' }))!, same = fromRoute(file).found.ways[0]!; assert.equal(roadsSaid(wayIn(same, file)), ''); assert.equal(roadsSaid(wayIn({ ...w, busy: [], line: encode(decode(w.line).slice(1)) }, file)), 'None of it is on main roads.');
 });
 test('while it’s looking, what’s moved is joined to those beside it by dots, and nothing else is', () => {
   const d = to(HOME, DORKING, BOX), f = found(d, way([HOME, DORKING, BOX, HOME])), ids = (n: Draft) => dottedOf(n, f).map((l) => l.map((p) => p.map((x) => +x.toFixed(2)))); assert.deepEqual(ids(d), []); assert.deepEqual(ids(moveTo(d, d.places[1]!.id, [51, 0])), [[[51.46, -.3], [51, 0], [51.25, -.31]]]);

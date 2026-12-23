@@ -15,7 +15,7 @@ export const likedNow = (k: Kudos, jobs: Job[]): Kudos => jobs.reduce((now, j) =
   if (j.do !== 'kudos') return now; if (j.done?.kudos) return j.done.kudos; if (j.on === now.mine) return now;
   return j.on ? { count: now.count + 1, mine: true, names: [...now.names, 'you'] } : { count: Math.max(0, now.count - 1), mine: false, names: now.names.filter((n) => n !== 'you') };
 }, k);
-export function wordsNow(words: Word[], jobs: Job[], me: string): (Word & { waiting?: boolean })[] {
+export function wordsNow(words: Word[], jobs: Job[], me: string): (Omit<Word, 'account'> & { /** none while it's still to go: it's theirs */ account?: string; waiting?: boolean })[] {
   const gone = new Set(jobs.flatMap((j) => j.do === 'unsay' ? [j.word] : [])), have = new Set(words.map((w) => w.id));
   return [...words, ...jobs.flatMap((j) => j.do !== 'say' || have.has(j.id) ? [] : [{ id: j.id, who: me, mine: true, text: j.text, at: new Date(j.at).toISOString(), ...(j.done ? {} : { waiting: true }) }])].filter((w) => !gone.has(w.id));
 }

@@ -5,8 +5,10 @@ import { LOCALE, addDays, count, dateName, dayShort, distance, height, lengthNam
 type Kind = Goal['kind']; type Asked = Pick<Goal, 'kind' | 'value' | 'sport' | 'per' | 'by'>;
 /** What's in the form. `sport`: '' for all of them. `per`: 'by' for a sum until one day. */
 export interface Aim { kind: Kind; sport: Sport | ''; value: string; per: 'week' | 'month' | 'year' | 'by'; by: string }
+/** What can be held for an hour, which isn't of a sport or over a time: a day to reach it by is theirs to give or not. */
+export const held = (k: Kind) => k === 'ftp' || k === 'kilo';
 /** `FAR`: ten years, in days, as in core's fitness/goals.ts */
-const FAR = 3653, FEET = .3048, held = (k: Kind) => k === 'ftp' || k === 'kilo', num = (s: string) => Number(s.trim().replace(/,(?=\d{3}(?:\D|$))/g, '').replace(',', '.')), feet = () => units.value.distance === 'mi';
+const FAR = 3653, FEET = .3048, num = (s: string) => Number(s.trim().replace(/,(?=\d{3}(?:\D|$))/g, '').replace(',', '.')), feet = () => units.value.distance === 'mi';
 /** What one of what's typed is, in what's kept: metres, minutes, or itself. */
 const each = (k: Kind) => k === 'distance' ? longWay().metres : k === 'climb' ? feet() ? FEET : 1 : k === 'time' ? 60 : 1;
 export const KINDS: { value: Kind; label: string }[] = [{ value: 'distance', label: 'How far' }, { value: 'time', label: 'How long' }, { value: 'count', label: 'How often' }, { value: 'climb', label: 'How much climbing' }, { value: 'ftp', label: 'Watts for an hour' }, { value: 'kilo', label: 'Watts for each kilo' }];
@@ -45,7 +47,7 @@ export function bodyOf(a: Aim, was?: Asked): BodyOf<'goals.set'> {
 export function aimOf(g: Asked): Aim { const v = g.value / each(g.kind); return { kind: g.kind, sport: g.sport ?? '', value: String(g.kind === 'climb' || g.kind === 'count' || g.kind === 'ftp' ? Math.round(v) : Math.round(v * 100) / 100), per: g.per ?? 'by', by: g.by ?? '' }; }
 /** What's wrong with it, and with which field, or null. InFlite says the same, but not before it's asked. */
 export function goalWrong(a: Aim, today: string, /** the day it had */ was?: string): { field: 'value' | 'by'; say: string } | null {
-  const no = (say: string) => ({ field: 'value' as const, say }), v = num(a.value); if (!a.value.trim()) return no('Say how many.'); if (!Number.isFinite(v)) return no('That needs to be a number.'); if (v <= 0) return no('Choose something more than nothing.');
+  const no = (say: string) => ({ field: 'value' as const, say }), v = num(a.value); if (!a.value.trim()) return no(a.kind === 'ftp' ? 'Say how many watts.' : a.kind === 'kilo' ? 'Say how many watts a kilo.' : 'Say how many.'); if (!Number.isFinite(v)) return no('That needs to be a number.'); if (v <= 0) return no('Choose something more than nothing.');
   if (a.kind === 'ftp' && (v < 50 || v > 600)) return no('FTP is usually between 50 and 600 W.'); if (a.kind === 'kilo' && (v < .5 || v > 10)) return no('Watts a kilo are usually between 0.5 and 10.');
   if (a.kind === 'count' && v % 1) return no('That needs to be a whole number.'); if (a.kind === 'count' && a.per === 'week' && v > 100) return no('That’s more than a hundred a week. Choose fewer.'); if (v * each(a.kind) > 1e9) return no(`That’s too many. Choose something under ${Math.floor(1e9 / each(a.kind)).toLocaleString(LOCALE)}.`); if (Math.round(v * each(a.kind)) < 1 && a.kind !== 'kilo') return no('Choose something more than nothing.');
   if (a.per !== 'by' && !held(a.kind)) return null; if (!a.by) return held(a.kind) ? null : { field: 'by', say: 'Choose the day.' }; if (a.by === was) return null;

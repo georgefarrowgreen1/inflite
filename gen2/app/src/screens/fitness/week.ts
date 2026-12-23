@@ -290,5 +290,3 @@ export function lateOf(list: FitBrief[], days: FullDay[], zone: string, most = 3
   const had = new Set(list.map((a) => a.id)), more = days.flatMap((d) => d.lines).filter((l) => l.state === 'done' && !l.item.data.planned && !had.has(l.id) && !!l.item.starts).map(({ item: { id, title, starts, data: x } }): FitBrief => ({ id, title, sport: (x.sport ?? 'other') as FitBrief['sport'], starts: starts!, day: dayAt(zone, starts!), minutes: x.minutes ?? 0, distance: x.distance, climb: x.climb, load: Math.round(x.load ?? 0), how: x.load ? 'given' : 'time', indoor: false, from: [], records: [], recorded: false }));
   return more.length ? [...list, ...more].sort((a, b) => Date.parse(b.starts) - Date.parse(a.starts)).slice(0, most) : list;
 }
-/** "1 h 5 min, load 74" */
-export const sizeSaid = (is: { minutes: number; load: number }, sport?: string): string => [is.minutes > 0 && minutesSaid(is.minutes), is.load > 0 && sport !== 'strength' && `load ${is.load}`].filter(Boolean).join(', ');

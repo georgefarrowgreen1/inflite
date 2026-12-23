@@ -84,7 +84,7 @@ The iPhone app for staging is InFlite Next. It can be on a phone beside the live
 
 Before anything of anyone’s moves on the live site, it’s moved here first, by hand, against the stand-in. `tests/e2e/practice.test.ts` does the same with every change, so what’s left to look for is how it reads, how long it takes, and what a phone does.
 
-`MOVES` in `services/live/wrangler.jsonc`, under `next`, says what may move on staging. It has to name an area before that one can be practised: `diary:all,files:all,photo:all,weather:all`. Send the stand-in again whenever `tools/older` has changed, before the release:
+`MOVES` in `services/live/wrangler.jsonc`, under `next`, says what may move on staging. It has to name an area before that one can be practised: `diary:all,files:all,photo:all,weather:all,fitness:ask`. Send the stand-in again whenever `tools/older` has changed, before the release:
 
 ```sh
 node tools/practice.mjs send --env next --go
@@ -199,7 +199,7 @@ With `money:all` in `MOVES` for staging, fill what the stand-in has with `node t
 
 ## Practise Fitness and routes
 
-`fitness` has to be in `MOVES` in `services/live/wrangler.jsonc`, under `next`, before moving can be practised: add `,fitness:ask`, so that switching is pressed as it will be on the live site. Send the stand-in and the practice router again (step 4 above) whenever `tools/older` has changed.
+`MOVES` in `services/live/wrangler.jsonc`, under `next`, has `fitness:ask`, so that switching is pressed as it will be on the live site. Send the stand-in and the practice router again (step 4 above) whenever `tools/older` has changed.
 
 ### Moving
 

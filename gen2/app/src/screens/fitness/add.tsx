@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import { Button, Check, DropArea, Field, FileButton, Grid, Hidden, Line, Progress, Row, Rows, Scale, Select, Sheet, Stack, Text, Tile, say } from '@inflite/ui'; import { RowEdit } from '@inflite/ui/more/effort.tsx';
 import type { Sport } from '@inflite/contract';
-import { call, did, failed, items, load, me, online, refresh } from '../../data.ts'; import { Trouble, useDoing } from '../../parts/doing.tsx'; import { useNow } from '../../parts/now.ts'; import { FilePick } from '../../parts/pick.tsx'; import { More, NeedsConnection } from '../../parts/state.tsx';
+import { call, did, failed, items, load, me, online, refresh } from '../../data.ts'; import { Trouble, useDoing } from '../../parts/doing.tsx'; import { FELT_ENDS } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { FilePick } from '../../parts/pick.tsx'; import { More, NeedsConnection } from '../../parts/state.tsx';
 import * as b from '../../parts/fit/bring.ts'; import type { FileItem } from '../../parts/kept-files.ts'; import { addDays, cap, count, dayAt, dayShort, distance, lengthName, longWay, timeAt } from '../../parts/words.ts';
 import { Mark } from '../../parts/fit/mark.tsx'; import { byHand, hrefTo, isSport, sportChoices, sportOne, type ByHand, type Wrong } from './done.ts'; import { again } from './asked.ts';
 
@@ -56,6 +56,6 @@ export function AddByHand({ onClose }: { onClose: () => void }) {
     <Grid min="small"><Field label="Day" type="date" value={w.day} min={addDays(today, -36500)} max={today} error={wrong.day} onInput={(day) => put({ day })} /><Field label="Began at" type="time" value={w.time} error={wrong.time} onInput={(time) => put({ time })} /></Grid>
     <Grid min="small"><Field label="Hours" inputMode="decimal" value={w.hours} error={wrong.minutes} onInput={(hours) => put({ hours })} /><Field label="Minutes" inputMode="numeric" value={w.minutes} onInput={(minutes) => put({ minutes })} /></Grid>
     {far && <Field label={`How far, in ${w.sport === 'swim' ? 'metres' : longWay().many}`} inputMode="decimal" value={w.far} error={wrong.far} hint="Leave it empty if you don’t know." onInput={(v) => put({ far: v })} />}
-    {online.value ? <Scale label="How hard was it?" value={w.effort} onChange={(effort) => put({ effort })} ends={['Easy', 'As hard as I can']} /> : <NeedsConnection>How hard it was can be said on its own page, once there’s a connection.</NeedsConnection>}
+    {online.value ? <Scale label="How hard was it?" value={w.effort} onChange={(effort) => put({ effort })} ends={FELT_ENDS} /> : <NeedsConnection>How hard it was can be said on its own page, once there’s a connection.</NeedsConnection>}
     <Trouble of={doing.error} /><Hidden live>{Object.values(wrong).join(' ')}</Hidden></Stack></Sheet>;
 }

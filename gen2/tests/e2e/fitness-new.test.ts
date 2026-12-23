@@ -1,0 +1,21 @@
+// Somebody new, who joins InFlite 2 by a link and has never used the older one: an account's made for them there all the same, for Chat,
+// and Fitness is InFlite 2's own from the first time they open it. Somebody with training there sees the older one's pages, as before.
+// It's as the live site is: nothing in MOVES.
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import type { Browser } from 'playwright';
+import { launch } from '../../tools/browser.mjs'; import { still } from '../../tools/shots.mjs'; import * as diary from '../../tools/older/diary.mjs'; import * as fitness from '../../tools/older/fitness.mjs'; import type { Area } from '../../tools/older/index.mjs';
+import { standIn, type StandIn } from './older.ts'; import { device, join, type Device } from './people.ts'; import { stack, type Stack } from './stack.ts'; import type {} from './hands.ts';
+
+let s: Stack, b: Browser, g: StandIn;
+before(async () => { g = await standIn({ diary, fitness: fitness as unknown as Area }); g.state('diary').put('pace', 1e6); [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: g.folder }), launch()]); }, { timeout: 150_000 });
+after(async () => { await b?.close(); await s?.stop(); await g?.stop(); });
+const home = (d: Device) => d.page.evaluate(async () => (await hands.data.call('fitness.get')).home), open = async (d: Device) => { await d.page.evaluate(() => hands.router.go('/fitness')); await still(d.page); }, main = (d: Device) => d.page.getByRole('main');
+const made = async (account: string) => (await s.db('identity')).prepare('SELECT gen1_made AS made, gen1_kept IS NOT NULL AS signed FROM accounts WHERE id = ?1').bind(account).first();
+
+test('who joins by a link sees the new Fitness’s front page, though an account was made for them in the older one', { timeout: 90_000 }, async (t) => {
+  const d = await device(b, s); t.after(() => d.close()); d.page.setDefaultTimeout(20_000); const { account } = await join(d, await s.invite(), 'Ada'); assert.deepEqual(await made(account), { made: 1, signed: 1 });
+  await open(d); await main(d).getByRole('link', { name: 'Say when you can train' }).waitFor(); assert.equal(await home(d), 'here'); assert.equal(await main(d).getByText('older InFlite').count(), 0); assert.ok(g.asked.some((x) => x.startsWith('GET /api/fitness/me'))); assert.deepEqual(d.errors, []);
+});
+test('who has rides there stays with the older one’s pages, though that account was made for them as well', { timeout: 90_000 }, async (t) => {
+  const d = await device(b, s); t.after(() => d.close()); d.page.setDefaultTimeout(20_000); const { account } = await join(d, await s.invite(), 'Tom'); assert.deepEqual(await made(account), { made: 1, signed: 1 });
+  assert.equal(await home(d), 'older'); await open(d); assert.equal(await main(d).getByRole('link', { name: 'Say when you can train' }).count(), 0); assert.equal(await (await s.db('core')).prepare('SELECT count(*) AS n FROM homes WHERE account = ?1').bind(account).first('n'), 0);
+});
