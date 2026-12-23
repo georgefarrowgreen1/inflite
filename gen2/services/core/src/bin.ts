@@ -32,7 +32,8 @@ export async function putBack(c: Ctx, now: Row, was: Row, undoes: string | null)
     // (what's still to be removed at its source never was, so it's known there as before; nor was anything from somewhere that only reads. Anything else is made there again)
     const waiting = new Set((await db.prepare('SELECT o.item, o.connector FROM outbox o WHERE o.item IN (SELECT value FROM json_each(?1)) AND o.held IS NULL AND o.tries = 0').bind(JSON.stringify(all.map((r) => r.id))).all<{ item: string; connector: string }>()).results.map((o) => `${o.item} ${o.connector}`));
     const back = (r: Row, to: Row): Row => { const there = !!r.readonly || waiting.has(`${r.id} ${r.source}`); return { ...to, version: r.version + 1, updated: +c.now, deleted: null, gone: null, because: null, source: r.source, readonly: r.readonly, ref: there || HERE.has(r.source) ? r.ref : null, mark: there ? r.mark : null, chip: r.chip }; };
-    const row = back(was, now); await keepAlerts(db, c.actor.account, was, row); const entry = explain(c, 'changed', was, row, `Put back ${quoted(toItem(row, c.actor))}${andInside(kids.length)}`, {}, undoes), writes: Write[] = [{ was, now: row, entry, push: true }, ...kids.map((k) => ({ was: k, now: back(k, k), push: true }))];
+    const row = back(was, now); await keepAlerts(db, c.actor.account, was, row);
+    const entry = explain(c, 'changed', was, row, `Put back ${quoted(toItem(row, c.actor))}${andInside(kids.length)}`, {}, undoes), writes: Write[] = [{ was, now: row, entry, push: true }, ...kids.map((k) => ({ was: k, now: back(k, k), push: true }))];
     try { c.touch(row.space, 'items', (await commit(db, writes, also)).get(row.space)); await rode(c, row); return { item: toItem(row, c.actor), row, journal: entry.id, count: all.length, folder }; }
     catch (e) {
       if (!(e instanceof Stale)) throw e; const at = (await findAll(db, [was.id])).get(was.id); if (at?.deleted === null) throw new Refused('already_done', BACK);

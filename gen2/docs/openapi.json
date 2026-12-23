@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "InFlite",
-  "version": "2.1.2",
+  "version": "2.3.1",
   "description": "Everything InFlite’s own app does, it does through this. A write may carry an Idempotency-Key, so that sending it twice does it once. An edit carries the version it was looking at; one that’s out of date gets `changed_elsewhere` and the current version."
  },
  "servers": [
@@ -36325,6 +36325,9 @@
             "evening"
            ]
           },
+          "older": {
+           "type": "boolean"
+          },
           "isa": {
            "default": null,
            "anyOf": [
@@ -45418,7 +45421,7 @@
   "/v2/chats/{id}/fade": {
    "put": {
     "operationId": "chat.fade",
-    "summary": "Whether what’s said from now on fades",
+    "summary": "Whether what’s said from now on goes sooner than the 30 days that everything’s kept",
     "tags": [
      "chats"
     ],
@@ -47411,6 +47414,11 @@
                "type": "integer",
                "minimum": -9007199254740991,
                "maximum": 9007199254740991
+              },
+              "landed": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
               }
              },
              "required": [
@@ -47471,6 +47479,11 @@
                "maxLength": 40
               },
               "sentAt": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "landed": {
                "type": "integer",
                "minimum": -9007199254740991,
                "maximum": 9007199254740991
@@ -55508,6 +55521,11 @@
         "type": "integer",
         "minimum": -9007199254740991,
         "maximum": 9007199254740991
+       },
+       "landed": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
        }
       },
       "required": [
@@ -55678,6 +55696,11 @@
         "maxLength": 40
        },
        "sentAt": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+       },
+       "landed": {
         "type": "integer",
         "minimum": -9007199254740991,
         "maximum": 9007199254740991

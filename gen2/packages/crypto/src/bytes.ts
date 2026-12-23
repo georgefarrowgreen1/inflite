@@ -34,15 +34,17 @@ export const epochOf = (n: number) => { check(Number.isInteger(n) && n >= 1 && n
 export const accountKey = (ak: Uint8Array): Bytes => { check(ak instanceof Uint8Array && ak.length === 32); return new Uint8Array(ak); };
 
 const NONE = new Uint8Array(32);
-async function hkdf(secret: Bytes) { return crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey', 'deriveBits']); }
+export async function hkdf(secret: Bytes) { return crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey', 'deriveBits']); }
 /** HKDF-SHA-256 to bytes: for what is told, never for what locks. */
 export const derive = async (secret: Bytes, about: Bytes, length: number): Promise<Bytes> => new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: NONE, info: about }, await hkdf(secret), length * 8));
-const lockKey = async (secret: Bytes, salt: Bytes | null, about: Bytes) => crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: salt ?? NONE, info: about }, await hkdf(secret), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+/** A secret, or one that's been made ready (hkdf) because it's wanted again and again. */
+type Secret = Bytes | CryptoKey;
+const lockKey = async (secret: Secret, salt: Bytes | null, about: Bytes) => crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: salt ?? NONE, info: about }, secret instanceof Uint8Array ? await hkdf(secret) : secret, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 /** AES-256-GCM under a key made from `secret` for this context alone. The context is bound in twice: in the key, and as additional data. */
-export async function lock(secret: Bytes, salt: Bytes | null, about: Bytes, plain: Bytes) {
+export async function lock(secret: Secret, salt: Bytes | null, about: Bytes, plain: Bytes) {
   const iv = random(12); return { iv, box: new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: about }, await lockKey(secret, salt, about), plain)) };
 }
-export async function unlock(secret: Bytes, salt: Bytes | null, about: Bytes, iv: Bytes, box: Bytes): Promise<Bytes> {
+export async function unlock(secret: Secret, salt: Bytes | null, about: Bytes, iv: Bytes, box: Bytes): Promise<Bytes> {
   check(iv.length === 12 && box.length >= 16, 'wrong_key'); const key = await lockKey(secret, salt, about);
   try { return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: about }, key, box)); } catch { throw new LockError('wrong_key'); }
 }

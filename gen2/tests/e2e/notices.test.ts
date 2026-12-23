@@ -9,7 +9,7 @@ const fate = new Map<string, number>(), went: string[] = [];
 /** Runs in the page: a browser that can be notified. What it holds outlasts the page, as it would. */
 const standIn = (SERVICE: string) => {
   const KEY = 'test:push', un = (s: string) => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0)), en = (b: ArrayBuffer | Uint8Array<ArrayBuffer>) => btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
-  interface Had { endpoint: string; key: string; p256dh: string; auth: string } const had = () => JSON.parse(localStorage.getItem(KEY) ?? 'null') as Had | null, of = (h: Had) => ({ endpoint: h.endpoint, options: { applicationServerKey: un(h.key).buffer }, getKey: (k: 'p256dh' | 'auth') => un(h[k]).buffer, unsubscribe: async () => { if (had()?.endpoint === h.endpoint) localStorage.removeItem(KEY); return true; } });
+  interface Had { endpoint: string; key: string; p256dh: string; auth: string } const had = () => JSON.parse(localStorage.getItem(KEY) ?? 'null') as Had | null, of = (h: Had) => ({ endpoint: h.endpoint, options: { applicationServerKey: un(h.key).buffer }, getKey: (k: 'p256dh' | 'auth') => un(h[k]).buffer, unsubscribe: async () => { if (localStorage.getItem('test:held')) await new Promise(() => {}); if (had()?.endpoint === h.endpoint) localStorage.removeItem(KEY); return true; } });
   Object.assign(PushManager.prototype, {
     async getSubscription() { const h = had(); return h && of(h); },
     async subscribe(o: { applicationServerKey: Uint8Array<ArrayBuffer> }) {
@@ -95,5 +95,14 @@ test('two mornings: it says so, and one tap has one', { timeout: 90_000 }, async
 });
 test('with no connection it’s as it was last known, and says what needs one', { timeout: 60_000 }, async () => {
   if (!await sw(SWITCH).isChecked()) await sw(SWITCH).click(); await says(/^This device\. Nothing’s been/); await p.reload(); await p.waitForFunction(() => !!navigator.serviceWorker.controller && globalThis.hands?.data.state.value === 'in'); await says(/^This device\. Nothing’s been/); await maya.context.setOffline(true); await p.reload(); await says(/^This device\. Nothing’s been/); await says('Sending a test needs a connection.'); assert.equal(await p.getByRole('button', { name: 'Send a test' }).isDisabled(), true); assert.deepEqual(await look(p, 'offline', SHOTS), []); await maya.context.setOffline(false);
+  assert.deepEqual(maya.errors, []);
+});
+// (last: signing in again tells her devices so, a moment later, and that would come to one that says nothing has)
+test('signed out while its service isn’t answering: out at once, told nothing more, and whoever’s next here hasn’t asked', { timeout: 90_000 }, async () => {
+  const rows = async () => (await (await s.db('live')).prepare('SELECT account FROM devices').all()).results; await open(); if (!await sw(SWITCH).isChecked()) await sw(SWITCH).click(); await says(/^On\. Reminders/); assert.equal((await rows()).length, 1);
+  await p.evaluate(() => { localStorage.setItem('test:held', 'yes'); void navigator.locks.request('inflite:notices', () => new Promise(() => {})); hands.router.go('/settings'); }); await press('Sign out'); await p.getByRole('button', { name: 'Signing out' }).waitFor(); await p.waitForFunction(() => hands.data.state.value === 'out', null, { timeout: 5000 });
+  assert.deepEqual(await rows(), []); assert.ok(await mine(), 'the browser still has it'); await p.evaluate(() => { localStorage.removeItem('test:held'); });
+  // (the next page lets go of it, with nobody signed in; and she isn't taken to have asked again)
+  await p.goto('/'); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'out'); await until('it’s ended', mine, (x) => !x); await p.evaluate(() => hands.session.signIn()); await open(); await says(/^Off\. Your browser/); assert.deepEqual([await mine(), await rows()], [undefined, []]); await sw(SWITCH).click(); await says(/^On\. Reminders/); await sw(SWITCH).click(); await says(/^Off\. Your browser/);
   assert.deepEqual(maya.errors, []);
 });

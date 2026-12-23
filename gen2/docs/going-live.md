@@ -101,6 +101,15 @@ or on GitHub, with “Put InFlite 2 on staging or live” (see below). Either wa
 5. Checks that the site sends the app, its rules and its icon, that it’s this build and says it’s this release, that someone can begin to sign in, and that `live` and `core` answer from behind the front door. If not, it goes back.
 6. Notes how it went, for the owner’s own page in Settings (How InFlite is running, from 2.1.2).
 
+**2.2.1 and 2.3.1 go out together, one straight after the other.** 2.2.1 already knows every way 2.3.1 has of keeping money, and writes none of them itself, so 2.3.1 can always go back to it with nothing lost.
+
+1. **Builder.** Have ready what both need: Chat’s database and the status page (section 2), and the older mailbox’s `database_id` (section 5).
+2. **Builder.** On staging: 2.2.1, then 2.3.1. Write some buys, a price alert and an uneven share, go back to 2.2.1, see them there, and send 2.3.1 again.
+3. **Owner.** One yes, for both.
+4. **Builder.** Send 2.2.1 and count. If all’s well, send 2.3.1 and count again. If 2.2.1 has to go back, 2.3.1 waits.
+
+Neither moves anyone’s chats, mail or investments: `MOVES` does, later, each with a yes of its own.
+
 *To go back at each step:*
 
 | After | Do |
@@ -119,7 +128,8 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 | 2.1.1 | Anyone’s notes, calendar, people or reminders live here. It lifts once everyone has gone back, in Settings, From the older InFlite |
 | 2.1.1 | From 2.1.2 on, for good: files can share what’s stored |
 | 2.2.1 | Chats live here. It lifts once they’ve gone back to the older Chat |
-| 2.3.1 | Money has anything in it that 2.2 has no place for: buys, sales, interest, price alerts or uneven shares; or someone’s investments live here now |
+| 2.2.1 | Money has anything in it that came with 2.3: buys, sales, interest, price alerts, uneven shares, or something that’s followed. 2.2.1 shows them, and keeps them as they are |
+| 2.3.1 | Someone’s investments live here. It lifts once they’ve gone back, in the same place |
 | 2.3.1 | The first InFlite’s mail lives here, or has gone back while its domain is still answered for here |
 | 2.4.1 | Anyone’s training lives here. It lifts once they’ve gone back to the older Fitness, in Settings |
 
@@ -157,15 +167,15 @@ Codes, invitations, and word of what’s happened to an account. `inflite.ai` is
 
 [Moving across](moving-across.md), “How Mail moves”, says what each step does. Here is who does it, in order. **Leave the catch-all rule alone until step 7.** Moved before step 4, mail would come to a Worker that can’t take it yet, and wait with whoever sent it. Moved before step 6, it would be here and not in the older Mail.
 
-**Once, before 2.3 is first released:**
+**Once, before step 4:**
 
-1. **Builder.** Give `OLD_DB` its `database_id` in `services/mail/wrangler.jsonc`: `npx wrangler d1 list` shows it beside `inflite-email-db`. An id isn’t a secret. A release stops without it, since a new and empty database of that name would look like a mailbox with nothing to bring. Check that the storage is called `inflite-email-mail` there too.
+1. **Builder.** Join the live site to the older Mail’s own database and storage, which it isn’t until then. In `services/mail/wrangler.jsonc`, after `DB`, add `{ "binding": "OLD_DB", "database_name": "inflite-email-db", "database_id": "…" }`, and after `MAIL`, add `{ "binding": "OLD_MAIL", "bucket_name": "inflite-email-mail" }`. `npx wrangler d1 list` shows the id, which isn’t a secret. A release stops without it, since a new and empty database of that name would look like a mailbox with nothing to bring. Check that the storage is called `inflite-email-mail` there too.
 2. **Owner.** In Email Sending, see that `inflite.ai` is there and verified, and that its DMARC record is.
 
 **Then, each with a yes of its own:**
 
 3. **Release 2.3 without Mail in `MOVES`.** Nothing about mail changes for anyone.
-4. **Release again with `mail:owner` in `MOVES`**, for `live` in `services/live/wrangler.jsonc`. The owner then finds “Copy my mail” in Settings, From the older InFlite. Copying only reads there, and can be done as often as you like.
+4. **Release again with that, and with `mail:owner` in `MOVES`**, for `live` in `services/live/wrangler.jsonc`. The owner then finds “Copy my mail” in Settings, From the older InFlite. Copying only reads there, and can be done as often as you like.
 5. **Compare.** The page counts both sides. Go on only when it says “Everything matches”.
 6. **Switch.** Choose a day when you can do step 7 as well. Press “Switch to this InFlite”. Then look through your mail in both: each conversation, a draft, the Bin, something with a file.
 7. **Move the rule**, the same day. In Cloudflare, for `inflite.ai`: Email, Email Routing, Routing rules. By Catch-all address, press Edit, choose Send to a Worker, then `inflite2-mail`, and save. Nothing’s lost while it waits: what arrives the old way is brought here within a minute or two. InFlite reminds you each week until it’s done.

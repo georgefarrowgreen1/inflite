@@ -40,6 +40,8 @@ export const monthName = (day: string) => MONTHS[Number(day.slice(5, 7)) - 1]!;
 export const dateName = (day: string, today: string) => `${Number(day.slice(8))} ${monthName(day)}${day.slice(0, 4) === today.slice(0, 4) || Math.abs(daysFrom(today, day)) < 180 ? '' : ` ${day.slice(0, 4)}`}`;
 /** A heading: "Today", "Tomorrow", "Yesterday", "Saturday 26 December". */
 export function dayName(day: string, today: string): string { const n = daysFrom(today, day); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n === -1 ? 'Yesterday' : `${weekdayName(day)} ${dateName(day, today)}`; }
+/** Any of these further on in a sentence: "today", "tomorrow, 09:00", "just now". Thursday, Tuesday and December keep their capitals. */
+export const within = (s: string) => s.replace(/^(?:Today|Tomorrow|Yesterday|Just)\b/, (w) => w.toLowerCase());
 /** In a sentence: "today", "tomorrow", "Thursday", "28 December". */
 export function dayShort(day: string, today: string): string { const n = daysFrom(today, day); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n > 1 && n < 7 ? weekdayName(day) : dateName(day, today); }
 /** "18 to 20 December", "30 December to 2 January" */
@@ -57,7 +59,7 @@ export function ago(at: string | number, now: number, zone: string): string {
 }
 
 /* ---- names ---- */
-/** What someone's called among `all`: their first name, or their whole name when somebody else there has the same first one. */
+/** What someone's called among `all`, as in a chat: their first name, or their whole name when somebody else there has the same first one. (In a space, names.ts tells them apart.) */
 export function calledIn(all: { account: string; name: string }[], account: string): string | undefined {
   const name = all.find((m) => m.account === account)?.name; if (!name) return undefined; const first = (n: string) => n.split(' ')[0]!; return all.some((m) => m.account !== account && sameName(first(m.name)) === sameName(first(name))) ? name : first(name);
 }

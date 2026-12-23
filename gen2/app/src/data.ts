@@ -107,7 +107,7 @@ export const flush = async (): Promise<void> => { await Promise.all([shop.flush(
 /* ---- Chat's own store: a database for each account ---- */
 const CHATS = 'inflite2-chat-', chatStore = async () => (await load.quietly(() => import('./chat/store.ts'))).chatsHere; let was: string | undefined, leaving = false;
 /** How many things signing out would lose, whatever they're waiting for. */
-export const unsent = async (): Promise<number> => { const who = me.peek()?.account, n = await shop.unsent() + await (uploading ?? (filed.has('going') ? async () => (await load.quietly(() => import('./parts/uploads.ts'))).left() : async () => 0))().catch(() => 1); return who ? n + await (await chatStore()).unsent(who) : n; };
+export const unsent = async (): Promise<number> => { const who = me.peek()?.account, n = await shop.unsent() + await (uploading ?? (filed.has('going') ? async () => (await load.quietly(() => import('./parts/uploads.ts'))).left() : async () => 0))().catch(() => 1); return who ? n + await chatStore().then((c) => c.unsent(who)).catch(() => 1) : n; };
 /** (parts/uploads.ts says how many are still to go up, once it's loaded) */
 let uploading: (() => Promise<number>) | null = null; export const countUploads = (left: () => Promise<number>) => { uploading = left; };
 /** Signs this device out for good, once the server has. */

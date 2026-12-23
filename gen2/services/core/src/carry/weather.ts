@@ -17,9 +17,9 @@ type Said = AnswerOf<'carry.run'>;
 interface Crossing { state: 'copying' | 'checked' | 'on' | 'back'; revision: number | null; tries: number; switched: number | null }
 /** `kind`: a place to be made here; or `same`, one that's here already; or `home`, which is no item as well, or it would be listed twice. */
 type Kind = 'place' | 'same' | 'home';
-interface Row { ref: string; kind: Kind; item: string | null; raw: string; more: string; state: 'copied' | 'here' | 'stuck'; /** its item, or the one it's the same as: 1 it's here, 0 it's been removed since, null there's none */ live: number | null }
+interface Row { ref: string; kind: Kind; item: string | null; raw: string; more: string; state: 'copied' | 'here' | 'stuck'; /** its item, or the one it's the same as: 1 it's here, 0 it's been removed since, or taken off, null there's none */ live: number | null }
 const ME = "account = ?1 AND area = 'weather'", crossing = (db: D1Database, me: string) => db.prepare(`SELECT state, revision, tries, switched FROM crossings WHERE ${ME}`).bind(me).first<Crossing>();
-const rowsOf = async (db: D1Database, me: string) => (await db.prepare(`SELECT c.ref, c.kind, c.item, c.raw, c.more, c.state, i.deleted IS NULL AS live, i.id FROM carried c LEFT JOIN items i ON i.id = coalesce(c.item, json_extract(c.more, '$.item')) WHERE c.account = ?1 AND c.area = 'weather'`).bind(me).all<Row & { id: string | null }>()).results.map(({ id, ...r }): Row => ({ ...r, live: id ? r.live : null }));
+const rowsOf = async (db: D1Database, me: string) => (await db.prepare(`SELECT c.ref, c.kind, c.item, c.raw, c.more, c.state, i.deleted IS NULL AND json_extract(i.data, '$.saved') IS NOT 0 AS live, i.id FROM carried c LEFT JOIN items i ON i.id = coalesce(c.item, json_extract(c.more, '$.item')) WHERE c.account = ?1 AND c.area = 'weather'`).bind(me).all<Row & { id: string | null }>()).results.map(({ id, ...r }): Row => ({ ...r, live: id ? r.live : null }));
 const isHere = (r: Row) => r.state === 'here' && (r.kind === 'place' ? r.live === 1 : r.live !== 0);
 
 /* ---- as it is there ---- */
@@ -75,16 +75,18 @@ export const weather: Mover = async (c) => {
   // (someone who has gone since has no crossing, and mustn't get one again. What another of these has just switched stays so; and so does what went back while this was looking)
   const keep = (state: Crossing['state'], o: { tries?: number; error?: string | null; there: number; here: number }) => db.prepare(`UPDATE crossings SET state = CASE WHEN state = 'on' THEN state ELSE ?2 END, counted = ?3, kept = json_remove(CASE WHEN ?4 IS NULL OR revision IS ?5 AND json_type(kept, '$.settings') IS NOT NULL THEN kept ELSE json_set(kept, '$.settings', json(?4)) END, '$.gave'), revision = ?5, error = ?6, tries = ?7, looked = ?8, switched = coalesce(switched, CASE WHEN ?2 = 'on' THEN ?8 END) WHERE ${ME} AND state <> 'back'`)
     .bind(me, state, JSON.stringify({ there: o.there, here: o.here }), settings && JSON.stringify(settings), ver, o.error ?? null, o.tries ?? 0, now);
+  // (what another of these has brought since this one looked is here, and stays so)
   const writes = [
     ...news.length ? [db.prepare(`INSERT INTO carried (account, area, ref, kind, raw, more, state, at) SELECT ?1, 'weather', json_extract(w.value, '$.ref'), json_extract(w.value, '$.kind'), json_extract(w.value, '$.raw'), json_extract(w.value, '$.more'), json_extract(w.value, '$.state'), ?3 FROM json_each(?2) w WHERE true
-      ON CONFLICT (account, area, ref, part) DO UPDATE SET kind = excluded.kind, raw = excluded.raw, more = excluded.more, state = excluded.state, item = NULL, here = NULL`).bind(me, JSON.stringify(news), now)] : [],
-    ...away.length ? [db.prepare(`DELETE FROM carried WHERE ${ME} AND ref IN (SELECT value FROM json_each(?2))`).bind(me, JSON.stringify(away))] : [],
+      ON CONFLICT (account, area, ref, part) DO UPDATE SET kind = excluded.kind, raw = excluded.raw, more = excluded.more, state = excluded.state, item = NULL, here = NULL WHERE carried.state <> 'here'`).bind(me, JSON.stringify(news), now)] : [],
+    ...away.length ? [db.prepare(`DELETE FROM carried WHERE ${ME} AND state <> 'here' AND ref IN (SELECT value FROM json_each(?2))`).bind(me, JSON.stringify(away))] : [],
     ...on ? [] : [db.prepare("INSERT INTO crossings (account, area, state, started) VALUES (?1, 'weather', 'copying', ?2) ON CONFLICT (account, area) DO UPDATE SET state = CASE WHEN crossings.state IN ('checked', 'on') THEN crossings.state ELSE 'copying' END, started = CASE WHEN crossings.state = 'back' THEN ?2 ELSE started END").bind(me, now)],
   ]; if (writes.length) await db.batch(writes);
   if (news.length || away.length) rows = await rowsOf(db, me);
   /** Both sides of what can come, less what they've removed here since. `yes`: whether one counts as here. */
   const counted = (yes: (r: Row) => boolean) => { const its = new Map(rows.map((r) => [r.ref, r])), can = all.filter((f) => f.ok && its.get(f.ref)?.live !== 0), n = can.filter((f) => { const r = its.get(f.ref); return r && yes(r); }).length; return { there: can.length, here: n }; };
-  const answer = (state: Said['state'], n: { there: number; here: number }, next: number | null, account?: Said['account']): Said => ({ state, parts: parts(n.there, n.here), stuck: rows.filter((r) => r.state === 'stuck').length, left: leftOf(all.flatMap((f) => rows.find((r) => r.ref === f.ref) ?? []), there), next, ...account ? { account } : {} });
+  // (once they're here, one that has been removed there since is still here, and counts as that)
+  const answer = (state: Said['state'], n: { there: number; here: number }, next: number | null, account?: Said['account']): Said => ({ state, parts: parts(n.there, n.here + (state === 'on' ? rows.filter((r) => isHere(r) && !all.some((f) => f.ref === r.ref)).length : 0)), stuck: rows.filter((r) => r.state === 'stuck').length, left: leftOf(all.flatMap((f) => rows.find((r) => r.ref === f.ref) ?? []), there), next, ...account ? { account } : {} });
 
   if (!on) {
     // Home, and units, are the account's, which is live's to change; and home counts only once the account has it.

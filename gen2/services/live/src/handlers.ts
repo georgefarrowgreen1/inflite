@@ -69,7 +69,7 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
   'hooks.remove': async (c) => { if (!(await c.env.DB.prepare('DELETE FROM hooks WHERE id = ?1 AND account = ?2').bind(c.params.id, c.mine).run()).meta.changes) throw new Refused('not_found'); return ok; },
 
   'push.key': async (c) => ({ key: (await vapid(c.env)).pub, ...(appleReady(c.env) ? { apple: true } : {}) }),
-  'push.on': async (c) => { await remember(c.env, c.mine, c.actor.access, { endpoint: c.body.endpoint, ...c.body.keys }, c.body.device, d.now()); await inside(c.env, c.mine, 'devices'); return { ...ok, id: await hashText(c.body.endpoint) }; },
+  'push.on': async (c) => { await remember(c.env, c.mine, c.actor.access, { endpoint: c.body.endpoint, ...c.body.keys }, c.body.device, d.now()); await inside(c.env, c.mine, 'devices', c.actor.access); return { ...ok, id: await hashText(c.body.endpoint) }; },
   // (or another of their devices, by its id in push.list. Whoever turns off the last one has chosen none: those that stopped by themselves aren't said to be missing any more)
   'push.off': async (c) => {
     const db = c.env.DB, ids = JSON.stringify([await hashText(c.body.endpoint), c.body.endpoint]), one = (sql: string) => db.prepare(sql).bind(c.mine, ids);

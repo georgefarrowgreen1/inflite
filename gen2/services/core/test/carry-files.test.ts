@@ -118,6 +118,17 @@ test('it asks only so much of the older one in one go, however much there is', a
 /* ---- while both run ---- */
 const settled = async () => { const t = await crossing(); await t.all(); t.pass(60 * MIN); return t; };
 test('new there: added here', async () => { const t = await settled(); t.hands.folder('garden', 'Garden'); t.hands.file('seeds', 'Seeds.txt', 'text/plain', 'Beans.\n', { parentId: t.id('garden'), favourite: true }); const a = await t.all(); assert.equal(a.state, 'on'); assert.deepEqual(part(a, 'files'), [7, 7]); await t.same(); await t.tidied(); assert.deepEqual(await t.told(), [BROUGHT, 'Brought 1 file and 1 folder from the older InFlite']); });
+test('what they moved is theirs, and what comes by itself afterwards is the older InFlite’s doing', async () => {
+  const t = await settled(), log = async () => (await t.core.ok(t.me, 'journal.list')).entries.map((e) => [e.say, e.by, e.who]); assert.deepEqual(await log(), [[BROUGHT, 'you', 'Maya']]);
+  t.hands.file('seeds', 'Seeds.txt', 'text/plain', 'Beans.\n'); await t.all(); t.pass(MIN); t.hands.replace(t.id('sizes'), 'North wall 3.45 m\n'); await t.all();
+  const older = ['connector', 'The older InFlite'], all = await log(); assert.deepEqual(all.find(([say]) => say === 'Brought 1 file from the older InFlite')?.slice(1), older); assert.deepEqual(all.find(([say]) => say!.startsWith('Brought a newer'))?.slice(1), older); assert.ok(all.every(([say, by]) => (by === 'you') === (say === BROUGHT)), JSON.stringify(all));
+  // (gone back and moved again, by them)
+  t.pass(MIN); await t.go('back'); t.pass(MIN); await t.all(); assert.deepEqual((await log()).slice(0, 2).map((x) => x.slice(1)), [['you', 'Maya'], ['you', 'Maya']]);
+});
+test('moved again by them, what’s newer there of a file they’d put back is theirs too, as it only came for being asked', async () => {
+  const t = await settled(); await t.go('back'); await t.core.ok(t.bare, 'bin.restore', { params: { id: t.item('sizes') } }); t.pass(MIN); t.hands.replace(t.id('sizes'), 'North wall 3.45 m\n'); await t.all();
+  const { entries } = await t.core.ok(t.me, 'journal.list'), e = entries.find((x) => x.say.startsWith('Brought a newer'))!; assert.deepEqual([e.by, e.who, e.undo], ['you', 'Maya', 'can']); await t.same(); await t.tidied();
+});
 test('replaced there, and untouched here: replaced here, with the old one under Earlier versions', async () => {
   const t = await settled(), was = (await t.row('sizes'))!; t.hands.replace(t.id('sizes'), 'North wall 3.45 m\n'); await t.all(); await t.same(); await t.tidied(); assert.equal((await t.row('sizes'))!.version, was.version + 1); assert.equal((await t.told()).at(-1), 'Brought a newer “Measurements.txt” from the older InFlite'); assert.deepEqual(await t.found(t.bare, '3.45'), ['Measurements.txt']);
   // (twice between two looks: the one in the middle is an earlier version too)
@@ -171,7 +182,7 @@ test('moved there into what’s inside it here: it’s as it is there, or stays 
   const t = await settled(); await t.alter(t.bare, t.item('house'), { data: { kind: 'folder', folder: t.item('empty') } }); t.hands.move(t.id('empty'), t.id('house')); const a = await t.all(); assert.equal(a.state, 'on'); assert.equal(JSON.parse((await t.row('empty'))!.data).folder, undefined); assert.equal(JSON.parse((await t.row('house'))!.data).folder, t.item('empty'));
 });
 test('removed there: it stays here, and so does everything they do with it', async () => {
-  const t = await settled(); t.hands.trash(t.id('house')); const a = await t.all(); assert.equal((await t.live()).length, 9); assert.deepEqual(part(a, 'files'), [4, 4]); await t.tidied(); t.hands.restore(t.id('house')); t.hands.restore(t.id('plans')); t.hands.restore(t.id('lease')); t.hands.restore(t.id('sizes')); assert.equal((await t.all()).state, 'on'); await t.same(); await t.tidied();
+  const t = await settled(); t.hands.trash(t.id('house')); const a = await t.all(); assert.equal((await t.live()).length, 9); assert.deepEqual([part(a, 'files'), part(a, 'folders'), part(a, 'versions')], [[4, 6], [1, 3], [0, 1]], 'what’s been removed there is still here'); await t.tidied(); t.hands.restore(t.id('house')); t.hands.restore(t.id('plans')); t.hands.restore(t.id('lease')); t.hands.restore(t.id('sizes')); assert.equal((await t.all()).state, 'on'); await t.same(); await t.tidied();
 });
 test('removed here after it came: it doesn’t come back, whatever’s done with it there', async () => {
   const t = await settled(); await t.remove(t.bare, t.item('lease')); let a = await t.all(); assert.deepEqual(a.left, ['1 you’ve removed here is left out.']); assert.deepEqual(part(a, 'files'), [5, 5]); t.hands.replace(t.id('lease'), 'Again.\n'); a = await t.all(); assert.equal(a.state, 'on'); assert.ok((await t.row('lease'))!.deleted); assert.equal((await t.live()).length, 8); t.hands.rename(t.id('lease'), 'Other.pdf'); await t.all(); assert.equal((await t.live()).length, 8); await t.tidied();
@@ -228,7 +239,7 @@ test('whatever’s done on either side, in any order, and stopped or spoilt anyw
         else if (k > 15) {
           const how = rnd(4), stopAt = 1 + rnd(30), made = !!rnd(2), batch = t.db.batch; let w = 0; if (how === 0) t.db.batch = (async (q: D1PreparedStatement[]) => { if (++w !== stopAt) return batch.call(t.db, q); if (made) await batch.call(t.db, q); throw new Error('stopped'); }) as typeof batch; if (how === 1) await t.wrong({ as: pick(['spoil', 'short', 'change', '503', '429', '409'])!, after: rnd(6), times: 1 });
           if (how < 2) { await t.all().catch((e: Error & { code?: string }) => { if (e.message !== 'stopped' && !e.code) throw e; }); t.db.batch = batch; await t.stop(); t.pass(6 * MIN); }
-          let a = await t.all(); for (let j = 0; a.next !== null && j < 12; j++) { t.pass(a.next * 1000); a = await t.all(); } assert.deepEqual([a.state, a.stuck], ['on', 0]); for (const p of a.parts) assert.equal(p.here, p.there, p.name); await stands(); const { length } = t.asked; await t.all(); assert.deepEqual(t.asked.slice(length), ['GET list'], 'and then there’s nothing to do');
+          let a = await t.all(); for (let j = 0; a.next !== null && j < 12; j++) { t.pass(a.next * 1000); a = await t.all(); } assert.deepEqual([a.state, a.stuck], ['on', 0]); const open = new Set((await items()).filter((z) => z.deleted === null).map((z) => z.id)), only = (await t.rows()).filter((r) => h.get(r.ref)?.trashed && open.has(r.item)).map((r) => r.part ? 'versions' : `${h.get(r.ref)!.kind}s`); for (const p of a.parts) assert.equal(p.here, p.there + only.filter((o) => o === p.id).length, `${p.name}, with what’s only been removed there`); await stands(); const { length } = t.asked; await t.all(); assert.deepEqual(t.asked.slice(length), ['GET list'], 'and then there’s nothing to do');
           // (as it is there, but for what they've touched here and what's in it)
           await t.same(h.all().filter((z) => within(z.id, (id) => mine.has(`itm_${id}`))).map((z) => z.id.slice(5)));
         }

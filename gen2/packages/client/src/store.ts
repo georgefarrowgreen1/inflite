@@ -13,7 +13,7 @@ export type Me = AnswerOf<'me.get'>;
 const UNSENT = /^(mail\.post$|money\.plan$|route\.draft$|draft:)/;
 type Kind = Extract<LiveNote, { t: 'changed' }>['kind'];
 /** What tabs tell each other. */
-export type TabNote = { t: 'queue' } | { t: 'done'; n: string; done?: Done; merged: number; error?: { code: string; message: string } } | { t: 'items'; ids: string[] } | { t: 'me'; me: Me } | { t: 'out' };
+export type TabNote = { t: 'queue' } | { t: 'done'; n: string; done?: Done; merged: number; error?: { code: string; message: string } } | { t: 'items'; ids: string[] } | { t: 'me'; me: Me } | { t: 'out' } | { /** someone's signing out in another tab */ t: 'leaving' };
 export interface StoreDeps {
   db: Db; call: Call; /** a sealed note's words, locked again with the account key in use, for this id */ reseal?(sealed: string, from: string, to: string): Promise<string>;
   /** loads a part of this that isn't here yet, for someone who's waiting for it. `later`: before anyone is, so not until there's a connection */ part?: { <T>(from: () => Promise<T>): Promise<T>; later<T>(from: () => Promise<T>): Promise<T> };
@@ -40,9 +40,12 @@ export interface Asked<T> {
   refresh(): Promise<void>;
 }
 interface Entry { key: string; name: RouteName; ask: Ask<RouteName>; raw: Signal<unknown>; data: ReadonlySignal<unknown>; error: Signal<CallFailed | null>; busy: Signal<boolean>; at: Signal<number>; old: Signal<boolean>; users: number; keep: boolean; disk?: Promise<void>; load?: Promise<void>; again: boolean; used: number; pub: Asked<unknown> }
-interface Kept { name: RouteName; ask: Ask<RouteName>; raw: unknown; at: number }
+interface Kept { name: RouteName; ask: Ask<RouteName>; raw: unknown; at: number; /** GREW, as it was then */ grew?: number }
 /** Answers that aren't written down: keys, one-time things, and what someone typed to search for. */
-const NEVER = new Set<RouteName>(['keys.get', 'signin.qr.look', 'recover.asks', 'app.ask', 'invite.look', 'keys.of', 'search', 'weather.find', 'access.list', 'push.key', 'hooks.list']);
+export const NEVER: ReadonlySet<RouteName> = new Set<RouteName>(['keys.get', 'signin.qr.look', 'recover.asks', 'app.ask', 'invite.look', 'keys.of', 'search', 'weather.find', 'access.list', 'push.key', 'hooks.list']);
+/** Answers that say more than they did when an earlier release kept them, and how many times they've grown. A screen counts on all of it, so one that was kept
+ *  before is passed over, and asked for again. test/answers.test.ts says when one is owed a place here. */
+export const GREW: Partial<Record<RouteName, number>> = { 'money.get': 1, 'mail.addresses': 1, 'fitness.week': 1 };
 const ITEM = /^[a-z]{3}_[a-z0-9]{20}$/;
 const MOST = 300, CORE: Service[] = ['core'];
 const spell = (v: unknown): unknown => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([k, x]) => x !== undefined && k !== 'signal' && k !== 'key').sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, spell(x)])) : v;
@@ -81,7 +84,7 @@ export function store(d: StoreDeps) {
     const e: Entry = { key, name, ask, raw, data, error, busy, at, old, users: 0, keep: o.keep !== false && !NEVER.has(name) && factOf(name).raw === undefined, again: false, used: now(),
       pub: { data, error, at, stale: old, waiting: computed(() => raw.value === undefined && (busy.value || !error.value)), refresh: () => load(e, true) } };
     entries.set(key, e);
-    if (e.keep) e.disk = d.db.get<Kept>('answers', key).then((k) => { if (k && raw.peek() === undefined && entries.get(key) === e) batch(() => { raw.value = k.raw; at.value = k.at; old.value = true; }); if (k && CORE.includes(factOf(name).service)) warm(k.raw); }, () => {});
+    if (e.keep) e.disk = d.db.get<Kept>('answers', key).then((had) => { const k = had && (had.grew ?? 0) >= (GREW[name] ?? 0) ? had : undefined; if (k && raw.peek() === undefined && entries.get(key) === e) batch(() => { raw.value = k.raw; at.value = k.at; old.value = true; }); if (k && CORE.includes(factOf(name).service)) warm(k.raw); }, () => {});
     return e;
   }
   function load(e: Entry, force = false): Promise<void> {
@@ -96,7 +99,7 @@ export function store(d: StoreDeps) {
           // (a change of ours was settled while this was on its way, so this may be from before it)
           if ((seen !== commits && CORE.includes(factOf(e.name).service) || e.again) && i < 3) continue;
           batch(() => { e.raw.value = raw; e.error.value = null; e.old.value = false; e.at.value = now(); }); if (CORE.includes(factOf(e.name).service)) warm(raw);
-          if (e.keep) await write([{ in: 'answers', key: e.key, put: { name: e.name, ask: spell(e.ask), raw, at: e.at.peek() } }], mine).catch(() => {});
+          if (e.keep) await write([{ in: 'answers', key: e.key, put: { name: e.name, ask: spell(e.ask), raw, at: e.at.peek(), grew: GREW[e.name] } }], mine).catch(() => {});
           // (and it may have been asked for again while it was being put away)
           if (mine !== life || !e.again) return;
         }
@@ -188,16 +191,18 @@ export function store(d: StoreDeps) {
     ready.value = true; return null;
   }
   /** Asks who this is, and writes it down before any tab can sign out: afterwards there would be nobody to wipe it. Gives null when nobody is signed in; keeps going with what's here when it can't be asked. */
-  let checking: Promise<Me | null> | null = null;
+  let checking: Promise<Me | null> | null = null, turn = 0, giveUp = () => {};
+  /** Whoever's asking, or waiting to, stops: someone's signing out, and it's for them to have the lock. */
+  const noMore = () => { turn++; giveUp(); };
   function check(): Promise<Me | null> {
-    return checking ??= d.lock('inflite:who', async () => {
-      const mine = life;
+    const at = turn; return checking ??= d.lock('inflite:who', async () => {
+      if (at !== turn) return me.peek(); const mine = life, over = new Promise<never>((_, no) => { giveUp = () => no(new CallFailed('offline')); });
       // (told of a change of theirs while this was on its way, it may be from before it)
-      try { for (let i = 0; ; i++) { const n = told, who = await d.call('me.get'); if (mine === life && n !== told && i < 3) continue; if (mine === life) await signedIn(who); return who; } }
+      try { for (let i = 0; ; i++) { const n = told, who = await Promise.race([d.call('me.get'), over]); if (mine === life && n !== told && i < 3) continue; if (mine === life) await signedIn(who); return who; } }
       catch (e) { if (failed(e).code !== 'signed_out') return me.peek(); if (mine === life && account()) await ended(); return null; }
     }).finally(() => { checking = null; });
   }
-  function forget() { life++; commits++; toDisk = null; batch(() => { me.value = null; for (const e of entries.values()) { e.raw.value = undefined; e.error.value = null; } for (const s of items.values()) s.value = null; }); entries.clear(); items.clear(); q.forget(); }
+  function forget() { life++; noMore(); commits++; toDisk = null; batch(() => { me.value = null; for (const e of entries.values()) { e.raw.value = undefined; e.error.value = null; } for (const s of items.values()) s.value = null; }); entries.clear(); items.clear(); q.forget(); }
   /** Everything of theirs, off this device. */
   async function wipe() { forget(); await d.lock('inflite:queue', () => d.db.write([], ['items', 'answers', 'queue', 'meta', 'keys'])); }
   /** This account's own things in the `keys` table, by their names. Each is kept under whose it is, so that nobody else can read it. */
@@ -213,7 +218,9 @@ export function store(d: StoreDeps) {
   }
   /** Signs this device out for good, once the server has: unsent changes go too, so ask first. */
   async function signedOut() {
-    const who = account() || await d.db.get<string>('meta', 'account'); forget(); await d.lock('inflite:who', wipe); d.db.erase?.(); d.tabs.post({ t: 'out' }); d.out(who, 'on purpose');
+    const who = account() || await d.db.get<string>('meta', 'account'); forget();
+    // (said before the wait as well: a tab that's asking who this is, and gets no answer, has the lock until it hears)
+    d.tabs.post({ t: 'leaving' }); await d.lock('inflite:who', wipe); d.db.erase?.(); d.tabs.post({ t: 'out' }); d.out(who, 'on purpose');
     // (another tab may have been writing as it was told)
     await new Promise<void>((ok) => { later(ok, 300); }); if (!account() && !await d.db.get('meta', 'account')) await wipe();
   }
@@ -236,7 +243,7 @@ export function store(d: StoreDeps) {
     await Promise.all([q.flush(), pull()]); await refresh(() => true);
   }
   d.tabs.hear((m) => {
-    if (m.t === 'queue') void q.show(); else if (m.t === 'out') { if (account()) { forget(); d.out(); } }
+    if (m.t === 'queue') void q.show(); else if (m.t === 'leaving') noMore(); else if (m.t === 'out') { if (account()) { forget(); d.out(); } }
     else if (m.t === 'me') { if (!account()) { const mine = life; d.db.get('meta', 'account').then((a) => { if (mine !== life || account() || a !== m.me.account) return; me.value = m.me; void q.show(); }, () => {}); } else if (m.me.account === account()) me.value = m.me; else { forget(); d.out(); } }
     else if (!account()) return;
     else if (m.t === 'done') { q.heard(m); if (m.done?.id) { const { id, item, with: kids = [] } = m.done, was = items.get(id)?.peek() ?? undefined, along = kids.map((k): [string, Now] => [k, { item: null, made: false, was: items.get(k)?.peek() ?? undefined, along: true }]); batch(() => { held(id).value = item; for (const k of kids) held(k).value = null; settled(new Map([[id, { item, made: !was, was, ...item ? {} : { at: now(), inside: kids.length, mine: was?.owner === account() } }], ...along])); }); } void q.show(); }

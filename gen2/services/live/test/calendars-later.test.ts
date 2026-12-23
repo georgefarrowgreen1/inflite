@@ -27,15 +27,32 @@ async function two(o: Parameters<typeof moving>[0] = {}) {
   const x = await moving(o); for (const n of ['north', 'south']) x.old.cals.push({ id: n, name: n, url: at(n), events: [day(n)] });
   return { x, answers: (n: string) => { x.links[at(n)] = { name: n, events: [day(n)] }; }, of: (id: string) => x.w.deps.connectors.find((c) => c.id === id)!, from: () => x.live().filter((i) => / holiday$/.test(i.title)).map((i) => `${i.title}: ${i.source.replace(/~.*/, '~')}`).sort() };
 }
-test('a calendar let go of while the older one is being read: it’s read again at once, not in an hour', async () => {
-  const { x, answers, of, from } = await two(), old = of('gen1-calendar'), read = old.pull!, over: Promise<void>[] = []; answers('north');
+for (const [how, long] of [['', 0], [', however long that took', 15 * MIN]] as const) test(`a calendar let go of while the older one is being read${how}: it’s read again at once, not in an hour`, async () => {
+  const { x, answers, of, from } = await two(), old = of('gen1-calendar'), read = old.pull!, over: Promise<void>[] = [], { now } = x.w.deps; answers('north');
   // (the older one is being read without the north when the south's own address starts to answer, and that reading ends only once the south has been let go of too)
-  old.pull = async (a) => { const p = await read(a); if (!over.length && a.api.fields.without === '["north"]') { answers('south'); await x.start(); for (let i = 0; i < 200 && !x.journal.includes('carried south'); i++) { over.push(x.w.object('acc_ada').me.alarm()); await new Promise((f) => setTimeout(f, 10)); } } return p; };
-  await x.visit(); await x.pass(5 * MIN); await Promise.all(over); await x.pass(MIN); assert.ok(over.length); assert.deepEqual(x.journal, ['carried north', 'carried south']); assert.deepEqual(from(), ONCE);
+  old.pull = async (a) => { const p = await read(a); if (!over.length && a.api.fields.without === '["north"]') { x.w.deps.now = () => now() + long; answers('south'); await x.start(); for (let i = 0; i < 200 && !x.journal.includes('carried south'); i++) { over.push(x.w.object('acc_ada').me.alarm()); await new Promise((f) => setTimeout(f, 10)); } } return p; };
+  await x.visit(); await x.pass(5 * MIN); await Promise.all(over); await x.pass(long + MIN); assert.ok(over.length); assert.deepEqual(x.journal, ['carried north', 'carried south']); assert.deepEqual(from(), ONCE);
 });
 test('a calendar let go of just as the last part comes: its old copies go once what links to what has been gone through', async () => {
   const { x, answers, of, from } = await two({ device: false }), link = of('calendar-link'), pull = link.pull!; await x.visit(); await x.pass(HOUR); assert.equal((await x.part('gen1-reminders')).needs, 'notify');
   // (their addresses answer now, and as they do something here can ring, which is all that reminders were waiting for)
   let once = true; link.pull = async (a) => { const p = await pull(a); if (once) { once = false; await x.w.t.ok(x.w.ada, 'push.on', { body: (await browser()).sub }); } return p; };
   answers('north'); answers('south'); await x.start(); await x.pass(2 * MIN); assert.equal((await x.part('gen1-reminders')).state, 'moved'); assert.deepEqual(x.journal, ['carried north', 'carried south']); assert.deepEqual(from(), ONCE);
+});
+test('gone back before a calendar was let go of: what the move connected goes too', async () => {
+  const { x, answers, from } = await two(); answers('north'); answers('south'); await x.visit(); await x.pass(1000); assert.deepEqual(x.journal, [], 'connected, and not let go of yet'); assert.equal(from().length, 4);
+  await x.back(); await x.back(); await x.pass(HOUR); await x.back(); await x.pass(HOUR); assert.deepEqual(from(), ['north holiday: gen1-calendar', 'south holiday: gen1-calendar']);
+  await x.start(); await x.pass(HOUR); assert.deepEqual(from(), ONCE); await x.back(); await x.pass(HOUR); assert.deepEqual(from(), ONCE, 'once they’ve been let go of, they stay'); assert.equal(x.old.asked('push').length, 0, 'and nothing of them went there');
+});
+test('gone back, a calendar they had connected themselves stays connected', async () => {
+  // (there's nothing in it so far, so what comes the older way isn't let go of)
+  const { x } = await two(), on = async () => (await x.w.t.ok(x.ada(), 'connections.list')).connections.filter((c) => c.id.startsWith('calendar-link~') && c.state === 'on').length; x.links[at('north')] = { name: 'north', events: [] };
+  await x.w.t.ok(x.ada(), 'connections.start', { params: { id: 'calendar-link' }, body: { fields: { url: at('north') } } }); await x.pass(1000); await x.visit(); await x.pass(HOUR); assert.ok((await x.was('gen1-calendar')).link.north); await x.back(); await x.pass(HOUR); assert.equal(await on(), 1);
+});
+test('a calendar whose address gave nothing when it was looked at, or didn’t answer: once it does, it isn’t there twice for hours', async () => {
+  for (const how of ['empty', 'down']) {
+    const { x, answers, from } = await two(), look = async () => x.w.t.ok(x.ada(), 'connections.set', { params: { id: (await x.was('gen1-calendar')).link.south }, body: { sync: true } }); answers('north'); answers('south'); if (how === 'empty') x.links[at('south')] = { name: 'south', events: [] };
+    await x.visit(); await x.pass(1000); if (how === 'down') { delete x.links[at('south')]; await look(); } await x.pass(HOUR); assert.ok(from().includes('south holiday: gen1-calendar'), how);
+    answers('south'); await look(); await x.pass(MIN); assert.deepEqual(from(), ONCE, how);
+  }
 });

@@ -16,6 +16,12 @@ test('new there: it’s made here as theirs, once, and says it came late', async
   s.meanwhile(() => s.apply(N, [note('y')])); await s.apply(N, [note('y')]); await s.named('Note y');
   const many = await s.apply(N, Array.from({ length: 12 }, (_, i) => note(`m${i}`))); assert.deepEqual([many.added, many.late.length], [12, 12]); assert.equal((await s.said())[0]!.say, '12 things came late from Notes'); assert.equal((await s.named('Note m3')).because, undefined);
 });
+test('what came late says the same on its own page as in Changes: there’s no taking it back', async () => {
+  const s = await moved('a'); await s.apply(N, [note('z', { title: 'Late' })]); await s.edit(await s.named('Note a'), { data: { body: '<p>Mine</p>' } }); await s.apply(N, [note('a', { updated: 'a.2', data: { kind: 'note', body: '<p>Theirs</p>' } })]);
+  for (const title of ['Late', 'Note a (from before the move)']) { const b = (await s.named(title)).because!, e = (await s.said()).find((x) => x.id === b.journal)!; assert.deepEqual([b.by, b.undo, e.undo, e.reason], ['connector', false, 'cannot', 'It came from another service. Remove it instead.'], title); }
+  // (but what the older one has changed since can be put back as it was, and both say so)
+  await s.apply(N, [note('a', { updated: 'a.3', data: { kind: 'note', body: '<p>Theirs again</p>' } })]); const b = (await s.named('Note a (from before the move)')).because!; assert.deepEqual([b.undo, (await s.said()).find((x) => x.id === b.journal)!.undo], [true, 'can']); await s.core.ok(ada, 'journal.undo', { params: { id: b.journal! } }); assert.equal(body(await s.named('Note a (from before the move)')), '<p>Theirs</p>');
+});
 test('changed there and untouched here: 1.0’s is taken, as often as it changes', async () => {
   const s = await moved('a'), a = await s.named('Note a'); for (const n of [2, 3]) { const r = await s.apply(N, [note('a', { updated: `a.${n}`, title: `Note ${n}` })]); assert.deepEqual(plain(r), { ...quiet, changed: 1, late: [['a', a.id]] }); const i = await s.named(`Note ${n}`); assert.deepEqual([i.id, i.source, i.ref], [a.id, 'inflite', undefined]); }
   assert.deepEqual(plain(await s.apply(N, [note('a', { updated: 'a.3', title: 'Note 3' })])), quiet); assert.equal(await s.n('outbox'), 0);
@@ -105,6 +111,11 @@ test('what was kept because they said so is never asked about again', async () =
 test('removed because they said so, each can be put back; one they’ve changed since stays; one that turned up again isn’t asked about', async () => {
   const s = await moved('a', 'b', 'c', 'd'); await s.apply(N, [], { gone: ['a', 'b', 'c', 'd'] }); await s.edit(await s.named('Note b'), { title: 'Mine' }); assert.deepEqual(plain(await s.apply(N, [note('c')])), { ...quiet, held: 3 }); assert.deepEqual(await s.core.ok(live, 'source.missing', { body: { connector: N, do: 'remove' } }), { count: 2 }); assert.deepEqual((await s.list()).map((i) => i.title).sort(), ['Mine', 'Note c']);
   await s.core.ok(ada, 'journal.undo', { params: { id: (await s.said()).find((e) => e.say === 'Removed “Note a”')!.id } }); await s.named('Note a'); assert.equal((await s.apply(N, [])).held, 0);
+  // (it was their word that did it, so it waits in the Bin like anything else they remove; and going back, the older one isn't told that what it lost has gone)
+  const { items } = await s.core.ok(ada, 'bin.list'); assert.deepEqual(items.map((i) => [i.title, i.who]), [['Note d', undefined]]); await s.back(N); assert.deepEqual((await s.take(N)).map((x) => [x.did, x.item.title]).sort(), [['changed', 'Mine'], ['changed', 'Note a']]);
+  const t = await moved('a', 'b', 'c', 'd'); await t.apply(N, [], { gone: ['a', 'b', 'c', 'd'] }); await t.core.ok(live, 'source.missing', { body: { connector: N, do: 'remove' } }); const bin = (await t.core.ok(ada, 'bin.list')).items; assert.equal(bin.length, 4); await t.core.ok(ada, 'bin.restore', { params: { id: bin.find((i) => i.title === 'Note c')!.id } }); await t.named('Note c');
+  // (what stays there isn't brought back by the older one having it again)
+  assert.deepEqual(plain(await t.apply(N, [note('a')])), quiet); assert.equal((await t.list()).length, 1);
 });
 test('before a part moves, the same is kept and counted, and only when that’s asked', async () => {
   const s = stage(), refs = ['a', 'b', 'c', 'd', 'e']; await s.apply(N, refs.map((r) => note(r))); assert.deepEqual(plain(await s.apply(N, [], { whole: true, batch: 'x', careful: true })), { ...quiet, held: 5 }); assert.equal((await s.list()).length, 5); assert.deepEqual(plain(await s.apply(N, [note('a'), note('b'), note('c')], { whole: true, batch: 'y', careful: true })), { ...quiet, removed: 2 }); assert.deepEqual(plain(await s.apply(N, [note('a')], { whole: true, batch: 'z', careful: true })), { ...quiet, held: 2 }, 'with what went today');
@@ -121,6 +132,31 @@ test('silencing 1.0’s reminder doesn’t take its alert away here', async () =
   await s.apply(R, [task('t', { due: '2026-12-25T10:30:00.000Z' }, { updated: 't.4' }), task('d', { due: '2026-12-26' }, { updated: 'd.3' })]); assert.deepEqual([(await alert('Task t')).alert, (await alert('Task d')).alert], ['2026-12-25T10:30:00.000Z', '2026-12-26T09:00:01.000Z'], 'it moves with the time it’s for'); await s.apply(R, [task('t', { due: '2026-12-25T10:30:00.000Z', done: '2026-12-22T10:00:00.000Z' }, { updated: 't.5' })]); assert.ok((await alert('Task t')).done);
   // (silenced by us and changed by them here: no line about 1.0)
   await s.edit(await s.named('Task d'), { title: 'Mine' }); const told = (await s.said()).length; await s.apply(R, [task('d', { due: '2026-12-26' }, { updated: 'd.4', title: 'Mine' })]); assert.equal((await s.said()).length, told);
+});
+
+test('finished here, gone back and moved again: 1.0 says of it only what it had from here, so nothing has changed and it can be undone', async () => {
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-23T12:00:00Z') });
+  try {
+    // (as gen1-reminders gives it: the day a month is said only when it isn’t the one it’s due on)
+    const month = { every: 'month', interval: 1 } as const, rent = (due: string, n: number, day?: number) => task('t', { due, repeat: { ...month, ...day ? { day } : {} } }, { updated: `t.${n}` });
+    for (const [was, next, day] of [['2026-12-31', '2027-01-31'], ['2027-01-31', '2027-02-28', 31], ['2027-02-28', '2027-03-31']] as const) {
+      const s = stage(); await s.apply(R, [rent(was, 1, was === '2027-02-28' ? 31 : undefined)]); await s.move(R, all('t')); await s.edit(await s.named('Task t'), { data: { done: '2026-12-23T12:00:00Z' } }); await s.back(R); await s.sent(R); await s.apply(R, [rent(next, 2, day)]); await s.move(R, [['t', 't.2']]);
+      const r = await s.apply(R, [rent(next, 3, day)]); assert.deepEqual(plain(r), quiet, next); const e = (await s.said()).find((x) => x.say.startsWith('Finished “Task t”')); assert.equal(((await s.core.ok(ada, 'journal.undo', { params: { id: e!.id } })).item!.data as { due: string }).due, was);
+    }
+  } finally { mock.timers.reset(); }
+});
+
+test('one for the 1st that’s put off to the 3rd this once is for the 1st again, and what 1.0 leaves unsaid of its day is no change', async () => {
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-23T12:00:00Z') });
+  try {
+    for (const timed of [false, true]) {
+      // (nine in the evening in Auckland is another day in UTC when it’s nine in the morning there, and it’s their day that counts)
+      const me = { ...ada, zone: 'Pacific/Auckland' }, s = stage(), on = (day: string) => timed ? new Date(`${day}T09:00:00+13:00`).toISOString() : day, data = async () => (await s.named('Task t')).data as { due: string; repeat: { day?: number } }, finish = async () => s.core.ok(me, 'items.change', { params: { id: (await s.named('Task t')).id }, body: { version: (await s.named('Task t')).version, data: { done: new Date().toISOString() } } }), rent = (due: string, n: number) => task('t', { due: on(due), repeat: { every: 'month', interval: 1 } }, { updated: `t.${n}` });
+      await s.apply(R, [rent('2027-01-01', 1)]); await s.move(R, all('t')); await finish(); assert.equal((await data()).due, on('2027-02-01')); const told = (await s.said()).length;
+      assert.deepEqual(plain(await s.core.ok({ ...live, zone: me.zone }, 'item.apply', { body: { connector: R, items: [rent('2027-02-01', 2)] } })), quiet); assert.equal((await s.said()).length, told);
+      await s.edit(await s.named('Task t'), { data: { due: on('2027-02-03') } }); await finish(); assert.equal((await data()).due, on('2027-03-01'), 'and not the 3rd for ever');
+    }
+  } finally { mock.timers.reset(); }
 });
 
 /* ---- connected again ---- */
