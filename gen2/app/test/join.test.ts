@@ -10,7 +10,7 @@ test('a card says why only when it’s news', () => {
 });
 test('something known only by its name opens where it belongs', () => {
   const brief = (type: Item['type'], kind?: string) => ({ id: 'itm_1', type, title: 'It', ...(kind ? { kind } : {}) }) as Parameters<typeof hrefOf>[0];
-  for (const [type, kind, to] of [['document', 'note', '/note/itm_1'], ['document', 'list', '/list/itm_1'], ['document', 'file', '/file/itm_1'], ['document', 'folder', '/library/folder/itm_1'], ['document', 'route', '/item/itm_1'], ['person', 'business', '/people/itm_1'], ['trip', undefined, '/trip/itm_1'], ['event', undefined, '/item/itm_1']] as const) assert.equal(hrefOf(brief(type, kind)), to, `${type} ${kind ?? ''}`);
+  for (const [type, kind, to] of [['document', 'note', '/note/itm_1'], ['document', 'list', '/list/itm_1'], ['document', 'file', '/file/itm_1'], ['document', 'folder', '/library/folder/itm_1'], ['document', 'route', '/fitness/routes/itm_1'], ['person', 'business', '/people/itm_1'], ['trip', undefined, '/trip/itm_1'], ['event', undefined, '/item/itm_1']] as const) assert.equal(hrefOf(brief(type, kind)), to, `${type} ${kind ?? ''}`);
   assert.equal(kindName(brief('document', 'list')), 'List'); assert.equal(kindOf(brief('document', 'route')), 'route');
 });
 test('addresses in someone’s words are found, and nothing else about them means anything', () => {

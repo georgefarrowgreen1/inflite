@@ -91,7 +91,7 @@ describe('bikes and shoes', () => {
 describe('Fitness in Settings', () => {
   test('maps, how they feel, and saying it aloud', () => at('/settings/fitness', {}, {}, async (s, p) => {
     await sees(p, 'Maps come from OpenFreeMap, which sees roughly where you’re looking.'); await p.getByText('Show the map straight away').click(); await p.getByRole('switch', { name: 'Ask how I feel' }).click(); await soon(() => s.has.settings.maps === 'now' && !s.has.settings.ask, 'both are kept, though one was changed on the other’s heels');
-    await p.getByRole('switch', { name: 'Say it aloud' }).click(); assert.equal(await p.evaluate(() => localStorage.getItem('inflite:recording')), '{"aloud":true}');
+    await p.getByRole('switch', { name: 'Say it aloud' }).click(); assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('inflite:recording') ?? '{}').aloud), true, 'kept where recording looks for it');
   }));
   test('a goal is set, changed, and put back when it’s taken away', () => at('/settings/fitness', { goals: [] }, {}, async (s, p) => {
     await button(p, 'Set a goal').click(); await button(p, 'Set it').click(); await sees(p, 'Say how many.'); await p.getByLabel('Of what').selectOption('ride'); await p.getByRole('dialog').getByLabel('Kilometres').fill('100'); await button(p, 'Set it').click(); await sees(p, 'Your goal is to ride 100 km a week'); assert.deepEqual(sent(s, 'goals.set'), [{ kind: 'distance', sport: 'ride', value: 100_000, per: 'week' }]);

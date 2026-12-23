@@ -32,9 +32,9 @@ test('each of Fitness’s screens has an address, by itself or beside its list',
   assert.deepEqual(look('/fitness/plan?as=month&from=2026-12-01').list.query, { as: 'month', from: '2026-12-01' });
 });
 test('recording and riding have the whole screen, and the rest of Astra is a place', () => {
-  for (const [at, screen] of [['/fitness/record?session=itm_1', 'record'], ['/astra/ride?course=x', 'astra'], ['/astra/garage', 'astra']] as const) { const w = look(at, '/library'); assert.deepEqual([w.list.screen, w.whole, w.pane, w.open], [screen, true, undefined, false], at); }
+  for (const [at, screen] of [['/fitness/record?session=itm_1', 'record'], ['/astra/ride?course=x', 'astra'], ['/astra/garage', 'astra'], ['/astra/phone', 'astra']] as const) { const w = look(at, '/library'); assert.deepEqual([w.list.screen, w.whole, w.pane, w.open], [screen, true, undefined, false], at); }
   assert.deepEqual(says('/item/a', '/fitness/record'), ['day', 'item', '/']); assert.deepEqual([look('/astra').list.screen, look('/astra').list.params, look('/astra').whole, look('/astra').wide], ['astra', {}, false, true]);
-  for (const is of ['events', 'times', 'phone', 'mac']) { const w = look(`/astra/${is}`); assert.deepEqual([w.list.screen, w.list.params, w.whole], ['astra', { is }, false]); } const e = look('/astra/event/ev_1', '/astra/events'); assert.deepEqual([e.pane?.params, e.under], [{ is: 'event', id: 'ev_1' }, '/astra/events']);
+  for (const is of ['events', 'times', 'mac']) { const w = look(`/astra/${is}`); assert.deepEqual([w.list.screen, w.list.params, w.whole], ['astra', { is }, false]); } const e = look('/astra/event/ev_1', '/astra/events'); assert.deepEqual([e.pane?.params, e.under], [{ is: 'event', id: 'ev_1' }, '/astra/events']);
   assert.equal(MOVED['/fitness/astra'], '/astra'); assert.equal(look('/astra/nothing').list.screen, 'not-found');
 });
 test('Fitness’s settings open beside the rest', () => assert.deepEqual([look('/settings/fitness', '/fitness').pane?.params, look('/settings/fitness', '/fitness').under], [{ section: 'fitness' }, '/settings']));
