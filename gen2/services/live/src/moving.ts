@@ -212,6 +212,8 @@ export async function moveOn(h: Hands, area: string): Promise<number | null> {
       if (h.signal.aborted || e instanceof Stopped) return h.signal.aborted ? null : h.d.now() + 5000;
       const fails = Number(h.recall(k) ?? 0) + 1; h.remember(k, String(fails)); w = trouble(h, r, e, fails);
     }
+    // (what stops one part of an area that goes all at once stops them all; what it said is the first's to say)
+    if (m.whole && w.state && !w.also) w.also = Object.fromEntries(m.parts.slice(1).map((p) => [p.id, { state: w.state }]));
     const wrote = await h.put(r, w); for (const [p, x] of Object.entries(w.also ?? {})) { const o = await rowIn(h.env, h.account, area, p); if (o) await h.put(o, x); }
     if (!wrote) continue; if (JSON.stringify([w.state ?? r.state, w.note === undefined ? r.note : w.note, w.here ?? r.here, w.there ?? r.there, w.held ?? r.held]) !== JSON.stringify([r.state, r.note, r.here, r.there, r.held])) h.news();
     // (unless it's been asked for again since)
