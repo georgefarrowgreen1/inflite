@@ -11,7 +11,7 @@ async function ready(when: string, chose: Partial<Reach> = {}) {
   const o = { chose: { name: 'Ada', email: null, owner: null, zone: 'Europe/London', quiet: null, off: [], ride: null, ...chose } as Reach, riding: null as string | null, down: new Set<string>() }, ask = <T>(name: string, v: () => T) => () => { if (o.down.has(name)) throw new Refused('source_down'); return v(); };
   const w = await world({ at: when, identity: { 'identity.reach': ask('identity', () => o.chose) }, core: { 'day.riding': ask('core', () => ({ until: o.riding })) } }), b = await browser(), heard: { at: string; note: Awaited<ReturnType<typeof b.read>> }[] = [];
   w.web.answer = async (_u, i) => { heard.push({ at: new Date(w.now()).toISOString().slice(0, 16), note: await b.read(i.body as Uint8Array<ArrayBuffer>) }); return new Response('', { status: 201 }); }; await w.t.ok(w.ada, 'push.on', { body: b.sub }); await w.pass(1000);
-  return { w, o, heard, say: (kind: NoticeKind, title: string, more: Partial<Note> = {}) => tell(w.env, w.deps, 'acc_ada', { title, url: '/', ...more }, { kind, urgent: more.urgent, until: more.until }), titles: () => heard.map((h) => h.note.title), missed: async () => (await w.t.ok(w.ada, 'push.list')).missed, waits: async () => (await w.env.DB.prepare('SELECT count(*) n FROM missed WHERE waits = 1').first<number>('n'))! };
+  return { w, o, heard, say: (kind: NoticeKind, title: string, more: Partial<Note> = {}) => tell(w.env, w.deps, 'acc_ada', { title, url: '/', ...more }, { kind, urgent: more.urgent, until: more.until }), titles: () => heard.map((h) => h.note.title), missed: async () => (await w.t.ok(w.ada, 'push.list')).missed, seen: async () => w.t.ok(w.ada, 'push.seen', { body: { ids: (await w.t.ok(w.ada, 'push.list')).missed.map((m) => m.id) } }), waits: async () => (await w.env.DB.prepare('SELECT count(*) n FROM missed WHERE waits = 1').first<number>('n'))! };
 }
 
 /* ---- the table ---- */
@@ -47,7 +47,7 @@ test('five held come as one, and each can be read', async () => {
   await x.w.pass(at('2026-12-22T06:59:00Z') - x.w.now()); assert.equal(x.heard.length, 0); await x.w.pass(2 * MIN);
   assert.deepEqual(x.heard, [{ at: '2026-12-22T07:00', note: { title: '5 notifications while it was quiet', body: '3 messages, 1 email, 1 about money', url: '/settings/notifications', tag: 'held' } }]);
   assert.deepEqual((await x.missed()).map((m) => [m.title, m.why]), [['chat 4', 'quiet'], ['money 3', 'quiet'], ['chat 2', 'quiet'], ['mail 1', 'quiet'], ['chat 0', 'quiet']]); assert.equal(await x.waits(), 0);
-  await x.w.t.ok(x.w.ada, 'push.seen'); assert.deepEqual(await x.missed(), []); await x.w.pass(2 * DAY); assert.equal(x.heard.length, 1, 'and it’s said once');
+  await x.seen(); assert.deepEqual(await x.missed(), []); await x.w.pass(2 * DAY); assert.equal(x.heard.length, 1, 'and it’s said once');
 });
 test('one held comes as it was', async () => {
   const x = await ready(NIGHT, { quiet: '22:00-07:00' }); await x.say('mail', 'Tom', { body: 'Saturday?', tag: 't1', url: '/people/t1' }); await x.w.pass(DAY / 2); assert.deepEqual(x.heard, [{ at: '2026-12-22T07:00', note: { title: 'Tom', body: 'Saturday?', tag: 't1', url: '/people/t1' } }]);

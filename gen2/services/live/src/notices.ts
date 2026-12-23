@@ -167,10 +167,10 @@ export const noticeViews = (d: Deps): Pick<Handlers<'live', Env>, 'push.list' | 
     const db = c.env.DB, now = d.now(), [on, off] = await db.batch<Record<string, never>>([db.prepare('SELECT hash, name, access, made, sent, failing FROM devices WHERE account = ?1 ORDER BY made, hash').bind(c.mine), db.prepare('SELECT hash, name, at FROM lost WHERE account = ?1 AND at > ?2 ORDER BY at, hash').bind(c.mine, now - 30 * DAY)]) as unknown as [{ results: { hash: string; name: string; access: string | null; made: number; sent: number | null; failing: number | null }[] }, { results: { hash: string; name: string; at: number }[] }];
     const devices: Listed['devices'] = on.results.map((r) => ({ id: r.hash, name: r.name, here: !!r.access && r.access === c.actor.access, made: iso(r.made), ...r.sent === null ? {} : { sent: iso(r.sent) }, state: r.failing === null ? 'ok' as const : 'failing' as const }));
     // (`made` of one that's lost is when it stopped)
-    const missed = (await kept(c.env, c.mine, 'waits = 0 AND at > ?2 ORDER BY at DESC, id DESC LIMIT ?3', now - WEEK, SHOWN)).map(({ at, held, note: { title, body, url } }) => ({ at: iso(at), title, ...body ? { body } : {}, url, why: held ?? 'lost' as const }));
+    const missed = (await kept(c.env, c.mine, 'waits = 0 AND at > ?2 ORDER BY at DESC, id DESC LIMIT ?3', now - WEEK, SHOWN)).map(({ id, at, held, note: { title, body, url } }) => ({ id: String(id), at: iso(at), title, ...body ? { body } : {}, url, why: held ?? 'lost' as const }));
     return { devices: [...devices, ...off.results.map((r) => ({ id: r.hash, name: r.name, here: false, made: iso(r.at), state: 'lost' as const }))], missed };
   },
   // (sent straight away, not by the queue: they're looking)
   'push.test': async (c) => ({ devices: (await notify(c.env, d, c.mine, { title: 'It works', body: 'Notifications from InFlite reach this device.', url: PAGE, tag: 'test', kind: 'account' }, d.now())).map(({ hash, name, went }: Went) => ({ id: hash, name, went })) }),
-  'push.seen': async (c) => { await c.env.DB.prepare('DELETE FROM missed WHERE account = ?1 AND waits = 0').bind(c.mine).run(); return { ok: true as const }; },
+  'push.seen': async (c) => { await c.env.DB.prepare('DELETE FROM missed WHERE account = ?1 AND waits = 0 AND id IN (SELECT CAST(value AS INTEGER) FROM json_each(?2))').bind(c.mine, JSON.stringify(c.body.ids)).run(); return { ok: true as const }; },
 });

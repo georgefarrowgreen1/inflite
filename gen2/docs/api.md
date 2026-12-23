@@ -1038,7 +1038,7 @@ Keep a draft. `mail.draft`
 
 ### DELETE /v2/mail/drafts/{id}
 
-Bin a draft. `mail.draft.remove`
+Delete a draft. `mail.draft.remove`
 
 - Who: signed in, not a guest
 - Sent in the address: `{ id: string }`
@@ -1196,7 +1196,7 @@ The key push subscriptions are made for. `push.key`
 The devices InFlite notifies, how each is doing, and what didn’t reach you. `push.list`
 
 - Who: signed in
-- Answer: `{ devices: ({ id: string, name: string, here: boolean, made: string, sent?: string, state: "ok" | "failing" | "lost" })[], missed: ({ at: string, title: string, body?: string, url: string, why: "lost" | "quiet" | "ride" })[] }`
+- Answer: `{ devices: ({ id: string, name: string, here: boolean, made: string, sent?: string, state: "ok" | "failing" | "lost" })[], missed: ({ id: string, at: string, title: string, body?: string, url: string, why: "lost" | "quiet" | "ride" })[] }`
 
 ### POST /v2/push/test
 
@@ -1210,6 +1210,7 @@ Send one to each of your devices, to see that it comes. `push.test`
 You’ve seen what you missed. `push.seen`
 
 - Who: signed in
+- Sent in the body: `{ ids: string[] }`
 - Answer: `{ ok: true }`
 
 ### GET /v2/push/older

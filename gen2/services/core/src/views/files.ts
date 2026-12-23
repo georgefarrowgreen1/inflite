@@ -151,6 +151,8 @@ export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' |
     const put = over && await given(c, u.replaces!, u, (r, was) => retitled(r.title, was.mime ?? '', u.mime, u.name), (t) => `Replaced “${clip(t, 80)}”`); if (put) { await forget(); return { item: put.item, journal: put.journal }; }
     // (what it was to replace has gone, or gone where they can't change it: it's a file of its own, and isn't lost)
     if (over && !await canEdit(db, c.actor, u.space)) { await drop(c.env, u); throw new Refused('not_allowed', 'You can’t add to that space any more, so the file wasn’t kept.'); }
+    // (and it's theirs now, not whoever's that was, so it's their own room it has to have. Refused, it's kept, and can land once there is some)
+    if (u.replaces) { await db.prepare('UPDATE uploads SET replaces = NULL, at = 0 WHERE id = ?1').bind(u.id).run(); await goOn(c.env, { ...u, replaces: null, at: 0 }, +c.now); }
     const folder = u.folder && await folderIn(c, u.folder, u.space).then(() => true, () => false) ? u.folder : null;
     const { item, journal, row } = await make(c, { type: 'document', id, title: u.name, space: u.space === c.actor.account ? 'me' : u.space, data: { kind: 'file', file: u.key, mime: u.mime, size: u.size, ...(folder ? { folder } : {}) } }, { file: true });
     await forget(); c.later(readInside(c.env, row)); return { item, journal };

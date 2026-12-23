@@ -1,6 +1,6 @@
 // How much room someone's files take, and how much they have. Everything kept counts, once, against someone who has it:
 // what's in the Bin and what files were before too, but never a copy, which is the same bytes. A file on its way up has
-// its room kept from the start, so that two can't both have the last of it.
+// its room kept from the start, so that two can't both have the last of it. (A copy of someone else's has to fit all the same: `borrow`)
 import { Refused } from '@inflite/contract';
 import { type Handlers } from '@inflite/server';
 import type { Env } from './env.ts';
@@ -28,11 +28,12 @@ interface Sums { kept: number; versions: number; bin: number }
 
 export interface Upload { id: string; account: string; space: string; folder: string | null; name: string; mime: string; size: number; key: string; upload: string; parts: number; at: number; replaces: string | null }
 const COLS = ['id', 'account', 'space', 'folder', 'name', 'mime', 'size', 'key', 'upload', 'parts', 'at', 'replaces'] as const;
+const said = (n: number) => sizeOf(n).replace(/\.0 (?=GB)/, ' ');
 /** Refuses what there isn't room for. `owner`: who it will count against. It's asked again as the upload is written down (`begin`). */
 export async function room(env: Env, owner: string, me: string, size: number, now: number): Promise<void> {
   const limit = roomIn(env), r = (await env.DB.prepare(`SELECT ${KEPT('?1')} AS kept, ${COMING('?1', '?2')} AS coming`).bind(owner, now).first<{ kept: number; coming: number }>())!; if (r.kept + r.coming + size <= limit) return;
   if (owner !== me) throw new Refused('too_big', 'There isn’t room for that where the file is kept. Add it as a new one instead.');
-  const said = (n: number) => sizeOf(n).replace(/\.0 (?=GB)/, ' '), left = limit - r.kept;
+  const left = limit - r.kept;
   if (size > limit) throw new Refused('too_big', `That’s ${said(size)}, and there’s ${said(limit)} in all for your files.`);
   if (size <= left) throw new Refused('too_big', `That’s ${said(size)}, and files on their way up now are taking the room. Wait for them to finish, or stop one and try again in ten minutes.`);
   // (what needn't be missed first, if it's enough by itself. What's removed waits in the Bin, so anything else takes emptying it too)
@@ -48,6 +49,15 @@ export async function goOn(env: Env, u: Upload, now: number): Promise<void> {
   if (u.at > now - QUIET / 2) return; const db = env.DB, owner = await db.prepare('SELECT owner FROM items WHERE id = ?1 AND deleted IS NULL').bind(u.replaces).first<string>('owner') ?? u.account;
   if (await db.prepare(`UPDATE uploads SET at = ?2 WHERE id = ?1 AND (at > ?2 - ${QUIET} OR ${fits('?3', 'size', '?2', '?4')}) RETURNING id`).bind(u.id, now, owner, roomIn(env)).first()) return;
   await room(env, owner, u.account, u.size, now); throw new Refused('busy');
+}
+
+/** Refuses copies of other people's files past what this person has room for. A copy costs nothing while the first is there,
+ *  but counts against whoever has it once that goes; so all they've borrowed must fit as though it were theirs already. */
+export async function borrow(env: Env, me: string, keys: string[], now: number): Promise<void> {
+  const db = env.DB, { others, more } = (await db.prepare(`WITH mine (item, key) AS (SELECT i.id, ${FILE} FROM items i WHERE i.owner = ?1 AND i.type = 'document'), had (key) AS (SELECT key FROM mine WHERE key IS NOT NULL UNION SELECT v.key FROM mine m JOIN versions v ON v.item = m.item)
+    SELECT coalesce(sum(s.size), 0) AS others, coalesce(sum(CASE WHEN s.key NOT IN (SELECT key FROM had) THEN s.size END), 0) AS more FROM stored s WHERE s.key IN (SELECT key FROM had UNION SELECT value FROM json_each(?2)) AND s.account <> ?1 AND s.gone IS NULL`).bind(me, JSON.stringify(keys)).first<{ others: number; more: number }>())!; if (!more) return;
+  const limit = roomIn(env), r = (await db.prepare(`SELECT ${KEPT('?1')} + ${COMING('?1', '?2')} AS used`).bind(me, now).first<{ used: number }>())!, left = limit - r.used - (others - more); if (more <= left) return;
+  throw new Refused('too_big', `There isn’t room for that copy. It’s ${said(more)}, which would count as yours if the first were removed, and you have ${left < 1 ? 'no room' : said(left)} left${others > more ? ', with the copies you have already' : ''}. Remove something large, then empty the Bin.`);
 }
 
 export const roomViews: Pick<Handlers<'core', Env>, 'files.room'> = {

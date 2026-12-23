@@ -15,7 +15,7 @@ async function ready(o: { devices?: string[]; reach?: Partial<Reach> } = {}) {
   w.web.answer = async (u, i) => { const on = new URL(u).pathname.split('/').pop()!, status = says[on] ?? 201; if (status === 0) throw new Error('nobody there'); if (status < 300) heard.push({ on, title: (await subs[on]!.read(i.body as Uint8Array<ArrayBuffer>)).title, at: w.now(), ttl: Number(new Headers(i.headers).get('ttl')) }); return new Response('', { status }); };
   const add = async (name: string, a: Actor = w.ada, access = name) => { subs[name] = await browser(`https://fcm.googleapis.com/fcm/send/${name}`); await w.t.ok({ ...a, access: `ses_${access}` }, 'push.on', { body: { ...subs[name]!.sub, device: name } }); };
   for (const n of o.devices ?? ['phone', 'laptop']) await add(n); await w.pass(1000);
-  return { w, how, letters, says, heard, add, subs, list: () => w.t.ok({ ...w.ada, access: 'ses_phone' }, 'push.list'), say: (title: string, kind: NoticeKind = 'reminder', tag?: string, until?: string) => tell(w.env, w.deps, 'acc_ada', { title, url: '/x', ...tag ? { tag } : {} }, { kind, ...until ? { until } : {} }) };
+  return { w, how, letters, says, heard, add, subs, list: () => w.t.ok({ ...w.ada, access: 'ses_phone' }, 'push.list'), seen: async () => w.t.ok(w.ada, 'push.seen', { body: { ids: (await w.t.ok(w.ada, 'push.list')).missed.map((m) => m.id) } }), say: (title: string, kind: NoticeKind = 'reminder', tag?: string, until?: string) => tell(w.env, w.deps, 'acc_ada', { title, url: '/x', ...tag ? { tag } : {} }, { kind, ...until ? { until } : {} }) };
 }
 
 /* ---- devices ---- */
@@ -32,10 +32,14 @@ test('a device that’s failing since a day goes on saying since when, however o
 });
 test('a reminder that reached nobody is kept and shown, until it’s cleared', async () => {
   const x = await ready(); Object.assign(x.says, { phone: 410, laptop: 0 }); await x.say('Tablets'); await hush(() => x.w.pass(1000)); assert.deepEqual((await x.list()).missed, [], 'one of them may still get it'); await hush(() => x.w.pass(3 * HOUR));
-  assert.deepEqual((await x.list()).missed.map(({ at: _, ...m }) => m), [{ title: 'Tablets', url: '/x', why: 'lost' }]); assert.doesNotMatch(JSON.stringify(await rows(x.w, 'SELECT * FROM missed')), /Tablets/); await x.w.t.ok(x.w.ada, 'push.seen'); assert.deepEqual((await x.list()).missed, []);
+  assert.deepEqual((await x.list()).missed.map(({ id: _, at: __, ...m }) => m), [{ title: 'Tablets', url: '/x', why: 'lost' }]); assert.doesNotMatch(JSON.stringify(await rows(x.w, 'SELECT * FROM missed')), /Tablets/); await x.seen(); assert.deepEqual((await x.list()).missed, []);
+});
+test('only what was shown is cleared: one that’s lost since is still to be seen', async () => {
+  const x = await ready({ devices: ['phone'] }); x.says.phone = 410; await x.say('Later, and lost'); await x.say('One'); await hush(() => x.w.pass(1000)); const [one, other] = (await x.list()).missed; assert.ok(one && other && one.id !== other.id);
+  await x.w.t.ok(x.w.tom, 'push.seen', { body: { ids: [one.id, other.id] } }); assert.equal((await x.list()).missed.length, 2, 'nor is anyone else’s'); await x.w.t.ok(x.w.ada, 'push.seen', { body: { ids: [one.id, 'x'] } }); assert.deepEqual((await x.list()).missed, [other]);
 });
 test('it’s kept once, whichever of them gives up last, and not at all if the last one takes it', async () => {
-  const x = await ready(); Object.assign(x.says, { phone: 0, laptop: 0 }); await x.say('One'); await hush(() => x.w.pass(3 * HOUR)); assert.equal((await x.list()).missed.length, 1); await x.w.t.ok(x.w.ada, 'push.seen');
+  const x = await ready(); Object.assign(x.says, { phone: 0, laptop: 0 }); await x.say('One'); await hush(() => x.w.pass(3 * HOUR)); assert.equal((await x.list()).missed.length, 1); await x.seen();
   // (both have been failing, so neither counts as one that may yet: but one does)
   await x.say('Two'); await hush(() => x.w.pass(1000)); delete x.says.laptop; await x.w.pass(3 * HOUR); assert.deepEqual([(await x.list()).missed, x.heard.map((h) => h.title)], [[], ['Two']]);
 });
