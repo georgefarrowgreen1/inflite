@@ -1,6 +1,6 @@
 // What several screens say, said once: which things are news, where a thing opens from its name alone, and an answer's words.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import type { Item } from '@inflite/contract'; import { NOT_LATELY, cameInto, foundThere, forThem, forgetInvite, joinSaid, keepInvite, keptInvite, olderSite, type There } from '../src/parts/coming-in.ts'; import { hrefOf, kindName, kindOf } from '../src/parts/kinds.ts'; import { worthSaying } from '../src/parts/said.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
+import type { Item } from '@inflite/contract'; import { NOT_LATELY, cameInto, foundThere, forThem, forgetInvite, joinSaid, keepInvite, keptInvite, olderSite, type There } from '../src/parts/coming-in.ts'; import { hrefOf, kindName, kindOf } from '../src/parts/kinds.ts'; import { worthSaying } from '../src/parts/said.ts'; import { askedHere, backParts, didSaid, earlierDays, latelySaid, movedSaid, newKeyUntil, openedBy, sixIn, toOpen } from '../src/parts/coming-back.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
 
 type Because = NonNullable<Item['because']>; const because = (by: Because['by'], title: string): Because => ({ by, title, at: '2026-12-21T09:00:00Z' }) as Because;
 test('a card says why only when it’s news', () => {
@@ -64,4 +64,40 @@ test('an invitation is kept until it’s used, even where a browser keeps nothin
     put({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) }); assert.equal(keptInvite(), null); keepInvite('an-invitation'); assert.equal(keptInvite(), 'an-invitation'); assert.equal(kept.size, 1); forgetInvite(); assert.equal(keptInvite(), null); assert.equal(kept.size, 0);
     const no = () => { throw new DOMException('', 'SecurityError'); }; put({ getItem: no, setItem: no, removeItem: no }); keepInvite('another-one'); assert.equal(keptInvite(), 'another-one'); forgetInvite(); assert.equal(keptInvite(), null);
   } finally { if (real) Object.defineProperty(globalThis, 'sessionStorage', real); else delete (globalThis as { sessionStorage?: unknown }).sessionStorage; }
+});
+/* ---- coming back, and what can get in ---- */
+const LONDON = 'Europe/London', SPRING = Date.parse('2027-03-22T09:00:00Z');
+test('a link that lets someone back in is taken whole or not at all', () => {
+  assert.deepEqual(backParts('#bk_4f7q.s3cret-Code_x'), { id: 'bk_4f7q', code: 's3cret-Code_x' }); assert.deepEqual(backParts(' https://in.example/welcome/back#bk_4f7q.s3cretCode '), { id: 'bk_4f7q', code: 's3cretCode' });
+  for (const no of ['', '#', '#bk_4f7q', '#bk_4f7q.', '#.s3cretCode', '#bk_4f7q.s3cret Code', '#bk_4f7q.a.b', '#bk 4.s3cretCode', '#notify=1']) assert.equal(backParts(no), null, no);
+});
+test('a code is six digits, however it was copied', () => {
+  for (const s of ['123456', ' 123 456 ', '123-456', 'Your InFlite code is 123456', '１２３４５６']) assert.equal(sixIn(s), '123456', s);
+  for (const no of ['', '12345', '1234567', 'abcdef', '12 34']) assert.equal(sixIn(no), null, no);
+});
+test('what a tool has done is said as it was, and never more than is known', () => {
+  const w = (o: object) => ({ created: '2027-03-01T09:00:00Z', here: false, ...o }), said = (o: object) => didSaid(w(o), SPRING, LONDON), day = { say: 'Read your day', n: 12 }, found = { say: 'Searched', n: 3 };
+  assert.equal(said({ used: '2027-03-22T07:00:00Z', lately: [day] }), 'Read your day at 07:00'); assert.equal(said({ used: '2027-03-22T08:59:50Z', lately: [day] }), 'Read your day just now');
+  assert.equal(said({ used: '2027-03-22T07:00:00Z', lately: [day, found] }), 'Read your day and searched, last at 07:00', 'which of the two was last isn’t known'); assert.equal(said({ used: '2027-03-22T08:59:50Z', lately: [day, found, { say: 'Proposed a plan', n: 1 }] }), 'Read your day, searched and more, just now');
+  assert.equal(said({ used: '2027-03-22T07:00:00Z' }), 'Used at 07:00'); assert.equal(said({}), 'Not used yet'); assert.equal(said({ used: '2027-03-03T07:00:00Z', lately: [day, found] }), 'Read your day and searched, last on 3 March'); assert.equal(said({ used: '2027-03-22T08:55:00Z', lately: [found] }), 'Searched 5 min ago');
+  assert.equal(latelySaid([day, found]), 'Read your day 12 times, searched 3 times'); assert.equal(latelySaid([{ say: 'Proposed a plan', n: 1 }, { say: 'Searched', n: 2 }]), 'Proposed a plan once, searched twice'); assert.equal(latelySaid(undefined), ''); assert.equal(latelySaid([]), '');
+});
+test('a tool that was let in at the earlier address is told where to go, and any other isn’t', () => {
+  assert.equal(movedSaid({ kind: 'app', site: 'https://2.inflite.ai' }, 'inflite.ai'), 'Connected at InFlite’s earlier address. It still works. Connect it again at inflite.ai/mcp when you can.');
+  assert.ok(movedSaid({ kind: 'app' }, 'inflite.ai'), 'one from before InFlite noted it was let in there too');
+  for (const [w, host] of [[{ kind: 'app', site: 'https://inflite.ai' }, 'inflite.ai'], [{ kind: 'app', site: 'https://inflite.ai/mcp' }, 'inflite.ai'], [{ kind: 'app', site: 'https://inflite.ai' }, '2.inflite.ai'], [{ kind: 'app' }, '2.inflite.ai'], [{ kind: 'app' }, 'in.example'], [{ kind: 'token' }, 'inflite.ai'], [{ kind: 'device' }, 'inflite.ai']] as const) assert.equal(movedSaid(w, host), null, `${JSON.stringify(w)} at ${host}`);
+});
+test('an earlier key is only offered while something of theirs could open it, whichever of them that is', () => {
+  const w = (kind: string, left?: true) => ({ id: 'w', kind, for: 'x', alg: 'a', box: 'b', epoch: 1, ...(left ? { left } : {}) }), e = (epoch: number, ...wraps: object[]) => ({ epoch, until: '2027-04-21T09:00:00Z', keys: { box: 'b', sign: 's' }, wraps, sealed: [] }), of = (earlier: object | null, ...others: object[]) => ({ earlier, ...(others.length ? { others } : {}) }) as unknown as NonNullable<Parameters<typeof toOpen>[0]>;
+  assert.equal(toOpen(of(e(1, w('passkey', true), w('recovery'))))?.epoch, 1); assert.equal(toOpen(of(e(1, w('passkey', true), w('recovery', true)))), undefined); assert.equal(toOpen(of(e(1, w('trusted')))), undefined); assert.equal(toOpen(of(null)), undefined); assert.equal(toOpen(undefined), undefined);
+  const two = of(e(2, w('passkey', true)), e(1, w('recovery'))); assert.equal(toOpen(two)?.epoch, 1, 'one nobody can use doesn’t hide it'); assert.equal(openedBy(two, 'recovery'), true); assert.equal(openedBy(two, 'passkey'), false);
+});
+test('a new key somebody else asked for is never taken for this device’s own', () => {
+  const h = (how: 'key' | 'owner', from: string) => ({ id: from, how, by: 'A phone', asked: from, from }) as unknown as NonNullable<Parameters<typeof askedHere>[1]>[number], held = [h('key', '2027-04-21T09:00:00Z'), h('owner', '2027-04-23T09:00:00Z'), h('key', '2027-04-22T09:00:00Z')];
+  assert.equal(askedHere({ made: true }, held), undefined); assert.equal(askedHere(null, held), undefined); assert.equal(askedHere({ made: true, asked: true }, held)?.from, '2027-04-22T09:00:00Z'); assert.equal(askedHere({ asked: true }, [held[1]!]), undefined); assert.equal(askedHere({ asked: true }, undefined), undefined);
+});
+test('an earlier key’s days are counted from the one it runs out on', () => {
+  assert.deepEqual(earlierDays('2027-04-21T09:00:00Z', SPRING, LONDON), { until: '21 April', began: '22 March' }); assert.equal(newKeyUntil(SPRING, LONDON), '21 April');
+  // (the clocks go forward between the two: just after midnight on one, and not yet midnight on the other)
+  assert.deepEqual(earlierDays('2027-04-20T23:30:00Z', SPRING, LONDON), { until: '21 April', began: '21 March' });
 });

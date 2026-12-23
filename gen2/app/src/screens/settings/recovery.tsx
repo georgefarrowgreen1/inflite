@@ -2,10 +2,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Button, Card, Label, Loud, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
 import { me, refresh, useRoute } from '../../data.ts';
+import { useCame } from '../../parts/came-back.ts';
+import { askedHere } from '../../parts/coming-back.ts';
+import { EarlierKey } from '../../parts/earlier-key.tsx';
 import { Ender } from '../../parts/ender.tsx';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { kindOfWay, usedSaid, type Way } from '../../parts/getting-in.ts';
-import { HelpAsked, LettingIn } from '../../parts/help-asked.tsx';
+import { HelpAsked, LettingIn, fromSaid } from '../../parts/help-asked.tsx';
 import { OldMessages, useUnlock } from '../../parts/locked.tsx';
 import { useNow } from '../../parts/now.ts';
 import { LiveOnly } from '../../parts/not-kept.tsx';
@@ -16,11 +19,13 @@ import * as session from '../../session.ts';
 const MOST = 5, again = () => refresh((n) => n === 'access.list' || n === 'me.get' || n === 'recover.asks');
 type Open = 'recovery' | 'trusted' | 'chats' | null;
 export function Recovery() {
-  const all = useRoute('access.list', {}), { now, zone } = useNow(), [open, set] = useState<Open>(null), [ending, end] = useState<Way | null>(null), doing = useDoing(), key = session.keyState.value, who = me.value, which = useWhich(), lock = useUnlock(async (chat) => { await again(); if (chat === 'locked') set('chats'); else say('Your notes and messages are open here'); });
+  const all = useRoute('access.list', {}), { now, zone } = useNow(), [open, set] = useState<Open>(null), [ending, end] = useState<Way | null>(null), doing = useDoing(), key = session.keyState.value, who = me.value, which = useWhich(), came = useCame(), lock = useUnlock(async (chat) => { await again(); if (chat === 'locked') set('chats'); else say('Your notes and messages are open here'); });
   useEffect(() => { void session.lookForKey().catch(() => {}); }, []);
   const add = (replaces?: string) => void doing.run(async () => { const { opens } = await session.addPasskey(replaces); await again(); say(replaces ? 'Your passkey is replaced' : opens ? 'Your passkey is added' : 'Your passkey is added. It can sign you in, but it can’t open sealed notes by itself.'); }, replaces ?? 'add');
   const shut = () => set(null), rows = (ways: Way[]) => <Rows>{ways.map((w) => <Row key={w.id} wrap title={w.name} detail={`${which(w)}${w.detail && w.detail !== 'Passkey' ? `${w.detail}. ` : ''}${usedSaid(w, now, zone)}`} end={<>{kindOfWay(w) === 'old-passkey' && <Button disabled={!!doing.busy} label={`Replace ${w.name}`} onClick={() => add(w.id)}>Replace</Button>}<Button label={`Remove: ${w.name}`} onClick={() => end(w)}>Remove</Button></>} />)}</Rows>;
-  return <Stack>{key === 'locked' && <Card title="Your sealed notes and messages are locked here" actions={<Button kind="go" disabled={lock.busy} onClick={lock.open}>{lock.busy ? 'Opening' : 'Open them'}</Button>}>This device hasn’t opened your account key yet.</Card>}
+  // (someone who came back in with nothing that opens it can start with a new one, and may have to wait a day for that)
+  const wait = askedHere(came, all.data?.held), soon = !!wait && Date.parse(wait.from) > now;
+  return <Stack><EarlierKey />{key === 'locked' && <Card title="Your sealed notes and messages are locked here" actions={<><Button kind={who?.has.earlier ? undefined : 'go'} disabled={lock.busy} onClick={lock.open}>{lock.busy ? 'Opening' : 'Open them'}</Button>{came && !soon && <Button href="/welcome/back">{wait ? 'Start with a new key' : 'I can’t open them'}</Button>}</>}>{soon ? `You’ve asked to start with a new key. You can ${fromSaid(wait.from, zone, now)}, unless you find something that opens the one you had.` : wait ? 'You asked to start with a new key, and now you can.' : 'This device hasn’t opened your account key yet.'}</Card>}
     {key === 'none' && <Card title="Your account key isn’t made yet" actions={<Button kind="go" disabled={lock.busy} onClick={lock.open}>{lock.busy ? 'Making it' : 'Make my key'}</Button>}>It locks your notes and messages, so that only your devices can read them. You need it before you can choose a way back in.</Card>}
     <Trouble of={doing.error} />{lock.trouble}{lock.sheet}<NeedsConnection>Changing these needs a connection.</NeedsConnection><HelpAsked />
     <LiveOnly of={all} what="Your keys">{({ access, held }) => { const of = (...k: string[]) => access.filter((w) => k.includes(kindOfWay(w))), recovery = of('recovery'), trusted = of('trusted'); return <><LettingIn of={held} />

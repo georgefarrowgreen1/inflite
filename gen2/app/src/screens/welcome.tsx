@@ -2,8 +2,11 @@
 // was going is kept until they're in. There are no receipts here (they belong to the frame): what goes wrong is said in place.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Field, Loud, Option, Options, QrCode, Row, Rows, Sheet, Stack, Text, Waiting, say } from '@inflite/ui';
-import { CallFailed, call, failed, me, online, refresh, state, useRoute } from '../data.ts';
+import { CallFailed, call, failed, load, me, online, refresh, signedIn, state, useRoute } from '../data.ts';
 import { go, type ScreenProps } from '../router.ts';
+import { early, found } from '../left/names.ts';
+import { setCame } from '../parts/came-back.ts';
+import type { Coming, ComingBack } from '../parts/come-back.tsx';
 import { keptInvite, olderSite, openThere, useBack } from '../parts/coming-in.ts';
 import { Connect } from '../parts/connect.tsx';
 import { Trouble, useDoing } from '../parts/doing.tsx';
@@ -15,22 +18,25 @@ import { useNow } from '../parts/now.ts';
 import { fromSaid } from '../parts/help-asked.tsx';
 import { PlacePick } from '../parts/pick.tsx';
 import { Page } from '../parts/page.tsx';
+import type { RebuiltPage } from '../parts/rebuilt.tsx';
 import { AnotherDevice, ChooseTrusted, MakeRecovery, WriteDown } from '../parts/ways-back.tsx';
 import { Morning, ThisDevice, changeYou, useNotifying } from '../parts/you.tsx';
 import * as session from '../session.ts';
 
 type Step = 'signin' | 'phone' | 'recover' | 'recovery-key' | 'ask' | 'in-again' | 'invite' | 'undo' | 'write' | 'passkey' | 'keys' | 'chats' | 'locked' | 'back' | 'back-device' | 'back-key' | 'back-trust' | 'day';
+/** Someone who has just come back in: with a code or a link, stopping one, their first passkey, and when nothing opens their key. */
+type Back = 'come-back' | 'email' | 'stop' | 'come-passkey' | 'no-key';
 type Entered = Awaited<ReturnType<typeof session.signIn>>;
-interface Way { to(step: Step): void; /** in, and on to wherever they were going */ leave(): void; /** what the last button opens */ next: string; entered(r: Entered): void }
+interface Way { to(step: Step | Back): void; /** in, and on to wherever they were going */ leave(): void; /** what the last button opens */ next: string; entered(r: Entered): void }
 
 export default function Join({ params }: ScreenProps) {
-  const who = me.value, [step, set] = useState<Step | null>(null), [code, write] = useState(''), wanted = useRef('/'), mine = useRef(false), first = useRef(true);
+  const who = me.value, [step, set] = useState<Step | Back | null>(null), [code, write] = useState(''), wanted = useRef('/'), mine = useRef(false), first = useRef(true);
   // (one of these pages may lead to another address before they're in: that's then where they were going)
   if (!params.step && location.pathname !== '/welcome') wanted.current = location.pathname + location.search + location.hash;
   /** Moves the address without starting again. */
   const move = (to: string) => { if (location.pathname === to) return; mine.current = true; go(to, { replace: true }); };
   useEffect(() => { if (first.current) { first.current = false; return; } if (mine.current) mine.current = false; else set(null); }, [params.step]);
-  const at: Step = step ?? (params.step === 'join' ? 'invite' : params.step === 'undo' ? 'undo' : params.step === 'recover' ? 'recover' : who ? 'day' : 'signin');
+  const at: Step | Back = step ?? (params.step === 'come-back' || params.step === 'stop' ? params.step : params.step === 'join' ? 'invite' : params.step === 'undo' ? 'undo' : params.step === 'recover' ? 'recover' : who ? 'day' : 'signin');
   // (an invitation that hasn't been used yet comes before their day, and what one of them led to before anything)
   const landing = useRef<Landing | null>(null), invited = wanted.current === '/' && params.step !== 'join' && !!keptInvite();
   const leave = () => { const to = landing.current; landing.current = null; go(to?.to ?? (invited ? '/join' : wanted.current), { replace: true }); if (to) say(to.said); };
@@ -38,7 +44,10 @@ export default function Join({ params }: ScreenProps) {
   /** Before anything that signs them in: away from an address that would show itself the moment they are. */
   const here = () => move('/signin');
   if (state.value === 'opening') return <Page title="InFlite"><Waiting lines={2} /></Page>;
+  const back = (by: Coming['by']) => <ComeBack by={by} to={set} onStart={() => move('/welcome/back')} onLeave={leave} />;
   switch (at) {
+    case 'come-back': return back('back'); case 'email': return back('email'); case 'stop': return back('stop'); case 'no-key': return back('key');
+    case 'come-passkey': return <NewAddress back way={way} onCode={(c) => { write(c); set('write'); }} />;
     case 'invite': return <Invited joined={(recovery) => { move('/welcome'); if (recovery) { write(recovery); set('write'); } else set('back'); }} landed={(to) => { landing.current = to; leave(); }} carried={(r, to) => { landing.current = to; here(); if (r.me.has.passkeys) way.entered(r); else set('passkey'); }} />;
     case 'undo': return <PutBack />;
     case 'write': return <Page title="Write this down" lead="This device’s passkey can sign you in, but it can’t open your sealed notes and messages anywhere else. This key can, so you need it before you go on."><WriteDown code={code} onDone={() => { write(''); set('back'); }} /></Page>;
@@ -60,19 +69,34 @@ export default function Join({ params }: ScreenProps) {
   }
 }
 
+/** Few people ever need these, so they're in a file of their own. */
+function ComeBack(p: Coming) {
+  const [Of, got] = useState<ComingBack | null>(null), [bad, fail] = useState<CallFailed | null>(null), [tries, again] = useState(0);
+  useEffect(() => { fail(null); void load.quietly(() => import('../parts/come-back.tsx')).then((m) => got(() => m.default), (e) => fail(failed(e))); }, [tries]);
+  return Of ? <Of {...p} /> : bad ? <Page title="This page couldn’t be opened" lead={bad.message} actions={<Button kind="go" wide onClick={() => again(tries + 1)}>Try again</Button>} /> : <Page title="InFlite"><Waiting lines={2} /></Page>;
+}
+
 /* ---- signing in ---- */
 function SignIn({ way, onStart, wanted, invited, signedIn }: { way: Way; onStart: () => void; wanted: string; invited: boolean; signedIn: boolean }) {
-  const doing = useDoing(), can = session.canPasskey(), older = doing.error?.code === 'signed_out', site = olderSite(location.host, inApp()), [went, set] = useState(false);
+  const doing = useDoing(), can = session.canPasskey(), older = doing.error?.code === 'signed_out', site = olderSite(location.host, inApp()), [went, set] = useState(false), [there, look] = useState<{ name: string | null; /** the older InFlite isn't asked any more */ shut?: boolean } | null>(null), [Rebuilt, got] = useState<RebuiltPage | null>(null);
   // (someone who's in already, or has just come in from another tab)
   useEffect(() => { if (signedIn && !doing.busy) way.leave(); }, [signedIn, doing.busy]);
+  useEffect(() => {
+    let on = true; void call('signin.gen1.look').then((l) => { if (on) look(l); }, () => {});
+    // (what the older InFlite left here is looked for now rather than later, so that these words don't change once they're being read)
+    if (!early()) void (async () => { await (await load.quietly(() => import('../left/find.ts'))).begin(); if (!found.peek()) return; const m = await load.quietly(() => import('../parts/rebuilt.tsx')); if (on) got(() => m.default); })().catch(() => {});
+    return () => { on = false; };
+  }, []);
   const enter = () => { onStart(); void doing.run(async () => { way.entered(await session.signIn()); }); };
   const carryOn = () => { onStart(); void doing.run(async () => { const r = await session.carryOn(); if (!r.me.has.passkeys) way.to('passkey'); else way.entered(r); }, 'older'); };
   // (they've been to sign in there and come back. If nobody has, nothing's said)
   useBack(() => { if (went && !doing.busy && !signedIn) void call('signin.gen1.look').then((l) => { if (l.name && !me.peek()) carryOn(); }, () => {}); });
+  const passkey = (words: string) => can && <Button kind="go" wide disabled={!!doing.busy} onClick={enter}>{doing.busy === 'yes' ? 'Signing in' : words}</Button>, phone = <Button kind={can ? undefined : 'go'} wide disabled={!!doing.busy} onClick={() => way.to('phone')}>Use another device</Button>, carry = !there?.shut && <Button wide disabled={!!doing.busy} onClick={carryOn}>{doing.busy === 'older' ? 'Looking for your account' : 'Carry on from the older InFlite'}</Button>, stuck = <Button kind="plain" wide href="/recover">I can’t get in</Button>;
+  const wrong = <>{!can && <Banner>This browser can’t use passkeys. Use a device that’s signed in, or open InFlite in Safari, Chrome, Edge or Firefox.</Banner>}
+    <Trouble of={doing.error} />{(older || went) && site && !there?.shut && <Stack gap={3}><Text>Sign in to the older InFlite once, then come back, and you’ll carry on here.</Text><Button wide disabled={!!doing.busy} onClick={() => { openThere(site); set(true); }}>Sign in to the older InFlite</Button></Stack>}{!online.value && <Text tone="mut" live>Signing in needs a connection.</Text>}</>;
+  if (Rebuilt && found.value) return <Rebuilt actions={<>{can ? passkey('Continue with a passkey') : phone}{there?.name && carry}{stuck}</>}>{wrong}</Rebuilt>;
   return <Page orb title="Sign in to InFlite" lead={wanted.startsWith('/qr/') ? 'Sign in here first. Then you can let the other device in.' : wanted.startsWith('/apps/') ? 'Sign in first. Then you can choose what the app may do.' : invited ? 'Sign in first. Then you can use your invitation.' : 'Your face, your fingerprint or your device’s PIN signs you in.'}
-    actions={<>{can && <Button kind="go" wide disabled={!!doing.busy} onClick={enter}>{doing.busy === 'yes' ? 'Signing in' : 'Sign in with a passkey'}</Button>}<Button kind={can ? undefined : 'go'} wide disabled={!!doing.busy} onClick={() => way.to('phone')}>Use another device</Button><Button wide disabled={!!doing.busy} onClick={carryOn}>{doing.busy === 'older' ? 'Looking for your account' : 'Carry on from the older InFlite'}</Button><Button kind="plain" wide href="/recover">I can’t get in</Button><Button kind="plain" wide href="/join">{invited ? 'Back to your invitation' : 'I have an invitation'}</Button></>}>
-    {!can && <Banner>This browser can’t use passkeys. Use a device that’s signed in, or open InFlite in Safari, Chrome, Edge or Firefox.</Banner>}
-    <Trouble of={doing.error} />{(older || went) && site && <Stack gap={3}><Text>Sign in to the older InFlite once, then come back, and you’ll carry on here.</Text><Button wide disabled={!!doing.busy} onClick={() => { openThere(site); set(true); }}>Sign in to the older InFlite</Button></Stack>}{!online.value && <Text tone="mut" live>Signing in needs a connection.</Text>}</Page>;
+    actions={<>{passkey('Sign in with a passkey')}{phone}{carry}{stuck}<Button kind="plain" wide href="/join">{invited ? 'Back to your invitation' : 'I have an invitation'}</Button></>}>{wrong}</Page>;
 }
 /** A code for a device that's signed in, and the number that shows both people mean the same one. */
 function WithDevice({ way, onStart }: { way: Way; onStart: () => void }) {
@@ -90,13 +114,13 @@ function WithDevice({ way, onStart }: { way: Way; onStart: () => void }) {
 function GetBackIn({ way }: { way: Way }) {
   // (someone who's asked already, and has come back to see)
   useEffect(() => { let on = true; void session.stillAsking().then((yes) => { if (yes && on) way.to('ask'); }, () => {}); return () => { on = false; }; }, []);
-  return <Page title="Get back in" lead="Use whichever of these you have. Each one brings back everything, including old messages." actions={<Button wide href="/signin">Back</Button>}>
-  <Options><Option title="A recovery key" detail="The line of letters and numbers you wrote down" onOpen={() => way.to('recovery-key')} /><Option title="Someone you trust" detail="Read them two words, and they let you in" onOpen={() => way.to('ask')} /><Option title="Another device" detail="One that’s still signed in" onOpen={() => way.to('phone')} /></Options>
-  <Text size={2}>If you have none of these, InFlite can’t open your account for you: nobody but you holds its key. Whoever invited you can send a new invitation.</Text></Page>;
+  return <Page title="Get back in" lead="Use whichever of these you have. The first three bring back everything, including old messages." actions={<Button wide href="/signin">Back</Button>}>
+  <Options><Option title="A recovery key" detail="The line of letters and numbers you wrote down" onOpen={() => way.to('recovery-key')} /><Option title="Someone you trust" detail="Read them two words, and they let you in" onOpen={() => way.to('ask')} /><Option title="Another device" detail="One that’s still signed in" onOpen={() => way.to('phone')} /><Option title="An email to the address I used" detail="A code, if you have neither a passkey nor a recovery key" onOpen={() => way.to('email')} /></Options>
+  <Text size={2}>If none of these works, <a href="/contact">get in touch</a>. Whoever runs InFlite can make you a way back in, though what’s sealed stays locked: nobody but you holds its key.</Text></Page>;
 }
 function WithRecoveryKey({ way, onStart }: { way: Way; onStart: () => void }) {
   const [code, set] = useState(''), doing = useDoing(), bad = doing.error, ours = !!bad && bad.field !== 'passkey' && bad.code !== 'offline';
-  const enter = () => { if (!code.trim()) return; onStart(); void doing.run(async () => { await session.recoverWith(code); way.to('in-again'); }); };
+  const enter = () => { if (!code.trim()) return; onStart(); void doing.run(async () => { const r = await session.recoverWith(code); way.to(r.key === 'locked' ? 'no-key' : 'in-again'); }); };
   return <Page title="Your recovery key" lead="It’s seven groups of letters and numbers. You’ll make a new passkey for this device next." actions={<><Button kind="go" wide disabled={!code.trim() || !!doing.busy} onClick={enter}>{doing.busy ? 'Getting you back in' : 'Get back in'}</Button><Button wide disabled={!!doing.busy} onClick={() => way.to('recover')}>Back</Button></>}>
     <Field label="Recovery key" value={code} onInput={set} autoFocus autoComplete="off" rows={2} error={ours ? bad.message : undefined} />{!ours && <Trouble of={bad} />}</Page>;
 }
@@ -121,10 +145,12 @@ function WithHelp({ way, onStart }: { way: Way; onStart: () => void }) {
 
 /* ---- from the first generation ---- */
 /** Passkeys belong to an address, and theirs were made at the old one. */
-function NewAddress({ way, onCode }: { way: Way; onCode: (code: string) => void }) {
-  const { data } = useRoute('access.list', {}, { keep: false }), old = data?.access.filter((a) => kindOfWay(a) === 'old-passkey').sort((a, b) => (a.used ?? a.created) < (b.used ?? b.created) ? 1 : -1)[0], [made, set] = useState(false), doing = useDoing();
-  const make = () => void doing.run(async () => { if (!made) { await session.addPasskey(old?.id); set(true); } await setUp(way, onCode); });
-  return <Page title={`Welcome, ${me.value?.name ?? 'you'}`} lead={old ? 'Your passkey was made for InFlite’s old address, so it can’t sign you in here. One tap makes one that can, in its place.' : 'Your face, your fingerprint or your device’s PIN will sign you in from now on. There’s no password here.'} actions={<><Button kind="go" wide disabled={!!doing.busy || (!data && !doing.error)} onClick={make}>{doing.busy ? 'Making it' : made ? 'Try again' : old ? 'Replace my passkey' : 'Make a passkey'}</Button><Button wide disabled={!!doing.busy} onClick={way.leave}>Not now</Button></>}><Trouble of={doing.error} /></Page>;
+function NewAddress({ way, back, onCode }: { way: Way; /** let back in with a code or a link: this passkey is all they'll have, so it can't be left for later */ back?: boolean; onCode: (code: string) => void }) {
+  const { data } = useRoute('access.list', back ? null : {}, { keep: false }), old = data?.access.filter((a) => kindOfWay(a) === 'old-passkey').sort((a, b) => (a.used ?? a.created) < (b.used ?? b.created) ? 1 : -1)[0], [made, set] = useState(false), doing = useDoing();
+  const make = () => void doing.run(async () => { if (!made) { await session.addPasskey(back ? undefined : old?.id); set(true); if (back) { await setCame(true); await call('me.get').then(signedIn).catch(() => {}); } } if (back && me.peek()?.epoch && await session.lookForKey() === 'locked') way.to('no-key'); else await setUp(way, onCode); });
+  // (a link may be for someone whose passkey is on this device after all. A browser won't make another beside it, and that one does all a new one would)
+  const has = back && !made && !!me.value?.has.passkeys, use = () => void doing.run(async () => { const r = await session.signIn(); await setCame(null); way.entered(r); }, 'use');
+  return <Page title={back ? `Welcome back, ${me.value?.name ?? 'you'}` : `Welcome, ${me.value?.name ?? 'you'}`} lead={back ? 'You’re in. Make a passkey for this device first: from now on your face, your fingerprint or your device’s PIN signs you in.' : old ? 'Your passkey was made for InFlite’s old address, so it can’t sign you in here. One tap makes one that can, in its place.' : 'Your face, your fingerprint or your device’s PIN will sign you in from now on. There’s no password here.'} actions={<><Button kind="go" wide disabled={!!doing.busy || (!back && !data && !doing.error)} onClick={make}>{doing.busy && doing.busy !== 'use' ? 'Making it' : made ? 'Try again' : old ? 'Replace my passkey' : 'Make a passkey'}</Button>{has && <Button wide disabled={!!doing.busy} onClick={use}>{doing.busy === 'use' ? 'Signing in' : 'Use one I already have'}</Button>}{!back && <Button wide disabled={!!doing.busy} onClick={way.leave}>Not now</Button>}</>}><Trouble of={doing.error} /></Page>;
 }
 async function setUp(way: Way, onCode: (code: string) => void) { const r = await session.setUpKey(); if (r.recovery) onCode(r.recovery); else way.to(r.chat === 'locked' ? 'chats' : 'back'); }
 function SetUpKeys({ way, onCode }: { way: Way; onCode: (code: string) => void }) {

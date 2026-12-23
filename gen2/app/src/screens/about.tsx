@@ -8,8 +8,8 @@ import { whenName } from '../parts/words.ts';
 import type { ScreenProps } from '../router.ts';
 declare const INFLITE_VERSION: string; // (put in by tools/build.mjs)
 const PAGES = [['about', 'About'], ['privacy', 'Privacy'], ['terms', 'Terms'], ['status', 'Status']] as const;
-/** The ways to the other three, at the foot of each. */
-const Others = ({ but }: { but: string }) => <Text size={2} as="span"><Links items={PAGES.filter(([id]) => id !== but).map(([id, label]) => ({ label, href: `/${id}` }))} /></Text>;
+/** The ways to the others, at the foot of each. */
+const Others = ({ but }: { but: string }) => <Text size={2} as="span"><Links items={[...PAGES.filter(([id]) => id !== but), ['contact', 'Get in touch'] as const].map(([id, label]) => ({ label, href: `/${id}` }))} /></Text>;
 const Home = () => <Line><Button href="/">{state.value === 'in' ? 'Go to your day' : 'Open InFlite'}</Button></Line>;
 
 /* ---- whether it's working ---- */
@@ -35,9 +35,10 @@ const pages = {
     <Text size={2} tone="mut">{`InFlite ${INFLITE_VERSION}`}</Text></Welcome>,
   privacy: () => <Welcome title="Privacy" lead="Everything here is one of three things, and says which." actions={<Home />}><Stack>
     <Card title="Sealed">Only your devices can read it: your chats, what Ask remembers, and your sealed notes. InFlite keeps it locked and hasn’t got the key.</Card>
-    <Card title="Private">InFlite reads it to do its job, and shows it to nobody else: your calendar, your mail, your rides.</Card>
+    <Card title="Private">InFlite reads it to do its job, and shows it to no one else who uses InFlite: your calendar, your mail, your rides.</Card>
     <Card title="Shared">People in that space can read it.</Card>
     <Prose><h2>What leaves InFlite</h2><p>The weather needs to know which place to look up, and maps need to know which part of the map to draw, so the services they come from are told that and not who asked. A service you connect yourself is told what you agree to when you connect it, and stops being told when you disconnect it.</p>
+      <h2>What whoever runs InFlite can see</h2><p>The person who runs InFlite can see your name, your email address, when you joined and were last here, how many devices and apps you use it with, how much room you use and how many ways back in you have. People and access never shows them what you’ve put in. Your chats, sealed notes and what Ask remembers can’t be read by anyone but you. The rest is kept private, but not locked against whoever runs InFlite.</p><p>If you report a problem or <a href="/contact">get in touch</a>, they see what you wrote and who it’s from. What’s sent from that page is kept for up to a year.</p>
       <h2>What it doesn’t do</h2><p>There are no adverts and nothing follows you around. Nothing is sold.</p>
       <h2>What you can do</h2><p>In Settings you can take a copy of everything InFlite holds about you, see and end anything that can get in, and delete your account.</p>
       <h2>If you delete your account</h2><p>It’s deleted fourteen days after you ask, and until then you can keep it. Then everything in it goes, and can’t be brought back. What’s been added to spaces you share stays for the people in them, without your name on what you did there. Mail you’ve sent is still with whoever it went to.</p>
