@@ -176,6 +176,8 @@ run('on a phone Enter makes a line, unless they’ve said that it sends, and a m
 });
 run('what’s said in passing keeps clear of the box, however much there is over it', async (w, on) => {
   const { m, t } = await two(w, on); await t.write('Bring the lamp'); await m.msg('lamp').waitFor(); await m.box.evaluate(async (e) => { const d = new DataTransfer(); d.items.add(await thread.photo(300, 200, '#cfe6a8', '#5c7a35')); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }); await m.bar.getByRole('listitem').waitFor();
+  // (the box takes the cursor back once it's got it)
+  await until(() => m.box.evaluate((e) => e === document.activeElement), 'the box to have the cursor');
   const over = () => m.evaluate(() => { const a = document.querySelector('.i-toast')!.getBoundingClientRect(), z = document.querySelector('.i-chat-bar')!.getBoundingClientRect(); return a.right <= z.left || a.left >= z.right || a.bottom <= z.top; });
   await m.menu('lamp', 'Copy'); const toast = m.locator('.i-toast'); await toast.waitFor(); await toast.hover(); assert.ok(await over(), 'wide'); await m.setViewportSize({ width: 390, height: 844 }); await toast.hover(); await until(over, 'it to be clear on a phone');
 });
