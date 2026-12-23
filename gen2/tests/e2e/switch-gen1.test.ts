@@ -17,7 +17,9 @@ async function holding(as: BrowserContextOptions, phone = false): Promise<Browse
   await d.addCookies([{ name: '__Secure-account', value: account, domain: '.inflite.ai', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]); return d;
 }
 const button = (p: Page, name: string | RegExp) => p.getByRole('button', { name, exact: true }).filter({ visible: true }).first(), box = (p: Page, name: string) => p.getByRole('textbox', { name, exact: true }).filter({ visible: true }).first(), says = (p: Page, text: string | RegExp) => p.getByText(text).filter({ visible: true }).first().waitFor();
-const apps = (p: Page) => p.getByRole('navigation', { name: 'Apps' }), nav = (p: Page, name: string) => apps(p).getByRole('button', { name, exact: true }).click(), mark = (p: Page) => p.locator('meta[name="inflite"][content="2"]'), ours = (p: Page) => mark(p).waitFor({ state: 'attached', timeout: 120_000 });
+const apps = (p: Page) => p.getByRole('navigation', { name: 'Apps' }),  mark = (p: Page) => p.locator('meta[name="inflite"][content="2"]'), ours = (p: Page) => mark(p).waitFor({ state: 'attached', timeout: 120_000 });
+/** One of its places, by its button: pressed again if it was still opening, as it goes back then to where it was the last time. */
+const nav = (p: Page, name: string, has: string) => until(`${name} opens`, async () => { await apps(p).getByRole('button', { name, exact: true }).click({ timeout: 5000 }); await button(p, has).waitFor({ timeout: 5000 }); return true; });
 /** How many times the first InFlite has these words, asked as its own pages ask. */
 const there = async (what: 'notes' | 'calendar' | 'actions' | 'files', words: string) => {
   const body = what === 'notes' || what === 'calendar' ? JSON.stringify({ kind: what, limit: 100 }) : undefined, r = await firstAs(g!)(new Request(`https://inflite.ai/api/${body ? 'organise/list' : what === 'files' ? 'files/list' : 'system/actions?status=all'}`, { method: body ? 'POST' : 'GET', headers: { cookie: `__Secure-account=${account}`, origin: 'https://inflite.ai', 'content-type': 'application/json', 'x-inflite': '1', 'x-inflite-owner': g!.admin.id, 'x-inflite-files-owner': g!.admin.id }, ...body ? { body } : {} })), said = await r.text();
@@ -41,12 +43,12 @@ test('a phone filled by using it, with no connection: given, everything’s here
   for (const x of ['/', '/notes/', '/calendar/']) { await p.goto(a.home + x); await apps(p).waitFor(); await p.waitForLoadState('networkidle'); }
   await p.goto(`${a.home}/chats/`); await p.getByRole('link', { name: 'Unlock Chats' }).click(); await p.locator('input[type=password]').filter({ visible: true }).fill(g!.admin.password); await button(p, 'Continue').click(); await p.getByText('Max').filter({ visible: true }).first().click(); await box(p, 'Message').waitFor();
   const mail = await c.newPage(); await mail.goto(`${a.home}/mail/`); await button(mail, 'Write').click(); await box(mail, 'To').fill('harlow@example.com'); await mail.keyboard.press('Enter'); await box(mail, 'Subject').fill('The oak worktop'); await box(mail, 'Message').fill('Yes please, the oak.');
-  const files = await c.newPage(); await files.goto(a.home); await nav(files, 'Files'); await button(files, 'Upload').waitFor();
+  const files = await c.newPage(); await files.goto(a.home); await nav(files, 'Files', 'Upload');
   // and then with none
   await c.setOffline(true); const chosen = files.waitForEvent('filechooser'); await button(files, 'Upload').click(); await (await chosen).setFiles({ name: 'Alcove.txt', mimeType: 'text/plain', buffer: Buffer.from('2,410 mm') }); await says(files, 'waiting for a connection'); await files.close();
   await button(mail, 'Send').click(); await says(mail, /Queued/); await mail.close(); await box(p, 'Message').fill('The oak is twelve weeks'); await button(p, 'Send').click(); await says(p, /Queued/);
-  await p.goto(a.home); await nav(p, 'Today'); await button(p, 'New reminder').click(); await box(p, 'Reminder title').fill('Measure the alcove'); await button(p, 'Add reminder').click(); await says(p, /changes? kept on this device/);
-  await nav(p, 'Calendar'); await button(p, 'New event').click(); await box(p, 'Title').fill('Collect the worktop'); await button(p, 'Save').click(); await says(p, /Kept on this device/);
+  await p.goto(a.home); await nav(p, 'Today', 'New reminder'); await button(p, 'New reminder').click(); await box(p, 'Reminder title').fill('Measure the alcove'); await button(p, 'Add reminder').click(); await says(p, /changes? kept on this device/);
+  await nav(p, 'Calendar', 'New event'); await button(p, 'New event').click(); await box(p, 'Title').fill('Collect the worktop'); await button(p, 'Save').click(); await says(p, /Kept on this device/);
   await p.goto(`${a.home}/notes/#new`); await box(p, 'Title').fill('Worktop lead times'); await box(p, 'Note').fill('Twelve weeks for the oak'); await says(p, /Kept on this device/); for (const n of await inBoth()) assert.equal(n[1], 0);
 
   // given while that note's being written
@@ -59,7 +61,7 @@ test('a phone filled by using it, with no connection: given, everything’s here
   const other = await c.newPage(); a.asked = []; await other.goto(`${a.home}/auth/`); assert.equal(await mark(other).count(), 0); assert.equal(a.asked.find((x) => x.path === '/auth/')?.who, 'first'); await other.close();
 
   // given back, and opened as anyone would
-  a.back('home'); await p.close(); p = await c.newPage(); await until('the older one opens', async () => { await p.goto(a.home); await apps(p).waitFor({ timeout: 8000 }); return !await mark(p).count(); }, 60_000); await nav(p, 'Notes').catch(() => p.goto(`${a.home}/notes/`)); await p.getByRole('button', { name: /^Worktop lead times/ }).waitFor(); assert.equal(await p.getByRole('button', { name: /^Worktop lead times/ }).count(), 1);
+  a.back('home'); await p.close(); p = await c.newPage(); await until('the older one opens', async () => { await p.goto(a.home); await apps(p).waitFor({ timeout: 8000 }); return !await mark(p).count(); }, 60_000); await p.goto(`${a.home}/notes/`); await p.getByRole('button', { name: /^Worktop lead times/ }).waitFor(); assert.equal(await p.getByRole('button', { name: /^Worktop lead times/ }).count(), 1);
   await until('what waited there has gone', async () => (await inBoth()).every(([, n]) => n === 1), 60_000).catch(async () => assert.deepEqual(await inBoth(), THERE.map(([, n]) => [n, 1])));
   await p.goto(`${a.home}/chats/`); await p.getByRole('link', { name: /The oak is twelve weeks/ }).click(); await box(p, 'Message').waitFor(); await until('it was said, once', async () => await p.getByRole('button', { name: 'You: The oak is twelve weeks' }).count() === 1 && await p.getByText(/Queued/).count() === 0);
 
