@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync }
 import { run } from '../../tools/build.mjs'; import { invitation } from '../../tools/invite.mjs'; import { jsonc } from '../../tools/source.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
-export const services = ['web', 'identity', 'core', 'mail', 'chat', 'live', 'routes'] as const;
+export const services = ['web', 'identity', 'core', 'mail', 'chat', 'live', 'routes', 'doors'] as const;
 export type ServiceName = typeof services[number];
 /** What's wanted of a wrangler.jsonc. */
 interface Config {
@@ -104,7 +104,7 @@ async function started(o: Options): Promise<Stack> {
   const app = o.app ? resolve(o.app) : join(kept, 'app'); if (!o.app) try { await run({ out: app, quick: true, entry: o.entry, say: () => {} }); } catch (e) { tidy(); throw e; }
   // (made up here and never anywhere else; the same each time, so that what's kept can still be opened)
   const secrets = { KEEP_KEY: 'a-local-key-that-locks-nothing-but-local-things', GEN2_KEY: gen1?.keys.gen2 ?? 'nothing-is-asked-with-this-one-here', HUB_KEY: gen1?.keys.hub ?? 'nor-with-this-one' };
-  const vars: Record<ServiceName, Record<string, string>> = { web: { ORIGIN: url, STRICT: '1' }, identity: { RP_ID: 'localhost', ORIGINS: url }, core: {}, mail: { HOLD: '1' }, chat: {}, live: { ORIGIN: url }, routes: {} };
+  const vars: Record<ServiceName, Record<string, string>> = { web: { ORIGIN: url, STRICT: '1' }, identity: { RP_ID: 'localhost', ORIGINS: url }, core: {}, mail: { HOLD: '1' }, chat: {}, live: { ORIGIN: url }, routes: {}, doors: {} };
   const nowhere = (r: Asked) => typeof o.outside === 'function' ? o.outside(new URL(r.url), r) : new Said('There’s no internet here.', { status: 503 });
   const ours = new Map(services.map((s) => [config[s].name, s as string])), first = gen1 && throughTo(gen1);
   const bound = (s: ServiceName): Record<string, V4ServiceDesignator> => Object.fromEntries((config[s].services ?? []).flatMap((b): [string, V4ServiceDesignator][] => { const to = ours.get(b.service); return to ? [[b.binding, b.entrypoint ? { name: to, entrypoint: b.entrypoint } : to]] : b.binding === 'ROUTER' ? o.router ? [[b.binding, { name: 'outside', entrypoint: 'Router' }]] : [] : first ? [[b.binding, first]] : []; }));
