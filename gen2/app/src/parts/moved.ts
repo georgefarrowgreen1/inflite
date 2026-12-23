@@ -113,9 +113,9 @@ export const chatsReady = (m: Move) => m.id === 'chat' && m.state === 'waiting' 
 const chatTitle = (m: Move) => m.state === 'offered' ? wordsOf('chat').title : m.state === 'moved' ? wordsOf('chat').here : m.state === 'returning' ? 'Your chats stay in the older InFlite' : chatsReady(m) ? 'Your chats are ready to move' : m.state === 'stuck' ? 'Your messages aren’t all across' : 'Your messages are being brought across';
 /** For how long after everyone's have moved what's still said in the older Chat comes here. */
 export const STILL = 35 * DAY;
-/** How many came, and whether they open: "All 212 of your messages are here, and open." `opened`: what this device found when it looked. */
+/** How many came, and whether they open: "All 212 of your messages are here, and open." `opened`: what this device found when it looked, in its own words once it has. */
 export function cameSaid(m: Move, opened?: Brought): string | undefined {
-  const p = m.parts[0], known = opened && (opened.state === 'done' || opened.state === 'stopped') && opened.all > 0 ? opened : undefined; if (known && known.open < known.all) return `${n(known.all - known.open)} of ${count(known.all, 'message')} can’t be opened on this device.`;
+  const p = m.parts[0], known = opened && (opened.state === 'done' || opened.state === 'stopped') && opened.all > 0 ? opened : undefined; if (known?.state === 'done' && known.said) return known.said; if (known && known.open < known.all) return `${n(known.all - known.open)} of ${count(known.all, 'message')} can’t be opened on this device.`;
   if (p?.there === undefined || p.here === undefined) return known && `All ${n(known.all)} of your messages are here, and open.`; if (!p.there && !p.here) return 'You had no messages there.'; const open = known?.state === 'done' ? ', and open' : '';
   return p.here !== p.there ? `${n(p.there)} there, ${n(p.here)} here.` : p.here === 1 ? `Your one message is here${open}.` : `All ${n(p.here)} of your messages are here${open}.`;
 }

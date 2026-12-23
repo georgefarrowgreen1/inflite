@@ -32,14 +32,15 @@ export function ChatsMove({ of: m, main }: { of: Move; main: boolean }) {
     {s.act === 'switch' && <Line><Button kind={kind} disabled={!!doing.busy} onClick={() => open('switch')}>Move everyone’s chats here</Button></Line>}
     {s.act === 'go' && <Line><Button kind={kind} disabled={off} onClick={() => { void start({}, 'go', 'Bringing your chats'); }}>{doing.busy === 'go' ? 'Starting' : wordsOf('chat').go}</Button></Line>}
     {s.act === 'again' && <Line><Button kind={kind} disabled={off} onClick={() => { void start({}, 'again', 'Trying again'); }}>{doing.busy === 'again' ? 'Trying' : 'Try now'}</Button></Line>}
-    {!asking && <Trouble of={doing.error} />}<Apart all={s.apart} />
+    {!asking && <Trouble of={doing.error} />}{!!opened?.why && <Apart all={[opened.why]} label={SHUT} />}<Apart all={s.apart} />
     {s.back && <Line><Button kind="plain" disabled={!!doing.busy} onClick={() => open('back')}>Go back to the older Chat</Button></Line>}
     {asking === 'switch' && <Sheet title="Move everyone’s chats here?" onClose={shut} footer={<><Button onClick={shut}>Not yet</Button>{missing ? <Button kind="bad" disabled={off} onClick={() => { void start({ step: 'switch', anyway: true }, 'anyway', MOVED); }}>{doing.busy ? 'Moving them' : 'Move them anyway'}</Button> : <Button kind="go" disabled={off} onClick={() => { void start({ step: 'switch' }, 'switch', MOVED); }}>{doing.busy ? 'Moving them' : 'Move them'}</Button>}</>}>
       <Text>Everyone’s chats move at once. The older Chat keeps working, and you can go back.</Text>{p?.note && !missing && <Text tone="mut">{p.note}</Text>}<NeedsConnection /><Trouble of={doing.error} /></Sheet>}
     {asking === 'back' && <Sheet title="Go back to the older Chat?" onClose={shut} footer={<><Button onClick={shut}>Stay</Button><Button kind="bad" disabled={off} onClick={back}>{doing.busy === 'back' ? 'Going back' : 'Go back'}</Button></>}>{wordsOf('chat').back.map((x) => <Text key={x}>{x}</Text>)}<NeedsConnection /><Trouble of={doing.error} /></Sheet>}</Stack>;
 }
 const MOVED = 'Everyone’s chats are here now';
-function Apart({ all }: { all: string[] }) { const [open, set] = useState(false); return all.length > 0 && <Fold label="Why the numbers may differ" open={open} onToggle={set}>{list(all)}</Fold>; }
+const SHUT = 'Why some can’t be opened';
+function Apart({ all, label = 'Why the numbers may differ' }: { all: string[]; label?: string }) { const [open, set] = useState(false); return all.length > 0 && <Fold label={label} open={open} onToggle={set}>{list(all)}</Fold>; }
 
 /** What was said here and couldn't be put in the older Chat, after everyone's gone back. It's on this device alone, so it's kept until they say. */
 export function NotSent() {
@@ -52,10 +53,10 @@ export function NotSent() {
 /** In Settings, Chats: how bringing the old ones went. Nothing for someone who had none. */
 export function OldMessages() {
   const bring = useBrought(), b = bring?.brought.value, { now, zone } = useNow(), m = useRoute('moves.list', {}, { fresh: 60e3 }).data?.moves.find((x) => x.id === 'chat'), doing = useDoing(), [looked, done] = useState(false); if (!m && !(b && (b.all || b.left))) return null;
-  const s = m && chatOf(m, { now, zone, opened: b }), looking = b?.state === 'looking', lines = [...s ? s.going && m.state !== 'stuck' ? ['Your messages are being brought across.', `${s.going.label}.`] : s.lines : [`${b!.open === b!.all ? 'All ' : ''}${b!.open.toLocaleString('en-GB')} of ${count(b!.all, 'message')} from the older Chat open here.`], ...b?.said ? [b.said] : []];
+  const s = m && chatOf(m, { now, zone, opened: b }), looking = b?.state === 'looking', lines = [...s ? s.going && m.state !== 'stuck' ? ['Your messages are being brought across.', `${s.going.label}.`] : s.lines : [`${b!.open === b!.all ? 'All ' : ''}${b!.open.toLocaleString('en-GB')} of ${count(b!.all, 'message')} from the older Chat open here.`]], told = !!b?.said && b.state === 'done'; if (b?.said && !lines.includes(b.said)) lines.push(b.said);
   // (what was found is in the line above these, so nothing's put over them to say so)
   const go = (what: 'look' | 'add') => void doing.run(() => what === 'look' ? bring!.lookAgain() : bring!.addLeft(), what).then((r) => { if (r.ok) what === 'look' ? done(true) : say('They’re in your chats now'); });
   return <div><Label end={m && <Button kind="plain" href="/settings/moved" label="More about bringing your messages across">More</Button>}>Old messages</Label><Stack gap={2}>{lines.map((x) => <Text key={x} tone="mut">{x}</Text>)}
-    {!!b?.left && <Text>{`This browser still has ${count(b.left, 'thing')} you were writing or sending in the older Chat.`}</Text>}
+    {!!b?.why && <Apart all={[b.why]} label={SHUT} />}{!!b?.left && !told && <Text>{`This browser still has ${count(b.left, 'thing')} you were writing or sending in the older Chat.`}</Text>}
     {b && <Line gap={2}><Button disabled={!!doing.busy || looking} onClick={() => { done(false); go('look'); }}>{looking || doing.busy === 'look' ? 'Looking' : 'Look again'}</Button>{b.left > 0 && <Button disabled={!!doing.busy || !online.value} onClick={() => go('add')}>{doing.busy === 'add' ? 'Adding' : 'Add what this browser still has'}</Button>}</Line>}<Text size={2} tone="mut" live>{looked && !looking ? 'Looked just now.' : ''}</Text><Trouble of={doing.error} /></Stack></div>;
 }
