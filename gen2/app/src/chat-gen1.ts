@@ -84,7 +84,7 @@ const point = (k: unknown): { x?: string; y?: string } => { try { return (typeof
 type Found = { me: Session['me'] & Record<string, unknown>; blocked?: Blocked[] } | 'none' | 'away' | 'offline';
 /** Whose chats these are. The front door asks as this person; no sign-in of the first generation's is ever on this page. */
 async function whose(): Promise<Found> {
-  let r: Response; try { r = await fetch('/api/pigeon/sync?quiet=1', { headers: { accept: 'application/json' } }); } catch { return 'offline'; }
+  let r: Response; try { r = await fetch('/gen1/api/pigeon/sync?quiet=1', { headers: { accept: 'application/json' } }); } catch { return 'offline'; }
   if (r.status === 401 || r.status === 404) return 'none'; if (!r.ok) return 'away'; const d = await r.json().catch(() => null) as Exclude<Found, string> | null; return d?.me?.id ? d : 'away';
 }
 /** `looked`: this one was started from what's true now, not from what was kept. */
@@ -138,7 +138,7 @@ addEventListener('online', () => { if (core) void core.ask('sync', [{}]).catch((
 export const newestIn = (id: string, at: number) => live.peek() ? ask<{ said: string } | null>('since', id, at).then((x) => x?.said ?? '', () => '') : Promise.resolve('');
 export const searchChats = (q: string) => live.peek() && q.trim().length > 1 ? ask<SearchHit[]>('search', q.trim().slice(0, 100)).catch(() => []) : Promise.resolve([]);
 /** A friend's or a member's picture, from the `avatar` a row or a friend has. */
-export const pictureOf = (avatar: string | null | undefined) => { const i = avatar?.lastIndexOf(':') ?? -1; return i > 0 ? `/api/pigeon/avatar/${encodeURIComponent(avatar!.slice(0, i))}?v=${encodeURIComponent(avatar!.slice(i + 1))}` : undefined; };
+export const pictureOf = (avatar: string | null | undefined) => { const i = avatar?.lastIndexOf(':') ?? -1; return i > 0 ? `/gen1/api/pigeon/avatar/${encodeURIComponent(avatar!.slice(0, i))}?v=${encodeURIComponent(avatar!.slice(i + 1))}` : undefined; };
 
 let open: string | null = null;
 /** The open chat. `gone`: there isn't one with them (any more). */

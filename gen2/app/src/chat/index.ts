@@ -108,7 +108,7 @@ let turn = 0, tries = 0, later_: ReturnType<typeof setTimeout> | undefined, wait
 function stop() { turn++; clearTimeout(later_); for (const f of waits.splice(0)) f(); const h = at.peek(); at.value = null; h?.stop(); }
 /** Another go by itself, for what may only be a moment's trouble. */
 function settle(s: Standing) { stood.value = s; if (s === 'away' || s === 'offline') later_ = setTimeout(() => { void start(); }, Math.min(300e3, TRIES * 2 ** tries++)); }
-const sparing = () => !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData, /** the older Chat, as this person, through InFlite's own door */ older = (path: string, init: RequestInit = {}) => fetch(`/api/pigeon/${path}`, { ...init, headers: { accept: 'application/json', ...init.headers } });
+const sparing = () => !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData, /** the older Chat, as this person, through InFlite's own door, by the name that's only ours: at inflite.ai the older pages' own is told to wait */ older = (path: string, init: RequestInit = {}) => fetch(`/gen1/api/pigeon/${path}`, { ...init, headers: { accept: 'application/json', ...init.headers } });
 async function start(): Promise<void> {
   stop(); const mine = turn, account = me.peek()?.account; stood.value = 'opening'; const where = home.peek(); if (!account || !where) return; const still = () => mine === turn;
   try {

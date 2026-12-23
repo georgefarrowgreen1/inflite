@@ -35,6 +35,9 @@ export function old(w: World, r: Request): Response | null {
   if (!atHome(w.own)) return null; const p = new URL(r.url).pathname, read = r.method === 'GET' || r.method === 'HEAD';
   // (a page of its own that's open keeps what it couldn't send while it's told to wait. Told anything else, it would call that a failure, or empty itself.
   // Nobody's asked who they are, and nothing's counted, so that this is all it's ever told)
+  // (Chat's client, which this InFlite still runs for anyone whose chats have gone back, asks by the same names: a sign-in that's no sign-in of anybody's, which only
+  // app/src/chat-gen1.ts gives it, says it's that one. It's then asked who they are like everything else that goes through)
+  if (p.startsWith('/api/pigeon/') && r.headers.get('authorization') === 'Bearer the-front-door-has-it') return null;
   if (p === '/api' || p.startsWith('/api/')) { r.body?.cancel().catch(() => {}); return answer('{"error":"InFlite has changed. Close it and open it again."}', 'application/json', 503, { 'retry-after': '3600' }); }
   if (!read) return null;
   // (what that page looks at to see whether there's a newer one, before it asks our worker to take over: app/public/sw.js)
