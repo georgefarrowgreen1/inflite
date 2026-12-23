@@ -6,7 +6,6 @@
 @media (min-width: 1080px) { .i-pane[data-open] > .i-library-note > .i-library-head { padding-inline-start: 0; } }
 .i-library-name { display: block; width: 100%; border: 0; padding: 0; background: none; resize: none; field-sizing: content; font-size: var(--t6); font-weight: 700; letter-spacing: -.02em; line-height: 1.2; min-height: var(--tap); padding-block: 8px; overflow: hidden; }
 .i-library-name:focus { outline: none; }
-.i-library-name::placeholder, .i-library-tick textarea::placeholder { color: var(--mut); opacity: 1; }
 .i-library-note .i-round:disabled { opacity: .35; cursor: default; }
 .i-library-write { position: relative; align-content: start; min-height: 34vh; outline: none; overflow-wrap: anywhere; padding-bottom: var(--s5); }
 .i-library-write[data-bare]::before { content: attr(data-hint); color: var(--mut); position: absolute; inset-inline: 0; top: 0; pointer-events: none; }
