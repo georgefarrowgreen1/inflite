@@ -46,8 +46,9 @@ test('taken back while it’s going, and then stopped half way by InFlite, what 
   await all(p, 2); await half; await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForTimeout(100); stop(); await been(asked, 3); await none(p); assert.deepEqual(asked.at(-1)!.body.threads, ['a']); await c.close();
 });
 test('taken back before it goes, it never does', { timeout: 30_000 }, async () => {
-  const { c, p, asked } = await open(() => ({ threads: ['a'], more: false })); await p.evaluate(() => dispatchEvent(new Event('offline'))); await p.waitForFunction(() => !(globalThis.it as unknown as Of).data.online.value); await all(p, 2); await p.getByRole('button', { name: 'Undo' }).click(); await none(p);
-  await p.evaluate(() => { dispatchEvent(new Event('online')); return (globalThis.it as unknown as Of).post.flush(); }); assert.equal(asked.length, 0); await c.close();
+  // (once all it asks for on opening has been answered: any answer says there's a connection)
+  const { c, p, asked } = await open(() => ({ threads: ['a'], more: false })); await p.waitForLoadState('networkidle'); await p.route('**/v2/**', (r) => r.abort('connectionrefused')); await p.evaluate(() => dispatchEvent(new Event('offline'))); await p.waitForFunction(() => !(globalThis.it as unknown as Of).data.online.value); await all(p, 2); await p.getByRole('button', { name: 'Undo' }).click(); await none(p);
+  await p.unroute('**/v2/**'); await p.evaluate(() => { dispatchEvent(new Event('online')); return (globalThis.it as unknown as Of).post.flush(); }); assert.equal(asked.length, 0); await c.close();
 });
 /** What's asked of each, and InFlite's answer to it. */
 const KINDS = { change: { ask: { box: 'archive' }, back: { box: 'inbox', later: null }, answer: { before: { unread: true, box: 'inbox', later: null } } }, read: { ask: { until, sort: 'people', unread: false }, back: { until, unread: true, threads: ['a'] }, answer: { threads: ['a'], more: false } }, sender: { ask: { address: 'maya@lane.example', unwanted: true }, back: { address: 'maya@lane.example', unwanted: false }, answer: { before: { sort: null, pictures: false, unwanted: false } } } } as const;
