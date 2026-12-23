@@ -53,9 +53,28 @@ test('forwarded to several, it goes to all of them or to none', () => run([MAYA,
   const real = m.db.write; let n = 0; m.db.write = async (x) => { if (x.some((y) => y.in === 'files' && 'put' in y && y.put.out) && ++n === 2) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return real(x); }; await assert.rejects(m.h.forward([id], to), says(/isn’t room/)); assert.deepEqual([(await m.db.all('out')).length, (await m.db.filesHere()).length], [0, before]);
   await assert.rejects(m.h.forward([id], to, 'x'.repeat(8001)), says(/too long/)); m.db.write = real; await m.gone(); for (const x of to) assert.deepEqual(await m.words(x), []); await m.h.forward([id], to, 'See'); await m.gone(); for (const x of to) assert.deepEqual(await m.words(x), ['Look', 'See']);
 }));
+test('forwarded, and it couldn’t all be kept: none of it goes, and pressed again each has it once', () => run([MAYA, TOM, ADA, NAN], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), to = [await w.pair(MAYA, ADA), await w.pair(MAYA, NAN)], m = await on(MAYA); await m.h.say(c, { t: 'Look', files: [{ id: 'p1', file: new Blob(['the harbour'], { type: 'image/jpeg' }), kind: 'photo' }] }); await m.gone(); const id = await m.said(c, 'Look'), before = (await m.db.filesHere()).length;
+  const real = m.db.write; let fail = true; m.db.write = async (x) => { if (fail && x.some((y) => y.in === 'out' && 'put' in y && y.put.chat === to[1])) { fail = false; throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); } return real(x); };
+  await assert.rejects(m.h.forward([id], to, 'See')); assert.deepEqual([(await m.db.all('out')).length, (await m.db.filesHere()).length], [0, before], 'nothing’s left of it'); await m.h.forward([id], to, 'See'); await m.gone(); for (const x of to) assert.deepEqual(await m.words(x), ['Look', 'See']);
+}));
+test('what’s said is said, though what was being written couldn’t be put away', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA); await m.h.kept.write(c, { t: 'On my way' }); const real = m.db.write; let fail = true; m.db.write = async (x) => { if (fail && x.some((y) => y.in === 'kept')) { fail = false; throw new Error('not now'); } return real(x); };
+  await m.h.say(c, { t: 'On my way' }); assert.equal(fail, false, 'it was tried'); await m.gone(); assert.deepEqual(await m.words(c), ['On my way']);
+  await m.h.kept.write(c, { t: 'Goodnight' }); fail = true; await m.h.later(c, { t: 'Goodnight' }, Date.now() + 3600e3); assert.equal(fail, false); await m.gone(); assert.equal((await m.db.all('later')).length, 1);
+}));
 test('one to be seen once is seen once', () => run([MAYA, TOM], async (w, on) => {
   const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await t.h.say(c, { t: 'Once', files: [{ id: 'p2', file: new Blob(['a secret'], { type: 'image/jpeg' }), kind: 'photo', once: true }] }); await until(async () => (await m.words(c)).includes('Once')); const id = await m.said(c, 'Once'), f = (await openOf(m, id)).files![0]!.id;
   assert.equal(await (await m.h.openOnce(id, f)).text(), 'a secret'); await w.DB.prepare('UPDATE opened SET "at" = "at" - 360000').run(); await assert.rejects(m.h.openOnce(id, f), says(/already opened/)); await m.look(); assert.equal((await m.h.shown.line(id))!.files[0]!.seen, true); assert.equal((await m.db.filesHere()).length, 0);
+}));
+test('one to be seen once that never got drawn can be pressed again for a few minutes, and once it’s been drawn it can’t', () => run([MAYA, TOM], async (w, on) => {
+  let ahead = 0; const c = await w.pair(MAYA, TOM), m = await on(MAYA, { now: () => Date.now() + ahead }), t = await on(TOM), one = async (words: string) => { await t.h.say(c, { t: words, files: [{ id: words, file: new Blob(['a secret'], { type: 'image/jpeg' }), kind: 'photo', once: true }] }); await until(async () => (await m.words(c)).includes(words)); const id = await m.said(c, words); return [id, (await openOf(m, id)).files![0]!.id] as const; }, seen = async (id: string) => !!(await m.h.shown.line(id))!.files[0]!.seen;
+  // InFlite was shut as it came, or it couldn't be drawn
+  const [id, f] = await one('Once'); await m.h.openOnce(id, f); await m.look(); assert.deepEqual((await m.db.said(id))!.files[0]!.opened, [MAYA]); assert.equal(await seen(id), false, 'it’s still to be seen'); assert.equal(await (await m.h.openOnce(id, f)).text(), 'a secret'); await m.h.drawnOnce(f); assert.equal(await seen(id), true);
+  // the few minutes are from the first press, and there's no more than that
+  const [next, g] = await one('Again'); await m.h.openOnce(next, g); const began = (await m.db.get('meta', `once:${g}`))!.v; ahead = 60e3; await m.h.openOnce(next, g); assert.equal((await m.db.get('meta', `once:${g}`))!.v, began); assert.equal(await seen(next), false);
+  // another of their devices only knows that it's been opened
+  const two = await on(MAYA); assert.equal((await two.h.shown.line(next))!.files[0]!.seen, true); ahead = 6 * 60e3; m.seen.value = false; m.seen.value = true; assert.equal(await seen(next), true);
 }));
 test('a photo as an address, for as long as it’s looked at', () => run([MAYA, TOM], async (w, on) => {
   const c = await w.pair(MAYA, TOM), m = await on(MAYA); await m.h.say(c, { t: 'Mine', files: [{ id: 'p', file: new Blob(['x'], { type: 'image/jpeg' }), kind: 'photo' }] }); await m.gone(); const id = await m.said(c, 'Mine'), p = m.h.photo(id, (await openOf(m, id)).files![0]!.id); assert.equal(p.url.value, undefined); const leave = p.use(); await until(() => p.url.value?.startsWith('blob:'), 'the address'); leave();

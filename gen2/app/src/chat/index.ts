@@ -205,6 +205,8 @@ export function usePhoto(line: string, file: string): string | null | undefined 
 export const fileOf = (line: string, file: string): Promise<File> => does((h) => h.fileOf(line, file));
 /** One to be seen once. This is the once, so only when they've pressed for it. It's never kept: let go of what it gives when it's closed. */
 export const openOnce = (line: string, file: string): Promise<Blob> => does((h) => h.openOnce(line, file));
+/** They can see it now. Until this is said it may be pressed again for a few minutes, in case it never got that far. */
+export const drawnOnce = (file: string): Promise<void> => keeps((h) => h.drawnOnce(file));
 /** Everything of one kind in a chat, newest first, from what's on this device. */
 export const allOf = (chat: string, what: 'photos' | 'files' | 'links'): Promise<{ line: string; at: number; file?: Had; link?: string }[]> => does((h) => h.shown.allOf(chat, what));
 export const search = (q: string, chat?: string): Promise<Found[]> => does((h) => h.search(q, chat));

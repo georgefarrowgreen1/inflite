@@ -8,6 +8,7 @@ import type { Asked, Body, Chat, Draft, Going, Had, Happened, Later, Line, Mark,
 import type { Outgoing } from '../parts/talk.ts';
 import type { ChatDb, Kept, Out, Write } from './store.ts';
 import type { Keeping } from './kept.ts';
+import { UNDRAWN } from './once.ts';
 import { goesAt, type Wire } from './wire.ts';
 
 /** What came of opening something. */
@@ -47,7 +48,7 @@ const still = { waiting: false, error: null };
 
 export function shown(d: ShownDeps): Shown {
   const { db, account, open: opener } = d, now = d.now ?? Date.now, pause = d.pause ?? ((n: number) => new Promise((ok) => { setTimeout(ok, n); })); let over = false;
-  /** Every so often, for what only time changes: who's here, what's quiet, what's faded. */ const clock = signal(now());
+  /** Every so often, for what only time changes: who's here, what's quiet, what's faded. */ const clock = signal(now()), /** those to be seen once that have been asked for here and not drawn, by file, and when */ undrawn = signal<ReadonlyMap<string, number>>(new Map());
 
   /* ---- what there is ---- */
   const rows = signal<ReadonlyMap<string, ChatRow>>(new Map()), people = signal<ReadonlyMap<string, ChatPerson>>(new Map()), me = signal<ChatMe | null>(null), asked = signal<ReadonlyMap<string, ChatAsk>>(new Map()), laters = signal<ReadonlyMap<string, LaterRow>>(new Map());
@@ -151,7 +152,7 @@ export function shown(d: ShownDeps): Shown {
     const of = mine.filter((o) => o.id === s.id), last = <D extends Out['do']>(what: D) => of.filter((o): o is Out & { do: D } => o.do === what).at(-1), going = of.filter((o) => o.trouble?.why === 'no' || o.do === 'edit').at(-1), took = last('back'), edit = last('edit'), my = s.by === account, back = !!s.back || !!took && took.trouble?.why !== 'no';
     const o = isWords(s) && !back ? saidIn(s) : undefined, changed = edit && edit.trouble?.why !== 'no' ? had<Body | null>(`out ${edit.turn}`, edit.box) : undefined, body = back || s.note ? undefined : changed ?? (o && 'body' in o ? o.body : undefined), open = !c.ended && !c.left;
     // (a file it names that InFlite doesn't have with it isn't there for anyone)
-    const files = (body?.files ?? []).map((f): Had => { const is = s.files.find((x) => x.id === f.id), seen = !!is?.once && (my ? is.opened.some((a) => a !== account) : is.opened.includes(account)); return { ...f, ...(is?.once ? { once: true as const } : {}), ...(seen ? { seen: true as const } : {}), ...(!is || is.gone ? { gone: true as const } : {}) }; });
+    const files = (body?.files ?? []).map((f): Had => { const is = s.files.find((x) => x.id === f.id), seen = !!is?.once && (my ? is.opened.some((a) => a !== account) : is.opened.includes(account) && !(clock.value - (undrawn.value.get(f.id) ?? -Infinity) < UNDRAWN)); return { ...f, ...(is?.once ? { once: true as const } : {}), ...(seen ? { seen: true as const } : {}), ...(!is || is.gone ? { gone: true as const } : {}) }; });
     const mark = last('mark'), marks = on.filter((m) => m.by !== account || !mark || mark.trouble?.why === 'no').flatMap((m): Marked[] => { const v = had<Mark | null>(`${m.msg} ${m.by}`, `${m.id} ${m.body.length}`); return v ? [{ by: m.by, name: nameOf(m.by), mine: m.by === account, mark: v }] : []; }); if (mark?.box && mark.trouble?.why !== 'no') { const v = had<Mark | null>(`out ${mark.turn}`, mark.box); if (v) marks.push({ by: account, name: nameOf(account), mine: true, mark: v }); }
     const them = others(c).filter((p) => p.joined <= s.at), read = them.filter((p) => p.read && p.read >= s.at).length, reached = them.filter((p) => p.got && p.got >= s.at || p.read && p.read >= s.at).length, goes = goesAt(s, c, { account, receipts: me.value?.receipts ?? true }), young = my && s.form !== 1 && open && !back && !s.note && clock.value - ms(s.at) < DAY;
     return {
@@ -230,7 +231,7 @@ export function shown(d: ShownDeps): Shown {
     });
     const later = computed<Later[]>(() => {
       void more.value; const id = w.chat.value, mine = out.value.filter((o) => o.chat === id), l = new Map<string, Later>(); for (const r of laters.value.values()) if (r.chat === id) { const b = had<Body | null>(`later ${r.id}`, `${r.version}`); l.set(r.id, { id: r.id, chat: r.chat, due: ms(r.due), ...(b ? { body: b } : {}), files: b ? waits(b) : [], ...(r.stuck ? { stuck: r.stuck } : {}) }); }
-      for (const o of mine) { if (o.do === 'drop' && o.trouble?.why !== 'no') l.delete(o.id); if (o.do === 'later') { const b = had<Body | null>(`out ${o.turn}`, o.box); l.set(o.id, { id: o.id, chat: o.chat, due: ms(o.due), ...(b ? { body: b } : {}), files: b ? waits(b) : [], going: goingOf(o) }); } } return [...l.values()].sort((a, b) => a.due - b.due);
+      for (const o of mine) { if (o.do === 'say' || o.do === 'drop' && o.trouble?.why !== 'no') l.delete(o.id); if (o.do === 'later') { const b = had<Body | null>(`out ${o.turn}`, o.box); l.set(o.id, { id: o.id, chat: o.chat, due: ms(o.due), ...(b ? { body: b } : {}), files: b ? waits(b) : [], going: goingOf(o) }); } } return [...l.values()].sort((a, b) => a.due - b.due);
     });
     const goBack = () => { void older(w); }, goOn = () => { void newer(w); }, chat = computed<Chat | null | undefined>(() => { const id = w.chat.value; return typeof id === 'string' ? w.ready.value ? chats.value?.find((c) => c.id === id) ?? null : undefined : id; });
     const back = computed<More | undefined>(() => w.more.value || w.back.value.waiting ? { ...w.back.value, get: goBack } : undefined), on = computed<More | undefined>(() => w.short.value ? { ...w.on.value, get: goOn } : undefined);
@@ -271,7 +272,7 @@ export function shown(d: ShownDeps): Shown {
         case 'chats': one(r, any, (c) => c.id); if ('put' in x) again.add(x.put.id); break; case 'people': one(p, any, (c) => c.account); break; case 'asks': one(a, any, (c) => c.id); break; case 'later': one(l, any, (c) => c.id); break;
         case 'out': if ('clear' in x) o = []; else if ('drop' in x) o = o.filter((e) => e.turn !== x.drop); else { o = [...o.filter((e) => e.turn !== x.put.turn), x.put].sort((c, e) => c.turn < e.turn ? -1 : 1); if (x.put.do === 'read' && x.put.upto > (readTo.get(x.put.chat) ?? '')) { readTo.set(x.put.chat, x.put.upto); count.add(x.put.chat); } } break;
         case 'kept': if ('clear' in x) hasDraft.clear(); else { const k = 'put' in x ? (x.put as Kept).name : x.drop; if (draftName(k)) hasDraft.set(k, 'put' in x && !!x.put.box); } break;
-        case 'meta': if ('put' in x) { if (x.put.k === 'me') me.value = x.put.v as ChatMe; else if (x.put.k === 'seq') told.value = true; else if (x.put.k.startsWith('back:')) { const c = x.put.k.slice(5); b.set(c, x.put.v as string | true); const e = t.get(c); if (e && !e.all && x.put.v === true && e.said.length < TAIL) t.set(c, { ...e, all: true }); } } else if ('drop' in x) { if (x.drop.startsWith('back:')) b.delete(x.drop.slice(5)); } else { b.clear(); told.value = false; me.value = null; } break;
+        case 'meta': if ('put' in x) { if (x.put.k === 'me') me.value = x.put.v as ChatMe; else if (x.put.k === 'seq') told.value = true; else if (x.put.k.startsWith('once:')) undrawn.value = new Map([...undrawn.peek(), [x.put.k.slice(5), x.put.v as number]]); else if (x.put.k.startsWith('back:')) { const c = x.put.k.slice(5); b.set(c, x.put.v as string | true); const e = t.get(c); if (e && !e.all && x.put.v === true && e.said.length < TAIL) t.set(c, { ...e, all: true }); } } else if ('drop' in x) { if (x.drop.startsWith('back:')) b.delete(x.drop.slice(5)); else if (x.drop.startsWith('once:')) { const m = new Map(undrawn.peek()); m.delete(x.drop.slice(5)); undrawn.value = m; } } else { b.clear(); told.value = false; me.value = null; undrawn.value = new Map(); } break;
         case 'said':
           if ('clear' in x) { whole = true; break; }
           if ('put' in x) {

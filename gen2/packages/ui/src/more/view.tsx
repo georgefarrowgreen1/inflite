@@ -67,8 +67,9 @@ const STEP = 1.5, TWICE = 2.5;
 /** Looking at one of several pictures or films, over everything and navy in either theme. `at` is which, and `onAt` hears when it should be another.
  *  `actions` are what can be done with this one: one or two that have glyphs are buttons, and more are a menu. `say` goes at the foot, for a chat's reply
  *  box. `onNear` is asked for each that has no address yet: the one shown, then those either side of it, and again when someone presses Try again or a
- *  connection comes back, so perhaps for one that's already on its way. Focus goes to Close, and back to what opened it. */
-export function Viewer({ items, at, onAt, onClose, actions = [], say, onNear }: { items: ViewItem[]; at: number; onAt: (i: number) => void; onClose: () => void; actions?: MenuItem[]; say?: ComponentChildren; onNear?: (i: number) => void }) {
+ *  connection comes back, so perhaps for one that's already on its way. `onDrawn` hears of each that can now
+ *  be seen. Focus goes to Close, and back to what opened it. */
+export function Viewer({ items, at, onAt, onClose, actions = [], say, onNear, onDrawn }: { items: ViewItem[]; at: number; onAt: (i: number) => void; onClose: () => void; actions?: MenuItem[]; say?: ComponentChildren; onNear?: (i: number) => void; onDrawn?: (id: string) => void }) {
   const box = useRef<HTMLDialogElement>(null), stage = useRef<HTMLDivElement>(null), title = useId(), n = within(at, 0, items.length - 1), it = items[n], id = it?.id ?? '';
   const FIT: Look = { of: id, z: 1, x: 0, y: 0, dx: 0, dy: 0, held: false }, [seen, set] = useState<Look>(FIT), v = seen.of === id ? seen : FIT, now = useRef(v); now.current = v; const look = (to: Partial<Look>) => { now.current = { ...now.current, ...to }; set(now.current); };
   // (what became of each address)
@@ -140,7 +141,7 @@ export function Viewer({ items, at, onAt, onClose, actions = [], say, onNear }: 
         {asButtons ? actions.map((a) => <RoundButton key={a.label} glyph={a.glyph!} label={a.label} href={a.href} onClick={a.onPick} />) : <Menu label={`More for ${it.name}`} items={actions} />}<RoundButton glyph="close" label="Close" onClick={onClose} /></header>
       <Hidden live>{moved.current ? [it.name, count].filter(Boolean).join(', ') : ''}</Hidden>
       <div class="i-view-stage" ref={stage} tabIndex={-1} data-held={v.held || undefined} data-large={v.z > 1 || undefined} {...fingers}>
-        {[n - 1, n, n + 1].map((i) => { const x = items[i]; return x && <One key={x.id} of={x} is={is(x)} side={i - n} look={i === n ? v : { ...FIT, dx: v.dx }} onIs={(as) => heard(x.src!, as)} onRetry={x.src || onNear ? () => retry([n]) : undefined} />; })}<Toasts sheet />
+        {[n - 1, n, n + 1].map((i) => { const x = items[i]; return x && <One key={x.id} of={x} is={is(x)} side={i - n} look={i === n ? v : { ...FIT, dx: v.dx }} onIs={(as) => { heard(x.src!, as); if (as === 'here') onDrawn?.(x.id); }} onRetry={x.src || onNear ? () => retry([n]) : undefined} />; })}<Toasts sheet />
       </div>
       <footer class="i-view-foot">{(items.length > 1 || it.kind === 'picture') && <div class="i-view-do">{items.length > 1 && <Do glyph="back" label="The one before" off={!n} onClick={() => go(-1)} to="before" />}
         <span data-off={!whole || undefined}><Do glyph="minus" label="Smaller" off={v.z <= 1} onClick={() => size(1 / STEP)} /><button type="button" class="i-btn" aria-disabled={v.z <= 1} onClick={() => look(FIT)}>Fit</button><Do glyph="plus" label="Larger" off={whole && v.z >= most() - .01} onClick={() => size(STEP)} /></span>

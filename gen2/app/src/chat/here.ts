@@ -10,7 +10,7 @@ import { groups, type Groups } from './groups.ts';
 import { inShort, linksIn } from './body.ts';
 import { keeping } from './kept.ts';
 import { media, type Draw, type Media } from './media.ts';
-import { seeOnce } from './once.ts';
+import { drawnOnce, seeOnce } from './once.ts';
 import { opener } from './open.ts';
 import { searcher } from './search.ts';
 import { WAITS, sender, wordsFit } from './send.ts';
@@ -95,8 +95,9 @@ export function chatHere(d: HereDeps) {
     right: right as ReadonlySignal<boolean>, warned: g.warned, readBy, photo,
     /** Whatever can go goes, for a while: before signing out, when what's left would be lost. */
     async flush(ms = 8000) { await start; await kept.flush().catch(() => {}); send.told(); for (let i = 0; online.peek() && i < ms / 100 && (await db.all('out')).some((o) => !o.trouble && !(o.next && o.next > (now ?? Date.now)())); i++) await rest(100); },
-    async say(chat: string, what: Draft) { if (await send.say(chat, what) !== null) await wrote(chat, what); },
-    async later(chat: string, what: Draft, due: number) { await send.later(chat, what, due); await wrote(chat, what); },
+    // (it's said by now, whether or not what was being written can be put away: told that it wasn't, they'd say it again)
+    async say(chat: string, what: Draft) { if (await send.say(chat, what) !== null) await wrote(chat, what).catch(() => {}); },
+    async later(chat: string, what: Draft, due: number) { await send.later(chat, what, due); await wrote(chat, what).catch(() => {}); },
     async forward(ids: string[], chats: string[], words?: string) {
       // (everything's had and opened before any of it goes)
       const all: { body: Body; files: Omit<Put, 'id'>[]; ids: string[] }[] = []; for (const id of ids) {
@@ -110,11 +111,11 @@ export function chatHere(d: HereDeps) {
           const sent: Sent[] = [], out: OutFile[] = []; for (const [i, p] of f.entries()) { const r = await files.ready(chat, { ...p, id: `${of[i]} ${newChatId('cfl')}` }); sent.push(r.sent); out.push(r.out); ready.push(r.out.id); }
           going.push({ chat, body: { v: 1, ...(t ? { t } : {}), ...(sent.length ? { files: sent } : {}), ...(card ? { card } : {}), fwd: true }, out });
         }
+        await send.putAll(chats.flatMap((chat) => [...going.filter((x) => x.chat === chat).map((x) => ({ chat, body: x.body, files: x.out })), ...(words?.trim() ? [{ chat, body: { v: 1 as const, t: words.replaceAll('\u0000', '') }, files: [] }] : [])]));
       } catch (e) { await files.drop(ready).catch(() => {}); throw e; }
-      for (const chat of chats) { for (const g of going) if (g.chat === chat) await send.put(chat, g.body, g.out); if (words?.trim()) await send.say(chat, { t: words }); }
     },
     fileOf: async (line: string, file: string) => { const { s, f } = await fileIn(line, file); return files.file(s, f); }, 
-    /** This is the once (once.ts). */ async openOnce(line: string, file: string) { const { f } = await fileIn(line, file), s = await db.said(line); if (!s) throw cannot('That hasn’t been sent yet.'); return seeOnce({ db, call, account, ...(now ? { now } : {}), ...(pause ? { pause } : {}) }, s, f); },
+    drawnOnce: (file: string) => drawnOnce(db, file), /** This is the once (once.ts). */ async openOnce(line: string, file: string) { const { f } = await fileIn(line, file), s = await db.said(line); if (!s) throw cannot('That hasn’t been sent yet.'); return seeOnce({ db, call, account, ...(now ? { now } : {}), ...(pause ? { pause } : {}) }, s, f); },
 
     /* ---- whether it's them ---- */
     // (what's agreed to is the key whose numbers they were shown: InFlite may give another before they press)

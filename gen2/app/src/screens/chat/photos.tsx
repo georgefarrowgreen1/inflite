@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { Banner, Button, Field, Preview, Sheet, Stack, Strip, TalkCard, TalkPhotos, Text, Viewer, say, type MenuItem, type StripItem, type ViewItem } from '@inflite/ui';
-import { allOf, chats, fileOf, openOnce, usePhoto, type Had, type Line, type Put } from '../../chat/index.ts';
+import { allOf, chats, drawnOnce, fileOf, openOnce, usePhoto, type Had, type Line, type Put } from '../../chat/index.ts';
 import { failed, online } from '../../data.ts';
 import { sortOf } from '../../parts/facts.ts';
 import { useNow } from '../../parts/now.ts';
@@ -81,7 +81,7 @@ export function Once({ of, file, onClose }: { of: Line; file: string; onClose():
     openOnce(of.id, file).then((b) => { if (here) set(url = URL.createObjectURL(b)); }, (e: unknown) => { if (!here) return; shut.current(); say(failed(e).message); });
     document.addEventListener('visibilitychange', away); addEventListener('pagehide', gone); return () => { here = false; URL.revokeObjectURL(url); document.removeEventListener('visibilitychange', away); removeEventListener('pagehide', gone); };
   }, [file]);
-  return <Viewer items={[{ id: file, src, kind: kind === 'video' ? 'film' : 'picture', name: `${nameOf(kind)}, to see once`, detail: 'It goes when you close it' }]} at={0} onAt={() => {}} onClose={onClose} />;
+  return <Viewer items={[{ id: file, src, kind: kind === 'video' ? 'film' : 'picture', name: `${nameOf(kind)}, to see once`, detail: 'It goes when you close it' }]} at={0} onAt={() => {}} onClose={onClose} onDrawn={() => { void drawnOnce(file).catch(() => {}); }} />;
 }
 
 /* ---- about to go ---- */
