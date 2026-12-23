@@ -7,7 +7,7 @@ import type { ChatDb } from './store.ts';
 
 export type Told = { t: 'read'; chats: string[] } | { t: 'out' };
 export const tellWorker = (m: Told): void => { void navigator.serviceWorker?.getRegistration().then((r) => r?.active?.postMessage(m)).catch(() => {}); };
-export interface Clears { /** Settles once it knows how things stood here before anything new's fetched. */ ready: Promise<void>; /** A chat's looked at, or not any more. */ here(chat: string, open: boolean): void; stop(): void }
+export interface Clears { /** Settles once it knows how things stood here before anything new's fetched. */ ready: Promise<void>; /** A chat's looked at, or not any more. `typing`: it's only being typed in, so it's said once. */ here(chat: string, open: boolean, typing?: boolean): void; stop(): void }
 export function clears(db: Pick<ChatDb, 'all' | 'heard'>, seen: ReadonlySignal<boolean>, tell: (m: Told) => void = tellWorker): Clears {
   const had = new Map<string, ChatRow['mine']>(); let open: string | null = null;
   /** Read since it was last known here. Only that nothing's waiting in it isn't enough: someone's mark, or their yes, comes with nothing new to read. */
@@ -18,6 +18,6 @@ export function clears(db: Pick<ChatDb, 'all' | 'heard'>, seen: ReadonlySignal<b
   ];
   return {
     ready: db.all('chats').then((all) => { for (const c of all) if (!had.has(c.id)) had.set(c.id, c.mine); }),
-    here(chat, on) { if (!on) { if (open === chat) open = null; return; } open = chat; if (seen.peek()) tell({ t: 'read', chats: [chat] }); }, stop() { for (const f of off) f(); },
+    here(chat, on, typing) { if (!on) { if (open === chat) open = null; return; } if (typing && open === chat) return; open = chat; if (seen.peek()) tell({ t: 'read', chats: [chat] }); }, stop() { for (const f of off) f(); },
   };
 }

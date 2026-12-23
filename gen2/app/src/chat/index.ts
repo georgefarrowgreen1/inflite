@@ -184,7 +184,7 @@ export const drop = (id: string): Promise<void> => keeps((h) => h.send.drop(id))
 /** Read as far as this line. */
 export const read = (chat: string, upto: number): Promise<void> => keeps((h) => h.send.read(chat, day(upto)));
 /** On opening it, every 45 seconds while it's looked at, and on leaving. */
-export const here = (chat: string, open: boolean, typing?: boolean): void => { at.peek()?.wire.here(chat, open, typing); if (typing === undefined) told?.here(chat, open); };
+export const here = (chat: string, open: boolean, typing?: boolean): void => { at.peek()?.wire.here(chat, open, typing); told?.here(chat, open, typing !== undefined); };
 /** What's being written, as it's written. The words are on their other devices too; files stay on this one. */
 export const draft = (chat: string, what: Draft): Promise<void> => keeps((h) => h.kept.write(chat, what));
 export const setChat = (chat: string, { quiet, ...to }: Omit<Having, 'quiet'> & { /** until then */ quiet?: number | 'always' | null }): Promise<void> => keeps((h) => h.send.mine(chat, { ...to, ...(quiet === undefined ? {} : { quiet: typeof quiet === 'number' ? day(quiet) : quiet }) }));
