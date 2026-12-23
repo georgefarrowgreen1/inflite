@@ -18,3 +18,4 @@ test('a finish is news to everyone with the race open, and how far somebody’s 
   assert.deepEqual(await touched(R(100, 1)), []); assert.deepEqual(await touched(R(21800, 90, 90000)), ['astra acc_ada', 'astra acc_tom', 'astra spc_club']); assert.deepEqual(await touched(R(21800, 90, 90000)), []);
 });
 test('it’s taken from live whoever it speaks as, as a race is no one rider’s', async () => { const s = await race(); await s.here(ada, 'back'); await s.progress(s.id, R(60, 1)); assert.equal((await s.row())[0], 60); });
+test('what was heard of the ride before isn’t put down to the new one', async () => { const s = await race(); await s.rows('UPDATE astra_entries SET joined = 1800000050000 WHERE account = ?1', 'acc_ada'); await s.progress(s.id, R(21800, 40, 40000)); assert.deepEqual(await s.row(), [0, null, null, null]); await s.progress(s.id, R(60, 51)); assert.equal((await s.row())[0], 60); });
