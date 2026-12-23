@@ -1,0 +1,16 @@
+/* over the rain map: a warning at the top of it, with what the map says of the rain, and who made it, under that */
+.i-weather-map > .i-weather-over { position: absolute; z-index: 6; inset: 10px 64px auto 10px; display: flex; pointer-events: none; }
+.i-weather-map > .i-weather-over:empty { display: none; }
+.i-weather-over > .i-weather-chip { pointer-events: auto; min-height: var(--tap); padding: var(--s1) var(--s4) var(--s1) var(--s3); border: 0; border-radius: 22px; text-align: start; line-height: 1.25; cursor: pointer; box-shadow: var(--shade); transition: transform var(--quick) var(--ease); }
+.i-weather-chip > .i-glyph { flex: none; }
+.i-weather-chip:active { transform: scale(.98); }
+.i-weather-map[data-over] [class~="radar-wrap"] > :is([class~="wx-radar-said"], [class~="map-scale"], [class~="radar-dry"], button[class~="radar-credit"]) { margin-top: calc(var(--over, var(--tap)) + var(--s2)); }
+/* (and who made it goes under what's said of the rain at any width, since the map's own column is no wider than a phone) */
+.i-weather-map[class] [class~="radar-wrap"]:has(> [class~="wx-radar-said"]:not(:empty)) > button[class~="radar-credit"] { top: 4rem; }
+/* (the place it's about is over another that's nearly on it, unless that one has the keyboard, and what's been asked of a spot is over both) */
+.i-weather-map [class~="map-pin"] { z-index: 1; }
+.i-weather-map :is([class~="map-other"]:focus-visible, [class~="map-read"]) { z-index: 2; }
+/* (the map's own menu opens over all of that) */
+.i-weather-map:has([class~="layer-menu"]:not([hidden])) > .i-weather-over { visibility: hidden; }
+@media (hover: hover) { .i-weather-chip:hover { text-decoration: underline; } }
+@media (forced-colors: active) { .i-weather-over > .i-weather-chip { border: 1px solid; } }
