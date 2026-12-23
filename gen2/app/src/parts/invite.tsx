@@ -5,6 +5,7 @@ import type { AnswerOf } from '@inflite/contract';
 import { home } from '../chat/home.ts';
 import { call, confirmThen, me, refresh, useRoute } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
+import { faceOf } from './faces.ts';
 import { until } from './getting-in.ts';
 import type { Space } from './kinds.ts';
 import { useNow } from './now.ts';
@@ -32,7 +33,7 @@ export function Invite({ space: to = '', spaces, friend = false, onClose }: { sp
     {here && <Rows><Row wrap title="Chat with them as soon as they join" detail="They’ll be in your People, and you in theirs." end={<Switch label="Chat with them as soon as they join" on={chats} onChange={chat} />} /></Rows>}
     {!to && runs.length > 0 && <Select label="Share a space with them" value={chosen ? space : ''} onChange={choose} options={[{ value: '', label: 'Not yet' }, ...runs.map((s) => ({ value: s.id, label: s.name }))]} />}
     {chosen && <Stack gap={2}><Text strong>{`In ${chosen.name}, they can`}</Text><Choice label={`What they can do in ${chosen.name}`} value={may} onChange={allow} options={MAY} /></Stack>}
-    {settled && near.size > 0 && <div><Label>Already in a space with you</Label><Rows>{[...near].map(([id, n]) => <Person key={id} id={id} name={n} detail="Add them straight away. They’re told." onOpen={() => { void put(id, n); }} />)}</Rows></div>}
+    {settled && near.size > 0 && <div><Label>Already in a space with you</Label><Rows>{[...near].map(([id, n]) => <Person key={id} id={id} name={n} src={faceOf(id)} detail="Add them straight away. They’re told." onOpen={() => { void put(id, n); }} />)}</Rows></div>}
     <Field label="Who’s it for?" value={name} onInput={set} maxLength={80} hint="So that you can tell your invitations apart." onEnter={() => { void make(); }} />
     <Stack gap={2}><Text strong>They join as</Text><Choice label="What they join as" value={role} onChange={be} options={[{ value: 'member', label: 'A member' }, { value: 'guest', label: 'A guest' }]} /><Text size={2} tone="mut">{role === 'member' ? 'A member can connect their own calendars and mail, make spaces and invite others. They only see what you share with them.' : 'A guest sees what’s shared with them. They can’t invite anyone, make spaces or connect anything.'}</Text></Stack>
     <Fold label="Their email address" open={more} onToggle={open}><Field label="Email" type="email" value={email} onInput={mail} autoComplete="off" hint="It’s kept with their account, so that they can use it to get back in. Nothing’s sent to it." error={bad?.field === 'email' ? bad.message : undefined} /></Fold>

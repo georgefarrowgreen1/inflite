@@ -1,6 +1,6 @@
 # Staging
 
-A whole second InFlite 2 at `2-next.inflite.ai`, to try a release on before anyone meets it. It has its own Workers, databases, files, keys and passkeys, all named `inflite2-next-…`, and shares no data with the live site. It’s in the same Cloudflare account, though, so whoever or whatever can release to staging could change the live site and the first generation too. From GitHub, it asks for the owner first, as the live one does ([going live](going-live.md), “Releasing from GitHub”). The first generation isn’t in it either: a stand-in with invented people, `inflite2-next-gen1`, takes its place there and nowhere else, so nobody’s real data is ever there. `npm run dev -- --gen1` tries it with the real thing’s code, on your own computer.
+A whole second InFlite 2 at `2-next.inflite.ai`, to try a release on before anyone meets it. It has its own Workers, databases, files, keys and passkeys, all named `inflite2-next-…`, and shares no data with the live site. It’s in the same Cloudflare account, though, so whoever or whatever can release to staging could change the live site and the first generation too. From GitHub, it asks for the owner first, as the live one does ([going live](going-live.md), “Releasing from GitHub”). The first generation isn’t in it either: a stand-in with invented people, `inflite2-next-gen1`, takes its place there and nowhere else, so nobody’s real data is ever there. `npm run dev -- --gen1` tries it with the real thing’s code, on your own computer; add `--diary --files --moves=diary:ask,files:ask` to move a whole diary and its files from it.
 
 ## Make it, once
 
@@ -66,6 +66,89 @@ Release each change here first. Staging is strict: an answer the contract doesn�
 - Undo the release (below), see that it all still works, and release again.
 
 The iPhone app for staging is InFlite Next. It can be on a phone beside the live one.
+
+## Practise moving across
+
+Before anything of anyone’s moves on the live site, it’s moved here first, by hand, against the stand-in. `tests/e2e/practice.test.ts` does the same with every change, so what’s left to look for is how it reads, how long it takes, and what a phone does.
+
+`MOVES` in `services/live/wrangler.jsonc`, under `next`, says what may move on staging. It has to name an area before that one can be practised: `diary:all,files:all,photo:all,weather:all`. Send the stand-in again whenever `tools/older` has changed, before the release:
+
+```sh
+node tools/practice.mjs send --env next --go
+npm run release -- next --go
+```
+
+Whoever accepts an invitation as a member (nothing of a guest’s moves) with the name Maya, Tom or Ada has that one’s things there. Maya’s are as many as anybody’s, Tom’s are few, and Ada’s are for leaving some out. Nobody else can join as one of them until that account has gone, which is fourteen days after it’s deleted in Settings. So go back, fill it again and carry on with the same account. Or sign in as them, and within ten minutes have the account go at once, from the browser’s console:
+
+```js
+await (await fetch('/v2/me', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sure: 'delete my account', now: true }) })).json()
+```
+
+Someone who has gone back isn’t moved again by `all`. They press Move.
+
+### The diary
+
+1. Fill it. It says what’s there: write the numbers down.
+
+   ```sh
+   node tools/practice.mjs diary --env next
+   ```
+
+2. Join as Maya, on a computer and a phone. With `diary:all` it begins as soon as InFlite’s open, and Settings, From the older InFlite says how it’s going. It takes about five minutes, as 1.0 only answers someone 240 times in a minute. People come first, and reminders last.
+3. It stops before the reminders, as nothing here can ring yet. Turn notifications on, on the phone.
+4. Compare. People, events, notes and reminders are as many here as there. The one called “New reminder” isn’t counted: it’s only just been begun.
+5. Look at the calendars. The two of bank holidays are read from their own address. One “Club fixtures” can’t be, and it says so: that one still arrives through the stand-in. The other, and “The old job”, came from files, and are Maya’s own now.
+6. Look at a few awkward ones: “Everything about the kitchen” (30 KB), “The whole move, room by room” (200 ticks), “Pay the rent” (the 31st, or a month’s last day), the night shift over the clocks changing, and the two Rowan Ashes.
+7. Change something there, as a phone that was asleep would, and see it here within the hour, or on opening InFlite half an hour later. What’s removed there goes an hour after that.
+
+   ```sh
+   node tools/practice.mjs diary late --env next
+   ```
+
+8. Rename a note here and seal another. Then go back, in Settings, and look at the stand-in. It has the new name, not the sealed note, and as many reminders still to ring as are to come.
+
+   ```sh
+   node tools/practice.mjs diary back --env next
+   ```
+
+9. Move again. Everything’s there once, the calendars from files too.
+
+**Stopped halfway.** Have it stop, then join as Tom. Some of his diary comes, and nothing’s lost or said to be. Then have it answer again: it goes on by itself, within a few minutes, or about as long again as it was stopped for. (What Maya’s asks for counts too. If nothing of his comes, let it answer more first.) Do it once each with `503`, `429`, `half` and `lost`, going back in between. The diary has ways of its own too: `change` (something changes just after it’s listed), `empty` (it says there’s nothing there), `short` (it leaves out a reminder it has counted) and `links` (it can’t say where a calendar is kept, so each is connected by hand).
+
+```sh
+node tools/practice.mjs diary stop --as 503 --after 12 --env next
+node tools/practice.mjs diary back --env next
+```
+
+`empty` says most once there’s something here: go back first, then have it be empty and move again. It has to stop and ask, and take nothing away.
+
+**Leaving some out.** Join as Ada, let it all move, and go back. In Connections, disconnect Notes and pause People. Move again: her calendar and reminders come, People waits until it’s started again, and nothing comes of Notes.
+
+### Files and the photo
+
+The same four commands, with `files`. A photo each is filled with them. Files, folders and earlier versions are as many here as the command says, and nothing from Maya’s Trash comes.
+
+1. Open each of Maya’s, in its folder. “Lease.pdf” has an earlier version. “Empty.txt” is empty, and is meant to be.
+2. Tom’s film is 25 MB, the biggest there can be: it comes whole. Ada’s are 240, a few at a time.
+3. After `files late`, open InFlite again. Within a minute or two there’s a new folder with a file in it, one replaced with the old one under Earlier versions, one renamed and moved, and another photo. What was removed there is still here.
+4. Go back. What came is in the Bin, but for what you’ve changed here, and each InFlite keeps the photo it has. Move again: everything’s there once.
+
+Its own ways to go wrong are `spoil` (a byte is wrong), `short` (one’s missing) and `change` (a file’s replaced as it’s read). None may leave a file here that isn’t the same as there. With `--times 1` it’s put right in about five minutes. Left wrong, a file is tried for a day, then named, with a way to bring the rest without it.
+
+### Weather
+
+The same again, with `weather`.
+
+1. Maya has six places. The first becomes her home, unless she has one here. Two in Whitby are close together, one is by the date line in Fiji, one has no name and goes by where it is, and one has a very long one. Her units come as well: °F with miles an hour.
+2. Turn notifications on, and have InFlite tell her of rain and warnings when Weather offers. The stand-in then has none to tell of: `node tools/practice.mjs weather back --env next` says so.
+3. Remove a place here, then add one there with `weather late`. The new one comes, and the one you removed doesn’t.
+4. Go back. The places stay here, and the stand-in tells her of rain and warnings again.
+
+Tom has never opened Weather there, so his move is done at once, with nothing in it. Ada’s can’t be read, so hers stops and says it stays there for now. Its own ways to go wrong are `list` (what it gives isn’t a list of places) and `none` (it says there are none, where there were some). Neither may change anything here.
+
+### All of it
+
+Do each area by itself before all of them at once. Going back past 2.1.1 is refused while anything has moved, which is right: try that as well.
 
 ## Go back
 

@@ -219,6 +219,54 @@ It looks at [the status page](status.md) too, in a job of its own, once there is
 
 Go back if people can’t sign in, if anything’s missing that was there before, or if the first generation gets slower. Write down what happened before trying again.
 
+## 8. Moving people across
+
+From 2.1, what people have in the first generation can move its home here, one area at a time ([moving across](moving-across.md) says what comes and what stays). Nothing there is deleted, and it can be undone.
+
+`MOVES`, in `services/live/wrangler.jsonc`, is the one switch. It’s empty on the live site until the owner says otherwise. Each part is an area and who it’s for:
+
+| Say | And |
+| --- | --- |
+| `diary:owner` | It’s offered to the owner, and to nobody else |
+| `diary:ask` | It’s offered to everyone, and moves when they press Move |
+| `diary:all` | It begins by itself, the next time each person opens InFlite |
+
+Each step below is a release of its own, one minor number up, with a yes of its own. Put a week between them.
+
+**First, the calendars people follow.**
+
+1. **Owner.** Say yes to one small change in the accounts repository: `functions/_gen2.js` gives InFlite 2 the address of each calendar someone follows (`POST gen2/calendars`, with the key from section 1).
+2. **Builder.** Merge it before `MOVES` has `diary` in it, and watch the deployment until it’s green.
+
+Without it, each person pastes each calendar’s address once, and until then those calendars still arrive through the older InFlite. If it goes live later, InFlite 2 asks again within a day and goes on by itself. *To go back:* take the change out. Calendars already connected carry on.
+
+**Then each area,** in this order: `diary`, `files`, `photo` on another day, then `weather`.
+
+1. **Builder.** Practise it on staging, to the end ([staging](staging.md), “Practise moving across”).
+2. **Owner.** Turn notifications on in InFlite 2, on every device that should ring. Reminders wait for that.
+3. **Builder.** Release with `diary:owner`, and count before and after as in section 3.
+4. **Owner.** In Settings, From the older InFlite, press Move. A full diary takes about five minutes, and files take as long as they’re big. It goes on if InFlite’s closed.
+5. **Owner.** Look at both numbers of each part, and at what’s under “Still in the older InFlite”. Then live with it for a week, and look for what’s in the table below.
+6. **Owner.** Say yes to everyone. **Builder.** Release with `diary:all`, or with `diary:ask` if people should choose.
+7. **Builder.** Look at `live`’s errors for a day, and at How InFlite is running. Anyone whose move has stopped is told in their own Settings, with what to do.
+
+| Area | During the week |
+| --- | --- |
+| `diary` | Connect any calendar it asks for. A reminder rings once and not twice, a repeating one comes round, and something added in the older InFlite arrives. Then press “Bring it here” for the morning summary, in Settings, Notifications |
+| `files` | Open a few in both: the biggest, the oldest, and one with earlier versions. Replace one in the older InFlite, and see it replaced here |
+| `photo` | Change it in one, and see it change in the other |
+| `weather` | Home and every place are right, and so are the units. Have InFlite tell you of rain and warnings, when Weather offers, and see one notice and not two |
+
+Files that come count towards the room each person has here, which is 1 GB (`ROOM_GB`), but the move doesn’t stop at it: all of them come. Settings says so where it offers the move, though with `files:all` it has mostly begun before anybody reads that. Somebody with more than that sees it in Storage and in Library, and can’t add another file until they’ve cleared some.
+
+*To go back:*
+
+| Who | Do |
+| --- | --- |
+| One person | They press “Go back to the older InFlite” in Settings, From the older InFlite. What they’ve changed in their diary here is sent there first. Files and places they’ve added or changed here stay here |
+| Nobody new | Take the area out of `MOVES` and release. What hadn’t finished moving goes back by itself, and what had moved stays moved. Changes made in the older InFlite still come to a diary, but no longer to files, places or a photo |
+| The release itself | Section 3. First take everything out of `MOVES` and release, or somebody could begin as it goes back. What had moved stays moved. It never goes back past 2.1.1, even once everyone has gone back |
+
 ## Releasing from GitHub
 
 “Put InFlite 2 on staging or live” is started by hand. It runs every check, then does the release in section 3. It does nothing without a token, and GitHub shows it only once the file is on the repository’s default branch (section 3).
@@ -245,7 +293,7 @@ A later decision, and the owner’s alone. Nothing here does it. Two things come
 
 | What | Needed for | Before it can go |
 | --- | --- | --- |
-| The Worker `inflite-apps` | Carrying on with an account; calendar, notes, people and reminders; Weather’s data; Fitness, routes and Astra; Markets; chats; Status | Each has a home of its own in `gen2`, and its data has been copied and checked |
+| The Worker `inflite-apps` | Carrying on with an account; calendar, notes, people and reminders, for anyone who hasn’t moved (section 8); Weather’s data; Fitness, routes and Astra; Markets; chats; Status | Each has a home of its own in `gen2`, and its data has been copied and checked |
 | The Worker `inflite-email` | The owner’s mailbox at `inflite.ai`, and the rule that sends mail there | The mailbox is moved into `services/mail`, then the rule |
 | The Worker `inflite-routing` | The route planner | It may stay: `services/routes` is only its front |
 | `today/public` in this repository | Hive’s engine and Fitness’s frame, at build time | Moved into `gen2` |

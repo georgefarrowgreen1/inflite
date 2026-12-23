@@ -125,12 +125,14 @@ jobs:
       - *accounts
       - *node
       - *packages
-      - name: Is the bridge there?
+      - &bridge
+        name: Is the bridge there?
         id: bridge
         run: |
           if [ -f ../georgefarrowgreen/functions/_gen2.js ]; then echo "there=yes" >> "$GITHUB_OUTPUT"
           else echo "::notice::The accounts repository has no bridge to InFlite 2 on this branch yet, so these tests were left out."; fi
-      - name: The first generation, with two people who have data there
+      - &older
+        name: The first generation, with two people who have data there
         if: steps.bridge.outputs.there
         run: |
           export GEN1_STATE="$RUNNER_TEMP/gen1"
@@ -139,14 +141,37 @@ jobs:
           echo "127.0.0.1 chat.localhost" >> /etc/hosts
           mkdir -p "$GEN1_STATE"
           cd gen2
-          nohup node tools/gen1.mjs > "$RUNNER_TEMP/gen1.log" 2>&1 &
+          nohup node tools/gen1.mjs $GEN1_MORE > "$RUNNER_TEMP/gen1.log" 2>&1 &
           for _ in $(seq 120); do [ -f "$GEN1_STATE/up" ] && exit 0; sleep 5; done
           tail -50 "$RUNNER_TEMP/gen1.log"
           exit 1
-      - name: Accounts, chats, fitness, mornings, keys, files and rules that come across
+      - name: Accounts, chats, fitness, mornings, keys, files, rules and weather that come across
         if: steps.bridge.outputs.there
         working-directory: gen2
-        run: node --test --test-concurrency=1 tests/e2e/gen1.test.ts tests/e2e/b1-gen1.test.ts tests/e2e/keys-gen1.test.ts tests/e2e/morning-gen1.test.ts tests/e2e/carry-gen1.test.ts tests/e2e/rules-gen1.test.ts tests/e2e/chat.test.ts tests/e2e/fitness.test.ts
+        run: node --test --test-concurrency=1 tests/e2e/gen1.test.ts tests/e2e/b1-gen1.test.ts tests/e2e/keys-gen1.test.ts tests/e2e/morning-gen1.test.ts tests/e2e/carry-gen1.test.ts tests/e2e/calendars-gen1.test.ts tests/e2e/rules-gen1.test.ts tests/e2e/weather-moves-gen1.test.ts tests/e2e/chat.test.ts tests/e2e/photo.test.ts tests/e2e/fitness.test.ts
+      - name: What the first generation said
+        if: failure() && steps.bridge.outputs.there
+        run: tail -200 "$RUNNER_TEMP/gen1.log"
+
+  # (by itself, as it takes as long as all of those together: the first generation answers one person only so many times in a minute)
+  diary:
+    name: A whole diary, moved from the first generation
+    runs-on: ubuntu-24.04
+    container: *browser
+    timeout-minutes: 40
+    env:
+      GEN1_MORE: --diary --files
+    steps:
+      - *checkout
+      - *accounts
+      - *node
+      - *packages
+      - *bridge
+      - *older
+      - name: Moved, counted, changed there, gone back and moved again
+        if: steps.bridge.outputs.there
+        working-directory: gen2
+        run: node --test tests/e2e/move-gen1.test.ts
       - name: What the first generation said
         if: failure() && steps.bridge.outputs.there
         run: tail -200 "$RUNNER_TEMP/gen1.log"

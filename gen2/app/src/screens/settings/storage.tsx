@@ -22,9 +22,9 @@ export const Storage: Section = () => {
 
 /** What there is to clear, as words that begin a sentence: "The Bin has 200 MB". */
 const clearable = (r: Room) => [r.bin > 0 && `the Bin has ${sizeName(r.bin)}`, r.versions > 0 && `earlier versions of your files take ${sizeName(r.versions)}`].filter((x) => x !== false);
-/** Said once there's a tenth of it left: what's taking it, and the way to some more. */
+/** Said once there's a tenth of it left, or when more than there's room for has come from the older InFlite: what's taking it, and the way to some more. */
 export function nearlySaid(r: Room): string | null {
-  if (r.used <= r.limit * .9) return null; const left = r.limit - r.used, first = left <= 0 ? 'There’s no room left for files.' : `There’s ${sizeName(left)} left for files.`, clear = listOf(clearable(r));
+  if (r.used <= r.limit * .9) return null; const left = r.limit - r.used, first = left < 0 ? `Your files take ${sizeName(-left)} more than you have room for, so you can’t add another yet.` : !left ? 'There’s no room left for files.' : `There’s ${sizeName(left)} left for files.`, clear = listOf(clearable(r));
   return `${first} ${clear ? `${clear.charAt(0).toUpperCase()}${clear.slice(1)}, so clear ${r.bin > 0 && r.versions > 0 ? 'those' : r.bin > 0 ? 'that' : 'them'} first.` : 'Removing something large, then emptying the Bin, makes the most.'}`;
 }
 function InAll({ r, of }: { r: Room; of: Read<Room> }) {

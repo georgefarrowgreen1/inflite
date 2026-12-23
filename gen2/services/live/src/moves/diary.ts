@@ -224,6 +224,8 @@ async function calendars(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
     if (body.left) words.push(`${body.left === 1 ? 'One thing' : `${body.left} things`} you’d added to “${cal.name}” couldn’t be matched.`);
   }
   if (waits && !late.length && !hand.length) return { again: 20, ...words.length ? { was: { words: [...w.words ?? [], ...words] } } : {} };
+  // (asked for as each was let go of; but nothing's read while links are gone through again, for a part that came just then, and that put it off)
+  if (!waits && without.size) h.ring(`sync:${part}`, h.d.now());
   const names = (x: string[]) => x.map((n) => `“${n}”`).join(', ').replace(/, ([^,]*)$/, ' and $1'), spoken = [...w.words ?? [], ...words];
   const note = [late.length && `${names(late)} couldn’t be read directly. ${late.length === 1 ? 'It still arrives' : 'They still arrive'} through the older InFlite.`, hand.length && `Connect ${names(hand)} again by ${hand.length === 1 ? 'its' : 'their'} own address. Until then ${hand.length === 1 ? 'it still arrives' : 'they still arrive'} through the older InFlite.`, ...spoken].filter(Boolean).join(' ') || null, given = { note, was: { words: spoken.length ? spoken : null } };
   if (late.length || hand.length || waits) return { ...given, needs: late.length || hand.length ? 'calendars' : null, again: waits ? 20 : late.length ? 6 * HOUR : DAY };
@@ -288,10 +290,12 @@ const wake = (h: Hands, actor: Actor) => tolled(h, actor, true);
 /** The same though they live here, for someone who's leaving: nothing here reminds them any more. */
 export const ringThere = (h: Hands, actor: Actor) => tolled(h, actor, true, true);
 async function tolled(h: Hands, actor: Actor, on: boolean, leaving = false): Promise<boolean> {
-  const id = 'gen1-reminders', { older } = h.d, { api } = await h.open(id, actor), { bells = [] } = await older!.there(api, id), by = new Map(bells.map((b) => [b.ref, b])), had = was((await part(h, id))!).silenced ?? {};
+  const id = 'gen1-reminders', { older } = h.d, { c, api } = await h.open(id, actor), { bells = [] } = await older!.there(api, id), by = new Map(bells.map((b) => [b.ref, b])), had = was((await part(h, id))!).silenced ?? {};
   // (one with no `to` was begun and never finished: asked again for the version it was asked for, it's done once)
   const begun = Object.entries(had).filter(([, s]) => on ? s.waking : !s.to && !s.waking).map(([ref, s]) => ({ ref, v: s.v, updated: s.from })), known = new Set(begun.map((b) => b.ref));
   const fresh = (on ? older!.toWake(bells, new Map(Object.entries(had)), new Date(h.d.now())) : older!.toHush(bells)).filter((b) => !known.has(b.ref)); const turn: Pick<Bell, 'ref' | 'v' | 'updated'>[] = [...begun, ...fresh], tries = new Map<string, number>(); let all = true;
+  // (a quiet one no longer says when it would have rung. So what's listed is read, after the list: one made or changed since then goes on ringing there until the next reading)
+  if (!on && turn.length) for (let since = (await rowOf(h.env, h.account, id))?.cursor ?? null; ;) { const got = await c.pull!({ since, api }), a = await arrived(h, actor, c, api, { ...got, gone: [] }); await h.spread(a.touched); if (!got.more || !got.cursor || got.cursor === since) break; since = got.cursor; }
   while (turn.length) {
     const now = turn.splice(0, AT_A_TIME), r = (await part(h, id))!, again: typeof turn = [];
     if (!leaving && (on ? r.state !== 'returning' && r.state !== 'back' : r.state !== 'moved')) return false;
@@ -302,7 +306,7 @@ async function tolled(h: Hands, actor: Actor, on: boolean, leaving = false): Pro
       const bell = by.get(b.ref), got = on ? await older!.speak(api, { ref: b.ref, v: b.v, updated: b.updated, open: true, on: false, due: bell?.due ?? null }) : await older!.hush(api, b);
       if (got.did === 'done') { marks.push([b.ref, b.updated, got.now!.updated]); done[b.ref] = on ? null : { at: iso(h.d.now()), to: got.now!.updated }; } else if (got.did === 'gone') done[b.ref] = null; else if (got.did === 'past') done[b.ref] = { waking: null, at: iso(h.d.now()), to: b.updated };
       // (someone else was first. What it is now decides whether there's still anything to do)
-      else if (on ? got.now!.open && !got.now!.on : got.now!.open && got.now!.on) again.push(got.now!); else done[b.ref] = !on && known.has(b.ref) && !got.now!.on ? { at: iso(h.d.now()), to: got.now!.updated } : null;
+      else if (on ? got.now!.open && !got.now!.on : got.now!.open && got.now!.on && got.now!.due === bell?.due) again.push(got.now!); else done[b.ref] = !on && known.has(b.ref) && !got.now!.on ? { at: iso(h.d.now()), to: got.now!.updated } : null;
     }
     if (marks.length) await asking(h.env.CORE, actor, 'source.mark', { body: { connector: id, marks } });
     await h.put((await part(h, id))!, { was: { silenced: done } });

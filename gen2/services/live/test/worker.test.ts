@@ -2,7 +2,7 @@
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild'; import { Miniflare, convertV4MiniflareOptions } from 'miniflare'; import type { Actor, Call, LiveNote, Reply, RouteName } from '@inflite/contract'; import { newId, rawCall } from '@inflite/server'; import { testActor } from '@inflite/server/testing.ts';
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url)), date = '2026-10-01', ada = testActor({ account: 'acc_ada' }), tom = testActor({ account: 'acc_tom', access: 'ses_tom' });
-const CONNECTORS = `export const older = undefined; export const connectors = [{ id: 'link', name: 'Link', kind: 'calendar', gives: 'Events', hosts: ['*'], reads: ['event'], signIn: { how: 'fields', fields: [{ id: 'url', label: 'Link', type: 'url' }] }, every: 30,
+const CONNECTORS = `export const older = undefined, readFile = undefined; export const connectors = [{ id: 'link', name: 'Link', kind: 'calendar', gives: 'Events', hosts: ['*'], reads: ['event'], signIn: { how: 'fields', fields: [{ id: 'url', label: 'Link', type: 'url' }] }, every: 30,
   who: async ({ api }) => (await api.fetch(api.fields.url)).text(), pull: async ({ api }) => ({ items: [{ type: 'event', ref: 'a', title: await (await api.fetch(api.fields.url)).text(), data: {} }], cursor: null }) }];`;
 // (core, identity and mail in one: who's in a space, who someone is, and "kept" for anything given)
 const AROUND = `import { WorkerEntrypoint } from 'cloudflare:workers'; let applied = [], loud = { spc_home: ['acc_ada', 'acc_tom'] };

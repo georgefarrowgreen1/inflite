@@ -4,6 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { Button, CopyBox, Label, Loud, Person, Rows, Stack, Steps, Text, Waiting } from '@inflite/ui';
 import { load, me, refresh, useRoute } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
+import { faceOf } from './faces.ts';
 import { TickRow } from './pick.tsx';
 import { NeedsConnection } from './state.tsx';
 import { useSpaces } from './where.tsx';
@@ -46,7 +47,7 @@ export function ChooseTrusted({ not = [], onDone, onBack }: { /** who's been cho
     {differ && <Text live tone="bad">{`Then don’t choose ${first} yet. Ask them to look again in a minute. If the words still differ, tell whoever runs InFlite.`}</Text>}<Trouble of={doing.error} />
     <Button kind="go" wide disabled={!!doing.busy} onClick={() => { void trust(check.box); }}>{doing.busy ? 'Choosing' : 'They’re the same'}</Button><Button wide disabled={!!doing.busy} onClick={() => differs(true)}>They’re different</Button><Button wide disabled={!!doing.busy} onClick={() => compare(null)}>Back</Button></Stack>; }
   return <Stack><Text tone="mut">If you’re locked out, they can let you back in after you’ve read them two words. Choose someone you’d trust with your account: if they wanted to, they could get into it. You’d be told, and if you’ve been using InFlite you’d have a day to stop it. They’re told you chose them.</Text>
-    {all === undefined ? <Waiting lines={2} label="Finding people you know" /> : !all.length ? <Text>There’s no one to choose yet. Once you share a space with someone, you can choose them in Settings.</Text> : <><Label>Who do you trust?</Label><Rows>{all.map((p) => <Person key={p.id} id={p.id} name={p.name} detail={p.detail} on={p.id === who} onOpen={() => set(p.id)} end={p.id === who ? 'Chosen' : undefined} />)}</Rows></>}
+    {all === undefined ? <Waiting lines={2} label="Finding people you know" /> : !all.length ? <Text>There’s no one to choose yet. Once you share a space with someone, you can choose them in Settings.</Text> : <><Label>Who do you trust?</Label><Rows>{all.map((p) => <Person key={p.id} id={p.id} name={p.name} src={faceOf(p.id)} detail={p.detail} on={p.id === who} onOpen={() => set(p.id)} end={p.id === who ? 'Chosen' : undefined} />)}</Rows></>}
     <Trouble of={doing.error} /><NeedsConnection>Choosing someone needs a connection.</NeedsConnection>
     {!!all?.length && <Button kind="go" wide disabled={!who || !!doing.busy} onClick={() => { void choose(); }}>{doing.busy ? 'Asking' : name ? `Choose ${name}` : 'Choose'}</Button>}<Button wide onClick={onBack}>Back</Button></Stack>;
 }

@@ -4,6 +4,7 @@ import { useState } from 'preact/hooks';
 import { Button, Choice, Field, Label, Line, Person, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
 import { call, confirmThen, me, online, refresh, useRoute } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
+import { faceOf } from './faces.ts';
 import { Invite, MAY } from './invite.tsx';
 import type { Space } from './kinds.ts';
 import { NeedsConnection } from './state.tsx';
@@ -18,7 +19,7 @@ export function Members({ of: s, all, onLeft }: { of: Space; all: Space[]; onLef
   const who = me.value!, runs = s.role === 'owner', guest = who.role === 'guest', [open, set] = useState<'' | 'ask' | 'name' | 'leave' | 'close' | Member>(''), doing = useDoing(), shut = () => { set(''); doing.clear(); }, away = !online.value, people = useRoute('people.list', {}, { fresh: 60e3 }).data?.people ?? [];
   const run = async (go: () => Promise<unknown>, said: string, left = false) => { const r = await doing.run(go); if (!r.ok) return; shut(); if (left) onLeft(); say(said); await refresh((_, x) => x === 'core'); };
   return <div><Label>{count(s.members.length, 'person', 'people')}</Label><Stack>
-    <Rows>{s.members.map((m) => { const known = people.find((p) => p.account === m.account), own = m.account === who.account; return <Person key={m.account} you={own} id={known?.id ?? m.account} name={own ? `${m.name} (you)` : m.name} detail={ROLE[m.role]} href={own || runs || !known ? undefined : `/people/${known.id}`} onOpen={runs && !own ? () => set(m) : undefined} />; })}</Rows>
+    <Rows>{s.members.map((m) => { const known = people.find((p) => p.account === m.account), own = m.account === who.account; return <Person key={m.account} you={own} id={known?.id ?? m.account} src={faceOf(m.account)} name={own ? `${m.name} (you)` : m.name} detail={ROLE[m.role]} href={own || runs || !known ? undefined : `/people/${known.id}`} onOpen={runs && !own ? () => set(m) : undefined} />; })}</Rows>
     <NeedsConnection>Changing who’s in a space needs a connection.</NeedsConnection>
     <Line>{runs && !guest && <Button disabled={away} onClick={() => set('ask')}>Invite someone</Button>}{s.role !== 'view' && <Button disabled={away} onClick={() => set('name')}>Rename</Button>}<Button disabled={away} onClick={() => set('leave')}>Leave</Button>{runs && <Button kind="bad" disabled={away} onClick={() => set('close')}>Close it</Button>}</Line>
     {open === 'ask' && <Invite space={s.id} spaces={all} onClose={shut} />}{open === 'name' && <Rename of={s} onClose={shut} />}
