@@ -7,7 +7,7 @@ import type {} from './hands.ts';
 
 interface Heard { do: string; [k: string]: unknown }
 interface App { heard: Heard[]; hello: { pass: { account: string; id: string } | null; health: string; notices: string; waiting: number; can: { health: boolean; model: string } }; shares: object[]; token: string; health: string; refuse: Record<string, string>; says(d: object): void }
-declare global { var app: App }
+declare global { var app: App; var found: (() => void) | undefined; var webkit: { messageHandlers: { inflite: { postMessage(m: { do: string }): Promise<unknown> } } } }
 /** The app: what it holds outlasts a page, as a keychain does. Runs in the page. */
 const standIn = (place: { endpoint: string; keys: object }) => {
   const KEY = '#app', had = sessionStorage.getItem(KEY), app = { heard: [], refuse: {}, ...(had ? JSON.parse(had) as object : { hello: { v: 1, app: { version: '2.0.1', build: '7' }, ios: '26.1', can: { health: true, model: 'ready' }, pass: null, health: 'off', notices: 'ask', waiting: 0 }, shares: [], token: '', health: '' }) } as unknown as App, keep = () => { app.hello.waiting = app.shares.length; sessionStorage.setItem(KEY, JSON.stringify({ hello: app.hello, shares: app.shares, token: app.token, health: app.health })); };
@@ -69,6 +69,11 @@ test('Apple’s model is offered beside the others, and used once it’s chosen'
 test('signing out says what was shared would be lost, then tells the app, and ends its pass', { timeout: 60_000 }, async () => {
   const token = await p.evaluate(() => app.token); assert.equal((await as(token, '/v2/me')).status, 200); await open('/settings'); await p.evaluate(() => { app.shares = [{ id: '0f9c1f0e-6c1b-4c1e-9d59-1f2e3d4c5b6b', at: '', title: 'A picture', text: '' }]; app.refuse['shares.take'] = 'failed'; app.says({ t: 'state', hello: app.hello }); });
   await button('Sign out').click(); await says('Some changes haven’t been sent'); assert.equal((await heard('out')).length, 0); await button('Sign out anyway').click(); await p.waitForFunction(() => hands.data.state.value === 'out'); assert.equal((await heard('out')).length, 1); assert.equal(await p.evaluate(() => app.token), ''); assert.equal((await as(token, '/v2/me')).status, 401); assert.deepEqual(ada.errors, []);
+});
+test('signed out in the app while iOS is still finding its address: out at once, and the app’s are off', { timeout: 60_000 }, async () => {
+  await p.evaluate(() => hands.session.signIn()); await open('/settings'); await p.evaluate(() => { app.hello.notices = 'on'; const at = webkit.messageHandlers.inflite, was = at.postMessage; at.postMessage = async (m) => { if (m.do === 'notices.ask' && !globalThis.found) await new Promise<void>((ok) => { globalThis.found = ok; }); return was(m); }; void hands.session.keepNotified().catch(() => {}); }); await p.waitForFunction(() => !!globalThis.found);
+  await button('Sign out').click(); await p.waitForFunction(() => hands.data.state.value === 'out', null, { timeout: 5000 }); await p.evaluate(() => { globalThis.found!(); }); await until(() => p.evaluate(() => [app.hello.notices, localStorage.getItem('inflite:notices')]), ([how, left]) => how === 'off' && !left);
+  assert.equal((await (await s.db('live')).prepare('SELECT count(*) n FROM devices').first<{ n: number }>())!.n, 0);
 });
 test('an ordinary browser never loads it, mentions it or is asked anything', { timeout: 60_000 }, async () => {
   const scripts = new Set(sent.filter((u) => /\.js$/.test(u))), tom = await device(b, s, PHONE), got: string[] = []; tom.page.on('request', (r) => { got.push(r.url()); }); await join(tom, await s.invite({ role: 'member' }), 'Tom');

@@ -17,6 +17,10 @@ test('ending a sign-in closes its streams and its notifications, and no others',
   await w.t.ok(sys(w), 'live.end', { body: { access: ['ses_1'] } }); assert.deepEqual([one.closed, two.closed], [4001, null]); assert.deepEqual(one.said.at(-1), { t: 'signed-out' }); await tell(w, [{ space: 'acc_ada' }], [{ account: 'acc_ada', title: 'Hi', url: '/' }]); await w.pass(1000); assert.equal(one.said.length, 1); assert.deepEqual(w.out.map((o) => new URL(o.url).hostname), ['web.push.apple.com']);
   const late = await w.object('acc_ada').me.fetch(new Request('https://account/', { headers: { upgrade: 'websocket', 'x-account': 'acc_ada', 'x-access': 'ses_1' } })); assert.equal(late.status, 401, 'one that was already on its way'); await w.t.ok(sys(w), 'live.end', { body: {} }); assert.equal(two.closed, 4001);
 });
+test('an address given as its sign-in ended is let go of, whichever got here first', async () => {
+  const w = await world(), a = await browser(), n = async () => (await w.env.DB.prepare('SELECT access FROM devices').all<{ access: string }>()).results.map((d) => d.access); await w.t.ok(sys(w), 'live.end', { body: { access: ['ses_1'] } }); await w.t.call(w.ada, 'push.on', { body: a.sub }); assert.deepEqual(await n(), []);
+  await w.t.ok({ ...w.ada, access: 'ses_2' }, 'push.on', { body: a.sub }); assert.deepEqual(await n(), ['ses_2'], 'signed in again, it’s theirs');
+});
 test('ending the others leaves the one that asked its stream, its notifications, and a way back', async () => {
   const w = await world(), here = w.socket('acc_ada', 'ses_1'), there = w.socket('acc_ada', 'ses_2'), a = await browser(), b = await browser('https://web.push.apple.com/xyz'); await w.t.ok(w.ada, 'push.on', { body: a.sub }); await w.t.ok({ ...w.ada, access: 'ses_2' }, 'push.on', { body: b.sub });
   await w.t.ok(sys(w), 'live.end', { body: { keep: 'ses_1' } }); assert.deepEqual([here.closed, there.closed], [null, 4001]); assert.deepEqual((await w.env.DB.prepare('SELECT access FROM devices').all<{ access: string }>()).results.map((r) => r.access), ['ses_1']);
