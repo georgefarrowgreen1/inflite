@@ -7,6 +7,10 @@ test('what’s wrong is named, with the size it’s wrong at', { timeout: 40_000
   const p = await b.newPage(); await p.setContent(page('<button class="tiny">Save</button><button></button><div class="far">Too far</div>', '.tiny{min-height:20px;height:20px}.far{width:360px}')); const wrong = await look(p, 'bad', out), has = (x: RegExp) => assert.ok(wrong.some((w) => x.test(w)), `${x} isn’t in:\n${wrong.join('\n')}`);
   has(/^phone: under 44px: “Save” \d+×20$/); has(/^320px: sticks out sideways: the page, by 40px$/); has(/^wide light: button-name/); assert.ok(!wrong.some((w) => /^(phone|middle|wide): sticks out/.test(w))); assert.equal(readdirSync(out).length, 6);
 });
+test('what’s put in its place a moment after the page narrows doesn’t stick out, and what stays out does', { timeout: 40_000 }, async () => {
+  const at = async (follows: boolean) => { const p = await b.newPage(); await p.setContent(page(`<div class="map"><b class="pin">S</b></div><script>const map = document.querySelector('.map'), pin = map.firstChild, put = () => { pin.style.left = map.clientWidth - 40 + 'px'; }; put(); ${follows ? 'new ResizeObserver(() => requestAnimationFrame(() => requestAnimationFrame(put))).observe(map);' : ''}</script>`, '.map{position:relative;height:200px;overflow:clip}.pin{position:absolute;top:0;width:28px}')); const { wrong } = await lookAt(p, 'phone', follows ? 'follows' : 'stays', out); await p.close(); return wrong; };
+  assert.deepEqual(await at(true), []); assert.ok((await at(false)).some((w) => /^320px: sticks out sideways: b\.pin “S”$/.test(w)));
+});
 test('nothing is said of a page with nothing wrong', { timeout: 40_000 }, async () => { const p = await b.newPage(); await p.setContent(page('<button>Save</button><p>Six panels, and <a href="#x">a link in a sentence</a>.</p>')); assert.deepEqual(await look(p, 'good', out), []); });
 
 test('words twice the size are photographed on the narrowest phone, and what they push out is named', { timeout: 40_000 }, async () => {

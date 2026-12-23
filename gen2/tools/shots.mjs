@@ -45,6 +45,8 @@ const sideways = () => {
   for (const e of document.querySelectorAll('main *, #pane *, dialog[open] *, .i-dock *')) { const r = e.getBoundingClientRect(); if (!r.width || !r.height || e.closest('.i-sr, svg') || !(r.right > w + 1 || r.left < -1) || !e.checkVisibility({ visibilityProperty: true }) || rolls(e) || cropped(e)) continue; out.push(say(e)); if (out.length > 3) break; }
   return out;
 };
+/** What does once nothing's moving: a map's pins are put in their places a frame or two after the page has changed size. */
+const sticking = async (page) => { let out = await page.evaluate(sideways); for (let n = 0; out.length && n < 3; n++) { await calm(page); out = await page.evaluate(sideways); } return out; };
 /** Controls a thumb can't reliably hit: under 44px either way, counting what a control's label or a pseudo-element adds. A link in a sentence is let off. */
 const small = () => {
   const out = [], top = document.querySelector('dialog[open]') ?? document, over = new CSSStyleSheet();
@@ -73,11 +75,11 @@ export async function lookAt(page, size, name, out, { long = false, big = false 
     // (words that fade in as they change are faint for a moment, so what's wrong is what still is when nothing's moving)
     let found = await axe(page); if (found.length) { await calm(page); found = await axe(page); } wrong.push(...found.map((x) => `${size} ${theme}: ${x}`));
   }
-  await page.emulateMedia({ colorScheme: 'light' }); wrong.push(...(await page.evaluate(sideways)).map((x) => `${size}: sticks out sideways: ${x}`)); const lime = await page.evaluate(limes); if (lime.length) wrong.push(`${size}: more than one lime button: ${lime.join(', ')}`); if (size !== 'phone') { await touch(false); return { wrong, note }; }
+  await page.emulateMedia({ colorScheme: 'light' }); wrong.push(...(await sticking(page)).map((x) => `${size}: sticks out sideways: ${x}`)); const lime = await page.evaluate(limes); if (lime.length) wrong.push(`${size}: more than one lime button: ${lime.join(', ')}`); if (size !== 'phone') { await touch(false); return { wrong, note }; }
   note.navigation = await page.evaluate(navigation); wrong.push(...(await page.evaluate(small)).map((x) => `phone: under 44px: ${x}`));
   if (long) { const tall = await page.evaluate(() => document.documentElement.scrollHeight); if (tall > SIZES.phone.height) { await page.setViewportSize({ width: 390, height: Math.min(tall, 6000) }); await calm(page); await page.screenshot({ path: join(out, `${name}-phone-long.png`) }); note.taken++; } }
-  await page.setViewportSize({ width: 320, height: 640 }); await calm(page); wrong.push(...(await page.evaluate(sideways)).map((x) => `320px: sticks out sideways: ${x}`));
-  if (big) { const letters = (n) => page.evaluate((x) => { document.documentElement.style.fontSize = x; }, n); await letters('200%'); await calm(page); await page.screenshot({ path: join(out, `${name}-big.png`) }); note.taken++; wrong.push(...(await page.evaluate(sideways)).map((x) => `320px, words twice the size: sticks out sideways: ${x}`)); await letters(''); }
+  await page.setViewportSize({ width: 320, height: 640 }); await calm(page); wrong.push(...(await sticking(page)).map((x) => `320px: sticks out sideways: ${x}`));
+  if (big) { const letters = (n) => page.evaluate((x) => { document.documentElement.style.fontSize = x; }, n); await letters('200%'); await calm(page); await page.screenshot({ path: join(out, `${name}-big.png`) }); note.taken++; wrong.push(...(await sticking(page)).map((x) => `320px, words twice the size: sticks out sideways: ${x}`)); await letters(''); }
   await page.setViewportSize(SIZES.phone); await touch(false); return { wrong, note };
 }
 /** The same at the three sizes everything has, for a test that has got a page to where it wants it: assert.deepEqual(await look(page, 'add', out), []). */
