@@ -81,7 +81,7 @@ type Quiet = 'no' | 'hour' | 'day' | 'until' | 'always' | 'named';
 function Quieten({ chat, group }: { chat: Chat; group: boolean }) {
   const c = useNow(), is: Quiet = chat.quiet === 'always' || chat.only === 'none' ? 'always' : chat.quiet ? 'until' : chat.only === 'named' ? 'named' : 'no', until = typeof chat.quiet === 'number' ? chat.quiet : 0, day = dayAt(c.zone, until);
   const put = useLatest(async (v: Quiet) => {
-    const { now, zone, today } = nowHere(), morning = instantOn(zone, timeAt(zone, now) < '05:00' ? today : addDays(today, 1), '08:00');
+    const { now, zone, today } = nowHere(), morning = instantOn(zone, addDays(today, 1), '08:00');
     // (a while of quiet leaves "only when I'm mentioned" as it was, for after it)
     await setChat(chat.id, v === 'hour' ? { quiet: now + HOUR } : v === 'day' ? { quiet: Date.parse(morning) } : v === 'always' ? { quiet: 'always', only: null } : { quiet: null, only: v === 'named' ? 'named' : null });
   });
