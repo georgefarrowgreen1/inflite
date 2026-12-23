@@ -15,7 +15,7 @@ declare module '*/shots.mjs' {
   export function lookAt(page: Page, size: Size, name: string, out: string, o?: How): Promise<{ wrong: string[] }>; export function look(page: Page, name: string, out: string, o?: How): Promise<string[]>;
 }
 declare module '*/cloud.mjs' {
-  export interface Said { ok: boolean; out: string; err: string } export interface Site { name: string; called: string; env: string; origin: string; /** the status page's address */ status: string; first: boolean; services: Record<string, { name: string; vars: Record<string, string>; services?: { binding: string; service: string }[]; secrets?: { required: string[] }; d1_databases?: { database_name: string; database_id?: string; migrations_dir?: string }[] }> }
+  export interface Said { ok: boolean; out: string; err: string } export interface Site { name: string; called: string; env: string; origin: string; /** the status page's address */ status: string; first: boolean; services: Record<string, { name: string; vars: Record<string, string>; services?: { binding: string; service: string }[]; secrets?: { required: string[] }; d1_databases?: { binding?: string; database_name: string; database_id?: string; migrations_dir?: string }[]; r2_buckets?: { binding: string; bucket_name: string }[] }> }
   export type Run = (site: Site, service: string, args: string[], o?: { show?: boolean }) => Promise<Said>; export const SERVICES: string[]; export const ALONE: string[]; export function siteOf(name: string, read?: (service: string) => string): Site; export function jsonIn(text: string): unknown; export function notThere(r: Said): boolean;
 }
 declare module '*/ready.mjs' {
