@@ -3,13 +3,13 @@
 import type { ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Field, Option, Options, Stack, Text, Waiting } from '@inflite/ui';
-import { CallFailed, call, failed, me, newId, online, signedIn, useRoute } from '../data.ts';
+import { CallFailed, call, failed, me, newId, signedIn, useRoute } from '../data.ts';
 import { at, go } from '../router.ts';
 import * as session from '../session.ts';
 import { deviceName } from './browser.ts';
 import { cameBack, setAsked, setCame, useCame } from './came-back.ts';
 import { addressSaid, askedHere, backParts, newKeyUntil, sixIn, wholeAddress } from './coming-back.ts';
-import { Trouble, useDoing } from './doing.tsx';
+import { Trouble, cut, useDoing } from './doing.tsx';
 import { EarlierSteps } from './earlier-key.tsx';
 import { fromSaid } from './help-asked.tsx';
 import { Elsewhere } from './locked.tsx';
@@ -36,8 +36,6 @@ interface Asked { id: string; expires: string }
 const sent = (a?: Asked | null): Asked | null => { try { if (a) sessionStorage.setItem('back', JSON.stringify(a)); else if (a === null) sessionStorage.removeItem('back'); const had = JSON.parse(sessionStorage.getItem('back') ?? 'null') as Asked | null; return had && Date.parse(had.expires) > Date.now() ? had : null; } catch { return a ?? null; } };
 /** Whoever comes in has to make a passkey, so there's no use letting them use up their way in where they can't. */
 const NoPasskeys = () => <Banner tone="bad">This browser can’t make passkeys, and you’ll need one. Open this in Safari, Chrome, Edge or Firefox.</Banner>;
-/** Whether this device has no connection. One call that's lost says there's none, and signed out nothing else asks and finds there is: so if the device thinks it has one, they can try. */
-const cut = () => !online.value && !navigator.onLine;
 const NeedsNet = () => !cut() ? null : <Text tone="mut" live>Getting back in needs a connection.</Text>;
 
 /** What the address has after its #. (Another link opened over this one, from a notification or by hand, only changes that, and the page stays as it is: `at` is what says so) */
@@ -117,6 +115,6 @@ function StartAgain({ onBack, onDone, onLeave }: { onBack: () => void; onDone: (
   if (code) return <Page title="Write this down" lead="This device’s passkey can sign you in, but it can’t open your sealed notes and messages anywhere else. This key can, so you need it before you go on."><WriteDown code={code} onDone={onDone} /></Page>;
   if (early || asked) return <Page title="There’s a day’s wait" lead={early ? bad.message : `Someone else has used this account lately, so you can start with a new key ${fromSaid(asked!.from, zone, now)}.`} actions={<><Button kind="go" wide onClick={onLeave}>Open Day</Button><Button wide onClick={() => { doing.clear(); onBack(); }}>Back</Button></>}>
     <Stack><Text>If that was you, find that device: it can open everything.</Text><Text size={2} tone="mut">Everything that isn’t sealed is here meanwhile. When it’s time, go to Settings, then Ways back in.</Text></Stack></Page>;
-  return <Page title="Start with a new key?" lead="Your sealed notes, old messages and what Ask remembers stay locked unless you find something that opens them." actions={<><Button kind="go" wide disabled={!!doing.busy || !online.value} onClick={start}>{doing.busy ? 'Making your key' : 'Start with a new key'}</Button><Button wide disabled={!!doing.busy} onClick={onBack}>Back</Button></>}>
-    <Stack><Text>{`We keep your earlier key for 30 days, so if your recovery key or an old device turns up by ${newKeyUntil(now, zone)}, you can use it. After that they’re locked for good.`}</Text><Text>Everything else is here.</Text>{!online.value && <Text tone="mut" live>This needs a connection.</Text>}<Trouble of={bad} /></Stack></Page>;
+  return <Page title="Start with a new key?" lead="Your sealed notes, old messages and what Ask remembers stay locked unless you find something that opens them." actions={<><Button kind="go" wide disabled={!!doing.busy || cut()} onClick={start}>{doing.busy ? 'Making your key' : 'Start with a new key'}</Button><Button wide disabled={!!doing.busy} onClick={onBack}>Back</Button></>}>
+    <Stack><Text>{`We keep your earlier key for 30 days, so if your recovery key or an old device turns up by ${newKeyUntil(now, zone)}, you can use it. After that they’re locked for good.`}</Text><Text>Everything else is here.</Text>{cut() && <Text tone="mut" live>This needs a connection.</Text>}<Trouble of={bad} /></Stack></Page>;
 }
