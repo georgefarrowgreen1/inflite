@@ -2,7 +2,7 @@ name: Put InFlite 2 on staging or live
 # Started by hand. It does nothing without a Cloudflare token, which the owner puts in the environment it's for:
 # `inflite2-staging` or `inflite2-live`. Both should ask for a reviewer first, as either token covers the whole account.
 # What to put there, and what each step does and undoes, is in gen2/docs/going-live.md. It never sets a secret of
-# InFlite's own.
+# InFlite's own. The status page is never part of a release: it's sent by itself (gen2/docs/status.md).
 on:
   workflow_dispatch:
     inputs:
@@ -14,7 +14,7 @@ on:
       what:
         description: What to do
         type: choice
-        options: [only say what is missing, release, go back]
+        options: [only say what is missing, release, release the status page, go back]
         default: only say what is missing
       run:
         description: To go back, the number of the run to undo (the last part of its address)
@@ -31,13 +31,13 @@ defaults:
 jobs:
   checks:
     name: The same checks as every change
-    if: inputs.what == 'release'
+    if: startsWith(inputs.what, 'release')
     uses: ./.github/workflows/gen2.yml
   deploy:
     name: ${{ inputs.site }}, ${{ inputs.what }}
     needs: checks
     # (looking and going back don't wait for the checks)
-    if: ${{ !cancelled() && (needs.checks.result == 'success' || inputs.what != 'release') }}
+    if: ${{ !cancelled() && (needs.checks.result == 'success' || !startsWith(inputs.what, 'release')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     environment: inflite2-${{ inputs.site }}
@@ -48,6 +48,8 @@ jobs:
       SITE: ${{ inputs.site == 'live' && 'live' || 'next' }}
       WHAT: ${{ inputs.what }}
       UNDO: ${{ inputs.run }}
+      # (two words, or none)
+      ONLY: ${{ inputs.what == 'release the status page' && '--only status' || '' }}
     steps:
       - name: Is there a token?
         id: token
@@ -87,18 +89,18 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.INFLITE2_CLOUDFLARE_ACCOUNT }}
         # (what stops a release stops it in the next step, which looks again)
         run: |
-          node tools/ready.mjs "$SITE" > "$RUNNER_TEMP/ready.txt" || true
+          node tools/ready.mjs "$SITE" $ONLY > "$RUNNER_TEMP/ready.txt" || true
           cat "$RUNNER_TEMP/ready.txt"
           { echo '```'; cat "$RUNNER_TEMP/ready.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Release
-        if: steps.token.outputs.there && inputs.what == 'release'
+        if: steps.token.outputs.there && startsWith(inputs.what, 'release')
         working-directory: gen2
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.INFLITE2_CLOUDFLARE_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.INFLITE2_CLOUDFLARE_ACCOUNT }}
-        run: node tools/release.mjs "$SITE" --go --note "$GITHUB_SHA, run $GITHUB_RUN_ID"
+        run: node tools/release.mjs "$SITE" $ONLY --go --note "$GITHUB_SHA, run $GITHUB_RUN_ID"
       - name: Keep what was running before, to go back to
-        if: always() && steps.token.outputs.there && inputs.what == 'release'
+        if: always() && steps.token.outputs.there && startsWith(inputs.what, 'release')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: before-${{ inputs.site }}

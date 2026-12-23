@@ -6,7 +6,7 @@ declare module '*/browser.mjs' { export function launch(options?: import('playwr
 declare module '*/build.mjs' { export const facts: import('esbuild').Plugin; export const PUBLIC: string; export const MOST: number; export function run(o: { out?: string; quick?: boolean; entry?: string; say?: (line: string) => void }): Promise<unknown> }
 declare module '*/styles.mjs' { export function sheets(): string[]; export function styles(): { contents: string; resolveDir: string; loader: 'css' } }
 declare module '*/source.mjs' { export function jsonc(text: string): unknown; export function files(folders: string[], wanted: RegExp, base?: string): Record<string, string>; export function uncommented(text: string): string }
-declare module '*/build-status.mjs' { export function build(to?: string): string }
+declare module '*/build-status.mjs' { export function build(to?: string, say?: (line: string) => void): string }
 declare module '*/ios-look.mjs' { export function swift(css: string): string; export function launch(css: string): string; export function looks(css: string): Record<string, string> }
 declare module '*/invite.mjs' { export function invitation(role?: 'member' | 'guest', email?: string | null, now?: number): Promise<{ code: string; row: { id: string; hash: string; role: string; email: string | null; created: number; expires: number } }> }
 declare module '*/turns.mjs' { export function turn(o?: { dir?: string; most?: number; every?: number; stale?: number; waiting?: () => void }): Promise<() => void> }
@@ -15,13 +15,13 @@ declare module '*/shots.mjs' {
   export function lookAt(page: Page, size: Size, name: string, out: string, o?: How): Promise<{ wrong: string[] }>; export function look(page: Page, name: string, out: string, o?: How): Promise<string[]>;
 }
 declare module '*/cloud.mjs' {
-  export interface Said { ok: boolean; out: string; err: string } export interface Site { name: string; called: string; env: string; origin: string; first: boolean; services: Record<string, { name: string; vars: Record<string, string>; secrets?: { required: string[] }; d1_databases?: { database_name: string }[] }> }
-  export type Run = (site: Site, service: string, args: string[], o?: { show?: boolean }) => Promise<Said>; export const SERVICES: string[]; export function siteOf(name: string, read?: (service: string) => string): Site; export function jsonIn(text: string): unknown; export function notThere(r: Said): boolean;
+  export interface Said { ok: boolean; out: string; err: string } export interface Site { name: string; called: string; env: string; origin: string; /** the status page's address */ status: string; first: boolean; services: Record<string, { name: string; vars: Record<string, string>; services?: { binding: string; service: string }[]; secrets?: { required: string[] }; d1_databases?: { database_name: string }[] }> }
+  export type Run = (site: Site, service: string, args: string[], o?: { show?: boolean }) => Promise<Said>; export const SERVICES: string[]; export const ALONE: string[]; export function siteOf(name: string, read?: (service: string) => string): Site; export function jsonIn(text: string): unknown; export function notThere(r: Said): boolean;
 }
 declare module '*/ready.mjs' {
-  type Cloud = typeof import('*/cloud.mjs'); export interface Found { kind: 'release' | 'open' | 'later' | 'unsure' | 'done'; what: string; how?: string }
+  type Cloud = typeof import('*/cloud.mjs'); export interface Found { kind: 'release' | 'open' | 'later' | 'unsure' | 'done'; what: string; how?: string; /** only the one that says to plan some work */ plan?: true }
   export function look(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run; fetch?: typeof fetch; mx?: (name: string) => Promise<{ exchange: string; priority: number }[]>; repo?: string; chat?: boolean }): Promise<Found[]>;
-  export function words(site: ReturnType<Cloud['siteOf']>, found: Found[]): string; export function migrations(service: string): string[];
+  export function words(site: ReturnType<Cloud['siteOf']>, found: Found[], only?: string | null): string; export function lookAlone(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run; fetch?: typeof fetch }): Promise<Found[]>; export function migrations(service: string): string[];
   export interface Counted { what: string; n: number | null; say?: string } export function counts(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run }): Promise<Counted[]>; export function table(all: Counted[]): string;
 }
 declare module '*/floor.mjs' {
@@ -32,9 +32,12 @@ declare module '*/floor.mjs' {
 declare module '*/release.mjs' {
   type S = import('*/cloud.mjs').Site; type R = import('*/cloud.mjs').Run; type Was = Record<string, string | null>; type Check = (site: S, o: { version?: string | null; release?: string | null; least?: boolean }) => Promise<string | null>; export interface Kept { release: string | null; services: Was }
   interface With { run?: R; say?: (line: string) => void; check?: Check; fetch?: typeof fetch; floors?: import('*/floor.mjs').Floor[]; number?: string; anyway?: boolean }
-  export function asked(args: string[]): { name: string; what: 'say' | 'go' | 'check' | 'back'; anyway: boolean; note?: string; file?: string };
-  export const NUMBER: string; export function steps(site: S, note?: string, number?: string): Record<'build' | 'add' | 'send', [string, string, string[]][]>; export function noted(site: S, ok: boolean, number: string, say?: string | null): [string, string, string[]]; export function numbers(site: S, was: Was | null, o?: { run?: R; fetch?: typeof fetch }): Promise<{ seen: string[]; unsure: boolean }>;
+  export function asked(args: string[]): { name: string; what: 'say' | 'go' | 'check' | 'back'; anyway: boolean; only?: string; note?: string; file?: string };
+  export const NUMBER: string; export function stored(site: S, which?: string[]): string[]; export function steps(site: S, note?: string, number?: string, which?: string[]): Record<'build' | 'add' | 'send', [string, string, string[]][]>; export function noted(site: S, ok: boolean, number: string, say?: string | null): [string, string, string[]]; export function numbers(site: S, was: Was | null, o?: { run?: R; fetch?: typeof fetch }): Promise<{ seen: string[]; unsure: boolean }>;
   export function wrong(site: S, o?: { version?: string | null; release?: string | null; least?: boolean; fetch?: typeof fetch }): Promise<string | null>; export function settled(site: S, o?: Parameters<typeof wrong>[1], tries?: { tries?: number; every?: number }): Promise<string | null>;
-  export function running(site: S, run?: R): Promise<Was>; export function back(site: S, was: Was, o?: { run?: R; say?: (line: string) => void; only?: string[] }): Promise<string[]>; export function goBack(site: S, kept: Kept | Was, o?: With): Promise<boolean>;
+  export function running(site: S, run?: R, which?: string[]): Promise<Was>; export function back(site: S, was: Was, o?: { run?: R; say?: (line: string) => void; only?: string[] }): Promise<string[]>; export function goBack(site: S, kept: Kept | Was, o?: With): Promise<boolean>;
   export function release(site: S, o?: With & { ready?: (site: S) => Promise<import('*/ready.mjs').Found[]>; version?: () => string | null; keep?: (was: Kept) => void; note?: string }): Promise<boolean>;
+  interface LookAlone { since?: number; old?: number; least?: boolean; fetch?: typeof fetch; now?: () => number } interface Alone { run?: R; say?: (line: string) => void; now?: () => number; check?: (site: S, o: LookAlone, tries?: { tries?: number; every?: number }) => Promise<string | null> }
+  export const NONE: string; export function wrongAlone(site: S, o?: LookAlone): Promise<string | null>; export function watchAlone(site: S, o?: { fetch?: typeof fetch; now?: () => number }): Promise<{ say: string; wrong: boolean; yet: boolean }>;
+  export function releaseAlone(site: S, o?: Alone & { ready?: (site: S) => Promise<import('*/ready.mjs').Found[]>; keep?: (was: Kept) => void; note?: string; number?: string }): Promise<boolean>; export function goBackAlone(site: S, kept: Kept, o?: Alone): Promise<boolean>;
 }
