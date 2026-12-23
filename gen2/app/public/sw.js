@@ -60,7 +60,7 @@ async function ofChat(m, show) {
     let is; try { if (!self.chatNotice) importScripts(CHAT); is = await self.chatNotice(m); } catch { is = { ...m, title: 'InFlite', body: 'There’s something new in your chats' }; }
     await before?.catch(() => {}); await show(is);
     // (read while it was being opened)
-    if (Math.max(readIn.get(chat) ?? 0, readIn.get('') ?? 0) > began && !tag.startsWith('later ')) for (const n of await self.registration.getNotifications({ tag })) n.close();
+    if (Math.max(readIn.get(chat) ?? 0, readIn.get('') ?? 0) > began) for (const n of await self.registration.getNotifications()) if ((n.tag ?? '') === tag && chatAt(n.data?.url) === chat) n.close();
   })();
   turns.set(tag, mine); try { await mine; } finally { if (turns.get(tag) === mine) turns.delete(tag); }
 }
@@ -69,7 +69,8 @@ self.addEventListener('push', (e) => {
   // (a browser wants something shown for every push. One that takes another's place is heard as well, or news about the same thing would come without a sound)
   const show = (n) => self.registration.showNotification(String(n.title || 'InFlite'), { body: n.body ? String(n.body) : undefined, ...m.tag ? { tag: String(m.tag), renotify: true } : {}, icon: '/icon-192.png', data: { url: inside(m.url) } });
   e.waitUntil((async () => {
-    await (chatAt(inside(m.url)) || String(m.tag ?? '').startsWith('ask ') ? ofChat(m, show) : show(m));
+    // (that a message didn't go is this person's own news, with nobody's name in it: it's shown as it is)
+    const tag = String(m.tag ?? ''); await (tag.startsWith('ask ') || !tag.startsWith('later ') && chatAt(inside(m.url)) ? ofChat(m, show) : show(m));
     // (whoever sent a test is looking at the page: it can say that it got this far, and whatever hides it is this device's own)
     if (m.tag === 'test') for (const page of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) page.postMessage({ t: 'came' });
   })());

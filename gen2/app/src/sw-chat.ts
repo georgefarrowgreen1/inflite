@@ -27,12 +27,12 @@ export const SOON = 3000, SOME = 5;
 /** How many it's about. What's sent says so in its words and nowhere else, and only InFlite knows: this device may not have heard yet what's been read on another. */
 const howMany = (m: Sent) => Number(/(\d+) (?:new )?messages$/.exec(m.body ?? '')?.[1] ?? 1);
 /** What there is to say with no name in it, for each of what services/chat/src/tell.ts sends. */
-const nameless = (m: Sent): Sent => m.tag?.startsWith('later') ? m : { ...m, title: 'InFlite', body: m.chat ? howMany(m) > 1 ? `You have ${howMany(m)} new messages` : 'You have a new message' : m.tag?.startsWith('ask ') ? 'Someone wants to chat' : 'There’s something new in your chats' };
+const nameless = (m: Sent): Sent => ({ ...m, title: 'InFlite', body: m.chat ? howMany(m) > 1 ? `You have ${howMany(m)} new messages` : 'You have a new message' : m.tag?.startsWith('ask ') ? 'Someone wants to chat' : 'There’s something new in your chats' });
 
 /* ---- what was said ---- */
 const SHARED: Record<NonNullable<Body['card']>['is'], string> = { event: 'Shared an event', times: 'Asked when you’re free', note: 'Shared a note', place: 'Shared a place', item: 'Shared something' };
 /** (letters that turn others round, or begin a line, could make somebody's words look like somebody else's) */
-const plain = (s: string) => s.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim();
+const plain = (s: string) => s.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').replace(/\p{Bidi_Control}/gu, '').trim();
 const saidIn = (b: Body) => plain(!b.t && !b.files?.length && b.card ? SHARED[b.card.is] : inShort(b)), first = (name: string) => plain(name).split(' ')[0]!;
 
 /** The account key's own, kept by session.ts: locked to a private key that this browser won't give up. */
@@ -42,7 +42,8 @@ async function keysOf(here: Here): Promise<Mine[]> {
   const ak = await openTo(here.wrap, here.privateKey), { chat, box } = await openKeys(ak, here.sealed), was = await openWas(ak, here.sealed).then((w) => w.box, () => []);
   const all = await Promise.all([chat, box, ...was].map(mineOf)); return all.filter((m, i) => all.findIndex((x) => x.key === m.key) === i);
 }
-/** What the chat's notice says with the words in it: those it's about, oldest first; or, when it's for something said to this person by name, only that. Null: it can't be told. */
+/** What the chat's notice says with the words in it: those it's about, oldest first, and how many there were when they aren't all here; or, when it's for something said to this person by name, only
+ *  that. Null: it can't be told. */
 async function words(d: NoticeDeps, app: Reads, account: string, m: Sent & { chat: string }, signal: AbortSignal): Promise<string | null> {
   const here = await app.get('keys', `${account} device`) as Here | undefined, db = here && await d.chats(account); if (!db) return null;
   try {
@@ -58,10 +59,12 @@ async function words(d: NoticeDeps, app: Reads, account: string, m: Sent & { cha
       const o = await open.said(s); if (!('body' in o)) return null; if (held && s.form !== 1 && !await listAgrees(held, aboutOf(s) as Parameters<typeof listAgrees>[1], { account: s.by, key: s.key! }, lists.get(s.id))) return null;
       const t = saidIn(o.body), who = first(people.get(s.by)?.name ?? ''); return t && (who || !group) ? { t, who } : null;
     };
-    const those = said.filter((s) => s.chat === c.id && s.by !== account && !s.note && !s.back).sort((a, b) => a.at < b.at ? 1 : -1), named = new URL(m.url ?? '', 'https://in.example').searchParams.get('at');
+    const those = said.filter((s) => s.chat === c.id && s.by !== account && !s.note).sort((a, b) => a.at < b.at ? 1 : -1), named = new URL(m.url ?? '', 'https://in.example').searchParams.get('at');
     // (that it's to them is worth keeping: "Tom mentioned you: can you bring the tent?")
     if (named) { const s = those.find((x) => x.id === named), o = s && await one(s); return o ? group && m.body ? `${m.body}: ${o.t}` : o.t : null; }
-    const lines: string[] = []; for (const s of those.slice(0, howMany(m))) { const o = await one(s); if (!o) break; lines.unshift(group ? `${o.who}: ${o.t}` : o.t); } return lines.join('\n') || null;
+    // (one that's been taken back since still counts, or an earlier one would be shown in its place as if it were new)
+    const n = howMany(m), lines: string[] = []; for (const s of those.slice(0, n)) { if (s.back) continue; const o = s.at > c.mine.read ? await one(s) : null; if (!o) break; lines.unshift(group ? `${o.who}: ${o.t}` : o.t); }
+    return !lines.length ? null : [...(lines.length < n && m.body ? [m.body] : []), ...lines].join('\n');
   } finally { db.end(); }
 }
 

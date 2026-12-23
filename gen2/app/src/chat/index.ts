@@ -126,8 +126,8 @@ async function start(): Promise<void> {
 }
 // (only who it is and where chats live: nothing else that changes about them is a reason to begin again)
 const whose = computed(() => home.value === 'here' ? me.value?.account ?? null : null); effect(() => { void whose.value; queueMicrotask(() => { void start(); }); });
-// (nobody's in here any more, or somebody else is: what's been said to whoever was isn't left where it can be read)
-let whoWas: string | null = null; effect(() => { const now = me.value?.account ?? null; if (whoWas && now !== whoWas) tellWorker({ t: 'out' }); whoWas = now; });
+// (nobody's in here any more, or somebody else is: what's been said to whoever was isn't left where it can be read. Their sign-in may have been over before this was loaded)
+let whoWas: string | null = null; effect(() => { const now = me.value?.account ?? null; if (whoWas && now !== whoWas || state.value === 'out') tellWorker({ t: 'out' }); whoWas = now; });
 addEventListener('online', () => { if (!at.peek() && (stood.peek() === 'offline' || stood.peek() === 'away')) void start(); });
 const WHY: Partial<Record<Standing, string>> = { locked: 'Your account key isn’t open on this device yet. Confirm it’s you to open it.', unset: 'You need an account key before you can chat. Set one up in Settings.', away: 'Chats can’t be reached just now. Try again in a minute.' };
 /** The one at work, waited for while it's being opened. */

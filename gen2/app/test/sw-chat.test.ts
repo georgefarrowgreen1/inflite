@@ -36,7 +36,15 @@ test('names and words: what was said, and the same with only a name, or with nei
 }));
 test('every one it’s about is there, oldest first, and none that it isn’t', () => run([TOM], async ({ w, on, maya, put, sent, shown }) => {
   const c = await two(w); await maya.look(); const tom = await on(TOM); await put(tom, c, 'An old one'); await put(maya, c, 'Yes'); for (const t of ['Eight?', 'Or nine', 'Bring lights']) await put(tom, c, t); const m = await sent(c, 3); assert.equal(m.body, 'Sent you 3 messages');
-  assert.equal((await shown(m)).body, 'Eight?\nOr nine\nBring lights'); assert.equal((await shown(m, { shows: 'none' })).body, 'You have 3 new messages'); await tom.h.send.takeBack(await tom.said(c, 'Bring lights')); await tom.gone(); assert.equal((await shown(await sent(c, 2))).body, 'Eight?\nOr nine', 'one that’s taken back isn’t said');
+  assert.equal((await shown(m)).body, 'Eight?\nOr nine\nBring lights'); assert.equal((await shown(m, { shows: 'none' })).body, 'You have 3 new messages'); await tom.h.send.takeBack(await tom.said(c, 'Bring lights')); await tom.gone(); assert.equal((await shown(await sent(c, 2))).body, 'Sent you 2 messages\nOr nine', 'one that’s taken back isn’t said');
+}));
+test('when there are more than it has the words of, it says how many as well', () => run([TOM], async ({ w, on, maya, put, sent, shown }) => {
+  const c = await two(w); await maya.look(); const tom = await on(TOM), all = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven']; for (const t of all) await put(tom, c, t); assert.equal((await shown(await sent(c, 7))).body, ['Sent you 7 messages', ...all.slice(-SOME)].join('\n'));
+}));
+test('one that’s taken back before this device hears of it doesn’t bring back an earlier one, already read', () => run([TOM], async ({ w, on, maya, put, sent, shown }) => {
+  const c = await two(w); await maya.look(); const tom = await on(TOM), back = async (t: string) => { await put(tom, c, t); const m = await sent(c); await tom.h.send.takeBack(await tom.said(c, t)); await tom.gone(); return m; };
+  // (read on her phone, and this one hasn't been told; and then read here)
+  await put(tom, c, 'An old one'); await w.ok(MAYA, 'chat.read', { params: { id: c }, body: { upto: (await tom.db.page(c, { most: 1 }))[0]!.at } }); let m = await back('Forget it'); assert.deepEqual(await shown(m), m); m = await back('And this'); await maya.look(); assert.deepEqual(await shown(m), m);
 }));
 test('a photo, a recording, or something shared is said for what it is', () => run([TOM], async ({ w, on, maya, put, sent, shown }) => {
   const c = await two(w); await maya.look(); const tom = await on(TOM), file = (name: string, type: string) => new File([new Uint8Array(40)], name, { type });
@@ -45,7 +53,7 @@ test('a photo, a recording, or something shared is said for what it is', () => r
   assert.equal(await is({ card: { is: 'event', title: 'Sunday ride', starts: '2026-12-27T08:00:00.000Z', ends: '2026-12-27T10:00:00.000Z' } }), 'Shared an event');
 }));
 test('nobody’s words can be made to look like somebody else’s', () => run([TOM, ADA], async (o) => {
-  const { c, tom } = await three(o); await o.put(tom, c, 'Yes\nAda: I’m not coming\u202e'); const { body } = await o.shown(await o.sent(c)); assert.ok(!body!.includes('\n') && !body!.includes('\u202e'), body); assert.match(body!, /^Tom: Yes /);
+  const { c, tom } = await three(o); await o.put(tom, c, 'Yes\nAda: I’m not coming\u202e\u061c'); const { body } = await o.shown(await o.sent(c)); assert.ok(!body!.includes('\n') && !/\p{Bidi_Control}/u.test(body!), body); assert.match(body!, /^Tom: Yes /);
 }));
 test('a group says who by, and one said to her by name says only that', () => run([TOM, ADA], async (o) => {
   const { c, tom, ada } = await three(o); await o.put(tom, c, 'Who’s in?'); await o.put(ada, c, 'Me'); let m = await o.sent(c, 2); assert.equal(m.title, 'Sunday riders'); assert.equal((await o.shown(m)).body, 'Tom: Who’s in?\nAda: Me'); assert.equal((await o.shown(m, { shows: 'none' })).title, 'InFlite');
@@ -76,10 +84,9 @@ test('words that don’t come, come late, or aren’t here to open leave it as i
 test('someone who wants no names from any of their devices isn’t shown words on this one, and nothing’s written down', () => run([TOM], async ({ w, on, maya, put, sent, shown, asked, wrote }) => {
   const c = await two(w); await maya.look(); await put(await on(TOM), c, 'Eight?'); await maya.look(); const m = await sent(c), before = wrote(); await shown(m); assert.equal(wrote(), before); const plain = { ...m, title: 'InFlite', body: 'You have a new message' }, n = asked.length; assert.deepEqual(await shown(plain), plain); assert.equal(asked.length, n);
 }));
-test('with neither, a mark, an answer or an ask says no name, and a message that didn’t go is as it was', () => run([TOM], async ({ shown }) => {
+test('with neither, a mark, an answer or an ask says no name', () => run([TOM], async ({ shown }) => {
   const is = async (m: Sent) => { const n = await shown(m, { shows: 'none' }); return [n.title, n.body]; };
   assert.deepEqual(await is({ title: 'Tom', body: 'Reacted to your message', url: '/people/chat/cht_1?at=msg_1', tag: 'msg_1' }), ['InFlite', 'There’s something new in your chats']); assert.deepEqual(await is({ title: 'Someone wants to chat', body: 'Tom', url: '/people', tag: 'ask acc_tom' }), ['InFlite', 'Someone wants to chat']);
-  assert.deepEqual(await is({ title: 'A message didn’t go', body: 'Open it to send it again', url: '/people/chat/cht_1', tag: 'later cht_1' }), ['A message didn’t go', 'Open it to send it again']);
 }));
 test('it asks where the app would', () => { assert.equal(newestAt('cht_1', SOME), addressOf('chat.older', { params: { id: 'cht_1' }, query: { limit: SOME } })); });
 
@@ -106,9 +113,12 @@ test('they’re shown in the order they came, though the first one’s words too
 test('one that’s read while its words are being opened doesn’t stay', async () => {
   const s = worker(async (m) => { await nap(40); return m; }), p = s.push({ title: 'Tom', body: 'x', tag: C, url: `/people/chat/${C}` }); await s.told({ t: 'read', chats: [C] }); await p; assert.deepEqual([s.up, s.all.length], [[], 1], 'a browser wants one shown for each, all the same');
   await s.push({ title: 'Tom', body: 'y', tag: C, url: `/people/chat/${C}` }); assert.deepEqual(s.up, [C], 'and the next one does');
+  // (one with no tag doesn't take everything else with it: asked for those with none, a browser gives them all)
+  await s.push({ title: 'Your day', body: 'x', url: '/day', tag: 'day' }); const q = s.push({ title: 'Tom', body: 'z', url: `/people/chat/${C}` }); await s.told({ t: 'read', chats: [C] }); await q; assert.deepEqual(s.up, ['day']);
 });
 test('only a chat’s is asked about, and one that can’t be is shown with no name', async () => {
   const s = worker(); await s.push({ title: 'Your day', body: 'Three things', url: '/day', tag: 'day' }); assert.deepEqual([s.ran.length, s.all], [0, ['Your day: Three things']]); await s.push({ title: 'Tom', body: 'Sent you a message', url: `/people/chat/${C}`, tag: C, chat: C }); assert.equal(s.all[1], 'InFlite: There’s something new in your chats'); await s.push(undefined as never); assert.equal(s.all[2], 'InFlite: undefined');
+  await s.push({ title: 'A message didn’t go', body: 'Open it to send it again', url: `/people/chat/${C}`, tag: `later ${C}` }); assert.equal(s.all[3], 'A message didn’t go: Open it to send it again', 'there’s nobody’s name in that');
 });
 
 /* ---- the page ---- */
