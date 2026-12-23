@@ -156,7 +156,8 @@ export async function commit(db: D1Database, writes: Write[], also: D1PreparedSt
     for (const part of parts(told.flatMap(({ now }) => { const w = words(now); return w === null ? [] : [{ json: JSON.stringify([now.id, clean(w)]) }]; }))) run(`INSERT INTO found (rowid, id, space, title, body) SELECT i.n, i.id, i.space, i.title, ${DUE}'$[1]') || ${wordsInside('i.id')} FROM json_each(?1) w JOIN items i ON i.id = ${DUE}'$[0]')`, part);
   }
   all.push(...journalled(db, writes.flatMap((w) => w.entry ? [{ ...w.entry, after: w.entry.did === 'removed' ? null : JSON.stringify(w.now) }] : [])));
-  const push = writes.filter((w) => w.push && !HERE.has(w.now.source));
+  // (nor is anywhere that only reads ever told of anything, whoever asks)
+  const push = writes.filter((w) => w.push && !w.now.readonly && !HERE.has(w.now.source));
   // (what's already waiting for a connector keeps its `before`: that's what the source still has. Once it's been sent it
   // may have arrived, whatever the answer was, so `tries` never goes back to none)
   for (const part of parts(push.map(({ was, now }) => ({ json: nest({ id: newId('out'), account: now.owner, connector: now.source, item: now.id, did: now.deleted !== null ? 'removed' : now.ref === null ? 'made' : 'changed', version: now.version, at: now.updated }, { before: was && was.ref !== null ? JSON.stringify(was) : null }) }))))

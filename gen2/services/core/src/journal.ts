@@ -33,6 +33,8 @@ function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean
   if (!row) return 'It isn’t here any more.';
   if (!mine(row.space)) return 'You can’t change it where it is now.';
   if (e.before && !mine((JSON.parse(e.before) as Row).space)) return 'You can’t put it back where it was.';
+  // (what a feed let go of isn’t ours to put back: it may well be here from its own address by now, and there’s nowhere to put it. The line says whether it was, as the row forgets once that’s disconnected. What was found in their mail is InFlite’s own reading, which can be wrong, and is nowhere else)
+  if (e.did === 'removed' && e.by === 'connector' && row.deleted !== null) { const was = JSON.parse(e.before!) as Row; if (was.readonly && was.source !== 'mail') return 'It came from somewhere that doesn’t take changes.'; }
   // (removed again after more was done to it: what was there the first time would lose that)
   if (e.did === 'removed') return row.deleted === null ? 'It’s been put back already.' : row.version === e.version || contentOf({ ...JSON.parse(e.before!) as Row, deleted: row.deleted }) === contentOf(row) ? null : 'It’s been put back and removed again since.';
   if (row.deleted !== null) return 'It’s been removed since.';

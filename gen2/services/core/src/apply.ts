@@ -179,8 +179,8 @@ export const outside: Pick<Core, 'item.apply' | 'outbox.take' | 'outbox.done' | 
   async 'outbox.take'(c) {
     const db = c.env.DB, me = c.actor.account, { connector, limit } = c.body, now = +c.now, due = 'SELECT id FROM outbox WHERE account = ?1 AND connector = ?2 AND due <= ?3 AND (held IS NULL OR held < ?4) ORDER BY at, id LIMIT ?5';
     const [, taken] = await together(db, [
-      // (added and removed again before the source ever heard of it)
-      db.prepare('DELETE FROM outbox WHERE account = ?1 AND connector = ?2 AND held IS NULL AND tries = 0 AND item IN (SELECT id FROM items WHERE ref IS NULL AND deleted IS NOT NULL)').bind(me, connector),
+      // (added and removed again before the source ever heard of it; or a feed's, which an undo before 2.1.3 could put on its way to be made there)
+      db.prepare('DELETE FROM outbox WHERE account = ?1 AND connector = ?2 AND held IS NULL AND tries = 0 AND item IN (SELECT id FROM items WHERE ref IS NULL AND (deleted IS NOT NULL OR readonly = 1))').bind(me, connector),
       db.prepare(`UPDATE outbox SET held = ?3, took = version, tries = tries + 1, did = (SELECT CASE WHEN i.deleted IS NOT NULL THEN 'removed' WHEN i.ref IS NULL THEN 'made' ELSE 'changed' END FROM items i WHERE i.id = outbox.item) WHERE id IN (${due}) RETURNING id, item, did, before, tries, at`).bind(me, connector, now, now - HOLD, limit),
     ]);
     const out = (taken!.results as { id: string; item: string; did: 'made' | 'changed' | 'removed'; before: string | null; tries: number; at: number }[]).sort((a, b) => a.at - b.at);
