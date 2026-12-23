@@ -1,7 +1,7 @@
 // Lists and words, apart from how they look: what a day's to-dos and buttons come to, what's said once over a list of connections
 // or rules, and what removing something says.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import * as d from '../src/parts/days.ts'; import * as g from '../src/parts/getting-in.ts'; import { removedSaid } from '../src/parts/removed.ts'; import type { Moment } from '../src/parts/kinds.ts';
+import * as d from '../src/parts/days.ts'; import * as g from '../src/parts/getting-in.ts'; import { goesSaid, removedSaid } from '../src/parts/removed.ts'; import type { Moment } from '../src/parts/kinds.ts';
 
 const L = 'Europe/London', today = '2026-12-21', now = Date.parse('2026-12-21T13:05:00Z'), done = { kind: 'done', label: 'Done', route: 'items.change' }, pay = { kind: 'pay', label: 'Mark paid', route: 'items.change' }, undo = { kind: 'undo', label: 'Undo', route: 'journal.undo' };
 const line = (title: string, at?: string, x: object = {}) => ({ id: title, item: title, type: at ? 'event' : 'task', slot: at ? 'timed' : 'to-do', ...(at ? { at: `${today}T${at}:00Z` } : {}), title, source: 'inflite', space: 'me', actions: at ? [undo] : [done], past: false, ...x }) as unknown as Moment;
@@ -56,4 +56,6 @@ test('what a rule’s settings mean is said once, and a rule says only what it d
   for (const id of ['leave', 'birthdays']) assert.equal(new Set(g.MODES.map((m) => g.modeSaid({ id, mode: m.value } as never))).size, 3, id);
 });
 
-test('removing anything says where it is, and for how long', () => { assert.equal(removedSaid('“Milk”'), '“Milk” is in the Bin for 30 days.'); assert.equal(removedSaid('3 things', 3), '3 things are in the Bin for 30 days.'); assert.equal(removedSaid('“House” and 14 things', 15), '“House” and 14 things are in the Bin for 30 days.'); });
+test('removing anything says where it is, and for how long', () => { assert.equal(removedSaid('“Milk”'), '“Milk” is in the Bin for 30 days.'); assert.equal(removedSaid('3 things', 3), '3 things are in the Bin for 30 days.'); assert.equal(removedSaid('“House” and 14 things', 15), '“House” and 14 things are in the Bin for 30 days.');
+  assert.equal(goesSaid({ title: 'Ridge loop', space: 'me' }), '“Ridge loop” goes in the Bin for 30 days. You can put it back until then.'); assert.match(goesSaid({ title: 'Ridge loop', space: 'spc_home' }), /30 days, for everyone who shares it\. You can/);
+});

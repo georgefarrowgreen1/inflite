@@ -20,7 +20,8 @@ const HOOK = { on: 'Working', failing: 'Isn’t answering. InFlite keeps trying.
 const again = () => refresh((n) => n === 'access.list' || n === 'hooks.list');
 export function Tools() {
   const guest = me.value?.role === 'guest', access = useRoute('access.list', guest ? null : {}), hooks = useRoute('hooks.list', guest ? null : {}), { now, zone } = useNow(), [making, make] = useState<'token' | 'hook' | null>(null), [ending, end] = useState<Way | null>(null), [going, leave] = useState<{ id: string; host: string } | null>(null), doing = useDoing();
-  const stop = async (id: string, name: string) => { if ((await doing.run(() => call('hooks.remove', { params: { id } }))).ok) { leave(null); await again(); say(`${name} won’t be told any more`); } };
+  // (the list's read again before the sheet shuts, so that the cursor isn't given back to a row that's about to go)
+  const stop = async (id: string, name: string) => { if ((await doing.run(async () => { await call('hooks.remove', { params: { id } }); await again(); })).ok) { leave(null); say(`${name} won’t be told any more`); } };
   // (with no connection there's one thing to say of all three, and it's said once. What gets in is one list, so when that fails it's said of the first)
   const none = !online.value && !access.data && !hooks.data, tokens = !!access.data || online.value && !access.error;
   return <Stack>{!guest && none && <NeedsConnection>Your assistants, tokens and webhooks aren’t kept on this device, so seeing them needs a connection.</NeedsConnection>}<div><Label>Assistants</Label><Stack gap={3}><Text tone="mut" size={2}>An assistant that speaks MCP can read your day and propose plans. You still approve every plan here.</Text><CopyBox label="MCP address" value={`${location.origin}/mcp`} />

@@ -27,3 +27,5 @@ const IN: Record<Kind, Group> = { note: 'Notes and lists', list: 'Notes and list
 export function grouped<T extends Brief | Item>(all: T[]): [Group, T[]][] { const out = new Map<Group, T[]>(); for (const x of all) { const g = IN[kindOf(x)]; out.set(g, [...out.get(g) ?? [], x]); } return [...out]; }
 /** The last things looked for, newest first. One that only carried on from the last takes its place. */
 export function recentWith(all: string[], q: string, most = 8): string[] { const t = q.trim().slice(0, 100); if (t.length < 2) return all; const low = t.toLowerCase(); return [t, ...all.filter((x, i) => x.toLowerCase() !== low && !(i === 0 && low.startsWith(x.toLowerCase())))].slice(0, most); }
+/** Those there `was`, put back under whatever's been looked for `since`. */
+export const recentsBack = (was: string[], since: string[], most = 8): string[] => [...since, ...was.filter((w) => !since.some((x) => x.toLowerCase() === w.toLowerCase()))].slice(0, most);
