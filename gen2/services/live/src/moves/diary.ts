@@ -76,10 +76,10 @@ async function send(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise<Wen
   return { step: 'read', note: null, needs: null, there: null, here: 0, again: 0 };
 }
 const NOTIFY: Went = { state: 'waiting', step: 'send', note: 'Reminders will only reach you if notifications are on here.', needs: 'notify', again: null };
-/** Whether any there would still ring. */
-const toCome = (h: Hands, bells: Bell[] = []) => h.d.older!.toHush(bells).some((b) => b.due !== null && b.due > h.d.now());
-/** How many are said to be here while it's read: one that's read again from the start isn't counted backwards. The count itself says how many there are. */
-const upTo = (r: MoveRow, here: number) => Math.max(r.here ?? 0, here);
+/** When the last there that would still ring does. 0: none would. */
+const toCome = (h: Hands, bells: Bell[] = []) => h.d.older!.toHush(bells).reduce((last, b) => b.due !== null && b.due > h.d.now() ? Math.max(last, b.due) : last, 0);
+/** How many are said to be here while it's read: one that's read again from the start isn't counted backwards, nor past how many there were. The count itself says how many there are. */
+const upTo = (r: MoveRow, here: number) => Math.min(r.there ?? Infinity, Math.max(r.here ?? 0, here));
 /** Everything changed here goes first. Null once it has. */
 async function pushed(h: Hands, actor: Actor, part: Part): Promise<Went | null> { const { c, api } = await h.open(part, actor), n = await h.push(c, actor, api); return n ? unsent(n) : null; }
 const unsent = (n: number): Went => ({ state: 'waiting', note: `${n === 1 ? 'One change' : `${n} changes`} made here ${n === 1 ? 'hasn’t' : 'haven’t'} reached the older InFlite yet. This carries on when ${n === 1 ? 'it has' : 'they have'}.`, again: 5 * MIN });
@@ -114,7 +114,7 @@ async function read(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise<Wen
   // (a calendar's read is never "everything": what its feeds hold slides into the past, and stays. So what has gone is asked of the place the ordinary read had got to)
   if (cal && !p.had) {
     const con = await rowOf(h.env, h.account, part), from = p.at ?? con?.cursor ?? null; if (from !== null && (await page(h, actor, part, w, p, from, false)).more) return { again: 0 };
-    if (p.held && !w.keep) return stopped(h, part, p); p.had = true; p.at = null; kept(h, refsKey(part), null); kept(h, readKey(part), p); return { again: 0 };
+    if (p.held && !w.keep) return stopped(h, part, p, undefined, (await h.d.older!.there((await h.open(part, actor)).api, part)).count); p.had = true; p.at = null; kept(h, refsKey(part), null); kept(h, readKey(part), p); return { again: 0 };
   }
   // (nor is it once they've said to keep what it hasn't got: everything it doesn't mention stays, few or many)
   const { more } = await page(h, actor, part, w, p, p.at, !cal && !w.keep), here = Object.keys(refsOf(h, part)).length; if (more) return { here: upTo(r, here), again: 0 };
@@ -129,7 +129,8 @@ async function read(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise<Wen
   }
   p.done = true; kept(h, readKey(part), p); return { step: 'again', here: upTo(r, here), was: { brake: null }, again: 0 };
 }
-const stopped = (h: Hands, part: Part, p: Read, here?: number): Went => { p.done = true; kept(h, readKey(part), p); return { state: 'stuck', held: p.held, needs: 'answer', note: isHere(p.held, part, here), ...here === undefined ? {} : { here }, again: null }; };
+/** `left`: how many are still there, when that's known before they've been read. */
+const stopped = (h: Hands, part: Part, p: Read, here?: number, left = here): Went => { p.done = true; kept(h, readKey(part), p); return { state: 'stuck', held: p.held, needs: 'answer', note: isHere(p.held, part, left), ...here === undefined ? {} : { here }, again: null }; };
 const said = (day: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(`${day}T12:00:00Z`));
 
 const CHANGING: Went = { state: 'waiting', step: 'send', note: 'Something keeps changing in the older InFlite. This tries again in an hour.', again: HOUR };
@@ -170,7 +171,7 @@ async function switched(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise
   if (p.differed) { forget(h, part); return { state: 'stuck', note: `${some(Math.max(1, body.differ.length), part)} didn’t match on both sides, ${stay(part)}.`, again: null }; }
   // (one that's here and not there went without a word: it's said to have gone, as carefully as any other. Then all of it is read once more)
   p.differed = true; const gone = body.differ.filter((x) => !(x in refs)); p.gone = [...new Set([...p.gone, ...gone])];
-  if (gone.length) { const a = await apply(h.env, { connector: part, actor, items: [], gone, careful: w.brake !== false }); await h.spread(a.touched); p.held = a.held ?? 0; if (p.held && !w.keep) return stopped(h, part, p); }
+  if (gone.length) { const a = await apply(h.env, { connector: part, actor, items: [], gone, careful: w.brake !== false }); await h.spread(a.touched); p.held = a.held ?? 0; if (p.held && !w.keep) return stopped(h, part, p, undefined, Object.keys(refs).length); }
   p.done = true; kept(h, readKey(part), p); return { step: 'read', again: 0 };
 }
 
@@ -192,7 +193,10 @@ async function links(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise<We
 /** Not until something here can ring instead; and not for someone who hasn't been here yet. */
 async function hushed(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
   if (was(r).run) return { again: null };
-  if (!await canTell(h.env, h.account)) { const { api } = await h.open(r.part, actor); return { ...ringing(r, toCome(h, (await h.d.older!.there(api, r.part)).bells)), again: null }; }
+  if (!await canTell(h.env, h.account)) {
+    // (looked at again once the last of them has rung there: from then on it reminds them of nothing)
+    const { api } = await h.open(r.part, actor), last = toCome(h, (await h.d.older!.there(api, r.part)).bells); return { ...ringing(r, !!last), again: last ? Math.ceil((last - h.d.now()) / 1000) + MIN : null };
+  }
   return await silence(h, actor) ? { step: 'done', ...ringing(r, false), again: null } : { again: MIN };
 }
 /** Says that they still ring there, or no longer. (Not over what's being asked of them: it's said once that's answered) */

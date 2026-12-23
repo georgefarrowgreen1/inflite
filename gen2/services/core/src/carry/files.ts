@@ -20,7 +20,7 @@ import { Off, SHORT, TRIES, WAITS, alone, askable, begun, bytesOf, crossed, cros
 import type { Mover } from './run.ts';
 
 type C = Context<'carry.run', Env>; type Answer = AnswerOf<'carry.run'>;
-const AREA = 'files', FROM = 'from the older InFlite', DAY = 864e5;
+const AREA = 'files', FROM = 'from the older InFlite', OLDER = 'The older InFlite', DAY = 864e5;
 /** One go: this long, this many bytes, or this many times the older one's asked, as one request may only call other Workers so often. One commit: this many items. */
 const LONG = 20e3, MUCH = 40e6, ASKS = 24, LOT = 200;
 
@@ -256,6 +256,8 @@ async function lot(g: Go, some: Thing[]): Promise<void> {
     if (g.x.state === 'checked') g.x.switched = g.now; for (const t of now) hold(g, t); for (const w of writes) g.items.set(w.now.id, w.now); for (const [space, seq] of seqs) g.c.touch(space, 'items', seq); await letGo(g.c.env, drop, g.now); return;
   }
 }
+/** Whose doing it is that something comes: theirs while they're moving, and the older one's for what comes by itself after that. */
+const doing = (g: Go) => g.x.state === 'on' ? { by: 'connector', who: OLDER } as const : { by: 'you', who: g.c.actor.name } as const;
 /** Something that's here already, and has changed there. If nobody has touched it here it's as it is there; if they have, theirs stays, and other bytes go beside it. */
 async function newer(g: Go, t: Thing): Promise<void> {
   const was = t.more.was, parts = partsOf(g, t.ref).filter((p) => p.state === 'copied' && !p.more.gone), swap = t.kind === 'file' && t.key !== was?.key, star = !!t.raw.favourite, stars = () => star === !!was?.raw.favourite ? [] : star ? [pin(g, t.item, g.now)] : [g.db.prepare('DELETE FROM pins WHERE account = ?1 AND item = ?2').bind(g.me, t.item)];
@@ -276,7 +278,7 @@ async function newer(g: Go, t: Thing): Promise<void> {
     let done: Row | null = r;
     if (r.version === t.here) for (const folder of new Set([to.folder, d.folder])) {
       const now = settled(want(folder)); if (contentOf(now) === contentOf(r)) break; const verb = swap ? 'Brought a newer' : 'Brought a change to';
-      try { done = (await write(g.c, r, now, { by: 'connector', say: `${verb} “${clip(now.title, 80)}” ${FROM}` })).row; break; } catch (e) {
+      try { done = (await write(g.c, r, now, { ...doing(g), say: `${verb} “${clip(now.title, 80)}” ${FROM}` })).row; break; } catch (e) {
         // (it can't go in that folder, because of what they've done with either here: it stays where it is)
         if (!(e instanceof Refused)) throw e; if (e.code === 'changed_elsewhere') { done = null; break; } if (e.extra.field !== 'data.folder' || folder === d.folder) throw e;
       }
@@ -315,10 +317,10 @@ async function proved(g: Go): Promise<string[]> {
 }
 /** It's here: said once, for all that came. */
 async function finished(g: Go): Promise<void> {
-  const came = [...g.all.values()].filter((t) => t.more.fresh), n = sum(came), all = counts(g), side = sum(all), first = g.x.state !== 'on'; for (const t of came) delete t.more.fresh;
+  const came = [...g.all.values()].filter((t) => t.more.fresh), n = sum(came), all = counts(g), side = sum(all), first = g.x.state !== 'on', { by, who } = doing(g); for (const t of came) delete t.more.fresh;
   const what = [n.files && count(n.files, 'file'), n.folders && count(n.folders, 'folder')].filter((s) => typeof s === 'string'); if (!first && !came.length) return;
   const o = { state: 'on' as const, ...first ? { switched: g.now } : {}, counted: JSON.stringify({ there: side, here: side }), error: null, tries: 0 }; Object.assign(g.x, o);
-  await commit(g.db, [], [...rows(g, came), crossed(g.db, g.me, AREA, o), ...what.length ? journalled(g.db, [said(g.c, g.me, `Brought ${listOf(what)} ${FROM}`, 'you', g.c.actor.name)]) : []]); g.c.touch(g.me);
+  await commit(g.db, [], [...rows(g, came), crossed(g.db, g.me, AREA, o), ...what.length ? journalled(g.db, [said(g.c, g.me, `Brought ${listOf(what)} ${FROM}`, by, who)]) : []]); g.c.touch(g.me);
   const text = came.flatMap((t) => t.kind === 'file' ? g.items.get(t.item) ?? [] : []).filter(live).slice(0, 40); g.c.later((async () => { for (const r of text) await readInside(g.c.env, r); })());
 }
 

@@ -74,3 +74,23 @@ test('signing out asks first about anything that would be lost: a change that wa
   await p.evaluate((d) => it.post.send(d as never), letter); assert.equal(await p.evaluate(() => it.session.signOut()), 2); assert.ok(there); assert.equal((await kept(p)).length, 1); assert.equal((await waiting(p)).length, 1);
   await p.evaluate(() => it.session.signOut(true)); assert.ok(!there); assert.deepEqual(await kept(p), []); await c.close();
 });
+test('signed out within a moment, whatever notifications are waiting for, and that’s let go of afterwards', { timeout: 90_000 }, async () => {
+  // (each of the things turning them off waits for, never answering. The last is the iPhone app’s own end of it)
+  for (const held of ['nothing', 'the lock', 'InFlite', 'the address', 'the push company', 'the app']) {
+    const asked: string[] = [], c = await open((path) => { asked.push(path); return path === 'DELETE /v2/push' && held === 'InFlite' ? null : { ok: true, spaces: [], devices: [], missed: [] }; });
+    await c.addInitScript((held) => {
+      const never = new Promise<never>(() => {}), sub = { endpoint: 'https://push.example/1', options: {}, getKey: () => null, unsubscribe: () => held === 'the push company' ? never : (localStorage.removeItem('test:push'), Promise.resolve(true)) };
+      Object.defineProperty(navigator, 'serviceWorker', { value: { getRegistration: async () => ({ active: {}, pushManager: { getSubscription: async () => held === 'the address' ? never : localStorage.getItem('test:push') ? sub : null } }), addEventListener() {} } });
+      if (held === 'the app') Object.assign(globalThis, { webkit: { messageHandlers: { inflite: { postMessage: () => never } } } });
+    }, held);
+    const p = await page(c), other = await page(c); await signIn(p); await p.evaluate(() => { localStorage.setItem('test:push', 'yes'); localStorage.setItem('inflite:notices', JSON.stringify({ who: it.data.me.value!.account, at: 'https://push.example/1', id: 'one' })); });
+    if (held === 'the lock') await other.evaluate(() => new Promise<void>((ok) => { void navigator.locks.request('inflite:notices', () => { ok(); return new Promise<void>((done) => { Object.assign(globalThis, { done }); }); }); }));
+    // (with the app, five seconds are for what’s been shared and hasn’t got here, which is asked about first)
+    const [took, left] = await p.evaluate(async (most) => { const from = performance.now(), done = it.session.signOut().then(() => true); const out = await Promise.race([done, new Promise<false>((ok) => { setTimeout(() => ok(false), most + 4000); })]); return [performance.now() - from, out ? [it.data.state.value, it.data.me.value] : 'still going']; }, held === 'the app' ? 5000 : 0);
+    assert.deepEqual(left, ['out', null], `waiting for ${held}`); assert.ok(took < (held === 'the app' ? 8000 : 3000), `waiting for ${held}, it took ${Math.round(took)} ms`); assert.ok(asked.includes('POST /v2/signout')); assert.deepEqual(await kept(p), []);
+    const stays = () => p.evaluate(() => [localStorage.getItem('test:push'), localStorage.getItem('inflite:notices')]);
+    if (held === 'the lock') { assert.equal((await stays())[0], null, 'the address goes without waiting its turn'); await other.evaluate(() => { (globalThis as unknown as { done(): void }).done(); }); }
+    if (['nothing', 'the lock', 'InFlite'].includes(held)) { await p.waitForFunction(() => !localStorage.getItem('inflite:notices')); assert.deepEqual(await stays(), [null, null]); } else assert.equal((await stays())[1], '{"who":""}', `${held}: whoever opens InFlite next lets go of it`);
+    await c.close();
+  }
+});

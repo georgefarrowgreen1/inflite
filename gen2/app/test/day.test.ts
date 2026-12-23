@@ -20,7 +20,7 @@ test('days are asked for by the week, so that one answer does for all of it, and
 test('days with nothing on them are said together', () => {
   const days = ['21', '22', '23', '24', '25'].map((n) => view(`2026-12-${n}`, ...(n === '23' ? [line('Dinner', '19:00')] : []))), runs = d.runsOf(days, { first: '2026-12-21', last: '2026-12-25' });
   assert.deepEqual(runs.map((r) => 'day' in r ? r.day.date : d.runName(r.from, r.to, today)), ['Today and tomorrow', '2026-12-23', 'Thursday 24 and Friday 25 December']); assert.deepEqual(d.runsOf(days, { first: '2026-12-21', last: '2026-12-21' }, '2026-12-21').map((r) => 'day' in r), [true], 'the day that was opened is always there');
-  assert.equal(d.runName('2026-12-28', '2027-01-03', today), 'Monday 28 December to Sunday 3 January'); assert.equal(d.runName('2026-12-26', '2026-12-26', today), 'Saturday 26 December');
+  assert.equal(d.runName('2026-12-28', '2027-01-03', today), 'Monday 28 December to Sunday 3 January'); assert.equal(d.runName('2026-12-26', '2026-12-26', today), 'Saturday 26 December'); assert.deepEqual([d.runName('2026-12-28', '2026-12-29', today), d.runName('2026-12-28', '2026-12-31', today)], ['Monday 28 and Tuesday 29 December', 'Monday 28 to Thursday 31 December']);
 });
 test('and how far that goes is known, so that it’s said once across two stretches', () => {
   const s = { first: '2026-12-21', last: '2026-12-23' }, of = (...on: number[]) => ['21', '22', '23', '24'].map((n, i) => view(`2026-12-${n}`, ...(on.includes(i) ? [line('x', '09:00')] : [])));
