@@ -1,8 +1,9 @@
 // How much room there is, what takes it, and what's kept on this device.
-import { useState } from 'preact/hooks';
+import type { ComponentType } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
 import { Banner, Button, Card, Label, Meter, Row, Rows, Sheet, Stack, Text, Thing, Waiting, say } from '@inflite/ui';
 import type { AnswerOf } from '@inflite/contract';
-import { call, me, online, refresh, useRoute, type Read } from '../../data.ts';
+import { call, load, me, online, refresh, useRoute, type Read } from '../../data.ts';
 import { NO_KEEPING, canKeep, onDevice, takeAllOff, takeOff } from '../../parts/kept-files.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { glyphOf, hrefOf } from '../../parts/kinds.ts';
@@ -17,7 +18,7 @@ export const useStorage = (on: boolean): Told => { const r = useRoute('files.roo
 
 export const Storage: Section = () => {
   const room = useRoute('files.room', {}), guest = me.value?.role === 'guest';
-  return <Stack><Ready of={room} what="What your files take" lines={4}>{(r) => <><InAll r={r} of={room} /><Largest all={r.largest} /></>}</Ready><OnThisDevice />{!guest && <FromOlder />}</Stack>;
+  return <Stack><Ready of={room} what="What your files take" lines={4}>{(r) => <><InAll r={r} of={room} /><Largest all={r.largest} /></>}</Ready><OnThisDevice /><Maps />{!guest && <FromOlder />}</Stack>;
 };
 
 /** What there is to clear, as words that begin a sentence: "The Bin has 200 MB". */
@@ -49,6 +50,9 @@ function OnThisDevice() {
     {here.asked.length > 0 && <Rows>{here.asked.map((r) => <Thing key={r.id} glyph={r.folder ? 'folder' : 'file'} title={r.title || 'Untitled'} detail={said(r)} href={r.folder ? `/library/folder/${r.id}` : `/file/${r.id}`} end={<Button label={`Take off “${r.title || 'Untitled'}”`} onClick={() => { void takeOff(r); }}>Take off</Button>} />)}</Rows>}
     {some && <><Button wide onClick={() => { void takeAllOff(); }}>Take them all off</Button><Text size={2} tone="mut">They stay in your Library.</Text></>}</Stack></div>;
 }
+
+/** The maps of routes that are kept here. (Fetched as this page opens: most people never keep one) */
+function Maps() { const [Its, set] = useState<ComponentType | null>(null); useEffect(() => { let on = true; void load.quietly(() => import('../fitness/routes/keep.tsx')).then((m) => { if (on) set(() => m.KeptMaps); }, () => {}); return () => { on = false; }; }, []); return Its && <Its />; }
 
 type Files = AnswerOf<'moves.list'>['moves'][number];
 /** How files are coming across from the older InFlite: '3 files came across'. */

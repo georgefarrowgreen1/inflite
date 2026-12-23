@@ -1112,6 +1112,21 @@ How you feel that day. `fitness.check`
 - Sent in the body: `{ sleep: whole number, legs: whole number, mood: whole number } | null`
 - Answer: `{ ready: { score: whole number, word: string, say: string } | null, changed: string | null }`
 
+### GET /v2/fitness/sources
+
+What each place has given of your training, and what of it couldn’t be read. `fitness.sources`
+
+- Who: signed in
+- Answer: `{ sources: ({ source: string, count: whole number, last: string | null, waiting: whole number, missed: whole number, unread: { id: string, title: string, day: string }[] })[] }`
+
+### POST /v2/fitness/sources/{source}/again
+
+Ask a place again for the recordings that couldn’t be read. `fitness.sources.again`
+
+- Who: signed in
+- Sent in the address: `{ source: string }`
+- Answer: `{ asked: whole number }`
+
 ### GET /v2/fitness/numbers
 
 Your numbers, and what they were. `fitness.numbers`

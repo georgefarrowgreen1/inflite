@@ -38,16 +38,16 @@ function Page({ space, cursor, few, none, left, onMore }: { space?: string; curs
 /** Only from Strava, which lets nobody else see it. */
 const alone = (a: Pick<FitBrief, 'from'>) => a.from.length > 0 && a.from.every((f) => f === 'Strava');
 /** A button for sharing one of their own, when there is one: which of them, then with whom and what they'll see. */
-export function ShareYours({ kind }: { kind?: 'go' }) {
+export function ShareYours({ kind, space }: { kind?: 'go'; /** the one they're in */ space?: string }) {
   const r = useRoute('fitness.activities', { query: { limit: 10 } }, { fresh: 60e3 }), [open, set] = useState(false), [id, pick] = useState<string | null>(null), { today } = useNow(), { item } = useItem(id), all = r.data?.activities ?? []; if (!all.length) return null;
   const said = (a: FitBrief) => [cap(dayShort(a.day, today)), a.distance ? distance(a.distance) : '', lengthName(a.minutes)].filter(Boolean).join(', ');
   return <><Button kind={kind} wide glyph="share" popup="dialog" disabled={!online.value} onClick={() => set(true)}>Share one of yours</Button>
     {open && <Sheet title="Which one?" onClose={() => set(false)}><Stack><Rows>{all.map((a) => <Row key={a.id} wrap title={a.title} detail={alone(a) ? `${said(a)}. Strava lets only you see this one. Add its file to share it.` : said(a)} onOpen={alone(a) ? undefined : () => { set(false); pick(a.id); }} />)}</Rows><Text size={2} tone="mut">For an older one, open it in Activities and share it from its menu.</Text></Stack></Sheet>}
-    {id && (item ? <ShareSheet item={item} onClose={() => pick(null)} /> : <Sheet title="Share this" onClose={() => pick(null)}>{item === null ? <Text>That one isn’t here any more.</Text> : <Waiting lines={3} label="Opening it" />}</Sheet>)}</>;
+    {id && (item ? <ShareSheet item={item} space={space} onClose={() => pick(null)} /> : <Sheet title="Share this" onClose={() => pick(null)}>{item === null ? <Text>That one isn’t here any more.</Text> : <Waiting lines={3} label="Opening it" />}</Sheet>)}</>;
 }
 
 /** On the space's own page: the last few, and the month once somebody's in it. */
 export function InSpace({ space, name, some }: { space: string; name: string; /** any have been shared */ some: boolean }) {
   return <section><Label end={some && <Button kind="plain" href={`/fitness/friends/${encodeURIComponent(space)}`}>See all of them</Button>}>Outings</Label>
-    <Stack gap={4}><Shares space={space} few={FEW} none={<Stack gap={3}><Text tone="mut">Nobody has shared an outing yet.</Text><ShareYours /></Stack>} />{some && <ThisMonth space={space} name={name} quiet />}</Stack></section>;
+    <Stack gap={4}><Shares space={space} few={FEW} none={<Stack gap={3}><Text tone="mut">Nobody has shared an outing yet.</Text><ShareYours space={space} /></Stack>} />{some && <ThisMonth space={space} name={name} quiet />}</Stack></section>;
 }

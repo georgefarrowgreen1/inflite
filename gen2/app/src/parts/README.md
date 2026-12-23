@@ -17,7 +17,8 @@ What several screens need, so that they say it and do it the same way. `.ts` fil
 | `add.tsx` | `<AddButton kinds? over? />`: the round + of a place. `<AddSheet kind? over? onClose onDone? />` adds; with `item` (and `on`, the day, for one of a repeat) it changes. Kinds: event, todo, note, list, place, person, bill, trip. |
 | `draft.ts` | What that sheet holds, checks and sends. |
 | `clashes.ts` | What a time runs into and when else is free: `clashesOf`, `clashSaid`, `freeNear`, `weeksFor`. The event sheet draws it. |
-| `pick.tsx` | `<PeoplePick value onChange />` (ids of people), `<PlacePick onPick />`, `<FilePick onPick onClose />` (or `several`, given all that were ticked; `kinds`, `most`, `own={false}`, `reads`), `useUploads(to, onDone)` with `<Uploads all />`, `<TickRow />`, `useSettled(value)` for searching as someone types. |
+| `pick.tsx` | `<PeoplePick value onChange />` (ids of people), `<PlacePick onPick />` (`more` offers where they are, home, saved places, numbers and links to a map too), `whereIAm()`, which asks the device once and only when pressed, `useKnown(wanted)` for home and saved places, `<FilePick onPick onClose />` (or `several`, given all that were ticked; `kinds`, `most`, `own={false}`, `reads`), `useUploads(to, onDone)` with `<Uploads all />`, `<TickRow />`, `useSettled(value)` for searching as someone types. |
+| `given.ts` | `spotIn(text)`: the place in what someone typed or pasted, as numbers or a link to a map, or nothing. |
 | `mail.ts`, `post.ts` | Mail’s own thinking (names made safe to show, who an answer goes to, what a draft holds), and its outbox: `change(threads, body)`, `keepDraft`, `send`, `takeBack`. Each shows at once and waits on this device for a connection. |
 | `writing.ts` | What the page for writing works out: `mentionsFile(text)`, whose signature goes (`signatureOf`, `signedAlready`), and `fromName(address)`. |
 | `crossing.ts` | Bringing mail across from the first InFlite, in words. `stageOf(crossing, move)`: where it’s got to; `wordsOf`, `stepsOf` and `numbersOf` say it. |
@@ -66,8 +67,12 @@ What several screens need, so that they say it and do it the same way. `.ts` fil
 | `ride/here.ts` | The recorder, outside any screen: `recorder`, with signals `now`, `done`, `other`, `fixes`, `place`, `sensors`, `waited`, `sleepy`, `stuck`, `held`, and `look`, `start`, `pause`, `carryOn`, `lap`, `finish`, `keep`, `result`, `save`, `throwAway`, `send`, `hear`. Fetch it with `load(() => import())`, only when there’s a ride or its screen is open. What it refuses is a `CallFailed` with words ready to show, and field 'settings', 'busy' or 'other'. |
 | `fit/bring.ts`, `fit/read.ts`, `fit/picture.ts` | Training files on this device. `bring(files)` and `bringing`: the list a sheet shows, and `add()` hands each to `rides.ts`. `traces(activity)`: its samples, kept here once opened. `pace`: the pacing model. `ridePicture`, `yearPicture` and `giveAway`. Files are read in a worker, never on the page. |
 | `fit/share.tsx` | `<ShareSheet item onClose />`: something they've done, shared with a space, with exactly what everyone there will see. |
+| `fit/workout.ts` | A workout read the same everywhere: `drawnOf` for `Shape`, `readOf` for `StepList`, `hardSaid`, `sizeOf`, `usedOf(numbers)`, and `levelsFor(sport)` and `zonesFor(sport)`, as a run and a swim have five of their own. |
+| `fit/send.tsx` | `<SendWorkout id workout day? onClose />`: its file for a cycling computer or a watch, and what to do with it there. `id` may be a session's. |
 | `map/map.tsx` | `<MapView label lines points view use onOpen size instead wanted? … />`: a map on a screen, asked about first. Without one it's `instead`, and says so with another go at it. |
 | `map/kept.ts` | Maps kept on this device: `openMaps(account)`, `mapsFor(account)`, `forgetMaps()`. They're only ever for whoever kept them. |
+| `map/here.ts` | The maps kept on this device, joined to this page: `keepMap(id, title, line)`, `keptFor(id)` for `MapView`'s `kept`, `keptMaps` (the ids of routes whose map is here), `maps`, and `canKeepMaps`. |
+| `map/poi.ts` | `placesBy(way, { piece, told?, signal? })`: places to stop within 300 m of a route, read out of the map's own squares. `missed` when some of the way wasn't looked at, `lost` when some of it didn't come. |
 | `state.tsx` | `<Ready of={useRoute(…)} what="Your mail" empty none>{(data) => …}</Ready>`: waiting, failed, offline, older and empty, in one go. By themselves: `Failed`, `Gone`, `Older`, `NoMatch`, `MissingSources`, `More`, `NeedsConnection`. |
 
 Worth knowing:

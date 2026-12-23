@@ -54,3 +54,6 @@ test('a garage there that can’t be right is left alone, and with no way there 
   const o = older(4, { bike: 'x' }), s = await both(o); assert.equal(await s.home(), 0); assert.equal(await s.mine(), null); const t = await stage(); assert.equal((await t.core.ok(ada, 'astra.home')).home, 'here'); assert.equal(await t.say(ada, 'astra.keep', G(0, garage())), 'ok'); await t.core.settled();
   const p = older(1, garage(7)), u = await stage({ GEN1: p as never }); await u.core.ok(tom, 'astra.home'); await u.core.settled(); assert.deepEqual(p.asked, [], 'he has none there');
 });
+test('a career no device could join with its own isn’t kept', async () => {
+  const s = await stage(); for (const wrong of [{ climbs: [] }, { roads: 'x' }, { years: [] }, { by: { d1: { rides: -1 } } }, { by: [] }]) assert.equal(await s.say(ada, 'astra.keep', C(0, { ...career(), ...wrong })), 'bad_request', JSON.stringify(wrong)); assert.equal(await s.say(ada, 'astra.keep', C(0, career())), 'ok');
+});

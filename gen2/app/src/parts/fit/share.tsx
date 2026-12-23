@@ -13,11 +13,11 @@ import { MoveSheet, useSpaces } from '../where.tsx';
 import { cap, dayAt, dayShort, distance, height, lengthName } from '../words.ts';
 
 /** (someone whose training is still in the older InFlite has nothing to share it with yet: theirs moves to a space, as anything else does) */
-export function ShareSheet({ item, onClose }: { item: Item; onClose: () => void }) {
-  const of = useRoute('fitness.activity', { params: { id: item.id } }); if (of.error?.code === 'cannot') return <MoveSheet item={item} onClose={onClose} />; return of.data ? <Asked of={of.data} again={of.refresh} onClose={onClose} /> : <Sheet title="Share this" onClose={onClose}><Ready of={of} what="This">{() => null}</Ready></Sheet>;
+export function ShareSheet({ item, space, onClose }: { item: Item; /** the one it's most likely for: the one they're in */ space?: string; onClose: () => void }) {
+  const of = useRoute('fitness.activity', { params: { id: item.id } }); if (of.error?.code === 'cannot') return <MoveSheet item={item} onClose={onClose} />; return of.data ? <Asked of={of.data} again={of.refresh} first={space} onClose={onClose} /> : <Sheet title="Share this" onClose={onClose}><Ready of={of} what="This">{() => null}</Ready></Sheet>;
 }
-function Asked({ of: a, again, onClose }: { of: FitActivity; again: () => Promise<void>; onClose: () => void }) {
-  const { spaces } = useSpaces(), all = spaces.filter((s) => s.kind !== 'private'), [picked, pick] = useState(''), space = all.find((s) => s.id === picked) ?? all[0], [words, put] = useState(''), [drawn, draw] = useState(false), doing = useDoing(), { zone, now } = useNow();
+function Asked({ of: a, again, first, onClose }: { of: FitActivity; again: () => Promise<void>; first?: string; onClose: () => void }) {
+  const { spaces } = useSpaces(), all = spaces.filter((s) => s.kind !== 'private'), [picked, pick] = useState(first ?? ''), space = all.find((s) => s.id === picked) ?? all[0], [words, put] = useState(''), [drawn, draw] = useState(false), doing = useDoing(), { zone, now } = useNow();
   const has = shownOf(a, true).shape, s = shownOf(a, drawn), said = [cap(dayShort(s.day, dayAt(zone, now))), lengthName(s.minutes), s.distance && distance(s.distance), s.climb && `${height(s.climb)} up`].filter(Boolean).join(', ');
   const told = async () => { await Promise.all([again(), refresh((n) => n.startsWith('share.'))]); };
   const share = async () => { if (space && (await doing.run(() => call('share.set', { params: { id: a.id, space: space.id }, body: { words: words.trim(), shape: drawn } }))).ok) { say(`Shared with ${space.name}`); void told(); onClose(); } };

@@ -12,8 +12,12 @@ import { views as map } from './map.tsx';
 import { views as routes } from './routes.tsx';
 import { views as training } from './training.tsx';
 import { views as ride } from './ride.tsx';
+import { views as ways } from './ways.tsx';
+import { views as effort } from './effort.tsx';
+import { views as follow } from './follow.tsx';
 import { views as status } from './status.tsx';
 import { views as invest } from './invest.tsx';
+import { views as outing } from './outing.tsx';
 
 export type Views = Record<string, ComponentType>;
-export const all: Record<string, Views> = { ground, chart, view, week, talk, mail, money, map, routes, training, ride, status, invest };
+export const all: Record<string, Views> = { ground, chart, view, week, talk, mail, money, map, routes, training, effort, ride, ways, follow, status, invest, outing };

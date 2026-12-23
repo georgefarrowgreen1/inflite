@@ -47,20 +47,25 @@ export async function goalsOf(c: Asking, entries?: NumberEntry[], id?: string): 
     return { ...base, now, share: reached ? 1 : to(Math.min(1, now / g.value), 3), say: reached ? 'You’ve done it.' : over ? `That day has gone, with ${left(g, g.value - now, miles)}` : left(g, g.value - now, miles), expect: due && (end ? due < end : due <= addDays(today, 5 * 365)) ? due : null, reached };
   });
 }
+/** What one was, before it goes or is changed: kept an hour, so that putting it back doesn't begin it again, and it can have its own day back though that has gone. */
+const remembered = (db: D1Database, me: string, id: string, now: number) => db.prepare(`INSERT INTO cache (key, value, until) SELECT ?3, json_object('kind', kind, 'sport', sport, 'per', per, 'by', by, 'made', made), ?4 FROM fit_goals WHERE id = ?1 AND account = ?2 ON CONFLICT (key) DO UPDATE SET value = excluded.value, until = excluded.until`).bind(id, me, `goal:${me}:${id}`, now + 36e5);
 export const goalViews: Pick<Handlers<'core', Env>, 'goals.set' | 'goals.remove'> = {
   async 'goals.set'(c) {
     const db = c.env.DB, me = c.actor.account, { id } = c.params, b = c.body, today = dayAt(zoneOr(c.actor.zone), +c.now), no = (field: string, say: string) => new Refused('bad_request', say, { field }), { results: all } = await db.prepare('SELECT id, account, kind, sport, value, per, by FROM fit_goals WHERE account = ?1 OR id = ?2').bind(me, id).all<Kept & { account: string }>(), had = all.find((g) => g.id === id);
     if (had && had.account !== me) throw no('id', 'That id is taken.'); if (!had && all.length >= MOST) throw new Refused('cannot', `That’s ${MOST} goals already. Let one go first.`);
     const value = b.kind === 'kilo' ? to(b.value, 2) : Math.round(b.value), sum = !held(b.kind), g = { kind: b.kind, sport: sum ? b.sport ?? null : null, value, per: sum ? b.per ?? null : null, by: sum && b.per ? null : b.by ?? null };
     if (b.kind === 'ftp' && (value < 50 || value > 600)) throw no('value', 'FTP is usually between 50 and 600 W.'); if (b.kind === 'kilo' && (value < .5 || value > 10)) throw no('value', 'Watts a kilo are usually between 0.5 and 10.'); if (value <= 0) throw no('value', 'Choose something more than nothing.'); if (b.kind === 'count' && b.per === 'week' && value > 100) throw no('value', 'That’s more than a hundred a week. Choose fewer.');
-    if (g.by && g.by < today && g.by !== had?.by) throw no('by', 'That day has gone. Choose one that’s still to come.');
-    if (g.by && g.by > addDays(today, FAR) && g.by !== had?.by) throw no('by', 'That’s more than ten years away. Choose a sooner day.');
+    const was = JSON.parse(await db.prepare('SELECT value FROM cache WHERE key = ?1 AND until > ?2').bind(`goal:${me}:${id}`, +c.now).first<string>('value') ?? 'null') as Pick<Kept, 'kind' | 'sport' | 'per' | 'by' | 'made'> | null, its = g.by === had?.by || g.by === was?.by;
+    if (g.by && g.by < today && !its) throw no('by', 'That day has gone. Choose one that’s still to come.');
+    if (g.by && g.by > addDays(today, FAR) && !its) throw no('by', 'That’s more than ten years away. Choose a sooner day.');
     if (!had || (['kind', 'sport', 'value', 'per', 'by'] as const).some((k) => had[k] !== g[k])) {
       // (another sort of goal begins today; more or less of the same one goes on from where it was)
       const other = !!had && (had.kind !== g.kind || had.sport !== g.sport || had.per !== g.per);
-      const r = await db.prepare('INSERT INTO fit_goals (id, account, kind, sport, value, per, by, made) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, sport = excluded.sport, value = excluded.value, per = excluded.per, by = excluded.by, made = CASE WHEN ?9 THEN excluded.made ELSE made END, reached = NULL WHERE account = excluded.account').bind(id, me, g.kind, g.sport, g.value, g.per, g.by, +c.now, Number(other)).run(); if (!r.meta.changes) throw no('id', 'That id is taken.'); c.touch(me, 'fitness');
+      const made = was && was.kind === g.kind && was.sport === g.sport && was.per === g.per ? was.made : +c.now;
+      if (had) await remembered(db, me, id, +c.now).run();
+      const r = await db.prepare('INSERT INTO fit_goals (id, account, kind, sport, value, per, by, made) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, sport = excluded.sport, value = excluded.value, per = excluded.per, by = excluded.by, made = CASE WHEN ?9 THEN excluded.made ELSE made END, reached = NULL WHERE account = excluded.account').bind(id, me, g.kind, g.sport, g.value, g.per, g.by, made, Number(other)).run(); if (!r.meta.changes) throw no('id', 'That id is taken.'); c.touch(me, 'fitness');
     }
     return { goal: (await goalsOf(c, undefined, id))[0]! };
   },
-  async 'goals.remove'(c) { const r = await c.env.DB.prepare('DELETE FROM fit_goals WHERE id = ?1 AND account = ?2').bind(c.params.id, c.actor.account).run(); if (!r.meta.changes) throw new Refused('not_found', 'That goal isn’t here any more.'); c.touch(c.actor.account, 'fitness'); return { ok: true as const }; },
+  async 'goals.remove'(c) { const db = c.env.DB, [, r] = await db.batch([remembered(db, c.actor.account, c.params.id, +c.now), db.prepare('DELETE FROM fit_goals WHERE id = ?1 AND account = ?2').bind(c.params.id, c.actor.account)]); if (!r!.meta.changes) throw new Refused('not_found', 'That goal isn’t here any more.'); c.touch(c.actor.account, 'fitness'); return { ok: true as const }; },
 };

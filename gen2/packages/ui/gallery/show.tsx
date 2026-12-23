@@ -3,7 +3,7 @@
 import { Empty, Frame, Stack, Title } from '../src/index.ts';
 import { all } from './all.ts';
 
-const TITLED = ['ground/parts', 'ground/asides', 'ground/alone'], RIDING = ['screen', 'free', 'plain', 'late', 'nothing', 'paused', 'pages', 'dim', 'next'].map((x) => `ride/${x}`);
+const TITLED = ['ground/parts', 'ground/asides', 'ground/alone'], RIDING = [...['screen', 'free', 'plain', 'late', 'nothing', 'paused', 'pages', 'dim', 'next'].map((x) => `ride/${x}`), ...['first', 'opening', 'left', 'bear', 'sharp', 'round', 'roundabout', 'climb', 'stop', 'before', 'off', 'back', 'done'].map((x) => `follow/${x}`)];
 /** Everything there is to look at, as "view/pictures". */
 export const views = Object.entries(all).flatMap(([file, of]) => Object.keys(of).map((name) => `${file}/${name}`));
 export function Show({ at }: { at: string }) {

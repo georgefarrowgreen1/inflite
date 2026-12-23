@@ -2,7 +2,7 @@
 import { Component, type ComponentChildren, type ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { computed, effect, signal } from '@preact/signals';
-import { Banner, Button, Empty, Frame, Line, Stack, Text, Title, Waiting, say, useNarrow, whenWide, type SideLink } from '@inflite/ui';
+import { Banner, Button, Empty, Frame, Line, Stack, Text, Title, Toasts, Waiting, say, useNarrow, whenWide, type SideLink } from '@inflite/ui';
 import { follow, held, home } from './chat/home.ts';
 import { afresh, call, failed, kept, load, me, onLive, online, problems, refresh, state, useRoute, waiting, written } from './data.ts';
 import { older } from './older.ts';
@@ -120,13 +120,18 @@ function Page() {
   const w = at.value, times = useRef({ shut: 0, open: false }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, mail = useMayMail(), screen = w.pane ?? w.list, narrow = useNarrow();
   const { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
   useEffect(() => { if (now === 'in') getReady(); }, [now]);
+  // (training numbers changed with no connection go wherever InFlite is opened)
+  useEffect(() => { if (now === 'in') void kept.get<unknown[]>('draft:fit-numbers').then((l) => l?.length ? load.later(() => import('./screens/fitness/numbers-kept.ts')) : null).catch(() => {}); }, [now]);
   arrived.value; const leaving = inside && !!who.leaves; useEffect(() => { if (leaving) void fetchScreen('leaving'); }, [leaving]); useFaces(inside);
   // (what Mail was waiting to send goes wherever InFlite is opened, not only when Mail is)
   useEffect(() => { if (now === 'in') void kept.get<unknown[]>('mail.post').then((l) => l?.length ? load.later(() => import('./parts/post.ts')) : null).catch(() => {}); }, [now]);
+  // (and what's been said of somebody's outing)
+  useEffect(() => { if (now === 'in') void kept.get<unknown[]>('draft:outings').then((l) => l?.length ? load.later(() => import('./parts/fit/said.ts')) : null).catch(() => {}); }, [now]);
   // (so do rides. And maps that were kept here are only for whoever kept them)
   const mine = inside ? who.account : null; useEffect(() => { if (mine) void lookRound(mine).catch(() => {}); }, [mine]);
   if (now === 'opening' && !w.open) return <Frame place={w.place} wide={w.wide} whole={w.whole} pane={sideOf(w) !== null && <></>}><Instead title={w.list.title}><Waiting lines={4} /></Instead></Frame>;
-  if (!inside && !w.open) return <Show of={{ screen: 'welcome', params: {}, query: {}, title: 'Welcome' }} />;
+  // (a ride in Astra outlasts a sign-in, and what's said when it's saved has to be seen)
+  if (!inside && !w.open) return <><Show of={{ screen: 'welcome', params: {}, query: {}, title: 'Welcome' }} /><Toasts /></>;
   if (leaving && !anyones(w) && here.get('leaving') !== null) return <Show of={LEAVING} />;
   if (w.bare) return <Show of={screen} />;
   const on = (path: string) => w.under === path || w.under.startsWith(`${path}/`) || w.under.startsWith(`${path}?`);
@@ -144,14 +149,15 @@ function Page() {
 /* ---- working with no connection, and new versions ---- */
 /** Keeps the app itself on this device. A new version is offered, and taken by itself after a while away. */
 export async function offline(): Promise<void> {
-  if (!('serviceWorker' in navigator)) return; const sw = navigator.serviceWorker, had = !!sw.controller; let mine = false, hid = 0;
+  if (!('serviceWorker' in navigator)) return; const sw = navigator.serviceWorker; let mine = false, hid = 0;
   // (a notification that's tapped is newer than what this page was last told, however lately that was)
   sw.addEventListener('message', (e: MessageEvent<{ t?: string; url?: string }>) => { if (e.data?.t === 'go' && e.data.url) { void refresh(() => true); go(e.data.url); } });
-  sw.addEventListener('controllerchange', () => { if (had && mine) void written().then(() => location.reload()); });
+  sw.addEventListener('controllerchange', () => { if (mine) void written().then(() => location.reload()); });
   try {
     const r = await sw.register('/sw.js', { updateViaCache: 'none' }), take = () => { if (!r.waiting) return; if (holding.peek()) { say(`${holding.peek()} InFlite updates once that’s done.`); return; } mine = true; r.waiting.postMessage({ t: 'now' }); };
     const offer = () => { if (r.waiting && sw.controller && !holding.peek()) say('There’s a new version of InFlite.', take, 'Update'); };
-    offer(); whenFree(offer); r.addEventListener('updatefound', () => { const next = r.installing; next?.addEventListener('statechange', () => { if (next.state === 'installed') offer(); }); });
+    // (whatever's just been done is said first, and only one thing's said at a time)
+    offer(); whenFree(() => { setTimeout(offer, 6000); }); r.addEventListener('updatefound', () => { const next = r.installing; next?.addEventListener('statechange', () => { if (next.state === 'installed') offer(); }); });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') { hid = Date.now(); return; } const away = Date.now() - hid; if (away > 30 * 60e3 && !holding.peek() && !document.activeElement?.matches('input, textarea, [contenteditable]')) take(); if (away > 60e3) void r.update().catch(() => {});
     });

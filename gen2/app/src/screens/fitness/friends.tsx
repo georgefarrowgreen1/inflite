@@ -20,11 +20,11 @@ function Everyone({ spaces }: { spaces: Space[] }) {
   return <Alongside side={<section><Label>Your spaces</Label><Rows>{spaces.map((s) => <Row key={s.id} title={s.name} detail={whoIsIn(s, me.value?.account ?? '')} href={hrefOf(s)} />)}</Rows></section>}>
     <Label>What people have shared with you</Label><Shares none={<None kind="go" />} /></Alongside>;
 }
-function None({ kind }: { kind?: 'go' }) { return <><Empty title="Nobody has shared an outing yet">What you share is only seen by the people in the space you choose. They see how far, how long and how high, and never where you set off from.</Empty><ShareYours kind={kind} /><NeedsConnection>Sharing one needs a connection.</NeedsConnection></>; }
+function None({ kind, space }: { kind?: 'go'; space?: string }) { return <><Empty title="Nobody has shared an outing yet">What you share is only seen by the people in the space you choose. They see how far, how long and how high, and never where you set off from.</Empty><ShareYours kind={kind} space={space} /><NeedsConnection>Sharing one needs a connection.</NeedsConnection></>; }
 
 function Together({ of: s }: { of: Space }) {
   return <Stack gap={4}><div><Text as="h2" size={5} strong>{s.name}</Text><Text tone="mut">{whoIsIn(s, me.value?.account ?? '')}</Text></div><Line gap={2}><Button href="/fitness/friends" glyph="back">Everyone’s</Button><Button href={`/space/${encodeURIComponent(s.id)}`}>{`Open ${s.name}`}</Button></Line>
-    <Alongside side={<><ThisMonth space={s.id} name={s.name} /><ToCome of={s} /></>}><Label>What’s been shared here</Label><Shares space={s.id} none={<None kind="go" />} /></Alongside></Stack>;
+    <Alongside side={<><ThisMonth space={s.id} name={s.name} /><ToCome of={s} /></>}><Label>What’s been shared here</Label><Shares space={s.id} none={<None kind="go" space={s.id} />} /></Alongside></Stack>;
 }
 /** The next few events in its calendar. Who's going is in each of them. */
 function ToCome({ of: s }: { of: Space }) {

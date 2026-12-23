@@ -6,7 +6,7 @@ import type { AnswerOf, Check, FitBrief, Fitness, Session } from '@inflite/contr
 import { changes, me, online } from '../../data.ts'; import type { ScreenProps } from '../../router.ts';
 import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx'; import { usedOf } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { Failed, NeedsConnection, Older } from '../../parts/state.tsx';
 import { addDays, cap, count, dateName, dayName, daysFrom, distance, listOf, timeAt, weekdayName } from '../../parts/words.ts';
-import { DoneRow, Large, OlderAstra, Start, whenSize } from './bits.tsx'; import { Asked, type Ask } from './change.tsx'; import { felt, move, tell, useBests, useFitness, useForm, useLately, useSources, useTraining, waits } from './reads.ts'; import { Offered } from './offered.tsx'; import { Top } from './top.tsx';
+import { DoneRow, Large, OlderAstra, Start, whenSize } from './bits.tsx'; import { Asked, type Ask } from './change.tsx'; import { felt, move, tell, useBests, useFitness, useForm, useLately, useSources, useTraining, waits } from './reads.ts'; import { Left } from './left.tsx'; import { Offered } from './offered.tsx'; import { Top } from './top.tsx';
 import { asNow, bestSaid, comingSaid, formSaid, lateOf, linesOf, load, matchSaid, mondayOf, nextSaid, nightSaid, sendSaid, signed, sinceSaid, stateSaid, stoppedOf, stripOf, todayOf, trainers, weekSums } from './week.ts';
 
 type Connections = AnswerOf<'connections.list'>['connections'];
@@ -17,7 +17,7 @@ const Overview: ComponentType<ScreenProps> = () => {
   // (nothing connected, planned or recorded: the ways to begin are the whole of the page. They stay until something's come in, each ticked once it's done)
   const on = all ? trainers(all).on.length > 0 : false, week = w.data ? linesOf(w.data, zone, today, changes.value) : [], done = lately.data && lateOf(lately.data.activities, week, zone, Infinity), late = done?.slice(0, 3), began = d.count > 0 || !!late?.length, plain = d.settings.plan.is === 'none', nothing = !began && plain && !on && !d.next && !d.today.session, coming = all && comingSaid(all, d.count, d.waiting), stopped = all ? stoppedOf(all) : [];
   const begin = !began && <Begin on={on} plan={!plain} ready={(!!all || !!sources.error) && !lately.waiting && !w.waiting} />;
-  return <Stack gap={4}><Top on="overview" detail={detail} /><Older of={f} /><Offered />
+  return <Stack gap={4}><Top on="overview" detail={detail} /><Older of={f} /><Left /><Offered />
     {stopped.map((s) => <Banner key={s.id} action={<Button href={`/settings/connections/${s.id}`}>{s.todo}</Button>}>{s.say}</Banner>)}{coming && <Banner>{coming}</Banner>}
     {nothing ? begin : <Beside side={<><Form f={d} today={today} /><NextRace race={d.race} today={today} /><Lately of={lately} all={late} /><Sources of={all} /></>}>
       <Stack gap={4}><Today f={d} done={done} sources={all} open={open} />{begin}{f.data!.today.day === today && <HowYouAre f={d} />}

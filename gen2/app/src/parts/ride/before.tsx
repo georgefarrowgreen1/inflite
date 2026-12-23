@@ -42,7 +42,7 @@ export function Before({ query }: { query: Record<string, string> }) {
     {picking === 'plan' && <PickPlan sport={sport as 'ride' | 'run'} sessions={today.sessions.filter((s) => s.sport === sport)} day={today.day} now={plan} onClose={() => pick(null)} onPick={(p) => { follow(p); pick(null); }} />}{picking === 'route' && <PickRoute now={route} onClose={() => pick(null)} onPick={(id) => { go(id); pick(null); }} />}</RidePage>;
 }
 /** What it says. */
-export const ALOUD = 'How far you’ve come, each step, and when the signal’s lost';
+export const ALOUD = 'How far you’ve come, each step, when you leave the route, and when the signal’s lost';
 /** The same switch before and during. It says something as it's turned on, so that they know how loud it is. */
 export const Aloud = () => <Switch label="Say it aloud" on={habits.value.aloud} onChange={(aloud) => { habit({ aloud }); if (aloud) speak('InFlite will say it like this.'); }} />;
 

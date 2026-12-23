@@ -39,11 +39,7 @@ From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: 
    node tools/practice.mjs send --env next --go   # does it
    ```
 
-   From 2.4, the route planner is joined to a practice router too, so send that as well:
-
-   ```sh
-   (cd tools/older && npx wrangler deploy --config wrangler-router.jsonc --message "The practice router")
-   ```
+   From 2.4 it sends the practice router too, which the route planner is joined to.
 
 5. See what’s missing, then release:
 

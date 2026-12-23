@@ -2,7 +2,7 @@
 // or Apple Health had already put in their diary is joined up and made theirs, as at any switch, and nothing's copied.
 import { Refused } from '@inflite/contract';
 import { chunks, together } from '@inflite/server';
-import type { Ctx } from '../env.ts';
+import { broke, type Ctx } from '../env.ts';
 import { FITNESS, fitnessHome } from '../fitness/home.ts';
 import { steadily } from '../fitness/work.ts';
 import { unmade } from '../homes.ts';
@@ -10,7 +10,7 @@ import { commit, detachQuietly, type Row, type Write } from '../store.ts';
 import { zoneOr } from '../views/when.ts';
 import type { Go } from './fit-copy.ts';
 import { AREA, crossing, freed, held, mark, type Kept } from './fit-rows.ts';
-import { HOME, LOTS, cameRow, nights, others, putCame, switchOver } from './fit-switch.ts';
+import { HOME, LOTS, byHand, cameRow, nights, others, putCame, switchOver } from './fit-switch.ts';
 import type { C } from './fit-there.ts';
 
 /** They had an account there and aren't signed in to it just now, for all that can be told: something here came from it, or was going to. (What this itself had written down, before it was stopped, is no sign of one: its crossing has nobody's `id`) */
@@ -26,7 +26,9 @@ export async function newHere(c: Ctx): Promise<boolean> {
     x = (await crossing(db, me))!; if (x.state === 'on') return true; const kept = JSON.parse(x.kept) as Kept, g: Go = { c: c as unknown as C, db, me, x, kept, now, zone: zoneOr(c.actor.zone), began: Date.now() };
     // (their account there went while it was being copied: whatever had come and been checked is all there is of it now, and is theirs)
     if (gone && kept.id && await db.prepare(`SELECT 1 AS x FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind = 'activity' AND state IN ('copied', 'here')`).bind(me).first('x')) { if (!kept.step) await together(db, [db.prepare(`UPDATE carried SET state = 'left' WHERE account = ?1 AND area = '${AREA}' AND state IN ('found', 'stuck')`).bind(me), db.prepare('DELETE FROM outbox WHERE account = ?1 AND connector = ?2').bind(me, FITNESS)]); if ((await switchOver(g)).state !== 'on') throw new Refused('busy', undefined, { retry: 2 }); return true; }
-    for (let lots = 0; !await others(g);) if (++lots >= LOTS) throw new Refused('busy', undefined, { retry: 2 }); while (!await nights(g)); await planned(g); await together(db, [db.prepare(HOME).bind(me, FITNESS, now, '{"none":true}'), mark(db, me, { state: 'on', switched: now, looked: now, error: null, tries: 0, kept: { ...kept, step: undefined } })]); c.touch(me, 'fitness'); c.touch(me); return true;
+    for (let lots = 0; !await others(g);) if (++lots >= LOTS) throw new Refused('busy', undefined, { retry: 2 }); while (!await nights(g)); await planned(g); await together(db, [db.prepare(HOME).bind(me, FITNESS, now, '{"none":true}'), mark(db, me, { state: 'on', switched: now, looked: now, error: null, tries: 0, kept: { ...kept, step: undefined } })]); c.touch(me, 'fitness'); c.touch(me);
+    // (it's theirs now, whatever becomes of this: a ride without its figures has them once it's next changed)
+    await byHand(c).catch((e) => broke('carry.fitness.by-hand', e)); return true;
   } finally { await freed(db, me, lock).catch(() => {}); }
 }
 /** Days the older plan had put in the diary, of an account there that has gone: they stay as they are, and are theirs to change. */

@@ -1,4 +1,5 @@
 // Someone's garage and career: one row each, replaced only by a device that has seen what's there.
+import { validBook } from '@inflite/astra/rules/book.js';
 import { validSetup } from '@inflite/astra/rules/identity.js';
 import { Refused, type AstraKept } from '@inflite/contract';
 import type { Handlers } from '@inflite/server';
@@ -6,12 +7,8 @@ import type { Env } from '../env.ts';
 import { bytes } from '../store.ts';
 import { sendOn } from './step.ts';
 
-const MOST: Record<AstraKept, number> = { garage: 8 * 1024, career: 256 * 1024 }, DEVICES = 300;
-const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
-/** Each device's own part of a career, in totals that only ever grow, and nothing a device couldn't join. (The whole of it is for the rules in packages/astra to say) */
-const career = (v: unknown): boolean => record(v) && v.v === 1 && record(v.by) && Object.keys(v.by).length <= DEVICES
-  && Object.values(v.by).every((d) => record(d) && ['rides', 'metres', 'climb', 'races', 'wins'].every((k) => d[k] === undefined || typeof d[k] === 'number' && d[k] >= 0 && d[k] <= 1e12));
-const RIGHT: Record<AstraKept, (v: unknown) => boolean> = { garage: validSetup, career };
+const MOST: Record<AstraKept, number> = { garage: 8 * 1024, career: 256 * 1024 };
+const RIGHT: Record<AstraKept, (v: unknown) => boolean> = { garage: validSetup, career: validBook };
 
 export const keptViews: Pick<Handlers<'core', Env>, 'astra.kept' | 'astra.keep'> = {
   async 'astra.kept'(c) {

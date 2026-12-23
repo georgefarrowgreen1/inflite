@@ -1,8 +1,8 @@
 // Fitness in Settings: maps, recording, how you feel, your goals, and the way to your numbers.
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { BodyOf, Fitness as Its, Goal } from '@inflite/contract';
 import { Button, Card, Choice, Empty, Field, Label, Progress, Row, Rows, Select, Sheet, Stack, Switch, Text, say } from '@inflite/ui';
-import { call, failed, newId, online, refresh, useRoute } from '../../data.ts';
+import { call, failed, load, newId, online, refresh, useRoute } from '../../data.ts';
 import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx'; import { KINDS, PER, aimOf, bodyOf, goalSaid, goalWent, goalWrong, sportsIn, valueSaid, wholeOf, type Aim } from '../../parts/fit/goals.ts';
 import { homeOf } from '../../parts/home.ts'; import { inApp } from '../../parts/in-app.ts'; import { useNow } from '../../parts/now.ts'; import { NeedsConnection, Ready } from '../../parts/state.tsx'; import { dateName, isDay, longWay } from '../../parts/words.ts';
 import type { Section, Told } from '../settings.tsx';
@@ -27,11 +27,10 @@ function All({ f }: { f: Its }) {
 }
 
 /* ---- recording ---- */
-/** As the recorder keeps it, on this device: parts/ride/habits.ts. */
-const KEY = 'inflite:recording', habits = (): Record<string, unknown> => { try { const x: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return x && typeof x === 'object' ? x as Record<string, unknown> : {}; } catch { return {}; } };
+/** The recorder's own switch and words, fetched as this page opens: Settings hasn't the recorder with it. */
 function Recording() {
-  const [aloud, set] = useState(() => habits().aloud === true), can = inApp() || 'speechSynthesis' in globalThis || 'vibrate' in navigator; const put = (on: boolean) => { set(on); try { localStorage.setItem(KEY, JSON.stringify({ ...habits(), aloud: on })); } catch { set(false); say('This window doesn’t keep anything, so it can’t keep that.'); } };
-  return <div><Label>Recording</Label><Stack gap={2}><Rows>{can && <Row wrap title="Say it aloud" detail="How far you’ve come, each step, and when the signal’s lost" end={<Switch label="Say it aloud" on={aloud} onChange={put} />} />}<Row wrap title="Record" detail="A ride, a run or a walk, with your sensors" href="/fitness/record" /></Rows>{can && <Text size={2} tone="mut">This is only for this device.</Text>}</Stack></div>;
+  const [its, set] = useState<typeof import('../../parts/ride/before.tsx') | null>(null), can = inApp() || 'speechSynthesis' in globalThis || 'vibrate' in navigator; useEffect(() => { let on = true; void load.quietly(() => import('../../parts/ride/before.tsx')).then((m) => { if (on) set(m); }, () => {}); return () => { on = false; }; }, []);
+  return <div><Label>Recording</Label><Stack gap={2}><Rows>{can && its && <Row wrap title="Say it aloud" detail={its.ALOUD} end={<its.Aloud />} />}<Row wrap title="Record" detail="A ride, a run or a walk, with your sensors" href="/fitness/record" /></Rows>{can && its && <Text size={2} tone="mut">This is only for this device.</Text>}</Stack></div>;
 }
 
 /* ---- goals ---- */

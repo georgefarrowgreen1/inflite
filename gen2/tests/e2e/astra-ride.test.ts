@@ -29,7 +29,7 @@ test('a second tab says so, and goes back', { timeout: 240_000 }, async () => {
 });
 test('signed out in the middle: it goes on, it’s kept as theirs, and it’s in Fitness once they’re back', { timeout: 300_000 }, async () => {
   m = await a.maya(); const p = m.page; await go(p, RIDE); await heading(p, 'Set up ride'); await press(p, 'Ride'); await ridden(p); const cookies = await m.context.cookies(); await m.context.clearCookies(); await p.evaluate(() => hands.data.check()); await p.waitForFunction(() => hands.data.state.value === 'out'); assert.equal(await p.evaluate(() => hands.data.me.value), null);
-  const metres = async () => (await kept(p))['ride-in-progress']?.ride.s.t.length ?? 0, was = await metres(); await until(metres, (n) => n > was); await press(p, 'Pause'); await heading(p, 'Ride paused'); await press(p, 'Finish'); await press(p, 'Save ride'); await clear(p); assert.equal((await kept(p))['ride-in-progress'], undefined);
+  const metres = async () => (await kept(p))['ride-in-progress']?.ride.s.t.length ?? 0, was = await metres(); await until(metres, (n) => n > was); await press(p, 'Pause'); await heading(p, 'Ride paused'); await press(p, 'Finish'); await press(p, 'Save ride'); await p.getByText('Sign in to save this ride. It’s safe on this device.').waitFor(); await clear(p); assert.equal((await kept(p))['ride-in-progress'], undefined);
   await m.context.addCookies(cookies); await p.goto('/astra'); await until(() => rides(m), (x) => x.length === 1);
 });
 test('signing out says a paused ride would go, and takes it only when they say so', { timeout: 240_000 }, async () => {

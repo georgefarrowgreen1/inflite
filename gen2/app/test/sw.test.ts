@@ -6,7 +6,7 @@ const src = readFileSync(join(import.meta.dirname, '../public/sw.js'), 'utf8').r
 function worker(net: (path: string) => Response | Promise<Response>) {
   had.clear(); const hear: Record<string, (e: object) => void> = {}, asked: string[] = [], fetch = async (r: string | { url: string }) => { const p = new URL(typeof r === 'string' ? r : r.url, 'https://2.inflite.ai').pathname; asked.push(p); return net(p); }; let skipped = 0;
   const self = { addEventListener: (t: string, f: (e: object) => void) => { hear[t] = f; }, skipWaiting: async () => { skipped++; }, registration: { active: {} }, clients: { claim: async () => {} } };
-  runInContext(src, createContext({ self, caches, fetch, URL, Set, Error, Array, Promise, location: { origin: 'https://2.inflite.ai' }, crypto }));
+  runInContext(src, createContext({ self, importScripts() {}, caches, fetch, URL, Set, Error, Array, Promise, location: { origin: 'https://2.inflite.ai' }, crypto }));
   const tell = async (t: string, e: object = {}) => { const all: Promise<unknown>[] = []; hear[t]!({ waitUntil: (p: Promise<unknown>) => { all.push(p); }, ...e }); await Promise.all(all); };
   return { asked, tell, skipped: () => skipped, say: (data: unknown) => tell('message', { data }), async get(path: string) { let a: Promise<Response> | null = null; hear.fetch!({ request: { method: 'GET', mode: 'cors', url: `https://2.inflite.ai${path}` }, respondWith: (p: Promise<Response>) => { a = p; }, waitUntil() {} }); return a ? await (await (a as Promise<Response>)).text() : null; } };
 }

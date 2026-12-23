@@ -123,7 +123,7 @@ export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClose
   // (Escape closes it from anywhere inside it but words being written, or when nothing has the focus, as when it was the first thing opened)
   const close = useRef(onClosePane); close.current = onClosePane;
   useEffect(() => {
-    if (!pane || !paneOpen) return; const key = (e: KeyboardEvent) => { const on = e.target as Element; if (e.key === 'Escape' && !e.defaultPrevented && (on === document.body || on.closest('#pane')) && !on.closest('dialog, input:not([type="range"]), textarea, select, [contenteditable]')) close.current?.(); };
+    if (!pane || !paneOpen) return; const key = (e: KeyboardEvent) => { const on = e.target as Element; if (e.key === 'Escape' && !e.defaultPrevented && (on === document.body || on.closest('#pane')) && !on.closest('dialog, input:not([type="range"]), textarea, select, [contenteditable]') && !document.querySelector('dialog[open]')) close.current?.(); };
     document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
   }, [!!pane, paneOpen]);
   // (a finger may only be scrolling it, so for one it's the tap that counts. A letter with a look of its own is a page of its own:

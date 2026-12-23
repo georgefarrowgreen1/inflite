@@ -44,7 +44,7 @@ type Add = typeof import('./fitness/add.tsx')['AddFiles'];
 let busy = false;
 /** Files let go of on any of Fitness's screens, or pasted there, are added. */
 function Dropped({ pane, children }: { pane: boolean; children: ComponentChildren }) {
-  const [files, set] = useState<File[] | null>(null), [Add, have] = useState<Add>(null), mine = useRef(false), narrow = useNarrow(), done = () => { mine.current = busy = false; set(null); }; useEffect(() => () => { if (mine.current) busy = false; }, []);
+  const [files, set] = useState<File[] | null>(null), [Add, have] = useState<Add | null>(null), mine = useRef(false), narrow = useNarrow(), done = () => { mine.current = busy = false; set(null); }; useEffect(() => () => { if (mine.current) busy = false; }, []);
   const take = (all: File[]) => {
     // (a sheet that's open is what they're doing, and may take files itself. On a phone a list is under what's open)
     if (busy || document.querySelector('dialog[open]') || narrow && !pane && at.value.pane) return; mine.current = busy = true;

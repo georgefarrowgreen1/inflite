@@ -130,7 +130,7 @@ ul, ol { list-style: none; }
 .i-btn svg { width: 19px; height: 19px; }
 .i-round { width: var(--tap); height: var(--tap); border-radius: 50%; display: grid; place-items: center; color: var(--ink); background: var(--btn); flex: none; }
 :is(.i-card, .i-li, .i-sheet, .i-say) :is(.i-btn, .i-round):not([data-kind]) { background: var(--quiet); }
-.i-banner .i-btn:not([data-kind]) { background: var(--surface); flex: none; }
+.i-banner .i-btn:not([data-kind]) { background: var(--surface); flex: none; max-width: 100%; }
 .i-round[data-kind="go"] { background: var(--lime); color: var(--on-lime); }
 .i-round[data-kind="plain"] { background: none; }
 .i-round svg { width: 20px; height: 20px; }

@@ -4,7 +4,7 @@
 import { Refused, type AnswerOf } from '@inflite/contract';
 import { sameAs, type Outing } from '@inflite/fit';
 import { chunks, hashText, together } from '@inflite/server';
-import { broke } from '../env.ts';
+import { broke, type Ctx } from '../env.ts';
 import { follow } from '../fitness/arrive.ts';
 import { letGo } from '../fitness/bytes.ts';
 import { FITNESS } from '../fitness/home.ts';
@@ -236,11 +236,12 @@ export async function usualBack(c: C): Promise<void> {
   const db = c.env.DB, me = c.actor.account, was = await homely(db, me); if (!was.addRide) return; const now = await db.prepare("SELECT mode FROM rules WHERE account = ?1 AND id = 'usual-ride'").bind(me).first<string>('mode'), theirs = now && now !== 'quiet' && now !== was.usual?.set ? now as Level : was.usual?.theirs;
   await together(db, [rule(db, me, 'quiet'), home(db, me, { usual: { set: was.usual?.set ?? was.addRide, ...(theirs ? { theirs } : {}) } })]); await setUsualThere(c, was.addRide); await db.prepare("UPDATE homes SET was = json_remove(was, '$.addRide') WHERE account = ?1 AND part = ?2").bind(me, FITNESS).run();
 }
+/** Rides they'd written in by hand before Fitness was here have their figures worked out. */
+export async function byHand(c: Ctx): Promise<void> { const db = c.env.DB, me = c.actor.account, { results } = await db.prepare("SELECT id FROM items i WHERE owner = ?1 AND type = 'activity' AND deleted IS NULL AND json_extract(data, '$.done') = 1 AND NOT EXISTS (SELECT 1 FROM fit_activities a WHERE a.item = i.id) AND NOT EXISTS (SELECT 1 FROM fit_sessions s WHERE s.id = i.id)").bind(me).all<{ id: string }>(); await follow(c, results.map((r) => r.id)); }
 /** What's left to do once it's here, each until it's done. One that can't be yet holds up none of the others, and is tried at the next look. How long until that. */
 export async function chores(g: Go): Promise<number> {
   const { c, db, me, kept } = g, all: [keyof NonNullable<typeof kept.todo>, () => Promise<unknown>][] = [
-    // (rides they'd written in by hand have no figures yet)
-    ['follow', async () => { const { results } = await db.prepare("SELECT id FROM items i WHERE owner = ?1 AND type = 'activity' AND deleted IS NULL AND json_extract(data, '$.done') = 1 AND NOT EXISTS (SELECT 1 FROM fit_activities a WHERE a.item = i.id) AND NOT EXISTS (SELECT 1 FROM fit_sessions s WHERE s.id = i.id)").bind(me).all<{ id: string }>(); await follow(c, results.map((r) => r.id)); }],
+    ['follow', () => byHand(c)],
     ['plan', () => hands.replan(c, dayAt(zoneFor(c), +c.now))], ['usual', () => usualHere(g)]]; let short = false;
   for (const [what, go] of all) { if (!kept.todo?.[what]) continue; try { await go(); const { [what]: _, ...rest } = kept.todo; if (Object.keys(rest).length) kept.todo = rest; else delete kept.todo; await mark(db, me, { kept }).run(); } catch (e) { if (!(e instanceof Refused)) broke(`carry.fitness.${what}`, e); if (!(e instanceof Refused) || e.code !== 'cannot') short = true; } }
   return short ? 300 : 3600;
