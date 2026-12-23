@@ -45,8 +45,10 @@ function handsOf(t: Town, d: Device, name: string, account: string, phone: boole
     /** asks InFlite for whatever's new, and has it */ look: () => here.p.evaluate(() => talk.caughtUp()),
     /** what this device makes of a chat */ chat: (id: string) => here.p.evaluate((id) => talk.chats.value?.find((c) => c.id === id) ?? null, id),
     async open(chat: string) { await here.p.waitForFunction((id) => talk.chats.value?.some((c) => c.id === id), chat); const kind = (await here.chat(chat))!.kind; await here.go(`/people/${kind === 'group' ? 'group' : 'chat'}/${chat}`); await here.pane.locator('.i-chat-head h2', { hasText: (await here.chat(chat))!.name }).waitFor(); await here.box.or(here.pane.getByRole('alert')).first().waitFor(); },
+    /** Put in the box, once nothing's open over it: nobody can write there until then, and what a test puts there is lost. */
+    async write(words: string) { await here.p.waitForFunction(() => !document.querySelector('dialog')); await here.box.fill(words); },
     /** Written and sent, as they'd do it: by Enter, or by the button on a phone. It's on their screen when this is done, and may still be on its way. */
-    async say(words: string) { await here.box.fill(words); if (phone) await here.press('Send'); else await here.box.press('Enter'); await here.msg(words).last().waitFor(); },
+    async say(words: string) { await here.write(words); if (phone) await here.press('Send'); else await here.box.press('Enter'); await here.msg(words).last().waitFor(); },
     heard: (words: string | RegExp) => here.msg(words).last().waitFor(), /** what's said under it, or under the last of several together: Sent, Delivered, Read */ foot: (words: string | RegExp, is: string | RegExp) => here.log.locator('.i-talk-run', { has: here.p.locator('.i-talk-msg', { hasText: words }) }).last().locator('.i-talk-foot > :last-child', { hasText: is }).waitFor(),
     /** how it's going with one that isn't there yet; null once it is */ state: (words: string | RegExp, is: 'going' | 'waiting' | 'lost' | null) => until(`“${words}” is ${is ?? 'sent'}`, async () => (await here.msg(words).last().getAttribute('data-state')) === is),
     /** What can be done with a message, opened from the message itself, and one of them chosen. */
