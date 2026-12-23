@@ -1,11 +1,11 @@
 // What InFlite is connected to: what each may do, when it last read, what it has read and changed, and stopping it.
 import { useEffect, useState } from 'preact/hooks';
-import { Banner, Button, Detail, Empty, Facts, Label, Line, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
+import { Banner, Button, DayNote, Detail, Empty, Facts, Label, Line, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
 import { call, me, refresh, useRoute } from '../data.ts';
 import { at, go, useTitle, type ScreenProps } from '../router.ts';
 import { Connect } from '../parts/connect.tsx';
 import { Trouble, useDoing } from '../parts/doing.tsx';
-import { connected, connectionSaid, mayDo, returned, type Connection } from '../parts/getting-in.ts';
+import { connected, mayDo, returned, saidOnce, type Connection } from '../parts/getting-in.ts';
 import { inApp, usePhone } from '../parts/in-app.ts';
 import { useNow } from '../parts/now.ts';
 import { whenSaid } from '../parts/said.ts';
@@ -18,12 +18,12 @@ export default function Connections({ params, query }: ScreenProps) {
   // (said once: the address is put back, so that opening it again doesn't say it again)
   useEffect(() => { if (query.on || query.not) { came(query); go(at.peek().path.split('?')[0]!, { replace: true }); void again(); } }, [query.on, query.not]);
   if (guest) return <Detail title="Connections"><Empty title="Guests can’t connect anything">You see what’s shared with you. To connect your own calendars and mail, ask whoever invited you to make you a member.</Empty></Detail>;
-  const row = (c: Connection) => <Row key={c.id} wrap title={c.name} detail={connectionSaid(c, now, zone)} href={c.state === 'soon' ? undefined : `/settings/connections/${c.id}`} />;
+  const group = (label: string, all: Connection[]) => { const { over, rows } = saidOnce(all, now, zone); return all.length > 0 && <div><Label>{label}</Label>{over && <DayNote>{over}</DayNote>}<Rows>{rows.map(({ of: c, detail }) => <Row key={c.id} wrap title={c.name} detail={detail} href={c.state === 'soon' ? undefined : `/settings/connections/${c.id}`} />)}</Rows></div>; };
   if (params.id) return <Ready of={all} what="That connection">{({ connections }) => { const c = connections.find((x) => x.id === params.id); return c ? <One key={c.id} of={c} /> : <Gone what="That connection" href="/settings/connections" back="See them all" />; }}</Ready>;
   return <Detail title="Connections" lead="Each one reads only what it says, and you can stop it at any time."><Ready of={all} what="Your connections" lines={5}>{({ connections }) => { const on = connections.filter(connected), off = connections.filter((c) => c.state === 'off'), soon = connections.filter((c) => c.state === 'soon'), said = back && returned(back, connections); return <Stack>
     {said && <Banner tone={said.ok ? undefined : 'bad'} action={!said.ok && connections.some((c) => c.id === said.id) ? <Button href={`/settings/connections/${said.id}`}>Try again</Button> : undefined}>{said.say}</Banner>}
-    {on.length > 0 && <div><Label>Connected</Label><Rows>{on.map(row)}</Rows></div>}{!on.length && <Text>Nothing’s connected yet. A calendar’s a good one to start with.</Text>}
-    {off.length > 0 && <div><Label>{on.length ? 'You could add' : 'Choose one'}</Label><Rows>{off.map(row)}</Rows></div>}{soon.length > 0 && <div><Label>Waiting on someone else</Label><Rows>{soon.map(row)}</Rows></div>}</Stack>; }}</Ready></Detail>;
+    {group('Connected', on)}{!on.length && <Text>Nothing’s connected yet. A calendar’s a good one to start with.</Text>}
+    {group(on.length ? 'You could add' : 'Choose one', off)}{group('Waiting on someone else', soon)}</Stack>; }}</Ready></Detail>;
 }
 const DID = { read: 'Read', changed: 'Changed', connected: 'Connected', paused: 'Paused', failed: 'Failed', removed: 'Removed' };
 function One({ of: c }: { of: Connection }) {

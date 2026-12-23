@@ -1,5 +1,5 @@
 // How days are laid out: which to ask for, where now falls in one, what's worth saying about a week or a month. Pure.
-import type { AnswerOf } from '@inflite/contract';
+import type { AnswerOf, Item } from '@inflite/contract';
 import type { Moment } from './kinds.ts';
 import { addDays, count, dayName, dateName, daysFrom, listOf, monthName, timeAt, weekday, weekdayName } from './words.ts';
 
@@ -48,6 +48,24 @@ export function freeOf(days: View[], s: Pick<Span, 'first' | 'last'>): Free {
 export const weekName = (from: string, today: string) => { const to = addDays(from, 6); return `${from.slice(0, 7) === to.slice(0, 7) ? Number(from.slice(8)) : dateName(from, today)} to ${dateName(to, today)}`; };
 /** Today's lines either side of now. What's still to do, or still on, is never behind us, whatever the time. */
 export function halves(all: Moment[], now: number): [Moment[], Moment[]] { const at = nowAt(all, now), was = all.slice(0, at), left = was.filter((m) => m.slot === 'to-do' ? !m.past : m.slot === 'timed' && !over(m, now)); return [was.filter((m) => !left.includes(m)), [...left, ...all.slice(at)]]; }
+/** How many of a day's to-dos show before the rest are asked for. (One more is shown: a button for it would take the same room) */
+const FEW = 5;
+export const fewOf = (n: number) => n > FEW + 1 ? FEW : n;
+/** Still to do, with no time of its own, so it's in the day's list of those and not a line of the day. */
+export const isToDo = (m: Pick<Moment, 'slot' | 'past'>) => m.slot === 'to-do' && !m.past;
+/** What's late comes first, then what has a day (a bill, a vote, what's due), so that none of it is among those left out. By core's own words: a line doesn't carry its date. */
+const pressing = (m: Pick<Moment, 'type' | 'detail'>) => /\bWas due\b/.test(m.detail ?? '') ? 0 : m.type !== 'task' || /\bDue\b/.test(m.detail ?? '') ? 1 : 2;
+/** A day's lines, with all of its to-dos together where the first of them was. */
+export function gathered(all: Moment[]): (Moment | Moment[])[] { const first = all.find(isToDo), todo = all.filter(isToDo).sort((a, b) => pressing(a) - pressing(b)); return all.flatMap((m): (Moment | Moment[])[] => !isToDo(m) ? [m] : m === first ? [todo] : []); }
+/** What a line's own buttons are: everything, for `next`, the one that's on now or next. Any other is opened for what can be done with it, but a to-do
+ *  with a time keeps Done, late or not. */
+export const buttonsOf = (m: Pick<Moment, 'id' | 'type' | 'actions'>, next?: string): Moment['actions'] => m.id === next ? m.actions : m.type === 'task' ? m.actions.filter((a) => a.kind === 'done') : [];
+/** What ticking a to-do does. Nothing, for one that only leads somewhere: a vote, or what's been suggested and isn't theirs yet. */
+export const tickOf = (m: Pick<Moment, 'actions'>) => m.actions.find((a) => a.kind === 'done' || a.kind === 'pay');
+/** Whether this device has ticked it already. One that repeats keeps its line until core says which day it's on next, which with no connection is a while. */
+export function tickedHere(a: Moment['actions'][number], held: Item | null | undefined): boolean {
+  const to = (a.body as { data?: Record<string, unknown> } | undefined)?.data, is = held?.data as Record<string, unknown> | undefined; if (!to || !is) return false; return a.kind === 'done' ? !!is.done : to.due ? is.due === to.due : !!to.paid && is.paid === to.paid;
+}
 /** What's on now, or else next, from the day someone's looking at: something with a time that day or the next, or else whatever
  *  comes first. A day that isn't today begins with its first. `counts`: the lines that could be it. */
 export function nextOf(days: View[], focus: string, today: string, now: number, counts: (m: Moment) => boolean): Moment | undefined {

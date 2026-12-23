@@ -1,6 +1,7 @@
 // What Mail works out for itself: when "later" is, who an answer goes to, what's an address, and what a list looks like
 // while a change is on its way. Pure: nothing here asks InFlite, the page or the clock.
 import type { AnswerOf, BodyOf } from '@inflite/contract';
+import { removedSaid } from './removed.ts';
 import { addDays, dayAt, dayShort, instantOn, sizeName, timeAt, weekday } from './words.ts';
 
 export type Row = AnswerOf<'mail.list'>['threads'][number];
@@ -151,7 +152,7 @@ export function nextAfter(ids: string[], gone: string[], at: string): string | n
 }
 /** What puts a conversation back as it was. A time that's gone by since is let go. */
 export const backTo = (was: AnswerOf<'mail.change'>['before'], did: Changes, now: number): Changes => ({ ...(did.unread === undefined ? {} : { unread: was.unread }), ...(did.box || did.later !== undefined ? { box: was.box as Changes['box'], later: was.later && Date.parse(was.later) > now ? was.later : null } : {}) });
-export const doneSaid = (d: Changes, n: number, when = ''): string => { const it = n === 1 ? '' : `${n} `; return d.later ? `${it ? `${it}put off` : 'Put off'} until ${when}` : d.box === 'archive' ? (it ? `${it}archived` : 'Archived') : d.box === 'bin' ? (it ? `${it}binned` : 'Binned') : d.box === 'spam' ? (it ? `${it}marked as spam` : 'Marked as spam') : d.box === 'inbox' || d.later === null ? (it ? `${it}back in your inbox` : 'Back in your inbox') : d.unread ? (it ? `${it}marked as unread` : 'Marked as unread') : (it ? `${it}marked as read` : 'Marked as read'); };
+export const doneSaid = (d: Changes, n: number, when = ''): string => { const it = n === 1 ? '' : `${n} `; return d.later ? `${it ? `${it}put off` : 'Put off'} until ${when}` : d.box === 'archive' ? (it ? `${it}archived` : 'Archived') : d.box === 'bin' ? removedSaid(it ? `${it}messages` : 'The message', n) : d.box === 'spam' ? (it ? `${it}marked as spam` : 'Marked as spam') : d.box === 'inbox' || d.later === null ? (it ? `${it}back in your inbox` : 'Back in your inbox') : d.unread ? (it ? `${it}marked as unread` : 'Marked as unread') : (it ? `${it}marked as read` : 'Marked as read'); };
 
 /* ---- the keyboard ---- */
 export type Key = 'next' | 'before' | 'open' | 'archive' | 'later' | 'bin' | 'spam' | 'unread' | 'reply' | 'all' | 'forward' | 'new' | 'search' | 'choose' | 'help';

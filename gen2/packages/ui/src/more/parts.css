@@ -16,6 +16,9 @@
 .i-checks > h2 { font-size: var(--t3); font-weight: var(--bold); }
 .i-checks > ul { margin-block-start: var(--s1); }
 .i-checks li { position: relative; display: flex; align-items: center; gap: var(--s3); }
+/* (the one that's open, as any row is marked) */
+.i-checks li[data-on] { isolation: isolate; }
+.i-checks li[data-on]::before { content: ""; position: absolute; inset: 0 calc(-1 * var(--s2)); z-index: -1; border-radius: var(--s2); background: var(--lime-tint); }
 .i-checks li + li { border-block-start: 1px solid var(--hair); }
 .i-pane .i-checks li + li { border-color: var(--line); }
 .i-checks-in { flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s3); min-height: 48px; padding-block: 11px; }
@@ -36,4 +39,4 @@
 .i-checks-end:not(:has(button, input, a)) { pointer-events: none; }
 .i-checks > .i-acts { margin-block: var(--s1) var(--s2); }
 .i-checks > .i-acts > .i-btn[data-kind="plain"]:first-child { margin-inline-start: calc(-1 * var(--s2)); }
-@media (forced-colors: active) { .i-progress progress { appearance: auto; } }
+@media (forced-colors: active) { .i-checks li[data-on]::before { outline: 2px solid Highlight; } .i-progress progress { appearance: auto; } }

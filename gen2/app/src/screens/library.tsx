@@ -14,6 +14,7 @@ import { useUnlock } from '../parts/locked.tsx';
 import { gistOf, type Doc, type Words } from '../parts/note.ts';
 import { useNow } from '../parts/now.ts';
 import { Uploads } from '../parts/pick.tsx';
+import { removedSaid } from '../parts/removed.ts';
 import { key, useOpened } from '../parts/sealed.ts';
 import { Failed, Gone, More, Older } from '../parts/state.tsx';
 import { putUp, uploads } from '../parts/uploads.ts';
@@ -61,7 +62,7 @@ function Page({ query, folder, title, label, filter = [], none, adds, children, 
   const took = (all: File[]) => { if (guest) { say('Adding files is for members of this InFlite.'); return; } if (folder) void putUp(all, { space: folder.space, folder: folder.id }); else { setFiles(all); add('files'); } };
   const act = async (go: (all: Item[]) => void) => { const all = await items.all((i) => chosen!.has(i.id)); go(all); }, done = () => { choose(null); does(''); };
   const remove = () => void act((all) => { const full = all.filter((i) => i.type === 'document' && i.data.kind === 'folder'); if (full.length) { say(`Open ${full.length === 1 ? `“${full[0]!.title}”` : 'the folders'} to remove ${full.length === 1 ? 'it' : 'them'}, so nothing inside goes with ${full.length === 1 ? 'it' : 'them'}.`); return; }
-    const gone: Change[] = []; let bad = ''; for (const i of all) try { gone.push(items.remove(i.id)); } catch (e) { bad = failed(e).message; } say(bad || (gone.length === 1 ? 'One thing is removed' : `${count(gone.length, 'thing')} are removed`), gone.length ? undoAll(gone) : undefined); done(); });
+    const gone: Change[] = []; let bad = ''; for (const i of all) try { gone.push(items.remove(i.id)); } catch (e) { bad = failed(e).message; } say(bad || removedSaid(gone.length === 1 ? 'One thing' : count(gone.length, 'thing'), gone.length), gone.length ? undoAll(gone) : undefined); done(); });
   const choosing = chosen && { chosen, toggle: (id: string, on: boolean) => { const next = new Set(chosen); if (on) next.add(id); else next.delete(id); choose(next); } }, options: MenuItem[] = [...filter, { label: 'Choose several', glyph: 'check', onPick: () => choose(new Set()) }];
   const begin = adds === 'file' ? guest ? null : 'files' : adds === 'trip' ? 'trip' : adds === 'list' ? 'list' : 'note';
   const empty = <Empty title={none[0]} action={here && query.kind !== 'route' && begin ? <Button kind="go" onClick={() => add(begin)}>{begin === 'files' ? 'Add files' : begin === 'trip' ? 'Plan a trip' : begin === 'list' ? 'Make a list' : 'Write a note'}</Button> : query.kind === 'route' ? <Button href="/settings/connections">Connections</Button> : undefined}>{none[1]}</Empty>;

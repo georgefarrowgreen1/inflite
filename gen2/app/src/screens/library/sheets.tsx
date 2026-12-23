@@ -6,6 +6,7 @@ import { did, failed, items, me, online, type Change } from '../../data.ts';
 import { insideOf, undoAll, useFolders } from '../../parts/folders.tsx';
 import { picturesIn, type Doc } from '../../parts/note.ts';
 import { putUp } from '../../parts/uploads.ts';
+import { removedSaid } from '../../parts/removed.ts';
 import { staysWith } from '../../parts/rights.ts';
 import { SpacePick, useSpaces } from '../../parts/where.tsx';
 import { count, listOf, sizeName } from '../../parts/words.ts';
@@ -44,7 +45,7 @@ export function FolderName({ item, onClose }: { item: Doc; onClose: () => void }
 /** A folder goes, and what was in it stays, in the Library. */
 export function FolderGo({ item, onClose }: { item: Doc; onClose: () => void }) {
   const [busy, set] = useState(false); async function remove() {
-    set(true); try { const all: Change[] = (await insideOf(item.id)).map((i) => items.change(i.id, { data: { folder: null } }, i)); all.push(items.remove(item.id)); say(`“${item.title}” is removed`, undoAll(all)); onClose(); go('/library', { replace: true }); } catch (e) { say(failed(e).message); set(false); }
+    set(true); try { const all: Change[] = (await insideOf(item.id)).map((i) => items.change(i.id, { data: { folder: null } }, i)); all.push(items.remove(item.id)); say(removedSaid(`“${item.title}”`), undoAll(all)); onClose(); go('/library', { replace: true }); } catch (e) { say(failed(e).message); set(false); }
   }
   return <Sheet title={`Remove “${item.title}”?`} onClose={onClose} footer={<Button kind="bad" disabled={busy} onClick={() => { void remove(); }}>Remove the folder</Button>}><Text>Only the folder goes. What’s in it stays in your Library.</Text></Sheet>;
 }

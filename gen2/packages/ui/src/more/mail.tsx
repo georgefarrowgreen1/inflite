@@ -30,8 +30,8 @@ export const Address = ({ children }: { children: string }) => <>{children.split
 /** The words of a letter that has no look of its own, or null for one that's shown as it was sent. */
 export const wordsAlone = (html: string): string | null => bare(html) ? wordsOf(read(html)) : null;
 /** Who a message is from, to whom and when: its own heading, and what opens and shuts it. */
-export function LetterHead({ id, name, face = name, address, to, time, dateTime, end, open, onToggle, headRef, group, you }: { group?: boolean; /** yours: the colour you are everywhere */ you?: boolean; id: string; name: string; /** whose letter goes in the circle, when `name` is “You” */ face?: string; address?: string; to?: ComponentChildren; time: string; dateTime: string; end?: ComponentChildren; open?: boolean; onToggle?: () => void; headRef?: Ref<HTMLElement> }) {
-  return <header class="i-mail-head" ref={headRef} tabIndex={-1}><Avatar id={id} group={group} hue={you ? 'navy' : undefined} name={face.replace(/[\u2066-\u2069]/g, '')} /><div>{onToggle ? <h3><button type="button" class="i-mail-who" aria-expanded={open} onClick={onToggle}>{name}</button></h3> : <h3>{name}</h3>}{address && <p><Address>{address}</Address></p>}{to && <p>{to}</p>}</div><time dateTime={dateTime}>{time}</time>{end}</header>;
+export function LetterHead({ id, name, src, face = name, address, to, time, dateTime, end, open, onToggle, headRef, group, you }: { group?: boolean; /** yours: the colour you are everywhere */ you?: boolean; id: string; name: string; /** their photo, when they have one */ src?: string; /** whose letter goes in the circle, when `name` is “You” */ face?: string; address?: string; to?: ComponentChildren; time: string; dateTime: string; end?: ComponentChildren; open?: boolean; onToggle?: () => void; headRef?: Ref<HTMLElement> }) {
+  return <header class="i-mail-head" ref={headRef} tabIndex={-1}><Avatar id={id} src={src} group={group} hue={you ? 'navy' : undefined} name={face.replace(/[\u2066-\u2069]/g, '')} /><div>{onToggle ? <h3><button type="button" class="i-mail-who" aria-expanded={open} onClick={onToggle}>{name}</button></h3> : <h3>{name}</h3>}{address && <p><Address>{address}</Address></p>}{to && <p>{to}</p>}</div><time dateTime={dateTime}>{time}</time>{end}</header>;
 }
 /** One message among others. */
 export const Letter = ({ children }: Kids) => <section class="i-mail-letter">{children}</section>;
@@ -41,8 +41,28 @@ export const LetterLines = ({ subject, preview, children }: Kids & { subject: Co
 export const LetterFrom = ({ children, unread }: Kids & { unread?: boolean }) => <span class="i-mail-from" data-unread={unread || undefined}>{unread && <span class="i-sr">Unread: </span>}{children}</span>;
 /** A small mark that says what something is, with the glyph for it. */
 export const Mark = ({ glyph, label, children, warn }: Kids & { glyph: GlyphName; label?: string; warn?: boolean }) => <span class="i-mail-mark" data-warn={warn || undefined}><Source><Glyph name={glyph} label={label} />{children}</Source></span>;
-/** The end of a row: when, over what can be done about it. */
+/** The end of a row: when, over its menu. (Where the row has `later`, and it comes with the pointer, that has the menu in it and this only says when) */
 export const RowEnd = ({ time, dateTime, children }: Kids & { time: string; dateTime: string }) => <span class="i-mail-end"><time dateTime={dateTime}>{time}</time>{children && <span>{children}</span>}</span>;
+/** What letting go there does. */
+export interface Aside { glyph: GlyphName; label: string; onDo: () => void }
+/** How far a finger has to take a row before letting go does anything: a third of it, and never so little that it could be a slip. */
+export const farEnough = (by: number, width: number): boolean => Math.abs(by) >= Math.max(80, width / 3);
+/** Which way a finger's going, once it's gone far enough to tell: along the row, or down the page. */
+export const wayOf = (x: number, y: number): 'along' | 'down' | null => Math.abs(x) > 10 && Math.abs(x) > Math.abs(y) * 1.2 ? 'along' : Math.abs(y) > 10 ? 'down' : null;
+/** A row that a finger can take sideways, to the right for `right` and to the left for `left`. What's uncovered says what letting go does, and short of
+ *  that it goes back. Going down the page is left to the browser. It's a short cut: whatever it does is in the row's own menu too. */
+export function Swipe({ right, left, children }: Kids & { right?: Aside; left?: Aside }) {
+  const box = useRef<HTMLDivElement>(null), from = useRef<{ id: number; x: number; y: number; along: boolean } | null>(null), slid = useRef(false), [by, set] = useState(0), is = by > 0 ? right : by < 0 ? left : undefined, on = farEnough(by, box.current?.offsetWidth ?? 0);
+  const start = (e: PointerEvent) => { slid.current = false; if (e.pointerType === 'touch' && e.isPrimary && (right || left)) from.current = { id: e.pointerId, x: e.clientX, y: e.clientY, along: false }; };
+  const move = (e: PointerEvent) => {
+    const f = from.current; if (!f || e.pointerId !== f.id) return; const x = e.clientX - f.x, way = f.along ? 'along' : wayOf(x, e.clientY - f.y); if (way === 'down') { from.current = null; return; } if (!way) return;
+    if (!f.along) { f.along = slid.current = true; box.current?.setPointerCapture(e.pointerId); } set((x > 0 ? right : left) ? x : 0);
+  };
+  const end = (e: PointerEvent, letGo: boolean) => { const f = from.current; if (!f || e.pointerId !== f.id) return; from.current = null; set(0); if (letGo && f.along && farEnough(e.clientX - f.x, box.current?.offsetWidth ?? 0)) (e.clientX > f.x ? right : left)?.onDo(); };
+  // (a press that was the end of taking it sideways doesn't open it. One by a key or a screen reader has no finger behind it, and always does)
+  return <div class="i-mail-swipe" ref={box} data-going={by ? true : undefined} style={by ? { '--by': `${by}px` } : undefined} onPointerDown={start} onPointerMove={move} onPointerUp={(e) => end(e, true)} onPointerCancel={(e) => end(e, false)} onClickCapture={(e) => { const was = slid.current; slid.current = false; if (was && e.detail) { e.preventDefault(); e.stopPropagation(); } }}>
+    {is && <span class="i-mail-under" data-on={on || undefined} data-side={by > 0 ? 'right' : 'left'} aria-hidden="true"><Glyph name={is.glyph} />{is.label}</span>}{children}</div>;
+}
 /** What can be done with the open item, beside its Back button. */
 export const ToolBar = ({ children, label }: Kids & { label: string }) => <div class="i-mail-bar" role="group" aria-label={label}>{children}</div>;
 /* ---- who it's to ---- */

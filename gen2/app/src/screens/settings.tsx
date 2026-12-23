@@ -2,7 +2,7 @@
 // screens of their own, so that a link or a notification can open them.
 import type { ComponentType } from 'preact';
 import { useState } from 'preact/hooks';
-import { Avatar, Button, Detail, Glyph, Label, Row, Rows, Sheet, Stack, Text, Title, Waiting, type GlyphName } from '@inflite/ui';
+import { Avatar, Button, Detail, Glyph, Label, Row, Rows, Sheet, Stack, Text, Title, Waiting, useNarrow, type GlyphName } from '@inflite/ui';
 import { me, useRoute, type Me } from '../data.ts';
 import { at, useBeside, useTitle, type ScreenProps } from '../router.ts';
 import { isOpen } from '../parts/item.tsx';
@@ -49,9 +49,10 @@ function Part({ name, query }: { name: string; query: Record<string, string> }) 
 
 const LOOKS = { auto: 'Follows your device', light: 'Light', dark: 'Dark' };
 function List() {
-  useBeside('/settings/you'); const who = me.value, here = at.value.path.split('?')[0]!, guest = who?.role === 'guest', live = useRoute('connections.list', who && !guest ? {} : null, { fresh: 60e3 }).data?.connections, [leaving, leave] = useState<number | null>(null), [reporting, report] = useState(false), doing = useDoing(), moved = useMoved(!!who && !guest), room = useStorage(!!who), running = useRunning(who?.role === 'owner'); if (!who) return null;
+  // (with more room Settings is in the list of places, and so is the way out of it)
+  useBeside('/settings/you'); const narrow = useNarrow(), who = me.value, here = at.value.path.split('?')[0]!, guest = who?.role === 'guest', live = useRoute('connections.list', who && !guest ? {} : null, { fresh: 60e3 }).data?.connections, [leaving, leave] = useState<number | null>(null), [reporting, report] = useState(false), doing = useDoing(), moved = useMoved(!!who && !guest), room = useStorage(!!who), running = useRunning(who?.role === 'owner'); if (!who) return null;
   const out = (anyway = false) => void doing.run(async () => { const left = await (await import('../session.ts')).signOut(anyway); if (left) leave(left); }), hurt = live?.filter((c) => c.state === 'signed-out' || c.state === 'failing') ?? [], on = live?.filter(connected) ?? [], ways = [who.has.recovery && 'a recovery key', who.has.trusted > 0 && `${count(who.has.trusted, 'person', 'people')} you trust`].filter(Boolean);
-  return <><Title title="Settings" /><Stack gap={2}><Setup on="settings" />
+  return <><Title title="Settings" back={narrow ? { label: 'Back to Day', href: '/' } : undefined} /><Stack gap={2}><Setup on="settings" />
     <Rows><Row lead={<Avatar id={who.account} name={who.name} src={faceOf(who.account)} hue="navy" />} title={who.name} detail={[who.email, who.home?.label].filter(Boolean).join(', ') || 'Your name, home and time zone'} href="/settings/you" on={isOpen('/settings/you')} /></Rows>
     {inApp() && <Rows><To here={here} to="iphone" glyph="gear" title="This iPhone" detail={guest ? 'Notifications' : 'Widgets, sharing, notifications and Health'} /></Rows>}
     <div><Label>Your day</Label><Rows><To here={here} to="look" glyph="sun" title="Look" detail={LOOKS[who.theme]} /><To here={here} to="notifications" glyph="bell" title="Notifications" detail={who.morning ? `Morning summary at ${who.morning}` : 'No morning summary'} /><To here={here} to="rules" glyph="repeat" title="Rules" detail="What InFlite may do by itself" /><To here={here} to="changes" glyph="undo" title="Changes" detail="What’s changed, and undoing it" /></Rows></div>

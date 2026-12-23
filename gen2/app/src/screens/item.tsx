@@ -15,6 +15,7 @@ import { ItemRow, useOwnScreen } from '../parts/item.tsx';
 import { hrefOf, type Moment } from '../parts/kinds.ts';
 import { LinkSheet } from '../parts/link.tsx';
 import { useNow } from '../parts/now.ts';
+import { removedSaid } from '../parts/removed.ts';
 import { writable } from '../parts/rights.ts';
 import { Failed, Gone, NeedsConnection } from '../parts/state.tsx';
 import { LookOnly, MoveSheet, useSpaces, useWhyNot } from '../parts/where.tsx';
@@ -43,7 +44,7 @@ function Whole({ item, linked, weather, history, on }: { item: Item; linked: Bri
   const saidSo = useContext(OnlyShown) && at.value.under.startsWith(`/space/${item.space}`);
   // (what's been named already isn't named again)
   const said = new Set(facts.flatMap((f) => [...f.people ?? [], ...(f.ways ?? []).map((w) => w.href)])), others = linked.filter((x) => !said.has(x.id) && !said.has(hrefOf(x)));
-  const remove = () => { did(`“${item.title}” is removed`, items.remove(item.id)); shut(); closePane(); };
+  const remove = () => { did(removedSaid(`“${item.title}”`), items.remove(item.id)); shut(); closePane(); };
   // (what's most wanted is in front: two things, or one and Change. The rest are in its menu, Remove last)
   const moves = writable(spaces).length > 0 && !item.sealed && item.type !== 'message', changes = !fixed && !!(kind || changesHere(item)), settles = item.type === 'event' && !!item.data.poll && !item.data.poll.settled, there = item.type === 'activity' && webOf(item.data.outside), ways = file ? waysTo(file) : there ? [<Out key="there" href={there} glyph="link">Open it where it was recorded</Out>] : [];
   const first = acts.slice(0, 2 - Math.min(ways.length, 1)), near = changes && first.length + ways.length < 2, main = (first.length > 0 || ways.length > 0 || near) && <><Acts actions={first} title={item.title} main={!settles && !file} />{ways}{near && <Button onClick={() => set('change')}>Change</Button>}</>;
