@@ -101,6 +101,15 @@ or on GitHub, with “Put InFlite 2 on staging or live” (see below). Either wa
 5. Checks that the site sends the app, its rules and its icon, that it’s this build and says it’s this release, that someone can begin to sign in, and that `live` and `core` answer from behind the front door. If not, it goes back.
 6. Notes how it went, for the owner’s own page in Settings (How InFlite is running, from 2.1.2).
 
+**2.2.1 and 2.3.1 go out together, one straight after the other.** 2.2.1 already knows every way 2.3.1 has of keeping money, and writes none of them itself, so 2.3.1 can always go back to it with nothing lost.
+
+1. **Builder.** Have ready what both need: Chat’s database and the status page (section 2), and the older mailbox’s `database_id` (section 5).
+2. **Builder.** On staging: 2.2.1, then 2.3.1. Write some buys, a price alert and an uneven share, go back to 2.2.1, see them there, and send 2.3.1 again.
+3. **Owner.** One yes, for both.
+4. **Builder.** Send 2.2.1 and count. If all’s well, send 2.3.1 and count again. If 2.2.1 has to go back, 2.3.1 waits.
+
+Neither moves anyone’s chats, mail or investments: `MOVES` does, later, each with a yes of its own.
+
 *To go back at each step:*
 
 | After | Do |
