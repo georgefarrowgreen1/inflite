@@ -11,6 +11,7 @@ import { households } from './households.ts';
 import { items } from './items.ts';
 import { journal } from './journal.ts';
 import { leave } from './leave.ts';
+import { leftViews } from './left.ts';
 import { olderViews } from './older-left.ts';
 import { photoViews } from './photos.ts';
 import { pinViews } from './pins.ts';
@@ -45,4 +46,4 @@ import { weatherNoticeViews } from './weather/notices.ts';
 export const handlers: Handlers<'core', Env> = { ...items, ...sync, ...households, ...plans, ...journal, ...rules, ...outside, ...leave, ...dayViews, ...morningViews, ...alertViews, ...peopleViews, ...libraryViews, ...fileViews, ...searchViews, ...fitnessViews, ...moneyViews, ...weatherViews,
   ...homeViews, ...carryViews, ...versionViews, ...binViews, ...pinViews, ...roomViews, ...photoViews, ...ridingViews, ...moreViews, ...choiceViews, ...weatherNoticeViews, ...healthViews,
   ...investViews, ...incomeViews, ...findViews, ...planViews, ...pastViews, ...watchViews, ...tallyViews, ...tieViews,
-  ...astraViews, ...alongViews, ...olderViews };
+  ...astraViews, ...alongViews, ...leftViews, ...olderViews };

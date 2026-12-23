@@ -2,7 +2,10 @@ name: Put InFlite 2 on staging or live
 # Started by hand. It does nothing without a Cloudflare token, which the owner puts in the environment it's for:
 # `inflite2-staging` or `inflite2-live`. Both should ask for a reviewer first, as either token covers the whole account.
 # What to put there, and what each step does and undoes, is in gen2/docs/going-live.md. It never sets a secret of
-# InFlite's own. The status page is never part of a release: it's sent by itself (gen2/docs/status.md).
+# InFlite's own. The status page is never part of a release: it's sent by itself (gen2/docs/status.md). Giving one of the
+# older InFlite's addresses to this one, and giving it back, isn't either: it's a thing of its own to do, with the step it's
+# for. inflite.ai itself is given from the owner's machine, where the backup and the practice are noted, and can be given back
+# from either.
 on:
   workflow_dispatch:
     inputs:
@@ -14,16 +17,22 @@ on:
       what:
         description: What to do
         type: choice
-        options: [only say what is missing, release, release the status page, go back]
+        options: [only say what is missing, release, release the status page, go back, switch, switch back]
         default: only say what is missing
       run:
         description: To go back, the number of the run to undo (the last part of its address)
         type: string
         required: false
+      step:
+        description: To switch, whose address
+        type: choice
+        options: ['-', spare, status, money, weather, mail, home, chat, fitness, astra]
+        default: '-'
 permissions:
   contents: read
+# (an address is given back at once, whatever else is under way. Stop a switch that's still running first)
 concurrency:
-  group: gen2-deploy-${{ inputs.site }}
+  group: gen2-deploy-${{ inputs.site }}${{ inputs.what == 'switch back' && '-back' || '' }}
   cancel-in-progress: false
 defaults:
   run:
@@ -48,6 +57,7 @@ jobs:
       SITE: ${{ inputs.site == 'live' && 'live' || 'next' }}
       WHAT: ${{ inputs.what }}
       UNDO: ${{ inputs.run }}
+      STEP: ${{ inputs.step }}
       # (two words, or none)
       ONLY: ${{ inputs.what == 'release the status page' && '--only status' || '' }}
     steps:
@@ -62,6 +72,7 @@ jobs:
           fi
           if [ "$SITE" = live ] && [ "$GITHUB_REF" != refs/heads/claude/inflite ]; then echo "::error::The live site is only changed from claude/inflite."; exit 1; fi
           if [ "$WHAT" = "go back" ] && ! [[ "$UNDO" =~ ^[0-9]+$ ]]; then echo "::error::Say which run to undo, by its number."; exit 1; fi
+          if [[ "$WHAT" = switch* ]] && ! [[ "$STEP" =~ ^[a-z]+$ ]]; then echo "::error::Say whose address, in the last box."; exit 1; fi
           echo "there=yes" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: steps.token.outputs.there
@@ -69,19 +80,24 @@ jobs:
           persist-credentials: false
       # (Chat's client is built in from what's live there)
       - name: The accounts repository beside this one
-        if: steps.token.outputs.there
+        if: steps.token.outputs.there && !startsWith(inputs.what, 'switch')
         run: git clone --quiet --depth 1 --branch main https://github.com/georgefarrowgreen1/georgefarrowgreen ../georgefarrowgreen
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.token.outputs.there
         with:
           node-version: 24
+      # (giving an address back goes on without them: only the note of when it moved needs one)
+      - name: Packages for that
+        if: steps.token.outputs.there && startsWith(inputs.what, 'switch')
+        continue-on-error: ${{ inputs.what == 'switch back' }}
+        run: npm ci --prefix gen2 --ignore-scripts --no-audit --no-fund
       - name: Packages
-        if: steps.token.outputs.there
+        if: steps.token.outputs.there && !startsWith(inputs.what, 'switch')
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm ci --prefix gen2 --ignore-scripts --no-audit --no-fund
       - name: What is still missing
-        if: steps.token.outputs.there && inputs.what != 'go back'
+        if: steps.token.outputs.there && (startsWith(inputs.what, 'release') || inputs.what == 'only say what is missing')
         working-directory: gen2
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.INFLITE2_CLOUDFLARE_TOKEN }}
@@ -119,3 +135,27 @@ jobs:
           file=$(ls "$RUNNER_TEMP/before/$SITE"-*.json | tail -1)
           cat "$file"
           node tools/release.mjs "$SITE" --back "$file"
+      # (it looks at what has to be so first, stops if anything isn't, and puts back what was there if it goes wrong)
+      - name: Switch
+        if: steps.token.outputs.there && inputs.what == 'switch'
+        working-directory: gen2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.INFLITE2_CLOUDFLARE_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.INFLITE2_CLOUDFLARE_ACCOUNT }}
+        run: node tools/switch.mjs "$SITE" "$STEP" --go
+      - name: Switch back
+        if: steps.token.outputs.there && inputs.what == 'switch back'
+        working-directory: gen2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.INFLITE2_CLOUDFLARE_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.INFLITE2_CLOUDFLARE_ACCOUNT }}
+        run: node tools/switch.mjs "$SITE" "$STEP" --back
+      - name: Keep what was there before it
+        if: always() && steps.token.outputs.there && startsWith(inputs.what, 'switch')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: doors-${{ inputs.site }}-${{ inputs.step }}
+          path: gen2/.state/doors
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 90

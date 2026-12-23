@@ -39,6 +39,7 @@ npm run dev -- --gen1       # with the first generation beside it, and two peopl
 | `services/live` | Streams, connections, notifications and webhooks. |
 | `services/routes` | The route planner's front. |
 | `services/status` | The status page. It stands by itself: it has its own address, and an ordinary release [doesn’t send it](docs/status.md). |
+| `services/doors` | The first generation's old addresses, once each is opened here. |
 | `ios` | The iPhone app, which shows this one and adds what only an app can. [How it's made](ios/README.md). |
 
 Calls go one way: `web` to the others, `live` to `core`, `mail`, `chat` and `identity`, and some of them to the first generation. Nothing calls `web`. `tools/lint-walls.mjs` holds the code and the bindings to that.
@@ -86,7 +87,7 @@ npm run release -- next --go  # does it
 npm run ready -- live --count # how many accounts and devices there are, to compare before and after a release; keep it somewhere private
 ```
 
-A release builds them all first, then gives the databases what’s new, then sends `routes`, `identity`, `core`, `mail`, `chat`, `live` and `web`, checks that the site answers, and goes back by itself if it doesn’t. `--back FILE` goes back later. Neither goes back past what `tools/floor.mjs` allows, once people’s things are kept in a way an older version would spoil. “Put InFlite 2 on staging or live” does the same from GitHub, after the checks.
+A release builds them all first, then gives the databases what’s new, then sends `routes`, `identity`, `core`, `mail`, `chat`, `live`, `web` and `doors`, checks that the site answers, and goes back by itself if it doesn’t. `--back FILE` goes back later. Neither goes back past what `tools/floor.mjs` allows, once people’s things are kept in a way an older version would spoil. “Put InFlite 2 on staging or live” does the same from GitHub, after the checks.
 
 - [Staging](docs/staging.md): making it, using it, starting again.
 - [Going live](docs/going-live.md): every step in order, whose it is, and how to go back from it. The iPhone app too.

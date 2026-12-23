@@ -177,7 +177,7 @@ test('a reading that’s stopped part way isn’t started again at once, and aft
   const w = await world(), o = w.object('acc_ada'), left: (() => void)[] = []; let asked = 0; const link = { params: { id: 'link' } }, stuck = () => { asked++; return new Promise<Pull>((f) => { left.push(() => f({ items: [], cursor: null })); }); };
   w.does.pull = async () => ({ items: [event('a')], cursor: 'x' }); await w.t.ok(w.ada, 'connections.start', { ...link, body: { fields: { url: 'https://club.example/a.ics' } } }); await w.pass(5000); assert.equal((await w.state('link')).state, 'on');
   // (the object goes, with everything it was doing. Only what it had written down is left)
-  const ring = async () => { o.alarm = null; void o.me.alarm(); await new Promise((f) => setTimeout(f, 20)); }, waits: number[] = []; w.does.pull = stuck; o.alarm = null; await w.t.ok(w.ada, 'connections.set', { ...link, body: { sync: true } });
+  const ring = async () => { o.alarm = null; void o.me.alarm(); await new Promise((f) => setTimeout(f, 400)); }, waits: number[] = []; w.does.pull = stuck; o.alarm = null; await w.t.ok(w.ada, 'connections.set', { ...link, body: { sync: true } });
   await ring(); assert.equal(asked, 1);
   for (let n = 1; n <= 5; n++) {
     assert.equal((await w.state('link')).state, n <= 3 ? 'on' : 'failing', `${n}`); o.wake(); await w.t.ok({ ...w.ada, via: 'system' }, 'live.sync'); await ring(); assert.equal(asked, n, 'not again yet, though someone’s looking');

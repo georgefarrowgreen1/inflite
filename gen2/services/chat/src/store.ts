@@ -36,7 +36,7 @@ export const here = (db: D1Database) => must(db, "SELECT 1 FROM facts WHERE k = 
 /** The one way of moving everyone. */
 export const goHome = (db: D1Database, home: Home): Statement[] => [db.prepare("INSERT INTO facts (k, v) VALUES ('home', ?1) ON CONFLICT (k) DO UPDATE SET v = excluded.v").bind(home), ...(home === 'here' ? [db.prepare("INSERT INTO facts (k, v) VALUES ('been', '1') ON CONFLICT (k) DO UPDATE SET v = '1'")] : [])];
 /** Answered wherever chats live. `chat.sync` says only so much until they've been here: it asks for itself. */
-const ALWAYS = new Set<RouteName>(['chat.start', 'chat.sync', 'chat.held', 'chat.keep', 'chat.report', 'chat.reports', 'chat.report.done', 'chat.health', 'chat.enter', 'chat.pair', 'chat.knows', 'chat.known', 'chat.ties', 'chat.ties.told', 'chat.moving', 'chat.bring', 'chat.home', 'chat.export', 'chat.remove']);
+const ALWAYS = new Set<RouteName>(['chat.start', 'chat.sync', 'chat.held', 'chat.keep', 'chat.report', 'chat.reports', 'chat.report.done', 'chat.health', 'chat.enter', 'chat.pair', 'chat.knows', 'chat.known', 'chat.ties', 'chat.ties.told', 'chat.moving', 'chat.bring', 'chat.home', 'chat.stands', 'chat.export', 'chat.remove']);
 /** Answered once they've been here, though everyone's gone back: reading what was said, and taking back what was to go later. */
 const SINCE = new Set<RouteName>(['chat.older', 'chat.file.get', 'chat.picture.get', 'chat.room', 'chat.later.drop']);
 export const notHere = () => new Refused('cannot', 'Chats haven’t moved here yet.');

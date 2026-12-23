@@ -2,17 +2,20 @@
 // that a video can be skipped through. What's inside a file is never trusted: only kinds that can't do anything open in
 // the browser, and everything else is handed over to be saved.
 import { Refused, type Actor, type ItemData } from '@inflite/contract';
-import { newId, spaceOf, type Handlers } from '@inflite/server';
+import { newId, spaceOf, together, type Handlers } from '@inflite/server';
 import { broke, type Ctx, type Env } from '../env.ts';
 import { readInside } from '../inside.ts';
+import { alikeAs, arrived, cameAs, forgotten, named, sentAs } from '../left.ts';
 import { begin, goOn, room, type Upload } from '../room.ts';
 import { canEdit, dataOf, find, make, toItem, write, type Done, type Row } from '../store.ts';
-import { known, letGo } from '../stored.ts';
+import { going, known, letGo } from '../stored.ts';
 import { clip } from './say.ts';
 import { DAY } from './when.ts';
 
 /** R2 wants every part but the last the same size, and at least 5 MB. */
 export const PART = 8 * 1024 ** 2;
+/** All of it is here already: one part, with nothing in it, and then `file.finish` answers with the file. */
+const ALL_HERE = { part: 0, parts: 1 };
 /** A file's name as text, on one line, with nothing in it that hides what it is or where it goes. */
 export function fileName(s: string): string {
   const all = [...s.normalize('NFC').replace(/[\p{Cc}\p{Surrogate}\p{Zl}\p{Zp}]|(?![\u200c\u200d])\p{Cf}/gu, '').replace(/[/\\]/g, '-').replace(/\s+/g, ' ').trim().replace(/^\.+/, '')]; if (all.length <= 200) return all.join('') || 'File';
@@ -57,10 +60,12 @@ const matches = (h: string | undefined, etag: string) => !!h && (h.trim() === '*
 const lengthOf = (u: Upload, n: number) => n < u.parts ? PART : u.size - PART * (u.parts - 1);
 const itemId = (upload: string) => `itm_${upload.slice(upload.indexOf('_') + 1)}`, keyOf = (upload: string) => `files/${upload.slice(upload.indexOf('_') + 1)}`;
 async function mine(db: D1Database, actor: Actor, id: string): Promise<Upload> { const u = await db.prepare('SELECT * FROM uploads WHERE id = ?1 AND account = ?2').bind(id, actor.account).first<Upload>(); if (!u) throw new Refused('not_found', 'That upload isn’t here any more. Start it again.'); return u; }
+/** Its parts have been put together already, and it only has to be made a file here. */
+const joined = async (env: Env, u: Pick<Upload, 'key' | 'size'>) => u.size > 0 && (await env.FILES.head(u.key))?.size === u.size;
 /** Forgets an upload and everything stored for it, whether its parts are still apart or were joined already; unless it did become a file here. */
-async function drop(env: Env, u: Pick<Upload, 'id' | 'key' | 'upload'>) {
+export async function drop(env: Env, u: Pick<Upload, 'id' | 'key' | 'upload'>) {
   if (u.upload) await env.FILES.resumeMultipartUpload(u.key, u.upload).abort().catch(() => { /* its parts were joined, or have gone already */ });
-  await letGo(env, [u.key]); await env.DB.prepare('DELETE FROM uploads WHERE id = ?1').bind(u.id).run();
+  await letGo(env, [u.key]); await together(env.DB, [forgotten(env.DB, itemId(u.id)), env.DB.prepare('DELETE FROM uploads WHERE id = ?1').bind(u.id)]);
 }
 /** Uploads nobody finished, a week on. */
 async function sweep(env: Env, account: string, now: number) {
@@ -118,28 +123,41 @@ export async function handed(c: { env: Env; headers: Record<string, string> }, k
 
 export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' | 'file.finish' | 'file.get'> = {
   async 'file.start'(c) {
-    const { size, folder, replaces } = c.body, db = c.env.DB, type = mimeOf(c.body.mime), me = c.actor.account, now = +c.now, over = replaces ? await theirs(c, replaces) : null, space = over?.row.space ?? spaceOf(c.actor, c.body.space);
-    if (over) await known(c.env, { item: over.row.id }); else { if (!await canEdit(db, c.actor, space)) throw new Refused('not_allowed', 'You can look at this space, but not change it.'); if (folder) await folderIn(c, folder, space); }
+    const { size } = c.body, from = c.body.from || null, db = c.env.DB, type = mimeOf(c.body.mime), me = c.actor.account, now = +c.now, parts = Math.max(1, Math.ceil(size / PART)), was = from ? await sentAs(db, me, from) : null;
+    // (here already: there's nothing to send, and `file.finish` answers with it)
+    if (was?.item) { if (!await find(db, c.actor, was.item, { gone: true }).catch(() => null)) throw new Refused('already_done', 'That file came here before, and is somewhere you can’t open any more.'); return { upload: was.upload, ...ALL_HERE }; }
+    // (one from there is a file of its own if it can't take the other's place, and goes to the top if its folder has gone since, or is where others are by now: it would never be sent otherwise)
+    const rather = (e: unknown) => { if (from && e instanceof Refused) return null; throw e; }, over = c.body.replaces ? await theirs(c, c.body.replaces).catch(rather) : null, space = over?.row.space ?? spaceOf(c.actor, c.body.space);
+    if (over) await known(c.env, { item: over.row.id }); else if (!await canEdit(db, c.actor, space)) throw new Refused('not_allowed', 'You can look at this space, but not change it.');
+    const folder = over ? over.d.folder ?? null : c.body.folder ? await folderIn(c, c.body.folder, space).then((f) => f.id, rather) : null, name = over ? retitled(over.row.title, over.d.mime ?? '', type, c.body.name) : fileName(c.body.name);
+    // (begun before, and its answer lost: the same one goes on, to where it's to go now, unless it's joined already and only has to be finished, or has stood too long)
+    const goingOn = async () => { const b = was && await db.prepare('SELECT * FROM uploads WHERE id = ?1').bind(was.upload).first<Upload>(); if (!b) return null; if (b.size === size) { await db.prepare('UPDATE uploads SET space = ?2, folder = ?3, name = ?4, replaces = ?5 WHERE id = ?1').bind(b.id, space, folder, name, over?.row.id ?? null).run(); if (await joined(c.env, b)) return { upload: b.id, ...ALL_HERE }; if (b.at > now - DAY) return { upload: b.id, part: PART, parts }; } await drop(c.env, b); return null; }, begun = await goingOn(); if (begun) return begun;
     if ((await db.prepare('SELECT count(*) AS n FROM uploads WHERE account = ?1 AND at > ?2').bind(me, now - DAY).first<number>('n'))! >= 200) throw new Refused('slow_down', 'Too many files are part way up. Let some finish first.', { retry: 600 });
     const owner = over?.row.owner ?? me; await room(c.env, owner, me, size, now);
-    // (its key is made from its own name, so that one that's been put in place can be found again by it)
-    const id = newId('upl'), key = keyOf(id), parts = Math.max(1, Math.ceil(size / PART)), upload = size ? (await c.env.FILES.createMultipartUpload(key, { httpMetadata: { contentType: type } })).uploadId : '';
-    const u: Upload = { id, account: me, space, folder: (over ? over.d.folder : folder) ?? null, name: over ? retitled(over.row.title, over.d.mime ?? '', type, c.body.name) : fileName(c.body.name), mime: type, size, key, upload, parts, at: now, replaces: replaces ?? null };
-    if (!await begin(c.env, u, owner)) { if (upload) await c.env.FILES.resumeMultipartUpload(key, upload).abort().catch(() => {}); await room(c.env, owner, me, size, now); throw new Refused('busy'); }
+    // (its key is made from its own name, so that one that's been put in place can be found again by it. One from there has the same name each time, and a key that's been let go of is never used again: what it became is in `carried`)
+    const id = was?.upload ?? newId('upl'), key = was ? keyOf(newId('f')) : keyOf(id), upload = size ? (await c.env.FILES.createMultipartUpload(key, { httpMetadata: { contentType: type } })).uploadId : '';
+    const u: Upload = { id, account: me, space, folder, name, mime: type, size, key, upload, parts, at: now, replaces: over?.row.id ?? null };
+    if (from) await named(db, me, from, itemId(id), size, now).run();
+    if (!await begin(c.env, u, owner)) { if (upload) await c.env.FILES.resumeMultipartUpload(key, upload).abort().catch(() => {}); const other = await goingOn(); if (other) return other; await room(c.env, owner, me, size, now); throw new Refused('busy'); }
     c.later(sweep(c.env, me, now)); return { upload: id, part: PART, parts };
   },
   async 'file.part'(c) {
-    const u = await mine(c.env.DB, c.actor, c.params.id), n = c.params.n; if (n > u.parts) throw new Refused('bad_request', `This file has ${u.parts} ${u.parts === 1 ? 'part' : 'parts'}.`, { field: 'n' }); if (!u.size) return { etag: 'empty' }; await goOn(c.env, u, +c.now);
+    const u = await mine(c.env.DB, c.actor, c.params.id).catch(async (e: unknown) => { if (await cameAs(c.env.DB, c.mine, itemId(c.params.id))) return null; throw e; }), n = c.params.n;
+    if (!u || (!c.raw || c.headers['content-length'] === '0') && await joined(c.env, u)) return { etag: 'here' }; if (n > u.parts) throw new Refused('bad_request', `This file has ${u.parts} ${u.parts === 1 ? 'part' : 'parts'}.`, { field: 'n' }); if (!u.size) return { etag: 'empty' }; await goOn(c.env, u, +c.now);
     const length = lengthOf(u, n), said = c.headers['content-length']; if (!c.raw || (said !== undefined && Number(said) !== length)) throw new Refused('bad_request', `Part ${n} should be ${length.toLocaleString('en-GB')} bytes.`);
     // (R2 has to know how long a stream is before it starts; one that turns out longer or shorter fails here)
     const sized = new FixedLengthStream(length); c.raw.pipeTo(sized.writable).catch(() => { /* told by the upload, below */ });
     try { return { etag: (await c.env.FILES.resumeMultipartUpload(u.key, u.upload).uploadPart(n, sized.readable)).etag }; }
-    catch (e) { if (/FixedLengthStream/.test(String((e as Error).message))) throw new Refused('bad_request', `Part ${n} didn’t arrive whole. Send it again.`); if (/no ?such ?upload|does not exist/i.test(String((e as Error).message))) throw new Refused('not_found', 'That upload isn’t here any more. Start it again.'); throw e; }
+    catch (e) {
+      // (joined while this was on its way, by a finish whose answer never came)
+      if (await joined(c.env, u)) return { etag: 'here' }; if (/FixedLengthStream/.test(String((e as Error).message))) throw new Refused('bad_request', `Part ${n} didn’t arrive whole. Send it again.`); if (/no ?such ?upload|does not exist/i.test(String((e as Error).message))) throw new Refused('not_found', 'That upload isn’t here any more. Start it again.'); throw e;
+    }
   },
   async 'file.finish'(c) {
-    const db = c.env.DB, id = itemId(c.params.id), u = await mine(db, c.actor, c.params.id).catch((e: unknown) => { if (e instanceof Refused) return null; throw e; }), forget = () => db.prepare('DELETE FROM uploads WHERE id = ?1').bind(c.params.id).run();
+    const db = c.env.DB, id = itemId(c.params.id), u = await mine(db, c.actor, c.params.id).catch((e: unknown) => { if (e instanceof Refused) return null; throw e; }), forget = (r: Pick<Row, 'id' | 'version'>, ...more: D1PreparedStatement[]) => together(db, [arrived(db, c.mine, id, r), db.prepare('DELETE FROM uploads WHERE id = ?1').bind(c.params.id), ...more]), madeBy = async (r: Row) => await db.prepare("SELECT id FROM journal WHERE item = ?1 AND did = 'made' ORDER BY at LIMIT 1").bind(r.id).first<string>('id') ?? newId('jrn');
     // (finished already, and the answer was lost on its way back: it's the same file)
-    const had = await landed(c, c.params.id, u?.key ?? keyOf(c.params.id)); if (had) { if (u) await forget(); return had; }
+    const sent = !u && await cameAs(db, c.mine, id), r = sent ? await find(db, c.actor, sent, { gone: true }).catch(() => null) : null; if (r) return { item: toItem(r, c.actor), journal: await madeBy(r) };
+    const had = await landed(c, c.params.id, u?.key ?? keyOf(c.params.id)); if (had) { if (u) await forget(had.item); return had; }
     if (!u) throw new Refused('not_found', 'That upload isn’t here any more. Start it again.', await became(db, c.params.id) ? { field: 'landed' } : {});
     const over = u.replaces && await theirs(c, u.replaces).catch((e: unknown) => { if (e instanceof Refused) return null; throw e; });
     if (!over && !await canEdit(db, c.actor, u.space)) { await drop(c.env, u); throw new Refused('not_allowed', 'You can’t add to that space any more, so the file wasn’t kept.'); }
@@ -151,14 +169,16 @@ export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' |
       catch (e) { if (!await c.env.FILES.head(u.key)) { broke('file.finish', e); throw new Refused('cannot', 'Some of that file didn’t arrive. Send it again.'); } /* told twice at once: the other has joined them */ }
     }
     if ((await c.env.FILES.head(u.key))?.size !== u.size) { await drop(c.env, u); throw new Refused('cannot', 'That file isn’t the size it said it was. Send it again.'); }
-    const put = over && await given(c, u.replaces!, u, (r, was) => retitled(r.title, was.mime ?? '', u.mime, u.name), (t) => `Replaced “${clip(t, 80)}”`); if (put) { await forget(); return { item: put.item, journal: put.journal }; }
+    const put = over && await given(c, u.replaces!, u, (r, was) => retitled(r.title, was.mime ?? '', u.mime, u.name), (t) => `Replaced “${clip(t, 80)}”`); if (put) { await forget(put.item); return { item: put.item, journal: put.journal }; }
     // (what it was to replace has gone, or gone where they can't change it: it's a file of its own, and isn't lost)
     if (over && !await canEdit(db, c.actor, u.space)) { await drop(c.env, u); throw new Refused('not_allowed', 'You can’t add to that space any more, so the file wasn’t kept.'); }
     // (and it's theirs now, not whoever's that was, so it's their own room it has to have. Refused, it's kept, and can land once there is some)
     if (u.replaces) { await db.prepare('UPDATE uploads SET replaces = NULL, at = 0 WHERE id = ?1').bind(u.id).run(); await goOn(c.env, { ...u, replaces: null, at: 0 }, +c.now); }
     const folder = u.folder && await folderIn(c, u.folder, u.space).then(() => true, () => false) ? u.folder : null;
+    // (come from there already: that's the file, and these bytes aren't needed)
+    const same = u.replaces ? null : await alikeAs(c.env, c.mine, id, u, folder), as = same && await find(db, c.actor, same).catch(() => null); if (as) { await forget(as, ...going(db, [u.key], +c.now)); await letGo(c.env, [u.key], +c.now); return { item: toItem(as, c.actor), journal: await madeBy(as) }; }
     const { item, journal, row } = await make(c, { type: 'document', id, title: u.name, space: u.space === c.actor.account ? 'me' : u.space, data: { kind: 'file', file: u.key, mime: u.mime, size: u.size, ...(folder ? { folder } : {}) } }, { file: true });
-    await forget(); c.later(readInside(c.env, row)); return { item, journal };
+    await forget(item); c.later(readInside(c.env, row)); return { item, journal };
   },
   async 'file.get'(c) { const { row, d } = await opened(c, c.params.id); return handed(c, d.file, row.title, d.mime ?? ''); },
 };

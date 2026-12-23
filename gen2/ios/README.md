@@ -164,11 +164,7 @@ People sign in on the web page inside the app, with the same passkey as anywhere
 | Passkeys | `webcredentials:inflite.ai`, `webcredentials:2.inflite.ai` | `webcredentials:2-next.inflite.ai` |
 | Links | `applinks:2.inflite.ai` | `applinks:2-next.inflite.ai` |
 
-Live passkeys belong to `inflite.ai` (identity’s `RP_ID`), so Apple must find the file there and not only at `2.inflite.ai`. The first generation serves `inflite.ai`, and isn’t changed. Instead gen2’s web service takes exactly one path of it, added when `APPLE_APP` is set:
-
-```jsonc
-{ "pattern": "inflite.ai/.well-known/apple-app-site-association", "zone_name": "inflite.ai" }
-```
+Live passkeys belong to `inflite.ai` (identity’s `RP_ID`), so Apple must find the file there and not only at `2.inflite.ai`. The first generation serves `inflite.ai` until that address comes to InFlite 2 (`tools/doors.mjs`, the step called `home`), and the file comes with it. No route is ever written in a `wrangler.jsonc`: `tools/switch.mjs` lays them, and the lint refuses one anywhere else.
 
 **What the front door serves** at `/.well-known/apple-app-site-association`: JSON, status 200, no redirect, no sign-in. `services/web/src/pages.ts` already makes it from `APPLE_APP`. On the host `inflite.ai` it answers only this path, and with `webcredentials` only: links to the first generation must not open the new app. Any other request that reaches the service with that host gets 404. Apple fetches the file through its own cache, so a change can take a day to be seen.
 

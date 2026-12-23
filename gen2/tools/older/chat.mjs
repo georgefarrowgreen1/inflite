@@ -22,7 +22,8 @@ async function sealTo(base, m, what, v = 2) {
 /* ---- who there is ---- */
 /** Everyone, by who they are and by their id there, with the key each has now. */
 function cast(s) {
-  const keys = s.get('keys') ?? {}, all = new Map(s.people().filter((p) => TRIO.includes(p.who)).map((p) => [p.who, { who: p.who, id: p.id, name: p.name, handle: p.handle, pub: p.pub ?? (keys[p.who] ? pub(keys[p.who]) : null), mine: !p.pub }]));
+  // (whoever has an old key of their own there, in accounts-stand.mjs, wrote with that one)
+  const keys = { ...s.get('keys'), ...Object.fromEntries(s.people().filter((p) => p.chat).map((p) => [p.who, p.chat])) }, all = new Map(s.people().filter((p) => TRIO.includes(p.who)).map((p) => [p.who, { who: p.who, id: p.id, name: p.name, handle: p.handle, pub: p.pub ?? (keys[p.who] ? pub(keys[p.who]) : null), mine: !p.pub }]));
   MORE.forEach((who, i) => all.set(who, { who, id: `${String(i + 4).padStart(8, '0')}-0000-4000-8000-000000000000`, name: who[0].toUpperCase() + who.slice(1), handle: who, pub: keys[who] ? pub(keys[who]) : null, mine: true }));
   const by = new Map([...all.values()].map((p) => [p.id, p])), bases = new Map();
   /** What two of them share, from the side that's invented. Null: neither is, so only they can know it. `old`: from before Ada's key changed. */

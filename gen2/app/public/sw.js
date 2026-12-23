@@ -2,7 +2,9 @@
 // keeps anything of anyone's: what a person has is in the page's own store, and goes when they sign out.
 // tools/build.mjs fills in the version, the list of files, and where what reads a chat's notice is (app/src/sw-chat.ts).
 const VERSION = '__VERSION__', CHAT = '__CHAT__', FILES = __FILES__, PREFIX = 'inflite2-app-', NAME = PREFIX + VERSION;
-const wanted = new Set(FILES), ELSEWHERE = /^\/(v2|api|gen1|mcp|oauth|frame|\.well-known|hive)(\/|$)/;
+const wanted = new Set(FILES), ELSEWHERE = /^\/((v2|api|gen1|mcp|oauth|frame|\.well-known|auth|account)(\/|$)|hive\/.)/;
+// (what the first generation's worker kept, at inflite.ai. This takes its place there, and may have to give it back)
+const FIRST = /^(inflite-shell-set-|today-app-|roof-)/;
 
 self.addEventListener('install', (e) => e.waitUntil((async () => {
   // (a browser only lets a worker have, later on, what it had by the end of this. It's run when there's a notice for it)
@@ -17,18 +19,66 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
 })()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   // (the one before stays: another tab may still be running it, and want a screen it hasn't opened yet)
-  const old = (await caches.keys()).filter((k) => k.startsWith(PREFIX) && k !== NAME); await Promise.all(old.slice(0, -1).map((k) => caches.delete(k))); await self.clients.claim();
+  const all = await caches.keys(), old = all.filter((k) => k.startsWith(PREFIX) && k !== NAME), first = all.filter((k) => FIRST.test(k)); await Promise.all([...old.slice(0, -1), ...first].map((k) => caches.delete(k)));
+  // (it put a number on the icon as well, which nothing here would ever take off)
+  if (first.length) await self.navigator.clearAppBadge?.().catch(() => {}); await self.clients.claim();
 })()));
-self.addEventListener('message', (e) => { const m = e.data; if (m?.t === 'now') self.skipWaiting(); else if (m?.t === 'astra' && Array.isArray(m.files)) e.waitUntil(keepAstra(m.files).catch(() => { /* the next time it's opened */ })); else if (m?.t === 'read' && Array.isArray(m.chats)) e.waitUntil(seen(m.chats)); else if (m?.t === 'out') e.waitUntil(seen()); });
+self.addEventListener('message', (e) => {
+  const m = e.data, say = (x) => e.ports?.[0]?.postMessage(x);
+  if (m?.t === 'now') self.skipWaiting(); else if (m?.t === 'astra' && Array.isArray(m.files)) e.waitUntil(keepAstra(m.files).catch(() => { /* the next time it's opened */ }));
+  else if (m?.t === 'read' && Array.isArray(m.chats)) e.waitUntil(seen(m.chats)); else if (m?.t === 'out') e.waitUntil(seen());
+  // The first generation's page, open here from before, takes a new version once nothing's being typed. It asks the one that's waiting to take over, which it
+  // may while no other window is open, and then that it has, by the number that page had from /version. Then it opens again, as this InFlite.
+  else if (m?.ifl === 'activate-shell') e.waitUntil((async () => {
+    const others = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).some((w) => w.id !== e.source?.id && w.frameType !== 'nested');
+    say(others ? { activating: false, reason: 'other-windows' } : { activating: true }); if (!others) await self.skipWaiting();
+  })()); else if (m?.ifl === 'renew') say({ ifl: 'renewed', build: m.build });
+});
 
-/** The same page can come with newer rules about what it may do. A different page waits for its own version. */
-async function fresher(cache, had) { try { const r = await fetch('/', { cache: 'no-cache', credentials: 'same-origin' }); if (r.status === 200 && await r.clone().text() === await had.text()) await cache.put('/', r); } catch { /* no connection */ } }
+/** The same page can come with newer rules about what it may do. A different page waits for its own version, unless it isn't this InFlite's at all. */
+async function fresher(cache, had) {
+  try { const r = await front(); if (!r) return; if (await r.clone().text() === await had.text()) await cache.put('/', r); else if (await given(r)) await leave(); } catch { /* no connection */ }
+}
+const pause = (ms) => new Promise((ok) => { setTimeout(ok, ms); }), front = async () => { const r = await fetch('/', { cache: 'no-cache', credentials: 'same-origin' }); return r.status === 200 && !r.redirected ? r : null; };
+/** Whether the address has been given back to the first generation: a whole page that isn't one of ours, and its worker there too. (Something in the way, a
+ *  hotel's network or an employer's, says the same of everything. And the two addresses that were never the first one's can't be, so that going back a release
+ *  there takes nothing from anyone.) */
+async function given(r) {
+  if (/^2(-next)?\./.test(location.hostname) || !/^text\/html\b/.test(r.headers.get('content-type') ?? '')) return false; const now = await r.text(); if (!now.includes('</html>') || now.includes('<meta name="inflite" content="2">')) return false;
+  const w = await fetch('/sw.js', { cache: 'no-store', credentials: 'same-origin' }); return w.status === 200 && /javascript/.test(w.headers.get('content-type') ?? '') && !(await w.text()).includes(PREFIX);
+}
+/** Without this, everyone would stay in the copy of InFlite 2 kept on their device. Nothing opens from here from now on, and a page that's open opens again
+ *  when it's free (src/shell.tsx). Until then it may want a file it hasn't opened yet, so what's kept is only marked, and goes as it does (`opened`). */
+const BACK = '/given-back'; let leaving = false, gone = false; const back = new Set(), mine = async (cache) => leaving || await cache.match(BACK) ? undefined : cache.match('/');
+async function leave() {
+  leaving = true; const cache = await caches.open(NAME); await cache.put(BACK, new Response('')).catch(() => cache.delete('/') /* the device is full */);
+  // (one that's still opening isn't there yet to be told, or doesn't hear the first time. It's said less and less often, as each time a page that's on its way starts again)
+  for (let ms = 1000; !gone && ms < 10e3; ms *= 2) { for (const page of await self.clients.matchAll({ type: 'window' })) if (!back.has(page.id)) page.postMessage({ t: 'elsewhere' }); await pause(ms); }
+}
+/** A page, from here when it's kept. When it isn't, the browser may have cleared it, or the address is the first generation's again: then the last of ours has
+ *  just gone, and so does this. The page is asked for again without it: one it had answered would be its to look after, and a browser keeps it for that. */
+async function opened(e) {
+  const cache = await caches.open(NAME), had = await mine(cache); if (had) { e.waitUntil(fresher(cache, had.clone())); return had; }
+  try {
+    // (and it may have come back to this InFlite before the last one went)
+    if (!leaving) { const r = await front(); if (r && await given(r)) leaving = true; else if (r) await cache.delete(BACK); }
+    if (leaving) {
+      // (a page that's opening again is still one of these. One that isn't on the screen is somebody's other tab, unless the browser says it's that page)
+      back.add(e.resultingClientId); const still = (await self.clients.matchAll({ type: 'window' })).filter((w) => w.frameType !== 'nested' && !back.has(w.id));
+      if (still.length < 2 && (e.request.isReloadNavigation || still[0]?.visibilityState !== 'hidden')) { await Promise.all((await caches.keys()).filter((k) => k.startsWith(PREFIX)).map((k) => caches.delete(k))); if (await self.registration.unregister() && !gone) { gone = true; return Response.redirect(e.request.url); } }
+    }
+  } catch { /* no connection */ }
+  return fetch(e.request);
+}
+/** An app that's put away and come back to may not open a page for weeks, so another worker waiting to take over is a reason to look as well. */
+let looked = 0;
+async function look() { const cache = await caches.open(NAME), had = await mine(cache); if (had) await fresher(cache, had); }
 /** Hive's own files, as they are now or as they were last used: what someone has downloaded for this device has to work with no connection too. */
 const HIVE = /^\/(hive\/(roof|local)|assets\/hive-local)\//;
 async function hive(r) { const cache = await caches.open('inflite2-hive'); try { const got = await fetch(r); if (got.status === 200) await cache.put(r.url, got.clone()).catch(() => {}); return got; } catch (e) { const had = await cache.match(r.url); if (had) return had; throw e; } }
 /** One of the app's own files that isn't kept here. Some browsers remember for as long as a page is open that one didn't come, so when that may only be
  *  a lost moment it's asked for once more before the page is told. */
-async function fetched(r) { try { const got = await fetch(r); if (got.status < 500) return got; } catch (e) { if (self.navigator.onLine === false) throw e; } await new Promise((ok) => { setTimeout(ok, 600); }); return fetch(r); }
+async function fetched(r) { try { const got = await fetch(r); if (got.status < 500) return got; } catch (e) { if (self.navigator.onLine === false) throw e; } await pause(600); return fetch(r); }
 /** Astra's own files: too large for every device, so they're kept once it's been opened, in a cache no new version clears. Older ones are only let go of
  *  when all of the new are here, so that it's never a mix of two. */
 const ASTRA = /^\/assets\/astra\/(?:[\w-]+\/)*[\w-]+(?:\.[\w-]+)*$/, ASTRAS = 'inflite2-astra';
@@ -42,18 +92,27 @@ const RADAR = /^\/assets\/radar-[\w-]+\//;
 /** (by name, so that looking in one that isn't there doesn't make it) */
 const from = async (cacheName, path, r) => await caches.match(path, { cacheName }) ?? await caches.match(path) ?? fetch(r);
 self.addEventListener('fetch', (e) => {
+  if (self.registration.waiting && Date.now() - looked > 60e3 && e.request.mode !== 'navigate') { looked = Date.now(); e.waitUntil(look()); }
   const r = e.request, u = new URL(r.url); if (r.method === 'GET' && u.origin === location.origin && HIVE.test(u.pathname) && r.mode !== 'navigate') { e.respondWith(hive(r)); return; }
   if (r.method !== 'GET' || u.origin !== location.origin || ELSEWHERE.test(u.pathname)) return;
   if (r.mode === 'navigate') {
     if (/\.\w{1,12}$/.test(u.pathname)) return;
-    e.respondWith((async () => { const cache = await caches.open(NAME), had = await cache.match('/'); if (!had) return fetch(r); e.waitUntil(fresher(cache, had.clone())); return had; })()); return;
+    e.respondWith(opened(e)); return;
   }
   if (ASTRA.test(u.pathname) || RADAR.test(u.pathname)) { e.respondWith(from(ASTRA.test(u.pathname) ? ASTRAS : 'inflite-maps', u.pathname, r)); return; }
   if (wanted.has(u.pathname) || /^\/assets\/[\w-]+-[A-Z2-7]{8}\.\w+$/.test(u.pathname)) e.respondWith((async () => await caches.match(u.pathname) ?? fetched(r))());
 });
 
-/** Only ever somewhere in InFlite, whatever a notification says. */
-const inside = (url) => { try { const u = new URL(url ?? '/', location.origin); return u.origin === location.origin && !ELSEWHERE.test(u.pathname) ? u.pathname + u.search + u.hash : '/'; } catch { return '/'; } };
+/** Only ever somewhere in InFlite, whatever a notification says. The first generation's go on coming to a device until it asks for InFlite 2's, and say which
+ *  app they're from and where in that: it's that app's folder here, and the app knows what's there now (packages/contract/src/old.ts). */
+const FOLDERS = { chat: 'chats', chats: 'chats', weather: 'weather', finance: 'markets', markets: 'markets', fitness: 'fitness', email: 'mail', mail: 'mail', astra: 'astra' };
+const inside = (url, app) => {
+  const folder = (a) => Object.hasOwn(FOLDERS, a) ? `/${FOLDERS[a]}/` : null;
+  try {
+    let u = new URL(typeof url === 'string' ? url : '', location.origin + (folder(app) ?? '/')); const its = folder(/^https:\/\/(\w+)\.inflite\.ai$/.exec(u.origin)?.[1]); if (its) u = new URL(its + u.pathname.replace(/^\/+(pigeon\/)?/, '') + u.search + u.hash, location.origin);
+    return u.origin === location.origin && !ELSEWHERE.test(u.pathname) ? u.pathname + u.search + u.hash : '/';
+  } catch { return '/'; }
+};
 
 /* ---- notices about chats ---- */
 /** Which chat an address is of. */
@@ -68,7 +127,7 @@ async function seen(chats) {
 }
 /** One that's about a chat, as this device is to show it: with its words, or not even a name. They're shown in the order they came, however long each one's words took. */
 async function ofChat(m, show) {
-  const began = reads, tag = String(m.tag ?? ''), before = turns.get(tag), chat = chatAt(inside(m.url));
+  const began = reads, tag = String(m.tag ?? ''), before = turns.get(tag), chat = chatAt(inside(m.url, m.app));
   const mine = (async () => {
     let is; try { if (!self.chatNotice) importScripts(CHAT); is = await self.chatNotice(m); } catch { is = { ...m, title: 'InFlite', body: 'There’s something new in your chats' }; }
     await before?.catch(() => {}); await show(is);
@@ -80,16 +139,18 @@ async function ofChat(m, show) {
 self.addEventListener('push', (e) => {
   let m = {}; try { m = e.data?.json() ?? {}; } catch { /* not one of ours */ }
   // (a browser wants something shown for every push. One that takes another's place is heard as well, or news about the same thing would come without a sound)
-  const show = (n) => self.registration.showNotification(String(n.title || 'InFlite'), { body: n.body ? String(n.body) : undefined, ...m.tag ? { tag: String(m.tag), renotify: true } : {}, icon: '/icon-192.png', data: { url: inside(m.url) } });
+  const show = (n) => self.registration.showNotification(String(n.title || 'InFlite'), { body: n.body ? String(n.body) : undefined, ...m.tag ? { tag: String(m.tag), renotify: true } : {}, icon: '/icon-192.png', data: { url: inside(m.url, m.app) } });
   e.waitUntil((async () => {
     // (that a message didn't go is this person's own news, with nobody's name in it: it's shown as it is)
-    const tag = String(m.tag ?? ''); await (tag.startsWith('ask ') || !tag.startsWith('later ') && chatAt(inside(m.url)) ? ofChat(m, show) : show(m));
+    const tag = String(m.tag ?? ''); await (tag.startsWith('ask ') || !tag.startsWith('later ') && chatAt(inside(m.url, m.app)) ? ofChat(m, show) : show(m));
     // (whoever sent a test is looking at the page: it can say that it got this far, and whatever hides it is this device's own)
     if (m.tag === 'test') for (const page of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) page.postMessage({ t: 'came' });
   })());
 });
 self.addEventListener('notificationclick', (e) => {
-  e.notification.close(); const url = inside(e.notification.data?.url);
+  const n = e.notification, url = inside(n.data?.url, n.data?.app); n.close();
+  // (one the first generation showed had two buttons: that it's been read, and to have it again in an hour, which nothing here can do, so it stays where it is)
+  if (e.action === 'seen') return; if (e.action === 'later') { e.waitUntil(self.registration.showNotification(n.title, { body: n.body, tag: n.tag, icon: '/icon-192.png', data: { url }, silent: true })); return; }
   e.waitUntil((async () => {
     const [page] = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).sort((a, b) => Number(b.focused) - Number(a.focused));
     if (!page) return self.clients.openWindow(url); page.postMessage({ t: 'go', url }); return page.focus().catch(() => self.clients.openWindow(url));

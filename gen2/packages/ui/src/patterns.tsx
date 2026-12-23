@@ -144,5 +144,5 @@ export const You = ({ id, name, src }: { id: string; name: string; src?: string 
 export const Card = ({ title, children, actions, href, onOpen, on }: Kids & { title?: ComponentChildren; actions?: ComponentChildren; href?: string; onOpen?: () => void; on?: boolean }) =>
   <div class="i-card" data-on={on || undefined} style={{ position: 'relative' }}>{title && <Open href={href} onOpen={onOpen}>{title}</Open>}{children && <div class="i-card-p">{children}</div>}{actions && <div class="i-acts">{actions}</div>}</div>;
 
-/** Joining and signing in. `actions` sit at the foot. */
-export const Welcome = ({ title, orb, children, actions, lead }: Kids & { title: string; orb?: boolean; lead?: ComponentChildren; actions?: ComponentChildren }) => <main class="i-welcome" id="main"><div>{orb && <Orb size="medium" />}<h1 tabIndex={-1}>{title}</h1>{lead && <p>{lead}</p>}{children}{actions && <div class="i-end">{actions}</div>}</div></main>;
+/** Joining and signing in. `actions` sit at the foot. No title: which page it'll be isn't known yet. */
+export const Welcome = ({ title, orb, children, actions, lead }: Kids & { title?: string; orb?: boolean; lead?: ComponentChildren; actions?: ComponentChildren }) => <main class="i-welcome" id="main"><div>{orb && <Orb size="medium" />}{title && <h1 tabIndex={-1}>{title}</h1>}{lead && <p>{lead}</p>}{children}{actions && <div class="i-end">{actions}</div>}</div></main>;

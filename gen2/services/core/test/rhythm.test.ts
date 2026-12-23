@@ -62,5 +62,5 @@ test('what’s written down already isn’t offered', () => {
 });
 test('never more than twenty, the largest, soonest first; and years of payments are read quickly', () => {
   const names = Array.from({ length: 30 }, (_, i) => `${'abcdefghijklmnopqrstuvwxyzABCD'[i]!.repeat(5)}${i}`), all = names.flatMap((n, i) => monthly(5, String(1 + i % 20).padStart(2, '0')).map((d) => paid(d, n, -1000 - i * 10))), got = regular(all, [], today); assert.equal(got.length, 20); assert.ok(got.every((f) => f.amount <= -1100)); assert.deepEqual(got.map((f) => f.next), got.map((f) => f.next).toSorted());
-  const lots = Array.from({ length: 6000 }, (_, i) => paid(addDays(today, -(i % 800)), `SHOP ${'abcdefghijklmnopqrst'[i % 20]!.repeat(4)} ${i % 700}`, -(100 + (i * 7919) % 9000))), t = process.cpuUsage().user; regular(lots, [], today); const ms = (process.cpuUsage().user - t) / 1000; assert.ok(ms < 2500, `${ms} ms`);
+  const lots = Array.from({ length: 6000 }, (_, i) => paid(addDays(today, -(i % 800)), `SHOP ${'abcdefghijklmnopqrst'[i % 20]!.repeat(4)} ${i % 700}`, -(100 + (i * 7919) % 9000))), t = process.cpuUsage().user; regular(lots, [], today); const ms = (process.cpuUsage().user - t) / 1000; assert.ok(ms < 1000, `${ms} ms`);
 });

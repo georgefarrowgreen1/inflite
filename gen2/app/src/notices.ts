@@ -30,10 +30,12 @@ export async function notifying(): Promise<Notifying> {
   if (inApp()) { const h = await (await load.quietly(() => import('./native.ts'))).latest(), can = await call('push.key').then((k) => !!k.apple, () => true); return !can ? 'soon' : h?.notices === 'blocked' ? 'refused' : h?.notices === 'on' ? 'on' : 'off'; }
   if (!able()) return /iPhone|iPad/.test(deviceName()) && !matchMedia('(display-mode: standalone)').matches ? 'install' : 'cannot';
   if (may() === 'denied') return 'blocked'; const has = async () => may() === 'granted' ? await (await worker())?.pushManager.getSubscription() : null, on = (s: Awaited<ReturnType<typeof has>>) => !!s && mine()?.at === s.endpoint;
-  let s = await has(); if (on(s)) return 'on'; if (!s && !wanted()) return 'off';
+  let s = await has(); if (on(s)) return 'on'; if (!wanted() && (!s || await theirs(s))) return 'off';
   // (it may only be waiting to be put right, as when they've just signed in. The browser having an address isn't enough: InFlite has to have been given it, unless that can't be asked now)
   await stayOn().catch(() => {}); s = await has(); return on(s) || (s && !online.peek()) ? 'on' : mine()?.at ? 'lost' : 'off';
 }
+/** Whether the first generation made it, which was told things at this address too. Nothing from here comes to one made with its key, and it's ./left/go.ts that asks for one of ours instead, and says so. */
+const theirs = async (s: PushSubscription) => { const its = en(s.options.applicationServerKey), key = its && await call('push.key').then((k) => k.key, () => null); return !!key && its !== key; };
 /** Subscribes this browser and says so to InFlite, under the present sign-in. `afresh`: the one it has isn't working. */
 async function subscribe(r: ServiceWorkerRegistration, afresh = false): Promise<void> {
   const who = me.peek()?.account, { key: pub } = await call('push.key'); if (!pub || !who) throw no('Notifications can’t be turned on just now. Try again in a minute.');
@@ -67,7 +69,7 @@ async function stay(): Promise<void> {
   // (whoever was here before goes on being told nothing here, and whoever's here now hasn't asked)
   if (w && w.who !== who) { want(null); await s?.unsubscribe(); return; }
   // (one from before this was remembered counts as asked for)
-  if (!w && !s) return; if (!w) want({ who }); if (may() !== 'granted') return;
+  if (!w && (!s || await theirs(s))) return; if (!w) want({ who }); if (may() !== 'granted') return;
   // (it's told again only when InFlite has lost it, has it under a sign-in that will end, or knows it by another address)
   const { data, old } = await answer('push.list', {}); if (old) return; const row = data.devices.find((d) => d.id === w?.id); if (s && s.endpoint === w?.at && row?.here && row.state !== 'lost') return;
   await subscribe(r, !!s && s.endpoint === w?.at && row?.state === 'lost'); await refresh((n) => n === 'push.list');

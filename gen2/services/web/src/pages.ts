@@ -1,14 +1,17 @@
 // The app itself. One page for every place in it, its files, and the few addresses other programs look for.
 import type { Env, World } from './env.ts';
 import { b64std } from './hash.ts';
+import { atHome } from './old.ts';
 import { fitnessFrame, mailFrame, pagePolicy, policyOf } from './headers.ts';
 import { resourceInfo, resourcesOf } from './apps.ts';
 
 /** The first part of every address the app has. Anything else gets the same page, which says it isn't here, and a 404. */
-export const PLACES = new Set(['', ...'day week month people library ask weather fitness money mail astra status settings welcome join signin qr recover undo apps about privacy terms chat chats markets item items trip trips space spaces note notes list lists file files bin trash storage search add new alerts changes connections'.split(' ')]);
+export const PLACES = new Set(['', ...'day week month people library ask weather fitness money mail astra status settings welcome join signin qr recover undo apps about privacy terms chat chats markets item items trip trips space spaces note notes list lists file files bin trash storage search add new alerts changes connections contact stayed today os roof calendar hive atlas tracker pigeon'.split(' ')]);
 const text = (s: string, type = 'text/plain; charset=utf-8', cache = 'public, max-age=3600') => new Response(s, { headers: { 'content-type': type, 'cache-control': cache } });
 const json = (x: unknown) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', 'cross-origin-resource-policy': 'cross-origin' } });
 const go = (to: string, status = 302) => new Response(null, { status, headers: { location: to } });
+/** To the tidier address of the same page, for good: except where the first generation was, which sends people the other way. A browser that remembered both would go round and round once it's back. */
+const tidy = (own: string, path: string) => atHome(own) ? new Response(null, { status: 302, headers: { location: own + path, 'cache-control': 'no-store' } }) : go(own + path, 308);
 
 function wellKnown(w: World, path: string): Response | null {
   switch (path) {
@@ -22,8 +25,8 @@ function wellKnown(w: World, path: string): Response | null {
     default: return null;
   }
 }
-/** The site passkeys belong to is the first generation's. One address of it comes here (wrangler.jsonc), so that iPhones let the app use
- *  them. It names the app for passkeys alone: links there go on opening what they always did. */
+/** The site passkeys belong to is the first generation's. Until inflite.ai comes here (tools/doors.mjs, `home`), only this one path of
+ *  it may be answered, so that iPhones let the app use them. It names the app for passkeys alone: links there go on opening what they always did. */
 export const PASSKEY_HOST = 'inflite.ai';
 export function passkeyHost(env: Env, r: Request): Response {
   const read = r.method === 'GET' || r.method === 'HEAD', app = env.APPLE_APP; return read && app && new URL(r.url).pathname === '/.well-known/apple-app-site-association' ? json({ webcredentials: { apps: [app] } }) : new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
@@ -57,8 +60,8 @@ export async function page(w: World, r: Request): Promise<Response> {
   const known = wellKnown(w, path); if (known) return known;
   if (path === '/frame/mail') return mailFrame(u.searchParams.get('images') === '1');
   if (path === '/frame/fitness') return fitnessFrame(w.own);
-  if (path === '/index.html') return go(`${w.own}/`, 308);
+  if (path === '/index.html') return tidy(w.own, '/');
   if (path.startsWith('/.well-known/') || /\.\w{1,12}$/.test(path)) return await file(w, r, path) ?? new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
-  if (path.length > 1 && path.endsWith('/')) return go(w.own + (path.replace(/\/+$/, '').replace(/^\/{2,}/, '/') || '/') + u.search, 308);
+  if (path.length > 1 && path.endsWith('/')) return tidy(w.own, (path.replace(/\/+$/, '').replace(/^\/{2,}/, '/') || '/') + u.search);
   return shell(w, PLACES.has(path.split('/')[1]!) ? 200 : 404);
 }

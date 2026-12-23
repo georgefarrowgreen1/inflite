@@ -46,6 +46,10 @@ test('what several connections would each say is said once over them, and a row 
 test('Settings says who’s needed only where someone is, and first', () => {
   const of = (name: string, state: string) => ({ name, state }) as never; assert.equal(g.hurtSaid([of('Oura', 'failing'), of('Google', 'signed-out'), of('Strava', 'on')]), 'Google needs you'); assert.equal(g.hurtSaid([of('Strava', 'on'), of('Oura', 'failing')]), 'Oura isn’t answering'); assert.equal(g.hurtSaid([of('Strava', 'on'), of('Garmin', 'soon'), of('Wahoo', 'off')]), '');
 });
+test('who’s on their way in is said by how, and only somebody they trust is to be taken off those they trust', () => {
+  const said = (how: g.Held['how'], by: string) => g.heldSaid({ how, by }), all = [said('trusted', 'Tom'), said('code', 'A code sent to your email'), said('owner', 'Ada'), said('key', 'Another device')]; assert.deepEqual(all.map((x) => x.title), ['Tom is letting someone in as you', 'Someone has asked for a code to get into your account', 'Ada made a way into your account', 'Someone wants to start your account with a new key']);
+  assert.deepEqual(all.map((x) => /people you trust/.test(x.wrong)), [true, false, false, false]); assert.ok(!Object.values(all[1]!).join().includes('A code sent')); assert.ok(all.every((x) => /stop them now/.test(x.wrong)));
+});
 test('what a rule’s settings mean is said once, and a rule says only what it does differently', () => {
   for (const m of g.MODES) assert.ok(g.modesSaid.some(([name, does]) => name === m.label && does.length > 8), m.label); assert.equal(g.modesSaid.length, g.MODES.length);
   for (const id of ['ride-weather', 'bookings', 'bills']) for (const { value } of g.MODES) assert.equal(g.modeSaid({ id, mode: value } as never), undefined, id);

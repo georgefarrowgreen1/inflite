@@ -28,7 +28,8 @@ test('files that were here already have their rows once the tables are made, and
   assert.deepEqual({ ...await s.db.prepare('SELECT key, account, size, mime, made, gone FROM stored').first() }, { key: 'files/a', account: 'acc_ada', size: 8, mime: 'text/plain', made: 7, gone: null });
 });
 test('only a file’s place can be taken by another, and nothing is begun for anything else', async () => {
-  const s = stage(); for (const replaces of [(await s.note('one')).id, 'itm_nothing']) { const r = await s.core.call(ada, 'file.start', { body: { name: 'a.txt', size: 0, mime: 'text/plain', replaces } }); assert.ok(!r.ok && r.error.code === 'not_found'); }
+  const s = stage();
+  for (const replaces of [(await s.note('one')).id, 'itm_nothing']) { const r = await s.core.call(ada, 'file.start', { body: { name: 'a.txt', size: 0, mime: 'text/plain', replaces } }); assert.ok(!r.ok && r.error.code === 'not_found'); }
   assert.deepEqual((await s.db.prepare('SELECT * FROM uploads').all()).results, []); await s.core.ok(ada, 'file.start', { body: { name: 'a.txt', size: 0, mime: 'text/plain' } });
 });
 test('the forecast is said in the units someone chose, unless it’s asked for in others', async () => {

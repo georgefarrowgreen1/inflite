@@ -75,9 +75,9 @@ export const email = {
     // (whose streams and apps the front door is to end, as nobody need be signed in to do this. It isn't shown)
     return { email: u.email, ...{ signedOut: a.id } };
   },
-  /** One that's leaving too, and one that's being removed, since that's when they're told that it's gone. */
+  /** One that's leaving too, and one that's being removed, since that's when they're told that it's gone. (Whoever has never come doesn't know there's an account here, so no letter about it is theirs to have) */
   async 'identity.reach'(c: C<'identity.reach'>) {
     const db = c.env.DB, a = await db.prepare('SELECT * FROM accounts WHERE id = ?').bind(c.actor.account).first<Account>(); if (!a) throw new Refused('not_found', 'That account isn’t here any more.');
-    return { name: a.name, email: provedOf(a), owner: await db.prepare("SELECT id FROM accounts WHERE role = 'owner' AND gone IS NULL ORDER BY created LIMIT 1").first<string>('id'), zone: a.zone, quiet: a.quiet, off: parsed<MeOut['off']>(a.off) ?? [], ride: a.ride };
+    return { name: a.name, email: a.waiting ? null : provedOf(a), owner: await db.prepare("SELECT id FROM accounts WHERE role = 'owner' AND gone IS NULL ORDER BY created LIMIT 1").first<string>('id'), zone: a.zone, quiet: a.quiet, off: parsed<MeOut['off']>(a.off) ?? [], ride: a.ride };
   },
 };

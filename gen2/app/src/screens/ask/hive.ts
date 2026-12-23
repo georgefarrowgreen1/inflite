@@ -23,6 +23,8 @@ interface Modules {
 const got = new Map<string, Promise<unknown>>();
 /** One of its modules, or null when it can't be had. One that failed is tried again the next time. `waited`: someone's waiting for just this, so they're offered a way on. */
 export async function hive<K extends keyof Modules>(name: K, waited = false): Promise<Modules[K] | null> {
+  // (its conversations, and what it's told to remember, are kept by the names the first generation's had, which have to be out of the way first)
+  if ((name === 'history' || name === 'private') && !await load.quietly(() => import('../../left/aside.ts')).then((m) => m.aside(), () => false) && name === 'history') return null;
   const url = `/hive/roof/local-${name}.js`; let m = got.get(name) as Promise<Modules[K]> | undefined; if (!m) got.set(name, m = waited ? load(() => import(url) as Promise<Modules[K]>) : load.quietly(() => import(url) as Promise<Modules[K]>)); try { return await m; } catch { got.delete(name); return null; }
 }
 /** Its sums, and its ear for what someone would like remembered, for understanding what's typed. */

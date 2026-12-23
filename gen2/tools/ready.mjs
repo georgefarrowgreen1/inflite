@@ -1,12 +1,13 @@
 // What's still missing before InFlite 2 can go live:  node tools/ready.mjs [next|live]
+//   --switch STEP: before one of the first InFlite's addresses is given to this one (tools/doors.mjs). --older: what's still only there, counted
 //   It only reads: nothing is made, changed or sent. Secrets are looked for by name, and never read or shown.
 //   --only status: before the status page can be sent, which goes out by itself
 //   --count: how many accounts and devices there are instead, to write down before a release and compare after it. They're counts of real people, so they're for whoever runs InFlite and nowhere public.
 import { resolveMx } from 'node:dns/promises'; import { existsSync, readFileSync, readdirSync } from 'node:fs'; import { join } from 'node:path';
-import { accounts, ALONE, chatHere, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { says } from './floor.mjs'; import { jsonc, root } from './source.mjs';
+import { accounts, ALONE, chatHere, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { says } from './floor.mjs'; import { jsonc, root } from './source.mjs'; import { before, older, table as counted } from './across.mjs';
 
 /** What each kind of thing found stands in the way of. A release stops for the first, and only the first. */
-export const KINDS = { release: 'Before a release can go out', open: 'Before people come in', owner: 'Yours to do, when you’re ready', later: 'Can wait', unsure: 'Couldn’t be checked', done: 'Done' };
+export const KINDS = { release: 'Before a release can go out', switch: 'Before that address can change', open: 'Before people come in', owner: 'Yours to do, when you’re ready', later: 'Can wait', unsure: 'Couldn’t be checked', done: 'Done' };
 const ALONE_KINDS = { release: 'Before it can be sent', open: 'Before it can be relied on' };
 const PAIRS = { GOOGLE: 'Google', MICROSOFT: 'Microsoft', STRAVA: 'Strava', WAHOO: 'Wahoo' }, ZONE = 'inflite.ai', OLDER = 'georgefarrowgreen.com', HUBS = ['wrangler.worker.jsonc', 'wrangler.gfg.jsonc'];
 // (a key the first generation makes and shares out itself, and nobody ever sees)
@@ -122,7 +123,7 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
   if (!servers) say('unsure', `Whether ${domain} can be sent mail.`); else servers.some((m) => /\.mx\.cloudflare\.net\.?$/i.test(m.exchange)) ? say('done', `${domain} can be sent mail.`) : say(whole ? 'open' : 'later', `${domain} can’t be sent mail yet.`, whole ? `In Email Routing, turn it on for ${ZONE}.` : `In Email Routing for ${ZONE}, open Settings and add the subdomain ${domain}. It’s only needed to try addresses there.`);
   const page = await ask(site.origin); page?.ok ? say('done', `${site.origin} answers.`) : say('open', `${site.origin} doesn’t answer yet.`, 'The first release makes the address. It can take a few minutes.');
   if (site.first) {
-    if (app) { const r = await ask(`https://${ZONE}/.well-known/apple-app-site-association`), text = r?.ok ? await quiet(r.text()) : ''; text?.includes(app) ? say('done', `${ZONE} says the iPhone app may use its passkeys.`) : say('open', `${ZONE} doesn’t say yet that the iPhone app may use its passkeys.`, 'A release with APPLE_APP set does it.'); }
+    if (app) { const r = await ask(`https://${ZONE}/.well-known/apple-app-site-association`), text = r?.ok ? await quiet(r.text()) : ''; text?.includes(app) ? say('done', `${ZONE} says the iPhone app may use its passkeys.`) : say('open', `${ZONE} doesn’t say yet that the iPhone app may use its passkeys.`, 'It comes with inflite.ai itself: lay the step called home in tools/doors.mjs, with APPLE_APP set.'); }
     // (asked with no key at all: it refuses if it's listening, and isn't there if it's not)
     const b = await ask(`https://account.${ZONE}/api/account/gen2/adopt`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     b?.status === 401 ? say('done', 'The first generation answers InFlite 2.') : b?.status === 404 ? say('open', 'The first generation doesn’t answer InFlite 2 yet, so nobody can carry on with the account they have.', 'Put functions/_gen2.js live in the accounts repository, and give its Worker the same GEN2_KEY.') : say('unsure', 'Whether the first generation answers InFlite 2.');
@@ -170,13 +171,17 @@ export const table = (all) => all.map((c) => `  ${c.what.padEnd(36)}${(c.n === n
 /** It all in words. */
 export function words(site, found, only) {
   const part = (k) => { const some = found.filter((f) => f.kind === k); return some.length ? [`\n${only && ALONE_KINDS[k] || KINDS[k]}:`, ...some.flatMap((f) => [`  - ${f.what}`, ...f.how ? [`    ${f.how}`] : []])] : []; }, stops = found.filter((f) => f.kind === 'release').length, open = found.filter((f) => f.kind === 'open').length, unsure = found.some((f) => f.kind === 'unsure');
-  const sum = stops ? `${stops} ${stops === 1 ? 'thing' : 'things'} to do before a release can go out.` : open ? `A release can go out. ${open} ${open === 1 ? 'thing' : 'things'} to do before people come in.` : unsure ? 'Nothing is known to be missing, but not everything could be checked.' : 'Nothing’s missing.';
+  const turns = found.filter((f) => f.kind === 'switch').length, sum = turns ? `${turns} ${turns === 1 ? 'thing' : 'things'} to do before that address can change.` : stops ? `${stops} ${stops === 1 ? 'thing' : 'things'} to do before a release can go out.` : open ? `A release can go out. ${open} ${open === 1 ? 'thing' : 'things'} to do before people come in.` : unsure ? 'Nothing is known to be missing, but not everything could be checked.' : 'Nothing’s missing.';
   const own = stops ? `${stops} ${stops === 1 ? 'thing' : 'things'} to do before it can be sent.` : open ? `It can be sent. ${open} ${open === 1 ? 'thing' : 'things'} to do before it can be relied on.` : sum;
   return [only ? `The status page, ${site.called}: ${site.status}` : `InFlite 2, ${site.called}: ${site.origin}`, ...Object.keys(KINDS).flatMap(part), '', only ? own : sum].join('\n');
 }
 if (import.meta.main) {
-  const args = process.argv.slice(2), at = args.indexOf('--only'), only = at < 0 ? null : args.splice(at, 2)[1] ?? '', named = args.find((a) => !a.startsWith('--')) ?? 'live'; let site; if (only !== null && !ALONE.includes(only)) { console.error('Only the status page is ever looked at by itself: --only status'); process.exit(2); } try { site = siteOf(named); } catch (e) { console.error(e.message); process.exit(2); }
-  if (args.includes('--count')) {
+  const args = process.argv.slice(2), at = args.indexOf('--only'), only = at < 0 ? null : args.splice(at, 2)[1] ?? '', step = args.includes('--switch') ? args[args.indexOf('--switch') + 1] ?? '' : null, named = args.find((a) => !a.startsWith('--') && a !== step) ?? 'live'; let site; if (only !== null && !ALONE.includes(only)) { console.error('Only the status page is ever looked at by itself: --only status'); process.exit(2); } try { site = siteOf(named); } catch (e) { console.error(e.message); process.exit(2); }
+  if (step !== null || args.includes('--older')) try {
+    if (step === null) { const all = await older(site); console.log(counted(all)); process.exitCode = all.some((r) => r.ok === false) ? 1 : 0; }
+    else { const found = await before(site, step, { returns: args.includes('--returns-done'), mac: args.includes('--mac-done') }); console.log(words(site, found)); process.exitCode = found.some((f) => f.kind === 'switch') ? 1 : 0; }
+  } catch (e) { console.error(e.message); process.exitCode = 2; }
+  else if (args.includes('--count')) {
     const all = await counts(site), now = await says(site); console.log(`InFlite ${now ?? '2'}, ${site.called}: ${site.origin}\n${new Date().toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' })} UTC\n\n${table(all)}`);
     if (all.some((c) => c.n === null)) { console.log('\nSome couldn’t be counted (?). npm run ready says what’s wrong.'); process.exitCode = 1; }
   } else { const found = await (only ? lookAlone : look)(site); console.log(words(site, found, only)); process.exitCode = found.some((f) => f.kind === 'release' || f.kind === 'open') ? 1 : 0; }

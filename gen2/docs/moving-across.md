@@ -1,20 +1,25 @@
 # Moving across
 
-Before an old address may send people on to InFlite 2, everything they had there must be here, and nothing they did may be left behind on a device. This says what comes across by itself, what a device may still be holding, and exactly what must be built or done first.
+How people and their things come from the first InFlite to this one, what each device may still be holding, and what happens to it. The commands, and the order the addresses are given in, are in [going live](going-live.md), section 10.
 
-**No address may redirect yet.** Until the work below is done, both run side by side, which loses nothing.
+InFlite 2 only brings people it’s been told of. `node tools/older/accounts.mjs live` looks for who has an account in the older one, by their ids and nothing else, and prints how to tell it. Do that first, and again on the day an address moves.
 
-## What comes across by itself
+**Nothing in the first InFlite is deleted by any of it**, so each step can be gone back on.
 
-It’s on the first generation’s servers, and InFlite 2 reads it there and writes it back:
+## What comes, and how
 
-- Calendar, notes, people and reminders, until they move (below); what Today changed by itself, and its rules
-- Fitness: rides, runs, plans and progress. Fitness’s own screens and Astra open inside InFlite 2. From 2.4 it can be brought to live here (“How Fitness moves”, below)
-- Weather: home and saved places, once they’re saved to an account, until they move
-- Money: holdings and cash. From 2.3 they can be brought to live here (“How Money moves”, below)
-- Chats: the same conversations with the same people, once their key is here. A passkey used with the old Chat brings it, or the old password. From 2.2 they can be brought to live here (“How Chat moves”, below)
-- The owner’s mailbox. From 2.3 it can be brought to live here (“How Mail moves”, below)
-- The account, and passkeys made at `inflite.ai`. One made at `georgefarrowgreen.com` can’t be used here: people sign in there once and carry on, then make a new one
+Each part is moved by itself, for one person at a time, on a page of its own: it’s copied, counted on both sides, and only then is InFlite 2 where it’s kept. If the counts don’t agree, nothing changes hands. “Go back” on the same page gives it back.
+
+| Part | What comes |
+| --- | --- |
+| The account | Everyone, by the owner, whether or not they’ve opened InFlite 2. Passkeys made at `inflite.ai` go on working. One made at `georgefarrowgreen.com` can’t be used here, so they sign in there once, carry on, and make a new one |
+| Diary, notes, people, reminders | All of it |
+| Files and photos | Each with its folder, earlier versions, date and favourite, checked against the copy there |
+| Weather | Home and saved places |
+| Money | Holdings, cash, what’s followed (“How Money moves”, below). The goal is set again here |
+| Mail | The owner’s mailbox (“How Mail moves”, below) |
+| Chat | The same conversations with the same people, once their key is here. A passkey used with the old Chat brings it, or the old password. From 2.2 they can be brought to live here (“How Chat moves”, below) |
+| Fitness and Astra | Rides, runs, plans, progress, routes, the garage (“How Fitness moves”, below) |
 
 ## What moves its home here
 
@@ -105,78 +110,57 @@ Each person’s training moves when they say so, in Settings, From the older InF
 
 To practise all of it on staging, with invented people: “Practise Fitness and routes” in [staging](staging.md).
 
-## What doesn’t, though it’s on a server
+## What stays behind, and people are told
 
-| What | Now | What must be done |
-| --- | --- | --- |
-| Files, private and in Google Drive | InFlite 2 has files of its own, and can connect Google Drive. Private files move as above, but only for those `MOVES` names, which is nobody yet | Turning `files` on in `MOVES` |
-| Hive’s conversations and memory, for those who turned its sync on | Locked with keys only their devices have. InFlite 2 can’t open them | The old page opens them and hands them over (below), or people are told plainly that they stay behind |
-| The layout of the old desktop and its dock | InFlite 2 has no such thing | Nothing. Say so |
-| Notifications | Allowed for one address at a time | InFlite 2 asks again. The old address must stop sending first, or people get two |
+- The layout of the old desktop and its dock.
+- `/tracker`, the flight log, the passport and the colour themes.
+- Hive’s conversations, what it remembered, and its goals. They’re on each device, put aside, and aren’t deleted.
+- Hive’s routines: the morning, inbox, training, portfolio and race reviews. They stop with the older InFlite’s timer.
+- Hive’s ride watch. “Keep rides out of the rain” does most of what it did.
+- Hive’s optional checks: waiting for a reply, Sunday training review, ride alternatives, ride weather, schedule clashes, replies to review, training load, portfolio movement, commitments, goals in Today, and the automatic day brief.
+- Hive’s saved project briefs, if there are any, come as notes. `node tools/ready.mjs live --older` says how many there are.
+
+Only the owner had Hive, so its lines are the owner’s to say yes to, each by its name here.
 
 ## What a device may still be holding
 
-A browser keeps these for one address only, and another address can’t see them. A redirect would hide them for good, with no warning. **Unsent** means nobody else has it: losing it loses someone’s work.
+A browser keeps these for one address only, and another address can’t see them. **Unsent** means nobody else has it. The same app opened from the Home Screen, in Safari and in another browser has three stores, not one.
 
-| Address | Unsent | Only on that device, though not unsent |
-| --- | --- | --- |
-| `inflite.ai`, `os.inflite.ai`, `next.inflite.ai`: Today, Calendar, Notes, People, Files, Hive | Changes to notes, events and people made offline; half-written forms; things captured; files waiting to go up; settings. All in the store `ifl:offline:v1:…`, locked for one account | Hive’s conversations, memory and index, unless its sync is on; its downloaded model, which can be fetched again |
-| `inflite.ai/chats`, `chat.inflite.ai`, `georgefarrowgreen.com/pigeon` | Messages waiting to go, drafts, pins, in the store `inflight` | The key that opens every conversation. **Without it or another way in, old messages can’t be read** |
-| `inflite.ai/mail`, `email.inflite.ai` | Messages with files that haven’t gone, in `mail-outbox`; the copy of a message that was neither sent nor saved | Reading settings |
-| `inflite.ai/fitness`, `fitness.inflite.ai`, `astra.inflite.ai`, `fitness.georgefarrowgreen.com` | Changes to the plan, how a session felt, workouts and rides not yet saved, in the store `fitness`; a ride being recorded | Copies of the last files; Astra’s camera, buttons, sound and measurements |
-| `inflite.ai/weather`, `weather.inflite.ai`, `weather.georgefarrowgreen.com` | Signed in: a change to places made offline. **Signed out: every place and setting**, as there’s nowhere else for them | Units and layout |
-| `inflite.ai/markets`, `finance.inflite.ai` | Nothing: each change is saved at once | The goal and monthly amount used for looking ahead; news hidden or read |
-| `account.`, `auth.` and `status.inflite.ai` | Nothing | Nothing that matters |
+**At `inflite.ai`**, InFlite 2 is at that same address once it’s given, so it can open them itself. It looks the first time it’s opened there, sends what was waiting, once, and says what came. It deletes nothing for 30 days.
 
-The same app opened from the Home Screen, in Safari and in another browser has three stores, not one. Each must be emptied by itself, and only when it’s opened.
+| What’s there | What happens to it |
+| --- | --- |
+| Changes to notes, events, people and reminders | Sent. One that was changed here as well is shown both ways, and the person chooses |
+| Files waiting to go up | They go into Library |
+| Something half written, or captured | A note that says where it’s from, or a reminder |
+| Messages that never went | Drafts in Mail, with their files. They’re never sent by themselves: they may be months old |
+| Chat’s and Fitness’s own unsent things | Chat and Fitness bring them |
+| Weather’s places, for someone who never signed in there | Offered |
+| Hive’s conversations | Put aside |
+| Somebody else’s things, on a shared device | Left locked, and said, until that person signs in there |
 
-Today’s part of this is good news: `today/public/app.js` can already tell that work is waiting, without unlocking it, and sends it when the app’s next opened with a connection. Chat has a way to hand over what it holds, `pigeon/handover.html`, made when it last moved address.
+**At the apps’ own addresses**, `chat.inflite.ai` and the rest, InFlite 2 can’t bring them, as they belong to that address. So a small page there looks on the device. With nothing waiting it goes straight on to the right place in InFlite 2. With something waiting, it says what, and opens the older app so that it can be sent.
 
-## What must be built first
-
-In the first generation, one address at a time, each change small. None of it is done, as nothing there may change without the owner’s word.
-
-1. **Say what’s waiting.** One function for each address, answering “is anything unsent here?” from the stores above, never by sending a private word anywhere. Today has one. Chat, Mail, Fitness and Weather need one.
-2. **Send it.** On opening, each sends what’s waiting, as it does now, and doesn’t move until that’s answered. What can’t be sent, such as a half-written form or an unsent message, is kept as a draft on the server or shown to the person to copy.
-3. **Hand over what’s only there.** A page with nothing to see at each old address, which gives what it holds to InFlite 2 and nobody else, after checking that it’s the same person, and forgets it only once InFlite 2 says it has it. Chat’s is the pattern. It carries: Chat’s key, for anyone with no other way in; Hive’s conversations and memory; the goal in Money; Weather’s places, for anyone signed out.
-4. **Count.** Each address notes, with no names, how many devices opened it this week and how many still had something waiting. An address may move when that’s been none for a month.
-5. **Move.** The service worker at each old address keeps answering with the old app even after the address changes, so the last release there must replace it with one that clears its files, leaves people’s stores alone, and lets the redirect through. Keep it up for a year: a device may not be opened until then.
-6. **Send each page to its own place**, not to the front page, with links to a note, chat, day or shared thing still opening it. Only pages move. **Calls from apps and other services stay where they are** until each is replaced.
-
-In InFlite 2: the other end of that hand-over, once the first exists. It isn’t built: with nothing to talk to it couldn’t be tried, and it would be a way in that nobody uses. What came across, and what’s still in the older one, is in Settings, From the older InFlite.
+`georgefarrowgreen.com` and its own pages aren’t touched.
 
 ## What else uses the old addresses
 
-Check each before its address changes. These aren’t pages, and don’t follow a redirect well, or at all:
+- **Everything under `/api/` stays with the first InFlite** at each app’s own address: Astra for Mac, Apple Health’s shortcut, Strava’s news, and the links to stop emails. It goes on working until each is replaced.
+- **`inflite.ai/auth` and `inflite.ai/account` stay with it too**, for georgefarrowgreen.com’s sign-in, links in emails already sent, and Astra for Mac.
+- **Links in emails, and old bookmarks**, open the right place in InFlite 2. The table is `packages/contract/src/old.ts`.
+- **Icons on Home Screens** open the old address for as long as they’re there. `inflite.ai`’s becomes InFlite 2 by itself. The others’ say where to go, and to remove the icon.
+- **Google, Microsoft, Strava and Wahoo** have to be told both addresses beforehand.
 
-- Astra for Mac, and Apple Health’s shortcut, which send to `fitness.inflite.ai`
-- Strava, Garmin and Google: the addresses people are sent back to, and the ones they send news to
-- Live tracking links and shared pages already given to someone
-- Links in emails already sent
-- Status’s checks from outside, and the jobs that run on a timer
-- Icons on Home Screens, which open the old address for as long as they’re there
+## How it’s known that nobody’s left behind
 
-## The order
+- `node tools/ready.mjs live --older` counts both sides: accounts, passkeys, and who the older InFlite would still be telling things. It gives numbers, and an account by its id if it has no way back in.
+- `node tools/switch.mjs live --look` says how many devices have come across, and whether any still has something waiting.
+- InFlite 2 looks every ten minutes for anything that’s only in the older one. `inflite.ai` isn’t given while there’s any, nor when that hasn’t been looked at in the last quarter of an hour.
 
-Each address is moved only when the one before has been quiet for a month.
-
-1. `next.inflite.ai` and `os.inflite.ai`: nobody relies on them.
-2. `status.inflite.ai`: holds nothing.
-3. `finance.inflite.ai` and Markets: nothing unsent.
-4. Weather, once signed-out places can be handed over.
-5. Fitness, with Astra last, as Astra for Mac needs a release of its own.
-6. Mail.
-7. Chat, only when everyone’s chats have lived here for the 35 days, and everyone who uses it can open their old messages here.
-8. `inflite.ai` itself, last. InFlite 2 could then have that address. Passkeys already belong to it, so they’d go on working.
-
-*To go back* from any of these, put the old pages back at that address. Nothing on the device was deleted by moving, only by a hand-over that was answered.
+A device that was in a drawer still has its things. That’s why the older InFlite goes on running behind the new address, and why the 30 quiet days begin again with each late one.
 
 ## What each person does
 
-Nothing, until their address moves. Those who’d rather move now can:
+Nothing. InFlite is at the address it always was. Those who like to be sure can open the older app on each device first, with a connection, and leave it open until nothing says it’s waiting.
 
-1. Open the old app on each device they use, with a connection, and leave it open until nothing says it’s waiting. Send or copy any half-written message.
-2. If it’s Weather and they aren’t signed in, sign in, so that its places are saved.
-3. Sign in at `2.inflite.ai`, make a passkey, write the recovery key down, and see that old chats open.
-4. Turn notifications off in the old one and on in the new one.
-5. Only then, remove the old icon.
+If they use an iPhone, or had notifications on, InFlite asks for anything it needs the first time it’s opened.

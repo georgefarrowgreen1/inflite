@@ -2,6 +2,7 @@
 // routes, permissions and limits as everything else. A tool that changes things only ever proposes.
 import { may, routes, type Actor, type RouteName, type RouteSpec } from '@inflite/contract';
 import { z } from 'zod';
+import { used } from './apps.ts';
 import { asSystem, perform, refused, send } from './calls.ts';
 import type { World } from './env.ts';
 import { readUpTo } from './guard.ts';
@@ -32,7 +33,7 @@ async function use(w: World, a: Actor, params: Record<string, unknown>) {
   const args = params.arguments && typeof params.arguments === 'object' ? params.arguments as Record<string, unknown> : {};
   const pick = (s: Shape) => Object.fromEntries(Object.keys(s).filter((k) => args[k] !== undefined).map((k) => [k, args[k]]));
   try {
-    const body = await perform(w, t.name, a, { params: pick(t.parts.params), query: pick(t.parts.query), body: t.spec.body ? pick(t.parts.body) : undefined });
+    const body = await perform(w, t.name, a, { params: pick(t.parts.params), query: pick(t.parts.query), body: t.spec.body ? pick(t.parts.body) : undefined }); used(w, a, t.name);
     return { content: [{ type: 'text', text: JSON.stringify(body) }], structuredContent: body };
   } catch (e) { const r = refused(e, w); return { content: [{ type: 'text', text: r.extra.field ? `${r.message} Check “${r.extra.field}”.` : r.message }], isError: true }; }
 }

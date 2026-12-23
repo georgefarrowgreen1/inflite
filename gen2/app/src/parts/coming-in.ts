@@ -26,8 +26,8 @@ export function cameInto(space: { name: string; kind: string }, before: Spaces, 
 
 /* ---- the older InFlite ---- */
 export type There = AnswerOf<'signin.gen1.look'>;
-/** Where it signs people in; null where this can't see that they have. Staging's stand-in has no pages, and the iPhone app doesn't share Safari's sign-ins. */
-export const olderSite = (host: string, app: boolean): string | null => app || host.startsWith('2-next.') ? null : 'https://inflite.ai/auth';
+/** Where it signs people in; null where this can't see that they have. Staging's stand-in has no pages, at inflite.ai itself its pages have gone, and the iPhone app doesn't share Safari's sign-ins. */
+export const olderSite = (host: string, app: boolean): string | null => app || host === 'inflite.ai' || host.startsWith('2-next.') ? null : 'https://inflite.ai/auth';
 /** In a tab of its own, so that what they were doing is still here. */
 export const openThere = (site: string) => { window.open(site, '_blank', 'noopener'); };
 const RECENT = 10 * 60e3;

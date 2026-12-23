@@ -2,7 +2,8 @@
 import { Refused, UnitsKept, type Access, type Actor, type AnswerOf, type Me, type Role, type Scope, type Sealed, type Wrap } from '@inflite/contract';
 import { hashText, iso, isoOr, newId, reveal, secret, together } from '@inflite/server';
 import type { z } from 'zod';
-import { DAY, HOUR, MIN, type Any, type Env } from './env.ts';
+import { DAY, HOUR, homeOf, MIN, type Any, type Env } from './env.ts';
+import { oldLeft } from './older.ts';
 export type MeOut = z.infer<typeof Me>; export type WrapOut = z.infer<typeof Wrap>; export type SealedOut = z.infer<typeof Sealed>; export type Way = z.infer<typeof Access>;
 /** An email for the front door to send once the answer has gone. */
 export type Post = NonNullable<AnswerOf<'me.delete'>['post']>;
@@ -10,11 +11,11 @@ export type Post = NonNullable<AnswerOf<'me.delete'>['post']>;
 export interface Account {
   id: string; name: string; known: string; role: Role; email: string | null; zone: string; home: string | null; theme: 'auto' | 'light' | 'dark'; morning: string | null; pinned: string;
   epoch: number; box: string | null; sign: string | null; password: number; gen1: string | null; gen1_made: number; gen1_wanted: number; gen1_kept: string | null; gen1_checked: number; gen1_shut: number; gen1_since: number; used: number; renew: number; created: number; gone_seen: number | null; gone: number | null;
-  gen1_gone: number | null; gen1_told: number | null; leaves: number | null; leaves_told: number | null; email_own: number; setup_shut: number | null; invited_told: number | null; ride: MeOut['ride']; quiet: string | null; off: string | null; units: string | null;
+  gen1_gone: number | null; gen1_told: number | null; leaves: number | null; leaves_told: number | null; leaves_by: string | null; waiting: number | null; email_own: number; setup_shut: number | null; invited_told: number | null; ride: MeOut['ride']; quiet: string | null; off: string | null; units: string | null;
 }
 export interface Session { id: string; account: string; created: number; seen: number; proved: number; lone: number; passkey: string | null; device: string; place: string | null }
 export interface PasskeyRow { id: string; account: string; key: string; alg: -7 | -257; count: number; rp: string; label: string | null; carried: number; created: number; used: number | null }
-interface WrapRow { id: string; kind: WrapOut['kind']; whose: string; alg: string; salt: string | null; iv: string | null; box: string; epoch: number; created: number; left?: number }
+export interface WrapRow { id: string; kind: WrapOut['kind']; whose: string; alg: string; salt: string | null; iv: string | null; box: string; epoch: number; created: number; left?: number }
 
 export const FRESH = 10 * MIN, IDLE = 180 * DAY, LONGEST = 365 * DAY, COOKIE = '__Host-inflite';
 const line = (value: string, age: number) => `${COOKIE}=${value}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`;
@@ -47,6 +48,8 @@ export const provedOf = (a: Account) => a.email && (a.email_own || a.gen1 && !a.
 export const PROVED = (a: string) => `CASE WHEN ${a}.email_own = 1 OR (${a}.gen1 IS NOT NULL AND ${a}.gen1_made = 0) THEN lower(${a}.email) END`;
 /** What someone who's asked to go is told each time, under the day. */
 export const GOING = 'You asked for it to be deleted. If you’ve changed your mind, open InFlite and keep it.';
+/** The same, by who asked for it: when the owner removed them, it isn't theirs to keep. */
+export const goingOf = (by: string | null) => by ? 'Whoever runs InFlite removed it. Until then you can open it and take a copy.' : GOING;
 /** The day it is then, where they are: '5 January'. */
 export const dayIn = (zone: string, at: number) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: 'numeric', month: 'long' }).format(at);
 
@@ -70,7 +73,9 @@ export async function newSession(c: Any & { actor: Actor | null }, s: NewSession
     id, cookie: giveCookie(token), fresh: now - (s.proved ? now : s.at ?? 0) < FRESH,
     statements: [
       ...(c.actor?.via === 'session' ? endSessions(db, c.actor.account, 'id = ?2', c.actor.access) : []),
-      db.prepare('INSERT INTO sessions (id, hash, account, created, seen, proved, lone, passkey, device, place) VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8, ?9)').bind(id, await hashText(token), s.account, now, s.proved ? now : Math.min(s.at ?? 0, now), Number(!!s.lone), s.passkey ?? null, device, c.place),
+      db.prepare('INSERT INTO sessions (id, hash, account, created, seen, proved, lone, passkey, device, place, site) VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7, ?8, ?9, ?10)').bind(id, await hashText(token), s.account, now, s.proved ? now : Math.min(s.at ?? 0, now), Number(!!s.lone), s.passkey ?? null, device, c.place, homeOf(c.env, c.origin)),
+      // (brought here before they came: now they have. If they're going they're to hear of it, which they weren't until now)
+      db.prepare('UPDATE accounts SET waiting = NULL, leaves_told = NULL WHERE id = ? AND waiting IS NOT NULL').bind(s.account),
       noted(db, s.account, `${s.say} on ${device}`, c.place, now),
     ],
   };
@@ -120,15 +125,21 @@ export async function byToken(env: Env, token: string, now: number): Promise<{ a
   return { actor: await actorFrom(env, f, { via: own ? 'token' : 'app', access: f.s_id, scopes: parsed<Scope[]>(f.s_scopes) ?? [], fresh: false }), account: f };
 }
 
-/** A locked copy, `w`, that's a way back in: not one for a passkey that's gone, or a recovery key that gets nobody in any more. */
-export const OPENS = "(w.kind = 'trusted' OR (w.kind = 'recovery' AND w.proof IS NOT NULL) OR (w.kind = 'passkey' AND EXISTS (SELECT 1 FROM passkeys p WHERE p.id = w.whose AND p.account = w.account)))";
+/** A locked copy, `w`, that's a way back in: not one for a passkey that's gone, a recovery key that gets nobody in any more, or someone who
+ *  started again with a new key, and can't open it unless their earlier one comes back (`shut`: which of theirs it takes). */
+export const OPENS = "((w.kind = 'trusted' AND w.shut IS NULL) OR (w.kind = 'recovery' AND w.proof IS NOT NULL) OR (w.kind = 'passkey' AND EXISTS (SELECT 1 FROM passkeys p WHERE p.id = w.whose AND p.account = w.account)))";
+/** Sign-in ?2 of account ?1 was made by a code or a link (`backs`), and there's been no passkey for this address, ?3, since. There's nothing to confirm with, so one can be
+ *  added without: whoever the owner helped may still have the passkey of a phone they lost on the account, and can't show it's them with that. */
+export const CAME_BACK = `SELECT 1 FROM backs b JOIN sessions s ON s.id = b.session AND s.account = b.account WHERE b.account = ?1 AND s.id = ?2 AND b.by IN ('self', 'owner') AND b.used IS NOT NULL AND NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = ?1 AND p.rp = ?3 AND (b.by = 'self' OR p.created >= b.used))`;
 
 /* ---- what screens are told ---- */
 export async function meOf(env: Env, a: Account, fresh: boolean): Promise<MeOut> {
-  const n = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM passkeys WHERE account = ?1 AND rp = ?2) AS passkeys, (SELECT COUNT(*) FROM wraps w WHERE account = ?1 AND kind = 'recovery' AND ${OPENS}) AS recovery, (SELECT COUNT(*) FROM wraps WHERE account = ?1 AND kind = 'trusted') AS trusted`).bind(a.id, env.RP_ID).first<{ passkeys: number; recovery: number; trusted: number }>();
+  const n = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM passkeys WHERE account = ?1 AND rp = ?2) AS passkeys, (SELECT COUNT(*) FROM wraps w WHERE account = ?1 AND kind = 'recovery' AND ${OPENS}) AS recovery, (SELECT COUNT(*) FROM wraps w WHERE account = ?1 AND kind = 'trusted' AND ${OPENS}) AS trusted,
+    (SELECT COUNT(*) FROM older WHERE account = ?1) AS older, (SELECT COUNT(*) FROM old_keys WHERE account = ?1 AND until > ?3) AS earlier`).bind(a.id, env.RP_ID, Date.now()).first<{ passkeys: number; recovery: number; trusted: number; older: number; earlier: number }>();
   return {
     account: a.id, name: a.name, role: a.role, email: a.email, zone: a.zone, home: parsed<MeOut['home']>(a.home), theme: a.theme, morning: a.morning, pinned: parsed<string[]>(a.pinned) ?? [],
-    has: { password: !!a.password, passkeys: n!.passkeys, recovery: n!.recovery > 0, trusted: n!.trusted, gen1: !!a.gen1 && !a.gen1_wanted && !a.gen1_gone, ...(a.gen1_gone ? { older: 'gone' as const } : a.gen1 && !a.gen1_made ? { older: 'here' as const } : {}), renew: !!a.renew }, epoch: a.epoch, fresh, created: iso(a.created),
+    has: { password: !!a.password, passkeys: n!.passkeys, recovery: n!.recovery > 0, trusted: n!.trusted, gen1: !!env.GEN1 && !!a.gen1 && !a.gen1_wanted && !a.gen1_gone, ...(a.gen1_gone ? { older: 'gone' as const } : a.gen1 && !a.gen1_made ? { older: 'here' as const } : {}), renew: !!a.renew,
+      ...(n!.older && await oldLeft(env, a) ? { oldKey: true } : {}), ...(n!.earlier ? { earlier: true } : {}) }, epoch: a.epoch, fresh, created: iso(a.created),
     units: unitsOf(a), quiet: a.quiet, off: parsed<MeOut['off']>(a.off) ?? [], ride: a.ride, ...(a.leaves ? { leaves: iso(a.leaves) } : {}), setup: { shut: !!a.setup_shut },
     emailProved: !!provedOf(a),
   };

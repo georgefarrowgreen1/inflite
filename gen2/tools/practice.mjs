@@ -4,10 +4,14 @@
 //   node tools/practice.mjs diary stop --env next    has it stop halfway: --as 401, 409, 429, 503, half or lost, or a way of the area's own; --after 3, answers it still
 //                                                    gives well; --times 1, how many go wrong (without it, all of them do until `back`)
 //   node tools/practice.mjs diary back --env next    has it answer as it should again, and says what's there now beside what there was: the thing to look at after going back
+//   node tools/practice.mjs accounts --env next      different kinds of people to bring across (tools/older/accounts-stand.mjs). tools/older/accounts.mjs finds them, and lists what to try
+//   node tools/practice.mjs pages --env next         a way in to the stand-in's own pages, to fill browsers with what people's have
+//   node tools/practice.mjs home --env next          the whole of giving inflite.ai to InFlite 2, as a list to tick: tools/switch.mjs next home does it
+//   node tools/practice.mjs home done --env next     once it's all been seen. The real switch won't start without it, and it's good for a fortnight
 //   node tools/practice.mjs send --env next [--go]   puts the stand-in on staging, with the practice router, or says what that would do
-// It's staging's alone, and nothing here can reach the live site. The stand-in has no address, so what's asked is left in its database, and it answers there.
-import { randomUUID } from 'node:crypto'; import { setTimeout as wait } from 'node:timers/promises';
-import { jsonIn, notThere, siteOf, wrangler } from './cloud.mjs'; import { areas, mark } from './older/gather.mjs'; import { TABLE, WAYS, WITH } from './older/index.mjs';
+// It's staging's alone, and nothing here can reach the live site. What's asked is left in the stand-in's database, and it answers there: its addresses (tools/older/pages.mjs) can't change anything.
+import { randomUUID } from 'node:crypto'; import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'; import { join } from 'node:path'; import { setTimeout as wait } from 'node:timers/promises';
+import { STATE } from './across.mjs'; import { jsonIn, notThere, siteOf, wrangler } from './cloud.mjs'; import { HOMES } from './doors.mjs'; import { areas, mark } from './older/gather.mjs'; import { TABLE, WAYS, WITH } from './older/index.mjs';
 
 // (its own file has one site and no environments, and it's in its own folder)
 const NAME = 'inflite2-next-gen1', HERE = { env: '' }, AT = '../tools/older', SEND = 'node tools/practice.mjs send --env next', DO = { late: 'late', stop: 'stop', back: 'back' };
@@ -20,6 +24,7 @@ export function asked(args, known) {
   if (flags.env !== 'next') throw new Error('Say --env next. It’s only ever practised on staging.');
   const [area, what, ...more] = plain; if (area === 'send' && !what) return { send: true, go: !!flags.go };
   if (flags.go) throw new Error('Only send takes --go.');
+  if (area === 'home') { if (more.length || what !== undefined && what !== 'done' || Object.keys(flags).length > 1) throw new Error('After home, say done once you’ve seen it all, or nothing for the list.'); return { home: what ?? 'list' }; }
   const can = [...known, ...Object.keys(WITH).filter((a) => known.includes(WITH[a]))].sort(); if (!can.includes(area)) throw new Error(`${area ? `There’s nothing to practise for ${area} yet` : 'Say what to practise'}. ${can.length ? `There’s ${list(can)}.` : 'No area has a part in tools/older yet.'}`);
   if (more.length || what !== undefined && !Object.hasOwn(DO, what)) throw new Error(`After ${area}, say late, stop or back, or nothing to fill it.`);
   const o = { area, do: what ?? 'fill' }; if (what !== 'stop') { if (['as', 'after', 'times'].some((f) => f in flags)) throw new Error('--as, --after and --times are for stop.'); return o; }
@@ -34,27 +39,58 @@ export function words(site, said, o, made = said.made) {
   if (said.did === 'stop') { const after = o.after ?? 3; add(`${after ? `After ${after} more ${after === 1 ? 'answer' : 'answers'} for ${o.area}, it` : `From the next thing it’s asked for ${o.area}, it`} ${said.words}${o.times ? `, ${o.times === 1 ? 'once' : `${o.times} times`}` : ''}.`); }
   if (said.did === 'back') add('It answers as it should.');
   if (holds.length) add('', said.did === 'fill' ? 'There now:' : 'There now, and at first where that’s different:', ...holds.map(([k, v]) => `  ${k.padEnd(pad)}  ${v}${k in first && first[k] === v ? '' : `  (${first[k] ?? 0})`}`), ...Object.keys(first).filter((k) => !(k in said.holds)).map((k) => `  ${k.padEnd(pad)}  0  (${first[k]})`));
-  const here = Object.keys(NAMES).filter((p) => said.people[p]).map((p) => NAMES[p]), not = Object.values(NAMES).filter((n) => !here.includes(n));
-  add('', `${here.length ? `${list(here)} ${here.length === 1 ? 'has' : 'have'} joined. ` : ''}${not.length ? `Nobody has joined as ${list(not, 'or')}: accept an invitation at ${site.origin} with that name to be them.` : ''}`.trim());
+  const here = Object.keys(NAMES).filter((p) => said.people[p]).map((p) => NAMES[p]), not = o.area === 'accounts' ? [] : Object.values(NAMES).filter((n) => !here.includes(n));
+  if (here.length || not.length) add('', `${here.length ? `${list(here)} ${here.length === 1 ? 'has' : 'have'} joined. ` : ''}${not.length ? `Nobody has joined as ${list(not, 'or')}: accept an invitation at ${site.origin} with that name to be them.` : ''}`.trim());
   const noted = Object.entries(said.noted).sort((a, b) => b[1] - a[1]); if (noted.length) add('', 'Since it was last asked:', ...noted.map(([k, n]) => `  - ${k}${n > 1 ? ` (${n} times)` : ''}`));
   if (made !== said.made) add('', `What’s on staging isn’t what’s here. To send this: ${SEND} --go`);
   const moves = site.services.live.vars.MOVES ?? ''; if (said.did === 'fill' && MOVES.includes(o.area) && !moves.split(',').some((m) => m.trim().startsWith(`${o.area}:`))) add('', `Moving ${o.area} isn’t turned on for staging. Add ${o.area}:all to MOVES in services/live/wrangler.jsonc, under next, and release it there.`);
+  if (o.area === 'pages') { add('', `What to do with it: node tools/practice.mjs home --env next`); return lines.join('\n'); }
+  if (o.area === 'accounts') { const look = 'node tools/older/accounts.mjs next'; add('', said.did === 'fill' ? `Now tell InFlite who’s there: ${look}. What to try with each of them: node tools/older/accounts.mjs list. Then: ${at} late --env next` : said.did === 'late' ? `Now look for who’s there again: ${look}` : said.did === 'stop' ? `Now bring people on the owner’s page, and see it wait. Then: ${at} back --env next` : 'Now bring people again on the owner’s page: nobody should be here twice.'); return lines.join('\n'); }
   add('', said.did === 'fill' ? `${o.area === 'chat' ? `Now have it copied at ${page} as each of them, and compare the counts. Everyone’s chats move together, once the owner says so there.` : `Now move it at ${page}, and compare the counts.`} Then: ${at} late --env next` : said.did === 'late' ? `Now open InFlite as they would, and see it arrive. After going back at ${page}: ${at} back --env next` : said.did === 'stop' ? `Now move it at ${page}, and see it wait. Then: ${at} back --env next` : `Now move it again at ${page}: nothing should be there twice.`);
   return lines.join('\n');
 }
 
+/* ---- giving the address, all of it ---- */
+const SWITCH = 'node tools/switch.mjs next home', PRACTISE = 'node tools/practice.mjs', H = HOMES.next;
+/** What's done, in order, and what should be seen each time. */
+export const RUN = [
+  ['Before', [
+    `Send the stand-in, and staging’s own release: ${PRACTISE} send --env next --go, then node tools/release.mjs next --go`, `Fill what’s there, then the pages: ${PRACTISE} diary --env next, and each other area there is; ${PRACTISE} pages --env next, which gives a way in`,
+    `In three browsers and on a phone, none of them signed in to the real InFlite just now (with two sign-ins neither is taken), use the way in: Maya, who’s here already, Tom, who is too, and Ada, who has never been. Press Fill this browser in each, and Turn on notifications. On the phone, add ${H} to the Home Screen and fill it there too`, 'Change one of Tom’s notes in InFlite 2 as well, the one his browser changed. Leave one tab open with something half typed',
+  ]],
+  ['It’s refused', [`${SWITCH} --go says no, and names what’s Ada’s. Bring her across, move her things, and count them`, 'Leave one of Tom’s files not copied: it says no again, and names it. Copy it', 'Give it a token that may not edit Workers Routes (CLOUDFLARE_API_TOKEN): it says so, and nothing has changed']],
+  ['Forward', [`${SWITCH} --go`, 'Each browser and the phone becomes InFlite 2 by itself, or the next time it’s opened. The tab with something typed waits until it’s left alone', 'What was waiting on each has arrived, once: count it. Tom’s note says it was changed in both. Somebody else’s store wasn’t opened', `${H}/auth/ and /account/ are still the older pages (a route with no Worker leaves the address to whoever has it)`, 'Notifications are still allowed, and nobody was asked twice', 'Write down what the Home Screen icon kept: signed in, notifications, what was stored']],
+  ['Back', [`${SWITCH} --back`, 'The older page opens again on every one, with nothing to clear', 'Change something in each']],
+  ['Forward again', [`${SWITCH} --go, and stop it with Ctrl+C between two routes. Look with node tools/switch.mjs next --look, then run it again: it ends as it should`, 'Count again. What was changed in between has arrived, and nothing’s there twice']],
+  ['It goes back by itself', [`${SWITCH} --back, then have the stand-in stop answering once it’s given: ${PRACTISE} pages stop --env next --after 20, and ${SWITCH} --go`, `It says what’s wrong and puts back what was there within half a minute. Then ${PRACTISE} pages back --env next, and forward once more`]],
+];
+export const run = () => `Giving ${H} to InFlite 2, as inflite.ai will be. Everyone in it is invented.\n\n${RUN.map(([title, all]) => `${title}\n${all.map((x) => `  [ ] ${x}.`).join('\n')}`).join('\n\n')}\n\nOnce every line is ticked: ${PRACTISE} home done --env next`;
+/** What the switch wrote down of each go at it on this machine says whether it went there, back and there again. Null when it did, or what's missing. */
+export function unseen(notes, now) {
+  const all = notes.filter((n) => n?.site === 'next' && n.step === 'home' && n.done && now - n.done < 14 * 864e5).sort((a, b) => a.done - b.done), first = all.findIndex((n) => !n.back), back = all.findIndex((n, i) => i > first && n.back), again = all.findIndex((n, i) => i > back && !n.back);
+  return first < 0 ? 'It hasn’t gone forward in the last fortnight, from this machine' : back < 0 ? 'It hasn’t gone back since' : again < 0 ? 'It hasn’t gone forward again since' : null;
+}
+/** Notes that it was practised, for tools/across.mjs to read. */
+export function seen({ state = STATE, now = Date.now(), say = console.log } = {}) {
+  const at = join(state, 'doors'); let notes = []; try { notes = readdirSync(at).filter((f) => f.startsWith('next-home-')).map((f) => { try { return JSON.parse(readFileSync(join(at, f), 'utf8')); } catch { return null; } }); } catch { /* none yet */ }
+  const lacks = unseen(notes, now); if (lacks) { say(`${lacks}, so it isn’t practised yet. The list: ${PRACTISE} home --env next`); return false; }
+  mkdirSync(state, { recursive: true }); writeFileSync(join(state, 'practice.json'), `${JSON.stringify({ home: now }, null, 2)}\n`); say('Written down. It’s good for a fortnight: node tools/ready.mjs live --switch home'); return true;
+}
+
 const query = (run, sql) => run(HERE, AT, ['d1', 'execute', 'DB', '--remote', '--json', '--command', sql]), quoted = (s) => `'${s.replaceAll('\'', '\'\'')}'`;
-/** Leaves it for the stand-in and waits for what came of it. Returns whether it was done. It looks each minute, and whenever it's asked anything. */
-export async function practise(site, o, { run = wrangler, say = console.log, made = mark(), tries = 30, every = 3_000 } = {}) {
+/** Leaves it for the stand-in and waits for what came of it: what it said, or null when it wasn't done. It looks each minute, and whenever it's asked anything. */
+export async function told(o, { run = wrangler, say = console.log, made = mark(), tries = 30, every = 3_000 } = {}) {
   const id = randomUUID(), r = await query(run, `${TABLE}; INSERT INTO asked (id, what, at) VALUES ('${id}', ${quoted(JSON.stringify(o))}, ${Date.now()})`);
-  if (!r.ok) { say(notThere(r) ? `The stand-in isn’t on staging yet. To put it there: ${SEND}` : `${last(r)}\nNothing was changed.`); return false; }
+  if (!r.ok) { say(notThere(r) ? `The stand-in isn’t on staging yet. To put it there: ${SEND}` : `${last(r)}\nNothing was changed.`); return null; }
   say('Asked. It can take a minute.'); let missed = null;
   for (let i = 0; i < tries; i++) {
     if (i) await wait(every); const a = await query(run, `SELECT said FROM asked WHERE id = '${id}'`); if (!a.ok) { missed = last(a); continue; } missed = null; const text = jsonIn(a.out)?.[0]?.results?.[0]?.said; if (!text) continue;
-    const said = JSON.parse(text); if (!said.cannot) { say(words(site, said, o, made)); return true; } say(`${said.cannot}${said.made === made ? '' : `\nWhat’s on staging isn’t what’s here. To send this: ${SEND} --go`}`); return false;
+    const said = JSON.parse(text); if (!said.cannot) return said; say(`${said.cannot}${said.made === made ? '' : `\nWhat’s on staging isn’t what’s here. To send this: ${SEND} --go`}`); return null;
   }
-  say(missed ? `${missed}\nIt was asked, but its answer couldn’t be read.` : `It hasn’t answered, so it may not have been sent, or not be running. It will still do this when it next looks. To send it: ${SEND}`); return false;
+  say(missed ? `${missed}\nIt was asked, but its answer couldn’t be read.` : `It hasn’t answered, so it may not have been sent, or not be running. It will still do this when it next looks. To send it: ${SEND}`); return null;
 }
+/** The same, and says what came of it. Returns whether it was done. */
+export async function practise(site, o, { say = console.log, made = mark(), ...more } = {}) { const said = await told(o, { say, made, ...more }); if (said) say(words(site, said, o, made)); return !!said; }
 
 const KEY = `K=$(openssl rand -base64 48); (cd tools/older && printf %s "$K" | npx wrangler secret put GEN2_KEY); for s in ${HOLD.join(' ')}; do (cd services/$s && printf %s "$K" | npx wrangler secret put GEN2_KEY --env next); done; unset K`;
 /** Puts the stand-in on staging. Its database and key come first, and are only looked for: they're made by hand, once. */
@@ -71,5 +107,5 @@ export async function send(site, { run = wrangler, say = console.log, go = false
 }
 
 if (import.meta.main) {
-  try { const site = siteOf('next'), o = asked(process.argv.slice(2), Object.keys(await areas())), ok = o.send ? await send(site, o) : await practise(site, o); if (!ok) process.exitCode = 1; } catch (e) { console.error(e.message); process.exitCode = 2; }
+  try { const site = siteOf('next'), o = asked(process.argv.slice(2), [...Object.keys(await areas()), 'accounts']), ok = o.home ? (o.home === 'done' ? seen() : (console.log(run()), true)) : o.send ? await send(site, o) : await practise(site, o); if (!ok) process.exitCode = 1; } catch (e) { console.error(e.message); process.exitCode = 2; }
 }

@@ -106,6 +106,16 @@ export function returned(q: Record<string, string>, all: Pick<Connection, 'id' |
   return { ok: false, id, say: q.why === 'no' ? `${name} wasn’t connected, because access wasn’t given. Connect it again if you meant to.` : q.why === 'late' ? `That took too long, so ${name} wasn’t connected. Start again.` : q.why === 'down' ? `${name} isn’t answering just now, so it wasn’t connected. Try again in a few minutes.` : `${name} didn’t agree to that, so it wasn’t connected. Try again.` };
 }
 
+/* ---- somebody on their way in ---- */
+export type Held = NonNullable<AnswerOf<'access.list'>['held']>[number];
+/** What's been begun, what it lets them do, and what to do if it's nobody they know. `by` is a person only for someone they trust, and whoever runs InFlite. */
+export const heldSaid = ({ how, by }: Pick<Held, 'how' | 'by'>): { title: string; can: string; wrong: string } => ({
+  trusted: { title: `${by} is letting someone in as you`, can: 'They can get into your account', wrong: `If you didn’t ask ${by} for help, stop them now, and take ${by} off the people you trust.` },
+  code: { title: 'Someone has asked for a code to get into your account', can: 'Whoever has it can get into your account', wrong: 'It went to your email address. If you didn’t ask for it, stop them now, and see who else can read your email.' },
+  owner: { title: `${by} made a way into your account`, can: 'Whoever has it can get into your account', wrong: `If you didn’t ask ${by} for help, stop them now.` },
+  key: { title: 'Someone wants to start your account with a new key', can: 'They can start it again', wrong: `${by} asked for it. If that wasn’t you, stop them now.` },
+})[how];
+
 /* ---- rules ---- */
 export const MODES: { value: Rule['mode']; label: string }[] = [{ value: 'do', label: 'Do it' }, { value: 'suggest', label: 'Suggest' }, { value: 'quiet', label: 'Quiet' }];
 /** What each means, for every rule at once: said over them, by the name on its button. */

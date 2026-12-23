@@ -40,7 +40,7 @@ const A = '0123456789abcdefghjkmnpqrstvwxyz';
 export function newId(type: ItemType | 'key') { let s = ''; for (const b of crypto.getRandomValues(new Uint8Array(20))) s += A[b & 31]; return type === 'key' ? s : `${prefixes[type]}_${s}`; }
 
 export interface CallDeps { fetch(url: string, init: RequestInit): Promise<Response>; /** whether InFlite answered, whatever it said */ reached?(yes: boolean): void }
-const slow: Partial<Record<RouteName, number>> = { 'routes.plan': 90e3, 'file.part': 600e3, 'file.get': 600e3, 'mail.attach': 600e3, 'me.export': 120e3, 'money.import': 60e3, 'chat.file.put': 600e3, 'chat.file.get': 600e3, 'chat.file.once': 600e3, 'fitness.add': 600e3, 'routes.find': 90e3, 'import.file': 120e3 };
+const slow: Partial<Record<RouteName, number>> = { 'routes.plan': 90e3, 'file.part': 600e3, 'file.get': 600e3, 'mail.attach': 600e3, 'me.export': 120e3, 'money.import': 60e3, 'chat.file.put': 600e3, 'chat.file.get': 600e3, 'chat.file.once': 600e3, 'fitness.add': 600e3, 'routes.find': 90e3, 'import.file': 120e3, 'first.look': 60e3, 'first.bring': 60e3, 'first.join': 120e3, 'people.move': 60e3 };
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export function caller(d: CallDeps): Call {
   return async function call<N extends RouteName>(name: N, ...[ask]: Args<N>): Promise<Answer<N>> {

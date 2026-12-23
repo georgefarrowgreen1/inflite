@@ -1,0 +1,4 @@
+// The addresses this answers at, and which of them people should be at.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { movedTo, oursOf } from '../src/old.ts';
+test('it answers at its own address and any beside it', () => { assert.deepEqual(oursOf({ ORIGIN: 'https://2.inflite.ai', ALSO: 'https://inflite.ai, https://a.example,' }), ['https://2.inflite.ai', 'https://inflite.ai', 'https://a.example']); assert.deepEqual(oursOf({ ORIGIN: 'https://a.example', ALSO: '' }), ['https://a.example']); assert.deepEqual(oursOf({}), ['https://2.inflite.ai']); });
+test('nobody’s sent on until it’s said, in so many words', () => { for (const SEND_ON of [undefined, '', '0', 'true']) assert.equal(movedTo({ ORIGIN: 'https://inflite.ai', SEND_ON }), null); assert.equal(movedTo({ ORIGIN: 'https://inflite.ai', SEND_ON: '1' }), 'https://inflite.ai'); });

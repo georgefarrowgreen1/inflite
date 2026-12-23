@@ -16,7 +16,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync }
 import { build as buildStatus } from '../../tools/build-status.mjs'; import { run } from '../../tools/build.mjs'; import { invitation } from '../../tools/invite.mjs'; import { jsonc } from '../../tools/source.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
-export const services = ['web', 'identity', 'core', 'mail', 'chat', 'live', 'routes'] as const;
+export const services = ['web', 'identity', 'core', 'mail', 'chat', 'live', 'routes', 'doors'] as const;
 /** The status page is one of them only when it's asked for: none of the rest needs it, nor it them. */
 export type ServiceName = typeof services[number] | 'status';
 /** What's wanted of a wrangler.jsonc. */
@@ -108,7 +108,7 @@ async function started(o: Options): Promise<Stack> {
   const app = o.app ? resolve(o.app) : join(kept, 'app'); if (!o.app || own) try { if (!o.app) await run({ out: app, quick: true, entry: o.entry, say: () => {} }); if (own) await buildStatus(join(kept, 'status')); } catch (e) { tidy(); throw e; }
   // (made up here and never anywhere else; the same each time, so that what's kept can still be opened)
   const secrets = { KEEP_KEY: 'a-local-key-that-locks-nothing-but-local-things', GEN2_KEY: gen1?.keys.gen2 ?? 'nothing-is-asked-with-this-one-here', HUB_KEY: gen1?.keys.hub ?? 'nor-with-this-one' };
-  const vars: Record<ServiceName, Record<string, string>> = { web: { ORIGIN: url, STRICT: '1', ...(own && { STATUS_ORIGIN: status }) }, identity: { RP_ID: 'localhost', ORIGINS: url }, core: {}, mail: { HOLD: '1', /* (closed on the web until 2.3) */ CHOOSE_ADDRESS: '1' }, chat: {}, live: { ORIGIN: url }, routes: {}, status: { WATCHES: url, OWN: status, ORIGINS: status, RP_ID: 'localhost', OWNER_EMAIL: 'maya@okafor.example' } };
+  const vars: Record<ServiceName, Record<string, string>> = { web: { ORIGIN: url, STRICT: '1', ...(own && { STATUS_ORIGIN: status }) }, identity: { RP_ID: 'localhost', ORIGINS: url }, core: {}, mail: { HOLD: '1', /* (closed on the web until 2.3) */ CHOOSE_ADDRESS: '1' }, chat: {}, live: { ORIGIN: url }, routes: {}, doors: {}, status: { WATCHES: url, OWN: status, ORIGINS: status, RP_ID: 'localhost', OWNER_EMAIL: 'maya@okafor.example' } };
   const nowhere = (r: Asked) => typeof o.outside === 'function' ? o.outside(new URL(r.url), r) : new Said('There’s no internet here.', { status: 503 });
   // (the status page asks InFlite as anyone would, at its address. While that's away, it's Cloudflare that answers)
   let away = false; const asAnyone = async (r: Asked): Promise<Said> => {

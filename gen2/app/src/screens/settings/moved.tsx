@@ -3,8 +3,11 @@
 import type { ComponentType } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import type { BodyOf, MoveId } from '@inflite/contract';
-import { Banner, Button, Checklist, Empty, Fold, Label, Line, Row, Rows, Sheet, Stack, Text, Thing, say } from '@inflite/ui';
+import { Banner, Button, Checklist, Empty, Fold, Label, Line, Row, Rows, Sheet, Stack, Text, Thing, Waiting, say } from '@inflite/ui';
 import { call, confirmThen, me, online, refresh, useRoute } from '../../data.ts';
+import OnThisDevice, { useHere } from '../../left/here.tsx';
+import { early, found } from '../../left/names.ts';
+import { how } from '../../left/state.ts';
 import { Connect } from '../../parts/connect.tsx';
 import { Trouble, useDoing, type Doing } from '../../parts/doing.tsx';
 import { connected, kindOf } from '../../parts/getting-in.ts';
@@ -12,6 +15,7 @@ import { actOf, apartOf, asksOf, calendarsOf, firstOf, inOrder, leadOf, mainOf, 
 import { leavesSaid } from '../../parts/moved-money.ts';
 import { useNow } from '../../parts/now.ts';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
+import { count } from '../../parts/words.ts';
 import type { Section, Told } from '../settings.tsx';
 import { MailMove } from './mail-move.tsx';
 import { PutAside } from './moved-aside.tsx';
@@ -22,9 +26,19 @@ const OWN: Partial<Record<MoveId, ComponentType<{ of: Move; main: boolean }> | n
 const look = () => refresh((n) => n === 'moves.list' || n === 'connections.list');
 
 /** For its row in Settings. How it stands: 'Ready to move'. Null until it's known that there's something to move, as most people never have a row. */
-export const useMoved = (on: boolean): Told => { const { data } = useRoute('moves.list', on ? {} : null, { fresh: 60e3 }), { now, zone } = useNow(), unsent = useNotSent(); return unsent ? 'Some messages weren’t sent' : data ? movedSaid(data.moves, now, zone) : null; };
+export const useMoved = (on: boolean): Told => {
+  const here = useHere(), h = how.value, { data } = useRoute('moves.list', on ? {} : null, { fresh: 60e3 }), { now, zone } = useNow(), unsent = useNotSent(); if (!on) return null; const said = unsent ? 'Some messages weren’t sent' : data ? movedSaid(data.moves, now, zone) : null; if (!here || !h) return said;
+  // (what this device still has comes first, as it's nowhere else)
+  return h.waiting ? `${count(h.waiting, 'thing')} still to send from this device` : h.open || h.unread ? `${count(h.open || h.unread, 'thing')} on this device couldn’t be ${h.open ? 'saved' : 'read'}` : said ?? (h.found ? 'Everything on this device has come across' : 'Another person’s things are on this device');
+};
 
-export const Moved: Section | null = () => <Stack gap={7}><NotSent /><Ready of={useRoute('moves.list', {})} what="What’s moving" lines={4} empty={({ moves }) => !moves.length} none={<Empty title="Nothing to move" action={<Button href="/settings">All settings</Button>}>Everything you have is here. If you use the older InFlite, what you keep there shows here when it’s ready to move.</Empty>}>{({ moves }) => <All of={moves} />}</Ready></Stack>;
+/** What this device still had of it is above the rest. */
+export const Moved: Section | null = () => {
+  const here = useHere(), of = useRoute('moves.list', {}), unknown = !early() && (found.value === undefined || !!found.value && !how.value);
+  const none = here ? null : unknown ? online.value ? <Waiting label="Looking at what’s on this device" /> : <Empty title="You’re offline">What the older InFlite left on this device is shown once you’re back online.</Empty>
+    : <Empty title="Nothing to move" action={<Button href="/settings">All settings</Button>}>Everything you have is here. If you use the older InFlite, what you keep there shows here when it’s ready to move.</Empty>;
+  const moves = <Ready of={of} what="What’s moving" lines={4} empty={({ moves }) => !moves.length} none={none}>{({ moves }) => <All of={moves} />}</Ready>; return <Stack gap={7}>{here && <OnThisDevice />}<NotSent />{moves}</Stack>;
+};
 function All({ of: moves }: { of: Move[] }) {
   const order = useRef<MoveId[] | undefined>(undefined); order.current = inOrder(moves, order.current); const all = order.current.map((id) => moves.find((m) => m.id === id)!), main = mainOf(all), first = all.find((m) => m.state === 'offered' && !OWN[m.id])?.id;
   return <Stack gap={7}>{all.map((m) => { const { id } = m, Own = OWN[id]; return Own ? <Own key={id} of={m} main={main === id} /> : <section key={id} aria-label={titleOf(m)}><Block of={m} main={main === id} full={first === id} /></section>; })}

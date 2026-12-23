@@ -9,7 +9,7 @@ import type { Item } from '@inflite/contract';
 import { CallFailed, failed, newId } from '@inflite/client';
 import { keyFor, type FilesDb, type Put } from './files-db.ts';
 
-export interface To { space?: string; folder?: string; /** a file it takes the place of */ replaces?: string }
+export interface To { space?: string; folder?: string; /** a file it takes the place of */ replaces?: string; /** the first generation's id for it: one sent twice is one file */ from?: string }
 /** How far a file has got, enough to carry on from. */
 export interface Far { key: string; up?: { upload: string; part: number; parts: number }; etags?: (string | null)[] }
 export interface Going extends Far { by: string; id: string; name: string; mime: string; size: number; to: To; at: number }

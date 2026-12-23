@@ -20,7 +20,7 @@ const screens: Record<ScreenName, () => Promise<{ default: Screen | null }>> = {
   welcome: () => import('./screens/welcome.tsx'), day: () => import('./screens/day.tsx'), week: () => import('./screens/week.tsx'), month: () => import('./screens/month.tsx'), item: () => import('./screens/item.tsx'), people: () => import('./screens/people.tsx'), person: () => import('./screens/person.tsx'), chat: () => import('./screens/chat.tsx'),
   'chat-gen1': () => import('./screens/chat-gen1.tsx'), 'ask-link': () => import('./screens/ask-link.tsx'),
   library: () => import('./screens/library.tsx'), bin: () => import('./screens/library/bin.tsx'), note: () => import('./screens/note.tsx'), trip: () => import('./screens/trip.tsx'), space: () => import('./screens/space.tsx'), ask: () => import('./screens/ask.tsx'), weather: () => import('./screens/weather.tsx'), fitness: () => import('./screens/fitness.tsx'), record: () => import('./screens/record.tsx'), astra: () => import('./screens/astra.tsx'), money: () => import('./screens/money.tsx'), mail: () => import('./screens/mail.tsx'),
-  settings: () => import('./screens/settings.tsx'), connections: () => import('./screens/connections.tsx'), access: () => import('./screens/access.tsx'), allow: () => import('./screens/allow.tsx'), about: () => import('./screens/about.tsx'), leaving: () => import('./screens/leaving.tsx'), 'not-found': () => import('./screens/not-found.tsx'),
+  settings: () => import('./screens/settings.tsx'), connections: () => import('./screens/connections.tsx'), access: () => import('./screens/access.tsx'), allow: () => import('./screens/allow.tsx'), about: () => import('./screens/about.tsx'), contact: () => import('./screens/contact.tsx'), stayed: () => import('./screens/stayed.tsx'), leaving: () => import('./screens/leaving.tsx'), 'not-found': () => import('./screens/not-found.tsx'),
 };
 follow({ who: computed(() => me.value?.account ?? null), ask: async () => (await call('chat.start')).home, heard: onLive, kept, pause: (ms) => new Promise((ok) => setTimeout(ok, ms)), now: Date.now });
 /** A chat is drawn by the older InFlite's screen until chats live here, and changes over where it is, once that has nothing in hand (`stays`). Null while it's being found out. */
@@ -30,10 +30,12 @@ async function fetchScreen(name: ScreenName) {
   if (here.has(name)) return;
   try { here.set(name, (await load.quietly(screens[name])).default); if (missing.peek().has(name)) missing.value = new Set([...missing.peek()].filter((x) => x !== name)); arrived.value++; } catch { missing.value = new Set([...missing.peek(), name]); }
 }
+/** When there's nothing better to do. */
+export const idle = (go: () => void) => { if ('requestIdleCallback' in globalThis) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500); };
 // (a chat's comes after those, whenever it's known which it is, and the other if that changes)
 const quiet = signal(false); effect(() => { const by = quiet.value ? drawnBy('chat', false) : null; if (by) void fetchScreen(by); });
 /** The four places and an item, once the first screen is up, so that opening them is instant. Then what this device was told goes on being told to it. */
-export function getReady() { const go = () => { void (async () => { for (const n of ['day', 'people', 'library', 'ask', 'item', 'person', 'note'] as ScreenName[]) { await load.able(); await fetchScreen(n); if (missing.peek().has(n)) break; } quiet.value = true; await (await load.later(() => import('./notices.ts'))).stayOn(); })().catch(() => {}); }; if ('requestIdleCallback' in globalThis) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500); }
+export const getReady = () => idle(() => { void (async () => { for (const n of ['day', 'people', 'library', 'ask', 'item', 'person', 'note'] as ScreenName[]) { await load.able(); await fetchScreen(n); if (missing.peek().has(n)) break; } quiet.value = true; await (await load.later(() => import('./notices.ts'))).stayOn(); })().catch(() => {}); });
 
 /** What's there in place of a screen, under its name. An open item's column has none of its own. */
 const Instead = ({ title, children }: { title?: string; children?: ComponentChildren }) => title ? <Stack><Title title={title} />{children}</Stack> : <>{children}</>;
@@ -62,6 +64,10 @@ function Show({ of, pane = false }: { of: Shown; pane?: boolean }) {
 }
 
 /* ---- what's worth saying anywhere ---- */
+/** Something few people ever need, from a file of its own: what's inside it until that's here, or when there's no such thing yet, or it breaks. */
+function Later<P extends object>({ from, give, children }: { from: () => Promise<{ default: ComponentType<P> | null }>; give: P; children?: ComponentChildren }) {
+  const [Of, got] = useState<ComponentType<P> | null>(null), or = <>{children}</>; useEffect(() => { void from().then((m) => got(() => m.default), () => {}); }, []); return Of ? <Safe of="" or={or}><Of {...give}>{children}</Of></Safe> : or;
+}
 const many = (n: number) => n === 1 ? '1 change' : `${n} changes`;
 function Notices() {
   const [open, set] = useState(false), [slow, setSlow] = useState(false), n = waiting.value, all = problems.value;
@@ -69,7 +75,7 @@ function Notices() {
   useEffect(() => { setSlow(false); if (!n || !online.value) return; const t = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(t); }, [n > 0, online.value]);
   // (InFlite can't put two versions of a sealed note together, because it can't read either: this device can)
   useEffect(() => { const sealed = all.filter((p) => p.kind === 'both-edited' && p.clashes.some((c) => c.field === 'sealed')); if (sealed.length) void load.later(() => import('./parts/sealed.ts')).then(async (s) => { for (const p of sealed) await s.settleSealed(p); }, () => {}); }, [all]);
-  return <>{!online.value ? <Banner>{n ? `You’re offline. ${many(n)} will be sent when you’re back.` : 'You’re offline. This is what InFlite knew last.'}</Banner> : slow && n > 0 && <Banner>{`${many(n)} still to send. InFlite keeps trying.`}</Banner>}
+  return <>{!online.value ? <Later from={() => load.quietly(() => import('./parts/known.tsx'))} give={{ unsent: n }}><Banner>{n ? `You’re offline. ${many(n)} will be sent when you’re back.` : 'You’re offline. This is what InFlite knew last.'}</Banner></Later> : slow && n > 0 && <Banner>{`${many(n)} still to send. InFlite keeps trying.`}</Banner>}
     {all.length > 0 && <Banner action={<Button onClick={() => { void loadSettle().then(set); }}>{all.length === 1 ? 'Look' : 'Look at them'}</Button>}>{all.length === 1 ? all[0]!.message : `${many(all.length)} need you to decide.`}</Banner>}
     {open && Settle && <Settle onClose={() => set(false)} />}</>;
 }
@@ -107,15 +113,17 @@ function sideOf(w: Where): Shown | null | undefined {
 }
 
 const APPS: Record<string, string> = { weather: 'Weather', fitness: 'Fitness', money: 'Money', mail: 'Mail', astra: 'Astra' };
-/** An account that's on its way out has one page, in place of everything but the pages about InFlite, and the way to put back an email address. */
-const LEAVING: Shown = { screen: 'leaving', params: {}, query: {}, title: 'Your account' }, anyones = (w: Where) => w.list.screen === 'about' || w.list.params.step === 'undo';
+/** An account that's on its way out has one page, in place of everything but the pages about InFlite, and what a letter gives anyone to put right: an email address, or someone getting in. */
+const LEAVING: Shown = { screen: 'leaving', params: {}, query: {}, title: 'Your account' }, anyones = (w: Where) => /^(about|contact)$/.test(w.list.screen) || /^(undo|stop)$/.test(w.list.params.step ?? '');
+/** At the address InFlite 2 had before it had inflite.ai's, or staging's, it goes there when it's time. Anywhere else is where the first generation was. */
+export const early = /^2(-next)?\./.test(location.hostname);
 /** What's on this device beside its own store of things, each only fetched when there's some of it. */
 async function lookRound(account: string) {
   // (neither waits for the other: a browser that won't say what's in its caches still sends a ride)
   if ('caches' in globalThis) void caches.has('inflite-maps').then(async (some) => { if (some) await (await load.later(() => import('./parts/map/kept.ts'))).mapsFor(account); }).catch(() => {});
   if (!indexedDB.databases || (await indexedDB.databases()).some((d) => d.name === 'inflite2-ride')) await load.later(() => import('./parts/rides.ts'));
 }
-export const Shell = () => <><Page /><AskOlder /></>;
+export const Shell = () => <><Page /><AskOlder />{early && <Later from={() => load.quietly(() => import('./parts/moved-on.tsx'))} give={{}} />}</>;
 function Page() {
   const w = at.value, times = useRef({ shut: 0, open: false }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, mail = useMayMail(), screen = w.pane ?? w.list, narrow = useNarrow();
   const { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
@@ -147,12 +155,16 @@ function Page() {
 }
 
 /* ---- working with no connection, and new versions ---- */
+const reload = () => void written().then(() => location.reload());
+/** This address has been given back to the first generation, and the next page is the other one: as soon as nothing's being written, chosen or ridden. What's
+ *  still to be sent doesn't hold it up. Nothing answers for InFlite 2 here now, so it stays on this device, for when the address is InFlite 2's again. */
+const giveBack = () => { if (at.peek().whole || document.querySelector('dialog[open], :is(input, textarea, [contenteditable]):focus')) setTimeout(giveBack, 2000); else reload(); };
 /** Keeps the app itself on this device. A new version is offered, and taken by itself after a while away. */
 export async function offline(): Promise<void> {
-  if (!('serviceWorker' in navigator)) return; const sw = navigator.serviceWorker; let mine = false, hid = 0;
+  if (!('serviceWorker' in navigator)) return; const sw = navigator.serviceWorker, had = !!sw.controller; let mine = false, given = false, hid = 0;
   // (a notification that's tapped is newer than what this page was last told, however lately that was)
-  sw.addEventListener('message', (e: MessageEvent<{ t?: string; url?: string }>) => { if (e.data?.t === 'go' && e.data.url) { void refresh(() => true); go(e.data.url); } });
-  sw.addEventListener('controllerchange', () => { if (mine) void written().then(() => location.reload()); });
+  sw.addEventListener('message', (e: MessageEvent<{ t?: string; url?: string }>) => { if (e.data?.t === 'go' && e.data.url) { void refresh(() => true); go(e.data.url); } if (e.data?.t === 'elsewhere' && !given) { given = true; giveBack(); } });
+  sw.addEventListener('controllerchange', () => { if (had && mine) reload(); });
   try {
     const r = await sw.register('/sw.js', { updateViaCache: 'none' }), take = () => { if (!r.waiting) return; if (holding.peek()) { say(`${holding.peek()} InFlite updates once that’s done.`); return; } mine = true; r.waiting.postMessage({ t: 'now' }); };
     const offer = () => { if (r.waiting && sw.controller && !holding.peek()) say('There’s a new version of InFlite.', take, 'Update'); };

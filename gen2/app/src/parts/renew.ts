@@ -7,11 +7,12 @@ export interface Key { ak: Uint8Array; epoch: number; sealed: Sealed[] }
 export async function openWithKey(k: Key, sealed: string, id: string): Promise<Note> {
   const e = noteEpoch(sealed), ak = e === k.epoch ? k.ak : (await openWas(k.ak, k.sealed)).ak(e); if (!ak) throw new LockError(e > k.epoch ? 'unsupported' : 'wrong_key'); return openNote(ak, sealed, id);
 }
-/** The next key, and what's sent to put it in this one's place. Nothing here is written down or changes anything. */
-export async function renewal(k: Key, passkey: { id: string; prf: Uint8Array } | null, code: string, others: boolean): Promise<{ next: Key; body: Renewal & { proof: string } }> {
-  const [{ sign }, n] = await Promise.all([openKeys(k.ak, k.sealed), renewKeys(k.ak, k.epoch, k.sealed)]);
+/** The next key, and what's sent to put it in this one's place. Nothing here is written down or changes anything. `over`: the number of the
+ *  present key, when this is an earlier one that takes its place back. */
+export async function renewal(k: Key, passkey: { id: string; prf: Uint8Array } | null, code: string, others: boolean, over?: number): Promise<{ next: Key; body: Renewal & { proof: string; over?: true } }> {
+  const [{ sign }, n] = await Promise.all([openKeys(k.ak, k.sealed), renewKeys(k.ak, k.epoch, k.sealed, (over ?? k.epoch) + 1)]);
   const all: Renewal = { from: k.epoch, others, keys: n.keys, chat: n.chat, sealed: n.sealed, wraps: await Promise.all([...(passkey ? [wrapPasskey(n.ak, n.epoch, passkey.id, passkey.prf)] : []), wrapRecovery(n.ak, n.epoch, code)]) };
-  return { next: { ak: n.ak, epoch: n.epoch, sealed: n.sealed }, body: { ...all, proof: await proveOpened(sign, await renewalText(all)) } };
+  return { next: { ak: n.ak, epoch: n.epoch, sealed: n.sealed }, body: { ...all, ...(over ? { over: true as const } : {}), proof: await proveOpened(sign, await renewalText(all)) } };
 }
 
 export interface SealedNote { id: string; version: number; sealed: string }

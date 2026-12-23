@@ -6,6 +6,7 @@ import { astraHandlers } from './astra.ts';
 import { bringViews } from './bring.ts';
 import { connectorOf, list, offered, readLog, rowOf, view } from './connections.ts';
 import * as hooks from './hooks.ts';
+import { leftViews } from './left.ts';
 // (moving.ts and what moves lean on each other, and it has to be the first of them)
 import { quietThere } from './hush.ts';
 import { moveViews } from './moving.ts';
@@ -14,6 +15,7 @@ import { morningViews } from './moves/morning.ts';
 import { NO_MAIL, mayMail } from './may-mail.ts';
 import { noticeViews, openNote } from './notices.ts';
 import { comeBack } from './oauth.ts';
+import { olderViews } from './older-left.ts';
 import { remember, vapid, type Sub } from './push.ts';
 import { runningViews } from './running.ts';
 import { TooBig } from './safe.ts';
@@ -35,7 +37,7 @@ async function sent(c: Context<'connections.send', Env>): Promise<unknown> {
 }
 
 export const handlers = (d: Deps): Handlers<'live', Env> => ({
-  ...withChats(d, moveViews(d)), ...morningViews(), ...noticeViews(d), ...runningViews(d), ...bringViews(d), ...astraHandlers(d),
+  ...withChats(d, moveViews(d)), ...morningViews(), ...noticeViews(d), ...runningViews(d), ...bringViews(d), ...leftViews(d), ...olderViews(d), ...astraHandlers(d),
   'live': async (c) => {
     if (c.headers.upgrade?.toLowerCase() !== 'websocket') throw new Refused('bad_request', 'This is a live stream: open it as a WebSocket.');
     const { account, access } = c.actor, r = await c.env.ACCOUNT.get(c.env.ACCOUNT.idFromName(account)).fetch(new Request('https://account/', { headers: { upgrade: 'websocket', 'x-account': account, 'x-access': access } }));

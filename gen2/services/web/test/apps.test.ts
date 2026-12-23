@@ -1,22 +1,22 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto';
 import { routes, type Actor, type Call, type RouteSpec, type Scope } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
-import { OWN, codeOf, stage, type Stage } from './fake.ts';
+import { OWN, codeOf, stage, type Stage } from './fake.ts'; import { ranOut } from '../src/apps.ts'; import { world } from '../src/router.ts';
 const BACK = 'https://assistant.example/back', verifier = 'v'.repeat(50), challenge = createHash('sha256').update(verifier).digest('base64url');
-const json = (o: unknown, h: Record<string, string> = {}) => ({ method: 'POST', headers: { origin: OWN, 'content-type': 'application/json', ...h }, body: JSON.stringify(o) });
+const NEW = 'https://inflite.ai', json = (o: unknown, h: Record<string, string> = {}, origin = OWN) => ({ method: 'POST', headers: { origin, 'content-type': 'application/json', ...h }, body: JSON.stringify(o) });
 /** An app, from registering itself to holding a token, with identity remembering what was allowed. */
-function app(actor: Partial<Actor> = {}) {
-  const s = stage({ actor: { account: 'acc_maya', name: 'Maya', ...actor } }), allowed = new Map<string, { access: string; grant: string }>(); let n = 0;
-  s.answers['app.grant'] = (c: Call) => { const b = c.body as unknown as { grant: string; scopes: Scope[] }, access = `app_${++n}`; allowed.set(access, { access, grant: b.grant }); s.people[b.grant] = testActor({ account: c.actor!.account, name: 'Maya', via: 'app', access, scopes: b.scopes, fresh: false }); return { access }; };
+function app(actor: Partial<Actor> = {}, on = OWN, s = stage({ actor: { account: 'acc_maya', name: 'Maya', ...actor }, env: { ALSO: NEW } })) {
+  const go = (p: string, i?: RequestInit) => s.go(new Request(on + p, i)), allowed = new Map<string, { access: string; grant: string }>(); let n = 0;
+  s.answers['app.grant'] = (c: Call) => { const b = c.body as unknown as { grant: string; scopes: Scope[] }, access = `${on === OWN ? 'app' : 'new'}_${++n}`; allowed.set(access, { access, grant: b.grant }); s.people[b.grant] = testActor({ account: c.actor!.account, name: 'Maya', via: 'app', access, scopes: b.scopes, fresh: false }); return { access }; };
   s.answers['access.end'] = (c: Call) => { const x = allowed.get((c.params as unknown as { id: string }).id); if (x) { delete s.people[x.grant]; allowed.delete(x.access); } return { ok: true }; };
-  const register = async (o: Record<string, unknown> = {}) => (await (await s.go('/oauth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'Assistant', redirect_uris: [BACK], token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], ...o }) })).json() as { client_id: string }).client_id;
-  const request = (client: string, o: Record<string, string> = {}) => new URLSearchParams({ response_type: 'code', client_id: client, redirect_uri: BACK, scope: 'day:read items:read', state: 'st', code_challenge: challenge, code_challenge_method: 'S256', resource: `${OWN}/mcp`, ...o }).toString();
-  const allow = async (q: string, scopes: string[], yes = true) => s.go('/v2/apps/allow', json({ request: q, yes, scopes }, s.as('good')));
-  const token = (o: Record<string, string>) => s.go('/oauth/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o) });
+  const register = async (o: Record<string, unknown> = {}) => (await (await go('/oauth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'Assistant', redirect_uris: [BACK], token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], ...o }) })).json() as { client_id: string }).client_id;
+  const request = (client: string, o: Record<string, string> = {}) => new URLSearchParams({ response_type: 'code', client_id: client, redirect_uri: BACK, scope: 'day:read items:read', state: 'st', code_challenge: challenge, code_challenge_method: 'S256', resource: `${on}/mcp`, ...o }).toString();
+  const allow = async (q: string, scopes: string[], yes = true) => go('/v2/apps/allow', json({ request: q, yes, scopes }, s.as('good'), on));
+  const token = (o: Record<string, string>) => go('/oauth/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o) });
   const swap = (client: string, code: string, o: Record<string, string> = {}) => token({ grant_type: 'authorization_code', client_id: client, redirect_uri: BACK, code, code_verifier: verifier, ...o });
   const whole = async (o: Record<string, string> = {}, scopes = ['day:read', 'items:read']) => { const client = await register(), url = new URL((await (await allow(request(client, o), scopes)).json() as { url: string }).url), r = await swap(client, url.searchParams.get('code')!, o.resource ? { resource: o.resource } : {}); assert.equal(r.status, 200, await r.clone().text()); return { client, ...await r.json() as { access_token: string; refresh_token: string; scope: string } }; };
   return { s, allowed, register, request, allow, token, swap, whole };
 }
-const rpc = (s: Stage, token: string | null, m: unknown, h: Record<string, string> = {}) => s.go('/mcp', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...(token ? { authorization: `Bearer ${token}` } : {}), ...h }, body: typeof m === 'string' ? m : JSON.stringify(m) });
+const rpc = (s: Stage, token: string | null, m: unknown, h: Record<string, string> = {}, at = `${OWN}/mcp`) => s.go(new Request(at, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...(token ? { authorization: `Bearer ${token}` } : {}), ...h }, body: typeof m === 'string' ? m : JSON.stringify(m) }));
 const call = (method: string, params?: unknown, id = 1) => ({ jsonrpc: '2.0', id, method, params });
 
 test('an assistant finds its own way in: 401, the resource, the server, registering, asking, a token', async () => {
@@ -67,6 +67,93 @@ test('"this wasn’t me" ends every app', async () => {
 });
 test('without the store, outside apps are said to be not ready, and nothing else stops', async () => {
   const s = stage({ env: { OAUTH_KV: undefined } }); assert.equal((await s.go('/oauth/token', { method: 'POST', body: '' })).status, 503); assert.equal((await s.go('/v2/spaces', { headers: s.as('good') })).status, 200); assert.equal((await rpc(s, 'a:b:c12345', call('ping'))).status, 401);
+});
+
+/* ---- two addresses ---- */
+test('a token for the old address works there and not at the new one', async () => {
+  const old = app(), { s } = old, t = await old.whole(), now = app({}, NEW, s), there = `${NEW}/mcp`, renew = { grant_type: 'refresh_token', client_id: t.client, refresh_token: t.refresh_token };
+  assert.equal((await rpc(s, t.access_token, call('ping'))).status, 200);
+  const no = await rpc(s, t.access_token, call('ping'), {}, there); assert.equal(no.status, 401); assert.match(no.headers.get('www-authenticate')!, /resource_metadata="https:\/\/inflite\.ai\/\.well-known\/oauth-protected-resource\/mcp"/, 'and it’s told where to ask, there');
+  assert.equal((await now.token(renew)).status, 400, 'nor does it renew there'); const next = await old.token(renew); assert.equal(next.status, 200, await next.clone().text()); assert.equal((await rpc(s, (await next.json() as { access_token: string }).access_token, call('ping'))).status, 200, 'and having been tried there spoils nothing');
+  const q = old.request(t.client), code = new URL((await (await old.allow(q, ['day:read'])).json() as { url: string }).url).searchParams.get('code')!; assert.equal((await now.swap(t.client, code)).status, 400, 'nor a code');
+  // (let in at the new one too, as itself: neither takes the other's place)
+  const u = await now.whole(); assert.equal((await rpc(s, u.access_token, call('ping'), {}, there)).status, 200); assert.equal((await rpc(s, u.access_token, call('ping'))).status, 401);
+});
+test('what an app asks for at one address is refused at the other, so nobody’s sent on from letting it in', async () => {
+  const old = app(), now = app({}, NEW, old.s), q = old.request(await old.register()), looks = (on: string) => old.s.go(new Request(`${on}/v2/apps/ask?${new URLSearchParams({ request: q })}`, { headers: old.s.as('good') }));
+  assert.equal((await looks(OWN)).status, 200); assert.equal((await looks(NEW)).status, 422); assert.equal(await codeOf(await now.allow(q, ['day:read'])), 'cannot'); assert.equal((await old.allow(q, ['day:read'])).status, 200);
+});
+test('one app may be in at both, and neither takes the other’s place', async () => {
+  const old = app(), { s } = old, t = await old.whole(), now = app({}, NEW, s), code = new URL((await (await now.allow(now.request(t.client), ['day:read'])).json() as { url: string }).url).searchParams.get('code')!, u = await now.swap(t.client, code); assert.equal(u.status, 200, await u.clone().text()); await s.settle();
+  assert.equal((await rpc(s, (await u.json() as { access_token: string }).access_token, call('ping'), {}, `${NEW}/mcp`)).status, 200); assert.equal((await rpc(s, t.access_token, call('ping'))).status, 200); assert.deepEqual([old.allowed.size, now.allowed.size], [1, 1]);
+});
+test('each address is a server of its own, and says which one an app was let in at', async () => {
+  const { s } = app(), get = async (at: string, p: string) => await (await s.go(new Request(at + p))).json() as Record<string, unknown>;
+  for (const at of [OWN, NEW]) {
+    const server = await get(at, '/.well-known/oauth-authorization-server'); assert.deepEqual([server.issuer, server.token_endpoint, server.authorization_endpoint], [at, `${at}/oauth/token`, `${at}/apps/allow`]);
+    const about = await get(at, '/.well-known/oauth-protected-resource/mcp'); assert.deepEqual([about.resource, about.authorization_servers], [`${at}/mcp`, [at]]);
+    s.asked.length = 0; await app({}, at, s).whole(); assert.equal((s.asked.find((a) => a.name === 'app.grant')!.call.body as unknown as { site: string }).site, at);
+  }
+});
+test('an address not listed gets ours, not its own issuer', async () => {
+  const s = stage({ env: { ALSO: NEW } }), at = 'https://web.workers.example', server = await (await s.go(new Request(`${at}/.well-known/oauth-authorization-server`))).json() as { issuer: string }; assert.equal(server.issuer, OWN);
+  assert.match((await rpc(s, null, call('ping'), {}, `${at}/mcp`)).headers.get('www-authenticate')!, /resource_metadata="https:\/\/2\.inflite\.ai\//); assert.equal((await rpc(s, null, call('ping'), { origin: at }, `${at}/mcp`)).status, 403);
+  // (what's sent there is put to ours whole)
+  const { register, token } = app({}, at, s), client = await register(); assert.ok(client); const r = await token({ grant_type: 'refresh_token', client_id: client, refresh_token: 'a:b:c' }); assert.deepEqual([r.status, (await r.json() as { error: string }).error], [400, 'invalid_grant']);
+});
+test('/mcp and /oauth/token answer at both, and never redirect', async () => {
+  const { s, whole } = app(), t = await whole(), form = { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&client_id=x&refresh_token=y' };
+  assert.equal((await rpc(s, t.access_token, call('ping'), {}, `${OWN}/mcp/`)).status, 200, 'with a stroke after it, it’s the same');
+  for (const SEND_ON of ['', '1']) for (const at of [OWN, NEW]) {
+    s.env.SEND_ON = SEND_ON; const said = async (p: string, init?: RequestInit) => { const r = await s.go(new Request(at + p, init)); assert.ok(!(r.status >= 300 && r.status < 400) && !r.headers.has('location'), `${at}${p}: ${r.status}`); return r.status; };
+    assert.equal(await said('/mcp', { method: 'POST', body: '{}' }), 401); assert.equal(await said('/mcp/', { method: 'POST', body: '{}' }), 401); assert.ok([400, 401].includes(await said('/oauth/token', form)));
+    for (const p of ['/oauth/token/', '/oauth/register/', '/oauth/nothing']) for (const how of [form, undefined]) assert.equal(await said(p, how), 404, p); assert.equal(await said('/v2/spaces', { headers: s.as('good') }), 200); assert.equal(await said('/v2/spaces/'), 404);
+    for (const p of ['/.well-known/oauth-authorization-server', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/mcp', '/.well-known/oauth-protected-resource/v2']) assert.equal(await said(p), 200, p); for (const p of ['/.well-known/oauth-authorization-server/', '/.well-known/oauth-protected-resource/mcp/']) await said(p);
+  }
+});
+
+/* ---- what they're used for ---- */
+const uses = (s: Stage) => s.asked.filter((a) => a.name === 'access.used').map((a) => a.call);
+test('what’s used is counted by route and holds no words', async () => {
+  const { s, whole } = app(), t = await whole(), api = await whole({ resource: `${OWN}/v2` }), h = { headers: { authorization: `Bearer ${api.access_token}` } }; s.people['if2_tok12345'] = testActor({ account: 'acc_tom', via: 'token', access: 'tok_1', scopes: ['items:read'], fresh: false }); await s.settle(); s.asked.length = 0;
+  await rpc(s, t.access_token, call('tools/call', { name: 'search', arguments: { q: 'Private words' } })); await s.go('/v2/day?from=2026-12-21', h); await s.go('/v2/room', { headers: { authorization: 'Bearer if2_tok12345' } }); await s.settle();
+  assert.deepEqual(uses(s).map((c) => [c.actor!.account, c.actor!.via, c.body]), [['acc_maya', 'system', { access: 'app_1', route: 'search' }], ['acc_maya', 'system', { access: 'app_2', route: 'day.get' }], ['acc_tom', 'system', { access: 'tok_1', route: 'files.room' }]]); assert.doesNotMatch(JSON.stringify(uses(s)), /Private|2026/);
+  // (bytes too, once they're on their way)
+  const file = { headers: { authorization: 'Bearer if2_tok12345' } }; s.asked.length = 0; s.answers['file.get'] = () => ({ ok: false, error: { code: 'not_found', message: 'No.' } }); await s.go('/v2/files/itm_1', file); await s.settle(); assert.deepEqual(uses(s), []);
+  s.answers['file.get'] = () => new Response('hello'); assert.equal(await (await s.go('/v2/files/itm_1', file)).text(), 'hello'); await s.settle(); assert.deepEqual(uses(s).map((c) => c.body), [{ access: 'tok_1', route: 'file.get' }]);
+});
+test('only what was answered is counted, only for an app or a token, and nothing waits for it', async () => {
+  const { s, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), as = { headers: { authorization: `Bearer ${t.access_token}` } }; await s.settle(); s.asked.length = 0;
+  await s.go('/v2/money', as); await s.go('/v2/day?from=soon', as); await s.go('/v2/day?from=2026-12-21', { headers: s.as('good') }); await s.go('/v2/weather'); await s.settle(); assert.deepEqual(uses(s), []);
+  let done!: () => void; const held = new Promise<void>((y) => { done = y; }); s.answers['access.used'] = async () => { await held; throw new Error('down'); }; const old = console.error; console.error = () => {};
+  assert.equal((await s.go('/v2/day?from=2026-12-21', as)).status, 200, 'answered while it’s still being counted'); done(); await s.settle(); console.error = old;
+});
+/** Identity's list of everyone, and of what each let in: by when, for the ones in `made`, and two days ago for the rest. */
+function listed(s: Stage, whose: Record<string, () => string[]>, made: Record<string, string> = {}) {
+  const row = (id: string, kind = 'app') => ({ id, kind, name: 'Assistant', created: made[id] ?? new Date(Date.now() - 2 * 864e5).toISOString(), here: false });
+  s.answers['people.all'] = () => ({ people: Object.entries(whose).map(([account, apps]) => ({ account, name: 'Maya', role: 'member', email: null, state: 'here', made: '2026-01-01T00:00:00Z', used: null, devices: 1, apps: apps().length, back: { passkeys: 1, recovery: false, trusted: 0, email: false } })), invites: [], log: [] });
+  s.answers['access.list'] = (c: Call) => ({ access: [row('ses_1', 'device'), row('tok_1', 'token'), ...whose[c.actor!.account]!().map((id) => row(id))], recent: [], held: [] });
+}
+const heard = async (f: () => Promise<unknown>) => { const said: string[] = [], was = console.error; console.error = (x: string) => { said.push(x); }; try { await f(); } finally { console.error = was; } return said; };
+test('an app nobody’s used for ninety days leaves the list, and one that can’t yet is found again', async () => {
+  const { s, allowed, whole } = app(), store = s.env.OAUTH_KV!, tidy = () => ranOut(world(s.env, { waitUntil() {} }, OWN, s.oauth)), names = async () => (await store.list({ prefix: 'grant:' })).keys.map((k) => k.name), ended = () => s.asked.filter((a) => a.name === 'access.end').map((a) => (a.call.params as unknown as { id: string }).id);
+  listed(s, { acc_maya: () => [...allowed.keys()], acc_tom: () => [] }); await whole(); await whole(); await s.settle(); s.asked.length = 0;
+  assert.equal(await tidy(), 0); assert.deepEqual(s.asked.map((a) => [a.name, a.call.actor!.account, a.call.actor!.role]), [['people.all', 'acc_inflite', 'owner'], ['access.list', 'acc_maya', 'member']], 'nothing’s ended while the library has them, and nobody’s asked about who has none');
+  const [one] = await names(); await store.delete(one!); const end = s.answers['access.end']!; s.answers['access.end'] = () => ({ ok: false, error: { code: 'busy', message: 'No.' } }); const said = await heard(async () => assert.equal(await tidy(), 0)); assert.match(said.join(), /still listed/); assert.equal(allowed.size, 2);
+  s.answers['access.end'] = end; s.asked.length = 0; assert.equal(await tidy(), 1); assert.deepEqual([...allowed.keys()], ['app_2']); assert.deepEqual(ended(), ['app_1'], 'neither a device nor a token'); const e = s.asked.at(-1)!.call; assert.deepEqual([e.actor!.account, e.actor!.via], ['acc_maya', 'system']); assert.equal(await tidy(), 0);
+});
+test('one let in today is left, as the library may not list it yet', async () => {
+  const { s } = app(); listed(s, { acc_maya: () => ['app_new', 'app_old'] }, { app_new: new Date(Date.now() - 36e5).toISOString() }); await ranOut(world(s.env, { waitUntil() {} }, OWN, s.oauth)); assert.deepEqual(s.asked.filter((a) => a.name === 'access.end').map((a) => a.call.params), [{ id: 'app_old' }]);
+});
+test('a library that can’t say what it has ends nothing, and one person’s trouble isn’t another’s', async () => {
+  const { s } = app(), w = world(s.env, { waitUntil() {} }, OWN, s.oauth), store = s.env.OAUTH_KV!, list = store.list.bind(store), whose = () => s.asked.filter((a) => a.name === 'access.end').map((a) => a.call.actor!.account); listed(s, { acc_ada: () => ['app_a'], acc_maya: () => ['app_m'] });
+  store.list = async () => { throw new Error('down'); }; assert.equal((await heard(() => ranOut(w))).length, 2); assert.deepEqual(whose(), []);
+  store.list = (async (o: { prefix?: string }) => { if (o.prefix?.includes('acc_ada')) throw new Error('down'); return list(o); }) as typeof store.list; assert.equal((await heard(() => ranOut(w))).length, 1); assert.deepEqual(whose(), ['acc_maya']);
+});
+test('every night’s tidying does that too, and one that couldn’t is said and stops nothing', async () => {
+  const job = (await import('../src/index.ts')).default, { s, allowed, whole } = app(), night = () => heard(async () => { const waits: Promise<unknown>[] = []; await job.scheduled!({ cron: '23 3 * * *', scheduledTime: 0, noRetry() {} } as ScheduledController, s.env, { waitUntil(p: Promise<unknown>) { waits.push(p); }, passThroughOnException() {}, props: {} } as unknown as ExecutionContext); await Promise.allSettled(waits); });
+  listed(s, { acc_maya: () => [...allowed.keys()] }); s.answers['identity.gone'] = () => ({ accounts: [] }); await whole(); await s.settle(); assert.deepEqual(await night(), []); assert.equal(allowed.size, 1); const store = s.env.OAUTH_KV!; await store.delete((await store.list({ prefix: 'grant:' })).keys[0]!.name); assert.deepEqual(await night(), []); assert.equal(allowed.size, 0);
+  s.asked.length = 0; store.list = async () => { throw new Error('down'); }; const said = await night(); assert.equal(said.length, 1); assert.match(said[0]!, /weren’t tidied/); assert.ok(s.names().includes('identity.gone'));
 });
 
 /* ---- a conversation ---- */

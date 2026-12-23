@@ -90,7 +90,10 @@ export function regular(payments: Paid[], bills: Pick<Round, 'title' | 'data'>[]
     // (each amount's own put together first: someone's years of payments are thousands, and looking through them all for each is slow)
     const tried = new Set<number>(), same = new Map<number, Paid[]>(); if (!close) for (const x of its) { const at = same.get(x.amount); if (at) at.push(x); else same.set(x.amount, [x]); }
     for (const p of its.toReversed()) {
-      if (!left.has(p) || tried.has(p.amount)) continue; tried.add(p.amount); const those: Paid[] = []; for (const x of same.get(p.amount) ?? its) if (Math.abs(x.amount - p.amount) * 4 <= Math.abs(p.amount) && left.has(x) && those.at(-1)?.on !== x.on) those.push(x);
+      if (!left.has(p) || tried.has(p.amount)) continue; tried.add(p.amount); const from = same.get(p.amount) ?? its, near = (x: Paid) => Math.abs(x.amount - p.amount) * 4 <= Math.abs(p.amount) && left.has(x), ends: string[] = [];
+      // (what comes round has its last three days at some pace. Hardly any do, and it's quick to see, so that the rest are only gone through for those)
+      for (let i = from.length; i-- && ends.length < 3;) { const x = from[i]!; if (ends[0] !== x.on && near(x)) ends.unshift(x.on); } if (!paceOf(ends)) continue;
+      const those: Paid[] = []; for (const x of from) if (near(x) && those.at(-1)?.on !== x.on) those.push(x);
       const found = [those, those.filter((x) => x.on >= since)].map((set) => ({ set, at: paceOf(set.map((x) => x.on)) })).find(({ at }, i) => at && (at.pace.every === 'year') === !i); if (!found?.at) continue;
       // (a shop someone goes to each week isn't a bill, however near the same it comes to: only the same to the penny is, with hardly anything else paid there)
       const { pace, n } = found.at, run = found.set.slice(-n), last = run.at(-1)!; if ((pace.every === 'week' && pace.interval < 4 && (close || its.filter((x) => x.on >= run[0]!.on && x.on <= last.on).length > n * 1.25)) || daysFrom(last.on, today) > pace.days * 1.5) continue;

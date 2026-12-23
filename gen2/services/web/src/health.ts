@@ -1,8 +1,9 @@
-// One public question: is each part of InFlite working? States and a version, and nothing of anyone's. The status page asks it.
+// One public question: is each part of InFlite working? States and a version, where people should be, and nothing of anyone's. The status page asks it.
 import { routes, type AnswerOf } from '@inflite/contract';
 import { iso } from '@inflite/server';
 import { callOf, itself, serviceOf, within } from './calls.ts';
 import type { Env, Special, World } from './env.ts';
+import { movedTo } from './old.ts';
 import { RELEASE } from './openapi.ts';
 
 type Health = AnswerOf<'health'>; type Id = Health['parts'][number]['id'];
@@ -26,7 +27,7 @@ async function part(w: World, id: Exclude<Id, 'jobs'>, n: typeof PARTS[number][1
 async function look(w: World): Promise<Health> {
   const all = await Promise.all(PARTS.map(([id, n]) => part(w, id, n)));
   // (none that could say is no better than one that's late)
-  return { at: iso(Date.now()), version: RELEASE, parts: [...all.map(({ id, state }) => ({ id, state })), { id: 'jobs', state: all.some((p) => p.late) || all.every((p) => p.late === null) ? 'down' : 'ok' }] };
+  return { at: iso(Date.now()), version: RELEASE, parts: [...all.map(({ id, state }) => ({ id, state })), { id: 'jobs', state: all.some((p) => p.late) || all.every((p) => p.late === null) ? 'down' : 'ok' }], lives: movedTo(w.env) };
 }
 const kept = new WeakMap<Env, { till: number; is: Promise<Health> }>();
 /** However many ask, the services are asked once. Whoever's asking for the rest finishes though they've gone; and if theirs still never comes, this one asks for itself. */

@@ -9,10 +9,12 @@ const read = (html: string) => html.replace(/<(style|title)[\s\S]*?<\/\1>/g, '')
 const no = async (p: Promise<unknown>) => { try { await p; } catch (e) { assert.ok(e instanceof Refused, String(e)); return e; } assert.fail('it went'); };
 const quietly = async <T>(f: (said: string[]) => Promise<T>) => { const was = console.error, said: string[] = []; console.error = (s: string) => { said.push(s); }; try { return await f(said); } finally { console.error = was; } };
 
+// (what one is no use without)
+const STOP = 'bk_abcd1234.stopstop', NEEDS: Record<string, Record<string, string>> = { 'email-code': { code: '204816' }, 'back-code': { code: '204816' }, 'back-link': { code: 'bk_abcd1234.letmein99', stop: STOP }, 'back-made': { stop: STOP } };
 test('every kind there is can be sent with nothing filled in but a code, says so in both forms, and goes from InFlite', async () => {
   const s = stage();
   for (const kind of KINDS) {
-    const m = await s.letter(kind, kind === 'email-code' ? { code: '204816' } : {}); assert.deepEqual(m.from, { email: 'noreply@home-next.inflite.ai', name: 'InFlite' }); assert.equal(m.to as unknown, 'ada@home.example'); assert.ok(m.subject.length > 10 && m.subject.length < 80, m.subject);
+    const m = await s.letter(kind, NEEDS[kind] ?? {}); assert.deepEqual(m.from, { email: 'noreply@home-next.inflite.ai', name: 'InFlite' }); assert.equal(m.to as unknown, 'ada@home.example'); assert.ok(m.subject.length > 10 && m.subject.length < 80, m.subject);
     assert.doesNotMatch(m.subject + m.text + read(m.html), /undefined|null|NaN|Invalid|[{}$]/, kind);
     // (the same words in each, so that whichever is shown says all of it)
     const seen = read(m.html); for (const line of m.text.split('\n').filter((l) => l && !l.startsWith('https://'))) assert.ok(seen.includes(line.replace(/:$/, '').replace(/\s+/g, ' ')), `${kind}: ${line}`);
@@ -72,3 +74,12 @@ test('a moment’s trouble is got over, and one that never answers is given up o
   const s = stage(); let n = 0; s.mood.send = () => { if (++n < 3) throw new Error('once'); }; await posted(s.env, { to: 'ada@home.example', kind: 'left', values: {} }, { waits: [1, 1] }); assert.equal(s.sent.length, 1);
   s.mood.send = () => new Promise(() => {}); await quietly(async () => assert.equal((await no(posted(s.env, { to: 'ada@home.example', kind: 'left', values: {} }, { waits: [1], most: 5 }))).code, 'busy'));
 });
+test('a way back in: held or not, with what stops it, and only the one it’s for has the way in', async () => {
+  const s = stage(), v = { stop: STOP, ready: '2026-06-12T13:02:00Z', expires: '2026-06-13T13:02:00Z', zone: 'Europe/London' }, link = await s.letter('back-link', { ...v, ...NEEDS['back-link'], held: 'yes' }); assert.match(link.text, /starts working on Friday at 14:02, and works once, until Saturday at 14:02/); assert.deepEqual(links(link.html), [`${HOME}/welcome/back#bk_abcd1234.letmein99`, `${HOME}/welcome/stop#${STOP}`]);
+  const made = await s.letter('back-made', { ...v, held: 'yes', code: 'bk_abcd1234.letmein99' }); assert.match(made.text, /starts working on Friday at 14:02/); assert.deepEqual(links(made.html), [`${HOME}/welcome/stop#${STOP}`]); assert.doesNotMatch(made.text + made.html, /letmein99/); assert.match((await s.letter('back-code', { code: '204816' })).text, /^204816$/m);
+  for (const [kind, bad] of [['back-code', { code: '12' }], ['back-link', { stop: STOP }], ['back-link', { code: 'bk_abcd1234.letmein99' }], ['back-made', { stop: 'https://evil.example' }]] as const) await assert.rejects(s.letter(kind, bad), /bad_request/, kind);
+});
+test('somebody wants to start the account with a new key: when they can, and what stops them', async () => {
+  const s = stage(), v = { key: 'yes', stop: STOP, ready: '2026-06-12T13:02:00Z', zone: 'Europe/London' }, m = await s.letter('back-made', { ...v, held: 'yes' }); assert.equal(m.subject, 'Someone wants to start your account with a new key'); assert.match(m.text, /They can start with a new one from Friday at 14:02\./); assert.doesNotMatch(m.text, /made a way/); assert.deepEqual(links(m.html), [`${HOME}/welcome/stop#${STOP}`]); await assert.rejects(s.letter('back-made', { key: 'yes' }), /bad_request/);
+});
+test('removed by whoever runs InFlite, only they can keep it', async () => { const m = await stage().letter('leaving', { leaves: '2026-06-12T13:02:00Z', zone: 'Europe/London', by: 'owner' }); assert.match(m.text, /will be deleted on Friday 12.June/); assert.match(m.text, /Only they can keep it/); assert.doesNotMatch(m.text, /to keep it/); });

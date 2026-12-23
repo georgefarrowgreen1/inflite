@@ -787,6 +787,11 @@
          "device": {
           "type": "string",
           "maxLength": 80
+         },
+         "zone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
          }
         },
         "required": [
@@ -968,6 +973,9 @@
              "type": "null"
             }
            ]
+          },
+          "shut": {
+           "type": "boolean"
           }
          },
          "required": [
@@ -1378,6 +1386,242 @@
      }
     ],
     "description": "Needs a passkey confirmed in the last ten minutes."
+   }
+  },
+  "/v2/signin/code": {
+   "post": {
+    "operationId": "signin.code",
+    "summary": "Send a code to your address, when you’ve no other way in. The answer’s the same whether or not anybody has it",
+    "tags": [
+     "signin"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "email": {
+          "type": "string",
+          "maxLength": 320,
+          "format": "email",
+          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+         }
+        },
+        "required": [
+         "email"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string"
+          },
+          "expires": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+         },
+         "required": [
+          "id",
+          "expires"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {}
+    ],
+    "x-limit": 5
+   }
+  },
+  "/v2/signin/back/{id}": {
+   "post": {
+    "operationId": "signin.back",
+    "summary": "Back in, with the code that was sent or a link you were given",
+    "tags": [
+     "signin"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 200
+         },
+         "device": {
+          "type": "string",
+          "maxLength": 80
+         },
+         "zone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+         }
+        },
+        "required": [
+         "code",
+         "device",
+         "zone"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "me": {
+           "$ref": "#/components/schemas/Me"
+          },
+          "wraps": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Wrap"
+           }
+          },
+          "sealed": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Sealed"
+           }
+          }
+         },
+         "required": [
+          "me",
+          "wraps",
+          "sealed"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {}
+    ],
+    "x-limit": 10
+   }
+  },
+  "/v2/signin/back/{id}/stop": {
+   "post": {
+    "operationId": "signin.stop",
+    "summary": "Stop a way in that you didn’t ask for, with the link that told you of it",
+    "tags": [
+     "signin"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "stop": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200
+         }
+        },
+        "required": [
+         "stop"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {}
+    ],
+    "x-limit": 10
    }
   },
   "/v2/signout/others": {
@@ -2116,6 +2360,12 @@
              ]
             },
             "renew": {
+             "type": "boolean"
+            },
+            "oldKey": {
+             "type": "boolean"
+            },
+            "earlier": {
              "type": "boolean"
             }
            },
@@ -2877,6 +3127,10 @@
        "schema": {
         "type": "object",
         "properties": {
+         "again": {
+          "type": "boolean",
+          "const": true
+         },
          "keys": {
           "type": "object",
           "properties": {
@@ -3132,6 +3386,10 @@
           "minimum": 1,
           "maximum": 9007199254740991
          },
+         "over": {
+          "type": "boolean",
+          "const": true
+         },
          "keys": {
           "type": "object",
           "properties": {
@@ -3249,6 +3507,244 @@
          "sealed",
          "wraps",
          "proof"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "description": "Needs a passkey confirmed in the last ten minutes.",
+    "x-limit": 5
+   }
+  },
+  "/v2/keys/earlier": {
+   "get": {
+    "operationId": "keys.earlier",
+    "summary": "The locked copies of the account key you had before you started again, while they’re kept",
+    "tags": [
+     "keys"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "earlier": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "epoch": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "until": {
+               "type": "string",
+               "format": "date-time",
+               "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "keys": {
+               "type": "object",
+               "properties": {
+                "box": {
+                 "type": "string",
+                 "maxLength": 200000,
+                 "pattern": "^[A-Za-z0-9_-]*$"
+                },
+                "sign": {
+                 "type": "string",
+                 "maxLength": 200000,
+                 "pattern": "^[A-Za-z0-9_-]*$"
+                }
+               },
+               "required": [
+                "box",
+                "sign"
+               ]
+              },
+              "wraps": {
+               "type": "array",
+               "items": {
+                "$ref": "#/components/schemas/Wrap"
+               }
+              },
+              "sealed": {
+               "type": "array",
+               "items": {
+                "$ref": "#/components/schemas/Sealed"
+               }
+              }
+             },
+             "required": [
+              "epoch",
+              "until",
+              "keys",
+              "wraps",
+              "sealed"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "others": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "epoch": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "until": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "keys": {
+              "type": "object",
+              "properties": {
+               "box": {
+                "type": "string",
+                "maxLength": 200000,
+                "pattern": "^[A-Za-z0-9_-]*$"
+               },
+               "sign": {
+                "type": "string",
+                "maxLength": 200000,
+                "pattern": "^[A-Za-z0-9_-]*$"
+               }
+              },
+              "required": [
+               "box",
+               "sign"
+              ]
+             },
+             "wraps": {
+              "type": "array",
+              "items": {
+               "$ref": "#/components/schemas/Wrap"
+              }
+             },
+             "sealed": {
+              "type": "array",
+              "items": {
+               "$ref": "#/components/schemas/Sealed"
+              }
+             }
+            },
+            "required": [
+             "epoch",
+             "until",
+             "keys",
+             "wraps",
+             "sealed"
+            ]
+           }
+          }
+         },
+         "required": [
+          "earlier"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   },
+   "post": {
+    "operationId": "keys.join",
+    "summary": "Bring your earlier account key back beside the one you have, so that what it locked opens again",
+    "tags": [
+     "keys"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "epoch": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+         },
+         "was": {
+          "$ref": "#/components/schemas/SealedSent"
+         },
+         "proofs": {
+          "type": "object",
+          "properties": {
+           "now": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9_-]*$"
+           },
+           "then": {
+            "type": "string",
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9_-]*$"
+           }
+          },
+          "required": [
+           "now",
+           "then"
+          ]
+         }
+        },
+        "required": [
+         "epoch",
+         "was",
+         "proofs"
         ]
        }
       }
@@ -4235,8 +4731,7 @@
      {
       "session": []
      }
-    ],
-    "description": "Needs a passkey confirmed in the last ten minutes."
+    ]
    }
   },
   "/v2/recover/{id}/passkey": {
@@ -4530,6 +5025,15 @@
              "id": {
               "type": "string"
              },
+             "how": {
+              "type": "string",
+              "enum": [
+               "trusted",
+               "code",
+               "owner",
+               "key"
+              ]
+             },
              "by": {
               "type": "string"
              },
@@ -4552,6 +5056,7 @@
             },
             "required": [
              "id",
+             "how",
              "by",
              "where",
              "at",
@@ -5314,6 +5819,1409 @@
     ]
    }
   },
+  "/v2/owner/people": {
+   "get": {
+    "operationId": "people.all",
+    "summary": "Everyone here, and how each would get back in",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "people": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "account": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
+             "name": {
+              "type": "string"
+             },
+             "role": {
+              "type": "string",
+              "enum": [
+               "owner",
+               "member",
+               "guest"
+              ]
+             },
+             "email": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "here",
+               "waiting",
+               "leaving"
+              ]
+             },
+             "made": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "used": {
+              "anyOf": [
+               {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "devices": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "apps": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "back": {
+              "type": "object",
+              "properties": {
+               "passkeys": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "recovery": {
+                "type": "boolean"
+               },
+               "trusted": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               },
+               "email": {
+                "type": "boolean"
+               }
+              },
+              "required": [
+               "passkeys",
+               "recovery",
+               "trusted",
+               "email"
+              ]
+             },
+             "bytes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "leaves": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             }
+            },
+            "required": [
+             "account",
+             "name",
+             "role",
+             "email",
+             "state",
+             "made",
+             "used",
+             "devices",
+             "apps",
+             "back"
+            ]
+           }
+          },
+          "invites": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "by": {
+              "type": "object",
+              "properties": {
+               "account": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+               },
+               "name": {
+                "type": "string"
+               }
+              },
+              "required": [
+               "account",
+               "name"
+              ]
+             },
+             "name": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "role": {
+              "type": "string",
+              "enum": [
+               "owner",
+               "member",
+               "guest"
+              ]
+             },
+             "made": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "expires": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             }
+            },
+            "required": [
+             "id",
+             "by",
+             "name",
+             "role",
+             "made",
+             "expires"
+            ]
+           }
+          },
+          "log": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "say": {
+              "type": "string"
+             }
+            },
+            "required": [
+             "at",
+             "say"
+            ]
+           }
+          }
+         },
+         "required": [
+          "people",
+          "invites",
+          "log"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   }
+  },
+  "/v2/owner/people/{id}/role": {
+   "put": {
+    "operationId": "people.role",
+    "summary": "Make someone a member or a guest",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "role": {
+          "type": "string",
+          "enum": [
+           "member",
+           "guest"
+          ]
+         }
+        },
+        "required": [
+         "role"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/owner/people/{id}/end": {
+   "post": {
+    "operationId": "people.end",
+    "summary": "Sign someone out everywhere",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ended": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "ended"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/owner/people/{id}/help": {
+   "post": {
+    "operationId": "people.help",
+    "summary": "Make a way back in for someone who has none. They’re told at once, and can stop it",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "sent": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "url": {
+           "type": "string",
+           "maxLength": 500
+          },
+          "ready": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "expires": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "told": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "sent",
+          "ready",
+          "expires",
+          "told"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10
+   }
+  },
+  "/v2/owner/people/{id}/move": {
+   "post": {
+    "operationId": "people.move",
+    "summary": "Bring what someone still has only in the older InFlite, for someone who hasn’t come to do it",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "moves": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "enum": [
+               "diary",
+               "files",
+               "photo",
+               "weather",
+               "money",
+               "mail",
+               "fitness",
+               "astra",
+               "chat"
+              ]
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "offered",
+               "moving",
+               "waiting",
+               "moved",
+               "returning",
+               "stuck"
+              ]
+             }
+            },
+            "required": [
+             "id",
+             "state"
+            ]
+           }
+          }
+         },
+         "required": [
+          "moves"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10
+   }
+  },
+  "/v2/owner/people/{id}": {
+   "delete": {
+    "operationId": "people.remove",
+    "summary": "Remove someone and everything of theirs, in fourteen days",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "sure": {
+          "type": "boolean",
+          "const": true
+         },
+         "now": {
+          "type": "boolean",
+          "const": true
+         }
+        },
+        "required": [
+         "sure"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "leaves": {
+           "anyOf": [
+            {
+             "type": "string",
+             "format": "date-time",
+             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "leaves"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/owner/people/{id}/keep": {
+   "post": {
+    "operationId": "people.keep",
+    "summary": "Keep someone who was going",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/owner/invites/{id}": {
+   "delete": {
+    "operationId": "people.uninvite",
+    "summary": "Take back anyone’s invitation",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/owner/letters": {
+   "get": {
+    "operationId": "letter.list",
+    "summary": "What the contact form has brought",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "letters": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "name": {
+              "type": "string"
+             },
+             "email": {
+              "type": "string"
+             },
+             "words": {
+              "type": "string"
+             },
+             "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "read": {
+              "type": "boolean"
+             }
+            },
+            "required": [
+             "id",
+             "name",
+             "email",
+             "words",
+             "at",
+             "read"
+            ]
+           }
+          },
+          "flooded": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+         },
+         "required": [
+          "letters"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/owner/letters/{id}/read": {
+   "post": {
+    "operationId": "letter.read",
+    "summary": "Read it",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/owner/letters/{id}": {
+   "delete": {
+    "operationId": "letter.remove",
+    "summary": "Remove it",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/contact": {
+   "post": {
+    "operationId": "contact.send",
+    "summary": "Write to whoever runs this InFlite",
+    "tags": [
+     "contact"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+         },
+         "email": {
+          "type": "string",
+          "maxLength": 320,
+          "format": "email",
+          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+         },
+         "words": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+         },
+         "sent": {
+          "default": "",
+          "type": "string",
+          "maxLength": 200
+         }
+        },
+        "required": [
+         "name",
+         "email",
+         "words"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {}
+    ],
+    "x-limit": 3
+   }
+  },
+  "/v2/owner/first": {
+   "get": {
+    "operationId": "first.look",
+    "summary": "What still leans on the older InFlite, asked afresh",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "join": {
+           "type": "string",
+           "enum": [
+            "on",
+            "shut",
+            "gone"
+           ]
+          },
+          "since": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "quiet": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "can": {
+           "type": "boolean"
+          },
+          "move": {
+           "type": "boolean"
+          },
+          "left": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "part": {
+              "type": "string",
+              "maxLength": 40
+             },
+             "say": {
+              "type": "string",
+              "maxLength": 300
+             },
+             "n": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+             },
+             "who": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "account": {
+                 "type": "string",
+                 "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                },
+                "name": {
+                 "type": "string"
+                }
+               },
+               "required": [
+                "account",
+                "name"
+               ]
+              }
+             }
+            },
+            "required": [
+             "part",
+             "say",
+             "n"
+            ]
+           }
+          },
+          "asleep": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "behind": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "part": {
+              "type": "string",
+              "maxLength": 40
+             },
+             "n": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "part",
+             "n"
+            ]
+           }
+          },
+          "waiting": {
+           "type": "object",
+           "properties": {
+            "found": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "brought": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "stuck": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "why": {
+                "type": "string",
+                "maxLength": 300
+               },
+               "n": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               }
+              },
+              "required": [
+               "why",
+               "n"
+              ]
+             }
+            }
+           },
+           "required": [
+            "found",
+            "brought",
+            "stuck"
+           ]
+          }
+         },
+         "required": [
+          "join",
+          "can",
+          "move",
+          "left",
+          "waiting"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 10
+   },
+   "put": {
+    "operationId": "first.join",
+    "summary": "Stop using the older InFlite, or use it again",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "to": {
+          "type": "string",
+          "enum": [
+           "shut",
+           "on"
+          ]
+         }
+        },
+        "required": [
+         "to"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "join": {
+           "type": "string",
+           "enum": [
+            "on",
+            "shut",
+            "gone"
+           ]
+          },
+          "since": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "quiet": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "can": {
+           "type": "boolean"
+          },
+          "move": {
+           "type": "boolean"
+          },
+          "left": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "part": {
+              "type": "string",
+              "maxLength": 40
+             },
+             "say": {
+              "type": "string",
+              "maxLength": 300
+             },
+             "n": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+             },
+             "who": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "account": {
+                 "type": "string",
+                 "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+                },
+                "name": {
+                 "type": "string"
+                }
+               },
+               "required": [
+                "account",
+                "name"
+               ]
+              }
+             }
+            },
+            "required": [
+             "part",
+             "say",
+             "n"
+            ]
+           }
+          },
+          "asleep": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "behind": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "part": {
+              "type": "string",
+              "maxLength": 40
+             },
+             "n": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "part",
+             "n"
+            ]
+           }
+          },
+          "waiting": {
+           "type": "object",
+           "properties": {
+            "found": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "brought": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "stuck": {
+             "type": "array",
+             "items": {
+              "type": "object",
+              "properties": {
+               "why": {
+                "type": "string",
+                "maxLength": 300
+               },
+               "n": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+               }
+              },
+              "required": [
+               "why",
+               "n"
+              ]
+             }
+            }
+           },
+           "required": [
+            "found",
+            "brought",
+            "stuck"
+           ]
+          }
+         },
+         "required": [
+          "join",
+          "can",
+          "move",
+          "left",
+          "waiting"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 5
+   }
+  },
+  "/v2/owner/first/bring": {
+   "post": {
+    "operationId": "first.bring",
+    "summary": "Bring people across from the older InFlite, ten at a time",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "brought": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "left": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          },
+          "stuck": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "brought",
+          "left",
+          "stuck"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 5
+   }
+  },
   "/v2/owner": {
    "get": {
     "operationId": "owner.look",
@@ -5606,6 +7514,202 @@
       "session": []
      }
     ],
+    "x-guests": false
+   },
+   "post": {
+    "operationId": "left.send",
+    "summary": "Send what the first generation hadn’t sent from this device",
+    "tags": [
+     "left"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "things": {
+          "minItems": 1,
+          "maxItems": 25,
+          "type": "array",
+          "items": {
+           "oneOf": [
+            {
+             "type": "object",
+             "properties": {
+              "as": {
+               "type": "string",
+               "const": "record"
+              },
+              "key": {
+               "type": "string",
+               "pattern": "^[0-9a-f]{32}$"
+              },
+              "kind": {
+               "type": "string",
+               "enum": [
+                "notes",
+                "calendar",
+                "people"
+               ]
+              },
+              "id": {
+               "type": "string",
+               "pattern": "^[0-9a-f]{32}$"
+              },
+              "version": {
+               "anyOf": [
+                {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                {
+                 "type": "null"
+                }
+               ]
+              },
+              "value": {},
+              "deleted": {
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "as",
+              "key",
+              "kind",
+              "id",
+              "version",
+              "value",
+              "deleted"
+             ]
+            },
+            {
+             "type": "object",
+             "properties": {
+              "as": {
+               "type": "string",
+               "const": "action"
+              },
+              "key": {
+               "type": "string",
+               "pattern": "^[0-9a-f]{32}$"
+              },
+              "make": {
+               "type": "boolean"
+              },
+              "action": {
+               "anyOf": [
+                {
+                 "type": "string",
+                 "maxLength": 64
+                },
+                {
+                 "type": "null"
+                }
+               ]
+              },
+              "version": {
+               "anyOf": [
+                {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                {
+                 "type": "null"
+                }
+               ]
+              },
+              "body": {
+               "type": "object",
+               "propertyNames": {
+                "type": "string"
+               },
+               "additionalProperties": {}
+              }
+             },
+             "required": [
+              "as",
+              "key",
+              "make",
+              "action",
+              "version",
+              "body"
+             ]
+            }
+           ]
+          }
+         }
+        },
+        "required": [
+         "things"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "done": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "key": {
+              "type": "string"
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "sent",
+               "had",
+               "clash",
+               "refused",
+               "later"
+              ]
+             },
+             "say": {
+              "type": "string",
+              "maxLength": 300
+             }
+            },
+            "required": [
+             "key",
+             "state"
+            ]
+           }
+          }
+         },
+         "required": [
+          "done"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 60,
     "x-guests": false
    }
   },
@@ -7207,6 +9311,10 @@
          "replaces": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+         },
+         "from": {
+          "type": "string",
+          "maxLength": 80
          }
         },
         "required": [
@@ -43669,6 +45777,169 @@
     "x-guests": false
    }
   },
+  "/v2/left/{device}": {
+   "put": {
+    "operationId": "left.seen",
+    "summary": "How it went on this device",
+    "tags": [
+     "left"
+    ],
+    "parameters": [
+     {
+      "name": "device",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z2-7]{26}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "found": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         "sent": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         "kept": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         "waiting": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         }
+        },
+        "required": [
+         "found",
+         "sent",
+         "kept",
+         "waiting"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30,
+    "x-guests": false
+   }
+  },
+  "/v2/left/find": {
+   "get": {
+    "operationId": "left.find",
+    "summary": "Where something from the first generation is now",
+    "tags": [
+     "left"
+    ],
+    "parameters": [
+     {
+      "name": "part",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "notes",
+        "calendar",
+        "people",
+        "reminders",
+        "files",
+        "folders",
+        "activities"
+       ]
+      }
+     },
+     {
+      "name": "ref",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "to": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "to"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 60,
+    "x-guests": false
+   }
+  },
   "/v2/import": {
    "post": {
     "operationId": "import.file",
@@ -47628,12 +49899,26 @@
              "state"
             ]
            }
+          },
+          "lives": {
+           "default": null,
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "home": {
+           "type": "string",
+           "enum": [
+            "settled"
+           ]
           }
          },
          "required": [
           "at",
           "version",
-          "parts"
+          "parts",
+          "lives"
          ]
         }
        }
@@ -47794,6 +50079,12 @@
         ]
        },
        "renew": {
+        "type": "boolean"
+       },
+       "oldKey": {
+        "type": "boolean"
+       },
+       "earlier": {
         "type": "boolean"
        }
       },
@@ -48131,6 +50422,32 @@
      },
      "off": {
       "type": "boolean"
+     },
+     "site": {
+      "type": "string",
+      "maxLength": 300
+     },
+     "lately": {
+      "maxItems": 12,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "say": {
+         "type": "string",
+         "maxLength": 200
+        },
+        "n": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 9007199254740991
+        }
+       },
+       "required": [
+        "say",
+        "n"
+       ]
+      }
      }
     },
     "required": [

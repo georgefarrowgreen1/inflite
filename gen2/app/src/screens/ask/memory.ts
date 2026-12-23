@@ -10,13 +10,30 @@ export type Memory = { state: 'open'; rows: Row[] } | { state: 'none' | 'locked'
 export const memory = signal<Memory | null>(null);
 const ALWAYS = 4102444800000; let key: { of: string; key: CryptoKey } | null = null;
 let whose: string | undefined;
-me.subscribe((who) => { if (who?.account === whose) return; whose = who?.account; key = null; memory.value = null; });
+let of = 0;
+// (a new account key can come with a new one for Ask, when it isn't made from the last)
+me.subscribe((who) => { if (of !== (of = who?.epoch ?? 0)) key = null; if (who?.account === whose) return; whose = who?.account; key = null; memory.value = null; });
 async function keyFor(): Promise<CryptoKey> { const of = me.peek()?.account ?? ''; if (key?.of !== of) key = { of, key: await crypto.subtle.importKey('raw', new Uint8Array(await (await load.quietly(() => import('../../session.ts'))).askKey()), 'AES-GCM', false, ['encrypt', 'decrypt']) }; return key.key; }
+type Vault = (k: () => Promise<CryptoKey>, on?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>) => { edit(change?: { clear?: boolean; mutate?: (rows: Row[]) => Row[] }): Promise<Row[]> };
+/** What's here is locked with a key Ask had before they started again, and that's been brought back: it's opened with that, and locked with the one it has now.
+ *  The one takes the other's place in a single write, so there's never a moment with neither. */
+async function across(vault: Vault, before: () => Promise<Uint8Array[]>): Promise<boolean> {
+  for (const bytes of await before()) {
+    let was: string | null = null; const reads = { getItem: (n: string) => was = localStorage.getItem(n), setItem: (n: string, v: string) => localStorage.setItem(n, was = v), removeItem: (n: string) => localStorage.removeItem(n) };
+    const rows = await vault(() => crypto.subtle.importKey('raw', new Uint8Array(bytes), 'AES-GCM', false, ['encrypt', 'decrypt']), reads).edit().catch(() => null); if (!rows) continue; if (!rows.length) return true;
+    // (another tab may have done it while this was being made, and kept something since)
+    await vault(keyFor, { getItem: () => null, setItem(n, v) { if (localStorage.getItem(n) === was) localStorage.setItem(n, v); }, removeItem() {} }).edit({ mutate: () => rows }); return true;
+  }
+  return false;
+}
 /** `waited`: someone's pressed for it, or opened the page that shows it. */
 async function edit(change?: { clear?: boolean; mutate?: (rows: Row[]) => Row[] }, waited = !!change): Promise<Memory> {
   const of = me.peek()?.account, box = of && await hive('private', waited), s = box && await (waited ? load(() => import('../../session.ts')) : load.quietly(() => import('../../session.ts'))).catch(() => null); if (!of || !box || !s) return memory.value = { state: 'off', why: 'What Ask remembers couldn’t be opened. Check your connection, then try again.' };
-  try { return memory.value = { state: 'open', rows: await box.memoryVault(of, () => me.peek()?.account === of, keyFor, localStorage).edit(change) }; }
-  catch (e) { const m = (e as Error).message; if (failed(e).code === 'broken' && m !== failed(e).message) return memory.value = { state: 'off', why: 'What Ask remembers couldn’t be opened on this device.' }; const k = await s.lookForKey().catch(() => 'locked' as const); return memory.value = k === 'open' ? { state: 'off', why: failed(e).message } : { state: k }; }
+  const vault: Vault = (k, on = localStorage) => box.memoryVault(of, () => me.peek()?.account === of, k, on as Storage);
+  try { return memory.value = { state: 'open', rows: await vault(keyFor).edit(change) }; }
+  catch (e) {
+    if (e instanceof DOMException && await across(vault, s.askBefore).catch(() => false)) try { return memory.value = { state: 'open', rows: await vault(keyFor).edit(change) }; } catch { /* said below */ }
+    const m = (e as Error).message; if (failed(e).code === 'broken' && m !== failed(e).message) return memory.value = { state: 'off', why: 'What Ask remembers couldn’t be opened on this device.' }; const k = await s.lookForKey().catch(() => 'locked' as const); return memory.value = k === 'open' ? { state: 'off', why: failed(e).message } : { state: k }; }
 }
 /** What's remembered here. It asks for nothing: with the key locked there's simply nothing to go on. */
 export const recall = async (waited = false): Promise<Memory> => memory.peek()?.state === 'open' ? memory.peek()! : edit(undefined, waited);

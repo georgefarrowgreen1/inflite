@@ -14,6 +14,7 @@ import { markViews, renamed, replaced, wished, wishes } from './marks.ts';
 import { flat } from './mime.ts';
 import { noticeViews } from './notices.ts';
 import { crossViews, crossedOf, moving, staying, usesGen1 } from './old/index.ts';
+import { olderViews } from './older-left.ts';
 import { originalViews } from './original.ts';
 import { readAllViews, splitOf } from './read-all.ts';
 import { TOO_BIG, arrive, known } from './receive.ts';
@@ -132,7 +133,7 @@ async function attach(c: Context<'mail.attach', Env>): Promise<AnswerOf<'mail.at
 const OFF = () => new Refused('busy', 'Mail is off for them, so nothing’s read in.', { retry: 3600 });
 /** (every one of them asks first whether they've Mail at all: ./allowed.ts) */
 export const handlers: Handlers<'mail', Env> = asked<Handlers<'mail', Env>>({
-  ...allowedViews, ...noticeViews, ...healthViews, ...addressViews, ...senderViews, ...readAllViews, ...stopViews, ...markViews, ...originalViews, ...wrongViews, ...crossViews, 'mail.empty': (c) => empty(c, silent), 'mail.erase': erase,
+  ...allowedViews, ...noticeViews, ...olderViews, ...healthViews, ...addressViews, ...senderViews, ...readAllViews, ...stopViews, ...markViews, ...originalViews, ...wrongViews, ...crossViews, 'mail.empty': (c) => empty(c, silent), 'mail.erase': erase,
   'mail.list': async (c) => { c.later(known(c.env, c.actor).catch((e) => broke('known', e))); return list(c); },
   'mail.thread': open, 'mail.change': change, 'mail.file': file, 'mail.attach': attach,
   'mail.send': async (c) => {

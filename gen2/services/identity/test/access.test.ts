@@ -1,6 +1,6 @@
 // What can reach an account, ending it, "This wasn't me", changing and leaving, and the daily look at who's gone from the first generation.
 import assert from 'node:assert/strict'; import { test } from 'node:test';
-import { newRecoveryKey, oneTimePair, openRecovery, proveOpened, recoveryHint, recoveryProof, wrapPasskey, wrapRecovery, wrapTo } from '@inflite/crypto'; import type { Actor } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
+import { newRecoveryKey, oneTimePair, openRecovery, proveOpened, recoveryHint, recoveryProof, wrapPasskey, wrapRecovery, wrapTo } from '@inflite/crypto'; import { routes, type Actor } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
 import { agree, sweep, unsure } from '../src/sweep.ts'; import { Authenticator } from './support/authenticator.ts'; import { GEN2_KEY } from './support/gen1.ts';
 import { answered, asking, carryOn, confirm, cookieOf, did, helped, invited, join, refused, resolved, signIn, trust, who, world, type Person, type World } from './support/people.ts';
 const { FLOORS } = await import(new URL('../../../tools/floor.mjs', import.meta.url).href) as { FLOORS: { when?: { db: string; sql: string } }[] };
@@ -285,4 +285,26 @@ test('the sweep clears away what’s run out', async () => {
 });
 test('a first-generation key that’s missing or wrong stops nobody joining, and a wrong KEEP_KEY signs nobody in as someone else', async () => {
   const w = world(); w.env.GEN2_KEY = undefined; const a = await who(w, await join(w)); assert.equal(a.gen1, undefined); w.env.GEN2_KEY = `${GEN2_KEY}x`; const p = await join(w, 'Tom'); assert.equal((await who(w, p)).gen1, undefined); w.env.GEN2_KEY = GEN2_KEY; await older(w, 3600e3); await who(w, p); assert.ok((await who(w, p)).gen1); w.env.KEEP_KEY = 'another-key-for-tests-0123456789abcd'; assert.equal((await who(w, p)).gen1, undefined);
+});
+
+/* ---- what apps have been doing, and where they were let in ---- */
+test('an app says which address it was let in at, and what it’s done lately; a token what it’s done', async () => {
+  const w = world(), p = await join(w), a = await who(w, p), inside = system('acc_inflite'), used = (access: string, route: string) => w.t.call(inside, 'access.used', { body: { access, route } }), { access: app } = await w.t.ok(system(a.account), 'app.grant', { body: { grant: 'g'.repeat(40), name: 'Claude', scopes: ['day:read'], site: 'https://2.inflite.ai' } });
+  const { access: plain } = await w.t.ok(system(a.account), 'app.grant', { body: { grant: 'h'.repeat(40), name: 'Another', scopes: ['day:read'] } }), tok = (await w.t.ok(a, 'token.make', { body: { name: 'Script', scopes: ['items:read'], days: 1 } })).id, of = async (id: string) => { const x = (await w.t.ok(a, 'access.list')).access.find((y) => y.id === id)!; return [x.site, x.lately]; };
+  assert.deepEqual([await of(app), await of(plain), await of(tok)], [['https://2.inflite.ai', undefined], [undefined, undefined], [undefined, undefined]]);
+  for (const [route, n] of [['day.get', 3], ['search', 2], ['items.list', 1], ['items.get', 3], ['file.part', 9], ['file.finish', 1]] as const) for (let i = 0; i < n; i++) assert.ok((await used(app, route)).ok); await used(tok, 'mail.thread');
+  assert.deepEqual((await of(app))[1], [{ say: 'Read your things', n: 4 }, { say: 'Read your day', n: 3 }, { say: 'Searched', n: 2 }, { say: 'Added a file', n: 1 }], 'the most first, and one file is one thing whatever it was sent in'); assert.deepEqual((await of(tok))[1], [{ say: 'Read your mail', n: 1 }]); assert.equal((await of(plain))[1], undefined);
+  assert.equal(await count(w, 'uses'), 7, 'a line a day for each thing it does'); await w.db.prepare("UPDATE uses SET day = '2020-01-01'").run(); assert.equal((await of(app))[1], undefined, 'not what it did long ago');
+  // (one that's been ended since, or never was, isn't written down; nor is a route nobody has)
+  assert.ok((await used('app_nobody', 'day.get')).ok); assert.equal(await count(w, 'uses'), 7); assert.equal(await refused(used(app, 'what.they.wrote')), 'bad_request'); assert.equal(await refused(w.t.call(a, 'access.used', { body: { access: app, route: 'day.get' } })), 'not_found');
+});
+test('everything an app or a token may do has words for having done it', async () => {
+  const w = world(), a = await who(w, await join(w)), { access: app } = await w.t.ok(system(a.account), 'app.grant', { body: { grant: 'g'.repeat(40), name: 'Claude', scopes: [] } }), open = Object.entries(routes).filter(([, r]) => (r as { scope?: string }).scope).map(([n]) => n); assert.ok(open.length > 30);
+  for (const n of open) { await w.db.prepare('DELETE FROM uses').run(); await w.t.ok(system('acc_inflite'), 'access.used', { body: { access: app, route: n } }); const said = (await w.t.ok(a, 'access.list')).access.find((x) => x.id === app)!.lately; assert.notEqual(said?.[0]?.say, 'Used InFlite', n); }
+});
+test('a way back in that’s waiting is in the list, and This wasn’t me stops it once it’s confirmed', async () => {
+  const w = world(), p = await join(w), a = await who(w, p), t = await join(w, 'Tom'), add = (id: string, account: string, o: { ready?: number; expires?: number; used?: number; stopped?: number; by?: string } = {}) => w.db.prepare("INSERT INTO backs (id, account, by, hash, ready, created, expires, used, stopped) VALUES (?, ?, ?, 'h', ?, 1, ?, ?, ?)").bind(id, account, o.by ?? 'self', o.ready ?? 5, o.expires ?? Date.now() + DAY, o.used ?? null, o.stopped ?? null).run();
+  await add('bk_day', p.id, { by: 'owner', ready: Date.now() + DAY / 2 }); await add('bk_now', p.id); await add('bk_used', p.id, { used: 1 }); await add('bk_over', p.id, { expires: 1 }); await add('bk_stopped', p.id, { stopped: 1 }); await add('bk_tom', t.id);
+  const held = async () => (await w.t.ok(a, 'access.list')).held!, h = await held(); assert.deepEqual(h.map((x) => [x.id, x.how, x.by]), [['bk_now', 'code', 'A code sent to your email'], ['bk_day', 'owner', 'Whoever runs InFlite']], 'the soonest first'); assert.ok(Date.parse(h[1]!.from) > Date.now());
+  await w.t.ok({ ...a, fresh: false }, 'access.notme'); assert.equal((await held()).length, 2, 'not on the word of someone who hasn’t shown it’s them'); await confirm(w, p); await w.t.ok(await who(w, p), 'access.notme'); assert.deepEqual(await held(), []); assert.equal((await w.row<{ stopped: number | null }>("SELECT stopped FROM backs WHERE id = 'bk_tom'"))!.stopped, null);
 });

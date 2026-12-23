@@ -42,8 +42,8 @@ export async function join(w: World, name = 'Maya', o: Parameters<typeof joining
 export const resolved = async (w: World, body: { cookie?: string; token?: string }): Promise<Actor | null> => { const r = await w.t.ok(null, 'actor.resolve', { body }); await w.t.settled(); return r.actor; };
 export async function who(w: World, p: { cookie: string }): Promise<Actor> { const a = await resolved(w, { cookie: p.cookie }); if (!a) throw new Error('nobody’s signed in'); return a; }
 /** Signs in on a new browser, or this one if `as` is given. Answers the new cookie. */
-export async function signIn(w: World, on: Authenticator, o: { device?: string; as?: Actor; pick?: string } = {}): Promise<Reply & { cookieValue: string }> {
-  const { ceremony, options } = await w.t.ok(null, 'signin.start', { body: {} }), r = await w.t.call(o.as ?? null, 'signin.finish', { body: { ceremony, credential: await on.use(options, {}, o.pick), device: o.device ?? 'Another browser' } }); await w.t.settled(); return { ...r, cookieValue: cookieOf(r) };
+export async function signIn(w: World, on: Authenticator, o: { device?: string; as?: Actor; pick?: string; zone?: string } = {}): Promise<Reply & { cookieValue: string }> {
+  const { ceremony, options } = await w.t.ok(null, 'signin.start', { body: {} }), r = await w.t.call(o.as ?? null, 'signin.finish', { body: { ceremony, credential: await on.use(options, {}, o.pick), device: o.device ?? 'Another browser', ...(o.zone ? { zone: o.zone } : {}) } }); await w.t.settled(); return { ...r, cookieValue: cookieOf(r) };
 }
 /** Confirms it's them, on the sign-in they have. */
 export async function confirm(w: World, p: { cookie: string; on: Authenticator }) {

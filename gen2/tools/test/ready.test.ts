@@ -1,5 +1,5 @@
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { DatabaseSync } from 'node:sqlite';
-import { ALONE, jsonIn, notThere, siteOf, SERVICES, type Run, type Site } from '../cloud.mjs'; import { send } from '../practice.mjs'; import { counts, look, lookAlone, migrations, table, words, type Found } from '../ready.mjs';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { spawnSync } from 'node:child_process'; import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { DatabaseSync } from 'node:sqlite';
+import { ALONE, jsonIn, notThere, siteOf, SERVICES, type Run, type Site } from '../cloud.mjs'; import { send } from '../practice.mjs'; import { counts, look, lookAlone, migrations, table, words, type Found } from '../ready.mjs'; const TOOL = join(import.meta.dirname, '../ready.mjs');
 
 const said = (out = '', ok = true) => ({ ok, out: ok ? out : '', err: ok ? '' : out }), json = (v: unknown) => said(`Some words first\n${JSON.stringify(v)}\n`), gone = said('A request to the Cloudflare API failed. This Worker does not exist on your account. [code: 10007]', false);
 const STAND = 'The stand-in for InFlite 1.0', ROUTER = 'The practice router', APP = 'ABCDE12345.ai.example.app', OLDER = 'https://georgefarrowgreen.com/.well-known/webauthn';
@@ -43,9 +43,9 @@ test('it only ever reads', async () => {
 test('a first look says what to make, and how, before a release can go out', async () => {
   const site = siteOf('next'), { found } = await seen(site, { over: { 'queues info': said('Queue "x" does not exist.', false), 'd1 list': json([]), 'secret list': gone } }), stops = found.filter((f) => f.kind === 'release');
   assert.deepEqual(stops.filter((f) => /queue/.test(f.what)).map((f) => f.how), ['npx wrangler queues create inflite2-next-jobs', 'npx wrangler queues create inflite2-next-jobs-dead']);
-  assert.equal(stops.filter((f) => /database/.test(f.what)).length, 6); assert.deepEqual(stops.filter((f) => /KEEP_KEY/.test(f.what)).map((f) => f.how), ['identity', 'mail', 'live'].map((s) => `In services/${s}: npx wrangler secret put KEEP_KEY --env next`));
+  assert.equal(stops.filter((f) => /database/.test(f.what)).length, 7); assert.deepEqual(stops.filter((f) => /KEEP_KEY/.test(f.what)).map((f) => f.how), ['identity', 'mail', 'live'].map((s) => `In services/${s}: npx wrangler secret put KEEP_KEY --env next`));
   assert.deepEqual(stops.filter((f) => /GEN2_KEY/.test(f.what)).map((f) => /for (\w+)\./.exec(f.what)![1]).sort(), ['core', 'identity', 'live', 'web']); assert.ok(stops.filter((f) => /GEN2_KEY/.test(f.what)).every((f) => /practice\.mjs send/.test(f.how!)), 'shared with the stand-in, so never one for a service by itself');
-  assert.match(words(site, found), /15 things to do before a release can go out\.$/);
+  assert.match(words(site, found), /16 things to do before a release can go out\.$/);
 });
 test('staging says when what stands in for the first generation isn’t there, and the live site never asks', async () => {
   const at = '../tools/older versions list --json', both = 'node tools/practice.mjs send --env next says how to put it there.', none = await seen(named('next'), { over: { [at]: gone } }), odd = await seen(named('next'), { over: { [at]: said('fetch failed', false) } });
@@ -149,6 +149,10 @@ test('the counts are right on both sides of 2.1, and only ever read', async () =
 });
 test('what couldn’t be counted isn’t called none', async () => { const all = await counts(siteOf('live'), { run: async () => said('timed out', false) }); assert.ok(all.every((c) => c.n === null)); assert.match(table(all), /Accounts +\? /); });
 test('a company’s news is on, on the live site and on staging', () => { for (const name of ['live', 'next'] as const) assert.equal(siteOf(name).services.core!.vars.PRICES_NEWS, 'yes', name); });
+test('what stops an address changing is said by itself, and asked for from here', () => {
+  const said = words(siteOf('live'), [{ kind: 'switch', what: 'There’s no backup.', how: 'node tools/backup.mjs live --to FOLDER' }, { kind: 'done', what: 'Everyone’s here.' }]); assert.match(said, /1 thing to do before that address can change\./); assert.match(said, /Before that address can change[^]*There’s no backup\.[^]*tools\/backup\.mjs/); assert.doesNotMatch(said, /release can go out/);
+  const cli = (...a: string[]) => spawnSync(process.execPath, [TOOL, ...a], { encoding: 'utf8', timeout: 60_000 }); const no = cli('live', '--switch', 'nowhere'); assert.equal(no.status, 2); assert.match(no.stderr, /no step called nowhere/); assert.match(cli('next', '--older').stderr, /Only the live site/);
+});
 
 /* ---- the status page, which goes out by itself ---- */
 test('an ordinary look says only whether the status page is there, and that stops a release once the front door is joined to it', async () => {

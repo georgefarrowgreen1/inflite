@@ -13,7 +13,7 @@ export type Job = FoundJob | SendJob | MarkJob | StopJob | CrossJob
 /** Objects of ours that are only ever asked by fetch: one for each name. */
 export interface Rooms { idFromName(name: string): DurableObjectId; get(id: DurableObjectId): { fetch(r: Request): Promise<Response> } }
 export interface Env extends Gen1Env {
-  DB: D1Database; KEEP_KEY: string; /** where people reach InFlite: the address services send them back to */ ORIGIN?: string;
+  DB: D1Database; KEEP_KEY: string; /** where people reach InFlite: the address services send them back to */ ORIGIN?: string; /** every address of ours, comma separated, `ORIGIN` among them: they’re sent back to the one they left from */ ORIGINS?: string;
   /** the iPhone app, TEAMID.bundle.id; and the owner's Apple push key, its id and its .p8 text. Without all three the app isn't notified */ APPLE_APP?: string; APNS_KEY_ID?: string; APNS_KEY?: string;
   /** what may move here from the first generation, and for whom: see ./moving.ts */ MOVES?: string;
   CORE: ServiceBinding; IDENTITY: ServiceBinding; MAIL?: ServiceBinding; /** for moving chats across, and nothing else: only moves/chat.ts asks it */ CHAT?: ServiceBinding;

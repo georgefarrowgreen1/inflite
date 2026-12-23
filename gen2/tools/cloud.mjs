@@ -2,8 +2,8 @@
 import { spawn } from 'node:child_process'; import { existsSync, readFileSync } from 'node:fs'; import { join, resolve } from 'node:path';
 import { jsonc, root } from './source.mjs';
 
-/** In the order they go out: each is bound only to the ones before it. */
-export const SERVICES = ['routes', 'identity', 'core', 'mail', 'chat', 'live', 'web'];
+/** In the order they go out: each is bound only to the ones before it. (doors is bound to none of them, and nobody's sent to it until tools/switch.mjs lays an address.) */
+export const SERVICES = ['routes', 'identity', 'core', 'mail', 'chat', 'live', 'web', 'doors'];
 /** The status page, which no ordinary release sends, so that what says something's broken doesn't change at the moment it breaks: `release.mjs next --only status`. */
 export const ALONE = ['status'];
 /** The live site, or staging: each service's own settings there. */

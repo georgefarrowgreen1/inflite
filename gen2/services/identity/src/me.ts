@@ -1,12 +1,15 @@
 // You: what screens know about you, changing it, taking it with you and leaving. And who's asking, for the front door.
 import { Refused } from '@inflite/contract';
 import { iso } from '@inflite/server';
-import { DAY, type C } from './env.ts';
+import { aboutBack, COMING, LETTER, stopFor } from './back.ts';
+import { asideOf } from './earlier.ts';
+import { DAY, type C, type Env } from './env.ts';
+import { leftHere } from './first.ts';
 import { checkGen1, due, owe, payOwed } from './gen1.ts';
 import { GOING_ON } from './recover.ts';
 import { nameFor, zoned } from './signin.ts';
 import { GOES, MISSED, TOLD } from './sweep.ts';
-import { accountOf, actorFrom, bySession, byToken, dayIn, dropCookie, endSessions, GOING, knownAs, lockedOf, meOf, must, noted, parsed, plain, provedOf, sure, unitsOf, type Account, type Post } from './store.ts';
+import { accountOf, actorFrom, bySession, byToken, dayIn, dropCookie, endSessions, GOING, goingOf, knownAs, lockedOf, meOf, must, noted, parsed, plain, provedOf, sure, unitsOf, type Account, type Post } from './store.ts';
 
 const bad = (message: string, field: string) => new Refused('bad_request', message, { field });
 type Rows = Record<string, unknown>[];
@@ -15,15 +18,15 @@ const NAMES = 20;
 /** How long an earlier one is kept, from the day it's changed: so the last to be kept also says since when they've had the one they have. */
 const KEPT = 30 * DAY;
 /** Everything held here about an account, but what would let someone in as them. */
-async function heldFor(db: D1Database, id: string) {
-  const a = await accountOf(db, id), all = async (sql: string) => (await db.prepare(sql).bind(id).all()).results as Rows, when = (rows: Rows) => rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'number' ? iso(v) : k === 'scopes' ? parsed(v as string) : v])));
+async function heldFor(env: Env, id: string) {
+  const db = env.DB, a = await accountOf(db, id), all = async (sql: string) => (await db.prepare(sql).bind(id).all()).results as Rows, when = (rows: Rows) => rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'number' ? iso(v) : k === 'scopes' ? parsed(v as string) : v])));
   return {
     account: { id: a.id, name: a.name, role: a.role, email: a.email, zone: a.zone, home: parsed(a.home), theme: a.theme, morning: a.morning, pinned: parsed(a.pinned), units: unitsOf(a), quiet: a.quiet, off: parsed(a.off) ?? [], ride: a.ride, leaves: a.leaves ? iso(a.leaves) : null, created: iso(a.created), publicKeys: a.box && a.sign ? { box: a.box, sign: a.sign } : null },
     names: when(await all('SELECT name, until FROM names WHERE account = ? ORDER BY until')), passkeys: when(await all('SELECT id, label, created, used FROM passkeys WHERE account = ? ORDER BY created')), devices: when(await all('SELECT id, device, place, created, seen FROM sessions WHERE account = ? ORDER BY created')),
     tokens: when(await all('SELECT id, name, scopes, created, expires, used FROM tokens WHERE account = ? ORDER BY created')), apps: when(await all('SELECT id, name, scopes, created, used FROM apps WHERE account = ? ORDER BY created')),
     invitations: when(await all('SELECT id, name, email, role, space, created, expires, used FROM invites WHERE by = ? ORDER BY created')), history: when(await all('SELECT at, say, place FROM events WHERE account = ? ORDER BY at')),
     reports: when(await all('SELECT code, kind, words, page, version, device, detail, state, answer, at FROM reports WHERE by = ? ORDER BY at')), addresses: when(await all('SELECT email, at, expires FROM email_undos WHERE account = ? ORDER BY at')), wanted: when(await all('SELECT email, expires FROM email_changes WHERE account = ? AND email IS NOT NULL')),
-    locked: await lockedOf(db, id),
+    locked: await lockedOf(db, id), ...await asideOf(env, id),
   };
 }
 /** How long someone who's asked to go can still change their mind. */
@@ -33,6 +36,7 @@ async function remove(c: C<'me.delete'> | C<'identity.remove'>) {
   const db = c.env.DB, id = c.actor.account, a = await db.prepare('SELECT * FROM accounts WHERE id = ?').bind(id).first<Account>(); if (!a) return { ok: true as const };
   const { results } = await db.prepare("SELECT account FROM wraps WHERE kind = 'trusted' AND whose = ?").bind(id).all<{ account: string }>();
   await db.batch([
+    ...(a.gen1 && !a.gen1_made ? [leftHere(db, a, c.now.getTime())] : []),
     ...(a.gen1 ? [owe(db, a.gen1, a.gen1_made ? 'remove' : 'end')] : []), db.prepare("DELETE FROM wraps WHERE kind = 'trusted' AND whose = ?").bind(id),
     db.prepare('UPDATE invites SET used_by = NULL WHERE used_by = ?').bind(id), db.prepare('DELETE FROM ceremonies WHERE account = ?').bind(id), db.prepare('DELETE FROM once WHERE account = ?').bind(id), db.prepare('DELETE FROM accounts WHERE id = ?').bind(id),
   ]);
@@ -63,15 +67,17 @@ export const me = {
   /** Twice is once, and so is keeping one nobody asked to delete. */
   async 'me.keep'(c: C<'me.keep'>) {
     const db = c.env.DB, id = c.actor.account, [, kept] = await db.batch([
-      db.prepare("INSERT INTO events (account, at, say, place) SELECT id, ?2, 'Kept your account', ?3 FROM accounts WHERE id = ?1 AND leaves IS NOT NULL AND gone IS NULL").bind(id, c.now.getTime(), c.place),
-      db.prepare('UPDATE accounts SET leaves = NULL, leaves_told = NULL WHERE id = ? AND gone IS NULL').bind(id), db.prepare("DELETE FROM notices WHERE account = ? AND tag = 'leaving'").bind(id),
+      db.prepare("INSERT INTO events (account, at, say, place) SELECT id, ?2, 'Kept your account', ?3 FROM accounts WHERE id = ?1 AND leaves IS NOT NULL AND gone IS NULL AND leaves_by IS NULL").bind(id, c.now.getTime(), c.place),
+      db.prepare('UPDATE accounts SET leaves = NULL, leaves_told = NULL WHERE id = ? AND gone IS NULL AND leaves_by IS NULL').bind(id), db.prepare("DELETE FROM notices WHERE account = ? AND tag = 'leaving' AND account IN (SELECT id FROM accounts WHERE leaves IS NULL)").bind(id),
     ]);
-    // (part of what they had may have gone already)
-    if (!kept!.meta.changes && await db.prepare('SELECT 1 FROM accounts WHERE id = ?').bind(id).first()) throw new Refused('cannot', 'This account is already being deleted.', { field: 'leaving' });
+    // (whoever runs InFlite removed it, so it's theirs to keep. Otherwise part of what they had may have gone already)
+    const still = kept!.meta.changes ? null : await db.prepare('SELECT gone, leaves_by FROM accounts WHERE id = ?').bind(id).first<{ gone: number | null; leaves_by: string | null }>();
+    if (still && !still.gone && still.leaves_by) throw new Refused('not_allowed', 'Whoever runs InFlite removed this account, so only they can keep it.', { field: 'leaving' });
+    if (still) throw new Refused('cannot', 'This account is already being deleted.', { field: 'leaving' });
     c.touch(id, 'account'); return meOf(c.env, await accountOf(db, id), c.actor.fresh);
   },
-  'me.export': async (c: C<'me.export'>) => Response.json(await heldFor(c.env.DB, c.actor.account)),
-  'identity.export': async (c: C<'identity.export'>): Promise<unknown> => heldFor(c.env.DB, c.actor.account),
+  'me.export': async (c: C<'me.export'>) => Response.json(await heldFor(c.env, c.actor.account)),
+  'identity.export': async (c: C<'identity.export'>): Promise<unknown> => heldFor(c.env, c.actor.account),
   /** In fourteen days, unless they say `now`. Until then it can be kept, from here or by signing in again; nothing else that was in still is. */
   async 'me.delete'(c: C<'me.delete'>) {
     const db = c.env.DB, now = c.now.getTime(), a = await accountOf(db, c.actor.account), to = provedOf(a), post = (kind: 'leaving' | 'left', values = {}): { post?: Post } => to ? { post: { to, kind, values } } : {};
@@ -91,12 +97,21 @@ export const me = {
   /** Those with a recovery in them only count while it's still going on. */
   async 'identity.due'(c: C<'identity.due'>) {
     const now = c.now.getTime(), { results } = await c.env.DB.prepare('DELETE FROM notices WHERE rowid IN (SELECT rowid FROM notices WHERE at <= ? ORDER BY at LIMIT 200) RETURNING *').bind(now).all<{ account: string; at: number; title: string; body: string; tag: string; recovery: string | null }>(); let told = 0;
-    for (const n of results) { if (n.recovery && !await c.env.DB.prepare(`SELECT 1 FROM recoveries r WHERE r.id = ? AND ${GOING_ON}`).bind(n.recovery).first()) continue; c.tell({ account: n.account, title: n.title, body: n.body, url: n.tag === 'running' ? '/settings/running' : n.tag === 'leaving' ? '/' : '/settings/access', tag: n.tag, kind: 'account' }); c.touch(n.account, 'account'); told++; }
+    const letters: Post[] = [];
+    for (const n of results) {
+      // (of a way back in, or a new key that's been asked for, only while it's still to come)
+      const back = aboutBack(n.tag); if (back && n.tag.startsWith(LETTER)) {
+        const a = await c.env.DB.prepare('SELECT email, zone FROM accounts WHERE id = ? AND gone IS NULL').bind(n.account).first<{ email: string | null; zone: string }>(), s = a?.email ? await stopFor(c.env.DB, back, now) : null;
+        if (s) letters.push({ to: a!.email!, kind: 'back-made', values: { key: 'yes', stop: s.stop, ready: iso(s.ready), zone: a!.zone, held: 'yes' } }); continue;
+      }
+      if (back && !await c.env.DB.prepare(`SELECT 1 FROM backs b WHERE b.id = ?1 AND ${COMING('b', '?2')}`).bind(back, now).first()) continue;
+      if (n.recovery && !await c.env.DB.prepare(`SELECT 1 FROM recoveries r WHERE r.id = ? AND ${GOING_ON}`).bind(n.recovery).first()) continue; c.tell({ account: n.account, title: n.title, body: n.body, url: n.tag === 'running' ? '/settings/running' : n.tag === 'leaving' ? '/' : '/settings/access', tag: n.tag, kind: 'account' }); c.touch(n.account, 'account'); told++;
+    }
     // (worked out from the date and not kept as a notice, so that one that's moved leaves none behind. Nobody goes until 48 hours after it. The front
     //  door passes on 200 at once, and the rest wait for the next time)
-    const { results: going } = await c.env.DB.prepare('UPDATE accounts SET leaves_told = ?1 WHERE id IN (SELECT id FROM accounts WHERE leaves <= ?1 + ?2 AND leaves_told IS NULL AND gone IS NULL ORDER BY leaves LIMIT ?3) RETURNING id, leaves, zone').bind(now, TOLD, 200 - results.length).all<{ id: string; leaves: number; zone: string }>();
-    for (const a of going) { c.tell({ account: a.id, title: `Your account will be deleted on ${dayIn(a.zone, Math.max(a.leaves, now + TOLD))}`, body: GOING, url: '/', tag: 'leaving', kind: 'account' }); c.touch(a.id, 'account'); told++; }
-    return { told };
+    const { results: going } = await c.env.DB.prepare('UPDATE accounts SET leaves_told = ?1 WHERE id IN (SELECT id FROM accounts WHERE leaves <= ?1 + ?2 AND leaves_told IS NULL AND gone IS NULL ORDER BY leaves LIMIT ?3) RETURNING id, leaves, leaves_by, zone').bind(now, TOLD, 200 - results.length).all<{ id: string; leaves: number; leaves_by: string | null; zone: string }>();
+    for (const a of going) { c.tell({ account: a.id, title: `Your account will be deleted on ${dayIn(a.zone, Math.max(a.leaves, now + TOLD))}`, body: goingOf(a.leaves_by), url: '/', tag: 'leaving', kind: 'account' }); c.touch(a.id, 'account'); told++; }
+    return { told, ...(letters.length ? { letters } : {}) };
   },
   /** Only those who asked to go, whose time is up, and who were told so two days ago or more; and only while this version's own sweep has run each
    *  night, since one that doesn't know of the date lets them go on as if they'd never asked. They're marked before anything's removed, so nobody can

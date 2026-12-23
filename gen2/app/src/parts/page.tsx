@@ -5,7 +5,7 @@ import { useEffect } from 'preact/hooks';
 import { Welcome } from '@inflite/ui';
 
 let last = '';
-export function Page(p: ComponentProps<typeof Welcome>) {
+export function Page(p: ComponentProps<typeof Welcome> & { title: string }) {
   useEffect(() => { const moved = last && last !== p.title; last = p.title; if (!moved) return; scrollTo(0, 0); const on = document.activeElement; if (!on || on === document.body) document.querySelector<HTMLElement>('#main h1')?.focus(); }, [p.title]);
   return <Welcome {...p} />;
 }

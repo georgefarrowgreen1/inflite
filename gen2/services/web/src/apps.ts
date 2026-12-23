@@ -1,9 +1,9 @@
 // Outside apps: OAuth 2.1 with PKCE. The library keeps clients, codes and tokens; who allowed what is identity's, so
 // ending an app in the list of access stops it at once. The page that asks is the app's own screen, /apps/allow.
-import { Refused, routes, scopes, type Actor, type RouteSpec, type Scope } from '@inflite/contract';
+import { Refused, routes, scopes, type Actor, type RouteName, type RouteSpec, type Scope } from '@inflite/contract';
 import { secret } from '@inflite/server';
 import type * as Library from '@cloudflare/workers-oauth-provider';
-import { itself, say, send } from './calls.ts';
+import { asSystem, itself, say, send } from './calls.ts';
 import type { Env, Special, World } from './env.ts';
 import { readUpTo } from './guard.ts';
 
@@ -53,6 +53,11 @@ export async function appActor(w: World, token: string, resources: string[]): Pr
   return null;
 }
 
+/** An app or a token was given what it asked for. Which route it was is counted, so that whoever let it in can see what it's used for: never what was in it, and nothing waits for it. */
+export function used(w: World, a: Actor | null, route: RouteName) {
+  if (a?.via === 'app' || a?.via === 'token') w.wait(send(w, 'access.used', asSystem(a), { body: { access: a.access, route } }).catch((e) => say('a use wasn’t counted', { request: w.request, code: (e as Refused).code })));
+}
+
 /** The request as the library sees it, checked again each time: it's never taken on trust from the page. */
 async function asked(w: World, a: Actor, request: string) {
   const api = need(w).api(w.env); let r: Library.AuthRequest, about: Library.ConsentDescription;
@@ -76,7 +81,7 @@ export const allow: Special = {
     const agreed = [...new Set(i.body.scopes)]; if (!agreed.length) throw new Refused('bad_request', 'Choose at least one thing it may do.', { field: 'scopes' });
     if (agreed.some((s) => !wants.includes(s))) throw new Refused('bad_request', 'That’s more than the app asked for.', { field: 'scopes' });
     const before = (await grants(w, a.account)).filter((g) => g.clientId === r.clientId && g.resource === r.resource);
-    const grant = `if2g_${secret()}`, { access } = await send(w, 'app.grant', { ...a, via: 'system' }, { body: { grant, name: about.clientName.trim().slice(0, 100) || 'An app', scopes: agreed } });
+    const grant = `if2g_${secret()}`, { access } = await send(w, 'app.grant', { ...a, via: 'system' }, { body: { grant, name: about.clientName.trim().slice(0, 100) || 'An app', scopes: agreed, site: w.own } });
     let url: string;
     try { url = (await api.completeAuthorization({ request: r, userId: a.account, metadata: { access } satisfies Kept, scope: agreed, props: { grant } satisfies Props, revokeExistingGrants: false })).redirectTo; }
     catch (e) { await send(w, 'access.end', a, { params: { id: access } }).catch(() => {}); throw e; }
@@ -90,19 +95,34 @@ interface Grant { id: string; access: string; clientId: string; resource?: strin
 async function grants(w: World, account: string): Promise<Grant[]> {
   if (!w.oauth || !w.env.OAUTH_KV) return [];
   const api = w.oauth.api(w.env), all: Grant[] = []; let cursor: string | undefined;
-  do { const r = await api.listUserGrants(account, { cursor, limit: 100 }); for (const g of r.items) all.push({ id: g.id, clientId: g.clientId, resource: Array.isArray(g.resource) ? g.resource[0] : g.resource, access: (g.metadata as Kept | null)?.access ?? '' }); cursor = r.cursor; } while (cursor && all.length < 1000);
+  do { const r = await api.listUserGrants(account, { cursor, limit: 100 }); for (const g of r.items) all.push({ id: g.id, clientId: g.clientId, resource: Array.isArray(g.resource) ? g.resource[0] : g.resource, access: (g.metadata as Kept | null)?.access ?? '' }); cursor = r.cursor; } while (cursor);
   return all;
 }
 export async function endApp(w: World, account: string, access: string) { for (const g of await grants(w, account)) if (g.access === access) await w.oauth!.api(w.env).revokeGrant(g.id, account); }
 export async function endApps(w: World, account: string) { for (const g of await grants(w, account)) await w.oauth!.api(w.env).revokeGrant(g.id, account); }
 
+/** One nobody's used for ninety days has ended by itself, and so has one that was let in and never came for its token. The library lets go of both without a word,
+ *  so what's in each person's list is held against what it still has, and the rest leave the list. One that can't just now is still there to be found the next night. */
+export async function ranOut(w: World, now = Date.now()): Promise<number> {
+  if (!w.oauth || !w.env.OAUTH_KV) return 0; let n = 0;
+  const { people } = await send(w, 'people.all', { ...itself('acc_inflite'), role: 'owner' });
+  for (const { account } of people.filter((p) => p.apps)) try {
+    const { access } = await send(w, 'access.list', itself(account)), on = new Set((await grants(w, account)).map((g) => g.access));
+    // (one let in today may not be in the library's list yet)
+    for (const x of access) if (x.kind === 'app' && !on.has(x.id) && Date.parse(x.created) <= now - DAY * 1e3) { await send(w, 'access.end', itself(account), { params: { id: x.id } }); n++; }
+  } catch (e) { say('apps that ran out are still listed', { code: (e as { code?: string }).code ?? 'broken' }); }
+  return n;
+}
+
 /** The library's own addresses. An app that signs itself out leaves the person's list too. */
 export const isOAuth = (path: string) => path === TOKEN || path === REGISTER || path === '/.well-known/oauth-authorization-server';
 export async function oauth(w: World, sent: Request, ctx: ExecutionContext): Promise<Response> {
-  const o = need(w); let leaving: { account: string; grant: Grant } | undefined, r = sent;
-  if (r.method === 'POST') {
-    const b = await readUpTo(sent, 64 << 10); r = new Request(sent.url, { method: 'POST', headers: sent.headers, body: b });
-    const f = new URLSearchParams(new URL(r.url).pathname === TOKEN ? new TextDecoder().decode(b) : ''), [account, id] = (f.get('token') ?? '').split(':');
+  const o = need(w); let leaving: { account: string; grant: Grant } | undefined; const { pathname, search } = new URL(sent.url), url = w.own + pathname + search;
+  // (the library only knows itself at its own address, so what's asked for anywhere else is put to it there)
+  let r = sent.method === 'POST' || url === sent.url ? sent : new Request(url, sent);
+  if (sent.method === 'POST') {
+    const b = await readUpTo(sent, 64 << 10); r = new Request(url, { method: 'POST', headers: sent.headers, body: b });
+    const f = new URLSearchParams(pathname === TOKEN ? new TextDecoder().decode(b) : ''), [account, id] = (f.get('token') ?? '').split(':');
     if (!f.has('grant_type') && account && id) { const grant = (await grants(w, account)).find((g) => g.id === id); if (grant) leaving = { account, grant }; }
   }
   const res = await o.fetch(r, w.env, ctx);

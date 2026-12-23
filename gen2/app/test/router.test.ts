@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { MOVED, at, closePane, go, isPlace, linkOf, look, ways } from '../src/router.ts';
+import { MOVED, at, closePane, go, isOld, isPlace, linkOf, look, ways } from '../src/router.ts';
 
 const says = (url: string, under?: string) => { const w = look(url, under); return [w.list.screen, w.pane?.screen ?? null, w.under]; };
 test('every address shows its own screen, with what’s in it', () => {
@@ -39,6 +39,16 @@ test('recording and riding have the whole screen, and the rest of Astra is a pla
 });
 test('Fitness’s settings open beside the rest', () => assert.deepEqual([look('/settings/fitness', '/fitness').pane?.params, look('/settings/fitness', '/fitness').under], [{ section: 'fitness' }, '/settings']));
 test('an old email address is put back from a letter, by anyone it was sent to', () => { const w = look('/undo#abc'); assert.deepEqual([w.list.screen, w.list.params, w.open, w.bare], ['welcome', { step: 'undo' }, true, true]); });
+test('people, and the first InFlite, are parts of Settings; what a letter leads to is the way in', () => {
+  for (const part of ['people', 'people/first']) assert.deepEqual([look(`/settings/${part}`, '/library').pane?.params, look(`/settings/${part}`, '/library').under], [{ section: part }, '/settings']);
+  for (const [path, step] of [['back', 'come-back'], ['stop', 'stop']] as const) { const w = look(`/welcome/${path}`); assert.deepEqual([w.list.screen, w.list.params, w.open, w.bare], ['welcome', { step }, true, true]); }
+  const c = look('/contact'); assert.deepEqual([c.list.screen, c.open, c.bare], ['contact', true, true]); const s = look('/stayed/hive'); assert.deepEqual([s.list.screen, s.list.params, s.open, s.bare, s.pane], ['stayed', { what: 'hive' }, true, false, undefined]);
+});
+test('an address that may be from before is known by its look, and none of ours is taken for one', () => {
+  for (const old of ['/#files', '/#files=1a2b', '/#notify', '/#go=%2Fnotes%2F', '/#signin-today&then=%2F', '/?from=icon#apps', '/calendar/#week', '/calendar#item=a', '/notes/#item=a&edit', '/people/#item=a', '/weather/#day=2026-12-21', '/markets/#s=ABC', '/fitness/#act=9', '/mail/#thread=a-b_1', '/mail/standalone/#thread=abc', '/mail/standalone#later', '/chats/#open=x', '/chats/in/#reset=x', '/hive/#conversations=a', '/today/#morning', '/os/#x', '/roof/life/x', '/os/x', '/hive/x', '/calendar', '/calendar/', '/hive', '/atlas/', '/tracker', '/today/', '/os', '/nothing/here', '/weather/?lat=1&lon=2&name=Lewes', '/weather?lat=1&lon=2&name=Lewes']) assert.equal(isOld(old), true, old);
+  for (const ours of ['/', '/?a=1', '/weather', '/weather/', '/weather?lat=1&lon=2&label=Lewes', '/weather#places=W10', '/#notify=1', '/library?kind=note', '/library/', '/fitness/plan#notify=1', '/join#abcdefgh', '/undo#abc', '/qr/x#abc', '/welcome/back#a.b', '/welcome/stop#a.b', '/people/ask#abcdefgh', '/people/chat/x#y', '/note/itm_1#part', '/mail/g1_x#y', '/mail/standalone', '/mail/standalone/', '/mail/box/later#x', '/notes/', '/chats/']) assert.equal(isOld(ours), false, ours);
+  for (const at of [...ways.map((w) => w.at), ...Object.keys(MOVED)]) assert.equal(isOld(at), false, at);
+});
 test('a screen with nothing round it is never beside anything, or under it', () => {
   ways.unshift({ at: '/try/whole', screen: 'fitness', title: 'Try', whole: true, wide: true });
   try {
@@ -47,15 +57,15 @@ test('a screen with nothing round it is never beside anything, or under it', () 
   } finally { ways.shift(); }
 });
 test('only what a signed-out person may see is open', () => {
-  for (const at of ['/', '/item/a', '/people', '/mail', '/money', '/settings', '/qr/x', '/apps/allow', '/nothing', '/fitness', '/fitness/record', '/astra', '/week', '/month', '/bin']) assert.equal(look(at).open, false, at);
-  for (const at of ['/welcome', '/join', '/signin', '/recover', '/undo', '/weather', '/privacy']) assert.equal(look(at).open, true, at);
+  for (const at of ['/', '/item/a', '/people', '/mail', '/money', '/settings', '/qr/x', '/apps/allow', '/nothing', '/fitness', '/fitness/record', '/astra', '/week', '/month', '/bin', '/settings/people', '/settings/people/first']) assert.equal(look(at).open, false, at);
+  for (const at of ['/welcome', '/join', '/signin', '/recover', '/undo', '/weather', '/privacy', '/contact', '/welcome/back', '/welcome/stop', '/stayed/pigeons']) assert.equal(look(at).open, true, at);
 });
 test('a plain click on a link in the app stays in the app; anything else is left to the browser', () => {
   Object.assign(globalThis, { location: { href: 'https://2.inflite.ai/library', origin: 'https://2.inflite.ai' } });
   const click = (href: string, e: object = {}, a: { download?: boolean; target?: string } = {}) => linkOf({ button: 0, defaultPrevented: false, target: { closest: () => ({ href: new URL(href, 'https://2.inflite.ai/library').href, target: a.target ?? '', hasAttribute: () => !!a.download, getAttribute: () => href }) }, ...e } as unknown as MouseEvent);
   assert.equal(click('/item/a?b=1#c'), '/item/a?b=1#c'); assert.equal(click('/day'), '/day');
-  for (const [href, e, a] of [['https://elsewhere.example/day'], ['/v2/files/x'], ['/icon-192.png'], ['/gen1/x'], ['#pane'], ['/day', { metaKey: true }], ['/day', { button: 1 }], ['/day', { defaultPrevented: true }], ['/day', {}, { target: '_blank' }], ['/day', {}, { download: true }]] as [string, object?, object?][]) assert.equal(click(href, e, a), null, href);
-  assert.equal(isPlace('/library'), true); assert.equal(isPlace('/hive/roof/x'), false);
+  for (const [href, e, a] of [['https://elsewhere.example/day'], ['/v2/files/x'], ['/icon-192.png'], ['/gen1/x'], ['/auth/#reset=x'], ['/account/'], ['#pane'], ['/day', { metaKey: true }], ['/day', { button: 1 }], ['/day', { defaultPrevented: true }], ['/day', {}, { target: '_blank' }], ['/day', {}, { download: true }]] as [string, object?, object?][]) assert.equal(click(href, e, a), null, href);
+  assert.equal(isPlace('/library'), true); assert.equal(isPlace('/hive/roof/x'), false); for (const theirs of ['/auth', '/auth/', '/account/x']) assert.equal(isPlace(theirs), false, theirs); assert.equal(isPlace('/accounts'), true);
 });
 
 test('what’s said about a chat is a page in from the chat, and a link to chat isn’t someone called “ask”', () => {

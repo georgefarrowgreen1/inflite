@@ -91,7 +91,7 @@ test('undo pressed at any moment as a removal goes brings it back', async () => 
   }));
 });
 test('what a device keeps for when there’s no connection says nothing of a space that’s been left, or of a note since sealed', async () => {
-  const { w, a } = await home(), db = memoryDb(), m = await w.device(maya, db), kept = async (words: RegExp) => (await db.all('answers')).flatMap(([k, v]) => words.test(JSON.stringify(v)) ? [k] : []);
+  const { w, a } = await home(), db = memoryDb(), m = await w.device(maya, db), kept = async (words: RegExp) => (await db.all('answers')).flatMap(([k, v]) => words.test(JSON.stringify({ ...v as object, /* when it was asked for is a long number, which can have the code's in it */ at: 0 })) ? [k] : []);
   const look = async (id: string) => { for (const [n, q] of [['items.list', { query: { space: 'spc_home' } }], ['items.get', { params: { id } }], ['library.get', { query: {} }], ['journal.list', { query: {} }], ['spaces.list', {}], ['search', { query: { q: 'cellar' } }]] as const) { const r = m.route(n as 'items.get', q as never), off = r.use(); await until(() => r.data.value); await rest(); off(); } };
   const code = (await a.items.make({ ...note, title: 'Cellar', data: { kind: 'note', body: '<p>Code 4417</p>' } }).saved).id, list = (await a.items.make({ ...note, title: 'Bags' }).saved).id; await m.pull(); await look(code); await look(list); assert.ok((await kept(/4417|Cellar/)).length > 2);
   // (taken out of the space, sealed on another device, and then the space itself)

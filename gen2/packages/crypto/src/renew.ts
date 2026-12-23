@@ -6,25 +6,26 @@ import { lockChat, lockSecret, newKeys, openKeys, openSecret, type Sealed } from
 import { ECDH, importPair, privateJwk, type PrivateJwk } from './pairs.ts';
 import { newAccountKey } from './wraps.ts';
 
-/** Every account key and `box` pair this account has had before, by what's in `was`. */
-interface Before { ak: Record<string, string>; box: PrivateJwk[] }
+/** Every account key and `box` pair this account has had before, by what's in `was`; and `ask`, where one was started again without and then brought back. */
+interface Before { ak: Record<string, string>; box: PrivateJwk[]; ask?: string[] }
 const none = (): Before => ({ ak: {}, box: [] });
 async function before(ak: Uint8Array, sealed: Sealed[]): Promise<Before> {
   const s = sealed.find((x) => x.name === 'was'); if (!s) return none(); const b = json<Before | null>(await openSecret(ak, s)); check(b && typeof b.ak === 'object' && Array.isArray(b.box), 'unsupported'); return b;
 }
-export interface Was { /** the account key that was in use then, if it's one of theirs */ ak(epoch: number): Bytes | undefined; /** newest first */ box: CryptoKeyPair[] }
+export interface Was { /** the account key that was in use then, if it's one of theirs */ ak(epoch: number): Bytes | undefined; /** newest first */ box: CryptoKeyPair[]; /** Ask's keys from before, newest first */ ask: Bytes[] }
 export async function openWas(ak: Uint8Array, sealed: Sealed[]): Promise<Was> {
-  const b = await before(ak, sealed); return { ak: (epoch) => Object.hasOwn(b.ak, String(epoch)) ? unb64u(b.ak[String(epoch)]!) : undefined, box: await Promise.all(b.box.map((j) => importPair(privateJwk(j), ECDH))) };
+  const b = await before(ak, sealed); return { ak: (epoch) => Object.hasOwn(b.ak, String(epoch)) ? unb64u(b.ak[String(epoch)]!) : undefined, box: await Promise.all(b.box.map((j) => importPair(privateJwk(j), ECDH))), ask: (b.ask ?? []).map((x) => unb64u(x)) };
 }
 /** Which account key a sealed note takes. */
 export const noteEpoch = (sealed: string): number => { const b = unb64u(sealed.slice(0, 8), 'wrong_key'); check(b.length === 6, 'wrong_key'); return readU32(b, 1); };
 
 export interface Renewed { ak: Uint8Array; epoch: number; keys: { box: string; sign: string }; /** the public half of the Chat key, which stays as it was */ chat: string; sealed: Sealed[] }
-/** The next account key, with `box` and `sign` to go with it. The Chat key and Ask's are the same ones, locked again. */
-export async function renewKeys(ak: Uint8Array, epoch: number, sealed: Sealed[]): Promise<Renewed> {
+/** The next account key, with `box` and `sign` to go with it. The Chat key and Ask's are the same ones, locked again. `to`: its number, when that isn't
+ *  the next one: an earlier key's takes the one after whichever is in use, so that no number is ever two keys'. */
+export async function renewKeys(ak: Uint8Array, epoch: number, sealed: Sealed[], to = epoch + 1): Promise<Renewed> {
   const old = await openKeys(ak, sealed); check(!old.chatShut, 'missing'); const b = await before(ak, sealed), mine = json<{ ecdh: PrivateJwk }>(await openSecret(ak, sealed.find((s) => s.name === 'box')!)).ecdh;
-  const to = epochOf(epoch + 1), next = newAccountKey(), k = await newKeys(next, to), chat = await lockChat(next, to, old.chatJwk), ask = sealed.find((s) => s.name === 'ask');
-  const was = await lockSecret(next, to, 'was', utf8(JSON.stringify({ ak: { ...b.ak, [epoch]: b64u(accountKey(ak)) }, box: [privateJwk(mine), ...b.box] } satisfies Before)));
+  check(epochOf(to) > epoch); const next = newAccountKey(), k = await newKeys(next, to), chat = await lockChat(next, to, old.chatJwk), ask = sealed.find((s) => s.name === 'ask');
+  const was = await lockSecret(next, to, 'was', utf8(JSON.stringify({ ...b, ak: { ...b.ak, [epoch]: b64u(accountKey(ak)) }, box: [privateJwk(mine), ...b.box] } satisfies Before)));
   // (one that won't open never held anything: Ask starts with a new one)
   const kept = ask && await openSecret(ak, ask).then((bytes) => lockSecret(next, to, 'ask', bytes), () => lockSecret(next, to, 'ask', newAccountKey()));
   return { ak: next, epoch: to, keys: k.keys, chat: chat.pub, sealed: [...k.sealed, chat.sealed, was, ...(kept ? [kept] : [])] };
@@ -37,4 +38,18 @@ export async function renewalText(r: Renewal): Promise<string> {
   const all = context('inflite2/renew/1', r.from, r.keys.box, r.keys.sign, r.chat, Number(r.others), r.sealed.length, ...[...r.sealed].sort(name).flatMap((s) => [s.name, s.iv, s.box, s.epoch]),
     r.wraps.length, ...[...r.wraps].sort(name).flatMap((w) => [w.id, w.kind, w.for, w.alg, w.salt ?? '', w.iv ?? '', w.box, w.epoch, w.proof ?? '']));
   return `renew:${r.from}:${b64u(new Uint8Array(await crypto.subtle.digest('SHA-256', all)))}`;
+}
+
+export interface Held { ak: Uint8Array; epoch: number; sealed: Sealed[] }
+/** `was` for the key in use, `now`, with an earlier one, `then`, and all it had before, put in beside what's there. So whatever either has locked opens. */
+export async function joinWas(now: Held, then: Held): Promise<Sealed> {
+  const of = async (h: Held, name: 'box' | 'chat') => { const s = h.sealed.find((x) => x.name === name); return s ? privateJwk(json<{ ecdh: JsonWebKey }>(await openSecret(h.ak, s)).ecdh) : null; };
+  const [a, b, { chatShut }, ask] = await Promise.all([before(now.ak, now.sealed), before(then.ak, then.sealed), openKeys(then.ak, then.sealed), then.sealed.find((s) => s.name === 'ask'), openKeys(now.ak, now.sealed)]); check(then.epoch < now.epoch);
+  // (one of these that won't open never did, and is no reason to leave the rest)
+  const chat = chatShut ? null : await of(then, 'chat'), box = [...a.box, ...(chat ? [chat] : []), (await of(then, 'box'))!, ...b.box], asks = [...(a.ask ?? []), ...(ask ? await openSecret(then.ak, ask).then((x) => [b64u(new Uint8Array(x))], () => []) : []), ...(b.ask ?? [])];
+  return lockSecret(now.ak, now.epoch, 'was', utf8(JSON.stringify({ ak: { ...b.ak, [then.epoch]: b64u(accountKey(then.ak)), ...a.ak }, box: box.filter((j, i) => box.findIndex((x) => x.d === j.d) === i), ...(asks.length ? { ask: [...new Set(asks)] } : {}) } satisfies Before)));
+}
+/** What both signing keys sign to put `was` there: which key is joined to which, and the `was` it's made from (null: none), so that one made from anything older isn't taken. */
+export async function joinText(then: number, now: number, was: Sealed, from: Pick<Sealed, 'iv' | 'box'> | null): Promise<string> {
+  return `join:${then}:${now}:${b64u(new Uint8Array(await crypto.subtle.digest('SHA-256', context('inflite2/join/1', then, now, was.iv, was.box, from?.iv ?? '', from?.box ?? ''))))}`;
 }

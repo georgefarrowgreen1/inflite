@@ -3,11 +3,12 @@
 //   node tools/release.mjs next --go          does it
 //   node tools/release.mjs next --check       only whether the site answers
 //   node tools/release.mjs next --back FILE   back to the versions noted in FILE, which every release writes first (.state/releases)
+// The older InFlite's addresses are never its business (tools/switch.mjs): it says if they changed under it, and won't go back to a release that doesn't know them.
 //   …next --only status, with any of these    the status page alone. An ordinary release never sends it, and it can go out while InFlite is down
 // It won't put a site back, by hand or by itself, to a version that would spoil what's kept there now (tools/floor.mjs). --anyway is for the owner alone: it does, and says what will go wrong.
 // Databases come first: a migration only ever adds, so the version that's running keeps working (tools/test/release.test.ts holds them to it).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, join, resolve } from 'node:path'; import { setTimeout as wait } from 'node:timers/promises';
-import { ALONE, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { below, exact, FIRST, FLOORS, order, reasons, says } from './floor.mjs'; import { list, look, lookAlone, migrations } from './ready.mjs'; import { root } from './source.mjs';
+import { ALONE, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { below, exact, FIRST, FLOORS, order, reasons, says } from './floor.mjs'; import { list, look, lookAlone, migrations } from './ready.mjs'; import { root } from './source.mjs'; import { changed, tooFar, zone } from './zone.mjs';
 
 export const stored = (site, which = SERVICES) => which.filter((s) => site.services[s].d1_databases?.length && migrations(s).length);
 /** This release's own number. */
@@ -73,7 +74,7 @@ async function prepared(site, todo, run, say) {
 }
 
 /** Back to what a release noted before it began, as `keep` was given it (or, from before 2.1, the versions alone). Returns whether it's there. Below a floor it changes nothing, unless it's `anyway`. */
-export async function goBack(site, kept, { run = wrangler, say = console.log, check = settled, fetch: get = fetch, floors = FLOORS, number = NUMBER, anyway = false } = {}) {
+export async function goBack(site, kept, { run = wrangler, say = console.log, check = settled, fetch: get = fetch, floors = FLOORS, number = NUMBER, anyway = false, laid } = {}) {
   const was = kept.services ?? kept, to = (kept.services && exact(kept.release)) ?? FIRST; if (!SERVICES.some((s) => was[s])) { say('That file names no version to go back to. Nothing was changed.'); return false; }
   // (going back mustn't wait on this: with nothing known, what depends on it counts as so)
   const now = await running(site, run).catch(() => null), { seen, unsure } = await numbers(site, now, { run, fetch: get }), stops = await below(site, to, { seen, unsure, mine: number, run, floors });
@@ -81,11 +82,15 @@ export async function goBack(site, kept, { run = wrangler, say = console.log, ch
     if (!anyway) { say(`It can’t go back to ${to}. The oldest it can go back to is ${stops[0].version}:\n${reasons(stops)}\nNothing was changed. Put it right with a new release instead.`); return false; }
     say(`Going back to ${to} all the same, as you asked. This is what goes wrong:\n${reasons(stops)}`);
   }
+  const far = await tooFar(site, kept, laid); if (far) { say(anyway ? `Going back all the same, as you asked. ${far}` : `${far}\nNothing was changed.`); if (!anyway) return false; }
   const left = await back(site, was, { run, say }); if (left.length) { say(`Couldn’t put back ${list(left)}. Do it by hand in each one’s folder: npx wrangler rollback`); return false; }
   const w = await check(site, { release: kept.services ? exact(kept.release) : null }); await note(site, run, say, !w, to, `Went back${seen.length ? ` from ${seen.at(-1)}` : ''}. ${w ?? ''}`.trim()); say(w ? `Every part was put back, and it’s still not right. ${w}` : `${site.origin} answers, and is ${to} again.`); return !w;
 }
-/** A whole release. Returns whether it's out; if it isn't, what was running before is running again, unless that would spoil what's kept there now. */
-export async function release(site, { run = wrangler, say = console.log, ready = look, check = settled, version = built, keep = () => {}, note: why, number = NUMBER, fetch: get = fetch, floors = FLOORS, anyway = false } = {}) {
+/** The routes laid just now, or null when they couldn't be read. */
+const laidNow = (site) => zone(site).routes().catch(() => null);
+/** A whole release. Returns whether it's out; if it isn't, what was running before is running again, unless that would spoil what's kept there now. Either way, it says if any route changed meanwhile. */
+export async function release(site, { laid = laidNow, say = console.log, ...o } = {}) { const had = await laid(site), out = await send(site, { ...o, say }), odd = out || had ? changed(had, await laid(site)) : null; if (odd) say(odd); return out; }
+async function send(site, { run = wrangler, say, ready = look, check = settled, version = built, keep = () => {}, note: why, number = NUMBER, fetch: get = fetch, floors = FLOORS, anyway = false } = {}) {
   const todo = steps(site, why, number), found = await ready(site), plan = found.find((f) => f.plan); if (stopped(found, say)) return false;
   if (plan) say(`${plan.what} ${plan.how}`);
   const was = await running(site, run), worked = !await check(site, { least: true }, { tries: 3 }), { seen, unsure } = await numbers(site, was, { run, fetch: get }), from = seen[0] ?? FIRST;
