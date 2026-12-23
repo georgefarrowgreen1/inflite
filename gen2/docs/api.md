@@ -114,7 +114,7 @@ Begin signing in, or confirming it’s you. `signin.start`
 Finish signing in with a passkey. `signin.finish`
 
 - Who: anyone. At most 30 a minute
-- Sent in the body: `{ ceremony: string, credential: { [name]: anything }, device: string }`
+- Sent in the body: `{ ceremony: string, credential: { [name]: anything }, device: string, zone?: string }`
 - Answer: `{ me: Me, wraps: Wrap[], sealed: Sealed[] }`
 
 ### POST /v2/signin/current

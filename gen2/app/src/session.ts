@@ -116,7 +116,7 @@ export async function join({ invite, name }: { invite: string; name: string }): 
 }
 export async function signIn(): Promise<Entered> {
   const start = await call('signin.start', { body: { purpose: 'signin' } }), p = await use(options(start.options));
-  const r = await call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName() } });
+  const r = await call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName(), zone: zone() } });
   const e = await entered(r.me, r.sealed, await withPasskey(p, r.wraps, r.sealed)); remember(p);
   // (a passkey from the first generation: the one tap is enough to set the account key up too)
   return e.key === 'none' && p.prf ? { ...e, key: (await setUpKey().catch(() => null)) ? 'open' : 'none' } : e;
@@ -132,7 +132,7 @@ let confirming: Promise<void> | null = null;
 export function confirm(): Promise<void> {
   return confirming ??= (async () => {
     const start = await call('signin.start', { body: { purpose: 'confirm' } }), p = await use(options(start.options)).catch(async (e: unknown) => { throw key && (await otherWays().catch(() => null))?.passkey === 'gone' ? no('That was cancelled, or took too long. If this device has no passkey of its own yet, add one first, in Settings, under Ways back in.', 'passkey') : e; });
-    const r = await call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName() } }); remember(p);
+    const r = await call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName(), zone: zone() } }); remember(p);
     if (!await held()) { const k = await withPasskey(p, r.wraps, r.sealed); if (k) await keep(k); else keyState.value = r.sealed.length ? 'locked' : 'none'; } await signedIn(r.me);
   })().finally(() => { confirming = null; });
 }

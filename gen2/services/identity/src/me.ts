@@ -3,6 +3,7 @@ import { Refused } from '@inflite/contract';
 import { iso } from '@inflite/server';
 import { asideOf } from './earlier.ts';
 import { DAY, type C, type Env } from './env.ts';
+import { leftHere } from './first.ts';
 import { checkGen1, due, owe, payOwed } from './gen1.ts';
 import { GOING_ON } from './recover.ts';
 import { nameFor, zoned } from './signin.ts';
@@ -34,6 +35,7 @@ async function remove(c: C<'me.delete'> | C<'identity.remove'>) {
   const db = c.env.DB, id = c.actor.account, a = await db.prepare('SELECT * FROM accounts WHERE id = ?').bind(id).first<Account>(); if (!a) return { ok: true as const };
   const { results } = await db.prepare("SELECT account FROM wraps WHERE kind = 'trusted' AND whose = ?").bind(id).all<{ account: string }>();
   await db.batch([
+    ...(a.gen1 && !a.gen1_made ? [leftHere(db, a, c.now.getTime())] : []),
     ...(a.gen1 ? [owe(db, a.gen1, a.gen1_made ? 'remove' : 'end')] : []), db.prepare("DELETE FROM wraps WHERE kind = 'trusted' AND whose = ?").bind(id),
     db.prepare('UPDATE invites SET used_by = NULL WHERE used_by = ?').bind(id), db.prepare('DELETE FROM ceremonies WHERE account = ?').bind(id), db.prepare('DELETE FROM once WHERE account = ?').bind(id), db.prepare('DELETE FROM accounts WHERE id = ?').bind(id),
   ]);

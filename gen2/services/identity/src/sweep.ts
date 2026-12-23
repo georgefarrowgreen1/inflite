@@ -1,9 +1,10 @@
 // Once a day: tidy up, tell the first generation what it hasn't heard, and look for accounts deleted there. One that has gone
 // takes nothing with it: everything here stays, the way in from there is shut, and whoever's it was is told once. Only someone
-// who asks for it here is removed, by the front door, from every service (`identity.gone`, then each service's own remove).
+// who asks for it here is removed, or somebody who never came here and has gone from there, by the front door, from every service (`identity.gone`, then each service's own remove).
 import { Refused } from '@inflite/contract';
-import { chunks, together } from '@inflite/server';
+import { chunks, iso, together } from '@inflite/server';
 import { DAY, HOUR, type Env } from './env.ts';
+import { goneSince } from './first.ts';
 import { aliveOf, connected, ownWay, payOwed } from './gen1.ts';
 import { dayIn, goingOf } from './store.ts';
 
@@ -15,12 +16,16 @@ export const TOLD = 2 * DAY;
 /** Of someone marked as going: they asked to, and were told in time. Anything else is the version before's mark. */
 export const GOES = `(leaves IS NOT NULL AND leaves_told <= gone - ${TOLD})`;
 export async function sweep(env: Env, now = Date.now()): Promise<Swept> {
-  const db = env.DB, r = await together(db, [
+  const db = env.DB, day = (t: number) => iso(t).slice(0, 10), r = await together(db, [
     db.prepare('DELETE FROM ceremonies WHERE expires < ?').bind(now), db.prepare('DELETE FROM qr WHERE expires < ?').bind(now), db.prepare('DELETE FROM recoveries WHERE expires < ?').bind(now),
     db.prepare("DELETE FROM wraps WHERE kind = 'device' AND whose IN (SELECT id FROM sessions WHERE seen < ?1 OR created < ?2)").bind(now - 180 * DAY, now - 365 * DAY), db.prepare('DELETE FROM sessions WHERE seen < ? OR created < ?').bind(now - 180 * DAY, now - 365 * DAY), db.prepare('DELETE FROM tokens WHERE expires < ?').bind(now),
     db.prepare('DELETE FROM invites WHERE COALESCE(used, expires) < ?').bind(now - 30 * DAY), db.prepare('DELETE FROM events WHERE at < ?').bind(now - 365 * DAY), db.prepare('DELETE FROM once WHERE at < ?').bind(now - DAY),
     db.prepare('DELETE FROM notices WHERE at < ?').bind(now - 2 * DAY), db.prepare('DELETE FROM names WHERE until < ?').bind(now),
     db.prepare('DELETE FROM email_undos WHERE expires < ?').bind(now), db.prepare('DELETE FROM email_changes WHERE expires < ?1 AND day < ?1 - ?2').bind(now, DAY), db.prepare("DELETE FROM reports WHERE state = 'closed' AND closed < ?").bind(now - 365 * DAY),
+    // (a way back in stays with the sign-in it made: that's what lets its first passkey be added)
+    db.prepare('DELETE FROM backs WHERE expires < ? AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.id = backs.session)').bind(now - DAY), db.prepare('DELETE FROM old_keys WHERE until < ?').bind(now), db.prepare('DELETE FROM uses WHERE day < ?').bind(day(now - 30 * DAY)),
+    db.prepare('DELETE FROM letters WHERE at < ?').bind(now - 365 * DAY), db.prepare('DELETE FROM owner_log WHERE at < ?').bind(now - 365 * DAY),
+    db.prepare('DELETE FROM senders WHERE day < ?').bind(day(now)), db.prepare("DELETE FROM settings WHERE k = 'salt' AND at < ?").bind(Date.parse(day(now))),
   ]);
   // (anyone going who didn't ask to, or not until later, was marked by the version before 2.1, for an older account that had gone. They're let back
   //  in, whether or not the first generation answers, and it's looked at afresh. Whoever did ask is signed out)
@@ -29,7 +34,8 @@ export async function sweep(env: Env, now = Date.now()): Promise<Swept> {
   if (!connected(env)) return out;
   // (one that's failing says nothing about the rest)
   out.owed = await payOwed(env); const seen = await look(env, now); if (!seen) return { ...out, held: true };
-  out.asked = seen.asked; out.missing = seen.gone.length; out.held = tooMany(out.missing, out.asked); if (!out.held) out.marked = await believe(env, seen, now); return out;
+  out.asked = seen.asked; out.missing = seen.gone.length; out.held = tooMany(out.missing, out.asked); if (!out.held) out.marked = await believe(env, seen, now);
+  if (!out.held) await goneSince(env, now).catch((e: unknown) => { if (!(e instanceof Refused)) throw e; }); return out;
 }
 /** The version before takes no notice of anyone's date: whoever asked to go uses InFlite as though they hadn't. So if a night was missed, everyone
  *  waiting has fourteen days again and hears so, before this one's written down. A day too long can be put right, and a day too short can't.
@@ -52,8 +58,8 @@ async function putOff(db: D1Database, now: number): Promise<number> {
 const ASKED = 'gen1 IS NOT NULL AND gen1_wanted = 0 AND gen1_gone IS NULL AND gone IS NULL';
 /** More at once than would leave by themselves: it's a first generation that's broken, or the wrong one. */
 const tooMany = (missing: number, asked: number) => missing > 1 && missing * 2 >= asked || missing > Math.max(3, asked / 5);
-/** How many couldn't be found the last time it answered, when that's too many to believe. Otherwise none. */
-export async function unsure(db: D1Database): Promise<number> { const n = (await db.prepare(`SELECT COUNT(*) AS asked, COUNT(gone_seen) AS missing FROM accounts WHERE ${ASKED}`).first<{ asked: number; missing: number }>())!; return tooMany(n.missing, n.asked) ? n.missing : 0; }
+/** How many couldn't be found the last time it answered, when that's too many to believe. Otherwise none, and none once it's been stopped: nobody can look again. */
+export async function unsure(db: D1Database): Promise<number> { const n = (await db.prepare(`SELECT COUNT(*) AS asked, COUNT(gone_seen) AS missing FROM accounts WHERE ${ASKED} AND NOT EXISTS (SELECT 1 FROM settings WHERE k = 'first' AND v = 'shut')`).first<{ asked: number; missing: number }>())!; return tooMany(n.missing, n.asked) ? n.missing : 0; }
 
 interface Seen { asked: number; gone: string[]; deleting: string[] }
 const IN = 'gen1 IN (SELECT value FROM json_each(?1))', TELL = 'INSERT INTO notices (account, at, title, body, tag)', NOTE = 'INSERT INTO events (account, at, say)';
@@ -82,8 +88,11 @@ const SURE = `FROM accounts WHERE ${IN} AND ${ASKED} AND gone_seen <= ?2 - ${20 
 async function believe(env: Env, s: Seen, now: number): Promise<number> {
   const db = env.DB, gone = JSON.stringify(s.gone), going = JSON.stringify(s.deleting), own = ownWay('accounts.id', '?6');
   // (one made there for Chat was never theirs to know of, and someone who's asked to leave has no use for what stays)
-  const theirs = 'gen1_made = 0 AND leaves IS NULL', unsaid = 'NOT EXISTS (SELECT 1 FROM events e WHERE e.account = accounts.id AND e.say = ?3)', leaving = `FROM accounts WHERE ${IN} AND ${ASKED} AND ${theirs} AND gen1_told IS NULL`;
+  const theirs = 'gen1_made = 0 AND leaves IS NULL AND waiting IS NULL', goes = now + 30 * DAY, unsaid = 'NOT EXISTS (SELECT 1 FROM events e WHERE e.account = accounts.id AND e.say = ?3)', leaving = `FROM accounts WHERE ${IN} AND ${ASKED} AND ${theirs} AND gen1_told IS NULL`;
   const r = await db.batch([
+    // (somebody waiting who's deleted theirs there has asked to be deleted, and doesn't know there's a copy. So it goes, with a month for whoever runs InFlite to hear of it)
+    db.prepare(`${TELL} SELECT o.id, ?2, w.name || ' deleted their account in the first InFlite', ?3, 'running' FROM (SELECT name, waiting ${SURE} AND waiting IS NOT NULL AND leaves IS NULL) w JOIN ${OWNER}`).bind(gone, now, `They’d never come here, so what was brought across for them goes too, on ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' }).format(goes)}.`),
+    db.prepare(`UPDATE accounts SET leaves = ?3, leaves_told = ?2, leaves_by = NULL WHERE id IN (SELECT id ${SURE} AND waiting IS NOT NULL AND leaves IS NULL)`).bind(gone, now, goes),
     // (told already that it was going, they hear again only if there's something for them to do. The version before told some the first time it was missing, and that's in their list)
     db.prepare(`${TELL} SELECT id, ?2, ?3, CASE WHEN ${own} THEN ?4 ELSE ?5 END, 'access' ${SURE} AND ${theirs} AND (gen1_told IS NULL AND ${unsaid} OR NOT ${own})`).bind(gone, now, GONE, STAYS, ADD, env.RP_ID), db.prepare(`${NOTE} SELECT id, ?2, ?3 ${SURE} AND ${theirs} AND ${unsaid}`).bind(gone, now, GONE),
     db.prepare(`${TELL} SELECT o.id, ?2, CASE n WHEN 1 THEN 'A chat account has gone from the first InFlite' ELSE n || ' chat accounts have gone from the first InFlite' END, ?3, 'running' FROM (SELECT COUNT(*) AS n ${SURE} AND gen1_made = 1) JOIN ${OWNER} AND n > 0`).bind(gone, now, 'It was made there when someone joined here, so that they could chat. Everything they have here stays, but Chat won’t work for them.'),
@@ -96,7 +105,7 @@ async function believe(env: Env, s: Seen, now: number): Promise<number> {
   return r[MARKED]!.meta.changes;
 }
 /** Which of those statements marks them. */
-const MARKED = 4;
+const MARKED = 6;
 /** Whoever runs InFlite says they really have gone, all `n` of them. It's asked once more first, and only those still missing, and missed for twenty hours, are marked. */
 export async function agree(env: Env, n: number, now = Date.now()): Promise<number> {
   if (!n || await unsure(env.DB) !== n) throw new Refused('changed_elsewhere', 'That number has changed since you looked. Look again first.', { field: 'n' });

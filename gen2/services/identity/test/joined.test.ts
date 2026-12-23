@@ -37,7 +37,7 @@ test('a way back has to be one of three kinds, and one to an address nobody has 
 });
 test('what isn’t here yet says so, and changes nothing', async () => {
   const w = world(), p = await join(w), a = { ...await who(w, p), role: 'owner' as const, fresh: true }, was = JSON.stringify((await w.db.prepare('SELECT * FROM accounts').all()).results), b64 = 'x'.repeat(8);
-  for (const [n, o, by] of [['first.bring', {}, a], ['keys.earlier', {}, a], ['keys.join', { body: { epoch: 1, was: { name: 'was', iv: b64, box: b64, epoch: 2 }, proofs: { now: b64, then: b64 } } }, a], ['identity.join', { body: { to: 'shut' } }, system(p.id)]] as const) {
+  for (const [n, o, by] of [['keys.earlier', {}, a], ['keys.join', { body: { epoch: 1, was: { name: 'was', iv: b64, box: b64, epoch: 2 }, proofs: { now: b64, then: b64 } } }, a]] as const) {
     const r = await w.t.call(by, n, o as never); assert.ok(!r.ok && r.error.code === 'cannot' && /can’t do that yet/.test(r.error.message), n);
   }
   assert.equal(JSON.stringify((await w.db.prepare('SELECT * FROM accounts').all()).results), was);

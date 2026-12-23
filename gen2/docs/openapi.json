@@ -787,6 +787,11 @@
          "device": {
           "type": "string",
           "maxLength": 80
+         },
+         "zone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
          }
         },
         "required": [
