@@ -98,3 +98,11 @@ test('disconnected, and connected again, what it gives takes nobody else’s', a
   await s.core.ok(me, 'source.end', { body: { connector: 'gen1-markets', keep: true } }); assert.deepEqual([(await s.get(ada, id)).source, await s.kept(id)], ['inflite', [{ id: A, pct: 4 }, five]]);
   const r = await found({ updated: '2', title: 'See & Söhne' }); assert.equal(r.added, 0, 'no second one'); assert.deepEqual([(await s.get(ada, id)).source, await s.kept(id)], ['gen1-markets', [{ id: A, pct: 4 }, five]]);
 });
+test('when what’s shared is split, everyone’s prices follow it, and follow it back when that’s undone or taken off; nobody’s told that anyone else has one', async () => {
+  const s = await stage(), trades = [{ id: 'start', on: '2026-01-01', units: 120, price: 5 }], split = { id: 'split-2026-12-01', on: '2026-12-01', times: 4 }; await s.set(ada, s.id, { trades }); await s.set(tom, s.id, { alerts: [{ id: T, above: 10, below: 7.5 }] });
+  const r = await s.set(ada, s.id, { trades: [...trades, split], alerts: [{ id: A, above: 2.25 }] }); assert.deepEqual(await s.kept(s.id), [{ id: A, above: 2.25 }, { id: T, above: 2.5, below: 1.875 }]); assert.deepEqual((r.item as Cash).data.alerts, [{ id: A, above: 2.25 }]); assert.ok(!JSON.stringify(r).includes(T));
+  await s.set(ada, s.id, { units: 480 }); assert.deepEqual((await s.kept(s.id))![1], { id: T, above: 2.5, below: 1.875 }, 'only once'); await s.set(ada, s.id, { trades, alerts: [nine] }); assert.deepEqual(await s.kept(s.id), [nine, { id: T, above: 10, below: 7.5 }]);
+  const again = await s.set(ada, s.id, { trades: [...trades, split], alerts: [{ id: A, above: 2.25 }] }); await s.core.ok(ada, 'journal.undo', { params: { id: again.journal } }); assert.deepEqual(await s.kept(s.id), [nine, { id: T, above: 10, below: 7.5 }]);
+  // (a percentage is the same whatever each is worth, and an old one nobody has said was split is left as it is)
+  await s.set(tom, s.id, { alerts: [five] }); await s.set(ada, s.id, { trades: [...trades, split] }); assert.deepEqual((await s.kept(s.id))![1], five);
+});

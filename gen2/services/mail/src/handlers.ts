@@ -12,7 +12,7 @@ import { healthViews } from './health.ts';
 import { markViews, renamed, replaced, wished, wishes } from './marks.ts';
 import { flat } from './mime.ts';
 import { noticeViews } from './notices.ts';
-import { crossViews, crossedOf, usesGen1 } from './old/index.ts';
+import { crossViews, crossedOf, moving, staying, usesGen1 } from './old/index.ts';
 import { originalViews } from './original.ts';
 import { readAllViews, splitOf } from './read-all.ts';
 import { TOO_BIG, arrive, known } from './receive.ts';
@@ -75,10 +75,10 @@ async function open(c: Context<'mail.thread', Env>): Promise<AnswerOf<'mail.thre
 async function change(c: Context<'mail.change', Env>): Promise<AnswerOf<'mail.change'>> {
   const { env, actor, params: { id }, body: b } = c, db = env.DB, now = +c.now, later = b.later ? Date.parse(b.later) : null; if (later !== null && later <= now) throw new Refused('bad_request', 'Choose a time that’s still to come.', { field: 'later' });
   const chase = b.chase ? Date.parse(b.chase) : null; if (chase !== null && chase <= now) throw new Refused('bad_request', 'Choose a time that’s still to come.', { field: 'chase' });
-  const t = await threadOf(db, c.mine, id) as (Thread & Kept) | null;
+  await staying(db, c.mine, [id]); const t = await threadOf(db, c.mine, id) as (Thread & Kept) | null;
   if (!t) {
     // (while it changes over it's in neither place for a moment: what's asked for then would be lost, or not be found)
-    if (gen1.isGen1(id) && (await crossedOf(db, c.mine))?.state === 'switching') throw new Refused('busy', 'Your mail is moving. Try again in a minute.', { retry: 60 });
+    if (gen1.isGen1(id) && (await crossedOf(db, c.mine))?.state === 'switching') throw moving();
     if (!gen1.isGen1(id) || !await usesGen1(env, actor)) throw new Refused('not_found'); if (b.flag !== undefined || b.chase !== undefined) throw new Refused('cannot', `That one’s still in your first InFlite Mail, so InFlite can’t ${b.flag !== undefined ? 'flag it' : 'watch for an answer'} here yet.`); const r = await changeThere(c); c.touch(c.mine, 'mail'); return r;
   }
   const before = { unread: t.unread > 0, box: t.box === 'sent' ? 'archive' : t.box, later: isoOr(t.later) ?? null, flag: t.flag !== null, chase: isoOr(t.chase) ?? null }, ops: (D1PreparedStatement | false)[] = [];
@@ -133,12 +133,13 @@ export const handlers: Handlers<'mail', Env> = {
   'mail.list': async (c) => { c.later(known(c.env, c.actor).catch((e) => broke('known', e))); return list(c); },
   'mail.thread': open, 'mail.change': change, 'mail.file': file, 'mail.attach': attach,
   'mail.send': async (c) => {
+    await staying(c.env.DB, c.mine, [c.body.id]);
     const { id, leaves } = await sending.send(c.env, c.actor, c.body, +c.now); c.touch(c.mine, 'mail');
     // (prompt, while this is still running; if it's stopped first, the timer sends it within the minute)
     c.later(new Promise((f) => setTimeout(f, holdOf(c.env) + 50)).then(() => sending.leave(c.env, c.mine, id, Date.now())).catch((e) => broke('leave', e))); return { id, leaves: iso(leaves) };
   },
   'mail.unsend': async (c) => { const m = await sending.unsend(c.env, c.mine, c.params.id); c.touch(c.mine, 'mail'); return { draft: await shown(c.env, m, (await filesOf(c.env.DB, c.mine, [m.id])).get(m.id)!, true) }; },
-  'mail.draft': async (c) => { const r = await sending.draft(c.env, c.actor, c.params.id, c.body, +c.now); c.touch(c.mine, 'mail'); return r; },
+  'mail.draft': async (c) => { await staying(c.env.DB, c.mine, [c.params.id]); const r = await sending.draft(c.env, c.actor, c.params.id, c.body, +c.now); c.touch(c.mine, 'mail'); return r; },
   'mail.draft.remove': async (c) => { await sending.undraft(c.env, c.actor, c.params.id); c.touch(c.mine, 'mail'); return ok; },
 
   'mail.ingest': async (c) => {

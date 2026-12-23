@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DAY, HOUR, MIN } from '../src/env.ts';
+import { draft } from '../src/send.ts';
 import { eml } from './fakes.ts';
 import { PICTURED, both, cutAfter, fill, type Both } from './older.ts';
 
@@ -126,4 +127,32 @@ test('Day follows it back: what the older one gives is its own again, and what w
 test('over again after going back: all of it comes, and what had been given back is here once', async () => {
   const x = await both(); await fill(x); await cross(x); await x.direct(eml({ Subject: 'Read there' })); await x.send({ to: ['tom@tiles.example'], subject: 'Sent since', text: 'x' }); await back(x); await x.read(); await x.clock(10); await x.told('back'); await x.direct(eml({ Subject: 'Not yet read' })); await x.clock(20);
   const list = [...new Set(await subjects(x))]; assert.equal(await count(x, 'Read there'), 1); await cross(x); assert.deepEqual(await subjects(x), list); assert.deepEqual([await count(x, 'Read there'), (await subjects(x, 'sent')).filter((s) => s === 'Sent since').length, await count(x, 'Not yet read')], [1, 1, 1]); await x.read(); await x.clock(21); assert.equal(await count(x, 'Not yet read'), 1); await back(x); await x.read(); await x.clock(40); assert.deepEqual([await count(x, 'Read there'), await count(x, 'Not yet read'), (await x.old("SELECT 1 FROM messages WHERE subject IN ('Read there', 'Not yet read', 'Sent since')")).length], [1, 1, 3]);
+});
+test('switched, gone back, begun again and called off before the switch: what comes straight here still reaches the older one, and nothing’s there twice', async () => {
+  const x = await both(); await fill(x); await cross(x); await x.direct(eml({ Subject: 'Not yet read' })); await back(x); await x.told('back'); await x.cross('copy'); const c = await back(x); assert.deepEqual([c.waiting, c.counts], [1, [{ what: 'Messages taken back', there: 0, here: 1 }]], 'it says what’s still to be read');
+  await x.direct(eml({ Subject: 'Straight here' })); await x.clock(); await x.read(); await x.clock(10); for (const s of ['Not yet read', 'Straight here']) assert.deepEqual([await count(x, s), (await x.old('SELECT 1 FROM messages WHERE subject = ?1', s)).length], [1, 1], s); assert.deepEqual([(await x.how()).waiting, await x.rows("SELECT 1 FROM messages")], [0, []]);
+  await x.direct(eml({ Subject: 'And after' })); await x.clock(20); await x.read(); await x.clock(30); assert.deepEqual([await count(x, 'And after'), (await x.old("SELECT 1 FROM messages WHERE subject = 'And after'")).length], [1, 1]);
+});
+test('begun again before Day had followed it back, and then called off: Day’s still asked to follow', async () => {
+  const x = await both(); await fill(x); await cross(x); await back(x); await x.cross('copy'); x.w.jobs.length = 0; assert.equal((await back(x)).told, false); await x.clock(1); const asks = x.w.jobs.splice(0).flatMap((j) => j.do === 'cross' ? [j] : []); assert.deepEqual(asks.map((j) => j.way), ['back']);
+  assert.deepEqual(await x.crossed({ part: 'still', way: 'back', at: asks[0]!.at }), { next: null }); await x.told('back'); assert.equal((await x.how()).told, true); await x.cross('copy'); x.w.jobs.length = 0; await back(x); await x.clock(2); assert.deepEqual(x.w.jobs.filter((j) => j.do === 'cross'), [], 'and not a second time');
+});
+test('one a connected mailbox had first, and that came straight here too, is given back; it’s still shown under the other', async () => {
+  const x = await both(); await x.come(eml({ Subject: 'First' })); await cross(x); await x.w.t.ok(x.sys, 'mail.box', { params: { id: 'con_1' }, body: { address: 'ada@work.example', state: 'on' } }); const raw = eml({ Subject: 'To both', 'Message-ID': '<both@lane.example>', To: 'ada@work.example, hello@inflite.ai' });
+  await x.w.ingest(x.ada, raw, 'con_1', '1'); assert.equal(await x.w.deliver(raw, 'hello@inflite.ai', 'maya@lane.example'), null); await x.w.ingest(x.ada, eml({ Subject: 'Only at work' }), 'con_1', '2'); assert.equal((await x.rows('SELECT 1 FROM messages WHERE mailbox = ?1', 'con_1')).length, 2);
+  assert.equal((await back(x)).waiting, 1); await x.read(); assert.deepEqual((await x.old('SELECT subject, mailbox FROM messages ORDER BY subject')).map((m) => [m.subject, m.mailbox]), [['First', 'hello@inflite.ai'], ['To both', 'hello@inflite.ai']]); await x.clock(10); assert.equal((await x.how()).waiting, 0); assert.deepEqual((await x.rows('SELECT subject, mailbox FROM messages ORDER BY subject')).map((m) => [m.subject, m.mailbox]), [['Only at work', 'con_1'], ['To both', 'con_1']]);
+  // (the older one shows it now, so it goes with the mailbox)
+  await x.w.t.ok(x.sys, 'mail.remove', { body: { mailbox: 'con_1' } }); assert.equal(await count(x, 'To both'), 1);
+});
+test('read there, it’s shown once within a minute, not ten', async () => {
+  const x = await both(); await x.come(eml({ Subject: 'First' })); await cross(x); await x.direct(eml({ Subject: 'Straight here' })); await back(x); await x.read(); assert.equal(await count(x, 'Straight here'), 2); const t = Math.ceil(Date.now() / 6e5) * 6e5 + MIN; await x.tick(t); assert.equal(await count(x, 'Straight here'), 1);
+});
+test('a draft saved in the very middle of going back is still here, as it was saved; and nothing from there can be changed until it’s over', async () => {
+  const x = await both(), t = await fill(x); await cross(x); const d = (await x.list('drafts')).find((r) => r.subject === 'Tiles')!.id, files = (await x.open(d)).messages[0]!.files.map((f) => f.id), { delete: del } = x.w.bucket; let saved = false;
+  // (begun a moment before it was refused, and written while what's stored of the rest is on its way out)
+  x.w.bucket.delete = async (k) => { if (!saved && [k].flat().some((y) => y.includes('g1_'))) { saved = true; await draft(x.w.env, x.ada, d, { to: ['tom@tiles.example'], subject: 'Tiles', text: 'Saved at the last moment', files }, Date.now()); } return del.call(x.w.bucket, k); }; await back(x); x.w.bucket.delete = del; assert.ok(saved);
+  const mine = await x.rows("SELECT id FROM messages WHERE state = 'draft'"); assert.equal(mine.length, 1); assert.match(mine[0]!.id as string, /^msg_/); const m = (await x.open(mine[0]!.id as string)).messages[0]!; assert.equal(m.text, 'Saved at the last moment'); assert.equal(await (await x.w.t.raw(x.ada, 'mail.file', { params: { id: m.files[0]!.id } })).text(), 'upstair'); assert.deepEqual([await x.rows("SELECT 1 FROM messages WHERE id LIKE 'g1%'"), await x.rows('SELECT 1 FROM carried')], [[], []]);
+  const y = await both(), u = await fill(y); await cross(y); const e = (await y.list('drafts')).find((r) => r.subject === 'Tiles')!.id, id = `g1_${u('Dinner')}`, words = { to: ['tom@tiles.example'], subject: 'Tiles', text: 'x' }; await y.w.env.DB.prepare("UPDATE crossings SET state = 'going back'").run();
+  const no = async (p: Promise<{ ok: boolean; error?: { code: string; retry?: number } }>) => { const r = await p; assert.deepEqual([r.error?.code, r.error?.retry], ['busy', 60]); }, now = new Date().toISOString(); await no(y.w.t.call(y.ada, 'mail.draft', { params: { id: e }, body: words })); await no(y.w.t.call(y.ada, 'mail.send', { body: { ...words, id: e } })); await no(y.w.t.call(y.ada, 'mail.change', { params: { id }, body: { flag: true } })); await no(y.w.t.call(y.ada, 'mail.read', { body: { threads: [id], unread: false, until: now } })); await no(y.w.t.call(y.ada, 'mail.read', { body: { unread: false, until: now } }));
+  await y.w.t.ok(y.ada, 'mail.draft', { params: { id: 'msg_of_my_own' }, body: words }); assert.ok(t);
 });

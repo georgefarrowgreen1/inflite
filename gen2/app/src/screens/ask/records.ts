@@ -15,7 +15,7 @@ export interface Records {
   /** Every item this device has. */ things(): Promise<Item[]>;
   /** Whole days, both ends included. */ days(from: string, to: string): Promise<DayView[]>;
   people(): Promise<Listed[]>; spaces(): Promise<Space[]>; search(q: string): Promise<(Brief & { snippet?: string })[]>;
-  money(): Promise<Money>; week(from: string): Promise<Week>; weather(at: Spot): Promise<Forecast>; places(q: string): Promise<Spot[]>; mail(q: { person?: string; q?: string }): Promise<Letter[]>; plans(): Promise<Plan[]>;
+  money(): Promise<Money>; week(from: string): Promise<Week>; weather(at: Spot): Promise<Forecast>; places(q: string): Promise<Spot[]>; mail(q: { person?: string; q?: string }): Promise<Letter[]>; /** the newest from people, how many of theirs are unread, and how many updates */ unread(): Promise<{ threads: Letter[]; people: number; updates: number }>; plans(): Promise<Plan[]>;
 }
 /** A line saying what an answer used, and where to look at it. */
 export interface Used { id: string; title: string; detail?: string; href: string }

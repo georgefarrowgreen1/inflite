@@ -43,7 +43,7 @@ test('opening one always says who it’s from, or that there’s nobody to say',
 /* ---- what's still to come ---- */
 test('what’s between services isn’t for a person', async () => {
   const w = await start();
-  const inside = { 'mail.cross': { body: { do: 'look', may: true } }, 'mail.crossed': { body: { part: 'refs' } } } as const;
+  const inside = { 'mail.cross': { body: { do: 'look', may: true } }, 'mail.crossed': { body: { part: 'refs', way: 'on' } } } as const;
   for (const [n, a] of Object.entries(inside)) { assert.notEqual(await code(w.t.call(w.ada, n as 'mail.crossed', a as never)), 'cannot', `${n}, asked by a person`); assert.equal(await code(w.t.call({ ...w.ada, via: 'system' }, n as 'mail.crossed', a as never)), 'cannot', n); }
   assert.notEqual(await code(w.t.call(w.ada, 'mail.crossing')), 'ok'); assert.equal(await code(w.t.call({ ...w.ada, role: 'owner' }, 'mail.crossing')), 'cannot');
 });
@@ -57,7 +57,7 @@ test('what’s to come in something that works already is refused, not dropped, 
 const CALLS = { 'timer.ts': ['chased', 'carriedOn', 'stragglers', 'cleared', 'expired', 'unsaid', 'unanswered', 'emptiedThere', 'reread'], 'handlers.ts': ['chasing', 'wishes', 'wished', 'splitOf', 'aboutOf', 'ownOf', 'usesGen1'] };
 test('the clock and the routes still call every piece that’s being built', async () => {
   for (const [f, names] of Object.entries(CALLS)) { const s = readFileSync(join(src, f), 'utf8').replace(/^import .*$/gm, '').replace(/\/\/.*/g, ''); for (const n of names) assert.match(s, new RegExp(`\\b${n}\\(`), `${n} in ${f}`); }
-  const ten = /\.\.\.\(tenth[\s\S]*?: \[\]\)/.exec(readFileSync(join(src, 'timer.ts'), 'utf8'))![0]; for (const n of CALLS['timer.ts']) assert.equal(ten.includes(`${n}(`), !['chased', 'carriedOn', 'stragglers', 'cleared', 'expired'].includes(n), `${n}: each minute, or each ten`);
+  const ten = /\.\.\.\(tenth[\s\S]*?: \[\]\)/.exec(readFileSync(join(src, 'timer.ts'), 'utf8'))![0]; for (const n of CALLS['timer.ts']) assert.equal(ten.includes(`${n}(`), !['chased', 'carriedOn', 'stragglers', 'cleared', 'expired', 'reread'].includes(n), `${n}: each minute, or each ten`);
 });
 test('the clock does all it did, with nothing new to do', async () => { const w = await homely(), was = console.error, said: unknown[] = []; console.error = (x) => { said.push(x); }; try { for (let i = 0; i < 12; i++) await tick(w.env, Date.now() + i * MIN); } finally { console.error = was; } assert.deepEqual([said, w.jobs], [[], []]); });
 

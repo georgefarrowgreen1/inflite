@@ -7,18 +7,20 @@ import { DAY, binned, bodyOf, broke, keyOf, parsed, type Env, type FileRow, type
 import { forgotten, many, over, room, type Room } from './carry.ts';
 import { here, type Copied, type Kind } from './map.ts';
 import { KINDS, OTHER, markOf, messageThere, stampOf, stored, type Older } from './read.ts';
-import { follow, kept, keptOf, type Crossed, type Crossing } from './row.ts';
-import { MARK, THEIRS, begun, goingOut, homeOf, mineNow, ownNow, takenOut, type Begun } from './switch.ts';
+import { follow, kept, keptOf, olderOf, type Crossed, type Crossing } from './row.ts';
+import { MARK, THEIRS, allOut, begun, goingOut, homeOf, mineNow, ownNow, type Begun } from './switch.ts';
 
-/** What's kept of one that was given back. `keep`: it came to another of their addresses too, so it's still shown here. `row`, `files`: all of it, once only the older one shows it. */
-interface Given { uuid: string; subject: string; from: string; keep?: boolean; row?: Row; files?: FileRow[] }
+/** What's kept of one that was given back. `row`, `files`: all of it, once only the older one shows it. */
+interface Given { uuid: string; subject: string; from: string; row?: Row; files?: FileRow[] }
 /** A name in the older one's own way, always the same for the same thing here. */
 export const uuidOf = async (id: string) => { const b = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`inflite back\n${id}`))), h = [...b.slice(0, 16)].map((x, i) => (i === 6 ? x & 15 | 64 : i === 8 ? x & 63 | 128 : x).toString(16).padStart(2, '0')).join(''); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
 const people = (json: string) => JSON.stringify(parsed<Who[]>(json, []).map((p) => ({ name: p.name, email: p.address })));
 const notGiven = "id NOT IN (SELECT ref FROM carried WHERE account = ?1 AND kind = 'returned')";
 const given = (db: D1Database, account: string, id: string, g: Given, state: 'sent back' | 'read back', now: number, error: string | null = null) => db.prepare("INSERT INTO carried (account, kind, ref, hash, raw, state, error, at) VALUES (?1, 'returned', ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (account, kind, ref) DO UPDATE SET state = excluded.state, raw = excluded.raw, error = excluded.error, at = excluded.at").bind(account, id, g.uuid, JSON.stringify(g), state, error, now);
-/** What came straight here: to the domain that moved, and never from there. */
-const CAME = `account = ?1 AND mailbox = 'inflite' AND state = 'received' AND uid IS NULL AND (came LIKE '%@' || ?2 OR also LIKE '%@' || ?2 || '"%') AND ${notGiven}`;
+/** What came straight here: to the domain that moved, whichever of their mailboxes had it first, and never from there. */
+const DIRECT = `account = ?1 AND state = 'received' AND NOT (mailbox = 'inflite' AND uid IS NOT NULL) AND (came LIKE '%@' || ?2 OR also LIKE '%@' || ?2 || '"%')`, CAME = `${DIRECT} AND ${notGiven}`;
+/** One that's another of their addresses' too is still shown here once the older one has it. */
+const alsoOurs = (m: Pick<Row, 'state' | 'mailbox' | 'came'>, home: string) => m.state === 'received' && (m.mailbox !== 'inflite' || !m.came?.endsWith(`@${home}`));
 /** What went from there: written here, or begun there and finished here. */
 const WENT = `account = ?1 AND mailbox = 'inflite' AND state = 'sent' AND from_address LIKE '%@' || ?2 AND (uid IS NULL OR substr(id, 4) IN (SELECT ref FROM carried WHERE account = ?1 AND kind = 'draft')) AND ${notGiven}`;
 
@@ -30,7 +32,7 @@ async function received(env: Env, c: Crossed, o: Older, now: number, r: Room): P
   for (;;) {
     const { results } = await env.DB.prepare(`SELECT * FROM messages WHERE ${CAME} ORDER BY at, id LIMIT 25`).bind(c.account, homeOf(env)).all<Row>(); if (!results.length) return true;
     for (const m of results) {
-      if (over(r)) return false; const uuid = await uuidOf(m.id), g: Given = { uuid, subject: m.subject, from: m.from_name || m.from_address, ...m.came?.endsWith(`@${homeOf(env)}`) ? {} : { keep: true } }, raw = await env.MAIL.get(keyOf.raw(c.account, m.id)); r.asks--; r.rows--;
+      if (over(r)) return false; const uuid = await uuidOf(m.id), g: Given = { uuid, subject: m.subject, from: m.from_name || m.from_address }, raw = await env.MAIL.get(keyOf.raw(c.account, m.id)); r.asks--; r.rows--;
       if (raw) { const b = await raw.arrayBuffer(); r.bytes -= b.byteLength; const to = m.came?.endsWith(`@${homeOf(env)}`) ? m.came : parsed<string[]>(m.also, []).find((x) => x.endsWith(`@${homeOf(env)}`)) ?? ''; await carriedIn(o, `raw/${uuid}.eml`, b, 'message/rfc822', r); await carriedIn(o, `pending/${uuid}`, JSON.stringify({ to, from: m.from_address, at: now }), 'application/json', r); }
       await given(env.DB, c.account, m.id, g, 'sent back', now, raw ? null : 'not read').run();
     }
@@ -92,7 +94,9 @@ const raised = (o: Older, now: number) => o.db.prepare("INSERT INTO meta (k, v) 
 /* ---- what doesn't go back ---- */
 /** What going back won't do as they'd expect, in words, by name. */
 export async function leftHere(env: Env, c: Crossed): Promise<string[]> {
-  if (c.state !== 'on') return keptOf(c).left ?? []; const all = await begun(env, c.account), called = (some: Begun[]) => { const s = some.slice(0, 5).map((d) => subjectOf(d.subject ?? parsed<Copied | null>(d.raw, null)?.row.subject ?? '').slice(0, 40)).join(', '); return some.length > 5 ? `${s} and ${some.length - 5} more` : s; };
+  if (c.state !== 'on') return keptOf(c).left ?? []; const all = await begun(env, c.account), nameless = all.filter((d) => d.subject === null).map((d) => d.ref), o = olderOf(env);
+  // (what one that's gone from here said isn't kept here: the older one still has it)
+  const there = new Map(nameless.length && o ? (await o.db.prepare('SELECT id, subject FROM messages WHERE id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(nameless)).all<{ id: string; subject: string | null }>()).results.map((m) => [m.id, m.subject]) : []), called = (some: Begun[]) => { const s = some.slice(0, 5).map((d) => subjectOf(d.subject ?? there.get(d.ref) ?? '').slice(0, 40)).join(', '); return some.length > 5 ? `${s} and ${some.length - 5} more` : s; };
   const own = all.filter(mineNow), went = all.filter((d) => d.state === 'sent' || d.state === 'sending'), thrown = all.filter((d) => d.state === null && d.here !== null), one = (n: number) => n === 1 ? '1 draft' : `${n} drafts`;
   return [...own.length ? [`You changed ${one(own.length)} here that began there. Yours ${own.length === 1 ? 'stays' : 'stay'} here, and the older ${own.length === 1 ? 'one is' : 'ones are'} there too: ${called(own)}.`] : [], ...went.length ? [`${one(went.length)} you’ve sent since ${went.length === 1 ? 'is still a draft' : 'are still drafts'} there. Don’t send ${went.length === 1 ? 'it' : 'them'} twice: ${called(went)}.`] : [], ...thrown.length ? [`${one(thrown.length)} you’ve thrown away here ${thrown.length === 1 ? 'is' : 'are'} still there: ${called(thrown)}.`] : [], 'Notifications: turn them on again in the older Mail, on each device you want told.'];
 }
@@ -118,7 +122,7 @@ async function apart(db: D1Database, account: string): Promise<void> {
 async function put(env: Env, account: string, refs: { ref: string; raw: string }[], now: number, day = true): Promise<boolean> {
   const db = env.DB; let found = false; if (!refs.length) return false; const files = await filesOf(db, account, refs.map((x) => x.ref));
   for (const { ref, raw } of refs) {
-    const g = parsed<Given>(raw, null!), row = g.keep ? null : await db.prepare('SELECT * FROM messages WHERE account = ?1 AND id = ?2').bind(account, ref).first<Row>(); if (!row) { await db.prepare("UPDATE carried SET state = 'read back', error = NULL, at = ?3 WHERE account = ?1 AND kind = 'returned' AND ref = ?2 AND state = 'sent back'").bind(account, ref, now).run(); continue; }
+    const g = parsed<Given>(raw, null!), row = await db.prepare('SELECT * FROM messages WHERE account = ?1 AND id = ?2').bind(account, ref).first<Row>(); if (!row || alsoOurs(row, homeOf(env))) { await db.prepare("UPDATE carried SET state = 'read back', error = NULL, at = ?3 WHERE account = ?1 AND kind = 'returned' AND ref = ?2 AND state = 'sent back'").bind(account, ref, now).run(); continue; }
     const of = 'WHERE account = ?1 AND message = ?2', names = (await db.prepare(`SELECT 'booking:' || id AS ref FROM bookings ${of} UNION ALL SELECT 'parcel:' || id FROM parcels ${of} UNION ALL SELECT 'bill:' || id FROM bills ${of} UNION ALL SELECT 'booking:' || series FROM occasions ${of}`).bind(account, ref).all<{ ref: string }>()).results.map((x) => x.ref); if (names.length && !day) continue; found ||= names.length > 0;
     // (what was found in it is the older one's to give from now on: forgotten here without a word, and handed over as it is)
     await together(db, [given(db, account, ref, { ...g, row, files: files.get(ref)! }, 'read back', now), ...names.length ? [db.prepare(`DELETE FROM told WHERE account = ?1 AND NOT ${OURS} AND EXISTS (SELECT 1 FROM json_each(?3) n WHERE told.ref = n.value OR told.ref LIKE n.value || '~%' OR told.ref LIKE 'trip:%' OR (n.value LIKE 'parcel:%' AND told.ref = 'return:' || substr(n.value, 8)))`).bind(account, today(now), JSON.stringify(names)), ...['bookings', 'occasions', 'parcels', 'bills'].map((t) => db.prepare(`DELETE FROM ${t} ${of}`).bind(account, ref))] : [],
@@ -131,9 +135,9 @@ export async function goneBack(env: Env, c0: Crossed, o: Older, now: number): Pr
   const r = room(), db = env.DB, home = homeOf(env); let c = c0; if (c.state === 'back') return c;
   if (c.state === 'switching' || c.state === 'on') { const going = await goingOut(env, c.account); if (going) return kept(env, c, { error: `${many(going, 'One message is', 'messages are')} still going. Try again in a minute.` }); }
   if (c.state === 'copying' || c.state === 'copied' || c.state === 'switching') {
-    if (c.state === 'switching') { await ownNow(env, c.account); await takenOut(env, c.account, false); await apart(db, c.account); } await unCopied(env, c.account);
+    if (c.state === 'switching') { if (!await allOut(env, c.account, false)) return c; await apart(db, c.account); } await unCopied(env, c.account);
     // (nobody has seen anything of it here, so the domain goes too, unless mail that came to it is still here)
-    await db.batch([db.prepare("DELETE FROM domains WHERE domain = ?2 AND account = ?1 AND NOT EXISTS (SELECT 1 FROM carried WHERE account = ?1 AND kind = 'returned') AND NOT EXISTS (SELECT 1 FROM messages WHERE account = ?1 AND state = 'received' AND uid IS NULL AND came LIKE '%@' || ?2)").bind(c.account, home), ...gone(db, c.account, home)]); return kept(env, c, { state: 'back', told: 1, stamp: null, error: null, counted: { counts: [], full: 0, pending: 0, left: [] } });
+    await db.batch([db.prepare(`DELETE FROM domains WHERE domain = ?2 AND account = ?1 AND NOT EXISTS (SELECT 1 FROM carried WHERE account = ?1 AND kind = 'returned') AND NOT EXISTS (SELECT 1 FROM messages WHERE ${DIRECT})`).bind(c.account, home), ...gone(db, c.account, home)]); return kept(env, c, { state: 'back', told: Number(!keptOf(c).owed), stamp: null, error: null, counted: { counts: [], full: 0, pending: 0, left: [] } });
   }
   if (c.state === 'on') {
     if (!(await stampOf(o)).known) return kept(env, c, { error: OTHER }); c = await kept(env, c, { state: 'going back', error: null, told: 0, counted: { left: await leftHere(env, c), queued: 0 } }, ['on']); if (c.state !== 'going back') return c;
@@ -143,7 +147,7 @@ export async function goneBack(env: Env, c0: Crossed, o: Older, now: number): Pr
   // (what the older one gives Day from now on is forgotten here without a word: it's handed over as it is, not taken away. A repeat still to come has another name there, so ours of that is left to be let go of)
   await db.prepare(`DELETE FROM told WHERE account = ?1 AND NOT ${OURS} AND (ref IN (SELECT kind || ':' || ref FROM carried WHERE account = ?1 AND kind IN ('booking', 'parcel', 'bill')) OR ref IN (SELECT 'return:' || ref FROM carried WHERE account = ?1 AND kind = 'parcel') OR ref IN (SELECT 'trip:trip-' || ref FROM carried WHERE account = ?1 AND kind = 'booking') OR (instr(ref, '~') > 0 AND substr(ref, 1, instr(ref, '~') - 1) IN (SELECT 'booking:' || ref FROM carried WHERE account = ?1 AND kind = 'booking')))`).bind(c.account, today(now)).run();
   const { results } = await db.prepare("SELECT ref, raw FROM carried WHERE account = ?1 AND kind = 'returned' AND state = 'read back' AND json_extract(raw, '$.row') IS NULL").bind(c.account).all<{ ref: string; raw: string }>(); for (let i = 0; i < results.length; i += 50) await put(env, c.account, results.slice(i, i + 50), now);
-  await takenOut(env, c.account, true); await apart(db, c.account);
+  if (!await allOut(env, c.account, true)) return c; await apart(db, c.account);
   // (sent since it was begun: it's given with the rest once it has gone)
   if (await goingOut(env, c.account)) return c;
   await unCopied(env, c.account); await db.batch(gone(db, c.account, home));
@@ -153,9 +157,11 @@ export async function goneBack(env: Env, c0: Crossed, o: Older, now: number): Pr
 const gone = (db: D1Database, account: string, home: string) => [db.prepare("DELETE FROM manners WHERE account = ?1 AND address LIKE '%@' || ?2").bind(account, home), db.prepare('DELETE FROM home_addresses WHERE account = ?1 AND domain = ?2').bind(account, home)];
 
 /* ---- after it ---- */
+/** Whether there's anything still to hand over: the domain is theirs here, so more may come, or it hasn't read in all it was given. */
+const handing = async (db: D1Database, account: string) => !!await db.prepare("SELECT 1 FROM domains WHERE account = ?1 UNION ALL SELECT 1 FROM carried WHERE account = ?1 AND kind = 'returned' AND state = 'sent back' LIMIT 1").bind(account).first();
 /** Whether it has read in what it was given. Until it has, ours is shown; from then on, only its own is. */
 export async function readBack(env: Env, c: Crossed, o: Older, now: number): Promise<void> {
-  const db = env.DB, { account } = c, r = room(); if (c.state === 'back' && !c.switched || !(await stampOf(o)).known) return;
+  const db = env.DB, { account } = c, r = room(); if (c.state === 'back' && !await handing(db, account) || !(await stampOf(o)).known) return;
   // (the rule may have been put back a while after they pressed: what came meanwhile goes too)
   if (c.state === 'back') await received(env, c, o, now, r); let found = false, raise = false, notes: Map<string, number> | null = null;
   for (let after = ''; ;) {
@@ -175,7 +181,7 @@ export async function readBack(env: Env, c: Crossed, o: Older, now: number): Pro
 }
 /** How that's going: how many of what was given have been read, and which haven't been after a day. */
 export async function returning(env: Env, c: Crossed): Promise<Pick<Crossing, 'counts' | 'waiting' | 'stuck'> | null> {
-  if (c.state !== 'going back' && !(c.state === 'back' && c.switched)) return null; const db = env.DB, home = homeOf(env), [had, still, stuck] = await Promise.all([db.prepare("SELECT count(*) AS n, coalesce(sum(state = 'sent back'), 0) AS out FROM carried WHERE account = ?1 AND kind = 'returned'").bind(c.account).first<{ n: number; out: number }>(), c.state === 'back' ? 0 : db.prepare(`SELECT (SELECT count(*) FROM messages WHERE ${CAME}) + (SELECT count(*) FROM messages WHERE ${WENT}) AS n`).bind(c.account, home).first<number>('n'), db.prepare("SELECT raw, error FROM carried WHERE account = ?1 AND kind = 'returned' AND state = 'sent back' AND error IS NOT NULL ORDER BY at, ref LIMIT 50").bind(c.account).all<{ raw: string; error: string }>()]);
+  const db = env.DB; if (c.state !== 'going back' && !(c.state === 'back' && await handing(db, c.account))) return null; const home = homeOf(env), [had, still, stuck] = await Promise.all([db.prepare("SELECT count(*) AS n, coalesce(sum(state = 'sent back'), 0) AS out FROM carried WHERE account = ?1 AND kind = 'returned'").bind(c.account).first<{ n: number; out: number }>(), c.state === 'back' ? 0 : db.prepare(`SELECT (SELECT count(*) FROM messages WHERE ${CAME}) + (SELECT count(*) FROM messages WHERE ${WENT}) AS n`).bind(c.account, home).first<number>('n'), db.prepare("SELECT raw, error FROM carried WHERE account = ?1 AND kind = 'returned' AND state = 'sent back' AND error IS NOT NULL ORDER BY at, ref LIMIT 50").bind(c.account).all<{ raw: string; error: string }>()]);
   const n = had!.n, left = still ?? 0; return { counts: [{ what: 'Messages taken back', there: c.state === 'back' ? n - had!.out : n, here: n + left }], waiting: c.state === 'back' ? had!.out : left, stuck: stuck.results.map((x) => { const g = parsed<Given>(x.raw, null!); return { what: `${g.from ? `${g.from}: ` : ''}${subjectOf(g.subject)}`, why: x.error }; }) };
 }
 /** One the older one has read is kept for thirty days after it was seen there, and never let go of by the calendar alone. */

@@ -14,6 +14,8 @@ export const FLOORS = [
   { version: '2.2.1', why: 'Chats live here, and an older version would send people to the old Chat. Go back to it first, in Settings.', when: { db: 'chat', sql: "SELECT count(*) AS n FROM facts WHERE k = 'home' AND v = 'here'" } },
   // (an older one keeps only the parts of a thing it knows, so whatever it next changed would lose the rest)
   { version: '2.3.1', why: 'Buys, sales, interest, price alerts or uneven shares are written down in Money, and an older version would lose them the next time anything about them was changed.', when: { db: 'core', sql: "SELECT count(*) AS n FROM items WHERE type = 'money' AND (json_extract(data, '$.kind') IN ('watch', 'isa') OR EXISTS (SELECT 1 FROM json_each(items.data) WHERE key IN ('shares', 'pays', 'trades', 'quoted', 'each', 'since', 'held', 'order', 'alerts', 'interest')))" } },
+  // (gone back, the domain stays theirs here for as long as anything sent to it may still come)
+  { version: '2.3.1', why: 'The first InFlite’s mail lives here now, and an older version would turn away what’s sent to it and show the rest twice. Go back to it first, in Settings.', when: { db: 'mail', sql: "SELECT count(*) AS n FROM crossings WHERE state IN ('switching', 'on', 'going back') OR (state = 'back' AND EXISTS (SELECT 1 FROM domains d WHERE d.account = crossings.account))" } },
 ];
 
 /** What a release that doesn't say its number counts as: none did before 2.1. */

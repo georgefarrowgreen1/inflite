@@ -10,11 +10,11 @@ const soon = booking('soon', '2026-12-23T19:00:00Z'), spring = booking('spring',
 type Mail = AnswerOf<'mail.crossed'>;
 /** Someone whose Day the older Mail has filled. `ours`: what mail gives now; `could`: every name it ever would. */
 async function filled(o: { items?: Found[]; ours?: Found[]; could?: string[]; gone?: string[]; lot?: number } = {}) {
-  const ours = o.ours ?? [soon, bill('due', '2026-12-28')], could = o.could ?? [...ours.map((i) => i.ref), 'booking:spring', 'parcel:old'], did: string[] = []; let fail: ((what: string) => boolean) | null = null; const step = (what: string) => { if (fail?.(what)) throw new Refused('source_down'); did.push(what); };
+  const is = { way: 'on' as CrossJob['way'], at }, ours = o.ours ?? [soon, bill('due', '2026-12-28')], could = o.could ?? [...ours.map((i) => i.ref), 'booking:spring', 'parcel:old'], did: string[] = []; let fail: ((what: string) => boolean) | null = null; const step = (what: string) => { if (fail?.(what)) throw new Refused('source_down'); did.push(what); };
   const env = { DB: testDb(fileURLToPath(new URL('../../core/migrations', import.meta.url))) } as unknown as CoreEnv, real = tester('core', core, env), me = testActor({ account: 'acc_ada' }), live: Actor = { ...me, via: 'connector', scopes: '*' };
   const pass = (route: 'item.apply' | 'source.hand' | 'source.end') => async (c: { actor: Actor | null; body: unknown }) => { const b = c.body as { connector?: string; keep?: boolean; items?: unknown[]; gone?: string[]; refs?: string[] }; step(`${route} ${b.connector ?? ''}${b.keep === undefined ? '' : ` keep ${b.keep}`}`.trim()); return await real.call(c.actor, route, { body: b } as never) as never; };
   const w = await world({ core: { 'item.apply': pass('item.apply'), 'source.hand': pass('source.hand'), 'source.end': pass('source.end') }, mail: { 'mail.crossed': (c): Mail => {
-    const b = c.body as unknown as { part: string; after?: string; refs?: string[]; on?: boolean; way?: string }; step(`mail ${b.part}${b.on === undefined ? '' : ` ${b.on}`}`);
+    const b = c.body as unknown as { part: string; after?: string; refs?: string[]; way: 'on' | 'back'; at: string }; if (b.part !== 'still') step(`mail ${b.part}${b.part === 'quiet' ? ` ${b.way === 'on'}` : ''}`); if (b.way !== is.way || b.at < is.at) return { next: null, over: is.way };
     if (b.part === 'refs') { const lot = o.lot ?? 2000, i = Number(b.after ?? 0); return { refs: could.slice(i, i + lot), next: i + lot < could.length ? String(i + lot) : null }; }
     return b.part === 'items' ? { next: null, items: ours.filter((x) => b.refs!.includes(x.ref)) as unknown as Record<string, unknown>[], gone: o.gone ?? [] } : { next: null };
   } } });
@@ -23,8 +23,8 @@ async function filled(o: { items?: Found[]; ours?: Found[]; could?: string[]; go
   await real.ok(live, 'item.apply', { body: { connector: D, items: (o.items ?? [soon, spring, under, trip, parcel, bill('due', '2026-12-28'), bill('none')]) as never } });
   const items = async () => (await env.DB.prepare('SELECT id, ref, source, title, deleted, links, data, space FROM items ORDER BY title, id').all<{ id: string; ref: string | null; source: string; title: string; deleted: number | null; links: string; data: string }>()).results, day = async () => (await items()).filter((i) => i.deleted === null && i.title !== 'Notes'), one = async (title: string) => { const all = (await items()).filter((i) => i.title === title); assert.equal(all.length, 1, title); return all[0]!; };
   const hushed: string[] = [], mood = { quiet: true as boolean | 'throws' }, say = (what: string) => async () => { if (mood.quiet === 'throws') throw new Refused('source_down'); if (mood.quiet) hushed.push(what); return mood.quiet as boolean; };
-  const run = (way: CrossJob['way'] = 'on', last = false) => cross(w.env, w.deps, { do: 'cross', account: 'acc_ada', way, at }, last, { quietOlder: say('quiet'), wakeOlder: say('wake') });
-  return { ...w, real, me, live, did, items, day, one, run, hushed, mood, coreDb: env.DB, failing: (f: typeof fail) => { fail = f; }, off: () => w.env.DB.prepare('SELECT state FROM connections WHERE id = ?1').bind(D).first<string>('state') };
+  /** `late`: they've pressed the other since */ const run = (way: CrossJob['way'] = 'on', last = false, late = false) => { if (!late) is.way = way; return cross(w.env, w.deps, { do: 'cross', account: 'acc_ada', way, at }, last, { quietOlder: say('quiet'), wakeOlder: say('wake') }); };
+  return { ...w, is, real, me, live, did, items, day, one, run, hushed, mood, coreDb: env.DB, failing: (f: typeof fail) => { fail = f; }, off: () => w.env.DB.prepare('SELECT state FROM connections WHERE id = ?1').bind(D).first<string>('state') };
 }
 const quietly = async (f: () => Promise<unknown>) => { const was = console.error; console.error = () => {}; try { return await f(); } finally { console.error = was; } };
 
@@ -55,12 +55,20 @@ test('done twice, or stopped between any two steps and begun again, it comes to 
 test('the older one is made quiet once, first, and never holds up the rest: it’s asked again', async () => {
   const s = await filled(); await s.run(); assert.deepEqual([s.hushed, s.did[0]], [['quiet'], 'mail quiet true']);
   for (const no of [false, 'throws'] as const) { const t = await filled(); t.mood.quiet = no; await quietly(() => assert.rejects(t.run(), TryLater)); assert.ok(t.did.includes('mail done') && !t.did.includes('mail quiet true')); assert.equal((await t.one('Booking soon')).source, 'mail'); t.mood.quiet = true; await t.run(); assert.deepEqual(t.hushed, ['quiet']); }
-  // (out of tries, it's let go of: Settings says it still tells them, and offers Try again)
+  // (out of tries, it's let go of: the mailbox's own row says what's still to be done, and it's made quiet as soon as they have a device here, ../src/moves/mail.ts)
   const u = await filled(); u.mood.quiet = false; await quietly(() => u.run('on', true)); assert.ok(u.did.includes('mail done'));
 });
 test('gone back: the older one gives them again, tells them again and is read again, with the same ids', async () => {
   const s = await filled(), id = (await s.one('Booking soon')).id; await s.run(); s.did.length = 0; await s.run('back'); assert.deepEqual([s.hushed, s.did[0]], [['quiet', 'wake'], 'mail quiet false']); const now = await s.one('Booking soon'); assert.deepEqual([now.id, now.source], [id, D]); assert.equal(await s.off(), 'on'); assert.ok(!s.did.some((x) => x.startsWith('source.end'))); assert.equal(s.did.at(-1), 'mail done');
   assert.equal((await s.one('Lisbon')).source, 'inflite', 'what became theirs stays theirs'); await s.real.ok(s.live, 'item.apply', { body: { connector: D, items: [soon, trip] as never } }); assert.equal((await s.day()).filter((i) => i.title === 'Lisbon' || i.title === 'Booking soon').length, 2);
+});
+test('asked to follow, and overtaken by the other button: a late one changes nothing, whichever it is', async () => {
+  const s = await filled(), all = async () => JSON.stringify([await s.items(), await s.off(), s.hushed]); s.mood.quiet = false; await quietly(() => assert.rejects(s.run('on'), TryLater)); s.mood.quiet = true; await s.run('back'); const back = await all(); assert.deepEqual([(await s.one('Booking soon')).source, await s.off(), s.hushed], [D, 'on', ['wake']]); await s.run('on', false, true); assert.equal(await all(), back, 'the older one still gives them, and tells of them');
+  await s.run('on'); const on = await all(); await s.run('back', false, true); assert.equal(await all(), on); s.is.at = '2026-12-21T10:00:00.000Z'; s.did.length = 0; await s.run('on'); assert.deepEqual([await all(), s.did], [on, []], 'nor does an earlier one the same way');
+});
+test('overtaken between any two of its steps, it stops there; and once the other’s done it’s as if this had never been', async () => {
+  const like = async (s: Awaited<ReturnType<typeof filled>>) => [(await s.items()).map((i) => [i.title, i.deleted !== null, i.title === 'Booking soon' ? i.source : '']).sort(), await s.off(), s.hushed.at(-1)], one = await filled(); await one.run(); const steps = one.did.length;
+  for (let n = 0; n < steps; n++) { const s = await filled(); let i = 0; s.failing(() => { if (i++ === n) s.is.way = 'back'; return false; }); await quietly(() => s.run()); const after = s.did.slice(n + 1).filter((x) => !x.startsWith('mail')); assert.ok(after.length < 2, `stopped at ${one.did[n]}: ${after.join()}`); s.failing(null); await s.run('back'); assert.deepEqual((await like(s)).slice(1), ['on', 'wake'], one.did[n]); assert.equal((await s.one('Booking soon')).source, D, one.did[n]); }
 });
 test('names come page by page, however many there are, and with none it’s still asked once what’s left', async () => { const s = await filled({ lot: 1 }); await s.run(); assert.equal(s.did.filter((x) => x === 'mail refs').length, 4); assert.equal((await s.one('Parcel from a shop')).source, 'mail'); const t = await filled({ ours: [], could: [] }); await t.run(); assert.equal(t.did.filter((x) => x === 'source.hand').length, 1); });
 test('it never ends what the older one gave without keeping it, and only ever this person’s', async () => {

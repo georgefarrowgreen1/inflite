@@ -22,6 +22,8 @@ export function reads(): Reads {
     money: () => once('money', async () => (await answer('money.get', {})).data), week: (from) => once(`week ${from}`, async () => (await answer('fitness.week', { query: { from } })).data),
     weather: (at) => once(`weather ${at.lat} ${at.lon}`, async () => (await answer('weather.get', { query: at.place ? { place: at.place } : { lat: at.lat, lon: at.lon, label: at.label.slice(0, 100) } })).data),
     places: async (q) => q.length < 2 ? [] : (await call('weather.find', { query: { q: q.slice(0, 100) } })).places.map((p): Spot => ({ label: p.label, lat: p.lat, lon: p.lon })),
-    mail: async (q) => (await call('mail.list', { query: { box: 'inbox', limit: 20, ...(q.person ? { person: q.person } : {}), ...(q.q ? { q: q.q } : {}) } })).threads, plans: async () => (await answer('plans.list', {})).data.plans,
+    mail: async (q) => (await call('mail.list', { query: { box: 'inbox', limit: 20, ...(q.person ? { person: q.person } : {}), ...(q.q ? { q: q.q } : {}) } })).threads,
+    // (when it isn't sorted into the two, what's unread is all of it)
+    unread: async () => { const { threads, unread, split } = await call('mail.list', { query: { box: 'inbox', sort: 'people', show: 'unread', limit: 20 } }); return { threads, people: split?.people ?? unread, updates: split?.updates ?? 0 }; }, plans: async () => (await answer('plans.list', {})).data.plans,
   };
 }

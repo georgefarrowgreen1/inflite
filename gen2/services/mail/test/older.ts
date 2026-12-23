@@ -17,7 +17,7 @@ export async function both(o: Partial<Env> = {}) {
     /** Mail there has been opened once, so its first address is written down. (It does that once for each time it's started, and here one start has many mailboxes) */ async opened() { await ask('/settings'); await old.run("INSERT OR IGNORE INTO addresses (email, name, color, category, notify, is_default, created_at) VALUES ('hello@inflite.ai', 'Ada Marsh', 'blue', NULL, 1, 1, 1)"); },
     /** the invented mailbox that's practised with, but for how big its files are */ practice: () => practice({ ...old, owner: 'u1', big: false }),
     old: (sql: string, ...v: unknown[]) => all(db1, sql, ...v), rows: (sql: string, ...v: unknown[]) => all(w.env.DB, sql, ...v),
-    cross: (what: BodyOf<'mail.cross'>['do'], may = true) => w.t.ok(sys, 'mail.cross', { body: { do: what, may } }), crossed: (body: BodyOf<'mail.crossed'>) => w.t.ok(sys, 'mail.crossed', { body }), how: () => w.t.ok(ada, 'mail.crossing'),
+    cross: (what: BodyOf<'mail.cross'>['do'], may = true) => w.t.ok(sys, 'mail.cross', { body: { do: what, may } }), /** as live asks it: for the way the mailbox last went, unless it says */ async crossed(body: Omit<BodyOf<'mail.crossed'>, 'way'> & { way?: 'on' | 'back'; after?: string; refs?: string[] }) { const is = await w.env.DB.prepare('SELECT state FROM crossings').first<string>('state'); return w.t.ok(sys, 'mail.crossed', { body: { way: is === 'on' ? 'on' : 'back', ...body } as BodyOf<'mail.crossed'> }); }, how: () => w.t.ok(ada, 'mail.crossing'),
     /** the conversations in one of their boxes, by what they're about */ async list(box = 'inbox') { return (await w.t.ok(ada, 'mail.list', { query: { box, limit: 100 } })).threads; }, open: (id: string) => w.t.ok(ada, 'mail.thread', { params: { id } }),
     /** comes straight here, once the rule's moved */
     async direct(raw: string, to = 'hello@inflite.ai', now = Date.now()): Promise<string> {
@@ -28,7 +28,7 @@ export async function both(o: Partial<Env> = {}) {
     /** the clock, `mins` from now, on a minute that does what's done every ten. Whatever it holds is let go of, as the real one's now is behind it */
     /** its timer, at a time that may be to come: what it looked at then mustn't seem to be held now */ async tick(at: number) { await tick(w.env, at); await w.env.DB.prepare('UPDATE crossings SET looked = min(looked, ?1)').bind(Date.now()).run(); },
     async clock(mins = 0) { const t = Math.ceil((Date.now() + mins * 6e4) / 6e5) * 6e5; await tick(w.env, t); await w.env.DB.prepare('UPDATE crossings SET looked = 0').run(); return t; },
-    /** as Day does it, with nothing of its own to do */ async told(way: 'on' | 'back' = 'on') { await w.t.ok(sys, 'mail.crossed', { body: { part: 'quiet', on: way === 'on' } }); await w.t.ok(sys, 'mail.crossed', { body: { part: 'done', way } }); },
+    /** as Day does it, with nothing of its own to do */ async told(way: 'on' | 'back' = 'on') { await w.t.ok(sys, 'mail.crossed', { body: { part: 'quiet', way } }); await w.t.ok(sys, 'mail.crossed', { body: { part: 'done', way } }); },
   };
 }
 export type Both = Awaited<ReturnType<typeof both>>;

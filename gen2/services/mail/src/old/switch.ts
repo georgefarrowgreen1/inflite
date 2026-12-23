@@ -22,7 +22,7 @@ const marked = (db: D1Database, account: string, refs: string[]) => db.prepare(`
 
 /* ---- drafts that began there ---- */
 export interface Begun { ref: string; raw: string; here: string | null; state: string | null; body: string | null; subject: string | null; thread: string | null; given: number | null }
-export const begun = (env: Env, account: string) => env.DB.prepare("SELECT c.ref, c.raw, c.here, m.state, m.body, m.subject, m.thread, m.mailbox = 'gen1' OR EXISTS (SELECT 1 FROM carried r WHERE r.account = ?1 AND r.kind = 'returned' AND r.ref = 'g1_' || c.ref) AS given FROM carried c LEFT JOIN messages m ON m.account = ?1 AND m.id = 'g1_' || c.ref WHERE c.account = ?1 AND c.kind = 'draft' AND c.state = 'here' ORDER BY c.at").bind(account).all<Begun>().then((r) => r.results);
+export const begun = (env: Env, account: string) => env.DB.prepare("SELECT c.ref, c.raw, c.here, m.state, m.body, m.subject, m.thread, m.mailbox = 'gen1' OR EXISTS (SELECT 1 FROM carried r WHERE r.account = ?1 AND r.kind = 'returned' AND r.ref = 'g1_' || c.ref) AS given FROM carried c LEFT JOIN messages m ON m.account = ?1 AND m.id = 'g1_' || c.ref WHERE c.account = ?1 AND c.kind = 'draft' AND (c.state = 'here' OR m.id IS NOT NULL) ORDER BY c.at").bind(account).all<Begun>().then((r) => r.results);
 export const mineNow = (d: Begun) => (d.state === 'draft' && d.body !== d.here) || d.state === 'failed';
 /** Those they've gone on with here become messages of their own, before anything's taken out: drafts, and what was sent and isn't given back. What's stored of one is its own from then on. */
 export async function ownNow(env: Env, account: string): Promise<void> {
@@ -142,18 +142,25 @@ async function whole(env: Env, account: string): Promise<boolean> {
     (SELECT coalesce(sum(c.files), 0) FROM carried c WHERE ${mine}) AS files, (SELECT count(*) FROM files f WHERE f.account = ?1 AND f.message IN (SELECT 'g1_' || c.ref FROM carried c WHERE ${mine})) AS filed`).bind(account).first<{ lost: number; files: number; filed: number }>())!;
   return n.lost === 0 && n.files === n.filed;
 }
+/** A draft that's still just as it was put in. One they've saved since is left for `ownNow`, though it was saved a moment ago. */
+const ASPUT = "(messages.state <> 'draft' AND messages.state <> 'failed' OR messages.state = 'draft' AND messages.body = (SELECT c.here FROM carried c WHERE c.account = messages.account AND c.kind = 'draft' AND 'g1_' || c.ref = messages.id))";
 /** Takes out of the lists everything that came from there, and what was found in it. What's stored stays, unless `stored`, and so does whatever they've begun or sent here since, once `ownNow` has made it theirs. */
-export async function takenOut(env: Env, account: string, stored: boolean): Promise<void> {
+async function takenOut(env: Env, account: string, stored: boolean): Promise<void> {
   const db = env.DB;
   for (const kind of ['booking', 'occasion', 'parcel', 'bill'] as const) { const [table, keys] = TABLES[kind]; await db.batch([db.prepare(`DELETE FROM ${table} WHERE account = ?1 AND ${kind === 'occasion' ? 'series' : keys[0]} IN (SELECT ${kind === 'occasion' ? "json_extract(raw, '$.series')" : 'ref'} FROM carried WHERE account = ?1 AND kind = ?2 AND state = 'here' AND here IS NOT NULL)`).bind(account, kind), db.prepare("UPDATE carried SET state = 'copied', here = NULL WHERE account = ?1 AND kind = ?2 AND state = 'here'").bind(account, kind)]); }
   for (;;) {
-    const { results } = await db.prepare(`SELECT id, thread, body, raw FROM messages WHERE account = ?1 AND ${THEIRS} AND state <> 'sending' LIMIT 200`).bind(account).all<{ id: string; thread: string; body: string | null; raw: number }>(); if (!results.length) break; const ids = JSON.stringify(results.map((m) => m.id)), some = '(SELECT value FROM json_each(?2))';
-    if (stored) { const files = await filesOf(db, account, results.map((m) => m.id)); await binned(env, results.flatMap((m) => [m.body, m.raw ? `a/${account}/raw/${m.id}` : null, ...files.get(m.id)!.map((f) => f.key)])); }
-    await db.batch([db.prepare(`DELETE FROM words WHERE rowid IN (SELECT word FROM messages WHERE account = ?1 AND id IN ${some})`).bind(account, ids), db.prepare(`DELETE FROM files INDEXED BY files_message WHERE account = ?1 AND message IN ${some}`).bind(account, ids), db.prepare(`DELETE FROM messages WHERE account = ?1 AND id IN ${some}`).bind(account, ids), db.prepare(`UPDATE carried SET state = 'copied', here = NULL WHERE account = ?1 AND kind IN ('message', 'draft') AND 'g1_' || ref IN ${some}`).bind(account, ids)]);
+    const { results } = await db.prepare(`SELECT id, thread, state, body, raw FROM messages WHERE account = ?1 AND ${THEIRS} AND state <> 'sending' AND ${ASPUT} ORDER BY state = 'draft' LIMIT 200`).bind(account).all<{ id: string; thread: string; state: string; body: string | null; raw: number }>(); if (!results.length) break; const ids = JSON.stringify(results.map((m) => m.id)), some = `(SELECT id FROM messages WHERE account = ?1 AND id IN (SELECT value FROM json_each(?2)) AND ${ASPUT})`;
+    // (a draft's stay until the note of it goes, by the names that has: someone may be saving it at this very moment)
+    if (stored) { const files = await filesOf(db, account, results.map((m) => m.id)); await binned(env, results.filter((m) => m.state !== 'draft').flatMap((m) => [m.body, m.raw ? `a/${account}/raw/${m.id}` : null, ...files.get(m.id)!.map((f) => f.key)])); }
+    await db.batch([db.prepare(`DELETE FROM words WHERE rowid IN (SELECT word FROM messages WHERE account = ?1 AND id IN ${some})`).bind(account, ids), db.prepare(`DELETE FROM files INDEXED BY files_message WHERE account = ?1 AND message IN ${some}`).bind(account, ids), db.prepare(`DELETE FROM messages WHERE account = ?1 AND id IN ${some}`).bind(account, ids), db.prepare(`UPDATE carried SET state = 'copied', here = NULL WHERE account = ?1 AND kind IN ('message', 'draft') AND 'g1_' || ref IN (SELECT value FROM json_each(?2)) AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.account = ?1 AND m.id = 'g1_' || carried.ref)`).bind(account, ids)]);
     const threads = [...new Set(results.map((m) => m.thread))]; for (let i = 0; i < threads.length; i += 40) await db.batch(threads.slice(i, i + 40).flatMap((t) => rethread(db, account, t)));
   }
   await db.prepare(`DELETE FROM threads WHERE account = ?1 AND id >= 'g1_' AND id < 'g1\`' AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.account = ?1 AND m.thread = threads.id)`).bind(account).run();
   await db.prepare("UPDATE carried SET state = 'copied', here = NULL WHERE account = ?1 AND kind = 'chase' AND state = 'here'").bind(account).run();
+}
+/** Makes theirs what they've gone on with, and takes out the rest, until there's nothing left of it. False: they're still saving one, so it's gone on with in a minute. */
+export async function allOut(env: Env, account: string, stored: boolean): Promise<boolean> {
+  for (let i = 0; i < 5; i++) { await ownNow(env, account); await takenOut(env, account, stored); if (!(await begun(env, account)).some((d) => d.state === 'draft' || d.state === 'failed')) return true; } return false;
 }
 /** One last look and copy, so that the counts are of now; then all of it is put in. */
 export async function switchOver(env: Env, c0: Crossed, o: Older, now: number): Promise<Crossed> {
@@ -170,7 +177,7 @@ export const matches = (k: Kept) => k.counts.length > 1 && !k.pending && k.count
 /** Goes on with a switch that's been begun. */
 export async function finished(env: Env, c: Crossed, now: number, r = room()): Promise<Crossed> {
   if (!await putIn(env, c, now, r)) return c;
-  if (!await whole(env, c.account)) { await ownNow(env, c.account); await takenOut(env, c.account, false); return kept(env, c, { state: 'copied', stamp: null, error: 'What was put in here didn’t match what was copied, so nothing was switched. Try again.' }, ['switching']); }
+  if (!await whole(env, c.account)) { if (!await allOut(env, c.account, false)) return c; return kept(env, c, { state: 'copied', stamp: null, error: 'What was put in here didn’t match what was copied, so nothing was switched. Try again.' }, ['switching']); }
   const on = await kept(env, c, { state: 'on', switched: now, error: null }, ['switching']);
   // (if it can't be asked for just now, the clock asks again)
   await env.FOUND.send({ do: 'found', account: c.account, items: [], touched: [{ space: c.account, kind: 'mail' }] }).catch((e) => broke('tell', e)); await follow(env, on, 'on', now).catch((e) => broke('follow', e)); return on;

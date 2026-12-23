@@ -6,7 +6,8 @@ import type { Row } from './store.ts';
 
 export type Alert = NonNullable<ItemData['money']['alerts']>[number];
 type Kept = Pick<Row, 'type' | 'space' | 'data'>;
-const read = (r: Pick<Row, 'data'>) => JSON.parse(r.data) as { alerts?: Alert[] };
+type Trades = NonNullable<ItemData['money']['trades']>;
+const read = (r: Pick<Row, 'data'>) => JSON.parse(r.data) as { alerts?: Alert[]; trades?: Trades };
 export const alertsOf = (r: Pick<Row, 'type' | 'data'>): Alert[] => r.type === 'money' ? read(r).alerts ?? [] : [];
 /** What a money item says to one person: all of it, with only their own alert, or with none. */
 export function onlyOwn<D extends object>(data: D, account: string): D {
@@ -18,9 +19,13 @@ export function ownAlerts(account: string, was: readonly Alert[] | undefined, no
   const own = now?.findLast((a) => a.id === account), mine = own && (own.pct ?? own.above ?? own.below) !== undefined ? [own] : [], old = was ?? [];
   return [...old.flatMap((a) => a.id === account ? mine : [a]), ...old.some((a) => a.id === account) ? [] : mine].filter((a) => members.includes(a.id));
 }
-/** Holds a row that's about to be written to that. Without an account, every alert stays as it was. */
+/** How many each share has become in what's being written: a split that wasn't there, or one that's been taken off. */
+const became = (was: Trades | undefined, now: Trades | undefined) => { const of = (all: Trades | undefined) => new Map((all ?? []).flatMap((t) => t.times === undefined ? [] : [[t.id, t.times] as const])), old = of(was), is = of(now); return [...is].reduce((n, [id, x]) => old.has(id) ? n : n * x, 1) / [...old].reduce((n, [id, x]) => is.has(id) ? n : n * x, 1); };
+/** A price somebody asked to be told of, once each share has become `n`: it's the same thing they asked for. */
+const priced = (a: Alert, n: number): Alert => { const by = (v: number) => +(v / n).toPrecision(6); return { ...a, ...a.above === undefined ? {} : { above: by(a.above) }, ...a.below === undefined ? {} : { below: by(a.below) } }; };
+/** Holds a row that's about to be written to that. Without an account, every alert stays as it was. When the shares are split, everyone else's prices follow; whoever said so sends their own. */
 export async function keepAlerts(db: D1Database, account: string | null, was: Pick<Row, 'type' | 'data'> | null, now: Kept): Promise<void> {
-  if (now.type !== 'money') return; const old = was ? alertsOf(was) : [], d = read(now); if (!old.length && !d.alerts) return;
+  if (now.type !== 'money') return; const had = was ? alertsOf(was) : [], d = read(now); if (!had.length && !d.alerts) return; const n = became(was?.type === 'money' ? read(was).trades : undefined, d.trades), old = !was || n === 1 ? had : had.map((a) => a.id === account ? a : priced(a, n));
   const members = now.space.startsWith('spc_') ? (await db.prepare('SELECT account FROM members WHERE space = ?1').bind(now.space).all<{ account: string }>()).results.map((m) => m.account) : [now.space];
   const all = ownAlerts(account ?? '', old, d.alerts, members); if (all.length) d.alerts = all; else delete d.alerts; now.data = JSON.stringify(d);
 }

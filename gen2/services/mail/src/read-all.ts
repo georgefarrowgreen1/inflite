@@ -1,11 +1,10 @@
-// Many conversations at once: marked as read, or removed for good from the Bin or Spam. Each goes by a time given, so that
-// what's come since is left alone.
+// Many conversations at once, marked as read or unread. It goes by a time given, so that what's come since is left alone.
 import { Refused, type AnswerOf } from '@inflite/contract';
-import { notYet, together, type Context, type Handlers } from '@inflite/server';
+import { together, type Context, type Handlers } from '@inflite/server';
 import { ownOf } from './addresses.ts';
 import * as gen1 from './gen1box.ts';
 import { wished, wishes } from './marks.ts';
-import { usesGen1 } from './old/index.ts';
+import { crossedOf, moving, usesGen1 } from './old/index.ts';
 import { LED, NEWS, THREADED, atAddress, inboxed } from './store.ts';
 import { broke, lower, type Env } from './env.ts';
 
@@ -21,6 +20,8 @@ export async function splitOf(env: Env, account: string): Promise<NonNullable<An
 
 async function read(c: Context<'mail.read', Env>): Promise<AnswerOf<'mail.read'>> {
   const { env, actor, mine, body: b } = c, db = env.DB, now = +c.now, until = Date.parse(b.until), one = lower(b.mailbox); if (b.unread && !b.threads) throw new Refused('bad_request', 'Say which ones to mark as unread.', { field: 'threads' });
+  // (going back, what's marked now would go out with it, and not be marked there)
+  if ((!b.threads || b.threads.some(gen1.isGen1)) && (await crossedOf(db, mine))?.state === 'going back') throw moving();
   const [own, first] = await Promise.all([ownOf(env, mine), usesGen1(env, actor)]), box = one ? own.find((o) => o.address === one) : undefined, v: unknown[] = [mine], use = (x: unknown) => { v.push(x); return `?${v.length}`; }, where = [b.unread ? 't.unread = 0 AND t.lead IS NOT NULL' : 't.unread > 0'];
   // (some that were chosen, wherever they are; or the inbox as far as it had been seen)
   if (b.threads) where.push(`t.id IN (SELECT value FROM json_each(${use(JSON.stringify(b.threads))}))`); else where.push(inboxed(use(now)), `t.at <= ${use(until)}`);
@@ -56,5 +57,4 @@ async function readThere({ env, actor, body: b }: Context<'mail.read', Env>, one
   if (failed) broke('gen1', failed); return { ids, more: !failed && all.length > now.length };
 }
 
-// (the Bin's are 2.1's, in ./bin.ts there)
-export const readAllViews: Pick<Handlers<'mail', Env>, 'mail.read' | 'mail.empty' | 'mail.erase'> = { 'mail.read': read, 'mail.empty': notYet, 'mail.erase': notYet };
+export const readAllViews: Pick<Handlers<'mail', Env>, 'mail.read'> = { 'mail.read': read };

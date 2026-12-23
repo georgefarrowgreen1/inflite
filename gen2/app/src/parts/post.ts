@@ -34,20 +34,26 @@ let more = false, going: Promise<void> | null = null, flying = '', begun = Promi
 /** Sends what's waiting, one after another in the order it was done, from one tab at a time. */
 export function flush(): Promise<void> {
   more = true; return going ??= (async () => {
-    await begun; while (more && online.peek()) { more = false; await locked('inflite:posting', async () => { for (const j of post.peek()) if (post.peek().some((x) => x.key === j.key) && !await run(j)) { more = false; return; } }); }
+    await begun; while (more && online.peek()) { more = false; await locked('inflite:posting', async () => { const held = new Set<string>(); for (const j of post.peek()) if (post.peek().some((x) => x.key === j.key) && !held.has(about(j))) { const went = await run(j); if (went === 'later') held.add(about(j)); else if (!went) { more = false; return; } } }); }
   })().catch(() => { more = false; }).then(() => {
     going = null; if (more && online.peek()) return flush(); for (const [key, w] of watching) w.ok(post.peek().some((x) => x.key === key) ? null : w.id);
   });
 }
-/** False: there's no connection, or nobody's signed in, and the rest wait too. */
-async function run(j: Job): Promise<boolean> {
+/** What it's done to: when one has to wait, whatever's been done to the same thing since waits behind it. */
+const about = (j: Job) => j.do === 'change' || j.do === 'wrong' ? j.thread : j.do === 'bin' ? j.id : j.do === 'read' ? 'read' : j.do === 'sender' ? j.body.address : j.draft.id;
+let soon: ReturnType<typeof setTimeout> | undefined;
+/** False: there's no connection, or nobody's signed in, and the rest wait too. `later`: InFlite can't do this one just now (their mail may be moving), so it's kept, and asked again. */
+async function run(j: Job): Promise<boolean | 'later'> {
   flying = j.key; let before: Before | null = null; const watcher = watching.get(j.key), mine = who;
   try {
     if (backed(j) && !j.sent) await edit((all) => all.map((x) => x.key === j.key ? { ...x, sent: true } : x));
     if (j.do === 'change') before = (await call('mail.change', { params: { id: j.thread }, body: j.body, key: j.key })).before; else if (j.do === 'read') before = await readThem(j); else if (j.do === 'sender') before = (await call('mail.sender', { body: j.body, key: j.key })).before; else if (j.do === 'wrong') { await call('mail.wrong', { params: { id: j.thread }, body: j.body, key: j.key }); before = []; } else if (j.do === 'draft') { const { id: _, ...body } = bodyOf(j.draft); await call('mail.draft', { params: { id: j.draft.id }, body, key: j.key }); } else if (j.do === 'bin') await call('mail.draft.remove', { params: { id: j.id }, key: j.key });
     else { const { id } = await call('mail.send', { body: bodyOf(j.draft), key: j.key }); if (watcher) watcher.ok(id); else say(`${titled(j.draft)} has gone`); }
   } catch (e) {
-    const f = failed(e); if (mine !== who || f.code === 'offline' || f.code === 'signed_out') { flying = ''; return false; } before = partOf(post.peek().find((x) => x.key === j.key));
+    const f = failed(e); if (mine !== who || f.code === 'offline' || f.code === 'signed_out') { flying = ''; return false; }
+    // (someone who's watching it go is told instead, and has it back as a draft)
+    if (f.code === 'busy' && !watcher) { flying = ''; clearTimeout(soon); soon = setTimeout(() => void flush(), Math.min(Math.max(f.retry ?? 60, 1), 300) * 1000); return 'later'; }
+    before = partOf(post.peek().find((x) => x.key === j.key));
     // (sent, or gone, by another try or another device: that's what was wanted)
     if (f.code === 'already_done' && j.do === 'send') { if (watcher) watcher.ok(j.draft.id); }
     else if (!(f.code === 'already_done' && j.do !== 'change') && !(f.code === 'not_found' && j.do === 'bin')) {

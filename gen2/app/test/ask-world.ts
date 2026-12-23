@@ -44,6 +44,7 @@ export function records(o: { things?: Item[]; offline?: boolean; clock?: Clock; 
     money: async () => { const cash = all.filter((i) => i.type === 'money'); return { due: cash.filter((i) => ['bill', 'subscription'].includes(i.data.kind) && !i.data.paid), subscriptions: cash.filter((i) => i.data.kind === 'subscription'), accounts: [{ name: 'Joint', balance: 218635, currency: 'GBP', asOf: at(on(-1), '12:00') }], investments: null }; },
     week: async (from) => { saw(`week:${from}`); return { days: Array.from({ length: 7 }, (_, i) => { const date = addDays(from, i), of = all.filter((x) => x.type === 'activity' && x.starts?.startsWith(date)); return { date, planned: of.filter((x) => (x.data as { planned?: boolean }).planned), done: of.filter((x) => !(x.data as { planned?: boolean }).planned) }; }) }; },
     weather: async (s) => { saw(`weather:${s.label}`); return forecast(s.label); }, places: async (q) => /lisbon/i.test(q) ? [{ label: 'Lisbon', lat: 38.7, lon: -9.1 }] : [],
+    unread: async () => ({ threads: [{ id: 'thr_1', subject: 'Dinner', from: 'Tom Reyes', address: 'tom@reyes.example', preview: '', at: at(TODAY, '09:00'), unread: true, count: 1, labels: [], files: 0, found: [] }], people: 1, updates: 0 }),
     mail: async ({ person }) => person && person !== 'tom@reyes.example' ? [] : [{ id: 'thr_1', subject: 'Dinner', from: 'Tom Reyes', address: 'tom@reyes.example', preview: '', at: at(TODAY, '09:00'), unread: true, count: 1, labels: [], files: 0, found: [] }],
     plans: async () => [],
   };

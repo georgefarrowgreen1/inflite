@@ -15,8 +15,8 @@ export async function tick(env: Env, now: number): Promise<void> {
   const each = async (what: string, f: () => Promise<unknown>) => { try { await f(); } catch (e) { broke(`timer:${what}`, e); } };
   // (one that fails never holds up the others)
   const tenth = Math.floor(now / 6e4) % 10 === 0;
-  await Promise.all([each('bin', async () => { if (tenth) await expired(env, now); await cleared(env); }), each('send', () => flush(env, now)), each('waiting', () => waiting(env, now)), each('later', () => back(env, now)), each('day', () => daily(env, now)), each('chase', () => chased(env, now)), each('crossing', () => carriedOn(env, now)), each('stragglers', () => stragglers(env, now)),
-    ...(tenth ? [each('files', () => loose(env, now)), each('once', () => tidyOnce(env.DB)), each('marks', () => unsaid(env, now)), each('stops', () => unanswered(env, now)), each('cleared', () => emptiedThere(env, now)), each('reread', () => reread(env, now))] : [])]);
+  await Promise.all([each('bin', async () => { if (tenth) await expired(env, now); await cleared(env); }), each('send', () => flush(env, now)), each('waiting', () => waiting(env, now)), each('later', () => back(env, now)), each('day', () => daily(env, now)), each('chase', () => chased(env, now)), each('crossing', () => carriedOn(env, now)), each('stragglers', () => stragglers(env, now)), each('reread', () => reread(env, now, tenth)),
+    ...(tenth ? [each('files', () => loose(env, now)), each('once', () => tidyOnce(env.DB)), each('marks', () => unsaid(env, now)), each('stops', () => unanswered(env, now)), each('cleared', () => emptiedThere(env, now))] : [])]);
 }
 /** Conversations put off until now. (A reminder, since they chose the time.) */
 async function back(env: Env, now: number) {
