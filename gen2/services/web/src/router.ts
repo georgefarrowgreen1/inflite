@@ -12,7 +12,7 @@ import { SESSION, addressOf, bearerOf, cookieOf, fromOutside, gate, limitAll, li
 import { finish } from './headers.ts';
 import { health } from './health.ts';
 import { mcp } from './mcp.ts';
-import { oursOf } from './old.ts';
+import { old, oursOf } from './old.ts';
 import { openapi, served } from './openapi.ts';
 import { run } from './owner.ts';
 import { handing } from './owners.ts';
@@ -132,6 +132,8 @@ async function answer(w: World, r: Request, ctx: ExecutionContext): Promise<Resp
     await limitAll(w.env, w.ip);
     try { return await route(w, r, u); } catch (e) { const x = refusal(e, w); if (x.status === 401) x.headers.set('www-authenticate', challenge(w.own, resourcesOf(w.own).api, r.headers.has('authorization'))); return x; }
   }
+  // (before the first generation's own API, which some of this InFlite's screens reach by the same names: at its old address nothing goes through to it)
+  const was = old(w, r); if (was) return was;
   if (isGen1(p)) {
     await limitAll(w.env, w.ip); const data = isGen1Data(p);
     // (a sibling site mustn't read or change someone's data through here, nor load these as if they were its own)

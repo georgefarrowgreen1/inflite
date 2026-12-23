@@ -89,7 +89,8 @@ export async function run({ out = PUBLIC, quick = false, alone = false, entry: s
     for (const f of readdirSync(src)) if (!LEAVE.includes(f)) cpSync(join(src, f), join(tmp, f), { recursive: true });
 
     const outputs = js.metafile.outputs, url = (f) => `/${relative(tmp, join(root, f))}`, entry = Object.keys(outputs).find((f) => outputs[f].entryPoint === start), first = firstOf(outputs, entry), { light, dark } = ground();
-    writeFileSync(join(tmp, 'index.html'), read('index.html').replace(/<!-- colours:.*-->/, `<meta name="theme-color" media="(prefers-color-scheme: light)" content="${light}">\n<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${dark}">`)
+    // (`inflite`: which generation's page this is. sw.js looks for it, to know when an address has gone back to the first)
+    writeFileSync(join(tmp, 'index.html'), read('index.html').replace(/<!-- colours:.*-->/, `<meta name="inflite" content="2">\n<meta name="theme-color" media="(prefers-color-scheme: light)" content="${light}">\n<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${dark}">`)
       .replace(/<!-- files:.*-->/, `<script src="${theme}"></script>\n<link rel="stylesheet" href="${style}">\n${first.filter((f) => f !== entry).map((f) => `<link rel="modulepreload" href="${url(f)}">\n`).join('')}<script type="module" src="${url(entry)}"></script>`));
     writeFileSync(join(tmp, 'manifest.webmanifest'), JSON.stringify({ ...JSON.parse(read('manifest.webmanifest')), background_color: light, theme_color: light }));
     const files = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-180.png', '/icon-192.png', theme, style, url(worker), ...Object.keys(outputs).map(url)].sort();

@@ -1,14 +1,28 @@
-// public/sw.js as it runs, with a pretend network and pretend caches: what it answers for Astra's files and for a kept map's engine.
+// public/sw.js as it runs, with a pretend network, pretend caches and pretend pages: what it answers for Astra's files and for a kept map's engine, and how
+// it takes over from the first generation's at inflite.ai and lets go again.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { join } from 'node:path'; import { createContext, runInContext } from 'node:vm';
 import { caches, had } from './caches.ts';
 
 const src = readFileSync(join(import.meta.dirname, '../public/sw.js'), 'utf8').replace("'__VERSION__'", '"two"').replace('__FILES__', '["/","/assets/app-ABCDEFGH.js"]'), A = '/assets/astra';
-function worker(net: (path: string) => Response | Promise<Response>) {
-  had.clear(); const hear: Record<string, (e: object) => void> = {}, asked: string[] = [], fetch = async (r: string | { url: string }) => { const p = new URL(typeof r === 'string' ? r : r.url, 'https://2.inflite.ai').pathname; asked.push(p); return net(p); }; let skipped = 0;
-  const self = { addEventListener: (t: string, f: (e: object) => void) => { hear[t] = f; }, skipWaiting: async () => { skipped++; }, registration: { active: {} }, clients: { claim: async () => {} } };
-  runInContext(src, createContext({ self, caches, fetch, URL, Set, Error, Array, Promise, location: { origin: 'https://2.inflite.ai' }, crypto }));
-  const tell = async (t: string, e: object = {}) => { const all: Promise<unknown>[] = []; hear[t]!({ waitUntil: (p: Promise<unknown>) => { all.push(p); }, ...e }); await Promise.all(all); };
-  return { asked, tell, skipped: () => skipped, say: (data: unknown) => tell('message', { data }), async get(path: string) { let a: Promise<Response> | null = null; hear.fetch!({ request: { method: 'GET', mode: 'cors', url: `https://2.inflite.ai${path}` }, respondWith: (p: Promise<Response>) => { a = p; }, waitUntil() {} }); return a ? await (await (a as Promise<Response>)).text() : null; } };
+interface Win { id: string; frameType?: string; focused?: boolean; visibilityState?: string }
+/** `again`: with what the last one kept, as when a browser has stopped it and starts it again. `at`: the address it's at. `wins`: the pages open there; one leaves the list as it's closed. */
+function worker(net: (path: string) => Response | Promise<Response>, at = 'https://2.inflite.ai', wins: Win[] = [], again = false) {
+  if (!again) had.clear(); const hear: Record<string, (e: object) => void> = {}, asked: string[] = [], fetch = async (r: string | { url: string }) => { const p = new URL(typeof r === 'string' ? r : r.url, at).pathname; asked.push(p); return net(p); }; let skipped = 0, badge = 3;
+  const heard: [string, unknown][] = [], shown: { title: string; body?: string; tag?: string; silent?: boolean; data: { url: string } }[] = [], opened: string[] = [], reg = { active: {} as object | null, waiting: null as object | null, on: true, unregister: async () => { reg.on = false; return true; }, showNotification: async (title: string, o: object) => { shown.push({ title, ...o } as never); } };
+  const page = (w: Win) => ({ frameType: 'top-level', focused: false, visibilityState: 'visible', ...w, postMessage: (d: unknown) => { heard.push([w.id, structuredClone(d)]); }, focus: async () => {} });
+  const self = { addEventListener: (t: string, f: (e: object) => void) => { hear[t] = f; }, skipWaiting: async () => { skipped++; }, registration: reg, clients: { claim: async () => {}, matchAll: async () => wins.map(page), openWindow: async (u: string) => { opened.push(u); } }, navigator: { onLine: true, clearAppBadge: async () => { badge = 0; } } };
+  runInContext(src, createContext({ self, caches, fetch, URL, Set, Error, Array, Promise, Date, Object, String, Response, location: new URL(at), crypto, setTimeout: (f: () => void) => setTimeout(f, 0) }));
+  const tell = async (t: string, e: object = {}) => { const all: Promise<unknown>[] = []; hear[t]!({ waitUntil: (p: Promise<unknown>) => { all.push(p); }, ...e }); for (const p of all) await p; };
+  const ask = async (path: string, mode: string, isReloadNavigation = false) => {
+    let a: Promise<Response> | null = null; const all: Promise<unknown>[] = []; hear.fetch!({ request: { method: 'GET', mode, url: at + path, isReloadNavigation }, resultingClientId: `new ${path}`, respondWith: (p: Promise<Response>) => { a = p; }, waitUntil: (p: Promise<unknown>) => { all.push(p); } });
+    // (what's done after it's answered is only known once it is)
+    // (sent on to the same address, a page is the network's once this has let go of it)
+    let r = await (a as Promise<Response> | null); if (r?.status === 302) { assert.equal(r.headers.get('location'), at + path); assert.equal(reg.on, false); r = await net(path); } const said = r && await r.text(); for (const p of all) await p; return said;
+  };
+  return { asked, tell, heard, shown, opened, reg, wins, badge: () => badge, skipped: () => skipped, say: (data: unknown) => tell('message', { data }), get: (path: string) => ask(path, 'cors'), open: (path: string, again = false) => ask(path, 'navigate', again),
+    /** Something said to it by one of the pages, and what it said back. */
+    async from(id: string, data: object) { const said: unknown[] = []; await tell('message', { data, source: { id }, ports: [{ postMessage: (d: unknown) => { said.push(structuredClone(d)); } }] }); return said; },
+    push: (m: unknown) => tell('push', { data: { json: () => { if (typeof m === 'string') throw new SyntaxError('no'); return m; } } }), async tap(n: { data?: unknown; title?: string; tag?: string }, action = '') { let shut = false; await tell('notificationclick', { action, notification: { ...n, close: () => { shut = true; } } }); assert.ok(shut); } };
 }
 const kept = () => [...had.get('inflite2-astra')?.keys() ?? []].map((u) => new URL(u).pathname).sort();
 
@@ -29,4 +43,87 @@ test('a new version of InFlite leaves Astra and kept maps where they are', async
 test('what draws a map comes from the maps that were kept, then from InFlite', async () => {
   const w = worker((p) => new Response(`net ${p}`)), f = '/assets/radar-abcd1234/vendor/maplibre-gl.mjs'; assert.equal(await w.get(f), `net ${f}`); assert.deepEqual([...had.keys()], []); await (await caches.open('inflite-maps')).put(f, new Response('kept')); assert.equal(await w.get(f), 'kept'); assert.equal(await w.get('/assets/radar-ffff0000/worker.mjs'), 'net /assets/radar-ffff0000/worker.mjs');
   assert.equal(await w.get('/assets/other/x.js'), null, 'anything else is the browser’s to fetch'); assert.equal(await w.get('/v2/files/x'), null);
+});
+
+/* ---- at inflite.ai, where the first generation was ---- */
+const HOME = 'https://inflite.ai', html = (t: string) => new Response(t, { headers: { 'content-type': 'text/html; charset=utf-8' } }), js = (t: string) => new Response(t, { headers: { 'content-type': 'text/javascript' } });
+const OURS = '<!DOCTYPE html><html><head><meta name="inflite" content="2"></head><body>1</body></html>', THEIRS = '<!doctype html><html><title>The first one</title></html>';
+/** InFlite 2 as it's kept on a device, and what's at the address now. */
+async function settled(now: (path: string) => Response, at = HOME, wins: Win[] = []) { let net = (p: string) => p === '/' ? html(OURS) : js('inflite2-app-'); const w = worker((p) => net(p), at, wins); await w.tell('install'); await w.tell('activate'); w.asked.length = 0; net = now; return w; }
+const files = () => [...had.keys()].filter((k) => k.startsWith('inflite2-app-'));
+
+test('speaks 1.0’s two words', async () => {
+  const w = worker((p) => new Response(p), HOME, [{ id: 'theirs' }]); await w.tell('install'); assert.equal(w.skipped(), 0, 'it never takes the place of the first generation’s by itself');
+  assert.deepEqual(await w.from('theirs', { ifl: 'activate-shell', build: '2.5.1' }), [{ activating: true }]); assert.equal(w.skipped(), 1);
+  assert.deepEqual(await w.from('theirs', { ifl: 'renew', build: '2.5.1' }), [{ ifl: 'renewed', build: '2.5.1' }], 'the number it asked for, or it wouldn’t open the new page');
+  await w.say({ ifl: 'activate-shell' }).catch(() => {}); await w.say({ ifl: 'renew' }); await w.say({ ifl: 'sync' }); assert.deepEqual(await w.from('theirs', { ifl: 'something else' }), []);
+});
+test('other windows open: says so, and waits', async () => {
+  const w = worker((p) => new Response(p), HOME, [{ id: 'one' }, { id: 'two' }]); assert.deepEqual(await w.from('one', { ifl: 'activate-shell', build: '2.5.1' }), [{ activating: false, reason: 'other-windows' }]); assert.equal(w.skipped(), 0);
+  w.wins.pop(); w.wins.push({ id: 'framed', frameType: 'nested' }); assert.deepEqual(await w.from('one', { ifl: 'activate-shell', build: '2.5.1' }), [{ activating: true }], 'a page inside the page isn’t another window'); assert.equal(w.skipped(), 1);
+});
+test('what the first one kept to open from goes, with the number it put on the icon, and nothing anyone made does', async () => {
+  const w = worker((p) => new Response(p), HOME); for (const n of ['inflite-shell-set-7.0.0', 'today-app-4', 'roof-weather-1', 'wx-3', 'inflite-maps', 'someone-elses']) await caches.open(n); await w.tell('install'); await w.tell('activate'); assert.deepEqual([...had.keys()].sort(), ['inflite-maps', 'inflite2-app-two', 'someone-elses', 'wx-3']); assert.equal(w.badge(), 0);
+  const again = worker((p) => new Response(p), HOME); await again.tell('install'); await again.tell('activate'); assert.equal(again.badge(), 3, 'where it never was, the icon’s left alone');
+});
+test('/auth and /account come from the network', async () => {
+  const w = await settled(() => html(THEIRS)); for (const p of ['/auth/', '/auth', '/auth/#reset=x', '/account/', '/account/security', '/api/session', '/hive/roof.html']) assert.equal(await w.open(p), null, p);
+  for (const p of ['/', '/weather/', '/authors', '/accounts', '/hive/', '/hive']) assert.equal(await (await settled(() => html(OURS))).open(p), OURS, p);
+});
+const back = (p: string) => p === '/sw.js' ? js('self.first = 1') : html(THEIRS);
+test('another page at `/`: clears itself and says so', async () => {
+  const w = await settled(back, HOME, [{ id: 'a' }]); await caches.open('inflite-maps'); await caches.open('inflite2-hive'); assert.equal(files().length, 1);
+  assert.equal(await w.open('/people'), OURS, 'what was opened opens'); assert.ok(w.heard.length); assert.ok(w.heard.every(([id, d]) => id === 'a' && (d as { t: string }).t === 'elsewhere'));
+  // it may be in the middle of something, and want a file it hasn't opened yet
+  assert.equal(await w.get('/assets/app-ABCDEFGH.js'), 'inflite2-app-'); assert.equal(w.reg.on, true);
+  assert.equal(await w.open('/people'), THEIRS); assert.equal(w.reg.on, false); assert.equal(await w.open('/people'), THEIRS, 'nor is it sent round and round'); assert.deepEqual([...had.keys()].sort(), ['inflite-maps', 'inflite2-hive'], 'what someone chose to keep isn’t touched');
+});
+test('with two open, the first to go leaves the other its files', async () => {
+  const w = await settled(back, HOME, [{ id: 'a' }, { id: 'riding' }]); await w.open('/'); assert.deepEqual([...new Set(w.heard.map(([id]) => id))], ['a', 'riding']); assert.equal(await w.open('/'), THEIRS); w.wins[0] = { id: 'new /' }; assert.equal(w.reg.on, true); assert.equal(files().length, 1);
+  assert.equal(await w.open('/'), THEIRS); assert.equal(w.reg.on, false); assert.deepEqual(files(), []);
+});
+test('nor does a new tab take them from one that’s behind it, where someone may be in the middle of something', async () => {
+  const w = await settled(back, HOME, [{ id: 'writing', visibilityState: 'hidden' }]); await w.open('/'); assert.equal(await w.open('/day'), THEIRS); assert.equal(w.reg.on, true); assert.equal(await w.get('/assets/app-ABCDEFGH.js'), 'inflite2-app-');
+  assert.equal(await w.open('/', true), THEIRS, 'and it goes when that one opens again by itself'); assert.equal(w.reg.on, false); assert.deepEqual(files(), []);
+});
+test('once the last has gone nobody’s told again, or a page on its way would start over', async () => {
+  const w = await settled(back, HOME, [{ id: 'a' }]), first = w.open('/'); while (!w.heard.length) await new Promise((ok) => setImmediate(ok)); assert.equal(await w.open('/'), THEIRS); const n = w.heard.length; await first; assert.ok(w.heard.length <= n + 1, `told ${w.heard.length - n} times more`);
+});
+test('given back and then this InFlite’s again before the last page went: it opens from here as it did', async () => {
+  await (await settled(back, HOME, [{ id: 'a' }])).open('/'); let up = true; const w = worker((p) => { if (!up) throw new TypeError('no connection'); return p === '/sw.js' ? js('inflite2-app-') : html(OURS); }, HOME, [{ id: 'a' }], true);
+  assert.equal(await w.open('/'), OURS); assert.equal(w.reg.on, true); up = false; assert.equal(await w.open('/day'), OURS, 'with no connection too'); assert.deepEqual(w.heard, []);
+});
+test('stopped half way, it goes on where it was; and a page the browser cleared isn’t a reason to go', async () => {
+  await (await settled(back, HOME, [{ id: 'a' }])).open('/'); let w = worker(back, HOME, [{ id: 'a' }], true); assert.equal(await w.open('/day'), THEIRS); assert.equal(w.reg.on, false); assert.deepEqual(files(), []);
+  await settled(back); await (await caches.open(files()[0]!)).delete('/'); w = worker((p) => p === '/sw.js' ? js('inflite2-app-') : html(OURS), HOME, [], true); assert.equal(await w.open('/day'), OURS); assert.equal(w.reg.on, true); assert.equal(files().length, 1);
+  w = worker(() => { throw new TypeError('no connection'); }, HOME, [], true); await assert.rejects(w.open('/day')); assert.equal(w.reg.on, true); assert.equal(files().length, 1);
+});
+test('an app that’s only been put away and come back finds out as well', async () => {
+  const w = await settled(back, HOME, [{ id: 'a' }]); await w.get('/v2/me'); assert.deepEqual(w.asked, [], 'nothing’s looked at while no other worker’s waiting'); assert.equal(w.reg.on, true);
+  w.reg.waiting = {}; assert.equal(await w.get('/v2/me'), null); assert.deepEqual(w.heard[0], ['a', { t: 'elsewhere' }]); assert.equal(await w.open('/'), THEIRS); assert.equal(w.reg.on, false);
+});
+test('a new version of InFlite 2 waiting is no reason to go, and is only asked about now and then', async () => {
+  const w = await settled((p) => p === '/' ? html(OURS.replace('1', '2')) : js('inflite2-app-')); w.reg.waiting = {}; for (let i = 0; i < 5; i++) await w.get('/v2/me'); assert.deepEqual(w.asked, ['/']); assert.equal(w.reg.on, true); assert.equal(await w.open('/'), OURS);
+});
+test('a 503 or no network at `/`: keeps going', async () => {
+  const no: [string, (p: string) => Response][] = [['being updated', () => new Response('InFlite is being updated.', { status: 503 })], ['no connection', () => { throw new TypeError('no connection'); }], ['not all of a page', (p) => p === '/' ? html('<!doctype html><html><p>Half') : js('')], ['nothing', () => html('')], ['not a page', () => js('</html>')], ['a 404', () => new Response(THEIRS, { status: 404, headers: { 'content-type': 'text/html' } })],
+    ['something in the way, that says the same of everything', () => html('<html><p>This network wants you to sign in.</p></html>')], ['their page, but our worker still there', (p) => p === '/' ? html(THEIRS) : js('inflite2-app-')], ['their page, and no worker', (p) => p === '/' ? html(THEIRS) : new Response('', { status: 503 })]];
+  for (const [what, net] of no) { const w = await settled(net, HOME, [{ id: 'a' }]); for (let i = 0; i < 2; i++) assert.equal(await w.open('/'), OURS, what); assert.equal(w.reg.on, true, what); assert.deepEqual(w.heard, [], what); assert.equal(files().length, 1, what); }
+});
+test('at an address that was always this InFlite’s it never goes, or going back a release would turn everyone’s notifications off', async () => { for (const at of ['https://2.inflite.ai', 'https://2-next.inflite.ai']) { const w = await settled(back, at); await w.open('/'); assert.equal(w.reg.on, true); assert.equal(files().length, 1); } });
+
+/* ---- what the first one's machines still send, until this device has asked for InFlite 2's ---- */
+test('a push in 1.0’s shape is shown and opens the right place', async () => {
+  const w = worker((p) => new Response(p), HOME), to = async (m: object) => { w.shown.length = w.opened.length = 0; await w.push({ title: 'T', body: 'B', tag: 't', owner: 'o', epoch: 1, ...m }); const [n] = w.shown; assert.equal(n!.title, 'T'); assert.equal(n!.body, 'B'); assert.equal(n!.tag, 't'); await w.tap(n!); return w.opened[0]; };
+  for (const [app, url, here] of [['chat', '/pigeon/#open=u1', '/pigeon/#open=u1'], ['chat', 'https://chat.inflite.ai/pigeon/#open=u1', '/chats/#open=u1'], ['chat', 'https://chat.inflite.ai/#requests', '/chats/#requests'], ['weather', './?lat=51.5&lon=-0.1&name=London', '/weather/?lat=51.5&lon=-0.1&name=London'], ['weather', 'https://weather.inflite.ai/#warnings', '/weather/#warnings'],
+    ['markets', './#s=TSCO', '/markets/#s=TSCO'], ['finance', './', '/markets/'], ['fitness', './#companion', '/fitness/#companion'], ['fitness', 'https://fitness.inflite.ai/#act=9', '/fitness/#act=9'], ['mail', '/mail/#thread=a1', '/mail/#thread=a1'], ['mail', 'https://email.inflite.ai/#thread=a1', '/mail/#thread=a1'], ['hive', '/hive/#ride-watch', '/hive/#ride-watch'],
+    ['today', '/#you=action-1', '/#you=action-1'], ['today', '/', '/'], [undefined, '/chats/#open=u1', '/chats/#open=u1'], ['mail', undefined, '/mail/'], ['account', 'https://account.inflite.ai/#admin=1', '/'], ['constructor', './x', '/x'], ['chat', 'https://elsewhere.example/#open=u1', '/'], ['chat', 'https://chat.inflite.ai.example/', '/'], ['chat', 'javascript:alert(1)', '/'], ['today', '/auth/#reset=x', '/'], ['today', '/api/x', '/'], ['weather', 7, '/weather/']] as const) assert.equal(await to({ app, url }), here, `${app} ${url}`);
+  // (one of ours, and one that's nothing anyone knows)
+  assert.equal(await to({ url: '/people/chat/cht_1' }), '/people/chat/cht_1'); await w.push('not json'); assert.equal(w.shown.at(-1)!.title, 'InFlite'); assert.equal(w.shown.at(-1)!.data.url, '/');
+});
+test('and one that was already there when the address changed hands', async () => {
+  const w = worker((p) => new Response(p), HOME), n = { title: 'Lunch ride', body: 'A good one', tag: 'fit-1', data: { owner: 'o', epoch: 1, id: 'n1', app: 'fitness', url: './#act=9' } }; await w.tap(n); assert.deepEqual(w.opened, ['/fitness/#act=9']);
+  w.wins.push({ id: 'a' }); await w.tap(n); assert.deepEqual(w.heard, [['a', { t: 'go', url: '/fitness/#act=9' }]]); w.heard.length = 0;
+  // (the two buttons it had)
+  await w.tap(n, 'seen'); assert.deepEqual([w.opened.length, w.heard.length, w.shown.length], [1, 0, 0]); await w.tap(n, 'later'); assert.deepEqual([w.opened.length, w.heard.length], [1, 0]); assert.equal(w.shown[0]!.title, 'Lunch ride'); assert.equal(w.shown[0]!.silent, true); await w.tap(w.shown[0]!); assert.deepEqual(w.heard, [['a', { t: 'go', url: '/fitness/#act=9' }]], 'put off, it’s still there to open');
 });

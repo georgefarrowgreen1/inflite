@@ -1,10 +1,43 @@
 // What the first generation's own pages and workers ask of inflite.ai once this InFlite answers there, and which address
 // someone is at when there's more than one.
 import type { Env, World } from './env.ts';
+import { RELEASE } from './openapi.ts';
 
 /** Every address this answers at: `ORIGIN`, then those in `ALSO`. */
 export const oursOf = (env: Pick<Env, 'ORIGIN' | 'ALSO'>) => [env.ORIGIN ?? 'https://2.inflite.ai', ...(env.ALSO ?? '').split(',').map((s) => s.trim()).filter(Boolean)];
 /** The address people should be at, once the one they're used to only sends them on: null while it doesn't. */
 export const movedTo = (env: Pick<Env, 'ORIGIN' | 'SEND_ON'>): string | null => env.SEND_ON === '1' ? env.ORIGIN ?? null : null;
-/** Answers what's an address of the first generation's and nothing else's, before a page would. Null for all the rest. */
-export async function old(_w: World, _r: Request): Promise<Response | null> { return null; }
+/** inflite.ai, where the first generation was: staging's, then the one a test gives itself. */
+const HOME = new Set(['inflite.ai', '1.2-next.inflite.ai', 'home.localhost']);
+/** Whether that's where they are. (`own` is only ever one of ours, so until that address is, nobody's there) */
+export const atHome = (own: string) => HOME.has(new URL(own).hostname);
+
+/** Each of its apps had a worker of its own once, over its own folder, and one of those is asked before ours is. What each called what it kept. */
+const KEPT: Record<string, string> = { weather: 'wx-', fitness: 'fitness-app-', markets: 'markets-app-', chats: 'inflight-shell', mail: 'mail-app-', status: '' };
+/** What each is replaced with, as the first generation did it: it lets go of what that one kept and of the folder, and opens again a page it had
+ *  open there. A page that says it can find its own way isn't touched: someone may be writing in it. */
+const retired = (app: string) => `const APP = ${JSON.stringify(app)}, KEPT = ${JSON.stringify(KEPT[app])};
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  try { if (KEPT) for (const k of await caches.keys()) if (k.startsWith(KEPT)) await caches.delete(k); } catch { /* storage is off */ }
+  await self.registration.unregister();
+  await Promise.all((await self.clients.matchAll({ type: 'window' })).map(async (page) => {
+    const u = new URL(page.url); if (page.frameType === 'nested' || u.pathname !== '/' + APP + '/' && u.pathname !== '/' + APP + '/index.html') return;
+    const knows = await new Promise((ok) => { const c = new MessageChannel(), t = setTimeout(() => ok(false), 1000); c.port1.onmessage = (m) => { if (m.data?.ifl === 'routed') { clearTimeout(t); ok(true); } }; page.postMessage({ ifl: 'route', url: u.pathname + u.search + u.hash }, [c.port2]); });
+    if (!knows) await page.navigate(page.url);
+  }).map((x) => x.catch(() => { /* it's been closed */ })));
+})()));
+`;
+const answer = (body: string, type: string, status = 200, more: Record<string, string> = {}) => new Response(body, { status, headers: { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store', ...more } });
+/** What the first generation's pages and workers go on asking for on devices that still have them, at inflite.ai alone. Null for all the rest, which is a page's.
+ *  Nothing's kept by a browser or for good, as the address may be given back. */
+export function old(w: World, r: Request): Response | null {
+  if (!atHome(w.own)) return null; const p = new URL(r.url).pathname, read = r.method === 'GET' || r.method === 'HEAD';
+  // (a page of its own that's open keeps what it couldn't send while it's told to wait. Told anything else, it would call that a failure, or empty itself.
+  // Nobody's asked who they are, and nothing's counted, so that this is all it's ever told)
+  if (p === '/api' || p.startsWith('/api/')) { r.body?.cancel().catch(() => {}); return answer('{"error":"InFlite has changed. Close it and open it again."}', 'application/json', 503, { 'retry-after': '3600' }); }
+  if (!read) return null;
+  // (what that page looks at to see whether there's a newer one, before it asks our worker to take over: app/public/sw.js)
+  if (p === '/version') return answer(JSON.stringify({ app: RELEASE, build: RELEASE, min: null }), 'application/json');
+  const app = /^\/(\w+)\/sw\.js$/.exec(p)?.[1]; return app && Object.hasOwn(KEPT, app) ? answer(retired(app), 'text/javascript') : null;
+}
