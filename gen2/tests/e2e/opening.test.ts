@@ -38,6 +38,18 @@ for (const [what, is] of [['the first script', NAME('app')], ['a part the first 
 test('the stylesheet isn’t there for the first seconds: nobody sees it without, and it’s put right where it is', { timeout: 90_000 }, async () => {
   anew(); const { c, p, refused } = await fresh(); lose(NAME('ui', 'css'), 3.5); await p.goto('/'); await p.getByText(CALM).waitFor(); await mark(p); await p.getByText(CALM).waitFor({ state: 'detached' }); await welcome(p); assert.ok(await styled(p)); assert.ok(await same(p)); assert.equal(pages(), 1); assert.deepEqual(refused, []); await c.close();
 });
+test('the welcome’s own file isn’t there for the first seconds: it opens by itself', { timeout: 90_000 }, async () => {
+  anew(); const { c, p } = await fresh(); lose(NAME('welcome'), 3.5); await p.goto('/'); await welcome(p); assert.equal(await p.getByText('This screen couldn’t be opened').count(), 0); assert.ok(asked.some((a) => a.status === 404)); assert.ok(pages() <= 2); await c.close();
+});
+test('only the page’s own first files count: with InFlite open, nothing else that doesn’t come covers it or opens it again', { timeout: 60_000 }, async () => {
+  anew(); const { c, p } = await fresh(); await p.goto('/'); await welcome(p); await mark(p);
+  // (as the rain map puts its own stylesheet in, and as what someone's added to their browser puts in a script)
+  for (const [tag, at] of [['link', '/assets/radar-ABCDEFGH/radar.css'], ['script', '/theirs.js']] as const) {
+    await p.evaluate(([tag, at]) => new Promise<void>((ok) => { const e = document.createElement(tag) as HTMLLinkElement & HTMLScriptElement; e.onerror = () => { e.remove(); ok(); }; if (tag === 'link') { e.rel = 'stylesheet'; e.href = at; } else e.src = at; document.head.append(e); }), [tag, at] as const);
+    await p.waitForTimeout(2500); assert.equal(await p.getByText(CALM).count(), 0, at); assert.ok(await same(p), at);
+  }
+  assert.equal(pages(), 1); await c.close();
+});
 test('they never come: it stops, says so, and a press opens it once they’re there', { timeout: 240_000 }, async () => {
   for (const is of [NAME('app'), NAME('ui', 'css')]) {
     anew(); const { c, p } = await fresh(); lose(is); await p.goto('/'); await p.getByText(NOT).waitFor({ timeout: 100_000 }); assert.equal(pages(), 4); const n = asked.length; await p.waitForTimeout(6000); assert.equal(asked.filter((a) => a.page || a.status === 404).length, asked.slice(0, n).filter((a) => a.page || a.status === 404).length, 'nothing more is asked for');
