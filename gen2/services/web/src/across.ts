@@ -125,6 +125,7 @@ async function removeFrom(w: World, a: Actor) {
   const parted = () => ties(w, asSystem(a)); await parted().catch(parted).catch(() => {}); await send(w, 'core.remove', asSystem(a), {});
   await endApps(w, a.account);
 }
+const appsOf = (w: World, account: string) => surely(w, 'apps’ sign-ins weren’t ended', () => endApps(w, account));
 
 /* ---- what can reach an account ---- */
 const held = (c: Conn) => c.kind !== 'inflite' && !['off', 'soon'].includes(c.state);
@@ -248,6 +249,20 @@ export const across: Special = {
     const r = await send(w, 'me.keep', a, { key: w.key }), { leaving: _, ...back } = a;
     await surely(w, 'what stopped hasn’t started again', () => send(w, 'live.sync', asSystem(back))); return r;
   },
+  // (how much each keeps is core's to say, and it's only a figure beside a name: nobody's list waits long for it)
+  'people.all': async (w, a) => {
+    const r = await send(w, 'people.all', a), room = await Promise.all(r.people.map((p) => within(send(w, 'files.room', itself(p.account)), 3e3).then((x) => ({ bytes: x.used }), () => ({}))));
+    return { ...r, people: r.people.map((p, i) => ({ ...p, ...room[i] })) };
+  },
+  // (a guest may have no apps, and someone who's going may let none in. Identity has forgotten them; the sign-ins they hold are the library's)
+  'people.role': async (w, a, i) => { const r = await send(w, 'people.role', a, { params: i.params, body: i.body, key: w.key }); if (i.body.role === 'guest') await appsOf(w, i.params.id); return r; },
+  'people.end': async (w, a, i) => { const r = await send(w, 'people.end', a, { params: i.params, key: w.key }); await endStreams(w, itself(i.params.id)); return r; },
+  'people.remove': async (w, a, i) => {
+    const r = await send(w, 'people.remove', a, { params: i.params, body: i.body, key: w.key }), { id } = i.params;
+    // (no date: they'd never come, and go now. The nightly sweep finishes one that can't be finished here)
+    if (r.leaves) await appsOf(w, id); else await surely(w, 'someone who’s gone wasn’t removed everywhere', async () => { await removeFrom(w, itself(id)); await send(w, 'identity.remove', itself(id)); await endStreams(w, itself(id)); }); return r;
+  },
+  'people.keep': async (w, a, i) => { const r = await send(w, 'people.keep', a, { params: i.params, key: w.key }); await surely(w, 'what stopped hasn’t started again', () => send(w, 'live.sync', itself(i.params.id))); return r; },
 };
 
 /** The same for what's answered in bytes. */

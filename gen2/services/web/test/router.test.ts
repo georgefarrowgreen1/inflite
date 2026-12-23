@@ -147,9 +147,11 @@ test('whoever’s cookie it is, looking signs nobody in and sets nothing, and no
   const old = console.error; console.error = () => {}; try { for (const no of [() => ({ ok: false, error: { code: 'busy', message: 'No.' } }), () => { throw new Error('down'); }, () => ({ name: 4 })]) { s.answers['signin.gen1.look'] = no; assert.deepEqual(await ask(s, theirs), none); } } finally { console.error = old; }
 });
 test('whatever changes something is waited for, signing in with Gen 1’s cookie too, so that a connection that drops leaves nothing half done', async () => {
+  // (what the front door does itself is held where it asks somebody else to do it)
+  const asks: Partial<Record<RouteName, RouteName>> = { 'people.help': 'identity.help', 'first.join': 'identity.join', 'contact.send': 'letter.take' }, one: Partial<Record<RouteName, unknown>> = { 'chat.ask': { account: 'acc_ada' }, 'first.join': { to: 'on' } };
   for (const n of open.filter((x) => write(x) && !specOf(x).raw && !['app.allow', 'me.delete'].includes(x))) {
-    const s = stage({ actor: specOf(n).access === 'owner' ? { role: 'owner' } : {} }); let begun = () => {}, done = () => {}, over = false; const at = new Promise<void>((y) => { begun = y; }); s.answers[n] = () => new Promise((y) => { done = () => y(answerOf(n)); begun(); });
-    const sent = s.go(requestFor(n, { headers: { cookie: `__Host-inflite=good; __Secure-account=${'g'.repeat(43)}` } })); await Promise.race([at, sent.then(async (r) => assert.fail(`${n}: ${r.status} ${await r.text()}`))]);
+    const s = stage({ actor: specOf(n).access === 'owner' ? { role: 'owner' } : {} }); let begun = () => {}, done = () => {}, over = false; const at = new Promise<void>((y) => { begun = y; }); const by = asks[n] ?? n; s.answers[by] = () => new Promise((y) => { done = () => y(answerOf(by)); begun(); });
+    const sent = s.go(requestFor(n, { headers: { cookie: `__Host-inflite=good; __Secure-account=${'g'.repeat(43)}` }, body: one[n] })); await Promise.race([at, sent.then(async (r) => assert.fail(`${n}: ${r.status} ${await r.text()}`))]);
     const waited = s.settle().then(() => { over = true; }); await new Promise((r) => setImmediate(r)); assert.equal(over, false, n); done(); await waited; assert.ok((await sent).ok, n);
   }
 });
@@ -181,3 +183,26 @@ test('a file can be shown from the device it’s on, and the rain map from its o
   for (const at of ['/weather', '/assets/radar-ABCDEFGH']) assert.equal(policyOf(`${at}/vendor/maplibre-gl-worker.mjs`), workerPolicy.map, at); for (const at of ['/assets/radar-ABCDEFGH/src/radarwork.js', '/assets/radar-ABCDEFGH/maplibre-gl-worker.mjs', '/assets/radar-abc/vendor/maplibre-gl-worker.mjs', '/x/assets/radar-ABCDEFGH/vendor/maplibre-gl-worker.mjs']) assert.equal(policyOf(at), workerPolicy.module, at);
 });
 test('Refused is told apart by its code even from another copy of the contract', () => { assert.equal(new Refused('busy').name, 'Refused'); });
+
+/* ---- two addresses ---- */
+const NEW = 'https://inflite.ai', two = (o: Parameters<typeof stage>[0] = {}) => stage({ ...o, env: { ALSO: NEW, ...o.env } }), at = (where: string, p: string, o?: RequestInit) => new Request(where + p, o);
+test('at either address it’s itself: its pages, its cookie, what may be sent from there', async () => {
+  const s = two(); for (const where of [OWN, NEW, OWN]) {
+    const page = await s.go(at(where, '/')); assert.equal(page.status, 200); assert.match(page.headers.get('content-security-policy')!, new RegExp(`connect-src 'self' ${where.replace('https', 'wss').replaceAll('.', '\\.')} `), 'its own stream, and not the other’s'); assert.match(page.headers.get('strict-transport-security')!, /max-age/);
+    assert.equal((await s.go(at(where, '/v2/spaces', { headers: s.as('good') }))).status, 200); assert.equal(s.asked.at(-1)!.call.origin, where, 'a service is told which, for the links it makes'); assert.equal((await s.go(at(where, '/people/'))).headers.get('location'), `${where}/people`);
+    const write = (origin: string) => s.go(at(where, '/v2/signout', { method: 'POST', headers: { ...s.as('good'), origin } })); assert.equal((await write(where)).status, 200); assert.equal(await codeOf(await write(where === OWN ? NEW : OWN)), 'not_allowed', 'one may not write as the other');
+    s.answers.live = () => new Response('hello'); const live = (origin: string) => s.go(at(where, '/v2/live', { headers: { ...s.as('good'), upgrade: 'websocket', origin } })); assert.equal((await live(where)).status, 200); assert.equal(await codeOf(await live(where === OWN ? NEW : OWN)), 'not_allowed');
+    assert.match((await s.go(at(where, '/v2/access'))).headers.get('www-authenticate')!, new RegExp(`resource_metadata="${where}/`));
+  }
+});
+test('asked for without a lock, it’s sent to the same place with one, and only an address of ours is', async () => {
+  const s = two(); for (const host of ['2.inflite.ai', 'inflite.ai']) { const r = await s.go(new Request(`http://${host}/day?x=1`, { headers: s.as('good') })); assert.equal(r.status, 308); assert.equal(r.headers.get('location'), `https://${host}/day?x=1`); }
+  const r = await s.go(new Request('http://web.workers.example/')); assert.equal(r.status, 200); assert.equal(r.headers.get('location'), null); assert.deepEqual(s.names(), []);
+});
+test('an address that isn’t ours is answered as the first of ours, and nothing’s written from it', async () => {
+  const s = two(), there = 'https://web.workers.example'; assert.match((await s.go(at(there, '/'))).headers.get('content-security-policy')!, /connect-src 'self' wss:\/\/2\.inflite\.ai /); assert.equal(await codeOf(await s.go(at(there, '/v2/signout', { method: 'POST', headers: { ...s.as('good'), origin: there } }))), 'not_allowed'); assert.deepEqual(s.names(), []);
+});
+test('until inflite.ai is one of ours, it’s only the file iPhones look for', async () => {
+  const s = stage({ env: { APPLE_APP: 'TEAM.example' } }); for (const p of ['/', '/v2/spaces', '/mcp', '/oauth/token']) { const r = await s.go(at(NEW, p)); assert.equal(r.status, 404, p); assert.equal(r.headers.get('strict-transport-security'), null); }
+  assert.equal((await s.go(at(NEW, '/.well-known/apple-app-site-association'))).status, 200); const t = two({ env: { APPLE_APP: 'TEAM.example' } }); for (const p of ['/', '/.well-known/apple-app-site-association']) assert.equal((await t.go(at(NEW, p))).status, 200, p);
+});

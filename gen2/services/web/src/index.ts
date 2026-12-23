@@ -1,6 +1,6 @@
 // The front door as a Worker. Everything it does is in modules that don't need a Worker to run, so tests can use them.
 import * as library from '@cloudflare/workers-oauth-provider';
-import { provider, type OAuth } from './apps.ts';
+import { provider, ranOut, type OAuth } from './apps.ts';
 import { itself, say, send } from './calls.ts';
 import { sweep, ties } from './across.ts';
 import { check } from './checkup.ts';
@@ -24,7 +24,8 @@ export default {
       await Promise.all([now('due', () => send(w, 'identity.due', itself('acc_inflite'))), now('check', () => check(w)), now('ties', () => ties(w)), now('older', () => keepOlder(w))]); return;
     }
     // (each by itself: one that can't doesn't stop the other)
-    const [gone] = await Promise.allSettled([sweep(world(env, ctx, own, o)), env.OAUTH_KV ? o.tidy(env) : null]);
+    const [gone, apps] = await Promise.allSettled([sweep(world(env, ctx, own, o)), env.OAUTH_KV ? o.tidy(env).then(() => ranOut(world(env, ctx, own, o))) : null]);
+    if (apps.status === 'rejected') say('apps weren’t tidied', { code: (apps.reason as { code?: string }).code ?? 'broken' });
     if (gone.status === 'rejected') say('sweep', { code: (gone.reason as { code?: string }).code ?? 'broken' }); else if (gone.value.removed || gone.value.failed) say('sweep', { ...gone.value });
   },
 } satisfies ExportedHandler<Env>;

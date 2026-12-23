@@ -72,9 +72,10 @@ export function stage(o: { actor?: Partial<Actor>; env?: Partial<Env>; own?: str
     GEN1: { async fetch(r: Request | string, init?: RequestInit) { const q = new Request(r, init); gen1.push(q); const p = new URL(q.url).pathname; return /\.\w+$/.test(p) ? new Response('export {}', { headers: { 'content-type': 'text/javascript; charset=utf-8', 'set-cookie': 'x=1', etag: '"e"' } }) : Response.json({ from: 'gen1' }, { headers: { 'set-cookie': '__Secure-account=renewed; Domain=inflite.ai', 'access-control-allow-origin': '*', 'clear-site-data': '"storage"', 'content-security-policy': 'default-src *' } }); } },
     ...o.env } as Env;
   const ctx = { waitUntil(p: Promise<unknown>) { waits.push(p); }, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
-  const oauth = provider(library, own, async (_e, grant) => !!people[grant]);
+  // (one for each address it answers at, all with the one store, as ./index.ts makes them)
+  const oauthAt = new Map<string, OAuth>(), oauthFor = (at: string) => { let o = oauthAt.get(at); if (!o) oauthAt.set(at, o = provider(library, at, async (_e, grant) => !!people[grant])); return o; }, oauth = oauthFor(own);
   return { env, asked, gen1, answers, people, oauth, as: (cookie) => ({ cookie: `__Host-inflite=${cookie}` }), names: () => asked.map((a) => a.name),
     async settle() { while (waits.length) await Promise.allSettled(waits.splice(0)); },
-    go: (r, init) => front(typeof r === 'string' ? new Request(own + r, init) : r, env, ctx, () => oauth) };
+    go: (r, init) => front(typeof r === 'string' ? new Request(own + r, init) : r, env, ctx, oauthFor) };
 }
 export const codeOf = async (r: Response) => { const b = await r.clone().json().catch(() => null) as { error?: { code?: string } } | null; return b?.error?.code ?? r.status; };

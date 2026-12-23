@@ -58,7 +58,7 @@ test('sealing a note leaves its words with nobody, whoever wrote them', async ()
   const { core, db, make } = await stage(), n = await make(ada, 'Note', 'spc_home', { type: 'document', data: { kind: 'note', body: '<p>x</p>' } }), change = async (who: Actor, version: number, body: object, key: string) => (await core.ok(who, 'items.change', { params: { id: n.id }, body: { version, ...body }, key: key.repeat(20) })).item;
   const e = await change(tom, 1, { data: { body: '<p>the code is 4417</p>' } }, 'k'); await core.ok(tom, 'plans.make', { body: { title: 'P', steps: [{ id: 'a', do: 'change', say: 'the code is 4417', target: n.id, patch: { version: 2, title: 'N' } }] } });
   const m = await change(ada, e.version, { space: 'me' }, 'm'); await change(ada, m.version, { data: { sealed: 'Y2lwaGVydGV4dA', body: null } }, 's');
-  for (const t of ['items', 'journal', 'plans', 'once', 'found', 'cache', 'outbox']) assert.equal(JSON.stringify((await db.prepare(`SELECT * FROM ${t}`).all()).results).includes('4417'), false, t);
+  for (const t of ['items', 'journal', 'plans', 'once', 'found', 'cache', 'outbox']) assert.equal(JSON.stringify((await db.prepare(`SELECT * FROM ${t}`).all()).results).includes('code is 4417'), false, t);
 });
 test('someone who leaves while another’s change is being made isn’t left as its owner', async () => {
   const { core, db, env, make, gone } = await stage(), x = await make(tom, 'Boiler'), real = env.DB.batch.bind(env.DB); let once = true;

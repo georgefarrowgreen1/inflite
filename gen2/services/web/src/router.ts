@@ -3,7 +3,7 @@
 import { Refused, statusOf, type Actor, type RouteName } from '@inflite/contract';
 import { newId } from '@inflite/server';
 import { across, acrossBytes } from './across.ts';
-import { allow, appActor, challenge, isOAuth, oauth, resourcesOf, type OAuth } from './apps.ts';
+import { allow, appActor, challenge, isOAuth, oauth, resourcesOf, used, type OAuth } from './apps.ts';
 import { checkIn, checkOut, ours, perform, refusal, refused, say, send, sendRaw, takeAfter, within } from './calls.ts';
 import { owner } from './checkup.ts';
 import type { Env, Input, Special, World } from './env.ts';
@@ -12,6 +12,7 @@ import { SESSION, addressOf, bearerOf, cookieOf, fromOutside, gate, limitAll, li
 import { finish } from './headers.ts';
 import { health } from './health.ts';
 import { mcp } from './mcp.ts';
+import { oursOf } from './old.ts';
 import { openapi, served } from './openapi.ts';
 import { run } from './owner.ts';
 import { PASSKEY_HOST, page, passkeyHost } from './pages.ts';
@@ -80,10 +81,11 @@ async function route(w: World, r: Request, u: URL): Promise<Response> {
   // (refused before a body is read: nobody signed out gets to send megabytes)
   gate(name, a);
   const input: Input = { params, query: queryOf(u), body: undefined };
-  if (spec.raw && !w.special[name]) return bytes(w, r, name, a, input);
+  if (spec.raw && !w.special[name]) { const x = await bytes(w, r, name, a, input); if (x.status < 400) used(w, a, name); return x; }
   input.body = await bodyOf(r, name);
   // (a Worker stops where it is once whoever asked has gone, so what changes something is waited for: a connection that drops never leaves it half done)
   const doing = name === 'signin.gen1' ? current(w, r, a, input) : name === 'signin.gen1.look' ? lookThere(w, r, a, input) : perform(w, name, a, input); if (spec.method !== 'GET') w.wait(doing.catch(() => {})); const b = await doing;
+  used(w, a, name);
   return b instanceof Response ? b : Response.json(b, { status: w.status });
 }
 /** Gen 1's own cookie, if this browser has one: read for these two alone, handed to identity once, and it goes nowhere else. */
@@ -109,10 +111,15 @@ export function world(env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>, own: s
   return { env, own, request: newId('req'), ip: r ? addressOf(r) : 'itself', agent: (r?.headers.get('user-agent') ?? '').slice(0, 300), place: placeOf(cf), oauth: o, special, cookies: [], status: 200, wait: (p) => ctx.waitUntil(p) };
 }
 const same = new Set(['same-origin', 'none']);
+/** Which of our addresses it was asked for at: everything it says of itself is about that one. Anywhere else is answered as the first, and never as itself. */
+const ownOf = (env: Env, at: URL) => !env.ORIGIN || oursOf(env).includes(at.origin) ? at.origin : env.ORIGIN;
+// (what programs call, /mcp, /oauth, /v2 and what they look for first, is answered where it's asked, at every address of ours, and never
+// sent on to another or to a tidier one: many of them drop the key, or what they were sending, on the way. Only pages move)
 async function answer(w: World, r: Request, ctx: ExecutionContext): Promise<Response> {
   const u = new URL(r.url), p = u.pathname, read = r.method === 'GET' || r.method === 'HEAD';
   if (isOAuth(p)) { await limitAll(w.env, w.ip); if (r.method === 'POST') await limitTo(w.env, p, w.ip, 30); return oauth(w, r, ctx); }
-  if (p === '/mcp') {
+  if (p.startsWith('/oauth/')) throw new Refused('not_found', 'There’s nothing at that address.');
+  if (p === '/mcp' || p === '/mcp/') {
     // (no cookie works here. An Origin still has to be this site's: a page elsewhere has no business with it)
     await limitAll(w.env, w.ip); const from = r.headers.get('origin'), at = resourcesOf(w.own).mcp; if (from !== null && from !== w.own) throw new Refused('not_allowed', 'That request didn’t come from InFlite.');
     let a: Actor | null = null; try { if (r.headers.has('authorization')) a = await whoIs(w, r, [at]); } catch (e) { if (!(e instanceof Refused) || e.code !== 'signed_out') throw e; }
@@ -135,12 +142,12 @@ async function answer(w: World, r: Request, ctx: ExecutionContext): Promise<Resp
 }
 
 export async function front(r: Request, env: Env, ctx: ExecutionContext, o: (own: string) => OAuth | null): Promise<Response> {
-  const own = env.ORIGIN ?? new URL(r.url).origin, at = new URL(r.url);
+  const at = new URL(r.url), own = ownOf(env, at), locked = `https://${at.host}`;
   // (asked for without a lock: sent to the same place with one, and nothing's done until then)
-  if (at.protocol === 'http:' && own === `https://${at.host}`) { r.body?.cancel().catch(() => {}); return new Response(null, { status: 308, headers: { location: own + at.pathname + at.search } }); }
+  if (at.protocol === 'http:' && env.ORIGIN && oursOf(env).includes(locked)) { r.body?.cancel().catch(() => {}); return new Response(null, { status: 308, headers: { location: locked + at.pathname + at.search } }); }
   const w = world(env, ctx, own, o(own), r);
-  // (nothing's said there of how to treat the rest of that site, so it's finished as no address of ours)
-  const theirs = new URL(r.url).hostname === PASSKEY_HOST;
+  // (until that address is one of ours, nothing's said there of how to treat the rest of that site, so it's finished as no address of ours)
+  const theirs = at.hostname === PASSKEY_HOST && own !== at.origin;
   let res: Response; try { res = theirs ? passkeyHost(env, r) : await answer(w, r, ctx); } catch (e) { res = refusal(e, w); }
   if (r.method === 'HEAD' && res.body) { res.body.cancel().catch(() => {}); res = new Response(null, res); }
   return finish(res, theirs ? '' : own, w.request, w.cookies);
