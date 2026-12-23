@@ -4,12 +4,12 @@ import type { BodyOf, Fitness as Its, Goal } from '@inflite/contract';
 import { Button, Card, Choice, Empty, Label, Progress, Row, Rows, Stack, Switch, Text, say } from '@inflite/ui';
 import { call, failed, load, online, refresh, useRoute } from '../../data.ts';
 import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx'; import { GoalSheet } from '../../parts/fit/goal-sheet.tsx'; import { goalSaid, goalWent } from '../../parts/fit/goals.ts';
-import { homeOf, LOOK } from '../../parts/home.ts'; import { inApp } from '../../parts/in-app.ts'; import { useNow } from '../../parts/now.ts'; import { NeedsConnection, Ready } from '../../parts/state.tsx'; import { longWay } from '../../parts/words.ts';
+import { homeOf } from '../../parts/home.ts'; import { useLooked } from '../../parts/looked.ts'; import { inApp } from '../../parts/in-app.ts'; import { useNow } from '../../parts/now.ts'; import { NeedsConnection, Ready } from '../../parts/state.tsx'; import { longWay } from '../../parts/words.ts';
 import type { Section, Told } from '../settings.tsx';
 
 const again = () => refresh((n) => n === 'fitness.get');
 /** For its row in Settings, which only looks. Somebody whose Fitness is still in the older InFlite has theirs there, so no row, and nor has somebody who's never opened it. */
-export const useFitness = (on: boolean): Told => { const home = homeOf(useRoute('fitness.get', on ? LOOK : null, { fresh: 60e3 })); return home === 'here' ? 'Your numbers, goals, maps and recording' : home ? null : undefined; };
+export const useFitness = (on: boolean): Told => { const home = homeOf(useLooked(on, 60e3)); return home === 'here' ? 'Your numbers, goals, maps and recording' : home ? null : undefined; };
 
 export const Fitness: Section | null = () => {
   const r = useRoute('fitness.get', {}, { fresh: 60e3 }); if (homeOf(r) === 'older') return <Empty title="Your Fitness is still in the older InFlite" action={<Button href="/fitness">Go to Fitness</Button>}>Its settings are there too. Once it’s been brought across, they’re here.</Empty>;

@@ -379,10 +379,13 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 | Release | `MOVES` gains | Then |
 | --- | --- | --- |
 | 2.4.1 | Nothing | Nobody has moved. People with training in the older Fitness see its pages, as now. Anyone without has the new one |
+| 2.4.2 | Nothing | As 2.4.1, with what’s below the table |
 | The next | `fitness:owner` | The owner’s is copied, counted and looked at beside the older one, then switched |
 | A fortnight later | `fitness:ask` | Everyone else is offered it, and it moves when they say so |
 | Later in 2.4 | | Astra’s own pages |
 | The last of 2.4 | | The older pages come out. Only once everyone has switched, nobody has gone back for a fortnight, and Astra has been open to all for a month |
+
+**What’s in 2.4.2.** In Fitness, a recording with a reading only now and then has its moving time, and a speed nobody goes at isn’t shown. Whoever’s Fitness is still in the older InFlite has its own menu on Routes. A recovery key is taken out of what’s sent in a report, however it’s written. A page opened in the first minute after a release waits for its files, and opens by itself. In Chat, a message that hasn’t gone after 30 days stops, and is kept until it’s sent again or deleted. Company news is looked for by the company’s name too. *Known:* a recording with power only now and then has a low average, because InFlite doesn’t make up what wasn’t read.
 
 **Before 2.4.1**
 

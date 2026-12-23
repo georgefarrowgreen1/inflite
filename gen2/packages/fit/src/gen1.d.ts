@@ -105,8 +105,10 @@ export function mondayOf(t: number): number;
 export const CURVE: number[];
 export const EASY_IF: { [sport: string]: number | undefined };
 /** The samples as one a second, NaN where nothing was read. */
-export function perSecond(a: Recording): { moving: Uint8Array } & { [K in 'pwr' | 'hr' | 'cad' | 'spd' | 'ele' | 'dist']?: Float64Array };
+export function perSecond(a: Recording): { moving: Uint8Array; /** where it moved on with nothing read */ unread: Uint8Array } & { [K in 'pwr' | 'hr' | 'cad' | 'spd' | 'ele' | 'dist']?: Float64Array };
 export function movingOf(a: Recording): number;
+/** Whether anyone goes at that many metres a second, or, for `average`, goes at it from start to finish. */
+export function couldBe(mps: number, sport: string | null | undefined, average?: boolean): boolean;
 export function summarise(a: Recording, numbers?: Thresholds): Sum;
 /** The same figures for new numbers, without the file. */
 export function rescale<S extends Partial<Sum> | null | undefined>(sum: S, numbers: Required<Pick<Thresholds, 'ftp' | 'lthr' | 'runPace' | 'css'>>, sport: string): S;
