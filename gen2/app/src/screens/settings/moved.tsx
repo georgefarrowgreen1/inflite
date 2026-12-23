@@ -12,15 +12,16 @@ import { actOf, asksOf, calendarsOf, firstOf, inOrder, leadOf, mainOf, movedSaid
 import { useNow } from '../../parts/now.ts';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
 import type { Section, Told } from '../settings.tsx';
+import { ChatsMove, NotSent, useNotSent } from './moved-chats.tsx';
 
 /** An area whose move is more than words is drawn by itself, in its place among the others. `main`: it may have the page's lime button. */
-const OWN: Partial<Record<MoveId, ComponentType<{ of: Move; main: boolean }> | null>> = {};
+const OWN: Partial<Record<MoveId, ComponentType<{ of: Move; main: boolean }> | null>> = { chat: ChatsMove };
 const look = () => refresh((n) => n === 'moves.list' || n === 'connections.list');
 
 /** For its row in Settings. How it stands: 'Ready to move'. Null until it's known that there's something to move, as most people never have a row. */
-export const useMoved = (on: boolean): Told => { const { data } = useRoute('moves.list', on ? {} : null, { fresh: 60e3 }), { now, zone } = useNow(); return data ? movedSaid(data.moves, now, zone) : null; };
+export const useMoved = (on: boolean): Told => { const { data } = useRoute('moves.list', on ? {} : null, { fresh: 60e3 }), { now, zone } = useNow(), unsent = useNotSent(); return unsent ? 'Some messages weren’t sent' : data ? movedSaid(data.moves, now, zone) : null; };
 
-export const Moved: Section | null = () => <Ready of={useRoute('moves.list', {})} what="What’s moving" lines={4} empty={({ moves }) => !moves.length} none={<Empty title="Nothing to move" action={<Button href="/settings">All settings</Button>}>Everything you have is here. If you use the older InFlite, what you keep there shows here when it’s ready to move.</Empty>}>{({ moves }) => <All of={moves} />}</Ready>;
+export const Moved: Section | null = () => <Stack gap={7}><NotSent /><Ready of={useRoute('moves.list', {})} what="What’s moving" lines={4} empty={({ moves }) => !moves.length} none={<Empty title="Nothing to move" action={<Button href="/settings">All settings</Button>}>Everything you have is here. If you use the older InFlite, what you keep there shows here when it’s ready to move.</Empty>}>{({ moves }) => <All of={moves} />}</Ready></Stack>;
 function All({ of: moves }: { of: Move[] }) {
   const order = useRef<MoveId[] | undefined>(undefined); order.current = inOrder(moves, order.current); const all = order.current.map((id) => moves.find((m) => m.id === id)!), main = mainOf(all), first = all.find((m) => m.state === 'offered')?.id;
   return <Stack gap={7}>{all.map((m) => { const { id } = m, Own = OWN[id]; return <section key={id} aria-label={titleOf(m)}>{Own ? <Own of={m} main={main === id} /> : <Block of={m} main={main === id} full={first === id} />}</section>; })}

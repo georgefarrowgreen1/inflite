@@ -1,6 +1,6 @@
 // Moving here from the older InFlite, in words: how each area stands, part by part, what's asked, and which one thing comes first;
 // and calendars by their links, of which there can be several.
-import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { MoveId } from '@inflite/contract';
 import * as w from '../src/parts/moved.ts'; import * as g from '../src/parts/getting-in.ts';
 
@@ -97,4 +97,33 @@ test('each calendar by its link goes by its own name, and says what it is', () =
 test('its own page says what it is too', () => { assert.equal(g.byLink(link()), 'Calendar by link'); assert.equal(g.byLink(link({ state: 'off' })), undefined); assert.equal(g.byLink(link({ id: 'google', many: undefined })), undefined); });
 test('the one to add another with is found from any of them, and by whoever has none', () => {
   const base = link({ id: 'calendar-link', name: 'Calendar link', account: undefined, state: 'off' }); assert.equal(g.kindOf(link(), [base, link()])?.id, 'calendar-link'); assert.equal(g.kindOf({ id: 'calendar-link~ffffffff' }, []), undefined); const old = link({ id: 'calendar-link' }); assert.equal(g.kindOf(old, [old]), old, 'one from before there could be several');
+});
+
+/* ---- chats ---- */
+const READY = 'Your chats are here and ready. Everyone’s move at the same moment, when whoever runs InFlite says so.', chat = (state: w.Move['state'], p: Bit = {}, x: Partial<w.Move> = {}) => move('chat', state, [part('chats', 'Chats', { state, ...p })], { canGoBack: false, ...x });
+const brought = (all: number, open: number, state: 'done' | 'looking' | 'stopped' = 'done') => ({ state, all, open, left: 0 }), stands = (m: w.Move, opened?: Parameters<typeof w.cameSaid>[1], at = now) => w.chatOf(m, { now: at, zone: L, opened });
+test('chats: how far it’s got while they come, and nothing to press', () => {
+  const s = stands(chat('moving', { there: 230, here: 212 })); assert.deepEqual([s.title, s.going, s.lines, s.act, s.back], ['Your messages are being brought across', { label: '212 of 230', value: 212 / 230 }, ['You can close this. It carries on by itself.'], null, false]); assert.equal(w.titleOf(chat('moving')), s.title);
+  assert.deepEqual(stands(chat('moving')).going, { label: 'Finding what there is to bring' }); assert.deepEqual(stands(chat('moving', { here: 1200 })).going, { label: '1,200 so far' }); assert.equal(stands(chat('moving', { there: 3, here: 5 })).going!.value, 1, 'never more than all of them');
+  const o = stands(chat('offered')); assert.equal(o.act, 'go'); assert.equal(o.going, undefined); assert.match(o.lines[0]!, /still sealed/);
+});
+test('chats: theirs are ready, and it’s for whoever runs InFlite to say when', () => {
+  const m = chat('waiting', { there: 212, here: 212, note: READY }), s = stands(m); assert.deepEqual([s.title, s.going, s.act], ['Your chats are ready to move', undefined, null]); assert.deepEqual(s.lines, ['All 212 of your messages are here.', 'Everyone’s move at the same moment, when whoever runs InFlite says so.']);
+  assert.equal(w.movedSaid([m], now, L), 'Your chats are ready'); assert.equal(w.movedSaid([m, diary('moved')], now, L), 'Moved on 3 January', 'nothing’s moving'); assert.equal(w.movedSaid([m, files('moving')], now, L), 'Moving'); assert.equal(w.mainOf([m]), undefined);
+  // (the words are live's, and which ones they are is known by how they begin)
+  assert.ok(readFileSync(new URL('../../services/live/src/moves/chat.ts', import.meta.url), 'utf8').includes("MINE = 'Your chats are here and ready. '"));
+});
+test('chats: only the owner is asked, and hears who isn’t ready', () => {
+  const note = '3 of 4 are ready. Still to come: Tom.', m = chat('waiting', { there: 40, here: 40, needs: 'switch', note }), s = stands(m); assert.deepEqual([s.title, s.act, s.lines[1]], ['Your chats are ready to move', 'switch', note]); assert.equal(w.mainOf([m]), 'chat'); assert.equal(w.movedSaid([m], now, L), 'Ready to move', 'an offer isn’t a trouble'); assert.equal(w.needsYou(m), false);
+});
+test('chats: the older one isn’t answering, or it’s stopped', () => {
+  const down = 'The older Chat isn’t answering. Nothing’s lost: it carries on from here by itself.', s = stands(chat('waiting', { there: 230, here: 100, note: down })); assert.deepEqual([s.title, s.lines, s.act, s.going!.label], ['Your messages are being brought across', [down], 'again', '100 of 230']); assert.equal(w.mainOf([chat('waiting', { note: down })]), undefined, 'it’s tried again by itself, so it isn’t what the page is for'); assert.match(stands(chat('waiting')).lines[0]!, /InFlite will try again/);
+  const m = chat('stuck', { note: 'It’s stopped, and both are kept.' }), t = stands(m); assert.deepEqual([t.title, t.act, t.lines], ['Your messages aren’t all across', 'again', ['It’s stopped, and both are kept.', 'The older Chat still has them all.']]); assert.equal(w.movedSaid([m], now, L), 'Needs a look');
+});
+test('chats: here, with what came, whether it opens, why it may differ, and until when the older one is still read', () => {
+  const m = chat('moved', { there: 212, here: 212, at: AT }, { left: ['2 photos or files had already gone from the older Chat.'] }), s = stands(m, brought(212, 212)); assert.equal(s.title, 'Chats are here'); assert.deepEqual(s.lines, ['All 212 of your messages are here, and open.', 'What’s said in the older Chat still arrives until 7 February. Read it there if you like, but talk here.']); assert.deepEqual(s.apart, m.left); assert.equal(s.back, false);
+  assert.equal(stands(m, brought(212, 209)).lines[0], '3 of 212 messages can’t be opened on this device.'); assert.equal(stands(m, brought(212, 100, 'looking')).lines[0], 'All 212 of your messages are here.', 'nothing’s said of them until it’s looked'); assert.equal(stands(m, { ...brought(212, 209), said: '3 of 212 can’t be opened on this device. 1 unsent message or draft from the older Chat is for someone you don’t chat with here, so it’s still there.' }).lines[0]!.slice(0, 41), '3 of 212 can’t be opened on this device. ', 'in its own words, once it has some'); assert.equal(stands(m, { ...brought(212, 100, 'stopped'), said: 'The older Chat can’t be reached just now.' }).lines[0], '112 of 212 messages can’t be opened on this device.');
+  assert.equal(stands(m).lines[0], 'All 212 of your messages are here.'); assert.equal(stands(m, undefined, now + 40 * 864e5).lines.length, 1, 'after that it isn’t read any more');
+  const came = (there: number, here: number, b?: ReturnType<typeof brought>) => w.cameSaid(chat('moved', { there, here }), b); assert.equal(came(0, 0), 'You had no messages there.'); assert.equal(came(1, 1, brought(1, 1)), 'Your one message is here, and open.'); assert.equal(came(212, 215), '212 there, 215 here.'); assert.equal(w.cameSaid(chat('moved')), undefined);
+  assert.equal(stands({ ...m, canGoBack: true }).back, true, 'the owner may'); const loud = stands(chat('moved', { needs: 'notify', note: 'Nothing here can tell you.', at: AT })); assert.equal(loud.act, 'notify'); assert.ok(!loud.lines.includes('Nothing here can tell you.'), 'it’s said once, over the button'); assert.equal(w.movedSaid([m], now, L), 'Moved on 3 January');
 });
