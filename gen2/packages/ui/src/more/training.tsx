@@ -120,7 +120,7 @@ export function StepEditor({ label = 'Steps', steps, onChange, wrong = {}, zones
 }
 
 /* ---- how it felt ---- */
-const FELT = ['Very easy', 'Easy', 'Easy', 'Steady', 'Steady', 'Hard', 'Hard', 'Very hard', 'Very hard', 'Everything'], RAMP = [1, 1, 2, 2, 3, 4, 5, 5, 6, 7];
+const FELT = ['Very easy', 'Easy', 'Easy', 'Steady', 'Steady', 'Hard', 'Hard', 'Very hard', 'Very hard', 'Everything you had'], RAMP = [1, 1, 2, 2, 3, 4, 5, 5, 6, 7];
 /** One to ten, with a word for the one that's chosen. `ends` are what one and ten mean. */
 export function Scale({ label, value, onChange, ends, words = FELT }: { label: string; value: number | null; onChange: (n: number) => void; ends: [string, string]; words?: string[] }) {
   const move = (e: TargetedKeyboardEvent<HTMLDivElement>) => { const n = { ArrowRight: (value ?? 0) + 1, ArrowUp: (value ?? 0) + 1, ArrowLeft: (value ?? 2) - 1, ArrowDown: (value ?? 2) - 1, Home: 1, End: 10 }[e.key]; if (n === undefined) return; e.preventDefault(); const to = Math.min(10, Math.max(1, n)); onChange(to); (e.currentTarget.children[to - 1] as HTMLElement).focus(); };
