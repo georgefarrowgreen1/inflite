@@ -4,7 +4,7 @@
 import { Outing, Refused, UnitsKept, type AnswerOf } from '@inflite/contract';
 import { newId, type Context } from '@inflite/server';
 import type { Env } from '../env.ts';
-import { said } from '../journal.ts';
+import { said, type Together } from '../journal.ts';
 import { commit, journalled, laid, Stale, type Write } from '../store.ts';
 import { giveBack, saidOf, theirs, type Theirs } from '../weather/older.ts';
 import { keyAt, keysHere, spotOf } from '../weather/places.ts';
@@ -112,7 +112,7 @@ async function bring(c: C, rows: Row[], all: Found[], settings: Record<string, u
     // (what they've chosen here already stays as it is)
     ...Object.keys(picks).length ? [db.prepare('INSERT INTO weather_choices (account, data, updated) VALUES (?1, ?2, ?3) ON CONFLICT (account) DO UPDATE SET data = json_patch(excluded.data, weather_choices.data)').bind(me, JSON.stringify({ rain: [], warn: [], ...picks }), now)] : [],
     // (one entry for them all, that takes them back in one tap)
-    ...writes.length ? journalled(db, [{ ...said(c, me, `Brought ${one ? `“${writes[0]!.now.title}”` : count(writes.length, 'place')} from the older InFlite`, before ? 'connector' : 'you', before ? 'The older InFlite' : c.actor.name), after: JSON.stringify({ type: 'place', source: 'inflite' }) }]) : [],
+    ...writes.length ? journalled(db, [{ ...said(c, me, `Brought ${one ? `“${writes[0]!.now.title}”` : count(writes.length, 'place')} from the older InFlite`, before ? 'connector' : 'you', before ? 'The older InFlite' : c.actor.name), before: JSON.stringify({ type: 'place', source: 'inflite' } satisfies Together) }]) : [],
   ];
   try { await commit(db, writes, also); } catch (e) { throw e instanceof Stale ? new Refused('busy') : e; }
   for (const w of writes) c.touch(me, 'items', w.now.seq);

@@ -7,11 +7,11 @@ import { failed, load, refresh, type CallFailed } from '../data.ts';
 export interface Doing { /** what's being done, by the name it was given */ busy: string; error: CallFailed | null; run<T>(go: () => Promise<T>, name?: string): Promise<{ ok: true; got: T } | { ok: false }>; clear(): void }
 /** `run` does nothing while something else is being done, and never throws. */
 export function useDoing(): Doing {
-  const [busy, set] = useState(''), [error, fail] = useState<CallFailed | null>(null), on = useRef(false), here = useRef(true), from = useRef<HTMLElement | null>(null); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
-  // (a button that can't be pressed while it works loses the cursor, so it's given back; and if it's gone, the cursor goes to what it was in)
-  useEffect(() => { const was = from.current; if (busy || !was) return; from.current = null; const t = setTimeout(() => { if (document.activeElement && document.activeElement !== document.body) return; (was.isConnected && !was.matches(':disabled') ? was : document.querySelector<HTMLElement>('#pane, #main'))?.focus(); }, 50); return () => clearTimeout(t); }, [busy]);
+  const [busy, set] = useState(''), [error, fail] = useState<CallFailed | null>(null), on = useRef(false), here = useRef(true), from = useRef<HTMLElement | null>(null), round = useRef<(HTMLElement | null | undefined)[]>([]); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  // (a button that can't be pressed while it works loses the cursor, so it's given back; and if it's gone, the cursor goes to what it was in: the sheet, or once that's shut too the column it was over)
+  useEffect(() => { const was = from.current; if (busy || !was) return; from.current = null; const t = setTimeout(() => { if (document.activeElement && document.activeElement !== document.body) return; (was.isConnected && !was.matches(':disabled') ? was : round.current.find((e) => e?.isConnected))?.focus(); }, 50); return () => clearTimeout(t); }, [busy]);
   return { busy, error, clear: () => fail(null), async run(go, name = 'yes') {
-    if (on.current) return { ok: false }; on.current = true; from.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; set(name); fail(null);
+    if (on.current) return { ok: false }; on.current = true; from.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; round.current = [from.current?.closest('dialog')?.querySelector<HTMLElement>(':scope > div'), from.current?.closest<HTMLElement>('#pane, #main')]; set(name); fail(null);
     try { return { ok: true, got: await go() }; } catch (e) { if (here.current) fail(failed(e)); return { ok: false }; } finally { on.current = false; if (here.current) set(''); }
   } };
 }

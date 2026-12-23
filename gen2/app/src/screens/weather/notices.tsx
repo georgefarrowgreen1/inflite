@@ -72,7 +72,7 @@ function useMove() {
 const Need = ({ of }: { of: ReturnType<typeof useMove> }) => <>{of.need && <Stack gap={2}><Text size={2} live>{NEED}</Text><ThisDevice of={of.notifying} /></Stack>}<Trouble of={of.doing.error} /></>;
 const Go = ({ of }: { of: ReturnType<typeof useMove> }) => <Button disabled={!!of.doing.busy} onClick={of.move}>{of.doing.busy === 'move' ? 'Moving it' : 'Tell me here instead'}</Button>;
 /** In the sheet, for as long as the older one still does it. */
-function Move({ older, sun }: { older: Older; sun: boolean }) { const of = useMove(); return <Stack gap={2}><Rows><Row wrap title="From the older InFlite" detail={olderSays(older, sun)} end={<Go of={of} />} /></Rows><Need of={of} /></Stack>; }
+function Move({ older, sun }: { older: Older; sun: boolean }) { const of = useMove(); return <Stack gap={2}><Banner action={<Go of={of} />}>{olderSays(older, sun)}</Banner><Need of={of} /></Stack>; }
 /** At the top of Weather, once, for someone the older InFlite still tells and whose places are here. */
 export function Offer() {
   const { data } = useRoute('weather.choices', me.value ? {} : null, { fresh: 60e3 }), older = data?.older, of = useMove(); if (!older?.ready || older.left) return null;

@@ -44,8 +44,15 @@ test('they’re the person’s own: nothing’s sent anywhere, and a moved time 
 test('people say people, and one is one', async () => {
   const { bring, told } = stage(), who = (n: number): Found => ({ type: 'person', ref: `p${n}`, title: `Tom ${n}`, data: { kind: 'person', emails: [], phones: [] }, from: 'contacts' }); await bring([who(1)]); assert.equal((await told())[0]!.say, 'Added 1 person from “contacts”'); await bring([who(2)]); assert.equal((await told())[0]!.say, 'Added 2 people from “contacts”');
 });
-test('what a move from the older InFlite brought at once is taken back the same way', async () => {
-  const { env, core, list, told, undo, edit } = stage(), at = Date.now() - 5000; for (const t of ['Mill', 'Weir', 'Hill']) await core.ok(ada, 'items.make', { body: { type: 'place', title: t, data: { lat: 50, lon: 0, saved: true } } });
-  await env.DB.prepare('UPDATE items SET created = ?1').bind(at).run(); await env.DB.prepare("INSERT INTO journal (id, account, at, did, by, who, say, after, space) VALUES ('jrn_move', ?1, ?2, 'said', 'you', 'Ada', 'Brought 3 places', ?3, ?1)").bind(ada.account, at, JSON.stringify({ type: 'place', source: 'inflite' })).run();
-  await edit((await list('place')).find((i) => i.title === 'Weir')!, { title: 'The weir' }); assert.deepEqual((await undo('jrn_move')).left, ['The weir']); assert.deepEqual((await list('place')).map((i) => i.title), ['The weir']); assert.equal((await told()).find((e) => /^Took/.test(e.say))!.say, 'Took back 2 places. One has been changed or shared since, so it stays as it is');
+test('what a move from the older InFlite brought at once goes in the Bin, where a file’s would go for good', async () => {
+  // (a line from before 2.1.3 has what it's about in the other column)
+  for (const at_ of ['before', 'after']) {
+    const { env, core, list, told, undo, edit } = stage(), at = Date.now() - 5000; for (const t of ['Mill', 'Weir', 'Hill']) await core.ok(ada, 'items.make', { body: { type: 'place', title: t, data: { lat: 50, lon: 0, saved: true } } });
+    await env.DB.prepare('UPDATE items SET created = ?1').bind(at).run(); await env.DB.prepare(`INSERT INTO journal (id, account, at, did, by, who, say, ${at_}, space) VALUES ('jrn_move', ?1, ?2, 'said', 'you', 'Ada', 'Brought 3 places', ?3, ?1)`).bind(ada.account, at, JSON.stringify({ type: 'place', source: 'inflite' })).run();
+    await edit((await list('place')).find((i) => i.title === 'Weir')!, { title: 'The weir' }); assert.deepEqual((await undo('jrn_move')).left, ['The weir']); assert.deepEqual((await list('place')).map((i) => i.title), ['The weir']); assert.equal((await told()).find((e) => /^Took/.test(e.say))!.say, 'Took back 2 places. They’re in the Bin for 30 days. One has been changed or shared since, so it stays as it is');
+    const { items } = await core.ok(ada, 'bin.list'); assert.deepEqual(items.map((i) => i.title).sort(), ['Hill', 'Mill']); await core.ok(ada, 'bin.restore', { params: { id: items[0]!.id } }); assert.equal((await list('place')).length, 2);
+  }
+});
+test('a file’s line, and a move’s, say what they’re about where the version before this doesn’t take them for a statement', async () => {
+  const { env, bring, undo } = stage(), line = () => env.DB.prepare("SELECT before, after FROM journal WHERE id = 'jrn_one'").first<{ before: string; after: string | null }>(); await bring(some(2)); await bring(some(1, 3)); assert.deepEqual(await line(), { before: JSON.stringify({ type: 'event', source: 'file', n: 3, from: 'Fixtures' }), after: null }); await undo('jrn_one');
 });

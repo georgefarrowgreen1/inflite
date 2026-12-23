@@ -1,5 +1,5 @@
 // Your own photo: choosing one, cutting it to a round, and taking it away.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, Button, Crop, FileButton, Grow, Line, Sheet, Stack, Text, say } from '@inflite/ui';
 import { CallFailed, call, me, online, refresh, useRoute } from '../data.ts';
 import { cut, type Kept } from './crop.ts';
@@ -14,11 +14,13 @@ const fetched = async (src: string | undefined) => { if (!src) return; const i =
 const again = () => refresh((n) => n === 'photo.list');
 
 export function YourPhoto() {
-  const who = me.value, [from, choose] = useState<File | null>(null), [leaving, leave] = useState(false), doing = useDoing(), away = !online.value;
-  const moves = useRoute('moves.list', who?.has.gen1 && who.role !== 'guest' ? {} : null, { fresh: 60e3 }), both = !!moves.data?.moves.some((m) => m.id === 'photo' && m.state === 'moved'); if (!who) return null; const src = faceOf(who.account);
-  const gone = async () => { if (!(await doing.run(async () => { await call('photo.remove'); await again(); })).ok) return; leave(false); say('Your photo is taken away'); };
+  const who = me.value, [from, choose] = useState<File | null>(null), [leaving, leave] = useState(false), doing = useDoing(), first = useRef<HTMLDivElement>(null), went = useRef(false), away = !online.value;
+  const moves = useRoute('moves.list', who?.has.gen1 && who.role !== 'guest' ? {} : null, { fresh: 60e3 }), both = !!moves.data?.moves.some((m) => m.id === 'photo' && m.state === 'moved');
+  // (both buttons that were pressed have gone with the photo)
+  useEffect(() => { if (leaving || !went.current) return; went.current = false; first.current?.querySelector('button')?.focus(); }, [leaving]); if (!who) return null; const src = faceOf(who.account);
+  const gone = async () => { if (!(await doing.run(async () => { await call('photo.remove'); await again(); })).ok) return; went.current = true; leave(false); say('Your photo is taken away'); };
   return <><Line gap={4}><Avatar id={who.account} name={who.name} src={src} hue="navy" size="large" /><Grow><Stack gap={2}>
-    <Line gap={2}><FileButton glyph="image" accept={PICTURES} disabled={away} onPick={(f) => choose(f[0]!)}>{src ? 'Change your photo' : 'Add a photo'}</FileButton>{src && <Button disabled={away} onClick={() => { doing.clear(); leave(true); }}>Take it away</Button>}</Line>
+    <div ref={first}><Line gap={2}><FileButton glyph="image" accept={PICTURES} disabled={away} onPick={(f) => choose(f[0]!)}>{src ? 'Change your photo' : 'Add a photo'}</FileButton>{src && <Button disabled={away} onClick={() => { doing.clear(); leave(true); }}>Take it away</Button>}</Line></div>
     <Text size={2} tone="mut">{`People you share a space with see it.${both ? ' So do your friends in the older Chat.' : ''}`}</Text><NeedsConnection>Changing your photo needs a connection.</NeedsConnection></Stack></Grow></Line>
     {/* (one that was closed while it was being saved ends later, and the one that's open by then isn't it) */}{from && <Choosing from={from} onOther={choose} onClose={() => choose((now) => now === from ? null : now)} />}
     {leaving && <Sheet title="Take your photo away?" onClose={() => leave(false)} footer={<><Button onClick={() => leave(false)}>Keep it</Button><Button kind="bad" disabled={!!doing.busy || away} onClick={() => { void gone(); }}>Take it away</Button></>}>

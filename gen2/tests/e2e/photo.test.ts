@@ -118,7 +118,7 @@ describe('your photo', () => {
   });
   test('taken away, everyone has the first letter of their name again', { timeout: 60_000 }, async () => {
     await open(t, `/settings/spaces?space=${c.ids.home}`); await shows(t, '#pane', c.maya); await you(p); await press(p, 'Take it away'); await sheet(p).getByRole('heading', { name: 'Take your photo away?' }).waitFor(); await sheet(p).getByText('It isn’t kept', { exact: false }).waitFor(); assert.deepEqual(await look(p, 'away', out), []); await p.setViewportSize({ width: 1280, height: 800 });
-    await press(p, 'Keep it'); await sheet(p).waitFor({ state: 'detached' }); await shows(p, '#pane', c.maya); await press(p, 'Take it away'); await sheet(p).getByRole('button', { name: 'Take it away' }).click(); await p.getByText('Your photo is taken away').waitFor(); await p.getByRole('button', { name: 'Add a photo' }).waitFor(); assert.deepEqual(await rounds(p, '#pane'), ['M']);
+    await press(p, 'Keep it'); await sheet(p).waitFor({ state: 'detached' }); await shows(p, '#pane', c.maya); await press(p, 'Take it away'); await sheet(p).getByRole('button', { name: 'Take it away' }).click(); await p.getByText('Your photo is taken away').waitFor(); await p.getByRole('button', { name: 'Add a photo' }).waitFor(); await until('the cursor’s on what takes its place', () => p.evaluate(() => document.activeElement?.textContent === 'Add a photo')); assert.deepEqual(await rounds(p, '#pane'), ['M']);
     await until('Tom has her letter', async () => (await rounds(t, '#pane')).includes('M')); await shows(t, '#pane', c.tom); assert.equal((await photo(s, c.tom, c.maya)).status, 404);
   });
   test('what was seen is still there with no connection, and nobody’s is left for the next person', { timeout: 60_000 }, async () => {

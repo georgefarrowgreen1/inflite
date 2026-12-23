@@ -113,7 +113,7 @@ function VersionsSheet({ item, fixed, onClose }: { item: AFile; fixed: boolean; 
 /** The ways it can go to somebody, for its menu and for the viewer's. A message takes what's on InFlite, so that needs a connection; what the device shares is the file itself. */
 export function sendable(item: AFile, { can, onShare, share }: { can: boolean; onShare?: () => void; share: () => void }): MenuItem[] {
   const mail = () => { const no = noMail(item.data.size ?? 0); if (!no) go(`/mail/new?file=${item.id}`); else say(no, item.data.size ? onShare : undefined, 'Who can see it'); };
-  return !can ? [] : [...(online.value && !isGuest() ? [{ label: 'Send it by mail', glyph: 'mail' as const, onPick: mail }] : []), ...(shares(item) ? [{ label: 'Share…', glyph: 'share' as const, onPick: share }] : [])];
+  return !can ? [] : [...(online.value && !isGuest() ? [{ label: 'Send it by mail', glyph: 'mail' as const, onPick: mail }] : []), ...(shares(item) ? [{ label: 'Share', glyph: 'share' as const, onPick: share }] : [])];
 }
 const can = new Map<string, boolean>(), HEAVY = 200e6;
 /** Whether this device has somewhere to share such a file to. Asked once for each kind, with an empty one. */

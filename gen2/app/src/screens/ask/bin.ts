@@ -96,7 +96,7 @@ export async function inBin(r: Records, m: Meant): Promise<Found> {
 export const lookIn = (r: Records, m: Meant): Promise<Found | null> => inBin(r, m).catch((e: unknown) => { if (r.offline && (e as { code?: string }).code === 'offline') return null; throw e; });
 /** The spaces it may be shared in. With no connection, those this device knows of. */
 export const spacesOf = (r: Records) => r.offline ? r.spaces().catch(() => []) : r.spaces();
-export const UNSEEN = 'The Bin hasn’t been opened on this device before, so it can only be looked in while you’re online.', ONLY_KEPT = 'Only what this device has kept of the Bin could be looked in.', STAYS = `What’s removed stays there for ${KEEPS} days, and then it’s gone for good.`;
+export const UNSEEN = 'The Bin hasn’t been opened on this device before, so it can only be looked in while you’re online.', ONLY_KEPT = 'Only what this device has kept of the Bin could be looked in.', stays = (where: string) => `What’s removed stays ${where} for ${KEEPS} days, and then it’s gone for good.`, STAYS = stays('there');
 
 /* ---- in words ---- */
 /** What several removed at one time have in common: "yesterday", "last week", "on Monday morning". */

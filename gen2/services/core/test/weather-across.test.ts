@@ -21,6 +21,11 @@ test('turned on there by hand after it was brought here: going back keeps both',
   const w = await across(); await w.go(); await w.bring(); await w.old.order({ area: 'weather', do: 'late' }); await w.go(); await w.run('back'); const { rain, warn } = (await w.choices()).older!; assert.deepEqual([rain.sort(), warn.sort()], [['Keswick', 'Lewes'], ['Lewes', 'Whitby']]);
 });
 test('what was brought is taken back in one tap, and isn’t brought again', async () => {
-  const w = await across(), log = async () => (await w.core.ok(w.me, 'journal.list')).entries; await w.go(); const [e] = await log(); assert.equal(e!.undo, 'can'); await w.core.ok(w.me, 'journal.undo', { params: { id: e!.id } }); assert.deepEqual((await log()).map((x) => [x.say, x.undo]), [['Took back 5 places', 'cannot'], ['Brought 5 places from the older InFlite', 'done']]);
+  const w = await across(), log = async () => (await w.core.ok(w.me, 'journal.list')).entries; await w.go(); const [e] = await log(); assert.equal(e!.undo, 'can'); await w.core.ok(w.me, 'journal.undo', { params: { id: e!.id } }); assert.deepEqual((await log()).map((x) => [x.say, x.undo]), [['Took back 5 places. They’re in the Bin for 30 days', 'cannot'], ['Brought 5 places from the older InFlite', 'done']]);
   assert.deepEqual(await w.items(), []); const a = await w.go(); assert.deepEqual([a.state, a.left[0], await w.items()], ['on', '5 you’ve removed here are left out.', []]);
+});
+test('taken back once they’re told of from here, it says so; and put back from the Bin, they’re told of again', async () => {
+  const w = await across(); await w.go(); const { warn } = (await w.bring()).choices; assert.equal(warn.length, 2); const [e] = (await w.core.ok(w.me, 'journal.list')).entries; await w.core.ok(w.me, 'journal.undo', { params: { id: e!.id } });
+  assert.equal((await w.core.ok(w.me, 'journal.list')).entries[0]!.say, 'Took back 5 places. They’re in the Bin for 30 days, and InFlite won’t tell you about the weather at one of them until you put it back'); assert.deepEqual((await w.choices()).choices.warn, ['home']);
+  const { items } = await w.core.ok(w.me, 'bin.list'); assert.equal(items.length, 5); for (const i of items) await w.core.ok(w.me, 'bin.restore', { params: { id: i.id } }); assert.deepEqual((await w.choices()).choices.warn, warn); assert.equal((await w.items()).length, 5); assert.deepEqual((await w.go()).left.filter((x) => /left out/.test(x)), []);
 });

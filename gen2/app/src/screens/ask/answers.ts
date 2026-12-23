@@ -6,7 +6,7 @@ import { slotName } from '../../parts/days.ts';
 import { lineOf } from '../../parts/find.ts';
 import { detailOf, expiryName, hrefOf } from '../../parts/kinds.ts';
 import { calledIn, first as firstOf, goesOn, type Gone } from '../../parts/bin.ts';
-import { KEEPS, ONLY_KEPT, STAYS, UNSEEN, askedFor, byWhom, goneAt, inBin, lookIn, named as goneIn, namedIn, removedBy, spacesOf, spanIn, usedGone } from './bin.ts';
+import { KEEPS, ONLY_KEPT, STAYS, UNSEEN, askedFor, byWhom, goneAt, inBin, lookIn, named as goneIn, namedIn, removedBy, spacesOf, spanIn, stays, usedGone } from './bin.ts';
 import type { Ask, Meant } from './read.ts';
 import type { Clock, When } from './when.ts';
 import { AHEAD, PARTS, best, clockOf, firstName, fits, flat, gaps, kindAsked, knownAs, minutesOf, momentsOf, onDay, peopleNamed, recordOf, soonest, taken, usedMoment, usedOf, type Answer, type Forecast, type Listed, type Placed, type Records, type Spot, type Used } from './records.ts';
@@ -183,7 +183,7 @@ export const stranger = (by?: string): Answer | null => by && /^my /i.test(by) ?
 export async function stillHere(r: Records, q: string): Promise<Answer | null> { const c = r.clock, n = namedIn(q); if (!n.name) return null; const all = (await r.things()).filter((i) => i.title && !i.sealed), hit = best(q, all, (i) => i.title)[0] ?? (n.noun ? best(n.name, all.filter((i) => n.noun!.is({ of: 'thing', row: i } as unknown as Gone)), (i) => i.title)[0] : undefined); return hit ? say(`${titled(hit.title)} hasn’t been removed, so it’s where it was.`, [usedOf(hit, c)], hit.type === 'event' || hit.type === 'activity' || hit.type === 'task' ? { detail: 'To move it, say when it should be.' } : {}) : null; }
 const whenOf = (g: Gone, c: Clock) => { const at = goneAt(g); return at ? `${onDay(dayAt(c.zone, at), c.today)} at ${timeAt(c.zone, at)}` : ''; };
 async function removed(r: Records, a: Ask, t: Told): Promise<Answer> {
-  const c = r.clock, bin = { label: 'Open the Bin', href: '/bin' };
+  const c = r.clock, bin = { label: 'Open the Bin', href: '/bin' }; if (a.field === 'long') return say(stays('in the Bin'), [], { next: bin });
   const by = a.by && knownBy(a.by, t.facts), m: Meant = { q: a.q ?? '', when: a.when, ...(a.said ? { said: a.said } : {}) }, spaces = await spacesOf(r), found = await lookIn(r, m); if (!found) return say(UNSEEN, [], { next: bin }); const mine = found.hits.filter((g) => removedBy(g, by)), others = found.hits.filter((g) => !removedBy(g, by)), unknown = mine.length ? null : stranger(by); if (unknown) return unknown; const then = spanIn(a.when, c), end = then ? ` ${then}` : '', first = mine[0], show = (all: Gone[]) => all.slice(0, few).map((g) => usedGone(g, c, spaces));
   const old = !!a.when.day && (a.when.to ?? a.when.day) < addDays(c.today, -KEEPS), noun = namedIn(m.q).noun, who = !by ? '' : by === 'me' ? 'You' : by, next = found.hits.length && noun?.sort && !namedIn(m.q).name ? { ...bin, href: `/bin?kind=${noun.sort}` } : bin, back = (g: Gone) => ({ choices: [{ label: 'Put it back', as: askedFor(g, c, spaces) }] }), gone = `What’s removed is only kept for ${KEEPS} days, so anything from then has gone for good.`;
   const byName = (g: Gone) => { const w = byWhom(g); return w ? firstOf(w) : 'you'; }, line = (g: Gone) => `${byName(g)} removed ${goneIn(g)}${whenOf(g, c) ? ` ${whenOf(g, c)}` : ', though it doesn’t say when'}.`;
