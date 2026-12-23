@@ -74,7 +74,7 @@ test('it’s sent as each kind of file, each is the same way when it’s read ag
   const i = await make('To send') as Kept, line = decode(i.data.line!); await go(`/fitness/routes/${i.id}`); await main().getByRole('button', { name: 'Send to a bike computer' }).click(); await sheet().getByText('Another', { exact: true }).click(); const sent: string[] = [];
   for (const kind of ['fit', 'gpx', 'tcx']) {
     // (it's made again for each, and until then the button's still the last one's)
-    await sheet().getByText(kind.toUpperCase(), { exact: true }).click(); await p.waitForTimeout(400); const [d] = await Promise.all([p.waitForEvent('download'), sheet().getByRole('button', { name: 'Save the file', exact: true }).click()]), name = d.suggestedFilename(), file = join(out, name); assert.ok(name.endsWith(`.${kind}`), name); await d.saveAs(file); sent.push(file);
+    await sheet().getByText(kind.toUpperCase(), { exact: true }).click(); await p.waitForTimeout(400); const [d] = await Promise.all([p.waitForEvent('download'), sheet().getByRole('button', { name: 'Download the file', exact: true }).click()]), name = d.suggestedFilename(), file = join(out, name); assert.ok(name.endsWith(`.${kind}`), name); await d.saveAs(file); sent.push(file);
     const [r] = routesIn(name, new Uint8Array(readFileSync(file))); assert.ok(Math.abs(r!.distance - i.data.distance!) < i.data.distance! / 100, kind); assert.ok(apart(r!.line[0]!, line[0]!) < 5 && apart(r!.line.at(-1)!, line.at(-1)!) < 5, kind); assert.equal(r!.turns?.length, kind === 'gpx' ? undefined : i.data.turns!.length, kind);
   }
   await p.keyboard.press('Escape'); await sheet().waitFor({ state: 'detached' });
