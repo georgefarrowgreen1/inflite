@@ -9,7 +9,7 @@ import { Me } from '../parts/me.tsx';
 import { AddSheet, type AddKind } from '../parts/add.tsx';
 import { FolderNew, FolderSheet, undoAll } from '../parts/folders.tsx';
 import { isOpen } from '../parts/item.tsx';
-import { detailOf, glyphOf, hrefOf, kindOf, kindName } from '../parts/kinds.ts';
+import { detailOf, glyphOf, hrefOf, kindName } from '../parts/kinds.ts';
 import { useUnlock } from '../parts/locked.tsx';
 import { gistOf, type Doc, type Words } from '../parts/note.ts';
 import { useNow } from '../parts/now.ts';
@@ -97,7 +97,7 @@ function One({ of: x, words, choosing }: { of: Brief | Item; words?: Words; choo
   // (brings it into reach, for what's done to several at once)
   if (choosing) items.now(x.id);
   const no = !choosing ? undefined : !may(x.space) ? ready ? 'You can look at this, but not change it' : '' : undefined;
-  return <Shelf id={x.id} name={name} glyph={kindOf(x) === 'folder' ? 'folder' : undefined} detail={detail || undefined} end={end} href={href} on={isOpen(href)} sealed={x.sealed} pick={choosing && { on: choosing.chosen.has(x.id), onChange: (on) => choosing.toggle(x.id, on), no }} />;
+  return <Shelf name={name} glyph={glyphOf(x)} detail={detail || undefined} end={end} href={href} on={isOpen(href)} sealed={x.sealed} pick={choosing && { on: choosing.chosen.has(x.id), onChange: (on) => choosing.toggle(x.id, on), no }} />;
 }
 function fits(i: Item, q: Asked): boolean {
   if (q.space && i.space !== q.space) return false; if (q.folder) return i.type === 'document' && i.data.folder === q.folder; if (i.type === 'trip') return q.kind === 'all' || q.kind === 'trip'; if (i.type !== 'document') return false; const { kind, folder } = i.data;

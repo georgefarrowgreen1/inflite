@@ -2,9 +2,9 @@
 // its place over a phone's keyboard, dropping files on a page, and moving through what was found with the arrow keys.
 import type { ComponentChildren, TargetedKeyboardEvent, TargetedPointerEvent } from 'preact';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Avatar, Button, Check, Label, RoundButton } from '../base.tsx';
+import { Button, Check, Label, RoundButton } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
-import { Row, type MenuItem } from '../patterns.tsx';
+import { Row, Thing, type MenuItem } from '../patterns.tsx';
 
 type Kids = { children?: ComponentChildren };
 const mod = (e: KeyboardEvent) => (e.ctrlKey || e.metaKey) && !e.altKey;
@@ -172,11 +172,13 @@ export function Ticks({ label, all, focus, onTick, onText, onAdd, onRemove, onEm
 export const TicksRead = ({ label, all }: { label: string; all: TickLine[] }) => <ul class="i-library-read" aria-label={label}>{[...all].sort((a, b) => Number(a.done) - Number(b.done)).map((c) => <li key={c.id} data-done={c.done || undefined}><Glyph name={c.done ? 'check' : 'stop'} label={c.done ? 'Done' : 'To do'} /><span>{c.text}</span></li>)}</ul>;
 
 /* ---- the Library ---- */
-/** One thing that's kept: its letter, or a glyph where that says more; and while several are being chosen, whether it is. */
-export function Shelf({ id, name, detail, end, href, on, glyph, pick, sealed }: { id: string; name: string; sealed?: boolean; detail?: ComponentChildren; end?: ComponentChildren; href?: string; on?: boolean; glyph?: GlyphName; pick?: { on: boolean; onChange: (on: boolean) => void; /** why it can't be chosen */ no?: string } }) {
-  const face = <Avatar id={id} name={name} glyph={glyph} />; if (!pick) return <Row lead={face} title={name} detail={detail} end={end} href={href} on={on} sealed={sealed} />;
+/** One thing that's kept: a tile with what it is, or its own small picture; and while several are being chosen, whether it is. */
+export function Shelf({ name, detail, end, href, on, glyph, src, pick, sealed }: { name: string; sealed?: boolean; detail?: ComponentChildren; end?: ComponentChildren; href?: string; on?: boolean; glyph: GlyphName; src?: string; pick?: { on: boolean; onChange: (on: boolean) => void; /** why it can't be chosen */ no?: string } }) {
+  if (!pick) return <Thing glyph={glyph} src={src} title={name} detail={detail} end={end} href={href} on={on} sealed={sealed} />;
   return <Row lead={pick.no ? <span class="i-library-nopick" aria-hidden="true" /> : <span class="i-library-pick"><Check label={name} on={pick.on} onChange={pick.onChange} /></span>} title={name} detail={pick.no ?? detail} end={end} on={pick.on} sealed={sealed} />;
 }
+/** The main button of a file: it's opened, or kept where `save` names it, away from this page. */
+export const FileButton = ({ href, save, glyph, children }: Kids & { href: string; save?: string; glyph?: GlyphName }) => <a class="i-btn" data-kind="go" href={href} {...(save === undefined ? { target: '_blank', rel: 'noopener noreferrer' } : { download: save })}>{glyph && <Glyph name={glyph} />}{children}</a>;
 /** What to do with what's been chosen, at the foot of the page. */
 export const Bar = ({ label, children, says }: Kids & { label: string; says: string }) => <div class="i-library-bar" role="group" aria-label={label}><span aria-live="polite">{says}</span>{children}</div>;
 /** Takes files dropped anywhere on what's inside, or pasted while nothing's being written. A folder is taken as what's in it. */
