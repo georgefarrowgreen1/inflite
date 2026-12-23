@@ -270,8 +270,8 @@ function rolled(d: ItemData['task'], c: Ctx): boolean {
   if (d.repeat.count !== undefined && d.repeat.count <= 1) return false;
   const next = nextDay({ ...d.repeat, count: undefined }, first, first > today ? first : today); if (!next) return false;
   const from = d.due; d.due = timed ? iso(instantOn(zone, next, timeAt(zone, ms(from)))) : next; if (d.alert) d.alert = iso(ms(d.alert) + (timed ? ms(d.due) - ms(from) : Date.parse(next) - Date.parse(first)));
-  // (one for the 31st still means the 31st after a short month. On the 31st itself that goes without saying, and isn't said, as the older InFlite's reminders come: it would look changed)
-  if (d.repeat.every === 'month' || d.repeat.every === 'year') { const { day = Number(first.slice(8)), ...r } = d.repeat; d.repeat = day === Number(next.slice(8)) ? r : { ...r, day }; }
+  // (one for the 31st still means the 31st after a short month)
+  if (d.repeat.every === 'month' || d.repeat.every === 'year') d.repeat = { ...d.repeat, day: d.repeat.day ?? Number(first.slice(8)) };
   if (d.repeat.count !== undefined) d.repeat = { ...d.repeat, count: d.repeat.count - 1 }; delete d.done; return true;
 }
 /** The row a patch would leave. Moving only the start keeps the length. */

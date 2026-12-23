@@ -135,6 +135,19 @@ test('finished here, gone back and moved again: 1.0 says of it only what it had 
   } finally { mock.timers.reset(); }
 });
 
+test('one for the 1st that’s put off to the 3rd this once is for the 1st again, and what 1.0 leaves unsaid of its day is no change', async () => {
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-23T12:00:00Z') });
+  try {
+    for (const timed of [false, true]) {
+      // (nine in the evening in Auckland is another day in UTC when it’s nine in the morning there, and it’s their day that counts)
+      const me = { ...ada, zone: 'Pacific/Auckland' }, s = stage(), on = (day: string) => timed ? new Date(`${day}T09:00:00+13:00`).toISOString() : day, data = async () => (await s.named('Task t')).data as { due: string; repeat: { day?: number } }, finish = async () => s.core.ok(me, 'items.change', { params: { id: (await s.named('Task t')).id }, body: { version: (await s.named('Task t')).version, data: { done: new Date().toISOString() } } }), rent = (due: string, n: number) => task('t', { due: on(due), repeat: { every: 'month', interval: 1 } }, { updated: `t.${n}` });
+      await s.apply(R, [rent('2027-01-01', 1)]); await s.move(R, all('t')); await finish(); assert.equal((await data()).due, on('2027-02-01')); const told = (await s.said()).length;
+      assert.deepEqual(plain(await s.core.ok({ ...live, zone: me.zone }, 'item.apply', { body: { connector: R, items: [rent('2027-02-01', 2)] } })), quiet); assert.equal((await s.said()).length, told);
+      await s.edit(await s.named('Task t'), { data: { due: on('2027-02-03') } }); await finish(); assert.equal((await data()).due, on('2027-03-01'), 'and not the 3rd for ever');
+    }
+  } finally { mock.timers.reset(); }
+});
+
 /* ---- connected again ---- */
 test('connecting a service again after keeping what it gave makes no second copies', async () => {
   const s = stage(), G = 'google', first = ['e1', 'e2', 'e3', 'e4', 'e5'].map((r) => event(r, { from: 'Home' })), end = () => s.core.ok(live, 'source.end', { body: { connector: G, keep: true } }); await s.apply(G, first, { whole: true }); const ids = new Map((await s.list()).map((i) => [i.title, i.id])); await s.drop(await s.named('Event e5')); await s.sent(G); await s.edit(await s.named('Event e4'), { title: 'Never sent' }); await end();
