@@ -25,6 +25,7 @@ async function mend(): Promise<void> {
     if (!(await Promise.all(files.map(there))).every(Boolean)) continue;
     if (script || !style) break; if (await restyle(style)) { if (script) break; veil?.remove(); veil = undefined; app(false); busy = false; return; }
   }
-  if (openAgain()) location.reload(); else show('InFlite couldn’t be opened', 'Nothing’s lost. Check your connection, then try again.', () => { forget(); location.reload(); });
+  // (with nothing answering, the page would only be changed for the browser's own that says so)
+  if (await there('/') && openAgain()) location.reload(); else show('InFlite couldn’t be opened', 'Nothing’s lost. Check your connection, then try again.', () => { forget(); location.reload(); });
 }
 addEventListener('error', (e) => { const t = e.target; if (t instanceof HTMLScriptElement) script = true; else if (t instanceof HTMLLinkElement && t.rel === 'stylesheet') style = t; else return; void mend(); }, true);
