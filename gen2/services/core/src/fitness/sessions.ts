@@ -30,9 +30,9 @@ async function numbersBy(c: Asking): Promise<(day: string) => Promise<Used>> { c
 
 /** Every session from one day up to another (that one not), on the day the diary has it, whoever put it there. One that's been taken out of the diary is a day decided against, and isn't here. */
 export async function sessionsOf(c: Asking, from: string, to: string): Promise<Session[]> {
-  const db = c.env.DB, me = c.actor.account, zone = zoneOr(c.actor.zone), { results: rows } = await db.prepare('SELECT f.* FROM fit_sessions f JOIN items i ON i.id = f.id WHERE f.account = ?1 AND i.deleted IS NULL AND (i.starts >= ?2 AND i.starts < ?3 OR i.all_day >= ?4 AND i.all_day < ?5)').bind(me, startOf(zone, from), startOf(zone, to), from, to).all<Kept>(); if (!rows.length) return [];
+  const db = c.env.DB, me = c.actor.account, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), { results: rows } = await db.prepare('SELECT f.* FROM fit_sessions f JOIN items i ON i.id = f.id WHERE f.account = ?1 AND i.deleted IS NULL AND (i.starts >= ?2 AND i.starts < ?3 OR i.all_day >= ?4 AND i.all_day < ?5)').bind(me, startOf(zone, from), startOf(zone, to), from, to).all<Kept>(); if (!rows.length) return [];
   const [items, was, by, told] = await Promise.all([findAll(db, rows.map((r) => r.id)), wasOf(db, me), numbersBy(c), said(db, c.actor, rows.flatMap((r) => r.activity ?? []))]), out: Session[] = [];
-  for (const r of rows) { const i = items.get(r.id); if (live(i)) out.push(shown(r, i, zone, was, await by(dayOfItem(i, zone) ?? r.day), r.activity && told.includes(r.activity) ? r.activity : null)); }
+  for (const r of rows) { const i = items.get(r.id); if (live(i)) out.push(shown(r, i, zone, today, was, await by(dayOfItem(i, zone) ?? r.day), r.activity && told.includes(r.activity) ? r.activity : null)); }
   return out.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : (a.starts ? ms(a.starts) : 0) - (b.starts ? ms(b.starts) : 0) || (a.id < b.id ? -1 : 1));
 }
 
@@ -73,7 +73,7 @@ async function oneOf(c: Asking, id: string, o: { gone?: boolean } = {}): Promise
 }
 /** A key that may only write is told nothing of how they are, which is what the plan's reasons are made of. */
 const blind = (c: Asking) => outside(c.actor) && !may(c.actor, 'rides:read');
-const seen = async (c: Asking, o: One): Promise<Session> => { const s = shown(o.row, o.item, o.zone, o.was, o.n, o.row.activity ? (await said(c.env.DB, c.actor, [o.row.activity]))[0] ?? null : null); return blind(c) ? { ...s, why: '', eased: null } : s; };
+const seen = async (c: Asking, o: One): Promise<Session> => { const s = shown(o.row, o.item, o.zone, o.today, o.was, o.n, o.row.activity ? (await said(c.env.DB, c.actor, [o.row.activity]))[0] ?? null : null); return blind(c) ? { ...s, why: '', eased: null } : s; };
 const after = async (c: Asking, id: string, before: One): Promise<Session> => { try { return await seen(c, await oneOf(c, id)); } catch (e) { if (!(e instanceof Refused)) throw e; return { ...await seen(c, before), held: false, eased: null }; } };
 /** One as it is now, or null. */
 export async function sessionNow(c: Asking, id: string): Promise<Session | null> { try { return await seen(c, await oneOf(c, id)); } catch (e) { if (e instanceof Refused) return null; throw e; } }
@@ -88,9 +88,9 @@ function placeOf(c: Asking, zone: string, day: string, starts: string | null | u
   if (starts === null || starts === undefined) return null; const t = ms(starts); if (dayAt(zone, t) !== day) throw new Refused('bad_request', 'That time is on another day.', { field: 'starts' }); return t;
 }
 /** Written with everything that goes with it, and the plan then made round it. */
-async function put(c: Ctx, writes: Write[], rows: Parameters<typeof putRows>[1], o: { was?: Was; drop?: Kept[]; first?: D1PreparedStatement[]; also?: D1PreparedStatement[] } = {}): Promise<void> {
+async function put(c: Ctx, writes: Write[], rows: Parameters<typeof putRows>[1], o: { /** as it was, and as it'll be */ was?: [Was, Was]; drop?: Kept[]; first?: D1PreparedStatement[]; also?: D1PreparedStatement[] } = {}): Promise<void> {
   const db = c.env.DB, me = c.actor.account; for (const w of writes) if (w.now.source.startsWith('gen1-')) detachQuietly(w.now);
-  await commit(db, writes, [...o.first ?? [], db.prepare("INSERT INTO fit_people (account, data, version, plan_due, updated) VALUES (?1, '{}', 0, ?2, ?2) ON CONFLICT (account) DO UPDATE SET plan_due = coalesce(plan_due, excluded.plan_due)").bind(me, +c.now), ...putRows(db, rows, o.drop), ...o.was ? [keepWas(db, me, o.was)] : [], ...o.also ?? []]); for (const w of writes) c.touch(w.now.space, 'items', w.now.seq); c.touch(me, 'fitness');
+  await commit(db, writes, [...o.first ?? [], db.prepare("INSERT INTO fit_people (account, data, version, plan_due, updated) VALUES (?1, '{}', 0, ?2, ?2) ON CONFLICT (account) DO UPDATE SET plan_due = coalesce(plan_due, excluded.plan_due)").bind(me, +c.now), ...putRows(db, rows, o.drop), ...o.was ? [keepWas(db, me, o.was[0], o.was[1]) ?? []].flat() : [], ...o.also ?? []]); for (const w of writes) c.touch(w.now.space, 'items', w.now.seq); c.touch(me, 'fitness');
 }
 const blank = (c: Ctx, id: string): Row => ({ id, type: 'activity', title: '', space: c.actor.account, owner: c.actor.account, source: 'inflite', ref: null, sealed: 0, readonly: 0, starts: null, ends: null, all_day: null, all_day_until: null, repeats: 0, links: '[]', data: '{"sport":"ride","planned":true}', because: null, mark: null, chip: null, version: 1, seq: 0, created: +c.now, updated: +c.now, deleted: null, gone: null });
 /** Puts what's asked for in one that's there. */
@@ -99,7 +99,7 @@ async function alter(c: Ctx, o: One, to: { workout?: Workout; day: string; start
   const now: Row = changed || again ? itemOf(item, { workout, day: to.day, starts: to.starts, why, numbers: o.n }) : { ...item, starts: to.starts, ends: to.starts === null ? null : to.starts + (item.starts !== null && item.ends !== null ? item.ends - item.starts : Math.max(1, measured(workout, o.n).minutes) * MIN), all_day: to.starts === null ? to.day : null, all_day_until: null };
   const same = contentOf(now) === contentOf(item), writes: Write[] = []; let journal = ''; if (!same) { Object.assign(now, { version: item.version + 1, updated: +c.now }); const a = toItem(item, c.actor), b = toItem(now, c.actor), entry = explain(c, 'changed', item, now, changed ? old.name === workout.name ? `Changed ${quoted(b)}` : `Chose ${quoted(b)} instead of ${quoted(a)}` : sayChanged(a, b, zone, null)); journal = entry.id; writes.push({ was: item, now, entry }); }
   const also: D1PreparedStatement[] = []; if (same) { const e = { ...line(c, c.actor.account, `Kept ${quoted(toItem(item, c.actor))} as it is`, byOf(c.actor), c.actor.name), item: item.id }; journal = e.id; also.push(...journalled(c.env.DB, [e])); }
-  await put(c, writes, [{ now: { ...r, day: to.day, sport: workout.sport, workout: JSON.stringify(workout), why, eased: null, held: 1, placed: now.version, state: 'planned', given: to.day === today ? JSON.stringify(workout) : null, went: again ? null : r.went, activity: again ? null : r.activity, revision: r.revision + 1, updated: +c.now }, was: r.revision }], { ...(changed ? { was: added(o.was, r.id, old) } : {}), also }); return journal;
+  await put(c, writes, [{ now: { ...r, day: to.day, sport: workout.sport, workout: JSON.stringify(workout), why, eased: null, held: 1, placed: now.version, state: 'planned', given: to.day === today ? JSON.stringify(workout) : null, went: again ? null : r.went, activity: again ? null : r.activity, revision: r.revision + 1, updated: +c.now }, was: r.revision }], { ...(changed ? { was: [o.was, added(o.was, r.id, old)] } : {}), also }); return journal;
 }
 const lastSaid = async (c: Ctx, id: string) => await c.env.DB.prepare('SELECT id FROM journal WHERE item = ?1 ORDER BY at DESC, rowid DESC LIMIT 1').bind(id).first<string>('id') ?? `jrn_${crypto.randomUUID().replaceAll('-', '')}`;
 
@@ -156,6 +156,6 @@ async function giveBack(c: Ctx, o: One, day: string): Promise<string> {
 /** Says which activity it was, or that it wasn't any. */
 async function joined(c: Ctx, s: Kept, activity: string | null): Promise<void> {
   const me = c.actor.account, nums = await numbersFor(c, me), db = c.env.DB;
-  const step = async (id: string, to: string | null) => { const k = await mine(c, id), set = await settle(c, me, nums, { id: k.row.id, was: k.row, fit: k.fit, sources: k.sources, still: true, set: { session: null, apart: true } }), off = k.fit.session ? await fromSession(c, k.fit.session, k.row.id) : { writes: [], also: [] }, on = to ? await toSessions(c, me, [set], to) : { writes: [], also: [] }; await save(c, me, { steps: [set], writes: [...off.writes, ...on.writes], also: [...off.also, ...on.also] }); };
+  const step = async (id: string, to: string | null) => { const k = await mine(c, id), set = await settle(c, me, nums, { id: k.row.id, was: k.row, fit: k.fit, sources: k.sources, still: true, set: { session: null, apart: true } }), off = k.fit.session ? await fromSession(c, k.fit.session, k.row.id) : { writes: [], also: [] }, on = to ? await toSessions(c, me, [set], to) : { writes: [], also: [] }; await save(c, me, { nums, steps: [set], writes: [...off.writes, ...on.writes], also: [...off.also, ...on.also] }); };
   if (activity) await step(activity, s.id); else if (s.activity && (await findAll(db, [s.activity])).get(s.activity)?.deleted === null) await step(s.activity, null);
 }

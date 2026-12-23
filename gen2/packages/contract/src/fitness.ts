@@ -66,7 +66,7 @@ export const SessionState = z.enum(['planned', 'done', 'reduced', 'skipped', 'mi
 export type SessionState = z.infer<typeof SessionState>;
 export const Went = O({ completion: z.enum(['completed', 'reduced', 'skipped']), reason: z.enum(['none', 'fatigue', 'traffic', 'time', 'equipment', 'other']), effort: z.int().min(0).max(10), marks: z.array(O({ from: z.int(), to: z.int(), step: z.int() })).max(60).optional().describe('stretches matched to steps by hand') });
 export type Went = z.infer<typeof Went>;
-export const Session = O({ id: Id, version: z.int(), day: Day, starts: Instant.nullable(), sport: Sport, workout: Workout, is: Measured, why: S(), eased: O({ was: S(), say: S() }).nullable(), held: z.boolean().describe('moved or chosen by hand: the plan leaves it where it is'), by: z.enum(['plan', 'you', 'rule']), state: SessionState, activity: Id.nullable(), went: Went.nullable(), revision: z.int() });
+export const Session = O({ id: Id, version: z.int(), day: Day, starts: Instant.nullable(), sport: Sport, workout: Workout, is: Measured, why: S(), eased: O({ was: S(), say: S() }).nullable(), held: z.boolean().describe('moved or chosen by hand: the plan leaves it where it is'), by: z.enum(['plan', 'you', 'rule']), state: SessionState, activity: Id.nullable(), went: Went.nullable(), revision: z.int(), light: z.literal(true).optional().describe('past the plan’s first week, and likely to change') });
 export type Session = z.infer<typeof Session>;
 
 export const FitBrief = O({ id: Id, title: S(), sport: Sport, starts: Instant, day: Day, minutes: z.int(), distance: z.number().optional(), climb: z.number().optional(), load: z.int(), how: How, indoor: z.boolean(),
@@ -122,13 +122,14 @@ const Fitness = O({ home: z.enum(['here', 'moving', 'older']), settings: FitSett
 export type Fitness = z.infer<typeof Fitness>;
 const KnownNumbers = O({ entries: z.array(NumberEntry), zones: Zones, suggest });
 const Load = O({ day: Day, load: z.number(), fitness: z.number(), fatigue: z.number(), form: z.number() }), Curve = z.array(O({ at: z.int(), value: z.number(), id: Id, day: Day }));
-const spanned = { from: Day, to: Day }, by = { rides: 'rides:read', save: 'rides:write' } as const, core = { service: 'core', access: 'member' } as const;
+/** A day they ask about, which sums are then done from: years that nobody trains in would run off the end of what a date can say. */
+const Asked = Day.refine((d) => d >= '1900-01-01' && d < '9900-01-01', 'That day is too far away.'), spanned = { from: Asked, to: Asked }, by = { rides: 'rides:read', save: 'rides:write' } as const, core = { service: 'core', access: 'member' } as const;
 const outing = O({ id: SpaceId, item: Id }), Said = O({ words: z.array(O({ id: Id, who: S(), mine: z.boolean(), text: S(), at: Instant })) });
 
 export const fitnessRoutes = {
   'fitness.get': route({ method: 'GET', path: '/v2/fitness', ...core, scope: by.rides, tool: 'read_fitness', summary: 'Your training today: how you are, what’s planned, and your numbers', output: Fitness }),
   'fitness.set': route({ method: 'PATCH', path: '/v2/fitness', ...core, summary: 'Change what the plan works from', body: O({ version: z.int(), settings: FitSettings.partial() }), output: Fitness }),
-  'fitness.week': route({ method: 'GET', path: '/v2/fitness/week', ...core, scope: by.rides, tool: 'read_training_week', summary: 'The training week: planned and done', query: O({ from: Day }), output: O({ from: Day, plan: O({ name: S(), week: z.int().optional(), of: z.int().optional() }).nullable(), days: z.array(O({ date: Day, planned: z.array(Item), done: z.array(Item), sessions: z.array(Session).default([]) })), totals: O({ minutes: z.number(), distance: z.number(), climb: z.number(), load: z.number() }),
+  'fitness.week': route({ method: 'GET', path: '/v2/fitness/week', ...core, scope: by.rides, tool: 'read_training_week', summary: 'The training week: planned and done', query: O({ from: Asked }), output: O({ from: Day, plan: O({ name: S(), week: z.int().optional(), of: z.int().optional() }).nullable(), days: z.array(O({ date: Day, planned: z.array(Item), done: z.array(Item), sessions: z.array(Session).default([]) })), totals: O({ minutes: z.number(), distance: z.number(), climb: z.number(), load: z.number() }),
     weeks: z.array(O({ from: Day, minutes: z.number(), distance: z.number(), climb: z.number(), load: z.number(), count: z.int() })).default([]).describe('what was done in this week and the eleven before it, oldest first'),
     form: Form.nullable().default(null).describe('from the load of each day: a 42-day average, a 7-day one, and one less the other as that day began. Null when too few say theirs') }) }),
   'fitness.move': route({ method: 'POST', path: '/v2/fitness/sessions/{id}/move', ...core, scope: 'items:write', summary: 'Move a session to another time or day', params: idP, body: O({ starts: Instant }), output: O({ item: Item, journal: Id }) }),
