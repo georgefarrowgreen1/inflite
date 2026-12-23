@@ -914,7 +914,7 @@ Good times to be out, what’s changed since yesterday, and how it compares with
 What you want from Weather. `weather.choices`
 
 - Who: signed in
-- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean } | null }`
+- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean, left: boolean } | null }`
 
 ### PATCH /v2/weather/choices
 
@@ -922,7 +922,7 @@ Change what you want from Weather. `weather.choose`
 
 - Who: signed in
 - Sent in the body: `{ rain?: ("home" | string)[], warn?: ("home" | string)[], outings?: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also?: ("washing" | "stars" | "sunset")[] }`
-- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean } | null }`
+- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean, left: boolean } | null }`
 
 ### POST /v2/weather/notices/bring
 
@@ -930,7 +930,7 @@ Be told of rain and warnings from here, not from the older InFlite. Or leave it 
 
 - Who: signed in
 - Sent in the body: `{ yes: boolean }`
-- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean } | null }`
+- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean, left: boolean } | null }`
 
 ### GET /v2/fitness/week
 

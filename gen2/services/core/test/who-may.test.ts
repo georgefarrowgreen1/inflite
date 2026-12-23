@@ -50,7 +50,7 @@ async function scene() {
   // (and one thing of each sort is in the Bin)
   for (const [k, space] of [['binned', 'spc_home'], ['pbinned', 'me']] as const) { id[k] = await (space === 'me' ? priv : make)('document', 'in the Bin', { data: { kind: 'note', body: '' } }); await core.ok(a, 'items.remove', { params: { id: id[k] }, query: { version: 1 } }); }
   const v = async (i: string) => (await db.prepare('SELECT version FROM items WHERE id = ?1').bind(id[i]).first<number>('version'))!;
-  const TABLES = ['items', 'members', 'spaces', 'plans', 'uploads', 'rules', 'links', 'found']; const print = async () => JSON.stringify(await Promise.all(TABLES.map(async (t) => (await db.prepare(`SELECT * FROM ${t}`).all()).results)));
+  const TABLES = ['items', 'members', 'spaces', 'plans', 'uploads', 'rules', 'links', 'found', 'weather_choices']; const print = async () => JSON.stringify(await Promise.all(TABLES.map(async (t) => (await db.prepare(`SELECT * FROM ${t}`).all()).results)));
   return { env, core, db, id, v, print };
 }
 type S = Awaited<ReturnType<typeof scene>>; type Args = Record<string, unknown>; type Want = string;
@@ -76,6 +76,7 @@ const cases: Case[] = [
   { route: 'spaces.list', args: q({}), want: w('yes', 'yes', 'yes', 'yes', 'none', 'none') }, { route: 'journal.list', args: q({}), want: w('yes', 'yes', 'yes', 'yes', 'none', 'none') }, { route: 'journal.list', as: 'of an item', args: (s) => ({ query: { item: s.id.event } }), want: w('yes', 'yes', 'yes', 'yes', 'none', 'none') }, { route: 'journal.list', as: 'of a private item', args: (s) => ({ query: { item: s.id.secret } }), want: w('yes', 'none', 'none', 'none', 'none', 'none') },
   { route: 'plans.list', args: q({}), want: w('yes', 'none', 'none', 'none', 'none', 'none') }, { route: 'money.get', args: q({}), want: READ }, { route: 'fitness.week', args: q({ from: day }), want: w('yes', 'none', 'none', 'none', 'none', 'none') },
   { route: 'weather.get', as: 'at a place', args: (s) => ({ query: { place: s.id.place } }), want: w('yes', 'yes', 'yes', 'yes', 'not_found', 'not_found', '*') }, { route: 'weather.get', as: 'at a private place', args: (s) => ({ query: { place: s.id.pplace } }), want: w('yes', 'not_found', 'not_found', 'not_found', 'not_found', 'not_found', '*') }, { route: 'weather.places', args: q({}), want: w('yes', 'yes', 'yes', 'yes', 'none', 'none', '*') },
+  { route: 'weather.choices', args: () => ({}), want: READ }, { route: 'weather.choose', as: 'at a place', args: (s) => ({ body: { rain: [s.id.place], warn: [s.id.place] } }), want: ONE, writes: true }, { route: 'weather.choose', as: 'at a private place', args: (s) => ({ body: { warn: [s.id.pplace] } }), want: MINE, writes: true },
   /* changing */
   { route: 'items.make', as: 'in Home', args: () => ({ body: { type: 'task', title: 'x', space: 'spc_home', data: {} } }), want: w('yes', 'yes', 'not_allowed', 'not_allowed', 'not_allowed', 'not_allowed'), writes: true },
   { route: 'items.make', as: 'with an id that’s taken', args: (s) => ({ body: { type: 'event', title: 'x', id: s.id.event, starts: soon, data: {} } }), want: w('yes', 'bad_request', 'bad_request', 'bad_request', 'bad_request', 'bad_request') },
@@ -102,7 +103,7 @@ const cases: Case[] = [
 ];
 /** Nothing in these names anyone else's thing: they make something of the caller's own, or are about no one. */
 const NOBODYS: Record<string, string> = { 'spaces.make': 'makes one of your own', 'rules.list': 'your own rules', 'rules.set': 'your own rules', 'weather.find': 'a search of place names', 'money.import': 'reads text into your own space', 'photo.put': 'your own photo', 'photo.remove': 'your own photo',
-  'weather.warnings': 'the official warnings at a spot', 'weather.more': 'the weather at a spot, for what you like', 'bin.empty': 'only ever takes your own' };
+  'weather.warnings': 'the official warnings at a spot', 'weather.more': 'the weather at a spot, for what you like', 'bin.empty': 'only ever takes your own', 'weather.bring': 'your own notices, in the first InFlite and here' };
 
 const sky = (u: URL) => /open-meteo/.test(u.hostname) ? meteo('Europe/London', day, 7) : undefined;
 for (const x of cases) test(`${x.route}${x.as ? `, ${x.as}` : ''}`, async () => {

@@ -77,7 +77,7 @@ const PlaceKey = z.union([z.literal('home'), Id]);
 export const Outing = z.enum(['run', 'walk', 'ride', 'golf', 'sail', 'garden', 'tennis', 'hike', 'bbq', 'swim']);
 const Also = z.enum(['washing', 'stars', 'sunset']);
 export const WeatherChoices = O({ rain: z.array(PlaceKey).max(12).describe('places to be told of rain at'), warn: z.array(PlaceKey).max(12).describe('places to be told of warnings for'), outings: z.array(Outing).max(10), also: z.array(Also).max(3) });
-const Chosen = O({ choices: WeatherChoices, places: z.array(O({ key: PlaceKey, label: S() })), older: O({ rain: z.array(S()), warn: z.array(S()), emails: z.boolean(), ready: z.boolean().describe('their places have come across, so it can be moved') }).nullable().describe('what the older InFlite still tells them, by the names of the places') });
+const Chosen = O({ choices: WeatherChoices, places: z.array(O({ key: PlaceKey, label: S() })), older: O({ rain: z.array(S()), warn: z.array(S()), emails: z.boolean(), ready: z.boolean().describe('their places have come across, so it can be moved'), left: z.boolean().describe('they said to leave it as it is, so it isn’t offered again') }).nullable().describe('what the older InFlite still tells them, by the names of the places') });
 /** Something going wrong with InFlite itself. Never what anyone said, or whose it was. */
 const Trouble = O({ code: S().max(60), what: S().max(300), service: S().max(40), first: Instant, last: Instant, times: z.int(), state: z.enum(['watching', 'open', 'over']) });
 const GaveUp = O({ id: S().max(80), what: S().max(300), why: S().max(300), at: Instant }), Looked = O({ at: Instant, by: z.enum(['itself', 'release', 'outside']), ok: z.boolean(), version: S().optional(), say: S().optional() });
