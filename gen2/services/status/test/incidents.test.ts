@@ -1,6 +1,6 @@
 // When something's wrong and when it's over, and how that's put. Each is broken in the world outside, and only the clock says the rest.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import type { StatusPart } from '@inflite/contract'; import { MIN } from '../src/env.ts'; import { shown } from '../src/list.ts'; import { againOf, lasted, meansOf, titleOf } from '../src/incidents.ts'; import { NOW, world } from './clock.ts';
+import type { StatusPart } from '@inflite/contract'; import { MIN } from '../src/env.ts'; import { shown } from '../src/list.ts'; import { againOf, meansOf, titleOf } from '../src/incidents.ts'; import { lasted } from '../src/words.ts'; import { NOW, world } from './clock.ts';
 
 const at = (m: number) => NOW + m * MIN, begin = async () => { const x = world(); await x.h.tick(); return x.h; };
 const plan = (h: Awaited<ReturnType<typeof begin>>, parts: StatusPart[], from: number, to: number) => h.db.prepare("INSERT INTO works (id, title, parts, starts, ends) VALUES ('wrk_a', 'Moving house', ?1, ?2, ?3)").bind(JSON.stringify(parts), at(from), at(to)).run();

@@ -4,7 +4,7 @@ import { checkOpened, renewalText } from '@inflite/crypto';
 import { begin, checkBox, checkKeys, checkSealed, checkWrap, fits, LATE, saveSealed, saveWrap, take } from './ceremonies.ts';
 import type { C } from './env.ts';
 import { chatPub, handleOf, oldKeys, ownWay } from './gen1.ts';
-import { accountOf, lockedOf, must, noted, OPENS, plain, sure, taken, warn, type Account } from './store.ts';
+import { accountOf, lockedOf, must, noted, OPENS, plain, sure, taken, warn, type Account, type PasskeyRow } from './store.ts';
 import { checkMade, toMake } from './webauthn.ts';
 
 const ok = { ok: true as const }, fresh = (c: { actor: { fresh: boolean } }) => { if (!c.actor.fresh) throw new Refused('confirm'); };
@@ -53,6 +53,8 @@ export const passkeys = {
     // (nobody confirmed that one, so an address that's been shown to be theirs is written to as well)
     return { id: p.id, ...(first && a.email && (a.email_own || !a.gen1_made) ? { post: { to: a.email, kind: 'security' as const, values: { title, body, url: '/settings/access' } } } : {}) };
   },
+  /** For the status page, where only one that works here can be used. Nothing else of the owner's is told. */
+  async 'identity.owners'(c: C<'identity.owners'>) { return { keys: (await c.env.DB.prepare("SELECT p.id, p.key, p.alg, p.count FROM passkeys p JOIN accounts a ON a.id = p.account WHERE a.role = 'owner' AND a.gone IS NULL AND p.rp = ? ORDER BY p.created LIMIT 50").bind(c.env.RP_ID).all<Pick<PasskeyRow, 'id' | 'key' | 'alg' | 'count'>>()).results }; },
   async 'passkey.remove'(c: C<'passkey.remove'> | C<'access.end'>) {
     const db = c.env.DB, a = c.actor.account, id = c.params.id;
     if (!await db.prepare('SELECT 1 FROM passkeys WHERE id = ? AND account = ?').bind(id, a).first()) throw new Refused('not_found', GONE);

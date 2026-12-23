@@ -5,6 +5,7 @@ import { itself, say, send } from './calls.ts';
 import { sweep, ties } from './across.ts';
 import { check } from './checkup.ts';
 import type { Env } from './env.ts';
+import { handOver } from './owners.ts';
 import { front, world } from './router.ts';
 
 const NOWHERE = { waitUntil(p: Promise<unknown>) { p.catch(() => {}); } };
@@ -23,7 +24,7 @@ export default {
       await Promise.all([now('due', () => send(world(env, ctx, own, o), 'identity.due', itself('acc_inflite'))), now('check', () => check(world(env, ctx, own, o))), now('ties', () => ties(world(env, ctx, own, o)))]); return;
     }
     // (each by itself: one that can't doesn't stop the other)
-    const [gone] = await Promise.allSettled([sweep(world(env, ctx, own, o)), env.OAUTH_KV ? o.tidy(env) : null]);
+    const [gone] = await Promise.allSettled([sweep(world(env, ctx, own, o)), env.OAUTH_KV ? o.tidy(env) : null, handOver(world(env, ctx, own, o))]);
     if (gone.status === 'rejected') say('sweep', { code: (gone.reason as { code?: string }).code ?? 'broken' }); else if (gone.value.removed || gone.value.failed) say('sweep', { ...gone.value });
   },
 } satisfies ExportedHandler<Env>;

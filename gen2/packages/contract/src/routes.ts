@@ -87,6 +87,8 @@ const GaveUp = O({ id: S().max(80), what: S().max(300), why: S().max(300), at: I
 const Ran = O({ name: S().max(80), at: Instant, ok: z.boolean(), say: S().optional() }), Count = O({ label: S().max(80), n: z.int() });
 /** How a service says it is. */
 const health = { ok: z.boolean(), numbers: z.array(Count).default([]), jobs: z.array(Ran).optional() };
+/** The public halves of the owner's passkeys, as the status page keeps them. */
+const OwnerKeys = z.array(O({ id: S().max(400), key: b64, alg: z.int(), count: z.int().min(0) })).max(50);
 
 export const routes = {
   /* ---- identity: accounts, keys, permissions ---- */
@@ -152,6 +154,7 @@ export const routes = {
   'owner.look': route({ method: 'GET', path: '/v2/owner', service: 'web', access: 'owner', limit: 30, summary: 'How InFlite is running', output: O({ state: z.enum(['fine', 'trouble']), parts: z.array(O({ service: S(), ok: z.boolean(), ms: z.int(), say: S().optional() })), troubles: z.array(Trouble), gave: z.array(GaveUp).describe('work that was given up on, and can be tried again'), jobs: z.array(Ran), checks: z.array(Looked), numbers: z.array(Count), unsure: z.int().describe('older accounts that couldn’t be found, too many at once to believe') }) }),
   'identity.reach': route({ method: 'GET', path: '/internal/identity/reach', service: 'identity', access: 'internal', summary: 'How and when an account may be reached, one that’s leaving too', output: O({ name: S(), email: S().nullable().describe('only one that’s proved'), owner: Id.nullable().describe('whose InFlite this is'), zone: Zone, quiet: Quiet.nullable(), off: z.array(NoticeKind), ride: Ride.nullable() }) }),
   'identity.health': route({ method: 'GET', path: '/internal/identity/health', service: 'identity', access: 'internal', summary: 'How identity is', output: O({ ...health, unsure: z.int().default(0).describe('older accounts too many to believe have gone') }) }),
+  'identity.owners': route({ method: 'GET', path: '/internal/identity/owners', service: 'identity', access: 'internal', summary: 'The public halves of the owner’s passkeys that work here, for the front door to give the status page', output: O({ keys: OwnerKeys }) }),
   'identity.gone': route({ method: 'POST', path: '/internal/identity/gone', service: 'identity', access: 'internal', summary: 'Accounts whose fourteen days are up, for the front door to remove everywhere', output: O({ accounts: z.array(Id).max(500) }) }),
   'identity.due': route({ method: 'POST', path: '/internal/identity/due', service: 'identity', access: 'internal', summary: 'Notices whose time has come: the front door passes them on', output: O({ told: z.int() }) }),
   'identity.remove': route({ method: 'POST', path: '/internal/identity/remove', service: 'identity', access: 'internal', summary: 'Delete it all, last of the services', output: none }),
@@ -326,7 +329,7 @@ export const routes = {
   'photo.some': route({ method: 'POST', path: '/internal/photos', service: 'core', access: 'internal', summary: 'Which of these people have a photo', body: O({ accounts: z.array(Id).max(500) }), output: O({ photos: z.array(O({ account: Id, v: S() })) }) }),
   'routes.health': route({ method: 'GET', path: '/internal/routes/health', service: 'routes', access: 'internal', summary: 'How the route planner is', output: O(health) }),
   'health': route({ method: 'GET', path: '/v2/health', service: 'web', access: 'public', limit: 30, summary: 'Whether each part of InFlite is working. No numbers, no reasons, and nothing of anyone’s', output: O({ at: Instant, version: S(), parts: z.array(O({ id: z.enum(['signin', 'day', 'mail', 'chat', 'live', 'routes', 'jobs']), state: z.enum(['ok', 'slow', 'down']) })) }) }),
-  'status.owners': route({ method: 'PUT', path: '/internal/owners', service: 'status', access: 'internal', summary: 'The public halves of the owner’s passkeys, so that they can sign in to the status page when nothing else answers', body: O({ keys: z.array(O({ id: S().max(400), key: b64, alg: z.int(), count: z.int().min(0) })).max(50) }), output: none }),
+  'status.owners': route({ method: 'PUT', path: '/internal/owners', service: 'status', access: 'internal', summary: 'The public halves of the owner’s passkeys, so that they can sign in to the status page when nothing else answers', body: O({ keys: OwnerKeys }), output: none }),
 } as const;
 export type Routes = typeof routes; export type RouteName = keyof Routes;
 export { Poll };

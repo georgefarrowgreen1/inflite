@@ -5,6 +5,7 @@ import { MIN } from './env.ts';
 import { partOf, shown } from './list.ts';
 import { covered, type Incident, type Look, type Seen, type Work } from './save.ts';
 import type { Note } from './tell.ts';
+import { lasted, listed } from './words.ts';
 
 /** What fails within this long of something that's just begun is the same thing. */
 const TOGETHER = 15 * MIN;
@@ -23,12 +24,6 @@ export function reckon(was: readonly Seen[], looks: readonly Look[], open: reado
 }
 
 /* ---- in words ---- */
-export const listed = (all: readonly string[]) => all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`;
-/** "14 minutes", "1 hour 5 minutes", "2 days 3 hours" */
-export function lasted(ms: number): string {
-  const n = (x: number, what: string) => `${x} ${what}${x === 1 ? '' : 's'}`, and = (a: string, x: number, what: string) => x ? `${a} ${n(x, what)}` : a, m = Math.max(1, Math.round(ms / MIN)), h = Math.floor(m / 60);
-  return m < 60 ? n(m, 'minute') : h < 24 ? and(n(h, 'hour'), m % 60, 'minute') : and(n(Math.floor(h / 24), 'day'), h % 24, 'hour');
-}
 /** In the order they're shown, each once. */
 export const inOrder = (parts: Iterable<StatusPart>): StatusPart[] => { const all = new Set(parts); return shown.flatMap((p) => all.has(p.id) ? [p.id] : []); };
 const OWN = shown.flatMap((p) => p.group === 'own' ? [p.id] : []), outside = (p: StatusPart) => p.startsWith('x-');

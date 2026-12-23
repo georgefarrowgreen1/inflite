@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, test } from 'node:test'; import assert from 'node:assert/strict';
 import type { RouteName } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts'; import { check, type Look } from '../src/checkup.ts'; import { RELEASE } from '../src/openapi.ts'; import { world } from '../src/router.ts';
 import { INDEX, OWN, codeOf, requestFor, stage, type Stage } from './fake.ts';
-const at = '2026-12-22T03:17:00Z', no = (code: string) => () => ({ ok: false, error: { code, message: 'No.' } }), SERVICES = ['web', 'identity', 'core', 'mail', 'live', 'routes'];
+const at = '2026-12-22T03:17:00Z', no = (code: string) => () => ({ ok: false, error: { code, message: 'No.' } }), SERVICES = ['web', 'identity', 'core', 'mail', 'chat', 'live', 'routes'];
 /** The site at its own address, as it answers itself. */
 const real = globalThis.fetch, was = console.error; let site: Record<string, () => Response | Promise<Response>>, asked: string[];
 beforeEach(() => { site = { '/': () => new Response(INDEX), '/sw.js': () => new Response('2'), '/v2/signin/start': () => Response.json({}) }; asked = []; console.error = () => {}; globalThis.fetch = (async (u: string, o?: RequestInit) => { const { origin, pathname } = new URL(u); assert.equal(origin, OWN); asked.push(`${o?.method ?? 'GET'} ${pathname}`); return site[pathname]!(); }) as typeof fetch; });
@@ -9,7 +9,7 @@ afterEach(() => { globalThis.fetch = real; console.error = was; });
 /** A stage whose services are all well, and say so. */
 function well(o: Parameters<typeof stage>[0] = { actor: { role: 'owner' } }): Stage {
   const s = stage(o); s.answers['identity.health'] = () => ({ ok: true, unsure: 0, jobs: [{ name: 'Daily tidy', at, ok: true }], numbers: [{ label: 'Accounts', n: 3 }] }); s.answers['core.health'] = () => ({ ok: true, jobs: [], numbers: [{ label: 'Files', n: 12 }] });
-  s.answers['mail.health'] = () => ({ ok: true, jobs: [{ name: 'Sending mail', at, ok: true }], numbers: [] }); s.answers['live.health'] = () => ({ ok: true, numbers: [], troubles: [], gave: [], checks: [{ at, by: 'release', ok: true, version: '2.1.1' }], telling: 0 }); s.answers['routes.plan'] = no('signed_out'); return s;
+  s.answers['mail.health'] = () => ({ ok: true, jobs: [{ name: 'Sending mail', at, ok: true }], numbers: [] }); s.answers['live.health'] = () => ({ ok: true, numbers: [], troubles: [], gave: [], checks: [{ at, by: 'release', ok: true, version: '2.1.1' }], telling: 0 }); s.answers['chat.health'] = s.answers['routes.health'] = () => ({ ok: true, numbers: [], jobs: [] }); return s;
 }
 const look = async (s: Stage) => { const r = await s.go(requestFor('owner.look', { headers: s.as('good') })); assert.equal(r.status, 200, await r.clone().text()); return await r.json() as Look; }, rowOf = (l: Look, service: string) => l.parts.find((p) => p.service === service)!;
 
@@ -20,15 +20,16 @@ test('only the owner sees how it’s running', async () => {
 });
 test('every part is asked at once, and what each says is on one page', async () => {
   const s = well(), l = await look(s); assert.equal(l.state, 'fine'); assert.deepEqual(l.parts.map((p) => [p.service, p.ok, p.say]), SERVICES.map((x) => [x, true, undefined])); assert.deepEqual(l.jobs.map((j) => j.name), ['Daily tidy', 'Sending mail']); assert.deepEqual(l.numbers, [{ label: 'Accounts', n: 3 }, { label: 'Files', n: 12 }]); assert.deepEqual(l.checks, [{ at, by: 'release', ok: true, version: '2.1.1' }]);
-  assert.deepEqual(asked.sort(), ['GET /', 'GET /sw.js', 'POST /v2/signin/start']); const { actor } = s.asked.find((a) => a.name === 'routes.plan')!.call; assert.equal(actor, null, 'a ride for nobody is refused before the planner is troubled'); assert.ok(s.asked.filter((a) => a.name.endsWith('.health')).every((a) => a.call.actor!.via === 'system'));
-  s.answers['identity.health'] = s.answers['core.health'] = s.answers['mail.health'] = s.answers['live.health'] = () => new Promise((y) => setTimeout(() => y({ ok: true, numbers: [] }), 120)); const from = Date.now(); await look(s); assert.ok(Date.now() - from < 400, 'not one after another');
+  assert.deepEqual(asked.sort(), ['GET /', 'GET /sw.js', 'POST /v2/signin/start']); assert.ok(s.asked.filter((a) => a.name.endsWith('.health')).every((a) => a.call.actor!.via === 'system'));
+  s.answers['identity.health'] = s.answers['core.health'] = s.answers['mail.health'] = s.answers['chat.health'] = s.answers['live.health'] = s.answers['routes.health'] = () => new Promise((y) => setTimeout(() => y({ ok: true, numbers: [] }), 120)); const from = Date.now(); await look(s); assert.ok(Date.now() - from < 400, 'not one after another');
 });
 test('what two parts count in the same words says whose it is', async () => {
   const s = well(), size = { label: 'Size of its database, in MB', n: 5 }; s.answers['core.health'] = () => ({ ok: true, numbers: [{ label: 'Files', n: 12 }, size] }); assert.deepEqual((await look(s)).numbers.at(-1), size, 'by itself it’s as it was given');
   s.answers['mail.health'] = () => ({ ok: true, numbers: [{ ...size, n: 7 }] }); assert.deepEqual((await look(s)).numbers.slice(1), [{ label: 'Files', n: 12 }, { label: 'The part that keeps people’s things: size of its database, in MB', n: 5 }, { label: 'Mail: size of its database, in MB', n: 7 }]);
+  s.answers['chat.health'] = () => ({ ok: true, numbers: [{ label: 'People', n: 2 }] }); assert.deepEqual((await look(s)).numbers.at(-1), { label: 'Chat: people', n: 2 }, 'and Chat’s always do');
 });
 test('one part not answering is said, and the page still comes', async () => {
-  const each: [string, RouteName][] = [['identity', 'identity.health'], ['core', 'core.health'], ['mail', 'mail.health'], ['live', 'live.health'], ['routes', 'routes.plan']];
+  const each: [string, RouteName][] = [['identity', 'identity.health'], ['core', 'core.health'], ['mail', 'mail.health'], ['chat', 'chat.health'], ['live', 'live.health'], ['routes', 'routes.health']];
   for (const [service, n] of each) { const s = well(); s.answers[n] = () => { throw new Error('SELECT secret'); }; const l = await look(s); assert.equal(l.state, 'trouble', service); assert.deepEqual(l.parts.filter((p) => !p.ok).map((p) => [p.service, p.say]), [[service, 'It isn’t answering.']]); assert.doesNotMatch(JSON.stringify(l), /secret/); await s.settle(); assert.ok(!s.names().includes('trouble.note'), 'finding it isn’t another trouble'); }
   const s = well(); for (const [, n] of each) s.answers[n] = () => { throw new Error('down'); }; site['/'] = () => { throw new Error('down'); }; const l = await look(s); assert.deepEqual(l.parts.map((p) => p.ok), SERVICES.map(() => false)); assert.deepEqual([l.troubles, l.gave, l.jobs, l.numbers, l.unsure], [[], [], [], [], 0]);
 });

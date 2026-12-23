@@ -7,14 +7,10 @@ import { lastDays, spanOf } from './days.ts';
 import { feed, SINCE } from './feed.ts';
 import { shown } from './list.ts';
 import { nowOf, soon, story } from './now.ts';
-import * as side from './owner.ts';
+import { owner as theirs, signedIn } from './owner.ts';
 import type { Made, Owner, Seen } from './page.tsx';
 import { incidentOf, incidentsSince, looksAt, partsIn, versionsIn, works } from './save.ts';
 import { keyOf, stop, take } from './subs.ts';
-
-/** What ./owner.ts gives: an answer to anything under /owner, or null when there's no such thing, and whether whoever's asking is signed in as the owner. */
-export interface OwnerSide { owner(r: Request, env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>): Promise<Response | null>; signedIn(r: Request, env: Env): Promise<boolean> }
-const theirs: Partial<OwnerSide> & { inside: unknown } = side;
 
 /* ---- what's sent ---- */
 const TIGHT = "default-src 'none'; frame-ancestors 'none'", SAFE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'strict-transport-security': 'max-age=31536000', 'x-frame-options': 'DENY', 'cross-origin-opener-policy': 'same-origin', 'cache-control': 'no-store', 'content-security-policy': TIGHT };
@@ -57,7 +53,7 @@ async function bodyOf(r: Request): Promise<unknown> {
   const whole = new Uint8Array(n); let at = 0; for (const x of all) { whole.set(x, at); at += x.length; } try { return JSON.parse(new TextDecoder().decode(whole)); } catch { throw new Refused('bad_request'); }
 }
 /** (a page that can't tell whether it's the owner's is anyone's) */
-const seated = async (r: Request, env: Env) => !!r.headers.get('cookie')?.includes('__Host-status=') && !!theirs.signedIn && await soon(theirs.signedIn(r, env)).catch((e: unknown) => { broke('seat', e); return false; });
+const seated = async (r: Request, env: Env) => !!r.headers.get('cookie')?.includes('__Host-status=') && await soon(signedIn(r, env)).catch((e: unknown) => { broke('seat', e); return false; });
 const none = () => new Response('There’s nothing at that address.\n', { status: 404, headers: { ...SAFE, 'content-type': 'text/plain; charset=utf-8' } });
 
 /* ---- being told, and stopping ---- */
@@ -74,7 +70,7 @@ async function sub(r: Request, env: Env, now: number): Promise<Response> {
 }
 /** Theirs, with what every answer from here has. */
 async function owners(r: Request, env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>): Promise<Response> {
-  try { const got = await theirs.owner?.(r, env, ctx); if (!got) return none(); const out = new Response(got.body, got); for (const [k, v] of Object.entries(SAFE)) out.headers.set(k, v); return out; } catch (e) { return refused('owner', e); }
+  try { const got = await theirs(r, env, ctx); if (!got) return none(); const out = new Response(got.body, got); for (const [k, v] of Object.entries(SAFE)) out.headers.set(k, v); return out; } catch (e) { return refused('owner', e); }
 }
 
 /* ---- the pages ---- */
