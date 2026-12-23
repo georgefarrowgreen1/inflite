@@ -7,8 +7,8 @@ import { device, join, type Device } from './people.ts'; import { stack, type St
 
 const out = process.env.SHOTS ?? mkdtempSync(path(tmpdir(), 'status-')), TOLD = 'https://web.push.apple.com/tom';
 let s: Stack, b: Browser, maya: Device; /** what Tom's browser has been sent: how many */ let told = 0;
-/** What InFlite relies on, all of it well: the weather has an answer, and the rest say they don't know who's asking. */
-const outside = (u: URL, r: Asked) => u.href === TOLD ? (told += r.method === 'POST' ? 1 : 0, new Said(null, { status: 201 })) : u.hostname.endsWith('open-meteo.com') ? Said.json({ hourly: { time: ['2027-03-14T00:00'], temperature_2m: [8] }, results: [{ name: 'Leeds', latitude: 53.8, longitude: -1.5 }] }) : new Said('', { status: 401 });
+/** What InFlite relies on, all of it well: the weather and prices have an answer, and the rest say they don't know who's asking. */
+const outside = (u: URL, r: Asked) => u.href === TOLD ? (told += r.method === 'POST' ? 1 : 0, new Said(null, { status: 201 })) : u.hostname.endsWith('open-meteo.com') ? Said.json({ hourly: { time: ['2027-03-14T00:00'], temperature_2m: [8] }, results: [{ name: 'Leeds', latitude: 53.8, longitude: -1.5 }] }) : u.hostname.endsWith('finance.yahoo.com') ? Said.json({ chart: { result: [], error: null } }) : new Said('', { status: 401 });
 before(async () => { [s, b] = await Promise.all([stack({ status: true, entry: 'tests/e2e/hands.ts', outside }), launch()]); }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); if (!process.env.SHOTS) rmSync(out, { recursive: true, force: true }); });
 
