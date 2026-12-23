@@ -117,6 +117,9 @@ test('all of it waits six seconds and no more: rates have what’s left of them'
 test('growth is what theirs have grown by, from those that have paid long enough to say', async () => {
   const env = envWith(); await add(env, ada, holding('Acme', { symbol: 'ACME.L', units: 10 })); await add(env, ada, holding('Bolt', { symbol: 'BOLT.L', units: 10 })); const r = await income(env, ada, pretend({ 'ACME.L': { divs: Array.from({ length: 10 }, (_, i): [string, number] => [`${2017 + i}-05-01`, 1.05 ** i]) }, 'BOLT.L': { divs: HALVES } }));
   assert.equal(r.growth, 5); assert.deepEqual(r.payers[0]!.health, { raised: 7, held: 7, cut: null, growth: 5, years: 8, paid: 8 }); assert.equal(r.payers[1]!.health!.growth, null);
+  // (what somebody else has shared is no part of how theirs have grown)
+  await shared(env, 'spc_home', 'Home', [[ada, 'owner'], [tom, 'edit']]); await add(env, tom, holding('Tom’s', { symbol: 'TOMS.L', units: 9000 }, { space: 'spc_home' })); const steep = Array.from({ length: 10 }, (_, i): [string, number] => [`${2017 + i}-05-01`, 1.05 ** i]);
+  assert.equal((await income(env, ada, pretend({ 'ACME.L': { divs: steep }, 'BOLT.L': { divs: HALVES }, 'TOMS.L': { divs: steep.map(([on]) => [on, 1]) } }))).growth, 5);
 });
 test('asked for as the front door does, of whoever really gives the prices: pence are pounds, and it’s asked once', async () => {
   const env = envWith(), core = tester('core', handlers, env), m = market({ open: true }), web = (u: URL) => { const a = m.answer(u); return a ? new Response(a.text, { status: a.status, headers: { 'content-type': a.type } }) : undefined; }, one = { units: 100, since: '2015-01-01' }, year = new Date().getUTCFullYear();

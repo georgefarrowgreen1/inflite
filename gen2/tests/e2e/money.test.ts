@@ -23,7 +23,7 @@ test('it looks as it should at every size, and nothing’s wrong with it', { tim
   for (const part of ['bills', 'subscriptions', 'payments', 'held']) { await open(p, `/money/${part}`); assert.deepEqual(await look(p, `money-${part}`, out), []); }
 });
 test('each of Money’s own addresses opens its own screen, and one that’s nobody’s opens Money', { timeout: 60_000 }, async () => {
-  for (const [at, said] of [['company?symbol=RR.L', 'One investment by itself'], [`held/${c.ids.water}`, 'One investment by itself'], ['income', 'Dividends aren’t'], ['ahead', 'Looking ahead isn’t'], ['isa', 'ISAs aren’t'], ['accounts', 'Accounts'], ['constructor', 'Water bill'], ['nothing/here', 'Water bill']] as const) { await open(p, `/money/${at}`); await p.getByRole('main').getByText(said, { exact: false }).first().waitFor({ timeout: 8000 }); }
+  for (const [at, said] of [['company?symbol=RR.L', 'One investment by itself'], [`held/${c.ids.water}`, 'One investment by itself'], ['income', 'No dividends from what you hold'], ['ahead', 'Nothing of yours pays dividends yet'], ['isa', 'Nothing paid in yet'], ['accounts', 'Accounts'], ['constructor', 'Water bill'], ['nothing/here', 'Water bill']] as const) { await open(p, `/money/${at}`); await p.getByRole('main').getByText(said, { exact: false }).first().waitFor({ timeout: 8000 }); }
 });
 test('a bill is paid on its line, is still paid after a reload, and can be put back', { timeout: 40_000 }, async () => {
   await open(p, '/money'); await p.getByRole('button', { name: /^Mark paid: Water bill/ }).click(); await until(() => get(c.ids.water), (i) => !!i.data.paid); await p.getByText('“Water bill” is paid').waitFor();
