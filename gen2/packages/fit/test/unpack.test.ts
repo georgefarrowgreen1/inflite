@@ -54,10 +54,10 @@ test('a zip that says 1 KB and gives 200 MB is stopped at 25 MB, having held no 
   const asked = await held(async () => { out = await all(z); }); assert.deepEqual(out.map(said), [['a.fit', 4], ['bomb.gpx', 'big'], ['c.fit', 8]]);
   assert.ok(Math.max(...asked) <= 25 * MB, `${Math.max(...asked)}`); assert.equal(asked.filter((n) => n > MB).length, 1, 'and that once'); assert.match((out[1] as { say: string }).say, /^Too big: 25 MB is the most/);
 });
-test('25 MB of gzip that would be 25 GB of noughts, the same, within a second', async () => {
+test('25 MB of gzip that would be 25 GB of noughts, the same, in under a second’s work', async () => {
   // one member of 25 MB of noughts, a thousand times over, is what such a file is made of
   const one = gzipSync(Buffer.alloc(25 * MB), { level: 9 }), many = new Uint8Array(Buffer.concat(Array.from({ length: Math.floor(25 * MB / one.length) }, () => one))); assert.ok(many.length > 24 * MB && many.length / one.length > 1000);
-  const t = performance.now(); assert.deepEqual((await all(many, { name: 'long.fit.gz' })).map(said), [['long.fit', 'big']]); assert.ok(performance.now() - t < 1000, `${performance.now() - t} ms`);
+  const t = process.cpuUsage(); assert.deepEqual((await all(many, { name: 'long.fit.gz' })).map(said), [['long.fit', 'big']]); const { user, system } = process.cpuUsage(t), ms = (user + system) / 1000; assert.ok(ms < 1000, `${ms} ms`); // (of work: a busy machine takes longer by the clock)
 });
 test('a file that gives nothing and is all work is stopped too, and one written a few bytes at a time isn’t', async () => {
   // eight tables of codes and nothing in them, 91 bytes, over and over: zlib finds an empty file, and a reader that makes each table whole takes minutes over 24 MB

@@ -43,11 +43,12 @@ export function soundFit(b: Uint8Array): void {
 
 /** The same for a GPX or a TCX, by the marks 1.0 goes by: it reads what's there, not XML. A last tag that's cut off is let through, since the rest can be read. */
 export function soundText(text: string): void {
-  // a tag's name with no > before the next < is looked past, to the next one there is. A few are somebody's words
-  let begun = 0; for (const _ of text.matchAll(/<\w[^<>]*(?:<|$)/g)) if (++begun > 100) damaged(); if (/<\w[^>]{10000}/.test(text.replace(/<[^<>]*$/, ''))) damaged();
-  // (`\b` and an end with nothing after its name, because those are what it looks for itself)
+  // a tag's name with no > before the next < is looked past, to the next one there is, and all of them before one > look on from there together. A few are somebody's words
+  let begun = 0, row = 0, last = 0; for (const { index } of text.matchAll(/<\w[^<>]*(?=<|$)/g)) { row = text.slice(last, index).includes('>') ? 1 : row + 1; last = index; if (++begun > 100 || row > 8) damaged(); }
+  if (/<\w[^>]{10000}/.test(text.replace(/<[^<>]*$/, ''))) damaged();
+  // (`\b` and an end with nothing after its name, because those are what it looks for itself. One begun and not finished is as open as any: it looks for that one's end too)
   const open: { [name: string]: number } = {}, seen: { [name: string]: number } = {};
-  for (const [, shut, name, whole] of text.matchAll(/<(?:\/(?:\w+:)?(trk|trkpt|Activity|Lap|Trackpoint|Creator|HeartRateBpm)>|(?:\w+:)?(trk|trkpt|Activity|Lap|Trackpoint|Creator|HeartRateBpm)\b[^>]*?(\/?)>)/gi)) {
+  for (const [, shut, name, whole] of text.matchAll(/<(?:\/(?:\w+:)?(trk|trkpt|Activity|Lap|Trackpoint|Creator|HeartRateBpm)>|(?:\w+:)?(trk|trkpt|Activity|Lap|Trackpoint|Creator|HeartRateBpm)\b[^<>]*?(?:(\/?)>|(?=<)))/gi)) {
     if (shut) { open[shut.toLowerCase()] = 0; continue; } const n = name!.toLowerCase(); if ((seen[n] = (seen[n] ?? 0) + 1) > (n === 'lap' ? LAPS : MOST)) long();
     if (!whole && (open[n] = (open[n] ?? 0) + 1) > 8) damaged();
   }

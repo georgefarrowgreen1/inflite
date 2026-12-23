@@ -11,7 +11,8 @@ const u32 = (n: number) => [n & 255, n >> 8 & 255, n >> 16 & 255, n >>> 24], FIL
 const sessions = (secs: number, each: [number, number][], type = 0x86) => fitOf(FILE_ID, shape(1, 20, [[253, 4, 0x86], [3, 1, 2]]), ...Array.from({ length: secs }, (_, i) => [1, ...u32(AT + i), 140]), shape(2, 18, [[2, 4, type], [7, 4, 0x86], [5, 1, 0]]), ...each.map(([at, lasts]) => [2, ...u32(AT + at), ...u32(lasts * 1000), 1]));
 const outing = (n: number): fit.Finished => { const t = Array.from({ length: n }, (_, i) => i); return { sport: 'ride', indoor: false, start: START, name: 'Round the lanes', device: 'InFlite', laps: [{ start: 0, secs: n / 2, dist: null }, { start: n / 2, secs: n / 2, dist: null }],
   s: { t, lat: t.map((i) => 51 + i * 1e-5), lon: t.map((i) => -1 + i * 1e-5), ele: t.map((i) => 80 + i % 90 / 10), hr: t.map((i) => 130 + i % 20), cad: t.map(() => 88), pwr: t.map((i) => 180 + i % 60), spd: t.map(() => 8.5), dist: t.map((i) => i * 8.5) } }; };
-const quick = (what: string, f: () => void, why: RegExp) => { const at = performance.now(); assert.throws(f, (e) => e instanceof Error && why.test(e.message), what); const ms = performance.now() - at; assert.ok(ms < 1500, `${what}: ${Math.round(ms)} ms`); };
+/** (by the work it was, not the clock on the wall, which a busy machine has run on) */
+const quick = (what: string, f: () => void, why: RegExp) => { const at = process.cpuUsage(); assert.throws(f, (e) => e instanceof Error && why.test(e.message), what); const { user, system } = process.cpuUsage(at), ms = (user + system) / 1000; assert.ok(ms < 1500, `${what}: ${Math.round(ms)} ms`); };
 
 test('a FIT file of nothing, a byte at a time, is refused before anything’s made of it', () => {
   // each byte is a whole message with nothing in it, and an object in memory
@@ -33,6 +34,9 @@ test('tags with no end to them are refused at once, whatever they are', () => {
   for (const one of ['<trkpt lat="1" lon="1">', '<gpx:TrkPt>', '<trkpt-x>', '<trk>', '<Activity>', '<Lap>', '<Trackpoint>', '<Creator>', '<HeartRateBpm>', '<trkpt>.</trkpt >']) quick(one, () => soundText(`<gpx>${one.repeat(20 * MB / one.length)}`), DAMAGED);
   // begun and never finished, one after another or with one end between a good many
   quick('no >', () => soundText('<trkpt '.repeat(3 * MB)), DAMAGED); quick('few >', () => soundText(`${'<time '.repeat(600)}>`.repeat(5000)), DAMAGED); quick('a long one', () => soundText(`<gpx><type ${' '.repeat(20 * MB)}>`), DAMAGED);
+  // nor a few begun in one that does finish: each looks on from there to the end by itself
+  for (const one of ['<trkpt ', '<trk ', '<type ', '<Lap ', '<Creator ']) quick(`${one}inside one that ends`, () => soundText(`<gpx>${one.repeat(20)}>${'</'.repeat(10 * MB)}`), DAMAGED);
+  quick('an end between', () => soundText(`<gpx>${'<trkpt <b>'.repeat(9)}${'</'.repeat(10 * MB)}`), DAMAGED);
   quick('points of nothing', () => soundText('<gpx>' + '<trkpt/>'.repeat(2.5 * MB)), LONG); quick('laps of nothing', () => soundText('<Activity>' + '<Lap/>'.repeat(3 * MB)), LONG);
 });
 test('an honest recording is let through, whole or cut short anywhere, and reads', () => {
