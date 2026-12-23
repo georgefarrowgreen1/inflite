@@ -50,10 +50,12 @@ test('someone who’s leaving can keep it, take a copy or go, and nothing else',
 });
 test('every other route reaches its own service once, with checked input, and its answer comes back', async () => {
   // (the front door's own aren't any one service's. By name, so that a new one is either in a service or thought about here)
-  const here = new Set<RouteName>(['live', 'signin.gen1', 'signin.gen1.look', 'me.export', 'me.delete', 'access.notme', 'app.ask', 'app.allow', 'owner.look', 'people.help', 'first.look', 'first.join', 'contact.send']);
+  const here = new Set<RouteName>(['live', 'signin.gen1', 'signin.gen1.look', 'me.export', 'me.delete', 'access.notme', 'app.ask', 'app.allow', 'owner.look', 'people.help', 'first.look', 'first.join', 'contact.send', 'health']);
+  // (what has to have one thing or another, which its schema can't say)
+  const one: Partial<Record<RouteName, unknown>> = { 'chat.ask': { account: 'acc_ada' } };
   for (const n of open.filter((x) => !here.has(x))) {
     const s = stage({ actor: specOf(n).access === 'owner' ? { role: 'owner' } : {} }); s.answers['spaces.list'] = () => ({ spaces: [] }); if (specOf(n).raw === 'out' && n !== 'connections.back') s.answers[n] = () => new Response('file', { headers: { 'content-type': 'image/png' } }); if (n === 'connections.back') s.answers[n] = () => new Response(null, { status: 204 });
-    const r = await s.go(requestFor(n, { headers: { ...s.as('good'), 'idempotency-key': 'key-12345678' } })); assert.ok(r.ok, `${n}: ${r.status} ${await r.clone().text()}`);
+    const r = await s.go(requestFor(n, { headers: { ...s.as('good'), 'idempotency-key': 'key-12345678' }, body: one[n] })); assert.ok(r.ok, `${n}: ${r.status} ${await r.clone().text()}`);
     const mine = s.asked.filter((a) => a.name === n); assert.equal(mine.length, 1, n); assert.equal(mine[0]!.service, specOf(n).service, n); if (write(n)) assert.equal(mine[0]!.call.key, 'key-12345678', n);
     if (!specOf(n).raw) { const want = specOf(n).output.parse(answerOf(n)); if (!['day.get', 'access.list'].includes(n)) assert.deepEqual(await r.json(), JSON.parse(JSON.stringify(want)), n); assert.equal(r.headers.get('cache-control'), 'no-store'); }
   }
@@ -101,11 +103,11 @@ test('refusals keep their one shape; a service that dies is busy, not a stack', 
   s.answers['rules.list'] = () => ({ rules: 'nonsense' }); assert.equal(await codeOf(await s.go(requestFor('rules.list', { headers: s.as('good') }))), 'broken', 'an answer the contract doesn’t describe'); console.error = old;
   s.answers['push.key'] = () => ({ key: null, internal: 'x' }); assert.deepEqual(await (await s.go(requestFor('push.key', { headers: s.as('good') }))).json(), { key: null }, 'what the contract doesn’t mention is dropped');
 });
-test('what a service gives the front door alone, a letter to send or a space to let someone into, never reaches who asked', async () => {
+test('what a service gives the front door alone, a letter to send, a space to let someone into or a friend to make, never reaches who asked', async () => {
   // (found by what the contract says of them, so that a new one is held to it too)
   const ours = open.flatMap((n) => Object.entries((z.toJSONSchema(specOf(n).output, { io: 'output', unrepresentable: 'any' }) as { properties?: Record<string, { description?: string }> }).properties ?? {}).filter(([, p]) => p.description === 'for the front door only').map(([k]) => [n, k] as const));
-  assert.deepEqual(ours.map(([n]) => n).sort(), ['email.change', 'email.confirm', 'invite.accept', 'join.finish', 'join.start', 'me.delete', 'people.remove', 'signin.code']); for (const n of open) for (const k of ['signedOut']) assert.ok(!(k in ((z.toJSONSchema(specOf(n).output, { io: 'output', unrepresentable: 'any' }) as { properties?: object }).properties ?? {})), `${n}: ${k} is the front door’s own word`);
-  const given: Record<string, unknown> = { post: { to: 'maya@home.example', kind: 'email-code', values: { code: '123456' } }, enter: { space: 'spc_home', role: 'edit', by: 'acc_tom' } };
+  assert.deepEqual([...new Set(ours.map(([n]) => n))].sort(), ['email.change', 'email.confirm', 'invite.accept', 'join.finish', 'join.start', 'me.delete', 'people.remove', 'signin.code']); for (const n of open) for (const k of ['signedOut']) assert.ok(!(k in ((z.toJSONSchema(specOf(n).output, { io: 'output', unrepresentable: 'any' }) as { properties?: object }).properties ?? {})), `${n}: ${k} is the front door’s own word`);
+  const given: Record<string, unknown> = { post: { to: 'maya@home.example', kind: 'email-code', values: { code: '123456' } }, enter: { space: 'spc_home', role: 'edit', by: 'acc_tom' }, pal: 'acc_tom' };
   for (const [n, k] of ours) { const s = stage({ actor: specOf(n).access === 'owner' ? { role: 'owner' } : {} }); s.answers[n] = () => ({ ...answerOf(n) as object, [k]: given[k] }); s.answers['actor.of'] = () => ({ actor: null }); const r = await s.go(requestFor(n, { headers: s.as('good') })), t = await r.text(); assert.equal(r.status, 200, `${n}: ${t}`); assert.ok(!(k in (JSON.parse(t) as object)), `${n}: ${k}`); assert.doesNotMatch(t, /123456|maya@home|acc_tom/, n); }
 });
 test('a key stands alone: it’s never mixed with a session, and a wrong one isn’t signed out quietly', async () => {

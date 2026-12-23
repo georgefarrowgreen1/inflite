@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { MOVED, isOld, isPlace, linkOf, look, ways } from '../src/router.ts';
+import { MOVED, at, closePane, go, isOld, isPlace, linkOf, look, ways } from '../src/router.ts';
 
 const says = (url: string, under?: string) => { const w = look(url, under); return [w.list.screen, w.pane?.screen ?? null, w.under]; };
 test('every address shows its own screen, with what’s in it', () => {
@@ -49,4 +49,32 @@ test('a plain click on a link in the app stays in the app; anything else is left
   assert.equal(click('/item/a?b=1#c'), '/item/a?b=1#c'); assert.equal(click('/day'), '/day');
   for (const [href, e, a] of [['https://elsewhere.example/day'], ['/v2/files/x'], ['/icon-192.png'], ['/gen1/x'], ['/auth/#reset=x'], ['/account/'], ['#pane'], ['/day', { metaKey: true }], ['/day', { button: 1 }], ['/day', { defaultPrevented: true }], ['/day', {}, { target: '_blank' }], ['/day', {}, { download: true }]] as [string, object?, object?][]) assert.equal(click(href, e, a), null, href);
   assert.equal(isPlace('/library'), true); assert.equal(isPlace('/hive/roof/x'), false); for (const theirs of ['/auth', '/auth/', '/account/x']) assert.equal(isPlace(theirs), false, theirs); assert.equal(isPlace('/accounts'), true);
+});
+
+test('what’s said about a chat is a page in from the chat, and a link to chat isn’t someone called “ask”', () => {
+  for (const kind of ['chat', 'group']) {
+    const w = look(`/people/${kind}/cht_1/about`); assert.deepEqual([w.list.screen, w.pane?.screen, w.pane?.params, w.under, w.inside], ['people', 'chat', { id: 'cht_1', kind, about: 'yes' }, '/people', `/people/${kind}/cht_1`]);
+    const chat = look(`/people/${kind}/cht_1?at=msg_2`); assert.deepEqual([chat.pane?.screen, chat.pane?.params, chat.pane?.query, chat.inside], ['chat', { id: 'cht_1', kind }, { at: 'msg_2' }, undefined]);
+  }
+  assert.equal(look('/people/chat/a%2Fb/about').inside, '/people/chat/a%2Fb', 'whatever’s in it');
+  const ask = look('/people/ask'); assert.deepEqual([ask.list.screen, ask.pane?.screen, ask.under, ask.open, ask.bare], ['people', 'ask-link', '/people', false, false]); assert.equal(look('/people/per_1').pane?.screen, 'person'); assert.equal(look('/people/chat').pane?.screen, 'person', 'only a whole address is a chat’s');
+  assert.deepEqual([look('/settings/chats', '/people').pane?.params, look('/settings/chats', '/people').under], [{ section: 'chats' }, '/settings']);
+});
+test('back from what’s about a chat is the chat, however someone got there, and then the list', () => {
+  // (a history the way a browser keeps it: going somewhere drops what was ahead)
+  const HOME = 'https://2.inflite.ai', all: { url: string; state: unknown }[] = [{ url: '/people', state: null }]; let n = 0; const loc = { origin: HOME, get href() { return HOME + all[n]!.url; }, get pathname() { return new URL(this.href).pathname; }, get search() { return new URL(this.href).search; }, get hash() { return new URL(this.href).hash; } };
+  const move = (by: number) => { n = Math.max(0, n + by); at.value = look(loc.pathname + loc.search, (all[n]!.state as { under?: string } | null)?.under); };
+  const was = Object.fromEntries(['location', 'history', 'document', 'scrollY', 'requestAnimationFrame'].map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  const put = (o: object) => { for (const [k, value] of Object.entries(o)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true }); };
+  put({ location: loc, scrollY: 0, document: { querySelector: () => null, title: '' }, requestAnimationFrame: () => 0, history: { get state() { return all[n]!.state; }, pushState(state: unknown, _: string, url: string) { all.splice(++n, all.length, { url, state }); }, replaceState(state: unknown, _: string, url: string) { all[n] = { url, state }; }, back: () => move(-1), go: move } });
+  try {
+    at.value = look('/people'); go('/people/chat/cht_1'); go('/people/chat/cht_1/about'); closePane(); assert.deepEqual([loc.href, n], [`${HOME}/people/chat/cht_1`, 1], 'the very one it was opened from'); closePane(); assert.deepEqual([loc.href, n], [`${HOME}/people`, 0]);
+    go('/people/chat/cht_1?at=msg_2'); go('/people/chat/cht_1/about'); closePane(); assert.deepEqual([loc.href, n], [`${HOME}/people/chat/cht_1?at=msg_2`, 1], 'still at the message it was opened at');
+    // (straight there, from a notice or a link)
+    all.splice(0, all.length, { url: '/people/group/cht_2/about', state: null }); n = 0; at.value = look('/people/group/cht_2/about'); closePane(); assert.deepEqual([loc.href, n], [`${HOME}/people/group/cht_2`, 0]); closePane(); assert.equal(loc.href, `${HOME}/people`);
+    // (from another chat’s: back is this chat, not that one)
+    go('/people/chat/cht_1'); go('/people/chat/cht_3/about'); closePane(); assert.equal(loc.pathname, '/people/chat/cht_3');
+    // (put right on the way, as an address from the older InFlite is)
+    go('/people'); go('/people/chat/old'); go('/people/chat/cht_4', { replace: true }); go('/people/chat/cht_4/about'); go('/people/chat/cht_4/about?photos=yes', { replace: true }); const there = n; closePane(); assert.deepEqual([loc.pathname, n], ['/people/chat/cht_4', there - 1]);
+  } finally { for (const [k, d] of Object.entries(was)) if (d) Object.defineProperty(globalThis, k, d); else delete (globalThis as Record<string, unknown>)[k]; }
 });

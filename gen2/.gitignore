@@ -6,6 +6,7 @@ dist/
 test-results/
 services/web/public/
 services/web/.public-*/
+services/status/public/
 ios/Generated/
 ios/*.xcodeproj/
 ios/Config/Team.xcconfig

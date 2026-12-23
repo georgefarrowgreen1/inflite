@@ -15,30 +15,32 @@ npm run dev                 # http://localhost:4321, and a link to join with
 npm run dev -- --gen1       # with the first generation beside it, and two people who have data there
 ```
 
-`dev` starts the Workers as they're deployed, each with its own local database in `.state/dev`, and makes them again when code changes. `--fresh` starts empty, `--port` chooses a port, `--no-internet` keeps it from calling anything outside. The first generation needs its accounts repository beside this one (or `GF_ROOT`).
+`dev` starts the Workers as they're deployed, all but the status page's, each with its own local database in `.state/dev`, and makes them again when code changes. `--fresh` starts empty, `--port` chooses a port, `--no-internet` keeps it from calling anything outside. The first generation needs its accounts repository beside this one (or `GF_ROOT`).
 
 ## What's where
 
 | | |
 | --- | --- |
 | `packages/contract` | The API, in one table: every route, who may call it, what goes in and comes out. Everything else is made from it. |
-| `packages/server` | What every service is made of: checks, errors, doing a write once, ids, sealing, the way to the first generation. |
+| `packages/server` | What every service is made of: checks, errors, doing a write once, ids, sealing, the way to the first generation; and, for the few that need them, checking a passkey and sending a browser a notification. |
 | `packages/ui` | The design system: every colour, size and control. `node tools/gallery.mjs` draws it. |
 | `packages/client` | The browser's side: calls, answers kept on the device, changes made offline, the live stream. |
 | `packages/crypto` | What only your devices can open. [How the keys work](packages/crypto/docs/keys.md). |
 | `packages/radar` | The rain map, moved from the first generation as it was, and the sums core shares with it (`src/point.ts`). |
 | `app` | The app: a router, a shell, and one file for each screen. |
 | `connectors` | One file for each service that can be connected. |
-| `services/web` | The front door, and the only one with an address: the API, the app, outside apps and assistants. |
+| `services/web` | The front door, and but for the status page the only one with an address: the API, the app, outside apps and assistants. |
 | `services/identity` | Accounts, passkeys, keys and permissions. |
 | `services/core` | The day, items, people, the library, spaces, rules and plans. |
 | `services/mail` | Mail for InFlite addresses. |
+| `services/chat` | Chats: who’s in each, and what’s said, locked so that it can’t read a word. |
 | `services/live` | Streams, connections, notifications and webhooks. |
 | `services/routes` | The route planner's front. |
+| `services/status` | The status page. It stands by itself: it has its own address, and an ordinary release doesn’t send it. |
 | `services/doors` | The first generation's old addresses, once each is opened here. |
 | `ios` | The iPhone app, which shows this one and adds what only an app can. [How it's made](ios/README.md). |
 
-Calls go one way: `web` to the others, `live` to `core`, `mail` and `identity`, and some of them to the first generation. Nothing calls `web`. `tools/lint-walls.mjs` holds the code and the bindings to that.
+Calls go one way: `web` to the others, `live` to `core`, `mail`, `chat` and `identity`, and some of them to the first generation. Nothing calls `web`. `tools/lint-walls.mjs` holds the code and the bindings to that.
 
 ## Write a screen
 
@@ -65,7 +67,7 @@ npm run lint                # the design system and the walls
 npm run docs -- --check     # docs/ says what the contract does (without --check, writes it)
 npm test                    # each part by itself
 npm run build               # the app; fails over 60 KB of script on a first visit
-npm run test:e2e            # the Workers and a real browser
+npm run test:e2e            # the Workers together, and a real browser
 ```
 
 The end-to-end tests with both generations need one running: `GEN1_STATE=/tmp/gen1 node tools/gen1.mjs`, then `GEN1_STATE=/tmp/gen1 npm run test:e2e`. Without it they're skipped, and say so. `tests/e2e/spine.test.ts` is the whole product in ten steps, from an invitation to a deleted account; read it first. `tests/e2e/stack.ts` starts the Workers, and `tests/e2e/people.ts` gives a person a browser with a passkey.
@@ -83,7 +85,7 @@ npm run release -- next --go  # does it
 npm run ready -- live --count # how many accounts and devices there are, to compare before and after a release; keep it somewhere private
 ```
 
-A release builds every service first, then gives the databases what’s new, then sends `routes`, `identity`, `core`, `mail`, `live`, `web` and `doors`, checks that the site answers, and goes back by itself if it doesn’t. `--back FILE` goes back later. Neither goes back past what `tools/floor.mjs` allows, once people’s things are kept in a way an older version would spoil. “Put InFlite 2 on staging or live” does the same from GitHub, after the checks.
+A release builds them all first, then gives the databases what’s new, then sends `routes`, `identity`, `core`, `mail`, `chat`, `live`, `web` and `doors`, checks that the site answers, and goes back by itself if it doesn’t. `--back FILE` goes back later. Neither goes back past what `tools/floor.mjs` allows, once people’s things are kept in a way an older version would spoil. “Put InFlite 2 on staging or live” does the same from GitHub, after the checks.
 
 - [Staging](docs/staging.md): making it, using it, starting again.
 - [Going live](docs/going-live.md): every step in order, whose it is, and how to go back from it. The iPhone app too.

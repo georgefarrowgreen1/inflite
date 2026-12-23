@@ -13,3 +13,7 @@ test('an address that moved, and was the first generation’s too, goes to one p
   let both = 0; for (const [from, to] of Object.entries(MOVED)) { const x = oldPlace('today', from, ''); if (x && 'to' in x) { both++; assert.equal(x.to, to, from); } } assert.ok(both > 5);
 });
 test('an address that’s moved goes to one the app has, in one step', () => { for (const [from, to] of Object.entries(MOVED)) { assert.notEqual(look(to).list.screen, 'not-found', to); assert.ok(!MOVED[to.split('?')[0]!], `${from} goes on to another`); } });
+test('Chat’s addresses are the app’s to answer: a chat, what’s about it, and a link someone was sent', () => {
+  const is = (path: string) => { const w = look(path); return [w.pane?.screen, w.pane?.params, w.inside, PLACES.has(path.split('/')[1]!)]; };
+  assert.deepEqual(['/people/chat/cht_1', '/people/group/cht_2/about', '/people/ask'].map(is), [['chat', { kind: 'chat', id: 'cht_1' }, undefined, true], ['chat', { kind: 'group', id: 'cht_2', about: 'yes' }, '/people/group/cht_2', true], ['ask-link', {}, undefined, true]]);
+});

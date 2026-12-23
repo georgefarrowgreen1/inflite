@@ -2,7 +2,7 @@
 import * as library from '@cloudflare/workers-oauth-provider';
 import { provider, type OAuth } from './apps.ts';
 import { itself, say, send } from './calls.ts';
-import { sweep } from './across.ts';
+import { sweep, ties } from './across.ts';
 import { check } from './checkup.ts';
 import type { Env } from './env.ts';
 import { keepOlder } from './older.ts';
@@ -19,9 +19,9 @@ export default {
     const own = env.ORIGIN ?? 'https://2.inflite.ai', o = oauthFor(own);
     // (what identity has to say at a time of its own goes out with the answer, as with any call)
     if (at.cron === '*/10 * * * *') {
-      const w = world(env, ctx, own, o), alone = (what: string, p: Promise<unknown>) => p.catch((e: unknown) => say(what, { code: (e as { code?: string }).code ?? 'broken' }));
-      // (each by itself. What was still only in the first generation is kept for the tools, which take an old answer for a bad one)
-      await Promise.all([alone('due', send(w, 'identity.due', itself('acc_inflite'))), alone('check', check(w)), alone('older', keepOlder(w))]); return;
+      const w = world(env, ctx, own, o), now = async (what: string, go: () => Promise<unknown>) => { try { await go(); } catch (e) { say(what, { code: (e as { code?: string }).code ?? 'broken' }); } };
+      // (none of them waits for another. What was still only in the first generation is kept for the tools, which take an old answer for a bad one)
+      await Promise.all([now('due', () => send(w, 'identity.due', itself('acc_inflite'))), now('check', () => check(w)), now('ties', () => ties(w)), now('older', () => keepOlder(w))]); return;
     }
     // (each by itself: one that can't doesn't stop the other)
     const [gone] = await Promise.allSettled([sweep(world(env, ctx, own, o)), env.OAUTH_KV ? o.tidy(env) : null]);

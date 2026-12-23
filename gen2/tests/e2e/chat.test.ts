@@ -131,6 +131,6 @@ describe('someone who’s chatted in the first generation for years', { skip: fo
   test('a key is made, then the old password brings what they’d said', { timeout: 60_000 }, async () => {
     await at(p, '/people'); await main().getByText('Chats need your account key').waitFor(); assert.deepEqual(await look(p, 'people-unset', out), []); await press(p, 'Make my key'); const code = p.getByRole('dialog', { name: 'Write this down' }); await Promise.race([code.waitFor(), main().getByText('Bring your old messages').waitFor()]); if (await code.isVisible()) { await code.getByLabel('I’ve kept it somewhere safe').check(); await press(p, 'Done'); }
     await main().getByText('Bring your old messages').waitFor(); await main().getByRole('button', { name: 'Bring them' }).click(); const box = p.getByRole('dialog').getByLabel('Your old password'); await box.fill('not-the-password-at-all'); await box.press('Enter'); await p.getByRole('dialog').getByText('isn’t the password', { exact: false }).waitFor(); await box.fill(g.admin.password); await box.press('Enter');
-    await ready(p); await main().getByRole('link', { name: 'Max Member' }).first().waitFor(); assert.equal(await main().getByText('Bring your old messages').count(), 0); assert.deepEqual(d.errors, []);
+    await ready(p); await main().getByRole('link', { name: 'Max Member' }).first().waitFor(); await p.getByRole('dialog').waitFor({ state: 'detached' }); assert.equal(await main().getByText('Bring your old messages').count(), 0); assert.deepEqual(d.errors, []);
   });
 });

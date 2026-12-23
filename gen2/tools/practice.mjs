@@ -39,7 +39,7 @@ export function words(site, said, o, made = said.made) {
   const noted = Object.entries(said.noted).sort((a, b) => b[1] - a[1]); if (noted.length) add('', 'Since it was last asked:', ...noted.map(([k, n]) => `  - ${k}${n > 1 ? ` (${n} times)` : ''}`));
   if (made !== said.made) add('', `What’s on staging isn’t what’s here. To send this: ${SEND} --go`);
   const moves = site.services.live.vars.MOVES ?? ''; if (said.did === 'fill' && MOVES.includes(o.area) && !moves.split(',').some((m) => m.trim().startsWith(`${o.area}:`))) add('', `Moving ${o.area} isn’t turned on for staging. Add ${o.area}:all to MOVES in services/live/wrangler.jsonc, under next, and release it there.`);
-  add('', said.did === 'fill' ? `Now move it at ${page}, and compare the counts. Then: ${at} late --env next` : said.did === 'late' ? `Now open InFlite as they would, and see it arrive. After going back at ${page}: ${at} back --env next` : said.did === 'stop' ? `Now move it at ${page}, and see it wait. Then: ${at} back --env next` : `Now move it again at ${page}: nothing should be there twice.`);
+  add('', said.did === 'fill' ? `${o.area === 'chat' ? `Now have it copied at ${page} as each of them, and compare the counts. Everyone’s chats move together, once the owner says so there.` : `Now move it at ${page}, and compare the counts.`} Then: ${at} late --env next` : said.did === 'late' ? `Now open InFlite as they would, and see it arrive. After going back at ${page}: ${at} back --env next` : said.did === 'stop' ? `Now move it at ${page}, and see it wait. Then: ${at} back --env next` : `Now move it again at ${page}: nothing should be there twice.`);
   return lines.join('\n');
 }
 

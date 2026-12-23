@@ -21,7 +21,7 @@ export async function settle(db: D1Database, c: Call, r: Reply) {
   // (nor is what an answer gives the front door alone: a letter may have a code in it, and somebody taken out of a space since could be let back in)
   const body = r.ok && r.body && typeof r.body === 'object' && !Array.isArray(r.body) ? { ...r.body, post: undefined, enter: undefined } : r.ok ? r.body : undefined;
   const text = JSON.stringify({ ...r, ...(r.ok ? { body } : {}), touched: [], tell: [], cookie: [] });
-  await db.prepare('UPDATE once SET reply = ?3 WHERE account = ?1 AND key = ?2').bind(c.actor!.account, c.key!, text.length < 200000 && !['token.make', 'hooks.make', 'connections.start', 'invite.make'].includes(c.route) ? text : JSON.stringify({ ok: false, error: { code: 'already_done', message: 'That’s already been done.' } })).run();
+  await db.prepare('UPDATE once SET reply = ?3 WHERE account = ?1 AND key = ?2').bind(c.actor!.account, c.key!, text.length < 200000 && !['token.make', 'hooks.make', 'connections.start', 'invite.make', 'chat.link'].includes(c.route) ? text : JSON.stringify({ ok: false, error: { code: 'already_done', message: 'That’s already been done.' } })).run();
 }
 export const release = (db: D1Database, c: Call) => db.prepare('DELETE FROM once WHERE account = ?1 AND key = ?2 AND reply IS NULL').bind(c.actor!.account, c.key!).run();
 export const tidyOnce = (db: D1Database) => db.prepare('DELETE FROM once WHERE at < ?1').bind(Date.now() - DAY).run();

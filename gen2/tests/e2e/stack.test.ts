@@ -1,4 +1,4 @@
-// The six Workers together, wired as their own configurations say: what one service does reaches the others.
+// The Workers together, wired as their own configurations say: what one service does reaches the others.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { join as path } from 'node:path';
 import type { Browser } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { device, join, type Device } from './people.ts'; import { migrate, stack, statements, type Stack } from './stack.ts';
 import type {} from './hands.ts';
@@ -32,6 +32,9 @@ test('mail arrives, is announced, and goes out again', { timeout: 90_000 }, asyn
 });
 test('a route is planned through its own service', { timeout: 60_000 }, async () => {
   const r = await maya.page.evaluate(() => hands.data.call('routes.plan', { body: { points: [{ lat: 51.5, lon: -0.1 }, { lat: 51.52, lon: -0.12 }] } })); assert.ok(r.distance > 2000 && r.distance < 3500, `${r.distance}`);
+});
+test('Chat’s asked through the front door, and until chats have moved here it says so', { timeout: 30_000 }, async () => {
+  const say = await maya.page.evaluate(() => hands.data.call('chat.room').then(() => '', (e: Error) => e.message)); assert.equal(say, 'Chats haven’t moved here yet.'); assert.equal(await (await s.db('chat')).prepare("SELECT v FROM facts WHERE k = 'home'").first('v'), 'gen1');
 });
 test('leaving takes everything with it, from every service', { timeout: 60_000 }, async () => {
   const account = await maya.page.evaluate(() => hands.data.me.value!.account); await maya.page.evaluate(() => hands.data.confirmThen(() => hands.data.call('me.delete', { body: { sure: 'delete my account', now: true } })));

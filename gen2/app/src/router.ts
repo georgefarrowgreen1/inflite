@@ -12,19 +12,20 @@ import { useContext, useEffect } from 'preact/hooks';
 import type { Place } from '@inflite/ui';
 import { load } from './load.ts';
 
-export type ScreenName = 'welcome' | 'day' | 'week' | 'month' | 'item' | 'people' | 'person' | 'chat' | 'library' | 'bin' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'allow' | 'about' | 'contact' | 'stayed' | 'leaving' | 'not-found';
+export type ScreenName = 'welcome' | 'day' | 'week' | 'month' | 'item' | 'people' | 'person' | 'chat' | 'chat-gen1' | 'ask-link' | 'library' | 'bin' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'allow' | 'about' | 'contact' | 'stayed' | 'leaving' | 'not-found';
 /** What every screen is given. `params` are from the address below, `query` is what follows ?, `pane` is whether it's the open item. */
 export interface ScreenProps { params: Record<string, string>; query: Record<string, string>; pane: boolean }
 export interface Shown { screen: ScreenName; params: Record<string, string>; query: Record<string, string>; title: string }
 export interface Where {
   path: string; list: Shown; pane?: Shown; /** the address of what's in the middle: `path` itself, or the list a pane was opened from */ under: string;
   place?: Place; /** a deep app: both columns */ wide: boolean; /** no places beside it: joining, and letting something in */ bare: boolean; /** the screen has all of it: no places, dock or title round it, for what's used while riding */ whole: boolean; /** can be seen without signing in */ open: boolean;
+  /** what an open item is a page about, which is where back goes from it */ inside?: string;
 }
 
 interface Way {
   at: string; screen: ScreenName; title: string; params?: Record<string, string>; place?: Place;
   /** an open item: the list it belongs beside when it's the first thing opened */ beside?: string;
-  /** always beside its own list, wherever it was opened from */ own?: boolean;
+  /** always beside its own list, wherever it was opened from */ own?: boolean; /** a page about the item whose address this is without its last part */ inside?: boolean;
   wide?: boolean; bare?: boolean; whole?: boolean; open?: boolean;
 }
 /** `:name` is one part, `*name` is the rest. The first that fits. */
@@ -32,7 +33,10 @@ export const ways: Way[] = [
   { at: '/', screen: 'day', title: 'Day', place: 'day' }, { at: '/day', screen: 'day', title: 'Day', place: 'day' }, { at: '/day/:date', screen: 'day', title: 'Day', place: 'day' }, { at: '/new', screen: 'day', title: 'Day', place: 'day', params: { new: 'yes' } }, { at: '/new/:type', screen: 'day', title: 'Day', place: 'day', params: { new: 'yes' } },
   ...(['week', 'month'] as const).flatMap((x): Way[] => ['', '/:date'].map((on) => ({ at: `/${x}${on}`, screen: x, title: x === 'week' ? 'Week' : 'Month', place: 'day', wide: true }))),
   { at: '/item/:id', screen: 'item', title: 'Item', beside: '/' },
-  { at: '/people', screen: 'people', title: 'People', place: 'people' }, { at: '/people/chat/:id', screen: 'chat', title: 'Chat', beside: '/people', params: { kind: 'chat' } }, { at: '/people/group/:id', screen: 'chat', title: 'Chat', beside: '/people', params: { kind: 'group' } }, { at: '/people/mail/:thread', screen: 'mail', title: 'Mail', beside: '/people' }, { at: '/people/:id', screen: 'person', title: 'Person', beside: '/people' },
+  { at: '/people', screen: 'people', title: 'People', place: 'people' }, { at: '/people/mail/:thread', screen: 'mail', title: 'Mail', beside: '/people' },
+  // (a chat, and what's about it. The code in a link to chat is after #, where no server's ever sent it: its screen reads it from there)
+  ...(['chat', 'group'] as const).flatMap((kind): Way[] => [{ at: `/people/${kind}/:id`, screen: 'chat', title: 'Chat', beside: '/people', params: { kind } }, { at: `/people/${kind}/:id/about`, screen: 'chat', title: 'About this chat', beside: '/people', inside: true, params: { kind, about: 'yes' } }]),
+  { at: '/people/ask', screen: 'ask-link', title: 'A link to chat', beside: '/people' }, { at: '/people/:id', screen: 'person', title: 'Person', beside: '/people' },
   { at: '/library', screen: 'library', title: 'Library', place: 'library' }, { at: '/library/folder/:folder', screen: 'library', title: 'Library', place: 'library' }, { at: '/search', screen: 'library', title: 'Search', place: 'library', params: { search: 'yes' } }, { at: '/bin', screen: 'bin', title: 'Bin', place: 'library' },
   { at: '/note/:id', screen: 'note', title: 'Note', beside: '/library' }, { at: '/list/:id', screen: 'note', title: 'List', beside: '/library' }, { at: '/file/:id', screen: 'item', title: 'File', beside: '/library' }, { at: '/trip/:id', screen: 'trip', title: 'Trip', beside: '/library' },
   { at: '/space/:id', screen: 'space', title: 'Space', place: 'library' },
@@ -80,12 +84,12 @@ export function look(url: string, under?: string): Where {
   const { way, shown } = find(url), here = { path: url, open: !!way.open, bare: !!way.bare, whole: !!way.whole }; if (!way.beside) return { ...here, list: shown, under: url, place: way.place, wide: !!way.wide };
   const was = under ? find(under).way : null, own = find(way.beside).way.screen;
   const stays = was && !was.beside && !was.bare && !was.whole && was.at && (way.own ? was.screen === own : was.screen !== 'settings'), base = stays ? under! : way.beside, list = find(base);
-  return { ...here, list: list.shown, pane: shown, under: base, place: list.way.place, wide: !!list.way.wide };
+  return { ...here, list: list.shown, pane: shown, under: base, place: list.way.place, wide: !!list.way.wide, ...(way.inside ? { inside: split(url).path.replace(/\/[^/]*$/, '') } : {}) };
 }
 
 /* ---- in the browser ---- */
-/** `n`: how far along this visit's history; `under`, `list`: the list beneath a pane, and how far along that is, when it's there to go back to. */
-interface Trail { n: number; under?: string; list?: number }
+/** `n`: how far along this visit's history; `under`, `list`: the list beneath a pane, and how far along that is, when it's there to go back to; `over`: what this is a page about is one step back. */
+interface Trail { n: number; under?: string; list?: number; over?: boolean }
 export const at = signal<Where>(look('/'));
 const trail = (): Trail => { const s = history.state as Partial<Trail> | null; return s && typeof s.n === 'number' ? s as Trail : { n: 0 }; };
 const here = () => one(location.pathname) + location.search;
@@ -166,13 +170,14 @@ function open(to: string, o: { replace?: boolean }): void {
   const url = plain(u.pathname) + u.search, now = trail(), was = at.peek(), next = look(url, was.under); mark();
   // (the same place again is a way back to the top of it. Days are drawn again there, which would stop a slow scroll short)
   if (url === here() && u.hash === location.hash && !o.replace) { again.value++; const calm = ['day', 'space'].includes(next.list.screen) || matchMedia('(prefers-reduced-motion: reduce)').matches; for (const x of [window, next.pane ? boxes().pane : boxes().list]) x?.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' }); return; }
-  const beneath = !next.pane || next.under !== was.under ? undefined : was.pane ? now.list : now.n, state: Trail = { n: o.replace ? now.n : now.n + 1, under: next.pane ? next.under : undefined, list: beneath };
+  const beneath = !next.pane || next.under !== was.under ? undefined : was.pane ? now.list : now.n, over = !!next.inside && (o.replace ? !!now.over && was.inside === next.inside : was.path.split('?')[0] === next.inside), state: Trail = { n: o.replace ? now.n : now.n + 1, under: next.pane ? next.under : undefined, list: beneath, ...(over ? { over } : {}) };
   if (o.replace) history.replaceState(state, '', url + u.hash); else { for (const k of scrolls.keys()) if (k > now.n) scrolls.delete(k); history.pushState(state, '', url + u.hash); }
   show(next);
 }
 export const back = (): void => { if (trail().n > 0) history.back(); else go('/', { replace: true }); };
-/** Closes the open item: back to its list, the way it was, or to the list it belongs beside when this was the first thing opened. */
-export function closePane(): void { const s = trail(), w = at.peek(); if (!w.pane) return; if (s.list !== undefined && s.list < s.n) history.go(s.list - s.n); else go(w.under, { replace: true }); }
+/** Closes the open item: back to its list, the way it was, or to the list it belongs beside when this was the first thing opened. From a page about
+ *  an item it's back to the item. */
+export function closePane(): void { const s = trail(), w = at.peek(); if (!w.pane) return; if (w.inside) { if (s.over) history.back(); else go(w.inside, { replace: true }); return; } if (s.list !== undefined && s.list < s.n) history.go(s.list - s.n); else go(w.under, { replace: true }); }
 
 /** Which <a> is a way to somewhere in the app: a plain click on this site's own link. */
 export function linkOf(e: MouseEvent): string | null {

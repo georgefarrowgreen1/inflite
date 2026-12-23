@@ -1,6 +1,7 @@
 // The checks catch what they're for, and let through what's allowed.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { lint } from '../lint-design.mjs'; import { lintBindings, lintImports, lintLoads, lintRoutes } from '../lint-walls.mjs'; import { sheets } from '../styles.mjs';
+import { lint } from '../lint-design.mjs'; import { lintBindings, lintImports, lintLoads, lintRoutes } from '../lint-walls.mjs'; import { sheets } from '../styles.mjs'; import { files, uncommented } from '../source.mjs';
+import { routes } from '@inflite/contract'; import { z } from 'zod';
 
 const screen = (text: string) => lint({ 'app/src/screens/day.tsx': text });
 test('a look outside packages/ui is found, and named by its line', () => {
@@ -32,12 +33,14 @@ test('a part can’t reach into another', () => {
     ['services/live/src/a.ts', "import x from '../../../../email/src/read.js';"], ['services/web/src/a.ts', 'const a = 1; import b from "@inflite/ui";'], ['packages/ui/src/a.tsx', "import { call } from '@inflite/client';"], ['packages/contract/src/a.ts', "export * from '@inflite/server';"], ['packages/client/src/a.ts', "import './x';"], ['services/web/src/a.ts', "import { x } from '@inflite/core';"],
     ['services/doors/src/a.ts', "import { newId } from '@inflite/server';"], ['services/doors/src/pages.ts', "import { env } from 'cloudflare:workers';"],
     ['services/core/src/a.ts', "import { map } from '@inflite/radar/map.ts';"], ['services/core/src/a.ts', "import { x } from '@inflite/radar';"], ['services/live/src/a.ts', "import { point } from '@inflite/radar/point.ts';"], ['packages/radar/src/map.ts', "import { x } from '@inflite/server';"], ['packages/radar/src/map.ts', "import x from '../../ui/src/index.ts';"],
+    ['services/chat/src/said.ts', "import { openShown } from '@inflite/crypto/chat.ts';"], ['services/chat/src/move/old.ts', "import { openSaid } from '@inflite/crypto';"], ['services/chat/src/a.ts', "import x from '../../core/src/ties.ts';"], ['services/live/src/moves/chat.ts', "import x from '../../../chat/src/feed.ts';"], ['services/status/src/look.ts', "import { x } from '@inflite/connectors';"],
   ] as const) assert.equal(at(name, text).length, 1, `${name}: ${text} → ${at(name, text)}`);
   for (const [name, text] of [
     ['app/src/a.ts', "import type { Item } from '@inflite/contract';\nimport { type Me } from '@inflite/contract';\nlet a: import('@inflite/contract').Item;"], ['app/src/a.ts', "// import x from 'zod'\nconst a = await import('./session.ts');"], ['services/core/src/index.ts', "import { env } from 'cloudflare:workers';"],
     ['services/mail/src/a.ts', "import x from '../../../../email/src/read.js';"], ['packages/server/src/testing.ts', "import { readFileSync } from 'node:fs';"], ['services/identity/src/keys/a.ts', "import x from '../store.ts';"],
     ['app/src/a.ts', "const { oldPlace } = await import('@inflite/contract/old.ts');"], ['services/doors/src/standin.ts', "import { oldPlace } from '@inflite/contract/old.ts';"],
     ['services/core/src/weather/a.ts', "import { point } from '@inflite/radar/point.ts';"], ['packages/radar/src/map.ts', "import { point } from './point.ts';"],
+    ['services/chat/src/reports.ts', "import { openShown } from '@inflite/crypto/chat.ts';"], ['services/status/src/page.tsx', "import { Mark } from '@inflite/ui';\nimport { render } from 'preact-render-to-string';\nimport { h } from 'preact';"], ['services/status/client/page.ts', "import { statusRoutes } from '@inflite/contract';"],
   ] as const) assert.deepEqual(at(name, text), [], `${name}: ${text}`);
 });
 
@@ -52,12 +55,12 @@ test('the app’s parts are loaded one way, so that one that doesn’t come has 
 type Config = { [k: string]: unknown };
 const quiet = { observability: { enabled: true, logs: { invocation_logs: false } } }, flat = { workers_dev: false, preview_urls: false }, web = (more: Config = {}, next: Config = {}) => ({ name: 'inflite2-web', ...flat, ...quiet, routes: [{ pattern: '2.inflite.ai' }], services: [{ binding: 'CORE', service: 'inflite2-core' }, { binding: 'GEN1', service: 'inflite-apps' }], vars: { ORIGIN: 'https://2.inflite.ai' }, ...more, env: { next: { name: 'inflite2-next-web', ...flat, routes: [{ pattern: '2-next.inflite.ai' }], services: [{ binding: 'CORE', service: 'inflite2-next-core' }], vars: { ORIGIN: 'https://2-next.inflite.ai' }, ...next } } });
 const plain = (n: string, more: Config = {}, next: Config = {}) => ({ name: `inflite2-${n}`, ...flat, ...quiet, ...more, env: { next: { name: `inflite2-next-${n}`, ...flat, ...next } } });
-const bindings = (over: Record<string, Config> = {}) => lintBindings(Object.fromEntries(Object.entries({ web: web(), identity: plain('identity'), core: plain('core'), mail: plain('mail'), live: plain('live'), routes: plain('routes'), doors: plain('doors'), ...over }).map(([n, c]) => [n, { text: `// ${n}\n${JSON.stringify(c)}`, src: 'env.CORE env.GEN1 env.GEN1MAIL env.ORIGIN env.DB env.WEB env.MAIL_KEY' }])));
+const bindings = (over: Record<string, Config> = {}) => lintBindings(Object.fromEntries(Object.entries({ web: web(), identity: plain('identity'), core: plain('core'), mail: plain('mail'), live: plain('live'), routes: plain('routes'), chat: plain('chat'), status: plain('status'), doors: plain('doors'), ...over }).map(([n, c]) => [n, { text: `// ${n}\n${JSON.stringify(c)}`, src: 'env.CORE env.GEN1 env.GEN1MAIL env.ORIGIN env.DB env.WEB env.MAIL_KEY' }])));
 test('bindings: only web has an address, calls go one way, and staging has nothing live', () => {
   assert.deepEqual(bindings(), []);
   const db = (n: string) => ({ d1_databases: [{ binding: 'DB', database_name: n }] });
   for (const [over, what] of [
-    [{ core: plain('core', { routes: [{ pattern: 'core.inflite.ai' }] }) }, 'only web may'], [{ core: plain('core', { workers_dev: true }) }, 'address of Cloudflare'], [{ core: plain('core', { services: [{ binding: 'WEB', service: 'inflite2-web' }] }, { services: [{ binding: 'WEB', service: 'inflite2-next-web' }] }) }, 'core may not call inflite2-web'],
+    [{ core: plain('core', { routes: [{ pattern: 'core.inflite.ai' }] }) }, 'only web and the status page may'], [{ core: plain('core', { workers_dev: true }) }, 'address of Cloudflare'], [{ core: plain('core', { services: [{ binding: 'WEB', service: 'inflite2-web' }] }, { services: [{ binding: 'WEB', service: 'inflite2-next-web' }] }) }, 'core may not call inflite2-web'],
     [{ core: plain('core', { services: [{ binding: 'GEN1', service: 'inflite-email' }] }) }, 'may not call inflite-email'], [{ web: web({}, { services: [{ binding: 'CORE', service: 'inflite2-core' }] }) }, 'it\'s live'], [{ web: web({}, { services: [{ binding: 'CORE', service: 'inflite2-next-core' }, { binding: 'GEN1', service: 'inflite-apps' }] }) }, 'it\'s live'],
     [{ core: plain('core', db('one'), db('one')) }, 'staging uses one'], [{ core: plain('core', db('one')) }, 'staging has no DB'], [{ web: web({}, { vars: { ORIGIN: 'https://2.inflite.ai' } }) }, 'ORIGIN is the live one'], [{ core: { ...plain('core'), env: {} } }, 'no staging'],
     [{ core: plain('core', { vars: { MAIL_KEY: 'x' } }, { vars: { MAIL_KEY: 'y' } }) }, 'is a secret'], [{ core: plain('core', { r2_buckets: [{ binding: 'SPARE', bucket_name: 'a' }] }, { r2_buckets: [{ binding: 'SPARE', bucket_name: 'b' }] }) }, 'nothing uses'],
@@ -75,7 +78,34 @@ test('staging may have the stand-in for the first generation, by its name, and t
   assert.ok(bindings({ core: plain('core', to('GEN1', own)) }).some((x) => x.includes(`core may not call ${own}`))); assert.ok(bindings({ routes: plain('routes', {}, to('GEN1', own)) }).some((x) => x.includes(`routes may not call ${own}`)), 'nor one that has nothing to ask it');
   assert.ok(bindings({ core: plain('core', {}, to('CORE', own)) }).some((x) => x.includes('GEN1')), 'and only as what it stands in for');
 });
-test('a service nobody’s written down is said to be', () => assert.ok(bindings({ chat: plain('chat') }).some((x) => /services\/chat\/wrangler\.jsonc: isn’t in the list of services/.test(x))));
+test('a service nobody’s written down is said to be', () => assert.ok(bindings({ tides: plain('tides') }).some((x) => /services\/tides\/wrangler\.jsonc: isn’t in the list of services/.test(x))));
+test('chat asks nothing of ours, live and web may ask it, and nothing of it is anyone else’s', () => {
+  const to = (binding: string, n: string) => [{ services: [{ binding, service: `inflite2-${n}` }] }, { services: [{ binding, service: `inflite2-next-${n}` }] }] as const, no = (n: string, b: string, t: string) => bindings({ [n]: plain(n, ...to(b, t)) }).filter((x) => x.includes(`${n} may not call`)).length;
+  for (const t of ['core', 'mail', 'identity', 'live', 'web', 'status']) assert.ok(no('chat', 'CORE', t), t); for (const n of ['core', 'mail', 'identity', 'routes', 'status']) assert.ok(no(n, 'CORE', 'chat'), n); assert.equal(no('live', 'CORE', 'chat'), 0);
+});
+test('the status page has an address, is asked only by the front door, and only by the way in that’s for it', () => {
+  const at = { routes: [{ pattern: 'status2.inflite.ai', custom_domain: true }] }, there = { routes: [{ pattern: 'status.2-next.inflite.ai', custom_domain: true }] }, both = (o: object): Record<string, Config> => { const s = (own: string) => [{ binding: 'CORE', service: `${own}core` }, { binding: 'WEB', service: `${own}status`, ...o }]; return { web: web({ services: s('inflite2-') }, { services: s('inflite2-next-') }) }; };
+  assert.deepEqual(bindings({ status: plain('status', at, there) }), []); assert.deepEqual(bindings(both({ entrypoint: 'Inside' })), []); assert.ok(bindings(both({})).some((x) => /its `Inside`/.test(x)), 'its other way in is everyone’s');
+  const asks = plain('status', { services: [{ binding: 'CORE', service: 'inflite2-core' }] }, { services: [{ binding: 'CORE', service: 'inflite2-next-core' }] }); assert.ok(bindings({ status: asks }).some((x) => x.includes('status may not call')));
+  for (const [k, v] of [['WATCHES', 'https://2.inflite.ai'], ['OWN', 'https://status2.inflite.ai'], ['FROM', 'status@me.inflite.ai']] as const) assert.ok(bindings({ status: plain('status', { vars: { [k]: v } }, { vars: { [k]: v } }) }).some((x) => x.includes(`staging's ${k} is the live one`)), k);
+});
+test('sealing the older Chat’s way is only for putting back what was said', () => {
+  const used = "import { sealGen1Said } from '@inflite/crypto/chat-gen1.ts';"; assert.equal(at('app/src/chat/send.ts', used).length, 1); assert.deepEqual(at('app/src/chat/back.ts', used), []); assert.deepEqual(at('packages/crypto/src/chat-gen1.ts', 'export async function sealGen1Said() {}'), []);
+  assert.deepEqual(at('app/src/chat/open.ts', "import { openGen1Said } from '@inflite/crypto/chat-gen1.ts';"), []);
+  // (by the names they have in the first generation, and by whatever would bring them in without saying so)
+  const its = "'@inflite/crypto/chat-gen1.ts'"; for (const x of [`import { seal } from ${its};`, `import { open, sealGroup as lock } from ${its};`, `import { sealPhoto } from ${its};`, `import * as old from ${its};`, `export { seal } from ${its};`, `export * from ${its};`, `const { seal } = await import(${its});`]) { assert.equal(at('app/src/chat/send.ts', x).length, 1, x); assert.deepEqual(at('app/src/chat/back.ts', x), [], x); }
+  for (const x of [`import { open, openGroup, openPhoto, safety } from ${its};`, `import type * as old from ${its};`]) assert.deepEqual(at('app/src/chat/open.ts', x), [], x); assert.equal(at('services/chat/src/reports.ts', `import { sealGroup } from ${its};`).length, 1);
+  // (nor does the package pass them on under its own name)
+  for (const x of ["export { open, seal } from './chat-gen1.ts';", "export * from './chat-gen1.ts';", "import { sealGroup } from './chat-gen1.ts';"]) assert.equal(at('packages/crypto/src/index.ts', x).length, 1, x); assert.deepEqual(at('packages/crypto/src/index.ts', "export { open as openGen1, openGroup } from './chat-gen1.ts';"), []); assert.deepEqual(at('packages/crypto/test/chat-gen1.test.ts', "import { seal } from '../src/chat-gen1.ts';"), []);
+});
+
+/** Every route of Chat's named in a folder's code. */
+const asked = (folder: string) => [...new Set(Object.values(files([folder], /\.tsx?$/)).flatMap((t) => [...uncommented(t).matchAll(/['"`](chat\.[a-z.]+)['"`]/g)].map((m) => m[1]!)))].filter((n) => Object.hasOwn(routes, n)).sort();
+test('live asks Chat how a move’s going and nothing else, so nothing said, even locked, ever reaches it', () => {
+  const may = ['chat.bring', 'chat.home', 'chat.moving'], did = asked('services/live/src'); assert.ok(did.length, 'it’s looking in the right place'); assert.deepEqual(did.filter((n) => !may.includes(n)), []);
+  for (const n of may) assert.doesNotMatch(JSON.stringify(z.toJSONSchema(routes[n as 'chat.bring'].output, { unrepresentable: 'any' })), /"(body|wrap|wraps|box|said)"/, n);
+});
+test('nothing but the front door and live names a route of Chat’s, on the services’ side', () => { for (const s of ['core', 'identity', 'mail', 'routes', 'status']) assert.deepEqual(asked(`services/${s}/src`), [], s); });
 test('a list of addresses is read one by one: staging may have none of the live ones among its own', () => {
   const vars = (k: string, a: string, b: string) => ({ core: plain('core', { vars: { [k]: a } }, { vars: { [k]: b } }) }), says = (k: string, a: string, b: string) => bindings(vars(k, a, b)).filter((x) => x.includes('is the live one'));
   for (const k of ['ORIGINS', 'ALSO', 'HOSTS']) { assert.equal(says(k, 'https://a.example,https://b.example', 'https://c.example, https://b.example').length, 1, k); assert.deepEqual(says(k, 'https://a.example', 'https://c.example'), [], k); }

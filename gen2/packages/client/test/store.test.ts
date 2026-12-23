@@ -56,6 +56,9 @@ test('core tidying up a note isn’t taken for someone else’s edit', async () 
   const m = t.items.make(note('<p>  One</p>')); let free = () => {}; server.hold = new Promise((r) => { free = r; }); await rest(); const c = t.items.change(m.id, { data: { body: '<p>  One two</p>' } }); await rest(); server.hold = null; free();
   await c.saved; assert.equal(t.problems.value.length, 0); assert.equal((server.items.get(m.id) as unknown as ItemOf<'document'>).data.body, '<p>One two</p>');
 });
+test('someone typing in a chat reaches whoever listens, and nothing’s asked for because of it', async () => {
+  const { server, t } = await signed(), l = t.route('items.list'), heard: unknown[] = [], stop = t.onLive((n) => { heard.push(n); }); l.use(); await until(() => l.data.value); await rest(); let asked = 0; server.refuse = () => { asked++; return undefined; }; const n = { t: 'typing', chat: 'cht_1', who: 'acc_tom', on: true } as const; t.heard(n); await rest(200); assert.deepEqual([heard, asked], [[n], 0]); stop(); t.heard(n); assert.equal(heard.length, 1);
+});
 test('typing makes one change, not one for every letter', async () => {
   const { server, t } = await signed(), i = (await t.items.make(note('')).saved).id; server.net = 'down'; for (const x of ['H', 'He', 'Hel', 'Hell', 'Hello']) t.items.change(i, { data: { body: x } }); await rest(); assert.equal(t.waiting.value, 1); server.log.length = 0; server.net = 'up'; await t.flush(); assert.equal(server.log.length, 1);
 });

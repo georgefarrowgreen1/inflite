@@ -13,8 +13,8 @@ export const say = (what: string, more: Record<string, unknown>) => console.erro
 const wrong = (e: z.ZodError) => { const p = e.issues[0]?.path ?? []; return new Refused('bad_request', undefined, p.length ? { field: p.map(String).join('.').slice(0, 100) } : {}); };
 const part = (s: z.ZodType | undefined, v: unknown, none: unknown) => { if (!s) return none; const r = s.safeParse(v); if (!r.success) throw wrong(r.error); return r.data; };
 export const checkIn = (n: RouteName, i: Input): Input => { const r = specOf(n) as Partial<RouteSpec>; return { params: part(r.params, i.params, {}), query: part(r.query, i.query, {}), body: r.raw === 'in' ? undefined : part(r.body, i.body, undefined) }; };
-/** What a service gives the front door alone, beside its answer: a letter to send (`perform`), a space to let someone into, and an account whose sign-ins have all ended (./across.ts). Never passed on, nor described (./openapi.ts). */
-export const OURS = ['post', 'enter', 'signedOut'] as const;
+/** What a service gives the front door alone, beside its answer: a letter to send (`perform`), a space to let someone into, whom to make them friends with, and an account whose sign-ins have all ended (./across.ts). Never passed on, nor described (./openapi.ts). */
+export const OURS = ['post', 'enter', 'pal', 'signedOut'] as const;
 /** Fills in what the contract says is there by default, and drops what it doesn't mention and what's the front door's own. */
 export function checkOut(w: World, n: RouteName, body: unknown): unknown {
   if (body && typeof body === 'object' && !Array.isArray(body)) { body = { ...body }; for (const k of OURS) delete (body as Record<string, unknown>)[k]; }
@@ -25,7 +25,7 @@ export function checkOut(w: World, n: RouteName, body: unknown): unknown {
 }
 
 /* ---- asking a service ---- */
-const NAMES = { identity: 'IDENTITY', core: 'CORE', mail: 'MAIL', live: 'LIVE', routes: 'ROUTES' } as const;
+const NAMES = { identity: 'IDENTITY', core: 'CORE', mail: 'MAIL', live: 'LIVE', routes: 'ROUTES', chat: 'CHAT', status: 'STATUS' } as const;
 export function serviceOf(env: Env, s: Service): ServiceBinding { const b = s === 'web' ? undefined : env[NAMES[s]]; if (!b) throw new Refused('busy', 'This part of InFlite isn’t ready here yet.'); return b; }
 const timeOf = (s: Service) => s === 'routes' ? 88e3 : 30e3;
 export async function within<T>(p: Promise<T>, ms: number): Promise<T> {
@@ -53,10 +53,13 @@ export const asSystem = (a: Actor) => background(a, 'system');
 export const ours = (lines: string[]) => lines.filter((l) => /^__Host-[\w-]+=/.test(l) && !/;\s*domain=/i.test(l));
 
 type Tell = NonNullable<Extract<Reply, { ok: true }>['tell']>;
+/** The most of each that live takes at once. One change can be more people's than that: everyone who chats with somebody hears of their new name. */
+const TOUCHED = 50, TELL = 200;
 /** Tells the streams, webhooks and devices, after the answer has gone. */
 export function after(w: World, touched: Touched[] = [], tell: Tell = []) {
-  if (!touched.length && !tell.length) return;
-  const body = { touched: touched.slice(0, 50), tell: tell.slice(0, 200).map((t) => ({ ...t, title: t.title.slice(0, 200), body: t.body?.slice(0, 500) })) };
+  for (let i = 0; i * TOUCHED < touched.length || i * TELL < tell.length; i++) pass(w, { touched: touched.slice(i * TOUCHED, (i + 1) * TOUCHED), tell: tell.slice(i * TELL, (i + 1) * TELL).map((t) => ({ ...t, title: t.title.slice(0, 200), body: t.body?.slice(0, 500) })) });
+}
+function pass(w: World, body: { touched: Touched[]; tell: Tell }) {
   w.wait((async () => { for (let i = 0; ; i++) try { const r = await serviceOf(w.env, 'live').call(callOf(w, 'live.tell', itself('acc_inflite'), { body: body as BodyOf<'live.tell'> })); if (r.ok) return; throw new Refused(r.error.code); } catch (e) { if (i === 2) { trouble(w, 'live', 'untold', 'Open screens, devices and webhooks weren’t told that something had changed.'); return say('live wasn’t told', { request: w.request, ...faultOf(e) }); } await new Promise((r) => setTimeout(r, 200 * 4 ** i)); } })());
 }
 /** What a raw answer asks to be told, taken off it. */
@@ -67,7 +70,7 @@ export function takeAfter(w: World, h: Headers) {
 
 /* ---- what goes wrong with InFlite itself ---- */
 /** What each part is for, to whoever runs InFlite. */
-export const WHO: Record<Service, string> = { web: 'The front door', identity: 'The part that signs people in', core: 'The part that keeps people’s things', mail: 'Mail', live: 'The part that notifies people', routes: 'The route planner' };
+export const WHO: Record<Service, string> = { web: 'The front door', identity: 'The part that signs people in', core: 'The part that keeps people’s things', mail: 'Mail', live: 'The part that notifies people', routes: 'The route planner', chat: 'Chat', status: 'The status page' };
 const noted = new Map<string, number>();
 export const forgetTroubles = () => noted.clear();
 /** For whoever runs InFlite, in a sentence, and never anything of anybody's. It's said once a minute for each kind, nothing waits for it, and
