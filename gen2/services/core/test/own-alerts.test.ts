@@ -3,6 +3,8 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import type { Actor, Item, ItemData, ItemOf, NewItem } from '@inflite/contract'; import { background } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import { handlers } from '../src/handlers.ts'; import { ownAlerts } from '../src/own-alerts.ts'; import { findAll } from '../src/store.ts'; import { ada, add, envWith, maya, shared, tom } from './scene.ts';
 
+// (Money asks what it's worth: nobody's there to say)
+globalThis.fetch = (async () => new Response('no', { status: 503 })) as typeof fetch;
 type Alerts = NonNullable<ItemData['money']['alerts']>; type Cash = ItemOf<'money'>;
 const A = ada.account, T = tom.account, M = maya.account, five: Alerts[number] = { id: T, pct: 5 }, nine: Alerts[number] = { id: A, above: 9 };
 const holding = (alerts?: Alerts, more: object = {}): NewItem => ({ type: 'money', title: 'Rolls-Royce', data: { kind: 'holding', amount: 0, currency: 'GBP', symbol: 'RR.L', units: 120, ...(alerts ? { alerts } : {}) }, ...more } as NewItem);
