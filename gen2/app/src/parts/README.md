@@ -24,7 +24,7 @@ What several screens need, so that they say it and do it the same way. `.ts` fil
 | `members.tsx`, `invite.tsx` | `<Members of all onLeft />`: a space's people and their rights, its name, and leaving or closing it. `<Invite space? spaces onClose />`: the one way to ask someone in, new or already here. |
 | `me.tsx`, `whose.ts` | `<Me />`: you, at the end of every place's title. `useWhose()` finds the person an email address belongs to, so that they have one name and colour everywhere. |
 | `locked.tsx` | `useUnlock(onOpen?)`: opens what's sealed here with a passkey, or the recovery key when that can't, and makes a key for someone who's never had one. `<OldMessages />` brings what was said in the first generation's Chat. |
-| `help-asked.tsx` | `<HelpAsked />`: people who chose this person and are locked out, with both steps of letting them in. `<LettingIn of={held} />`: someone being let in as this person, and stopping it. |
+| `help-asked.tsx` | `<HelpAsked />`: people who chose this person and are locked out, with both steps of letting them in. `<LettingIn of={held} />`: someone being let in as this person, or starting their account again, said by how (`heldSaid`), and stopping it. |
 | `renew.ts` | Replacing the account key, without a browser: what's sent, and `renewNotes`, which seals every note again and can stop anywhere. `openWithKey` opens a note with whichever key it takes. |
 | `link-to.tsx` | `useLinkSheet(writer)`: where a link in a note or a letter goes. |
 | `note.ts` | What a note holds, without a browser: `tidy(html)` (only what core keeps), `plainOf`, `fromText`, `joined(was, mine, theirs)`, `patchFor`, undo's `steps`, and a list's ticks: adding, moving, clearing. |

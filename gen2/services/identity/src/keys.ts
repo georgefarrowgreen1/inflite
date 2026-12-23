@@ -5,7 +5,7 @@ import { begin, checkBox, checkKeys, checkSealed, checkWrap, fits, LATE, saveSea
 import type { C } from './env.ts';
 import { handleOf, oldKeys, ownWay } from './gen1.ts';
 import { chatPub } from './older.ts';
-import { accountOf, lockedOf, must, noted, OPENS, plain, sure, taken, warn, type Account } from './store.ts';
+import { accountOf, CAME_BACK, lockedOf, must, noted, OPENS, plain, sure, taken, warn, type Account } from './store.ts';
 import { checkMade, toMake } from './webauthn.ts';
 
 const ok = { ok: true as const }, fresh = (c: { actor: { fresh: boolean } }) => { if (!c.actor.fresh) throw new Refused('confirm'); };
@@ -18,7 +18,7 @@ const WAYS = `SELECT 1 FROM wraps w WHERE account = ?1 AND ${OPENS}`;
 const LET_IN = `SELECT 1 FROM sessions s WHERE s.id = ?2 AND s.account = ?1 AND s.proved = 0 AND EXISTS (SELECT 1 FROM wraps w WHERE w.account = ?1 AND w.kind = 'passkey') AND NOT EXISTS (${WAYS} AND w.kind = 'passkey')`;
 /** The first-generation account behind ?1 has gone, and they've no way in of their own: at most a passkey from the old address, which many
  *  browsers won't use here. Sign-in ?2 is from before it went, so it may add their first passkey here without confirming, and only that one. */
-const FIRST = `SELECT 1 FROM sessions s JOIN accounts a ON a.id = s.account WHERE s.id = ?2 AND a.id = ?1 AND s.created < a.gen1_gone AND NOT ${ownWay('?1', '?3')}`;
+const FIRST = `SELECT 1 FROM sessions s JOIN accounts a ON a.id = s.account WHERE s.id = ?2 AND a.id = ?1 AND s.created < a.gen1_gone AND NOT ${ownWay('?1', '?3')} UNION ALL ${CAME_BACK}`;
 /** Whether this sign-in may do that, for `signin.start` to say so in place of asking for a passkey they don't have. */
 export const firstIsNext = async (c: Pick<C<'passkey.start'>, 'env'> & { actor: Pick<C<'passkey.start'>['actor'], 'account' | 'access' | 'via'> }) => c.actor.via === 'session' && !!await c.env.DB.prepare(FIRST).bind(c.actor.account, c.actor.access, c.env.RP_ID).first();
 

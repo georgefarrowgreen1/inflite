@@ -1,7 +1,9 @@
 // Getting back in with nothing: a code to an address that was proved, or a link from whoever runs InFlite, which nobody is let in
 // by before the person whose account it is has been told and had time to stop it.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { hashText, newId, secret } from '@inflite/server';
-import { CAME_BACK, endBacks, HELD_BACKS, makeBack, whenFor } from '../src/back.ts';
+import { endBacks, HELD_BACKS, makeBack, whenFor } from '../src/back.ts';
+import { CAME_BACK } from '../src/store.ts';
+import { Authenticator } from './support/authenticator.ts';
 import { cookieOf, did, join, refused, trust, who, world, type World } from './support/people.ts';
 import { ago, DAY, help, letterOf, logged, lost, nowOn, owner, parts, says, told, use } from './support/owner.ts';
 
@@ -120,4 +122,17 @@ test('one asked for with a new key ends the sign-in that asked, unless that’s 
   const make = async (session: string) => { const m = await makeBack(w.db, { account: p.id, by: 'key', code: secret(), now, ready: now + DAY, expires: now + 2 * DAY, session }); await m.row.run(); return m.id; }; await run('INSERT INTO sessions (id, hash, account, created, seen, device) VALUES (?, ?, ?, ?, ?, ?)', other, await hashText('x'), p.id, now, now, 'Another phone');
   const mine = await make(a.access), theirs = await make(other); await w.t.ok(a, 'recover.refuse', { params: { id: mine } }); assert.ok(await w.row('SELECT 1 FROM sessions WHERE id = ?', a.access)); await w.t.ok(a, 'recover.refuse', { params: { id: theirs } }); assert.equal(await w.row('SELECT 1 FROM sessions WHERE id = ?', other), null);
   await make(a.access); await w.db.batch(endBacks(w.db, p.id, Date.now())); assert.deepEqual((await w.db.prepare(HELD_BACKS).bind(p.id, Date.now()).all()).results, []);
+});
+test('once in by a code or a link they make a passkey, and confirm with that from then on', async () => {
+  const w = world(), ada = await owner(w), maya = await lost(w, { email: 'maya@home.example', proved: true }), tom = await lost(w), link = async () => { const [id, c] = parts((await help(w, ada.sys, tom.id)).url!); await nowOn(w, id); return use(w, id, c); }, r = await code(w, 'maya@home.example');
+  for (const got of [await use(w, await idOf(r), letterOf(r)!.values.code!), await link()]) {
+    const a = await who(w, { cookie: cookieOf(got) }); assert.equal(a.fresh, false); const on = new Authenticator(), s = await w.t.ok(a, 'passkey.start'), second = await w.t.ok(a, 'passkey.start');
+    assert.equal(await refused(w.t.call(a, 'signin.start', { body: { purpose: 'confirm' } })), 'cannot');
+    await w.t.ok(a, 'passkey.finish', { body: { ceremony: s.ceremony, credential: await on.make(s.options) } });
+    assert.equal(await refused(w.t.call(a, 'passkey.finish', { body: { ceremony: second.ceremony, credential: await new Authenticator().make(second.options) } })), 'changed_elsewhere'); assert.equal(await refused(w.t.call(a, 'passkey.start')), 'confirm');
+  }
+});
+test('somebody with nothing to confirm with can still stop a link from their own list', async () => {
+  const w = world(), ada = await owner(w), tom = await lost(w), [id, c] = parts((await help(w, ada.sys, tom.id)).url!), a = await who(w, await join(w, 'Bea'));
+  await w.t.ok({ ...a, account: tom.id, fresh: false }, 'recover.refuse', { params: { id } }); await nowOn(w, id); assert.equal(await refused(use(w, id, c)), 'not_found');
 });

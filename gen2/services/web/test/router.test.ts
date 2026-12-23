@@ -52,7 +52,7 @@ test('someone who’s leaving can keep it, take a copy or go, and nothing else',
 });
 test('every other route reaches its own service once, with checked input, and its answer comes back', async () => {
   // (the front door's own aren't any one service's. By name, so that a new one is either in a service or thought about here)
-  const here = new Set<RouteName>([...SOCKETS, 'signin.gen1', 'signin.gen1.look', 'me.export', 'me.delete', 'access.notme', 'app.ask', 'app.allow', 'owner.look', 'people.help', 'first.look', 'first.join', 'contact.send', 'health']);
+  const here = new Set<RouteName>([...SOCKETS, 'signin.gen1', 'signin.gen1.look', 'me.export', 'me.delete', 'access.notme', 'app.ask', 'app.allow', 'owner.look', 'people.help', 'people.move', 'first.look', 'first.join', 'contact.send', 'health']);
   // (what has to have one thing or another, which its schema can't say)
   const one: Partial<Record<RouteName, unknown>> = { 'chat.ask': { account: 'acc_ada' } };
   for (const n of open.filter((x) => !here.has(x))) {
@@ -148,9 +148,9 @@ test('whoever’s cookie it is, looking signs nobody in and sets nothing, and no
 });
 test('whatever changes something is waited for, signing in with Gen 1’s cookie too, so that a connection that drops leaves nothing half done', async () => {
   // (what the front door does itself is held where it asks somebody else to do it)
-  const asks: Partial<Record<RouteName, RouteName>> = { 'people.help': 'identity.help', 'first.join': 'identity.join', 'contact.send': 'letter.take' }, one: Partial<Record<RouteName, unknown>> = { 'chat.ask': { account: 'acc_ada' }, 'first.join': { to: 'on' } };
+  const asks: Partial<Record<RouteName, RouteName>> = { 'people.help': 'identity.help', 'people.move': 'moves.run', 'first.join': 'identity.join', 'contact.send': 'letter.take' }, one: Partial<Record<RouteName, unknown>> = { 'chat.ask': { account: 'acc_ada' }, 'first.join': { to: 'on' } };
   for (const n of open.filter((x) => write(x) && !specOf(x).raw && !['app.allow', 'me.delete'].includes(x))) {
-    const s = stage({ actor: specOf(n).access === 'owner' ? { role: 'owner' } : {} }); let begun = () => {}, done = () => {}, over = false; const at = new Promise<void>((y) => { begun = y; }); const by = asks[n] ?? n; s.answers[by] = () => new Promise((y) => { done = () => y(answerOf(by)); begun(); });
+    const s = stage({ actor: specOf(n).access === 'owner' ? { role: 'owner' } : {} }); let begun = () => {}, done = () => {}, over = false; const at = new Promise<void>((y) => { begun = y; }); const by = asks[n] ?? n; if (n === 'people.move') s.answers['identity.older'] = () => ({ accounts: [decodeURIComponent(new URL(requestFor(n).url).pathname.split('/')[4]!)], rest: [] }); s.answers[by] = () => new Promise((y) => { done = () => y(n === 'people.move' ? { moves: [{ id: 'diary', state: 'moving', canGoBack: false, note: null, counts: [] }] } : answerOf(by)); begun(); });
     const sent = s.go(requestFor(n, { headers: { cookie: `__Host-inflite=good; __Secure-account=${'g'.repeat(43)}` }, body: one[n] })); await Promise.race([at, sent.then(async (r) => assert.fail(`${n}: ${r.status} ${await r.text()}`))]);
     const waited = s.settle().then(() => { over = true; }); await new Promise((r) => setImmediate(r)); assert.equal(over, false, n); done(); await waited; assert.ok((await sent).ok, n);
   }

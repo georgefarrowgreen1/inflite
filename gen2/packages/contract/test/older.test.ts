@@ -1,6 +1,6 @@
 // Who's still in the first generation. The one mistake that matters is the quiet one: somebody with no row counted as finished.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { MoveId, PARTS, Part, Standing, routes, stillThere } from '../src/index.ts';
+import { MoveId, PARTS, Part, Rest, Standing, routes, stillThere, whoseThere } from '../src/index.ts';
 
 const said = (account: string, is: Standing['is'], parts: readonly Part[] = Part.options, more: Partial<Standing> = {}): Standing[] => parts.map((part) => ({ account, part, is, chose: false, ...more }));
 const of = (rows: ReturnType<typeof stillThere>, part: Part) => rows.find((r) => r.part === part)!;
@@ -9,6 +9,11 @@ test('no row is left: someone nobody spoke of still has everything there', () =>
   const rows = stillThere(['acc_maya'], []); assert.deepEqual(rows.map((r) => r.part), Object.keys(PARTS), 'every part answers'); assert.ok(rows.every((r) => r.n === 1 && r.chose === 0));
   const two = stillThere(['acc_maya', 'acc_tom'], said('acc_tom', 'here')); assert.ok(two.every((r) => r.n === 1), 'Tom’s being finished says nothing of Maya');
 });
+test('whose each part is comes to the same as how many, and is asked for by itself', () => {
+  const who = ['acc_maya', 'acc_tom', 'acc_maya'], some = [...said('acc_tom', 'here'), ...said('acc_maya', 'left', ['notes']), ...said('acc_maya', 'none', ['files']), ...said('acc_tom', 'left', ['files'])], whose = whoseThere(who, some), rows = stillThere(who, some);
+  for (const r of rows) assert.equal(whose[r.part]?.length ?? 0, r.n, r.part); assert.deepEqual([whose.notes, whose.files, whose.chat], [['acc_maya'], ['acc_tom'], ['acc_maya']]); assert.ok(!JSON.stringify(rows).includes('acc_'));
+});
+test('nothing else that’s left can go by the name of a part', () => { for (const what of Part.options) assert.ok(!Rest.safeParse({ what, say: 'x', n: 1, stops: 'both' }).success, what); assert.ok(Rest.safeParse({ what: 'to-bring', say: 'x', n: 1, stops: 'both' }).success); });
 test('here and none are both finished; one part missing is one part left', () => {
   assert.ok(stillThere(['acc_maya'], said('acc_maya', 'here')).every((r) => r.n === 0)); assert.ok(stillThere(['acc_maya'], said('acc_maya', 'none')).every((r) => r.n === 0));
   const most = stillThere(['acc_maya'], said('acc_maya', 'here', Part.options.filter((p) => p !== 'files'))); assert.deepEqual(most.filter((r) => r.n).map((r) => r.part), ['files']);

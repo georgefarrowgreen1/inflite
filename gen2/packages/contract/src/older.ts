@@ -16,13 +16,22 @@ export const Standing = z.object({ account: Id, part: Part, is: Stands, chose: z
 export type Standing = z.infer<typeof Standing>;
 
 const NAMES: Record<Part, string> = { people: 'People', calendar: 'Calendar', notes: 'Notes', reminders: 'Reminders', rules: 'Rules', weather: 'Weather', files: 'Files', photo: 'Photos', markets: 'Markets', fitness: 'Fitness', routes: 'Routes', astra: 'Astra', chat: 'Chat', mail: 'Mail' };
-/** Each part, with how many people's is still there. What a service didn't say is left, and so is everything of a service that didn't answer. */
-export function stillThere(accounts: string[], said: Standing[]): { part: Part; n: number; chose: number; say: string }[] {
+/** How each of these stands with a part, undefined when nobody said. */
+function standing(accounts: string[], said: Standing[]): (part: Part) => { account: string; r: Standing | undefined }[] {
   // (said twice and not the same: the worse of the two stands)
   const is = new Map<string, Standing>(); for (const s of said) { const k = `${s.part} ${s.account}`, had = is.get(k); if (had?.is !== 'left') is.set(k, had?.chose ? { ...s, chose: true } : s); }
-  const all = [...new Set(accounts)];
+  const all = [...new Set(accounts)]; return (part) => all.map((account) => ({ account, r: is.get(`${part} ${account}`) }));
+}
+const isLeft = (r: Standing | undefined) => !r || r.is === 'left';
+/** Whose each part still there is, for whoever can bring it. Only to be asked and answered: how many is all that's ever kept. */
+export function whoseThere(accounts: string[], said: Standing[]): Partial<Record<Part, string[]>> {
+  const of = standing(accounts, said); return Object.fromEntries(Part.options.flatMap((part) => { const left = of(part).filter((x) => isLeft(x.r)).map((x) => x.account); return left.length ? [[part, left]] : []; }));
+}
+/** Each part, with how many people's is still there. What a service didn't say is left, and so is everything of a service that didn't answer. */
+export function stillThere(accounts: string[], said: Standing[]): { part: Part; n: number; chose: number; say: string }[] {
+  const of = standing(accounts, said);
   return Part.options.map((part) => {
-    const rows = all.map((a) => is.get(`${part} ${a}`)), n = rows.filter((r) => !r || r.is === 'left').length, chose = rows.filter((r) => r?.is === 'here' && r.chose).length;
+    const rows = of(part).map((x) => x.r), n = rows.filter(isLeft).length, chose = rows.filter((r) => r?.is === 'here' && r.chose).length;
     const say = n ? `${NAMES[part]}: ${n === 1 ? 'one person’s is' : `${n} people’s are`} still only in the older InFlite.` : `${NAMES[part]}: nobody’s is only in the older InFlite now${chose ? `, though ${chose === 1 ? 'one person' : `${chose} people`} chose to leave some of it behind` : ''}.`;
     return { part, n, chose, say };
   });

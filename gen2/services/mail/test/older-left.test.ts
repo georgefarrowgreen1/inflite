@@ -19,10 +19,10 @@ test('asked as nobody in particular, it can’t say that somebody had nothing th
 });
 test('someone whose mail began to cross isn’t said to have had none, whoever runs this now', async () => { const w = await world(); await w.crossed('copying', null, null, 'acc_tom'); assert.deepEqual((await w.asked(MAYA, 'acc_tom', 'acc_ada')).rows, ['acc_ada mail none']); });
 test('until a message has come straight here, new mail still goes there first', async () => {
-  const w = await world(); await w.crossed('on'); assert.deepEqual((await w.asked(MAYA, 'acc_maya')).rest, [{ what: 'mail', n: 1, stops: 'shut', say: 'New mail still arrives at the first InFlite.' }]); assert.deepEqual((await w.asked(MAYA, 'acc_tom')).rest, [], 'and it’s only said of who was asked about');
+  const w = await world(); await w.crossed('on'); assert.deepEqual((await w.asked(MAYA, 'acc_maya')).rest, [{ what: 'new-mail', n: 1, stops: 'shut', say: 'New mail still arrives at the older InFlite.' }]); assert.deepEqual((await w.asked(MAYA, 'acc_tom')).rest, [], 'and it’s only said of who was asked about');
 });
 test('and for thirty days after the last that came the old way', async () => {
   const w = await world(), now = Date.now(); await w.crossed('on', now - 60 * DAY, now - 29 * DAY); const { rows, rest } = await w.asked(MAYA, 'acc_maya'); assert.deepEqual(rows, ['acc_maya mail here'], 'their mail is here all the same');
-  const day = new Date(now - 29 * DAY).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' }); assert.deepEqual(rest, [{ what: 'mail', n: 1, stops: 'shut', say: `New mail still arrived at the first InFlite on ${day}.` }]);
+  const day = new Date(now - 29 * DAY).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' }); assert.deepEqual(rest, [{ what: 'new-mail', n: 1, stops: 'shut', say: `New mail still arrived at the older InFlite on ${day}.` }]);
   await w.crossed('on', now - 60 * DAY, now - 31 * DAY); assert.deepEqual((await w.asked(MAYA, 'acc_maya')).rest, []); await w.crossed('on', now - DAY); assert.deepEqual((await w.asked(MAYA, 'acc_maya')).rest, []);
 });

@@ -12,7 +12,7 @@ import { accountOf, dropCookie, endSessions, must, noted, OPENS, parsed, plain, 
 const ok = { ok: true as const };
 interface Kept { id: string; name: string; scopes: string; created: number; used: number | null; expires?: number; site?: string | null }
 /** Someone who's about to be let in, or can be already. */
-interface Held { id: string; place: string | null; ready: number; at: number; name: string }
+interface Held { id: string; how: 'trusted' | 'code' | 'owner' | 'key'; place: string | null; ready: number; at: number; name: string }
 interface Lock { id: string; kind: 'recovery' | 'trusted' | 'passkey'; whose: string; created: number; name: string | null; changed?: number; left?: number }
 /** The way in from the first generation, in the list. */
 const OLDER = 'gen1';
@@ -36,7 +36,7 @@ export const access = {
       q('SELECT * FROM sessions WHERE account = ? AND seen > ? AND created > ? ORDER BY seen DESC', now - 180 * DAY, now - 365 * DAY), q('SELECT * FROM apps WHERE account = ? ORDER BY created DESC'), q('SELECT * FROM tokens WHERE account = ? AND expires > ? ORDER BY created DESC', now), q('SELECT * FROM passkeys WHERE account = ? ORDER BY created'),
       q(`SELECT w.id, w.kind, w.whose, w.created, a.name, w.pub <> a.box AS changed FROM wraps w LEFT JOIN accounts a ON a.id = w.whose AND w.kind = 'trusted' WHERE w.account = ? AND w.kind IN ('recovery', 'trusted') AND ${OPENS} ORDER BY w.created`), // (what can be done over and over never pushes out the rest)
       q(`SELECT at, say, place FROM (SELECT rowid AS n, at, say, place, kind, ROW_NUMBER() OVER (PARTITION BY kind ORDER BY at DESC, rowid DESC) AS nth FROM events WHERE account = ? AND at > ?) WHERE kind IS NULL OR nth <= ${FEW} ORDER BY at DESC, n DESC LIMIT 50`, now - 90 * DAY),
-      q(`SELECT r.id, r.place, r.helped AS at, r.ready, h.name FROM recoveries r JOIN accounts h ON h.id = r.helper WHERE r.account = ? AND r.state = 'ready' AND r.expires > ? AND ${VIA}`, now), q(HELD_BACKS, now), q('SELECT access, route, SUM(n) AS n FROM uses WHERE account = ? AND day > ? GROUP BY access, route', iso(now - 30 * DAY).slice(0, 10)),
+      q(`SELECT r.id, 'trusted' AS how, r.place, r.helped AS at, r.ready, h.name FROM recoveries r JOIN accounts h ON h.id = r.helper WHERE r.account = ? AND r.state = 'ready' AND r.expires > ? AND ${VIA}`, now), q(HELD_BACKS, now), q('SELECT access, route, SUM(n) AS n FROM uses WHERE account = ? AND day > ? GROUP BY access, route', iso(now - 30 * DAY).slice(0, 10)),
     ])).map((r) => r.results) as unknown as [Session[], Kept[], Kept[], PasskeyRow[], Lock[], { at: number; say: string; place: string | null }[], Held[], Held[], { access: string; route: string; n: number }[]];
     const all: Way[] = [
       ...devices.map((s) => ({ id: s.id, kind: 'device' as const, name: s.device, ...(s.place ? { detail: `Near ${s.place}` } : {}), created: iso(s.created), used: iso(s.seen), here: s.id === c.actor.access })),
@@ -46,7 +46,7 @@ export const access = {
       ...locks.map((w) => ({ id: w.id, kind: 'key' as const, name: w.kind === 'recovery' ? 'Recovery key' : w.name ?? 'Someone who’s left', detail: w.kind === 'recovery' ? `Starts ${w.whose.slice(0, 4)}` : w.changed ? 'Has a new key. Choose them again' : 'Can help you back in', created: iso(w.created), ...(w.kind === 'trusted' ? { account: w.whose } : {}), here: false })),
       ...(connected(c.env) && me.gen1 && !me.gen1_made && !me.gen1_gone ? [{ id: OLDER, kind: 'key' as const, name: 'The older InFlite', detail: me.gen1_shut ? 'Shut. Signing in there doesn’t let anyone in here' : 'Whoever signs in there can get in here', created: iso(me.created), here: false, off: !!me.gen1_shut }] : []),
     ];
-    return { access: all, recent: events.map((e) => ({ at: iso(e.at), say: e.say, where: e.place })), held: [...helping, ...ways].sort((x, y) => x.ready - y.ready).map((r) => ({ id: r.id, by: r.name, where: r.place, at: iso(r.at), from: iso(r.ready) })) };
+    return { access: all, recent: events.map((e) => ({ at: iso(e.at), say: e.say, where: e.place })), held: [...helping, ...ways].sort((x, y) => x.ready - y.ready).map((r) => ({ id: r.id, how: r.how, by: r.name, where: r.place, at: iso(r.at), from: iso(r.ready) })) };
   },
   async 'access.end'(c: C<'access.end'>) {
     const db = c.env.DB, a = c.actor.account, id = c.params.id; if (id === OLDER) return shutOlder(c, true);

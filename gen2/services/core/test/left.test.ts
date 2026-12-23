@@ -1,5 +1,5 @@
 // Where something from the first InFlite is now, and a file it hadn't sent: one here however often it's sent, and whatever goes wrong on the way.
-import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto';
 import { FINDS, routes, type Actor, type NewItem } from '@inflite/contract';
 import { tester } from '@inflite/server/testing.ts';
 import { hrefOf } from '../../../app/src/parts/kinds.ts'; import { look, ways } from '../../../app/src/router.ts';
@@ -43,11 +43,14 @@ test('no app, key or assistant can ask any of it, and nor can a guest', () => {
 });
 
 /* ---- a file it hadn't sent ---- */
+/** (only how much there is of a file is kept, so what's in one is that many nothings) */
+const bytes = (n: number) => new Uint8Array(n);
+(crypto as { DigestStream?: unknown }).DigestStream ??= class extends WritableStream<Uint8Array> { digest: Promise<ArrayBuffer>; constructor() { let done = (_: ArrayBuffer) => {}; const sum = createHash('sha256'), p = new Promise<ArrayBuffer>((y) => { done = y; }); super({ write: (b) => { sum.update(b); }, close: () => { done(new Uint8Array(sum.digest()).buffer); } }); this.digest = p; } };
 /** R2, small enough to see through. `lose`: the next time a file is joined, it's done, and nothing more is heard from it before that call ends. `meet`: that many begin at the very same time. */
 function bucket() {
   const kept = new Map<string, number>(), up = new Map<string, Map<number, number>>(); let n = 0; const at = { lose: false, out: false, meet: 1 }; let waiting: (() => void)[] = []; const none = () => { throw new Error('The specified upload does not exist. NoSuchUpload'); };
   const FILES = {
-    createMultipartUpload: async () => { const uploadId = `u${++n}`; up.set(uploadId, new Map()); await new Promise<void>((go) => { waiting.push(go); if (waiting.length >= at.meet) { for (const w of waiting) w(); waiting = []; at.meet = 1; } }); return { uploadId }; }, head: async (k: string) => { if (at.out) { at.out = false; throw new Error('gone quiet'); } return kept.has(k) ? { size: kept.get(k) } : null; }, delete: async (k: string | string[]) => { for (const x of [k].flat()) kept.delete(x); }, put: async (k: string, v: Uint8Array) => { kept.set(k, v.length); },
+    createMultipartUpload: async () => { const uploadId = `u${++n}`; up.set(uploadId, new Map()); await new Promise<void>((go) => { waiting.push(go); if (waiting.length >= at.meet) { for (const w of waiting) w(); waiting = []; at.meet = 1; } }); return { uploadId }; }, head: async (k: string) => { if (at.out) { at.out = false; throw new Error('gone quiet'); } return kept.has(k) ? { size: kept.get(k) } : null; }, get: async (k: string) => kept.has(k) ? new Response(bytes(kept.get(k)!)) : null, delete: async (k: string | string[]) => { for (const x of [k].flat()) kept.delete(x); }, put: async (k: string, v: Uint8Array) => { kept.set(k, v.length); },
     resumeMultipartUpload: (k: string, u: string) => ({
       complete: async (all: { partNumber: number }[]) => { const p = up.get(u) ?? none(); if (all.some((x) => !p.has(x.partNumber))) none(); up.delete(u); kept.set(k, [...p.values()].reduce((a, b) => a + b, 0)); if (at.lose) { at.lose = false; at.out = true; throw new Error('gone quiet'); } },
       abort: async () => { if (!up.delete(u)) none(); }, uploadPart: async (part: number, size: number) => { (up.get(u) ?? none()).set(part, size); return { etag: `e${part}` }; },
@@ -76,6 +79,14 @@ test('sent twice, it’s one file, and the second time there’s nothing to send
 test('one that came by the ordinary copy already is that one', async () => {
   const s = stage(), had = await add(s.env, maya, { type: 'document', id: `itm_${'Q_-x'.repeat(8)}`, title: 'Lease.pdf', data: { kind: 'file', file: 'files/1', size: 5 } }, { file: true }); await copied(s.env, 'acc_maya', 'files', 'file', 'node1', had.id);
   assert.equal((await s.rest(await s.start('node1'))).id, had.id); assert.equal(await s.files(), 1);
+});
+test('one the older InFlite had all along, by an id the device never heard, isn’t kept twice; anything that’s another file is', async () => {
+  const s = stage(), sha = (n: number) => createHash('sha256').update(bytes(n)).digest('base64url'), folder = await add(s.env, maya, { type: 'document', title: 'House', data: { kind: 'folder' } }), had = await add(s.env, maya, { type: 'document', title: 'Lease.pdf', data: { kind: 'file', file: 'files/1', size: 5 } }, { file: true });
+  await s.env.DB.prepare("INSERT INTO carried (account, area, ref, item, kind, state, key, size, sha, at) VALUES ('acc_maya', 'files', 'node1', ?1, 'file', 'here', 'files/1', 5, ?2, 1)").bind(had.id, sha(5)).run(); const files = await s.files(), sent = async (o: Parameters<typeof s.start>[1] = {}, op = `op-${JSON.stringify(o).length}-${'0'.repeat(12)}`) => { const u = await s.start(op, o); await s.send(u.upload, o.size ?? 5); return (await s.done(u.upload)).id; };
+  assert.equal(await sent({}, 'op-lost-0000000000'), had.id); assert.deepEqual([await s.files(), s.kept.size, await s.count('uploads')], [files, 0, 0], 'and what was sent is let go of'); assert.equal((await s.rest(await s.start('op-lost-0000000000'))).id, had.id, 'asked again'); assert.equal(await find(s.core, maya, 'files', 'op-lost-0000000000'), `/file/${had.id}`);
+  for (const [i, o] of [{ name: 'Other.pdf' }, { size: 6 }, { folder: folder.id }].entries()) assert.notEqual(await sent(o, `op-other-${i}00000000`), had.id, JSON.stringify(o)); await s.env.DB.prepare("UPDATE carried SET sha = ?1 WHERE ref = 'node1'").bind(sha(4)).run(); assert.notEqual(await sent({}, 'op-differs-00000000'), had.id, 'the same name and size, and something else in it');
+  // (nor is a file somebody adds here themselves ever taken for one)
+  await s.env.DB.prepare("UPDATE carried SET sha = ?1 WHERE ref = 'node1'").bind(sha(5)).run(); const u = await s.start(''); await s.send(u.upload); assert.notEqual((await s.done(u.upload)).id, had.id);
 });
 test('begun and never finished, begun twice at once, or its answer lost: it still goes on to be one', async () => {
   const s = stage(); s.at.meet = 2; const [a, b] = await Promise.all([s.start(), s.start()]); assert.equal(a.upload, b.upload); assert.equal(await s.count('uploads'), 1); assert.equal(s.up.size, 1, 'and nothing is left half begun');

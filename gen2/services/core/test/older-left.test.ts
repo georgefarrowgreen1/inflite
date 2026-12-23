@@ -1,12 +1,12 @@
 // Whose things live here now: every line of the table, each way, and nobody passes for finished because nothing was said of them.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
-import { MoveId, PARTS, type Part } from '@inflite/contract';
+import { MoveId, PARTS, type Standing, type Part } from '@inflite/contract';
 import { COPIED, LIVES, olderViews } from '../src/older-left.ts'; import { add, ada, envWith, maya, tom } from './scene.ts';
 
 const [ADA, MAYA, TOM] = [ada, maya, tom].map((a) => a.account) as [string, string, string], MINE = (Object.keys(PARTS) as Part[]).filter((p) => PARTS[p] === 'core');
 function world() {
   const env = envWith(), run = (sql: string, ...v: unknown[]) => env.DB.prepare(sql).bind(...v).run();
-  return { env, run, asked: async (...accounts: string[]) => (await olderViews['core.stands']({ env, body: { accounts } })).rows,
+  return { env, run, asked: async (...accounts: string[]) => (await olderViews['core.stands']({ env, body: { accounts } } as never)).rows as Standing[],
     lives: (account: string, part: string, was: object = {}, back: number | null = null) => run('INSERT OR REPLACE INTO homes (account, part, at, back, was) VALUES (?, ?, 1, ?, ?)', account, part, back, JSON.stringify(was)),
     crossed: (account: string, area: string, state = 'on') => run('INSERT OR REPLACE INTO crossings (account, area, state, started) VALUES (?, ?, ?, 1)', account, area, state),
     carried: (account: string, area: string, ref: string, state: string, kind = 'file') => run('INSERT OR REPLACE INTO carried (account, area, ref, kind, state, at) VALUES (?, ?, ?, ?, ?, 1)', account, area, ref, kind, state),

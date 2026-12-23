@@ -38,17 +38,17 @@ export async function sweep(env: Env, now = Date.now()): Promise<Swept> {
   if (!out.held) await goneSince(env, now).catch((e: unknown) => { if (!(e instanceof Refused)) throw e; }); return out;
 }
 /** The version before takes no notice of anyone's date: whoever asked to go uses InFlite as though they hadn't. So if a night was missed, everyone
- *  waiting has fourteen days again and hears so, before this one's written down. A day too long can be put right, and a day too short can't.
+ *  waiting has at least fourteen days again and hears so, before this one's written down. A day too long can be put right, and a day too short can't.
  *  With nothing written down it's the first night there is, and there's nobody it could have missed. */
 async function putOff(db: D1Database, now: number): Promise<number> {
   const last = await db.prepare("SELECT at FROM ran WHERE what = 'sweep'").first<number>('at'), leaves = now + 14 * DAY, ran = db.prepare("INSERT INTO ran (what, at) VALUES ('sweep', ?) ON CONFLICT (what) DO UPDATE SET at = MAX(at, excluded.at)").bind(now);
-  const going = last !== null && last < now - MISSED ? (await db.prepare('SELECT id, zone, leaves_by FROM accounts WHERE leaves IS NOT NULL AND gone IS NULL').all<{ id: string; zone: string; leaves_by: string | null }>()).results : []; if (!going.length) { await ran.run(); return 0; }
+  const going = last !== null && last < now - MISSED ? (await db.prepare('SELECT id, zone, leaves, leaves_by FROM accounts WHERE leaves IS NOT NULL AND gone IS NULL').all<{ id: string; zone: string; leaves: number; leaves_by: string | null }>()).results : []; if (!going.length) { await ran.run(); return 0; }
   // (someone who's never come doesn't know there's an account here, so they hear nothing of it, and `leaves_told` says that they needn't)
-  const list = JSON.stringify(going.map((a) => ({ id: a.id, title: `Your account will now be deleted on ${dayIn(a.zone, leaves)}`, body: goingOf(a.leaves_by) }))), which = "(SELECT value ->> 'id' FROM json_each(?1))";
+  const list = JSON.stringify(going.map((a) => ({ id: a.id, title: `Your account will now be deleted on ${dayIn(a.zone, Math.max(a.leaves, leaves))}`, body: goingOf(a.leaves_by) }))), which = "(SELECT value ->> 'id' FROM json_each(?1))";
   await db.batch([
     db.prepare(`DELETE FROM notices WHERE tag = 'leaving' AND account IN ${which}`).bind(list),
     db.prepare(`${TELL} SELECT a.id, ?2, j.value ->> 'title', j.value ->> 'body', 'leaving' FROM json_each(?1) j JOIN accounts a ON a.id = j.value ->> 'id' WHERE a.leaves IS NOT NULL AND a.gone IS NULL AND a.waiting IS NULL`).bind(list, now),
-    db.prepare(`UPDATE accounts SET leaves = ?2, leaves_told = CASE WHEN waiting IS NOT NULL THEN ?3 END WHERE id IN ${which} AND leaves IS NOT NULL AND gone IS NULL`).bind(list, leaves, now), ran,
+    db.prepare(`UPDATE accounts SET leaves = MAX(leaves, ?2), leaves_told = CASE WHEN waiting IS NOT NULL THEN ?3 END WHERE id IN ${which} AND leaves IS NOT NULL AND gone IS NULL`).bind(list, leaves, now), ran,
   ]);
   return going.length;
 }
@@ -91,7 +91,7 @@ async function believe(env: Env, s: Seen, now: number): Promise<number> {
   const theirs = 'gen1_made = 0 AND leaves IS NULL AND waiting IS NULL', goes = now + 30 * DAY, unsaid = 'NOT EXISTS (SELECT 1 FROM events e WHERE e.account = accounts.id AND e.say = ?3)', leaving = `FROM accounts WHERE ${IN} AND ${ASKED} AND ${theirs} AND gen1_told IS NULL`;
   const r = await db.batch([
     // (somebody waiting who's deleted theirs there has asked to be deleted, and doesn't know there's a copy. So it goes, with a month for whoever runs InFlite to hear of it)
-    db.prepare(`${TELL} SELECT o.id, ?2, w.name || ' deleted their account in the first InFlite', ?3, 'running' FROM (SELECT name, waiting ${SURE} AND waiting IS NOT NULL AND leaves IS NULL) w JOIN ${OWNER}`).bind(gone, now, `They’d never come here, so what was brought across for them goes too, on ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' }).format(goes)}.`),
+    db.prepare(`${TELL} SELECT o.id, ?2, w.name || ' deleted their account in the older InFlite', ?3, 'running' FROM (SELECT name, waiting ${SURE} AND waiting IS NOT NULL AND leaves IS NULL) w JOIN ${OWNER}`).bind(gone, now, `They’d never come here, so what was brought across for them goes too, on ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' }).format(goes)}.`),
     db.prepare(`UPDATE accounts SET leaves = ?3, leaves_told = ?2, leaves_by = NULL WHERE id IN (SELECT id ${SURE} AND waiting IS NOT NULL AND leaves IS NULL)`).bind(gone, now, goes),
     // (told already that it was going, they hear again only if there's something for them to do. The version before told some the first time it was missing, and that's in their list)
     db.prepare(`${TELL} SELECT id, ?2, ?3, CASE WHEN ${own} THEN ?4 ELSE ?5 END, 'access' ${SURE} AND ${theirs} AND (gen1_told IS NULL AND ${unsaid} OR NOT ${own})`).bind(gone, now, GONE, STAYS, ADD, env.RP_ID), db.prepare(`${NOTE} SELECT id, ?2, ?3 ${SURE} AND ${theirs} AND ${unsaid}`).bind(gone, now, GONE),

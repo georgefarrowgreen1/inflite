@@ -14,7 +14,7 @@ export const olderViews: Pick<Handlers<'mail', Env>, 'mail.stands'> = {
     }
     // (until its address is pointed here, which is done by hand, new mail goes there first. One that did a while ago may have been the last)
     const late = results.filter((r) => r.state === 'on' && (r.direct === null || (r.old ?? 0) > +c.now - 30 * DAY)), first = late[0];
-    if (first) rest.push({ what: 'mail', n: late.length, stops: 'shut', say: first.direct === null ? 'New mail still arrives at the first InFlite.' : `New mail still arrived at the first InFlite on ${on(first.old!)}.` });
+    if (first) rest.push({ what: 'new-mail', n: late.length, stops: 'shut', say: first.direct === null ? 'New mail still arrives at the older InFlite.' : `New mail still arrived at the older InFlite on ${on(first.old!)}.` });
     return { rows, rest };
   },
 };

@@ -10,14 +10,14 @@ async function world() {
     moves: (account: string, area: string, part: string, state: string, late = 0) => run("INSERT INTO moves (account, area, part, state, late, was, started) VALUES (?, ?, ?, ?, ?, '{\"keep\":1}', 1) ON CONFLICT (account, area, part) DO UPDATE SET state = excluded.state, late = excluded.late", account, area, part, state, late),
     joined: (account: string, id: string, o: { state?: string; read?: number; last?: number | null; fails?: number } = {}) => run('INSERT OR REPLACE INTO connections (account, id, state, read, last, fails, made) VALUES (?, ?, ?, ?, ?, ?, 1)', account, id, o.state ?? 'on', o.read ?? 3, o.last === undefined ? 5 : o.last, o.fails ?? 0) };
 }
-test('with nothing of anyone’s there, nothing’s left, and nothing late has come', async () => { const w = await world(); await w.joined('acc_ada', 'cloud'); assert.deepEqual(await w.asked(), { rest: [], quiet: null }); });
+test('with nothing of anyone’s there, nothing’s left, and nothing late has come', async () => { const w = await world(); await w.joined('acc_ada', 'cloud'); assert.deepEqual(await w.asked(), { rest: [], asleep: 0, quiet: null }); });
 test('things on their way, either way, stop both: each person once, however many parts', async () => {
   const w = await world(); await w.moves('acc_ada', 'diary', 'gen1-notes', 'moving'); await w.moves('acc_ada', 'files', 'files', 'returning'); for (const [i, s] of ['waiting', 'moved', 'back', 'stuck'].entries()) await w.moves('acc_tom', 'files', `p${i}`, s);
   assert.deepEqual((await w.asked()).rest, [{ what: 'moves', n: 1, stops: 'both', say: '1 person’s things are on their way.' }]); await w.moves('acc_tom', 'files', 'files', 'moving'); assert.equal((await w.asked()).rest[0]!.say, '2 people’s things are on their way.');
 });
 test('a connection to it that things still come by stops only stopping it', async () => {
   const w = await world(), left = async () => (await w.asked()).rest; await w.joined('acc_ada', 'gen1-notes'); await w.joined('acc_ada', 'gen1-people', { state: 'failing', fails: 4 });
-  assert.deepEqual(await left(), [{ what: 'connections', n: 1, stops: 'shut', say: '1 person’s things still come from the first InFlite.' }]); await w.joined('acc_tom', 'gen1-day', { state: 'ending', read: 0 }); assert.equal((await left())[0]!.say, '2 people’s things still come from the first InFlite.');
+  assert.deepEqual(await left(), [{ what: 'connections', n: 1, stops: 'shut', say: '1 person’s things still come from the older InFlite.' }]); await w.joined('acc_tom', 'gen1-day', { state: 'ending', read: 0 }); assert.equal((await left())[0]!.say, '2 people’s things still come from the older InFlite.');
   for (const id of ['gen1-notes', 'gen1-people']) await w.joined('acc_ada', id, { state: 'off' }); await w.joined('acc_tom', 'gen1-day', { state: 'off' }); assert.deepEqual(await left(), []);
 });
 test('one whose part has moved only looks for what comes late, and one that was read and never had anything has nothing to lose', async () => {
@@ -32,6 +32,10 @@ test('a calendar that still comes by way of it keeps the connection needed, thou
 test('a device with something still to send is said with the day it last was', async () => {
   const w = await world(), device = (d: string, waiting: number, at: string) => w.run('INSERT OR REPLACE INTO left_devices VALUES (?, ?, 5, 1, 1, ?, ?)', 'acc_ada', d, waiting, Date.parse(at)); await device('a', 0, '2026-03-05T12:00:00Z'); assert.deepEqual((await w.asked()).rest, []);
   await device('b', 3, '2026-03-02T23:30:00Z'); assert.deepEqual((await w.asked()).rest, [{ what: 'devices', n: 1, stops: 'shut', say: 'A device was still sending things there on 2 March.' }]); await device('c', 1, '2026-03-03T08:00:00Z'); assert.equal((await w.asked()).rest[0]!.say, '2 devices were still sending things there, the last on 3 March.');
+});
+test('a device nobody has heard from for sixty days is only counted, and stops nothing', async () => {
+  const w = await world(), device = (d: string, waiting: number, days: number) => w.run('INSERT OR REPLACE INTO left_devices VALUES (?, ?, 5, 1, 1, ?, ?)', 'acc_ada', d, waiting, NOW - days * DAY), said = async () => { const { rest, asleep } = await w.asked(); return [rest.map((r) => [r.what, r.n]), asleep]; };
+  await device('a', 3, 61); assert.deepEqual(await said(), [[], 1]); await device('b', 3, 59); assert.deepEqual(await said(), [[['devices', 1]], 1]); await device('a', 3, 0); assert.deepEqual(await said(), [[['devices', 2]], 0], 'heard from again, it’s waited for again'); await device('c', 0, 90); assert.deepEqual(await said(), [[['devices', 2]], 0]);
 });
 test('it’s quiet thirty days after the last thing that came late, whichever area it came by', async () => {
   const w = await world(), day = (n: number) => new Date(NOW + n * DAY).toISOString(), quiet = async () => (await w.asked()).quiet; await w.moves('acc_ada', 'files', 'files', 'moved'); assert.equal(await quiet(), null);

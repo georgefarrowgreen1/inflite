@@ -426,7 +426,7 @@ Help them back in, once they’ve said both words. Or don’t. `recover.help`
 
 Stop someone being let into your account. `recover.refuse`
 
-- Who: signed in, confirmed with a passkey in the last ten minutes
+- Who: signed in
 - Sent in the address: `{ id: string }`
 - Answer: `{ ok: true }`
 
@@ -453,7 +453,7 @@ Back in. `recover.finish`
 Everything that can reach your account. `access.list`
 
 - Who: signed in
-- Answer: `{ access: Access[], recent: ({ at: string, say: string, where: string | null })[], held?: ({ id: string, by: string, where: string | null, at: string, from: string })[] }`
+- Answer: `{ access: Access[], recent: ({ at: string, say: string, where: string | null })[], held?: ({ id: string, how: "trusted" | "code" | "owner" | "key", by: string, where: string | null, at: string, from: string })[] }`
 
 ### DELETE /v2/access/{id}
 
@@ -585,7 +585,7 @@ Remove it. `letter.remove`
 
 ### POST /v2/owner/first/bring
 
-Bring people across from the first InFlite, ten at a time. `first.bring`
+Bring people across from the older InFlite, ten at a time. `first.bring`
 
 - Who: InFlite’s owner. At most 5 a minute
 - Answer: `{ brought: whole number, left: whole number, stuck: whole number }`
@@ -2637,6 +2637,14 @@ Make a way back in for someone who has none. They’re told at once, and can sto
 - Sent in the address: `{ id: string }`
 - Answer: `{ sent: string | null, url?: string, ready: string, expires: string, told: whole number }`
 
+### POST /v2/owner/people/{id}/move
+
+Bring what someone still has only in the older InFlite, for someone who hasn’t come to do it. `people.move`
+
+- Who: InFlite’s owner. At most 10 a minute
+- Sent in the address: `{ id: string }`
+- Answer: `{ moves: ({ id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat", state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck" })[] }`
+
 ### POST /v2/contact
 
 Write to whoever runs this InFlite. `contact.send`
@@ -2647,18 +2655,18 @@ Write to whoever runs this InFlite. `contact.send`
 
 ### GET /v2/owner/first
 
-What still leans on the first InFlite, asked afresh. `first.look`
+What still leans on the older InFlite, asked afresh. `first.look`
 
 - Who: InFlite’s owner. At most 10 a minute
-- Answer: `{ join: "on" | "shut" | "gone", since?: string, quiet?: string, can: boolean, move: boolean, left: { part: string, say: string, n: whole number }[], waiting: { found: whole number, brought: whole number, stuck: { why: string, n: whole number }[] } }`
+- Answer: `{ join: "on" | "shut" | "gone", since?: string, quiet?: string, can: boolean, move: boolean, left: { part: string, say: string, n: whole number, who?: { account: string, name: string }[] }[], asleep?: whole number, waiting: { found: whole number, brought: whole number, stuck: { why: string, n: whole number }[] } }`
 
 ### PUT /v2/owner/first
 
-Stop using the first InFlite, or use it again. `first.join`
+Stop using the older InFlite, or use it again. `first.join`
 
 - Who: InFlite’s owner. At most 5 a minute
 - Sent in the body: `{ to: "shut" | "on" }`
-- Answer: `{ join: "on" | "shut" | "gone", since?: string, quiet?: string, can: boolean, move: boolean, left: { part: string, say: string, n: whole number }[], waiting: { found: whole number, brought: whole number, stuck: { why: string, n: whole number }[] } }`
+- Answer: `{ join: "on" | "shut" | "gone", since?: string, quiet?: string, can: boolean, move: boolean, left: { part: string, say: string, n: whole number, who?: { account: string, name: string }[] }[], asleep?: whole number, waiting: { found: whole number, brought: whole number, stuck: { why: string, n: whole number }[] } }`
 
 ### GET /v2/owner
 
@@ -2687,7 +2695,7 @@ Never served by the front door: only services bound to each other can call these
 | `identity.export` | identity | Everything identity holds about an account |
 | `identity.join` | identity | The same, once the front door has asked everyone |
 | `identity.help` | identity | Make the way in that `people.help` was asked for |
-| `identity.older` | identity | Everyone whose things may still be in the first InFlite, and what identity itself still needs it for |
+| `identity.older` | identity | Everyone whose things may still be in the older InFlite, and what identity itself still needs it for |
 | `letter.take` | identity | What the contact form was sent |
 | `identity.reach` | identity | How and when an account may be reached, one that’s leaving too |
 | `identity.health` | identity | How identity is |
@@ -2735,7 +2743,7 @@ Never served by the front door: only services bound to each other can call these
 | `mail.remove` | mail | Delete it all |
 | `mail.notice` | mail | An email from InFlite itself, in words of its own |
 | `mail.health` | mail | How mail is |
-| `mail.stands` | mail | Whose mail is still only in the first InFlite |
+| `mail.stands` | mail | Whose mail is still only in the older InFlite |
 | `mail.box` | mail | A connected mailbox, and how to send from it |
 | `mail.cross` | mail | Bring someone’s mail across from the first InFlite, a step at a time |
 | `mail.crossed` | mail | What bringing Day into line with it needs |
@@ -2750,8 +2758,8 @@ Never served by the front door: only services bound to each other can call these
 | `moves.run` | live | Move every area for someone who hasn’t come to do it, and quieten nothing |
 | `trouble.note` | live | Something went wrong with InFlite itself |
 | `check.note` | live | What the front door found when it looked at the site |
-| `live.older` | live | What live still needs the first InFlite for |
-| `older.keep` | live | What was still only in the first InFlite when the front door last asked, for the tools to read |
+| `live.older` | live | What live still needs the older InFlite for |
+| `older.keep` | live | What was still only in the older InFlite when the front door last asked, for the tools to read |
 | `live.health` | live | How live is, and what it’s been told of the rest |
 | `live.export` | live | Everything live holds about an account |
 | `live.remove` | live | Delete it all, and sign out of connected services |

@@ -105,7 +105,7 @@ test('getting in touch, and what stayed behind, are for anyone; until they’re 
 });
 test('people are in Settings for whoever runs InFlite, and nobody else', { timeout: 60_000 }, async () => {
   const p = await at('/settings/people', { made: ['people'], who: { role: 'owner' } }); await p.getByText('Everyone', { exact: true }).waitFor(); const row = p.locator('#main .i-li', { has: p.getByRole('link', { name: 'People', exact: true }) }); assert.match((await row.textContent())!, /4 people, 1 invited/); assert.equal(await row.getAttribute('data-on'), 'true');
-  assert.deepEqual((await lookAt(p, 'wide', 'people', out)).wrong, []); await p.evaluate(() => home.go('/settings/people/first')); await p.getByText('What’s left').waitFor(); await heading(p, 'The first InFlite'); assert.equal(await row.getAttribute('data-on'), 'true');
+  assert.deepEqual((await lookAt(p, 'wide', 'people', out)).wrong, []); await p.evaluate(() => home.go('/settings/people/first')); await p.getByText('What’s left').waitFor(); await heading(p, 'The older InFlite'); assert.equal(await row.getAttribute('data-on'), 'true');
   for (const [made, who] of [[['people'], {}], [['people'], { role: 'guest' }], [[], { role: 'owner' }]] as const) { const q = await at('/settings/people', { made: [...made], who }); await q.ready(); for (const part of ['people', 'people/first']) { await q.evaluate((x) => home.go(`/settings/${x}`), part); await q.getByText('That setting isn’t here').waitFor(); } assert.equal(await q.locator('#main').getByRole('link', { name: /^People/ }).count(), 0); assert.deepEqual(q.errors, []); } assert.deepEqual(p.errors, []);
 });
 test('when nothing can be reached, it’s said whose fault that is once it’s known', { timeout: 60_000 }, async () => {

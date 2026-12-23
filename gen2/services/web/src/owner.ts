@@ -8,21 +8,24 @@ import { leansOn, standings } from './older.ts';
 /** What's asked of every service, by ./older.ts. One that didn't answer is something left (in `parts` or `rest`), or among the `silent`. */
 export interface Asks { leansOn: typeof leansOn; standings: typeof standings }
 const sure = (a: Actor) => { if (!a.fresh) throw new Refused('confirm'); };
+const GONE = 'There’s no older InFlite here any more.';
 const day = (at: string, zone: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: zone }).format(Date.parse(at));
 
+/** What everyone's called, to say whose something is: it's only answered with. Null when it couldn't be had, and then what's left is said without. */
+const namesOf = (w: World): Promise<Map<string, string> | null> => send(w, 'people.all', { ...itself('acc_inflite'), role: 'owner' }).then((r) => new Map(r.people.map((p) => [p.account, p.name])), () => null);
 /** What stops the address moving here, and what stops the first one being stopped. Asked afresh each time, and whatever isn't known counts as something left. */
 async function look(w: World, ask: Asks): Promise<FirstLook> {
   const none = { can: false, move: true, left: [], waiting: { found: 0, brought: 0, stuck: [] } }; if (!w.env.GEN1) return { join: 'gone', ...none };
-  const { parts, rest, quiet, first } = await ask.leansOn(w), waiting = first ? { found: first.found, brought: first.brought, stuck: first.stuck } : none.waiting;
+  const { parts, whose, rest, asleep, quiet, first } = await ask.leansOn(w), waiting = first ? { found: first.found, brought: first.brought, stuck: first.stuck } : none.waiting;
   if (first?.join === 'shut') return { ...none, join: 'shut', ...(first.since ? { since: first.since } : {}), waiting };
-  const people = parts.filter((p) => p.n).map(({ part, say, n }) => ({ part, say, n })), others = rest.filter((r) => r.n), left = [...people, ...others.map((r) => ({ part: r.what, say: r.say, n: r.n }))];
-  if (!first && !left.length) left.push({ part: 'first', say: 'InFlite couldn’t check how it stands with the first one.', n: 1 });
-  return { join: 'on', ...(first?.since ? { since: first.since } : {}), ...(quiet ? { quiet } : {}), can: !!quiet && !left.length && Date.parse(quiet) <= Date.now(), move: !!first && !people.length && !others.some((r) => r.stops === 'both'), left, waiting };
+  const some = parts.filter((p) => p.n), names = some.length ? await namesOf(w) : null, people = some.map(({ part, say, n }) => ({ part, say, n, ...(names ? { who: (whose[part] ?? []).flatMap((account) => { const name = names.get(account); return name === undefined ? [] : [{ account, name }]; }) } : {}) })), others = rest.filter((r) => r.n), left = [...people, ...others.map((r) => ({ part: r.what, say: r.say, n: r.n }))];
+  if (!first && !left.length) left.push({ part: 'first', say: 'InFlite couldn’t check how it stands with the older one.', n: 1 });
+  return { join: 'on', ...(first?.since ? { since: first.since } : {}), ...(quiet ? { quiet } : {}), can: !!quiet && !left.length && Date.parse(quiet) <= Date.now(), move: !!first && !people.length && !others.some((r) => r.stops === 'both'), left, ...(asleep ? { asleep } : {}), waiting };
 }
 /** Why it can't be stopped yet, in the words of the first thing that stands in the way. */
 function whyNot(l: FirstLook, zone: string): string {
-  const [one, ...more] = l.left; if (one) return `The first InFlite is still needed. ${one.say}${more.length ? ` There ${more.length === 1 ? 'is one more thing' : `are ${more.length} more things`} like that.` : ''}`;
-  return l.quiet ? `The first InFlite can be stopped from ${day(l.quiet, zone)}, once a month has gone by with nothing sent to it.` : 'The first InFlite is still needed: inflite.ai hasn’t moved to this one yet.';
+  const [one, ...more] = l.left; if (one) return `The older InFlite is still needed. ${one.say}${more.length ? ` There ${more.length === 1 ? 'is one more thing' : `are ${more.length} more things`} like that.` : ''}`;
+  return l.quiet ? `The older InFlite can be stopped from ${day(l.quiet, zone)}, once a month has gone by with nothing sent to it.` : 'The older InFlite is still needed: inflite.ai hasn’t moved to this one yet.';
 }
 /** Whether nothing of theirs has come across, so that there's nothing in their account to be seen. Anything that can't say is taken to have something. */
 async function bare(w: World, ask: Asks, account: string): Promise<boolean> {
@@ -43,9 +46,15 @@ export const runBy = (ask: Asks): Special => ({
       return { ...r, told: Math.max(0, r.told - 1) } satisfies AnswerOf<'people.help'>;
     }
   },
+  // (someone who never comes would keep it there for good. What of theirs moved, and how far, is all that's said: never what it was)
+  'people.move': async (w, a, i) => {
+    sure(a); if (!w.env.GEN1) throw new Refused('cannot', GONE); const { accounts } = await send(w, 'identity.older', itself('acc_inflite')); if (!accounts.includes(i.params.id)) throw new Refused('cannot', 'They have nothing in the older InFlite to bring.');
+    const { moves } = await send(w, 'moves.run', asSystem(a), { body: { account: i.params.id }, key: w.key }); if (!moves.length) throw new Refused('cannot', 'Nothing of theirs can be moved just now.');
+    return { moves: moves.map(({ id, state }) => ({ id, state })) } satisfies AnswerOf<'people.move'>;
+  },
   'first.look': (w) => look(w, ask),
   'first.join': async (w, a, i) => {
-    sure(a); if (!w.env.GEN1) throw new Refused('cannot', 'There’s no first InFlite here any more.');
+    sure(a); if (!w.env.GEN1) throw new Refused('cannot', GONE);
     // (using it again waits for nothing: it's how a mistake is undone)
     if (i.body.to === 'shut') { const l = await look(w, ask); if (l.join === 'shut') return l; if (!l.can) throw new Refused('cannot', whyNot(l, a.zone)); }
     await send(w, 'identity.join', asSystem(a), { body: i.body, key: w.key }); return look(w, ask);

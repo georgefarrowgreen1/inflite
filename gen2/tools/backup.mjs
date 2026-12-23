@@ -130,6 +130,12 @@ export function stopped(all, say) {
   const on = ['SIGINT', 'SIGTERM', 'SIGHUP'], stop = () => { if (older?.kill('SIGTERM')) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3000); try { drop(all); say('Stopped. The plain copy is gone.'); } catch { say(`Stopped, but some of the plain copy is still there. Delete it now: ${all[0]} and ${all[1]}`); } process.exit(130); };
   for (const s of on) process.on(s, stop); return () => { for (const s of on) process.off(s, stop); };
 }
+/** Opens one again, into a folder of its own, and sees that it's all there. Stopped before that, it leaves nothing that isn't locked. */
+export async function reopened(file, to, { ask = typed, say = console.log } = {}) {
+  const part = `${to}.part`, wrong = unfit(to) ?? unfit(part); if (wrong) throw new Error(wrong); const words = await ask('The words it was locked with: ', true), go = stopped([part, to], say);
+  try { if (existsSync(to)) rmSync(to, { recursive: true }); await unlock(file, to, words); const bad = await whole(to); if (bad.length) throw new Error(`${bad.join('\n')}\nWhat did open is in ${to}. It isn’t locked now: delete it when you’ve done.`); } finally { go(); }
+  say(`It’s open, and all there, in ${to}. It isn’t locked now: delete it when you’ve done.\nTo start the older InFlite on it: node tools/gen1.mjs --from ${to}`);
+}
 /** Something typed, that isn't shown if it's a secret. */
 function typed(text, secret) {
   if (!process.stdin.isTTY) throw new Error('This has to be typed by someone, in a terminal.'); const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true }); return new Promise((done, fail) => { rl.question(text, (a) => { rl.close(); if (secret) process.stdout.write('\n'); done(a.trim()); }); if (secret) rl._writeToOutput = () => {}; rl.on('SIGINT', () => { rl.close(); fail(new Error('Stopped.')); }); });
@@ -162,6 +168,6 @@ if (import.meta.main) {
   let o; try { o = asked(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exit(2); }
   try {
     if (!o.open) { if (!await backup(siteOf('live'), o.to)) process.exitCode = 1; }
-    else { const wrong = unfit(o.to); if (wrong) throw new Error(wrong); if (existsSync(o.to)) rmSync(o.to, { recursive: true }); await unlock(o.open, o.to, await typed('The words it was locked with: ', true)); const bad = await whole(o.to); if (bad.length) throw new Error(bad.join('\n')); console.log(`It’s open, and all there, in ${o.to}. It isn’t locked now: delete it when you’ve done.\nTo start the older InFlite on it: node tools/gen1.mjs --from ${o.to}`); }
+    else await reopened(o.open, o.to);
   } catch (e) { console.error(e.message); process.exitCode = 1; }
 }

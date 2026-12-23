@@ -46,6 +46,6 @@ test('only whoever runs InFlite is shown its people, and nobody is asked the ins
   const w = world(), a = await who(w, await join(w)); for (const n of ['people.all', 'letter.list', 'first.bring'] as const) { const r = await w.t.call(a, n, {}); assert.ok(!r.ok && r.error.code === 'not_allowed', n); }
   for (const [n, body] of [['identity.older'], ['identity.join', { to: 'shut' }], ['identity.help', { account: a.account, bare: true }], ['letter.take', { name: 'Ada', email: 'ada@home.example', words: 'Hello', from: 'x' }], ['access.used', { access: 'app_1', route: 'day.get' }]] as const) { const r = await w.t.call({ ...a, role: 'owner', fresh: true }, n, { body } as never); assert.ok(!r.ok && r.error.code === 'not_found', n); }
 });
-test('whatever a service says still needs the first InFlite, the owner’s page can show', () => {
-  const r = Rest.parse({ what: 'w'.repeat(40), say: 'One person has no way back in but the first InFlite.', n: 1, stops: 'shut' }); assert.ok(FirstLook.safeParse({ join: 'on', can: false, move: true, left: [{ part: r.what, say: r.say, n: r.n }], waiting: { found: 0, brought: 0, stuck: [] } }).success);
+test('whatever a service says still needs the older InFlite, the owner’s page can show', () => {
+  const r = Rest.parse({ what: 'w'.repeat(40), say: 'One person has no way back in but the older InFlite.', n: 1, stops: 'shut' }); assert.ok(FirstLook.safeParse({ join: 'on', can: false, move: true, left: [{ part: r.what, say: r.say, n: r.n }], waiting: { found: 0, brought: 0, stuck: [] } }).success);
 });

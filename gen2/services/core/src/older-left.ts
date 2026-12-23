@@ -2,6 +2,7 @@
 // row says is finished is said: anyone and anything not in the answer is still there (packages/contract/src/older.ts), so
 // someone who was never offered a move can't pass for one with nothing left to do.
 import type { Part, Standing } from '@inflite/contract';
+import type { Handlers } from '@inflite/server';
 import type { Env } from './env.ts';
 
 /** The parts that moved by changing where they live, each by the connector it came through; and those that were copied, by their area. A planned route is copied with Fitness, and looked at by itself. */
@@ -28,5 +29,4 @@ export async function standsOf(db: D1Database, accounts: string[]): Promise<Stan
   }
   return rows;
 }
-// (its route is in the contract from 2.4 on, which is where these types are said again)
-export const olderViews = { 'core.stands': async (c: { env: Pick<Env, 'DB'>; body: { accounts: string[] } }): Promise<{ rows: Standing[] }> => ({ rows: await standsOf(c.env.DB, c.body.accounts) }) };
+export const olderViews: Pick<Handlers<'core', Env>, 'core.stands'> = { 'core.stands': async (c) => ({ rows: await standsOf(c.env.DB, c.body.accounts) }) };

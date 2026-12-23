@@ -27,13 +27,13 @@ export const olderLeft: Pick<Handlers<'identity', Env>, 'identity.older'> = {
     const all = found!.results as { why: string | null; waits: number; here: number; n: number }[], count = (some: typeof all) => some.reduce((n, r) => n + r.n, 0), waits = count(all.filter((r) => r.waits)), many = (r: typeof older) => (r!.results[0] as { n: number }).n;
     const rest: Rest[] = [], add = (what: string, n: number, stops: Rest['stops'], say: string) => { if (n) rest.push({ what, n, stops, say }); };
     // (stopped, nobody can look: that isn't something left to do before stopping it)
-    add('looked', Number(!shut && !(looked !== undefined && looked > now - DAY)), 'both', looked === undefined ? 'Nobody has looked yet for people who are only in the first InFlite.' : `Nobody has looked for people who are only in the first InFlite since ${on(looked)}.`);
-    add('people', waits, 'both', waits === 1 ? '1 person hasn’t been brought across.' : `${waits} people haven’t been brought across.`);
-    const keys = many(older); add('older', keys, 'both', keys === 1 ? '1 person’s name and old Chat key are only in the first InFlite.' : `${keys} people’s names and old Chat keys are only in the first InFlite.`);
-    const due = many(owed); add('owed', due, 'shut', due === 1 ? '1 change hasn’t reached the first InFlite yet.' : `${due} changes haven’t reached the first InFlite yet.`);
+    add('looked', Number(!shut && !(looked !== undefined && looked > now - DAY)), 'both', looked === undefined ? 'Nobody has looked yet for people who are only in the older InFlite.' : `Nobody has looked for people who are only in the older InFlite since ${on(looked)}.`);
+    add('to-bring', waits, 'both', waits === 1 ? '1 person hasn’t been brought across.' : `${waits} people haven’t been brought across.`);
+    const keys = many(older); add('older', keys, 'both', keys === 1 ? '1 person’s name and old Chat key are only in the older InFlite.' : `${keys} people’s names and old Chat keys are only in the older InFlite.`);
+    const due = many(owed); add('owed', due, 'shut', due === 1 ? '1 change hasn’t reached the older InFlite yet.' : `${due} changes haven’t reached the older InFlite yet.`);
     const who = bare!.results as { name: string; way: number }[], none = who.filter((a) => !a.way).map((a) => a.name), lone = who.filter((a) => a.way).map((a) => a.name);
-    add('ways', none.length, 'shut', none.length ? `${named(none)} ${none.length === 1 ? 'has' : 'have'} no way back in but the first InFlite.` : '');
-    add('signed-in', lone.length, 'shut', lone.length ? `${named(lone)} ${lone.length === 1 ? 'is' : 'are'} only signed in through the first InFlite, with no passkey here yet.` : '');
+    add('ways', none.length, 'shut', none.length ? `${named(none)} ${none.length === 1 ? 'has' : 'have'} no way back in but the older InFlite.` : '');
+    add('signed-in', lone.length, 'shut', lone.length ? `${named(lone)} ${lone.length === 1 ? 'is' : 'are'} only signed in through the older InFlite, with no passkey here yet.` : '');
     return { accounts: (everyone!.results as { id: string }[]).map((r) => r.id), rest, owner: owners!.results.length === 1 ? (owners!.results[0] as { id: string }).id : null,
       first: { join: shut ? 'shut' : 'on', since: isoOr(first?.at) ?? null, moved: isoOr(set.get('moved_at')?.at) ?? null, found: waits, brought: count(all.filter((r) => r.here)), stuck: all.flatMap((r) => r.waits && r.why ? [{ why: r.why, n: r.n }] : []) } };
   },

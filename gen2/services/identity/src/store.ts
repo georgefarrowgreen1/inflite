@@ -127,6 +127,9 @@ export async function byToken(env: Env, token: string, now: number): Promise<{ a
 
 /** A locked copy, `w`, that's a way back in: not one for a passkey that's gone, or a recovery key that gets nobody in any more. */
 export const OPENS = "(w.kind = 'trusted' OR (w.kind = 'recovery' AND w.proof IS NOT NULL) OR (w.kind = 'passkey' AND EXISTS (SELECT 1 FROM passkeys p WHERE p.id = w.whose AND p.account = w.account)))";
+/** Sign-in ?2 of account ?1 was made by a code or a link (`backs`), and there's been no passkey for this address, ?3, since. There's nothing to confirm with, so one can be
+ *  added without: whoever the owner helped may still have the passkey of a phone they lost on the account, and can't show it's them with that. */
+export const CAME_BACK = `SELECT 1 FROM backs b JOIN sessions s ON s.id = b.session AND s.account = b.account WHERE b.account = ?1 AND s.id = ?2 AND b.by IN ('self', 'owner') AND b.used IS NOT NULL AND NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = ?1 AND p.rp = ?3 AND (b.by = 'self' OR p.created >= b.used))`;
 
 /* ---- what screens are told ---- */
 export async function meOf(env: Env, a: Account, fresh: boolean): Promise<MeOut> {

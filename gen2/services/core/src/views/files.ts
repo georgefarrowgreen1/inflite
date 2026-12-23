@@ -5,10 +5,10 @@ import { Refused, type Actor, type ItemData } from '@inflite/contract';
 import { newId, spaceOf, together, type Handlers } from '@inflite/server';
 import { broke, type Ctx, type Env } from '../env.ts';
 import { readInside } from '../inside.ts';
-import { arrived, cameAs, forgotten, named, sentAs } from '../left.ts';
+import { alikeAs, arrived, cameAs, forgotten, named, sentAs } from '../left.ts';
 import { begin, goOn, room, type Upload } from '../room.ts';
 import { canEdit, dataOf, find, make, toItem, write, type Done, type Row } from '../store.ts';
-import { known, letGo } from '../stored.ts';
+import { going, known, letGo } from '../stored.ts';
 import { clip } from './say.ts';
 import { DAY } from './when.ts';
 
@@ -152,9 +152,9 @@ export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' |
     }
   },
   async 'file.finish'(c) {
-    const db = c.env.DB, id = itemId(c.params.id), u = await mine(db, c.actor, c.params.id).catch((e: unknown) => { if (e instanceof Refused) return null; throw e; }), forget = (r: Pick<Row, 'id' | 'version'>) => together(db, [arrived(db, c.mine, id, r), db.prepare('DELETE FROM uploads WHERE id = ?1').bind(c.params.id)]);
+    const db = c.env.DB, id = itemId(c.params.id), u = await mine(db, c.actor, c.params.id).catch((e: unknown) => { if (e instanceof Refused) return null; throw e; }), forget = (r: Pick<Row, 'id' | 'version'>, ...more: D1PreparedStatement[]) => together(db, [arrived(db, c.mine, id, r), db.prepare('DELETE FROM uploads WHERE id = ?1').bind(c.params.id), ...more]), madeBy = async (r: Row) => await db.prepare("SELECT id FROM journal WHERE item = ?1 AND did = 'made' ORDER BY at LIMIT 1").bind(r.id).first<string>('id') ?? newId('jrn');
     // (finished already, and the answer was lost on its way back: it's the same file)
-    const sent = !u && await cameAs(db, c.mine, id), r = sent ? await find(db, c.actor, sent, { gone: true }).catch(() => null) : null; if (r) return { item: toItem(r, c.actor), journal: await db.prepare("SELECT id FROM journal WHERE item = ?1 AND did = 'made' ORDER BY at LIMIT 1").bind(r.id).first<string>('id') ?? newId('jrn') };
+    const sent = !u && await cameAs(db, c.mine, id), r = sent ? await find(db, c.actor, sent, { gone: true }).catch(() => null) : null; if (r) return { item: toItem(r, c.actor), journal: await madeBy(r) };
     const had = await landed(c, c.params.id, u?.key ?? keyOf(c.params.id)); if (had) { if (u) await forget(had.item); return had; } if (!u) throw new Refused('not_found', 'That upload isn’t here any more. Start it again.');
     const over = u.replaces && await theirs(c, u.replaces).catch((e: unknown) => { if (e instanceof Refused) return null; throw e; });
     if (!over && !await canEdit(db, c.actor, u.space)) { await drop(c.env, u); throw new Refused('not_allowed', 'You can’t add to that space any more, so the file wasn’t kept.'); }
@@ -172,6 +172,8 @@ export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' |
     // (and it's theirs now, not whoever's that was, so it's their own room it has to have. Refused, it's kept, and can land once there is some)
     if (u.replaces) { await db.prepare('UPDATE uploads SET replaces = NULL, at = 0 WHERE id = ?1').bind(u.id).run(); await goOn(c.env, { ...u, replaces: null, at: 0 }, +c.now); }
     const folder = u.folder && await folderIn(c, u.folder, u.space).then(() => true, () => false) ? u.folder : null;
+    // (come from there already: that's the file, and these bytes aren't needed)
+    const same = u.replaces ? null : await alikeAs(c.env, c.mine, id, u, folder), as = same && await find(db, c.actor, same).catch(() => null); if (as) { await forget(as, ...going(db, [u.key], +c.now)); await letGo(c.env, [u.key], +c.now); return { item: toItem(as, c.actor), journal: await madeBy(as) }; }
     const { item, journal, row } = await make(c, { type: 'document', id, title: u.name, space: u.space === c.actor.account ? 'me' : u.space, data: { kind: 'file', file: u.key, mime: u.mime, size: u.size, ...(folder ? { folder } : {}) } }, { file: true });
     await forget(item); c.later(readInside(c.env, row)); return { item, journal };
   },

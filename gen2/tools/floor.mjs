@@ -13,6 +13,7 @@ export const FLOORS = [
   { version: '2.1.1', why: 'Files can share what’s stored now, and an older version would delete some that are still wanted.', once: '2.1.2' },
   { version: '2.2.1', why: 'Chats live here, and an older version would send people to the old Chat. Go back to it first, in Settings.', when: { db: 'chat', sql: "SELECT count(*) AS n FROM facts WHERE k = 'home' AND v = 'here'" } },
   { version: '2.4.1', why: 'Someone’s training lives here now, and an older version would look for it in the older InFlite, and add their rides to neither.', when: { db: 'core', sql: "SELECT count(*) AS n FROM homes WHERE part = 'gen1-fitness' AND back IS NULL" } },
+  { version: '2.5.1', why: 'Someone has an earlier key put aside, and an older version wouldn’t know of it. This ends by itself when the last one’s time is up.', when: { db: 'identity', sql: 'SELECT count(*) AS n FROM old_keys' } },
 ];
 
 /** What a release that doesn't say its number counts as: none did before 2.1. */

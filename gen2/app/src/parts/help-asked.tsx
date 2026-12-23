@@ -5,6 +5,7 @@ import type { AnswerOf } from '@inflite/contract';
 import { call, confirmThen, load, refresh, useRoute } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import { useNow } from './now.ts';
+import { heldSaid, type Held } from './getting-in.ts';
 import { whenSaid } from './said.ts';
 import { dateName, dayAt, sameName } from './words.ts';
 import { useAccounts } from './ways-back.tsx';
@@ -40,11 +41,10 @@ function One({ of: a, alike, on, onTalking }: { of: Ask; alike: boolean; on: boo
     <Stack gap={3}>{which}<Text size={2}>{a.taken ? `Someone else ${first} trusts is helping. If it’s you they’ve called, ask them to start again.` : `Call ${first} on a number you know, or see them. When you’re sure it’s them, go on, and their screen will show two words to read to you.`}</Text><Trouble of={doing.error} /></Stack></Card>;
 }
 
-export type Held = NonNullable<AnswerOf<'access.list'>['held']>[number];
-/** Someone who's trusted has said yes to whoever's asking to be this person. If that isn't them, one press ends it. */
+/** Someone's being let in as this person, or wants to start their account again. If that isn't them, one press ends it. */
 export function LettingIn({ of }: { of: Held[] | undefined }) {
   const doing = useDoing(), { now, zone } = useNow(); if (!of?.length) return null;
   const stop = (h: Held) => void doing.run(async () => { await confirmThen(() => call('recover.refuse', { params: { id: h.id } })); await refresh((n) => n === 'access.list'); say('They’ve been stopped'); });
-  return <>{of.map((h) => <Card key={h.id} title={`${h.by} is letting someone in as you`} actions={<Button kind="bad" disabled={!!doing.busy} onClick={() => stop(h)}>{doing.busy ? 'Stopping them' : 'Stop them'}</Button>}>
-    <Stack gap={3}><Text size={2}>{`${Date.parse(h.from) > now ? `They can get into your account ${fromSaid(h.from, zone, now)}` : 'They can get into your account now'}. It began ${whenSaid(h.at, zone, now)}${h.where ? `, near ${h.where}` : ''}. If you didn’t ask ${h.by} for help, stop them now, and take ${h.by} off the people you trust.`}</Text><Trouble of={doing.error} /></Stack></Card>)}</>;
+  return <>{of.map((h) => ({ ...h, ...heldSaid(h) })).map((h) => <Card key={h.id} title={h.title} actions={<Button kind="bad" disabled={!!doing.busy} onClick={() => stop(h)}>{doing.busy ? 'Stopping them' : 'Stop them'}</Button>}>
+    <Stack gap={3}><Text size={2}>{`${h.can} ${Date.parse(h.from) > now ? fromSaid(h.from, zone, now) : 'now'}. It began ${whenSaid(h.at, zone, now)}${h.where ? `, near ${h.where}` : ''}. ${h.wrong}`}</Text><Trouble of={doing.error} /></Stack></Card>)}</>;
 }

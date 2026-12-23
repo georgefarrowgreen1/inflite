@@ -32,24 +32,24 @@ test('someone who’s being removed here holds nothing up and isn’t named, and
 });
 test('whose InFlite it is, is only said when that’s one person', async () => { const w = world(); assert.equal((await w.asked()).owner, null); const maya = await w.person('Maya', { role: 'owner', gen1: null }); assert.equal((await w.asked()).owner, maya); await w.person('Tom', { role: 'owner' }); assert.equal((await w.asked()).owner, null); });
 test('people have to have been looked for in the last day', async () => {
-  const w = world(), looked = async () => (await w.asked()).rest; assert.deepEqual(await looked(), [{ what: 'looked', n: 1, stops: 'both', say: 'Nobody has looked yet for people who are only in the first InFlite.' }]);
-  await w.says('found_at', w.now - 2 * DAY); assert.deepEqual((await looked()).map((r) => r.say), [`Nobody has looked for people who are only in the first InFlite since ${day(w.now - 2 * DAY)}.`]); await w.says('found_at', w.now - DAY / 2); assert.deepEqual(await looked(), []);
+  const w = world(), looked = async () => (await w.asked()).rest; assert.deepEqual(await looked(), [{ what: 'looked', n: 1, stops: 'both', say: 'Nobody has looked yet for people who are only in the older InFlite.' }]);
+  await w.says('found_at', w.now - 2 * DAY); assert.deepEqual((await looked()).map((r) => r.say), [`Nobody has looked for people who are only in the older InFlite since ${day(w.now - 2 * DAY)}.`]); await w.says('found_at', w.now - DAY / 2); assert.deepEqual(await looked(), []);
   await w.says('found_at', w.now - 9 * DAY); await w.says('first', w.now - 3 * DAY, 'shut'); assert.deepEqual(await looked(), [], 'once it’s been stopped, nobody can');
 });
 test('anyone found there who isn’t here yet stops both; one who came by themselves meanwhile is here', async () => {
   const w = world(); await w.person('Maya'); await w.found('g1-Maya'); await w.person('Tom', { gen1: 'g2' }); await w.found('g2', { done: 5 }); await w.person('Una', { gen1: 'g3', made: 1 }); await w.found('g3', { done: 5, why: 'made' }); for (const why of ['gone', 'left']) await w.found(`g-${why}`, { done: 5, why }); assert.deepEqual(await left(w), []);
-  await w.found('g4', { why: 'going' }); assert.deepEqual(await left(w), [{ what: 'people', n: 1, stops: 'both', say: '1 person hasn’t been brought across.' }]); await w.found('g5'); await w.found('g6', { why: 'going' });
+  await w.found('g4', { why: 'going' }); assert.deepEqual(await left(w), [{ what: 'to-bring', n: 1, stops: 'both', say: '1 person hasn’t been brought across.' }]); await w.found('g5'); await w.found('g6', { why: 'going' });
   const r = await w.asked(); assert.equal(r.rest[0]!.say, '3 people haven’t been brought across.'); assert.deepEqual([r.first.found, r.first.brought, r.first.stuck], [3, 3, [{ why: 'going', n: 2 }]], 'whoever has gone from there, or left here, wasn’t brought');
 });
 test('what’s only there of someone who came from it stops both, and one made from here has nothing there to keep', async () => {
-  const w = world(); await w.person('Maya', { older: false }); await w.person('Tom', { made: 1 }); assert.deepEqual(await left(w), [{ what: 'older', n: 1, stops: 'both', say: '1 person’s name and old Chat key are only in the first InFlite.' }]);
-  await w.person('Ada', { older: false }); assert.equal((await left(w))[0]!.say, '2 people’s names and old Chat keys are only in the first InFlite.');
+  const w = world(); await w.person('Maya', { older: false }); await w.person('Tom', { made: 1 }); assert.deepEqual(await left(w), [{ what: 'older', n: 1, stops: 'both', say: '1 person’s name and old Chat key are only in the older InFlite.' }]);
+  await w.person('Ada', { older: false }); assert.equal((await left(w))[0]!.say, '2 people’s names and old Chat keys are only in the older InFlite.');
 });
-test('what’s still owed to it stops only stopping it', async () => { const w = world(), owe = (what: string) => w.run('INSERT INTO owed (gen1, what, at) VALUES (?, ?, 1)', 'g1', what); await owe('end'); assert.deepEqual(await left(w), [{ what: 'owed', n: 1, stops: 'shut', say: '1 change hasn’t reached the first InFlite yet.' }]); await owe('rename'); assert.equal((await left(w))[0]!.say, '2 changes haven’t reached the first InFlite yet.'); });
+test('what’s still owed to it stops only stopping it', async () => { const w = world(), owe = (what: string) => w.run('INSERT INTO owed (gen1, what, at) VALUES (?, ?, 1)', 'g1', what); await owe('end'); assert.deepEqual(await left(w), [{ what: 'owed', n: 1, stops: 'shut', say: '1 change hasn’t reached the older InFlite yet.' }]); await owe('rename'); assert.equal((await left(w))[0]!.say, '2 changes haven’t reached the older InFlite yet.'); });
 test('someone with no way back in but the first one is said by name', async () => {
-  const w = world(), ada = await w.person('Ada', { passkey: false }), ways = async () => (await left(w)).map((r) => [r.what, r.n, r.stops, r.say]); assert.deepEqual(await ways(), [['ways', 1, 'shut', 'Ada has no way back in but the first InFlite.']]);
-  await w.session(ada); assert.equal((await ways()).length, 1, 'signed in through it or not, it’s said once'); await w.person('Tom', { passkey: 'older.example' }); assert.equal((await ways())[0]![3], 'Ada and Tom have no way back in but the first InFlite.', 'a passkey for another address is no use here');
-  for (const n of ['Una', 'Vic']) await w.person(n, { passkey: false }); assert.equal((await ways())[0]![3], 'Ada, Tom and 2 others have no way back in but the first InFlite.');
+  const w = world(), ada = await w.person('Ada', { passkey: false }), ways = async () => (await left(w)).map((r) => [r.what, r.n, r.stops, r.say]); assert.deepEqual(await ways(), [['ways', 1, 'shut', 'Ada has no way back in but the older InFlite.']]);
+  await w.session(ada); assert.equal((await ways()).length, 1, 'signed in through it or not, it’s said once'); await w.person('Tom', { passkey: 'older.example' }); assert.equal((await ways())[0]![3], 'Ada and Tom have no way back in but the older InFlite.', 'a passkey for another address is no use here');
+  for (const n of ['Una', 'Vic']) await w.person(n, { passkey: false }); assert.equal((await ways())[0]![3], 'Ada, Tom and 2 others have no way back in but the older InFlite.');
 });
 test('a passkey here, a proved address, a recovery key that works or someone trusted is a way back in', async () => {
   const w = world(), none = async () => (await left(w)).filter((r) => r.what === 'ways').length; await w.person('Maya'); await w.person('Tom', { passkey: false, email: 'tom@home.example' }); await w.person('Una', { passkey: false, made: 1, email: 'una@home.example', own: 1 }); assert.equal(await none(), 0);
@@ -58,7 +58,7 @@ test('a passkey here, a proved address, a recovery key that works or someone tru
 });
 test('so is somebody whose sign-in rests on it alone, while they’ve no passkey here to come back with', async () => {
   const w = world(), tom = await w.person('Tom', { passkey: false, email: 'tom@home.example' }), maya = await w.person('Maya'); await w.session(maya); await w.session(tom, 0); await w.session(tom, 1, w.now - 200 * DAY, w.now - 201 * DAY); await w.session(tom, 1, w.now, w.now - 400 * DAY); assert.deepEqual(await left(w), []);
-  await w.session(tom); await w.session(tom); assert.deepEqual(await left(w), [{ what: 'signed-in', n: 1, stops: 'shut', say: 'Tom is only signed in through the first InFlite, with no passkey here yet.' }]);
+  await w.session(tom); await w.session(tom); assert.deepEqual(await left(w), [{ what: 'signed-in', n: 1, stops: 'shut', say: 'Tom is only signed in through the older InFlite, with no passkey here yet.' }]);
 });
 test('how it stands is said beside it, by when it was last changed and not by what was written', async () => {
   const w = world(); assert.deepEqual((await w.asked()).first, { join: 'on', since: null, moved: null, found: 0, brought: 0, stuck: [] }); await w.says('moved_at', DAY, 'whenever'); await w.says('first', 2 * DAY, 'shut');

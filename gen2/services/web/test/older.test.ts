@@ -24,7 +24,7 @@ test('every ten minutes, both are done, and one that can’t be doesn’t stop t
 
 /* ---- asking them all ---- */
 const HERE = (accounts: string[], parts: Part[], is: Standing['is'] = 'here'): Standing[] => accounts.flatMap((account) => parts.map((part) => ({ account, part, is, chose: false }))), its = (c: Call) => (c.body as unknown as { accounts: string[] }).accounts, MAIL = ['mail'] as Part[];
-/** Identity knows these accounts, mail is as it's told, and what's written down is kept. Core and Chat are asked too, once the contract has their question. */
+/** Identity knows these accounts, mail is as it's told, and what's written down is kept. Core and Chat are asked too, and say what they're pretended to. */
 function asks(accounts: string[], more: object = {}) {
   const s = stage(), w = world(s.env, { waitUntil() {} }, OWN, null) as World; s.answers['identity.older'] = () => ({ accounts, rest: [], ...more }); s.answers['mail.stands'] = (c) => ({ rows: HERE(its(c), MAIL), rest: [] }); s.answers['live.older'] = () => ({ rest: [], quiet: null });
   const quietly = async <T,>(f: () => Promise<T>) => { const wrote: string[] = [], was = console.error; console.error = (x: string) => { wrote.push(x); }; try { return { it: await f(), wrote }; } finally { console.error = was; } };
@@ -38,8 +38,8 @@ test('one that can’t answer has everyone’s left, and it’s written down wit
     const x = asks(['acc_ada', 'acc_tom']); x.s.answers['mail.stands'] = no; const { it, wrote } = await x.quietly(() => stillOlder(x.w)); assert.equal(it.find((p) => p.part === 'mail')!.n, 2); assert.ok(wrote.some((l) => /"service":"mail"/.test(l))); assert.ok(!wrote.join().includes('acc_') && !wrote.filter((l) => /couldn’t say/.test(l)).join().includes('SECRET'));
   }
 });
-test('a service this release hasn’t got is one that didn’t answer', async () => {
-  const x = asks(['acc_ada']); const { it } = await x.quietly(() => standings(x.w, ['acc_ada'])); const asked = new Set(x.s.names()); for (const s of new Set(Object.values(PARTS))) assert.equal(it.silent.includes(s), !asked.has(`${s}.stands` as RouteName), s); assert.ok(!it.silent.includes('mail'));
+test('every service that has a part is asked for it', async () => {
+  const x = asks(['acc_ada']); const { it } = await x.quietly(() => standings(x.w, ['acc_ada'])); for (const s of new Set(Object.values(PARTS))) assert.ok(x.s.names().includes(`${s}.stands`), s); assert.deepEqual(it.silent, []);
 });
 test('nobody answers for a part that isn’t theirs', async () => {
   const x = asks(['acc_ada']); x.s.answers['mail.stands'] = () => ({ rows: HERE(['acc_ada'], ['files', 'chat', 'mail']), rest: [] }); const { it } = await x.quietly(() => standings(x.w, ['acc_ada'])); assert.deepEqual(it.rows.filter((r) => PARTS[r.part] === 'mail').map((r) => r.part), MAIL); assert.ok(!it.rows.some((r) => r.part === 'files' || r.part === 'chat'));
@@ -56,11 +56,11 @@ test('when identity can’t say who there is, there’s no answer at all, and no
 });
 test('nobody there at all: nobody’s asked after, and nothing’s left', async () => { const x = asks([]); assert.ok([...(await x.older()).values()].every((p) => p.n === 0)); assert.equal(x.mail().length, 0); });
 test('every ten minutes the real answer is what’s kept', async () => {
-  const x = asks(['acc_ada']); await x.quietly(() => keepOlder(x.w)); const kept = x.s.asked.find((a) => a.name === 'older.keep')!.call.body as unknown as { parts: Older }; assert.deepEqual(kept.parts.map((p) => p.part), Object.keys(PARTS)); assert.equal(kept.parts.find((p) => p.part === 'mail')!.n, 0);
+  const x = asks(['acc_ada']); await x.quietly(() => keepOlder(x.w)); const kept = x.s.asked.find((a) => a.name === 'older.keep')!.call.body as unknown as { parts: Older }; assert.deepEqual(kept.parts.map((p) => p.part), Object.keys(PARTS)); assert.equal(kept.parts.find((p) => p.part === 'mail')!.n, 0); assert.ok(!JSON.stringify(kept).includes('acc_'), 'how many, and never whose');
 });
 test('the owner’s page is given everything else that leans on it, whoever said so', async () => {
-  const one = (what: string) => ({ what, say: what, n: 1, stops: 'shut' as const }), first = { join: 'on', since: null, moved: '2026-03-01T00:00:00.000Z', found: 2, brought: 1, stuck: [] }, x = asks(['acc_ada'], { rest: [one('owed')], first }); x.s.answers['live.older'] = () => ({ rest: [one('devices')], quiet: null }); x.s.answers['mail.stands'] = () => ({ rows: [], rest: [one('mail')] });
-  const { it } = await x.quietly(() => leansOn(x.w)); assert.deepEqual(it.rest.filter((r) => !r.what.startsWith('silent-')).map((r) => r.what), ['owed', 'devices', 'mail']); assert.deepEqual(it.first, first); assert.equal(it.parts.find((p) => p.part === 'mail')!.n, 1);
+  const one = (what: string) => ({ what, say: what, n: 1, stops: 'shut' as const }), first = { join: 'on', since: null, moved: '2026-03-01T00:00:00.000Z', found: 2, brought: 1, stuck: [] }, x = asks(['acc_ada'], { rest: [one('owed')], first }); x.s.answers['live.older'] = () => ({ rest: [one('devices')], asleep: 2, quiet: null }); x.s.answers['mail.stands'] = () => ({ rows: [], rest: [one('new-mail')] });
+  const { it } = await x.quietly(() => leansOn(x.w)); assert.deepEqual(it.rest.filter((r) => !r.what.startsWith('silent-')).map((r) => r.what), ['owed', 'devices', 'new-mail']); assert.deepEqual(it.first, first); assert.equal(it.asleep, 2); assert.deepEqual(it.whose.mail, ['acc_ada']); assert.equal(it.parts.find((p) => p.part === 'mail')!.n, 1);
 });
 test('it’s quiet thirty days after the address moved or the last late thing came, whichever’s later, and not before it has moved', async () => {
   const quiet = async (moved: string | null, late: string | null) => { const x = asks([], { first: { join: 'on', since: null, moved, found: 0, brought: 0, stuck: [] } }); x.s.answers['live.older'] = () => ({ rest: [], quiet: late }); return (await x.quietly(() => leansOn(x.w))).it.quiet; };

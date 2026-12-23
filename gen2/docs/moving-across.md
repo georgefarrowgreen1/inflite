@@ -2,6 +2,8 @@
 
 How people and their things come from the first InFlite to this one, what each device may still be holding, and what happens to it. The commands, and the order the addresses are given in, are in [going live](going-live.md), section 8.
 
+InFlite 2 only brings people it’s been told of. `node tools/older/accounts.mjs live` looks for who has an account in the older one, by their ids and nothing else, and prints how to tell it. Do that first, and again on the day an address moves.
+
 **Nothing in the first InFlite is deleted by any of it**, so each step can be gone back on.
 
 ## What comes, and how

@@ -2,8 +2,9 @@
 // left on a device. Someone else's is answered as if there were no such thing. And a file it hadn't sent from a device yet,
 // which is one file here however often it's sent.
 import type { OldPart } from '@inflite/contract';
-import { hashText, type Handlers } from '@inflite/server';
+import { b64u, hashText, type Handlers } from '@inflite/server';
 import type { Env } from './env.ts';
+import type { Upload } from './room.ts';
 import { dataOf, visible, type Row } from './store.ts';
 
 /** How each part is known here: what it's an item of, the connector it came through, and what it was copied as. (Files come two ways: the ordinary copy, and `left`, from a device) */
@@ -35,6 +36,13 @@ export async function sentAs(db: D1Database, account: string, ref: string): Prom
 }
 /** What it was called there, written down before it goes up. (Apart from the ordinary copy's, which counts its own against what's there) */
 export const named = (db: D1Database, account: string, ref: string, item: string, size: number, now: number) => db.prepare("INSERT INTO carried (account, area, ref, item, kind, more, size, state, at) VALUES (?1, 'left', ?2, ?3, 'file', json_object('own', ?3), ?4, 'found', ?5) ON CONFLICT DO UPDATE SET item = excluded.item, state = 'found', here = NULL, size = excluded.size, at = excluded.at").bind(account, ref, item, size, now);
+/** The ordinary copy of the very same file, where this one would go. The older InFlite may have had it from the device all along, and its answer been
+ *  lost: there it has an id of its own, which the device never learnt, so only its name, its place and what's in it can say. Null: it's a new one. */
+export async function alikeAs(env: Env, account: string, own: string, u: Pick<Upload, 'key' | 'size' | 'name' | 'space'>, folder: string | null): Promise<string | null> {
+  const { results } = await env.DB.prepare(`SELECT i.id, c.sha FROM carried l JOIN carried c ON c.account = l.account JOIN items i ON i.id = c.item WHERE l.account = ?1 AND l.area = 'left' AND json_extract(l.more, '$.own') = ?2 AND c.area = 'files' AND c.kind = 'file' AND c.part = '' AND c.size = ?3 AND c.sha IS NOT NULL
+    AND i.deleted IS NULL AND i.title = ?4 AND i.space = ?5 AND json_extract(i.data, '$.folder') IS ?6 AND json_extract(i.data, '$.file') = c.key`).bind(account, own, u.size, u.name, u.space, folder).all<{ id: string; sha: string }>(); if (!results.length) return null;
+  const o = await env.FILES.get(u.key); if (!o) return null; const sum = new (crypto as unknown as { DigestStream: typeof DigestStream }).DigestStream('SHA-256'); await o.body.pipeTo(sum); const sha = b64u(await sum.digest); return results.find((r) => r.sha === sha)?.id ?? null;
+}
 /** It's a file here now, `r`: the one its upload was named for, `own`, or the one whose place it took. Nothing happens for one that never had a name there. */
 export const arrived = (db: D1Database, account: string, own: string, r: Pick<Row, 'id' | 'version'>) => db.prepare("UPDATE carried SET state = 'here', here = ?4, item = ?3 WHERE account = ?1 AND area = 'left' AND json_extract(more, '$.own') = ?2").bind(account, own, r.id, r.version);
 /** It never became one. */

@@ -23,10 +23,7 @@ const NO_OTHER = (a: string, rp: string) => `NOT EXISTS (SELECT 1 FROM passkeys 
 /** Account ?1 has stopped one the owner made, since ?2. */
 const STOPPED = "SELECT 1 FROM backs b WHERE b.account = ?1 AND b.by = 'owner' AND b.stopped > ?2";
 /** What's waiting to let someone in to account ?1 at ?2, for the list of what can: beside whoever's being helped by someone they trust. */
-export const HELD_BACKS = `SELECT b.id, NULL AS place, b.created AS at, b.ready, CASE b.by WHEN 'owner' THEN COALESCE((SELECT name FROM accounts WHERE role = 'owner' AND gone IS NULL ORDER BY created LIMIT 1), 'Whoever runs InFlite') WHEN 'self' THEN 'A code sent to your email' ELSE COALESCE((SELECT device FROM sessions WHERE id = b.session), 'Another device') END AS name FROM backs b WHERE b.account = ?1 AND ${GOING('b', '?2')} ORDER BY b.created`;
-/** Sign-in ?2 of account ?1 was made by one of these, and there's been no passkey for this address, ?3, since. There's nothing to confirm with, so one can be
- *  added without: whoever the owner helped may still have the passkey of a phone they lost on the account, and can't show it's them with that. */
-export const CAME_BACK = `SELECT 1 FROM backs b JOIN sessions s ON s.id = b.session AND s.account = b.account WHERE b.account = ?1 AND s.id = ?2 AND b.by IN ('self', 'owner') AND b.used IS NOT NULL AND NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = ?1 AND p.rp = ?3 AND (b.by = 'self' OR p.created >= b.used))`;
+export const HELD_BACKS = `SELECT b.id, CASE b.by WHEN 'self' THEN 'code' ELSE b.by END AS how, NULL AS place, b.created AS at, b.ready, CASE b.by WHEN 'owner' THEN COALESCE((SELECT name FROM accounts WHERE role = 'owner' AND gone IS NULL ORDER BY created LIMIT 1), 'Whoever runs InFlite') WHEN 'self' THEN 'A code sent to your email' ELSE COALESCE((SELECT device FROM sessions WHERE id = b.session), 'Another device') END AS name FROM backs b WHERE b.account = ?1 AND ${GOING('b', '?2')} ORDER BY b.created`;
 /** `soon`: said again an hour before. It has a tag of its own, or it'd take the place of the one that can stop it by itself. */
 const tagOf = (id: string) => `held-${id}`, soonOf = (id: string) => `soon-${id}`;
 /** All of them over, by whoever has just said that only this device is theirs. */

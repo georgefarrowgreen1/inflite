@@ -239,7 +239,7 @@ Each is a yes of its own from the **owner**.
 
 | | What | How | Before it can |
 | --- | --- | --- | --- |
-| 1 | Everyone brought, and their things moved, a part at a time | Settings, People, the page about the first InFlite: “Bring people across”. Then each part’s own page ([moving across](moving-across.md)) | Each part’s own yes |
+| 1 | Everyone brought, and their things moved, a part at a time | `node tools/older/accounts.mjs live` looks for who’s there, and prints how to tell InFlite. Then Settings, People, the page about the older InFlite: “Bring people across”. Then each part’s own page ([moving across](moving-across.md)) | Each part’s own yes |
 | 2 | InFlite 2 answers at both addresses | An ordinary release | Both addresses are given to Google, Microsoft, Strava and Wahoo as somewhere people may come back to |
 | 3 | The spare names, then the status page | `spare`, then `status` | The new status page has run for a fortnight |
 | 4 | Money, Weather and Mail’s own addresses | `money`, `weather`, `mail`, one at a time | Nobody’s things of that part are only in the older one, and it’s been quiet for a week |
@@ -267,7 +267,7 @@ It’s refused until all of this is so, and says which isn’t. To look without 
 
    To open it again: `node tools/backup.mjs open FILE --to FOLDER`.
 2. **Builder. The practice on staging**, less than a fortnight old: `node tools/practice.mjs home --env next` is the list.
-3. **Owner. Everyone brought**, and nobody’s things left only in the older one. Someone who has never opened InFlite 2 stops it too, until they’ve been brought. On the day, `node tools/ready.mjs live --older` has to say Yes as well to the accounts, the names and Chat keys, the passkeys, the ways back in and the owner. The switch doesn’t look at that itself. The lines under those are for later, before the older one is stopped.
+3. **Owner. Everyone brought**, and nobody’s things left only in the older one. Someone who has never opened InFlite 2 stops it too, until they’ve been brought. On the day, look for who’s there once more (`node tools/older/accounts.mjs live`), as somebody may have joined it since, and bring them. A look is good for a day. Then `node tools/ready.mjs live --older` has to say Yes as well to the accounts, the names and Chat keys, the passkeys, the ways back in and the owner. The switch doesn’t look at that itself. The lines under those are for later, before the older one is stopped.
 4. **Builder.** The release that’s out knows both addresses, nothing’s in the middle of moving, and nothing’s wrong on the status page.
 5. **Owner.** Both addresses are given to Google and the rest. Only you can see that, so say it: add `--returns-done`.
 

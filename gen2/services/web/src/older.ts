@@ -1,6 +1,6 @@
 // What still lives only in the first generation, asked of every service at once: for the owner's page, and every ten minutes
 // for the tools, which can't ask as the owner but can read a database. A service that doesn't answer counts as everything left.
-import { PARTS, Refused, routes, stillThere, type AnswerOf, type Rest, type RouteName, type Standing } from '@inflite/contract';
+import { PARTS, Refused, stillThere, whoseThere, type AnswerOf, type Rest, type Standing } from '@inflite/contract';
 import { itself, say, send } from './calls.ts';
 import type { World } from './env.ts';
 
@@ -15,11 +15,7 @@ const heard = <T>(w: World, service: string, p: Promise<T>): Promise<T | null> =
 /** How these accounts stand, part by part. `silent`: services that couldn't say, whose rows aren't here at all: some of an answer could pass for the whole. `owner`: whose InFlite this is, without which mail can't say that anyone had none. */
 export async function standings(w: World, accounts: string[], owner: string | null = null): Promise<{ rows: Standing[]; rest: Rest[]; silent: Service[] }> {
   const lots = Array.from({ length: Math.ceil(accounts.length / LOT) }, (_, i) => accounts.slice(i * LOT, (i + 1) * LOT)), as = owner ? { ...itself(owner), role: 'owner' as const } : US;
-  const ask = async (service: Service) => {
-    // (its question comes with the release that built it)
-    const n = `${service}.stands` as 'mail.stands'; if (!Object.hasOwn(routes, n)) throw new Refused('busy');
-    return Promise.all(lots.map((lot) => send(w, n, as, { body: { accounts: lot } })));
-  };
+  const ask = (service: Service): Promise<{ rows: Standing[]; rest?: Rest[] }[]> => Promise.all(lots.map((lot) => send(w, `${service}.stands`, as, { body: { accounts: lot } })));
   const said = await Promise.all(SERVICES.map(async (service) => ({ service, all: await heard(w, service, ask(service)) })));
   // (nobody answers for a part that isn't theirs)
   return { rows: said.flatMap(({ service, all }) => (all ?? []).flatMap((a) => a.rows.filter((r) => PARTS[r.part] === service))), rest: said.flatMap(({ all }) => (all ?? []).flatMap((a) => a.rest ?? [])), silent: said.filter((s) => !s.all).map((s) => s.service) };
@@ -27,9 +23,9 @@ export async function standings(w: World, accounts: string[], owner: string | nu
 /** Asks identity for the accounts, then each service about them. Afresh every time: nothing here is remembered. If identity can't say who there is, there's no answer. */
 export async function stillOlder(w: World): Promise<Older> { const { accounts, owner = null } = await everyone(w); return stillThere(accounts, (await standings(w, accounts, owner)).rows); }
 /** All that still leans on the first one, for whoever decides whether its address may move or it may be stopped. One that couldn't say is itself something left. `quiet`: thirty days after the address moved or the last late thing came, whichever's later; null until it has moved, and while live can't say. */
-export async function leansOn(w: World): Promise<{ parts: Older; rest: Rest[]; quiet: string | null; first: First | null }> {
+export async function leansOn(w: World): Promise<{ parts: Older; whose: ReturnType<typeof whoseThere>; rest: Rest[]; asleep: number; quiet: string | null; first: First | null }> {
   const { accounts, rest, owner = null, first = null } = await everyone(w), [s, live] = await Promise.all([standings(w, accounts, owner), heard(w, 'live', send(w, 'live.older', US))]), silent = [...s.silent, ...live ? [] : ['live' as const]];
-  return { parts: stillThere(accounts, s.rows), first, quiet: live && first?.moved ? new Date(Math.max(Date.parse(first.moved) + MONTH, live.quiet ? Date.parse(live.quiet) : 0)).toISOString() : null,
+  return { parts: stillThere(accounts, s.rows), whose: whoseThere(accounts, s.rows), first, asleep: live?.asleep ?? 0, quiet: live && first?.moved ? new Date(Math.max(Date.parse(first.moved) + MONTH, live.quiet ? Date.parse(live.quiet) : 0)).toISOString() : null,
     rest: [...rest, ...live?.rest ?? [], ...s.rest, ...silent.map((x): Rest => ({ what: `silent-${x}`, n: 1, stops: 'both', say: `${NAMED[x]} couldn’t say what’s left just now. Try again in a minute.` }))] };
 }
 /** What it said is kept by live, where the tools can read it. Nothing's kept when it couldn't be asked, so the last answer grows old, and they stop at an old one. */

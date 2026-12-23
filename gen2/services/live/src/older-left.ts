@@ -4,6 +4,8 @@ import type { Rest } from '@inflite/contract';
 import { iso, type Handlers } from '@inflite/server';
 import type { Deps, Env } from './types.ts';
 
+/** A device that hasn't been heard from for this long may never be: wiped, sold, or its store let go of by the browser. It's said, and stops nothing. */
+const ASLEEP = 60;
 const DAY = 864e5, on = (t: number) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' }), people = (n: number) => n === 1 ? '1 person’s things' : `${n} people’s things`;
 /** `moves.late` says how many things came late and never when, so the time it last went up is noted beside what else a move remembers. (Going back and moving again starts the count afresh, and nothing came then.) */
 const noted = (now: number, db: D1Database) => db.prepare(`UPDATE moves SET was = json_set(was, '$.lateSeen', json_object('n', late, 'at', CASE WHEN late > coalesce(json_extract(was, '$.lateSeen.n'), 0) THEN ?1 ELSE json_extract(was, '$.lateSeen.at') END)) WHERE late <> coalesce(json_extract(was, '$.lateSeen.n'), 0)`).bind(now);
@@ -13,13 +15,13 @@ const LEANING = `SELECT count(DISTINCT c.account) AS n FROM connections c WHERE 
 
 export const olderViews = (d: Deps): Pick<Handlers<'live', Env>, 'live.older' | 'older.keep'> => ({
   'live.older': async (c) => {
-    const db = c.env.DB, [, moving, joined, devices, late] = await db.batch<{ n: number; at: number | null }>([noted(d.now(), db), db.prepare("SELECT count(DISTINCT account) AS n FROM moves WHERE state IN ('moving', 'returning')"), db.prepare(LEANING),
-      db.prepare('SELECT count(*) AS n, max(at) AS at FROM left_devices WHERE waiting > 0'), db.prepare("SELECT max(json_extract(was, '$.lateSeen.at')) AS at FROM moves")]), one = (r: typeof moving) => r!.results[0]!;
-    const rest: Rest[] = [], going = one(moving).n, still = one(joined).n, { n, at } = one(devices), last = one(late).at;
+    const db = c.env.DB, [, moving, joined, devices, late] = await db.batch<{ n: number; at: number | null; asleep: number }>([noted(d.now(), db), db.prepare("SELECT count(DISTINCT account) AS n FROM moves WHERE state IN ('moving', 'returning')"), db.prepare(LEANING),
+      db.prepare('SELECT count(*) FILTER (WHERE at > ?1) AS n, max(at) AS at, count(*) FILTER (WHERE at <= ?1) AS asleep FROM left_devices WHERE waiting > 0').bind(d.now() - ASLEEP * DAY), db.prepare("SELECT max(json_extract(was, '$.lateSeen.at')) AS at FROM moves")]), one = (r: typeof moving) => r!.results[0]!;
+    const rest: Rest[] = [], going = one(moving).n, still = one(joined).n, { n, at, asleep } = one(devices), last = one(late).at;
     if (going) rest.push({ what: 'moves', n: going, stops: 'both', say: `${people(going)} are on their way.` });
-    if (still) rest.push({ what: 'connections', n: still, stops: 'shut', say: `${people(still)} still come from the first InFlite.` });
+    if (still) rest.push({ what: 'connections', n: still, stops: 'shut', say: `${people(still)} still come from the older InFlite.` });
     if (n) rest.push({ what: 'devices', n, stops: 'shut', say: n === 1 ? `A device was still sending things there on ${on(at!)}.` : `${n} devices were still sending things there, the last on ${on(at!)}.` });
-    return { rest, quiet: last === null ? null : iso(last + 30 * DAY) };
+    return { rest, asleep, quiet: last === null ? null : iso(last + 30 * DAY) };
   },
   // (all of it every time, so that a part nobody says anything of any more is missing, and never an old answer beside new ones)
   'older.keep': async (c) => {

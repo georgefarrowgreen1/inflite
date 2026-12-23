@@ -71,6 +71,7 @@ Staging has names that stand in for the older InFlite’s: `1.2-next.inflite.ai`
 ```sh
 node tools/practice.mjs home --env next    # the whole of it, as a list to tick
 node tools/practice.mjs pages --env next   # a way in to those pages, good for a day
+node tools/older/accounts.mjs next         # who’s in the stand-in, and how to tell InFlite, good for a day
 node tools/switch.mjs next home --go       # gives inflite.ai’s stand-in to staging
 node tools/switch.mjs next home --back     # and back
 node tools/switch.mjs next --look          # what’s given now

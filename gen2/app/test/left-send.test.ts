@@ -1,5 +1,5 @@
 // Sending what the first generation hadn't: against a pretend InFlite that keeps what it's given, by the names it's given it by, as the real one does.
-import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs';
 import { LeftThing, NewItem, routes, type AnswerOf } from '@inflite/contract';
 import { looks } from '../src/left/find.ts'; import { BYTES, EMAIL, only, run, settle, type Letter, type Ways } from '../src/left/send.ts'; import { how as shown, needsYou, notesIn, numbers, seen, type How, type Notes } from '../src/left/state.ts';
 import { DAY, MAYA, TOM, WHO, caught, change, device, file, half, its, letter, posted, reminder, type World } from './left-world.ts';
@@ -125,5 +125,14 @@ test('once somebody else is signed in, nothing more is done as them', async () =
 });
 test('what couldn’t be saved, or read, is known without opening it all again, and when a message was written is kept', async () => {
   await its(MAYA, [change('notes', 'Bad')]); await posted(w, letter('a', MAYA)); t.says = () => ({ state: 'refused', say: 'No.' }); await go(); assert.equal(last!.things!.find((x) => x.sort === 'message')!.at, Date.UTC(2026, 2, 3, 9)); assert.equal(last!.open, 1); const needs = last!.needs; assert.equal(needs.length, 2); await go(); assert.deepEqual([last!.things, last!.open, last!.unread], [null, 1, 0]); assert.deepEqual(last!.needs, needs); shown.value = last; seen.value = false; assert.equal(needsYou.value, 2, 'Day still says so the next time InFlite’s opened'); shown.value = null;
+});
+test('while something waits, how it stands is said once a day, so that the device isn’t taken for one that’s gone', async () => {
+  await lot(); t.says = () => ({ state: 'later' }); const again = async () => { assert.equal(await go(), 'later'); return t.told.length; };
+  assert.equal(await again(), 1); assert.ok((t.told[0] as { waiting: number }).waiting > 0); assert.equal(await again(), 1); now += DAY; assert.equal(await again(), 2); assert.equal(await again(), 2);
+});
+test('Chat’s own unsent things are brought once Chat can bring them', async () => {
+  // (go.ts names nothing for them while there's no such module, and they're counted as waiting for good: whoever adds it has to name it there)
+  const at = (f: string) => new URL(`../src/${f}`, import.meta.url); if (existsSync(at('chat/bring.ts'))) assert.doesNotMatch(readFileSync(at('left/go.ts'), 'utf8'), /^ *chat: null/m, 'src/chat/bring.ts is here, and src/left/go.ts still says there’s nothing to bring Chat’s with');
+  assert.match(readFileSync(at('left/go.ts'), 'utf8'), /^ *chat[:(]/m);
 });
 test('found is always sent, kept and waiting together', () => { assert.deepEqual(numbers((['waiting', 'sent', 'clash', 'refused', 'draft', 'noted', 'left'] as const).map((x) => ({ is: x })), 2), { found: 9, sent: 3, kept: 5, waiting: 1 }); });

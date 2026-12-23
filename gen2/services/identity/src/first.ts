@@ -36,16 +36,18 @@ const settle = (db: D1Database, gen1: string, why: Why | null, now: number) => d
 /** Someone who came from there is being removed here, and isn't to be brought back. But one who'd never come hasn't left: it's bringing
  *  them that's been undone, so they're still to be brought, and nothing says otherwise until they are. */
 export const leftHere = (db: D1Database, a: Pick<Account, 'gen1' | 'gen1_gone' | 'waiting'>, now: number) => a.waiting && !a.gen1_gone ? db.prepare('INSERT INTO found (gen1, at) VALUES (?1, ?2) ON CONFLICT (gen1) DO UPDATE SET at = ?2, done = NULL, why = NULL').bind(a.gen1, now) : settle(db, a.gen1!, 'left', now);
-const NOBODY = 'The first InFlite isn’t answering, so nothing’s changed. Try again later.';
+const NOBODY = 'The older InFlite isn’t answering, so nothing’s changed. Try again later.';
 /** Who's still there of these. It has to answer for all of them, or nobody's touched. */
 async function there(env: Env, ids: string[]): Promise<Alive> {
   const all: Alive = { alive: [], deleting: [], gone: [] };
   for (let i = 0; i < ids.length; i += 200) { const a = await aliveOf(env, ids.slice(i, i + 200)).catch((e: unknown) => { throw e instanceof Refused ? new Refused('source_down', NOBODY) : e; }); all.alive.push(...a.alive); all.deleting.push(...a.deleting); all.gone.push(...a.gone); }
   return all;
 }
+/** What the first generation takes for an account's id. Asked about one that isn't, it refuses the whole question, and so everyone else in it. */
+const ID = /^[^]{1,64}$/;
 /** One of them. Answers whether they're new here, or what stopped it. */
 async function bring(env: Env, gen1: string, who: Alive, now: number): Promise<'first' | Why | null> {
-  if (who.gone.includes(gen1)) return 'gone'; if (who.deleting.includes(gen1)) return 'going'; if (!who.alive.includes(gen1)) return 'busy';
+  if (!ID.test(gen1)) return 'refused'; if (who.gone.includes(gen1)) return 'gone'; if (who.deleting.includes(gen1)) return 'going'; if (!who.alive.includes(gen1)) return 'busy';
   try { const r = await bringOne(env, gen1, now); return r === 'here' ? null : r; }
   catch (e) { if (e instanceof Refused) return e.code === 'source_down' ? 'busy' : 'refused'; console.error(JSON.stringify({ where: 'identity:bring', name: (e as Error)?.name })); return 'refused'; }
 }
@@ -62,15 +64,15 @@ const LEANS = 'SELECT 1 FROM sessions s WHERE s.lone = 1 AND s.seen > ?2 AND s.c
 
 export const first: Pick<Handlers<'identity', Env>, 'first.bring' | 'identity.join'> = {
   async 'first.bring'(c: C<'first.bring'>) {
-    if (!c.actor.fresh) throw new Refused('confirm'); if (!connected(c.env)) throw new Refused('cannot', 'InFlite isn’t using the first InFlite, so there’s nobody to bring.');
+    if (!c.actor.fresh) throw new Refused('confirm'); if (!connected(c.env)) throw new Refused('cannot', 'InFlite isn’t using the older InFlite, so there’s nobody to bring.');
     const db = c.env.DB, now = c.now.getTime(), stale = now - STALE, some = async (sql: string, ...v: unknown[]) => (await db.prepare(sql).bind(...v).all<{ gen1: string }>()).results.map((r) => r.gen1);
     let ids = await some(`${DUE} ORDER BY 2, 3, 1 LIMIT ${TEN}`, stale, now - AGAIN);
     // (only those it's just failed for are left, and they're being asked for again)
     if (!ids.length) ids = await some(`SELECT gen1 FROM found WHERE done IS NULL ORDER BY at, gen1 LIMIT ${TEN}`);
     let brought = 0;
     if (ids.length) {
-      const who = await there(c.env, ids), did = await Promise.all(ids.map((id) => bring(c.env, id, who, now))); brought = did.filter((r) => r === 'first').length;
-      await db.batch([...ids.map((id, i) => settle(db, id, did[i] === 'first' ? null : did[i] as Why | null, now)), ...(brought ? [logged(db, `Brought ${people(brought)} across from the first InFlite`, now)] : [])]);
+      const who = await there(c.env, ids.filter((id) => ID.test(id))), did = await Promise.all(ids.map((id) => bring(c.env, id, who, now))); brought = did.filter((r) => r === 'first').length;
+      await db.batch([...ids.map((id, i) => settle(db, id, did[i] === 'first' ? null : did[i] as Why | null, now)), ...(brought ? [logged(db, `Brought ${people(brought)} across from the older InFlite`, now)] : [])]);
     }
     const n = (await db.prepare(`SELECT (SELECT COUNT(*) FROM (${DUE})) AS due, (SELECT COUNT(*) FROM found f WHERE f.done IS NULL AND f.why IS NOT NULL AND NOT ${HERE}) AS stuck`).bind(stale, now - AGAIN).first<{ due: number; stuck: number }>())!;
     c.touch(c.actor.account, 'account'); return { brought, left: n.due, stuck: n.stuck };
@@ -84,10 +86,10 @@ export const first: Pick<Handlers<'identity', Env>, 'first.bring' | 'identity.jo
 };
 const set = (db: D1Database, v: 'on' | 'shut', now: number) => db.prepare("INSERT INTO settings (k, v, at) VALUES ('first', ?1, ?2) ON CONFLICT (k) DO UPDATE SET v = ?1, at = ?2").bind(v, now);
 /** Everyone's given a sign-in there on their next visit. Whoever shut that way in to their own account finds it as they left it. */
-const open = (c: C<'identity.join'>, now: number) => c.env.DB.batch([c.env.DB.prepare('UPDATE accounts SET gen1_kept = NULL, gen1_checked = 0 WHERE gen1 IS NOT NULL'), logged(c.env.DB, 'Started using the first InFlite again', now), set(c.env.DB, 'on', now)]);
+const open = (c: C<'identity.join'>, now: number) => sure(c.env.DB, [must(c.env.DB, "SELECT 1 FROM settings WHERE k = 'first' AND v = 'shut'"), c.env.DB.prepare('UPDATE accounts SET gen1_kept = NULL, gen1_checked = 0 WHERE gen1 IS NOT NULL'), logged(c.env.DB, 'Started using the older InFlite again', now), set(c.env.DB, 'on', now)]);
 /** Stopped part-way, it's still joined, nobody's been signed out, and it can be pressed again: that's what the order is for. */
 async function stop(c: C<'identity.join'>, now: number) {
-  const { env } = c, db = env.DB, down = () => new Refused('source_down', NOBODY); if (!connected(env)) throw new Refused('cannot', 'The first InFlite isn’t joined to this one.');
+  const { env } = c, db = env.DB, down = () => new Refused('source_down', NOBODY); if (!connected(env)) throw new Refused('cannot', 'The older InFlite isn’t joined to this one.');
   // 1. It hears everything it hasn't been told.
   for (;;) { const n = await db.prepare('SELECT COUNT(*) AS n FROM owed').first<number>('n'); if (!n) break; if (await payOwed(env)) throw down(); }
   // 2. Everyone's old key is kept as it is now, since they may have changed their password there since it was copied.
@@ -100,10 +102,10 @@ async function stop(c: C<'identity.join'>, now: number) {
   const hold = (until: number, kept: 'gen1_kept' | 'NULL') => db.prepare(`UPDATE accounts SET gen1_kept = ${kept}, gen1_checked = ?1 WHERE gen1 IS NOT NULL`).bind(until), again = () => hold(Date.now() - 9 * MIN, 'gen1_kept').run();
   const { results: all } = await db.prepare('SELECT gen1 FROM accounts WHERE gen1 IS NOT NULL AND gen1_wanted = 0 AND gen1_gone IS NULL').all<{ gen1: string }>(); await hold(Date.now() + 2 * MIN, 'NULL').run();
   try { await inTens(all.map((a) => a.gen1), (id) => endThere(env, id)); } catch (e) { await again(); throw e instanceof Refused ? down() : e; }
-  // 5. The switch, last, and only if nobody's come to lean on it meanwhile, or come with an old key that isn't kept yet. (Whoever was still to be given an account there never will be)
-  if (!await sure(db, [must(db, `SELECT 1 WHERE NOT EXISTS (${LEANS}) AND NOT EXISTS (SELECT 1 FROM owed) AND NOT EXISTS (SELECT 1 FROM accounts a WHERE ${CAME} AND NOT EXISTS (SELECT 1 FROM older o WHERE o.account = a.id))`, env.RP_ID, now - IDLE, now - LONGEST),
+  // 5. The switch, last, and only if nobody's come to lean on it meanwhile, or come with an old key that isn't kept yet. (Whoever was still to be given an account there never will be. Pressed twice at once, the second finds it done, and says so)
+  const stopped = "SELECT 1 FROM settings WHERE k = 'first' AND v = 'shut'"; if (!await sure(db, [must(db, `SELECT 1 WHERE NOT EXISTS (${stopped})`), must(db, `SELECT 1 WHERE NOT EXISTS (${LEANS}) AND NOT EXISTS (SELECT 1 FROM owed) AND NOT EXISTS (SELECT 1 FROM accounts a WHERE ${CAME} AND NOT EXISTS (SELECT 1 FROM older o WHERE o.account = a.id))`, env.RP_ID, now - IDLE, now - LONGEST),
     db.prepare('UPDATE sessions SET lone = 0 WHERE lone = 1 AND EXISTS (SELECT 1 FROM passkeys p WHERE p.account = sessions.account AND p.rp = ?)').bind(env.RP_ID), db.prepare('UPDATE accounts SET gen1 = NULL, gen1_made = 0, gen1_wanted = 0 WHERE gen1_wanted = 1'),
-    logged(db, 'Stopped using the first InFlite', now), set(db, 'shut', now)])) { await again(); throw new Refused('changed_elsewhere', 'Someone used the first InFlite while it was being stopped, so it’s still in use. Look again.'); }
+    logged(db, 'Stopped using the older InFlite', now), set(db, 'shut', now)])) { if (await db.prepare(stopped).first()) return; await again(); throw new Refused('changed_elsewhere', 'Someone used the older InFlite while it was being stopped, so it’s still in use. Look again.'); }
 }
 /** (each ten is over before anything's said of it: nothing's still on its way there once this has failed) */
 async function inTens<T>(all: T[], f: (x: T) => Promise<unknown>) { for (let i = 0; i < all.length; i += TEN) for (const r of await Promise.allSettled(all.slice(i, i + TEN).map(f))) if (r.status === 'rejected') throw r.reason; }
