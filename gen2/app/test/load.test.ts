@@ -51,7 +51,7 @@ test('it never waits without a word: not for an answer that’s slow, nor for so
 /** sw.js as a browser runs it, with a network of our own. */
 function worker(net: (url: string) => Promise<Response>, online = true) {
   const on: Record<string, (e: unknown) => void> = {}, src = readFileSync(join(import.meta.dirname, '../public/sw.js'), 'utf8').replace('__FILES__', '[]'), asked: string[] = [];
-  const self = { addEventListener: (t: string, f: (e: unknown) => void) => { on[t] = f; }, navigator: { onLine: online } }, caches = { match: async () => undefined }, fetch = (r: { url: string }) => { asked.push(r.url); return net(r.url); };
+  const self = { addEventListener: (t: string, f: (e: unknown) => void) => { on[t] = f; }, navigator: { onLine: online }, registration: { waiting: null } }, caches = { match: async () => undefined }, fetch = (r: { url: string }) => { asked.push(r.url); return net(r.url); };
   new Function('self', 'caches', 'fetch', 'location', 'setTimeout', src)(self, caches, fetch, { origin: 'https://in.example' }, (go: () => void) => { setImmediate(go); });
   return { asked, get: (path: string) => new Promise<Response>((ok, no) => { on.fetch!({ request: { method: 'GET', mode: 'cors', url: `https://in.example${path}` }, respondWith: (p: Promise<Response>) => { p.then(ok, no); } }); }) };
 }

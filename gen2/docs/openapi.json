@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "InFlite",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "Everything InFlite’s own app does, it does through this. A write may carry an Idempotency-Key, so that sending it twice does it once. An edit carries the version it was looking at; one that’s out of date gets `changed_elsewhere` and the current version."
  },
  "servers": [
@@ -973,6 +973,9 @@
              "type": "null"
             }
            ]
+          },
+          "shut": {
+           "type": "boolean"
           }
          },
          "required": [
@@ -6876,6 +6879,27 @@
            "minimum": -9007199254740991,
            "maximum": 9007199254740991
           },
+          "behind": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "part": {
+              "type": "string",
+              "maxLength": 40
+             },
+             "n": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "part",
+             "n"
+            ]
+           }
+          },
           "waiting": {
            "type": "object",
            "properties": {
@@ -7054,6 +7078,27 @@
            "type": "integer",
            "minimum": -9007199254740991,
            "maximum": 9007199254740991
+          },
+          "behind": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "part": {
+              "type": "string",
+              "maxLength": 40
+             },
+             "n": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "part",
+             "n"
+            ]
+           }
           },
           "waiting": {
            "type": "object",
@@ -14829,6 +14874,10 @@
                  "type": "integer",
                  "minimum": -9007199254740991,
                  "maximum": 9007199254740991
+                },
+                "light": {
+                 "type": "boolean",
+                 "const": true
                 }
                },
                "required": [
@@ -15508,6 +15557,10 @@
                "type": "integer",
                "minimum": -9007199254740991,
                "maximum": 9007199254740991
+              },
+              "light": {
+               "type": "boolean",
+               "const": true
               }
              },
              "required": [
@@ -16843,6 +16896,10 @@
                  "type": "integer",
                  "minimum": -9007199254740991,
                  "maximum": 9007199254740991
+                },
+                "light": {
+                 "type": "boolean",
+                 "const": true
                 }
                },
                "required": [
@@ -17522,6 +17579,10 @@
                "type": "integer",
                "minimum": -9007199254740991,
                "maximum": 9007199254740991
+              },
+              "light": {
+               "type": "boolean",
+               "const": true
               }
              },
              "required": [
@@ -18203,6 +18264,10 @@
                  "type": "integer",
                  "minimum": -9007199254740991,
                  "maximum": 9007199254740991
+                },
+                "light": {
+                 "type": "boolean",
+                 "const": true
                 }
                },
                "required": [
@@ -25381,6 +25446,10 @@
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
+             },
+             "light": {
+              "type": "boolean",
+              "const": true
              }
             },
             "required": [
@@ -26082,6 +26151,10 @@
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
+             },
+             "light": {
+              "type": "boolean",
+              "const": true
              }
             },
             "required": [
@@ -26584,6 +26657,10 @@
              "type": "integer",
              "minimum": -9007199254740991,
              "maximum": 9007199254740991
+            },
+            "light": {
+             "type": "boolean",
+             "const": true
             }
            },
            "required": [
@@ -27582,6 +27659,10 @@
              "type": "integer",
              "minimum": -9007199254740991,
              "maximum": 9007199254740991
+            },
+            "light": {
+             "type": "boolean",
+             "const": true
             }
            },
            "required": [
@@ -28292,6 +28373,10 @@
              "type": "integer",
              "minimum": -9007199254740991,
              "maximum": 9007199254740991
+            },
+            "light": {
+             "type": "boolean",
+             "const": true
             }
            },
            "required": [
@@ -28859,6 +28944,10 @@
              "type": "integer",
              "minimum": -9007199254740991,
              "maximum": 9007199254740991
+            },
+            "light": {
+             "type": "boolean",
+             "const": true
             }
            },
            "required": [
@@ -44440,6 +44529,189 @@
     "x-guests": false
    }
   },
+  "/v2/moves/{id}/aside": {
+   "get": {
+    "operationId": "moves.aside",
+    "summary": "What was written here that the older InFlite can’t hold, kept since they went back for if they move again. Only money has any",
+    "tags": [
+     "moves"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "diary",
+        "files",
+        "photo",
+        "weather",
+        "money",
+        "mail",
+        "fitness",
+        "astra",
+        "chat"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "items": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
+             "title": {
+              "type": "string"
+             },
+             "quoted": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 3
+             },
+             "added": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "on": {
+                 "type": "string",
+                 "format": "date",
+                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "units": {
+                 "type": "number"
+                },
+                "price": {
+                 "type": "number"
+                },
+                "times": {
+                 "type": "number"
+                }
+               },
+               "required": [
+                "id",
+                "on"
+               ]
+              }
+             },
+             "changed": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "on": {
+                 "type": "string",
+                 "format": "date",
+                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "units": {
+                 "type": "number"
+                },
+                "price": {
+                 "type": "number"
+                },
+                "times": {
+                 "type": "number"
+                }
+               },
+               "required": [
+                "id",
+                "on"
+               ]
+              }
+             },
+             "removed": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string"
+                },
+                "on": {
+                 "type": "string",
+                 "format": "date",
+                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "units": {
+                 "type": "number"
+                },
+                "price": {
+                 "type": "number"
+                },
+                "times": {
+                 "type": "number"
+                }
+               },
+               "required": [
+                "id",
+                "on"
+               ]
+              }
+             },
+             "fields": {
+              "type": "array",
+              "items": {
+               "type": "string",
+               "enum": [
+                "interest",
+                "held",
+                "since",
+                "alerts"
+               ]
+              }
+             }
+            },
+            "required": [
+             "id",
+             "title",
+             "added",
+             "changed",
+             "removed",
+             "fields"
+            ]
+           }
+          }
+         },
+         "required": [
+          "items"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-guests": false
+   }
+  },
   "/v2/left/{device}": {
    "put": {
     "operationId": "left.seen",
@@ -56237,6 +56509,11 @@
          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
         },
         "read": {
+         "type": "string",
+         "format": "date-time",
+         "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        "readOn": {
          "type": "string",
          "format": "date-time",
          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"

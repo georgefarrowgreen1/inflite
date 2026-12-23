@@ -1,18 +1,21 @@
 // Fitness: every activity with its recording, the numbers, nights and settings, and the plan. A planned route comes with it
 // (route.ts), and outings still to come (outings.ts). Until the switch nothing of it is shown.
 //
-// How it goes: read all of it (fit-there.ts), copy it (fit-copy.ts), read the rest (fit-rest.ts), count both sides, and stop.
+// How it goes: read all of it (fit-there.ts), copy it (fit-copy.ts), read the rest (fit-rest.ts), count both sides, see what they
+// come to (fit-beside.ts), and stop.
 // Then, when asked, the switch (fit-switch.ts), a look there each hour (fit-late.ts), and the way back (fit-back.ts).
 // Each call goes as far as it can in some twenty seconds, and starts from what's written down (fit-rows.ts), never from memory.
 import { Refused, type AnswerOf } from '@inflite/contract';
+import { fitnessHome } from '../fitness/home.ts';
 import { count, listOf } from '../views/say.ts';
 import { zoneOr } from '../views/when.ts';
 import { goBack } from './fit-back.ts';
+import { formSaid, weekSaid } from './fit-beside.ts';
 import { DIFFERS, GONE, copies, doAgain, look, lookAgain, reviewsAgain, sides, thrownAway, uncopy, type Go, type Sides } from './fit-copy.ts';
 import { lookLate } from './fit-late.ts';
 import { made, readRest, restOf, staying, type Made, type Rest } from './fit-rest.ts';
 import { AREA, HOUR, MIN, crossing, freed, held, mark, type Counted, type Crossing, type Kept } from './fit-rows.ts';
-import { ready, switchOver } from './fit-switch.ts';
+import { chosenHere, ready, switchOver } from './fit-switch.ts';
 import type { C } from './fit-there.ts';
 import type { Mover } from './run.ts';
 
@@ -33,12 +36,13 @@ async function counted(g: Go, s: Sides, r: Rest, m: Made): Promise<Counted> {
 async function called(g: Go, refs: string[]): Promise<string> { const { results } = await g.db.prepare(`SELECT coalesce(nullif(json_extract(raw, '$.name'), ''), ref) AS name FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind = 'activity' AND ref IN (SELECT value FROM json_each(?2)) ORDER BY there DESC`).bind(g.me, JSON.stringify(refs)).all<{ name: string }>(); return several(results.map((r) => r.name.slice(0, 40))); }
 const goneSaid = async (g: Go, refs: string[]) => `${count(refs.length, 'activity isn’t', 'activities aren’t')} in the older InFlite’s list any more: ${await called(g, refs)}`;
 /** What isn't there on the other side, or isn't the same, or stays: a sentence each. */
-export async function leftOf(g: Go, s: Sides, r: Rest, m: Made): Promise<string[]> {
+async function leftOf(g: Go, s: Sides, r: Rest, m: Made): Promise<string[]> {
   const out: string[] = [], of = (error: string) => s.stuck.filter((x) => x.error === error), gone = of(GONE), differ = of(DIFFERS).length, other = s.stuck.filter((x) => x.error !== GONE && x.error !== DIFFERS); if (gone.length) out.push(`${await goneSaid(g, gone.map((x) => x.name))}.`);
   if (differ) out.push(`${count(differ, 'file')} came across differently each time.`); if (other.length) out.push(`${count(other.length, 'activity', 'activities')} couldn’t be brought: ${await called(g, other.map((x) => x.name))}.`);
   for (const x of r.route) if (x.state === 'stuck' && x.error) out.push(x.error);
   if (s.unread.length) out.push(`${count(s.unread.length, 'file')} couldn’t be read in the older InFlite either. ${s.unread.length === 1 ? 'Its figures' : 'Their figures'} came across.`);
   if (s.off.length) out.push(`${count(s.off.length, 'activity', 'activities')} come out a little differently when they’re worked out again: ${await called(g, s.off)}. The older InFlite’s figures are the ones shown.`);
+  out.push(...await formSaid(g), ...await weekSaid(g, r, m));
   if (s.removed) out.push(`${s.removed} you removed here ${s.removed === 1 ? 'stays' : 'stay'} removed.`); if (s.left) out.push(`${count(s.left, 'activity', 'activities')} stayed behind in the older InFlite.`);
   for (const x of r.outings) if (x.error) out.push(x.error); return [...out, ...m.lost, ...staying(r)].map((x) => x.slice(0, 300));
 }
@@ -57,7 +61,7 @@ async function copy(g: Go, without: boolean): Promise<{ answer: Answer; ready: b
   const wait = await db.prepare(`SELECT min(at) AS at FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind = 'activity' AND state = 'found'`).bind(me).first<number>('at'); if (wait) return going(Math.max(SOON, Math.ceil((wait - g.now) / 1000)));
   if (until) return going(Math.max(SOON, Math.ceil((until - g.now) / 1000)), [`${await goneSaid(g, missing.map((x) => x.ref))}. It’s asked again in an hour, to be sure.`]);
   const s = await sides(g), r = await restOf(g); if (s.wrong.length) { await doAgain(g, s.wrong); return going(60); }
-  const m = await made(r, { id: g.c.actor.gen1!.id, zone: g.zone, now: g.now, first: await firstDay(g) }), n = await counted(g, s, r, m), stuck = s.stuck.length + r.route.filter((x) => x.state === 'stuck').length; await mark(db, me, { state: 'checked', error: null, tries: 0, looked: g.now }).run();
+  const m = await made(r, { id: g.c.actor.gen1!.id, zone: g.zone, now: g.now, first: await firstDay(g), ...await chosenHere(g) }), n = await counted(g, s, r, m), stuck = s.stuck.length + r.route.filter((x) => x.state === 'stuck').length; await mark(db, me, { state: 'checked', error: null, tries: 0, looked: g.now }).run();
   return { answer: answer('checked', n.parts, { stuck, left: await leftOf(g, s, r, m), next: 3600, ...(m.units ? { account: { units: m.units } } : {}) }), ready: !stuck, s, r, m };
 }
 export const firstDay = (g: Pick<Go, 'db' | 'me'>) => g.db.prepare(`SELECT min(a.day) AS day FROM carried k JOIN fit_activities a ON a.item = k.item WHERE k.account = ?1 AND k.area = '${AREA}' AND k.kind = 'activity'`).bind(g.me).first<string>('day');
@@ -70,7 +74,7 @@ export const fitness: Mover = async (c: C) => {
   else {
     if (!older) throw new Refused('source_signed_out');
     // (starting again after going back, what was copied and hasn't changed needn't come a second time: the rows of it are still here)
-    if (!x || x.state === 'back' || none) { await db.prepare(`INSERT INTO crossings (account, area, state, kept, started) VALUES (?1, '${AREA}', 'copying', ?2, ?3) ON CONFLICT (account, area) DO UPDATE SET state = 'copying', counted = NULL, kept = json_patch(excluded.kept, json_object('busy', json_extract(crossings.kept, '$.busy'))), error = NULL, tries = 0, started = excluded.started, looked = 0, switched = NULL WHERE crossings.state = 'back' OR json_extract(crossings.kept, '$.id') IS NULL`).bind(me, JSON.stringify({ id: older.id } satisfies Partial<Kept>), now).run(); x = await crossing(db, me);
+    if (!x || x.state === 'back' || none) { const began = await fitnessHome(db, me) === 'here'; await db.prepare(`INSERT INTO crossings (account, area, state, kept, started) VALUES (?1, '${AREA}', 'copying', ?2, ?3) ON CONFLICT (account, area) DO UPDATE SET state = 'copying', counted = NULL, kept = json_patch(excluded.kept, json_object('busy', json_extract(crossings.kept, '$.busy'))), error = NULL, tries = 0, started = excluded.started, looked = 0, switched = NULL WHERE crossings.state = 'back' OR json_extract(crossings.kept, '$.id') IS NULL`).bind(me, JSON.stringify({ id: older.id, ...(began ? { began } : {}) } satisfies Partial<Kept>), now).run(); x = await crossing(db, me);
       // (what stayed behind the last time may come this time)
       await db.prepare(`UPDATE carried SET state = CASE kind WHEN 'activity' THEN 'found' ELSE 'copied' END, tries = 0, at = ?2 WHERE account = ?1 AND area = '${AREA}' AND kind IN ('activity', 'route') AND state IN ('left', 'stuck') AND error IS NOT NULL AND json_extract(more, '$.removed') IS NULL`).bind(me, now).run(); }
   }

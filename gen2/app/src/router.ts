@@ -25,7 +25,7 @@ export interface Where {
 interface Way {
   at: string; screen: ScreenName; title: string; params?: Record<string, string>; place?: Place;
   /** an open item: the list it belongs beside when it's the first thing opened */ beside?: string;
-  /** always beside its own list, wherever it was opened from */ own?: boolean; /** what it's one of, where that's beside the same list: a phone's arrow goes there */ up?: string; /** a page about the item whose address this is without its last part */ inside?: boolean;
+  /** always beside its own list, wherever it was opened from */ own?: boolean; /** a page about the item whose address this is without its last part */ inside?: boolean; /** what it's one of, where that's beside the same list: a phone's arrow goes there */ up?: string;
   wide?: boolean; bare?: boolean; whole?: boolean; open?: boolean;
 }
 /** One of Fitness's own: beside its list when it has one, or both columns. */
@@ -73,7 +73,7 @@ const nowAt = (url: string, wanted?: () => boolean) => load.quietly(() => import
 // (two slashes at the front would be another site)
 const one = (path: string) => path.replace(/^\/+/, '/'); export const plain = (path: string) => one(path).replace(/(.)\/+$/, '$1');
 // (auth and account are the first generation's pages, at the address the two share)
-const ELSEWHERE = /^\/(v2|api|gen1|mcp|oauth|frame|\.well-known|assets|hive|auth|account)(\/|$)/;
+const ELSEWHERE = /^\/((v2|api|gen1|mcp|oauth|frame|\.well-known|assets|auth|account)(\/|$)|hive\/.)/;
 /** Whether this app shows what's there: files and the API aren't screens. */
 export const isPlace = (path: string) => !ELSEWHERE.test(path) && !/\.\w{1,12}$/.test(path);
 
@@ -98,8 +98,8 @@ export function look(url: string, under?: string): Where {
 }
 
 /* ---- in the browser ---- */
-/** `n`: how far along this visit's history; `under`, `list`: the list beneath a pane, and how far along that is, when it's there to go back to; `from`: the address before it; `over`: what this is a page about is one step back. */
-interface Trail { n: number; under?: string; list?: number; from?: string; over?: boolean }
+/** `n`: how far along this visit's history; `under`, `list`: the list beneath a pane, and how far along that is, when it's there to go back to; `over`: what this is a page about is one step back; `from`: the address before it. */
+interface Trail { n: number; under?: string; list?: number; over?: boolean; from?: string }
 export const at = signal<Where>(look('/'));
 const trail = (): Trail => { const s = history.state as Partial<Trail> | null; return s && typeof s.n === 'number' ? s as Trail : { n: 0 }; };
 const here = () => one(location.pathname) + location.search;

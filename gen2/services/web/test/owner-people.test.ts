@@ -15,11 +15,11 @@ function owner(lean: Leaning | (() => Leaning) = leaning(), stands: Partial<Awai
   w.key = 'key-12345678'; const ask = (n: RouteName, body?: unknown) => perform(w, n, n === 'contact.send' ? null : testActor({ account: 'acc_maya', name: 'Maya', role: 'owner', ...o.actor }), { params: { id: 'acc_ada' }, query: {}, body });
   return { s, ask, looked: () => looked, sent: (n: RouteName) => s.asked.filter((a) => a.name === n).map((a) => a.call) };
 }
-const look = async (o: Partial<Leaning>) => await owner(leaning(o)).ask('first.look') as { join: string; can: boolean; move: boolean; quiet?: string; left: { part: string; n: number; say: string }[]; waiting: unknown };
+const look = async (o: Partial<Leaning>) => await owner(leaning(o)).ask('first.look') as { join: string; can: boolean; move: boolean; quiet?: string; left: { part: string; n: number; say: string }[]; behind?: { part: string; n: number }[]; waiting: unknown };
 
 /* ---- the first generation ---- */
 test('it can be stopped once it’s moved, nothing’s left and a month has been quiet', async () => {
-  const l = await look({}); assert.deepEqual([l.join, l.can, l.move, l.left], ['on', true, true, []]); assert.deepEqual(l.waiting, { found: 3, brought: 3, stuck: [] });
+  const l = await look({}); assert.deepEqual([l.join, l.can, l.move, l.left], ['on', true, true, []]); assert.deepEqual(l.behind, [{ part: 'notes', n: 1 }], 'what someone chose to leave is said, and stops nothing'); assert.deepEqual(l.waiting, { found: 3, brought: 3, stuck: [] });
   const early = await look({ quiet: ago(-5) }); assert.deepEqual([early.can, early.move], [false, true]); assert.equal(Math.round((Date.parse(early.quiet!) - Date.now()) / DAY), 5, 'and it says from when');
   const not = await look({ first: first({ moved: null }), quiet: null }); assert.deepEqual([not.can, not.move, not.quiet], [false, true, undefined], 'it may move, and there’s no day to give until it has');
 });
@@ -29,7 +29,7 @@ test('what’s left stops one or both, and is said by name', async () => {
 });
 test('whose things are left is said by name, for a part and for nothing else, and what’s kept for the tools has none of it', async () => {
   const x = owner(leaning({ parts: [notes, { part: 'files', n: 0, chose: 0, say: 'Files: nobody’s.' }], whose: { notes: ['acc_ada', 'acc_gone'] }, rest: [rest()], asleep: 2 })); x.s.answers['people.all'] = () => ({ people: [person('acc_ada'), person('acc_tom')], invites: [], log: [] });
-  const l = await x.ask('first.look') as { left: object[]; asleep?: number }; assert.deepEqual(l.left, [{ part: 'notes', n: 2, say: notes.say, who: [{ account: 'acc_ada', name: 'acc_ada' }] }, { part: 'owed', n: 1, say: rest().say }]); assert.equal(l.asleep, 2);
+  const l = await x.ask('first.look') as { left: object[]; asleep?: number }; assert.deepEqual(l.left, [{ part: 'notes', n: 2, say: notes.say, who: [{ account: 'acc_ada', name: 'acc_ada' }] }, { part: 'owed', n: 1, say: rest().say }]); assert.equal(l.asleep, 2); assert.equal('behind' in l, false);
   x.s.answers['people.all'] = no('busy'); assert.deepEqual((await quietly(() => x.ask('first.look')) as { left: object[] }).left[0], { part: 'notes', n: 2, say: notes.say }, 'and without the names, what’s left is still said'); const y = owner(leaning()); await y.ask('first.look'); assert.deepEqual(y.sent('people.all'), [], 'nor is anyone’s asked for when nothing is');
 });
 test('what someone still has only there can be brought by whoever runs InFlite, who sees how far it’s got and nothing of it', async () => {

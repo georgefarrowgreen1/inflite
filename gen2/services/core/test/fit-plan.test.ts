@@ -1,6 +1,6 @@
 // The plan, made on the server: what it writes, what it leaves alone, what it says it did, and what's told about it.
 import { test, beforeEach } from 'node:test'; import assert from 'node:assert/strict';
-import type { Session } from '@inflite/contract'; import { background } from '@inflite/server';
+import { routes, type Session } from '@inflite/contract'; import { background } from '@inflite/server';
 import { replan } from '../src/fitness/plan.ts'; import { sessionsOf } from '../src/fitness/sessions.ts'; import { tellArrived } from '../src/fitness/tell.ts'; import { change, find, remove } from '../src/store.ts'; import type { Ctx } from '../src/env.ts';
 import { addDays, dayAt, timeAt } from '../src/views/when.ts'; import { MON, RHYTHM, done, ms, planned, sky } from './fit-stage.ts'; import { ada, add, maya, tom } from './scene.ts';
 
@@ -90,7 +90,7 @@ test('ending a plan takes out what was planned from tomorrow, and nothing they c
 });
 test('settings: the version they had, what they said and no more, and only what matters makes the plan again', async () => {
   const s = await going(); await assert.rejects(s.call('fitness.set', { body: { version: 0, settings: { remind: '07:00' } } }), (e: { code: string; more?: { current: number } }) => e.code === 'changed_elsewhere'); const was = await s.rows('SELECT planned FROM fit_people'); await s.set({ remind: '07:00', nights: 'you' }); const [r] = await s.rows<{ data: string; version: number }>('SELECT data, version FROM fit_people'); assert.equal(r!.version, 2); const now = JSON.parse(r!.data); assert.deepEqual([now.remind, now.nights, now.plan.is, now.days[1]], ['07:00', 'you', 'rhythm', 60]); assert.deepEqual(await s.rows('SELECT planned FROM fit_people'), was);
-  await assert.rejects(s.call('fitness.set', { body: { version: 2, settings: { plan: { is: 'programme', id: 'ftp', from: '2029-01-01' } } } }), /within a year/); await s.run('DELETE FROM homes WHERE account = ?1', maya.account); await assert.rejects(s.set(RHYTHM, maya), /older|Fitness/);
+  await assert.rejects(s.call('fitness.set', { body: { version: 2, settings: { plan: { is: 'programme', id: 'ftp', from: '2029-01-01' } } } }), /within a year/); await s.run('DELETE FROM homes WHERE account = ?1', maya.account); await assert.rejects(s.set(RHYTHM, { ...maya, gen1: { id: 'maya', cookie: '' } }), /older/);
 });
 test('looking at a plan before choosing it writes nothing, and says what to expect', async () => {
   const s = await planned(); await done(s, Array.from({ length: 30 }, (_, i) => ({ day: addDays(MON, -2 * i - 1) }))); const was = await s.whole(), see = (settings: object) => s.call<{ sessions: Session[]; weeks: { from: string; minutes: number; load: number; phase: string | null }[]; say: string }>('plan.preview', { body: { settings } });
@@ -196,4 +196,25 @@ test('sums left to do again are done twenty at a time, and what nobody named is 
 test('nobody sees or changes another’s, and the days are on the clock of whoever asks', async () => {
   const s = await going(); assert.deepEqual(await sessionsOf(s.c(maya) as Ctx, MON, addDays(MON, 14)), []); const x = on((await s.get()).sessions, TUE); for (const [name, a] of [['session.change', { body: { version: 1, free: true } }], ['session.went', { body: { completion: 'completed', reason: 'none', effort: 1, revision: 0 } }]] as const) await assert.rejects(s.call(name, { params: { id: x.id }, ...a }, maya), /isn’t here/); await find(s.db, ada, x.id);
   const was = await s.item(x.id); await assert.rejects(s.call('session.add', { body: { id: x.id, day: FRI, workout: x.workout } }, maya), /taken/); assert.deepEqual(await s.item(x.id), was); assert.deepEqual((await s.get(MON, 14, maya)).sessions, []);
+});
+test('two days changed at the same moment: Undo gives each back just as it was, steps and all', async () => {
+  for (const none of [false, true]) {
+    const s = await going(), hills = { id: 'hills', name: 'Hill reps', sport: 'ride', kind: 'Threshold', about: '', steps: [{ kind: 'work', secs: 600, from: 1 }, { kind: 'rest', secs: 600, from: .5 }, { kind: 'work', secs: 600, from: 1 }] }; if (none) await s.set({ plan: { is: 'none' } }); const { sessions: old } = await s.get(), days = none ? [] : [on(old, THU), on(old, SAT)];
+    for (const day of [THU, SAT]) if (!days.some((x) => x.day === day)) days.push((await s.call<WithThem>('session.add', { body: { day, workout: hills } })).session); const change = (x: Session, minutes: number) => s.call<WithThem>('session.change', { params: { id: x.id }, body: { version: x.version, workout: { ...hills, name: `Steady ${minutes}`, steps: [{ kind: 'steady', secs: minutes * 60, from: .6 }] } } });
+    const batch = s.db.batch.bind(s.db); let second: WithThem | null = null, once = false; s.db.batch = (async (all: D1PreparedStatement[]) => { if (!once) { once = true; second = await change(days[1]!, 50); } return batch(all); }) as typeof s.db.batch; const first = await change(days[0]!, 40); s.db.batch = batch as typeof s.db.batch; assert.ok(second);
+    for (const [x, r] of [[days[0]!, first], [days[1]!, second as WithThem]] as const) { await undo(s, r.journal); const now = (await s.get()).sessions.find((y) => y.id === x.id)!; assert.deepEqual([now.workout.name, now.workout.steps, now.is.minutes], [x.workout.name, x.workout.steps, x.is.minutes], `${none}`); }
+  }
+});
+test('the plan made again beside a change to one day keeps what that day’s Undo needs', async () => {
+  const s = await going(), x = on((await s.get()).sessions, THU), steady = { id: 'steady', name: 'Steady', sport: 'ride', kind: 'Endurance', about: '', steps: [{ kind: 'steady', secs: 2400, from: .6 }] }; let r: WithThem | null = null, once = false; const batch = s.db.batch.bind(s.db); await s.run("UPDATE fit_people SET data = json_set(data, '$.days', json('[0,30,0,45,0,60,60]'))");
+  s.db.batch = (async (all: D1PreparedStatement[]) => { if (!once) { once = true; r = await s.call<WithThem>('session.change', { params: { id: x.id }, body: { version: x.version, workout: steady } }); } return batch(all); }) as typeof s.db.batch; await again(s); s.db.batch = batch as typeof s.db.batch; await undo(s, r!.journal); const now = (await s.get()).sessions.find((y) => y.id === x.id)!; assert.deepEqual([now.workout.name, now.workout.steps], [x.workout.name, x.workout.steps]);
+});
+test('the first week is firm, and the one after may change: but for a day they chose themselves', async () => {
+  const s = await going({ days: [60, 60, 60, 60, 60, 60, 60] }), light = async () => (await s.get()).sessions.map((x) => [x.day, x.light ?? false] as const), was = await light(); assert.ok(was.some(([d]) => d === SUN) && was.some(([d]) => d === addDays(MON, 7))); assert.deepEqual(was.filter(([d, l]) => l !== (d > SUN)), []);
+  const next = on((await s.get()).sessions, addDays(MON, 8)); await moved(s, next, next.day); await again(s); assert.equal((await s.get()).sessions.find((x) => x.id === next.id)!.light, undefined); const see = await s.call<{ sessions: Session[] }>('plan.preview', { body: { settings: {} } }); assert.deepEqual(see.sessions.filter((x) => !x.held && !!x.light !== x.day > SUN), []);
+});
+test('a plan asked for over years is answered for 120 days of them, and at once', async () => {
+  const s = await going(), ask = (from: string, to: string) => s.call<{ sessions: Session[]; weeks: { from: string }[] }>('plan.get', { query: { from, to } }); const long = await ask(MON, addDays(MON, 400)); assert.equal(long.weeks.length, 18); assert.equal(long.sessions.length, (await s.get(MON, 120)).sessions.length); assert.equal((await ask('0001-01-01', '9999-12-31')).weeks.length, 18);
+  // (and days so far off that there's no writing the one after aren't asked about at all)
+  for (const [name, q] of [['plan.get', { from: '9999-12-20', to: '9999-12-31' }], ['plan.get', { from: '0001-01-01', to: '2026-12-31' }], ['fitness.week', { from: '9999-12-25' }], ['fitness.nights', { from: '9999-12-01', to: '9999-12-31' }]] as const) assert.throws(() => routes[name].query.parse(q), /That day is too far away\./, `${name} ${JSON.stringify(q)}`);
 });

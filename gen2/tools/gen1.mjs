@@ -264,6 +264,16 @@ async function seed() {
     }
     // markets (each cost in the price's own main unit: pounds for London's, dollars for New York's), My Drive
     for (const h of mine ? [{ symbol: 'RR.L', qty: 120, cost: 5.12, account: 'isa', since: when(-400, 12) }, { symbol: 'VWRL.L', qty: 42, cost: 98.7, account: 'isa', since: when(-300, 12) }, { symbol: 'AAPL', qty: 8, cost: 189.2, since: when(-200, 12) }, { symbol: 'NVDA', qty: 0 }] : [{ symbol: 'VUSA.L', qty: 30, cost: 81.2, account: 'isa' }, { symbol: 'TSCO.L', qty: 300, cost: 3.55 }, { symbol: 'MSFT', qty: 0 }]) good(`holding ${h.symbol}`, await hub(a, '/api/markets/holding', { method: 'PUT', body: h }));
+    // (and what there is to bring from there besides: buys and a sale in dollars, one that's all sold, savings with two rates, an ISA, and alerts)
+    const market = async (path, body, method = 'PUT') => good(path, await hub(a, `/api/markets/${path}`, { method, body }));
+    if (mine) {
+      for (const [symbol, held] of [['GOOGL', 'sipp'], ['LLOY.L', null], ['FCIT.L', null]]) await market('holding', { symbol, qty: 0, account: held });
+      for (const [symbol, qty, price, days, sold] of [['GOOGL', 10, 141.5, -420], ['GOOGL', 5, 168.25, -200], ['GOOGL', 4, 201.1, -45, true], ['LLOY.L', 1000, .52, -380], ['LLOY.L', 1000, .7, -60, true]]) await market('buy', { symbol, qty, price, at: when(days, 12), ...(sold ? { sold } : {}) }, 'POST');
+      for (const [symbol, pct] of [['GOOGL', 5], ['NVDA', 8]]) await market('alert', { symbol, on: true, pct });
+      const end = new Date(); end.setUTCMonth(end.getUTCMonth() + 1, 0); await market('isa', { paid: 4250 });
+      await market('cash', { id: randomUUID(), name: 'Café & travel savings', amount: 6200.55, rate: 4.1, tier: { limit: 5000, rate: 1.5 }, payout: { date: end.toISOString().slice(0, 10), repeat: 'monthly', monthEnd: true }, account: null });
+      await market('cash', { id: randomUUID(), name: 'Premium Bonds', amount: 1500, rate: 0, tier: null, payout: null, account: null });
+    }
     const folder = good('folder', await hub(a, '/api/files/folders', { method: 'POST', body: { parentId: null, name: 'House', operationId: op() } })).item;
     for (const [parentId, name, mime, text] of [[folder.id, 'Measurements.txt', 'text/plain', 'North wall 3.42 m\nEast wall 2.88 m\nAlcove 0.91 m\n'], [null, 'Budget.csv', 'text/csv', 'item,cost\nTiles,640\nWorktop,1850\nPlumbing,720\n']]) {
       const raw = Buffer.from(text), f = good('upload', await hub(a, '/api/files/uploads', { method: 'POST', body: { parentId, name, size: raw.length, mime, operationId: op() } })).item;

@@ -7,7 +7,7 @@ import { nameOf } from '../apply.ts';
 import { broke, type Ctx, type Env } from '../env.ts';
 import { said as line } from '../journal.ts';
 import { contentOf, dataOf, explain, findAll, journalled, linksOf, sorted, toItem, visible, type Entry, type Row, type Write } from '../store.ts';
-import { count } from '../views/say.ts';
+import { count, dateName } from '../views/say.ts';
 import { dayAt, instantOn, zoneOr } from '../views/when.ts';
 import { quoted, sayChanged, sayMade, sayRemoved } from '../words.ts';
 import { LIMITS, NOT_ONE, bodyOf, inTurn, kindOf, letGo, packed, put, putStreams, read, readBack, roomUsed, shaOf, unnamed, type Held, type Kind } from './bytes.ts';
@@ -15,7 +15,7 @@ import { fitnessHome } from './home.ts';
 import { ROOM } from './now.ts';
 import { recast } from './same.ts';
 import { reshown, shareNew } from './shares.ts';
-import { REACH, known, numbersFor, saidOf, save, settle, steadily, usedOf, wroteOf, type Change, type Fit, type Known, type Nums, type Own, type Rec, type Said, type Settled, type Src } from './work.ts';
+import { REACH, known, numbersFor, saidOf, save, settle, steadily, usedOf, workedWith, wroteOf, type Change, type Fit, type Known, type Nums, type Own, type Rec, type Said, type Settled, type Src } from './work.ts';
 import { tellArrived } from './tell.ts';
 
 /** An activity as a connector's list says it. */
@@ -95,11 +95,17 @@ interface Session { id: string; day: string; sport: string; workout: string; pla
 function minutesOf(workout: string): number { type Step = { secs?: number; repeat?: number; steps?: Step[] }; const sum = (all: Step[]): number => all.reduce((n, s) => n + (s.repeat ? s.repeat * sum(s.steps ?? []) : s.secs ?? 60), 0); try { return sum((JSON.parse(workout) as { steps?: Step[] }).steps ?? []) / 60; } catch { return 0; } }
 /** Each of these to the session it was: of its sport, on its day, the nearest in length. `asked` is a session named by hand. What was asked of them is kept as it stood, for good. */
 export async function toSessions(c: Ctx, me: string, steps: Settled[], asked?: string): Promise<{ writes: Write[]; also: D1PreparedStatement[] }> {
-  const db = c.env.DB, now = +c.now, writes: Write[] = [], also: D1PreparedStatement[] = [], open = steps.filter((s) => asked || !s.fit.session && !wroteOf(s.fit).apart); if (!open.length) return { writes, also };
-  const { results } = await db.prepare(`SELECT id, day, sport, workout, placed, state, given, activity, revision FROM fit_sessions f WHERE account = ?1 AND ${asked ? 'id = ?2' : "day IN (SELECT value FROM json_each(?2)) AND state IN ('planned', 'missed', 'done') AND (activity IS NULL OR NOT EXISTS (SELECT 1 FROM items i WHERE i.id = f.activity AND i.deleted IS NULL))"}`).bind(me, asked ?? JSON.stringify([...new Set(open.map((s) => s.fit.day))])).all<Session>(); if (!results.length) return { writes, also };
+  const db = c.env.DB, now = +c.now, writes: Write[] = [], also: D1PreparedStatement[] = [], again = new Map<string, string>(), had = steps.filter((s) => s.fit.session);
+  // (one that was taken away and is back goes with the session it had, if that hasn't gone with another since, or with the one it's said to be)
+  if (had.length) {
+    const { results } = await db.prepare('SELECT id, activity, went, revision FROM fit_sessions WHERE account = ?1 AND id IN (SELECT value FROM json_each(?2))').bind(me, JSON.stringify(had.map((s) => s.fit.session))).all<{ id: string; activity: string | null; went: string | null; revision: number }>();
+    for (const { fit: f } of had) { const s = results.find((x) => x.id === f.session); if (!s || s.activity === f.item) continue; if (asked) { f.session = null; continue; } if (s.activity === null && s.went !== null) also.push(db.prepare('INSERT INTO guard (ok) SELECT coalesce((SELECT revision FROM fit_sessions WHERE id = ?1), -1) = ?2').bind(s.id, s.revision), db.prepare('UPDATE fit_sessions SET activity = ?2, revision = revision + 1, updated = ?3 WHERE id = ?1').bind(s.id, f.item, now)); else { if (s.activity === null) again.set(f.item, s.id); f.session = null; } }
+  }
+  const open = steps.filter((s) => asked || !s.fit.session && !wroteOf(s.fit).apart); if (!open.length) return { writes, also };
+  const { results } = await db.prepare(`SELECT id, day, sport, workout, placed, state, given, activity, revision FROM fit_sessions f WHERE account = ?1 AND ${asked ? 'id = ?2' : "(day IN (SELECT value FROM json_each(?2)) OR id IN (SELECT value FROM json_each(?3))) AND state IN ('planned', 'missed', 'done') AND (activity IS NULL OR NOT EXISTS (SELECT 1 FROM items i WHERE i.id = f.activity AND i.deleted IS NULL))"}`).bind(me, ...asked ? [asked] : [JSON.stringify([...new Set(open.map((s) => s.fit.day))]), JSON.stringify([...again.values()])]).all<Session>(); if (!results.length) return { writes, also };
   const items = await findAll(db, results.map((s) => s.id)), left = [...results], far = (s: Session, f: Fit) => Math.abs((minutesOf(s.workout) || (items.has(s.id) ? dataOf<'activity'>(items.get(s.id)!).minutes ?? 0 : 0)) - f.seconds / 60);
   for (const { fit: f } of open) {
-    const mine = asked ? left : left.filter((s) => s.day === f.day && s.sport === f.sport), s = mine.sort((a, b) => far(a, f) - far(b, f))[0]; if (!s) continue; left.splice(left.indexOf(s), 1); if (f.session === s.id) continue;
+    const own = left.find((s) => s.id === again.get(f.item)), mine = asked ? left : own ? [own] : left.filter((s) => s.day === f.day && s.sport === f.sport && ![...again.values()].includes(s.id)), s = mine.sort((a, b) => far(a, f) - far(b, f))[0]; if (!s) continue; left.splice(left.indexOf(s), 1); if (f.session === s.id) continue;
     if (f.session) { const off = await fromSession(c, f.session, f.item); writes.push(...off.writes); also.push(...off.also); } f.session = s.id;
     const item = items.get(s.id); let placed = s.placed; if (item && item.deleted === null && item.type === 'activity') { const d = dataOf<'activity'>(item); if (d.planned && !d.done) { const n: Row = { ...item, data: JSON.stringify({ ...d, done: true }), version: item.version + 1, updated: now }; writes.push({ was: item, now: n }); if (placed === item.version) placed = n.version; } }
     // (two that come in at once may both have found it free)
@@ -113,6 +119,14 @@ export async function fromSession(c: Ctx, id: string, item: string): Promise<{ w
   const db = c.env.DB, row = (await findAll(db, [id])).get(id), writes: Write[] = [], today = dayAt(zoneOr(c.actor.zone), +c.now); let up = 0;
   if (row && row.deleted === null && row.type === 'activity') { const d = dataOf<'activity'>(row); if (d.planned && d.done) { const { done: _, ...left } = d; writes.push({ was: row, now: { ...row, data: JSON.stringify(left), version: row.version + 1, updated: +c.now } }); up = 1; } }
   return { writes, also: [db.prepare("UPDATE fit_sessions SET activity = NULL, state = CASE WHEN day < ?3 THEN 'missed' ELSE 'planned' END, placed = CASE WHEN placed = ?4 THEN placed + ?5 ELSE placed END, revision = revision + 1, updated = ?6 WHERE id = ?1 AND activity = ?2").bind(id, item, today, row?.version ?? -1, up, +c.now)] };
+}
+/** These have been taken away, so each lets go of the session it was: that's still to do, or was missed. What somebody said themselves of how it went stands, with nothing beside it. */
+async function apart(c: Ctx, me: string, items: string[]): Promise<void> {
+  const db = c.env.DB; if (!items.length) return; await steadily(async () => {
+    const { results } = await db.prepare('SELECT id, activity, went, revision FROM fit_sessions WHERE account = ?1 AND activity IN (SELECT value FROM json_each(?2)) AND NOT EXISTS (SELECT 1 FROM items i WHERE i.id = fit_sessions.activity AND i.deleted IS NULL)').bind(me, JSON.stringify(items)).all<Pick<Session, 'id' | 'revision'> & { activity: string; went: string | null }>(); if (!results.length) return;
+    const all = await Promise.all(results.map(async (s) => s.went === null ? fromSession(c, s.id, s.activity) : { writes: [], also: [db.prepare('UPDATE fit_sessions SET activity = NULL, revision = revision + 1, updated = ?2 WHERE id = ?1').bind(s.id, +c.now)] })), still = results.map((s) => db.prepare('INSERT INTO guard (ok) SELECT coalesce((SELECT revision FROM fit_sessions WHERE id = ?1), -1) = ?2').bind(s.id, s.revision));
+    await save(c, me, { steps: [], writes: all.flatMap((x) => x.writes), also: [...still, ...all.flatMap((x) => x.also)] });
+  }, busy);
 }
 
 /* ---- telling ---- */
@@ -164,7 +178,7 @@ async function listed(c: Ctx, nums: Nums, lot: Arrival[], o: { quiet?: boolean; 
   }
   const sess = o.copy ? { writes: [], also: [] } : await toSessions(c, me, steps), entries: D1PreparedStatement[] = [], born = steps.filter((s) => !s.was);
   if (!o.copy) { if (born.length > MANY) { const by = new Map<string, number>(); for (const s of born) { const w = at.get(s.fit.item)!.from ?? c.actor.name; by.set(w, (by.get(w) ?? 0) + 1); } entries.push(...journalled(db, [...by].map(([w, n]) => line(c, me, `${w} added ${count(n, 'activity', 'activities')}`, 'connector', w)))); } for (const s of steps) if (s.was || born.length <= MANY) s.entry = entryFor(c, s, at.get(s.fit.item)!.from); }
-  await save(c, me, { steps, sources, ...sess, entries, freed, near: { starts: born.flatMap((s) => at.get(s.fit.item)!.at.sources.some((x) => saidOf(x).older) ? [] : [s.fit.start]), seen: near.map((n) => n.id) } }); await finish(c, steps.map((s) => s.fit.item), born.map((s) => s.fit.item), o, freed); return out;
+  await save(c, me, { nums, steps, sources, ...sess, entries, freed, near: { starts: born.flatMap((s) => at.get(s.fit.item)!.at.sources.some((x) => saidOf(x).older) ? [] : [s.fit.start]), seen: near.map((n) => n.id) } }); await finish(c, steps.map((s) => s.fit.item), born.map((s) => s.fit.item), o, freed); return out;
 }
 
 /** Gone from where it came from. What only that place knew of, and nobody has touched, goes to the Bin; anything else stays, and says so. */
@@ -179,7 +193,7 @@ async function letGone(c: Ctx, lot: { source: string; ref: string }[]): Promise<
     if (left.length || (k.fit.file || k.fit.streams) && !(used && lost.includes(used)) || touched(k) || shared.has(id)) continue;
     const n: Row = { ...k.row, version: k.row.version + 1, updated: now, deleted: now, gone: now }, name = who(lost[0]!) ?? c.actor.name, e = explain(c, 'removed', k.row, n, sayRemoved(toItem(k.row, c.actor)), { by: 'connector', who: name }); n.because = null; writes.push({ was: k.row, now: n, entry: e });
   }
-  await save(c, me, { steps: [], sources, writes }); await finish(c, [...here.keys()], [], { quiet: true }, []); return writes.length;
+  await save(c, me, { steps: [], sources, writes }); await apart(c, me, writes.map((w) => w.now.id)); await finish(c, [...here.keys()], [], { quiet: true }, []); return writes.length;
 }
 /** Whether a person has had anything to do with it since it came. */
 function touched(k: Known): boolean {
@@ -222,7 +236,8 @@ export async function recorded(c: Ctx, a: Arrival, o: Asked): Promise<{ came: Ar
     try { all = await read(c, nums, held, kind, own?.sport ?? null); } catch (e) { if (!await kept(c, nums, a, z, { sha, z }, o, came)) unread(held.name, (e as Error).message); continue; }
     for (const [i, w] of all.entries()) {
       const at = own?.id || a.ref ? (n ? `${ref}-${n + 1}` : ref) : i ? `${ref}-${i + 1}` : ref; n++; const file = await put(c, z), streams = await putStreams(c, w.streams), b: Bytes1 = { file, streams, sha, kind: kind!, name: held.name || null };
-      const one = await steadily(() => takeIn(c, nums, a, at, w, b, i ? {} : asked, o, several ? undefined : all.length), busy).catch(async (e) => { await unnamed(c.env, [file.key, streams.key], e); throw e; }); came.push({ ...one, name: one.name ?? held.name });
+      // (its figures were worked out before anything was looked up, so a number that's changed since has them done again)
+      let by = nums.kept?.print(), now = w; const one = await steadily(async () => { const is = nums.kept?.print(); if (is !== by) { by = is; now = { ...w, ...(await workedWith(c, nums, { kind: 'streams', streams: w.streams }, w.sport))[0]!, name: w.name, guessed: w.guessed, indoor: w.indoor, laps: w.laps, device: w.device, streams: w.streams }; } return takeIn(c, nums, a, at, now, b, i ? {} : asked, o, several ? undefined : all.length); }, busy).catch(async (e) => { await unnamed(c.env, [file.key, streams.key], e); throw e; }); came.push({ ...one, name: one.name ?? held.name });
     }
   }
   // (one that can't be read won't be any better the next time it's asked for)
@@ -270,7 +285,10 @@ export async function passOver(c: Ctx, source: string, ref: string, file: 'passe
 async function takeIn(c: Ctx, nums: Nums, a: Arrival, ref: string, w: Worked | null, b: Bytes1, asked: { gear?: string; session?: string; route?: string }, o: Asked, of?: number): Promise<Taken> {
   const db = c.env.DB, me = c.actor.account, now = +c.now, own = a.own, byHand = a.source === 'inflite', rec = w ? recOf(w, of) : undefined, all = [b.file.key, ...b.streams ? [b.streams.key] : []], first = [...(await sourcesOf(db, me, [{ source: a.source, ref }, ...byHand && own?.id ? [{ source: 'older', ref }] : []])).values()];
   let src = first.find((s) => s.source === a.source) ?? null; const other = own?.id ? first.find((s) => s.sha !== null && s.sha !== b.sha) ?? null : null; if (other) { ref = `${ref}-${b.sha.slice(0, 8)}`; src = (await sourcesOf(db, me, [{ source: a.source, ref }])).get(key(a.source, ref)) ?? null; }
-  const start = rec?.start ?? (a.listed?.starts ? ms(a.listed.starts) : undefined), { near, thrown } = await around(db, me, start === undefined ? [] : [start]), here = await known(db, [src?.item, other?.item, own?.id, a.older?.item, ...near.map((n) => n.id), ...thrown.map((t) => t.id)].filter((x): x is string => !!x)), out = (id: string | null, how: Arrived['how'], more: Partial<Taken> = {}): Taken => ({ source: a.source, ref, id, how, ...more });
+  const start = rec?.start ?? (a.listed?.starts ? ms(a.listed.starts) : undefined);
+  // (nothing's been done yet that's still to come, wherever in the world they are. Put in, it would be ahead of everything else they ever do)
+  if (rec && rec.start > now + 26 * 36e5 && !a.older) { await letGo(c.env, all); const zone = zoneOr(c.actor.zone); return { source: a.source, ref, id: null, how: 'unread', say: `This says it was done on ${dateName(dayAt(zone, rec.start), dayAt(zone, now))}. The clock was wrong on what recorded it.` }; }
+  const { near, thrown } = await around(db, me, start === undefined ? [] : [start]), here = await known(db, [src?.item, other?.item, own?.id, a.older?.item, ...near.map((n) => n.id), ...thrown.map((t) => t.id)].filter((x): x is string => !!x)), out = (id: string | null, how: Arrived['how'], more: Partial<Taken> = {}): Taken => ({ source: a.source, ref, id, how, ...more });
   // (the same bytes at the same moment, from two places at once, or one of several in a file that's read again for the rest)
   if (src?.sha === b.sha && (src.file === 'had' || src.file === 'passed' && saidOf(src).rec)) { const k = here.get(src.item); if (k?.fit && k.row.deleted === null && (k.fit.file || k.fit.streams)) { await letGo(c.env, all); const at = src.key ?? (src.file === 'had' ? k.fit.file : null); return out(src.item, 'same', own?.id && at ? { at } : {}); } }
   let k: Known | undefined, how: Arrived['how'] = 'joined', back = false; const inIt = (id: string | undefined) => id ? here.get(id) : undefined, mine = inIt(src?.item) ?? inIt(other?.item) ?? (a.older?.item ? inIt(a.older.item) : undefined);
@@ -300,7 +318,7 @@ async function takeIn(c: Ctx, nums: Nums, a: Arrival, ref: string, w: Worked | n
   if (back) settled.row = { ...settled.row, deleted: null, gone: null }; if (fresher) { settled.row.chip = chipOf(a); if (!o.quiet) settled.fit.gear ??= (await usualGear(db, me))(settled.fit.sport, settled.fit.day); }
   const sess = o.quiet ? { writes: [], also: [] } : await toSessions(c, me, [settled], asked.session), entry = o.quiet ? undefined : entryFor(c, settled, who(a), back), also = [...sess.also];
   if (byHand && !o.quiet && !sources.some((s) => s.source === 'strava') && (JSON.parse(await db.prepare('SELECT data FROM fit_people WHERE account = ?1').bind(me).first<string>('data') ?? '{}') as Partial<FitSettings>).strava) also.push(db.prepare("INSERT OR IGNORE INTO fit_sends (account, item, dest, state, due, at) VALUES (?1, ?2, 'strava', 'waiting', ?3, ?3)").bind(me, id, now));
-  await save(c, me, { steps: [{ ...settled, ...(entry ? { entry } : {}) }], sources: [...put.values()], writes: sess.writes, also, named: all.filter((x) => !freed.includes(x)), freed, near: fresher && start !== undefined && !a.older ? { starts: [start], seen: near.map((n) => n.id) } : undefined }); await finish(c, [id], [id], o, freed);
+  await save(c, me, { nums, steps: [{ ...settled, ...(entry ? { entry } : {}) }], sources: [...put.values()], writes: sess.writes, also, named: all.filter((x) => !freed.includes(x)), freed, near: fresher && start !== undefined && !a.older ? { starts: [start], seen: near.map((n) => n.id) } : undefined }); await finish(c, [id], [id], o, freed);
   const at = win ? b.file.key : me1.key; return out(id, how, { name: settled.row.title, ...((own?.id || a.older) && at ? { at } : {}) });
 }
 
@@ -310,8 +328,8 @@ export async function follow(c: Ctx, ids: string[]): Promise<void> {
   const db = c.env.DB, rows = [...(await findAll(db, ids)).values()].filter((r) => r.type === 'activity'), owners = [...new Set(rows.map((r) => r.owner))];
   for (const me of owners) {
     if (await fitnessHome(db, me) !== 'here') continue; const mine = rows.filter((r) => r.owner === me), done = mine.filter((r) => r.deleted === null && !dataOf<'activity'>(r).planned), planned = mine.filter((r) => dataOf<'activity'>(r).planned || r.deleted !== null);
-    if (planned.length) await sessionMoved(c, me, planned);
-    if (done.length) { const nums = await numbersFor(c, me); for (const lot of chunks(done, LOT)) await steadily(async () => { const all = [...(await known(db, lot.map((r) => r.id))).values()].filter((k) => k.row.deleted === null), steps: Settled[] = []; for (const k of all) steps.push(await settle(c, me, nums, { id: k.row.id, was: k.row, fit: k.fit, sources: k.sources, still: true })); await save(c, me, { steps, ...await toSessions(c, me, steps) }); }, busy); }
+    if (planned.length) await sessionMoved(c, me, planned); await apart(c, me, mine.flatMap((r) => r.deleted !== null ? [r.id] : []));
+    if (done.length) { const nums = await numbersFor(c, me); for (const lot of chunks(done, LOT)) await steadily(async () => { const all = [...(await known(db, lot.map((r) => r.id))).values()].filter((k) => k.row.deleted === null), steps: Settled[] = []; for (const k of all) steps.push(await settle(c, me, nums, { id: k.row.id, was: k.row, fit: k.fit, sources: k.sources, still: true })); await save(c, me, { nums, steps, ...await toSessions(c, me, steps) }); }, busy); }
     await reshown(c, mine.map((r) => r.id)).catch((e) => broke('reshown', e)); c.touch(me, 'fitness');
   }
 }

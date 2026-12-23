@@ -100,7 +100,7 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
       const q = home === ZONE ? await run(site, 'mail', ['d1', 'execute', S.mail.d1_databases[0].database_name, '--remote', '--json', '--command', "SELECT state, direct, old FROM crossings WHERE area = 'mail'"]) : null, moved = q?.ok ? jsonIn(q.out)?.[0]?.results?.find((x) => x.state === 'on') : null;
       if (home !== ZONE) { if (all === to) say('open', `Every other address at ${ZONE} is sent here, which is only for practice.`, back); }
       // (it's only taken here once the mailbox has moved)
-      else if (all === to) q?.ok ? moved ? say('done', `Mail at ${ZONE} comes straight here.`) : say('open', `Mail at ${ZONE} is sent here, and nothing here takes it yet, so it’s turned away.`, back) : say('unsure', `Whether mail at ${ZONE} is taken here, where it’s sent.`);
+      else if (all === to) q?.ok ? moved ? say('done', `Mail at ${ZONE} comes straight here.`) : say('open', `Mail at ${ZONE} is sent here before the mailbox has moved, so the first InFlite’s Mail never gets it.`, back) : say('unsure', `Whether mail at ${ZONE} is taken here, where it’s sent.`);
       else if (all !== 'inflite-email') say('open', `Mail at ${ZONE} goes nowhere.`, back);
       else say('done', `Mail at ${ZONE} goes to the first InFlite, and is fetched across.`);
       if (moved) {

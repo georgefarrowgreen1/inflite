@@ -6,7 +6,7 @@ import { differing, type Marks } from './lib/since.ts';
 import { clip, cursorOf, titled } from './lib/text.ts';
 import { addDays, dayIn, iso, zoneNamed } from './lib/time.ts';
 
-interface Booking { id: string; kind: string; title: string; sub?: string | null; start: number; end?: number | null; tz?: string | null; place?: { name?: string } | null; ref?: string | null; trip?: string | null; next?: { start: number; cancelled?: boolean }[] }
+interface Booking { id: string; kind: string; title: string; sub?: string | null; start: number; end?: number | null; tz?: string | null; place?: { name?: string } | null; ref?: string | null; trip?: string | null; was?: number | null; next?: { start: number; cancelled?: boolean; was?: number }[] }
 interface Trip { id: string; name: string; start: number; end: number; destination?: { name?: string } | null; items: string[] }
 interface Parcel { id: string; shop: string; carrier?: string | null; stage: number; window?: { from: number; to: number } | null; due?: number | null; track?: string | null; ref?: string | null; returnBy?: number | null }
 interface Bill { id: string; kind: string; sender: string; cat?: string | null; amount?: number | null; due?: number | null; auto?: boolean; usual?: number | null }
@@ -17,10 +17,20 @@ const KIND: Record<string, Part['kind']> = { flight: 'flight', train: 'train', b
 const lines = (...all: (string | null | undefined | false)[]) => all.filter(Boolean).join('\n'), real = (t: number | null | undefined): t is number => typeof t === 'number' && t > 0 && t < 4e12, pounds = (p: number) => `£${(p / 100).toFixed(2)}`;
 const zoned = (z: string | null | undefined) => { const n = zoneNamed(z ?? undefined); return n ? { zone: n } : {}; };
 
+/** A repeat's date there is called after its day, `<series>~20261224`, and so are the next few it brings here, so that one keeps its name once it's near enough to be shown by itself. Where that isn't how its own reads, they're called after it and when they start. */
+function namer(b: Booking): (n: { start: number; was?: number | null }) => string {
+  const [, series, own] = /^(.+~)(\d{8})$/.exec(b.id) ?? [], zone = zoneNamed(b.tz ?? undefined) ?? 'UTC', of = (n: { start: number; was?: number | null }) => dayIn(zone, n.was ?? n.start).replaceAll('-', '');
+  return series && of(b) === own ? (n) => `booking:${series}${of(n)}` : (n) => `booking:${b.id}~${n.start}`;
+}
 function booking(b: Booking): Found[] {
   const one = (start: number, end: number | null | undefined, ref: string): Found => ({ type: 'event', ref, title: titled(b.title, 'Booking'), readonly: true, starts: iso(start), ...(real(end) && end > start ? { ends: iso(end) } : {}), from: 'From your mail', data: { ...zoned(b.tz), location: clip(b.place?.name, 300), notes: lines(clip(b.sub, 500), b.ref && `Reference ${clip(b.ref, 80)}`) } });
-  const long = real(b.end) ? b.end - b.start : 0;
-  return [one(b.start, b.end, `booking:${b.id}`), ...(b.next ?? []).filter((n) => !n.cancelled && real(n.start) && n.start !== b.start).map((n) => one(n.start, n.start + long, `booking:${b.id}~${n.start}`))];
+  const long = real(b.end) ? b.end - b.start : 0, named = namer(b);
+  return [one(b.start, b.end, `booking:${b.id}`), ...(b.next ?? []).filter((n) => !n.cancelled && real(n.start) && n.start !== b.start).map((n) => one(n.start, n.start + long, named(n)))];
+}
+/** Each once: every date of a repeat brings the same next few with it, those that are here by themselves among them. */
+function bookings(all: Booking[]): Found[] {
+  const each = all.map(booking), had = new Set<string>(), key = (f: Found) => `${f.title}\n${f.starts}`; for (const [own] of each) had.add(key(own!));
+  return [...each.map(([own]) => own!), ...each.flatMap(([, ...next]) => next).filter((f) => !had.has(key(f)) && had.add(key(f)))];
 }
 const part = (b: Booking): Part => ({ id: b.id.slice(0, 40), kind: KIND[b.kind] ?? 'other', title: clip(b.title, 200) || 'Booking', starts: iso(b.start), ...(real(b.end) && b.end > b.start ? { ends: iso(b.end) } : {}), ...(b.place?.name ? { from: clip(b.place.name, 200) } : {}), ...(b.ref ? { reference: clip(b.ref, 80) } : {}), ...(b.sub ? { notes: clip(b.sub, 2000) } : {}) });
 const trip = (t: Trip, all: Map<string, Booking>): Found => ({ type: 'trip', ref: `trip:${t.id}`, title: titled(t.name, 'Trip'), readonly: true, starts: iso(t.start), ends: iso(Math.max(t.end, t.start)), from: 'From your mail', data: { place: clip(t.destination?.name, 200), parts: t.items.flatMap((id) => { const b = all.get(id); return b ? [part(b)] : []; }) } });
@@ -47,7 +57,7 @@ export default connector({
     // (Mail not answering in time looks the same as not having Mail at all, so nothing is taken away on the strength of it)
     if (!mail || mail.state !== 'ok') { if (day.v !== 2 && !c.marks) throw new TryLater(120, 'the day couldn’t be put together'); return { items: [], cursor: since }; }
     const all = new Map((mail.ahead ?? []).filter((b) => real(b.start)).map((b) => [b.id, b])), trips = (mail.trips ?? []).filter((t) => real(t.start) && real(t.end)), travelling = new Set(trips.flatMap((t) => t.items)), marks = c.marks ?? {};
-    const items = [...trips.map((t) => trip(t, all)), ...[...all.values()].filter((b) => !travelling.has(b.id)).flatMap(booking), ...(mail.parcels ?? []).flatMap((p) => parcel(p, zone)), ...(mail.bills ?? []).flatMap((b) => bill(b, zone))];
+    const items = [...trips.map((t) => trip(t, all)), ...bookings([...all.values()].filter((b) => !travelling.has(b.id))), ...(mail.parcels ?? []).flatMap((p) => parcel(p, zone)), ...(mail.bills ?? []).flatMap((b) => bill(b, zone))];
     // (a list that isn't there was switched off; one that's empty has nothing in it. Either way what it had has gone, but only from today on: last week's train was still caught)
     const d = await differing(marks, items, addDays(dayIn(zone, +api.now), -1));
     return { items: d.items, gone: d.gone, cursor: JSON.stringify({ marks: d.marks }) };

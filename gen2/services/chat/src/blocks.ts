@@ -14,7 +14,7 @@ export const blockViews: Views<'chat.blocks' | 'chat.block' | 'chat.unblock'> = 
     return again(db, async () => {
       if (await isBlocked(db, me, who)) return done; const near = await knowing(db, me, who);
       const ok = await sure(db, [
-        here(db), must(db, 'SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM blocks WHERE "by" = ?1 AND who = ?2)', me, who), db.prepare(`INSERT INTO blocks ("by", who, "at", reads) VALUES (?1, ?2, ?3, (SELECT json_group_object(m.chat, json_array(m."read", m.got, o."read", o.got)) FROM members m JOIN members o ON o.chat = m.chat AND o.account = ?2 WHERE m.account = ?1))`).bind(me, who, now),
+        here(db), must(db, 'SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM blocks WHERE "by" = ?1 AND who = ?2)', me, who), db.prepare(`INSERT INTO blocks ("by", who, "at", reads) VALUES (?1, ?2, ?3, (SELECT json_group_object(m.chat, json_array(m."read", m.got, o."read", o.got, m.read_on, o.read_on)) FROM members m JOIN members o ON o.chat = m.chat AND o.account = ?2 WHERE m.account = ?1))`).bind(me, who, now),
         // (what they'd asked is as good as told no, and what was asked of them is taken back)
         ...await turnDown(db, who, me, now), ...await takeBack(db, me, who, now),
         // (a notice that's being held for later isn't given)

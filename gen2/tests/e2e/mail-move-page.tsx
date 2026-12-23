@@ -3,4 +3,4 @@
 import './hands.ts';
 import { render } from 'preact'; import { Detail } from '@inflite/ui'; import { MailMove } from '../../app/src/screens/settings/mail-move.tsx';
 declare global { var moving: (into: Element) => void }
-globalThis.moving = (into) => render(<Detail title="Moved from the older InFlite">{MailMove && <MailMove />}</Detail>, into);
+globalThis.moving = (into) => render(<Detail title="From the older InFlite">{MailMove && <MailMove />}</Detail>, into);

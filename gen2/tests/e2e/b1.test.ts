@@ -58,8 +58,9 @@ const numberOn = async (page: Page) => (await page.locator('b').filter({ hasText
 test('signing in is one touch, and goes on to where they were going', { timeout: 60_000 }, async () => {
   const d = await joins('Yves'), q = d.page; await press(q, 'Do this later'); await press(q, 'Open Day'); await q.waitForFunction(() => !!document.querySelector('nav')); await q.goto('/settings'); await press(q, 'Sign out'); await title(q, 'Sign in to InFlite'); await fine(q, 'signin');
   await q.goto('/settings/you'); await title(q, 'Sign in to InFlite'); await press(q, 'Sign in with a passkey'); await q.waitForFunction(() => location.pathname === '/settings/you'); await q.getByLabel('Your name').waitFor(); assert.equal(await q.evaluate(() => hands.session.keyState.value), 'open'); assert.deepEqual(d.errors, []);
-  // (and the older InFlite isn't here, which is said)
-  await q.goto('/settings'); await press(q, 'Sign out'); await press(q, 'Carry on from the older InFlite'); await q.getByRole('alert').first().waitFor(); await fine(q, 'signin-older');
+  // (the older InFlite isn't here, so nobody's offered it; and when it can't be told whether it is, pressing that says so)
+  const older = q.getByRole('button', { name: 'Carry on from the older InFlite' }); await q.goto('/settings'); await press(q, 'Sign out'); await title(q, 'Sign in to InFlite'); await older.waitFor({ state: 'detached' });
+  await q.route('**/v2/signin/current/look', (r) => r.fulfill({ json: { name: null, known: false, same: false, at: null } })); await q.reload(); await older.click(); await q.getByRole('alert').first().waitFor(); await fine(q, 'signin-older');
 });
 test('another device is let in by its code and its number, and the wrong number ends it', { timeout: 90_000 }, async () => {
   const d = await fresh('/welcome'), q = d.page; await hearCodes(d); await q.goto('/signin'); await press(q, 'Use another device'); let code = await codeOn(q), n = await numberOn(q); await fine(q, 'signin-code');

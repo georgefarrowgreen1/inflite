@@ -11,7 +11,7 @@ export interface Crossing { account: string; area: string; state: 'copying' | 'c
 /** What's to do once it's here, each until it's done. */
 export interface Todo { /** rides written in by hand have their figures found */ follow?: true; /** the first plan here */ plan?: true; /** the usual ride changes over */ usual?: true }
 export interface Kept {
-  /** whose it is there */ id: string; /** when it last answered, by its own clock */ at?: number; /** the last one of the list that's been read; null once it's all been */ page: { start: number; id: string } | null | undefined;
+  /** whose it is there */ id: string; /** Fitness lived here before this began, as it does for someone who had none there: what they've chosen here stands */ began?: true; /** when it last answered, by its own clock */ at?: number; /** the last one of the list that's been read; null once it's all been */ page: { start: number; id: string } | null | undefined;
   /** how far the switch has got (./fit-switch.ts), or going back (./fit-back.ts) */ step?: string; /** the plan's days have been put in the diary */ planned?: true; todo?: Todo;
   /** the plan there has changed since it came */ plan?: { ver: number; at: number; is: string }; /** outings that were called off there since */ off?: string[]; /** when its list was last begun again, for one it has that was on no page of it */ whole?: number;
 }

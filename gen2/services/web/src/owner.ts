@@ -18,9 +18,9 @@ async function look(w: World, ask: Asks): Promise<FirstLook> {
   const none = { can: false, move: true, left: [], waiting: { found: 0, brought: 0, stuck: [] } }; if (!w.env.GEN1) return { join: 'gone', ...none };
   const { parts, whose, rest, asleep, quiet, first } = await ask.leansOn(w), waiting = first ? { found: first.found, brought: first.brought, stuck: first.stuck } : none.waiting;
   if (first?.join === 'shut') return { ...none, join: 'shut', ...(first.since ? { since: first.since } : {}), waiting };
-  const some = parts.filter((p) => p.n), names = some.length ? await namesOf(w) : null, people = some.map(({ part, say, n }) => ({ part, say, n, ...(names ? { who: (whose[part] ?? []).flatMap((account) => { const name = names.get(account); return name === undefined ? [] : [{ account, name }]; }) } : {}) })), others = rest.filter((r) => r.n), left = [...people, ...others.map((r) => ({ part: r.what, say: r.say, n: r.n }))];
+  const some = parts.filter((p) => p.n), names = some.length ? await namesOf(w) : null, people = some.map(({ part, say, n }) => ({ part, say, n, ...(names ? { who: (whose[part] ?? []).flatMap((account) => { const name = names.get(account); return name === undefined ? [] : [{ account, name }]; }) } : {}) })), others = rest.filter((r) => r.n), behind = parts.filter((p) => p.chose).map(({ part, chose }) => ({ part, n: chose })), left = [...people, ...others.map((r) => ({ part: r.what, say: r.say, n: r.n }))];
   if (!first && !left.length) left.push({ part: 'first', say: 'InFlite couldn’t check how it stands with the older one.', n: 1 });
-  return { join: 'on', ...(first?.since ? { since: first.since } : {}), ...(quiet ? { quiet } : {}), can: !!quiet && !left.length && Date.parse(quiet) <= Date.now(), move: !!first && !people.length && !others.some((r) => r.stops === 'both'), left, ...(asleep ? { asleep } : {}), waiting };
+  return { join: 'on', ...(first?.since ? { since: first.since } : {}), ...(quiet ? { quiet } : {}), can: !!quiet && !left.length && Date.parse(quiet) <= Date.now(), move: !!first && !people.length && !others.some((r) => r.stops === 'both'), left, ...(asleep ? { asleep } : {}), ...(behind.length ? { behind } : {}), waiting };
 }
 /** Why it can't be stopped yet, in the words of the first thing that stands in the way. */
 function whyNot(l: FirstLook, zone: string): string {

@@ -123,7 +123,7 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 | 2.1.1 | Anyone’s notes, calendar, people or reminders live here. It lifts once everyone has gone back, in Settings, From the older InFlite |
 | 2.1.1 | From 2.1.2 on, for good: files can share what’s stored |
 | 2.2.1 | Chats live here. It lifts once they’ve gone back to the older Chat |
-| 2.3.1 | Money has anything in it that 2.2 has no place for: buys, sales, interest, price alerts or uneven shares |
+| 2.3.1 | Money has anything in it that 2.2 has no place for: buys, sales, interest, price alerts or uneven shares; or someone’s investments live here now |
 | 2.3.1 | The first InFlite’s mail lives here, or has gone back while its domain is still answered for here |
 
 - **What can’t be checked counts.** If Cloudflare doesn’t answer the question, try again before anything else.
@@ -145,16 +145,57 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 
 ## 5. Mail for InFlite addresses
 
-Cloudflare only lets a whole domain have one rule for every address, and `inflite.ai`’s belongs to the first generation’s Mail. **Leave that rule alone.** Addresses at `me.inflite.ai` need a rule each, up to 200.
+There are two domains. **`me.inflite.ai`** is for whoever chooses an address in InFlite 2, and can be done at any time. **`inflite.ai`** is the owner’s own, in the first generation’s Mail until it’s moved here (from 2.3).
+
+### Addresses at me.inflite.ai
+
+Cloudflare only lets a whole domain have one rule for every address, and `inflite.ai`’s is needed for the owner’s mail. So these need a rule each, up to 200.
 
 1. **Owner.** In Email Routing for `inflite.ai`, open Settings and add the subdomain `me.inflite.ai`.
 2. **Owner.** In Email Sending, add `me.inflite.ai`.
 3. **Owner.** For each person who has chosen an address, add a rule that sends that address to the Worker `inflite2-mail`. Until it’s there, mail to it doesn’t arrive.
 4. Send a message each way, with a file.
 
-*To go back:* turn the rule off. The rule for `inflite.ai` was never touched.
+*To go back:* turn the rule off.
 
-For more than a few people, use a domain of InFlite’s own instead, with one rule for every address, and set it as `MAIL_DOMAIN` in `services/mail/wrangler.jsonc` before anyone has an address.
+For more than a few people, use a domain of InFlite’s own instead, with one rule for every address, and set it as `MAIL_DOMAIN` in `services/mail/wrangler.jsonc` before anyone has an address. Whether others may ever have an address at `inflite.ai` itself is the owner’s to decide. For now nobody can.
+
+### The owner’s mail at inflite.ai
+
+[Moving across](moving-across.md), “How Mail moves”, says what each step does. Here is who does it, in order. **Leave the catch-all rule alone until step 7.** Moved before step 4, mail would come to a Worker that can’t take it yet, and wait with whoever sent it. Moved before step 6, it would be here and not in the older Mail.
+
+**Once, before 2.3 is first released:**
+
+1. **Builder.** Give `OLD_DB` its `database_id` in `services/mail/wrangler.jsonc`: `npx wrangler d1 list` shows it beside `inflite-email-db`. An id isn’t a secret. A release stops without it, since a new and empty database of that name would look like a mailbox with nothing to bring. Check that the storage is called `inflite-email-mail` there too.
+2. **Owner.** In Email Sending, see that `inflite.ai` is there and verified, and that its DMARC record is.
+
+**Then, each with a yes of its own:**
+
+3. **Release 2.3 without Mail in `MOVES`.** Nothing about mail changes for anyone.
+4. **Release again with `mail:owner` in `MOVES`**, for `live` in `services/live/wrangler.jsonc`. The owner then finds “Copy my mail” in Settings, From the older InFlite. Copying only reads there, and can be done as often as you like.
+5. **Compare.** The page counts both sides. Go on only when it says “Everything matches”.
+6. **Switch.** Choose a day when you can do step 7 as well. Press “Switch to InFlite 2”. Then look through your mail in both: each conversation, a draft, the Bin, something with a file.
+7. **Move the rule**, the same day. In Cloudflare, for `inflite.ai`: Email, Email Routing, Routing rules. By Catch-all address, press Edit, choose Send to a Worker, then `inflite2-mail`, and save. Nothing’s lost while it waits: what arrives the old way is brought here within a minute or two. InFlite reminds you each week until it’s done.
+8. **Try it from outside.**
+   - Send yourself a message at `inflite.ai` from an account somewhere else. The page then says that mail comes straight here.
+   - Answer it from `hello@inflite.ai`. In the message that arrives there, see that SPF, DKIM and DMARC all say pass.
+   - Send one to an address at `me.inflite.ai` too: its own rule still has to come before the catch-all.
+9. **Sign out of the older Mail** on each device it still tells, or those may tell you twice. Turn on notifications in InFlite 2 first: until it can tell you, the older one goes on doing it.
+
+**To go back,** at each step:
+
+| After | Do |
+| --- | --- |
+| 3 | Nothing. |
+| 4 or 5 | Take `mail:owner` out of `MOVES` and release, or leave it. The older Mail was only read. |
+| 6 | Press “Go back” in the same place. |
+| 7, 8 or 9 | **The rule first:** send the catch-all back to `inflite-email`. Then press “Go back”. The other way round, what arrives in between still comes here first, and reaches the older Mail some minutes later. |
+
+What came and what was sent since the switch goes back too. The older Mail reads in what came by itself, 25 messages every five minutes. Half-written drafts stay here. Turn its notifications on again on each device you signed out. If a message is still being sent it says so, and to try again in a minute. You can move again whenever you like, and nothing’s there twice.
+
+**Go back before putting an older version of InFlite 2 out.** One from before 2.3 doesn’t know this mailbox, and `tools/floor.mjs` refuses it (section 3).
+
+**`inflite-email` keeps running.** It’s what brings anything that still arrives the old way, and what going back needs. `npm run ready -- live` says when 30 days have passed with nothing by the old way.
 
 ## 6. The iPhone app
 
@@ -226,6 +267,42 @@ It looks at [the status page](status.md) too, in a job of its own, once there is
 - **Each person**, once a week: is anything missing here that they go back to the old one for?
 
 Go back if people can’t sign in, if anything’s missing that was there before, or if the first generation gets slower. Write down what happened before trying again.
+
+## Money, from 2.3
+
+From 2.3, InFlite 2 can price holdings by itself, and what the owner has in the first generation’s Markets can move here. [Moving across](moving-across.md), “How Money moves”, says what each step does. Until it’s moved, Markets goes on being where it’s kept.
+
+**The owner decides first:**
+
+| What | Until you say |
+| --- | --- |
+| **Where prices come from.** The one built in is free and needs no key, but it comes with no promise that it goes on, and no right to pass its prices on. That’s fair for a household to try. Before Money is offered more widely, choose one that’s licensed for it | The built-in one |
+| **News about what people hold.** It comes from the same place, on the same terms | Off |
+| **Amounts in the evening summary.** It can be read on a locked phone, so it says how the day went and no figure. It’s one line in `services/core/src/views/watch.ts`, `AMOUNTS` | No figure |
+| **This year’s ISA and tax allowances.** Check them against gov.uk each April | As they’re written in the code |
+
+Three settings go with that. They’re `vars` in `services/core/wrangler.jsonc`, the live site’s and staging’s each their own, and take a release. None has to be there.
+
+| Setting | What it does | Without it |
+| --- | --- | --- |
+| `PRICES_URL` | Asks another address for prices, searches and news. It must answer in the same way as the built-in one: a service with answers of its own needs a small file beside `services/core/src/prices/source.ts` first (**builder**) | The built-in one |
+| `RATES_URL` | Asks another address for exchange rates, in the form the European Central Bank publishes them | The bank’s own page |
+| `PRICES_NEWS` | `yes` shows news. Anything else doesn’t | Off |
+
+Only symbols and what’s typed in a search are ever sent to them: no name, no account and no amount.
+
+**Then the move:**
+
+1. On staging, move it, go back, and move it again, comparing both each time ([staging](staging.md)).
+2. **Owner.** Say yes. **Builder.** Add `money:owner` to `MOVES` for `live` in `services/live/wrangler.jsonc`, and release.
+3. **Owner.** In Settings, From the older InFlite, press “Move my investments”. It counts both sides first, and stops if anything differs, saying what.
+4. **Owner.** Open both, and compare what each holding is worth and what it’s all worth. A few pence can differ: each asks for its prices at its own moment.
+5. Markets’ alerts and evening summary stop by themselves once this one can tell you instead.
+6. Set your goal and monthly amount again. They were only ever on your old phone.
+
+*To go back:* press “Go back to the older InFlite” in the same place. Markets has everything it had, and its alerts and summary come back as they were. Buys, sales, interest and alerts it has no place for are listed there and kept, and are put back if you move again. Do it before putting a version from before 2.3 out (section 3).
+
+**In the first week,** look for `prices` in `inflite2-core`’s errors. If the source often refuses, people see the last price it gave and when that was. Nothing else is held up.
 
 ## 8. Give InFlite 2 the older addresses
 
@@ -335,7 +412,7 @@ A later decision, and the owner’s alone. Nothing here does it. Two things come
 | What | Needed for | Before it can go |
 | --- | --- | --- |
 | The Worker `inflite-apps` | Carrying on with an account; calendar, notes, people and reminders; Weather’s data; Fitness, routes and Astra; Markets; chats; Status | Each has a home of its own in `gen2`, and its data has been copied and checked |
-| The Worker `inflite-email` | The owner’s mailbox at `inflite.ai`, and the rule that sends mail there | The mailbox is moved into `services/mail`, then the rule |
+| The Worker `inflite-email` | The owner’s mailbox at `inflite.ai`, and the rule that sends mail there. Once both have moved (section 5): whatever still arrives the old way, and going back | Mail has come straight here, 30 days have passed with nothing by the old way, and 2.5 is live. `npm run ready -- live` counts the days |
 | The Worker `inflite-routing` | The route planner | It may stay: `services/routes` is only its front |
 | `today/public` in this repository | Fitness’s frame, at build time | Moved into `gen2` |
 | `email/src` | Reading mail, bookings, bills and parcels | Done: in `services/mail/reader`. Two tests still run the old one beside it (`same` and `gen1box`), and go with it |
