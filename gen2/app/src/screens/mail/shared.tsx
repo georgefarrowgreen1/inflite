@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button, Field, Glyph, Line, Row, Rows, Sheet, Stack, Switch, Text, KeyNames, type GlyphName } from '@inflite/ui';
 import type { Item } from '@inflite/contract';
 import { items, kept, me, onLive, useRoute } from '../../data.ts';
-import { KEYS, keyOf, laterSaid, laters, type Doing, type Key } from '../../parts/mail.ts';
+import { KEYS, keyOf, laterSaid, laters, type Box, type Doing, type Key } from '../../parts/mail.ts';
 import { nowHere, useNow } from '../../parts/now.ts';
 import { dayAt, instantOn, isDay } from '../../parts/words.ts';
 
@@ -21,6 +21,8 @@ export function useFromMail(): Item[] {
 }
 
 export const DOES: Record<Doing, { label: string; glyph: GlyphName }> = { archive: { label: 'Archive', glyph: 'archive' }, inbox: { label: 'Move to inbox', glyph: 'mail' }, later: { label: 'Later', glyph: 'clock' }, bin: { label: 'Bin', glyph: 'bin' }, spam: { label: 'Spam', glyph: 'spam' }, unread: { label: 'Mark as unread', glyph: 'mail' }, read: { label: 'Mark as read', glyph: 'check' } };
+/** What it's called in this box: what's moved to the inbox from Spam wasn't spam, and from the Bin it goes back where it was. */
+export const doesIn = (w: Doing, box: Box) => w !== 'inbox' ? DOES[w].label : box === 'spam' ? 'Not spam' : box === 'bin' ? 'Put back' : DOES.inbox.label;
 
 /** When it should come back: a few sensible times, or any other. */
 export function LaterSheet({ n, set: had, onPick, onClose }: { n: number; /** when it's waiting for already */ set?: string; onPick: (at: string | null, said: string) => void; onClose: () => void }) {

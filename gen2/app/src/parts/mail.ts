@@ -31,8 +31,8 @@ export function doings(row: Pick<Row, 'unread' | 'later' | 'id'>, box: Box): Doi
   if (box === 'spam' || box === 'bin') return ['inbox', ...(box === 'spam' ? ['bin' as const] : [])];
   return [...(box === 'archive' ? ['inbox' as const] : box === 'later' ? ['inbox' as const, 'archive' as const] : ['archive' as const]), 'later', 'bin', seen, ...(box === 'sent' ? [] : ['spam' as const])];
 }
-/** What to ask for. (One that's waiting is in the inbox already: it only has to stop waiting) */
-export const changesOf = (what: Doing, box: Box, at: string | null = null): Changes => what === 'later' || (what === 'inbox' && box === 'later') ? { later: at } : what === 'unread' || what === 'read' ? { unread: what === 'unread' } : { box: what };
+/** What to ask for. (One that's waiting is in the inbox already: it only has to stop waiting. One in the Bin goes back to where it was) */
+export const changesOf = (what: Doing, box: Box, at: string | null = null): Changes => what === 'later' || (what === 'inbox' && box === 'later') ? { later: at } : what === 'unread' || what === 'read' ? { unread: what === 'unread' } : what === 'inbox' && box === 'bin' ? { box: 'back' } : { box: what };
 
 /* ---- later ---- */
 export interface Later { id: string; label: string; at: string; say: string }
@@ -152,7 +152,7 @@ export function nextAfter(ids: string[], gone: string[], at: string): string | n
 }
 /** What puts a conversation back as it was. A time that's gone by since is let go. */
 export const backTo = (was: AnswerOf<'mail.change'>['before'], did: Changes, now: number): Changes => ({ ...(did.unread === undefined ? {} : { unread: was.unread }), ...(did.box || did.later !== undefined ? { box: was.box as Changes['box'], later: was.later && Date.parse(was.later) > now ? was.later : null } : {}) });
-export const doneSaid = (d: Changes, n: number, when = ''): string => { const it = n === 1 ? '' : `${n} `; return d.later ? `${it ? `${it}put off` : 'Put off'} until ${when}` : d.box === 'archive' ? (it ? `${it}archived` : 'Archived') : d.box === 'bin' ? removedSaid(it ? `${it}messages` : 'The message', n) : d.box === 'spam' ? (it ? `${it}marked as spam` : 'Marked as spam') : d.box === 'inbox' || d.later === null ? (it ? `${it}back in your inbox` : 'Back in your inbox') : d.unread ? (it ? `${it}marked as unread` : 'Marked as unread') : (it ? `${it}marked as read` : 'Marked as read'); };
+export const doneSaid = (d: Changes, n: number, when = ''): string => { const it = n === 1 ? '' : `${n} `; return d.later ? `${it ? `${it}put off` : 'Put off'} until ${when}` : d.box === 'archive' ? (it ? `${it}archived` : 'Archived') : d.box === 'bin' ? removedSaid(it ? `${it}messages` : 'The message', n) : d.box === 'spam' ? (it ? `${it}marked as spam` : 'Marked as spam') : d.box === 'back' ? (it ? `${it}put back` : 'Put back') : d.box === 'inbox' || d.later === null ? (it ? `${it}back in your inbox` : 'Back in your inbox') : d.unread ? (it ? `${it}marked as unread` : 'Marked as unread') : (it ? `${it}marked as read` : 'Marked as read'); };
 
 /* ---- the keyboard ---- */
 export type Key = 'next' | 'before' | 'open' | 'archive' | 'later' | 'bin' | 'spam' | 'unread' | 'reply' | 'all' | 'forward' | 'new' | 'search' | 'choose' | 'help';
