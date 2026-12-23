@@ -15,7 +15,9 @@ export interface Ride {
 /** Something that happened at a moment. `gap`: it couldn't record, with the screen off or no signal. `low`: the battery was. */
 export interface Mark { at: number; is: 'start' | 'pause' | 'resume' | 'lap' | 'gap' | 'low' | 'end' }
 /** A finished file, and what goes with it. `by` file: one that was chosen, which has no start of its own to be known by. */
-export interface Sending extends Partial<Omit<SaveRide, 'by' | 'file' | 'name'>> { id: string; account: string; by: SaveRide['by'] | 'file'; name: string; title?: string; file: ArrayBuffer; size: number; sha256: string; state: 'waiting' | 'sending' | 'stopped'; /** why it stopped */ said?: string; tries: number; at: number }
+export interface Sending extends Partial<Omit<SaveRide, 'by' | 'file' | 'name' | 'account' | 'told'>> { id: string; account: string; /** the ride's own id, which a second recording from the same start shares */ item?: string; by: SaveRide['by'] | 'file'; name: string; title?: string; file: ArrayBuffer; size: number; sha256: string; state: 'waiting' | 'sending' | 'stopped'; /** why it stopped */ said?: string; tries: number; at: number; /** ms: when InFlite last refused it */ tried?: number; /** what it is there: the file's safe, and only how it felt and their notes are still to go */ there?: string }
+/** One without its file, which may be 25 MB: a list of many never holds more than one of those. */
+export type Waiting = Omit<Sending, 'file'>;
 
 /** One reading as the sensor said it, before anything's worked out: these eleven, each a little-endian 64-bit number, with NaN for what wasn't there.
  *  The iPhone app writes the same (ios/App/RideRows.swift). */
@@ -32,7 +34,9 @@ export type RideWrite = { in: 'rides'; start: Ride } | { in: 'rides'; put: Ride 
 export interface RideDb {
   lasting: boolean;
   /** That account's only, oldest first. Nobody else ever sees them. */
-  rides(account: string): Promise<Ride[]>; sending(account: string): Promise<Sending[]>;
+  rides(account: string): Promise<Ride[]>; sending(account: string): Promise<Sending[]>; waiting(account: string): Promise<Waiting[]>;
+  /** One that's waiting, whole. */
+  one(id: string): Promise<Sending | undefined>;
   /** In order. `from`: the first wanted. */
   rows(ride: string, from?: number): Promise<ArrayBuffer[]>; marks(ride: string, from?: number): Promise<Mark[]>;
   write(all: RideWrite[]): Promise<void>;
@@ -42,12 +46,13 @@ export interface RideDb {
 export const GONE = 'that ride isn’t here';
 /** In localStorage: the open ride's id, and nothing else, so that starting the app costs nothing when there isn't one. */
 export const RIDE = 'inflite:ride';
-const NAME = 'inflite2-ride', STORES = ['rides', 'rows', 'marks', 'sending'] as const, THERE = 'that’s there already', copy = <T>(v: T): T => structuredClone(v);
+const light = ({ file: _, ...s }: Sending): Waiting => s, NAME = 'inflite2-ride', STORES = ['rides', 'rows', 'marks', 'sending'] as const, THERE = 'that’s there already', copy = <T>(v: T): T => structuredClone(v);
 /** This page's memory, for a window that isn't let keep anything. */
 export function memoryRides(): RideDb {
   let rides = new Map<string, Ride>(), sending = new Map<string, Sending>(), rows = new Map<string, ArrayBuffer[]>(), marks = new Map<string, Mark[]>();
   return {
     lasting: false, rides: async (a) => copy([...rides.values()].filter((r) => r.account === a).sort((x, y) => x.started - y.started)), sending: async (a) => copy([...sending.values()].filter((s) => s.account === a).sort((x, y) => x.at - y.at)),
+    waiting: async (a) => copy([...sending.values()].filter((s) => s.account === a).map(light).sort((x, y) => x.at - y.at)), one: async (id) => copy(sending.get(id)),
     rows: async (r, from = 0) => copy((rows.get(r) ?? []).filter((_, n) => n >= from)), marks: async (r, from = 0) => copy((marks.get(r) ?? []).filter((_, n) => n >= from)),
     write: async (all) => {
       const next = { rides: new Map(rides), sending: new Map(sending), rows: new Map(rows), marks: new Map(marks) };
@@ -74,6 +79,8 @@ export function browserRides(name: string): RideDb {
   const read = <T>(s: (typeof STORES)[number], of?: IDBKeyRange) => using((d) => asked(d.transaction(s).objectStore(s).getAll(of) as IDBRequest<T[]>));
   return {
     lasting: true, rides: async (a) => (await read<Ride>('rides')).filter((r) => r.account === a).sort((x, y) => x.started - y.started), sending: async (a) => (await read<Sending>('sending')).filter((s) => s.account === a).sort((x, y) => x.at - y.at),
+    waiting: async (a) => (await using((d) => new Promise<Waiting[]>((ok, no) => { const all: Waiting[] = [], r = d.transaction('sending').objectStore('sending').openCursor(); r.onsuccess = () => { const c = r.result; if (!c) return ok(all); const s = c.value as Sending; if (s.account === a) all.push(light(s)); c.continue(); }; r.onerror = () => no(r.error); }))).sort((x, y) => x.at - y.at),
+    one: (id) => using((d) => asked(d.transaction('sending').objectStore('sending').get(id) as IDBRequest<Sending | undefined>)),
     rows: (r, from) => read<ArrayBuffer>('rows', all(r, from)), marks: (r, from) => read<Mark>('marks', all(r, from)),
     write: (w) => using((d) => new Promise<void>((ok, no) => {
       if (!w.length) return ok(); const has = (s: string) => w.some((x) => x.in === s || s === 'rides' && 'ride' in x || 'drop' in x && x.in === 'rides' && s !== 'sending');
@@ -100,9 +107,9 @@ export const hasDb = async (name: string): Promise<boolean> => await listed(name
  *  the same, and says so when it's asked, so that nobody takes it for empty. */
 export async function ridesHere(): Promise<RideDb[]> { const mine = used && await used, there = await listed(NAME) ?? await own.rides('').then(() => true, () => false); return [...mine && mine !== own ? [mine] : [], ...there ? [own] : []]; }
 /** How many rides of that account's InFlite hasn't got: one that's on, paused or not handed over, and what's waiting to go. */
-export const unsaved = async (db: RideDb, account: string): Promise<number> => new Set([...await db.rides(account), ...await db.sending(account)].map((r) => r.id)).size;
+export const unsaved = async (db: RideDb, account: string): Promise<number> => new Set([...await db.rides(account), ...await db.waiting(account)].map((r) => r.id)).size;
 /** Takes everything of that account's away, and nobody else's. */
 export async function forgetRides(db: RideDb, account: string): Promise<void> {
-  const rides = await db.rides(account); await db.write([...rides.map((r): RideWrite => ({ in: 'rides', drop: r.id })), ...(await db.sending(account)).map((s): RideWrite => ({ in: 'sending', drop: s.id }))]);
+  const rides = await db.rides(account); await db.write([...rides.map((r): RideWrite => ({ in: 'rides', drop: r.id })), ...(await db.waiting(account)).map((s): RideWrite => ({ in: 'sending', drop: s.id }))]);
   try { if (rides.some((r) => r.id === localStorage.getItem(RIDE))) localStorage.removeItem(RIDE); } catch { /* storage is off */ }
 }

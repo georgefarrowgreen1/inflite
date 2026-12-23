@@ -1,6 +1,6 @@
 // A ride on this device: what a reading is, whose it is, and that it's all kept or none of it. tests/e2e/doors.test.ts puts the same to a browser's own store.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { READING, forgetRides, hasDb, memoryRides, openRides, packed, ridesHere, unpacked, unsaved, type Reading } from '../src/parts/ride/db.ts'; import { isRideOf, rideId, saveRide, sendFile } from '../src/parts/rides.ts'; import { Id } from '@inflite/contract'; import { check, ride } from './ride-kept.ts';
+import { READING, forgetRides, hasDb, memoryRides, openRides, packed, ridesHere, unpacked, unsaved, type Reading } from '../src/parts/ride/db.ts'; import { isRideOf, rideId } from '../src/parts/rides.ts'; import { Id } from '@inflite/contract'; import { check, ride } from './ride-kept.ts';
 
 test('a reading comes back as it went, and one that was cut short is left out', () => {
   const all: Reading[] = [{ ms: 1766300000123, lat: 51.5, lon: -0.25, acc: 4.5, hr: 0 }, { ms: 1766300001123 }], row = packed(all); assert.equal(READING, 88); assert.equal(row.byteLength, 176); assert.deepEqual(unpacked(row), all, 'nought is a reading, and what wasn’t there isn’t one');
@@ -16,4 +16,3 @@ test('a store that’s there and won’t open is never taken for an empty one', 
 test('a ride’s id is the same every time for one person, never another’s, and one InFlite takes', async () => {
   const [a, b, c, d] = await Promise.all([rideId('acc_maya', 1766300000000), rideId('acc_maya', 1766300000000), rideId('acc_tom', 1766300000000), rideId('acc_maya', 1766300000001)]); assert.equal(a, b); assert.notEqual(a, c); assert.notEqual(a, d); assert.match(a, /^itm_ride-1766300000000-[0-9a-f]{12}$/); assert.ok(Id.safeParse(a).success); assert.ok(!a.includes('maya')); assert.deepEqual([await isRideOf(a, 'acc_maya'), await isRideOf(a, 'acc_tom'), await isRideOf('x', 'acc_maya')], [true, false, false]);
 });
-test('until there’s a queue, nothing says it kept a ride', async () => { await assert.rejects(saveRide({ by: 'recorder', start: 1, name: 'x', sport: 'ride', indoor: false, minutes: 1, file: new ArrayBuffer(1) })); await assert.rejects(sendFile({ name: 'x.fit', file: new ArrayBuffer(1) })); });
