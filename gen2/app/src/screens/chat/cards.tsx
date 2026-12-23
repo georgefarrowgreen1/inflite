@@ -61,7 +61,9 @@ const stay = (el: Element) => { const to = el === document.activeElement ? el.cl
 /* ---- with their own things ---- */
 /** What they have of it already, in their own day or one they share. */
 const hadOf = async (x: Then): Promise<Item | undefined> => (await items.all((i) => i.type === 'event' && i.title.trim() === x.title.trim() && (x.starts ? !!i.starts && Date.parse(i.starts) === Date.parse(x.starts) : !!x.allDay && i.allDay === x.allDay)).catch(() => []))[0];
-function toMyDay(x: Then, more: { zone?: string; place?: string; notes?: string }): Change { return items.make({ type: 'event', title: x.title, ...(x.starts ? { starts: x.starts, ...(x.ends ? { ends: x.ends } : {}) } : { allDay: x.allDay }), data: { ...(more.zone ? { zone: more.zone } : {}), ...(more.place ? { location: more.place } : {}), ...(more.notes ? { notes: more.notes } : {}) } } as NewItem); }
+/** (a time from another app may be written shorter than an item's can be) */
+const whole = (t: string) => new Date(t).toISOString();
+function toMyDay(x: Then, more: { zone?: string; place?: string; notes?: string }): Change { return items.make({ type: 'event', title: x.title, ...(x.starts ? { starts: whole(x.starts), ...(x.ends ? { ends: whole(x.ends) } : {}) } : { allDay: x.allDay }), data: { ...(more.zone ? { zone: more.zone } : {}), ...(more.place ? { location: more.place } : {}), ...(more.notes ? { notes: more.notes } : {}) } } as NewItem); }
 
 /** What's in a message besides words and files. */
 export function Shared({ of, chat }: { of: Line; chat: Chat }) {

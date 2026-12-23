@@ -81,9 +81,17 @@ run('photos, a film and a file: sent, opened large, gone through by key, and kep
   await first.focus(); await t.keyboard.press('Enter'); const big = t.getByRole('dialog'); await big.getByRole('img', { name: 'The lake at noon' }).waitFor(); assert.match((await big.textContent())!, /The lake at noon.*Today, \d\d:\d\d/); await t.keyboard.press('ArrowRight'); await big.getByRole('img', { name: 'Photo' }).waitFor(); await t.keyboard.press('ArrowRight'); await big.locator('video').waitFor(); await t.keyboard.press('ArrowLeft'); await t.keyboard.press('ArrowLeft'); await is(() => big.textContent(), /The lake at noon/);
   await button(big, 'Save').click(); await is(() => t.evaluate(() => saved.length), 1); await t.keyboard.press('Escape'); await big.waitFor({ state: 'detached' }); assert.match(await focused(t), /The lake at noon/, 'and back to what opened it');
   await button(t, 'Save List.txt').click(); await is(() => t.evaluate(() => saved.at(-1)!), 'List.txt'); assert.match((await t.locator('.i-talk-msg', { hasText: 'And the ride' }).textContent())!, /List\.txt.*15 bytes|List\.txt.*0\.0|List\.txt/);
-  // a film that's the first to be opened is a film, though what else there is isn't known yet
-  await t.locator('.i-talk-msg video').waitFor({ state: 'attached' }); await button(t.locator('.i-talk-msg', { hasText: 'And the ride' }), /^Film/).click(); await big.locator('video[data-is="here"]').waitFor(); await t.keyboard.press('Escape'); await big.waitFor({ state: 'detached' });
   await first.click(); await button(big, 'Forward').click(); await sheet(t).getByRole('heading', { name: 'Send it to' }).waitFor(); assert.match(await t.evaluate(() => heard.at(-1)!), /^forward msg_/);
+});
+run('a large film InFlite hasn’t got any more says so, before it’s opened', async (w, on) => {
+  const [m, t, id] = await two(w, on); await t.cut(true); await m.evaluate(async (id) => desk.chat.say(id, { t: 'The long one', files: [{ id: 'l', file: new File([new Uint8Array(4.2e6)], 'Long.webm', { type: 'video/webm' }), kind: 'video', secs: 90 }] }), id); await is(async () => (await w.DB.prepare('SELECT id FROM files WHERE msg IS NOT NULL').all()).results.length, 1);
+  await w.DB.prepare('UPDATE files SET gone = ?1').bind(new Date().toISOString()).run(); await t.cut(false); await t.locator('.i-talk-msg', { hasText: 'The long one' }).getByText('InFlite hasn’t got this any more').first().waitFor();
+});
+run('a film opened before it’s known what else the chat has is shown as a film', async (w, on) => {
+  const [m, t, id] = await two(w, on); await m.evaluate(async (id) => desk.chat.say(id, { t: 'And the ride', files: [{ id: 'c', file: await desk.film(), kind: 'video', secs: 1 }] }), id); const ride = t.locator('.i-talk-msg', { hasText: 'And the ride' }); await ride.locator('video').waitFor({ state: 'attached' });
+  // (this device is slow to look through what's been said)
+  await t.evaluate(() => { const R = IDBRequest.prototype, own = Object.getOwnPropertyDescriptor(R, 'onsuccess')!; Object.defineProperty(R, 'onsuccess', { configurable: true, get: own.get, set(this: IDBRequest, f: (e: Event) => void) { own.set!.call(this, (e: Event) => { if ((this.source as IDBObjectStore | null)?.name === 'said' && Array.isArray(this.result)) setTimeout(() => f.call(this, e), 1500); else f.call(this, e); }); } }); });
+  await button(ride, /^Film/).click(); const big = t.getByRole('dialog'); await big.waitFor(); await big.locator('video[data-is="here"]').waitFor(); assert.equal(await big.getByText('This couldn’t be opened').count(), 0);
 });
 run('with no connection, a photo that hasn’t been opened here says so, and comes when there is one', async (w, on) => {
   const [m, t, id] = await two(w, on); t.refused.add('chat.file.get'); await m.evaluate(async (id) => desk.chat.say(id, { t: 'The café', files: [{ id: 'a', file: await desk.photo(), kind: 'photo', alt: 'The café' }] }), id); await t.locator('.i-talk-msg', { hasText: 'The café' }).waitFor(); await t.cut(true); await t.getByText('This photo hasn’t been opened here. It’ll come when you’re back online.').waitFor();
@@ -122,7 +130,9 @@ run('a recording: made, heard before it goes, sent, and heard one after another'
   await m.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); }); await m.open('recording'); await m.getByText('InFlite can’t use the microphone. Allow it in your browser’s settings.').waitFor(); await button(m, 'Leave it').click(); await m.getByText('InFlite can’t use').waitFor({ state: 'detached' });
 });
 run('a recording that’s been sent goes, though they leave the chat at once', async (w, on) => {
-  const [m, t] = await two(w, on); await m.open('recording'); await button(m, 'Listen').waitFor(); await m.waitForTimeout(1000); await m.evaluate(() => { document.querySelector<HTMLElement>('.i-talk-rec [aria-label="Send"]')!.click(); desk.open(''); }); await button(t, /^Play/).waitFor();
+  const [m, t] = await two(w, on); await m.open('recording'); await button(m, 'Listen').waitFor(); await m.waitForTimeout(1000);
+  // (this device takes a moment to finish it)
+  await m.evaluate(() => { const R = MediaRecorder.prototype, stop = R.stop; R.stop = function () { setTimeout(() => stop.call(this), 300); }; }); await m.evaluate(() => { document.querySelector<HTMLElement>('.i-talk-rec [aria-label="Send"]')!.click(); desk.open(''); }); await button(t, /^Play/).waitFor();
 });
 run('the next recording’s passed over once it’s been taken back, and none starts up over what they’ve gone on to', async (w, on) => {
   const [m, t, id] = await two(w, on); await m.evaluate(async (id) => { for (const secs of [2, 3, 30]) await desk.chat.say(id, { t: '', files: [{ id: `v${secs}`, file: desk.tone(secs), kind: 'voice', secs, peaks: [] }] }); }, id); await is(() => button(t, /^Play/).count(), 3); for (const i of [0, 1, 2]) await is(() => button(t, /^Play/).nth(i).isEnabled(), true);
@@ -138,10 +148,12 @@ run('a recording goes on while they look at another chat, with the next after it
   await t.evaluate(() => desk.data.signedOut()); await is(async () => (await sound())[0], true);
 });
 run('an event: made by key, answered, in their day, and out of it again', async (w, on) => {
-  const [m, t] = await two(w, on); await t.own.call('items.make', { body: { id: 'itm_dentist1', type: 'event', title: 'Dentist', starts: at(TOMORROW, 14), ends: `${TOMORROW}T14:30:00.000Z`, data: {} } } as never); await t.catchUp();
+  const [m, t, id] = await two(w, on); await t.own.call('items.make', { body: { id: 'itm_dentist1', type: 'event', title: 'Dentist', starts: at(TOMORROW, 14), ends: `${TOMORROW}T14:30:00.000Z`, data: {} } } as never); await t.catchUp();
   await m.open('event'); await is(() => focused(m), /What is it/); await m.keyboard.press('Enter'); await m.getByText('Say what it is.').waitFor(); await m.keyboard.type('Long ride'); await sheet(m).getByLabel('Day').fill(TOMORROW); await sheet(m).getByLabel('Starts').fill('14:00'); await sheet(m).getByLabel('Ends').fill('16:00'); await sheet(m).getByLabel('Where, if you know').fill('The gate'); await sheet(m).getByText('Your day then: you’re free.').waitFor(); await button(sheet(m), 'Send').click();
   const it = card(t, 'Long ride'); await it.getByText('Dentist until 14:30.').waitFor(); await button(it, 'I’m in: Long ride').click(); await t.getByText('You’re in, and “Long ride” is in your day').waitFor(); await is(() => t.has('Long ride').map((i) => [i.starts, (i.data as { location?: string }).location]), [[at(TOMORROW, 14), 'The gate']]); await card(m, 'Long ride').getByText('Tom’s in.').waitFor(); await it.getByText('You’re in.').waitFor(); assert.equal(await button(it, 'I’m in: Long ride').getAttribute('aria-pressed'), 'true');
   await t.getByRole('button', { name: 'Undo' }).click(); await is(() => t.has('Long ride').length, 0); await is(() => button(it, 'I’m in: Long ride').getAttribute('aria-pressed'), 'false'); await is(() => card(m, 'Long ride').getByText('Tom’s in.').count(), 0);
+  // from another app, with its time written shorter
+  await m.say(id, { t: '', card: { is: 'event', title: 'Early swim', starts: `${TOMORROW}T06:00Z` } }); await button(card(t, 'Early swim'), 'I’m in: Early swim').click(); await is(() => t.has('Early swim').map((i) => i.starts), [at(TOMORROW, 6)]);
   // in, and then not: it's theirs to take out
   await button(it, 'I’m in: Long ride').click(); await is(() => t.has('Long ride').length, 1); await button(it, 'Can’t: Long ride').click(); await t.getByRole('button', { name: 'Take it out' }).click(); await is(() => t.has('Long ride').length, 0); await card(m, 'Long ride').getByText('Tom can’t.').waitFor();
   // what's half written isn't lost by a slip
