@@ -173,7 +173,7 @@ test('what they chose the last time isn’t what they choose this time', async (
 test('stopped between writing it down, telling 1.0 and taking its time: every silenced reminder is known, and done once', async () => {
   for (const after of ['written', 'hush', 'mark'] as const) {
     const x = await moving({ device: false }); await x.start({ quiet: true }); await x.pass(1000); let armed = true; const mark = x.w.core['source.mark']!, hush = x.older.hush; const die = () => { armed = false; x.stopAt(1); };
-    if (after === 'hush') x.older.hush = (a, b) => { if (armed) die(); return hush(a, b); }; else if (after === 'mark') x.w.core['source.mark'] = (c) => { if (armed) die(); return mark(c); }; else { const h = x.older.there; x.older.there = async (a, p) => { const r = await h(a, p); if (armed && p === 'gen1-reminders') die(); return r; }; }
+    if (after === 'hush') x.older.hush = (a, b) => { if (armed) die(); return hush(a, b); }; else if (after === 'mark') x.w.core['source.mark'] = (c) => { if (armed) die(); return mark(c); }; else x.older.hush = async (a, b) => { if (armed) { die(); await x.older.there(a, 'gen1-reminders'); } return hush(a, b); };
     await x.w.t.ok(x.ada(), 'push.on', { body: (await browser()).sub }).catch(() => {}); await x.pass(1000); assert.equal(x.stops(), 1, after); const half = (await x.was('gen1-reminders')).silenced; assert.deepEqual(Object.values(half as Record<string, { v: number; from: string; to?: string }>).map((s) => [typeof s.v, typeof s.from, s.to]), Array(3).fill(['number', 'string', undefined]), after);
     x.w.object('acc_ada').wake(); await x.pass(HOUR); const v = (r: string) => x.old.get('gen1-reminders', r)!; assert.deepEqual(['call', 'bins', 'past'].map((r) => [v(r).v, v(r).on]), [[2, false], [2, false], [2, false]], `${after}: once each`);
     for (const [ref, s] of Object.entries((await x.was('gen1-reminders')).silenced as Record<string, { to: string }>)) { assert.ok(s.to, ref); assert.equal(x.came.get(`gen1-reminders ${ref}`)!.mark, s.to); } await x.pass(3 * HOUR); assert.equal((await x.part('gen1-reminders')).late, 0); assert.deepEqual(x.journal, []); assert.ok(x.item('call').alert || x.w.now() > 0);
@@ -189,6 +189,12 @@ test('a reminder 1.0 has rung isn’t rung again here; one it was too quiet to r
 });
 test('a late reminder is brought, then silenced', async () => {
   const x = await moved(); x.old.put('gen1-reminders', 'tablets', { due: x.w.now() + 8 * HOUR, on: true }); await x.pass(HOUR + MIN); assert.ok(x.item('tablets').alert); assert.equal(x.old.get('gen1-reminders', 'tablets')!.on, false); assert.equal((await x.part('gen1-reminders')).late, 1); await x.pass(8 * HOUR); assert.equal(x.rung().filter((t) => t === 'tablets').length, 1, 'and rings once');
+});
+test('one made or put forward there just after the hourly reading is told of here, once and in time', async () => {
+  for (const ref of ['tablets', 'bins']) {
+    const x = await moved(); let due = 0; x.old.before = (what, part) => { if (due || what !== 'there' || part !== 'gen1-reminders') return; due = x.w.now() + 20 * MIN; if (ref === 'bins') x.old.edit('gen1-reminders', ref, { due, on: true }); else x.old.put('gen1-reminders', ref, { due, on: true }); };
+    await x.pass(HOUR + MIN); assert.ok(due, 'it was between the two'); assert.equal(x.old.get('gen1-reminders', ref)!.on, false); await x.pass(due - x.w.now() + MIN); assert.deepEqual(x.rung().filter((t) => t === ref), [ref]); await x.pass(3 * HOUR); assert.deepEqual(x.rung().filter((t) => t === ref), [ref]);
+  }
 });
 test('going back wakes only reminders still to come, before anything is read', async () => {
   const x = await moved(); await x.pass(6 * HOUR); const from = x.old.asks.length; await x.back(); await x.pass(1000); assert.deepEqual(await x.states(), OFFERED); assert.deepEqual(['call', 'bins', 'past'].map((r) => x.old.get('gen1-reminders', r)!.on), [false, true, false], 'one that has gone by would be rung there and then');
