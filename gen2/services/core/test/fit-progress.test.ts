@@ -112,3 +112,12 @@ test('with a route it has its distance and climb, and a route or bike that isn�
 test('somebody else’s race is no race of theirs', async () => {
   const s = await stage(); await race(s, 'rac_a', {}); assert.deepEqual(await races(s, tom), []); await assert.rejects(s.core.ok(tom, 'races.get', { params: { id: 'rac_a' } }), /not_found/); await assert.rejects(s.core.ok(tom, 'races.remove', { params: { id: 'rac_a' } }), /not_found/); await assert.rejects(race(s, 'rac_a', {}, tom), /That id is taken/); assert.equal((await races(s, key('rides:read'))).length, 1); await assert.rejects(race(s, 'rac_k', {}, key('rides:write')), /not_allowed/);
 });
+test('an app that asks for the records has them, less a ride only Strava knows of', async () => {
+  const s = await stage(); await s.list('garmin', [ridden(-3, 40000, 3600, { climb: 400, load: 60 })]); await s.list('strava', [says('only', at(-6), { secs: 7200, data: { distance: 90000, climb: 900, load: 150 } })]); const ask = (who: Actor, span: string) => s.core.ok(who, 'fitness.records', { query: { sport: 'ride', since: span } } as never) as Promise<{ longest: { distance?: number } | null; highest: { climb?: number } | null; hardest: { id: string } | null }>;
+  for (const span of ['all', 'year', '90']) { const mine = await ask(ada, span), theirs = await ask(key('rides:read'), span); assert.equal(mine.longest?.distance, 90000); assert.deepEqual([theirs.longest?.distance, theirs.highest?.climb], [40000, 400], span); assert.ok(theirs.hardest); }
+});
+test('a goal’s day is one that’s near enough to mean something, and one that isn’t reached isn’t expected today', async () => {
+  const s = await stage(); await assert.rejects(goal(s, 'gol_far', { kind: 'climb', value: 3000, by: '9999-12-31' }), /more than ten years away/); assert.equal((await goal(s, 'gol_near', { kind: 'climb', value: 3000, by: day(3600) })).by, day(3600));
+  // (their rides say more than the FTP they gave does)
+  for (const n of [-60, -30, -10, -2]) await s.send(ada, asFit({ start: at(n), secs: 2400, watts: 280 + n / 6 })); await number(s, 'ftp', -90, 200); await number(s, 'weight', -90, 75); for (const [id, kind, value] of [['gol_k', 'kilo', 3], ['gol_f', 'ftp', 225]] as const) { const g = await goal(s, id, { kind, value }); assert.match(g.say, /to go\.$/); assert.ok(g.expect === null || g.expect! > today, `${kind} ${g.expect}`); }
+});

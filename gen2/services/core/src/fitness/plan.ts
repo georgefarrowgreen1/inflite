@@ -31,7 +31,7 @@ export async function personOf(db: D1Database, account: string): Promise<Person 
 
 /* ---- what it's made from ---- */
 /** How far back the engines look, and how far on a plan goes. */
-const BACK = 126, AHEAD = 13, WHO = 'Your plan';
+export const BACK = 126, AHEAD = 13; const WHO = 'Your plan';
 export const numbersOn = async (nums: Nums, day: string): Promise<Used> => { const n = nums.on(day); if (n.ftp) return n; const ftp = await nums.seen(day); return ftp ? { ...n, ftp } : n; };
 /** One night a day, all from one place: two watches don't measure alike, so a variability they wrote in themselves isn't one to set beside a watch's. */
 async function nightsFor(c: Ctx, today: string, from: FitSettings['nights']): Promise<PlanAsk['nights'][number][]> {
@@ -41,10 +41,10 @@ async function nightsFor(c: Ctx, today: string, from: FitSettings['nights']): Pr
 export function hoursOf(f: Forecast): { offset: number; hours: { t: number; day: boolean; temp: number; feels?: number; wind: number; gust?: number; dir?: number; pop?: number; rain: number }[] } {
   const sun = new Map(f.days.map((d) => [d.date, d])); return { offset: f.hours[0] ? offsetAt(f.zone, Date.parse(f.hours[0].at)) / 1000 : 0, hours: f.hours.map((h) => { const t = Date.parse(h.at), d = sun.get(dayAt(f.zone, t)), up = d?.sunrise ? Date.parse(d.sunrise) : 0, down = d?.sunset ? Date.parse(d.sunset) : Infinity; return { t, day: t >= up && t < down, temp: h.temp, ...(h.feels === undefined ? {} : { feels: h.feels }), wind: h.wind, ...(h.gust === undefined ? {} : { gust: h.gust }), ...(h.dir === undefined ? {} : { dir: h.dir }), ...(h.chance === undefined ? {} : { pop: h.chance }), rain: h.rain ? Math.max(.2, h.mm) : 0 }; }) };
 }
-const wetOf = async (c: Ctx): Promise<string[]> => { try { const home = await homeOf(c.env, c.actor, +c.now); return home ? Object.keys(wetDays(hoursOf(await forecast(c.env, home, +c.now, 'held')))) : []; } catch { return []; } };
-/** What they've done, each on the day it was for them, with the load it has here. */
-async function doneOf(db: D1Database, me: string, zone: string, today: string): Promise<Act[]> {
-  const { results } = await db.prepare('SELECT a.item AS id, i.title AS name, a.start, a.day, a.sport, a.indoor, a.load, a.seconds, a.sums FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND a.day BETWEEN ?2 AND ?3 AND i.deleted IS NULL').bind(me, addDays(today, -BACK), today).all<{ id: string; name: string; start: number; day: string; sport: Sport; indoor: number; load: number; seconds: number; sums: string }>();
+export const wetOf = async (c: Ctx): Promise<string[]> => { try { const home = await homeOf(c.env, c.actor, +c.now); return home ? Object.keys(wetDays(hoursOf(await forecast(c.env, home, +c.now, 'held')))) : []; } catch { return []; } };
+/** What they've done, each on the day it was for them, with the load it has here. `of`: which of it, for what isn't to be seen yet. */
+export async function doneOf(db: D1Database, me: string, zone: string, today: string, of = 'i.deleted IS NULL'): Promise<Act[]> {
+  const { results } = await db.prepare(`SELECT a.item AS id, i.title AS name, a.start, a.day, a.sport, a.indoor, a.load, a.seconds, a.sums FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND a.day BETWEEN ?2 AND ?3 AND ${of}`).bind(me, addDays(today, -BACK), today).all<{ id: string; name: string; start: number; day: string; sport: Sport; indoor: number; load: number; seconds: number; sums: string }>();
   return results.map((r) => { const wall = toWall(r.start, zone); return { id: r.id, name: r.name, start: dayOf(wall) === r.day ? wall : wallOf(r.day) + 12 * HOUR, sport: r.sport, indoor: !!r.indoor, sum: { secs: r.seconds, moving: r.seconds, ...JSON.parse(r.sums) as object, tss: r.load } }; });
 }
 /** How the plan's own sessions went, which is what it goes by to ask for a little more, or less. */
@@ -157,7 +157,7 @@ async function once(c: Ctx, today: string): Promise<{ changed: string | null }> 
     ...anew.length ? [db.prepare('INSERT INTO guard (ok) SELECT NOT EXISTS (SELECT 1 FROM fit_sessions WHERE account = ?1 AND day >= ?2 AND id NOT IN (SELECT value FROM json_each(?3)))').bind(me, today, JSON.stringify([...a.ids]))] : [], ...putRows(db, rows, drop),
     ...over.length ? [db.prepare("UPDATE fit_sessions SET given = coalesce(given, workout), state = CASE WHEN day < ?2 THEN 'missed' ELSE state END WHERE account = ?1 AND (day < ?2 AND state = 'planned' OR day = ?2 AND given IS NULL) AND EXISTS (SELECT 1 FROM items i WHERE i.id = fit_sessions.id AND i.deleted IS NULL)").bind(me, today)] : [],
     ...say ? journalled(db, [line(c, me, say, 'rule', WHO)]) : [],
-    ...!p || JSON.stringify(planned) !== JSON.stringify(p.planned) ? [db.prepare("INSERT INTO fit_people (account, data, version, planned, updated) VALUES (?1, '{}', 0, ?2, ?3) ON CONFLICT (account) DO UPDATE SET planned = excluded.planned").bind(me, JSON.stringify(planned), now)] : [], ...JSON.stringify(trimmed) !== JSON.stringify(was) ? [keepWas(db, me, trimmed)] : []];
+    ...!p || JSON.stringify(planned) !== JSON.stringify(p.planned) ? [db.prepare("INSERT INTO fit_people (account, data, version, planned, updated) VALUES (?1, '{}', 0, ?2, ?3) ON CONFLICT (account) DO UPDATE SET planned = excluded.planned").bind(me, JSON.stringify(planned), now)] : [], ...[keepWas(db, me, was, trimmed) ?? []].flat()];
   if (!writes.length && !also.length) return { changed: null }; await commit(db, writes, also);
   for (const w of writes) c.touch(w.now.space, 'items', w.now.seq); if (writes.length || rows.length || drop.length || over.length || news) c.touch(me, 'fitness');
   const mine = pair.findIndex((f, i) => f && want[i]!.day === today); if (told.has(today) && !first && !none) await tellChanged(c, today, { id: mine >= 0 ? pair[mine]!.row.id : null, was: told.get(today)!.was, now: told.get(today)!.now, eased, say: told.get(today)!.say }).catch((e) => broke('tellChanged', e));
@@ -178,14 +178,15 @@ function expects(s: FitSettings, made: PlanMade, race: PlanAsk['race'], today: s
 }
 export const planViews: Pick<Views, 'plan.get' | 'plan.preview'> = {
   async 'plan.get'(c) {
-    const { from, to } = c.query, db = c.env.DB, me = c.actor.account, now = +c.now, [sessions, p, { results }] = await Promise.all([sessionsOf(c, from, to), personOf(db, me),
+    // (no more than 120 days are answered for, however many are asked)
+    const { from } = c.query, last = addDays(from, 120), to = c.query.to < last ? c.query.to : last, db = c.env.DB, me = c.actor.account, now = +c.now, [sessions, p, { results }] = await Promise.all([sessionsOf(c, from, to), personOf(db, me),
       db.prepare("SELECT at, say FROM journal WHERE space = ?1 AND at > ?2 AND by = 'rule' AND who = ?3 AND undoes IS NULL AND undone IS NULL ORDER BY at DESC, rowid DESC LIMIT 20").bind(me, now - 14 * DAY, WHO).all<{ at: number; say: string }>()]), phase = new Map((p?.planned?.weeks ?? []).map((w) => [w.from, w.phase])), weeks: OutputOf<'plan.get'>['weeks'] = [];
     for (let m = addDays(from, 1 - weekday(from)); m < to; m = addDays(m, 7)) weeks.push({ from: m, phase: phase.get(m) ?? null }); return { sessions, weeks, changed: results.map((r) => ({ at: iso(r.at), say: r.say })) };
   },
   async 'plan.preview'(c) {
     const today = dayAt(zoneOr(c.actor.zone), +c.now), zone = zoneOr(c.actor.zone), p = await personOf(c.env.DB, c.actor.account), s = withThese(p?.settings ?? chosenIn(null), c.body.settings, today), a = await askOf(c, today, s, p), made = planOf(a.ask), weeks = new Map(made.weeks.map((w) => [w.from, { ...w, minutes: 0, load: 0 }]));
     const sessions = await Promise.all(made.sessions.filter((x) => !(a.race?.item && x.day === a.race.day)).map(async (x): Promise<Session> => {
-      const workout = shapeOf(x.workout), starts = x.held ? null : usualStart(s.at, x.day, zone); return { id: await planId(c.actor.account, x.day, `${x.sport}${x.held ? ` ${x.workout.id}` : ''}`), version: 0, day: x.day, starts: starts === null ? null : iso(starts), sport: x.sport, workout, is: x.is, why: x.why, eased: x.eased, held: x.held, by: 'plan', state: 'planned', activity: null, went: null, revision: 0 };
+      const workout = shapeOf(x.workout), starts = x.held ? null : usualStart(s.at, x.day, zone); return { id: await planId(c.actor.account, x.day, `${x.sport}${x.held ? ` ${x.workout.id}` : ''}`), version: 0, day: x.day, starts: starts === null ? null : iso(starts), sport: x.sport, workout, is: x.is, why: x.why, eased: x.eased, held: x.held, by: 'plan', state: 'planned', activity: null, went: null, revision: 0, ...(x.light && !x.held ? { light: true as const } : {}) };
     }));
     for (const x of sessions) { const from = addDays(x.day, 1 - weekday(x.day)), w = weeks.get(from) ?? { from, phase: null, minutes: 0, load: 0 }; w.minutes += x.is.minutes; w.load += x.is.load; weeks.set(from, w); }
     return { sessions, weeks: [...weeks.values()].sort((x, y) => x.from < y.from ? -1 : 1), say: expects(s, made, a.ask.race, today, (m) => weeks.get(m)?.minutes ?? 0) };

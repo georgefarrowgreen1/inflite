@@ -1,6 +1,6 @@
 // Bringing someone's Fitness here: every ride with its recording, counted on both sides, and nothing shown until it's switched.
 import assert from 'node:assert/strict'; import { beforeEach, describe, test } from 'node:test';
-import type { Act } from '../../../tools/older/fitness.d.mts'; import { newHere } from '../src/carry/fit-new.ts'; import type { Fit, Src } from '../src/fitness/work.ts'; import { ctx } from './scene.ts';
+import type { Act } from '../../../tools/older/fitness.d.mts'; import { newHere } from '../src/carry/fit-new.ts'; import { replan } from '../src/fitness/plan.ts'; import type { Fit, Src } from '../src/fitness/work.ts'; import { ctx } from './scene.ts';
 import { HOUR, MIN, NOW, at, day, iso, pretend, shown, stage, trip, type Stage } from './carry-fit.ts'; import { five, whole } from './carry-whole.ts';
 
 beforeEach(() => pretend());
@@ -35,6 +35,23 @@ describe('copying', () => {
   });
   test('taken back before the switch, it’s as if nothing had been copied', async () => {
     const s = await whole(), was = await shown(s); await s.until('copy', 'checked'); await s.until('back', 'back'); assert.deepEqual(await shown(s), was); assert.equal(s.box.all.size, 0); assert.equal(await s.one("SELECT count(*) FROM carried"), 0); await s.until('here', 'on'); assert.equal((await s.list()).activities.length, 6);
+  });
+});
+
+describe('what it comes to', () => {
+  const five5 = async () => { const s = await stage(); for (let i = 0; i < 12; i++) await s.ride(`g${200 + i}`, at(-1 - i * 2, 8), { name: `Ride ${i}`, watts: 150 + i * 5 }); return s; };
+  test('form is said when it isn’t the same here, though every ride is by itself, and not when it is', async () => {
+    const s = await five5(), form = /^Your form today comes out at (−?\d+) here and (−?\d+) in the older InFlite\.$/; assert.deepEqual((await s.until('copy', 'checked')).left, []);
+    // (the same ride twice there, and once here: Strava's of a watch's, that were joined here before)
+    const twice = await five5(); await twice.until('copy', 'checked'); const [f] = await twice.rows<{ item: string }>("SELECT item FROM carried WHERE ref = 'g200'"); await twice.ride('s900', at(-1, 8) + 5e3, { watts: 150 }); await twice.until('copy', 'checked'); await twice.run("UPDATE carried SET item = ?1 WHERE ref = 's900'", f!.item); await twice.run("UPDATE fit_sources SET item = ?1 WHERE ref = '900'", f!.item);
+    twice.wait(HOUR); const a = await twice.until('copy', 'checked'), said = a.left.filter((x) => form.test(x)); assert.equal(said.length, 1, a.left.join('\n')); assert.equal(a.stuck, 0); assert.notEqual(form.exec(said[0]!)![1], form.exec(said[0]!)![2]);
+  });
+  test('the days of the next seven that would be planned otherwise are named, and only those', async () => {
+    const plan = { ver: 7, data: { rhythm: { days: [60, 45, 60, 0, 60, 120, 90], run: false, swim: false, lean: 'punch', mode: 'build', objective: 'threshold', level: 'regular', start: at(-60, 0), at: at(-60, 9) }, profile: { ftp: 220 } } };
+    // (as it's planned once it's here, which is what the older one is then made to have said)
+    pretend({ replan }); const first = await five5(); first.state.put('me/maya', plan); await first.until('here', 'on'); const days = (await first.rows<{ day: string; workout: string; title: string; data: string }>("SELECT f.day, i.title, i.data FROM fit_sessions f JOIN items i ON i.id = f.id WHERE i.deleted IS NULL AND f.day < ?1 ORDER BY f.day", day(7))); assert.ok(days.length >= 4, `${days.length}`);
+    const said = async (o: { change?: string; without?: string; move?: string } = {}) => { const s = await five5(); s.state.put('me/maya', plan); await s.apply('gen1-fitness', days.filter((d) => d.day !== o.without).map((d) => { const { minutes, sport } = JSON.parse(d.data) as { minutes: number; sport: string }; return s.plan(d.day, d.day === o.change ? 'Something else' : d.title, { data: { minutes, sport } }); })); return (await s.until('copy', 'checked')).left; };
+    assert.deepEqual(await said(), []); const far = days.at(-1)!.day, name = new Date(`${far}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'long' }); assert.deepEqual(await said({ change: far }), [`Your plan comes out differently here for ${name}. Once it’s here, the plan is made again.`]); assert.deepEqual(await said({ without: far }), [`Your plan comes out differently here for ${name}. Once it’s here, the plan is made again.`]);
   });
 });
 
@@ -140,9 +157,29 @@ describe('someone with nothing there', () => {
     const s = await stage('ada'), me = { ...s.me, gen1: undefined } as typeof s.me, c = ctx(s.env, me, Date.now()); await s.apply('strava', [s.says('1', at(-1, 8), { title: 'Morning Ride' })]); await s.apply('garmin', [s.says('2', at(-1, 8) + 20e3, { title: 'Lewes Road Cycling' }), s.says('3', at(-3, 8))]); await s.apply('apple-health', [s.night(day(-1), 'Slept 7 h', 'Resting heart rate 48')]);
     assert.equal((await s.core.ok(me, 'fitness.get', {})).home, 'here'); assert.equal(await newHere(c), true); const l = (await s.core.ok(me, 'fitness.activities', { query: { limit: 10 } })).activities; assert.equal(l.length, 2); assert.equal(await s.one('SELECT count(*) FROM fit_nights'), 1); assert.equal(await s.one('SELECT count(*) FROM fit_people'), 0); assert.ok((await s.alive()).every((r) => r.source === 'inflite'));
   });
+  test('whatever they ask for first opens it, whoever asks for them, and several at once all have their answer', async () => {
+    const s = await stage('ada'), me = { ...s.me, gen1: undefined } as typeof s.me; assert.deepEqual((await s.core.ok({ ...me, via: 'token', scopes: ['rides:read'] } as typeof me, 'gear.list', {})).gear, []); assert.equal(await s.one('SELECT count(*) FROM homes'), 1);
+    const other = await stage('ada'), all = await Promise.all(['fitness.get', 'fitness.get', 'gear.list', 'fitness.activities'].map((n) => other.core.call(me, n as 'fitness.get', {}))); assert.deepEqual(all.map((r) => r.ok), [true, true, true, true], JSON.stringify(all).slice(0, 300)); assert.equal(await other.one('SELECT count(*) FROM homes'), 1);
+    // (a job isn't somebody asking, and someone whose training is still there is told so)
+    const third = await stage('ada'); assert.equal((await third.core.call({ ...me, via: 'system' } as typeof me, 'gear.list', {})).ok, false); await assert.rejects(third.core.ok(third.me, 'gear.list', {}), /still in the older/); assert.equal(await third.one('SELECT count(*) FROM homes'), 0);
+  });
   test('someone who had one there, and isn’t signed in to it just now, is asked nothing and told nothing new', async () => { const s = await whole(); assert.equal(await newHere(ctx(s.env, { ...s.me, gen1: undefined } as typeof s.me, Date.now())), false); assert.equal(await newHere(ctx(s.env, s.me, Date.now())), false); assert.equal(await s.one('SELECT count(*) FROM homes'), 0); });
   test('signed in to one later, what’s there comes in beside what’s here', async () => {
     const s = await stage(), c = ctx(s.env, { ...s.me, gen1: undefined } as typeof s.me, Date.now()); await s.apply('garmin', [s.says('101', at(-2, 8), { title: 'Garmin’s' })]); assert.equal(await newHere(c), true); await five(s); await s.until('here', 'on'); const l = (await s.list()).activities; assert.equal(l.length, 5); assert.deepEqual(await s.loose(), { unnamed: [], missing: [], rows: 0 });
+  });
+  for (const [what, there] of [['with no plan there', {}], ['with another plan there', { rhythm: { days: [30, 0, 30, 0, 30, 0, 30], run: true, mode: 'hold', objective: 'balanced', level: 'none', start: at(-60, 0), at: at(-60, 0) }, swaps: { [Date.parse(`${day(1)}T00:00:00Z`)]: null }, prefs: { nights: 'garmin' } }]] as const) for (const stopped of [false, true]) test(`the plan they’ve chosen here goes on, ${what}${stopped ? ', stopped on the way and begun again' : ''}`, async () => {
+    pretend({ replan }); const s = await stage(), new1 = { ...s.me, gen1: undefined } as typeof s.me, days = [0, 45, 0, 45, 0, 150, 30], since = day(0), plan = { is: 'rhythm' as const, since };
+    await s.core.ok(new1, 'fitness.get', {}); await s.core.ok(new1, 'fitness.set', { body: { version: 0, settings: { days, level: 'lots', aim: 'endurance', plan } } }); const seen = async () => (await s.rows<{ id: string; day: string; name: string }>("SELECT f.id, f.day, json_extract(f.workout, '$.name') AS name FROM fit_sessions f JOIN items i ON i.id = f.id WHERE i.deleted IS NULL ORDER BY f.day")).map((x) => `${x.day} ${x.id}`), was = await seen(); assert.equal(was.length, 8);
+    await five(s); s.state.put('me/maya', { ver: 3, data: there }); if (stopped) {
+      // (at the last step, with the plan's written down and nothing shown yet)
+      const prepare = s.db.prepare.bind(s.db); let quiet = false; s.db.prepare = (sql: string) => { if (/^SELECT 1 FROM items WHERE owner.* LIMIT 1$/.test(sql)) { quiet = true; throw new Error('D1 went quiet'); } return prepare(sql); }; for (let i = 0; i < 40 && !quiet; i++) await s.carry('here').then((a) => { s.wait(Math.max(1, a.next ?? 1) * 1000); }, () => {}); assert.equal(quiet, true); s.db.prepare = prepare; assert.equal(await s.one("SELECT json_extract(kept, '$.step') FROM crossings"), 'last'); s.wait(4 * MIN); await s.until('back', 'back');
+    }
+    assert.equal((await s.until('copy', 'checked')).left.some((x) => /^The plan you’ve chosen here goes on/.test(x)), 'rhythm' in there); await s.until('here', 'on');
+    const now = JSON.parse(await s.one<string>('SELECT data FROM fit_people')) as Record<string, unknown>; assert.deepEqual([now.days, now.level, now.aim, now.plan, now.run, now.mode], [days, 'lots', 'endurance', plan, false, 'build']); assert.equal(now.nights, 'rhythm' in there ? 'garmin' : 'auto'); assert.deepEqual(await seen(), was); assert.equal(await s.one("SELECT count(*) FROM journal WHERE say LIKE 'Your plan has ended%'"), 0); assert.equal((await s.list()).activities.length, 5);
+  });
+  test('with no plan chosen here, the one there comes, and the days they’d said here stand', async () => {
+    const s = await stage(), new1 = { ...s.me, gen1: undefined } as typeof s.me, days = [0, 45, 0, 45, 0, 150, 30]; await s.core.ok(new1, 'fitness.get', {}); await s.core.ok(new1, 'fitness.set', { body: { version: 0, settings: { days } } }); await five(s);
+    s.state.put('me/maya', { ver: 3, data: { rhythm: { days: [30, 0, 30, 0, 30, 0, 30], run: true, mode: 'hold', level: 'lots', start: at(-60, 0), at: at(-60, 0) } } }); await s.until('here', 'on'); const now = JSON.parse(await s.one<string>('SELECT data FROM fit_people')) as { plan: object } & Record<string, unknown>; assert.deepEqual([now.days, now.level, now.run, now.mode, now.plan], [days, 'lots', true, 'hold', { is: 'rhythm', since: day(-60) }]);
   });
   test('an account there that went while it was being copied: what had come is theirs', async () => {
     const s = await whole(); await s.until('copy', 'checked'); const me = { ...s.me, gen1: undefined, gen1gone: true } as typeof s.me; await s.run("UPDATE carried SET state = 'found' WHERE ref = 'g105'"); let ok = false; for (let i = 0; i < 9 && !ok; i++) ok = await newHere(ctx(s.env, me, Date.now())); assert.equal(ok, true);
