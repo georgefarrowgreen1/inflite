@@ -17,9 +17,11 @@ const isIn = (p: Page) => p.waitForFunction(() => globalThis.hands?.data.state.v
 const open = (p: Page, url: string) => p.goto(url).catch((e: Error) => { if (!/ERR_ABORTED|interrupted/.test(e.message)) throw e; }), comes = (p: Page, path: string | RegExp) => p.waitForURL((u) => u.origin === a.home && (typeof path === 'string' ? u.pathname + u.search === path : path.test(u.pathname + u.search)));
 /** Somebody else's browser, who's only ever had the first InFlite. */
 const another = async (run: (p: Page, c: BrowserContext) => Promise<void>, o: BrowserContextOptions = {}) => { const c = await a.browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-GB', timezoneId: 'Europe/London', viewport: { width: 1280, height: 800 }, ...o }); c.setDefaultTimeout(20_000); try { await run(await c.newPage(), c); } catch (e) { for (const p of c.pages()) console.log(p.url(), (await p.locator('body').ariaSnapshot()).slice(0, 700), a.asked.slice(-12).map((x) => `${x.who} ${x.status} ${x.method} ${x.host}${x.path}`)); throw e; } finally { await c.close(); } };
+/** Whether the older one's worker keeps its page on this device. */
+const keeps = (p: Page) => p.evaluate(async () => (await caches.keys()).includes('older-1'));
 /** What the older one there had and hadn't sent, left by its own page: it's that one's again for as long as its door isn't laid. Its worker opens it from the
  *  device once more after that, as it always has, and is let go of meanwhile. It's the next time that they come to the door. */
-const leave = async (p: Page, app: keyof typeof APPS) => { a.back(app); try { await p.goto(at(app)); await theirs(p, app); await button(p, 'Leave something here').click(); await p.getByText(/^Kept here/).waitFor(); await p.waitForFunction(async () => !!navigator.serviceWorker.controller && (await caches.keys()).includes('older-1')); } finally { a.lay(app); } await p.goto(at(app)); await theirs(p, app); await p.waitForFunction(async () => !(await caches.keys()).length); };
+const leave = async (p: Page, app: keyof typeof APPS) => { a.back(app); try { await p.goto(at(app)); await theirs(p, app); await button(p, 'Leave something here').click(); await p.getByText(/^Kept here/).waitFor(); await p.waitForFunction(() => !!navigator.serviceWorker.controller); await p.reload(); await until('it’s kept here', () => keeps(p)); } finally { a.lay(app); } await p.goto(at(app)); await theirs(p, app); await until('its worker has gone', async () => !await keeps(p)); };
 
 test('with nothing left there, each goes straight to the screen that was asked for', { timeout: 180_000 }, async () => {
   const p = d.page;
@@ -58,5 +60,5 @@ test('the page there is right to look at and to use, on a phone, a tablet and a 
 });
 test('given back, the older one is there again with all that waited, whatever its door had put there', { timeout: 120_000 }, () => another(async (p, c) => {
   await p.goto(`${a.home}/auth/#${wayIn}`); await button(p, 'Tom').click(); await p.waitForURL(`${a.home}/`); await leave(p, 'chat'); await open(p, at('chat')); await p.getByRole('heading', { name: 'Before you go on' }).waitFor();
-  a.back('chat'); try { const q = await c.newPage(); await p.close(); await q.goto(at('chat')); await theirs(q, 'chat'); await q.getByText('Signed in as Tom.').waitFor(); await button(q, 'Count what’s here').click(); await q.getByText(/^[1-9]\d* kept here/).waitFor(); await q.waitForFunction(async () => (await caches.keys()).includes('older-1')); } finally { a.lay('chat'); }
+  a.back('chat'); try { const q = await c.newPage(); await p.close(); await q.goto(at('chat')); await theirs(q, 'chat'); await q.getByText('Signed in as Tom.').waitFor(); await button(q, 'Count what’s here').click(); await q.getByText(/^[1-9]\d* kept here/).waitFor(); await until('and its own worker is back', async () => { await q.reload(); return keeps(q); }); } finally { a.lay('chat'); }
 }));
