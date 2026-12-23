@@ -21,11 +21,12 @@ export function First({ rest, sections }: { rest: string; sections: MenuItem[] }
   const inner = (el: HTMLIFrameElement) => {
     post.current = (m) => el.contentWindow?.postMessage(m, location.origin); const theme = () => post.current({ t: 'theme', dark: dark() }), late = setTimeout(() => set((s) => s === 'wait' ? 'broke' : s), 45e3);
     // (its page came, but nothing in it has said a word: what it's made of didn't)
-    let met = false, quiet: ReturnType<typeof setTimeout> | undefined; const loaded = () => { clearTimeout(quiet); quiet = setTimeout(() => { if (!met) set((s) => s === 'wait' ? 'broke' : s); }, 3000); }; el.addEventListener('load', loaded);
+    let met = false, begun = false, quiet: ReturnType<typeof setTimeout> | undefined; const loaded = () => { clearTimeout(quiet); quiet = setTimeout(() => { if (!met) set((s) => s === 'wait' ? 'broke' : s); }, 3000); }; el.addEventListener('load', loaded);
+    // (it opens at the address this was first drawn with, and hears of no other until it's on. One they've gone to since is where it's sent then)
     const hear = (e: MessageEvent<Said>) => {
       if (e.source !== el.contentWindow || e.origin !== location.origin || !e.data) return; const m = e.data; met = true;
-      if (m.t === 'hello') theme(); else if (m.t === 'on') { clearTimeout(late); set('on'); if (astra) el.focus(); } else if (m.t === 'off') { clearTimeout(late); set(m.why); } else if (m.t === 'head') setHead({ title: m.title || name, line: m.line, acts: m.acts });
-      else if (m.t === 'at') { at.current = m.hash || '#today'; history.replaceState(history.state, '', fromHash(m.hash)); } else if (m.t === 'out') go(m.to); else if (m.t === 'shut') back();
+      if (m.t === 'hello') theme(); else if (m.t === 'on') { clearTimeout(late); set('on'); begun = true; if (astra) el.focus(); else if (at.current !== first) post.current({ t: 'go', hash: at.current }); } else if (m.t === 'off') { clearTimeout(late); set(m.why); } else if (m.t === 'head') setHead({ title: m.title || name, line: m.line, acts: m.acts });
+      else if (m.t === 'at') { if (!begun && at.current !== first) return; at.current = m.hash || '#today'; history.replaceState(history.state, '', fromHash(m.hash)); } else if (m.t === 'out') go(m.to); else if (m.t === 'shut') back();
     };
     const seen = new MutationObserver(theme), sun = matchMedia('(prefers-color-scheme: dark)'); seen.observe(document.documentElement, { attributeFilter: ['data-theme'] }); sun.addEventListener('change', theme); addEventListener('message', hear);
     // (what was recorded or moved in there is in the week here once it's been read)
