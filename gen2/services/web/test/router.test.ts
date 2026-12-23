@@ -48,10 +48,10 @@ test('someone who’s leaving can keep it, take a copy or go, and nothing else',
   for (const n of ['signin.start', 'signin.finish', 'weather.get'] as const) { const s = stage({ actor: { leaving: true } }); assert.ok((await s.go(requestFor(n, { headers: s.as('good') }))).ok, `${n} is anyone’s, and they confirm it’s them with it`); }
   const s = stage({ actor: { leaving: true } }), older = await s.go('/api/fitness/me', { headers: s.as('good') }); assert.equal(older.status, 403); assert.equal((await older.json() as { field?: string }).field, 'leaving'); assert.equal(s.gen1.length, 0, 'nor by way of the older screens');
 });
+/** What has to have one thing or another, which its schema can't say. */
+const one: Partial<Record<RouteName, unknown>> = { 'chat.ask': { account: 'acc_ada' } };
 test('every other route reaches its own service once, with checked input, and its answer comes back', async () => {
   const here = new Set<RouteName>(['live', 'app.ask', 'app.allow', 'signin.gen1', 'signin.gen1.look', 'me.export', 'me.delete', 'access.notme', 'owner.look', 'health']);
-  // (what has to have one thing or another, which its schema can't say)
-  const one: Partial<Record<RouteName, unknown>> = { 'chat.ask': { account: 'acc_ada' } };
   for (const n of open.filter((x) => !here.has(x))) {
     const s = stage({ actor: specOf(n).access === 'owner' ? { role: 'owner' } : {} }); s.answers['spaces.list'] = () => ({ spaces: [] }); if (specOf(n).raw === 'out' && n !== 'connections.back') s.answers[n] = () => new Response('file', { headers: { 'content-type': 'image/png' } }); if (n === 'connections.back') s.answers[n] = () => new Response(null, { status: 204 });
     const r = await s.go(requestFor(n, { headers: { ...s.as('good'), 'idempotency-key': 'key-12345678' }, body: one[n] })); assert.ok(r.ok, `${n}: ${r.status} ${await r.clone().text()}`);
@@ -136,7 +136,7 @@ test('whoever’s cookie it is, looking signs nobody in and sets nothing, and no
 test('whatever changes something is waited for, signing in with Gen 1’s cookie too, so that a connection that drops leaves nothing half done', async () => {
   for (const n of open.filter((x) => write(x) && !specOf(x).raw && !['app.allow', 'me.delete'].includes(x))) {
     const s = stage({ actor: specOf(n).access === 'owner' ? { role: 'owner' } : {} }); let begun = () => {}, done = () => {}, over = false; const at = new Promise<void>((y) => { begun = y; }); s.answers[n] = () => new Promise((y) => { done = () => y(answerOf(n)); begun(); });
-    const sent = s.go(requestFor(n, { headers: { cookie: `__Host-inflite=good; __Secure-account=${'g'.repeat(43)}` } })); await Promise.race([at, sent.then(async (r) => assert.fail(`${n}: ${r.status} ${await r.text()}`))]);
+    const sent = s.go(requestFor(n, { headers: { cookie: `__Host-inflite=good; __Secure-account=${'g'.repeat(43)}` }, body: one[n] })); await Promise.race([at, sent.then(async (r) => assert.fail(`${n}: ${r.status} ${await r.text()}`))]);
     const waited = s.settle().then(() => { over = true; }); await new Promise((r) => setImmediate(r)); assert.equal(over, false, n); done(); await waited; assert.ok((await sent).ok, n);
   }
 });
