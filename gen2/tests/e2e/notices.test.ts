@@ -50,7 +50,7 @@ test('each device says how it’s doing; one that has stopped can be taken away'
   await press('Remove iPad, Safari'); await p.getByText('iPad, Safari').waitFor({ state: 'detached' }); await press('Remove Windows PC, Edge'); await p.getByText('Windows PC, Edge').waitFor({ state: 'detached' }); assert.deepEqual((await list()).devices.map((d) => [d.here, d.state]), [[true, 'ok']]);
 });
 test('what someone’s told about, quiet hours and being out are kept, and go back if they couldn’t be', { timeout: 90_000 }, async () => {
-  await open(); await says('Rain notices wait from 22:00 to 07:00 anyway.'); assert.deepEqual(await p.getByRole('switch').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label'))), [SWITCH, 'Morning summary', 'Mail', 'Weather', 'Training', 'Things you share', 'Quiet hours']);
+  await open(); await says('Rain notices wait from 22:00 to 07:00 anyway.'); await sw(SWITCH).waitFor(); assert.deepEqual(await p.getByRole('switch').evaluateAll((l) => l.map((x) => x.getAttribute('aria-label'))), [SWITCH, 'Morning summary', 'Mail', 'Weather', 'Training', 'Things you share', 'Quiet hours']);
   await sw('Mail').click(); await sw('Training').click(); await until('two kinds off', me, (m) => m.off.join() === 'mail,fitness'); await sw('Mail').click(); await until('one is', me, (m) => m.off.join() === 'fitness');
   await sw('Quiet hours').click(); await until('quiet', me, (m) => m.quiet === '22:00-07:00'); await says(/amber and red warnings still come/); await p.getByLabel('From').fill('07:00'); await says('Choose two different times.'); assert.equal(await p.getByRole('button', { name: /^Change them/ }).count(), 0); await p.getByLabel('From').fill('23:30'); await press('Change them to 23:30 to 07:00'); await until('later', me, (m) => m.quiet === '23:30-07:00'); await p.getByRole('button', { name: /^Change them/ }).waitFor({ state: 'detached' });
   await p.getByRole('radio', { name: 'Hold nothing' }).click(); await until('out', me, (m) => m.ride === 'none'); assert.deepEqual(await look(p, 'choices', SHOTS, { long: true }), []); await p.setViewportSize(PHONE.viewport); await sw('Quiet hours').click(); await until('none', me, (m) => m.quiet === ''); await says('Nothing waits, whatever the hour.');
@@ -58,9 +58,11 @@ test('what someone’s told about, quiet hours and being out are kept, and go ba
   await sw('Weather').click(); await sw('Quiet hours').click(); await says('Reminders you set and your morning summary still come.'); await sw('Quiet hours').click(); await sw('Weather').click(); await until('as it was', me, (m) => m.off.join() === 'fitness' && m.quiet === '');
 });
 test('signed in again on this browser, they carry on, under the sign-in that’s there now', { timeout: 90_000 }, async () => {
-  const db = await s.db('live'), rows = async () => (await db.prepare('SELECT access, name FROM devices').all<{ access: string; name: string }>()).results, was = (await rows())[0]!.access;
+  const db = await s.db('live'), rows = async () => (await db.prepare('SELECT access, name FROM devices').all<{ access: string; name: string }>()).results, was = (await rows())[0]!.access, held = await p.evaluate(() => localStorage.getItem('test:push')!);
   // (her sign-in ends from elsewhere, as it does when it runs out, and her passkey brings her back)
   await (await s.db('identity')).prepare('DELETE FROM sessions').run(); await db.prepare('DELETE FROM devices').run(); await p.goto('/'); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'out'); await until('the browser’s own is ended', mine, (x) => !x);
+  // (and when the page that was open went before it had done that, the next one does)
+  await p.evaluate(([k, v]) => { localStorage.setItem(k!, v!); }, ['test:push', held]); await p.goto('/'); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'out'); await until('the browser’s own is ended by the next page', mine, (x) => !x);
   await p.evaluate(() => hands.session.signIn()); const [now, ...more] = await until('it’s known again', rows, (r) => r.length > 0); assert.notEqual(now!.access, was); assert.deepEqual([more.length, (await list()).devices.map((d) => [d.here, d.state])], [0, [[true, 'ok']]]);
   await open(); await says(/^On\. Reminders/);
 });
