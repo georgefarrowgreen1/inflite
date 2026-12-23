@@ -1,5 +1,6 @@
 // Someone who was only in the older InFlite comes across: old_<id> becomes acc_…, in every table, in one batch. It changes whose
 // things are, and nothing about them: whether their key is the one they had there is for whoever lets them in to see (me.ts).
+// And the other way round, for someone who was brought here and is taken out again before they ever came.
 import { must, pairKey, otherOf, recount, sure } from '../store.ts';
 import { drop, spread } from '../feed.ts';
 
@@ -48,4 +49,28 @@ export async function arrive(db: D1Database, gen1: string, account: string, now:
     if (ok) return [...tell, account];
   }
   return null;
+}
+
+/** The other way: acc_… is old_<id> again, as a friend who's never been brought is, and what they said stays with whoever else has it. What was only
+ *  ever theirs is for whoever asks to have deleted first (account.ts). `more` goes in the same batch. Answers whom to tell. */
+export async function depart(db: D1Database, account: string, gen1: string, now: number, more: D1PreparedStatement[] = []): Promise<string[]> {
+  const old = oldId(gen1), near = `SELECT o.account FROM members m JOIN members o ON o.chat = m.chat WHERE m.account = ?1 UNION SELECT "to" FROM asks WHERE "by" = ?1 UNION SELECT "by" FROM asks WHERE "to" = ?1`;
+  const tell = (await db.prepare(`SELECT account FROM (${near}) WHERE account <> ?1`).bind(account).all<{ account: string }>()).results.map((r) => r.account), sql = (s: string, ...v: unknown[]) => db.prepare(s).bind(account, ...v), pairs = (await sql("SELECT c.id, c.pair FROM members m JOIN chats c ON c.id = m.chat WHERE m.account = ?1 AND c.kind = 'pair'").all<{ id: string; pair: string }>()).results;
+  await sure(db, [...more,
+    // (core's told that nobody here is their friend now. That they are there is kept beside it, for if they come after all)
+    sql(`INSERT OR REPLACE INTO ties (account, other, friends, blocked, "at") SELECT CASE account WHEN ?1 THEN ?2 ELSE account END, CASE other WHEN ?1 THEN ?2 ELSE other END, friends, blocked, "at" FROM ties WHERE account = ?1 OR other = ?1`, old),
+    sql('DELETE FROM ties WHERE account = ?1'), sql('UPDATE ties SET friends = 0, blocked = 0, told = NULL, "at" = max("at" + 1, ?2) WHERE other = ?1 AND (friends OR blocked)', now),
+    // (a device keeps people by account, and would have them twice: whoever has them starts afresh, as it does when someone's two accounts are made one)
+    db.prepare('UPDATE people SET seq = seq + 1, floor = seq + 1 WHERE account IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(tell)),
+    ...['people', 'feed'].map((t) => sql(`UPDATE ${t} SET account = ?2 WHERE account = ?1`, old)),
+    ...WHOSE.filter(([t]) => t !== 'ties').map(([t, col]) => sql(`UPDATE OR REPLACE ${t} SET "${col}" = ?2 WHERE "${col}" = ?1`, old)),
+    ...AMONG.map(([t, col]) => sql(`UPDATE ${t} SET "${col}" = replace("${col}", '"' || ?1 || '"', '"' || ?2 || '"') WHERE instr("${col}", '"' || ?1 || '"') > 0`, old)),
+    ...pairs.map((c) => db.prepare('UPDATE chats SET pair = ?2 WHERE id = ?1').bind(c.id, pairKey(old, otherOf(c.pair, account)))),
+    // (an ask between two who are both only there is for the older Chat to say)
+    db.prepare(`DELETE FROM asks WHERE ?1 IN ("by", "to") AND substr("by", 1, 4) = 'old_' AND substr("to", 1, 4) = 'old_'`).bind(old),
+    sql(`UPDATE OR REPLACE feed SET id = substr(id, 1, length(id) - length(?1)) || ?2 WHERE id = ?1 OR substr(id, -length(?1) - 1) = ' ' || ?1`, old), recount(db, old, now),
+    // (somebody nobody here has anything of isn't here at all)
+    db.prepare(`DELETE FROM people WHERE account = ?1 AND NOT EXISTS (SELECT 1 FROM members WHERE account = ?1) AND NOT EXISTS (SELECT 1 FROM asks WHERE ?1 IN ("by", "to")) AND NOT EXISTS (SELECT 1 FROM blocks WHERE who = ?1)`).bind(old), ...['feed', 'room'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1 AND NOT EXISTS (SELECT 1 FROM people WHERE account = ?1)`).bind(old)),
+  ]);
+  return tell;
 }

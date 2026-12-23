@@ -9,6 +9,7 @@ export interface Context<N extends RouteName, Env> {
   env: Env; actor: Who<N>; params: ParamsOf<N>; query: QueryOf<N>; body: BodyOf<N>;
   /** the person's own private space, as it's stored */
   mine: string; request: string; origin: string; agent: string; place: string | null; headers: Record<string, string>; raw: ReadableStream<Uint8Array> | null;
+  /** what whoever's asking calls this one asking: the same again is the same asked again. (`handle` sees to that for anyone who's signed in) */ key: string | null;
   now: Date;
   /** a space changed: the front door tells everyone in it. `soon`: nothing has, but someone's typing */
   touch(space: string, kind?: Touched['kind'], seq?: number, soon?: Touched['soon']): void;
@@ -41,7 +42,7 @@ function allow(name: Service, c: Call): asserts c is Call {
 }
 function context(env: unknown, c: Call, wait: (p: Promise<unknown>) => void) {
   const out = { touched: [] as Touched[], cookie: [] as string[], tell: [] as NonNullable<Extract<Reply, { ok: true }>['tell']>, status: 200 };
-  const x = { env, actor: c.actor, params: c.params, query: c.query, body: c.body, mine: c.actor?.account ?? '', request: c.request, origin: c.origin, agent: c.agent ?? '', place: c.place ?? null, headers: c.headers ?? {}, raw: c.raw ?? null, now: new Date(),
+  const x = { env, actor: c.actor, params: c.params, query: c.query, body: c.body, mine: c.actor?.account ?? '', request: c.request, origin: c.origin, agent: c.agent ?? '', place: c.place ?? null, headers: c.headers ?? {}, raw: c.raw ?? null, key: c.key ?? null, now: new Date(),
     touch: (space: string, kind: Touched['kind'] = 'items', seq?: number, soon?: Touched['soon']) => { const had = out.touched.find((t) => t.space === space && t.kind === kind && t.soon?.chat === soon?.chat && t.soon?.who === soon?.who && t.soon?.typing === soon?.typing); if (had) had.seq = Math.max(had.seq ?? 0, seq ?? 0) || undefined; else out.touched.push({ space, kind, seq, ...(soon ? { soon } : {}) }); },
     tell: (n: (typeof out.tell)[number]) => { out.tell.push(n); }, cookie: (l: string) => { out.cookie.push(l); }, status: (n: number) => { out.status = n; }, later: wait } as unknown as Context<RouteName, unknown>;
   return { x, out };
