@@ -13,6 +13,7 @@
 .i-chat-head h2 a::after { content: ""; position: absolute; inset: -10px 0; }
 .i-chat-head h2 a:hover { text-decoration: underline; }
 .i-chat-head p { font-size: var(--t1); color: var(--mut); }
+.i-chat-head p > * { vertical-align: middle; }
 .i-chat-head p > * + * { margin-inline-start: var(--s2); }
 @media (min-width: 1080px) { .i-chat-head { padding-inline-start: 0; } }
 .i-chat-in { flex: 1; display: grid; align-content: end; gap: var(--s3); padding-block: var(--s3); }
