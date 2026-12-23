@@ -38,9 +38,9 @@ export function tied(a: Arriving, r: Row, links: string[]): void {
   follow(a, r, { ...r, links: JSON.stringify(all), version: r.version + 1 });
 }
 /** Theirs, over what's here, as it's kept here. */
-function over(r: Row, f: Found, links: string[]): Row {
+function over(r: Row, f: Found, links: string[], zone: string): Row {
   // (a reminder that has gone quiet there was most likely quietened by us, so its alert here is never taken away. It moves with the time it's for)
-  const task = r.type === 'task' && f.type === 'task', n = merged(r, task ? { ...f, clear: (f.clear ?? []).filter((k) => k !== 'alert') } : f, links); detachQuietly(n);
+  const task = r.type === 'task' && f.type === 'task', n = merged(r, task ? { ...f, clear: (f.clear ?? []).filter((k) => k !== 'alert') } : f, links, zone); detachQuietly(n);
   if (task && !f.data.alert) { const was = dataOf<'task'>(r), d = dataOf<'task'>(n); if (was.alert && was.due && d.due && was.due !== d.due) { const timed = was.due.length > 10 && d.due.length > 10, day = (s: string) => timed ? ms(s) : Date.parse(s.slice(0, 10)); n.data = JSON.stringify({ ...d, alert: new Date(ms(was.alert) + day(d.due) - day(was.due)).toISOString() }); } }
   return n;
 }
@@ -53,11 +53,11 @@ export function late(a: Arriving, k: Came | null, r: Row, f: Found, mark: string
   }
   if (r.deleted !== null) {
     // (only what that place itself took away may come back from it)
-    if (k.gone || r.gone === null) return; const n: Row = { ...over({ ...r, links: '[]' }, f, links), deleted: null, gone: null, version: r.version + 1, updated: now };
+    if (k.gone || r.gone === null) return; const n: Row = { ...over({ ...r, links: '[]' }, f, links, zone), deleted: null, gone: null, version: r.version + 1, updated: now };
     follow(a, r, n, explain(c, 'changed', r, n, `Brought back ${quoted(toItem(n, c.actor))}`, by)); seen(a, k, mark); a.sum.added++; a.sum.late.push([f.ref, r.id]); return;
   }
   if (same(k, f, mark)) { if (k.missing !== null) seen(a, k, mark); tied(a, r, links); return; }
-  const theirs = over(r, f, links); if (contentOf(theirs) === contentOf(r)) { seen(a, k, mark); return; }
+  const theirs = over(r, f, links, zone); if (contentOf(theirs) === contentOf(r)) { seen(a, k, mark); return; }
   if (r.version === k.version) {
     const n: Row = { ...theirs, version: r.version + 1, updated: now }, kept = r.because, entry = explain(c, 'changed', r, n, sayChanged(toItem(r, c.actor), toItem(n, c.actor), zone, null), by); n.because = n.starts !== r.starts || n.all_day !== r.all_day ? null : kept;
     follow(a, r, n, entry); seen(a, k, mark); a.sum.changed++; a.sum.late.push([f.ref, r.id]); return;
@@ -75,7 +75,7 @@ function beside(a: Arriving, k: Came, r: Row, theirs: Row, f: Found, mark: strin
   const last = (markOf(k) as Kept).c, had = last ? a.rows.get(last[0]) : undefined;
   if (had && had.deleted === null && had.owner === r.owner && had.version === last![1]) {
     // (over the copy, not ours: what the connector leaves out is as it was there)
-    const n: Row = { ...over(had, f, links), title, version: had.version + 1, updated: now }; if (contentOf(n) === contentOf(had)) { seen(a, k, mark); return; }
+    const n: Row = { ...over(had, f, links, c.actor.zone), title, version: had.version + 1, updated: now }; if (contentOf(n) === contentOf(had)) { seen(a, k, mark); return; }
     a.writes.push({ was: had, now: n, entry: explain(c, 'changed', had, n, sayChanged(toItem(had, c.actor), toItem(n, c.actor), c.actor.zone, null), why) }); seen(a, k, mark, [had.id, n.version]); a.sum.changed++; a.sum.late.push([f.ref, had.id]); return;
   }
   const n: Row = { ...theirs, id: newId('itm'), title, space: r.owner, links: JSON.stringify([...new Set([r.id, ...linksOf(theirs)])].slice(0, 200)), because: null, version: 1, seq: 0, created: now, updated: now };
@@ -118,13 +118,13 @@ export function rejoined(a: Arriving, k: Came, r: Row, f: Found, mark: string, l
   const { c } = a, db = c.env.DB, now = +c.now, readonly = f.readonly ? 1 : 0, untouched = r.version === k.version, at = { source: a.connector, ref: f.ref, mark, chip: f.from?.slice(0, 80) ?? k.chip, readonly };
   const done = () => { a.also.push(db.prepare('DELETE FROM came WHERE account = ?1 AND source = ?2 AND ref = ?3').bind(k.account, k.source, k.ref)); };
   if (r.deleted !== null) {
-    if (k.gone || r.gone === null) return; const n: Row = { ...merged({ ...r, links: '[]' }, f, links), ...at, deleted: null, gone: null, version: r.version + 1, updated: now };
+    if (k.gone || r.gone === null) return; const n: Row = { ...merged({ ...r, links: '[]' }, f, links, c.actor.zone), ...at, deleted: null, gone: null, version: r.version + 1, updated: now };
     a.writes.push({ was: r, now: n, entry: explain(c, 'changed', r, n, `Brought back ${quoted(toItem(n, c.actor))}`, { by: 'connector', who: a.who }) }); done(); a.sum.added++; return;
   }
   // (changed into something it has no place for: that's only theirs, and what's there is left as it is)
   if (!untouched && !readonly && a.connector.startsWith('gen1-') && gen1For(r) !== a.connector) { a.also.push(db.prepare('UPDATE came SET settled = 1 WHERE account = ?1 AND source = ?2 AND ref = ?3').bind(k.account, k.source, k.ref)); return; }
   // (from somewhere that only reads, what it says is so, and what only InFlite knows of stays)
-  const own = !untouched && readonly ? { ...r, data: JSON.stringify(Object.fromEntries(Object.entries(dataOf(r)).filter(([key]) => OURS[r.type].includes(key)))) } : r, theirs: Row = { ...merged(readonly ? own : r, f, links), ...at };
+  const own = !untouched && readonly ? { ...r, data: JSON.stringify(Object.fromEntries(Object.entries(dataOf(r)).filter(([key]) => OURS[r.type].includes(key)))) } : r, theirs: Row = { ...merged(readonly ? own : r, f, links, c.actor.zone), ...at };
   const n: Row = { ...(untouched || readonly ? theirs : { ...r, links: theirs.links, ...at }), version: r.version + 1 }, news = contentOf(n) !== contentOf(r); if (news) n.updated = now;
   const entry = news ? explain(c, 'changed', r, n, sayChanged(toItem(r, c.actor), toItem(n, c.actor), c.actor.zone, null), { by: 'connector', who: a.who }) : undefined; if (news) n.because = r.because;
   a.writes.push({ was: r, now: n, ...(entry ? { entry } : {}), push: !untouched && !readonly && matters(theirs, n) }); done(); if (news) a.sum.changed++;

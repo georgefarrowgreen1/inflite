@@ -38,7 +38,9 @@ async function bring(c: C, x: Crossing, at: number, ours: Ours | null, only: boo
     const was = lostOf(x), tries = (was?.at === at ? was.tries : 0) + 1, next = why === null && tries < TRIES ? +c.now + WAITS[tries]! : null;
     await note({ at, tries, next, say: next !== null ? 'Your photo there didn’t arrive whole. It’s tried again by itself.' : `Your photo there couldn’t be brought: ${why ?? 'it was tried five times, and never arrived whole'}. Choose one here, or another there, and that’s the one in both.` });
   };
-  let b: Uint8Array | null, sha: string; try { b = await read(c); } catch (e) { if (x.state !== 'on' || !(e instanceof Off) || e.then) throw e; return lost(null); } if (!b) return;
+  let b: Uint8Array | null, sha: string; try { b = await read(c); } catch (e) { if (x.state !== 'on' || !(e instanceof Off) || e.then) throw e; return lost(null); }
+  // (it has been taken away or changed since it was looked at. If it hasn't, it's one that can't be found there)
+  if (!b) return (await them(c)).at === at ? lost(null) : undefined;
   // (one that's cut short, or isn't a picture at all, may only have come so: the older one takes nothing but pictures. One that's too big always will be)
   try { sha = (await photoFrom(b)).sha; } catch (e) { if (!(e instanceof Refused)) throw e; const why = e.message.split('. ')[0]!; return lost(e.code === 'too_big' ? `${why.charAt(0).toLowerCase()}${why.slice(1).replace(/\.$/, '')}` : null); }
   if (x.counted) await note(null);
@@ -68,20 +70,22 @@ async function across(c: C, own: boolean): Promise<Answer> {
     for (let turn = 0; ; turn++) {
       const m = await them(c), ours = await oursOf(c), on = x.state === 'on', was = lost(m.at), bad = !!was && (was.next === null || was.next > now);
       // (an account that's going takes nothing with it from here, and nothing's sent after it)
-      if (m.closing) { if (!on) throw new Refused('cannot', 'The older InFlite account is being closed, so your photo there stays there.'); return answer(x, m.at, ours); }
+      if (m.closing) { if (!on) throw new Refused('cannot', 'The older InFlite account is being closed, so your photo there stays there.'); return answer(x, m.at, ours, null, left(m.at)); }
       if (!on) {
         // (never moved, or gone back from: the later of the two. One they've only taken away here isn't taken away there)
         const theirs = m.at !== null && !bad && (!ours?.key || m.at > ours.at); if (theirs && (!ours?.key || ours.gen1 !== m.at)) await bring(c, x, m.at!, ours, false);
         const is = await oursOf(c), owed = !!is?.key && (m.at === null || is.at > m.at); if (theirs && (!is?.key || is.gen1 !== m.at) && !lost(m.at)) { if (turn >= 4) throw new Refused('changed_elsewhere'); continue; }
-        // (in one go: one chosen since it was looked at is owed, as it will be from now on)
-        await together(db, [db.prepare('UPDATE photos SET owed = 1 WHERE account = ?1 AND (?2 OR v IS NOT ?3)').bind(me, owed, is?.v ?? null), crossed(db, me, AREA, { state: 'on', switched: now, tries: 0 })]); Object.assign(x, { state: 'on', tries: 0 }); if (!owed && (await oursOf(c))?.v === is?.v) return answer(x, m.at, is, due(m.at), left(m.at)); continue;
+        // (in one go: one chosen since it was looked at is owed, as it will be from now on. And with theirs not brought, the two have never been the same since)
+        await together(db, [db.prepare('UPDATE photos SET owed = 1 WHERE account = ?1 AND (?2 OR v IS NOT ?3)').bind(me, owed, is?.v ?? null), ...lost(m.at) ? [db.prepare('UPDATE photos SET gen1 = NULL WHERE account = ?1').bind(me)] : [], crossed(db, me, AREA, { state: 'on', switched: now, tries: 0 })]); Object.assign(x, { state: 'on', tries: 0 }); if (!owed && (await oursOf(c))?.v === is?.v) return answer(x, m.at, is, due(m.at), left(m.at)); continue;
       }
+      // (theirs was never brought, and they've taken it away: that says nothing of the one here, which goes there as it would have if there'd been none)
+      if (m.at === null && ours?.key && ours.gen1 === null && !ours.owed) { await db.prepare('UPDATE photos SET owed = 1 WHERE account = ?1 AND v = ?2').bind(me, ours.v).run(); continue; }
       const same = m.at === (ours?.gen1 ?? null);
       if (ours?.owed) {
         // (set there since this one was here: it may be this very one, whose answer never came. If not, the later stands)
         if (!same && !bad && m.at !== null) { await bring(c, x, m.at, ours, m.at <= ours.at); const is = await oursOf(c); if (!is?.owed || lost(m.at)) continue; }
-        // (the later one is there, and may yet come whole: it isn't written over meanwhile)
-        if (!same && bad && was!.next && m.at! > ours.at) return answer(x, m.at, ours, due(m.at), left(m.at));
+        // (the later one is there: whether or not it may yet come whole, it isn't written over by an earlier one)
+        if (!same && bad && m.at! > ours.at) return answer(x, m.at, ours, due(m.at), left(m.at));
         if (turn >= 4) return answer(x, m.at, ours, 60, left(m.at, true)); const wait = x.tries && !(own && !tried) ? x.looked + later(x.tries, FIRST, DAY) * 1000 - now : 0; if (wait > 0) return answer(x, m.at, ours, Math.ceil(wait / 1000), left(m.at, true));
         tried = true; if (!ours.key && m.at === null) { await noted(c, ours, null); continue; } if (await send(c, ours)) { x.tries = 0; await crossed(db, me, AREA, { tries: 0, looked: now }).run(); continue; }
         x.tries++; x.looked = now; await crossed(db, me, AREA, { tries: x.tries, looked: now }).run(); return answer(x, m.at, ours, later(x.tries, FIRST, DAY), left(m.at, true));

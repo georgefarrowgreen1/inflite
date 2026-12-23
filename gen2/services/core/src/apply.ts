@@ -1,7 +1,7 @@
 // Where connectors meet the store: what one read becomes items, and what changed here waits for one to take it back.
 // A record is known by whose it is, its connector and its ref. What a person changed here stands until it's been pushed;
 // something removed here never comes back by itself; and reading the same thing twice writes nothing.
-import { Refused, data as shapes, prefixOf, type Found, type ItemType } from '@inflite/contract';
+import { Refused, data as shapes, prefixOf, type Found, type ItemData, type ItemType } from '@inflite/contract';
 import { hashText, ms, newId, together, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
 import { partsHere, remember, type Came } from './homes.ts';
@@ -14,7 +14,7 @@ import { modeOf, type RuleId } from './rules.ts';
 import { sourceViews } from './source.ts';
 import { ALERT_SAID, Stale, commit, contentOf, dataOf, detachQuietly, emptied, explain, findAll, journalled, linksOf, onlyAlerts, sameAlerts, settled, sorted, sweep, toItem, type Entry, type Row, type Write } from './store.ts';
 import { count } from './views/say.ts';
-import { zoneOr } from './views/when.ts';
+import { dayAt, zoneOr } from './views/when.ts';
 import { sayChanged, sayMade, sayRemoved } from './words.ts';
 type Core = Handlers<'core', Env>;
 /** What a connection is called where a change is told. */
@@ -36,10 +36,12 @@ function checked(raw: Record<string, unknown>): Found {
 /** A connector isn't told whose account it reads, and writes `acc_me` for whose alert one is. (Before a record is marked, or it would never be known again.) */
 const named = (f: Found, me: string): Found => f.type === 'money' && f.data.alerts ? { ...f, data: { ...f.data, alerts: f.data.alerts.map((a) => a.id === 'acc_me' ? { ...a, id: me } : a) } } : f;
 /** The row as its source has it now, over what's here: a field the source doesn't hold is left as it is. */
-export function merged(r: Row, f: Found, links: string[]): Row {
+export function merged(r: Row, f: Found, links: string[], zone: string): Row {
   const d: Record<string, unknown> = r.type === f.type ? { ...dataOf(r) as object } : {}, n: Row = { ...r, type: f.type, title: f.title.trim().slice(0, 500) || (f.type === 'document' ? '' : 'Untitled'), chip: f.from?.slice(0, 80) ?? r.chip, readonly: f.readonly ? 1 : 0 };
   for (const [k, v] of Object.entries(f.data)) if (v !== undefined && v !== null) d[k] = v; for (const k of f.clear ?? []) delete d[k];
   if (f.type === 'event' && typeof d.zone === 'string' && zoneOr(d.zone) !== d.zone) delete d.zone;
+  // (a reminder says which day of the month it's for only when it isn't the day it's due. Finished here it says so either way, as it may be put off once: that's no change)
+  if (r.type === 'task' && f.type === 'task') { const day = dataOf<'task'>(r).repeat?.day, { due, repeat } = d as ItemData['task']; if (day && due && repeat && !repeat.day && (repeat.every === 'month' || repeat.every === 'year') && Number((due.length > 10 ? dayAt(zoneOr(zone), ms(due)) : due).slice(8)) === day) d.repeat = { ...repeat, day }; }
   if (f.starts || f.allDay || f.type === 'event' || f.type === 'activity' || f.type === 'trip') {
     const starts = f.starts ? ms(f.starts) : null, ends = f.ends ? ms(f.ends) : null;
     Object.assign(n, { starts, ends: starts !== null && ends !== null && ends >= starts ? ends : null, all_day: starts === null ? f.allDay ?? null : null, all_day_until: starts === null && f.allDay && f.allDayUntil && f.allDayUntil > f.allDay ? f.allDayUntil : null });
@@ -84,7 +86,7 @@ async function apply(c: Ctx, b: { connector: string; items: Record<string, unkno
     // (a file isn't a source that goes on being right: it only adds, what's here stays as they have it, and all it gave is as old as its line of history)
     const file = b.connector === 'file' && b.batch ? await reading(c, b.batch) : null;
     const at = (f: Found) => { if (file) return file.at; const t = f.updated ? Date.parse(f.updated) : NaN; return t > 946684800000 && t < now ? t : now; };
-    const fresh = (f: Found, id: string, mark: string | null, links: string[]) => merged({ id, type: f.type, title: '', space: me, owner: me, source: b.connector, ref: f.ref, sealed: 0, readonly: 0, starts: null, ends: null, all_day: null, all_day_until: null, repeats: 0, links: '[]', data: '{}', because: null, mark, chip: null, version: 1, seq: 0, created: at(f), updated: at(f), deleted: null, gone: null }, f, links);
+    const fresh = (f: Found, id: string, mark: string | null, links: string[]) => merged({ id, type: f.type, title: '', space: me, owner: me, source: b.connector, ref: f.ref, sealed: 0, readonly: 0, starts: null, ends: null, all_day: null, all_day_until: null, repeats: 0, links: '[]', data: '{}', because: null, mark, chip: null, version: 1, seq: 0, created: at(f), updated: at(f), deleted: null, gone: null }, f, links, c.actor.zone);
     // (kept when this was disconnected, before what it was known as was: the same thing exactly is the same one)
     const owned = b.whole && !here && !modes ? await ours(c, b.connector, all.filter((f) => !known.has(`${b.connector}\n${f.ref}`) && !wasKept(f)).map((f) => fresh(f, '', null, []))) : new Map<string, Row>();
     for (const [ref, r] of owned) ids.set(`${b.connector}\n${ref}`, r.id);
@@ -103,9 +105,9 @@ async function apply(c: Ctx, b: { connector: string; items: Record<string, unkno
         const w: Write = { was: null, now: r }; w.entry = mode ? explain(c, 'made', null, r, sayMade(toItem(r, c.actor)), { by: 'rule', who: 'Mail', title: 'From your mail' }) : { ...explain(c, 'made', null, r, sayMade(toItem(r, c.actor)), { by: 'connector', who }), before: null };
         writes.push(w); sum.added++; if (!mode) made.push(w); continue;
       }
-      if (was.deleted !== null) { const r = { ...merged({ ...was, links: '[]', because: null }, f, links), mark, deleted: null, gone: null, version: was.version + 1, updated: now }; await keepAlerts(db, me, was, r); writes.push({ was, now: r, entry: explain(c, 'changed', was, r, `Brought back ${sayMade(toItem(r, c.actor)).slice(6)}`, { by: 'connector', who }) }); sum.added++; continue; }
+      if (was.deleted !== null) { const r = { ...merged({ ...was, links: '[]', because: null }, f, links, c.actor.zone), mark, deleted: null, gone: null, version: was.version + 1, updated: now }; await keepAlerts(db, me, was, r); writes.push({ was, now: r, entry: explain(c, 'changed', was, r, `Brought back ${sayMade(toItem(r, c.actor)).slice(6)}`, { by: 'connector', who }) }); sum.added++; continue; }
       const wait = waits.get(was.id), base = wait?.before ? JSON.parse(wait.before) as Row : null; if (wait && !base) { quiet.push({ id: was.id, mark }); continue; }
-      const theirs = merged(base ?? was, f, links), next = base ? reconciled(own(base), own(was), own(theirs)) : { ...theirs }; await keepAlerts(db, me, was, next);
+      const theirs = merged(base ?? was, f, links, c.actor.zone), next = base ? reconciled(own(base), own(was), own(theirs)) : { ...theirs }; await keepAlerts(db, me, was, next);
       if (wait) also.push(db.prepare('UPDATE outbox SET before = ?2 WHERE id = ?1').bind(wait.id, JSON.stringify(theirs)));
       if (contentOf(next) === contentOf(was) && sameAlerts(next, was) && next.chip === was.chip && next.readonly === was.readonly) { quiet.push({ id: was.id, mark }); continue; }
       const r: Row = { ...next, mark, version: was.version + 1, updated: now }, moved = r.starts !== was.starts || r.all_day !== was.all_day, kept = was.because;
