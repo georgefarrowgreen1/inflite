@@ -94,13 +94,13 @@ test('without the rates to put it in pounds it waits for them, and never says th
   assert.deepEqual(go([kes], by(us), '2026-12-23T21:05:00Z'), [null, '2026-12-23T21:15']); assert.deepEqual(go([kes], by(us), '2026-12-23T22:30:00Z'), [null, '2026-12-23T22:40'], 'however long they are'); assert.deepEqual(go([kes], by(us), '2026-12-23T22:40:00Z', RATES)[0], ['Your investments are down £80 today', '']);
   assert.deepEqual(go([rr, kes], by(shut('RR.L', 9.24, 9), us), '2026-12-23T21:05:00Z'), [null, '2026-12-23T21:15']); assert.deepEqual(go([rr, kes], by(shut('RR.L', 9.24, 9), us), '2026-12-23T22:05:00Z')[0], ['Your investments are up £48 today', 'Rolls-Royce did most of it. This leaves out Kestrel, which InFlite couldn’t price.']);
 });
-test('on a locked phone it says no amounts, until the owner says it may', () => { const { note } = evening([rr], by(shut('RR.L', 9.24, 9)), RATES, SIX); assert.deepEqual([note!.title, note!.body], ['Your investments today are ready to see', 'Open Money for how the day went.']); });
+test('on a locked phone it says no amounts, until they say it may', () => { const { note } = evening([rr], by(shut('RR.L', 9.24, 9)), RATES, SIX); assert.deepEqual([note!.title, note!.body], ['Your investments today are ready to see', 'Open Money for how the day went.']); });
 
 /* ---- through the route ---- */
 /** Prices, made up. One that isn't there isn't answering. */
 function core(env: ReturnType<typeof envWith>, all: Record<string, Quote>, now: () => number, points: [string, number][] = []) {
   const asked: string[] = [], prices = { credit: 'Made up.', news: false, quotes: async (s: readonly string[]) => { asked.push(...s); return new Map(s.flatMap((x) => all[x] ? [[x, kept(all[x])] as const] : [])); }, chart: async (s: string, range: 'day') => { asked.push(`chart ${s}`); return kept({ ...all[s]!, range, points: points.map(([t, price]) => ({ at: at(`2026-12-23T${t}:00Z`), price })) }); }, rates: async () => RATES } as unknown as Prices;
-  const go = watchWith(() => prices)['money.watch'], watch = async (who: Actor) => { const { notes, next } = await go({ ...ctx(env, background(who, 'system'), now()) } as never) as { notes: { id: string; title: string }[]; next: string | null }; return { notes, next, titles: notes.map((n) => n.title) }; };
+  const go = watchWith(() => prices)['money.watch'], watch = async (who: Actor) => { const { notes, next } = await go({ ...ctx(env, background(who, 'system'), now()) } as never) as { notes: { id: string; title: string; body: string }[]; next: string | null }; return { notes, next, titles: notes.map((n) => n.title) }; };
   return { watch, asked };
 }
 const DAWN = at('2026-12-23T07:00:00Z'), item = (o: Partial<Money> = {}, title = 'Rolls-Royce') => ({ type: 'money' as const, title, data: { kind: 'holding' as const, amount: 0, currency: 'GBP', symbol: 'RR.L', units: 10, ...o } }), add = (env: ReturnType<typeof envWith>, who: Actor, i: ReturnType<typeof item>, x: object = {}) => addAt(env, who, i, x, at('2026-12-20T09:00:00Z'));
@@ -136,6 +136,23 @@ test('what the first InFlite still has, it tells of itself; from the switch it�
 test('the evening is for whoever asked for it, and its prices are only asked for then', async () => {
   const env = envWith(); await add(env, ada, item()); let now = DAWN; const c = core(env, { 'RR.L': shut('RR.L', 9.24, 9) }, () => now); assert.equal((await c.watch(ada)).next, null); await env.DB.prepare("INSERT INTO money_plans (account, evening, updated) VALUES ('acc_ada', 1, 1), ('acc_tom', 1, 1)").run();
   assert.deepEqual([(await c.watch(ada)).next, c.asked], ['2026-12-23T16:35:00.000Z', []]); now = SIX; const r = await c.watch(ada); assert.deepEqual([r.titles, r.next], [['Your investments today are ready to see'], '2026-12-24T16:35:00.000Z']); assert.deepEqual(await c.watch(tom), { notes: [], next: null, titles: [] }, 'he has nothing');
+});
+/** Every word of a notice that anyone could read on a locked phone. */
+const words = (notes: { title: string; body: string }[]) => notes.map((n) => `${n.title} ${n.body}`).join(' ');
+test('nobody’s holdings are in the words that are sent: not how many, what they come to, or what they made, until that one person says so', async () => {
+  const env = envWith(); for (const who of [ada, tom]) { await add(env, who, item({ units: 200, cost: 123456, trades: [{ id: 'a', on: '2024-03-01', units: 200, price: 6.17 }], alerts: [alert({ id: who.account, pct: 1, above: 9.1 })] } as Partial<Money>)); await add(env, who, item({ symbol: 'VOD.L', units: 1000 }, 'Vodafone')); await env.DB.prepare('INSERT INTO money_plans (account, evening, updated) VALUES (?1, 1, 1)').bind(who.account).run(); }
+  const c = core(env, { 'RR.L': shut('RR.L', 9.24, 9), 'VOD.L': shut('VOD.L', .7215, .7301) }, () => SIX), plan = (amounts: boolean) => tester('core', handlers, env).ok(ada, 'money.plan', { body: { amounts } });
+  const QUIET = ['Rolls-Royce is up 2.7% £9.24 at 16:35. You asked to hear about 1% or more.', 'Rolls-Royce is above £9.10 £9.24 at 16:35, up 2.7% today.', 'Your investments today are ready to see Open Money for how the day went.'], said = async (who: Actor) => (await c.watch(who)).notes.map((n) => words([n]));
+  // 200 at £9.24 and 1000 at 72.15p: £1,848, £721.50, £2,569.50 together, and £48, £8.60 and £39.40 of change
+  assert.deepEqual(await said(ada), QUIET); assert.doesNotMatch(words((await c.watch(ada)).notes), /1,?848|721|2,?569|£48|8\.60|£39|£4\d|200|1,?000|1,?234|6\.17|most of it/);
+  await plan(true); assert.deepEqual(await said(ada), [...QUIET.slice(0, 2), 'Your investments are up £39 today Rolls-Royce did most of it.'], 'the prices they asked of are said the same'); assert.deepEqual(await said(tom), QUIET, 'hers says nothing for him'); await plan(false); assert.deepEqual(await said(ada), QUIET);
+});
+test('on the worst day, a day that barely moved, and with one that has no price, the words are the same', () => {
+  for (const [held, q] of [[[rr], by(shut('RR.L', 1, 9))], [[rr], by(shut('RR.L', 9, 9))], [[rr, thing('Acme', 'ACME', 5)], new Map([...by(shut('RR.L', 9.24, 9)), ['ACME', null]])]] as [Thing[], Parameters<typeof evening>[1]][]) assert.equal(words([evening(held, q, RATES, SIX).note!]), 'Your investments today are ready to see Open Money for how the day went.');
+});
+test('the morning says nothing of investments', async () => {
+  const env = envWith(); await add(env, ada, item({ units: 200, amount: 184800, alerts: [alert({ pct: 1 })] })); await add(env, ada, { type: 'money', title: 'Paid into your ISA', allDay: '2026-12-23', data: { kind: 'isa', amount: 500000, currency: 'GBP' } } as never); await add(env, ada, { type: 'money', title: 'Rainy day', data: { kind: 'account', amount: 984321, currency: 'GBP' } } as never); await tester('core', handlers, env).ok(ada, 'money.plan', { body: { evening: true, amounts: true } });
+  const m = await tester('core', handlers, env).ok(background(ada, 'system'), 'day.morning'); assert.doesNotMatch(JSON.stringify(m), /Rolls|ISA|Rainy|invest|£|\d,\d{3}/i);
 });
 test('through the whole of it, with the source stood in for: told while it answers, and not from what’s kept once it doesn’t', async () => {
   const env = envWith(), t = tester('core', handlers, env), m = market({ open: true }), sys = background(ada, 'system'); await addAt(env, ada, item({ symbol: 'HVL.L', alerts: [alert({ pct: 1.5, above: 8.9 })] }, 'Harbour & Vale'), {}, Date.now() - 40 * 24 * HOUR);

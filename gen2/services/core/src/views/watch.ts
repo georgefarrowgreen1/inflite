@@ -18,8 +18,6 @@ type Note = AnswerOf<'money.watch'>['notes'][number]; export type What = 'pct' |
 const LONDON = 'Europe/London', EVENING = '16:35';
 /** how often to look while a market's open; how long after it opens the first look is; how long after it shuts its closing price can still come; how old a price may be, and how long after its market shuts it's still news; how late a price can be that they were looking at as they set one */
 const LOOK = 10 * MIN, OPENED = 5 * MIN, SETTLES = 45 * MIN, NEWS = 6 * HOUR, LATE = 20 * MIN;
-/** Whether the evening summary says how much. A notice can be read on a locked phone, so it doesn't unless the owner has said that it may. */
-const AMOUNTS: boolean = false;
 /** Bought and sold at any hour, so there's no waiting for it to shut. */
 const always = (q: Quote) => q.kind === 'crypto' || q.kind === 'currency';
 /** When the market its price is from shuts, or shut. Null when nothing says: the hours it has may be the next day's already. */
@@ -75,8 +73,9 @@ export function lookAgain(k: Kept<Quote> | null | undefined, now: number): numbe
 const isEvening = (now: number) => { const day = dayAt(LONDON, now); return weekday(day) <= 5 && now >= instantOn(LONDON, day, EVENING); };
 /** The next one after now. */
 function nextEvening(now: number): number { for (let day = dayAt(LONDON, now); ; day = addDays(day, 1)) { const at = instantOn(LONDON, day, EVENING); if (weekday(day) <= 5 && at > now) return at; } }
-/** How the day went, once every market they hold something in that traded today has shut and its last prices are in; and when to look again. */
-export function evening(held: readonly Thing[], quotes: Known<Quote>, rates: Kept<Rates>, now: number, amounts = AMOUNTS): { note: Note | null; next: number } {
+/** How the day went, once every market they hold something in that traded today has shut and its last prices are in; and when to look again.
+ *  `amounts`: they've said it may say how much. A notice can be read on a locked phone, so otherwise it says nothing of how they did: not how much, nor which way. */
+export function evening(held: readonly Thing[], quotes: Known<Quote>, rates: Kept<Rates>, now: number, amounts = false): { note: Note | null; next: number } {
   const day = dayAt(LONDON, now), from = instantOn(LONDON, day, EVENING), over = startOf(LONDON, addDays(day, 1)), wait = (at: number) => ({ note: null, next: at < over ? at : nextEvening(now) }); if (!isEvening(now)) return { note: null, next: nextEvening(now) };
   // (an old price is no price, and nor is one with no rate to put it in pounds. One that has stopped coming holds up the rest until an hour after its market shuts, and then it's left out, and named)
   const symbols = [...new Set(held.map((t) => symbolOf(t.data)!))], behind = symbols.some((s) => { const k = quotes.get(s); return k === undefined || (k !== null && (k.stale || (k.value.currency !== 'GBP' && !rates.value.per[k.value.currency]))); }), good = new Map([...quotes].filter(([, k]) => k && !k.stale)), all = symbols.flatMap((s) => good.get(s)?.value ?? []), late = symbols.flatMap((s) => { const k = quotes.get(s); return k?.stale ? usualEnd(k.value, now) ?? [] : []; }), today = all.filter((q) => tradedToday(q, now)), markets = today.filter((q) => !always(q)), shuts = Math.max(from, ...late, ...markets.map((q) => shutsAt(q) ?? 0));
@@ -107,7 +106,7 @@ export const watchWith = (from: typeof pricesFor): Pick<Handlers<'core', Env>, '
         notes.push(n);
       }
     }
-    if (tonight) { const abroad = [...new Set([...quotes.values()].flatMap((k) => k && k.value.currency !== 'GBP' ? [k.value.currency] : []))], e = evening(held, quotes, await prices!.rates(abroad), now); if (e.note) notes.push(e.note); next.push(e.next); } else if (held.length) next.push(nextEvening(now));
+    if (tonight) { const abroad = [...new Set([...quotes.values()].flatMap((k) => k && k.value.currency !== 'GBP' ? [k.value.currency] : []))], e = evening(held, quotes, await prices!.rates(abroad), now, !!plan.amounts); if (e.note) notes.push(e.note); next.push(e.next); } else if (held.length) next.push(nextEvening(now));
     return { notes, next: next.length ? iso(Math.min(...next)) : null };
   },
 });

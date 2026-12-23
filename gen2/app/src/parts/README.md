@@ -42,7 +42,7 @@ What several screens need, so that they say it and do it the same way. `.ts` fil
 | `faces.ts` | `faceOf(account)`: the address of someone's photo, for `src` beside their name, or undefined for their initial. The shell keeps the list. |
 | `kept-files.ts` | `srcOf(item)`: where a file is shown from. `bytesOf(item, signal)`: the file itself, to send on. Each from this device when it's kept here. |
 | `reaching.tsx`, `setup.tsx` | What Day says first, one at a time: `<Reaching><Setup on="day" /></Reaching>`. |
-| `photo.tsx`, `email.tsx`, `units.tsx`, `weather-row.tsx` | One control each for Settings: `<YourPhoto />`, `<Email />`, `<Units />`, `<WeatherRow />`. |
+| `photo.tsx`, `email.tsx`, `units.tsx`, `weather-row.tsx`, `amounts-row.tsx` | One control each for Settings: `<YourPhoto />`, `<Email />`, `<Units />`, `<WeatherRow />`, `<AmountsRow />`. |
 | `report.tsx`, `older.tsx` | Sheets fetched when they're wanted. `<Report of={{ kind: 'problem' }} onClose />`; the other is opened by `askOlder()` in `../older.ts`, and drawn by the shell. |
 | `moved.ts` | The words for what's moving here from the older InFlite. |
 | `browser.ts` | `deviceName()`: what this browser is called in lists. Bytes as text and back. |

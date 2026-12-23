@@ -11,8 +11,8 @@
   "d1_databases": [{ "binding": "DB", "database_name": "inflite2-core", "migrations_dir": "migrations" }],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "inflite2-files" }],
   "services": [{ "binding": "GEN1", "service": "inflite-apps" }],
-  // ROOM_GB: how much room each person’s files have
-  "vars": { "ROOM_GB": "1" },
+  // ROOM_GB: how much room each person’s files have. PRICES_NEWS: `yes` for a company’s news beside its price
+  "vars": { "ROOM_GB": "1", "PRICES_NEWS": "yes" },
   "secrets": { "required": ["GEN2_KEY"] },
 
   "env": { "next": {
@@ -20,7 +20,7 @@
     "d1_databases": [{ "binding": "DB", "database_name": "inflite2-next-core", "migrations_dir": "migrations" }],
     "r2_buckets": [{ "binding": "FILES", "bucket_name": "inflite2-next-files" }],
     "services": [{ "binding": "GEN1", "service": "inflite2-next-gen1" }],
-    "vars": { "ROOM_GB": "1" },
+    "vars": { "ROOM_GB": "1", "PRICES_NEWS": "yes" },
     "secrets": { "required": ["GEN2_KEY"] }
   } }
 }

@@ -12398,6 +12398,9 @@
             },
             "evening": {
              "type": "boolean"
+            },
+            "amounts": {
+             "type": "boolean"
             }
            },
            "required": [
@@ -13787,6 +13790,10 @@
             ]
            }
           },
+          "credit": {
+           "type": "string",
+           "maxLength": 200
+          },
           "offered": {
            "type": "boolean"
           }
@@ -13872,6 +13879,9 @@
          },
          "evening": {
           "type": "boolean"
+         },
+         "amounts": {
+          "type": "boolean"
          }
         }
        }
@@ -13919,6 +13929,9 @@
            ]
           },
           "evening": {
+           "type": "boolean"
+          },
+          "amounts": {
            "type": "boolean"
           }
          },

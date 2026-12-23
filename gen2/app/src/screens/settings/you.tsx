@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import { Button, Choice, Facts, Field, Label, Line, Rows, Select, Stack, Text, say } from '@inflite/ui';
 import { me } from '../../data.ts';
 import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx';
+import { AmountsRow } from '../../parts/amounts-row.tsx';
 import { useNow } from '../../parts/now.ts';
 import { PlacePick, TickRow } from '../../parts/pick.tsx';
 import { NeedsConnection } from '../../parts/state.tsx';
@@ -33,5 +34,5 @@ export function Look() {
 
 export function Notifications() {
   const notifying = useNotifying();
-  return <Stack><ThisDevice of={notifying} /><Morning notifying={notifying} /><Text tone="mut" size={2}>You’re told about reminders you’ve set, mail that’s worth it, a time that’s been settled, a ride a rule has moved, and anything to do with who can get in. Nothing else.</Text></Stack>;
+  return <Stack><ThisDevice of={notifying} /><Morning notifying={notifying} />{me.value?.role !== 'guest' && <div><Label>Investments</Label><Rows><AmountsRow /></Rows></div>}<Text tone="mut" size={2}>You’re told about reminders you’ve set, prices you’ve asked to hear about, mail that’s worth it, a time that’s been settled, a ride a rule has moved, and anything to do with who can get in. Nothing else.</Text></Stack>;
 }

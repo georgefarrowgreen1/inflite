@@ -228,7 +228,7 @@ test('a plan’s step says buys, sales and what’s new in words, and shows no i
 test('what someone’s chosen for looking ahead, and what was set aside for them, is given to them and goes when they do', async () => {
   const env = envWith(), c = all(env), sys = background(ada, 'system'), aside = { itm_x: { trades: { added: T3 } } }; for (const a of ['acc_ada', 'acc_tom']) await env.DB.prepare('INSERT INTO money_plans (account, goal, adding, evening, updated) VALUES (?1, 10000, 5000, 1, 7)').bind(a).run();
   await env.DB.prepare("INSERT INTO homes (account, part, at, back, was) VALUES ('acc_ada', 'gen1-markets', 1, 2, ?1), ('acc_ada', 'gen1-notes', 1, NULL, '{}')").bind(JSON.stringify({ aside })).run();
-  const dump = await c.ok(sys, 'core.export') as { money: unknown }; assert.deepEqual(JSON.parse(JSON.stringify(dump.money)), { plan: { goal: 10000, adding: 5000, reinvest: 1, growth: null, evening: 1, updated: 7 }, aside });
+  const dump = await c.ok(sys, 'core.export') as { money: unknown }; assert.deepEqual(JSON.parse(JSON.stringify(dump.money)), { plan: { goal: 10000, adding: 5000, reinvest: 1, growth: null, evening: 1, amounts: 0, updated: 7 }, aside });
   await c.ok(sys, 'core.remove'); assert.deepEqual((await env.DB.prepare('SELECT account FROM money_plans').all<{ account: string }>()).results.map((r) => r.account), ['acc_tom']);
 });
 test('prices nobody wants any more are let go: what was looked at after a week, what’s held after two months, and the oldest past the most there may be', async () => {

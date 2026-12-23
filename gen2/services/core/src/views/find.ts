@@ -8,7 +8,7 @@ import { SYMBOL } from '../prices/source.ts';
 import { visible } from '../spaces.ts';
 import { shown, type Seen } from './stories.ts';
 
-type Asks = Pick<Prices, 'news' | 'chart' | 'find' | 'stories'>;
+type Asks = Pick<Prices, 'news' | 'told' | 'chart' | 'find' | 'stories'>;
 
 /* ---- what's theirs ---- */
 interface Owned { id: string; symbol: string; kind: 'held' | 'followed' | 'sold' }
@@ -88,7 +88,7 @@ export const findWith = (pricesFor: (c: Ctx) => Asks): Pick<Handlers<'core', Env
     // (a trust is asked about by its name too, which only this can say is one that's kept up to date for them)
     const one = c.query.symbol, [mine, upkept] = await Promise.all([owned(c.env.DB, c.actor), heldBy(c)]), all = [...bySymbol(mine).values()].filter((o) => o.kind !== 'sold').map((o) => o.symbol);
     const symbols = (one ? [one] : all.slice(0, MOST)).map((symbol) => ({ symbol, why: upkept.has(symbol) ? 'held' as const : 'looking' as const }));
-    return { stories: await headlines(asks, symbols, new Set(one ? [one, ...all] : all), +c.now, c.later), offered: true };
+    return { stories: await headlines(asks, symbols, new Set(one ? [one, ...all] : all), +c.now, c.later), ...(asks.told ? { credit: asks.told } : {}), offered: true };
   },
 });
 export const findViews = findWith(pricesFor);

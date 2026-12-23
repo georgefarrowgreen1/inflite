@@ -123,3 +123,4 @@ test('the counts are right on both sides of 2.1, and only ever read', async () =
   person(after.db('identity'), 'nobody', { gone: 5 }); const all = await counts(site, { run: after.run }); assert.match(table(all), /without having asked +1 +After 2\.1’s first night, this has to be 0/); for (const q of [...before.asked, ...after.asked]) assert.match(q, /^SELECT [^;]+$/);
 });
 test('what couldn’t be counted isn’t called none', async () => { const all = await counts(siteOf('live'), { run: async () => said('timed out', false) }); assert.ok(all.every((c) => c.n === null)); assert.match(table(all), /Accounts +\? /); });
+test('a company’s news is on, on the live site and on staging', () => { for (const name of ['live', 'next'] as const) assert.equal(siteOf(name).services.core!.vars.PRICES_NEWS, 'yes', name); });

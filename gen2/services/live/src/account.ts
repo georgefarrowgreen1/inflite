@@ -13,7 +13,7 @@ import { tellMailbox } from './mail-out.ts';
 import * as moving from './moving.ts';
 import { arrived, feed, isPart, livesHere, movingNow, settled } from './moves/diary.ts';
 import { bring, giveBack } from './moves/morning.ts';
-import { bringChoices, release, tell } from './notices.ts';
+import { bringChoices, release, reword, tell } from './notices.ts';
 import { exchange, goTo, renew, revoke, type OAuth, type Tokens } from './oauth.ts';
 import { Stopped, apiFor, bytes } from './runtime.ts';
 import { publicUrl } from './safe.ts';
@@ -227,9 +227,9 @@ export class Account {
     const actor = await actorOf(this.env, this.account, 'system'); if (!actor) return null;
     const { notes, next } = (await asking(this.env.CORE, actor, 'money.watch')).body;
     for (const { id, title, body, url, until } of notes) {
-      const k = `money:${id}`; if (this.wasDone(k)) continue;
       // (its tag is what it's about without the day, so today's takes the place of one that's still there from yesterday)
-      await tell(this.env, this.d, this.account, { title, body: body || undefined, url, tag: id.replace(/:[\d-]{10}$/, '').slice(0, 80) }, { kind: 'money', until }); this.markDone(k);
+      const k = `money:${id}`, tag = id.replace(/:[\d-]{10}$/, '').slice(0, 80); if (this.wasDone(k)) { if (tag === 'evening') await reword(this.env, this.account, tag, title, body || undefined); continue; }
+      await tell(this.env, this.d, this.account, { title, body: body || undefined, url, tag }, { kind: 'money', until }); this.markDone(k);
     }
     return next ? Math.max(ms(next), this.d.now() + MIN) : null;
   }

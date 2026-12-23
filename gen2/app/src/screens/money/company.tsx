@@ -109,10 +109,10 @@ function Paying({ c, item, units, quoted }: { c?: Told; item?: Cash; units: numb
   const facts: [string, string][] = [...(v ? [['Last one', `${priceSaid(v.each, quoted)} a share, on ${dateName(v.last, today)}`] as [string, string]] : []), ...(next ? [['Next one', `About ${coins(next.amount, 'GBP')}, around ${dateName(next.on, today)}`] as [string, string]] : []), ...(v ? [['Over a year', `${priceSaid(v.year, quoted)} a share${pays && pays.year > 0 && units > 0 ? `, ${coins(pays.year, 'GBP')} for yours` : ''}`] as [string, string]] : []), ...(c?.price && v ? [['Of its price', `${(v.year / c.price * 100).toFixed(1)}% a year`] as [string, string]] : [])];
   return <div><Label end={item && got.length > 0 && <Button kind="plain" href="/money/income">All your dividends</Button>}>Dividends</Label><Stack gap={2}><Facts items={facts} />{(next || v) && <Text size={2} tone="mut">{next ? 'The next one goes by what it paid last year. Nobody has promised it.' : 'That’s what it has paid, and no promise of what it will.'}</Text>}</Stack></div>;
 }
-/** Only where there's any to give: where there isn't, nothing's said of it. */
+/** Only where there's any to give: where there isn't, or it isn't answering, nothing's said of it. Each opens its own page, beside this one. */
 function News({ symbol }: { symbol: string }) {
   const { now, zone } = useNow(), read = useRoute('money.news', { query: { symbol } }, { fresh: 6e5 }), all = read.data?.offered ? read.data.stories : []; if (!all.length) return null; const host = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
-  return <div><Label>News</Label><Reads all={all.slice(0, 6).map((s) => ({ title: s.title, href: s.url, detail: `${s.by}${s.also.length ? `, and ${count(s.also.length, 'other')}` : ''}. ${ago(s.at, now, zone)}. Opens ${host(s.url)}` }))} /></div>;
+  return <div><Label>News</Label><Reads all={all.slice(0, 6).map((s) => ({ title: s.title, href: s.url, detail: `${s.by}${s.also.length ? `, and ${count(s.also.length, 'other')}` : ''}. ${ago(s.at, now, zone)}. Opens ${host(s.url)}` }))} />{read.data!.credit && <Text size={2} tone="mut">{read.data!.credit}</Text>}</div>;
 }
 
 /* ---- one that was only written down ---- */

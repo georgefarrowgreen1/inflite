@@ -31,7 +31,7 @@ export interface Found { symbol: string; name: string; kind: Kind; where: string
 export interface Story { title: string; url: string; by: string; at: number; about: string[] }
 /** Whoever gives the prices. Null is "there's no such thing"; one that isn't answering throws. */
 export interface Source {
-  id: string; /** said wherever its prices are */ credit: string; /** whether it has news to give, and may */ news: boolean;
+  id: string; /** said wherever its prices are */ credit: string; /** whether it has news to give, and may */ news: boolean; /** said beside its news */ told: string;
   chart(symbol: string, range: Range): Promise<Chart | null>;
   history(symbol: string): Promise<History | null>;
   find(words: string): Promise<Found[]>;
@@ -49,12 +49,12 @@ export type Why = 'held' | 'looking';
  *  slow_down past a day's allowance. For several: no one of them is ever refused. One nobody could say anything of is left out, and one that
  *  doesn't exist is null. After `within` ms they give what's kept, and the rest is fetched all the same for next time. */
 export interface Prices {
-  /** said wherever its prices are */ credit: string; /** false: there's none to give, and nothing is asked */ news: boolean;
+  /** said wherever its prices are */ credit: string; /** false: there's none to give, and nothing is asked */ news: boolean; /** said beside the news */ told?: string;
   chart(symbol: string, range: Range, why?: Why): Promise<Kept<Chart | null>>;
   history(symbol: string, why?: Why): Promise<Kept<History | null>>;
   /** One question, in the words as they're given. */
   find(words: string, why?: Why): Promise<Kept<Found[]>>;
-  /** `words` may be a symbol, in capitals, and is then only held when it's theirs. By a name, that's for whoever asks to be sure of. */
+  /** What news asks is counted apart, and is only asked while prices are answering, so it never costs anyone a price. `words` may be a symbol, in capitals, and is then only held when it's theirs. By a name, that's for whoever asks to be sure of. */
   stories(words: string, why?: Why): Promise<Kept<Story[]>>;
   quotes(symbols: readonly string[], why?: Why, within?: number): Promise<Map<string, Kept<Quote> | null>>;
   charts(symbols: readonly string[], range: Range, why?: Why, within?: number): Promise<Map<string, Kept<Chart> | null>>;
@@ -95,15 +95,15 @@ export function pricesFor(c: Pick<Ctx, 'env' | 'actor' | 'now' | 'later'>): Pric
     const all = [...new Set(given)], good = [...new Set(all.map(said))].filter((s) => SYMBOL.test(s)), what = await whyOf(good, why), got = new Map([...await keep.several(good.map(ask), (a) => what(a.symbol!), within, light)].map(([a, k]) => [a.symbol!, k && { ...k, value: as(k.value) }]));
     return new Map(all.flatMap((g): [string, Kept<U> | null][] => { const s = said(g); return got.has(s) ? [[g, got.get(s)!]] : SYMBOL.test(s) ? [] : [[g, null]]; }));
   }
-  const words = async <T>(key: string, given: string, why: Why, lasts: number, ask: (w: string) => Promise<T[]>): Promise<Kept<T[]>> => {
-    const w = given.replace(/\p{C}+/gu, ' ').replace(/\s+/g, ' ').trim().match(/^.{0,100}/u)![0], k = w ? await keep.one<T[]>({ key: `${key}:${w.toLowerCase()}`, source: source.id, give: OLD, until: (_, now) => now + lasts, get: () => ask(w) }, why) : none(); return { ...k, value: k.value ?? [] };
+  const words = async <T>(key: string, given: string, why: Why, lasts: number, ask: (w: string) => Promise<T[]>, from: Pick<Ask<T[]>, 'source' | 'behind'> = { source: source.id }): Promise<Kept<T[]>> => {
+    const w = given.replace(/\p{C}+/gu, ' ').replace(/\s+/g, ' ').trim().match(/^.{0,100}/u)![0], k = w ? await keep.one<T[]>({ key: `${key}:${w.toLowerCase()}`, ...from, give: OLD, until: (_, now) => now + lasts, get: () => ask(w) }, why) : none(); return { ...k, value: k.value ?? [] };
   };
   return {
-    credit: source.credit, news: source.news,
+    credit: source.credit, news: source.news, told: source.told,
     chart: (symbol, range, why = 'held') => single(symbol, why, (s) => chart(s, range)),
     history: async (symbol, why = 'held') => PAYS(said(symbol)) ? single(symbol, why, history) : nothing(),
     find: (w, why = 'looking') => words('find', w, why, DAY, source.find),
-    stories: async (given, why = 'looking') => { const w = given.trim(); return source.news ? words('news', w, SYMBOL.test(w) ? (await whyOf([w], why))(w) : why, 15 * MIN, source.stories) : { ...none(), value: [] }; },
+    stories: async (given, why = 'looking') => { const w = given.trim(); return source.news ? words('news', w, SYMBOL.test(w) ? (await whyOf([w], why))(w) : why, 15 * MIN, source.stories, { source: `${source.id}-news`, behind: source.id }) : { ...none(), value: [] }; },
     quotes: (symbols, why = 'held', within = 8000) => several(symbols, why, within, (s) => chart(s, 'day'), quoteOf, true),
     charts: (symbols, range, why = 'held', within = 8000) => several(symbols, why, within, (s) => chart(s, range), (v) => v),
     async histories(symbols, why = 'held', within = 8000) {
