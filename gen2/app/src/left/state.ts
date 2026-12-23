@@ -7,7 +7,7 @@ export type Sort = 'note' | 'event' | 'person' | 'reminder' | 'file' | 'half' | 
 /** `clash`: it had changed in InFlite too, and both are kept. `draft`: a message, in Drafts and not sent. `noted`: kept as a note, as it couldn't be sent. `left`: they were told, and let it go. */
 export type Is = 'waiting' | 'sent' | 'clash' | 'refused' | 'draft' | 'noted' | 'left';
 /** `to`: where it is now, when that's known. `say`: what the first generation said, or what couldn't come with it. */
-export interface Outcome { is: Is; to?: string; say?: string; /** a second change to the same thing goes after this one */ first?: 'sent' | 'refused'; /** a draft whose message the older Mail has sent since */ there?: boolean; /** a message's files that are up */ files?: ({ id: string } | { to: string } | null | undefined)[] }
+export interface Outcome { is: Is; to?: string; say?: string; /** a second change to the same thing goes after this one */ first?: 'sent' | 'refused'; /** a draft whose message the older Mail has sent since */ there?: boolean; /** which draft of it was sent from here, or is going */ by?: string; /** a message's files that are up */ files?: ({ id: string } | { to: string } | null | undefined)[] }
 export interface Thing extends Outcome { id: string; sort: Sort; title: string; /** when a message was written, in ms */ at?: number; /** what `left.find` knows it by */ ref?: string; /** taken away there, so it isn't anywhere now */ gone?: boolean }
 export interface Numbers { found: number; sent: number; kept: number; waiting: number }
 /** `things`: null once all of it's done, until someone asks to see them. `needs`: which of them need a person, known all the same. `others`: how many are another person's. `until`: when what's kept here goes, in ms. */

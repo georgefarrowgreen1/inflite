@@ -16,7 +16,7 @@ export interface Written { to: string[]; cc: string[]; bcc: string[]; subject: s
 export type Work = { id: string; title: string; said: Said } & (
   | { sort: Extract<Sort, 'note' | 'event' | 'person' | 'reminder'>; ref?: string; gone?: boolean; links: boolean; first: LeftThing; /** made since the first was begun, and to go after it */ then?: LeftThing }
   | { sort: 'file'; from: string; folder?: string; replaces?: string; /** its bytes, read when they're wanted: there can be 100 MB of them here */ file(): Promise<File> }
-  | { sort: 'half'; item: Extract<NewItem, { type: 'document' | 'task' }> } | { sort: 'message'; at: number; mail: Written; /** marked: it's gone from here (letters.ts) */ went?: boolean }
+  | { sort: 'half'; item: Extract<NewItem, { type: 'document' | 'task' }> } | { sort: 'message'; at: number; mail: Written; /** marked: it's gone from here (letters.ts) */ went?: boolean; /** the draft the older Mail had saved of it while there was a connection, which is in Drafts here too */ twin?: string }
   | { sort: 'chat' | 'fitness' | 'goal' });
 
 /* ---- opening ---- */
@@ -143,7 +143,7 @@ export function goal(account?: string): { goal: number; add: number; reinvest: b
 /** What's here of one account's, in the order it's to go. `who`: their InFlite account, which names what's made from it. */
 export async function workOf(account: string, who: string, left: Left): Promise<{ work: Work[]; unread: string[] }> {
   const { work, unread } = left.stores.includes(STORE + account) ? await stored(account, who) : { work: [], unread: [] }, none = { title: '', text: '' };
-  for (const r of await letters(left, account)) { const mail = writtenOf(r.c); if (mail) work.push({ id: `message ${r.id}`, sort: 'message', title: mail.subject, said: { title: mail.subject, text: mail.text }, at: typeof r.went === 'number' ? r.went : r.at ?? 0, mail, ...(r.went === undefined ? {} : { went: true }) }); }
+  for (const r of await letters(left, account)) { const mail = writtenOf(r.c); if (mail) work.push({ id: `message ${r.id}`, sort: 'message', title: mail.subject, said: { title: mail.subject, text: mail.text }, at: typeof r.went === 'number' ? r.went : r.at ?? 0, mail, ...(r.went === undefined ? {} : { went: true }), ...(/^[\w-]{1,64}$/.test(str(obj(r.c).draftId)) ? { twin: str(obj(r.c).draftId) } : {}) }); }
   if (left.stores.includes('inflight') && (await chatting()).includes(account)) work.push({ id: 'chat', sort: 'chat', title: '', said: none }); if (left.stores.includes('fitness') && (await fits()).includes(account)) work.push({ id: 'fitness', sort: 'fitness', title: '', said: none }); if (left.keys.includes('markets:plan') && goal(account)) work.push({ id: 'goal', sort: 'goal', title: '', said: none });
   const order: Sort[] = ['person', 'event', 'note', 'reminder', 'file', 'half', 'message', 'chat', 'fitness', 'goal']; return { work: work.sort((a, b) => order.indexOf(a.sort) - order.indexOf(b.sort)), unread };
 }
