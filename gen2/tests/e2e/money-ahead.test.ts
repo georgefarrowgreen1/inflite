@@ -25,7 +25,7 @@ async function until(title: string, good: (r: Awaited<ReturnType<typeof row>>) =
 
 test('it’s all in Money, and nothing’s said to be worth nothing', { timeout: 60_000 }, async () => {
   await open('/money/held'); await main().getByText('Following, sold and put in an ISA').waitFor(); for (const t of Object.keys(ids)) await main().getByText(t, { exact: true }).first().waitFor();
-  const line = main().getByRole('button', { name: /Acme Rockets/ }).first(); await line.getByText('No price').waitFor(); assert.equal(await line.getByText('£0').count(), 0); assert.deepEqual(await look(p, 'money-ahead', out), []);
+  const line = main().locator('.i-li').filter({ hasText: 'Acme Rockets' }).first(); await line.getByText('No price').waitFor(); assert.equal(await line.getByText('£0').count(), 0); assert.deepEqual(await look(p, 'money-ahead', out), []);
 });
 test('one that’s followed is opened, shared, taken away and put back, and is still as it was written', { timeout: 60_000 }, async () => {
   await main().getByRole('link', { name: /Blue Kettle/ }).first().click(); await p.locator('#pane').getByRole('heading', { name: 'Blue Kettle' }).waitFor(); assert.deepEqual(await look(p, 'money-ahead-one', out), []); const mine = (await row('Blue Kettle')).space;
