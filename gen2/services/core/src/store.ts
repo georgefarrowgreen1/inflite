@@ -29,12 +29,15 @@ export interface Why { title?: string; text?: string; by?: By; who?: string; say
 export interface Extra extends Why { /** made by InFlite itself, so it may name a stored file */ file?: boolean; /** it has to be a new one: an id something already has is refused, not answered with what has it */ fresh?: boolean; /** several made as one thing: the history tells only of the first */ one?: boolean; source?: string; ref?: string; chip?: string; links?: string[] }
 type Told = NonNullable<Item['because']> & { who?: string; /** the version it explains: a later one can't be undone by it */ v: number };
 
+/** Something a service brought: there's nothing here to put back, so it's removed, not undone. An item and the journal both ask this. */
+export const cameIn = (by: By, did: Entry['did']) => by === 'connector' && did === 'made';
+
 /* ---- reading ---- */
 export const dataOf = <T extends ItemType = ItemType>(r: Pick<Row, 'data'>) => JSON.parse(r.data) as ItemData[T];
 export const linksOf = (r: Pick<Row, 'links'>) => JSON.parse(r.links) as string[];
 export function toItem(r: Row, actor: Actor): Item {
   let because: Item['because'];
-  if (r.because) { const { who, v, ...b } = JSON.parse(r.because) as Told; if (b.by !== 'member' || who !== actor.account) because = { ...b, undo: b.undo && v === r.version }; }
+  if (r.because) { const { who, v, ...b } = JSON.parse(r.because) as Told; if (b.by !== 'member' || who !== actor.account) because = { ...b, undo: b.undo && v === r.version && !cameIn(b.by, v === 1 ? 'made' : 'changed') }; }
   return {
     id: r.id, type: r.type, title: r.title, space: spaceFor(actor, r.space), owner: r.owner, source: r.source, ...(r.ref === null ? {} : { ref: r.ref }), sealed: !!r.sealed, ...(r.readonly ? { readonly: true } : {}),
     ...(r.starts === null ? {} : { starts: iso(r.starts) }), ...(r.ends === null ? {} : { ends: iso(r.ends) }), ...(r.all_day === null ? {} : { allDay: r.all_day }), ...(r.all_day_until === null ? {} : { allDayUntil: r.all_day_until }),

@@ -118,6 +118,13 @@ test('it asks only so much of the older one in one go, however much there is', a
 /* ---- while both run ---- */
 const settled = async () => { const t = await crossing(); await t.all(); t.pass(60 * MIN); return t; };
 test('new there: added here', async () => { const t = await settled(); t.hands.folder('garden', 'Garden'); t.hands.file('seeds', 'Seeds.txt', 'text/plain', 'Beans.\n', { parentId: t.id('garden'), favourite: true }); const a = await t.all(); assert.equal(a.state, 'on'); assert.deepEqual(part(a, 'files'), [7, 7]); await t.same(); await t.tidied(); assert.deepEqual(await t.told(), [BROUGHT, 'Brought 1 file and 1 folder from the older InFlite']); });
+test('what they moved is theirs, and what comes by itself afterwards is the older InFlite’s doing', async () => {
+  const t = await settled(), log = async () => (await t.core.ok(t.me, 'journal.list')).entries.map((e) => [e.say, e.by, e.who]); assert.deepEqual(await log(), [[BROUGHT, 'you', 'Maya']]);
+  t.hands.file('seeds', 'Seeds.txt', 'text/plain', 'Beans.\n'); await t.all(); t.pass(MIN); t.hands.replace(t.id('sizes'), 'North wall 3.45 m\n'); await t.all();
+  const older = ['connector', 'The older InFlite'], all = await log(); assert.deepEqual(all.find(([say]) => say === 'Brought 1 file from the older InFlite')?.slice(1), older); assert.deepEqual(all.find(([say]) => say!.startsWith('Brought a newer'))?.slice(1), older); assert.ok(all.every(([say, by]) => (by === 'you') === (say === BROUGHT)), JSON.stringify(all));
+  // (gone back and moved again, by them)
+  t.pass(MIN); await t.go('back'); t.pass(MIN); await t.all(); assert.deepEqual((await log()).slice(0, 2).map((x) => x.slice(1)), [['you', 'Maya'], ['you', 'Maya']]);
+});
 test('replaced there, and untouched here: replaced here, with the old one under Earlier versions', async () => {
   const t = await settled(), was = (await t.row('sizes'))!; t.hands.replace(t.id('sizes'), 'North wall 3.45 m\n'); await t.all(); await t.same(); await t.tidied(); assert.equal((await t.row('sizes'))!.version, was.version + 1); assert.equal((await t.told()).at(-1), 'Brought a newer “Measurements.txt” from the older InFlite'); assert.deepEqual(await t.found(t.bare, '3.45'), ['Measurements.txt']);
   // (twice between two looks: the one in the middle is an earlier version too)
