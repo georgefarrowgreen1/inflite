@@ -61,6 +61,12 @@ test('one that looked before another had brought them, and writes after, leaves 
   const w = await across(), batch = w.db.batch.bind(w.db); let first = true; w.db.batch = (async (all: D1PreparedStatement[]) => { if (first) { first = false; await w.go(); } return batch(all); }) as typeof w.db.batch;
   const a = await w.run(); assert.deepEqual([...new Set((await w.rows('SELECT state FROM carried')).map((r) => r.state))], ['here']); assert.deepEqual([sides(a), await w.titles(), await w.said()], [[[6, 6]], FIVE, ['Brought 5 places from the older InFlite']]);
 });
+test('one that looked once a place had gone from there, and writes after another has brought it, leaves it as brought', async () => {
+  const w = await across(); await w.go('copy'); const box = w.old.state('weather'), before = structuredClone(w.kept()); w.edit((d) => { d.places = d.places.filter((p) => (p as { name: string }).name !== 'Whitby'); }); const after = structuredClone(w.kept());
+  // (the other read it there before it went, and brings it between this one's look and its writing)
+  const batch = w.db.batch.bind(w.db); let first = true; w.db.batch = (async (all: D1PreparedStatement[]) => { if (first) { first = false; box.put('maya/kept', before); await w.run(); box.put('maya/kept', after); } return batch(all); }) as typeof w.db.batch;
+  const a = await w.go(); assert.deepEqual([a.state, sides(a), await w.titles(), (await w.rows("SELECT ref FROM carried WHERE state = 'here'")).length], ['on', [[5, 6]], FIVE, 6]);
+});
 test('two of them at once bring one of each', async () => {
   const w = await across(); await w.go('copy'); const done = await Promise.allSettled([w.run(), w.run('copy'), w.run(), w.run('copy')]); assert.equal(await w.state(), 'on'); assert.ok(done.some((d) => d.status === 'fulfilled' && d.value.state === 'on')); for (const d of done) if (d.status === 'rejected') assert.match(String(d.reason), /busy/); await w.go(); assert.deepEqual(await w.titles(), FIVE); assert.equal((await w.said()).length, 1);
 });
