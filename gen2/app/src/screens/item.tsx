@@ -11,6 +11,7 @@ import { ChangeSheet, changesHere } from '../parts/change.tsx';
 import { mondayOf, strip } from '../parts/days.ts';
 import { addKindOf, onlyThis } from '../parts/draft.ts';
 import { actionsFor, addedSaid, dayOf, factsOf, footOf, leadOf, showsAs, votesOf, weatherSaid, webOf, type Fact, type Way } from '../parts/facts.ts';
+import { ShareSheet } from '../parts/fit/share.tsx';
 import { ItemRow, useOwnScreen } from '../parts/item.tsx';
 import { hrefOf, type Moment } from '../parts/kinds.ts';
 import { LinkSheet } from '../parts/link.tsx';
@@ -31,7 +32,7 @@ export default function OneItem({ params, query }: ScreenProps) {
   return <Whole item={item} linked={r.data?.linked ?? []} weather={r.data?.weather ?? null} history={r.data?.history ?? []} on={on} />;
 }
 type Asked = NonNullable<ReturnType<typeof useRoute<'items.get'>>['data']>;
-type Open = '' | 'change' | 'move' | 'link' | 'remove';
+type Open = '' | 'change' | 'move' | 'share' | 'link' | 'remove';
 /** The line of the day for it, as core tells it: whether it'll be dry, and what's offered. */
 function useLine(item: Item, on?: string): Moment | undefined {
   const { zone, now } = useNow(), day = dayOf(item, { zone, now }, on), from = day && mondayOf(day), { data } = useRoute('day.get', from ? { query: { from, to: addDays(from, 7) } } : null);
@@ -46,9 +47,11 @@ function Whole({ item, linked, weather, history, on }: { item: Item; linked: Bri
   const said = new Set(facts.flatMap((f) => [...f.people ?? [], ...(f.ways ?? []).map((w) => w.href)])), others = linked.filter((x) => !said.has(x.id) && !said.has(hrefOf(x)));
   const remove = () => { did(removedSaid(`“${item.title}”`), items.remove(item.id)); shut(); closePane(); };
   // (what's most wanted is in front: two things, or one and Change. The rest are in its menu, Remove last)
-  const moves = writable(spaces).length > 0 && !item.sealed && item.type !== 'message', changes = !fixed && !!(kind || changesHere(item)), settles = item.type === 'event' && !!item.data.poll && !item.data.poll.settled, there = item.type === 'activity' && webOf(item.data.outside), ways = file ? waysTo(file) : there ? [<Out key="there" href={there} glyph="link">Open it where it was recorded</Out>] : [];
+  const moves = writable(spaces).length > 0 && !item.sealed && item.type !== 'message', changes = !fixed && !!(kind || changesHere(item)), settles = item.type === 'event' && !!item.data.poll && !item.data.poll.settled, there = item.type === 'activity' && webOf(item.data.outside),
+    // (what's been done stays theirs: its figures only go to a space made plain, by sharing it)
+    shares = moves && item.type === 'activity' && !item.data.planned && item.space === 'me', ways = file ? waysTo(file) : there ? [<Out key="there" href={there} glyph="link">Open it where it was recorded</Out>] : [];
   const first = acts.slice(0, 2 - Math.min(ways.length, 1)), near = changes && first.length + ways.length < 2, main = (first.length > 0 || ways.length > 0 || near) && <><Acts actions={first} title={item.title} main={!settles && !file} />{ways}{near && <Button onClick={() => set('change')}>Change</Button>}</>;
-  const more: MenuItem[] = fixed ? [] : [...acts.slice(first.length).map((x): MenuItem => x.href && !x.route ? { label: x.label, href: x.href } : { label: x.label, onPick: () => { void act(x, item.title); } }), ...(changes && !near ? [{ label: 'Change', glyph: 'edit' as const, onPick: () => set('change') }] : []), ...(moves ? [{ label: 'Who can see it', glyph: 'people' as const, onPick: () => set('move') }] : []),
+  const more: MenuItem[] = fixed ? [] : [...acts.slice(first.length).map((x): MenuItem => x.href && !x.route ? { label: x.label, href: x.href } : { label: x.label, onPick: () => { void act(x, item.title); } }), ...(changes && !near ? [{ label: 'Change', glyph: 'edit' as const, onPick: () => set('change') }] : []), ...(moves ? [{ label: shares ? 'Share' : 'Who can see it', glyph: 'people' as const, onPick: () => set(shares ? 'share' : 'move') }] : []),
     ...(item.type !== 'message' ? [{ label: 'Link something', glyph: 'link' as const, onPick: () => set('link') }] : []), { label: 'Remove', glyph: 'bin', onPick: () => again ? set('remove') : remove() }];
   // (a to-do with no day would lead with its notes, which are here in full)
   const lead = item.type === 'task' && !item.data.due && !item.data.done ? '' : leadOf(item, a, { on, linked, told });
@@ -60,7 +63,7 @@ function Whole({ item, linked, weather, history, on }: { item: Item; linked: Bri
     {item.type === 'place' && <WeatherThere id={item.id} name={item.title} />}
     {others.length > 0 && <div><Label>Linked</Label><Rows>{others.map((x) => <ItemRow key={x.id} of={x} />)}</Rows></div>}
     {history.length > 0 && <Fold label="History" open={past} onToggle={look}><History entries={history} label={null} /></Fold>}
-    {open === 'change' && (changesHere(item) ? <ChangeSheet item={item} onClose={shut} /> : <AddSheet item={item} on={on} onClose={shut} onDone={shut} />)}{open === 'move' && <MoveSheet item={item} onClose={shut} />}{open === 'link' && <LinkSheet item={item} onClose={shut} />}{open === 'remove' && item.type === 'event' && <RemoveSheet item={item} on={on} onAll={remove} onClose={shut} />}</Detail>;
+    {open === 'change' && (changesHere(item) ? <ChangeSheet item={item} onClose={shut} /> : <AddSheet item={item} on={on} onClose={shut} onDone={shut} />)}{open === 'move' && <MoveSheet item={item} onClose={shut} />}{open === 'share' && <ShareSheet item={item} onClose={shut} />}{open === 'link' && <LinkSheet item={item} onClose={shut} />}{open === 'remove' && item.type === 'event' && <RemoveSheet item={item} on={on} onAll={remove} onClose={shut} />}</Detail>;
 }
 
 /** Facts drawn: names and addresses are ways to somewhere. */

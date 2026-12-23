@@ -15,7 +15,7 @@ export const specOf = (n: RouteName) => routes[n] as unknown as RouteSpec;
 export const names = Object.keys(routes) as RouteName[];
 
 type Js = { type?: string; enum?: unknown[]; const?: unknown; anyOf?: Js[]; oneOf?: Js[]; allOf?: Js[]; properties?: Record<string, Js>; propertyNames?: Js; additionalProperties?: Js | boolean; required?: string[]; items?: Js; prefixItems?: Js[]; minItems?: number; pattern?: string; format?: string; minLength?: number; maxLength?: number; minimum?: number; exclusiveMinimum?: number; default?: unknown };
-const WORDS = ['me', 'itm_abc1', '2026-12-21', '2026-12-21T10:00:00Z', 'ada@me.example', 'https://hooks.example/x', 'ada', '12', '123456', 'GBP', 'abcdefghij', 'AAAA', 'A'.repeat(43), '0'.repeat(32), 'a'.repeat(26), ''];
+const WORDS = ['me', 'itm_abc1', '2026-12-21', '2026-12-21T10:00:00Z', 'ada@me.example', 'https://hooks.example/x', 'ada', '12', '123456', 'GBP', 'abcdefghij', 'AAAA', 'A'.repeat(43), '0'.repeat(32), 'a'.repeat(26), '08:30', '2026-12', ''];
 WORDS.push('cht_abc1', 'msg_abc1', 'mrk_abc1', 'cfl_abc1', 'ask_abc1', 'rpt_abc1', 'keys', 'A'.repeat(87)); // Chat's
 function sampleOf(s: Js): unknown {
   if (s.default !== undefined) return s.default; if (s.const !== undefined) return s.const; if (s.enum) return s.enum[0];

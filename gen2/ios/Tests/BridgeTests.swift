@@ -34,7 +34,8 @@ final class BridgeTests: XCTestCase {
   func testEveryAskHasARightOneAndAWrongOne() throws {
     let all: Set<String> = [
       "hello", "token.set", "out", "health.ask", "health.on", "health.off", "health.now", "model.run", "model.stop", "notices.ask", "notices.off",
-      "shares.take", "shares.done", "connect.open", "look", "settings",
+      "shares.take", "shares.done", "connect.open", "look", "settings", "files.take", "files.read", "files.done",
+      "ride.start", "ride.look", "ride.mark", "ride.rows", "ride.done", "ride.sensors",
     ]
     func asked(_ name: String) throws -> Set<String> { Set(try list(name).compactMap { ($0["message"] as? [String: Any])?["do"] as? String }) }
     XCTAssertEqual(try asked("good"), all)
@@ -84,6 +85,7 @@ final class BridgeTests: XCTestCase {
     let hello = try JSONDecoder.inflite.decode(HelloAnswer.self, from: JSONSerialization.data(withJSONObject: said))
     XCTAssertEqual(hello.words as NSDictionary, said as NSDictionary)
     XCTAssertNotNil(hello.pass)
+    XCTAssertEqual(hello.can.ride, true)
     let nobody = HelloAnswer(
       app: hello.app, ios: hello.ios, can: hello.can, pass: nil, health: "off", notices: "ask", waiting: 0)
     XCTAssertTrue(nobody.words["pass"] is NSNull, "said, and not left out")
@@ -107,6 +109,7 @@ final class BridgeTests: XCTestCase {
       case "state":
         let hello = try XCTUnwrap(said["hello"] as? [String: Any])
         event = .state(try JSONDecoder.inflite.decode(HelloAnswer.self, from: JSONSerialization.data(withJSONObject: hello)))
+      case "ride": event = .ride(try JSONDecoder().decode(RideNow.self, from: JSONSerialization.data(withJSONObject: try XCTUnwrap(said["now"]))))
       default: return XCTFail("nothing the app says")
       }
       XCTAssertEqual(event.words as NSDictionary, said as NSDictionary)

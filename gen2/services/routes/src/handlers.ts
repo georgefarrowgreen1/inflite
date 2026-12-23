@@ -67,6 +67,7 @@ async function round(env: Env, by: string, from: Point, length: number, end: num
 }
 export const handlers: Handlers<'routes', Env> = {
   'routes.health': notYet,
+  'routes.find': notYet,
   async 'routes.plan'({ env, body: b }): Promise<Plan> {
     for (const [i, p] of b.points.entries()) if (Math.abs(p.lat) > 90 || Math.abs(p.lon) > 180) throw new Refused('bad_request', 'That isn’t a place on the map.', { field: `points.${i}` });
     const end = Date.now() + WAIT, by = PROFILE[b.by], way = b.loop ? await round(env, by, b.points[0]!, b.loop, end) : await through(env, by, b.points, end);

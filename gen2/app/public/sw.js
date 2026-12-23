@@ -17,7 +17,7 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
   // (the one before stays: another tab may still be running it, and want a screen it hasn't opened yet)
   const old = (await caches.keys()).filter((k) => k.startsWith(PREFIX) && k !== NAME); await Promise.all(old.slice(0, -1).map((k) => caches.delete(k))); await self.clients.claim();
 })()));
-self.addEventListener('message', (e) => { if (e.data?.t === 'now') self.skipWaiting(); });
+self.addEventListener('message', (e) => { if (e.data?.t === 'now') self.skipWaiting(); else if (e.data?.t === 'astra' && Array.isArray(e.data.files)) e.waitUntil(keepAstra(e.data.files).catch(() => { /* the next time it's opened */ })); });
 
 /** The same page can come with newer rules about what it may do. A different page waits for its own version. */
 async function fresher(cache, had) { try { const r = await fetch('/', { cache: 'no-cache', credentials: 'same-origin' }); if (r.status === 200 && await r.clone().text() === await had.text()) await cache.put('/', r); } catch { /* no connection */ } }
@@ -27,6 +27,18 @@ async function hive(r) { const cache = await caches.open('inflite2-hive'); try {
 /** One of the app's own files that isn't kept here. Some browsers remember for as long as a page is open that one didn't come, so when that may only be
  *  a lost moment it's asked for once more before the page is told. */
 async function fetched(r) { try { const got = await fetch(r); if (got.status < 500) return got; } catch (e) { if (self.navigator.onLine === false) throw e; } await new Promise((ok) => { setTimeout(ok, 600); }); return fetch(r); }
+/** Astra's own files: too large for every device, so they're kept once it's been opened, in a cache no new version clears. Older ones are only let go of
+ *  when all of the new are here, so that it's never a mix of two. */
+const ASTRA = /^\/assets\/astra\/(?:[\w-]+\/)*[\w-]+(?:\.[\w-]+)*$/, ASTRAS = 'inflite2-astra';
+async function keepAstra(files) {
+  const all = new Set(files.filter((f) => typeof f === 'string' && ASTRA.test(f))); if (!all.size) return; const cache = await caches.open(ASTRAS);
+  await Promise.all([...all].map(async (f) => { if (await cache.match(f)) return; const r = await fetch(f, { credentials: 'same-origin' }); if (r.status !== 200 || r.redirected) throw new Error('not all there'); await cache.put(f, r); }));
+  for (const k of await cache.keys()) if (!all.has(new URL(k.url).pathname)) await cache.delete(k);
+}
+/** What draws a map is kept with the maps someone has kept, so that they open with no connection (src/parts/map/kept.ts). */
+const RADAR = /^\/assets\/radar-[\w-]+\//;
+/** (by name, so that looking in one that isn't there doesn't make it) */
+const from = async (cacheName, path, r) => await caches.match(path, { cacheName }) ?? await caches.match(path) ?? fetch(r);
 self.addEventListener('fetch', (e) => {
   const r = e.request, u = new URL(r.url); if (r.method === 'GET' && u.origin === location.origin && HIVE.test(u.pathname) && r.mode !== 'navigate') { e.respondWith(hive(r)); return; }
   if (r.method !== 'GET' || u.origin !== location.origin || ELSEWHERE.test(u.pathname)) return;
@@ -34,6 +46,7 @@ self.addEventListener('fetch', (e) => {
     if (/\.\w{1,12}$/.test(u.pathname)) return;
     e.respondWith((async () => { const cache = await caches.open(NAME), had = await cache.match('/'); if (!had) return fetch(r); e.waitUntil(fresher(cache, had.clone())); return had; })()); return;
   }
+  if (ASTRA.test(u.pathname) || RADAR.test(u.pathname)) { e.respondWith(from(ASTRA.test(u.pathname) ? ASTRAS : 'inflite-maps', u.pathname, r)); return; }
   if (wanted.has(u.pathname) || /^\/assets\/[\w-]+-[A-Z2-7]{8}\.\w+$/.test(u.pathname)) e.respondWith((async () => await caches.match(u.pathname) ?? fetched(r))());
 });
 

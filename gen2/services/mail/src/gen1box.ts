@@ -43,12 +43,15 @@ function rowOf(t: Thread, sent: boolean, found: Chip[] = []): MailRow {
   return { id: here(t.id), subject: subjectOf(t.subject ?? ''), from: mine ? to(t.latest?.to) : from.name || from.address || 'Unknown sender', address: mine ? first?.address ?? '' : from.address, preview: flat(t.latest?.snippet ?? '', 240), at: iso(t.date), unread: (t.unread ?? 0) > 0, count: t.count ?? 1, labels: [...(t.category === 'updates' ? ['Updates'] : []), ...(t.mailbox ? [t.mailbox] : [])], ...(t.snoozeUntil ? { later: iso(t.snoozeUntil) } : {}), files: t.hasAttachments ? 1 : 0, found };
 }
 const draftRow = (d: Brief): MailRow => ({ id: here(d.id), subject: subjectOf(d.subject ?? ''), from: to(d.to), address: whos(d.to)[0]?.address ?? '', preview: flat(d.snippet ?? '', 240), at: iso(d.date), unread: false, count: 1, labels: ['Draft'], files: d.hasAttachments ? 1 : 0, found: [] });
-export interface Theirs { rows: { sort: number; row: MailRow }[]; more: boolean; unread: number; /** how many conversations are in its Trash */ bin: number }
-export async function list(env: Env, a: Actor, o: { box: Box; q?: string; person?: string; limit: number; after: string | null }): Promise<Theirs> {
-  const view = VIEW[o.box], counts = json<{ people?: { unread?: number }; updates?: { unread?: number }; trash?: number }>(env, a, '/api/counts').then((c) => ({ unread: (c.people?.unread ?? 0) + (c.updates?.unread ?? 0), bin: c.trash ?? 0 }));
+export interface Theirs { rows: { sort: number; row: MailRow }[]; more: boolean; unread: number; /** how much of it is in each part of the inbox */ split: { people: number; updates: number }; /** how many conversations are in its Trash */ bin: number }
+const SHOW = { unread: 'unread', flagged: 'flagged', files: 'attachments' };
+export async function list(env: Env, a: Actor, o: { box: Box; q?: string; person?: string; limit: number; after: string | null; sort?: 'people' | 'updates'; show?: keyof typeof SHOW }): Promise<Theirs> {
+  const view = VIEW[o.box], counts = json<{ people?: { unread?: number }; updates?: { unread?: number }; trash?: number }>(env, a, '/api/counts').then((c) => { const split = { people: c.people?.unread ?? 0, updates: c.updates?.unread ?? 0 }; return { unread: split.people + split.updates, split, bin: c.trash ?? 0 }; });
   if (!view) return { rows: [], more: false, ...await counts };
   const q = [o.person ? lower(o.person) : '', o.q?.trim() ?? ''].filter(Boolean).join(' ').slice(0, 300);
-  const [r, n] = await Promise.all([json<{ threads?: Thread[]; drafts?: Brief[]; hasMore?: boolean }>(env, a, '/api/threads/search', { method: 'POST', body: { view, limit: o.limit, ...(q ? { q: o.box === 'bin' ? `${q} in:trash` : q } : {}), ...(o.after ? { before: o.after } : {}) } }), counts]);
+  // (it keeps the inbox apart, and shows only some of it, as this does; nothing else)
+  const inbox = o.box === 'inbox' ? { ...(o.sort ? { category: o.sort } : {}), ...(o.show ? { view: 'inbox', filter: SHOW[o.show] } : {}) } : {};
+  const [r, n] = await Promise.all([json<{ threads?: Thread[]; drafts?: Brief[]; hasMore?: boolean }>(env, a, '/api/threads/search', { method: 'POST', body: { view, limit: o.limit, ...(q ? { q: o.box === 'bin' ? `${q} in:trash` : q } : {}), ...(o.after ? { before: o.after } : {}), ...inbox } }), counts]);
   const rows = o.box === 'drafts' ? (r.drafts ?? []).map((d) => ({ sort: d.date, row: draftRow(d) })) : (r.threads ?? []).map((t) => ({ sort: o.box === 'later' ? t.snoozeUntil ?? t.sort : o.box === 'sent' ? t.date : t.sort, row: rowOf(t, o.box === 'sent') }));
   return { rows, more: !!r.hasMore, ...n };
 }

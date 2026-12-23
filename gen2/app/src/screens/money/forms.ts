@@ -17,12 +17,14 @@ export function draftOf(i: Cash, zone: string): Draft {
 /** "52", "1,250.5"; null when it isn't a number of anything. */
 export function unitsFrom(s: string): number | null { const t = s.trim(); if (!/^(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d{1,10})?$/.test(t) || !/\d/.test(t)) return null; const n = Number(t.replaceAll(',', '')); return n > 0 && n < 1e12 ? n : null; }
 export type Wrong = Partial<Record<keyof Draft, string>>;
-/** `live`: its worth comes from its price, so it isn't asked for. */
-export function wrongWith(d: Draft, today: string, live = false): Wrong {
+/** Whether how many there are comes from what was bought and sold, so it isn't theirs to type. */
+export const bought = (i?: Cash) => !!i?.data.trades?.length;
+/** `live`: its worth comes from its price, so it isn't asked for. `of`: what's being changed. */
+export function wrongWith(d: Draft, today: string, live = false, of?: Cash): Wrong {
   const w: Wrong = {}, n = amountOf(d.amount, d.currency), number = 'Write it as a number, like 42.10.';
   if (!d.name.trim()) w.name = d.kind === 'payment' ? 'Who was it to or from?' : 'Give it a name.';
   if (!live) { if (d.amount.trim() && n === null) w.amount = number; else if (n === null || d.kind === 'payment' && !n) w.amount = d.kind === 'payment' ? 'How much was it?' : d.kind === 'account' ? 'How much is in it?' : 'What’s it worth?'; if (!isDay(d.day)) w.day = 'Choose a day.'; else if (d.day > today) w.day = 'That day hasn’t come yet.'; }
-  if (d.kind === 'holding') { if (unitsFrom(d.units) === null) w.units = 'How many units? Write it as a number, like 52 or 10.5.'; const c = amountOf(d.cost, d.currency); if (c === null) w.cost = d.cost.trim() ? number : 'What did you pay for all of it? Write 0 if it was nothing.'; }
+  if (d.kind === 'holding') { if (!bought(of) && unitsFrom(d.units) === null) w.units = 'How many units? Write it as a number, like 52 or 10.5.'; const c = amountOf(d.cost, d.currency); if (c === null) w.cost = d.cost.trim() ? number : 'What did you pay for all of it? Write 0 if it was nothing.'; }
   return w;
 }
 function dataOf(d: Draft): Cash['data'] {
@@ -31,11 +33,11 @@ function dataOf(d: Draft): Cash['data'] {
     : d.kind === 'account' ? { kind: 'account', amount: d.other ? -n : n, currency: d.currency } : { kind: 'holding', amount: n, currency: d.currency, units: unitsFrom(d.units) ?? 0, cost: amountOf(d.cost, d.currency) ?? 0, symbol: d.symbol.trim().toUpperCase() || undefined, account };
 }
 export const itemFrom = (d: Draft): NewItem => ({ type: 'money', title: d.name.trim(), allDay: d.day, data: dataOf(d) });
-/** Only what's different. A holding always goes with how many and what they cost together: neither means anything without the other. */
+/** Only what's different. A holding always goes with how many and what they cost together: neither means anything without the other. (With buys and sales, how many is theirs to say, and is never sent.) */
 export function patchFrom(d: Draft, was: Item & Cash, zone: string, live = false): { title?: string; allDay?: string | null; starts?: null; data?: Record<string, unknown> } | null {
-  const now = dataOf(d), had = draftOf(was, zone), data: Record<string, unknown> = {}, held = d.kind === 'holding';
-  if (live) { if (d.units !== had.units || d.cost !== had.cost) Object.assign(data, { units: now.units, cost: now.cost }); return Object.keys(data).length ? { data } : null; }
-  for (const k of ['kind', 'amount', 'currency', 'payee', 'account', 'symbol'] as const) if (now[k] !== was.data[k] && !(k === 'payee' && d.name === had.name)) data[k] = now[k] ?? null; if (held && (d.units !== had.units || d.cost !== had.cost || Object.keys(data).length)) Object.assign(data, { units: now.units, cost: now.cost });
+  const now = dataOf(d), had = draftOf(was, zone), data: Record<string, unknown> = {}, held = d.kind === 'holding', own = !bought(was), both = own ? { units: now.units, cost: now.cost } : { cost: now.cost }, counts = own && d.units !== had.units || d.cost !== had.cost;
+  if (live) { if (counts) Object.assign(data, both); return Object.keys(data).length ? { data } : null; }
+  for (const k of ['kind', 'amount', 'currency', 'payee', 'account', 'symbol'] as const) if (now[k] !== was.data[k] && !(k === 'payee' && d.name === had.name)) data[k] = now[k] ?? null; if (held && (counts || own && Object.keys(data).length)) Object.assign(data, both);
   const out = { ...(d.name.trim() !== was.title ? { title: d.name.trim() } : {}), ...(d.day !== had.day || (data.amount !== undefined && !was.allDay && d.kind !== 'payment') ? { allDay: d.day, ...(was.starts ? { starts: null } : {}) } : {}), ...(Object.keys(data).length ? { data } : {}) }; return Object.keys(out).length ? out : null;
 }
 

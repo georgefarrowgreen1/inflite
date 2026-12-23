@@ -13,6 +13,8 @@ struct ShareDraft {
   var named: String?
   /// How many things couldn't be read, or were one too many.
   var missed = 0
+  /// What it is, when it’s from a watch or a bike computer and nothing else came with it.
+  var training: Training?
   var isEmpty: Bool { text == nil && link == nil && files.isEmpty }
 
   /// What it's called until someone says otherwise.
@@ -42,6 +44,12 @@ enum ShareRead {
       } else {
         draft.missed += 1
       }
+    }
+    // (whatever the other app says beside someone’s ride isn’t part of it)
+    let kinds = Set(draft.files.map { $0.size <= Training.most ? Training.of(folder.appendingPathComponent($0.stored)) : nil })
+    if kinds.count == 1, let kind = kinds.first, let kind, draft.link == nil, all.isEmpty {
+      draft.training = kind
+      return draft
     }
     // The words beside a link are its name. Otherwise they're part of what's being shared.
     let beside = items.compactMap { $0.attributedTitle?.string ?? $0.attributedContentText?.string }.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }

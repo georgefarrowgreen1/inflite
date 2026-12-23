@@ -10,7 +10,7 @@ import { unpack } from '../src/tnef.ts';
 
 const enc = new TextEncoder(), now = Date.parse('2026-12-21T12:00:00Z'), { env } = world(), bytes = (s: string) => enc.encode(s.replace(/\r?\n/g, '\r\n'));
 const take = (raw: string | Uint8Array, host: string | null = 'cloudflare') => read(env, typeof raw === 'string' ? bytes(raw) : raw, { id: 'msg_1', envelope: 'x@lane.example', host, now });
-const b64 = (b: Uint8Array | string) => Buffer.from(b).toString('base64').replace(/(.{76})/g, '$1\n'), corpus = '/../../../../email/rs/mail-read/corpus', folder = `${import.meta.dirname}${corpus}`;
+const b64 = (b: Uint8Array | string) => Buffer.from(b).toString('base64').replace(/(.{76})/g, '$1\n'), corpus = '/../reader/mail-read/corpus', folder = `${import.meta.dirname}${corpus}`;
 
 /* ---- what's written can be read back ---- */
 const letter = (o: Partial<Out> = {}): Out => ({ from: { name: 'Ada Marsh', address: 'ada@post.example' }, to: [{ name: 'Maya Lane', address: 'maya@lane.example' }], cc: [], bcc: [], subject: 'Hello', text: 'Hello', html: '<p>Hello</p>', files: [], id: 'one@post.example', date: now - 1000, reply: null, references: [], ...o });
@@ -89,6 +89,13 @@ test('a very big message has its words cut, never its files', async () => {
   const l = await take(new Uint8Array(raw)); assert.match(l.text, /^Dear Ada/); assert.ok(l.html.length > 2 * MB && l.html.length < 3.1 * MB, `${l.html.length}`); assert.deepEqual([l.files.length, l.files[0]!.name, Buffer.compare(l.files[0]!.bytes, file)], [1, 'a.csv', 0]);
   const plain = Buffer.concat([Buffer.from(head + part('Content-Type: text/plain', 'Hi')), Buffer.from('--m\r\nContent-Type: application/pdf; name=a.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n'), Buffer.alloc(8 * MB, `${'QUJD'.repeat(19)}\r\n`), Buffer.from('\r\n--m--\r\n')]); assert.equal(lean(plain), plain, 'nothing to cut, nothing copied');
   for (const odd of ['--m\r\n', '--m--\r\n', '\n', '--', 'a', '--m\r\n\r\nx\r\n', 'Content-Type: multipart/mixed; boundary=m\r\n\r\n--m\r\n']) { const t = process.cpuUsage(), out = lean(Buffer.concat([Buffer.from(head), Buffer.alloc(7 * MB, odd)])); assert.ok(out.length <= 7 * MB + 1000); assert.ok(process.cpuUsage(t).user < 3e6, odd); }
+});
+test('a big one that’s past the quick reader’s limits is kept as it came, to open elsewhere, and the other isn’t asked', async () => {
+  const made = (size: number) => bytes(`From: a@lane.example\nSubject: Long\nContent-Type: multipart/mixed; boundary=m\n\n--m\nContent-Disposition: attachment; filename=a.txt\n\n${'x'.repeat(size)}\n--m\n${`X-Long: ${'x'.repeat(70)}\n`.repeat(1000)}\nHi\n--m--\n`), big = made(1048576), w = world(); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } });
+  // (which of them refused is told by the code: only the slower one gives its errors one)
+  const code = (raw: Uint8Array, MAIL_READER?: string) => read({ ...env, MAIL_READER }, raw, { id: 'msg_1', envelope: 'x@lane.example', host: 'cloudflare', now }).then(() => 'read', (e: Error & { code?: string }) => { assert.match(e.message, /^Maximum header size/); return e.code ?? 'quick'; });
+  assert.deepEqual([await code(big), await code(big, 'shadow'), await code(big, 'js'), await code(made(10))], ['quick', 'quick', 'EMAXHEADERSIZE', 'EMAXHEADERSIZE']);
+  assert.equal(await w.deliver(big, 'ada@me.inflite.ai', 'x@lane.example', now), null); const [t] = (await w.t.ok(w.ada, 'mail.list', { query: { box: 'inbox' } })).threads; assert.match(t!.subject, /couldn’t read/); assert.deepEqual((await w.t.ok(w.ada, 'mail.thread', { params: { id: t!.id }, query: {} })).messages[0]!.files.map((f) => [f.name, f.size]), [['message.eml', big.length]]);
 });
 test('every awkward message there is can be read and kept, with nothing in it that could run', async () => {
   const w = world(); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); const files = ['generated', 'mail-parser', 'postal-mime'].flatMap((d) => readdirSync(`${folder}/${d}`, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && !/\.txt$/.test(f.name)).map((f) => `${f.parentPath}/${f.name}`)); assert.ok(files.length > 300);

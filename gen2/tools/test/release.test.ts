@@ -104,6 +104,13 @@ test('while chats live here nothing older than 2.2.1 can be there, sent or put b
     const half = cloud('web deploy --message'), e = await go({ ...half, run: real(half) }, { fetch: called('2.1.4'), number: '2.2.2', floors: chats }); assert.ok(!e.out); assert.equal(half.did.some((d) => d.includes('back')), may, `a failed release, with home ${home}`);
   }
 });
+test('once someone’s training lives here nothing older than 2.4.1 can be, until they’ve all gone back; and what else has moved is no reason', async () => {
+  const db = new DatabaseSync(':memory:'), rides = FLOORS.filter((f) => f.version === '2.4.1'), real = (c: ReturnType<typeof cloud>): Run => async (s, service, args, o) => args[1] === 'execute' && args.at(-1)!.startsWith('SELECT') ? (assert.equal(service, 'core'), { ...ok, out: JSON.stringify([{ results: db.prepare(args.at(-1)!).all() }]) }) : c.run(s, service, args, o); assert.equal(rides.length, 1);
+  for (const f of migrations('core')) db.exec(readFileSync(resolve(import.meta.dirname, '../../services/core/migrations', f), 'utf8')); const to = { floors: rides, fetch: called('2.4.2'), number: '2.4.2' };
+  for (const [sql, may] of [["INSERT INTO homes (account, part, at) VALUES ('maya', 'gen1-notes', 1), ('maya', 'gen1-astra', 1)", true], ["INSERT INTO homes (account, part, at) VALUES ('maya', 'gen1-fitness', 1), ('tom', 'gen1-fitness', 1)", false], ["UPDATE homes SET back = 2 WHERE account = 'maya'", false], ['UPDATE homes SET back = 2', true]] as const) {
+    db.exec(sql); const by = cloud(), r = await undo({ ...by, run: real(by) }, kept('2.3.1'), to); assert.equal(r.out, may, sql); assert.equal(by.did.length > 0, may); if (!may) assert.match(r.said, /Someone’s training lives here now/); const same = cloud(); assert.ok((await undo({ ...same, run: real(same) }, kept('2.4.1'), to)).out, '2.4.1 itself knows better');
+  }
+});
 test('2.1.1 can be gone back from freely until someone moves, and what comes after it only to there', async () => {
   const none = cloud().run; assert.deepEqual(await below(site, '2.0.0', { seen: ['2.1.1'], run: none }), []); assert.deepEqual((await below(site, '2.0.0', { seen: ['2.1.2'], run: none })).map((f) => f.version), ['2.1.1']); assert.deepEqual(await below(site, '2.1.1', { seen: ['2.1.2'], run: cloud('', false, { asked: 9 }).run, floors: FLOORS.filter((f) => f.version.startsWith('2.1.')) }), []);
 });

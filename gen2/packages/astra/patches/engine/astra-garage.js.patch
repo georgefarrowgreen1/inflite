@@ -1,0 +1,28 @@
+# No copy to ask a server for: what’s in the host’s store is kept in step for it.
+diff --git a/engine/astra-garage.js b/engine/astra-garage.js
+--- a/engine/astra-garage.js
++++ b/engine/astra-garage.js
+@@ -1,5 +1,5 @@
+ import {h,icon} from "./ui.js";
+ import {outfit,bikes,clamp,bikeParts,partChoices,clearance,gearRollout,tyreContact} from "./alpine-course.js";
+-import {visibleStyle,pressures,validSetup,validPreferences} from "./astra-identity.js";
++import {visibleStyle,pressures,validPreferences} from "./astra-identity.js";
+ import {garageView,kitColour} from "./alpine-scene.js";
+ import {paintKit,slidingPill} from "./astra-deck.js";
+@@ -275,5 +275,5 @@ export function fittingRoom({kit,style,view,label,select,btn,update,book,setting
+ }
+ 
+-export function locker({data,kit,style,settings,store,wear,btn,notice,astraAccount,view}){
++export function locker({data,kit,style,settings,store,wear,btn,notice,view}){
+   const list=h("div.ag-locker");
+   const slotRow=(slot,i)=>{
+@@ -313,7 +313,6 @@ export function locker({data,kit,style,settings,store,wear,btn,notice,astraAccou
+   return h("details.ag-tailor",{open:view.kitsOpen,
+     ontoggle:e=>{if(e.currentTarget.isConnected)view.kitsOpen=e.currentTarget.open;}},
+-    h("summary",{},icon("bookmark",16),"Saved kits",
+-      astraAccount&&h("small.ag-scope",{},"This device")),list,
+-    h("small",{},"Saves your look, bike, components and virtual tyre pressure on this device."));
++    h("summary",{},icon("bookmark",16),"Saved kits"),list,
++    h("small",{},"Saves your look, bike, components and virtual tyre pressure."));
+ }
+ 

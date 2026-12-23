@@ -1,14 +1,17 @@
-// Builds the app into services/web/public, ready for the front door to serve:  node tools/build.mjs [--out dir] [--quick]
+// Builds the app into services/web/public, ready for the front door to serve:  node tools/build.mjs [--out dir] [--quick] [--alone]
 //   Scripts are split by screen and named after what's in them. Styles come from packages/ui and nowhere else. The
 //   contract's checking library never ships: what the browser needs of it is worked out here (packages/client/src/facts.ts).
-//   --quick: for working on the app. Not minified, and without the first generation's largest files: Hive's engine and Chat's client.
+//   --quick: for working on the app. Not minified, and without the largest files: Ask's engine, and the first generation's Chat client.
+//   --alone: with nothing of the first generation's: not Fitness's frame, nor its Chat client. Never what's sent live.
 import { build } from 'esbuild'; import { gzipSync } from 'node:zlib'; import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'; import { dirname, join, relative, resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
-import { styles } from './styles.mjs';
+import { astra } from './astra.mjs'; import { styles } from './styles.mjs';
 
 export const root = resolve(import.meta.dirname, '..'), PUBLIC = join(root, 'services/web/public');
 /** The most script a first visit may load, compressed, in bytes. */
 export const MOST = 60_000;
+/** The same for what maps are made of here, which isn't any of it. (What draws the land is a file of its own.) */
+export const MAPS = 25_000;
 const LEAVE = ['index.html', 'manifest.webmanifest', 'sw.js', 'theme.js'];
 
 /** Replaces facts.ts, which reads the whole contract, with what it comes to. */
@@ -17,6 +20,12 @@ export const facts = { name: 'facts', setup(b) {
 } };
 /** Everything an output loads before it can run: itself, and what it imports without being asked to later. */
 export function firstOf(outputs, entry) { const seen = new Set(), visit = (f) => { if (seen.has(f) || !outputs[f]) return; seen.add(f); for (const i of outputs[f].imports) if (i.kind === 'import-statement' && !i.external) visit(i.path); }; visit(entry); return [...seen]; }
+const MAP = /(^|\/)(packages\/ui\/src\/map|app\/src\/parts\/map)\//;
+/** What a build's maps come to, compressed: what's in it from packages/ui/src/map and the app's parts/map, and whether any of what draws them is in the first load. `text` gives an output. */
+export function mapsOf(outputs, first, text) {
+  const size = (f) => { const { inputs, bytes } = outputs[f], mine = Object.entries(inputs).reduce((n, [i, x]) => n + (MAP.test(i) ? x.bytesInOutput : 0), 0); return mine ? gzipSync(text(f), { level: 9 }).length * mine / bytes : 0; };
+  return { bytes: Math.round(Object.keys(outputs).reduce((n, f) => n + size(f), 0)), early: first.flatMap((f) => Object.keys(outputs[f].inputs)).filter((f) => /ui\/src\/map\/(?!theme\.ts)|parts\/map\/(engine|map)\.tsx?$/.test(f)) };
+}
 /** The ground colour, light and dark, from the design tokens. */
 export function ground() { const m = /--ground:\s*light-dark\((#[0-9a-f]{3,8}),\s*(#[0-9a-f]{3,8})\)/i.exec(readFileSync(join(root, 'packages/ui/src/tokens.css'), 'utf8')); if (!m) throw new Error('packages/ui/src/tokens.css has no --ground: light-dark(…).'); return { light: m[1], dark: m[2] }; }
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]);
@@ -40,17 +49,9 @@ export function gen1Frame(out, { today = resolve(root, '../today/public') } = {}
   mkdirSync(to, { recursive: true }); closure(today, ['roof/ui.js', 'roof/sheet.js', 'roof/toast.js', 'roof/modules.js'], to); for (const f of ['app.css', 'roof/roof.css', 'roof/controls.css']) cpSync(join(today, f), join(to, f));
   writeFileSync(join(to, 'glyphs.js'), `// From the first generation's app.js, by tools/build.mjs\nexport const glyphs = ${of('GLYPHS')};\nexport const also = ${of('ALSO')};\n`); cpSync(join(root, 'tools/gen1-frame/host.js'), join(to, 'host.js')); writeFileSync(join(to, 'frame.css'), BARE);
 }
-/** Hive's own modules: small, and what Ask is built on. */
-export function hiveFiles(out, { today = resolve(root, '../today/public') } = {}) { for (const d of ['roof', 'local']) cpSync(join(today, 'hive', d), join(out, 'hive', d), { recursive: true }); }
-/** Hive runs on the device from files on this address, at the addresses they expect of each other; and so does Chat's own client. */
-export async function gen1Files(out, { today = resolve(root, '../today/public'), chat = resolve(process.env.GF_ROOT ?? resolve(root, '../../georgefarrowgreen'), 'pigeon') } = {}) {
-  const said = [];
-  hiveFiles(out, { today });
-  const { buildLocalRuntime } = await import(pathToFileURL(resolve(root, '../tools/hive-local-assets.mjs'))); buildLocalRuntime(out);
-  for (const v of readdirSync(join(today, 'assets/hive-local'))) cpSync(join(today, 'assets/hive-local', v), join(out, 'assets/hive-local', v), { recursive: true });
-  said.push('Hive');
-  if (existsSync(chat)) { const n = closure(chat, ['roof/core.js', 'roof/service.js'], join(out, 'chats')); said.push(`Chat’s client (${n} files)`); } else said.push('not Chat’s client: its repository isn’t beside this one (set GF_ROOT)');
-  return said;
+/** Its Chat's own client, which runs from files on this address, at the addresses they expect of each other. */
+export function gen1Files(out, { chat = resolve(process.env.GF_ROOT ?? resolve(root, '../../georgefarrowgreen'), 'pigeon') } = {}) {
+  return existsSync(chat) ? [`Chat’s client (${closure(chat, ['roof/core.js', 'roof/service.js'], join(out, 'chats'))} files)`] : ['not Chat’s client: its repository isn’t beside this one (set GF_ROOT)'];
 }
 
 /** The rain map, copied as it is: its files find each other by address, so they're never bundled, and share one folder named after all of them. Its address. */
@@ -59,18 +60,28 @@ export function radarFiles(out, { from = join(root, 'packages/radar/src') } = {}
   for (const f of all) { mkdirSync(dirname(join(out, at, f)), { recursive: true }); cpSync(join(from, f), join(out, at, f)); } return at;
 }
 
+/* ---- what Ask runs on ---- */
+/** Hive's own modules, as they are: small, and what Ask is built on. */
+export function hiveFiles(out) { for (const d of ['roof', 'local']) cpSync(join(root, 'packages/hive', d), join(out, 'hive', d), { recursive: true }); }
+/** …and its engine, which runs on the device from this address. */
+export async function hiveEngine(out) { (await import('../packages/hive/build.mjs')).buildLocalRuntime(out); }
+
 /** `entry`: another way in, for tests that need to reach what the app is made of. */
-export async function run({ out = PUBLIC, quick = false, entry: start = 'app/src/main.tsx', say = console.log } = {}) {
+export async function run({ out = PUBLIC, quick = false, alone = false, entry: start = 'app/src/main.tsx', say = console.log } = {}) {
   mkdirSync(dirname(out), { recursive: true }); const tmp = mkdtempSync(join(dirname(out), '.public-')), assets = join(tmp, 'assets'); mkdirSync(assets);
   try {
     // (not in `files`, below: the service worker would fetch all of a map on the first visit, and it's no use with no connection)
     const map = radarFiles(tmp);
+    const made = await astra({ out: tmp, quick, say });
+    const how = { absWorkingDir: root, bundle: true, format: 'esm', platform: 'browser', target: ['es2022', 'chrome111', 'safari16.4', 'firefox114'], minify: !quick, metafile: true, outdir: assets, entryNames: '[name]-[hash]', legalComments: 'none', plugins: [facts], logLevel: 'error' }, node = { 'process.env.NODE_ENV': quick ? '"development"' : '"production"' };
+    // (a worker is a file of its own, made first so that the app knows its name)
+    const work = await build({ ...how, entryPoints: { 'fit-work': 'app/src/parts/fit/work.ts' }, define: node }), worker = Object.keys(work.metafile.outputs)[0];
     const js = await build({
-      absWorkingDir: root, entryPoints: { app: start }, bundle: true, splitting: true, format: 'esm', platform: 'browser', target: ['es2022', 'chrome111', 'safari16.4', 'firefox114'], jsx: 'automatic', jsxImportSource: 'preact',
-      minify: !quick, metafile: true, outdir: assets, entryNames: '[name]-[hash]', chunkNames: '[name]-[hash]', define: { INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), INFLITE_RADAR: JSON.stringify(map), 'process.env.NODE_ENV': quick ? '"development"' : '"production"' }, legalComments: 'none', plugins: [facts], external: ['/hive/*', '/chats/*', '/gen1/*', '/assets/radar-*'], logLevel: 'error',
+      ...how, entryPoints: { app: start }, splitting: true, jsx: 'automatic', jsxImportSource: 'preact', chunkNames: '[name]-[hash]', external: ['/hive/*', '/chats/*', '/gen1/*', '/assets/radar-*'],
+      define: { ...node, INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), INFLITE_RADAR: JSON.stringify(map), INFLITE_FIT_WORK: JSON.stringify(`/${relative(tmp, join(root, worker))}`), ASTRA_FILES: JSON.stringify(made) },
     });
     // (one import of a type written as a value would bring the whole contract and its library with it)
-    const stowed = Object.keys(js.metafile.inputs).filter((f) => /node_modules\/zod\/|packages\/contract\/src\/routes\.ts$/.test(f)); if (stowed.length) throw new Error(`The browser’s script has the contract’s own code in it: ${stowed[0]}. Import its types with “import type”.`);
+    const stowed = [js, work].flatMap((x) => Object.keys(x.metafile.inputs)).filter((f) => /node_modules\/zod\/|packages\/contract\/src\/routes\.ts$/.test(f)); if (stowed.length) throw new Error(`The browser’s script has the contract’s own code in it: ${stowed[0]}. Import its types with “import type”.`);
     const css = await build({ stdin: styles(), bundle: true, minify: !quick, outfile: join(assets, 'ui.css'), entryNames: '[name]-[hash]', write: false, logLevel: 'error' });
     const named = (name, ext, text) => { const f = `/assets/${name}-${eight(text)}.${ext}`; writeFileSync(join(tmp, f), text); return f; };
     const style = named('ui', 'css', css.outputFiles[0].text), src = join(root, 'app/public'), read = (f) => readFileSync(join(src, f), 'utf8');
@@ -81,7 +92,7 @@ export async function run({ out = PUBLIC, quick = false, entry: start = 'app/src
     writeFileSync(join(tmp, 'index.html'), read('index.html').replace(/<!-- colours:.*-->/, `<meta name="theme-color" media="(prefers-color-scheme: light)" content="${light}">\n<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${dark}">`)
       .replace(/<!-- files:.*-->/, `<script src="${theme}"></script>\n<link rel="stylesheet" href="${style}">\n${first.filter((f) => f !== entry).map((f) => `<link rel="modulepreload" href="${url(f)}">\n`).join('')}<script type="module" src="${url(entry)}"></script>`));
     writeFileSync(join(tmp, 'manifest.webmanifest'), JSON.stringify({ ...JSON.parse(read('manifest.webmanifest')), background_color: light, theme_color: light }));
-    const files = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-180.png', '/icon-192.png', theme, style, ...Object.keys(outputs).map(url)].sort();
+    const files = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-180.png', '/icon-192.png', theme, style, url(worker), ...Object.keys(outputs).map(url)].sort();
     const version = hash([...files.slice(1).map((f) => readFileSync(join(tmp, f))), readFileSync(join(tmp, 'index.html')), read('sw.js')].map((x) => hash(x)).join());
     writeFileSync(join(tmp, 'sw.js'), read('sw.js').replace("'__VERSION__'", JSON.stringify(version)).replace('__FILES__', JSON.stringify(files)));
 
@@ -89,13 +100,15 @@ export async function run({ out = PUBLIC, quick = false, entry: start = 'app/src
     say(`First load: ${kb(loads)} of script, ${kb(gzipSync(readFileSync(join(tmp, style)), { level: 9 }).length)} of styles, compressed. The most is ${kb(MOST)}.`);
     say(`Then: ${Object.entries(names).sort(([, a], [, b]) => b - a).map(([n, s]) => `${n} ${kb(s)}`).join(', ')}.`);
     if (!quick && loads > MOST) { const worst = Object.entries(outputs[entry].inputs).concat(...first.map((f) => Object.entries(outputs[f].inputs))).sort(([, a], [, b]) => b.bytesInOutput - a.bytesInOutput).slice(0, 8).map(([f, i]) => `  ${kb(i.bytesInOutput)}  ${f}`); throw new Error(`The first load is ${kb(loads)} of script, over the ${kb(MOST)} it may be. The largest parts, before compressing:\n${[...new Set(worst)].join('\n')}`); }
-    gen1Frame(tmp); if (quick) hiveFiles(tmp); else say(`From the first generation: ${(await gen1Files(tmp)).join(', ')}.`);
+    const maps = mapsOf(outputs, first, (f) => readFileSync(join(root, f))); say(`Maps: ${kb(maps.bytes)} of script. The most is ${kb(MAPS)}.`);
+    if (!quick && (maps.bytes > MAPS || maps.early.length)) throw new Error(maps.early.length ? `The first load has a map in it: ${maps.early.join(', ')}. A screen brings one with app/src/parts/map/map.tsx, and only a screen’s own file may import that.` : `Maps are ${kb(maps.bytes)} of script, over the ${kb(MAPS)} they may be.`);
+    hiveFiles(tmp); if (!quick) await hiveEngine(tmp); if (!alone) { gen1Frame(tmp); if (!quick) say(`From the first generation: ${gen1Files(tmp).join(', ')}.`); }
     rmSync(out, { recursive: true, force: true }); renameSync(tmp, out);
     say(`Built ${version}: ${walk(out).length} files, ${(walk(out).reduce((n, f) => n + statSync(f).size, 0) / 1e6).toFixed(1)} MB, in ${relative(process.cwd(), out) || out}.`);
-    return { version, loads, files, names };
+    return { version, loads, files, names, maps: maps.bytes };
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 if (import.meta.main) {
   const a = process.argv.slice(2), i = a.indexOf('--out');
-  await run({ quick: a.includes('--quick'), ...(i < 0 ? {} : { out: resolve(a[i + 1]) }) }).catch((e) => { console.error(e.message); process.exitCode = 1; });
+  await run({ quick: a.includes('--quick'), alone: a.includes('--alone'), ...(i < 0 ? {} : { out: resolve(a[i + 1]) }) }).catch((e) => { console.error(e.message); process.exitCode = 1; });
 }

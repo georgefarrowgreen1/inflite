@@ -1,0 +1,181 @@
+// A ride on the lock screen and round the camera: how long, how far and how fast, large enough for a glance, with Pause and
+// what’s next. The words and figures all come made (RideShown).
+import ActivityKit
+import SwiftUI
+import WidgetKit
+
+struct RideActivity: Widget {
+  var body: some WidgetConfiguration {
+    ActivityConfiguration(for: RideLock.self) { context in
+      RideOnLock(ride: context.attributes, now: Self.now(context.state, context.isStale))
+        .padding(.horizontal, Look.space4)
+        .padding(.vertical, Look.space3)
+        .activityBackgroundTint(Look.surface)
+        .activitySystemActionForegroundColor(Look.ink)
+        .widgetURL(Self.page)
+    } dynamicIsland: { context in
+      let ride = context.attributes, now = Self.now(context.state, context.isStale)
+      return DynamicIsland {
+        DynamicIslandExpandedRegion(.leading) { RideFigure(label: ride.signs.time) { RideTime(now: now) } }
+        DynamicIslandExpandedRegion(.trailing) { RideFigure(label: ride.signs.distance) { Text(now.distance) } }
+        DynamicIslandExpandedRegion(.bottom) {
+          VStack(spacing: Look.space2) {
+            if now.state == .on || now.state == .paused { RideStepLine(now: now) }
+            RideButtons(ride: ride, now: now)
+          }
+        }
+      } compactLeading: {
+        RideMarkImage(sport: ride.sport, state: now.state)
+      } compactTrailing: {
+        RideTime(now: now).frame(maxWidth: 56)
+      } minimal: {
+        RideMarkImage(sport: ride.sport, state: now.state)
+      }
+      .widgetURL(Self.page)
+      .keylineTint(Look.lime)
+    }
+  }
+
+  private static let page = AppLink.url("/fitness/record")
+
+  /// Nothing’s been heard for a while: iOS ended the app, and nobody was left to say so.
+  private static func now(_ state: RideShown, _ stale: Bool) -> RideShown {
+    var now = state
+    if stale, state.state != .finished { now.state = .cut }
+    return now
+  }
+}
+
+private struct RideOnLock: View {
+  let ride: RideLock
+  let now: RideShown
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: Look.space2) {
+      HStack(spacing: Look.space2) {
+        RideMarkImage(sport: ride.sport, state: now.state)
+        Text(now.state == .paused ? ride.signs.paused : ride.signs.name)
+          .font(Look.text(2).bold())
+          .foregroundStyle(Look.ink)
+          .lineLimit(1)
+        Spacer(minLength: Look.space2)
+        if now.state == .on || now.state == .paused { RideButtons(ride: ride, now: now) }
+      }
+      .frame(minHeight: Look.tap)
+      HStack(alignment: .top, spacing: Look.space4) {
+        RideFigure(label: ride.signs.time) { RideTime(now: now) }
+        RideFigure(label: ride.signs.distance) { Text(now.distance) }
+        if now.state == .on || now.state == .paused { RideFigure(label: ride.signs.third) { Text(now.third ?? ride.signs.quiet) } }
+      }
+      switch now.state {
+      case .on, .paused: RideStepLine(now: now)
+      case .cut: RideNote(words: ride.signs.cut)
+      case .finished: RideNote(words: ride.signs.ended)
+      }
+    }
+    // (iOS gives it 160 points and cuts off the rest)
+    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+  }
+}
+
+private struct RideFigure<Value: View>: View {
+  let label: String
+  @ViewBuilder let value: () -> Value
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text(label).font(Look.text(1)).foregroundStyle(Look.mut).lineLimit(1)
+      value()
+        .font(Look.text(5).bold())
+        .foregroundStyle(Look.ink)
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .combine)
+  }
+}
+
+/// It counts by itself while the ride’s on, and stands still when it isn’t.
+private struct RideTime: View {
+  let now: RideShown
+  var body: some View {
+    if now.state == .on {
+      Text(timerInterval: now.since...now.since.addingTimeInterval(86_400), countsDown: false).monospacedDigit()
+    } else {
+      Text(now.time).monospacedDigit()
+    }
+  }
+}
+
+private struct RideStepLine: View {
+  let now: RideShown
+  var body: some View {
+    if let step = now.step {
+      HStack(spacing: Look.space2) {
+        Text(step).lineLimit(1)
+        Spacer(minLength: Look.space2)
+        if let ends = now.stepEnds, ends > Date() { Text(timerInterval: Date()...ends, countsDown: true).monospacedDigit().multilineTextAlignment(.trailing).frame(maxWidth: 72) }
+      }
+      .font(Look.text(2))
+      .foregroundStyle(Look.mut)
+      .accessibilityElement(children: .combine)
+    }
+  }
+}
+
+private struct RideNote: View {
+  let words: String
+  var body: some View { Text(words).font(Look.text(2)).foregroundStyle(Look.mut).lineLimit(2) }
+}
+
+/// Finishing needs a pause first, so it’s never one tap by accident.
+private struct RideButtons: View {
+  let ride: RideLock
+  let now: RideShown
+
+  var body: some View {
+    switch now.state {
+    case .on: button(ride.signs.pause, "pause", Look.onLime, Look.lime)
+    case .paused:
+      HStack(spacing: Look.space2) {
+        button(ride.signs.finish, "end", Look.ink, Look.sunk)
+        button(ride.signs.resume, "resume", Look.onLime, Look.lime)
+      }
+    case .cut: RideNote(words: ride.signs.cut)
+    case .finished: RideNote(words: ride.signs.ended)
+    }
+  }
+
+  private func button(_ words: String, _ what: String, _ ink: Color, _ ground: Color) -> some View {
+    Button(intent: RideButton(ride.ride, what)) {
+      Text(words)
+        .font(Look.text(2).bold())
+        .foregroundStyle(ink)
+        .lineLimit(1)
+        .padding(.horizontal, Look.space4)
+        .frame(minHeight: Look.tap)
+        .background(ground, in: Capsule())
+    }
+    .buttonStyle(.plain)
+  }
+}
+
+private struct RideMarkImage: View {
+  let sport: String
+  let state: RideShown.State
+  private var name: String {
+    switch state {
+    case .paused: return "pause.fill"
+    case .finished: return "flag.checkered"
+    case .cut: return "exclamationmark.triangle.fill"
+    case .on: return sport == "run" ? "figure.run" : sport == "walk" ? "figure.walk" : "figure.outdoor.cycle"
+    }
+  }
+  var body: some View {
+    Image(systemName: name)
+      .foregroundStyle(Look.link)
+      .accessibilityHidden(true)
+  }
+}

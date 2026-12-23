@@ -1,0 +1,1374 @@
+import {h,svg,icon} from "./ui.js";
+import {pulses} from "./ride-hud.js";
+import {duration,titleOf} from "./astra-deck.js";
+import {cafes} from "./alpine-land.js";
+import {summits} from "./astra-expeditions.js";
+import {climbLabel} from "./astra-expeditions.js";
+import {clubs as roadClubs} from "./astra-peloton.js";
+import {roadGap,lineClear,airflow,clamp,at,travel,roads,fork,left,IMPORTED,roadPick,earthJunction,turnBearing,turnAngles,turnHint} from "./alpine-course.js";
+import {earthLabels} from "./astra-earth-data.js";
+
+import {formatName,venueOf,eventLength,raceCalls} from "./astra-race-rules.js";
+export {standings,teamTimes} from "./astra-racing.js";
+// Only active riders get a socket, and it has the same life wherever it comes from.
+// Without one, or while only watching, the snapshots alone carry on.
+export function rideStream(owner,active,connect){
+  if(!connect)return;
+  const poses=new Map();
+  let socket,retryAt=0,backoff=1600,seq=0,pending=0,sent=0,heard=0,offset,uplink=0;
+  let last,burstUntil=0,closed=false,leaseUntil=0,rtt=null;
+  const stale=now=>now>=leaseUntil||now-heard>3000||socket?.readyState>=2;
+  function stop(failed){
+    const old=socket;
+    socket=null;
+    last=undefined;burstUntil=0;
+    // An established link can ask for a fresh ticket at the next scheduled
+    // roster pulse. Repeated unsuccessful handshakes still back off.
+    if(failed&&rtt===null){
+      retryAt=performance.now()+backoff;
+      backoff=Math.min(backoff*2,30000);
+    }else{retryAt=0;backoff=1600;}
+    pending=0;rtt=null;
+    try{old?.close();}catch{}
+  }
+  function receive(data){
+    const now=performance.now();
+    if(typeof data!=="string"||data.length>512||!active()||stale(now))return stop(true);
+    const p=JSON.parse(data);
+    if(p.ack!==undefined){
+      if(!pending||p.ack!==pending||!Number.isFinite(p.now))return;
+      rtt=Math.round(now-sent);
+      const half=clamp((now-sent)/2,0,850);
+      offset=p.now+half-now;
+      uplink=Math.min(150,half);
+      heard=now;pending=0;backoff=1600;
+      return;
+    }
+    const history=poses.get(p.id);
+    if(!history||!Number.isInteger(p.updated)||p.updated<=(history.at(-1)?.updated??0)||
+       !Number.isInteger(p.edge)||!roads[p.edge]||!Number.isFinite(p.s)||p.s<0||p.s>roads[p.edge].length||
+       ![-1,1].includes(p.dir)||!Number.isFinite(p.speed)||p.speed<0||p.speed>35||
+       ![0,1,2,3].includes(p.pick)||p.pick===3&&p.edge===IMPORTED||
+       !Number.isFinite(p.lane)||Math.abs(p.lane)>3.45||
+       typeof p.standing!=="boolean"||!Number.isInteger(p.sampleMs)||p.sampleMs<0||p.sampleMs>750)return;
+    const age=now+offset-p.updated;
+    const prior=history.at(-1);
+    // A later upload can still describe the same or an older physics tick.
+    // Never restart a rider's freshness clock or reverse their trajectory.
+    if(!Number.isFinite(age)||age>2000||age< -1000||
+       prior&&p.updated-p.sampleMs<=prior.updated-prior.sampleMs)return;
+    const {edge,s,dir,speed,pick,lane,standing,coasting,sampleMs,updated}=p;
+    if(coasting!==undefined&&typeof coasting!=="boolean")return;
+    history.push({edge,s,dir,speed,pick,lane,standing,coasting,sampleMs,updated,received:now-Math.max(0,age)});
+    // At 10 Hz retain the preceding 500 ms physics interval, its velocity
+    // baseline and headroom for jitter. Roster removal clears all samples.
+    if(history.length>16)history.shift();
+  }
+  function roster(rows,ticket,epoch,half,until=Infinity){
+    if(closed||!active())return;
+    for(const id of poses.keys())if(!rows.some(r=>r.id===id))poses.delete(id);
+    for(const {id} of rows)if(!poses.has(id))poses.set(id,[]);
+    const now=performance.now();
+    // A fresh HTTP grant must never revive a timed-out socket. Keep the
+    // last eligible observations for the existing timeline's bounded coast.
+    if(socket&&stale(now))stop(true);
+    leaseUntil=until;
+    if(!rows.length||now>=leaseUntil)return stop(false);
+    if(socket||now<retryAt||typeof ticket!=="string"||!/^[0-9a-f]{96}$/.test(ticket))return;
+    try{
+      const ws=socket=connect(owner,ticket);
+      heard=now;offset=epoch;uplink=half;pending=0;
+      ws.onopen=()=>{
+        if(socket===ws&&(!active()||stale(performance.now())||ws.protocol!=="astra-v1"))stop(true);
+      };
+      ws.onmessage=event=>{
+        if(socket!==ws)return;
+        try{receive(event.data);}catch{stop(true);}
+      };
+      ws.onerror=ws.onclose=()=>{if(socket===ws)stop(true);};
+    }catch{stop(true);}
+  }
+  return {
+    poses,roster,
+    get request(){
+      const now=performance.now();
+      if(closed||!active())return;
+      if(socket&&stale(now))stop(true);
+      return socket?2:now>=retryAt?1:undefined;
+    },
+    rtt(now){return socket?.readyState===1&&!stale(now)?rtt:null;},
+    close(){closed=true;stop(false);poses.clear();},
+    tick(st,time,watts,coasting){
+      if(!socket)return;
+      const now=performance.now();
+      if(!active()||stale(now))return stop(true);
+      // Drop intermediate updates under backpressure. Never queue ride data
+      // for replay after reconnect, or publish the between-frame preview.
+      if(socket.readyState!==1||pending||socket.bufferedAmount)return;
+      // Compare with the last transmitted pose, including a change of exit
+      // made while the previous packet was in flight. Watts only trigger a
+      // burst locally. No sensor values are sent or copied to a ride record.
+      const {edge,s,dir,speed,lane}=st,pick=fork(st).choice,standing=st.stand>=.5;
+      const elapsed=now-sent;
+      if(last){
+        if(last.edge!==edge||last.dir!==dir||last.pick!==pick||last.standing!==standing||last.coasting!==coasting||
+           Math.abs(lane-last.lane)>.025||Math.abs(speed-last.speed)>.0005*elapsed||
+           Math.abs(watts-last.watts)>=85||speed>.1&&(st.brake||st.autoBraking||Math.abs(at(st).bend)*speed>.09)){
+          burstUntil=now+800;
+        }
+        // Allow small variations in the 100 ms interval. Stay at two
+        // updates per second on a steady wheel or while stopped.
+        if(elapsed<(now<burstUntil?95:480))return;
+      }
+      const sampleMs=Math.round(clamp(now-time,0,600)+uplink);
+      pending=++seq;sent=now;
+      last={edge,dir,speed,lane,pick,standing,watts,coasting};
+      try{socket.send(JSON.stringify({seq,edge,s,dir,speed,pick,lane,standing,coasting,sampleMs}));}
+      catch{stop(true);}
+    }
+  };
+}
+
+const button=(label,onclick)=>h("button",{type:"button",onclick},label);
+const field=(name,node)=>h("label.rr-field",{},h("span",{},name),node);
+const options=items=>h("select",{},items.map(([value,label])=>h("option",{value},label)));
+const issue=(node,e)=>node.textContent=e.message||"Reconnect and try again.";
+export function timesBoard(host,api,course,pick){
+  const scores=h("div"),status=h("small",{role:"status"}),dialog=h("dialog.ax-board");
+  const period=options([["all","All time"],["week","This week"]]);
+  let revision=0;
+  async function load(){
+    const n=++revision;status.textContent="Loading…";
+    try{
+      const {times}=await api("board",{course,week:period.value==="week"});
+      if(!dialog.open||revision!==n)return;
+      status.textContent=times.length?"Times as each rider’s device reported them · includes simulated efforts":"No times shared with you yet.";
+      scores.replaceChildren(...times.map((r,i)=>button([h("b",{},(i+1)+" · "+(r.mine?"You":r.name)),h("span",{},duration(r.seconds)),h("span",{},"Race →")],async()=>{
+        try{const ghost=await api("ghost",{id:r.id,course});if(dialog.open){dialog.close();pick(ghost);}}
+        catch(e){issue(status,e);}
+      })));
+    }catch(e){issue(status,e);}
+  }
+  period.onchange=()=>load();
+  dialog.append(h("div.ax-links",{},h("b",{},titleOf(course)),button("Close",()=>dialog.close())),
+    field("Times",period),status,scores);
+  host.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();load();
+}
+
+// Use the same signed road gap as drafting. Never bridge separate hairpins
+// or hear a rider interpolated past the last reliable position.
+export function voiceField(me,riders,peers,now){
+  const near=[];
+  for(const rider of riders){
+    const age=now-rider.received;
+    if(rider.ghost||!peers.includes(rider.id)||!(age>=0&&age<4500))continue;
+    const gap=roadGap(me,rider);
+    if(!Number.isFinite(gap)||Math.abs(gap)>=120)continue;
+    const offset=(rider.lane??1.41)-(me.lane??1.41);
+    const distance=Math.hypot(gap,offset);
+    if(!(distance<120))continue;
+    // Keep dialogue intelligible at overlap, with a darker sound behind
+    // the shoulder. Ease out the final 30 m before disconnecting.
+    const reach=Math.hypot(distance,1.2);
+    near.push({id:rider.id,distance,pan:.85*offset/reach,
+      cutoff:(9100+3300*gap/reach)/(1+.015*distance),
+      gain:.94*clamp((120-distance)/30)/(1+distance/16)});
+  }
+  return near.sort((a,b)=>a.distance-b.distance||a.id.localeCompare(b.id)).slice(0,4);
+}
+
+// Direct audio is separate from presence. Both friends must explicitly turn
+// it on. No microphone tracks or SDP are included in replays or broadcasts.
+export function spatialVoice(api,live,position,notice){
+  let active,closed=false;
+  const toggle=button("Voice off",()=>{
+    if(active)return active.leave();
+    const group=live();
+    if(closed||document.hidden||!group?.publishing||!group.session)return notice("Connect to friends first.");
+    start(group.session);
+  });
+  async function start(session){
+    // Consent belongs to one click in one ride. A late permission response,
+    // SDP packet or failed offer cannot attach to a replacement call.
+    const call=active={leave};
+    const events=new AbortController(),connections=new Map();
+    let stream,ctx,timer,monitor,confirmed,waiting,peers=[],mono=false;
+    const present=()=>active===call&&!document.hidden&&live()?.session===session&&live().publishing;
+    function drop(id){
+      const item=connections.get(id);if(!item)return;
+      connections.delete(id);
+      item.finishICE?.();
+      item.pc.ontrack=null;
+      item.pc.close();item.source?.disconnect();item.filter.disconnect();item.pan?.disconnect();item.gain.disconnect();
+      item.audio.pause();item.audio.srcObject=null;
+    }
+    function leave(message){
+      if(active!==call)return;
+      active=null;
+      events.abort();
+      clearTimeout(timer);clearInterval(monitor);
+      stream?.getTracks().forEach(t=>t.stop());
+      for(const id of connections.keys())drop(id);
+      if(stream)api("voice",{session,on:false}).catch(()=>{});
+      ctx?.close().catch(()=>{});
+      toggle.textContent="Voice off";
+      if(message)notice(message);
+    }
+    const lost=()=>leave("Voice disconnected · microphone off");
+    async function exchange(id,packet){
+      let item=connections.get(id);
+      if(!item){
+        if(packet?.type==="answer")return;
+        const filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+        const pan=mono?null:ctx.createStereoPanner?.();
+        gain.gain.value=0;
+        filter.type="lowpass";filter.Q.value=-3;
+        if(pan){filter.connect(pan);pan.connect(gain);}
+        else filter.connect(gain);
+        gain.connect(ctx.destination);
+        const audio=new Audio(),pc=new RTCPeerConnection();
+        item={pc,filter,pan,gain,audio,born:performance.now()};
+        connections.set(id,item);
+        pc.ontrack=e=>{
+          if(!present()||connections.get(id)!==item||e.track.kind!=="audio")return;
+          const incoming=new MediaStream([e.track]);
+          audio.muted=true;audio.srcObject=incoming;audio.play().catch(()=>{});
+          item.source?.disconnect();
+          item.source=ctx.createMediaStreamSource(incoming);
+          item.source.connect(filter);
+        };
+        for(const track of stream.getAudioTracks())pc.addTrack(track,stream);
+      }
+      const {pc}=item;
+      if(packet)await pc.setRemoteDescription({type:packet.type,sdp:packet.sdp});
+      if(packet?.type==="answer"||connections.get(id)!==item)return;
+      await pc.setLocalDescription();
+      if(connections.get(id)!==item)return;
+      if(pc.iceGatheringState!=="complete")await new Promise(resolve=>{
+        item.finishICE=()=>{
+          pc.onicegatheringstatechange=null;
+          clearTimeout(time);resolve();
+        };
+        const time=setTimeout(item.finishICE,3200);
+        pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==="complete")item.finishICE();};
+      });
+      if(present()&&connections.get(id)===item)await api("signal",{session,to:id,type:pc.localDescription.type,sdp:pc.localDescription.sdp});
+    }
+    // Local updates do not poll the server. Drop the actual peer connection
+    // on separation, so a rider outside the group cannot hear us either.
+    function place(){
+      const now=performance.now();
+      if(!present()||now-confirmed>6800){lost();return [];}
+      const near=voiceField(position(),live().all(now),peers,now);
+      let count=0;
+      for(const [id,item] of connections){
+        const voice=near.find(v=>v.id===id),state=item.pc.connectionState;
+        if(!voice||state==="failed"||state==="closed"||state!=="connected"&&now-item.born>18000){
+          drop(id);continue;
+        }
+        if(state==="connected"){item.born=now;count++;}
+        item.pan?.pan.setTargetAtTime(voice.pan,ctx.currentTime,.09);
+        item.filter.frequency.setTargetAtTime(voice.cutoff,ctx.currentTime,.12);
+        item.gain.gain.setTargetAtTime(state==="connected"?voice.gain/Math.sqrt(near.length):0,ctx.currentTime,.11);
+      }
+      // A direct connection isn't possible on every network. Don't leave a
+      // live microphone and silently retry offers forever if nobody connects.
+      if(count||!near.length)waiting=null;
+      else if(now-(waiting??=now)>=20000){
+        leave("Cannot reach nearby riders directly · microphone off");
+        return [];
+      }
+      const label=waiting!=null?"Connecting voice · Leave":"Voice on · "+count+" · Leave";
+      if(toggle.textContent!==label)toggle.textContent=label;
+      return near;
+    }
+    async function tick(){
+      try{
+        const result=await api("voice",{session,on:true});
+        if(active!==call)return;
+        if(!present()||performance.now()-confirmed>6800)return lost();
+        confirmed=performance.now();peers=result.peers;
+        for(const {id} of place()){
+          const packet=result.signals.find(s=>s.id===id);
+          if(packet?.type==="offer")drop(id);
+          if(packet||!connections.has(id)&&result.id<id){
+            const request=exchange(id,packet),item=connections.get(id);
+            request.catch(()=>{if(item&&connections.get(id)===item)drop(id);});
+          }
+        }
+        if(active===call)timer=setTimeout(tick,2400);
+      }catch{lost();}
+    }
+    toggle.textContent="Cancel voice";
+    try{
+      const options={signal:events.signal};
+      window.addEventListener("pagehide",lost,options);
+      window.addEventListener("offline",lost,options);
+      document.addEventListener("visibilitychange",()=>{if(document.hidden)lost();},options);
+      try{mono=localStorage.getItem("astra:ride-mono")==="true";}catch{}
+      ctx=new AudioContext();
+      await ctx.resume();
+      if(!present())return lost();
+      const audio=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true},video:false});
+      if(!present()){audio.getTracks().forEach(t=>t.stop());return lost();}
+      stream=audio;
+      for(const track of stream.getAudioTracks())track.addEventListener("ended",lost,options);
+      ctx.addEventListener?.("statechange",()=>{if(ctx.state!=="running")lost();},options);
+      if(!stream.getAudioTracks().some(t=>t.readyState==="live"))return lost();
+      toggle.textContent="Mute & leave";
+      confirmed=performance.now();
+      monitor=setInterval(place,200);
+      tick();
+    }catch{leave("Allow microphone access or check the audio device.");}
+  }
+  return {toggle,close(){closed=true;active?.leave();}};
+}
+
+export const reactions={wave:"Hello!",wait:"Ease up",nice:"Great effort!",regroup:"Regroup",
+  left:"Turn left",right:"Turn right",hazard:"Hazard",slow:"Slowing down"};
+
+// Suspend at the start of network coasting, before the forecast's
+// artificial deceleration can persuade the rider to change lines.
+const wheelStale=(r,now)=>now-r.received>=(Number.isInteger(r.sampleMs)?3500:3000);
+
+// Only live mutual friends on our chosen road can lead. Use the actual gap
+// along the road, including through a shared exit, never screen proximity.
+export function wheelLines(st,riders,now,held){
+  if(st.tt||st.brake||!riders.length)return [];
+  const choices=[],traffic=[];
+  const road=at(st),wind=airflow(st,road,st.conditions),probe={...st};
+  const apparent=st.speed+(st.headwind??wind.head);
+  const drift=(st.crosswind??wind.side)/Math.max(3,apparent);
+  for(const r of riders){
+    if(!r.id||r.ghost||!roads[r.edge]||!Number.isFinite(r.lane)||!Number.isFinite(r.speed))continue;
+    const gap=roadGap(st,r);
+    if(!Number.isFinite(gap))continue;
+    const pace=r.speed-st.speed;
+    traffic.push({gap,lane:r.lane,targetLane:r.targetLane,closing:-pace});
+    // Keep a small margin outside the wake for a rider already selected.
+    // Forecasts are stationary at five seconds and leave the choices.
+    if(gap<2.1||gap>(held===r.id?20:17)||r.speed<1||
+       !Number.isFinite(r.received)||r.received>now||now-r.received>=5000)continue;
+    // Aim at the downwind centre of the wake as we settle onto the
+    // line. A leader slowing into our path is never a safe target.
+    const projected=gap+2*pace;
+    const stale=wheelStale(r,now);
+    probe.lane=clamp(r.lane-drift*clamp(gap+.75*pace,2.1,17),-3.2,3.2);
+    const draft=stale||apparent<=1?0:airflow(probe,road,st.conditions,[r]).draft;
+    // A tailwind or a wake blown completely off the road gives no
+    // shelter. Ease back behind the leader instead of chasing the verge.
+    const lane=clamp(r.lane+(probe.lane-r.lane)*clamp((draft-.003)/.01),-3.2,3.2);
+    const score=projected>17?0:draft/(1+.65*Math.abs(pace)+.32*Math.abs(st.lane-lane));
+    choices.push({id:r.id,label:r.label,gap,pace,projected,stale,score,lane});
+  }
+  for(const q of choices)if(q.stale||q.projected<=2.1||!lineClear(st.lane,q.lane,traffic)){
+    q.lane=null;q.score=0;
+  }
+  return choices.sort((a,b)=>a.gap-b.gap);
+}
+
+// Auto picks once. A stronger wheel appearing later never transfers
+// control to a different rider, even while a connection is recovering.
+function chooseWheel(choices,id){
+  if(id)return choices.find(q=>q.id===id);
+  let best;
+  for(const q of choices)if(q.score>(best?.score??.005))best=q;
+  return best;
+}
+
+// The selection lives only in this mounted ride. The existing physics
+// integrator rate-limits the steering and handles grip, power and drafting.
+export function wheelControl(st,getRiders,notice,metric){
+  let held="",roster="",lastSample,command,warning=false,suspended="",auto=false;
+  const lines=(riders,now)=>wheelLines(st,riders,now,held).filter(q=>!q.stale);
+  const select=h("select",{"aria-label":"Friend ahead",onchange:()=>refresh()});
+  const hint=h("small");
+  const toggle=button("Hold a wheel",()=>{
+    if(held){
+      release();notice("Wheel released");
+    }else{
+      const now=performance.now(),riders=getRiders(now);
+      const q=chooseWheel(lines(riders,now),select.value);
+      if(q){
+        held=q.id;auto=!select.value;
+        command=st.targetLane;
+        notice("Following "+q.label+" · Steer or brake to release");
+      }else notice("Wheel out of reach");
+    }
+    refresh();
+  });
+  const el=h("div.aw-wheel",{hidden:true},select,toggle,hint);
+  function steer(lane){
+    command=lane;
+    if(lane==null)delete st.targetLane;
+    else st.targetLane=lane;
+  }
+  function release(){
+    if(!held)return;
+    held=suspended="";warning=false;lastSample=undefined;
+    if(st.targetLane===command)steer();
+    if(auto)select.value="";
+  }
+  function aim(now,r,q){
+    // The live roster is the authority. A missing rider may have
+    // revoked access. Never retain a name or ID for a future rejoin.
+    if(st.tt||st.brake||st.targetLane!==command)return release();
+    if(!r||r.ghost||r.dir!==st.dir||!Number.isFinite(r.received)||r.received>now||
+       now-r.received>=9000||lastSample!=null&&now-lastSample>=9000){
+      release();notice("Wheel out of reach");
+      return;
+    }
+    if(wheelStale(r,now)){
+      suspended="link";warning=false;steer();
+      return;
+    }
+    if(!q){
+      release();notice("Wheel out of reach");
+      return;
+    }
+    lastSample=r.received;
+    suspended=q.lane==null?"line":"";
+    steer(q.lane??undefined);
+    // Hysteresis prevents repeated vibration near the warning threshold.
+    const opening=!suspended&&q.pace>(warning?.1:.3)&&q.projected>=(warning?9.5:12);
+    if(opening&&!warning)notice("Gap opening");
+    warning=opening;
+  }
+  function refresh(now=performance.now()){
+    const riders=getRiders(now),choices=lines(riders,now);
+    if(held)aim(now,riders.find(r=>r.id===held),choices.find(q=>q.id===held));
+    // Retain the chosen rider and avoid replacing options as gaps fluctuate.
+    const waiting=suspended==="link";
+    const key=waiting?"paused":"live:"+choices.map(q=>q.id).sort().join(",");
+    if(roster!==key){
+      roster=key;
+      const id=held||select.value;
+      if(waiting)select.replaceChildren(h("option",{value:""},"Wheel paused"));
+      else select.replaceChildren(h("option",{value:""},"Auto · Best draft"),
+        ...choices.map(q=>h("option",{value:q.id},q.label)));
+      select.value=!waiting&&choices.some(q=>q.id===id)?id:"";
+    }
+    el.hidden=!held&&!choices.length;
+    select.disabled=!!held;
+    toggle.textContent=held?"Release wheel":"Hold a wheel";
+    toggle.setAttribute("aria-pressed",String(!!held));
+    if(held&&!waiting)select.value=held;
+    const q=chooseWheel(choices,select.value);
+    toggle.disabled=!held&&!q;
+    hint.className=warning?"aw-warning":"";
+    if(waiting){hint.textContent="Reconnecting · Steering paused";return;}
+    if(!q){hint.textContent="No clear draft · Choose a rider to wait";return;}
+    const gap=metric?round(q.gap)+" m":Math.round(q.gap/.3048)+" ft";
+    const who=select.value?"":q.label+" · ";
+    hint.textContent=who+gap+" ahead · "+(warning?"Gap opening":q.lane==null?"Waiting for a clear line":
+      held?"Steer or brake to release":"Your power sets the pace");
+  }
+  return {el,refresh,release,get active(){return !!held;},
+    get warning(){return warning;},get suspended(){return !!suspended;},
+    step(now){if(held)refresh(now);}};
+}
+
+// A pin is a public road number, negative for a café and positive for
+// a summit. Resolve it locally along the chosen exits, never by proximity
+// to an adjacent road. Do not wrap back to a missed rendezvous next lap.
+export function nextRegroup(st,point){
+  if(st.tt)return;
+  const q={edge:st.edge,name:st.name,pick:st.pick,dir:st.dir,s:st.s};
+  let distance=0;
+  for(let i=0;i<8;i++){
+    const r=roads[q.edge];
+    if(!r)return;
+    if(q.edge===IMPORTED){
+      const summit=summits.find(s=>s.key===r.source?.key&&s.code===r.source.code);
+      if(summit&&q.dir===1&&left(q)>0&&(point==null||point===IMPORTED))
+        return {point:IMPORTED,name:summit.name,distance:left(q)};
+      return;
+    }
+    const cafe=cafes.find(c=>c.edge===q.edge);
+    let next;
+    function consider(id,s,name){
+      const ahead=(s-q.s)*q.dir;
+      if(ahead>0&&(point==null||point===id)&&(!next||distance+ahead<next.distance))
+        next={point:id,name,distance:distance+ahead};
+    }
+    if(cafe)consider(-q.edge,cafe.s,cafe.name);
+    if(r.gain>60)consider(q.edge,r.climb,r.name+" summit");
+    if(next)return next;
+    const step=left(q)+.01;
+    distance+=step;
+    travel(q,step);
+  }
+}
+
+// Parallel legs of one district end at the same junction. Only call it
+// a rejoin if both riders are heading onto the same road from there.
+// Compare the remaining metres on each leg, never the distance through
+// the valley. Friend presence supplies speed, not power or body data.
+export function forkRejoin(st,riders,now){
+  if(st.tt||st.edge===IMPORTED||!riders.length)return;
+  const distance=left(st),next=fork(st);
+  let best,score=Infinity;
+  for(const r of riders){
+    if(!r.id||r.ghost||r.ambient||r.dir!==st.dir||r.edge===st.edge||r.edge===IMPORTED||
+       !roads[r.edge]||r.edge%8!==st.edge%8||!Number.isFinite(r.s)||r.s<0||r.s>roads[r.edge].length||
+       !Number.isFinite(r.speed)||r.speed<0||r.speed>35||
+       !Number.isFinite(r.received)||r.received>now||wheelStale(r,now)||fork(r).choice!==next.choice)continue;
+    const remaining=left(r);
+    // A speed on a descent says little about a distant climb. Show
+    // distances until both riders are within ten minutes at this pace.
+    const timed=st.speed>=1&&r.speed>=1&&distance/st.speed<=600&&remaining/r.speed<=600;
+    const gap=timed?remaining/r.speed-distance/st.speed:null;
+    const rank=timed?Math.abs(gap):600+Math.abs(remaining-distance);
+    if(rank<score||rank===score&&r.id<best.friend.id){
+      score=rank;
+      best={road:next.options[next.choice].name,distance,remaining,gap,friend:r};
+    }
+  }
+  return best;
+}
+
+// Prefer a stop beyond the merge over a summit on only one branch.
+// Check both itineraries from the current position to exclude a missed
+// pin on the next lap. The actual invitation still needs a button press.
+function sharedStop(st,merge){
+  const {edge,s,dir,name,pick}=st;
+  const after=travel({edge,s,dir,name,pick},merge.distance+.01);
+  const stop=nextRegroup(after);
+  if(stop&&nextRegroup(merge.friend,stop.point))return nextRegroup(st,stop.point);
+}
+
+// Opting in keeps a private reminder even if the rider ahead has already
+// crested. Never relay a friend's invitation to our other contacts.
+export function rollingRegroup(st,getRiders,notice,metric){
+  let chosen,offered,lastOffer,joined=false,near=false,direction,rejoin="";
+  const distance=m=>metric?m>=1000?round(m/1000)+" km":Math.round(m)+" m":
+    m>=1609?round(m/1609)+" mi":Math.round(m/.3048)+" ft";
+  const status=h("small");
+  const toggle=button("Set regroup",()=>{
+    if(chosen){
+      chosen=null;
+      notice(joined?"Left regroup":"Regroup cancelled");
+    }else if(offered){
+      chosen=offered;joined=!!chosen.from;near=false;direction=st.dir;
+      notice((joined?"Joined":"Invited friends")+" · "+chosen.name);
+    }
+    refresh();
+  });
+  const arrival=h("small.aw-rejoin",{hidden:true});
+  const el=h("div.aw-meet",{hidden:true},status,toggle,arrival);
+  function refresh(){
+    const now=performance.now(),riders=getRiders(now);
+    const merge=forkRejoin(st,riders,now);
+    let hint="";
+    rejoin="";
+    if(merge){
+      const {road,friend,gap,remaining}=merge;
+      const who=friend.label||"Friend",delta=Math.abs(gap);
+      const wait=delta<90?Math.round(delta/5)*5+" s":Math.round(delta/60)+" min";
+      const when=gap==null?who+" has "+distance(remaining)+" to go":
+        delta<5?"Together at this pace":who+" arrives about "+wait+(gap>0?" later":" earlier")+" at this pace";
+      hint="Rejoin on "+road+" in "+distance(merge.distance)+" · "+when;
+      if(gap!=null&&delta<=120&&merge.distance<=2000)rejoin="Rejoin · "+distance(merge.distance);
+    }
+    arrival.hidden=!hint;
+    if(arrival.textContent!==hint)arrival.textContent=hint;
+    if(chosen){
+      const next=direction===st.dir&&nextRegroup(st,chosen.point);
+      if(!next)notice(chosen.distance<50?"Regroup here · Roll easy together":"Regroup off route");
+      else if(!near&&next.distance<=150){
+        near=true;
+        notice("Regroup ahead · "+next.name+" · "+distance(next.distance));
+      }
+      chosen=next;
+    }
+    if(!chosen){
+      let invite;
+      for(const r of riders){
+        if(r.meet==null||r.dir!==st.dir||now-r.received>=5000)continue;
+        const next=nextRegroup(st,r.meet);
+        if(next&&(!invite||next.distance<invite.distance))invite={...next,from:r.label||"Friend"};
+      }
+      if(invite&&lastOffer!==invite.point)notice(invite.from+" · Regroup at "+invite.name+" · Join in Race controls");
+      lastOffer=invite?.point;
+      offered=invite||(merge&&sharedStop(st,merge))||nextRegroup(st);
+    }
+    const target=chosen||offered;
+    el.hidden=!target&&!merge;
+    status.hidden=toggle.hidden=!target;
+    if(!target){status.textContent="";return;}
+    status.textContent=(target.from?target.from+" · ":"")+target.name+" · "+distance(target.distance);
+    toggle.textContent=chosen?(joined?"Leave regroup":"Cancel regroup"):target.from?"Join regroup":"Set regroup";
+  }
+  return {el,refresh,get point(){return joined||direction!==st.dir?undefined:chosen?.point;},
+    get label(){return chosen?"Regroup · "+distance(chosen.distance):rejoin;}};
+}
+
+// Bay arenas are inside the lake loop. The other passes are beyond the hills.
+export function turnOrder(i,dir,paths=4,volcano=true){
+  const order=i===0?[3,2,0,1]:i===5?[2,0,1,3]:[1,4,7].includes(i)?[3,0,1,2]:[0,1,2,3];
+  if(paths===3||i===0&&!volcano)order.splice(order.indexOf(3),1);
+  return dir>0?order:order.reverse();
+}
+const round=n=>Math.round(n*10)/10;
+// Keep the phone's group panel independent of identity, even for a race.
+// Gaps measure a shared road, never proximity across two different bends.
+export function packScreen(st,mode,others=[],eventKind){
+  const type=eventKind?(eventKind==="race"?"event":eventKind):st.tt?"tt":mode;
+  if(!["friends","race","event","team","relay","pace","partner","twin","group","tt","crit","track","hill","qualifier","endurance"].includes(type))return;
+  const riders=others.filter(q=>!q.ghost&&!q.ambient);
+  const wheels=[];
+  for(const r of riders){
+    const gap=roadGap(st,r);
+    if(gap==null||!Number.isFinite(gap)||Math.abs(gap)>5000)continue;
+    const entry={gap:Math.round(gap),speed:round(clamp(r.speed||0,0,50))};
+    if(Object.hasOwn(reactions,r.gesture)||eventKind&&Object.hasOwn(raceCalls,r.gesture))entry.signal=r.gesture;
+    wheels.push(entry);
+  }
+  wheels.sort((a,b)=>Math.abs(a.gap)-Math.abs(b.gap));
+  const pack={mode:type,count:riders.length,wheels:wheels.slice(0,4)};
+  // Live events do not share official placings. Never convert nearby riders
+  // into a race rank. Only the complete, locally simulated field can do so.
+  if(type==="race"&&riders.length)pack.place=1+riders.filter(q=>q.metres>st.metres).length;
+  const venue=venueOf(type);
+  const goal=eventKind&&st.raceGoal||((st.attempt?.valid||type==="relay"||venue)&&eventLength(eventKind,st.attempt?.length||0));
+  if(goal>0){
+    pack.left=Math.max(0,Math.ceil(goal-st.metres));
+    const gate=st.attempt?.gates?.find(g=>g.to>st.metres&&/^(?:KOM|Sprint)(?: \d+)?$/.test(g.name));
+    if(gate&&type!=="relay"&&!venue){
+      const active=st.metres>=gate.from;
+      pack.gate={kind:gate.name.split(" ")[0],active,metres:Math.ceil((active?gate.to:gate.from)-st.metres)};
+    }
+  }
+  return pack;
+}
+// One public marker per virtual group. Names and jerseys come from the
+// phone's own catalogue. Private courses keep their relative trace only.
+function clubFrame(st,leaders){
+  if(st.edge===IMPORTED||st.tt||st.closedRoad||st.stage!=null||!leaders?.length)return;
+  const rows=[];
+  for(const r of leaders){
+    if(!r.ambient||!r.captain||r.edge===IMPORTED||!roadClubs[r.clubIndex])continue;
+    rows.push([r.clubIndex,r.wave,r.edge,Math.round(r.s),r.dir,fork(r).choice,round(r.speed),Math.ceil(r.eta),r.joined?1:0]);
+  }
+  if(rows.length)return rows;
+}
+export function clubMarkers(frame){
+  const markers=[];
+  for(const [clubIndex,wave,edge,s,dir,pick,speed,eta,joined] of frame.clubs||[]){
+    const club=roadClubs[clubIndex];
+    if(!club||!roads[edge]||edge===IMPORTED)continue;
+    const r={clubIndex,wave,edge,s:Math.min(s,roads[edge].length),dir,pick,speed,eta,name:"free",
+      ambient:true,captain:true,joined:!!joined,club:clubIndex+"-"+wave,clubName:club.name,clubSize:club.size,kit:club.kit};
+    r.exit=fork(r).options[pick].name;
+    markers.push(r);
+  }
+  return markers;
+}
+
+export function rideScreen(st,values,{turns,social,sim,watts,cue,mode,others,eventKind,climbInfo,wheelGap,clubs,shifting,alert}){
+  const p=at(st),ahead=[],probe={...st};
+  for(let i=0;i<=40;i++){
+    const q=i?at(travel(probe,25)):p,dx=q.x-p.x,dz=q.z-p.z;
+    // Relative geometry only, even on a personal route.
+    ahead.push([round(-dx*p.fz+dz*p.fx),round(dx*p.fx+dz*p.fz),round(q.y-p.y)]);
+  }
+  const pack=packScreen(st,mode,others,eventKind);
+  const markers=!eventKind&&["solo","friends"].includes(mode)&&clubFrame(st,clubs);
+  // Only this instant's comparison reaches the phone, never the personal ghost.
+  let pacing;
+  if(climbInfo){
+    const {gap,remaining,ramp}=climbInfo;
+    pacing={remaining:Math.ceil(remaining)};
+    if(Number.isFinite(gap))pacing.gap=Math.sign(gap)*Math.round(Math.abs(gap));
+    if(ramp?.grade>0)pacing.ramp={grade:Math.round(ramp.grade*1000)/1000,distance:Math.max(0,Math.round(ramp.distance))};
+  }
+  const j=!eventKind&&st.stage==null&&earthJunction(st);
+  const earth=j&&{id:j.id,pick:j.pick,distance:Math.ceil(j.distance),angles:j.angles,options:j.options.map(o=>({
+    length:Math.round(o.length),gain:Math.round(o.gain),grade:round(o.grade*100)}))};
+  // Public fork only. The phone knows the roads' names and elevation,
+  // so no route plan, measurements or target power need to leave this screen.
+  const guide=turns&&!eventKind&&st.stage==null&&st.edge!==IMPORTED&&!st.tt&&st.homeGuide;
+  return {paths:4,volcano:true,edge:st.edge,...(st.edge!==IMPORTED?{s:st.s}:{}),dir:st.dir,pick:fork(st).choice,turns,social,sim,
+    ...(guide?{homeGuide:{minutes:guide.minutes,budget:guide.budget,
+      options:guide.options.map(({pick,minutes})=>({pick,minutes}))}}:{}),
+    // A fixed circuit crosses the line in the same direction. Only share
+    // this distinction, never the course or a rider's position on it.
+    ...(st.edge===IMPORTED&&roads[IMPORTED].source.loop&&!j?{circuit:true}:{}),
+    ...(pack?{pack}:{}),...(markers?{clubs:markers}:{}),...(earth?{earth}:{}),...(pacing?{pacing}:{}),
+    ...(Number.isFinite(st.conditions?.temp)?{temperature:Math.round(clamp(st.conditions.temp,-80,70)),
+      grip:st.conditions.ice>.1?"Ice":st.conditions.snow?"Snow":st.conditions.damp>.24?"Wet":"Dry"}:{}),
+    ...(Number.isFinite(st.headwind)?{headwind:round(clamp(st.headwind,-70,70))}:{}),
+    ...(Number.isInteger(st.virtualGear)&&st.virtualGear>=1&&st.virtualGear<=12?{gear:st.virtualGear}:{}),
+    ...(shifting&&!cue&&st.virtualGear?{shifting:true}:{}),
+    ...(st.edge===IMPORTED&&st.expedition?.stage?{expedition:{
+      stage:st.expedition.stage,skyline:st.expedition.id==="skyline",
+      left:Math.ceil(Math.max(0,roads[IMPORTED].length-st.expedition.progress))}}:{}),
+    ...(cue?{cue}:{}),pwr:sim?watts:values.pwr,hr:values.hr,cad:values.cad,speed:round(st.speed),
+    ...(st.draftWatts>0&&st.draftWatts<=32767?{draftWatts:st.draftWatts}:{}),
+    ...(social&&wheelGap?{wheelGap:true}:{}),
+    grade:round(p.grade*100),seconds:Math.floor(st.seconds),metres:Math.round(st.metres),
+    climb:Math.round(st.ascent),remaining:Math.round(left(st)),ahead,
+    // (a lock-screen alert for the rider's own phone: its words, nothing more)
+    ...(alert?{alert:{id:String(alert.id),kind:alert.kind,title:String(alert.title),body:String(alert.body||"")}}:{})};
+}
+
+// The ride and Companion show the same estimate without announcing every tick.
+export function draftReadout(){
+  const label="Estimated power saved by drafting at this speed";
+  const value=h("strong");
+  const el=h("div.ac-draft",{hidden:true,role:"group","aria-label":label,title:label},
+    svg(`<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 8h9a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M5 16h9a3 3 0 1 1-3 3"/></svg>`),
+    "Draft",value,h("span",{},"saved"));
+  return {el,update(watts){
+    el.hidden=!(watts>0);
+    value.textContent=el.hidden?"":"≈"+watts+" W";
+  }};
+}
+
+const elapsed=s=>[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(v=>String(v).padStart(2,"0")).join(":");
+const key=(title,fn)=>h("button",{type:"button",onclick:fn},title);
+
+const phaseNames={work:"Work",rest:"Recovery",warmup:"Warm up",cooldown:"Cool down",steady:"Steady",free:"Free ride"};
+const timeLeft=seconds=>seconds<3600?elapsed(seconds).slice(3):elapsed(seconds);
+const effort=(part,unit)=>part.kind==="free"?"Free ride":part.target+(part.end!=null?" → "+part.end:"")+(unit==="W"?" W":"% FTP");
+
+// The dashboard uses the same numbers as the HUD. Keep using the 6.1
+// display bridge so this also works as a ride-only update on an existing Mac.
+export function workoutLine(cue){
+  return [timeLeft(cue.left),effort(cue,cue.unit),cue.next?"Next "+effort(cue.next,cue.unit):"Last interval"].join(" · ");
+}
+
+export function intervalPanel(){
+  const count=h("span"),title=h("b"),power=h("strong"),clock=h("time"),upcoming=h("span"),detail=h("span");
+  const progress=h("progress",{max:1,value:0,"aria-label":"Interval progress"});
+  const el=h("div.ac-step",{hidden:true,role:"group","aria-label":"Workout interval"},
+    h("div.ac-now",{},count,title,power,clock),progress,h("div.ac-next",{},upcoming,detail));
+  function tick(cue,age){
+    // Count down between samples, but wait for the recorder to confirm a
+    // new step before changing the target or showing it as complete.
+    const left=Math.max(0,cue.left-Math.floor(Math.max(0,age)/1000));
+    const value=timeLeft(left);
+    if(clock.textContent!==value)clock.textContent=value;
+    progress.value=(cue.secs-left)/cue.secs;
+    el.classList.toggle("ac-change",left<=5);
+  }
+  function update(cue,name,age=0){
+    el.hidden=!cue;
+    if(!cue)return;
+    el.dataset.phase=cue.kind;
+    count.textContent=cue.step+"/"+cue.total;
+    title.textContent=String(name||"").replace(/ · \d+\/\d+$/,"")||phaseNames[cue.kind];
+    power.textContent=effort(cue,cue.unit);
+    const after=cue.next;
+    upcoming.textContent=after?"Next · "+(after.kind==="free"?"":phaseNames[after.kind]+" ")+effort(after,cue.unit)+" · "+timeLeft(after.secs):"Last interval";
+    detail.textContent=[cue.cad&&cue.cad.join("–")+" rpm",cue.scale!==100&&cue.scale+"%"].filter(Boolean).join(" · ");
+    tick(cue,age);
+  }
+  return {el,tick,update};
+}
+
+const arrow=angle=>svg(`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12 21V12"/><path transform="rotate(${Math.round(angle*180/Math.PI)} 12 12)" d="M12 12V2m-5 5 5-5 5 5"/></svg>`);
+function turnGuides(st,i){
+  const order=turnOrder(i,st.dir,st.paths,st.volcano);
+  const bearings=order.map(pick=>turnBearing(st,pick)),angles=turnAngles(bearings);
+  return order.map((pick,k)=>({pick,bearing:bearings[k],angle:angles[k],hint:turnHint(angles[k])}));
+}
+
+// Each strip spans one road. All exits share a vertical scale so a gentle
+// approach doesn't look like the high pass. Only use public world geometry.
+export function junctionChoices(st,metric=true){
+  if(st.edge===IMPORTED)return [];
+  const {i,options}=fork(st),dir=st.dir;
+  const guides=turnGuides(st,i);
+  const height=Math.max(1,...guides.map(({pick})=>options[pick].peak-options[pick].points[0].y));
+  return guides.map(guide=>{
+    const r=options[guide.pick],base=r.points[0].y;
+    const profile=Array.from({length:49},(_,k)=>{
+      const s=r.length*((dir>0?k:48-k)/48);
+      return clamp((at({edge:r.id,s,dir}).y-base)/height);
+    });
+    return {...guide,name:r.name,profile,grade:dir>0?r.up:r.down,metres:r.length,climb:r.gain,
+      distance:(r.length/(metric?1000:1609.344)).toFixed(1)+(metric?" km":" mi"),
+      gain:Math.round(r.gain*(metric?1:3.28084))+(metric?" m":" ft")};
+  });
+}
+
+// A controller's left or right at a junction: the next road that way from
+// the one chosen now, in the order the buttons are drawn (left to right).
+export function stepChoice(choices,pick,dir){
+  if(!choices?.length)return null;
+  const at=choices.findIndex(c=>c.pick===pick);
+  const from=at<0?(dir<0?choices.length:-1):at;
+  return choices[Math.min(choices.length-1,Math.max(0,from+(dir<0?-1:1)))].pick;
+}
+
+// Build once on approach. Keep the same focus targets as positions arrive.
+export function turnButtons(st,metric,choose,shortcuts=false){
+  const choices=junctionChoices(st,metric);
+  const forward=Math.min(...choices.map(c=>Math.abs(c.bearing)));
+  const straight=choices.findIndex(c=>Math.abs(c.bearing)===forward);
+  const readings=[];
+  const buttons=choices.map(({pick,name,profile,grade,distance,gain,angle,hint},i)=>{
+    const path="M"+profile.map((y,x)=>2*x+" "+(20-18*y).toFixed(1)).join("L");
+    const strip=svg(`<svg class="ac-ridge" viewBox="0 0 96 24" preserveAspectRatio="none" aria-hidden="true">
+      <path d="${path}V24H0Z" fill="currentColor" opacity=".22"/>
+      <path d="${path}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`);
+    const max=grade?(100*grade).toFixed(1)+"% max":"Flat";
+    const reading=h("span",{},max);
+    const btn=key([h("span.ac-slope",{},arrow(angle),reading),h("strong",{},name),strip,
+      h("span.ac-length",{},distance,grade>0&&h("span",{},"↑"+gain))],()=>choose(pick));
+    btn.className="ac-road";
+    btn.dataset.slope=grade>=.08?"steep":grade>=.03?"hill":"easy";
+    const label=[hint,name,distance,grade?gain+" ascent":null,max].filter(Boolean).join(", ");
+    btn.setAttribute("aria-label",label);
+    readings.push({pick,reading,btn,max,label});
+    if(shortcuts){
+      const keys=[String(i+1)];
+      if(i===0)keys.push("ArrowLeft");
+      if(i===choices.length-1)keys.push("ArrowRight");
+      if(i===straight)keys.push("ArrowUp");
+      btn.setAttribute("aria-keyshortcuts",keys.join(" "));
+      btn.title="Press "+(i+1);
+    }
+    return btn;
+  });
+  let selected;
+  function select(pick){
+    if(selected===pick)return;
+    selected=pick;
+    let label;
+    buttons.forEach((b,i)=>{
+      const pressed=String(choices[i].pick===pick);
+      if(b.getAttribute("aria-pressed")!==pressed)b.setAttribute("aria-pressed",pressed);
+      if(choices[i].pick===pick)label=b.getAttribute("aria-label");
+    });
+    return label;
+  }
+  // Picks are stable across travel directions, visual indices are not.
+  function returnTimes(guide){
+    for(const row of readings){
+      const minutes=guide?.options.find(o=>o.pick===row.pick)?.minutes;
+      const spare=guide?.budget-minutes;
+      const status=minutes?(spare<0?"over":spare<5?"tight":"fit"):undefined;
+      if(row.minutes===minutes&&row.status===status)continue;
+      row.minutes=minutes;row.status=status;
+      row.reading.textContent=minutes?minutes+" min":row.max;
+      if(status)row.btn.dataset.return=status;else delete row.btn.dataset.return;
+      row.btn.setAttribute("aria-label",row.label+(minutes?", "+minutes+" min to return"+
+        (status==="over"?", over time":status==="tight"?", tight for time":""):""));
+    }
+  }
+  // The road that fits today's plan: a badge on it and the reason, said.
+  let fitted;
+  function planFit(fit){
+    const pick=fit?.pick,reason=fit?.reason||"";
+    if(fitted&&fitted.pick===pick&&fitted.reason===reason)return;
+    fitted=fit?{pick,reason}:null;
+    readings.forEach((row,i)=>{
+      row.btn.querySelector(".ac-plan-fit")?.remove();
+      const mine=choices[i].pick===pick;
+      if(mine){row.btn.dataset.plan="fit";row.btn.append(h("span.ac-plan-fit",{title:reason},icon("today",13),"Plan"));}
+      else delete row.btn.dataset.plan;
+      const rest=(row.btn.getAttribute("aria-description")||"").split(". ").filter(t=>t&&!t.startsWith("Plan: ")).join(". ");
+      const said=[rest,mine&&"Plan: "+reason].filter(Boolean).join(". ");
+      if(said)row.btn.setAttribute("aria-description",said);else row.btn.removeAttribute("aria-description");
+    });
+  }
+  // A controller's pick: that road lights up for a moment as it's taken.
+  function flash(pick){
+    const i=choices.findIndex(c=>c.pick===pick);
+    if(i<0)return;
+    for(const b of buttons)delete b.dataset.button;
+    const b=buttons[i];
+    b.dataset.button="picked";
+    clearTimeout(b._flash);
+    b._flash=setTimeout(()=>{delete b.dataset.button;},1600);
+  }
+  return {buttons,select,choices,returnTimes,planFit,flash,get fit(){return fitted;}};
+}
+
+function profile(canvas,points){
+  const ctx=canvas.getContext("2d"),w=canvas.width,H=canvas.height;
+  ctx.clearRect(0,0,w,H);
+  const values=points.map(q=>q[2]);
+  const min=Math.min(...values),max=Math.max(...values);
+  const scale=(H-26)/Math.max(15,max-min);
+  const x=i=>w*i/(points.length-1);
+  const y=v=>H*.5-1-(v-(max+min)*.5)*scale;
+  // Mark each 250 m boundary to match the gradient blocks on Climb.
+  ctx.fillStyle="#bddae637";
+  for(let k=1;k<4;k++)ctx.fillRect(w*k/4-1,6,2,H-6);
+  ctx.beginPath();
+  values.forEach((v,i)=>ctx.lineTo(x(i),y(v)));
+  ctx.lineJoin="round";ctx.lineWidth=4;ctx.strokeStyle="#86ffda";ctx.stroke();
+  ctx.lineTo(w,H);ctx.lineTo(0,H);ctx.closePath();
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#66f2ccaf");g.addColorStop(1,"#2e897322");
+  ctx.fillStyle=g;ctx.fill();
+  ctx.fillStyle="#caffee";
+  for(let i=10;i<40;i+=10){
+    ctx.beginPath();ctx.arc(x(i),y(values[i]),5,0,Math.PI*2);ctx.fill();
+  }
+}
+
+// Personal routes are relative to the rider. Fit the whole preview even
+// on tall screens and closed circuits that fall on one side of the bike.
+function tracePreview(canvas,points){
+  const ctx=canvas.getContext("2d"),w=canvas.width,H=canvas.height;
+  const east=points.map(p=>p[0]),north=points.map(p=>p[1]);
+  const l=Math.min(...east),r=Math.max(...east),b=Math.min(...north),t=Math.max(...north);
+  const scale=Math.min((w-88)/Math.max(1,r-l),(H-84)/Math.max(1,t-b));
+  const x=v=>w/2+(v-(l+r)/2)*scale,y=v=>H/2-(v-(b+t)/2)*scale;
+  ctx.clearRect(0,0,w,H);
+  ctx.beginPath();points.forEach(([a,b])=>ctx.lineTo(x(a),y(b)));
+  ctx.lineCap=ctx.lineJoin="round";
+  for(const [width,color] of [[26,"#041e36bd"],[16,"#1d867f"],[9,"#adffeb"]]){
+    ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke();
+  }
+  ctx.beginPath();ctx.arc(x(0),y(0),18,0,Math.PI*2);
+  ctx.fillStyle="#ff8052";ctx.fill();ctx.lineWidth=5;ctx.strokeStyle="#ffffff";ctx.stroke();
+}
+
+// An older client may acknowledge a message after passing its junction.
+// Confirm the manoeuvre against the route the rider is actually following.
+export function turnFeedback(turn,ride){
+  if(turn.kind==="earth"){
+    if(ride.dir!==turn.dir)return "Direction changed.";
+    if(ride.earth?.id!==turn.junction||ride.earth.distance>250)return "Junction passed.";
+    return ride.earth.pick===turn.pick?"Turn set · "+exitName(ride.earth,turn.pick):"Turn changed.";
+  }
+  const road=fork(turn).options[turn.pick];
+  if(ride.dir!==turn.dir)return "Direction changed.";
+  if(ride.edge===road.id)return "On "+road.name;
+  if(ride.edge!==turn.edge)return "Junction passed.";
+  return ride.turns&&ride.pick===turn.pick?"Turn set · "+road.name:"Turn changed.";
+}
+
+const exitName=(earth,i)=>earthLabels(earth.id)?.[i]||"Loop "+(i+1);
+function earthButtons(earth,distance,gain,choose){
+  // Older displays only sent two named exits. Keep their original
+  // choice numbers and avoid guessing which branch is physically left.
+  const angles=earth.angles&&turnAngles(earth.angles);
+  const order=angles&&earth.angles[0]>earth.angles[1]?[1,0]:[0,1];
+  const buttons=order.map(i=>{
+    const opt=earth.options[i],name=exitName(earth,i),max=opt.grade?opt.grade.toFixed(1)+"% max":"Flat";
+    const b=key([h("span.ac-slope",{},angles&&arrow(angles[i]),max),h("strong",{},name),
+      h("span.ac-length",{},distance(opt.length),h("span",{},"↑"+gain(opt.gain)))],()=>choose(i));
+    b.className="ac-road";
+    b.dataset.slope=opt.grade>=8?"steep":opt.grade>=3?"hill":"easy";
+    b.setAttribute("aria-label",[angles&&turnHint(angles[i]),name,distance(opt.length),gain(opt.gain)+" ascent",max].filter(Boolean).join(", "));
+    return b;
+  });
+  return {buttons,select(pick){buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(order[i]===pick)));}};
+}
+
+// Sampled every 25 metres. Average over 100 m to keep single-sample noise
+// or a bridge joint from announcing a steep ramp.
+export function roadPreview(points){
+  let rise=0,loss=0,steepest=-Infinity,start=0;
+  const sections=[];
+  for(let i=1;i<points.length;i++){
+    const d=points[i][2]-points[i-1][2];
+    if(d>0)rise+=d;else loss-=d;
+    if(i>=4){
+      const grade=round(points[i][2]-points[i-4][2]);
+      if(grade>steepest){steepest=grade;start=(i-4)*25;}
+    }
+    if(i%10===0)sections.push(round((points[i][2]-points[i-10][2])*.4));
+  }
+  return {rise,loss,steepest,start,sections};
+}
+
+// A reading can still be useful on screen after it is too late to buzz.
+// Ignore delayed frames before changing any of the alert state.
+const freshAlert=age=>Number.isFinite(age)&&age>=0&&age<2500;
+
+// Keep haptics opt-in and bound to a particular approach. A repaint, new
+// sample or updated choice at the same junction must not buzz again.
+export function turnAlerts(){
+  let junction,phase=0;
+  return (session,st,age=0)=>{
+    if(!freshAlert(age)||(!st.earth&&st.edge===IMPORTED))return;
+    const key=[session,st.edge,st.dir,st.earth?.id].join("-");
+    const d=st.earth?.distance??st.remaining;
+    if(key!==junction||d>200){junction=key;phase=0;}
+    const next=d<=40?2:d<=150?1:0;
+    if(next<=phase)return;
+    phase=next;
+    return phase===1?70:[60,70,90];
+  };
+}
+
+// Ignore delayed packets. A continuous warning only buzzes once, even if
+// the display reconnects, and small oscillations cannot keep buzzing.
+export function wheelAlerts(){
+  let session,open=false,next=0;
+  return (id,st,age,now)=>{
+    if(!freshAlert(age))return;
+    if(session!==id){session=id;open=false;next=0;}
+    const gap=st.social===true&&st.wheelGap===true;
+    if(open===gap)return;
+    open=gap;
+    if(!gap||now<next)return;
+    next=now+15000;
+    return [140,80,140];
+  };
+}
+
+const asGrade=n=>(n>0?"+":"")+n.toFixed(1)+"%";
+function climbScreen(distance,gain,metric){
+  const summary=h("b"),ramp=h("span"),summit=h("small"),pace=h("b");
+  const comparison=h("div.ac-score.ac-pacing",{hidden:true},summit,pace);
+  const grades=Array.from({length:4},(_,i)=>h("b"));
+  const line=h("canvas",{width:680,height:156,"aria-label":"Elevation over the next kilometre"});
+  const el=h("div.ac-climb",{},comparison,h("div.ac-score",{},h("small",{},icon("mountain",18),"Next "+distance(1000)),summary),line,
+    h("div.ac-splits",{},grades.map((g,i)=>h("div",{},g,h("small",{},metric?
+      (i+1)*250+" m":((i+1)*250/1609.344).toFixed(2)+" mi")))),ramp);
+  function update(points,pacing){
+    comparison.hidden=!pacing;
+    if(pacing){
+      summit.textContent=distance(pacing.remaining)+" to summit"+
+        (pacing.ramp?" · Steepest "+distance(Math.min(pacing.remaining,250)):"");
+      pace.textContent=climbLabel(pacing,distance,distance);
+    }
+    const info=roadPreview(points);
+    summary.textContent="↑ "+gain(info.rise)+"   ↓ "+gain(info.loss);
+    info.sections.forEach((s,i)=>{
+      grades[i].textContent=asGrade(s);
+      grades[i].dataset.grade=s>=7?"steep":s>=3?"rise":s<=-1?"down":"flat";
+    });
+    const where=info.start?"in "+distance(info.start):"now";
+    ramp.textContent=info.steepest>=2?"Steepest "+distance(100)+" · "+asGrade(info.steepest)+" "+where:"No steep ramps in the next "+distance(1000);
+    profile(line,points);
+  }
+  return {el,update};
+}
+function groupScreen(distance,unit,metre){
+  const label=h("small"),total=h("b"),sector=h("div.ac-gate"),rows=h("div.ac-wheels");
+  const el=h("div.ac-group",{},h("div.ac-score",{},h("div",{},icon("team",18),label),total),sector,rows);
+  const modes={friends:"Friends",race:"Race",event:"Live race",relay:"Relay",team:"Team time trial",pace:"Pace group",
+    partner:"Training partner",twin:"Digital twin",group:"Group ride",tt:"Time trial"};
+  function update(pack){
+    label.textContent=pack?(modes[pack.mode]||formatName(pack.mode)):"Solo ride";
+    total.textContent=pack?.place?"P"+pack.place+" / "+(pack.count+1):pack?.count?pack.count+(pack.count===1?" other":" others"):"";
+    const gate=pack?.gate;
+    sector.textContent=[gate&&gate.kind+(gate.active?" ends in ":" in ")+distance(gate.metres),
+       pack?.left!=null&&!venueOf(pack.mode)&&(pack.left?distance(pack.left)+" to finish":"Finished")].filter(Boolean).join(" · ");
+    sector.hidden=!sector.textContent;
+    const list=pack?.wheels||[];
+    if(!list.length){
+      rows.replaceChildren(h("p",{},pack?"No riders on your stretch of road":"Choose a group or race in Astra to see gaps."));
+      return;
+    }
+    rows.replaceChildren(...list.map(r=>{
+      const gap=r.gap?(r.gap>0?"↑ ":"↓ ")+distance(Math.abs(r.gap)):"Level";
+      const where=r.gap>0?"Ahead":r.gap<0?"Behind":"Alongside";
+      return h("div",{},h("b",{},gap),h("span",{},reactions[r.signal]||raceCalls[r.signal]||where),
+        h("small",{},(r.speed*3600/metre).toFixed(1)+" "+unit+"/h"));
+    }));
+  }
+  return {el,update};
+}
+
+// Estimate an intercept on the current road, at a common junction, or on
+// one immediately reachable exit. Never extrapolate through a second fork
+// or suggest cutting across switchbacks. A suggestion cannot set a turn.
+export function clubMeeting(st,leaders){
+  if(!leaders.length||st.edge===IMPORTED)return;
+  const {i,choice}=fork(st),toFork=left(st),arrival=st.speed>=1?toFork/st.speed:Infinity;
+  const canTake=pick=>pick===choice||st.turns&&arrival>5;
+  let best;
+  for(const rider of leaders){
+    const same=rider.dir===st.dir,here=rider.edge===st.edge;
+    const gap=same?roadGap(st,rider):null;
+    let score=Infinity,kind="elsewhere",seconds,via;
+    if(rider.joined){
+      kind="joined";score=-1;
+    }else if(gap!=null&&Math.abs(gap)<=100){
+      kind="near";score=Math.abs(gap);
+    }else if(same){
+      const delta=st.speed-rider.speed;
+      const pick=roadPick(rider.edge),next=rider.edge%8===i&&canTake(pick);
+      const metres=here?gap:next?toFork+roads[rider.edge].length-left(rider):null;
+      const meet=metres!=null&&Math.abs(delta)>.2?metres/delta:Infinity;
+      if(st.speed>=1&&meet>0&&meet<=300&&meet<rider.eta&&(!here||meet<arrival)){
+        kind=metres>0?"catch":"overtake";score=100+meet;seconds=meet;
+        if(next)via=roads[rider.edge].name;
+      }else if(rider.edge%8===st.edge%8&&canTake(rider.pick)&&arrival<=300&&rider.eta<=300&&
+        Math.abs(arrival-rider.eta)*Math.max(st.speed,rider.speed,6)<=100){
+        kind="junction";score=100+Math.max(arrival,rider.eta);seconds=rider.eta;via=rider.exit;
+      }else if(gap!=null){
+        kind="gap";score=500+Math.abs(gap);
+      }
+    }else if(here){
+      kind="oncoming";score=100000+Math.abs(st.s-rider.s);
+    }
+    if(!best||score<best.score)best={rider,score,kind,seconds,via,gap};
+  }
+  return best;
+}
+
+function clubScreen(distance,unit,metre,locate){
+  const menu=options([]),name=h("b"),pace=h("small"),hint=h("strong"),next=h("span");
+  menu.setAttribute("aria-label","Virtual club to follow on the map");
+  const focus=key([icon("pin",16),"Locate"],locate);
+  const el=h("div.ac-group.ac-clubs",{},
+    h("div.ac-picker",{},h("label",{},menu,icon("chev",18)),focus),h("div.ac-score",{},name,pace),hint,next);
+  let selected,roster;
+  function update(st,markers){
+    const order=markers.map(r=>r.club).join(",");
+    if(order!==roster){
+      roster=order;
+      const value=menu.value;
+      menu.replaceChildren(h("option",{value:""},"Best match"),...markers.map(r=>h("option",{value:r.club})));
+      if(markers.some(r=>r.club===value))menu.value=value;
+    }
+    markers.forEach((r,i)=>{
+      const title=r.clubName+" "+(r.wave+1)+" · "+roads[r.edge].name;
+      if(menu.options[i+1].text!==title)menu.options[i+1].text=title;
+    });
+    const match=clubMeeting(st,menu.value?markers.filter(r=>r.club===menu.value):markers);
+    if(!match)return;
+    const {rider:r,kind,seconds,via,gap}=match;
+    selected=r;
+    const eta=t=>"≈"+(t<60?Math.max(1,Math.round(t))+" s":Math.round(t/60)+" min");
+    const where=gap===0?"Alongside":distance(Math.abs(gap))+(gap>0?" ahead":" behind");
+    name.textContent=r.clubName;
+    pace.textContent=r.clubSize+" virtual riders · "+(r.speed*3600/metre).toFixed(1)+" "+unit+"/h";
+    hint.textContent=kind==="joined"?"Riding together · "+roads[r.edge].name:
+      kind==="near"?where+" · Join via Riders → Clubs":
+      kind==="catch"?"Catch in "+eta(seconds)+(via?" via "+via:" · "+where):
+      kind==="overtake"?"They’ll reach you in "+eta(seconds):
+      kind==="junction"?"Meet at the turn for "+via:
+      kind==="gap"?where+" · Same direction":
+      (st.dir===r.dir?"Same direction":"Opposite direction")+" · "+roads[r.edge].name;
+    next.textContent="Their next turn · "+r.exit+" in "+eta(r.eta);
+  }
+  return {el,menu,update,get selected(){return selected;}};
+}
+
+// Smart suggestions: what a riding partner would point out, from this frame
+// alone. Each has a stable id, so the phone shows it once per junction, climb
+// or condition, and at most one action the rider can take with a tap.
+const hardPhase=cue=>cue&&cue.kind==="work";
+const easyPhase=cue=>cue&&["rest","cooldown","warmup"].includes(cue.kind);
+export function smartSuggestions(st,{choices=[],distance=m=>Math.round(m)+" m",windSpeed=v=>Math.round(Math.abs(v)*3.6)+" km/h"}={}){
+  const out=[],imported=st.edge===IMPORTED,remaining=st.earth?.distance??st.remaining;
+  const at=[st.edge,st.dir].join("/");
+  const near=Number.isFinite(remaining)&&remaining>=120&&remaining<=900;
+  const current=choices.find(c=>c.pick===st.pick);
+  const route=(c,why,title,icon,tone="route")=>({id:"route:"+at+":"+why,tone,icon,title,
+    body:c.body,action:{label:"Take it",kind:"turn",pick:c.pick},junction:true});
+  if(st.turns&&!imported&&!st.earth&&near&&choices.length>1&&current){
+    const guide=st.homeGuide,time=pick=>guide?.options?.find(o=>o.pick===pick)?.minutes;
+    const climbs=choices.filter(c=>c.grade>=.03).sort((a,b)=>parseFloat(b.gain)-parseFloat(a.gain));
+    const flats=choices.slice().sort((a,b)=>(a.grade||0)-(b.grade||0));
+    if(guide&&Number.isFinite(time(st.pick))&&time(st.pick)>guide.budget){
+      // Over time on this road: the longest ride that still gets home in time,
+      // or else the quickest way back.
+      const fits=choices.filter(c=>time(c.pick)<=guide.budget).sort((a,b)=>time(b.pick)-time(a.pick));
+      const best=fits[0]||choices.slice().sort((a,b)=>time(a.pick)-time(b.pick))[0];
+      if(best&&best.pick!==st.pick){
+        const spare=guide.budget-time(best.pick);
+        out.push(route({...best,body:"Home in "+time(best.pick)+" min"+(spare>=0?", "+spare+" to spare":"")},
+          "home","On time: "+best.name,"today","warn"));
+      }
+    }else if(hardPhase(st.cue)&&climbs[0]&&climbs[0].pick!==st.pick&&(current.grade||0)<.03){
+      out.push(route({...climbs[0],body:"Made for this interval · ↑"+climbs[0].gain},"work","Hard effort? "+climbs[0].name,"mountain"));
+    }else if(easyPhase(st.cue)&&(current.grade||0)>=.03&&flats[0].pick!==st.pick&&(flats[0].grade||0)<.03){
+      out.push(route({...flats[0],body:"Flat, to keep the legs easy"},"easy","Recover on "+flats[0].name,"level"));
+    }else if(!st.cue&&!guide&&climbs[0]&&climbs[0].pick!==st.pick&&parseFloat(climbs[0].gain)>=60){
+      out.push(route({...climbs[0],body:"↑"+climbs[0].gain+" · "+(100*climbs[0].grade).toFixed(1)+"% max · "+climbs[0].distance},"climb","Try "+climbs[0].name,"mountain"));
+    }
+  }
+  const ramp=st.pacing?.ramp;
+  if(ramp&&ramp.distance<=400&&ramp.grade>=.06)out.push({id:"ramp:"+at+":"+Math.round(ramp.grade*1000),tone:"warn",icon:"trend",
+    title:"Steep ramp in "+distance(ramp.distance),cell:"Cadence",body:(ramp.grade*100).toFixed(1)+"% · "+(st.shifting?"shift down early":"ease into it"),
+    action:st.shifting&&st.gear>1?{label:"Shift easier",kind:"shift",pick:-1}:null});
+  const pace=st.pacing;
+  if(Number.isFinite(pace?.gap)&&pace.gap<0&&pace.remaining<=1500)out.push({id:"pb:"+at,tone:"good",icon:"sparkle",
+    title:"On for a personal best",cell:"Power",body:-pace.gap+" s up, "+distance(pace.remaining)+" to the top",action:null});
+  if(st.social&&st.wheelGap)out.push({id:"gap",tone:"alert",icon:"team",title:"Losing the wheel",body:"The group is pulling away.",
+    action:{label:"Ask to wait",kind:"wait"},again:120});
+  if(st.draftWatts>=40)out.push({id:"draft",tone:"good",icon:"wave",title:"Saving "+st.draftWatts+" W on the wheel",cell:"Power",
+    body:"Stay tucked in behind them.",action:null,again:600});
+  if(st.grip&&st.grip!=="Dry")out.push({id:"grip:"+st.grip,tone:"warn",icon:"info",title:st.grip+" roads",
+    body:"Brake earlier and take the corners wide.",action:null,again:900});
+  if(Number.isFinite(st.headwind)&&st.headwind>=5)out.push({id:"wind",tone:"info",icon:"wave",title:"Headwind "+windSpeed(st.headwind),cell:"Speed",
+    body:st.social?"Tuck in behind a rider.":"Stay low on the drops.",action:null,again:900});
+  return out;
+}
+
+// Lock-screen alerts: a climb about to start, a junction about to come.
+// Heights are every `step` metres along the road chosen, from here. A climb
+// is at least `min` metres averaging `grade`, running on while the last
+// 200 m still rise at 2%, to its top. null with no climb in sight.
+export function climbAhead(heights,step=50,{min=400,grade=.03}={}){
+  const n=Math.max(1,Math.round(min/step)),w=Math.max(1,Math.round(200/step));
+  if(!Array.isArray(heights)||heights.length<=n)return null;
+  for(let i=0;i+n<heights.length;i++){
+    if((heights[i+n]-heights[i])/(n*step)<grade)continue;
+    let j=i+n;
+    while(j+1<heights.length&&(heights[j+1]-heights[Math.max(i,j+1-w)])/(Math.min(w,j+1-i)*step)>=.02)j++;
+    // (it starts where the road starts to rise, not on the flat before it)
+    while(i<j&&(heights[i+1]-heights[i])/step<.02)i++;
+    let top=i;
+    for(let k=i;k<=j;k++)if(heights[k]>heights[top])top=k;
+    const length=(top-i)*step,gain=heights[top]-heights[i];
+    if(length<min)return null;
+    return {start:i*step,length,gain,grade:gain/length,open:j+1>=heights.length};
+  }
+  return null;
+}
+// What's worth waking a phone for, now: a climb starting in about 500 m, a
+// junction in about 250 m. Each has an id for the place it's about (so it's
+// said once), and words only: no position, route or rider data.
+export function rideAlerts(st,{climb=null,choices=[],fit=null,remaining=st.remaining,distance=m=>Math.round(m)+" m",gain=m=>Math.round(m)+" m"}={}){
+  const out=[];
+  const metres=Number(st.metres)||0;
+  if(st.turns!==false&&choices.length>1&&Number.isFinite(remaining)&&remaining>=60&&remaining<=290){
+    const chosen=fit&&choices.find(c=>c.pick===fit.pick)||choices.find(c=>c.pick===st.pick);
+    const roads=choices.map(c=>[c.hint,c.name].filter(Boolean).join(" ")+(c.climb>=20?" ↑"+gain(c.climb):"")).join(" · ");
+    const pick=chosen?(fit&&chosen.pick===fit.pick?"Suggested: "+chosen.name+" · "+fit.reason:"Selected: "+chosen.name):"";
+    out.push({id:"junction:"+Math.round((metres+remaining)/50),kind:"junction",title:"Junction in "+distance(Math.round(remaining/10)*10),
+      body:[roads,pick].filter(Boolean).join("\n")});
+  }
+  if(climb&&climb.start>=330&&climb.start<=680&&climb.length>=400&&climb.grade>=.03){
+    out.push({id:"climb:"+Math.round((metres+climb.start)/100),kind:"climb",title:"Climb in "+distance(Math.round(climb.start/10)*10),
+      body:(climb.open?"At least ":"")+distance(climb.length)+" at "+(climb.grade*100).toFixed(1)+"% average · ↑"+gain(climb.gain)});
+  }
+  return out;
+}
+// Never more than one alert every `gap` ms, nor `hourly` an hour, nor the
+// same one twice. A junction goes before a climb: it won't wait.
+export function alertGate({gap=45000,hourly=20}={}){
+  const said=new Set();let last=-Infinity,times=[];
+  return {
+    take(list,now=Date.now()){
+      times=times.filter(t=>now-t<3600e3);
+      if(now-last<gap||times.length>=hourly)return null;
+      const next=list.filter(a=>a&&!said.has(a.id)).sort((a,b)=>(a.kind==="junction"?0:1)-(b.kind==="junction"?0:1))[0];
+      if(!next)return null;
+      said.add(next.id);last=now;times.push(now);
+      return {id:next.id,kind:next.kind,title:next.title,body:next.body};
+    },
+    seen:id=>said.has(id),
+  };
+}
+
+// The lane of notifications, shown as the ride screens' Pulses (ride-hud.js): they
+// arrive over the headline, count down and leave by themselves, two at most. Each is
+// shown once (or again after its own pause); one with an action keeps it as its button.
+// A route suggestion also leaves once its junction is behind: it waits here, not in
+// the Pulses' own queue, so a passed junction's offer is never shown late.
+const pulseTones={warn:"amber",good:"mint",info:"sky",route:"mint",alert:"rose"};
+const pulseIcons={mountain:"climb",trend:"climb",today:"clock",level:"descend",sparkle:"clock",team:"draft",wave:"draft",
+  info:"info",explore:"fork",ride:"gear"};
+export function suggestionLane({act,buzz,glow}={}){
+  const el=h("div.ac-pulse-host");
+  const lane=pulses(el,{glow:(k,ink)=>glow?.(k,ink)});
+  const shown=new Map(),live=new Map();let queue=[];
+  function remove(id){
+    queue=queue.filter(n=>n.id!==id);
+    if(live.delete(id))lane.dismiss(id);
+  }
+  function next(){
+    while(queue.length&&lane.count<2){
+      const n=queue.shift();
+      shown.set(n.id,Date.now());
+      live.set(n.id,{junction:n.junction});
+      lane.show({key:n.id,tone:pulseTones[n.tone]||n.tone||"sky",icon:n.pulse||pulseIcons[n.icon]||"info",title:n.title,text:n.body,
+        cell:n.cell,ttl:n.ttl||(n.action?14000:8000),
+        ...(n.action?{action:n.action.label,onAction:()=>{live.delete(n.id);act?.(n.action);}}:{})});
+      buzz?.();
+    }
+  }
+  // (a pulse that has left by itself no longer counts as live)
+  const settle=()=>{if(!lane.count)live.clear();};
+  function update(list,now=Date.now()){
+    settle();
+    const ids=new Set(list.map(n=>n.id));
+    // A route offer is only good until its junction: drop it, shown or queued, once passed.
+    queue=queue.filter(n=>!n.junction||ids.has(n.id));
+    for(const [id,note] of live)if(note.junction&&!ids.has(id))remove(id);
+    for(const n of list){
+      if(queue.some(q=>q.id===n.id))continue;
+      const last=shown.get(n.id);
+      if(last!=null&&(n.again==null||now-last<n.again*1000))continue;
+      // Routes jump the queue (their junction won't wait), then anything asking for a decision.
+      if(n.junction)queue.unshift(n);
+      else if(n.action){const at=queue.findIndex(q=>!q.junction&&!q.action);at<0?queue.push(n):queue.splice(at,0,n);}
+      else queue.push(n);
+    }
+    queue=queue.slice(0,4);
+    next();
+  }
+  // An alert of the ride's own (a turn coming up): shown now, replacing its last.
+  function alert(n){
+    settle();
+    if(live.has(n.id)||lane.count<2){live.set(n.id,{});shown.set(n.id,Date.now());
+      lane.show({key:n.id,tone:pulseTones[n.tone]||n.tone||"sky",icon:n.pulse||"info",title:n.title,text:n.body,ttl:n.ttl||6000,cell:n.cell});}
+    else queue.unshift(n);
+  }
+  function clear(){queue=[];live.clear();lane.clear();shown.clear();}
+  return {el,update,alert,clear,get count(){return lane.count;}};
+}
+// Power over the frames that reached the phone: a 3 s mean for the field, and
+// the time, distance and mean power since the last lap press for its summary.
+export function lapTally(){
+  let at=null,energy=0,timed=0,recent=[],laps=0,start=null;
+  return {
+    add(st){
+      const t=st?.seconds;
+      if(!Number.isFinite(t))return;
+      if(start==null)start={seconds:t,metres:st.metres||0,energy:0,timed:0};
+      if(at!=null&&t>at&&Number.isFinite(st.pwr)){const dt=Math.min(t-at,5);energy+=st.pwr*dt;timed+=dt;}
+      if(at==null||t>at){at=t;if(Number.isFinite(st.pwr))recent.push([t,st.pwr]);}
+      recent=recent.filter(([s])=>s>at-3);
+    },
+    smooth(){return recent.length?recent.reduce((a,[,p])=>a+p,0)/recent.length:null;},
+    lap(st,distance){
+      if(start==null||!Number.isFinite(st?.seconds))return null;
+      const secs=Math.max(0,st.seconds-start.seconds),metres=Math.max(0,(st.metres||0)-start.metres);
+      const watts=timed>start.timed?Math.round((energy-start.energy)/(timed-start.timed)):null;
+      start={seconds:st.seconds,metres:st.metres||0,energy,timed};laps++;
+      return "Lap "+laps+" · "+elapsed(Math.round(secs))+" · "+distance(metres)+(watts!=null?" · "+watts+" W avg":"");
+    },
+  };
+}
+// The ride bar's profile: the last kilometre the phone has seen, then the one ahead.
+// Frames carry heights relative to the rider, 25 m apart; each frame's height is
+// read off the previous frame's road ahead, so the climb behind needs no extra data.
+export function rideProfile(span=1000){
+  let past=[],prev=null;
+  const height=(ahead,d)=>{
+    const i=d/25,a=Math.floor(i);
+    if(!ahead||a+1>=ahead.length)return null;
+    return ahead[a][2]+(ahead[a+1][2]-ahead[a][2])*(i-a);
+  };
+  return st=>{
+    const ahead=st?.ahead||[],m=st?.metres;
+    if(!Number.isFinite(m)||!ahead.length){past=[];prev=null;return {heights:[],done:0};}
+    let y=0;
+    const step=prev?m-prev.m:NaN,rel=prev&&step>=0?height(prev.ahead,step):null;
+    if(rel==null){if(!prev||step!==0)past=[];}else y=prev.y+rel;
+    if(!past.length||m>past[past.length-1][0])past.push([m,y]);
+    past=past.filter(([x])=>x>=m-span);
+    prev={m,y,ahead};
+    const heights=[];
+    const start=past[0][0];
+    for(let x=start;x<m;x+=25){
+      const k=past.findIndex(([q])=>q>=x),[x1,y1]=past[k],[x0,y0]=past[Math.max(0,k-1)];
+      heights.push(x1===x0?y1:y0+(y1-y0)*(x-x0)/(x1-x0));
+    }
+    const behind=heights.length;
+    for(const p of ahead)heights.push(y+p[2]);
+    return {heights,done:heights.length>1?behind/(heights.length-1):0};
+  };
+}
+// Mean gradient (%) over the next 200 m of road ahead.
+export function gradeAhead(ahead){
+  if(!ahead||ahead.length<9)return null;
+  return (ahead[8][2]-ahead[0][2])/2;
+}
+export {earthButtons,tracePreview,climbScreen,groupScreen,clubScreen};

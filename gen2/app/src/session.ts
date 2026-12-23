@@ -411,10 +411,29 @@ export async function reseal(sealed: string, from: string, to: string): Promise<
 export async function openSealed(item: Item): Promise<Note> { const s = item.type === 'document' ? item.data.sealed : undefined; if (!s) throw no('There’s nothing sealed here.'); const k = await opened(), words = await plainly(openWithKey(k, s, item.id)); if (noteEpoch(s) < k.epoch) renewSoon(); return words; }
 
 /* ---- out ---- */
+/** What's kept outside the device's own store, for whoever's signed in: rides, what Astra hasn't sent, and what the older Fitness left. Each is only
+ *  opened where there is one, and none of it goes when a sign-in just runs out. */
+async function elsewhere(account: string): Promise<{ count(): Promise<number>; send(): Promise<void>; forget(): Promise<unknown> }> {
+  const { forgetRides, hasDb, ridesHere, unsaved } = await load(() => import('./parts/ride/db.ts')), orOne = (p: Promise<number>) => p.catch(() => 1), [rides, astra, older] = await Promise.all([ridesHere(), hasDb('inflite2-astra').then((x) => x ? load(() => import('./screens/astra/left.ts')) : null), hasDb('fitness').then((x) => x ? load(() => import('./parts/fit/older.ts')) : null)]);
+  return {
+    // (one that can't be read may have something in it: they're asked, and can still go)
+    async count() { return (await Promise.all([...rides.map((db) => orOne(unsaved(db, account))), astra ? orOne(astra.left(account)) : 0, older ? orOne(older.leftHere().then((l) => Number(!!l.changes) + Number(!!l.ride))) : 0])).reduce((a, n) => a + n, 0); },
+    async send() { if (rides.length) await (await load(() => import('./parts/rides.ts'))).flush(); },
+    forget: () => Promise.allSettled([...rides.map((db) => forgetRides(db, account)), astra?.forget(account), older?.forgetOlder(), 'caches' in globalThis && load.quietly(() => import('./parts/map/kept.ts')).then((m) => m.forgetMaps())]),
+  };
+}
+/** All that's on this device of whoever's signed in, for when they go from it. Asked for while they still are: afterwards nobody can say whose it was. */
+export async function leaving(): Promise<{ /** what's here and not in InFlite */ left(): Promise<number>; /** tries, for five seconds at most */ send(): Promise<void>; /** once InFlite has let them go */ empty(): Promise<void> }> {
+  // (in the iPhone app, what's been shared and hasn't got here yet would go too)
+  const app = inApp() ? await load(() => import('./native.ts')) : null, more = await elsewhere(me.peek()?.account ?? ''), known = () => app?.lastHere() ?? 0; let shared = app ? await Promise.race([app.stillHere(), pause(5000).then(known)]) : 0;
+  return {
+    async left() { return await unsent() + shared + await more.count(); },
+    async send() { await Promise.race([Promise.all([flush(), load.quietly(() => import('./parts/post.ts')).then((p) => p.flush()), more.send()]).catch(() => {}), pause(5000)]); shared = known(); },
+    async empty() { last = null; await app?.ask('out', {}).catch(() => {}); await more.forget(); await signedOut(); },
+  };
+}
 /** Signs this device out and empties it. When something here hasn't been sent, or is waiting for an answer, it gives how many and does nothing, unless `anyway`. */
 export async function signOut(anyway = false): Promise<number> {
-  // (in the iPhone app, what's been shared and hasn't got here yet would go too)
-  const app = inApp() ? await load(() => import('./native.ts')) : null; let shared = app ? await Promise.race([app.stillHere(), pause(5000).then(() => app.hello.peek()?.waiting ?? 0)]) : 0;
-  if (await unsent() || shared) { await Promise.race([Promise.all([flush(), load.quietly(() => import('./parts/post.ts')).then((p) => p.flush())]).catch(() => {}), pause(5000)]); if (app) shared = app.hello.peek()?.waiting ?? 0; const left = anyway ? 0 : await unsent() + shared; if (left) return left; }
-  await stopNotifying().catch(() => {}); await call('signout'); last = null; await app?.ask('out', {}).catch(() => {}); await signedOut(); return 0;
+  const all = await leaving(); if (await all.left()) { await all.send(); const left = anyway ? 0 : await all.left(); if (left) return left; }
+  await stopNotifying().catch(() => {}); await call('signout'); await all.empty(); return 0;
 }

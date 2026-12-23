@@ -6,12 +6,13 @@ on:
   pull_request:
     paths: &paths
       - gen2/**
-      # (what the first generation lends it: Mail's reader, Hive, Fitness's frame and the icons they need)
+      # (the first generation's Mail, which a test holds ours to)
       - email/src/**
-      - email/rs/mail-read/corpus/**
+      - email/rs/mail-read/**
       - email/package*.json
+      - tests/mail-*
+      # (what the first generation lends it: Fitness's frame and the icons it needs)
       - today/public/**
-      - tools/hive-local-assets.mjs
       - package.json
       - package-lock.json
       - .github/workflows/gen2.yml
@@ -58,12 +59,11 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
-      # (Hive's engine is built from the packages at the root, and Mail's reader has one of its own)
+      # (those at the root are the first generation's, for the tests that run it)
       - &packages
         name: Packages
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
-          npm ci --prefix email --omit=dev --ignore-scripts --no-audit --no-fund
           npm ci --prefix gen2 --ignore-scripts --no-audit --no-fund
       - run: npm run types
         working-directory: gen2
@@ -94,6 +94,9 @@ jobs:
       - *accounts
       - *node
       - *packages
+      - &mail1
+        name: The first generation's Mail, to compare ours with
+        run: npm ci --prefix email --omit=dev --ignore-scripts --no-audit --no-fund
       - run: npm test
         working-directory: gen2
 
@@ -125,6 +128,7 @@ jobs:
       - *accounts
       - *node
       - *packages
+      - *mail1
       - name: Is the bridge there?
         id: bridge
         run: |
@@ -146,7 +150,7 @@ jobs:
       - name: Accounts, chats, fitness, mornings and keys that come across
         if: steps.bridge.outputs.there
         working-directory: gen2
-        run: node --test --test-concurrency=1 tests/e2e/gen1.test.ts tests/e2e/b1-gen1.test.ts tests/e2e/keys-gen1.test.ts tests/e2e/morning-gen1.test.ts tests/e2e/chat.test.ts tests/e2e/fitness.test.ts
+        run: node --test --test-concurrency=1 tests/e2e/gen1.test.ts tests/e2e/markets-gen1.test.ts tests/e2e/b1-gen1.test.ts tests/e2e/keys-gen1.test.ts tests/e2e/morning-gen1.test.ts tests/e2e/chat.test.ts tests/e2e/fitness.test.ts
       - name: What the first generation said
         if: failure() && steps.bridge.outputs.there
         run: tail -200 "$RUNNER_TEMP/gen1.log"

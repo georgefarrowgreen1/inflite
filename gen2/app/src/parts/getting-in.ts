@@ -107,11 +107,12 @@ const OWN: Record<string, Partial<Record<Rule['mode'], string>>> = {
 };
 /** What a rule does as it's set now, when that isn't just what they all do. */
 export const modeSaid = (r: Pick<Rule, 'id' | 'mode'>): string | undefined => OWN[r.id]?.[r.mode];
-/** The first generation has a rule that does the same, and both would move the same ride. */
-export const twinSaid = (r: Pick<Rule, 'id' | 'mode'>, gen1: boolean) => !gen1 || r.id !== 'ride-weather' ? null : r.mode === 'quiet' ? 'The InFlite you had before has a rule for this too. If you turn this one on, that one’s turned off, so that a ride’s only moved once.' : 'The same rule in the InFlite you had before has been turned off, so that a ride’s only moved once.';
+/** The first generation has rules that do the same as these, and both would do it to the same ride. */
+const TWINS: Record<string, string> = { 'ride-weather': 'moved', 'usual-ride': 'added' };
+export const twinSaid = (r: Pick<Rule, 'id' | 'mode'>, gen1: boolean) => !gen1 || !Object.hasOwn(TWINS, r.id) ? null : `${r.mode === 'quiet' ? 'The InFlite you had before has a rule for this too. If you turn this one on, that one’s turned off' : 'The same rule in the InFlite you had before has been turned off'}, so that a ride’s only ${TWINS[r.id]} once.`;
 
-/** What signing out here would lose, when there's something. */
-export const lostBy = (n: number) => `${count(n, 'change')} made on this device ${n === 1 ? 'is' : 'are'} still waiting to be sent. If you sign out now, ${n === 1 ? 'it’s' : 'they’re'} lost.`;
+/** What signing out here would lose, when there's something: a change, or a whole ride. */
+export const lostBy = (n: number) => `${count(n, 'thing')} on this device ${n === 1 ? 'hasn’t' : 'haven’t'} been sent yet. If you sign out now, ${n === 1 ? 'it’s' : 'they’re'} lost.`;
 
 /* ---- how long something lasts ---- */
 /** "Until tomorrow", "Until 3 December" */

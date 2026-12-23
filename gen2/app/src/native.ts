@@ -15,14 +15,17 @@ import { CallFailed, call, confirmThen, failed, items, load, me, online, refresh
 import { bodyOf } from './parts/draft.ts';
 import { bridge, inApp } from './parts/in-app.ts';
 import { escaped, linkTo } from './parts/note.ts';
+import type { Mark } from './parts/ride/db.ts';
 import { go, isPlace } from './router.ts';
 export { inApp };
 
 export type Theme = 'light' | 'dark' | 'auto';
 export type AppleModel = 'ready' | 'getting' | 'off' | 'cannot'; export type NoticeState = 'on' | 'off' | 'ask' | 'blocked';
-export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel }; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number }
+export interface Hello { v: 1; app: { version: string; build: string }; ios: string; can: { health: boolean; model: AppleModel; /** it records with the screen off; an older app doesn't say */ ride?: boolean }; pass: { account: string; id: string; expires: string } | null; health: 'on' | 'off'; notices: NoticeState; /** shared things not sent yet */ waiting: number }
 /** Something shared as words or a link, for this page to seal and keep. */
 export interface ToSeal { id: string; at: string; title: string; text?: string; link?: string }
+/** A training file that was shared: the thing's `id`, and which of its files. */
+export interface ToFitness { id: string; n: number; name: string; size: number }
 export interface NoticePlace { endpoint: string; keys: { p256dh: string; auth: string } }
 /** What can be asked, what goes with it and what comes back. */
 export interface Asks {
@@ -32,8 +35,20 @@ export interface Asks {
   'notices.ask': [{}, NoticePlace]; 'notices.off': [{}, { endpoint: string | null }];
   'shares.take': [{}, { shares: ToSeal[] }]; 'shares.done': [{ ids: string[] }, null];
   'connect.open': [{ url: string; back: string }, { back: string }]; 'look': [{ theme: Theme }, null]; 'settings': [{}, null];
+  /** (from here on, only an app whose `can.ride` says so) Training files that were shared: all the files of each thing, a piece of one as base64 from its `from`th byte, and those that are safe here */
+  'files.take': [{}, { files: ToFitness[] }]; 'files.read': [{ id: string; n: number; from: number }, { bytes: string; next: number; whole: boolean }]; 'files.done': [{ ids: string[] }, null];
+  /** `id`: rideId(). `line`: a route, encoded, so that it can say when they've left it. `lap`: one by itself each so many metres. `words`: what the lock screen and the voice say (ios/README.md has the keys), which only this page knows how to put */
+  'ride.start': [{ id: string; account: string; sport: string; steps?: RideStep[]; line?: string; lap?: number; words: Record<string, string> }, RideNow]; 'ride.look': [{}, RideNow | null]; 'ride.mark': [{ id: string; is: 'pause' | 'resume' | 'lap' | 'end' }, RideNow];
+  /** readings as base64, 88 bytes each (parts/ride/db.ts), at most 1 MB at a time. `next`: what to ask `from` then; `whole`: that's all of it, and then `marks` are there, with what all the bytes come to once it's finished */
+  'ride.rows': [{ id: string; from: number }, { rows: string; next: number; whole: boolean; marks?: Mark[]; sha256?: string }]; /** this device's page has all of it, so the app may let it go */ 'ride.done': [{ id: string }, null];
+  /** `find` answers when there's something new, or in a few seconds: ask again for as long as the list is open. `use` and `forget` take an `id` */ 'ride.sensors': [{ how: 'find' | 'use' | 'forget'; id?: string }, { sensors: RideSensor[] }];
 }
-export type FromApp = { t: 'go'; url: string } | { t: 'shares' } | { t: 'state'; hello: Hello };
+/** A ride the app's recording, as it is now. `ms` of it, `moving` for so many of them. What a sensor hasn't said is left out. `rows`: how many readings it has. */
+export interface RideNow { id: string; account: string; sport: string; state: 'on' | 'paused' | 'finished'; ms: number; moving: number; metres: number; climb: number; spd: number | null; acc: number | null; hr?: number; pwr?: number; cad?: number; /** 0 to 1 */ battery: number | null; /** which of `steps` */ step?: number; rows: number; /** ms: the phone stopped the app then, which is why it's paused */ cut?: number; /** readings the phone hasn't room for. It holds them and keeps trying */ unkept?: number }
+/** One part of a workout. `watts`: from and to. */
+export interface RideStep { name: string; seconds: number; watts?: [number, number]; cue?: string }
+export interface RideSensor { id: string; name: string; gives: ('hr' | 'pwr' | 'cad')[]; state: 'found' | 'on' | 'away' }
+export type FromApp = { t: 'go'; url: string } | { t: 'shares' } | { t: 'state'; hello: Hello } | { t: 'ride'; now: RideNow };
 
 /* ---- asking ---- */
 const WHY = {
@@ -88,7 +103,7 @@ let taking: Promise<void> | null = null, more = false;
 /** Puts what was shared as words or a link in Library, as Add does a new note, and lets the app forget each once it's safe here. */
 export function takeShares(): Promise<void> {
   if (taking) { more = true; return taking; }
-  return taking = (async () => { do { more = false; await take(); } while (more); })().catch(() => {}).finally(() => { taking = null; });
+  return taking = (async () => { do { more = false; await take().catch(() => {}); await takeFiles().catch(() => {}); } while (more); })().finally(() => { taking = null; });
 }
 async function take() {
   const who = me.peek()?.account, ours = () => state.peek() === 'in' && !!who && me.peek()?.account === who && !!passHere(hello.peek(), who); if (!ours()) return;
@@ -106,8 +121,24 @@ async function take() {
   }
   if (names.length) say(names.length === 1 ? `“${names[0]!}” is in Library` : `${names.length} things you shared are in Library`);
 }
-/** How many shared things would go if this device were signed out now. */
-export const stillHere = async () => { await takeShares(); return (await latest())?.waiting ?? 0; };
+/** Training files that were shared go the way every ride does (parts/rides.ts), which says when they're in. Each is let go of once it's on this device. */
+async function takeFiles() {
+  const who = me.peek()?.account, ours = () => state.peek() === 'in' && !!who && me.peek()?.account === who && !!passHere(hello.peek(), who); if (!ridesHere() || !ours()) return;
+  for (const tried = new Set<string>(); ;) {
+    const { files } = await ask('files.take', {}), id = files.find((f) => UUID.test(f.id) && !tried.has(f.id))?.id; if (!id) return; tried.add(id);
+    // (one the phone can't read just now waits there, and doesn't hold up the rest)
+    const got: { name: string; file: ArrayBuffer }[] = []; try { for (const f of files.filter((x) => x.id === id)) got.push({ name: f.name, file: await wholeFile(f) }); } catch { continue; }
+    const { sendFile } = await load.quietly(() => import('./parts/rides.ts')); for (const f of got) { if (!ours()) return; await sendFile(f); }
+    await ask('files.done', { ids: [id] }); const h = hello.peek(); if (h) hello.value = { ...h, waiting: Math.max(0, h.waiting - 1) };
+  }
+}
+async function wholeFile({ id, n, size }: ToFitness): Promise<ArrayBuffer> {
+  const out = new Uint8Array(size); let at = 0; for (;;) { const p = await ask('files.read', { id, n, from: at }), b = Uint8Array.from(atob(p.bytes), (c) => c.charCodeAt(0)); if (at + b.length > size) break; out.set(b, at); at += b.length; if (p.whole || !b.length) break; }
+  if (at !== size) throw new AppFailed('failed'); return out.buffer;
+}
+/** How many shared things would go if this device were signed out now, and a ride the app has that isn't here yet: as the app last said, and once it's been asked. */
+export const lastHere = () => (hello.peek()?.waiting ?? 0) + (ride.peek() ? 1 : 0);
+export const stillHere = async () => { await takeShares(); await latest(); await lookForRide().catch(() => null); return lastHere(); };
 
 /* ---- Health, and signing in to a service ---- */
 const HEALTH = 'apple-health', living = (n: string, s: string) => s === 'live' || n === 'access.list';
@@ -126,12 +157,25 @@ export async function healthOff(id: string): Promise<void> { if (id !== HEALTH |
 /** A service's own page, shown by the app where the person's usual sign-ins are. The app brings them back by itself. */
 export async function signInTo(url: string, id: string): Promise<void> { try { await ask('connect.open', { url, back: `/v2/connections/${encodeURIComponent(id)}/back` }); } catch (e) { if ((e as AppFailed).code !== 'stopped') await plainly(Promise.reject(e)); } }
 
+/* ---- a ride ---- */
+/** Whether the app records, rather than this page: false for one that's too old to, which records as a browser does. */
+export const ridesHere = () => hello.value?.can.ride === true;
+const riding = signal<RideNow | null>(null);
+/** The ride the app has going, or finished from the lock screen and not collected yet. Null when there's none, or it's somebody else's: it's kept for them, and nobody here sees it. */
+export const ride = computed(() => { const now = riding.value; return now && now.account === me.value?.account ? now : null; });
+/** What it has now. The page asks when it opens; after that the app says, once a second and at every mark. */
+export async function lookForRide(): Promise<RideNow | null> { if (!ridesHere()) return null; riding.value = await ask('ride.look', {}); return ride.peek(); }
+/** This device's page has all of it, checked, so the app lets it go. */
+export async function rideDone(id: string): Promise<void> { await ask('ride.done', { id }); if (riding.peek()?.id === id) riding.value = null; }
+const isRide = (x: unknown): x is RideNow => { const r = x as RideNow | null; return !!r && typeof r === 'object' && typeof r.id === 'string' && typeof r.account === 'string' && ['on', 'paused', 'finished'].includes(r.state) && Number.isFinite(r.ms); };
+
 /* ---- what it says ---- */
 function heard(e: Event) {
-  const d = (e as CustomEvent<Partial<{ t: string; url: unknown; hello: Hello | null }> | null>).detail; if (!d || typeof d !== 'object') return;
+  const d = (e as CustomEvent<Partial<{ t: string; url: unknown; hello: Hello | null; now: unknown }> | null>).detail; if (!d || typeof d !== 'object') return;
   if (d.t === 'go' && typeof d.url === 'string' && /^\/(?![/\\])/.test(d.url)) { const u = new URL(d.url, location.origin); if (u.origin === location.origin && isPlace(u.pathname)) go(u.pathname + u.search + u.hash); }
   else if (d.t === 'shares') void takeShares();
   else if (d.t === 'state' && d.hello?.can) { nth++; hello.value = d.hello; if (d.hello.waiting > 0) void takeShares(); }
+  else if (d.t === 'ride' && isRide(d.now)) riding.value = d.now;
 }
 /** Once, by main.tsx, and only in the app. */
 let begun = false;

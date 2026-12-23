@@ -1,20 +1,24 @@
-import type { Actor, Api, Connector, Found, FoundJob, RouteName, SendJob, ServiceBinding, Telling, Touched } from '@inflite/contract';
+import type { Actor, Api, Connector, CrossJob, Found, FoundJob, MarkJob, RouteName, SendJob, ServiceBinding, StopJob, Telling, Touched } from '@inflite/contract';
 import { Refused, type AnswerOf, type BodyOf, type ParamsOf, type QueryOf } from '@inflite/contract';
 import { faultOf, newId, type Gen1Env } from '@inflite/server';
 import type { Account } from './account.ts';
 
 export type Tell = Telling;
 export type Note = Omit<Tell, 'account'>;
-export type Job = FoundJob | SendJob
+export type Job = FoundJob | SendJob | MarkJob | StopJob | CrossJob
   /** something of this account's changed: work out what, and tell its webhooks */
   | { do: 'hooks'; account: string; received?: string[] }
   | { do: 'deliver'; hook: string; id: string; body: string; tries: number }
   | { do: 'push'; account: string; note: Note; at: number; tries?: number; /** one device, on a second try */ only?: string };
+/** Objects of ours that are only ever asked by fetch: one for each name. */
+export interface Rooms { idFromName(name: string): DurableObjectId; get(id: DurableObjectId): { fetch(r: Request): Promise<Response> } }
 export interface Env extends Gen1Env {
   DB: D1Database; KEEP_KEY: string; /** where people reach InFlite: the address services send them back to */ ORIGIN?: string; /** every address of ours, comma separated, `ORIGIN` among them: they’re sent back to the one they left from */ ORIGINS?: string;
   /** the iPhone app, TEAMID.bundle.id; and the owner's Apple push key, its id and its .p8 text. Without all three the app isn't notified */ APPLE_APP?: string; APNS_KEY_ID?: string; APNS_KEY?: string;
   /** what may move here from the first generation, and for whom: see ./moving.ts */ MOVES?: string;
   CORE: ServiceBinding; IDENTITY: ServiceBinding; MAIL?: ServiceBinding; /** for moving chats across, and nothing else: only moves/chat.ts asks it */ CHAT?: ServiceBinding;
+  /** where people ride together, and where someone's phone meets their ride (./astra.ts). Not there until the release that makes them */
+  WORLD?: Rooms; PAIR?: Rooms;
   ACCOUNT: { idFromName(name: string): DurableObjectId; get(id: DurableObjectId): AccountStub };
   JOBS: { send(job: Job, o?: { delaySeconds?: number }): Promise<unknown>; sendBatch(all: { body: Job; delaySeconds?: number }[]): Promise<unknown> };
 }
@@ -49,7 +53,7 @@ export interface Deps {
 export const setting = (env: Env, name: string) => { const v = (env as unknown as Record<string, unknown>)[name]; return typeof v === 'string' && v ? v : undefined; };
 
 /* ---- an account's object ---- */
-export type Op = 'tell' | 'end' | 'look' | 'start' | 'back' | 'set' | 'stop' | 'receive' | 'devices' | 'mailOut' | 'nudge' | 'held' | 'move' | 'moveAll' | 'answer' | 'goBack' | 'mornings' | 'depart' | 'stir' | 'remove';
+export type Op = 'tell' | 'end' | 'look' | 'start' | 'back' | 'set' | 'stop' | 'receive' | 'devices' | 'mailOut' | 'mailMark' | 'quiet' | 'wake' | 'nudge' | 'held' | 'move' | 'moveAll' | 'answer' | 'goBack' | 'mornings' | 'depart' | 'stir' | 'remove';
 export type Said = { ok: true; v: unknown } | { ok: false; code: Refused['code']; message: string; extra: Refused['extra'] };
 export interface AccountStub { run(account: string, op: Op, args: unknown[]): Promise<Said>; fetch(r: Request): Promise<Response> }
 /** Asks an account's object to do something. (A refusal crosses as plain data: an error's own fields may not.) */

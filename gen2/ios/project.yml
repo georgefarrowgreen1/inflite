@@ -94,6 +94,8 @@ targets:
       - path: Health
       - path: Kit
       - path: Sharing
+      - path: Widgets/RideShown.swift
+      - path: Widgets/RideLock.swift
     dependencies:
       - target: InFliteWidgets
       - target: InFliteShare
@@ -125,11 +127,41 @@ targets:
         # The only site the web view may open. It's also what lets the page's service worker run.
         WKAppBoundDomains:
           - $(INFLITE_SITE_HOST)
+        # A ride goes on with the phone locked: where it is, what a heart strap says, and a voice for the turn of each kilometre.
+        UIBackgroundModes:
+          - location
+          - bluetooth-central
+          - audio
+        NSSupportsLiveActivities: true
+        # Files from watches and bike computers, by their makers' own names for them, so that one that's shared keeps its kind.
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.garmin.fit
+            UTTypeDescription: FIT file
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [fit]
+              public.mime-type: application/vnd.ant.fit
+          - UTTypeIdentifier: com.topografix.gpx
+            UTTypeDescription: GPX file
+            UTTypeConformsTo: [public.xml]
+            UTTypeTagSpecification:
+              public.filename-extension: [gpx]
+              public.mime-type: application/gpx+xml
+          - UTTypeIdentifier: com.garmin.tcx
+            UTTypeDescription: TCX file
+            UTTypeConformsTo: [public.xml]
+            UTTypeTagSpecification:
+              public.filename-extension: [tcx]
+              public.mime-type: application/vnd.garmin.tcx+xml
         NSHealthShareUsageDescription: InFlite reads your sleep, heart rate, heart rate variability and workouts, and sends them to your InFlite account to show beside your day.
         NSCameraUsageDescription: To take a picture you’re adding or sending.
         NSMicrophoneUsageDescription: To dictate to Ask, or record something you’re sending.
         NSSpeechRecognitionUsageDescription: To turn what you say to Ask into words.
-        NSLocationWhenInUseUsageDescription: To show the weather where you are.
+        NSLocationWhenInUseUsageDescription: To show the weather where you are, and to record your rides, runs and walks when you ask.
+        NSLocationTemporaryUsageDescriptionDictionary:
+          Ride: To measure how far you go while you record, InFlite needs to know exactly where you are.
+        NSBluetoothAlwaysUsageDescription: To read your heart-rate strap and power meter while you record.
+        NSMotionUsageDescription: To measure how much you climb while you record.
         NSPhotoLibraryAddUsageDescription: To save a picture to Photos.
         # ITSAppUsesNonExemptEncryption is left out on purpose: the owner answers that at the first upload.
     entitlements:
@@ -210,6 +242,12 @@ targets:
       - path: Sharing
       - path: App/WebRules.swift
       - path: App/BridgeWords.swift
+      - path: App/RideRows.swift
+      - path: App/RideSums.swift
+      - path: App/RideFollow.swift
+      - path: App/RideGoing.swift
+      - path: App/RideBeats.swift
+      - path: Widgets/RideShown.swift
       - path: Health/HealthDays.swift
       - path: Widgets/WidgetAnswers.swift
       - path: Notices/OpenNotice.swift

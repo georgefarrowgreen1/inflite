@@ -6,9 +6,12 @@ import { filesOf, rethread } from './store.ts';
 import { binned, bodyOf, broke, keyOf, parsed, type Chip, type Env, type FileRow, type Row, type Who } from './env.ts';
 
 const enc = new TextEncoder(), plain64 = (b: Uint8Array) => { const s = b64u(b).replaceAll('-', '+').replaceAll('_', '/'); return s + '='.repeat((4 - s.length % 4) % 4); };
+/** All that's new since the first generation's mailbox could come here, whole. (`marks` and `carried` are only work to do: they aren't given out) */
+const HOME = ['domains', 'home_addresses', 'manners', 'settings', 'senders', 'stops', 'marks', 'misread', 'paid', 'crossings', 'carried'];
 /** How much is read from storage for one answer: one request can only ask for so many things. */
 const READS = 3000, PAGE = 100;
-const TABLES = { mailboxes: 'id, address, name, state', unwanted: 'address, at', bookings: 'id, message, kind, title, sub, starts, ends, zone, place, ref, from_place, to_place, status', occasions: 'series, was, starts, ends, off, title', parcels: 'id, message, shop, carrier, stage, win_from, win_to, due, delivered, ref, number', bills: 'id, message, kind, payee, category, amount, due, per' };
+const TABLES = { domains: 'domain, others, at', home_addresses: 'address, domain, at', manners: 'address, name, signature, sort, notify, main', settings: 'signature', senders: 'address, name, sort, pictures, used, last', stops: 'list, address, way, state, said, at', misread: 'sender, kind, ref, at', paid: 'payee, at, pence, kind, per, category', crossings: 'area, state, started, switched, direct, old',
+  mailboxes: 'id, address, name, state, mirror', unwanted: 'address, at', bookings: 'id, message, kind, title, sub, starts, ends, zone, place, ref, from_place, to_place, status', occasions: 'series, was, starts, ends, off, title', parcels: 'id, message, shop, carrier, stage, win_from, win_to, due, delivered, return_by, ref, number', bills: 'id, message, kind, payee, category, amount, due, per' };
 
 /** As JSON, written as it's read, so that however much there is only a little is ever held at once. */
 export async function exported(env: Env, account: string, cursor: string | undefined, wait: (p: Promise<unknown>) => void): Promise<Response> {
@@ -20,7 +23,7 @@ export async function exported(env: Env, account: string, cursor: string | undef
       await put('{'); if (first) { await put(`"addresses":${JSON.stringify(first[0]!.results)}`); for (const [i, t] of Object.keys(TABLES).entries()) await put(`,${JSON.stringify(t)}:${JSON.stringify(first[i + 1]!.results)}`); await put(','); }
       await put('"messages":['); let from = cursor ?? '', reads = 0, some = false, next: string | null = null;
       for (;;) {
-        const { results } = await env.DB.prepare('SELECT m.*, t.box FROM messages m LEFT JOIN threads t ON t.account = m.account AND t.id = m.thread WHERE m.account = ?1 AND m.id > ?2 ORDER BY m.id LIMIT ?3').bind(account, from, PAGE).all<Row & { box: string | null }>(), files = await filesOf(env.DB, account, results.map((m) => m.id));
+        const { results } = await env.DB.prepare('SELECT m.*, t.box, t.flag, t.chase AS waits FROM messages m LEFT JOIN threads t ON t.account = m.account AND t.id = m.thread WHERE m.account = ?1 AND m.id > ?2 ORDER BY m.id LIMIT ?3').bind(account, from, PAGE).all<Out>(), files = await filesOf(env.DB, account, results.map((m) => m.id));
         for (const m of results) { await put(some ? ',' : ''); await one(env, m, files.get(m.id)!, put); some = true; from = m.id; reads += 2 + files.get(m.id)!.length; if (reads >= READS) break; }
         if (reads >= READS) { next = from; break; } if (results.length < PAGE) break;
       }
@@ -29,9 +32,10 @@ export async function exported(env: Env, account: string, cursor: string | undef
   })());
   return new Response(readable, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 }
-async function one(env: Env, m: Row & { box: string | null }, files: FileRow[], put: (s: string) => Promise<void>) {
+type Out = Row & { box: string | null; flag: number | null; waits: number | null };
+async function one(env: Env, m: Out, files: FileRow[], put: (s: string) => Promise<void>) {
   const b = await bodyOf(env, m), people = (s: string) => parsed<Who[]>(s, []);
-  await put(JSON.stringify({ id: m.id, thread: m.thread, box: m.state === 'draft' ? 'drafts' : m.box, state: m.state, mailbox: m.mailbox, at: iso(m.at), from: { name: m.from_name, address: m.from_address }, to: people(m.to_json), cc: people(m.cc_json), bcc: people(m.bcc_json), subject: m.subject, unread: !!m.unread, found: parsed<Chip[]>(m.found, []), text: b.written?.text ?? b.text, html: b.written ? b.written.html ?? null : b.html || null }).slice(0, -1));
+  await put(JSON.stringify({ id: m.id, thread: m.thread, box: m.state === 'draft' ? 'drafts' : m.box, state: m.state, mailbox: m.mailbox, at: iso(m.at), from: { name: m.from_name, address: m.from_address }, to: people(m.to_json), cc: people(m.cc_json), bcc: people(m.bcc_json), subject: m.subject, unread: !!m.unread, ...(m.came ? { came: [m.came, ...parsed<string[]>(m.also, [])] } : {}), ...(m.flag ? { flagged: iso(m.flag) } : {}), ...(m.waits ? { waits: iso(m.waits) } : {}), found: parsed<Chip[]>(m.found, []), text: b.written?.text ?? b.text, html: b.written ? b.written.html ?? null : b.html || null }).slice(0, -1));
   // (as it came, it has its files in it already)
   const raw = m.raw ? await env.MAIL.get(keyOf.raw(m.account, m.id)) : null; await put(',"files":[');
   for (const [i, f] of files.entries()) { await put(`${i ? ',' : ''}${JSON.stringify({ name: f.name, type: f.mime, size: f.size }).slice(0, -1)}`); if (!raw) await contents(await env.MAIL.get(f.key), put); await put('}'); }
@@ -60,14 +64,16 @@ const orphans = (db: D1Database, account: string, ids?: string) => ['bookings', 
 /** A connected mailbox, and what came by it. What was being written stays, to be sent from another address. */
 export async function unboxed(env: Env, account: string, mailbox: string): Promise<void> {
   const db = env.DB; if (mailbox === 'inflite' || mailbox === 'gen1') throw new Refused('not_found');
-  await db.batch([db.prepare('DELETE FROM mailboxes WHERE account = ?1 AND id = ?2').bind(account, mailbox), ...orphans(db, account, mailbox), db.prepare("UPDATE messages SET state = 'failed', problem = 'That mailbox isn’t connected any more.', leaves = NULL WHERE account = ?1 AND mailbox = ?2 AND state = 'sending'").bind(account, mailbox), db.prepare("UPDATE messages SET mailbox = '', from_address = '' WHERE account = ?1 AND mailbox = ?2 AND state IN ('draft', 'failed')").bind(account, mailbox)]);
+  // (how its address was treated goes too, unless that address is also theirs here)
+  await db.batch([db.prepare('DELETE FROM manners WHERE account = ?1 AND address IN (SELECT address FROM mailboxes WHERE account = ?1 AND id = ?2) AND address NOT IN (SELECT address FROM mailboxes WHERE account = ?1 AND id <> ?2 UNION SELECT address FROM addresses WHERE account = ?1 UNION SELECT address FROM home_addresses WHERE account = ?1)').bind(account, mailbox),
+    db.prepare('DELETE FROM marks WHERE account = ?1 AND mailbox = ?2').bind(account, mailbox), db.prepare('DELETE FROM mailboxes WHERE account = ?1 AND id = ?2').bind(account, mailbox), ...orphans(db, account, mailbox), db.prepare("UPDATE messages SET state = 'failed', problem = 'That mailbox isn’t connected any more.', leaves = NULL WHERE account = ?1 AND mailbox = ?2 AND state = 'sending'").bind(account, mailbox), db.prepare("UPDATE messages SET mailbox = '', from_address = '' WHERE account = ?1 AND mailbox = ?2 AND state IN ('draft', 'failed')").bind(account, mailbox)]);
   await dropped(env, account, 'mailbox = ?2', mailbox);
 }
 export async function removed(env: Env, account: string): Promise<void> {
   const db = env.DB, address = await db.prepare('SELECT address FROM addresses WHERE account = ?1').bind(account).first<string>('address');
   // (first, so that nothing more comes in while the rest goes. The name is never given to anyone else)
-  await db.batch([...(address ? [db.prepare('INSERT INTO retired (hash, at) VALUES (?1, ?2) ON CONFLICT DO NOTHING').bind(await nameHash(plainOf(address.split('@')[0]!)), Date.now())] : []), db.prepare('DELETE FROM addresses WHERE account = ?1').bind(account), db.prepare('DELETE FROM mailboxes WHERE account = ?1').bind(account)]);
+  await db.batch([...(address ? [db.prepare('INSERT INTO retired (hash, at) VALUES (?1, ?2) ON CONFLICT DO NOTHING').bind(await nameHash(plainOf(address.split('@')[0]!)), Date.now())] : []), ...['addresses', 'home_addresses', 'domains'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account)), db.prepare('DELETE FROM mailboxes WHERE account = ?1').bind(account)]);
   await dropped(env, account, '1 = 1');
   for (;;) { const l = await env.MAIL.list({ prefix: keyOf.all(account), limit: 1000 }); await binned(env, l.objects.map((o) => o.key)); if (!l.truncated) break; }
-  await db.batch([...orphans(db, account), ...['threads', 'older_bin', 'files', 'unwanted', 'told', 'accounts', 'once'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account))]);
+  await db.batch([...orphans(db, account), ...['threads', 'older_bin', 'files', 'unwanted', 'told', 'accounts', 'once', ...HOME].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account))]);
 }

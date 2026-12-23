@@ -8,7 +8,7 @@ import { AddSheet } from '../../parts/add.tsx';
 import { putBack } from '../../parts/acts.tsx';
 import { answer, asked, changesOf, doings, doubt, itemOf, manyIn, nameOf, nextAfter, plain, reopened, said, settled, shortName, type Box, type Doing, type Draft, type Key, type Letter as Message, type Row as Thread } from '../../parts/mail.ts';
 import { useNow } from '../../parts/now.ts';
-import { change, draftHere, post, takeBack } from '../../parts/post.ts';
+import { change, draftHere, post, takeBack, under } from '../../parts/post.ts';
 import { Failed, Gone, Older } from '../../parts/state.tsx';
 import { ago, count, dayAt, dayName, listOf, sizeName, timeAt } from '../../parts/words.ts';
 import type { Listed } from '../../parts/talk.ts';
@@ -40,7 +40,7 @@ function Reading({ id, thread: row, messages: latest, older, own, images, onImag
   const messages = [...before, ...latest.filter((m) => m.state !== 'draft' && !before.some((b) => b.id === m.id))], last = messages.at(-1), [open, setOpen] = useState<Set<string>>(() => new Set(last ? [last.id] : [])), [all, setAll] = useState(false);
   // (what arrives, or is sent, while it's open is shown)
   const newest = last?.id; useEffect(() => { if (newest) setOpen((s) => s.has(newest) ? s : new Set([...s, newest])); }, [newest]);
-  const thread = settled([row], box, post.value.flatMap((j) => j.do === 'change' && j.body.unread !== undefined && !j.body.box && !j.body.later ? [j] : []), now)[0] ?? row;
+  const thread = settled([row], box, under.value.flatMap((j) => j.do === 'change' && j.body.unread !== undefined && !j.body.box && !j.body.later ? [j] : []), now)[0] ?? row;
   // (beside the list it's only been shown: it's read once someone does something with it)
   const shown = useContext(OnlyShown), seen = useRef(false); useEffect(() => { if (!shown && !seen.current && row.unread) { seen.current = true; change([id], { unread: false }, { quiet: true }); } }, [row.unread, shown]);
   const [writing, setWriting] = useState<{ draft: Draft; how: 'reply' | 'all' | 'forward' } | null>(null), [later, setLater] = useState(false), [words, setWords] = useState<Set<string>>(new Set());

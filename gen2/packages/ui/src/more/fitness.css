@@ -6,9 +6,13 @@
 .i-fitness-route circle { fill: var(--good); stroke: var(--surface); stroke-width: 2.5; }
 .i-fitness-route [data-part="end"] { fill: var(--ink); }
 
+/* (as large as a tile, among tiles) */
+.i-fitness-mark { flex: none; width: 38px; height: 38px; padding: 5px; border-radius: var(--s3); background: var(--quiet); display: block; } .i-pane .i-ls .i-fitness-mark, .i-li[data-on] .i-fitness-mark { background: var(--surface); }
+.i-fitness-mark svg { display: block; width: 100%; height: 100%; overflow: visible; } .i-fitness-mark path { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+
 .i-fitness-day { padding: var(--s3) 0; border-top: 1px solid var(--line); }
 .i-fitness-day h3 { font-size: var(--t2); font-weight: var(--bold); padding: 0 var(--s1) var(--s2); }
-.i-fitness-day h3 span { color: var(--mut); font-weight: 400; margin-inline-start: 6px; }
+.i-fitness-day h3 span { color: var(--mut); font-weight: 400; margin-inline-start: 2px; }
 .i-fitness-day > div { display: grid; gap: var(--s2); grid-template-columns: minmax(0, 1fr); }
 .i-fitness-day[data-on] { border-top: 2px solid var(--lime); }
 * + .i-fitness-week { margin-top: var(--s4); }
@@ -21,9 +25,21 @@
   .i-fitness-day h3 span { display: block; margin: 0; }
 }
 
+.i-fitness-day > div > p { padding-inline: var(--s1); }
+/* something carried to another day: its handle is beside it where there's a pointer or room, and on a phone its menu does it */
+.i-fitness-day[data-over] { background: linear-gradient(var(--lime-tint) 0 0) no-repeat; border-radius: var(--s3); }
+.i-fitness-carry { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); } .i-fitness-grip { display: none; }
+/* (a day's card is one thing to press, whole) */
+.i-fitness-day .i-card > .i-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-card); } .i-fitness-day .i-card .i-acts { position: relative; z-index: 1; }
+.i-fitness-carry[data-lift] { z-index: 3; translate: 0 var(--by); pointer-events: none; } .i-fitness-carry[data-lift] > div { border-radius: var(--r-card); box-shadow: var(--lift); }
+@media (min-width: 700px) {
+  .i-fitness-carry { grid-template-columns: minmax(0, 1fr) var(--tap); align-items: center; }
+  .i-fitness-grip { display: grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: 50%; color: var(--mut); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; pointer-events: auto; } .i-fitness-grip[aria-pressed="true"] { background: var(--ink); color: var(--ground); cursor: grabbing; }
+}
+
 /* (as tall as what's left of the screen: what's in it scrolls by itself, as a page does) */
 .i-fitness-page { display: block; border: 0; width: 100%; height: calc(100dvh - 110px); margin-bottom: calc(-104px - env(safe-area-inset-bottom)); background: transparent; color-scheme: inherit; }
 .i-fitness-page:not([data-shown]) { position: absolute; visibility: hidden; }
 .i-fitness-page[data-whole] { position: fixed; inset: 0; z-index: 30; height: 100dvh; background: var(--navy); }
 @media (min-width: 700px) { .i-fitness-page { height: calc(100dvh - 120px); margin-bottom: 0; } }
-@media (forced-colors: active) { .i-fitness-route path { stroke: CanvasText; } .i-fitness-route [data-part="under"] { stroke: Canvas; } }
+@media (forced-colors: active) { :is(.i-fitness-route, .i-fitness-mark) path { stroke: CanvasText; } .i-fitness-day[data-over] { outline: 2px solid Highlight; } .i-fitness-route [data-part="under"] { stroke: Canvas; } }

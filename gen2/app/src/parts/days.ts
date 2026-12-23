@@ -27,7 +27,7 @@ export function runsOf(days: View[], s: Pick<Span, 'first' | 'last'>, keep?: str
 /** "Tomorrow", "Saturday 26 December", "Tuesday 22 to Friday 25 December" */
 export function runName(from: string, to: string, today: string): string {
   if (from === to) return dayName(from, today); const n = daysFrom(today, from), start = n >= -1 && n <= 1 ? dayName(from, today) : from.slice(0, 7) === to.slice(0, 7) ? `${weekdayName(from)} ${Number(from.slice(8))}` : `${weekdayName(from)} ${dateName(from, today)}`;
-  return daysFrom(from, to) === 1 ? `${start} and ${dayName(to, today).replace(/^T/, 't')}` : `${start} to ${dayName(to, today).replace(/^T/, 't')}`;
+  return daysFrom(from, to) === 1 ? `${start} and ${dayName(to, today).replace(/^To(?=day|morrow)/, 'to')}` : `${start} to ${dayName(to, today).replace(/^To(?=day|morrow)/, 'to')}`;
 }
 
 /** What's written where a line's time would be. One that began on an earlier day has no time of its own here, and it isn't "All day": it may be over by one in the morning. */

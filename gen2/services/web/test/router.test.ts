@@ -1,9 +1,11 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { Refused, type RouteName } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts'; import { z } from 'zod';
-import { policyOf, workerPolicy } from '../src/headers.ts';
+import { mostOf } from '../src/guard.ts'; import { policyOf, workerPolicy } from '../src/headers.ts';
 import { OWN, answerOf, codeOf, names, requestFor, specOf, stage } from './fake.ts';
 const closed = (n: RouteName) => specOf(n).access === 'internal' || !specOf(n).path.startsWith('/v2/'), open = names.filter((n) => !closed(n));
 const outside = (n: RouteName) => specOf(n).access === 'public' && specOf(n).raw === 'in', write = (n: RouteName) => specOf(n).method !== 'GET';
+/** The streams: opened as a WebSocket, and from a page of ours. */
+const SOCKETS: RouteName[] = ['live', 'astra.world', 'astra.pair'], socket = (n: RouteName) => SOCKETS.includes(n);
 /** Asked of a service itself, or done here: either way, what the front door must never do for someone it refused. */
 const nothing = (s: ReturnType<typeof stage>, n: RouteName) => assert.deepEqual(s.names(), [], `${n} reached a service`);
 
@@ -13,7 +15,7 @@ test('what’s for the services alone is never served, whoever asks', async () =
 });
 test('signed out: every route but the public ones says so, and nothing is asked', async () => {
   for (const n of open.filter((x) => specOf(x).access !== 'public')) for (const headers of [{}, { cookie: '__Host-inflite=ended' }] as Record<string, string>[]) {
-    const s = stage(), r = await s.go(requestFor(n, { headers: n === 'live' ? { ...headers, upgrade: 'websocket', origin: OWN } : headers })); assert.equal(await codeOf(r), 'signed_out', n); assert.match(r.headers.get('www-authenticate') ?? '', /resource_metadata="https:\/\/2\.inflite\.ai\/\.well-known\/oauth-protected-resource\/v2"/); nothing(s, n);
+    const s = stage(), r = await s.go(requestFor(n, { headers: socket(n) ? { ...headers, upgrade: 'websocket', origin: OWN } : headers })); assert.equal(await codeOf(r), 'signed_out', n); assert.match(r.headers.get('www-authenticate') ?? '', /resource_metadata="https:\/\/2\.inflite\.ai\/\.well-known\/oauth-protected-resource\/v2"/); nothing(s, n);
   }
 });
 test('another site can’t write as someone, whatever it leaves out', async () => {
@@ -22,7 +24,7 @@ test('another site can’t write as someone, whatever it leaves out', async () =
   }
 });
 test('another site can’t read as someone either', async () => {
-  for (const n of open.filter((x) => !write(x) && x !== 'live')) for (const site of ['cross-site', 'same-site']) { const s = stage(), r = await s.go(requestFor(n, { headers: { ...s.as('good'), 'sec-fetch-site': site } })); assert.equal(await codeOf(r), 'not_allowed', n); nothing(s, n); }
+  for (const n of open.filter((x) => !write(x) && !socket(x))) for (const site of ['cross-site', 'same-site']) { const s = stage(), r = await s.go(requestFor(n, { headers: { ...s.as('good'), 'sec-fetch-site': site } })); assert.equal(await codeOf(r), 'not_allowed', n); nothing(s, n); }
   const s = stage(); s.answers['connections.back'] = () => new Response(null, { status: 303, headers: { location: '/settings/connections' } });
   const back = await s.go(requestFor('connections.back', { headers: { ...s.as('good'), 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate' } })); assert.equal(back.status, 303, 'coming back from signing in to a service is another site’s link'); assert.equal(back.headers.get('location'), '/settings/connections');
   s.answers['connections.back'] = () => new Response(null, { status: 302, headers: { location: 'https://evil.example/' } }); const old = console.error; console.error = () => {}; assert.equal(await codeOf(await s.go(requestFor('connections.back', { headers: s.as('good') }))), 'broken', 'never sent on somewhere else'); console.error = old;
@@ -33,7 +35,7 @@ test('a passkey older than ten minutes has to be used again', async () => {
 });
 test('guests, and keys without the permission, are refused', async () => {
   for (const n of open.filter((x) => specOf(x).guests === false)) { const s = stage({ actor: { role: 'guest' } }); assert.equal(await codeOf(await s.go(requestFor(n, { headers: s.as('good') }))), 'not_allowed', n); nothing(s, n); }
-  for (const n of open.filter((x) => specOf(x).access !== 'public' && x !== 'live')) { const s = stage(); s.people['if2_key12345'] = testActor({ via: 'token', scopes: [], fresh: false }); assert.equal(await codeOf(await s.go(requestFor(n, { origin: null, headers: { authorization: 'Bearer if2_key12345' } }))), 'not_allowed', n); nothing(s, n); }
+  for (const n of open.filter((x) => specOf(x).access !== 'public' && !socket(x))) { const s = stage(); s.people['if2_key12345'] = testActor({ via: 'token', scopes: [], fresh: false }); assert.equal(await codeOf(await s.go(requestFor(n, { origin: null, headers: { authorization: 'Bearer if2_key12345' } }))), 'not_allowed', n); nothing(s, n); }
 });
 test('what’s for whoever runs InFlite is for nobody else', async () => {
   const theirs = open.filter((x) => specOf(x).access === 'owner'); assert.ok(theirs.length > 4);
@@ -50,7 +52,7 @@ test('someone who’s leaving can keep it, take a copy or go, and nothing else',
 });
 test('every other route reaches its own service once, with checked input, and its answer comes back', async () => {
   // (the front door's own aren't any one service's. By name, so that a new one is either in a service or thought about here)
-  const here = new Set<RouteName>(['live', 'signin.gen1', 'signin.gen1.look', 'me.export', 'me.delete', 'access.notme', 'app.ask', 'app.allow', 'owner.look', 'people.help', 'first.look', 'first.join', 'contact.send', 'health']);
+  const here = new Set<RouteName>([...SOCKETS, 'signin.gen1', 'signin.gen1.look', 'me.export', 'me.delete', 'access.notme', 'app.ask', 'app.allow', 'owner.look', 'people.help', 'first.look', 'first.join', 'contact.send', 'health']);
   // (what has to have one thing or another, which its schema can't say)
   const one: Partial<Record<RouteName, unknown>> = { 'chat.ask': { account: 'acc_ada' } };
   for (const n of open.filter((x) => !here.has(x))) {
@@ -121,10 +123,16 @@ test('something a service sends from outside comes in with its own key and nobod
   const s = stage(), r = await s.go('/v2/in/apple-health', { method: 'POST', headers: { ...s.as('good'), authorization: 'Bearer theirs', 'x-signature': 'sig', 'x-inflite-call': 'forged', origin: 'https://phone.example', 'content-length': '2' }, body: '{}' });
   assert.equal(r.status, 200); const a = s.asked[0]!; assert.equal(a.call.actor, null); assert.equal(a.request!.headers.get('authorization'), 'Bearer theirs'); assert.equal(a.request!.headers.get('cookie'), null); assert.notEqual(a.request!.headers.get('x-inflite-call'), 'forged'); assert.equal(await a.request!.text(), '{}');
 });
-test('the stream opens only from this site', async () => {
-  const s = stage(), go = (h: Record<string, string>) => s.go('/v2/live', { headers: { ...s.as('good'), ...h } });
-  assert.equal(await codeOf(await go({ origin: OWN })), 'bad_request'); for (const o of [undefined, 'https://evil.example', 'https://inflite.ai', 'null']) assert.equal(await codeOf(await go({ upgrade: 'websocket', ...(o ? { origin: o } : {}) })), 'not_allowed', o);
-  assert.deepEqual(s.names(), []); s.answers.live = () => new Response('hello'); assert.equal((await go({ upgrade: 'websocket', origin: OWN })).status, 200); assert.equal(s.asked[0]!.request!.headers.get('upgrade'), 'websocket');
+test('a stream opens only from this site, and only to the service whose it is', async () => {
+  for (const [n, path] of [['live', '/v2/live'], ['astra.world', '/v2/astra/world'], ['astra.pair', '/v2/astra/pair?as=phone']] as const) {
+    const s = stage(), go = (h: Record<string, string>) => s.go(path, { headers: { ...s.as('good'), ...h } });
+    assert.equal(await codeOf(await go({ origin: OWN })), 'bad_request', n); for (const o of [undefined, 'https://evil.example', 'https://inflite.ai', 'null']) assert.equal(await codeOf(await go({ upgrade: 'websocket', ...(o ? { origin: o } : {}) })), 'not_allowed', `${n} from ${o}`);
+    assert.deepEqual(s.names(), []); s.answers[n] = () => new Response('hello'); assert.equal((await go({ upgrade: 'websocket', origin: OWN, 'sec-websocket-key': 'k' })).status, 200); assert.deepEqual([s.asked[0]!.name, s.asked[0]!.service], [n, 'live']); for (const h of ['upgrade', 'sec-websocket-key']) assert.ok(s.asked[0]!.request!.headers.get(h), `${n} ${h}`);
+  }
+});
+test('a ride, a road and a garage each have their own room, and no more', async () => {
+  const MB = 1024 * 1024; for (const [n, most] of [['fitness.add', 25 * MB + 64 * 1024], ['workouts.read', 5 * MB], ['astra.road.keep', 2 * MB], ['astra.keep', MB / 2]] as const) assert.equal(mostOf(n), most, n);
+  for (const [size, code] of [[25 * MB, 'ok'], [26 * MB, 'too_big']] as const) { const s = stage(), r = await s.go('/v2/fitness/files?name=ride.fit', { method: 'POST', headers: { ...s.as('good'), origin: OWN, 'content-type': 'application/octet-stream', 'content-length': String(size) }, body: 'x' }); assert.equal(r.ok ? 'ok' : await codeOf(r), code); }
 });
 test('Gen 1’s cookie is read once, for carrying on, and nowhere else', async () => {
   const gen1 = 'g'.repeat(43), s = stage(), head = { cookie: `__Secure-account=${gen1}` };

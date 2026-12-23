@@ -1,6 +1,6 @@
 // However a message is written, it's read in no time, and one that's written the ordinary way is read just as it was.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { jsonLd, microdata } from '../../../../email/src/spot.js';
+import { jsonLd, microdata } from '../reader/spot.js';
 import { eml, world } from './fakes.ts'; import { forBookings, inWords } from '../src/plainer.ts';
 
 const MB = 1024 ** 2, fill = (s: string, n = MB) => s.repeat(Math.ceil(n / s.length)), within = (ms: number, what: string, f: () => unknown) => { const t = performance.now(); f(); const took = performance.now() - t; assert.ok(took < ms, `${what}: ${Math.round(took)} ms`); };

@@ -1,17 +1,20 @@
 // What mail is given, and how a message is kept: its row in D1, its words and files in R2, all under whose they are.
-import type { FoundJob, SendJob } from '@inflite/contract';
+import type { CrossJob, FoundJob, MarkJob, SendJob, StopJob } from '@inflite/contract';
 import { b64u, faultOf } from '@inflite/server';
 
+export type Job = FoundJob | SendJob | MarkJob | StopJob | CrossJob;
 export interface Env {
   DB: D1Database; MAIL: R2Bucket;
   /** Cloudflare's own sending, for InFlite addresses */
   EMAIL: { send(m: EmailMessageBuilder): Promise<{ messageId?: string } | void> };
-  /** live's queue: what was found in a message, and what a connected mailbox has to send */
-  FOUND: { send(j: FoundJob | SendJob): Promise<unknown> };
+  /** live's queue: what was found in a message, what a connected mailbox has to send or be told, a sender to ask to stop, and Day to bring into line */
+  FOUND: { send(j: Job, o?: { delaySeconds?: number }): Promise<unknown> };
   /** the first generation's Mail, while both run */
   GEN1MAIL?: { fetch(r: Request): Promise<Response> };
+  /** the first generation's Mail as it's kept, to move it here. Only ./old reads them, and only ./old/back.ts writes */
+  OLD_DB?: D1Database; OLD_MAIL?: R2Bucket;
   /** where people reach InFlite, for the links in what it sends */ ORIGIN?: string;
-  KEEP_KEY: string; MAIL_DOMAIN?: string; MAIL_READER?: string; /** seconds a message can be taken back for */ HOLD?: string;
+  KEEP_KEY: string; MAIL_DOMAIN?: string; /** a whole domain that's one person's */ HOME_DOMAIN?: string; MAIL_READER?: string; /** seconds a message can be taken back for */ HOLD?: string;
 }
 export const MIN = 60e3, HOUR = 36e5, DAY = 864e5, MB = 1024 * 1024;
 export const domainOf = (env: Env) => env.MAIL_DOMAIN || 'me.inflite.ai';
@@ -25,7 +28,15 @@ export interface Row {
   from_name: string; from_address: string; to_json: string; cc_json: string; bcc_json: string; reply_to: string | null; people: string; subject: string; preview: string; at: number;
   unread: number; files: number; size: number; bulk: number; doubt: number; found: string | null; body: string | null; raw: number; leaves: number | null; claimed: number | null; fetched: number | null;
   tries: number; problem: string | null; pass: string | null; word: number | null;
+  /** which of their addresses it came to, and any others, as JSON */ came: string | null; also: string | null;
+  /** 1 an update, 0 a person's, null not decided: then `bulk` says */ news: number | null;
+  /** how to unsubscribe, as JSON; '' for no way; null not looked for */ stop: string | null;
+  /** 1 when it's from who it says */ proved: number | null;
+  /** one being sent: when to say that nobody has answered it */ chase: number | null;
+  /** one being written: 0 when its signature is left off */ sign: number | null;
 }
+/** What a conversation's row has besides. `flag`: when it was flagged. `chase`: when to say nobody has answered `chasing`; `quiet`: when that was said, which its label shows while it's in the inbox. */
+export interface Kept { flag: number | null; chase: number | null; chasing: string | null; quiet: number | null }
 export interface FileRow { account: string; id: string; message: string | null; name: string; mime: string; size: number; cid: string | null; origin: string | null; pos: number; key: string; at: number }
 /** A message's words. `written` is what was typed here, before a name and the message it answers were added. */
 export interface Body { text: string; html: string; /** what it answers, for a mailbox that adds that itself */ quote?: unknown; written?: { text: string; html?: string; /** the message it answers */ reply?: string; quote?: 'none' | 'reply' | 'forward' } }

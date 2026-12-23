@@ -275,8 +275,8 @@ ul, ol { list-style: none; }
 
 /* fields */
 .i-field { display: grid; gap: 5px; align-content: start; }
-.i-field > label, .i-field > .i-lab { font-size: var(--t2); font-weight: 600; }
-.i-in { width: 100%; min-height: var(--tap); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-field); padding: 10px 13px; font-size: max(16px, var(--t3)); }
+.i-field > label, .i-field > .i-lab { color: var(--ink); font-size: var(--t2); font-weight: 600; }
+.i-in { color: var(--ink); width: 100%; min-height: var(--tap); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-field); padding: 10px 13px; font-size: max(16px, var(--t3)); }
 .i-pane .i-in, .i-sheet .i-in { background: var(--ground); }
 /* (the browser's own list, with our arrow) */
 .i-sel { position: relative; display: block; }

@@ -15,7 +15,8 @@ async function tied(c: C, account: string, other: string, is: Tie): Promise<void
     // (the first generation's list of friends is about to be out of date too)
     db.prepare('DELETE FROM cache WHERE key = ?1').bind(`flock:${account}`),
   ]);
-  if (did!.results.length) for (const a of [account, other]) c.touch(a, 'photos');
+  // (and who may ride together in Astra)
+  if (did!.results.length) for (const a of [account, other]) { c.touch(a, 'photos'); c.touch(a, 'astra'); }
 }
 /** The front door says it as the one it's about. Nobody meets themselves. */
 const whose = (c: C, b: { account: string; other: string }) => { if (c.actor.account !== b.account) throw new Refused('bad_request'); return b.account !== b.other; };

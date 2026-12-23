@@ -7,7 +7,7 @@ import { BOXES, boxHref, changesOf, claimable, doings, itemOf, laterSaid, nextAf
 import { Me } from '../../parts/me.tsx';
 import { useNow } from '../../parts/now.ts';
 import { useSettled } from '../../parts/pick.tsx';
-import { binDraft, change, draftRows, hold, post } from '../../parts/post.ts';
+import { binDraft, change, draftRows, hold, under } from '../../parts/post.ts';
 import { Failed, MissingSources, More, NoMatch, Older } from '../../parts/state.tsx';
 import type { Listed } from '../../parts/talk.ts';
 import { useWhose } from '../../parts/whose.ts';
@@ -28,7 +28,7 @@ const keyed = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
 const hrefTo = (id: string) => `/mail/${encodeURIComponent(id)}`;
 export function Letters({ box, at, find }: { box: Box; at?: string; find?: string }) {
   const { now, zone } = useNow(), { route: own, all: addresses, domain } = useOwn(), whose = useWhose(), [q, setQ] = useState(find ?? ''), asked = useSettled(q.trim()), ask: Asked = { box, ...(asked ? { q: asked } : {}), ...(at ? { mailbox: at } : {}) }, key = JSON.stringify(ask);
-  const first = useRoute('mail.list', { query: ask }, { hold: true, fresh: 5000 }), [pages, setPages] = useState(0), [got, setGot] = useState<Record<number, Got>>({}), things = useFromMail(), jobs = post.value;
+  const first = useRoute('mail.list', { query: ask }, { hold: true, fresh: 5000 }), [pages, setPages] = useState(0), [got, setGot] = useState<Record<number, Got>>({}), things = useFromMail(), jobs = under.value;
   useEffect(() => { setPages(0); setGot({}); }, [key]);
   const [chosen, setChosen] = useState<Set<string> | null>(null), [sheet, setSheet] = useState<{ on: Letter[]; is: 'acts' | 'later' | 'bin' } | 'keys' | null>(null); useEffect(() => { setChosen(null); }, [box, at]);
   const { rows, next } = useMemo(() => {

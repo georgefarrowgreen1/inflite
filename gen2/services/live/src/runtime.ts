@@ -1,6 +1,6 @@
 // What a connector is given: its own hosts, its own sign-in, one first-generation door and the way to the mail
 // service. It never sees a token, a database or anyone else's data, and everything stops the moment it's paused.
-import { Refused, SignedOut, TryLater, type Actor, type Api, type Call, type Connector, type ServiceBinding } from '@inflite/contract';
+import { Refused, SignedOut, TryLater, type Actor, type Api, type Call, type Connector, type Mark, type ServiceBinding } from '@inflite/contract';
 import { gen1Fetch, newId, rawCall, type Gen1Host } from '@inflite/server';
 import { TooBig, after, checkHost, listed, publicHost, reach } from './safe.ts';
 import type { Deps, Env, Tell } from './types.ts';
@@ -13,6 +13,8 @@ export interface Door {
   say(line: string): void;
   /** a message this mailbox gave, handed to mail */
   mail(raw: Uint8Array, at: { uid: string; seen: boolean; sent?: boolean }): Promise<void>;
+  /** what's read and put away here is to be so there, and the other way about. Without it, `seen` is told of nothing */
+  mirror?: boolean; seen?(changes: Mark[]): Promise<void>;
   /** the mailbox server it has just opened, whose word on who sent a message mail believes */
   reads(host: string): void;
 }
@@ -29,7 +31,7 @@ export function apiFor(o: Door): Api {
     } catch (e) { alive(); if (e instanceof Refused || e instanceof TryLater || e instanceof TooBig) throw e; throw new TryLater(300, `${c.name} isn’t answering`); }
   };
   const api: Api = {
-    fields: o.fields, zone: o.actor.zone, now: new Date(deps.now()),
+    fields: o.fields, zone: o.actor.zone, now: new Date(deps.now()), mirror: !!o.mirror,
     async fetch(url, init = {}) {
       alive(); let token = await o.token?.(), r = await go(url, init, token); alive();
       if (r.status === 401 && o.token) {
@@ -62,15 +64,16 @@ export function apiFor(o: Door): Api {
       return { readable: s.readable, writable: s.writable, close: over, ...secure && { secure: async () => { alive(); s = await secure(); return { readable: s.readable, writable: s.writable, close: over }; } } };
     },
     async mail(raw, at) { alive(); await o.mail(raw, at); alive(); },
+    async seen(changes) { alive(); if (o.mirror && changes.length) await o.seen?.(changes); alive(); },
     log: (line) => o.say(String(line).slice(0, 200)),
   };
   return api;
 }
 
 /** A call whose body or answer is bytes, to another service. */
-export async function bytes(to: ServiceBinding, actor: Actor, route: 'mail.ingest' | 'mail.out', a: { params?: Record<string, string>; query?: Record<string, unknown> }, raw?: Uint8Array): Promise<{ r: Response; touched: Touched[]; tell: Tell[] }> {
+export async function bytes(to: ServiceBinding, actor: Actor, route: 'mail.ingest' | 'mail.out' | 'fitness.ingest' | 'fitness.out', a: { params?: Record<string, string>; query?: Record<string, unknown> }, raw?: Uint8Array): Promise<{ r: Response; touched: Touched[]; tell: Tell[] }> {
   const call = rawCall({ route, actor, params: a.params ?? {}, query: a.query ?? {}, body: undefined, request: newId('req'), origin: '' } as unknown as Call);
-  const r = await to.fetch(new Request('https://mail/', { method: raw ? 'POST' : 'GET', headers: { 'x-inflite-call': call, ...raw && { 'content-type': 'message/rfc822', 'content-length': String(raw.byteLength) } }, body: raw as BodyInit | undefined }));
+  const r = await to.fetch(new Request('https://service/', { method: raw ? 'POST' : 'GET', headers: { 'x-inflite-call': call, ...raw && { 'content-type': route === 'mail.ingest' ? 'message/rfc822' : 'application/octet-stream', 'content-length': String(raw.byteLength) } }, body: raw as BodyInit | undefined }));
   if (!r.ok) { const e = (await r.json().catch(() => null) as { error?: { code?: Refused['code']; message?: string; retry?: number } } | null)?.error; throw new Refused(e?.code ?? 'broken', e?.message, { retry: e?.retry }); }
   let after: { touched?: Touched[]; tell?: Tell[] } = {}; try { after = JSON.parse(decodeURIComponent(r.headers.get('x-inflite-after') ?? '{}')); } catch { /* nothing to pass on */ }
   return { r, touched: after.touched ?? [], tell: after.tell ?? [] };

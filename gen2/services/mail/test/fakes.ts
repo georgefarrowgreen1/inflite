@@ -1,10 +1,10 @@
 // For tests: storage, a queue, a sender and the first generation's Mail, each as small as it can be and still say no.
 import { join } from 'node:path';
-import type { Actor, FoundJob, SendJob } from '@inflite/contract';
+import type { Actor } from '@inflite/contract';
 import { testActor, testDb, tester } from '@inflite/server/testing.ts';
 import { handlers } from '../src/handlers.ts';
 import { incoming } from '../src/receive.ts';
-import type { Env } from '../src/env.ts';
+import type { Env, Job } from '../src/env.ts';
 
 const enc = new TextEncoder(), wait = globalThis.setTimeout;
 // (a message waits to be taken back: that wait never keeps a finished test from ending)
@@ -22,7 +22,7 @@ export class Bucket {
 }
 export type Sent = { from: { email: string; name: string } | string; to?: unknown[]; cc?: unknown[]; bcc?: unknown[]; subject: string; text: string; html: string; headers?: Record<string, string>; attachments?: { filename: string; content: Uint8Array }[] };
 export function world(o: Partial<Env> = {}) {
-  const bucket = new Bucket(), jobs: (FoundJob | SendJob)[] = [], sent: Sent[] = [], mood = { send: null as null | (() => unknown), queue: true };
+  const bucket = new Bucket(), jobs: Job[] = [], sent: Sent[] = [], mood = { send: null as null | (() => unknown), queue: true };
   const env: Env = {
     DB: testDb(join(import.meta.dirname, '../migrations')), MAIL: bucket as unknown as R2Bucket, KEEP_KEY: 'k'.repeat(40), HOLD: '30',
     EMAIL: { async send(m) { await mood.send?.(); sent.push(m as unknown as Sent); return { messageId: `<out-${sent.length}@me.inflite.ai>` }; } }, FOUND: { async send(j) { if (!mood.queue) throw new Error('the queue is down'); jobs.push(structuredClone(j)); } }, ...o,

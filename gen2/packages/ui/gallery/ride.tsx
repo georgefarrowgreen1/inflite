@@ -1,4 +1,32 @@
-// The parts in ../src/more/ride.tsx, in every state.
+// The parts in ../src/more/ride.tsx, in every state. The map and the session's shape are other files' parts, so what stands for them here is a drawing.
+import { useEffect, useState } from 'preact/hooks';
+import { Button, Card, ClimbAhead, Door, HoldButton, Label, Pages, Reading, RecordBar, RideScreen, RoundButton, RouteLine, Source, Stack, Standings, Text, type Effort, type RideReading, type RideStep, type Standing } from '../src/index.ts';
 import type { Views } from './all.ts';
 
-export const views: Views = {};
+const nothing = () => {}, cells: RideReading[] = [['31.4', 'km an hour', '31.4 km an hour'], ['148', 'heart rate', '148 beats a minute'], ['88', 'cadence', 'Cadence 88'], ['18.6', 'km', '18.6 km'], ['36:20', 'time', '36 minutes 20 seconds'], ['142', 'm climbed', '142 metres climbed']].map(([value, unit, said]) => ({ value: value!, unit: unit!, said: said! }));
+const LOOP = 'M210 330C150 300 120 230 170 180S280 150 320 100S450 50 520 90S640 170 610 240S520 300 450 290S300 380 210 330', map = <RouteLine d={LOOP} w={700} h={430} from={[210, 330]} label="Where you are" />;
+const top = <><RoundButton glyph="down" label="Make it small, and go on recording" onClick={nothing} /><Source>GPS good</Source><RoundButton glyph="gear" label="Sensors and what’s shown" onClick={nothing} /></>, foot = <><RoundButton glyph="repeat" label="Mark a lap" onClick={nothing} /><RoundButton glyph="pause" label="Pause" kind="go" onClick={nothing} /><RoundButton glyph="lock" label="Lock the screen" onClick={nothing} /></>;
+const shape = <svg viewBox="0 0 100 20" preserveAspectRatio="none" height="64" width="100%" aria-hidden="true">{[[0, 22, 9], [23, 15, 20], [39, 7, 7], [47, 15, 20], [63, 7, 7], [71, 15, 20], [87, 13, 8]].map(([x, w, h]) => <rect key={x} x={x} y={20 - h!} width={w} height={h} fill="currentColor" opacity={h! > 10 ? .8 : .35} />)}</svg>;
+const step: RideStep = { said: 'Hold 230 to 245 W', detail: 'Step 4 of 7, the second of three', left: '6:12 left', next: 'Then 5 minutes easy', shape }, main: RideReading = { value: '238', unit: 'watts', said: '238 watts' }, long: RideReading = { value: '1:12:04', unit: 'time', said: '1 hour, 12 minutes and 4 seconds' };
+const none = cells.map((c) => ({ ...c, value: '–', said: `No ${c.unit}` })), all = { label: 'Recording a ride', top, foot };
+
+function Paged() { const [told, tell] = useState(''); useEffect(() => tell('5 km, 9 minutes 40 seconds'), []); return <RideScreen {...all} main={long} cells={[cells.slice(0, 3), cells.slice(3), cells.slice(1, 5)]} side={map} told={told} />; }
+function Dim() { const [dim, set] = useState(true); return <RideScreen {...all} main={main} step={step} cells={cells.slice(1, 3)} side={map} dim={dim} onWake={() => set(false)} />; }
+function Held() { const [n, set] = useState(0); return <Stack><Label>Held to be done</Label><HoldButton label="Hold to finish" held="Keep holding" ask="Finish the ride?" yes="Finish" onDone={() => set(n + 1)} /><Text live>{n ? `Finished ${n === 1 ? 'once' : `${n} times`}` : 'Still going'}</Text><RecordBar said="Recording, 1:12:04, 31.4 km" href="#record" /><RecordBar paused said="Paused, 1:12:04, 31.4 km" href="#record" /></Stack>; }
+function Turned() { const [at, set] = useState(0); return <Stack><Label>Pages</Label><Card><Pages label="More readings" at={at} onAt={set}>{cells.slice(0, 3).map((c) => <Reading key={c.unit} {...c} size="main" />)}</Pages></Card><Text>{`Showing ${cells[at]!.unit}`}</Text></Stack>; }
+const five: Standing[] = [{ id: 'ada', place: 1, name: 'Ada Lind', gap: 'Leader', colour: 'blue', note: 'Blue team' }, { id: 'tom', place: 2, name: 'Tom Reyes', gap: '+0:04', colour: 'amber', note: 'Orange team' }, { id: 'maya', place: 3, name: 'Maya Okafor', gap: '+0:09', colour: 'blue', note: 'Blue team' }, { id: 'long', place: 4, name: 'Someone whose whole name goes on for longer than there’s room', gap: '+1:32' }, { id: 'out', place: null, name: 'Jo', gap: '–', note: 'Sensor not seen' }];
+function Order() { const [rows, set] = useState(five), pass = () => { const [a, b, c, ...rest] = rows as [Standing, Standing, Standing, ...Standing[]]; set([{ ...a }, { ...c, place: 2, gap: '+0:03' }, { ...b, place: 3, gap: '+0:05' }, ...rest]); }; return <Stack><Label>Sunday hill</Label><Standings rows={rows} you="maya" /><Button onClick={pass}>Swap second and third</Button></Stack>; }
+const hill = [[0, 40, 2], [300, 48, 3], [700, 66, 5], [1100, 98, 6], [1500, 124, 4], [1800, 136, 2], [2100, 140, 1], [2400, 139, 1]].map(([at, height, level]) => ({ at: at!, height: height!, level: level as Effort }));
+
+export const views: Views = {
+  screen: () => <RideScreen {...all} main={main} step={step} cells={cells} side={map} />,
+  free: () => <RideScreen {...all} main={{ value: '31.4', unit: 'km an hour', said: '31.4 km an hour' }} cells={cells.slice(1)} side={map} />,
+  plain: () => <RideScreen {...all} main={long} cells={cells.slice(0, 3)} />,
+  late: () => <RideScreen {...all} top={<Source>Catching up…</Source>} main={main} cells={cells} side={<ClimbAhead points={hill} length="2.4 km" climb="100 m up" said="A climb of 2.4 km, 100 m up" />} foot={<Button disabled>Pause</Button>} late />,
+  nothing: () => <RideScreen {...all} main={{ value: '–', unit: 'km an hour', said: 'No speed yet' }} cells={none} foot={<Button kind="go">Start</Button>} />,
+  paused: () => <RideScreen {...all} main={long} cells={cells.slice(0, 3)} side={map} foot={<><HoldButton label="Hold to finish" held="Keep holding" ask="Finish the ride?" yes="Finish" onDone={nothing} /><Button kind="go">Carry on</Button></>} />,
+  pages: Paged, dim: Dim, held: Held, turned: Turned, standings: Order,
+  next: () => <RideScreen {...all} main={main} cells={cells.slice(0, 3)} side={<Stack gap={2}><ClimbAhead points={hill} length="2.4 km" climb="100 m up" said="A climb of 2.4 km, 100 m up, in 300 m" /><Button wide>Left, over the pass</Button><Button wide>Right, along the lake</Button></Stack>} />,
+  door: () => <Stack><Door src="./door.svg" title="You’ve a ride waiting" detail="Coastlands, 32 min, 18.4 km" actions={<><Button kind="go">Carry on</Button><Button>Save it as it is</Button><Button kind="plain">Throw it away</Button></>} /><Door src="./not-there.webp" title="Its picture didn’t come" detail="So it’s navy, and as easy to read" actions={<Button>Choose a route</Button>} /></Stack>,
+  climb: () => <Stack><Label>What’s ahead</Label><ClimbAhead points={hill} length="2.4 km" climb="100 m up" said="A climb of 2.4 km, 100 m up, steepest in the middle" /><ClimbAhead points={[{ at: 0, height: 12 }, { at: 1000, height: 14 }]} length="1 km" climb="Nearly flat" said="Nearly flat for 1 km" /><ClimbAhead points={[]} length="" climb="No road ahead yet" said="No road ahead yet" /></Stack>,
+};

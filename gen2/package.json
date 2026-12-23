@@ -19,7 +19,7 @@
     "types": "tsc --noEmit -p tsconfig.json",
     "lint": "node tools/lint-design.mjs && node tools/lint-walls.mjs",
     "docs": "node tools/docs.mjs",
-    "test": "node --test --test-concurrency=4 \"packages/*/test/*.test.ts\" \"services/*/test/*.test.ts\" \"connectors/test/*.test.ts\" \"tools/test/*.test.ts\" \"app/test/*.test.ts\"",
+    "test": "node --test --test-concurrency=4 \"packages/*/test/*.test.ts\" \"packages/*/test/**/*.test.mjs\" \"services/*/test/*.test.ts\" \"connectors/test/*.test.ts\" \"tools/test/*.test.ts\" \"app/test/*.test.ts\"",
     "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.ts\"",
     "ready": "node tools/ready.mjs",
     "release": "node tools/release.mjs",

@@ -166,6 +166,45 @@ final class SharingTests: XCTestCase {
     XCTAssertEqual(Sharing.waiting(shelf: shelf), 0)
   }
 
+  func testARideWaitsForThePageAndIsNeverSentFromHere() async throws {
+    let first = try share(.fitness, at: Date(timeIntervalSince1970: 100), title: "Ride", file: "123456"), other = try share(.library, id: UUID(), at: Date(timeIntervalSince1970: 200), file: "654")
+    await send { _ in nil }
+    XCTAssertEqual(PretendSite.asked.count, 1, "only what’s for Library")
+    XCTAssertEqual(Sharing.toSeal(shelf: shelf), [])
+    XCTAssertEqual(Sharing.toFitness(shelf: shelf), [ToFitness(id: first, n: 0, name: "boiler.txt", size: 6)])
+    let whole = try XCTUnwrap(Sharing.bytes(first, 0, from: 0, shelf: shelf)), rest = try XCTUnwrap(Sharing.bytes(first, 0, from: 4, shelf: shelf)), past = try XCTUnwrap(Sharing.bytes(first, 0, from: 9, shelf: shelf))
+    XCTAssertEqual(whole.bytes, Data("123456".utf8))
+    XCTAssertTrue(whole.whole)
+    XCTAssertEqual(rest.bytes, Data("56".utf8))
+    XCTAssertTrue(past.bytes.isEmpty && past.whole)
+    XCTAssertNil(Sharing.bytes(first, 1, from: 0, shelf: shelf), "there’s only one")
+    XCTAssertNil(Sharing.bytes(other, 0, from: 0, shelf: shelf), "nothing the page has no business with")
+    Sharing.took([first, other], shelf: shelf)
+    XCTAssertEqual(Sharing.things(shelf: shelf).map(\.id), [other])
+  }
+
+  func testWhatAFileFromAWatchIs() {
+    func of(_ words: String) -> Training? { Training.of(Data(words.utf8)) }
+    let gpx = #"<?xml version="1.0"?><gpx version="1.1"><metadata><time>2026-07-01T06:00:00Z</time></metadata>"#
+    XCTAssertEqual(of(gpx + #"<trk><trkseg><trkpt lat="51.2" lon="-0.4"><time>2026-07-01T06:00:01Z</time></trkpt></trkseg></trk></gpx>"#), .activity)
+    XCTAssertEqual(of(gpx + #"<trk><trkseg><trkpt lat="51.2" lon="-0.4"><ele>90</ele></trkpt></trkseg></trk></gpx>"#), .route, "nobody’s been anywhere")
+    XCTAssertEqual(of(gpx + #"<rte><rtept lat="51.2" lon="-0.4"/></rte></gpx>"#), .route)
+    XCTAssertEqual(of("<TrainingCenterDatabase><Activities><Activity/></Activities></TrainingCenterDatabase>"), .activity)
+    XCTAssertEqual(of("<TrainingCenterDatabase><Courses><Course/></Courses></TrainingCenterDatabase>"), .route)
+    XCTAssertEqual(of("<TrainingCenterDatabase><Workouts><Workout/></Workouts></TrainingCenterDatabase>"), .workout)
+    for words in ["", "gpx", "<html><gpx-like/></html>", "A ride"] { XCTAssertNil(of(words), words) }
+    // a FIT begins with what it is: a header, one definition (message 0, two fields: when it was made, and its type), and that message
+    func fit(_ type: UInt8, header: UInt8 = 14) -> Data {
+      Data([header, 0x20, 0, 0, 30, 0, 0, 0] + Array(".FIT".utf8) + [UInt8](repeating: 0, count: Int(header) - 12) + [0x40, 0, 0, 0, 0, 2, 4, 4, 0x86, 0, 1, 0, 0, 1, 2, 3, 4, type, 0, 0])
+    }
+    XCTAssertEqual(Training.of(fit(4)), .activity)
+    XCTAssertEqual(Training.of(fit(4, header: 12)), .activity)
+    XCTAssertEqual(Training.of(fit(5)), .workout)
+    XCTAssertEqual(Training.of(fit(6)), .route)
+    XCTAssertNil(Training.of(fit(2)), "a watch’s settings")
+    for n in 0..<fit(4).count { _ = Training.of(fit(4).prefix(n)) }
+  }
+
   func testATask() throws {
     let thing = SharedThing(id: id, account: "acc_ada", at: Date(), place: .task, title: "Fix the boiler", text: "It hisses", link: "https://example.com/b", due: "2026-12-22", files: [])
     let encoder = JSONEncoder()

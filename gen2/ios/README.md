@@ -1,6 +1,6 @@
 # InFlite for iPhone
 
-The app is InFlite’s own web app in a thin native shell. The shell adds only what a web page can’t do on an iPhone: Apple Health, widgets, the share sheet, storage iOS won’t clear, notifications inside the app, and Apple’s own on-device model. Every screen stays the web’s.
+The app is InFlite’s own web app in a thin native shell. The shell adds only what a web page can’t do on an iPhone: Apple Health, widgets, the share sheet, storage iOS won’t clear, notifications inside the app, Apple’s own on-device model, and recording a ride, run or walk with the phone locked. Every screen stays the web’s.
 
 This file is the working contract between the app, the page and the services. Change it first, then the code. Nothing here is live: publishing and deploying wait for the owner.
 
@@ -8,9 +8,9 @@ This file is the working contract between the app, the page and the services. Ch
 
 | Target | Kind | What it does | Bundle id |
 | --- | --- | --- | --- |
-| `InFlite` | app | The web view, the bridge, Health, Apple’s model, notifications | `$(INFLITE_BUNDLE_ID)` |
-| `InFliteWidgets` | widget extension | Next up, and weather | `….widgets` |
-| `InFliteShare` | share extension | Text, links, pictures and files, to Library or a task | `….share` |
+| `InFlite` | app | The web view, the bridge, Health, Apple’s model, notifications, recording | `$(INFLITE_BUNDLE_ID)` |
+| `InFliteWidgets` | widget extension | Next up, weather, and a ride on the lock screen | `….widgets` |
+| `InFliteShare` | share extension | Text, links, pictures and files, to Library or a task; training files to Fitness | `….share` |
 | `InFliteNotices` | notification service extension | Opens a locked notification on the phone, so Apple never sees its words | `….notices` |
 | `InFliteTests` | unit tests, with no host app | The parts that need no phone | `….tests` |
 
@@ -33,6 +33,8 @@ ios/
   Config/Staging.xcconfig       A
   Config/Team.example.xcconfig  A  copied to Team.xcconfig (never committed) by the owner
   Fixtures/bridge.json          A  messages both ends test against (section 6)
+  Fixtures/ride.json            A  what a ride comes to, for both ends (section 7)
+  Fixtures/follow.json             following a route, for both ends (made with packages/fit)
   Kit/                          in all five targets
     Settings.swift              A  what the Info.plist says
     Vault.swift                 A  the keychain, and a pretend one for tests
@@ -53,6 +55,13 @@ ios/
     Downloads.swift             A  saving and showing a file
     AppNotices.swift            A  permission, the device’s address and keys
     OfflineScreen.swift         A  a first opening with no connection
+    RideRecorder.swift          A  recording: where it is, how high, the lock screen, the voice
+    RideSensors.swift           A  heart rate, power and cadence over Bluetooth
+    RideGoing.swift             A  a ride while it’s on: what to show and say (pure, tested)
+    RideRows.swift              A  how it’s kept on the phone (pure, tested)
+    RideSums.swift              A  what it comes to (pure, tested)
+    RideFollow.swift            A  whether they’re still on their route (pure, tested)
+    RideBeats.swift             A  what sensors say, read (pure, tested)
     Assets.xcassets/            A  the icon (1024, no transparency) and launch colour
     PrivacyInfo.xcprivacy       A
   Health/                       the app only
@@ -61,11 +70,15 @@ ios/
   Sharing/                      the app, the share extension and tests
     Shared.swift                B  one shared thing, and its queue
     SendShared.swift            B  sending it
+    Training.swift              A  what a file from a watch is, and handing it to the page
   Widgets/                      the widget extension
     WidgetsBundle.swift         B
     DayWidget.swift             B
     WeatherWidget.swift         B
     WidgetAnswers.swift         B  reading the answers, and what to show (pure, tested)
+    RideActivity.swift          A  a ride on the lock screen and round the camera
+    RideLock.swift              A  what it’s about, and its buttons (in the app too)
+    RideShown.swift             A  its words and figures (in the app too; pure, tested)
   Share/                        the share extension
     ShareController.swift       B
     ShareSheet.swift            B
@@ -74,11 +87,11 @@ ios/
     NoticeService.swift         B
     OpenNotice.swift            B  RFC 8291, opened (pure, tested)
   Tests/
-    BridgeTests.swift  WebRulesTests.swift  KitTests.swift                    A
+    BridgeTests.swift  WebRulesTests.swift  KitTests.swift  RideTests.swift    A
     HealthTests.swift  SharingTests.swift  WidgetTests.swift  NoticeTests.swift  B
 ```
 
-`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, `Health/HealthDays.swift`, `Widgets/WidgetAnswers.swift` and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
+`InFliteTests` compiles `Tests`, `Kit`, `Sharing`, `App/WebRules.swift`, `App/BridgeWords.swift`, the five pure `App/Ride….swift`, `Health/HealthDays.swift`, `Widgets/WidgetAnswers.swift`, `Widgets/RideShown.swift` and `Notices/OpenNotice.swift`, with `Fixtures` as resources. A file listed as pure may import only Foundation and CryptoKit.
 
 `tools/ios-look.mjs` is A’s too. It writes `Kit/Look.swift` from `packages/ui/src/tokens.css`; with `--check` it only says whether the file is up to date.
 
@@ -123,13 +136,18 @@ While `APPLE_APP` is empty the association file answers 404, as today. While eit
 
 - `WKAppBoundDomains`: `$(INFLITE_SITE_HOST)`.
 - `CFBundleURLTypes`: `$(INFLITE_SCHEME)`.
-- No `UIBackgroundModes`: neither notifications that are shown nor Health’s delivery needs one.
+- `UIBackgroundModes`, all three only while something’s being recorded: `location`, to go on with the phone locked; `bluetooth-central`, to go on hearing the sensors; `audio`, as iOS lets nothing be said aloud from the background without it. Neither notifications that are shown nor Health’s delivery needs one.
+- `NSSupportsLiveActivities` true.
+- `UTImportedTypeDeclarations`: FIT, GPX and TCX, by their makers’ names for them.
 - Words shown when iOS asks:
   - `NSHealthShareUsageDescription`: “InFlite reads your sleep, heart rate, heart rate variability and workouts, and sends them to your InFlite account to show beside your day.”
   - `NSCameraUsageDescription`: “To take a picture you’re adding or sending.”
   - `NSMicrophoneUsageDescription`: “To dictate to Ask, or record something you’re sending.”
   - `NSSpeechRecognitionUsageDescription`: “To turn what you say to Ask into words.”
-  - `NSLocationWhenInUseUsageDescription`: “To show the weather where you are.”
+  - `NSLocationWhenInUseUsageDescription`: “To show the weather where you are, and to record your rides, runs and walks when you ask.” It’s never asked for always: a ride begins with the app in front.
+  - `NSLocationTemporaryUsageDescriptionDictionary`, `Ride`: “To measure how far you go while you record, InFlite needs to know exactly where you are.”
+  - `NSBluetoothAlwaysUsageDescription`: “To read your heart-rate strap and power meter while you record.” Asked the first time someone looks for a sensor.
+  - `NSMotionUsageDescription`: “To measure how much you climb while you record.”
   - `NSPhotoLibraryAddUsageDescription`: “To save a picture to Photos.”
 - `ITSAppUsesNonExemptEncryption` is left out: the owner answers it at the first upload.
 
@@ -219,7 +237,7 @@ One handler, `webkit.messageHandlers.inflite`, made with `addScriptMessageHandle
 - it’s from our own web view, and from its main frame (`frameInfo.isMainFrame`);
 - `frameInfo.securityOrigin` is `https`, the exact site host, and port 0 or 443. No other subdomain, and not the older apps in frames under `/frame`.
 
-**What’s heard.** An object with `v: 1` and a known `do`, with exactly the shape for it, under 64 KB as JSON. Unknown fields are ignored; missing, mistyped or over-long ones are `wrong`. The page can’t name a file, a host to call, a header, or a key to read back. Nothing the app answers contains the pass or the Health key.
+**What’s heard.** An object with `v: 1` and a known `do`, with exactly the shape for it, under 64 KB as JSON (`ride.start` 256 KB, as it may bring a long route’s line). Unknown fields are ignored; missing, mistyped or over-long ones are `wrong`. The page can’t name a file, a host to call, a header, or a key to read back. Nothing the app answers contains the pass or the Health key.
 
 Codes: `refused`, `unknown` (no such `do`: an older app), `wrong`, `off` (not on this iPhone, or not set up), `blocked` (the person said no; it can be changed in iOS Settings), `busy`, `stopped`, `failed`.
 
@@ -232,7 +250,8 @@ export type AppleModel = 'ready' | 'getting' | 'off' | 'cannot';
 export type NoticeState = 'on' | 'off' | 'ask' | 'blocked';
 export interface Hello {
   v: 1; app: { version: string; build: string }; ios: string;
-  can: { health: boolean; model: AppleModel };
+  /** `ride`: it records, and takes training files. An app from before that doesn’t say */
+  can: { health: boolean; model: AppleModel; ride?: boolean };
   /** whose pass is held, and until when; never the pass */
   pass: { account: string; id: string; expires: string } | null;
   health: 'on' | 'off'; notices: NoticeState;
@@ -258,7 +277,28 @@ export interface Asks {
   'connect.open': [{ url: string; back: string }, { back: string }];
   'look': [{ theme: Theme }, null];
   'settings': [{}, null];
+  'files.take': [{}, { files: { id: string; n: number; name: string; size: number }[] }];
+  'files.read': [{ id: string; n: number; from: number }, { bytes: string; next: number; whole: boolean }];
+  'files.done': [{ ids: string[] }, null];
+  'ride.start': [{ id: string; account: string; sport: string; steps?: RideStep[]; line?: string; lap?: number; words: Record<string, string> }, RideNow];
+  'ride.look': [{}, RideNow | null];
+  'ride.mark': [{ id: string; is: 'pause' | 'resume' | 'lap' | 'end' }, RideNow];
+  'ride.rows': [{ id: string; from: number }, { rows: string; next: number; whole: boolean; marks?: Mark[]; sha256?: string }];
+  'ride.done': [{ id: string }, null];
+  'ride.sensors': [{ how: 'find' | 'use' | 'forget'; id?: string }, { sensors: RideSensor[] }];
 }
+export interface RideStep { name: string; seconds: number; watts?: [number, number]; cue?: string }
+export interface RideNow {
+  id: string; account: string; sport: string; state: 'on' | 'paused' | 'finished';
+  /** milliseconds less pauses, and of those moving */ ms: number; moving: number;
+  metres: number; climb: number; spd: number | null; acc: number | null;
+  hr?: number; pwr?: number; cad?: number; /** 0 to 1 */ battery: number | null;
+  /** which of steps */ step?: number; /** readings so far */ rows: number;
+  /** when the phone stopped the app, which is why it’s paused */ cut?: number;
+  /** readings there’s no room for: held, and tried again */ unkept?: number;
+}
+export interface Mark { at: number; is: 'start' | 'pause' | 'resume' | 'lap' | 'gap' | 'low' | 'end' }
+export interface RideSensor { id: string; name: string; gives: ('hr' | 'pwr' | 'cad')[]; state: 'found' | 'on' | 'away' }
 export type Ask = keyof Asks;
 ```
 
@@ -276,6 +316,31 @@ On the wire: `{ "v": 1, "do": "health.on", "key": "ifk_…" }`.
 | `connect.open` | `back` is the path to return to, `/v2/connections/<id>/back`. The app loads the return itself, so the page usually goes before it hears the answer. Closed by the person: `stopped` |
 | `look` | The colour behind the page and the status bar’s |
 | `settings` | Opens InFlite’s page in iOS Settings |
+| `out` | Also deletes that person’s rides the page hasn’t taken. The page says how many first. `hello` with nobody, or with someone else, never does: a sign-in may only have run out |
+| `files.take` | Training files shared to Fitness, oldest first, ten things at most and always every file of each. They stay until `files.done` |
+| `files.read` | 700,000 bytes at a time, as base64. Then ask from `next` |
+| `ride.start` | `id` is `itm_ride-<ms>-<12 hex digits>`, and the same one again answers with how it is. `account` must be whoever `hello` last named, or `refused`. iOS asks about location here. `blocked`: they said no, or only roughly where they are. `busy`: that person has one on. Anyone else’s is finished first, and kept for them. `steps` at most 500, each with a name; `line` an encoded polyline of at most 200,000 characters; `lap` 100 to 100,000 metres; `words` as below |
+| `ride.look` | The one that’s on, or else the oldest that’s finished and not taken. Null for none, or only somebody else’s |
+| `ride.mark` | Something that can’t follow, such as pausing twice, changes nothing and answers with how it is. `resume` after the phone stopped the app asks about location again if it has to. Ending one that was cut off ends it when it was |
+| `ride.rows` | 8,000 readings at a time from the `from`th, 88 bytes each, as base64: eleven little-endian 64-bit numbers, `ms lat lon acc ele eleAcc spd head hr pwr cad`, NaN for what isn’t there. The last piece has the marks and, once it’s finished, the SHA-256 of every byte |
+| `ride.done` | Only once the page has it all and the sum agrees. `busy` while it’s still on. Said again, nothing |
+| `ride.sensors` | `find` answers when there’s something new or after four seconds, and looks for twenty: ask again while the list is open. `use` joins one and remembers it, `forget` doesn’t. iOS asks about Bluetooth the first time. `blocked`: they said no. `off`: Bluetooth’s off |
+
+The `words` of a ride are all the page’s, so that they’re written in one place. What’s left out has something plain in its place, and what’s said aloud isn’t said.
+
+| Key | For | Without it |
+| --- | --- | --- |
+| `name` | what it’s called on the lock screen | Ride, Run or Walk |
+| `unit`, `height`, `shows` | `km` or `mi`; `m` or `ft`; `speed`, `pace` or `climb` | km; m; by the sport |
+| `time`, `distance`, `third` | over the three figures | Time; Distance; Speed, Pace or Climb |
+| `pause`, `resume`, `finish` | the buttons | Pause; Carry on; Finish |
+| `paused`, `quiet`, `cut`, `ended` | how it is | Paused; No signal; Recording stopped. Open InFlite to carry on.; Finished. Open InFlite to save it. |
+| `far` | aloud, each whole kilometre or mile. `{n}` | silence |
+| `step` | aloud, as each part of a workout begins. `{name}`, `{target}`. With no target the comma before it goes too | silence |
+| `off`, `on` | aloud, leaving the route and coming back to it. `{far}` | silence |
+| `lost`, `low` | aloud, no signal, and a battery at a fifth | silence |
+
+At most 40, of 200 characters each.
 
 ### From the app to the page
 
@@ -285,7 +350,8 @@ On the wire: `{ "v": 1, "do": "health.on", "key": "ifk_…" }`.
 export type FromApp =
   | { t: 'go'; url: string }        // a path within InFlite, starting with /
   | { t: 'shares' }                 // there’s something to seal
-  | { t: 'state'; hello: Hello };   // something in hello changed: signed out, allowed, gone
+  | { t: 'state'; hello: Hello }    // something in hello changed: signed out, allowed, gone
+  | { t: 'ride'; now: RideNow };    // once a second in front, and whenever something’s pressed
 ```
 
 ### Kept in step
@@ -345,10 +411,25 @@ The extension takes text, one web link, pictures and files: up to 10 at once. It
 - Everything goes to the person’s own space.
 - With no connection it waits, and goes when the app next opens or wakes. It says so.
 - Not signed in: “Sign in to InFlite first.” Nothing is kept.
+- **A FIT, GPX or TCX of something they’ve done** goes to **Fitness**, which is offered first when every file shared is one, each at most 25 MB. Its first bytes say what it is (`Training.of`). It waits on the phone, and the page takes it when InFlite next opens (`files.take`) and hands it on as it does any ride, since only the page knows what’s there already. The pass can’t write training, so nothing here sends it. A route goes to Library, and the sheet says it can be kept as a route from there.
 
 One shared thing is one folder in the App Group, `shares/<uuid>/`, with `shared.json` and its files. Its id is a UUID, and all else follows from it, so that trying again never makes two: the item’s id is `itm_<uuid without dashes>`; the keys are `<uuid>:task`, `<uuid>:f0:start`, `<uuid>:f0:p1`, `<uuid>:f0:finish`. Files are protected until the phone’s first unlocked after starting.
 
 The page keeps a `ToSeal` as Add does a new note (sealed when this device can, unsealed only where Add would be): `items.make` with id `itm_<id without dashes>`, then `shares.done` once it’s safely in the page’s own store.
+
+### Recording
+
+Fitness’s recorder is a screen of the page’s, and works in any browser with the screen on. In the app (`can.ride`) the page only draws it and the app records, so it goes on with the phone locked in a pocket.
+
+- **Kept first.** A ride is two files in the app’s own Application Support, `Rides/<id>.rows` and `Rides/<id>.json`, protected until the phone’s first unlocked and left out of backups. Each reading is written as it comes, and pushed to the disk every five, at every mark, and at once with a battery under a tenth. Whatever can’t be written is held and tried again (`unkept`). The app deletes nothing until `ride.done`, or `out`.
+- **What it comes to** is worked out from those readings by the page’s own rules (`gpsStep`), so live, read back, and in the page are the same. `Fixtures/ride.json` holds both ends to it. A run faster than 12 metres a second, or a walk faster than 4, is a mistake of the satellites’. Climbing counts from 3 metres by the barometer and 10 without, and never between the two. When a mark and a reading are at the same millisecond, `start` and `resume` come before it and the rest after.
+- **Where it is.** Best accuracy, never paused by iOS, with the blue mark that says location’s in use. Less exact while they’re paused, but not off: iOS would put the app to sleep, and nobody could carry on from the lock screen. The barometer says how far up or down, from the height the satellites first gave.
+- **No signal** for twelve seconds is a `gap`: time goes on, sensors go on being kept, and nothing joins the two sides of it.
+- **If iOS stops the app**, or the battery goes, the ride is found at the next opening, paused where its readings end (`cut`), and they choose: carry on or finish.
+- **The lock screen** is a Live Activity: time (which counts by itself), distance, one more, the part of a workout that’s on, and Pause. Carry on and Finish show once it’s paused, so that it’s never finished by one touch in a pocket, and a late one after they’ve carried on does nothing. If nothing’s been heard for two and a half minutes it says that recording stopped. iOS ends one after eight hours; the ride goes on, and it’s shown again when the app is next opened.
+- **Aloud** the app says what the page gave it words for, over whatever’s playing, which is quieter meanwhile. The page doesn’t speak as well.
+- **Following a route**: the page’s own rules, in `RideFollow`, held to `Fixtures/follow.json`. Only leaving it and coming back are said: turns are the page’s.
+- **Sensors**: heart rate, power and cadence, chosen once and joined whenever a ride begins. Only ever listened to. A reading more than five seconds old isn’t used. They’re kept by whose they are, so nobody sees or rides with someone else’s, and signing out on purpose forgets them.
 
 ### Apple’s model
 
@@ -502,6 +583,16 @@ struct ToSeal: Codable, Equatable { let id: UUID; let at: Date; let title: Strin
 struct Notice: Codable, Equatable { let title: String; let body: String?; let url: String?; let tag: String? }
 enum OpenNotice { static func open(_ box: Data, keys: NoticeKeys) throws -> Notice }
 
+// App/RideRecorder.swift (A)
+@MainActor final class RideRecorder {
+  static let shared: RideRecorder
+  var who: String?                        // whoever the page last said is signed in: the bridge sets it
+  func begin()                            // at every launch, before it’s finished: a button may be what woke it
+  func front()                            // the app has come to the front
+  func settle()                           // it’s leaving, or being ended: everything to the disk
+  func forget(_ account: String)          // signed out on purpose
+}
+
 // App/BridgeWords.swift (A)
 enum BridgeCode: String, Error { case refused, unknown, wrong, off, blocked, busy, stopped, failed }
 enum PageAsk: Equatable { /* one case for each `do` */ static func read(_ body: Any) throws -> PageAsk }   // throws BridgeCode
@@ -511,7 +602,7 @@ enum BridgeOrigin { static func allows(mainFrame: Bool, scheme: String, host: St
 
 `ToSeal.id` goes to the page as lower-case text. Dates cross the bridge as ISO 8601 in UTC. After a widget-worthy change, A calls `WidgetCenter.shared.reloadAllTimelines()`: `Here` and `Sharing.sendWaiting` do so themselves.
 
-Who calls whom at launch: `InFliteApp`’s delegate runs `Here.firstOpening()`, then `HealthHands.shared.begin()`, then shows the page. On `Here.changed` with no pass it calls `HealthHands.shared.turnOff()`, takes away delivered notifications and downloaded files, and tells the page `state`. With no keys for notifications it stops them. On coming to the front it runs `Sharing.sendWaiting()`, then sends `shares` if there’s anything to seal.
+Who calls whom at launch: `InFliteApp`’s delegate runs `Here.firstOpening()`, then `HealthHands.shared.begin()` and `RideRecorder.shared.begin()`, then shows the page. On `Here.changed` with no pass it calls `HealthHands.shared.turnOff()`, takes away delivered notifications and downloaded files, and tells the page `state`. With no keys for notifications it stops them. On coming to the front it runs `Sharing.sendWaiting()`, then sends `shares` if there’s anything for the page to take.
 
 ## 9. What changes in the services
 
@@ -533,7 +624,7 @@ Widgets and the share sheet use `Look` and nothing else: no colour, size or spac
 
 ## 12. Not in this app
 
-iPad, Mac and Watch layouts; writing to Health; sharing into a shared space, a folder or a conversation; answering from a notification; Live Activities; Siri and App Intents; Bluetooth sensors; background refresh of the page; and native versions of any web screen.
+iPad, Mac and Watch layouts; writing to Health; sharing into a shared space, a folder or a conversation; answering from a notification; Siri and Shortcuts; trainers, and any sensor being told what to do; recording that begins with the app closed; background refresh of the page; and native versions of any web screen.
 
 ## 13. Making it
 
@@ -547,4 +638,4 @@ open InFlite.xcodeproj
 
 The automatic checks make it for the simulator with `CODE_SIGNING_ALLOWED=NO`. There, the keychain and the App Group aren’t available, so tests use `MemoryVault` and a temporary folder, and the app must open and show the page or its offline screen without them.
 
-Needs a real, signed iPhone to be sure of: passkeys, sealed notes, Health, the shared keychain, notifications, the share sheet’s memory, Apple’s model.
+Needs a real, signed iPhone to be sure of: passkeys, sealed notes, Health, the shared keychain, notifications, the share sheet’s memory, Apple’s model, and recording: with the phone locked, through a tunnel, with a strap and a power meter, over music, and after iOS has stopped the app.

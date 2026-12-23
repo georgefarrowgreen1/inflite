@@ -13,7 +13,7 @@ export const pushable = (endpoint: string) => browsers(endpoint) || isApple(endp
 /** The key that says it's InFlite. ('live' is what it was locked under first, so it's always that) */
 export const vapid = (env: Env) => keyOf(env, 'live');
 /** A note as the device gets it. (Its kind has done its work here.) */
-export const pack = ({ kind: _k, urgent: _u, until: _t, ...n }: Note, most?: number): Uint8Array => fit(n, most);
+export const pack = ({ kind: _k, urgent: _u, until: _t, ttl: _l, ...n }: Note, most?: number): Uint8Array => fit(n, most);
 
 /* ---- devices ---- */
 export async function remember(env: Env, account: string, access: string, s: Sub, name: string, now: number) {
@@ -29,8 +29,8 @@ export async function remember(env: Env, account: string, access: string, s: Sub
     env.DB.prepare('DELETE FROM lost WHERE account = ?1 AND (hash = ?2 OR name = ?3)').bind(account, hash, name),
   ]);
 }
-/** When a note stops being worth bringing: a day on, or sooner if it says so. */
-export const endsAt = (n: Pick<Note, 'until'>, at: number) => Math.min(at + 864e5, n.until ? ms(n.until) : Infinity);
+/** When a note stops being worth bringing: a day on, or sooner if it says so, as a time or as so many seconds from when it was said. */
+export const endsAt = (n: Pick<Note, 'until' | 'ttl'>, at: number) => Math.min(at + Math.min(n.ttl ?? 86400, 86400) * 1000, n.until ? ms(n.until) : Infinity);
 export async function sendTo(env: Env, d: Deps, sub: Sub, n: Note, at: number): Promise<Sent> {
   if (isApple(sub.endpoint)) return sendApple(env, d, sub, n, at);
   const post = (url: string, init: RequestInit) => reach(d, url, init, { check: (u) => { if (!pushable(u.href)) throw new Error('elsewhere'); }, wait: 10000, most: 64 * 1024 });

@@ -68,6 +68,8 @@ export async function swapped(c: Ctx, was: Row, now: Row): Promise<D1PreparedSta
     ...(over.length ? loosed(db, { keys: over }, +c.now) : []),
   ];
 }
+/** Marks keys as let go of, in the batch that takes away what named them: `letGo` after it deletes them, and if that never happens the next tidying does. */
+export const going = (db: D1Database, keys: string[], now: number): D1PreparedStatement[] => lots(keys).flatMap((some) => loosed(db, { keys: some }, now));
 /** Lets go of keys that nothing names now. After the rows that named them have gone, never before. */
 export async function letGo(env: Env, keys: string[], now = Date.now()): Promise<void> { for (const some of lots(keys)) { await together(env.DB, loosed(env.DB, { keys: some }, now)); await clear(env, some); } }
 /** What's left of each type of thing once it's been emptied, as JSON, to ask SQL for by type. */
@@ -82,7 +84,7 @@ export async function emptying(db: D1Database, rows: Row[], now = Date.now()): P
     db.prepare(`UPDATE items SET title = '', links = '[]', data = json_extract(?2, '$.' || type), because = NULL, chip = NULL, starts = NULL, ends = NULL, all_day = NULL, all_day_until = NULL, repeats = 0 WHERE id IN ${still}`).bind(ids, blanks()),
     // (and without what it was, a source that won't let go of its copy can't bring it back: it's asked again)
     db.prepare(`UPDATE outbox SET before = NULL WHERE item IN ${still}`).bind(ids),
-    ...lots(keys).flatMap((some) => loosed(db, { keys: some }, now)),
+    ...going(db, keys, now),
   ] };
 }
 /** Lets go of what nothing has named for a day, and finishes what was let go of a day ago, whoever's it was. The end of an account's tidying. */

@@ -6,6 +6,7 @@ import { Refused, type Actor, type AnswerOf, type Item, type ItemOf } from '@inf
 import { chunks, iso, marks, type Handlers } from '@inflite/server';
 import { broke, type Env } from '../env.ts';
 import { gone, type Step } from '../gone.ts';
+import { unsaid } from '../fitness/alone.ts';
 import { textOf } from '../html.ts';
 import { findAll, toItem, type Row } from '../store.ts';
 import { typesFor, visible } from '../spaces.ts';
@@ -37,10 +38,10 @@ type Part = keyof typeof PART;
 async function gather(db: D1Database, actor: Actor, spaces: string[], w: Window, now: number, missing: Missing[]): Promise<Record<Exclude<Part, 'plans'>, Row[]>> {
   // (a key that sees your day sees your events, to-dos and trips; money, messages and rides are each their own permission)
   const may = new Set<string>([...typesFor(actor), 'event', 'task', 'trip', 'person']), only = (type: string, get: () => Promise<Row[]>) => may.has(type) ? get() : Promise.resolve([]), timed = may.has('activity') ? "('event', 'activity')" : "('event')";
-  const early = iso(Math.min(w.from, now) - 2 * DAY).slice(0, 10), late = addDays(w.toDay, 2), ask = (where: string, ...v: (string | number)[]) => among(db, spaces, where, ...v);
+  const early = iso(Math.min(w.from, now) - 2 * DAY).slice(0, 10), late = addDays(w.toDay, 2), ask = (where: string, ...v: (string | number)[]) => among(db, spaces, where, ...v), told = unsaid(actor, 'items.id');
   const parts: Record<Exclude<Part, 'plans'>, () => Promise<Row[]>> = {
-    events: async () => (await Promise.all([ask(`type IN ${timed} AND repeats = 0 AND starts >= ?1 AND starts < ?2 AND (starts >= ?3 OR ends > ?3)`, w.from - OLDEST, w.to, w.from), ask(`type IN ${timed} AND repeats = 0 AND all_day >= ?1 AND all_day < ?2 AND (all_day >= ?3 OR all_day_until >= ?3)`, addDays(w.fromDay, -400), w.toDay, w.fromDay)])).flat(),
-    repeats: () => ask(`repeats = 1 AND type IN ${timed}`),
+    events: async () => (await Promise.all([ask(`type IN ${timed} AND repeats = 0 AND starts >= ?1 AND starts < ?2 AND (starts >= ?3 OR ends > ?3)${told}`, w.from - OLDEST, w.to, w.from), ask(`type IN ${timed} AND repeats = 0 AND all_day >= ?1 AND all_day < ?2 AND (all_day >= ?3 OR all_day_until >= ?3)${told}`, addDays(w.fromDay, -400), w.toDay, w.fromDay)])).flat(),
+    repeats: () => ask(`repeats = 1 AND type IN ${timed}${told}`),
     tasks: () => ask("type = 'task' AND (json_extract(data, '$.done') IS NULL OR json_extract(data, '$.done') >= ?1) AND (json_extract(data, '$.done') IS NOT NULL OR (json_extract(data, '$.due') IS NULL AND json_extract(data, '$.list') IS NULL) OR json_extract(data, '$.due') < ?2)", early, late),
     money: () => only('money', () => ask("type = 'money' AND json_extract(data, '$.kind') IN ('bill', 'subscription') AND (json_extract(data, '$.due') < ?1 OR json_extract(data, '$.paid') >= ?2)", late, early)),
     messages: () => only('message', () => ask("type = 'message' AND json_extract(data, '$.kind') = 'pigeon' AND json_extract(data, '$.lands') >= ?1 AND json_extract(data, '$.lands') < ?2", early, late)),

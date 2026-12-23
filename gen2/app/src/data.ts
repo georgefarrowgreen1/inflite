@@ -72,13 +72,15 @@ async function emptied() {
   const named = ['inflight', ...['resume', 'history', 'index', 'prompt', 'sync'].map((x) => `ifl:hive:${x}:v1`)]; let all = named;
   try { all = (await indexedDB.databases()).flatMap(({ name }) => name && (name === 'inflight' || name.startsWith('ifl:hive:')) ? [name] : []); } catch { /* not every browser can say what there is */ }
   for (const n of all) try { indexedDB.deleteDatabase(n); } catch { /* none, or not allowed one */ }
+  // (and the samples of rides they've looked at)
+  void load.quietly(() => import('./parts/fit/kept.ts')).then((m) => m.forgetTraces()).catch(() => {});
 }
 
 export const { me, online, waiting, problems, onLive, refresh } = shop;
 /** False in a private window that forgets everything when it's closed: say so before someone writes much offline. */
 export const { lasting } = shop;
 /** This device's own small table of keys, wiped on signing out. For ./session.ts. */
-export const { kept, signedIn, signedOut } = shop;
+export const { kept, signedIn, signedOut, whose } = shop;
 export const flush = shop.flush;
 /** How many things signing out would lose, whatever they're waiting for. */
 export const { unsent } = shop;

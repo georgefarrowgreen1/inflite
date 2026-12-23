@@ -46,7 +46,8 @@ test('coming back from a service says what happened there', () => {
   const why = ['no', 'late', 'down', 'whatever'].map((w) => g.returned({ not: 'google', why: w }, all)!.say); assert.equal(new Set(why).size, 4); assert.ok(why.every((s) => s.includes('Google Calendar'))); assert.match(g.returned({ not: '<b>', why: '<i>' }, all)!.say, /^That service/);
 });
 test('a rule says that its twin is off', () => {
-  assert.equal(g.twinSaid({ id: 'ride-weather', mode: 'do' } as never, false), null); assert.equal(g.twinSaid({ id: 'bills', mode: 'do' } as never, true), null); assert.match(g.twinSaid({ id: 'ride-weather', mode: 'do' } as never, true)!, /has been turned off/); assert.match(g.twinSaid({ id: 'ride-weather', mode: 'quiet' } as never, true)!, /If you turn this one on/);
+  assert.equal(g.twinSaid({ id: 'ride-weather', mode: 'do' } as never, false), null); assert.equal(g.twinSaid({ id: 'bills', mode: 'do' } as never, true), null); assert.match(g.twinSaid({ id: 'ride-weather', mode: 'do' } as never, true)!, /has been turned off/); assert.match(g.twinSaid({ id: 'ride-weather', mode: 'quiet' } as never, true)!, /If you turn this one on.*only moved once/);
+  for (const [mode, says] of [['do', /has been turned off/], ['suggest', /has been turned off/], ['quiet', /If you turn this one on/]] as const) { const s = g.twinSaid({ id: 'usual-ride', mode } as never, true)!; assert.match(s, says); assert.match(s, /so that a ride’s only added once\.$/); }
 });
 test('a code for a camera', () => {
   // (every length was read back by a reader of someone else's making when this was written: these are what it read)

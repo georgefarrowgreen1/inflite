@@ -38,7 +38,7 @@ export function paceOf(i: Session): [string, string] | null {
   const { distance: d, minutes: m, sport } = i.data; if (!d || !m || d < 200) return null; if (sport === 'run' || sport === 'walk') { const s = Math.round(m * 60 / (d / 1000)); return ['Pace', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} a km`]; }
   if (sport === 'swim') { const s = Math.round(m * 60 / (d / 100)); return ['Pace', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} for 100 m`]; } return ['Speed', `${(d / 1000 / (m / 60)).toFixed(1)} km/h`];
 }
-const SPORTS: Record<Session['data']['sport'], [string, string]> = { ride: ['Ride', 'rides'], run: ['Run', 'runs'], swim: ['Swim', 'swims'], walk: ['Walk', 'walks'], strength: ['Strength', 'strength sessions'], other: ['Activity', 'activities'] };
+const SPORTS: Record<Session['data']['sport'], [string, string]> = { ride: ['Ride', 'rides'], run: ['Run', 'runs'], swim: ['Swim', 'swims'], walk: ['Walk', 'walks'], row: ['Row', 'rows'], strength: ['Strength', 'strength sessions'], other: ['Activity', 'activities'] };
 export const sportName = (s: Session['data']['sport']) => SPORTS[s][0], sportMany = (s: Session['data']['sport']) => SPORTS[s][1];
 
 /* ---- form ---- */

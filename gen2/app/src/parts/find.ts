@@ -22,7 +22,7 @@ export function saidBy(i: Item): string {
 }
 
 export type Group = 'Notes and lists' | 'Files' | 'Trips' | 'Days' | 'People' | 'Places' | 'Money' | 'Rides and routes' | 'Messages';
-const IN: Record<Kind, Group> = { note: 'Notes and lists', list: 'Notes and lists', document: 'Notes and lists', file: 'Files', folder: 'Files', trip: 'Trips', event: 'Days', task: 'Days', person: 'People', business: 'People', place: 'Places', bill: 'Money', subscription: 'Money', payment: 'Money', holding: 'Money', money: 'Money', route: 'Rides and routes', activity: 'Rides and routes', mail: 'Messages', chat: 'Messages', pigeon: 'Messages' };
+const IN: Record<Kind, Group> = { note: 'Notes and lists', list: 'Notes and lists', document: 'Notes and lists', file: 'Files', folder: 'Files', trip: 'Trips', event: 'Days', task: 'Days', person: 'People', business: 'People', place: 'Places', bill: 'Money', subscription: 'Money', payment: 'Money', holding: 'Money', watch: 'Money', isa: 'Money', money: 'Money', route: 'Rides and routes', activity: 'Rides and routes', mail: 'Messages', chat: 'Messages', pigeon: 'Messages' };
 /** In the order they were found, under what they are. The group with the best result comes first. */
 export function grouped<T extends Brief | Item>(all: T[]): [Group, T[]][] { const out = new Map<Group, T[]>(); for (const x of all) { const g = IN[kindOf(x)]; out.set(g, [...out.get(g) ?? [], x]); } return [...out]; }
 /** The last things looked for, newest first. One that only carried on from the last takes its place. */

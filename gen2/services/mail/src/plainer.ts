@@ -1,6 +1,6 @@
 // HTML on its way to be read for its words and for what's booked, kept to what an ordinary page has in it.
-import { dropBlocks, entities } from '../../../../email/src/spot.js';
-import { htmlToText } from '../../../../email/src/quote.js';
+import { dropBlocks, entities } from '../reader/spot.js';
+import { htmlToText } from '../reader/quote.js';
 import { MOST, tag } from './clean.ts';
 
 /** Left out with everything inside, and what ends a line. (A page's head shows nothing else, and may have no end of its own.) */

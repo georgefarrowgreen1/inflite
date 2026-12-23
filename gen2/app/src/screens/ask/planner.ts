@@ -1,14 +1,15 @@
 // Turning what was asked into steps that wait for a yes. It says each step as it would happen, looks first at what's
 // already there, and asks when a name could be two people or two things. It changes nothing itself. Pure.
 import type { Item, ItemOf, NewItem } from '@inflite/contract';
-import { MIN, addDays, calledIn, cap, count, dateName, dayAt, dayShort, daysFrom, daysName, instantOn, lengthName, listOf, money, repeatName, timeAt, weekdayName } from '../../parts/words.ts';
+import { MIN, addDays, cap, count, dateName, dayAt, dayShort, daysFrom, daysName, instantOn, lengthName, listOf, money, repeatName, timeAt, weekdayName } from '../../parts/words.ts';
 import { bodyOf, checksOf } from '../../parts/draft.ts';
 import { detailOf } from '../../parts/kinds.ts';
 import { whyNot } from '../../parts/rights.ts';
 import { patched } from '@inflite/client/apply.ts';
 import { gone, patchOf } from './leave-out.ts';
-import { dryFrom, listNamed, onePerson, which, type Told } from './answers.ts';
+import { calledBy, dryFrom, listNamed, onePerson, plainly, type Told } from './answers.ts';
 import type { Intent, Part } from './read.ts';
+import { tellApart, withName } from '../../parts/apart.ts';
 import { AHEAD, PARTS, best, clockOf, daysFromThings, firstName, fits, flat, kindAsked, minutesOf, momentsOf, onDay, peopleNamed, recordOf, soonest, taken, usedOf, type Answer, type Listed, type Placed, type Records, type Step } from './records.ts';
 import type { Clock, When } from './when.ts';
 import { isCash, owedAfter, paidPatch, type Cash } from '../money/sums.ts';
@@ -63,7 +64,7 @@ const later = (starts: string, minutes: number) => new Date(Date.parse(starts) +
 const SAY_TIME = 'No time was said, so it’s down for the whole day.';
 /** What it would sit on top of, in a sentence. */
 async function clash(r: Records, day: string, from: number, minutes: number, title: string, except: (string | undefined)[] = []): Promise<string | undefined> { const c = r.clock, [d] = await r.days(day, day), hit = taken(day, d?.moments ?? [], c.zone).filter((b) => !except.includes(b.item) && b.from < from + minutes && b.to > from); return hit.length ? `${title} overlaps ${listOf(hit.slice(0, 3).map((b) => `${b.title} at ${clockOf(b.from)}`))}.` : undefined; }
-async function whoIs(r: Records, names: string[], m: Making): Promise<Listed[]> { const out: Listed[] = [], all = (await r.people()).filter((p) => p.account !== r.account); for (const n of names) { const hit = peopleNamed(n, all); if (hit.length > 1) throw new Say(which(n, m.typed, hit)); if (hit[0]) out.push(hit[0]); } return out; }
+async function whoIs(r: Records, names: string[], m: Making): Promise<Listed[]> { const out: Listed[] = []; for (const n of names) { const { all, no } = await calledBy(r, n, n, m.typed); if (no) throw new Say(no); if (all[0]) out.push(all[0]); } return out; }
 const idOf = (p: Listed, all: Item[]) => recordOf(p, all)?.id ?? p.id;
 const placeCalled = (where: string | undefined, all: Item[]) => where ? all.find((i): i is ItemOf<'place'> => i.type === 'place' && flat(i.title) === flat(where)) : undefined;
 
@@ -96,12 +97,12 @@ async function session({ r, on, around, notes }: Doing, p: Extract<Part, { do: '
   return [add({ type: 'activity', title: p.title, starts, data: { sport: p.sport, planned: true, minutes } }, c, on, sky)];
 }
 async function event(d: Doing, p: Extract<Part, { do: 'event' | 'meal' }>): Promise<Made[]> {
-  const { r, m, on, notes } = d;
-  const c = r.clock, w = p.when, meal = mealIn(p.title), all = await r.things(), blocked = p.title === 'Blocked out' && !!w.part && !w.time, time = w.time ?? (w.part ? blocked ? PARTS[w.part][0] : PART_AT[w.part] : w.to ? undefined : meal?.[0]), day = w.assumed && on ? on : dayOf(w, c, time) ?? on; if (!day) return no(`Which day is ${p.title}?`); const who = await whoIs(r, p.who, m), place = placeCalled(p.where, all), minutes = w.minutes ?? (blocked ? 300 : meal?.[1]) ?? 60;
-  if (!w.time && time && !blocked && !(p.do === 'meal' && d.around)) notes.push(`No time was said for ${p.title}, so it’s down for ${time}.`); if (!time && !w.to && !w.repeat) notes.push(`${p.title}: ${uncap(SAY_TIME)}`); if (w.note) notes.push(w.note);
-  const there = momentsOf(await r.days(day, day)).find((x) => flat(x.title) === flat(p.title) && (!time || !x.at || timeAt(c.zone, x.at) === time)); if (there) { notes.push(`${there.title} is already in Day ${onDay(day, c.today)}${there.at ? ` at ${timeAt(c.zone, there.at)}` : ''}.`); return []; }
-  if (time && !w.repeat) { const crash = await clash(r, day, minutesOf(time), minutes, p.title); if (crash) notes.push(crash); } const starts = time && instantOn(c.zone, day, time);
-  return [add({ type: 'event', title: p.title, ...(starts ? { starts, ends: later(starts, minutes) } : { allDay: day, ...(w.to && w.to > day ? { allDayUntil: w.to } : {}) }), ...(place ? { links: [place.id] } : {}), data: { zone: c.zone, ...(p.where ? { location: p.where } : {}), ...(who.length ? { people: who.map((x) => idOf(x, all)) } : {}), ...(w.repeat ? { repeat: w.repeat } : {}) } }, c, on)];
+  const { r, m, on, notes } = d, title = plainly(p.title, p.who);
+  const c = r.clock, w = p.when, meal = mealIn(p.title), all = await r.things(), blocked = p.title === 'Blocked out' && !!w.part && !w.time, time = w.time ?? (w.part ? blocked ? PARTS[w.part][0] : PART_AT[w.part] : w.to ? undefined : meal?.[0]), day = w.assumed && on ? on : dayOf(w, c, time) ?? on; if (!day) return no(`Which day is ${title}?`); const who = await whoIs(r, p.who, m), place = placeCalled(p.where, all), minutes = w.minutes ?? (blocked ? 300 : meal?.[1]) ?? 60;
+  if (!w.time && time && !blocked && !(p.do === 'meal' && d.around)) notes.push(`No time was said for ${title}, so it’s down for ${time}.`); if (!time && !w.to && !w.repeat) notes.push(`${title}: ${uncap(SAY_TIME)}`); if (w.note) notes.push(w.note);
+  const there = momentsOf(await r.days(day, day)).find((x) => flat(x.title) === flat(title) && (!time || !x.at || timeAt(c.zone, x.at) === time)); if (there) { notes.push(`${there.title} is already in Day ${onDay(day, c.today)}${there.at ? ` at ${timeAt(c.zone, there.at)}` : ''}.`); return []; }
+  if (time && !w.repeat) { const crash = await clash(r, day, minutesOf(time), minutes, title); if (crash) notes.push(crash); } const starts = time && instantOn(c.zone, day, time);
+  return [add({ type: 'event', title, ...(starts ? { starts, ends: later(starts, minutes) } : { allDay: day, ...(w.to && w.to > day ? { allDayUntil: w.to } : {}) }), ...(place ? { links: [place.id] } : {}), data: { zone: c.zone, ...(p.where ? { location: p.where } : {}), ...(who.length ? { people: who.map((x) => idOf(x, all)) } : {}), ...(w.repeat ? { repeat: w.repeat } : {}) } }, c, on)];
 }
 /** Dinner while a day is being planned: ask who it's with, and remember the table. With nobody to ask, it's just put down. */
 async function mealPlan(d: Doing, p: Extract<Part, { do: 'meal' }>): Promise<Made[]> {
@@ -140,8 +141,8 @@ async function cancel({ r, m }: Doing, p: Extract<Part, { do: 'cancel' }>): Prom
 }
 /** Marking a bill paid, as Day does it: what the others owe for a shared one is put down, and one that comes round moves on to its next day. */
 async function paid(r: Records, i: Cash): Promise<Made> {
-  const c = r.clock, data = paidPatch(i, r.account, c.today, c.now), people = i.data.split?.length ? (await r.spaces()).flatMap((s) => s.members) : [], name = (a: string) => a === r.account ? 'you' : calledIn(people, a) ?? 'someone';
-  const owes = owedAfter(i, r.account, c.today).slice(i.data.owed?.length ?? 0).map((o) => `${name(o.who)} ${o.who === r.account ? 'owe' : 'owes'} ${name(o.to)} ${money(o.amount, i.data.currency)}`), next = data.due;
+  const c = r.clock, data = paidPatch(i, r.account, c.today, c.now), people = i.data.split?.length ? (await r.spaces()).flatMap((s) => s.members) : [], known = people.length ? await r.people() : [], called = tellApart(people, known, c.zone), name = (a: string) => a === r.account ? 'you' : called.get(a) ?? 'someone';
+  const owes = owedAfter(i, r.account, c.today).slice(i.data.owed?.length ?? 0).map((o) => withName(name(o.who), `${o.who === r.account ? 'owe' : 'owes'} ${withName(name(o.to), money(o.amount, i.data.currency))}`)), next = data.due;
   return swap(i, { data }, 'Paid', `${i.title}, ${money(Math.abs(i.data.amount), i.data.currency)}, marked as paid on ${dated(c.today, c.today)}.${owes.length ? ` ${cap(listOf(owes))} for it.` : ''}${next ? ` It’s next due on ${dated(next, c.today)}.` : ''}`.slice(0, 300));
 }
 async function done({ r, m }: Doing, p: Extract<Part, { do: 'done' }>): Promise<Made[]> {
@@ -166,7 +167,7 @@ async function step(d: Doing, p: Part): Promise<Made[]> {
     case 'list': return [add({ type: 'document', title: p.title, data: { kind: 'list', checks: checksOf(p.lines.join('\n'), check) } }, c)];
     case 'bill': return [add({ type: 'money', title: p.title, data: { kind: 'bill', amount: -p.amount, currency: p.currency, payee: p.title, ...(w.day ? { due: w.day } : {}), ...(w.repeat ? { repeat: w.repeat } : {}) } }, c)];
     case 'trip': return [add({ type: 'trip', title: p.title, allDay: w.day!, ...(w.to ? { allDayUntil: w.to } : {}), data: { place: p.place, parts: [] } }, c)];
-    case 'birthday': { const hit = await whoIs(r, [p.who], m), i = hit[0] && recordOf(hit[0], await r.things()), birthday = `--${w.day!.slice(5)}`, say = `${dateName(w.day!, w.day!)}`; if (i) { await may(r, i); return [swap(i, { data: { birthday } }, 'Birthday', `${i.title}’s birthday is ${say}.`)]; } const name = cap(p.who); return [{ do: 'create', when: 'Birthday', say: `Add ${name} to People, with a birthday on ${say}.`, item: { type: 'person', title: name, data: { kind: 'person', birthday, emails: [], phones: [], ...(hit[0]?.account ? { account: hit[0].account } : {}) } } }]; }
+    case 'birthday': { const hit = await whoIs(r, [p.who], m), i = hit[0] && recordOf(hit[0], await r.things()), birthday = `--${w.day!.slice(5)}`, say = `${dateName(w.day!, w.day!)}`; if (i) { await may(r, i); return [swap(i, { data: { birthday } }, 'Birthday', `${i.title}’s birthday is ${say}.`)]; } const name = hit[0]?.name ?? cap(p.who); return [{ do: 'create', when: 'Birthday', say: `Add ${name} to People, with a birthday on ${say}.`, item: { type: 'person', title: name, data: { kind: 'person', birthday, emails: [], phones: [], ...(hit[0]?.account ? { account: hit[0].account } : {}) } } }]; }
     case 'rename': { const { item: i } = await meant(r, p.q, m); await may(r, i); return [swap(i, { title: p.title }, 'Rename', `“${i.title}” becomes “${p.title}”.`)]; }
   }
 }

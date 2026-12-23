@@ -6,6 +6,8 @@ import WebKit
 /// the pass or a key.
 @MainActor final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
   private let connect = ConnectSheet()
+  /// Whoever the page last said is signed in, until it’s loaded again.
+  private var who: String? { didSet { RideRecorder.shared.who = who } }
   /// The last account of itself the page was given, so that it’s told again only when something has changed.
   private static var told: HelloAnswer?
 
@@ -27,12 +29,14 @@ import WebKit
   func pageGone() {
     AppleModel.shared.stop()
     Self.told = nil
+    who = nil
   }
 
   private func answer(_ ask: PageAsk) async throws -> Any {
     switch ask {
     case .hello(let account):
       Here.match(account)
+      who = account
       let hello = await Self.sayHello()
       if account != nil { Self.offerShares() }
       return hello
@@ -42,6 +46,9 @@ import WebKit
       guard Keychain().pass?.token == pass.token else { throw BridgeCode.failed }
       return await Self.sayHello()
     case .out:
+      // (on purpose, and told how many rides aren’t in InFlite. Any other way of being signed out leaves them here for whose they are)
+      if let theirs = who ?? Keychain().pass?.account { RideRecorder.shared.forget(theirs) }
+      who = nil
       Here.signOut()
       Self.told = await Self.hello()
       return NSNull()
@@ -79,6 +86,27 @@ import WebKit
       Sharing.sealed(ids)
       return NSNull()
 
+    case .filesTake: return ["files": Sharing.toFitness().map(\.words)]
+    case .filesRead(let id, let n, let from):
+      guard let (bytes, whole) = Sharing.bytes(id, n, from: from) else { throw BridgeCode.failed }
+      return ["bytes": bytes.base64EncodedString(), "next": from + bytes.count, "whole": whole]
+    case .filesDone(let ids):
+      Sharing.took(ids)
+      return NSNull()
+
+    case .rideStart(let ride):
+      guard ride.account == who else { throw BridgeCode.refused }
+      return try await RideRecorder.shared.start(ride).words
+    case .rideLook: return RideRecorder.shared.look()?.words ?? NSNull()
+    case .rideMark(let id, let what): return try await RideRecorder.shared.mark(id, what).words
+    case .rideRows(let id, let from): return try RideRecorder.shared.rows(id, from: from)
+    case .rideDone(let id):
+      try RideRecorder.shared.done(id)
+      return NSNull()
+    case .rideSensorsFind: return try await RideSensors.shared.find(for: someone())
+    case .rideSensorsUse(let id): return try await RideSensors.shared.use(id, for: someone())
+    case .rideSensorsForget(let id): return try RideSensors.shared.forget(id, for: someone())
+
     case .connectOpen(let url, let back):
       let came = try await connect.open(url, back: back)
       Web.shared.comeBack(came)
@@ -90,6 +118,11 @@ import WebKit
       Screen.openSettings()
       return NSNull()
     }
+  }
+
+  private func someone() throws -> String {
+    guard let who else { throw BridgeCode.refused }
+    return who
   }
 
   private func health<T>(_ what: () async throws -> T) async throws -> T {
@@ -106,7 +139,7 @@ import WebKit
     let pass = Keychain().pass
     return HelloAnswer(
       app: .init(version: Settings.version, build: Settings.build), ios: UIDevice.current.systemVersion,
-      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state),
+      can: .init(health: HealthHands.shared.isHere, model: AppleModel.shared.state, ride: true),
       pass: pass.map { HelloAnswer.Holds(account: $0.account, id: $0.id, expires: $0.expires) }, health: HealthHands.shared.isOn ? "on" : "off",
       notices: await AppNotices.shared.state(), waiting: Sharing.waiting())
   }
@@ -127,6 +160,6 @@ import WebKit
   }
 
   static func offerShares() {
-    if !Sharing.toSeal().isEmpty { Web.shared.tell(.shares) }
+    if !Sharing.toSeal().isEmpty || !Sharing.toFitness().isEmpty { Web.shared.tell(.shares) }
   }
 }

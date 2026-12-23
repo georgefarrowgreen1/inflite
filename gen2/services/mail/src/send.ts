@@ -4,8 +4,8 @@
 // by itself.
 import { Refused, type Actor, type BodyOf, type FoundJob } from '@inflite/contract';
 import { hashText, iso, keep, marks, newId, reveal } from '@inflite/server';
-import { personalMessage, withQuote } from '../../../../email/src/quote.js';
-import { snippet } from '../../../../email/src/read.js';
+import { personalMessage, withQuote } from '../reader/quote.js';
+import { snippet } from '../reader/read.js';
 import { clean, laidOut } from './clean.ts';
 import * as gen1 from './gen1box.ts';
 import { flat, idOf, letterId, write } from './mime.ts';
@@ -98,7 +98,10 @@ const gone = (m: Row | null) => m && (m.state === 'sent' || m.state === 'sending
 /** A draft begun in Gen 1's Mail, once it's kept here, goes from there. */
 async function moved(env: Env, a: Actor, id: string) { try { await gen1.removeDraft(env, a, id); } catch (e) { broke('gen1:draft', e); } }
 
+/** (refused until each is built, before anything's kept: someone told that they'd hear if nobody answers has to) */
+function yet(c: Compose) { const field = c.chase !== undefined ? 'chase' : c.sign === false ? 'sign' : null; if (field) throw new Refused('cannot', 'InFlite can’t do that yet.', { field }); }
 export async function draft(env: Env, a: Actor, id: string, c: Compose, now: number): Promise<{ id: string; saved: string }> {
+  yet(c);
   good(id); const was = await messageOf(env.DB, a.account, id), no = gone(was); if (no) throw no; const from1 = gen1.isGen1(id) && !was; if (from1) { if (!gen1.hasGen1(env, a)) throw new Refused('not_found'); await gen1.movable(env, a, id); }
   const native = c.reply && !gen1.isGen1(c.reply) ? await messageOf(env.DB, a.account, c.reply) : null, own = await owned(env, a.account), address = lower(c.from), mine = own.find((o) => o.address === address), { files, ops } = await gathered(env, a, id, c.files ?? [], now);
   const kept = await put(env, a.account, id, {
@@ -116,6 +119,7 @@ export async function undraft(env: Env, a: Actor, id: string): Promise<void> {
 
 /* ---- sending it ---- */
 export async function send(env: Env, a: Actor, c: BodyOf<'mail.send'>, now: number): Promise<{ id: string; leaves: number }> {
+  yet(c);
   const db = env.DB, id = good(c.id ?? newId('msg')), was = await messageOf(db, a.account, id), no = gone(was); if (no) throw no;
   const from1 = gen1.isGen1(id) && !was; if (from1) { if (!gen1.hasGen1(env, a)) throw new Refused('not_found'); await gen1.movable(env, a, id); }
   const seen = new Set<string>(), once = (l: string[]) => listed(l).filter((p) => !seen.has(p.address) && seen.add(p.address)), to = once(c.to), cc = once(c.cc), bcc = once(c.bcc);

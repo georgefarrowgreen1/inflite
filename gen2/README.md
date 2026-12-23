@@ -9,7 +9,7 @@ What it is and why: [the design](../docs/superpowers/specs/2026-12-21-inflite-2-
 Node 22.18 or later.
 
 ```sh
-(cd .. && npm ci && npm ci --prefix email)   # Hive's engine and Mail's reader use the first generation's packages
+(cd .. && npm ci && npm ci --prefix email)   # for the first generation beside it, and two of Mail's tests that run its Mail
 npm ci
 npm run dev                 # http://localhost:4321, and a link to join with
 npm run dev -- --gen1       # with the first generation beside it, and two people who have data there
@@ -26,13 +26,15 @@ npm run dev -- --gen1       # with the first generation beside it, and two peopl
 | `packages/ui` | The design system: every colour, size and control. `node tools/gallery.mjs` draws it. |
 | `packages/client` | The browser's side: calls, answers kept on the device, changes made offline, the live stream. |
 | `packages/crypto` | What only your devices can open. [How the keys work](packages/crypto/docs/keys.md). |
+| `packages/hive` | What Ask runs on, on the device: its modules, its two workers, and what its engine is made from. |
+| `packages/fit` | Training's sums: files read and written, load, zones, records and plans. The first generation's own, and it imports nothing. [How it's used](packages/fit/README.md). |
 | `packages/radar` | The rain map, moved from the first generation as it was, and the sums core shares with it (`src/point.ts`). |
 | `app` | The app: a router, a shell, and one file for each screen. |
 | `connectors` | One file for each service that can be connected. |
 | `services/web` | The front door, and but for the status page the only one with an address: the API, the app, outside apps and assistants. |
 | `services/identity` | Accounts, passkeys, keys and permissions. |
 | `services/core` | The day, items, people, the library, spaces, rules and plans. |
-| `services/mail` | Mail for InFlite addresses. |
+| `services/mail` | Mail for InFlite addresses. What takes a message apart and finds what's in it is in `services/mail/reader`. |
 | `services/chat` | Chats: who’s in each, and what’s said, locked so that it can’t read a word. |
 | `services/live` | Streams, connections, notifications and webhooks. |
 | `services/routes` | The route planner's front. |

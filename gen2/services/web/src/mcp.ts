@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { perform, refused } from './calls.ts';
 import type { World } from './env.ts';
 import { readUpTo } from './guard.ts';
-import { RELEASE, schema } from './openapi.ts';
+import { RELEASE, built, schema } from './openapi.ts';
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
 type Shape = Record<string, z.ZodType>;
@@ -14,7 +14,7 @@ interface Tool { name: RouteName; spec: RouteSpec; parts: { params: Shape; query
 export const tools = new Map<string, Tool>((Object.entries(routes) as [RouteName, RouteSpec][]).flatMap(([name, spec]) => {
   if (!spec.tool || spec.access === 'internal') return [];
   const parts = { params: shapeOf(spec.params), query: shapeOf(spec.query), body: shapeOf(spec.body) }, read = spec.method === 'GET';
-  return [[spec.tool, { name, spec, parts, about: { name: spec.tool, title: spec.summary.replace(/[,:;].*$/, ''), description: spec.summary, inputSchema: schema(z.object({ ...parts.params, ...parts.query, ...parts.body }), 'input'), annotations: { readOnlyHint: read, destructiveHint: false, idempotentHint: read, openWorldHint: false } } }]];
+  return [[spec.tool, { name, spec, parts, about: { name: spec.tool, title: spec.summary.replace(/[,:;].*$/, ''), description: spec.summary, inputSchema: schema(built(z.object({ ...parts.params, ...parts.query, ...parts.body }), spec)!, 'input'), annotations: { readOnlyHint: read, destructiveHint: false, idempotentHint: read, openWorldHint: false } } }]];
 }));
 
 type Id = string | number; interface Ask { jsonrpc: '2.0'; id?: Id; method: string; params?: Record<string, unknown> }

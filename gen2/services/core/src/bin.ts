@@ -4,10 +4,12 @@
 import { BinKind, Refused, type AnswerOf, type ItemData } from '@inflite/contract';
 import { cursorOf, iso, ms, readCursor, together, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
+import { notATwin } from './fitness/home.ts';
 import { ALONG, DEEP, andInside, fitsAgain, isFolder, within } from './folders.ts';
 import { KEPT } from './journal.ts';
+import { keepAlerts } from './own-alerts.ts';
 import { roleIn } from './spaces.ts';
-import { Stale, brief, canEdit, commit, dataOf, emptied, explain, find, findAll, mayWrite, toItem, typesFor, visible, type Done, type Row, type Write } from './store.ts';
+import { Stale, brief, canEdit, commit, dataOf, emptied, explain, find, findAll, mayWrite, rode, toItem, typesFor, visible, type Done, type Row, type Write } from './store.ts';
 import { blanks, emptying, known, letGo } from './stored.ts';
 import { quoted, wordsOf } from './words.ts';
 type Binned = AnswerOf<'bin.list'>['items'][number];
@@ -18,6 +20,7 @@ const HERE = new Set(['inflite', 'mail', 'statement', 'file']);
 /** Puts back what was removed, and for a folder what went with it. `now` is the row as it's to be, `was` as it is; `undoes` is the entry this undoes, or null from the Bin.
  *  `folder` is false if the folder it was in has gone, or for a to-do its list: then it isn't in one. */
 export async function putBack(c: Ctx, now: Row, was: Row, undoes: string | null): Promise<Done & { count: number; folder: boolean }> {
+  await notATwin(c, was);
   const db = c.env.DB, key = now.type === 'document' ? 'folder' : now.type === 'task' ? 'list' : null;
   for (let turn = 0; ; turn++) {
     const kids = isFolder(was) ? await within(db, was) : [], all = [was, ...kids], d = dataOf(now) as Record<string, unknown>, into = key && d[key] as string | undefined, also: D1PreparedStatement[] = []; let folder = true;
@@ -29,8 +32,8 @@ export async function putBack(c: Ctx, now: Row, was: Row, undoes: string | null)
     // (what's still to be removed at its source never was, so it's known there as before. Anything else is made there again)
     const waiting = new Set((await db.prepare('SELECT o.item, o.connector FROM outbox o WHERE o.item IN (SELECT value FROM json_each(?1)) AND o.held IS NULL AND o.tries = 0').bind(JSON.stringify(all.map((r) => r.id))).all<{ item: string; connector: string }>()).results.map((o) => `${o.item} ${o.connector}`));
     const back = (r: Row, to: Row): Row => { const there = waiting.has(`${r.id} ${r.source}`); return { ...to, version: r.version + 1, updated: +c.now, deleted: null, gone: null, because: null, source: r.source, ref: there || HERE.has(r.source) ? r.ref : null, mark: there ? r.mark : null, chip: r.chip }; };
-    const row = back(was, now), entry = explain(c, 'changed', was, row, `Put back ${quoted(toItem(row, c.actor))}${andInside(kids.length)}`, {}, undoes), writes: Write[] = [{ was, now: row, entry, push: true }, ...kids.map((k) => ({ was: k, now: back(k, k), push: true }))];
-    try { c.touch(row.space, 'items', (await commit(db, writes, also)).get(row.space)); return { item: toItem(row, c.actor), row, journal: entry.id, count: all.length, folder }; }
+    const row = back(was, now); await keepAlerts(db, c.actor.account, was, row); const entry = explain(c, 'changed', was, row, `Put back ${quoted(toItem(row, c.actor))}${andInside(kids.length)}`, {}, undoes), writes: Write[] = [{ was, now: row, entry, push: true }, ...kids.map((k) => ({ was: k, now: back(k, k), push: true }))];
+    try { c.touch(row.space, 'items', (await commit(db, writes, also)).get(row.space)); await rode(c, row); return { item: toItem(row, c.actor), row, journal: entry.id, count: all.length, folder }; }
     catch (e) {
       if (!(e instanceof Stale)) throw e; const at = (await findAll(db, [was.id])).get(was.id); if (at?.deleted === null) throw new Refused('already_done', BACK);
       if (at?.version !== was.version) throw new Refused('changed_elsewhere', undefined, { current: at?.version }); if (turn >= 3) throw new Refused('busy');

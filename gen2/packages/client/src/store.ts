@@ -215,7 +215,8 @@ export function store(d: StoreDeps) {
   }
 
   /* ---- the stream, and other tabs ---- */
-  const about: Record<Kind, (n: RouteName, s: Service) => boolean> = { items: (_, s) => s === 'core', mail: (n, s) => s === 'mail' || n === 'people.get', connections: (n, s) => s === 'live' || n === 'access.list' || n === 'day.get', account: (_, s) => s === 'identity', chat: () => false, photos: (n) => n === 'photo.list' };
+  const about: Record<Kind, (n: RouteName, s: Service) => boolean> = { items: (_, s) => s === 'core', mail: (n, s) => s === 'mail' || n === 'people.get', connections: (n, s) => s === 'live' || n === 'access.list' || n === 'day.get', account: (_, s) => s === 'identity', chat: () => false, photos: (n) => n === 'photo.list',
+    fitness: (n) => /^(fitness|session|workouts|goals|races|gear|share)\./.test(n) || n === 'plan.get', astra: (n) => n.startsWith('astra.') };
   const due = new Set<Kind>(); let soon = false;
   /** Something changed, somewhere. Several in a moment are one look. */
   function changed(kind: Kind) {
@@ -248,7 +249,8 @@ export function store(d: StoreDeps) {
     items: { make: q.make, change: q.change, remove: q.remove, undoEntry: q.undoEntry, all },
     /** for keys and the like: this device's own table, wiped with the rest */
     kept: { get: <T>(k: string) => d.db.get<T>('keys', `${account()} ${k}`), set: (k: string, v: unknown) => account() ? q.writing(write([{ in: 'keys', key: `${account()} ${k}`, put: v }])) : Promise.reject(new CallFailed('signed_out')) },
-    lasting: d.db.lasting,
+    /** Whoever this browser is signed in as, whichever tab said so last. */
+    whose: () => d.db.get<string>('meta', 'account'), lasting: d.db.lasting,
   };
 }
 export type Store = ReturnType<typeof store>;

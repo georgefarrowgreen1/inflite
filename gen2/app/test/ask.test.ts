@@ -6,7 +6,7 @@ import { answer, find } from '../src/screens/ask/answers.ts'; import { evidence 
 import { editable, edited, propose, proposedBy, receiptOf, revise, revised, shown, type Planned } from '../src/screens/ask/planner.ts'; import { understand, type Intent } from '../src/screens/ask/read.ts'; import type { Answer, Records, Step } from '../src/screens/ask/records.ts'; import { readWhen, type Clock } from '../src/screens/ask/when.ts';
 import { HOSTILE, TODAY, ZONE, clock, hostile, made, records, things } from './ask-world.ts';
 
-const HIVE = join(import.meta.dirname, '../../../today/public/hive/roof'), hive = helpersOf(await import(join(HIVE, 'local-router.js')), await import(join(HIVE, 'local-capabilities.js')));
+const HIVE = join(import.meta.dirname, '../../packages/hive/roof'), hive = helpersOf(await import(join(HIVE, 'local-router.js')), await import(join(HIVE, 'local-capabilities.js')));
 const told = (q: string) => ({ typed: q, facts: ['My partner is Tom'] }), ids = () => { let n = 0; return () => `itm_new${++n}`; };
 const planned = (q: string, r: Records = records(), i = understand(q, r.clock, { hive })): Promise<Planned> => { assert.equal(i.kind, 'plan', q); return propose(i as Extract<Intent, { kind: 'plan' }>, r, { ...told(q), id: ids() }); };
 const plan = async (q: string, r?: Records) => { const p = await planned(q, r); assert.ok('plan' in p, `${q}: ${'no' in p ? p.no.say : ''}`); return p.plan; };

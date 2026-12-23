@@ -1,7 +1,7 @@
 // What Mail works out for itself, without a browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MOST, answer, answerTo, asked, backTo, blank, bodyOf, changesOf, check, claimable, doings, doneSaid, formatted, isAddress, itemOf, keyOf, laters, manyIn, nameOf, nextAfter, once, people, plain, reSubject, reopened, room, said, settled, suggested, untouched, type Letter, type Row } from '../src/parts/mail.ts';
+import { KEYS, KEYS_TOO, MOST, acts, answer, answerTo, askOf, asked, backTo, blank, bodyOf, boxHref, changesOf, check, claimable, doings, doneSaid, formatted, isAddress, itemOf, keyOf, laters, listingOf, manyIn, nameOf, nextAfter, once, people, plain, reSubject, reopened, room, said, settled, suggested, untouched, type Letter, type Row } from '../src/parts/mail.ts';
 import { TALLEST, bare, heightNow, linkTo, tidy, wordsOf, type Leaf } from '../../packages/ui/src/more/mail-html.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
 
 const Z = 'Europe/London', at = (s: string) => Date.parse(s), maya = { name: 'Maya Lane', address: 'maya@lane.example' }, tom = { name: 'Tom', address: 'tom@reed.example' }, ada = { name: 'Ada', address: 'ada@me.inflite.ai' };
@@ -75,4 +75,30 @@ test('a letter as tall as its window doesn’t grow for ever', () => { let h = 0
 test('plain typing is told from a page with a look of its own', () => {
   for (const x of ['<p>Hello Maya,</p><p>See you at 09:30.</p>', '<div dir="ltr">Shall I bring dessert?<br><br>Tom</div>', 'Only words', '<div lang="en-GB"><span>One</span></div>']) assert.equal(bare(x), true, x);
   for (const x of ['<p style="color:#222">Hi</p>', '<p>See <a href="https://club.example/">this</a></p>', '<h1>January</h1>', '<img src="x">', '<table><tr><td>1</td></tr></table>', '<style>p{color:red}</style><p>Hi</p>']) assert.equal(bare(x), false, x);
+});
+
+test('updates have a list of their own, which is a part of the inbox', () => {
+  assert.equal(listingOf('updates'), 'updates'); assert.equal(listingOf('nonsense'), 'inbox'); assert.equal(boxHref('updates', 'ada@me.example'), '/mail/box/updates?at=ada%40me.example');
+  assert.deepEqual([askOf('inbox'), askOf('inbox', false), askOf('updates'), askOf('sent')], [{ box: 'inbox', sort: 'people' }, { box: 'inbox' }, { box: 'inbox', sort: 'updates' }, { box: 'sent' }]);
+});
+test('a flag goes on what’s kept, and only your own last word is waited on', () => {
+  assert.deepEqual(acts(row(), 'inbox').slice(-1), ['flag']); assert.deepEqual(acts(row({ flag: true }), 'sent', true).slice(-2), ['unflag', 'chase']); for (const b of ['drafts', 'spam', 'bin'] as const) assert.deepEqual(acts(row(), b, true), doings(row(), b));
+  const now = at('2026-12-21T12:00:00Z'), fri = '2026-12-25T09:00:00Z', was = { unread: true, box: 'inbox', later: null, flag: false, chase: null };
+  assert.deepEqual([changesOf('flag', 'inbox'), changesOf('unflag', 'inbox'), changesOf('chase', 'sent', fri), changesOf('chase', 'sent')], [{ flag: true }, { flag: false }, { chase: fri }, { chase: null }]);
+  assert.deepEqual(backTo(was, { flag: true }, now), { flag: false }); assert.deepEqual(backTo({ ...was, chase: fri }, { chase: null }, now), { chase: fri }); assert.deepEqual(backTo({ ...was, chase: '2026-12-20T09:00:00Z' }, { chase: fri }, now), { chase: null }, 'a time that’s gone by is let go');
+  assert.deepEqual([doneSaid({ flag: true }, 1), doneSaid({ flag: false }, 3), doneSaid({ chase: fri }, 1, 'on Friday'), doneSaid({ chase: null }, 1)], ['Flagged', '3 no longer flagged', 'You’ll be told on Friday if nobody answers', 'You won’t be told']);
+  const [r] = settled([row({ waits: fri })], 'inbox', [{ thread: 'a', body: { flag: true } }, { thread: 'a', body: { chase: null } }], now); assert.equal(r!.flag, true); assert.equal(r!.waits, undefined);
+});
+test('all marked as read, on its way: what came since isn’t, and what’s done after it stands', () => {
+  const now = at('2026-12-21T12:00:00Z'), until = '2026-12-21T10:00:00.000Z', all = [row(), row({ id: 'b', news: true }), row({ id: 'c', at: '2026-12-21T10:00:01Z' })], left = (box: 'inbox' | 'archive', ms: Parameters<typeof settled>[2], mine?: string) => settled(all, box, ms, now, mine).filter((r) => r.unread).map((r) => r.id);
+  assert.deepEqual(left('inbox', [{ body: { unread: false, until } }]), ['c']); assert.deepEqual(left('inbox', [{ body: { unread: false, until, sort: 'people' } }]), ['b', 'c']); assert.deepEqual(left('inbox', [{ body: { unread: false, until, sort: 'updates' } }]), ['a', 'c']);
+  assert.deepEqual(left('archive', [{ body: { unread: false, until } }]), ['a', 'b', 'c'], 'only the inbox'); assert.deepEqual(left('inbox', [{ body: { unread: false, until, mailbox: 'ada@me.example' } }]), ['a', 'b', 'c'], 'one address’s, seen from every address’s list'); assert.deepEqual(left('inbox', [{ body: { unread: false, until, mailbox: 'ada@me.example' } }], 'ada@me.example'), ['c']);
+  assert.deepEqual(left('inbox', [{ body: { unread: false, until } }, { thread: 'a', body: { unread: true } }]), ['a', 'c']); assert.deepEqual(left('inbox', [{ thread: 'a', body: { unread: true } }, { body: { unread: false, until } }]), ['c']); assert.deepEqual(left('inbox', [{ body: { unread: false, until } }, { body: { unread: true, until, threads: ['b'] } }]), ['b', 'c'], 'and undone');
+});
+test('a draft keeps when to be told, and that it’s unsigned', () => {
+  const d = { ...blank('drf_1'), to: [maya], text: 'Hello' }, fri = '2026-12-25T09:00:00Z'; assert.equal('chase' in bodyOf(d) || 'sign' in bodyOf(d), false);
+  const b = bodyOf({ ...d, chase: fri, sign: false }); assert.equal(b.chase, fri); assert.equal(b.sign, false); const back = reopened(letter({ state: 'draft', chase: fri, sign: false })); assert.equal(back.chase, fri); assert.equal(back.sign, false); assert.equal('sign' in reopened(letter()), false);
+});
+test('the keys for flags and for all of them are known, but aren’t listed until the list does them', () => {
+  const k = (key: string) => keyOf({ key, ctrlKey: false, metaKey: false, altKey: false }); assert.equal(k('s'), 'flag'); assert.equal(k('i'), 'readall'); assert.ok(!KEYS.some(([, w]) => w === 'flag' || w === 'readall')); assert.equal(new Set([...KEYS, ...KEYS_TOO].map(([x]) => x)).size, KEYS.length + KEYS_TOO.length);
 });

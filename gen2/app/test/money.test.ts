@@ -2,15 +2,12 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Cash, Answer } from '../src/screens/money/sums.ts';
 import { ageSaid, between, costAll, costOf, currenciesOf, dueNow, gainSaid, heldTotals, holdingsOf, monthSaid, monthsOf, outBy, owedAfter, paidPatch, settledUp, shared, sharesOf, sumsSaid, totals } from '../src/screens/money/sums.ts';
 import { paidPatch as corePaid } from '../../services/core/src/views/day.ts';
-import { calledIn } from '../src/parts/words.ts';
 import { blank, draftOf, itemFrom, patchFrom, textOf, unitsFrom, wrongWith } from '../src/screens/money/forms.ts';
 const Z = 'Europe/London', T = '2026-12-21', NOW = Date.parse('2026-12-21T15:00:00Z'); let n = 0;
 const cash = (title: string, amount: number, data: Partial<Cash['data']> = {}, more: Partial<Cash> = {}): Cash => ({ id: `itm_${++n}`, type: 'money', title, space: 'me', owner: 'maya', source: 'inflite', links: [], version: 1, created: '2026-12-01T09:00:00.000Z', updated: '2026-12-20T09:00:00.000Z', sealed: false, readonly: false, data: { kind: 'bill', amount, currency: 'GBP', ...data }, ...more }) as Cash;
-const answer = (m: Partial<Answer>): Answer => ({ due: [], subscriptions: [], payments: [], accounts: [], investments: null, month: { in: 0, out: 0, currency: 'GBP' }, kept: [], owing: [], pay: {}, months: [], ...m });
+const answer = (m: Partial<Answer>): Answer => ({ due: [], subscriptions: [], payments: [], accounts: [], investments: null, month: { in: 0, out: 0, currency: 'GBP' }, kept: [], owing: [], pay: {}, months: [], watching: [], plan: { goal: null, adding: 0, reinvest: true, growth: null, evening: false }, isa: null, ...m });
+const bare = { price: null, quoted: null, at: null, session: null, stale: false, back: null };
 
-test('someone’s called by their first name, and by all of it when another there has the same one', () => {
-  const all = [['a', 'Maya Okafor'], ['b', 'Tom Reyes'], ['c', 'Tóm Hill'], ['a', 'Maya Okafor']].map(([account, name]) => ({ account: account!, name: name! })); assert.deepEqual(['a', 'b', 'c', 'd'].map((x) => calledIn(all, x)), ['Maya', 'Tom Reyes', 'Tóm Hill', undefined]);
-});
 test('currencies are never added together', () => {
   assert.deepEqual(totals([{ currency: 'GBP', amount: 1010 }, { currency: 'USD', amount: 5000 }, { currency: 'GBP', amount: 1 }]), [{ currency: 'USD', amount: 5000 }, { currency: 'GBP', amount: 1011 }]);
   assert.equal(sumsSaid([{ currency: 'USD', amount: 5000 }, { currency: 'GBP', amount: 1011 }]), '$50 and £10.11'); assert.equal(sumsSaid([{ currency: 'GBP', amount: -4000 }], '', true), '−£40'); assert.equal(sumsSaid([], '£0'), '£0');
@@ -47,7 +44,7 @@ test('a bill paid here a moment ago isn’t still due', () => {
 });
 test('what’s held: a live price goes with the item it changes, and nothing without a price is counted', () => {
   const mine = cash('Tracker', 100, { kind: 'holding', symbol: 'WRLD', units: 52, cost: 300000 }, { source: 'gen1-markets' }), sold = cash('Sold', 5, { kind: 'holding', symbol: 'OLD', units: 1 }, { source: 'gen1-markets' }), own = cash('Fund', 98050, { kind: 'holding', units: 310, cost: 98050 }, { allDay: '2026-12-01' });
-  const m = answer({ kept: [mine, sold, own], investments: { value: 412000, currency: 'GBP', change: 100, priced: '2026-12-21T14:20:00.000Z', credit: 'x', holdings: [{ name: 'World', symbol: 'WRLD', units: 52, value: 412000, change: .2 }, { name: 'No price', symbol: 'NIL', units: 1, value: null, change: null }, { name: 'Fund', symbol: '', units: 310, value: 98050, change: null, id: own.id }] } });
+  const m = answer({ kept: [mine, sold, own], investments: { value: 412000, currency: 'GBP', change: 100, priced: '2026-12-21T14:20:00.000Z', credit: 'x', stale: false, rates: null, left: [], cost: null, holdings: [{ name: 'World', symbol: 'WRLD', units: 52, value: 412000, change: .2, ...bare }, { name: 'No price', symbol: 'NIL', units: 1, value: null, change: null, ...bare }, { name: 'Fund', symbol: '', units: 310, value: 98050, change: null, id: own.id, ...bare }] } });
   const all = holdingsOf(m); assert.deepEqual(all.map((h) => [h.name, h.value, h.live, h.item?.id]), [['World', 412000, true, mine.id], ['Fund', 98050, false, own.id], ['No price', null, true, undefined]]); assert.deepEqual(heldTotals(all), { sums: [{ currency: 'GBP', amount: 510050 }], unpriced: 1 });
   assert.equal(gainSaid(all[0]!), 'Up £1,120 on what it cost'); assert.equal(gainSaid(all[1]!), 'Worth what it cost'); assert.equal(gainSaid(all[2]!), null);
   assert.equal(ageSaid('2026-12-21T14:20:00.000Z', NOW, Z, 'Priced'), 'Priced 40 min ago'); assert.equal(ageSaid('2026-12-21T12:20:00.000Z', NOW, Z, 'Priced'), 'Priced at 12:20'); assert.equal(ageSaid('2026-12-01T12:00:00.000Z', NOW, Z), 'As of 1 December, 20 days ago'); assert.equal(ageSaid('2026-12-20T12:00:00.000Z', NOW, Z, 'Priced'), 'Priced yesterday'); assert.equal(ageSaid(null, NOW, Z), 'No date on it');
@@ -66,4 +63,17 @@ test('writing one down: what’s wrong, what it becomes, and only what changed i
   assert.deepEqual(patchFrom({ ...d, units: '320' }, h, Z), { data: { units: 320, cost: 90000 } }, 'how many always goes with what they cost'); assert.deepEqual(patchFrom({ ...d, amount: '990', day: T }, h, Z), { allDay: T, data: { amount: 99000, units: 310, cost: 90000 } }); assert.deepEqual(patchFrom({ ...d, cost: '950.50', amount: '1' }, h, Z, true), { data: { units: 310, cost: 95050 } }, 'a live one’s worth isn’t ours to set');
   const p = cash('Bakery', -620, { kind: 'payment', payee: 'BAKERY LTD' }, { allDay: '2026-12-16' }); assert.deepEqual(patchFrom({ ...draftOf(p, Z), amount: '6.30' }, p, Z), { data: { amount: -630 } }, 'who the bank said it was to is left as it was');
 });
+test('how many comes from the buys and sales where there are any, and is neither asked for nor sent', () => {
+  const h = cash('Rolls-Royce', 98050, { kind: 'holding', units: 0, cost: 90000, trades: [{ id: 'a', on: '2026-01-02', units: 100 }, { id: 'b', on: '2026-02-02', units: -100 }] }, { allDay: '2026-12-01' }), d = draftOf(h, Z); assert.deepEqual(wrongWith(d, T, false, h), {}, 'all of them sold, it can still be changed');
+  assert.equal(patchFrom({ ...d, units: '250' }, h, Z), null); assert.equal(patchFrom({ ...d, units: '250' }, h, Z, true), null); assert.deepEqual(patchFrom({ ...d, units: '250', cost: '950' }, h, Z, true), { data: { cost: 95000 } }); assert.deepEqual(patchFrom({ ...d, units: '250', amount: '990', name: 'Rolls' }, h, Z), { title: 'Rolls', data: { amount: 99000 } });
+});
 test('a file from a bank is read in whatever it was written in', () => { const e = new TextEncoder(); assert.equal(textOf(e.encode('Café £3')), 'Café £3'); assert.equal(textOf(new Uint8Array([67, 97, 102, 0xe9, 32, 0xa3, 51])), 'Café £3'); assert.equal(textOf(new Uint8Array([0xff, 0xfe, 65, 0, 66, 0])), 'AB'); assert.equal(textOf(new Uint8Array(6_000_001)), null); });
+test('an investment says how many, one that’s followed says so, and neither says an old amount', async () => {
+  const { detailOf, glyphOf, kindName, kindOf } = await import('../src/parts/kinds.ts'), { grouped } = await import('../src/parts/find.ts'), said = (i: Cash) => detailOf(i, Z, NOW);
+  const held = cash('Rolls-Royce', 90000, { kind: 'holding', symbol: 'RR.L', units: 1200 }), one = cash('One', 5, { kind: 'holding', symbol: 'ONE', units: 1 }), fund = cash('Fund', 98050, { kind: 'holding', units: 310 }), watch = cash('Acme', 0, { kind: 'watch', symbol: 'ACME' }), isa = cash('ISA', 500000, { kind: 'isa', category: 'cash' });
+  assert.deepEqual([held, one, fund, watch, isa].map(said), ['1,200 shares', '1 share', '£980.50', 'Following', '£5,000']); assert.equal(said(cash('Sold', 5, { kind: 'holding', symbol: 'S' })), '');
+  assert.deepEqual([watch, isa].map((i) => [kindOf(i), kindName(i), glyphOf(i)]), [['watch', 'Following', 'money'], ['isa', 'ISA payment', 'money']]); assert.deepEqual(grouped([held, watch, isa]).map(([g, x]) => [g, x.length]), [['Money', 3]]);
+});
+test('what shares a bill out is a file of its own, and is still given by the sums', async () => {
+  const a = await import('../src/screens/money/shares.ts'), b = await import('../src/screens/money/sums.ts'); for (const k of ['sharesOf', 'owedAfter', 'paidPatch', 'nextDue'] as const) assert.equal(a[k], b[k], k);
+});

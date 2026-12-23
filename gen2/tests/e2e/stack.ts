@@ -10,7 +10,7 @@
 //   await s.tick('mail')                           what the clock would start;  s.db('core')  a service's database
 //   await s.stop()
 import { build } from 'esbuild'; import { convertV4MiniflareOptions, Log, LogLevel, Miniflare, Response as Said, fetch as ask, type Request as Asked, type V4ServiceDesignator } from 'miniflare';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'; import { request } from 'node:http'; import { createServer, type AddressInfo } from 'node:net'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'; import { request } from 'node:http'; import { createServer, type AddressInfo } from 'node:net'; import { tmpdir } from 'node:os'; import { basename, join, resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
 import { run } from '../../tools/build.mjs'; import { invitation } from '../../tools/invite.mjs'; import { jsonc } from '../../tools/source.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
@@ -49,9 +49,10 @@ export class Router extends WorkerEntrypoint { async fetch(r) { const p = new UR
   return Response.json({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } }] }); } }`;
 
 const freePort = () => new Promise<number>((done, fail) => { const s = createServer(); s.once('error', fail); s.listen(0, '127.0.0.1', () => { const { port } = s.address() as AddressInfo; s.close(() => done(port)); }); });
-/** A Worker's script, as wrangler would make it. */
-export async function bundle(entry: string): Promise<string> {
-  const out = await build({ entryPoints: [entry], bundle: true, write: false, format: 'esm', target: 'es2024', conditions: ['workerd', 'worker', 'browser'], mainFields: ['browser', 'module', 'main'], external: ['cloudflare:*', 'node:*'], logLevel: 'error', loader: { '.wasm': 'binary' } }); return out.outputFiles[0]!.text;
+/** A Worker's modules, as wrangler would make them: its script first, then any WebAssembly by itself, since a Worker may not compile that from bytes. */
+export async function bundle(entry: string): Promise<{ type: 'ESModule' | 'CompiledWasm'; path: string; contents: Uint8Array }[]> {
+  const out = await build({ entryPoints: [entry], bundle: true, write: false, outdir: '/', entryNames: 'index', assetNames: '[name]', format: 'esm', target: 'es2024', conditions: ['workerd', 'worker', 'browser'], mainFields: ['browser', 'module', 'main'], external: ['cloudflare:*', 'node:*'], logLevel: 'error', loader: { '.wasm': 'copy' } });
+  return out.outputFiles.map((f) => ({ type: f.path.endsWith('.wasm') ? 'CompiledWasm' as const : 'ESModule' as const, path: basename(f.path), contents: f.contents })).sort((a, b) => Number(a.type === 'CompiledWasm') - Number(b.type === 'CompiledWasm'));
 }
 
 /** The first generation, asked as the live site asks it: its addresses are ports here, and its cookie has a plainer name. */
@@ -92,7 +93,11 @@ export function statements(sql: string): string[] {
   if (now.trim()) out.push(now.trim()); return out;
 }
 
+/** (a free port may have been taken by the time everything's built, by another test's or by the machine itself: then it's another) */
 export async function stack(o: Options = {}): Promise<Stack> {
+  for (let left = 4; ; left--) try { return await started(o); } catch (e) { if (o.port || !left || (e as { code?: string }).code !== 'ERR_ADDRESS_IN_USE') throw e; }
+}
+async function started(o: Options): Promise<Stack> {
   const port = o.port ?? await freePort(), url = `http://localhost:${port}`, gen1 = o.gen1 ? gen1Of(resolve(o.gen1)) : null;
   const config = Object.fromEntries(services.map((s) => [s, jsonc(readFileSync(join(root, 'services', s, 'wrangler.jsonc'), 'utf8')) as Config])) as Record<ServiceName, Config>, scripts = await Promise.all(services.map((s) => bundle(join(root, 'services', s, 'src/index.ts'))));
   const kept = o.state ? resolve(o.state) : mkdtempSync(join(tmpdir(), 'inflite2-')), tidy = () => { if (!o.state) rmSync(kept, { recursive: true, force: true }); }; mkdirSync(kept, { recursive: true });
@@ -106,7 +111,7 @@ export async function stack(o: Options = {}): Promise<Stack> {
   const mf = new Miniflare(convertV4MiniflareOptions({
     host: '127.0.0.1', port, cf: false, telemetry: { enabled: false }, log: new Log(o.log ? LogLevel.WARN : LogLevel.ERROR), handleStructuredLogs: ({ level, message }) => { if (o.log || process.env.STACK_LOG) console.log(`[${level}] ${message}`); }, resourcePersistencePath: join(kept, 'data'),
     workers: [...services.map((s, i) => { const c = config[s]; return {
-      name: s, modules: [{ type: 'ESModule' as const, path: 'index.js', contents: scripts[i]! }], compatibilityDate: c.compatibility_date, compatibilityFlags: c.compatibility_flags,
+      name: s, modules: scripts[i]!, compatibilityDate: c.compatibility_date, compatibilityFlags: c.compatibility_flags,
       bindings: { ...c.vars, ...secrets, ...vars[s], ...o.vars?.[s] }, serviceBindings: { ...bound(s), ...Object.fromEntries((c.send_email ?? []).map((e) => [e.name, { name: 'outside', entrypoint: 'Email' }])) },
       d1Databases: Object.fromEntries((c.d1_databases ?? []).map((d) => [d.binding, d.database_name])), r2Buckets: Object.fromEntries((c.r2_buckets ?? []).map((b) => [b.binding, b.bucket_name])), kvNamespaces: Object.fromEntries((c.kv_namespaces ?? []).map((k) => [k.binding, `${s}-${k.binding}`])),
       ratelimits: Object.fromEntries((c.ratelimits ?? []).map((x) => [x.name, { namespace_id: x.namespace_id, simple: x.simple }])), durableObjects: Object.fromEntries((c.durable_objects?.bindings ?? []).map((d) => [d.name, { className: d.class_name, useSQLite: true }])),

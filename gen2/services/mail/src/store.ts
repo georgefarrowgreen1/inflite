@@ -1,7 +1,7 @@
 // Conversations and their messages: keeping them in step, and reading them back as lists and threads.
 import { Refused, type AnswerOf } from '@inflite/contract';
 import { b64u, iso, marks } from '@inflite/server';
-import { proposedTime } from '../../../../email/src/time-change.js';
+import { proposedTime } from '../reader/time-change.js';
 import { clean } from './clean.ts';
 import { MB, bodyOf, lower, parsed, type Chip, type Env, type FileRow, type Row, type Who } from './env.ts';
 import { inWords } from './plainer.ts';
@@ -42,8 +42,8 @@ export async function owned(env: Env, account: string): Promise<Own[]> {
 }
 
 /* ---- lists ---- */
-interface Listed { id: string; box: Thread['box']; at: number; later: number | null; binned: number | null; was: Thread['was']; count: number; unread: number; files: number; last: string; state: Row['state']; subject: string; from_name: string; from_address: string; to_json: string; bulk: number; doubt: number; mailbox: string; preview: string; found: string | null }
-const LISTED = `SELECT t.id, t.box, t.at, t.later, t.binned, t.was, t.count, t.unread, t.files, t.last, h.state, h.subject, h.from_name, h.from_address, h.to_json, h.bulk, h.doubt, h.mailbox, l.preview,
+interface Listed { id: string; box: Thread['box']; at: number; later: number | null; binned: number | null; was: Thread['was']; count: number; unread: number; files: number; flag: number | null; last: string; state: Row['state']; subject: string; from_name: string; from_address: string; to_json: string; bulk: number; doubt: number; mailbox: string; preview: string; found: string | null }
+const LISTED = `SELECT t.id, t.box, t.at, t.later, t.binned, t.was, t.count, t.unread, t.files, t.flag, t.last, h.state, h.subject, h.from_name, h.from_address, h.to_json, h.bulk, h.doubt, h.mailbox, l.preview,
   (SELECT json_group_array(json_object('id', f.id, 'found', json(f.found))) FROM (SELECT id, found FROM messages WHERE account = t.account AND thread = t.id AND found IS NOT NULL ORDER BY at DESC LIMIT 5) f) AS found`;
 const HEAD = 'JOIN messages h ON h.account = t.account AND h.id = coalesce(t.lead, t.last) JOIN messages l ON l.account = t.account AND l.id = t.last';
 const bare = (s: string) => { let t = s; for (let i = 0; i < 6; i++) { const n = t.replace(/^\s*(?:re|fwd?|aw|sv|antw)\s*(?:\[\d+\])?\s*:\s*/i, ''); if (n === t) break; t = n; } return t.trim(); };
@@ -57,7 +57,7 @@ function rowOf(t: Listed, many: Map<string, string> | null): MailRow {
   const mine = t.state !== 'received', to = parsed<Who[]>(t.to_json, []), from = mailboxOf(many, t.mailbox), bin = t.box === 'bin', place = bin && t.was ? placeOf(t.was, t.later) : null;
   return {
     id: t.id, subject: subjectOf(t.subject), from: mine ? names(t.to_json) : t.from_name || t.from_address || 'Unknown sender', address: mine ? to[0]?.address ?? '' : t.from_address, preview: t.preview, at: iso(t.at), unread: t.unread > 0, count: t.count,
-    labels: [...(t.doubt && !mine ? ['Unverified'] : []), ...(t.bulk && !mine ? ['Updates'] : []), ...(from ? [from] : [])], ...(t.later && (!bin || place === 'later') ? { later: iso(t.later) } : {}), ...(bin && t.binned ? { binned: iso(t.binned) } : {}), ...(place ? { was: place } : {}), files: t.files, found: chips(t.found, t.last),
+    labels: [...(t.doubt && !mine ? ['Unverified'] : []), ...(t.bulk && !mine ? ['Updates'] : []), ...(from ? [from] : [])], ...(t.later && (!bin || place === 'later') ? { later: iso(t.later) } : {}), ...(bin && t.binned ? { binned: iso(t.binned) } : {}), ...(place ? { was: place } : {}), ...(t.flag === null ? {} : { flag: true }), files: t.files, found: chips(t.found, t.last),
   };
 }
 const mailboxOf = (many: Map<string, string> | null, id: string) => many?.get(id);
@@ -69,9 +69,11 @@ export function wanted(account: string, q: string): string | null {
   const all = q.replace(/["\0]/g, ' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).slice(0, 8);
   return all.length ? [`who : "${account}"`, ...all.map((w) => `{people subject body} : "${w.slice(0, 100)}" *`)].join(' AND ') : null;
 }
-export interface Ask { box: Box; q?: string; person?: string; limit: number; /** the last row had: its time and id */ after: [number, string] | null; /** another mailbox is shown beside these */ also: boolean; /** only this one of theirs */ mailbox?: string }
+export interface Ask { box: Box; q?: string; person?: string; limit: number; /** the last row had: its time and id */ after: [number, string] | null; /** another mailbox is shown beside these */ also: boolean; /** only this one of theirs */ mailbox?: string; sort?: 'people' | 'updates'; show?: 'unread' | 'flagged' | 'files' }
 export interface Page { rows: { sort: number; row: MailRow }[]; more: boolean }
 export async function listed(env: Env, account: string, own: Own[], o: Ask): Promise<Page> {
+  // (refused until it's built: all of it, called unread or flagged, would be believed)
+  if (o.sort || o.show) throw new Refused('cannot', 'InFlite can’t do that yet.', { field: o.show ? 'show' : 'sort' });
   const many = several(own, o.also), v: unknown[] = [account], use = (x: unknown) => { v.push(x); return `?${v.length}`; }, where = ['t.account = ?1'], now = Date.now();
   if (o.box === 'drafts') return drafts(env, account, o);
   let time = 't.at', id = 't.id', up = false, from = `FROM threads t ${HEAD}`, state = '';

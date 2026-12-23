@@ -3,6 +3,7 @@
 // sync schedule, Day entries, search results and Ask's tools. (connectors/index.ts gives them all to live, as
 // `connectors: Connector[]`, in the order they're shown.)
 import type { Item, ItemData, ItemType, NewItem } from './items.ts';
+import type { Detail, Night, Recording, Sport } from './fitness.ts';
 
 export type SignIn =
   | { how: 'none' }
@@ -18,10 +19,16 @@ export const key = (): SignIn => ({ how: 'key' });
 /** One record as a connector gives it: an item without the parts InFlite adds. `ref` is its id at the source, and never changes.
  *  A field left out of `data` is one the source doesn't hold: what InFlite has there is kept. One it holds, now empty, is given empty or named in `clear`.
  *  `updated` is the source's own mark or time of the last change: the same one as last time, or as a push answered with, means there's nothing new to write.
+ *  `detail` is what its list says of an activity that an item has no room for.
  *  `links` are refs of this connector's own records, or `connector-id:ref` for another's; one that isn't here is left out. They're added to the links it has in InFlite. */
-export type Found = { [T in ItemType]: { type: T; ref: string; title: string; starts?: string; ends?: string; allDay?: string; allDayUntil?: string; data: ItemData[T]; clear?: string[]; from?: string; readonly?: boolean; updated?: string; links?: string[] } }[ItemType];
-export interface Pull { items: Found[]; gone?: string[]; cursor: string | null; /** there is more: ask again straight away */ more?: boolean; /** this is everything: anything of this connector's not here has gone. With `more`, the pages together are everything */ whole?: boolean }
+export type Found = { [T in ItemType]: { type: T; ref: string; title: string; starts?: string; ends?: string; allDay?: string; allDayUntil?: string; data: ItemData[T]; clear?: string[]; from?: string; readonly?: boolean; updated?: string; links?: string[] } & (T extends 'activity' ? { detail?: Detail } : unknown) }[ItemType];
+export interface Pull { items: Found[]; gone?: string[]; cursor: string | null; /** there is more: ask again straight away */ more?: boolean; /** this is everything: anything of this connector's not here has gone. With `more`, the pages together are everything */ whole?: boolean; /** nights' sleep and readings, from what gives them */ nights?: Night[] }
+/** What someone's investments and savings come to at a source, to set beside what they come to here before they move (`money.tally`).
+ *  By symbol: how many, to six places, and what one cost on average, in the currency it's sold in. `worth` is all of it in pence, by the source's own prices and rates. */
+export interface Tally { owned: number; watching: number; sold: number; trades: number; units: Record<string, number>; each: Record<string, number>; cash: { n: number; pence: number }; alerts: number; isa: { year: string; pence: number } | null; worth: number }
 export interface Change { did: 'made' | 'changed' | 'removed'; item: Item; before?: Item }
+/** Something in a mailbox that should be, or has become, read or not, in the inbox or out of it. */
+export interface Mark { uid: string; seen?: boolean; box?: 'inbox' | 'archive' }
 /** What a connector may use. It has no database, no other connector's data and no way to reach the rest of InFlite. */
 export interface Api {
   /** fetch with this connection's sign-in added and refreshed (an `oauth` one; with `fields`, add your own header); throws SignedOut when the person must sign in again, and TryLater for a 429 or a 503, or when the service can't be reached */
@@ -37,6 +44,10 @@ export interface Api {
   connect(host: string, port: number): Promise<{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array>; close(): Promise<void>; secure?(): Promise<{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array>; close(): Promise<void> }> }>;
   /** hands a whole message to the mail service */
   mail(raw: Uint8Array, at: { uid: string; seen: boolean; /** it was in the mailbox's Sent folder */ sent?: boolean }): Promise<void>;
+  /** whether this person wants reading and archiving kept in step with here. Asked for a mailbox's own sync; false anywhere else */
+  mirror: boolean;
+  /** what's been read, or put away, at the source since */
+  seen(changes: Mark[]): Promise<void>;
   log(say: string): void;
 }
 export class SignedOut extends Error { constructor(m = 'signed out') { super(m); this.name = 'SignedOut'; } }
@@ -59,10 +70,18 @@ export interface Connector {
   /** who signed in, for the Connections page; also proves the sign-in works */
   who?(o: { api: Api }): Promise<string>;
   pull?(o: { since: string | null; api: Api }): Promise<Pull>;
+  /** what it has of someone's money, counted afresh, for one that can be moved from */
+  tally?(o: { api: Api }): Promise<Tally>;
   /** Makes a change at the source, and answers with its id there (a new one, if moving it changed that; nothing, if the source has no place for it and it stays only in InFlite). Sent twice, it happens once. Throws Refused when it can't be done (its message is for the person), TryLater when it's worth another go. */
   push?(o: { change: Change; api: Api }): Promise<{ ref: string; updated?: string } | void>;
   /** a mailbox that can send: hands over one whole message. Everyone it's for is in its headers, Bcc too, which must be taken out before it goes: `envelope` and `smtpSend` in packages/server/src/smtp.ts do both */
   send?(o: { raw: Uint8Array; api: Api }): Promise<void>;
+  /** Makes these so at the source, in any order, more than once without harm. It never deletes. `now`: its new id, if moving it changed that. One left out of `done` is tried again */
+  mark?(o: { changes: Mark[]; api: Api }): Promise<{ done: { uid: string; now?: string }[] }>;
+  /** the recording behind one of its activities, or null if it has none */
+  record?(o: { ref: string; /** when its list said it began */ starts?: string; api: Api }): Promise<{ bytes: Uint8Array; kind: Recording; name?: string } | null>;
+  /** hands over a recording made or added here. Sent twice, it's there once */
+  upload?(o: { bytes: Uint8Array; kind: 'fit' | 'gpx' | 'tcx'; id: string; title: string; sport: Sport; indoor: boolean; notes?: string; api: Api }): Promise<{ ref: string; had?: boolean }>;
   /** something the service sent, for `key` connectors and webhooks */
   receive?(o: { body: unknown; api: Api }): Promise<Pull>;
 }

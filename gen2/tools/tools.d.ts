@@ -1,6 +1,6 @@
 // What tests use of the tools, which are plain JavaScript so that node runs them as they are.
 declare module '*/lint-design.mjs' { export function lint(files: Record<string, string>): string[] }
-declare module '*/lint-walls.mjs' { export function lintImports(files: Record<string, string>): string[]; export function lintLoads(files: Record<string, string>): string[]; export function lintBindings(services: Record<string, { text: string; src?: string }>): string[]; export function lintRoutes(files: Record<string, string>): string[] }
+declare module '*/lint-walls.mjs' { export function lintImports(files: Record<string, string>): string[]; export function lintLoads(files: Record<string, string>): string[]; export function lintTests(files: Record<string, string>): string[]; export function lintBindings(services: Record<string, { text: string; src?: string }>): string[]; export function lintRoutes(files: Record<string, string>): string[] }
 declare module '*/docs.mjs' { export function docs(): Record<string, string>; export function brief(schema: unknown): string }
 declare module '*/browser.mjs' { export function launch(options?: import('playwright').LaunchOptions): Promise<import('playwright').Browser> }
 declare module '*/build.mjs' { export const facts: import('esbuild').Plugin; export const PUBLIC: string; export const MOST: number; export function run(o: { out?: string; quick?: boolean; entry?: string; say?: (line: string) => void }): Promise<unknown> }
@@ -15,11 +15,11 @@ declare module '*/shots.mjs' {
   export function lookAt(page: Page, size: Size, name: string, out: string, o?: How): Promise<{ wrong: string[] }>; export function look(page: Page, name: string, out: string, o?: How): Promise<string[]>;
 }
 declare module '*/cloud.mjs' {
-  export interface Said { ok: boolean; out: string; err: string } export interface Site { name: string; called: string; env: string; origin: string; first: boolean; services: Record<string, { name: string; vars: Record<string, string>; secrets?: { required: string[] }; d1_databases?: { database_name: string }[] }> }
+  export interface Said { ok: boolean; out: string; err: string } export interface Site { name: string; called: string; env: string; origin: string; first: boolean; services: Record<string, { name: string; vars: Record<string, string>; secrets?: { required: string[] }; d1_databases?: { database_name: string; database_id?: string; migrations_dir?: string }[] }> }
   export type Run = (site: Site, service: string, args: string[], o?: { show?: boolean }) => Promise<Said>; export const SERVICES: string[]; export function siteOf(name: string, read?: (service: string) => string): Site; export function jsonIn(text: string): unknown; export function notThere(r: Said): boolean;
 }
 declare module '*/ready.mjs' {
-  type Cloud = typeof import('*/cloud.mjs'); export interface Found { kind: 'release' | 'open' | 'later' | 'unsure' | 'done'; what: string; how?: string }
+  type Cloud = typeof import('*/cloud.mjs'); export interface Found { kind: 'release' | 'open' | 'owner' | 'later' | 'unsure' | 'done'; what: string; how?: string }
   export function look(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run; fetch?: typeof fetch; mx?: (name: string) => Promise<{ exchange: string; priority: number }[]>; repo?: string; chat?: boolean }): Promise<Found[]>;
   export function words(site: ReturnType<Cloud['siteOf']>, found: Found[]): string; export function migrations(service: string): string[];
   export interface Counted { what: string; n: number | null; say?: string } export function counts(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run }): Promise<Counted[]>; export function table(all: Counted[]): string;

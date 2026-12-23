@@ -3,6 +3,8 @@ import { DatabaseSync } from 'node:sqlite'; import { readdirSync, readFileSync }
 import type { Actor, BodyOf, Call, ParamsOf, QueryOf, Reply, RouteName, Service } from '@inflite/contract';
 import { routes } from '@inflite/contract';
 import { handle, handleRaw, rawCall, type Handlers } from './handle.ts'; import { newId } from './ids.ts';
+// (a Worker's clock is always at UTC, whoever's laptop this is)
+process.env.TZ = 'UTC';
 type V = string | number | null | Uint8Array;
 class Stmt { db: DatabaseSync; sql: string; v: V[]; constructor(db: DatabaseSync, sql: string, v: V[] = []) { this.db = db; this.sql = sql; this.v = v; }
   bind(...v: unknown[]) { if (v.length > 100) throw new Error('D1_ERROR: too many SQL variables'); return new Stmt(this.db, this.sql, v.map((x) => { if (x === undefined) throw new Error("D1_TYPE_ERROR: Type 'undefined' not supported"); return typeof x === 'boolean' ? Number(x) : x instanceof ArrayBuffer ? new Uint8Array(x) : x as V; })); }

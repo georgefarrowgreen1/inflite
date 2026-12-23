@@ -1,28 +1,35 @@
 // Where connectors meet the store: what one read becomes items, and what changed here waits for one to take it back.
 // A record is known by whose it is, its connector and its ref. What a person changed here stands until it's been pushed;
 // something removed here never comes back by itself; and reading the same thing twice writes nothing.
-import { Refused, data as shapes, prefixOf, type Found, type ItemType } from '@inflite/contract';
+import { Detail, Refused, data as shapes, prefixOf, type Found, type ItemType } from '@inflite/contract';
 import { hashText, ms, newId, together, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
+import { arrive, type Listed } from './fitness/arrive.ts';
+import { FITNESS, olderSpoke } from './fitness/home.ts';
+import { serviceGone } from './fitness/leave.ts';
+import { handedBack } from './fitness/same.ts';
 import { partsHere, remember, type Came } from './homes.ts';
 import { said } from './journal.ts';
 import { brake, copyOf, held, inOneLine, late, letGoThere, noted, ours, rejoined, tied, type Arriving } from './late.ts';
+import { keepAlerts, onlyOwn } from './own-alerts.ts';
 import { suggest } from './plans.ts';
 import { modeOf, type RuleId } from './rules.ts';
-import { Stale, commit, contentOf, dataOf, detachQuietly, emptied, explain, findAll, journalled, linksOf, settled, sorted, sweep, toItem, type Entry, type Row, type Write } from './store.ts';
+import { sourceViews } from './source.ts';
+import { ALERT_SAID, Stale, commit, contentOf, dataOf, detachQuietly, emptied, explain, findAll, journalled, linksOf, onlyAlerts, sameAlerts, settled, sorted, sweep, toItem, type Entry, type Row, type Write } from './store.ts';
+import { going, letGo } from './stored.ts';
 import { count } from './views/say.ts';
 import { zoneOr } from './views/when.ts';
 import { sayChanged, sayMade, sayRemoved } from './words.ts';
 type Core = Handlers<'core', Env>;
 /** What a connection is called where a change is told. */
-const NAMES: Record<string, string> = { 'gen1-calendar': 'Your calendar', 'gen1-notes': 'Your notes', 'gen1-people': 'Your contacts', 'gen1-reminders': 'Your reminders', 'gen1-day': 'Today', 'gen1-fitness': 'Fitness', 'gen1-markets': 'Money', mail: 'Your mail', icloud: 'iCloud', 'calendar-link': 'Your calendar', 'apple-health': 'Apple Health', 'google-drive': 'Google Drive' };
+const NAMES: Record<string, string> = { 'gen1-calendar': 'Your calendar', 'gen1-notes': 'Your notes', 'gen1-people': 'Your contacts', 'gen1-reminders': 'Your reminders', 'gen1-day': 'Today', 'gen1-fitness': 'Fitness', 'gen1-markets': 'Money', mail: 'Your mail', icloud: 'iCloud', 'calendar-link': 'Your calendar', 'apple-health': 'Apple Health', 'google-drive': 'Google Drive', strava: 'Strava', garmin: 'Garmin', wahoo: 'Wahoo' };
 export const nameOf = (connector: string) => { const one = connector.split('~')[0]!; return NAMES[one] ?? one.charAt(0).toUpperCase() + one.slice(1); };
 /** What the history says when one is disconnected and its things stay. (late.ts looks for these words, in what was written before 2.1 too) */
 export const kept = (connector: string) => `Disconnected ${nameOf(connector)}, and kept what it gave`;
 /** What's remembered of a record so that the same one again is known: the source's own mark, a hash of it, and when it was last pushed. */
 export interface Mark { u?: string; h?: string; p?: number }
 export const markOf = (r: { mark: string | null }): Mark => { try { return r.mark ? JSON.parse(r.mark) as Mark : {}; } catch { return {}; } };
-const RECENT = 120e3, MANY = 10;
+const RECENT = 120e3, MANY = 10, RIDES = new Set(['strava', 'garmin', 'wahoo', 'apple-health', FITNESS]);
 
 function checked(raw: Record<string, unknown>): Found {
   const f = raw as unknown as Found, shape = Object.hasOwn(shapes, String(f.type)) ? shapes[f.type] : null;
@@ -30,6 +37,8 @@ function checked(raw: Record<string, unknown>): Found {
   for (const t of [f.starts, f.ends]) if (t !== undefined && Number.isNaN(ms(t))) throw new Refused('bad_request', 'A record has a time that isn’t one.');
   return f;
 }
+/** A connector isn't told whose account it reads, and writes `acc_me` for whose alert one is. (Before a record is marked, or it would never be known again.) */
+const named = (f: Found, me: string): Found => f.type === 'money' && f.data.alerts ? { ...f, data: { ...f.data, alerts: f.data.alerts.map((a) => a.id === 'acc_me' ? { ...a, id: me } : a) } } : f;
 /** The row as its source has it now, over what's here: a field the source doesn't hold is left as it is. */
 export function merged(r: Row, f: Found, links: string[]): Row {
   const d: Record<string, unknown> = r.type === f.type ? { ...dataOf(r) as object } : {}, n: Row = { ...r, type: f.type, title: f.title.trim().slice(0, 500) || (f.type === 'document' ? '' : 'Untitled'), chip: f.from?.slice(0, 80) ?? r.chip, readonly: f.readonly ? 1 : 0 };
@@ -53,9 +62,20 @@ function reconciled(base: Row, ours: Row, theirs: Row): Row {
 interface Waiting { id: string; item: string; before: string | null; held: number | null; tries: number }
 const RULED: Partial<Record<ItemType, RuleId>> = { event: 'bookings', trip: 'bookings', money: 'bills' };
 
+const NOTHING = { added: 0, changed: 0, removed: 0, held: 0, late: [] as [string, string][] };
 async function apply(c: Ctx, b: { connector: string; items: Record<string, unknown>[]; gone: string[]; whole: boolean; batch?: string; last: boolean; links: boolean; careful: boolean }): Promise<{ added: number; changed: number; removed: number; held: number; late: [string, string][] }> {
-  const db = c.env.DB, me = c.actor.account, now = +c.now, all = [...new Map(b.items.map(checked).map((f) => [f.ref, f])).values()], who = nameOf(b.connector), [plain = '', one] = b.connector.split('~');
-  const list = (v: unknown) => JSON.stringify(v), marks = new Map<string, string>(await Promise.all(all.map(async (f) => [f.ref, await hashText(list(sorted(f)))] as const)));
+  // (once Fitness lives here, what a service says was done goes in by Fitness's own door, and the older one is only a reason to look there)
+  if (RIDES.has(b.connector) && (await partsHere(c.env.DB, c.actor.account)).has(FITNESS)) {
+    const done = b.items.map(checked).filter((f): f is Listed => f.type === 'activity'), rest = b.items.filter((f) => f.type !== 'activity');
+    if (b.connector === FITNESS) { if (b.items.length || b.gone.length) await olderSpoke(c); return NOTHING; }
+    const r = done.length || b.gone.length ? await arrive(c, done.map((f) => ({ source: b.connector, ref: f.ref, listed: { ...f, detail: Detail.safeParse(f.detail).data } })), { gone: b.gone.map((ref) => ({ source: b.connector, ref })) }) : NOTHING, o = rest.length ? await stored(c, { ...b, items: rest, gone: [] }) : NOTHING;
+    return { ...o, added: r.added + o.added, changed: r.changed + o.changed, removed: r.removed + o.removed };
+  }
+  return stored(c, b);
+}
+async function stored(c: Ctx, b: Parameters<typeof apply>[1]): ReturnType<typeof apply> {
+  const db = c.env.DB, me = c.actor.account, now = +c.now, all = [...new Map(b.items.map((x) => named(checked(x), me)).map((f) => [f.ref, f])).values()], who = nameOf(b.connector), [plain = '', one] = b.connector.split('~');
+  const list = (v: unknown) => JSON.stringify(v), own = (r: Row): Row => r.type === 'money' ? { ...r, data: list(onlyOwn(dataOf(r), me)) } : r, marks = new Map<string, string>(await Promise.all(all.map(async (f) => [f.ref, await hashText(list(sorted(f)))] as const)));
   const modes = b.connector === 'mail' ? new Map(await Promise.all((['bookings', 'bills'] as const).map(async (r) => [r, await modeOf(db, c.actor, r)] as const))) : null;
   for (let turn = 0; ; turn++) {
     const { missing, since } = b.whole ? await notHere(c, b, all.map((f) => f.ref), turn) : { missing: [], since: now }, gone = [...new Set([...b.gone, ...missing])];
@@ -89,17 +109,17 @@ async function apply(c: Ctx, b: { connector: string; items: Record<string, unkno
       const had = was ? markOf(was) : {}; if (was && was.deleted === null && (had.h === marks.get(f.ref) || (f.updated !== undefined && had.u === f.updated))) { tied(a, was, links); continue; }
       if (!was) {
         const mode = modes?.get(RULED[f.type] as 'bookings' | 'bills'); if (mode === 'quiet') continue; if (mode === 'suggest') { plans.push(f); continue; }
-        const r = fresh(f, ids.get(key)!, mark, links); if (here && !f.readonly) { late(a, null, r, f, mark, links); continue; }
+        const r = fresh(f, ids.get(key)!, mark, links); await keepAlerts(db, me, null, r); if (here && !f.readonly) { late(a, null, r, f, mark, links); continue; }
         const w: Write = { was: null, now: r }; w.entry = mode ? explain(c, 'made', null, r, sayMade(toItem(r, c.actor)), { by: 'rule', who: 'Mail', title: 'From your mail' }) : { ...explain(c, 'made', null, r, sayMade(toItem(r, c.actor)), { by: 'connector', who }), before: null };
         writes.push(w); sum.added++; if (!mode) made.push(w); continue;
       }
-      if (was.deleted !== null) { const r = { ...merged({ ...was, links: '[]', because: null }, f, links), mark, deleted: null, gone: null, version: was.version + 1, updated: now }; writes.push({ was, now: r, entry: explain(c, 'changed', was, r, `Brought back ${sayMade(toItem(r, c.actor)).slice(6)}`, { by: 'connector', who }) }); sum.added++; continue; }
+      if (was.deleted !== null) { const r = { ...merged({ ...was, links: '[]', because: null }, f, links), mark, deleted: null, gone: null, version: was.version + 1, updated: now }; await keepAlerts(db, me, was, r); writes.push({ was, now: r, entry: explain(c, 'changed', was, r, `Brought back ${sayMade(toItem(r, c.actor)).slice(6)}`, { by: 'connector', who }) }); sum.added++; continue; }
       const wait = waits.get(was.id), base = wait?.before ? JSON.parse(wait.before) as Row : null; if (wait && !base) { quiet.push({ id: was.id, mark }); continue; }
-      const theirs = merged(base ?? was, f, links), next = base ? reconciled(base, was, theirs) : theirs;
+      const theirs = merged(base ?? was, f, links), next = base ? reconciled(own(base), own(was), own(theirs)) : { ...theirs }; await keepAlerts(db, me, was, next);
       if (wait) also.push(db.prepare('UPDATE outbox SET before = ?2 WHERE id = ?1').bind(wait.id, JSON.stringify(theirs)));
-      if (contentOf(next) === contentOf(was) && next.chip === was.chip && next.readonly === was.readonly) { quiet.push({ id: was.id, mark }); continue; }
+      if (contentOf(next) === contentOf(was) && sameAlerts(next, was) && next.chip === was.chip && next.readonly === was.readonly) { quiet.push({ id: was.id, mark }); continue; }
       const r: Row = { ...next, mark, version: was.version + 1, updated: now }, moved = r.starts !== was.starts || r.all_day !== was.all_day, kept = was.because;
-      const entry = explain(c, 'changed', was, r, sayChanged(toItem(was, c.actor), toItem(r, c.actor), c.actor.zone, null), { by: 'connector', who }); r.because = moved ? null : kept;
+      const entry = explain(c, 'changed', was, r, onlyAlerts(was, r) ? ALERT_SAID : sayChanged(toItem(was, c.actor), toItem(r, c.actor), c.actor.zone, null), { by: 'connector', who }); r.because = moved ? null : kept;
       writes.push({ was, now: r, entry, push: !!wait }); sum.changed++;
     }
     const back = new Set(all.map((f) => f.ref)), going = gone.filter((ref) => !back.has(ref)), justSent = (ref: string, r: Row) => { const p = markOf(r).p; return missing.includes(ref) && p !== undefined && p > since - RECENT; };
@@ -121,6 +141,8 @@ async function apply(c: Ctx, b: { connector: string; items: Record<string, unkno
     if (here) inOneLine(a, MANY);
     if (quiet.length) also.push(db.prepare("UPDATE items SET mark = json_extract(w.value, '$.mark') FROM json_each(?1) w WHERE items.id = json_extract(w.value, '$.id')").bind(list(quiet)));
     if (b.whole && b.last) also.push(db.prepare('DELETE FROM wholes WHERE account = ?1 AND connector = ?2').bind(me, b.connector));
+    // (whatever way it came, a money item of theirs that others can see keeps everyone else's alerts)
+    for (const w of writes) if (w.now.type === 'money') await keepAlerts(db, me, w.was, w.now);
     also.push(...noted(a), ...journalled(db, entries));
     try { await commit(db, writes, also); } catch (e) { if (!(e instanceof Stale)) throw e; if (turn < 4) continue; throw new Refused('busy'); }
     for (const w of writes) c.touch(w.now.space, 'items', w.now.seq); if (here) sum.held = await held(db, me, b.connector);
@@ -144,7 +166,8 @@ async function notHere(c: Ctx, b: { connector: string; batch?: string; last: boo
 }
 
 const HOLD = 5 * 60e3;
-export const outside: Pick<Core, 'item.apply' | 'outbox.take' | 'outbox.done' | 'source.end'> = {
+export const outside: Pick<Core, 'item.apply' | 'outbox.take' | 'outbox.done' | 'source.end' | 'source.hand'> = {
+  ...sourceViews,
   async 'item.apply'(c) { return apply(c, c.body); },
   async 'outbox.take'(c) {
     const db = c.env.DB, me = c.actor.account, { connector, limit } = c.body, now = +c.now, due = 'SELECT id FROM outbox WHERE account = ?1 AND connector = ?2 AND due <= ?3 AND (held IS NULL OR held < ?4) ORDER BY at, id LIMIT ?5';
@@ -186,8 +209,10 @@ export const outside: Pick<Core, 'item.apply' | 'outbox.take' | 'outbox.done' | 
   },
   async 'source.end'(c) {
     const { connector, keep } = c.body, db = c.env.DB, me = c.actor.account;
-    const r = await sweep(db, { where: 'owner = ?1 AND source = ?2', binds: [me, connector], keep, now: +c.now, first: keep ? [remember(db, { where: 'owner = ?1 AND source = ?2', settled: '0', binds: [me, connector], now: +c.now })] : [], also: [db.prepare('DELETE FROM outbox WHERE account = ?1 AND connector = ?2').bind(me, connector), db.prepare('DELETE FROM wholes WHERE account = ?1 AND connector = ?2').bind(me, connector), ...journalled(db, [said(c, me, keep ? kept(connector) : `Disconnected ${nameOf(connector)}, and removed what it gave`, 'you', c.actor.name)])] });
-    for (const [space, seq] of r.seqs) c.touch(space, 'items', seq); c.touch(me); return { removed: keep ? 0 : r.count };
+    // (once Fitness lives here a ride is InFlite's own, whoever told us of it: those only this service knew of go with the rest)
+    const here = !keep && RIDES.has(connector) && connector !== FITNESS && (await partsHere(db, me)).has(FITNESS); if (here) await handedBack(c, me, connector); const rides = here ? await serviceGone(c.env, me, connector) : null;
+    const r = await sweep(db, { where: `owner = ?1 AND (source = ?2${rides ? ' OR id IN (SELECT value FROM json_each(?3))' : ''})`, binds: [me, connector, ...rides ? [JSON.stringify(rides.items)] : []], keep, now: +c.now, first: keep ? [remember(db, { where: 'owner = ?1 AND source = ?2', settled: '0', binds: [me, connector], now: +c.now })] : [], also: [...rides ? [...rides.also, ...going(db, rides.keys, +c.now)] : [], db.prepare('DELETE FROM outbox WHERE account = ?1 AND connector = ?2').bind(me, connector), db.prepare('DELETE FROM wholes WHERE account = ?1 AND connector = ?2').bind(me, connector), ...journalled(db, [said(c, me, keep ? kept(connector) : `Disconnected ${nameOf(connector)}, and removed what it gave`, 'you', c.actor.name)])] });
+    if (rides) await letGo(c.env, rides.keys, +c.now); for (const [space, seq] of r.seqs) c.touch(space, 'items', seq); c.touch(me); if (rides) c.touch(me, 'fitness'); return { removed: keep ? 0 : r.count };
   },
 };
 /** The source won't have it, now or later. What it has is what's true, so the change is put back and says why. */
@@ -197,7 +222,7 @@ async function refused(c: Ctx, row: Row, o: Waiting & { connector: string; did: 
   if (o.did === 'removed' && row.ref === null) { await finished.run(); return; }
   if (o.did === 'removed' && row.title === '' && row.because === null && !o.before) { await again(86400).run(); return; }
   const before = o.before ? JSON.parse(o.before) as Row : null, next: Row = o.did === 'made' || !before ? { ...row } : { ...before, space: row.space, owner: row.owner, ref: row.ref, source: row.source, mark: null, links: row.links, seq: 0 };
-  if (o.did === 'made') detachQuietly(next); Object.assign(next, { version: row.version + 1, updated: now, deleted: null, gone: null });
+  if (o.did === 'made') detachQuietly(next); Object.assign(next, { version: row.version + 1, updated: now, deleted: null, gone: null }); await keepAlerts(db, c.actor.account, row, next);
   const say = o.did === 'made' ? `Kept ${sayMade(toItem(next, c.actor)).slice(6)} only in InFlite` : `Put back ${sayMade(toItem(next, c.actor)).slice(6)}, because ${who} wouldn’t take the change`;
   const entry = explain(c, 'changed', row, next, say, { by: 'connector', who, title: o.did === 'made' ? 'Only in InFlite' : 'Put back', text }); await commit(db, [{ was: row, now: next, entry }], [finished]); c.touch(next.space, 'items', next.seq);
 }

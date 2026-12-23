@@ -1,0 +1,64 @@
+// What the older Fitness left, in a real browser: its database opened as it is and never made, its recorder's own lock, two tabs at once, no
+// connection, and signing out. What InFlite answers is pretended, and so is the queue a finished ride is handed to. (What's sent, part by part, is app/test/fit-older.test.ts's.)
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises'; import { resolve } from 'node:path';
+import { build, type Plugin } from 'esbuild'; import type { Browser } from 'playwright';
+import { facts } from '../../tools/build.mjs'; import { launch } from '../../tools/browser.mjs'; import { fitness } from '../../app/test/fit-answers.ts'; import { MAYA as HERS, TOM as HIS, WORLD, midnight, others, outbox, paused } from '../../app/test/fit-older.ts';
+import type * as Data from '../../app/src/data.ts'; import type * as Older from '../../app/src/parts/fit/older.ts'; import type * as Session from '../../app/src/session.ts';
+
+declare global { var left: { data: typeof Data; older: typeof Older; session: typeof Session }, rode: { start: number; bytes: number }[], letGo: (() => void) | undefined }
+const root = resolve(import.meta.dirname, '../..'), HOME = 'https://in.example', RIDE = ['ride-in-progress', HERS], START = Date.parse('2026-03-03T09:12:30.250Z');
+const ENTRY = `import * as data from './app/src/data.ts'; import * as older from './app/src/parts/fit/older.ts'; import * as session from './app/src/session.ts'; globalThis.rode = []; globalThis.left = { data, older, session }; await import('./app/src/main.tsx');`;
+/** The queue as it is, but for what a finished ride is handed to. */
+const queue: Plugin = { name: 'queue', setup(b) { b.onLoad({ filter: /parts[\\/]rides\.ts$/ }, async ({ path }) => { const is = await readFile(path, 'utf8'), contents = is.replace(/^export (async function|const) saveRide\b/m, '$1 _saveRide'); assert.notEqual(contents, is); return { loader: 'ts', contents: `${contents}\nexport const saveRide = async (r: SaveRide) => { await new Promise((ok) => setTimeout(ok, 100)); globalThis.rode.push({ start: r.start, bytes: r.file.byteLength }); return { item: 'itm_x' }; };` }; }); } };
+let b: Browser, files: Map<string, Uint8Array>; const html = '<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><title>InFlite</title></head><body><div id="app"></div><script type="module" src="/a/stdin.js"></script></body></html>';
+before(async () => {
+  const js = await build({ absWorkingDir: root, stdin: { contents: ENTRY, resolveDir: root, loader: 'ts' }, bundle: true, splitting: true, format: 'esm', target: 'es2022', jsx: 'automatic', jsxImportSource: 'preact', define: { INFLITE_VERSION: '"0"', INFLITE_FIT_WORK: '"/w.js"' }, outdir: '/a', write: false, plugins: [facts, queue], external: ['/hive/*', '/chats/*', '/gen1/*'], logLevel: 'error' });
+  files = new Map(js.outputFiles.map((f) => [f.path, f.contents])); b = await launch();
+}, { timeout: 90_000 });
+after(() => b?.close());
+
+const MAYA = { account: 'acc_maya', name: 'Maya Lind', role: 'member', email: null, zone: 'Europe/London', home: null, theme: 'auto', morning: null, pinned: [], has: { password: false, passkeys: 1, recovery: true, trusted: 0, gen1: true }, epoch: 1, fresh: false, created: '2026-12-01T09:00:00Z' };
+/** Maya's browser, with these in the older Fitness's database, made as it makes it. */
+async function device(rows: [IDBValidKey, unknown][] | null) {
+  const c = await b.newContext({ locale: 'en-GB', timezoneId: 'Europe/London', serviceWorkers: 'block' }), errors: string[] = [], world = { offline: false, out: false, wrote: [] as string[], looked: 0 }, json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  await c.route('**/*', (r) => {
+    const q = r.request(), u = new URL(q.url()), f = files.get(u.pathname); if (u.origin !== HOME) return r.abort(); if (f) return r.fulfill({ contentType: 'text/javascript', body: Buffer.from(f) }); if (u.pathname === '/seed') return r.fulfill({ contentType: 'text/html', body: '<!DOCTYPE html><title>The older pages</title>' }); if (!u.pathname.startsWith('/v2/')) return r.fulfill({ contentType: 'text/html', body: html }); if (world.offline) return r.abort();
+    if (u.pathname === '/v2/me') return r.fulfill(world.out ? json({ error: { code: 'signed_out', message: 'Sign in again.', request: 'r' } }, 401) : json(MAYA)); if (u.pathname === '/v2/signout') { world.out = true; return r.fulfill(json({})); } if (u.pathname === LOOK) { world.looked++; return r.fulfill(json({ account: HERS, on: true })); }
+    if (/^\/v2\/fitness(\/|$)/.test(u.pathname) && q.method() !== 'GET') { world.wrote.push(`${q.method()} ${u.pathname} ${q.postData()}`); return r.fulfill(json({})); } if (u.pathname === '/v2/fitness') return r.fulfill(json(fitness)); const a = ({ '/v2/spaces': { spaces: [] }, '/v2/connections': { connections: [] }, '/v2/sync': { spaces: [], more: false } } as Record<string, unknown>)[u.pathname]; return r.fulfill(a ? json(a) : json({ error: { code: 'busy', message: 'Try again in a minute.', request: 'r' } }, 503));
+  }); await c.routeWebSocket('**/*', () => {});
+  /** One of the older pages, which can do what they do. */
+  const old = await c.newPage(); old.setDefaultTimeout(10_000); await old.goto(`${HOME}/seed`); if (rows) await put(rows);
+  async function put(all: [IDBValidKey, unknown][]) { await old.evaluate((rows) => new Promise<void>((ok, no) => { const r = indexedDB.open('fitness', 1); r.onupgradeneeded = () => { r.result.createObjectStore('files'); }; r.onerror = () => no(r.error); r.onsuccess = () => { const db = r.result, tx = db.transaction('files', 'readwrite'); for (const [k, v] of rows) tx.objectStore('files').put(v, k); tx.oncomplete = () => { db.close(); ok(); }; }; }), all as [string | string[], unknown][]); }
+  const keys = () => old.evaluate(() => new Promise<string[]>((ok, no) => { const r = indexedDB.open('fitness', 1); r.onerror = () => no(r.error); r.onsuccess = () => { const db = r.result, q = db.transaction('files').objectStore('files').getAllKeys(); q.onsuccess = () => { db.close(); ok(q.result.map((k) => JSON.stringify(k))); }; }; }));
+  const tab = async () => { const p = await c.newPage(); p.setDefaultTimeout(10_000); p.on('pageerror', (e) => errors.push(e.message)); await p.goto(`${HOME}/settings`); await p.waitForFunction(() => !!globalThis.left?.data.me.value); return p; };
+  return { c, old, world, errors, put, keys, tab };
+}
+const LOOK = '/v2/left', TAKEN = JSON.stringify(['ride-in-progress-taken', HERS]), week = { days: [0, 45, 60, 45, 0, 180, 90], run: false, swim: false, lean: 'balanced', mode: 'build', start: midnight('2026-09-07') };
+
+test('no database is made where there was none, and one that isn’t its own is left alone', { timeout: 60_000 }, async () => {
+  const { old, tab, world, errors, c } = await device(null), p = await tab(), look = () => p.evaluate(async () => [await left.older.leftHere(), await left.older.pausedRide(), await left.older.leaveThere('changes'), await left.older.forgetOlder()]), nothing = [{ changes: null, ride: null }, 'none', false, undefined];
+  assert.deepEqual(await look(), nothing); assert.equal(await old.evaluate(async () => (await indexedDB.databases()).some((d) => d.name === 'fitness')), false); assert.equal(world.looked, 0);
+  await old.evaluate(() => new Promise<void>((ok) => { const r = indexedDB.open('fitness', 3); r.onupgradeneeded = () => { r.result.createObjectStore('other'); }; r.onsuccess = () => { r.result.close(); ok(); }; })); assert.deepEqual(await look(), nothing); assert.deepEqual(await old.evaluate(async () => (await indexedDB.databases()).filter((d) => d.name === 'fitness').map((d) => d.version)), [3]); assert.deepEqual(errors, []); await c.close();
+});
+test('what’s there is found, with no connection once it’s known whose it is, and goes once from two tabs at once', { timeout: 60_000 }, async () => {
+  const { keys, tab, world, errors, put, c, old } = await device([[RIDE, paused()], [['ride-in-progress', HIS], paused(50)], ...others(HIS), ['me:outbox', outbox(HERS, ['rhythm'], { rhythm: week })]]), p = await tab(), found = () => p.evaluate(async () => { const l = await left.older.leftHere(); return [l.changes?.parts ?? null, l.ride]; });
+  const ride = { start: START, metres: 4200, for: 'ride' }; assert.deepEqual((await found())[1], ride); world.offline = true; assert.deepEqual((await found())[1], ride); assert.equal(world.looked, 1); world.offline = false; assert.ok(((await found())[0] as string[]).includes('your week')); assert.deepEqual(world.wrote, []);
+  const two = await tab(), both = await Promise.all([p, two].map((x) => x.evaluate(async () => { const l = await left.older.leftHere(), took = await left.older.pausedRide(); await l.changes?.send(); return [took, globalThis.rode]; }))), took = both.map(([t]) => t).sort(), rode = both.flatMap(([, r]) => r as typeof globalThis.rode);
+  assert.equal(took.filter((t) => t === 'taken').length, 1, took.join()); assert.ok(took.every((t) => t !== undefined)); assert.deepEqual(rode.map((r) => r.start), [START]); assert.ok(rode[0]!.bytes > 5000); assert.equal(world.wrote.length, 1, world.wrote.join('\n')); assert.match(world.wrote[0]!, /^PATCH \/v2\/fitness .*"days":\[0,45,60,45,0,180,90\]/);
+  assert.deepEqual(await found(), [null, null]); const all = await keys(); assert.ok(all.includes(TAKEN) && all.includes(JSON.stringify(RIDE)) && all.includes('"me:outbox"'), 'what the older one wrote is still there'); await p.reload(); await p.waitForFunction(() => !!globalThis.left?.data.me.value); assert.deepEqual(await found(), [null, null]);
+  await put([[RIDE, paused(900)]]); assert.deepEqual((await found())[1], { ...ride, metres: 6300 }); assert.equal(await old.evaluate(() => new Promise((ok) => { const r = indexedDB.deleteDatabase('fitness'); r.onsuccess = () => ok('gone'); r.onblocked = () => ok('held'); })), 'gone', 'and nothing here keeps it open'); assert.deepEqual(errors, []); await c.close();
+});
+test('while the older recorder has it open it isn’t taken, nor told of anything', { timeout: 60_000 }, async () => {
+  const { old, tab, keys, errors, c } = await device([[RIDE, paused()]]), p = await tab(), hold = () => old.evaluate((name) => new Promise<boolean>((ok) => { void navigator.locks.request(name, { ifAvailable: true }, (l) => { ok(!!l); return l ? new Promise<void>((done) => { globalThis.letGo = done; }) : undefined; }); }), `fitness:ride:${HERS}`);
+  assert.equal(await hold(), true); assert.deepEqual(await p.evaluate(async () => [(await left.older.leftHere()).ride?.on, await left.older.pausedRide(), await left.older.leaveThere('ride'), globalThis.rode.length]), [true, 'waiting', false, 0]); assert.equal((await keys()).includes(TAKEN), false); await old.evaluate(() => globalThis.letGo?.());
+  await p.evaluate(async () => { while ((await left.older.leftHere()).ride?.on) await new Promise((ok) => setTimeout(ok, 20)); }); assert.equal(await p.evaluate(() => left.older.pausedRide()), 'taken'); assert.equal(await hold(), true, 'and it’s free again after'); assert.deepEqual(errors, []); await c.close();
+});
+test('a ride of Astra’s is only Astra’s, and it’s given all of it', { timeout: 60_000 }, async () => {
+  const its = paused(120, { world: WORLD, name: 'Astra · Coastlands' }), { tab, errors, c } = await device([[RIDE, its]]), p = await tab(); assert.deepEqual(await p.evaluate(async () => [(await left.older.leftHere()).ride?.for, await left.older.pausedRide(), globalThis.rode.length]), ['astra', 'waiting', 0]);
+  assert.deepEqual(await p.evaluate(async () => { let got: unknown; const is = await left.older.pausedRide({ astra: async (r) => { got = r; } }); return [is, got, (await left.older.leftHere()).ride]; }), ['taken', its, null]); assert.deepEqual(errors, []); await c.close();
+});
+test('signing out counts what’s there, and then takes theirs and nobody else’s', { timeout: 60_000 }, async () => {
+  const { old, tab, keys, world, errors, c } = await device([...others(HERS), ...others(HIS), [RIDE, paused()], ['me:last', JSON.stringify({ id: HERS })], ['me:outbox', outbox(HERS, ['rhythm'], { rhythm: week })]]); await old.evaluate(() => { localStorage.setItem('fitness:meAt', '1'); }); const p = await tab();
+  assert.equal(await p.evaluate(() => left.session.signOut()), 2); assert.equal(world.out, false, 'it asks first'); await p.evaluate(() => left.session.signOut(true)).catch((e: Error) => { if (!/navigat|destroyed/i.test(e.message)) throw e; });
+  assert.equal(world.out, true); assert.deepEqual((await keys()).sort(), others(HIS).map(([k]) => JSON.stringify(k)).sort()); assert.equal(await old.evaluate(() => localStorage.getItem('fitness:meAt')), null); assert.deepEqual(errors, []); await c.close();
+});

@@ -3,10 +3,14 @@
 import { Refused, type Actor } from '@inflite/contract';
 import { gen1Json, iso, isoOr, ms, notYet, tidyOnce, type Handlers } from '@inflite/server';
 import { broke, type Ctx, type Env } from './env.ts';
+import { FITNESS, OLDER } from './fitness/home.ts';
+import { usualRide } from './fitness/usual.ts';
+import { partsHere } from './homes.ts';
 import { whereOf } from './items.ts';
 import { suggest } from './plans.ts';
 import { tidy } from './leave.ts';
 import { change, dataOf, findAll, linksOf, visible, type Row, type Why } from './store.ts';
+import { busy } from './views/busy.ts';
 import { cap, dateName, lengthOf, possessive, weekdayName } from './views/say.ts';
 import { forecast, homeOf, outdoors, type Forecast } from './views/weather.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, happens, instantOn, nextBirthday, shortOf, timeAt, zoneOr } from './views/when.ts';
@@ -18,15 +22,19 @@ const RULES = {
   bills: { label: 'Put bills in your day', detail: 'Adds bills and renewals your mail tells you about, on the day they’re due.' },
   leave: { label: 'Say when to set off', detail: 'Works out when to leave home for something at a place you’ve saved.' },
   birthdays: { label: 'Remember birthdays', detail: 'Shows the birthdays of people you know on the day. On Suggest, it offers a reminder two days before too.' },
+  'usual-ride': { label: 'Add a usual ride', detail: 'Puts in the ride you usually do that day, when it’s dry and nothing’s planned.' },
 } as const;
 export type RuleId = keyof typeof RULES;
 const ids = Object.keys(RULES) as RuleId[];
 /** The first generation's rule that does the same: only one of the two may be on. */
-const TWIN: Partial<Record<RuleId, string>> = { 'ride-weather': 'moveRide' };
-const usual = (a: Actor, id: RuleId): Mode => a.gen1 && TWIN[id] ? 'quiet' : 'do';
-async function chosen(db: D1Database, actor: Actor): Promise<Map<RuleId, { mode: Mode; last: number | null }>> {
-  const { results } = await db.prepare('SELECT id, mode, last FROM rules WHERE account = ?1').bind(actor.account).all<{ id: RuleId; mode: Mode | ''; last: number | null }>(), had = new Map(results.map((r) => [r.id, r]));
-  return new Map(ids.map((id) => [id, { mode: had.get(id)?.mode || usual(actor, id), last: had.get(id)?.last ?? null }]));
+const TWIN: Partial<Record<RuleId, string>> = { 'ride-weather': 'moveRide', 'usual-ride': 'addRide' };
+/** What it needs to live here before it can do anything. Until then it's quiet, isn't offered, and leaves the older one's alone. */
+const NEEDS: Partial<Record<RuleId, string>> = { 'usual-ride': FITNESS };
+/** (living here isn't enough for one with an older twin: ours goes on when that one's been turned off, and never before) */
+const usual = (a: Actor, id: RuleId, here: Set<string>): Mode => NEEDS[id] && !here.has(NEEDS[id]) || a.gen1 && TWIN[id] ? 'quiet' : 'do';
+async function chosen(db: D1Database, actor: Actor): Promise<Map<RuleId, { mode: Mode; last: number | null; open: boolean }>> {
+  const [{ results }, here] = await Promise.all([db.prepare('SELECT id, mode, last FROM rules WHERE account = ?1').bind(actor.account).all<{ id: RuleId; mode: Mode | ''; last: number | null }>(), partsHere(db, actor.account)]), had = new Map(results.map((r) => [r.id, r]));
+  return new Map(ids.map((id) => { const open = !NEEDS[id] || here.has(NEEDS[id]); return [id, { mode: open && had.get(id)?.mode || usual(actor, id, here), last: had.get(id)?.last ?? null, open }]; }));
 }
 export const modeOf = async (db: D1Database, actor: Actor, id: RuleId): Promise<Mode> => (await chosen(db, actor)).get(id)!.mode;
 const shown = (id: RuleId, r: { mode: Mode; last: number | null }): Rule => ({ id, ...RULES[id], mode: r.mode, ...(r.last === null ? {} : { last: isoOr(r.last) }) });
@@ -36,14 +44,6 @@ const did = (c: Ctx, id: RuleId) => c.env.DB.prepare("INSERT INTO rules (account
 type Ran = { did: number; suggested: number };
 interface Around { c: Ctx; now: number; zone: string; rows: Row[]; near: Map<string, Row> }
 const STEP = 15 * MIN, NOTICE = 2 * HOUR, OUT = new Set(['ride', 'run', 'walk']);
-/** When every event in reach is on, repeats and all. All-day ones don't stop a ride. */
-function busy(a: Around, except: string, from: number, to: number): [number, number][] {
-  return a.rows.flatMap((r) => {
-    if (r.id === except || r.starts === null || (r.type !== 'event' && !(r.type === 'activity' && dataOf<'activity'>(r).planned))) return [];
-    const d = r.type === 'event' ? dataOf<'event'>(r) : null, length = r.type === 'activity' && r.ends === null ? (dataOf<'activity'>(r).minutes ?? 60) * MIN : null;
-    return happens({ starts: r.starts, ends: r.ends ?? (length === null ? undefined : r.starts + length) }, zoneOr(d?.zone, a.zone), { from, to, fromDay: dayAt(a.zone, from), toDay: addDays(dayAt(a.zone, to), 1) }, { repeat: d?.repeat, except: d?.except, short: shortOf(r) }).map((o): [number, number] => [o.starts!, o.ends ?? o.starts! + 30 * MIN]);
-  });
-}
 /** The dry time nearest the one it has, on the same day, in daylight and clear of everything else; null when there isn't one. */
 export function drier(f: Forecast, starts: number, ends: number, o: { zone: string; now: number; busy: [number, number][] }): number | null {
   const day = dayAt(o.zone, starts), length = ends - starts, sun = f.days.find((d) => d.date === day), open = Math.max(instantOn(o.zone, day, '07:00'), sun?.sunrise ? ms(sun.sunrise) : 0, o.now + NOTICE), shut = Math.min(instantOn(o.zone, day, '21:00'), sun?.sunset ? ms(sun.sunset) : Infinity);
@@ -100,13 +100,14 @@ async function birthdays(a: Around, mode: Mode): Promise<Ran> {
   }
   return out;
 }
-const RUN: Partial<Record<RuleId, (a: Around, mode: Mode) => Promise<Ran>>> = { 'ride-weather': rides, leave: setOff, birthdays };
+const RUN: Partial<Record<RuleId, (a: Around, mode: Mode) => Promise<Ran>>> = { 'ride-weather': rides, leave: setOff, birthdays, 'usual-ride': (a, mode) => mode === 'quiet' ? Promise.resolve({ did: 0, suggested: 0 }) : usualRide(a.c, mode) };
 
 export const rules: Pick<Core, 'rules.list' | 'rules.set' | 'rules.run' | 'rules.move'> = {
   'rules.move': notYet,
-  async 'rules.list'(c) { const now = await chosen(c.env.DB, c.actor); return { rules: ids.map((id) => shown(id, now.get(id)!)) }; },
+  async 'rules.list'(c) { const now = await chosen(c.env.DB, c.actor); return { rules: ids.filter((id) => now.get(id)!.open).map((id) => shown(id, now.get(id)!)) }; },
   async 'rules.set'(c) {
     const id = c.params.id as RuleId, { mode } = c.body; if (!Object.hasOwn(RULES, id)) throw new Refused('not_found', 'There’s no rule like that.');
+    if (NEEDS[id] && !(await partsHere(c.env.DB, c.mine)).has(NEEDS[id])) throw new Refused('cannot', OLDER);
     const twin = TWIN[id];
     // the other one goes off first: if that can't be done this one stays as it was, so a ride is never moved twice
     if (twin && c.actor.gen1 && mode !== 'quiet') { try { await gen1Json(c.env, c.actor, 'account', '/api/account/today/rules', { method: 'PUT', body: JSON.stringify({ rule: twin, level: 'quiet' }) }); } catch { throw new Refused('source_down', 'The rule it takes over from couldn’t be turned off, so this one stays as it was. Try again in a minute.'); } }
