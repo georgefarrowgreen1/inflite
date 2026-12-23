@@ -68,6 +68,11 @@ test('a device whose clock was ahead has back what it cleared too soon', () => r
   const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await t.h.say(c, { t: 'Here still' }); await t.gone(); await until(async () => (await m.words(c)).length === 1); m.stop();
   const ahead = await on(MAYA, { disk: m.disk, now: () => Date.now() + 60 * DAY }); await until(async () => !(await ahead.db.all('said')).length, 'it to go'); ahead.stop(); pass(HOUR); const right = await on(MAYA, { disk: m.disk }); assert.deepEqual(await right.words(c), ['Here still']);
 }));
+test('one ticked for a report while it was still there goes with it, opened, until InFlite has let go of it too; then it’s said which', () => run([MAYA, TOM], async (w, on, pass) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await t.h.say(c, { t: 'Something unkind' }); await t.gone(); await until(async () => (await m.words(c)).length === 1, 'the words'); const one = { id: await m.said(c, 'Something unkind'), at: START, by: TOM, t: 'Something unkind' }; pass(KEEPS + 1000);
+  await m.h.report(TOM, { why: 'threats' }, [one]); const [r] = (await w.DB.prepare('SELECT said FROM reports').all<{ said: string }>()).results; assert.deepEqual((JSON.parse(r!.said) as { t: string; checked: boolean }[]).map((x) => [x.t, x.checked]), [['Something unkind', true]]);
+  await tick(w.env, Date.now()); await assert.rejects(m.h.report(TOM, { why: 'spam' }, [one]), /“Something unkind” has gone from InFlite, so it can’t be sent\. Untick it, then send again\./);
+}));
 test('nothing that’s past comes back from InFlite before its clock’s been round', () => run([MAYA, TOM], async (w, on, pass) => {
   const c = await w.pair(MAYA, TOM), t = await on(TOM); await t.h.say(c, { t: 'Long gone' }); await t.gone(); pass(KEEPS + 1000); const m = await on(MAYA); assert.deepEqual((await m.db.all('said')).filter((s) => !s.note), []); assert.equal(m.h.shown.unread.value, 0); assert.equal(row(m, c).line, EMPTY);
 }));
