@@ -15,12 +15,17 @@ export interface ChatLineProps {
   /** opens what can be done with it: held, right-clicked, by the menu key, or the ⋯ that comes with the pointer or the focus. A finger has no use for one on every line, so there only a screen reader finds it */ onMore?: () => void;
 }
 export function ChatLine({ id, name, src, group, href, on, label, said, end, dateTime, unread, pinned, quiet, draft, live, onMore }: ChatLineProps) {
-  const down = useRef<{ x: number; y: number; id: number; t: ReturnType<typeof setTimeout> } | null>(null), swallow = useRef(false), letGo = () => { clearTimeout(down.current?.t); down.current = null; }; useEffect(() => letGo, []);
-  const press = (e: TargetedPointerEvent<HTMLDivElement>) => { letGo(); swallow.current = false; if (!onMore || e.pointerType === 'mouse' || !e.isPrimary || (e.target as Element).closest('button')) return; down.current = { x: e.clientX, y: e.clientY, id: e.pointerId, t: setTimeout(() => { down.current = null; swallow.current = true; onMore(); }, HOLD) }; };
-  const move = (e: TargetedPointerEvent<HTMLDivElement>) => { const d = down.current; if (d?.id === e.pointerId && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) letGo(); }, /* (the click, if there's one, comes at once) */ lift = () => { letGo(); setTimeout(() => { swallow.current = false; }, 60); };
-  // (some phones ask for a menu too, a moment after it's been held: it's the one that's there)
-  const asked = (e: TargetedMouseEvent<HTMLDivElement>) => { if (!onMore) return; e.preventDefault(); if (swallow.current) return; if (down.current) { letGo(); swallow.current = true; } onMore(); };
-  return <div class="i-people-line" data-more={onMore ? true : undefined} onPointerDown={press} onPointerMove={move} onPointerUp={lift} onPointerCancel={lift} onContextMenu={asked} onClickCapture={(e) => { if (!swallow.current) return; swallow.current = false; e.preventDefault(); e.stopPropagation(); }}>
+  const down = useRef<{ x: number; y: number; id: number; t: ReturnType<typeof setTimeout> } | null>(null), held = useRef(false), letGo = () => { clearTimeout(down.current?.t); down.current = null; }; useEffect(() => letGo, []);
+  // (the finger's still down when it opens. Lifted, it's a click on whatever's under it by then, and on what's just opened that would shut it again)
+  const hold = () => {
+    letGo(); held.current = true; const none = (e: Event) => { e.preventDefault(); e.stopPropagation(); }, up = () => { removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true); setTimeout(() => { held.current = false; removeEventListener('click', none, true); }, 60); };
+    addEventListener('click', none, true); addEventListener('pointerup', up, true); addEventListener('pointercancel', up, true); onMore!();
+  };
+  const press = (e: TargetedPointerEvent<HTMLDivElement>) => { letGo(); if (onMore && e.pointerType !== 'mouse' && e.isPrimary && !(e.target as Element).closest('button')) down.current = { x: e.clientX, y: e.clientY, id: e.pointerId, t: setTimeout(hold, HOLD) }; };
+  const move = (e: TargetedPointerEvent<HTMLDivElement>) => { const d = down.current; if (d?.id === e.pointerId && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) letGo(); };
+  // (some phones ask for a menu too once it's been held: it's the one that's there, or that comes now)
+  const asked = (e: TargetedMouseEvent<HTMLDivElement>) => { if (!onMore) return; e.preventDefault(); if (down.current) hold(); else if (!held.current) onMore(); };
+  return <div class="i-people-line" data-more={onMore ? true : undefined} onPointerDown={press} onPointerMove={move} onPointerUp={letGo} onPointerCancel={letGo} onContextMenu={asked}>
     <div class="i-li" data-one data-on={on || undefined}><Avatar id={id} name={name} src={src} group={group} /><div class="i-li-b"><a class="i-open" href={href} aria-label={label} draggable={false}>{name}</a><p aria-hidden="true" data-live={live || undefined}>{draft && !live && <><em>Draft</em> </>}{said}</p></div>
       <div class="i-li-end">{onMore && <span class="i-people-more"><RoundButton glyph="more" label={`More for ${name}`} kind="plain" popup="dialog" onClick={onMore} /></span>}<span class="i-people-end" aria-hidden="true">{pinned && <Small d={PINNED} />}{quiet && <Small d={QUIET} />}{unread ? <span class="i-unread" data-marked={unread === 'marked' || undefined}>{unread === 'marked' ? '' : unread}</span> : end && (dateTime ? <time dateTime={dateTime}>{end}</time> : <span>{end}</span>)}</span></div></div></div>;
 }

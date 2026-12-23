@@ -13,7 +13,7 @@ export { Block, ShareLink } from './chats-here.tsx';
 
 /** Why there aren't any chats, or they may be old, with the way on from there. Nothing when all's well. `whole`: it's all there is to show. */
 export function ChatsAway({ whole }: { whole?: boolean }) {
-  const s = standingSaid(standing.value, online.value, home.value === 'here'), [sheet, set] = useState<'' | 'password'>(''), [busy, wait] = useState(false), lock = useUnlock(() => {});
+  const s = standingSaid(standing.value, online.value, home.value === 'here' && live.value), [sheet, set] = useState<'' | 'password'>(''), [busy, wait] = useState(false), lock = useUnlock(() => {});
   const doing = async (f: () => Promise<unknown>) => { if (busy) return; wait(true); try { await f(); } catch (e) { say(failed(e).message); } wait(false); };
   const on = !s ? undefined : { again: ['Try again', () => doing(again)], password: ['Bring them', () => set('password')], none: null,
     open: ['Open them', lock.open],

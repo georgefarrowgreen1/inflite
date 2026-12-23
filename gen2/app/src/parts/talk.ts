@@ -65,11 +65,12 @@ export const digitsIn = (s: string) => s.match(/.{1,5}/g) ?? [];
 
 /* ---- why there are no chats to show ---- */
 export type Way = 'open' | 'setup' | 'password' | 'again' | 'none';
-/** `here`: chats live here, and there's no older InFlite in it. */
+/** `here`: chats live here, and what's on this device is open: it can all be read, and what's sent waits. */
 export function standingSaid(s: Standing, online: boolean, here = false): { title: string; text: string; way: Way } | null {
+  if (here && online && (s === 'offline' || s === 'away')) return { title: 'Chats can’t be reached just now', text: 'What you send will wait here.', way: 'again' };
   switch (s) {
     case 'opening': case 'ready': return null;
-    case 'offline': return online && here ? { title: 'Chats can’t be reached just now', text: 'What you send will wait here.', way: 'again' } : online ? { title: 'Chats can’t be reached', text: 'You can read what’s on this device. Anything you send will wait here.', way: 'again' } : { title: 'You’re offline', text: 'You can read what’s on this device. Anything you send will wait here.', way: 'none' };
+    case 'offline': return online ? { title: 'Chats can’t be reached', text: 'You can read what’s on this device. Anything you send will wait here.', way: 'again' } : { title: 'You’re offline', text: 'You can read what’s on this device. Anything you send will wait here.', way: 'none' };
     case 'locked': return { title: 'Your chats are sealed', text: 'Confirm it’s you once on this device, and they’ll open by themselves after that.', way: 'open' };
     case 'unset': return { title: 'Chats need your account key', text: 'It keeps them readable by you and nobody else. Making one takes a moment.', way: 'setup' };
     case 'other': return { title: 'Bring your old messages', text: 'They’re locked with the password you had for InFlite before. Enter it once and they’ll open here from now on.', way: 'password' };

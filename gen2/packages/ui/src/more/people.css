@@ -1,7 +1,7 @@
 /* The list of people and chats: people.tsx. */
 .i-people-line:not(:last-child) > .i-li { border-bottom: 1px solid var(--hair); }
 .i-pane .i-people-line:not(:last-child) > .i-li { border-color: var(--line); }
-.i-people-line em { color: var(--ink); font-weight: var(--bold); }
+.i-people-line em { font-style: normal; color: var(--ink); margin-inline-end: var(--s1); font-weight: var(--bold); }
 .i-people-line p[data-live] { color: var(--good); }
 .i-people-end { display: flex; align-items: center; gap: var(--s2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .i-people-end > .i-glyph { width: 15px; height: 15px; }

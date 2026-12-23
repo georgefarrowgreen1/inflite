@@ -29,7 +29,7 @@ function Opened({ code }: { code: string }) {
   useEffect(() => {
     let here = true; fail(null); void theirs().then((c) => c.linkFrom(code)).then((x) => { if (!here) return; if (x.chat && !x.own) opens(x.chat); else set(x); }, (e) => { if (here) fail(failed(e)); }); return () => { here = false; };
   }, [turn]);
-  if (error) return error.code === 'not_found' ? <Empty title="This link can’t be used" action={<Out />}>{error.message}</Empty> : <Empty title="Your link couldn’t be opened" action={<Button onClick={() => again(turn + 1)}>Try again</Button>}>{error.message}</Empty>;
+  if (error) return error.code === 'not_found' ? <Empty title="This link can’t be used" action={<Out />}>{error.message}</Empty> : <Empty title="This link couldn’t be opened" action={<Button onClick={() => again(turn + 1)}>Try again</Button>}>{error.message}</Empty>;
   if (!from) return <Looking />;
   // (sent from where it's open: the address is the link)
   if (from.own) return <Empty title="This is your own link" action={<Line gap={2}><Button kind="go" glyph="share" onClick={() => { void share(); }}>Share it</Button><Out /></Line>}>Send it to a friend. Whoever opens it can chat with you straight away.</Empty>;
