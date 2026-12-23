@@ -119,7 +119,10 @@ export function keeping(d: KeepingDeps): Keeping {
 
   /* ---- what's being written ---- */
   const draftOf = (chat: string) => `draft:${chat}`, stripOf = (chat: string) => `strip:${chat}`;
-  async function draft(chat: string): Promise<Draft | null> {
+  // (read again when more was written meanwhile: whoever's writing would have an older one put back in the box, over what they've just typed)
+  const wrote = new Map<string, number>();
+  async function draft(chat: string): Promise<Draft | null> { for (;;) { await doing.get(chat)?.done.catch(() => {}); const n = wrote.get(chat), is = await drafted(chat); if (wrote.get(chat) === n || over) return is; } }
+  async function drafted(chat: string): Promise<Draft | null> {
     const [words, strip] = await Promise.all([get<Writing>(draftOf(chat)), get<Strip>(stripOf(chat))]), short = writing(words), w = strip?.long && !(short && short.when > strip.long.when) ? strip.long : short; if (!w && !strip?.files.length) return null;
     const files = (await Promise.all((strip?.files ?? []).map(async ({ put, sent }): Promise<Put | null> => {
       const { id: _, k: _k, size: _s, mime: _m, ...of } = sent, file = await d.files.file({ id: '', chat, form: 2 }, sent).catch(() => null); if (!file) return null; const p: Put = { ...of, id: put, file }; d.files.knows(chat, p, sent); return p;
@@ -138,7 +141,7 @@ export function keeping(d: KeepingDeps): Keeping {
   /** One at a time in each chat, and only the newest of those that are waiting. */
   const doing = new Map<string, { next?: Draft; done: Promise<void> }>();
   function writes(chat: string, what: Draft): Promise<void> {
-    const at = doing.get(chat); if (at) { at.next = what; return at.done; } const one: { next?: Draft; done: Promise<void> } = { next: what, done: Promise.resolve() }; doing.set(chat, one);
+    wrote.set(chat, (wrote.get(chat) ?? 0) + 1); const at = doing.get(chat); if (at) { at.next = what; return at.done; } const one: { next?: Draft; done: Promise<void> } = { next: what, done: Promise.resolve() }; doing.set(chat, one);
     return one.done = (async () => { try { while (one.next) { const now = one.next; one.next = undefined; try { await put(chat, now); } catch (e) { if (!one.next) throw e; } } } finally { doing.delete(chat); } })();
   }
   /** Lets go of files that were being made ready as a page went, which nothing's come of: nothing else ever would. Not while there's something that can't be opened, which may want them. */
