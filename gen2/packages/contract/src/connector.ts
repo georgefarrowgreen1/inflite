@@ -79,7 +79,7 @@ export interface Connector {
   /** Makes these so at the source, in any order, more than once without harm. It never deletes. `now`: its new id, if moving it changed that. One left out of `done` is tried again */
   mark?(o: { changes: Mark[]; api: Api }): Promise<{ done: { uid: string; now?: string }[] }>;
   /** the recording behind one of its activities, or null if it has none */
-  record?(o: { ref: string; api: Api }): Promise<{ bytes: Uint8Array; kind: Recording; name?: string } | null>;
+  record?(o: { ref: string; /** when its list said it began */ starts?: string; api: Api }): Promise<{ bytes: Uint8Array; kind: Recording; name?: string } | null>;
   /** hands over a recording made or added here. Sent twice, it's there once */
   upload?(o: { bytes: Uint8Array; kind: 'fit' | 'gpx' | 'tcx'; id: string; title: string; sport: Sport; indoor: boolean; notes?: string; api: Api }): Promise<{ ref: string; had?: boolean }>;
   /** something the service sent, for `key` connectors and webhooks */

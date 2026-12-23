@@ -2,7 +2,7 @@
 // should, a connection can be lent and taken back, a notice may lapse, and what's new goes with whoever it was for.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { Refused, SignedOut, type Actor, type LiveNote } from '@inflite/contract';
-import { movers } from '../src/moving.ts'; import { rides, type Lent } from '../src/rides.ts'; import { bytes } from '../src/runtime.ts'; import { sendTo } from '../src/push.ts'; import { sendApple } from '../src/apns.ts';
+import { movers } from '../src/moving.ts'; import type { Lent } from '../src/rides.ts'; import { bytes } from '../src/runtime.ts'; import { sendTo } from '../src/push.ts'; import { sendApple } from '../src/apns.ts';
 import { browser, event, stub, world, type Answers } from './stand.ts';
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR, iso = (t: number) => new Date(t).toISOString();
 type World = Awaited<ReturnType<typeof world>>; type Inside = { timer(n: string, at: number | null): void; due(n: string): number | undefined; plan(): Promise<void>; lend<T>(id: string, work: (o: Lent) => Promise<T>): Promise<T | null>; tell(n: LiveNote[]): void };
@@ -27,7 +27,6 @@ test('what it changed is told to everyone it’s for, and a change to Fitness br
 test('a read from a service that has recordings brings the fetching of them forward, and any other’s doesn’t', async () => {
   for (const record of [true, false]) { const w = await world(); w.does.pull = async () => ({ items: [event('a')], cursor: '1' }); if (record) w.deps.connectors.find((c) => c.id === 'cloud')!.record = async () => null; await w.cloud(); let soonest = Infinity; const me = inside(w), was = me.timer.bind(me); me.timer = (n, at) => { if (n === 'rides' && at !== null) soonest = Math.min(soonest, at - w.now()); was(n, at); }; await w.pass(1000); assert.equal(soonest, record ? 1000 : Infinity); }
 });
-test('there’s nothing to fetch until that’s built, and it says so', async () => assert.equal(await rides({} as never), null));
 
 /* ---- lending a connection ---- */
 test('a connection can be lent: signed in, one thing at a time, and taken back when it’s paused', async () => {

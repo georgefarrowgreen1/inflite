@@ -216,7 +216,7 @@ export class Account {
   }
   /** What's due in Fitness; and, while it's here, whatever recordings there are to fetch. Once it isn't, neither is asked for again until they next look. */
   private async fitness(): Promise<number | null> {
-    const next = await fitnessTime(this.env, this.d, this.account, (t, s) => this.spread(t, s)); if (next !== null && this.due('rides') === undefined) this.timer('rides', this.d.now() + 1000);
+    const next = await fitnessTime(this.env, this.d, this.account, (t, s) => this.spread(t, s)); if (next !== null) this.sooner('rides', this.d.now() + 1000);
     return next;
   }
   /** Tells everyone in the spaces a job here changed. `out` when connectors may have something to take back to their source. */
