@@ -16,7 +16,7 @@ test('mail to an address reaches whoever has it, and nobody else', async () => {
   const j = w.jobs[0]!; assert.ok(j.do === 'found'); assert.deepEqual(j.tell, [{ account: 'acc_ada', title: 'Maya Lane', body: 'Lunch on Friday?', url: `/people/mail/${id}`, tag: id, kind: 'mail' }]); assert.deepEqual(j.received, [id]);
 });
 test('an address is the same with dots, dashes, capitals or something after a plus, and one that isn’t anyone’s is turned away', async () => {
-  const w = await start(); for (const to of ['tomreed@inflite.ai', 'Tom.Reed@ME.inflite.ai', 'tom-reed+shop@inflite.ai']) assert.equal(await w.deliver(eml({ To: to }), to), null);
+  const w = await start(); for (const to of ['tomreed@inflite.ai', 'Tom.Reed@InFlite.AI', 'tom-reed+shop@inflite.ai']) assert.equal(await w.deliver(eml({ To: to }), to), null);
   assert.equal((await inbox(w, w.tom)).threads.length, 3);
   for (const to of ['nobody@inflite.ai', 'ada@elsewhere.example', 'ada', '+x@inflite.ai']) assert.equal(await w.deliver(eml(), to), 'This address doesn’t exist.');
   const near = await w.t.call({ ...w.ada, account: 'acc_other' }, 'mail.claim', { body: { name: 'tom-reed' } }); assert.ok(!near.ok && near.error.code === 'cannot');

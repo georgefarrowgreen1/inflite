@@ -10,7 +10,7 @@ type Row = Record<string, string | number | null>;
 export async function both(o: Partial<Env> = {}) {
   const old = await running({ owner: 'u1' }), { DB: db1, MAIL: there, ask, settled, read } = old, w = world({ GEN1MAIL: { fetch: old.fetch }, OLD_DB: db1, OLD_MAIL: there as unknown as R2Bucket, HOME_DOMAIN: 'inflite.ai', ...o }), ada = { ...w.ada, role: 'owner', gen1: { id: 'u1', cookie: old.cookie } } as Actor, sys = { ...ada, via: 'system' } as Actor;
   const all = async (db: D1Database, sql: string, ...v: unknown[]) => (await db.prepare(sql).bind(...v).all<Row>()).results;
-  const claim = () => w.t.call(ada, 'mail.claim', { body: { name: 'ada' } });
+  const boxed = () => w.t.ok(sys, 'mail.box', { params: { id: 'con_1' }, body: { address: 'ada@post.example', state: 'on' } });
   return {
     w, ada, sys, card: old.card, env1: { DB: db1 }, there, sent1: old.sent, settled, ask, /** the older one's timer reads in what it's kept */ read,
     /** comes to the older one */ come: (raw: string, to = 'hello@inflite.ai', from = 'maya@lane.example') => old.come(from, to, new TextEncoder().encode(raw.replace(/\r?\n/g, '\r\n'))),
@@ -24,7 +24,7 @@ export async function both(o: Partial<Env> = {}) {
       const ids = async () => (await all(w.env.DB, "SELECT id FROM messages WHERE state = 'received'")).map((m) => m.id as string), was = new Set(await ids()), no = await w.deliver(raw, to, 'maya@lane.example', now), id = (await ids()).find((x) => !was.has(x)); if (!id) throw new Error(no ?? 'not kept'); return id;
     },
     /** sent from there, and gone */
-    async send(o: Partial<BodyOf<'mail.send'>>, from = 'hello@inflite.ai'): Promise<string> { if (from === 'ada@inflite.ai') await claim(); const { id } = await w.t.ok(ada, 'mail.send', { body: { to: ['tom@tiles.example'], cc: [], bcc: [], files: [], subject: 'Hello', text: 'Hello', ...o, from } }); await tick(w.env, Date.now() + 31_000); await w.env.DB.prepare('UPDATE crossings SET looked = min(looked, ?1)').bind(Date.now()).run(); return id; },
+    async send(o: Partial<BodyOf<'mail.send'>>, from = 'hello@inflite.ai'): Promise<string> { if (from === 'ada@post.example') await boxed(); const { id } = await w.t.ok(ada, 'mail.send', { body: { to: ['tom@tiles.example'], cc: [], bcc: [], files: [], subject: 'Hello', text: 'Hello', ...o, from } }); await tick(w.env, Date.now() + 31_000); await w.env.DB.prepare('UPDATE crossings SET looked = min(looked, ?1)').bind(Date.now()).run(); return id; },
     /** the clock, `mins` from now, on a minute that does what's done every ten. Whatever it holds is let go of, as the real one's now is behind it */
     /** its timer, at a time that may be to come: what it looked at then mustn't seem to be held now */ async tick(at: number) { await tick(w.env, at); await w.env.DB.prepare('UPDATE crossings SET looked = min(looked, ?1)').bind(Date.now()).run(); },
     async clock(mins = 0) { const t = Math.ceil((Date.now() + mins * 6e4) / 6e5) * 6e5; await tick(w.env, t); await w.env.DB.prepare('UPDATE crossings SET looked = 0').run(); return t; },
