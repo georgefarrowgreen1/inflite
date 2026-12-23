@@ -2,7 +2,7 @@
 import { useState } from 'preact/hooks';
 import { Avatar, Banner, Button, Label, Line as Beside, Menu, Option, Options, Person, Rows, Sheet, Stack, Text, Waiting, say } from '@inflite/ui';
 import { chats, friends, lookAgain, mine, readBy, takeOut, type Chat, type Line, type Them, type WhoIsHere } from '../../chat/index.ts';
-import { online } from '../../data.ts';
+import { online, useRoute } from '../../data.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { useNow } from '../../parts/now.ts';
 import { useSettled } from '../../parts/pick.tsx';
@@ -15,6 +15,8 @@ import { Sure } from './sure.tsx';
 /** Someone in any chat there is, by their account. */
 export const known = (account: string): Them | undefined => (chats.value ?? []).flatMap((c) => c.people).find((p) => p.account === account);
 export const firstName = (name: string | undefined): string => name?.trim().split(/\s+/)[0] || 'Someone';
+/** What someone's colour goes by: who they are in People, so that they're the same one everywhere. */
+export function useHue(): (account: string) => string { const { data } = useRoute('people.list', {}, { fresh: 60e3 }); return (account) => data?.people.find((p) => p.account === account)?.id ?? account; }
 /** "Here now", "Last here at 14:20", as far as they've let it be known. */
 export const aboutThem = (p: Them, c: { zone: string; now: number }): string => aboutNow({ id: p.account, handle: p.handle ?? '', name: p.name, avatar: p.avatar, online: p.online, lastSeen: p.lastSeen, keyChanged: p.keyChanged, verified: p.checked, blocked: false }, c);
 
@@ -31,9 +33,9 @@ export function NotMatching({ chat, who, onReport }: { chat: Chat; who: WhoIsHer
 
 /** Everyone, as lines: you, the rest, and last those nobody here added. */
 export function People({ chat, who, most = Infinity, onPick }: { chat: Chat; who: WhoIsHere; most?: number; onPick(account: string): void }) {
-  const clock = useNow(), me = mine.value, odd = new Set(who.unknown.map((p) => p.account)), all = [...chat.people.filter((p) => !odd.has(p.account)), ...who.unknown];
+  const clock = useNow(), hue = useHue(), me = mine.value, odd = new Set(who.unknown.map((p) => p.account)), all = [...chat.people.filter((p) => !odd.has(p.account)), ...who.unknown];
   return <Rows>{me && <Person id={me.account} name="You" src={me.avatar ?? undefined} you detail={chat.runs === me.account ? 'You run this group' : undefined} />}
-    {all.map((p, i) => (i < most || odd.has(p.account)) && <Person key={p.account} id={p.account} name={p.name} src={p.avatar ?? undefined} onOpen={() => onPick(p.account)} detail={odd.has(p.account) ? 'Not added by anyone here' : p.keyChanged ? 'Their key has changed' : !p.came ? 'Hasn’t opened the new InFlite yet' : [chat.runs === p.account ? 'Runs this group' : '', aboutThem(p, clock)].filter(Boolean).join('. ') || undefined} />)}</Rows>;
+    {all.map((p, i) => (i < most || odd.has(p.account)) && <Person key={p.account} id={hue(p.account)} name={p.name} src={p.avatar ?? undefined} onOpen={() => onPick(p.account)} detail={odd.has(p.account) ? 'Not added by anyone here' : p.keyChanged ? 'Their key has changed' : !p.came ? 'Hasn’t opened the new InFlite yet' : [chat.runs === p.account ? 'Runs this group' : '', aboutThem(p, clock)].filter(Boolean).join('. ') || undefined} />)}</Rows>;
 }
 /** Everyone in it, those nobody added last, and taking someone out for whoever runs it. */
 export function Everyone({ chat, who, onClose }: { chat: Chat; who: WhoIsHere; onClose(): void }) {
@@ -45,9 +47,9 @@ export function Everyone({ chat, who, onClose }: { chat: Chat; who: WhoIsHere; o
 const asks = (them: Them | undefined, whom: string) => `Ask ${them ? `${firstName(them.name)}, who runs this group,` : 'whoever runs this group'} to take ${whom} out. Someone can add them again.`;
 /** One of them, and what can be done about them. */
 export function Member({ chat, who, account, onClose }: { chat: Chat; who: WhoIsHere; account: string; onClose(): void }) {
-  const [sheet, open] = useState<'' | 'check' | 'out' | 'report' | 'block'>(''), clock = useNow(), odd = who.unknown.some((p) => p.account === account), p = chat.people.find((x) => x.account === account) ?? who.unknown.find((x) => x.account === account), pal = friends.value.find((f) => f.account === account), runs = chat.runs === mine.value?.account; if (!p) return null;
+  const [sheet, open] = useState<'' | 'check' | 'out' | 'report' | 'block'>(''), clock = useNow(), hue = useHue(), odd = who.unknown.some((p) => p.account === account), p = chat.people.find((x) => x.account === account) ?? who.unknown.find((x) => x.account === account), pal = friends.value.find((f) => f.account === account), runs = chat.runs === mine.value?.account; if (!p) return null;
   const first = firstName(p.name), shut = () => open('');
-  return <><Sheet title={p.name} onClose={onClose}><Stack><Beside gap={3}><Avatar size="large" id={p.account} name={p.name} src={p.avatar ?? undefined} /><Text tone="mut">{odd ? 'Not added by anyone here' : [chat.runs === account ? 'Runs this group' : '', aboutThem(p, clock), p.keyChanged ? 'Their key has changed' : p.checked ? 'You’ve checked it’s them' : ''].filter(Boolean).join('. ') || 'In this group'}</Text></Beside>
+  return <><Sheet title={p.name} onClose={onClose}><Stack><Beside gap={3}><Avatar size="large" id={hue(p.account)} name={p.name} src={p.avatar ?? undefined} /><Text tone="mut">{odd ? 'Not added by anyone here' : [chat.runs === account ? 'Runs this group' : '', aboutThem(p, clock), p.keyChanged ? 'Their key has changed' : p.checked ? 'You’ve checked it’s them' : ''].filter(Boolean).join('. ') || 'In this group'}</Text></Beside>
     {odd && !runs && <Text>{asks(chat.people.find((x) => x.account === chat.runs), first)}</Text>}
     <Options>{pal && <Option title={`Chat with ${first}`} glyph="chat" href={chatHref(pal.id)} />}{!odd && <Option title="Check it’s them" detail="Compare the numbers you both see" glyph="lock" onOpen={() => open('check')} />}
       {runs && !chat.over && <Option title="Take out of the group" glyph="close" onOpen={() => open('out')} />}<Option title="Block" glyph="stop" onOpen={() => open('block')} /><Option title="Report" glyph="flag" onOpen={() => open('report')} /></Options></Stack></Sheet>
@@ -57,8 +59,8 @@ const TakeOut = ({ chat, them, onClose, onDone }: { chat: Chat; them: Them; onCl
 
 /** Who's read something of yours. */
 export function WhoRead({ of, onClose }: { of: Line; onClose(): void }) {
-  const r = readBy(of.id), clock = useNow(), all = [...r.read.map((x) => x.who), ...r.got, ...r.not, ...r.silent], none = !all.length, sure = useSettled(none, 400) && none, hidden = mine.value?.receipts === false;
-  const part = (label: string, who: { p: Them; at?: number }[]) => who.length > 0 && <div><Label>{label}</Label><Rows>{who.map(({ p, at }) => <Person key={p.account} id={p.account} name={calledIn(all, p.account) ?? p.name} src={p.avatar ?? undefined} end={at === undefined ? undefined : ago(at, clock.now, clock.zone)} />)}</Rows></div>, plain = (l: Them[]) => l.map((p) => ({ p }));
+  const r = readBy(of.id), clock = useNow(), hue = useHue(), all = [...r.read.map((x) => x.who), ...r.got, ...r.not, ...r.silent], none = !all.length, sure = useSettled(none, 400) && none, hidden = mine.value?.receipts === false;
+  const part = (label: string, who: { p: Them; at?: number }[]) => who.length > 0 && <div><Label>{label}</Label><Rows>{who.map(({ p, at }) => <Person key={p.account} id={hue(p.account)} name={calledIn(all, p.account) ?? p.name} src={p.avatar ?? undefined} end={at === undefined ? undefined : ago(at, clock.now, clock.zone)} />)}</Rows></div>, plain = (l: Them[]) => l.map((p) => ({ p }));
   return <Sheet title="Who’s read it" onClose={onClose}><Stack>{part('Read', r.read.map((x) => ({ p: x.who, at: x.at })))}{part('Got it', plain(r.got))}{part('Not yet', plain(r.not))}{part('They don’t say', plain(r.silent))}
     {r.silent.length > 0 && hidden && <Text size={2} tone="mut">You don’t let people see when you’ve read things, so you don’t see when they have. That’s in Settings.</Text>}{sure ? <Text tone="mut">There’s nobody else here to read it.</Text> : none && <Waiting lines={2} label="Opening who’s read it" />}</Stack></Sheet>;
 }

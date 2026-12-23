@@ -17,7 +17,7 @@ import { ChatPick } from './pick.tsx';
 import { Block, Report } from './report.tsx';
 import { Safety } from './safety.tsx';
 import { Sure } from './sure.tsx';
-import { Member, NotMatching, People, aboutThem, firstName, whoSaid } from './who.tsx';
+import { Member, NotMatching, People, aboutThem, firstName, useHue, whoSaid } from './who.tsx';
 
 const About: ComponentType<ScreenProps> = ({ params }) => {
   const { chat, who, lines } = useTalk(params.id!); useTitle(chat && `About ${chat.name}`); if (chat) return <Whole key={chat.id} chat={chat} who={who} said={lines.map((l) => l.not === 'back' ? '' : `${l.id}${l.edited ?? ''}${l.going ? '~' : ''}`).join()} />;
@@ -30,21 +30,21 @@ type Open = '' | 'check' | 'add' | 'name' | 'picture' | 'leave' | 'end' | 'block
 const SOME = 8;
 /** `said`: changes when anything's said, changed or taken back, so that what's listed here does too. */
 function Whole({ chat, who, said }: { chat: Chat; who: WhoIsHere; said: string }) {
-  const [open, set] = useState<Open>(''), [all, more] = useState(false), clock = useNow(), shut = () => set(''), group = chat.kind === 'group', them = group ? undefined : chat.people[0], first = firstName(chat.name), [stopped, setStopped] = useState(false), on = !chat.over && !stopped, does = useDoing(), href = chatHref(chat.id, group), here = useRef(true), asked = useRef(0); useEffect(() => () => { here.current = false; }, []);
+  const [open, set] = useState<Open>(''), [all, more] = useState(false), clock = useNow(), hue = useHue(), shut = () => set(''), group = chat.kind === 'group', them = group ? undefined : chat.people[0], first = firstName(chat.name), [stopped, setStopped] = useState(false), on = !chat.over && !stopped, does = useDoing(), href = chatHref(chat.id, group), here = useRef(true), asked = useRef(0); useEffect(() => () => { here.current = false; }, []);
   // (unless they've gone somewhere else while it was being done)
   const left = () => { if (here.current) go('/people', { replace: true }); }, stop = (on: boolean) => { asked.current++; setStopped(on); };
   // (only InFlite knows whom you've blocked, so with no connection it isn't said. When it can't be asked, what was known stands, and so does what's been done since it was)
   const askIt = async () => { if (!them) return; const n = ++asked.current, all = await blocked().catch(() => null); if (all && n === asked.current) setStopped(all.some((p) => p.account === them.account)); }, near = online.value; useEffect(() => { if (near) void askIt(); }, [them?.account, near]);
   const items: MenuItem[] = group ? on ? [{ label: 'Change its name', glyph: 'edit', onPick: () => set('name') }, { label: 'Change its picture', glyph: 'image', onPick: () => set('picture') }, { label: 'Leave', glyph: 'back', onPick: () => set('leave') }] : []
     : [...(on ? [{ label: 'End this chat', glyph: 'close' as const, onPick: () => set('end') }] : []), ...(them ? [...(stopped ? [] : [{ label: 'Block', glyph: 'stop' as const, onPick: () => set('block') }]), { label: 'Report', glyph: 'flag' as const, onPick: () => set('report') }] : [])];
-  return <Detail title={<Line gap={3}><Avatar size="large" id={them?.account ?? chat.id} name={chat.name} src={chat.avatar ?? undefined} group={group} /><span>{chat.name}</span></Line>} lead={group ? whoSaid(chat) : them && on ? aboutThem(them, clock) || undefined : undefined} more={items}
+  return <Detail title={<Line gap={3}><Avatar size="large" id={them ? hue(them.account) : chat.id} name={chat.name} src={chat.avatar ?? undefined} group={group} /><span>{chat.name}</span></Line>} lead={group ? whoSaid(chat) : them && on ? aboutThem(them, clock) || undefined : undefined} more={items}
     main={them && <Button glyph="lock" onClick={() => set('check')}>Check it’s them</Button>}>
     {them?.keyChanged ? <Banner tone="bad">{`${first}’s key has changed. Check it’s them before you go on.`}</Banner> : them?.checked && <Text size={2} tone="mut">{`You’ve checked that it’s ${first}.`}</Text>}
     {them && on && !them.came && <Text size={2}>{`${first} hasn’t opened the new InFlite yet. What you send will be there when they do.`}</Text>}
     {stopped ? <><Banner action={<Button disabled={!!does.busy || !online.value} onClick={() => { void does.run(() => block(them!.account, false)).then((r) => { if (r.ok) { stop(false); say(`${first}’s unblocked. They aren’t told`); } }); }}>Unblock</Button>}>{`You’ve blocked ${first}. They aren’t told.`}</Banner><Trouble of={does.error} /></> : chat.over === 'left' ? <Banner>You aren’t in this group any more. What you had is still here to read.</Banner> : chat.over && <Banner action={them && <Button disabled={!online.value} onClick={() => { void askThem(them.account, first); }}>Ask to chat again</Button>}>This chat has ended. What was said is still here to read.</Banner>}
     {group && on && who.state !== 'right' && <NotMatching chat={chat} who={who} onReport={(a) => set({ report: a })} />}
     {group && on && <div><Label end={<Button onClick={() => set('add')}>Add people</Button>}>Who’s here</Label><Stack gap={2}><People chat={chat} who={who} most={all ? undefined : SOME} onPick={(member) => set({ member })} />{!all && chat.people.length > SOME && <Button wide onClick={() => more(true)}>{`Show all ${chat.people.length + 1}`}</Button>}</Stack></div>}
-    <Had chat={chat} href={href} said={said} />
+    <Had chat={chat} on={on} href={href} said={said} />
     {on && <><Quieten chat={chat} group={group} /><Fades chat={chat} /></>}
     {open === 'check' && them && <Safety account={them.account} onClose={shut} />}{open === 'add' && <AddToGroup id={chat.id} had={chat.people.map((p) => p.account)} onClose={shut} />}{open === 'name' && <Rename chat={chat} onClose={shut} />}{open === 'picture' && <Picture chat={chat} onClose={shut} />}
     {open === 'block' && them && <Block account={them.account} name={chat.name} onDone={() => stop(true)} onClose={shut} />}{open === 'report' && them && <Report account={them.account} chat={chat.id} onClose={() => { shut(); void askIt(); }} />}{typeof open === 'object' && 'report' in open && <Report account={open.report} chat={chat.id} why="pretending" onClose={shut} />}{typeof open === 'object' && 'member' in open && <Member chat={chat} who={who} account={open.member} onClose={shut} />}
@@ -57,7 +57,7 @@ type One = Awaited<ReturnType<typeof allOf>>[number];
 const idOf = (x: One) => `${x.line} ${x.file?.id ?? x.link}`, siteOf = (href: string) => { try { return new URL(href).hostname.replace(/^www\./, '') || href; } catch { return href; } };
 /** Saved where the device keeps what's saved. It's never opened here: it could be anything. */
 function keep(file: File, name: string) { const url = URL.createObjectURL(file), a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60e3); }
-function Had({ chat, href, said }: { chat: Chat; href: string; said: string }) {
+function Had({ chat, on: writes, href, said }: { chat: Chat; /** more can be sent */ on: boolean; href: string; said: string }) {
   const [got, set] = useState<{ photos: One[]; files: One[]; links: One[] } | null>(null), [error, fail] = useState<CallFailed | null>(null), [large, open] = useState<One | null>(null), [sending, send] = useState(''), clock = useNow(), back = lookingBack.value, when = (at: number) => dateName(dayAt(clock.zone, at), clock.today);
   useEffect(() => { let on = true; void Promise.all([allOf(chat.id, 'photos'), allOf(chat.id, 'files'), allOf(chat.id, 'links')]).then(([photos, files, links]) => { if (on) { set({ photos, files, links: links.filter((x, i) => links.findIndex((y) => y.link === x.link) === i) }); fail(null); } }, (e) => { if (on) fail(failed(e)); }); return () => { on = false; }; }, [chat.id, said, back]);
   const find = (x: One) => <RoundButton glyph="chat" kind="plain" label={`See where it was said: ${x.file?.name ?? siteOf(x.link ?? '')}`} href={`${href}?at=${encodeURIComponent(x.line)}`} />, none = got && !got.photos.length && !got.files.length && !got.links.length;
@@ -65,7 +65,7 @@ function Had({ chat, href, said }: { chat: Chat; href: string; said: string }) {
     {got.photos.length > 0 && <Some title="Photos" all={got.photos} most={6}>{(all) => <Grid min="small">{all.map((x) => <Photo key={idOf(x)} of={x} when={when(x.at)} onOpen={() => open(x)} />)}</Grid>}</Some>}
     {got.files.length > 0 && <Some title="Files" all={got.files}>{(all) => <Rows>{all.map((x) => <AFile key={idOf(x)} of={x} when={when(x.at)} end={find(x)} />)}</Rows>}</Some>}
     {got.links.length > 0 && <Some title="Links" all={got.links}>{(all) => <Rows>{all.map((x) => <Row key={idOf(x)} wrap title={siteOf(x.link!)} detail={<><Linkify text={x.link!} />{` ${when(x.at)}`}</>} end={find(x)} />)}</Rows>}</Some>}
-    {none && <Text size={2} tone="mut">{chat.over ? 'No photos, files or links were sent here.' : 'Photos, files and links that are sent here will be listed here too.'}</Text>}</>}
+    {none && <Text size={2} tone="mut">{!writes ? 'No photos, files or links were sent here.' : 'Photos, files and links that are sent here will be listed here too.'}</Text>}</>}
     {back && <Text size={2} tone="mut">{`Looking back to ${monthName(back)} ${back.slice(0, 4)}. Older ones are still coming.`}</Text>}
     {large && <Large chat={chat.id} line={large.line} file={large.file!.id} onForward={(line) => { open(null); send(line); }} onClose={() => open(null)} />}
     {sending && <ChatPick title="Forward" onSend={(to, words) => forward([sending], to, words)} onClose={() => send('')} />}</>;
