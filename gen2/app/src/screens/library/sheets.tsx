@@ -17,12 +17,14 @@ const MAX = 5 * 1024 ** 3;
 export function FilesSheet({ files, space: at = 'me', folder: into, onClose }: { files: File[]; space?: string; folder?: Doc; onClose: () => void }) {
   const [all, set] = useState(files), [space, setSpace] = useState(into?.space ?? at), [folder, setFolder] = useState(into?.id ?? ''), folders = useFolders().filter((f) => f.space === space);
   // (what there's no room for is said here, before it's sent and refused)
-  const room = useRoute('files.room', {}, { fresh: 60e3 }).data, left = room ? Math.min(MAX, Math.max(0, room.limit - room.used)) : MAX, big = all.filter((f) => f.size > left), ok = all.filter((f) => f.size <= left);
+  const room = useRoute('files.room', {}, { fresh: 60e3 }).data, left = room ? Math.max(0, room.limit - room.used) : Infinity, ok: File[] = [], big: File[] = [];
+  // (each in turn, as they'd go up: three that would each fit by themselves may not together)
+  let rest = left; for (const f of all) if (f.size <= Math.min(MAX, rest)) { ok.push(f); rest -= f.size; } else big.push(f);
   const start = () => { void putUp(ok, { space, ...(folder ? { folder } : {}) }); say(online.value ? `${ok.length === 1 ? `“${ok[0]!.name}” is` : `${count(ok.length, 'file')} are`} on ${ok.length === 1 ? 'its' : 'their'} way up` : `${ok.length === 1 ? 'It goes' : 'They go'} up once you’re connected. Keep InFlite open until then.`); onClose(); };
   return <Sheet title="Add files" onClose={onClose} footer={<Button kind="go" disabled={!ok.length} onClick={start}>{ok.length > 1 ? `Add ${ok.length} files` : 'Add'}</Button>}><Stack>
     <FileButton multiple wide onPick={(more) => set([...all, ...more])}>{all.length ? 'Choose more' : 'Choose files'}</FileButton>
     {ok.length > 0 ? <Text>{`${listOf(ok.slice(0, 3).map((f) => f.name))}${ok.length > 3 ? ` and ${count(ok.length - 3, 'more', 'more')}` : ''}, ${sizeName(ok.reduce((n, f) => n + f.size, 0))}`}</Text> : <Text tone="mut">You can also drop files anywhere in the Library, or paste them.</Text>}
-    {big.length > 0 && <Text tone="bad">{`${listOf(big.map((f) => f.name))} can’t go up: ${room ? `there’s ${sizeName(left)} left for your files` : 'a file can be up to 5 GB'}.`}</Text>}
+    {big.length > 0 && <Text tone="bad">{`${listOf(big.map((f) => f.name))} can’t go up${left >= MAX ? ': a file can be up to 5 GB' : `${ok.length && big.every((f) => f.size <= left) ? ' with the others' : ''}: there’s ${sizeName(left)} left for your files`}.`}</Text>}
     {!into && <SpacePick value={space} onChange={(s) => { setSpace(s); setFolder(''); }} />}{!into && folders.length > 0 && <Select label="Folder" value={folder} onChange={setFolder} options={[{ value: '', label: 'No folder' }, ...folders.map((f) => ({ value: f.id, label: f.title }))]} />}</Stack></Sheet>;
 }
 /** Moves things to a space, and what's in them: a folder's contents, a note's pictures. What someone else added stays where they are. */

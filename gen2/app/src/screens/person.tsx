@@ -1,7 +1,7 @@
 // One person, whole: how to reach them, what you've said to each other, what you're doing together and what you share. Their
 // record may come from several address books; it's put together as it's read, and joining two can be undone.
 import { useState } from 'preact/hooks';
-import { Avatar, Button, Card, Detail, Facts, Field, Label, Line, Person as PersonRow, Row, Rows, Sheet, Source, Text, say } from '@inflite/ui';
+import { Avatar, Button, Card, Detail, Facts, Field, Label, Line, Person as PersonRow, Row, Rows, Sheet, Source, Text, Thing, say } from '@inflite/ui';
 import type { Item } from '@inflite/contract';
 import { friends, live, pictureOf, requests, rows, standing } from '../chat.ts';
 import { call, did, failed, items, me, refresh, useRoute } from '../data.ts';
@@ -37,8 +37,8 @@ function Whole({ them, plans, shared, before, birthday, elsewhere = [], like, ge
     more={[made ? { label: 'Keep their details', glyph: 'edit', onPick: () => set('save') } : { label: 'Change their details', glyph: 'edit', onPick: () => fixed ? say(fixed) : set('edit') }, { label: 'They’re also someone else here', glyph: 'link', onPick: () => set('join') }, ...(made ? [] : [{ label: 'Remove them', glyph: 'bin' as const, onPick: () => fixed ? say(fixed) : set('remove') }])]}>
     <Because item={them} onUndone={again} />
     {like && <Card title="Is this the same person?" actions={<Button disabled={joining} onClick={() => { void same(); }}>They’re the same person</Button>}><Text size={2}>{`${made ? `You already have a ${like.name} in your people.` : `Someone who goes by ${like.goesBy} is in ${listOf(like.shares.map(nameOf))} with you.`} Anyone can choose the name they go by, so say so only if you know it’s them. If not, leave this.`}</Text></Card>}
-    {(row && friend || mails.length > 0) && <div><Label>What you’ve said</Label><Rows>{row && friend && <PersonRow id={them.id} name="Chat" glyph="chat" detail={row.keyChanged ? 'Their key has changed' : row.flying && !row.line ? 'A pigeon is on its way' : row.line || (row.at ? 'A sealed message' : 'Say hello')} end={row.at ? ago(row.at, clock.now, clock.zone) : <Source sealed>Sealed</Source>} unread={row.unread} href={chatHref(row.id)} on={isOpen(chatHref(row.id))} />}
-      {mails.slice(0, 5).map((t) => <PersonRow key={t.id} id={t.id} name={t.subject || 'No subject'} glyph="mail" detail={t.preview} end={ago(t.at, clock.now, clock.zone)} unread={t.unread ? 1 : 0} href={`/people/mail/${encodeURIComponent(t.id)}`} />)}</Rows></div>}
+    {(row && friend || mails.length > 0) && <div><Label>What you’ve said</Label><Rows>{row && friend && <Thing title="Chat" glyph="chat" detail={row.keyChanged ? 'Their key has changed' : row.flying && !row.line ? 'A pigeon is on its way' : row.line || (row.at ? 'A sealed message' : 'Say hello')} end={row.at ? ago(row.at, clock.now, clock.zone) : <Source sealed>Sealed</Source>} unread={row.unread} href={chatHref(row.id)} on={isOpen(chatHref(row.id))} />}
+      {mails.slice(0, 5).map((t) => <Thing key={t.id} title={t.subject || 'No subject'} glyph="mail" detail={t.preview} end={ago(t.at, clock.now, clock.zone)} unread={t.unread ? 1 : undefined} href={`/people/mail/${encodeURIComponent(t.id)}`} />)}</Rows></div>}
     {plans.length > 0 && <div><Label>{`Coming up with ${first}`}</Label><Rows>{plans.map((x) => <ItemRow key={x.id} of={x} />)}</Rows></div>}
     {rides.length > 0 && <div><Label>Rides together</Label><Rows>{rides.map((x) => <ItemRow key={x.id} of={x} />)}</Rows></div>}
     {(both.length > 0 || shared.length > 0) && <div><Label>{`Shared with ${first}`}</Label><Rows>{both.map((s) => <PersonRow key={s.id} id={s.id} group name={s.name} detail={`${s.kind === 'household' ? 'Household' : 'Group'}, ${count(s.members.length, 'person', 'people')}`} href={`/space/${s.id}`} />)}{shared.map((x) => <ItemRow key={x.id} of={x} />)}</Rows></div>}

@@ -55,8 +55,8 @@ export const fewOf = (n: number) => n > FEW + 1 ? FEW : n;
 export const isToDo = (m: Pick<Moment, 'slot' | 'past'>) => m.slot === 'to-do' && !m.past;
 /** What's late comes first, then what has a day (a bill, a vote, what's due), so that none of it is among those left out. By core's own words: a line doesn't carry its date. */
 const pressing = (m: Pick<Moment, 'type' | 'detail'>) => /\bWas due\b/.test(m.detail ?? '') ? 0 : m.type !== 'task' || /\bDue\b/.test(m.detail ?? '') ? 1 : 2;
-/** A day's lines, with all of its to-dos together where the first of them was. */
-export function gathered(all: Moment[]): (Moment | Moment[])[] { const first = all.find(isToDo), todo = all.filter(isToDo).sort((a, b) => pressing(a) - pressing(b)); return all.flatMap((m): (Moment | Moment[])[] => !isToDo(m) ? [m] : m === first ? [todo] : []); }
+/** A day's lines, and then all of its to-dos together: they're for no time of it, so a card among its hours would look as if it were. */
+export function gathered(all: Moment[]): (Moment | Moment[])[] { const todo = all.filter(isToDo).sort((a, b) => pressing(a) - pressing(b)); return [...all.filter((m) => !isToDo(m)), ...todo.length ? [todo] : []]; }
 /** What a line's own buttons are: everything, for `next`, the one that's on now or next. Any other is opened for what can be done with it, but a to-do
  *  with a time keeps Done, late or not. */
 export const buttonsOf = (m: Pick<Moment, 'id' | 'type' | 'actions'>, next?: string): Moment['actions'] => m.id === next ? m.actions : m.type === 'task' ? m.actions.filter((a) => a.kind === 'done') : [];

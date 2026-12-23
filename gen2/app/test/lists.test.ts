@@ -7,8 +7,9 @@ const L = 'Europe/London', today = '2026-12-21', now = Date.parse('2026-12-21T13
 const line = (title: string, at?: string, x: object = {}) => ({ id: title, item: title, type: at ? 'event' : 'task', slot: at ? 'timed' : 'to-do', ...(at ? { at: `${today}T${at}:00Z` } : {}), title, source: 'inflite', space: 'me', actions: at ? [undo] : [done], past: false, ...x }) as unknown as Moment;
 const names = (all: (Moment | Moment[])[]) => all.map((x) => Array.isArray(x) ? x.map((m) => m.title) : x.title);
 
-test('what’s to do with no time of its own is one list, where the first of it was, and the rest of the day keeps its order', () => {
-  assert.deepEqual(names(d.gathered([line('Ride', '12:30'), line('Call Nan'), line('Dinner', '19:00'), line('Water bill', undefined, { type: 'money', actions: [pay] })])), ['Ride', ['Water bill', 'Call Nan'], 'Dinner']);
+test('what’s to do with no time of its own is one list, after everything that has one, and the rest of the day keeps its order', () => {
+  assert.deepEqual(names(d.gathered([line('Ride', '12:30'), line('Call Nan'), line('Dinner', '19:00'), line('Water bill', undefined, { type: 'money', actions: [pay] })])), ['Ride', 'Dinner', ['Water bill', 'Call Nan']]);
+  assert.deepEqual(names(d.gathered([line('Dinner', '18:00'), line('Call Nan'), line('Milk'), line('Film', '19:00')])), ['Dinner', 'Film', ['Call Nan', 'Milk']], 'never among its hours, as if it were for one of them');
   assert.deepEqual(names(d.gathered([line('Ride', '12:30')])), ['Ride']); assert.deepEqual(d.gathered([]), []);
   assert.deepEqual(names(d.gathered([line('Call Nan'), line('Milk', undefined, { detail: 'Due today' }), line('Oil the gate'), line('Passport', undefined, { detail: 'Was due yesterday' }), line('Vote: Sunday ride', undefined, { type: 'event' }), line('Water bill', undefined, { type: 'money', detail: 'Due tomorrow' })])), [['Passport', 'Milk', 'Vote: Sunday ride', 'Water bill', 'Call Nan', 'Oil the gate']], 'what’s late, then what has a day, so that neither’s left out');
   // (a to-do with a time is a line of the day at that time, and one that's done is a line like anything else that's over)
@@ -42,10 +43,13 @@ test('what several connections would each say is said once over them, and a row 
   const stuck = 'Isn’t answering. InFlite keeps trying.'; assert.deepEqual(said({ state: 'failing' }, { state: 'failing' }, {}), [undefined, stuck, stuck, 'Read 4 min ago'], 'what’s wrong is always said where it’s wrong');
   assert.deepEqual(said({ state: 'off', gives: 'Your events' }, { state: 'off', gives: 'Your rides' }), [undefined, 'Your events', 'Your rides'], 'what each gives is its own');
 });
+test('Settings says who’s needed only where someone is, and first', () => {
+  const of = (name: string, state: string) => ({ name, state }) as never; assert.equal(g.hurtSaid([of('Oura', 'failing'), of('Google', 'signed-out'), of('Strava', 'on')]), 'Google needs you'); assert.equal(g.hurtSaid([of('Strava', 'on'), of('Oura', 'failing')]), 'Oura isn’t answering'); assert.equal(g.hurtSaid([of('Strava', 'on'), of('Garmin', 'soon'), of('Wahoo', 'off')]), '');
+});
 test('what a rule’s settings mean is said once, and a rule says only what it does differently', () => {
   for (const m of g.MODES) assert.ok(g.modesSaid.some(([name, does]) => name === m.label && does.length > 8), m.label); assert.equal(g.modesSaid.length, g.MODES.length);
   for (const id of ['ride-weather', 'bookings', 'bills']) for (const { value } of g.MODES) assert.equal(g.modeSaid({ id, mode: value } as never), undefined, id);
   for (const id of ['leave', 'birthdays']) assert.equal(new Set(g.MODES.map((m) => g.modeSaid({ id, mode: m.value } as never))).size, 3, id);
 });
 
-test('removing anything says where it is, and for how long', () => { assert.equal(removedSaid('“Milk”'), '“Milk” is removed. It’s in the Bin for 30 days.'); assert.equal(removedSaid('3 things', 3), '3 things are removed. They’re in the Bin for 30 days.'); assert.equal(removedSaid('“House” and 14 things', 15), '“House” and 14 things are removed. They’re in the Bin for 30 days.'); });
+test('removing anything says where it is, and for how long', () => { assert.equal(removedSaid('“Milk”'), '“Milk” is in the Bin for 30 days.'); assert.equal(removedSaid('3 things', 3), '3 things are in the Bin for 30 days.'); assert.equal(removedSaid('“House” and 14 things', 15), '“House” and 14 things are in the Bin for 30 days.'); });

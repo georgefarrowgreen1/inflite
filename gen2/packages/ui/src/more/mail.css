@@ -20,7 +20,7 @@
 .i-mail-end { display: grid; justify-items: end; align-content: space-between; height: 100%; gap: var(--s1); }
 .i-mail-end time { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .i-mail-end > span { display: flex; margin: 0 calc(-1 * var(--s3)) calc(-1 * var(--s2)) 0; }
-@media (hover: hover) and (min-width: 1080px) { .i-li:has(.i-later) .i-mail-end > span { display: none; } }
+@media (hover: hover) and (min-width: 1080px) { .i-li:has(.i-later) .i-mail-end > span { display: none; } .i-li:is(:hover, :focus-within):has(.i-later) .i-mail-end time { visibility: hidden; } }
 
 /* (a row goes sideways over what letting go does. Down the page is the browser's) */
 .i-mail-swipe { position: relative; touch-action: pan-y pinch-zoom; }

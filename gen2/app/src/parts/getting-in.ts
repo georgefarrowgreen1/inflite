@@ -73,6 +73,8 @@ export function mayDo(c: Pick<Connection, 'reads' | 'writes' | 'name' | 'signIn'
   return [c.reads.length ? `${c.signIn === 'key' ? 'Sends' : 'Reads'} ${named(c.reads)}.` : '', c.writes.length ? `Changes ${named(c.writes)} there when you change them here.` : `Never changes anything in ${c.name}.`].filter(Boolean);
 }
 export const connected = (c: Pick<Connection, 'state'>) => c.state !== 'off' && c.state !== 'soon';
+/** What's wrong with one of them, for Settings' own list: one that needs its owner first, and one that's only not answering isn't said to. */
+export const hurtSaid = (all: Pick<Connection, 'state' | 'name'>[]): string => { const by = (s: Connection['state']) => all.find((c) => c.state === s)?.name, out = by('signed-out'), down = by('failing'); return out ? `${out} needs you` : down ? `${down} isn’t answering` : ''; };
 /** Under a connection's name in the list. */
 export function connectionSaid(c: Connection, now: number, zone: string): string {
   switch (c.state) {
@@ -98,7 +100,7 @@ export function returned(q: Record<string, string>, all: Pick<Connection, 'id' |
 /* ---- rules ---- */
 export const MODES: { value: Rule['mode']; label: string }[] = [{ value: 'do', label: 'Do it' }, { value: 'suggest', label: 'Suggest' }, { value: 'quiet', label: 'Quiet' }];
 /** What each means, for every rule at once: said over them, by the name on its button. */
-export const modesSaid: [string, string, 'long'][] = [['Do it', 'It’s done for you, and you’re told, with a way back.', 'long'], ['Suggest', 'You’re asked first.', 'long'], ['Quiet', 'It never happens.', 'long']];
+export const modesSaid: [name: string, does: string][] = [['Do it', 'it’s done for you, and you’re told, with a way back.'], ['Suggest', 'you’re asked first.'], ['Quiet', 'it never happens.']];
 const OWN: Record<string, Partial<Record<Rule['mode'], string>>> = {
   birthdays: { do: 'They’re shown on the day.', suggest: 'They’re shown on the day, and you’re offered a reminder two days before.', quiet: 'They aren’t shown in your day.' },
   leave: { do: 'You’re shown when to leave.', suggest: 'You’re asked before it’s added.', quiet: 'You aren’t told when to leave.' },

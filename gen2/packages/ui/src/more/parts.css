@@ -37,6 +37,13 @@
 .i-checks-is[data-state="done"] { color: var(--good); } .i-checks-is[data-state="now"] { color: var(--ink); } .i-checks-is[data-state="stuck"] { color: var(--bad); }
 .i-checks-end { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: var(--s2); font-size: var(--t1); color: var(--mut); }
 .i-checks-end:not(:has(button, input, a)) { pointer-events: none; }
+/* (where there's little room, where it's from goes under the words and in line with them, so that it's never what breaks them) */
+@media not all and (min-width: 700px) {
+  .i-checks li:not(:has(> .i-checks-end :is(button, input, a))) { flex-wrap: wrap; row-gap: 0; }
+  .i-checks li:not(:has(> .i-checks-end :is(button, input, a))) > * { flex: 1 1 100%; min-width: 0; }
+  .i-checks-end:not(:has(button, input, a)) { margin-block: -8px 11px; }
+  .i-checks ul:has(.i-check) .i-checks-end:not(:has(button, input, a)) { padding-inline-start: calc(24px + var(--s3)); }
+}
 .i-checks > .i-acts { margin-block: var(--s1) var(--s2); }
 .i-checks > .i-acts > .i-btn[data-kind="plain"]:first-child { margin-inline-start: calc(-1 * var(--s2)); }
 @media (forced-colors: active) { .i-checks li[data-on]::before { outline: 2px solid Highlight; } .i-progress progress { appearance: auto; } }

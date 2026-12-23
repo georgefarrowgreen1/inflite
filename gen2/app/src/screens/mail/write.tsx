@@ -8,7 +8,7 @@ import { useLinkSheet } from '../../parts/link-to.tsx';
 import { check, isAddress, once, people, plain, room, untouched, type Draft, type Who, type Wrong } from '../../parts/mail.ts';
 import { attach, binDraft, flush, keepDraft, post, send } from '../../parts/post.ts';
 import { count, sizeName } from '../../parts/words.ts';
-import { BinSheet } from './list.tsx';
+import { DeleteSheet } from './list.tsx';
 import { useOwn } from './shared.tsx';
 
 /** Everyone on this device with an email address, to be picked as they're typed. */
@@ -61,8 +61,8 @@ export function Write({ start, title, inline, onClose, onGone }: { start: Draft;
     {(d.files.length > 0 || going.length > 0) && <Rows>{d.files.map((f) => <Row key={f.id} wrap title={plain(f.name)} detail={sizeName(f.size)} end={<Button label={`Take out ${plain(f.name)}`} onClick={() => { set({ files: now.current.files.filter((x) => x.id !== f.id) }); setWrong((w) => ({ ...w, files: undefined })); }}>Take out</Button>} />)}
       {going.map((g) => <Row key={g.key} wrap title={plain(g.name)} detail={g.error ?? <Progress label={g.done >= 1 ? 'Nearly there' : `${Math.round(g.done * 100)}% of ${sizeName(g.file.size)}`} value={g.done} />} end={<>{g.error && <Button onClick={() => { const again = { ...g, error: undefined, done: 0, stop: new AbortController() }; setGoing((x) => x.map((y) => y.key === g.key ? again : y)); put(again); }}>Try again</Button>}<Button label={`Stop adding ${plain(g.name)}`} onClick={() => { g.stop.abort(); setGoing((x) => x.filter((y) => y.key !== g.key)); }}>{g.error ? 'Leave out' : 'Stop'}</Button></>} />)}</Rows>}
     {wrong.files ? <Banner tone="bad">{wrong.files}</Banner> : total > 0 && <Text size={2} tone="mut">{`${count(d.files.length + going.length, 'file')}, ${sizeName(total)} of 18 MB`}</Text>}
-    <WriteFoot note={note && going.length ? note : !online.value ? 'You’re offline. Send it now and it’ll go when you’re back.' : kept || undefined}><Button kind="go" onClick={() => { void go(); }} disabled={busy}>{busy ? 'Sending' : 'Send'}</Button><FileButton multiple disabled={!online.value} onPick={files}>Add files</FileButton><Button kind="plain" glyph="bin" onClick={bin}>Bin</Button></WriteFoot>
-    {binning && <BinSheet n={1} onClose={() => setBinning(false)} onBin={() => { setBinning(false); over.current = true; for (const g of going) g.stop.abort(); void binDraft(d.id); onClose(); }} />}{links.sheet}</Stack></DropArea>;
+    <WriteFoot note={note && going.length ? note : !online.value ? 'You’re offline. Send it now and it’ll go when you’re back.' : kept || undefined}><Button kind="go" onClick={() => { void go(); }} disabled={busy}>{busy ? 'Sending' : 'Send'}</Button><FileButton multiple disabled={!online.value} onPick={files}>Add files</FileButton><Button kind="plain" glyph="bin" onClick={bin}>Delete</Button></WriteFoot>
+    {binning && <DeleteSheet n={1} onClose={() => setBinning(false)} onDelete={() => { setBinning(false); over.current = true; for (const g of going) g.stop.abort(); void binDraft(d.id); onClose(); }} />}{links.sheet}</Stack></DropArea>;
   return inline ? <Stack gap={3}><Text size={4} strong as="h3">{title}</Text>{body}</Stack> : <Detail title={title}>{body}</Detail>;
 }
 const asParagraphs = (text: string) => text.split('\n').map((l) => `<p>${l.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!) || '<br>'}</p>`).join('');
