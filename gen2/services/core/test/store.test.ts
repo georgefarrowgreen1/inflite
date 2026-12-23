@@ -101,6 +101,12 @@ test('a shared space: who can see, who can edit, and how a change reads to every
   const b = await core.ok(maya, 'items.change', { params: { id: item.id }, body: { version: 1, title: 'Supper' } }), told = (await core.ok(tom, 'journal.list')).entries[0]!; assert.deepEqual([told.by, told.who, told.say, told.undo], ['member', 'Maya', 'Renamed “Dinner” to “Supper”', 'cannot']);
   assert.equal(await code(core.ok(tom, 'journal.undo', { params: { id: b.journal } })), 'cannot'); assert.equal((await core.ok(ada, 'journal.undo', { params: { id: b.journal } })).item!.title, 'Dinner');
 });
+test('what somebody shares of their own can’t be put back by anyone else, and its own page offers that no more than Changes does', async () => {
+  const { env, core } = stage(); await shared(env, 'spc_home', 'Household', [[ada, 'owner'], [maya, 'edit']]); await shared(env, 'spc_club', 'Club', [[ada, 'owner'], [maya, 'edit']]); const { item } = await made(core, ada, dinner), says = async (a: Actor) => { const { because } = (await core.ok(a, 'items.get', { params: { id: item.id } })).item; return [because?.title, because?.undo, (await core.ok(a, 'journal.list')).entries.find((e) => e.id === because?.journal)?.undo]; };
+  await core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: 1, space: 'spc_home' } }); assert.deepEqual(await says(maya), ['Ada changed this', false, 'cannot']);
+  // (a change to it where it is, or from one space of theirs to another, is anyone’s to put back)
+  await core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: 2, title: 'Supper' } }); assert.deepEqual(await says(maya), ['Ada changed this', true, 'can']); await core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: 3, space: 'spc_club' } }); assert.deepEqual(await says(maya), ['Ada changed this', true, 'can']);
+});
 test('taking something out of a shared space tells the others it’s gone, and only its owner can bring it back', async () => {
   const { env, core } = stage(); await shared(env, 'spc_home', 'Household', [[ada, 'owner'], [maya, 'edit']]);
   const { item } = await made(core, ada, { ...dinner, space: 'spc_home' }), before = reach(await pull(core, maya)), hers = reach(await pull(core, ada));

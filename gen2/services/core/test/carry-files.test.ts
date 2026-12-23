@@ -125,6 +125,10 @@ test('what they moved is theirs, and what comes by itself afterwards is the olde
   // (gone back and moved again, by them)
   t.pass(MIN); await t.go('back'); t.pass(MIN); await t.all(); assert.deepEqual((await log()).slice(0, 2).map((x) => x.slice(1)), [['you', 'Maya'], ['you', 'Maya']]);
 });
+test('moved again by them, what’s newer there of a file they’d put back is theirs too, as it only came for being asked', async () => {
+  const t = await settled(); await t.go('back'); await t.core.ok(t.bare, 'bin.restore', { params: { id: t.item('sizes') } }); t.pass(MIN); t.hands.replace(t.id('sizes'), 'North wall 3.45 m\n'); await t.all();
+  const { entries } = await t.core.ok(t.me, 'journal.list'), e = entries.find((x) => x.say.startsWith('Brought a newer'))!; assert.deepEqual([e.by, e.who, e.undo], ['you', 'Maya', 'can']); await t.same(); await t.tidied();
+});
 test('replaced there, and untouched here: replaced here, with the old one under Earlier versions', async () => {
   const t = await settled(), was = (await t.row('sizes'))!; t.hands.replace(t.id('sizes'), 'North wall 3.45 m\n'); await t.all(); await t.same(); await t.tidied(); assert.equal((await t.row('sizes'))!.version, was.version + 1); assert.equal((await t.told()).at(-1), 'Brought a newer “Measurements.txt” from the older InFlite'); assert.deepEqual(await t.found(t.bare, '3.45'), ['Measurements.txt']);
   // (twice between two looks: the one in the middle is an earlier version too)

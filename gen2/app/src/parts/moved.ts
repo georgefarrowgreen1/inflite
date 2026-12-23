@@ -72,7 +72,8 @@ export const firstOf = (m: Move) => m.state !== 'offered' ? [] : m.parts.flatMap
 export function stepsOf(m: Move): Step[] {
   const over = overOf(m), back = m.state === 'returning', going = m.parts.find((p) => !p.note && p.state === (back ? 'returning' : 'moving'));
   return m.parts.map((p): Step => {
-    const it = { id: p.id, title: p.name }, note = p.note && p.note !== over && p.needs !== 'answer' && p.needs !== 'notify' ? p.note : undefined, counted = p.there !== undefined && p.here !== undefined ? p.there || p.here ? `${n(p.here)} of ${n(p.there)}` : 'None there' : undefined;
+    // (more here than there: what has gone from there was kept)
+    const it = { id: p.id, title: p.name }, note = p.note && p.note !== over && p.needs !== 'answer' && p.needs !== 'notify' ? p.note : undefined, counted = p.there !== undefined && p.here !== undefined ? p.here > p.there ? `${n(p.here)} here` : p.there ? `${n(p.here)} of ${n(p.there)}` : 'None there' : undefined;
     if (p.state === 'moved') return { ...it, state: 'done', detail: counted ?? note }; if (back && p.state === 'offered') return { ...it, state: 'done', detail: 'Kept in the older InFlite' };
     // (an area that's copied is stuck all at once, and says why on one of them: that's the one that needs them)
     if (p.state === 'stuck' && !p.needs && !note && m.parts.some((q) => q.state === 'stuck' && q.note)) return { ...it, state: 'waiting', detail: counted };

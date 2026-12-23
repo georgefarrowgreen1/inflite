@@ -114,7 +114,7 @@ async function read(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise<Wen
   // (a calendar's read is never "everything": what its feeds hold slides into the past, and stays. So what has gone is asked of the place the ordinary read had got to)
   if (cal && !p.had) {
     const con = await rowOf(h.env, h.account, part), from = p.at ?? con?.cursor ?? null; if (from !== null && (await page(h, actor, part, w, p, from, false)).more) return { again: 0 };
-    if (p.held && !w.keep) return stopped(h, part, p); p.had = true; p.at = null; kept(h, refsKey(part), null); kept(h, readKey(part), p); return { again: 0 };
+    if (p.held && !w.keep) return stopped(h, part, p, undefined, (await h.d.older!.there((await h.open(part, actor)).api, part)).count); p.had = true; p.at = null; kept(h, refsKey(part), null); kept(h, readKey(part), p); return { again: 0 };
   }
   // (nor is it once they've said to keep what it hasn't got: everything it doesn't mention stays, few or many)
   const { more } = await page(h, actor, part, w, p, p.at, !cal && !w.keep), here = Object.keys(refsOf(h, part)).length; if (more) return { here: upTo(r, here), again: 0 };
@@ -129,7 +129,8 @@ async function read(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise<Wen
   }
   p.done = true; kept(h, readKey(part), p); return { step: 'again', here: upTo(r, here), was: { brake: null }, again: 0 };
 }
-const stopped = (h: Hands, part: Part, p: Read, here?: number): Went => { p.done = true; kept(h, readKey(part), p); return { state: 'stuck', held: p.held, needs: 'answer', note: isHere(p.held, part, here), ...here === undefined ? {} : { here }, again: null }; };
+/** `left`: how many are still there, when that's known before they've been read. */
+const stopped = (h: Hands, part: Part, p: Read, here?: number, left = here): Went => { p.done = true; kept(h, readKey(part), p); return { state: 'stuck', held: p.held, needs: 'answer', note: isHere(p.held, part, left), ...here === undefined ? {} : { here }, again: null }; };
 const said = (day: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(`${day}T12:00:00Z`));
 
 const CHANGING: Went = { state: 'waiting', step: 'send', note: 'Something keeps changing in the older InFlite. This tries again in an hour.', again: HOUR };
@@ -170,7 +171,7 @@ async function switched(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise
   if (p.differed) { forget(h, part); return { state: 'stuck', note: `${some(Math.max(1, body.differ.length), part)} didn’t match on both sides, ${stay(part)}.`, again: null }; }
   // (one that's here and not there went without a word: it's said to have gone, as carefully as any other. Then all of it is read once more)
   p.differed = true; const gone = body.differ.filter((x) => !(x in refs)); p.gone = [...new Set([...p.gone, ...gone])];
-  if (gone.length) { const a = await apply(h.env, { connector: part, actor, items: [], gone, careful: w.brake !== false }); await h.spread(a.touched); p.held = a.held ?? 0; if (p.held && !w.keep) return stopped(h, part, p); }
+  if (gone.length) { const a = await apply(h.env, { connector: part, actor, items: [], gone, careful: w.brake !== false }); await h.spread(a.touched); p.held = a.held ?? 0; if (p.held && !w.keep) return stopped(h, part, p, undefined, Object.keys(refs).length); }
   p.done = true; kept(h, readKey(part), p); return { step: 'read', again: 0 };
 }
 

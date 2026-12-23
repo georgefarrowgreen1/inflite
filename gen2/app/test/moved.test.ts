@@ -40,6 +40,8 @@ test('while it moves: how far each part has got, and only what’s being read is
   assert.deepEqual(steps(m), [['People', '13 of 13', 'done'], ['Calendar', 'Reading', 'now'], ['Notes', '', 'waiting'], ['Reminders', '', 'waiting']]);
   assert.deepEqual(steps(diary('moving', done(13), { here: 1200 }, { there: 214, here: 41 })), [['People', '13 of 13', 'done'], ['Calendar', '1,200 so far', 'now'], ['Notes', '41 of 214', 'now'], ['Reminders', '', 'waiting']]);
   assert.deepEqual(steps(files('moving', { there: 3, here: 2 }, done(1))), [['Files', '2 of 3', 'now'], ['Folders', '1 of 1', 'done'], ['Earlier versions', '', 'waiting']]);
+  // (they kept what had gone there: there’s more of it here than there, and that’s not so many “of” none)
+  assert.deepEqual(steps(diary('moving', done(2, { there: 0 }), done(5, { there: 3 }), done(0), { here: 1 })), [['People', '2 here', 'done'], ['Calendar', '5 here', 'done'], ['Notes', 'None there', 'done'], ['Reminders', '1 so far', 'now']]);
   assert.deepEqual(steps(diary('moving', { state: 'moved', note: 'You disconnected this, so nothing was brought.' })).at(0), ['People', 'You disconnected this, so nothing was brought.', 'done']);
 });
 test('while it waits: why, said once however many wait for it, and what’s theirs to do opens where it’s done', () => {
