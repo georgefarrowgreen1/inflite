@@ -96,5 +96,7 @@ test('the older InFlite’s sheet is shown over any page, and stays while that p
 });
 test('a file’s bytes come as the file that was put there, and one kept elsewhere says so', { timeout: 30_000 }, async () => {
   const p = await at('/settings'); assert.equal(await p.evaluate(() => ground.bytes('fil_1')), '/v2/files/itm_1 | Ferry.txt | text/plain | Quay 4'); 
-  await p.evaluate(() => { const real = Response.prototype.blob; Response.prototype.blob = function () { Response.prototype.blob = real; return Promise.reject(new TypeError('Failed to fetch')); }; }); assert.match(await p.evaluate(() => ground.bytes('fil_1')), /connection/i, 'lost on the way, it’s said as any other lost connection is'); assert.match(await p.evaluate(() => ground.bytes(null)), /^This one is kept somewhere else/); assert.deepEqual(p.errors, []);
+  await p.evaluate(() => { const real = Response.prototype.blob; Response.prototype.blob = function () { Response.prototype.blob = real; return Promise.reject(new TypeError('Failed to fetch')); }; }); assert.match(await p.evaluate(() => ground.bytes('fil_2')), /connection/i, 'lost on the way, it’s said as any other lost connection is');
+  // (once it's been opened it's kept here, and nothing has to arrive)
+  await p.evaluate(() => { Response.prototype.blob = () => Promise.reject(new TypeError('Failed to fetch')); }); let again = ''; for (let i = 0; i < 50 && !again.endsWith('Quay 4'); i++) { again = await p.evaluate(() => ground.bytes('fil_1')); await p.waitForTimeout(50); } assert.match(again, /\| Ferry\.txt \| text\/plain \| Quay 4$/); assert.match(await p.evaluate(() => ground.bytes(null)), /^This one is kept somewhere else/); assert.deepEqual(p.errors, []);
 });

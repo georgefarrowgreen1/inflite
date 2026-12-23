@@ -111,7 +111,7 @@ export const modeSaid = (r: Pick<Rule, 'id' | 'mode'>): string | undefined => OW
 export const twinSaid = (r: Pick<Rule, 'id' | 'mode'>, gen1: boolean) => !gen1 || r.id !== 'ride-weather' ? null : r.mode === 'quiet' ? 'The InFlite you had before has a rule for this too. If you turn this one on, that one’s turned off, so that a ride’s only moved once.' : 'The same rule in the InFlite you had before has been turned off, so that a ride’s only moved once.';
 
 /** What signing out here would lose, when there's something. */
-export const lostBy = (n: number) => `${count(n, 'change')} made on this device ${n === 1 ? 'is' : 'are'} still waiting to be sent. If you sign out now, ${n === 1 ? 'it’s' : 'they’re'} lost.`;
+export const lostBy = (n: number) => `${count(n, 'thing')} from this device ${n === 1 ? 'is' : 'are'} still waiting to be sent. If you sign out now, ${n === 1 ? 'it’s' : 'they’re'} lost.`;
 
 /* ---- how long something lasts ---- */
 /** "Until tomorrow", "Until 3 December" */

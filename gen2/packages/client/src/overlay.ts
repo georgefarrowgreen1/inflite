@@ -1,9 +1,10 @@
 // Lays what's changed here over what core last answered, so that a change shows at once on every screen, connection or
 // not. An answer is only ever made less out of date: anything this can't work out waits for core's own answer.
-import type { Brief, Item, RouteName } from '@inflite/contract';
+import type { AnswerOf, Brief, Item, RouteName } from '@inflite/contract';
 import { factOf } from './call.ts';
 /** What an item is now, for this device; null once it's removed. `made` when core hasn't got it yet, `was` as core last had it. */
-export interface Now { item: Item | null; made: boolean; was?: Item }
+export interface Now { item: Item | null; made: boolean; was?: Item;
+  /** removed here: when, how many things went with it, and whether it's theirs to remove for good */ at?: number; inside?: number; mine?: boolean; /** removed only because its folder was */ along?: boolean }
 export type Changes = ReadonlyMap<string, Now>;
 type Any = Record<string, unknown>;
 interface MomentLike { id: string; item?: string; type: string; slot: 'timed' | 'all-day' | 'to-do'; at?: string; until?: string; title: string; space: string }
@@ -72,6 +73,20 @@ export function speaks(v: unknown, of: ReadonlySet<string>, sealed: ReadonlySet<
   if (isItem(o) || isBrief(o)) return of.has(o.space as string) || (of.has(o.id as string) && !(sealed.has(o.id as string) && o.sealed));
   return Object.entries(o).some(([k, x]) => of.has(k) || speaks(x, of, sealed));
 }
+/** The Bin, with what's been removed here, and without what's been put back. (Which folder a thing was in, and who else has put things there, is core's to say) */
+type Bin = AnswerOf<'bin.list'>; type InBin = Bin['items'][number];
+const KEPT = 30 * 864e5, sortOf = (x: { type: string; kind?: string }) => (x.type !== 'document' ? x.type : x.kind === 'folder' ? 'file' : x.kind) as Bin['kinds'][number]['kind'], bare = (s: string) => s.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
+function binned(a: Bin, q: { kind?: string; q?: string; cursor?: string }, changes: Changes): Bin {
+  const ids = new Set(a.items.map((r) => r.id)), items = a.items.filter((r) => !changes.get(r.id)?.item), kinds = new Map((a.kinds ?? []).map((k) => [k.kind, { ...k }]));
+  const tell = (r: InBin, n: number) => { const kind = sortOf(r), k = kinds.get(kind) ?? { kind, count: 0, mine: 0 }; k.count += n; if (r.mine) k.mine += n; if (k.count > 0) kinds.set(kind, k); else kinds.delete(kind); };
+  for (const r of a.items) if (changes.get(r.id)?.item) tell(r, -1); if (q.cursor) return items.length === a.items.length ? a : { ...a, items };
+  const words = bare(q.q ?? '').match(/[\p{L}\p{N}]+/gu) ?? [], add = [...changes.values()].flatMap(({ item, was, made, along, at, inside = 0, mine = false }): InBin[] => {
+    if (item || !was || made || along || at === undefined || was.type === 'message' || ids.has(was.id)) return [];
+    const kind = was.type === 'document' ? was.data.kind : undefined, r = { ...briefOf(was), title: was.title || 'Untitled', ...(kind ? { kind } : {}), removed: new Date(at).toISOString(), goes: new Date(at + KEPT).toISOString(), inside, mine }; tell(r, 1);
+    return (q.kind && q.kind !== sortOf(r)) || (q.q?.trim() && !(words.length && words.every((w) => bare(r.title).split(/[^\p{L}\p{N}]+/u).some((x) => x.startsWith(w))))) ? [] : [r];
+  });
+  return !add.length && items.length === a.items.length && [...kinds.values()].every((k) => a.kinds.some((x) => x.kind === k.kind && x.count === k.count)) ? a : { ...a, items: [...add.sort((x, y) => y.removed.localeCompare(x.removed)), ...items], kinds: [...kinds.values()] };
+}
 const kindOf = (i: Item) => i.type === 'trip' ? 'trip' : i.type === 'document' ? i.data.kind : null;
 
 /** `answer`, as it would be if core had heard about `changes`. */
@@ -81,12 +96,13 @@ export function overlay<T>(name: RouteName, asked: { query?: Any; params?: Any }
   if (name === 'day.get') { const a = answer as unknown as { days: DayLike[] }, view = q.space ? new Map([...changes].map(([id, c]) => [id, c.item && !inSpace(c.item) ? { ...c, item: null } : c])) : changes; return { ...answer, days: days(a.days, view) }; }
   // (an item that was removed is still what its own screen is about: it says so there)
   if (name === 'items.get') { const c = changes.get(asked.params?.id as string), a = answer as unknown as { item: Item; linked: unknown }; return { ...answer, linked: walk(a.linked, changes), item: c?.item ?? a.item }; }
+  if (name === 'bin.list') return binned(answer as unknown as Bin, q, changes) as T;
   const a = walk(answer, changes) as T & Any;
   // (the first page of a list: something made here goes at the top until core says where it belongs)
   const still = (x: { id: string }) => { const c = changes.get(x.id); return !c?.item || inSpace(c.item); };
   if (q.cursor) return a;
   if (name === 'items.list') { const had = (a.items as Item[]).filter(still), add = madeHere(changes, had, (i) => inSpace(i) && (!q.type || i.type === q.type) && (!q.link || i.links.includes(q.link as string)) && !q.from && !q.to); return { ...a, items: [...add, ...had] }; }
-  if (name === 'library.get') { const had = (a.items as Brief[]).filter(still), add = madeHere(changes, had, (i) => inSpace(i) && !!kindOf(i) && (!q.kind || q.kind === 'all' || q.kind === kindOf(i)) && (!q.folder || (i.type === 'document' && i.data.folder === q.folder))); return { ...a, items: [...add.map(briefOf), ...had] }; }
+  if (name === 'library.get') { const had = (a.items as Brief[]).filter(still), add = madeHere(changes, had, (i) => inSpace(i) && !!kindOf(i) && (!q.kind || q.kind === 'all' || q.kind === kindOf(i)) && (!q.folder || (i.type === 'document' && i.data.folder === q.folder))); return { ...a, items: [...add.map(briefOf), ...had], ...(a.pinned ? { pinned: (a.pinned as Brief[]).filter(still) } : {}) }; }
   if (name === 'money.get') { const more = (k: string, kinds: string[]) => { const had = (a[k] ?? []) as Item[], add = madeHere(changes, had, (i) => i.type === 'money' && kinds.includes(i.data.kind) && !i.data.paid); return add.length ? { [k]: [...had, ...add] } : {}; }; return { ...a, ...more('due', ['bill']), ...more('subscriptions', ['subscription']), ...more('kept', ['holding', 'account']) }; }
   if (name === 'people.list') {
     type P = { id: string; name: string; kind: string }; let people = a.people as P[];

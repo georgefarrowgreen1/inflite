@@ -1,33 +1,74 @@
 // Files on their way to the Library. There's one list of them for the whole app, so leaving a screen neither stops them nor
 // hides how they're getting on. Two go at a time; each waits out a lost connection and carries on from the part it was at.
-import { effect, signal } from '@preact/signals';
+// Nearly all are written down first (files-going.ts), so closing InFlite doesn't stop them either. One too big for that, or in a
+// browser that keeps nothing, is only in this page's memory: then closing the page would stop it, and the browser asks first.
+import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
 import { say } from '@inflite/ui';
 import type { Item } from '@inflite/contract';
-import { failed, me, upload } from '../data.ts';
+import { countUploads, failed, filed, lasting, lock, me, online, same, upload, writing } from '../data.ts';
+import { cameIn, files as disk } from './files-db.ts';
+import { filesGoing, type GoNote, type To } from './files-going.ts';
 import type { Putting } from './pick.tsx';
 import { count } from './words.ts';
 
-export const uploads = signal<Putting[]>([]);
-const queue: (() => Promise<void>)[] = []; let n = 0, going = 0, landed: { all: number; last: string } = { all: 0, last: '' };
-const patch = (id: number, p: Partial<Putting>) => { uploads.value = uploads.peek().map((u) => u.id === id ? { ...u, ...p } : u); }, drop = (id: number) => { uploads.value = uploads.peek().filter((u) => u.id !== id); };
-function next() {
-  while (going < 2 && queue.length) { going++; void queue.shift()!().finally(() => { going--; next(); }); }
-  if (!going && !queue.length && landed.all) { const { all, last } = landed; landed = { all: 0, last: '' }; say(all === 1 ? `“${last}” is in your Library` : `${count(all, 'file')} are in your Library`); }
+/** The biggest that's written down. */
+const MOST = 200 * 1024 ** 2;
+const channel = 'BroadcastChannel' in globalThis ? new BroadcastChannel('inflite2-going') : null;
+/** `replaces`: the file it takes the place of. */
+export type Up = Putting & { replaces?: string };
+const held = signal<Up[]>([]), queue: (() => Promise<void>)[] = [], hush = new Set<string>(), ids = new Map<string, number>(); let n = 0, sending = 0, landed: { all: number; last: string } = { all: 0, last: '' };
+const going = filesGoing({
+  db: disk, account: () => me.peek()?.account ?? '', same, now: Date.now, lock, upload, say, marked: () => filed.set('going', true),
+  tabs: { post: (m: GoNote) => channel?.postMessage(m), hear: (f) => channel?.addEventListener('message', (e: MessageEvent<GoNote>) => f(e.data)) },
+  landed: (id, name) => { if (hush.delete(id)) return; landed = { all: landed.all + 1, last: name }; setTimeout(told, 0); },
+});
+const numberOf = (id: string) => { let x = ids.get(id); if (!x) ids.set(id, x = ++n); return x; };
+/** Everything on its way up, whichever tab it was added in, and before InFlite was last closed too. */
+export const uploads: ReadonlySignal<Up[]> = computed(() => [...going.list.value.map((s): Up => ({ id: numberOf(s.id), name: s.name, replaces: s.replaces, done: s.done, paused: s.paused, error: s.error && failed(s.error), again: s.error && (() => going.again(s.id)), stop: () => { void going.stop(s.id); } })), ...held.value]);
+const busy = () => uploads.peek().some((u) => !u.error);
+/** Once the last of them is in, they're said together. */
+function told() { if (!landed.all || busy()) return; const { all, last } = landed; landed = { all: 0, last: '' }; say(all === 1 ? `“${last}” is in your Library` : `${count(all, 'file')} are in your Library`); }
+
+/* ---- in this page's memory ---- */
+const patch = (id: number, p: Partial<Up>) => { held.value = held.peek().map((u) => u.id === id ? { ...u, ...p } : u); }, drop = (id: number) => { held.value = held.peek().filter((u) => u.id !== id); };
+function next() { while (sending < 2 && queue.length) { sending++; void queue.shift()!().finally(() => { sending--; next(); }); } told(); }
+const hold = (f: File, to: To, quiet: boolean) => new Promise<Item | null>((done) => {
+  const id = ++n; let stop = new AbortController(); const stopped = () => { stop.abort(); drop(id); done(null); };
+  const go = async () => {
+    if (stop.signal.aborted) return; try { const item = await upload(f, to, (d, paused) => patch(id, { done: d, paused }), stop.signal); drop(id); if (!quiet) landed = { all: landed.all + 1, last: f.name }; done(item); }
+    catch (e) { if (!stop.signal.aborted) patch(id, { error: failed(e), paused: false, again: () => { stop = new AbortController(); patch(id, { error: undefined, done: 0 }); queue.push(go); next(); } }); }
+  };
+  held.value = [...held.peek(), { id, name: f.name || 'File', replaces: to.replaces, done: 0, stop: stopped }]; queue.push(go); next();
+});
+
+/** Which of these can be written down: not a huge one, and never more than half of the room this device has left. */
+async function fitting(files: File[]): Promise<Set<File>> {
+  if (!lasting) return new Set(); const e = await navigator.storage?.estimate?.().catch(() => undefined); let left = e?.quota ? (e.quota - (e.usage ?? 0)) / 2 : MOST;
+  return new Set(files.filter((f) => f.size <= MOST && f.size <= left && (left -= f.size) >= 0));
+}
+/** What to say as these are put up: whether there's a connection, and whether InFlite can be closed meanwhile. */
+export async function waitSaid(files: File[]): Promise<string> {
+  const one = files.length === 1, all = (await fitting(files)).size === files.length;
+  return online.peek() ? `${one ? `“${files[0]!.name}” is on its` : `${count(files.length, 'file')} are on their`} way up${all ? '' : `. Keep InFlite open until ${one ? 'it’s' : 'they’re'} up.`}` : `${one ? 'It goes' : 'They go'} up once you’re connected${all ? `, even if you close InFlite and open it again.` : `. Keep InFlite open until ${one ? 'it’s' : 'they’re'} up.`}`;
 }
 /** Puts files up. `quiet` says nothing when they land: whoever asked will show them. Settles for each once it's in, or null when it was stopped. */
-export function putUp(files: File[], to: { space?: string; folder?: string } = {}, quiet = false): Promise<(Item | null)[]> {
-  const all = files.map((f) => new Promise<Item | null>((done) => {
-    const id = ++n; let stop = new AbortController(); const stopped = () => { stop.abort(); drop(id); done(null); };
-    const go = async () => {
-      if (stop.signal.aborted) return; try { const item = await upload(f, to, (d, paused) => patch(id, { done: d, paused }), stop.signal); drop(id); if (!quiet) landed = { all: landed.all + 1, last: f.name }; done(item); }
-      catch (e) { if (!stop.signal.aborted) patch(id, { error: failed(e), paused: false, again: () => { stop = new AbortController(); patch(id, { error: undefined, done: 0 }); queue.push(go); next(); } }); }
-    };
-    uploads.value = [...uploads.peek(), { id, name: f.name || 'File', done: 0, stop: stopped }]; queue.push(go);
-  }));
-  next(); return Promise.all(all);
+export async function putUp(files: File[], to: To = {}, quiet = false): Promise<(Item | null)[]> {
+  // (until each is written, the browser asks before the page goes)
+  const begun = await writing((async () => {
+    const small = await fitting(files), all: { item: Promise<Item | null> }[] = [];
+    for (const f of files) all.push(small.has(f) ? await going.add(f, to).then((g) => { if (quiet) hush.add(g.id); return g; }, () => ({ item: hold(f, to, quiet) })) : { item: hold(f, to, quiet) }); return all;
+  })());
+  return Promise.all(begun.map((g) => g.item));
 }
-// (signed out: they were someone else's)
-effect(() => { if (!me.value) { queue.length = 0; for (const u of uploads.peek()) u.stop(); } });
-// (closing the page is the one thing that does stop them)
+/** How many InFlite hasn't got yet, which signing out would lose. */
+export const left = async (): Promise<number> => held.peek().length + (filed.has('going') ? await going.left() : 0);
+countUploads(left);
+
+let who = '';
+effect(() => {
+  const now = me.value?.account ?? ''; if (now === who) return; who = now; queue.length = 0; for (const u of held.peek()) u.stop(); going.forget(); hush.clear(); landed = { all: 0, last: '' };
+  if (now) { disk.open(); if (filed.has('going')) void cameIn(disk, now, Date.now()).catch(() => {}).then(() => { if (who === now) void going.begin(); }); }
+});
+// (closing the page is the one thing that does stop those that aren't written down)
 const warn = (e: BeforeUnloadEvent) => e.preventDefault(); let warns = false;
-effect(() => { const busy = uploads.value.some((u) => !u.error); if (busy === warns || !globalThis.addEventListener) return; warns = busy; if (busy) addEventListener('beforeunload', warn); else removeEventListener('beforeunload', warn); });
+effect(() => { const some = held.value.some((u) => !u.error); if (some === warns || !globalThis.addEventListener) return; warns = some; if (some) addEventListener('beforeunload', warn); else removeEventListener('beforeunload', warn); });
