@@ -41,7 +41,7 @@ export interface Hands {
   /** stops what a connection is doing */ halt(id: string): Promise<void>;
   /** a connection's way out, as a sync has it */ open(id: string, actor: Actor): Promise<{ c: Connector; row: Row | null; api: Api }>;
   /** takes changes made here to their source, all that will go. How many it asked to have again later */ push(c: Connector, actor: Actor, api: Api): Promise<number>;
-  /** finishes a connection that's ending; or ends one, keeping what it gave */ finish(id: string): Promise<void>; leave(id: string): Promise<void>;
+  /** finishes a connection that's ending; or ends one, and what it gave stays or goes */ finish(id: string): Promise<void>; leave(id: string, keep: boolean): Promise<void>;
   /** connects a calendar by its address, and says which connection it is */ follow(actor: Actor, url: string, name: string): Promise<string>;
   spread(touched: Touched[]): Promise<void>; /** tells their screens to look again */ news(): void;
 }
