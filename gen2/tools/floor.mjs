@@ -12,6 +12,8 @@ export const FLOORS = [
   { version: '2.1.1', why: 'Someone follows a calendar by its link in a way an older version can’t read, show or disconnect.', when: { db: 'live', sql: "SELECT count(*) AS n FROM connections WHERE id LIKE '%~%' AND state <> 'off'" } },
   { version: '2.1.1', why: 'Files can share what’s stored now, and an older version would delete some that are still wanted.', once: '2.1.2' },
   { version: '2.2.1', why: 'Chats live here, and an older version would send people to the old Chat. Go back to it first, in Settings.', when: { db: 'chat', sql: "SELECT count(*) AS n FROM facts WHERE k = 'home' AND v = 'here'" } },
+  // (an older one keeps only the parts of a thing it knows, so whatever it next changed would lose the rest)
+  { version: '2.3.1', why: 'Buys, sales, interest, price alerts or uneven shares are written down in Money, and an older version would lose them the next time anything about them was changed.', when: { db: 'core', sql: "SELECT count(*) AS n FROM items WHERE type = 'money' AND (json_extract(data, '$.kind') IN ('watch', 'isa') OR EXISTS (SELECT 1 FROM json_each(items.data) WHERE key IN ('shares', 'pays', 'trades', 'quoted', 'each', 'since', 'held', 'order', 'alerts', 'interest')))" } },
 ];
 
 /** What a release that doesn't say its number counts as: none did before 2.1. */
