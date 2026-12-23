@@ -74,7 +74,7 @@ export function addressOf(r: Request): string {
 
 /* ---- sizes ---- */
 const MB = 1 << 20;
-const big: Partial<Record<RouteName, number>> = { 'items.make': 3 * MB, 'items.change': 3 * MB, 'plans.make': 4 * MB, 'mail.send': 5 * MB, 'mail.draft': 5 * MB, 'mail.attach': 18 * MB, 'money.import': 10 * MB, 'file.part': 100 * MB, 'connections.send': 10 * MB, 'import.file': 5 * MB, 'photo.put': MB / 2 };
+const big: Partial<Record<RouteName, number>> = { 'items.make': 3 * MB, 'items.change': 3 * MB, 'plans.make': 4 * MB, 'mail.send': 5 * MB, 'mail.draft': 5 * MB, 'mail.attach': 18 * MB, 'money.import': 10 * MB, 'file.part': 100 * MB, 'connections.send': 10 * MB, 'import.file': 5 * MB, 'photo.put': MB / 2, 'chat.file.put': 26 * MB, 'chat.picture': MB / 2 };
 export const mostOf = (n: RouteName) => big[n] ?? MB;
 /** The whole body, or a refusal once it's past the most allowed, whatever its length was said to be. */
 export async function readUpTo(r: Request, most: number): Promise<Uint8Array<ArrayBuffer>> {

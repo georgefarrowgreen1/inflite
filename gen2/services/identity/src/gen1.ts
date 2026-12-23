@@ -30,14 +30,14 @@ export async function adoptable(env: Env, by: { cookie: string } | { passkey: st
   const r = 'cookie' in by ? await ask<Adopted | { signedIn: false }>(env, 'adopt', { vaults }, by.cookie) : await ask<Adopted | { signedIn: false }>(env, 'adopt', { passkey: by.passkey });
   return r.signedIn ? r : null;
 }
-/** The account here for one there: made the first time, and its passkeys brought up to date every time. OWNER_GEN1 put right
+/** The account here for one there: made the first time, and its passkeys brought up to date every time, and its address too, unless they've proved one here. OWNER_GEN1 put right
  *  later still makes its account the owner's. */
 export async function carry(env: Env, from: Adopted, zone: string, place: string | null): Promise<{ id: string; first: boolean }> {
   if (from.made) throw new Refused('cannot', 'Sign in with your passkey instead.');
   const db = env.DB, now = Date.now(), name = plain(from.name.replaceAll('@', ' ')) || 'You', id = newId('acc');
   if (await db.prepare('SELECT 1 FROM accounts WHERE gen1 = ? AND gen1_shut = 1').bind(from.id).first()) throw new Refused('cannot', 'The way in from the older InFlite is shut for this account. Sign in with your passkey, or get back in with your recovery key.', { field: 'passkey' });
   const [made] = await db.batch([
-    db.prepare(`INSERT INTO accounts (id, name, known, role, email, zone, password, gen1, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT (gen1) DO UPDATE SET email = excluded.email, password = excluded.password, role = CASE excluded.role WHEN 'owner' THEN 'owner' ELSE role END RETURNING id, gone`)
+    db.prepare(`INSERT INTO accounts (id, name, known, role, email, zone, password, gen1, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9) ON CONFLICT (gen1) DO UPDATE SET email = CASE WHEN email_own = 1 THEN email ELSE excluded.email END, password = excluded.password, role = CASE excluded.role WHEN 'owner' THEN 'owner' ELSE role END RETURNING id, gone`)
       .bind(id, name, knownAs(name), from.id === env.OWNER_GEN1 ? 'owner' : 'member', from.email, zone, Number(from.password), from.id, now),
     db.prepare(`INSERT INTO passkeys (id, account, key, alg, count, rp, label, carried, created) SELECT p.value ->> 'id', a.id, p.value ->> 'publicKey', p.value ->> 'alg', p.value ->> 'count', p.value ->> 'rp', p.value ->> 'label', 1, p.value ->> 'createdAt'
       FROM json_each(?1) p JOIN accounts a ON a.gen1 = ?2 AND a.gen1_shut = 0 WHERE NOT EXISTS (SELECT 1 FROM removed r WHERE r.account = a.id AND r.id = p.value ->> 'id') ON CONFLICT DO NOTHING`)
@@ -61,7 +61,7 @@ const dropPasskeys = (db: D1Database, account: string, left: string[]) => {
   ]);
 };
 /** The public half of the Chat key: the one brought across, or kept when the account key was replaced, and `box` otherwise. */
-const chatPub = async (env: Env, a: Account) => await env.DB.prepare("SELECT pub FROM sealed WHERE account = ? AND name = 'chat'").bind(a.id).first<string>('pub') ?? a.box;
+export const chatPub = async (env: Env, a: Account) => await env.DB.prepare("SELECT pub FROM sealed WHERE account = ? AND name = 'chat'").bind(a.id).first<string>('pub') ?? a.box;
 
 /** Whether an account has a way in that doesn't rest on the first generation: a passkey for this address, `rp`, or a recovery key that still works. */
 export const ownWay = (account: string, rp: string) => `(EXISTS (SELECT 1 FROM passkeys o WHERE o.account = ${account} AND o.rp = ${rp}) OR EXISTS (SELECT 1 FROM wraps o WHERE o.account = ${account} AND o.kind = 'recovery' AND o.proof IS NOT NULL))`;

@@ -2,7 +2,7 @@
 // first generation's screens, or the app itself.
 import { Refused, statusOf, type Actor, type RouteName } from '@inflite/contract';
 import { newId } from '@inflite/server';
-import { across } from './across.ts';
+import { across, acrossBytes } from './across.ts';
 import { allow, appActor, challenge, isOAuth, oauth, resourcesOf, type OAuth } from './apps.ts';
 import { checkIn, checkOut, ours, perform, refusal, refused, say, send, sendRaw, takeAfter } from './calls.ts';
 import { owner } from './checkup.ts';
@@ -59,7 +59,8 @@ async function bytes(w: World, r: Request, n: RouteName, a: Actor | null, given:
   const spec = specOf(n), live = n === 'live', h = new Headers(); for (const k of live ? ['upgrade', 'sec-websocket-protocol', 'sec-websocket-key', 'sec-websocket-version'] : fromOutside(n) ? [...PASS, 'authorization', 'x-signature'] : PASS) { const v = r.headers.get(k); if (v !== null) h.set(k, v); }
   const input = checkIn(n, given); await limitRoute(w, n, a, input.params);
   if (n === 'file.part' && r.headers.get('content-length') === null) throw new Refused('bad_request', 'Say how long that part is.');
-  const res = await sendRaw(w, n, a, input, { method: r.method === 'HEAD' ? 'GET' : r.method, headers: h, body: spec.raw === 'in' ? streamUpTo(r, mostOf(n)) : null });
+  const go = (as: Actor | null) => sendRaw(w, n, as, input, { method: r.method === 'HEAD' ? 'GET' : r.method, headers: h, body: spec.raw === 'in' ? streamUpTo(r, mostOf(n)) : null });
+  const own = acrossBytes[n] as ((w: World, a: Actor | null, i: Input, go: (as: Actor | null) => Promise<Response>) => Promise<Response>) | undefined, res = own ? await own(w, a, input, go) : await go(a);
   if (res.status === 101) return res;
   const cookies = ours(res.headers.getSetCookie()), out = new Headers(res.headers); takeAfter(w, out); w.cookies.push(...cookies);
   for (const k of [...out.keys()]) if (!SHOW.includes(k)) out.delete(k);

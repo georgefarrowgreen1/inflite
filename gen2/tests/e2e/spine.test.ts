@@ -100,11 +100,11 @@ test('a connection brings its events in, stops when it’s paused, and carries o
   await maya.ok('connections.set', at, { method: 'PATCH', body: { paused: false } }); await until('what it missed', async () => (await titles(maya)).includes('Darts')); assert.ok((await maya.ok('connections.log', `${at}/log`)).log.some((l) => l.did === 'paused'));
 });
 test('everything held about someone comes out in one file, and then none of it is left', { timeout: 60_000 }, async () => {
-  const r = await maya.ask('/v2/me/export'); assert.equal(r.status, 200); assert.match(r.headers.get('content-disposition') ?? '', /^attachment; filename="inflite-/); const text = await r.text(), x = JSON.parse(text) as Record<string, unknown>; assert.deepEqual(Object.keys(x), ['inflite', 'made', 'account', 'items', 'mail', 'connections']);
+  const r = await maya.ask('/v2/me/export'); assert.equal(r.status, 200); assert.match(r.headers.get('content-disposition') ?? '', /^attachment; filename="inflite-/); const text = await r.text(), x = JSON.parse(text) as Record<string, unknown>; assert.deepEqual(Object.keys(x), ['inflite', 'made', 'account', 'items', 'mail', 'chats', 'connections']);
   for (const w of ['Maya', 'Dinner for two', 'Quiz night', 'Home', 'calendar-link']) assert.ok(text.includes(w), w); assert.ok(!text.includes(token.token)); assert.ok(!text.includes(maya.headers.cookie!.split('=')[1]!));
   assert.deepEqual(await maya.no('/v2/me', { method: 'DELETE', body: { sure: 'yes' } }), [400, 'bad_request']); await maya.ok('me.delete', '/v2/me', { method: 'DELETE', body: { sure: 'delete my account' } }); assert.deepEqual(await maya.no('/v2/me'), [401, 'signed_out']); for (const x of [first, second]) { await x.heard('it’s signed out', (n) => n.t === 'signed-out'); await until('its stream ending', async () => x.ended()); } assert.ok(!toms.ended());
   // (a file kept for a while, and an item's ref, may outlast it; nothing that says who or what may)
-  for (const name of ['identity', 'core', 'mail', 'live'] as const) {
+  for (const name of ['identity', 'core', 'mail', 'chat', 'live'] as const) {
     const db = await s.db(name), { results } = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE '%_fts%' AND name <> 'd1_migrations'").all<{ name: string }>(); assert.ok(results.length);
     await until(`${name} has nothing of hers`, async () => { const found = (await Promise.all(results.map(async (t) => JSON.stringify((await db.prepare(`SELECT * FROM "${t.name}"`).all()).results).includes(maya.account) ? t.name : ''))).filter(Boolean); return !found.length || (console.error(name, found), false); }, 5000);
   }
