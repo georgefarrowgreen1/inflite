@@ -141,6 +141,8 @@ A browser keeps these for one address only, and another address can’t see them
 
 **A message somebody pressed Send on in the older Mail with no connection** is a draft here, and still waits there too, in case the address is given back. Sent from here, it’s marked on that device, so the older Mail drops it before it sends anything. Sent by the older Mail, its draft here says so. Two cases can’t be reached, so think of them before giving the address back: a message sent from here on one device while it waited on another that hasn’t opened InFlite since, and a page of the older InFlite that’s been left open the whole time. Open InFlite on each device first, and close any old page.
 
+**A page of the older InFlite that’s open when `inflite.ai` is given, with a reminder it couldn’t send,** doesn’t become InFlite 2 by itself. It keeps trying to send it, so it’s never quiet enough to change. Nothing’s lost: closed and opened again, it’s InFlite 2, which brings the reminder across.
+
 **At the apps’ own addresses**, `chat.inflite.ai` and the rest, InFlite 2 can’t bring them, as they belong to that address. So a small page there looks on the device. With nothing waiting it goes straight on to the right place in InFlite 2. With something waiting, it says what, and opens the older app so that it can be sent.
 
 `georgefarrowgreen.com` and its own pages aren’t touched.

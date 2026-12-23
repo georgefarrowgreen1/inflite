@@ -162,13 +162,13 @@ test('the site says which release it is', () => assert.equal((openapi('https://2
 
 /* ---- whether it answers ---- */
 /** A site with everything in place. Each address answers only as `wrong` ought to ask it, so that asking another way isn't taken for working. `over`: what's different. */
-const web = (over: Record<string, Response | Response[]> = {}) => {
+const web = (over: Record<string, Response | Response[]> = {}, at = site.origin) => {
   const has = (o: RequestInit | undefined, k: string) => new Headers(o?.headers).get(k) ?? '', usual: Record<string, (o?: RequestInit) => Response> = {
     '/': () => new Response('<script type="module" src="/assets/app.js"></script>', { headers: { 'content-security-policy': "default-src 'none'; script-src 'self'" } }), '/sw.js': () => new Response('const VERSION = "abc123", FILES = [];'),
     '/manifest.webmanifest': () => Response.json({ icons: [{ src: '/icon-192.png' }] }), '/icon-192.png': () => new Response('…', { headers: { 'content-type': 'image/png' } }), '/v2/openapi.json': () => Response.json({ info: { version: '2.1.1' } }),
-    '/v2/signin/start': (o) => new Response('{}', { status: o?.method === 'POST' && has(o, 'origin') === site.origin ? 200 : 403 }), '/v2/in/watch': (o) => new Response('{}', { status: o?.method === 'POST' && /^Bearer ifk_[\w-]{20,100}$/.test(has(o, 'authorization')) ? 401 : 200 }), '/v2/weather/places': () => Response.json({ places: [] }),
+    '/v2/signin/start': (o) => new Response('{}', { status: o?.method === 'POST' && has(o, 'origin') === at ? 200 : 403 }), '/v2/in/watch': (o) => new Response('{}', { status: o?.method === 'POST' && /^Bearer ifk_[\w-]{20,100}$/.test(has(o, 'authorization')) ? 401 : 200 }), '/v2/weather/places': () => Response.json({ places: [] }),
   };
-  return (async (u: string, o?: RequestInit) => { assert.ok(u.startsWith(site.origin + '/'), u); const p = new URL(u).pathname, x = over[p]; return (Array.isArray(x) ? x.shift() : x)?.clone() ?? usual[p]!(o); }) as unknown as typeof fetch;
+  return (async (u: string, o?: RequestInit) => { assert.ok(u.startsWith(at + '/'), u); const p = new URL(u).pathname, x = over[p]; return (Array.isArray(x) ? x.shift() : x)?.clone() ?? usual[p]!(o); }) as unknown as typeof fetch;
 };
 const status = (n: number, code?: string) => Response.json({ error: { code } }, { status: n }), look = (over: Parameters<typeof web>[0], o: Parameters<typeof wrong>[1] = {}) => wrong(site, { fetch: web(over), ...o });
 
@@ -194,6 +194,15 @@ test('a site with one part broken is still one to go back to', async () => {
 test('a site that stops halfway through an answer is one that doesn’t answer, and is put back', async () => {
   const cut = (type = 'text/html') => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('<script')); }, pull(c) { c.error(new Error('cut off')); } }), { headers: { 'content-type': type } }); // (each is read once, so it's not cloned)
   for (const p of ['/', '/sw.js', '/manifest.webmanifest']) { const usual = web(), get = (async (u: string, o?: RequestInit) => new URL(u).pathname === p ? cut() : usual(u, o)) as unknown as typeof fetch; assert.match((await wrong(site, { fetch: get }))!, /doesn’t send|Home Screen/, p); }
+});
+/** The live site once it calls itself inflite.ai, with that address given back: the first InFlite answers there as it does. */
+const moved = { ...siteOf('live'), origin: 'https://inflite.ai' }, given = (back: boolean, at = moved.origin) => { const hosts: string[] = [], get = (async (u: string, o?: RequestInit) => { const { host, pathname } = new URL(u); hosts.push(`${host}${pathname}`); if (`https://${host}` === at && back) return pathname === '/version' ? Response.json({ build: 'f00d', min: null }) : pathname === '/sw.js' ? new Response('self.x = 1;') : new Response('<script type="module" src="/app.js"></script>'); return pathname === '/version' ? Response.json({ app: '2.5.1', build: '2.5.1', min: null }) : web({}, `https://${host}`)(u, o); }) as unknown as typeof fetch; return { hosts, get }; };
+test('while inflite.ai is the older InFlite’s again, a release is looked at where it can be', async () => {
+  const back = given(true), here = given(false); assert.equal(await wrong(moved, { fetch: back.get }), null); assert.ok(back.hosts.includes('2.inflite.ai/v2/signin/start')); assert.equal(await wrong(moved, { fetch: here.get }), null); assert.ok(here.hosts.every((h) => h.startsWith('inflite.ai/')), 'and only then');
+  const c = cloud(), lines: string[] = [], o = { run: c.run, say: (l: string) => { lines.push(l); }, fetch: given(true).get, floors: [], laid: async () => [], check: async (s: typeof site) => s.origin === 'https://2.inflite.ai' ? null : `${s.origin} doesn’t send its service worker.` }; assert.ok(await release(moved, { ...o, ready: async () => [], version: () => 'abc', number: '2.5.2' }), lines.join('\n')); assert.match(lines.join('\n'), /inflite\.ai is the older InFlite’s just now, so this is checked at 2\.inflite\.ai\.[^]*release it with ORIGIN at https:\/\/2\.inflite\.ai/);
+  lines.length = 0; assert.ok(await goBack(moved, { release: '2.5.1', services: Object.fromEntries(SERVICES.map((s) => [s, 'v'])) }, { ...o, number: '2.5.2' }), lines.join('\n')); assert.match(lines.at(-1)!, /^https:\/\/2\.inflite\.ai answers, and is 2\.5\.1 again/);
+  // (an address that doesn't answer at all is this one's to put right)
+  assert.match((await wrong(moved, { fetch: (async (u: string) => { if (u.startsWith('https://inflite.ai/')) throw new Error('reset'); return Response.json({}); }) as unknown as typeof fetch }))!, /^https:\/\/inflite\.ai doesn’t send the app/);
 });
 test('a check that fails once is tried again', async () => {
   assert.equal(await settled(site, { fetch: web({ '/': [status(502)] }) }, { every: 1 }), null); let n = 0; const never = (async () => { n++; return status(502); }) as unknown as typeof fetch; assert.match((await settled(site, { fetch: never }, { tries: 3, every: 1 }))!, /doesn’t send the app/); assert.equal(n, 3);
