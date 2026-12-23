@@ -127,20 +127,21 @@ export function shown(d: ShownDeps): Shown {
     }
   };
   const happened = (s: Said): Happened => ({ is: s.note!.is, who: (s.note!.who ?? [s.by]).map(them), ...(s.note!.name === undefined ? {} : { name: s.note!.name }), ...(s.note!.days === undefined ? {} : { days: s.note!.days }) });
-  /** What's waiting to be said, as it was last changed: undefined while it's being opened, null when it can't be. */
-  const waitingWords = (o: Out & { do: 'say' }, mine: Out[]): Body | null | undefined => { const e = mine.filter((x): x is Out & { do: 'edit' } => x.do === 'edit' && x.id === o.id && x.trouble?.why !== 'no').at(-1); return e && had<Body | null>(`out ${e.turn}`, e.box) || had<Body | null>(`out ${o.turn}`, o.box); };
+  /** What's waiting to be said, as it was last changed, or as it `was` while that's being opened: undefined if it wasn't anything yet, null when it can't be. */
+  const waitingWords = (o: Out & { do: 'say' }, mine: Out[], was?: Body): Body | null | undefined => { const e = mine.filter((x): x is Out & { do: 'edit' } => x.do === 'edit' && x.id === o.id && x.trouble?.why !== 'no').at(-1), to = e ? had<Body | null>(`out ${e.turn}`, e.box) : null; if (to || to === undefined && was) return to ?? was; const b = had<Body | null>(`out ${o.turn}`, o.box); return b === undefined ? was : b; };
+  /** The words that each chat's line in the list was last made of, and whose: they stay until what they're changed to is open, as in the chat. */ const lined = new Map<string, { id: string; body: Body | undefined }>();
   function lastLine(c: ChatRow, mine: Out[]): { line?: string; at: number; fresh?: { by?: string } } {
     const tail = tails.value.get(c.id), hidden = new Set(mine.flatMap((o) => o.do === 'hide' ? [o.id] : [])), all = (tail?.said ?? []).filter((s) => !hidden.has(s.id) && !faded(s, c)), s = all.at(-1), waits = mine.filter((o): o is Out & { do: 'say' } => o.do === 'say' && !isStale(o, clock.value) && !all.some((x) => x.id === o.id)).at(-1), group = c.kind === 'group';
-    const lead = (by: string, words: string) => !group ? words : `${by === account ? 'You' : first(nameOf(by))}: ${words}`;
-    if (waits) { const b = waitingWords(waits, mine); return { ...(b ? { line: lead(account, d.short(b)) } : b === null ? { line: '' } : {}), at: Math.max(waits.at, ms(s?.at)) }; }
+    const wasOf = (id: string) => { const was = asleep ? undefined : lined.get(c.id); return was?.id === id ? was.body : undefined; }, lead = (by: string, words: string) => !group ? words : `${by === account ? 'You' : first(nameOf(by))}: ${words}`;
+    if (waits) { const b = waitingWords(waits, mine, wasOf(waits.id)); lined.set(c.id, { id: waits.id, body: b ?? undefined }); return { ...(b ? { line: lead(account, d.short(b)) } : b === null ? { line: '' } : {}), at: Math.max(waits.at, ms(s?.at)) }; }
     const joined = joinedAt(c), at = Math.max(ms(s?.at), ms(c.last)) || joined, been = joined + KEEPS <= clock.value;
     // (all that was said has gone, though there's still a chat)
     if (tail && !s && been && (tail.all || wholly(c.id))) return { at, line: EMPTY }; if (!tail || !s && c.last) return { at };
     // (nothing's been said yet that this person has: only that there's a chat)
     if (!been && tail.all && all.every((x) => x.note)) { const by = [...all].reverse().find((x) => x.note!.is === 'joined' && (x.note!.who ?? [x.by]).includes(account))?.by ?? (group ? c.runs : undefined); return { at, fresh: by && by !== account ? { by } : {}, line: !group ? 'You can chat now' : by && by !== account ? `${first(nameOf(by))} added you` : s && s.note!.is !== 'joined' ? said(happened(s), s.by) : 'You made this group' }; }
     if (!s) return { at }; if (s.note) return { at, line: said(happened(s), s.by) }; if (s.back || mine.some((o) => o.do === 'back' && o.id === s.id && o.trouble?.why !== 'no')) return { at, line: s.by === account ? 'You took this back' : lead(s.by, 'Taken back') };
-    const edit = mine.filter((o) => o.do === 'edit' && o.id === s.id).at(-1), e = edit && had<Body | null>(`out ${edit.turn}`, 'box' in edit ? edit.box ?? '' : ''), o = saidIn(s); if (e) return { at, line: lead(account, d.short(e)) };
-    return { at, ...(!o ? {} : { line: 'body' in o ? lead(s.by, d.short(o.body)) : '' }) };
+    const edit = mine.filter((o) => o.do === 'edit' && o.id === s.id).at(-1), e = edit ? had<Body | null>(`out ${edit.turn}`, 'box' in edit ? edit.box ?? '' : '') : null, was = wasOf(s.id), o = saidIn(s) ?? (was && { body: was }), b = (e === undefined ? was : e) ?? (o && 'body' in o ? o.body : undefined); lined.set(c.id, { id: s.id, body: b });
+    return { at, ...(b ? { line: lead(s.by, d.short(b)) } : o ? { line: '' } : {}) };
   }
   function chatOf(c: ChatRow): Chat {
     const mine = outOf(c.id), all = others(c).map((p) => them(p.account)), pal = c.kind === 'pair' ? all[0] : undefined, { line, at, fresh } = lastLine(c, mine), how = mineIn(c);
@@ -163,8 +164,8 @@ export function shown(d: ShownDeps): Shown {
     return o.trouble ? { state: 'stopped', why: o.trouble.why, ...(o.trouble.said ? { said: o.trouble.said } : {}) } : { state: 'waiting' };
   }
   const waits = (b: Body): Had[] => (b.files ?? []).map((f) => ({ ...f }));
-  function lineOfOut(o: Out & { do: 'say' }, mine: Out[]): Line {
-    const b = waitingWords(o, mine), known = opened.get(`out ${o.turn}`)?.sig === o.box;
+  function lineOfOut(o: Out & { do: 'say' }, mine: Out[], was?: Line): Line {
+    const b = waitingWords(o, mine, was?.body), known = opened.get(`out ${o.turn}`)?.sig === o.box;
     return { id: o.id, at: o.at, mine: true, by: account, name: nameOf(account), avatar: d.face(account) ?? null, ...(b ? { body: b } : { not: known ? 'locked' as const : 'opening' as const }), files: b ? waits(b) : [], marks: [], going: goingOf(o), can: { edit: false, back: false, forward: false, mark: false } };
   }
   /** `was`: the line as it's drawn now. What's been changed stays as it was until what it was changed to is open, so that nothing's gone for a moment. */
@@ -250,12 +251,13 @@ export function shown(d: ShownDeps): Shown {
     const all = computed<Line[]>(() => {
       void more.value; const c = rows.value.get(w.chat.value ?? ''); if (!c) return []; const mine = outOf(c.id), hidden = new Set(mine.flatMap((o) => o.do === 'hide' ? [o.id] : [])), is = w.said.value.filter((s) => !hidden.has(s.id) && !faded(s, c)), has = new Set(is.map((s) => s.id));
       // (what comes once there's something to look at is drawn when its words are open: drawn before, it'd be read out without them, and grow under whoever's reading)
-      const at = is.map((s) => lineOf(s, w.marks.value.get(s.id) ?? [], c, mine, asleep ? undefined : lines.get(s.id)?.line)); if (!drawn) drawn = w.ready.value && at.every((l) => l.not !== 'opening');
-      return [...(drawn ? at.filter((l) => l.not !== 'opening' || lines.has(l.id)) : at).map(same), ...(w.short.value ? [] : mine.flatMap((o) => o.do === 'say' && !has.has(o.id) && !hidden.has(o.id) && !isStale(o, clock.value) ? [same(lineOfOut(o, mine))] : []))];
+      const was = (id: string) => asleep ? undefined : lines.get(id)?.line, at = is.map((s) => lineOf(s, w.marks.value.get(s.id) ?? [], c, mine, was(s.id))); if (!drawn) drawn = w.ready.value && at.every((l) => l.not !== 'opening');
+      return [...(drawn ? at.filter((l) => l.not !== 'opening' || lines.has(l.id)) : at).map(same), ...(w.short.value ? [] : mine.flatMap((o) => o.do === 'say' && !has.has(o.id) && !hidden.has(o.id) && !isStale(o, clock.value) ? [same(lineOfOut(o, mine, was(o.id)))] : []))];
     });
-    const later = computed<Later[]>(() => {
-      void more.value; const id = w.chat.value, mine = out.value.filter((o) => o.chat === id), l = new Map<string, Later>(); for (const r of laters.value.values()) if (r.chat === id) { const b = had<Body | null>(`later ${r.id}`, `${r.version}`); l.set(r.id, { id: r.id, chat: r.chat, due: ms(r.due), ...(b ? { body: b } : {}), files: b ? waits(b) : [], ...(r.stuck ? { stuck: r.stuck } : {}) }); }
-      for (const o of mine) { if (o.do === 'say' || o.do === 'drop' && o.trouble?.why !== 'no') l.delete(o.id); if (o.do === 'later') { const b = had<Body | null>(`out ${o.turn}`, o.box); l.set(o.id, { id: o.id, chat: o.chat, due: ms(o.due), ...(b ? { body: b } : {}), files: b ? waits(b) : [], going: goingOf(o) }); } } return [...l.values()].sort((a, b) => a.due - b.due);
+    let waited: Later[] = []; const later = computed<Later[]>(() => {
+      const bodyOf = (id: string, key: string, sig: string) => { const b = had<Body | null>(key, sig); return b === undefined && !asleep ? waited.find((x) => x.id === id)?.body : b; };
+      void more.value; const id = w.chat.value, mine = out.value.filter((o) => o.chat === id), l = new Map<string, Later>(); for (const r of laters.value.values()) if (r.chat === id) { const b = bodyOf(r.id, `later ${r.id}`, `${r.version}`); l.set(r.id, { id: r.id, chat: r.chat, due: ms(r.due), ...(b ? { body: b } : {}), files: b ? waits(b) : [], ...(r.stuck ? { stuck: r.stuck } : {}) }); }
+      for (const o of mine) { if (o.do === 'say' || o.do === 'drop' && o.trouble?.why !== 'no') l.delete(o.id); if (o.do === 'later') { const b = bodyOf(o.id, `out ${o.turn}`, o.box); l.set(o.id, { id: o.id, chat: o.chat, due: ms(o.due), ...(b ? { body: b } : {}), files: b ? waits(b) : [], going: goingOf(o) }); } } return waited = [...l.values()].sort((a, b) => a.due - b.due);
     });
     const goBack = () => { void older(w); }, goOn = () => { void newer(w); }, chat = computed<Chat | null | undefined>(() => { const id = w.chat.value; return typeof id === 'string' ? w.ready.value ? chats.value?.find((c) => c.id === id) ?? null : undefined : id; });
     const back = computed<More | undefined>(() => w.more.value || w.back.value.waiting ? { ...w.back.value, get: goBack } : undefined), on = computed<More | undefined>(() => w.short.value ? { ...w.on.value, get: goOn } : undefined);
