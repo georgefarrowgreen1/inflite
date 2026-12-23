@@ -11,7 +11,7 @@ import * as gen1 from './gen1box.ts';
 import { flat, idOf, letterId, write } from './mime.ts';
 import { indexed, peopleIn } from './receive.ts';
 import { filesOf, messageOf, owned, rethread, threadOf, type Own } from './store.ts';
-import { DAY, MB, MIN, binned, bodyOf, broke, holdOf, keyOf, lower, parsed, type Body, type Env, type FileRow, type Row, type Who } from './env.ts';
+import { DAY, MB, MIN, binned, bodyOf, broke, holdOf, keyOf, lower, parsed, type Body, type Env, type FileRow, type Row, type Who, works } from './env.ts';
 import { inWords } from './plainer.ts';
 
 /** Everything together, files and all: 25 MB once it's written out for sending, which makes files a third bigger. */
@@ -43,9 +43,10 @@ interface From extends Own { gen1?: boolean }
 async function from(env: Env, a: Actor, asked: string | undefined, reply: Answered | null): Promise<From> {
   const own = await owned(env, a.account), want = lower(asked), first = gen1.hasGen1(env, a), g = (address: string): From => ({ address, name: null, mailbox: 'gen1', state: 'on', gen1: true });
   const hit = want ? own.find((o) => o.address === want) : reply && reply.mailbox !== 'gen1' ? own.find((o) => o.mailbox === reply.mailbox) : undefined; if (hit) return hit;
-  if (first && (want || !reply || reply.mailbox === 'gen1')) { const t = await gen1.addresses(env, a); if (!want ? t.main : t.all.includes(want)) return g(want || t.main); }
-  if (want) throw new Refused('cannot', 'That isn’t one of your addresses.', { field: 'from' });
-  if (own[0]) return own[0]; throw new Refused('cannot', 'Choose your InFlite address first, in Settings under Mail.', { field: 'from' });
+  let t: Awaited<ReturnType<typeof gen1.addresses>> | null = null; if (first && (want || !reply || reply.mailbox === 'gen1')) { t = await gen1.addresses(env, a); if (!want ? t.main : t.all.includes(want)) return g(want || t.main); }
+  // (written from an InFlite address that no longer works: with only one other there's nothing to ask)
+  if (want) { if (own.length + (t?.all.length ?? 0) > 1 || !await env.DB.prepare('SELECT 1 FROM addresses WHERE account = ?1 AND address = ?2').bind(a.account, want).first()) throw new Refused('cannot', 'That isn’t one of your addresses.', { field: 'from' }); if (t?.main) return g(t.main); }
+  if (own[0]) return own[0]; throw new Refused('cannot', 'Connect a mailbox first, in Settings, under Connections.', { field: 'from' });
 }
 
 /* ---- files ---- */
@@ -176,6 +177,7 @@ export async function leave(env: Env, account: string, id: string, now: number):
     const r = await gen1.send(env, who, { key: (await hashText(`${account} ${id}`)).slice(0, 43), from: m.from_address, to, cc, bcc, subject: m.subject, text: b.text, html: b.html || undefined, reply: m.reply, refs, quote: (b.quote ?? null) as gen1.Out['quote'], files });
     return end(r.ok ? { ok: true } : { ok: false, say: r.say });
   }
+  if (!works(env, m.from_address)) return end({ ok: false, say: 'The address it was from doesn’t work. Open it, and send it from another.' });
   let sent: { messageId?: string } | void;
   try {
     sent = await env.EMAIL.send({

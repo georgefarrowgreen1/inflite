@@ -47,7 +47,7 @@ From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: 
 
 6. Let the first person in: `node tools/invite.mjs --env next` prints a command and a link.
 
-7. For mail, follow “Mail for InFlite addresses” in [going live](going-live.md), with `me-next.inflite.ai` and `inflite2-next-mail`.
+7. For the mail InFlite sends itself: in Email Sending, add `home-next.inflite.ai`. Staging has a name of its own because `inflite.ai` has real mail. Nobody can choose an address there yet either, as [going live](going-live.md) says under “Mail from InFlite”.
 
 ## Use it
 
@@ -57,7 +57,7 @@ Release each change here first. Staging is strict: an answer the contract doesn�
 - Lock yourself out, and come back with the recovery key, then by asking someone you trust.
 - Seal a note, and open it on the other device. Change something with no connection, and see it arrive.
 - Connect a calendar. Share a space with a second person. Ask for something that makes a plan, and undo it.
-- Turn notifications on, and get one. Send a message to an InFlite address, and from one.
+- Turn notifications on, and get one. Have an email code sent to you, and see that it’s from `noreply@home-next.inflite.ai`. Connect a mailbox, and write from it.
 - Undo the release (below), see that it all still works, and release again.
 
 The iPhone app for staging is InFlite Next. It can be on a phone beside the live one.

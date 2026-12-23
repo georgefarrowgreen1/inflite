@@ -1066,7 +1066,7 @@ Put a file with a message you’re writing: its id goes in `files`. `mail.attach
 Your addresses. `mail.addresses`
 
 - Who: signed in, not a guest
-- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out" })[], domain: string }`
+- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out" })[], domain: string, choose?: boolean }`
 
 ### POST /v2/mail/addresses
 

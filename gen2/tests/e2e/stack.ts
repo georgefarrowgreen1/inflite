@@ -99,7 +99,7 @@ export async function stack(o: Options = {}): Promise<Stack> {
   const app = o.app ? resolve(o.app) : join(kept, 'app'); if (!o.app) try { await run({ out: app, quick: true, entry: o.entry, say: () => {} }); } catch (e) { tidy(); throw e; }
   // (made up here and never anywhere else; the same each time, so that what's kept can still be opened)
   const secrets = { KEEP_KEY: 'a-local-key-that-locks-nothing-but-local-things', GEN2_KEY: gen1?.keys.gen2 ?? 'nothing-is-asked-with-this-one-here', HUB_KEY: gen1?.keys.hub ?? 'nor-with-this-one' };
-  const vars: Record<ServiceName, Record<string, string>> = { web: { ORIGIN: url, STRICT: '1' }, identity: { RP_ID: 'localhost', ORIGINS: url }, core: {}, mail: { HOLD: '1' }, live: { ORIGIN: url }, routes: {} };
+  const vars: Record<ServiceName, Record<string, string>> = { web: { ORIGIN: url, STRICT: '1' }, identity: { RP_ID: 'localhost', ORIGINS: url }, core: {}, mail: { HOLD: '1', /* (closed on the web until 2.3) */ CHOOSE_ADDRESS: '1' }, live: { ORIGIN: url }, routes: {} };
   const nowhere = (r: Asked) => typeof o.outside === 'function' ? o.outside(new URL(r.url), r) : new Said('There’s no internet here.', { status: 503 });
   const ours = new Map(services.map((s) => [config[s].name, s as string])), first = gen1 && throughTo(gen1);
   const bound = (s: ServiceName): Record<string, V4ServiceDesignator> => Object.fromEntries((config[s].services ?? []).flatMap((b): [string, V4ServiceDesignator][] => { const to = ours.get(b.service); return to ? [[b.binding, to]] : b.binding === 'ROUTER' ? o.router ? [[b.binding, { name: 'outside', entrypoint: 'Router' }]] : [] : first ? [[b.binding, first]] : []; }));

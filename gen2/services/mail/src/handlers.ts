@@ -12,7 +12,7 @@ import { noticeViews } from './notices.ts';
 import { TOO_BIG, arrive, known, nameHash, plainOf } from './receive.ts';
 import * as sending from './send.ts';
 import { filesOf, gone, listed, messageOf, oneRow, owned, placeOf, shown, thread, threadOf, unreadOf } from './store.ts';
-import { MB, bytesOf, broke, domainOf, holdOf, keyOf, lower, type Env, type FileRow, type Row } from './env.ts';
+import { MB, bytesOf, broke, choosing, domainOf, holdOf, keyOf, lower, type Env, type FileRow, type Row } from './env.ts';
 
 /** 25 MB of files, as another mail service sends them */
 const CONNECTED = 36 * MB, ok = { ok: true } as const;
@@ -103,13 +103,15 @@ async function attach(c: Context<'mail.attach', Env>): Promise<AnswerOf<'mail.at
 
 /* ---- addresses ---- */
 async function addresses(c: Context<'mail.addresses', Env>): Promise<AnswerOf<'mail.addresses'>> {
-  const own = await owned(c.env, c.mine), first = gen1.hasGen1(c.env, c.actor) ? await gen1.addresses(c.env, c.actor).catch((e) => { silent(e); return null; }) : null;
+  // (with none of their own here, Gen 1's Mail not answering means it isn't known, which is never said as having none)
+  const own = await owned(c.env, c.mine), first = gen1.hasGen1(c.env, c.actor) ? await gen1.addresses(c.env, c.actor).catch((e) => { if (!own.length) throw e; silent(e); return null; }) : null;
   const all = [...(first?.all ?? []).map((address) => ({ address, main: address === first!.main, kind: 'inflite' as const, state: 'on' as const })), ...own.map((o) => ({ address: o.address, main: false, kind: o.mailbox === 'inflite' ? 'inflite' as const : 'connected' as const, state: o.state }))];
-  if (all.length && !all.some((a) => a.main)) all[0]!.main = true; return { addresses: all, domain: domainOf(c.env) };
+  if (all.length && !all.some((a) => a.main)) all[0]!.main = true; return { addresses: all, domain: domainOf(c.env), choose: choosing(c.env) };
 }
 // (names that would be taken for InFlite itself, or that mail servers and certificate makers write to)
 const RESERVED = new Set('abuse account accounts admin administrator alert alerts all anonymous api billing bounce bounces calendar contact daemon dmarc everyone feedback ftp george guest hello help helpdesk hostmaster info inflite inflitesupport it legal localhost mail mailer mailerdaemon marketing me nobody noc noreply donotreply notification notifications office official owner payments postmaster press privacy recovery reply root sales security service settings signin sso ssladmin ssladministrator sslwebmaster staff support sysadmin system team test trust undisclosedrecipients unsubscribe usenet user uucp verify verification webmaster welcome www'.split(' '));
 async function claim(c: Context<'mail.claim', Env>): Promise<AnswerOf<'mail.claim'>> {
+  if (!choosing(c.env)) throw new Refused('cannot', 'InFlite addresses can’t be chosen yet. You can connect a mailbox you have already, in Settings, under Connections.');
   const { env, mine } = c, db = env.DB, plain = plainOf(c.body.name), address = `${c.body.name}@${domainOf(env)}`, taken = () => new Refused('cannot', 'That one’s taken. Try another.', { field: 'name' });
   const had = await db.prepare('SELECT address FROM addresses WHERE account = ?1').bind(mine).first<string>('address'); if (had === address) return { address }; if (had) throw new Refused('cannot', `You already have ${had}. An address can’t be changed once it’s yours.`);
   if (plain.length < 3) throw new Refused('cannot', 'Use at least three letters or numbers.', { field: 'name' }); if (RESERVED.has(plain) || /^(inflite|postmaster|noreply|support)/.test(plain) || await db.prepare('SELECT 1 FROM retired WHERE hash = ?1').bind(await nameHash(plain)).first()) throw taken();

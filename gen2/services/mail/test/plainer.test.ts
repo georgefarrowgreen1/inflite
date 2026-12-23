@@ -16,10 +16,10 @@ test('an ordinary page is read as it was', () => {
   assert.equal(inWords('<title>Hi</title <p>Hello'), 'Hello', 'an end that’s cut short is still one'); const many = booking(`<b itemprop="${Array.from({ length: 100 }, (_, i) => `name${i}`).join(' ')}">hi</b>`); assert.deepEqual(microdata(forBookings(many)), [], 'a part with a hundred names is no booking’s'); assert.equal(inWords(many), 'hi');
 });
 test('one that’s all one tag comes in, is listed and is shown, and nobody waits for it', async () => {
-  const w = world(); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); const t = performance.now(); assert.equal(await w.deliver(eml({ Subject: 'Long', 'Content-Type': 'text/html', body: `<${'a'.repeat(150_000)}<b>hi</b>` }), 'ada@me.inflite.ai'), null);
+  const w = world(); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); const t = performance.now(); assert.equal(await w.deliver(eml({ Subject: 'Long', 'Content-Type': 'text/html', body: `<${'a'.repeat(150_000)}<b>hi</b>` }), 'ada@inflite.ai'), null);
   const l = await w.t.ok(w.ada, 'mail.list', { query: {} }), m = await w.t.ok(w.ada, 'mail.thread', { params: { id: l.threads[0]!.id } }); assert.equal(m.messages[0]!.text, 'hi'); assert.ok(performance.now() - t < 3000);
 });
 test('opening one whose title is never ended takes no longer than any other', async () => {
-  const w = world(); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); await w.deliver(eml({ Subject: 'Hello', 'Content-Type': 'text/html', body: `<p>Hello</p><title>${fill('</title ', 400_000)}` }), 'ada@me.inflite.ai');
+  const w = world(); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); await w.deliver(eml({ Subject: 'Hello', 'Content-Type': 'text/html', body: `<p>Hello</p><title>${fill('</title ', 400_000)}` }), 'ada@inflite.ai');
   const l = await w.t.ok(w.ada, 'mail.list', { query: {} }), t = performance.now(), m = await w.t.ok(w.ada, 'mail.thread', { params: { id: l.threads[0]!.id } }); assert.equal(m.messages[0]!.text, 'Hello'); assert.ok(performance.now() - t < 1500);
 });

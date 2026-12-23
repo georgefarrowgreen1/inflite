@@ -58,19 +58,20 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
     }
 
     // (only a whole domain can have a rule for every address, and this one's belongs to the first generation's Mail)
-    const domain = S.mail.vars.MAIL_DOMAIN, to = S.mail.name, r = await run(site, 'mail', ['email', 'routing', 'rules', 'list', ZONE]);
+    // (until people can choose an address here, nothing should come: it would only be turned away)
+    const domain = S.mail.vars.MAIL_DOMAIN, chosen = S.mail.vars.CHOOSE_ADDRESS === '1', to = S.mail.name, r = await run(site, 'mail', ['email', 'routing', 'rules', 'list', ZONE]);
     if (!r.ok) say('unsure', `Where mail for ${domain} goes.`); else {
-      const rules = r.out.split(/^(?=Rule: )/m).filter((x) => x.startsWith('Rule: ')), ours = rules.filter((x) => new RegExp(`\\bto:[^\\s,]+@${domain.replaceAll('.', '\\.')}(?![\\w.-])`).test(x) && x.includes(`worker:${to}`) && /Enabled: +true/.test(x)).length;
-      ours ? say('done', `Mail for ${ours === 1 ? 'one address' : `${ours} addresses`} at ${domain} comes to InFlite. Each new address needs a rule of its own.`) : say('open', `No address at ${domain} has mail sent to InFlite yet.`, `In Email Routing, add a rule for each address, sent to the Worker ${to}.`);
-      if (new RegExp(`^Catch-all rule:.*worker:${to}\\b`, 'm').test(r.out)) say('open', `Every other address at ${ZONE} is sent here too, so the first generation’s Mail gets nothing.`, 'In Email Routing, send the catch-all back to the Worker inflite-email.');
+      const here = r.out.split(/^(?=Rule: )/m).filter((x) => x.startsWith('Rule: ') && new RegExp(`worker:${to}(?![\\w-])`).test(x) && /Enabled: +true/.test(x)), ours = here.filter((x) => new RegExp(`\\bto:[^\\s,]+@${domain.replaceAll('.', '\\.')}(?![\\w.-])`).test(x)).length, all = new RegExp(`^Catch-all rule:.*worker:${to}\\b`, 'm').test(r.out);
+      if (!chosen) { if (here.length) say('open', `Mail for ${here.length === 1 ? 'one address' : `${here.length} addresses`} is sent to InFlite, where nobody has an address yet, so it’s turned away.`, `In Email Routing, take away each rule that sends to the Worker ${to}.`); else if (!all) say('done', 'Nobody has an InFlite address yet, and no mail is sent here.'); } else ours ? say('done', `Mail for ${ours === 1 ? 'one address' : `${ours} addresses`} at ${domain} comes to InFlite. Each new address needs a rule of its own.`) : say('open', `No address at ${domain} has mail sent to InFlite yet.`, `In Email Routing, add a rule for each address, sent to the Worker ${to}.`);
+      if (all) say('open', `Every other address at ${ZONE} is sent here too, so the first generation’s Mail gets nothing.`, 'In Email Routing, send the catch-all back to the Worker inflite-email.');
     }
     const sends = await run(site, 'mail', ['email', 'sending', 'list', ZONE]);
-    if (!sends.ok) say('unsure', `Whether mail can be sent from ${domain}.`); else sends.out.includes(domain) ? say('done', `Mail can be sent from ${domain}.`) : say('open', `Mail can’t be sent from ${domain} yet.`, `In Email Sending, add ${domain}.`);
+    if (!sends.ok) say('unsure', `Whether mail can be sent from ${domain}.`); else sends.out.split('\n').some((l) => { const [, name, on] = l.split('│').map((x) => x.trim()); return name === domain && on === 'yes'; }) ? say('done', `Mail can be sent from ${domain}.`) : say('open', `Mail can’t be sent from ${domain} yet.`, `In Email Sending, add ${domain}.`);
   }
 
   /* ---- outside ---- */
-  const domain = S.mail.vars.MAIL_DOMAIN, servers = await mx(domain).catch((e) => ['ENODATA', 'ENOTFOUND'].includes(e.code) ? [] : null);
-  if (!servers) say('unsure', `Whether ${domain} can be sent mail.`); else servers.some((m) => /\.mx\.cloudflare\.net\.?$/i.test(m.exchange)) ? say('done', `${domain} can be sent mail.`) : say('open', `${domain} can’t be sent mail yet.`, `In Email Routing for ${ZONE}, open Settings and add the subdomain ${domain}.`);
+  const domain = S.mail.vars.MAIL_DOMAIN, whole = domain === ZONE, servers = await mx(domain).catch((e) => ['ENODATA', 'ENOTFOUND'].includes(e.code) ? [] : null);
+  if (!servers) say('unsure', `Whether ${domain} can be sent mail.`); else servers.some((m) => /\.mx\.cloudflare\.net\.?$/i.test(m.exchange)) ? say('done', `${domain} can be sent mail.`) : say(S.mail.vars.CHOOSE_ADDRESS === '1' || whole ? 'open' : 'later', `${domain} can’t be sent mail yet.`, whole ? `In Email Routing, turn it on for ${ZONE}.` : `In Email Routing for ${ZONE}, open Settings and add the subdomain ${domain}. It’s only needed once people have addresses there.`);
   const page = await ask(site.origin); page?.ok ? say('done', `${site.origin} answers.`) : say('open', `${site.origin} doesn’t answer yet.`, 'The first release makes the address. It can take a few minutes.');
   if (site.first) {
     if (app) { const r = await ask(`https://${ZONE}/.well-known/apple-app-site-association`), text = r?.ok ? await quiet(r.text()) : ''; text?.includes(app) ? say('done', `${ZONE} says the iPhone app may use its passkeys.`) : say('open', `${ZONE} doesn’t say yet that the iPhone app may use its passkeys.`, 'A release with APPLE_APP set does it.'); }

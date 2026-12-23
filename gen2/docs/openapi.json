@@ -13358,6 +13358,9 @@
           },
           "domain": {
            "type": "string"
+          },
+          "choose": {
+           "type": "boolean"
           }
          },
          "required": [

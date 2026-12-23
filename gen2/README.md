@@ -32,7 +32,7 @@ npm run dev -- --gen1       # with the first generation beside it, and two peopl
 | `services/web` | The front door, and the only one with an address: the API, the app, outside apps and assistants. |
 | `services/identity` | Accounts, passkeys, keys and permissions. |
 | `services/core` | The day, items, people, the library, spaces, rules and plans. |
-| `services/mail` | Mail for InFlite addresses. |
+| `services/mail` | Mail: what InFlite sends itself, and people’s connected mailboxes. |
 | `services/live` | Streams, connections, notifications and webhooks. |
 | `services/routes` | The route planner's front. |
 | `ios` | The iPhone app, which shows this one and adds what only an app can. [How it's made](ios/README.md). |
