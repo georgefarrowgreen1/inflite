@@ -206,7 +206,9 @@ export class Account {
 
   /* ---- reminders, the morning, prices, rules ---- */
   /** A device started or stopped wanting notifications. */
-  async devices() {
+  async devices(access?: string) {
+    // (one given as its sign-in ended, and that got here after it)
+    if (access && this.wasDone(`ended:${access}`)) await this.env.DB.prepare('DELETE FROM devices WHERE account = ?1 AND access = ?2').bind(this.account, access).run();
     // (one that stopped by itself counts for a while: they still want to be told, and what didn't reach them is kept to show them)
     const now = this.d.now(), n = (await this.env.DB.prepare('SELECT (SELECT count(*) FROM devices WHERE account = ?1) + (SELECT count(*) FROM lost WHERE account = ?1 AND at > ?2) n').bind(this.account, now - 30 * DAY).first<{ n: number }>())!.n;
     if (n) { this.remember('devices', String(n)); for (const t of ['alerts', 'morning', 'prices', 'weather']) this.sooner(t, now); await moving.perhaps(this.hands(), 'notify'); } else { this.forget('devices'); for (const t of ['alerts', 'morning', 'prices', 'weather']) this.timer(t, null); }

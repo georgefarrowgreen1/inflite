@@ -9,7 +9,7 @@ interface Sub { endpoint: string; options: { applicationServerKey: ArrayBuffer }
 interface Row extends NoticeDevice { account: string; access: string; endpoint: string }
 const KEY = 'BAAA', bytes = (s: string) => Uint8Array.from(Buffer.from(s, 'base64url')).buffer;
 class CallFailed extends Error { code: string; constructor(code: string, message = code) { super(message); this.code = code; } }
-const at = { sub: null as Sub | null, permission: 'default' as NotificationPermission, says: 'granted' as NotificationPermission, asked: 0, refuse: false, away: false, down: '', access: 'one', rows: [] as Row[], called: [] as string[], store: new Map<string, string>(), kept: new Map<string, unknown>(), n: 0, slow: 0, app: null as { notices: string; endpoint: string } | null };
+const at = { sub: null as Sub | null, permission: 'default' as NotificationPermission, says: 'granted' as NotificationPermission, asked: 0, refuse: false, away: false, down: '', access: 'one', rows: [] as Row[], called: [] as string[], store: new Map<string, string>(), kept: new Map<string, unknown>(), n: 0, slow: 0, app: null as { notices: string; endpoint: string } | null, /** the push company, the app or InFlite hasn't answered yet */ held: null as Promise<void> | null };
 const me = signal<{ account: string } | null>({ account: 'acc_maya' }), idOf = (endpoint: string) => `id of ${endpoint}`;
 const soon = (ms = at.slow) => new Promise<void>((r) => { if (ms) setTimeout(r, ms); else r(); });
 // (ending one ends whichever this site has now, as it does in Chrome, however old the one it's asked by)
@@ -20,16 +20,16 @@ async function call(name: string, a: { body?: Record<string, never> } = {}): Pro
   if (name === 'push.on') { at.rows = [...at.rows.filter((r) => r.endpoint !== b!.endpoint && !(r.state === 'lost' && r.name === b!.device)), { id: idOf(b!.endpoint), endpoint: b!.endpoint, name: b!.device, account: who, access: at.access, here: true, made: '2026-12-22T09:00:00Z', state: 'ok' }]; return { ok: true, id: idOf(b!.endpoint) }; }
   if (name === 'push.off') { at.rows = at.rows.filter((r) => !(r.account === who && (r.endpoint === b!.endpoint || r.id === b!.endpoint))); return { ok: true }; } throw new Error(name);
 }
-const plain = <T,>(go: () => Promise<T>) => go(), manager = { getSubscription: async () => { await soon(); return at.sub; }, subscribe: async () => { if (at.refuse) throw new Error('NotAllowedError'); return at.sub ??= make(); } };
+const plain = <T,>(go: () => Promise<T>) => go(), manager = { getSubscription: async () => { await soon(); return at.sub; }, subscribe: async () => { await at.held; if (at.refuse) throw new Error('NotAllowedError'); return at.sub ??= make(); } };
 Object.assign(globalThis, {
-  pretend: { CallFailed, call, me, online: { peek: () => !at.away }, latest: async () => at.app, ask: async () => ({ endpoint: at.app!.endpoint, keys: { p256dh: 'AAAA', auth: 'AAAA' } }), plainly: (p: Promise<unknown>) => p, kept: { get: async (k: string) => at.kept.get(k), set: async (k: string, v: unknown) => { at.kept.set(k, v); } }, load: Object.assign(plain, { quietly: plain }), refresh: async () => {}, answer: async (name: string) => { try { return { data: await call(name), old: false }; } catch (e) { if (at.away) return { data: { devices: [], missed: [] }, old: true }; throw e; } } },
+  pretend: { CallFailed, call, me, online: { peek: () => !at.away }, latest: async () => at.app, ask: async (what: string) => { if (what === 'notices.off') { at.app!.notices = 'off'; return { endpoint: at.app!.endpoint }; } await at.held; at.app!.notices = 'on'; return { endpoint: at.app!.endpoint, keys: { p256dh: 'AAAA', auth: 'AAAA' } }; }, plainly: (p: Promise<unknown>) => p, kept: { get: async (k: string) => at.kept.get(k), set: async (k: string, v: unknown) => { at.kept.set(k, v); } }, load: Object.assign(plain, { quietly: plain }), refresh: async () => {}, answer: async (name: string) => { try { return { data: await call(name), old: false }; } catch (e) { if (at.away) return { data: { devices: [], missed: [] }, old: true }; throw e; } } },
   PushManager: class {}, Notification: { get permission() { return at.permission; }, requestPermission: async () => { at.asked++; if (at.permission === 'default') at.permission = at.says; return at.permission; } }, matchMedia: () => ({ matches: false }),
   localStorage: { getItem: (k: string) => at.store.get(k) ?? null, setItem: (k: string, v: string) => { at.store.set(k, v); }, removeItem: (k: string) => { at.store.delete(k); } },
 });
 let last: Promise<unknown> = Promise.resolve();
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: { request: (_: string, go: () => Promise<unknown>) => { const mine = last.then(go, go); last = mine.catch(() => {}); return mine; } }, userAgent: 'Macintosh Chrome/143', maxTouchPoints: 0, serviceWorker: { getRegistration: async () => ({ active: {}, pushManager: manager }) } } });
-const { keepNotified, notifying, notify, stayOn, stopNotifying } = await import('../src/notices.ts'), tab = '../src/notices.ts?another', { stayOn: inAnother } = await import(tab) as typeof import('../src/notices.ts');
-beforeEach(() => { Object.assign(at, { sub: null, permission: 'default', says: 'granted', asked: 0, refuse: false, away: false, down: '', access: 'one', rows: [], called: [], slow: 0, app: null }); at.store.clear(); at.kept.clear(); Object.assign(globalThis, { webkit: undefined }); me.value = { account: 'acc_maya' }; });
+const { keepNotified, letGoHere, notifying, notify, stayOn, stopNotifying } = await import('../src/notices.ts'), tab = '../src/notices.ts?another', { stayOn: inAnother } = await import(tab) as typeof import('../src/notices.ts');
+beforeEach(() => { Object.assign(at, { sub: null, permission: 'default', says: 'granted', asked: 0, refuse: false, away: false, down: '', access: 'one', rows: [], called: [], slow: 0, app: null, held: null }); at.store.clear(); at.kept.clear(); Object.assign(globalThis, { webkit: undefined }); me.value = { account: 'acc_maya' }; });
 const mine = () => at.rows.map((r) => [r.account, r.access, r.endpoint === at.sub?.endpoint, r.state]), pushes = () => at.called.filter((c) => c === 'push.on').length;
 
 /* ---- staying on ---- */
@@ -74,6 +74,27 @@ test('two tabs opening at once don’t end each other’s', async () => { await 
 test('in the iPhone app, InFlite is told again when a new sign-in has lost it, and of a new address in place of the old one', async () => {
   Object.assign(globalThis, { webkit: { messageHandlers: { inflite: { postMessage: async () => {} } } } }); at.app = { notices: 'off', endpoint: 'https://push.example/phone' }; const rows = () => at.rows.map((r) => [r.access, r.endpoint]); await stayOn(); assert.deepEqual(rows(), [], 'never asked for');
   at.app.notices = 'on'; await keepNotified(); assert.deepEqual(rows(), [['one', 'https://push.example/phone']]); await stayOn(); assert.equal(pushes(), 1); at.rows = []; at.access = 'two'; await stayOn(); assert.deepEqual(rows(), [['two', 'https://push.example/phone']]); at.app.endpoint = 'https://push.example/changed'; await stayOn(); assert.deepEqual(rows(), [['two', 'https://push.example/changed']]);
+});
+
+/* ---- signing out ---- */
+/** Holds up whatever's asked next, until it's let go. */
+const hold = () => { let go = () => {}; at.held = new Promise<void>((ok) => { go = () => { at.held = null; ok(); }; }); return go; }, later = () => new Promise<void>((r) => { setTimeout(r, 5); });
+test('signed out while this browser’s still being given an address: it’s ended, and InFlite’s never told of it, whoever is there by then', async () => {
+  for (const next of [null, { account: 'acc_tom' }, { account: 'acc_maya' }]) {
+    await notify(); at.sub = null; at.rows = []; at.called = []; me.value = { account: 'acc_maya' }; const go = hold(), was = stayOn().catch(() => {}); await later(); const gone = letGoHere(); me.value = null; me.value = next; go(); await was; await gone;
+    assert.deepEqual([at.sub, at.rows, at.store.size, pushes()], [null, [], 0, 0], next?.account); if (next) assert.equal(await stayOn().then(notifying), 'off', 'and it isn’t taken as asked for'); me.value = { account: 'acc_maya' };
+  }
+});
+test('signed out while a tap on the switch is waiting: whoever’s there next hasn’t asked', async () => { const go = hold(), was = notify(); was.catch(() => {}); await later(); const gone = letGoHere(); me.value = { account: 'acc_tom' }; go(); await assert.rejects(was); await gone; assert.deepEqual([at.sub, at.rows, at.store.size], [null, [], 0]); });
+test('a page that went before it could let go of the address: the next one does, and it can be turned on again', async () => {
+  for (const who of ['acc_maya', 'acc_tom']) { at.permission = 'granted'; at.sub = make(); at.store.set('inflite:notices', '{"who":""}'); me.value = { account: who }; await stayOn(); assert.deepEqual([at.sub, at.rows, at.store.size], [null, [], 0], who); }
+  at.sub = make(); const was = at.sub; at.store.set('inflite:notices', '{"who":""}'); assert.equal(await notify(), 'on'); assert.notEqual(at.sub, was, 'never the last person’s own'); assert.deepEqual(mine(), [['acc_tom', 'one', true, 'ok']]);
+});
+test('signed out in the iPhone app while iOS is still finding its address: the app’s are off, and whoever’s next is told nothing they didn’t ask for', async () => {
+  Object.assign(globalThis, { webkit: { messageHandlers: { inflite: { postMessage: async () => {} } } } });
+  for (const next of [null, { account: 'acc_tom' }]) { at.app = { notices: 'on', endpoint: 'https://push.example/phone' }; me.value = { account: 'acc_maya' }; const go = hold(), was = keepNotified().catch(() => {}); await later(); const gone = letGoHere(); me.value = next; go(); await was; await gone; assert.deepEqual([at.app.notices, at.rows, at.store.size, pushes()], ['off', [], 0, 0]); }
+  // (and by the switch, which waits for iOS too)
+  me.value = { account: 'acc_maya' }; const go = hold(), was = notify(); was.catch(() => {}); await later(); me.value = { account: 'acc_tom' }; go(); await assert.rejects(was); assert.deepEqual([at.app!.notices, at.rows], ['off', []]);
 });
 
 /* ---- with no page open ---- */
