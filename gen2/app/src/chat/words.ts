@@ -1,7 +1,7 @@
 // What's shown: the chats, and one chat with its lines, made of what this device keeps, what's still to go, and the words, which are opened as they're
 // wanted and only ever in memory. It follows the store and never the network, so everything's the same with no connection. What's written is put in
 // what's shown at the moment it's written, not read back: something that was waiting and is now said would otherwise be gone for a moment in between.
-import { batch, computed, effect, signal, type ReadonlySignal, type Signal } from '@preact/signals';
+import { batch, computed, effect, signal, untracked, type ReadonlySignal, type Signal } from '@preact/signals';
 import { addressOf, failed, type CallFailed } from '@inflite/client';
 import type { ChatAsk, ChatMe, ChatPerson, ChatRow, LaterRow, MarkRow, Said } from '@inflite/contract';
 import type { Asked, Body, Chat, Draft, Going, Had, Happened, Later, Line, Mark, Marked, Me, More, NotShown, Pal, ReadBy, Talk, Them } from './index.ts';
@@ -27,14 +27,14 @@ export interface ShownDeps {
 }
 export interface Shown {
   chats: ReadonlySignal<Chat[] | null>; friends: ReadonlySignal<Pal[]>; asks: ReadonlySignal<Asked[]>; unread: ReadonlySignal<number>; mine: ReadonlySignal<Me | null>; outgoing: ReadonlySignal<Outgoing[]>;
-  /** One chat, for useTalk to wrap: `use` while it's on the screen. The same `id` and `at` give the same one while anybody's using it. */ talk(id: string, at?: string): { talk: ReadonlySignal<Talk>; use(): () => void };
+  /** One chat, for useTalk to wrap: `use` while it's on the screen. The same `id` and `at` give the same one while anybody's using it. */ talk(id: string, at?: string): { talk: ReadonlySignal<Talk>; use(): () => void }; /** Those at the top of the list are had ready from now on, so that they open at once. For a quiet moment */ ready(): void;
   /** What was said, opened: from memory, or a few at a time. For search, forwarding, reports. */ words(all: Said[]): Promise<Map<string, Opened>>;
   readBy(id: string): Promise<ReadBy>; allOf(chat: string, what: 'photos' | 'files' | 'links'): Promise<{ line: string; at: number; file?: Had; link?: string }[]>; line(id: string): Promise<Line | null>;
   /** A key was agreed to, or a list came: what couldn't be opened is tried again. */ again(): void; stop(): void;
 }
 /** How many are opened between two breaths, how many lines are fetched at once, and the most a chat's opened with when there's a lot that's new. */
 export const AT_ONCE = 25, LINES = 50, NEW_MOST = 300, /** words are let go of after this long out of sight */ FORGET = 10 * 60e3;
-const TAIL = 12, DAY = 864e5, MINUTE = 60e3, HERE_NOW = 2 * MINUTE, LINGERS = 10e3;
+const TAIL = 12, DAY = 864e5, MINUTE = 60e3, HERE_NOW = 2 * MINUTE, LINGERS = 10e3, /** how many chats are had ready */ READY = 6;
 const ms = (s: string | undefined) => s ? Date.parse(s) : 0, first = (name: string) => name.trim().split(/\s+/)[0] || name, byAt = (a: Said, b: Said) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0;
 const listed = (all: string[]) => all.length < 2 ? all[0] ?? '' : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
 
@@ -77,7 +77,7 @@ export function shown(d: ShownDeps): Shown {
   }
   const until = (all: Want[]) => new Promise<void>((ok) => { if (over) return ok(); const keys = new Set(all.filter((w) => opened.get(w.key)?.sig !== w.sig).map((w) => w.key)); if (!keys.size) return ok(); waiters.push({ keys, ok }); want(all, true); });
   /** Everything that's shown now, or would be. */
-  const need = () => { if (!asleep) want([...[...tails.peek().values()].flatMap((t) => t.said.slice(-2).filter(isWords).map(forSaid)), ...out.peek().filter((o) => 'box' in o && o.box).map(forOut), ...[...windows.values()].flatMap((w) => w.used || !w.left ? [...w.said.peek().filter(isWords).map(forSaid), ...[...w.marks.peek().values()].flat().map(forMark), ...[...laters.peek().values()].filter((l) => l.chat === w.chat.peek()).map(forLater)] : [])]); };
+  const need = () => { if (!asleep) want([...[...tails.peek().values()].flatMap((t) => t.said.slice(-2).filter(isWords).map(forSaid)), ...out.peek().filter((o) => 'box' in o && o.box).map(forOut), ...[...windows.values()].flatMap((w) => w.used || !w.left || early.has(w) ? [...w.said.peek().filter(isWords).map(forSaid), ...[...w.marks.peek().values()].flat().map(forMark), ...[...laters.peek().values()].filter((l) => l.chat === w.chat.peek()).map(forLater)] : [])]); };
   const saidIn = (s: Said): Opened | undefined => had<Opened | null>(s.id, sigOf(s)) ?? (opened.get(s.id)?.sig === sigOf(s) ? { not: 'locked' } : undefined);
   let slept = 0;
 
@@ -170,11 +170,12 @@ export function shown(d: ShownDeps): Shown {
   const from = (chat: string) => { const b = backs.peek().get(chat); return b === true ? '' : b ?? rows.peek().get(chat)?.last ?? ''; };
   const marksOf = async (all: Said[]) => { const m = new Map<string, MarkRow[]>(); for (const x of all.length ? await db.marksOn(all.map((s) => s.id)) : []) m.set(x.msg, [...m.get(x.msg) ?? [], x]); return m; };
   /** Shows what there is from one place to another, or to the newest, as it is once it's been read: something may be written meanwhile. */
-  async function show(w: Window, a: string | undefined, z?: string, to: { short?: boolean } = {}): Promise<void> {
+  async function show(w: Window, a: string | undefined, z?: string, to: { short?: boolean; /** what there is from there on, when it's just been read, and what `wrote` was before it was */ had?: { n: number; all: Said[] } } = {}): Promise<void> {
     const chat = w.chat.peek()!;
-    for (;;) {
-      const n = wrote, all = a === undefined ? await db.page(chat, { ...(z ? { before: z } : {}), most: Infinity }) : [await db.get('said', [chat, a]), ...await db.page(chat, { after: a, ...(z ? { before: z } : {}), most: Infinity }), z && z !== a ? await db.get('said', [chat, z]) : undefined].filter((x): x is Said => !!x);
-      const is = all.filter((x) => x.at >= from(chat)), marks = await marksOf(is), before = is[0] ? await db.page(chat, { before: is[0].at, most: 1 }) : []; if (w.over) return; if (n !== wrote) continue;
+    // (whatever doesn't need the one before it is asked for with it: on a slow phone each wait on the disk is a good part of how long a chat takes to open)
+    for (let { had } = to; ; had = undefined) {
+      const n = had?.n ?? wrote, all = had?.all ?? (a === undefined ? await db.page(chat, { ...(z ? { before: z } : {}), most: Infinity }) : (await Promise.all([db.get('said', [chat, a]), db.page(chat, { after: a, ...(z ? { before: z } : {}), most: Infinity }), z && z !== a ? db.get('said', [chat, z]) : undefined])).flat().filter((x): x is Said => !!x));
+      const is = all.filter((x) => x.at >= from(chat)), [marks, before] = await Promise.all([marksOf(is), is[0] ? db.page(chat, { before: is[0].at, most: 1 }) : []]); if (w.over) return; if (n !== wrote) continue;
       batch(() => { w.said.value = is; w.marks.value = marks; if (to.short !== undefined) w.short.value = to.short; w.more.value = backs.peek().get(chat) !== true || !!before[0] && before[0].at >= from(chat); }); need(); return;
     }
   }
@@ -186,7 +187,7 @@ export function shown(d: ShownDeps): Shown {
       const s = await find(w, chat, w.at); if (w.over) return;
       if (s) { const [a, b] = await Promise.all([db.page(chat, { before: s.at, most: LINES / 2 }), db.page(chat, { after: s.at, most: LINES / 2 + 1 })]), more = b.length > LINES / 2; if (w.over) return; await show(w, a[0]?.at ?? s.at, more ? b.at(-2)!.at : undefined, { short: more }); newAt(w, how.unread, upto); w.ready.value = true; return; }
     }
-    const all = (await db.page(chat, { most: Math.max(LINES, Math.min(NEW_MOST, how.unread + 10)) })).filter((s) => s.at >= from(chat)); if (w.over) return; await show(w, all[0]?.at, undefined, { short: false }); newAt(w, how.unread, upto); w.ready.value = true;
+    const n = wrote, all = (await db.page(chat, { most: Math.max(LINES, Math.min(NEW_MOST, how.unread + 10)) })).filter((s) => s.at >= from(chat)); if (w.over) return; await show(w, all[0]?.at, undefined, { short: false, had: { n, all } }); newAt(w, how.unread, upto); w.ready.value = true;
     // (this device may have next to nothing of it yet)
     if (all.length < 10 && backs.peek().get(chat) !== true) void older(w);
   }
@@ -241,8 +242,11 @@ export function shown(d: ShownDeps): Shown {
     });
     windows.set(key, w); void begin(w); void letGo(key, w); return w;
   }
+  /** Those that are ready and nobody's opened yet. One that's opened is let go of as any is, and then had ready again. */
+  const early = new Set<Window>(); let wants = false;
+  const ready = () => { if (!wants || over) return; const top = (chats.peek() ?? []).slice(0, READY).map((c) => c.id); for (const w of early) if (!top.includes(w.id) || windows.get(`${w.id} `) !== w) { early.delete(w); w.over = true; if (windows.get(`${w.id} `) === w) windows.delete(`${w.id} `); } for (const id of top) if (!windows.has(`${id} `)) { const w = windowOf(id); w.left = true; early.add(w); } };
   /** Once nobody's been looking at it for a little. */
-  const letGo = async (key: string, w: Window) => { await pause(LINGERS); if (!w.used && windows.get(key) === w) { w.over = true; windows.delete(key); } };
+  const letGo = async (key: string, w: Window) => { await pause(LINGERS); if (!w.used && windows.get(key) === w && !early.has(w)) { w.over = true; windows.delete(key); ready(); } };
 
   /* ---- following what's written ---- */
   const upsert = (all: Said[], s: Said): Said[] => { const i = all.findIndex((x) => x.id === s.id); if (i >= 0) { const to = [...all]; to[i] = s; return all[i]!.at === s.at ? to : to.sort(byAt); } return !all.length || s.at > all.at(-1)!.at ? [...all, s] : [...all, s].sort(byAt); };
@@ -299,6 +303,7 @@ export function shown(d: ShownDeps): Shown {
   const off = [
     db.heard((all) => { if (waiting) waiting.push(all); else follow(all); }),
     d.kept.heard((name, here) => { const chat = draftName(name); if (!here && chat) for (const w of windows.values()) if (w.chat.peek() === chat) void draft(w, chat); }),
+    effect(() => { void chats.value; untracked(ready); }),
     effect(() => { if (d.seen.value) { slept++; clock.value = now(); if (asleep) { asleep = false; queueMicrotask(need); } } else { const n = ++slept; void pause(FORGET).then(() => { if (n !== slept || over) return; asleep = true; for (const k of [...wanted.keys()]) if (!waiters.some((x) => x.keys.has(k))) wanted.delete(k); opened.clear(); more.value++; }); } }),
   ];
   void (async () => { while (!over) { await pause(MINUTE); if (!over && d.seen.peek()) clock.value = now(); } })();
@@ -315,10 +320,10 @@ export function shown(d: ShownDeps): Shown {
   };
   const whole = async (id: string): Promise<{ s: Said; c: ChatRow } | null> => { await start; const s = await db.said(id), c = s && rows.peek().get(s.chat); return s && c ? { s, c } : null; };
   return {
-    chats, friends, asks, unread, mine, outgoing, words,
+    chats, friends, asks, unread, mine, outgoing, words, ready() { wants = true; ready(); },
     talk(id, at) {
       const w = windowOf(id, at), key = `${id} ${at ?? ''}`;
-      return { talk: w.talk, use() { if (w.over && !over) { w.over = w.left = w.begun = false; w.ready.value = false; windows.set(key, w); void begin(w); } w.used++; if (w.left) { w.left = false; const c = rows.peek().get(w.chat.peek() ?? ''); if (c) { newAt(w, mineIn(c).unread, [c.mine.read, readTo.get(c.id) ?? ''].sort().at(-1)!); void draft(w, c.id); void afresh(w); } } let done = false; return () => { if (done) return; done = true; if (!--w.used) { w.left = true; void letGo(key, w); } }; } };
+      return { talk: w.talk, use() { if (w.over && !over) { w.over = w.left = w.begun = false; w.ready.value = false; windows.set(key, w); void begin(w); } w.used++; early.delete(w); if (w.left) { w.left = false; const c = rows.peek().get(w.chat.peek() ?? ''); if (c) { newAt(w, mineIn(c).unread, [c.mine.read, readTo.get(c.id) ?? ''].sort().at(-1)!); void draft(w, c.id); void afresh(w); } } let done = false; return () => { if (done) return; done = true; if (!--w.used) { w.left = true; void letGo(key, w); } }; } };
     },
     async line(id) { const f = await whole(id); if (!f) { const its = () => out.peek().filter((x) => x.id === id), o = its().find((x) => x.do === 'say'); if (!o) return null; await until(its().filter((x) => 'box' in x && x.box).map(forOut)); return lineOfOut(o, its()); } const on = await db.marksOn([id]), of = out.peek().filter((o) => o.id === id && 'box' in o && o.box); await until([...(isWords(f.s) ? [forSaid(f.s)] : []), ...on.map(forMark), ...of.map(forOut)]); return lineOf(f.s, on, f.c, out.peek().filter((o) => o.chat === f.c.id)); },
     async readBy(id) {

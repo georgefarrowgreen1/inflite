@@ -30,7 +30,7 @@ export function matched(text: string, words: string[]): { sub: string; marks: [n
   for (const w of words) for (let i = p.t.indexOf(w); i >= 0; i = p.t.indexOf(w, i + w.length)) { const s = p.at(i), last = p.at(i + w.length - 1), e = p.at(i + w.length) > last ? p.at(i + w.length) : last + 1; if (s >= z) break; if (s >= a) marks.push([s - a + lead.length, Math.min(e, z) - a + lead.length]); }
   marks.sort((x, y) => x[0] - y[0]); const joined: typeof marks = []; for (const m of marks) { const l = joined.at(-1); if (l && m[0] <= l[1]) l[1] = Math.max(l[1], m[1]); else joined.push(m); } return { sub, marks: joined };
 }
-export interface SearchDeps { db: ChatDb; account: string; shown: Pick<Shown, 'words'> & { chats: ReadonlySignal<Chat[] | null> }; pause?(ms: number): Promise<unknown>; /** The next time there's nothing else to do, and they can see this. Without it nothing's opened before it's asked for */ quiet?(): Promise<unknown> }
+export interface SearchDeps { db: ChatDb; account: string; shown: Pick<Shown, 'words'> & Partial<Pick<Shown, 'ready'>> & { chats: ReadonlySignal<Chat[] | null> }; pause?(ms: number): Promise<unknown>; /** The next time there's nothing else to do, and they can see this. Without it nothing's opened before it's asked for */ quiet?(): Promise<unknown> }
 /** How many are opened ahead in one go, and how long before they're gone through again: they're let go of once the page has been out of sight for a while (words.ts). */
 const AHEAD = 50, AGAIN = 5 * 60e3;
 const seen = () => new Promise<void>((ok) => { if (!document.hidden) return ok(); const on = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', on); ok(); } }; document.addEventListener('visibilitychange', on); });
@@ -55,7 +55,7 @@ export function searcher(d: SearchDeps) {
   /** Everything's opened in quiet moments, the newest first: a chat opens with its words in it, and what's looked for is found at once. */
   async function ahead(): Promise<void> {
     if (!quiet || going || performance.now() - last < AGAIN || !d.shown.chats.peek()?.length) return; going = true;
-    try { await quiet(); const those = await all(); for (let i = 0; i < those.length; i += AHEAD) { await quiet(); await d.shown.words(those.slice(i, i + AHEAD)); } last = performance.now(); } catch { /* (it's opened when it's looked for) */ last = performance.now(); } finally { going = false; }
+    try { await quiet(); d.shown.ready?.(); const those = await all(); for (let i = 0; i < those.length; i += AHEAD) { await quiet(); await d.shown.words(those.slice(i, i + AHEAD)); } last = performance.now(); } catch { /* (it's opened when it's looked for) */ last = performance.now(); } finally { going = false; }
   }
   if (quiet) effect(() => { if (d.shown.chats.value?.length) void ahead(); });
 
