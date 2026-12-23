@@ -68,6 +68,18 @@ node tools/release.mjs live --back .state/releases/live-…-status.json
 
 A file from here goes back to the status page alone, and one from an ordinary release never touches it. From GitHub it’s “Put InFlite 2 on staging or live”: choose “release the status page”, or “go back” with that run’s number.
 
+## At `status.inflite.ai`
+
+That’s the older InFlite’s status page until it’s given to this one ([going live](going-live.md), section 10, row 3). Three things, in this order:
+
+1. The one that’s out has both addresses in its `ORIGINS`, as it does from 2.5. The switch asks it, and refuses until it has: at an address it doesn’t know, nobody could ask to be told and the owner couldn’t sign in.
+2. `node tools/switch.mjs live status --go`. Pages asked for there are sent on to `status2.inflite.ai` until the next step.
+3. In `services/status/wrangler.jsonc`, make `OWN` `https://status.inflite.ai`, and `STATUS_ORIGIN` in `services/web/wrangler.jsonc` the same. Send the status page by itself, then an ordinary release. From then on `status2.inflite.ai` sends pages on to it, and goes on answering what programs ask. Not before step 2: it would send everyone to the older page, and the release would fail.
+
+Browsers that asked to be told at `status2.inflite.ai` still are. The owner signs in once more at the new address.
+
+*To go back:* step 3 the other way round, then `node tools/switch.mjs live status --back`.
+
 ## When work might stop something
 
 Say so first, and nobody’s told that something broke. Sign in at the page and choose **Plan some work**: what it is, when, how long and which parts. What’s covered isn’t counted in the ninety days. A release never plans any by itself. When it gives a database something new and nothing’s planned, it says so.

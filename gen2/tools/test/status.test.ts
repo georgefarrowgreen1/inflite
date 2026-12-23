@@ -74,6 +74,9 @@ test('the watch waits longer before it’s believed, and lets pass only a page t
 test('the watch looks at both, each by itself, and at the status page as an address that may not be there yet', () => {
   const file = readFileSync(join(import.meta.dirname, '../../../.github/workflows/gen2-watch.yml'), 'utf8'), jobs = file.slice(file.indexOf('\njobs:')).split(/^ {2}(?=\w+:$)/m).slice(1); assert.equal(jobs.length, 2); assert.equal(jobs[1]!.match(/node tools\/release\.mjs live --only status --check/g)!.length, 2); assert.match(jobs[1]!, /= 3 /); assert.doesNotMatch(jobs[1]!, /needs:/, 'or it wouldn’t look when InFlite’s down');
 });
+test('the deploy workflow can say what astra needs to be given, and says it of nothing else', () => {
+  const file = readFileSync(join(import.meta.dirname, '../../../.github/workflows/gen2-deploy.yml'), 'utf8'); assert.match(file, /\n {6}mac:\n[^]*?type: boolean\n {8}default: false/); assert.match(file, /MAC: \$\{\{ inputs\.mac && inputs\.step == 'astra' && '--mac-done' \|\| '' \}\}/); assert.match(file, /node tools\/switch\.mjs "\$SITE" "\$STEP" --go \$MAC\n/); assert.match(file, /node tools\/switch\.mjs "\$SITE" "\$STEP" --back\n/);
+});
 test('the deploy workflow can send it, and only it', () => {
   const file = readFileSync(join(import.meta.dirname, '../../../.github/workflows/gen2-deploy.yml'), 'utf8'); assert.match(file, /options: \[.*release the status page.*\]/); assert.match(file, /ONLY: \$\{\{ inputs\.what == 'release the status page' && '--only status' \|\| '' \}\}/); assert.match(file, /node tools\/release\.mjs "\$SITE" \$ONLY --go/); assert.match(file, /node tools\/ready\.mjs "\$SITE" \$ONLY/);
 });
