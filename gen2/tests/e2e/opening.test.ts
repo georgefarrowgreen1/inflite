@@ -39,7 +39,9 @@ test('the stylesheet isn’t there for the first seconds: nobody sees it without
   anew(); const { c, p, refused } = await fresh(); lose(NAME('ui', 'css'), 3.5); await p.goto('/'); await p.getByText(CALM).waitFor(); await mark(p); await p.getByText(CALM).waitFor({ state: 'detached' }); await welcome(p); assert.ok(await styled(p)); assert.ok(await same(p)); assert.equal(pages(), 1); assert.deepEqual(refused, []); await c.close();
 });
 test('the welcome’s own file isn’t there for the first seconds: it opens by itself', { timeout: 90_000 }, async () => {
-  anew(); const { c, p } = await fresh(); lose(NAME('welcome'), 3.5); await p.goto('/'); await welcome(p); assert.equal(await p.getByText('This screen couldn’t be opened').count(), 0); assert.ok(asked.some((a) => a.status === 404)); assert.ok(pages() <= 2); await c.close();
+  anew(); const { c, p } = await fresh(); lose(NAME('welcome'), 3.5); await p.goto('/');
+  // (its name is there while it's waited for; what can be pressed comes with it)
+  await p.locator('#main').getByRole('button').or(p.locator('#main').getByRole('link')).first().waitFor(); assert.equal(await p.getByText('This screen couldn’t be opened').count(), 0); assert.ok(asked.some((a) => a.status === 404)); assert.ok(pages() <= 2); await c.close();
 });
 test('only the page’s own first files count: with InFlite open, nothing else that doesn’t come covers it or opens it again', { timeout: 60_000 }, async () => {
   anew(); const { c, p } = await fresh(); await p.goto('/'); await welcome(p); await mark(p);
