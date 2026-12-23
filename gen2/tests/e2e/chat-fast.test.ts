@@ -1,28 +1,50 @@
+// How fast Chat is with 5,000 messages on this device, in a browser slowed six times: a chat's there in under 100 ms from being pressed, and what's looked for is
+// found in under 400. What the first visit loads is held to 60 KB by the build itself (tools/build.mjs, MOST).
+// Each is done several times over, afresh, and it's the quickest that counts: whatever else the machine is doing only ever makes one slower, and what's slow in
+// Chat makes every one of them slow. How long each took is said when it's too long.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict';
 import { sealSaid } from '@inflite/crypto'; import { newId } from '@inflite/server';
-import { DAY, MAYA, NAN, TOM, ago, place, town, type Place } from './chat-whole.ts';
+import { DAY, MAYA, NAN, TOM, place, town, type Person, type Place } from './chat-whole.ts';
+
+const ALL = 5000, TIMES = 7, SLOW = 6, OPENS = 100, FINDS = 400;
 let at: Place; before(async () => { at = await place(); }, { timeout: 120_000 }); after(() => at?.shut());
-const ALL = 5000, WORDS = 'the lake was still when we set off and by noon the wind had come round so we took the long way back past the mill and the old bridge'.split(' ');
-test('probe', { timeout: 500_000 }, async () => {
-  const t = await town(), m = await at.on(t.w, MAYA, {}), id = await t.w.pair(MAYA, TOM), nan = await t.w.pair(MAYA, NAN), tom = await t.on(TOM), n = await t.on(NAN); try {
-    await tom.h.say(id, { t: 'The first' }); await tom.gone(); await ago(t.w, id, 400); await tom.h.say(id, { t: 'The newest' }); await tom.gone(); await n.h.say(nan, { t: 'Hello from Nan' }); await n.gone(); await m.at('/people'); await m.locator('#main').getByText('The newest').waitFor();
-    const his = t.w.mine(TOM), to = { [MAYA]: m.key(), [TOM]: his.key }; let s0 = performance.now();
-    const rows = await Promise.all(Array.from({ length: ALL }, async (_, i) => { const by = TOM, me = his, mid = newId('msg'), words = Array.from({ length: 4 + i % 17 }, (_, j) => WORDS[(i * 7 + j * 5) % WORDS.length]).join(' ') + (i % 11 ? '' : ' café') + (i === 40 ? ' lantern' : ''), b = await sealSaid(me, { kind: 'said', chat: id, id: mid, n: 0 }, { v: 1, t: words }, to); return { id: mid, chat: id, by, at: new Date(Date.now() - 390 * DAY + i * (389 * DAY / ALL)).toISOString(), form: 2, n: 0, key: b.key, body: b.body, wrap: b.wraps[MAYA] }; }));
-    console.log('sealed', performance.now() - s0);
-    await m.evaluate(async (all) => { const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open('inflite2-chat-acc_maya'); r.onsuccess = () => ok(r.result); }), tx = db.transaction('said', 'readwrite'), s = tx.objectStore('said'), one = await new Promise<object>((ok) => { const r = s.getAll(); r.onsuccess = () => ok(r.result[0]); }); console.info(JSON.stringify(Object.keys(one))); for (const x of all) s.put({ ...one, ...x }); await new Promise((ok) => { tx.oncomplete = ok; }); db.close(); }, rows);
-    const cdp = await m.context().newCDPSession(m);
+const WORDS = 'the lake was still when we set off and by noon the wind had come round so we took the long way back past the mill and the old bridge'.split(' ');
+/** From four words to twenty, some with an accent in them. One of them, long ago, says something that no other does. */
+const saying = (i: number) => `${Array.from({ length: 4 + i % 17 }, (_, j) => WORDS[(i * 7 + j * 5) % WORDS.length]).join(' ')}${i % 11 ? '' : ' to the café'}${i === 40 ? ' with a lantern' : ''}`;
 
-
-    { const rate = 6; await m.at('/people'); await m.locator('#main').getByText('The newest').waitFor(); await m.evaluate(() => whole.chat.search('lantern')); await cdp.send('Emulation.setCPUThrottlingRate', { rate });
-      const again = (name: string, last: string) => m.evaluate(async ([name, last]) => { const link = [...document.querySelectorAll<HTMLElement>('#main a')].find((a) => a.closest('.i-people-line')?.textContent?.includes(name!))!, t0 = performance.now(); link.click(); const c = performance.now(); for (;;) { const p = [...document.querySelectorAll('#pane .i-talk-msg')].at(-1); if (p?.textContent?.includes(last!)) break; await new Promise(requestAnimationFrame); } return [Math.round(c - t0), Math.round(performance.now() - t0)]; }, [name, last] as const);
-      for (let i = 0; i < 3; i++) { console.log('nan', await again('Nan Hill', 'Hello from Nan'), 'tom', await again('Tom Reyes', 'The newest')); await m.waitForTimeout(300); }
-      await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
-      const total = new Map<string, number>(), self = new Map<string, number>(); let whole_ = 0;
-      for (let i = 0; i < 6; i++) { await again('Nan Hill', 'Hello from Nan'); await m.waitForTimeout(400); await cdp.send('Profiler.start'); console.log(await again('Tom Reyes', 'The newest')); const { profile } = await cdp.send('Profiler.stop'); await m.waitForTimeout(400);
-        const by = new Map(profile.nodes.map((n) => [n.id, n])), up = new Map<number, number>(); for (const n of profile.nodes) for (const c of n.children ?? []) up.set(c, n.id); const nm = (id: number) => { const f = by.get(id)!.callFrame; return `${f.functionName || '?'}:${f.lineNumber}`; };
-        profile.samples!.forEach((x, i) => { const d = profile.timeDeltas![i]! / 6000; whole_ += d; self.set(nm(x), (self.get(nm(x)) ?? 0) + d); const had = new Set<string>(); for (let k: number | undefined = x; k !== undefined; k = up.get(k)) had.add(nm(k)); for (const h of had) total.set(h, (total.get(h) ?? 0) + d); }); }
-      const top = (m: Map<string, number>, n: number) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', '); console.log('all', whole_.toFixed(0)); console.log('SELF', top(self, 40)); console.log('TOTAL', top(total, 90));
-    }
-    assert.fail('only looking');
+/** Maya, with a chat of 5,000 with Tom, all said in the last four weeks, and one of a single message with Nan. (They're put on her device as they'd have come, each sealed to her: saying so many would only take long.) */
+async function many(go: (m: Person, tom: string, slow: (on: boolean) => Promise<unknown>) => Promise<void>): Promise<void> {
+  const t = await town(), m = await at.on(t.w, MAYA), his = t.w.mine(TOM); try {
+    const tom = await t.w.pair(MAYA, TOM), nan = await t.w.pair(MAYA, NAN); await t.w.DB.prepare('UPDATE members SET joined = joined - ?1, "read" = "read" - ?1').bind(29 * DAY).run();
+    for (const [who, chat, says] of [[TOM, tom, 'The newest'], [NAN, nan, 'Hello from Nan']] as const) { const d = await t.on(who); await d.h.say(chat, { t: says }); await d.gone(); }
+    await m.at(`/people/chat/${tom}`); await m.msg('The newest').waitFor(); await m.evaluate(() => whole.chat.caughtUp());
+    const now = Date.now(), all = await Promise.all(Array.from({ length: ALL }, async (_, i) => { const id = newId('msg'), b = await sealSaid(his, { kind: 'said', chat: tom, id, n: 0 }, { v: 1, t: saying(i) }, { [MAYA]: m.key(), [TOM]: his.key }); return { id, at: new Date(now - 28 * DAY + i * 27 * DAY / ALL).toISOString(), key: b.key, body: b.body, wrap: b.wraps[MAYA] }; }));
+    await m.evaluate(async ([all, chat]) => {
+      const db = await new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open('inflite2-chat-acc_maya'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }), tx = db.transaction('said', 'readwrite'), s = tx.objectStore('said'), had = s.getAll(); had.onsuccess = () => { const one = had.result.find((x) => x.chat === chat); for (const x of all) s.put({ ...one, ...x }); };
+      await new Promise((ok, no) => { tx.oncomplete = ok; tx.onerror = () => no(tx.error); }); db.close();
+    }, [all, tom] as const);
+    const cdp = await m.context().newCDPSession(m); await go(m, tom, (on) => cdp.send('Emulation.setCPUThrottlingRate', { rate: on ? SLOW : 1 })); assert.deepEqual(m.errors, []);
   } finally { t.end(); await m.done(); }
-});
+}
+/** Presses a chat in the list, and says how long it was until its newest message was there to read. */
+const opens = (m: Person, name: string, last: string) => m.evaluate(async ([name, last]) => {
+  const line = [...document.querySelectorAll<HTMLElement>('#main .i-people-line a')].find((a) => a.textContent!.includes(name) || a.getAttribute('aria-label')?.includes(name))!, from = performance.now(); line.click();
+  while (![...document.querySelectorAll('#pane .i-talk-msg')].at(-1)?.textContent?.includes(last)) await new Promise(requestAnimationFrame); return Math.round(performance.now() - from);
+}, [name, last] as const);
+const quickest = (all: number[], most: number, what: string) => assert.ok(Math.min(...all) < most, `${what} took ${all.join(', ')} ms, each time it was tried, and may take ${most}`);
+
+test('a chat with 5,000 messages is there in under 100 ms', { timeout: 300_000 }, () => many(async (m, _, slow) => {
+  const took: number[] = []; for (let i = 0; i < TIMES; i++) {
+    // (from the start each time, with what draws a chat here already: the other one's been open)
+    await slow(false); await m.at('/people'); await opens(m, 'Nan Hill', 'Hello from Nan'); await m.evaluate(() => whole.chat.search('lantern')); await slow(true); took.push(await opens(m, 'Tom Reyes', 'The newest'));
+  }
+  // (and it's all there, not only what's seen first)
+  await slow(false); await m.waitForFunction(() => document.querySelectorAll('#pane .i-talk-msg').length >= 50); quickest(took, OPENS, 'Opening it');
+}));
+test('what’s looked for among 5,000 messages is found in under 400 ms', { timeout: 300_000 }, () => many(async (m, tom, slow) => {
+  // (it's all been opened by the time it's asked for: chat/search.ts goes through it in quiet moments, and its own test says that it does)
+  await m.at(`/people/chat/${tom}`); assert.equal((await m.evaluate(() => whole.chat.search('lantern'))).length, 1); await slow(true);
+  for (const [q, n] of [['lantern', 1], ['cafe', 100], ['mill bridge lantern', 0], ['nobody said this', 0]] as const) {
+    const took: number[] = []; for (let i = 0; i < TIMES; i++) { const [ms, found] = await m.evaluate(async (q) => { const from = performance.now(), all = await whole.chat.search(q); return [Math.round(performance.now() - from), all.length] as const; }, q); assert.equal(found, n, q); took.push(ms); } quickest(took, FINDS, `Looking for “${q}”`);
+  }
+}));
