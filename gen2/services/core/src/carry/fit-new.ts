@@ -1,5 +1,6 @@
-// Someone with nothing in the older one: Fitness is here from the first time they open it, with no going back. What Strava, Garmin
-// or Apple Health had already put in their diary is joined up and made theirs, as at any switch, and nothing's copied.
+// Someone with nothing in the older one, or whose account there was only made for them and holds nothing (fit-empty.ts): Fitness is
+// here from the first time they open it, with no going back. What Strava, Garmin or Apple Health had already put in their diary is
+// joined up and made theirs, as at any switch, and nothing's copied.
 import { Refused } from '@inflite/contract';
 import { chunks, together } from '@inflite/server';
 import { broke, type Ctx } from '../env.ts';
@@ -9,15 +10,24 @@ import { unmade } from '../homes.ts';
 import { commit, detachQuietly, type Row, type Write } from '../store.ts';
 import { zoneOr } from '../views/when.ts';
 import type { Go } from './fit-copy.ts';
+import { nothingThere } from './fit-empty.ts';
 import { AREA, crossing, freed, held, mark, type Kept } from './fit-rows.ts';
 import { HOME, LOTS, byHand, cameRow, nights, others, putCame, switchOver } from './fit-switch.ts';
 import type { C } from './fit-there.ts';
 
-/** They had an account there and aren't signed in to it just now, for all that can be told: something here came from it, or was going to. (What this itself had written down, before it was stopped, is no sign of one: its crossing has nobody's `id`) */
-const trace = async (db: D1Database, me: string) => !!await db.prepare("SELECT 1 AS x WHERE EXISTS (SELECT 1 FROM items WHERE owner = ?1 AND source LIKE 'gen1-%') OR EXISTS (SELECT 1 FROM came WHERE account = ?1 AND source LIKE 'gen1-%') OR EXISTS (SELECT 1 FROM crossings WHERE account = ?1 AND (area <> ?2 OR json_extract(kept, '$.id') IS NOT NULL)) OR EXISTS (SELECT 1 FROM carried WHERE account = ?1 AND (area <> ?2 OR NOT EXISTS (SELECT 1 FROM crossings WHERE account = ?1 AND area = ?2)))").bind(me, AREA).first('x');
-/** Opens it for someone new. True once Fitness is here, whoever they are; false for someone whose training has still to come. Safe to ask each time Fitness is opened, and after the first it's one read. */
+/** They had an account there and aren't signed in to it just now, for all that can be told: something here came from it, or was going to. (What this itself had written down, before it was stopped, is no sign of one: its crossing has nobody's `id`)
+ *  `made`: theirs was only made for them. All they write here is kept there too, and may have moved here since, so then only what's Fitness's is a sign that they've used Fitness there */
+const trace = async (db: D1Database, me: string, made: boolean) => {
+  const [of, area] = made ? [`= '${FITNESS}'`, "area NOT IN ('diary', 'files', 'photo', 'weather') AND "] : ["LIKE 'gen1-%'", ''];
+  return !!await db.prepare(`SELECT 1 AS x WHERE EXISTS (SELECT 1 FROM items WHERE owner = ?1 AND source ${of}) OR EXISTS (SELECT 1 FROM came WHERE account = ?1 AND source ${of}) OR EXISTS (SELECT 1 FROM crossings WHERE account = ?1 AND ${area}(area <> ?2 OR json_extract(kept, '$.id') IS NOT NULL)) OR EXISTS (SELECT 1 FROM carried WHERE account = ?1 AND ${area}(area <> ?2 OR NOT EXISTS (SELECT 1 FROM crossings WHERE account = ?1 AND area = ?2)))`).bind(me, AREA).first('x');
+};
+/** Opens it for someone new. True once Fitness is here, whoever they are; false for someone whose training has still to come. Safe to ask each time Fitness is opened, and once it's here it's one read. */
 export async function newHere(c: Ctx): Promise<boolean> {
-  const db = c.env.DB, me = c.actor.account, now = +c.now, home = await fitnessHome(db, me); if (home === 'here') return true; if (c.actor.gen1) return false; const gone = !!c.actor.gen1gone; if (!gone && await trace(db, me)) return false;
+  const db = c.env.DB, me = c.actor.account, now = +c.now, home = await fitnessHome(db, me); if (home === 'here') return true; const gone = !!c.actor.gen1gone, made = !!c.actor.gen1made && !gone;
+  // (an account there that was theirs before has whatever's in it. One that was made for them has to say that it's empty, and until it does they stay with it)
+  if (c.actor.gen1 && !made || !gone && await trace(db, me, made)) return false;
+  // (another device may have opened it while this one was being told nothing)
+  if (made && !await nothingThere(c)) return await fitnessHome(db, me) === 'here';
   // (`step`: what it does is part of a switch, to be undone if they sign in to an older one before it's finished)
   let x = await crossing(db, me); if (!x) { await db.prepare(`INSERT INTO crossings (account, area, state, kept, started) VALUES (?1, '${AREA}', 'copying', '{"step":"others"}', ?2) ON CONFLICT DO NOTHING`).bind(me, now).run(); x = await crossing(db, me); }
   // (opened from several places at once, one of them does it, which is soon done, and the rest wait for that)
