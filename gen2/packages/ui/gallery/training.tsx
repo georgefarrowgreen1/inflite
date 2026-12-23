@@ -1,6 +1,6 @@
 // The parts in ../src/more/training.tsx and the week in ../src/more/fitness.tsx, in every state.
 import { useEffect, useState } from 'preact/hooks';
-import { Button, Card, Carry, DayBars, HeatDays, Label, MonthLoad, RouteLine, Row, Rows, Scale, Stack, StepEditor, StepList, Text, WeekDay, WeekDays, WeekStrip, minutesSaid, minutesShort, say, type EditPart, type Effort, type LoadDay, type StripDay } from '../src/index.ts';
+import { Button, Card, Carry, DayBars, HeatDays, Label, MonthLoad, RouteLine, Row, Rows, Scale, SessionCard, Shape, Stack, StepEditor, StepList, Text, WeekDay, WeekDays, WeekStrip, minutesSaid, minutesShort, say, type EditPart, type Effort, type LoadDay, type StripDay } from '../src/index.ts';
 import type { Views } from './all.ts';
 
 const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], SHORT = NAMES.map((n) => n.slice(0, 3)), nothing = () => {};
@@ -20,6 +20,7 @@ function Week() {
   const [at, set] = useState('2026-12-22'), put = (day: string) => { const was = at; set(day); say(`Threshold is on ${NAMES[Number(day.slice(8)) - 21]} now`, () => set(was)); };
   return <WeekDays onMove={(_, day) => put(day)}>{NAMES.map((name, i) => { const day = `2026-12-${21 + i}`; return <WeekDay key={day} name={i === 1 ? 'Today' : name} date={`${21 + i} December`} day={day} on={i === 1}>{at === day ? <Carry id="t" day={day} label="Threshold"><Card title="Threshold, 3 by 10" href="#t">18:00, 1 h 5 min, load 74</Card></Carry> : <Text size={2} tone="mut">Rest</Text>}</WeekDay>; })}</WeekDays>;
 }
+const small = <Shape small label="The shape of it" steps={[{ minutes: 15, from: .5, to: .75, level: 2 }, { minutes: 10, from: .98, to: .98, level: 4 }, { minutes: 5, from: .5, to: .5, level: 1 }, { minutes: 10, from: .98, to: .98, level: 4 }, { minutes: 10, from: .55, to: .4, level: 1 }]} />;
 function Bars({ from, short }: { from: number[]; short?: boolean }) { const [all, set] = useState(from); return <DayBars label="When can you train?" step={15} most={360} days={all.map((minutes, i) => ({ name: short ? SHORT[i]! : NAMES[i]!.slice(0, 3), minutes }))} onChange={(i, n) => set(all.with(i, n))} />; }
 function Write({ from, wrong }: { from: EditPart[]; wrong?: Record<string, string> }) { const [all, set] = useState(from); return <StepEditor steps={all} onChange={set} wrong={wrong} />; }
 function Felt({ from }: { from: number | null }) { const [n, set] = useState(from); return <Scale label="How did it feel?" value={n} onChange={set} ends={['Easy', 'Everything']} />; }
@@ -37,5 +38,6 @@ export const views: Views = {
   'write-none': () => <Stack><Label>Write one</Label><Write from={[]} /></Stack>,
   scale: () => <Stack><Card><Felt from={null} /></Card><Card><Felt from={7} /></Card></Stack>,
   week: () => <Stack><Label>This week</Label><Week /></Stack>,
+  session: () => <Stack><Label>Today, open, done, and by itself</Label><SessionCard title="Threshold, 3 by 10" href="#t" detail="17:30, 1 h 5 min, load 74" note="Your hard days are Tuesday and Saturday, and you’ve had an easy one since." shape={small} more={[{ label: 'Move', onPick: nothing }]} actions={<Button kind="go">Start</Button>} /><SessionCard on title="A long steady ride along the river, out past the old bridge and home by the mill" href="#l" detail="2 h 30 min, load 110" shape={small} more={[{ label: 'Move', onPick: nothing }]} /><SessionCard past title="Easy spin" href="#e" detail="17:32, 1 h 4 min, load 42" note="Matches what was planned" shape={small} /><SessionCard title="Core" href="#c" /></Stack>,
   line: () => <Stack><Label>Lately</Label><Rows><Row lead={<RouteLine size="mark" d={LOOP} w={700} h={430} from={[210, 330]} />} title="Hills with Tom" detail="Saturday, 48 km" end="Load 96" href="#a" on /><Row lead={<RouteLine size="mark" d="M24 200L200 40L560 180" w={600} h={220} from={[24, 200]} to={[560, 180]} />} title="To the coast" detail="Sunday, 72 km" end="Load 130" href="#b" /></Rows><RouteLine d={LOOP} w={700} h={430} from={[210, 330]} label="A loop of 48 km with 610 m of climbing, out to the east" /><Button onClick={nothing}>Compare them</Button></Stack>,
 };

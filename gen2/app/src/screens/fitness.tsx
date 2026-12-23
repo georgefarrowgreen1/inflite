@@ -1,8 +1,9 @@
 // Fitness's door. Its screens are in ./fitness/, each fetched when it's first opened. While someone's training is still in the
 // older InFlite they have the pages they had before, in ./fitness/older/; once it's here, no address opens those.
-import { useRef } from 'preact/hooks';
-import type { VNode } from 'preact';
-import { load } from '../data.ts'; import type { ScreenProps } from '../router.ts';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren, VNode } from 'preact';
+import { DropArea, say, useNarrow } from '@inflite/ui';
+import { failed, load } from '../data.ts'; import { at, type ScreenProps } from '../router.ts';
 import { newAt, olderAt } from '../parts/home.ts'; import { Opening, Sent, useRoom, type Fetch } from '../parts/rooms.tsx'; import { Failed } from '../parts/state.tsx';
 import { useFitnessHome } from './fitness/reads.ts'; import NotFound from './not-found.tsx';
 
@@ -33,5 +34,21 @@ export default function Fitness(p: ScreenProps) {
   })();
   // (the older pages are a whole page in a frame: going from one to another doesn't take it down and open it again)
   if (shown !== 'wait') was.current = !here && older.room && shown.type === older.room ? shown : null;
-  return shown !== 'wait' ? shown : was.current ?? <Opening pane={p.pane} />;
+  const it = shown !== 'wait' ? shown : was.current ?? <Opening pane={p.pane} />;
+  // (Routes takes its own)
+  return here && !route.room ? <Dropped pane={p.pane}>{it}</Dropped> : it;
+}
+
+type Add = typeof import('./fitness/add.tsx')['AddFiles'];
+/** A list and what's open beside it are each one of these, and both hear what's pasted: one of them has it. */
+let busy = false;
+/** Files let go of on any of Fitness's screens, or pasted there, are added. */
+function Dropped({ pane, children }: { pane: boolean; children: ComponentChildren }) {
+  const [files, set] = useState<File[] | null>(null), [Add, have] = useState<Add>(null), mine = useRef(false), narrow = useNarrow(), done = () => { mine.current = busy = false; set(null); }; useEffect(() => () => { if (mine.current) busy = false; }, []);
+  const take = (all: File[]) => {
+    // (a sheet that's open is what they're doing, and may take files itself. On a phone a list is under what's open)
+    if (busy || document.querySelector('dialog[open]') || narrow && !pane && at.value.pane) return; mine.current = busy = true;
+    void load(() => import('./fitness/add.tsx')).then((m) => { if (!m.AddFiles) return done(); have(() => m.AddFiles); set(all); }, (e: unknown) => { done(); say(failed(e).message); });
+  };
+  return <DropArea says="Drop them to add them" onFiles={take}>{children}{files && Add && <Add files={files} onClose={done} />}</DropArea>;
 }

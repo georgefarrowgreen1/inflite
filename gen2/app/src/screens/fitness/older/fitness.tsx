@@ -6,7 +6,7 @@ import { me, useRoute } from '../../../data.ts'; import { go, type ScreenProps }
 import { putBack } from '../../../parts/acts.tsx'; import { sourceOf } from '../../../parts/kinds.ts'; import { useNow } from '../../../parts/now.ts'; import { worthSaying } from '../../../parts/said.ts'; import { Failed, Older } from '../../../parts/state.tsx'; import { useSpaces } from '../../../parts/where.tsx';
 import { Me } from '../../../parts/me.tsx';
 import { addDays, cap, dateName, isDay, lengthName, listOf, timeAt, weekdayName } from '../../../parts/words.ts';
-import { First } from './first.tsx'; import { ActivitySheet, MoveSession, PlanSheet, RouteSheet, type Open } from './sheets.tsx';
+import { Offered } from '../offered.tsx'; import { First } from './first.tsx'; import { ActivitySheet, MoveSession, PlanSheet, RouteSheet, type Open } from './sheets.tsx';
 import { MEASURES, daysOf, figuresOf, formSaid, load, missed, mondayOf, reasonOf, saidOf, signed, sinceSaid, stateSaid, sumsOf, trainers, weekName, weeksOf, type Day, type Measure, type Session, type Week } from '../week.ts';
 
 const PARTS = { '': 'This week', progress: 'Progress', routes: 'Routes' } as const; type Part = keyof typeof PARTS;
@@ -18,7 +18,7 @@ function Native({ query, part, pane, sections }: { query: Record<string, string>
   const { today, zone } = useNow(), [open, set] = useState<Open | null>(query.plan ? { is: 'plan' } : null), from = mondayOf(isDay(query.from ?? '') ? query.from! : today), week = useRoute('fitness.week', { query: { from } }, { hold: true }), w = week.data, days = w ? daysOf(w, zone) : [];
   const plan = w?.plan, title = !pane && <Title title="Fitness" detail={plan ? `${plan.name}${plan.week && plan.of ? `, week ${plan.week} of ${plan.of}` : ''}` : undefined} part={part && PARTS[part]} sections={sections} end={<><RoundButton glyph="route" kind="plain" label="Plan a route" onClick={() => set({ is: 'plan' })} /><Me /></>} />;
   const progress = w && <><Form w={w} /><Progressed w={w} today={today} /></>, main = !w ? week.error ? <Failed error={week.error} what="Your training" onRetry={() => { void week.refresh(); }} /> : <Waiting lines={7} label="Loading your week" /> : <TheWeek w={w} days={days} today={today} open={set} />;
-  return <Stack gap={4}>{title}{w && <Older of={week} />}
+  return <Stack gap={4}>{title}{w && <Older of={week} />}{!pane && <Offered />}
     {part === 'progress' ? w ? progress : main : part === 'routes' ? <Routes open={set} /> : <Beside side={<>{progress}<Routes open={set} few /><Connected /></>}>{main}</Beside>}
     {open?.is === 'activity' && <ActivitySheet id={open.id} open={set} onClose={() => set(null)} />}{open?.is === 'move' && <MoveSession id={open.id} onClose={() => set(null)} />}{open?.is === 'route' && <RouteSheet id={open.id} onClose={() => set(null)} />}{open?.is === 'plan' && <PlanSheet session={open.for} onClose={() => set(null)} />}</Stack>;
 }

@@ -31,6 +31,11 @@
 .i-fitness-carry { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); } .i-fitness-grip { display: none; }
 /* (a day's card is one thing to press, whole) */
 .i-fitness-day .i-card > .i-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-card); } .i-fitness-day .i-card .i-acts { position: relative; z-index: 1; }
+/* (a card's title is as tall to press as anything else, however few words it has) */
+.i-card > .i-open { padding-block: 12px; margin-block: -12px; }
+/* (and so is a session, wherever it is: only its menu and its buttons are over that) */
+.i-fitness-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 var(--s2); align-items: center; } .i-fitness-card > div:first-child { grid-column: 1; overflow-wrap: anywhere; } .i-fitness-card > .i-chart-shape { grid-column: 2; } .i-fitness-card > .i-anchor { grid-column: 3; grid-row: 1; margin-inline-end: calc(-1 * var(--s2)); z-index: 1; } .i-fitness-card > .i-anchor:has(.i-pop) { z-index: 30; } .i-fitness-card > .i-acts { grid-column: 1 / -1; }
+.i-fitness-card .i-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-card); } .i-fitness-card[data-past] { background: color-mix(in srgb, var(--surface) 50%, var(--ground)); }
 .i-fitness-carry[data-lift] { z-index: 3; translate: 0 var(--by); pointer-events: none; } .i-fitness-carry[data-lift] > div { border-radius: var(--r-card); box-shadow: var(--lift); }
 @media (min-width: 700px) {
   .i-fitness-carry { grid-template-columns: minmax(0, 1fr) var(--tap); align-items: center; }

@@ -1,7 +1,7 @@
 // What Fitness needed: a week to turn, a route drawn from where it goes, and a page of the first generation's own.
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Glyph } from '../glyphs.tsx';
+import { Glyph } from '../glyphs.tsx'; import { Menu, type MenuItem } from '../patterns.tsx';
 
 /** A route as a line, north at the top, with where it starts and ends. `d` and the ends are in a box `w` by `h`. A `mark` is only its shape, as large as a tile, for a row that says the rest. */
 export function RouteLine({ d, w, h, from, to, label, size }: { d: string; w: number; h: number; from: [number, number]; to?: [number, number] } & ({ size: 'mark'; label?: undefined } | { size?: undefined; label: string })) {
@@ -26,6 +26,9 @@ export function WeekDays({ children, onMove }: { children?: ComponentChildren; o
 export function WeekDay({ name, date, day, on, children }: { name: string; date?: string; day?: string; on?: boolean; children?: ComponentChildren }) {
   const held = useContext(Week)?.held; return <section class="i-fitness-day" data-on={on || undefined} data-date={day} data-over={held && held.to === day || undefined}><h3>{name}{date && <> <span>{date}</span></>}</h3><div>{children}</div></section>;
 }
+/** A session in its day, all of it one thing to press: what it is and what it's for, its shape beside that, and everything that can be done with it in a menu at its corner. `past`: it's over, so it's quieter than what's to come. */
+export const SessionCard = ({ title, href, detail, note, shape, more, actions, past, on }: { title: string; href: string; detail?: ComponentChildren; /** why it's there, or what became of it */ note?: ComponentChildren; /** a small Shape */ shape?: ComponentChildren; more?: MenuItem[]; actions?: ComponentChildren; past?: boolean; on?: boolean }) =>
+  <div class="i-card i-fitness-card" data-past={past || undefined} data-on={on || undefined}><div><a class="i-open" href={href}>{title}</a>{detail && <p>{detail}</p>}{note && <p>{note}</p>}</div>{shape}{!!more?.length && <Menu label={`More for ${title}`} items={more} />}{actions && <div class="i-acts">{actions}</div>}</div>;
 /** Something in a day that can go to another: by its handle, or with Space there, then the arrow keys. A phone has no handle, so its menu must have Move as well. */
 export function Carry({ id, day, label, children }: { id: string; day: string; label: string; children?: ComponentChildren }) {
   const week = useContext(Week), [by, set] = useState(0), start = useRef(0), mine = week?.held?.id === id; if (!week) return <>{children}</>;
