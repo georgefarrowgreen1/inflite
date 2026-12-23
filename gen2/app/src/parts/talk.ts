@@ -69,8 +69,8 @@ export function standingSaid(s: Standing, online: boolean): { title: string; tex
     case 'locked': return { title: 'Your chats are sealed', text: 'Confirm it’s you once on this device, and they’ll open by themselves after that.', way: 'open' };
     case 'unset': return { title: 'Chats need your account key', text: 'It keeps them readable by you and nobody else. Making one takes a moment.', way: 'setup' };
     case 'other': return { title: 'Bring your old messages', text: 'They’re locked with the password you had for InFlite before. Enter it once and they’ll open here from now on.', way: 'password' };
-    case 'none': return { title: 'Chats can’t be reached', text: 'This account isn’t connected to them. Mail and everything else about people still works.', way: 'again' };
-    case 'away': return { title: 'Chats can’t be reached', text: 'They aren’t answering just now. Mail and everything else about people still works.', way: 'again' };
+    case 'none': return { title: 'Chats can’t be reached', text: 'This account isn’t connected to them. Everything else about people still works.', way: 'again' };
+    case 'away': return { title: 'Chats can’t be reached', text: 'They aren’t answering just now. Everything else about people still works.', way: 'again' };
   }
 }
 
