@@ -55,7 +55,7 @@ CREATE INDEX later_by ON later ("by", due);
 CREATE INDEX later_due ON later (due) WHERE stuck IS NULL;
 CREATE TABLE asks (id TEXT PRIMARY KEY, "by" TEXT NOT NULL, "to" TEXT NOT NULL, "at" INTEGER NOT NULL, no INTEGER, UNIQUE ("by", "to")) WITHOUT ROWID;
 CREATE INDEX asks_to ON asks ("to", "at");
--- `reads`: how far each had read as it was made, which is all the other sees of it since: for each chat they were both in, [read, got] of `by` and then of `who`.
+-- `reads`: how far each had read as it was made, which is all the other sees of it since: for each chat they were both in, [read, got] of `by` and then of `who`, and then when each of them had read that far.
 CREATE TABLE blocks ("by" TEXT NOT NULL, who TEXT NOT NULL, "at" INTEGER NOT NULL, reads TEXT, PRIMARY KEY ("by", who)) WITHOUT ROWID;
 CREATE INDEX blocks_who ON blocks (who);
 -- What someone did here that's still to be done in the first generation, as them. A block and lifting it take each other's place; an ending is by itself, or one would undo the other there.

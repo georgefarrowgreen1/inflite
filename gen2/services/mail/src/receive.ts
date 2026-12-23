@@ -7,7 +7,7 @@ import { publish, spot } from './found.ts';
 import { inWords } from './plainer.ts';
 import { read, type Kept, type Letter } from './read.ts';
 import { owned, rethread, subjectOf, timeIn } from './store.ts';
-import { DAY, MB, MIN, binned, broke, bytesOf, domainOf, keyOf, lower, type Body, type Env, type State, type Who } from './env.ts';
+import { DAY, MB, MIN, binned, broke, bytesOf, domainOf, keyOf, lower, type Body, type Env, type State, type Who, works } from './env.ts';
 
 export type Tell = NonNullable<FoundJob['tell']>[number];
 const BIG = 25 * MB;
@@ -104,7 +104,9 @@ const unreadable = (a: Arrival): Letter => ({
 export const plainOf = (local: string) => lower(local).replace(/\+.*$/, '').replace(/[._-]/g, '');
 export async function whose(env: Env, address: string): Promise<string | null> {
   const m = /^(.+)@([^@]+)$/.exec(lower(address).replace(/^<|>$/g, '')); if (!m || m[2] !== domainOf(env)) return null;
-  const plain = plainOf(m[1]!); return plain ? env.DB.prepare('SELECT account FROM addresses WHERE plain = ?1').bind(plain).first<string>('account') : null;
+  const plain = plainOf(m[1]!), a = plain ? await env.DB.prepare('SELECT address, account FROM addresses WHERE plain = ?1').bind(plain).first<{ address: string; account: string }>() : null;
+  // (the same name at another domain isn't the same address)
+  return a && works(env, a.address) ? a.account : null;
 }
 export const nameHash = (plain: string) => hashText(`inflite mail address\n${plain}`);
 

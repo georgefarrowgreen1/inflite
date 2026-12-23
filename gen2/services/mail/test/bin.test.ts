@@ -13,7 +13,7 @@ import { flush } from '../src/send.ts';
 import { tick } from '../src/timer.ts';
 
 const start = async () => { const w = world(); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); await w.t.ok(w.tom, 'mail.claim', { body: { name: 'tom.reed' } }); return w; };
-const get = (w: World, Subject: string, o: Record<string, string | null> = {}, to = 'ada@me.inflite.ai') => w.deliver(eml({ Subject, ...o }), to, 'x@lane.example');
+const get = (w: World, Subject: string, o: Record<string, string | null> = {}, to = 'ada@inflite.ai') => w.deliver(eml({ Subject, ...o }), to, 'x@lane.example');
 const list = (w: World, box = 'bin', query: object = {}, a = w.ada) => w.t.ok(a, 'mail.list', { query: { box, ...query } }), names = async (w: World, box = 'bin', query: object = {}, a = w.ada) => (await list(w, box, query, a)).threads.map((t) => t.subject);
 const idOf = async (w: World, subject: string, box = 'inbox', a = w.ada) => { const t = (await list(w, box, {}, a)).threads.find((x) => x.subject === subject); assert.ok(t, `${subject} is in ${box}`); return t.id; };
 const change = (w: World, id: string, body: object, a = w.ada) => w.t.ok(a, 'mail.change', { params: { id }, body }), put = async (w: World, subject: string, box: string, from = 'inbox', a = w.ada) => { const id = await idOf(w, subject, from, a); await change(w, id, { box }, a); return id; };
@@ -37,7 +37,7 @@ test('what’s in the Bin is in the order it went there, and says when, where it
   let n = 0; for (const [s, from] of [['Three', 'inbox'], ['Two', 'archive'], ['Junk', 'spam'], ['Put off', 'later'], ['Mine', 'sent'], ['One', 'inbox']] as const) await ago(w, await put(w, s, 'bin', from), (9 - n++) * MIN);
   const l = await list(w); assert.deepEqual(l.threads.map((t) => [t.subject, t.was]), [['One', 'inbox'], ['Mine', 'sent'], ['Put off', 'later'], ['Junk', 'spam'], ['Two', 'archive'], ['Three', 'inbox']]); assert.equal(l.count, 6);
   assert.ok(l.threads.every((t) => { const at = Date.parse(t.binned!); return at >= t0 - 9 * MIN && at <= Date.now(); })); assert.equal(l.threads[2]!.later, later, 'and until when, if that’s still to come');
-  assert.equal((await list(w, 'bin', { q: 'two' })).count, 6, 'the count is of the Bin, not of what was looked for'); assert.equal((await list(w, 'inbox')).count, undefined); assert.equal((await list(w, 'bin', { mailbox: 'ada@me.inflite.ai' })).count, undefined, 'one address’s part of it isn’t all that would go'); assert.equal((await list(w, 'spam')).count, 0);
+  assert.equal((await list(w, 'bin', { q: 'two' })).count, 6, 'the count is of the Bin, not of what was looked for'); assert.equal((await list(w, 'inbox')).count, undefined); assert.equal((await list(w, 'bin', { mailbox: 'ada@inflite.ai' })).count, undefined, 'one address’s part of it isn’t all that would go'); assert.equal((await list(w, 'spam')).count, 0);
   const opened = (await w.t.ok(w.ada, 'mail.thread', { params: { id: l.threads[4]!.id } })).thread; assert.deepEqual([opened.was, opened.binned], ['archive', l.threads[4]!.binned], 'opened, it says the same');
 });
 test('page after page of it, nothing’s missed and nothing comes twice, even when many went at once', async () => {
@@ -115,7 +115,7 @@ test('mail that comes just as its conversation is binned, or removed for good, i
 
 /* ---- all of it ---- */
 test('emptied up to when it was looked at: what’s gone in since stays, and so does everyone else’s', async () => {
-  const w = await start(); for (const s of ['One', 'Two', 'Since']) await get(w, s, withFile); await get(w, 'Tom’s', {}, 'tom.reed@me.inflite.ai'); await put(w, 'Tom’s', 'bin', 'inbox', w.tom); for (const s of ['One', 'Two', 'Since']) await ago(w, await put(w, s, 'bin'), s === 'Since' ? 0 : MIN); await get(w, 'Kept'); await put(w, (await get(w, 'Junk'), 'Junk'), 'spam');
+  const w = await start(); for (const s of ['One', 'Two', 'Since']) await get(w, s, withFile); await get(w, 'Tom’s', {}, 'tom.reed@inflite.ai'); await put(w, 'Tom’s', 'bin', 'inbox', w.tom); for (const s of ['One', 'Two', 'Since']) await ago(w, await put(w, s, 'bin'), s === 'Since' ? 0 : MIN); await get(w, 'Kept'); await put(w, (await get(w, 'Junk'), 'Junk'), 'spam');
   assert.deepEqual(await empty(w, Date.now() - 30_000), { count: 2, more: false, missing: [] }); assert.deepEqual([await names(w), await names(w, 'inbox'), await names(w, 'spam'), await names(w, 'bin', {}, w.tom)], [['Since'], ['Kept'], ['Junk'], ['Tom’s']]); assert.deepEqual(await left(w), { threads: 4, messages: 4, files: 1, words: 4 });
   assert.equal((await empty(w, Date.now() - 30_000)).count, 0, 'asked again, there’s no more to do'); assert.equal(await refused(w.t.call({ ...w.ada, role: 'guest' }, 'mail.empty', { body: { box: 'bin', until: new Date().toISOString() } })), 'not_allowed');
 });

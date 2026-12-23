@@ -19,7 +19,7 @@
   // the most requests a minute from one address, counted where Cloudflare serves them
   "ratelimits": [{ "name": "RATE", "namespace_id": "4210", "simple": { "limit": 60, "period": 60 } }],
   // WATCHES: the InFlite it looks at. OWN: its own address. ORIGINS: where the owner's passkey may be used from, with commas between. RP_ID: whose passkeys they are.
-  "vars": { "WATCHES": "https://2.inflite.ai", "OWN": "https://status2.inflite.ai", "ORIGINS": "https://status2.inflite.ai", "RP_ID": "inflite.ai", "FROM": "status@me.inflite.ai" },
+  "vars": { "WATCHES": "https://2.inflite.ai", "OWN": "https://status2.inflite.ai", "ORIGINS": "https://status2.inflite.ai", "RP_ID": "inflite.ai", "FROM": "status@inflite.ai" },
   // KEEP_KEY locks browsers' notification addresses at rest: never change it. OWNER_EMAIL is who's told.
   "secrets": { "required": ["KEEP_KEY", "OWNER_EMAIL"] },
   "triggers": { "crons": ["* * * * *"] },
@@ -32,7 +32,7 @@
     "d1_databases": [{ "binding": "DB", "database_name": "inflite2-next-status", "migrations_dir": "migrations" }],
     "send_email": [{ "name": "EMAIL" }],
     "ratelimits": [{ "name": "RATE", "namespace_id": "4310", "simple": { "limit": 60, "period": 60 } }],
-    "vars": { "WATCHES": "https://2-next.inflite.ai", "OWN": "https://status.2-next.inflite.ai", "ORIGINS": "https://status.2-next.inflite.ai", "RP_ID": "2-next.inflite.ai", "FROM": "status@me-next.inflite.ai" },
+    "vars": { "WATCHES": "https://2-next.inflite.ai", "OWN": "https://status.2-next.inflite.ai", "ORIGINS": "https://status.2-next.inflite.ai", "RP_ID": "2-next.inflite.ai", "FROM": "status@home-next.inflite.ai" },
     "secrets": { "required": ["KEEP_KEY", "OWNER_EMAIL"] },
     "triggers": { "crons": ["* * * * *"] }
   } }

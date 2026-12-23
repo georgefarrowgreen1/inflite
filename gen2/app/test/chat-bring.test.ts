@@ -193,3 +193,8 @@ test('a card in words', () => {
   const now = Date.parse('2026-03-01T12:00:00Z'); assert.equal(cardWords({ is: 'event', title: 'Lunch', starts: '2026-03-07T12:30:00Z', ends: '2026-03-07T14:00:00Z', zone: 'Europe/London', place: 'The Quay' }, now), 'Lunch\nSaturday 7 March, 12:30 to 14:00\nThe Quay'); assert.equal(cardWords({ is: 'event', title: 'Away', allDay: '2026-03-08' }, now), 'Away\nSunday 8 March');
   assert.equal(cardWords({ is: 'note', title: 'To bring', list: [{ t: 'Rope', done: true }, { t: 'Flask', done: false }] }, now), 'To bring\n✓ Rope\n· Flask');
 });
+test('begun before any of it is on this device, it waits for it, and what comes later is counted too', () => run(async (m, on) => {
+  const p = await on(MAYA, { off: true }); p.online.value = true; assert.equal((await p.db.all('chats')).length, 0); let whole = false; const b = bringing(m.deps(p, {}, { moved: async () => whole })); await b.run(); const n = b.now.all; assert.ok(n > 30, `${n}`); assert.equal(b.now.state, 'done');
+  // (somebody whose copying isn't finished yet)
+  await m.g.order({ area: 'chat', do: 'late' }); m.ahead(12 * 6e4); await m.bring(); await p.look(); await b.run(); assert.ok(b.now.all > n, `still ${b.now.all}`); whole = true; await b.run(); assert.ok((await keptOf(p.db)).checked); b.stop();
+}));

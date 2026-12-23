@@ -10,7 +10,7 @@ import { nowHere, useNow } from '../../parts/now.ts';
 import { dayAt, instantOn, isDay } from '../../parts/words.ts';
 
 /** This person's own addresses, the main one first. */
-export function useOwn() { const r = useRoute('mail.addresses', me.value ? {} : null, { fresh: 60e3 }), all = [...r.data?.addresses ?? []].sort((a, b) => Number(b.main) - Number(a.main)); return { route: r, all, own: all.map((a) => a.address), domain: r.data?.domain ?? '' }; }
+export function useOwn() { const r = useRoute('mail.addresses', me.value ? {} : null, { fresh: 60e3 }), all = [...r.data?.addresses ?? []].sort((a, b) => Number(b.main) - Number(a.main)); return { route: r, all, own: all.map((a) => a.address), domain: r.data?.domain ?? '', /** an InFlite address can be chosen. A server that doesn't say hasn't opened it */ choose: r.data?.choose === true }; }
 /** The conversations in the list as it's shown, so that the open one knows what comes next. */
 export const inList = signal<string[]>([]);
 /** The items on this device that came from mail. */

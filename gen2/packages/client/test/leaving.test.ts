@@ -25,3 +25,7 @@ test('what someone wants from Weather, chosen on another device, is asked for ag
   const server = core(), t = browser(server, memoryDb()).tab(); await t.signedIn(person()); const asked: string[] = []; server.refuse = (n) => { asked.push(n); return n === 'weather.choices' ? new CallFailed('broken') : undefined; };
   const off = t.route('weather.choices').use(), times = () => asked.filter((n) => n === 'weather.choices').length; await until(() => times() === 1); t.heard({ t: 'changed', kind: 'account' }); await until(() => times() === 2); off();
 });
+test('a new report from a chat shows on the owner’s page while it’s open', async () => {
+  const server = core(), t = browser(server, memoryDb()).tab(); await t.signedIn(person()); let n = 0; server.refuse = (name) => { if (name !== 'chat.reports') return undefined; n++; return new CallFailed('broken'); };
+  const off = t.route('chat.reports').use(); await until(() => n === 1); t.heard({ t: 'changed', kind: 'account' }); await until(() => n === 2); off();
+});
