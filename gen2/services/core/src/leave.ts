@@ -68,7 +68,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
     const { results: uploads } = await db.prepare('SELECT key, upload FROM uploads WHERE account = ?1').bind(me).all<{ key: string; upload: string }>();
     for (const u of uploads) if (u.upload) await c.env.FILES.resumeMultipartUpload(u.key, u.upload).abort().catch(() => { /* its parts were joined, or have gone already */ });
     // (someone may have a copy of a file of theirs, or run a space it's in now, so what's under each key goes only if it's nobody's)
-    const [rides, roads] = await Promise.all([fitnessGone(c.env, me), astraGone(c.env, me)]), files = await forsaken(c.env, me, +c.now, [...uploads.map((u) => u.key), ...rides.keys, ...roads.keys]);
+    const [rides, roads] = await Promise.all([fitnessGone(c.env, me), astraGone(c, me)]), files = await forsaken(c.env, me, +c.now, [...uploads.map((u) => u.key), ...rides.keys, ...roads.keys]);
     // (their photo's key as it is when its row goes, and marked first: one sent from another device a moment ago would be left with nothing naming it)
     const [, photo] = await together(db, [
       db.prepare("INSERT INTO stored (key, account, size, mime, made, gone) SELECT key, '', 0, '', ?2, ?2 FROM photos WHERE account = ?1 AND key IS NOT NULL ON CONFLICT (key) DO UPDATE SET gone = excluded.gone").bind(me, +c.now), db.prepare('DELETE FROM photos WHERE account = ?1 RETURNING key').bind(me),
