@@ -41,7 +41,7 @@ export function oldHere(idb: () => IDBFactory = () => indexedDB): Old {
 }
 
 /* ---- asking the older Chat ---- */
-/** Something under /api/pigeon/, as this person. */
+/** Something under /gen1/api/pigeon/, as this person. */
 export type Ask = (path: string, init?: RequestInit) => Promise<Response>;
 type Point = { x?: string; y?: string } | string | null;
 export interface OldNow { me: { id: string; pub?: Point }; friends: { id: string; pub?: Point; vanish?: { ms: number } | null }[]; groups: { id: string; members: { id: string; pub?: Point }[]; vanish?: { ms: number } | null }[] }

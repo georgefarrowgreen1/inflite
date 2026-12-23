@@ -52,7 +52,7 @@ What several screens need, so that they say it and do it the same way. `.ts` fil
 | `copy.ts` | `useCopy()`: the copy of everything, saved with their downloads. |
 | `photo.tsx`, `email.tsx`, `units.tsx`, `weather-row.tsx` | One control each for Settings: `<YourPhoto />`, `<Email />`, `<Units />`, `<WeatherRow />`. |
 | `report.tsx`, `older.tsx` | Sheets fetched when they're wanted. `<Report of={{ kind: 'problem' }} onClose />`; the other is opened by `askOlder()` in `../older.ts`, and drawn by the shell. |
-| `weather/brought.ts`, `weather/brought.tsx` | `<Brought />`: the places the older Weather kept on this device, offered above the forecast. Nothing for nearly everyone. |
+| `weather/brought.ts`, `weather/brought.tsx` | `useBrought()` takes in the places the older Weather kept on this device, as Weather opens, and `<Brought from={…} />` offers them: under how it is now when someone's signed in, below everything when nobody is, and above whatever says there's no forecast. Null for nearly everyone. |
 | `known.ts`, `known.tsx`, `moved-on.ts`, `moved-on.tsx` | What the shell says when InFlite itself isn’t answering, and when it has gone to another address. Each is fetched only then. |
 | `come-back.tsx`, `rebuilt.tsx` | For the way in: a code or a link that lets someone back in, stopping one, and starting with a new key (`came-back.ts` says whether this device came in so); and what it says on a device the first generation left things on (`left/find.ts`). |
 | `earlier-key.tsx`, `coming-back.ts` | A key that was put aside when someone started with a new one, and using it; and the words and small workings of all of this, with what a tool has done. |

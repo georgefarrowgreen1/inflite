@@ -22,6 +22,10 @@ test('everyone who has an account there is asked about, made there or from here;
   const w = world(); const maya = await w.person('Maya', { role: 'owner' }), tom = await w.person('Tom', { made: 1, email: 'tom@home.example', own: 1 }); await w.person('Ada', { gen1: null }); await w.person('Lena', { gone: 5, older: false, passkey: false });
   const r = await w.asked(); assert.deepEqual(r.accounts, [maya, tom]); assert.equal(r.owner, maya); assert.deepEqual(await left(w), []);
 });
+test('a guest whose account there was made from here is said to have only chats, until they’re a member; one brought from there may have anything', async () => {
+  const w = world(), maya = await w.person('Maya', { role: 'owner' }), tom = await w.person('Tom', { role: 'guest', made: 1 }), ada = await w.person('Ada', { role: 'guest' }), of = async () => { const r = await w.asked(); return [r.accounts, r.guests]; };
+  assert.deepEqual(await of(), [[maya, tom, ada], [tom]]); await w.run("UPDATE accounts SET role = 'member' WHERE id = ?", tom); assert.deepEqual(await of(), [[maya, tom, ada], []]);
+});
 test('someone whose account there is still to be made has nothing there, and holds nothing up', async () => {
   const w = world(), maya = await w.person('Maya'), tom = await w.person('Tom', { made: 1, passkey: false }); await w.run('UPDATE accounts SET gen1_wanted = 1 WHERE id = ?', tom); assert.deepEqual((await w.asked()).accounts, [maya]); assert.deepEqual(await left(w), []);
   await w.run('UPDATE accounts SET gen1_wanted = 0 WHERE id = ?', tom); assert.deepEqual((await w.asked()).accounts, [maya, tom], 'and once it’s made they’re asked about like anyone');

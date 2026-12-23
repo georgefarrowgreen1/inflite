@@ -51,7 +51,7 @@ export function Sheet({ title, onClose, children, footer, open = true }: Kids & 
   }, [open]);
   if (!open) return null;
   return <dialog class="i-sheet" ref={ref} aria-labelledby={id} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    <header><h2 id={id}>{title}</h2><RoundButton glyph="close" label="Close" onClick={onClose} /></header><div>{children}</div>{footer && <footer>{footer}</footer>}<Toasts sheet /></dialog>;
+    <header><h2 id={id}>{title}</h2><RoundButton glyph="close" label="Close" onClick={onClose} /></header><div tabIndex={-1}>{children}</div>{footer && <footer>{footer}</footer>}<Toasts sheet /></dialog>;
 }
 
 /** Keeps what's just opened inside the window: along it as far as it needs to go, and over what opened it when there's no room under that. */
@@ -149,8 +149,8 @@ export function Say({ label, placeholder, value, onInput, onSend, busy, start, e
     onDragOver={(e) => { if (files(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; set(true); } }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) set(false); }} onDrop={(e) => { if (files(e)) { e.preventDefault(); set(false); onDrop!(e); } }}>{start}
     <textarea rows={1} aria-label={label} placeholder={placeholder} value={value} data-kept={kept || undefined} onInput={(e) => { typedIn(e); onInput(e.currentTarget.value); }} onPaste={onPaste} onKeyDown={(e) => { if (onKeyDown?.(e) === true || e.defaultPrevented) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />{end}{sendEnd ?? <RoundButton glyph="send" label="Send" type="submit" kind={quiet ? undefined : 'go'} disabled={!can} />}</form>;
 }
-/** Joining and signing in. `actions` sit at the foot. */
-export const Welcome = ({ title, orb, children, actions, lead }: Kids & { title: string; orb?: boolean; lead?: ComponentChildren; actions?: ComponentChildren }) => <main class="i-welcome" id="main"><div>{orb && <Orb size="medium" />}<h1 tabIndex={-1}>{title}</h1>{lead && <p>{lead}</p>}{children}{actions && <div class="i-end">{actions}</div>}</div></main>;
+/** Joining and signing in. `actions` sit at the foot. No title: which page it'll be isn't known yet. */
+export const Welcome = ({ title, orb, children, actions, lead }: Kids & { title?: string; orb?: boolean; lead?: ComponentChildren; actions?: ComponentChildren }) => <main class="i-welcome" id="main"><div>{orb && <Orb size="medium" />}{title && <h1 tabIndex={-1}>{title}</h1>}{lead && <p>{lead}</p>}{children}{actions && <div class="i-end">{actions}</div>}</div></main>;
 
 /** A small line or bar chart that says itself in words. `points` are drawn evenly from left to right. */
 export function Chart({ kind = 'line', points, labels, summary, height = 120, tone, min, format = (n) => String(Math.round(n)) }: { kind?: 'line' | 'bar'; points: number[]; labels?: string[]; summary: string; height?: number; tone?: 'ink'; min?: number; format?: (n: number) => string }) {

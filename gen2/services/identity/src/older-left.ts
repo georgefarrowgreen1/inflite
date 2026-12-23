@@ -20,7 +20,7 @@ const WAY = `(${PASSKEY} OR (a.email IS NOT NULL AND (a.email_own = 1 OR a.gen1_
 export const olderLeft: Pick<Handlers<'identity', Env>, 'identity.older'> = {
   'identity.older': async (c) => {
     const db = c.env.DB, now = +c.now, q = (sql: string, ...v: unknown[]) => db.prepare(sql).bind(...v);
-    const [everyone, owners, settings, found, older, owed, bare] = await db.batch<Record<string, unknown>>([q(`SELECT a.id FROM accounts a WHERE ${THERE} ORDER BY a.created, a.id`), q("SELECT id FROM accounts WHERE role = 'owner' AND gone IS NULL"), q("SELECT k, v, at FROM settings WHERE k IN ('first', 'found_at', 'moved_at')"),
+    const [everyone, owners, settings, found, older, owed, bare] = await db.batch<Record<string, unknown>>([q(`SELECT a.id, a.role = 'guest' AND a.gen1_made = 1 AS chats FROM accounts a WHERE ${THERE} ORDER BY a.created, a.id`), q("SELECT id FROM accounts WHERE role = 'owner' AND gone IS NULL"), q("SELECT k, v, at FROM settings WHERE k IN ('first', 'found_at', 'moved_at')"),
       q(`SELECT CASE WHEN ${WAITS} THEN f.why END AS why, ${WAITS} AS waits, ${HERE} AS here, count(*) AS n FROM found f GROUP BY 1, 2, 3 ORDER BY n DESC, why`), q(`SELECT count(*) AS n FROM accounts a WHERE ${THERE} AND a.gen1_made = 0 AND NOT EXISTS (SELECT 1 FROM older o WHERE o.account = a.id)`), q('SELECT count(*) AS n FROM owed'),
       q(`SELECT a.name, ${WAY} AS way FROM accounts a WHERE ${THERE} AND (NOT ${WAY} OR NOT ${PASSKEY} AND EXISTS (SELECT 1 FROM sessions s WHERE s.account = a.id AND s.lone = 1 AND s.seen > ?2 AND s.created > ?3)) ORDER BY a.name, a.id`, c.env.RP_ID, now - IDLE, now - LONGEST)]);
     const set = new Map((settings!.results as { k: string; v: string; at: number }[]).map((r) => [r.k, r])), first = set.get('first'), shut = first?.v === 'shut', looked = set.get('found_at')?.at;
@@ -34,7 +34,9 @@ export const olderLeft: Pick<Handlers<'identity', Env>, 'identity.older'> = {
     const who = bare!.results as { name: string; way: number }[], none = who.filter((a) => !a.way).map((a) => a.name), lone = who.filter((a) => a.way).map((a) => a.name);
     add('ways', none.length, 'shut', none.length ? `${named(none)} ${none.length === 1 ? 'has' : 'have'} no way back in but the older InFlite.` : '');
     add('signed-in', lone.length, 'shut', lone.length ? `${named(lone)} ${lone.length === 1 ? 'is' : 'are'} only signed in through the older InFlite, with no passkey here yet.` : '');
-    return { accounts: (everyone!.results as { id: string }[]).map((r) => r.id), rest, owner: owners!.results.length === 1 ? (owners!.results[0] as { id: string }).id : null,
+    // (a guest can bring their chats across and nothing else, and one whose account there was made from here has never had anything else in it. One brought from there may have)
+    const theirs = everyone!.results as { id: string; chats: number }[];
+    return { accounts: theirs.map((r) => r.id), guests: theirs.filter((r) => r.chats).map((r) => r.id), rest, owner: owners!.results.length === 1 ? (owners!.results[0] as { id: string }).id : null,
       first: { join: shut ? 'shut' : 'on', since: isoOr(first?.at) ?? null, moved: isoOr(set.get('moved_at')?.at) ?? null, found: waits, brought: count(all.filter((r) => r.here)), stuck: all.flatMap((r) => r.waits && r.why ? [{ why: r.why, n: r.n }] : []) } };
   },
 };
