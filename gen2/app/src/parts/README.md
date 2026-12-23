@@ -43,7 +43,8 @@ What several screens need, so that they say it and do it the same way. `.ts` fil
 | `copy.ts` | `useCopy()`: the copy of everything, saved with their downloads. |
 | `photo.tsx`, `email.tsx`, `units.tsx`, `weather-row.tsx` | One control each for Settings: `<YourPhoto />`, `<Email />`, `<Units />`, `<WeatherRow />`. |
 | `report.tsx`, `older.tsx` | Sheets fetched when they're wanted. `<Report of={{ kind: 'problem' }} onClose />`; the other is opened by `askOlder()` in `../older.ts`, and drawn by the shell. |
-| `moved.ts` | The words for what's moving here from the older InFlite. |
+| `moved.ts` | The words for what's moving here from the older InFlite, and how each part stands. A new area is one more entry in `WORDS`; one that draws its own block goes in `OWN` in screens/settings/moved.tsx. |
+| `running.ts` | How InFlite is running, in words, for its page in Settings: `needsOf(look, clock)` (each thing once), `partsOf`, `jobsOf`, `checksOf`, and `Report`, the one shape every report is drawn from. Another place reports come from is one more in `SOURCES` in screens/settings/running.tsx. |
 | `browser.ts` | `deviceName()`: what this browser is called in lists. Bytes as text and back. |
 | `state.tsx` | `<Ready of={useRoute(…)} what="Your mail" empty none>{(data) => …}</Ready>`: waiting, failed, offline, older and empty, in one go. By themselves: `Failed`, `Gone`, `Older`, `NoMatch`, `MissingSources`, `More`, `NeedsConnection`. |
 
