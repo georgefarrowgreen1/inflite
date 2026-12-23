@@ -179,7 +179,7 @@ export function gen1For(r: Pick<Row, 'type' | 'space' | 'sealed' | 'data' | 'sta
   if (r.type === 'person') return 'gen1-people';
   if (r.type === 'task') { const p = d.repeat as ItemData['task']['repeat']; return !p || ((p.interval ?? 1) === 1 && (p.on?.length ?? 0) < 2 && !p.until && !p.count && !!d.due) ? 'gen1-reminders' : null; }
   // (a balance in pounds, or shares of something with a symbol to price it by: the rest it couldn't value)
-  if (r.type === 'money') return (d.kind === 'holding' && !!d.symbol && !!d.units) || (d.kind === 'account' && d.currency === 'GBP' && (d.amount as number) >= 0) ? 'gen1-markets' : null;
+  if (r.type === 'money') return (d.kind === 'holding' && !!d.symbol && (!!d.units || !!(d.trades as unknown[] | undefined)?.length)) || (d.kind === 'account' && d.currency === 'GBP' && (d.amount as number) >= 0) ? 'gen1-markets' : null;
   return null;
 }
 /** Kept here only: a source that doesn't know of these isn't told, and what it says doesn't clear them. */

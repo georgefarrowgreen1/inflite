@@ -964,6 +964,7 @@ One company, fund or other thing with a price. Figures only: it never advises. `
 - Who: signed in, or `money:read`. At most 60 a minute
 - Sent in the query: `{ symbol: string }`
 - Answer: `{ symbol: string, name: string, kind: "share" | "trust" | "fund" | "index" | "crypto" | "currency", quoted: string, where: string, price: number | null, change: number | null, percent: number | null, day: { low: number, high: number } | null, year: { low: number, high: number } | null, at: string | null, session: "open" | "shut" | "delayed", stale: boolean, credit: string, dividend: { year: number, each: number, last: string } | null, splits: { on: string, times: number }[], item: string | null }`
+- Ask’s tool: `read_company`
 
 ### GET /v2/money/chart
 
@@ -980,6 +981,7 @@ What someone’s investments have been worth over time. Figures only: it never a
 - Who: signed in, or `money:read`. At most 30 a minute
 - Sent in the query: `{ range?: "week" | "month" | "year" | "five", with?: string }`
 - Answer: `{ points: ({ on: string, value: whole number, cost: whole number | null })[], left: { name: string, why: string }[], against: { name: string, yours: number[], theirs: number[] } | null, stale: boolean }`
+- Ask’s tool: `read_investments`
 
 ### GET /v2/money/income
 
@@ -987,7 +989,8 @@ What someone’s investments have paid them, and may. Worked out from what they 
 
 - Who: signed in, or `money:read`. At most 30 a minute
 - Sent in the query: `{ year?: whole number }`
-- Answer: `{ got: ({ item: string, title: string, on: string, each: number, units: number, amount: whole number, held?: "isa" | "sipp" | "gia", special: boolean })[], coming: ({ item: string, title: string, on: string, each: number, units: number, amount: whole number, held?: "isa" | "sipp" | "gia", special: boolean, sure: false })[], payers: ({ item: string, title: string, year: whole number, yield: number | null, onCost: number | null, health: { raised: whole number, held: whole number, cut: whole number | null, growth: number | null, years: whole number } | null })[], year: { name: string, from: string, to: string, allowance: whole number | null, inside: whole number, outside: whole number }, years: whole number[], growth: number | null, stale: boolean }`
+- Answer: `{ got: ({ item: string, title: string, on: string, each: number, units: number, amount: whole number, held?: "isa" | "sipp" | "gia", special: boolean })[], coming: ({ item: string, title: string, on: string, each: number, units: number, amount: whole number, held?: "isa" | "sipp" | "gia", special: boolean, sure: false })[], payers: ({ item: string, title: string, year: whole number, yield: number | null, onCost: number | null, health: { raised: whole number, held: whole number, cut: whole number | null, growth: number | null, years: whole number, paid: whole number } | null })[], year: { name: string, from: string, to: string, allowance: whole number | null, inside: whole number, outside: whole number }, years: whole number[], growth: number | null, stale: boolean, left: string[], undated: string[] }`
+- Ask’s tool: `read_dividends`
 
 ### GET /v2/money/find
 

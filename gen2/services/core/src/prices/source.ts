@@ -5,8 +5,6 @@ import type { Env } from '../env.ts';
 import { kindOf, list, nameOf, num, obj, placeOf, readChart, readHistory, text } from './chart.ts';
 import { TurnedAway, Unclear } from './queue.ts';
 
-/** Where prices and rates come from, for tests and for staging, and whether the owner has said yes to news. */
-export type PriceEnv = Env & { PRICES_URL?: string; RATES_URL?: string; PRICES_NEWS?: string };
 /** (some turn away whoever doesn't say what they are) */
 const HEADERS = { 'user-agent': 'Mozilla/5.0 (compatible; InFlite/2; +https://inflite.ai)' };
 /** What's at an address, or null when there's nothing there. Anything else is no answer, and throws. */
@@ -26,7 +24,7 @@ const SPANS: Record<Range, string> = { day: 'range=1d&interval=5m', week: 'range
 const LISTED = new Set(['EQUITY', 'ETF', 'INDEX', 'CRYPTOCURRENCY', 'MUTUALFUND', 'CURRENCY']);
 const secure = (x: unknown): string | null => { try { const u = new URL(String(x)); return u.protocol === 'https:' && u.href.length <= 2000 ? u.href : null; } catch { return null; } };
 
-export function sourceOf(env: PriceEnv): Source {
+export function sourceOf(env: Env): Source {
   const base = (env.PRICES_URL || 'https://query1.finance.yahoo.com').replace(/\/$/, ''), ask = (path: string) => got(base + path, 'json');
   /** It says "no such thing" with a 404, or now and then inside an answer that's otherwise well. */
   async function charted<T>(symbol: string, query: string, read: (j: unknown) => T | null): Promise<T | null> {

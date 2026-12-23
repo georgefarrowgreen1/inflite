@@ -13346,6 +13346,12 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                 },
+                 "paid": {
+                  "default": 0,
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
                  }
                 },
                 "required": [
@@ -13353,7 +13359,8 @@
                  "held",
                  "cut",
                  "growth",
-                 "years"
+                 "years",
+                 "paid"
                 ]
                },
                {
@@ -13436,6 +13443,20 @@
           },
           "stale": {
            "type": "boolean"
+          },
+          "left": {
+           "default": [],
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "undated": {
+           "default": [],
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
           }
          },
          "required": [
@@ -13445,7 +13466,9 @@
           "year",
           "years",
           "growth",
-          "stale"
+          "stale",
+          "left",
+          "undated"
          ]
         }
        }

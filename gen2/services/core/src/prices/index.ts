@@ -8,7 +8,7 @@ import { DAY, HOUR, MIN, dayAt } from '../views/when.ts';
 import { Keeper, type Ask } from './keep.ts';
 import { RATES_AT, isPair, readRates } from './rates.ts';
 import { goodUntil } from './session.ts';
-import { SYMBOL, got, sourceOf, type PriceEnv } from './source.ts';
+import { SYMBOL, got, sourceOf } from './source.ts';
 
 /** A stretch of a chart. */
 export type Range = 'day' | 'week' | 'month' | 'year' | 'five';
@@ -78,7 +78,7 @@ const MARKETS = new Set(['ISF.L', 'VWRL.L', 'SPY', '^FTSE', '^GSPC']), everyones
 const said = (symbol: string) => symbol.trim().toUpperCase(), quoteOf = ({ range: _, points: __, ...q }: Chart): Quote => q;
 
 export function pricesFor(c: Pick<Ctx, 'env' | 'actor' | 'now' | 'later'>): Prices {
-  const env = c.env as PriceEnv, source = sourceOf(env), keep = new Keeper(c); let mine: Promise<Set<string>> | undefined;
+  const { env } = c, source = sourceOf(env), keep = new Keeper(c); let mine: Promise<Set<string>> | undefined;
   /** Nobody's word is taken for what's held, but for what's everyone's. */
   const whyOf = async (symbols: readonly string[], why: Why): Promise<(symbol: string) => Why> => {
     if (why === 'looking' || symbols.every(everyones)) return () => why; const all = await (mine ??= heldBy(c)); return (s) => all.has(s) || everyones(s) ? 'held' : 'looking';

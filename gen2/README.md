@@ -9,7 +9,7 @@ What it is and why: [the design](../docs/superpowers/specs/2026-12-21-inflite-2-
 Node 22.18 or later.
 
 ```sh
-(cd .. && npm ci && npm ci --prefix email)   # Hive's engine uses the first generation's packages, and two of Mail's tests run its Mail
+(cd .. && npm ci && npm ci --prefix email)   # for the first generation beside it, and two of Mail's tests that run its Mail
 npm ci
 npm run dev                 # http://localhost:4321, and a link to join with
 npm run dev -- --gen1       # with the first generation beside it, and two people who have data there
@@ -26,7 +26,7 @@ npm run dev -- --gen1       # with the first generation beside it, and two peopl
 | `packages/ui` | The design system: every colour, size and control. `node tools/gallery.mjs` draws it. |
 | `packages/client` | The browser's side: calls, answers kept on the device, changes made offline, the live stream. |
 | `packages/crypto` | What only your devices can open. [How the keys work](packages/crypto/docs/keys.md). |
-| `packages/hive` | What Ask runs on, on the device: for now, the packages it's made from. |
+| `packages/hive` | What Ask runs on, on the device: its modules, its two workers, and what its engine is made from. |
 | `packages/radar` | The rain map, moved from the first generation as it was, and the sums core shares with it (`src/point.ts`). |
 | `app` | The app: a router, a shell, and one file for each screen. |
 | `connectors` | One file for each service that can be connected. |

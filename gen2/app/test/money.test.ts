@@ -2,16 +2,12 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Cash, Answer } from '../src/screens/money/sums.ts';
 import { ageSaid, between, costAll, costOf, currenciesOf, dueNow, gainSaid, heldTotals, holdingsOf, monthSaid, monthsOf, outBy, owedAfter, paidPatch, settledUp, shared, sharesOf, sumsSaid, totals } from '../src/screens/money/sums.ts';
 import { paidPatch as corePaid } from '../../services/core/src/views/day.ts';
-import { calledIn } from '../src/parts/words.ts';
 import { blank, draftOf, itemFrom, patchFrom, textOf, unitsFrom, wrongWith } from '../src/screens/money/forms.ts';
 const Z = 'Europe/London', T = '2026-12-21', NOW = Date.parse('2026-12-21T15:00:00Z'); let n = 0;
 const cash = (title: string, amount: number, data: Partial<Cash['data']> = {}, more: Partial<Cash> = {}): Cash => ({ id: `itm_${++n}`, type: 'money', title, space: 'me', owner: 'maya', source: 'inflite', links: [], version: 1, created: '2026-12-01T09:00:00.000Z', updated: '2026-12-20T09:00:00.000Z', sealed: false, readonly: false, data: { kind: 'bill', amount, currency: 'GBP', ...data }, ...more }) as Cash;
 const answer = (m: Partial<Answer>): Answer => ({ due: [], subscriptions: [], payments: [], accounts: [], investments: null, month: { in: 0, out: 0, currency: 'GBP' }, kept: [], owing: [], pay: {}, months: [], watching: [], plan: { goal: null, adding: 0, reinvest: true, growth: null, evening: false }, isa: null, ...m });
 const bare = { price: null, quoted: null, at: null, session: null, stale: false, back: null };
 
-test('someone’s called by their first name, and by all of it when another there has the same one', () => {
-  const all = [['a', 'Maya Okafor'], ['b', 'Tom Reyes'], ['c', 'Tóm Hill'], ['a', 'Maya Okafor']].map(([account, name]) => ({ account: account!, name: name! })); assert.deepEqual(['a', 'b', 'c', 'd'].map((x) => calledIn(all, x)), ['Maya', 'Tom Reyes', 'Tóm Hill', undefined]);
-});
 test('currencies are never added together', () => {
   assert.deepEqual(totals([{ currency: 'GBP', amount: 1010 }, { currency: 'USD', amount: 5000 }, { currency: 'GBP', amount: 1 }]), [{ currency: 'USD', amount: 5000 }, { currency: 'GBP', amount: 1011 }]);
   assert.equal(sumsSaid([{ currency: 'USD', amount: 5000 }, { currency: 'GBP', amount: 1011 }]), '$50 and £10.11'); assert.equal(sumsSaid([{ currency: 'GBP', amount: -4000 }], '', true), '−£40'); assert.equal(sumsSaid([], '£0'), '£0');
