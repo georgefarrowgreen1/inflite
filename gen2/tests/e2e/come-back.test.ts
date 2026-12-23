@@ -64,8 +64,9 @@ test('a link from whoever runs InFlite waits for its time, works once, and leave
 });
 test('a link whose answer’s lost on the way still lets in the page that asked, and nobody else', { timeout: 90_000 }, async () => {
   const { account } = await lost('Bea Marsh', 'bea@marsh.example'), l = await link(account), d = await fresh(l.in), p = d.page; await title(p, 'Come back in to InFlite?'); let lose = true, got = 0;
+  await d.context.setExtraHTTPHeaders({ 'cf-connecting-ip': '203.0.113.90' });
   await d.context.route('**/v2/**', async (r) => { const q = r.request(); if (!lose || q.method() !== 'POST' || !q.url().includes(l.id)) return r.continue(); if ((await r.fetch()).ok()) got++; await r.abort('connectionreset'); });
-  await press(p, 'Come in'); await p.getByRole('alert').first().waitFor(); assert.ok(got, 'it was let in, and never heard'); await d.context.clearCookies(); const e = await fresh(l.in), q = e.page; await press(q, 'Come in'); await title(q, 'That link’s been used or has run out');
+  await press(p, 'Come in'); await p.getByRole('alert').first().waitFor(); assert.ok(got, 'it was let in, and never heard'); await d.context.clearCookies(); const e = await fresh(l.in), q = e.page; await e.context.setExtraHTTPHeaders({ 'cf-connecting-ip': '203.0.113.91' }); await press(q, 'Come in'); await title(q, 'That link’s been used or has run out');
   lose = false; await press(p, 'Come in'); await title(p, 'Welcome back, Bea Marsh'); assert.equal((await (await s.db('identity')).prepare('SELECT COUNT(*) AS n FROM sessions WHERE account = ?').bind(account).first<{ n: number }>())!.n, 1); assert.deepEqual(e.errors, []);
 });
 test('a way in is stopped from the email about it, which says nothing of whose it is', { timeout: 90_000 }, async () => {

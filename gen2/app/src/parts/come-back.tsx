@@ -36,7 +36,9 @@ interface Asked { id: string; expires: string }
 const sent = (a?: Asked | null): Asked | null => { try { if (a) sessionStorage.setItem('back', JSON.stringify(a)); else if (a === null) sessionStorage.removeItem('back'); const had = JSON.parse(sessionStorage.getItem('back') ?? 'null') as Asked | null; return had && Date.parse(had.expires) > Date.now() ? had : null; } catch { return a ?? null; } };
 /** Whoever comes in has to make a passkey, so there's no use letting them use up their way in where they can't. */
 const NoPasskeys = () => <Banner tone="bad">This browser can’t make passkeys, and you’ll need one. Open this in Safari, Chrome, Edge or Firefox.</Banner>;
-const NeedsNet = () => online.value ? null : <Text tone="mut" live>Getting back in needs a connection.</Text>;
+/** Whether this device has no connection. One call that's lost says there's none, and signed out nothing else asks and finds there is: so if the device thinks it has one, they can try. */
+const cut = () => !online.value && !navigator.onLine;
+const NeedsNet = () => !cut() ? null : <Text tone="mut" live>Getting back in needs a connection.</Text>;
 
 /** What the address has after its #. (Another link opened over this one, from a notification or by hand, only changes that, and the page stays as it is: `at` is what says so) */
 const useLink = () => { void at.value; return backParts(location.hash); };
@@ -61,8 +63,8 @@ type Come = (id: string, code: string) => Promise<void>;
 function ByLink({ of: { id, code }, come, back }: { of: { id: string; code: string }; come: Come; back: () => void }) {
   const doing = useDoing(), bad = doing.error, over = bad?.field === 'code', [when, wait] = useState(''), can = session.canPasskey(), enter = () => { void doing.run(() => come(id, code).catch((e: unknown) => { const f = failed(e); if (f.field === 'ready') wait(f.message); throw e; })); }, others = <Button wide disabled={!!doing.busy} onClick={back}>Other ways back in</Button>;
   if (over) return <Page title="That link’s been used or has run out" lead="Ask whoever sent it for another." actions={<>{others}<Button wide href="/contact">Get in touch</Button></>} />;
-  if (when) return <Page title="Not quite yet" lead={when} actions={<><Button kind="go" wide disabled={!online.value || !!doing.busy} onClick={enter}>{doing.busy ? 'Looking' : 'Try again'}</Button>{others}</>}><Stack><Text live>You can close this. When it’s time, open the link again. It works once.</Text><NeedsNet /><Trouble of={bad} but={['ready']} /></Stack></Page>;
-  return <Page orb title="Come back in to InFlite?" lead="This link lets you into your account. Next you’ll make a passkey, so that you can always get in." actions={<><Button kind="go" wide disabled={!can || !online.value || !!doing.busy} onClick={enter}>{doing.busy ? 'Letting you in' : 'Come in'}</Button>{others}</>}>
+  if (when) return <Page title="Not quite yet" lead={when} actions={<><Button kind="go" wide disabled={cut() || !!doing.busy} onClick={enter}>{doing.busy ? 'Looking' : 'Try again'}</Button>{others}</>}><Stack><Text live>You can close this. When it’s time, open the link again. It works once.</Text><NeedsNet /><Trouble of={bad} but={['ready']} /></Stack></Page>;
+  return <Page orb title="Come back in to InFlite?" lead="This link lets you into your account. Next you’ll make a passkey, so that you can always get in." actions={<><Button kind="go" wide disabled={!can || cut() || !!doing.busy} onClick={enter}>{doing.busy ? 'Letting you in' : 'Come in'}</Button>{others}</>}>
     <Stack><Text size={2}>If you didn’t ask for this, leave it, and tell whoever runs InFlite. If you were sent an email about it, that has a way to stop it.</Text>{!can && <NoPasskeys />}<NeedsNet /><Trouble of={bad} /></Stack></Page>;
 }
 /** The answer's the same whoever's address it is, so nothing here says any more than that. */
@@ -70,9 +72,9 @@ function ByEmail({ to, onStart, come = letIn }: Coming & { come?: Come }) {
   const [asked, set] = useState<Asked | null>(() => sent()), [email, type] = useState(''), [code, write] = useState(''), [again, count] = useState(0), [left, leave] = useState(false), doing = useDoing(), bad = doing.error, six = sixIn(code), good = wholeAddress(email), can = session.canPasskey(), others = <Button wide disabled={!!doing.busy} onClick={() => to('recover')}>Other ways back in</Button>;
   const ask = () => { leave(true); if (good && can) void doing.run(async () => { const { id, expires } = await call('signin.code', { body: { email: email.trim() } }); const a = { id, expires }; sent(a); write(''); count(again + 1); set(a); onStart(); }); };
   const enter = () => { if (six && asked) void doing.run(async () => { await come(asked.id, six); to('come-passkey'); }, 'in'); };
-  if (!asked) return <Page title="What address did you use?" lead="If you have neither a passkey nor a recovery key, a code sent to your email address lets you back in." actions={<><Button kind="go" wide disabled={!good || !can || !online.value || !!doing.busy} onClick={ask}>{doing.busy ? 'Sending it' : 'Send a code'}</Button>{others}</>}>
+  if (!asked) return <Page title="What address did you use?" lead="If you have neither a passkey nor a recovery key, a code sent to your email address lets you back in." actions={<><Button kind="go" wide disabled={!good || !can || cut() || !!doing.busy} onClick={ask}>{doing.busy ? 'Sending it' : 'Send a code'}</Button>{others}</>}>
     <Stack><Field label="Your email address" type="email" value={email} onInput={type} onEnter={ask} onBlur={() => leave(true)} autoComplete="email" autoFocus maxLength={320} hint="The one that’s on your InFlite account." error={bad?.field === 'email' ? bad.message : addressSaid(email, left)} />{!can && <NoPasskeys />}<NeedsNet /><Trouble of={bad} but={['email']} /></Stack></Page>;
-  return <Page title="Type the code" lead="If that address can be used to get in, a code’s on its way. It works for 15 minutes." actions={<><Button kind="go" wide disabled={!six || !online.value || !!doing.busy} onClick={enter}>{doing.busy ? 'Getting you back in' : 'Go on'}</Button><Button wide disabled={!!doing.busy} onClick={() => { sent(null); doing.clear(); set(null); }}>Ask for another</Button>{others}</>}>
+  return <Page title="Type the code" lead="If that address can be used to get in, a code’s on its way. It works for 15 minutes." actions={<><Button kind="go" wide disabled={!six || cut() || !!doing.busy} onClick={enter}>{doing.busy ? 'Getting you back in' : 'Go on'}</Button><Button wide disabled={!!doing.busy} onClick={() => { sent(null); doing.clear(); set(null); }}>Ask for another</Button>{others}</>}>
     <Stack><Field key={again} label="Six-digit code" value={code} onInput={write} onEnter={enter} inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={60} error={bad?.field === 'code' ? bad.message : undefined} /><NeedsNet /><Trouble of={bad} but={['code']} />
       <Text size={2} tone="mut">Nothing came? Look in spam, or use a passkey or a recovery key: a code only works if you have neither.</Text></Stack></Page>;
 }
@@ -85,8 +87,8 @@ function StopOne() {
 function Stop({ of: link }: { of: { id: string; code: string } }) {
   const doing = useDoing(), [done, set] = useState(false);
   if (done) return <Page title="Stopped" lead="Whoever it was can’t get any further with it." actions={<Button wide href="/">Open InFlite</Button>} />;
-  return <Page title="Stop someone getting into this account?" lead="If you didn’t ask for this, stop it. If you did, leave this page." actions={<><Button kind="bad" wide disabled={!online.value || !!doing.busy} onClick={() => { void doing.run(async () => { await call('signin.stop', { params: { id: link.id }, body: { stop: link.code } }); set(true); }); }}>{doing.busy ? 'Stopping it' : 'Stop it'}</Button><Button wide disabled={!!doing.busy} href="/">Leave it</Button></>}>
-    <Stack>{!online.value && <Text tone="mut" live>Stopping it needs a connection.</Text>}<Trouble of={doing.error} /></Stack></Page>;
+  return <Page title="Stop someone getting into this account?" lead="If you didn’t ask for this, stop it. If you did, leave this page." actions={<><Button kind="bad" wide disabled={cut() || !!doing.busy} onClick={() => { void doing.run(async () => { await call('signin.stop', { params: { id: link.id }, body: { stop: link.code } }); set(true); }); }}>{doing.busy ? 'Stopping it' : 'Stop it'}</Button><Button wide disabled={!!doing.busy} href="/">Leave it</Button></>}>
+    <Stack>{cut() && <Text tone="mut" live>Stopping it needs a connection.</Text>}<Trouble of={doing.error} /></Stack></Page>;
 }
 
 /* ---- nothing opens their key ---- */
