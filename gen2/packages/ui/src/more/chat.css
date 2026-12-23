@@ -22,7 +22,10 @@
 .i-chat-in:has(> .i-empty, > .i-stack) { align-content: center; }
 .i-chat-bar { position: sticky; inset-block-end: 0; z-index: 6; display: grid; gap: var(--s2); padding: var(--s2) 0 calc(var(--s3) + env(safe-area-inset-bottom)); background: var(--surface); }
 
-body:has(.i-chat-bar) .i-toast { inset-block-end: calc(96px + env(safe-area-inset-bottom)); }
+/* (what's said in passing sits over it, however tall it is: chat.tsx says) */
+body:has(.i-chat-bar) .i-toast { inset-block-end: calc(var(--chat-bar, 96px) + var(--s2)); }
+/* (its words get a row to themselves before they're in a narrow column beside two buttons) */
+.i-chat-bar .i-banner > :first-child:not(:only-child) { flex-basis: 16rem; }
 
 .i-chat-thread { gap: var(--s2); grid-template-columns: minmax(0, 1fr); }
 .i-chat-one { display: grid; gap: var(--s1); justify-items: start; }

@@ -3,15 +3,18 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { Banner, Button, Field, Preview, Sheet, Stack, Strip, TalkCard, TalkPhotos, Text, Viewer, say, type MenuItem, type StripItem, type ViewItem } from '@inflite/ui';
-import { allOf, chats, fileOf, openOnce, usePhoto, type Had, type Line, type Put } from '../../chat/index.ts';
+import { allOf, chats, drawnOnce, fileOf, openOnce, usePhoto, type Had, type Line, type Put } from '../../chat/index.ts';
 import { failed, online } from '../../data.ts';
 import { sortOf } from '../../parts/facts.ts';
 import { useNow } from '../../parts/now.ts';
+import { LOOKS } from '../../parts/talk.ts';
 import { count, dayName, dayAt, sizeName, timeAt } from '../../parts/words.ts';
 
 /** As InFlite takes them: so many in a message, and each no larger than this. */
 const MOST = { files: 10, bytes: 25 * 1024 * 1024 }, /** a film this small is had without being asked for, to show how it begins */ SMALL = 4e6;
-const away = (kind: Had['kind']) => `This ${kind === 'video' ? 'film' : 'photo'} hasn’t been opened here. It’ll come when you’re back online.`, GONE = 'InFlite hasn’t got this any more.', UNREAD = 'That picture can’t be opened here. Send it as a file, or save it as a JPEG.', UNREAD_ONCE = 'That picture can’t be opened here, so it can’t go to be seen once. Sent as a file, it’s theirs to keep.', ONCE = 'It goes when they close it. Nothing can stop someone taking a picture of their screen.';
+const away = (kind: Had['kind']) => `This ${kind === 'video' ? 'film' : 'photo'} hasn’t been opened here. It’ll come when you’re back online.`, GONE = 'InFlite hasn’t got this any more.', ONCE = 'It goes when they close it. Nothing can stop someone taking a picture of their screen.';
+/** (this browser can't read it) */
+export const UNREAD = 'That picture can’t be opened here. Send it as a file, or save it as a JPEG.', UNREAD_ONCE = 'That picture can’t be opened here, so it can’t go to be seen once. Sent as a file, it’s theirs to keep.';
 const nameOf = (kind: Had['kind']) => ({ photo: 'Photo', video: 'Video', voice: 'Recording', file: 'File' })[kind];
 
 /** Whether it's near enough to what's being looked at to be worth opening. It's let go of a while after it's gone by. */
@@ -65,7 +68,7 @@ export function Large({ chat, line, file, onForward, onClose }: { chat: string; 
   const n = Math.max(0, all.findIndex((x) => x.file.id === at)), one = all[n]!, row = chats.value?.find((c) => c.id === chat), src = srcs[at];
   const items = all.map((x): ViewItem => ({ id: x.file.id, src: known ? srcs[x.file.id] ?? undefined : undefined, kind: x.file.kind === 'video' ? 'film' : 'picture', name: x.file.alt || nameOf(x.file.kind), detail: x.at === undefined ? undefined : `${dayName(dayAt(zone, x.at), today)}, ${timeAt(zone, x.at)}`, state: srcs[x.file.id] !== null ? 'coming' : online.value ? 'lost' : 'away', ...(x.file.w && x.file.h ? { shape: x.file.w / x.file.h } : {}) }));
   // (what fades can't go on to anybody else, nor can anything from a chat that's over)
-  const actions: MenuItem[] = [{ label: 'Save', glyph: 'fell', onPick: () => { void save(one.line, at); } }, ...(row && !row.fade && !row.over ? [{ label: 'Forward', glyph: 'forward' as const, onPick: () => onForward(one.line) }] : [])];
+  const actions: MenuItem[] = [{ label: 'Save', glyph: LOOKS.save, onPick: () => { void save(one.line, at); } }, ...(row && !row.fade && !row.over ? [{ label: 'Forward', glyph: 'forward' as const, onPick: () => onForward(one.line) }] : [])];
   return <>{[n, n + 1, n - 1].flatMap((i) => all[i] && (i === n || all[i].file.kind === 'photo') ? [<Look key={`${all[i].file.id} ${again[all[i].file.id] ?? 0}`} line={all[i].line} file={all[i].file.id} on={on} />] : [])}
     <Viewer items={items} at={n} onAt={(i) => { if (all[i]) go(all[i].file.id); }} onClose={onClose} actions={src === null ? actions.slice(1) : actions} onNear={(i) => { const id = all[i]?.file.id; if (id && srcs[id] === null) more((was) => ({ ...was, [id]: (was[id] ?? 0) + 1 })); }} /></>;
 }
@@ -81,7 +84,7 @@ export function Once({ of, file, onClose }: { of: Line; file: string; onClose():
     openOnce(of.id, file).then((b) => { if (here) set(url = URL.createObjectURL(b)); }, (e: unknown) => { if (!here) return; shut.current(); say(failed(e).message); });
     document.addEventListener('visibilitychange', away); addEventListener('pagehide', gone); return () => { here = false; URL.revokeObjectURL(url); document.removeEventListener('visibilitychange', away); removeEventListener('pagehide', gone); };
   }, [file]);
-  return <Viewer items={[{ id: file, src, kind: kind === 'video' ? 'film' : 'picture', name: `${nameOf(kind)}, to see once`, detail: 'It goes when you close it' }]} at={0} onAt={() => {}} onClose={onClose} />;
+  return <Viewer items={[{ id: file, src, kind: kind === 'video' ? 'film' : 'picture', name: `${nameOf(kind)}, to see once`, detail: 'It goes when you close it' }]} at={0} onAt={() => {}} onClose={onClose} onDrawn={() => { void drawnOnce(file).catch(() => {}); }} />;
 }
 
 /* ---- about to go ---- */

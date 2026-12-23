@@ -5,7 +5,7 @@ import { drop, mark, readBy, retry, type Chat, type Line } from '../../chat/inde
 import { failed, useItem } from '../../data.ts';
 import { detailOf, glyphOf, hrefOf } from '../../parts/kinds.ts';
 import { useNow } from '../../parts/now.ts';
-import { REACTIONS } from '../../parts/talk.ts';
+import { LOOKS, REACTIONS } from '../../parts/talk.ts';
 import { cap, listOf } from '../../parts/words.ts';
 import { Shared } from './cards.tsx';
 import { Files, save } from './photos.tsx';
@@ -30,8 +30,8 @@ function doings({ of: l, shut, onDo }: MessageProps): TalkDo[] {
   if (out) return [...some(l.body?.t, { label: 'Copy', glyph: 'file', key: 'c', onPick: () => copy(l.body!.t!) }), ...some(l.going!.state === 'waiting' || l.going!.why === 'key' || l.going!.why === 'who', { label: 'Don’t send it', glyph: 'bin', key: 'Delete', onPick: () => { void told(drop(l.id), 'It won’t be sent'); } })];
   return [
     ...some(l.can.mark && !shut, { label: 'Answer', glyph: 'reply', key: 'r', onPick: on('answer') }), ...some(l.body?.t, { label: 'Copy', glyph: 'file', key: 'c', onPick: () => copy(l.body!.t!) }), ...some(l.can.forward, { label: 'Forward', glyph: 'forward', key: 'f', onPick: on('forward') }),
-    ...some(canEdit(l) && !shut, { label: 'Edit', glyph: 'edit', key: 'e', onPick: on('edit') }), ...some(keep.length, { label: keep.length > 1 ? `Save all ${keep.length}` : 'Save', glyph: 'down', onPick: () => { void (async () => { for (const f of keep) if (!await save(l.id, f.id)) return; })(); } }),
-    { label: 'Pick several', glyph: 'check', onPick: on('pick') }, ...some(!l.not, { label: 'Details', glyph: 'clock', onPick: on('details') }), ...some(!l.mine && l.not !== 'back', { label: 'Report', glyph: 'alert', onPick: on('report') }),
+    ...some(canEdit(l) && !shut, { label: 'Edit', glyph: 'edit', key: 'e', onPick: on('edit') }), ...some(keep.length, { label: keep.length > 1 ? `Save all ${keep.length}` : 'Save', glyph: LOOKS.save, onPick: () => { void (async () => { for (const f of keep) if (!await save(l.id, f.id)) return; })(); } }),
+    { label: 'Pick several', glyph: 'check', onPick: on('pick') }, ...some(!l.not, { label: 'Details', glyph: 'clock', onPick: on('details') }), ...some(!l.mine && l.not !== 'back', { label: 'Report', glyph: LOOKS.report, onPick: on('report') }),
     ...some(l.can.back, { label: 'Take back', glyph: 'undo', key: 'Delete', onPick: on('back') }), { label: 'Delete for me', glyph: 'bin', ...(l.can.back ? {} : { key: 'Delete' }), onPick: on('hide') },
   ];
 }

@@ -8,13 +8,13 @@ import { failed, kept } from '../../data.ts';
 import { useInHand } from '../../parts/in-hand.ts';
 import { nowHere } from '../../parts/now.ts';
 import { canRecord } from '../../parts/record.ts';
-import { calledIn, count, listOf, sizeName } from '../../parts/words.ts';
+import { calledIn, count, listOf } from '../../parts/words.ts';
 import { MakeCard } from './cards.tsx';
 import { PickWhen, Waiting } from './later.tsx';
 import { FromLibrary } from './library.tsx';
-import { Going } from './photos.tsx';
+import { Going, UNREAD, UNREAD_ONCE, putsOf } from './photos.tsx';
 import { Recording } from './voice.tsx';
-import { BIGGEST, FILES, LETTERS, atSaid, couldBe, first, kindIn, moved, naming, type Named } from './words.ts';
+import { FILES, LETTERS, atSaid, couldBe, first, moved, naming, type Named } from './words.ts';
 
 /** Something that's been said, or will be, being put another way. `due`: when it goes. */
 export interface Changing { id: string; t: string; at?: Named[]; due?: number }
@@ -34,7 +34,6 @@ const both = (a: Words, b: Words): Words => !a.t.trim() ? b : !b.t.trim() ? a : 
 interface Box extends Words { files: Put[]; re?: string; kept: string | null; loaded: boolean; aside: Words | null; caret: number | null; sending: number; draw(t: string): void; strip(all: Put[]): void; reply(to: string | undefined): void }
 /** Those with something that's still being made ready to go. Whoever comes back to one meanwhile goes on with that box: what's kept is still what's on its way. */
 const going = new Map<string, Box>();
-const TOO_BIG = (n: number) => `That’s ${sizeName(n)}, and a chat takes up to 25 MB. Put it in your Library, and share it in a space you’re both in.`;
 
 export function Compose({ chat, draft, waiting, answering, changing, fill, onFilled, instead, onAnswering, onDone, onEditLast, onChangeLater }: ComposeProps) {
   const id = chat.id, re = answering?.id, group = chat.kind === 'group', narrow = useNarrow(), had = useRef(draft).current, start = useRef<Draft>(chat.draft ? draft : { t: '' }).current, there = useRef(going.get(id));
@@ -92,11 +91,10 @@ export function Compose({ chat, draft, waiting, answering, changing, fill, onFil
 
   /* ---- what goes with it ---- */
   const add = async (all: File[], as?: 'once' | 'file') => {
-    show(false); const room = Math.max(0, FILES - x.files.length); if (all.length > room) tell(room ? `Up to ${FILES} files can go in one message, so the first ${room === 1 ? 'one is' : `${room} are`} here.` : `Up to ${FILES} files can go in one message. Send these first.`);
-    for (const file of all.slice(0, room)) {
-      const kind = as === 'file' ? 'file' : kindIn(file); /* (it would be theirs to keep) */ if (as === 'once' && kind !== 'photo') { tell('Only a photo can be seen once.'); continue; } if (!file.size) { tell(`“${file.name}” is empty.`); continue; } if (kind !== 'photo' && file.size > BIGGEST) { tell(TOO_BIG(file.size)); continue; }
-      if (kind === 'photo') try { (await createImageBitmap(file)).close(); } catch { tell(as === 'once' ? 'That picture can’t be opened here, so it can’t go to be seen once. Sent as a file, it’s theirs to keep.' : 'That picture can’t be opened here. Send it as a file, or save it as a JPEG.', () => { void add([file], 'file'); }, 'Send it as a file'); continue; }
-      setFiles([...x.files, { id: crypto.randomUUID(), file, kind, name: file.name, ...(as === 'once' ? { once: true } : {}) }].slice(0, FILES));
+    show(false); const { puts, said } = putsOf(all, { had: x.files.length, ...(as === 'file' ? { as } : as === 'once' ? { once: true } : {}) }); if (said) tell(said);
+    for (const p of puts) {
+      if (p.kind === 'photo') try { (await createImageBitmap(p.file)).close(); } catch { tell(p.once ? UNREAD_ONCE : UNREAD, () => { void add([p.file as File], 'file'); }, 'Send it as a file'); continue; }
+      setFiles([...x.files, p].slice(0, FILES));
     } goTo(x.caret ?? boxHere()?.selectionStart ?? undefined);
   };
   const pasted = (e: ClipboardEvent) => { const all = [...e.clipboardData?.files ?? []]; /* (words copied from a document come with a picture of themselves) */ if (!all.length || changing || e.clipboardData!.types.includes('text/plain')) return; e.preventDefault(); void add(all); };
@@ -114,7 +112,7 @@ export function Compose({ chat, draft, waiting, answering, changing, fill, onFil
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { void send(); return stop(); } return e.key === 'Enter' && !enters;
   };
   // (they're put away by the button that brought them, by Escape, or by choosing one)
-  const kinds: [Exclude<Kind, 'item'>, string, 'day' | 'clock' | 'note' | 'locate'][] = [['event', 'An event', 'day'], ['times', 'Find a time', 'clock'], ['note', 'A note', 'note'], ['place', 'A place', 'locate']], offer = (go: () => void) => () => { show(false); go(); };
+  const kinds: [Exclude<Kind, 'item'>, string, 'day' | 'clock' | 'note' | 'locate'][] = [['event', 'An event', 'day'], ['times', 'Find a time', 'clock'], ['note', 'A note', 'note'], ['place', 'A place', 'locate']], /* (the button that brought them has the cursor by the time a sheet opens, as these have gone when it's shut) */ offer = (go: () => void) => () => { document.querySelector<HTMLElement>('#pane .i-chat-bar [aria-expanded="true"]')?.focus(); show(false); go(); };
   const sheets = <>{card && <MakeCard is={card} onDone={(c) => { make(null); void straight({ card: c }); }} onClose={() => make(null)} />}{library && <FromLibrary room={FILES - files.length} onDone={(all) => { look(false); setFiles([...x.files, ...all].slice(0, FILES)); }} onClose={() => look(false)} />}{when && <PickWhen was={changing?.due} onPick={(due) => { void sendAt(due); }} onClose={() => choose(false)} />}</>;
   if (rec) return <Recording onDone={(put) => { record(false); void straight({ files: [put] }); }} onClose={() => { record(false); goTo(); }} />;
   if (instead) return <>{instead}{sheets}</>;

@@ -13,7 +13,7 @@ import { useEffect, useMemo } from 'preact/hooks';
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
 import type { AnswerOf, ChatMe, SendBody } from '@inflite/contract';
 import { LockError, mineOf, type Mine as Pair } from '@inflite/crypto';
-import { call, CallFailed, check as signedInStill, kept, load, lock, me, online, onFlush, onLive, onMissed, seen, state, writing } from '../data.ts';
+import { call, CallFailed, check as signedInStill, kept, load, lock, me, online, onFlush, onLive, onMissed, refresh, seen, state, writing } from '../data.ts';
 import { faceOf } from '../parts/faces.ts';
 import { home, homeIs } from './home.ts';
 import { chatHere, type Here } from './here.ts';
@@ -50,7 +50,7 @@ export interface Them { account: string; name: string; handle?: string; avatar: 
 export interface Pal extends Friend { account: string; came: boolean }
 /** One chat, as a list has it. `line` is its last words, on this device alone; `avatar` an address. */
 export interface Chat extends TalkRow {
-  /** everyone in it but you */ people: Them[]; /** whoever runs the group, by account: you, or one of them */ runs?: string; typing: string[]; draft: boolean; /** marked unread by hand */ again: boolean;
+  /** everyone in it but you */ people: Them[]; /** whoever runs the group, by account: you, or one of them */ runs?: string; typing: string[]; draft: boolean; /** what's being written, in one line, once it's known */ writing?: string; /** marked unread by hand */ again: boolean;
   quiet?: number | 'always'; only?: 'named' | 'none'; /** days after they're read that messages go */ fade?: 1 | 7 | 30; /** it can be read, and not written in: ended, blocked, or you've left it */ over?: 'ended' | 'left';
   /** nothing's been said since you were put in it, or could chat: by whom */ fresh?: { by?: string }; who: WhoIsHere['state'];
 }
@@ -95,6 +95,8 @@ export interface More { waiting: boolean; error: CallFailed | null; get(): void 
 /** `marks`: where in `sub` it matched, from and to. */
 export interface Found extends SearchHit { msg: string; marks: [from: number, to: number][] }
 export type Report = Omit<SendBody<'chat.report'>, 'about' | 'said'>;
+/** One of somebody else's messages, as it was when it was chosen to go with a report. */
+export interface Ticked { id: string; at: number; /** by account */ by: string; t: string }
 
 /* ---- whose it is, and when it's at work ---- */
 /** The one that's at work, for whoever's signed in, once their account key's open here. */
@@ -205,6 +207,8 @@ export function usePhoto(line: string, file: string): string | null | undefined 
 export const fileOf = (line: string, file: string): Promise<File> => does((h) => h.fileOf(line, file));
 /** One to be seen once. This is the once, so only when they've pressed for it. It's never kept: let go of what it gives when it's closed. */
 export const openOnce = (line: string, file: string): Promise<Blob> => does((h) => h.openOnce(line, file));
+/** They can see it now. Until this is said it may be pressed again for a few minutes, in case it never got that far. */
+export const drawnOnce = (file: string): Promise<void> => keeps((h) => h.drawnOnce(file));
 /** Everything of one kind in a chat, newest first, from what's on this device. */
 export const allOf = (chat: string, what: 'photos' | 'files' | 'links'): Promise<{ line: string; at: number; file?: Had; link?: string }[]> => does((h) => h.shown.allOf(chat, what));
 export const search = (q: string, chat?: string): Promise<Found[]> => does((h) => h.search(q, chat));
@@ -245,10 +249,10 @@ async function square(photo: Blob, most = 640): Promise<Blob> {
 }
 export const picture = (chat: string, photo: Blob): Promise<void> => does(async (h) => h.picture(chat, await square(photo)));
 export const end = (chat: string): Promise<void> => does((h) => h.end(chat));
-export const block = (account: string, on: boolean): Promise<void> => does((h) => h.block(account, on));
+export const block = async (account: string, on: boolean): Promise<void> => { await does((h) => h.block(account, on)); /* (whatever shows whom they've blocked does at once) */ await refresh((n) => n === 'chat.blocks').catch(() => {}); };
 export const blocked = (): Promise<AnswerOf<'chat.blocks'>['blocked']> => does((h) => h.blocked());
-/** Only the lines that were ticked, each with the key to it alone. */
-export const report = (account: string, what: Report, lines: string[]): Promise<void> => does((h) => h.report(account, what, lines));
+/** Only the lines that were ticked, each with the key to it alone. One that's been taken back since goes as it was. */
+export const report = (account: string, what: Report, lines: Ticked[]): Promise<void> => does((h) => h.report(account, what, lines));
 
 /* ---- all of it ---- */
 export const setMe = (to: SendBody<'chat.set'>): Promise<void> => does((h) => h.setMe(to));

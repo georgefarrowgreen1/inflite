@@ -146,3 +146,6 @@ test('through every Worker: a name that’s taken, what’s changed is still so 
     await p.goto(`${s.url}/settings/running`); const row = pane(p).getByRole('button', { name: /The same thing again and again|Spam/ }).first(); await row.click(); await sheet(p).getByRole('button', { name: 'Mark it done', exact: true }).click(); await sheet(p).waitFor({ state: 'detached' }); await says(p, 'None waiting to be read.'); assert.equal((await chats.prepare('SELECT count(*) n FROM reports WHERE done IS NOT NULL').first('n')), 1); assert.deepEqual([...maya.errors, ...tom.errors], []);
   } finally { await s.stop(); }
 });
+test('Settings, Keyboard: what can be done on a message is there with the rest', { timeout: 60_000 }, async () => {
+  const p = await at('/settings/shortcuts'); await says(p, 'On a message'); const row = (name: string) => pane(p).locator('.i-li', { hasText: name }); for (const [name, key] of [['Move through them', '↓'], ['See what you can do', 'Enter'], ['Answer it', 'R'], ['Change it', 'E'], ['Forward it', 'F'], ['Copy it', 'C'], ['Take it back, or delete it for you', 'Del']] as const) await row(name).locator('kbd', { hasText: key }).first().waitFor(); assert.deepEqual(p.errors, []);
+});
