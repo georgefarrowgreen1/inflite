@@ -60,6 +60,11 @@ test('a part that’s read again as it’s switched is never counted backwards',
   x.old.before = (what, ref) => { if (once && what === 'there' && ref === 'gen1-calendar') { once = false; x.item('lunch').mark = 'another'; } if (what === 'read' || what === 'list') at.push(x.part('gen1-calendar').then((p) => [p.here ?? 0, p.there ?? 0])); };
   await x.visit(); await x.pass(1000); assert.deepEqual(await x.states(), ALL); const all = await Promise.all(at); assert.ok(!once && all.filter(([, there]) => there === 13).length > 13, 'it was read again after it was counted'); for (let i = 1; i < all.length; i++) assert.ok(all[i]![0] >= all[i - 1]![0], JSON.stringify(all)); assert.deepEqual([(await x.part('gen1-calendar')).there, (await x.part('gen1-calendar')).here], [13, 13]);
 });
+test('nor are there ever more here than there: what was added meanwhile is said once it’s counted', async () => {
+  const x = await moving(); for (let i = 0; i < 9; i++) x.old.put('gen1-calendar', `event ${i}`); let once = true, more = true; const at: Promise<[number, number | null]>[] = [];
+  x.old.before = (what, ref) => { if (once && what === 'there' && ref === 'gen1-calendar') { once = false; x.item('lunch').mark = 'another'; } else if (!once && more && what === 'list' && ref === 'gen1-calendar') { more = false; for (let i = 9; i < 14; i++) x.old.put('gen1-calendar', `event ${i}`); } if (what === 'read' || what === 'list') at.push(x.part('gen1-calendar').then((p) => [p.here ?? 0, p.there ?? null])); };
+  await x.visit(); await x.pass(1000); assert.deepEqual(await x.states(), ALL); const all = await Promise.all(at); assert.ok(all.some(([, there]) => there === 13), JSON.stringify(all)); for (const [here, there] of all) assert.ok(there === null || here <= there, JSON.stringify(all)); assert.deepEqual([(await x.part('gen1-calendar')).there, (await x.part('gen1-calendar')).here], [18, 18]);
+});
 test('a change made there during the move is brought by it, and one made here goes there first', async () => {
   const x = await moving({ moves: '' }); await x.visit(); await x.pass(1000); x.w.env.MOVES = 'diary:ask'; let once = true; x.old.before = (what, ref) => { if (once && what === 'there' && ref === 'gen1-notes') { once = false; x.old.edit('gen1-notes', 'shop', { title: 'shop, for Sunday' }); } if (what === 'imported') x.change('plan', { title: 'the plan' }); };
   await x.start(); await x.pass(1000); assert.deepEqual(await x.states(), ALL); assert.deepEqual(x.here('document'), ['shop, for Sunday', 'the plan']); assert.equal(x.old.get('gen1-notes', 'plan')!.title, 'the plan');
@@ -189,6 +194,11 @@ test('moved without them, it says that the older one still reminds them, for as 
   z.old.put('gen1-reminders', 'tablets', { due: z.w.now() + 8 * HOUR, on: true }); await z.pass(HOUR + MIN); assert.equal((await z.part('gen1-reminders')).late, 1); assert.equal((await z.part('gen1-reminders')).note, RINGS);
   // (and with the account there gone, nothing there reminds them of anything)
   const { gen1: _, ...gone } = z.ada(); z.w.actors.acc_ada = { ...gone, gen1gone: true }; await z.visit(); await z.pass(MIN); assert.equal((await z.part('gen1-reminders')).note, undefined);
+});
+test('and once the last there has rung, it doesn’t say so any more: one made here never rings there', async () => {
+  const x = await moving({ device: false }); await x.visit(); await x.pass(1000); await x.start({ quiet: true }); await x.pass(1000); const n = x.old.asked('there').length; await x.pass(DAY); assert.equal((await x.part('gen1-reminders')).note, RINGS, 'one is still to come'); assert.equal(x.old.asked('there').length, n, 'and it isn’t asked again before that');
+  await x.pass(DAY + HOUR); assert.equal((await x.part('gen1-reminders')).note, undefined); assert.equal(x.old.get('gen1-reminders', 'bins')!.on, true, 'nothing there is changed');
+  await x.w.t.ok(x.ada(), 'push.on', { body: (await browser()).sub }); await x.pass(1000); assert.deepEqual(await rows(x, "SELECT step FROM moves WHERE part = 'gen1-reminders'"), [{ step: 'done' }]);
 });
 test('what they’re asked of those that have gone doesn’t hide it, nor lose it', async () => {
   const x = await moving({ device: false }); await x.visit(); await x.pass(1000); for (const r of ['one', 'two', 'three']) x.old.put('gen1-reminders', r); await x.start({ quiet: true }); await x.pass(1000); for (const r of ['call', 'past', 'someday', 'one', 'two']) x.old.drop('gen1-reminders', r); await x.pass(3 * HOUR); const p = await x.part('gen1-reminders'); assert.equal(p.needs, 'answer'); assert.match(p.note!, /have gone/);
