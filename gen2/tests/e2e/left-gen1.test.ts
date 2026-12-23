@@ -22,7 +22,9 @@ test('the first InFlite takes each once and in order, says why it won’t have o
   ];
   const first = await send(things); assert.deepEqual(first.map((x) => x.state), ['sent', 'sent', 'sent'], JSON.stringify(first)); const to = await until('the note is here', () => find('notes', shed)); assert.match(to, /^\/note\/itm_/); assert.match(await until('and so is Tom', () => find('people', tom)), /^\/people\/per_/);
   await wait(2500); assert.deepEqual((await send(things)).map((x) => x.state), ['had', 'had', 'had']);
-  const odd = await send([{ ...things[1]!, key: hex() } as LeftThing, { as: 'record', key: hex(), kind: 'notes', id: hex(), version: 0, value: { ...note, title: '' }, deleted: false }]); assert.deepEqual(odd.map((x) => x.state), ['clash', 'refused']); assert.ok(odd.every((x) => x.say), JSON.stringify(odd));
+  // (as its own page sends it again, once someone's gone back there and come here: the very same words aren't a clash, and any others are)
+  assert.deepEqual(await send([{ ...things[1]!, key: hex() } as LeftThing]).then((x) => x.map((y) => y.state)), ['had']);
+  const odd = await send([{ ...things[1]!, key: hex(), value: { ...note, text: 'Three tins' } } as LeftThing, { as: 'record', key: hex(), kind: 'notes', id: hex(), version: 0, value: { ...note, title: '' }, deleted: false }]); assert.deepEqual(odd.map((x) => x.state), ['clash', 'refused']); assert.ok(odd.every((x) => x.say), JSON.stringify(odd));
   const n = await until('the reminder is here', () => d.page.evaluate(async () => (await hands.data.call('search', { query: { q: 'Collect the shed key' } })).results.length)); assert.equal(n, 1); assert.equal(await find('notes', hex()), null);
   await d.page.evaluate(() => hands.data.call('left.seen', { params: { device: 'a'.repeat(26) }, body: { found: 5, sent: 3, kept: 1, waiting: 1 } }));
 });
