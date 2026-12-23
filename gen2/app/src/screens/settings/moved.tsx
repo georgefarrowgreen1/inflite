@@ -22,7 +22,7 @@ import { PutAside } from './moved-aside.tsx';
 import { ChatsMove, NotSent, useNotSent } from './moved-chats.tsx';
 
 /** An area whose move is more than words is drawn by itself, in its place among the others, under the heading it has. `main`: it may have the page's lime button. */
-const OWN: Partial<Record<MoveId, ComponentType<{ of: Move; main: boolean }> | null>> = { mail: MailMove, chat: ChatsMove };
+const OWN: Partial<Record<MoveId, ComponentType<{ of: Move; main: boolean }> | null>> = { chat: ChatsMove, mail: MailMove };
 const look = () => refresh((n) => n === 'moves.list' || n === 'connections.list');
 
 /** For its row in Settings. How it stands: 'Ready to move'. Null until it's known that there's something to move, as most people never have a row. */

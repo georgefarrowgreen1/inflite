@@ -18,6 +18,18 @@
 .i-talk-down svg { width: 20px; height: 20px; }
 .i-talk-down b { position: absolute; inset-block-start: calc(-1 * var(--s2)); min-width: 22px; padding: 1px 6px; border-radius: var(--r-pill); background: var(--ink); color: var(--surface); box-shadow: 0 0 0 2px var(--surface); font-size: var(--t1); line-height: 1.4; font-variant-numeric: tabular-nums; }
 
+/* The box: with much larger words what's beside them goes on a line under them, and a long name in what it's for is shortened */
+.i-chat-bar > .i-say { flex-wrap: wrap; }
+.i-chat-bar > .i-say textarea { min-width: 5.5em; text-overflow: ellipsis; }
+.i-chat-bar > .i-say textarea + * { margin-inline-start: auto; }
+/* (a browser wants it said of both, and has no dots while the cursor's in it: there it fades out) */
+.i-chat-bar > .i-say textarea:focus:placeholder-shown { mask-image: linear-gradient(to left, transparent, var(--ink) 1.5em); }
+.i-chat-bar > .i-say textarea::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.i-chat { container: chat / inline-size; }
+@container chat (max-width: 19rem) { .i-chat-bar > .i-say textarea { padding-inline: 6px; } }
+/* (a small phone with much larger words hasn't the room for the box to stay in sight as well as what's being read: it's at the foot, after the last thing said) */
+@media not (min-width: 700px) { @container chat (max-width: 15rem) { .i-chat-bar { position: static; } .i-talk-down { position: fixed; inset-block-end: calc(var(--s3) + env(safe-area-inset-bottom)); inset-inline-end: var(--s4); } } }
+
 /* ---- a run ---- */
 .i-talk-run { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; }
 .i-talk-row { display: flex; align-items: flex-end; }
@@ -173,8 +185,8 @@ button.i-talk-quote { min-height: var(--tap); align-content: center; }
 
 /* ---- what's about to go, and sending it ---- */
 .i-talk-strip { display: flex; gap: var(--s3); overflow-x: auto; overscroll-behavior-x: contain; padding: var(--s3) var(--s3) var(--s1) var(--s1); margin: 0; list-style: none; scrollbar-width: thin; }
-.i-talk-strip > li { position: relative; flex: none; width: 72px; height: 72px; }
-.i-talk-strip > li[data-file] { width: 148px; }
+.i-talk-strip > li { position: relative; flex: none; width: 4.5rem; height: 4.5rem; }
+.i-talk-strip > li[data-file] { width: 9.25rem; }
 .i-talk-strip > li[data-drag] { z-index: 2; scale: 1.06; }
 .i-talk-thumb { position: relative; width: 100%; height: 100%; border-radius: var(--r-field); overflow: hidden; background: var(--quiet); color: var(--ink); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .i-talk-thumb img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
@@ -196,7 +208,7 @@ button.i-talk-quote { min-height: var(--tap); align-content: center; }
 /* (its room above and below is a border, which nothing shows through: a fourth line would, in padding) */
 .i-talk-top { padding: 0 14px; border-block: var(--s3) solid var(--ground); border-radius: 20px; background: var(--ground); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 .i-talk-six { display: flex; flex-wrap: wrap; justify-content: space-between; }
-.i-talk-six > button { width: var(--tap); height: var(--tap); padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: var(--t5); line-height: 1; color: var(--ink); }
+.i-talk-six > button { width: max(var(--tap), 1.4em); height: max(var(--tap), 1.4em); padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: var(--t5); line-height: 1; color: var(--ink); }
 .i-talk-six > button:is([aria-checked="true"], [aria-pressed="true"]) { background: var(--lime-tint); outline: 2px solid var(--ink); outline-offset: -2px; }
 .i-talk-six > button:focus-visible { outline: 3px solid var(--focus); }
 .i-talk-six > button svg { width: 20px; height: 20px; color: var(--mut); }
@@ -212,13 +224,13 @@ button.i-talk-quote { min-height: var(--tap); align-content: center; }
 .i-sheet .i-talk-do kbd { display: none; }
 .i-talk-emoji .i-talk-quiet { color: var(--mut); opacity: 1; }
 .i-talk-emoji { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s2); }
-.i-talk-pop .i-talk-emoji { width: 332px; max-width: 100%; padding: var(--s1); }
+.i-talk-pop .i-talk-emoji { width: 20.75rem; max-width: 100%; padding: var(--s1); }
 .i-talk-pop .i-in { background: var(--ground); }
 .i-talk-all { height: 300px; overflow-y: auto; overscroll-behavior: contain; }
 .i-sheet .i-talk-all { height: 46dvh; }
 .i-talk-name { position: sticky; inset-block-start: 0; z-index: 1; padding: var(--s1) var(--s1) 2px; background: var(--surface); color: var(--mut); font-size: var(--t1); font-weight: 600; }
-.i-talk-all > div, .i-talk-all > section > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tap), 1fr)); }
-.i-talk-emoji .i-talk-all button { width: 100%; height: var(--tap); min-height: 0; padding: 0; display: grid; place-items: center; font-size: var(--t6); line-height: 1; border-radius: var(--s3); scroll-margin-block-start: 28px; }
+.i-talk-all > div, .i-talk-all > section > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(var(--tap), var(--t6) * 1.4), 1fr)); }
+.i-talk-emoji .i-talk-all button { width: 100%; height: max(var(--tap), 1.4em); min-height: 0; padding: 0; display: grid; place-items: center; font-size: var(--t6); line-height: 1; border-radius: var(--s3); scroll-margin-block-start: 28px; }
 .i-talk-all button:hover { background: var(--quiet); }
 .i-talk-all button:focus-visible { outline-offset: -3px; }
 

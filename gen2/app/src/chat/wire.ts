@@ -7,6 +7,7 @@ import { signal, type ReadonlySignal } from '@preact/signals';
 import { failed, type Call } from '@inflite/client';
 import type { AnswerOf, ChatMe, ChatRow, LiveNote, MarkRow, Said } from '@inflite/contract';
 import type { Home } from './home.ts';
+import { isList, isPast, isWhole, sooner } from './days.ts';
 import { KEEPING, isGuarded, isSent } from './kept.ts';
 import type { ChatDb, Kept, Meta, Write } from './store.ts';
 
@@ -34,7 +35,7 @@ const DAY = 864e5, HOUR = 36e5, FOLLOW = 'inflite:chat:follow';
 /** When something that fades goes, by the same sum as InFlite's, where this device can do it: so long after it's been read, once all the others have. In a group only InFlite
  *  knows when that was for someone else's, and where somebody doesn't show when they've read things it goes by other rules: those go when InFlite says so. */
 export function goesAt(s: Said, c: Pick<ChatRow, 'kind'> | null | undefined, me: { account: string; receipts: boolean }): number | undefined {
-  return s.fade && s.readOn && !s.back && !s.note && me.receipts && (s.by === me.account || c?.kind === 'pair') ? Date.parse(s.readOn) + s.fade * DAY : undefined;
+  const days = sooner(s.fade); return days && s.readOn && !s.back && !s.note && me.receipts && (s.by === me.account || c?.kind === 'pair') ? Date.parse(s.readOn) + days * DAY : undefined;
 }
 /** How far back this device has gone in a chat without a gap. */
 export const backOf = async (db: ChatDb, chat: string): Promise<string | true | undefined> => (await db.get('meta', `back:${chat}`))?.v as string | true | undefined;
@@ -47,12 +48,13 @@ export function wire(d: WireDeps): Wire {
   let over = false, me: ChatMe | null = null; const who = () => ({ account, receipts: me?.receipts ?? true });
 
   /* ---- what it's told, written down ---- */
-  /** Some of what was said, with every mark there is on each of those. What's here and newer stays, as does what's faded gone. */
+  const cleared = (): Write => ({ in: 'meta', put: { k: 'cleared', v: now() } });
+  /** Some of what was said, with every mark there is on each of those. What's here and newer stays, as does what's faded, or past its 30 days, gone. */
   async function put(said: Said[], marks: MarkRow[], chats: Map<string, ChatRow>, fresh = false): Promise<Write[]> {
     const ids = said.map((s) => s.id), had = new Map(fresh ? [] : (await Promise.all(ids.map((id) => db.said(id)))).flatMap((s) => s ? [[s.id, s] as const] : [])), w: Write[] = [], not = new Set<string>();
     for (const c of new Set(said.filter((s) => s.fade).map((s) => s.chat))) if (!chats.has(c)) { const r = await db.get('chats', c); if (r) chats.set(c, r); }
     for (const s of said) {
-      const was = had.get(s.id), goes = goesAt(s, chats.get(s.chat), who()); if (goes !== undefined && goes <= now()) { not.add(s.id); if (was) w.push(...without(was)); continue; }
+      const was = had.get(s.id), goes = goesAt(s, chats.get(s.chat), who()), past = isPast(s, now()) && !isList(s); if (past) w.push(cleared()); if (past || goes !== undefined && goes <= now()) { not.add(s.id); if (was) w.push(...without(was)); continue; }
       // (an answer to something done here can come before a page that was made ready earlier)
       if (was && (was.n > s.n || was.back && !s.back)) continue;
       if (was && was.at !== s.at) w.push({ in: 'said', drop: [was.chat, was.at] });
@@ -87,7 +89,7 @@ export function wire(d: WireDeps): Wire {
       for (const id of r.out.asks) w.push({ in: 'asks', drop: id }); for (const id of r.out.later) w.push({ in: 'later', drop: id });
     }
     if (r.me) w.push({ in: 'meta', put: { k: 'me', v: r.me } }); for (const p of r.people) w.push({ in: 'people', put: p }); for (const c of r.chats) w.push({ in: 'chats', put: c }); for (const a of r.asks) w.push({ in: 'asks', put: a }); for (const l of r.later) w.push({ in: 'later', put: l });
-    w.push(...await put(r.said, r.marks, chats, whole));
+    if (whole) w.push({ in: 'meta', drop: 'cleared' }); w.push(...await put(r.said, r.marks, chats, whole));
     // (what's come by itself may be an old one that was changed, with others between it and the rest that this device has never had. So where nothing's been
     //  gone back through yet, that begins at the newest, and never at the oldest there happens to be)
     for (const c of r.chats) { const at = r.said.flatMap((s) => s.chat === c.id ? [s.at] : []); if (!c.last) w.push(back(c.id, true)); else if (at.length && (whole || (await backOf(db, c.id)) === undefined && most(at) >= c.last)) w.push(back(c.id, whole ? least(at) : most(at))); }
@@ -101,11 +103,14 @@ export function wire(d: WireDeps): Wire {
     for (const [chat, got] of at) { const c = await db.get('chats', chat), mine = c?.people.find((p) => p.account === account); if (over) return; if (c && !c.left && !c.ended && got > (mine?.got ?? '') && got > c.mine.read) await d.call('chat.read', { params: { id: chat }, body: { got } }).catch(() => {}); }
   }
 
+  /** This device's clock was well ahead when it last took away what's past its 30 days, so some of that wasn't: all of it's fetched again. */
+  const tooSoon = async () => ((await db.get('meta', 'cleared'))?.v as number | undefined ?? 0) > now() + HOUR;
+
   /* ---- asking ---- */
   let going: Promise<void> | null = null, more = false, tries = 0, last = -Infinity, waiting = 0;
   async function follow(come: Said[]): Promise<void> {
     for (let r: Sync | undefined; !over && r?.more !== false;) {
-      const since = (await db.get('meta', 'seq'))?.v as number | undefined; let whole = since === undefined; r = await d.call('chat.sync', { query: whole ? {} : { since } });
+      const since = (await db.get('meta', 'seq'))?.v as number | undefined; let whole = since === undefined || await tooSoon(); r = await d.call('chat.sync', { query: whole ? {} : { since } });
       // (what's here stays until there's all of it to put in its place)
       if (r.again && !over) { whole = true; r = await d.call('chat.sync', { query: {} }); } if (over) return; d.homeIs(r.home); await take(r, whole); come.push(...r.said);
     }
@@ -140,12 +145,18 @@ export function wire(d: WireDeps): Wire {
     if (filling) return; filling = true;
     try { for (;;) { const left = (await unfinished()).filter((c) => !shut.has(c.id)); if (over) return; lookingBack.value = left.length ? most(left.map((c) => c.from)) || null : null; if (!left.length || !quiet()) return; const { id } = left[0]!; try { await older(id); } catch (e) { if (failed(e).code !== 'not_found') throw e; shut.add(id); } await pause(BREATH); } } catch { if (!resting) { resting = true; void pause(SELDOM).then(() => { resting = false; if (!over) void fill(); }); } } finally { filling = false; }
   }
-  /** Lets go of what's faded, and is here again when the next one does. */
-  let fades = 0;
+  /** Lets go of what's faded, and of what's past its 30 days, and is here again when the next one fades. (What's past isn't shown, cleared or not, so that's only looked for as it opens, when it's looked at again and after asking.) */
+  let fades = 0, /** when what's past was last looked for: that's all of it to go through */ looked = -Infinity;
+  /** What there is to read in the chats these went from: as InFlite will say it, for a device that can't hear it now. */
+  const fewer = async (went: Said[]): Promise<Write[]> => (await Promise.all([...new Set(went.map((s) => s.chat))].map(async (id): Promise<Write[]> => {
+    const c = await db.get('chats', id); if (!c?.mine.unread || !isWhole(await backOf(db, id), now())) return [];
+    const n = (await db.page(id, { after: c.mine.read, most: Infinity })).filter((s) => s.by !== account && !s.note && !s.back && !isPast(s, now())).length; return n < c.mine.unread ? [{ in: 'chats', put: { ...c, mine: { ...c.mine, unread: n } } }] : [];
+  }))).flat();
   async function fade(): Promise<void> {
     const mine = ++fades, next = await d.lock(FOLLOW, async () => {
-      const all = await db.fading(), chats = new Map((await Promise.all([...new Set(all.map((s) => s.chat))].map((c) => db.get('chats', c)))).map((c) => [c?.id, c])), at = all.flatMap((s) => { const goes = goesAt(s, chats.get(s.chat), who()); return goes === undefined ? [] : [{ s, goes }]; }), due = at.filter((x) => x.goes <= now());
-      if (due.length && !over) await db.write(await gone(due.map((x) => x.s))); return Math.min(...at.filter((x) => x.goes > now()).map((x) => x.goes));
+      const all = await db.fading(), chats = new Map((await Promise.all([...new Set(all.map((s) => s.chat))].map((c) => db.get('chats', c)))).map((c) => [c?.id, c])), at = all.flatMap((s) => { const goes = goesAt(s, chats.get(s.chat), who()); return goes === undefined ? [] : [{ s, goes }]; }), due = at.filter((x) => x.goes <= now()).map((x) => x.s), went = new Set(due.map((s) => s.id)), t = now(), past = Math.abs(t - looked) < HOUR ? [] : (await db.all('said')).filter((s) => isPast(s, t) && !isList(s) && !went.has(s.id)); looked = Math.abs(t - looked) < HOUR ? looked : t;
+      if (due.length && !over) await db.write(await gone(due)); if (past.length) { const w = [...await gone(past), ...await fewer(past), cleared()]; if (!over) await db.write(w); }
+      return Math.min(...at.filter((x) => x.goes > now()).map((x) => x.goes));
     }).catch(() => Infinity);
     if (next !== Infinity && !over && mine === fades) void pause(Math.min(HOUR, next - now())).then(() => { if (mine === fades && !over) void fade(); });
   }
@@ -177,7 +188,7 @@ export function wire(d: WireDeps): Wire {
     db.heard((all) => { for (const x of all) if (x.in === 'meta' && 'put' in x && x.put.k === 'me') me = x.put.v as ChatMe; }),
     d.live((n) => { if (n.t === 'changed' && n.kind === 'chat') ask(); else if (n.t === 'typing') types(n.chat, n.who, n.on); }), d.missed(ask),
     d.online.subscribe((on) => { if (!begun) return; if (on) { ask(); tell(); } else state.value = 'offline'; }),
-    d.seen.subscribe((on) => { if (!begun) return; if (on) { tell(); if (state.peek() !== 'ready' || now() - last > SAYS * 5) ask(); else void fill(); } else if (at) say(at.chat, { open: false }); }),
+    d.seen.subscribe((on) => { if (!begun) return; if (on) { void fade(); tell(); if (state.peek() !== 'ready' || now() - last > SAYS * 5) ask(); else void fill(); } else if (at) say(at.chat, { open: false }); }),
   ];
   void (async () => { const [who, seq] = await Promise.all([db.get('meta', 'me'), db.get('meta', 'seq')]).catch(() => []); if (over) return; me = who?.v as ChatMe | undefined ?? null; begun = true; if (seq && state.peek() === 'opening') state.value = d.online.peek() ? 'ready' : 'offline'; void fade(); ask(); })();
   return { state, look, older, lookingBack, typing, here, stop() { over = true; for (const f of off) f(); if (at) { const { chat } = at; at = null; if (d.online.peek()) void d.call('chat.here', { params: { id: chat }, body: { open: false } }).catch(() => {}); } } };

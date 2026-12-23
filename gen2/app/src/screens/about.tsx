@@ -1,4 +1,5 @@
 // The pages anyone can read: what InFlite is, what it knows and who can read it, and whether it's working.
+import { chatDays } from '@inflite/client';
 import { Button, Card, Glyph, Hidden, Label, Line, Links, Prose, Row, Rows, Stack, StateMark, Text, Verdict, Waiting, Welcome } from '@inflite/ui';
 import { online, state } from '../data.ts';
 import { notFine, pageAt, spell, statusAt, verdict } from '../parts/known.ts';
@@ -39,7 +40,8 @@ const pages = {
     <Card title="Shared">People in that space can read it.</Card>
     <Prose><h2>Your chats</h2><p>What’s said in a chat is sealed on your device and opened on theirs. InFlite carries it, and so it can see who’s in a chat, when each message was sent and roughly how big it was, a group’s name and picture, who’s named in a message, and that someone has answered something.</p>
       <p>It can’t see the words, photos or recordings, which mark somebody put on one, what they answered, what you’re still writing, a file’s name, a link, or what kind of thing you shared.</p>
-      <p>Here, messages stay until you delete them, or until they fade if you’ve chosen that for a chat. In the older Chat they go after 30 days. If you report someone from a chat, whoever runs InFlite sees the messages you tick and your note, and nothing else that was said. That’s kept for 30 days after it’s been dealt with.</p>
+      <p>{`Each message goes ${chatDays} days after it’s sent, for everyone, with its photos, recordings and files. It goes sooner if you delete it, or if the chat’s set to fade. Anything you’ve saved from a chat is yours, and stays.`}</p>
+      <p>If you report someone from a chat, whoever runs InFlite sees the messages you tick and your note, and nothing else that was said. That’s kept for 30 days after it’s been dealt with.</p>
       <h2>What leaves InFlite</h2><p>The weather needs to know which place to look up, and maps need to know which part of the map to draw, so the services they come from are told that and not who asked. A service you connect yourself is told what you agree to when you connect it, and stops being told when you disconnect it.</p>
       <h2>What whoever runs InFlite can see</h2><p>The person who runs InFlite can see your name, your email address, when you joined and were last here, how many devices and apps you use it with, how much room you use and how many ways back in you have. People and access never shows them what you’ve put in. Your chats, sealed notes and what Ask remembers can’t be read by anyone but you. The rest is kept private, but not locked against whoever runs InFlite.</p><p>If you report a problem or <a href="/contact">get in touch</a>, they see what you wrote and who it’s from. What’s sent from that page is kept for up to a year.</p>
       <h2>What it doesn’t do</h2><p>There are no adverts and nothing follows you around. Nothing is sold.</p>

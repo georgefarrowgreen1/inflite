@@ -7,8 +7,8 @@ import { Glyph } from '../glyphs.tsx';
 type Kids = { children?: ComponentChildren };
 /** `head` stays at the top and `bar` at the foot while what's between them scrolls. */
 export function ChatPane({ head, bar, children }: Kids & { head: ComponentChildren; bar?: ComponentChildren }) {
-  // (how tall that is just now, with files or an answer over the box: what passes over the page keeps clear of it)
-  const foot = useRef<HTMLDivElement>(null); useLayoutEffect(() => { const el = foot.current, { style } = document.documentElement; if (!el) return; const tell = () => style.setProperty('--chat-bar', `${el.offsetHeight}px`), o = new ResizeObserver(tell); tell(); o.observe(el); return () => { o.disconnect(); style.removeProperty('--chat-bar'); }; }, [!bar]);
+  // (how tall that is just now, with files or an answer over the box: what passes over the page keeps clear of it. Only that's told: on the page itself, everything in it would be worked out again)
+  const foot = useRef<HTMLDivElement>(null); useLayoutEffect(() => { const el = foot.current, over = () => document.querySelectorAll<HTMLElement>('.i-live'); if (!el) return; const tell = () => { const h = `${el.offsetHeight}px`; for (const e of over()) e.style.setProperty('--chat-bar', h); }, o = new ResizeObserver(tell); tell(); o.observe(el); return () => { o.disconnect(); for (const e of over()) e.style.removeProperty('--chat-bar'); }; }, [!bar]);
   return <div class="i-chat">{head}<div class="i-chat-in">{children}</div>{bar && <div class="i-chat-bar" ref={foot}>{bar}</div>}</div>;
 }
 export const ChatHead = ({ id, name, src, group, href, detail, end }: { id: string; name: string; src?: string; group?: boolean; href?: string; detail?: ComponentChildren; end?: ComponentChildren }) =>
