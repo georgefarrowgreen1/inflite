@@ -6,6 +6,7 @@ import { publish } from '../found.ts';
 import { inWords } from '../plainer.ts';
 import { conversation, type Tell } from '../receive.ts';
 import { filesOf, rethread, subjectOf } from '../store.ts';
+import { opened } from '../allowed.ts';
 import { DAY, HOUR, MIN, binned, bodyOf, broke, lower, parsed, type Chip, type Env, type Who } from '../env.ts';
 import { copyAll, leftOf, many, look, over, room, slice, twin, type Room } from './carry.ts';
 import { allOf, chipOf, conversationsOf, here, uidOf, type Conversation, type Copied, type Kind, type Place } from './map.ts';
@@ -195,7 +196,7 @@ export async function behind(env: Env, c0: Crossed, o: Older, now: number): Prom
   const { stamp, known } = await stampOf(o); if (!known) { if (c.error !== OTHER) await kept(env, c, { error: OTHER }); return; } if (c.error) c = await kept(env, c, { error: null });
   // (once an hour it's looked at without asking, as the older one can keep a message and fail to say so)
   if (stamp !== c.stamp || now - (keptOf(c).full ?? 0) >= HOUR) {
-    if (c.direct === null) { const at = await env.DB.prepare("SELECT min(at) AS at FROM messages WHERE account = ?1 AND state = 'received' AND mailbox = 'inflite' AND uid IS NULL AND at >= ?2 AND came LIKE '%@' || ?3").bind(c.account, c.switched, homeOf(env)).first<number>('at'); if (at) c = await kept(env, c, { direct: at }); }
+    if (c.direct === null) { const at = await env.DB.prepare("SELECT min(at) AS at FROM messages WHERE account = ?1 AND state = 'received' AND mailbox = 'inflite' AND uid IS NULL AND at >= ?2 AND came LIKE '%@' || ?3").bind(c.account, c.switched, homeOf(env)).first<number>('at'); if (at) { c = await kept(env, c, { direct: at }); await opened(env).catch((e) => broke('opened', e)); } }
     await look(env, c, o, now); c = await kept(env, c, { stamp, counted: { full: now } });
   }
   await copyAll(env, c, o, now, r); const got = await takenIn(env, c, o, now, r); if (!got.fresh) return;

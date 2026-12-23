@@ -2,7 +2,7 @@
 // happens to a connection happens here, in one place at a time, so a sync, a pause and a new sign-in can't cross.
 // (src/index.ts wraps it as a Durable Object. Nothing here is Cloudflare's own, so tests can run it as it is.)
 import { Refused, SignedOut, TryLater, type Actor, type Api, type Connector, type LiveNote, type Mark, type MoveId, type Pull, type Touched } from '@inflite/contract';
-import { hashText, iso, keep, ms, newId, reveal, secret, tidyOnce } from '@inflite/server';
+import { background, hashText, iso, keep, ms, newId, reveal, secret, tidyOnce } from '@inflite/server';
 import { apply, type Applied } from './apply.ts';
 import { carry } from './carry.ts';
 import { dayThere, nextAt } from './clock.ts';
@@ -10,6 +10,7 @@ import { MANY, baseOf, connectorFor, connectorOf, counted, going, live, logged, 
 import { goingOn } from './going-on.ts';
 import { quietAgain, quietThere, rouse } from './hush.ts';
 import { tellMailbox } from './mail-out.ts';
+import { NO_MAIL, mayMail } from './may-mail.ts';
 import * as moving from './moving.ts';
 import { arrived, feed, isPart, livesHere, movingNow, settled } from './moves/diary.ts';
 import { MARKETS } from './moves/money.ts';
@@ -271,7 +272,7 @@ export class Account {
       if (!r && !here.has(c.id) && c.kind === 'inflite' && c.signIn.how === 'none' && !c.soon && actor.gen1) { await this.env.DB.prepare("INSERT INTO connections (account, id, state, made) VALUES (?1, ?2, 'on', ?3) ON CONFLICT DO NOTHING").bind(this.account, c.id, now).run(); r = await rowOf(this.env, this.account, c.id) ?? undefined; }
       if (r?.state === 'ending') this.sooner(`end:${c.id}`, now);
       if (!live(r ?? null) || !c.pull && !c.push) continue;
-      const name = `sync:${c.id}`; if ([...this.runs].some((x) => x.id === c.id && x.full) || this.recall(`begun:${c.id}`)) continue; if (this.due(name) === undefined) this.timer(name, now); else if (!r!.fails && now - (r!.last ?? 0) > (here.has(c.id) ? HOUR / 2 : Math.min(every(c) * MIN / 2, c.kind === 'inflite' ? MIN : 5 * MIN))) this.sooner(name, now);
+      const name = `sync:${c.id}`; if ([...this.runs].some((x) => x.id === c.id && x.full) || this.recall(`begun:${c.id}`)) continue; if (this.due(name) === undefined) this.timer(name, now); else if (this.recall(`off:${c.id}`)) this.sooner(name, now); else if (!r!.fails && now - (r!.last ?? 0) > (here.has(c.id) ? HOUR / 2 : Math.min(every(c) * MIN / 2, c.kind === 'inflite' ? MIN : 5 * MIN))) this.sooner(name, now);
     }
     this.sooner('rules', now + 30e3); if (this.due('tidy') === undefined) this.timer('tidy', now + DAY * this.d.random());
     if (this.recall('devices')) for (const t of ['alerts', 'morning', 'prices']) if (this.due(t) === undefined) this.timer(t, now);
@@ -280,7 +281,7 @@ export class Account {
     if (actor.gen1 && !this.recall('chosen')) try { if (await bringChoices(this.env, this.d, actor)) this.remember('chosen', '1'); } catch (e) { broke('choices', e); }
   }
   async start(actor: Actor, asked: string, given: Record<string, string>, origin: string, called?: string): Promise<{ state: 'on' | 'go'; id?: string; url?: string; key?: string }> {
-    const base = connectorOf(this.d, asked), typedIn = base.signIn.how === 'fields' ? typed(base.signIn.fields, given) : null, id = base.many && typedIn ? await this.which(baseOf(asked), typedIn.url ?? '') : asked, c = connectorOf(this.d, id), soon = waiting(this.env, c), s = c.signIn; if (soon) throw new Refused('cannot', soon);
+    const base = connectorOf(this.d, asked), typedIn = base.signIn.how === 'fields' ? typed(base.signIn.fields, given) : null, id = base.many && typedIn ? await this.which(baseOf(asked), typedIn.url ?? '') : asked, c = connectorOf(this.d, id), soon = waiting(this.env, c), s = c.signIn; await this.mailed(c, actor); if (soon) throw new Refused('cannot', soon);
     await this.still(id); if (c.kind === 'inflite' && !actor.gen1) throw new Refused('cannot', 'That’s for people who already have an InFlite account.');
     if ((await rowOf(this.env, this.account, id))?.state === 'ending') { try { await this.finish(id); } catch (e) { broke('end', e); throw new Refused('busy', `InFlite is still clearing up after the last time. Try again in a minute.`, { retry: 60 }); } }
     if (s.how === 'oauth') return { state: 'go', url: await goTo(this.env, this.account, id, s, `${this.env.ORIGIN ?? origin}/v2/connections/${encodeURIComponent(id)}/back`, this.d.now()) };
@@ -303,7 +304,10 @@ export class Account {
     try { tokens = await exchange(this.env, this.d, s, code, verifier, redirect); } catch (e) { throw e instanceof SignedOut ? new Refused('source_signed_out', `${c.name} didn’t let InFlite in. Try again.`) : e; }
     try { await this.connect(c, actor, { tokens }); } catch (e) { await this.letGo(c, tokens); throw e; }
   }
+  /** A mailbox is only for someone who has Mail. (Asked again on the way back from its own sign-in: that can take as long as they like) */
+  private async mailed(c: Connector, actor: Actor) { if (c.kind === 'mail' && !await mayMail(this.env, actor)) throw new Refused('not_allowed', NO_MAIL); }
   private async connect(c: Connector, actor: Actor, kept: Kept, keyHash: string | null = null, called?: string) {
+    await this.mailed(c, actor);
     const now = this.d.now(), stop = new AbortController(), h = haul(); let who: string | null = null;
     if (c.who) try { const w = await within(c.who({ api: this.door(c, { ...actor, via: 'connector' }, kept, stop.signal, h, async (bad) => { if (bad) throw new SignedOut(); return kept.tokens!.access; }) }), 45e3); if (w === undefined) throw new TryLater(); who = (called?.trim() || w).slice(0, 320) || null; } catch (e) {
       if (e instanceof Refused && e.code !== 'source_signed_out') throw e;
@@ -314,7 +318,7 @@ export class Account {
     const same = !going(had) || c.many || (who ? had.who === who : c.signIn.how !== 'fields' || JSON.stringify((await this.open(had).catch(() => ({} as Kept))).fields) === JSON.stringify(kept.fields));
     // (someone else's sign-in: what the last one gave isn't this one's)
     if (!same) await this.clearAway(c, false);
-    if (c.kind === 'mail' && this.env.MAIL) await asking(this.env.MAIL, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: who ?? '', state: 'on', host: h.host ?? (c.signIn.how === 'oauth' ? c.hosts[0] : undefined), marks: c.mark ? true : undefined } });
+    if (c.kind === 'mail' && this.env.MAIL) await asking(this.env.MAIL, background(actor, 'system'), 'mail.box', { params: { id: c.id }, body: { address: who ?? '', state: 'on', host: h.host ?? (c.signIn.how === 'oauth' ? c.hosts[0] : undefined), marks: c.mark ? true : undefined } });
     if (c.kind === 'mail' && c.mark) this.remember(`marks:${c.id}`, '1');
     await this.env.DB.prepare(`INSERT INTO connections (account, id, state, secret, key_hash, who, cursor, made) VALUES (?1, ?2, 'on', ?3, ?4, ?5, NULL, ?6)
       ON CONFLICT (account, id) DO UPDATE SET state = 'on', paused = 0, secret = ?3, key_hash = ?4, who = ?5, note = NULL, fails = 0, next = NULL, last = CASE WHEN ?7 THEN last END, made = CASE WHEN ?7 THEN made ELSE ?6 END, cursor = CASE WHEN ?7 THEN cursor END, read = CASE WHEN ?7 THEN read ELSE 0 END, changed = CASE WHEN ?7 THEN changed ELSE 0 END`)
@@ -370,7 +374,7 @@ export class Account {
     await this.log(id, 'removed', r.keep ? 'Disconnected. What it gave stays here' : 'Disconnected, and what it gave removed');
   }
   private async clearAway(c: Pick<Connector, 'id' | 'kind'>, keepData: boolean) {
-    this.forget(`whole:${c.id}`); this.forget(`begun:${c.id}`); this.forget(`marks:${c.id}`); this.sql('DELETE FROM memo WHERE k LIKE ?', `hurt:${c.id}:%`);
+    this.forget(`whole:${c.id}`); this.forget(`begun:${c.id}`); this.forget(`marks:${c.id}`); this.forget(`off:${c.id}`); this.sql('DELETE FROM memo WHERE k LIKE ?', `hurt:${c.id}:%`);
     const { touched } = await asking(this.env.CORE, system(this.account), 'source.end', { body: { connector: c.id, keep: keepData } });
     if (c.kind === 'mail' && this.env.MAIL) { if (keepData) await asking(this.env.MAIL, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: (await rowOf(this.env, this.account, c.id))?.who ?? '', state: 'signed-out' } }); else touched.push(...(await asking(this.env.MAIL, system(this.account), 'mail.remove', { body: { mailbox: c.id } })).touched); }
     await this.spread(touched);
@@ -477,6 +481,8 @@ export class Account {
     const part = await this.part(id), here = part?.state === 'moved'; if (moving.busy(part)) { if (full) this.timer(name, this.d.now() + 5 * MIN); return; }
     const h = haul(), stopped = () => { if (signal.aborted) throw new Stopped(); }, sum = { added: 0, changed: 0, removed: 0 }; let more = false, sent = 0;
     try {
+      // (not looked at while Mail's off for them, which is nothing wrong with it. They look when they're next here, and it's read as soon as it's on)
+      if (c.kind === 'mail') { if (!await mayMail(this.env, actor)) { this.remember(`off:${id}`, '1'); this.timer(name, this.d.now() + 6 * HOUR); return; } this.forget(`off:${id}`); }
       const api = this.door(c, actor, await this.open(row), signal, h, undefined, full && await this.mirrors(c, row), await this.older(id));
       if (c.push) { sent = await this.pushOut(c, actor, api, h, stopped); if (sent) { await this.env.DB.prepare('UPDATE connections SET changed = changed + ?3 WHERE account = ?1 AND id = ?2').bind(this.account, id, sent).run(); await this.log(id, 'changed', `Changed ${sent === 1 ? 'one thing' : `${sent} things`} there`, sent); } }
       if (!full) { if (sent) this.noteConnections(); return; }

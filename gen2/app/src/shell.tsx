@@ -9,6 +9,7 @@ import { older } from './older.ts';
 import type { OlderSheet } from './parts/older.tsx';
 import type { ReportSheet } from './parts/report.tsx';
 import { useFaces } from './parts/faces.ts';
+import { useMayMail } from './parts/may-mail.tsx';
 import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roomy, upPane, type ScreenName, type ScreenProps, type Shown, type Where } from './router.ts';
 
 /* ---- screens, each fetched when it's first wanted ---- */
@@ -100,7 +101,7 @@ const APPS: Record<string, string> = { weather: 'Weather', fitness: 'Fitness', m
 const LEAVING: Shown = { screen: 'leaving', params: {}, query: {}, title: 'Your account' }, anyones = (w: Where) => w.list.screen === 'about' || w.list.params.step === 'undo';
 export const Shell = () => <><Page /><AskOlder /></>;
 function Page() {
-  const w = at.value, times = useRef({ shut: 0, open: false }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, screen = w.pane ?? w.list, narrow = useNarrow();
+  const w = at.value, times = useRef({ shut: 0, open: false }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, mail = useMayMail(), screen = w.pane ?? w.list, narrow = useNarrow();
   const { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
   useEffect(() => { if (now === 'in') getReady(); }, [now]);
   arrived.value; const leaving = inside && !!who.leaves; useEffect(() => { if (leaving) void fetchScreen('leaving'); }, [leaving]); useFaces(inside);
@@ -111,7 +112,7 @@ function Page() {
   if (leaving && !anyones(w) && here.get('leaving') !== null) return <Show of={LEAVING} />;
   if (w.bare) return <Show of={screen} />;
   const on = (path: string) => w.under === path || w.under.startsWith(`${path}/`) || w.under.startsWith(`${path}?`);
-  const pinned = (who?.pinned.length ? who.pinned : ['weather', 'fitness', 'money', 'mail']).flatMap((id): SideLink[] => APPS[id] ? [{ label: APPS[id], href: `/${id}`, on: on(`/${id}`) }] : []);
+  const pinned = (who?.pinned.length ? who.pinned : ['weather', 'fitness', 'money', 'mail']).flatMap((id): SideLink[] => APPS[id] && (id !== 'mail' || mail) ? [{ label: APPS[id], href: `/${id}`, on: on(`/${id}`) }] : []);
   const spaces = (data?.spaces ?? []).flatMap((s): SideLink[] => s.kind === 'private' ? [] : [{ label: s.name, href: `/space/${s.id}`, on: on(`/space/${s.id}`) }]);
   // (what's shown beside a list goes on as it is when it's opened, but once it's been shut it begins again)
   if (times.open && !w.pane) times.shut++; times.open = !!w.pane;

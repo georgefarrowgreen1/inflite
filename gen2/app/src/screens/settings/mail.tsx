@@ -2,18 +2,20 @@
 // the people who write to them. What's typed is kept as it's typed, and a choice as it's made.
 import { useState } from 'preact/hooks';
 import type { AnswerOf, BodyOf } from '@inflite/contract';
-import { Address, Banner, Button, Choice, Field, Glyph, Label, Line, Row, Rows, Sheet, Signed, Stack, Switch, Text, say } from '@inflite/ui';
-import { call, me, online, refresh, useRoute } from '../../data.ts';
+import { Address, Banner, Button, Choice, Facts, Field, Glyph, Label, Line, Person as PersonRow, Row, Rows, Sheet, Signed, Stack, Switch, Text, say } from '@inflite/ui';
+import { call, confirmThen, me, online, refresh, useRoute } from '../../data.ts';
+import { go } from '../../router.ts';
 import { crossingShort } from '../../parts/crossing.ts';
 import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx';
 import { plain } from '../../parts/mail.ts';
+import { NoMail, useMailAccess } from '../../parts/may-mail.tsx';
 import { useNow } from '../../parts/now.ts';
 import { decide, type Decision } from '../../parts/post.ts';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
 import { Typed } from '../../parts/typed.tsx';
 import { cap, count } from '../../parts/words.ts';
 import { homeName, homeWrong, signatureOf } from '../../parts/writing.ts';
-import { ClaimForm } from '../mail/list.tsx';
+import { Choose, First, NoMailbox } from '../mail/choose.tsx';
 import { SenderSheet, decidedNow } from '../mail/sender.tsx';
 import type { Section, Told } from '../settings.tsx';
 
@@ -23,19 +25,20 @@ const mainFirst = (all: Mine[]) => [...all].sort((a, b) => Number(b.main) - Numb
 const elsewhere = (a: Mine, all: All) => a.kind === 'inflite' && !a.home && siteOf(a.address) !== all.domain;
 const SERVICES: Record<string, string> = { 'gmail.com': 'Gmail', 'googlemail.com': 'Gmail', 'icloud.com': 'iCloud', 'me.com': 'iCloud', 'mac.com': 'iCloud', 'outlook.com': 'Outlook', 'hotmail.com': 'Outlook', 'live.com': 'Outlook' }, serviceOf = (address: string) => SERVICES[siteOf(address).toLowerCase()] ?? plain(siteOf(address));
 
-export const Mail: Section | null = () => {
-  const route = useRoute('mail.addresses', {}, { fresh: 5000 });
-  return <Ready of={route} what="Your mail settings" lines={6}>{(all) => all.addresses.length ? <Has all={all} /> : <Stack><ClaimForm domain={all.domain} /><Decided /><More /></Stack>}</Ready>;
+export const Mail: Section | null = ({ query }) => {
+  const { may, of } = useMailAccess(), owner = me.value?.role === 'owner', route = useRoute('mail.addresses', may ? {} : null, { fresh: 5000 }); if (!may) return may === false ? <NoMail /> : <Ready of={of} what="Mail" lines={6}>{() => null}</Ready>;
+  return <Stack gap={5}><Ready of={route} what="Your mail settings" lines={6}>{(all) => all.addresses.length || all.home ? <Has all={all} /> : <Stack>{all.choose ? <First domain={all.domain} /> : <NoMailbox wait={all.wait} />}<Decided /><More /></Stack>}</Ready>{owner && <WhoCan person={query.person} />}</Stack>;
 };
-/** For its row in Settings: "maya@me.inflite.ai and 2 more". */
+/** For its row in Settings: "maya@inflite.ai and 2 more". */
 export function useMail(on: boolean): Told {
-  const all = useRoute('mail.addresses', on ? {} : null, { fresh: 60e3 }).data?.addresses; if (!on) return null; if (!all) return undefined; const [first] = mainFirst(all); return first ? `${plain(first.address)}${all.length > 1 ? ` and ${all.length - 1} more` : ''}` : 'Choose your address';
+  const data = useRoute('mail.addresses', on ? {} : null, { fresh: 60e3 }).data, all = data?.addresses; if (!on) return null; if (!all) return undefined; const [first] = mainFirst(all); return first ? `${plain(first.address)}${all.length > 1 ? ` and ${all.length - 1} more` : ''}` : data.choose ? 'Choose your address' : 'Connect a mailbox';
 }
 
 function Has({ all }: { all: All }) {
   const [open, setOpen] = useState<string | null>(null), a = open ? all.addresses.find((x) => x.address === open) : undefined, home = all.home, others = useLatest((v: 'keep' | 'away') => call('mail.settings', { body: { others: v } }).then(again)), [typed, setTyped] = useState<string | null>(null), signature = signatureOf(undefined, typed ?? all.signature);
   return <Stack gap={5}><NeedsConnection>Changing these needs a connection.</NeedsConnection>
-    <div><Label>Your addresses</Label><Rows>{mainFirst(all.addresses).map((x) => <Row key={x.address} wrap lead={<Glyph name="mail" />} title={<Address>{plain(x.address)}</Address>} detail={(plain(x.name) ? String : cap)([plain(x.name), x.main && all.addresses.length > 1 && 'Main', x.state === 'signed-out' && 'signed out', elsewhere(x, all) && 'kept in the older InFlite'].filter(Boolean).join(', ')) || undefined} onOpen={() => setOpen(x.address)} />)}</Rows></div>
+    <div><Label>Your addresses</Label>{!all.addresses.length && <Text tone="mut">None yet. Add one below, or connect a mailbox in Connections.</Text>}<Rows>{mainFirst(all.addresses).map((x) => <Row key={x.address} wrap lead={<Glyph name="mail" />} title={<Address>{plain(x.address)}</Address>} detail={(plain(x.name) ? String : cap)([plain(x.name), x.main && all.addresses.length > 1 && 'Main', x.state === 'signed-out' && 'signed out', elsewhere(x, all) && 'kept in the older InFlite'].filter(Boolean).join(', ')) || undefined} onOpen={() => setOpen(x.address)} />)}</Rows></div>
+    {all.choose && <div><Label>{`An address at ${all.domain}`}</Label><Choose domain={all.domain} /></div>}
     {home && <Another domain={home.domain} had={all.addresses.map((x) => x.address)} />}
     {home && <Stack gap={2}><Label>{`Mail to any other name at ${home.domain}`}</Label><Choice label={`Mail to any other name at ${home.domain}`} value={others.shown ?? home.others} options={[{ value: 'keep', label: 'Keep it' }, { value: 'away', label: 'Turn it away' }]} onChange={others.put} /><Text size={2} tone="mut">Turned-away mail goes back to its sender.</Text><Trouble of={others.error} /></Stack>}
     <Stack gap={2}><Label>Signature</Label><Typed what="Your signature" label="Under what you write, from every address" rows={4} maxLength={5000} had={all.signature} save={(v) => call('mail.settings', { body: { signature: v } }).then(again)} onType={setTyped} />{signature && <Signed>{signature}</Signed>}</Stack>
@@ -68,6 +71,30 @@ function AddressSheet({ of: a, all, onClose }: { of: Mine; all: All; onClose: ()
       <Rows>{firstRow}{a.kind === 'connected' && <Row wrap lead={<Glyph name="link" />} title="Connections" detail="To stop InFlite reading this mailbox" href="/settings/connections" />}{a.home && !a.main && <Row wrap lead={<Glyph name="bin" />} title="Remove" detail="Its mail stays here" onOpen={() => { doing.clear(); setLeaving(true); }} />}</Rows>
       {a.home && a.main && all.addresses.length > 1 && <Text size={2} tone="mut">To remove it, choose another main address first.</Text>}</>}
     <Trouble of={doing.error} /></Sheet>;
+}
+
+/* ---- who can use Mail: the owner's ---- */
+type Given = AnswerOf<'mail.people'>['people'][number];
+const boxesSaid = (n: number) => n ? `${count(n, 'mailbox', 'mailboxes')} connected` : '', chosenSaid = (p: Given, wait: string | null) => p.address ?? (wait ? 'Can’t choose an address yet' : 'Hasn’t chosen yet');
+/** `person`: whose is open, from an address (/settings/mail?person=…), as a notification and someone's own page have it. */
+function WhoCan({ person }: { person?: string }) {
+  const route = useRoute('mail.people', {}, { fresh: 5000 }), [open, setOpen] = useState<string | null>(null), id = open ?? person, close = () => { setOpen(null); if (person) go('/settings/mail', { replace: true }); };
+  return <div><Label>Who can use Mail</Label><Stack gap={3}><Text tone="mut">You always can. Anyone else can once you turn it on for them. You see who has it and the address they chose, never their mail.</Text>
+    <Ready of={route} what="Who can use Mail" lines={3}>{({ people, domain, wait }) => { const of = id ? people.find((p) => p.account === id) : undefined, others = people.filter((p) => p.role !== 'owner'); return <Stack gap={3}>{id && !of && <Banner action={<Button onClick={close}>OK</Button>}>They aren’t in this InFlite any more.</Banner>}{wait && <Text size={2}>{wait}</Text>}
+      {others.length ? <Rows>{others.map((p) => <PersonRow key={p.account} id={p.account} name={p.name} detail={p.mail ? [chosenSaid(p, wait), boxesSaid(p.boxes)].filter(Boolean).join(', ') : p.role === 'guest' ? 'A guest, so no Mail' : p.address ? `Had ${p.address}` : undefined} end={p.mail ? 'On' : 'Off'} onOpen={() => setOpen(p.account)} />)}</Rows> : <Text tone="mut">Nobody else is here yet.</Text>}
+      {of && <OneCan key={of.account} of={of} domain={domain} wait={wait} onClose={close} />}</Stack>; }}</Ready></Stack></div>;
+}
+/** One person, with what turning it on or off would do said before it's done. */
+function OneCan({ of: p, domain, wait, onClose }: { of: Given; domain: string; wait: string | null; onClose: () => void }) {
+  const doing = useDoing(), guest = p.role === 'guest', stuck = p.role === 'owner' || guest && !p.mail;
+  const set = async (mail: boolean) => { if (!(await doing.run(() => confirmThen(() => call('mail.give', { params: { id: p.account }, body: { mail } })))).ok) return; say(`Mail is ${mail ? 'on' : 'off'} for ${p.name}`); onClose(); void refresh((n) => n === 'mail.people'); };
+  return <Sheet title={`Mail for ${p.name}`} onClose={onClose} footer={stuck ? undefined : <><Button onClick={onClose}>{p.mail ? 'Leave it on' : 'Not now'}</Button><Button kind={p.mail ? 'bad' : 'go'} disabled={!!doing.busy || !online.value} onClick={() => { void set(!p.mail); }}>{doing.busy ? p.mail ? 'Turning it off' : 'Turning it on' : p.mail ? 'Turn it off' : 'Turn it on'}</Button></>}>
+    {(p.mail || p.address) && <Facts items={[['Mail', p.mail ? 'On' : 'Off'], ['Address', p.address ? <Address>{p.address}</Address> : chosenSaid(p, wait)], ...(p.boxes ? [['Their own', boxesSaid(p.boxes)] as [string, string]] : [])]} />}
+    {p.role === 'owner' ? <Text>Mail is always on for you.</Text> : guest && !p.mail ? <Text>A guest can’t have Mail. It’s for members.</Text> : p.mail ? <Stack gap={2}><Text strong>If you turn it off</Text>
+      {p.address && <Text>{`New mail to ${p.address} is refused, as if there were no such address, and whoever sent it is told.`}</Text>}<Text>Anything they’ve written that’s waiting to go doesn’t go, and they’re told.</Text>{p.boxes > 0 && <Text>{p.boxes === 1 ? 'InFlite stops looking at the mailbox they connected.' : 'InFlite stops looking at the mailboxes they connected.'}</Text>}
+      <Text>{`Mail goes from their InFlite, but nothing in it is deleted. Turn it on again and it all comes back as it was${p.address ? ', with the same address' : ''}.`}</Text></Stack>
+      : <Stack gap={2}><Text>{p.address ? `It all comes back as it was, with ${p.address}. Mail sent there while it was off was refused, so it won’t be here.` : wait ? 'They can connect mailboxes of their own now, and choose an address when that’s possible. They’re told.' : `They choose their own address at ${domain}, and can connect mailboxes of their own. They’re told.`}</Text>{!p.address && <Text tone="mut">An address can’t be changed once it’s chosen, and nobody else can ever have it.</Text>}</Stack>}
+    <NeedsConnection>Changing this needs a connection.</NeedsConnection><Trouble of={doing.error} /></Sheet>;
 }
 
 /* ---- who writes to them ---- */

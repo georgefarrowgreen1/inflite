@@ -5,6 +5,7 @@ import { signal } from '@preact/signals';
 import { Arrows, Button, Field, Hidden, Label, Line, Person, Rows, Shelf, Stack, Text, Title, Waiting } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
 import { items, kept, load, me, online, useRoute } from '../../data.ts';
+import { useMayMail } from '../../parts/may-mail.tsx';
 import { Me } from '../../parts/me.tsx';
 import { finder, grouped, lineOf, recentWith, saidBy, snippetOf } from '../../parts/find.ts';
 import { ItemRow, isOpen } from '../../parts/item.tsx';
@@ -26,9 +27,9 @@ const last = signal(''), NAME = 'searches';
 const lineIn = (i: Item | undefined, q: string) => i ? snippetOf(saidBy(i).split('\n').slice(1).join('\n'), q) : '';
 type Chats = typeof import('../../chat.ts');
 export default function Search({ query, pane }: ScreenProps) {
-  const [q, set] = useState(query.q ?? last.peek()), s = useSettled(q.trim(), 160), on = s.length > 1, who = me.value, guest = who?.role === 'guest', { now, zone } = useNow(), net = online.value; useTitle('Search'); useEffect(() => { last.value = q; }, [q]);
-  const found = useRoute('search', on && net ? { query: { q: s.slice(0, 200), limit: 50 } } : null, { keep: false, hold: true }), mail = useRoute('mail.list', on && net && !guest ? { query: { q: s.slice(0, 200), limit: 8 } } : null, { keep: false, hold: true });
-  const whose = useWhose(!guest), [mine, setMine] = useState<Item[]>([]), [own, setOwn] = useState(new Map<string, Item>()), away = !net || (!!found.error && !found.data), words = useOpened(on), test = useMemo(() => finder(s), [s]), lock = useUnlock();
+  const [q, set] = useState(query.q ?? last.peek()), s = useSettled(q.trim(), 160), on = s.length > 1, mails = useMayMail(), { now, zone } = useNow(), net = online.value; useTitle('Search'); useEffect(() => { last.value = q; }, [q]);
+  const found = useRoute('search', on && net ? { query: { q: s.slice(0, 200), limit: 50 } } : null, { keep: false, hold: true }), mail = useRoute('mail.list', on && net && mails ? { query: { q: s.slice(0, 200), limit: 8 } } : null, { keep: false, hold: true });
+  const whose = useWhose(me.value?.role !== 'guest'), [mine, setMine] = useState<Item[]>([]), [own, setOwn] = useState(new Map<string, Item>()), away = !net || (!!found.error && !found.data), words = useOpened(on), test = useMemo(() => finder(s), [s]), lock = useUnlock();
   // (the line that matches is read from what this device has, where it has it)
   useEffect(() => { let here = true; const ids = new Set(found.data?.results.map((x) => x.id)); void items.all((i) => ids.has(i.id)).then((all) => { if (here) setOwn(new Map(all.map((i) => [i.id, i]))); }); return () => { here = false; }; }, [found.data]);
   useEffect(() => { if (!on || !away) { setMine([]); return; } let here = true; void items.all((i) => !i.sealed && test(saidBy(i))).then((all) => { if (here) setMine(all.sort((a, b) => Number(test(b.title)) - Number(test(a.title)) || b.updated.localeCompare(a.updated)).slice(0, 50)); }); return () => { here = false; }; }, [s, on, away]);
@@ -36,7 +37,7 @@ export default function Search({ query, pane }: ScreenProps) {
   useEffect(() => { if (!on || !chat) { setSaid([]); return; } let here = true; void chat.searchChats(s).then((x) => { if (here) setSaid(x); }); return () => { here = false; }; }, [s, on, chat, chat?.live.value]);
 
   const all: (Brief & { snippet?: string } | Item)[] = away ? mine : on ? found.data?.results ?? [] : [], groups = grouped(all), snippets = new Map(all.map((x) => [x.id, lineIn('data' in x ? x : own.get(x.id), s) || ('snippet' in x ? x.snippet : undefined)]));
-  const sealed = on ? [...words].filter(([, w]) => test([w.title, plainOf(w.body), ...w.checks.map((c) => c.text)].join('\n'))) : [], threads = on && !away ? mail.data?.threads ?? [] : [], hits = on ? said : [], total = all.length + sealed.length + threads.length + hits.length, busy = on && (s !== q.trim() || (!away && (found.waiting || found.stale)));
+  const sealed = on ? [...words].filter(([, w]) => test([w.title, plainOf(w.body), ...w.checks.map((c) => c.text)].join('\n'))) : [], threads = on && !away && mails ? mail.data?.threads ?? [] : [], hits = on ? said : [], total = all.length + sealed.length + threads.length + hits.length, busy = on && (s !== q.trim() || (!away && (found.waiting || found.stale)));
   const [recent, setRecent] = useState<string[]>([]), asked = useRef(false); useEffect(() => { void kept.get<string[]>(NAME).then((x) => setRecent(x ?? []), () => {}); }, []);
   const remember = () => { const next = recentWith(recent, q); if (next === recent) return; setRecent(next); void kept.set(NAME, next); }, forget = () => { setRecent([]); void kept.set(NAME, undefined); };
   // (it's worth keeping once something's opened from it, or it's been looked at for a while)
@@ -50,6 +51,6 @@ export default function Search({ query, pane }: ScreenProps) {
       {hits.length > 0 && <div><Label>Chats, found on this device</Label><Rows>{hits.map((h) => { const r = chat?.rows.value?.find((x) => x.id === h.chatId); return <Person key={h.token} id={h.chatId} name={r?.name ?? h.title} group={r?.kind === 'group'} detail={h.sub} end={ago(h.at, now, zone)} href={chatHref(h.chatId, r?.kind === 'group')} />; })}</Rows></div>}
       {threads.length > 0 && <div><Label>Mail</Label><Rows>{threads.map((t) => <Person key={t.id} id={whose.of(t.address)?.id ?? (t.address || t.id)} group={whose.of(t.address)?.kind === 'business'} name={t.from || t.address} detail={t.subject || t.preview} end={ago(t.at, now, zone)} href={`/mail/${encodeURIComponent(t.id)}`} />)}</Rows></div>}
       {!total && (busy ? <Waiting lines={3} label="Looking" /> : <NoMatch words={s} />)}
-      {away && <Text size={2} tone="mut">{net ? 'InFlite couldn’t be reached, so this is only what’s on this device.' : 'You’re offline, so this is only what’s on this device.'}</Text>}{!away && mail.error && !mail.data && <Text size={2} tone="mut">{`Your mail couldn’t be looked through. ${mail.error.message}`}</Text>}</>}
-    {key.value === 'locked' && <>{lock.trouble}<Button wide glyph="lock" disabled={lock.busy} onClick={lock.open}>{lock.busy ? 'Opening' : 'Look in your sealed notes too'}</Button></>}{lock.sheet}{!on && !recent.length && <Text tone="mut">Notes, lists, files, trips, plans, people, money and mail. Sealed notes and chats are looked through on this device, and nothing about them is sent.</Text>}</Stack></Arrows>;
+      {away && <Text size={2} tone="mut">{net ? 'InFlite couldn’t be reached, so this is only what’s on this device.' : 'You’re offline, so this is only what’s on this device.'}</Text>}{!away && mails && mail.error && !mail.data && <Text size={2} tone="mut">{`Your mail couldn’t be looked through. ${mail.error.message}`}</Text>}</>}
+    {key.value === 'locked' && <>{lock.trouble}<Button wide glyph="lock" disabled={lock.busy} onClick={lock.open}>{lock.busy ? 'Opening' : 'Look in your sealed notes too'}</Button></>}{lock.sheet}{!on && !recent.length && <Text tone="mut">{`Notes, lists, files, trips, plans, people${mails ? ', money and mail' : ' and money'}. Sealed notes and chats are looked through on this device, and nothing about them is sent.`}</Text>}</Stack></Arrows>;
 }

@@ -2,10 +2,11 @@
 // searched or cut down to what's unread, flagged or has files, several can be chosen at once, and each line can be dealt
 // with where it is: from its own menu, by what comes with the pointer, or by taking it sideways with a finger.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
 import type { AnswerOf } from '@inflite/contract';
 import { Address, Avatar, Banner, Bar, Button, Check, Choice, Empty, Field, Glyph, Grow, Hidden, LetterFrom, LetterLines, Line, Mark, Menu, RoundButton, Row, RowEnd, Rows, Sheet, Stack, Swipe, Text, Title, Waiting, say, type MenuItem } from '@inflite/ui';
-import { call, failed, me, online, refresh, useRoute, type CallFailed } from '../../data.ts';
-import { BOXES, LISTINGS, SHOWS, acts, askOf, boxHref, changesOf, claimable, doings, inBox, isShown, itemOf, laterSaid, narrowed, nextAfter, plain, settled, showsIn, suggested, unreadLeft, type Act, type Box, type Key, type Listing, type Row as Letter, type Show } from '../../parts/mail.ts';
+import { call, failed, kept, me, online, refresh, useRoute } from '../../data.ts';
+import { BOXES, LISTINGS, SHOWS, acts, askOf, boxHref, changesOf, doings, inBox, isShown, itemOf, laterSaid, narrowed, nextAfter, plain, settled, showsIn, unreadLeft, type Act, type Box, type Key, type Listing, type Row as Letter, type Show } from '../../parts/mail.ts';
 import { Me } from '../../parts/me.tsx';
 import { useNow } from '../../parts/now.ts';
 import { useSettled } from '../../parts/pick.tsx';
@@ -15,6 +16,7 @@ import type { Listed } from '../../parts/talk.ts';
 import { useWhose } from '../../parts/whose.ts';
 import { ago, count } from '../../parts/words.ts';
 import { at as place, besideNow, closePane, go, useBeside } from '../../router.ts';
+import { First, NoMailbox } from './choose.tsx';
 import { DOES, EmptySheet, EraseSheet, KeysSheet, LaterSheet, STAYS, doesIn, focusOn, inList, lost, useFromMail, useKeys, useOwn } from './shared.tsx';
 import { sameAddress } from './sender.tsx';
 
@@ -30,7 +32,7 @@ function Page({ ask, cursor, left, n, onPage }: { ask: Asked; cursor: string; le
 const keyed = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
 const hrefTo = (id: string) => `/mail/${encodeURIComponent(id)}`;
 export function Letters({ list, at, find }: { list: Listing; at?: string; find?: string }) {
-  const box = inBox(list), { now, zone } = useNow(), { route: own, all: addresses, domain } = useOwn(), whose = useWhose(), [q, setQ] = useState(find ?? ''), asked = useSettled(q.trim()), [show, setShow] = useState<Show | null>(null);
+  const box = inBox(list), { now, zone } = useNow(), { route: own, all: addresses, domain, choose, wait } = useOwn(), whose = useWhose(), [q, setQ] = useState(find ?? ''), asked = useSettled(q.trim()), [show, setShow] = useState<Show | null>(null);
   // (a search looks everywhere, so it's of everyone's. With no connection what's kept of the whole list is cut down here)
   const base: Asked = { ...(asked ? { box } : askOf(list)), ...(asked ? { q: asked } : {}), ...(at ? { mailbox: at } : {}) }, ask: Asked = show && online.value ? { ...base, show } : base, key = JSON.stringify(ask), where = `${list} ${at ?? ''}`, was = useRef(where);
   const first = useRoute('mail.list', { query: ask }, { hold: was.current === where, fresh: 5000 }), [pages, setPages] = useState(0), [got, setGot] = useState<Record<number, Got>>({}), jobs = under.value; if (first.data) was.current = where;
@@ -77,7 +79,8 @@ export function Letters({ list, at, find }: { list: Listing; at?: string; find?:
     if (!want || !may.includes(want)) return false; does(on, want); return true;
   });
 
-  if (own.data && !addresses.length) return <Stack gap={5}><Title title="Mail" end={<Me />} /><ClaimForm domain={domain} /></Stack>;
+  // (what an address they had brought stays readable: only when there's nothing here is this all there is)
+  if (own.data && !addresses.length && !rows.length && !asked && !show) return <Stack gap={5}><Title title="Mail" end={<Me />} />{me.value?.role === 'owner' && <Coming />}{choose ? <First domain={domain} /> : <NoMailbox wait={wait} />}</Stack>;
   /** Everything the list itself can do, once (a box is only emptied whole, so not while a part of it's shown): Title puts it in its menu on a phone, and in "More for Inbox" anywhere else. */
   const doesHere: MenuItem[] = [...(mayRead ? [{ label: 'Mark all as read', glyph: 'mail' as const, onPick: markAll }] : []), ...(rows.length > 0 && !chosen ? [{ label: 'Choose several', glyph: 'check' as const, onPick: () => setChosen(new Set()) }] : []),
     ...((box === 'bin' || box === 'spam') && rows.length > 0 && !asked && !show && !at ? [{ label: box === 'bin' ? 'Empty the Bin' : 'Empty Spam', glyph: 'bin' as const, onPick: () => setSheet({ is: 'empty', n: next || !first.data ? null : rows.length, until: new Date(Math.max(first.at, ...rows.map((r) => Date.parse(r.binned ?? r.at)))).toISOString() }) }] : []), ...(keyed() ? [{ label: 'Keys', glyph: 'list' as const, onPick: () => setSheet('keys') }] : [])];
@@ -89,6 +92,7 @@ export function Letters({ list, at, find }: { list: Listing; at?: string; find?:
     {parted && !asked && <Halves on={list === 'updates' ? 'updates' : 'people'} at={at} left={at ? undefined : left} />}
     {missed && <Banner action={<Button onClick={() => { lost.value = false; }}>OK</Button>}>That conversation isn’t here any more.</Banner>}
     {me.value?.role === 'owner' && <Coming />}{!online.value ? null : <MissingSources all={first.data?.missing} />}{online.value && own.data && !own.data.asked && <InStep all={addresses.filter((a) => a.kind === 'connected' && a.mirror === 'off' && a.state === 'on').map((a) => a.address)} />}
+    {choose && <Another domain={domain} />}
     {waits.map((d) => <Banner key={d.id} action={<Button onClick={() => { void hold(d); }}>Take it back</Button>}>{`${d.subject.trim() ? `“${plain(d.subject)}”` : 'A message'} is waiting to go. It leaves when this device is online with InFlite open.`}</Banner>)}
     {show && <Line spread><Text size={2} tone="mut" live>{`${SHOWS[show].name} only`}</Text><Button kind="plain" onClick={() => setShow(null)}>Show everything</Button></Line>}
     {first.data && first.error && first.error.code !== 'offline' && <Older of={first} />}
@@ -118,6 +122,9 @@ function Coming() {
   const r = useRoute('mail.crossing', {}, { fresh: 60e3 }), on = r.data?.state === 'switching'; useEffect(() => { if (!on) return; const t = setInterval(() => { void refresh((_, s) => s === 'mail'); }, 5000); return () => clearInterval(t); }, [on]);
   return on ? <Banner>Bringing your mail across. The rest will be here in a moment.</Banner> : null;
 }
+/** For someone whose mail is all from elsewhere, until they say not now on this device. Settings has it for ever after. */
+const LATER = 'mail.choose', later = signal(true); void kept.get<boolean>(LATER).then((v) => { later.value = v === true; }, () => {});
+const Another = ({ domain }: { domain: string }) => later.value ? null : <Banner action={<Line gap={1}><Button href="/settings/mail">Choose it</Button><Button kind="plain" onClick={() => { later.value = true; void kept.set(LATER, true); say('It’s in Settings, under Mail, whenever you like'); }}>Not now</Button></Line>}>{`You can have an address at ${domain} too.`}</Banner>;
 /** Asked once: whether what's done here is done in a mailbox connected before InFlite could. Settings has it for ever after. */
 function InStep({ all }: { all: string[] }) {
   const [busy, setBusy] = useState(false); if (!all.length) return null;
@@ -141,13 +148,3 @@ function None({ list, q, show, updates, at, onClear }: { list: Listing; q: strin
 }
 /** A draft never goes to the Bin, so it's never said to. */
 export const DeleteSheet = ({ n, onDelete, onClose }: { n: number; onDelete: () => void; onClose: () => void }) => <Sheet title={n === 1 ? 'Delete this draft?' : `Delete ${n} drafts?`} onClose={onClose} footer={<><Button onClick={onClose}>Keep {n === 1 ? 'it' : 'them'}</Button><Button kind="bad" onClick={onDelete}>Delete {n === 1 ? 'it' : 'them'}</Button></>}><Text>{n === 1 ? 'It goes from all your devices and can’t be brought back.' : 'They go from all your devices and can’t be brought back.'}</Text></Sheet>;
-
-/** The first time: an address of your own, or one you have already. */
-export function ClaimForm({ domain }: { domain: string }) {
-  const [name, setName] = useState(''), [begun, setBegun] = useState(false), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), who = useRoute('me.get', {}, { fresh: 60e3 }).data?.name ?? ''; useEffect(() => { if (!begun && who) setName(suggested(who)); }, [who]);
-  const get = async () => { const bad = claimable(name); if (bad) return setWrong(bad); setBusy(true); try { const { address } = await call('mail.claim', { body: { name: name.trim().toLowerCase().replace(/@.*$/, '') } }); await refresh((_, s) => s === 'mail'); say(`${address} is yours`); focusOn(null); } catch (e) { setWrong((failed(e) as CallFailed).message); } finally { setBusy(false); } };
-  return <Stack gap={5}><Stack gap={3}><Text size={5} strong as="h2">Choose your address</Text><Text tone="mut">Mail to it comes here, and nobody else can read it. An address can’t be changed once it’s yours, so choose one you’ll keep.</Text>
-    <Field label={domain ? `The part before @${domain}` : 'Your address'} value={name} onInput={(v) => { setName(v); setBegun(true); setWrong(''); }} error={wrong} hint={name.trim() && !wrong && domain ? `You’d be ${name.trim().toLowerCase().replace(/@.*$/, '')}@${domain}` : undefined} autoComplete="off" maxLength={60} onEnter={() => { void get(); }} />
-    <Button kind="go" wide disabled={busy || !online.value} onClick={() => { void get(); }}>{busy ? 'Checking' : 'Get this address'}</Button>{!online.value && <Text size={2} tone="mut">Choosing an address needs a connection.</Text>}</Stack>
-    <Stack gap={3}><Text size={4} strong as="h2">Or use one you have</Text><Text tone="mut">Connect a mailbox from somewhere else, and read and answer it here.</Text><Button href="/settings/connections" wide>Connect a mailbox</Button></Stack></Stack>;
-}

@@ -4,6 +4,7 @@ import { Refused, type AnswerOf } from '@inflite/contract';
 import { hashText, newId, together, type Context, type Handlers } from '@inflite/server';
 import { sameSender, siteOf } from '../reader/parcels.js';
 import { ownOf } from './addresses.ts';
+import { hasMail } from './allowed.ts';
 import * as gen1 from './gen1box.ts';
 import { wished, wishes } from './marks.ts';
 import { flat } from './mime.ts';
@@ -148,7 +149,7 @@ export async function unanswered(env: Env, now: number): Promise<void> {
 
 export const stopViews: Pick<Handlers<'mail', Env>, 'mail.unsubscribe' | 'mail.stopping' | 'mail.stopped'> = {
   'mail.unsubscribe': unsubscribe,
-  'mail.stopping': async (c) => { const url = await c.env.DB.prepare("SELECT url FROM stops WHERE account = ?1 AND id = ?2 AND way = 'press' AND state = 'asked'").bind(c.mine, c.params.id).first<string>('url'); if (!url) throw new Refused('not_found'); return { url }; },
+  'mail.stopping': async (c) => { const url = await hasMail(c.env, c.mine) && await c.env.DB.prepare("SELECT url FROM stops WHERE account = ?1 AND id = ?2 AND way = 'press' AND state = 'asked'").bind(c.mine, c.params.id).first<string>('url'); if (!url) throw new Refused('not_found'); return { url }; },
   'mail.stopped': async (c) => {
     const { ok, page: self } = c.body, r = await c.env.DB.prepare("UPDATE stops SET state = ?3, said = ?4, url = CASE WHEN ?5 THEN NULL ELSE url END WHERE account = ?1 AND id = ?2 AND way = 'press' AND state = 'asked'").bind(c.mine, c.params.id, ok ? 'done' : 'failed', ok ? null : self ? YOURSELF : SILENT, Number(!ok && !!self)).run();
     if (r.meta.changes) c.touch(c.mine, 'mail'); return { ok: true };

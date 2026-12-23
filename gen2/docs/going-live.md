@@ -11,7 +11,7 @@ What to do, in order, to put InFlite 2 at `2.inflite.ai` beside the first genera
 | 1 | Builder | The checks pass (`npm run check`, or the InFlite 2 checks on GitHub). |
 | 2 | Owner | [Staging](staging.md) is made, has been used, and going back has been tried on it. |
 | 3 | Owner | Decide who’s let in first. One person, for two weeks, is a good start. **Anyone with a first-generation account can sign in as soon as it’s live**, invited or not, so give the address only to those you want to start. |
-| 4 | Owner | Decide about InFlite addresses. Each needs a rule of its own (below), so it can wait. |
+| 4 | Owner | Decide who else can use Mail. Nobody can but you until you turn it on for them (below), so it can wait. |
 
 ## 1. The first generation’s side
 
@@ -141,20 +141,7 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 
 ## 5. Mail for InFlite addresses
 
-There are two domains. **`me.inflite.ai`** is for whoever chooses an address in InFlite 2, and can be done at any time. **`inflite.ai`** is the owner’s own, in the first generation’s Mail until it’s moved here (from 2.3).
-
-### Addresses at me.inflite.ai
-
-Cloudflare only lets a whole domain have one rule for every address, and `inflite.ai`’s is needed for the owner’s mail. So these need a rule each, up to 200.
-
-1. **Owner.** In Email Routing for `inflite.ai`, open Settings and add the subdomain `me.inflite.ai`.
-2. **Owner.** In Email Sending, add `me.inflite.ai`.
-3. **Owner.** For each person who has chosen an address, add a rule that sends that address to the Worker `inflite2-mail`. Until it’s there, mail to it doesn’t arrive.
-4. Send a message each way, with a file.
-
-*To go back:* turn the rule off.
-
-For more than a few people, use a domain of InFlite’s own instead, with one rule for every address, and set it as `MAIL_DOMAIN` in `services/mail/wrangler.jsonc` before anyone has an address. Whether others may ever have an address at `inflite.ai` itself is the owner’s to decide. For now nobody can.
+Mail is the owner’s, and whoever they give it to. Everyone’s address is at `inflite.ai`, which has one rule for all of them, so nobody needs a rule of their own. Until the owner’s mail has moved, that rule belongs to the first generation’s Mail. **Leave it alone until InFlite says to move it.** InFlite’s own messages go from `noreply@inflite.ai`, whichever has the rule.
 
 ### The owner’s mail at inflite.ai
 
@@ -175,7 +162,6 @@ For more than a few people, use a domain of InFlite’s own instead, with one ru
 8. **Try it from outside.**
    - Send yourself a message at `inflite.ai` from an account somewhere else. The page then says that mail comes straight here.
    - Answer it from `hello@inflite.ai`. In the message that arrives there, see that SPF, DKIM and DMARC all say pass.
-   - Send one to an address at `me.inflite.ai` too: its own rule still has to come before the catch-all.
 9. **Sign out of the older Mail** on each device it still tells, or those may tell you twice. Turn on notifications in InFlite 2 first: until it can tell you, the older one goes on doing it.
 
 **To go back,** at each step:
@@ -185,13 +171,24 @@ For more than a few people, use a domain of InFlite’s own instead, with one ru
 | 3 | Nothing. |
 | 4 or 5 | Take `mail:owner` out of `MOVES` and release, or leave it. The older Mail was only read. |
 | 6 | Press “Go back” in the same place. |
-| 7, 8 or 9 | **The rule first:** send the catch-all back to `inflite-email`. Then press “Go back to the older InFlite”. The other way round, what arrives in between still comes here first, and reaches the older Mail some minutes later. |
+| 7, 8 or 9 | If anyone else has Mail, see “An address for someone else”, below. Then **the rule first:** send the catch-all back to `inflite-email`. Then press “Go back to the older InFlite”. The other way round, what arrives in between still comes here first, and reaches the older Mail some minutes later. |
 
 What came and what was sent since the switch goes back too. The older Mail reads in what came by itself, 25 messages every five minutes. Half-written drafts stay here. Turn its notifications on again on each device you signed out. If a message is still being sent it says so, and to try again in a minute. You can move again whenever you like, and nothing’s there twice.
 
 **Go back before putting an older version of InFlite 2 out.** One from before 2.3 doesn’t know this mailbox, and `tools/floor.mjs` refuses it (section 3).
 
 **`inflite-email` keeps running.** It’s what brings anything that still arrives the old way, and what going back needs. `npm run ready -- live` says when 30 days have passed with nothing by the old way.
+
+### An address for someone else
+
+From the first message that comes straight here (step 8 above), others can choose an address too. Mail can be turned on for someone before then, but they can only connect a mailbox they have.
+
+1. **Owner.** In Settings, under Mail, in Who can use Mail, turn it on for whoever you like. They choose their own address, once, and you’re told which.
+2. Send a message each way, with a file. It should come to them, and not to you.
+
+An address someone has chosen is theirs. Anything else at `inflite.ai` is still the owner’s, or turned away, as the owner has it in Settings. An address is never given to anyone else, though its owner leaves or has Mail turned off.
+
+*To go back:* the first generation knows nothing of anyone’s address but the owner’s, so what’s sent to the others would come to the owner there. Moving back is refused until Mail is turned off for each of them, in Who can use Mail. Nothing they have is lost, but from then on, what’s sent to those addresses comes to the owner there, so tell them first.
 
 ## 6. The iPhone app
 

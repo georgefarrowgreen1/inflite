@@ -246,3 +246,22 @@ test('a file for a chat may be 26 MB, and a group’s picture half of one', asyn
   const s = stage(), put = (path: string, long: number) => s.go(new Request(OWN + path, { method: 'PUT', headers: { ...s.as('good'), origin: OWN, 'content-length': String(long) }, body: 'x' })); s.answers['chat.file.put'] = () => Response.json({ id: 'cfl_1', size: 1 }); s.answers['chat.picture'] = () => Response.json({ picture: 'abcdefgh' });
   assert.equal((await put('/v2/chats/cht_1/files/cfl_1', 26 << 20)).status, 200); assert.equal(await codeOf(await put('/v2/chats/cht_1/files/cfl_1', (26 << 20) + 1)), 'too_big'); assert.equal((await put('/v2/chats/cht_1/picture', 1 << 19)).status, 200); assert.equal(await codeOf(await put('/v2/chats/cht_1/picture', (1 << 19) + 1)), 'too_big');
 });
+
+/** Maya runs this InFlite; Tom has Mail and Ada hasn't; Nan is a guest, and Bea is leaving. */
+const mailing = (o: Parameters<typeof stage>[0] = {}) => {
+  const s = stage({ actor: { account: 'acc_maya', name: 'Maya', role: 'owner', fresh: true }, ...o }), one = (account: string, name: string, role = 'member', leaving = false) => ({ account, name, role, leaving }), tom = { account: 'acc_tom', mail: true, address: 'tom@inflite.ai', boxes: 1 };
+  s.answers['identity.people'] = () => ({ people: [one('acc_maya', 'Maya', 'owner'), one('acc_tom', 'Tom'), one('acc_ada', 'Ada'), one('acc_nan', 'Nan', 'guest'), one('acc_bea', 'Bea', 'member', true)] }); s.answers['mail.given'] = () => ({ people: [tom, { ...tom, account: 'acc_gone' }], domain: 'inflite.ai', wait: null });
+  s.answers['mail.give'] = (c) => ({ ...tom, account: (c.params as unknown as { id: string }).id, mail: (c.body as unknown as { mail: boolean }).mail }); const give = (id: string, mail: boolean) => s.go(new Request(`${OWN}/v2/owner/mail/${id}`, { method: 'PUT', headers: { ...s.as('good'), origin: OWN, 'content-type': 'application/json', 'x-inflite': '1' }, body: JSON.stringify({ mail }) })); return { s, give };
+};
+test('who can use Mail: everyone who’s here, the owner always, and nobody who has gone', async () => {
+  const { s } = mailing(), r = await go(s, 'mail.people'); assert.equal(r.status, 200, await r.clone().text()); const x = await r.json() as { people: { name: string; mail: boolean; address: string | null }[]; domain: string; wait: null };
+  assert.deepEqual(x.people.map((p) => [p.name, p.mail, p.address]), [['Maya', true, null], ['Tom', true, 'tom@inflite.ai'], ['Ada', false, null], ['Nan', false, null], ['Bea', false, null]]); assert.deepEqual([x.domain, x.wait], ['inflite.ai', null]);
+  const m = mailing({ actor: { role: 'member' } }).s; assert.equal(await codeOf(await go(m, 'mail.people')), 'not_allowed'); assert.deepEqual(m.names(), []);
+});
+test('Mail’s turned on or off by the owner alone, freshly confirmed, and it’s in both people’s History', async () => {
+  const { s, give } = mailing(); assert.equal((await give('acc_ada', true)).status, 200); await s.settle(); assert.ok(s.names().indexOf('mail.give') < s.names().indexOf('journal.say')); const said = () => (s.asked.find((a) => a.name === 'journal.say')?.call.body as { entries: object[] } | undefined)?.entries;
+  assert.deepEqual(said(), [{ space: 'acc_maya', say: 'Turned Mail on for Ada' }, { space: 'acc_ada', say: 'Turned Mail on for you' }]); assert.deepEqual([s.asked.find((a) => a.name === 'mail.give')!.call.actor!.account, s.asked.find((a) => a.name === 'live.sync')!.call.actor!.account], ['acc_maya', 'acc_ada']);
+  s.asked.length = 0; assert.equal((await give('acc_tom', false)).status, 200); await s.settle(); assert.deepEqual(said(), [{ space: 'acc_maya', say: 'Turned Mail off for Tom' }, { space: 'acc_tom', say: 'Turned Mail off for you' }]); assert.ok(!s.names().includes('live.sync')); s.asked.length = 0; await give('acc_tom', true); await s.settle(); assert.equal(said(), undefined, 'nothing changed');
+  for (const [id, code] of [['acc_nan', 'cannot'], ['acc_bea', 'cannot'], ['acc_gone', 'not_found']] as const) { s.asked.length = 0; assert.equal(await codeOf(await give(id, true)), code, id); assert.ok(!s.names().includes('mail.give')); }
+  for (const [actor, code] of [[{ role: 'owner', fresh: false }, 'confirm'], [{ role: 'member', fresh: true }, 'not_allowed']] as const) { const x = mailing({ actor }); assert.equal(await codeOf(await x.give('acc_tom', false)), code); assert.ok(!x.s.names().includes('mail.give')); }
+});

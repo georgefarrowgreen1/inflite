@@ -10,6 +10,7 @@ import { nextAt } from './clock.ts';
 import { notify, stands, type Went } from './push.ts';
 import { trouble } from './running.ts';
 import { enqueue, tellAll } from './tell.ts';
+import { mayMail } from './may-mail.ts';
 import { asking, backoff, broke, inside, system, type Deps, type Env, type Job, type Note } from './types.ts';
 
 const MIN = 60e3, DAY = 864e5, NIGHT = '22:00-07:00', PAGE = '/settings/notifications';
@@ -34,15 +35,15 @@ export function judge(note: Pick<Note, 'kind' | 'urgent' | 'until'>, them: Them,
   return them.riding !== null && them.riding > now && them.ride !== 'none' && !(them.ride === 'apps' && note.kind === 'chat') ? { why: 'ride', until: them.riding } : 'go';
 }
 /** What they've chosen, and whether they're out if that could matter. Core not answering holds nothing. */
-async function themOf(env: Env, account: string): Promise<Them> {
-  const { zone, quiet, off, ride } = (await asking(env.IDENTITY, system(account), 'identity.reach')).body, them: Them = { zone, quiet, off, ride, riding: null }; if (ride === 'none') return them;
+async function themOf(env: Env, account: string, /** there's one about mail, which they may not have any more */ mail = false): Promise<Them> {
+  const { zone, quiet, off: chosen, ride } = (await asking(env.IDENTITY, system(account), 'identity.reach')).body, off: NoticeKind[] = mail && !await mayMail(env, system(account)) ? [...chosen, 'mail'] : chosen, them: Them = { zone, quiet, off, ride, riding: null }; if (ride === 'none') return them;
   try { const { until } = (await asking(env.CORE, system(account), 'day.riding')).body; them.riding = until ? ms(until) : null; } catch (e) { if (!(e instanceof Refused)) broke('riding', e); } return them;
 }
 const lookAt = (v: { why: 'quiet' | 'ride'; until: number }, now: number) => v.why === 'ride' ? Math.min(v.until, now + RIDE) : v.until;
 /** One note, as it comes off the queue. What can't be asked holds back only what could have waited, and only until it can. */
 async function ruled(env: Env, d: Deps, account: string, note: Note): Promise<Judged> {
   const now = d.now(); if (!WAITS.has(note.kind)) return 'go';
-  try { return judge(note, await themOf(env, account), now); } catch (e) { if (!(e instanceof Refused)) broke('reach', e); return note.urgent ? 'go' : { why: 'quiet', until: now + RIDE }; }
+  try { return judge(note, await themOf(env, account, note.kind === 'mail'), now); } catch (e) { if (!(e instanceof Refused)) broke('reach', e); return note.urgent ? 'go' : { why: 'quiet', until: now + RIDE }; }
 }
 /** Until when an ordinary notice of this kind would wait, or null if it would go. While they're out it's only a few minutes at a time, as they may be home sooner. (One that's turned off: ask again tomorrow) */
 export async function holds(env: Env, d: Deps, account: string, kind: NoticeKind): Promise<number | null> { const v = await ruled(env, d, account, { kind, title: '', url: '/' }); return v === 'go' ? null : v === 'drop' ? d.now() + DAY : lookAt(v, d.now()); }
@@ -138,7 +139,7 @@ export async function release(env: Env, d: Deps, account: string): Promise<numbe
   if (!await wants(env, account, now)) { await without(env, account, all.map((k) => k.id)).run(); return null; }
   // (two with one tag that came at once: the newer. And one that has waited for more than a day is only shown to them)
   const twice = new Set(all.filter((k, i) => k.note.tag && all.slice(i + 1).some((o) => o.note.tag === k.note.tag)).map((k) => k.id)), old = all.filter((k) => !twice.has(k.id) && now - k.at > DAY), left = all.filter((k) => !twice.has(k.id) && now - k.at <= DAY);
-  const them = left.length ? await themOf(env, account).catch((e) => { if (e instanceof Refused) return undefined; throw e; }) : null; if (them === undefined) return now + RIDE;
+  const them = left.length ? await themOf(env, account, left.some((k) => k.note.kind === 'mail')).catch((e) => { if (e instanceof Refused) return undefined; throw e; }) : null; if (them === undefined) return now + RIDE;
   const gone = [...twice], go: Kept[] = []; let next = Infinity;
   for (const k of left) { const v = judge(k.note, them!, now); if (v === 'go') go.push(k); else if (v === 'drop') gone.push(k.id); else next = Math.min(next, lookAt(v, now)); }
   // (the queue has it before they're marked: stopped between the two it comes again and takes the first one's place, and is never lost)

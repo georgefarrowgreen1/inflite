@@ -99,3 +99,11 @@ test('no cookie works at /mcp, no other site’s page, and there’s no stream t
   const { s, say } = talker(); assert.equal((await rpc(s, null, call('ping'), s.as('good'))).status, 401); assert.equal((await say(call('ping'), { origin: 'https://evil.example' })).status, 403); assert.equal((await say(call('ping'), { origin: OWN })).status, 200);
   assert.equal((await s.go('/mcp', { headers: { authorization: 'Bearer if2_tok12345' } })).status, 405);
 });
+test('nothing of Mail’s is offered to an app, or by one, for someone who hasn’t got Mail', async () => {
+  const { s, register, request, allow } = app(), client = await register(), ask = async (scope: string) => s.go(`/v2/apps/ask?request=${encodeURIComponent(request(client, { scope }))}`, { headers: s.as('good') }), scopes = async (scope: string) => (await (await ask(scope)).json() as { scopes: string[] }).scopes;
+  s.answers['mail.access'] = () => ({ on: false }); assert.deepEqual(await scopes('day:read mail:read'), ['day:read']); assert.equal(await codeOf(await ask('mail:read')), 'cannot'); assert.equal(await codeOf(await allow(request(client, { scope: 'day:read mail:read' }), ['day:read', 'mail:read'])), 'bad_request');
+  s.answers['mail.access'] = () => ({ on: true }); assert.deepEqual(await scopes('day:read mail:read'), ['day:read', 'mail:read']);
+  // (one that was let in to it before)
+  const t = talker({ scopes: ['day:read', 'mail:read'], role: 'member' }), names = async () => ((await t.say(call('tools/list'))).body!.result!.tools as { name: string }[]).map((x) => x.name); t.s.answers['mail.access'] = () => ({ on: true }); assert.ok((await names()).includes('list_mail'));
+  t.s.answers['mail.access'] = () => ({ on: false }); assert.deepEqual((await names()).filter((n) => /mail/.test(n)), []); assert.ok((await names()).includes('read_day')); t.s.answers['mail.access'] = () => { throw new Error('not now'); }; assert.deepEqual((await names()).filter((n) => /mail/.test(n)), [], 'and if it can’t be asked, they’re left out');
+});

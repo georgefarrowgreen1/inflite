@@ -89,6 +89,9 @@
 .i-mail-foot p { color: var(--mut); font-size: var(--t2); margin-top: var(--s1); }
 
 
+.i-mail-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.i-mail-name > .i-in { flex: 1 1 9rem; width: auto; min-width: 0; }
+.i-mail-name > span { font-weight: 600; overflow-wrap: anywhere; }
 @media (forced-colors: active) { .i-mail-from[data-unread]::before { background: CanvasText; } .i-mail-options [aria-selected="true"] { outline: 2px solid Highlight; } }
 /* on paper: only the letter that's open */
 @media print {

@@ -1,7 +1,7 @@
 // What Mail needed: a letter in its own frame, plain words, a head for each message, and somewhere to write one.
 import { Fragment, type ComponentChildren, type Ref } from 'preact';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Avatar, Source } from '../base.tsx';
+import { Avatar, Source, typedIn } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
 import { Tools, WriteArea, type Marks, type Writer, type Writing } from './library.tsx';
 import { bare, heightNow, safe, tidy, wordsOf } from './mail-html.ts';
@@ -103,6 +103,13 @@ export function Editor({ label, html, writer, onInput, onFiles, onLink, onSend }
     <Tools top label="Formatting" all={[{ label: 'Bold', letter: 'bold', on: marks?.bold, onPick: go('bold') }, { label: 'Italic', letter: 'italic', on: marks?.italic, onPick: go('italic') }, { label: 'List', glyph: 'list', on: marks?.block === 'bullets', onPick: go('bullets') }, { label: 'Quote', glyph: 'quote', on: quoted, onPick: go(quoted ? 'text' : 'quote') }, { label: marks?.link ? 'Change the link' : 'Link', glyph: 'link', on: !!marks?.link, onPick: () => onLink(marks) }]} />
     <div class="i-in i-mail-write"><WriteArea label={label} html={begun.current} writer={writer} onMarks={setMarks} onInput={(raw) => { const now = read(raw); onInput(tidy(now), wordsOf(now)); }} onFiles={onFiles} onKey={(_, at) => onLink(at)}
       onPaste={(from) => from.html ? tidy(read(from.html)) : from.text.trim().split(/\r?\n/).map((l) => `<p>${safe(l) || '<br>'}</p>`).join('')} /></div></div>;
+}
+/** A name with what always comes after it: "@inflite.ai". What's after it is read out with the name, and goes under it when there's no room. */
+export function AddressField({ label, after, hint, error, value, onInput, maxLength, onEnter }: { label: string; after: string; hint?: string; error?: string; value: string; onInput: (v: string) => void; maxLength?: number; onEnter?: () => void }) {
+  const id = useId(), more = [error && `${id}e`, `${id}a`, hint && !error && `${id}h`].filter(Boolean).join(' ');
+  return <div class="i-field"><label for={id}>{label}</label><div class="i-mail-name"><input id={id} class="i-in" type="text" value={value} maxLength={maxLength} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellcheck={false} aria-invalid={error ? true : undefined} aria-describedby={more}
+    onInput={(e) => { typedIn(e); onInput(e.currentTarget.value); }} onKeyDown={onEnter ? (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); onEnter(); } } : undefined} /><span id={`${id}a`}>{after}</span></div>
+    {error ? <p class="i-err" id={`${id}e`} role="alert">{error}</p> : hint && <p class="i-hint" id={`${id}h`}>{hint}</p>}</div>;
 }
 /** The foot of something being written: what sends it, and how it's been kept. */
 export const WriteFoot = ({ children, note }: Kids & { note?: ComponentChildren }) => <div class="i-mail-foot"><div class="i-line">{children}</div>{note && <p aria-live="polite">{note}</p>}</div>;

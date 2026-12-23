@@ -49,7 +49,7 @@ From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: 
 
 6. Let the first person in: `node tools/invite.mjs --env next` prints a command and a link.
 
-7. For mail, follow “Addresses at me.inflite.ai” in [going live](going-live.md), section 5, with `me-next.inflite.ai` and `inflite2-next-mail`.
+7. For mail, add the subdomain `home-next.inflite.ai` in Email Routing’s settings and in Email Sending. A subdomain can’t have one rule for every address, so each address there needs a rule of its own, sent to the Worker `inflite2-next-mail`. “Practise moving mail”, below, says when to make them.
 
 8. From 2.3, an older mailbox to practise moving mail from, which Mail can’t be sent without:
 
@@ -82,7 +82,7 @@ The iPhone app for staging is InFlite Next. It can be on a phone beside the live
 
 Do all of this before asking for `mail:owner` on the live site. It needs you to be staging’s owner. What each step should do is in [moving across](moving-across.md), “How Mail moves”.
 
-1. In Cloudflare, add `home-next.inflite.ai` in Email Routing and in Email Sending. Don’t send any address there to a Worker yet.
+1. See that `home-next.inflite.ai` is in Email Routing and in Email Sending in Cloudflare. Don’t send any address there to a Worker yet.
 2. Put `mail:owner` in `MOVES` for staging, in `services/live/wrangler.jsonc`, and release.
 3. In Settings, From the older InFlite: copy, and see that everything matches. Have one more arrive the old way, and switch:
 

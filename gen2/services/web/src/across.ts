@@ -155,7 +155,23 @@ function looking(w: World, a: Actor) {
 }
 export const forgetLooked = () => { looked.clear(); given.clear(); };
 
+/* ---- who has Mail ---- */
+/** What the owner did, for the History: theirs, and the person's whose Mail it is. */
+const inHistory = (w: World, a: Actor, who: { account: string; name: string }, on: boolean) => surely(w, 'who has Mail isn’t in the History', () => send(w, 'journal.say', asSystem(a), { body: { entries: [{ space: a.account, say: `Turned Mail ${on ? 'on' : 'off'} for ${who.name}` }, { space: who.account, say: `Turned Mail ${on ? 'on' : 'off'} for you` }] } }), PATIENCE);
+
 export const across: Special = {
+  'mail.people': async (w, a) => {
+    const [{ people }, g] = await Promise.all([send(w, 'identity.people', asSystem(a)), send(w, 'mail.given', asSystem(a))]), by = new Map(g.people.map((p) => [p.account, p]));
+    return { people: people.map((p) => ({ ...by.get(p.account) ?? { account: p.account, address: null, boxes: 0 }, mail: p.role === 'owner' || p.role !== 'guest' && !!by.get(p.account)?.mail, name: p.name, role: p.role })), domain: g.domain, wait: g.wait };
+  },
+  'mail.give': async (w, a, i) => {
+    if (!a.fresh) throw new Refused('confirm');
+    const [{ people }, had] = await Promise.all([send(w, 'identity.people', asSystem(a)), send(w, 'mail.given', asSystem(a))]), who = people.find((p) => p.account === i.params.id); if (!who) throw new Refused('not_found', 'They aren’t here any more.');
+    if (who.role === 'guest' && i.body.mail) throw new Refused('cannot', 'A guest can’t have Mail. Make them a member first.'); if (who.leaving && i.body.mail) throw new Refused('cannot', 'They’ve asked for their account to be deleted, so nothing can be turned on for them.');
+    const r = await send(w, 'mail.give', a, { params: i.params, body: i.body, key: w.key }); if ((had.people.find((p) => p.account === who.account)?.mail ?? false) !== r.mail) await inHistory(w, a, who, r.mail);
+    // (their mailboxes are looked at again from now, not whenever they next would have been)
+    if (r.mail && !who.leaving) w.wait(send(w, 'live.sync', { ...asSystem(a), account: who.account, name: who.name, role: who.role, gen1: undefined }).catch(() => {})); return r;
+  },
   'me.get': (w, a) => { looking(w, a); return send(w, 'me.get', a); },
   'day.get': async (w, a, i) => {
     looking(w, a); const [day, more] = await Promise.all([send(w, 'day.get', a, i), trouble(w, a)]), had = new Set((day.missing ?? []).map((m) => m.source));

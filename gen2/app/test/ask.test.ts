@@ -382,3 +382,6 @@ test('what’s said once it’s done, and who asked', async () => {
   assert.deepEqual(receiptOf(p.steps.slice(2), clock, 'pln_1', undefined), { title: 'Done. One thing changed.', text: 'Tom’s message is a draft until you send it.', go: { label: 'Read the draft', href: '/mail/pln_1_' + p.steps[2]!.id } });
   assert.equal(proposedBy({ by: 'rule' }), 'Suggested by one of your rules.'); assert.match(proposedBy({ by: 'app', asked: 'Tidy up' }), /an app you’ve let in: “Tidy up”/); assert.equal(TODAY, clock.today);
 });
+test('whoever hasn’t got Mail is told so, and keeps no draft', async () => {
+  for (const [noMail, want] of [['off', /^You don’t have Mail here, so there’s nowhere to keep a draft\./], ['guest', /^Guests don’t have InFlite mail/]] as const) { const r = records(), i = understand('email Tom to say the gate is shut', r.clock, { hive }) as Extract<Intent, { kind: 'plan' }>, p = await propose(i, r, { ...told('email Tom to say the gate is shut'), id: ids(), noMail }); assert.ok('no' in p); assert.match(p.no.say, want); }
+});

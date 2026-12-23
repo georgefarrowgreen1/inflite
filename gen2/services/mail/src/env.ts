@@ -14,10 +14,10 @@ export interface Env {
   /** the first generation's Mail as it's kept, to move it here. Only ./old reads them, and only ./old/back.ts writes */
   OLD_DB?: D1Database; OLD_MAIL?: R2Bucket;
   /** where people reach InFlite, for the links in what it sends */ ORIGIN?: string;
-  KEEP_KEY: string; MAIL_DOMAIN?: string; /** a whole domain that's one person's */ HOME_DOMAIN?: string; MAIL_READER?: string; /** seconds a message can be taken back for */ HOLD?: string;
+  KEEP_KEY: string; /** what InFlite's own letters come from, and what's after the @ in an InFlite address */ MAIL_DOMAIN?: string; /** a whole domain that's the owner's, but for the addresses others have chosen. The same one */ HOME_DOMAIN?: string; MAIL_READER?: string; /** seconds a message can be taken back for */ HOLD?: string;
 }
 export const MIN = 60e3, HOUR = 36e5, DAY = 864e5, MB = 1024 * 1024;
-export const domainOf = (env: Env) => env.MAIL_DOMAIN || 'me.inflite.ai';
+export const domainOf = (env: Env) => lower(env.MAIL_DOMAIN) || 'inflite.ai';
 export const holdOf = (env: Env) => { const n = Number(env.HOLD ?? 10); return Number.isFinite(n) && n >= 0 ? n * 1000 : 10_000; };
 
 export type State = 'received' | 'sending' | 'sent' | 'failed' | 'draft';
