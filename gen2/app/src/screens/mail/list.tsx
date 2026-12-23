@@ -27,7 +27,7 @@ function Page({ ask, cursor, left, n, onPage }: { ask: Asked; cursor: string; le
 const keyed = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
 const hrefTo = (id: string) => `/mail/${encodeURIComponent(id)}`;
 export function Letters({ box, at, find }: { box: Box; at?: string; find?: string }) {
-  const { now, zone } = useNow(), { route: own, all: addresses, domain } = useOwn(), whose = useWhose(), [q, setQ] = useState(find ?? ''), asked = useSettled(q.trim()), ask: Asked = { box, ...(asked ? { q: asked } : {}), ...(at ? { mailbox: at } : {}) }, key = JSON.stringify(ask);
+  const { now, zone } = useNow(), { route: own, all: addresses, domain, choose } = useOwn(), whose = useWhose(), [q, setQ] = useState(find ?? ''), asked = useSettled(q.trim()), ask: Asked = { box, ...(asked ? { q: asked } : {}), ...(at ? { mailbox: at } : {}) }, key = JSON.stringify(ask);
   const first = useRoute('mail.list', { query: ask }, { hold: true, fresh: 5000 }), [pages, setPages] = useState(0), [got, setGot] = useState<Record<number, Got>>({}), things = useFromMail(), jobs = post.value;
   useEffect(() => { setPages(0); setGot({}); }, [key]);
   const [chosen, setChosen] = useState<Set<string> | null>(null), [sheet, setSheet] = useState<{ on: Letter[]; is: 'acts' | 'later' | 'bin' } | 'keys' | null>(null); useEffect(() => { setChosen(null); }, [box, at]);
@@ -37,7 +37,8 @@ export function Letters({ box, at, find }: { box: Box; at?: string; find?: strin
     return { rows: settled(all, box, jobs.flatMap((j) => j.do === 'change' ? [j] : []), now), next: last ? last.next : first.data?.next ?? null };
   }, [first.data, got, pages, jobs, box, asked, now]);
   const ids = rows.map((r) => r.id).join('\n'); useEffect(() => { inList.value = ids ? ids.split('\n') : []; }, [ids]);
-  const open = place.value.pane?.params.thread, near = besideNow() ? decodeURIComponent(besideNow()!.split('/').at(-1)!) : undefined, some = chosen ? rows.filter((r) => chosen.has(r.id)) : [];
+  // (nothing to read or write from here. A mailbox that isn't answering is said instead)
+  const none = !!own.data && !addresses.length && !first.data?.missing.length, open = place.value.pane?.params.thread, near = besideNow() ? decodeURIComponent(besideNow()!.split('/').at(-1)!) : undefined, some = chosen ? rows.filter((r) => chosen.has(r.id)) : [];
 
   // (the newest is shown beside the list, still marked as new until it's opened. A draft is only opened to be written)
   const newest = rows.toSorted((a, b) => b.at.localeCompare(a.at))[0]; useBeside(box === 'drafts' ? null : newest ? hrefTo(newest.id) : first.data || first.error || (own.data && !addresses.length) ? null : undefined, (was) => rows.some((r) => hrefTo(r.id) === was), first.stale);
@@ -53,21 +54,21 @@ export function Letters({ box, at, find }: { box: Box; at?: string; find?: strin
     if (open) go(hrefTo(rows[to]!.id), { replace: true }); else { links[to]?.focus(); links[to]?.scrollIntoView({ block: 'nearest' }); } return true;
   };
   useKeys((k: Key) => {
-    if (k === 'next') return step(1); if (k === 'before') return step(-1); if (k === 'new') { go('/mail/new'); return true; } if (k === 'help') { setSheet('keys'); return true; } if (k === 'choose') { setChosen(chosen ? null : new Set()); return true; }
+    if (k === 'next') return step(1); if (k === 'before') return step(-1); if (k === 'new') { if (none) return false; go('/mail/new'); return true; } if (k === 'help') { setSheet('keys'); return true; } if (k === 'choose') { setChosen(chosen ? null : new Set()); return true; }
     if (k === 'search') { document.querySelector<HTMLElement>('#main input[type="search"]')?.focus(); return true; } if (open) return false;
     const line = rows.find((r) => document.activeElement?.getAttribute('href') === hrefTo(r.id)), on = chosen?.size ? some : line ? [line] : []; if (!on.length) return false; const may = doings(on[0]!, box), want: Doing | null = k === 'unread' ? (on[0]!.unread ? 'read' : 'unread') : k === 'archive' || k === 'later' || k === 'bin' || k === 'spam' ? k : null;
     if (!want || !may.includes(want)) return false; does(on, want); return true;
   });
 
-  if (own.data && !addresses.length) return <Claim domain={domain} />;
+  if (choose && own.data && !addresses.length) return <Claim domain={domain} />;
   const boxes: MenuItem[] = [...(Object.keys(BOXES) as Box[]).map((b): MenuItem => ({ label: BOXES[b].name, href: boxHref(b, at), on: b === box })), ...(addresses.length > 1 ? [{ label: 'Every address', glyph: 'mail' as const, href: boxHref(box), on: !at, aside: true as const }, ...addresses.map((a): MenuItem => ({ label: a.address, glyph: 'mail', href: boxHref(box, a.address), on: a.address === at, aside: true }))] : []), ...(rows.length > 0 && !chosen ? [{ label: 'Choose several', glyph: 'check' as const, onPick: () => setChosen(new Set()) }] : []), ...(keyed() ? [{ label: 'Keys', glyph: 'list' as const, onPick: () => setSheet('keys') }] : [])];
   const unread = first.data?.unread ?? 0, detail = [box === 'inbox' && unread && !at ? `${unread.toLocaleString('en-GB')} unread` : '', at ?? (addresses.length === 1 ? addresses[0]!.address : '')].filter(Boolean).join(' · '), waits = jobs.flatMap((j) => j.do === 'send' && !j.now ? [j.draft] : []);
-  return <Stack gap={3}><Title title={BOXES[box].name} detail={detail && <Address>{detail}</Address>} sections={boxes} end={<><RoundButton glyph="edit" label="New message" href="/mail/new" kind={place.value.pane || besideNow() ? 'plain' : 'go'} /><Me /></>} />
+  return <Stack gap={3}><Title title={BOXES[box].name} detail={detail && <Address>{detail}</Address>} sections={boxes} end={<>{!none && <RoundButton glyph="edit" label="New message" href="/mail/new" kind={place.value.pane || besideNow() ? 'plain' : 'go'} />}<Me /></>} />
     {!online.value ? null : <MissingSources all={first.data?.missing} />}
     {waits.map((d) => <Banner key={d.id} action={<Button onClick={() => { void hold(d); }}>Take it back</Button>}>{`${d.subject.trim() ? `“${plain(d.subject)}”` : 'A message'} is waiting to go. It leaves when this device is online with InFlite open.`}</Banner>)}
-    <Field label="Search mail" hideLabel type="search" placeholder="Search mail" value={q} onInput={setQ} hint={asked && box === 'inbox' ? 'Everywhere but Spam and Bin' : undefined} />
+    {(!none || rows.length > 0 || !!q) && <Field label="Search mail" hideLabel type="search" placeholder="Search mail" value={q} onInput={setQ} hint={asked && box === 'inbox' ? 'Everywhere but Spam and Bin' : undefined} />}
     {first.data && first.error && first.error.code !== 'offline' && <Older of={first} />}
-    {!first.data && !rows.length ? first.error && !first.waiting ? <Failed error={first.error} what="Your mail" onRetry={() => { void first.refresh(); }} /> : <Waiting lines={6} label="Opening your mail" /> : !rows.length ? <None box={box} q={asked} onClear={() => setQ('')} />
+    {!first.data && !rows.length ? first.error && !first.waiting ? <Failed error={first.error} what="Your mail" onRetry={() => { void first.refresh(); }} /> : <Waiting lines={6} label="Opening your mail" /> : !rows.length ? none && !asked ? <NoMailbox /> : <None box={box} q={asked} onClear={() => setQ('')} />
       : <Rows>{rows.map((r) => <OneRow key={r.id} r={r} who={whose.of(r.address)} usual={at ?? addresses[0]?.address} box={box} now={now} zone={zone} added={r.found.some((f) => !!itemOf(things, f))} open={r.id === (open ?? near)} chosen={chosen ? chosen.has(r.id) : null} onChoose={(on) => { const s = new Set(chosen); if (on) s.add(r.id); else s.delete(r.id); setChosen(s); }} onDo={(w) => does([r], w)} onMore={() => setSheet({ on: [r], is: 'acts' })} />)}</Rows>}
     <Hidden live>{asked && first.data ? `${count(rows.length, 'message')} found` : ''}</Hidden>
     {pages > 0 && first.data?.next && <Page key={key} ask={ask} cursor={first.data.next} left={pages} n={1} onPage={(n, x) => setGot((g) => { const { [n]: _, ...rest } = g; return x ? { ...rest, [n]: x } : rest; })} />}
@@ -90,10 +91,12 @@ function OneRow({ r, who, usual, box, now, zone, added, open, chosen, onChoose, 
     later={chosen === null && <>{first && <RoundButton glyph={DOES[first].glyph} label={`${does(first)}: ${subject}`} kind="plain" onClick={() => onDo(first)} />}{menu}</>} end={<RowEnd time={box === 'later' && waits ? '' : ago(when, now, zone)} dateTime={when}>{chosen === null && menu}</RowEnd>} /></Swipe>;
 }
 const None = ({ box, q, onClear }: { box: Box; q: string; onClear: () => void }) => q ? <NoMatch words={q} action={<Button onClick={onClear}>Clear the search</Button>} /> : <Empty title={BOXES[box].none} action={box === 'inbox' ? <Button href="/mail/box/archive">Open Archive</Button> : box === 'drafts' || box === 'sent' ? <Button href="/mail/new">Write a message</Button> : <Button href="/mail">Go to Inbox</Button>}>{BOXES[box].next}</Empty>;
+/** Nobody's mail comes here until a mailbox is connected. */
+const NoMailbox = () => <Empty title="No mailbox yet" action={<Button kind="go" href="/settings/connections">Connect a mailbox</Button>}>Connect one you have already, and you can read and answer it here.</Empty>;
 /** A draft never goes to the Bin, so it's never said to. */
 export const DeleteSheet = ({ n, onDelete, onClose }: { n: number; onDelete: () => void; onClose: () => void }) => <Sheet title={n === 1 ? 'Delete this draft?' : `Delete ${n} drafts?`} onClose={onClose} footer={<><Button onClick={onClose}>Keep {n === 1 ? 'it' : 'them'}</Button><Button kind="bad" onClick={onDelete}>Delete {n === 1 ? 'it' : 'them'}</Button></>}><Text>{n === 1 ? 'It goes from all your devices and can’t be brought back.' : 'They go from all your devices and can’t be brought back.'}</Text></Sheet>;
 
-/** The first time: an address of your own, or one you have already. */
+/** The first time: an address of your own, or one you have already. Only while the server says one can be chosen. */
 function Claim({ domain }: { domain: string }) {
   const [name, setName] = useState(''), [begun, setBegun] = useState(false), [wrong, setWrong] = useState(''), [busy, setBusy] = useState(false), who = useRoute('me.get', {}, { fresh: 60e3 }).data?.name ?? ''; useEffect(() => { if (!begun && who) setName(suggested(who)); }, [who]);
   const get = async () => { const bad = claimable(name); if (bad) return setWrong(bad); setBusy(true); try { const { address } = await call('mail.claim', { body: { name: name.trim().toLowerCase().replace(/@.*$/, '') } }); await refresh((_, s) => s === 'mail'); say(`${address} is yours`); focusOn(null); } catch (e) { setWrong((failed(e) as CallFailed).message); } finally { setBusy(false); } };

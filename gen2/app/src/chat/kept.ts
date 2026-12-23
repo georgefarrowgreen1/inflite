@@ -11,6 +11,7 @@ import type { ReadonlySignal } from '@preact/signals';
 import { CallFailed, failed, type Call } from '@inflite/client';
 import { LockError, openKept, sealKept, type Mine } from '@inflite/crypto';
 import type { Draft, Put, Sent } from './index.ts';
+import { inShort } from './body.ts';
 import type { Media } from './media.ts';
 import type { ChatDb, Kept, Write } from './store.ts';
 
@@ -25,6 +26,7 @@ export interface Keeping {
   /** Changes it here at once, in one tab at a time, and sends it after. `to` may give back the very thing it was given, and then nothing's done. */ change<T>(name: string, to: (was: T | null) => T | null): Promise<T | null>;
   /** Hears the name of each that's changed, and whether that was done in this tab. */ heard(f: (name: string, here: boolean) => void): () => void;
   /** What's being written in a chat, its files too, as it is now. */ draft(chat: string): Promise<Draft | null>; /** once what's been written so far is on this device */ written(chat: string): Promise<void>;
+  /** The same in one line, for the list. '' when there's nothing, or it can't be opened. */ brief(chat: string): Promise<string>;
   /** As it's typed. Settles once it's on this device, and throws only for a file that can't be sent, when the words are kept all the same. An empty one puts it away: when it's
    *  been said, that comes after it's in `out`, so that its files are known to be wanted. */ write(chat: string, what: Draft): Promise<void>;
   /** Sends whatever hasn't been. */ flush(): Promise<void>; stop(): void;
@@ -129,6 +131,10 @@ export function keeping(d: KeepingDeps): Keeping {
     }))).filter((p) => p !== null);
     return { t: w?.t ?? '', ...(w?.re ? { re: w.re } : {}), ...(w?.card ? { card: w.card } : {}), ...(w?.at ? { at: w.at } : {}), ...(files.length ? { files } : {}) };
   }
+  async function brief(chat: string): Promise<string> {
+    const [words, strip] = await Promise.all([get<Writing>(draftOf(chat)), get<Strip>(stripOf(chat))]), short = writing(words), w = strip?.long && !(short && short.when > strip.long.when) ? strip.long : short, files = strip?.files.map((f) => f.sent) ?? [];
+    return w?.t.trim() || w?.card || files.length ? inShort({ v: 1, t: w?.t ?? '', ...(w?.card ? { card: w.card } : {}), files }) : w?.re ? 'An answer' : '';
+  }
   async function put(chat: string, what: Draft): Promise<void> {
     const w: Writing = { v: 1, t: what.t, ...(what.re ? { re: what.re } : {}), ...(what.card ? { card: what.card } : {}), ...(what.at?.length ? { at: what.at } : {}), when: now() }, none = !what.t.trim() && !what.re && !what.card; let long: Writing | undefined;
     try { await change<Writing>(draftOf(chat), (x) => { const was = writing(x); return none ? null : was && same(bare(was), bare(w)) ? x : w; }); }
@@ -151,5 +157,5 @@ export function keeping(d: KeepingDeps): Keeping {
     for (const { id } of old) if (!wanted.has(id)) { const f = await db.get('files', id); if (f && now() - (f.made ?? 0) > DAY && !over) await db.write([{ in: 'files', drop: id }]); }
   });
   void sweep().catch(() => {});
-  return { get, change, draft, written: async (chat) => { await doing.get(chat)?.done.catch(() => {}); }, write: writes, flush, heard(f) { hearers.add(f); return () => { hearers.delete(f); }; }, stop() { over = true; for (const f of stops) f(); hearers.clear(); known.clear(); } };
+  return { get, change, draft, brief, written: async (chat) => { await doing.get(chat)?.done.catch(() => {}); }, write: writes, flush, heard(f) { hearers.add(f); return () => { hearers.delete(f); }; }, stop() { over = true; for (const f of stops) f(); hearers.clear(); known.clear(); } };
 }

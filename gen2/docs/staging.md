@@ -49,7 +49,7 @@ From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: 
 
 6. Let the first person in: `node tools/invite.mjs --env next` prints a command and a link.
 
-7. For mail, follow “Mail for InFlite addresses” in [going live](going-live.md), with `me-next.inflite.ai` and `inflite2-next-mail`.
+7. For the mail InFlite sends itself: in Email Sending, add `home-next.inflite.ai`. Staging has a name of its own because `inflite.ai` has real mail. Nobody can choose an address there yet either, as [going live](going-live.md) says under “Mail from InFlite”.
 
 ## Use it
 
@@ -61,7 +61,7 @@ Release each change here first. Staging is strict: an answer the contract doesn�
 - Connect a calendar. Share a space with a second person. Ask for something that makes a plan, and undo it.
 - Invite someone as a friend, and chat with them as soon as they’ve joined. See each other’s photos. Block them, see the photo go, and lift it.
 - Look someone up by the name they go by in Chat, and open a link that asks to chat. Then read what `inflite2-next-chat` and `inflite2-next-web` wrote in their logs, and see that neither the name, the link’s code nor an address is there.
-- Turn notifications on, and get one. Send a message to an InFlite address, and from one.
+- Turn notifications on, and get one. Have an email code sent to you, and see that it’s from `noreply@home-next.inflite.ai`. Connect a mailbox, and write from it.
 - At [the status page](status.md): ask to be told, plan some work over a release, then see an outage open, be told once and close. To make one, delete the address `2-next.inflite.ai` from `inflite2-next-web` in Cloudflare for ten minutes, then release again.
 - Undo the release (below), see that it all still works, and release again.
 

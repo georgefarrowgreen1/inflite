@@ -48,6 +48,7 @@ const KEYS: { label: string; keys: [string, string[], string?][] }[] = [
   { label: 'In a menu or a few choices', keys: [['Move along', ['↑', '↓']]] },
   { label: 'Writing to Ask or in a chat', keys: [['Send it', ['Enter']], ['Start a new line', ['Shift', 'Enter']]] },
   { label: 'In a chat', keys: [['Search it', ['/'], 'Or ' + HOLD + ' and F, from what’s been said'], ['Go to the next chat', ['Alt', '↓']], ['Go to the one before', ['Alt', '↑']], ['Change the last thing you said', ['↑'], 'When the box is empty'], ['Send it, whatever Enter does', [HOLD, 'Enter']], ['Leave what you’re doing', ['Esc'], 'Answering, changing, picking or searching']] },
+  { label: 'On a message', keys: [['Move through them', ['↑', '↓']], ['See what you can do', ['Enter']], ['Answer it', ['R']], ['Change it', ['E'], 'Yours, for a day'], ['Forward it', ['F']], ['Copy it', ['C']], ['Take it back, or delete it for you', ['Del']]] },
   { label: 'Writing mail', keys: [['Send it', [HOLD, 'Enter']], ['Add a link', [HOLD, 'K']]] },
 ];
 export const Shortcuts = () => <Stack>{KEYS.map((g) => <div key={g.label}><Label>{g.label}</Label><Rows>{g.keys.map(([what, keys, more]) => <Row key={what} wrap title={what} detail={more} end={<KeyNames keys={keys} />} />)}</Rows></div>)}

@@ -11,10 +11,14 @@ export interface Env {
   /** the first generation's Mail, while both run */
   GEN1MAIL?: { fetch(r: Request): Promise<Response> };
   /** where people reach InFlite, for the links in what it sends */ ORIGIN?: string;
-  KEEP_KEY: string; MAIL_DOMAIN?: string; MAIL_READER?: string; /** seconds a message can be taken back for */ HOLD?: string;
+  KEEP_KEY: string; /** what InFlite's own letters come from, and what's after the @ in an InFlite address */ MAIL_DOMAIN?: string; /** "1" lets people choose an InFlite address */ CHOOSE_ADDRESS?: string; MAIL_READER?: string; /** seconds a message can be taken back for */ HOLD?: string;
 }
 export const MIN = 60e3, HOUR = 36e5, DAY = 864e5, MB = 1024 * 1024;
-export const domainOf = (env: Env) => env.MAIL_DOMAIN || 'me.inflite.ai';
+export const domainOf = (env: Env) => env.MAIL_DOMAIN || 'inflite.ai';
+/** Whether an InFlite address can be chosen: the one thing that opens it, here and in the app, which is told by `mail.addresses`. */
+export const choosing = (env: Env) => env.CHOOSE_ADDRESS === '1';
+/** It's at today's domain. One from before the domain changed never had mail: its row is kept, and counts for nothing. */
+export const works = (env: Env, address: string) => address.endsWith(`@${domainOf(env)}`);
 export const holdOf = (env: Env) => { const n = Number(env.HOLD ?? 10); return Number.isFinite(n) && n >= 0 ? n * 1000 : 10_000; };
 
 export type State = 'received' | 'sending' | 'sent' | 'failed' | 'draft';

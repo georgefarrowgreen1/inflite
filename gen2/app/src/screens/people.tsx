@@ -49,7 +49,7 @@ const facesOf = (all: Listed[]) => { const by = new Map(all.map((p) => [p.id, p.
 /** A line says how it came: a time for a chat, "Mail" for mail. Unread takes the time's place, never the word's. */
 const Talk = ({ of: t, face, here, onMore }: { of: Conversation; face?: string; here?: boolean; onMore?: (key: string) => void }) => {
   const src = face ?? pictureOf(t.avatar), chat = t.via === 'chat' ? t.chat : undefined; if (!here) return <Person id={t.key} name={t.name} group={t.group} src={src} detail={t.detail} end={t.via === 'mail' || !t.unread ? t.end : undefined} unread={t.unread} href={t.href} on={isOpen(t.href)} />;
-  return <ChatLine id={t.key} name={t.name} group={t.group} src={src} label={wholeLine(t)} said={t.detail} end={t.end} dateTime={t.via === 'chat' && t.at ? new Date(t.at).toISOString() : undefined} unread={t.unread || (isNew(t) ? 'marked' : undefined)} pinned={t.pinned} quiet={!!t.chat?.quiet || !!t.chat?.only} draft={!!chat?.draft && !t.blocked} live={!!chat?.typing?.length && !t.blocked} href={t.href} on={isOpen(t.href)} onMore={t.chat && onMore ? () => onMore(t.key) : undefined} />;
+  return <ChatLine id={t.key} name={t.name} group={t.group} src={src} label={wholeLine(t)} said={t.detail} end={t.end} dateTime={t.via === 'chat' && t.at ? new Date(t.at).toISOString() : undefined} unread={t.unread || (isNew(t) ? 'marked' : undefined)} pinned={t.pinned} quiet={!!t.chat?.quiet || !!t.chat?.only} draft={t.draft} live={!!chat?.typing?.length && !t.blocked} href={t.href} on={isOpen(t.href)} onMore={t.chat && onMore ? () => onMore(t.key) : undefined} />;
 };
 
 /** Looking for someone, or for something that was said. Chats are only looked through here, on this device. */

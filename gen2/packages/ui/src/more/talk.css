@@ -119,6 +119,7 @@ button.i-talk-quote { min-height: var(--tap); align-content: center; }
 .i-talk-msg[data-pull] .i-talk-body { translate: var(--by) 0; transition: none; }
 .i-talk-msg[data-picking] { min-height: calc(var(--tap) + 2px); padding-block: 3px; padding-inline-start: var(--tap); cursor: pointer; border-radius: var(--r-field); }
 .i-talk-run:not([data-me]):has([data-picking]) > .i-talk-foot { padding-inline-start: calc(var(--tap) + 6px); }
+.i-talk-run:not([data-me]):has([data-picking]) > .i-talk-who { padding-inline-start: calc(var(--tap) + 14px); }
 .i-talk-msg[data-picking] .i-talk-body { pointer-events: none; }
 .i-talk-msg[data-on] { background: var(--lime-tint); }
 /* (from the edge of the whole line: a column is all it would be measured from) */

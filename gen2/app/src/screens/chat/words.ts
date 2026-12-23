@@ -1,9 +1,9 @@
 // A conversation in words: whose turn begins where, how the newest of yours stands, what's said in place of a message, and names in what's being
 // written. Pure: each is told the zone, the time and who's who. What's inside a message in one line is the client's own (`inShort`).
 import { MOST, inShort } from '../../chat/body.ts';
-import type { Body, Chat, Line, ReadBy, Them } from '../../chat/index.ts';
-import { aboutNow, membersSaid, type Friend } from '../../parts/talk.ts';
-import { count, dayAt, dayShort, listOf, timeAt } from '../../parts/words.ts';
+import type { Body, Chat, Line, ReadBy, Them, WhoIsHere } from '../../chat/index.ts';
+import { aboutNow, typingSaid, type Friend } from '../../parts/talk.ts';
+import { calledIn, cap, count, dayAt, dayShort, listOf, timeAt } from '../../parts/words.ts';
 
 type Clock = { zone: string; now: number };
 export const first = (name: string) => name.trim().split(/\s+/)[0] || name;
@@ -54,11 +54,15 @@ export function standsSaid(l: Line, group: boolean, by: Pick<ReadBy, 'read'>, c:
   if (group && (by.read.length || l.readBy)) { const n = by.read.length, [a, b] = by.read.map((r) => first(r.who.name)); return !n ? `Read by ${l.readBy}` : n === 1 ? `Read by ${a}` : n === 2 ? `Read by ${a} and ${b}` : `Read by ${a} and ${count(n - 1, 'other')}`; }
   if (l.got === 'read') { const at = by.read[0]?.at; return at ? `Read ${atSaid(at, c)}` : 'Read'; } return l.got === 'delivered' ? 'Delivered' : 'Sent';
 }
-export const typingSaid = (names: string[]): string => !names.length ? '' : names.length > 3 ? `${names.length} people are typing` : `${listOf(names)} ${names.length === 1 ? 'is' : 'are'} typing`;
-/** Under the name at the top, after "Sealed". */
-export function headSaid(c: Chat, typing: string[], me: string | undefined, clock: Clock): string {
-  if (typing.length && !c.over) return typingSaid(typing); if (c.kind === 'group') return membersSaid({ id: c.id, name: c.name, muted: false, members: c.people.map((p) => ({ id: p.account, name: p.name })) }, me);
-  return c.people[0] && !c.over ? aboutNow(c.people[0] as unknown as Friend, clock) : '';
+/** "You, Tom and Ada", or how many when that's too many to say. Those that nobody here added (`who`) aren't among them until they're put right, and once they've left it's only the others. */
+export function whoSaid(c: Chat, who?: WhoIsHere): string {
+  const all = known(c, who).map((p) => calledIn(c.people, p.account)!); return c.over === 'left' ? all.length > 4 ? `${all.length} people` : cap(listOf(all)) : all.length > 4 ? `You and ${all.length} others` : listOf(['You', ...all]);
+}
+export const known = (c: Chat, who?: WhoIsHere): Them[] => c.people.filter((p) => !who?.unknown.some((x) => x.account === p.account));
+/** Under the name at the top. While who's here isn't right it isn't said to be sealed, as it can't be known for whom. */
+export function headSaid(c: Chat, typing: string[], clock: Clock, who?: WhoIsHere): { sealed: boolean; said: string } {
+  if (who?.state === 'wrong' && !c.over) return { sealed: false, said: 'Check who’s here' };
+  return { sealed: true, said: typing.length && !c.over ? typingSaid(typing) : c.kind === 'group' ? whoSaid(c, who) : c.people[0] && !c.over ? aboutNow(c.people[0] as unknown as Friend, clock) : '' };
 }
 /** What there is to copy of several, each with who said it. */
 export const copied = (lines: Line[], c: Clock): string => { const said = lines.filter((l) => l.body?.t); return said.length === 1 ? said[0]!.body!.t! : said.map((l) => `${l.name}, ${atSaid(l.at, c)}: ${l.body!.t}`).join('\n'); };
@@ -88,10 +92,5 @@ export function parted(t: string, at: Named[] = []): { t: string; who?: string }
   const out: { t: string; who?: string }[] = []; let i = 0; for (const n of at) { if (n.from < i || n.to > t.length) continue; if (n.from > i) out.push({ t: t.slice(i, n.from) }); out.push({ t: t.slice(n.from, n.to), who: n.who }); i = n.to; } if (i < t.length) out.push({ t: t.slice(i) }); return out;
 }
 
-/* ---- files on their way in ---- */
-const KINDS: Record<string, 'photo' | 'video'> = { jpg: 'photo', jpeg: 'photo', png: 'photo', webp: 'photo', gif: 'photo', avif: 'photo', heic: 'photo', heif: 'photo', mp4: 'video', mov: 'video', m4v: 'video', webm: 'video' };
-/** (A drawing isn't a photo: it can have a program in it, so it goes as a file. And not every phone says what a file is.) */
-export const kindIn = (f: { type: string; name: string }): 'photo' | 'video' | 'file' => /^image\/(?!svg)/.test(f.type) ? 'photo' : /^video\//.test(f.type) ? 'video' : f.type ? 'file' : KINDS[f.name.split('.').at(-1)!.toLowerCase()] ?? 'file';
-export const BIGGEST = 25 * 1024 * 1024;
 /** The first of the newest `unread` of theirs, when they're all here. */
 export function newOf(lines: Line[], unread: number): string | undefined { const theirs = lines.filter((l) => !l.mine && !l.happened && l.not !== 'back'); return unread > 0 && theirs.length >= unread ? theirs.at(-unread)!.id : undefined; }

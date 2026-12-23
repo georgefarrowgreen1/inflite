@@ -1,7 +1,7 @@
 // Chats, once they live here, as People has them: what can be done with one from its line, who wants to chat and who's been asked, and the ways to start:
 // with someone, in a group, or by a link. chats.tsx is the way in, and has the older InFlite's own of each until then.
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import type { ComponentChildren, FunctionComponent } from 'preact';
+import type { ComponentChildren } from 'preact';
 import { Avatar, Banner, Button, Card, CopyBox, Field, Glyph, Hidden, Label, Line, Menu, Person, QrCode, Row, Rows, Sheet, Stack, Text, Thing, Waiting, say, type GlyphName } from '@inflite/ui';
 import type { AnswerOf } from '@inflite/contract';
 import { friends, live, mine, pictureOf, requests } from '../chat.ts';
@@ -14,7 +14,7 @@ import { Invite } from './invite.tsx';
 import { useNow } from './now.ts';
 import { TickRow } from './pick.tsx';
 import { NeedsConnection } from './state.tsx';
-import { CHAT_DOES, chatHref, doesFor, isWith, quietFor, quietSaid, type ChatDo, type Conversation, type Friend, type Listed, type Request } from './talk.ts';
+import { CHAT_DOES, LOOKS, chatHref, doesFor, isWith, quietFor, quietSaid, type ChatDo, type Conversation, type Friend, type Listed, type Request, type TalkRow } from './talk.ts';
 import { useSpaces } from './where.tsx';
 
 /** Chat's own client. It's at work already when there's anything to ask it. */
@@ -28,16 +28,16 @@ onLive((n) => { if (soon || n.t !== 'changed' || n.kind !== 'chat') return; soon
 /** Whom they've blocked, by account. Nobody while chats are in the older InFlite, which keeps its own. */
 export function useBlocked(): ReadonlySet<string> { const all = useRoute('chat.blocks', home.value === 'here' ? {} : null).data?.blocked; return useMemo(() => new Set(all?.map((x) => x.account)), [all]); }
 /** Lifts it, and what was between them is as it was. Throws what went wrong. */
-export async function unblock(account: string, name: string): Promise<void> { await (await theirs()).block(account, false); await blocksAgain(); say(`${firstOf(name)} isn’t blocked any more`); }
-type Asks = FunctionComponent<{ account: string; name: string; onClose(): void; onDone?(): void }>;
-/** Asks before it blocks someone (../screens/chat/report.tsx), and then this knows of it too. */
-export function Block({ onClose, ...who }: { account: string; name: string; onClose: () => void }) {
-  const [is, got] = useState<{ Block: Asks } | null>(null); useEffect(() => { let here = true; void load(() => import('../screens/chat/report.tsx')).then((m) => { if (here) got({ Block: m.Block }); }, () => { if (here) { say('That couldn’t be opened. Try again.'); onClose(); } }); return () => { here = false; }; }, []);
-  return is && <is.Block {...who} onClose={() => { onClose(); void blocksAgain(); }} onDone={() => { void blocksAgain(); }} />;
-}
+export async function unblock(account: string, name: string): Promise<void> { await (await theirs()).block(account, false); say(`${firstOf(name)} isn’t blocked any more`); }
+/** One of the conversation's own sheets, fetched as it's asked for. Null until it's here. */
+function useSheet<T>(get: () => Promise<T>, onClose: () => void): T | null { const [is, got] = useState<{ it: T } | null>(null); useEffect(() => { let here = true; void get().then((it) => { if (here) got({ it }); }, () => { if (here) { say('That couldn’t be opened. Try again.'); onClose(); } }); return () => { here = false; }; }, []); return is && is.it; }
+/** Asks before it blocks someone. */
+export function Block(of: { account: string; name: string; onClose: () => void }) { const is = useSheet(() => load(() => import('../screens/chat/report.tsx')), of.onClose); return is && <is.Block {...of} />; }
+/** Asks before they leave a group, or end a chat with someone. */
+function Leaving(of: { chat: TalkRow; onClose: () => void }) { const is = useSheet(() => load(() => import('../screens/chat/sure.tsx')), of.onClose); return is && <is.Leaving {...of} />; }
 
 /* ---- what can be done with one from its line ---- */
-const LOOKS: Record<ChatDo, GlyphName> = { pin: 'up', unpin: 'fell', unread: 'record', read: 'check', quieten: 'moon', leave: 'back', end: 'close', unblock: 'undo' };
+const GLYPHS: Record<ChatDo, GlyphName> = { pin: 'up', unpin: 'fell', unread: 'record', read: 'check', quieten: 'moon', leave: 'back', end: 'close', unblock: 'undo' };
 export function ChatMenu({ of, onClose }: { of: Conversation; onClose: () => void }) {
   const chat = of.chat!, group = chat.kind === 'group', first = firstOf(of.name), [open, set] = useState<'' | 'quieten' | 'over'>(''), clock = useNow(), doing = useDoing(), away = !online.value;
   /** Done, and the sheet's away; or what went wrong is said in it. */
@@ -47,11 +47,10 @@ export function ChatMenu({ of, onClose }: { of: Conversation; onClose: () => voi
     // (as far as what's last in it, so that something said this moment is still new)
     void run((c) => w === 'read' ? chat.unread ? c.read(chat.id, chat.at) : c.setChat(chat.id, { again: false }) : c.setChat(chat.id, w === 'unread' ? { again: true } : { pinned: w === 'pin' }));
   };
-  if (open === 'over') return <Sheet title={group ? `Leave ${of.name}?` : `End your chat with ${first}?`} onClose={onClose} footer={<><Trouble of={doing.error} /><NeedsConnection /><Button onClick={onClose}>{group ? 'Stay' : 'Keep chatting'}</Button><Button kind="bad" disabled={!!doing.busy || away} onClick={() => { void run((c) => group ? c.leave(chat.id) : c.end(chat.id), group ? `You’ve left ${of.name}` : `Your chat with ${first} has ended`); }}>{group ? 'Leave' : 'End this chat'}</Button></>}>
-    <Text>{group ? `You won’t get what’s said after this, and everyone in it will see you’ve gone. What you had stays here to read.${chat.runs && chat.runs === me.value?.account && chat.people?.length ? ' Someone else will run it.' : ''}` : `${first} isn’t told. You both keep what was said. To chat again, one of you has to ask and the other say yes.`}</Text></Sheet>;
+  if (open === 'over') return <Leaving chat={{ ...chat, name: of.name }} onClose={onClose} />;
   if (open === 'quieten') return <Sheet title={`Quieten ${of.name}`} onClose={onClose} footer={doing.error && <Trouble of={doing.error} />}><Stack gap={3}><Text size={2} tone="mut">{`${quietSaid(chat, clock)} You won’t be told of what’s said, and it isn’t counted. It’s all still here.`.trim()}</Text>
     <Rows>{quietFor(chat, clock).map((q) => <Row key={q.is} title={q.label} end={q.on ? <Glyph name="check" label="As it is now" /> : undefined} onOpen={() => { void run((c) => c.setChat(chat.id, q.to), q.is === 'off' ? `You’ll be told about ${of.name} again` : ''); }} />)}</Rows></Stack></Sheet>;
-  return <Sheet title={of.name} onClose={onClose} footer={doing.error && <Trouble of={doing.error} />}><Rows>{doesFor(of).map((w) => <Row key={w} lead={<Glyph name={LOOKS[w]} />} title={CHAT_DOES[w]} onOpen={() => does(w)} />)}</Rows></Sheet>;
+  return <Sheet title={of.name} onClose={onClose} footer={doing.error && <Trouble of={doing.error} />}><Rows>{doesFor(of).map((w) => <Row key={w} lead={<Glyph name={GLYPHS[w]} />} title={CHAT_DOES[w]} onOpen={() => does(w)} />)}</Rows></Sheet>;
 }
 
 /* ---- who wants to, and who's been asked ---- */
@@ -62,7 +61,7 @@ export function RequestsHere() {
   // (one of them has the lime, unless something's open beside them: then what's in that is what's next)
   return <Stack gap={3}>{all.filter((r) => r.dir === 'in').map((r, i) => { const name = nameOf(r), first = firstOf(name); return <Card key={r.id} title={<Line gap={3}><Avatar id={r.account ?? r.id} name={name} src={pictureOf(r.avatar)} /><span>{`${name} wants to chat`}</span></Line>}
     actions={<><Button kind={i || at.value.pane ? undefined : 'go'} disabled={busy} label={`Chat with ${name}`} onClick={() => { void run(r, 'yes', (c) => c.answer(r.id, true)).then((x) => { if (x.ok && typeof x.got === 'string') go(chatHref(x.got)); }); }}>{`Chat with ${first}`}</Button><Button disabled={busy} label={`No, don’t chat with ${name}`} onClick={() => { void run(r, 'no', (c) => c.answer(r.id, false)).then((x) => { if (x.ok) say(`${first} won’t be told you said no`); }); }}>No</Button>
-      {r.account && <Menu label={`More for ${name}`} items={[{ label: 'Block', glyph: 'close', onPick: () => away ? say('Blocking someone needs a connection.') : block(r) }]} />}</>}>{r.handle && <Text size={2} tone="mut">{`@${r.handle} in Chat`}</Text>}{trouble(r)}</Card>; })}
+      {r.account && <Menu label={`More for ${name}`} items={[{ label: 'Block', glyph: LOOKS.block, onPick: () => away ? say('Blocking someone needs a connection.') : block(r) }]} />}</>}>{r.handle && <Text size={2} tone="mut">{`@${r.handle} in Chat`}</Text>}{trouble(r)}</Card>; })}
     {all.some((r) => r.dir === 'out') && <Rows>{all.filter((r) => r.dir === 'out').map((r) => { const name = nameOf(r); return <Row key={r.id} wrap lead={<Avatar id={r.account ?? r.id} name={name} />} title={`You’ve asked ${name}`} detail={no === r.id && doing.error ? doing.error.message : 'You can chat once they say yes.'} end={<Button disabled={busy} label={`Take it back from ${name}`} onClick={() => { void run(r, 'back', (c) => c.unask(r.id)).then((x) => { if (x.ok) say('Taken back'); }); }}>Take it back</Button>} />; })}</Rows>}
     {all.length > 0 && <NeedsConnection>Answering needs a connection.</NeedsConnection>}{blocking && <Block account={blocking.account!} name={nameOf(blocking)} onClose={() => block(null)} />}</Stack>;
 }
@@ -95,7 +94,7 @@ export function StartChat({ onClose, onGroup }: { onClose: () => void; onGroup?:
 function Pals({ value, onChange, had = [], onLink }: { value: string[]; onChange: (accounts: string[]) => void; had?: string[]; onLink: () => void }) {
   const [q, set] = useState(''), blocked = useBlocked(), all = friends.value.filter((f) => f.account && !had.includes(f.account) && !blocked.has(f.account)), s = q.trim().toLowerCase(), shown = all.filter((f) => !s || f.name.toLowerCase().includes(s) || f.handle.includes(s));
   return <Stack gap={3}>{all.length > 8 && <Field label="Find someone" hideLabel type="search" placeholder="A name" value={q} onInput={set} />}{all.length ? shown.length ? <Rows>{shown.map((f) => <TickRow key={f.id} label={f.name} detail={f.handle ? `@${f.handle}` : undefined} on={value.includes(f.account!)} onChange={(on) => onChange(on ? [...value, f.account!] : value.filter((x) => x !== f.account))} />)}</Rows> : <Text tone="mut">Nobody you chat with is called that.</Text> : <Text tone="mut">{had.length ? 'Everyone you chat with is in it already.' : 'There’s nobody to put in it yet.'}</Text>}
-    <Row wrap title="Only people you chat with can be in it" detail="Someone else can be, once they’ve opened your link." end={<Button onClick={onLink}>Share your link</Button>} /></Stack>;
+    <Rows><Thing wrap glyph="link" title="Share your link" detail="Only people you chat with can be in it. Someone else can be, once they’ve opened your link." onOpen={onLink} /></Rows></Stack>;
 }
 /** A sheet that picks people, and gives way to the link for someone who isn't there to be picked. */
 function Picking({ title, yes, ready, had, value, onChange, doing, onYes, onClose, children }: { title: string; yes: string; ready: boolean; had?: string[]; value: string[]; onChange: (a: string[]) => void; doing: ReturnType<typeof useDoing>; onYes: () => void; onClose: () => void; children?: ComponentChildren }) {

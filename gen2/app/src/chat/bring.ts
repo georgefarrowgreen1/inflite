@@ -182,11 +182,15 @@ export function bringing(d: BringDeps) {
 
   /** Opens every one that came across, a few at a time. */
   async function check(anew: boolean): Promise<void> {
-    const v = await keptOf(db); if (!anew && v.checked && now() - v.checked.at < DAY && now() >= v.checked.at) return tell({ all: v.checked.all, open: v.checked.open }); const chats = await db.all('chats');
+    const v = await keptOf(db); if (!anew && v.checked && now() - v.checked.at < DAY && now() >= v.checked.at) return tell({ all: v.checked.all, open: v.checked.open });
+    // (begun as chats are first opened here, this device has none of them yet)
+    await wire.look(); const chats = await db.all('chats');
     // (somebody who's sparing with data has theirs as they look back, unless they've asked)
     const sparing = !anew && !!d.sparing?.(); part = false; for (const c of chats) if (!sparing) await whole(c.id); else part ||= await backOf(db, c.id) !== true; let all = 0, opens = 0;
     for (const c of chats) for (let before: string | undefined; !over;) { const page = await db.page(c.id, { most: 200, ...(before ? { before } : {}) }); if (!page.length) break; before = page[0]!.at; const those = page.filter((s) => s.form === 1 && !s.note && !s.back); all += those.length; opens += (await Promise.all(those.map((s) => open.said(s)))).filter((o) => 'body' in o).length; await pause(0); }
-    if (over) return; if (!part) await keep({ checked: { all, open: opens, at: now() } }); tell({ all, open: opens });
+    if (over) return;
+    // (how many there are is gone by for a day, once InFlite has them all: until then there are more to come)
+    if (!part && all && await d.moved?.().catch(() => false) !== false) await keep({ checked: { all, open: opens, at: now() } }); tell({ all, open: opens });
   }
   /** The older Chat's store goes, once nothing in it is wanted by anybody. */
   async function tidy(old: Old, uid: string): Promise<void> {

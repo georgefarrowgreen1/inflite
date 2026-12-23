@@ -12,5 +12,5 @@ test('somebody nobody added is taken out by whoever runs the group, and by nobod
     await assert.rejects(t.h.takeOut(id, NAN)); await assert.rejects(m.h.takeOut(id, TOM), /isn’t the group’s own/, 'nor anything else done until they’re out');
     await m.h.takeOut(id, NAN); for (const d of [m, t]) { await d.look(); await until(() => d.h.groups.who(id).state === 'right', 'it to be right again'); assert.deepEqual(Object.keys((await d.h.groups.toward(id) as { to: object }).to).sort(), [ADA, MAYA, TOM].sort()); }
     await m.h.say(id, { t: 'Just us' }); await m.gone(); await t.look(); assert.deepEqual(await t.words(id), ['(joined)', '(out)', 'Just us']);
-  } finally { for (const p of [...w.pages]) p.hear = () => {}; }
+  } finally { m.stop(); t.stop(); }
 });
