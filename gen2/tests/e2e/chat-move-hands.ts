@@ -15,14 +15,14 @@ async function sealed(to: string, id: string, what: object, type: 'msg' | 'react
   const { me, friend, group, mine } = await place(to); if (friend) return { to: friend.id, ct: await seal(await pair(mine, jwk(friend.pub)), { type, id, from: me, to: friend.id }, what) };
   const { body, key: k, h } = await sealGroup({ type, id, from: me, group: group!.id }, what); return { group: group!.id, body, keys: Object.fromEntries(await Promise.all(group!.members.map(async (m) => [m.id, await seal(await pair(mine, jwk(m.pub)), { type: 'wrap', id, from: me, to: m.id }, { k, h })]))) };
 }
-interface More { file?: string; once?: boolean; landAt?: number; re?: { id: string; from: string; t: string } }
+interface More { file?: string; /** a photo, to be seen once */ once?: boolean; re?: { id: string; from: string; t: string } }
 /** What a browser keeps of the older Chat: made here as its own client would have made it, had it ever been used in this one. */
 const kept = async (name: string, to: (was: unknown) => unknown): Promise<void> => {
   const db = await new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open('inflight', 1); r.onupgradeneeded = () => { r.result.createObjectStore('kv'); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   await new Promise<void>((ok, no) => { const t = db.transaction('kv', 'readwrite'), s = t.objectStore('kv'), r = s.get(name); r.onsuccess = () => { s.put(to(r.result), name); }; t.oncomplete = () => ok(); t.onabort = () => no(t.error); }); db.close();
 };
 const olderWay = {
-  sync, put,
+  sync,
   /** Written while it couldn't be sent, so that it's still waiting in this browser. `gone`: it had got there after all, as this one, and the answer was lost. */
   async unsent(to: string, t: string, gone?: string): Promise<string> {
     const id = gone ?? crypto.randomUUID(), meta = { id, ...await sealed(to, id, { t }, 'msg'), instant: true }, group = 'group' in meta; await kept(`outbox:${(await sync()).me.id}`, (was) => [...(was as object[] | undefined ?? []), { id, to: group ? meta.group : meta.to, path: group ? 'group-messages' : 'messages', meta, at: Date.now() }]); return id;
@@ -34,7 +34,7 @@ const olderWay = {
   /** The names of what this browser still has of it. */
   async has(): Promise<string[]> { let all: string[] = []; for (const n of ['outbox', 'drafts']) { const { me } = await sync(); await kept(`${n}:${me.id}`, (was) => { if (Array.isArray(was) ? was.length : was) all = [...all, n]; return was; }); } return all; },
   async say(to: string, t: string, o: More = {}): Promise<string> {
-    const id = crypto.randomUUID(), f = o.file === undefined ? null : await sealPhoto(id, new TextEncoder().encode(o.file)), meta = { id, ...await sealed(to, id, { t, ...(o.re ? { q: o.re } : {}), ...(f ? { p: { k: f.k, iv: f.iv, w: 0, h: 0, f: { n: 'words.txt', m: 'text/plain', s: o.file!.length } } } : {}) }, 'msg'), instant: true, ...(o.landAt ? { landAt: o.landAt } : {}) }, path = 'group' in meta ? 'group-messages' : 'messages';
+    const id = crypto.randomUUID(), f = o.file === undefined ? null : await sealPhoto(id, new TextEncoder().encode(o.file)), meta = { id, ...await sealed(to, id, { t, ...(o.re ? { q: o.re } : {}), ...(f ? { p: { k: f.k, iv: f.iv, w: 0, h: 0, ...(o.once ? {} : { f: { n: 'words.txt', m: 'text/plain', s: o.file!.length } }) } } : {}) }, 'msg'), instant: true }, path = 'group' in meta ? 'group-messages' : 'messages';
     if (!f) await put(path, meta); else { const b = new FormData(); b.append('meta', JSON.stringify({ ...meta, once: !!o.once })); b.append('photo', new Blob([f.data as Uint8Array<ArrayBuffer>]), 'photo.bin'); await at(path, { method: 'POST', body: b }); } return id;
   },
   async mark(to: string, msg: string, r: string) { const id = crypto.randomUUID(); await put('react', { id, msg, ...await sealed(to, id, { r, m: msg }, 'react') }); }, unmark: (msg: string) => put('react', { msg }, 'DELETE'),
@@ -49,7 +49,7 @@ const olderWay = {
     }));
   },
 };
-const moved = { home, brought, notSent, keyThere: (j: Jwk) => gen1.fromJwk(j) };
-declare global { var chats: typeof import('../../app/src/chat.ts'); var talk: typeof import('../../app/src/chat/index.ts'); var moved: { home: typeof home; brought: typeof brought; notSent: typeof notSent; keyThere(j: Jwk): string }; var olderWay: OlderWay }
+const moved = { home, brought, notSent };
+declare global { var chats: typeof import('../../app/src/chat.ts'); var talk: typeof import('../../app/src/chat/index.ts'); var moved: { home: typeof home; brought: typeof brought; notSent: typeof notSent }; var olderWay: OlderWay }
 export type OlderWay = typeof olderWay;
 Object.assign(globalThis, { chats, talk, moved, olderWay });

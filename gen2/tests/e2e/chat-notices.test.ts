@@ -19,7 +19,7 @@ const LONG = 90e3, AHEAD = -3600e3;
 const next = async () => { const n = await phone.next(); return { n, is: await phone.show(n) }; }, words = (x: { title: string; body?: string }) => `${x.title}: ${x.body}`;
 const hears = async (x: Person, said: string, id = chat) => { await later(LONG, id); await x.say(said); return next(); };
 /** She's read all there is in a chat, and is somewhere else: nothing's owed, and nothing's shown. */
-const fresh = async (id = chat) => { await maya.p.bringToFront(); await maya.look(); await maya.open(id); await until('she’s read it all', async () => { await maya.log.locator('.i-talk-msg').last().scrollIntoViewIfNeeded(); return (await maya.chat(id))!.unread === 0 && (await held(id)).held === 0 && (await up(id)).length === 0; }); await maya.go('/people'); await phone.look(); };
+const fresh = async (id = chat) => { await maya.p.bringToFront(); await maya.look(); await maya.open(id); await until('she’s read it all', async () => { await maya.log.locator('.i-talk-msg').last().scrollIntoViewIfNeeded(); return (await maya.chat(id))!.unread === 0 && (await held(id)).held === 0 && (await up(id)).length === 0; }); await maya.go('/people'); };
 /** What her phone's showing for a chat. */
 const up = async (id = chat) => (await phone.up()).filter((x) => x.tag === id);
 /** What InFlite sent has none of what was said in it, whatever's shown. */
@@ -45,7 +45,7 @@ test('pressed, it opens the chat: in the page that’s open, or in one of its ow
 });
 test('several one after another are one notice, with how many', { timeout: 90_000 }, async () => {
   await fresh(); const { n } = await hears(tom, 'One thing'); assert.equal(n.body, 'Sent you a message'); await later(AHEAD); await tom.say('And another'); await tom.say('And a third'); await until('they wait for each other', async () => (await held()).held === 3); assert.ok((await held()).owed); const came = (await phone.look()).length;
-  await later(LONG - AHEAD); await t.s.tick('chat'); const { n: two, is } = await next(); assert.equal(two.body, 'Sent you 3 messages'); assert.equal(is.body, 'One thing\nAnd another\nAnd a third'); assert.equal(phone.sent.length, came + 1); assert.equal((await up()).length, 1); assert.equal((await held()).owed, null);
+  await later(LONG - AHEAD); await t.s.tick('chat'); const { n: two, is } = await next(); assert.equal(two.body, 'Sent you 3 messages'); assert.equal(is.body, 'One thing\nAnd another\nAnd a third'); assert.equal((await phone.look()).length, came + 1); assert.equal((await up()).length, 1); assert.equal((await held()).owed, null);
 });
 test('looking at the chat she isn’t told; if it’s still not been read five minutes on, she is', { timeout: 90_000 }, async () => {
   // (open in front of her, and then she's in a tunnel)
@@ -55,7 +55,7 @@ test('looking at the chat she isn’t told; if it’s still not been read five m
 });
 test('read on her other device, there’s nothing left to tell her, and what her phone showed goes', { timeout: 90_000 }, async () => {
   await fresh(); await hears(tom, 'Left it by the door'); assert.equal((await up()).length, 1); await later(AHEAD); await tom.say('The blue one'); await until('it’s kept for her', async () => (await held()).held === 2); await desk.p.bringToFront(); await desk.open(chat); await desk.heard('The blue one'); await until('nothing’s owed', async () => { const h = await held(); return !h.held && h.owed === null; });
-  await until('her phone’s is gone', async () => (await up()).length === 0); await desk.go('/people'); const came = (await phone.look()).length; await later(LONG - AHEAD); await t.s.tick('chat'); const { n } = await hears(tom, 'Did you find it'); assert.equal(n.body, 'Sent you a message'); assert.equal(phone.sent.length, came + 1, 'and she was told of nothing in between');
+  await until('her phone’s is gone', async () => (await up()).length === 0); await desk.go('/people'); const came = (await phone.look()).length; await later(LONG - AHEAD); await t.s.tick('chat'); const { n } = await hears(tom, 'Did you find it'); assert.equal(n.body, 'Sent you a message'); assert.equal((await phone.look()).length, came + 1, 'and she was told of nothing in between');
 });
 test('in a group it says who by, and being named or answered opens that very message', { timeout: 120_000 }, async () => {
   await maya.open(walk); await maya.say('Who has the map'); await fresh(walk); await tom.open(walk); await tom.heard('Who has the map');
@@ -68,5 +68,5 @@ test('in a group it says who by, and being named or answered opens that very mes
 });
 test('with names off for her account no notice on any device has one, even sent; and a chat she’s quietened tells her nothing', { timeout: 90_000 }, async () => {
   await maya.go('/settings/chats'); const who = maya.p.getByRole('switch', { name: 'Say who it’s from', exact: true }); await maya.hit(who); await until('it’s kept', async () => /"names":false/.test((await t.db.prepare('SELECT notices FROM people WHERE account = ?1').bind(maya.account).first<string>('notices')) ?? '')); await fresh(); await tom.open(chat); const { n, is } = await hears(tom, 'Between us'); assert.deepEqual([n.title, n.body], ['InFlite', 'You have a new message']); assert.equal(words(is), 'InFlite: You have a new message', 'nor what was said, though she’d asked for that');
-  await fresh(walk); await maya.p.evaluate((id) => hands.data.call('chat.mine', { params: { id }, body: { quiet: 'always' } }), chat); const came = (await phone.look()).length; await later(LONG); await tom.say('Shh'); await tom.state('Shh', null); await t.s.tick('chat'); await tom.open(walk); const { n: g } = await hears(tom, 'All here?', walk); assert.equal(g.url, `/people/group/${walk}`); assert.equal(phone.sent.length, came + 1); sealed(g, 'Saturday');
+  await fresh(walk); await maya.p.evaluate((id) => hands.data.call('chat.mine', { params: { id }, body: { quiet: 'always' } }), chat); const came = (await phone.look()).length; await later(LONG); await tom.say('Shh'); await tom.state('Shh', null); await t.s.tick('chat'); await tom.open(walk); const { n: g } = await hears(tom, 'All here?', walk); assert.equal(g.url, `/people/group/${walk}`); assert.equal((await phone.look()).length, came + 1); sealed(g, 'Saturday');
 });
