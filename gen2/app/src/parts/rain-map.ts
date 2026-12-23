@@ -2,7 +2,7 @@
 import { load } from '../load.ts';
 import { cap, degrees, dayName, dayAt, dayShort, timeAt } from './words.ts';
 import { signal } from '@preact/signals';
-import { inSpeed, inTemp, lower, near, soonSays, speed, type Fcast, type Seen, type Units } from './sky.ts';
+import { inSpeed, lower, near, soonSays, speed, type Fcast, type Seen, type Units } from './sky.ts';
 import type { AnswerOf } from '@inflite/contract';
 
 /** Its address, which changes with what's in it. */
@@ -68,8 +68,8 @@ const LEFT = 5 * 6e4;
 export async function rainMap(card: HTMLElement, first: OnMap, light: boolean, tells: Tells): Promise<() => void> {
   // (named here so that building this app doesn't look for them)
   const at = INFLITE_RADAR, [{ radar }, { tint, TEMP_STOPS }] = await Promise.all([load(() => import(`${at}radar.js`) as Promise<{ radar(card: HTMLElement, o: Options): Radar }>), load.quietly(() => import(`${at}rainmap.js`) as Promise<{ TEMP_STOPS: unknown; tint(c: number, stops: unknown): number[] }>), styles(`${at}radar.css`)]);
-  let on = told ?? first; const { lat, lon } = on.f, warm = (c: number) => ({ temp: degrees(inTemp(c, on.u)), colour: tint(c, TEMP_STOPS) });
-  const r = radar(card, { lat, lon, full: false, explore: true, light, time: (t) => timeAt(on.f.zone, t), day: (t) => dayName(dayAt(on.f.zone, t), dayAt(on.f.zone, Date.now())), miles: () => on.u.speed === 'mph', temp: (c) => degrees(inTemp(c, on.u)), tempUnit: () => on.u.temp === 'f' ? '°F' : '°C', windNum: (k) => Math.round(inSpeed(k, on.u)), windUnit: () => speed(0, on.u).slice(2),
+  let on = told ?? first; const { lat, lon } = on.f, warm = (c: number) => ({ temp: degrees(c, on.u), colour: tint(c, TEMP_STOPS) });
+  const r = radar(card, { lat, lon, full: false, explore: true, light, time: (t) => timeAt(on.f.zone, t), day: (t) => dayName(dayAt(on.f.zone, t), dayAt(on.f.zone, Date.now())), miles: () => on.u.distance === 'mi', temp: (c) => degrees(c, on.u), tempUnit: () => on.u.temp === 'f' ? '°F' : '°C', windNum: (k) => Math.round(inSpeed(k, on.u)), windUnit: () => speed(0, on.u).slice(2),
     rainSoon: () => soonSays(on.f.soon, Date.now())?.falls !== false, credits: tells.credits });
   const all = (next: OnMap) => {
     const was = on.f; on = next; const { f } = on; if (f.lat !== was.lat || f.lon !== was.lon) { r.place(f.lat, f.lon); tells.moved(null); }

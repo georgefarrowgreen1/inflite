@@ -41,3 +41,8 @@ test('what it can’t do, it says, and which place is wrong', async () => {
 });
 test('climbing ignores the ground data’s noise', () => { assert.equal(climbOf([10, 12, 10, 13, 11, 12]), 0); assert.equal(climbOf([10, 60, 58, 100, 20, 50]), 120); assert.equal(climbOf([]), 0); });
 test('twice sees a road ridden there and back', () => { const out = Array.from({ length: 50 }, (_, i): [number, number] => [51.3 + i * .001, -2.3]); assert.ok(twice([...out, ...out.toReversed()]) > .4); assert.ok(lengthOf(out) > 5000); const p = away(bath, 1000, 90); assert.ok(Math.abs(metres([bath.lat, bath.lon], [p.lat, p.lon]) - 1000) < 1); });
+test('how it is: whether the router answers, asked for something it needs nothing awake to refuse', async () => {
+  const at = async (env: Env) => { const h = await tester('routes', handlers, env).ok(testActor({ via: 'system' }), 'routes.health'); return [h.ok, h.jobs?.map((j) => j.say) ?? []]; }, answers = (status: number) => router({ answer: () => Response.json({}, { status }) }).env;
+  const t = router({ outside: () => true }); assert.deepEqual(await at(t.env), [true, []]); assert.deepEqual(t.asked, [{ mode: 'pins', profile: 'road-paved', points: [[0, 0], [1, 1]] }]); assert.deepEqual(await at(answers(429)), [true, []]);
+  const down = [false, ['The route planner isn’t answering.']]; for (const env of [answers(500), answers(503), router({ answer: () => { throw new Error('gone'); } }).env]) assert.deepEqual(await at(env), down); assert.deepEqual(await at({}), [true, []], 'there’s none in practice');
+});

@@ -12,12 +12,13 @@ import { go } from '../../router.ts';
 import { answer, find } from './answers.ts';
 import { canWrite, engine, grounded, look } from './engine.ts';
 import { helpers, hive, type Kept, type Threads } from './hive.ts';
+import { settle } from './invest.ts';
 import { facts, forget, memory, recall, remember } from './memory.ts';
 import { caughtUp, followed, gone, leaveOut } from './leave-out.ts';
 import { propose, revised } from './planner.ts';
-import { best, fits, flat, usedOf, type Answer, type Plan, type Step } from './records.ts';
+import { best, fits, flat, owes, usedOf, type Answer, type Plan, type Step } from './records.ts';
 import { reads, type Reads } from './reads.ts';
-import { keywords, understand, type Intent } from './read.ts';
+import { keywords, orInvested, understand, type Intent } from './read.ts';
 
 export interface Offer { /** its plan in InFlite, or a name of its own when it was made with no connection */ id: string; here: boolean; title: string; steps: Step[]; notes: string[]; /** when it was asked for */ made: number; on?: string; off: string[]; state: 'open' | 'busy' | 'done' | 'undone' | 'gone'; asked: string; plan?: Plan; changes?: Change[]; /** the things it changes, as it was written from them */ from?: Item[] }
 export interface Turn { id: string; asked: string; at: number; busy?: 'looking' | 'reading'; answer?: Answer; /** what it rests on */ foot?: string; go?: { label: string; href: string }; offer?: Offer; unlock?: string; model?: boolean; wrong?: string; /** kept without its answer: it's from an earlier day */ before?: boolean }
@@ -57,7 +58,7 @@ export const stop = () => stopping?.abort();
 const footOf = (r: Reads) => [r.offline ? 'From what this device has kept. You’re offline.' : '', ...r.short].filter(Boolean).join(' ') || undefined;
 
 async function reply(id: string, asked: string, before: Turn[]): Promise<Partial<Turn>> {
-  const r = reads(), hived = await helpers(), i = understand(asked, r.clock, { was: last, hive: hived }), open = before.findLast((t) => t.offer?.state === 'open'); if (i.kind !== 'yes' && i.kind !== 'no') last = i;
+  const r = reads(), hived = await helpers(), i = await settle(understand(asked, r.clock, { was: last, hive: hived }), orInvested(asked, r.clock, last), r), open = before.findLast((t) => t.offer?.state === 'open'); if (i.kind !== 'yes' && i.kind !== 'no') last = i;
   const answered = (a: Answer): Partial<Turn> => ({ answer: a, foot: footOf(r) });
   switch (i.kind) {
     case 'go': go(i.href); return { ...say(`${i.label} is open.`), go: { label: `Open ${i.label}`, href: i.href } };
@@ -69,7 +70,7 @@ async function reply(id: string, asked: string, before: Turn[]): Promise<Partial
     case 'memory': go('/ask/memory'); return say('What Ask remembers is open.', { next: { label: 'What Ask remembers', href: '/ask/memory' } });
     case 'remember': return keepFact(i.fact);
     case 'forget': { const m = await recall(); if (!i.q) return say('That can’t be undone, so it’s done where you can see what would go.', { next: { label: 'What Ask remembers', href: '/ask/memory' } }); if (m.state !== 'open') return m.state === 'off' ? say(m.why ?? 'That couldn’t be forgotten.') : { ...say('What Ask remembers is locked on this device. Open it with your passkey first.'), unlock: 'open' }; const hit = m.rows.filter((x) => fits(i.q, x.text) > 0); if (!hit.length) return say(`Nothing about “${i.q}” is remembered.`, { next: { label: 'What Ask remembers', href: '/ask/memory' } }); await forget(hit.map((x) => x.id)); return say(`Forgotten: ${hit.map((x) => `“${x.text}”`).join(', ')}.`); }
-    case 'pay': { const hit = best(i.q, (await r.things()).filter((x) => x.type === 'money' && !x.data.paid), (x) => x.title); return answered({ say: `InFlite can’t pay anyone. ${hit[0] ? `Once you’ve paid it, say “I’ve paid ${hit[0].title}” and it’s marked off.` : 'It keeps track of what’s due and what’s been paid.'}`, used: hit.slice(0, 3).map((x) => usedOf(x, r.clock)), next: { label: 'Open Money', href: '/money' } }); }
+    case 'pay': { const hit = best(i.q, (await r.things()).filter((x) => x.type === 'money' && owes(x) && !x.data.paid), (x) => x.title); return answered({ say: `InFlite can’t pay anyone. ${hit[0] ? `Once you’ve paid it, say “I’ve paid ${hit[0].title}” and it’s marked off.` : 'It keeps track of what’s due and what’s been paid.'}`, used: hit.slice(0, 3).map((x) => usedOf(x, r.clock)), next: { label: 'Open Money', href: '/money' } }); }
     case 'ask': return answered(await answer(i, r, { typed: asked, facts: await facts() }));
     case 'plan': {
       if (open?.offer && i.parts.length === 1) { const now = revised(open.offer, i.parts[0]!, r.clock); if (now) { if (now.steps.length === now.off.length) { await drop(open.id); return say('That was all of it, so the plan’s been thrown away.'); } const next = await offer({ ...open.offer, ...await without(open.offer, now.steps), off: now.off }); patchOffer(open.id, { state: 'gone' }); if (!open.offer.here) void call('plans.dismiss', { params: { id: open.offer.id } }).catch(() => {}); return { offer: next }; } }

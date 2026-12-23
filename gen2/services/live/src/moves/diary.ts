@@ -2,7 +2,7 @@
 // live. Each part is read whole, counted on both sides and switched in one go by core (services/core/src/homes.ts), which
 // won't unless every record agrees. Afterwards the older one is still read, each hour, for what a phone that was asleep
 // sends there late; nothing goes back to it; and it stops ringing for reminders, one at a time.
-import { Refused, TryLater, type Actor, type Api, type Connector, type Found, type Pull } from '@inflite/contract';
+import { Refused, TryLater, type Actor, type Api, type Connector, type Found, type Pull, type Tally } from '@inflite/contract';
 import { gen1Keyed, iso, newId } from '@inflite/server';
 import { apply, type Applied } from '../apply.ts';
 import { baseOf, going, live, rowOf, rowsOf, type Row } from '../connections.ts';
@@ -23,14 +23,16 @@ interface Diary extends Was {
 const was = (r: Pick<MoveRow, 'was'>) => JSON.parse(r.was) as Diary;
 const NAMES = { 'gen1-people': 'People', 'gen1-calendar': 'Calendar', 'gen1-notes': 'Notes', 'gen1-reminders': 'Reminders' } as const;
 export type Part = keyof typeof NAMES; type One = { one: string; many: string };
-const THING: Record<Part, One> = { 'gen1-people': { one: 'person', many: 'people' }, 'gen1-calendar': { one: 'event', many: 'events' }, 'gen1-notes': { one: 'note', many: 'notes' }, 'gen1-reminders': { one: 'reminder', many: 'reminders' } };
+/** Investments are brought by steps of their own (./money.ts), and begin, and are read afterwards, as these are. */
+type Any = Part | 'gen1-markets'; const CALLED: Record<Any, string> = { ...NAMES, 'gen1-markets': 'Investments' }, areaOf = (id: string) => id === 'gen1-markets' ? 'money' : 'diary';
+const THING: Record<Any, One> = { 'gen1-markets': { one: 'investment', many: 'investments' }, 'gen1-people': { one: 'person', many: 'people' }, 'gen1-calendar': { one: 'event', many: 'events' }, 'gen1-notes': { one: 'note', many: 'notes' }, 'gen1-reminders': { one: 'reminder', many: 'reminders' } };
 /** Those whose records link to others. */
 const LINKED: Part[] = ['gen1-calendar', 'gen1-notes', 'gen1-reminders'];
 export const isPart = (id: string): id is Part => Object.hasOwn(NAMES, id);
-const count = (n: number, p: Part) => `${n} ${n === 1 ? THING[p].one : THING[p].many}`, stay = (p: Part) => `so ${THING[p].many} stay there for now`;
+const thing = (id: string) => Object.hasOwn(THING, id) ? THING[id as Any].many : 'things', count = (n: number, p: Any) => `${n} ${n === 1 ? THING[p].one : THING[p].many}`, stay = (p: Any) => `so ${THING[p].many} stay there for now`;
 /** Why a connection whose things live here can't be started, paused or ended. */
-export const livesHere = (id: string) => `Your ${isPart(id) ? THING[id].many : 'things'} live here now. See Settings, From the older InFlite.`;
-export const movingNow = (id: string) => `Your ${isPart(id) ? THING[id].many : 'things'} are moving. Wait until that’s done.`;
+export const livesHere = (id: string) => `Your ${thing(id)} live here now. See Settings, From the older InFlite.`;
+export const movingNow = (id: string) => `Your ${thing(id)} are moving. Wait until that’s done.`;
 
 const MIN = 60, HOUR = 3600, DAY = 86400, ROUNDS = 5, MOST = 20000, AT_A_TIME = 20;
 /** How far a read has got. Kept in the object: a row is for what's said, and for going back. `had`: the ordinary read's place, taken up first so that what has gone since is known to have gone. */
@@ -38,22 +40,22 @@ interface Read { at: string | null; had?: boolean; batch: string; /** couldn't b
 const readKey = (p: string) => `move:${p}`, refsKey = (p: string) => `move:${p}:refs`, feedsKey = 'move:feeds', linksKey = (p: string) => `move:${p}:links`;
 const recalled = <T>(h: Hands, k: string): T | null => { const v = h.recall(k); return v ? JSON.parse(v) as T : null; };
 const kept = (h: Hands, k: string, v: unknown) => h.remember(k, v === null ? null : JSON.stringify(v));
-const forget = (h: Hands, p: string) => { for (const k of [readKey(p), refsKey(p), linksKey(p)]) h.remember(k, null); };
+export const forget = (h: Hands, p: string) => { for (const k of [readKey(p), refsKey(p), linksKey(p)]) h.remember(k, null); };
 /** A calendar it subscribes to: read-only, so what has gone from it is simply gone. */
 export const feed = (ref: string) => ref.startsWith('feed:');
 /** What an event is known by, whichever way it comes. */
 const known = (f: Pick<Found, 'title' | 'starts' | 'allDay'>) => `${String(f.title).trim().toLowerCase()} ${Date.parse(f.starts ?? '') || f.allDay || ''}`;
 /** Its own words for how many: "One note", "12 people". */
 const some = (n: number, p: Part) => count(n, p).replace(/^1 /, 'One ');
-const isHere = (n: number, p: Part, left?: number) => `The older InFlite says ${count(n, p)} ${n === 1 ? 'has' : 'have'} gone${left === 0 ? ', which is all of them' : ''}. ${n === 1 && p !== 'gen1-people' ? 'It’s' : 'They’ve'} been kept here.`;
+export const isHere = (n: number, p: Any, left?: number) => `The older InFlite says ${count(n, p)} ${n === 1 ? 'has' : 'have'} gone${left === 0 ? ', which is all of them' : ''}. ${n === 1 && p !== 'gen1-people' ? 'It’s' : 'They’ve'} been kept here.`;
 
-async function home(h: Hands, actor: Actor, part: string) { return (await asking(h.env.CORE, actor, 'source.homes')).body.homes.some((x) => x.part === part); }
+export async function home(h: Hands, actor: Actor, part: string) { return (await asking(h.env.CORE, actor, 'source.homes')).body.homes.some((x) => x.part === part); }
 /** Whether a device here can be told: one that notices reach. */
 export const canTell = async (env: Env, account: string) => !!(await env.DB.prepare('SELECT 1 x FROM devices WHERE account = ?1 AND failing IS NULL LIMIT 1').bind(account).first());
 
 /* ---- the steps, one part at a time ---- */
 /** First, how its connection is: what someone turned off mustn't come back by moving. */
-async function send(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise<Went> {
+export async function send(h: Hands, actor: Actor, r: MoveRow, part: Any): Promise<Went> {
   const w = was(r); let con = await rowOf(h.env, h.account, part); forget(h, part);
   // (core did it, and we never heard)
   if (await home(h, actor, part)) return { state: 'moved', step: 'after', note: null, needs: null, again: 0 };
@@ -64,7 +66,7 @@ async function send(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise<Wen
     const { body } = await asking(h.env.CORE, actor, 'source.move', { body: { connector: part, refs: [], hurt: 0, own: [], keep: false, closed: true } }); if (!body.moved) return { again: MIN };
     return { state: 'moved', step: 'after', there: null, here: null, note: actor.gen1gone ? 'The older InFlite account has gone. What had come from it is here.' : 'You disconnected this, so nothing was brought.', needs: null, was: { closed: true }, again: 0 };
   }
-  if (con?.paused) return { state: 'waiting', note: `Paused. Carry on with ${NAMES[part]} first.`, needs: 'resume', again: null };
+  if (con?.paused) return { state: 'waiting', note: `Paused. Carry on with ${CALLED[part]} first.`, needs: 'resume', again: null };
   if (!con) await h.env.DB.prepare("INSERT INTO connections (account, id, state, made) VALUES (?1, ?2, 'on', ?3) ON CONFLICT DO NOTHING").bind(h.account, part, h.d.now()).run();
   // (the older one stops ringing once they're here, so something here has to be able to)
   if (part === 'gen1-reminders' && !w.asked?.quiet && !w.run && !await canTell(h.env, h.account)) {
@@ -77,10 +79,10 @@ async function send(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise<Wen
   return { step: 'read', note: null, needs: null, here: 0, again: 0 };
 }
 /** Everything changed here goes first. Null once it has. */
-async function pushed(h: Hands, actor: Actor, part: Part): Promise<Went | null> { const { c, api } = await h.open(part, actor), n = await h.push(c, actor, api); return n ? unsent(n) : null; }
-const unsent = (n: number): Went => ({ state: 'waiting', note: `${n === 1 ? 'One change' : `${n} changes`} made here ${n === 1 ? 'hasn’t' : 'haven’t'} reached the older InFlite yet. This carries on when ${n === 1 ? 'it has' : 'they have'}.`, again: 5 * MIN });
+export async function pushed(h: Hands, actor: Actor, part: Any): Promise<Went | null> { const { c, api } = await h.open(part, actor), n = await h.push(c, actor, api); return n ? unsent(n) : null; }
+export const unsent = (n: number): Went => ({ state: 'waiting', note: `${n === 1 ? 'One change' : `${n} changes`} made here ${n === 1 ? 'hasn’t' : 'haven’t'} reached the older InFlite yet. This carries on when ${n === 1 ? 'it has' : 'they have'}.`, again: 5 * MIN });
 /** Whether its connection still is as it was when this began. */
-const steady = async (h: Hands, part: Part) => live(await rowOf(h.env, h.account, part));
+export const steady = async (h: Hands, part: Any) => live(await rowOf(h.env, h.account, part));
 
 /** Takes one page: what it gives goes to core, and each of its own records' marks are kept. */
 async function page(h: Hands, actor: Actor, part: Part, w: Diary, p: Read, from: string | null, whole: boolean): Promise<{ more: boolean; news: number }> {
@@ -128,7 +130,7 @@ async function read(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise<Wen
 const stopped = (h: Hands, part: Part, p: Read, here?: number): Went => { p.done = true; kept(h, readKey(part), p); return { state: 'stuck', held: p.held, needs: 'answer', note: isHere(p.held, part, here), ...here === undefined ? {} : { here }, again: null }; };
 const said = (day: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(Date.parse(`${day}T12:00:00Z`));
 
-const CHANGING: Went = { state: 'waiting', step: 'send', note: 'Something keeps changing in the older InFlite. This tries again in an hour.', again: HOUR };
+export const CHANGING: Went = { state: 'waiting', step: 'send', note: 'Something keeps changing in the older InFlite. This tries again in an hour.', again: HOUR };
 /** What has changed since, until nothing has. */
 async function again(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise<Went> {
   const p = recalled<Read>(h, readKey(part)); if (!p) return { step: 'send', again: 0 };
@@ -211,9 +213,10 @@ async function calendars(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
   const part = 'gen1-calendar', w = was(r), { api } = await h.open(part, actor), without = new Set(w.without ?? []), link = { ...w.link }, words: string[] = [], late: string[] = [], hand: string[] = []; let waits = false;
   const all = (await subscribed(h, actor, api)).filter((c) => !without.has(c.id)), cons = await rowsOf(h.env, h.account), samples = recalled<Record<string, string[]>>(h, feedsKey) ?? {};
   for (const cal of all) {
-    let to: string | null = link[cal.id] && going(cons.find((x) => x.id === link[cal.id]) ?? null) ? link[cal.id]! : null;
-    if (!to && cal.url) try { to = await h.follow(actor, cal.url, cal.name); } catch (e) { h.signal.throwIfAborted(); if (!(e instanceof Refused)) broke('move:calendar', { name: 'calendar' }); late.push(cal.name); continue; }
-    if (!to) to = await byHand(h, actor, cal, new Set(Object.values(link)), cons); if (!to) { hand.push(cal.name); continue; }
+    let unread = false, to: string | null = link[cal.id] && going(cons.find((x) => x.id === link[cal.id]) ?? null) ? link[cal.id]! : null;
+    if (!to && cal.url) try { to = await h.follow(actor, cal.url, cal.name); } catch (e) { h.signal.throwIfAborted(); if (!(e instanceof Refused)) broke('move:calendar', { name: 'calendar' }); unread = true; }
+    // (one whose link has stopped working may have been connected again at a new address)
+    if (!to) to = await byHand(h, actor, cal, new Set(Object.values(link)), cons); if (!to) { (unread ? late : hand).push(cal.name); continue; }
     if (link[cal.id] !== to) { link[cal.id] = to; await h.put(r, { was: { link: { [cal.id]: to } } }); }
     // (the old copies go only once the new ones are here. One with nothing in it, where there was something, isn't the same one)
     const con = await rowOf(h.env, h.account, to); if (con && live(con) && con.last === null && con.fails < 3) { waits = true; continue; } if (!con || con.fails || !live(con)) { late.push(cal.name); continue; }
@@ -243,13 +246,14 @@ export async function arrived(h: Hands, actor: Actor, c: Connector, api: Api, p:
   await rang(h, api, p.items, a.late); await arrivedAs(h, c.id, a.late.length, a.held);
   return { added: a.added, changed: a.changed, removed: a.removed + (f?.removed ?? 0), hurt: a.hurt + (f?.hurt ?? 0), held: a.held, late: a.late.length, touched: [...a.touched, ...f?.touched ?? []] };
 }
-const part = async (h: Hands, id: string) => h.env.DB.prepare("SELECT * FROM moves WHERE account = ?1 AND area = 'diary' AND part = ?2").bind(h.account, id).first<MoveRow>();
+const part = async (h: Hands, id: string) => h.env.DB.prepare('SELECT * FROM moves WHERE account = ?1 AND area = ?3 AND part = ?2').bind(h.account, id, areaOf(id)).first<MoveRow>();
 /** What there is to say of a part once there's nothing to ask. */
 const spoken = (r: MoveRow) => was(r).words?.join(' ') || null;
 async function arrivedAs(h: Hands, id: string, late: number, said: number | null) {
   const r = await part(h, id); if (r?.state !== 'moved') return; const held = said ?? r.held; if (!late && held === r.held) return;
-  // (all of them back there again: there's nothing left to ask)
-  await h.put(r, { late: r.late + late, ...held === r.held ? {} : { held, needs: held ? 'answer' as const : null, note: held ? isHere(held, id as Part) : spoken(r) } }); if (held > r.held) h.ring('move:diary', h.d.now() + DAY * 1000);
+  // (all of them back there again: there's nothing left to ask. Unless investments had asked something else first, which is asked again)
+  const asked = held !== r.held && !held && !!was(r).ask;
+  await h.put(r, { late: r.late + late, ...held === r.held ? {} : { held, needs: held ? 'answer' as const : null, note: held ? isHere(held, id as Any) : spoken(r), ...asked ? { step: 'after' } : {} } }); if (asked) { h.remember(`next:${r.area}:${id}`, null); h.ring(`move:${r.area}`, h.d.now()); } if (held > r.held) h.ring(`move:${areaOf(id)}`, h.d.now() + DAY * 1000);
   h.news();
 }
 /** A reminder that has just come, and that the older one has rung already, isn't rung again here. One it had nothing to ring on is told now, late as it is. */
@@ -259,11 +263,13 @@ async function rang(h: Hands, api: Api, items: Found[], late: [string, string][]
   const r = await api.gen1('/api/account/today/notify').catch(() => null), b = r?.ok ? await r.json().catch(() => null) as { today?: { devices?: number } } | null : null; if (!b?.today?.devices) { h.late(Math.min(...these.map(([ref]) => Date.parse(at.get(ref)!)))); return; }
   for (const [ref, item] of these) h.rang(`${item}:due@${iso(Date.parse(at.get(ref)!))}`);
 }
+/** What it has now, by ref. */
+const hasNow = async (h: Hands, c: Connector, api: Api) => new Set(c.tally ? (await c.tally({ api }) as Tally & { refs: string[] }).refs : (await h.d.older!.there(api, c.id)).refs.map(([ref]) => ref));
 /** After a late read: what has been missing for an hour, and still is, has gone; and what rings there is made quiet. */
 export async function settled(h: Hands, actor: Actor, c: Connector, api: Api): Promise<Late | null> {
   let r = await part(h, c.id); if (!r) return null; const now = h.d.now(), missing = Object.entries(was(r).missing ?? {}); let sum: Late | null = null;
   if (missing.some(([, at]) => now - at >= HOUR * 1000)) {
-    const has = new Set((await h.d.older!.there(api, c.id)).refs.map(([ref]) => ref)), back = missing.filter(([ref]) => has.has(ref)), gone = missing.filter(([ref, at]) => !has.has(ref) && now - at >= HOUR * 1000).map(([ref]) => ref);
+    const has = await hasNow(h, c, api), back = missing.filter(([ref]) => has.has(ref)), gone = missing.filter(([ref, at]) => !has.has(ref) && now - at >= HOUR * 1000).map(([ref]) => ref);
     // (from an account that's being deleted there, that would be all of it)
     if (gone.length && !(await stillThere(h))) return null;
     if (gone.length) { const a = await apply(h.env, { connector: c.id, actor, items: [], gone, careful: true, here: r.state === 'moved', alive: () => h.signal.throwIfAborted() }); sum = { ...a, late: 0 }; await arrivedAs(h, c.id, 0, a.held); r = (await part(h, c.id))!; }

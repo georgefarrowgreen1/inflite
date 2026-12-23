@@ -2,7 +2,7 @@
 // shared to the penny and settled, a statement read twice and added once, writing each thing down by hand, and who may.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import type { Browser, Page } from 'playwright'; import type { Item } from '@inflite/contract'; import { launch } from '../../tools/browser.mjs'; import { look, still } from '../../tools/shots.mjs';
-import { addDays } from '../../app/src/parts/words.ts'; import { outside, scene, type Scene, type Someone } from './scene.ts'; import { stack, type Stack } from './stack.ts';
+import { addDays, money } from '../../app/src/parts/words.ts'; import { outside, scene, type Scene, type Someone } from './scene.ts'; import { stack, type Stack } from './stack.ts';
 
 let s: Stack, b: Browser, c: Scene, p: Page, tom: Page; const out = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), 'money-'));
 before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', outside }), launch()]); c = await scene(s, b); p = c.maya.device.page; tom = c.tom.device.page; for (const x of [c.maya, c.tom, c.ada]) x.device.context.setDefaultTimeout(8000); }, { timeout: 120_000 });
@@ -21,6 +21,9 @@ const large = async (page: Page, name: string) => { const size = page.viewportSi
 test('it looks as it should at every size, and nothing’s wrong with it', { timeout: 90_000 }, async () => {
   await open(p, '/money'); for (const t of ['Water bill', 'Subscriptions', 'In and out', 'Accounts', 'Investments']) await p.getByRole('main').getByText(t, { exact: true }).first().waitFor(); assert.equal(await p.getByRole('main').getByText('Markets').count(), 0); assert.deepEqual(await look(p, 'money', out), []); await large(p, 'money');
   for (const part of ['bills', 'subscriptions', 'payments', 'held', 'accounts']) { await open(p, `/money/${part}`); assert.deepEqual(await look(p, `money-${part}`, out), []); }
+});
+test('on the smallest phone with words at their largest, everything in Money still fits and can be pressed', { timeout: 90_000 }, async () => {
+  for (const part of ['', '/bills', '/subscriptions', '/payments', '/held', '/accounts', '/income', '/ahead', '/isa']) { await open(p, `/money${part}`); assert.deepEqual(await look(p, `money${part.replace('/', '-')}-big`, out, { big: true }), []); }
 });
 test('each of Money’s own addresses opens its own screen, and one that’s nobody’s opens Money', { timeout: 60_000 }, async () => {
   for (const [at, said] of [['held', 'Holdings'], ['income', 'No dividends from what you hold'], ['ahead', 'Nothing of yours pays dividends yet'], ['isa', 'Nothing paid in yet'], ['accounts', 'Accounts'], ['constructor', 'Water bill'], ['nothing/here', 'Water bill']] as const) { await open(p, `/money/${at}`); await p.getByRole('main').getByText(said, { exact: false }).first().waitFor({ timeout: 8000 }); }
@@ -52,6 +55,22 @@ test('a statement says which days of a bill it passes over, only among those it 
   await open(p, '/money'); await read([`${uk(-3)},Window cleaner,-12.00,800.00`]); assert.equal(await sheet().getByText('Nothing was found for', { exact: false }).count(), 0, 'one day covers none before it'); await p.keyboard.press('Escape'); await gone(); assert.equal((await get(bill.id)).data.due, addDays(c.today, -17));
   await read([`${uk(-30)},Corner shop,-2.00,814.00`, `${uk(-3)},Window cleaner,-12.00,800.00`, `${uk(0)},Corner shop,-2.00,798.00`]); await sheet().getByText(/Nothing was found for “Window cleaner” on .* and .*, so those days are passed over\./).waitFor(); assert.deepEqual(await look(p, 'money-statement-passed', out), []);
   await press('Add 3 payments'); await gone(); await until(() => get(bill.id), (i) => i.data.due === addDays(c.today, 4)); await p.getByRole('button', { name: 'Undo', exact: true }).last().click(); await until(() => get(bill.id), (i) => i.data.due === addDays(c.today, -17)); assert.equal((await named('Corner shop')).length, 0);
+});
+test('what someone has invested is the same figure in Money, in Investments, and in the answer both are drawn from', { timeout: 40_000 }, async () => {
+  const size = p.viewportSize()!; await p.setViewportSize({ width: 1366, height: 860 }); try {
+    const w = (await c.maya.ok('money.get', '/v2/money')).investments!, said = money(w.value, w.currency); assert.ok(w.value > 0); assert.equal(w.holdings.reduce((n, h) => n + (h.value ?? 0), 0), w.value, 'and it’s what they each come to'); for (const at of ['/money', '/money/held']) { await open(p, at); await p.locator('#main').getByText(said, { exact: true }).first().waitFor(); }
+  } finally { await p.setViewportSize(size); }
+});
+test('by key alone a bill is added, opened, changed and paid, with nothing moving for whoever asked for that', { timeout: 60_000 }, async () => {
+  const on = () => p.evaluate(() => { const e = document.activeElement as HTMLInputElement | null; return (e?.getAttribute('aria-label') ?? e?.labels?.[0]?.textContent ?? e?.textContent ?? '').trim(); }), to = async (name: RegExp) => { for (let i = 0; i < 60; i++) { if (name.test(await on())) return; await p.keyboard.press('Tab'); } assert.fail(`Tab never came to ${name}: it’s on “${await on()}”`); };
+  await p.emulateMedia({ reducedMotion: 'reduce' }); try {
+    await open(p, '/money/bills'); await p.getByRole('button', { name: 'Add to Money' }).focus(); await p.keyboard.press('Enter'); await p.getByRole('menuitem', { name: 'A bill', exact: true }).waitFor(); assert.equal(await on(), 'A bill', 'the menu’s first line has the cursor'); await p.keyboard.press('Enter'); await sheet().waitFor(); assert.deepEqual(await sheet().evaluate((e) => { const { animationName, animationDuration } = getComputedStyle(e); return [animationName, animationDuration]; }), ['i-up', '0s']);
+    await p.keyboard.type('Oven clean'); await to(/^How much/); await p.keyboard.type('45.50'); await to(/^Add/); await p.keyboard.press('Enter'); await gone(); const [bill] = await until(() => named('Oven clean'), (x) => x.length === 1); assert.equal(bill!.data.amount, -4550);
+    await row('Oven clean').focus(); await p.keyboard.press('Enter'); await sheet().waitFor(); await p.keyboard.press('Escape'); await gone(); await until(on, (x) => /^Oven clean/.test(x)); /* it’s back on its line, a frame after the sheet has gone */ await p.getByRole('button', { name: /^Mark paid: Oven clean/ }).focus(); await p.keyboard.press('Enter'); await until(() => get(bill!.id), (i) => !!i.data.paid);
+  } finally { await p.emulateMedia({ reducedMotion: null }); }
+});
+test('what’s changed on another device is here by itself', { timeout: 40_000 }, async () => {
+  await open(tom, '/money/bills'); const { id } = await c.maya.make({ type: 'money', title: 'Boiler', space: c.ids.home, data: { kind: 'bill', amount: -9000, currency: 'GBP', payee: 'Boiler', due: addDays(c.today, 3) } }); await row('Boiler', tom).waitFor(); await open(p, '/money/bills'); await p.getByRole('button', { name: /^Mark paid: Boiler/ }).click(); await tom.getByRole('button', { name: /^Mark paid: Boiler/ }).waitFor({ state: 'detached' }); await until(() => get(id, c.tom), (i) => !!i.data.paid);
 });
 const held1 = async () => { await p.getByRole('main').getByRole('link', { name: 'Wind farm shares' }).click(); await p.locator('#pane').getByRole('button', { name: 'Change', exact: true }).click(); };
 test('each thing is written down by hand, changed, and taken away with a way back', { timeout: 60_000 }, async () => {

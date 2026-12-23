@@ -12,6 +12,7 @@ import { quietAgain, quietThere, rouse } from './hush.ts';
 import { tellMailbox } from './mail-out.ts';
 import * as moving from './moving.ts';
 import { arrived, feed, isPart, livesHere, movingNow, settled } from './moves/diary.ts';
+import { MARKETS } from './moves/money.ts';
 import { bring, giveBack } from './moves/morning.ts';
 import { bringChoices, release, reword, tell } from './notices.ts';
 import { exchange, goTo, renew, revoke, type OAuth, type Tokens } from './oauth.ts';
@@ -77,7 +78,7 @@ export class Account {
     try {
       if (!this.account || this.removing) return;
       const now = this.d.now(), due = this.sql<{ name: string }>('SELECT name FROM timers WHERE at <= ?', now).map((t) => t.name);
-      const tasks: Record<string, () => Promise<number | null>> = { alerts: () => this.alerts(), morning: () => this.morning(), prices: () => this.prices(), held: () => release(this.env, this.d, this.account), weather: () => weatherTime(this.env, this.d, this.account), out: () => this.sendOut(), rules: () => this.rules(), carry: () => carry(this.env, this.d, this.account), tidy: () => this.tidy(), rouse: () => this.rouse() };
+      const tasks: Record<string, () => Promise<number | null>> = { alerts: () => this.alerts(), morning: () => this.morning(), prices: () => this.prices(), held: () => release(this.env, this.d, this.account), weather: () => weatherTime(this.env, this.d, this.account, { recall: (k) => this.recall(k), remember: (k, v) => this.remember(k, v), wasDone: (k) => this.wasDone(k), markDone: (k) => this.markDone(k) }), out: () => this.sendOut(), rules: () => this.rules(), carry: () => carry(this.env, this.d, this.account), tidy: () => this.tidy(), rouse: () => this.rouse() };
       // (one that a later version left behind would be due for ever. When that one's back it starts its own again: ./going-on.ts)
       for (const n of due) if (!(n in tasks) && !/^(sync|end|move):/.test(n)) this.timer(n, null);
       // (reminders first; a slow service must never hold one up)
@@ -147,7 +148,7 @@ export class Account {
     try { return await go(this.hands(stop.signal)); } catch (e) { if (!stop.signal.aborted && !(e instanceof Refused) && !(e instanceof TryLater) && !(e instanceof SignedOut)) broke('rouse', e); return false; } finally { this.runs.delete(r); done(); }
   }
   /** How a part of their life that came through this connection is getting on, if it's one that moves. */
-  private async part(id: string) { return isPart(id) ? moving.rowIn(this.env, this.account, 'diary', id) : null; }
+  private async part(id: string) { const area = isPart(id) ? 'diary' : id === MARKETS ? 'money' : null; return area && moving.rowIn(this.env, this.account, area, id); }
   /** What the first generation's connectors pass over, and what they know InFlite made quiet: not the connection's own, which connecting it again replaces. */
   private async older(id: string): Promise<Record<string, string>> { const r = await this.part(id), w = r ? moving.wasOf(r) : {}; return Object.fromEntries(['own', 'without', 'silenced'].flatMap((k) => w[k] ? [[k, JSON.stringify(w[k])]] : [])); }
   /** Refuses what a person asks of a connection whose things live here now, or are on their way. */
@@ -178,7 +179,7 @@ export class Account {
   tell(notes: LiveNote[]) {
     this.send(notes); const now = this.d.now(), of = (k: string) => notes.some((n) => n.t === 'changed' && n.kind === k);
     if (of('items')) this.sooner('out', now + 1000);
-    if (of('account')) this.sooner('morning', now + 2000);
+    if (of('account')) { this.sooner('morning', now + 2000); if (this.recall('devices')) this.sooner('weather', now + 2000); }
   }
   /** Sign-ins have ended: their streams close now, and their notifications stop. With no list it's all of them but `keep`,
    *  which has to be said: one that's marked as ended here never gets a stream again. */
@@ -190,11 +191,11 @@ export class Account {
   }
 
   /* ---- reminders, the morning, prices, rules ---- */
-  /** A device started or stopped wanting notifications. (`weather` is let go of here and never set yet: 2.0 would ring a timer it doesn't know for ever, and it's what the first 2.1 goes back to) */
+  /** A device started or stopped wanting notifications. */
   async devices() {
     // (one that stopped by itself counts for a while: they still want to be told, and what didn't reach them is kept to show them)
     const now = this.d.now(), n = (await this.env.DB.prepare('SELECT (SELECT count(*) FROM devices WHERE account = ?1) + (SELECT count(*) FROM lost WHERE account = ?1 AND at > ?2) n').bind(this.account, now - 30 * DAY).first<{ n: number }>())!.n;
-    if (n) { this.remember('devices', String(n)); for (const t of ['alerts', 'morning', 'prices']) this.sooner(t, now); await moving.perhaps(this.hands(), 'notify'); } else { this.forget('devices'); for (const t of ['alerts', 'morning', 'prices', 'weather']) this.timer(t, null); }
+    if (n) { this.remember('devices', String(n)); for (const t of ['alerts', 'morning', 'prices', 'weather']) this.sooner(t, now); await moving.perhaps(this.hands(), 'notify'); } else { this.forget('devices'); for (const t of ['alerts', 'morning', 'prices', 'weather']) this.timer(t, null); }
   }
   // (asked as the person: core says times as their clocks do)
   private async alerts(): Promise<number | null> {

@@ -1,3 +1,106 @@
-// Moving here from the older InFlite, in words: one place for every area's. Nothing here reads anything, so it's tested without a browser.
-// The page is screens/settings/moved.tsx.
-export {};
+// Moving here from the older InFlite, in words: one place for every area's. Nothing here reads anything, so it's tested without a
+// browser. The page is screens/settings/moved.tsx. An area that's new is one more in WORDS, and nothing else; what live says of a
+// part itself (its `note`) is shown as it's written.
+import type { AnswerOf, MoveId } from '@inflite/contract';
+import type { Step } from '@inflite/ui';
+import { MONEY, buysAsked, keptFor } from './moved-money.ts';
+import { LOCALE, dateName, dayAt } from './words.ts';
+
+export type Move = AnswerOf<'moves.list'>['moves'][number]; export type Part = Move['parts'][number];
+
+/* ---- each area's own ---- */
+export interface Words {
+  /** as in "Moving your diary here" */ name: string;
+  /** over it before it's begun, and under that */ title: string; says: string[]; happens: string[]; /** whatever live adds comes after these */ stays?: string[]; go: string;
+  /** over it while it's going, and on the way back, where "Moving your diary here" isn't what happens */ during?: string; undoing?: string;
+  /** over it once it's here, and at its foot */ here: string; kept: string[];
+  /** in the sheet that asks about going back */ back: string[];
+  /** a part that's checked one by one, not only counted */ checked?: string; /** there's nothing to count */ uncounted?: true; /** what's stuck may be left out */ without?: true;
+}
+const NOTHING = 'Nothing in the older InFlite is deleted', AGAIN = 'You can move again later.';
+const WORDS: Partial<Record<MoveId, Words>> = {
+  diary: { name: 'your diary', title: 'Move your diary here', says: ['Your calendar, notes, people and reminders show here, but they’re still kept in the older InFlite. Moving them makes this their home.'], happens: ['Everything is counted on both sides first', NOTHING, 'You can go back'], go: 'Move my diary',
+    here: 'Your diary lives here now', kept: ['The older InFlite keeps its copy as it was that day. Changes you make here don’t go back to it.'],
+    back: ['Your diary will be kept in the older InFlite again. What you’ve changed here since is sent there first.', 'A few things it can’t hold, like events that repeat, stay only here. Changes will say if any did.'] },
+  files: { name: 'your files', title: 'Move your files here', says: ['What you keep in Files is still in the older InFlite. It’s copied here, and each file is checked against the original before you see it.'], happens: ['Folders and earlier versions come too', NOTHING, 'You can go back'], stays: ['What’s in its Trash. Put anything you want back there first.'], go: 'Move my files',
+    here: 'Your files live here now', kept: ['Files you add here aren’t in the older InFlite.'], back: ['What came across goes to the Bin, unless you’ve changed it here. The older InFlite still has it all.', AGAIN], checked: 'files', without: true },
+  photo: { name: 'your photo', title: 'Keep one photo in both', says: ['Until Chat moves here, a photo you change in either InFlite changes in the other.'], happens: ['If you have one in each, the newer one is kept', 'You can go back'], go: 'Keep one photo', during: 'Making your photo the same in both', undoing: 'Keeping your photos apart',
+    here: 'You have one photo in both', kept: ['Until Chat moves here, a photo you change in either InFlite changes in the other.'], back: ['Each InFlite keeps the photo it has now. After that, changing one doesn’t change the other.', 'You can do this again later.'], uncounted: true },
+  weather: { name: 'your places', title: 'Move your places here', says: ['The places you follow in Weather show here, but they’re still kept in the older InFlite. Moving them makes this their home.'], happens: ['Your units and favourite outings come too, unless you’ve chosen them here', NOTHING, 'You can go back'], stays: ['Its rain notices and warnings. You can bring those from Weather once your places are here.'], go: 'Move my places',
+    here: 'Your places live here now', kept: ['A place you add in the older InFlite still comes here. What you change here doesn’t go back to it.'], back: ['The older InFlite looks after your places again, and sends its own rain notices and warnings if you’d brought those here.', `What came across stays here too. ${AGAIN}`] },
+  money: MONEY,
+};
+/** One that nothing's been written for yet still says what's true of them all. */
+const plain = (id: MoveId): Words => ({ name: `your ${id}`, title: `Move your ${id} here`, says: ['It’s still kept in the older InFlite. Moving it makes this its home.'], happens: [NOTHING, 'You can go back'], go: 'Move it here', here: `Your ${id} is here now`, kept: ['Changes you make here don’t go back to the older InFlite.'], back: ['It will be kept in the older InFlite again.', AGAIN] });
+export const wordsOf = (id: MoveId): Words => WORDS[id] ?? plain(id);
+
+/* ---- how it stands ---- */
+/** Something's theirs to do: nothing more happens there by itself. */
+export const needsYou = (m: Move) => m.state === 'stuck' || m.parts.some((p) => p.needs && p.state !== 'offered' && p.state !== 'returning');
+/** Whether it's the move itself that has stopped for them. (A calendar to connect again is asked for once its part is here, and holds nothing up.) */
+const held = (m: Move) => needsYou(m) && (m.state === 'stuck' || m.parts.some((p) => p.needs && p.needs !== 'calendars'));
+/** For Settings' own row. Null when there's nothing to move, as for most people. */
+export function movedSaid(all: Move[], now: number, zone: string): string | null {
+  if (!all.length) return null; const is = (s: Move['state']) => all.some((m) => m.state === s), at = all.flatMap((m) => m.at ? [Date.parse(m.at)] : []);
+  return all.some(needsYou) ? 'Needs a look' : is('moving') || is('waiting') ? 'Moving' : is('returning') ? 'Going back' : is('offered') ? 'Ready to move' : at.length ? `Moved on ${dateOf(Math.max(...at), now, zone)}` : 'Moved';
+}
+const dateOf = (at: string | number, now: number, zone: string) => dateName(dayAt(zone, at), dayAt(zone, now)), n = (x: number) => x.toLocaleString(LOCALE);
+/** What needs them first, as the page opens. `was`: the order they're in already, which they keep, so that nothing moves from under a finger. */
+export function inOrder(all: Move[], was?: MoveId[]): MoveId[] { const ids = (was ? all : [...all.filter(needsYou), ...all.filter((m) => !needsYou(m))]).map((m) => m.id); return was ? [...was.filter((id) => ids.includes(id)), ...ids.filter((id) => !was.includes(id))] : ids; }
+/** What there is for them to press in one, if it's anything but going back. (Mail waits for them to switch, once it's copied.) */
+export type Act = 'go' | 'again' | 'answer' | 'notify';
+export function actOf(m: Move): Act | null { return m.parts.some((p) => p.needs === 'answer') ? 'answer' : m.parts.some((p) => p.needs === 'notify') ? 'notify' : m.state === 'stuck' ? 'again' : m.state === 'offered' || m.parts.some((p) => p.needs === 'switch') ? 'go' : null; }
+/** Whose button is the page's one lime one, given them as they're on the page. */
+export const mainOf = (all: Move[]): MoveId | undefined => all.find(actOf)?.id;
+
+export function titleOf(m: Move): string {
+  const w = wordsOf(m.id); return m.state === 'offered' ? w.title : m.state === 'moved' ? w.here : m.state === 'returning' ? w.undoing ?? `Taking ${w.name} back` : held(m) ? `Moving ${w.name} needs a look` : w.during ?? `Moving ${w.name} here`;
+}
+/** What several parts would each say, said once over them. */
+const overOf = (m: Move) => m.parts.find((p, i) => p.note && !p.needs && p.state === 'waiting' && m.parts.some((q, j) => j > i && q.state === 'waiting' && q.note === p.note))?.note;
+export const leadOf = (m: Move): string[] => { const over = overOf(m); return over ? [over] : held(m) || m.state === 'waiting' && m.parts.some((p) => p.note && p.state === 'waiting') ? [] : ['You can close this. It carries on by itself.']; };
+/** Under Try again. */
+export const safeSaid = (m: Move) => m.parts.some((p) => p.state === 'moved') ? 'What’s already moved stays moved.' : 'Everything’s still in the older InFlite.';
+export const staysOf = (m: Move) => [...m.state === 'offered' ? wordsOf(m.id).stays ?? [] : [], ...m.left];
+
+/* ---- part by part ---- */
+/** A part that comes through a connection has its page, by the same id. */
+const pageOf = (p: Part) => p.id.startsWith('gen1-') ? `/settings/connections/${p.id}` : undefined;
+/** Before it's begun: whatever's to be known about a part first, and where that's put right, if anything is to be. */
+export const firstOf = (m: Move) => m.state !== 'offered' ? [] : m.parts.flatMap((p) => p.note ? [{ id: p.id, title: p.name, detail: p.note, ...keptFor(p.note) ? {} : { act: p.needs === 'resume' ? 'Open its connection' : 'Connect it first', href: pageOf(p) } }] : []);
+/** While it's going. What's asked under them isn't said in them too. Only the first that has nothing to show yet is being read: those after it wait their turn. */
+export function stepsOf(m: Move): Step[] {
+  const over = overOf(m), back = m.state === 'returning', going = m.parts.find((p) => !p.note && p.state === (back ? 'returning' : 'moving'));
+  return m.parts.map((p): Step => {
+    const it = { id: p.id, title: p.name }, note = p.note && p.note !== over && p.needs !== 'answer' && p.needs !== 'notify' ? p.note : undefined, counted = p.there !== undefined && p.here !== undefined ? p.there || p.here ? `${n(p.here)} of ${n(p.there)}` : 'None there' : undefined;
+    if (p.state === 'moved') return { ...it, state: 'done', detail: counted ?? note }; if (back && p.state === 'offered') return { ...it, state: 'done', detail: 'Kept in the older InFlite' };
+    // (an area that's copied is stuck all at once, and says why on one of them: that's the one that needs them)
+    if (p.state === 'stuck' && !p.needs && !note && m.parts.some((q) => q.state === 'stuck' && q.note)) return { ...it, state: 'waiting', detail: counted };
+    if (p.state === 'stuck' || p.needs) return { ...it, state: 'stuck', detail: note, ...p.needs === 'resume' ? { href: pageOf(p) } : {} };
+    if (p === going || !note && p.state === 'moving' && p.here) return { ...it, state: 'now', detail: back ? 'Going back' : counted ?? (p.here ? `${n(p.here)} so far` : 'Reading') };
+    return { ...it, state: 'waiting', detail: note };
+  });
+}
+/** Those that the older one says have gone, and what they can say to it. A person is never "it". */
+export interface Asked { id: string; note: string; keep: string; remove: string; /** under them, and once each is pressed, where it isn't about what has gone */ under?: string; said?: { keep: string; remove: string } }
+export const asksOf = (m: Move): Asked[] => m.parts.flatMap((p): Asked[] => { if (p.needs !== 'answer') return []; const b = buysAsked(p); if (b) return [{ id: p.id, ...b }]; const it = p.held === 1 && p.id !== 'gen1-people' ? 'it' : 'them'; return [{ id: p.id, note: p.note ?? `Some ${p.name.toLowerCase()} have gone from the older InFlite. They’ve been kept here.`, keep: `Keep ${it}`, remove: `Remove ${it} here too` }]; });
+
+/* ---- once it's here ---- */
+export function standsOf(m: Move, now: number, zone: string): { /** the day it moved, when that was one day for them all */ when?: string; rows: { id: string; title: string; detail: string }[] } {
+  const w = wordsOf(m.id), days = m.parts.map((p) => p.at && dateOf(p.at, now, zone)), one = days[0] && days.every((d) => d === days[0]) ? days[0] : undefined, links = calendarsOf(m);
+  return { when: one && `${w.uncounted ? 'Since' : 'Moved'} ${one}.`, rows: m.parts.flatMap((p, i) => {
+    if (p.state === 'offered') return [{ id: p.id, title: p.name, detail: 'Still kept in the older InFlite.' }];
+    const counted = !w.uncounted && p.there !== undefined && p.here !== undefined, late = p.late ? `${n(p.late)} came late, and ${p.late === 1 ? 'was' : 'were'} added.` : '', note = p.needs === 'answer' ? '' : p.needs === 'calendars' ? links?.rest : p.note;
+    const said = [counted && (p.there || p.here ? `${n(p.there!)} there, ${n(p.here!)} here.` : 'There weren’t any.'), counted && !one && days[i] && `Moved ${days[i]}.`, counted && w.checked === p.id && !!p.here && 'Every one was checked.', late, note].filter(Boolean).join(' '); return said ? [{ id: p.id, title: p.name, detail: said }] : [];
+  }) };
+}
+/** The calendars that came to the older one by a link, by the names in what live says of them, and whatever else it says. `again`: InFlite has its
+ *  link and couldn't read it, so it's to be tried again; the others are for them to connect. With no name to be had, there's one that has none.
+ *  Null when there's nothing to do. */
+export function calendarsOf(m: Move): { all: { name: string; again?: true }[]; until: string; rest: string } | null {
+  const p = m.parts.find((x) => x.needs === 'calendars'); if (!p) return null; let rest = p.note ?? '', until = '';
+  const named = (s: string) => s.slice(1, -1).split(/”(?:, | and )“/), take = (what: RegExp, then: (names: string, still?: string) => void) => { rest = rest.replace(what, (_, names: string, still?: string) => { then(names, still); return ''; }).trim(); }, all: { name: string; again?: true }[] = [];
+  take(/^(“.+?”) couldn’t be read directly\. (?:It still arrives|They still arrive) through the older InFlite\./, (names) => { all.push(...named(names).map((name) => ({ name, again: true as const }))); });
+  take(/^Connect (“.+?”) again by (?:its|their) own address\.(?: (Until then .+? through the older InFlite\.))?/, (names, still) => { all.push(...named(names).map((name) => ({ name }))); until = still ?? ''; });
+  return { all: all.length ? all : [{ name: '' }], until: all.length > 1 ? 'Until then they still arrive through the older InFlite.' : until || 'Until then it still arrives through the older InFlite.', rest };
+}

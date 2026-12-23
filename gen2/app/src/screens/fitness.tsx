@@ -1,7 +1,7 @@
 // Fitness: this week, planned and done, with the reason for each; form and progress; routes; and what brings it all in.
 // /fitness/<anything> and /astra are the first generation's own, fetched only then (./fitness/first.tsx).
 import { useState } from 'preact/hooks';
-import { Beside, Button, Card, Choice, Figure, Figures, Label, Line, Moment, Progress, ReadChart, RoundButton, Row, Rows, Stack, Text, Title, Waiting, WeekDay, WeekDays } from '@inflite/ui';
+import { Beside, Button, Card, Choice, Figure, Figures, Label, Line, Moment, Progress, ReadChart, RoundButton, Row, Rows, Stack, Text, Title, Waiting, WeekDay, WeekDays, type MenuItem } from '@inflite/ui';
 import { me, useRoute } from '../data.ts'; import { go, type ScreenProps } from '../router.ts';
 import { putBack } from '../parts/acts.tsx'; import { sourceOf } from '../parts/kinds.ts'; import { useNow } from '../parts/now.ts'; import { worthSaying } from '../parts/said.ts'; import { Failed, Older } from '../parts/state.tsx'; import { useSpaces } from '../parts/where.tsx';
 import { Me } from '../parts/me.tsx';
@@ -11,10 +11,10 @@ import { MEASURES, daysOf, figuresOf, formSaid, load, missed, mondayOf, reasonOf
 
 const PARTS = { '': 'This week', progress: 'Progress', routes: 'Routes' } as const; type Part = keyof typeof PARTS;
 export default function Fitness({ params, query, pane }: ScreenProps) {
-  const rest = params.rest, part: Part = (query.show ?? '') in PARTS ? (query.show ?? '') as Part : '', sections = [...(Object.keys(PARTS) as Part[]).map((p) => ({ label: PARTS[p], href: p ? `/fitness?show=${p}` : '/fitness', on: !rest && p === part })), { label: 'All of Fitness', href: '/fitness/today', on: !!rest && rest !== 'astra' }, { label: 'Astra', href: '/astra', on: rest === 'astra' }];
+  const rest = params.rest, part: Part = (query.show ?? '') in PARTS ? (query.show ?? '') as Part : '', sections: MenuItem[] = [...(Object.keys(PARTS) as Part[]).map((p) => ({ label: PARTS[p], href: p ? `/fitness?show=${p}` : '/fitness', on: !rest && p === part })), { label: 'All of Fitness', href: '/fitness/today', on: !!rest && rest !== 'astra' }, { label: 'Astra', href: '/astra', on: rest === 'astra' }, { label: 'Bin', glyph: 'bin', href: '/bin?kind=activity', aside: true }];
   return rest ? <First key={rest === 'astra' ? 'astra' : 'all'} rest={rest} sections={sections} /> : <Native query={query} part={part} pane={pane} sections={sections} />;
 }
-function Native({ query, part, pane, sections }: { query: Record<string, string>; part: Part; pane: boolean; sections: { label: string; href: string; on: boolean }[] }) {
+function Native({ query, part, pane, sections }: { query: Record<string, string>; part: Part; pane: boolean; sections: MenuItem[] }) {
   const { today, zone } = useNow(), [open, set] = useState<Open | null>(query.plan ? { is: 'plan' } : null), from = mondayOf(isDay(query.from ?? '') ? query.from! : today), week = useRoute('fitness.week', { query: { from } }, { hold: true }), w = week.data, days = w ? daysOf(w, zone) : [];
   const plan = w?.plan, title = !pane && <Title title="Fitness" detail={plan ? `${plan.name}${plan.week && plan.of ? `, week ${plan.week} of ${plan.of}` : ''}` : undefined} part={part && PARTS[part]} sections={sections} end={<><RoundButton glyph="route" kind="plain" label="Plan a route" onClick={() => set({ is: 'plan' })} /><Me /></>} />;
   const progress = w && <><Form w={w} /><Progressed w={w} today={today} /></>, main = !w ? week.error ? <Failed error={week.error} what="Your training" onRetry={() => { void week.refresh(); }} /> : <Waiting lines={7} label="Loading your week" /> : <TheWeek w={w} days={days} today={today} open={set} />;

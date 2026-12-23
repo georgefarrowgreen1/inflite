@@ -1,6 +1,6 @@
 // The training week, as the screen says it. Pure.
 import type { AnswerOf, Item, ItemOf } from '@inflite/contract';
-import { DAY, addDays, ago, cap, count, dayAt, dayName, dayShort, daysFrom, daysName, distance, height, instantOn, lengthName, timeAt, weekday } from '../../parts/words.ts';
+import { DAY, addDays, ago, cap, count, dayAt, dayName, dayShort, daysFrom, daysName, degrees, distance, height, inHeight, inSpeed, instantOn, lengthName, longWay, speed, timeAt, weekday } from '../../parts/words.ts';
 import { worthSaying } from '../../parts/said.ts';
 
 export type Session = ItemOf<'activity'>; export type Week = AnswerOf<'fitness.week'>; type Hour = AnswerOf<'weather.get'>['hours'][number];
@@ -33,10 +33,10 @@ export const figuresOf = (i: Session) => { const d = i.data; return [d.minutes ?
 /** Why it's there: who or what moved it, or what the plan says it's for. */
 export function reasonOf(i: Session): string { if (worthSaying(i.because)) return [i.because.title, i.because.text].filter(Boolean).map((s) => /[.!?”]$/.test(s!) ? s : `${s}.`).join(' '); return firstOf(i.data.notes); }
 const firstOf = (s: string | undefined) => { const t = (s ?? '').split(/\n+/).map((x) => x.trim()).find(Boolean) ?? ''; return t.length > 160 ? `${t.slice(0, 157).trimEnd()}…` : t; };
-/** Only what someone can work out from its numbers: "24.7 km/h", and minutes a kilometre on foot. */
+/** Only what someone can work out from its numbers: "24.7 km/h", and minutes a kilometre on foot, or a mile. */
 export function paceOf(i: Session): [string, string] | null {
-  const { distance: d, minutes: m, sport } = i.data; if (!d || !m || d < 200) return null; if (sport === 'run' || sport === 'walk') { const s = Math.round(m * 60 / (d / 1000)); return ['Pace', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} a km`]; }
-  if (sport === 'swim') { const s = Math.round(m * 60 / (d / 100)); return ['Pace', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} for 100 m`]; } return ['Speed', `${(d / 1000 / (m / 60)).toFixed(1)} km/h`];
+  const { distance: d, minutes: m, sport } = i.data; if (!d || !m || d < 200) return null; const { metres, one, fast } = longWay(); if (sport === 'run' || sport === 'walk') { const s = Math.round(m * 60 / (d / metres)); return ['Pace', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} a ${one}`]; }
+  if (sport === 'swim') { const s = Math.round(m * 60 / (d / 100)); return ['Pace', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} for 100 m`]; } return ['Speed', `${(d / metres / (m / 60)).toFixed(1)} ${fast}`];
 }
 const SPORTS: Record<Session['data']['sport'], [string, string]> = { ride: ['Ride', 'rides'], run: ['Run', 'runs'], swim: ['Swim', 'swims'], walk: ['Walk', 'walks'], strength: ['Strength', 'strength sessions'], other: ['Activity', 'activities'] };
 export const sportName = (s: Session['data']['sport']) => SPORTS[s][0], sportMany = (s: Session['data']['sport']) => SPORTS[s][1];
@@ -50,7 +50,7 @@ export const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.
 /** "up 6 in four weeks" */
 export const sinceSaid = (now: number, before: number) => now === before ? 'the same as four weeks ago' : `${now > before ? 'up' : 'down'} ${Math.abs(now - before)} in four weeks`;
 export type Measure = 'minutes' | 'distance' | 'climb' | 'load';
-export const MEASURES: { value: Measure; label: string; name: (n: number) => string; /** how many of its units make one on a chart */ per: number; axis: (n: number) => string }[] = [{ value: 'minutes', label: 'Time', name: lengthName, per: 60, axis: (n) => `${+n.toFixed(1)} h` }, { value: 'distance', label: 'Distance', name: distance, per: 1000, axis: (n) => `${+n.toFixed(1)} km` }, { value: 'climb', label: 'Climb', name: height, per: 1, axis: (n) => `${Math.round(n)} m` }, { value: 'load', label: 'Load', name: load, per: 1, axis: load }];
+export const MEASURES: { value: Measure; label: string; name: (n: number) => string; /** how many of its units make one on a chart */ per: number; axis: (n: number) => string }[] = [{ value: 'minutes', label: 'Time', name: lengthName, per: 60, axis: (n) => `${+n.toFixed(1)} h` }, { value: 'distance', label: 'Distance', name: distance, get per() { return longWay().metres; }, axis: (n) => `${+n.toFixed(1)} ${longWay().one === 'km' ? 'km' : 'mi'}` }, { value: 'climb', label: 'Climb', name: height, get per() { return 1 / inHeight(1); }, axis: (n) => height(n / inHeight(1)) }, { value: 'load', label: 'Load', name: load, per: 1, axis: load }];
 /** The weeks as points to read, oldest first. */
 export function weeksOf(w: Pick<Week, 'weeks'>, by: Measure, today: string): { at: string; said: string; value: number; tick?: string }[] {
   const m = MEASURES.find((x) => x.value === by)!; return w.weeks.map((x, n) => ({ at: weekName(x.from, today), said: x.count ? `${cap(m.name(x[by]))}, ${count(x.count, 'activity', 'activities')}` : 'Nothing recorded', value: x[by] / m.per, tick: n % 4 === 3 || n === 0 ? n === w.weeks.length - 1 ? 'Now' : `${Number(x.from.slice(8))}/${Number(x.from.slice(5, 7))}` : undefined }));
@@ -78,9 +78,8 @@ const hoursIn = (hours: Hour[], from: number, minutes: number) => hours.filter((
 export interface Out { say: string; wet: boolean; cost: number }
 /** What it would be like out then: "Dry, 7 to 9°, wind up to 24 km/h". Null when the forecast doesn't reach. */
 export function outThen(hours: Hour[], from: number, minutes: number): Out | null {
-  const all = hoursIn(hours, from, minutes); if (!all.length || Date.parse(all[0]!.at) > from) return null; const mm = all.reduce((n, h) => n + h.mm, 0), wet = all.filter((h) => h.rain), lo = Math.round(Math.min(...all.map((h) => h.temp))), hi = Math.round(Math.max(...all.map((h) => h.temp))), wind = Math.round(Math.max(...all.map((h) => h.wind))), gust = Math.round(Math.max(...all.map((h) => h.gust ?? 0)));
-  const deg = (n: number) => n < 0 ? `−${-n}` : String(n);
-  return { wet: wet.length > 0, cost: mm * 4 + wet.length * 2 + all.reduce((n, h) => n + Math.max(0, h.wind - 18) / 6 + Math.max(0, 3 - h.temp), 0), say: `${!wet.length ? 'Dry' : wet.length === all.length ? 'Rain throughout' : `Rain from ${wet[0]!.time}`}, ${lo === hi ? `${deg(lo)}°` : `${deg(lo)} to ${deg(hi)}°`}, wind up to ${wind} km/h${gust > wind * 1.3 ? `, gusts of ${gust}` : ''}` };
+  const all = hoursIn(hours, from, minutes); if (!all.length || Date.parse(all[0]!.at) > from) return null; const mm = all.reduce((n, h) => n + h.mm, 0), wet = all.filter((h) => h.rain), lo = degrees(Math.min(...all.map((h) => h.temp))), hi = degrees(Math.max(...all.map((h) => h.temp))), wind = Math.max(...all.map((h) => h.wind)), gust = Math.max(...all.map((h) => h.gust ?? 0));
+  return { wet: wet.length > 0, cost: mm * 4 + wet.length * 2 + all.reduce((n, h) => n + Math.max(0, h.wind - 18) / 6 + Math.max(0, 3 - h.temp), 0), say: `${!wet.length ? 'Dry' : wet.length === all.length ? 'Rain throughout' : `Rain from ${wet[0]!.time}`}, ${lo === hi ? lo : `${lo.slice(0, -1)} to ${hi}`}, wind up to ${speed(wind)}${gust > wind * 1.3 ? `, gusts of ${Math.round(inSpeed(gust))}` : ''}` };
 }
 /** A clearly better time that day, between seven and eight, or null when there isn't one. */
 export function betterTime(hours: Hour[], day: string, time: string, minutes: number, zone: string, now: number): { time: string; say: string } | null {

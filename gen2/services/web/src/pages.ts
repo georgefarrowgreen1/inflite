@@ -32,15 +32,15 @@ export function passkeyHost(env: Env, r: Request): Response {
 const open = (x: unknown) => { const r = json(x); r.headers.set('access-control-allow-origin', '*'); return r; };
 
 const asset = (env: Env, own: string, path: string, r?: Request) => env.ASSETS.fetch(new Request(own + path, { headers: Object.fromEntries(['if-none-match', 'range'].flatMap((k) => { const v = r?.headers.get(k); return v ? [[k, v]] : []; })) }));
-let kept: { html: string; policy: string } | undefined;
+let kept: { html: string; scripts: string[]; styles: string[] } | undefined;
 async function shell(w: World, status: number): Promise<Response> {
   let a = await asset(w.env, w.own, '/index.html'); if (a.status >= 300 && a.status < 400) a = await asset(w.env, w.own, '/');
   if (a.status !== 200) return new Response('InFlite is being updated. Try again in a moment.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '10' } });
   const html = await a.text();
   // (anything written into the page itself is allowed by its hash, never by allowing all of it)
-  if (kept?.html !== html) { const inside = (tag: string) => Promise.all([...html.matchAll(new RegExp(`<${tag}(?![^>]*\\ssrc=)[^>]*>([\\s\\S]*?)</${tag}>`, 'g'))].map((m) => m[1]!).filter(Boolean).map(b64std)); const [scripts, styles] = await Promise.all([inside('script'), inside('style')]); kept = { html, policy: pagePolicy(w.own, { scripts, styles }) }; }
+  if (kept?.html !== html) { const inside = (tag: string) => Promise.all([...html.matchAll(new RegExp(`<${tag}(?![^>]*\\ssrc=)[^>]*>([\\s\\S]*?)</${tag}>`, 'g'))].map((m) => m[1]!).filter(Boolean).map(b64std)); const [scripts, styles] = await Promise.all([inside('script'), inside('style')]); kept = { html, scripts, styles }; }
   // (sent as it is: otherwise Cloudflare writes a script of its own into it, to count visits, which the policy then stops)
-  return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'content-security-policy': kept.policy } });
+  return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'content-security-policy': pagePolicy(w.own, kept, w.env.STATUS_ORIGIN) } });
 }
 /** One of the app's own files, if there's one at that address. */
 export async function file(w: World, r: Request, path: string): Promise<Response | null> {

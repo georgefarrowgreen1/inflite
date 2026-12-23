@@ -18,10 +18,10 @@ test('it counts what’s kept and what’s on its way, and says nothing of whose
   const h = await s.look(); assert.equal(h.ok, true); assert.deepEqual(h.numbers.map((x) => x.n), [2, 2, 3, 0, 2, 1, 1]); assert.doesNotMatch(JSON.stringify(h), /acc_|Ada|Maya|Dinner|files\//);
 });
 test('a store that isn’t answering, and deleted files that never go, aren’t well', async () => {
-  const s = stage(); await s.stored('files/old', 5, NOW - 8 * DAY); assert.deepEqual((await s.look()).jobs, [{ name: 'Clearing deleted files', at: '2026-12-22T14:20:00.000Z', ok: false, say: 'Some should have been cleared days ago.' }]);
+  const s = stage(); await s.stored('files/old', 5, NOW - 8 * DAY); assert.deepEqual((await s.look()).jobs, [{ name: 'Clearing deleted files', at: '2026-12-22T14:20:00.000Z', ok: false, say: 'Some deleted files should have been cleared days ago.' }]);
   s.down(); const h = await quietly(s.look); assert.equal(h.ok, false); assert.equal(h.jobs!.length, 2); assert.equal(h.jobs![0]!.say, 'Where files are kept isn’t answering.'); assert.equal(h.numbers.length, 7, 'and the numbers are still there');
 });
 test('a database over half full is said before it’s full', async () => {
   const s = stage(), all = s.env.DB.batch.bind(s.env.DB); let size = 8.4e6; s.env.DB.batch = (async (x: D1PreparedStatement[]) => (await all(x)).map((r) => ({ ...r, meta: { ...r.meta, size_after: size } }))) as typeof s.env.DB.batch;
-  assert.equal(await s.n('Size of its database, in MB'), 8); assert.equal((await s.look()).ok, true); size = 5.1e9; assert.equal((await s.look()).jobs![0]!.say, 'Its database is over half full.');
+  assert.equal(await s.n('Size of its database, in MB'), 8); assert.equal((await s.look()).ok, true); size = 5.1e9; assert.equal((await s.look()).jobs![0]!.say, 'The database for items is over half full.');
 });

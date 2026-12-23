@@ -1,6 +1,7 @@
 name: Is InFlite 2 answering?
 # Looks at the live site from outside twice an hour, as anyone could: that it sends the app, that someone could sign in, and
 # that what's behind it answers (`wrong` in gen2/tools/release.mjs). InFlite also looks at itself, but can't say that it's down.
+# The status page can, unless Cloudflare is down too, or its own clock has stopped: so this looks at that as well (`watchAlone` there).
 # It fails only when two looks a minute apart both do, and GitHub then emails whoever last changed the schedule below.
 # It has no secrets and changes nothing. GitHub runs a schedule only from the default branch, and not always on time.
 on:
@@ -44,4 +45,32 @@ jobs:
           fi
           echo "$second" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "::error title=InFlite 2 isn’t answering as it should::$(tail -n 1 <<< "$second")"
+          exit 1
+  # (by itself, so that one is looked at whatever's become of the other, and the email says which)
+  status:
+    name: Look at the status page
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            gen2/tools
+            gen2/services
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Twice, a minute apart, before it's believed
+        working-directory: gen2
+        run: |
+          first=$(node tools/release.mjs live --only status --check 2>&1) && how=0 || how=$?
+          echo "$first" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$how" = 0 ]; then exit 0; fi
+          if [ "$how" = 3 ]; then echo "::notice title=No status page yet::This looks at it once it has been sent. From InFlite 2.2.1 on, there has to be one."; exit 0; fi
+          echo "Looking again in a minute."
+          sleep 60
+          if second=$(node tools/release.mjs live --only status --check 2>&1); then echo "A minute later: $second" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          echo "$second" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "::error title=The status page isn’t working as it should::$(tail -n 1 <<< "$second")"
           exit 1

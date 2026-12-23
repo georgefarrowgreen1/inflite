@@ -8,16 +8,17 @@ import { nameOf } from './apply.ts';
 import type { Ctx, Env } from './env.ts';
 import { said } from './journal.ts';
 import { held } from './late.ts';
-import { Stale, commit, dataOf, emptied, explain, findAll, gen1For, journalled, linksOf, sweep, toItem, type Row, type Write } from './store.ts';
+import { MARKETS, asideOf, asideSaid, fits, gather, keptSaid, putBack, rememberThere, setAside, tradesThere, writtenHere, type Asides } from './money-moves.ts';
+import { Stale, commit, dataOf, emptied, explain, findAll, gen1For, journalled, linksOf, sweep, toItem, type Entry, type Row, type Write } from './store.ts';
 import { count } from './views/say.ts';
 import { timeAt, zoneOr } from './views/when.ts';
 import { sayRemoved } from './words.ts';
 
 /** What an item was known as somewhere it no longer lives. (The columns are explained in migrations/0002_homes.sql.) */
-export interface Came { account: string; source: string; ref: string; item: string; version: number; mark: string | null; chip: string | null; readonly: number; settled: number; gone: number; missing: number | null; at: number }
+export interface Came { account: string; source: string; ref: string; item: string; version: number; mark: string | null; chip: string | null; readonly: number; settled: number; gone: number; missing: number | null; at: number; /** of investments: what the older one last had of what's put together line by line (./money-moves.ts) */ there?: string | null }
 interface Home { at: number; back: number | null; was: string }
 /** What `homes.was` holds of ours: what came across; that it was disconnected; and, going back, how far that's got and what it did. (What others keep there is left.) */
-interface Was { here?: number; closed?: boolean; made?: number; sent?: number; kept?: number; told?: boolean }
+interface Was { here?: number; closed?: boolean; made?: number; sent?: number; kept?: number; told?: boolean; /** of investments: what was written here and couldn't go back, by item, for if they come again */ aside?: Asides }
 
 /** The parts of this person's that live here now. */
 export async function partsHere(db: D1Database, account: string): Promise<Set<string>> { return new Set((await db.prepare('SELECT part FROM homes WHERE account = ?1 AND back IS NULL').bind(account).all<{ part: string }>()).results.map((r) => r.part)); }
@@ -47,8 +48,8 @@ export const remember = (db: D1Database, o: { where: string; settled: string; bi
 
 /* ---- coming here ---- */
 /** "Your notes live", "Your calendar lives" */
-const lives = (part: string) => { const n = nameOf(part); return /^Your .*s$/.test(n) ? `${n} live` : `${n} lives`; };
-const NEW: Record<string, string> = { 'gen1-people': 'New contacts', 'gen1-calendar': 'New events', 'gen1-notes': 'New notes', 'gen1-reminders': 'New reminders' };
+const lives = (part: string) => { if (part === MARKETS) return 'Your investments live'; const n = nameOf(part); return /^Your .*s$/.test(n) ? `${n} live` : `${n} lives`; };
+const NEW: Record<string, string> = { 'gen1-people': 'New contacts', 'gen1-calendar': 'New events', 'gen1-notes': 'New notes', 'gen1-reminders': 'New reminders', 'gen1-markets': 'New investments' };
 const LOT = 800_000;
 /** A list too long to bind at once, in the table that holds the parts of a read: put in, used and taken out in one batch. */
 function laidOut(db: D1Database, account: string, part: string, batch: string, all: unknown[], now: number): D1PreparedStatement[] {
@@ -72,22 +73,26 @@ const move: Handlers<'core', Env>['source.move'] = async (c) => {
   const { connector: part, refs, own, hurt, keep, closed } = c.body, db = c.env.DB, me = c.actor.account, now = +c.now, there = newId('prt'), theirs = newId('prt');
   const lists = [...laidOut(db, me, part, there, refs, now), ...laidOut(db, me, part, theirs, own, now)], clear = db.prepare('DELETE FROM wholes WHERE account = ?1 AND connector = ?2 AND batch IN (?3, ?4)').bind(me, part, there, theirs);
   for (let turn = 0; ; turn++) {
-    const had = await homeOf(db, me, part); if (had && had.back === null) return { moved: true, here: (JSON.parse(had.was) as Was).here ?? 0, waiting: 0, differ: [] };
+    const had = await homeOf(db, me, part); if (had && had.back === null) {
+      // (asked again once it's here, investments put back what going back set aside. `refs` is then what they've said of those they were asked about: the item, and 'here' or 'there')
+      const put = part === MARKETS ? await putBack(c, new Map(refs)) : { waiting: 0, differ: [] }; return { moved: true, here: (JSON.parse(had.was) as Was).here ?? 0, ...put };
+    }
     const live = db.prepare('SELECT count(*) AS n FROM items WHERE owner = ?1 AND source = ?2 AND readonly = 0 AND deleted IS NULL').bind(me, part), done = [db.prepare('DELETE FROM wholes WHERE account = ?1 AND connector = ?2').bind(me, part), db.prepare('DELETE FROM guard')];
     try {
       let here = 0, r: Awaited<ReturnType<typeof sweep>>;
       if (closed) {
         // (there's nothing to compare, and nowhere to send what was waiting. Whatever still says it's from there is theirs)
-        r = await sweep(db, { where: 'owner = ?1 AND source = ?2 AND readonly = 0', binds: [me, part], keep: true, now, first: [unless(db, '', me, part), remember(db, { where: 'owner = ?1 AND source = ?2 AND readonly = 0', settled: '0', binds: [me, part], now })],
+        r = await sweep(db, { where: 'owner = ?1 AND source = ?2 AND readonly = 0', binds: [me, part], keep: true, now, first: [unless(db, '', me, part), remember(db, { where: 'owner = ?1 AND source = ?2 AND readonly = 0', settled: '0', binds: [me, part], now }), ...part === MARKETS ? [rememberThere(db, me)] : []],
           also: [db.prepare('DELETE FROM outbox WHERE account = ?1 AND connector = ?2').bind(me, part), settle(db, me, part, now, { here, closed: true }), ...journalled(db, [said(c, me, `${NEW[part] ?? nameOf(part)} ${NEW[part] ? 'live' : 'lives'} in InFlite now.`, 'you', c.actor.name)]), ...done] });
       } else {
         const asked = await together(db, [...lists, live, db.prepare(WAITING).bind(me, part), db.prepare(`${DIFFER} LIMIT 20`).bind(me, part, there, theirs, keep ? 1 : 0), clear]), [n, w, d] = asked.slice(lists.length) as [D1Result<{ n: number }>, D1Result<{ n: number }>, D1Result<{ ref: string }>];
         const waiting = w.results[0]!.n, differ = waiting ? [] : d.results.map((x) => x.ref); here = n.results[0]!.n; if (waiting || differ.length || hurt) return { moved: false, here, waiting, differ };
+        const trades = part === MARKETS ? await tradesThere(db, me) : 0;
         // (all of it again in the batch that moves it, so nothing can change in between)
         const mine = `items.ref IN (SELECT j.value ${LISTED}?3)`, where = `owner = ?1 AND source = ?2 AND (readonly = 0 OR ${mine})`;
         r = await sweep(db, { where, binds: [me, part, theirs], keep: true, now, first: [...lists, unless(db, ` AND NOT EXISTS (SELECT 1 FROM outbox WHERE account = ?1 AND connector = ?2) AND NOT EXISTS (${DIFFER})`, me, part, there, theirs, keep ? 1 : 0),
-          remember(db, { where, settled: `readonly = 1 OR ${mine} OR (deleted IS NULL AND items.ref NOT IN (SELECT json_extract(j.value, '$[0]') ${LISTED}?4))`, binds: [me, part, theirs, there], now })],
-          also: [settle(db, me, part, now, { here }), ...journalled(db, [said(c, me, `${lives(part)} in InFlite now.${here ? ` ${here.toLocaleString('en-GB')} came across.` : ''}`, 'you', c.actor.name)]), ...done] });
+          remember(db, { where, settled: `readonly = 1 OR ${mine} OR (deleted IS NULL AND items.ref NOT IN (SELECT json_extract(j.value, '$[0]') ${LISTED}?4))`, binds: [me, part, theirs, there], now }), ...part === MARKETS ? [rememberThere(db, me)] : []],
+          also: [settle(db, me, part, now, { here }), ...journalled(db, [said(c, me, `${lives(part)} in InFlite now.${here ? ` ${here.toLocaleString('en-GB')} came across${trades ? `, with ${count(trades, 'buy or sale', 'buys and sales')}` : ''}.` : ''}`, 'you', c.actor.name)]), ...done] });
       }
       for (const [space, seq] of r.seqs) c.touch(space, 'items', seq); c.touch(me); return { moved: true, here, waiting: 0, differ: [] };
     } catch (e) { if (!stale(e)) throw e; if (turn >= 4) { const w = (await db.prepare(WAITING).bind(me, part).first<number>('n'))!; return { moved: false, here: 0, waiting: w, differ: [] }; } }
@@ -96,7 +101,7 @@ const move: Handlers<'core', Env>['source.move'] = async (c) => {
 
 /* ---- going back ---- */
 const TYPE: Record<string, ItemType> = { 'gen1-people': 'person', 'gen1-calendar': 'event', 'gen1-notes': 'document', 'gen1-reminders': 'task', 'gen1-markets': 'money' };
-const MADE = "FROM items i WHERE i.owner = ?1 AND i.type = ?2 AND (i.type <> 'document' OR json_extract(i.data, '$.kind') IN ('note', 'list')) AND i.source = 'inflite' AND i.ref IS NULL AND i.deleted IS NULL AND i.created >= ?3 AND i.created <= ?4 AND i.n > ?5 AND NOT EXISTS (SELECT 1 FROM came k WHERE k.item = i.id)";
+const MADE = "FROM items i WHERE i.owner = ?1 AND i.type = ?2 AND (i.type <> 'document' OR json_extract(i.data, '$.kind') IN ('note', 'list')) AND (i.type <> 'money' OR json_extract(i.data, '$.kind') IN ('holding', 'watch', 'account', 'isa')) AND i.source = 'inflite' AND i.ref IS NULL AND i.deleted IS NULL AND i.created >= ?3 AND i.created <= ?4 AND i.n > ?5 AND NOT EXISTS (SELECT 1 FROM came k WHERE k.item = i.id)";
 const back: Handlers<'core', Env>['source.back'] = async (c) => {
   const { connector: part, limit } = c.body, db = c.env.DB, me = c.actor.account, now = +c.now;
   // (first, so that what's made from now on goes there again. What it said had gone, and they were never asked about, stays theirs)
@@ -106,15 +111,18 @@ const back: Handlers<'core', Env>['source.back'] = async (c) => {
   ]);
   for (let turn = 0; ; turn++) {
     const home = await homeOf(db, me, part), was = JSON.parse(home?.was ?? '{}') as Was; if (!home || was.closed || was.told) return { left: 0, sent: 0, kept: 0 };
-    const type = TYPE[part], { results: came } = await db.prepare('SELECT * FROM came WHERE account = ?1 AND source = ?2 AND settled = 0 ORDER BY ref LIMIT ?3').bind(me, part, limit).all<Came>(), rows = await findAll(db, came.map((k) => k.item)), writes: Write[] = []; let sent = 0, kept = 0, made = was.made ?? 0;
+    const type = TYPE[part], { results: came } = await db.prepare('SELECT * FROM came WHERE account = ?1 AND source = ?2 AND settled = 0 ORDER BY ref LIMIT ?3').bind(me, part, limit).all<Came>(), rows = await findAll(db, came.map((k) => k.item)), writes: Write[] = [], asides: Asides = {}, entries: Entry[] = []; let sent = 0, kept = 0, made = was.made ?? 0;
     const put = (r: Row, o: Partial<Row>, push: boolean) => { writes.push({ was: r, now: { ...r, ...o, source: part, version: r.version + 1 }, push }); if (push) sent++; };
+    // (what the older one can't be told of an investment is set aside in the batch that gives it back, and it keeps what's there)
+    const given = (r: Row, k: Came | null): Row => { const { data, aside } = setAside(k, r, me), all = gather(was.aside?.[r.id], aside); if (all) asides[r.id] = all; if (aside && r.deleted === null) entries.push(...asideSaid(c, r, aside)); return { ...r, data }; };
     for (const k of came) {
       const r = rows.get(k.item), at = { ref: k.ref, mark: k.mark, chip: k.chip, readonly: k.readonly };
       // (one that's with someone else by now is theirs. One removed from a space they've left, or that has closed, goes there too)
       if (!r || r.owner !== me) { if (type && (!r || r.deleted !== null)) { writes.push(stub(c, k, type)); sent++; } continue; }
       // (an empty row that kept the place of something they'd removed has it again, and what they've removed since is removed there)
-      if (r.deleted !== null) put(r, at, !k.gone && r.gone === null);
+      if (r.deleted !== null) put(r, part === MARKETS && r.gone === null ? { ...at, data: setAside(k, r, me).data } : at, !k.gone && r.gone === null);
       else if (r.version === k.version) put(r, at, false);
+      else if (part === MARKETS && fits(r)) put(r, { ...given(r, k), ...at }, true);
       else if (gen1For(r) === part) put(r, at, true);
       // (what it can't hold stays here, and its old copy goes, or it would come back as a second one)
       else { writes.push(stub(c, k, r.type)); sent++; kept++; }
@@ -122,15 +130,15 @@ const back: Handlers<'core', Env>['source.back'] = async (c) => {
     // (then what's been made here since. How far that got is kept, so that one it has no place for isn't asked about for ever)
     if (!came.length) {
       const { results } = await db.prepare(`SELECT i.* ${MADE} ORDER BY i.n LIMIT ?6`).bind(me, type ?? '', home.at, home.back, made, limit).all<Row & { n: number }>();
-      for (const { n, ...r } of results) { made = n; if (gen1For(r) === part) put(r, {}, true); else kept++; }
+      for (const { n, ...r } of results) { made = n; if (gen1For(r) === part) put(r, part === MARKETS ? given(r, null) : {}, true); else kept++; }
     }
-    const also = [came.length ? forgotten(db, me, part, came.map((k) => k.ref)) : null, db.prepare("UPDATE homes SET was = json_set(was, '$.made', ?3, '$.sent', coalesce(json_extract(was, '$.sent'), 0) + ?4, '$.kept', coalesce(json_extract(was, '$.kept'), 0) + ?5) WHERE account = ?1 AND part = ?2").bind(me, part, made, sent, kept)].filter((x) => x !== null);
+    const also = [came.length ? forgotten(db, me, part, came.map((k) => k.ref)) : null, db.prepare("UPDATE homes SET was = json_set(was, '$.made', ?3, '$.sent', coalesce(json_extract(was, '$.sent'), 0) + ?4, '$.kept', coalesce(json_extract(was, '$.kept'), 0) + ?5) WHERE account = ?1 AND part = ?2").bind(me, part, made, sent, kept), Object.keys(asides).length ? db.prepare("UPDATE homes SET was = json_set(was, '$.aside', json(?3)) WHERE account = ?1 AND part = ?2").bind(me, part, JSON.stringify({ ...was.aside, ...asides })) : null, ...journalled(db, entries)].filter((x) => x !== null);
     try { await commit(db, writes, also); } catch (e) { if (!(e instanceof Stale) || turn >= 4) throw e; continue; }
     for (const w of writes) c.touch(w.now.space, 'items', w.now.seq);
     const [a, b] = await together(db, [db.prepare('SELECT count(*) AS n FROM came WHERE account = ?1 AND source = ?2 AND settled = 0').bind(me, part), db.prepare(`SELECT count(*) AS n ${MADE}`).bind(me, type ?? '', home.at, home.back, made)]) as D1Result<{ n: number }>[], left = a!.results[0]!.n + b!.results[0]!.n;
     if (!left) {
-      const all = (was.sent ?? 0) + sent, stay = (was.kept ?? 0) + kept;
-      await together(db, [db.prepare("UPDATE homes SET was = json_set(was, '$.told', json('true')) WHERE account = ?1 AND part = ?2").bind(me, part), ...journalled(db, [said(c, me, `${lives(part)} in the older InFlite again.${all ? ` ${count(all, 'change')} made here ${all === 1 ? 'is' : 'are'} on the way there.` : ''}${stay ? ` ${stay.toLocaleString('en-GB')} it has no place for stayed here.` : ''}`, 'you', c.actor.name)])]); c.touch(me);
+      const all = (was.sent ?? 0) + sent, stay = (was.kept ?? 0) + kept, aside = keptSaid({ ...was.aside, ...asides });
+      await together(db, [db.prepare("UPDATE homes SET was = json_set(was, '$.told', json('true')) WHERE account = ?1 AND part = ?2").bind(me, part), ...journalled(db, [said(c, me, `${lives(part)} in the older InFlite again.${all ? ` ${count(all, 'change')} made here ${all === 1 ? 'is' : 'are'} on the way there.` : ''}${stay ? ` ${stay.toLocaleString('en-GB')} it has no place for stayed here.` : ''}${aside}`, 'you', c.actor.name)])]); c.touch(me);
     }
     return { left, sent, kept };
   }
@@ -165,9 +173,13 @@ function likeness(o: Row, news: Row[], own: string): Row | undefined {
   return all.find((n) => n.starts === o.starts && n.all_day === o.all_day) ?? repeats.findLast((n) => at(n) <= at(o)) ?? repeats[0];
 }
 
-export const homeViews: Pick<Handlers<'core', Env>, 'source.move' | 'source.back' | 'source.homes' | 'source.mark' | 'source.missing' | 'source.carry'> = {
+export const homeViews: Pick<Handlers<'core', Env>, 'source.move' | 'source.back' | 'source.homes' | 'source.mark' | 'source.missing' | 'source.carry' | 'moves.aside'> = {
   'source.move': move, 'source.back': back, 'source.carry': carry,
-  async 'source.homes'(c) { const { results } = await c.env.DB.prepare('SELECT part, at, back, was FROM homes WHERE account = ?1 AND back IS NULL ORDER BY part').bind(c.actor.account).all<Home & { part: string }>(); return { homes: results.map((h) => ({ part: h.part, at: new Date(h.at).toISOString(), was: JSON.parse(h.was) as Record<string, unknown> })) }; },
+  'moves.aside': async (c) => ({ items: c.params.id === 'money' ? await asideOf(c) : [] }),
+  async 'source.homes'(c) { const { results } = await c.env.DB.prepare('SELECT part, at, back, was FROM homes WHERE account = ?1 AND back IS NULL ORDER BY part').bind(c.actor.account).all<Home & { part: string }>(), was = new Map(results.map((h) => [h.part, JSON.parse(h.was) as Record<string, unknown>])), money = results.find((h) => h.part === MARKETS);
+    // (and of investments, how much going back now would set aside, to be said before they press it)
+    if (money) { const { aside, ...rest } = was.get(MARKETS)!, made = (await c.env.DB.prepare(`SELECT i.* ${MADE}`).bind(c.actor.account, 'money', money.at, +c.now, 0).all<Row>()).results.filter((r) => gen1For(r) === MARKETS); was.set(MARKETS, { ...rest, written: await writtenHere(c.env.DB, c.actor.account, aside as Asides | undefined, made) }); }
+    return { homes: results.map((h) => ({ part: h.part, at: new Date(h.at).toISOString(), was: was.get(h.part)! })) }; },
   async 'source.mark'(c) {
     const { connector, marks } = c.body, db = c.env.DB, list = JSON.stringify(marks), set = (table: string, owner: string) => db.prepare(`UPDATE ${table} SET mark = json_set(${table}.mark, '$.u', json_extract(m.value, '$[2]')) FROM json_each(?3) m WHERE ${table}.${owner} = ?1 AND ${table}.source = ?2 AND ${table}.ref = json_extract(m.value, '$[0]') AND json_extract(${table}.mark, '$.u') = json_extract(m.value, '$[1]')`).bind(c.actor.account, connector, list);
     // (wherever it lives by now: an item that's gone back is known by its own mark again)

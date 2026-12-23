@@ -107,11 +107,13 @@ export type Taken = { list: List } | { no: 'old' | 'missed' | 'stranger' } | { n
 const MOST_IN = 50;
 /** What a message in a group says it was sealed for, with `n`. By key and not by account: a friend who comes across later has another account here and the same key. */
 export const listHash = async (chat: string, n: number, keys: string[]): Promise<string> => sha256(context('inflite2/chat-list/1', chat, n, ...[...keys].sort()));
+/** Whether what's said of a list is this one: its number, and what it comes to. */
+export const sameList = async (chat: string, held: List, list: { n?: unknown; h?: unknown } | null | undefined): Promise<boolean> => list?.n === held.n && list.h === await listHash(chat, held.n, held.all.map((p) => p.key));
 /** Whether something said in a group belongs with the list held here at its place in the chat: `by`, who wrote it and with which key, is in it, and it was locked for just that
  *  list. InFlite can work out a list's hash, so without the first somebody who's been taken out could still be heard with its help. An edit, and what was locked to go
  *  later, were locked at another time than they're shown at, so what they say of a list isn't asked. */
 export const listAgrees = async (held: List, a: About & { kind: 'said' | 'later' }, by: InIt, list: { n?: unknown; h?: unknown } | null | undefined): Promise<boolean> =>
-  held.all.some((p) => p.account === by.account || p.key === by.key) && (a.kind === 'later' || a.n > 0 || list?.n === held.n && list.h === await listHash(a.chat, held.n, held.all.map((p) => p.key)));
+  held.all.some((p) => p.account === by.account || p.key === by.key) && (a.kind === 'later' || a.n > 0 || await sameList(a.chat, held, list));
 /** Every key this person has trusted for each of these, by account: the one they trust now, and then the ones before it. An earlier one is still in a list from then, which a
  *  device that's catching up takes in on its way: so before anything's sealed to a list, each key in it has to be the one that's trusted now. */
 export type Trusts = Record<string, readonly string[]>;

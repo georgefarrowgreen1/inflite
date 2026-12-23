@@ -96,7 +96,7 @@ test('with no space it’s left for someone else', async () => {
   assert.ok(await left(w, one) && await left(w, two)); assert.equal((await join(w, 'Ada', { code: one })).name, 'Ada');
 });
 test('their own is refused, and still good for whoever it’s for', async () => {
-  const w = world(), tom = await join(w, 'Tom'), code = await invite(w, tom, home), r = await w.t.call(await who(w, tom), 'invite.accept', { body: { code } }); assert.ok(!r.ok && r.error.code === 'cannot'); assert.equal(r.error.message, 'This is an invitation you sent. Give the link to the person it’s for.'); assert.ok(await left(w, code));
+  const w = world(), tom = await join(w, 'Tom'), code = await invite(w, tom, home), r = await w.t.call(await who(w, tom), 'invite.accept', { body: { code } }); assert.ok(!r.ok && r.error.code === 'cannot' && r.error.field === 'yours'); assert.equal(r.error.message, 'This is an invitation you sent. Give the link to the person it’s for.'); assert.ok(await left(w, code));
 });
 test('two people at once: one gets it, whether they’ve an account or are making one; and one person twice is let in once', async () => {
   const w = world(), tom = await join(w, 'Tom'), all = await Promise.all([await join(w), await join(w, 'Ada'), await join(w, 'Zoe')].map((p) => who(w, p))), code = await invite(w, tom, home), fresh = await joining(w, 'Sam', { code });

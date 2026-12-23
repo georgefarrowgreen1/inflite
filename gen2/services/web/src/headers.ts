@@ -7,10 +7,11 @@ const OUT = {
   // (the last draws the rain map where a browser has no WebGL)
   img: ['https://tilecache.rainviewer.com', 'https://tiles.openfreemap.org', 'https://tile.openstreetmap.org'],
 };
-export function pagePolicy(own: string, inline: { scripts: string[]; styles: string[] }) {
+/** `status`: the status page, which is asked how things are when nothing here can say. */
+export function pagePolicy(own: string, inline: { scripts: string[]; styles: string[] }, status?: string) {
   const hashes = (l: string[]) => l.map((h) => ` 'sha256-${h}'`).join('');
   // (the stream's own address is written out: older Safari doesn't count it as 'self'. A frame may show a blob: a file from the Library, once it's on the device)
-  return `default-src 'none'; script-src 'self'${hashes(inline.scripts)}; style-src 'self'${hashes(inline.styles)}; img-src 'self' data: blob: ${OUT.img.join(' ')}; font-src 'self'; connect-src 'self' ${own.replace(/^http/, 'ws')} ${OUT.connect.join(' ')}; media-src 'self' blob:; frame-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'${own.startsWith('https:') ? '; upgrade-insecure-requests' : ''}`;
+  return `default-src 'none'; script-src 'self'${hashes(inline.scripts)}; style-src 'self'${hashes(inline.styles)}; img-src 'self' data: blob: ${OUT.img.join(' ')}; font-src 'self'; connect-src 'self' ${own.replace(/^http/, 'ws')} ${[...(status ? [status] : []), ...OUT.connect].join(' ')}; media-src 'self' blob:; frame-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'${own.startsWith('https:') ? '; upgrade-insecure-requests' : ''}`;
 }
 /** A worker is held to its own file's policy, not the page's: so only Hive's engine and Chat's client (whose sums for a password are WebAssembly) may compile, only Hive's downloader may fetch a model, and only the rain map's may fetch a map. */
 export const workerPolicy = {

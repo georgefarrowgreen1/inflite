@@ -44,8 +44,8 @@ async function ruled(env: Env, d: Deps, account: string, note: Note): Promise<Ju
   const now = d.now(); if (!WAITS.has(note.kind)) return 'go';
   try { return judge(note, await themOf(env, account), now); } catch (e) { if (!(e instanceof Refused)) broke('reach', e); return note.urgent ? 'go' : { why: 'quiet', until: now + RIDE }; }
 }
-/** Until when an ordinary notice of this kind would wait, or null if it would go. (One that's turned off: ask again tomorrow) */
-export async function holds(env: Env, d: Deps, account: string, kind: NoticeKind): Promise<number | null> { const v = await ruled(env, d, account, { kind, title: '', url: '/' }); return v === 'go' ? null : v === 'drop' ? d.now() + DAY : v.until; }
+/** Until when an ordinary notice of this kind would wait, or null if it would go. While they're out it's only a few minutes at a time, as they may be home sooner. (One that's turned off: ask again tomorrow) */
+export async function holds(env: Env, d: Deps, account: string, kind: NoticeKind): Promise<number | null> { const v = await ruled(env, d, account, { kind, title: '', url: '/' }); return v === 'go' ? null : v === 'drop' ? d.now() + DAY : lookAt(v, d.now()); }
 
 /* ---- sending ---- */
 /** Sends a note to someone's devices, from inside live. */

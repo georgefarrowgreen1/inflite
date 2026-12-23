@@ -9,9 +9,15 @@
 // Everything's sealed and opened on this device. Nothing a line holds is ever to be stored, put in an address or sent as it is. Whatever came from someone
 // else is only ever drawn as text. Times here are in ms, as they are in ../parts/; someone's id is their account's, or old_<id> while they're still only in
 // the older InFlite. The words for things are in ../parts/talk.ts, and which Chat is whose is in ./home.ts.
-import { signal, type ReadonlySignal } from '@preact/signals';
-import { CallFailed } from '@inflite/client';
+import { useEffect, useMemo } from 'preact/hooks';
+import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
 import type { AnswerOf, ChatMe, SendBody } from '@inflite/contract';
+import { LockError, mineOf, type Mine as Pair } from '@inflite/crypto';
+import { call, CallFailed, check as signedInStill, load, lock, me, online, onFlush, onLive, onMissed, seen, state, writing } from '../data.ts';
+import { faceOf } from '../parts/faces.ts';
+import { home, homeIs } from './home.ts';
+import { chatHere, type Here } from './here.ts';
+import { chatsHere } from './store.ts';
 import type { Friend, KeyWarn, Mine, Outgoing, Request, SearchHit, Standing, TalkRow } from '../parts/talk.ts';
 import type { Mine as Having } from './store.ts';
 import type { ListSaid } from './trust.ts';
@@ -89,105 +95,158 @@ export interface More { waiting: boolean; error: CallFailed | null; get(): void 
 export interface Found extends SearchHit { msg: string; marks: [from: number, to: number][] }
 export type Report = Omit<SendBody<'chat.report'>, 'about' | 'said'>;
 
+/* ---- whose it is, and when it's at work ---- */
+/** The one that's at work, for whoever's signed in, once their account key's open here. */
+const at = signal<Here | null>(null), /** what there is to say while there's none */ stood = signal<Standing>('opening'), TRIES = 20e3;
+type Session = typeof import('../session.ts');
+/** Their Chat keys, the one in use first. (What was locked with one they had before the account key was replaced still opens, where that's been kept.) */
+async function pairs(session: Session, anew: boolean): Promise<Pair[]> {
+  const { chat, box, was } = await session.account(anew), all = await Promise.all([chat, box, ...was].map(mineOf)); return all.filter((m, i) => all.findIndex((x) => x.key === m.key) === i);
+}
+let turn = 0, tries = 0, later_: ReturnType<typeof setTimeout> | undefined, waits: (() => void)[] = [];
+function stop() { turn++; clearTimeout(later_); for (const f of waits.splice(0)) f(); const h = at.peek(); at.value = null; h?.stop(); }
+/** Another go by itself, for what may only be a moment's trouble. */
+function settle(s: Standing) { stood.value = s; if (s === 'away' || s === 'offline') later_ = setTimeout(() => { void start(); }, Math.min(300e3, TRIES * 2 ** tries++)); }
+async function start(): Promise<void> {
+  stop(); const mine = turn, account = me.peek()?.account; stood.value = 'opening'; if (!account || home.peek() !== 'here') return; const still = () => mine === turn;
+  try {
+    const session = await load.quietly(() => import('../session.ts')), key = await session.lookForKey(); if (!still()) return;
+    // (it goes on by itself when the key's opened, and stops if that's taken away: another device has put a new one in its place)
+    let was = key; waits.push(session.keyState.subscribe((k) => { if (!still() || k === was || !k) return; was = k; queueMicrotask(() => { if (still()) void start(); }); }));
+    if (key !== 'open') return settle(key === 'none' ? 'unset' : 'locked');
+    let keys = pairs(session, false); await keys; const db = await chatsHere.open(account); if (!still()) return;
+    const h = chatHere({
+      db, account, call, lock, me: () => keys, async renew() { const next = await pairs(session, true); keys = Promise.resolve(next); }, homeIs, live: onLive, missed: onMissed, online, seen, face: faceOf, ended: () => { void signedInStill().catch(() => {}); },
+      sparing: () => !!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData,
+    });
+    await h.start; if (!still()) return h.stop(); tries = 0; waits.push(onFlush(() => h.flush())); at.value = h;
+  } catch { if (still()) settle(online.peek() ? 'away' : 'offline'); }
+}
+// (only who it is and where chats live: nothing else that changes about them is a reason to begin again)
+const whose = computed(() => home.value === 'here' ? me.value?.account ?? null : null); effect(() => { void whose.value; queueMicrotask(() => { void start(); }); });
+addEventListener('online', () => { if (!at.peek() && (stood.peek() === 'offline' || stood.peek() === 'away')) void start(); });
+const WHY: Partial<Record<Standing, string>> = { locked: 'Your account key isn’t open on this device yet. Confirm it’s you to open it.', unset: 'You need an account key before you can chat. Set one up in Settings.', away: 'Chats can’t be reached just now. Try again in a minute.' };
+/** The one at work, waited for while it's being opened. */
+function now(): Promise<Here> {
+  return new Promise((ok, no) => {
+    let off = () => {}, done = false; const end = () => { done = true; queueMicrotask(() => off()); };
+    off = effect(() => { const h = at.value, s = home.value === 'gen1' || state.value === 'out' ? 'away' : stood.value; if (done) return; if (h) { end(); ok(h); } else if (s !== 'opening') { end(); no(s === 'offline' ? new CallFailed('offline') : new CallFailed('cannot', WHY[s])); } });
+  });
+}
+/** Does it, and says what went wrong in words that can be shown. */
+const does = async <T>(go: (h: Here) => T | Promise<T>): Promise<T> => { try { return await go(await now()); } catch (e) { throw e instanceof LockError ? new CallFailed('cannot', e.message) : e; } };
+/** The same for something that'd be lost if the page went before it was on this device. */
+const keeps = <T>(go: (h: Here) => T | Promise<T>): Promise<T> => writing(does(go));
+const from = <T>(of: (h: Here) => ReadonlySignal<T>, none: T): ReadonlySignal<T> => computed(() => at.value ? of(at.value).value : none);
+
 /* ---- how things are ---- */
-const none = <T>(v: T): ReadonlySignal<T> => signal(v);
 /** As ../parts/talk.ts has it: `other` and `none` are only ever said of the older Chat. */
-export const standing: ReadonlySignal<Standing> = none('opening');
+export const standing: ReadonlySignal<Standing> = computed(() => at.value ? at.value.wire.state.value : stood.value);
+export const chats: ReadonlySignal<Chat[] | null> = from((h) => h.shown.chats, null);
 /** Whether there's anything to ask: connected, or working from what's on this device. */
-export const live: ReadonlySignal<boolean> = none(false);
-export const chats: ReadonlySignal<Chat[] | null> = none(null);
-export const friends: ReadonlySignal<Pal[]> = none([]);
-export const asks: ReadonlySignal<Asked[]> = none([]);
+export const live: ReadonlySignal<boolean> = computed(() => chats.value !== null);
+export const friends: ReadonlySignal<Pal[]> = from((h) => h.shown.friends, []);
+export const asks: ReadonlySignal<Asked[]> = from((h) => h.shown.asks, []);
 /** How many messages nobody's looked at, in chats that aren't quiet. */
-export const unread: ReadonlySignal<number> = none(0);
-export const mine: ReadonlySignal<Me | null> = none(null);
+export const unread: ReadonlySignal<number> = from((h) => h.shown.unread, 0);
+export const mine: ReadonlySignal<Me | null> = from((h) => h.shown.mine, null);
 /** Keys that aren't what they were: this person's own, or by account a friend's. */
-export const keywarn: ReadonlySignal<KeyWarn> = none({ mine: false, friends: [] });
-export const outgoing: ReadonlySignal<Outgoing[]> = none([]);
+export const keywarn: ReadonlySignal<KeyWarn> = computed(() => ({ mine: at.value ? !at.value.right.value : false, friends: at.value?.warned.value ?? [] }));
+export const outgoing: ReadonlySignal<Outgoing[]> = from((h) => h.shown.outgoing, []);
 /** Older messages are still coming, so not everything's found yet: from this day on it is. */
-export const lookingBack: ReadonlySignal<string | null> = none(null);
+export const lookingBack: ReadonlySignal<string | null> = from((h) => h.wire.lookingBack, null);
 
 /* ---- one chat ---- */
-const notYet = (): never => { throw new CallFailed('cannot', 'Chats haven’t moved here yet.'); }, no = async (): Promise<never> => notYet();
+const NOTHING: Talk = { chat: undefined, lines: [], typing: [], draft: { t: '' }, later: [], who: { state: 'right', unknown: [] } }, day = (ms: number) => new Date(ms).toISOString();
 /** `at`: a message to be at, whatever's newest. `id` may be one from the older InFlite: the chat it gives has its own. */
-export const useTalk = (_id: string, _at?: string): Talk => notYet();
-export const say: (chat: string, what: Draft) => Promise<void> = no;
-export const edit: (id: string, what: Draft) => Promise<void> = no;
-export const takeBack: (id: string) => Promise<void> = no;
+export function useTalk(id: string, line?: string): Talk {
+  const h = at.value, t = useMemo(() => h?.shown.talk(id, line), [h, id, line]); useEffect(() => t?.use(), [t]); return t ? t.talk.value : NOTHING;
+}
+export const say = (chat: string, what: Draft): Promise<void> => keeps((h) => h.say(chat, what));
+export const edit = (id: string, what: Draft): Promise<void> => keeps((h) => h.send.edit(id, what));
+export const takeBack = (id: string): Promise<void> => keeps((h) => h.send.takeBack(id));
 /** From this person's devices only. */
-export const hide: (ids: string[]) => Promise<void> = no;
+export const hide = (ids: string[]): Promise<void> => keeps((h) => h.send.hide(ids));
 /** Null takes theirs off. */
-export const mark: (id: string, m: Mark | null) => Promise<void> = no;
+export const mark = (id: string, m: Mark | null): Promise<void> => keeps((h) => h.send.mark(id, m));
 /** Sealed and sent again, files and all, in each of these: the old key never goes to a new chat. */
-export const forward: (ids: string[], chats: string[], words?: string) => Promise<void> = no;
-export const later: (chat: string, what: Draft, due: number) => Promise<void> = no;
-export const changeLater: (id: string, to: { what?: Draft; /** 'now' sends it */ due?: number | 'now' }) => Promise<void> = no;
-export const dropLater: (id: string) => Promise<void> = no;
+export const forward = (ids: string[], chats: string[], words?: string): Promise<void> => keeps((h) => h.forward(ids, chats, words));
+export const later = (chat: string, what: Draft, due: number): Promise<void> => keeps((h) => h.later(chat, what, due));
+export const changeLater = (id: string, to: { what?: Draft; /** 'now' sends it */ due?: number | 'now' }): Promise<void> => keeps((h) => h.send.changeLater(id, to));
+export const dropLater = (id: string): Promise<void> => keeps((h) => h.send.dropLater(id));
 /** One that's stopped: another go, or none. */
-export const retry: (id: string) => Promise<void> = no;
-export const drop: (id: string) => Promise<void> = no;
+export const retry = (id: string): Promise<void> => keeps((h) => h.send.retry(id));
+export const drop = (id: string): Promise<void> => keeps((h) => h.send.drop(id));
 /** Read as far as this line. */
-export const read: (chat: string, at: number) => Promise<void> = no;
+export const read = (chat: string, upto: number): Promise<void> => keeps((h) => h.send.read(chat, day(upto)));
 /** On opening it, every 45 seconds while it's looked at, and on leaving. */
-export const here: (chat: string, open: boolean, typing?: boolean) => void = notYet;
+export const here = (chat: string, open: boolean, typing?: boolean): void => { at.peek()?.wire.here(chat, open, typing); };
 /** What's being written, as it's written. The words are on their other devices too; files stay on this one. */
-export const draft: (chat: string, what: Draft) => Promise<void> = no;
-export const setChat: (chat: string, to: Omit<Having, 'quiet'> & { /** until then */ quiet?: number | 'always' | null }) => Promise<void> = no;
-export const fade: (chat: string, days: 1 | 7 | 30 | null) => Promise<void> = no;
-export const readBy: (id: string) => ReadBy = notYet;
+export const draft = (chat: string, what: Draft): Promise<void> => keeps((h) => h.kept.write(chat, what));
+export const setChat = (chat: string, { quiet, ...to }: Omit<Having, 'quiet'> & { /** until then */ quiet?: number | 'always' | null }): Promise<void> => keeps((h) => h.send.mine(chat, { ...to, ...(quiet === undefined ? {} : { quiet: typeof quiet === 'number' ? day(quiet) : quiet }) }));
+export const fade = (chat: string, days: 1 | 7 | 30 | null): Promise<void> => does((h) => h.fade(chat, days));
+/** Read it while drawing: it's nobody at all for a moment, and then who it is, and it follows them. */
+export const readBy = (id: string): ReadBy => at.value?.readBy(id) ?? { read: [], got: [], not: [], silent: [] };
 /** A file from a message, as an address for this page alone. Undefined while it's coming; null when it can't be had here now. */
-export const usePhoto = (_line: string, _file: string): string | null | undefined => notYet();
+export function usePhoto(line: string, file: string): string | null | undefined {
+  const h = at.value, p = useMemo(() => h?.photo(line, file), [h, line, file]); useEffect(() => p?.use(), [p]); return p?.url.value;
+}
 /** The file itself, to save or to send on. */
-export const fileOf: (line: string, file: string) => Promise<File> = no;
+export const fileOf = (line: string, file: string): Promise<File> => does((h) => h.fileOf(line, file));
 /** One to be seen once. This is the once, so only when they've pressed for it. It's never kept: let go of what it gives when it's closed. */
-export const openOnce: (line: string, file: string) => Promise<Blob> = no;
+export const openOnce = (line: string, file: string): Promise<Blob> => does((h) => h.openOnce(line, file));
 /** Everything of one kind in a chat, newest first, from what's on this device. */
-export const allOf: (chat: string, what: 'photos' | 'files' | 'links') => Promise<{ line: string; at: number; file?: Had; link?: string }[]> = no;
-export const search: (q: string, chat?: string) => Promise<Found[]> = no;
+export const allOf = (chat: string, what: 'photos' | 'files' | 'links'): Promise<{ line: string; at: number; file?: Had; link?: string }[]> => does((h) => h.shown.allOf(chat, what));
+export const search = (q: string, chat?: string): Promise<Found[]> => does((h) => h.search(q, chat));
 
 /* ---- whether it's them ---- */
 /** Twelve groups of five digits. For someone who's only in the older InFlite, it's the number that shows them. */
-export const safety: (account: string) => Promise<{ digits: string[]; checked?: number; changed: boolean }> = no;
+export const safety = (account: string): Promise<{ digits: string[]; checked?: number; changed: boolean }> => does((h) => h.safety(account));
 /** Goes on with a key that's changed. */
-export const trust: (account: string) => Promise<void> = no;
-export const check: (account: string, on: boolean) => Promise<void> = no;
+export const trust = (account: string): Promise<void> => keeps((h) => h.trust(account));
+export const check = (account: string, on: boolean): Promise<void> => keeps((h) => h.check(account, on));
 /** Whether `key`, as InFlite gives it, is the one this device trusts for them. */
-export const isTheirs: (account: string, key: string) => Promise<boolean> = no;
+export const isTheirs = (account: string, key: string): Promise<boolean> => does((h) => h.isTheirs(account, key));
 /** Asks InFlite again who's here, and reads back as far as it has to. */
-export const lookAgain: (chat: string) => Promise<void> = no;
+export const lookAgain = (chat: string): Promise<void> => does((h) => h.groups.again(chat));
 
 /* ---- starting, and stopping ---- */
-export const ask: (who: { account: string } | { handle: string }) => Promise<{ state: 'asked' | 'friends'; chat?: string }> = no;
+export const ask = (who: { account: string } | { handle: string }): Promise<{ state: 'asked' | 'friends'; chat?: string }> => does((h) => h.ask(who));
 /** The chat, when it's yes. */
-export const answer: (id: string, yes: boolean) => Promise<string | undefined> = no;
-export const unask: (id: string) => Promise<void> = no;
+export const answer = (id: string, yes: boolean): Promise<string | undefined> => does((h) => h.answer(id, yes));
+export const unask = (id: string): Promise<void> => does((h) => h.unask(id));
 /** For one person, once, for a week. */
-export const link: () => Promise<{ url: string; until: number }> = no;
+export const link = (): Promise<{ url: string; until: number }> => does((h) => h.link());
 /** Who a link's from. `own`: this person made it. `chat`: they chat already. Nothing's agreed to by looking. */
-export const linkFrom: (code: string) => Promise<{ account: string; name: string; own: boolean; chat?: string }> = no;
+export const linkFrom = (code: string): Promise<{ account: string; name: string; own: boolean; chat?: string }> => does((h) => h.linkFrom(code));
 /** Says yes to it, and gives the chat. */
-export const takeLink: (code: string) => Promise<string> = no;
+export const takeLink = (code: string): Promise<string> => does((h) => h.takeLink(code));
 /** Each of these seals the group's new list to everyone in it. `group` gives the chat. */
-export const group: (name: string, who: string[]) => Promise<string> = no;
-export const add: (chat: string, who: string[]) => Promise<void> = no;
+export const group = (name: string, who: string[]): Promise<string> => does((h) => h.group(name, who));
+export const add = (chat: string, who: string[]): Promise<void> => does((h) => h.add(chat, who));
 /** Someone else, by whoever runs it. */
-export const takeOut: (chat: string, account: string) => Promise<void> = no;
-export const leave: (chat: string) => Promise<void> = no;
-export const rename: (chat: string, name: string) => Promise<void> = no;
-export const picture: (chat: string, photo: Blob) => Promise<void> = no;
-export const end: (chat: string) => Promise<void> = no;
-export const block: (account: string, on: boolean) => Promise<void> = no;
-export const blocked: () => Promise<AnswerOf<'chat.blocks'>['blocked']> = no;
+export const takeOut = (chat: string, account: string): Promise<void> => does((h) => h.takeOut(chat, account));
+export const leave = (chat: string): Promise<void> => does((h) => h.leave(chat));
+export const rename = (chat: string, name: string): Promise<void> => does((h) => h.rename(chat, name));
+/** As it's drawn in a round: a square from the middle of it, and nothing of what the camera wrote. */
+async function square(photo: Blob, most = 640): Promise<Blob> {
+  const p = await createImageBitmap(photo, { imageOrientation: 'from-image' }).catch(() => { throw new CallFailed('cannot', 'That picture can’t be opened. Try a JPEG or a PNG.'); }), side = Math.min(p.width, p.height), size = Math.max(1, Math.min(most, side)), c = new OffscreenCanvas(size, size), to = c.getContext('2d')!;
+  to.fillStyle = 'white'; to.fillRect(0, 0, size, size); to.drawImage(p, (p.width - side) / 2, (p.height - side) / 2, side, side, 0, 0, size, size); p.close(); return c.convertToBlob({ type: 'image/jpeg', quality: .84 });
+}
+export const picture = (chat: string, photo: Blob): Promise<void> => does(async (h) => h.picture(chat, await square(photo)));
+export const end = (chat: string): Promise<void> => does((h) => h.end(chat));
+export const block = (account: string, on: boolean): Promise<void> => does((h) => h.block(account, on));
+export const blocked = (): Promise<AnswerOf<'chat.blocks'>['blocked']> => does((h) => h.blocked());
 /** Only the lines that were ticked, each with the key to it alone. */
-export const report: (account: string, what: Report, lines: string[]) => Promise<void> = no;
+export const report = (account: string, what: Report, lines: string[]): Promise<void> => does((h) => h.report(account, what, lines));
 
 /* ---- all of it ---- */
-export const setMe: (to: SendBody<'chat.set'>) => Promise<void> = no;
+export const setMe = (to: SendBody<'chat.set'>): Promise<void> => does((h) => h.setMe(to));
 /** What's here, and in all: messages, and bytes of files. */
-export const onDevice: () => Promise<{ messages: number; files: number }> = no;
+export const onDevice = (): Promise<{ messages: number; files: number }> => does((h) => h.onDevice());
 /** They come back when they're next looked at. */
-export const clearFiles: () => Promise<void> = no;
-/** Has another go, after `away`. */
-export const again: () => Promise<void> = no;
+export const clearFiles = (): Promise<void> => does((h) => h.media.clear());
+/** Has another go, after `away`, and from the beginning: with the account key as it is now, too. */
+export const again = async (): Promise<void> => { tries = 0; await start(); };
 /** Everything as it is now, after something that changed it elsewhere. */
-export const caughtUp: () => Promise<void> = no;
+export const caughtUp = async (): Promise<void> => { await at.peek()?.look(); };

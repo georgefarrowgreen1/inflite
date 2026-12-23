@@ -11,9 +11,9 @@ It’s on the first generation’s servers, and InFlite 2 reads it there and wri
 - Calendar, notes, people and reminders; what Today changed by itself, and its rules
 - Fitness: rides, runs, plans and progress. Fitness’s own screens and Astra open inside InFlite 2
 - Weather: home and saved places, once they’re saved to an account
-- Money: holdings and cash
+- Money: holdings and cash. From 2.3 they can be brought to live here (“How Money moves”, below)
 - Chats: the same conversations with the same people, once their key is here. A passkey used with the old Chat brings it, or the old password. From 2.2 they can be brought to live here (“How Chat moves”, below)
-- The owner’s mailbox
+- The owner’s mailbox. From 2.3 it can be brought to live here (“How Mail moves”, below)
 - The account, and passkeys made at `inflite.ai`. One made at `georgefarrowgreen.com` can’t be used here: people sign in there once and carry on, then make a new one
 
 ## How Chat moves
@@ -31,11 +31,41 @@ What a device still has that the older Chat has let go of is brought by that dev
 
 To practise all of it on staging, with invented people: `node tools/practice.mjs chat --env next`.
 
+## How Mail moves
+
+The older Mail was one mailbox, for the owner, so only the owner has this. It’s in Settings, From the older InFlite. What to do in Cloudflare, and when, is in [going live](going-live.md), section 5.
+
+1. **Copied.** Every conversation, with its files and its original; what’s archived, starred, put off or in the Bin; drafts, addresses and signatures; who’s been written to; and the bookings, parcels and bills found in it. The older Mail is only ever read. It can stop anywhere and carry on, and be done again to bring what’s come since.
+2. **Counted.** Both sides, by kind. It says “Everything matches” only when each number does. What couldn’t be brought is named, with why.
+3. **Switched.** Anything that came in between is brought first. From then on this is the mailbox: it’s read, answered and tidied here, and sent from here. Day has each booking, parcel and bill once, under the same names, so notes and links on them stay. Only the dates still to come of something that repeats are put in afresh: the ones they replace are removed, with anything you’d added to them. One that was over, and that neither gives any more, becomes yours to keep.
+4. **In step, until the rule moves and after.** Mail that still arrives the old way is brought here within a minute or two, or about five once the rule has moved. It’s here once, and tells you once. That goes on for 30 days after the last one, and then it looks once a day. What’s done here isn’t done there, unless you go back.
+5. **One of them tells you.** The older Mail’s notices stop only when there’s a device here to tell instead.
+
+Usual rides aren’t mail’s. Until Fitness has moved, the older InFlite goes on adding them, and they go on arriving in Day.
+
+*To go back*, move Cloudflare’s rule back first, then press “Go back”. What came straight here is handed to the older Mail, which reads it in by itself: until it has, each is still shown, once. What was sent from here goes there too, with what’s been read, archived, flagged, put off or put in the Bin, wherever nobody has changed the same message there meanwhile. Drafts changed here stay here, and it says which. Bookings, parcels and bills are the older one’s again, and so are notices: a device that signed out of the older Mail has to turn them on again there. Moving a second time brings only what’s new.
+
+What doesn’t come: messages with files that a browser still holds unsent (below), and the older Mail’s reading settings.
+
+To practise all of it on staging, with an invented mailbox: [staging](staging.md), “Practise moving mail”.
+
+## How Money moves
+
+It’s in Settings, From the older InFlite, for whoever it’s been switched on for. What to decide and do first is in [going live](going-live.md), “Money, from 2.3”.
+
+1. **Copied and counted.** What’s owned, followed and sold, with buys, sales, cash, interest and alerts. Each holding is counted to six places and its cost to a tenth of a penny, and all of it is valued on both sides with the same prices. A difference stops it, and is named: 120 there, 100 here.
+2. **Switched.** InFlite 2 prices it from then on, and buys, sales, interest and alerts are changed here. The older Markets’ alerts and evening summary stop once there’s a device here to tell instead.
+3. **In step.** What’s added in the older Markets afterwards still comes. Where the same thing was changed in both, this one’s stays, and its history says what the other had.
+
+What doesn’t come, as it was only ever on one device: the goal, the monthly amount, whether dividends are reinvested, and which news was hidden or read. Set the goal again here.
+
+*To go back*, press “Go back to the older InFlite” in the same place in Settings. The older Markets is as it was, and holdings and cash changed here are changed there. What it has no place for (buys and sales written here, interest, alerts, ISA payments) is listed and kept. Moving again puts it back, once.
+
 ## What doesn’t, though it’s on a server
 
 | What | Now | What must be done |
 | --- | --- | --- |
-| Files, private and in Google Drive | InFlite 2 has files of its own, and can connect Google Drive. Nothing brings the private files | A connector that copies them, with their folders, and checks each copy |
+| Files, private and in Google Drive | InFlite 2 has files of its own, and can connect Google Drive. Private files are copied with their folders, earlier versions, dates and favourites, and each copy is checked against the one there, but only for those `MOVES` names, which is nobody yet | Turning `files` on in `MOVES` |
 | Hive’s conversations and memory, for those who turned its sync on | Locked with keys only their devices have. InFlite 2 can’t open them | The old page opens them and hands them over (below), or people are told plainly that they stay behind |
 | The layout of the old desktop and its dock | InFlite 2 has no such thing | Nothing. Say so |
 | Notifications | Allowed for one address at a time | InFlite 2 asks again. The old address must stop sending first, or people get two |
@@ -72,8 +102,7 @@ In the first generation, one address at a time, each change small. None of it is
 In InFlite 2:
 
 1. The other end of that hand-over, once the first exists. It isn’t built: with nothing to talk to it couldn’t be tried, and it would be a way in that nobody uses.
-2. A connector for private files.
-3. A line in Settings that says what came across, and what’s still on the older one.
+2. A line in Settings that says what came across, and what’s still on the older one.
 
 ## What else uses the old addresses
 

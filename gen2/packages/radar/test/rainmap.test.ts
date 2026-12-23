@@ -351,6 +351,9 @@ test("the rain about a place in words: nearest, how heavy, which way, and when i
   assert.equal(rainSaid(patch(30, -30, 15, true), seen, 51.5), "Light snow about 25 km to the north-east.");
   // too faint to count (under 15 dBZ): as if dry
   assert.equal(rainSaid(patch(0, 0, 10), seen, 51.5), "No rain within about 290 km.");
+  // the same, for someone who reads miles
+  assert.equal(rainSaid(patch(-46, 0, 40), seen, 51.5, { vx: 1, vy: 0 }, true), "Heavy rain about 20 miles to the west, moving east at about 30 mph: it could be here in about 40 minutes.");
+  assert.deepEqual([rainSaid(blank, seen, 51.5, null, true), rainSaid(patch(0, 0, 30), seen, 51.5, null, true)], ["No rain within about 180 miles.", "Moderate rain here now."]);
 });
 
 /* ---------- the radar's options for a screen of its own (One roof, spec §7.1 radar.js, §9.4 WX) ---------- */
