@@ -12,6 +12,7 @@ import type { Env } from '../env.ts';
 import { said } from '../journal.ts';
 import { DEEP } from '../folders.ts';
 import { readInside } from '../inside.ts';
+import { sentHere, shaOf } from '../left.ts';
 import { VERSIONS, letGo } from '../stored.ts';
 import { Stale, commit, contentOf, dataOf, findAll, journalled, settled, write, type Row, type Write } from '../store.ts';
 import { fileName } from '../views/files.ts';
@@ -229,10 +230,21 @@ const been = (t: Thing, here: number, fresh = false) => { Object.assign(t, { sta
 /** Everything that's copied and isn't here yet, folders first. Whatever has an id here already is looked at, not written over: somebody may have done something to it. */
 async function place(g: Go): Promise<void> {
   const ready = mains(g).filter((t) => t.state === 'copied' && !t.more.gone), order = (t: Thing) => t.kind === 'folder' ? depth(g, t) : DEEP + 1, first = ready.filter((t) => t.here === null).sort((a, b) => order(a) - order(b));
-  for (let i = 0; i < first.length; i += LOT) await lot(g, first.slice(i, i + LOT));
+  await met(g, first.filter((t) => t.kind === 'file' && t.item === itemOf(t.ref) && !partsOf(g, t.ref).length)); for (let i = 0; i < first.length; i += LOT) await lot(g, first.slice(i, i + LOT));
   for (const t of ready.filter((x) => x.here !== null).sort((a, b) => order(a) - order(b))) await newer(g, t);
   // (versions that came by themselves, for a file that's here)
   for (const t of mains(g)) { const parts = t.kind === 'file' && t.state === 'here' ? partsOf(g, t.ref).filter((p) => p.state === 'copied' && !p.more.gone) : []; if (parts.length) await attached(g, t, parts, t.item); }
+}
+/** One that a device of theirs has sent here already, by itself, is that one: it's theirs as it is, so nothing from there is written over it. Each is only one of them. */
+async function met(g: Go, some: Thing[]): Promise<void> {
+  const sent = some.length ? await sentHere(g.db, g.me) : [];
+  for (const t of sent.length ? some : []) for (const s of sent) if (s.size === t.size && s.name === fileName(t.raw.name ?? '') && [t.raw.parentId && g.all.get(at(t.raw.parentId))?.item || null, placeOf(g, t) ?? null].includes(s.folder) && await inside(g, s.key) === t.sha) { t.item = s.item; sent.splice(sent.indexOf(s), 1); break; }
+}
+const inside = (g: Go, key: string) => shaOf(g.c.env, key).catch(() => { throw new Refused('busy'); });
+/** Which of what's kept of a file is the very same as what's new there: it was sent here from a device as well, or they've put it in themselves. */
+async function kept(g: Go, t: Thing, r: Row): Promise<string | null> {
+  const { results } = await g.db.prepare('SELECT key, sha FROM stored WHERE gone IS NULL AND size = ?1 AND key <> ?2 AND (key = ?3 OR key IN (SELECT key FROM versions WHERE item = ?4))').bind(t.size, t.key, fileIn(r), r.id).all<{ key: string; sha: string | null }>();
+  for (const s of results) if ((s.sha ?? await inside(g, s.key)) === t.sha) return s.key; return null;
 }
 async function lot(g: Go, some: Thing[]): Promise<void> {
   for (let turn = 0; ; turn++) {
@@ -269,6 +281,7 @@ async function newer(g: Go, t: Thing): Promise<void> {
     const named = !was || titled({ ...t, raw: was.raw }) !== like.title, is = (folder: string | undefined) => contentOf(settled(want(folder))) === contentOf(r), ours = r.space === g.me && r.version === t.here! + 1 && ((swap || named) && is(d.folder) || (swap || named || t.raw.parentId !== was.raw.parentId) && is(to.folder));
     if (r.version !== t.here && !ours) {
       if (!swap) { been(t, t.here!); await keep(g, t); return; }
+      const same = await kept(g, t, r); if (same) { const own = t.key!; been(t, t.here!); t.key = same; await keep(g, t); await letGo(g.c.env, [own], g.now); if (parts.length) await attached(g, t, parts, t.item); return; }
       const item = `${itemOf(t.ref)}_${t.there}`, next: Thing = { ...t, item, more: { ...t.more } }, at0 = d.folder ? (await findAll(g.db, [d.folder])).get(d.folder) : undefined, row = rowOf(g, next, live(at0) && at0.space === g.me ? d.folder : undefined); been(next, 1, true);
       // (the one put aside there may be the very one that's here, or an earlier version of it)
       const own = parts.filter((p) => p.key === was?.key), rest = parts.filter((p) => p.key !== was?.key); for (const p of own) been(p, 1); for (const p of rest) { been(p, 1, true); p.item = item; }
