@@ -76,10 +76,10 @@ async function send(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise<Wen
   return { step: 'read', note: null, needs: null, there: null, here: 0, again: 0 };
 }
 const NOTIFY: Went = { state: 'waiting', step: 'send', note: 'Reminders will only reach you if notifications are on here.', needs: 'notify', again: null };
-/** Whether any there would still ring. */
-const toCome = (h: Hands, bells: Bell[] = []) => h.d.older!.toHush(bells).some((b) => b.due !== null && b.due > h.d.now());
-/** How many are said to be here while it's read: one that's read again from the start isn't counted backwards. The count itself says how many there are. */
-const upTo = (r: MoveRow, here: number) => Math.max(r.here ?? 0, here);
+/** When the last there that would still ring does. 0: none would. */
+const toCome = (h: Hands, bells: Bell[] = []) => h.d.older!.toHush(bells).reduce((last, b) => b.due !== null && b.due > h.d.now() ? Math.max(last, b.due) : last, 0);
+/** How many are said to be here while it's read: one that's read again from the start isn't counted backwards, nor past how many there were. The count itself says how many there are. */
+const upTo = (r: MoveRow, here: number) => Math.min(r.there ?? Infinity, Math.max(r.here ?? 0, here));
 /** Everything changed here goes first. Null once it has. */
 async function pushed(h: Hands, actor: Actor, part: Part): Promise<Went | null> { const { c, api } = await h.open(part, actor), n = await h.push(c, actor, api); return n ? unsent(n) : null; }
 const unsent = (n: number): Went => ({ state: 'waiting', note: `${n === 1 ? 'One change' : `${n} changes`} made here ${n === 1 ? 'hasn’t' : 'haven’t'} reached the older InFlite yet. This carries on when ${n === 1 ? 'it has' : 'they have'}.`, again: 5 * MIN });
@@ -192,7 +192,10 @@ async function links(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise<We
 /** Not until something here can ring instead; and not for someone who hasn't been here yet. */
 async function hushed(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
   if (was(r).run) return { again: null };
-  if (!await canTell(h.env, h.account)) { const { api } = await h.open(r.part, actor); return { ...ringing(r, toCome(h, (await h.d.older!.there(api, r.part)).bells)), again: null }; }
+  if (!await canTell(h.env, h.account)) {
+    // (looked at again once the last of them has rung there: from then on it reminds them of nothing)
+    const { api } = await h.open(r.part, actor), last = toCome(h, (await h.d.older!.there(api, r.part)).bells); return { ...ringing(r, !!last), again: last ? Math.ceil((last - h.d.now()) / 1000) + MIN : null };
+  }
   return await silence(h, actor) ? { step: 'done', ...ringing(r, false), again: null } : { again: MIN };
 }
 /** Says that they still ring there, or no longer. (Not over what's being asked of them: it's said once that's answered) */
