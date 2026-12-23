@@ -80,16 +80,18 @@ export function helpedSaid(r: Helped, p: PersonRow, c: Clock): { when: string; t
 
 /* ---- the rest of what can be done to someone ---- */
 export const ROLES = { member: 'A member can connect their own calendars and mail, make spaces and invite others. They only see what’s shared with them.', guest: 'A guest sees what’s shared with them. They can’t invite anyone, make spaces or connect anything.' } as const;
+/** Where they'd be signed out: "On 2 devices and 1 app". Nothing when it's nowhere. */
+export const onSaid = (p: Pick<PersonRow, 'devices' | 'apps'>): string => p.devices || p.apps ? `On ${listOf([...(p.devices ? [count(p.devices, 'device')] : []), ...(p.apps ? [count(p.apps, 'app')] : [])])}` : '';
 /** How someone who's just been signed out gets in again. */
 export function endSaid(p: PersonRow): string {
   const { back } = p, own = waysOf(p), then = back.passkeys ? `They can sign in again with their ${back.passkeys === 1 ? 'passkey' : 'passkeys'}.` : own.length ? `They have no passkey, so to get in again they’d use ${listOf(own, 'or')}.` : 'They have no way back in by themselves, so they’d need a link from you.';
-  return `${p.devices ? `On ${count(p.devices, 'device')}. ` : ''}${then}`;
+  return `${onSaid(p) ? `${onSaid(p)}. ` : ''}${then}`;
 }
 /** What keeping someone who's going does. Someone who never came isn't told: they don't know there's an account here. */
 export const keepSaid = (p: PersonRow): string[] => p.used ? ['Their account stays, with everything in it, and they’re told.', 'If they asked for it to go themselves, talk to them first.'] : ['Their account stays, with everything in it. They’ve never come here, so they aren’t told.', 'It may be going because they deleted theirs in the older InFlite. If so, ask them first.'];
 const LEAVING = 14 * DAY;
 export function removeSaid(p: PersonRow, c: Clock): string[] {
-  if (p.state === 'waiting') return [`${p.name} has never come here, so this goes at once, with everything that was brought across. They aren’t told.`, 'Nothing in the older InFlite is deleted, and they can be brought again.'];
+  if (p.state === 'waiting') return [`${p.name} has never come here, so this goes at once, with everything that was brought across. They aren’t told.`, 'What they’d said to friends there stays in those friends’ chats. Nothing in the older InFlite is deleted, and they can be brought again.'];
   const on = dated(c.now + LEAVING, c), hear = p.back.email ? 'They’ll be emailed' : p.devices ? 'They’re told on their devices' : 'They’ve no device here and no address we know is theirs, so tell them yourself';
   return [`${p.name}’s account will be deleted on ${on}, with everything in it. Things they shared stay with the people they shared them with.`, p.back.email || p.devices ? `${hear}, and you can change your mind until then.` : `${hear}. You can change your mind until then.`];
 }

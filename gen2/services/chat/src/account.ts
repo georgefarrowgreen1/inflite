@@ -1,11 +1,11 @@
 // Everything of someone's, to give them or to delete.
 import { Refused } from '@inflite/contract';
 import { iso } from '@inflite/server';
-import { broke, keyOf, type C, type Views } from './env.ts';
+import { broke, keyOf, type C, type Env, type Views } from './env.ts';
 import { drop, spread } from './feed.ts';
 import { THOSE, lots, wiped, type Lot } from './gone.ts';
 import { leaving } from './members.ts';
-import { oldId } from './move/arrive.ts';
+import { depart, oldId } from './move/arrive.ts';
 import { asksFor, chatsFor, heard, homeOf, isOld, keptFor, laterFor, marksOn, must, peopleAround, peopleFor, personOf, saidFor, showMe, sure } from './store.ts';
 
 /** Messages read at a time, and how many times one part reads: a request can only ask the database so many things. */
@@ -39,16 +39,51 @@ async function exported(c: C<'chat.export'>): Promise<Response> {
   return new Response(readable, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 }
 
+const some = async <T>(db: D1Database, me: string, sql: string, f: (r: T[]) => Promise<unknown>) => { for (;;) { const { results } = await db.prepare(sql).bind(me).all<T>(); if (!results.length) return; await f(results); } };
+/** (The bytes first: once their rows have gone nothing says they were there) */
+const bytes = async ({ DB: db, FILES }: Env, f: { id: string; chat: string }[]) => { const those = JSON.stringify(f.map((x) => x.id)); await FILES.delete(f.map((x) => keyOf.file(x.chat, x.id))); await db.batch([db.prepare(`DELETE FROM opened WHERE file IN ${THOSE}`).bind(those), db.prepare(`DELETE FROM files WHERE id IN ${THOSE}`).bind(those)]); };
+/** A chat goes whole when nobody else who's ever been in it has an account here: they've deleted theirs too, or never came, and then theirs is still where it was. */
+const alone = (env: Env, me: string) => some<{ chat: string }>(env.DB, me, `SELECT chat FROM members GROUP BY chat HAVING max(account = ?1) AND NOT max(account <> ?1 AND substr(account, 1, 4) <> 'old_') LIMIT 20`, async (all) => { const db = env.DB; for (const { chat } of all) {
+  for (;;) { const { results } = await db.prepare('SELECT id, chat FROM files WHERE chat = ?1 LIMIT 500').bind(chat).all<{ id: string; chat: string }>(); if (!results.length) break; await bytes(env, results); }
+  const picture = await db.prepare('SELECT picture FROM chats WHERE id = ?1').bind(chat).first<string>('picture'), them = await db.prepare('SELECT json_group_array(account) AS a FROM members WHERE chat = ?1').bind(chat).first<string>('a'); if (picture) await env.FILES.delete(keyOf.picture(chat, picture));
+  await db.batch([db.prepare('DELETE FROM wraps WHERE msg IN (SELECT id FROM said WHERE chat = ?1)').bind(chat), ...['marks', 'later', 'feed', 'said', 'members'].map((t) => db.prepare(`DELETE FROM ${t} WHERE chat = ?1`).bind(chat)), db.prepare('DELETE FROM chats WHERE id = ?1').bind(chat),
+    // (someone who was here only for this goes with it. The others' room is counted afresh by the clock)
+    db.prepare(`DELETE FROM people WHERE account IN ${THOSE} AND substr(account, 1, 4) = 'old_' AND NOT EXISTS (SELECT 1 FROM members m WHERE m.account = people.account) AND NOT EXISTS (SELECT 1 FROM asks a WHERE people.account IN (a."by", a."to")) AND NOT EXISTS (SELECT 1 FROM blocks b WHERE people.account IN (b."by", b.who))`).bind(them),
+    db.prepare(`DELETE FROM room WHERE account IN ${THOSE} AND substr(account, 1, 4) = 'old_' AND account NOT IN (SELECT account FROM people)`).bind(them), db.prepare(`UPDATE room SET looked = NULL WHERE account IN ${THOSE}`).bind(them)]);
+} });
+
+/** For someone who never came here themselves, and is only here because their chats were brought: they're a friend who's only in the older InFlite again. What was only
+ *  ever theirs goes. What they said, the marks they put and their files are as much those of whoever they said it to, whose older Chat may have let go of them by now, so they stay. */
+async function never(c: C<'chat.remove'>, gen1: string): Promise<void> {
+  const { env, actor: { account: me } } = c, db = env.DB; await alone(env, me);
+  // (in a group, what nobody else here has. It leaves no word that it's gone: if they come after all, it's brought with the rest)
+  await some<{ id: string }>(db, me, 'SELECT w.msg AS id FROM wraps w WHERE w.account = ?1 AND NOT EXISTS (SELECT 1 FROM wraps o WHERE o.msg = w.msg AND o.account <> ?1) LIMIT 500', async (s) => {
+    const those = JSON.stringify(s.map((x) => x.id)), files = (await db.prepare(`SELECT id, chat FROM files WHERE msg IN ${THOSE}`).bind(those).all<{ id: string; chat: string }>()).results; if (files.length) await bytes(env, files);
+    await db.batch([db.prepare(`UPDATE room SET looked = NULL WHERE account IN (SELECT "by" FROM said WHERE id IN ${THOSE} UNION SELECT "by" FROM marks WHERE msg IN ${THOSE})`).bind(those), db.prepare(`DELETE FROM feed WHERE kind = 'mark' AND id IN (SELECT msg || ' ' || "by" FROM marks WHERE msg IN ${THOSE})`).bind(those),
+      db.prepare(`DELETE FROM feed WHERE kind = 'said' AND id IN ${THOSE}`).bind(those), ...['marks WHERE msg', 'said WHERE id', 'wraps WHERE msg'].map((t) => db.prepare(`DELETE FROM ${t} IN ${THOSE}`).bind(those))]);
+  });
+  // (and their own way into the rest of a group's, which each person's own bringing puts there. With another person it was put there by either of them)
+  const GROUPS = "(SELECT c.id FROM members m JOIN chats c ON c.id = m.chat WHERE m.account = ?1 AND c.kind = 'group')", theirs = `$."' || ?1 || '"`;
+  await some<{ id: string }>(db, me, `SELECT s.id FROM wraps w JOIN said s ON s.id = w.msg WHERE w.account = ?1 AND s.form = 1 AND s.chat IN ${GROUPS} LIMIT 500`, (s) => { const those = JSON.stringify(s.map((x) => x.id)); return db.batch([
+    db.prepare(`UPDATE room SET looked = NULL WHERE account IN (SELECT "by" FROM said WHERE id IN ${THOSE})`).bind(those), db.prepare(`UPDATE said SET size = max(0, size - (SELECT length(w.box) FROM wraps w WHERE w.msg = said.id AND w.account = ?2)) WHERE id IN ${THOSE}`).bind(those, me), db.prepare(`DELETE FROM wraps WHERE account = ?2 AND msg IN ${THOSE}`).bind(those, me),
+  ]); });
+  const sql = (s: string) => db.prepare(s).bind(me);
+  heard(c, await depart(db, me, gen1, +c.now, [
+    sql(`UPDATE room SET looked = NULL WHERE account IN (SELECT "by" FROM marks WHERE form = 1 AND chat IN ${GROUPS})`), sql(`UPDATE marks SET wraps = json_remove(wraps, '${theirs}') WHERE form = 1 AND chat IN ${GROUPS} AND json_type(wraps, '${theirs}') IS NOT NULL`),
+    // (whom they've blocked is asked of the older Chat again if they come. And there's nobody here to tell of anything)
+    ...['blocks', 'to_gen1', 'links', 'later', 'reports'].map((t) => sql(`DELETE FROM ${t} WHERE "by" = ?1`)), ...['kept', 'once', 'counts', 'moved'].map((t) => sql(`DELETE FROM ${t} WHERE account = ?1`)), sql("DELETE FROM feed WHERE account = ?1 AND kind IN ('me', 'kept', 'later')"),
+    sql('UPDATE members SET owed = NULL, held = 0, here = NULL, told = NULL WHERE account = ?1'),
+  ]));
+}
+
 /** All of it, a thousand at a time. Stopped anywhere, what's left is still found by whose it is, so asking again goes on from there: the row that says they were ever here goes last.
  *
  *  Their account in the older InFlite stays, and so do they in the older Chat of everyone they talked with there. So to those people they're what somebody who never
  *  came here is, `old_<id>`: the chat the two had is under that, with nothing of theirs in it, and what's said there still finds it (move/who.ts). */
 async function removed(c: C<'chat.remove'>): Promise<void> {
   const { env, actor: { account: me } } = c, db = env.DB, now = +c.now, told = new Set<string>(), run = (...sql: string[]) => db.batch(sql.map((s) => db.prepare(s).bind(me)));
-  const gen1 = (await personOf(db, me))?.gen1 ?? null, old = gen1 && oldId(gen1), { been } = await homeOf(db);
-  const some = async <T>(sql: string, f: (r: T[]) => Promise<unknown>) => { for (;;) { const { results } = await db.prepare(sql).bind(me).all<T>(); if (!results.length) return; await f(results); } };
+  const gen1 = (await personOf(db, me))?.gen1 ?? null; if (c.body?.never && gen1) return never(c, gen1); const old = gen1 && oldId(gen1), { been } = await homeOf(db);
   const members = async (chat: string) => { for (const m of (await db.prepare('SELECT account FROM members WHERE chat = ?1 AND left IS NULL').bind(chat).all<{ account: string }>()).results) told.add(m.account); };
-  const bytes = async (f: { id: string; chat: string }[]) => { const those = JSON.stringify(f.map((x) => x.id)); await env.FILES.delete(f.map((x) => keyOf.file(x.chat, x.id))); await db.batch([db.prepare(`DELETE FROM opened WHERE file IN ${THOSE}`).bind(those), db.prepare(`DELETE FROM files WHERE id IN ${THOSE}`).bind(those)]); };
   /** In a batch: these are different, for everyone who has them. */
   const again = (all: Lot[]) => all.flatMap((l) => { for (const a of l.accounts) told.add(a); return spread(db, 'said', l.ids, l.chat, { accounts: l.accounts }); });
 
@@ -63,14 +98,14 @@ async function removed(c: C<'chat.remove'>): Promise<void> {
     // (core's told of the others' side that it's over, and forgets this side with the rest of what it has of them)
     'DELETE FROM ties WHERE account = ?1 OR (other = ?1 AND substr(account, 1, 4) = \'old_\')', `UPDATE ties SET friends = 0, blocked = 0, told = NULL, "at" = max(${now}, "at" + 1) WHERE other = ?1 AND (friends OR blocked)`);
 
-  // What they said, and what they put on what others said. (The bytes first: once their rows have gone nothing says they were there)
-  await some<{ id: string; chat: string }>('SELECT id, chat FROM files WHERE "by" = ?1 LIMIT 500', bytes);
+  // What they said, and what they put on what others said.
+  await some<{ id: string; chat: string }>(db, me, 'SELECT id, chat FROM files WHERE "by" = ?1 LIMIT 500', (f) => bytes(env, f));
   // (who came and went in a group in the older Chat is the group's own to say, and would only come again. So would a mark, but not one that's known to have been taken off)
   if (old) {
     const come = `form = 1 AND note IS NOT NULL AND ("by" = ?1 OR instr(note, '"' || ?1 || '"') > 0)`, all = await lots(db, (await db.prepare(`SELECT id FROM said WHERE ${come}`).bind(me).all<{ id: string }>()).results.map((r) => r.id));
     if (all.length) await db.batch([db.prepare(`UPDATE said SET "by" = CASE "by" WHEN ?1 THEN ?2 ELSE "by" END, note = replace(note, '"' || ?1 || '"', '"' || ?2 || '"') WHERE ${come}`).bind(me, old), ...again(all)]);
   }
-  await some<{ msg: string }>('SELECT msg FROM marks WHERE "by" = ?1 LIMIT 500', async (m) => {
+  await some<{ msg: string }>(db, me, 'SELECT msg FROM marks WHERE "by" = ?1 LIMIT 500', async (m) => {
     // (a mark never comes to a device as gone, so what it was on comes again, without it)
     const msgs = m.map((x) => x.msg), all = await lots(db, msgs), those = JSON.stringify(msgs);
     await db.batch([db.prepare(`DELETE FROM feed WHERE kind = 'mark' AND id IN (SELECT value || ' ' || ?2 FROM json_each(?1))`).bind(those, me), old && db.prepare(`UPDATE OR REPLACE marks SET "by" = ?3, "key" = NULL, body = '', wraps = '{}', was = NULL WHERE "by" = ?2 AND form = 1 AND msg IN ${THOSE}`).bind(those, me, old),
@@ -78,21 +113,13 @@ async function removed(c: C<'chat.remove'>): Promise<void> {
   });
   const wipe = async (s: { id: string }[]) => { for (const a of await wiped(env, s.map((x) => x.id), now) ?? []) told.add(a); };
   // (all but what a group's list is followed by: everyone else's device needs those, and who each is from, or it would take the list for one that's been tampered with)
-  await some<{ id: string }>(`SELECT s.id FROM said s JOIN chats c ON c.id = s.chat WHERE s."by" = ?1 AND NOT (c.kind = 'group' AND s.note IS NOT NULL AND json_extract(s.note, '$.n') IS NOT NULL) LIMIT 1000`, wipe);
+  await some<{ id: string }>(db, me, `SELECT s.id FROM said s JOIN chats c ON c.id = s.chat WHERE s."by" = ?1 AND NOT (c.kind = 'group' AND s.note IS NOT NULL AND json_extract(s.note, '$.n') IS NOT NULL) LIMIT 1000`, wipe);
   // (and what somebody else said that they were the last to have: the others have each deleted it)
-  await some<{ id: string }>('SELECT w.msg AS id FROM wraps w WHERE w.account = ?1 AND NOT EXISTS (SELECT 1 FROM wraps o WHERE o.msg = w.msg AND o.account <> ?1) LIMIT 1000', wipe);
-  // A chat goes whole when nobody else who's ever been in it has an account here: they've deleted theirs too, or never came, and then theirs is still where it was.
-  await some<{ chat: string }>(`SELECT chat FROM members GROUP BY chat HAVING max(account = ?1) AND NOT max(account <> ?1 AND substr(account, 1, 4) <> 'old_') LIMIT 20`, async (all) => { for (const { chat } of all) {
-    for (;;) { const { results } = await db.prepare('SELECT id, chat FROM files WHERE chat = ?1 LIMIT 500').bind(chat).all<{ id: string; chat: string }>(); if (!results.length) break; await bytes(results); }
-    const picture = await db.prepare('SELECT picture FROM chats WHERE id = ?1').bind(chat).first<string>('picture'), them = await db.prepare('SELECT json_group_array(account) AS a FROM members WHERE chat = ?1').bind(chat).first<string>('a'); if (picture) await env.FILES.delete(keyOf.picture(chat, picture));
-    await db.batch([db.prepare('DELETE FROM wraps WHERE msg IN (SELECT id FROM said WHERE chat = ?1)').bind(chat), ...['marks', 'later', 'feed', 'said', 'members'].map((t) => db.prepare(`DELETE FROM ${t} WHERE chat = ?1`).bind(chat)), db.prepare('DELETE FROM chats WHERE id = ?1').bind(chat),
-      // (someone who was here only for this goes with it. The others' room is counted afresh by the clock)
-      db.prepare(`DELETE FROM people WHERE account IN ${THOSE} AND substr(account, 1, 4) = 'old_' AND NOT EXISTS (SELECT 1 FROM members m WHERE m.account = people.account) AND NOT EXISTS (SELECT 1 FROM asks a WHERE people.account IN (a."by", a."to")) AND NOT EXISTS (SELECT 1 FROM blocks b WHERE people.account IN (b."by", b.who))`).bind(them),
-      db.prepare(`DELETE FROM room WHERE account IN ${THOSE} AND substr(account, 1, 4) = 'old_' AND account NOT IN (SELECT account FROM people)`).bind(them), db.prepare(`UPDATE room SET looked = NULL WHERE account IN ${THOSE}`).bind(them)]);
-  } });
+  await some<{ id: string }>(db, me, 'SELECT w.msg AS id FROM wraps w WHERE w.account = ?1 AND NOT EXISTS (SELECT 1 FROM wraps o WHERE o.msg = w.msg AND o.account <> ?1) LIMIT 1000', wipe);
+  await alone(env, me);
 
   // What's left of the others' is different without them: whom it names, who's opened what came with it, and when the last of them read it.
-  await some<{ id: string }>(`SELECT s.id FROM said s JOIN members m ON m.chat = s.chat AND m.account = ?1 WHERE instr(s.named, '"' || ?1 || '"') > 0 OR EXISTS (SELECT 1 FROM files f JOIN opened o ON o.file = f.id AND o.account = ?1 WHERE f.msg = s.id) OR EXISTS (SELECT 1 FROM wraps w JOIN wraps o ON o.msg = w.msg AND o.read_on IS NOT NULL WHERE w.msg = s.id AND w.account = ?1) LIMIT 500`, async (s) => {
+  await some<{ id: string }>(db, me, `SELECT s.id FROM said s JOIN members m ON m.chat = s.chat AND m.account = ?1 WHERE instr(s.named, '"' || ?1 || '"') > 0 OR EXISTS (SELECT 1 FROM files f JOIN opened o ON o.file = f.id AND o.account = ?1 WHERE f.msg = s.id) OR EXISTS (SELECT 1 FROM wraps w JOIN wraps o ON o.msg = w.msg AND o.read_on IS NOT NULL WHERE w.msg = s.id AND w.account = ?1) LIMIT 500`, async (s) => {
     const ids = s.map((x) => x.id), all = await lots(db, ids); await db.batch([...[`UPDATE said SET answered = nullif(answered, ?2), named = (SELECT json_group_array(value) FROM json_each(named) WHERE value <> ?2) WHERE id IN ${THOSE} AND instr(named, ?2)`,
       `DELETE FROM opened WHERE account = ?2 AND file IN (SELECT id FROM files WHERE msg IN ${THOSE})`, `DELETE FROM wraps WHERE account = ?2 AND msg IN ${THOSE}`].map((x) => db.prepare(x).bind(JSON.stringify(ids), me)), ...again(all)]);
   });

@@ -111,8 +111,8 @@ export async function bySession(env: Env, token: string, now: number): Promise<{
   const f = await env.DB.prepare(`SELECT a.*, s.id AS s_id, s.seen AS s_seen, s.created AS s_created, s.proved AS s_proved FROM sessions s JOIN accounts a ON a.id = s.account WHERE s.hash = ?1 AND s.seen > ?2 AND s.created > ?3 AND a.gone IS NULL`)
     .bind(await hashText(token), now - IDLE, now - LONGEST).first<Found>();
   if (!f) return null;
-  // (written at most hourly; the browser's copy is renewed with it, so it lasts as long as it's used)
-  const renew = now - f.s_seen > HOUR; if (renew) await env.DB.prepare('UPDATE sessions SET seen = ? WHERE id = ?').bind(now, f.s_id).run();
+  // (written at most hourly; the browser's copy is renewed with it, so it lasts as long as it's used. And the first time, so that one nobody ever used can be told from the rest: back.ts)
+  const renew = now - f.s_seen > HOUR; if (renew || f.s_seen === f.s_created) await env.DB.prepare('UPDATE sessions SET seen = ? WHERE id = ?').bind(Math.max(now, f.s_created + 1), f.s_id).run();
   return { actor: await actorFrom(env, f, { via: 'session', access: f.s_id, scopes: '*', fresh: now - f.s_proved < FRESH }), account: f, ...(renew ? { cookie: giveCookie(token) } : {}) };
 }
 /** A personal token (if2_…), or an outside app's grant as `app.grant` was given it. A token that belongs to a sign-in is refused once that's over. */

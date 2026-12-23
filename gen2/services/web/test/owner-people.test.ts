@@ -95,9 +95,10 @@ test('what’s done to someone reaches what they had open, and nothing of whoeve
   assert.deepEqual(await did('people.end'), [['live.end', who]]); assert.deepEqual(await did('people.keep'), [['live.sync', who]]); assert.deepEqual(await did('people.role', { role: 'guest' }), []);
   s.answers['people.remove'] = () => ({ leaves: ago(-14) }); assert.deepEqual(await did('people.remove', { sure: true }), [], 'they’re still here until then');
   s.answers['people.remove'] = () => ({ leaves: null }); assert.deepEqual(await did('people.remove', { sure: true, now: true }), ['live.remove', 'mail.remove', 'chat.remove', 'chat.ties', 'core.remove', 'identity.remove', 'live.end'].map((n) => [n, who]));
+  assert.deepEqual(s.asked.find((a) => a.name === 'chat.remove')!.call.body, { never: true }, 'and their friends keep what they’d said to them in the older Chat');
 });
-test('a guest, or someone who’s going, has no apps let in', async () => {
-  for (const [n, body, answer] of [['people.role', { role: 'guest' }, { ok: true }], ['people.remove', { sure: true }, { leaves: ago(-14) }]] as [RouteName, object, object][]) {
+test('a guest, or someone who’s going or is signed out everywhere, has no apps let in', async () => {
+  for (const [n, body, answer] of [['people.role', { role: 'guest' }, { ok: true }], ['people.remove', { sure: true }, { leaves: ago(-14) }], ['people.end', undefined, { ended: 1 }]] as [RouteName, object | undefined, object][]) {
     const s = runs(), who = decodeURIComponent(new URL(requestFor(n).url).pathname.split('/')[4]!); s.answers[n] = () => answer; const kept = s.env.OAUTH_KV!; for (const a of [who, 'acc_tom']) await kept.put(`grant:${a}:g1`, JSON.stringify({ id: 'g1', clientId: 'c', userId: a, scope: [], metadata: { access: 'app_1' }, encryptedProps: '', createdAt: 1 }), { metadata: {} });
     assert.equal((await go(s, n, body)).status, 200); assert.deepEqual((await kept.list({ prefix: 'grant:' })).keys.map((k) => k.name), ['grant:acc_tom:g1'], n);
   }

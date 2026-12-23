@@ -9,6 +9,12 @@ export function backParts(s: string): { id: string; code: string } | null { cons
 /** The six digits in what was typed or pasted. */
 export function sixIn(s: string): string | null { const all = s.normalize('NFKC').replace(/(?<=\d)[\s-]+(?=\d)/g, '').match(/\d+/g); return all?.length === 1 && all[0]!.length === 6 ? all[0]! : null; }
 
+/* ---- an address ---- */
+/** Whether it could be one: something, an @, and something with a dot in it. */
+export const wholeAddress = (s: string): boolean => /^\S+@\S+\.\S+$/.test(s.trim());
+/** What's said under one that couldn't be, once they've gone on from it. Nothing when nothing's been typed: that needs no telling. */
+export const addressSaid = (s: string, left: boolean): string | undefined => left && s.trim() && !wholeAddress(s) ? 'That doesn’t look like a whole email address.' : undefined;
+
 /* ---- a key that's been put aside ---- */
 /** How long InFlite keeps it. */
 const KEPT = 30 * DAY;

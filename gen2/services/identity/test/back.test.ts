@@ -59,6 +59,22 @@ test('a link works once', async () => {
   const w = world(), ada = await owner(w), p = await lost(w), h = await help(w, ada.sys, p.id), [id, c] = parts(h.url!); assert.match(h.url!, /^https:\/\/2\.inflite\.ai\/welcome\/back#bk_/); await nowOn(w, id);
   const two = await Promise.all([use(w, id, c), use(w, id, c)]); assert.equal(two.filter((r) => r.ok).length, 1); assert.equal(await refused(use(w, id, c)), 'not_found'); assert.equal((await w.row<{ n: number }>('SELECT COUNT(*) AS n FROM sessions WHERE account = ?', p.id))!.n, 1); assert.match((await says(w, p.id))[0]!, /link from Ada/);
 });
+test('an answer that was lost is had by the same page asking again, on one sign-in, and by nobody else', async () => {
+  const w = world(), ada = await owner(w), n = async (id: string) => (await w.row<{ n: number }>('SELECT COUNT(*) AS n FROM sessions WHERE account = ?', id))!.n, link = async (name: string) => { const p = await lost(w, { name }), [id, c] = parts((await help(w, ada.sys, p.id)).url!); await nowOn(w, id); return { p, id, c }; }, mine = 'key_the-page-alone';
+  const { p, id, c } = await link('Maya'), lostOne = await use(w, id, c, mine); await did(Promise.resolve(lostOne)); for (const other of [undefined, 'key_somebody-else']) assert.equal(await refused(use(w, id, c, other)), 'not_found', 'the link by itself is used up'); assert.equal(await refused(use(w, id, 'not-the-code', mine)), 'not_found');
+  const got = await use(w, id, c, mine); const { me } = await did<{ me: { account: string } }>(Promise.resolve(got)); assert.equal(me.account, p.id); assert.equal(await n(p.id), 1); await assert.rejects(who(w, { cookie: cookieOf(lostOne) }), 'the one nobody had is over'); const a = await who(w, { cookie: cookieOf(got) });
+  assert.equal((await w.row<{ session: string }>('SELECT session FROM backs WHERE id = ?', id))!.session, a.access); assert.ok(await w.db.prepare(CAME_BACK).bind(p.id, a.access, w.env.RP_ID).first(), 'and it can still make their passkey');
+  // Once it's been used it's somebody's, and the page has had its answer.
+  assert.equal(await refused(use(w, id, c, mine)), 'not_found'); assert.equal(await n(p.id), 1); await who(w, { cookie: cookieOf(got) });
+  // (the cookie may have come though the answer didn't: then it's that browser asking, and it's its own)
+  const own = await use(w, id, c, mine, a); await did(Promise.resolve(own)); assert.equal(await n(p.id), 1);
+  const late = await link('Tom'); await did(use(w, late.id, late.c, mine)); await w.db.prepare('UPDATE backs SET used = ? WHERE id = ?').bind(ago(10 * 60e3 + 1e3), late.id).run(); assert.equal(await refused(use(w, late.id, late.c, mine)), 'not_found', 'and only for ten minutes');
+  const key = await link('Bea'); await did(use(w, key.id, key.c, mine)); await w.db.prepare("INSERT INTO passkeys (id, account, key, alg, rp, by, created) SELECT 'pk1', account, 'k', -7, 'inflite.ai', session, 1 FROM backs WHERE id = ?").bind(key.id).run(); assert.equal(await refused(use(w, key.id, key.c, mine)), 'not_found', 'nor once it’s made a passkey');
+});
+test('asked twice at once by the same page, both are answered and one sign-in’s left, and a code is the same', async () => {
+  const w = world(), p = await lost(w, { email: 'maya@home.example', proved: true, waiting: true }), r = await code(w, 'maya@home.example'), id = await idOf(r), c = letterOf(r)!.values.code!, two = await Promise.all([use(w, id, c, 'key_the-page-alone'), use(w, id, c, 'key_the-page-alone')]);
+  assert.deepEqual(two.map((x) => x.ok), [true, true]); assert.equal((await w.row<{ n: number }>('SELECT COUNT(*) AS n FROM sessions WHERE account = ?', p.id))!.n, 1); await did(use(w, id, c, 'key_the-page-alone')); assert.equal(await refused(use(w, id, c)), 'not_found');
+});
 test('used this week: held a day, and stopped by them', async () => {
   const w = world(), ada = await owner(w), p = await lost(w, { last: ago(2 * DAY), signedIn: true }), h = await help(w, ada.sys, p.id), [id, c] = parts(h.url!); near(h.ready, Date.now() + DAY); near(h.expires, Date.now() + 2 * DAY);
   const early = await use(w, id, c); assert.ok(!early.ok && early.error.code === 'busy'); assert.equal(early.error.message, `This starts working on ${whenFor(Date.parse(h.ready), 'Europe/London')}.`); assert.ok(Math.abs(early.error.retry! - 86400) < 5);

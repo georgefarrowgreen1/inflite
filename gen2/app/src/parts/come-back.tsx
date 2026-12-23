@@ -3,12 +3,12 @@
 import type { ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Field, Option, Options, Stack, Text, Waiting } from '@inflite/ui';
-import { CallFailed, call, failed, me, online, signedIn, useRoute } from '../data.ts';
+import { CallFailed, call, failed, me, newId, online, signedIn, useRoute } from '../data.ts';
 import { at, go } from '../router.ts';
 import * as session from '../session.ts';
 import { deviceName } from './browser.ts';
 import { cameBack, setAsked, setCame, useCame } from './came-back.ts';
-import { askedHere, backParts, newKeyUntil, sixIn } from './coming-back.ts';
+import { addressSaid, askedHere, backParts, newKeyUntil, sixIn, wholeAddress } from './coming-back.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import { EarlierSteps } from './earlier-key.tsx';
 import { fromSaid } from './help-asked.tsx';
@@ -24,9 +24,12 @@ export interface Coming { by: 'back' | 'email' | 'stop' | 'key'; to: (step: 'rec
 export type ComingBack = ComponentType<Coming>;
 
 /* ---- in ---- */
+/** What this page calls its asking, the same each time it asks by the same one: if the answer's lost on the way, asking again has it, though it works once. It's nobody
+ *  else's to know, and kept as the code is, for a page that's opened again. */
+const asking = new Map<string, string>(), askingBy = (id: string): string => { const at = `back.${id}`, make = () => { const k = newId('key'); asking.set(id, k); try { sessionStorage.setItem(at, k); } catch { /* storage is off */ } return k; }; try { return asking.get(id) ?? sessionStorage.getItem(at) ?? make(); } catch { return asking.get(id) ?? make(); } };
 async function letIn(id: string, code: string) {
-  const { me: who } = await session.anew(() => call('signin.back', { params: { id }, body: { code, device: deviceName(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/London' } }));
-  sent(null); await signedIn(who); await setCame();
+  const { me: who } = await session.anew(() => call('signin.back', { key: askingBy(id), params: { id }, body: { code, device: deviceName(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/London' } }));
+  sent(null); asking.delete(id); try { sessionStorage.removeItem(`back.${id}`); } catch { /* storage is off */ } await signedIn(who); await setCame();
 }
 /** The code that's on its way. A phone may drop this page while they're reading the email, so it's kept for as long as the tab is. (Which address it was isn't.) */
 interface Asked { id: string; expires: string }
@@ -60,15 +63,15 @@ function ByLink({ of: { id, code }, come, back }: { of: { id: string; code: stri
   if (over) return <Page title="That link’s been used or has run out" lead="Ask whoever sent it for another." actions={<>{others}<Button wide href="/contact">Get in touch</Button></>} />;
   if (when) return <Page title="Not quite yet" lead={when} actions={<><Button kind="go" wide disabled={!online.value || !!doing.busy} onClick={enter}>{doing.busy ? 'Looking' : 'Try again'}</Button>{others}</>}><Stack><Text live>You can close this. When it’s time, open the link again. It works once.</Text><NeedsNet /><Trouble of={bad} but={['ready']} /></Stack></Page>;
   return <Page orb title="Come back in to InFlite?" lead="This link lets you into your account. Next you’ll make a passkey, so that you can always get in." actions={<><Button kind="go" wide disabled={!can || !online.value || !!doing.busy} onClick={enter}>{doing.busy ? 'Letting you in' : 'Come in'}</Button>{others}</>}>
-    <Stack><Text size={2}>If you didn’t ask for this, leave it. The email about it has a way to stop it.</Text>{!can && <NoPasskeys />}<NeedsNet /><Trouble of={bad} /></Stack></Page>;
+    <Stack><Text size={2}>If you didn’t ask for this, leave it, and tell whoever runs InFlite. If you were sent an email about it, that has a way to stop it.</Text>{!can && <NoPasskeys />}<NeedsNet /><Trouble of={bad} /></Stack></Page>;
 }
 /** The answer's the same whoever's address it is, so nothing here says any more than that. */
 function ByEmail({ to, onStart, come = letIn }: Coming & { come?: Come }) {
-  const [asked, set] = useState<Asked | null>(() => sent()), [email, type] = useState(''), [code, write] = useState(''), [again, count] = useState(0), doing = useDoing(), bad = doing.error, six = sixIn(code), good = /^\S+@\S+\.\S+$/.test(email.trim()), can = session.canPasskey(), others = <Button wide disabled={!!doing.busy} onClick={() => to('recover')}>Other ways back in</Button>;
-  const ask = () => { if (good && can) void doing.run(async () => { const { id, expires } = await call('signin.code', { body: { email: email.trim() } }); const a = { id, expires }; sent(a); write(''); count(again + 1); set(a); onStart(); }); };
+  const [asked, set] = useState<Asked | null>(() => sent()), [email, type] = useState(''), [code, write] = useState(''), [again, count] = useState(0), [left, leave] = useState(false), doing = useDoing(), bad = doing.error, six = sixIn(code), good = wholeAddress(email), can = session.canPasskey(), others = <Button wide disabled={!!doing.busy} onClick={() => to('recover')}>Other ways back in</Button>;
+  const ask = () => { leave(true); if (good && can) void doing.run(async () => { const { id, expires } = await call('signin.code', { body: { email: email.trim() } }); const a = { id, expires }; sent(a); write(''); count(again + 1); set(a); onStart(); }); };
   const enter = () => { if (six && asked) void doing.run(async () => { await come(asked.id, six); to('come-passkey'); }, 'in'); };
   if (!asked) return <Page title="What address did you use?" lead="If you have neither a passkey nor a recovery key, a code sent to your email address lets you back in." actions={<><Button kind="go" wide disabled={!good || !can || !online.value || !!doing.busy} onClick={ask}>{doing.busy ? 'Sending it' : 'Send a code'}</Button>{others}</>}>
-    <Stack><Field label="Your email address" type="email" value={email} onInput={type} onEnter={ask} autoComplete="email" autoFocus maxLength={320} hint="The one that’s on your InFlite account." error={bad?.field === 'email' ? bad.message : undefined} />{!can && <NoPasskeys />}<NeedsNet /><Trouble of={bad} but={['email']} /></Stack></Page>;
+    <Stack><Field label="Your email address" type="email" value={email} onInput={type} onEnter={ask} onBlur={() => leave(true)} autoComplete="email" autoFocus maxLength={320} hint="The one that’s on your InFlite account." error={bad?.field === 'email' ? bad.message : addressSaid(email, left)} />{!can && <NoPasskeys />}<NeedsNet /><Trouble of={bad} but={['email']} /></Stack></Page>;
   return <Page title="Type the code" lead="If that address can be used to get in, a code’s on its way. It works for 15 minutes." actions={<><Button kind="go" wide disabled={!six || !online.value || !!doing.busy} onClick={enter}>{doing.busy ? 'Getting you back in' : 'Go on'}</Button><Button wide disabled={!!doing.busy} onClick={() => { sent(null); doing.clear(); set(null); }}>Ask for another</Button>{others}</>}>
     <Stack><Field key={again} label="Six-digit code" value={code} onInput={write} onEnter={enter} inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={60} error={bad?.field === 'code' ? bad.message : undefined} /><NeedsNet /><Trouble of={bad} but={['code']} />
       <Text size={2} tone="mut">Nothing came? Look in spam, or use a passkey or a recovery key: a code only works if you have neither.</Text></Stack></Page>;
@@ -88,13 +91,13 @@ function Stop({ of: link }: { of: { id: string; code: string } }) {
 
 /* ---- nothing opens their key ---- */
 function NoKey({ to, onLeave }: Coming) {
-  const [ways, know] = useState<Awaited<ReturnType<typeof session.otherWays>> | null>(null), [bad, fail] = useState<CallFailed | null>(null), [tries, again] = useState(0), [at, open] = useState<'recovery' | 'start' | null>(null), [mine, set] = useState(false), [before, had] = useState(false), doing = useDoing();
+  const [ways, know] = useState<Awaited<ReturnType<typeof session.otherWays>> | null>(null), [bad, fail] = useState<CallFailed | null>(null), [tries, again] = useState(0), [at, open] = useState<'recovery' | 'start' | null>(null), [mine, set] = useState(false), [before, had] = useState(false), [ended, end] = useState(false), doing = useDoing();
   useEffect(() => { let on = true; fail(null); void Promise.all([session.otherWays(), cameBack(), me.peek()?.has.earlier ? session.earlierKey() : null]).then(([w, came, old]) => { if (on) { had(!!old?.open); set(!!came); know(w); } }, (e) => { if (on) fail(failed(e)); }); return () => { on = false; }; }, [tries]);
   const last = <Button wide disabled={!!doing.busy} onClick={onLeave}>Not now</Button>, title = 'Open your notes and messages';
 
   if (!ways) return bad ? <Page title={title} lead={bad.message} actions={<><Button kind="go" wide onClick={() => again(tries + 1)}>Try again</Button>{last}</>} /> : <Page title={title}><Waiting lines={2} /></Page>;
   // (back in with the recovery key they had before someone started again)
-  if (before) return <Page title="You’re back in" lead="The recovery key you used is for the key you had before a new one was made." actions={last}><EarlierSteps onClose={onLeave} onDone={onLeave} /></Page>;
+  if (before) return <Page title="You’re back in" lead="The recovery key you used is for the key you had before a new one was made." actions={ended ? undefined : last}><EarlierSteps onClose={onLeave} onDone={onLeave} onEnd={end} /></Page>;
   if (at === 'recovery') return <ByRecovery onBack={() => open(null)} onOpen={onLeave} />; if (at === 'start') return <StartAgain onBack={() => open(null)} onDone={() => to('back')} onLeave={onLeave} />;
   const passkey = () => void doing.run(async () => { if (!await session.openKey()) throw new CallFailed('cannot', 'That passkey can’t open them either.'); onLeave(); }), some = [ways.recovery, ways.trusted, ways.passkey].filter(Boolean).length;
   return <Page title={title} lead="Your sealed notes and old messages are locked with a key this device doesn’t have." actions={<>{mine && <Button kind={some ? 'plain' : 'go'} wide disabled={!!doing.busy} onClick={() => open('start')}>{['Start with a new key', 'I don’t have that', 'I have neither', 'I have none of these'][some]}</Button>}{last}</>}><Stack>

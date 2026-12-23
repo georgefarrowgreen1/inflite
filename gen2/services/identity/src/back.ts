@@ -3,7 +3,7 @@
 //
 // Nothing the owner is shown ever works at once, so whoever's account it is has a day, or three when they haven't been
 // here lately, to hear of it and stop it. (All but one kind: someone brought across who has never come, with nothing here yet to be seen.)
-import { Refused } from '@inflite/contract';
+import { Refused, type OutputOf } from '@inflite/contract';
 import { hashText, iso, newId, same, secret, type Handlers } from '@inflite/server';
 import { DAY, HOUR, homeOf, MIN, type Any, type C, type Env } from './env.ts';
 import { checkGen1, connected } from './gen1.ts';
@@ -11,9 +11,9 @@ import { acted, NOT_NOW, other } from './people.ts';
 import { zoned } from './signin.ts';
 import { accountOf, endSessions, lockedOf, meOf, must, newSession, noted, notice, OPENS, plain, PROVED, provedOf, sure, usedSince, warn, whereabouts, type Account } from './store.ts';
 
-export interface Back { id: string; account: string; by: 'self' | 'owner' | 'key'; hash: string; stop: string | null; session: string | null; tries: number; ready: number; created: number; expires: number; used: number | null; stopped: number | null }
+export interface Back { id: string; account: string; by: 'self' | 'owner' | 'key'; hash: string; stop: string | null; session: string | null; tries: number; ready: number; created: number; expires: number; used: number | null; stopped: number | null; again: string | null }
 type Waiting = Account & { waiting: number | null };
-const ok = { ok: true as const }, CODE = 15 * MIN, TRIES = 5, A_DAY = 5, LATELY = 7 * DAY;
+const ok = { ok: true as const }, CODE = 15 * MIN, AGAIN = 10 * MIN, TRIES = 5, A_DAY = 5, LATELY = 7 * DAY;
 const OVER = 'That’s been used or has run out. Ask for another.', WRONG = 'That code isn’t right, or it’s run out. Check it, or ask for another.';
 
 /** One that can still get someone in, or will, or can still start the account again. (With no hash, a newer one has taken its place: it's kept for what can stop it, which is in an email) */
@@ -24,6 +24,8 @@ export const COMING = (b: string, now: string) => `${GOING(b, now)} AND (${b}.by
 const NO_OTHER = (a: string, rp: string) => `NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = ${a}.id AND p.rp = ${rp}) AND NOT EXISTS (SELECT 1 FROM wraps w WHERE w.account = ${a}.id AND w.kind IN ('recovery', 'trusted') AND ${OPENS})`;
 /** Account ?1 has stopped one the owner made, since ?2. */
 const STOPPED = "SELECT 1 FROM backs b WHERE b.account = ?1 AND b.by = 'owner' AND b.stopped > ?2";
+/** One, ?1, that was used since ?2, where nothing's come of it: the sign-in it made hasn't been used, but by whoever's asking (?3), and has made no passkey. */
+const UNSEEN = `SELECT b.* FROM backs b JOIN sessions s ON s.id = b.session WHERE b.id = ?1 AND b.by IN ('self', 'owner') AND b.used > ?2 AND b.stopped IS NULL AND b.again IS NOT NULL AND (s.seen = s.created OR s.id = ?3) AND NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.by = s.id)`;
 /** What's waiting to let someone in to account ?1 at ?2, for the list of what can: beside whoever's being helped by someone they trust. */
 export const HELD_BACKS = `SELECT b.id, CASE b.by WHEN 'self' THEN 'code' ELSE b.by END AS how, NULL AS place, b.created AS at, b.ready, CASE b.by WHEN 'owner' THEN COALESCE((SELECT name FROM accounts WHERE role = 'owner' AND gone IS NULL ORDER BY created LIMIT 1), 'Whoever runs InFlite') WHEN 'self' THEN 'A code sent to your email' ELSE COALESCE((SELECT device FROM sessions WHERE id = b.session), 'Another device') END AS name FROM backs b WHERE b.account = ?1 AND ${COMING('b', '?2')} ORDER BY b.created`;
 /** `soon`: said again an hour before. It has a tag of its own, or it'd take the place of the one that can stop it by itself. `letter`: for their address, which `identity.due` writes to. */
@@ -88,6 +90,27 @@ export async function stopMine(c: Any & { actor: { account: string; access: stri
 /** Six digits, each as likely as any other. */
 function digits() { for (;;) { const x = crypto.getRandomValues(new Uint32Array(1))[0]!; if (x < 4294e6) return String(x % 1e6).padStart(6, '0'); } }
 
+/** In, with one that's right. Null: something about it changed meanwhile. */
+async function letIn(c: C<'signin.back'>, b: Back, zone: string, again: string | null, seen: (string | number)[]): Promise<OutputOf<'signin.back'> | null> {
+  const db = c.env.DB, now = c.now.getTime(), used = b.used !== null;
+  const a = await accountOf(db, b.account); if (b.ready > now) throw new Refused('busy', `This starts working on ${whenFor(b.ready, a.zone)}.`, { field: 'ready', retry: Math.ceil((b.ready - now) / 1000) });
+  // (what services need of the first generation, ready before the first screen asks for anything)
+  if (a.gen1 && connected(c.env)) { const p = checkGen1(c.env, a.id, { now: true, entering: true }); if (a.gen1_kept) c.later(p); else await p; }
+  const by = b.by === 'owner' ? await db.prepare("SELECT name FROM accounts WHERE role = 'owner' AND gone IS NULL ORDER BY created LIMIT 1").first<string>('name') : null, device = plain(c.body.device) || 'A device';
+  const s = await newSession(c, { account: a.id, device, say: b.by === 'self' ? 'Got back in with a code sent to your email' : `Got back in with a link from ${by ?? 'whoever runs InFlite'}` });
+  if (!await sure(db, [used ? must(db, `SELECT 1 FROM (${UNSEEN}) WHERE session = ?4`, ...seen, b.session) : must(db, `SELECT 1 FROM backs b WHERE b.id = ?1 AND ${GOING('b', '?2')}`, b.id, now), must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND gone IS NULL', a.id),
+    // (a code is only for someone with no other way in, and they may have made one since it was sent)
+    !used && b.by === 'self' && must(db, `SELECT 1 FROM accounts a WHERE a.id = ?1 AND ${PROVED('a')} IS NOT NULL AND ${NO_OTHER('a', '?2')}`, a.id, c.env.RP_ID),
+    // (and one that worked at once, as there was nothing here to be seen, is only for someone who still hasn't come. Those alone last an hour)
+    !used && b.by === 'owner' && b.expires - b.ready <= HOUR && must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND waiting IS NOT NULL', a.id),
+    // (nobody has said where someone brought across is, until now. And if they're going they're to hear of it, which they weren't while they'd never come)
+    db.prepare('UPDATE accounts SET waiting = NULL, zone = ?2, leaves_told = NULL WHERE id = ?1 AND waiting IS NOT NULL').bind(a.id, zone),
+    // (the ten minutes are from when it was first used, however often it's asked)
+    ...(used ? endSessions(db, a.id, 'id = ?2', b.session) : []), ...s.statements, db.prepare('UPDATE backs SET used = COALESCE(used, ?2), session = ?3, again = ?4 WHERE id = ?1').bind(b.id, now, s.id, again)])) return null;
+  c.cookie(s.cookie); warn(c, a.id, 'New sign-in', `${whereabouts(device, c.place)}. If it wasn’t you, open this and choose This wasn’t me.`);
+  return { me: await meOf(c.env, await accountOf(db, a.id), s.fresh), ...await lockedOf(db, a.id) };
+}
+
 export const back: Pick<Handlers<'identity', Env>, 'signin.code' | 'signin.back' | 'signin.stop' | 'identity.help'> = {
   /** The same is done and said whoever's address it is, or nobody's: only a letter to that address says any more, and the front door sends it after this has been answered. */
   async 'signin.code'(c: C<'signin.code'>) {
@@ -99,24 +122,16 @@ export const back: Pick<Handlers<'identity', Env>, 'signin.code' | 'signin.back'
   },
   async 'signin.back'(c: C<'signin.back'>) {
     const db = c.env.DB, now = c.now.getTime(), id = c.params.id, zone = zoned(c.body.zone);
+    // (what only the page that's asking knows, if it says. Its answer may have been lost on the way: then the same asked again ends the sign-in that nobody has, and makes another)
+    const again = c.key && await hashText(`${id}.${c.key}`), hash = await hashText(`${id}.${c.body.code.trim()}`), seen = [id, now - AGAIN, c.actor?.access ?? ''];
+    const unseen = async () => { const b = again ? await db.prepare(UNSEEN).bind(...seen).first<Back>() : null; return b && same(b.again!, again as string) ? b : null; };
     // (a try is counted before it's looked at, so many at once are still only five. A link is far too long to guess, and whoever could only stop it can't use it up)
-    const b = await db.prepare(`UPDATE backs AS b SET tries = tries + (b.by = 'self') WHERE b.id = ?1 AND b.by IN ('self', 'owner') AND (b.by = 'owner' OR b.tries < ${TRIES}) AND ${GOING('b', '?2')} RETURNING *`).bind(id, now).first<Back>(), right = same(b?.hash ?? '', await hashText(`${id}.${c.body.code.trim()}`));
-    if (!b?.account || !right) throw new Refused('not_found', /^\s*\d{6}\s*$/.test(c.body.code) ? WRONG : OVER, { field: 'code' });
-    const a = await accountOf(db, b.account); if (b.ready > now) throw new Refused('busy', `This starts working on ${whenFor(b.ready, a.zone)}.`, { field: 'ready', retry: Math.ceil((b.ready - now) / 1000) });
-    // (what services need of the first generation, ready before the first screen asks for anything)
-    if (a.gen1 && connected(c.env)) { const p = checkGen1(c.env, a.id, { now: true, entering: true }); if (a.gen1_kept) c.later(p); else await p; }
-    const by = b.by === 'owner' ? await db.prepare("SELECT name FROM accounts WHERE role = 'owner' AND gone IS NULL ORDER BY created LIMIT 1").first<string>('name') : null, device = plain(c.body.device) || 'A device';
-    const s = await newSession(c, { account: a.id, device, say: b.by === 'self' ? 'Got back in with a code sent to your email' : `Got back in with a link from ${by ?? 'whoever runs InFlite'}` });
-    if (!await sure(db, [must(db, `SELECT 1 FROM backs b WHERE b.id = ?1 AND ${GOING('b', '?2')}`, id, now), must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND gone IS NULL', a.id),
-      // (a code is only for someone with no other way in, and they may have made one since it was sent)
-      b.by === 'self' && must(db, `SELECT 1 FROM accounts a WHERE a.id = ?1 AND ${PROVED('a')} IS NOT NULL AND ${NO_OTHER('a', '?2')}`, a.id, c.env.RP_ID),
-      // (and one that worked at once, as there was nothing here to be seen, is only for someone who still hasn't come. Those alone last an hour)
-      b.by === 'owner' && b.expires - b.ready <= HOUR && must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND waiting IS NOT NULL', a.id),
-      // (nobody has said where someone brought across is, until now. And if they're going they're to hear of it, which they weren't while they'd never come)
-      db.prepare('UPDATE accounts SET waiting = NULL, zone = ?2, leaves_told = NULL WHERE id = ?1 AND waiting IS NOT NULL').bind(a.id, zone),
-      ...s.statements, db.prepare('UPDATE backs SET used = ?2, session = ?3 WHERE id = ?1').bind(id, now, s.id)])) throw new Refused('not_found', OVER, { field: 'code' });
-    c.cookie(s.cookie); warn(c, a.id, 'New sign-in', `${whereabouts(device, c.place)}. If it wasn’t you, open this and choose This wasn’t me.`);
-    return { me: await meOf(c.env, await accountOf(db, a.id), s.fresh), ...await lockedOf(db, a.id) };
+    const first = await db.prepare(`UPDATE backs AS b SET tries = tries + (b.by = 'self') WHERE b.id = ?1 AND b.by IN ('self', 'owner') AND (b.by = 'owner' OR b.tries < ${TRIES}) AND ${GOING('b', '?2')} RETURNING *`).bind(id, now).first<Back>();
+    for (let b = first ?? await unseen(), tries = 0; ; b = await unseen(), tries++) {
+      if (!b?.account || !same(b.hash, hash) || tries > 2) throw new Refused('not_found', /^\s*\d{6}\s*$/.test(c.body.code) ? WRONG : OVER, { field: 'code' });
+      const done = await letIn(c, b, zone, again, seen); if (done) return done;
+      // (it was used meanwhile. If that was the same page asking twice, the later is the one it'll hear)
+    }
   },
   /** From the email, or a notification. It answers the same whatever came of it. */
   async 'signin.stop'(c: C<'signin.stop'>) {
