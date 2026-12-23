@@ -73,7 +73,7 @@ export const FitBrief = O({ id: Id, title: S(), sport: Sport, starts: Instant, d
   power: z.int().optional(), heart: z.int().optional(), effort: z.int().optional(), gear: Id.optional(), shape: S().optional(), from: z.array(S()).describe('where it came from, in words'), records: z.array(S()).default([]), recorded: z.boolean().describe('there’s a recording of it') });
 export type FitBrief = z.infer<typeof FitBrief>;
 export const FitActivity = FitBrief.extend({ version: z.int(), notes: S().optional(), device: S().optional(), line: S().optional().describe('where it went; never given to a key or an app'), sums: Sum, laps: z.array(Lap), sources: z.array(O({ source: S(), ref: S(), said: S(), page: S().optional(), used: z.boolean() })),
-  session: O({ id: Id, name: S(), state: SessionState, went: Went.nullable(), revision: z.int(), review: Review.nullable() }).nullable(), shares: z.array(O({ space: SpaceId, name: S(), kudos: z.int(), words: z.int() })), sent: O({ to: S(), state: S(), say: S() }).nullable(), alone: z.boolean().describe('may only be seen by you: it’s known only from Strava'),
+  session: O({ id: Id, name: S(), state: SessionState, went: Went.nullable(), revision: z.int(), review: Review.nullable() }).nullable(), shares: z.array(O({ space: SpaceId, name: S(), kudos: z.int(), words: z.int().describe('how many comments'), said: S().describe('what you wrote with it'), drawn: z.boolean().describe('its outline’s shown too') })), sent: O({ to: S(), state: S(), say: S() }).nullable(), alone: z.boolean().describe('may only be seen by you: it’s known only from Strava'),
   same: z.array(O({ id: Id, title: S(), day: Day, minutes: z.int(), power: z.int().optional(), heart: z.int().optional(), route: z.boolean() })).max(20).describe('ones like it, to compare'), places: z.array(O({ kind: S(), at: z.number(), value: z.number(), rank: z.int() })).describe('where its bests stand among all of theirs') });
 export type FitActivity = z.infer<typeof FitActivity>;
 
@@ -124,7 +124,7 @@ const KnownNumbers = O({ entries: z.array(NumberEntry), zones: Zones, suggest })
 const Load = O({ day: Day, load: z.number(), fitness: z.number(), fatigue: z.number(), form: z.number() }), Curve = z.array(O({ at: z.int(), value: z.number(), id: Id, day: Day }));
 /** A day they ask about, which sums are then done from: years that nobody trains in would run off the end of what a date can say. */
 const Asked = Day.refine((d) => d >= '1900-01-01' && d < '9900-01-01', 'That day is too far away.'), spanned = { from: Asked, to: Asked }, by = { rides: 'rides:read', save: 'rides:write' } as const, core = { service: 'core', access: 'member' } as const;
-const outing = O({ id: SpaceId, item: Id }), Said = O({ words: z.array(O({ id: Id, who: S(), mine: z.boolean(), text: S(), at: Instant })) });
+const outing = O({ id: SpaceId, item: Id }), Said = O({ words: z.array(O({ id: Id, account: Id, who: S(), mine: z.boolean(), text: S(), at: Instant })) });
 
 export const fitnessRoutes = {
   'fitness.get': route({ method: 'GET', path: '/v2/fitness', ...core, scope: by.rides, tool: 'read_fitness', summary: 'Your training today: how you are, what’s planned, and your numbers', output: Fitness }),
@@ -178,7 +178,7 @@ export const fitnessRoutes = {
   'gear.set': route({ method: 'PUT', path: '/v2/fitness/gear/{id}', ...core, summary: 'Add a bike or shoes, or change them', params: idP, body: O({ ...gear, usual: z.array(Sport).max(7).optional(), began: z.number().min(0).optional(), look: z.array(look).max(20).optional(), retired: Day.optional() }), output: O({ gear: Gear }) }),
   'gear.remove': route({ method: 'DELETE', path: '/v2/fitness/gear/{id}', ...core, summary: 'Remove a bike or shoes. What was done on them stays', params: idP, output: none }),
 
-  'share.set': route({ method: 'PUT', path: '/v2/fitness/activities/{id}/shares/{space}', ...core, summary: 'Share an activity with a space: never when it began, or where', params: O({ id: Id, space: SpaceId }), body: O({ words: S().max(500).default(''), shape: z.boolean().default(false).describe('its outline too, with both ends cut off') }), output: O({ activity: FitActivity }) }),
+  'share.set': route({ method: 'PUT', path: '/v2/fitness/activities/{id}/shares/{space}', ...core, summary: 'Share an activity with a space: never when it began, or where', params: O({ id: Id, space: SpaceId }), body: O({ words: S().max(500).optional(), shape: z.boolean().optional().describe('its outline too, with both ends cut off. Either that’s left out stays as it is, or isn’t shown') }), output: O({ activity: FitActivity }) }),
   'share.remove': route({ method: 'DELETE', path: '/v2/fitness/activities/{id}/shares/{space}', ...core, summary: 'Stop sharing it there', params: O({ id: Id, space: SpaceId }), output: O({ activity: FitActivity }) }),
   'share.list': route({ method: 'GET', path: '/v2/fitness/outings', ...core, scope: by.rides, summary: 'What’s been shared with your spaces', query: O({ space: SpaceId.optional(), ...page }), output: O({ outings: z.array(Shared), next: S().nullable() }) }),
   'share.kudos': route({ method: 'PUT', path: '/v2/spaces/{id}/outings/{item}/kudos', ...core, summary: 'Like it, or not', params: outing, body: O({ on: z.boolean() }), output: O({ kudos }) }),

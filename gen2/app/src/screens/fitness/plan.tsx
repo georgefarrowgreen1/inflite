@@ -6,10 +6,10 @@ import { Beside, Button, Card, Carry, Changed, Choice, Empty, Facts, Label, Line
 import { PLANS } from '@inflite/fit';
 import type { FitBrief, Fitness } from '@inflite/contract';
 import { changes } from '../../data.ts'; import { at as where, go, type ScreenProps } from '../../router.ts';
-import { usedOf } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { Failed, More, Older } from '../../parts/state.tsx'; import { Turning, useStay } from '../../parts/weeks.tsx';
+import { sizeOf, usedOf } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { Failed, More, Older } from '../../parts/state.tsx'; import { Turning, useStay } from '../../parts/weeks.tsx';
 import { addDays, cap, count, dateName, dayAt, dayName, daysFrom, dayShort, monthName, timeAt, weekdayName } from '../../parts/words.ts';
 import { DoneRow, Small, Start } from './bits.tsx'; import { Asked, carry, menuOf, useSpots, type Ask, type Of } from './change.tsx'; import { bothOf, useDone, useFitness, useForm, usePlan, useTraining, waits } from './reads.ts'; import { Top } from './top.tsx';
-import { askedDay, fitsSaid, headSaid, lightSaid, linesOf, loadOf, matchSaid, minutesOf, mondayOf, monthLoad, planWeeks, sizeSaid, spotsOf, weekDetail, weekName, weeksChart, type FullDay, type Line as Entry, type Spot, type Week } from './week.ts';
+import { askedDay, fitsSaid, headSaid, lightSaid, linesOf, loadOf, matchSaid, minutesOf, mondayOf, monthLoad, planWeeks, spotsOf, weekDetail, weekName, weeksChart, type FullDay, type Line as Entry, type Spot, type Week } from './week.ts';
 
 const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], VIEWS = [{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }] as const;
 const link = (o: { from?: string; day?: string; month?: boolean }) => { const q = new URLSearchParams({ ...(o.month ? { as: 'month' } : {}), ...(o.from ? { from: o.from } : {}), ...(o.day ? { day: o.day } : {}) }).toString(); return `/fitness/plan${q ? `?${q}` : ''}`; };
@@ -44,8 +44,8 @@ function ADay({ d, f, open, race }: { d: FullDay; f: Fitness; open: (a: Ask) => 
   return <WeekDay name={d.date === today ? 'Today' : weekdayName(d.date)} date={dateName(d.date, today)} day={d.date} on={d.date === today}>{race && <Text strong>{race}</Text>}{d.lines.map((l) => <AnEntry key={l.id} l={l} day={d.date} f={f} open={open} zone={zone} today={today} start={l.id === first} />)}{!d.lines.length && !race && <Text size={2} tone="mut">{d.date < today ? 'Nothing recorded' : f.settings.plan.is === 'none' ? 'Nothing planned' : 'Rest'}</Text>}</WeekDay>;
 }
 function AnEntry({ l, day, f, open, zone, today, start }: { l: Entry; day: string; f: Fitness; open: (a: Ask) => void; zone: string; today: string; start: boolean }) {
-  const { item: i, it, state } = l, time = i.starts && timeAt(zone, i.starts), n = usedOf(f.numbers), of = { ...ofLine(l), day }, size = [time, sizeSaid({ minutes: minutesOf(l), load: Math.round(loadOf(l)) }, i.data.sport)].filter(Boolean).join(', ');
-  if (state === 'done' && !i.data.planned) return <SessionCard past title={i.title} href={`/fitness/activities/${i.id}`} detail={size} note={it && `${matchSaid(it.is.minutes, i.data.minutes ?? 0)}, as ${it.workout.name}`} shape={it && <Small of={it} n={n} />} />;
+  const { item: i, it, state } = l, time = i.starts && timeAt(zone, i.starts), n = usedOf(f.numbers), of = { ...ofLine(l), day }, size = [time, sizeOf({ minutes: minutesOf(l), load: Math.round(loadOf(l)) }, i.data.sport)].filter(Boolean).join(', ');
+  if (state === 'done' && !i.data.planned) return <SessionCard past title={i.title} href={`/fitness/activities/${i.id}`} detail={size} note={it && `Planned as ${it.workout.name}. ${matchSaid(it.is.minutes, i.data.minutes ?? 0)}`} shape={it && <Small of={it} n={n} />} />;
   const href = `/fitness/session/${i.id}`, shape = it && <Small of={it} n={n} />;
   if (state === 'done' || state === 'skipped') return <SessionCard past title={i.title} href={href} detail={size} note={state === 'skipped' ? 'Skipped' : it?.state === 'reduced' ? 'Done, and cut short' : 'Done, with nothing recorded'} shape={shape} />;
   const missed = state === 'missed', card = <SessionCard past={missed} title={i.title} href={href} detail={size} shape={shape} note={waits(i.id) ? 'Waiting for a connection' : missed ? 'Not done' : it?.eased?.say ?? it?.why} more={menuOf(of, open, today, { missed, held: it?.held, eased: !!it?.eased })} actions={start ? <Start of={of} quiet={beside() || f.settings.plan.is === 'none'} /> : undefined} />;

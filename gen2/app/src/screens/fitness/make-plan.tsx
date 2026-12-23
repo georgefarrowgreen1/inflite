@@ -13,10 +13,11 @@ import { Failed, NeedsConnection } from '../../parts/state.tsx';
 import { cap, dateName, dayAt, dayShort, weekdayName } from '../../parts/words.ts';
 import { AIMS, DAYS, EVERY, FOLLOW, GOALS, KINDS, LEVELS, STARTS, after, alsoSaid, answersOf, before, changing, closeSaid, daysSaid, elsewhere, firstDays, followSaid, following, keptDraft, lacking, newDraft, numbersOf, raceAs, raceBody, raceName, raceSaid, settingsOf, startsFor, stepSaid, weekSaid, weeksOf, weeksSummary, wrongIn, type Phase, type PlanDraft, type Step } from './plan-draft.ts';
 
-const KEPT = 'plan-draft', raceId = () => `rac_${newId('key')}`; type Preview = AnswerOf<'plan.preview'>;
+// (`draft:` is what's counted before signing out, and what waits for them when a sign-in runs out: packages/client/src/store.ts)
+const KEPT = 'draft:plan', raceId = () => `rac_${newId('key')}`; type Preview = AnswerOf<'plan.preview'>;
 export default function MakePlan() {
   const of = useRoute('fitness.get', {}), races = useRoute('races.list', {}), f = of.data, all = races.data?.races, bad = !f ? of : !all ? races : null, { today } = useNow(), [had, set] = useState<PlanDraft | null | undefined>(undefined);
-  useEffect(() => { void kept.get(KEPT).then((x) => set(keptDraft(x, Date.now(), today)), () => set(null)); }, []);
+  useEffect(() => { void kept.get(KEPT).then((x) => { const d = keptDraft(x, Date.now(), today); set(d); if (x && !d) void kept.set(KEPT, undefined); }, () => set(null)); }, []);
   const inside = bad ? bad.error && !bad.waiting ? <Failed error={bad.error} what="Your plan" onRetry={() => { void bad.refresh(); }} /> : <Waiting lines={6} label="Opening your plan" /> : had === undefined ? <Waiting lines={6} label="Opening your plan" /> : null;
   return inside || !f || !all ? <Stack gap={4}><Head f={f} />{inside}</Stack> : <Making f={f} races={all} had={had ?? null} again={async () => { await Promise.all([of.refresh(), races.refresh()]); }} />;
 }
@@ -92,7 +93,7 @@ function See({ d, today, races, f, of, answers, end }: Q & { f: Fitness; of: Pre
   return <Beside side={<Stack gap={4}>{p && <Card title="What to expect"><Stack gap={3}><Text>{p.say}</Text>{notes.map((x) => <Text key={x} size={2} tone="mut">{x}</Text>)}</Stack></Card>}{answers}{end}{p && <NeedsConnection>Starting it needs a connection. Your answers are kept.</NeedsConnection>}</Stack>}>{main}</Beside>;
 }
 function Seen({ d, today, races, f, p }: { d: PlanDraft; today: string; races: Race[]; f: Fitness; p: Preview }) {
-  const weeks = weeksOf(d, p, today, races), used = usedOf(f.numbers), summary = weeksSummary(weeks, d, today), ahead = weeks.findIndex((w) => !w.chosen), each = Math.max(1, Math.ceil(weeks.length / 6)), race = d.is === 'event' ? weeks.length - 1 : -1;
+  const weeks = weeksOf(d, p, today, races), used = usedOf(f.numbers), summary = weeksSummary(weeks, d, today), ahead = weeks.findIndex((w) => !w.chosen), each = Math.max(1, Math.ceil(weeks.length / 4)), race = d.is === 'event' ? weeks.length - 1 : -1;
   return <Stack gap={4}><Card title="Week by week"><Stack gap={3}><ReadChart kind="bar" label="How long each week is" summary={summary} levels={NAMES} format={(n) => `${n} h`} {...(ahead > 0 ? { ahead } : {})} marks={race >= 0 ? [{ at: race, label: raceName(d.race) }] : undefined} table={{ head: ['Week from', 'What’s in it'] }}
     points={weeks.map((w, i) => ({ at: `Week from ${dateName(w.from, today)}`, value: w.minutes / 60, said: weekSaid(w, d), tick: i % each ? undefined : dateName(w.from, today).replace(/ (\w{3})\w*/, ' $1'), level: w.phase ? LEVEL[w.phase] : undefined }))} /><Text size={2} tone="mut">{summary}{ahead > 0 ? ' The weeks still to come are a guide: InFlite chooses each as you get near it.' : ''}</Text></Stack></Card>
     <div><Label>The first seven days</Label><Rows>{firstDays(d, p, today).flatMap(({ day, sessions, race: named }) => { const name = cap(dayShort(day, today)); return [...(named ? [<Row key={`${day}r`} wrap title={named} detail={name} />] : []), ...sessions.map((s) => <Row key={s.id} title={s.workout.name} detail={`${name}, ${sizeOf(s.is, s.workout.sport)}`} end={s.workout.sport === 'strength' ? undefined : <Shape small label="Its shape" steps={drawnOf(s.workout, used)} />} />), ...(!named && !sessions.length ? [<Row key={day} title="Rest" detail={name} />] : [])]; })}</Rows></div></Stack>;
