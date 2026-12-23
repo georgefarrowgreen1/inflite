@@ -18,8 +18,10 @@ export function RainMap({ start, over }: { start: (card: HTMLElement, light: boo
     const look = () => fell(Number(slider.max) > 0 ? 'here' : late || status.textContent?.trim() ? 'none' : 'coming'), o = new MutationObserver(look), t = setTimeout(() => { late = true; look(); }, 20e3); o.observe(slider, { attributeFilter: ['max'] }); o.observe(status, { childList: true, characterData: true, subtree: true }); look();
     return () => { clearTimeout(t); o.disconnect(); };
   }, [is, key]); useEffect(() => { card.current!.dataset.rain = rain; }, [rain, key]);
-  // (what the map says of the rain, and who made it, go under what's over it, however many lines that takes)
+  // (what the map says of the rain goes under what's over it, however many lines that takes)
   const top = useRef<HTMLDivElement>(null), shown = is === 'here' && !!over; useLayoutEffect(() => { if (!shown) return; const el = top.current!, o = new ResizeObserver(() => el.parentElement!.style.setProperty('--over', `${el.offsetHeight}px`)); o.observe(el); return () => o.disconnect(); }, [shown]);
+  // (and how far a distance is, and who made it, go above what's at its foot: its bar and its colours, or what's said in their place)
+  useLayoutEffect(() => { const el = card.current!, map = el.parentElement!, foot = [el.querySelector<HTMLElement>('.wx-radar-over')!, ...map.querySelectorAll<HTMLElement>(':scope > .i-weather-wait')], o = new ResizeObserver(() => map.style.setProperty('--foot', `${Math.max(...foot.map((x) => x.offsetHeight ? map.clientHeight - x.offsetTop : 0))}px`)); for (const x of foot) o.observe(x); return () => o.disconnect(); }, [key, is, rain]);
   // (the same words for it every time, or what the module has put in it would be taken out again)
   const inside = useMemo(() => <div class="radar wx-radar" ref={card} key={key}><div class="radar-wrap"><div class="radar-map" role="region" aria-label="Map of the rain" aria-describedby="radar-said" /><p class="wx-radar-said" id="radar-said" />
     <span class="radar-chip" data-kind="radar" aria-hidden="true"><span class="rc-l" data-k="radar">Radar</span><span class="rc-l" data-k="model">Forecast</span></span><span class="radar-hint" hidden /></div>

@@ -45,6 +45,3 @@
 .i-weather-map > [class~="wx-radar"]:not([data-rain="here"]) :is([class~="radar-dock"], [class~="radar-legend"], [class~="radar-status"]) { display: none; }
 .i-weather-wait { position: absolute; z-index: 5; inset: auto var(--s3) var(--s3); }
 .i-weather-wait .i-banner { background: var(--surface); box-shadow: var(--shade); }
-/* (who made it is said in full at first: on a phone that's as wide as what's said of the rain, so it goes under it) */
-.i-weather-map[class] [class~="wx-radar"] button[class~="radar-credit"] { top: 4rem; }
-@media (min-width: 700px) { .i-weather-map[class] [class~="wx-radar"] button[class~="radar-credit"] { top: 19px; } }
