@@ -87,7 +87,7 @@ export function standsOf(m: Move, now: number, zone: string): { /** the day it m
   const w = wordsOf(m.id), days = m.parts.map((p) => p.at && dateOf(p.at, now, zone)), one = days[0] && days.every((d) => d === days[0]) ? days[0] : undefined, links = calendarsOf(m);
   return { when: one && `${w.uncounted ? 'Since' : 'Moved'} ${one}.`, rows: m.parts.flatMap((p, i) => {
     if (p.state === 'offered') return [{ id: p.id, title: p.name, detail: 'Still kept in the older InFlite.' }];
-    const counted = !w.uncounted && p.there !== undefined && p.here !== undefined, late = p.late ? `${n(p.late)} came late, and ${p.late === 1 ? 'was' : 'were'} added.` : '', note = p.needs === 'answer' ? '' : p.needs === 'calendars' ? links?.rest : p.note;
+    const counted = !w.uncounted && p.there !== undefined && p.here !== undefined, late = p.late ? `${n(p.late)} ${p.late === 1 ? 'change came late, and is' : 'changes came late, and are'} here too.` : '', note = p.needs === 'answer' ? '' : p.needs === 'calendars' ? links?.rest : p.note;
     const said = [counted && (p.there || p.here ? `${n(p.there!)} there, ${n(p.here!)} here.` : 'There weren’t any.'), counted && !one && days[i] && `Moved ${days[i]}.`, counted && w.checked === p.id && !!p.here && 'Every one was checked.', late, note].filter(Boolean).join(' '); return said ? [{ id: p.id, title: p.name, detail: said }] : [];
   }) };
 }

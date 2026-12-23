@@ -8,7 +8,7 @@ import { flat } from './mime.ts';
 import { subjectOf, type Box, type MailMessage, type MailRow } from './store.ts';
 import { inWords } from './plainer.ts';
 
-const SITE = 'https://email.inflite.ai', PRE = 'g1_', NAME = 'your first InFlite Mail';
+const SITE = 'https://email.inflite.ai', PRE = 'g1_', NAME = 'your older InFlite Mail';
 export const isGen1 = (id: string) => id.startsWith(PRE);
 const there = (id: string) => { const x = id.slice(PRE.length); if (!/^[\w-]{1,64}$/.test(x)) throw new Refused('not_found'); return x; }, here = (id: string) => PRE + id;
 /** Only the owner has one: Gen 1's Mail was one mailbox, for one person. */
@@ -101,7 +101,7 @@ export async function thread(env: Env, a: Actor, id: string, o: { images: boolea
 const placeOf = (t: Thread) => t.trashed ? 'bin' as const : t.people?.length && t.people.every((p) => p.me) ? 'sent' as const : t.done ? 'archive' as const : t.snoozeUntil ? 'later' as const : 'inbox' as const;
 export type Place = ReturnType<typeof placeOf>;
 export async function change(env: Env, a: Actor, id: string, b: BodyOf<'mail.change'>): Promise<Omit<AnswerOf<'mail.change'>, 'box'> & { was: Place; box: Place }> {
-  if (b.box === 'spam') throw new Refused('cannot', 'There’s no Spam in your first InFlite Mail. Put it in the bin instead.');
+  if (b.box === 'spam') throw new Refused('cannot', 'There’s no Spam in your older InFlite Mail. Put it in the bin instead.');
   const was = await asked(env, a, id), from = placeOf(was), before = { unread: (was.unread ?? 0) > 0, box: was.trashed ? 'bin' : was.done ? 'archive' : 'inbox', later: isoOr(was.snoozeUntil) ?? null };
   // (it knows where each message was. One that's been answered since is only partly in the Trash)
   if (b.box === 'back') await act(env, a, id, { action: 'restore' });
@@ -146,7 +146,7 @@ export const removeDraft = async (env: Env, a: Actor, id: string) => { const d =
 /** A draft begun there, about to be kept here instead: refused when something of it couldn't come too. */
 export async function movable(env: Env, a: Actor, id: string) {
   const d = await full(env, a, id); if (d.folder !== 'drafts') throw new Refused('already_done', 'That’s already been sent.');
-  if (d.compose?.quote?.forward || d.compose?.attachments?.length) throw new Refused('cannot', 'This draft has files or a forwarded message with it. Finish it in your first InFlite Mail.');
+  if (d.compose?.quote?.forward || d.compose?.attachments?.length) throw new Refused('cannot', 'This draft has files or a forwarded message with it. Finish it in your older InFlite Mail.');
 }
 export interface Quote { header: string; html: string; text: string; forward: boolean }
 export interface Out { key: string; from: string; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; text: string; html?: string; reply: string | null; refs: string[]; quote: Quote | { of: string; mode: 'reply' } | null; files: { row: FileRow; bytes: Uint8Array }[] }
@@ -159,7 +159,7 @@ export async function send(env: Env, who1: { id: string; cookie: string }, o: Ou
       attachments: o.files.map(({ row, bytes }) => { const s = b64u(bytes).replaceAll('-', '+').replaceAll('_', '/'); return { filename: row.name, type: row.mime, size: row.size, content: s + '='.repeat((4 - s.length % 4) % 4) }; }) } }, 45_000);
   } catch { return { ok: false, say: NOT }; }
   const b = await r.json<{ ok?: boolean; error?: string }>().catch(() => null); if (r.ok && b?.ok) return { ok: true };
-  if (r.status === 401) return { ok: false, say: 'Sign in to your first InFlite Mail again, then send it.' };
+  if (r.status === 401) return { ok: false, say: 'Sign in to your older InFlite Mail again, then send it.' };
   if (r.status >= 500 && !(r.status === 502 && b?.error)) { broke('gen1:send', { name: `status ${r.status}` }); return { ok: false, say: NOT }; }
-  return { ok: false, say: (b?.error ?? 'Your first InFlite Mail wouldn’t send it.').slice(0, 300) };
+  return { ok: false, say: (b?.error ?? 'Your older InFlite Mail wouldn’t send it.').slice(0, 300) };
 }

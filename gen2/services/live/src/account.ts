@@ -443,7 +443,7 @@ export class Account {
       if (c.push) { sent = await this.pushOut(c, actor, api, h, stopped); if (sent) { await this.env.DB.prepare('UPDATE connections SET changed = changed + ?3 WHERE account = ?1 AND id = ?2').bind(this.account, id, sent).run(); await this.log(id, 'changed', `Changed ${sent === 1 ? 'one thing' : `${sent} things`} there`, sent); } }
       if (!full) { if (sent) this.noteConnections(); return; }
       // (they've been asked whether what's missing there is to go, and told it's kept until they say)
-      if (c.pull) more = await this.pullIn(c, row, actor, api, h, sum, stopped, here ? (p) => arrived(this.hands(signal), actor, c, api, p) : undefined, part?.state === 'stuck' && moving.wasOf(part).needs === 'answer');
+      if (c.pull) more = await this.pullIn(c, row, actor, api, h, sum, stopped, here ? (p) => arrived(this.hands(signal), actor, c, api, p) : undefined, moving.keeping(part));
       if (part && !more) { const r = await settled(this.hands(signal), actor, c, api); if (r) { sum.removed += r.removed; h.touched.push(...r.touched); } }
       stopped();
     } catch (e) { if (signal.aborted || e instanceof Stopped) return; await this.failed(c, row, e, full); return; } finally { await this.flush(h); }
