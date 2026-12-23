@@ -44,7 +44,8 @@ export function sourceOf(env: Env): Source {
       const symbol = text(x.symbol).toUpperCase(), type = text(x.quoteType); if (!symbol || !type) return undefined; if (!SYMBOL.test(symbol) || !LISTED.has(type)) return null; const long = text(x.longname) || text(x.shortname), kind: Kind = kindOf(type, long, symbol);
       return { symbol, name: nameOf(long, kind, symbol), kind, where: placeOf(x.exchange, x.exchDisp) };
     }),
-    stories: (words) => search(`q=${encodeURIComponent(words)}&quotesCount=0&newsCount=8&region=GB&lang=en-GB`, 'news', (x): Story | undefined => {
+    // (no country's said: asked of Britain, it has no news of London's companies)
+    stories: (words) => search(`q=${encodeURIComponent(words)}&quotesCount=0&newsCount=8`, 'news', (x): Story | undefined => {
       const title = text(x.title).slice(0, 300), url = secure(x.link), at = num(x.providerPublishTime); if (!title || !url || at === null || !(at > 0 && at < 4e9)) return undefined;
       return { title, url, by: text(x.publisher).slice(0, 100), at: Math.round(at * 1000), about: list(x.relatedTickers).map((t) => text(t).toUpperCase()).filter((t) => SYMBOL.test(t)).slice(0, 8) };
     }),
