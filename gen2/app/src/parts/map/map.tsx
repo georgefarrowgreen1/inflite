@@ -5,12 +5,12 @@ import { useEffect, useState } from 'preact/hooks';
 import { MapAsk, MapLost, MapPlace } from '@inflite/ui';
 import type { LandMap, MapProps } from '@inflite/ui/map/map.tsx';
 import { load, useRoute } from '../../data.ts';
-import { engine } from './engine.ts';
+import { LOOK } from '../home.ts'; import { engine } from './engine.ts';
 
 let part: typeof LandMap | undefined; const fetched = async () => part ??= (await load.quietly(() => import('@inflite/ui/map/map.tsx'))).LandMap;
 /** `wanted`: coming here was asking for a map (planning a route, following one), so nobody's asked again. */
 export function MapView({ wanted, ...p }: MapProps & { wanted?: boolean }) {
-  const [yes, say] = useState(false), mine = useRoute('fitness.get', wanted || yes ? null : {}, { fresh: 36e5 }), maps = wanted || yes ? 'now' : mine.data?.settings.maps ?? (mine.waiting ? undefined : 'ask');
+  const [yes, say] = useState(false), mine = useRoute('fitness.get', wanted || yes ? null : LOOK, { fresh: 36e5 }), maps = wanted || yes ? 'now' : mine.data?.settings.maps ?? (mine.waiting ? undefined : 'ask');
   const [near, set] = useState(false), [Part, have] = useState<typeof LandMap | undefined>(() => part), [lost, lose] = useState(false), [tried, again] = useState(false), go = maps === 'now' && near && !Part && !lost;
   useEffect(() => { if (!go) return; let gone = false; fetched().then((P) => { if (!gone) have(() => P); }, () => { if (!gone) lose(true); }); return () => { gone = true; }; }, [go]);
   useEffect(() => { if (!lost) return; const back = () => lose(false); addEventListener('online', back); return () => removeEventListener('online', back); }, [lost]);

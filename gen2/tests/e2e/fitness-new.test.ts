@@ -15,6 +15,12 @@ test('who joins by a link sees the new Fitness’s front page, though an account
   const d = await device(b, s); t.after(() => d.close()); d.page.setDefaultTimeout(20_000); const { account } = await join(d, await s.invite(), 'Ada'); assert.deepEqual(await made(account), { made: 1, signed: 1 });
   await open(d); await main(d).getByRole('link', { name: 'Say when you can train' }).waitFor(); assert.equal(await home(d), 'here'); assert.equal(await main(d).getByText('older InFlite').count(), 0); assert.ok(g.asked.some((x) => x.startsWith('GET /api/fitness/me'))); assert.deepEqual(d.errors, []);
 });
+test('who’s new and only looks at Settings, or at a space, hasn’t opened Fitness', { timeout: 90_000 }, async (t) => {
+  const d = await device(b, s); t.after(() => d.close()); d.page.setDefaultTimeout(20_000); const { account } = await join(d, await s.invite(), 'Eve'), homes = async () => (await s.db('core')).prepare('SELECT count(*) AS n FROM homes WHERE account = ?1').bind(account).first('n');
+  await d.page.setViewportSize({ width: 1280, height: 800 }); for (const at of ['/settings', '/settings/connections', '/settings/look', '/library']) { await d.page.evaluate((x) => hands.router.go(x), at); await still(d.page); }
+  assert.equal(await homes(), 0); await d.page.evaluate(() => hands.router.go('/settings')); await still(d.page); const row = main(d).getByRole('link', { name: 'Fitness' }); assert.equal(await row.count(), 0);
+  await open(d); await main(d).getByRole('link', { name: 'Say when you can train' }).waitFor(); assert.equal(await homes(), 1); await d.page.evaluate(() => hands.router.go('/settings')); await row.first().waitFor(); assert.deepEqual(d.errors, []);
+});
 test('who has rides there stays with the older one’s pages, though that account was made for them as well', { timeout: 90_000 }, async (t) => {
   const d = await device(b, s); t.after(() => d.close()); d.page.setDefaultTimeout(20_000); const { account } = await join(d, await s.invite(), 'Tom'); assert.deepEqual(await made(account), { made: 1, signed: 1 });
   assert.equal(await home(d), 'older'); await open(d); assert.equal(await main(d).getByRole('link', { name: 'Say when you can train' }).count(), 0); assert.equal(await (await s.db('core')).prepare('SELECT count(*) AS n FROM homes WHERE account = ?1').bind(account).first('n'), 0);

@@ -127,7 +127,7 @@ const Asked = Day.refine((d) => d >= '1900-01-01' && d < '9900-01-01', 'That day
 const outing = O({ id: SpaceId, item: Id }), Said = O({ words: z.array(O({ id: Id, account: Id, who: S(), mine: z.boolean(), text: S(), at: Instant })) });
 
 export const fitnessRoutes = {
-  'fitness.get': route({ method: 'GET', path: '/v2/fitness', ...core, scope: by.rides, tool: 'read_fitness', summary: 'Your training today: how you are, what’s planned, and your numbers', output: Fitness }),
+  'fitness.get': route({ method: 'GET', path: '/v2/fitness', ...core, scope: by.rides, tool: 'read_fitness', summary: 'Your training today: how you are, what’s planned, and your numbers', query: O({ look: z.literal('1').optional().describe('only look: Fitness isn’t opened by this for someone who’s never opened it') }), output: Fitness }),
   'fitness.set': route({ method: 'PATCH', path: '/v2/fitness', ...core, summary: 'Change what the plan works from', body: O({ version: z.int(), settings: FitSettings.partial() }), output: Fitness }),
   'fitness.week': route({ method: 'GET', path: '/v2/fitness/week', ...core, scope: by.rides, tool: 'read_training_week', summary: 'The training week: planned and done', query: O({ from: Asked }), output: O({ from: Day, plan: O({ name: S(), week: z.int().optional(), of: z.int().optional() }).nullable(), days: z.array(O({ date: Day, planned: z.array(Item), done: z.array(Item), sessions: z.array(Session).default([]) })), totals: O({ minutes: z.number(), distance: z.number(), climb: z.number(), load: z.number() }),
     weeks: z.array(O({ from: Day, minutes: z.number(), distance: z.number(), climb: z.number(), load: z.number(), count: z.int() })).default([]).describe('what was done in this week and the eleven before it, oldest first'),
