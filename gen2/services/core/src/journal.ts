@@ -6,8 +6,9 @@ import type { Ctx, Env } from './env.ts';
 import { alertsOf } from './own-alerts.ts';
 import { count, listOf } from './views/say.ts';
 import { quoted } from './words.ts';
+import { letGo, type Pay } from './pays.ts';
 import { putBack } from './bin.ts';
-import { canEdit, contentOf, erase, findAll, journalled, mayRead, mayWrite, onlyAlerts, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
+import { byOf, canEdit, contentOf, erase, findAll, journalled, mayRead, mayWrite, onlyAlerts, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
 
 type Core = Handlers<'core', Env>;
 type Kept = Entry & { undone: number | null };
@@ -15,7 +16,7 @@ type Shown = Awaited<ReturnType<Core['journal.list']>>['entries'][number];
 /** How long a change can be taken back. After that, what was there before is forgotten (tidy). */
 export const KEPT = 30 * 864e5;
 /** An entry about many things made at once, all of one type, that nothing else was told of: a statement's payments. */
-export interface Together { type: ItemType; /** the bills they settled, by the entry that says so */ bills?: Its[]; /** the account's balance it changed, likewise */ balance?: Its }
+export interface Together { type: ItemType; /** the bills they settled, by the entry that says so */ bills?: Its[]; /** the account's balance it changed, likewise */ balance?: Its; /** payments it put down as what settled a bill. With an item, the bill's own, that's all it did */ pays?: Pay[] }
 interface Its { id: string; title: string }
 const many = (e: Kept) => e.did === 'said' && e.after !== null;
 /** Why this can't be undone, or null when it can. `row` is the item as it is now, and `me` whoever would undo it. */
@@ -62,20 +63,29 @@ async function further(c: Ctx, from: string): Promise<void> {
 async function takeBack(c: Ctx, e: Kept): Promise<{ entry: Shown; item: null; left: string[] }> {
   const db = c.env.DB, type = typeOf(e)!, me = c.actor.account; if (!mayWrite(c.actor, type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   const reason = stopped(e, undefined, (s) => s === me, +c.now, me); if (reason) throw new Refused('cannot', reason);
-  const r = await sweep(db, { where: "owner = ?1 AND space = ?1 AND type = ?2 AND source = 'statement' AND created = ?3 AND version = 1", binds: [me, type, e.at], keep: false, now: +c.now });
+  // (being put down for a bill, or let go again, is no change to a payment: it goes with the rest unless something else has been done to it)
+  const { results: marks } = await db.prepare("SELECT after, undone FROM journal WHERE space = ?1 AND at >= ?2 AND did = 'said' AND json_extract(after, '$.pays') IS NOT NULL").bind(me, e.at).all<Pick<Kept, 'after' | 'undone'>>(), at: Record<string, number> = {}; for (const m of marks) for (const t of (JSON.parse(m.after!) as Together).pays!) at[t.id] = (at[t.id] ?? 1) + (m.undone ? 2 : 1);
+  const r = await sweep(db, { where: "owner = ?1 AND space = ?1 AND type = ?2 AND source = 'statement' AND created = ?3 AND (version = 1 OR version = (SELECT m.value FROM json_each(?4) m WHERE m.key = items.id))", binds: [me, type, e.at, JSON.stringify(at)], keep: false, now: +c.now });
   // (and what those payments settled is owed again, and the balance as it was, in the same tap: each by its own entry, as if it had been undone by itself)
-  const { bills: paid = [], balance } = JSON.parse(e.after!) as Together, left: string[] = [], put = async ({ id, title }: Its) => { try { await undo(c, id); return 1; } catch (x) { if (!(x instanceof Refused) || x.code === 'broken') throw x; if (x.code !== 'already_done') left.push(title); return 0; } };
+  const { bills: paid = [], balance, pays } = JSON.parse(e.after!) as Together; if (pays?.length) await letGo(c, pays); const left: string[] = [], put = async ({ id, title }: Its) => { try { await undo(c, id); return 1; } catch (x) { if (!(x instanceof Refused) || x.code === 'broken') throw x; if (x.code !== 'already_done') left.push(title); return 0; } };
   let bills = 0; for (const b of paid) bills += await put(b); const held = balance ? await put(balance) : 0; if (held) await further(c, balance!.id); const back = [...(held ? ['the balance'] : []), ...(bills ? [count(bills, 'bill')] : [])];
   const names = left.map((t) => `“${t}”`), say = `Took back ${count(r.count, 'payment')} read from a statement${back.length ? `, and put ${listOf(back)} back as ${held + bills === 1 ? 'it was' : 'they were'}` : ''}${left.length ? `. ${listOf(names)} ${left.length === 1 ? 'has been changed since, so it stays as it is' : 'have been changed since, so they stay as they are'}` : ''}`;
   await db.batch([db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now), ...journalled(db, [{ ...said(c, me, say, 'you', c.actor.name), undoes: e.id }])]);
   c.touch(me, 'items', r.seqs.get(me)); const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null, left };
+}
+/** Takes every mark of one yes off again: the payments stay, and are down for nothing. */
+async function takeOff(c: Ctx, e: Kept): Promise<{ entry: Shown; item: null; left: string[] }> {
+  const db = c.env.DB, edits = await canEdit(db, c.actor, e.space), reason = stopped(e, undefined, () => edits, +c.now, c.actor.account); if (!mayWrite(c.actor, 'money')) throw new Refused('not_allowed', 'That key isn’t allowed to do this.'); if (reason) throw new Refused('cannot', reason);
+  const { count: n, left } = await letGo(c, (JSON.parse(e.after!) as Together).pays ?? []), say = `Took ${count(n, 'earlier payment')} off a bill again${left.length ? `. ${listOf(left.map((t) => `“${t}”`))} ${left.length === 1 ? 'has been put down for something else since, so it stays as it is' : 'have been put down for something else since, so they stay as they are'}` : ''}`;
+  await db.batch([db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now), ...journalled(db, [{ ...said(c, e.space, say, byOf(c.actor), c.actor.name), item: e.item, undoes: e.id }])]);
+  const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null, left };
 }
 /** Undoes one entry. Throws `cannot`, with the reason, if it can't be done. */
 export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: Shown; item: Item | null; left?: string[] }> {
   const db = c.env.DB, e = await db.prepare('SELECT * FROM journal WHERE id = ?1').bind(id).first<Kept>();
   if (!e || !(await visible(db, c.actor)).includes(e.space) || !readable(c.actor, e)) throw new Refused('not_found');
   if (e.undone) throw new Refused('already_done', 'That’s been undone already.');
-  if (many(e)) return takeBack(c, e);
+  if (many(e)) return e.item ? takeOff(c, e) : takeBack(c, e);
   const row = e.item ? (await findAll(db, [e.item])).get(e.item) : undefined, edits = new Map<string, boolean>(); if (row && !mayWrite(c.actor, row.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   for (const s of new Set([row?.space, e.before ? (JSON.parse(e.before) as Row).space : undefined])) if (s) edits.set(s, await canEdit(db, c.actor, s));
   const reason = stopped(e, row, (s) => edits.get(s) ?? false, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason);

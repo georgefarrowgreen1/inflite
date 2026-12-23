@@ -6,6 +6,7 @@ import { slotName } from '../../parts/days.ts';
 import { detailOf, expiryName, hrefOf } from '../../parts/kinds.ts';
 import type { Ask } from './read.ts';
 import type { Clock, When } from './when.ts';
+import { tellApart } from '../../parts/apart.ts';
 import { AHEAD, PARTS, best, clockOf, firstName, fits, flat, gaps, kindAsked, knownAs, minutesOf, momentsOf, onDay, peopleNamed, recordOf, soonest, taken, usedMoment, usedOf, type Answer, type Forecast, type Listed, type Placed, type Records, type Spot, type Used } from './records.ts';
 import { addMonths, weekOf } from './when.ts';
 
@@ -14,10 +15,22 @@ const titled = (s: string) => `“${s}”`, sum = (all: number[]) => all.reduce(
 /** "Tom Reyes or Tom Bell?" Each choice is the question again with the whole name in it. */
 export function which(q: string, typed: string, all: { name: string; detail?: string }[]): Answer { const at = new RegExp(`\\b${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^\\p{L}])`, 'iu'); return say(`There’s more than one ${cap(q)}. Which did you mean?`, [], { choices: all.slice(0, 6).map((x) => ({ label: x.name, ...(x.detail ? { detail: x.detail } : {}), as: at.test(typed) ? typed.replace(at, () => x.name) : `${typed} (${x.name})` })) }); }
 export interface Told { typed: string; facts: string[] }
+const WHICH = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
+const NTH = new RegExp(` \\((?:${WHICH.join('|')})\\)$`, 'i'), straight = (s: string) => s.toLowerCase().replaceAll('’', "'");
+/** A title without the word that said which of these people was meant. Anywhere else, "(second)" is someone's own word. */
+export const plainly = (s: string, who: string[]) => who.reduce((x, n) => { const tail = NTH.exec(n)?.[0].length ?? 0, at = tail ? straight(x).indexOf(straight(n)) : -1, end = at + n.length; return at < 0 ? x : x.slice(0, end - tail) + x.slice(end); }, s);
+/** Everyone a name could be, and what to ask when that's more than one. Two called just the same are asked for as "Sam Lee (first)" and "(second)",
+ *  the same way round on every device, and shown by what tells them apart. */
+export async function calledBy(r: Records, q: string, name: string, typed: string): Promise<{ all: Listed[]; no?: Answer }> {
+  const everyone = (await r.people()).filter((p) => p.account !== r.account), by = new Map<string, Listed[]>(); for (const p of everyone) by.set(flat(p.name), [...by.get(flat(p.name)) ?? [], p]);
+  const nth = (p: Listed) => { const same = by.get(flat(p.name))!; return same.length > 1 ? same.toSorted((a, b) => (a.account ?? a.id) < (b.account ?? b.id) ? -1 : 1).indexOf(p) : -1; }, said = everyone.map((p) => { const n = nth(p); return { ...p, name: n < 0 ? p.name : `${p.name} (${WHICH[n] ?? n + 1})` }; });
+  const hit = peopleNamed(name, said), all = hit.map((x) => everyone[said.indexOf(x)]!); if (all.length < 2) return { all }; const names = all.some((p) => nth(p) >= 0) ? tellApart((await r.spaces()).flatMap((s) => s.members), everyone, r.clock.zone) : null, ask = which(q, typed, hit);
+  return { all, no: { ...ask, choices: ask.choices!.map((c, i) => { const p = all[i]!, own = p.account && names?.get(p.account); return nth(p) >= 0 && own && flat(own).startsWith(`${flat(p.name)} `) ? { ...c, label: own } : c; }) } };
+}
 /** One person by a name, or what to say instead. Two people with it are never guessed between. */
 export async function onePerson(r: Records, q: string, t: Told): Promise<{ who: Listed } | { no: Answer }> {
-  const name = knownAs(q, t.facts), all = peopleNamed(name, (await r.people()).filter((p) => p.account !== r.account)); if (all.length === 1) return { who: all[0]! };
-  return { no: all.length ? which(q, t.typed, all) : say(`Nobody called ${titled(cap(q.replace(/^my\s+/i, '')))} is in People.`, [], { next: { label: 'Open People', href: '/people' } }) };
+  const { all, no } = await calledBy(r, q, knownAs(q, t.facts), t.typed); if (all.length === 1) return { who: all[0]! };
+  return { no: no ?? say(`Nobody called ${titled(cap(q.replace(/^my\s+/i, '')))} is in People.`, [], { next: { label: 'Open People', href: '/people' } }) };
 }
 
 /* ---- days ---- */
@@ -157,7 +170,7 @@ async function travel(r: Records, a: Ask): Promise<Answer> {
 }
 async function letters(r: Records, a: Ask, t: Told): Promise<Answer> {
   const c = r.clock, next = { label: 'Open Mail', href: '/mail' }, show = (x: { id: string; subject: string; from: string; at: string }): Used => ({ id: x.id, title: x.subject || 'No subject', detail: `${x.from}, ${ago(x.at, c.now, c.zone).toLowerCase()}`, href: `/mail/${encodeURIComponent(x.id)}` });
-  if (a.q) { const all = peopleNamed(knownAs(a.q, t.facts), await r.people()), d = all.length === 1 ? recordOf(all[0]!, await r.things())?.data : undefined; if (all.length > 1) return which(a.q, t.typed, all); const got = await r.mail(d?.emails[0] ? { person: d.emails[0] } : { q: a.q }); return got.length ? say(`The latest from ${all[0]?.name ?? cap(a.q)} is ${titled(got[0]!.subject || 'No subject')}, ${ago(got[0]!.at, c.now, c.zone).toLowerCase()}.`, got.slice(0, 5).map(show), { next }) : say(`No mail from ${all[0]?.name ?? cap(a.q)}.`, [], { next }); }
+  if (a.q) { const { all, no } = await calledBy(r, a.q, knownAs(a.q, t.facts), t.typed), d = all.length === 1 ? recordOf(all[0]!, await r.things())?.data : undefined; if (no) return no; const got = await r.mail(d?.emails[0] ? { person: d.emails[0] } : { q: a.q }); return got.length ? say(`The latest from ${all[0]?.name ?? cap(a.q)} is ${titled(got[0]!.subject || 'No subject')}, ${ago(got[0]!.at, c.now, c.zone).toLowerCase()}.`, got.slice(0, 5).map(show), { next }) : say(`No mail from ${all[0]?.name ?? cap(a.q)}.`, [], { next }); }
   const got = (await r.mail({})).filter((x) => x.unread); return got.length ? say(`${count(got.length, 'unread message')}. The newest is from ${got[0]!.from}.`, got.slice(0, 5).map(show), { next }) : say('No unread mail.', [], { next });
 }
 async function waiting(r: Records): Promise<Answer> { const all = (await r.plans()).filter((p) => p.state === 'proposed'); return all.length ? say(`${count(all.length, 'plan is', 'plans are')} waiting for you.`, all.slice(0, few).map((p) => ({ id: p.id, title: p.title, detail: count(p.steps.length, 'step'), href: `/ask/plan/${encodeURIComponent(p.id)}` }))) : say('Nothing’s waiting for you to approve.'); }

@@ -205,8 +205,8 @@ test('why this went out before anything wrote them: a shape without the new fiel
   const now = Item.parse({ id: 'itm_1', type: 'money', title: 'x', space: 'me', owner: 'acc_ada', source: 'inflite', version: 1, created: '2026-12-01T09:00:00.000Z', updated: '2026-12-01T09:00:00.000Z', data: { kind: 'holding', amount: 0, currency: 'GBP', trades: T3, unheard: 1 } }) as Cash; assert.deepEqual(now.data, { kind: 'holding', amount: 0, currency: 'GBP', trades: T3 });
 });
 test('what’s still to be built says so, and a holding nobody has a price for is named and not counted', async () => {
-  const env = envWith(), c = all(env), one = await add(env, ada, share({ units: 2 })), id = { id: one.id }, sys = background(ada, 'system');
-  for (const r of [await c.call(ada, 'money.regular', {}), await c.call(ada, 'money.past', { params: id }), await c.call(ada, 'money.past.keep', { params: id, body: { payments: [{ id: one.id, on: '2026-12-01' }] } }), await c.call(sys, 'money.watch', {}), await c.call(sys, 'money.tally', { body: { quotes: {}, rates: {} } })]) assert.ok(!r.ok && r.error.code === 'cannot', JSON.stringify(r));
+  const env = envWith(), c = all(env), sys = background(ada, 'system'); await add(env, ada, share({ units: 2 }));
+  for (const r of [await c.call(sys, 'money.watch', {}), await c.call(sys, 'money.tally', { body: { quotes: {}, rates: {} } })]) assert.ok(!r.ok && r.error.code === 'cannot', JSON.stringify(r));
   for (const symbol of ['', '../x', 'A B', 'x'.repeat(21), '.L']) assert.equal(routes['money.company'].query.safeParse({ symbol }).success, false, symbol); for (const r of [await c.call(ada, 'money.watch', {}), await c.call(ada, 'money.tally', { body: { quotes: {}, rates: {} } })]) assert.ok(!r.ok && r.error.code === 'not_found');
   const m = await c.ok(ada, 'money.get', {}); assert.deepEqual([m.watching, m.isa, m.plan, m.investments!.stale, m.investments!.left, m.investments!.cost, m.investments!.holdings[0]!.price], [[], null, { goal: null, adding: 0, reinvest: true, growth: null, evening: false }, false, ['Rolls-Royce'], null, null]);
 });
