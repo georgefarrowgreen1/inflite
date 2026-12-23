@@ -26,7 +26,12 @@ export const opened = (name: string) => new Promise<IDBDatabase | null>((ok, no)
   const r = indexedDB.open(name); let none = false; r.onupgradeneeded = () => { none = true; r.transaction!.abort(); };
   r.onsuccess = () => { const d = r.result; d.onversionchange = () => d.close(); ok(d); }; r.onerror = (e) => { e.preventDefault(); if (none) ok(null); else no(r.error); };
 });
-async function using<T>(name: string, none: T, go: (d: IDBDatabase) => Promise<T>): Promise<T> { const d = await opened(name); if (!d) return none; try { return await go(d); } finally { d.close(); } }
+/** Opens one for as long as it's needed. (Shut while something asked of it is still ending, it's in use to an older page that wants it, though the answer's here) */
+async function using<T>(name: string, none: T, go: (d: IDBDatabase) => Promise<T>): Promise<T> {
+  const d = await opened(name), ends: Promise<void>[] = []; if (!d) return none; const begin = d.transaction.bind(d);
+  d.transaction = (...of) => { const t = begin(...of); ends.push(new Promise((ok) => { t.oncomplete = t.onabort = () => ok(); })); return t; };
+  try { return await go(d); } finally { await Promise.all(ends); d.close(); }
+}
 export const small = <T>(key: string): T | null => { try { return JSON.parse(localStorage.getItem(key) ?? 'null') as T; } catch { return null; } };
 
 interface Row { id: string; iv: Uint8Array<ArrayBuffer>; data: ArrayBuffer }
