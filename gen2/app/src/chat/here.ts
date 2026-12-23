@@ -21,7 +21,7 @@ import { shown } from './words.ts';
 
 export interface HereDeps {
   db: ChatDb; account: string; call: Call; /** one at a time, across tabs */ lock<T>(name: string, go: () => Promise<T>): Promise<T>; /** this person's Chat keys, the one in use first */ me(): Promise<Mine[]>; /** looks at them again, in case another device has brought an older one across */ renew?(): Promise<unknown>;
-  homeIs(h: Home): void; live(f: (n: LiveNote) => void): () => void; missed(f: () => void): () => void; online: ReadonlySignal<boolean>; seen: ReadonlySignal<boolean>; sparing?(): boolean; ended?(): void; face(account: string): string | null | undefined;
+  homeIs(h: Home): void; live(f: (n: LiveNote) => void): () => void; missed(f: () => void): () => void; online: ReadonlySignal<boolean>; seen: ReadonlySignal<boolean>; sparing?(): boolean; ended?(): void; /** everyone's gone back to the older Chat: what's here is read, and nothing's sent */ reads?: true; face(account: string): string | null | undefined;
   now?(): number; pause?(ms: number): Promise<unknown>; draw?: Draw;
 }
 export type Here = ReturnType<typeof chatHere>;
@@ -41,7 +41,7 @@ export function chatHere(d: HereDeps) {
     if (!ok && d.renew && sure !== m.v.key) { sure = m.v.key ?? ''; await d.renew().catch(() => { sure = ''; }); ok = await is(); if (ok) told(); } right.value = ok;
   };
   const offs = [db.heard((w) => { if (w.some((x) => x.in === 'meta' && 'put' in x && x.put.k === 'me')) void mineIs().catch(() => {}); })];
-  const start = (async () => { await g.start(); await mineIs(); await send.start(); })(); start.catch(() => {});
+  const start = (async () => { await g.start(); await mineIs(); if (!d.reads) await send.start(); })(); start.catch(() => {});
   const look = () => follow.look().catch(() => {}), row = async (c: ChatRow | undefined) => { if (c) await db.write([{ in: 'chats', put: c }]); await look(); await g.settled(); };
 
   /* ---- who's in a group ---- */
