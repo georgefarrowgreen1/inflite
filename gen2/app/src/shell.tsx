@@ -2,14 +2,14 @@
 import { Component, type ComponentChildren, type ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { computed, effect, signal } from '@preact/signals';
-import { Banner, Button, Empty, Frame, Line, Stack, Text, Title, Waiting, say, whenWide, type SideLink } from '@inflite/ui';
+import { Banner, Button, Empty, Frame, Line, Stack, Text, Title, Waiting, say, useNarrow, whenWide, type SideLink } from '@inflite/ui';
 import { follow, held, home } from './chat/home.ts';
 import { afresh, call, failed, kept, load, me, onLive, online, problems, state, useRoute, waiting, written } from './data.ts';
 import { older } from './older.ts';
 import type { OlderSheet } from './parts/older.tsx';
 import type { ReportSheet } from './parts/report.tsx';
 import { useFaces } from './parts/faces.ts';
-import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roomy, type ScreenName, type ScreenProps, type Shown, type Where } from './router.ts';
+import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roomy, upPane, type ScreenName, type ScreenProps, type Shown, type Where } from './router.ts';
 
 /* ---- screens, each fetched when it's first wanted ---- */
 /** One whose file gives null hasn't been made yet: its address is here for what will use it, and says there's nothing at it. */
@@ -100,7 +100,7 @@ const APPS: Record<string, string> = { weather: 'Weather', fitness: 'Fitness', m
 const LEAVING: Shown = { screen: 'leaving', params: {}, query: {}, title: 'Your account' }, anyones = (w: Where) => w.list.screen === 'about' || w.list.params.step === 'undo';
 export const Shell = () => <><Page /><AskOlder /></>;
 function Page() {
-  const w = at.value, times = useRef({ shut: 0, open: false }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, screen = w.pane ?? w.list;
+  const w = at.value, times = useRef({ shut: 0, open: false }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, screen = w.pane ?? w.list, narrow = useNarrow();
   const { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
   useEffect(() => { if (now === 'in') getReady(); }, [now]);
   arrived.value; const leaving = inside && !!who.leaves; useEffect(() => { if (leaving) void fetchScreen('leaving'); }, [leaving]); useFaces(inside);
@@ -116,7 +116,7 @@ function Page() {
   // (what's shown beside a list goes on as it is when it's opened, but once it's been shut it begins again)
   if (times.open && !w.pane) times.shut++; times.open = !!w.pane;
   const side = inside ? sideOf(w) : null, pane = w.pane ?? side, name = (w.pane ? w.path : beside.value.href ?? '').split('?')[0];
-  return <Frame place={w.place} wide={w.wide} whole={w.whole} pinned={inside ? pinned : []} spaces={spaces} settings={on('/settings')} pane={pane ? <OnlyShown.Provider value={!w.pane}><Show key={`${name} ${times.shut}`} of={pane} pane /></OnlyShown.Provider> : side !== null && <></>} paneOpen={!!w.pane} onClosePane={closePane} onUsePane={openBeside} onScrollPane={holdBeside} paneTitle={pane?.title}>
+  return <Frame place={w.place} wide={w.wide} whole={w.whole} pinned={inside ? pinned : []} spaces={spaces} settings={on('/settings')} pane={pane ? <OnlyShown.Provider value={!w.pane}><Show key={`${name} ${times.shut}`} of={pane} pane /></OnlyShown.Provider> : side !== null && <></>} paneOpen={!!w.pane} onClosePane={narrow ? upPane : closePane} onUsePane={openBeside} onScrollPane={holdBeside} paneTitle={pane?.title}>
     {!w.whole && <Notices />}<Show key={w.list.screen} of={w.list} /></Frame>;
 }
 

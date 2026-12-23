@@ -9,5 +9,5 @@ export { lockNote, openNote, type Note } from './notes.ts';
 export { noteEpoch, openWas, renewKeys, renewalText, type Renewal, type Renewed, type Was } from './renew.ts';
 export { askCommit, askWords, keptTo, keyWords, newPart } from './words.ts';
 export { gen1, type Vault } from './gen1.ts';
-export { listAgrees, listHash, mineOf, openFile, openKept, openSaid, openShown, safety, sealFile, sealKept, sealSaid, takeBare, takeList, type About, type InIt, type Kind, type List, type Listed, type Mine, type Taken, type Trusts } from './chat.ts';
+export { listAgrees, listHash, mineOf, openFile, openKept, openSaid, openShown, safety, sameList, sealFile, sealKept, sealSaid, takeBare, takeList, type About, type InIt, type Kind, type List, type Listed, type Mine, type Taken, type Trusts } from './chat.ts';
 export { openGroup as openGen1Group, openPhoto as openGen1File, open as openGen1Said, pair as pairGen1, safety as safetyGen1 } from './chat-gen1.ts';

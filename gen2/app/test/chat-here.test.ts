@@ -1,0 +1,106 @@
+// All of Chat on a device, put together as the app has it, against the real service: what needs InFlite's answer, and what's made of it.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { effect } from '@preact/signals'; import { CallFailed } from '@inflite/client'; import { openOf } from './chat-open.ts';
+import { ADA, MAYA, NAN, TOM, nap, newKey, phone, until, world, type Phone, type World } from './chat-world.ts';
+
+/** With everyone's devices put away after. */
+async function run(people: string[], go: (w: World, on: (account: string, o?: Parameters<typeof phone>[2]) => Promise<Phone>) => Promise<void>) { const w = await world(people), all: Phone[] = []; try { await go(w, async (a, o) => { const d = await phone(w, a, o); all.push(d); return d; }); } finally { for (const d of all) d.stop(); await nap(20); } }
+const says = (words: RegExp, code?: string) => (e: unknown) => { assert.ok(e instanceof CallFailed, String(e)); assert.match(e.message, words); if (code) assert.equal(e.code, code); return true; };
+
+test('asking, saying yes, and talking', () => run([MAYA, TOM], async (w, on) => {
+  const m = await on(MAYA), t = await on(TOM); assert.deepEqual(await m.h.ask({ handle: 'tom' }), { state: 'asked' }); await until(() => t.h.shown.asks.value.length === 1, 'the ask'); assert.equal(m.h.shown.asks.value[0]!.dir, 'out');
+  const c = (await t.h.answer(t.h.shown.asks.value[0]!.id, true))!; assert.ok(c); assert.equal(t.h.shown.asks.value.length, 0); await until(() => m.h.shown.chats.value?.[0]?.id === c, 'the chat'); await m.h.say(c, { t: 'Hello at last' }); await m.gone(); await until(async () => (await t.words(c)).includes('Hello at last'), 'the words');
+  assert.equal((await m.h.ask({ account: TOM })).chat, c, 'they chat already'); assert.deepEqual(await m.h.ask({ handle: 'nobody' }), { state: 'asked' }, 'whether there’s anybody of that name isn’t told');
+}));
+test('no is no, and one that’s asked may be unasked', () => run([MAYA, TOM], async (_, on) => {
+  const m = await on(MAYA), t = await on(TOM); await m.h.ask({ account: TOM }); await until(() => t.h.shown.asks.value.length === 1); await m.h.unask(m.h.shown.asks.value[0]!.id); assert.equal(m.h.shown.asks.value.length, 0); await until(() => !t.h.shown.asks.value.length, 'it to go'); await m.h.unask('ask_gone0000000000000000');
+  await m.h.ask({ account: TOM }); await until(() => t.h.shown.asks.value.length === 1); assert.equal(await t.h.answer(t.h.shown.asks.value[0]!.id, false), undefined); assert.equal(t.h.shown.asks.value.length, 0);
+}));
+test('a link: who it’s from is seen before it’s agreed to, and it’s good for one', () => run([MAYA, TOM, ADA], async (_, on) => {
+  const m = await on(MAYA), t = await on(TOM), a = await on(ADA), { url, until: to } = await m.h.link(), code = url.split('#')[1]!; assert.ok(code && to > Date.now() + 6 * 864e5); assert.deepEqual(await m.h.linkFrom(code), { account: MAYA, name: 'Maya', own: true }); assert.deepEqual(await t.h.linkFrom(code), { account: MAYA, name: 'Maya', own: false }); assert.equal(t.h.shown.chats.value!.length, 0);
+  const c = await t.h.takeLink(code); assert.equal(t.h.shown.chats.value![0]!.id, c); await assert.rejects(a.h.takeLink(code), CallFailed); const again = await m.h.link(); assert.equal((await t.h.linkFrom(again.url.split('#')[1]!)).chat, c, 'they chat already');
+}));
+test('a group: made, somebody added, somebody taken out, left, and everyone has the same list', () => run([MAYA, TOM, ADA, NAN], async (w, on) => {
+  await w.pair(MAYA, TOM); await w.pair(MAYA, ADA); await w.pair(MAYA, NAN); const m = await on(MAYA), t = await on(TOM), a = await on(ADA), n = await on(NAN);
+  const c = await m.h.group('Sunday riders', [TOM, ADA]); const right = async (...d: Phone[]) => { for (const x of d) { await x.look(); await until(() => x.h.groups.who(c).state === 'right', `${x.account} to know who's there`); } }; await right(m, t, a);
+  await t.h.say(c, { t: 'Eight?' }); await until(async () => (await a.words(c)).includes('Eight?'), 'the words'); await m.h.add(c, [NAN]); await right(m, t, a, n); await n.h.say(c, { t: 'Room for one more?' }); await until(async () => (await m.words(c)).includes('Room for one more?')); assert.ok(!(await n.words(c)).includes('Eight?'), 'what was said before isn’t hers');
+  await m.h.add(c, [NAN]); await assert.rejects(t.h.takeOut(c, ADA), CallFailed); await m.h.takeOut(c, ADA); await right(m, t, n); await m.h.say(c, { t: 'Without Ada' }); await until(async () => (await t.words(c)).includes('Without Ada')); await a.look(); assert.ok(!(await a.words(c)).includes('Without Ada')); assert.equal(a.h.shown.chats.value!.find((x) => x.id === c)?.over, 'left');
+  await t.h.leave(c); await right(m, n); assert.deepEqual((await m.h.groups.list(c))!.all.map((x) => x.account).sort(), [MAYA, NAN].sort()); await n.h.say(c, { t: 'Just us, then' }); await until(async () => (await m.words(c)).includes('Just us, then'));
+  await m.h.rename(c, 'Two riders'); await until(() => n.h.shown.chats.value!.find((x) => x.id === c)?.name === 'Two riders'); await m.h.fade(c, 7); await until(() => n.h.shown.chats.value!.find((x) => x.id === c)?.fade === 7);
+}));
+test('two change who’s in a group at once, and both are done', () => run([MAYA, TOM, ADA, NAN], async (w, on) => {
+  await w.pair(MAYA, TOM); await w.pair(MAYA, ADA); await w.pair(TOM, NAN); const m = await on(MAYA), t = await on(TOM), c = await m.h.group('Riders', [TOM]); await t.look(); await Promise.all([m.h.add(c, [ADA]), t.h.add(c, [NAN])]);
+  await m.look(); await t.look(); assert.deepEqual((await m.h.groups.list(c))!.all.map((x) => x.account).sort(), [ADA, MAYA, NAN, TOM].sort()); assert.deepEqual(await t.h.groups.list(c), await m.h.groups.list(c));
+}));
+test('a group whose answer never came is asked for again as it was, and there’s one', () => run([MAYA, TOM], async (w, on) => {
+  await w.pair(MAYA, TOM); const m = await on(MAYA); let lose = true; m.way.after = (n) => { if (n === 'chat.group' && lose) { lose = false; throw new CallFailed('offline'); } }; await assert.rejects(m.h.group('Riders', [TOM]), says(/./, 'offline')); await m.h.group('Riders', [TOM]); await m.look(); assert.equal(m.h.shown.chats.value!.filter((x) => x.kind === 'group').length, 1);
+}));
+test('nobody whose key has changed is put in a group until it’s been said yes to', () => run([MAYA, TOM], async (w, on) => {
+  await w.pair(MAYA, TOM); const m = await on(MAYA); await w.enter(TOM, await newKey()); await m.look(); await assert.rejects(m.h.group('Riders', [TOM]), says(/Tom’s key has changed/)); assert.deepEqual(m.h.warned.value, [TOM]); assert.equal(await m.h.isTheirs(TOM, w.mine(TOM).key), false);
+  await m.h.trust(TOM); assert.equal(await m.h.isTheirs(TOM, w.mine(TOM).key), true); await m.h.group('Riders', [TOM]); await assert.rejects(m.h.group('Others', [ADA]), says(/Only people you chat with/));
+}));
+test('the numbers two people compare are the same for both, and say when they were checked', () => run([MAYA, TOM], async (w, on) => {
+  await w.pair(MAYA, TOM); const m = await on(MAYA), t = await on(TOM), a = await m.h.safety(TOM); assert.equal(a.digits.length, 12); assert.ok(a.digits.every((x) => /^\d{5}$/.test(x))); assert.deepEqual(a, { ...await t.h.safety(MAYA) }); const at = Date.now(); await m.h.check(TOM, true);
+  const b = await m.h.safety(TOM); assert.ok(b.checked! >= at && !b.changed); await w.enter(TOM, await newKey()); await m.look(); const c = await m.h.safety(TOM); assert.equal(c.changed, true); assert.equal(c.checked, undefined); assert.notDeepEqual(c.digits, a.digits, 'they’re of the key there is now'); await m.h.check(TOM, true); assert.ok(!(await m.h.safety(TOM)).changed);
+  await m.h.check(TOM, false); assert.equal((await m.h.safety(TOM)).checked, undefined);
+}));
+test('forwarded with its photo, under keys of its own, and one to be seen once isn’t', () => run([MAYA, TOM, ADA], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), to = await w.pair(MAYA, ADA), m = await on(MAYA), t = await on(TOM), a = await on(ADA), file = new Blob(['the harbour at dusk'], { type: 'image/jpeg' }); await t.h.say(c, { t: 'Look', files: [{ id: 'p1', file, kind: 'photo', alt: 'The harbour' }] }); await until(async () => (await m.words(c)).includes('Look'));
+  const id = await m.said(c, 'Look'); await m.h.forward([id], [to], 'From Tom'); await m.gone(); await until(async () => (await a.words(to)).join() === 'Look,From Tom', 'both, in order'); const there = await a.said(to, 'Look'), was = await openOf(m, id), is = await openOf(a, there); assert.equal(is.fwd, true); assert.equal(is.files![0]!.alt, 'The harbour'); assert.notEqual(is.files![0]!.k, was.files![0]!.k); assert.notEqual(is.files![0]!.id, was.files![0]!.id);
+  assert.equal(await (await a.h.fileOf(there, is.files![0]!.id)).text(), 'the harbour at dusk'); await t.h.say(c, { t: 'Once', files: [{ id: 'p2', file, kind: 'photo', once: true }] }); await until(async () => (await m.words(c)).includes('Once')); await assert.rejects(m.h.forward([await m.said(c, 'Once')], [to]), says(/seen once/));
+}));
+test('forwarded to several, it goes to all of them or to none', () => run([MAYA, TOM, ADA, NAN], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), to = [await w.pair(MAYA, ADA), await w.pair(MAYA, NAN)], m = await on(MAYA); await m.h.say(c, { t: 'Look', files: [{ id: 'p1', file: new Blob(['the harbour'], { type: 'image/jpeg' }), kind: 'photo' }] }); await m.gone(); const id = await m.said(c, 'Look'), before = (await m.db.filesHere()).length;
+  const real = m.db.write; let n = 0; m.db.write = async (x) => { if (x.some((y) => y.in === 'files' && 'put' in y && y.put.out) && ++n === 2) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); return real(x); }; await assert.rejects(m.h.forward([id], to), says(/isn’t room/)); assert.deepEqual([(await m.db.all('out')).length, (await m.db.filesHere()).length], [0, before]);
+  await assert.rejects(m.h.forward([id], to, 'x'.repeat(8001)), says(/too long/)); m.db.write = real; await m.gone(); for (const x of to) assert.deepEqual(await m.words(x), []); await m.h.forward([id], to, 'See'); await m.gone(); for (const x of to) assert.deepEqual(await m.words(x), ['Look', 'See']);
+}));
+test('one to be seen once is seen once', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await t.h.say(c, { t: 'Once', files: [{ id: 'p2', file: new Blob(['a secret'], { type: 'image/jpeg' }), kind: 'photo', once: true }] }); await until(async () => (await m.words(c)).includes('Once')); const id = await m.said(c, 'Once'), f = (await openOf(m, id)).files![0]!.id;
+  assert.equal(await (await m.h.openOnce(id, f)).text(), 'a secret'); await w.DB.prepare('UPDATE opened SET "at" = "at" - 360000').run(); await assert.rejects(m.h.openOnce(id, f), says(/already opened/)); await m.look(); assert.equal((await m.h.shown.line(id))!.files[0]!.seen, true); assert.equal((await m.db.filesHere()).length, 0);
+}));
+test('a photo as an address, for as long as it’s looked at', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA); await m.h.say(c, { t: 'Mine', files: [{ id: 'p', file: new Blob(['x'], { type: 'image/jpeg' }), kind: 'photo' }] }); await m.gone(); const id = await m.said(c, 'Mine'), p = m.h.photo(id, (await openOf(m, id)).files![0]!.id); assert.equal(p.url.value, undefined); const leave = p.use(); await until(() => p.url.value?.startsWith('blob:'), 'the address'); leave();
+  const none = m.h.photo(id, 'cfl_none'); none.use(); await until(() => none.url.value === null);
+}));
+test('who’s read it follows them', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await m.h.say(c, { t: 'Read this' }); await m.gone(); const id = await m.said(c, 'Read this'); let now = m.h.readBy(id); const off = effect(() => { now = m.h.readBy(id); }); await until(async () => (await t.words(c)).length); await t.look(); await until(() => now.got.length + now.not.length === 1, 'somebody it’s for'); assert.equal(now.read.length, 0);
+  await t.h.send.read(c, (await t.db.said(id))!.at); await until(() => now.read[0]?.who.account === TOM, 'it to be read'); off();
+}));
+test('what’s written is put away once it’s said, and only once it’s been kept', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA, { off: true }); m.online.value = true; await m.look(); m.online.value = false; await m.h.kept.write(c, { t: 'half a though' }); await assert.rejects(m.h.say(c, { t: 'x'.repeat(8001) }), says(/too long/)); assert.equal((await m.h.kept.draft(c))!.t, 'half a though');
+  await m.h.say(c, { t: 'half a thought' }); assert.equal((await m.h.kept.draft(c))?.t ?? '', ''); await m.h.kept.write(c, { t: 'and more' }); await m.h.say(c, { t: '', card: { is: 'place', name: 'Quay House' } }); assert.equal((await m.h.kept.draft(c))!.t, 'and more', 'a card sent meanwhile isn’t what was being written'); m.online.value = true; await m.gone();
+}));
+test('what’s written while the last one’s still being made ready isn’t put away with it', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA), slow = new Blob(['x'.repeat(2e6)], { type: 'application/pdf' }), said = async (draft: string, what: Parameters<Phone['h']['say']>[1], next?: string) => { await m.h.kept.write(c, { t: draft }); const going = m.h.say(c, what); if (next !== undefined) await m.h.kept.write(c, { t: next }); await going; return (await m.h.kept.draft(c))?.t ?? ''; };
+  assert.equal(await said('Here', { t: 'Here', files: [{ id: 'f1', file: slow, kind: 'file', name: 'Ferry.pdf' }] }, 'Did it come?'), 'Did it come?'); assert.equal(await said('Hel', { t: 'Hello' }), '', 'the last letters needn’t have been kept yet'); assert.equal(await said('Hello!', { t: 'Hello' }), 'Hello!'); await m.h.kept.write(c, { t: 'Hello!' }); void m.h.kept.write(c, { t: 'Hello' }); await m.h.say(c, { t: 'Hello' }); assert.equal(await m.h.kept.draft(c), null, 'what was still being kept is waited for');
+  assert.equal(await said('Ok', { t: 'Ok', files: [{ id: 'f3', file: slow, kind: 'file' }] }, 'Ok so tomorrow at nine'), 'Ok so tomorrow at nine', 'though it begins the same'); assert.equal(await said('', { t: '', files: [{ id: 'f2', file: slow, kind: 'file' }] }), '');
+}));
+test('ended, blocked, and told about', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await t.h.say(c, { t: 'Something unkind' }); await until(async () => (await m.words(c)).length); const id = await m.said(c, 'Something unkind'); let sent: { said: { msg: string; k?: string; t: string }[] } | undefined; m.way.before = (n, ask) => { if (n === 'chat.report') sent = (ask as { body: never }).body; };
+  await m.h.report(TOM, { why: 'threats' }, [id]); const rows = (await w.DB.prepare('SELECT * FROM reports').all<{ said: string }>()).results, kept = JSON.parse(rows[0]!.said) as { msg: string; checked: boolean }[]; assert.equal(rows.length, 1); assert.deepEqual(kept.map((x) => [x.msg, x.checked]), [[id, true]], 'the key sent with it opens it');
+  // (one that can't be opened here isn't left out without a word: nothing goes)
+  const n = m.asked.length; await assert.rejects(m.h.report(TOM, { why: 'threats' }, [id, 'msg_none']), says(/Untick it, then send again/)); assert.equal(m.asked.slice(n).filter((x) => x === 'chat.report').length, 0); assert.deepEqual(sent!.said.map((x) => [x.msg, x.t]), [[id, 'Something unkind']]); assert.ok(sent!.said[0]!.k, 'the key to that one');
+  await m.h.block(TOM, true); assert.deepEqual((await m.h.blocked()).map((x) => x.account), [TOM]); await m.h.block(TOM, false); assert.deepEqual(await m.h.blocked(), []);
+}));
+test('ending a chat, and what’s here of it', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA); await m.h.say(c, { t: 'Goodbye' }); await m.gone(); assert.equal((await m.h.onDevice()).messages, 1); await m.h.end(c); assert.equal(m.h.shown.chats.value!.find((x) => x.id === c)?.over, 'ended');
+}));
+test('how they like things', () => run([MAYA, TOM], async (_, on) => { const m = await on(MAYA), two = await on(MAYA); await m.h.setMe({ receipts: false }); assert.equal(m.h.shown.mine.value!.receipts, false); await until(() => two.h.shown.mine.value?.receipts === false, 'the other device'); }));
+test('a key that isn’t this person’s own is said, after another look, and one brought across elsewhere isn’t', () => run([MAYA, TOM], async (w, on) => {
+  const old = w.keys.get(MAYA)!.slice(); let has = old, looks = 0; const m = await on(MAYA, { keys: () => has, renew: async () => { looks++; has = w.keys.get(MAYA)!; } }); assert.equal(m.h.right.value, true); await w.enter(MAYA, await newKey()); await m.look(); await until(() => looks === 1); await until(() => m.h.right.value); assert.equal(m.h.right.value, true);
+  const n = await on(MAYA, { keys: () => old, renew: async () => {} }); await until(() => !n.h.right.value, 'it to be said');
+}));
+test('found where it was said, and before signing out what can go goes', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await m.h.say(c, { t: 'The café by the quay' }); await m.h.flush(); assert.equal((await m.db.all('out')).length, 0); await until(async () => (await t.words(c)).length); const [f] = await t.h.search('cafe'); assert.equal(f!.sub, 'Maya: The café by the quay'); assert.equal(f!.chatId, c); t.online.value = false; assert.equal((await t.h.search('quay')).length, 1, 'with no connection too');
+}));
+test('what fades isn’t forwarded, whichever of the two it is that fades', () => run([MAYA, TOM, ADA], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), to = await w.pair(MAYA, ADA), m = await on(MAYA), t = await on(TOM); await t.h.say(c, { t: 'Before' }); await until(async () => (await m.words(c)).includes('Before')); await m.h.fade(c, 7); await t.look(); await t.h.say(c, { t: 'Between us' }); await until(async () => (await m.words(c)).includes('Between us'));
+  for (const x of ['Before', 'Between us']) await assert.rejects(m.h.forward([await m.said(c, x)], [to]), says(/can’t be forwarded/)); await m.h.fade(c, null); await assert.rejects(m.h.forward([await m.said(c, 'Between us')], [to]), says(/can’t be forwarded/), 'it still goes'); await m.h.forward([await m.said(c, 'Before')], [to]); await m.gone(); assert.deepEqual(await m.words(to), ['Before']);
+}));
+test('only the key whose numbers were shown is agreed to, or checked', () => run([MAYA, TOM], async (w, on) => {
+  await w.pair(MAYA, TOM); const m = await on(MAYA), change = async () => { await w.enter(TOM, await newKey()); await m.look(); }; await m.h.safety(TOM); await change(); await assert.rejects(m.h.check(TOM, true), says(/compare the numbers again/)); await m.h.safety(TOM); await change();
+  for (const go of [() => m.h.check(TOM, true), () => m.h.trust(TOM)]) await assert.rejects(go(), says(/compare the numbers again/)); assert.deepEqual(m.h.warned.value, [TOM]); await m.h.safety(TOM); await m.h.check(TOM, true); assert.deepEqual(m.h.warned.value, []); assert.ok((await m.h.safety(TOM)).checked); await m.h.check(TOM, false);
+}));
+test('a group whose answer was no answer is asked for again as it was; and somebody who’s been taken out already is out', () => run([MAYA, TOM, ADA], async (w, on) => {
+  await w.pair(MAYA, TOM); await w.pair(MAYA, ADA); const m = await on(MAYA, { deaf: true }); let lose = 'chat.group'; m.way.after = (n) => { if (n === lose) { lose = ''; throw new CallFailed('broken'); } }; await assert.rejects(m.h.group('Riders', [TOM, ADA]), CallFailed); const c = await m.h.group('Riders', [TOM, ADA]); await m.look(); assert.equal(m.h.shown.chats.value!.filter((x) => x.kind === 'group').length, 1);
+  lose = 'chat.out'; await assert.rejects(m.h.takeOut(c, ADA), CallFailed); await m.h.takeOut(c, ADA); assert.deepEqual((await m.h.groups.list(c))!.all.map((x) => x.account), [MAYA, TOM]);
+}));

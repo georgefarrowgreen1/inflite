@@ -55,7 +55,7 @@ export function Text({ children, size = 3, tone, strong, num, as: As = 'p', live
 }
 export const Hidden = ({ children, live }: Kids & { live?: boolean }) => <span class="i-sr" aria-live={live ? 'polite' : undefined}>{children}</span>;
 /** The small heading over a group. Put a plain Button in `end` for "See all" and the like. */
-export const Label = ({ children, end }: Kids & { end?: ComponentChildren }) => <div class="i-lb"><h2 style={{ font: 'inherit' }}>{children}</h2>{end}</div>;
+export const Label = ({ children, end }: Kids & { end?: ComponentChildren }) => <div class="i-lb">{children ? <h2 style={{ font: 'inherit' }}>{children}</h2> : <span />}{end}</div>;
 /** Long-form reading or a rendered note. Pass already-safe HTML, or children. */
 export const Prose = ({ html, children }: Kids & { html?: string }) => html === undefined ? <div class="i-prose">{children}</div> : <div class="i-prose" dangerouslySetInnerHTML={{ __html: html }} />;
 

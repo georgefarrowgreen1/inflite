@@ -26,6 +26,6 @@ export const searchViews: Pick<Handlers<'core', Env>, 'search'> = {
     // (a name counts for more than a mention, and of two that match as well, the one touched last comes first)
     const look = async (match: string) => (await c.env.DB.prepare("SELECT i.*, snippet(found, 3, '', '', '…', 14) AS snip FROM found JOIN items i ON i.n = found.rowid WHERE found MATCH ?1 AND i.deleted IS NULL AND i.sealed = 0 AND i.space IN (SELECT value FROM json_each(?2)) AND i.type IN (SELECT value FROM json_each(?3)) ORDER BY round(bm25(found, 0, 0, 10, 1), 1), i.updated DESC LIMIT ?4").bind(match, spaces, JSON.stringify(types), limit).all<Row & { snip: string }>()).results;
     let rows = await look(words.join(' ')); if (!rows.length && words.length > 1) rows = await look(words.join(' OR '));
-    return { results: rows.map((r) => { const i = toItem(r, c.actor), b = brief({ ...i, title: i.title || 'Untitled' }, zone), snippet = clip(i.type === 'activity' ? near(i.data.notes, q) : i.type === 'money' ? '' : r.snip ?? '', 200); return { ...b, ...priced(i), ...(snippet && snippet !== b.detail ? { snippet } : {}) }; }) };
+    return { results: rows.map((r) => { const i = toItem(r, c.actor), b = brief({ ...i, title: i.title || 'Untitled' }, zone, c.actor.units), snippet = clip(i.type === 'activity' ? near(i.data.notes, q) : i.type === 'money' ? '' : r.snip ?? '', 200); return { ...b, ...priced(i), ...(snippet && snippet !== b.detail ? { snippet } : {}) }; }) };
   },
 };

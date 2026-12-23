@@ -10,14 +10,18 @@ import { DAY, addDays, dayAt, timeAt, zoneOr } from './when.ts';
 
 /** "Flood alerts", "wind advisories", "flood watches". */
 const manyOf = (name: string) => `${name.replace(/y$/, 'ie').replace(/ch$/, 'che')}s`;
+/** When a warning's for, to go after its name: " until 18:00", " from 03:00 to 15:00 tomorrow", or nothing, when it's in force until it's lifted. `later`: it may be read tomorrow, so every day is named. */
+export function during(w: Pick<Official, 'onset' | 'expires'>, zone: string, now: number, later = false): string {
+  const today = dayAt(zone, now), next = addDays(today, 1), dayOf = (t: number) => dayAt(zone, timeAt(zone, t) === '00:00' ? t - 1 : t), from = w.onset ? Date.parse(w.onset) : now, to = w.expires ? Date.parse(w.expires) : null, day = dayAt(zone, from);
+  const clock = (t: number) => { const s = timeAt(zone, t); return s === '00:00' ? 'midnight' : s; }, on = (d: string) => later ? ` on ${dayName(d, addDays(today, -2))}` : d === today ? '' : d === next ? ' tomorrow' : ` on ${dayName(d, today)}`, at = (t: number) => `${clock(t)}${on(dayOf(t))}`;
+  return from <= now ? to === null ? '' : ` until ${at(to)}` : to === null ? ` from ${at(from)}` : dayOf(to) === day ? ` from ${clock(from)} to ${clock(to)}${on(day)}` : ` from ${at(from)} until ${at(to)}`;
+}
 /** The official warnings for a day, the worst first and by whoever gave them out: "Met Office: amber wind warning until 18:00. Environment
  *  Agency: 2 flood alerts." One that begins in the night is said too, as the next morning's would come after it. */
 export function warned(all: Official[], zone: string, now: number): string {
-  const today = dayAt(zone, now), next = addDays(today, 1), said = new Map<string, { by: string; name: string; when: string; n: number }>(), dayOf = (t: number) => dayAt(zone, timeAt(zone, t) === '00:00' ? t - 1 : t);
-  const clock = (t: number) => { const s = timeAt(zone, t); return s === '00:00' ? 'midnight' : s; }, on = (d: string) => d === today ? '' : d === next ? ' tomorrow' : ` on ${dayName(d, today)}`, at = (t: number) => `${clock(t)}${on(dayOf(t))}`;
+  const said = new Map<string, { by: string; name: string; when: string; n: number }>();
   for (const w of all) {
-    const from = w.onset ? Date.parse(w.onset) : now, to = w.expires ? Date.parse(w.expires) : null; if (from >= now + DAY || (to !== null && to <= now)) continue;
-    const day = dayAt(zone, from), when = from <= now ? to === null ? '' : ` until ${at(to)}` : to === null ? ` from ${at(from)}` : dayOf(to) === day ? ` from ${clock(from)} to ${clock(to)}${on(day)}` : ` from ${at(from)} until ${at(to)}`;
+    const from = w.onset ? Date.parse(w.onset) : now, to = w.expires ? Date.parse(w.expires) : null; if (from >= now + DAY || (to !== null && to <= now)) continue; const when = during(w, zone, now);
     const name = nameOf(w).toLowerCase(), key = `${w.issuer}|${name}${when}`, had = said.get(key); if (had) had.n++; else said.set(key, { by: w.issuer, name, when, n: 1 });
   }
   const lines = [...said.values()], shown = lines.slice(0, 2), rest = lines.slice(2).reduce((n, l) => n + l.n, 0);

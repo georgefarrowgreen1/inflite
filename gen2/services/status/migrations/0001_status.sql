@@ -20,7 +20,8 @@ CREATE TABLE versions (version TEXT PRIMARY KEY, at INTEGER NOT NULL) WITHOUT RO
 -- fails: refused since then.
 CREATE TABLE subs (hash TEXT PRIMARY KEY, sub TEXT NOT NULL, parts TEXT NOT NULL DEFAULT '[]', works INTEGER NOT NULL DEFAULT 1, own INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL, worked INTEGER, fails INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
 -- Still to be told. One row for each thing said to each of 'own' (the owner's browsers), 'email' and 'subs' (everyone else's), done
--- when it's gone. after: the last one of `subs` that was sent it, so that the next turn goes on from there.
+-- when it's gone. after: how far it's got among the browsers it's for, so that the next turn goes on
+-- from there, in JSON (Left, in ../src/tell.ts). 'email' has none.
 CREATE TABLE tell (id TEXT NOT NULL, way TEXT NOT NULL CHECK (way IN ('own', 'email', 'subs')), note TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, next INTEGER NOT NULL, after TEXT, PRIMARY KEY (id, way)) WITHOUT ROWID;
 -- How often one address has asked to be told, this hour. who: a hash with a salt that's thrown away each day (`meta.salt`), never the address.
 CREATE TABLE turns (who TEXT NOT NULL, hour INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (who, hour)) WITHOUT ROWID;

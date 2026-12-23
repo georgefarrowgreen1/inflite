@@ -41,6 +41,12 @@ test('told again once it’s been copied and replaced since, it’s still the fi
   const again = await s.finish(ada, upload); assert.equal(again.item.id, id); await refused(s.undo(ada, again.journal), /changed since/); assert.equal(await s.open(ada, copy.item.id), 'two');
   await s.remove(ada, id); await refused(s.finish(ada, upload), /not_found/);
 });
+test('told again after its answer was lost: one that landed says so, whatever’s become of it since, and one that was refused never does', async () => {
+  const s = await shelf(), gone = async (who: typeof ada, id: string) => { const r = await s.core.call(who, 'file.finish', { params: { id }, body: { etags: ['p1'] } }); assert.ok(!r.ok); assert.equal(r.error.code, 'not_found'); return r.error.field; };
+  const { upload } = await s.start(ada, 'a.txt', 3); await s.part(ada, upload, 'one'); const { item } = await s.finish(ada, upload); await s.remove(ada, item.id); assert.equal(await gone(ada, upload), 'landed'); await s.core.ok(ada, 'bin.empty', { body: { before: new Date(Date.now() + 1000).toISOString() } }); assert.equal(await gone(ada, upload), 'landed');
+  const b = await s.up(ada, 'b.txt', 'one'), over = (await s.start(ada, 'b.txt', 3, { replaces: b.id })).upload; await s.part(ada, over, 'two'); await s.finish(ada, over); await s.up(ada, 'b.txt', 'three', { replaces: b.id }); await s.remove(ada, b.id); assert.equal(await gone(ada, over), 'landed');
+  const no = (await s.start(maya, 'c.txt', 3, { space: 'spc_home' })).upload; await s.part(maya, no, 'one'); await s.db.prepare("DELETE FROM members WHERE account = 'acc_maya'").run(); await refused(s.finish(maya, no), /not_allowed/); assert.equal(await gone(maya, no), undefined);
+});
 test('told again before the first has answered, it’s one file, or one replacement, and neither is told it failed', async () => {
   const s = await shelf(), one = (await s.start(ada, 'a.txt', 3)).upload; await s.part(ada, one, 'one'); const [a, b] = await Promise.all([s.finish(ada, one), s.finish(ada, one)]); assert.equal(a.item.id, b.item.id); assert.equal(a.journal, b.journal); const id = a.item.id;
   const two = (await s.start(ada, 'a.txt', 3, { replaces: id })).upload; await s.part(ada, two, 'two'); const said = await Promise.all([s.finish(ada, two), s.finish(ada, two)]); assert.deepEqual(said.map((r) => r.item.version), [2, 2]); assert.equal(said[0].journal, said[1].journal); await s.settled();

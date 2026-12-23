@@ -6,7 +6,8 @@ import type { Env } from '../env.ts';
 type Spot = { name: string; lat: number; lon: number };
 /** What it tells someone of, and where, as it keeps it. */
 export interface OldNotify { places: (Spot & { rain: boolean; warn: boolean })[]; brief: Spot | null; briefAt: string; email: { warn: boolean; brief: boolean } }
-export type Older = AnswerOf<'weather.choices'>['older'];
+/** (whether they said to leave it so is kept here, by choices.ts) */
+export type Older = Omit<NonNullable<AnswerOf<'weather.choices'>['older']>, 'left'> | null;
 
 /** What it still tells them of rain and warnings, in words to show; null when that's nothing, or it's told from here now. */
 export async function olderOf(_env: Env, _actor: Actor, _now: number): Promise<Older> { return null; }

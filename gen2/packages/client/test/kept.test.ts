@@ -87,3 +87,13 @@ test('two tabs, a line that comes and goes, and a slow disk: everything ends as 
     server.net = 'up'; await until(async () => { await tabs[0]!.flush(); return !(await base.all('queue')).length; }); await rest(); assert.deepEqual([...want.keys()].map((id) => server.items.get(id)?.title ?? null), [...want.values()], `round ${round}`); for (const t of tabs) assert.deepEqual([t.unwritten.value, t.waiting.value, t.problems.value.length], [0, 0, 0], `round ${round}`);
   }
 });
+
+test('the Bin’s kept answer isn’t let go when something’s removed elsewhere, and is when its space is left', async () => {
+  const { server, t, db } = await signed(), { id } = await t.items.make(note('<p>One</p>')).saved; const row = { id, type: 'document', title: 'Packing', space: 'me', source: 'inflite', updated: '', removed: '', goes: '', inside: 0, mine: true }, answers = async () => (await db.all('answers')).map(([k]) => k).filter((k) => k.startsWith('bin.list'));
+  await db.write([{ in: 'answers', key: 'bin.list {"query":{}}', put: { name: 'bin.list', ask: { query: {} }, raw: { items: [row], next: null, kinds: [] }, at: 1 } }, { in: 'answers', key: 'bin.list {"query":{"q":"x"}}', put: { name: 'bin.list', ask: { query: { q: 'x' } }, raw: { items: [{ ...row, id: 'itm_2', space: 'spc_club' }], next: null, kinds: [] }, at: 1 } }]); await rest();
+  const before = t.stirred.value; server.thereGone(id); await t.pull(); assert.ok(t.stirred.value > before); assert.equal((await answers()).length, 2);
+});
+test('whoever signs out, or whose sign-in ran out, is named once it’s wiped, in the tab that did it', async () => {
+  const server = core(), outs: unknown[][] = [], { b, t } = await signed(server, memoryDb(), { out: (...a) => { outs.push(['one', ...a]); } }), two = b.tab({ out: (...a) => { outs.push(['two', ...a]); } }); await two.start(); assert.equal(await t.same(), true);
+  server.who = null; await t.check(); await rest(); assert.deepEqual(outs, [['one', 'acc_ada', 'ended'], ['two']]); assert.equal(await t.same(), false); outs.length = 0; server.who = person(); await t.signedIn(person()); await rest(); await t.signedOut(); await rest(); assert.deepEqual(outs, [['one', 'acc_ada', 'on purpose'], ['two']]);
+});

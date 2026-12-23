@@ -59,7 +59,7 @@ async function list(c: Context<'mail.list', Env>): Promise<AnswerOf<'mail.list'>
   let threads = all.filter((r) => !r.g || (!drafts?.has(r.row.id) && (!one || q.box === 'drafts' || r.row.labels.some((l) => lower(l) === one)))).map((r) => r.row);
   // (Gen 1 lists its Trash by the messages' own times. By when each went in, as far as that's known, is the order here)
   if (q.box === 'bin' && there) { const when = (t: typeof threads[number]) => Date.parse(t.binned ?? t.at), theirs = new Map((await said(env, c.mine, threads.filter((t) => gen1.isGen1(t.id)))).map((t) => [t.id, t])); threads = threads.map((t) => theirs.get(t.id) ?? t).sort((x, y) => when(y) - when(x)); if (counted && !q.q && !q.person) c.later(looked(env, actor, +c.now).catch((e) => broke('gen1:bin', e))); }
-  return { threads, next, unread: unread + (there?.unread ?? 0), ...(n === null ? {} : { count: n + (counted === 'bin' ? there?.bin ?? 0 : 0) }), missing, ...(split ? { split: { ...split, people: split.people + (there?.split.people ?? 0), updates: split.updates + (there?.split.updates ?? 0) } } : {}) };
+  return { threads, next, unread: unread + (there?.unread ?? 0), ...(n === null ? {} : { count: n + (counted === 'bin' ? there?.bin ?? 0 : 0), now: iso(+c.now) }), missing, ...(split ? { split: { ...split, people: split.people + (there?.split.people ?? 0), updates: split.updates + (there?.split.updates ?? 0) } } : {}) };
 }
 
 /* ---- one conversation ---- */

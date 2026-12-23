@@ -42,7 +42,7 @@ export function flush(): Promise<void> {
 /** What it's done to: when one has to wait, whatever's been done to the same thing since waits behind it. */
 const about = (j: Job) => j.do === 'change' || j.do === 'wrong' ? j.thread : j.do === 'bin' ? j.id : j.do === 'read' ? 'read' : j.do === 'sender' ? j.body.address : j.draft.id;
 let soon: ReturnType<typeof setTimeout> | undefined;
-/** False: there's no connection, or nobody's signed in, and the rest wait too. `later`: InFlite can't do this one just now (their mail may be moving), so it's kept, and asked again. */
+/** False: there's no connection, or nobody's signed in, or their account's on its way out, and the rest wait too. `later`: InFlite can't do this one just now (their mail may be moving), so it's kept, and asked again. */
 async function run(j: Job): Promise<boolean | 'later'> {
   flying = j.key; let before: Before | null = null; const watcher = watching.get(j.key), mine = who;
   try {
@@ -50,7 +50,7 @@ async function run(j: Job): Promise<boolean | 'later'> {
     if (j.do === 'change') before = (await call('mail.change', { params: { id: j.thread }, body: j.body, key: j.key })).before; else if (j.do === 'read') before = await readThem(j); else if (j.do === 'sender') before = (await call('mail.sender', { body: j.body, key: j.key })).before; else if (j.do === 'wrong') { await call('mail.wrong', { params: { id: j.thread }, body: j.body, key: j.key }); before = []; } else if (j.do === 'draft') { const { id: _, ...body } = bodyOf(j.draft); await call('mail.draft', { params: { id: j.draft.id }, body, key: j.key }); } else if (j.do === 'bin') await call('mail.draft.remove', { params: { id: j.id }, key: j.key });
     else { const { id } = await call('mail.send', { body: bodyOf(j.draft), key: j.key }); if (watcher) watcher.ok(id); else say(`${titled(j.draft)} has gone`); }
   } catch (e) {
-    const f = failed(e); if (mine !== who || f.code === 'offline' || f.code === 'signed_out') { flying = ''; return false; }
+    const f = failed(e); if (mine !== who || f.code === 'offline' || f.code === 'signed_out' || f.field === 'leaving') { flying = ''; return false; }
     // (someone who's watching it go is told instead, and has it back as a draft)
     if (f.code === 'busy' && !watcher) { flying = ''; clearTimeout(soon); soon = setTimeout(() => void flush(), Math.min(Math.max(f.retry ?? 60, 1), 300) * 1000); return 'later'; }
     before = partOf(post.peek().find((x) => x.key === j.key));
@@ -147,5 +147,6 @@ export async function attach(file: File, told: (done: number) => void, signal: A
 /* ---- keeping at it ---- */
 /** What was waiting when the page was last open goes as soon as it can. */
 function begin() { const mine = who; begun = kept.get<Job[]>(NAME).then((all) => { if (mine === who) post.value = (all ?? []).map(unwatched); }, () => {}); void flush(); }
-let who = me.peek()?.account; me.subscribe((m) => { if (m?.account !== who) { who = m?.account; post.value = []; if (m) begin(); } }); if (who) begin();
+let who = me.peek()?.account, leaves = me.peek()?.leaves;
+me.subscribe((m) => { const stays = !!leaves && !m?.leaves; leaves = m?.leaves; if (m?.account !== who) { who = m?.account; post.value = []; if (m) begin(); } else if (stays) void flush(); }); if (who) begin();
 online.subscribe((yes) => { if (yes) void flush(); });
