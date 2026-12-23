@@ -86,6 +86,43 @@ export const AWAY = words(`astra-api astra-cloud-client astra-handoff astra-pres
 /** What Astra for Mac puts between the engine and its own Bluetooth and screen: the engine's tests ride through it. */
 export const MAC = words('bluetooth metal');
 
+/* ---- its look ---- */
+/** What it's drawn with: its own stylesheet, and what it borrowed from one that all of Fitness shared. Whatever's different here is in css/bridge.css, which is ours, so this one is never changed by hand. */
+export const SHEET = { 'css/astra.css': ['fitness/alpine.css', 'fitness/interface.css'] };
+/** Its pictures, as they are. */
+export const PICTURES = { 'img/astra-coast.webp': 'fitness/astra-coast.webp', 'img/astra-pass.webp': 'fitness/astra-pass.webp' };
+/** Where something ends that began at `i`: past its strings, comments and brackets, the first of `stops` that's not inside any. */
+function upTo(s, i, stops) {
+  for (let deep = 0; i < s.length; i++) { const c = s[i]; if (c === '/' && s[i + 1] === '*') i = s.indexOf('*/', i) + 1; else if (c === '"' || c === "'") { while (s[++i] !== c) if (s[i] === '\\') i++; } else if (!deep && stops.includes(c)) return i; else if ('([{'.includes(c)) deep++; else if (')]}'.includes(c)) deep--; }
+  return s.length;
+}
+const apart = (s, by = ',') => { const all = []; for (let i = 0; i <= s.length;) { const to = upTo(s, i, by); all.push(s.slice(i, to)); i = to + 1; } return all; };
+/** A stylesheet's rules in order, each with what's said above it. */
+export function rulesOf(text) {
+  const all = []; for (let i = 0; i < text.length;) { const said = /^(?:\s|\/\*[^]*?\*\/)*/.exec(text.slice(i))[0], at = i + said.length; if (at >= text.length) break; const open = upTo(text, at, '{;'); if (text[open] !== '{') { all.push({ said, head: text.slice(at, open + 1) }); i = open + 1; continue; } const shut = upTo(text, open + 1, '}'); all.push({ said, head: text.slice(at, open).trim(), body: text.slice(open + 1, shut) }); i = shut + 1; }
+  return all;
+}
+const WITHIN = /^@(media|supports|container|starting-style)\b/;
+/** The rules of `text` that could ever be about what the engine draws: `named` says whether it has a class. What a page was set to there (its glass, its theme) is never so here. */
+export function drawn(text, named) {
+  const can = (s) => { const inner = /:(is|where|has)\(/.exec(s); if (inner) { const from = inner.index + inner[0].length, to = upTo(s, from, ')'); return apart(s.slice(from, to)).some(can) && can(s.slice(0, inner.index) + s.slice(to + 1)); } return !/^(:root|html)\[/.test(s.trim()) && [...s.matchAll(/\.(-?[a-z_][\w-]*)/gi)].every(([, c]) => named(c)); };
+  const without = (s) => { for (let m; (m = /:not\(/.exec(s));) s = s.slice(0, m.index) + s.slice(upTo(s, m.index + 5, ')') + 1); return s; };
+  const keep = (rules) => rules.flatMap((r) => { if (WITHIN.test(r.head)) { const inside = keep(rulesOf(r.body)); return inside.length ? [{ ...r, body: `${written(inside)}\n` }] : []; } if (r.head.startsWith('@')) return [r]; const all = apart(r.head), mine = all.filter((s) => can(without(s))); return mine.length ? [mine.length === all.length ? r : { ...r, head: mine.map((s) => s.trim()).join(',') }] : []; });
+  return keep(rulesOf(text));
+}
+export const written = (rules) => rules.map((r) => r.said + r.head + (r.body === undefined ? '' : ` {${r.body}}`)).join('');
+/** All of its look: every rule it could need, and no name for a movement that nothing makes. */
+export function look([own, shared], engine) {
+  const words = new Set(engine.flatMap((t) => t.replace(/^\s*\/\/.*$/gm, '').match(/[\w-]+/g) ?? [])), named = (c) => words.has(c), ours = (s) => [...s.matchAll(/\.((?:rr|ac|al|as|ax|ag|ae|ar|aj|at)(?:-[\w-]+)?)(?![\w-])/g)].some(([, c]) => named(c));
+  const only = (rules, uses) => rules.flatMap((r) => { if (WITHIN.test(r.head)) { const inside = only(rulesOf(r.body), uses); return inside.length ? [{ ...r, body: `${written(inside)}\n` }] : []; } return (r.head === ':root' ? [...r.body.matchAll(/(--[\w-]+)\s*:/g)].some(([, v]) => uses.has(v)) : r.head.startsWith('@') || ours(r.head)) ? [r] : []; });
+  const mine = written(drawn(own, named)), uses = new Set([...mine.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1])), theirs = written(only(drawn(shared, named), uses)), all = `${theirs.trim()}\n\n${mine.trim()}\n`;
+  // (a change of view is the page's, whoever makes it: these are only for one made in a ride)
+  const inRide = (r) => r.head.startsWith('::view-transition') ? { ...r, head: apart(r.head).map((s) => `:root:has(dialog.rr[open])${s.trim()}`).join(',') } : r;
+  const used = (r) => { const name = /^@keyframes\s+([\w-]+)/.exec(r.head)?.[1]; return !name || new RegExp(`animation(-name)?\\s*:[^;}]*(?<![\\w-])${name}(?![\\w-])`).test(all); };
+  const moving = (rules) => rules.flatMap((r) => { if (!WITHIN.test(r.head)) return used(r) ? [r] : []; const inside = moving(rulesOf(r.body)); return inside.length ? [{ ...r, body: `${written(inside)}\n` }] : []; });
+  return `${written(moving(rulesOf(all).map(inRide)))}\n`;
+}
+
 /* ---- a file in its pieces ---- */
 /** Everything from one line that begins in the first column to the next that does, but for one that only closes what was open. A comment goes with what's under it. */
 export function pieces(text) {
@@ -103,6 +140,7 @@ function take(text, { from, only, without }) {
 
 /* ---- bringing it ---- */
 const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
+const bytes = (cwd, ...a) => execFileSync('git', a, { cwd, maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
 const put = (dir, all) => { for (const [f, text] of Object.entries(all)) { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), text); } };
 const scratch = (then) => { const dir = mkdtempSync(join(tmpdir(), 'astra-')); try { return then(dir); } finally { rmSync(dir, { recursive: true, force: true }); } };
 /** A patch in two: what it says of itself, and the change. */
@@ -112,8 +150,8 @@ const inTests = (text) => text.replaceAll('../../../fitness/', '../../engine/').
 /** What a test in part had from a server, or anywhere else that hasn't come. */
 const elsewhere = (text) => pieces(text).filter((p) => !(/^import\b/m.test(p.text) && /^\.\.?\/.*(functions|fixtures|astra-mac|workers)\//.test(p.name))).map((p) => p.text).join('\n');
 
-/** Everything as it'd be here: { 'engine/alpine.js': text }, and what each came from, before any patch. */
-export function bring({ from = OLDER, at = 'HEAD', here = HERE, engine = ENGINE, tests = TESTS, part = PART, mac = MAC } = {}) {
+/** Everything as it'd be here: { 'engine/alpine.js': text }, and what each came from, before any patch. (A picture is its bytes.) */
+export function bring({ from = OLDER, at = 'HEAD', here = HERE, engine = ENGINE, tests = TESTS, part = PART, mac = MAC, sheet = engine === ENGINE ? SHEET : {}, pictures = engine === ENGINE ? PICTURES : {} } = {}) {
   const commit = git(from, 'rev-parse', `${at}^{commit}`).trim(), older = (f) => { try { return git(from, 'show', `${commit}:${f}`); } catch { throw new Error(`${f} isn’t in the first generation at ${commit.slice(0, 8)}.`); } };
   const last = (f) => git(from, 'log', '-1', '--format=%h', commit, '--', f).trim(), base = {}, says = {}, rows = [], misfits = [];
   for (const [f, how] of Object.entries(engine)) if (how.says) says[f] = `// The first generation’s ${f.split('/').at(-1)}, kept in one place.\n${how.says}\n`; else if (how.ours) says[f] = `${how.ours}\n`; else base[f] = how.picture ? `export default ${JSON.stringify(`data:image/svg+xml,${encodeURIComponent(older(how.from).trim().replace(/>\s+</g, '><'))}`)};\n` : take(older(how.from), how);
@@ -126,6 +164,8 @@ export function bring({ from = OLDER, at = 'HEAD', here = HERE, engine = ENGINE,
   });
   const files = { ...says, ...patched };
   for (const [f, how] of Object.entries(engine)) if (how.ours) rows.push([f, '', '', 'New: what the host says its files’ addresses are.']); else rows.push(how.says ? [f, '', '', how.says.includes('@inflite/fit') ? 'Not here: `packages/fit` has it.' : 'Not here: `rules/` has it.'] : [f, how.from, last(how.from), [how.only ? `Only ${how.only.map((n) => `\`${n}\``).join(', ')}.` : '', how.without ? `Without ${how.without.map((n) => `\`${n}\``).join(', ')}.` : '', split(patches[f] ?? '')[0].trim().replace(/^# ?/gm, '').replaceAll('\n', ' ')].filter(Boolean).join(' ') || 'Nothing.']);
+  for (const [f, all] of Object.entries(sheet)) { files[f] = look(all.map(older), Object.keys(engine).filter((x) => x.startsWith('engine/')).map((x) => files[x])); rows.push([f, all.join('`, `'), all.map(last).join('`, `'), 'Only the rules for what the engine draws, and a change of view is only its own in a ride. How it differs here is `css/bridge.css`, which is ours.']); }
+  for (const [f, was] of Object.entries(pictures)) { older(was); files[f] = bytes(from, 'show', `${commit}:${was}`); rows.push([f, was, last(was), 'Nothing.']); }
   const from1 = (f) => `.tools/tests/unit/${f}.test.mjs`, into = (f) => `test/engine/${f}.test.mjs`, some = [];
   for (const f of tests) files[into(f)] = inTests(older(from1(f)));
   for (const f of mac) files[`test/engine/mac/${f}.js`] = older(`.tools/astra-mac/Web/${f}.js`).replaceAll('../../../fitness/', '../../../engine/');
@@ -135,7 +175,7 @@ export function bring({ from = OLDER, at = 'HEAD', here = HERE, engine = ENGINE,
 const table = (head, rows) => [head, head.map(() => '---'), ...rows].map((r) => `| ${r.join(' | ')} |`).join('\n');
 export const moved = ({ commit, rows, tests, some }) => `# Where Astra’s engine is from
 
-The first generation’s Astra, brought over whole by \`tools/bring-astra.mjs\` from its commit \`${commit.slice(0, 12)}\`. This file is written by it too. Everything in \`engine/\` has the name it had there, and nothing in it has been changed but what’s said here: each change is a patch in \`patches/\`, so that a newer engine can be brought over while there’s still one there. To change something in \`engine/\`, change it, then run \`node tools/bring-astra.mjs --keep\`.
+The first generation’s Astra, brought over whole by \`tools/bring-astra.mjs\` from its commit \`${commit.slice(0, 12)}\`. This file is written by it too. Everything in \`engine/\` has the name it had there, and nothing in it has been changed but what’s said here: each change is a patch in \`patches/\`, so that a newer engine can be brought over while there’s still one there. To change something in \`engine/\`, change it, then run \`node tools/bring-astra.mjs --keep\`. To change how it looks, change \`css/bridge.css\`.
 
 ${table(['Here', 'From', 'Its last change there', 'What was changed'], rows.map(([f, a, c, w]) => [`\`${f}\``, a && `\`${a}\``, c && `\`${c}\``, w]))}
 
@@ -181,7 +221,7 @@ if (import.meta.main) try {
   // (the patches are of the commit it was brought from, however far the first generation has gone since: of a later one, they'd undo what's new in it)
   const at = o.keep ? o.at ?? since : o.at;
   if (o.keep) { const done = keep({ base: plain(at).base }); console.log(done.length ? done.join('\n') : 'Every patch says what’s here already.'); }
-  const got = bring({ from, at }), all = { ...got.files, 'MOVED.md': moved(got) }, change = Object.keys(all).filter((f) => readIf(join(HERE, f)) !== all[f]);
+  const got = bring({ from, at }), all = { ...got.files, 'MOVED.md': moved(got) }, change = Object.keys(all).filter((f) => !existsSync(join(HERE, f)) || !readFileSync(join(HERE, f)).equals(Buffer.from(all[f])));
   // (one that came before and doesn't now goes. Nothing else is ever taken away)
   const gone = [...[...was.matchAll(/^\| `((?:engine|rules)\/[^`]+)`/gm)].map((m) => m[1]), ...readdirSync(join(HERE, 'test/engine')).filter((f) => was.includes(`\`${f.replace('.test.mjs', '')}\``)).map((f) => `test/engine/${f}`)].filter((f) => !all[f] && existsSync(join(HERE, f)));
   if (o.check) { console.log([...change.map((f) => `would change ${f}`), ...gone.map((f) => `would take away ${f}`)].join('\n') || `As it came from ${got.commit.slice(0, 12)}.`); process.exitCode = change.length || gone.length ? 1 : 0; }
