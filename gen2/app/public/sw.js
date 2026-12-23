@@ -4,15 +4,25 @@
 const VERSION = '__VERSION__', CHAT = '__CHAT__', FILES = __FILES__, PREFIX = 'inflite2-app-', NAME = PREFIX + VERSION;
 const wanted = new Set(FILES), ELSEWHERE = /^\/(v2|api|gen1|mcp|oauth|frame|\.well-known|hive)(\/|$)/;
 
+/** For a minute after a release some places still answer that a new file isn't there, so each is asked for again, less and less often, before it's given up. */
+const WAITS = [1, 2, 4, 8, 15, 30], waits = async (go) => { for (let i = 0; ; i++) try { return await go(); } catch (e) { if (i >= WAITS.length || self.navigator.onLine === false) throw e; await new Promise((ok) => { setTimeout(ok, WAITS[i] * 1000); }); } };
+/** Whether a page is this version's own: the same minute may bring the one before, whose files aren't kept here and may be nowhere. */
+const ours = (html) => [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].every((m) => wanted.has(m[1]));
 self.addEventListener('install', (e) => e.waitUntil((async () => {
-  // (a browser only lets a worker have, later on, what it had by the end of this. It's run when there's a notice for it)
-  importScripts(CHAT);
-  const cache = await caches.open(NAME);
-  await Promise.all(FILES.map(async (f) => {
-    // (a file whose name has its content in it hasn't changed since the last version kept it)
-    const had = /-[A-Z2-7]{8}\.\w+$/.test(f) && await caches.match(f); if (had) return cache.put(f, had);
-    const r = await fetch(f, { cache: 'no-cache', credentials: 'same-origin' }); if (r.status !== 200 || r.redirected) throw new Error('not all there'); await cache.put(f, r);
-  }));
+  const had = await caches.has(NAME);
+  try {
+    // (a browser only lets a worker have, later on, what it had by the end of this. It's run when there's a notice for it)
+    await waits(() => importScripts(CHAT));
+    const cache = await caches.open(NAME);
+    await Promise.all(FILES.map(async (f) => {
+      // (a file whose name has its content in it hasn't changed since the last version kept it)
+      const had = /-[A-Z2-7]{8}\.\w+$/.test(f) && await caches.match(f); if (had) return cache.put(f, had);
+      await waits(async () => { const r = await fetch(f, { cache: 'no-cache', credentials: 'same-origin' }); if (r.status !== 200 || r.redirected || f === '/' && !ours(await r.clone().text())) throw new Error('not all there'); await cache.put(f, r); });
+    }));
+  } catch (x) {
+    // (the version before stays as it is. Part of this one, left here, would be taken for the one before the next, which is the one that's kept)
+    if (!had) await caches.delete(NAME); throw x;
+  }
   if (!self.registration.active) await self.skipWaiting();
 })()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {

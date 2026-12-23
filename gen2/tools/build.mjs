@@ -72,7 +72,8 @@ export async function run({ out = PUBLIC, quick = false, entry: start = 'app/src
     const css = await build({ stdin: styles(), bundle: true, minify: !quick, outfile: join(assets, 'ui.css'), entryNames: '[name]-[hash]', write: false, logLevel: 'error' });
     const named = (name, ext, text) => { const f = `/assets/${name}-${eight(text)}.${ext}`; writeFileSync(join(tmp, f), text); return f; };
     const style = named('ui', 'css', css.outputFiles[0].text), src = join(root, 'app/public'), read = (f) => readFileSync(join(src, f), 'utf8');
-    const theme = named('theme', 'js', (await build({ stdin: { contents: read('theme.js') }, minify: true, write: false })).outputFiles[0].text);
+    // (in the page itself, so that it's there when nothing else is. It may hold no </script>)
+    const inside = (await build({ stdin: { contents: `import './app/public/theme.js'; import './packages/ui/src/opening.ts';`, resolveDir: root }, bundle: true, format: 'iife', platform: 'browser', target: ['es2022', 'chrome111', 'safari16.4', 'firefox114'], minify: true, write: false, legalComments: 'none', logLevel: 'error' })).outputFiles[0].text.trim(); if (/<\/script|<!--/i.test(inside)) throw new Error('What’s written into the page would end its own script.');
     // (what reads a chat's notice, for the service worker alone. It isn't in `files`: a browser keeps what a worker imports with the worker itself)
     const noted = (await build({ absWorkingDir: root, entryPoints: ['app/src/sw-chat.ts'], bundle: true, format: 'iife', platform: 'browser', target: ['es2022', 'chrome111', 'safari16.4', 'firefox114'], minify: !quick, metafile: true, write: false, legalComments: 'none', plugins: [facts], logLevel: 'error' })), chat = named('sw-chat', 'js', noted.outputFiles[0].text);
     // (one import of a type written as a value would bring the whole contract and its library with it)
@@ -81,13 +82,13 @@ export async function run({ out = PUBLIC, quick = false, entry: start = 'app/src
 
     const outputs = js.metafile.outputs, url = (f) => `/${relative(tmp, join(root, f))}`, entry = Object.keys(outputs).find((f) => outputs[f].entryPoint === start), first = firstOf(outputs, entry), { light, dark } = ground();
     writeFileSync(join(tmp, 'index.html'), read('index.html').replace(/<!-- colours:.*-->/, `<meta name="theme-color" media="(prefers-color-scheme: light)" content="${light}">\n<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${dark}">`)
-      .replace(/<!-- files:.*-->/, `<script src="${theme}"></script>\n<link rel="stylesheet" href="${style}">\n${first.filter((f) => f !== entry).map((f) => `<link rel="modulepreload" href="${url(f)}">\n`).join('')}<script type="module" src="${url(entry)}"></script>`));
+      .replace(/<!-- files:.*-->/, () => `<script>${inside}</script>\n<link rel="stylesheet" href="${style}">\n${first.filter((f) => f !== entry).map((f) => `<link rel="modulepreload" href="${url(f)}">\n`).join('')}<script type="module" src="${url(entry)}"></script>`));
     writeFileSync(join(tmp, 'manifest.webmanifest'), JSON.stringify({ ...JSON.parse(read('manifest.webmanifest')), background_color: light, theme_color: light }));
-    const files = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-180.png', '/icon-192.png', theme, style, ...Object.keys(outputs).map(url)].sort();
+    const files = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-180.png', '/icon-192.png', style, ...Object.keys(outputs).map(url)].sort();
     const version = hash([...files.slice(1).map((f) => readFileSync(join(tmp, f))), readFileSync(join(tmp, 'index.html')), read('sw.js'), chat].map((x) => hash(x)).join());
     writeFileSync(join(tmp, 'sw.js'), read('sw.js').replace("'__VERSION__'", JSON.stringify(version)).replace("'__CHAT__'", JSON.stringify(chat)).replace('__FILES__', JSON.stringify(files)));
 
-    const size = (f) => gzipSync(readFileSync(join(root, f)), { level: 9 }).length, loads = first.reduce((n, f) => n + size(f), 0), names = Object.fromEntries(Object.entries(outputs).flatMap(([f, o]) => { const m = /^app\/src\/(?:screens\/)?([\w-]+)\.tsx?$/.exec(o.entryPoint ?? ''); return m && f !== entry ? [[m[1], firstOf(outputs, f).filter((x) => !first.includes(x)).reduce((n, x) => n + size(x), 0)]] : []; }));
+    const size = (f) => gzipSync(readFileSync(join(root, f)), { level: 9 }).length, loads = first.reduce((n, f) => n + size(f), gzipSync(inside, { level: 9 }).length), names = Object.fromEntries(Object.entries(outputs).flatMap(([f, o]) => { const m = /^app\/src\/(?:screens\/)?([\w-]+)\.tsx?$/.exec(o.entryPoint ?? ''); return m && f !== entry ? [[m[1], firstOf(outputs, f).filter((x) => !first.includes(x)).reduce((n, x) => n + size(x), 0)]] : []; }));
     say(`First load: ${kb(loads)} of script, ${kb(gzipSync(readFileSync(join(tmp, style)), { level: 9 }).length)} of styles, compressed. The most is ${kb(MOST)}.`);
     say(`Then: ${Object.entries(names).sort(([, a], [, b]) => b - a).map(([n, s]) => `${n} ${kb(s)}`).join(', ')}.`);
     say(`For the service worker, when a chat has a notice: ${kb(gzipSync(readFileSync(join(tmp, chat)), { level: 9 }).length)}.`);

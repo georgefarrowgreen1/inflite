@@ -46,8 +46,8 @@ import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { AnswerOf, Item, RouteName } from '@inflite/contract';
 import { CallFailed, addressOf, caller, failed, keyOf, live, openDb, store, type Args, type Ask, type Change, type Extra, type RouteOptions, type Store, type TabNote } from '@inflite/client';
-import { say, typedHere } from '@inflite/ui';
-import { load, loadWith } from './load.ts';
+import { say, typedHere } from '@inflite/ui'; import { openAgain } from '@inflite/ui/again.ts';
+import { load, loadWith, look } from './load.ts';
 import type { Far, To } from './parts/files-going.ts';
 export { addressOf, CallFailed, failed, messages, newId, patched, scopeWords, type Change, type Patch, type Problem, type Me } from '@inflite/client';
 
@@ -131,9 +131,11 @@ export const written = () => new Promise<void>((ok) => { let stop = () => {}; st
 /** Everything that would lose something says so as it does to the browser itself: by stopping `beforeunload`. */
 const inHand = () => !dispatchEvent(new Event('beforeunload', { cancelable: true })) ? 'Something here isn’t finished yet. When it is, open InFlite again.' : typedHere() ? 'What you’ve typed here isn’t saved, and would go. Finish it, or copy it and close it, then open InFlite again.' : null;
 export { afresh, load } from './load.ts';
+const first = () => fetch('/', { cache: 'no-store', signal: AbortSignal.timeout(10e3) });
 loadWith({
   online, unwritten: shop.unwritten, written, say, inHand, kept: () => !!navigator.serviceWorker?.controller, pause: (ms) => new Promise((ok) => setTimeout(ok, ms)), reload: () => location.reload(),
-  there: () => fetch('/', { cache: 'no-store', signal: AbortSignal.timeout(10e3) }).then((r) => r.ok, () => false),
+  there: () => first().then((r) => r.ok, () => false), look, again: openAgain,
+  newer: async () => { const at = document.querySelector<HTMLScriptElement>('script[type=module][src]')?.getAttribute('src'); try { const r = await first(); return !!at && r.ok && !(await r.text()).includes(at); } catch { return false; } },
 });
 
 /* ---- the stream ---- */
