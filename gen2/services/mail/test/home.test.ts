@@ -90,6 +90,10 @@ test('an answer goes from the address the message came to, with that address’s
 });
 
 /* ---- moved here ---- */
+test('while mail’s on its way here, or back, nobody’s turned away, whatever address they wrote to', async () => {
+  const w = await homely('away', { HOME_DOMAIN: HOME }), said = () => w.deliver(eml(), 'nobody@marsh.example'); assert.match((await said())!, /doesn’t exist/);
+  for (const state of ['copied', 'switching', 'going back', 'back']) { await run(w, "INSERT INTO crossings (account, area, state, started) VALUES ('acc_ada', 'mail', ?1, 1) ON CONFLICT (account, area) DO UPDATE SET state = ?1", state); assert.ok(!await said(), state); } await run(w, "UPDATE crossings SET state = 'on'"); assert.match((await said())!, /doesn’t exist/);
+});
 test('the first message to come straight here after the move is noted, once, and nothing else is', async () => {
   const w = await homely('keep', { HOME_DOMAIN: HOME }), direct = async () => (await rows(w, "SELECT direct FROM crossings WHERE account = 'acc_ada'"))[0]?.direct, go = (state: string) => run(w, "INSERT INTO crossings (account, area, state, started) VALUES ('acc_ada', 'mail', ?1, 1) ON CONFLICT (account, area) DO UPDATE SET state = ?1", state), now = Date.now();
   await get(w, 'hello@marsh.example'); for (const state of ['copied', 'going back', 'back']) { await go(state); await get(w, 'hello@marsh.example'); assert.equal(await direct(), null, state); }

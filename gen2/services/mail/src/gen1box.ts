@@ -7,6 +7,7 @@ import { MB, MIN, broke, lower, type Chip, type Env, type FileRow, type Who } fr
 import { flat } from './mime.ts';
 import { subjectOf, type Box, type MailMessage, type MailRow } from './store.ts';
 import { inWords } from './plainer.ts';
+import { forOlder } from './search.ts';
 
 const SITE = 'https://email.inflite.ai', PRE = 'g1_', NAME = 'your first InFlite Mail';
 export const isGen1 = (id: string) => id.startsWith(PRE);
@@ -48,10 +49,11 @@ const SHOW = { unread: 'unread', flagged: 'flagged', files: 'attachments' };
 export async function list(env: Env, a: Actor, o: { box: Box; q?: string; person?: string; limit: number; after: string | null; sort?: 'people' | 'updates'; show?: keyof typeof SHOW }): Promise<Theirs> {
   const view = VIEW[o.box], counts = json<{ people?: { unread?: number }; updates?: { unread?: number }; trash?: number }>(env, a, '/api/counts').then((c) => { const split = { people: c.people?.unread ?? 0, updates: c.updates?.unread ?? 0 }; return { unread: split.people + split.updates, split, bin: c.trash ?? 0 }; });
   if (!view) return { rows: [], more: false, ...await counts };
-  const q = [o.person ? lower(o.person) : '', o.q?.trim() ?? ''].filter(Boolean).join(' ').slice(0, 300);
+  const typed = o.q?.trim() ? forOlder(o.q, a.zone, Date.now()) : ''; if (typed === null) return { rows: [], more: false, ...await counts };
+  const q = [o.person ? lower(o.person) : '', typed].filter(Boolean).join(' ').slice(0, 300);
   // (it keeps the inbox apart, and shows only some of it, as this does; nothing else)
   const inbox = o.box === 'inbox' ? { ...(o.sort ? { category: o.sort } : {}), ...(o.show ? { view: 'inbox', filter: SHOW[o.show] } : {}) } : {};
-  const [r, n] = await Promise.all([json<{ threads?: Thread[]; drafts?: Brief[]; hasMore?: boolean }>(env, a, '/api/threads/search', { method: 'POST', body: { view, limit: o.limit, ...(q ? { q: o.box === 'bin' ? `${q} in:trash` : q } : {}), ...(o.after ? { before: o.after } : {}), ...inbox } }), counts]);
+  const [r, n] = await Promise.all([json<{ threads?: Thread[]; drafts?: Brief[]; hasMore?: boolean }>(env, a, '/api/threads/search', { method: 'POST', body: { view, limit: o.limit, ...(q ? { q: o.box === 'bin' && !/(^|\s)in:trash(?=\s|$)/.test(q) ? `${q} in:trash` : q } : {}), ...(o.after ? { before: o.after } : {}), ...inbox } }), counts]);
   const rows = o.box === 'drafts' ? (r.drafts ?? []).map((d) => ({ sort: d.date, row: draftRow(d) })) : (r.threads ?? []).map((t) => ({ sort: o.box === 'later' ? t.snoozeUntil ?? t.sort : o.box === 'sent' ? t.date : t.sort, row: rowOf(t, o.box === 'sent') }));
   return { rows, more: !!r.hasMore, ...n };
 }

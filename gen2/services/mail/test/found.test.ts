@@ -151,6 +151,10 @@ test('one that isn’t right goes, from Day too, and isn’t found again from th
   await w.deliver(lunch({ uid: 'three@lane.example', from: 'maya@lane.example', title: 'Maya’s' }), 'ada@me.inflite.ai'); await owes(w, 30, 10); assert.equal(told(w).size, 2, 'from someone else, or another kind of thing, is found as before');
   await okay(wrong(w, t!.id, ref, true)); await w.deliver(lunch({ uid: 'four@reed.example', title: 'Once more' }), 'ada@me.inflite.ai'); assert.deepEqual(titles(w), ['Maya’s', 'Octopus Energy', 'Once more', 'Team lunch']);
 });
+test('what isn’t right isn’t shown with its conversation: not in the answer, the list or the conversation itself, until it’s put back', async () => {
+  const w = await start(); await w.deliver(lunch(), 'ada@me.inflite.ai'); const [t] = await first(w), ref = t!.found[0]!.ref!, all = async () => [(await first(w))[0]!.found, (await w.t.ok(w.ada, 'mail.thread', { params: { id: t!.id } })).thread.found];
+  assert.deepEqual((await okay(wrong(w, t!.id, ref))).found, []); assert.deepEqual(await all(), [[], []]); assert.deepEqual((await okay(wrong(w, t!.id, ref, true))).found, t!.found); assert.deepEqual(await all(), [t!.found, t!.found]);
+});
 test('what’s still right from the same sender stays, and still moves when it’s moved', async () => {
   const w = await start(); await w.deliver(lunch(), 'ada@me.inflite.ai'); await w.deliver(lunch({ uid: 'two@reed.example', title: 'Review' }), 'ada@me.inflite.ai'); const all = await first(w), a = all.find((t) => /lunch/.test(t.found[0]!.say))!, b = all.find((t) => /Review/.test(t.found[0]!.say))!, [one, two] = [a.found[0]!.ref!, b.found[0]!.ref!];
   await okay(wrong(w, a.id, one)); assert.deepEqual(titles(w), ['Review']); await w.deliver(lunch({ uid: 'two@reed.example', title: 'Review', at: soon + DAY, more: ['SEQUENCE:1'] }), 'ada@me.inflite.ai'); assert.deepEqual([...told(w).values()].map((x) => x.starts), [new Date(soon + DAY).toISOString()]);

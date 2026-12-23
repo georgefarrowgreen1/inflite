@@ -136,10 +136,11 @@ const KEPT = new Set(['postmaster', 'abuse']);
 export async function whose(env: Env, to: string): Promise<{ account: string; address: string } | null> {
   const [, local, domain] = /^(.+)@([^@]+)$/.exec(lower(to).replace(/^<|>$/g, '')) ?? []; if (!local || !domain) return null;
   if (domain === domainOf(env)) { const plain = plainOf(local); return plain ? env.DB.prepare('SELECT account, address FROM addresses WHERE plain = ?1').bind(plain).first<{ account: string; address: string }>() : null; }
-  const bare = local.replace(/\+.*$/, '') || local, d = await env.DB.prepare('SELECT d.account, d.others, (SELECT h.address FROM home_addresses h WHERE h.domain = d.domain AND h.account = d.account AND h.address IN (?2, ?3) ORDER BY h.address = ?2 DESC LIMIT 1) AS made FROM domains d WHERE d.domain = ?1').bind(domain, `${local}@${domain}`, `${bare}@${domain}`).first<{ account: string; others: 'keep' | 'away'; made: string | null }>();
+  const bare = local.replace(/\+.*$/, '') || local, d = await env.DB.prepare("SELECT d.account, d.others, (SELECT h.address FROM home_addresses h WHERE h.domain = d.domain AND h.account = d.account AND h.address IN (?2, ?3) ORDER BY h.address = ?2 DESC LIMIT 1) AS made, EXISTS (SELECT 1 FROM crossings c WHERE c.account = d.account AND c.area = 'mail' AND c.state <> 'on') AS moving FROM domains d WHERE d.domain = ?1").bind(domain, `${local}@${domain}`, `${bare}@${domain}`).first<{ account: string; others: 'keep' | 'away'; made: string | null; moving: number }>();
   // (a domain that's to be someone's and isn't yet: their servers try again for days, and nothing's turned away for good)
   if (!d && domain === lower(env.HOME_DOMAIN)) throw new Error('nobody has this domain yet');
-  return d && (d.made || d.others === 'keep' || KEPT.has(bare)) ? { account: d.account, address: d.made ?? flat(`${bare}@${domain}`, 320) } : null;
+  // (while their mail's on its way here, or back, its addresses aren't all written down here: it's all kept, for whichever has them to say)
+  return d && (d.made || d.others === 'keep' || d.moving || KEPT.has(bare)) ? { account: d.account, address: d.made ?? flat(`${bare}@${domain}`, 320) } : null;
 }
 export const nameHash = (plain: string) => hashText(`inflite mail address\n${plain}`);
 

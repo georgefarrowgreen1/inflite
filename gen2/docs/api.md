@@ -1055,7 +1055,7 @@ Say which payments were for which days of a bill. `money.past.keep`
 Your mail. `mail.list`
 
 - Who: signed in, not a guest, or `mail:read`
-- Sent in the query: `{ box?: "inbox" | "later" | "sent" | "drafts" | "archive" | "spam" | "bin", q?: string, person?: string, mailbox?: string, cursor?: string, limit?: whole number }`
+- Sent in the query: `{ box?: "inbox" | "later" | "sent" | "drafts" | "archive" | "spam" | "bin", q?: string, person?: string, mailbox?: string, sort?: "people" | "updates", show?: "unread" | "flagged" | "files", cursor?: string, limit?: whole number }`
 - Answer: `{ threads: MailRow[], next: string | null, unread: whole number, count?: whole number, missing: Missing[], split?: { people: whole number, updates: whole number, from: string[] } }`
 - Ask’s tool: `list_mail`
 

@@ -1,13 +1,10 @@
 // For tests: the first generation's real Mail, on a database and storage made for the test, beside this one.
-import { readFileSync } from 'node:fs';
 import type { Actor, BodyOf } from '@inflite/contract';
 import { fill as practice, running, type Storage } from '../../../tools/older/mail.mjs';
 import { eml, world } from './fakes.ts';
 import type { Env } from '../src/env.ts';
 import { tick } from '../src/timer.ts';
 
-/** Whether what's sent knows of the move yet. */
-const KNOWS = /usesGen1/.test(readFileSync(new URL('../src/send.ts', import.meta.url), 'utf8'));
 type Row = Record<string, string | number | null>;
 /** Both, with the older one's own tables and storage given to this one, as they're bound to it live. */
 export async function both(o: Partial<Env> = {}) {
@@ -22,13 +19,12 @@ export async function both(o: Partial<Env> = {}) {
     old: (sql: string, ...v: unknown[]) => all(db1, sql, ...v), rows: (sql: string, ...v: unknown[]) => all(w.env.DB, sql, ...v),
     cross: (what: BodyOf<'mail.cross'>['do'], may = true) => w.t.ok(sys, 'mail.cross', { body: { do: what, may } }), crossed: (body: BodyOf<'mail.crossed'>) => w.t.ok(sys, 'mail.crossed', { body }), how: () => w.t.ok(ada, 'mail.crossing'),
     /** the conversations in one of their boxes, by what they're about */ async list(box = 'inbox') { return (await w.t.ok(ada, 'mail.list', { query: { box, limit: 100 } })).threads; }, open: (id: string) => w.t.ok(ada, 'mail.thread', { params: { id } }),
-    /** comes straight here, once the rule's moved. (Until what comes in knows of a whole domain, it's one that came here that says it came there) */
+    /** comes straight here, once the rule's moved */
     async direct(raw: string, to = 'hello@inflite.ai', now = Date.now()): Promise<string> {
-      const ids = async () => (await all(w.env.DB, "SELECT id FROM messages WHERE state = 'received'")).map((m) => m.id as string), was = new Set(await ids()), fresh = async () => (await ids()).find((id) => !was.has(id)); await w.deliver(raw, to, 'maya@lane.example', now).catch(() => {}); let id = await fresh();
-      if (!id) { await claim(); const no = await w.deliver(raw, 'ada@me.inflite.ai', 'maya@lane.example', now); id = await fresh(); if (!id) throw new Error(no ?? 'not kept'); await w.env.DB.batch([w.env.DB.prepare('UPDATE messages SET came = ?2 WHERE id = ?1').bind(id, to), w.env.DB.prepare('UPDATE crossings SET direct = coalesce(direct, ?1)').bind(now)]); } return id;
+      const ids = async () => (await all(w.env.DB, "SELECT id FROM messages WHERE state = 'received'")).map((m) => m.id as string), was = new Set(await ids()), no = await w.deliver(raw, to, 'maya@lane.example', now), id = (await ids()).find((x) => !was.has(x)); if (!id) throw new Error(no ?? 'not kept'); return id;
     },
-    /** sent from there, and gone. (The same: until it can be, it's one sent from here that says so) */
-    async send(o: Partial<BodyOf<'mail.send'>>, from = 'hello@inflite.ai'): Promise<string> { if (!KNOWS) await claim(); const { id } = await w.t.ok(ada, 'mail.send', { body: { to: ['tom@tiles.example'], cc: [], bcc: [], files: [], subject: 'Hello', text: 'Hello', ...o, from: KNOWS ? from : 'ada@me.inflite.ai' } }); await tick(w.env, Date.now() + 31_000); await w.env.DB.batch([w.env.DB.prepare('UPDATE crossings SET looked = min(looked, ?1)').bind(Date.now())]); await w.env.DB.prepare('UPDATE messages SET from_address = ?2 WHERE id = ?1').bind(id, from).run(); return id; },
+    /** sent from there, and gone */
+    async send(o: Partial<BodyOf<'mail.send'>>, from = 'hello@inflite.ai'): Promise<string> { if (from === 'ada@me.inflite.ai') await claim(); const { id } = await w.t.ok(ada, 'mail.send', { body: { to: ['tom@tiles.example'], cc: [], bcc: [], files: [], subject: 'Hello', text: 'Hello', ...o, from } }); await tick(w.env, Date.now() + 31_000); await w.env.DB.prepare('UPDATE crossings SET looked = min(looked, ?1)').bind(Date.now()).run(); return id; },
     /** the clock, `mins` from now, on a minute that does what's done every ten. Whatever it holds is let go of, as the real one's now is behind it */
     /** its timer, at a time that may be to come: what it looked at then mustn't seem to be held now */ async tick(at: number) { await tick(w.env, at); await w.env.DB.prepare('UPDATE crossings SET looked = min(looked, ?1)').bind(Date.now()).run(); },
     async clock(mins = 0) { const t = Math.ceil((Date.now() + mins * 6e4) / 6e5) * 6e5; await tick(w.env, t); await w.env.DB.prepare('UPDATE crossings SET looked = 0').run(); return t; },

@@ -32,6 +32,7 @@ export function hrefOf(x: Thing): string {
   switch (kind) {
     case 'person': case 'business': return `/people/${id}`; case 'note': return `/note/${id}`; case 'list': return `/list/${id}`; case 'file': return `/file/${id}`; case 'folder': return `/library/folder/${id}`; case 'trip': return `/trip/${id}`;
     case 'mail': return thread ? `/people/mail/${encodeURIComponent(thread)}` : `/item/${id}`;
+    case 'holding': case 'watch': return `/money/held/${id}`;
     default: return `/item/${id}${on && kind === 'event' ? `?on=${on}` : ''}`;
   }
 }

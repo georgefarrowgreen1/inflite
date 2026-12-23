@@ -14308,6 +14308,31 @@
       }
      },
      {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "people",
+        "updates"
+       ]
+      }
+     },
+     {
+      "name": "show",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "unread",
+        "flagged",
+        "files"
+       ]
+      }
+     },
+     {
       "name": "cursor",
       "in": "query",
       "required": false,

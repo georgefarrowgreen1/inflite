@@ -12,7 +12,7 @@ import { healthViews } from './health.ts';
 import { markViews, renamed, replaced, wished, wishes } from './marks.ts';
 import { flat } from './mime.ts';
 import { noticeViews } from './notices.ts';
-import { crossViews, usesGen1 } from './old/index.ts';
+import { crossViews, crossedOf, usesGen1 } from './old/index.ts';
 import { originalViews } from './original.ts';
 import { readAllViews, splitOf } from './read-all.ts';
 import { TOO_BIG, arrive, known } from './receive.ts';
@@ -76,7 +76,11 @@ async function change(c: Context<'mail.change', Env>): Promise<AnswerOf<'mail.ch
   const { env, actor, params: { id }, body: b } = c, db = env.DB, now = +c.now, later = b.later ? Date.parse(b.later) : null; if (later !== null && later <= now) throw new Refused('bad_request', 'Choose a time that’s still to come.', { field: 'later' });
   const chase = b.chase ? Date.parse(b.chase) : null; if (chase !== null && chase <= now) throw new Refused('bad_request', 'Choose a time that’s still to come.', { field: 'chase' });
   const t = await threadOf(db, c.mine, id) as (Thread & Kept) | null;
-  if (!t) { if (!gen1.isGen1(id) || !await usesGen1(env, actor)) throw new Refused('not_found'); if (b.flag !== undefined || b.chase !== undefined) throw new Refused('cannot', `That one’s still in your first InFlite Mail, so InFlite can’t ${b.flag !== undefined ? 'flag it' : 'watch for an answer'} here yet.`); const r = await changeThere(c); c.touch(c.mine, 'mail'); return r; }
+  if (!t) {
+    // (while it changes over it's in neither place for a moment: what's asked for then would be lost, or not be found)
+    if (gen1.isGen1(id) && (await crossedOf(db, c.mine))?.state === 'switching') throw new Refused('busy', 'Your mail is moving. Try again in a minute.', { retry: 60 });
+    if (!gen1.isGen1(id) || !await usesGen1(env, actor)) throw new Refused('not_found'); if (b.flag !== undefined || b.chase !== undefined) throw new Refused('cannot', `That one’s still in your first InFlite Mail, so InFlite can’t ${b.flag !== undefined ? 'flag it' : 'watch for an answer'} here yet.`); const r = await changeThere(c); c.touch(c.mine, 'mail'); return r;
+  }
   const before = { unread: t.unread > 0, box: t.box === 'sent' ? 'archive' : t.box, later: isoOr(t.later) ?? null, flag: t.flag !== null, chase: isoOr(t.chase) ?? null }, ops: (D1PreparedStatement | false)[] = [];
   // (one of your own that's been answered by nobody was never in the inbox, and goes back to where it was)
   const back = b.box === 'back', box = back ? t.box === 'bin' ? wasIn(t) : undefined : b.box === 'archive' && !t.lead ? 'sent' : b.box as Exclude<typeof b.box, 'back'>;

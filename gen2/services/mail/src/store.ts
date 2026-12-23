@@ -39,11 +39,6 @@ export async function filesOf(db: D1Database, account: string, messages: string[
 
 /* ---- addresses ---- */
 export interface Own { address: string; name: string | null; mailbox: string; state: 'on' | 'signed-out' }
-/** The account's addresses here: its InFlite one first, then those of the mailboxes it's connected. */
-export async function owned(env: Env, account: string): Promise<Own[]> {
-  const [a, b] = await env.DB.batch<{ address: string; id?: string; name?: string | null; state?: Own['state'] }>([env.DB.prepare('SELECT address FROM addresses WHERE account = ?1').bind(account), env.DB.prepare("SELECT id, address, name, state FROM mailboxes WHERE account = ?1 AND address <> '' ORDER BY at, id").bind(account)]);
-  return [...a!.results.map((r): Own => ({ address: r.address, name: null, mailbox: 'inflite', state: 'on' })), ...b!.results.map((r): Own => ({ address: r.address, name: r.name ?? null, mailbox: r.id!, state: r.state! }))];
-}
 
 /* ---- lists ---- */
 /** One of theirs, as its list needs it: `home` when it's on a domain that's all one person's. */
