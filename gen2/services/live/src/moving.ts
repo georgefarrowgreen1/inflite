@@ -119,6 +119,8 @@ async function listed(env: Env, d: Deps, actor: Actor): Promise<Move[]> {
 /* ---- in the account's object ---- */
 export interface Asked { quiet?: true; without?: boolean; step?: 'copy' | 'switch' | 'again' | 'spare' }
 const nextKey = (r: Pick<MoveRow, 'area' | 'part'>) => `next:${r.area}:${r.part}`, failKey = (r: Pick<MoveRow, 'area' | 'part'>) => `fails:${r.area}:${r.part}`;
+/** A step of its has been tried this often and won't go. */
+export const failing = (recall: (k: string) => string | undefined, r: Pick<MoveRow, 'area' | 'part'>) => Number(recall(failKey(r)) ?? 0) >= 5;
 /** Something has been asked for, or has changed: every part of an area is looked at again now. */
 export function stir(h: Hands, area: string, parts: readonly { id: string }[]) { for (const p of parts) { h.remember(nextKey({ area, part: p.id }), null); h.remember(failKey({ area, part: p.id }), null); } h.ring(`move:${area}`, h.d.now()); }
 

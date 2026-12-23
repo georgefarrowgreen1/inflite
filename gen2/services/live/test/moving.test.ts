@@ -196,6 +196,14 @@ test('one made or put forward there just after the hourly reading is told of her
     await x.pass(HOUR + MIN); assert.ok(due, 'it was between the two'); assert.equal(x.old.get('gen1-reminders', ref)!.on, false); await x.pass(due - x.w.now() + MIN); assert.deepEqual(x.rung().filter((t) => t === ref), [ref]); await x.pass(3 * HOUR); assert.deepEqual(x.rung().filter((t) => t === ref), [ref]);
   }
 });
+test('while all of it is gone through again for its links, the ordinary read waits; and it goes on if that never works', async () => {
+  const again = async (refuses: number) => {
+    const x = await moved(); await x.pass(58 * MIN); let n = 0; x.old.before = (what, ref) => { if (what === 'list' && ref === 'gen1-notes' && n++ < refuses) throw new TryLater(90); };
+    await x.w.env.DB.prepare("UPDATE moves SET step = 'links' WHERE part = 'gen1-notes'").run(); await x.visit(); return { x, fails: async () => (await x.w.env.DB.prepare("SELECT fails FROM connections WHERE id = 'gen1-notes'").first<{ fails: number }>())!.fails };
+  };
+  const { x, fails } = await again(3); for (let i = 0; i < 30; i++) { await x.pass(MIN); assert.equal(await fails(), 0); } x.old.put('gen1-notes', 'later'); await x.pass(2 * HOUR); assert.ok(x.here('document').includes('later'));
+  const never = await again(1e9); await never.x.pass(5 * HOUR); assert.ok(await never.fails() > 0, 'and says so');
+});
 test('going back wakes only reminders still to come, before anything is read', async () => {
   const x = await moved(); await x.pass(6 * HOUR); const from = x.old.asks.length; await x.back(); await x.pass(1000); assert.deepEqual(await x.states(), OFFERED); assert.deepEqual(['call', 'bins', 'past'].map((r) => x.old.get('gen1-reminders', r)!.on), [false, true, false], 'one that has gone by would be rung there and then');
   const did = x.old.asks.slice(from), first = did.findIndex((a) => a.what === 'list' && a.ref === 'gen1-reminders'), spoke = did.findIndex((a) => a.what === 'speak'); assert.ok(spoke >= 0 && first > spoke); assert.ok('past' in (await x.was('gen1-reminders')).silenced); assert.equal(x.out.length, 0); assert.ok(!('bins' in (await x.was('gen1-reminders')).silenced)); assert.deepEqual(x.rules, ['here', 'back']);
