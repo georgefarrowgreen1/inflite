@@ -68,10 +68,12 @@ shop = store({
   tabs: { post: (m) => channel?.postMessage(m), hear: (f) => channel?.addEventListener('message', (e: MessageEvent<TabNote>) => f(e.data)) },
   out(whose, how) { state.value = 'out'; stream.stop(); void emptied(); if (whose && how) void filesLeft(whose, how); },
 });
+/** This browser's own address for notifications is ended, as it was for whoever's gone. */
+const hushed = () => void navigator.serviceWorker?.getRegistration().then(async (r) => { await (await r?.pushManager?.getSubscription())?.unsubscribe(); }).catch(() => {});
 /** What the first generation's modules and Hive keep on this device for whoever is signed in, and its way of being told things.
  *  (Hive's model and settings are the device's own.) */
 async function emptied() {
-  void navigator.serviceWorker?.getRegistration().then(async (r) => { await (await r?.pushManager?.getSubscription())?.unsubscribe(); }).catch(() => {});
+  hushed();
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('ifl:hive:') || k === 'inflight-lock') localStorage.removeItem(k); } catch { /* storage is off */ }
   const named = ['inflight', ...['resume', 'history', 'index', 'prompt', 'sync'].map((x) => `ifl:hive:${x}:v1`)]; let all = named;
   try { all = (await indexedDB.databases()).flatMap(({ name }) => name && (name === 'inflight' || name.startsWith('ifl:hive:')) ? [name] : []); } catch { /* not every browser can say what there is */ }
@@ -160,7 +162,8 @@ me.subscribe((who) => {
 /** Opens what this device has, then asks InFlite who this is. Settles as soon as there's something to show. */
 export async function open(): Promise<void> {
   shop.reached(navigator.onLine !== false);
-  const had = await shop.start(), asked = shop.check().then((who) => { if (!who && !me.peek()) state.value = 'out'; });
+  const had = await shop.start(), asked = shop.check().then((who) => { if (who || me.peek()) return; state.value = 'out'; try { if (localStorage.getItem('inflite:notices')) hushed(); } catch { /* storage is off, so none were on */ } });
+  // (`hushed`: the page they were signed out on may have gone before it could)
   void asked.then(swept, () => {}); if (!had) await asked;
 }
 
