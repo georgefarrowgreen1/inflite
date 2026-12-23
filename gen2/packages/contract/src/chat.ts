@@ -3,6 +3,7 @@
 // handle, no name. None of it has a permission, so no key, app or assistant can ask for any of it.
 import { z } from 'zod';
 import { Id, Instant } from './items.ts';
+import { Standing } from './older.ts';
 import { route } from './route.ts';
 
 const O = z.object, S = z.string, none = O({ ok: z.literal(true) }), a = 'member' as const, chat = 'chat' as const;
@@ -131,6 +132,7 @@ export const chatRoutes = {
   'chat.moving': route({ method: 'GET', path: '/internal/chat/moving', service: chat, access: 'internal', summary: 'How bringing someone’s chats across is going: counts, and nothing said', output: O({ home: ChatHome, state: ChatMoving, there: ChatCounts.nullable(), here: ChatCounts.nullable(), apart: z.array(ChatApart).default([]), trouble: S().optional(), everyone: O({ ready: z.int(), missing: z.array(S()) }).optional().describe('for the owner') }) }),
   'chat.bring': route({ method: 'POST', path: '/internal/chat/bring', service: chat, access: 'internal', summary: 'Copy a little more of someone’s from the older Chat, or what’s new there', output: O({ home: ChatHome, state: ChatMoving, next: Instant.nullable().describe('when to ask again; null: not until asked') }) }),
   'chat.home': route({ method: 'PUT', path: '/internal/chat/home', service: chat, access: 'internal', summary: 'Everyone’s chats live here now, or back in the older InFlite. The owner only', body: O({ home: ChatHome, may: z.enum(['owner', 'all']).describe('whom live is allowed to move'), anyway: z.literal(true).optional().describe('though someone hasn’t come across') }), output: O({ home: ChatHome, accounts: z.array(Id).describe('everyone it changed for') }) }),
+  'chat.stands': route({ method: 'POST', path: '/internal/chat/stands', service: chat, access: 'internal', summary: 'Whose chats live here now. Whoever isn’t in the answer is still there', body: O({ accounts: z.array(Id).max(500) }), output: O({ rows: z.array(Standing) }) }),
   'chat.export': route({ method: 'GET', path: '/internal/chat/export', service: chat, access: 'internal', raw: 'out', summary: 'Everything chat holds about an account, as it’s locked, as JSON that’s written as it’s read. A lot comes in parts: `next`, at its end, is null on the last', query: O({ cursor: S().max(400).optional() }), output: z.unknown() }),
   'chat.remove': route({ method: 'POST', path: '/internal/chat/remove', service: chat, access: 'internal', summary: 'Delete it all', output: none }),
 } as const;

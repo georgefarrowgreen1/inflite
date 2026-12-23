@@ -2764,6 +2764,7 @@ Never served by the front door: only services bound to each other can call these
 | `chat.moving` | chat | How bringing someone’s chats across is going: counts, and nothing said |
 | `chat.bring` | chat | Copy a little more of someone’s from the older Chat, or what’s new there |
 | `chat.home` | chat | Everyone’s chats live here now, or back in the older InFlite. The owner only |
+| `chat.stands` | chat | Whose chats live here now. Whoever isn’t in the answer is still there |
 | `chat.export` | chat | Everything chat holds about an account, as it’s locked, as JSON that’s written as it’s read. A lot comes in parts: `next`, at its end, is null on the last |
 | `chat.remove` | chat | Delete it all |
 | `chat.health` | chat | How chat is |

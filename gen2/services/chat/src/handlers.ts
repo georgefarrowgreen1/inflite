@@ -18,6 +18,7 @@ import { bringViews } from './move/bring.ts';
 import { countViews } from './move/count.ts';
 import { heldViews } from './move/held.ts';
 import { homeViews } from './move/home.ts';
+import { olderViews } from './older-left.ts';
 import { pictureViews } from './pictures.ts';
 import { readViews } from './reads.ts';
 import { reportViews } from './reports.ts';
@@ -26,4 +27,4 @@ import { saidViews } from './said.ts';
 import { syncViews } from './sync.ts';
 import { tieViews } from './ties.ts';
 
-export const handlers: Handlers<'chat', Env> = gated({ ...accountViews, ...askViews, ...blockViews, ...fileViews, ...healthViews, ...keptViews, ...knowViews, ...laterViews, ...markViews, ...meViews, ...memberViews, ...bringViews, ...countViews, ...heldViews, ...homeViews, ...pictureViews, ...readViews, ...reportViews, ...roomViews, ...saidViews, ...syncViews, ...tieViews });
+export const handlers: Handlers<'chat', Env> = gated({ ...accountViews, ...askViews, ...blockViews, ...fileViews, ...healthViews, ...keptViews, ...knowViews, ...laterViews, ...markViews, ...meViews, ...memberViews, ...bringViews, ...countViews, ...heldViews, ...homeViews, ...pictureViews, ...readViews, ...reportViews, ...roomViews, ...saidViews, ...syncViews, ...tieViews, ...olderViews });
