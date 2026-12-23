@@ -13,7 +13,7 @@ before(async () => {
   s = await stack({ entry: 'tests/e2e/route-hands.ts', outside, gen1 }); b = await launch(); c = await scene(s, b, { open: ['maya', 'tom', 'ada'] }); p = c.maya.device.page; p.on('requestfailed', (r) => { lost.push(`${r.url().slice(-70)} ${r.failure()?.errorText}`); });
   for (const x of [c.maya, c.tom, c.ada]) { x.device.context.setDefaultTimeout(9000); await land(x.device.context); await x.device.context.route('**/v2/fitness', async (r) => { const was = await r.fetch(), body = await was.json() as { settings?: object }; await r.fulfill({ response: was, json: body.settings ? { ...body, settings: { ...body.settings, maps: 'now' } } : body }); });
     // (the app asks as it starts, before that's in its way, and an answer stands for an hour: it's asked for again, or they'd be asked about maps)
-    assert.equal(await x.device.page.evaluate(async () => (await hands.data.answer('fitness.get', {})).data.settings.maps), 'now'); }
+    await until(() => x.device.page.evaluate(async () => (await hands.data.answer('fitness.get', {})).data.settings.maps), (is) => is === 'now'); }
   moor = (await c.maya.make(moorOf())).id; over = (await c.maya.make(routeOf({ title: 'Over the top', line: there.line, heights: there.heights, made: 'file' }))).id;
 }, { timeout: 150_000 });
 after(async () => { await b?.close(); await s?.stop(); first?.closeAllConnections(); first?.close(); rmSync(tmp, { recursive: true, force: true }); });
