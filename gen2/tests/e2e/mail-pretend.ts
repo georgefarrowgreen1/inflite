@@ -30,6 +30,7 @@ export class Pretend {
   private answer(q: Request): object | string {
     const u = new URL(q.url()), path = `${q.method()} ${u.pathname.replace('/v2/mail', '')}`, body = (q.postDataJSON() ?? {}) as Record<string, any>, get = (k: string) => u.searchParams.get(k); if (q.method() !== 'GET') this.asked.push({ path, body });
     const id = decodeURIComponent(/^\w+ \/(?:threads|messages)\/([^/]+)/.exec(path)?.[1] ?? ''), t = this.threads.find((x) => x.row.id === id), newsy = (x: Thread) => !!x.row.news, there = (box: string) => this.threads.filter((x) => x.box === box), put = <N extends keyof typeof routes>(n: N, x: unknown) => routes[n].output.parse(x) as object;
+    if (path === 'GET /access') return put('mail.access', { on: true });
     if (path === 'GET /threads') {
       const box = get('box') ?? 'inbox', words = get('q'), show = get('show'), sort = get('sort'), person = get('person'), late = this.threads.filter((x) => x.row.later && Date.parse(x.row.later) > this.now);
       let all = words ? this.threads.filter((x) => !['bin', 'spam'].includes(x.box)) : box === 'later' ? late : there(box).filter((x) => !late.includes(x));

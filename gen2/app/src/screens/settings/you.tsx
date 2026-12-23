@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import { Button, Choice, Facts, Field, Label, Line, Rows, Select, Stack, Text, say } from '@inflite/ui';
 import { me } from '../../data.ts';
 import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx';
+import { useMayMail } from '../../parts/may-mail.tsx';
 import { useNow } from '../../parts/now.ts';
 import { PlacePick, TickRow } from '../../parts/pick.tsx';
 import { NeedsConnection } from '../../parts/state.tsx';
@@ -23,15 +24,15 @@ export function You() {
 
 const APPS = [['weather', 'Weather'], ['fitness', 'Fitness'], ['money', 'Money'], ['mail', 'Mail'], ['astra', 'Astra']] as const, USUAL = ['weather', 'fitness', 'money', 'mail'];
 export function Look() {
-  const who = me.value, theme = useLatest((theme: 'auto' | 'light' | 'dark') => changeYou({ theme })), pins = useLatest((pinned: string[]) => changeYou({ pinned })); if (!who) return null; const pinned = pins.shown ?? (who.pinned.length ? who.pinned : USUAL);
-  const pin = (id: string, on: boolean) => { const next = on ? [...pinned, id] : pinned.filter((p) => p !== id); if (next.length) pins.put(next); else { pins.put(pinned); say('Keep at least one, or the usual four come back.'); } };
+  const who = me.value, mail = useMayMail(), theme = useLatest((theme: 'auto' | 'light' | 'dark') => changeYou({ theme })), pins = useLatest((pinned: string[]) => changeYou({ pinned })); if (!who) return null; const pinned = pins.shown ?? (who.pinned.length ? who.pinned : USUAL);
+  const pin = (id: string, on: boolean) => { const next = on ? [...pinned, id] : pinned.filter((p) => p !== id); if (next.some((p) => p !== 'mail' || mail)) pins.put(next); else { pins.put(pinned); say('Keep at least one, or the usual ones come back.'); } };
   return <Stack><div><Label>Theme</Label><Choice label="Theme" value={theme.shown ?? who.theme} onChange={theme.put} options={[{ value: 'auto', label: 'Automatic' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} /></div>
     <Text tone="mut" size={2}>Automatic follows this device. Text follows the size you’ve chosen in your device’s or browser’s settings.</Text>
-    <div><Label>Beside the places</Label><Rows>{APPS.map(([id, label]) => <TickRow key={id} label={label} on={pinned.includes(id)} onChange={(on) => pin(id, on)} />)}</Rows></div><Text tone="mut" size={2}>On a wide screen, these are in the bar on the left. They’re always in Library.</Text>
+    <div><Label>Beside the places</Label><Rows>{APPS.filter(([id]) => id !== 'mail' || mail).map(([id, label]) => <TickRow key={id} label={label} on={pinned.includes(id)} onChange={(on) => pin(id, on)} />)}</Rows></div><Text tone="mut" size={2}>On a wide screen, these are in the bar on the left. They’re always in Library.</Text>
     <Trouble of={theme.error ?? pins.error} /><NeedsConnection>Changing these needs a connection.</NeedsConnection></Stack>;
 }
 
 export function Notifications() {
-  const notifying = useNotifying();
-  return <Stack><ThisDevice of={notifying} /><Morning notifying={notifying} /><Text tone="mut" size={2}>You’re told about reminders you’ve set, mail that’s worth it, a time that’s been settled, a ride a rule has moved, and anything to do with who can get in. Nothing else.</Text></Stack>;
+  const notifying = useNotifying(), mail = useMayMail();
+  return <Stack><ThisDevice of={notifying} /><Morning notifying={notifying} /><Text tone="mut" size={2}>{`You’re told about reminders you’ve set,${mail ? ' mail that’s worth it,' : ''} a time that’s been settled, a ride a rule has moved, and anything to do with who can get in. Nothing else.`}</Text></Stack>;
 }

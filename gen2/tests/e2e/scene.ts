@@ -9,7 +9,7 @@
 // There's no first generation beside it, so there are no chats: for those, stack({ gen1 }).
 import type { Actor, AnswerOf, Item, NewItem, RouteName, ServiceBinding } from '@inflite/contract';
 import type { Browser } from 'playwright'; import { Response as Said } from 'miniflare'; import sharp from 'sharp';
-import { device, join, type Device } from './people.ts'; import type { Stack } from './stack.ts';
+import { device, join, mailed, type Device } from './people.ts'; import type { Stack } from './stack.ts';
 import { addDays, dayAt, instantOn, weekday } from '../../app/src/parts/words.ts';
 
 export const ZONE = 'Europe/London', SATURDAY = '2026-12-26', HOME = { label: 'Reading', lat: 51.45, lon: -0.97 };
@@ -114,7 +114,7 @@ export async function scene(s: Stack, b: Browser, o: { open?: ('maya' | 'tom' | 
   const uk = (n: number) => on(n).split('-').reverse().join('/'); await maya.ok('money.import', '/v2/money/import', { method: 'POST', body: { account: 'Joint', save: true, text: `Date,Description,Amount,Balance\n${([[-12, 'Salary', 2450], [-11, 'Rent', -980], [-9, 'Greengrocer', -23.4], [-6, 'Southern Railway', -18.7], [-5, 'Bakery', -6.2], [-3, 'Bike shop', -44], [-1, 'Coffee', -3.4]] as const).reduce<[string[], number]>(([rows, had], [n, what, v]) => [[...rows, `${uk(n)},"${what}",${v.toFixed(2)},${(had + v).toFixed(2)}`], had + v], [[], 812.55])[0].join('\n')}\n` } });
 
   /* mail. A bill is believed when its sender is one that mail knows, a council among them, and the address is proved */
-  const { address } = await maya.ok('mail.claim', '/v2/mail/addresses', { method: 'POST', body: { name: 'maya' } }), ago = (h: number) => Date.now() - h * 36e5, due = on(9), dueSaid = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(Date.parse(due));
+  await mailed(s, maya.account, [tom.account]); const { address } = await maya.ok('mail.address.make', '/v2/mail/addresses/home', { method: 'POST', body: { name: 'maya' } }), ago = (h: number) => Date.now() - h * 36e5, due = on(9), dueSaid = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(Date.parse(due));
   const letters: [string, string][] = [
     ['news@club.example', eml('Club news <news@club.example>', 'What’s on in January', '<div style="background:#0b3d5c;color:#fff;padding:20px;border-radius:12px"><h1 style="margin:0">January</h1><p style="margin:6px 0 0">What the club’s doing next month</p></div><p>Hill repeats every Tuesday, and the quiz.</p><img src="https://club.example/open.gif" width="1" height="1"><script>document.title = "no"</script><p style="position:fixed;inset:0">Read more at <a href="https://club.example/">the club</a>.</p>', ago(50))],
     ['counciltax@exampleton.gov.uk', eml('Exampleton Council <counciltax@exampleton.gov.uk>', 'Your council tax bill is ready', `<script type="application/ld+json">${JSON.stringify({ '@context': 'http://schema.org', '@type': 'Invoice', accountId: '4471', provider: { '@type': 'Organization', name: 'Exampleton Council' }, paymentDueDate: due, totalPaymentDue: { '@type': 'PriceSpecification', price: 168, priceCurrency: 'GBP' } })}</script><p>Your council tax bill is ready. Amount due: £168.00. Payment due by ${dueSaid}.</p>`, ago(20))],

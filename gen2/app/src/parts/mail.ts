@@ -196,9 +196,10 @@ export const KEYS: [string, Key, string][] = [['j', 'next', 'Next message'], ['k
 export const keyOf = (e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; isComposing?: boolean }): Key | null => e.ctrlKey || e.metaKey || e.altKey || e.isComposing ? null : e.key === 'Delete' ? 'bin' : KEYS.find(([k]) => k === (e.key.length === 1 ? e.key.toLowerCase() : e.key))?.[1] ?? null;
 
 /* ---- the first address ---- */
-/** Something short to begin with, from a name. */
-export const suggested = (name: string) => { const s = name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '').slice(0, 30).replace(/\.$/, ''); return s.length >= 3 ? s : ''; };
-export const claimable = (s: string): string => { const t = s.trim().toLowerCase().replace(/@.*$/, ''); return !t ? 'Choose a name.' : !/^[a-z0-9._-]+$/.test(t) ? 'Use letters, numbers, full stops and dashes.' : t.length < 3 ? 'Use at least three letters or numbers.' : t.length > 30 ? 'Use 30 letters at most.' : !/^[a-z0-9].*[a-z0-9]$/.test(t) ? 'Begin and end with a letter or a number.' : ''; };
+/** The name in what's been typed, which may be the whole address. */
+export const claimed = (s: string): string => s.trim().toLowerCase().replace(/@.*$/, '');
+/** Why it can't be one, before anyone's asked. */
+export const claimable = (s: string): string => { const t = claimed(s); return !t ? 'Choose a name.' : !/^[a-z0-9.-]+$/.test(t) ? 'Use letters, numbers, dots and dashes.' : t.length < 3 ? 'Use at least three letters or numbers.' : t.length > 30 ? 'Use 30 letters at most.' : !/^[a-z0-9].*[a-z0-9]$/.test(t) ? 'Begin and end with a letter or a number.' : ''; };
 
 /* ---- what became of what was found ---- */
 interface Thing { id: string; type: string; ref?: string; data: unknown }

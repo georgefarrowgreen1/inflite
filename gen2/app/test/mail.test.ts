@@ -1,7 +1,7 @@
 // What Mail works out for itself, without a browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KEYS, MOST, acts, answer, answerTo, askOf, asked, backTo, blank, bodyOf, boxHref, changesOf, chases, check, claimable, doings, doneSaid, formatted, isAddress, isShown, itemOf, keyOf, laters, listingOf, manyIn, nameOf, narrowed, nextAfter, once, people, plain, reSubject, reopened, room, said, settled, showsIn, suggested, toldSaid, unreadLeft, untouched, type Letter, type Row } from '../src/parts/mail.ts';
+import { KEYS, MOST, acts, answer, answerTo, askOf, asked, backTo, blank, bodyOf, boxHref, changesOf, chases, check, claimable, claimed, doings, doneSaid, formatted, isAddress, isShown, itemOf, keyOf, laters, listingOf, manyIn, nameOf, narrowed, nextAfter, once, people, plain, reSubject, reopened, room, said, settled, showsIn, toldSaid, unreadLeft, untouched, type Letter, type Row } from '../src/parts/mail.ts';
 import { TALLEST, bare, heightNow, linkTo, tidy, wordsOf, type Leaf } from '../../packages/ui/src/more/mail-html.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
 
 const Z = 'Europe/London', at = (s: string) => Date.parse(s), maya = { name: 'Maya Lane', address: 'maya@lane.example' }, tom = { name: 'Tom', address: 'tom@reed.example' }, ada = { name: 'Ada', address: 'ada@inflite.ai' };
@@ -57,7 +57,7 @@ test('what can be done depends on where it is, and the keys leave the browser’
   assert.deepEqual(doings(row(), 'inbox'), ['archive', 'later', 'bin', 'read', 'spam']); assert.deepEqual(doings(row(), 'later').slice(0, 2), ['inbox', 'archive']); assert.deepEqual(doings(row(), 'spam'), ['inbox', 'bin']); assert.deepEqual(doings(row(), 'bin'), ['inbox']); assert.deepEqual(doings(row(), 'drafts'), ['bin']);
   const k = (key: string, o = {}) => keyOf({ key, ctrlKey: false, metaKey: false, altKey: false, ...o }); assert.deepEqual([k('e'), k('J'), k('#'), k('Delete'), k('r', { metaKey: true }), k('q'), k('Enter')], ['archive', 'next', 'bin', 'bin', null, null, null]);
 });
-test('a first address', () => { assert.equal(suggested('Zoë O’Hill'), 'zoe.o.hill'); assert.equal(suggested('李'), ''); for (const [s, ok] of [['maya', true], ['m', false], ['.maya', false], ['ma ya', false], ['maya@inflite.ai', true]] as const) assert.equal(!claimable(s), ok, s); });
+test('a first address', () => { assert.equal(claimed(' Maya.Lane@inflite.ai '), 'maya.lane'); for (const [s, ok] of [['maya', true], ['m', false], ['.maya', false], ['ma ya', false], ['ma_ya', false], ['ma-ya', true], ['a'.repeat(31), false], ['maya@inflite.ai', true]] as const) assert.equal(!claimable(s), ok, s); });
 test('what a finding became: itself, one of a run, or part of a trip', () => {
   const all = [{ id: 'i1', type: 'money', ref: 'bill:b1', data: {} }, { id: 'i2', type: 'event', ref: 'booking:k~2026-12-22', data: {} }, { id: 'i3', type: 'trip', ref: 'trip:t', data: { parts: [{ id: 'f1' }] } }]; const of = (ref?: string) => itemOf(all, { ref })?.id; assert.deepEqual([of('bill:b1'), of('booking:k'), of('booking:f1'), of('bill:none'), of()], ['i1', 'i2', 'i3', undefined, undefined]);
 });

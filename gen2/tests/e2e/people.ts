@@ -23,3 +23,7 @@ export async function join(d: Device, link: string, name: string): Promise<{ acc
   const r = await d.page.evaluate(async ({ invite, name }) => { const r = await hands.session.join({ invite, name }); return { account: r.me.account, recovery: r.recovery, key: r.key }; }, { invite: link.split('#')[1]!, name });
   if (r.key !== 'open') throw new Error(`the account key is ${r.key}`); return r;
 }
+/** Mail as it is once the owner's has moved: the domain's theirs, what's sent to it comes straight here, and `can` have been given Mail. `others`: what the owner wants done with names nobody made. */
+export async function mailed(s: Stack, owner: string, can: string[] = [], others: 'keep' | 'away' = 'away', domain = 'inflite.ai'): Promise<void> {
+  const db = await s.db('mail'); await db.batch([db.prepare('INSERT INTO domains (domain, account, others, at) VALUES (?1, ?2, ?3, 1)').bind(domain, owner, others), db.prepare("INSERT INTO crossings (account, area, state, started, switched, direct, told) VALUES (?1, 'mail', 'on', 1, 2, 3, 1)").bind(owner), ...can.map((a) => db.prepare('INSERT INTO allowed (account, mail, at, by) VALUES (?1, 1, 1, ?2)').bind(a, owner))]);
+}

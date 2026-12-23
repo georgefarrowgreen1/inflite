@@ -1,6 +1,6 @@
 // The Bin's mail on the real thing: Workers, their own database and storage, asked from a page.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict';
-import type { Browser } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { device, join, type Device } from './people.ts'; import { stack, type Stack } from './stack.ts';
+import type { Browser } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { device, join, mailed, type Device } from './people.ts'; import { stack, type Stack } from './stack.ts';
 import type {} from './hands.ts';
 
 let s: Stack, b: Browser, maya: Device;
@@ -9,7 +9,7 @@ after(async () => { await b?.close(); await s?.stop(); });
 const until = async (what: string, f: () => Promise<boolean>) => { for (let i = 0; i < 100; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 100)); } throw new Error(`never happened: ${what}`); };
 
 test('mail in the Bin is put back where it was, removed one at a time, and emptied', { timeout: 90_000 }, async () => {
-  maya = await device(b, s); await join(maya, await s.invite(), 'Maya'); const address = await maya.page.evaluate(async () => (await hands.data.call('mail.claim', { body: { name: 'maya' } })).address);
+  maya = await device(b, s); const { account } = await join(maya, await s.invite(), 'Maya'); await mailed(s, 'acc_owner', [account]); const address = await maya.page.evaluate(async () => (await hands.data.call('mail.claim', { body: { name: 'maya' } })).address);
   for (const n of ['One', 'Two', 'Three', 'Four']) assert.deepEqual(await s.deliver('ada@post.example', address, `From: Ada <ada@post.example>\nTo: ${address}\nSubject: ${n}\nMessage-ID: <${n}@post.example>\nDate: ${new Date().toUTCString()}\nContent-Type: text/plain; charset=utf-8\n\nThis is ${n}.`), {});
   const box = (box: 'inbox' | 'archive' | 'bin') => maya.page.evaluate(async (box) => { const l = await hands.data.call('mail.list', { query: { box } }); return { count: l.count, all: l.threads.map((t) => ({ id: t.id, subject: t.subject, was: t.was, binned: t.binned })) }; }, box);
   const change = (id: string, to: 'archive' | 'bin' | 'back') => maya.page.evaluate(async ([id, box]) => (await hands.data.call('mail.change', { params: { id }, body: { box } })).box, [id, to] as const);

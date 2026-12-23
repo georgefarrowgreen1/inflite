@@ -53,6 +53,8 @@ async function run(j: Job): Promise<boolean | 'later'> {
     const f = failed(e); if (mine !== who || f.code === 'offline' || f.code === 'signed_out') { flying = ''; return false; }
     // (someone who's watching it go is told instead, and has it back as a draft)
     if (f.code === 'busy' && !watcher) { flying = ''; clearTimeout(soon); soon = setTimeout(() => void flush(), Math.min(Math.max(f.retry ?? 60, 1), 300) * 1000); return 'later'; }
+    // (the owner has turned Mail off for them: what they wrote stays here in case it comes back, and what was to go doesn't, and they're told)
+    if (f.code === 'not_allowed' && j.do !== 'send') { flying = ''; return 'later'; }
     before = partOf(post.peek().find((x) => x.key === j.key));
     // (sent, or gone, by another try or another device: that's what was wanted)
     if (f.code === 'already_done' && j.do === 'send') { if (watcher) watcher.ok(j.draft.id); }

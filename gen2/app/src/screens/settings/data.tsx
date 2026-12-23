@@ -5,6 +5,7 @@ import { call, confirmThen, me, signedOut, unsent, useRoute, waiting } from '../
 import { go } from '../../router.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import type { Entry } from '../../parts/kinds.ts';
+import { useMayMail } from '../../parts/may-mail.tsx';
 import { More, NeedsConnection, Ready } from '../../parts/state.tsx';
 import { useSpaces } from '../../parts/where.tsx';
 import { History } from '../../parts/why.tsx';
@@ -45,5 +46,5 @@ const KEYS: { label: string; keys: [string, string[], string?][] }[] = [
   { label: 'Writing to Ask or in a chat', keys: [['Send it', ['Enter']], ['Start a new line', ['Shift', 'Enter']]] },
   { label: 'Writing mail', keys: [['Send it', [HOLD, 'Enter']], ['Add a link', [HOLD, 'K']]] },
 ];
-export const Shortcuts = () => <Stack>{KEYS.map((g) => <div key={g.label}><Label>{g.label}</Label><Rows>{g.keys.map(([what, keys, more]) => <Row key={what} wrap title={what} detail={more} end={<KeyNames keys={keys} />} />)}</Rows></div>)}
-  {me.value?.role !== 'guest' && <div><Label>In Mail</Label><Rows><Row wrap title="See Mail’s own keys" detail="Moving through your mail, and dealing with it. Press this in Mail." href="/mail" end={<KeyNames keys={['?']} />} /></Rows></div>}</Stack>;
+export const Shortcuts = () => { const mail = useMayMail(); return <Stack>{KEYS.filter((g) => mail || g !== KEYS[3]).map((g) => <div key={g.label}><Label>{g.label}</Label><Rows>{g.keys.map(([what, keys, more]) => <Row key={what} wrap title={what} detail={more} end={<KeyNames keys={keys} />} />)}</Rows></div>)}
+  {mail && <div><Label>In Mail</Label><Rows><Row wrap title="See Mail’s own keys" detail="Moving through your mail, and dealing with it. Press this in Mail." href="/mail" end={<KeyNames keys={['?']} />} /></Rows></div>}</Stack>; };
