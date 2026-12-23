@@ -139,8 +139,8 @@ test('the other two at once, both stopped half way, and a photo and places chang
   // Back. From now on neither side has anything to do with the other, until they move again
   await goBack(d, two); await all(d, 'offered', two); assert.deepEqual(await labels(d), names); const keswick = (await named(d, 'place', 'Keswick'))!; await d.page.evaluate(({ id, version }) => hands.data.call('items.remove', { params: { id }, query: { version } } as never), keswick); await setPhoto(d, 'sea'); assert.deepEqual(await photos(), [photo('sea'), photo('moss')]);
   there.photo('plum'); g.state('weather').put('maya/kept', { ver: kept().ver + 1, data: { ...kept().data, places: [...kept().data.places, { name: 'Rhossili', region: 'Swansea, Wales', lat: 51.5693, lon: -4.2906 }] } });
-  // (pressed twice, as by two devices. This time each does as it’s asked, and its answer never comes)
-  const again = await Promise.all([w.stop('files', 'lost', 3), w.stop('weather', 'lost', 1)]); await Promise.all([begin(d, two), begin(d, two)]); await until('both have stopped again', async () => again.every((x) => x()), 60);
+  // (pressed twice, as by two devices. This time each does as it’s asked, and its answer never comes. A photo is asked after once and read twice, and then it’s here: it’s the second reading that’s lost)
+  const again = await Promise.all([w.stop('files', 'lost', 2), w.stop('weather', 'lost', 1)]); await Promise.all([begin(d, two), begin(d, two)]); await until('both have stopped again', async () => again.every((x) => x()), 60);
   await goOn(w, d, two); even(await all(d, 'moved', two), two); assert.deepEqual(await photos(), [photo('plum'), photo('plum')], 'the later, which is the one there'); assert.deepEqual(await labels(d), [...names.filter((n) => n !== 'Keswick'), 'Rhossili'].sort(), 'what she removed here stays removed'); const now = await ids(d); assert.deepEqual([...first.keys()].filter((id) => !now.has(id)), [keswick.id], 'each is the one it was'); nothingWrong(g); assert.deepEqual(d.errors, []);
 });
 
