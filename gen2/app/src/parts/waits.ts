@@ -5,6 +5,7 @@ import { kept, load } from '../data.ts';
 const WAITS: [name: string, from: () => Promise<unknown>][] = [
   ['mail.post', () => load.later(() => import('./post.ts'))], ['draft:fit-numbers', () => load.later(() => import('../screens/fitness/numbers-kept.ts'))],
   ['draft:pacing', () => load.later(() => import('../screens/fitness/pacing-kept.ts'))], ['draft:outings', () => load.later(() => import('./fit/said.ts'))],
+  ['money.plan', () => load.later(() => import('../screens/money/plan-kept.ts'))],
 ];
 /** Loads what sends whatever's waiting here, and nothing else. */
 export const loadWaits = () => Promise.all(WAITS.map(async ([name, from]) => { const l = await kept.get<object>(name); if (l && Object.keys(l).length) await from(); }).map((p) => p.catch(() => {})));

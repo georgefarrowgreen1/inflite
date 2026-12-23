@@ -70,6 +70,16 @@ test('looking ahead has no goal until one’s set, and every assumption is a con
   await offline(async () => { await added.fill('250'); await says(/^Your goal can be saved when you’re online\./); await open('/money'); }); await until(plan, (x) => x.adding === 25000); await open('/money/ahead');
   await main().getByRole('button', { name: 'Change your goal' }).click(); await sheet().getByRole('textbox').fill('2000m'); await press('Save'); await sheet().getByText('That’s more than InFlite can keep.').waitFor(); await sheet().getByRole('textbox').fill('1m'); await press('Save'); await gone(); await says('Not reached'); await main().getByRole('button', { name: 'Change your goal' }).click(); assert.deepEqual(await look(p, 'ahead-goal-sheet', out), []); await press('Remove it'); await gone(); await goal.waitFor(); await until(plan, (x) => x.goal === null);
 });
+test('what was chosen and never got there goes wherever InFlite’s opened next, and before signing out, with Money not looked at', { timeout: 90_000 }, async () => {
+  const plan = async () => (await c.maya.ok('money.get', '/v2/money')).plan, unsent = () => p.evaluate(() => hands.data.unsent()), busy = '**/v2/money/plan'; let tried = 0; await open('/money/ahead'); const added = main().getByRole('textbox', { name: 'Added each month' }); await added.waitFor(); assert.equal(await unsent(), 0);
+  // (InFlite's busy, which leaves it here as no connection does, and the page can still be opened again)
+  await p.route(busy, (r) => { tried++; return r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'busy', message: 'InFlite is busy. Try again in a minute.' } }) }); });
+  try {
+    await added.fill('300'); await until(async () => tried, (n) => n > 0); await until(unsent, (n) => n === 1); const n = tried; await p.goto('/settings'); await p.waitForFunction(() => typeof hands !== 'undefined' && hands.data.state.value === 'in'); await until(async () => tried, (now) => now > n); assert.equal(await unsent(), 1);
+  } finally { await p.unroute(busy); }
+  assert.notEqual((await plan()).adding, 30000); await p.evaluate(() => hands.data.flush()); assert.equal((await plan()).adding, 30000, 'it’s gone by the time that’s done'); assert.equal(await unsent(), 0); assert.equal(new URL(p.url()).pathname, '/settings');
+  await open('/money/ahead'); await until(() => added.inputValue(), (v) => v === '300'); assert.equal(await main().getByText(/^Your goal can be saved/).count(), 0);
+});
 
 test('this year’s ISA, a payment at a time, with the years before put away', { timeout: 150_000 }, async () => {
   const now = taxYearOf(today), end = dateName(now.to, today); await open('/money/isa'); await says('Say what you’ve paid in this tax year, to any ISA.');
