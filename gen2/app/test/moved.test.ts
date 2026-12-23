@@ -84,7 +84,7 @@ test('every area has all its words, one that’s new has some that make sense, a
     const x = w.wordsOf(id), all = [x.title, ...x.says, ...x.happens, ...x.stays ?? [], x.go, x.here, ...x.kept, ...x.back, ...(['offered', 'moving', 'waiting', 'stuck', 'moved', 'returning'] as const).map((s) => w.titleOf(move(id, s, [])))];
     assert.ok(x.says.length && x.happens.length && x.back.length, id); for (const s of all) { assert.ok(s.length > 3, `${id}: ${s}`); assert.doesNotMatch(s, /['"]|\.\.\.|successfully|undefined|gen1|migrat/i, `${id}: ${s}`); } for (const s of [x.title, x.go, x.here, ...x.happens]) assert.doesNotMatch(s, /\.$/, s); for (const s of [...x.says, ...x.kept, ...x.back]) assert.match(s, /\.$/, s);
   }
-  assert.equal(new Set(MoveId.options.map((id) => w.wordsOf(id).title)).size, MoveId.options.length); assert.equal(w.wordsOf('files').title, 'Move your files here'); assert.equal(w.wordsOf('photo').title, 'Keep one photo in both'); assert.equal(w.wordsOf('files').go, 'Move my files');
+  assert.equal(new Set(MoveId.options.map((id) => w.wordsOf(id).title)).size, MoveId.options.length); assert.equal(w.wordsOf('files').title, 'Move your files here'); assert.equal(w.wordsOf('photo').title, 'Keep one photo in both'); assert.equal(w.wordsOf('files').go, 'Move my files'); assert.ok(w.wordsOf('files').says.includes('If there’s more of it than you have room for here, it all still comes. You can’t add more until you’ve cleared some.'), 'said before it’s begun, where it can’t be folded away');
 });
 
 /* ---- calendars by their links ---- */

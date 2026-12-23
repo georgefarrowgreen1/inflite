@@ -47,7 +47,7 @@ function Home({ query, pane }: ScreenProps) {
 function Room() {
   const { data: r } = useRoute('files.room', {}, { fresh: 60e3 }), low = !!r && r.used >= .9 * r.limit; if (!r || !low) return null;
   const also = [r.bin > 0 && `${sizeName(r.bin)} of that is in the Bin`, r.versions > 0 && `${sizeName(r.versions)} ${r.bin > 0 ? 'is' : 'of that is'} earlier versions of files`].filter(Boolean).join(', and ');
-  return <Banner action={<Line gap={2}>{r.bin > 0 && <Button href="/bin?kind=file">Open the Bin</Button>}<Button kind={r.bin > 0 ? 'plain' : undefined} href="/settings/storage">Storage</Button></Line>}>{`${r.used < r.limit ? `You’ve used ${sizeName(r.used)} of ${sizeName(r.limit)}.` : `There’s no room left for files: all ${sizeName(r.limit)} of yours is used.`}${also ? ` ${also}.` : ''}`}</Banner>;
+  return <Banner action={<Line gap={2}>{r.bin > 0 && <Button href="/bin?kind=file">Open the Bin</Button>}<Button kind={r.bin > 0 ? 'plain' : undefined} href="/settings/storage">Storage</Button></Line>}>{`${r.used < r.limit ? `You’ve used ${sizeName(r.used)} of ${sizeName(r.limit)}.` : r.used > r.limit ? `Your files take ${sizeName(r.used)}, ${sizeName(r.used - r.limit)} more than you have room for. You can’t add more until you’ve cleared some.` : `There’s no room left for files: all ${sizeName(r.limit)} of yours is used.`}${also ? ` ${also}.` : ''}`}</Banner>;
 }
 /** What was being copied from the older InFlite has stopped for want of them. It isn't sent as a notification, since nothing's lost. Put away, it stays so until it's something else that's stopped. */
 function Stopped() {

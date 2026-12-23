@@ -3,6 +3,8 @@
 //   node tools/gen1.mjs            starts it all, seeds it, writes <state>/accounts.json and <state>/up, stays until killed
 //   node tools/gen1.mjs --keep     the same database and accounts as last time (code taken afresh from the repos)
 //   node tools/gen1.mjs --no-seed  the servers alone, an empty database
+//   node tools/gen1.mjs --diary    and the member has the whole invented diary too (tools/older/diary.mjs: 40 people, 260 events, 180 notes, 520 reminders, five calendars), to try moving it by hand
+//   node tools/gen1.mjs --files    and the awkward files too (tools/older/files.mjs: folders in folders, an empty one, one as big as may be, earlier versions, one in the Trash), and a photo
 // In the environment: GEN1_PORT (8700, the front door; the rest are counted from it), GEN1_STATE (.state/gen1
 // here), GF_ROOT, IFL_ROOT (the two repos, or worktrees of them), GEN1_HUB_ORIGINS (more of them for the account's
 // HUB_ORIGINS, comma-separated: where a Gen 2 page may be spoken for), GEN1_REGISTRY (wrangler's dev registry: default
@@ -239,6 +241,19 @@ let accounts = keep && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8'))
 if (!accounts && !arg.has('--no-seed')) {
   const { admin, member } = await seed();
   accounts = { at: Date.now(), hub: HUB, connect: `127.0.0.1:${P}`, ports: port, registry: REG, persist: { gf: `${S}/gf`, hub: `${S}/ifl`, mail: `${S}/mailbox` }, src: { gf: GF, inflite: IFL }, keys: { hub: 'hub-test-key', mail: 'mail-test-key', tick: 'tick-test-secret', gen2: GEN2_KEY }, origins: Object.fromEntries(['account', 'auth', 'chat', 'weather', 'fitness', 'finance', 'email'].map((a) => [a, at(a)])), admin, member };
+}
+if (accounts && arg.has('--diary')) {
+  // (straight into its tables: by its own routes it would take five minutes, and nothing could be older than today. And once, or --keep would undo whatever's been done to it since)
+  const { rowsOf, ...d } = await import('./older/diary.mjs'), { older } = await import('./older/index.mjs'), g = older({ diary: d }), { id, name } = accounts.member, { words } = await g.order({ area: 'diary', do: 'fill' }), first = d.hands(g.state('diary'), 'maya').id('long-note');
+  if (sql(`SELECT 1 FROM ifl_records WHERE user_id = '${id}' AND id = '${first}'`).length) log(`${name} has the invented diary already`); else {
+    const rows = `${S}/diary.sql`; writeFileSync(rows, rowsOf(g.state('diary'), 'maya', id).join('\n')); const r = spawnSync(WR, ['d1', 'execute', 'bio-db', '--local', '-c', CFG, '--persist-to', `${S}/gf`, '--yes', '--file', rows], { cwd: GF, env, encoding: 'utf8' }); if (r.status !== 0) throw new Error(`the diary: ${r.stderr || r.stdout}`); log(`${name} has the invented diary, as Maya’s: ${words}`);
+  }
+}
+if (accounts && arg.has('--files')) {
+  // (through its own routes, as only they put a file where it's kept: and once, since a name may be there twice)
+  const { seedFiles } = await import('./older/files.mjs'), { id, ip, cookie } = accounts.member, headers = { Origin: HUB, 'X-Inflite': '1', 'X-Inflite-Owner': id, 'X-Inflite-Files-Owner': id };
+  const mine = async (path, o = {}) => { for (;;) { const r = await ask(H('account'), path, { ip, cookie, ...o, headers: { ...headers, ...o.headers } }); if (r.s !== 429) return r; await sleep(5000); } };
+  if (good('the files there', await mine('/api/account/today/files/list?view=search&sort=name')).items.some((x) => x.name === 'Papers')) log(`${accounts.member.name} has the awkward files already`); else { await seedFiles({ ask: mine, good, op, account: at('account') }); log(`${accounts.member.name} has the awkward files, and a photo`); }
 }
 if (accounts) {
   // (a passkey said as used just now, as the admin's pages and Mail need it, each time it's started)
