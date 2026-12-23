@@ -17076,7 +17076,7 @@
   "/v2/chats/{id}/fade": {
    "put": {
     "operationId": "chat.fade",
-    "summary": "Whether what’s said from now on fades",
+    "summary": "Whether what’s said from now on goes sooner than the 30 days that everything’s kept",
     "tags": [
      "chats"
     ],
@@ -19069,6 +19069,11 @@
                "type": "integer",
                "minimum": -9007199254740991,
                "maximum": 9007199254740991
+              },
+              "landed": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
               }
              },
              "required": [
@@ -19129,6 +19134,11 @@
                "maxLength": 40
               },
               "sentAt": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "landed": {
                "type": "integer",
                "minimum": -9007199254740991,
                "maximum": 9007199254740991
@@ -26009,6 +26019,11 @@
         "type": "integer",
         "minimum": -9007199254740991,
         "maximum": 9007199254740991
+       },
+       "landed": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
        }
       },
       "required": [
@@ -26179,6 +26194,11 @@
         "maxLength": 40
        },
        "sentAt": {
+        "type": "integer",
+        "minimum": -9007199254740991,
+        "maximum": 9007199254740991
+       },
+       "landed": {
         "type": "integer",
         "minimum": -9007199254740991,
         "maximum": 9007199254740991

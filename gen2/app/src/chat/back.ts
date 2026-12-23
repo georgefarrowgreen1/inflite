@@ -15,6 +15,7 @@ import type { Here } from './here.ts';
 import { inShort } from './body.ts';
 import { UUID, keptOf, keyOf, there, type Ask, type OldNow } from './bring.ts';
 import type { Out, Write } from './store.ts';
+import { sooner } from './days.ts';
 import type { InIt } from './trust.ts';
 import { dateName, dayAt, timeAt, weekdayName, zoneOr } from '../parts/words.ts';
 
@@ -101,7 +102,7 @@ export function backing(d: BackDeps) {
   async function put(x: Item, place: Place | string): Promise<{ id: string; words: string; why: string }[]> {
     const body = await bodyOf(x); if (!body) return [{ id: x.id, words: '', why: 'It can’t be opened on this device.' }]; const words = [body.t, body.card && cardWords(body.card, now())].filter(Boolean).join('\n\n'), no = (why: string) => [{ id: x.id, words: words || inShort(body), why }]; if (typeof place === 'string') return no(place);
     if (x.out && asks(x.out)) return no('It hadn’t gone from here, so it hasn’t been sent there either.');
-    const fade = x.said ? x.said.fade : groups.row(x.chat)?.fade; if (fade && !(place.fades && place.fades <= fade * DAY)) return no(`It was to go after it’s read, and in the older Chat it would stay${place.fades ? ' for longer' : ''}.`);
+    const fade = sooner(x.said ? x.said.fade : groups.row(x.chat)?.fade); if (fade && !(place.fades && place.fades <= fade * DAY)) return no(`It was to go after it’s read, and in the older Chat it would stay${place.fades ? ' for longer' : ''}.`);
     // (whoever's joined, or come back, since it was said here never had it)
     if (place.group && x.said) for (const p of place.who) if (!await groups.was(x.chat, x.said.at, p)) return no('Someone who’s in this group now wasn’t when you said it, so it isn’t shown to them.');
     if (x.due) { if (place.group) return no('The older Chat can’t send something later to a group.'); if (x.due < now() + 5000) return no('Its time went by before it could go.'); if (x.due > now() + MONTH - MINUTE) return no('It’s for more than 30 days ahead, which is the most the older Chat can wait.'); }

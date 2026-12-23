@@ -51,7 +51,7 @@ export interface Pal extends Friend { account: string; came: boolean }
 /** One chat, as a list has it. `line` is its last words, on this device alone; `avatar` an address. */
 export interface Chat extends TalkRow {
   /** everyone in it but you */ people: Them[]; /** whoever runs the group, by account: you, or one of them */ runs?: string; typing: string[]; draft: boolean; /** marked unread by hand */ again: boolean;
-  quiet?: number | 'always'; only?: 'named' | 'none'; /** days after they're read that messages go */ fade?: 1 | 7 | 30; /** it can be read, and not written in: ended, blocked, or you've left it */ over?: 'ended' | 'left';
+  quiet?: number | 'always'; only?: 'named' | 'none'; /** days after they're read that messages go, when that's before the 30 that everything's kept */ fade?: 1 | 7; /** it can be read, and not written in: ended, blocked, or you've left it */ over?: 'ended' | 'left';
   /** nothing's been said since you were put in it, or could chat: by whom */ fresh?: { by?: string }; who: WhoIsHere['state'];
 }
 /** Someone who's asked to chat, or been asked. Whoever's been asked is shown by their initial. */

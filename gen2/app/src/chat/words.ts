@@ -2,12 +2,13 @@
 // wanted and only ever in memory. It follows the store and never the network, so everything's the same with no connection. What's written is put in
 // what's shown at the moment it's written, not read back: something that was waiting and is now said would otherwise be gone for a moment in between.
 import { batch, computed, effect, signal, type ReadonlySignal, type Signal } from '@preact/signals';
-import { addressOf, failed, type CallFailed } from '@inflite/client';
+import { addressOf, chatDays, failed, type CallFailed } from '@inflite/client';
 import type { ChatAsk, ChatMe, ChatPerson, ChatRow, LaterRow, MarkRow, Said } from '@inflite/contract';
 import type { Asked, Body, Chat, Draft, Going, Had, Happened, Later, Line, Mark, Marked, Me, More, NotShown, Pal, ReadBy, Talk, Them } from './index.ts';
 import type { Outgoing } from '../parts/talk.ts';
 import type { ChatDb, Kept, Out, Write } from './store.ts';
 import type { Keeping } from './kept.ts';
+import { KEEPS, goesBy, isPast, isStale, isWhole, sooner } from './days.ts';
 import { goesAt, type Wire } from './wire.ts';
 
 /** What came of opening something. */
@@ -33,6 +34,8 @@ export interface Shown {
 }
 /** How many are opened between two breaths, how many lines are fetched at once, and the most a chat's opened with when there's a lot that's new. */
 export const AT_ONCE = 25, LINES = 50, NEW_MOST = 300, /** words are let go of after this long out of sight */ FORGET = 10 * 60e3;
+/** What stands for what somebody answered, once that's gone; and a chat's last line when all that was said has. */
+export const GONE = 'A message that isn’t here any more', EMPTY = `Nothing in the last ${chatDays} days`;
 const TAIL = 12, DAY = 864e5, MINUTE = 60e3, HERE_NOW = 2 * MINUTE, LINGERS = 10e3;
 const ms = (s: string | undefined) => s ? Date.parse(s) : 0, first = (name: string) => name.trim().split(/\s+/)[0] || name, byAt = (a: Said, b: Said) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0;
 const listed = (all: string[]) => all.length < 2 ? all[0] ?? '' : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
@@ -60,7 +63,7 @@ export function shown(d: ShownDeps): Shown {
   type Had1 = { sig: string; v: unknown }; const opened = new Map<string, Had1>(), /** goes up as more are opened */ more = signal(0);
   type Want = { key: string; sig: string; at: string; go(): Promise<unknown> }; const wanted = new Map<string, Want>(), waiters: { keys: Set<string>; ok(): void }[] = []; let busy = false, asleep = false;
   const sigOf = (s: Said) => `${s.form} ${s.n} ${s.body?.length ?? ''}`, had = <T>(key: string, sig: string): T | undefined => { const o = opened.get(key); return o?.sig === sig ? o.v as T : undefined; };
-  const forSaid = (s: Said): Want => ({ key: s.id, sig: sigOf(s), at: s.at, go: () => opener.said(s) }), forMark = (m: MarkRow): Want => ({ key: `${m.msg} ${m.by}`, sig: `${m.id} ${m.body.length}`, at: m.at, go: () => opener.mark(m) });
+  const forSaid = (s: Said): Want => ({ key: s.id, sig: sigOf(s), at: s.at, go: () => opener.said(s).then((o) => quoting(o, s.chat)) }), forMark = (m: MarkRow): Want => ({ key: `${m.msg} ${m.by}`, sig: `${m.id} ${m.body.length}`, at: m.at, go: () => opener.mark(m) });
   const forLater = (l: LaterRow): Want => ({ key: `later ${l.id}`, sig: `${l.version}`, at: '', go: () => opener.later(l) }), forOut = (o: Out): Want => ({ key: `out ${o.turn}`, sig: 'box' in o ? o.box ?? '' : '', at: '~', go: () => opener.waiting(o) });
   const isWords = (s: Said) => !s.back && !s.note;
   function want(all: Want[], wake = false): void {
@@ -77,8 +80,18 @@ export function shown(d: ShownDeps): Shown {
   const until = (all: Want[]) => new Promise<void>((ok) => { if (over) return ok(); const keys = new Set(all.filter((w) => opened.get(w.key)?.sig !== w.sig).map((w) => w.key)); if (!keys.size) return ok(); waiters.push({ keys, ok }); want(all, true); });
   /** Everything that's shown now, or would be. */
   const need = () => { if (!asleep) want([...[...tails.peek().values()].flatMap((t) => t.said.slice(-2).filter(isWords).map(forSaid)), ...out.peek().filter((o) => 'box' in o && o.box).map(forOut), ...[...windows.values()].flatMap((w) => w.used || !w.left ? [...w.said.peek().filter(isWords).map(forSaid), ...[...w.marks.peek().values()].flat().map(forMark), ...[...laters.peek().values()].filter((l) => l.chat === w.chat.peek()).map(forLater)] : [])]); };
+  /** Everything that's still in a chat is here. */ const wholly = (chat: string) => isWhole(backs.value.get(chat), clock.value);
+  /** What somebody's answered goes from their answer too, once it's gone: only that there was something is left. (Not while it may not have come yet, or was before this person was in the group.) */
+  async function quoting(o: Opened, chat: string): Promise<Opened> {
+    const re = 'body' in o ? o.body.re : undefined, c = rows.peek().get(chat); if (!re || re.t === GONE || !isWhole(backs.peek().get(chat), now()) || !c || c.kind === 'group' && joinedAt(c) + KEEPS > now()) return o;
+    return await db.said(re.id) || out.peek().some((x) => x.id === re.id) ? o : { body: { ...(o as { body: Body }).body, re: { ...re, t: GONE } } };
+  }
+  /** Looks again, as something's gone or there's nothing more to come. */
+  async function requote(): Promise<void> {
+    let some = false; for (const w of windows.values()) { const chat = w.chat.peek(); if (chat) for (const s of w.said.peek()) { const had = opened.get(s.id), o = had?.v as Opened | null | undefined; if (!o || !('body' in o) || !o.body.re) continue; const to = await quoting(o, chat); if (over) return; if (to !== o && opened.get(s.id) === had) { opened.set(s.id, { ...had!, v: to }); some = true; } } } if (some) more.value++;
+  }
   const saidIn = (s: Said): Opened | undefined => had<Opened | null>(s.id, sigOf(s)) ?? (opened.get(s.id)?.sig === sigOf(s) ? { not: 'locked' } : undefined);
-  let slept = 0;
+  let slept = 0; const joinedAt = (c: ChatRow) => ms(c.people.find((p) => p.account === account)?.joined);
 
   /* ---- people ---- */
   const nameOf = (a: string) => a === account ? me.value?.name ?? '' : people.value.get(a)?.name || 'Someone';
@@ -94,30 +107,34 @@ export function shown(d: ShownDeps): Shown {
   /** Someone's own way of having it, with what's been changed here and hasn't gone. */
   function mineIn(c: ChatRow): { unread: number; again: boolean; pinned: boolean; quiet?: number | 'always'; only?: 'named' | 'none' } {
     let { again, pinned, quiet, only } = c.mine, upto = readTo.get(c.id) ?? ''; for (const o of outOf(c.id)) { if (o.do === 'read') { if (o.upto > upto) upto = o.upto; again = false; } else if (o.do === 'mine') { if (o.set.again !== undefined) again = o.set.again; if (o.set.pinned !== undefined) pinned = o.set.pinned; if (o.set.quiet !== undefined) quiet = o.set.quiet ?? undefined; if (o.set.only !== undefined) only = o.set.only ?? undefined; } }
-    const t = tails.value.get(c.id), unread = upto <= c.mine.read ? c.mine.unread : upto >= (c.last ?? '') ? 0 : Math.min(c.mine.unread, t?.unread?.upto === upto ? t.unread.n : t ? newIn(t.said, upto) : c.mine.unread);
+    const t = tails.value.get(c.id), read = upto <= c.mine.read ? c.mine.unread : upto >= (c.last ?? '') ? 0 : Math.min(c.mine.unread, t?.unread?.upto === upto ? t.unread.n : t ? newIn(t.said, upto) : c.mine.unread);
+    // (InFlite said how many when it was last asked: what's gone since isn't one of them, as far as the end of it that's here goes)
+    const first = [upto, c.mine.read].sort().at(-1)!, unread = read && t && (t.all || !!t.said[0] && (t.said[0].at <= first || isPast(t.said[0], clock.value))) ? Math.min(read, newIn(t.said, first)) : read;
     const q = quiet === undefined || quiet === 'always' ? quiet : Date.parse(quiet); return { unread, again, pinned, ...(q === undefined || q !== 'always' && q <= clock.value ? {} : { quiet: q }), ...(only ? { only } : {}) };
   }
-  const newIn = (all: Said[], upto: string) => all.filter((s) => s.at > upto && s.by !== account && !s.note && !s.back).length;
-  const faded = (s: Said, c: ChatRow | undefined) => { const at = goesAt(s, c, { account, receipts: me.value?.receipts ?? true }); return at !== undefined && at <= clock.value; };
+  const newIn = (all: Said[], upto: string) => all.filter((s) => s.at > upto && s.by !== account && !s.note && !s.back && !isPast(s, clock.value)).length;
+  /** (or it's past the 30 days that anything's kept) */
+  const faded = (s: Said, c: ChatRow | undefined) => { if (isPast(s, clock.value)) return true; const at = goesAt(s, c, { account, receipts: me.value?.receipts ?? true }); return at !== undefined && at <= clock.value; };
   const said = (n: Happened, by: string): string => {
     const who = listed(n.who.map((p) => p.account === account ? 'you' : first(p.name))), one = by === account ? 'You' : first(nameOf(by)), self = n.who.length === 1 && n.who[0]!.account === by;
     switch (n.is) {
       case 'joined': return self ? `${one} joined` : `${one} added ${who}`; case 'left': return `${one} left`; case 'out': return self ? `${one} left` : `${one} took ${who} out`;
       case 'key': return self && by === account ? 'Your key changed' : `${self ? `${one}’s` : `${who}’s`} key changed`; case 'named': return n.name?.trim() ? `${one} changed the name to ${n.name}` : `${one} took the name away`;
-      case 'fades': return n.days ? `Messages fade ${n.days === 1 ? 'a day' : `${n.days} days`} after they’re read` : 'Messages stay from now on';
+      case 'fades': return n.days && n.days < chatDays ? `Messages fade ${n.days === 1 ? 'a day' : `${n.days} days`} after they’re read` : `Messages stay for ${chatDays} days from now on`;
     }
   };
   const happened = (s: Said): Happened => ({ is: s.note!.is, who: (s.note!.who ?? [s.by]).map(them), ...(s.note!.name === undefined ? {} : { name: s.note!.name }), ...(s.note!.days === undefined ? {} : { days: s.note!.days }) });
   /** What's waiting to be said, as it was last changed: undefined while it's being opened, null when it can't be. */
   const waitingWords = (o: Out & { do: 'say' }, mine: Out[]): Body | null | undefined => { const e = mine.filter((x): x is Out & { do: 'edit' } => x.do === 'edit' && x.id === o.id && x.trouble?.why !== 'no').at(-1); return e && had<Body | null>(`out ${e.turn}`, e.box) || had<Body | null>(`out ${o.turn}`, o.box); };
   function lastLine(c: ChatRow, mine: Out[]): { line?: string; at: number; fresh?: { by?: string } } {
-    const tail = tails.value.get(c.id), hidden = new Set(mine.flatMap((o) => o.do === 'hide' ? [o.id] : [])), all = (tail?.said ?? []).filter((s) => !hidden.has(s.id) && !faded(s, c)), s = all.at(-1), waits = mine.filter((o): o is Out & { do: 'say' } => o.do === 'say' && !all.some((x) => x.id === o.id)).at(-1), group = c.kind === 'group';
+    const tail = tails.value.get(c.id), hidden = new Set(mine.flatMap((o) => o.do === 'hide' ? [o.id] : [])), all = (tail?.said ?? []).filter((s) => !hidden.has(s.id) && !faded(s, c)), s = all.at(-1), waits = mine.filter((o): o is Out & { do: 'say' } => o.do === 'say' && !isStale(o, clock.value) && !all.some((x) => x.id === o.id)).at(-1), group = c.kind === 'group';
     const lead = (by: string, words: string) => !group ? words : `${by === account ? 'You' : first(nameOf(by))}: ${words}`;
     if (waits) { const b = waitingWords(waits, mine); return { ...(b ? { line: lead(account, d.short(b)) } : b === null ? { line: '' } : {}), at: Math.max(waits.at, ms(s?.at)) }; }
-    const joined = ms(c.people.find((p) => p.account === account)?.joined), at = Math.max(ms(s?.at), ms(c.last)) || joined;
-    if (!tail || !s && c.last) return { at };
+    const joined = joinedAt(c), at = Math.max(ms(s?.at), ms(c.last)) || joined, been = joined + KEEPS <= clock.value;
+    // (all that was said has gone, though there's still a chat)
+    if (tail && !s && been && (tail.all || wholly(c.id))) return { at, line: EMPTY }; if (!tail || !s && c.last) return { at };
     // (nothing's been said yet that this person has: only that there's a chat)
-    if (tail.all && all.every((x) => x.note)) { const by = [...all].reverse().find((x) => x.note!.is === 'joined' && (x.note!.who ?? [x.by]).includes(account))?.by ?? (group ? c.runs : undefined); return { at, fresh: by && by !== account ? { by } : {}, line: !group ? 'You can chat now' : by && by !== account ? `${first(nameOf(by))} added you` : s && s.note!.is !== 'joined' ? said(happened(s), s.by) : 'You made this group' }; }
+    if (!been && tail.all && all.every((x) => x.note)) { const by = [...all].reverse().find((x) => x.note!.is === 'joined' && (x.note!.who ?? [x.by]).includes(account))?.by ?? (group ? c.runs : undefined); return { at, fresh: by && by !== account ? { by } : {}, line: !group ? 'You can chat now' : by && by !== account ? `${first(nameOf(by))} added you` : s && s.note!.is !== 'joined' ? said(happened(s), s.by) : 'You made this group' }; }
     if (!s) return { at }; if (s.note) return { at, line: said(happened(s), s.by) }; if (s.back || mine.some((o) => o.do === 'back' && o.id === s.id && o.trouble?.why !== 'no')) return { at, line: s.by === account ? 'You took this back' : lead(s.by, 'Taken back') };
     const edit = mine.filter((o) => o.do === 'edit' && o.id === s.id).at(-1), e = edit && had<Body | null>(`out ${edit.turn}`, 'box' in edit ? edit.box ?? '' : ''), o = saidIn(s); if (e) return { at, line: lead(account, d.short(e)) };
     return { at, ...(!o ? {} : { line: 'body' in o ? lead(s.by, d.short(o.body)) : '' }) };
@@ -126,7 +143,7 @@ export function shown(d: ShownDeps): Shown {
     const mine = outOf(c.id), all = others(c).map((p) => them(p.account)), pal = c.kind === 'pair' ? all[0] : undefined, { line, at, fresh } = lastLine(c, mine), how = mineIn(c);
     return {
       id: c.id, kind: c.kind === 'pair' ? 'friend' : 'group', name: chatName(c), avatar: c.kind === 'pair' ? pal?.avatar ?? null : c.picture ? addressOf('chat.picture.get', { params: { id: c.id, hash: c.picture } }) : null, unread: how.unread, flying: 0, pinned: how.pinned, at, keyChanged: all.some((p) => p.keyChanged), ...(line === undefined ? {} : { line }),
-      people: all, ...(c.runs ? { runs: c.runs } : {}), typing: (d.wire.typing.value.get(c.id) ?? []).filter((a) => a !== account).map((a) => first(nameOf(a))), draft: drafts.value.has(c.id), again: how.again, ...(how.quiet === undefined ? {} : { quiet: how.quiet }), ...(how.only ? { only: how.only } : {}), ...(c.fade ? { fade: c.fade } : {}),
+      people: all, ...(c.runs ? { runs: c.runs } : {}), typing: (d.wire.typing.value.get(c.id) ?? []).filter((a) => a !== account).map((a) => first(nameOf(a))), draft: drafts.value.has(c.id), again: how.again, ...(how.quiet === undefined ? {} : { quiet: how.quiet }), ...(how.only ? { only: how.only } : {}), ...(sooner(c.fade) ? { fade: sooner(c.fade)! } : {}),
       ...(c.left ? { over: 'left' as const } : c.ended ? { over: 'ended' as const } : {}), ...(fresh ? { fresh } : {}), who: whoIn(c.id),
     };
   }
@@ -153,12 +170,12 @@ export function shown(d: ShownDeps): Shown {
     // (a file it names that InFlite doesn't have with it isn't there for anyone)
     const files = (body?.files ?? []).map((f): Had => { const is = s.files.find((x) => x.id === f.id), seen = !!is?.once && (my ? is.opened.some((a) => a !== account) : is.opened.includes(account)); return { ...f, ...(is?.once ? { once: true as const } : {}), ...(seen ? { seen: true as const } : {}), ...(!is || is.gone ? { gone: true as const } : {}) }; });
     const mark = last('mark'), marks = on.filter((m) => m.by !== account || !mark || mark.trouble?.why === 'no').flatMap((m): Marked[] => { const v = had<Mark | null>(`${m.msg} ${m.by}`, `${m.id} ${m.body.length}`); return v ? [{ by: m.by, name: nameOf(m.by), mine: m.by === account, mark: v }] : []; }); if (mark?.box && mark.trouble?.why !== 'no') { const v = had<Mark | null>(`out ${mark.turn}`, mark.box); if (v) marks.push({ by: account, name: nameOf(account), mine: true, mark: v }); }
-    const them = others(c).filter((p) => p.joined <= s.at), read = them.filter((p) => p.read && p.read >= s.at).length, reached = them.filter((p) => p.got && p.got >= s.at || p.read && p.read >= s.at).length, goes = goesAt(s, c, { account, receipts: me.value?.receipts ?? true }), young = my && s.form !== 1 && open && !back && !s.note && clock.value - ms(s.at) < DAY;
+    const them = others(c).filter((p) => p.joined <= s.at), read = them.filter((p) => p.read && p.read >= s.at).length, reached = them.filter((p) => p.got && p.got >= s.at || p.read && p.read >= s.at).length, fades = goesAt(s, c, { account, receipts: me.value?.receipts ?? true }), goes = fades && Math.min(fades, goesBy(s)), young = my && s.form !== 1 && open && !back && !s.note && clock.value - ms(s.at) < DAY;
     return {
       id: s.id, at: ms(s.at), mine: my, by: s.by, name: nameOf(s.by), avatar: d.face(s.by) ?? null, ...(body ? { body } : s.note ? { happened: happened(s) } : { not: back ? 'back' as const : !o ? 'opening' as const : 'not' in o ? o.not : 'locked' as const }), files, marks: back ? [] : marks, ...(going ? { going: goingOf(going) } : {}),
       ...(s.edited || changed ? { edited: ms(s.edited) || edit!.at } : {}), ...(goes === undefined ? {} : { goes }), ...(!my && !back && (s.named?.includes(account) || body?.re?.by === account) ? { forYou: true as const } : {}),
       ...(my && !s.note && !back ? { got: them.length && read === them.length ? 'read' as const : them.length && reached === them.length ? 'delivered' as const : 'sent' as const, ...(c.kind === 'group' ? { readBy: read } : {}) } : {}),
-      can: { edit: young && !!body, back: young, forward: open && !!body && !c.fade && !s.fade && !files.some((f) => f.once || f.gone), mark: open && !!body }, ...(s.was ? { was: s.was.id } : {}),
+      can: { edit: young && !!body, back: young, forward: open && !!body && !sooner(c.fade) && !sooner(s.fade) && !files.some((f) => f.once || f.gone), mark: open && !!body }, ...(s.was ? { was: s.was.id } : {}),
     };
   }
 
@@ -174,7 +191,7 @@ export function shown(d: ShownDeps): Shown {
     for (;;) {
       const n = wrote, all = a === undefined ? await db.page(chat, { ...(z ? { before: z } : {}), most: Infinity }) : [await db.get('said', [chat, a]), ...await db.page(chat, { after: a, ...(z ? { before: z } : {}), most: Infinity }), z && z !== a ? await db.get('said', [chat, z]) : undefined].filter((x): x is Said => !!x);
       const is = all.filter((x) => x.at >= from(chat)), marks = await marksOf(is), before = is[0] ? await db.page(chat, { before: is[0].at, most: 1 }) : []; if (w.over) return; if (n !== wrote) continue;
-      batch(() => { w.said.value = is; w.marks.value = marks; if (to.short !== undefined) w.short.value = to.short; w.more.value = backs.peek().get(chat) !== true || !!before[0] && before[0].at >= from(chat); }); need(); return;
+      batch(() => { w.said.value = is; w.marks.value = marks; if (to.short !== undefined) w.short.value = to.short; w.more.value = !isWhole(backs.peek().get(chat), now()) || !!before[0] && before[0].at >= from(chat); }); need(); void requote(); return;
     }
   }
   /** What's shown when it's opened: the newest, with all that's new if that isn't too much; or what's round one message. */
@@ -187,7 +204,7 @@ export function shown(d: ShownDeps): Shown {
     }
     const all = (await db.page(chat, { most: Math.max(LINES, Math.min(NEW_MOST, how.unread + 10)) })).filter((s) => s.at >= from(chat)); if (w.over) return; await show(w, all[0]?.at, undefined, { short: false }); newAt(w, how.unread, upto); w.ready.value = true;
     // (this device may have next to nothing of it yet)
-    if (all.length < 10 && backs.peek().get(chat) !== true) void older(w);
+    if (all.length < 10 && !isWhole(backs.peek().get(chat), now())) void older(w);
   }
   const newAt = (w: Window, unread: number, upto: string) => { w.newFrom.value = unread ? w.said.peek().find((s) => s.at > upto && s.by !== account && !s.note)?.id : undefined; };
   /** A message by its id, going back as far as it takes. Null: it isn't in this chat any more, or can't be reached now. */
@@ -226,7 +243,7 @@ export function shown(d: ShownDeps): Shown {
     const same = (l: Line): Line => { const sig = JSON.stringify({ ...l, body: undefined }), was = lines.get(l.id); if (was?.sig === sig && was.line.body === l.body) return was.line; lines.set(l.id, { sig, line: l }); return l; };
     const all = computed<Line[]>(() => {
       void more.value; const c = rows.value.get(w.chat.value ?? ''); if (!c) return []; const mine = outOf(c.id), hidden = new Set(mine.flatMap((o) => o.do === 'hide' ? [o.id] : [])), is = w.said.value.filter((s) => !hidden.has(s.id) && !faded(s, c)), has = new Set(is.map((s) => s.id));
-      return [...is.map((s) => same(lineOf(s, w.marks.value.get(s.id) ?? [], c, mine))), ...(w.short.value ? [] : mine.flatMap((o) => o.do === 'say' && !has.has(o.id) && !hidden.has(o.id) ? [same(lineOfOut(o, mine))] : []))];
+      return [...is.map((s) => same(lineOf(s, w.marks.value.get(s.id) ?? [], c, mine))), ...(w.short.value ? [] : mine.flatMap((o) => o.do === 'say' && !has.has(o.id) && !hidden.has(o.id) && !isStale(o, clock.value) ? [same(lineOfOut(o, mine))] : []))];
     });
     const later = computed<Later[]>(() => {
       void more.value; const id = w.chat.value, mine = out.value.filter((o) => o.chat === id), l = new Map<string, Later>(); for (const r of laters.value.values()) if (r.chat === id) { const b = had<Body | null>(`later ${r.id}`, `${r.version}`); l.set(r.id, { id: r.id, chat: r.chat, due: ms(r.due), ...(b ? { body: b } : {}), files: b ? waits(b) : [], ...(r.stuck ? { stuck: r.stuck } : {}) }); }
@@ -257,7 +274,7 @@ export function shown(d: ShownDeps): Shown {
   /** The end of each of these, read again. */
   async function retail(all: string[]): Promise<void> {
     const n = wrote, got = await Promise.all(all.map(async (id) => [id, await db.page(id, { most: TAIL })] as const)); if (over) return; if (n !== wrote) return retail(all);
-    changed(tails, (m) => { for (const [id, s] of got) if (rows.peek().has(id)) m.set(id, { ...m.get(id), said: s, all: s.length < TAIL && backs.peek().get(id) === true }); else m.delete(id); }); need();
+    changed(tails, (m) => { for (const [id, s] of got) if (rows.peek().has(id)) m.set(id, { ...m.get(id), said: s, all: s.length < TAIL && isWhole(backs.peek().get(id), now()) }); else m.delete(id); }); need();
   }
   /** Where something's been read here and not told yet, what's left can only be counted. */
   async function recount(chat: string): Promise<void> { const upto = readTo.get(chat), c = rows.peek().get(chat); if (!upto || !c || upto >= (c.last ?? '')) return; const n = newIn(await db.page(chat, { after: upto, most: Infinity }), upto); if (!over && readTo.get(chat) === upto) changed(tails, (m) => { const t = m.get(chat); if (t) m.set(chat, { ...t, unread: { upto, n } }); }); }
@@ -271,9 +288,9 @@ export function shown(d: ShownDeps): Shown {
         case 'chats': one(r, any, (c) => c.id); if ('put' in x) again.add(x.put.id); break; case 'people': one(p, any, (c) => c.account); break; case 'asks': one(a, any, (c) => c.id); break; case 'later': one(l, any, (c) => c.id); break;
         case 'out': if ('clear' in x) o = []; else if ('drop' in x) o = o.filter((e) => e.turn !== x.drop); else { o = [...o.filter((e) => e.turn !== x.put.turn), x.put].sort((c, e) => c.turn < e.turn ? -1 : 1); if (x.put.do === 'read' && x.put.upto > (readTo.get(x.put.chat) ?? '')) { readTo.set(x.put.chat, x.put.upto); count.add(x.put.chat); } } break;
         case 'kept': if ('clear' in x) hasDraft.clear(); else { const k = 'put' in x ? (x.put as Kept).name : x.drop; if (draftName(k)) hasDraft.set(k, 'put' in x && !!x.put.box); } break;
-        case 'meta': if ('put' in x) { if (x.put.k === 'me') me.value = x.put.v as ChatMe; else if (x.put.k === 'seq') told.value = true; else if (x.put.k.startsWith('back:')) { const c = x.put.k.slice(5); b.set(c, x.put.v as string | true); const e = t.get(c); if (e && !e.all && x.put.v === true && e.said.length < TAIL) t.set(c, { ...e, all: true }); } } else if ('drop' in x) { if (x.drop.startsWith('back:')) b.delete(x.drop.slice(5)); } else { b.clear(); told.value = false; me.value = null; } break;
+        case 'meta': if ('put' in x) { if (x.put.k === 'me') me.value = x.put.v as ChatMe; else if (x.put.k === 'seq') told.value = true; else if (x.put.k.startsWith('back:')) { const c = x.put.k.slice(5); b.set(c, x.put.v as string | true); const e = t.get(c); if (e && !e.all && isWhole(x.put.v as string | true, now()) && e.said.length < TAIL) t.set(c, { ...e, all: true }); } } else if ('drop' in x) { if (x.drop.startsWith('back:')) b.delete(x.drop.slice(5)); } else { b.clear(); told.value = false; me.value = null; } break;
         case 'said':
-          if ('clear' in x) { whole = true; break; }
+          if ('clear' in x) { whole = true; break; } if ('put' in x && isPast(x.put, now())) break;
           if ('put' in x) {
             const s = x.put, e = t.get(s.chat); if (e) { if (!e.said.length || s.at >= e.said[0]!.at || e.said.length < TAIL && e.all) t.set(s.chat, { ...e, said: upsert(e.said, s).slice(-TAIL) }); else if (e.said.some((z) => z.id === s.id)) again.add(s.chat); } else again.add(s.chat); if (readTo.has(s.chat)) count.add(s.chat); if (whole) break;
             for (const w of openIn(s.chat)) { const is = saidOf(w); if (is.some((z) => z.id === s.id) || (!is.length ? w.ready.peek() && s.at >= from(s.chat) : s.at > is[0]!.at) && !(w.short.peek() && s.at > is.at(-1)!.at)) saids.set(w, upsert(is, s)); else if (is.length && s.at < is[0]!.at && !w.more.peek()) w.more.value = true; }
@@ -287,7 +304,7 @@ export function shown(d: ShownDeps): Shown {
       for (const [w, s] of saids) w.said.value = s; for (const [w, m] of marks) w.marks.value = m;
     });
     const ends = whole ? [...rows.peek().keys()] : [...again].filter((c) => !tails.peek().has(c) || tails.peek().get(c)!.said.length < 3 && !tails.peek().get(c)!.all); if (ends.length) void retail(ends); for (const c of count) void recount(c);
-    for (const w of windows.values()) { if (whole) void afresh(w); else if (!w.begun) void begin(w); } need();
+    for (const w of windows.values()) { if (whole) void afresh(w); else if (!w.begun) void begin(w); } need(); if (all.some((x) => x.in === 'said' && 'drop' in x || x.in === 'meta' && 'put' in x && x.put.k.startsWith('back:'))) void requote();
   }
 
   /* ---- starting ---- */
@@ -297,11 +314,11 @@ export function shown(d: ShownDeps): Shown {
     d.kept.heard((name, here) => { const chat = draftName(name); if (!here && chat) for (const w of windows.values()) if (w.chat.peek() === chat) void draft(w, chat); }),
     effect(() => { if (d.seen.value) { slept++; clock.value = now(); if (asleep) { asleep = false; queueMicrotask(need); } } else { const n = ++slept; void pause(FORGET).then(() => { if (n !== slept || over) return; asleep = true; for (const k of [...wanted.keys()]) if (!waiters.some((x) => x.keys.has(k))) wanted.delete(k); opened.clear(); more.value++; }); } }),
   ];
-  void (async () => { while (!over) { await pause(MINUTE); if (!over && d.seen.peek()) clock.value = now(); } })();
+  void (async () => { while (!over) { await pause(MINUTE); if (!over && d.seen.peek()) { clock.value = now(); void requote(); } } })();
   const start = (async () => {
     const [c, p, a, l, o, k, m] = await Promise.all([db.all('chats'), db.all('people'), db.all('asks'), db.all('later'), db.all('out'), db.all('kept'), db.all('meta')]); if (over) return;
     const w = [...c.map((put): Write => ({ in: 'chats', put })), ...p.map((put): Write => ({ in: 'people', put })), ...a.map((put): Write => ({ in: 'asks', put })), ...l.map((put): Write => ({ in: 'later', put })), ...o.map((put): Write => ({ in: 'out', put })), ...k.map((put): Write => ({ in: 'kept', put })), ...m.map((put): Write => ({ in: 'meta', put }))]; const ends = await Promise.all(c.map(async (x) => [x.id, await db.page(x.id, { most: TAIL })] as const)); if (over) return;
-    const late = waiting ?? []; waiting = null; batch(() => { const whole = new Map(m.flatMap((x) => x.k.startsWith('back:') ? [[x.k.slice(5), x.v]] : [])); tails.value = new Map(ends.map(([id, s]) => [id, { said: s, all: s.length < TAIL && whole.get(id) === true }])); follow(w); for (const x of late) follow(x); loaded.value = true; }); for (const x of windows.values()) void begin(x);
+    const late = waiting ?? []; waiting = null; batch(() => { const whole = new Map(m.flatMap((x) => x.k.startsWith('back:') ? [[x.k.slice(5), x.v]] : [])); tails.value = new Map(ends.map(([id, s]) => [id, { said: s, all: s.length < TAIL && isWhole(whole.get(id) as string | true | undefined, now()) }])); follow(w); for (const x of late) follow(x); loaded.value = true; }); for (const x of windows.values()) void begin(x);
   })();
   start.catch(() => {});
 

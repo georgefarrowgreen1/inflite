@@ -1,6 +1,7 @@
 // Moving here from the older InFlite, in words: one place for every area's. Nothing here reads anything, so it's tested without a
 // browser. The page is screens/settings/moved.tsx. An area that's new is one more in WORDS, and nothing else; what live says of a
 // part itself (its `note`) is shown as it's written.
+import { chatDays } from '@inflite/client';
 import type { AnswerOf, MoveId } from '@inflite/contract';
 import type { Step } from '@inflite/ui';
 import type { Brought } from '../chat/bring.ts';
@@ -29,8 +30,8 @@ const WORDS: Partial<Record<MoveId, Words>> = {
   weather: { name: 'your places', title: 'Move your places here', says: ['The places you follow in Weather show here, but they’re still kept in the older InFlite. Moving them makes this their home.'], happens: ['Your units and favourite outings come too, unless you’ve chosen them here', NOTHING, 'You can go back'], stays: ['Its rain notices and warnings. You can bring those from Weather once your places are here.'], go: 'Move my places',
     here: 'Your places live here now', kept: ['A place you add in the older InFlite still comes here. What you change here doesn’t go back to it.'], back: ['The older InFlite looks after your places again, and sends its own rain notices and warnings if you’d brought those here.', `What came across stays here too. ${AGAIN}`] },
   // (how these stand is chatOf's, below: they come by themselves, and everyone's change over at once)
-  chat: { name: 'your chats', title: 'Bring your chats here', says: ['Your messages are copied here from the older Chat as they are, still sealed, so only you can read them. Until everyone’s chats move, you go on talking there.'], happens: [NOTHING, 'Everyone’s chats move at the same moment, when whoever runs InFlite says so'], go: 'Bring my chats', here: 'Chats are here', kept: [],
-    back: ['Everyone goes back. What’s been said here stays here to read, and each person’s own messages are put in the older Chat when they next open InFlite.'] },
+  chat: { name: 'your chats', title: 'Bring your chats here', says: ['Your messages are copied here from the older Chat as they are, still sealed, so only you can read them. Until everyone’s chats move, you go on talking there.'], happens: [NOTHING, `Each message still goes ${chatDays} days after it was sent`, 'Everyone’s chats move at the same moment, when whoever runs InFlite says so'], go: 'Bring my chats', here: 'Chats are here', kept: [],
+    back: [`Everyone goes back. What’s been said here can still be read until it’s ${chatDays} days old, and each person’s own messages are put in the older Chat when they next open InFlite.`] },
 };
 /** One that nothing's been written for yet still says what's true of them all. */
 const plain = (id: MoveId): Words => ({ name: `your ${id}`, title: `Move your ${id} here`, says: ['It’s still kept in the older InFlite. Moving it makes this its home.'], happens: [NOTHING, 'You can go back'], go: 'Move it here', here: `Your ${id} is here now`, kept: ['Changes you make here don’t go back to the older InFlite.'], back: ['It will be kept in the older InFlite again.', AGAIN] });

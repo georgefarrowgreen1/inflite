@@ -38,8 +38,8 @@ export type Kept = AnswerOf<'chat.sync'>['kept'][number] & { mine?: true; /** wh
 export interface FileHere { id: string; chat: string; data: ArrayBuffer; size: number; /** when it was last opened, in ms */ used: number; out?: true; /** when it was made ready, for one that's to go up */ made?: number }
 export const MOST_FILES = 300 * 1024 * 1024;
 /** `seq`: how far this device has followed. `back:<chat>`: how far back it has gone in one, or true once it has all of it. `bring`: what's come from the older Chat's own store here (bring.ts). `back`: what's
- *  been put back there since (back.ts). */
-export type Meta = { k: 'account'; v: string } | { k: 'seq'; v: number } | { k: 'me'; v: ChatMe } | { k: `back:${string}`; v: string | true } | { k: 'bring' | 'back'; v: unknown };
+ *  been put back there since (back.ts). `cleared`: when what's past its 30 days was last taken away, by this device's clock. */
+export type Meta = { k: 'account'; v: string } | { k: 'seq'; v: number } | { k: 'me'; v: ChatMe } | { k: `back:${string}`; v: string | true } | { k: 'bring' | 'back'; v: unknown } | { k: 'cleared'; v: number };
 export interface Rows { chats: ChatRow; people: ChatPerson; said: Said; marks: MarkRow; asks: ChatAsk; later: LaterRow; kept: Kept; out: Out; files: FileHere; meta: Meta }
 export type KeyOf<T extends Table> = T extends 'said' ? [chat: string, at: string] : T extends 'marks' ? [msg: string, by: string] : string;
 export type Write = { [T in Table]: { in: T; put: Rows[T] } | { in: T; drop: KeyOf<T> } }[Table] | { in: Table; clear: true };
