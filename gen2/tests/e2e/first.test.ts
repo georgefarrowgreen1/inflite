@@ -11,7 +11,7 @@ let s: Stack, b: Browser, g: Beside, p: Page;
 before(async () => {
   g = await beside(); [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: g.folder }), launch()]);
   on.maya = await fresh('/', false); on.bea = await fresh(); p = on.maya.page; p.on('request', (q) => { asks.push([`${q.method()} ${new URL(q.url()).pathname}`, Date.now()]); });
-  who.maya = (await join(on.maya, await s.invite(), 'Maya')).account; who.bea = (await join(on.bea, await s.invite({ email: 'bea@post.example' }), 'Bea')).account; await run("UPDATE accounts SET role = 'owner' WHERE id = ?", who.maya); await p.reload();
+  who.maya = (await join(on.maya, await s.invite(), 'Maya')).account; who.bea = (await join(on.bea, await s.invite({ email: 'bea@post.example' }), 'Bea')).account; await run("UPDATE accounts SET role = 'owner' WHERE id = ?", who.maya); await p.reload(); await p.waitForFunction(() => globalThis.hands?.data.me.value?.role === 'owner');
   await (await s.db('live')).prepare("INSERT INTO lost (account, hash, name, at) VALUES (?, 'x', 'An old phone', ?)").bind(who.maya, Date.now()).run(); await moved(s, who.maya, [], true); await moved(s, who.bea, ['files']);
 }, { timeout: 150_000 });
 after(async () => { await b?.close(); await s?.stop(); await g?.stop(); rmSync(nothing, { recursive: true, force: true }); });
@@ -21,7 +21,7 @@ async function fresh(at = '/', phone = true) { const d = await device(b, s, { ..
 const until = async <T>(what: string, f: () => Promise<T | null | undefined | false>, ms = 20_000): Promise<T> => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) { const x = await f(); if (x) return x; } throw new Error(`never happened: ${what}`); };
 const run = async (q: string, ...v: unknown[]) => (await s.db('identity')).prepare(q).bind(...v).run(), rows = async <T = Record<string, unknown>>(q: string, service: ServiceName = 'identity') => (await (await s.db(service)).prepare(q).all<T>()).results;
 /** (what's there instead is said, since nobody can look once it has failed on another machine) */
-const there = (q: Page | Locator, of: Locator, words: string | RegExp) => of.waitFor().catch(async () => { throw new Error(`It doesn’t say “${words}”. It says: ${(await ('url' in q ? q.locator('body') : q).innerText().catch(() => 'nothing')).replace(/\s+/g, ' ').slice(-900)}`); });
+const there = (q: Page | Locator, of: Locator, words: string | RegExp, ms?: number) => of.waitFor({ timeout: ms }).catch(async () => { throw new Error(`It doesn’t say “${words}”. It says: ${(await ('url' in q ? q.locator('body') : q).innerText().catch(() => 'nothing')).replace(/\s+/g, ' ').slice(-900)}`); });
 const says = (q: Page | Locator, words: string | RegExp) => there(q, q.getByText(words).first(), words), title = (q: Page, name: string | RegExp) => there(q, q.getByRole('heading', { level: 1, name }), name);
 const press = (q: Page | Locator, name: string | RegExp) => q.getByRole('button', { name, exact: typeof name === 'string' }).click(), pane = () => p.locator('#pane'), sheet = () => p.getByRole('dialog');
 /** Who came from there and is here, by the names they have there. */
@@ -30,8 +30,8 @@ const accountOf = async (w: string) => who[w] = (await rows<{ id: string }>(`SEL
 /** A test asks more in a minute than anyone would, and would be told to wait: so it waits first, until there's room for `n` more of what it's about to ask. */
 const MOST = { 'GET /v2/owner/first': 10, 'PUT /v2/owner/first': 5, 'POST /v2/owner/first/bring': 5 }, asks: [what: string, at: number][] = [];
 const room = (what: keyof typeof MOST, n: number) => until(`room for ${what}`, async () => asks.filter(([x, at]) => x === what && Date.now() - at < 61e3).length + n <= MOST[what], 70_000);
-/** The owner's page about the older InFlite, looked at afresh. */
-const page = async () => { await room('GET /v2/owner/first', 1); await p.goto('/settings/people/first'); await there(p, pane().getByText(/^Looked at \d\d:\d\d\.|^InFlite hasn’t used the older one since/), 'Looked at'); };
+/** The owner's page about the older InFlite, looked at afresh. (Every part of InFlite is asked, so on a busy machine it's a while; and it may ask again as the page connects) */
+const page = async () => { await room('GET /v2/owner/first', 4); await p.goto('/settings/people/first'); await there(p, pane().getByText(/^Looked at \d\d:\d\d\.|^InFlite hasn’t used the older one since/), 'Looked at', 45_000); };
 /** What's left, as the page that's open has it: each row's words. */
 const left = async () => (await pane().locator('div:has(> .i-lb)').filter({ has: p.getByRole('heading', { name: 'What’s left', exact: true }) }).last().locator('.i-li').allInnerTexts()).map((x) => x.replace(/\s*\n\s*/g, ' | '));
 const cannot = async () => { assert.ok(await pane().getByRole('button', { name: 'Stop using it', exact: true }).isDisabled()); };
@@ -40,9 +40,9 @@ const stops = async () => { await s.tick('web', '*/10 * * * *'); return (await b
 /** What the server says to it being stopped, whatever the page allows. */
 const refused = async () => { await room('PUT /v2/owner/first', 2); return p.evaluate(() => hands.data.confirmThen(() => hands.data.call('first.join', { body: { to: 'shut' } })).then(() => 'stopped', (e: Error) => e.message)); };
 /** Pressed on the page that's open. How many it says came. */
-const bring = async () => { await room('POST /v2/owner/first/bring', 3); await room('GET /v2/owner/first', 2); await press(pane(), 'Bring them'); const t = pane().getByText(/^\d+ brought\.|^Nobody new was brought\./); await t.waitFor({ timeout: 30_000 }); return Number(/^\d+/.exec(await t.innerText())?.[0] ?? 0); };
+const bring = async () => { await room('POST /v2/owner/first/bring', 3); await room('GET /v2/owner/first', 4); await press(pane(), 'Bring them'); const t = pane().getByText(/^\d+ brought\.|^Nobody new was brought\./); await t.waitFor({ timeout: 30_000 }); return Number(/^\d+/.exec(await t.innerText())?.[0] ?? 0); };
 /** Stopped, or used again, from its page. */
-const turn = async (to: 'shut' | 'on') => { const [name, said] = to === 'shut' ? ['Stop using it', 'InFlite doesn’t use the older one any more'] as const : ['Use it again', 'InFlite uses the older one again'] as const; await page(); await room('PUT /v2/owner/first', 2); await room('GET /v2/owner/first', 2); await press(pane(), name); await press(sheet(), name); await says(p, said); await sheet().waitFor({ state: 'detached' }); };
+const turn = async (to: 'shut' | 'on') => { const [name, said] = to === 'shut' ? ['Stop using it', 'InFlite doesn’t use the older one any more'] as const : ['Use it again', 'InFlite uses the older one again'] as const; await page(); await room('PUT /v2/owner/first', 2); await room('GET /v2/owner/first', 4); await press(pane(), name); await press(sheet(), name); await says(p, said); await sheet().waitFor({ state: 'detached' }); };
 async function codeTo(email: string) { return until(`a code to ${email}`, async () => /\b(\d{6})\b/.exec((await s.sent()).filter((m) => [m.to].flat().includes(email)).at(-1)?.subject ?? '')?.[1]); }
 /** What Maya's been told. (None of her devices can be reached, so it's kept for when she looks: Settings, Notifications) */
 const told = async (t: RegExp) => (await p.evaluate(() => hands.data.call('push.list'))).missed.filter((n) => t.test(n.title)).length;
@@ -114,6 +114,7 @@ const screens = async (q: Page) => q.evaluate(() => [...new Set(hands.router.way
 /** Every screen as one of them, until each has all it's going to have. What any of them says is wrong. (But for a map, as none can be drawn here. Fitness's older pages aren't in the stand-in, so it's what's new that counts) */
 async function everywhere(d: Device): Promise<string[]> {
   const q = d.page, bad: string[] = []; for (const at of await screens(q)) {
+    if (q === p && at.endsWith('/first')) await room('GET /v2/owner/first', 4);
     await q.evaluate((x) => hands.router.go(x), at); await q.waitForFunction(() => !!document.querySelector('#main h1, #pane h1, #pane h2, main h1') && !document.querySelector('.i-skel'), undefined, { timeout: 20_000 }).catch(async () => { bad.push(`${at} is still waiting: ${(await q.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300)}`); });
     const says = await q.locator('body').innerText(); for (const x of says.match(/[^.\n]*(couldn’t be|isn’t answering|went wrong|can’t be reached|been signed out)[^.\n]*/g) ?? []) if (!/^The map couldn’t be/.test(x.trim())) bad.push(`${at}: ${x.trim()}`);
   } return bad;
