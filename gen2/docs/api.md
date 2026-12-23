@@ -907,22 +907,22 @@ Good times to be out, what’s changed since yesterday, and how it compares with
 
 - Who: anyone, or `weather:read`. At most 30 a minute
 - Sent in the query: `{ lat: number, lon: number, temp?: "c" | "f", speed?: "kmh" | "mph" | "ms" | "kn", rain?: "mm" | "in" }`
-- Answer: `{ best: ({ outing: "run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim", from: string, to: string, how: "great" | "good" | "fair", say: string })[], none: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ({ what: "washing" | "stars" | "sunset", from: string, to?: string, say: string })[], changed: { since: string, say: string, days: { date: string, say: string }[] } | null, normal: { date: string, say: string, high: number, low: number, usual: { low: number, mid: number, high: number }, wet: number, record?: { high: { temp: number, year: whole number }, low: { temp: number, year: whole number } }, from: whole number, to: whole number } | null, missing: ("best" | "changed" | "normal")[] }`
+- Answer: `{ best: ({ outing: "run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim", from: string, to: string, how: "great" | "good" | "fair", say: string })[], none: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ({ what: "washing" | "stars" | "sunset", from: string, to?: string, say: string })[], changed: { since: string, say: string, days: { date: string, say: string }[] } | null, normal: { date: string, say: string, high: number, low: number, usual: { low: number, mid: number, high: number }, wet: number, record?: { high: { temp: number, year: whole number }, low: { temp: number, year: whole number } }, from: whole number, to: whole number } | null, solar: { days: ({ date: string, sunny: { from: string, to: string }[], best: { from: string, to: string } | null, kwh?: number, hours: { at: string, power: number }[], each: { roof: string, name: string, sunny: { from: string, to: string }[] }[] })[] } | null, missing: ("best" | "changed" | "normal" | "solar")[] }`
 
 ### GET /v2/weather/choices
 
 What you want from Weather. `weather.choices`
 
 - Who: signed in
-- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean, left: boolean } | null }`
+- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[], roofs: ({ id: string, name: string, lat: number, lon: number, place: string, faces: "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw", pitch: whole number, kw: number | null })[], sun: boolean }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean, left: boolean } | null, olderSun: { ready: boolean } | null }`
 
 ### PATCH /v2/weather/choices
 
 Change what you want from Weather. `weather.choose`
 
 - Who: signed in
-- Sent in the body: `{ rain?: ("home" | string)[], warn?: ("home" | string)[], outings?: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also?: ("washing" | "stars" | "sunset")[] }`
-- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean, left: boolean } | null }`
+- Sent in the body: `{ rain?: ("home" | string)[], warn?: ("home" | string)[], outings?: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also?: ("washing" | "stars" | "sunset")[], roofs?: ({ id: string, name: string, lat: number, lon: number, place: string, faces: "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw", pitch: whole number, kw: number | null })[], sun?: boolean }`
+- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[], roofs: ({ id: string, name: string, lat: number, lon: number, place: string, faces: "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw", pitch: whole number, kw: number | null })[], sun: boolean }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean, left: boolean } | null, olderSun: { ready: boolean } | null }`
 
 ### POST /v2/weather/notices/bring
 
@@ -930,7 +930,7 @@ Be told of rain and warnings from here, not from the older InFlite. Or leave it 
 
 - Who: signed in
 - Sent in the body: `{ yes: boolean }`
-- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean, left: boolean } | null }`
+- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[], roofs: ({ id: string, name: string, lat: number, lon: number, place: string, faces: "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw", pitch: whole number, kw: number | null })[], sun: boolean }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean, left: boolean } | null, olderSun: { ready: boolean } | null }`
 
 ### GET /v2/fitness/week
 

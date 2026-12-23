@@ -8,6 +8,7 @@ import { said } from '../journal.ts';
 import { commit, journalled, laid, Stale, type Write } from '../store.ts';
 import { giveBack, saidOf, theirs, type Theirs } from '../weather/older.ts';
 import { keyAt, keysHere, spotOf } from '../weather/places.ts';
+import { roofsFrom, sunBack } from '../weather/solar.ts';
 import { count, listOf } from '../views/say.ts';
 import type { Mover } from './run.ts';
 
@@ -34,10 +35,10 @@ const pick = <T extends string>(v: unknown, of: readonly T[], or: T): T => of.in
 function unitsOf(s: Record<string, unknown>): UnitsKept { const speed = pick(s.wind, UnitsKept.shape.speed.options, 'mph'); return { temp: pick(s.temp, ['c', 'f'], 'c'), speed, rain: pick(s.precip, ['mm', 'in'], 'mm'), distance: speed === 'mph' ? 'mi' : 'km', pressure: pick(s.pressure, UnitsKept.shape.pressure.options, 'hpa') }; }
 interface Activity { id?: unknown; name?: unknown; on?: unknown }
 const activities = (s: Record<string, unknown> | null): Activity[] => Array.isArray(s?.activities) ? s.activities.filter((a): a is Activity => !!a && typeof a === 'object' && (a as Activity).on !== false) : [], ours = (a: Activity) => Outing.safeParse(a.id === 'cycle' ? 'ride' : a.id).data;
-/** The outings and extras they had on there; neither, where they never had any to turn off. */
-function chosen(s: Record<string, unknown> | null): Record<string, string[]> {
-  const extras = s?.extras as Record<string, unknown> | undefined, on = (k: string) => extras![k] !== false;
-  return { ...s && Array.isArray(s.activities) ? { outings: [...new Set(activities(s).flatMap((a) => ours(a) ?? []))] } : {}, ...extras && typeof extras === 'object' ? { also: [...on('laundry') ? ['washing'] : [], ...on('stars') ? ['stars'] : [], ...on('sunset') ? ['sunset'] : []] } : {} };
+/** The outings and extras they had on there; neither, where they never had any to turn off. And their solar panels. */
+function chosen(s: Record<string, unknown> | null): Record<string, unknown[]> {
+  const roofs = roofsFrom(s), extras = s?.extras as Record<string, unknown> | undefined, on = (k: string) => extras![k] !== false;
+  return { ...s && Array.isArray(s.activities) ? { outings: [...new Set(activities(s).flatMap((a) => ours(a) ?? []))] } : {}, ...extras && typeof extras === 'object' ? { also: [...on('laundry') ? ['washing'] : [], ...on('stars') ? ['stars'] : [], ...on('sunset') ? ['sunset'] : []] } : {}, ...roofs.length ? { roofs } : {} };
 }
 
 /* ---- what stays behind, in words ---- */
@@ -48,10 +49,10 @@ function leftOf(rows: Row[], there: Theirs | null): string[] {
   if (stuck.length) out.push(`${names(stuck)} ${stuck.length === 1 ? 'doesn’t say where it is, so it stays' : 'don’t say where they are, so they stay'} in the older InFlite.`);
   if (gone) out.push(`${gone} you’ve removed here ${gone === 1 ? 'is' : 'are'} left out.`);
   if (called.length) out.push(`${names(called.map(([n]) => n!))} ${called.length === 1 ? `is here already, as ${names([called[0]![1]!])}.` : 'are here already, by other names.'}`);
-  const s = there?.data.settings ?? null, own = activities(s).filter((a) => !ours(a) && typeof a.name === 'string').map((a) => a.name as string), solar = s?.solar as { on?: boolean } | undefined, told = there && saidOf(there);
+  const s = there?.data.settings ?? null, own = activities(s).filter((a) => !ours(a) && typeof a.name === 'string').map((a) => a.name as string), told = there && saidOf(there), sun = !!there?.devices && roofsFrom(s).length > 0 && (s!.solar as { alert?: unknown }).alert !== false;
   if (own.length) out.push(`${names(own)} ${own.length === 1 ? 'is an activity' : 'are activities'} InFlite hasn’t got, so ${own.length === 1 ? 'it stays' : 'they stay'} in the older Weather.`);
-  if (solar?.on) out.push('What your solar panels will make is still only in the older Weather.');
   if (told) out.push('The older Weather still tells you of rain and warnings, until you have InFlite do it. That’s in Weather here.');
+  if (sun) out.push('The older Weather still tells you when the sun’s coming out on your solar panels, until you have InFlite do it. That’s in Weather here, under Solar panels.');
   return out;
 }
 
@@ -95,6 +96,8 @@ export const weather: Mover = async (c) => {
   if (to === 'copy') return answer('on', counted(isHere), null);
 
   const fresh = rows.filter((r) => r.state === 'copied'); if (fresh.length || !on) await bring(c, fresh, all, on ? null : settings, on);
+  // (panels came with a later version than places did, so for someone who moved before it they come now. Once they've any here, or have taken them off, theirs here are what count)
+  const roofs = on ? roofsFrom(settings) : []; if (roofs.length && (await db.prepare("INSERT INTO weather_choices (account, data, updated) VALUES (?1, json_set('{}', '$.roofs', json(?2)), ?3) ON CONFLICT (account) DO UPDATE SET data = json_set(data, '$.roofs', json(?2)), updated = ?3 WHERE json_type(data, '$.roofs') IS NULL").bind(me, JSON.stringify(roofs), now).run()).meta.changes) c.touch(me, 'account');
   rows = await rowsOf(db, me); const n = counted(isHere), done = n.there === n.here;
   await keep(done || on ? 'on' : 'checked', { ...n, error: done ? null : 'short', tries: done ? 0 : (had?.tries ?? 0) + 1 }).run(); return answer(done || on ? 'on' : 'checked', n, done ? null : 60);
 };
@@ -116,7 +119,7 @@ async function bring(c: C, rows: Row[], all: Found[], settings: Record<string, u
 }
 /** Theirs are read there again, and what came stays, with how many places are told of there once more: nothing shows twice, since what's near one of these isn't listed. Moved again, none is made twice. */
 async function back(c: C, had: Crossing | null): Promise<Said> {
-  const db = c.env.DB, me = c.actor.account, told = await giveBack(c.env, c.actor, +c.now);
+  const db = c.env.DB, me = c.actor.account; await sunBack(c.env, c.actor, +c.now); const told = await giveBack(c.env, c.actor, +c.now);
   if (had && had.state !== 'back') await db.batch([db.prepare(`UPDATE crossings SET state = 'back', error = NULL, tries = 0 WHERE ${ME}`).bind(me), db.prepare(`DELETE FROM carried WHERE ${ME} AND state <> 'here'`).bind(me), db.prepare('DELETE FROM cache WHERE key = ?1').bind(`places1:${me}`)]);
   return { state: 'back', parts: [...parts(0, 0), ...told ? [{ id: 'notices', name: 'Rain and warnings', there: told, here: 0 }] : []], stuck: 0, left: [], next: null };
 }

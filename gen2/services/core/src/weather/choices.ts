@@ -1,4 +1,4 @@
-// What someone wants from Weather: where to be told of rain and warnings, and what they like to be outside for. And being told
+// What someone wants from Weather: where to be told of rain and warnings, what they like to be outside for, and their solar panels. And being told
 // from here in place of the first InFlite, which is one press of theirs: at every step of it they're told by one or the other.
 import { Refused, type Actor, type AnswerOf } from '@inflite/contract';
 import type { Handlers } from '@inflite/server';
@@ -8,6 +8,7 @@ import { listOf } from '../views/say.ts';
 import { apart, type Spot } from './forecast.ts';
 import { oldNotify, olderOf, type OldNotify, type Older } from './older.ts';
 import { homeOf, keyAt } from './places.ts';
+import { olderSun, stopOlder, toKm } from './solar.ts';
 import { USUAL } from './times.ts';
 
 type Chosen = AnswerOf<'weather.choices'>; export type Choices = Chosen['choices'];
@@ -28,10 +29,10 @@ const unsureOf = (actor: Actor, had: Kept | null, places: Place[]) => !!actor.ge
 /** What they've chosen, of the places that are still theirs. With nothing chosen, only the places come back. */
 export async function chosenBy(env: Env, actor: Actor, now: number): Promise<{ choices: Choices; places: Place[]; unsure: boolean; left: boolean }> {
   const [had, places] = await Promise.all([keptOf(env.DB, actor.account), theirPlaces(env, actor, now)]), unsure = unsureOf(actor, had, places), still = (keys: string[] = []) => keys.filter((k) => places.some((p) => p.key === k) || unsure && k === 'home');
-  return { places, unsure, left: !!had?.left, choices: { rain: still(had?.rain), warn: still(had?.warn), outings: had?.outings ?? USUAL, also: had?.also ?? [] } };
+  return { places, unsure, left: !!had?.left, choices: { rain: still(had?.rain), warn: still(had?.warn), outings: had?.outings ?? USUAL, also: had?.also ?? [], roofs: had?.roofs ?? [], sun: !!had?.sun && !!had.roofs?.length } };
 }
-/** Whether they've ever chosen anywhere, which is all that has to be read for someone who hasn't. */
-export const choseAny = async (db: D1Database, account: string) => { const had = await keptOf(db, account); return !!(had?.rain?.length || had?.warn?.length); };
+/** Whether they've ever chosen to be told of anything, which is all that has to be read for someone who hasn't. */
+export const choseAny = async (db: D1Database, account: string) => { const had = await keptOf(db, account); return !!(had?.rain?.length || had?.warn?.length || had?.sun && had.roofs?.length); };
 /** Puts these in place of what was there, and leaves the rest. It's one statement, so two devices at once can't undo each other. A place that's turned off is begun afresh if it's ever turned on again. */
 async function put(db: D1Database, account: string, now: number, set: { [K in keyof Kept]: Kept[K] | null }): Promise<void> {
   await db.batch([db.prepare("INSERT INTO weather_choices (account, data, updated) VALUES (?1, json_patch('{}', ?2), ?3) ON CONFLICT (account) DO UPDATE SET data = json_patch(data, ?2), updated = ?3").bind(account, JSON.stringify(set), now),
@@ -39,8 +40,8 @@ async function put(db: D1Database, account: string, now: number, set: { [K in ke
 }
 /** The answer to all three. The older one not answering says nothing about it, and takes nothing else with it. */
 async function answer(env: Env, actor: Actor, now: number, older: Older | Promise<Older> = olderOf(env, actor, now)): Promise<Chosen> {
-  const [{ choices, places, unsure, left }, old] = await Promise.all([chosenBy(env, actor, now), Promise.resolve(older).catch((e) => { if (!(e instanceof Refused)) broke('weather:older', e); return null; })]);
-  return { choices, places: [...unsure ? [{ key: 'home', label: 'Home' }] : [], ...places.map(({ key, label }) => ({ key, label }))], older: old && { ...old, left } };
+  const quietly = (e: unknown) => { if (!(e instanceof Refused)) broke('weather:older', e); return null; }, [{ choices, places, unsure, left }, old] = await Promise.all([chosenBy(env, actor, now), Promise.resolve(older).catch(quietly)]), sun = choices.roofs.length ? await olderSun(env, actor, now).catch(quietly) : null;
+  return { choices, places: [...unsure ? [{ key: 'home', label: 'Home' }] : [], ...places.map(({ key, label }) => ({ key, label }))], older: old && { ...old, left }, olderSun: sun };
 }
 
 /* ---- being told from here ---- */
@@ -76,15 +77,22 @@ async function bring(env: Env, actor: Actor, now: number): Promise<void> {
   // (changed there between being read and being turned off)
   if (JSON.stringify([last.places, last.email]) !== JSON.stringify([there.places, there.email])) await write(last);
 }
+/** Told of the sun on their panels from here, it's stopped there. If it can't be just now they're told by both, which the answer says, and turning it on again tries again. */
+const sunFromHere = (env: Env, actor: Actor, now: number) => stopOlder(env, actor, now).catch((e) => { if (!(e instanceof Refused)) broke('weather:sun', e); });
 const NOT_YET = 'Your places haven’t come across yet. Once they have, you can be told about them from here.';
 
 export const choiceViews: Pick<Handlers<'core', Env>, 'weather.choices' | 'weather.choose' | 'weather.bring'> = {
   'weather.choices': (c) => answer(c.env, c.actor, +c.now),
   async 'weather.choose'(c) {
-    const { rain, warn, outings, also } = c.body, now = +c.now, [had, places] = await Promise.all([keptOf(c.env.DB, c.actor.account), theirPlaces(c.env, c.actor, now)]), unsure = unsureOf(c.actor, had, places);
+    const { rain, warn, outings, also, roofs, sun } = c.body, now = +c.now, [had, places] = await Promise.all([keptOf(c.env.DB, c.actor.account), theirPlaces(c.env, c.actor, now)]), unsure = unsureOf(c.actor, had, places);
     // (one that was theirs and has gone is let go of. One that never was isn't here, as far as they're told)
     const theirs = (keys: string[], before: string[] = []) => once(keys).filter((k) => { if (places.some((p) => p.key === k)) return true; if (before.includes(k)) return unsure && k === 'home'; throw k === 'home' ? new Refused('cannot', 'Set your home first, then choose what to be told about it.') : new Refused('not_found', 'That place isn’t here any more.'); });
-    await put(c.env.DB, c.actor.account, now, { ...rain && { rain: theirs(rain, had?.rain) }, ...warn && { warn: theirs(warn, had?.warn) }, ...outings && { outings: once(outings) }, ...also && { also: once(also) } });
+    // (or it would stop there, with nothing here to tell them of)
+    if (sun && !(roofs ?? had?.roofs)?.length) throw new Refused('cannot', 'Add your solar panels first, then choose to be told about them.');
+    await put(c.env.DB, c.actor.account, now, { ...rain && { rain: theirs(rain, had?.rain) }, ...warn && { warn: theirs(warn, had?.warn) }, ...outings && { outings: once(outings) }, ...also && { also: once(also) },
+      // (with no panels left there's nothing to be told of, and those they add another day are theirs to say so about)
+      ...roofs && { roofs: [...new Map(roofs.map((r) => [r.id, toKm(r)])).values()] }, ...(roofs && !roofs.length ? { sun: false } : sun !== undefined ? { sun } : {}) });
+    if (sun) await sunFromHere(c.env, c.actor, now);
     // (which rings live's clock for it, and tells their other screens)
     c.touch(c.actor.account, 'account'); return answer(c.env, c.actor, now);
   },
@@ -92,6 +100,9 @@ export const choiceViews: Pick<Handlers<'core', Env>, 'weather.choices' | 'weath
     const now = +c.now; if (!c.body.yes) { await put(c.env.DB, c.actor.account, now, { left: true }); c.touch(c.actor.account, 'account'); return answer(c.env, c.actor, now); }
     let older: Older; try { older = await olderOf(c.env, c.actor, now); } catch (e) { if (!(e instanceof Refused)) broke('weather:older', e); throw new Refused('source_down', DOWN); }
     // (pressed twice, or on two devices: it's done already)
-    if (older) { if (!older.ready) throw new Refused('cannot', NOT_YET); await bring(c.env, c.actor, now); c.touch(c.actor.account, 'account'); } return answer(c.env, c.actor, now);
+    if (older) { if (!older.ready) throw new Refused('cannot', NOT_YET); await bring(c.env, c.actor, now);
+      // (what it tells them of their panels comes too: it's the weather, and they've said they want that from here)
+      if ((await chosenBy(c.env, c.actor, now)).choices.roofs.length && await olderSun(c.env, c.actor, now).catch(() => null)) { await put(c.env.DB, c.actor.account, now, { sun: true }); await sunFromHere(c.env, c.actor, now); }
+      c.touch(c.actor.account, 'account'); } return answer(c.env, c.actor, now);
   },
 };

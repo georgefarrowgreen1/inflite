@@ -5,7 +5,7 @@ import { headed, olderSays, olderToo, quietSays, turned, whatOf, whereOn, type C
 import { METRIC, type Units } from '../src/parts/sky.ts';
 import { OUTINGS as CORE } from '../../services/core/src/weather/times.ts';
 const Z = 'Europe/London', at = (s: string) => Date.parse(`2026-12-${s}:00Z`), iso = (s: string) => new Date(at(s)).toISOString(), US: Units = { temp: 'f', speed: 'mph', rain: 'in', distance: 'mi', pressure: 'inhg' }, NOW = at('21T10:05');
-const more = (x: Partial<More> = {}): More => ({ best: [{ outing: 'run', from: iso('22T07:00'), to: iso('22T08:00'), how: 'great', say: '11°, dry, a light wind.' }], none: [], also: [], changed: null, normal: null, missing: [], ...x });
+const more = (x: Partial<More> = {}): More => ({ best: [{ outing: 'run', from: iso('22T07:00'), to: iso('22T08:00'), how: 'great', say: '11°, dry, a light wind.' }], none: [], also: [], changed: null, normal: null, solar: null, missing: [], ...x });
 
 test('what the app says it looks for is what core looks for', () => {
   for (const [k, c] of Object.entries(CORE)) { const { feels, wind, rain, hours, from, to, late } = OUTINGS[k as keyof typeof OUTINGS]; assert.deepEqual({ feels, wind, rain, hours, from, to, late }, { feels: c.feels, wind: c.wind, rain: c.rain, hours: c.hours, from: c.from, to: c.to, late: c.late }, k); } assert.equal(Object.keys(OUTINGS).length, Object.keys(CORE).length);
@@ -28,14 +28,14 @@ test('what’s changed, and the time of year, are only said on the day they’re
   assert.deepEqual(aroundUsual(m.normal!), { from: -1, to: 17 }); assert.deepEqual(['yesterday', 'this morning', 'earlier today', 'Monday'].map((x) => /it said (.*)\.$/.exec(againstSays(x))![1]), ['yesterday', 'this morning', 'earlier today', 'on Monday']);
 });
 test('where someone’s told of rain and warnings, in a line, and a place turned on and off', () => {
-  const places: Chosen['places'] = [{ key: 'home', label: 'Reading' }, ...['Lewes', 'Whitby', 'Dorking'].map((label) => ({ key: `itm_${label}`, label }))], on = (rain: string[], warn: string[]) => whereOn({ places, choices: { rain, warn, outings: [], also: [] } });
-  assert.equal(on([], []), 'Nowhere yet'); assert.equal(on(['itm_gone'], []), 'Nowhere yet'); assert.equal(on(['home'], ['itm_Lewes', 'home']), 'Home and Lewes'); assert.equal(on(['home', 'itm_Lewes', 'itm_Whitby'], ['itm_Dorking']), 'Home, Lewes and 2 more'); assert.deepEqual(places.slice(0, 2).map(headed), ['Home, in Reading', 'Lewes']);
+  const places: Chosen['places'] = [{ key: 'home', label: 'Reading' }, ...['Lewes', 'Whitby', 'Dorking'].map((label) => ({ key: `itm_${label}`, label }))], on = (rain: string[], warn: string[], sun = false) => whereOn({ places, choices: { rain, warn, outings: [], also: [], roofs: [], sun } });
+  assert.equal(on([], []), 'Nowhere yet'); assert.equal(on(['itm_gone'], []), 'Nowhere yet'); assert.equal(on(['home'], ['itm_Lewes', 'home']), 'Home and Lewes'); assert.equal(on(['home', 'itm_Lewes', 'itm_Whitby'], ['itm_Dorking']), 'Home, Lewes and 2 more'); assert.deepEqual([on([], [], true), on(['home'], [], true)], ['Only sun on your panels', 'Home. Sun on your panels too']); assert.deepEqual(places.slice(0, 2).map(headed), ['Home, in Reading', 'Lewes']);
   assert.deepEqual(turned(['itm_Lewes', 'itm_gone'], 'home', true, places), ['home', 'itm_Lewes'], 'what’s gone doesn’t count towards the most there can be'); assert.deepEqual(turned(['home', 'itm_Lewes'], 'home', false, places), ['itm_Lewes']);
   assert.deepEqual([quietSays('23:00-06:30'), quietSays(''), quietSays(null), quietSays(undefined)], ['23:00 to 06:30, for everything', 'None', '22:00 to 07:00, for rain and yellow warnings only', '22:00 to 07:00, for rain and yellow warnings only']);
 });
 test('what the older InFlite still does, with and without its emails', () => {
   const o = { rain: ['Home'], warn: ['Home', 'Lewes'], emails: false, ready: true, left: false }; assert.equal(olderSays(o), 'The older InFlite still tells you about the weather: rain at Home; warnings at Home and Lewes.'); assert.match(olderSays({ ...o, emails: true }), /The emails would stop\. InFlite sends notifications only\.$/); assert.match(olderSays({ rain: [], warn: [], emails: true, ready: true, left: false }), /^The older InFlite still emails you official warnings/);
-  assert.equal(olderToo({ ...o, warn: [] }), 'The older InFlite tells you about these places too: rain at Home.');
+  assert.match(olderSays(o, true), /warnings at Home and Lewes\. It tells you when the sun’s coming out on your solar panels too/); assert.equal(olderToo({ ...o, warn: [] }), 'The older InFlite tells you about these places too: rain at Home.');
 });
 test('a warning someone was told of is only called over when that’s known', () => {
   const w = (id: string) => ({ id, title: 'Wind', level: 'yellow' as const, from: iso('21T09:00'), text: '' }), f = (checked = true, ...ids: string[]) => ({ warnings: ids.map(w), checked }), of = (x: ReturnType<typeof f>, stale = false, asking = true) => whatOf(x, 'a', { stale, asking });
