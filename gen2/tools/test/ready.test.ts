@@ -1,5 +1,5 @@
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { DatabaseSync } from 'node:sqlite';
-import { jsonIn, notThere, siteOf, SERVICES, type Run, type Site } from '../cloud.mjs'; import { send } from '../practice.mjs'; import { counts, look, migrations, table, words, type Found } from '../ready.mjs';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { spawnSync } from 'node:child_process'; import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import { DatabaseSync } from 'node:sqlite';
+import { jsonIn, notThere, siteOf, SERVICES, type Run, type Site } from '../cloud.mjs'; import { send } from '../practice.mjs'; import { counts, look, migrations, table, words, type Found } from '../ready.mjs'; const TOOL = join(import.meta.dirname, '../ready.mjs');
 
 const said = (out = '', ok = true) => ({ ok, out: ok ? out : '', err: ok ? '' : out }), json = (v: unknown) => said(`Some words first\n${JSON.stringify(v)}\n`), gone = said('A request to the Cloudflare API failed. This Worker does not exist on your account. [code: 10007]', false);
 const STAND = 'The stand-in for InFlite 1.0', APP = 'ABCDE12345.ai.example.app', OLDER = 'https://georgefarrowgreen.com/.well-known/webauthn';
@@ -123,3 +123,7 @@ test('the counts are right on both sides of 2.1, and only ever read', async () =
   person(after.db('identity'), 'nobody', { gone: 5 }); const all = await counts(site, { run: after.run }); assert.match(table(all), /without having asked +1 +After 2\.1’s first night, this has to be 0/); for (const q of [...before.asked, ...after.asked]) assert.match(q, /^SELECT [^;]+$/);
 });
 test('what couldn’t be counted isn’t called none', async () => { const all = await counts(siteOf('live'), { run: async () => said('timed out', false) }); assert.ok(all.every((c) => c.n === null)); assert.match(table(all), /Accounts +\? /); });
+test('what stops an address changing is said by itself, and asked for from here', () => {
+  const said = words(siteOf('live'), [{ kind: 'switch', what: 'There’s no backup.', how: 'node tools/backup.mjs live --to FOLDER' }, { kind: 'done', what: 'Everyone’s here.' }]); assert.match(said, /1 thing to do before that address can change\./); assert.match(said, /Before that address can change[^]*There’s no backup\.[^]*tools\/backup\.mjs/); assert.doesNotMatch(said, /release can go out/);
+  const cli = (...a: string[]) => spawnSync(process.execPath, [TOOL, ...a], { encoding: 'utf8', timeout: 60_000 }); const no = cli('live', '--switch', 'nowhere'); assert.equal(no.status, 2); assert.match(no.stderr, /no step called nowhere/); assert.match(cli('next', '--older').stderr, /Only the live site/);
+});

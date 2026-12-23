@@ -3,11 +3,16 @@
 //   node tools/gen1.mjs            starts it all, seeds it, writes <state>/accounts.json and <state>/up, stays until killed
 //   node tools/gen1.mjs --keep     the same database and accounts as last time (code taken afresh from the repos)
 //   node tools/gen1.mjs --no-seed  the servers alone, an empty database
+//   node tools/gen1.mjs --from DIR  on the databases of a backup (tools/backup.mjs): ready once somebody new can join and be
+//                                  let in. Nobody already in it can sign in, as the real secrets aren't here, and its files aren't put in
 // In the environment: GEN1_PORT (8700, the front door; the rest are counted from it), GEN1_STATE (.state/gen1
 // here), GF_ROOT, IFL_ROOT (the two repos, or worktrees of them), GEN1_HUB_ORIGINS (more of them for the account's
 // HUB_ORIGINS, comma-separated: where a Gen 2 page may be spoken for), GEN1_REGISTRY (wrangler's dev registry: default
 // <state>/registry), GEN1_ROUTES ("next.ifl.test=8900,…": more hosts the front door passes on, to a Gen 2 Worker's
 // port, so its page is at http://next.ifl.test:8700 with the account's cookie), GEN1_VARS ("K=V;K=V": more variables for the apps' Worker).
+// GEN1_DOORS ("home,weather"): steps of tools/doors.mjs that are laid, so InFlite 2 answers at those addresses, the holes in them
+// left to Gen 1 as they are live, with GEN1_GEN2 ("web=8900,doors=8901"): the ports it answers at. <state>/doors holds the same
+// list, and is read again for each thing asked: write in it to switch and to go back while it runs (an empty file is nothing laid).
 // Nothing is written in the repos: both are copied to <state>/src first (node_modules linked), as the build rewrites
 // two of GF's files while it runs. Stop it with SIGTERM or SIGINT: it stops only what it started.
 import { spawn, spawnSync } from 'node:child_process';
@@ -16,11 +21,13 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import http from 'node:http';
 import net from 'node:net';
+import { stepsOf, whose, ZONE } from './doors.mjs';
 
-const arg = new Set(process.argv.slice(2)), E = process.env;
+const arg = new Set(process.argv.slice(2)), E = process.env, from = arg.has('--from') ? process.argv[process.argv.indexOf('--from') + 1] : null;
+if (arg.has('--from') && !existsSync(`${from}/manifest.json`)) { console.error('Say which backup: --from DIR, one that tools/backup.mjs opened.'); process.exit(2); }
 const P = Number(E.GEN1_PORT || 8700), S = E.GEN1_STATE || new URL('../.state/gen1', import.meta.url).pathname;
 const IFL0 = E.IFL_ROOT || new URL('../..', import.meta.url).pathname.replace(/\/$/, ''), GF0 = E.GF_ROOT || `${IFL0}/../georgefarrowgreen`;
-const REG = E.GEN1_REGISTRY || `${S}/registry`, keep = arg.has('--keep') && existsSync(`${S}/gf`);
+const REG = E.GEN1_REGISTRY || `${S}/registry`, keep = !from && arg.has('--keep') && existsSync(`${S}/gf`);
 const port = { front: P, site: P + 1, hub: P + 2, mail: P + 3, typing: P + 4,
   account: P + 11, chat: P + 12, weather: P + 13, fitness: P + 14, finance: P + 15, email: P + 16, auth: P + 17, ifl: P + 18,
   insSite: P + 21, insHub: P + 22, insMail: P + 23, insTyping: P + 24,
@@ -40,11 +47,13 @@ function stop(code = 0) {
 }
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(s, () => stop(0));
 process.on('uncaughtException', (e) => { console.error(e); stop(1); }); process.on('unhandledRejection', (e) => { console.error(e); stop(1); });
+/** How a log ends: a backup's proof takes its folder away with it, so what went wrong is said too. */
+const ends = (name) => { try { return readFileSync(`${S}/log/${name}.log`, 'utf8').replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter((l) => l.trim()).slice(-12).join('\n'); } catch (_) { return ''; } };
 function start(name, cmd, args, cwd) {
   const f = openSync(`${S}/log/${name}.log`, 'a'), k = spawn(cmd, args, { cwd, detached: true, stdio: ['ignore', f, f], env });
-  kids.push(k); k.on('exit', (c) => { if (!stopping) { console.error(`${name} stopped (${c}): see ${S}/log/${name}.log`); stop(1); } }); return k;
+  kids.push(k); k.on('exit', (c) => { if (!stopping) { console.error(`${ends(name)}\n${name} stopped (${c}): see ${S}/log/${name}.log`); stop(1); } }); return k;
 }
-const run = (name, cmd, args, cwd) => { const f = openSync(`${S}/log/${name}.log`, 'a'), r = spawnSync(cmd, args, { cwd, stdio: ['ignore', f, f], env }); if (r.status !== 0) throw new Error(`${name} failed: see ${S}/log/${name}.log`); };
+const run = (name, cmd, args, cwd) => { const f = openSync(`${S}/log/${name}.log`, 'a'), r = spawnSync(cmd, args, { cwd, stdio: ['ignore', f, f], env }); if (r.status !== 0) throw new Error(`${ends(name)}\n${name} failed: see ${S}/log/${name}.log`); };
 
 // ---- the copies ----
 mkdirSync(S, { recursive: true });
@@ -84,14 +93,19 @@ http.createServer((q, s) => {   // Open-Meteo, MeteoAlarm, the Environment Agenc
 // ---- one front door, by Host, and a port for each address (a Worker's fetch can't choose its Host) ----
 const agent = new http.Agent({ keepAlive: true, maxSockets: 128 });
 const more = Object.fromEntries((E.GEN1_ROUTES || '').split(',').filter(Boolean).map((x) => x.split('=')).map(([h, p]) => [h, Number(p)]));
-const where = (host) => { const h = String(host || '').split(':')[0]; return more[h] || (h === 'ifl.test' ? port.hub : h === 'email.ifl.test' ? port.mail : port.site); };
+const gen2 = Object.fromEntries((E.GEN1_GEN2 || '').split(',').filter(Boolean).map((x) => x.split('=')).map(([w, p]) => [`inflite2-${w}`, Number(p)]));
+const laid = () => { let t; try { t = readFileSync(`${S}/doors`, 'utf8'); } catch (_) { t = E.GEN1_DOORS || ''; } return t.split(/[\s,]+/).filter((s) => stepsOf('live').includes(s)); };
+/** The port of the InFlite 2 Worker that answers there now, as live's table has it, or null when it's Gen 1's. One that was given no port is nobody's (1 is never listened at). */
+const door = (h, url) => { const w = h.endsWith('ifl.test') ? whose('live', `https://${h.replace(/ifl\.test$/, ZONE)}${url}`, laid()) : null; return w && (gen2[w] || 1); };
+for (const s of (E.GEN1_DOORS || '').split(',').filter(Boolean)) if (!stepsOf('live').includes(s)) throw new Error(`GEN1_DOORS: there’s no step called ${s}`);
+const where = (host, url = '/') => { const h = String(host || '').split(':')[0]; return more[h] || door(h, url) || (h === 'ifl.test' ? port.hub : h === 'email.ifl.test' ? port.mail : port.site); };
 function pass(to, host) {
   const srv = http.createServer((q, s) => {
-    const h = host || q.headers.host, out = http.request({ host: '127.0.0.1', port: to || where(h), method: q.method, path: q.url, agent, headers: { ...q.headers, host: h } }, (r) => { s.writeHead(r.statusCode, r.statusMessage, r.rawHeaders); r.pipe(s); });
+    const h = host || q.headers.host, out = http.request({ host: '127.0.0.1', port: to || where(h, q.url), method: q.method, path: q.url, agent, headers: { ...q.headers, host: h } }, (r) => { s.writeHead(r.statusCode, r.statusMessage, r.rawHeaders); r.pipe(s); });
     out.on('error', () => { if (!s.headersSent) s.writeHead(502, { 'Content-Type': 'text/plain' }); s.end('Gen 1 isn’t answering there'); }); s.on('close', () => out.destroy()); q.pipe(out);
   });
   srv.on('upgrade', (q, sock, head) => {
-    const h = host || q.headers.host, up = net.connect(to || where(h), '127.0.0.1', () => { up.write(`${q.method} ${q.url} HTTP/1.1\r\n` + Object.entries({ ...q.headers, host: h }).map(([k, v]) => `${k}: ${v}\r\n`).join('') + '\r\n'); up.write(head); sock.pipe(up).pipe(sock); });
+    const h = host || q.headers.host, up = net.connect(to || where(h, q.url), '127.0.0.1', () => { up.write(`${q.method} ${q.url} HTTP/1.1\r\n` + Object.entries({ ...q.headers, host: h }).map(([k, v]) => `${k}: ${v}\r\n`).join('') + '\r\n'); up.write(head); sock.pipe(up).pipe(sock); });
     up.on('error', () => sock.destroy()); sock.on('error', () => up.destroy());
   });
   return srv;
@@ -109,6 +123,10 @@ run('build', process.execPath, [`${GF}/.tools/workers/build.mjs`], GF);
 { const c = JSON.parse(readFileSync(`${GF}/wrangler.worker.jsonc`, 'utf8').replace(/^\s*\/\/.*$/gm, ''));
   delete c.routes; delete c.$schema; c.main = '../site.js'; c.assets.directory = '../../..'; c.d1_databases[0].migrations_dir = '../../../migrations';
   writeFileSync(`${GF}/${CFG}`, JSON.stringify(c, null, 1)); }
+const back = from ? { ...await import('./backup.mjs'), made: JSON.parse(readFileSync(`${from}/manifest.json`, 'utf8')) } : null;
+/** Puts one of the backup's databases where wrangler keeps this one: it's made empty by asking it something, then filled as it lies there. */
+const restore = async (what, name, bin, args, dir, cwd) => { if (!back) return; log(`putting back ${what}`); run(`restore-${dir}`, bin, ['d1', 'execute', ...args, '--local', '--persist-to', `${S}/${dir}`, '--command', 'SELECT 1'], cwd); await back.fill(back.kept(`${S}/${dir}/v3/d1`), from, name); };
+await restore('the accounts', 'bio-db', WR, ['bio-db', '-c', CFG], 'gf', GF);
 run('migrate', WR, ['d1', 'migrations', 'apply', 'bio-db', '--local', '-c', CFG, '--persist-to', `${S}/gf`], GF);
 start('typing', WR, ['dev', ...dev(port.typing, port.insTyping, 'live')], `${GF}/workers/live`);
 start('site', WR, ['dev', '-c', CFG, ...dev(port.site, port.insSite, 'gf'), ...vars({
@@ -124,6 +142,7 @@ start('site', WR, ['dev', '-c', CFG, ...dev(port.site, port.insSite, 'gf'), ...v
 mkdirSync(`${IFL}/.wrangler`, { recursive: true });
 writeFileSync(`${IFL}/.wrangler/test.toml`, readFileSync(`${IFL}/wrangler.toml`, 'utf8').replace(/^(?:routes|TODAY_AS) = .*$/gm, '')
   .replace(/^\[\[(?:env\.next\.)?services\]\]\nbinding = "MAIL"\nservice = "inflite-email"\n/gm, '').replace(/^main = "today\//m, 'main = "../today/').replace(/^directory = "\.\/today\//m, 'directory = "../today/').replace(/^(\s*migrations_dir = ")(?!\.\.)(?:\.\/)?/gm, '$1../'));
+await restore('Today', 'inflite-atlas-production', WR2, ['HIVE_DB', '-c', '.wrangler/test.toml'], 'ifl', IFL); await restore('Mail', back?.made.mailbox, WR2, ['DB', '-c', 'wrangler.jsonc'], 'mailbox', `${IFL}/email`);
 run('hive', WR2, ['d1', 'migrations', 'apply', 'HIVE_DB', '--local', '-c', '.wrangler/test.toml', '--persist-to', `${S}/ifl`], IFL);
 start('hub', WR2, ['dev', '-c', '.wrangler/test.toml', ...dev(port.hub, port.insHub, 'ifl'), ...vars({ ACCOUNT_ORIGIN: L(port.account), AUTH_ORIGIN: at('auth'), MAIL_ORIGIN: at('email'), MAIL_VIA: L(port.email),
   CHAT_ORIGIN: at('chat'), CHAT_VIA: L(port.chat), WEATHER_ORIGIN: at('weather'), WEATHER_VIA: L(port.weather), FITNESS_ORIGIN: at('fitness'), FITNESS_VIA: L(port.fitness), MARKETS_ORIGIN: at('finance'), MARKETS_VIA: L(port.finance),
@@ -236,7 +255,13 @@ async function seed() {
 
 const file = `${S}/accounts.json`;
 let accounts = keep && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
-if (!accounts && !arg.has('--no-seed')) {
+if (from) {
+  // (everyone in it is counted by asking it, not by name; then somebody new joins, and what each part gives them is read)
+  const n = sql('SELECT count(*) AS n FROM pg_users')[0].n; if (n !== back.made.d1['bio-db'].tables.pg_users) throw new Error('it doesn’t have everyone the backup has');
+  const p = hex(), ada = await account({ name: 'Ada', handle: `ada${p.slice(0, 8)}`, email: `ada-${p}@inflite.example`, password: `correct-horse-${p}`, ip: '203.0.113.30' });
+  for (const [what, r] of [['who they are', await hub(ada, '/api/session')], ['their diary', await hub(ada, '/api/organise/list', { method: 'POST', body: { kind: 'notes' } })], ['Weather', await hub(ada, '/api/weather/me')], ['Fitness', await hub(ada, '/api/fitness/me')], ['Chat', await chat(ada, 'sync')]]) good(what, r); log('somebody new can join, and sign in');
+}
+if (!accounts && !from && !arg.has('--no-seed')) {
   const { admin, member } = await seed();
   accounts = { at: Date.now(), hub: HUB, connect: `127.0.0.1:${P}`, ports: port, registry: REG, persist: { gf: `${S}/gf`, hub: `${S}/ifl`, mail: `${S}/mailbox` }, src: { gf: GF, inflite: IFL }, keys: { hub: 'hub-test-key', mail: 'mail-test-key', tick: 'tick-test-secret', gen2: GEN2_KEY }, origins: Object.fromEntries(['account', 'auth', 'chat', 'weather', 'fitness', 'finance', 'email'].map((a) => [a, at(a)])), admin, member };
 }

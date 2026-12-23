@@ -17,7 +17,7 @@ From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: 
    ```sh
    npx wrangler queues create inflite2-next-jobs
    npx wrangler queues create inflite2-next-jobs-dead
-   for d in identity core mail chat live; do npx wrangler d1 create inflite2-next-$d; done
+   for d in identity core mail chat live doors; do npx wrangler d1 create inflite2-next-$d; done
    ```
 
    They’re found by name, so nothing it offers to add to a file is needed. The file stores and the key store make themselves. Where staging was made before 2.2, only `chat` is new: make that one before 2.2 is sent.
@@ -64,6 +64,25 @@ Release each change here first. Staging is strict: an answer the contract doesn�
 
 The iPhone app for staging is InFlite Next. It can be on a phone beside the live one.
 
+## Practise giving it the older addresses
+
+Staging has names that stand in for the older InFlite’s: `1.2-next.inflite.ai` for `inflite.ai`, and `1-weather`, `1-mail`, `1-chat` and `1-fitness`, each before `.2-next.inflite.ai`, for the apps’ own. The stand-in answers at them, with pages that update themselves as the first InFlite’s do, until one is given to InFlite 2. The certificate for each can take ten minutes the first time it’s sent.
+
+```sh
+node tools/practice.mjs home --env next    # the whole of it, as a list to tick
+node tools/practice.mjs pages --env next   # a way in to those pages, good for a day
+node tools/switch.mjs next home --go       # gives inflite.ai’s stand-in to staging
+node tools/switch.mjs next home --back     # and back
+node tools/switch.mjs next --look          # what’s given now
+node tools/practice.mjs home done --env next
+```
+
+The way in is a link. Open it in each browser and choose who to be: Maya, Tom or Ada, who are all invented. **Fill this browser** puts in it what people’s have, unsent notes and files among it, kept by the first InFlite’s own code. Then switch, and see where each thing goes. Use a browser that isn’t signed in to the real InFlite, or sign out there first: its sign-in is sent to every name under `inflite.ai`, and with two InFlite takes neither. The page says so if that’s what has happened.
+
+The last command notes that it was practised, once it has gone there, back and there again. The live address isn’t given without that, or a fortnight after it.
+
+If staging’s passkeys don’t work at `1.2-next.inflite.ai`, look at `RP_ID` in `services/identity/wrangler.jsonc`: that name has to be under it.
+
 ## Go back
 
 Every release first notes what was running, in `.state/releases`, and goes back by itself if the site doesn’t answer afterwards. Once someone’s things have moved on staging it won’t go back past 2.1.1: have them go back first, in Settings, or add `--anyway`, which says what goes wrong. Go back with the newest copy of the code: one older than the site refuses. By hand:
@@ -74,4 +93,4 @@ node tools/release.mjs next --back .state/releases/next-….json
 
 ## Start again
 
-Staging can be emptied whenever you like. In the Cloudflare dashboard, delete what’s named `inflite2-next-…`, **and only that**: the Workers, `web` first, then the stand-in, then the databases, file stores, queues and key store. Then make it again from step 2. Passkeys made there stop working, and can be deleted from your devices.
+Staging can be emptied whenever you like. In the Cloudflare dashboard, delete what’s named `inflite2-next-…`, **and only that**, once any address is given back (`node tools/switch.mjs next home --back --all`): the Workers, `web` first, then the stand-in, then the databases, file stores, queues and key store. Then make it again from step 2. Passkeys made there stop working, and can be deleted from your devices.

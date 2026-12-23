@@ -19,6 +19,7 @@
 //                  their `id` changes when someone joins staging as them. Anyone else has nothing, and their id for `who`
 //   people()       everyone      now()   the time      wrong(way)   whether to go wrong in this way of its own, this time
 //   note(text)     says something to whoever's practising, and to a test
+//   sign(one)      signs in as one of the three, and gives their cookie: the one they have, if they're signed in already
 // A request has the store to itself: what it changes is kept once it's answered, and not at all if it's refused or it breaks.
 
 /** How 1.0 can go wrong whatever's asked of it, in words that follow "it". */
@@ -75,8 +76,10 @@ export function older(areas, { store = memory(), now = Date.now, key } = {}) {
   };
   const state = (area, s) => { const at = `in/${area}/`; return {
     get: (k) => s.get(at + k), put: (k, v) => s.put(at + k, v), delete: (k) => s.delete(at + k), list: (from = '') => s.list(at + from).map(([k, v]) => [k.slice(at.length), v]),
-    who, people: () => everyone().map(out), now, wrong: (way) => wrong(area, way), note,
+    who, people: () => everyone(s).map(out), now, wrong: (way) => wrong(area, way), note, sign: (one) => everyone(s).find((p) => p.who === one)?.cookie ?? sign(s, one).cookie,
   }; };
+  /** (it's anyone's own two keys that change: whoever was signed in there as them isn't any more) */
+  const sign = (s, one) => { const r = { cookie: token(), bearer: token() }; if (!TRIO.includes(one)) throw new Error(`Nobody there is called ${one}`); s.put('people', everyone(s).map((x) => x.who === one ? { ...x, ...r } : x)); return { id: everyone(s).find((x) => x.who === one).id, ...r }; };
 
   /** InFlite 2's own way in (1.0's functions/_gen2.js), as far as staging needs it: people who join there have an account here. */
   function accounts(path, b, s) {
@@ -133,7 +136,7 @@ export function older(areas, { store = memory(), now = Date.now, key } = {}) {
   return {
     fetch: (at, init) => turn(() => answer(new Request(at, init))), order: (o) => turn(() => order(o)), noted: () => store.get('noted') ?? {},
     /** Signed in there as one of them, as `actor.gen1` has it. */
-    as: (one) => turn(() => { const s = draft(store), p = everyone().find((x) => x.who === one), r = { cookie: token(), bearer: token() }; s.put('people', everyone().map((x) => x.who === one ? { ...x, ...r } : x)); s.keep(); return { id: p.id, ...r }; }),
+    as: (one) => turn(() => { const s = draft(store), r = sign(s, one); s.keep(); return r; }),
     /** One area's part, to look at in a test or change under it. What's changed is kept at once. */
     state: (area) => state(area, store),
   };

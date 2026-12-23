@@ -1,5 +1,9 @@
 # Going live
 
+> **To give `inflite.ai` back to the older InFlite, now:** from `gen2`, `node tools/switch.mjs live home --back`. It takes seconds, and needs no build and no checks. The same is on GitHub, as “switch back” with the step `home`.
+>
+> **If that can’t run at all:** in the Cloudflare dashboard, open `inflite.ai`, then Workers Routes, and delete `inflite.ai/*`. That one is enough. Leave `inflite.ai/v2/*`, and leave everything under Domains & Routes in each Worker.
+
 What to do, in order, to put InFlite 2 at `2.inflite.ai` beside the first generation. Nothing here replaces or removes anything of the first generation’s: people can use either, on the same data, until the owner decides otherwise.
 
 **Owner** steps need an account, a key or a decision only the owner has. **Builder** steps are work in a repository. `npm run ready` says at any point what’s still missing, in words, and only ever reads.
@@ -37,7 +41,7 @@ InFlite 2 reads the first generation’s data through one small file there, `fun
 ```sh
 npx wrangler queues create inflite2-jobs
 npx wrangler queues create inflite2-jobs-dead
-for d in identity core mail chat live; do npx wrangler d1 create inflite2-$d; done
+for d in identity core mail chat live doors; do npx wrangler d1 create inflite2-$d; done
 ```
 
 Where InFlite 2 was put live before 2.2, only `chat` is new: `npx wrangler d1 create inflite2-chat`, before 2.2 is sent.
@@ -94,8 +98,8 @@ or on GitHub, with “Put InFlite 2 on staging or live” (see below). Either wa
 
 1. Looks for anything missing, and notes which release is there and which version of each service is running. If it couldn’t go back by itself should this fail, it says so now, before anything’s changed.
 2. Builds them all without sending any.
-3. Gives each database its new migrations: identity, core, mail, chat, live. A migration only ever adds, so the version that’s running keeps working.
-4. Sends them in order: `routes`, `identity`, `core`, `mail`, `chat`, `live`, `web`. Each is bound only to the ones before it. `web` goes last, so nobody reaches a half-finished release. Each is marked with the release’s number.
+3. Gives each database its new migrations: identity, core, mail, chat, live, doors. A migration only ever adds, so the version that’s running keeps working.
+4. Sends them in order: `routes`, `identity`, `core`, `mail`, `chat`, `live`, `web`, `doors`. Each is bound only to the ones before it. `web` comes after all it asks, so nobody reaches a half-finished release. Nobody reaches `doors` until an address is given to it (section 8). Each is marked with the release’s number.
 5. Checks that the site sends the app, its rules and its icon, that it’s this build and says it’s this release, that someone can begin to sign in, and that `live` and `core` answer from behind the front door. If not, it goes back.
 6. Notes how it went, for the owner’s own page in Settings (How InFlite is running, from 2.1.2).
 
@@ -105,7 +109,7 @@ or on GitHub, with “Put InFlite 2 on staging or live” (see below). Either wa
 | --- | --- |
 | 1 or 2 | Nothing. Nothing was changed. |
 | 3 | Nothing. The databases keep what they were given, and the older version works with it. |
-| 4 or 5 | `node tools/release.mjs live --back FILE`, with the file it named at the start. It puts `web` back first and `routes` last, checks the site, and refuses if that’s too far back (below). |
+| 4 or 5 | `node tools/release.mjs live --back FILE`, with the file it named at the start. It puts them back the other way round, `routes` last, checks the site, and refuses if that’s too far back (below). |
 | The very first release | There’s no older version. Take the address away: in the Cloudflare dashboard, `inflite2-web`, Settings, Domains & Routes. |
 
 Going back changes code only. It doesn’t undo a migration, a secret or an address. If a database itself is wrong, Cloudflare can put it back to any minute of the last 30 days (7 on the free plan) with `npx wrangler d1 time-travel restore`. That loses everything saved since, so it’s a last resort, and the owner’s decision.
@@ -216,13 +220,92 @@ A passkey made at the first generation’s older address, `georgefarrowgreen.com
 
 Go back if people can’t sign in, if anything’s missing that was there before, or if the first generation gets slower. Write down what happened before trying again.
 
+## 8. Give InFlite 2 the older addresses
+
+Each of the older InFlite’s addresses can be given to InFlite 2, and given back. It’s done by laying a route over the address in Cloudflare, and undone by taking it off. Nothing of the older InFlite’s is moved, changed or deleted, so it’s all still there to go back to. The addresses and their steps are in `tools/doors.mjs`, and only `tools/switch.mjs` lays one.
+
+```sh
+node tools/switch.mjs live home          # says what it would do, and what’s still in the way
+node tools/switch.mjs live home --go     # does it
+node tools/switch.mjs live home --back   # gives it back
+node tools/switch.mjs live --look        # what’s given now, and who has come across
+```
+
+With `--go` it looks at what has to be so first, tries one path nobody uses, lays the rest, and watches from outside for two minutes. Anything wrong for twenty seconds, and it puts back what was there by itself. Stopped halfway, it can be run again.
+
+### The order
+
+Each is a yes of its own from the **owner**.
+
+| | What | How | Before it can |
+| --- | --- | --- | --- |
+| 1 | Everyone brought, and their things moved, a part at a time | Settings, People, the page about the first InFlite: “Bring people across”. Then each part’s own page ([moving across](moving-across.md)) | Each part’s own yes |
+| 2 | InFlite 2 answers at both addresses | An ordinary release | Both addresses are given to Google, Microsoft, Strava and Wahoo as somewhere people may come back to |
+| 3 | The spare names, then the status page | `spare`, then `status` | The new status page has run for a fortnight |
+| 4 | Money, Weather and Mail’s own addresses | `money`, `weather`, `mail`, one at a time | Nobody’s things of that part are only in the older one, and it’s been quiet for a week |
+| 5 | **`inflite.ai`** | `home` | Everything below |
+| 6 | A week on, InFlite 2 calls itself `inflite.ai` | A release with `ORIGIN` and `ALSO` the other way round in `web`, `live` and the rest | Nobody wants to go back |
+| 7 | Chat and Fitness’s own addresses | `chat`, `fitness` | A week after 6. For Chat, everyone’s chats have also lived here for the 35 days it’s kept in step with the older one, and everyone who uses it can open their old messages here |
+| 8 | `2.inflite.ai` sends people on | A release with `SEND_ON` set to `1` in `web` | A week after 6 |
+| 9 | After 30 quiet days, “Stop using it” | The owner’s page in Settings | `node tools/ready.mjs live --older` agrees on every line |
+| 10 | 30 days after that, InFlite 2 without its ways to the older one | A release | Nobody has wanted it back |
+| 11 | The older InFlite closed, a piece at a time | Below, “Turning the first generation off” | 10 |
+
+`astra` waits for a release of Astra for Mac that doesn’t name the old address, and holds nothing else up. When it’s out: `node tools/switch.mjs live astra --go --mac-done`.
+
+### Before `inflite.ai`
+
+It’s refused until all of this is so, and says which isn’t. To look without trying: `node tools/ready.mjs live --switch home`.
+
+1. **Owner. A backup**, less than a week old:
+
+   ```sh
+   node tools/backup.mjs live --to ~/inflite-backup
+   ```
+
+   It copies every database and file, puts the databases back on your computer, counts them, starts the older InFlite on them, and locks it all in one file with words you type. The words aren’t kept anywhere, so put them in your password manager. It needs a folder outside any repository, room for twice what’s kept, and the accounts repository beside this one with its packages (`npm ci`, in its `.tools/tests`), as it’s that InFlite it starts. Keep the file in two places that aren’t Cloudflare. If there are many files, make a read-only key for R2 first and set `R2_KEY_ID` and `R2_KEY_SECRET`. End the key when it’s done.
+
+   To open it again: `node tools/backup.mjs open FILE --to FOLDER`.
+2. **Builder. The practice on staging**, less than a fortnight old: `node tools/practice.mjs home --env next` is the list.
+3. **Owner. Everyone brought**, and nobody’s things left only in the older one. Someone who has never opened InFlite 2 stops it too, until they’ve been brought. On the day, `node tools/ready.mjs live --older` has to say Yes as well to the accounts, the names and Chat keys, the passkeys, the ways back in and the owner. The switch doesn’t look at that itself. The lines under those are for later, before the older one is stopped.
+4. **Builder.** The release that’s out knows both addresses, nothing’s in the middle of moving, and nothing’s wrong on the status page.
+5. **Owner.** Both addresses are given to Google and the rest. Only you can see that, so say it: add `--returns-done`.
+
+The backup and the practice are noted on the computer they were done on, so `inflite.ai` is given from that computer, and not from GitHub. It can be given back from either.
+
+Stop the check on GitHub called `signin-check` the same day: it starts at `inflite.ai`, and would say sign-in is broken.
+
+### Telling the others
+
+Whether to, and when, is the owner’s to decide. Words that will do:
+
+> InFlite is new from today, at the same address. Everything of yours is already there, and if you had it on your Home Screen it changes by itself the next time you open it.
+>
+> inflite.ai
+
+### Going back
+
+| From | How | Afterwards |
+| --- | --- | --- |
+| One of the apps’ own addresses | `--back` with its step | The older app opens there again. What it kept on each device was never touched |
+| `inflite.ai`, in the first week | `--back` | The older InFlite opens on each device the next time it’s opened with a connection. What was changed in InFlite 2 stays there, at `2.inflite.ai`, so the older one can show older things. To use it in earnest, use “Go back” on each part’s own page as well |
+| After 6 | `--back`, then the release before | Links already sent to `inflite.ai` for joining don’t open, but do at `2.inflite.ai` |
+| After 8 | A release without `SEND_ON` | `2.inflite.ai` can be used again at once |
+| After 9 | “Use it again”, on the owner’s page | Everyone can, at once |
+| After 10 | The release before | The same. Its secrets were left where they were |
+| After 11 | The backup | This is the only slow one, which is why it’s last |
+
+To go forward again, it’s the same command. A device carries on where it was.
+
+A release never touches these routes, and says so if one changed while it ran. It won’t go back to a version from before both addresses were known while any is laid, as that version would answer nobody there. Give them back first. For `inflite.ai`, that one time, add `--all`, which takes `/v2` off too.
+
 ## Releasing from GitHub
 
 “Put InFlite 2 on staging or live” is started by hand. It runs every check, then does the release in section 3. It does nothing without a token, and GitHub shows it only once the file is on the repository’s default branch (section 3).
 
 **Owner**, once:
 
-1. In Cloudflare, make two API tokens, one for staging and one for live, each from the template “Edit Cloudflare Workers”, for this account and the zone `inflite.ai`. Add D1 edit and Queues edit. To have it check mail too, add read for Email Routing rules. Give each an end date.
+1. In Cloudflare, make two API tokens, one for staging and one for live, each from the template “Edit Cloudflare Workers”, for this account and the zone `inflite.ai`. It has Workers Routes edit in it, which giving an address needs. Add Zone read, D1 edit and Queues edit. To have it check mail too, add read for Email Routing rules. Give each an end date.
 2. On GitHub, make the environments `inflite2-staging` and `inflite2-live`. Give **both** yourself as a required reviewer. Let the live one be used only from the branch `claude/inflite`, and staging only from that and the branch being worked on.
 3. In each, set `INFLITE2_CLOUDFLARE_TOKEN`, with its own token, and `INFLITE2_CLOUDFLARE_ACCOUNT`.
 
@@ -230,13 +313,15 @@ Staging is separate in its data, but not in what its token can do. Cloudflare’
 
 It never sets InFlite’s own secrets: those are put in by hand, once. Each release keeps a note of what was running before it for 90 days. To go back, start it again, choose “go back”, and give it the number of the run to undo. It’s held to how far back it can go, as it is by hand (section 3).
 
+“Switch” and “switch back” are there too, with the step to choose (section 8). They don’t run the checks first, and “switch back” waits for nothing that’s already running, so going back is quick. If a switch is still running, cancel it first.
+
 *To take it away:* delete both tokens in Cloudflare.
 
 ## Turning the first generation off
 
 A later decision, and the owner’s alone. Nothing here does it. Two things come first.
 
-**Its people have moved.** Everything in [moving across](moving-across.md) is done, and each old address has sent people on for a month with nobody left behind.
+**Its people have moved.** Everything in section 8 is done as far as line 10, and `node tools/ready.mjs live --older` agrees on every line.
 
 **InFlite 2 no longer needs it.** It still does, for:
 
@@ -251,4 +336,12 @@ A later decision, and the owner’s alone. Nothing here does it. Two things come
 | `pigeon` and `weather` in the accounts repository | Chat’s client and the rain map | Moved into `gen2` |
 | `functions/_gen2.js` and `GEN2_KEY` | Everything above that asks as a person | Last of all |
 
-Then, in order: a full copy of its databases and files, kept somewhere else; each address only sending people on, for a month; its scheduled jobs stopped; its Workers deleted, one a week, with the databases left alone for another month; and last the databases. georgefarrowgreen.com’s home page and Fit Studio share the accounts repository and aren’t part of this.
+Then, in this order, a week apart, each a yes from the owner. Make a new backup first.
+
+1. **What it sends by itself**: its timer, `workers/ticker`, and its schedules on GitHub. Before that, `node tools/ready.mjs live --older` shows who would stop being told something, and each line is 0, or the owner has said yes to it.
+2. **Strava**: end the older one’s subscription and start InFlite 2’s, in the same hour. Change Apple Health’s address on the phone.
+3. **Its addresses become InFlite 2’s own.** A release of `web` with `inflite.ai` as its own custom domain, then one of `doors` with the others. This comes before any Worker is deleted: the record that makes `inflite.ai` an address at all belongs to the Worker `inflite`, and would go with it.
+4. **The Workers** `inflite`, `inflite-next`, then `inflite-email`. Leave the databases a month longer.
+5. **`inflite-apps`, last, and perhaps not at all.** Emails already sent show pictures from it, georgefarrowgreen.com signs in with it, and so does Astra for Mac until its next release. When `/auth` and `/account` aren’t wanted either: `node tools/switch.mjs live settle --go`.
+
+**These stay for good**: `gfg`, with georgefarrowgreen.com, Fit Studio and Kitchen Diary, and what they share with the older InFlite: the database `bio-db`, the store `BIO_KV` and the files `bio-media`. So `bio-db` is never deleted. `inflite-routing` stays too: it’s InFlite 2’s router now.

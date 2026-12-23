@@ -1,5 +1,5 @@
 // The stand-in for InFlite 1.0, as a Worker of staging's. What it does is all in index.mjs; this keeps it, in one object, and
-// does what tools/practice.mjs leaves for it in the database, which is the only way in from outside: it has no address.
+// does what tools/practice.mjs leaves for it in the database, which is the only way to change what's in it: its addresses have only the pages (pages.mjs), and what each area answers.
 import { DurableObject } from 'cloudflare:workers';
 import { areas, made } from './dist/areas.mjs';
 import { older, type Area, type Order } from './index.mjs';

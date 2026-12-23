@@ -19,7 +19,7 @@ declare module '*/cloud.mjs' {
   export type Run = (site: Site, service: string, args: string[], o?: { show?: boolean }) => Promise<Said>; export const SERVICES: string[]; export function siteOf(name: string, read?: (service: string) => string): Site; export function jsonIn(text: string): unknown; export function notThere(r: Said): boolean;
 }
 declare module '*/ready.mjs' {
-  type Cloud = typeof import('*/cloud.mjs'); export interface Found { kind: 'release' | 'open' | 'owner' | 'later' | 'unsure' | 'done'; what: string; how?: string }
+  type Cloud = typeof import('*/cloud.mjs'); export interface Found { kind: 'release' | 'switch' | 'open' | 'owner' | 'later' | 'unsure' | 'done'; what: string; how?: string }
   export function look(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run; fetch?: typeof fetch; mx?: (name: string) => Promise<{ exchange: string; priority: number }[]>; repo?: string; chat?: boolean }): Promise<Found[]>;
   export function words(site: ReturnType<Cloud['siteOf']>, found: Found[]): string; export function migrations(service: string): string[];
   export interface Counted { what: string; n: number | null; say?: string } export function counts(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run }): Promise<Counted[]>; export function table(all: Counted[]): string;
@@ -35,8 +35,13 @@ declare module '*/release.mjs' {
   export function asked(args: string[]): { name: string; what: 'say' | 'go' | 'check' | 'back'; anyway: boolean; note?: string; file?: string };
   export const NUMBER: string; export function steps(site: S, note?: string, number?: string): Record<'build' | 'add' | 'send', [string, string, string[]][]>; export function noted(site: S, ok: boolean, number: string, say?: string | null): [string, string, string[]]; export function numbers(site: S, was: Was | null, o?: { run?: R; fetch?: typeof fetch }): Promise<{ seen: string[]; unsure: boolean }>;
   export function wrong(site: S, o?: { version?: string | null; release?: string | null; least?: boolean; fetch?: typeof fetch }): Promise<string | null>; export function settled(site: S, o?: Parameters<typeof wrong>[1], tries?: { tries?: number; every?: number }): Promise<string | null>;
-  export function running(site: S, run?: R): Promise<Was>; export function back(site: S, was: Was, o?: { run?: R; say?: (line: string) => void; only?: string[] }): Promise<string[]>; export function goBack(site: S, kept: Kept | Was, o?: With): Promise<boolean>;
-  export function release(site: S, o?: With & { ready?: (site: S) => Promise<import('*/ready.mjs').Found[]>; version?: () => string | null; keep?: (was: Kept) => void; note?: string }): Promise<boolean>;
+  export function running(site: S, run?: R): Promise<Was>; export function back(site: S, was: Was, o?: { run?: R; say?: (line: string) => void; only?: string[] }): Promise<string[]>; export function goBack(site: S, kept: Kept | Was, o?: With & { laid?: () => Promise<import('*/doors.mjs').Laid[]> }): Promise<boolean>;
+  export function release(site: S, o?: With & { laid?: (site: S) => Promise<import('*/doors.mjs').Laid[] | null>; ready?: (site: S) => Promise<import('*/ready.mjs').Found[]>; version?: () => string | null; keep?: (was: Kept) => void; note?: string }): Promise<boolean>;
+}
+declare module '*/doors.mjs' {
+  type At = 'live' | 'next' | import('*/cloud.mjs').Site; type Part = 'stay' | 'holes' | 'wide'; type Table = Record<string, Record<Part, [string, string | null][]>>; export interface Laid { pattern: string; script: string | null; part?: Part }
+  export const ZONE: string; export const HOMES: Record<'live' | 'next', string>; export const DOORS: Table; export const PRACTICE: Table; export const ORDER: string[];
+  export function tableOf(site: At): Table; export function stepsOf(site: At): string[]; export function routesOf(site: At, step: string): Required<Laid>[]; export function whose(site: At, url: string, laid: (string | Laid)[]): string | null;
 }
 declare module '*/doors.mjs' {
   type At = 'live' | 'next' | import('*/cloud.mjs').Site; type Part = 'stay' | 'holes' | 'wide'; type Table = Record<string, Record<Part, [string, string | null][]>>; export interface Laid { pattern: string; script: string | null; part?: Part }

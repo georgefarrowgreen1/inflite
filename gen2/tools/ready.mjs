@@ -1,11 +1,12 @@
 // What's still missing before InFlite 2 can go live:  node tools/ready.mjs [next|live]
+//   --switch STEP: before one of the first InFlite's addresses is given to this one (tools/doors.mjs). --older: what's still only there, counted
 //   It only reads: nothing is made, changed or sent. Secrets are looked for by name, and never read or shown.
 //   --count: how many accounts and devices there are instead, to write down before a release and compare after it. They're counts of real people, so they're for whoever runs InFlite and nowhere public.
 import { resolveMx } from 'node:dns/promises'; import { existsSync, readFileSync, readdirSync } from 'node:fs'; import { join } from 'node:path';
-import { accounts, chatHere, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { says } from './floor.mjs'; import { jsonc, root } from './source.mjs';
+import { accounts, chatHere, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { says } from './floor.mjs'; import { jsonc, root } from './source.mjs'; import { before, older, table as counted } from './across.mjs';
 
 /** What each kind of thing found stands in the way of. A release stops for the first, and only the first. */
-export const KINDS = { release: 'Before a release can go out', open: 'Before people come in', owner: 'Yours to do, when you’re ready', later: 'Can wait', unsure: 'Couldn’t be checked', done: 'Done' };
+export const KINDS = { release: 'Before a release can go out', switch: 'Before that address can change', open: 'Before people come in', owner: 'Yours to do, when you’re ready', later: 'Can wait', unsure: 'Couldn’t be checked', done: 'Done' };
 const PAIRS = { GOOGLE: 'Google', MICROSOFT: 'Microsoft', STRAVA: 'Strava', WAHOO: 'Wahoo' }, ZONE = 'inflite.ai', OLDER = 'georgefarrowgreen.com', HUBS = ['wrangler.worker.jsonc', 'wrangler.gfg.jsonc'];
 // (a key the first generation makes and shares out itself, and nobody ever sees)
 export const list = (names) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
@@ -118,12 +119,16 @@ export const table = (all) => all.map((c) => `  ${c.what.padEnd(36)}${(c.n === n
 /** It all in words. */
 export function words(site, found) {
   const part = (k) => { const some = found.filter((f) => f.kind === k); return some.length ? [`\n${KINDS[k]}:`, ...some.flatMap((f) => [`  - ${f.what}`, ...f.how ? [`    ${f.how}`] : []])] : []; }, stops = found.filter((f) => f.kind === 'release').length, open = found.filter((f) => f.kind === 'open').length, unsure = found.some((f) => f.kind === 'unsure');
-  const sum = stops ? `${stops} ${stops === 1 ? 'thing' : 'things'} to do before a release can go out.` : open ? `A release can go out. ${open} ${open === 1 ? 'thing' : 'things'} to do before people come in.` : unsure ? 'Nothing is known to be missing, but not everything could be checked.' : 'Nothing’s missing.';
+  const turns = found.filter((f) => f.kind === 'switch').length, sum = turns ? `${turns} ${turns === 1 ? 'thing' : 'things'} to do before that address can change.` : stops ? `${stops} ${stops === 1 ? 'thing' : 'things'} to do before a release can go out.` : open ? `A release can go out. ${open} ${open === 1 ? 'thing' : 'things'} to do before people come in.` : unsure ? 'Nothing is known to be missing, but not everything could be checked.' : 'Nothing’s missing.';
   return [`InFlite 2, ${site.called}: ${site.origin}`, ...Object.keys(KINDS).flatMap(part), '', sum].join('\n');
 }
 if (import.meta.main) {
-  const args = process.argv.slice(2), named = args.find((a) => !a.startsWith('--')) ?? 'live'; let site; try { site = siteOf(named); } catch (e) { console.error(e.message); process.exit(2); }
-  if (args.includes('--count')) {
+  const args = process.argv.slice(2), step = args.includes('--switch') ? args[args.indexOf('--switch') + 1] ?? '' : null, named = args.find((a) => !a.startsWith('--') && a !== step) ?? 'live'; let site; try { site = siteOf(named); } catch (e) { console.error(e.message); process.exit(2); }
+  if (step !== null || args.includes('--older')) try {
+    if (step === null) { const all = await older(site); console.log(counted(all)); process.exitCode = all.some((r) => r.ok === false) ? 1 : 0; }
+    else { const found = await before(site, step, { returns: args.includes('--returns-done'), mac: args.includes('--mac-done') }); console.log(words(site, found)); process.exitCode = found.some((f) => f.kind === 'switch') ? 1 : 0; }
+  } catch (e) { console.error(e.message); process.exitCode = 2; }
+  else if (args.includes('--count')) {
     const all = await counts(site), now = await says(site); console.log(`InFlite ${now ?? '2'}, ${site.called}: ${site.origin}\n${new Date().toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'UTC' })} UTC\n\n${table(all)}`);
     if (all.some((c) => c.n === null)) { console.log('\nSome couldn’t be counted (?). npm run ready says what’s wrong.'); process.exitCode = 1; }
   } else { const found = await look(site); console.log(words(site, found)); process.exitCode = found.some((f) => f.kind === 'release' || f.kind === 'open') ? 1 : 0; }
