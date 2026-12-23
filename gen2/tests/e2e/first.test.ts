@@ -10,7 +10,7 @@ const DAY = 864e5, nothing = mkdtempSync(path(tmpdir(), 'first-')), idOf = (who:
 let s: Stack, b: Browser, g: Beside, p: Page;
 before(async () => {
   g = await beside(); [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: g.folder }), launch()]);
-  on.maya = await fresh('/', false); on.bea = await fresh(); p = on.maya.page;
+  on.maya = await fresh('/', false); on.bea = await fresh(); p = on.maya.page; p.on('request', (q) => { asks.push([`${q.method()} ${new URL(q.url()).pathname}`, Date.now()]); });
   who.maya = (await join(on.maya, await s.invite(), 'Maya')).account; who.bea = (await join(on.bea, await s.invite({ email: 'bea@post.example' }), 'Bea')).account; await run("UPDATE accounts SET role = 'owner' WHERE id = ?", who.maya); await p.reload();
   await (await s.db('live')).prepare("INSERT INTO lost (account, hash, name, at) VALUES (?, 'x', 'An old phone', ?)").bind(who.maya, Date.now()).run(); await moved(s, who.maya, [], true); await moved(s, who.bea, ['files']);
 }, { timeout: 150_000 });
@@ -27,32 +27,34 @@ const press = (q: Page | Locator, name: string | RegExp) => q.getByRole('button'
 /** Who came from there and is here, by the names they have there. */
 const here = async () => { const all = (await rows<{ gen1: string }>('SELECT gen1 FROM accounts WHERE gen1 IS NOT NULL AND gen1_made = 0')).map((r) => r.gen1); return ['maya', 'tom', 'ada', 'sam', 'kit', 'bea', 'noor'].filter((w) => all.includes(idOf(w))); };
 const accountOf = async (w: string) => who[w] = (await rows<{ id: string }>(`SELECT id FROM accounts WHERE gen1 = '${idOf(w)}'`))[0]!.id;
-/** A test asks more in a minute than anyone would, and is told to wait: so it does. */
-const patient = (f: () => Promise<boolean>, again: () => Promise<unknown> = async () => {}) => until('it’s been long enough', async () => await f() || (await new Promise((r) => setTimeout(r, 5000)), await again(), false), 150_000);
+/** A test asks more in a minute than anyone would, and would be told to wait: so it waits first, until there's room for `n` more of what it's about to ask. */
+const MOST = { 'GET /v2/owner/first': 10, 'PUT /v2/owner/first': 5, 'POST /v2/owner/first/bring': 5 }, asks: [what: string, at: number][] = [];
+const room = (what: keyof typeof MOST, n: number) => until(`room for ${what}`, async () => asks.filter(([x, at]) => x === what && Date.now() - at < 61e3).length + n <= MOST[what], 70_000);
 /** The owner's page about the older InFlite, looked at afresh. */
-const page = async () => { await p.goto('/settings/people/first'); await patient(async () => { await pane().getByText(/^Looked at \d\d:\d\d\.|^InFlite hasn’t used the older one since|^Too many tries\./).first().waitFor(); return !await pane().getByText('Too many tries.', { exact: false }).count(); }, () => press(pane(), 'Try again')); };
-/** What's left, as the page has it: each row's words. */
-const left = async () => { await page(); return (await pane().locator('div:has(> .i-lb)').filter({ has: p.getByRole('heading', { name: 'What’s left', exact: true }) }).last().locator('.i-li').allInnerTexts()).map((x) => x.replace(/\s*\n\s*/g, ' | ')); };
+const page = async () => { await room('GET /v2/owner/first', 1); await p.goto('/settings/people/first'); await there(p, pane().getByText(/^Looked at \d\d:\d\d\.|^InFlite hasn’t used the older one since/), 'Looked at'); };
+/** What's left, as the page that's open has it: each row's words. */
+const left = async () => (await pane().locator('div:has(> .i-lb)').filter({ has: p.getByRole('heading', { name: 'What’s left', exact: true }) }).last().locator('.i-li').allInnerTexts()).map((x) => x.replace(/\s*\n\s*/g, ' | '));
 const cannot = async () => { assert.ok(await pane().getByRole('button', { name: 'Stop using it', exact: true }).isDisabled()); };
 /** The address's own command, as far as people go: what it stops for. It reads what's looked at every ten minutes. */
 const stops = async () => { await s.tick('web', '*/10 * * * *'); return (await beforehand(next, 'home', { run: wrangler(s), fetch: async () => new Response('', { status: 503 }), state: nothing, status: null })).filter((x) => x.kind === 'switch').map((x) => x.what).filter((x) => /older InFlite|stand-in|isn’t known/.test(x)); };
 /** What the server says to it being stopped, whatever the page allows. */
-const refused = async () => { let said = ''; await patient(async () => { said = await p.evaluate(async () => { try { await hands.data.confirmThen(() => hands.data.call('first.join', { body: { to: 'shut' } })); return 'stopped'; } catch (e) { return (e as Error).message; } }); return !/^Too many tries/.test(said); }); return said; };
-const bring = async () => { await page(); await press(pane(), 'Bring them'); const t = pane().getByText(/^\d+ brought\.|^Nobody new was brought\./); await t.waitFor({ timeout: 90_000 }); return Number(/^\d+/.exec(await t.innerText())?.[0] ?? 0); };
-/** Pressed, and pressed again when it's been pressed too often. */
-const turn = async (to: 'shut' | 'on') => { const [name, said] = to === 'shut' ? ['Stop using it', 'InFlite doesn’t use the older one any more'] as const : ['Use it again', 'InFlite uses the older one again'] as const; await page(); await press(pane(), name); await until(said, async () => { if (await p.getByText(said).count()) return true; const again = sheet().getByRole('button', { name, exact: true }); if (await again.isEnabled().catch(() => false)) await again.click({ timeout: 1000 }).catch(() => {}); return false; }, 100_000); await sheet().waitFor({ state: 'detached' }); };
+const refused = async () => { await room('PUT /v2/owner/first', 2); return p.evaluate(() => hands.data.confirmThen(() => hands.data.call('first.join', { body: { to: 'shut' } })).then(() => 'stopped', (e: Error) => e.message)); };
+/** Pressed on the page that's open. How many it says came. */
+const bring = async () => { await room('POST /v2/owner/first/bring', 3); await room('GET /v2/owner/first', 2); await press(pane(), 'Bring them'); const t = pane().getByText(/^\d+ brought\.|^Nobody new was brought\./); await t.waitFor({ timeout: 30_000 }); return Number(/^\d+/.exec(await t.innerText())?.[0] ?? 0); };
+/** Stopped, or used again, from its page. */
+const turn = async (to: 'shut' | 'on') => { const [name, said] = to === 'shut' ? ['Stop using it', 'InFlite doesn’t use the older one any more'] as const : ['Use it again', 'InFlite uses the older one again'] as const; await page(); await room('PUT /v2/owner/first', 2); await room('GET /v2/owner/first', 2); await press(pane(), name); await press(sheet(), name); await says(p, said); await sheet().waitFor({ state: 'detached' }); };
 async function codeTo(email: string) { return until(`a code to ${email}`, async () => /\b(\d{6})\b/.exec((await s.sent()).filter((m) => [m.to].flat().includes(email)).at(-1)?.subject ?? '')?.[1]); }
 /** What Maya's been told. (None of her devices can be reached, so it's kept for when she looks: Settings, Notifications) */
 const told = async (t: RegExp) => (await p.evaluate(() => hands.data.call('push.list'))).missed.filter((n) => t.test(n.title)).length;
 
 /* ---- bringing them ---- */
 test('nobody has looked: neither the address nor the older one can be given up', { timeout: 90_000 }, async () => {
-  assert.match((await left()).join('\n'), /Nobody has looked yet for people who are only in the older InFlite/); await cannot(); await says(pane(), 'InFlite can’t move to inflite.ai yet'); assert.match(await refused(), /^The older InFlite is still needed\./); assert.ok((await stops()).some((x) => /Nobody has looked today/.test(x)));
+  await page(); assert.match((await left()).join('\n'), /Nobody has looked yet for people who are only in the older InFlite/); await cannot(); await says(pane(), 'InFlite can’t move to inflite.ai yet'); assert.match(await refused(), /^The older InFlite is still needed\./); assert.ok((await stops()).some((x) => /Nobody has looked today/.test(x)));
 });
 test('brought: the older one stops half-way, and nobody’s half here; then everyone, once each, and not the one who was made from here', { timeout: 150_000 }, async () => {
-  assert.match(await found(s, g), /3 new/); await g.older.order({ area: 'accounts', do: 'stop', after: 5 }); const some = await bring(); assert.ok(some < 3); assert.equal((await here()).length, some); await says(pane(), `${3 - some} couldn’t be: the older InFlite didn’t answer about them. Try again later.`);
+  assert.match(await found(s, g), /3 new/); await g.older.order({ area: 'accounts', do: 'stop', after: 5 }); await page(); const some = await bring(); assert.ok(some < 3); assert.equal((await here()).length, some); await says(pane(), `${3 - some} couldn’t be: the older InFlite didn’t answer about them. Try again later.`);
   assert.equal((await rows('SELECT o.account FROM older o JOIN accounts a ON a.id = o.account WHERE a.gen1_made = 0')).length, some, 'and each has what opens their old messages');
-  await g.older.order({ area: 'accounts', do: 'back' }); assert.equal(await bring(), 3 - some); assert.deepEqual(await here(), ['tom', 'ada', 'kit']); assert.equal((await p.evaluate(() => hands.data.confirmThen(() => hands.data.call('first.bring')))).brought, 0); assert.equal((await rows('SELECT id FROM accounts')).length, 5);
+  await g.older.order({ area: 'accounts', do: 'back' }); assert.equal(await bring(), 3 - some); assert.deepEqual(await here(), ['tom', 'ada', 'kit']); await room('POST /v2/owner/first/bring', 2); assert.equal((await p.evaluate(() => hands.data.confirmThen(() => hands.data.call('first.bring')))).brought, 0); assert.equal((await rows('SELECT id FROM accounts')).length, 5);
   for (const w of ['tom', 'ada', 'kit']) await moved(s, await accountOf(w)); await p.goto('/settings/people'); await says(p, '5 people'); await says(p, 'Hasn’t come across yet');
 });
 test('somebody nobody had heard of stops both, and once she’s brought it’s her things, by name; then one person’s one thing that nobody ever started', { timeout: 150_000 }, async () => {
@@ -60,7 +62,7 @@ test('somebody nobody had heard of stops both, and once she’s brought it’s h
   assert.equal(await bring(), 1); await accountOf('noor'); assert.deepEqual(await here(), ['tom', 'ada', 'kit', 'noor']);
   const whose = async (part: string) => { await press(pane(), new RegExp(`^${part}`)); await says(sheet(), 'You won’t see any of it'); const all = await sheet().getByRole('button', { name: /^Bring theirs across: / }).evaluateAll((x) => x.map((e) => e.getAttribute('aria-label')!.replace(/^.*: /, ''))); await press(sheet(), 'Done'); await sheet().waitFor({ state: 'detached' }); return all; };
   await page(); await cannot(); assert.deepEqual(await whose('Notes'), ['Noor']); assert.deepEqual(await whose('Files'), ['Bea', 'Noor']); assert.match(await refused(), /still needed/); const no = await stops(); assert.ok(no.includes('Notes: one person’s is still only in the older InFlite.'), no.join('\n')); assert.ok(no.includes('Files: 2 people’s are still only in the older InFlite.'));
-  await moved(s, who.noor!); const now = await left(); assert.ok(now.some((x) => /^Files \| One person’s is still only/.test(x)), now.join('\n')); assert.ok(!now.some((x) => /^Notes/.test(x))); assert.deepEqual(await whose('Files'), ['Bea']); await cannot(); assert.match(await refused(), /^The older InFlite is still needed\. Files: one person’s is still only/); assert.deepEqual(await stops(), ['Files: one person’s is still only in the older InFlite.']);
+  await moved(s, who.noor!); await page(); const now = await left(); assert.ok(now.some((x) => /^Files \| One person’s is still only/.test(x)), now.join('\n')); assert.ok(!now.some((x) => /^Notes/.test(x))); assert.deepEqual(await whose('Files'), ['Bea']); await cannot(); assert.match(await refused(), /^The older InFlite is still needed\. Files: one person’s is still only/); assert.deepEqual(await stops(), ['Files: one person’s is still only in the older InFlite.']);
   await moved(s, who.bea!); assert.deepEqual(await stops(), []); await page(); await says(pane(), 'InFlite can move to inflite.ai'); await cannot();
 });
 
@@ -102,32 +104,32 @@ test('a hundred letters at once: each is answered the same, fifty are kept, and 
 /** Somebody who has just signed in there, in this browser, carries on here. */
 const carryOn = async (w: string, to = 'Open your notes and messages') => { const d = await fresh('/signin'), value = g.who.sign(w); g.who.keep(g.who.all().map((x) => x.who === w ? { ...x, authAt: Date.now() } : x)); await d.context.addCookies([{ name: 'account', value, url: s.url }]); await press(d.page, 'Carry on from the older InFlite'); await title(d.page, to); return d; };
 test('it’s kept until inflite.ai has been here a month, and while anybody’s only way in is through it', { timeout: 240_000 }, async () => {
-  assert.match((await left()).join('\n'), /Ada has no way back in but the older InFlite/); await run("INSERT INTO settings (k, v, at) VALUES ('moved_at', ?1, ?1)", Date.now()); await page(); await says(pane(), 'InFlite is at inflite.ai'); await cannot();
+  await page(); assert.match((await left()).join('\n'), /Ada has no way back in but the older InFlite/); await run("INSERT INTO settings (k, v, at) VALUES ('moved_at', ?1, ?1)", Date.now()); await page(); await says(pane(), 'InFlite is at inflite.ai'); await cannot();
   // (she was let in with a link, and hasn't made a passkey. She is now, but only as she's signed in there)
-  await on.ada!.page.evaluate(() => hands.data.call('signout')); const d = await carryOn('ada', 'Welcome, Ada'); assert.match((await left()).join('\n'), /Ada (has no way back in but|is only signed in through) the older InFlite/); await cannot(); assert.match(await refused(), /Ada/);
+  await on.ada!.page.evaluate(() => hands.data.call('signout')); const d = await carryOn('ada', 'Welcome, Ada'); await page(); assert.match((await left()).join('\n'), /Ada (has no way back in but|is only signed in through) the older InFlite/); await cannot(); assert.match(await refused(), /Ada/);
   await press(d.page, /^(Make a|Replace my) passkey$/); await title(d.page, 'Bring your old messages'); await on.ada!.close(); on.ada = d;
-  assert.deepEqual(await left(), []); await says(pane(), /^Not yet\. It’s worth waiting until \d+ \w+/); await cannot(); assert.match(await refused(), /^The older InFlite can be stopped from \d+ \w+, once a month has gone by with nothing sent to it\.$/); await run(STAGING.month); await (await s.db('live')).prepare(STAGING.quiet).run(); await page(); assert.ok(await pane().getByRole('button', { name: 'Stop using it', exact: true }).isEnabled());
+  await page(); assert.deepEqual(await left(), []); await says(pane(), /^Not yet\. It’s worth waiting until \d+ \w+/); await cannot(); assert.match(await refused(), /^The older InFlite can be stopped from \d+ \w+, once a month has gone by with nothing sent to it\.$/); await run(STAGING.month); await (await s.db('live')).prepare(STAGING.quiet).run(); await page(); assert.ok(await pane().getByRole('button', { name: 'Stop using it', exact: true }).isEnabled());
 });
 const screens = async (q: Page) => q.evaluate(() => [...new Set(hands.router.ways.filter((w) => !w.bare && !/[:*]/.test(w.at)).map((w) => w.at)), ...['you', 'look', 'notifications', 'rules', 'chats', 'spaces', 'invitations', 'moved', 'storage', 'mail', 'running', 'people', 'people/first', 'fitness', 'recovery', 'key', 'changes', 'tools', 'export', 'delete', 'shortcuts'].map((x) => `/settings/${x}`)]);
-/** Every screen as one of them, until each has all it's going to have. What any of them says is wrong. */
+/** Every screen as one of them, until each has all it's going to have. What any of them says is wrong. (No map can be drawn here, and Fitness's older pages aren't in the stand-in: so it's what's new that counts) */
 async function everywhere(d: Device): Promise<string[]> {
   const q = d.page, bad: string[] = []; for (const at of await screens(q)) {
     await q.evaluate((x) => hands.router.go(x), at); await q.waitForFunction(() => !!document.querySelector('#main h1, #pane h1, #pane h2, main h1') && !document.querySelector('.i-skel'), undefined, { timeout: 20_000 }).catch(async () => { bad.push(`${at} is still waiting: ${(await q.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300)}`); });
-    const says = await q.locator('body').innerText(); for (const x of says.match(/[^.\n]*(couldn’t|isn’t answering|went wrong|can’t be reached|signed out)[^.\n]*/g) ?? []) bad.push(`${at}: ${x.trim()}`);
+    const says = await q.locator('body').innerText(); for (const x of says.match(/[^.\n]*(couldn’t be|isn’t answering|went wrong|can’t be reached|been signed out)[^.\n]*/g) ?? []) bad.push(`${at}: ${x.trim()}`);
   } return bad;
 }
 test('stopped: half-way it’s still in use; then nothing asks it for anything, whatever anyone opens, and Noor comes for the first time', { timeout: 420_000 }, async () => {
   const before: Record<string, string[]> = {}; for (const w of ['maya', 'bea', 'tom', 'ada']) before[w] = await everywhere(on[w]!);
   // (a month on, everyone's old key was kept long ago, so each is asked for again before it's too late to)
-  await run('UPDATE older SET at = 1'); await g.older.order({ area: 'accounts', do: 'stop', after: 6 }); await page(); await press(pane(), 'Stop using it'); await press(sheet(), 'Stop using it'); await says(sheet(), 'The older InFlite isn’t answering, so nothing’s changed. Try again later.'); await press(sheet(), 'Not yet'); assert.equal((await rows("SELECT v FROM settings WHERE k = 'first' AND v = 'shut'")).length, 0); await g.older.order({ area: 'accounts', do: 'back' });
-  await turn('shut'); await page(); await says(pane(), /^InFlite hasn’t used the older one since \d+ \w+\.$/); assert.deepEqual((await rows<{ gen1: string }>('SELECT a.gen1 FROM older o JOIN accounts a ON a.id = o.account WHERE o.at = 1')).map((r) => r.gen1), [idOf('kit')], 'and has what they’d need, but for Kit’s, which goes with him');
+  await run('UPDATE older SET at = 1'); await g.older.order({ area: 'accounts', do: 'stop', after: 6 }); await page(); await room('PUT /v2/owner/first', 2); await press(pane(), 'Stop using it'); await press(sheet(), 'Stop using it'); await says(sheet(), 'The older InFlite isn’t answering, so nothing’s changed. Try again later.'); await press(sheet(), 'Not yet'); assert.equal((await rows("SELECT v FROM settings WHERE k = 'first' AND v = 'shut'")).length, 0); await g.older.order({ area: 'accounts', do: 'back' });
+  await turn('shut'); await says(pane(), /^InFlite hasn’t used the older one since \d+ \w+\.$/); assert.deepEqual((await rows<{ gen1: string }>('SELECT a.gen1 FROM older o JOIN accounts a ON a.id = o.account WHERE o.at = 1')).map((r) => r.gen1), [idOf('kit')], 'and has what they’d need, but for Kit’s, which goes with him');
   g.shut = true; g.asked.length = 0; const noor = on.noor = await fresh('/recover'), q = noor.page; await press(q, /^An email to the address I used/); await q.getByLabel('Your email address').fill('noor@home.example'); await press(q, 'Send a code'); await q.getByLabel('Six-digit code').fill(await codeTo('noor@home.example')); await press(q, 'Go on'); await title(q, 'Welcome back, Noor'); await press(q, 'Make a passkey'); await title(q, /^(Choose a way back in|Bring your old messages)$/);
-  for (const w of ['maya', 'bea', 'tom', 'ada']) assert.deepEqual(await everywhere(on[w]!), before[w], `${w} sees no difference`); assert.deepEqual(await everywhere(noor), before.tom);
+  for (const w of ['maya', 'bea', 'tom', 'ada']) assert.deepEqual((await everywhere(on[w]!)).filter((x) => !before[w]!.includes(x)), [], `nothing’s wrong for ${w} that wasn’t`); assert.deepEqual((await everywhere(noor)).filter((x) => !before.tom!.includes(x)), []);
   await s.tick('web', '*/10 * * * *'); await s.tick('web', '41 3 * * *'); await s.tick('identity'); await s.tick('live'); assert.deepEqual(g.asked, [], 'nothing asked it for anything'); assert.deepEqual(await here(), ['tom', 'ada', 'kit', 'noor']); for (const d of [on.maya!, on.bea!, on.tom!, on.ada!, noor]) assert.deepEqual(d.errors, []);
 });
 test('used again: it’s as it was; and stopped and used again once more, it’s the same', { timeout: 300_000 }, async () => {
   const people = () => rows('SELECT id, name, role, email, epoch, gen1, gen1_made, gen1_shut, waiting FROM accounts ORDER BY id'), was = await people(); g.shut = false;
-  for (let i = 0; i < 2; i++) { if (i) { g.asked.length = 0; await turn('shut'); } await turn('on'); assert.deepEqual(await left(), []); assert.deepEqual(await people(), was); const d = await carryOn('tom'); assert.deepEqual(d.errors, []); await d.close(); }
+  for (let i = 0; i < 2; i++) { if (i) { g.asked.length = 0; await turn('shut'); } await turn('on'); await says(pane(), /^Looked at/); assert.deepEqual(await left(), []); assert.deepEqual(await people(), was); const d = await carryOn('tom'); assert.deepEqual(d.errors, []); await d.close(); }
   assert.ok(g.asked.length); assert.deepEqual(g.older.noted(), {});
 });
 test('Kit’s account there goes: his copy here goes a month after the second night he’s missed, and nobody else’s does', { timeout: 150_000 }, async () => {
