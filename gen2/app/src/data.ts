@@ -32,6 +32,8 @@
 //   await upload(file, { space, folder }, (done, paused) => {})    // a file of any size; gives its item. Waits out a lost connection
 //   addressOf('file.get', { params: { id } })                      // the address of a file, for a link or a picture
 //   onLive((note) => {})                                           // the stream's own notes, for chats; gives a function that stops
+//   For Chat's own client (./chat/), which keeps a store of its own: `lock` is one at a time across tabs; onMissed(f), when the stream may have missed
+//   something; onFlush(f), what else is to be sent before signing out; `seen`, whether the page is looked at; check(), who's signed in, asked again
 //   Signing in, keys, sealed notes, the recovery key and notifications are in ./session.ts, loaded when it's needed.
 //
 // A PART OF THE APP that isn't in the first load. Never a bare import(), after which one lost connection can leave a button dead:
@@ -50,7 +52,7 @@ export { addressOf, CallFailed, failed, messages, newId, patched, scopeWords, ty
 /* ---- one store, with this browser's own database, locks and tabs ---- */
 const queues = new Map<string, Promise<unknown>>();
 /** One at a time across tabs; where a browser hasn't got that, one at a time in this one. */
-const lock = <T>(name: string, go: () => Promise<T>): Promise<T> => {
+export const lock = <T>(name: string, go: () => Promise<T>): Promise<T> => {
   if (navigator.locks) return navigator.locks.request(name, go) as Promise<T>;
   const mine = (queues.get(name) ?? Promise.resolve()).then(go, go); queues.set(name, mine.catch(() => {})); return mine;
 };
@@ -78,10 +80,24 @@ export const { me, online, waiting, problems, onLive, refresh } = shop;
 /** False in a private window that forgets everything when it's closed: say so before someone writes much offline. */
 export const { lasting } = shop;
 /** This device's own small table of keys, wiped on signing out. For ./session.ts. */
-export const { kept, signedIn, signedOut } = shop;
-export const flush = shop.flush;
+export const { kept, signedIn, check } = shop;
+const flushes = new Set<() => Promise<unknown>>(), misses = new Set<() => void>(), into = <T>(all: Set<T>) => (f: T) => { all.add(f); return () => { all.delete(f); }; };
+export const onFlush = into(flushes), onMissed = into(misses);
+export const flush = async (): Promise<void> => { await Promise.all([shop.flush(), ...[...flushes].map((f) => f().catch(() => {}))]); };
+
+/* ---- Chat's own store: a database for each account ---- */
+const CHATS = 'inflite2-chat-', chatStore = async () => (await load.quietly(() => import('./chat/store.ts'))).chatsHere; let was: string | undefined, leaving = false;
 /** How many things signing out would lose, whatever they're waiting for. */
-export const { unsent } = shop;
+export const unsent = async (): Promise<number> => { const who = me.peek()?.account, n = await shop.unsent(); return who ? n + await (await chatStore()).unsent(who) : n; };
+/** Signs this device out for good, once the server has. */
+export async function signedOut(): Promise<void> {
+  const who = me.peek()?.account ?? was; leaving = true;
+  try { await shop.signedOut(); if (who) await chatStore().then((c) => c.empty(who), () => { indexedDB.deleteDatabase(CHATS + who); }); } finally { leaving = false; }
+}
+// (a sign-in that ended by itself, or somebody else's: only what hadn't been sent stays, sealed, for when they're back)
+me.subscribe((who) => { const last = was; was = who?.account; if (last && last !== was && !leaving) void chatStore().then((c) => { if (was !== last) return c.ended(last); }).catch(() => {}); });
+/** The same for any that were left when a page couldn't see to it. */
+async function swept() { try { for (const { name } of await indexedDB.databases()) if (name?.startsWith(CHATS) && name !== CHATS + me.peek()?.account) await (await chatStore()).ended(name.slice(CHATS.length)).catch(() => {}); } catch { /* not every browser can say what there is */ } }
 
 /* ---- on this device's disk ---- */
 /** Counts something as unwritten until it settles. A change to an item is counted by itself. */
@@ -103,12 +119,14 @@ loadWith({
 
 /* ---- the stream ---- */
 const stream = live({
-  open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + addressOf('live')), heard: shop.heard, catchUp: () => { void shop.catchUp(); }, opened: () => shop.reached(true),
+  open: () => new WebSocket(location.origin.replace(/^http/, 'ws') + addressOf('live')), heard: shop.heard, catchUp: () => { void shop.catchUp(); for (const f of misses) f(); }, opened: () => shop.reached(true),
   wanted: () => state.peek() === 'in' && document.visibilityState === 'visible' && navigator.onLine !== false,
 });
+/** Whether the page is being looked at. */
+export const seen = signal(document.visibilityState === 'visible');
 let hid = 0, rest: ReturnType<typeof setTimeout> | undefined;
 document.addEventListener('visibilitychange', () => {
-  clearTimeout(rest);
+  clearTimeout(rest); seen.value = document.visibilityState === 'visible';
   // (a phone freezes the page soon after this, with a stream it thinks is open)
   if (document.visibilityState !== 'visible') { hid = Date.now(); rest = setTimeout(() => stream.stop(), 20e3); return; }
   if (state.peek() !== 'in') return; if (!stream.open && Date.now() - hid > 2000) void shop.catchUp(); stream.start();
@@ -122,7 +140,7 @@ me.subscribe((who) => { if (who && state.peek() !== 'in') { state.value = 'in'; 
 export async function open(): Promise<void> {
   shop.reached(navigator.onLine !== false);
   const had = await shop.start(), asked = shop.check().then((who) => { if (!who && !me.peek()) state.value = 'out'; });
-  if (!had) await asked;
+  void asked.then(swept, () => {}); if (!had) await asked;
 }
 
 /* ---- reading ---- */
