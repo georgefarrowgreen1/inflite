@@ -2,7 +2,7 @@
 // own. It's told how to ask and to tell, so that it's tested without a browser (app/test/units.test.ts).
 import { effect, type ReadonlySignal } from '@preact/signals';
 import type { Me } from '@inflite/client';
-import { METRIC, units, unitsFrom, type Units } from './words.ts';
+import { METRIC, units, unitsFrom, type Units } from './units-kept.ts';
 
 // (called this since only Weather had them)
 const KEPT = 'weather-units';
