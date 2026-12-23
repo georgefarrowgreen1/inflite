@@ -22,7 +22,7 @@ export type Known = Outing & { id: string }; export type Recorded = Pick<AnswerO
 export interface BringDeps {
   read(files: Chosen[], o: { signal: AbortSignal }): AsyncGenerator<FoundIn, void>; take(from: Chosen, want: { at: number; sum: string }[]): AsyncGenerator<Taken, void>;
   bytesOf(item: FileItem, signal: AbortSignal): Promise<File>; send(f: { name: string; file: ArrayBuffer; title?: string; sport?: string; gear?: string; told(came: Came): void }): Promise<void>;
-  /** everything they've done, as this device knows it */ known(): Promise<Known[]>; /** which of those between two moments InFlite has a recording of */ recorded(from: number, to: number): Promise<Recorded[]>;
+  /** everything they've done, as this device knows it */ known(): Promise<Known[]>; /** which of those between two moments InFlite has a recording of */ recorded(from: number, to: number, signal: AbortSignal): Promise<Recorded[]>;
   /** the SHA-256 of each file that's waiting on this device */ waiting(account: string): Promise<string[]>;
   me: ReadonlySignal<{ account: string } | null>; /** the page asks before it goes until this settles */ hold(p: Promise<unknown>): unknown; say(text: string): void;
 }
@@ -84,7 +84,7 @@ export function bringer(d: BringDeps) {
       if (!matched.size) return; does({ reading: null });
       // (one they have only the figures of is worth adding. It's only known with a connection, and it's no loss without)
       let from = Infinity, to = -Infinity; for (const all of matched.values()) for (const k of all) { from = Math.min(from, k.start); to = Math.max(to, k.start); }
-      const bare = new Set((await d.recorded(from, to).catch(() => [])).filter((a) => !a.recorded).map((a) => a.id)); if (mine !== life) return;
+      const bare = new Set((await d.recorded(from, to, signal).catch(() => [])).filter((a) => !a.recorded).map((a) => a.id)); if (mine !== life) return;
       for (const [id, all] of matched) if (all.every((k) => bare.has(k.id)) && !own.get(id)?.told && rows.get(id)?.went === null) set(id, { here: null, on: true, say: PLAIN, items: [] }, soon);
     } finally { if (mine === life) { does({ reading: null }); show(); ended(); } }
   }
