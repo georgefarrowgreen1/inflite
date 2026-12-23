@@ -39,6 +39,10 @@ test('everything goes, each where it belongs, and is counted', async () => {
   t.asked = []; w.idb.opened = []; assert.equal(await go(), 'done'); assert.deepEqual(t.asked, ['look']); assert.equal(last!.things, null); assert.equal(last!.sent, 9); assert.equal(last!.until, now + 30 * DAY); assert.equal(t.told.length, 1);
   await its(MAYA, [change('notes', 'Later')]); await go(); assert.equal(is().Later, 'sent'); assert.equal(t.sizes.at(-1), 1);
 });
+test('someone who hasn’t been given Mail: a message stays here whole, and is a draft with its files once they have', async () => {
+  await posted(w, letter('a', MAYA, { attachments: [{ filename: 'map.txt', type: 'text/plain', size: 1, bytes: new ArrayBuffer(1) }] })); const none = async () => { throw no('not_allowed', 'You don’t have Mail here.'); };
+  assert.equal(await go({ attach: none, draft: none }), 'done'); const [x] = last!.things!; assert.deepEqual([x!.is, x!.say, t.files.size], ['refused', 'You don’t have Mail here.', 0]); await settle([x!.id], 'waiting', { ways: t.ways(), notes, left: (await looks())!, who: WHO }); await go(); assert.deepEqual(last!.things!.map((y) => [y.is, y.files, y.say]), [['draft', [{ id: 'fil_1' }], undefined]]); assert.equal(t.drafts.size, 1);
+});
 test('old mail is a draft, never sent', async () => {
   await posted(w, letter('a', MAYA, { to: [{ email: 'tom@reyes.example' }, { email: 'nobody' }], attachments: [{ filename: 'map.txt', type: 'text/plain', size: 1, bytes: new ArrayBuffer(1) }, { filename: 'film.mov', type: 'video/quicktime', size: 5, bytes: new ArrayBuffer(5) }, { filename: 'old.pdf', type: '', size: 5, bytes: null }] })); t.tooBig = (f) => f.size > 2;
   await go(); const [big] = t.files.keys(), [[id, m]] = [...t.drafts] as [[string, Letter]]; assert.match(id, /^msg_[a-z0-9]{20}$/); assert.deepEqual([m.to, m.subject, m.files], [['tom@reyes.example'], 'Lunch', ['fil_1']]); assert.ok(t.asked.every((x) => ['look', 'attach', 'file', 'draft'].includes(x))); assert.equal(t.files.size, 1);
