@@ -22,7 +22,7 @@ async function moving({ small = true } = {}) {
   const once = (who: Who, turn?: number) => bring(env, actors[who], () => clock.at, turn);
   /** As the clock on live does it: again while it says so, and no more than it should ever take. */
   const run = async (who: Who, turn?: number) => { for (let i = 0; i < 60; i++) { const r = await once(who, turn); if (r.next !== null && r.next <= clock.at) continue; return r; } throw new Error('it never finished'); };
-  return { ...w, env, g, s, clock, actors, k, api, once, run, said: (at: string) => s.get<Msg[]>(`said/${at}`)!, put: (at: string, m: Msg[]) => s.put(`said/${at}`, m), marks: (at: string) => s.get<Mark[]>(`marks/${at}`) ?? [], everyone: async () => { for (const x of TRIO) await run(x); }, moved: (who: Who) => api.ok(actors[who], 'chat.moving') };
+  return { ...w, env, g, s, clock, actors, k, api, once, run, said: (at: string) => s.get<Msg[]>(`said/${at}`)!, put: (at: string, m: Msg[]) => s.put(`said/${at}`, m), marks: (at: string) => s.get<Mark[]>(`marks/${at}`) ?? [], everyone: async () => { for (const x of TRIO) await run(x); }, moved: (who: Who) => at(clock.at, () => api.ok(actors[who], 'chat.moving')) };
 }
 type World = Awaited<ReturnType<typeof moving>>;
 const at = async <T>(when: number, f: () => Promise<T>): Promise<T> => { mock.timers.enable({ apis: ['Date'], now: when }); try { return await f(); } finally { mock.timers.reset(); } };
