@@ -57,6 +57,10 @@ test('stopped half way, it carries on: at every write, and at every answer', asy
   }
   for (const as of ['503', '429', '401', '409', 'half', 'lost', 'list']) for (const after of [0, 1, 2]) { const w = await across(); await w.old.order({ area: 'weather', do: 'stop', as, after }); await assert.rejects(w.go(), Error, as); assert.deepEqual(await w.items(), []); await w.old.order({ area: 'weather', do: 'back' }); await want(w, `${as} after ${after}`); }
 });
+test('one that looked before another had brought them, and writes after, leaves them here', async () => {
+  const w = await across(), batch = w.db.batch.bind(w.db); let first = true; w.db.batch = (async (all: D1PreparedStatement[]) => { if (first) { first = false; await w.go(); } return batch(all); }) as typeof w.db.batch;
+  const a = await w.run(); assert.deepEqual([...new Set((await w.rows('SELECT state FROM carried')).map((r) => r.state))], ['here']); assert.deepEqual([sides(a), await w.titles(), await w.said()], [[[6, 6]], FIVE, ['Brought 5 places from the older InFlite']]);
+});
 test('two of them at once bring one of each', async () => {
   const w = await across(); await w.go('copy'); const done = await Promise.allSettled([w.run(), w.run('copy'), w.run(), w.run('copy')]); assert.equal(await w.state(), 'on'); assert.ok(done.some((d) => d.status === 'fulfilled' && d.value.state === 'on')); for (const d of done) if (d.status === 'rejected') assert.match(String(d.reason), /busy/); await w.go(); assert.deepEqual(await w.titles(), FIVE); assert.equal((await w.said()).length, 1);
 });
