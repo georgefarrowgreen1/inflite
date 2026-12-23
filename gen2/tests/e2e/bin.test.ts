@@ -34,7 +34,7 @@ test('Mail, Money and Fitness each open it at what’s theirs', { timeout: 60_00
   const at = async (kind: string) => { await p.waitForURL((u) => u.pathname === '/bin' && u.searchParams.get('kind') === kind); await p.getByRole('heading', { name: 'Bin', exact: true }).waitFor(); };
   await wide(); await open(p, '/money'); await menu(p, 'More for Money', 'Bin'); await at('money'); await open(p, '/fitness'); await menu(p, 'More for Fitness', 'Bin'); await at('activity');
   await open(p, '/mail'); await p.getByRole('navigation', { name: 'Inbox' }).getByRole('link', { name: 'Bin', exact: true }).click(); await at('mail'); await p.getByText('No mail in the Bin').waitFor();
-  await phone(); await open(p, '/money'); await menu(p, 'Sections', 'Bin'); await at('money'); await wide();
+  await phone(); await open(p, '/money'); await menu(p, 'Money Sections', 'Bin'); await at('money'); await wide();
 });
 test('removed, found and put back where it was, on a wide screen and on a phone', { timeout: 90_000 }, async () => {
   const lease = await c.maya.file('Lease.pdf', 'application/pdf', Buffer.from('%PDF-1.4'), { folder: c.ids.folder }), milk = await c.maya.make({ type: 'task', title: 'Buy oat milk', data: {} } as never), [mail] = await letters('Kitchen quote'); await bin(lease.id); await new Promise((r) => setTimeout(r, 20)); await bin(milk.id);
