@@ -136,14 +136,53 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 | 2.3.1 | Someone’s investments live here. It lifts once they’ve gone back, in the same place |
 | 2.3.1 | The first InFlite’s mail lives here, or has gone back while its domain is still answered for here |
 | 2.4.1 | Anyone’s training lives here. It lifts once they’ve gone back to the older Fitness, in Settings. Someone whose training began here has nowhere to go back to, so with them it’s for good |
+| The release that makes Astra’s rooms | For good, from that release on: `live` has them, and Cloudflare itself won’t put back a version from before ([below](#the-release-that-makes-astras-rooms)) |
 
 - **What can’t be checked counts.** If Cloudflare doesn’t answer the question, try again before anything else.
 - **When a release fails and can’t go back,** what was sent stays and the rest is as it was. It says which. Put right what stopped it, and release again: nothing in between is lost.
 - **For one service alone,** `npx wrangler rollback` in its folder asks none of this. Don’t, unless this has said that release is safe.
 - **`--anyway`** goes back all the same, and first says what will go wrong. It’s the **owner’s** decision, by hand, and there’s no way to it from GitHub.
-- **A release that brings such a thing** adds its line to that file in the same change. So does one that changes how `live` keeps its accounts (`migrations` in its `wrangler.jsonc`), since Cloudflare itself won’t go back past that.
+- **A release that brings such a thing** adds its line to that file in the same change. So does one with a new kind of object (a new `tag` under `migrations` in `live`’s `wrangler.jsonc`), since Cloudflare itself won’t go back past that. The tests hold it to both.
 
 **One address of the first generation’s.** The iPhone app needs `inflite.ai/.well-known/apple-app-site-association` to come from `web`: iPhones read it to let the app use passkeys that belong to `inflite.ai`. The web app doesn’t need it. It comes with the rest of `inflite.ai`, when that address is given to InFlite 2 (the step called `home` in `tools/doors.mjs`), and until then the iPhone app can’t use anyone’s passkeys.
+
+### The release that makes Astra’s rooms
+
+This release makes two new kinds of object in `live`: `World`, where people see each other ride, and `Pair`, where someone’s phone meets their ride. **Nothing else is in it, and nobody sees any difference.** Until someone’s Astra has moved here (`astra` in `MOVES`, later, with a yes of its own), every way in to the rooms goes on telling them that it hasn’t. It goes out by itself because Cloudflare won’t put back a version of a Worker from before it had a new kind of object, whatever anyone wants, so nothing else should be waiting on it. 2.4.2 and 2.5.1 go out before it, without the rooms.
+
+**What whoever releases it must set.** It has no number yet, and until it has one `npm run ready` and the release itself both stop, on staging too. Give it the next number after what’s live then, which is always later than 2.5.1, in these places:
+
+1. `ROOMS` in `tools/floor.mjs`: `'2.5.2'`, say, in place of `null`. That’s what keeps anything older from being put back. Once it’s been sent anywhere, staging included, it never changes again: a mend after it has a later number, and leaves `ROOMS` alone.
+2. `version` in `package.json`, and in `package-lock.json` (twice, at the top).
+3. `RELEASE` in `services/web/src/openapi.ts`.
+
+Then `npm run docs`, and `npm run check`.
+
+**Before it**
+
+1. **Builder.** Try everything about going back to the release before it, or to anything earlier, on staging **first**. The same is true there: once staging has the rooms, only starting it again from nothing ([staging](staging.md)) brings an older one back.
+2. **Owner.** Be content with the release that’s live. This is the last day it, or anything before it, can be gone back to. Then say yes to this release by itself.
+3. Release it as any other. Before it changes anything it says that it won’t go back by itself, and why. That’s expected.
+
+**If something goes wrong,** nobody’s things are at risk: no database changes, and the rooms keep only which sign-ins have just ended.
+
+| What happened | What’s there now | Do |
+| --- | --- | --- |
+| It stopped before anything was sent | The release before, whole | Put right what it says, and release again |
+| `routes`, `identity`, `core`, `mail` or `chat` couldn’t be sent | Those before it are the new release, the rest the one before. They’re the same but for their number, so everything works | Release again. It doesn’t put them back by itself, and needn’t |
+| `live`, `web` or `doors` couldn’t be sent | The same, but `live` may have its rooms already: it does if `web` or `doors` was the one, or if Cloudflare took it and the answer was lost. Either way everything works | Release again. What’s already made isn’t made twice |
+| It was all sent, and the site doesn’t answer as it should | The new release | Read the errors. Put it right in a newer one |
+| The rooms themselves turn out to be the trouble | The new release | Turn them off (below), in a newer one |
+
+**What “going back” means from here on.** `--back` works as before between this release and what comes after it. For anything earlier it refuses, and so does Cloudflare, by hand or in its dashboard. To have what an older version did, make a new release that does it, from the newest code. That release must still have:
+
+- `World`, `Pair` and `Account` in `services/live/src/index.ts`;
+- every `tag` under `migrations` in `services/live/wrangler.jsonc`, unchanged.
+
+**To turn the rooms off,** take `WORLD` and `PAIR` out of `durable_objects` in that file, for live and for staging, and leave the rest. Take out the tests that ride in them for as long (`astra-rooms.test.ts` in `tests/e2e`, `world.worker.test.ts` and `astra-rooms.worker.test.ts` in `services/live/test`, and any of Astra’s own pages’ that do), or the checks stop the release. Each way in then says InFlite can’t do that yet, everything else goes on, and putting them back turns the rooms on again with what they had.
+
+- **Never delete or rename a kind of object** (`deleted_classes`, `renamed_classes`) to get round this. Deleting one deletes everything in it, at once and for good. In `Account`, that’s everyone’s timers and connections.
+- **`--anyway` doesn’t help** once `live` has been sent. Everything but `live` would go back, `live` would be refused, and it would say so. If that’s been done, send the newest release again.
 
 ## 4. Let people in
 

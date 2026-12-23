@@ -4,7 +4,7 @@
 //   --only status: before the status page can be sent, which goes out by itself
 //   --count: how many accounts and devices there are instead, to write down before a release and compare after it. They're counts of real people, so they're for whoever runs InFlite and nowhere public.
 import { resolveMx } from 'node:dns/promises'; import { existsSync, readFileSync, readdirSync } from 'node:fs'; import { join } from 'node:path';
-import { accounts, ALONE, chatHere, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { says } from './floor.mjs'; import { jsonc, root } from './source.mjs'; import { before, older, table as counted } from './across.mjs';
+import { accounts, ALONE, chatHere, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { exact, ROOMS, says, unset } from './floor.mjs'; import { jsonc, root } from './source.mjs'; import { before, older, table as counted } from './across.mjs';
 
 /** What each kind of thing found stands in the way of. A release stops for the first, and only the first. */
 export const KINDS = { release: 'Before a release can go out', switch: 'Before that address can change', open: 'Before people come in', owner: 'Yours to do, when you’re ready', later: 'Can wait', unsure: 'Couldn’t be checked', done: 'Done' };
@@ -51,11 +51,13 @@ async function pageThere(site, run) { const r = await run(site, 'status', ['vers
 const joined = (site) => (site.services.web.services ?? []).some((b) => b.service === site.services.status.name);
 
 /** Everything there is to say about one site, in the order it's worth doing, as { kind, what, how? }. */
-export async function look(site, { run = wrangler, fetch: get = fetch, mx = resolveMx, repo = accounts(), chat = chatHere(repo) } = {}) {
+export async function look(site, { run = wrangler, fetch: get = fetch, mx = resolveMx, repo = accounts(), chat = chatHere(repo), number: is = exact(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), rooms = ROOMS } = {}) {
   const found = [], say = (kind, what, how) => found.push({ kind, what, how }), env = inShell(site), S = site.services, ask = asker(get);
 
   /* ---- here ---- */
   chat ? say('done', 'Chat’s own client is beside this repository, to be built in.') : say('release', 'Chat’s own client isn’t beside this repository, so the app would be built without it.', 'Clone the accounts repository beside this one, or say where it is with GF_ROOT.');
+  // (a new kind of object is for good, so its release has to know which it is before any of it's sent, on staging too)
+  const odd = unset(is, rooms); if (odd) say('release', odd, 'docs/going-live.md, “The release that makes Astra’s rooms”, says what to set.');
   const app = S.web.vars.APPLE_APP ?? '', push = S.live.vars.APPLE_APP ?? '';
   if (app !== push) say('release', 'APPLE_APP isn’t the same in web’s settings and live’s.', 'Make them match in both wrangler.jsonc files.');
   else if (!app) say('later', 'The iPhone app isn’t named yet, so it can’t use passkeys or be notified.', 'Set APPLE_APP in web’s and live’s wrangler.jsonc: the Apple team id, a dot, and the bundle id.');

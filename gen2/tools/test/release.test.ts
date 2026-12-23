@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { dirname, resolve } from 'node:path'; import { DatabaseSync } from 'node:sqlite';
 import { openapi } from '../../services/web/src/openapi.ts';
-import { SERVICES, siteOf, type Run } from '../cloud.mjs'; import { below, exact, FLOORS, order, type Floor } from '../floor.mjs'; import { migrations } from '../ready.mjs'; import { asked, back, goBack, noted, NUMBER, numbers, release, running, settled, steps, wrong, type Kept } from '../release.mjs'; import { routesOf } from '../doors.mjs'; import { tooFar } from '../zone.mjs';
+import { SERVICES, siteOf, type Run } from '../cloud.mjs'; import { below, exact, FIRST, FLOORS, order, ROOMS, roomsFloor, unset, type Floor } from '../floor.mjs'; import { migrations } from '../ready.mjs'; import { asked, back, goBack, noted, NUMBER, numbers, release, running, settled, steps, wrong, type Kept } from '../release.mjs'; import { routesOf } from '../doors.mjs'; import { tooFar } from '../zone.mjs';
 
 const site = siteOf('next'), ok = { ok: true, out: '', err: '' }, no = { ok: false, out: '', err: 'It broke.' };
 /** A Cloudflare that notes what it's asked to change. `fails`: the start of what goes wrong. `tags`: which release each service is. `asked`: what a question of a database comes to, or null if it can't be asked. */
@@ -140,6 +140,29 @@ test('once someone’s training lives here nothing older than 2.4.1 can be, unti
   for (const [sql, may] of [["INSERT INTO homes (account, part, at) VALUES ('maya', 'gen1-notes', 1), ('maya', 'gen1-astra', 1)", true], ["INSERT INTO homes (account, part, at) VALUES ('maya', 'gen1-fitness', 1), ('tom', 'gen1-fitness', 1)", false], ["UPDATE homes SET back = 2 WHERE account = 'maya'", false], ['UPDATE homes SET back = 2', true]] as const) {
     db.exec(sql); const by = cloud(), r = await undo({ ...by, run: real(by) }, kept('2.3.1'), to); assert.equal(r.out, may, sql); assert.equal(by.did.length > 0, may); if (!may) assert.match(r.said, /Someone’s training lives here now/); const same = cloud(); assert.ok((await undo({ ...same, run: real(same) }, kept('2.4.1'), to)).out, '2.4.1 itself knows better');
   }
+});
+test('from the release that makes Astra’s rooms nothing older can be there, by hand or by itself, and nobody’s moving lifts it', async () => {
+  const rooms = [roomsFloor('2.9.2')], to = { floors: rooms, fetch: called('2.9.2'), number: '2.9.2' }, why = /Astra’s rooms, .* can’t be taken away again: Cloudflare won’t put back a version of live from before it had them/;
+  const c = cloud('', false, { asked: 0 }), r = await undo(c, kept('2.9.1'), to); assert.ok(!r.out); assert.deepEqual([c.did, c.notes], [[], []]); assert.match(r.said, /can’t go back to 2\.9\.1\. The oldest it can go back to is 2\.9\.2:/); assert.match(r.said, why);
+  const d = cloud(); assert.ok((await undo(d, kept('2.9.2'), { ...to, fetch: called('2.9.3'), number: '2.9.3' })).out, 'and what comes after may go back to it'); assert.deepEqual(d.did, BACK); assert.deepEqual(await below(site, '2.9.1', { floors: rooms, seen: ['2.9.1'], run: cloud().run }), [], 'nor is it in anyone’s way before it’s sent');
+  // (the release itself, stopped before live, at it and after it: it stays as sent, and that was said before it began)
+  for (const [at, sent] of [['core', 3], ['live', 6], ['web', 7], ['doors', 8]] as const) { const half = cloud(`${at} deploy --message`), e = await go(half, { ...to, fetch: called('2.9.1') }); assert.ok(!e.out); assert.deepEqual(half.did, [...DATA, ...SENT.slice(0, sent)], at); const said = e.said.indexOf('it won’t go back to 2.9.1 by itself'); assert.ok(said >= 0 && said < e.said.indexOf('Build routes'), e.said); assert.match(e.said, /It wasn’t put back to 2\.9\.1/); }
+  const old = cloud(), o = await go(old, { ...to, number: '2.9.1' }); assert.ok(!o.out); assert.deepEqual(old.did, []); assert.match(o.said, why);
+  // (whoever goes back all the same is told that live won’t, and it doesn’t)
+  const all = cloud('live rollback'), a = await undo(all, kept('2.9.1'), { ...to, anyway: true }); assert.ok(!a.out); assert.match(a.said, /Couldn’t put back live\./); assert.ok(a.said.search(why) < a.said.indexOf('Putting web back'));
+});
+test('a new kind of object has a release that’s never gone back past, on both sites, and none is ever given up', () => {
+  // (each `tag` with the release that brought it. A new one gets its line here, and its own in FLOORS, `once`. The rooms' own is null until it's released, and nothing's sent till then: ready.test.ts)
+  interface Kinds { migrations?: { tag: string; new_sqlite_classes?: string[] }[]; durable_objects?: { bindings: { class_name: string }[] } } const kinds = (name: string) => siteOf(name).services as unknown as Record<string, Kinds>;
+  const since: Record<string, string | null> = { v1: FIRST, v2: ROOMS }, live = kinds('live');
+  for (const name of ['live', 'next']) for (const [s, c] of Object.entries(kinds(name))) {
+    // (an environment has the file's own, unless it says others)
+    const made = c.migrations ?? live[s]!.migrations ?? [], classes = made.flatMap((m) => m.new_sqlite_classes ?? []); for (const m of made) assert.deepEqual(Object.keys(m).sort(), ['new_sqlite_classes', 'tag'], `${name} ${s}: to delete or rename one loses what’s in it, or who can find it`);
+    for (const b of c.durable_objects?.bindings ?? []) assert.ok(classes.includes(b.class_name), `${name} ${s}: ${b.class_name} is never made`); assert.deepEqual(made.map((m) => m.tag), s === 'live' ? Object.keys(since) : [], `${name} ${s}`);
+  }
+  for (const v of Object.values(since)) if (v && v !== FIRST) { assert.ok(FLOORS.some((f) => f.once === v && f.version === v), `${v} needs its line in tools/floor.mjs`); assert.ok(order(NUMBER, v) >= 0, `this release has it, so it’s ${v} or later: sent as anything older, nobody would know it can’t go back`); }
+  // (2.5's code is under the rooms and goes out before them, as 2.4.2 does: neither has them, so neither can be where they began)
+  if (ROOMS) assert.ok(order(ROOMS, '2.5.1') > 0, `${ROOMS} is out without the rooms, or will be`); else assert.ok(unset(NUMBER));
 });
 test('2.1.1 can be gone back from freely until someone moves, and what comes after it only to there', async () => {
   const none = cloud().run; assert.deepEqual(await below(site, '2.0.0', { seen: ['2.1.1'], run: none }), []); assert.deepEqual((await below(site, '2.0.0', { seen: ['2.1.2'], run: none })).map((f) => f.version), ['2.1.1']); assert.deepEqual(await below(site, '2.1.1', { seen: ['2.1.2'], run: cloud('', false, { asked: 9 }).run, floors: FLOORS.filter((f) => f.version.startsWith('2.1.')) }), []);

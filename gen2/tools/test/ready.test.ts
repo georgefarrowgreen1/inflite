@@ -27,8 +27,13 @@ const named = (name = 'live', app = APP) => { const s = siteOf(name); for (const
 /** The live site joined to the first generation's own mail, as it is once that's about to be moved. */
 const joinedMail = (id?: string) => { const s = named(); s.services.mail!.d1_databases!.push({ binding: 'OLD_DB', database_name: 'inflite-email-db', ...(id && { database_id: id }) }); s.services.mail!.r2_buckets!.push({ binding: 'OLD_MAIL', bucket_name: 'inflite-email-mail' }); return s; };
 const mx = async () => [{ exchange: 'amir.mx.cloudflare.net', priority: 1 }], gf = `${import.meta.dirname}/nowhere`;
-const seen = async (site: Site, o: { over?: Parameters<typeof cloud>[1]; web?: Record<string, Response>; repo?: string; mx?: typeof mx } = {}) => { const c = cloud(site, o.over); return { ...c, found: await look(site, { run: c.run, fetch: outside(o.web), mx: o.mx ?? mx, repo: o.repo ?? gf, chat: true }) }; };
+const seen = async (site: Site, o: { over?: Parameters<typeof cloud>[1]; web?: Record<string, Response>; repo?: string; mx?: typeof mx; number?: string; rooms?: string | null } = {}) => { const c = cloud(site, o.over); return { ...c, found: await look(site, { run: c.run, fetch: outside(o.web), mx: o.mx ?? mx, repo: o.repo ?? gf, chat: true, number: o.number ?? '2.9.2', rooms: o.rooms === undefined ? '2.9.1' : o.rooms }) }; };
 const of = (found: Found[], kind: Found['kind']) => found.filter((f) => f.kind === kind).map((f) => f.what);
+test('nothing with Astra’s rooms in it can be sent, to staging either, until their release has its number', async () => {
+  for (const name of ['live', 'next']) for (const [number, rooms, stops] of [['2.9.1', null, /hasn’t been given its number/], ['2.9.1', '2.9.2', /this is 2\.9\.1, but they’re said to begin with 2\.9\.2/], ['2.9.1', 'soon', /begin with soon/], ['2.9.2', '2.9.2', null], ['2.9.3', '2.9.2', null]] as const) {
+    const found = of((await seen(named(name), { number, rooms })).found, 'release').filter((f) => /rooms/.test(f)); assert.equal(found.length, stops ? 1 : 0, `${name} ${number} ${rooms}`); if (stops) assert.match(found[0]!, stops);
+  }
+});
 
 /** The status page saying how things are. */
 const PAGE = { live: 'https://status2.inflite.ai/now.json', next: 'https://status.2-next.inflite.ai/now.json' } as const, saying = (more = {}) => Response.json({ at: null, state: 'fine', parts: [{ id: 'open' }], ...more });

@@ -21,13 +21,13 @@ declare module '*/cloud.mjs' {
 }
 declare module '*/ready.mjs' {
   type Cloud = typeof import('*/cloud.mjs'); export interface Found { kind: 'release' | 'switch' | 'open' | 'owner' | 'later' | 'unsure' | 'done'; what: string; how?: string; /** only the one that says to plan some work */ plan?: true }
-  export function look(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run; fetch?: typeof fetch; mx?: (name: string) => Promise<{ exchange: string; priority: number }[]>; repo?: string; chat?: boolean }): Promise<Found[]>;
+  export function look(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run; fetch?: typeof fetch; mx?: (name: string) => Promise<{ exchange: string; priority: number }[]>; repo?: string; chat?: boolean; /** this release's */ number?: string; rooms?: string | null }): Promise<Found[]>;
   export function words(site: ReturnType<Cloud['siteOf']>, found: Found[], only?: string | null): string; export function lookAlone(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run; fetch?: typeof fetch }): Promise<Found[]>; export function migrations(service: string): string[];
   export interface Counted { what: string; n: number | null; say?: string } export function counts(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run }): Promise<Counted[]>; export function table(all: Counted[]): string;
 }
 declare module '*/floor.mjs' {
   type S = import('*/cloud.mjs').Site; export interface Floor { version: string; why: string; once?: string; when?: { db: string; sql: string } } export interface Stop { version: string; why: string; unasked: boolean }
-  export const FLOORS: Floor[]; export const FIRST: string; export function exact(v: unknown): string | null; export function order(a: string, b: string): number; export function says(site: S, o?: { fetch?: typeof fetch }): Promise<string | null>;
+  export const ROOMS: string | null; export function roomsFloor(v: string): Floor; export function unset(number: string, v?: string | null): string | null; export const FLOORS: Floor[]; export const FIRST: string; export function exact(v: unknown): string | null; export function order(a: string, b: string): number; export function says(site: S, o?: { fetch?: typeof fetch }): Promise<string | null>;
   export function below(site: S, to: string, o?: { seen?: string[]; unsure?: boolean; mine?: string | null; run?: import('*/cloud.mjs').Run; floors?: Floor[] }): Promise<Stop[]>; export function reasons(found: Stop[]): string;
 }
 declare module '*/release.mjs' {
