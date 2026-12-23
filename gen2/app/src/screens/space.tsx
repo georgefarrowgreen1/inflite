@@ -1,6 +1,7 @@
 // A space: what's coming up in it, what's kept in it, and who's there. Someone who can only look sees all of it, and no
 // button that would be refused.
-import { useRef, useState } from 'preact/hooks';
+import type { ComponentType } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, DayNote, Empty, FileButton, Label, Line, Person, Rows, Select, Sheet, Stack, Text, Title, type MenuItem } from '@inflite/ui';
 import { me, online, useRoute } from '../data.ts';
 import { Me } from '../parts/me.tsx';
@@ -17,6 +18,7 @@ import Report from '../parts/report.tsx';
 import { whoIsIn } from '../parts/rights.ts';
 import { Gone, More, NeedsConnection, Ready } from '../parts/state.tsx';
 import { dayName, isDay } from '../parts/words.ts';
+import { load } from '../load.ts';
 import { again, go, opensBeside, useBeside, useTitle, type ScreenProps } from '../router.ts';
 
 type Show = 'all' | 'calendar' | 'library' | 'people'; type Kind = 'all' | 'note' | 'list' | 'file' | 'trip' | 'route';
@@ -34,7 +36,13 @@ function One({ of: s, all, query }: { of: Shared; all: Shared[]; query: Record<s
   if (show === 'calendar') return <><Timeline key={`${day} ${again.value}`} focus={day} space={s.id} within={s.name} onReading={setReading} head={<>{title(`Calendar from ${/^[TY]o|^Ye/.test(dayName(day, today)) ? dayName(day, today).toLowerCase() : dayName(day, today)}`)}<Stack gap={3}><Line><Button onClick={() => look('week')}>Week</Button><Button onClick={() => look('month')}>Month</Button>{day !== today && <Button href={dayHref(today)}>Today</Button>}</Line>{looks}</Stack></>}
     none={() => <Empty title={day === today ? 'Nothing here today' : 'Nothing here that day'}>{may ? 'What anyone adds to this space shows here, and in everyone’s day.' : 'What’s added to this space shows here, and in your day.'}</Empty>} />{glance && <Glance by={glance} day={day} space={s.id} hrefOf={dayHref} onClose={() => look(null)} />}</>;
   return <>{title(show === 'all' ? whoIsIn(s, who.account) : SHOW[show])}<Stack>{show !== 'people' && looks}
-    {show === 'all' && <Soon of={s} href={to('calendar')} may={may} />}{(show === 'all' || show === 'library') && <Kept key={show} of={s} may={may} href={show === 'all' ? to('library') : undefined} />}{(show === 'all' || show === 'people') && <Members of={s} all={all} onLeft={() => go('/library', { replace: true })} />}{show === 'people' && <Tell of={s} />}</Stack></>;
+    {show === 'all' && <Soon of={s} href={to('calendar')} may={may} />}{(show === 'all' || show === 'library') && <Kept key={show} of={s} may={may} href={show === 'all' ? to('library') : undefined} />}{(show === 'all' || show === 'people') && <Members of={s} all={all} onLeft={() => go('/library', { replace: true })} />}{show === 'all' && <Outings of={s} />}{show === 'people' && <Tell of={s} />}</Stack></>;
+}
+/** What people here have shared of their rides and runs. Most households never have one, so it's its own part and says nothing until it's needed, or if Fitness can't be asked. */
+function Outings({ of: s }: { of: Shared }) {
+  const r = useRoute('share.list', { query: { space: s.id, limit: 3 } }), some = !!r.data?.outings.length, wanted = some || !!r.data && s.kind === 'group', [Part, got] = useState<ComponentType<{ space: string; name: string; some: boolean }> | null>(null);
+  useEffect(() => { let on = true; if (wanted) void load.later(() => import('../parts/fit/together.tsx')).then((m) => { if (on) got(() => m.InSpace); }, () => {}); return () => { on = false; }; }, [wanted]);
+  return Part && wanted ? <Part space={s.id} name={s.name} some={some} /> : null;
 }
 /** A quiet way to say that someone here isn't behaving. Its own button, so that nobody's name has it beside it. */
 function Tell({ of: s }: { of: Shared }) {
