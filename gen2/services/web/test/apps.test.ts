@@ -79,6 +79,10 @@ test('a token for the old address works there and not at the new one', async () 
   // (let in at the new one too, as itself: neither takes the other's place)
   const u = await now.whole(); assert.equal((await rpc(s, u.access_token, call('ping'), {}, there)).status, 200); assert.equal((await rpc(s, u.access_token, call('ping'))).status, 401);
 });
+test('what an app asks for at one address is refused at the other, so nobody’s sent on from letting it in', async () => {
+  const old = app(), now = app({}, NEW, old.s), q = old.request(await old.register()), looks = (on: string) => old.s.go(new Request(`${on}/v2/apps/ask?${new URLSearchParams({ request: q })}`, { headers: old.s.as('good') }));
+  assert.equal((await looks(OWN)).status, 200); assert.equal((await looks(NEW)).status, 422); assert.equal(await codeOf(await now.allow(q, ['day:read'])), 'cannot'); assert.equal((await old.allow(q, ['day:read'])).status, 200);
+});
 test('one app may be in at both, and neither takes the other’s place', async () => {
   const old = app(), { s } = old, t = await old.whole(), now = app({}, NEW, s), code = new URL((await (await now.allow(now.request(t.client), ['day:read'])).json() as { url: string }).url).searchParams.get('code')!, u = await now.swap(t.client, code); assert.equal(u.status, 200, await u.clone().text()); await s.settle();
   assert.equal((await rpc(s, (await u.json() as { access_token: string }).access_token, call('ping'), {}, `${NEW}/mcp`)).status, 200); assert.equal((await rpc(s, t.access_token, call('ping'))).status, 200); assert.deepEqual([old.allowed.size, now.allowed.size], [1, 1]);

@@ -17,7 +17,7 @@ ul, ol { list-style: none; }
 .i-side { display: none; }
 /* (each holds what's placed inside it, so that nothing in a list that scrolls makes the page itself longer) */
 .i-list { position: relative; padding: calc(env(safe-area-inset-top) + var(--s3)) max(var(--s4), env(safe-area-inset-left)) calc(104px + env(safe-area-inset-bottom)); max-width: 720px; margin: 0 auto; }
-.i-list > main, .i-whole > main, .i-pane { outline: none; }
+.i-list > main, .i-whole > main, .i-pane, .i-sheet > div { outline: none; }
 .i-whole { min-height: 100dvh; }
 /* (what stands in for its screen has the margins a list would) */
 .i-whole > main > .i-stack { padding: calc(env(safe-area-inset-top) + var(--s3)) max(var(--s4), env(safe-area-inset-right)) var(--s7) max(var(--s4), env(safe-area-inset-left)); }

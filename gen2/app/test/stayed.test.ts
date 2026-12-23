@@ -3,11 +3,11 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { DAY, homeFor, howTo, mover, type MoverDeps, type Note } from '../src/parts/moved-on.ts'; import { newTo, placesSaid } from '../src/parts/weather/brought.ts';
 
 const HOME = 'https://inflite.ai';
-interface World { lives: string | null | undefined; who: 'opening' | 'in' | 'out'; online: boolean; icon: boolean; free: boolean; left: number; /** how many go at each try */ goes: number; problems: number; behind: number; path: string; hash: string; notifying: boolean; now: number; note: Note }
+interface World { lives: string | null | undefined; who: 'opening' | 'in' | 'out'; online: boolean; icon: boolean; free: boolean; left: number; /** how many go at each try */ goes: number; problems: number; behind: number; path: string; hash: string; notifying: boolean; ask: boolean; now: number; note: Note }
 function world(o: Partial<World> = {}) {
-  const w: World = { lives: HOME, who: 'in', online: true, icon: false, free: true, left: 0, goes: 100, problems: 0, behind: 0, path: '/library?kind=note', hash: '', notifying: false, now: 1e12, note: {}, ...o }, did: string[] = [], steps: string[] = [];
+  const w: World = { lives: HOME, who: 'in', online: true, icon: false, free: true, left: 0, goes: 100, problems: 0, behind: 0, path: '/library?kind=note', hash: '', notifying: false, ask: false, now: 1e12, note: {}, ...o }, did: string[] = [], steps: string[] = [];
   const d: MoverDeps = {
-    to: HOME, lives: async () => w.lives, who: () => w.who, online: () => w.online, icon: () => w.icon, free: async () => w.free, now: () => w.now, pause: async () => {}, problems: () => w.problems, behind: async () => w.behind, path: () => w.path, hash: () => w.hash,
+    to: HOME, lives: async () => w.lives, who: () => w.who, online: () => w.online, icon: () => w.icon, free: async () => w.free, now: () => w.now, pause: async () => {}, problems: () => w.problems, behind: async () => w.behind, onlyHere: async () => w.ask, path: () => w.path, hash: () => w.hash,
     leaving: async () => ({ left: async () => w.left, send: async () => { did.push('send'); w.left = Math.max(w.problems, w.left - w.goes); } }), handOver: async () => { did.push('hand over'); return w.notifying; }, clear: async () => { did.push('clear'); },
     notes: { get: () => w.note, set: (n) => { w.note = n; } }, go: (to, icon) => { did.push(`${icon ? 'open' : 'go'} ${to}`); },
   };
@@ -60,11 +60,24 @@ test('notifications go along with them, and never stop where they can’t', asyn
 test('a sign-in that ran out left things here: they’re asked to come back in first, but not on their way in with a link', async () => {
   const x = world({ who: 'out', behind: 2, path: '/' }); await x.m.look(); assert.deepEqual([x.did, x.step()], [[], { is: 'sign-in', n: 2 }]); x.m.signIn(); assert.deepEqual(x.step(), { is: 'waits', for: 'them' }); x.w.who = 'in'; x.w.left = 2; await x.m.look(); assert.deepEqual(x.did, ['send', 'hand over', `go ${HOME}/`]);
   const y = world({ who: 'out', behind: 2, path: '/' }); await y.m.look(); await y.m.press(true); assert.deepEqual(y.did, [`go ${HOME}/`]);
-  for (const path of ['/join', '/qr/abc', '/undo', '/recover', '/welcome/back', '/apps/allow?client=x']) { const z = world({ who: 'out', behind: 2, path }); await z.m.look(); assert.deepEqual(z.did, [`go ${HOME}${path}`]); }
+  for (const path of ['/join', '/qr/abc', '/undo', '/recover', '/welcome/back']) { const z = world({ who: 'out', behind: 2, path }); await z.m.look(); assert.deepEqual(z.did, [`go ${HOME}${path}`]); }
+});
+test('an app’s let in at the address it asked for: nothing takes them from that, nor from signing in on the way to it', async () => {
+  for (const who of ['in', 'out'] as const) { const x = world({ who, left: 2, behind: 2, path: '/apps/allow?client_id=x' }); await x.m.look(); await x.m.look(); assert.deepEqual([x.did, x.step()], [[], { is: 'waits', for: 'them' }], who); x.w.path = '/library'; x.w.left = x.w.behind = 0; await x.m.look(); assert.equal(x.did.at(-1), `go ${HOME}/library`, 'opening something else is'); }
+  const y = world({ who: 'out', path: '/apps/allow?client_id=x' }); await y.m.look(); for (const path of ['/signin', '/recover']) { y.w.path = path; await y.m.look(); assert.deepEqual(y.did, [], path); } y.w.who = 'in'; y.w.path = '/apps/allow?client_id=x'; await y.m.look(); assert.deepEqual(y.did, []); y.w.path = '/'; await y.m.look(); assert.equal(y.did.at(-1), `go ${HOME}/`);
+  const z = world({ who: 'out', path: '/signin' }); await z.m.look(); assert.deepEqual(z.did, [`go ${HOME}/signin`], 'someone who was only signing in goes');
+});
+test('what Ask keeps can’t go along, so they’re told once before they go', async () => {
+  const x = world({ ask: true, left: 1 }); await x.m.look(); assert.deepEqual([x.did, x.step()], [['send'], { is: 'ask' }]); await x.m.look(); assert.deepEqual(x.step(), { is: 'ask' }); x.m.stay(); await x.m.look(); assert.deepEqual([x.did, x.step()], [['send'], { is: 'waits', for: 'them' }]);
+  await x.m.press(); assert.deepEqual(x.step(), { is: 'ask' }); await x.m.press(); assert.equal(x.did.at(-1), `go ${HOME}/library?kind=note`); const again = world({ ask: true, note: x.w.note }); await again.m.look(); assert.equal(again.did.at(-1), `go ${HOME}/library?kind=note`, 'and not the next time');
+  // (one who's there for something the address brings goes straight on, and is told another time. Nobody signed in: there's none of it)
+  const y = world({ ask: true, path: '/qr/abc' }); await y.m.look(); assert.equal(y.did.at(-1), `go ${HOME}/qr/abc`); assert.ok(!y.w.note.told); const z = world({ ask: true, who: 'out' }); await z.m.look(); assert.equal(z.did.length, 1);
+  const no = world({}); Object.defineProperty(no.w, 'ask', { get() { throw new Error('no'); } }); await no.m.look(); assert.deepEqual(no.step(), { is: 'ask' }, 'it may have some, when that can’t be looked at');
 });
 test('what’s kept here stays thirty days after they first went, and goes only when all of it’s in InFlite', async () => {
   const at = (days: number, o: Partial<World> = {}) => world({ note: { due: true, went: 1e12 }, now: 1e12 + days * DAY, ...o });
   const x = at(29); await x.m.look(); assert.ok(!x.did.includes('clear')); assert.equal(x.w.note.went, 1e12, 'counted from the first time'); const y = at(30); await y.m.look(); assert.deepEqual(y.did, ['hand over', 'clear', `go ${HOME}/library?kind=note`]);
+  const kept = at(40, { ask: true, note: { due: true, went: 1e12, told: true } }); await kept.m.look(); assert.ok(!kept.did.includes('clear'), 'what only this address has isn’t cleared'); assert.deepEqual(kept.w.note, { due: true, went: 1e12, told: true });
   const z = at(40, { left: 1, goes: 0 }); await z.m.look(); await z.m.press(true); assert.ok(!z.did.includes('clear')); const out = at(40, { who: 'out' }); await out.m.look(); assert.ok(!out.did.includes('clear'));
 });
 test('a sign-in found to have run out while things were being sent isn’t taken for nothing left', async () => {
