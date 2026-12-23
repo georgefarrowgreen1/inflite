@@ -5,6 +5,8 @@ import type { FailCode } from '@inflite/client';
 export interface Lives { home: 'older' | 'moving' | 'here' }
 /** A failure that says nothing about it. Any other is InFlite saying there's nothing here for them yet. */
 const PASSING = new Set<FailCode>(['offline', 'busy', 'slow_down', 'broken', 'signed_out', 'source_down', 'source_signed_out']);
+/** What a page outside Fitness asks fitness.get with. Opening Fitness makes it live here for good for someone new, and a map or a row in Settings isn't that. */
+export const LOOK = { query: { look: '1' } } as const;
 /** Null while it isn't known. Until everything's across, the older one is used as it was. */
 export const homeOf = (of: { data?: Lives; error: { code: FailCode } | null }): 'here' | 'older' | null => of.data ? of.data.home === 'here' ? 'here' : 'older' : of.error && !PASSING.has(of.error.code) ? 'older' : null;
 

@@ -410,7 +410,7 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 | Nobody new | Take `fitness` out of `MOVES` and release. What hadn’t switched is undone by itself, and what had stays |
 | The release itself | Section 3. It can’t go back past 2.4.1 while anyone’s training lives here |
 
-**Decide in the first minutes.** Once somebody new has opened the new Fitness, InFlite can’t go back past 2.4.1 at all: their training began here, so they’ve nothing to go back to, and the release refuses. A route planned in 2.4.1 and then changed on 2.3.1 loses its turns and the places on its way, even once 2.4.1 is back; one that isn’t changed there keeps them.
+**Decide in the first minutes.** From the moment somebody new opens Fitness, InFlite can’t be put back past 2.4.1, and since they’ve nothing to go back to in the older Fitness, that doesn’t lift. On 2.4.1 itself, Settings and any page with a map did the same as opening Fitness, so there it can begin within a minute of somebody joining. From 2.4.2 only opening Fitness does. A route planned in 2.4.1 and then changed on 2.3.1 loses its turns and the places on its way, even once 2.4.1 is back; one that isn’t changed there keeps them.
 
 ## 10. Give InFlite 2 the older addresses
 

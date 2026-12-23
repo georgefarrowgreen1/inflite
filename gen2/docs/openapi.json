@@ -14470,7 +14470,17 @@
     "tags": [
      "fitness"
     ],
-    "parameters": [],
+    "parameters": [
+     {
+      "name": "look",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "const": "1"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "description": "Done",

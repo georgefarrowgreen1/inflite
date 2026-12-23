@@ -4,10 +4,10 @@ import { useState } from 'preact/hooks';
 import { Button, Label, Line, Row, Rows, Sheet, Stack, Switch, Text, say } from '@inflite/ui';
 import { online, useRoute } from '../../data.ts';
 import { askAgain, choose, useTold } from '../../screens/fitness/source-reads.ts'; import { missedSaid, stillOf, stillSaid, type Connection, type Told } from '../../screens/fitness/sources-said.ts';
-import { Connect } from '../connect.tsx'; import { Trouble, useDoing, useLatest } from '../doing.tsx'; import { useNow } from '../now.ts'; import { NeedsConnection } from '../state.tsx'; import { cap, dayShort } from '../words.ts';
+import { Connect } from '../connect.tsx'; import { LOOK } from '../home.ts'; import { Trouble, useDoing, useLatest } from '../doing.tsx'; import { useNow } from '../now.ts'; import { NeedsConnection } from '../state.tsx'; import { cap, dayShort } from '../words.ts';
 
 export function FromHere({ of: c, all }: { of: Connection; all: Connection[] }) {
-  const fit = useRoute('fitness.get', {}, { fresh: 60e3 }).data, here = fit?.home === 'here', told = useTold(here)?.find((t) => t.source === c.id), [open, set] = useState(false); if (!fit || !here) return null; const still = stillOf(c, told, all, fit.waiting);
+  const fit = useRoute('fitness.get', LOOK, { fresh: 60e3 }).data, here = fit?.home === 'here', told = useTold(here)?.find((t) => t.source === c.id), [open, set] = useState(false); if (!fit || !here) return null; const still = stillOf(c, told, all, fit.waiting);
   return <>{(still !== null || !!told?.missed) && <div><Label>Recordings</Label><Rows>{still !== null && <Row wrap title="Recordings" detail={stillSaid(still, c)} />}{!!told?.missed && <Row wrap title="Couldn’t be read" detail={missedSaid(told.missed)} onOpen={() => set(true)} />}</Rows></div>}
     {c.id === 'strava' && <Sends of={c} on={fit.settings.strava} />}{open && told && <Missed of={c} told={told} onClose={() => set(false)} />}</>;
 }
