@@ -56,6 +56,8 @@ export interface Prices {
   find(words: string, why?: Why): Promise<Kept<Found[]>>;
   /** What news asks is counted apart, and is only asked while prices are answering, so it never costs anyone a price. `words` may be a symbol, in capitals, and is then only held when it's theirs. By a name, that's for whoever asks to be sure of. */
   stories(words: string, why?: Why): Promise<Kept<Story[]>>;
+  /** What a thing is, for its news: by any price of it that's kept, however old, or else asked for and counted as news is. */
+  named(symbol: string, why?: Why): Promise<Pick<Chart, 'name' | 'kind'> | null>;
   quotes(symbols: readonly string[], why?: Why, within?: number): Promise<Map<string, Kept<Quote> | null>>;
   charts(symbols: readonly string[], range: Range, why?: Why, within?: number): Promise<Map<string, Kept<Chart> | null>>;
   histories(symbols: readonly string[], why?: Why, within?: number): Promise<Map<string, Kept<History> | null>>;
@@ -81,7 +83,7 @@ const COMMON = new Set([...Object.keys(MARKETS), '^FTSE', '^GSPC']), everyones =
 const said = (symbol: string) => symbol.trim().toUpperCase(), quoteOf = ({ range: _, points: __, ...q }: Chart): Quote => q;
 
 export function pricesFor(c: Pick<Ctx, 'env' | 'actor' | 'now' | 'later'>): Prices {
-  const { env } = c, source = sourceOf(env), keep = new Keeper(c); let mine: Promise<Set<string>> | undefined;
+  const { env } = c, source = sourceOf(env), news = { source: `${source.id}-news`, behind: source.id }, keep = new Keeper(c); let mine: Promise<Set<string>> | undefined;
   /** Nobody's word is taken for what's held, but for what's everyone's. */
   const whyOf = async (symbols: readonly string[], why: Why): Promise<(symbol: string) => Why> => {
     if (why === 'looking' || symbols.every(everyones)) return () => why; const all = await (mine ??= heldBy(c)); return (s) => all.has(s) || everyones(s) ? 'held' : 'looking';
@@ -103,7 +105,12 @@ export function pricesFor(c: Pick<Ctx, 'env' | 'actor' | 'now' | 'later'>): Pric
     chart: (symbol, range, why = 'held') => single(symbol, why, (s) => chart(s, range)),
     history: async (symbol, why = 'held') => PAYS(said(symbol)) ? single(symbol, why, history) : nothing(),
     find: (w, why = 'looking') => words('find', w, why, DAY, source.find),
-    stories: async (given, why = 'looking') => { const w = given.trim(); return source.news ? words('news', w, SYMBOL.test(w) ? (await whyOf([w], why))(w) : why, 15 * MIN, source.stories, { source: `${source.id}-news`, behind: source.id }) : { ...none(), value: [] }; },
+    stories: async (given, why = 'looking') => { const w = given.trim(); return source.news ? words('news', w, SYMBOL.test(w) ? (await whyOf([w], why))(w) : why, 15 * MIN, source.stories, news) : { ...none(), value: [] }; },
+    async named(given, why = 'looking') {
+      const symbol = said(given); if (!SYMBOL.test(symbol)) return null; const had = await env.DB.prepare("SELECT json_extract(value, '$.name') AS name, json_extract(value, '$.kind') AS kind FROM prices WHERE key = ?1").bind(`chart:${symbol}:day`).first<Pick<Chart, 'name' | 'kind'>>(); if (had?.name) return { name: had.name, kind: had.kind };
+      // (under a key of its own, as whoever asks for its price mustn't find it waiting behind news)
+      return (await keep.one<Pick<Chart, 'name' | 'kind'>>({ key: `name:${symbol}`, ...news, symbol, give: OLD, until: (_, now) => now + DAY, get: async () => { const v = await source.chart(symbol, 'day'); return v && { name: v.name, kind: v.kind }; } }, (await whyOf([symbol], why))(symbol))).value;
+    },
     quotes: (symbols, why = 'held', within = 8000) => several(symbols, why, within, (s) => chart(s, 'day'), quoteOf, true),
     charts: (symbols, range, why = 'held', within = 8000) => several(symbols, why, within, (s) => chart(s, range), (v) => v),
     async histories(symbols, why = 'held', within = 8000) {

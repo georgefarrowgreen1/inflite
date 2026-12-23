@@ -126,8 +126,8 @@ async function hold(env: Env, d: Deps, account: string, note: Note, at: number, 
 }
 /** Lets go of notices still waiting that aren't so any more. */
 export async function drop(env: Env, account: string, tags: string[]): Promise<void> { if (!tags.length) return; const ids = (await waiting(env, account)).filter((k) => k.note.tag && tags.includes(k.note.tag)).map((k) => k.id); if (ids.length) await without(env, account, ids).run(); }
-/** One that's still waiting says it as it's said now: the evening's amounts, once they'd rather a notice didn't have them. It keeps its place and its time. */
-export async function reword(env: Env, account: string, tag: string, title: string, body?: string): Promise<void> {
+/** One that's still waiting says this instead: the evening's, once they'd rather it had no amounts. It keeps its place and its time. */
+export async function reword(env: Env, account: string, tag: string, title: string, body: string): Promise<void> {
   for (const k of await waiting(env, account)) if (k.note.tag === tag && (k.note.title !== title || k.note.body !== body)) await env.DB.prepare('UPDATE missed SET note = ?3 WHERE account = ?1 AND id = ?2 AND waits = 1').bind(account, k.id, await keepNote(env, account, { ...k.note, title, body })).run();
 }
 /** "3 messages, 1 email, 1 about money" */

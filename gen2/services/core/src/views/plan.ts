@@ -1,5 +1,5 @@
-// What someone has chosen for looking ahead, and whether they're told each evening, and whether that may say how much.
-import type { AnswerOf } from '@inflite/contract';
+// What someone has chosen for looking ahead, whether they're told each evening, and whether that may say how much.
+import { Refused, type AnswerOf } from '@inflite/contract';
 import type { Handlers } from '@inflite/server';
 import type { Env } from '../env.ts';
 
@@ -11,6 +11,8 @@ export const planOf = async (db: D1Database, account: string): Promise<Plan> => 
 export const planViews: Pick<Handlers<'core', Env>, 'money.plan'> = {
   async 'money.plan'(c) {
     const db = c.env.DB, me = c.actor.account; if (!Object.values(c.body).some((v) => v !== undefined)) return planOf(db, me);
+    // (it's what a locked phone may show: nothing they've let in, and nothing that runs by itself, says yes to that for them)
+    if (c.body.amounts && c.actor.via !== 'session') throw new Refused('not_allowed', 'Only you can turn on amounts in notifications, in InFlite’s Settings.');
     // (only what's said is changed, in one go, so two devices that each change something keep both. Null clears it, and isn't the same as not said)
     const r = await db.prepare(`INSERT INTO money_plans (account, goal, adding, reinvest, growth, evening, amounts, updated)
       VALUES (?1, json_extract(?2, '$.goal'), coalesce(json_extract(?2, '$.adding'), 0), coalesce(json_extract(?2, '$.reinvest'), 1), json_extract(?2, '$.growth'), coalesce(json_extract(?2, '$.evening'), 0), coalesce(json_extract(?2, '$.amounts'), 0), ?3)

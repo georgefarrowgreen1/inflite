@@ -273,9 +273,9 @@ From 2.3, InFlite 2 can price holdings by itself, and what the owner has in the 
 | What | Until you say |
 | --- | --- |
 | **Where prices come from.** The one built in is free and needs no key, but it comes with no promise that it goes on, and no right to pass its prices on. That’s fair for a household to try. Before Money is offered more widely, choose one that’s licensed for it | The built-in one |
-| **News about what people hold.** It comes from the same place, on the same terms | Off |
-| **Amounts in the evening summary.** It can be read on a locked phone, so it says how the day went and no figure. It’s one line in `services/core/src/views/watch.ts`, `AMOUNTS` | No figure |
 | **This year’s ISA and tax allowances.** Check them against gov.uk each April | As they’re written in the code |
+
+Two things are settled. **News** of a company is shown on its page, and comes from the same place as prices, on the same terms. **No amounts on a locked phone**: the evening summary says only that it’s ready, until each person turns on “Amounts in notifications” for themselves, in Settings, Notifications. Nobody can turn it on for anyone else.
 
 Three settings go with that. They’re `vars` in `services/core/wrangler.jsonc`, the live site’s and staging’s each their own, and take a release. None has to be there.
 
@@ -283,9 +283,9 @@ Three settings go with that. They’re `vars` in `services/core/wrangler.jsonc`,
 | --- | --- | --- |
 | `PRICES_URL` | Asks another address for prices, searches and news. It must answer in the same way as the built-in one: a service with answers of its own needs a small file beside `services/core/src/prices/source.ts` first (**builder**) | The built-in one |
 | `RATES_URL` | Asks another address for exchange rates, in the form the European Central Bank publishes them | The bank’s own page |
-| `PRICES_NEWS` | `yes` shows news. Anything else doesn’t | Off |
+| `PRICES_NEWS` | `yes` shows news, and is what both have. Anything else doesn’t | No news |
 
-Only symbols and what’s typed in a search are ever sent to them: no name, no account and no amount.
+Only symbols, a trust’s or a fund’s listed name (to find its news), and what’s typed in a search are ever sent to them: no name, no account and no amount.
 
 **Then the move:**
 

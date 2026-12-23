@@ -4,7 +4,7 @@ import { Refused, type NewItem } from '@inflite/contract'; import { tester } fro
 import type { Env } from '../src/env.ts'; import { heldBy, type Chart, type Found, type Kept, type Kind, type Prices, type Story, type Why } from '../src/prices/index.ts';
 import { findWith, headlines, search, theirs } from '../src/views/find.ts'; import { market } from '../../../tools/older/prices.mjs'; import { handlers } from '../src/handlers.ts'; import { ada, add, addAll, ctx, envWith, maya, online, shared, tom } from './scene.ts';
 
-type Asks = Pick<Prices, 'news' | 'chart' | 'find' | 'stories'>; const NOW = Date.now(), kept = <T>(value: T): Kept<T> => ({ value, at: NOW, stale: false });
+type Asks = Pick<Prices, 'news' | 'chart' | 'find' | 'stories' | 'named'>; const NOW = Date.now(), kept = <T>(value: T): Kept<T> => ({ value, at: NOW, stale: false });
 const f = (symbol: string, name: string, where = 'London', kind: Kind = 'share'): Found => ({ symbol, name, kind, where, currency: where === 'London' ? 'GBP' : 'USD' });
 const chart = (symbol: string, name: string, kind: Kind = 'share', price: number | null = 2): Chart => ({ symbol, name, kind, currency: 'GBP', where: 'London', zone: 'Europe/London', price, before: 2, time: NOW, day: null, year: null, hours: null, range: 'day', points: [] });
 const story = (title: string, url: string, about: string[] = [], at = NOW - 60e3): Story => ({ title, url: `https://news.example/${url}`, by: 'The Example', at, about });
@@ -12,7 +12,7 @@ const down = () => new Refused('source_down', 'Prices aren’t answering. Try ag
 /** Somebody who gives prices, with only these in it. What was asked is in `asked`, in order. */
 function giver(o: { find?: Record<string, Found[] | Error>; charts?: Record<string, Chart | Error>; news?: boolean; stories?: Record<string, Story[] | Error | Promise<Story[]>> } = {}): Asks & { asked: string[] } {
   const asked: string[] = [], give = async <T>(what: string, why: Why, v: T | Error | Promise<T>) => { asked.push(`${what} ${why}`); if (v instanceof Error) throw v; return kept(await v); };
-  return { asked, news: o.news ?? true, find: (w, why = 'looking') => give(`find ${w}`, why, o.find?.[w] ?? []), chart: (s, r, why = 'looking') => give(`chart ${s} ${r}`, why, o.charts?.[s] ?? null as Chart | null), stories: (w, why = 'looking') => give(`stories ${w}`, why, o.stories?.[w] ?? []) };
+  return { asked, news: o.news ?? true, find: (w, why = 'looking') => give(`find ${w}`, why, o.find?.[w] ?? []), chart: (s, r, why = 'looking') => give(`chart ${s} ${r}`, why, o.charts?.[s] ?? null as Chart | null), named: async (s, why = 'looking') => (await give(`named ${s}`, why, o.charts?.[s] ?? null as Chart | null)).value, stories: (w, why = 'looking') => give(`stories ${w}`, why, o.stories?.[w] ?? []) };
 }
 const names = (all: { symbol: string }[]) => all.map((x) => x.symbol), core = (env: Env, asks: Asks) => tester('core', findWith(() => asks) as unknown as Handlers<'core', Env>, env);
 const holding = (title: string, symbol: string, data: Record<string, unknown> = {}): NewItem => ({ type: 'money', title, data: { kind: 'holding', amount: 100_00, currency: 'GBP', units: 10, symbol, ...data } } as NewItem);
@@ -136,6 +136,6 @@ test('through the routes: news only with its setting, and what’s held costs no
   await online(answering(m), async () => {
     const { stories, offered, credit } = await on.ok(ada, 'money.news'); assert.equal(offered, true); assert.equal(credit, 'Headlines found by Yahoo Finance. InFlite doesn’t choose or check them.'); assert.deepEqual([...new Set(stories.flatMap((s) => s.about))].sort(), ['HVL.L', 'NLT.L']); assert.ok(stories.every((s) => s.url.startsWith('https://') && s.by)); assert.deepEqual(stories.map((s) => s.at), stories.map((s) => s.at).toSorted().reverse());
     assert.ok(m.asked.some((x) => /q=Northern%20Lights%20investment%20trust/i.test(x)), 'by its exchange’s name'); assert.equal(await spent(), null);
-    await on.ok(ada, 'money.news', { query: { symbol: 'KSTL' } }); assert.equal(await spent(), '1', 'and somebody else’s company counts once, for finding out what it is'); assert.equal(await on.env.DB.prepare("SELECT value FROM cache WHERE key LIKE 'news-asked:%'").first('value'), '1', 'and its news apart');
+    await on.ok(ada, 'money.news', { query: { symbol: 'KSTL' } }); assert.equal(await spent(), null, 'nor does somebody else’s company, for its news or for finding out what it is'); assert.equal(await on.env.DB.prepare("SELECT value FROM cache WHERE key LIKE 'news-asked:%'").first('value'), '2', 'both are news’s own');
   }); await on.settled();
 });

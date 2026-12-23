@@ -8,7 +8,7 @@ import { SYMBOL } from '../prices/source.ts';
 import { visible } from '../spaces.ts';
 import { shown, type Seen } from './stories.ts';
 
-type Asks = Pick<Prices, 'news' | 'told' | 'chart' | 'find' | 'stories'>;
+type Asks = Pick<Prices, 'news' | 'told' | 'chart' | 'find' | 'stories' | 'named'>;
 
 /* ---- what's theirs ---- */
 interface Owned { id: string; symbol: string; kind: 'held' | 'followed' | 'sold' }
@@ -62,7 +62,7 @@ const mark = (symbol: string, all: Story[]): Seen[] => all.map((s) => ({ ...s, a
 const filed = async (asks: Asks, symbol: string, why: Why) => mark(symbol, (await asks.stories(symbol, why)).value);
 /** A trust or a fund is rarely what a story's filed under, so those that name it are looked for too. */
 async function naming(asks: Asks, symbol: string, why: Why): Promise<Seen[]> {
-  const c = (await asks.chart(symbol, 'day', why)).value; if (!c || (c.kind !== 'trust' && c.kind !== 'fund') || c.name.length < 4 || c.name === symbol) return [];
+  const c = await asks.named(symbol, why); if (!c || (c.kind !== 'trust' && c.kind !== 'fund') || c.name.length < 4 || c.name === symbol) return [];
   const name = c.name.toLowerCase(), all = (await asks.stories(`${c.name}${c.kind === 'trust' ? ' investment trust' : ''}`, why)).value; return mark(symbol, all.filter((s) => s.about.some((t) => t.toUpperCase() === symbol) || s.title.toLowerCase().includes(name)));
 }
 /** Headlines about these, from as many as answer in time. What's late is still kept for the next time it's asked. */

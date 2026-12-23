@@ -100,12 +100,12 @@ test('on a locked phone it says no amounts, until they say it may', () => { cons
 /** Prices, made up. One that isn't there isn't answering. */
 function core(env: ReturnType<typeof envWith>, all: Record<string, Quote>, now: () => number, points: [string, number][] = []) {
   const asked: string[] = [], prices = { credit: 'Made up.', news: false, quotes: async (s: readonly string[]) => { asked.push(...s); return new Map(s.flatMap((x) => all[x] ? [[x, kept(all[x])] as const] : [])); }, chart: async (s: string, range: 'day') => { asked.push(`chart ${s}`); return kept({ ...all[s]!, range, points: points.map(([t, price]) => ({ at: at(`2026-12-23T${t}:00Z`), price })) }); }, rates: async () => RATES } as unknown as Prices;
-  const go = watchWith(() => prices)['money.watch'], watch = async (who: Actor) => { const { notes, next } = await go({ ...ctx(env, background(who, 'system'), now()) } as never) as { notes: { id: string; title: string; body: string }[]; next: string | null }; return { notes, next, titles: notes.map((n) => n.title) }; };
-  return { watch, asked };
+  const go = watchWith(() => prices)['money.watch'], watch = async (who: Actor) => { const { notes, next, evening } = await go({ ...ctx(env, background(who, 'system'), now()) } as never) as { notes: { id: string; title: string; body: string }[]; next: string | null; evening?: { title: string; body: string } | null }; waits = evening; return { notes, next, titles: notes.map((n) => n.title) }; }; let waits: { title: string; body: string } | null | undefined;
+  return { watch, asked, still: () => waits };
 }
 const DAWN = at('2026-12-23T07:00:00Z'), item = (o: Partial<Money> = {}, title = 'Rolls-Royce') => ({ type: 'money' as const, title, data: { kind: 'holding' as const, amount: 0, currency: 'GBP', symbol: 'RR.L', units: 10, ...o } }), add = (env: ReturnType<typeof envWith>, who: Actor, i: ReturnType<typeof item>, x: object = {}) => addAt(env, who, i, x, at('2026-12-20T09:00:00Z'));
 test('only another service may ask, and with nothing to look for nothing is asked and there’s no next time', async () => {
-  const env = envWith(), t = tester('core', handlers, env), r = await t.call(ada, 'money.watch', {}); assert.ok(!r.ok && r.error.code === 'not_found'); await add(env, ada, item()); assert.deepEqual(await t.ok(background(ada, 'system'), 'money.watch'), { notes: [], next: null });
+  const env = envWith(), t = tester('core', handlers, env), r = await t.call(ada, 'money.watch', {}); assert.ok(!r.ok && r.error.code === 'not_found'); await add(env, ada, item()); assert.deepEqual(await t.ok(background(ada, 'system'), 'money.watch'), { notes: [], evening: null, next: null });
   await add(env, ada, item({ symbol: undefined, alerts: [alert({ pct: 3 })] })); const c = core(env, {}, () => NOW); assert.deepEqual(await c.watch(ada), { notes: [], next: null, titles: [] }); assert.deepEqual(c.asked, []);
 });
 test('Ada’s alert on what Tom shares goes to Ada, and his to him', async () => {
@@ -146,6 +146,10 @@ test('nobody’s holdings are in the words that are sent: not how many, what the
   // 200 at £9.24 and 1000 at 72.15p: £1,848, £721.50, £2,569.50 together, and £48, £8.60 and £39.40 of change
   assert.deepEqual(await said(ada), QUIET); assert.doesNotMatch(words((await c.watch(ada)).notes), /1,?848|721|2,?569|£48|8\.60|£39|£4\d|200|1,?000|1,?234|6\.17|most of it/);
   await plan(true); assert.deepEqual(await said(ada), [...QUIET.slice(0, 2), 'Your investments are up £39 today Rolls-Royce did most of it.'], 'the prices they asked of are said the same'); assert.deepEqual(await said(tom), QUIET, 'hers says nothing for him'); await plan(false); assert.deepEqual(await said(ada), QUIET);
+});
+test('what one that’s still waiting is to say goes by what they’ve chosen, whether or not there’s a price to go by', async () => {
+  const env = envWith(); await add(env, ada, item()); const c = core(env, {}, () => SIX), put = (body: object) => tester('core', handlers, env).ok(ada, 'money.plan', { body }), still = async () => { assert.deepEqual((await c.watch(ada)).notes, []); return c.still(); };
+  assert.equal(await still(), null, 'they aren’t told of an evening'); await put({ evening: true }); assert.deepEqual(await still(), { title: 'Your investments today are ready to see', body: 'Open Money for how the day went.' }); await put({ amounts: true }); assert.equal(await still(), undefined, 'what it said'); await put({ evening: false }); assert.equal(await still(), null);
 });
 test('on the worst day, a day that barely moved, and with one that has no price, the words are the same', () => {
   for (const [held, q] of [[[rr], by(shut('RR.L', 1, 9))], [[rr], by(shut('RR.L', 9, 9))], [[rr, thing('Acme', 'ACME', 5)], new Map([...by(shut('RR.L', 9.24, 9)), ['ACME', null]])]] as [Thing[], Parameters<typeof evening>[1]][]) assert.equal(words([evening(held, q, RATES, SIX).note!]), 'Your investments today are ready to see Open Money for how the day went.');

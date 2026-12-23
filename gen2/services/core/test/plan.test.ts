@@ -24,6 +24,11 @@ test('a notice may say how much only once they’ve said so, whatever else they 
   // (a row the version before this one wrote)
   await env.DB.prepare("INSERT INTO money_plans (account, goal, adding, reinvest, growth, evening, updated) VALUES ('acc_old', NULL, 0, 1, NULL, 1, 1)").run(); assert.deepEqual(await planOf(env.DB, 'acc_old'), { ...NONE, evening: true });
 });
+test('only the person turns amounts on, in InFlite: an app they’ve let in can’t, and can turn them off', async () => {
+  const env = envWith(), core = tester('core', handlers, env), put = (via: 'token' | 'app' | 'ask' | 'rule' | 'system' | 'session', body: object) => core.call({ ...ada, via }, 'money.plan', { body });
+  for (const via of ['token', 'app', 'ask', 'rule', 'system'] as const) { const r = await put(via, { amounts: true, goal: 7 }); assert.equal(!r.ok && r.error.code, 'not_allowed', via); assert.equal(!r.ok && r.error.message, 'Only you can turn on amounts in notifications, in InFlite’s Settings.'); } assert.deepEqual(await planOf(env.DB, 'acc_ada'), NONE, 'and nothing else it asked for is done');
+  assert.equal((await put('system', { evening: true })).ok, true); assert.equal((await put('session', { amounts: true })).ok, true); assert.equal((await put('app', { amounts: false })).ok, true); assert.equal((await planOf(env.DB, 'acc_ada')).amounts, undefined);
+});
 test('the first thing said may be anything', async () => { for (const [body, want] of [[{ evening: true }, { evening: true }], [{ reinvest: false }, { reinvest: false }], [{ growth: -5 }, { growth: -5 }], [{ goal: null }, {}]] as const) assert.deepEqual(await tester('core', handlers, envWith()).ok(ada, 'money.plan', { body }), { ...NONE, ...body, ...want }); });
 test('two devices that each change something keep both, and the rest of theirs are told', async () => {
   const env = envWith(), core = tester('core', handlers, env); const [a] = await Promise.all([core.call(ada, 'money.plan', { body: { goal: 10000 } }), core.call(ada, 'money.plan', { body: { adding: 2500 } })]);

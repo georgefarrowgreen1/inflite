@@ -4,7 +4,7 @@ import { Row, Switch, say } from '@inflite/ui';
 import { call, failed, refresh, useRoute } from '../data.ts';
 import { useLatest } from './doing.tsx';
 
-export const amountsSaid = (on: boolean, evening: boolean) => `${on ? 'On. The evening summary says how much your investments went up or down, even on a locked phone.' : 'Off. The evening summary doesn’t say how your investments did, as anyone can read it on a locked phone.'}${evening ? '' : ' You haven’t asked for one: it’s in the menu of Investments.'}`;
+export const amountsSaid = (on: boolean, evening: boolean) => `${on ? 'On. The evening summary says how much your investments went up or down, even on a locked phone.' : 'Off. The evening summary doesn’t say how your investments did, as anyone can read it on a locked phone.'}${evening ? '' : ' You don’t get one yet: choose “Tell me each evening” in the menu of Investments.'}`;
 export function AmountsRow() {
   const read = useRoute('money.get', {}, { fresh: 60e3 }), plan = read.data?.plan;
   const put = useLatest(async (amounts: boolean) => {

@@ -267,6 +267,12 @@ test('however much news someone reads in a day, they can still look up a price; 
 test('news of what’s held that nothing was known of is counted apart from its price too', () => world(async (w) => {
   await add(w.env, ada, holding('HVL.L')); await w.as(ada).stories('HVL.L', 'held'); assert.deepEqual([await spent(w, ada, undefined, 'news-new'), await spent(w, ada, undefined, 'new'), await spent(w, ada, undefined, 'news-asked')], [1, 0, 0]); await w.as(ada).quotes(['HVL.L']); assert.equal(await spent(w, ada, undefined, 'new'), 1);
 }, NEWS));
+test('finding out what a thing is, for its news, uses up none of a day’s prices, nor a turn of theirs, and is asked once', () => world(async (w) => {
+  assert.deepEqual(await w.as(ada).named('nlt.l'), { name: 'Northern Lights', kind: 'trust' }); assert.deepEqual([await spent(w, ada), await spent(w, ada, undefined, 'news-asked')], [0, 1]); await w.as(tom).named('NLT.L'); assert.equal(w.m.asked.length, 1); assert.equal(await w.as(ada).named('ZZ1.L'), null); assert.equal(await w.as(ada).named('no such thing'), null);
+  // (whatever a price of it has said already will do, however old, and nothing's asked)
+  await w.as(ada).chart('OAK.L', 'day'); const n = w.m.asked.length; assert.equal((await w.as(ada, NOON + 3 * DAY).named('OAK.L'))!.name, (await w.as(ada).chart('OAK.L', 'day')).value!.name); assert.equal(w.m.asked.length, n);
+  const mend = breaks(w, false, 429); await assert.rejects(w.as(ada).named('TIDE.L'), code('source_down')); mend(); assert.ok((await w.as(ada).chart('TIDE.L', 'day')).value, 'nor is a price kept from anyone when it’s turned away');
+}, NEWS));
 test('news that turns us away, or doesn’t answer, stops no price; while prices do, no news is asked for', () => world(async (w) => {
   const all = ['HVL.L', 'TIDE.L', 'NLT.L', 'OAK.L', 'KSTL', 'MPLW', 'FJR.DE']; await many(w.env, ada, all); let mend = breaks(w, true, 429); await assert.rejects(w.as(ada).stories('HVL.L', 'held'), code('source_down')); assert.equal((await w.as(ada).quotes(all)).size, all.length); assert.ok((await w.as(tom).chart('ISF.L', 'day')).value, 'nor one that’s only looked at');
   const n = w.m.asked.length; await assert.rejects(w.as(ada, NOON + 30e3).stories('TIDE.L', 'held'), code('source_down')); assert.equal(w.m.asked.length, n, 'it’s left alone for as long as it asked'); mend(); assert.ok((await w.as(ada, NOON + 2 * MIN).stories('TIDE.L', 'held')).value.length);

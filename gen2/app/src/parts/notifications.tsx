@@ -19,7 +19,7 @@ export function Notifications() {
   useEffect(() => { if (gone) void load.quietly(() => import('../notices.ts')).then((n) => n.stayOn()).catch(() => {}); }, [gone]);
   if (!me.value) return null;
   return <Stack><ThisDevice of={notifying} />{list.data && <All missed={list.data.missed} />}<Devices of={list} />
-    <Morning notifying={notifying} /><Kinds guest={guest} />{!guest && <div><Label>Investments</Label><Rows><AmountsRow /></Rows></div>}<Quiet /><Out /><NeedsConnection>Changing these needs a connection.</NeedsConnection></Stack>;
+    <Morning notifying={notifying} /><Kinds guest={guest} /><Quiet /><Out /><NeedsConnection>Changing these needs a connection.</NeedsConnection></Stack>;
 }
 
 /* ---- what didn't come ---- */
@@ -51,7 +51,7 @@ function Devices({ of }: { of: Read<Notices> }) {
 function Kinds({ guest }: { guest: boolean }) {
   const kept = (me.value?.off ?? []) as Mutable[], put = useLatest((off: Mutable[]) => changeYou({ off })), off = put.shown ?? kept;
   return <div><Label>What you’re told about</Label><Stack gap={2}><Rows>{KINDS.filter(({ kind }) => !guest || (kind !== 'mail' && kind !== 'fitness')).flatMap(({ kind, title, detail }) => [
-    <Row key={kind} wrap title={title} detail={detail} end={<Switch label={title} on={!off.includes(kind)} onChange={(on) => put.put(on ? off.filter((k) => k !== kind) : [...off, kind])} />} />, kind === 'weather' && <WeatherRow key="where" />])}</Rows>
+    <Row key={kind} wrap title={title} detail={detail} end={<Switch label={title} on={!off.includes(kind)} onChange={(on) => put.put(on ? off.filter((k) => k !== kind) : [...off, kind])} />} />, kind === 'weather' && <WeatherRow key="where" />, kind === 'money' && <AmountsRow key="amounts" />])}</Rows>
     <Text size={2} tone="mut">Reminders you set, your morning summary and anything about your account’s safety always come.</Text><Trouble of={put.error} /></Stack></div>;
 }
 function Quiet() {
