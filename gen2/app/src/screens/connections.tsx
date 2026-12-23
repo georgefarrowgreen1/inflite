@@ -6,6 +6,7 @@ import { at, go, useTitle, type ScreenProps } from '../router.ts';
 import { BringFile } from '../parts/bring.tsx';
 import { Connect } from '../parts/connect.tsx';
 import { Trouble, useDoing } from '../parts/doing.tsx';
+import { FromHere } from '../parts/fit/from.tsx';
 import { byLink, connected, kindOf, mayDo, returned, saidOnce, type Connection } from '../parts/getting-in.ts';
 import { inApp, usePhone } from '../parts/in-app.ts';
 import { useNow } from '../parts/now.ts';
@@ -47,6 +48,7 @@ function One({ of: c, all }: { of: Connection; all: Connection[] }) {
     <Trouble of={doing.error} /><NeedsConnection>Changing a connection needs one.</NeedsConnection>
     {phone && c.id === 'apple-health' && c.state !== 'paused' && <phone.HealthHere of={c} on onDone={() => { void again(); say('This iPhone sends it now'); }} />}
     <Facts items={[['What it may do', <>{mayDo(c).map((x) => <Text key={x} size={2} tone="mut">{x}</Text>)}</>], [theirs ? 'Last sent' : 'Last read', c.lastSync ? cap(whenSaid(c.lastSync, zone, now)) : 'Not yet'], ...(c.nextSync && !theirs ? [['Next', Date.parse(c.nextSync) <= now ? 'In a moment' : cap(whenSaid(c.nextSync, zone, now))] as [string, string]] : []), ['So far', `${count(c.read, 'thing')} read${c.writes.length ? `, ${count(c.changed, 'thing')} changed there` : ''}`], ...(c.connected ? [['Connected', dateName(dayAt(zone, c.connected), today)] as [string, string]] : [])]} />
+    {c.reads.includes('activity') && <FromHere of={c} all={all} />}
     <Ready of={log} what="What it’s done" lines={2}>{({ log: all }) => !all.length ? null : <div><Label>What it’s done</Label><Rows>{(few ? all.slice(0, 5) : all).map((l, i) => <Row key={`${l.at}${i}`} wrap title={l.say || DID[l.did]} detail={ago(l.at, now, zone)} />)}</Rows>{few && all.length > 5 && <Button kind="plain" onClick={() => less(false)}>{`Show all ${all.length}`}</Button>}</div>}</Ready>
     {theirs && <Line><Button onClick={() => over(true)}>Make a new key</Button></Line>}{anew && <Sheet title={`A new key for ${c.name}`} onClose={() => over(false)}><Connect of={c} again onDone={() => over(false)} /></Sheet>}
     {c.state === 'signed-out' && <Line><Button disabled={!!doing.busy} onClick={() => end(true)}>Disconnect</Button></Line>}

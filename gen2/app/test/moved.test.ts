@@ -87,6 +87,28 @@ test('every area has all its words, one that’s new has some that make sense, a
   assert.equal(new Set(MoveId.options.map((id) => w.wordsOf(id).title)).size, MoveId.options.length); assert.equal(w.wordsOf('files').title, 'Move your files here'); assert.equal(w.wordsOf('photo').title, 'Keep one photo in both'); assert.equal(w.wordsOf('files').go, 'Move my files'); assert.ok(w.wordsOf('files').says.includes('If there’s more of it than you have room for here, it all still comes. You can’t add more until you’ve cleared some.'), 'said before it’s begun, where it can’t be folded away');
 });
 
+/* ---- Fitness, copied first and used when they say so ---- */
+const training = (state: w.Move['state'], ...of: Bit[]) => move('fitness', state, ['Activities', 'Files', 'Plan and numbers', 'Planned route', 'Outings'].map((name, i) => part(['activities', 'files', 'plan', 'route', 'outings'][i]!, name, { state, ...of[i] })));
+test('someone’s training: what comes, what stays, and that nothing changes until they say so', () => {
+  const m = training('offered'), x = w.wordsOf('fitness'); assert.equal(w.titleOf(m), 'Bring your training here'); assert.equal(x.go, 'Bring it here'); assert.equal(x.happens[0], 'Nothing changes until all of it is here and you say so'); assert.deepEqual(w.staysOf({ ...m, left: ['Two clubs stay in the older InFlite'] }).length, 4); assert.match(w.staysOf(m)[0]!, /^Garmin and Strava\. Connect each here once/);
+  assert.deepEqual(steps(training('moving', { there: 1972, here: 812 })), [['Activities', '812 of 1,972', 'now'], ['Files', '', 'waiting'], ['Plan and numbers', '', 'waiting'], ['Planned route', '', 'waiting'], ['Outings', '', 'waiting']]);
+});
+test('once it’s all here and matches, it’s theirs to say when: nothing is wrong, and nothing is held up', () => {
+  const m = training('waiting', { there: 1972, here: 1972, note: 'All 1,972 are here, and match.', needs: 'switch' }, { there: 1960, here: 1960 }, { there: 41, here: 41 }, { there: 0, here: 0 }); assert.equal(w.actOf(m), 'switch'); assert.equal(w.mainOf([diary('moved'), m]), 'fitness'); assert.equal(w.needsYou(m), false); assert.equal(w.movedSaid([m, diary('moved')], now, L), 'Ready to move'); assert.equal(w.movedSaid([m, diary('moving')], now, L), 'Moving'); assert.equal(w.titleOf(m), 'Your training is here, and ready'); assert.equal(w.wordsOf('fitness').use, 'Use Fitness here');
+  assert.deepEqual(w.leadOf(m), ['All 1,972 are here, and match.', 'Until you use it here, the older InFlite goes on as it was.']); assert.deepEqual(steps(m), [['Activities', '1,972 of 1,972', 'done'], ['Files', '1,960 of 1,960', 'done'], ['Plan and numbers', '41 of 41', 'done'], ['Planned route', 'None there', 'done'], ['Outings', '', 'done']], 'what it says of them is said once, above them');
+  for (const s of w.notNow(m)) assert.match(s, /\.$/); assert.match(w.notNow(m)[0]!, /copy of your training .* is deleted/);
+});
+test('what comes out differently here is told before it’s used, all of it, and never as something still there', () => {
+  const left = ['Your form today comes out at 12 here and 15 in the older InFlite.', '2 files came across differently each time.', 'One club stays in the older InFlite: Hill Riders.'], ready = { needs: 'switch' as const, note: 'All 1,972 are here, and match.' };
+  assert.deepEqual(w.apartOf({ ...training('waiting', ready), left }), { label: 'Before you use it here', says: left, all: true }); assert.deepEqual(w.apartOf({ ...training('moved', done(1972)), left }), { label: 'Worth knowing', says: left, all: false });
+  assert.deepEqual(w.apartOf({ ...training('stuck', { note: `${left[1]} Nothing has changed here yet.` }), left }).says, [left[0], left[2]], 'what a part says is said once'); assert.deepEqual(w.apartOf({ ...training('returning'), left }).says, []); assert.deepEqual(w.apartOf({ ...diary('moved'), left: ['One link'] }), { label: 'Still in the older InFlite', says: ['One link'], all: false });
+});
+test('some of it that won’t come is said, and the rest can come without it', () => {
+  const why = '2 files came across differently each time. Nothing has changed here yet.', m = training('stuck', { there: 1972, here: 1972, note: why }, { there: 1960, here: 1958 }); assert.deepEqual(steps(m)[0], ['Activities', why, 'stuck']); assert.ok(w.wordsOf('fitness').without); assert.equal(w.safeSaid(m), 'Everything’s still in the older InFlite.'); assert.equal(w.actOf(m), 'again');
+  assert.equal(w.standsOf(training('moved', done(1972), done(1960), done(41), done(1), done(0)), now, L).rows[0]!.detail, '1,972 there, 1,972 here. Every one was checked.'); assert.match(w.wordsOf('fitness').back.join(' '), /It stays in your diary, and you can download it\./);
+  const loud = training('moved', done(1972, { needs: 'notify', note: 'Nothing here can tell you yet.' })); assert.equal(w.actOf(loud), 'notify'); assert.doesNotMatch(w.standsOf(loud, now, L).rows[0]!.detail, /tell you/, 'that’s said once, over the button for it');
+});
+
 /* ---- calendars by their links ---- */
 const link = (x: object = {}) => ({ id: 'calendar-link~0123abcd', name: 'School terms', account: 'School terms', kind: 'calendar', gives: 'Any calendar with a link, to read', reads: ['event'], writes: [], signIn: 'fields', state: 'on', read: 4, changed: 0, many: true, lastSync: new Date(now - 4 * 60e3).toISOString(), ...x }) as unknown as g.Connection;
 test('each calendar by its link goes by its own name, and says what it is', () => {

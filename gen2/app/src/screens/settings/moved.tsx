@@ -8,7 +8,7 @@ import { call, confirmThen, me, online, refresh, useRoute } from '../../data.ts'
 import { Connect } from '../../parts/connect.tsx';
 import { Trouble, useDoing, type Doing } from '../../parts/doing.tsx';
 import { connected, kindOf } from '../../parts/getting-in.ts';
-import { actOf, asksOf, calendarsOf, firstOf, inOrder, leadOf, mainOf, movedSaid, needsYou, safeSaid, someHere, standsOf, staysOf, stepsOf, titleOf, waitsFirst, wordsOf, type Asked, type Move } from '../../parts/moved.ts';
+import { actOf, apartOf, asksOf, calendarsOf, firstOf, inOrder, leadOf, mainOf, movedSaid, needsYou, notNow, safeSaid, someHere, standsOf, staysOf, stepsOf, titleOf, waitsFirst, wordsOf, type Asked, type Move } from '../../parts/moved.ts';
 import { leavesSaid } from '../../parts/moved-money.ts';
 import { useNow } from '../../parts/now.ts';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
@@ -32,13 +32,13 @@ function All({ of: moves }: { of: Move[] }) {
 }
 
 const Said = ({ all }: { all: string[] }) => <>{all.map((s) => <Text key={s} tone="mut">{s}</Text>)}</>;
-function Plain({ label, all }: { label: string; all: string[] }) {
-  const [few, less] = useState(true), some = few && all.length > 6 ? all.slice(0, 5) : all;
+function Plain({ label, all, whole = false }: { label: string; all: string[]; whole?: boolean }) {
+  const [few, less] = useState(!whole), some = few && all.length > 6 ? all.slice(0, 5) : all;
   return all.length > 0 && <div><Label>{label}</Label><Rows>{some.map((s) => <Row key={s} wrap title={s} />)}</Rows>{some.length < all.length && <Button kind="plain" onClick={() => less(false)}>{`Show all ${all.length}`}</Button>}</div>;
 }
 /** `full`: what will happen is told in full in the first that's offered, and a press away in the others. */
 function Block({ of: m, main, full }: { of: Move; main: boolean; full: boolean }) {
-  const { now, zone } = useNow(), doing = useDoing(), [leaving, leave] = useState(false), w = wordsOf(m.id), act = actOf(m), stands = m.state === 'moved' ? standsOf(m, now, zone) : null, off = !!doing.busy || !online.value, first = waitsFirst(m), here = someHere(m), going = m.state !== 'offered' && m.state !== 'moved', kind = main ? 'go' as const : undefined, post = useRoute('connections.list', m.id === 'diary' && stands ? {} : null, { fresh: 60e3 }).data?.connections.some((c) => c.id === 'gen1-day' && connected(c));
+  const { now, zone } = useNow(), doing = useDoing(), [leaving, leave] = useState(false), w = wordsOf(m.id), act = actOf(m), apart = apartOf(m), stands = m.state === 'moved' ? standsOf(m, now, zone) : null, off = !!doing.busy || !online.value, first = waitsFirst(m), here = someHere(m), going = m.state !== 'offered' && m.state !== 'moved', kind = main ? 'go' as const : undefined, post = useRoute('connections.list', m.id === 'diary' && stands ? {} : null, { fresh: 60e3 }).data?.connections.some((c) => c.id === 'gen1-day' && connected(c));
   const start = (body: BodyOf<'moves.start'>, name: string, said = '') => { void doing.run(async () => { await confirmThen(() => call('moves.start', { params: { id: m.id }, body })); await look(); }, name).then((r) => { if (r.ok && said) say(said); }); };
   const back = async () => { if ((await doing.run(async () => { await confirmThen(() => call('moves.back', { params: { id: m.id } })); await look(); }, 'back')).ok) leave(false); };
   return <Stack gap={4}>
@@ -47,14 +47,16 @@ function Block({ of: m, main, full }: { of: Move; main: boolean; full: boolean }
     <Asks of={m} main={main} doing={doing} />
     <Calendars of={m} busy={doing.busy} onAgain={(name) => start({}, name, 'Trying again')} />
     {stands && <>{stands.rows.length > 0 && <Rows>{stands.rows.map((x) => <Row key={x.id} wrap title={x.title} detail={x.detail} />)}</Rows>}<Stack gap={2}><Said all={post ? [...w.kept, 'Trips and parcels from your old mailbox still arrive.'] : w.kept} /></Stack></>}
-    {m.state !== 'offered' && m.state !== 'returning' && <Plain label="Still in the older InFlite" all={m.left} />}
+    <Plain key={apart.label} label={apart.label} all={apart.says} whole={apart.all} />
     {act === 'notify' && <Stack gap={3}><Banner>{m.parts.find((p) => p.needs === 'notify')?.note ?? 'Reminders will only reach you if notifications are on here.'}</Banner><Line gap={2}><Button kind={kind} href="/settings/notifications">Turn on notifications</Button>{m.state !== 'moved' && <Button disabled={off} onClick={() => start({ quiet: true }, 'quiet')}>{doing.busy === 'quiet' ? 'Moving them' : 'Move without them'}</Button>}</Line></Stack>}
     {m.state === 'stuck' && m.parts.some((p) => p.state === 'stuck' && p.needs !== 'answer') && <Stack gap={2}><Line gap={2}><Button kind={act === 'again' ? kind : undefined} disabled={off} onClick={() => start({}, 'again')}>{doing.busy === 'again' ? 'Starting' : 'Try again'}</Button>{w.without && <Button disabled={off} onClick={() => start({ without: true }, 'without')}>{doing.busy === 'without' ? 'Starting' : `Bring the rest without ${m.parts.some((p) => / without them\b/.test(p.note ?? '')) ? 'them' : 'it'}`}</Button>}</Line><Text size={2} tone="mut">{safeSaid(m)}</Text></Stack>}
-    {act === 'go' && !first && <Line><Button kind={kind} disabled={off} onClick={() => start({}, 'go')}>{doing.busy === 'go' ? 'Starting' : w.go}</Button></Line>}
+    {act === 'go' && !first && <Line><Button kind={kind} disabled={off} onClick={() => start(w.use ? { step: 'copy' } : {}, 'go')}>{doing.busy === 'go' ? 'Starting' : w.go}</Button></Line>}
     {m.id === 'money' && m.state !== 'moved' && <PutAside />}
+    {act === 'switch' && w.use && <Line gap={2}><Button kind={kind} disabled={off} onClick={() => start({ step: 'switch' }, 'switch')}>{doing.busy === 'switch' ? 'Starting' : w.use}</Button>{m.canGoBack && <Button disabled={!!doing.busy} onClick={() => { doing.clear(); leave(true); }}>Not now</Button>}</Line>}
     {!leaving && <Trouble of={doing.error} />}
     {m.canGoBack && (m.state === 'moved' || m.state !== 'returning' && needsYou(m)) && <Line><Button kind="plain" disabled={!!doing.busy} label={here ? `Go back to the older InFlite with ${w.name}` : `Stop moving ${w.name}`} onClick={() => { doing.clear(); leave(true); }}>{here ? 'Go back to the older InFlite' : 'Stop moving'}</Button></Line>}
-    {leaving && <Sheet title={here ? 'Go back to the older InFlite?' : `Stop moving ${w.name}?`} onClose={() => leave(false)} footer={<><Button onClick={() => leave(false)}>{here ? 'Stay' : 'Carry on'}</Button><Button kind="bad" disabled={off} onClick={() => { void back(); }}>{here ? doing.busy === 'back' ? 'Going back' : 'Go back' : doing.busy === 'back' ? 'Stopping' : 'Stop'}</Button></>}><Stack gap={3}>{(here ? [...w.back, ...m.parts.flatMap(leavesSaid)] : ['Nothing has moved yet, so everything stays in the older InFlite. You can move again later.']).map((s) => <Text key={s}>{s}</Text>)}</Stack><NeedsConnection /><Trouble of={doing.error} /></Sheet>}</Stack>;
+    {leaving && act === 'switch' ? <Sheet title={`Leave ${w.name} where it is?`} onClose={() => leave(false)} footer={<><Button onClick={() => leave(false)}>Keep the copy</Button><Button kind="bad" disabled={off} onClick={() => { void back(); }}>{doing.busy === 'back' ? 'Deleting it' : 'Delete the copy'}</Button></>}><Stack gap={3}>{notNow(m).map((s) => <Text key={s}>{s}</Text>)}</Stack><NeedsConnection /><Trouble of={doing.error} /></Sheet>
+      : leaving && <Sheet title={here ? 'Go back to the older InFlite?' : `Stop moving ${w.name}?`} onClose={() => leave(false)} footer={<><Button onClick={() => leave(false)}>{here ? 'Stay' : 'Carry on'}</Button><Button kind="bad" disabled={off} onClick={() => { void back(); }}>{here ? doing.busy === 'back' ? 'Going back' : 'Go back' : doing.busy === 'back' ? 'Stopping' : 'Stop'}</Button></>}><Stack gap={3}>{(here ? [...w.back, ...m.parts.flatMap(leavesSaid)] : ['Nothing has moved yet, so everything stays in the older InFlite. You can move again later.']).map((s) => <Text key={s}>{s}</Text>)}</Stack><NeedsConnection /><Trouble of={doing.error} /></Sheet>}</Stack>;
 }
 /** `main`: what's to be put right first is the page's one thing to press. */
 function Before({ of: m, full, main }: { of: Move; full: boolean; main: boolean }) {
