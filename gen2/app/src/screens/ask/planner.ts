@@ -10,7 +10,7 @@ import { gone, patchOf } from './leave-out.ts';
 import { calledBy, dryFrom, listNamed, onePerson, plainly, type Told } from './answers.ts';
 import type { Intent, Part } from './read.ts';
 import { tellApart, withName } from '../../parts/apart.ts';
-import { AHEAD, PARTS, best, clockOf, daysFromThings, firstName, fits, flat, kindAsked, minutesOf, momentsOf, onDay, peopleNamed, recordOf, soonest, taken, usedOf, type Answer, type Listed, type Placed, type Records, type Step } from './records.ts';
+import { AHEAD, PARTS, best, clockOf, daysFromThings, firstName, fits, flat, kindAsked, minutesOf, momentsOf, onDay, owes, peopleNamed, recordOf, soonest, taken, usedOf, type Answer, type Listed, type Placed, type Records, type Step } from './records.ts';
 import type { Clock, When } from './when.ts';
 import { isCash, owedAfter, paidPatch, type Cash } from '../money/sums.ts';
 import { weekOf } from './when.ts';
@@ -72,7 +72,7 @@ const placeCalled = (where: string | undefined, all: Item[]) => where ? all.find
 interface Meant { item: Item; day?: string; moment?: Placed }
 /** The one thing someone means, soonest first when it happens more than once. Two that fit as well are asked about. */
 async function meant(r: Records, q: string, m: Making, o: { when?: When; types?: Item['type'][]; open?: boolean } = {}): Promise<Meant> {
-  const c = r.clock, w = o.when, all = (await r.things()).filter((i) => i.title && (!o.types || o.types.includes(i.type)) && !(o.open && 'done' in i.data && i.data.done) && !(o.open && 'paid' in i.data && i.data.paid)), kind = kindAsked(q), from = w?.day ?? c.today, to = w?.to ?? (w?.day ? from : addDays(from, AHEAD)), by = new Map(all.map((i) => [i.id, i]));
+  const c = r.clock, w = o.when, all = (await r.things()).filter((i) => i.title && (!o.types || o.types.includes(i.type) && owes(i)) && !(o.open && 'done' in i.data && i.data.done) && !(o.open && 'paid' in i.data && i.data.paid)), kind = kindAsked(q), from = w?.day ?? c.today, to = w?.to ?? (w?.day ? from : addDays(from, AHEAD)), by = new Map(all.map((i) => [i.id, i]));
   const hits = momentsOf(await r.days(from, to)).filter((x) => x.item && by.has(x.item)), named = kind ? hits.filter((x) => kind(by.get(x.item!)!)) : best(q, hits, (x) => x.title), upcoming = w?.day ? named : soonest(named), seen = new Map<string, Placed>(); for (const x of upcoming) if (!seen.has(x.item!)) seen.set(x.item!, x);
   const rest = w?.day ? [] : (kind ? all.filter((i) => kind(i) && !(i.type === 'activity' && !i.data.planned)) : best(q, all, (i) => i.title)).filter((i) => !seen.has(i.id) && !(i.type === 'activity' && !i.data.planned) && !(i.starts && Date.parse(i.starts) < c.now && !(i.data as { repeat?: unknown }).repeat)), first = [...seen.values()].map((x): Meant => ({ item: by.get(x.item!)!, day: x.day, moment: x })), found = [...first, ...rest.map((item): Meant => ({ item }))], score = (x: Meant) => kind ? 1 : fits(q, x.item.title), top = Math.max(0, ...found.map(score)), close = found.filter((x) => score(x) >= top - .05);
   // ("the Sunday ride" is more likely a name than a day when nothing's on that Sunday)
@@ -137,6 +137,8 @@ async function move({ r, m, on, notes }: Doing, p: Extract<Part, { do: 'move' }>
 async function cancel({ r, m }: Doing, p: Extract<Part, { do: 'cancel' }>): Promise<Made[]> {
   const c = r.clock; if (/^(?:everything|all|all of (?:it|them)|it all|it|that|them)$/i.test(p.q)) return no('Say which thing to remove. Ask only removes things one by one, so that you can see each of them first.'); const every = /^(?:all(?: of)?|every)\s+(?:the |my )?/i, q = p.q.replace(every, ''), got = await meant(r, q || p.q, m, { when: p.when.day ? p.when : undefined, open: true }), { item: i } = got; await may(r, i); const when = got.day ? dated(got.day, c.today) : 'Remove';
   if (i.type === 'event' && i.data.repeat && !every.test(p.q)) { if (!p.when.day) return no(`${i.title} repeats. Take off just one, or all of them?`, [], { choices: [...(got.day ? [{ label: `Just ${dayShort(got.day, c.today)}`, as: `cancel ${i.title} on ${got.day}` }] : []), { label: 'All of them', as: `cancel all ${i.title}` }] }); return [swap(i, { data: { except: [...i.data.except ?? [], got.moment?.at ?? `${got.day}T00:00:00.000Z`] } }, when, `Take ${i.title} off, this time only.`)]; }
+  // (what they've invested in goes with more than its name, as its own page says)
+  if (i.type === 'money' && (i.data.kind === 'holding' || i.data.kind === 'watch')) return [{ do: 'remove', when, say: i.data.kind === 'watch' ? `Stop following ${i.title}, with any alert on it.` : `Remove ${i.title} from your investments, with what you’ve bought and sold of it.`, target: i.id }];
   return [{ do: 'remove', when, say: `Remove ${i.title}${got.moment?.at ? ` at ${timeAt(c.zone, got.moment.at)}` : ''}${every.test(p.q) && i.type === 'event' && i.data.repeat ? ', every time it repeats' : ''}.`, target: i.id }];
 }
 /** Marking a bill paid, as Day does it: what the others owe for a shared one is put down, and one that comes round moves on to its next day. */
@@ -147,7 +149,7 @@ async function paid(r: Records, i: Cash): Promise<Made> {
 }
 async function done({ r, m }: Doing, p: Extract<Part, { do: 'done' }>): Promise<Made[]> {
   const c = r.clock, now = new Date(c.now).toISOString(), all = await r.things(), one = (types: Item['type'][]) => meant(r, p.q, m, { types, open: true });
-  if (p.paid || best(p.q, all.filter((i) => i.type === 'money' && !i.data.paid), (i) => i.title).length && !best(p.q, all.filter((i) => i.type === 'task' && !i.data.done), (i) => i.title).length) { const { item: i } = await one(['money']); if (!isCash(i)) return []; await may(r, { ...i, readonly: i.readonly && !!i.data.repeat } as Item); return [await paid(r, i)]; }
+  if (p.paid || best(p.q, all.filter((i) => i.type === 'money' && owes(i) && !i.data.paid), (i) => i.title).length && !best(p.q, all.filter((i) => i.type === 'task' && !i.data.done), (i) => i.title).length) { const { item: i } = await one(['money']); if (!isCash(i)) return []; await may(r, { ...i, readonly: i.readonly && !!i.data.repeat } as Item); return [await paid(r, i)]; }
   if (!best(p.q, all.filter((i) => i.type === 'task' && !i.data.done), (i) => i.title).length) for (const l of all) if (l.type === 'document' && l.data.checks && !l.sealed) { const x = l.data.checks.find((k) => !k.done && fits(p.q, k.text) > 0); if (x) { await may(r, l); return [swap(l, { data: { checks: l.data.checks.map((k) => k.id === x.id ? { ...k, done: true } : k) } }, 'Done', `Tick off ${x.text} on ${l.title}.`)]; } }
   const { item: i } = await one(['task']); await may(r, i); return [swap(i, { data: { done: now } }, 'Done', `Tick off “${i.title}”.`)];
 }
@@ -168,7 +170,7 @@ async function step(d: Doing, p: Part): Promise<Made[]> {
     case 'bill': return [add({ type: 'money', title: p.title, data: { kind: 'bill', amount: -p.amount, currency: p.currency, payee: p.title, ...(w.day ? { due: w.day } : {}), ...(w.repeat ? { repeat: w.repeat } : {}) } }, c)];
     case 'trip': return [add({ type: 'trip', title: p.title, allDay: w.day!, ...(w.to ? { allDayUntil: w.to } : {}), data: { place: p.place, parts: [] } }, c)];
     case 'birthday': { const hit = await whoIs(r, [p.who], m), i = hit[0] && recordOf(hit[0], await r.things()), birthday = `--${w.day!.slice(5)}`, say = `${dateName(w.day!, w.day!)}`; if (i) { await may(r, i); return [swap(i, { data: { birthday } }, 'Birthday', `${i.title}’s birthday is ${say}.`)]; } const name = hit[0]?.name ?? cap(p.who); return [{ do: 'create', when: 'Birthday', say: `Add ${name} to People, with a birthday on ${say}.`, item: { type: 'person', title: name, data: { kind: 'person', birthday, emails: [], phones: [], ...(hit[0]?.account ? { account: hit[0].account } : {}) } } }]; }
-    case 'rename': { const { item: i } = await meant(r, p.q, m); await may(r, i); return [swap(i, { title: p.title }, 'Rename', `“${i.title}” becomes “${p.title}”.`)]; }
+    case 'rename': { const { item: i } = await meant(r, p.q, m); await may(r, i); if (i.type === 'money' && !owes(i) && i.source === 'gen1-markets') return no(`${i.title} gets its name from the InFlite you had before, so it can’t be renamed until your investments have moved.`, [usedOf(i, c)]); return [swap(i, { title: p.title }, 'Rename', `“${i.title}” becomes “${p.title}”.`)]; }
   }
 }
 const letters = 'abcdefghijklmnopqrst';
