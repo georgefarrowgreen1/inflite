@@ -3,7 +3,7 @@ import { Component, type ComponentChildren, type ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { effect, signal } from '@preact/signals';
 import { Banner, Button, Empty, Frame, Line, Stack, Text, Title, Waiting, say, useNarrow, whenWide, type SideLink } from '@inflite/ui';
-import { afresh, failed, kept, load, me, online, problems, state, useRoute, waiting, written } from './data.ts';
+import { afresh, failed, kept, load, me, online, problems, refresh, state, useRoute, waiting, written } from './data.ts';
 import { older } from './older.ts';
 import type { OlderSheet } from './parts/older.tsx';
 import type { ReportSheet } from './parts/report.tsx';
@@ -117,7 +117,8 @@ function Page() {
 /** Keeps the app itself on this device. A new version is offered, and taken by itself after a while away. */
 export async function offline(): Promise<void> {
   if (!('serviceWorker' in navigator)) return; const sw = navigator.serviceWorker, had = !!sw.controller; let mine = false, hid = 0;
-  sw.addEventListener('message', (e: MessageEvent<{ t?: string; url?: string }>) => { if (e.data?.t === 'go' && e.data.url) go(e.data.url); });
+  // (a notification that's tapped is newer than what this page was last told, however lately that was)
+  sw.addEventListener('message', (e: MessageEvent<{ t?: string; url?: string }>) => { if (e.data?.t === 'go' && e.data.url) { void refresh(() => true); go(e.data.url); } });
   sw.addEventListener('controllerchange', () => { if (had && mine) void written().then(() => location.reload()); });
   try {
     const r = await sw.register('/sw.js', { updateViaCache: 'none' }), take = () => { if (!r.waiting) return; mine = true; r.waiting.postMessage({ t: 'now' }); };
