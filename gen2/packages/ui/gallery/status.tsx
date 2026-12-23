@@ -1,4 +1,10 @@
 // The parts in ../src/more/status.tsx, in every state.
+import { Card, Grid, Label, Row, Rows, Stack, StateMark, Verdict } from '../src/index.ts';
 import type { Views } from './all.ts';
 
-export const views: Views = {};
+const parts = <Rows><Row title="The app" end={<StateMark state="fine" />} /><Row title="Mail" detail="Reading and sending" end={<StateMark state="slow" detail="2.1 s" />} /><Row title="Notifications" detail="14 times since 09:12" end={<StateMark state="down" />} /><Row title="Weather and maps" end={<StateMark state="unknown" />} /><Row title="Everything anybody has kept in their Library, and what’s written inside it" end={<StateMark state="slow" detail="12.4 s" />} /></Rows>;
+export const views: Views = {
+  marks: () => <Stack><div><Label>Each part</Label>{parts}</div><Card title="In words, on a card">Mail: <StateMark state="slow" /></Card></Stack>,
+  verdicts: () => <Stack gap={5}><Verdict state="fine" title="Everything’s working" detail="Checked two minutes ago, and every five minutes." /><Verdict state="trouble" title="2 things need you" detail="Everything else is fine. Looked at just now." /><Verdict state="some" title="Mail is slow" detail="Everything else is working." /><Verdict state="down" title="InFlite isn’t working" detail="Nothing you’ve kept is lost. We’re looking at it." /><Verdict state="works" title="Mail is being worked on until 14:00" detail="As we said on Monday. What’s sent to you waits, and comes after." /><Verdict state="unknown" title="Nothing’s been heard for half an hour" detail="So this page can’t say how things are." /><Verdict state="fine" title="Nothing’s failed in the last thirty days" /></Stack>,
+  page: () => <Stack><Card><Verdict state="some" title="1 thing needs you" detail="Everything else is fine. Looked at just now." /></Card><Grid min="large"><div><Label>Each part</Label>{parts}</div><div><Label>Jobs</Label><Rows><Row title="Daily tidy" detail="03:17" end={<StateMark state="fine" />} /><Row title="Backup" detail="It hasn’t run since Sunday" end={<StateMark state="down" />} /></Rows></div></Grid></Stack>,
+};
