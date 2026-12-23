@@ -130,6 +130,21 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 
 **One address of the first generation’s.** The iPhone app needs `inflite.ai/.well-known/apple-app-site-association` to come from `web`: iPhones read it to let the app use passkeys that belong to `inflite.ai`. The web app doesn’t need it, so it isn’t taken until step 6 of the iPhone app’s, below.
 
+### Astra, when its turn comes
+
+Four releases, each quiet before the next. **None of them is sent without the owner’s yes.**
+
+1. **The new Fitness**, moved and settled. Astra waits for it, person by person.
+2. **Astra’s rooms, in a release of their own**, with nothing using them yet. They change how `live` keeps its objects, so from then on no older version can be put back: it’s forward, with a fix. Practise that release on staging first.
+3. **Astra itself.** `MOVES` in `services/live/wrangler.jsonc` doesn’t name it, so everyone still has the older pages.
+4. **`MOVES` gains `astra:owner`**, a release of `live` with nothing else in it. The owner moves theirs, rides it on a real trainer, goes back, and moves again. Then, on their yes, `astra:ask`, which offers it to everyone, or `astra:all`, which moves them by itself.
+
+**Before the fourth**, see that the first generation’s database has had all its migrations: a road is kept in a table that one of them makes. Without it a road can’t be read there, and the page asks each person whether to bring the rest without it.
+
+**Afterwards**, look at Settings, How InFlite is running, for anything stuck.
+
+*To go back:* each person can, in Settings, From the older InFlite. Taking `astra` out of `MOVES` stops new moves and leaves those who’ve moved where they are. The older pages stay until everyone’s Fitness has moved, nobody has gone back for a fortnight and Astra has been open to all for a month. After that there’s nothing to go back to.
+
 ## 4. Let people in
 
 1. **Owner.** In the browser where you’re signed in to the first generation, open `https://2.inflite.ai` and carry on with that account. Make a passkey, and write the recovery key down.

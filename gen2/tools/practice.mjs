@@ -4,6 +4,7 @@
 //   node tools/practice.mjs diary stop --env next    has it stop halfway: --as 401, 409, 429, 503, half or lost, or a way of the area's own; --after 3, answers it still
 //                                                    gives well; --times 1, how many go wrong (without it, all of them do until `back`)
 //   node tools/practice.mjs diary back --env next    has it answer as it should again, and says what's there now beside what there was: the thing to look at after going back
+//   node tools/practice.mjs astra page --env next    prints what puts a device's own part there (a career, a paused ride): paste it in a page of staging's
 //   node tools/practice.mjs send --env next [--go]   puts the stand-in on staging, or says what that would do
 // It's staging's alone, and nothing here can reach the live site. The stand-in has no address, so what's asked is left in its database, and it answers there.
 import { randomUUID } from 'node:crypto'; import { setTimeout as wait } from 'node:timers/promises';
@@ -21,6 +22,7 @@ export function asked(args, known) {
   const [area, what, ...more] = plain; if (area === 'send' && !what) return { send: true, go: !!flags.go };
   if (flags.go) throw new Error('Only send takes --go.');
   const can = [...known, ...Object.keys(WITH).filter((a) => known.includes(WITH[a]))].sort(); if (!can.includes(area)) throw new Error(`${area ? `There’s nothing to practise for ${area} yet` : 'Say what to practise'}. ${can.length ? `There’s ${list(can)}.` : 'No area has a part in tools/older yet.'}`);
+  if (area === 'astra' && what === 'page' && !more.length) return { area, page: true };
   if (more.length || what !== undefined && !Object.hasOwn(DO, what)) throw new Error(`After ${area}, say late, stop or back, or nothing to fill it.`);
   const o = { area, do: what ?? 'fill' }; if (what !== 'stop') { if (['as', 'after', 'times'].some((f) => f in flags)) throw new Error('--as, --after and --times are for stop.'); return o; }
   if ('as' in flags) { if (!/^[\w-]{1,30}$/.test(flags.as)) throw new Error('Say how after --as.'); o.as = flags.as; }
@@ -42,6 +44,9 @@ export function words(site, said, o, made = said.made) {
   add('', said.did === 'fill' ? `${o.area === 'chat' ? `Now have it copied at ${page} as each of them, and compare the counts. Everyone’s chats move together, once the owner says so there.` : `Now move it at ${page}, and compare the counts.`} Then: ${at} late --env next` : said.did === 'late' ? `Now open InFlite as they would, and see it arrive. After going back at ${page}: ${at} back --env next` : said.did === 'stop' ? `Now move it at ${page}, and see it wait. Then: ${at} back --env next` : `Now move it again at ${page}: nothing should be there twice.`);
   return lines.join('\n');
 }
+
+/** What a device keeps for itself, which only a page can put there. */
+export function pasted(script, say = console.log) { say(`Open ${siteOf('next').origin} signed in as Maya, before Astra has moved here, and paste this where the browser’s own tools take a line of script:\n\n${script}\n\nThen move Astra, open it, and see 46 rides in the career, the bike, and the ride round the lake to carry on with. Nothing should ever show the 900 rides that are somebody else’s.`); return true; }
 
 const query = (run, sql) => run(HERE, AT, ['d1', 'execute', 'DB', '--remote', '--json', '--command', sql]), quoted = (s) => `'${s.replaceAll('\'', '\'\'')}'`;
 /** Leaves it for the stand-in and waits for what came of it. Returns whether it was done. It looks each minute, and whenever it's asked anything. */
@@ -71,5 +76,5 @@ export async function send(site, { run = wrangler, say = console.log, go = false
 }
 
 if (import.meta.main) {
-  try { const site = siteOf('next'), o = asked(process.argv.slice(2), Object.keys(await areas())), ok = o.send ? await send(site, o) : await practise(site, o); if (!ok) process.exitCode = 1; } catch (e) { console.error(e.message); process.exitCode = 2; }
+  try { const site = siteOf('next'), all = await areas(), o = asked(process.argv.slice(2), Object.keys(all)), ok = o.page ? pasted(all[o.area].page()) : o.send ? await send(site, o) : await practise(site, o); if (!ok) process.exitCode = 1; } catch (e) { console.error(e.message); process.exitCode = 2; }
 }

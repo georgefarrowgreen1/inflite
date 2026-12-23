@@ -1,7 +1,7 @@
 // What 2.1 stands on in core, before any of it is built: a part of someone's life that lives here now is written to as
 // theirs, never sent back to where it came from, and all that's new goes when they do.
-import test from 'node:test'; import assert from 'node:assert/strict'; import type { Actor } from '@inflite/contract'; import { background } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
-import { handlers } from '../src/handlers.ts'; import { partsHere } from '../src/homes.ts'; import { roomIn } from '../src/room.ts'; import { commit } from '../src/store.ts'; import { addDays, dayAt } from '../src/views/when.ts'; import { ada as someone, envWith, meteo, online } from './scene.ts';
+import test from 'node:test'; import assert from 'node:assert/strict'; import type { Actor } from '@inflite/contract'; import { background, notYet } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
+import { movers, type Area } from '../src/carry/run.ts'; import { handlers } from '../src/handlers.ts'; import { partsHere } from '../src/homes.ts'; import { roomIn } from '../src/room.ts'; import { commit } from '../src/store.ts'; import { addDays, dayAt } from '../src/views/when.ts'; import { ada as someone, envWith, meteo, online } from './scene.ts';
 const ada: Actor = { ...someone, gen1: { id: 'g1', cookie: 'c' } }, sys: Actor = { ...ada, via: 'system' };
 const stage = () => { const env = envWith(), core = tester('core', handlers, env), db = env.DB; return { env, core, db, note: async (title: string) => (await core.ok(ada, 'items.make', { body: { type: 'document', title, data: { kind: 'note', body: '<p>x</p>' } } })).item,
   home: (back: number | null = null) => db.prepare("INSERT INTO homes (account, part, at, back) VALUES ('acc_ada', 'gen1-notes', 1, ?1) ON CONFLICT (account, part) DO UPDATE SET back = ?1").bind(back).run(), out: async () => (await db.prepare('SELECT count(*) n FROM outbox').first<{ n: number }>())!.n }; };
@@ -19,7 +19,7 @@ test('one that was being written as notes moved isn’t: it’s stopped, and mad
   const sent = await s.out(); assert.equal((await s.note('two')).source, 'inflite'); assert.equal(moved, true); assert.equal(await s.out(), sent); assert.equal((await s.db.prepare("SELECT count(*) n FROM items WHERE title = 'two'").first<{ n: number }>())!.n, 1);
 });
 test('copying across is only asked for by InFlite itself, and an area nobody has built says so', async () => {
-  const s = stage(), r = await s.core.call(ada, 'carry.run', { body: { area: 'files', to: 'copy' } }); assert.ok(!r.ok && r.error.code === 'not_found'); for (const area of ['astra'] as const) { const x = await s.core.call(background(ada, 'system'), 'carry.run', { body: { area, to: 'copy' } }); assert.ok(!x.ok && x.error.code === 'cannot', area); }
+  const s = stage(), r = await s.core.call(ada, 'carry.run', { body: { area: 'files', to: 'copy' } }); assert.ok(!r.ok && r.error.code === 'not_found'); for (const area of (Object.keys(movers) as Area[]).filter((a) => movers[a] === notYet)) { const x = await s.core.call(background(ada, 'system'), 'carry.run', { body: { area, to: 'copy' } }); assert.ok(!x.ok && x.error.code === 'cannot', area); }
 });
 test('how much each person may keep is the environment’s to say', () => { assert.equal(roomIn({ ...envWith(), ROOM_GB: '1' }), 1e9); assert.equal(roomIn(envWith()), 1e9); });
 test('files that were here already have their rows once the tables are made, and one bad record elsewhere stops nothing', async () => {

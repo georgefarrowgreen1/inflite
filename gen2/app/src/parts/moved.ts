@@ -14,7 +14,7 @@ export interface Words {
   /** over it while it's going, and on the way back, where "Moving your diary here" isn't what happens */ during?: string; undoing?: string;
   /** over it once it's here, and at its foot */ here: string; kept: string[];
   /** in the sheet that asks about going back */ back: string[];
-  /** a part that's checked one by one, not only counted */ checked?: string; /** there's nothing to count */ uncounted?: true; /** what's stuck may be left out */ without?: true;
+  /** a part that's checked one by one, not only counted */ checked?: string; /** there's nothing to count */ uncounted?: true; /** what's stuck may be left out */ without?: true; /** what has to be moved before it, by name */ first?: string;
 }
 const NOTHING = 'Nothing in the older InFlite is deleted', AGAIN = 'You can move again later.';
 const WORDS: Partial<Record<MoveId, Words>> = {
@@ -27,6 +27,8 @@ const WORDS: Partial<Record<MoveId, Words>> = {
     here: 'You have one photo in both', kept: ['Until Chat moves here, a photo you change in either InFlite changes in the other.'], back: ['Each InFlite keeps the photo it has now. After that, changing one doesn’t change the other.', 'You can do this again later.'], uncounted: true },
   weather: { name: 'your places', title: 'Move your places here', says: ['The places you follow in Weather show here, but they’re still kept in the older InFlite. Moving them makes this their home.'], happens: ['Your units and favourite outings come too, unless you’ve chosen them here', NOTHING, 'You can go back'], stays: ['Its rain notices and warnings. You can bring those from Weather once your places are here.'], go: 'Move my places',
     here: 'Your places live here now', kept: ['A place you add in the older InFlite still comes here. What you change here doesn’t go back to it.'], back: ['The older InFlite looks after your places again, and sends its own rain notices and warnings if you’d brought those here.', `What came across stays here too. ${AGAIN}`] },
+  astra: { name: 'Astra', title: 'Move Astra here', says: ['Your garage and best times are still kept in the older InFlite, and Astra still opens as it was there. Moving them opens the new one.'], happens: ['Your garage, a road of your own and your best times are counted on both sides first', 'Your career, and a ride you’ve paused, come from each device when you next open Astra on it', 'A time anyone could see is only yours here, until you share it', NOTHING, 'You can go back'], stays: ['Events, and the cafés clubs chose. Make or choose them again here.'], go: 'Move Astra',
+    here: 'Astra lives here now', kept: ['Your garage stays the same in both, so Astra for Mac still has it.', 'A faster time from Astra for Mac comes here within a day.'], back: ['Astra opens as it was in the older InFlite, with the garage you have now.', 'What your career has gained here stays here, and so do your times. They’re back when you move again.', 'Finish or save a ride you’ve paused first.'], checked: 'times', first: 'Fitness', without: true },
 };
 /** One that nothing's been written for yet still says what's true of them all. */
 const plain = (id: MoveId): Words => ({ name: `your ${id}`, title: `Move your ${id} here`, says: ['It’s still kept in the older InFlite. Moving it makes this its home.'], happens: [NOTHING, 'You can go back'], go: 'Move it here', here: `Your ${id} is here now`, kept: ['Changes you make here don’t go back to the older InFlite.'], back: ['It will be kept in the older InFlite again.', AGAIN] });
@@ -65,7 +67,7 @@ export const staysOf = (m: Move) => [...m.state === 'offered' ? wordsOf(m.id).st
 /** A part that comes through a connection has its page, by the same id. */
 const pageOf = (p: Part) => p.id.startsWith('gen1-') ? `/settings/connections/${p.id}` : undefined;
 /** Before it's begun: whatever's to be known about a part first, and where that's put right. */
-export const firstOf = (m: Move) => m.state !== 'offered' ? [] : m.parts.flatMap((p) => p.note ? [{ id: p.id, title: p.name, detail: p.note, act: p.needs === 'resume' ? 'Open its connection' : 'Connect it first', href: pageOf(p) }] : []);
+export const firstOf = (m: Move) => m.state !== 'offered' ? [] : m.parts.flatMap((p) => p.note ? [{ id: p.id, title: wordsOf(m.id).first ?? p.name, detail: p.note, act: p.needs === 'resume' ? 'Open its connection' : 'Connect it first', href: pageOf(p) }] : []);
 /** While it's going. What's asked under them isn't said in them too. Only the first that has nothing to show yet is being read: those after it wait their turn. */
 export function stepsOf(m: Move): Step[] {
   const over = overOf(m), back = m.state === 'returning', going = m.parts.find((p) => !p.note && p.state === (back ? 'returning' : 'moving'));
