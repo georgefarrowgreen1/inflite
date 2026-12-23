@@ -33,7 +33,7 @@ To practise all of it on staging, with invented people: `node tools/practice.mjs
 
 ## How Mail moves
 
-The older Mail was one mailbox, for the owner, so only the owner has this. It’s in Settings, Moved from the older InFlite. What to do in Cloudflare, and when, is in [going live](going-live.md), section 5.
+The older Mail was one mailbox, for the owner, so only the owner has this. It’s in Settings, From the older InFlite. What to do in Cloudflare, and when, is in [going live](going-live.md), section 5.
 
 1. **Copied.** Every conversation, with its files and its original; what’s archived, starred, put off or in the Bin; drafts, addresses and signatures; who’s been written to; and the bookings, parcels and bills found in it. The older Mail is only ever read. It can stop anywhere and carry on, and be done again to bring what’s come since.
 2. **Counted.** Both sides, by kind. It says “Everything matches” only when each number does. What couldn’t be brought is named, with why.
@@ -51,7 +51,7 @@ To practise all of it on staging, with an invented mailbox: [staging](staging.md
 
 ## How Money moves
 
-It’s in Settings, Moved from the older InFlite, for whoever it’s been switched on for. What to decide and do first is in [going live](going-live.md), “Money, from 2.3”.
+It’s in Settings, From the older InFlite, for whoever it’s been switched on for. What to decide and do first is in [going live](going-live.md), “Money, from 2.3”.
 
 1. **Copied and counted.** What’s owned, followed and sold, with buys, sales, cash, interest and alerts. Each holding is counted to six places and its cost to a tenth of a penny, and all of it is valued on both sides with the same prices. A difference stops it, and is named: 120 there, 100 here.
 2. **Switched.** InFlite 2 prices it from then on, and buys, sales, interest and alerts are changed here. The older Markets’ alerts and evening summary stop once there’s a device here to tell instead.

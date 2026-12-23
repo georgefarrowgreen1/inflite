@@ -75,8 +75,8 @@ export async function seed(site, o, { run = wrangler, say = console.log, now = D
     if (!o.go) { say(`${{ fill: `This empties ${at.db} and fills it with an invented mailbox: its database, and its files in the storage of the same name.`, late: `This has one more message from someone made up arrive in ${at.db}.`, read: `This reads in what going back has put in ${at.bucket}, as the older Mail would within five minutes, and takes each one’s note away.` }[o.do]}\nNothing was done. Add --go to do it.`); return true; }
     await c.made(); const state = await stateOf(c, at);
     if (o.do === 'fill') {
-      if (['switching', 'on', 'going back'].includes(state)) throw new Cannot('Mail is on staging’s InFlite 2 now, so what’s here is what it came from. Go back first, in Settings, Moved from the older InFlite. Nothing was changed.');
-      const { sql, objects } = await written({ now, home: at.home, big }); for (const id of await givenBack(c, at, state)) await c.drop(`pending/${id}`, half); await c.put(objects, half); await c.write(sql, half); say(`Filled ${at.db}: sixty-odd messages, and ${count(objects.length, 'file')}. Now copy it, in Settings, Moved from the older InFlite, and compare the counts. Then: node tools/older/seed-mail.mjs late --env next`); return true;
+      if (['switching', 'on', 'going back'].includes(state)) throw new Cannot('Mail is on staging’s InFlite 2 now, so what’s here is what it came from. Go back first, in Settings, From the older InFlite. Nothing was changed.');
+      const { sql, objects } = await written({ now, home: at.home, big }); for (const id of await givenBack(c, at, state)) await c.drop(`pending/${id}`, half); await c.put(objects, half); await c.write(sql, half); say(`Filled ${at.db}: sixty-odd messages, and ${count(objects.length, 'file')}. Now copy it, in Settings, From the older InFlite, and compare the counts. Then: node tools/older/seed-mail.mjs late --env next`); return true;
     }
     const x = await brought(c, at);
     if (o.do === 'late') {

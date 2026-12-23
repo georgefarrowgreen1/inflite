@@ -84,7 +84,7 @@ Do all of this before asking for `mail:owner` on the live site. It needs you to 
 
 1. In Cloudflare, add `home-next.inflite.ai` in Email Routing and in Email Sending. Don’t send any address there to a Worker yet.
 2. Put `mail:owner` in `MOVES` for staging, in `services/live/wrangler.jsonc`, and release.
-3. In Settings, Moved from the older InFlite: copy, and see that everything matches. Have one more arrive the old way, and switch:
+3. In Settings, From the older InFlite: copy, and see that everything matches. Have one more arrive the old way, and switch:
 
    ```sh
    node tools/older/seed-mail.mjs late --env next --go
@@ -102,7 +102,7 @@ Do all of this before asking for `mail:owner` on the live site. It needs you to 
    It says what it read. Each should be in Mail once.
 7. Move it again. Nothing should be there twice.
 
-The older Mail’s own notices can’t be tried here, as there’s none to turn off. The last part of the move waits until something says that they’re off, and goes on asking each hour. Mail is moved all the same. `npm run dev -- --gen1` has it, on your own computer, and `tests/e2e/mail-crossing.test.ts` does all of the above against it.
+The older Mail itself isn’t here, so nothing tells you twice: the stand-in only says whether its notices are on, and turns them off when it’s asked. `npm run dev -- --gen1` has the real one, on your own computer, and `tests/e2e/mail-crossing.test.ts` does all of the above against it.
 
 To begin again, go back first, then fill it afresh with the command in step 8 above.
 

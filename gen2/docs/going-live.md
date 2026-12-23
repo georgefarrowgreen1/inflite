@@ -168,7 +168,7 @@ For more than a few people, use a domain of InFlite’s own instead, with one ru
 **Then, each with a yes of its own:**
 
 3. **Release 2.3 without Mail in `MOVES`.** Nothing about mail changes for anyone.
-4. **Release again with `mail:owner` in `MOVES`**, for `live` in `services/live/wrangler.jsonc`. The owner then finds “Copy my mail” in Settings, Moved from the older InFlite. Copying only reads there, and can be done as often as you like.
+4. **Release again with `mail:owner` in `MOVES`**, for `live` in `services/live/wrangler.jsonc`. The owner then finds “Copy my mail” in Settings, From the older InFlite. Copying only reads there, and can be done as often as you like.
 5. **Compare.** The page counts both sides. Go on only when it says “Everything matches”.
 6. **Switch.** Choose a day when you can do step 7 as well. Press “Switch to InFlite 2”. Then look through your mail in both: each conversation, a draft, the Bin, something with a file.
 7. **Move the rule**, the same day. In Cloudflare, for `inflite.ai`: Email, Email Routing, Routing rules. By Catch-all address, press Edit, choose Send to a Worker, then `inflite2-mail`, and save. Nothing’s lost while it waits: what arrives the old way is brought here within a minute or two. InFlite reminds you each week until it’s done.
@@ -291,7 +291,7 @@ Only symbols and what’s typed in a search are ever sent to them: no name, no a
 
 1. On staging, move it, go back, and move it again, comparing both each time ([staging](staging.md)).
 2. **Owner.** Say yes. **Builder.** Add `money:owner` to `MOVES` for `live` in `services/live/wrangler.jsonc`, and release.
-3. **Owner.** In Settings, Moved from the older InFlite, press “Move my investments”. It counts both sides first, and stops if anything differs, saying what.
+3. **Owner.** In Settings, From the older InFlite, press “Move my investments”. It counts both sides first, and stops if anything differs, saying what.
 4. **Owner.** Open both, and compare what each holding is worth and what it’s all worth. A few pence can differ: each asks for its prices at its own moment.
 5. Markets’ alerts and evening summary stop by themselves once this one can tell you instead.
 6. Set your goal and monthly amount again. They were only ever on your old phone.

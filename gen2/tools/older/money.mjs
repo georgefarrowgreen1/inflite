@@ -35,16 +35,16 @@ function buy(s, me, symbol, qty, price, at) {
 }
 const heldOf = (me) => me.holdings.map((h) => ({ ...h, buys: me.buys.filter((b) => b.symbol === h.symbol).length }));
 const isaOf = (s, me) => { const y = year(s.now()), now = me.isa?.year === y; return { year: y, paid: now ? me.isa.paid : 0, said: now, allowance: 20000 }; };
-/** What the account's own page says of each app. Only this one's is anybody's here. */
-const told = (s, me) => ({ markets: s.wrong('usual') ? { on: 0, off: false, alerts: [] } : { on: me.on, off: me.off, wrap: me.wrap, alerts: me.holdings.filter((h) => h.alert !== null).map(({ symbol, name, alert }) => ({ symbol, name, pct: alert })) } });
+/** What the account's own page says of each app. Only this one's is anybody's here, and whether the older Mail tells them, which is all there is of it on staging. */
+const told = (s, me) => ({ markets: s.wrong('usual') ? { on: 0, off: false, alerts: [] } : { on: me.on, off: me.off, wrap: me.wrap, alerts: me.holdings.filter((h) => h.alert !== null).map(({ symbol, name, alert }) => ({ symbol, name, pct: alert })) }, mail: { inflite: me.mail ?? true } });
 
 export async function answers(request, s) {
   const url = new URL(request.url), path = url.pathname, how = request.method; if (path !== NOTIFY && !path.startsWith(AT)) return null; const p = s.who(request), ask = `${how} ${path.slice(AT.length)}`;
   if (!p) return ask === 'GET me' ? json({ signedIn: false }) : signedOut();
   const me = of(s, p.who), keep = (body) => { s.put(p.who, me); return json(body); }, symbol = (url.searchParams.get('s') ?? '').toUpperCase(), b = how === 'PUT' || how === 'POST' || how === 'PATCH' ? await request.json().catch(() => null) : null; if (b === null && (how === 'PUT' || how === 'POST' || how === 'PATCH')) return no('Bad request.');
   if (path === NOTIFY) {
-    if (how === 'GET') return json(told(s, me)); if (how !== 'PATCH') return no('Not found.', 404); const m = b.markets ?? {}; if ([m.alerts, m.wrap].some((v) => v !== undefined && typeof v !== 'boolean')) return no('Choose on or off.');
-    if (m.alerts !== undefined) me.off = !m.alerts; if (m.wrap !== undefined) me.wrap = m.wrap; s.put(p.who, me); return json(told(s, me));
+    if (how === 'GET') return json(told(s, me)); if (how !== 'PATCH') return no('Not found.', 404); const m = b.markets ?? {}, mail = b.mail?.inflite; if ([m.alerts, m.wrap, mail].some((v) => v !== undefined && typeof v !== 'boolean')) return no('Choose on or off.');
+    if (m.alerts !== undefined) me.off = !m.alerts; if (m.wrap !== undefined) me.wrap = m.wrap; if (mail !== undefined) me.mail = mail; s.put(p.who, me); return json(told(s, me));
   }
   switch (ask) {
     case 'GET me': {
