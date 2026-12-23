@@ -24,7 +24,7 @@ test('people and updates are apart, by finger and by key, each with what’s unr
   // (as quickly as anyone can press)
   for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'ArrowLeft']) { await p.keyboard.press(k); await p.waitForTimeout(25); } await row('Dinner on Friday').waitFor(); await p.keyboard.press('ArrowRight'); await row('What to sow, week 49').waitFor(); assert.match(p.url(), /\/mail\/box\/updates$/);
   // (filing one leaves the half it was in, and its number, at once)
-  await button('Archive: What to sow, week 49').tap(); await row('What to sow, week 49').waitFor({ state: 'detached' }); await half(/^Updates 3$/).waitFor(); await go('/mail/box/archive'); assert.equal(await half(/People/).count(), 0, 'only the inbox is in two');
+  await button('More for: What to sow, week 49').tap(); await sheet().getByText('Archive', { exact: true }).tap(); await row('What to sow, week 49').waitFor({ state: 'detached' }); await half(/^Updates 3$/).waitFor(); await go('/mail/box/archive'); assert.equal(await half(/People/).count(), 0, 'only the inbox is in two');
 });
 test('everything is marked as read at once, in the half that’s open, and put back', { timeout: 60_000 }, async () => {
   await sections().tap(); await item('Mark all as read').tap(); await p.getByText('Marked 3 as read').waitFor(); await half(/^People$/).waitFor(); await half(/^Updates 4$/).waitFor(); await until(() => m.told(/POST \/read/).length, (x) => x === 1); assert.equal(m.told(/POST \/read/)[0]!.body.sort, 'people');
