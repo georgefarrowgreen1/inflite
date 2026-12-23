@@ -9,7 +9,7 @@
 // undefined: only the newest answer is ever drawn. ./bring.ts is the list of files someone's adding.
 import type { FitActivity } from '@inflite/contract';
 import { CallFailed, failed } from '@inflite/client';
-import type { RideDb } from '../ride/db.ts'; import type { TraceStore } from './kept.ts';
+import type { TraceStore } from './kept.ts';
 import type { Asked, Beside, Found, Jobs, Port, Taken, Told, Traces } from './work.ts';
 export type { Beside, Did, Found, Taken, Traces } from './work.ts';
 
@@ -103,8 +103,7 @@ const page = (): Promise<Reader> => mine ??= (async () => {
     fetch: async (id, signal) => (await call('fitness.streams', { params: { id }, signal })).arrayBuffer().catch((e: unknown) => { throw signal.aborted ? e : new CallFailed('offline'); }),
     // (`waiting` gives them without their files, which may be 25 MB each, and `one` a whole one)
     async waiting(id, account) {
-      const db = await openRides() as RideDb & { waiting?(account: string): Promise<{ id: string; item?: string }[]>; one?(id: string): Promise<{ file: ArrayBuffer } | undefined> }, its = (s: { id: string; item?: string }) => (s.item ?? s.id) === id;
-      if (!db.waiting || !db.one) return (await db.sending(account)).find(its)?.file ?? null; const s = (await db.waiting(account)).find(its); return s ? (await db.one(s.id))?.file ?? null : null;
+      const db = await openRides(), s = (await db.waiting(account)).find((x) => (x.item ?? x.id) === id); return s ? (await db.one(s.id))?.file ?? null : null;
     },
   });
 })().catch((e: unknown) => { mine = null; throw e; });
