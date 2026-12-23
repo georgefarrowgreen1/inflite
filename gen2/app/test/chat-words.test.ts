@@ -137,3 +137,7 @@ test('those at the top of the list are had ready once they’re asked for: one o
   const t = await d.open(c); assert.equal(t.now.newFrom, t.now.lines[0]!.id); assert.ok(t.seen[0]!.lines.length === 7, 'there the first time it’s looked at'); t.leave(); await d.pass(20e3); await d.rest(); assert.equal(now(c).length, 7, 'and again after they’ve left it');
   for (const g of all) await w.say(ADA, g, 'hello'); await d.look(); await d.pass(20e3); assert.deepEqual(now(c), []); assert.equal(now(all[6]!).at(-1), 'hello');
 });
+test('one that was had ready with no connection, and with next to nothing in it, goes back for the rest when it’s opened with one', async () => {
+  const w = await talking(), c = await w.pair(MAYA, TOM); await many(w, TOM, c, 6); const d = device(w, MAYA, { sparing: true }); await d.rest(); d.online.value = false; d.ready(); await d.rest(); assert.ok(d.talk(c).talk.value.older?.error, 'it couldn’t be had');
+  await d.pass(60e3); d.online.value = true; await d.rest(); const t = await d.open(c); assert.equal(t.now.older?.error ?? null, null); assert.deepEqual(t.words(), ['n0', 'n1', 'n2', 'n3', 'n4', 'n5']);
+});

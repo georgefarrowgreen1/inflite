@@ -42,7 +42,7 @@ test('a long one is cut round what was found, and never in half of an emoji', ()
   assert.deepEqual(wordsOf('  Café  CAFE '), ['cafe']); assert.equal(allIn({ v: 1 }), '');
 });
 test('five thousand are gone through in less than half a second, and no more are shown than anybody would read', async () => {
-  const d = await having(Array.from({ length: 5000 }, (_, i) => ['cht_tom', TOM, i % 1000 ? `Message ${i}, about the ferry and the café by the quay` : `The lighthouse, number ${i}`] as [string, string, string])), at = performance.now(), found = await d.find('lighthouse'); const took = performance.now() - at;
+  const d = await having(Array.from({ length: 5000 }, (_, i) => ['cht_tom', TOM, i % 1000 ? `Message ${i}, about the ferry and the café by the quay` : `The lighthouse, number ${i}`] as [string, string, string])), /* (the work it takes, not how long it had to wait for whatever else this machine is doing) */ at = process.cpuUsage(), found = await d.find('lighthouse'), { user, system } = process.cpuUsage(at), took = (user + system) / 1000;
   assert.equal(found.length, 5); assert.ok(took < 400, `it took ${Math.round(took)} ms`); assert.equal((await d.find('ferry')).length, MOST_FOUND);
 });
 test('what’s said, changed and taken away after the first look is found as it is now', async () => {
