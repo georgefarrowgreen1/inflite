@@ -101,7 +101,7 @@ or on GitHub, with “Put InFlite 2 on staging or live” (see below). Either wa
 1. Looks for anything missing, and notes which release is there and which version of each service is running. If it couldn’t go back by itself should this fail, it says so now, before anything’s changed.
 2. Builds them all without sending any.
 3. Gives each database its new migrations: identity, core, mail, chat, live, doors. A migration only ever adds, so the version that’s running keeps working.
-4. Sends them in order: `routes`, `identity`, `core`, `mail`, `chat`, `live`, `web`, `doors`. Each is bound only to the ones before it. `web` comes after all it asks, so nobody reaches a half-finished release. Nobody reaches `doors` until an address is given to it (section 8). Each is marked with the release’s number.
+4. Sends them in order: `routes`, `identity`, `core`, `mail`, `chat`, `live`, `web`, `doors`. Each is bound only to the ones before it. `web` comes after all it asks, so nobody reaches a half-finished release. Nobody reaches `doors` until an address is given to it (section 10). Each is marked with the release’s number.
 5. Checks that the site sends the app, its rules and its icon, that it’s this build and says it’s this release, that someone can begin to sign in, and that `live` and `core` answer from behind the front door. If not, it goes back.
 6. Notes how it went, for the owner’s own page in Settings (How InFlite is running, from 2.1.2).
 
