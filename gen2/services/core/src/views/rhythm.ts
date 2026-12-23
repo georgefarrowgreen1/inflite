@@ -88,7 +88,7 @@ export function regular(payments: Paid[], bills: Pick<Round, 'title' | 'data'>[]
   /** Looks among these for ones that come round, the latest amount first: all of them the same, or within a quarter of it. */
   const look = (its: Paid[], close: boolean) => {
     const tried = new Set<number>(); for (const p of its.toReversed()) {
-      if (!left.has(p) || tried.has(p.amount)) continue; tried.add(p.amount); const those: Paid[] = []; for (const x of its) if (left.has(x) && (close ? Math.abs(x.amount - p.amount) * 4 <= Math.abs(p.amount) : x.amount === p.amount) && those.at(-1)?.on !== x.on) those.push(x);
+      if (!left.has(p) || tried.has(p.amount)) continue; tried.add(p.amount); const those: Paid[] = []; for (const x of its) if ((close ? Math.abs(x.amount - p.amount) * 4 <= Math.abs(p.amount) : x.amount === p.amount) && x.on !== those[those.length - 1]?.on && left.has(x)) those.push(x);
       const found = [those, those.filter((x) => x.on >= since)].map((set) => ({ set, at: paceOf(set.map((x) => x.on)) })).find(({ at }, i) => at && (at.pace.every === 'year') === !i); if (!found?.at) continue;
       // (a shop someone goes to each week isn't a bill, however near the same it comes to: only the same to the penny is, with hardly anything else paid there)
       const { pace, n } = found.at, run = found.set.slice(-n), last = run.at(-1)!; if ((pace.every === 'week' && pace.interval < 4 && (close || its.filter((x) => x.on >= run[0]!.on && x.on <= last.on).length > n * 1.25)) || daysFrom(last.on, today) > pace.days * 1.5) continue;
