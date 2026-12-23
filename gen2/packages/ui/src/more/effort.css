@@ -10,6 +10,8 @@
 .i-effort-laps button { min-height: 44px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: var(--r-field); } .i-effort-laps button:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .i-effort-laps button[aria-pressed="true"] { background: var(--sunk); } .i-effort-laps button span:first-child { color: var(--mut); } .i-effort-laps button [data-of="main"] { font-weight: var(--bold); }
 .i-effort-laps button > i { height: 8px; border-radius: var(--r-pill); background: var(--dry); overflow: hidden; } .i-effort-laps i > i { display: block; height: 100%; width: var(--v); border-radius: inherit; background: var(--rain); }
+/* with words this large they don't all go on one line: each lap takes as many as it needs */
+.i-effort-laps { container-type: inline-size; } @container (max-width: 17rem) { .i-effort-laps :is(p, button) { display: flex; flex-wrap: wrap; } .i-effort-laps button > i { flex: 1 0 100%; } }
 @media (hover: hover) { .i-effort-laps button:not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--sunk) 55%, transparent); } }
 @media (forced-colors: active) { .i-effort-key i, .i-effort-laps i { forced-color-adjust: none; } .i-effort-laps i > i { background: Highlight; } .i-effort-laps button > i { border: 1px solid CanvasText; } .i-effort-laps button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -3px; } }
 
