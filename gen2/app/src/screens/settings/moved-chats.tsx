@@ -51,10 +51,11 @@ export function NotSent() {
 
 /** In Settings, Chats: how bringing the old ones went. Nothing for someone who had none. */
 export function OldMessages() {
-  const bring = useBrought(), b = bring?.brought.value, { now, zone } = useNow(), m = useRoute('moves.list', {}, { fresh: 60e3 }).data?.moves.find((x) => x.id === 'chat'), doing = useDoing(); if (!m && !(b && (b.all || b.left))) return null;
+  const bring = useBrought(), b = bring?.brought.value, { now, zone } = useNow(), m = useRoute('moves.list', {}, { fresh: 60e3 }).data?.moves.find((x) => x.id === 'chat'), doing = useDoing(), [looked, done] = useState(false); if (!m && !(b && (b.all || b.left))) return null;
   const s = m && chatOf(m, { now, zone, opened: b }), looking = b?.state === 'looking', lines = [...s ? s.going && m.state !== 'stuck' ? ['Your messages are being brought across.', `${s.going.label}.`] : s.lines : [`${b!.open === b!.all ? 'All ' : ''}${b!.open.toLocaleString('en-GB')} of ${count(b!.all, 'message')} from the older Chat open here.`], ...b?.said ? [b.said] : []];
-  const go = (what: 'look' | 'add', said: string) => void doing.run(() => what === 'look' ? bring!.lookAgain() : bring!.addLeft(), what).then((r) => { if (r.ok) say(said); });
+  // (what was found is in the line above these, so nothing's put over them to say so)
+  const go = (what: 'look' | 'add') => void doing.run(() => what === 'look' ? bring!.lookAgain() : bring!.addLeft(), what).then((r) => { if (r.ok) what === 'look' ? done(true) : say('They’re in your chats now'); });
   return <div><Label end={m && <Button kind="plain" href="/settings/moved" label="More about bringing your messages across">More</Button>}>Old messages</Label><Stack gap={2}>{lines.map((x) => <Text key={x} tone="mut">{x}</Text>)}
     {!!b?.left && <Text>{`This browser still has ${count(b.left, 'thing')} you were writing or sending in the older Chat.`}</Text>}
-    {b && <Line gap={2}><Button disabled={!!doing.busy || looking} onClick={() => go('look', 'Looked through them all again')}>{looking || doing.busy === 'look' ? 'Looking' : 'Look again'}</Button>{b.left > 0 && <Button disabled={!!doing.busy || !online.value} onClick={() => go('add', 'They’re in your chats now')}>{doing.busy === 'add' ? 'Adding' : 'Add what this browser still has'}</Button>}</Line>}<Trouble of={doing.error} /></Stack></div>;
+    {b && <Line gap={2}><Button disabled={!!doing.busy || looking} onClick={() => { done(false); go('look'); }}>{looking || doing.busy === 'look' ? 'Looking' : 'Look again'}</Button>{b.left > 0 && <Button disabled={!!doing.busy || !online.value} onClick={() => go('add')}>{doing.busy === 'add' ? 'Adding' : 'Add what this browser still has'}</Button>}</Line>}<Text size={2} tone="mut" live>{looked && !looking ? 'Looked just now.' : ''}</Text><Trouble of={doing.error} /></Stack></div>;
 }
