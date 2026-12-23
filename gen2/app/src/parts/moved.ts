@@ -116,7 +116,9 @@ const chatTitle = (m: Move) => m.state === 'offered' ? wordsOf('chat').title : m
 export const STILL = 35 * DAY;
 /** How many came, and whether they open: "All 212 of your messages are here, and open." `opened`: what this device found when it looked, in its own words once it has. */
 export function cameSaid(m: Move, opened?: Brought): string | undefined {
-  const p = m.parts[0], known = opened && (opened.state === 'done' || opened.state === 'stopped') && opened.all > 0 ? opened : undefined; if (known?.state === 'done' && known.said) return known.said; if (known && known.open < known.all) return `${n(known.all - known.open)} of ${count(known.all, 'message')} can’t be opened on this device.`;
+  const p = m.parts[0], found = opened && (opened.state === 'done' || opened.state === 'stopped') && opened.all > 0 ? opened : undefined;
+  // (more may have come since this device looked: what it found then is no answer to how many there are)
+  const known = found && !found.part && !found.left && found.open === found.all && (p?.here ?? 0) > found.all ? undefined : found; if (known?.state === 'done' && known.said) return known.said; if (known && known.open < known.all) return `${n(known.all - known.open)} of ${count(known.all, 'message')} can’t be opened on this device.`;
   if (p?.there === undefined || p.here === undefined) return known && `All ${n(known.all)} of your messages are here, and open.`; if (!p.there && !p.here) return 'You had no messages there.'; const open = known?.state === 'done' ? ', and open' : '';
   return p.here !== p.there ? `${n(p.there)} there, ${n(p.here)} here.` : p.here === 1 ? `Your one message is here${open}.` : `All ${n(p.here)} of your messages are here${open}.`;
 }

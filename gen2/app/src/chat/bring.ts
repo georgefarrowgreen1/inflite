@@ -17,8 +17,8 @@ import { NO_KEYS, trust, type Keys, type Trusted } from './trust.ts';
 import { backOf } from './wire.ts';
 
 /** `all`: messages that came from the older Chat, and `open` how many of them open here. `left`: what this browser still has of it that isn't here yet, messages waiting to go and drafts.
- *  `said`: what there is to say, in words, and `why` more of it, for somebody who asks. */
-export interface Brought { state: 'none' | 'looking' | 'done' | 'stopped'; all: number; open: number; left: number; said?: string; why?: string }
+ *  `part`: the rest is fetched as they look back. `said`: what there is to say, in words, and `why` more of it, for somebody who asks. */
+export interface Brought { state: 'none' | 'looking' | 'done' | 'stopped'; all: number; open: number; left: number; part?: true; said?: string; why?: string }
 const NONE: Brought = { state: 'none', all: 0, open: 0, left: 0 }, shown = signal<Brought>(NONE);
 export const brought: ReadonlySignal<Brought> = shown;
 
@@ -98,7 +98,7 @@ function leftSaid(left: Left[]): string | undefined {
 export type Bringing = ReturnType<typeof bringing>;
 export function bringing(d: BringDeps) {
   const { db, wire, media, kept, groups, open } = d.here, now = d.now ?? Date.now, pause = d.pause ?? ((ms: number) => new Promise((ok) => { setTimeout(ok, ms); })); let over = false, state: Brought = { ...NONE }, /** some of it's still to be fetched, and this device is sparing with data */ part = false;
-  const tell = (to: Partial<Brought>) => { state = { ...state, ...to }; if (!state.said) delete state.said; if (!state.why) delete state.why; if (!over) d.tell?.(state); };
+  const tell = (to: Partial<Brought>) => { state = { ...state, ...to }; if (part) state.part = true; else delete state.part; if (!state.said) delete state.said; if (!state.why) delete state.why; if (!over) d.tell?.(state); };
   const keep = async (to: Partial<Kept>) => { const v = await keptOf(db); await db.write([{ in: 'meta', put: { k: 'bring', v: { ...v, ...to } } }]); };
   /** Something that's brought once, for as long as it's as it was. (Stopped half way, it's begun again the next time.) */
   const once = async (name: string, what: unknown, go: () => Promise<void>) => { const is = await print(what); if ((await keptOf(db)).done?.[name] === is) return; await go(); if (over) return; await keep({ done: { ...(await keptOf(db)).done, [name]: is } }); };
