@@ -1,7 +1,7 @@
 // A note or a list, open: written where it's read, kept as it's typed, and shut to everyone else when it's sealed.
 import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Detail, Empty, Label, Line, Menu, NameField, NotePage, Prose, RoundButton, Rows, Stack, Text, Ticks, TicksRead, Tools, Waiting, WriteArea, say, type Marks, type MenuItem, type TickFocus, type Tool, type Writer } from '@inflite/ui';
-import { did, items, kept, load, newId, online, problems, useItem, useRoute, writing } from '../data.ts';
+import { CallFailed, did, items, kept, load, newId, online, problems, useItem, useRoute, writing } from '../data.ts';
 import { FolderSheet } from '../parts/folders.tsx';
 import { ItemRow, useSendChat } from '../parts/item.tsx';
 import { keeper, type KeepDeps } from '../parts/keeping.ts';
@@ -32,7 +32,7 @@ export default function Note({ params }: ScreenProps) {
 function Open({ item }: { item: Doc }) { const fixed = useWhyNot(item), { ready } = useSpaces(); useTitle(item.title || 'Untitled'); return fixed ? ready || item.readonly ? <Read item={item} /> : <Waiting lines={4} label="Opening it" /> : <Write item={item} begun={wordsOf(item)} />; }
 /** Someone who can look, but not change it. */
 function Read({ item }: { item: Doc }) {
-  const w = wordsOf(item), what = item.data.kind === 'list' ? 'list' : 'note'; return <Stack><Detail title={w.title || 'Untitled'}>{w.body && <Prose html={w.body} />}{w.checks.length > 0 && <TicksRead label={w.title || 'List'} all={w.checks} />}{!w.body && !w.checks.length && <Text tone="mut">{`There’s nothing in this ${what} yet.`}</Text>}</Detail><LookOnly item={item} /><Foot item={item} body={w.body} /></Stack>;
+  const w = wordsOf(item), what = item.data.kind === 'list' ? 'list' : 'note', chat = useSendChat(item); return <Stack><Detail title={w.title || 'Untitled'} more={chat.entry}>{w.body && <Prose html={w.body} />}{w.checks.length > 0 && <TicksRead label={w.title || 'List'} all={w.checks} />}{!w.body && !w.checks.length && <Text tone="mut">{`There’s nothing in this ${what} yet.`}</Text>}</Detail><LookOnly item={item} /><Foot item={item} body={w.body} />{chat.sheet}</Stack>;
 }
 
 /* ---- sealed ---- */
@@ -101,7 +101,7 @@ function Write({ item, begun }: { item: Doc; begun: Words }) {
   const tools: Tool[] = [{ label: 'Style', letter: 'style', items: [styled('Heading', 'heading'), styled('Small heading', 'small-heading'), styled('Text', 'text'), styled('Bulleted list', 'bullets'), styled('Numbered list', 'numbers'), styled('Quote', 'quote')] }, { label: 'Bold', letter: 'bold', on: !!marks?.bold, onPick: () => writer.current?.go('bold') }, { label: 'Italic', letter: 'italic', on: !!marks?.italic, onPick: () => writer.current?.go('italic') },
     ...(list ? [] : [{ label: 'Things to tick', glyph: 'list' as const, onPick: () => setFocus({ id: null }), on: false }].map((t) => ({ ...t, onPick: () => { setTicks(true); setFocus({ id: null }); } }))), { label: marks?.link ? 'Change the link' : 'Link', glyph: 'link', on: !!marks?.link, onPick: () => links.ask(marks) },
     marks?.picture !== null && marks?.picture !== undefined ? { label: 'Say what’s in the picture', glyph: 'edit', onPick: () => ask({ t: 'picture', n: marks.picture!, alt: altsIn(body())[marks.picture!] ?? '' }) } : { label: 'Picture', glyph: 'image', files: { accept: 'image/*', onPick: (f) => { void pictures(f); } } }];
-  const [ticks, setTicks] = useState(list || begun.checks.length > 0), ticking = ticks || w.checks.length > 0, writing = !list || under || !!w.body, mine = item.space === 'me', pinned = usePinned(item.id, w.title ? `“${w.title}”` : 'It'), chat = useSendChat(item, { first: () => keep.save() });
+  const [ticks, setTicks] = useState(list || begun.checks.length > 0), ticking = ticks || w.checks.length > 0, writing = !list || under || !!w.body, mine = item.space === 'me', pinned = usePinned(item.id, w.title ? `“${w.title}”` : 'It'), chat = useSendChat(item, { first: async () => { await keep.save(); if (frozen || keep.saved.peek() === 'stuck') throw new CallFailed('cannot', keep.why.peek() ?? `Choose what to keep in this ${what} first, then send it.`); } });
   // (what's just been typed goes in first, so that putting it back brings that too)
   const remove = async () => { await keep.save(); const c = items.remove(id); did(removedSaid(sealed ? `The sealed ${what}` : `“${w.title || 'Untitled'}”`), c); closePane(); };
   const menu: MenuItem[] = [...(sealed ? [] : [{ label: 'Who can see it', glyph: 'people' as const, onPick: () => ask({ t: 'space' }) }]), ...(sealed ? [{ label: 'Unseal it', glyph: 'key' as const, onPick: () => ask({ t: 'unseal' }) }] : mine ? [{ label: 'Seal it', glyph: 'lock' as const, onPick: () => ask({ t: 'seal' }) }] : []), { label: 'Put it in a folder', glyph: 'folder', onPick: () => ask({ t: 'folder' }) }, pinned.item, ...chat.entry, { label: 'Attach a file', glyph: 'attach', onPick: () => ask({ t: 'file' }) }, ...(list && !writing ? [{ label: 'Write under it', glyph: 'note' as const, onPick: () => { setUnder(true); requestAnimationFrame(() => requestAnimationFrame(() => writer.current?.focus())); } }] : []), { label: 'Remove', glyph: 'bin', onPick: remove }];

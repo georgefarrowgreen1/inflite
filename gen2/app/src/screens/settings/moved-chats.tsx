@@ -4,7 +4,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { BodyOf } from '@inflite/contract';
 import { Banner, Button, Fold, Label, Line, Progress, Row, Rows, Sheet, Stack, Text, Written, say } from '@inflite/ui';
 import { home } from '../../chat/home.ts';
-import { call, confirmThen, load, online, refresh, useRoute } from '../../data.ts';
+import { call, confirmThen, kept, load, online, refresh, useRoute } from '../../data.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { chatOf, wordsOf, type Move } from '../../parts/moved.ts';
 import { useNow } from '../../parts/now.ts';
@@ -42,9 +42,13 @@ const MOVED = 'Everyone’s chats are here now';
 const SHUT = 'Why some can’t be opened';
 function Apart({ all, label = 'Why the numbers may differ' }: { all: string[]; label?: string }) { const [open, set] = useState(false); return all.length > 0 && <Fold label={label} open={open} onToggle={set}>{list(all)}</Fold>; }
 
+/** What couldn't go back. Only a device that's had chats here has any (../../chat.ts). */
+const useBack = () => useLater(home.value === 'gen1', async () => await kept.get('chat.been') ? load.quietly(() => import('../../chat/back.ts')) : null);
+/** Whether there's any of it, for the row in Settings. */
+export const useNotSent = (): boolean => !!useBack()?.notSent.value.length;
 /** What was said here and couldn't be put in the older Chat, after everyone's gone back. It's on this device alone, so it's kept until they say. */
 export function NotSent() {
-  const back = useLater(home.value === 'gen1', () => load.quietly(() => import('../../chat/back.ts'))), { now, zone } = useNow(), [open, set] = useState<One | null>(null), [sure, ask] = useState(false), doing = useDoing(), all = back?.notSent.value ?? []; if (!all.length && !open) return null; const shut = () => { doing.clear(); set(null); ask(false); };
+  const back = useBack(), { now, zone } = useNow(), [open, set] = useState<One | null>(null), [sure, ask] = useState(false), doing = useDoing(), all = back?.notSent.value ?? []; if (!all.length && !open) return null; const shut = () => { doing.clear(); set(null); ask(false); };
   const copy = async (x: One) => { try { await navigator.clipboard.writeText(x.words); say('Copied'); } catch { say('This browser won’t copy it. Choose the words here, and copy them'); } }, drop = (x: One) => void doing.run(() => back!.letGo(x.id)).then((r) => { if (r.ok) { shut(); say('Deleted'); } });
   return <section aria-label="Not sent"><Stack gap={2}><div><Label>Not sent</Label><Rows>{all.map((x) => <Row key={x.id} title={x.words.replace(/\s+/g, ' ') || 'Something with no words'} detail={`To ${x.to}, ${whenSaid(new Date(x.at).toISOString(), zone, now)}`} onOpen={() => set(x)} />)}</Rows></div><Text size={2} tone="mut">These were written while chats were here, and couldn’t go back to the older Chat. They’re only on this device: copy what you want, and send it there.</Text></Stack>
     {open && <Sheet title={`To ${open.to}`} onClose={shut} footer={sure ? <><Button onClick={() => ask(false)}>Keep it</Button><Button kind="bad" disabled={!!doing.busy} onClick={() => drop(open)}>Yes, delete it</Button></> : <><Button onClick={() => ask(true)}>Delete</Button>{open.words && <Button kind="go" onClick={() => { void copy(open); }}>Copy</Button>}</>}>{open.words && <Written>{open.words}</Written>}<Text size={2} tone="mut">{sure ? 'It was never sent, and this is the only copy of it.' : `Written ${whenSaid(new Date(open.at).toISOString(), zone, now)}. ${open.why}`}</Text><Trouble of={doing.error} /></Sheet>}</section>;

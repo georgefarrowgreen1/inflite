@@ -119,9 +119,9 @@ export function cameSaid(m: Move, opened?: Brought): string | undefined {
   if (p?.there === undefined || p.here === undefined) return known && `All ${n(known.all)} of your messages are here, and open.`; if (!p.there && !p.here) return 'You had no messages there.'; const open = known?.state === 'done' ? ', and open' : '';
   return p.here !== p.there ? `${n(p.there)} there, ${n(p.here)} here.` : p.here === 1 ? `Your one message is here${open}.` : `All ${n(p.here)} of your messages are here${open}.`;
 }
-export interface ChatStands { title: string; /** how far it's got, while it's still going */ going?: { label: string; value?: number }; lines: string[]; act: Act | null; /** why the numbers may differ with nothing lost */ apart: string[]; /** the owner may take everyone back */ back: boolean }
+export interface ChatStands { title: string; /** how far it's got, while it's still going */ going?: { label: string; value?: number }; lines: string[]; act: Act | null; /** why the numbers may differ with nothing lost */ apart: string[]; /** the owner may take everyone back, though their own aren't all across */ back: boolean }
 export function chatOf(m: Move, { now, zone, opened }: { now: number; zone: string; opened?: Brought }): ChatStands {
-  const w = wordsOf('chat'), p = m.parts[0], ready = chatsReady(m), act = actOf(m), came = cameSaid(m, opened), of = { title: chatTitle(m), act: act ?? (m.state === 'waiting' && !ready ? 'again' as const : null), apart: ready || m.state === 'moved' ? m.left : [], back: m.canGoBack && m.state === 'moved' };
+  const w = wordsOf('chat'), p = m.parts[0], ready = chatsReady(m), act = actOf(m), came = cameSaid(m, opened), of = { title: chatTitle(m), act: act ?? (m.state === 'waiting' && !ready ? 'again' as const : null), apart: ready || m.state === 'moved' ? m.left : [], back: m.canGoBack };
   const some = (...all: (string | undefined | false)[]) => all.filter((x): x is string => !!x), going = p?.there ? { label: `${n(Math.min(p.here ?? 0, p.there))} of ${n(p.there)}`, value: Math.min(1, (p.here ?? 0) / p.there) } : { label: p?.here ? `${n(p.here)} so far` : 'Finding what there is to bring' };
   switch (m.state) {
     case 'offered': return { ...of, lines: some(...w.says, p?.note) };
