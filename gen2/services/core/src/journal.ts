@@ -3,6 +3,7 @@
 import { Refused, type Actor, type Item, type ItemType } from '@inflite/contract';
 import { cursorOf, iso, readCursor, spaceFor, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
+import { movedIn, numberBack } from './fitness/numbers.ts';
 import { isFolder, removeAll } from './folders.ts';
 import { alertsOf } from './own-alerts.ts';
 import { count, listOf } from './views/say.ts';
@@ -23,9 +24,9 @@ interface Its { id: string; title: string }
 const many = (e: Kept) => e.did === 'said' && e.after !== null;
 /** Why this can't be undone, or null when it can. `row` is the item as it is now, and `me` whoever would undo it. */
 function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean, now: number, me: string): string | null {
-  if (!many(e) && (!e.item || e.did === 'said')) return 'There’s nothing to put back.';
+  if (!many(e) && !movedIn(e) && (!e.item || e.did === 'said')) return 'There’s nothing to put back.';
   if (e.at < now - KEPT) return 'It was too long ago.';
-  if (many(e)) return mine(e.space) ? null : 'You can’t change it where it is now.';
+  if (many(e) || movedIn(e)) return mine(e.space) ? null : 'You can’t change it where it is now.';
   if (e.by === 'connector' && e.did === 'made') return 'It came from another service. Remove it instead.';
   if (e.did !== 'made' && !e.before) return 'What was there before wasn’t kept.';
   if (!row) return 'It isn’t here any more.';
@@ -92,6 +93,7 @@ export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: 
   if (!e || !(await visible(db, c.actor)).includes(e.space) || !readable(c.actor, e)) throw new Refused('not_found');
   if (e.undone) throw new Refused('already_done', 'That’s been undone already.');
   if (many(e)) return e.item ? takeOff(c, e) : takeBack(c, e);
+  if (movedIn(e)) { const reason = stopped(e, undefined, (s) => s === c.actor.account, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason); await numberBack(c, e); const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null }; }
   const row = e.item ? (await findAll(db, [e.item])).get(e.item) : undefined, edits = new Map<string, boolean>(); if (row && !mayWrite(c.actor, row.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   for (const s of new Set([row?.space, e.before ? (JSON.parse(e.before) as Row).space : undefined])) if (s) edits.set(s, await canEdit(db, c.actor, s));
   const reason = stopped(e, row, (s) => edits.get(s) ?? false, +c.now, c.actor.account); if (reason) throw new Refused('cannot', reason);
