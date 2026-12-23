@@ -1,6 +1,59 @@
 // How much room there is, what takes it, and what's kept on this device.
+import { useState } from 'preact/hooks';
+import { Banner, Button, Card, Label, Meter, Row, Rows, Sheet, Stack, Text, Thing, Waiting, say } from '@inflite/ui';
+import type { AnswerOf } from '@inflite/contract';
+import { call, me, online, refresh, useRoute, type Read } from '../../data.ts';
+import { NO_KEEPING, canKeep, onDevice, takeAllOff, takeOff } from '../../parts/kept-files.ts';
+import { Trouble, useDoing } from '../../parts/doing.tsx';
+import { glyphOf, hrefOf } from '../../parts/kinds.ts';
+import { useNow } from '../../parts/now.ts';
+import { NeedsConnection, Ready } from '../../parts/state.tsx';
+import { count, dateName, dayAt, listOf, sizeName } from '../../parts/words.ts';
 import type { Section, Told } from '../settings.tsx';
 
-export const Storage: Section | null = null;
+type Room = AnswerOf<'files.room'>;
 /** For its row in Settings. How much of it is used: '340 MB of 1 GB'. */
-export const useStorage = (_on: boolean): Told => null;
+export const useStorage = (on: boolean): Told => { const r = useRoute('files.room', on ? {} : null, { fresh: 60e3 }).data; return r && `${sizeName(r.used)} of ${sizeName(r.limit)}`; };
+
+export const Storage: Section = () => {
+  const room = useRoute('files.room', {}), guest = me.value?.role === 'guest';
+  return <Stack><Ready of={room} what="What your files take" lines={4}>{(r) => <><InAll r={r} of={room} /><Largest all={r.largest} /></>}</Ready><OnThisDevice />{!guest && <FromOlder />}</Stack>;
+};
+
+/** What there is to clear, as words that begin a sentence: "The Bin has 200 MB". */
+const clearable = (r: Room) => [r.bin > 0 && `the Bin has ${sizeName(r.bin)}`, r.versions > 0 && `earlier versions of your files take ${sizeName(r.versions)}`].filter((x) => x !== false);
+/** Said once there's a tenth of it left: what's taking it, and the way to some more. */
+export function nearlySaid(r: Room): string | null {
+  if (r.used <= r.limit * .9) return null; const left = r.limit - r.used, first = left <= 0 ? 'There’s no room left for files.' : `There’s ${sizeName(left)} left for files.`, clear = listOf(clearable(r));
+  return `${first} ${clear ? `${clear.charAt(0).toUpperCase()}${clear.slice(1)}, so clear ${r.bin > 0 && r.versions > 0 ? 'those' : r.bin > 0 ? 'that' : 'them'} first.` : 'Removing something large, then emptying the Bin, makes the most.'}`;
+}
+function InAll({ r, of }: { r: Room; of: Read<Room> }) {
+  const [asking, ask] = useState(false), doing = useDoing(), files = Math.max(0, r.used - r.versions - r.bin), near = nearlySaid(r), share = (n: number) => r.limit > 0 ? n / r.limit : 0;
+  // (only what was there when it was looked at, by InFlite's clock and not this device's: a file replaced since keeps what it was before)
+  const clear = async () => { const got = await doing.run(() => call('versions.empty', { body: { before: r.now } })); if (!got.ok) return; ask(false); say(got.got.count ? 'Earlier versions are cleared' : 'There was nothing to clear'); await of.refresh(); refresh((name) => name === 'file.versions'); };
+  return <><Card><Stack gap={3}><Meter label={`${sizeName(r.used)} used`} said={`of ${sizeName(r.limit)}`} parts={[{ share: share(files), name: `Files, ${sizeName(files)}` }, ...(r.versions > 0 ? [{ share: share(r.versions), name: `Earlier versions, ${sizeName(r.versions)}` }] : []), ...(r.bin > 0 ? [{ share: share(r.bin), name: `The Bin, ${sizeName(r.bin)}` }] : [])]} />
+    {near ? <Banner tone="bad">{near}</Banner> : !r.count && <Text size={2} tone="mut">Files you add, and pictures in your notes, are counted here.</Text>}
+    {r.bin > 0 && <Button wide href="/bin">Open the Bin</Button>}{r.versions > 0 && <Button wide disabled={!online.value} onClick={() => { doing.clear(); ask(true); }}>Clear earlier versions</Button>}{r.versions > 0 && <NeedsConnection>Clearing earlier versions needs a connection.</NeedsConnection>}</Stack></Card>
+    {asking && <Sheet title="Clear earlier versions?" onClose={() => ask(false)} footer={<Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void clear(); }}>{doing.busy ? 'Clearing them' : 'Clear them'}</Button>}><Stack><Text>{`You get ${sizeName(r.versions)} back. Your files stay as they are now, but nobody can bring back what they were before.`}</Text><Trouble of={doing.error} /><NeedsConnection /></Stack></Sheet>}</>;
+}
+function Largest({ all }: { all: Room['largest'] }) {
+  const { zone, today } = useNow(); if (!all.length) return null;
+  return <div><Label>Largest</Label><Rows>{all.map((x) => <Thing key={x.id} glyph={glyphOf(x)} title={x.title || 'Untitled'} detail={`${sizeName(x.size)}, ${dateName(dayAt(zone, Date.parse(x.updated)), today)}`} href={hrefOf(x)} />)}</Rows></div>;
+}
+
+function OnThisDevice() {
+  const here = onDevice(); if (!canKeep.value) return <div><Label>On this device</Label><Text tone="mut">{NO_KEEPING}</Text></div>; if (!here) return <div><Label>On this device</Label><Waiting lines={2} label="Looking at this device" /></div>;
+  const some = here.files > 0 || here.asked.length > 0, stateOf = (r: typeof here.asked[number]) => r.state === 'here' ? '' : r.state === 'full' ? 'there isn’t room for the rest' : online.value ? 'on its way' : 'the rest come once you’re connected';
+  const said = (r: typeof here.asked[number]) => { const has = r.folder ? r.files ? `${count(r.files, 'file')}, ${sizeName(r.size)}` : r.state === 'here' ? 'Nothing in it yet' : '' : r.size || r.state === 'here' ? sizeName(r.size) : '', more = !has && r.state === 'full' ? 'there isn’t room for it' : !has && !online.value ? 'it comes once you’re connected' : stateOf(r); return has && more ? `${has}, ${more}` : has || more.charAt(0).toUpperCase() + more.slice(1); };
+  return <div><Label>On this device</Label><Stack gap={3}>{some ? <Text live>{`${count(here.files, 'file')}, ${sizeName(here.size)}`}</Text> : null}<Text size={2} tone="mut">{some ? 'These open with no connection. What you’ve only opened stays while there’s room; what you’ve asked for stays until you take it off.' : 'Nothing’s kept on this device yet. What you open stays for a while, and you can keep a file or a folder here from its own page.'}</Text>
+    {here.asked.length > 0 && <Rows>{here.asked.map((r) => <Thing key={r.id} glyph={r.folder ? 'folder' : 'file'} title={r.title || 'Untitled'} detail={said(r)} href={r.folder ? `/library/folder/${r.id}` : `/file/${r.id}`} end={<Button label={`Take off “${r.title || 'Untitled'}”`} onClick={() => { void takeOff(r); }}>Take off</Button>} />)}</Rows>}
+    {some && <><Button wide onClick={() => { void takeAllOff(); }}>Take them all off</Button><Text size={2} tone="mut">They stay in your Library.</Text></>}</Stack></div>;
+}
+
+type Files = AnswerOf<'moves.list'>['moves'][number];
+/** How files are coming across from the older InFlite: '3 files came across'. */
+export function acrossSaid(m: Files): string {
+  const p = m.parts.find((x) => x.id === 'files') ?? m.parts[0], here = p?.here ?? 0, there = p?.there ?? here, held = m.parts.reduce((n, x) => n + x.held, 0);
+  return held ? `${held.toLocaleString('en-GB')} ${held === 1 ? 'needs' : 'need'} a look` : m.state === 'stuck' || m.parts.some((x) => x.state === 'stuck' || x.needs) ? 'Something needs a look' : m.state === 'moved' ? here ? `${count(here, 'file')} came across` : 'There was nothing to bring' : m.state === 'returning' ? 'Going back' : m.state === 'offered' ? there ? `${count(there, 'file')} can come across` : 'Your files can come across' : there ? `${here.toLocaleString('en-GB')} of ${there.toLocaleString('en-GB')} are here so far` : 'On their way';
+}
+function FromOlder() { const files = useRoute('moves.list', {}, { fresh: 60e3 }).data?.moves.find((m) => m.id === 'files'); return files ? <Rows><Row wrap title="From the older InFlite" detail={acrossSaid(files)} href="/settings/moved" /></Rows> : null; }

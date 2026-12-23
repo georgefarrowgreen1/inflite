@@ -1,5 +1,5 @@
 // Routes: keeping where one goes in a few characters, and drawing it. Pure.
-import { distance, height } from '../../parts/words.ts';
+import { distance, height, longWay } from '../../parts/words.ts';
 
 export type Line = [number, number][];
 /** Google's encoded polyline, to five places (about a metre): what every other program reads too. */
@@ -35,4 +35,7 @@ export function lineSaid(line: Line, metres: number, climb: number): string {
 }
 /** Minutes, for a saved route that doesn't say: level riding at 24 km/h, and a minute more for each ten metres up. */
 export const guessMinutes = (metres: number, climb: number) => Math.round(metres / 400 + climb / 10);
-export const kmFrom = (s: string): number | null => { const m = /^\s*(\d{1,3})(?:\.(\d))?\s*(?:km)?\s*$/i.exec(s), n = m ? Number(`${m[1]}.${m[2] ?? 0}`) : NaN; return n >= 1 && n <= 300 ? n * 1000 : null; };
+/** The longest route there can be, in whichever they read. */
+export const longest = () => Math.floor(300_000 / longWay().metres);
+/** What's typed for how far, as metres: in what they read, unless it says which. Null when it isn't a distance a route can be. */
+export const metresFrom = (s: string): number | null => { const m = /^\s*(\d{1,3})(?:\.(\d))?\s*(?:(km|kilomet(?:re|er)s?)|(mi|miles?))?\s*$/i.exec(s), n = m ? Math.round(Number(`${m[1]}.${m[2] ?? 0}`) * (m[3] ? 1000 : m[4] ? 1609.344 : longWay().metres)) : NaN; return n >= 1000 && n <= 300_000 ? n : null; };

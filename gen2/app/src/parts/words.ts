@@ -1,6 +1,8 @@
 // The words for days, times, lengths, distances and money, the same on every screen and the same as core's own.
-// Pure: each is told the zone and what today is, and never asks the machine. `useNow()` in ./now.ts gives both.
-import type { Item, ItemData } from '@inflite/contract';
+// Pure: each is told the zone and what today is, and never asks the machine. `useNow()` in ./now.ts gives both. Only the units
+// someone reads are known here, so that every figure follows them.
+import { signal } from '@preact/signals';
+import type { Item, ItemData, UnitsKept } from '@inflite/contract';
 
 /** How numbers are written. InFlite speaks British English wherever it is. */
 export const LOCALE = 'en-GB';
@@ -74,10 +76,6 @@ export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocale
 export const listOf = (all: string[], and = 'and') => all.length < 2 ? all[0] ?? '' : `${all.slice(0, -1).join(', ')} ${and} ${all[all.length - 1]}`;
 /** "75 min", "3 hours", "2 h 30 min" */
 export function lengthName(minutes: number): string { const m = Math.round(minutes), h = Math.floor(m / 60), over = m % 60; return m === 60 ? '1 hour' : m < 120 && over || m === 0 ? `${m} min` : !over ? count(h, 'hour') : `${h} h ${over} min`; }
-/** "48 km", "9.5 km" */
-export const distance = (metres: number) => `${metres < 9950 ? (metres / 1000).toFixed(1).replace(/\.0$/, '') : Math.round(metres / 1000).toLocaleString(LOCALE)} km`;
-/** "610 m" */
-export const height = (metres: number) => `${Math.round(metres).toLocaleString(LOCALE)} m`;
 /** How many of a currency's small units make one: 100 pence, 1 yen. */
 export function unitsOf(currency: string): number { try { return 10 ** (new Intl.NumberFormat(LOCALE, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2); } catch { return 100; } }
 /** "£42.10", "£12". Without a sign, unless `sign`: the words beside it say which way it went. */
@@ -87,8 +85,32 @@ export function money(minor: number, currency: string, o: { sign?: boolean } = {
 }
 /** "3 KB", "1.2 MB" */
 export function sizeName(bytes: number): string { const u = ['bytes', 'KB', 'MB', 'GB']; let n = bytes, i = 0; while (n >= 1000 && i < 3) { n /= 1000; i++; } return !i ? count(n, 'byte') : `${n < 10 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n)} ${u[i]}`; }
+
+/* ---- figures in the units someone reads. What's kept, sent and worked out is metric (°C, km/h, mm, metres, hPa), and only the words are changed ---- */
+export type Units = UnitsKept;
+/** The usual ones, for anyone who's never chosen. */
+export const METRIC: Units = { temp: 'c', speed: 'kmh', rain: 'mm', distance: 'km', pressure: 'hpa' };
+/** What they've chosen, or METRIC itself until they have (./chosen-units.ts sees to it). Everything below says its figure in these unless it's given others, so a screen that shows one follows them. */
+export const units = signal<Units>(METRIC);
+const KINDS: { [K in keyof Units]: readonly Units[K][] } = { temp: ['c', 'f'], speed: ['kmh', 'mph', 'ms', 'kn'], rain: ['mm', 'in'], distance: ['km', 'mi'], pressure: ['hpa', 'inhg', 'mmhg'] };
+/** What a device kept, with the usual for anything it can't make sense of. Before there was one for distance, it went with the wind's. */
+export function unitsFrom(kept: string | null): Units {
+  let x: Partial<Units> = {}; try { x = JSON.parse(kept ?? '{}') as Partial<Units> ?? {}; } catch { /* the usual, then */ }
+  const pick = <K extends keyof Units>(k: K, or: Units[K]): Units[K] => KINDS[k].includes(x[k] as Units[K]) ? x[k] as Units[K] : or; return { temp: pick('temp', 'c'), speed: pick('speed', 'kmh'), rain: pick('rain', 'mm'), distance: pick('distance', x.speed === 'mph' ? 'mi' : 'km'), pressure: pick('pressure', 'hpa') };
+}
+const FAST: Record<Units['speed'], [number, string]> = { kmh: [1, 'km/h'], mph: [.621371, 'mph'], ms: [1 / 3.6, 'm/s'], kn: [.539957, 'knots'] };
+const LONG = { km: { metres: 1000, one: 'km', many: 'kilometres', fast: 'km/h' }, mi: { metres: 1609.344, one: 'mile', many: 'miles', fast: 'mph' } };
+/** What a long way is counted in: how many metres one is, what it's called, and how fast something goes in it. */
+export const longWay = (u: Units = units.value) => LONG[u.distance];
+export const inTemp = (c: number, u: Units = units.value) => u.temp === 'f' ? c * 1.8 + 32 : c, inSpeed = (kmh: number, u: Units = units.value) => kmh * FAST[u.speed][0], inHeight = (metres: number, u: Units = units.value) => u.distance === 'mi' ? metres / .3048 : metres;
 /** "12°", "−3°" */
-export const degrees = (c: number) => { const n = Math.round(c); return `${n < 0 ? '−' : ''}${Math.abs(n)}°`; };
+export const degrees = (c: number, u?: Units) => { const n = Math.round(inTemp(c, u)); return `${n < 0 ? '−' : ''}${Math.abs(n)}°`; };
+/** The wind: "14 km/h", "9 mph" */
+export const speed = (kmh: number, u?: Units) => `${Math.round(inSpeed(kmh, u))} ${FAST[(u ?? units.value).speed][1]}`;
+/** "48 km", "9.5 km", "30 miles" */
+export function distance(metres: number, u?: Units): string { const { metres: per, one, many } = longWay(u), n = metres / per, s = n < 9.95 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n).toLocaleString(LOCALE); return `${s} ${one === 'km' || s === '1' ? one : many}`; }
+/** "610 m", or "2,001 ft" with miles. */
+export const height = (metres: number, u: Units = units.value) => `${Math.round(inHeight(metres, u)).toLocaleString(LOCALE)} ${u.distance === 'mi' ? 'ft' : 'm'}`;
 
 /* ---- repeats and reminders ---- */
 type Repeat = NonNullable<ItemData['event']['repeat']>;

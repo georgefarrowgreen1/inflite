@@ -25,7 +25,7 @@ test('when something is, whole', () => {
   assert.equal(w.whenName({ allDay: '2026-12-26' }, L, today), 'Saturday 26 December'); assert.equal(w.whenName({ allDay: '2026-12-26', allDayUntil: '2026-12-28' }, L, today), '26 to 28 December'); assert.equal(w.whenName({}, L, today), '');
 });
 test('amounts', () => {
-  assert.deepEqual([75, 60, 180, 150, 45, 0].map(w.lengthName), ['75 min', '1 hour', '3 hours', '2 h 30 min', '45 min', '0 min']); assert.deepEqual([48000, 9500, 62000, 900].map(w.distance), ['48 km', '9.5 km', '62 km', '0.9 km']); assert.equal(w.height(1610), '1,610 m');
+  assert.deepEqual([75, 60, 180, 150, 45, 0].map(w.lengthName), ['75 min', '1 hour', '3 hours', '2 h 30 min', '45 min', '0 min']); assert.deepEqual([48000, 9500, 62000, 900].map((m) => w.distance(m)), ['48 km', '9.5 km', '62 km', '0.9 km']); assert.equal(w.height(1610), '1,610 m');
   assert.deepEqual([w.money(-4210, 'GBP'), w.money(1200, 'GBP'), w.money(-500, 'JPY'), w.money(-4210, 'EUR', { sign: true }), w.money(4210, 'GBP', { sign: true }), w.money(100, 'nope')], ['£42.10', '£12', '¥500', '−€42.10', '+£42.10', '1.00 nop']);
   assert.deepEqual([1, 900, 1200, 2_400_000, 48_000_000].map(w.sizeName), ['1 byte', '900 bytes', '1.2 KB', '2.4 MB', '48 MB']); assert.equal(w.listOf(['Maya', 'Tom', 'Ada']), 'Maya, Tom and Ada'); assert.equal(w.degrees(-3.2), '−3°'); assert.equal(w.count(1200, 'mile'), '1,200 miles');
 });

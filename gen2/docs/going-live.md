@@ -116,7 +116,7 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 
 | Can’t go back past | While |
 | --- | --- |
-| 2.1.1 | Anyone’s notes, calendar, people or reminders live here. It lifts once everyone has gone back, in Settings, Moved from the older InFlite |
+| 2.1.1 | Anyone’s notes, calendar, people or reminders live here. It lifts once everyone has gone back, in Settings, From the older InFlite |
 | 2.1.1 | From 2.1.2 on, for good: files can share what’s stored |
 
 - **What can’t be checked counts.** If Cloudflare doesn’t answer the question, try again before anything else.

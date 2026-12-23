@@ -2,7 +2,7 @@
 // what's in the Bin and what files were before too, but never a copy, which is the same bytes. A file on its way up has
 // its room kept from the start, so that two can't both have the last of it. (A copy of someone else's has to fit all the same: `borrow`)
 import { Refused } from '@inflite/contract';
-import { type Handlers } from '@inflite/server';
+import { iso, type Handlers } from '@inflite/server';
 import type { Env } from './env.ts';
 import { brief, toItem, visible, type Row } from './store.ts';
 import { known } from './stored.ts';
@@ -40,7 +40,7 @@ export async function room(env: Env, owner: string, me: string, size: number, no
   const { bin, versions: was } = (await env.DB.prepare(SUMS).bind(me).first<Sums>())!, need = r.kept + r.coming + size - limit;
   const how = bin && bin >= need ? `Empty the Bin to get ${said(bin)} back.` : was && was >= need ? `Clear earlier versions of your files, in Settings, to get ${said(was)} back.` : bin && was && bin + was >= need ? `Empty the Bin and clear earlier versions of your files, in Settings, to get ${said(bin + was)} back.`
     : `Remove something large, then empty the Bin${bin ? `, which has ${said(bin)} in it already` : ''}.`;
-  throw new Refused('too_big', left < 1 ? `That’s ${said(size)}, and you have no room left. ${how}` : said(size) === said(left) ? `That’s just more than the ${said(left)} you have left. ${how}` : `That’s ${said(size)}, and you have ${said(left)} left. ${how}`);
+  throw new Refused('too_big', left < 1 ? `That’s ${said(size)}, and you have no room left. ${how}` : said(size) === said(left) ? `That’s just more than the ${said(left)} you have left. ${how}` : `That’s ${said(size)}, and you have ${said(left)} left. ${how}`, { field: 'room' });
 }
 /** Writes an upload down, only if there's still room for it. */
 export const begin = async (env: Env, u: Upload, owner: string): Promise<boolean> => !!await env.DB.prepare(`INSERT INTO uploads (${COLS.join(', ')}) SELECT ${COLS.map((_, i) => `?${i + 1}`).join(', ')} WHERE ${fits('?13', '?7', '?11', '?14')} RETURNING id`).bind(...COLS.map((k) => u[k]), owner, roomIn(env)).first();
@@ -70,6 +70,6 @@ export const roomViews: Pick<Handlers<'core', Env>, 'files.room'> = {
       db.prepare(`SELECT * FROM items i WHERE i.owner = ?1 AND i.type = 'document' ${LIVE} AND ${FILE} IS NOT NULL AND i.space IN (SELECT value FROM json_each(?2)) ORDER BY json_extract(i.data, '$.size') DESC, i.updated DESC, i.id LIMIT 10`).bind(me, JSON.stringify(await visible(db, c.actor))),
     ]);
     const sum = sums!.results[0] as unknown as Sums;
-    return { used: sum.kept + Number(coming!.results[0]!.n), limit: roomIn(c.env), bin: sum.bin, versions: sum.versions, count: Number(files!.results[0]!.n), largest: (largest!.results as unknown as Row[]).map((r) => { const i = toItem(r, c.actor); return { ...brief({ ...i, title: i.title || 'Untitled' }, c.actor.zone), size: i.type === 'document' ? i.data.size ?? 0 : 0 }; }) };
+    return { used: sum.kept + Number(coming!.results[0]!.n), limit: roomIn(c.env), bin: sum.bin, versions: sum.versions, count: Number(files!.results[0]!.n), now: iso(+c.now), largest: (largest!.results as unknown as Row[]).map((r) => { const i = toItem(r, c.actor); return { ...brief({ ...i, title: i.title || 'Untitled' }, c.actor.zone), size: i.type === 'document' ? i.data.size ?? 0 : 0 }; }) };
   },
 };

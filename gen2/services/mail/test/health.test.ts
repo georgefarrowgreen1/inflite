@@ -33,10 +33,10 @@ test('new mail that can’t be read in shows, and so does a store that isn’t a
   const was = console.error; console.error = () => {}; s.env.MAIL.list = async () => { throw new Error('storage is down'); }; const h = await s.look(); console.error = was; assert.equal(h.ok, false); assert.deepEqual(bad(h), ['Where messages are kept isn’t answering.']); assert.equal(h.numbers.length, 2);
 });
 test('the daily look not done by one in the morning says the timer has stopped; just after midnight it doesn’t', async () => {
-  const s = await stage(); assert.equal((await s.look(Date.parse('2026-12-23T00:20:00Z'))).ok, true); const h = await s.look(Date.parse('2026-12-23T01:10:00Z')); assert.equal(h.ok, false); assert.deepEqual(bad(h), ['It hasn’t run today.']);
+  const s = await stage(); assert.equal((await s.look(Date.parse('2026-12-23T00:20:00Z'))).ok, true); const h = await s.look(Date.parse('2026-12-23T01:10:00Z')); assert.equal(h.ok, false); assert.deepEqual(bad(h), ['The daily look through mail hasn’t run today.']);
   const none = world(); assert.deepEqual((await healthy(none.env, NOW)).jobs!.map((j) => j.name), ['Sending mail'], 'with nobody here there’s nothing to look through');
 });
 test('a database over half full is said before it’s full', async () => {
   const s = await stage(), all = s.env.DB.batch.bind(s.env.DB); let size = 3.2e6; s.env.DB.batch = (async (x: D1PreparedStatement[]) => (await all(x)).map((r) => ({ ...r, meta: { ...r.meta, size_after: size } }))) as typeof s.env.DB.batch;
-  assert.equal(await s.n('Size of its database, in MB'), 3); assert.equal((await s.look()).ok, true); size = 5.1e9; assert.deepEqual(bad(await s.look()), ['Its database is over half full.']);
+  assert.equal(await s.n('Size of its database, in MB'), 3); assert.equal((await s.look()).ok, true); size = 5.1e9; assert.deepEqual(bad(await s.look()), ['The database for mail is over half full.']);
 });

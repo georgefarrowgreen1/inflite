@@ -66,7 +66,7 @@ async function healthy(env: Env, d: Deps): Promise<Health> {
     // (the last day's, and the last release's however long ago)
     db.prepare("SELECT at, by, ok, version, say FROM checks WHERE at > ?1 OR id = (SELECT max(id) FROM checks WHERE by = 'release') ORDER BY at DESC, id DESC LIMIT 200").bind(now - DAY),
   ]) as unknown as [D1Result<Record<'devices' | 'failing' | 'lost' | 'waits' | 'links' | 'down' | 'hooks' | 'telling', number>>, D1Result<Omit<Health['troubles'][number], 'first' | 'last'> & { first: number; last: number }>, D1Result<Omit<Health['gave'][number], 'at'> & { at: number }>, D1Result<{ at: number; by: Health['checks'][number]['by']; ok: number; version: string | null; say: string | null }>];
-  const n = counts.results[0]!, size = Number(counts.meta.size_after ?? 0), jobs: NonNullable<Health['jobs']> = size > HALF ? [{ name: 'Room for connections and notifications', at: iso(now), ok: false, say: 'Its database is over half full.' }] : [];
+  const n = counts.results[0]!, size = Number(counts.meta.size_after ?? 0), jobs: NonNullable<Health['jobs']> = size > HALF ? [{ name: 'Room for connections and notifications', at: iso(now), ok: false, say: 'The database for connections and notifications is over half full.' }] : [];
   return {
     ok: !jobs.length, jobs, telling: n.telling, numbers: [
       { label: 'Devices that are notified', n: n.devices }, { label: 'Devices that notifications aren’t getting to', n: n.failing }, { label: 'Devices that stopped by themselves in the last month', n: n.lost }, { label: 'Notifications waiting for quiet hours or a ride to end', n: n.waits },

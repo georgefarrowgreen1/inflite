@@ -52,7 +52,7 @@ async function yearsAt(c: C, spot: Spot): Promise<Record30 | null> {
 
 export const moreViews: Pick<Handlers<'core', Env>, 'weather.more'> = {
   'weather.more': async (c): Promise<AnswerOf<'weather.more'>> => {
-    const now = +c.now, q = c.query, u = c.actor?.units, o: Reads = { temp: q.temp ?? u?.temp ?? PLAIN.temp, rain: q.rain ?? u?.rain ?? PLAIN.rain };
+    const now = +c.now, q = c.query, u = c.actor?.units, o: Reads = { ...u, temp: q.temp ?? u?.temp ?? PLAIN.temp, rain: q.rain ?? u?.rain ?? PLAIN.rain };
     const spot = { lat: two(q.lat), lon: two(q.lon) }, [mine, { outings, also }] = await Promise.all([theirs(c, spot), wanted(c)]), purse = purseFor(c.actor, mine), wet = outings.some((x) => x === 'swim' || x === 'sail');
     const [f, then, years, fine, water] = await Promise.all([forecast(c.env, spot, now, purse), asItWas(c.env.DB, spot, now), yearsAt(c, spot), also.length ? beside(c, finer(c.env, spot, now, purse)) : undefined, wet ? beside(c, shore(c.env, spot, now, purse)) : undefined]);
     const ahead = f.hours.some((h) => Date.parse(h.at) > now), normal = years && compared(years, f, now, o);

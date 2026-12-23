@@ -211,9 +211,10 @@ async function calendars(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
   const part = 'gen1-calendar', w = was(r), { api } = await h.open(part, actor), without = new Set(w.without ?? []), link = { ...w.link }, words: string[] = [], late: string[] = [], hand: string[] = []; let waits = false;
   const all = (await subscribed(h, actor, api)).filter((c) => !without.has(c.id)), cons = await rowsOf(h.env, h.account), samples = recalled<Record<string, string[]>>(h, feedsKey) ?? {};
   for (const cal of all) {
-    let to: string | null = link[cal.id] && going(cons.find((x) => x.id === link[cal.id]) ?? null) ? link[cal.id]! : null;
-    if (!to && cal.url) try { to = await h.follow(actor, cal.url, cal.name); } catch (e) { h.signal.throwIfAborted(); if (!(e instanceof Refused)) broke('move:calendar', { name: 'calendar' }); late.push(cal.name); continue; }
-    if (!to) to = await byHand(h, actor, cal, new Set(Object.values(link)), cons); if (!to) { hand.push(cal.name); continue; }
+    let unread = false, to: string | null = link[cal.id] && going(cons.find((x) => x.id === link[cal.id]) ?? null) ? link[cal.id]! : null;
+    if (!to && cal.url) try { to = await h.follow(actor, cal.url, cal.name); } catch (e) { h.signal.throwIfAborted(); if (!(e instanceof Refused)) broke('move:calendar', { name: 'calendar' }); unread = true; }
+    // (one whose link has stopped working may have been connected again at a new address)
+    if (!to) to = await byHand(h, actor, cal, new Set(Object.values(link)), cons); if (!to) { (unread ? late : hand).push(cal.name); continue; }
     if (link[cal.id] !== to) { link[cal.id] = to; await h.put(r, { was: { link: { [cal.id]: to } } }); }
     // (the old copies go only once the new ones are here. One with nothing in it, where there was something, isn't the same one)
     const con = await rowOf(h.env, h.account, to); if (con && live(con) && con.last === null && con.fails < 3) { waits = true; continue; } if (!con || con.fails || !live(con)) { late.push(cal.name); continue; }

@@ -1,11 +1,15 @@
 // Choosing people, a place or a file, inside whatever sheet or screen needs one.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Button, Field, FileButton, Hidden, Label, Line, Person, Progress, Row, Rows, Sheet, Stack, Text, WholeTick } from '@inflite/ui';
+import { Button, Field, FileButton, Hidden, Label, Line, Person, Progress, Row, Rows, Sheet, Stack, Text, Waiting, WholeTick } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
-import { failed, online, upload, useRoute, type CallFailed } from '../data.ts';
+import { failed, items, online, upload, useRoute, type CallFailed } from '../data.ts';
+import { faceOf } from './faces.ts';
 import { useInHand } from './in-hand.ts';
-import { kindOf } from './kinds.ts';
-import { count } from './words.ts';
+import { keptHere } from './kept-files.ts';
+import { detailOf, kindOf } from './kinds.ts';
+import { useNow } from './now.ts';
+import { More } from './state.tsx';
+import { count, listOf, sizeName } from './words.ts';
 
 /** What someone typed, once they've paused: so that a search isn't asked for at every letter. */
 export function useSettled<T>(value: T, ms = 250): T { const [v, set] = useState(value); useEffect(() => { const t = setTimeout(() => set(() => value), ms); return () => clearTimeout(t); }, [value, ms]); return v; }
@@ -16,7 +20,7 @@ export function PeoplePick({ label = 'Who’s in it', value, onChange }: { label
   const s = q.trim().toLowerCase(), left = everyone.filter((p) => !value.includes(p.id) && (!s || p.name.toLowerCase().includes(s))), found = left.filter((p) => s || p.kind === 'person').slice(0, 5);
   return <Stack gap={2}><Field label={label} type="search" value={q} onInput={set} placeholder="Find someone" hint={error && !data ? error.message : undefined} onEnter={() => { if (s && found[0]) { onChange([...value, found[0].id]); set(''); } }} />
     {value.length > 0 && <Line gap={2}>{value.map((id) => <Button key={id} glyph="close" label={`Take out ${nameOf(id)}`} onClick={() => onChange(value.filter((x) => x !== id))}>{nameOf(id)}</Button>)}</Line>}
-    {found.length > 0 && <Rows>{found.map((p) => <Person key={p.id} id={p.id} name={p.name} group={p.kind === 'business'} detail={p.detail} onOpen={() => { onChange([...value, p.id]); set(''); }} />)}</Rows>}
+    {found.length > 0 && <Rows>{found.map((p) => <Person key={p.id} id={p.id} name={p.name} src={faceOf(p.account)} group={p.kind === 'business'} detail={p.detail} onOpen={() => { onChange([...value, p.id]); set(''); }} />)}</Rows>}
     <Hidden live>{value.length ? `${count(value.length, 'person', 'people')} chosen` : ''}</Hidden>{s && data && !found.length && <Text size={2} tone="mut">No one you know has that name. Add them in People first.</Text>}</Stack>;
 }
 
@@ -45,14 +49,35 @@ export function useUploads(to: { space?: string; folder?: string } = {}, onDone:
   };
   useInHand(all.some((u) => !u.error)); return { all, put };
 }
-/** The files on their way up, each with a way to stop it, or to try again. */
-export const Uploads = ({ all }: { all: Putting[] }) => !all.length ? null : <Rows>{all.map((u) => <Row key={u.id} title={u.name} detail={u.error ? u.error.message : <Progress label={u.paused ? `Waiting for your connection${u.done ? `, ${Math.round(u.done * 100)}% up` : ''}` : u.done >= 1 ? 'Nearly there' : !u.done ? 'Waiting its turn' : `${Math.round(u.done * 100)}% up`} value={u.done} />} wrap end={<>{u.again && u.error && <Button onClick={u.again}>Try again</Button>}<Button label={`Stop adding ${u.name}`} onClick={u.stop}>{u.error ? 'Leave it' : 'Stop'}</Button></>} />)}</Rows>;
-/** Chooses a file: from this device, which puts it in the Library on the way, or one that's there already. */
-export function FilePick({ title = 'Choose a file', space, accept, onPick, onClose }: { title?: string; space?: string; accept?: string; onPick: (file: Brief | Item) => void; onClose: () => void }) {
-  const [q, set] = useState(''), asked = useSettled(q.trim()), files = useRoute('library.get', { query: { kind: 'file' } }), search = useRoute('search', asked ? { query: { q: asked, type: 'document' } } : null, { keep: false, hold: true }), up = useUploads({ space }, onPick);
-  const all = ((asked ? search.data?.results : files.data?.items) ?? []).filter((x) => kindOf(x) === 'file');
-  return <Sheet title={title} onClose={onClose}><FileButton onPick={(f) => up.put(f.slice(0, 1))} accept={accept} disabled={!online.value} wide>From this device</FileButton>{!online.value && <Text size={2} tone="mut">Adding a file needs a connection.</Text>}<Uploads all={up.all} />
-    <Field label="Find it in your Library" type="search" value={q} onInput={set} />{all.length > 0 ? <div><Label>{asked ? 'Found' : 'Recent files'}</Label><Rows>{all.slice(0, 20).map((x) => <Row key={x.id} title={x.title} detail={x.detail} onOpen={() => onPick(x)} />)}</Rows></div> : (asked ? search.data : files.data) && <Text size={2} tone="mut">{asked ? 'No file has that in its name.' : 'There are no files in your Library yet.'}</Text>}</Sheet>;
+/** How much was used when there first wasn't room for one: trying it again is no use until that's less. */
+const full = new WeakMap<CallFailed, number>();
+function Refused({ of: u, error }: { of: Putting; error: CallFailed }) {
+  const short = error.field === 'room', used = useRoute('files.room', short ? {} : null).data?.used, was = full.get(error); if (short && used !== undefined && was === undefined) full.set(error, used);
+  return <Stack gap={2}><span>{error.message}</span><Line gap={2}>{short && !(used! < was!) ? <Button href="/settings/storage">Open Storage</Button> : u.again && <Button label={`Try again: ${u.name}`} onClick={u.again}>Try again</Button>}<Button label={`Leave it: ${u.name}`} onClick={u.stop}>Leave it</Button></Line></Stack>;
+}
+/** The files on their way up, each with a way to stop it. One that couldn't go says why, with what to do about it under that: on a phone there's no room for both beside it. */
+export const Uploads = ({ all }: { all: Putting[] }) => !all.length ? null : <Rows>{all.map((u) => <Row key={u.id} title={u.name} wrap detail={u.error ? <Refused of={u} error={u.error} /> : <Progress label={u.paused ? `Waiting for your connection${u.done ? `, ${Math.round(u.done * 100)}% up` : ''}` : u.done >= 1 ? 'Nearly there' : !u.done ? 'Waiting its turn' : `${Math.round(u.done * 100)}% up`} value={u.done} />}
+  end={!u.error && <Button label={`Stop adding ${u.name}`} onClick={u.stop}>Stop</Button>} />)}</Rows>;
+interface Picking { title?: string; space?: string; /** what this device offers, as a file field says it */ accept?: string; /** the most one can be, in bytes: with `several`, all of them together. Bigger ones are shown, and can't be chosen */ most?: number; /** only those with these endings: ['.fit', '.gpx'] */ kinds?: string[]; /** false: only what's in the Library already, for whoever has a button of their own for this device's */ own?: boolean; /** the file itself is read here (bytesOf), so with no connection only those on this device can be chosen */ reads?: boolean; onClose: () => void }
+const FEW = 20;
+/** Chooses a file: from this device, which puts it in the Library on the way, or one that's there already, in whichever folder. `several`, given in place of `onPick`, takes as many as they like, all at once. */
+export function FilePick({ title, space, accept, most = Infinity, kinds, own = true, reads, several, onPick, onClose }: Picking & ({ onPick: (file: Brief | Item) => void; several?: undefined } | { several: (files: (Brief | Item)[]) => void; onPick?: undefined })) {
+  const [q, set] = useState(''), [shown, show] = useState(FEW), [here, got] = useState<Item[]>([]), [chosen, choose] = useState<(Brief | Item)[]>([]), [big, tooBig] = useState(''), asked = useSettled(q.trim()), files = useRoute('library.get', { query: { kind: 'file' } }), search = useRoute('search', asked ? { query: { q: asked, type: 'document' } } : null, { keep: false, hold: true }), { zone, now } = useNow();
+  // (every file this device knows of, in folders too, so that it's all here with no connection. What's inside them is for search to find)
+  useEffect(() => { let on = true; void items.all((i) => i.type === 'document' && i.data.kind === 'file').then((all) => { if (on) got(all.sort((a, b) => b.updated.localeCompare(a.updated))); }); return () => { on = false; }; }, [files.data]);
+  const add = (f: Brief | Item) => { if (several) choose((was) => [...was.filter((x) => x.id !== f.id), f]); else onPick(f); }, up = useUploads({ space }, add), words = asked.toLowerCase(), ends = (name: string) => !kinds || kinds.some((k) => name.toLowerCase().endsWith(k.toLowerCase())), fits = (x: Brief | Item) => kindOf(x) === 'file' && ends(x.title), byId = new Map(here.map((i) => [i.id, i])), seen = new Set<string>();
+  const sizeOf = (x: Brief | Item) => { const i = 'data' in x ? x : byId.get(x.id); return i?.type === 'document' ? i.data.size ?? 0 : 0; }, used = several ? chosen.reduce((n, x) => n + sizeOf(x), 0) : 0, isOn = (x: { id: string }) => chosen.some((y) => y.id === x.id);
+  const all = [...(asked ? here.filter((x) => x.title.toLowerCase().includes(words)) : [...chosen, ...here]), ...(asked ? search.data?.results : files.data?.items) ?? []].filter((x) => fits(x) && !seen.has(x.id) && !!seen.add(x.id)).map((x) => byId.get(x.id) ?? x);
+  // (a device can offer more than it's asked for)
+  const take = (given: File[]) => { const f = given.filter((x) => ends(x.name)); if (f.length < given.length) { tooBig(`Choose ${listOf(kinds!, 'or')} files.`); if (!f.length) return; } let left = most - used; const ok = f.filter((x) => { const fit = x.size <= left; if (fit && several) left -= x.size; return fit; }), out = f.length - ok.length; if (out || f.length === given.length) tooBig(!out ? '' : out === 1 ? `“${f.find((x) => !ok.includes(x))!.name}” is too large for a message.` : `${count(out, 'file')} are too large for a message.`); up.put(ok); };
+  const row = (x: Brief | Item) => {
+    const size = sizeOf(x), on = isOn(x), no = size > most ? 'Too large for a message' : !on && size > most - used ? 'Too large with the others' : reads && !online.value && !keptHere.value.has(x.id) ? 'It isn’t on this device, so it needs a connection' : '', detail = no || ('data' in x ? detailOf(x, zone, now) : x.detail);
+    return no ? <Row wrap key={x.id} title={x.title} detail={no} end={size ? sizeName(size) : undefined} /> : several ? <TickRow key={x.id} label={x.title} detail={detail} on={on} onChange={(on) => { if (on) add(x); else choose(chosen.filter((y) => y.id !== x.id)); }} /> : <Row key={x.id} title={x.title} detail={detail} onOpen={() => onPick(x)} />;
+  };
+  return <Sheet title={title ?? (own ? several ? 'Choose files' : 'Choose a file' : 'From your Library')} onClose={onClose} footer={several && <Button kind="go" disabled={!chosen.length || up.all.some((u) => !u.error)} onClick={() => several(chosen)}>{chosen.length > 1 ? `Add ${chosen.length} files` : 'Add'}</Button>}><Stack>
+    {own && <><FileButton multiple={!!several} onPick={(f) => take(several ? f : f.slice(0, 1))} accept={accept ?? kinds?.join(',')} disabled={!online.value} wide>From this device</FileButton>{!online.value && <Text size={2} tone="mut">Adding a file needs a connection.</Text>}{big && <Text tone="bad" live>{big}</Text>}<Uploads all={up.all} /></>}
+    <Field label="Find it in your Library" type="search" value={q} onInput={(v) => { set(v); show(FEW); }} />
+    {all.length > 0 ? <div><Label>{asked ? 'Found' : 'Recent files'}</Label><Rows>{all.slice(0, shown).map(row)}</Rows><More next={all.length > shown ? 'more' : null} onMore={() => show(shown + 40)} /></div> : asked ? !search.waiting && <Text size={2} tone="mut" live>No file has that in its name.</Text> : files.waiting ? <Waiting label="Opening your files" /> : <Text size={2} tone="mut">{kinds ? `There are no ${listOf(kinds, 'or')} files in your Library yet.` : 'There are no files in your Library yet.'}</Text>}</Stack></Sheet>;
 }
 /** Several things ticked in a list, each wherever its row's pressed, for packing, sharing or choosing. */
 export const TickRow = ({ label, detail, on, onChange }: { label: string; detail?: string; on: boolean; onChange: (on: boolean) => void }) => <WholeTick label={label} detail={detail} on={on} onChange={onChange} />;
