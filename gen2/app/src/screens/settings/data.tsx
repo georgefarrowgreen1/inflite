@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Banner, Button, Empty, Field, KeyNames, Label, Row, Rows, Select, Stack, Text } from '@inflite/ui';
 import { call, confirmThen, me, signedIn, signedOut, unsent, useRoute, waiting } from '../../data.ts';
+import { home } from '../../chat/home.ts';
 import { go } from '../../router.ts';
 import { useCopy } from '../../parts/copy.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
@@ -44,13 +45,13 @@ export function Delete() {
 
 /* (only what works: a key that's listed and does nothing is worse than one that's not listed) */
 const HOLD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
-const KEYS: { label: string; /** only for who has Mail */ mail?: true; keys: [string, string[], string?][] }[] = [
+const KEYS: { label: string; /** only for who has Mail */ mail?: true; /** only while chats live here: the older Chat hasn’t these */ here?: true; keys: [string, string[], string?][] }[] = [
   { label: 'Anywhere', keys: [['Go to the next thing', ['Tab']], ['Go back one', ['Shift', 'Tab']], ['Open it, or press it', ['Enter']], ['Close what’s open', ['Esc'], 'A sheet, a menu, or the item beside the list']] },
   { label: 'In a menu or a few choices', keys: [['Move along', ['↑', '↓']]] },
   { label: 'Writing to Ask or in a chat', keys: [['Send it', ['Enter']], ['Start a new line', ['Shift', 'Enter']]] },
-  { label: 'In a chat', keys: [['Search it', ['/'], 'Or ' + HOLD + ' and F, from what’s been said'], ['Go to the next chat', ['Alt', '↓']], ['Go to the one before', ['Alt', '↑']], ['Change the last thing you said', ['↑'], 'When the box is empty'], ['Send it, whatever Enter does', [HOLD, 'Enter']], ['Leave what you’re doing', ['Esc'], 'Answering, changing, picking or searching']] },
-  { label: 'On a message', keys: [['Move through them', ['↑', '↓']], ['See what you can do', ['Enter']], ['Answer it', ['R']], ['Change it', ['E'], 'Yours, for a day'], ['Forward it', ['F']], ['Copy it', ['C']], ['Take it back, or delete it for you', ['Del']]] },
+  { label: 'In a chat', here: true, keys: [['Search it', ['/'], 'Or ' + HOLD + ' and F, from what’s been said'], ['Go to the next chat', ['Alt', '↓']], ['Go to the one before', ['Alt', '↑']], ['Change the last thing you said', ['↑'], 'When the box is empty'], ['Send it, whatever Enter does', [HOLD, 'Enter']], ['Leave what you’re doing', ['Esc'], 'Answering, changing, picking or searching']] },
+  { label: 'On a message', here: true, keys: [['Move through them', ['↑', '↓']], ['See what you can do', ['Enter']], ['Answer it', ['R']], ['Change it', ['E'], 'Yours, for a day'], ['Forward it', ['F']], ['Copy it', ['C']], ['Take it back, or delete it for you', ['Del']]] },
   { label: 'Writing mail', mail: true, keys: [['Send it', [HOLD, 'Enter']], ['Add a link', [HOLD, 'K']]] },
 ];
-export const Shortcuts = () => { const mail = useMayMail(); return <Stack>{KEYS.filter((g) => mail || !g.mail).map((g) => <div key={g.label}><Label>{g.label}</Label><Rows>{g.keys.map(([what, keys, more]) => <Row key={what} wrap title={what} detail={more} end={<KeyNames keys={keys} />} />)}</Rows></div>)}
+export const Shortcuts = () => { const mail = useMayMail(); return <Stack>{KEYS.filter((g) => (mail || !g.mail) && (!g.here || home.value === 'here')).map((g) => <div key={g.label}><Label>{g.label}</Label><Rows>{g.keys.map(([what, keys, more]) => <Row key={what} wrap title={what} detail={more} end={<KeyNames keys={keys} />} />)}</Rows></div>)}
   {mail && <div><Label>In Mail</Label><Rows><Row wrap title="See Mail’s own keys" detail="Moving through your mail, and dealing with it. Press this in Mail." href="/mail" end={<KeyNames keys={['?']} />} /></Rows></div>}</Stack>; };
