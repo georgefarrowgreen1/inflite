@@ -65,7 +65,8 @@ test('a phone filled by using it, with no connection: given, everything’s here
 
   // and given again: the older one opens from the device, and goes over by itself
   a.lay('home'); await p.close(); p = await c.newPage(); await p.goto(a.home); await ours(p); await until('nothing’s waiting', async () => (await stands())?.waiting === 0, 90_000); assert.deepEqual(await once(), ONCE); assert.ok((await inBoth()).every(([, n]) => n === 1));
-  await p.getByRole('navigation', { name: 'Places' }).waitFor(); assert.equal(await p.getByText('Something from the older InFlite needs you').count(), 0); assert.deepEqual(wrong, []);
+  // (all it asks of them is about the message, which only they can send. The note was sent from here and from there, and it's the same note)
+  await p.goto(`${a.home}/settings/moved`); await says(p, /^1 message wasn’t sent\. It’s in Drafts/); assert.equal(await p.getByText(/had also changed here/).count(), 0); assert.deepEqual(wrong, []);
 });
 
 test('open at a computer, with a note being written: it stays for as long as they write, then goes over by itself, and every word is here', { skip, timeout: 300_000 }, async () => {
