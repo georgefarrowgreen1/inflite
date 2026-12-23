@@ -20,7 +20,7 @@ const OWN = [
   [/#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|light-dark)\(/gi, 'a colour written down: use a token'],
   [/(?:[\s:])(?:white|black|red|green|blue|gr[ae]y|silver|orange|yellow|purple|pink|brown|navy|teal|lime)\s*[;!}]/gi, 'a colour written down: use a token'],
   [/font(?:-size)?\s*:[^;}]*\d(?:px|pt|em|vw)\b/gi, 'a text size that doesn’t follow the reader’s: use --t1 to --t7'], [/font-family\s*:(?!\s*(?:inherit|var\())/gi, 'a typeface of its own'],
-  [/@media[^{]*?\b(?!(?:700|699\.98|1080|1079\.98)px)\d[\d.]*(?:px|r?em)/gi, 'a width that isn’t one of the three (700px, 1080px)'], [/!important/gi, '!important'],
+  [/@media[^{]*?\b(?<!height:\s*)(?!(?:700|699\.98|1080|1079\.98)px)\d[\d.]*(?:px|r?em)/gi, 'a width that isn’t one of the three (700px, 1080px)'], [/!important/gi, '!important'],
 ];
 /** The one exemption. Astra's engine draws a road and, over it, what a rider reads at arm's length while it moves: that isn't made of rows and cards. Its pages in app/src are, like any others. */
 const EXEMPT = /^packages\/astra\//;
