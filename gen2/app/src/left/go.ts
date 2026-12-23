@@ -2,6 +2,7 @@
 // last thing before signing out. What the screens show of it is in state.ts.
 import { effect } from '@preact/signals';
 import { say } from '@inflite/ui';
+import { home } from '../chat/home.ts';
 import { call, items, load, me, online, state, upload } from '../data.ts';
 import { attach } from '../parts/post.ts';
 import { aside, sweep } from './aside.ts';
@@ -17,8 +18,8 @@ let gone = new AbortController(), held = false;
 export const ways: Ways = {
   look: () => call('left.look'), send: async (things) => (await call('left.send', { body: { things } })).done, seen: async (body) => call('left.seen', { params: { device: await device() }, body: { found: body.found, sent: body.sent, kept: body.kept, waiting: body.waiting } }), find: async (part, ref) => (await call('left.find', { query: { part, ref } })).to,
   make: (x) => items.make(x).kept, file: async (f, o) => (await upload(f, o, () => {}, gone.signal)).id, attach: async (f) => (await attach(f, () => {}, gone.signal)).id, draft: (id, body) => call('mail.draft', { params: { id }, body }),
-  // (Chat opens and brings them itself. While chats aren't here yet, or can't be opened, they're counted as waiting, and kept)
-  chat: async () => (await load.quietly(() => import('../chat/bring.ts'))).leftHere(),
+  // (Chat opens and brings them itself. While everyone's chats are still in the older one, or nobody can say, they're counted as waiting, and kept)
+  chat: async () => home.peek() === 'here' && (await load.quietly(() => import('../chat/bring.ts'))).leftHere(),
   // (Fitness asks about it itself, as it's theirs to keep or leave. It's over once they've said, and until then it's counted here)
   async fitness() { const { changes, ride } = await (await load.quietly(() => import('../parts/fit/older.ts'))).leftHere(); return !changes && !ride; },
   // (in pounds there and pence here. What it began with was nobody's choice, and what they've chosen here since stays)
