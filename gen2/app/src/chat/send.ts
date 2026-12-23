@@ -38,7 +38,7 @@ type Came = 'done' | 'again' | { trouble: Trouble } | { wait: number; words?: st
 const OUT = 'inflite:chat:out', SEND = 'inflite:chat:send:', AT_ONCE = 2, SELDOM = 60e3, /** how long something that was sent, and never answered, may still arrive */ AIR = 60e3, BROKEN = 6;
 /** What says nothing of whether it was done: it's asked again, as it was. */
 export const WAITS: ReadonlySet<string> = new Set(['offline', 'busy', 'slow_down', 'source_down', 'signed_out', 'broken']);
-const TOO_LONG = 'That’s too long to send in one.', GONE = 'That’s not there any more.';
+const TOO_LONG = 'That’s too long to send in one.', GONE = 'That’s not there any more.', LATE = 'You wrote this more than 30 days ago, and it hasn’t gone. Send it now, or delete it.';
 const no = (said: string): { trouble: Trouble } => ({ trouble: { why: 'no', said } }), bad = (words: string) => new CallFailed('bad_request', words), bare = ({ list: _, ...b }: Body) => JSON.stringify(b);
 /** Words that are too long are told of before any of it goes. */
 export function wordsFit(t: string): void { if (t.length > MOST.words) throw bad(`${TOO_LONG} Up to ${MOST.words.toLocaleString('en-GB')} letters will go.`); }
@@ -88,6 +88,7 @@ export function sender(d: SendDeps): Sender {
       await db.write([...drops(rows.filter((o) => o !== say)), { in: 'out', put: row(s?.chat ?? say!.chat, id, { do: how }) }]); return null;
     }); if (left?.length) await d.media.drop(left.map((f) => f.id));
   }
+  /** They've said that it's to go after all, however long ago it was written: it's from now. */ const asNew = (o: Out) => isStale(o, now()) ? { at: now() } : {};
   const waitingLater = async (id: string) => (await of(id)).find((o): o is Row<'later'> => o.do === 'later');
   const dueRight = (due: number) => { if (!(due > now() + 55e3 && due < now() + 366 * 864e5)) throw bad('Choose a time from a minute to a year from now.'); return new Date(due).toISOString(); };
 
@@ -130,7 +131,6 @@ export function sender(d: SendDeps): Sender {
 
   const does: { [D in Doing['do']]: (o: Row<D>, rows: Out[]) => Promise<Came> } = {
     async say(o, rows) {
-      if (isStale(o, now())) { await quick(async () => lapse(await of(o.id))); return 'done'; }
       const away = rows.find((x) => x.id === o.id && (x.do === 'back' || x.do === 'hide'));
       if (away) {
         await d.look(); if (await db.said(o.id)) { await write([{ in: 'out', drop: o.turn }, ...await d.media.up(o.files)]); return 'done'; }
@@ -138,7 +138,8 @@ export function sender(d: SendDeps): Sender {
       }
       // (its answer was lost, and it's come by itself since)
       const mine = async () => { const s = await db.said(o.id); if (s?.by !== account) return false; await write([{ in: 'out', drop: o.turn }, ...await reworded(o, s), { in: 'later', drop: o.id }, ...await d.media.up(o.files)]); return true; }; if (await mine()) return 'done';
-      const r = await ready(o); if (r === 'again' || 'trouble' in r) return r; const at = r.o as Row<'say'>, what = await d.open.waiting(at) as Body | null; if (!what) return no(lost);
+      // (written so long ago, it isn't said now as if it were new: they're asked. It stays, with its files and all that's to be done to it, until they've said)
+      if (isStale(o, now())) return no(LATE); const r = await ready(o); if (r === 'again' || 'trouble' in r) return r; const at = r.o as Row<'say'>, what = await d.open.waiting(at) as Body | null; if (!what) return no(lost);
       const done = async (w: Write[]): Promise<Came> => { await write([{ in: 'out', drop: o.turn }, ...w, { in: 'later', drop: o.id }, ...await d.media.up(at.files)]); return 'done'; };
       const go = async (): Promise<Came> => { const { said } = await call('chat.say', { params: { id: o.chat, msg: o.id }, body: { ...await sealed(at, { kind: 'said', chat: o.chat, id: o.id, n: 0 }, what, r.to), files: at.files.map((f) => f.id), ...named(at.named, r.to), ...(at.answers && r.to.n !== undefined ? { answers: at.answers } : {}) } }); return done(await come(said)); };
       // (one that was to go later isn't any more. Nothing else that's said waits for what's new)
@@ -252,9 +253,7 @@ export function sender(d: SendDeps): Sender {
       void (async () => { try { while (at.more && !over) { const h = at.hurry; at.more = at.hurry = false; await d.lock(SEND + name, () => pass(chat, own, h)); } } catch { if (!over) wake(chat, SELDOM); } finally { busy.delete(name); } })();
     }
   }
-  /** What was written so long ago that it would have gone by now, and never went, isn't said now: it goes, with all that was to be done to it. */
-  const lapse = async (rows: Out[]) => { const ids = new Set(rows.flatMap((o) => isStale(o, now()) ? [o.id] : [])), those = rows.filter((o) => ids.has(o.id)); if (!those.length) return false; await write(drops(those)); await d.media.drop(those.flatMap((o) => 'files' in o ? o.files.map((f) => f.id) : [])); return true; };
-  const all = async (hurry: boolean) => { await quick(async () => lapse(await db.all('out'))); for (const chat of new Set((await db.all('out')).map((o) => o.chat))) go(chat, hurry); };
+  const all = async (hurry: boolean) => { for (const chat of new Set((await db.all('out')).map((o) => o.chat))) go(chat, hurry); };
 
   /* ---- what's to be said later, while it waits there ---- */
   let tending: Promise<void> | null = null, more = false;
@@ -292,7 +291,7 @@ export function sender(d: SendDeps): Sender {
       const s = await db.said(id), had = (await of(id)).findLast((o) => o.do === 'say' || o.do === 'edit'), was_ = had ? await d.open.waiting(had) as Body | null : s ? await d.open.said(s).then((x) => 'body' in x ? x.body : null) : null, chat = s?.chat ?? had?.chat; if (!chat || !was_) throw new CallFailed('not_found', GONE);
       const m = await made(chat, s ? { ...what, files: undefined, re: undefined } : what, was_); if (nothing(m.body)) throw bad('There’s nothing in it. Delete it instead.'); const { t, at } = m.body, body: Body = { ...m.body, ...(t ? {} : { t: undefined }), ...(at ? {} : { at: undefined }) }, set = body.card?.is === 'times' && body.card.settled && !(was_.card?.is === 'times' && was_.card.settled), sealed_ = await box(body, id);
       await quick(async () => {
-        const rows = await of(id), say = rows.find((o): o is Row<'say'> => o.do === 'say'); if (say && still(say) && !await db.said(id)) { const { trouble: _, next: __, named: ___, ...x } = say; return db.write([{ in: 'out', put: { ...x, tries: 0, box: sealed_, ...(what.files ? { files: m.files } : {}), ...(m.named ? { named: m.named } : {}) } }]); }
+        const rows = await of(id), say = rows.find((o): o is Row<'say'> => o.do === 'say'); if (say && still(say) && !await db.said(id)) { const { trouble: _, next: __, named: ___, ...x } = say; return db.write([{ in: 'out', put: { ...x, ...asNew(say), tries: 0, box: sealed_, ...(what.files ? { files: m.files } : {}), ...(m.named ? { named: m.named } : {}) } }]); }
         await db.write([...drops(rows.filter((o) => o.do === 'edit')), { in: 'out', put: row(chat, id, { do: 'edit', box: sealed_, ...(set || rows.some((o) => o.do === 'edit' && o.settle) ? { settle: true as const } : {}) }) }]);
       });
     }),
@@ -309,7 +308,7 @@ export function sender(d: SendDeps): Sender {
       await quick(async () => { await db.write([...drops((await of(id)).filter((x) => x.do === 'later' || x.do === 'say')), { in: 'out', put: { ...row(chat, id, at === null ? { do: 'say', box: box_, files, ...n, ...(m.answers ? { answers: m.answers } : {}) } : { do: 'later', box: box_, files, due: at, ...n, ...(version ? { version } : {}) }), ...(at === null ? {} : { tries: o?.tries ?? 0 }) } }]); });
     }),
     dropLater: (id) => inTurn(id, () => dropLater(id)),
-    retry: (id) => inTurn(id, async () => { const l = await db.get('later', id); await quick(async () => { for (const o of await of(id)) if (o.trouble || o.next) { again.delete(o.turn); const { trouble: _, next: __, ...x } = o; await db.write([{ in: 'out', put: { ...x, ...(o.trouble?.why === 'no' ? { tries: 0 } : {}), ...(o.do === 'later' && o.version && l ? { version: l.version } : {}) } as Out }]); } }); }),
+    retry: (id) => inTurn(id, async () => { const l = await db.get('later', id); await quick(async () => { for (const o of await of(id)) if (o.trouble || o.next) { again.delete(o.turn); const { trouble: _, next: __, ...x } = o; await db.write([{ in: 'out', put: { ...x, ...asNew(o), ...(o.trouble?.why === 'no' ? { tries: 0 } : {}), ...(o.do === 'later' && o.version && l ? { version: l.version } : {}) } as Out }]); } }); }),
     drop: (id) => inTurn(id, async () => {
       const rows = await of(id); if (rows.some((o) => o.do === 'say')) return await db.get('later', id) ? dropLater(id) : takeAway(id, 'back'); const left = await quick(async () => { const those = (await of(id)).filter((o) => o.do !== 'back' && o.do !== 'hide' && o.do !== 'drop'); await db.write(drops(those)); return those.flatMap((o) => 'files' in o ? o.files.filter((f) => !f.up) : []); }); if (left.length) await d.media.drop(left.map((f) => f.id));
     }),

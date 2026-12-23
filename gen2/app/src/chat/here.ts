@@ -86,7 +86,7 @@ export function chatHere(d: HereDeps) {
     const of = show.chats.value; let r = reads.get(id); if (!r) { r = { v: signal<ReadBy>(NOBODY), of: undefined }; reads.set(id, r); if (reads.size > 20) reads.delete(reads.keys().next().value!); }
     if (r.of !== of) { const at = r; at.of = of; void show.readBy(id).then((v) => { if (at.of === of && JSON.stringify(v) !== JSON.stringify(at.v.peek())) at.v.value = v; }, () => {}); } return r.v.value ?? NOBODY;
   }
-  const search = searcher({ db, account, shown: show, ...(pause ? { pause } : {}) });
+  const search = searcher({ db, account, shown: show, ...(now ? { now } : {}), ...(pause ? { pause } : {}) });
   /** What was being written has been said, so it's put away. Not if it's something else: a card sent meanwhile, or what they've begun to write, or gone on to, while a photo was being made ready. (The last
    *  few letters of what was said may not have been kept before it went.) */
   async function wrote(chat: string, { t, card }: Draft): Promise<void> {

@@ -23,6 +23,8 @@ export interface ComposeProps {
   /** what has the box's place just now */ instead?: ComponentChildren; onAnswering(id: string | undefined): void; /** it isn't being changed any more */ onDone(): void; /** Up in an empty box */ onEditLast(): void; onChangeLater(of: Later): void;
 }
 type Kind = Card['is'];
+/** Send may be pressed again within this, in ms, by somebody who meant to press it once. */
+const TWICE = 700;
 /** The box itself, for whatever puts the cursor in it. */
 export const boxHere = () => document.querySelector<HTMLTextAreaElement>('#pane textarea');
 const sigOf = (d: Draft) => JSON.stringify([d.t, d.re ?? '', (d.files ?? []).map((f) => [f.id, f.alt, f.once]), d.at?.length ? d.at : 0]), EMPTY = sigOf({ t: '' });
@@ -37,6 +39,7 @@ const going = new Map<string, Box>();
 
 export function Compose({ chat, draft, waiting, answering, changing, fill, onFilled, instead, onAnswering, onDone, onEditLast, onChangeLater }: ComposeProps) {
   const id = chat.id, re = answering?.id, group = chat.kind === 'group', narrow = useNarrow(), had = useRef(draft).current, start = useRef<Draft>(chat.draft ? draft : { t: '' }).current, there = useRef(going.get(id));
+  /** something's just gone, or a change to it has */ const [went, setWent] = useState<{ is: 'said' | 'changed' } | null>(null); useEffect(() => { if (!went) return; const w = setTimeout(() => setWent(null), TWICE); return () => clearTimeout(w); }, [went]);
   const [t, write] = useState(there.current?.t ?? start.t), [files, putFiles] = useState<Put[]>(there.current?.files ?? start.files ?? []), [more, show] = useState(false), [emoji, pickEmoji] = useState(false), [asked, name] = useState<{ from: number; q: string } | null>(null), [nth, setNth] = useState(0), [rec, record] = useState(false), [card, make] = useState<Exclude<Kind, 'item'> | null>(null), [library, look] = useState(false), [when, choose] = useState(false), [busy, wait] = useState(0), [unkept, miss] = useState(false), [enters, setEnters] = useState(true);
   // (one that's been sent may still be said to be what's being written, for a moment, unless there's known to be nothing)
   const x = useRef<Box>(there.current ?? { t: start.t, files: start.files ?? [], at: start.at ?? [], re: start.re ?? re, kept: sigOf(start), loaded: !chat.draft || sigOf(start) !== EMPTY, aside: null, caret: null, sending: 0, draw: write, strip: putFiles, reply: onAnswering }).current; x.draw = write; x.strip = putFiles; x.reply = onAnswering;
@@ -76,12 +79,12 @@ export function Compose({ chat, draft, waiting, answering, changing, fill, onFil
   const hold = () => { x.sending++; going.set(id, x); wait((n) => n + 1); }, letUp = () => { if (!--x.sending) going.delete(id); wait((n) => n - 1); x.kept = null; save(); };
   /** Does it with what's in the box, which is empty at once. What couldn't be sent is put back, before whatever's been written since. */
   const off = async (go: (d: Draft) => Promise<unknown>) => {
-    const d = now(); set('', []); setFiles([]); answer(undefined); show(false); name(null); here(id, true, false); hold();
+    const d = now(); setWent({ is: 'said' }); set('', []); setFiles([]); answer(undefined); show(false); name(null); here(id, true, false); hold();
     try { await go(d); } catch (e) { tell(failed(e).message); put(both({ t: d.t, at: d.at ?? [] }, mine())); setFiles([...d.files ?? [], ...x.files]); if (!x.re) answer(d.re); } letUp();
   };
   const send = async () => {
     if (!some) return; if (over > 0) return tell(`That’s ${count(over, 'letter')} too long. Send it in two.`); if (!changing) return off((d) => say(id, d));
-    const what: Draft = { t: x.t, ...(x.at.length ? { at: x.at } : {}) }; if (what.t === changing.t) return onDone(); wait((n) => n + 1);
+    const what: Draft = { t: x.t, ...(x.at.length ? { at: x.at } : {}) }; setWent({ is: 'changed' }); if (what.t === changing.t) return onDone(); wait((n) => n + 1);
     try { await (changing.due === undefined ? edit(changing.id, what) : changeLater(changing.id, { what })); onDone(); } catch (e) { tell(failed(e).message); } wait((n) => n - 1);
   };
   const sendAt = async (due: number) => {
@@ -89,7 +92,7 @@ export function Compose({ chat, draft, waiting, answering, changing, fill, onFil
     try { await changeLater(changing.id, { what: { t: x.t, ...(x.at.length ? { at: x.at } : {}) }, due }); done(); onDone(); } catch (e) { tell(failed(e).message); }
   };
   /** Something that goes as soon as it's made. What's in the box stays there, but not what it answers. A recording that couldn't be sent goes in the strip: it can't be made again. */
-  const straight = async (d: Omit<Draft, 't'>) => { const to = x.re; answer(undefined); hold(); try { await say(id, { t: '', ...(to ? { re: to } : {}), ...d }); } catch (e) { tell(failed(e).message); setFiles([...x.files, ...d.files ?? []]); if (!x.re) answer(to); } letUp(); };
+  const straight = async (d: Omit<Draft, 't'>) => { const to = x.re; setWent({ is: 'said' }); answer(undefined); hold(); try { await say(id, { t: '', ...(to ? { re: to } : {}), ...d }); } catch (e) { tell(failed(e).message); setFiles([...x.files, ...d.files ?? []]); if (!x.re) answer(to); } letUp(); };
 
   /* ---- what goes with it ---- */
   const add = async (all: File[], as?: 'once' | 'file') => {
@@ -116,7 +119,7 @@ export function Compose({ chat, draft, waiting, answering, changing, fill, onFil
   // (they're put away by the button that brought them, by Escape, or by choosing one)
   const kinds: [Exclude<Kind, 'item'>, string, 'day' | 'clock' | 'note' | 'locate'][] = [['event', 'An event', 'day'], ['times', 'Find a time', 'clock'], ['note', 'A note', 'note'], ['place', 'A place', 'locate']], /* (the button that brought them has the cursor by the time a sheet opens, as these have gone when it's shut) */ offer = (go: () => void) => () => { document.querySelector<HTMLElement>('#pane .i-chat-bar [aria-expanded="true"]')?.focus(); show(false); go(); };
   const sheets = <>{card && <MakeCard is={card} onDone={(c) => { make(null); void straight({ card: c }); }} onClose={() => make(null)} />}{library && <FromLibrary room={FILES - files.length} onDone={(all) => { look(false); setFiles([...x.files, ...all].slice(0, FILES)); }} onClose={() => look(false)} />}{when && <PickWhen was={changing?.due} onPick={(due) => { void sendAt(due); }} onClose={() => choose(false)} />}</>;
-  // (on a phone it's where Send will be, once there's something to send: with both there'd be no room for what the box is for)
+  // (on a phone it's where Send will be, once there's something to send: with both there'd be no room for what the box is for. It isn't there until a moment after something's gone: Send pressed twice would begin a recording, and nor can what was put by be sent by a second press of Save)
   const mic = !some && !changing && canRecord() && <RoundButton glyph="mic" kind="plain" label="Make a recording" onClick={() => record(true)} />;
   if (rec) return <Recording onDone={(put) => { record(false); void straight({ files: [put] }); }} onClose={() => { record(false); goTo(); }} />;
   if (instead) return <>{instead}{sheets}</>;
@@ -130,6 +133,6 @@ export function Compose({ chat, draft, waiting, answering, changing, fill, onFil
     <Say label={`Message ${chat.name}`} placeholder={group ? 'Message' : `Message ${first(chat.name)}`} value={t} onInput={input} onSend={() => { void send(); }} kept={!unkept && !changing} ready={some} onKeyDown={key} onPaste={pasted} onDrop={changing ? undefined : (e) => { void add([...e.dataTransfer?.files ?? []]); }}
       start={changing ? undefined : <RoundButton glyph={more ? 'close' : 'plus'} kind="plain" label={more ? 'Put these away' : 'Add something'} expanded={more} onClick={() => show(!more)} />}
       end={<>{(!narrow || !some) && <RoundButton glyph="emoji" kind="plain" label="Choose an emoji" popup="dialog" expanded={emoji} onClick={() => pickEmoji(!emoji)} />}{!narrow && mic}</>}
-      sendEnd={changing ? <>{changing.due !== undefined && <RoundButton glyph="clock" kind="plain" label="Change when it goes" onClick={() => choose(true)} />}<RoundButton glyph="check" kind="go" label="Save the change" type="submit" disabled={!can} /></> : some ? <SendSplit disabled={!can} onSend={() => { void send(); }} onLater={() => choose(true)} /> : narrow && mic || undefined} />
+      sendEnd={changing ? <>{changing.due !== undefined && <RoundButton glyph="clock" kind="plain" label="Change when it goes" onClick={() => choose(true)} />}<RoundButton glyph="check" kind="go" label="Save the change" type="submit" disabled={!can} /></> : some ? <SendSplit disabled={!can || went?.is === 'changed'} onSend={() => { void send(); }} onLater={() => choose(true)} /> : narrow && !went && mic || undefined} />
     {emoji && <EmojiPick onPick={insert} onClose={() => pickEmoji(false)} />}{sheets}</>;
 }
