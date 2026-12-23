@@ -123,6 +123,18 @@ test('silencing 1.0’s reminder doesn’t take its alert away here', async () =
   await s.edit(await s.named('Task d'), { title: 'Mine' }); const told = (await s.said()).length; await s.apply(R, [task('d', { due: '2026-12-26' }, { updated: 'd.4', title: 'Mine' })]); assert.equal((await s.said()).length, told);
 });
 
+test('finished here, gone back and moved again: 1.0 says of it only what it had from here, so nothing has changed and it can be undone', async () => {
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-23T12:00:00Z') });
+  try {
+    // (as gen1-reminders gives it: the day a month is said only when it isn’t the one it’s due on)
+    const month = { every: 'month', interval: 1 } as const, rent = (due: string, n: number, day?: number) => task('t', { due, repeat: { ...month, ...day ? { day } : {} } }, { updated: `t.${n}` });
+    for (const [was, next, day] of [['2026-12-31', '2027-01-31'], ['2027-01-31', '2027-02-28', 31], ['2027-02-28', '2027-03-31']] as const) {
+      const s = stage(); await s.apply(R, [rent(was, 1, was === '2027-02-28' ? 31 : undefined)]); await s.move(R, all('t')); await s.edit(await s.named('Task t'), { data: { done: '2026-12-23T12:00:00Z' } }); await s.back(R); await s.sent(R); await s.apply(R, [rent(next, 2, day)]); await s.move(R, [['t', 't.2']]);
+      const r = await s.apply(R, [rent(next, 3, day)]); assert.deepEqual(plain(r), quiet, next); const e = (await s.said()).find((x) => x.say.startsWith('Finished “Task t”')); assert.equal(((await s.core.ok(ada, 'journal.undo', { params: { id: e!.id } })).item!.data as { due: string }).due, was);
+    }
+  } finally { mock.timers.reset(); }
+});
+
 /* ---- connected again ---- */
 test('connecting a service again after keeping what it gave makes no second copies', async () => {
   const s = stage(), G = 'google', first = ['e1', 'e2', 'e3', 'e4', 'e5'].map((r) => event(r, { from: 'Home' })), end = () => s.core.ok(live, 'source.end', { body: { connector: G, keep: true } }); await s.apply(G, first, { whole: true }); const ids = new Map((await s.list()).map((i) => [i.title, i.id])); await s.drop(await s.named('Event e5')); await s.sent(G); await s.edit(await s.named('Event e4'), { title: 'Never sent' }); await end();
