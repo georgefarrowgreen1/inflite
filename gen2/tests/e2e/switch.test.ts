@@ -57,7 +57,7 @@ test('told that InFlite has moved, and then with no connection: they stay, Setti
 });
 test('a link to join that was sent with the first address arrives whole, and lets them in', { timeout: 120_000 }, async () => {
   a.lay('home'); const code = (await s.invite()).split('#')[1]!, d = await device(a.browser, a.at(a.own)), p = await d.context.newPage(); open.push(d); await d.page.close(); await d.passkeys(p); d.context.setDefaultTimeout(15_000); a.sendsOn = true; await p.goto(`${a.own}/join#${code}`).catch(() => { /* it may have gone already */ }); await at(p, `${a.home}/join#${code}`);
-  await press(p, 'Join with a passkey'); await p.getByLabel('Your name').fill('Uma'); await press(p, 'Create account'); await title(p, /Choose a way back in|Write this down/); assert.deepEqual(await p.evaluate(() => [location.origin, hands.data.me.value?.name, hands.session.keyState.value]), [a.home, 'Uma', 'open']); assert.deepEqual(wrong(d), []);
+  await press(p, 'Join with a passkey').catch(async (e: Error) => { console.log(p.url(), (await p.locator('body').ariaSnapshot()).slice(0, 2500), d.errors); throw e; }); await p.getByLabel('Your name').fill('Uma'); await press(p, 'Create account'); await title(p, /Choose a way back in|Write this down/); assert.deepEqual(await p.evaluate(() => [location.origin, hands.data.me.value?.name, hands.session.keyState.value]), [a.home, 'Uma', 'open']); assert.deepEqual(wrong(d), []);
 });
 
 /* ---- given, and given back, with things waiting ---- */
