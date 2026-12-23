@@ -61,7 +61,9 @@ export function Compose({ chat, draft, waiting, answering, changing, fill, onFil
 
   /* ---- the cursor ---- */
   useLayoutEffect(() => { const c = x.caret, b = boxHere(); if (c === null || !b) return; x.caret = null; b.setSelectionRange(c, c); });
-  const goTo = (at = x.t.length) => { x.caret = at; requestAnimationFrame(() => { const b = boxHere(); b?.focus(); if (x.caret !== null) { b?.setSelectionRange(x.caret, x.caret); x.caret = null; } }); };
+  // (they may have gone to something else in that moment, a message's menu say, and that would shut if the box took the cursor from it)
+  const elsewhere = (was: Element | null) => { const on = document.activeElement; return !!on && on !== document.body && on !== was && !on.closest('.i-chat-bar'); };
+  const goTo = (at = x.t.length) => { x.caret = at; const was = document.activeElement; requestAnimationFrame(() => { if ((!was || was.isConnected) && elsewhere(was)) { x.caret = null; return; } const b = boxHere(); b?.focus(); if (x.caret !== null) { b?.setSelectionRange(x.caret, x.caret); x.caret = null; } }); };
   const insert = (s: string) => { const b = boxHere(), from = b?.selectionStart ?? x.t.length, to = b?.selectionEnd ?? from; set(x.t.slice(0, from) + s + x.t.slice(to)); x.caret = from + s.length; };
   // (what they were writing is put by while something else is changed, and comes back after)
   useLayoutEffect(() => { if (changing) { x.aside ??= { t: x.t, at: x.at }; set(changing.t, changing.at ?? []); show(false); goTo(); } else if (x.aside) { const { t, at } = x.aside; x.aside = null; set(t, at); } }, [changing?.id]);
@@ -91,11 +93,11 @@ export function Compose({ chat, draft, waiting, answering, changing, fill, onFil
 
   /* ---- what goes with it ---- */
   const add = async (all: File[], as?: 'once' | 'file') => {
-    show(false); const { puts, said } = putsOf(all, { had: x.files.length, ...(as === 'file' ? { as } : as === 'once' ? { once: true } : {}) }); if (said) tell(said);
+    const was = document.activeElement; show(false); const { puts, said } = putsOf(all, { had: x.files.length, ...(as === 'file' ? { as } : as === 'once' ? { once: true } : {}) }); if (said) tell(said);
     for (const p of puts) {
       if (p.kind === 'photo') try { (await createImageBitmap(p.file)).close(); } catch { tell(p.once ? UNREAD_ONCE : UNREAD, () => { void add([p.file as File], 'file'); }, 'Send it as a file'); continue; }
       setFiles([...x.files, p].slice(0, FILES));
-    } goTo(x.caret ?? boxHere()?.selectionStart ?? undefined);
+    } if (!elsewhere(was)) goTo(x.caret ?? boxHere()?.selectionStart ?? undefined);
   };
   const pasted = (e: ClipboardEvent) => { const all = [...e.clipboardData?.files ?? []]; /* (words copied from a document come with a picture of themselves) */ if (!all.length || changing || e.clipboardData!.types.includes('text/plain')) return; e.preventDefault(); void add(all); };
 

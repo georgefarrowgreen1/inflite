@@ -166,3 +166,12 @@ test('Escape shuts a sheet and nothing under it, whether or not anything in it h
     assert.equal(new URL(m.url()).pathname, `/people/chat/${id}`); await m.box.waitFor(); await m.evaluate(() => (document.activeElement as HTMLElement).blur()); await m.keyboard.press('Escape'); await m.waitForURL('**/people'); assert.deepEqual(m.errors, []);
   } finally { t.end(); await m.done(); }
 });
+test('a menu that’s been opened stays open when a photo that was being read is ready', { timeout: 100_000 }, async () => {
+  const t = await town(), m = await at.on(t.w, MAYA); try {
+    const id = await t.w.pair(MAYA, TOM), his = await t.on(TOM); await his.h.say(id, { t: 'Bring the lamp' }); await his.gone(); await m.at(`/people/chat/${id}`); await m.msg('Bring the lamp').waitFor(); await m.box.focus();
+    await m.evaluate(() => { const read = createImageBitmap; globalThis.createImageBitmap = (async (f: Blob) => { globalThis.createImageBitmap = read; await new Promise((ok) => { Object.assign(globalThis, { ready: ok }); }); return read(f); }) as typeof read; });
+    await m.box.evaluate((e, b) => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], 'Lake.jpg', { type: 'image/jpeg' })); e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, Buffer.from(await at.photos[0]!.arrayBuffer()).toString('base64'));
+    await m.waitForFunction(() => 'ready' in globalThis); await m.menu('Bring the lamp'); const menu = m.getByRole('menuitem', { name: 'Pick several' }); await menu.waitFor(); await m.evaluate(() => (globalThis as unknown as { ready(): void }).ready()); await m.pane.locator('.i-talk-strip img').waitFor();
+    await m.evaluate(() => new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(ok)); })); assert.ok(await menu.isVisible()); assert.deepEqual(m.errors, []);
+  } finally { t.end(); await m.done(); }
+});
