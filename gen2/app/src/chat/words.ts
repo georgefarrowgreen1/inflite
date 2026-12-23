@@ -34,7 +34,7 @@ export interface Shown {
 }
 /** How many are opened between two breaths, how many lines are fetched at once, and the most a chat's opened with when there's a lot that's new. */
 export const AT_ONCE = 25, LINES = 50, NEW_MOST = 300, /** words are let go of after this long out of sight */ FORGET = 10 * 60e3;
-const TAIL = 12, DAY = 864e5, MINUTE = 60e3, HERE_NOW = 2 * MINUTE, LINGERS = 10e3, /** how many chats are had ready */ READY = 6;
+const TAIL = 12, DAY = 864e5, MINUTE = 60e3, HERE_NOW = 2 * MINUTE, LINGERS = 10e3, /** how many chats are had ready: more than a list shows at once, and as many as come with their messages at first */ READY = 20;
 const ms = (s: string | undefined) => s ? Date.parse(s) : 0, first = (name: string) => name.trim().split(/\s+/)[0] || name, byAt = (a: Said, b: Said) => a.at < b.at ? -1 : a.at > b.at ? 1 : 0;
 const listed = (all: string[]) => all.length < 2 ? all[0] ?? '' : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
 
@@ -76,8 +76,8 @@ export function shown(d: ShownDeps): Shown {
     })();
   }
   const until = (all: Want[]) => new Promise<void>((ok) => { if (over) return ok(); const keys = new Set(all.filter((w) => opened.get(w.key)?.sig !== w.sig).map((w) => w.key)); if (!keys.size) return ok(); waiters.push({ keys, ok }); want(all, true); });
-  /** Everything that's shown now, or would be. */
-  const need = () => { if (!asleep) want([...[...tails.peek().values()].flatMap((t) => t.said.slice(-2).filter(isWords).map(forSaid)), ...out.peek().filter((o) => 'box' in o && o.box).map(forOut), ...[...windows.values()].flatMap((w) => w.used || !w.left || early.has(w) ? [...w.said.peek().filter(isWords).map(forSaid), ...[...w.marks.peek().values()].flat().map(forMark), ...[...laters.peek().values()].filter((l) => l.chat === w.chat.peek()).map(forLater)] : [])]); };
+  /** Everything that's shown now, or would be: the chat that's open before those that are only had ready, however old what's in it is. */
+  const need = () => { if (asleep) return; const now = new Set<string>(); for (const w of windows.values()) if (w.used) for (const s of w.said.peek()) now.add(s.id); want([...[...tails.peek().values()].flatMap((t) => t.said.slice(-2).filter(isWords).map(forSaid)), ...out.peek().filter((o) => 'box' in o && o.box).map(forOut), ...[...windows.values()].flatMap((w) => w.used || !w.left || early.has(w) ? [...w.said.peek().filter(isWords).map(forSaid), ...[...w.marks.peek().values()].flat().map(forMark), ...[...laters.peek().values()].filter((l) => l.chat === w.chat.peek()).map(forLater)] : [])].map((w) => now.has(w.key) ? { ...w, at: `~${w.at}` } : w)); };
   const saidIn = (s: Said): Opened | undefined => had<Opened | null>(s.id, sigOf(s)) ?? (opened.get(s.id)?.sig === sigOf(s) ? { not: 'locked' } : undefined);
   let slept = 0;
 

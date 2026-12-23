@@ -27,7 +27,7 @@ const wrong: [what: string, html: string, says: RegExp, o?: { hand?: boolean; cs
   ['a button too small for a mouse', '<button style="width: 18px; height: 18px; padding: 0; font-size: 8px">On</button>', /^under 24px: “On”, 18 by 18/, { hand: false }],
   ['a button with something over it', `<div style="position: relative"><button style="${BIG}">Light it</button><div style="position: absolute; inset: 0; background: Canvas"></div></div>`, /^can’t be pressed: “Light it”/],
   ['a hint that doesn’t fit', '<input aria-label="Where" placeholder="Anywhere at all that has a roof" style="width: 5rem; min-height: 48px; font: inherit">', /^its hint doesn’t fit: “Anywhere at all that has a roof”/],
-  ['two buttons that are each the one to press', `<button data-kind="go" style="${BIG}">Light it</button> <button data-kind="go" style="${BIG}">Fill it</button>`, /^more than one lime button: “Light it”, “Fill it”$/],
+  ['two buttons that are each the one to press', `<button data-kind="go" style="${BIG}">Light it</button> <button data-kind="go" style="${BIG}">Fill it</button>`, /^more than one lime button: “Light it”, “Fill it” \[/],
   ['what’s only too wide at 320', '<div style="width: 340px">Wide</div>', /^the page can be pushed sideways.*\[it, 320.*\]$/],
   ['what’s only cut off with the words twice the size', '<p style="height: 26px; overflow: hidden">Light it</p>', /^cut off above or below: “Light it”.*\[it, 390 twice the size; it, 320 twice the size; it, 820 twice the size\]$/],
 ];

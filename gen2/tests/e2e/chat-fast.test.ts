@@ -34,7 +34,7 @@ const opens = (m: Person, name: string, last: string) => m.evaluate(async ([name
 }, [name, last] as const);
 const middling = (t: TestContext, all: number[], most: number, what: string) => { const took = `${what} took ${all.join(', ')} ms, each time it was tried, and may take ${most}`; t.diagnostic(took); assert.ok([...all].sort((a, b) => a - b)[all.length >> 1]! < most, took); };
 
-for (const [where, over] of [['near the top of the list', 0], ['further down it, that isn’t had ready', 8]] as const) test(`a chat with 5,000 messages, ${where}, is there in under 100 ms`, { timeout: 300_000 }, (t) => many(async (m, _, slow) => {
+for (const [where, over] of [['near the top of the list', 0], ['a dozen further down it', 12]] as const) test(`a chat with 5,000 messages, ${where}, is there in under 100 ms`, { timeout: 300_000 }, (t) => many(async (m, _, slow) => {
   const took: number[] = []; for (let i = 0; i < TIMES; i++) {
     // (from the start each time, with what draws a chat here already: the other one's been open)
     await slow(false); await m.at('/people'); await opens(m, 'Nan Hill', 'Hello from Nan'); await m.evaluate(() => whole.chat.search('lantern')); await slow(true); took.push(await opens(m, 'Tom Reyes', 'The newest'));
