@@ -2,7 +2,8 @@
 import { useState } from 'preact/hooks';
 import { Button, CopyBox, Field, Label, Row, Rows, Select, Sheet, Stack, Steps, Text, say } from '@inflite/ui';
 import type { BodyOf } from '@inflite/contract';
-import { call, confirmThen, me, online, refresh, scopeWords, useRoute } from '../../data.ts';
+import { call, confirmThen, me, online, refresh, useRoute } from '../../data.ts';
+import { scopeWords } from '@inflite/client/scopes.ts';
 import { didSaid, movedSaid } from '../../parts/coming-back.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { Ender } from '../../parts/ender.tsx';

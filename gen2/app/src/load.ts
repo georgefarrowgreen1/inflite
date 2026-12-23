@@ -2,8 +2,10 @@
 // tools/lint-walls.mjs holds everything here to it.
 //
 // Some browsers remember for as long as a page is open that a file didn't come, and never ask for it again; and an update may
-// have taken the old one away. So "Try again" alone may never work. What's left is opening the page afresh, which this offers and
-// never does by itself. (The same file under another address would load. But it would be a second copy, with a state of its own.)
+// have taken the old one away. So "Try again" alone may never work. What's left is opening the page afresh, which this offers. It's only
+// done by itself for a screen that someone's opened, when that would put it right: the file's there and the browser won't ask,
+// or InFlite answers that it isn't, as in the minute after a release and for a page from before one. A few times at most, and never with
+// something in hand. (The same file under another address would load. But it would be a second copy, with a state of its own.)
 import type { ReadonlySignal } from '@preact/signals';
 import { CallFailed } from '@inflite/client';
 
@@ -12,6 +14,8 @@ export interface LoadDeps {
   /** what isn't on this device's disk yet, and waiting for that */ unwritten: ReadonlySignal<number>; written(): Promise<void>;
   /** what would be lost if the page went now, as a sentence. Whatever can write its own down begins to when it's asked */ inHand(): string | null;
   /** whether InFlite's first page can be had */ there(): Promise<boolean>; reload(): void;
+  /** what's become of a part's files: see `look` */ look(from: From<unknown>): Promise<Found>; /** whether InFlite sends a newer page than this one */ newer(): Promise<boolean>;
+  /** counts one more time that the page is opened again by itself; false when that's been enough */ again(): boolean;
   say(text: string, go?: () => void, label?: string): void; pause(ms: number): Promise<unknown>;
 }
 export type From<T> = () => Promise<T>;
@@ -25,25 +29,41 @@ export interface Load {
   /** Once a file can be asked for: there's a connection, or they're kept here. */
   able(): Promise<void>;
 }
-const SLOW = 1500, AGAIN = 'Open again', NOT_HERE = 'Part of InFlite didn’t arrive. Try again, or close InFlite and open it again.';
+/** Whether all of a part's files can be had; false when InFlite answers that one of them isn't there. Undefined: nothing answers, or it can't be told. */
+export type Found = boolean | undefined;
+/** Asks for a part's file and all it can't run without. (Its address is read from the import itself, as tools/build.mjs writes it: only some browsers name it when it fails) */
+export async function look(from: From<unknown>, base = import.meta.url, get: (u: string) => Promise<Response> = fetch): Promise<Found> {
+  const seen = new Set<string>(); let is = true;
+  const visit = async (at: string, by: string): Promise<void> => { const u = new URL(at, by).href; if (seen.has(u)) return; seen.add(u); const r = await get(u), text = await r.text(); if (!r.ok) is = false; else await Promise.all([...text.matchAll(/(?:from|import) ?"(\.\/[^"]+)"/g)].map((m) => visit(m[1]!, u))); };
+  // (one whose address is only put together as it's asked for has none here to read, and this throws)
+  try { await visit(/import\("([^"]+)"/.exec(String(from))![1]!, base); return is; } catch { return undefined; }
+}
+const TRIES = 9, SLOW = 1500, AGAIN = 'Open again', NOT_HERE = 'Part of InFlite didn’t arrive. Try again, or close InFlite and open it again.';
 
-interface Loader { load: Load; afresh: () => Promise<void> }
+interface Loader { load: Load; afresh: (e?: unknown) => Promise<boolean> }
 export function loader(d: LoadDeps): Loader {
+  // (what opening the page again would put right)
+  const stale = new Set<unknown>();
   const quietly = async <T>(from: From<T>): Promise<T> => {
-    // (once more for a connection that dropped for a moment, where the browser will ask)
-    for (let i = 0; ; i++) try { return await from(); } catch { if (!d.online.peek()) throw new CallFailed('offline'); if (i) throw new CallFailed('broken', NOT_HERE); await d.pause(400); }
+    // (once more for a connection that dropped for a moment, where the browser will ask. Then, while InFlite says it isn't there, for as long as a wait can be)
+    let was: unknown, here = false; for (let i = 1; ; i++) try { return await from(); } catch (e) {
+      if (!d.online.peek()) throw new CallFailed('offline'); const no = new CallFailed('broken', NOT_HERE);
+      // (the same fault twice is from the part itself, which did come)
+      if (i > 1) { const is = e === was ? undefined : await d.look(from); if (is === undefined) throw no; if (is ? here : i > TRIES || await d.newer()) { stale.add(no); throw no; } here = is; }
+      was = e; if (!here) await d.pause(i > 1 ? 1000 : 400);
+    }
   };
   const able = () => new Promise<void>((ok) => { if (d.kept()) return ok(); let stop = () => {}; stop = d.online.subscribe((on) => { if (on) { ok(); queueMicrotask(() => stop()); } }); });
   // (after whatever asked has said its own piece, which would otherwise take this one's place)
   const load = async <T>(from: From<T>): Promise<T> => { try { return await quietly(from); } catch (e) { if ((e as CallFailed).code !== 'offline') void d.pause(50).then(() => d.say('Part of InFlite didn’t arrive. Opening InFlite again should bring it.', press, AGAIN)); throw e; } };
   let going = false;
-  async function afresh(): Promise<void> {
-    if (going) return; going = true; const no = (why: string) => d.say(why, press, AGAIN); void d.pause(SLOW).then(() => { if (going) d.say('Opening InFlite again'); });
+  async function afresh(e?: unknown): Promise<boolean> {
+    if (going || e && !(stale.has(e) && !d.inHand() && d.again())) return false; going = true; const no = (why: string) => { d.say(why, press, AGAIN); return false; }; void d.pause(SLOW).then(() => { if (going) d.say('Opening InFlite again'); });
     try {
       if (!d.online.peek()) return no('You’re offline. Nothing’s lost. Connect, then open InFlite again.'); if (!await d.there()) return no('InFlite can’t be reached just now. Nothing’s lost. Check your connection, then try again.');
       // (what's typed in a sealed note is locked before it's written, which takes a moment. What takes longer isn't waited for: it's said, and can be pressed again)
       let why = d.inHand(); for (let i = 0; i < 5 && (why || d.unwritten.peek()); i++) { await d.pause(150); await Promise.race([d.written(), d.pause(1000)]); why = d.inHand(); }
-      if (why) return no(why); d.reload();
+      if (why) return no(why); d.reload(); return true;
     } finally { going = false; }
   }
   const press = () => { void afresh(); };
@@ -52,8 +72,9 @@ export function loader(d: LoadDeps): Loader {
 
 // The app's own, once data.ts has said what's what. Until then, as in a test with no browser, a part is only loaded. (A file that
 // such a test reads takes load from here, as data.ts needs a browser. Everything else has it from data.ts with the rest.)
-let own: Loader = { load: Object.assign(<T>(from: From<T>) => from(), { quietly: <T>(from: From<T>) => from(), later: <T>(from: From<T>) => from(), able: async () => {} }), afresh: async () => {} };
+let own: Loader = { load: Object.assign(<T>(from: From<T>) => from(), { quietly: <T>(from: From<T>) => from(), later: <T>(from: From<T>) => from(), able: async () => {} }), afresh: async () => false };
 export function loadWith(d: LoadDeps): void { own = loader(d); }
 export const load: Load = Object.assign(<T>(from: From<T>) => own.load(from), { quietly: <T>(from: From<T>) => own.load.quietly(from), later: <T>(from: From<T>) => own.load.later(from), able: () => own.load.able() });
-/** Opens the page again, for someone who's pressed for it: only when it'll come back, and with nothing lost. */
-export const afresh = (): Promise<void> => own.afresh();
+/** Opens the page again, for someone who's pressed for it: only when it'll come back, and with nothing lost. Given what `quietly` threw for a screen
+ *  that someone's waiting for, it's done by itself, or not at all: only if it would put that right. Whether it was. */
+export const afresh = (e?: unknown): Promise<boolean> => own.afresh(e);
