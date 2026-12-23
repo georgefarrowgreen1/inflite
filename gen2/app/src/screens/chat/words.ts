@@ -93,3 +93,5 @@ const KINDS: Record<string, 'photo' | 'video'> = { jpg: 'photo', jpeg: 'photo', 
 /** (A drawing isn't a photo: it can have a program in it, so it goes as a file. And not every phone says what a file is.) */
 export const kindIn = (f: { type: string; name: string }): 'photo' | 'video' | 'file' => /^image\/(?!svg)/.test(f.type) ? 'photo' : /^video\//.test(f.type) ? 'video' : f.type ? 'file' : KINDS[f.name.split('.').at(-1)!.toLowerCase()] ?? 'file';
 export const BIGGEST = 25 * 1024 * 1024;
+/** The first of the newest `unread` of theirs, when they're all here. */
+export function newOf(lines: Line[], unread: number): string | undefined { const theirs = lines.filter((l) => !l.mine && !l.happened && l.not !== 'back'); return unread > 0 && theirs.length >= unread ? theirs.at(-unread)!.id : undefined; }

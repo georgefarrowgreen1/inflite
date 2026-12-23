@@ -19,7 +19,7 @@ import { Block, Report } from './report.tsx';
 import { Safety } from './safety.tsx';
 import { SearchChat } from './search.tsx';
 import { Everyone, NotMatching, WhoRead } from './who.tsx';
-import { copied, first, happenedSaid, headSaid, isOut, lineSaid, pieces, standsSaid } from './words.ts';
+import { copied, first, happenedSaid, headSaid, isOut, lineSaid, newOf, pieces, standsSaid } from './words.ts';
 
 /** What's open over it. */
 type Doing = { is: 'back' | 'hide' | 'details' | 'why' | 'read'; of: Line } | { is: 'hideAll' | 'forward'; ids: string[] } | { is: 'large'; line: string; file: string } | { is: 'once'; of: Line; file: string } | { is: 'safety' | 'block'; account: string } | { is: 'report'; account: string; why?: Told['why']; line?: string } | { is: 'everyone' | 'add' } | null;
@@ -39,14 +39,16 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
   /* ---- what's drawn: once its words are open, or it'd be drawn twice ---- */
   const view = at ?? '', [late, setLate] = useState<string>(), drawn = useRef<string | undefined>(undefined), soon = drawn.current !== view && late !== view && lines.some((l) => l.not === 'opening'), opening = talk.chat === undefined || soon || !!at && !lines.length; if (!opening) drawn.current = view;
   useEffect(() => { const t = setTimeout(() => setLate(view), 500); return () => clearTimeout(t); }, [view]);
-  const shown = (l: Line | undefined) => !!l && (l.id === at || l.was === at), aim = lines.find(shown)?.id, lost = !!at && talk.chat !== undefined && !talk.older?.waiting && !aim;
+  const shown = (l: Line) => !!at && (l.id === at || l.was === at), aim = lines.find(shown)?.id, lost = !!at && talk.chat !== undefined && !talk.older?.waiting && !aim;
   // (it's a moment between being found and being here)
   useEffect(() => { if (!lost) return; const t = setTimeout(() => { say(talk.older?.error ? 'That message can’t be reached just now.' : 'That message isn’t here any more.'); go(path, { replace: true }); }, 700); return () => clearTimeout(t); }, [lost, at]);
+  // (it's kept while they're here. One that was being shown beside the list has been there since before some of them came)
+  const newLine = useRef<string | null | undefined>(null); if (newLine.current === null && !opening) newLine.current = newOf(lines, chat.unread); const newFrom = talk.newFrom ?? newLine.current ?? undefined;
   const newest = useRef(false), toNewest = () => { if (!at) return hold.current?.foot(); newest.current = true; go(path, { replace: true }); };
   useLayoutEffect(() => { if (!at && newest.current && !opening) { newest.current = false; hold.current?.foot(); } });
 
   /* ---- being here, and having read it ---- */
-  const looking = seen.value, last = lines.findLast((l) => !isOut(l)), upto = useRef(0), new_ = lines.find((l) => l.id === talk.newFrom);
+  const looking = seen.value, last = lines.findLast((l) => !isOut(l)), upto = useRef(0), new_ = lines.find((l) => l.id === newFrom);
   useEffect(() => { if (!looking || chat.over) return; here(id, true); const t = setInterval(() => here(id, true), 45e3); return () => { clearInterval(t); here(id, false); }; }, [id, looking, !chat.over]);
   useEffect(() => { if (!last || opening || !looking || !foot.at || talk.newer) return; upto.current = last.at; if (chat.unread || chat.again) void read(id, last.at).catch(() => {}); }, [last?.at, opening, looking, foot.at, !talk.newer, chat.unread, chat.again]);
   const since = upto.current || (new_ ? new_.at - 1 : last?.at ?? 0), fresh = lines.filter((l) => !l.mine && !l.happened && !l.not && l.at > since).length;
@@ -77,12 +79,12 @@ function Talking({ chat, query }: { chat: Chat; query: Record<string, string> })
     ...(about ? [{ label: 'Details', glyph: 'list' as const, href: about }] : []), ...(person ? [{ label: `${called}’s page`, glyph: 'people' as const, href: `/people/${encodeURIComponent(person.id)}` }] : []),
     ...(group ? [{ label: 'Who’s here', glyph: 'people' as const, onPick: () => set({ is: 'everyone' }) }, ...(chat.over ? [] : [{ label: 'Add people', glyph: 'plus' as const, onPick: () => set({ is: 'add' }) }])] : them ? [{ label: 'Check it’s them', glyph: 'key' as const, onPick: () => set({ is: 'safety', account: them.account }) }] : []),
     { label: 'Pick several', glyph: 'check', onPick: () => { change(undefined); pick([]); } }, ...(!group && them ? [{ label: 'Report', glyph: 'alert' as const, onPick: () => set({ is: 'report', account: them.account }) }, { label: `Block ${called}`, glyph: 'lock' as const, onPick: () => set({ is: 'block', account: them.account }) }] : [])];
-  const head = <ChatHead id={group ? id : them ? idOf(them.account) : id} name={chat.name} src={chat.avatar ?? undefined} group={group} href={group ? about : person && `/people/${encodeURIComponent(person.id)}`} detail={<><Glyph name="lock" /><span>{`Sealed${look && `. ${look}`}`}</span></>}
+  const head = <ChatHead id={group ? id : them ? idOf(them.account) : id} name={chat.name} src={chat.avatar ?? undefined} group={group} href={group ? about : person && `/people/${encodeURIComponent(person.id)}`} detail={<><Glyph name="lock" />{` Sealed${look && `. ${look}`}`}</>}
     end={<><RoundButton glyph="search" kind="plain" label="Search this chat" onClick={() => search(!searching)} /><Menu label="More for this chat" items={items} /></>} />;
 
   /* ---- the thread ---- */
   const newestMine = lines.findLast((l) => l.mine && !l.happened && l.not !== 'back')?.id, nameOf = (account: string) => account === me ? 'You' : chat.people.find((p) => p.account === account)?.name ?? lines.find((l) => l.by === account)?.name ?? 'Someone who’s left';
-  const bare = !talk.older && !lines.some((l) => !l.happened), all: ComponentChildren[] = bare && chat.fresh?.by && group ? [] : pieces(lines, clock.zone, talk.newFrom).map((p) => {
+  const bare = !talk.older && !lines.some((l) => !l.happened), all: ComponentChildren[] = bare && chat.fresh?.by && group ? [] : pieces(lines, clock.zone, newFrom).map((p) => {
     if (p.is === 'day') return <DayMark key={p.key}>{markOf(p.day, clock)}</DayMark>; if (p.is === 'new') return <NewLine key="new" />; if (p.is === 'note') return <DayMark key={p.key}>{happenedSaid(p.of, me)}</DayMark>;
     const a = p.lines[0]!, z = p.lines.at(-1)!, own = p.lines.find((l) => l.id === newestMine), stands = own && standsSaid(own, group, readBy(own.id), clock);
     return <TalkGroup key={p.key} mine={a.mine} who={a.mine ? undefined : group ? a.name : first(a.name)} avatar={group && !a.mine ? <Avatar id={idOf(a.by)} name={a.name} src={a.avatar ?? undefined} size="small" /> : undefined} time={isOut(z) ? undefined : timeAt(clock.zone, p.at)} foot={stands || undefined} onFoot={group && own?.got ? () => set({ is: 'read', of: own }) : undefined}>
