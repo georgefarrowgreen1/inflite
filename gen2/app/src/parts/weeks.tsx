@@ -10,7 +10,10 @@ const BUSY = 'input, textarea, select, [contenteditable], [role=menu], [role=rad
 /** Left and right turn it and T is today, unless whoever pressed them is in something with a use for them of its own. */
 function useKeys({ before, after, today }: Turns): void {
   useLayoutEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.target as Element).closest?.(BUSY) || document.querySelector('dialog[open], [role=menu]')) return; const to = e.key === 'ArrowLeft' ? before : e.key === 'ArrowRight' ? after : e.key.toLowerCase() === 't' ? today : undefined; if (to) { e.preventDefault(); go(to); } };
+    const key = (e: KeyboardEvent) => { const w = at.peek(), t = e.target as Element;
+      // (what's just been opened has the keys from then on, though it takes a moment for the cursor to get there)
+      if (w.pane && t.closest?.('a')?.getAttribute('href') === w.path) return;
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || t.closest?.(BUSY) || document.querySelector('dialog[open], [role=menu]')) return; const to = e.key === 'ArrowLeft' ? before : e.key === 'ArrowRight' ? after : e.key.toLowerCase() === 't' ? today : undefined; if (to) { e.preventDefault(); go(to); } };
     addEventListener('keydown', key); return () => removeEventListener('keydown', key);
   }, [before, after, today]);
 }

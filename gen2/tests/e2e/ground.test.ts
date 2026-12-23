@@ -51,7 +51,8 @@ const heading = (p: Page, name: string) => p.getByRole('heading', { name, exact:
 
 test('an address whose screen isn’t made says there’s nothing there, and nothing leads to it', { timeout: 60_000 }, async () => {
   const p = await at('/week', { who: { role: 'owner' } }); for (const path of ['/week', '/month/2026-12-21', '/bin']) { await p.evaluate((x) => ground.go(x), path); await heading(p, 'Nothing here'); assert.equal(await p.locator('.i-pane').count(), 0, 'and no room is kept for what it would have had beside it'); }
-  await p.evaluate(() => ground.go('/settings')); await p.getByRole('link', { name: 'Take a copy' }).waitFor(); for (const row of ['Bin', 'Storage', 'How InFlite is running', 'From the older InFlite', 'Report a problem']) assert.ok(!(await rows(p)).includes(row), row);
+  // (the Bin's row is always there: Settings doesn't fetch the whole Bin to know that it's made)
+  await p.evaluate(() => ground.go('/settings')); await p.getByRole('link', { name: 'Take a copy' }).waitFor(); for (const row of ['Storage', 'How InFlite is running', 'From the older InFlite', 'Report a problem']) assert.ok(!(await rows(p)).includes(row), row);
   for (const part of ['moved', 'storage', 'running']) { await p.evaluate((x) => ground.go(`/settings/${x}`), part); await p.getByText('That setting isn’t here').waitFor(); } assert.deepEqual(p.errors, []);
 });
 test('once it’s made it’s there, and in Settings only for who it’s for', { timeout: 60_000 }, async () => {

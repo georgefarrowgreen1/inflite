@@ -81,7 +81,7 @@ function Block({ of: s, day }: { of: Slot; day: GridDay }) {
 export interface MonthCell { date: string; number: number; said: string; href: string; pick?: string; today?: boolean; /** it belongs to the month before or after */ out?: boolean; on?: boolean; things: (One & { /** none, for something all day */ time?: string })[]; more?: number }
 export interface MonthProps { label: string; /** "Monday", and so on */ heads: string[]; weeks: MonthCell[][]; waiting?: string }
 /** Whether what's in a day is big enough to press by itself. */
-function useRoomy(): boolean { const q = '(min-width: 1080px)', [is, set] = useState(() => typeof matchMedia === 'function' && matchMedia(q).matches); useEffect(() => { const m = matchMedia(q), f = () => set(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []); return is; }
+function useRoomy(): boolean { const q = '(min-width: 1080px)', [is, set] = useState(() => typeof matchMedia === 'function' && matchMedia(q).matches); useEffect(() => { const m = matchMedia(q), f = () => set(m.matches); m.addEventListener('change', f); /* (it may have changed since it was drawn) */ f(); return () => m.removeEventListener('change', f); }, []); return is; }
 export function MonthGrid(p: MonthProps) {
   return <><Coming said={p.waiting} />{useNarrow() ? <Month label={p.label} heads={p.heads.map((long) => ({ long, short: long.slice(0, 1) }))} weeks={p.weeks.map((w) => w.map((d) => ({ day: d.date, label: d.said, n: d.things.length + (d.more ?? 0), href: d.pick ?? d.href, today: d.today, on: d.on, out: d.out })))} /> : <Cells {...p} />}</>;
 }
