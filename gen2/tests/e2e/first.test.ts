@@ -2,7 +2,7 @@
 // against the whole of InFlite 2 with the stand-in beside it. Maya runs it, and she and Bea joined here. Tom, Ada and Kit are only there, Sam was made
 // from here, and Noor joins there once nobody's looking. What the screens look like is owner-people.test.ts's.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join as path } from 'node:path';
-import type { Browser, Locator, Page } from 'playwright'; import type { AnswerOf } from '@inflite/contract';
+import type { Browser, Locator, Page, Request } from 'playwright'; import type { AnswerOf } from '@inflite/contract';
 import { before as beforehand } from '../../tools/across.mjs'; import { launch } from '../../tools/browser.mjs'; import { STAGING } from '../../tools/older/accounts.mjs'; import { invented, PASSWORDS } from '../../tools/older/accounts-stand.mjs';
 import { beside, found, moved, next, wrangler, type Beside } from './beside.ts'; import { PHONE, device, join, type Device } from './people.ts'; import { stack, type ServiceName, type Stack } from './stack.ts'; import type {} from './hands.ts';
 
@@ -113,13 +113,17 @@ test('it’s kept until inflite.ai has been here a month, and while anybody’s 
   await page(); assert.deepEqual(await left(), []); await says(pane(), /^Not yet\. It’s worth waiting until \d+ \w+/); await cannot(); assert.match(await refused(), /^The older InFlite can be stopped from \d+ \w+, once a month has gone by with nothing sent to it\.$/); await run(STAGING.month); await (await s.db('live')).prepare(STAGING.quiet).run(); await page(); assert.ok(await pane().getByRole('button', { name: 'Stop using it', exact: true }).isEnabled());
 });
 const screens = async (q: Page) => q.evaluate(() => [...new Set(hands.router.ways.filter((w) => !w.bare && !/[:*]/.test(w.at)).map((w) => w.at)), ...['you', 'look', 'notifications', 'rules', 'chats', 'spaces', 'invitations', 'moved', 'storage', 'mail', 'running', 'people', 'people/first', 'fitness', 'recovery', 'key', 'changes', 'tools', 'export', 'delete', 'shortcuts'].map((x) => `/settings/${x}`)]);
-/** Every screen as one of them, until each has all it's going to have. What any of them says is wrong. (But for a map, as none can be drawn here, and what Notifications calls one kind of them) */
+/** Every screen as one of them, until each has all it's going to have. What any of them says is wrong. (But for a map, as none can be drawn here; what Notifications calls one kind of them; and Fitness's and Astra's older pages, which aren't in the stand-in) */
+const EXPECTED = /: The map couldn’t be|^\/settings\/notifications: .*any of yours that couldn’t be sent$|^\/(fitness|astra)\b.*: ((The rest of Fitness|Astra) can’t be reached|The InFlite you had before isn’t answering)$/;
 async function everywhere(d: Device): Promise<string[]> {
-  const q = d.page, bad: string[] = []; for (const at of await screens(q)) {
+  const q = d.page, bad: string[] = [], asking = new Set<Request>(), ask = (r: Request) => { asking.add(r); }, had = (r: Request) => { asking.delete(r); }; q.on('request', ask).on('requestfinished', had).on('requestfailed', had);
+  // (until nothing's been on its way for a moment. One that never comes holds nothing up)
+  const answered = async () => { for (let quiet = 0, end = Date.now() + 5000; quiet < 4 && Date.now() < end; await new Promise((r) => setTimeout(r, 25))) quiet = asking.size ? 0 : quiet + 1; };
+  for (const at of await screens(q)) {
     if (q === p && at.endsWith('/first')) await room('GET /v2/owner/first', 4);
-    await q.evaluate((x) => hands.router.go(x), at); await q.waitForFunction(() => !!document.querySelector('#main h1, #pane h1, #pane h2, main h1') && !document.querySelector('.i-skel'), undefined, { timeout: 20_000 }).catch(async () => { bad.push(`${at} is still waiting: ${(await q.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300)}`); });
-    const says = await q.locator('body').innerText(); for (const x of says.match(/[^.\n]*(couldn’t be|isn’t answering|went wrong|can’t be reached|been signed out|stopped working)[^.\n]*/g) ?? []) if (!/^The map couldn’t be|any of yours that couldn’t be sent$/.test(x.trim())) bad.push(`${at}: ${x.trim()}`);
-  } return bad;
+    await q.evaluate((x) => hands.router.go(x), at); await answered(); await q.waitForFunction(() => !!document.querySelector('#main h1, #pane h1, #pane h2, main h1') && !document.querySelector('.i-skel'), undefined, { timeout: 20_000 }).catch(async () => { bad.push(`${at} is still waiting: ${(await q.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 300)}`); });
+    const says = await q.locator('body').innerText(); for (const x of says.match(/[^.\n]*(couldn’t be|isn’t answering|went wrong|can’t be reached|been signed out|stopped working)[^.\n]*/g) ?? []) bad.push(`${at}: ${x.trim()}`);
+  } q.off('request', ask).off('requestfinished', had).off('requestfailed', had); return bad.filter((x) => !EXPECTED.test(x));
 }
 test('stopped: half-way it’s still in use; then nothing asks it for anything, whatever anyone opens, and Noor comes for the first time', { timeout: 420_000 }, async () => {
   const all = async (when: string, who = ['maya', 'bea', 'tom', 'ada']) => { for (const w of who) assert.deepEqual(await everywhere(on[w]!), [], `nothing’s wrong for ${w} ${when}`); }; await all('to begin with');
