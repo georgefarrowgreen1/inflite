@@ -8,10 +8,12 @@ import { whenSaid } from '../../parts/said.ts';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
 
 export function Rules() {
-  const all = useRoute('rules.list', {});
-  return <Stack><NeedsConnection>Changing a rule needs a connection.</NeedsConnection><Ready of={all} what="Your rules">{({ rules }) => <Stack gap={3}><Text size={2} tone="mut">{modesSaid.map(([name, does], i) => <span key={name}>{i ? ' ' : ''}<b>{name}</b>{`: ${does}`}</span>)}</Text>{rules.map((r) => <One key={r.id} of={r} />)}</Stack>}</Ready></Stack>;
+  const gen1 = !!me.value?.has.gen1, all = useRoute('rules.list', {}), moves = useRoute('moves.list', gen1 ? {} : null).data?.moves;
+  // (once their calendar lives here the older one's rule is off already, whatever ours is set to. Not known yet, nothing's said of it)
+  const theirs = gen1 && !!moves && !moves.some((m) => m.id === 'diary' && m.parts.some((p) => p.id === 'gen1-calendar' && p.state === 'moved'));
+  return <Stack><NeedsConnection>Changing a rule needs a connection.</NeedsConnection><Ready of={all} what="Your rules">{({ rules }) => <Stack gap={3}><Text size={2} tone="mut">{modesSaid.map(([name, does], i) => <span key={name}>{i ? ' ' : ''}<b>{name}</b>{`: ${does}`}</span>)}</Text>{rules.map((r) => <One key={r.id} of={r} theirs={theirs} />)}</Stack>}</Ready></Stack>;
 }
-function One({ of }: { of: Rule }) {
-  const { now, zone } = useNow(), mode = useLatest(async (to: Rule['mode']) => { await call('rules.set', { params: { id: of.id }, body: { mode: to } }); await refresh((n) => n === 'rules.list' || n === 'day.get'); }), r = { ...of, mode: mode.shown ?? of.mode }, said = [modeSaid(r), of.last && `It last did something ${whenSaid(of.last, zone, now)}.`, twinSaid(r, !!me.value?.has.gen1)].filter(Boolean).join(' ');
+function One({ of, theirs }: { of: Rule; /** the older InFlite may still be going by a rule of its own */ theirs: boolean }) {
+  const { now, zone } = useNow(), mode = useLatest(async (to: Rule['mode']) => { await call('rules.set', { params: { id: of.id }, body: { mode: to } }); await refresh((n) => n === 'rules.list' || n === 'day.get'); }), r = { ...of, mode: mode.shown ?? of.mode }, said = [modeSaid(r), of.last && `It last did something ${whenSaid(of.last, zone, now)}.`, twinSaid(r, theirs || r.mode !== 'quiet' && !!me.value?.has.gen1)].filter(Boolean).join(' ');
   return <Card title={of.label}><Stack gap={3}><Text size={2}>{of.detail}</Text><Choice label={of.label} value={r.mode} onChange={mode.put} options={MODES} />{said && <Text size={2} live>{said}</Text>}<Trouble of={mode.error} /></Stack></Card>;
 }

@@ -1352,7 +1352,7 @@ Never served by the front door: only services bound to each other can call these
 | `source.missing` | core | What to do with those the source says have gone |
 | `source.carry` | core | A calendar comes by another way now: what they’d put on its events goes with it |
 | `carry.run` | core | Copy an area across from the first InFlite, as far as `to` |
-| `rules.move` | core | Which InFlite moves a ride out of the rain: this one, or the older one again |
+| `rules.move` | core | Which InFlite moves rides: this one, or the older one again |
 | `rules.run` | core | Look at the next two days and do, or suggest, what the rules allow |
 | `day.morning` | core | The morning summary, in a sentence or two |
 | `day.alerts` | core | Reminders due between two times |
