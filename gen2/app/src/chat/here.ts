@@ -69,8 +69,8 @@ export function chatHere(d: HereDeps) {
   /** The key whose numbers were last shown, by account. */ const compared = new Map<string, string>();
   async function asShown(a: string): Promise<string | undefined> { await g.settled(); const key = compared.get(a), p = g.person(a); if (key && p && p.key !== key) throw cannot(`${first(p.name)}’s key has changed since you looked, so compare the numbers again.`); return key; }
   /** Something that was said, or is still to go, with what's in it. */
-  async function said(id: string): Promise<{ s: Pick<Said, 'id' | 'chat' | 'form' | 'was'> & Partial<Said>; body: Body } | null> {
-    const s = await db.said(id); if (s) { const x = (await show.words([s])).get(id); return x && 'body' in x ? { s, body: x.body } : null; }
+  async function said(id: string, from = db): Promise<{ s: Pick<Said, 'id' | 'chat' | 'form' | 'was'> & Partial<Said>; body: Body } | null> {
+    const s = await from.said(id); if (s) { const x = (await show.words([s])).get(id); return x && 'body' in x ? { s, body: x.body } : null; }
     const o = (await db.all('out')).find((x) => x.id === id && (x.do === 'say' || x.do === 'later')), l = o ? undefined : await db.get('later', id), b = o ? await open.waiting(o) as Body | null : l ? await open.later(l) : null, chat = o?.chat ?? l?.chat; return b && chat ? { s: { id, chat, form: 2 }, body: b } : null;
   }
   async function fileIn(line: string, file: string): Promise<{ s: Pick<Said, 'id' | 'chat' | 'form' | 'was'> & Partial<Said>; f: Sent }> { const x = await said(line), f = x?.body.files?.find((y) => y.id === file); if (!x || !f) throw new CallFailed('not_found', 'That isn’t here any more.'); return { s: x.s, f }; }
@@ -152,10 +152,11 @@ export function chatHere(d: HereDeps) {
     async block(a: string, on: boolean) { await call(on ? 'chat.block' : 'chat.unblock', { params: { account: a } }); await look(); }, blocked: async () => (await call('chat.blocks')).blocked,
     // (all that was ticked or nothing: whoever's told of it, and whoever tells, would each think there was no more)
     async report(a: string, what: Report, lines: Ticked[]) {
+      // (from all that's kept: one that's come to its 30 days since it was ticked can still be opened, until InFlite has let go of it too)
       const all: NonNullable<SendBody<'chat.report'>['said']> = []; for (const l of lines) {
-        const x = await said(l.id); if (x?.s.at && x.s.by) { const k = await open.key(x.s as Said); all.push({ msg: l.id, ...(k ? { k } : {}), at: x.s.at, by: x.s.by, t: (x.body.t?.trim() ? x.body.t : inShort(x.body)).slice(0, 2000) }); continue; }
+        const x = await said(l.id, whole); if (x?.s.at && x.s.by) { const k = await open.key(x.s as Said); all.push({ msg: l.id, ...(k ? { k } : {}), at: x.s.at, by: x.s.by, t: (x.body.t?.trim() ? x.body.t : inShort(x.body)).slice(0, 2000) }); continue; }
         // (taken back since they ticked it: there's no key to it any more, so it goes as they had it, and whoever reads it is told that)
-        const s = await db.said(l.id); if (s && !s.back) throw cannot('One of those messages can’t be opened on this device, so it can’t be sent. Untick it, then send again.'); all.push({ msg: l.id, at: new Date(l.at).toISOString(), by: l.by, t: l.t.slice(0, 2000) });
+        const s = await whole.said(l.id); if (s && !s.back) throw cannot('One of those messages can’t be opened on this device, so it can’t be sent. Untick it, then send again.'); all.push({ msg: l.id, at: new Date(l.at).toISOString(), by: l.by, t: l.t.slice(0, 2000) });
       }
       try { await call('chat.report', { body: { ...what, about: a, said: all } }); }
       catch (e) {
