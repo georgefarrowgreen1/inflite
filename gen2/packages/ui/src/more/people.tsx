@@ -11,7 +11,7 @@ const PINNED = 'M9 3.5h6M10 3.5v6L6.5 14h11L14 9.5v-6M12 14v6.5', QUIET = 'M9 6.
 export interface ChatLineProps {
   id: string; name: string; src?: string; group?: boolean; href: string; on?: boolean; /** all of it in words, as the line's name: what's drawn is for the eye */ label: string; said: ComponentChildren;
   /** `dateTime` makes it a time. What's new takes its place */ end?: string; dateTime?: string; /** how many are new; `marked`: none, but it was marked as if there were */ unread?: number | 'marked';
-  pinned?: boolean; quiet?: boolean; draft?: boolean; /** somebody's writing now */ live?: boolean;
+  pinned?: boolean; quiet?: boolean; /** `said` is what's been written and not sent */ draft?: boolean; /** somebody's writing now */ live?: boolean;
   /** opens what can be done with it: held, right-clicked, by the menu key, or the ⋯ that comes with the pointer or the focus. A finger has no use for one on every line, so there only a screen reader finds it */ onMore?: () => void;
 }
 export function ChatLine({ id, name, src, group, href, on, label, said, end, dateTime, unread, pinned, quiet, draft, live, onMore }: ChatLineProps) {

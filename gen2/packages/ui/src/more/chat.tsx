@@ -6,7 +6,11 @@ import { Glyph } from '../glyphs.tsx';
 
 type Kids = { children?: ComponentChildren };
 /** `head` stays at the top and `bar` at the foot while what's between them scrolls. */
-export const ChatPane = ({ head, bar, children }: Kids & { head: ComponentChildren; bar?: ComponentChildren }) => <div class="i-chat">{head}<div class="i-chat-in">{children}</div>{bar && <div class="i-chat-bar">{bar}</div>}</div>;
+export function ChatPane({ head, bar, children }: Kids & { head: ComponentChildren; bar?: ComponentChildren }) {
+  // (how tall that is just now, with files or an answer over the box: what passes over the page keeps clear of it)
+  const foot = useRef<HTMLDivElement>(null); useLayoutEffect(() => { const el = foot.current, { style } = document.documentElement; if (!el) return; const tell = () => style.setProperty('--chat-bar', `${el.offsetHeight}px`), o = new ResizeObserver(tell); tell(); o.observe(el); return () => { o.disconnect(); style.removeProperty('--chat-bar'); }; }, [!bar]);
+  return <div class="i-chat">{head}<div class="i-chat-in">{children}</div>{bar && <div class="i-chat-bar" ref={foot}>{bar}</div>}</div>;
+}
 export const ChatHead = ({ id, name, src, group, href, detail, end }: { id: string; name: string; src?: string; group?: boolean; href?: string; detail?: ComponentChildren; end?: ComponentChildren }) =>
   <header class="i-chat-head"><Avatar id={id} name={name} src={src} group={group} /><div><h2>{href ? <a href={href}>{name}</a> : name}</h2>{detail && <p>{detail}</p>}</div>{end}</header>;
 

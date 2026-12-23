@@ -95,10 +95,16 @@ test('what’s written while the last one’s still being made ready isn’t put
 }));
 test('ended, blocked, and told about', () => run([MAYA, TOM], async (w, on) => {
   const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await t.h.say(c, { t: 'Something unkind' }); await until(async () => (await m.words(c)).length); const id = await m.said(c, 'Something unkind'); let sent: { said: { msg: string; k?: string; t: string }[] } | undefined; m.way.before = (n, ask) => { if (n === 'chat.report') sent = (ask as { body: never }).body; };
-  await m.h.report(TOM, { why: 'threats' }, [id]); const rows = (await w.DB.prepare('SELECT * FROM reports').all<{ said: string }>()).results, kept = JSON.parse(rows[0]!.said) as { msg: string; checked: boolean }[]; assert.equal(rows.length, 1); assert.deepEqual(kept.map((x) => [x.msg, x.checked]), [[id, true]], 'the key sent with it opens it');
-  // (one that can't be opened here isn't left out without a word: nothing goes)
-  const n = m.asked.length; await assert.rejects(m.h.report(TOM, { why: 'threats' }, [id, 'msg_none']), says(/Untick it, then send again/)); assert.equal(m.asked.slice(n).filter((x) => x === 'chat.report').length, 0); assert.deepEqual(sent!.said.map((x) => [x.msg, x.t]), [[id, 'Something unkind']]); assert.ok(sent!.said[0]!.k, 'the key to that one');
+  const one = { id, by: TOM, at: Date.now(), t: 'Something unkind' }; await m.h.report(TOM, { why: 'threats' }, [one]); const rows = (await w.DB.prepare('SELECT * FROM reports').all<{ said: string }>()).results, kept = JSON.parse(rows[0]!.said) as { msg: string; checked: boolean }[]; assert.equal(rows.length, 1); assert.deepEqual(kept.map((x) => [x.msg, x.checked]), [[id, true]], 'the key sent with it opens it');
+  assert.deepEqual(sent!.said.map((x) => [x.msg, x.t]), [[id, 'Something unkind']]); assert.ok(sent!.said[0]!.k, 'the key to that one');
+  // (one that InFlite hasn't got isn't left out without a word: nothing goes until they've unticked it)
+  await assert.rejects(m.h.report(TOM, { why: 'threats' }, [one, { id: 'msg_none', by: TOM, at: Date.now(), t: 'Another' }]), says(/^“Another” has gone from InFlite, so it can’t be sent\. Untick it, then send again\.$/)); assert.equal((await w.DB.prepare('SELECT * FROM reports').all()).results.length, 1);
   await m.h.block(TOM, true); assert.deepEqual((await m.h.blocked()).map((x) => x.account), [TOM]); await m.h.block(TOM, false); assert.deepEqual(await m.h.blocked(), []);
+}));
+test('one that’s taken back after it was ticked goes as it was, and says it couldn’t be checked', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await t.h.say(c, { t: 'Something unkind' }); await t.h.say(c, { t: 'And again' }); await until(async () => (await m.words(c)).length === 2); const id = await m.said(c, 'Something unkind'), other = await m.said(c, 'And again'), one = (id: string, t: string) => ({ id, by: TOM, at: Date.now(), t });
+  await t.h.send.takeBack(id); await until(async () => !(await m.words(c)).includes('Something unkind')); await m.h.report(TOM, { why: 'threats' }, [one(id, 'Something unkind'), one(other, 'And again')]);
+  const [r] = (await w.DB.prepare('SELECT * FROM reports').all<{ said: string }>()).results; assert.deepEqual((JSON.parse(r!.said) as { msg: string; t: string; checked: boolean }[]).map((x) => [x.msg, x.t, x.checked]), [[id, 'Something unkind', false], [other, 'And again', true]]);
 }));
 test('ending a chat, and what’s here of it', () => run([MAYA, TOM], async (w, on) => {
   const c = await w.pair(MAYA, TOM), m = await on(MAYA); await m.h.say(c, { t: 'Goodbye' }); await m.gone(); assert.equal((await m.h.onDevice()).messages, 1); await m.h.end(c); assert.equal(m.h.shown.chats.value!.find((x) => x.id === c)?.over, 'ended');

@@ -4,10 +4,11 @@ import { effect, signal, type ReadonlySignal } from '@preact/signals';
 import { CallFailed, failed, type Call } from '@inflite/client';
 import type { ChatJoin, ChatMe, ChatRow, LiveNote, Said, SendBody } from '@inflite/contract';
 import { gen1, safety, safetyGen1, sealSaid, type InIt, type Mine } from '@inflite/crypto';
-import type { Body, Draft, Found, Put, ReadBy, Report, Sent } from './index.ts';
+import type { Body, Draft, Found, Put, ReadBy, Report, Sent, Ticked } from './index.ts';
 import type { Home } from './home.ts';
 import { groups, type Groups } from './groups.ts';
-import { inShort, linksIn } from './body.ts';
+import { cut, inShort, linksIn } from './body.ts';
+import { listOf } from '../parts/words.ts';
 import { keeping } from './kept.ts';
 import { media, type Draw, type Media } from './media.ts';
 import { drawnOnce, seeOnce } from './once.ts';
@@ -147,9 +148,18 @@ export function chatHere(d: HereDeps) {
     async end(chat: string) { await call('chat.end', { params: { id: chat } }); const c = await db.get('chats', chat); await row(c && { ...c, ended: true }); },
     async block(a: string, on: boolean) { await call(on ? 'chat.block' : 'chat.unblock', { params: { account: a } }); await look(); }, blocked: async () => (await call('chat.blocks')).blocked,
     // (all that was ticked or nothing: whoever's told of it, and whoever tells, would each think there was no more)
-    async report(a: string, what: Report, lines: string[]) {
-      const all: NonNullable<SendBody<'chat.report'>['said']> = []; for (const id of lines) { const x = await said(id); if (!x?.s.at || !x.s.by) throw cannot('One of those messages can’t be opened on this device, so it can’t be sent. Untick it, then send again.'); const k = await open.key(x.s as Said); all.push({ msg: id, ...(k ? { k } : {}), at: x.s.at, by: x.s.by, t: (x.body.t?.trim() ? x.body.t : inShort(x.body)).slice(0, 2000) }); }
-      await call('chat.report', { body: { ...what, about: a, said: all } });
+    async report(a: string, what: Report, lines: Ticked[]) {
+      const all: NonNullable<SendBody<'chat.report'>['said']> = []; for (const l of lines) {
+        const x = await said(l.id); if (x?.s.at && x.s.by) { const k = await open.key(x.s as Said); all.push({ msg: l.id, ...(k ? { k } : {}), at: x.s.at, by: x.s.by, t: (x.body.t?.trim() ? x.body.t : inShort(x.body)).slice(0, 2000) }); continue; }
+        // (taken back since they ticked it: there's no key to it any more, so it goes as they had it, and whoever reads it is told that)
+        const s = await db.said(l.id); if (s && !s.back) throw cannot('One of those messages can’t be opened on this device, so it can’t be sent. Untick it, then send again.'); all.push({ msg: l.id, at: new Date(l.at).toISOString(), by: l.by, t: l.t.slice(0, 2000) });
+      }
+      try { await call('chat.report', { body: { ...what, about: a, said: all } }); }
+      catch (e) {
+        // (InFlite hasn't got one of them at all by now: which, so that the rest can go)
+        if (failed(e).code !== 'not_found' || !lines.length) throw e; await look(); const gone: Ticked[] = []; for (const l of lines) if (!await db.said(l.id)) gone.push(l); if (!gone.length) throw e;
+        throw cannot(`${listOf(gone.map((l) => `“${cut(l.t.replace(/\s+/g, ' ').trim(), 40)}”`))} ${gone.length > 1 ? 'have' : 'has'} gone from InFlite, so ${gone.length > 1 ? 'they' : 'it'} can’t be sent. Untick ${gone.length > 1 ? 'them' : 'it'}, then send again.`);
+      }
     },
     async setMe(to: SendBody<'chat.set'>) { const v: ChatMe = await call('chat.set', { body: to }); await db.write([{ in: 'meta', put: { k: 'me', v } }]); await look(); },
     async onDevice() { const [all, n] = await Promise.all([db.all('said'), files.size()]); return { messages: all.filter((s) => !s.note && !s.back).length, files: n }; },

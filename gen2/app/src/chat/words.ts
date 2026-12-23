@@ -19,7 +19,7 @@ export interface Opener {
   /** what's in `box`, of one of ours that's waiting */ waiting(o: Out): Promise<Body | Mark | null>;
 }
 export interface ShownDeps {
-  db: ChatDb; account: string; open: Opener; wire: Pick<Wire, 'older' | 'typing'>; kept: Pick<Keeping, 'draft' | 'heard'>;
+  db: ChatDb; account: string; open: Opener; wire: Pick<Wire, 'older' | 'typing'>; kept: Pick<Keeping, 'draft' | 'brief' | 'heard'>;
   /** Each reads signals, so that what's shown follows them. */ trust: { changed(account: string): boolean; checked(account: string): boolean; /** `unknown` by account */ who(chat: string): { state: 'right' | 'looking' | 'wrong'; unknown: string[] } };
   /** Those of `out` being sent at this moment, by `turn`, and how much of their files is up, 0 to 1. */ going: ReadonlySignal<ReadonlyMap<string, number>>;
   online: ReadonlySignal<boolean>; seen: ReadonlySignal<boolean>; /** the address of someone's photo. It may read signals too */ face(account: string): string | null | undefined;
@@ -52,7 +52,7 @@ export function shown(d: ShownDeps): Shown {
 
   /* ---- what there is ---- */
   const rows = signal<ReadonlyMap<string, ChatRow>>(new Map()), people = signal<ReadonlyMap<string, ChatPerson>>(new Map()), me = signal<ChatMe | null>(null), asked = signal<ReadonlyMap<string, ChatAsk>>(new Map()), laters = signal<ReadonlyMap<string, LaterRow>>(new Map());
-  const out = signal<readonly Out[]>([]), backs = signal<ReadonlyMap<string, string | true>>(new Map()), drafts = signal<ReadonlySet<string>>(new Set()), tails = signal<ReadonlyMap<string, Tail>>(new Map()), /** it's been told what there is, once at least */ told = signal(false), loaded = signal(false);
+  const out = signal<readonly Out[]>([]), backs = signal<ReadonlyMap<string, string | true>>(new Map()), drafts = signal<ReadonlySet<string>>(new Set()), /** each in one line */ writing = signal<ReadonlyMap<string, string>>(new Map()), tails = signal<ReadonlyMap<string, Tail>>(new Map()), /** it's been told what there is, once at least */ told = signal(false), loaded = signal(false);
   /** How far this device has read in each, once it's said so: InFlite's own number may come later than one that was on its way. */ const readTo = new Map<string, string>();
   const windows = new Map<string, Window>(), outOf = (chat: string) => out.value.filter((o) => o.chat === chat);
   const changed = <K, V>(s: Signal<ReadonlyMap<K, V>>, go: (m: Map<K, V>) => void) => { const m = new Map(s.peek()); go(m); s.value = m; };
@@ -127,7 +127,7 @@ export function shown(d: ShownDeps): Shown {
     const mine = outOf(c.id), all = others(c).map((p) => them(p.account)), pal = c.kind === 'pair' ? all[0] : undefined, { line, at, fresh } = lastLine(c, mine), how = mineIn(c);
     return {
       id: c.id, kind: c.kind === 'pair' ? 'friend' : 'group', name: chatName(c), avatar: c.kind === 'pair' ? pal?.avatar ?? null : c.picture ? addressOf('chat.picture.get', { params: { id: c.id, hash: c.picture } }) : null, unread: how.unread, flying: 0, pinned: how.pinned, at, keyChanged: all.some((p) => p.keyChanged), ...(line === undefined ? {} : { line }),
-      people: all, ...(c.runs ? { runs: c.runs } : {}), typing: (d.wire.typing.value.get(c.id) ?? []).filter((a) => a !== account).map((a) => first(nameOf(a))), draft: drafts.value.has(c.id), again: how.again, ...(how.quiet === undefined ? {} : { quiet: how.quiet }), ...(how.only ? { only: how.only } : {}), ...(c.fade ? { fade: c.fade } : {}),
+      people: all, ...(c.runs ? { runs: c.runs } : {}), typing: (d.wire.typing.value.get(c.id) ?? []).filter((a) => a !== account).map((a) => first(nameOf(a))), draft: drafts.value.has(c.id), ...(drafts.value.has(c.id) && writing.value.get(c.id) ? { writing: writing.value.get(c.id)! } : {}), again: how.again, ...(how.quiet === undefined ? {} : { quiet: how.quiet }), ...(how.only ? { only: how.only } : {}), ...(c.fade ? { fade: c.fade } : {}),
       ...(c.left ? { over: 'left' as const } : c.ended ? { over: 'ended' as const } : {}), ...(fresh ? { fresh } : {}), who: whoIn(c.id),
     };
   }
@@ -255,6 +255,9 @@ export function shown(d: ShownDeps): Shown {
   }
   const draftName = (k: string) => /^(?:draft|strip):(.*)$/.exec(k)?.[1], hasDraft = new Map<string, boolean>();
   const drafted = () => { const is = new Set([...hasDraft].flatMap(([k, on]) => on ? [draftName(k)!] : [])); if (is.size !== drafts.peek().size || [...is].some((c) => !drafts.peek().has(c))) drafts.value = is; };
+  const briefs = new Map<string, number>();
+  /** What's being written in one, for its line in the list. (It's changed as it's typed, and only the newest of it is wanted.) */
+  async function brief(chat: string): Promise<void> { const n = (briefs.get(chat) ?? 0) + 1; briefs.set(chat, n); const t = await d.kept.brief(chat).catch(() => ''); if (!over && briefs.get(chat) === n && (writing.peek().get(chat) ?? '') !== t) changed(writing, (m) => { if (t) m.set(chat, t); else m.delete(chat); }); }
   /** The end of each of these, read again. */
   async function retail(all: string[]): Promise<void> {
     const n = wrote, got = await Promise.all(all.map(async (id) => [id, await db.page(id, { most: TAIL })] as const)); if (over) return; if (n !== wrote) return retail(all);
@@ -271,7 +274,7 @@ export function shown(d: ShownDeps): Shown {
       for (const x of all) { hit.add(x.in); const any = x as never; switch (x.in) {
         case 'chats': one(r, any, (c) => c.id); if ('put' in x) again.add(x.put.id); break; case 'people': one(p, any, (c) => c.account); break; case 'asks': one(a, any, (c) => c.id); break; case 'later': one(l, any, (c) => c.id); break;
         case 'out': if ('clear' in x) o = []; else if ('drop' in x) o = o.filter((e) => e.turn !== x.drop); else { o = [...o.filter((e) => e.turn !== x.put.turn), x.put].sort((c, e) => c.turn < e.turn ? -1 : 1); if (x.put.do === 'read' && x.put.upto > (readTo.get(x.put.chat) ?? '')) { readTo.set(x.put.chat, x.put.upto); count.add(x.put.chat); } } break;
-        case 'kept': if ('clear' in x) hasDraft.clear(); else { const k = 'put' in x ? (x.put as Kept).name : x.drop; if (draftName(k)) hasDraft.set(k, 'put' in x && !!x.put.box); } break;
+        case 'kept': if ('clear' in x) hasDraft.clear(); else { const k = 'put' in x ? (x.put as Kept).name : x.drop; const chat = draftName(k); if (chat) { hasDraft.set(k, 'put' in x && !!x.put.box); void brief(chat); } } break;
         case 'meta': if ('put' in x) { if (x.put.k === 'me') me.value = x.put.v as ChatMe; else if (x.put.k === 'seq') told.value = true; else if (x.put.k.startsWith('once:')) undrawn.value = new Map([...undrawn.peek(), [x.put.k.slice(5), x.put.v as number]]); else if (x.put.k.startsWith('back:')) { const c = x.put.k.slice(5); b.set(c, x.put.v as string | true); const e = t.get(c); if (e && !e.all && x.put.v === true && e.said.length < TAIL) t.set(c, { ...e, all: true }); } } else if ('drop' in x) { if (x.drop.startsWith('back:')) b.delete(x.drop.slice(5)); else if (x.drop.startsWith('once:')) { const m = new Map(undrawn.peek()); m.delete(x.drop.slice(5)); undrawn.value = m; } } else { b.clear(); told.value = false; me.value = null; undrawn.value = new Map(); } break;
         case 'said':
           if ('clear' in x) { whole = true; break; }
