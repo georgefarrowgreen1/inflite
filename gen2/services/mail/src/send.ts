@@ -7,6 +7,7 @@ import { hashText, iso, keep, marks, newId, reveal, together } from '@inflite/se
 import { personalMessage, withQuote } from '../reader/quote.js';
 import { snippet } from '../reader/read.js';
 import { ownOf, type Held } from './addresses.ts';
+import { UNSENT, hasMail, toldTo } from './allowed.ts';
 import { dueAt, waits } from './chase.ts';
 import { clean, laidOut } from './clean.ts';
 import * as gen1 from './gen1box.ts';
@@ -172,9 +173,9 @@ export async function settled(env: Env, account: string, id: string, how: { ok: 
   // (Gen 1's Mail has its own copy of what it sent)
   if (how.ok && r.mailbox === 'gen1') { const files = (await filesOf(db, account, [id])).get(id)!; await db.batch([wrote(db, account, id), db.prepare('DELETE FROM words WHERE rowid = (SELECT word FROM messages WHERE account = ?1 AND id = ?2)').bind(account, id), db.prepare('DELETE FROM messages WHERE account = ?1 AND id = ?2').bind(account, id), db.prepare('DELETE FROM files WHERE account = ?1 AND message = ?2').bind(account, id), ...rethread(db, account, r.thread)]); await binned(env, [r.body, ...files.map((f) => f.key)]); }
   else await db.batch([...(how.ok ? [wrote(db, account, id)] : []), ...rethread(db, account, r.thread)]);
-  return { touched: [{ space: account, kind: 'mail' }], ...(how.ok ? {} : { tell: [{ account, title: 'Your message wasn’t sent', body: how.say, url: `/people/mail/${r.thread}`, tag: id, kind: 'mail' as const }] }) };
+  return { touched: [{ space: account, kind: 'mail' }], ...(how.ok ? {} : { tell: [{ account, title: UNSENT, body: how.say, url: `/people/mail/${r.thread}`, tag: id, kind: 'mail' as const }] }) };
 }
-const spread = async (env: Env, account: string, x: After | null) => { if (x) await env.FOUND.send({ do: 'found', account, items: [], ...x }).catch((e) => broke('tell', e)); };
+const spread = async (env: Env, account: string, x: After | null) => { if (x) await env.FOUND.send({ do: 'found', account, items: [], ...await toldTo(env, account, x) }).catch((e) => broke('tell', e)); };
 const REFUSED: Record<string, string> = {
   E_DAILY_LIMIT_EXCEEDED: 'InFlite can’t send any more mail today. Try again tomorrow.', E_CONTENT_TOO_LARGE: 'It’s too big to send. Take a file out and try again.', E_RECIPIENT_SUPPRESSED: 'Mail to one of those addresses has bounced before, so it wasn’t sent. Check them and try again.',
   E_RECIPIENT_NOT_ALLOWED: 'InFlite can’t send to one of those addresses.', E_RECIPIENT_PLAN_RESTRICTED: 'InFlite can’t send to one of those addresses.', E_DELIVERY_FAILED: 'It couldn’t be delivered. Check the addresses and try again.', E_VALIDATION_ERROR: 'One of the addresses isn’t right. Check them and try again.',
@@ -182,11 +183,17 @@ const REFUSED: Record<string, string> = {
 const filesFor = async (env: Env, account: string, id: string) => Promise.all((await filesOf(env.DB, account, [id])).get(id)!.map(async (row) => { const got = await env.MAIL.get(row.key); if (!got) throw new Error('a file has gone'); return { row, bytes: new Uint8Array(await got.arrayBuffer()) }; }));
 const plain = (w: Who) => w.name ? { email: w.address, name: w.name } : w.address;
 
+/** Why one that was to go now can't: they may have lost Mail, or the address it's from, since they pressed Send. */
+async function barred(env: Env, m: Row): Promise<string | null> {
+  if (!await hasMail(env, m.account)) return 'Mail was turned off for you before this went.';
+  return m.mailbox === 'gen1' || (await ownOf(env, m.account)).some((o) => o.address === m.from_address && o.mailbox === m.mailbox) ? null : `${m.from_address || 'The address it’s from'} isn’t yours to send from any more. Choose another, and send it again.`;
+}
 /** Sends one whose time has come. Asked twice at once, it goes once. */
 export async function leave(env: Env, account: string, id: string, now: number): Promise<void> {
   const db = env.DB, m = await db.prepare("UPDATE messages SET claimed = ?3 WHERE account = ?1 AND id = ?2 AND state = 'sending' AND claimed IS NULL AND leaves <= ?3 RETURNING *").bind(account, id, now).first<Row>(); if (!m) return;
   const back = (wait: number) => db.prepare("UPDATE messages SET claimed = NULL, tries = tries + 1, leaves = ?3 WHERE account = ?1 AND id = ?2 AND state = 'sending'").bind(account, id, now + wait).run();
   const end = async (how: Parameters<typeof settled>[3]) => spread(env, account, await settled(env, account, id, how, now)), people = (s: string) => parsed<Who[]>(s, []);
+  let no: string | null; try { no = await barred(env, m); } catch (e) { broke('send:may', e); await back(MIN); return; } if (no) return end({ ok: false, say: no });
   if (m.mailbox !== 'inflite' && m.mailbox !== 'gen1') { try { await env.FOUND.send({ do: 'send', account, mailbox: m.mailbox, id }); } catch (e) { broke('send:queue', e); await back(MIN); } return; }
   // (until it's handed over nothing has left, so anything that goes wrong is only worth another go)
   let b: Body, files: Awaited<ReturnType<typeof filesFor>>; try { [b, files] = await Promise.all([bodyOf(env, m), filesFor(env, account, id)]); } catch (e) { broke('send:read', e); await (m.tries < 5 ? back(MIN) : end({ ok: false, say: 'One of its files couldn’t be read. Take it out and try again.' })); return; }
@@ -225,6 +232,7 @@ export async function flush(env: Env, now: number): Promise<void> {
 }
 /** One on its way out through a connected mailbox, whole. */
 export async function out(env: Env, account: string, id: string, now: number): Promise<Uint8Array> {
+  const it = await messageOf(env.DB, account, id), no = it?.state === 'sending' && await barred(env, it); if (no) { await spread(env, account, await settled(env, account, id, { ok: false, say: no, unfetched: true }, now)); throw new Refused('not_found'); }
   const m = await env.DB.prepare("UPDATE messages SET fetched = ?3 WHERE account = ?1 AND id = ?2 AND state = 'sending' AND claimed IS NOT NULL AND mailbox NOT IN ('inflite', 'gen1') RETURNING *").bind(account, id, now).first<Row>(); if (!m) throw new Refused('not_found');
   const [b, files] = await Promise.all([bodyOf(env, m), filesFor(env, account, id)]), people = (s: string) => parsed<Who[]>(s, []);
   return write({ from: { name: m.from_name, address: m.from_address }, to: people(m.to_json), cc: people(m.cc_json), bcc: people(m.bcc_json), subject: m.subject, text: b.text, html: b.html, files: files.map((f) => ({ name: f.row.name, mime: f.row.mime, bytes: f.bytes })), id: m.message_id ?? letterId(m.from_address), date: m.at, reply: m.reply, references: m.refs?.split(' ') ?? [] });

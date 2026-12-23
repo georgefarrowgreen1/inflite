@@ -4,6 +4,7 @@
 import { Refused, type Actor, type AnswerOf } from '@inflite/contract';
 import { iso, type Context } from '@inflite/server';
 import { dropped } from './account.ts';
+import { NOT_OFF } from './allowed.ts';
 import * as gen1 from './gen1box.ts';
 import { usesGen1 } from './old/index.ts';
 import { gone, threadOf, type MailRow, type Thread } from './store.ts';
@@ -34,7 +35,7 @@ export async function cleared(env: Env, account?: string): Promise<void> {
   }
 }
 /** Thirty days are up. */
-export async function expired(env: Env, now: number): Promise<void> { await taken(env.DB, `(account, id) IN (SELECT account, id FROM threads WHERE box = 'bin' AND binned < ?1 AND ${LEFT} LIMIT 1000)`, now - BIN); }
+export async function expired(env: Env, now: number): Promise<void> { await taken(env.DB, `(account, id) IN (SELECT account, id FROM threads WHERE box = 'bin' AND binned < ?1 AND ${NOT_OFF} AND ${LEFT} LIMIT 1000)`, now - BIN); }
 
 const FIRST = 'Put it in the Bin first. Then it can be removed for good.';
 export async function erase(c: Context<'mail.erase', Env>): Promise<AnswerOf<'mail.erase'>> {

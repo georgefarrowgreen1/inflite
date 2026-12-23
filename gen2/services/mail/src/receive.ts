@@ -7,7 +7,9 @@ import { publish, spot } from './found.ts';
 import { inWords } from './plainer.ts';
 import { read, type Kept, type Letter } from './read.ts';
 import { ownOf, type Held } from './addresses.ts';
+import { hasMail, isOn } from './allowed.ts';
 import { heard } from './chase.ts';
+import { KEPT } from './names.ts';
 import { placed } from './senders.ts';
 import { stopIn } from './stop.ts';
 import { rethread, subjectOf, timeIn } from './store.ts';
@@ -130,17 +132,21 @@ const unreadable = (a: Arrival): Letter => ({
 /* ---- InFlite addresses ---- */
 /** Letters and digits alone: dots and dashes don't make another name, and what comes after a plus is for the person to use. */
 export const plainOf = (local: string) => lower(local).replace(/\+.*$/, '').replace(/[._-]/g, '');
-/** Kept whatever else is turned away: they're where a domain's owner is told that something's wrong with it. */
-const KEPT = new Set(['postmaster', 'abuse']);
-/** Whose an address is, and which of theirs it is. Null: nobody's. */
+/** Whose an address is, and which of theirs it is. Null: nobody's, or somebody's whose Mail is off. */
 export async function whose(env: Env, to: string): Promise<{ account: string; address: string } | null> {
   const [, local, domain] = /^(.+)@([^@]+)$/.exec(lower(to).replace(/^<|>$/g, '')) ?? []; if (!local || !domain) return null;
-  if (domain === domainOf(env)) { const plain = plainOf(local); return plain ? env.DB.prepare('SELECT account, address FROM addresses WHERE plain = ?1').bind(plain).first<{ account: string; address: string }>() : null; }
-  const bare = local.replace(/\+.*$/, '') || local, d = await env.DB.prepare("SELECT d.account, d.others, (SELECT h.address FROM home_addresses h WHERE h.domain = d.domain AND h.account = d.account AND h.address IN (?2, ?3) ORDER BY h.address = ?2 DESC LIMIT 1) AS made, EXISTS (SELECT 1 FROM crossings c WHERE c.account = d.account AND c.area = 'mail' AND c.state <> 'on') AS moving FROM domains d WHERE d.domain = ?1").bind(domain, `${local}@${domain}`, `${bare}@${domain}`).first<{ account: string; others: 'keep' | 'away'; made: string | null; moving: number }>();
+  if (domain === domainOf(env)) { const plain = plainOf(local); return plain ? env.DB.prepare(`SELECT account, address FROM addresses WHERE plain = ?1 AND ${isOn('addresses.account')}`).bind(plain).first<{ account: string; address: string }>() : null; }
+  const bare = local.replace(/\+.*$/, '') || local, exact = `${local}@${domain}`, plus = `${bare}@${domain}`, [ds, made] = await env.DB.batch<Record<string, string | number | null>>([
+    env.DB.prepare("SELECT d.account, d.others, EXISTS (SELECT 1 FROM crossings c WHERE c.account = d.account AND c.area = 'mail' AND c.state <> 'on') AS moving FROM domains d WHERE d.domain = ?1").bind(domain),
+    env.DB.prepare(`SELECT h.address, h.account, (h.address = (SELECT home FROM allowed WHERE account = h.account) AND ${isOn('h.account')}) AS on_ FROM home_addresses h WHERE h.domain = ?1 AND h.address IN (?2, ?3) ORDER BY h.address = ?2 DESC LIMIT 1`).bind(domain, exact, plus)]);
+  const d = ds!.results[0] as { account: string; others: 'keep' | 'away'; moving: number } | undefined, h = made!.results[0] as { address: string; account: string; on_: number | null } | undefined;
   // (a domain that's to be someone's and isn't yet: their servers try again for days, and nothing's turned away for good)
-  if (!d && domain === lower(env.HOME_DOMAIN)) throw new Error('nobody has this domain yet');
+  if (!d && domain === lower(env.HOME_DOMAIN)) throw new Error('nobody has this domain yet'); if (!d) return null;
+  // (one the domain's owner has given somebody is that person's or nobody's. It never falls to the owner, who isn't who it was written to)
+  if (h && h.account !== d.account) return h.on_ ? { account: h.account, address: h.address } : null;
+  if (!h && await env.DB.prepare('SELECT 1 FROM retired WHERE hash IN (?1, ?2)').bind(await nameHash(exact), await nameHash(plus)).first()) return null;
   // (while their mail's on its way here, or back, its addresses aren't all written down here: it's all kept, for whichever has them to say)
-  return d && (d.made || d.others === 'keep' || d.moving || KEPT.has(bare)) ? { account: d.account, address: d.made ?? flat(`${bare}@${domain}`, 320) } : null;
+  return h || d.others === 'keep' || d.moving || KEPT.has(bare) ? { account: d.account, address: h?.address ?? flat(plus, 320) } : null;
 }
 export const nameHash = (plain: string) => hashText(`inflite mail address\n${plain}`);
 
@@ -161,10 +167,12 @@ export async function incoming(env: Env, m: Incoming, now: number): Promise<void
 interface Note { account: string; came: string | null; from: string; tries: number }
 const note = (n: Note) => ({ account: n.account, ...(n.came ? { came: encodeURIComponent(n.came) } : {}), from: encodeURIComponent(flat(n.from, 320)), tries: String(n.tries) });
 async function take(env: Env, id: string, raw: Uint8Array<ArrayBuffer>, n: Note, now: number) {
-  const zone = await env.DB.prepare('SELECT (SELECT zone FROM accounts WHERE account = ?1) AS zone WHERE EXISTS (SELECT 1 FROM addresses WHERE account = ?1) OR EXISTS (SELECT 1 FROM domains WHERE account = ?1)').bind(n.account).first<{ zone: string | null }>();
+  const zone = await env.DB.prepare('SELECT (SELECT zone FROM accounts WHERE account = ?1) AS zone WHERE EXISTS (SELECT 1 FROM addresses WHERE account = ?1) OR EXISTS (SELECT 1 FROM domains WHERE account = ?1) OR EXISTS (SELECT 1 FROM home_addresses WHERE account = ?1)').bind(n.account).first<{ zone: string | null }>();
   // (gone, or already in: a run that kept it and was stopped before it could say so)
   if (zone && !(await env.DB.prepare('SELECT 1 FROM messages WHERE account = ?1 AND id = ?2').bind(n.account, id).first())) {
     const got = await arrive(env, { account: n.account, id, raw, mailbox: 'inflite', uid: null, seen: false, came: n.came, envelope: n.from, host: 'cloudflare', zone: zone.zone ?? 'Europe/London', now, unread: n.tries >= 2 });
+    // (let in before their Mail was turned off, so it's kept for them. They aren't told of it)
+    if (got.tell && !await hasMail(env, n.account)) got.tell = null;
     if (got.fresh || got.tell) await env.FOUND.send({ do: 'found', account: n.account, items: [], ...(got.fresh ? { received: [got.thread] } : {}), touched: [{ space: n.account, kind: 'mail' }], ...(got.tell ? { tell: [got.tell] } : {}) }).catch((e) => broke('tell', e));
   }
   await env.MAIL.delete(`in/${id}.eml`);

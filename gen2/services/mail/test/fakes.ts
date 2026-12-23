@@ -27,6 +27,8 @@ export function world(o: Partial<Env> = {}) {
     DB: testDb(join(import.meta.dirname, '../migrations')), MAIL: bucket as unknown as R2Bucket, KEEP_KEY: 'k'.repeat(40), HOLD: '30',
     EMAIL: { async send(m) { await mood.send?.(); sent.push(m as unknown as Sent); return { messageId: `<out-${sent.length}@me.inflite.ai>` }; } }, FOUND: { async send(j) { if (!mood.queue) throw new Error('the queue is down'); jobs.push(structuredClone(j)); } }, ...o,
   };
+  // (these two have Mail. Whoever a test brings besides has what the owner's given them: ./allowed.test.ts)
+  void env.DB.exec("INSERT INTO allowed (account, mail, at) VALUES ('acc_ada', 1, 1), ('acc_tom', 1, 1)");
   const t = tester('mail', handlers, env);
   return {
     env, bucket, jobs, sent, mood, t, ada: testActor({ account: 'acc_ada', name: 'Ada Marsh' }), tom: testActor({ account: 'acc_tom', name: 'Tom Reed' }),

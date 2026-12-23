@@ -1,0 +1,5 @@
+// Names that are nobody's to have: they'd be taken for InFlite itself, or mail servers and certificate makers write to them.
+export const RESERVED = new Set('abuse account accounts admin administrator alert alerts all anonymous api billing bounce bounces calendar contact daemon dmarc everyone feedback ftp george guest hello help helpdesk hostmaster info inflite inflitesupport it legal localhost mail mailer mailerdaemon marketing me nobody noc noreply donotreply notification notifications office official owner payments postmaster press privacy recovery reply root sales security service settings signin sso ssladmin ssladministrator sslwebmaster staff status support sysadmin system team test trust undisclosedrecipients unsubscribe usenet user uucp verify verification webmaster welcome www'.split(' '));
+export const reserved = (plain: string) => /^(inflite|postmaster|noreply|support)/.test(plain);
+/** Kept whatever else is turned away: they're where a domain's owner is told that something's wrong with it. */
+export const KEPT = new Set(['postmaster', 'abuse']);

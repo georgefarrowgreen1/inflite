@@ -6,6 +6,7 @@ import { expand, lastOf, type Rule, type Wall } from '../reader/repeat.js';
 import { hashOf, jsonLd, microdata, okZone, spotEmail, tripsOf, zoneParts, zonedMs, type Booking, type Leg } from '../reader/spot.js';
 import { courierOf, parcelsOf, returnBy, sameSender, siteOf, trackOf, type Parcel } from '../reader/parcels.js';
 import { billsOf, compare, type Paid } from '../reader/bills.js';
+import { hasMail } from './allowed.ts';
 import { flat } from './mime.ts';
 import { DAY, HOUR, broke, lower, parsed, type Chip, type Env } from './env.ts';
 import { crossedOf } from './old/index.ts';
@@ -237,7 +238,7 @@ export async function changed(env: Env, account: string, zone: string, now: numb
 export async function crossing(db: D1Database, account: string): Promise<boolean> { const c = await crossedOf(db, account); return !!c && (c.state === 'going back' || ((c.state === 'switching' || c.state === 'on') && !c.told)); }
 /** Tells core what's changed, if anything has. */
 export async function publish(env: Env, account: string, now: number, turn?: Turn): Promise<void> {
-  if (await crossing(env.DB, account)) return;
+  if (await crossing(env.DB, account) || !await hasMail(env, account)) return;
   const zone = (await env.DB.prepare('SELECT zone FROM accounts WHERE account = ?1').bind(account).first<string>('zone')) ?? 'Europe/London', { jobs, done } = await changed(env, account, okZone(zone) ? zone : 'Europe/London', now, turn);
   // (cut short, and then put back as it was, some of it may have been told all the same: so it's as if none of that had been, and it's told again)
   if (turn) await env.DB.prepare("UPDATE told SET hash = '' WHERE account = ?1 AND ref IN (SELECT value FROM json_each(?2))").bind(account, JSON.stringify(jobs.flatMap((j) => [...j.items.map((i) => i.ref), ...j.gone ?? []]))).run();
