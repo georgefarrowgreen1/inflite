@@ -1,7 +1,7 @@
 // The clock: what's in list.ts looked at, and what it comes to.
 import type { PartState, StatusPart } from '@inflite/contract';
 import { broke, MIN, type Env } from './env.ts';
-import { shown, type Asking, type Part } from './list.ts';
+import { SHUT, shown, type Asking, type Part } from './list.ts';
 import { turns, within, world, type Turns, type World } from './out.ts';
 import { incidentsSince, save, seen, type Look } from './save.ts';
 import { send } from './tell.ts';
@@ -45,7 +45,7 @@ async function looked({ WATCHES: at }: Pick<Env, 'WATCHES'>, which: readonly Par
   // (read by hand and a part at a time: InFlite is sent without this page, so its answer may have come to say more than this copy knows)
   const h = health && await health, said = json(h?.text ?? ''), says = new Map((said?.parts as unknown[] ?? []).flatMap((x) => { const { id, state } = (x ?? {}) as { id?: unknown; state?: unknown }; return typeof id === 'string' && typeof state === 'string' && SAYS[state] ? [[id, SAYS[state]] as const] : []; }));
   // (health not answering while InFlite opens is only that: it can't be said of the parts it speaks for)
-  const shut = h && !said && (await (opening ?? page())).state === 'down', of = (id: string): Heard => { const state = says.get(id); return state ? { state, ms: null, why: state === 'fine' ? null : 'by its own account' } : shut ? { state: 'down', ms: null, why: 'InFlite doesn’t open' } : lost(said ? 'health doesn’t say' : 'health didn’t answer'); };
+  const shut = h && !said && (await (opening ?? page())).state === 'down', of = (id: string): Heard => { const state = says.get(id); return state ? { state, ms: null, why: state === 'fine' ? null : 'by its own account' } : shut ? { state: 'down', ms: null, why: SHUT } : lost(said ? 'health doesn’t say' : 'health didn’t answer'); };
   const looks = await Promise.all(which.map(async ({ id: part, how }): Promise<Look> => {
     if (how.by === 'page') return { part, ...await opening! }; if (how.by === 'asking') return { part, ...await others.get(part)! }; if (how.by === 'health') return { part, ...of(how.id) };
     // (either of the two may be all there is to go on; with both, the worse stands)
