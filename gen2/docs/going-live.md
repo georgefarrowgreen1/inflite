@@ -119,7 +119,7 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 | 2.1.1 | Anyone’s notes, calendar, people or reminders live here. It lifts once everyone has gone back, in Settings, From the older InFlite |
 | 2.1.1 | From 2.1.2 on, for good: files can share what’s stored |
 | 2.2.1 | Chats live here. It lifts once they’ve gone back to the older Chat |
-| 2.3.1 | Money has anything in it that 2.2 has no place for: buys, sales, interest, price alerts or uneven shares |
+| 2.3.1 | Money has anything in it that 2.2 has no place for: buys, sales, interest, price alerts or uneven shares; or someone’s investments live here now |
 | 2.3.1 | The first InFlite’s mail lives here, or has gone back while its domain is still answered for here |
 
 - **What can’t be checked counts.** If Cloudflare doesn’t answer the question, try again before anything else.
