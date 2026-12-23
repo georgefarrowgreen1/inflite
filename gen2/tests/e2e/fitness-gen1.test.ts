@@ -1,0 +1,35 @@
+// Someone's training moving from the first generation's own Fitness: copied, counted, switched, a ride added there since, and back.
+// tools/older/fitness.mjs pretends the same answers. It needs a running first generation (see gen1.test.ts).
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import type { Browser } from 'playwright';
+import { readFileSync } from 'node:fs'; import { fitFromActivity } from '@inflite/fit'; import { launch } from '../../tools/browser.mjs'; import { device, type Device } from './people.ts'; import { gen1Of, signInThere, stack, type Gen1Person, type Stack } from './stack.ts'; import type {} from './hands.ts';
+// (a planned route comes with the rest, so none of it can until that's written)
+const folder = process.env.GEN1_STATE, routeless = /return notYet\(\)/.test(readFileSync(new URL('../../services/core/src/carry/route.ts', import.meta.url), 'utf8')), skip = !folder ? 'GEN1_STATE isn’t set' : routeless ? 'services/core/src/carry/route.ts isn’t written yet' : false, g = folder ? gen1Of(folder) as ReturnType<typeof gen1Of> & { maya: Gen1Person } : null; let s: Stack, b: Browser, d: Device;
+before(async () => { if (!skip) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder, vars: { live: { MOVES: 'fitness:ask' } } }), launch()]); }, { timeout: 120_000 });
+after(async () => { await b?.close(); await s?.stop(); });
+
+/** Asked there as its own page asks. */
+async function there(path: string, method = 'GET', body?: BodyInit): Promise<unknown> { const p = g!.maya, r = await fetch(`http://127.0.0.1:${g!.ports.ifl}/api/fitness/${path}`, { method, headers: { cookie: p.cookie, origin: g!.hub, 'x-inflite': '1', 'x-inflite-owner': p.id, 'x-inflite-files-owner': p.id, 'x-inflite-route-owner': p.id, 'x-forwarded-for': p.ip }, ...body ? { body } : {} }), text = await r.text(); assert.equal(r.status, 200, `${path}: ${text}`); return JSON.parse(text); }
+const until = async (state: string) => { let m; for (let i = 0; i < 480; i++) { m = await d.page.evaluate(async () => (await hands.data.call('moves.list')).moves.find((x) => x.id === 'fitness')); if (m?.state === state) return m; await new Promise((f) => setTimeout(f, 250)); } throw new Error(`It’s ${JSON.stringify(m)}, not ${state}`); };
+const start = (step: 'copy' | 'switch') => d.page.evaluate(async (step) => { await hands.data.call('moves.start', { params: { id: 'fitness' }, body: { step } as never }); }, step);
+
+test('every ride she has there comes, once, with its file; one added since comes too; and going back leaves the diary as it was', { skip, timeout: 480_000 }, async () => {
+  const had = (await there('me') as { acts: { id: string }[] }).acts.map((a) => a.id); assert.ok(had.length > 15);
+  d = await device(b, s); await d.context.addCookies([{ name: 'account', value: await signInThere(g!, g!.maya), url: s.url }]); await d.page.evaluate(async () => { await hands.session.carryOn(); }); const core = await s.db('core'), me = await d.page.evaluate(async () => (await hands.data.call('me.get')).account);
+  const live = async (more = '') => (await core.prepare(`SELECT title, source, ref, starts, all_day FROM items WHERE owner = ?1 AND type = 'activity' AND deleted IS NULL ${more} ORDER BY title, starts, all_day`).bind(me).all()).results;
+  for (let i = 0; i < 120 && !(await live("AND source = 'gen1-fitness'")).length; i++) await new Promise((f) => setTimeout(f, 250)); const before = await live("AND source = 'gen1-fitness'"); assert.ok(before.length);
+  await start('copy'); let m = await until('waiting'); assert.deepEqual(m.parts.map((p) => [p.name, p.here]).slice(0, 1), [['Activities', had.length]], JSON.stringify(m)); assert.equal(m.parts[0]!.there, had.length); assert.match(m.parts[0]!.note!, /are here, and match\.$/); assert.equal(await core.prepare("SELECT count(*) AS n FROM homes WHERE account = ?1").bind(me).first('n'), 0);
+  await start('switch'); m = await until('moved'); assert.equal(m.canGoBack, true);
+  const rides = async () => (await core.prepare('SELECT i.title FROM fit_activities a JOIN items i ON i.id = a.item WHERE i.owner = ?1 AND i.deleted IS NULL ORDER BY i.title').bind(me).all<{ title: string }>()).results.map((x) => x.title); const mine = await rides(); assert.equal(mine.length, had.length); assert.ok(mine.includes('Café & <b>back</b>')); assert.deepEqual(await live("AND source <> 'inflite'"), []);
+  const week = (await core.prepare('SELECT s.day, i.title FROM fit_sessions s JOIN items i ON i.id = s.id WHERE s.account = ?1 AND i.deleted IS NULL ORDER BY s.day').bind(me).all<{ day: string; title: string }>()).results; assert.ok(week.some((x) => x.title === 'Up the steps')); assert.equal(new Set(week.map((x) => x.day)).size, week.length, `one a day: ${JSON.stringify(week)}`);
+  const events = (await core.prepare("SELECT title FROM items WHERE owner = ?1 AND type = 'event' AND deleted IS NULL AND title IN ('Beacon and back', 'Sunday’s long one', 'Not for her', 'Last week’s') ORDER BY title").bind(me).all<{ title: string }>()).results.map((x) => x.title); assert.deepEqual(events, ['Beacon and back', 'Sunday’s long one']);
+  // a phone that was holding a ride sends it there
+  const at = Math.floor((Date.now() - 3 * 36e5) / 1000) * 1000, t = Array.from({ length: 121 }, (_, i) => i * 10), f = new FormData(), none = null; f.set('meta', JSON.stringify({ id: `i${at}`, start: at, sport: 'ride', indoor: true, name: 'From the old phone', device: 'InFlite', file: 'ride.fit', type: 'fit', sum: { secs: 1200, moving: 1200, dist: 9600, avgPwr: 150, tss: 12, kind: 'power' } }));
+  f.set('file', new Blob([fitFromActivity({ sport: 'ride', indoor: true, start: at, name: 'From the old phone', device: 'InFlite', s: { t, lat: none, lon: none, ele: none, hr: t.map(() => 130), cad: none, pwr: t.map(() => 150), spd: t.map(() => 8), dist: t.map((x) => x * 8) }, laps: [] }) as Uint8Array<ArrayBuffer>]), 'ride.fit'); assert.equal((await there('acts', 'POST', f) as { kept: boolean }).kept, true);
+  try {
+    // (it was looked at a moment ago, and isn't again for a few minutes)
+    await core.prepare("UPDATE crossings SET looked = 0 WHERE account = ?1 AND area = 'fitness'").bind(me).run();
+    for (let i = 0; i < 40 && !(await rides()).includes('From the old phone'); i++) { await d.page.evaluate(async () => { await hands.data.call('moves.start', { params: { id: 'fitness' }, body: { step: 'again' } as never }).catch(() => {}); }); await new Promise((f) => setTimeout(f, 2000)); } assert.equal((await rides()).filter((x) => x === 'From the old phone').length, 1);
+    await d.page.evaluate(() => hands.data.call('moves.back', { params: { id: 'fitness' } })); await until('offered');
+    const back = async () => (await live("AND source = 'gen1-fitness'")).filter((x) => x.ref !== `i${at}`); for (let i = 0; i < 120 && (await back()).length < before.length; i++) await new Promise((f) => setTimeout(f, 250)); assert.deepEqual(await back(), before); assert.deepEqual(d.errors, []);
+  } finally { await there(`acts/i${at}`, 'DELETE'); }
+});

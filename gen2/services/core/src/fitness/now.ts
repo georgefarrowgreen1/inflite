@@ -3,6 +3,7 @@ import { ROOM } from './room.ts';
 import type { Fitness } from '@inflite/contract';
 import { median, numbersOn } from '@inflite/fit';
 import type { Handlers } from '@inflite/server';
+import { newHere } from '../carry/fit-new.ts';
 import type { Env } from '../env.ts';
 import { addDays, dayAt, daysFrom, zoneOr } from '../views/when.ts';
 import { unsaid } from './alone.ts';
@@ -37,4 +38,4 @@ export async function fitnessNow(c: Asking): Promise<Fitness> {
   return { home, settings, version, numbers, zones: zonesOf(numbers), form, today: { day: today, session, done: done.map((d) => d.item), night: nights.on(today), check, ready, best }, goals, next: sessions.find((s) => s.day > today && s.state === 'planned') ?? null, race: race ? { id: race.id, name: race.name, day: race.day, days: daysFrom(today, race.day) } : null,
     stopped: [], waiting: waiting ?? 0, pace, suggest, count: days.reduce((n, d) => n + d.count, 0), first: days[0]?.day ?? null, room: { used, limit: ROOM } };
 }
-export const nowViews: Pick<Handlers<'core', Env>, 'fitness.get'> = { async 'fitness.get'(c) { return fitnessNow(c); } };
+export const nowViews: Pick<Handlers<'core', Env>, 'fitness.get'> = { async 'fitness.get'(c) { await newHere(c); return fitnessNow(c); } };

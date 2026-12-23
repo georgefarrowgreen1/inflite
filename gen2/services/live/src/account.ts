@@ -13,6 +13,7 @@ import { quietAgain, quietThere, rouse } from './hush.ts';
 import { tellMailbox } from './mail-out.ts';
 import * as moving from './moving.ts';
 import { arrived, feed, isPart, livesHere, movingNow, settled } from './moves/diary.ts';
+import { stopped as heldByFitness } from './moves/fitness.ts';
 import { bring, giveBack } from './moves/morning.ts';
 import { bringChoices, release, tell } from './notices.ts';
 import { exchange, goTo, renew, revoke, type OAuth, type Tokens } from './oauth.ts';
@@ -484,7 +485,7 @@ export class Account {
     if (!actor) { this.rest(); return; }
     if (c.kind === 'inflite' && !actor.gen1) { this.timer(name, this.d.now() + DAY); return; }
     // (it's on its way here, or on its way back: until that's done nothing is read and nothing sent, whoever asks)
-    const part = await this.part(id), here = part?.state === 'moved'; if (moving.busy(part)) { if (full) this.timer(name, this.d.now() + 5 * MIN); return; }
+    const part = await this.part(id), here = part?.state === 'moved'; if (moving.busy(part) || await heldByFitness(this.env, this.account, id)) { if (full) this.timer(name, this.d.now() + 5 * MIN); return; }
     const h = haul(), stopped = () => { if (signal.aborted) throw new Stopped(); }, sum = { added: 0, changed: 0, removed: 0 }; let more = false, sent = 0;
     try {
       const api = this.door(c, actor, await this.open(row), signal, h, undefined, full && await this.mirrors(c, row), await this.older(id));
@@ -581,6 +582,7 @@ export class Account {
   async receive(id: string, body: unknown) {
     const c = connectorOf(this.d, id), row = await rowOf(this.env, this.account, id); if (!c.receive || !going(row)) throw new Refused('not_found');
     if (!live(row)) throw new Refused('cannot', `${c.name} is paused.`);
+    if (await heldByFitness(this.env, this.account, id)) throw new Refused('busy', undefined, { retry: 60 });
     const actor = await actorOf(this.env, this.account, 'connector'); if (!actor) throw new Refused('not_found');
     const h = haul(), stop = new AbortController(), stopped = () => { if (stop.signal.aborted) throw new Stopped(); }; let done!: () => void; const r: Run = { id, full: false, stop, done: new Promise((f) => { done = f; }) }; this.runs.add(r);
     try {
