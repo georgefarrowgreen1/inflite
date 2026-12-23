@@ -131,7 +131,7 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 | 2.2.1 | Money has anything in it that came with 2.3: buys, sales, interest, price alerts, uneven shares, or something that’s followed. 2.2.1 shows them, and keeps them as they are |
 | 2.3.1 | Someone’s investments live here. It lifts once they’ve gone back, in the same place |
 | 2.3.1 | The first InFlite’s mail lives here, or has gone back while its domain is still answered for here |
-| 2.4.1 | Anyone’s training lives here. It lifts once they’ve gone back to the older Fitness, in Settings |
+| 2.4.1 | Anyone’s training lives here. It lifts once they’ve gone back to the older Fitness, in Settings. Someone whose training began here has nowhere to go back to, so with them it’s for good |
 
 - **What can’t be checked counts.** If Cloudflare doesn’t answer the question, try again before anything else.
 - **When a release fails and can’t go back,** what was sent stays and the rest is as it was. It says which. Put right what stopped it, and release again: nothing in between is lost.
@@ -404,7 +404,9 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 | --- | --- |
 | One person | They press “Go back to the older InFlite” in the same place. Every ride is there once. What was recorded here stays here, and can be downloaded. Routes made here stay here |
 | Nobody new | Take `fitness` out of `MOVES` and release. What hadn’t switched is undone by itself, and what had stays |
-| The release itself | Section 3. It can’t go back past 2.4.1 while anyone’s training lives here, so everyone goes back first |
+| The release itself | Section 3. It can’t go back past 2.4.1 while anyone’s training lives here |
+
+**Decide in the first minutes.** Once somebody new has opened the new Fitness, InFlite can’t go back past 2.4.1 at all: their training began here, so they’ve nothing to go back to, and the release refuses. A route planned in 2.4.1 and then changed on 2.3.1 loses its turns and the places on its way, even once 2.4.1 is back; one that isn’t changed there keeps them.
 
 ## Releasing from GitHub
 
