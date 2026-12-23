@@ -1,15 +1,15 @@
-// What InFlite may do by itself: do it, suggest it, or keep quiet.
-import { Card, Choice, Stack, Text } from '@inflite/ui';
+// What InFlite may do by itself: do it, suggest it, or keep quiet. What those mean is said once, over them all.
+import { Card, Choice, Facts, Stack, Text } from '@inflite/ui';
 import { call, me, refresh, useRoute } from '../../data.ts';
 import { Trouble, useLatest } from '../../parts/doing.tsx';
-import { MODES, modeSaid, twinSaid, type Rule } from '../../parts/getting-in.ts';
+import { MODES, modeSaid, modesSaid, twinSaid, type Rule } from '../../parts/getting-in.ts';
 import { useNow } from '../../parts/now.ts';
 import { whenSaid } from '../../parts/said.ts';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
 
 export function Rules() {
   const all = useRoute('rules.list', {});
-  return <Stack><NeedsConnection>Changing a rule needs a connection.</NeedsConnection><Ready of={all} what="Your rules">{({ rules }) => <Stack gap={3}>{rules.map((r) => <One key={r.id} of={r} />)}</Stack>}</Ready></Stack>;
+  return <Stack><NeedsConnection>Changing a rule needs a connection.</NeedsConnection><Ready of={all} what="Your rules">{({ rules }) => <Stack gap={3}><Facts items={modesSaid} />{rules.map((r) => <One key={r.id} of={r} />)}</Stack>}</Ready></Stack>;
 }
 function One({ of }: { of: Rule }) {
   const { now, zone } = useNow(), mode = useLatest(async (to: Rule['mode']) => { await call('rules.set', { params: { id: of.id }, body: { mode: to } }); await refresh((n) => n === 'rules.list' || n === 'day.get'); }), r = { ...of, mode: mode.shown ?? of.mode }, twin = twinSaid(r, !!me.value?.has.gen1);

@@ -70,7 +70,7 @@ test('a list two people share keeps up in under a second, one on a phone and one
   assert.ok(Math.max(...times) < 1000, `it took ${times.join(', ')} ms`); await fine(m, 'wide', 'shared-list'); await fine(t, 'phone', 'shared-list');
 });
 for (const [where, at] of BOTH) test(`a bill is paid from Day, on ${where}`, { timeout: 60_000 }, async () => {
-  const p = c.maya.device.page; await size(p, at); await go(p, '/'); const bill = p.locator('.i-moment', { hasText: 'Water bill' }).first(); await bill.getByRole('button', { name: /^Mark paid/ }).click(); await p.getByText(/^“Water bill.*” is paid$/).waitFor(); await fine(p, at, 'bill-paid'); await until(() => get(c.ids.water), (x) => x.type === 'money' && !!x.data.paid);
+  const p = c.maya.device.page; await size(p, at); await go(p, '/'); await p.getByRole('checkbox', { name: /^Water bill/ }).click(); await p.getByText(/^“Water bill.*” is paid$/).waitFor(); await fine(p, at, 'bill-paid'); await until(() => get(c.ids.water), (x) => x.type === 'money' && !!x.data.paid);
   await go(p, '/money'); await p.getByText('Subscriptions', { exact: true }).first().waitFor(); assert.equal(await button(p, /^Mark paid: Water bill/).count(), 0); await fine(p, at, 'bill-money'); await c.maya.ok('items.change', `/v2/items/${c.ids.water}`, { method: 'PATCH', body: { version: (await get(c.ids.water)).version, data: { paid: null } } });
 });
 
@@ -98,7 +98,7 @@ for (const [where, at] of BOTH) test(`with no connection everything’s still re
   const sent: string[] = []; p.on('request', (r) => { if (r.method() !== 'GET' && /\/v2\//.test(r.url())) sent.push(`${r.method()} ${new URL(r.url()).pathname}`); }); await net.setOffline(true); let was = 0;
   try {
     for (const [name, to, has] of places) { await p.goto(to); await p.waitForFunction((rx) => new RegExp(rx).test(document.body.innerText) || [...document.querySelectorAll('textarea, input')].some((e) => new RegExp(rx).test((e as HTMLInputElement).value)), has.source); await p.getByText(/^You’re offline\./).first().waitFor({ state: 'attached' }); if (['day', 'note', 'mail'].includes(name)) await fine(p, at, `offline-${name}`); }
-    was = (await get(c.ids.passport)).version; await p.goto('/'); await press(p, /^Done: Renew the passport/); await p.getByText('“Renew the passport” is done').waitFor(); await p.getByText('1 change will be sent when you’re back.', { exact: false }).waitFor(); assert.equal((await get(c.ids.passport)).version, was); sent.length = 0;
+    was = (await get(c.ids.passport)).version; await p.goto('/'); await p.getByRole('checkbox', { name: 'Renew the passport' }).click(); await p.getByText('“Renew the passport” is done').waitFor(); await p.getByText('1 change will be sent when you’re back.', { exact: false }).waitFor(); assert.equal((await get(c.ids.passport)).version, was); sent.length = 0;
   } finally { await net.setOffline(false); }
   const x = await until(() => get(c.ids.passport), (i) => i.type === 'task' && !!i.data.done); await p.waitForFunction(() => hands.data.waiting.value === 0); await p.waitForTimeout(800); assert.equal((await get(c.ids.passport)).version, x.version); assert.equal(x.version, was + 1, 'once'); assert.equal(sent.filter((r) => /items|sync|changes/.test(r) && !/live/.test(r)).length, 1, sent.join()); p.removeAllListeners('request');
   await c.maya.ok('items.change', `/v2/items/${c.ids.passport}`, { method: 'PATCH', body: { version: x.version, data: { done: null } } });

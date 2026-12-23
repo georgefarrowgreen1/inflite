@@ -1,12 +1,14 @@
 // Days as one timeline: what has happened, what's on now and what's next, for a person's own day or for a space's
 // calendar. Yesterday joins on above when someone scrolls back; the weeks to come arrive as they're reached.
 import type { ComponentChildren } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
-import { Button, DayNote, DayPart, Days, Field, Label, Line, Month, Now, RoundButton, Row, Rows, Sheet, Stack, Text, Waiting, WeatherStrip } from '@inflite/ui';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Button, Checklist, DayNote, DayPart, Days, Field, Label, Line, Month, Now, RoundButton, Row, Rows, Sheet, Stack, Text, Waiting, WeatherStrip } from '@inflite/ui';
 import { useRoute, type Read } from '../data.ts';
 import type { AnswerOf } from '@inflite/contract';
-import { ahead, behind, daySaid, firstOf, freeOf, mondayOf, monthBy, monthTitle, halves, over, runName, runsOf, strip, sumUp, weekName, weeksOf, type Free, type Span, type View } from './days.ts';
+import { act } from './acts.tsx';
+import { ahead, behind, buttonsOf, daySaid, fewOf, firstOf, freeOf, gathered, isToDo, mondayOf, monthBy, monthTitle, halves, nextOf, over, runName, runsOf, strip, sumUp, tickOf, weekName, weeksOf, type Free, type Span, type View } from './days.ts';
 import { MomentLine } from './item.tsx';
+import { hrefOf, type Moment } from './kinds.ts';
 import { useNow } from './now.ts';
 import { Failed, MissingSources, Older, Ready } from './state.tsx';
 import { addDays, dayName, daysFrom, isDay, timeAt, weekdayName } from './words.ts';
@@ -18,36 +20,53 @@ export const useDays = (s: Pick<Span, 'from' | 'to'>, space?: string): Asked => 
 
 /** How much of what's over today is shown, so that now is near the top however late it is. */
 const RECENT = 2;
-/** A day's lines, with the mark for now among today's, unless it's `plain`. `within`: a space's own calendar needn't say on every line that it's from there. */
-export function Moments({ of: d, plain, within }: { of: View; plain?: boolean; within?: string }) {
-  const { now, today } = useNow(), [all, show] = useState(false), line = (m: View['moments'][number]) => <MomentLine key={m.id} of={{ ...m, past: over(m, now), ...(within && (m.from === within || m.from === `${within} calendar`) ? { from: undefined } : {}) }} zone={d.zone} />; if (plain || d.date !== today || !d.moments.length) return <>{d.moments.map(line)}</>;
-  const [was, next] = halves(d.moments, now), early = was.length > RECENT + 1 ? was.length - RECENT : 0;
-  return <>{early > 0 && <Line><Button kind="plain" expanded={all} onClick={() => show(!all)}>{all ? 'Hide earlier today' : `${early} earlier today`}</Button></Line>}{(all ? was : was.slice(early)).map(line)}<Now key="now">{`Now, ${timeAt(d.zone, now)}`}</Now>{next.map(line)}</>;
+/** A day's lines, with the mark for now among today's, unless it's `plain`. `within`: a space's own calendar needn't say on every line that it's from
+ *  there. `next`: the id of what's on now or next, whichever day that's on, which is the one that has its buttons; left out, it's looked for here. */
+export function Moments({ of: d, plain, within, next: known }: { of: View; plain?: boolean; within?: string; next?: string | null }) {
+  const { now, today } = useNow(), [all, show] = useState(false), here = d.date === today, next = known === undefined ? here ? nextOf([d], today, today, now, (m) => !isToDo(m))?.id : undefined : known ?? undefined;
+  const line = (m: Moment) => <MomentLine key={m.id} of={{ ...m, actions: buttonsOf(m, next), past: over(m, now), ...(within && (m.from === within || m.from === `${within} calendar`) ? { from: undefined } : {}) }} zone={d.zone} />, lines = (some: Moment[]) => gathered(some).map((x) => Array.isArray(x) ? <ToDos key="to-do" of={x} within={within} /> : line(x));
+  if (plain || !here || !d.moments.length) return <>{lines(d.moments)}</>; const [was, on] = halves(d.moments, now), early = was.length > RECENT + 1 ? was.length - RECENT : 0;
+  return <>{early > 0 && <Line><Button kind="plain" expanded={all} onClick={() => show(!all)}>{all ? 'Hide earlier today' : `${early} earlier today`}</Button></Line>}{(all ? was : was.slice(early)).map(line)}<Now key="now">{`Now, ${timeAt(d.zone, now)}`}</Now>{lines(on)}</>;
+}
+/** What there is to do that day at no time in particular, each ticked where it is. A bill's ticked when it's paid, and anything else is opened. */
+function ToDos({ of: all, within }: { of: Moment[]; within?: string }) {
+  const [every, show] = useState(false), [ticked, tick] = useState<string[]>([]), few = every ? all.length : fewOf(all.length), from = useRef<{ list: Element | null | undefined; at: number } | null>(null);
+  // (a line that's been ticked leaves the list, some time after, and would take the cursor with it: it goes to the one that comes up in its place)
+  const kept = () => requestAnimationFrame(() => { const at = document.activeElement, was = from.current; if (!was || (at && at !== document.body)) return; from.current = null; const left = was.list?.isConnected ? [...was.list.querySelectorAll('input')] : []; (left[Math.min(was.at, left.length - 1)] ?? document.querySelector<HTMLElement>('#main'))?.focus({ preventScroll: true }); });
+  useEffect(() => { if (from.current) kept(); }); useEffect(() => () => { if (from.current) kept(); }, []);
+  const does = async (m: Moment, a: Moment['actions'][number]) => {
+    if (ticked.includes(m.id)) return; const box = document.activeElement, list = box?.closest('ul'); from.current = { list, at: list ? [...list.querySelectorAll('input')].indexOf(box as HTMLInputElement) : 0 };
+    tick((x) => [...x, m.id]); if (!await act(a, m.title)) from.current = null; tick((x) => x.filter((id) => id !== m.id));
+  };
+  return <Checklist title="To do" left={all.length - ticked.length} items={all.slice(0, few).map((m) => { const a = tickOf(m); return { id: m.id, title: m.title, detail: m.detail, href: hrefOf(m), tick: a && { on: ticked.includes(m.id), onChange: () => { void does(m, a); } }, end: m.sealed ? 'Sealed' : within && m.from === within ? undefined : m.from }; })}
+    action={few < all.length ? <Button kind="plain" expanded={false} onClick={() => show(true)}>{`${all.length - few} more`}</Button> : every && fewOf(all.length) < all.length ? <Button kind="plain" expanded onClick={() => show(false)}>Show fewer</Button> : undefined} />;
 }
 /** `lead`: the stretch before ended with nothing on, and has spoken for the first of these. `tail`: how far the days with nothing on go past the end of this one. */
-function Runs({ of: s, days, focus, within, lead, tail }: { of: Span; days: View[]; focus: string; within?: string; lead?: boolean; tail?: string }) {
+function Runs({ of: s, days, focus, within, next, lead, tail }: { of: Span; days: View[]; focus: string; within?: string; next: string | null; lead?: boolean; tail?: string }) {
   const { today } = useNow(), all = runsOf(days, s, focus).map((r) => 'day' in r || r.to !== s.last || !tail ? r : { ...r, to: tail }); if (lead && all[0] && !('day' in all[0])) all.shift();
   return <>{all.map((r) => 'day' in r
-    ? r.day.date === focus ? null : <DayPart key={r.day.date} day={r.day.date} label={dayName(r.day.date, today)}><Label>{dayName(r.day.date, today)}</Label><Moments of={r.day} within={within} /></DayPart>
+    ? r.day.date === focus ? null : <DayPart key={r.day.date} day={r.day.date} label={dayName(r.day.date, today)}><Label>{dayName(r.day.date, today)}</Label><Moments of={r.day} within={within} next={next} /></DayPart>
     : <DayPart key={r.from} day={r.from} label={runName(r.from, r.to, today)}><Label>{runName(r.from, r.to, today)}</Label><DayNote>{r.to < today ? 'Nothing was planned.' : 'Nothing planned.'}</DayNote></DayPart>)}</>;
 }
-function Stretch({ of: s, focus, space, within, lead, tail, onHeard }: { of: Span; focus: string; space?: string; within?: string; lead?: boolean; tail?: string; onHeard?: (from: string, free: Free) => void }) {
+function Stretch({ of: s, focus, space, within, next = null, lead, tail, onHeard }: { of: Span; focus: string; space?: string; within?: string; next?: string | null; lead?: boolean; tail?: string; onHeard?: (from: string, free: Free) => void }) {
   const r = useDays(s, space), free = r.data && freeOf(r.data.days, s); useEffect(() => { if (free) onHeard?.(s.from, free); }, [free?.to, free?.end]);
   if (!r.data) return r.error && !r.waiting ? <Failed error={r.error} what={runName(s.first, s.last, focus)} onRetry={() => { void r.refresh(); }} /> : <Waiting lines={3} label={`Opening ${runName(s.first, s.last, focus)}`} />;
-  return <Runs of={s} days={r.data.days} focus={focus} within={within} lead={lead} tail={tail} />;
+  return <Runs of={s} days={r.data.days} focus={focus} within={within} next={next} lead={lead} tail={tail} />;
 }
 /** The whole of it, from `focus`. `head` is the title over it, `none` what to say when that day has nothing on it; both hear what's been fetched.
  *  Give it a `key` that changes with the day, and it starts again there. */
 export function Timeline({ focus, space, within, head, none, onReading }: { focus: string; space?: string; /** its name */ within?: string; head?: ComponentChildren; none: (week: View[]) => ComponentChildren; onReading?: (day: string | null) => void }) {
-  const [more, setMore] = useState(0), [back, setBack] = useState(0), [free, setFree] = useState<Record<string, Free>>({}), { now, today } = useNow(), next = ahead(focus, more), was = behind(focus, back), r = useDays(next[0]!, space);
+  const [more, setMore] = useState(0), [back, setBack] = useState(0), [free, setFree] = useState<Record<string, Free>>({}), { now, today } = useNow(), next = ahead(focus, more), was = behind(focus, back), r = useDays(next[0]!, space), after = useDays(next[1]!, space);
+  // (the one line with all its buttons, today's or not)
+  const soon = nextOf([...r.data?.days ?? [], ...after.data?.days ?? []], focus, today, now, (m) => !isToDo(m))?.id ?? null;
   const day = r.data?.days.find((d) => d.date === focus), hours = !space && day?.weather ? strip(day.weather.hours, now, focus === today) : [], first = { ...next[0]!, first: addDays(focus, 1) }, known = next.map((s, i) => i ? free[s.from] : r.data && freeOf(r.data.days, first)), ready = known.at(-1) !== undefined, idle = more > 0 && known.slice(-2).every((f, i) => f?.to === next.slice(-2)[i]!.last);
   // (days with nothing on them are said once, however many stretches they run across)
   const tail = (i: number) => { let to: string | undefined; for (let n = i + 1; known[n - 1]?.end && known[n]?.to; n++) { to = known[n]!.to; if (to !== next[n]!.last) break; } return to; };
   const heard = (from: string, is: Free) => setFree((x) => ({ ...x, [from]: is })), on = () => setMore(more + 1);
   return <Days beforeLabel="Show the days before" onBefore={() => setBack(back + 1)} onAfter={ready && !idle ? on : undefined} onReading={onReading} before={was.length ? was.map((s) => <Stretch key={`${s.from}-${s.last}`} of={s} focus={focus} space={space} within={within} />) : undefined}>
     {head}<Ready of={r} what={focus === today ? 'Your day' : 'That day'} lines={5}>{(d) => <><Stack gap={3}>{hours.length > 0 && <WeatherStrip hours={hours} label={`${day!.weather!.place}, hour by hour. ${day!.weather!.say}`} />}{focus === today && <MissingSources all={d.missing} />}</Stack>
-      {day && (day.moments.length ? <DayPart day={focus} label={dayName(focus, today)}><Moments of={day} within={within} /></DayPart> : none(d.days))}<Runs of={first} days={d.days} focus={focus} within={within} tail={tail(0)} />
-      {next.slice(1).map((s, i) => <Stretch key={s.from} of={s} focus={focus} space={space} within={within} lead={known[i]?.end} tail={tail(i + 1)} onHeard={heard} />)}{idle && ready && <Line><Button onClick={on}>Show more</Button></Line>}</>}</Ready></Days>;
+      {day && (day.moments.length ? <DayPart day={focus} label={dayName(focus, today)}><Moments of={day} within={within} next={soon} /></DayPart> : none(d.days))}<Runs of={first} days={d.days} focus={focus} within={within} next={soon} tail={tail(0)} />
+      {next.slice(1).map((s, i) => <Stretch key={s.from} of={s} focus={focus} space={space} within={within} next={soon} lead={known[i]?.end} tail={tail(i + 1)} onHeard={heard} />)}{idle && ready && <Line><Button onClick={on}>Show more</Button></Line>}</>}</Ready></Days>;
 }
 
 /* ---- a week or a month at a glance, to plan from ---- */
