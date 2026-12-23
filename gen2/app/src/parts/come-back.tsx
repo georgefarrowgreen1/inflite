@@ -25,7 +25,7 @@ export type ComingBack = ComponentType<Coming>;
 
 /* ---- in ---- */
 async function letIn(id: string, code: string) {
-  const { me: who } = await call('signin.back', { params: { id }, body: { code, device: deviceName(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/London' } });
+  const { me: who } = await session.anew(() => call('signin.back', { params: { id }, body: { code, device: deviceName(), zone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/London' } }));
   sent(null); await signedIn(who); await setCame();
 }
 /** The code that's on its way. A phone may drop this page while they're reading the email, so it's kept for as long as the tab is. (Which address it was isn't.) */
