@@ -7,6 +7,11 @@ import { mergeHtml } from './words.ts';
 
 /** Words someone wrote: when two devices both changed these, only a person can say which is right. */
 const WORDS = new Set(['body', 'notes', 'sealed']);
+/** Where a route goes, and all that's measured along it. They only mean anything together, so two devices' are never joined or mixed. */
+export const WAY = ['line', 'distance', 'heights', 'climb', 'by', 'made', 'through', 'ground', 'busy', 'turns', 'stops'] as const;
+const isWay = (k: string) => (WAY as readonly string[]).includes(k), isRoute = (i: Item) => i.type === 'document' && i.data.kind === 'route';
+/** Which of them aren't the same in both. */
+export const strayed = (a: Item, b: Item) => WAY.filter((k) => !same(dataOf(a)[k], dataOf(b)[k]));
 export interface Merged { patch: Patch; clashes: Clash[]; /** short fields both changed, where this device's was kept */ over: Clash[]; /** it was ticked for a day it has already moved on from, so that's left out: the day it's on now */ moved?: string | null }
 const byId = (v: unknown): v is { id: string }[] => Array.isArray(v) && v.every((x) => x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string');
 /** Lines with no name of their own, each of which is there or isn't: words, numbers, or who owes what. */
@@ -49,7 +54,11 @@ export function merge(was: Item, p: Patch, now: Item): Merged {
   const sealedSince = now.sealed && !was.sealed;
   // (ticked for a day it has moved on from. The day it was put off to with that tick goes with it, or it would come back)
   const moved = p.data?.done && dataOf(was).repeat && !same(dataOf(was).due, dataOf(now).due) ? dataOf(now).due as string ?? null : undefined;
+  // (once it goes another way there, this device's is left out if it's as it was, and is otherwise for them to settle: the whole of each, whatever this change names)
+  const theirs = isRoute(was) ? strayed(was, now) : [];
+  if (theirs.length) { const mine = patched(was, p), ours = strayed(was, mine); if (ours.length && strayed(mine, now).length) for (const k of new Set([...ours, ...theirs])) clashes.push({ field: k, mine: dataOf(mine)[k] ?? null, theirs: dataOf(now)[k] }); }
   for (const [k, v] of Object.entries(p.data ?? {})) {
+    if (theirs.length && isWay(k)) continue;
     if (sealedSince && (k === 'body' || k === 'checks')) { clashes.push({ field: k, mine: v, theirs: undefined }); continue; }
     if (moved !== undefined && (k === 'done' || k === 'due' || k === 'alert')) continue;
     one(k, dataOf(was)[k], v, dataOf(now)[k], (x) => { data[k] = x ?? null; });
@@ -70,8 +79,9 @@ export function answered(x: Op, all: Op[], how: Parameters<Problem['answer']>[0]
   if (how === 'own' || (how === 'again' && x.why === 'space')) return { keep: [], go: of, copy: copy(whole(of.find((y) => y.from)!, all)!, 'me') };
   if (x.state === 'refused') return how === 'again' ? { keep: [next], go: [] } : { keep: [], go: [x, ...x.did === 'make' ? rest : []] };
   if (x.why !== 'both') return { keep: [], go: [x, ...rest], copy: how === 'again' ? copy(whole(x, all)!) : undefined };
-  const theirs = x.theirs!, clash = new Set(x.clashes!.map((c) => c.field)), apart = ({ data, ...more }: Patch): Patch => { const left = Object.entries(data ?? {}).filter(([k]) => !clash.has(k)); return left.length ? { ...more, data: Object.fromEntries(left) } : more; };
-  if (how === 'mine') return { keep: [{ ...next, from: agreed(x, theirs) }], go: [] };
+  const theirs = x.theirs!, fields = x.clashes!.map((c) => c.field), clash = new Set(isRoute(theirs) && fields.some(isWay) ? [...fields, ...WAY] : fields), apart = ({ data, ...more }: Patch): Patch => { const left = Object.entries(data ?? {}).filter(([k]) => !clash.has(k)); return left.length ? { ...more, data: Object.fromEntries(left) } : more; };
+  // (a route's is sent whole: a change to its stops alone would put them on the other one's line)
+  if (how === 'mine') return { keep: [{ ...next, from: agreed(x, theirs), patch: { ...x.patch, data: { ...Object.fromEntries(x.clashes!.map((c) => [c.field, c.mine])), ...x.patch!.data } } }], go: [] };
   const mine = whole(x, all)!, given = typeof how === 'object', patch = given ? how : apart(x.patch!), gone = nothing(patch);
   // (what was typed after it stands on words that aren't there any more: they're in the answer, or were let go with it)
   return { keep: [...gone ? [] : [{ ...next, patch, ...given ? { from: theirs } : {} }], ...rest.filter((y) => y.did === 'change').map((y) => ({ ...y, from: theirs, patch: apart(y.patch!) }))], go: gone ? [x] : [], done: { id: x.id, item: theirs }, copy: how === 'both' ? copy(mine, mine.space, mine.title && !mine.sealed ? `${mine.title} (from this device)` : mine.title) : undefined };
