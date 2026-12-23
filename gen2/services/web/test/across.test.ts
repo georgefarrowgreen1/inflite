@@ -132,6 +132,14 @@ test('the sweep: only those whose time is up, told by a letter once they’ve go
   stuck = false; assert.deepEqual(await night(), { removed: 1, failed: 0 }); assert.deepEqual([...here.keys()], ['acc_c']); assert.deepEqual(letters(s), [{ to: 'maya@home.example', kind: 'left', values: {} }]); const n = s.names(); assert.ok(n.indexOf('identity.reach') < n.indexOf('live.remove') && n.indexOf('mail.notice') > n.indexOf('identity.remove')); assert.ok(!s.asked.some((a) => a.call.actor!.account === 'acc_c'));
   here.set('acc_a', 'maya@home.example'); s.answers['identity.reach'] = no('cannot'); assert.deepEqual(await night(), { removed: 1, failed: 0 }, 'an address that can’t be read keeps nobody');
 }));
+test('the sweep leaves what somebody who never came had said with their friends, as removing them at once does, wherever that had stopped', () => quiet(async () => {
+  for (const at of ['live.remove', 'mail.remove', 'chat.remove', 'core.remove', 'identity.remove', null] as const) {
+    const s = stage({ actor: { role: 'owner', fresh: true } }), here = new Set(['acc_kit', 'acc_tom']), w = world(s.env, { waitUntil() {} }, OWN, s.oauth), bodies = () => s.asked.filter((a) => a.name === 'chat.remove').map((a) => [a.call.actor!.account, a.call.body]); s.answers['people.remove'] = () => ({ leaves: null }); if (at) s.answers[at] = no('cannot');
+    assert.equal((await s.go('/v2/owner/people/acc_kit', { method: 'DELETE', headers: { ...s.as('good'), origin: OWN, 'content-type': 'application/json' }, body: JSON.stringify({ sure: true, now: true }) })).status, 200); await s.settle(); const hand = bodies().at(-1); if (hand) assert.deepEqual(hand, ['acc_kit', { never: true }], `${at}`);
+    s.answers['identity.gone'] = () => ({ accounts: [...here], never: [...here].filter((id) => id === 'acc_kit') }); if (at) assert.deepEqual(await sweep(w), { removed: 0, failed: 2 }); if (at) delete s.answers[at]; s.asked.length = 0; s.answers['identity.remove'] = (c) => { here.delete(c.actor!.account); return { ok: true }; };
+    assert.deepEqual(await sweep(w), { removed: 2, failed: 0 }); assert.deepEqual(bodies(), [['acc_kit', { never: true }], ['acc_tom', undefined]], `${at}`); assert.deepEqual(await sweep(w), { removed: 0, failed: 0 });
+  }
+}));
 
 /* ---- chat ---- */
 const K = 'K'.repeat(87), said = (s: Stage, n: RouteName) => s.asked.filter((a) => a.name === n).map((a) => ({ as: a.call.actor!.account, name: a.call.actor!.name, via: a.call.actor!.via, params: a.call.params as unknown as Record<string, string>, body: a.call.body as unknown as Record<string, unknown> }));

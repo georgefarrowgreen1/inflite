@@ -294,11 +294,11 @@ export const acrossBytes: SpecialBytes = {
 
 /** Once a day: those who asked to leave, and whose time is up, are removed. One that stops halfway is finished the next day, since identity goes last and goes on naming them until then. */
 export async function sweep(w: World): Promise<{ removed: number; failed: number }> {
-  let removed = 0, failed = 0; const { accounts } = await send(w, 'identity.gone', itself('acc_inflite'));
+  let removed = 0, failed = 0; const { accounts, never = [] } = await send(w, 'identity.gone', itself('acc_inflite'));
   for (const id of accounts) try {
     // (their address goes with the rest, so it's asked for first. One that can't be read just now doesn't keep them here)
     const to = await send(w, 'identity.reach', itself(id)).then((x) => x.email, () => null);
-    await removeFrom(w, itself(id)); await send(w, 'identity.remove', itself(id)); await endStreams(w, itself(id)); removed++; if (to) post(w, { to, kind: 'left', values: {} });
+    await removeFrom(w, itself(id), never.includes(id)); await send(w, 'identity.remove', itself(id)); await endStreams(w, itself(id)); removed++; if (to) post(w, { to, kind: 'left', values: {} });
   } catch (e) { failed++; say('an account wasn’t removed', { code: (e as Refused).code }); troubled(w, 'web', 'leaving', 'Someone whose time was up couldn’t be removed everywhere. It’s tried again tomorrow.'); }
   return { removed, failed };
 }
