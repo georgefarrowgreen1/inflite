@@ -32,17 +32,17 @@ const writing = async (reminder: boolean, run: (p: Page) => Promise<void>) => {
   } catch (e) { for (const x of d.pages()) await show('wrong', x); console.log(a.asked.filter((x) => /^inflite/.test(x.host) && !/assets/.test(x.path)).slice(-30).map((x) => `${x.who} ${x.status} ${x.method} ${x.path}`).join('\n')); throw e; } finally { await d.close(); a.back('home'); }
 };
 test('PROBE plain', { skip, timeout: 240_000 }, () => writing(false, async (p) => {
-  await box(p, 'Title').fill('Oak, or ash'); await box(p, 'Note').fill('Oak'); await p.waitForTimeout(1500); a.asked = []; a.lay('home'); await p.evaluate(() => dispatchEvent(new Event('online')));
+  await box(p, 'Title').fill('Oak, or ash'); await box(p, 'Note').fill('Oak'); await p.waitForTimeout(4000); a.asked = []; a.lay('home'); await p.evaluate(() => dispatchEvent(new Event('online')));
   await until('it has looked', async () => a.asked.some((x) => x.path === '/version')); for (let n = 0; n < 8; n++) { await box(p, 'Note').pressSequentially('.'); await p.waitForTimeout(1000); } assert.equal(await box(p, 'Note').inputValue(), 'Oak........');
   const t = Date.now(); await button(p, 'Back to Notes').click().catch(() => p.keyboard.press('Escape')); await ours(p); console.log('PLAIN MOVED in', Date.now() - t);
 }));
-test('PROBE with a reminder', { skip, timeout: 240_000 }, async () => {
+for (const reminder of [false, true]) test(`PROBE Today, reminder ${reminder}`, { skip, timeout: 240_000 }, async () => {
   const d = await a.browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-GB', timezoneId: 'Europe/London', viewport: { width: 1280, height: 860 } }); d.setDefaultTimeout(20_000); await d.addInitScript(() => { Object.assign(globalThis, { __iflQuiet: 1500 }); });
   await d.addCookies([{ name: '__Secure-account', value: account, domain: '.inflite.ai', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]); const p = await d.newPage();
   try {
     await p.goto(a.home); await p.getByRole('navigation', { name: 'Apps' }).waitFor(); await p.waitForFunction(() => !!navigator.serviceWorker.controller); await p.waitForLoadState('networkidle');
-    await d.setOffline(true); await button(p, 'New reminder').click(); await box(p, 'Reminder title').fill('Oil the oak'); await button(p, 'Add reminder').click(); await p.waitForTimeout(1500); await show('reminder kept', p); a.lay('home'); a.asked = []; await d.setOffline(false); await p.waitForTimeout(3500); await p.evaluate(() => dispatchEvent(new Event('online')));
-    const moved = await p.locator('meta[name="inflite"][content="2"]').waitFor({ state: 'attached', timeout: 60_000 }).then(() => true, () => false); console.log('REMINDER MOVED', moved, a.asked.filter((x) => /^inflite/.test(x.host) && !/assets/.test(x.path)).map((x) => `${x.who} ${x.status} ${x.method} ${x.path}`).join('\n')); await show('after', p);
+    await d.setOffline(true); if (reminder) { await button(p, 'New reminder').click(); await box(p, 'Reminder title').fill('Oil the oak'); await button(p, 'Add reminder').click(); await p.getByText('1 changes kept on this device').waitFor(); } a.lay('home'); a.asked = []; await d.setOffline(false); await p.waitForTimeout(3500); await p.evaluate(() => dispatchEvent(new Event('online')));
+    const moved = await p.locator('meta[name="inflite"][content="2"]').waitFor({ state: 'attached', timeout: 60_000 }).then(() => true, () => false); console.log('REMINDER', reminder, 'MOVED', moved); await show('after', p);
     if (!moved) { await p.close(); const q = await d.newPage(); await q.goto(a.home); await ours(q); console.log('REOPENED IS OURS'); }
   } finally { await d.close(); a.back('home'); }
 });
