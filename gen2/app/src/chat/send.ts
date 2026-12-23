@@ -140,7 +140,9 @@ export function sender(d: SendDeps): Sender {
       const mine = async () => { const s = await db.said(o.id); if (s?.by !== account) return false; await write([{ in: 'out', drop: o.turn }, ...await reworded(o, s), { in: 'later', drop: o.id }, ...await d.media.up(o.files)]); return true; }; if (await mine()) return 'done';
       const r = await ready(o); if (r === 'again' || 'trouble' in r) return r; const at = r.o as Row<'say'>, what = await d.open.waiting(at) as Body | null; if (!what) return no(lost);
       const done = async (w: Write[]): Promise<Came> => { await write([{ in: 'out', drop: o.turn }, ...w, { in: 'later', drop: o.id }, ...await d.media.up(at.files)]); return 'done'; };
-      try { const { said } = await call('chat.say', { params: { id: o.chat, msg: o.id }, body: { ...await sealed(at, { kind: 'said', chat: o.chat, id: o.id, n: 0 }, what, r.to), files: at.files.map((f) => f.id), ...named(at.named, r.to), ...(at.answers && r.to.n !== undefined ? { answers: at.answers } : {}) } }); return done(await come(said)); }
+      const go = async (): Promise<Came> => { const { said } = await call('chat.say', { params: { id: o.chat, msg: o.id }, body: { ...await sealed(at, { kind: 'said', chat: o.chat, id: o.id, n: 0 }, what, r.to), files: at.files.map((f) => f.id), ...named(at.named, r.to), ...(at.answers && r.to.n !== undefined ? { answers: at.answers } : {}) } }); return done(await come(said)); };
+      // (one that was to go later isn't any more. Nothing else that's said waits for what's new)
+      try { return await (await db.get('later', o.id) ? alone(go) : go()); }
       catch (e) {
         const f = failed(e); if (f.code === 'already_done') { await d.look(); if (await mine()) return 'done'; await write([{ in: 'out', drop: o.turn }]); await d.media.drop(at.files.map((x) => x.id)); return 'done'; }
         // (a file that's waited a day by itself is let go of there)
@@ -174,19 +176,19 @@ export function sender(d: SendDeps): Sender {
         const r = await ready(o as typeof o & { box: string }); if (r === 'again' || 'trouble' in r) return r; const what = await d.open.waiting(r.o) as Mark | null; if (!what) return done([]);
         const { wraps, list, ...x } = await sealed(r.o, { kind: 'mark', chat: o.chat, id: o.mark, n: 0, on: o.id }, what, r.to); return await alone(async () => {
           await call('chat.mark', { params: { id: o.chat, msg: o.id }, body: { id: o.mark, ...x, wraps, ...(list === undefined ? {} : { list }), ...(o.answer ? { answer: true as const } : {}) } });
-          // (of something that isn't here, it comes with it)
-          return done(!s ? [] : [{ in: 'marks', put: { msg: o.id, chat: o.chat, by: account, id: o.mark, form: 2, ...x, wrap: wraps[account]!, at: new Date(now()).toISOString() } satisfies MarkRow }]);
+          // (of something that isn't here, it comes with it. It may have come since this began, with the mark there was then)
+          return done(!await db.said(o.id) ? [] : [{ in: 'marks', put: { msg: o.id, chat: o.chat, by: account, id: o.mark, form: 2, ...x, wrap: wraps[account]!, at: new Date(now()).toISOString() } satisfies MarkRow }]);
         });
       } catch (e) {
         // (what it was on has gone, or it's there from last time)
         const f = failed(e); if (f.code !== 'already_done' && f.code !== 'not_found' && f.code !== 'cannot') throw e; await d.look(); const is_ = await db.said(o.id); if (f.code !== 'cannot' || !is_ || is_.back) return done([]); throw e;
       }
     },
-    async read(o) {
+    read: (o) => alone(async (): Promise<Came> => {
       try { await call('chat.read', { params: { id: o.chat }, body: { upto: o.upto } }); } catch (e) { if (failed(e).code !== 'not_found') throw e; } const c = await db.get('chats', o.chat);
       const read = c && o.upto > c.mine.read ? o.upto : c?.mine.read; const after = c ? (await db.page(o.chat, { after: read!, most: Infinity })).filter((s) => s.by !== account && !s.note && !s.back).length : 0;
       await write([{ in: 'out', drop: o.turn }, ...(c ? [{ in: 'chats', put: { ...c, mine: { ...c.mine, read: read!, unread: Math.min(c.mine.unread, after), again: false } } } satisfies Write] : [])]); return 'done';
-    },
+    }),
     mine: (o) => alone(async (): Promise<Came> => {
       try { await call('chat.mine', { params: { id: o.chat }, body: o.set }); } catch (e) { if (failed(e).code !== 'not_found') throw e; } const c = await db.get('chats', o.chat);
       await write([{ in: 'out', drop: o.turn }, ...(c ? [{ in: 'chats', put: { ...c, mine: withMine(c.mine, o.set) } } satisfies Write] : [])]); return 'done';
