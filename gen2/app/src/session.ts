@@ -392,7 +392,10 @@ export const seenLate = async () => { late.value = []; await kept.set('late', un
 
 /* ---- what the account key is for ---- */
 /** The account's own key pairs, and the Chat key as the first generation's client takes it. Never store these. */
-export const account = () => plainly((async () => { const k = await opened(); return { epoch: k.epoch, ...await openKeys(k.ak, k.sealed) }; })());
+export const account = (anew = false) => plainly((async () => {
+  let k = await opened(); if (anew) { const now = await call('keys.get'); if (now.epoch === k.epoch) { k = await checked(k.ak, k.epoch, now.sealed); await keep(k); } }
+  return { epoch: k.epoch, ...await openKeys(k.ak, k.sealed), was: (await openWas(k.ak, k.sealed)).box };
+})());
 /** 32 bytes that only this person's devices have, for what Ask remembers. Made the first time it's wanted. */
 export async function askKey(): Promise<Uint8Array> {
   return plainly((async () => {

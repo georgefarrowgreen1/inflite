@@ -13,6 +13,7 @@ import { finish } from './headers.ts';
 import { health } from './health.ts';
 import { mcp } from './mcp.ts';
 import { openapi, served } from './openapi.ts';
+import { handing } from './owners.ts';
 import { PASSKEY_HOST, page, passkeyHost } from './pages.ts';
 
 /* ---- the table ---- */
@@ -102,7 +103,7 @@ async function lookThere(w: World, r: Request, a: Actor | null, given: Input) {
 
 /* ---- everything ---- */
 const placeOf = (cf: { city?: string; country?: string } | undefined) => { if (!cf?.country) return undefined; let c = cf.country; try { c = new Intl.DisplayNames('en-GB', { type: 'region' }).of(c) ?? c; } catch { /* Tor and the like have codes that aren't countries */ } return (cf.city ? `${cf.city}, ${c}` : c).slice(0, 100); };
-const special: Special = { ...across, ...allow, ...owner, ...health };
+const special: Special = handing({ ...across, ...allow, ...owner, ...health });
 export function world(env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>, own: string, o: OAuth | null, r?: Request): World {
   const cf = (r as { cf?: { city?: string; country?: string } } | undefined)?.cf;
   return { env, own, request: newId('req'), ip: r ? addressOf(r) : 'itself', agent: (r?.headers.get('user-agent') ?? '').slice(0, 300), place: placeOf(cf), oauth: o, special, cookies: [], status: 200, wait: (p) => ctx.waitUntil(p) };

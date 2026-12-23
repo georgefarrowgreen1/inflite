@@ -15,7 +15,7 @@ async function part(service: string, ask: () => Promise<string | null>): Promise
   const from = Date.now(); let wrong: string | null; try { wrong = await within(ask(), MOST); } catch { wrong = SILENT; }
   return { service, ok: !wrong, ms: Date.now() - from, ...(wrong ? { say: wrong } : {}) };
 }
-type Health = 'identity.health' | 'core.health' | 'mail.health' | 'live.health';
+type Health = 'identity.health' | 'core.health' | 'mail.health' | 'chat.health' | 'live.health' | 'routes.health';
 /** A service's own word on how it is. (It's asked directly: one that's down is what this is here to find, and isn't a trouble to note besides) */
 async function health<N extends Health>(w: World, n: N): Promise<{ part: Part; had: AnswerOf<N> | null }> {
   const { service, output } = routes[n]; let had: AnswerOf<N> | null = null;
@@ -39,19 +39,15 @@ async function address(own: string): Promise<string | null> {
 
 /** All of it, now. */
 export async function checkup(w: World): Promise<Look> {
-  const [web, identity, core, mail, live, planner] = await Promise.all([
-    part('web', () => address(w.own)), health(w, 'identity.health'), health(w, 'core.health'), health(w, 'mail.health'), health(w, 'live.health'),
-    // (it keeps nothing to say how it is by, so it's asked for a ride by nobody. That's refused before the planner itself is troubled, and any answer will do)
-    part('routes', async () => { await serviceOf(w.env, 'routes').call(callOf(w, 'routes.plan', null, {})); return null; }),
-  ]);
-  const parts = [web, identity.part, core.part, mail.part, live.part, planner], all = [identity.had, core.had, mail.had, live.had], told = live.had, unsure = identity.had?.unsure ?? 0;
-  // (each says how big its own database is in the same words, so what more than one of them counts says whose it is)
-  const counts = [identity, core, mail, live].flatMap((h) => (h.had?.numbers ?? []).map((c) => ({ ...c, of: h.part.service as Service }))), twice = (label: string) => counts.filter((c) => c.label === label).length > 1;
-  const jobs = all.flatMap((h) => h?.jobs ?? []), troubles = told?.troubles ?? [], gave = told?.gave ?? [];
+  const [web, ...all] = await Promise.all([part('web', () => address(w.own)), health(w, 'identity.health'), health(w, 'core.health'), health(w, 'mail.health'), health(w, 'chat.health'), health(w, 'live.health'), health(w, 'routes.health')]);
+  const parts = [web, ...all.map((h) => h.part)], [identity, , , , live] = all, told = live.had, unsure = identity.had?.unsure ?? 0;
+  // (each says how big its own database is in the same words, so what more than one of them counts says whose it is. Chat's always do: its people and its files aren't everybody's)
+  const counts = all.flatMap((h) => (h.had?.numbers ?? []).map((c) => ({ ...c, of: h.part.service as Service }))), named = (c: { label: string; of: Service }) => c.of === 'chat' || counts.filter((x) => x.label === c.label).length > 1;
+  const jobs = all.flatMap((h) => h.had?.jobs ?? []), troubles = told?.troubles ?? [], gave = told?.gave ?? [];
   return {
     state: parts.every((p) => p.ok) && jobs.every((j) => j.ok) && !troubles.some((t) => t.state === 'open') && !gave.length && !unsure ? 'fine' : 'trouble',
     parts, troubles, gave, jobs, checks: told?.checks ?? [], unsure,
-    numbers: [...counts.map(({ of, label, n }) => ({ label: twice(label) ? `${WHO[of]}: ${label[0]!.toLowerCase()}${label.slice(1)}` : label, n })), ...(told?.telling ? [{ label: 'Parts that have moved, and that the older InFlite still tells people of', n: told.telling }] : [])],
+    numbers: [...counts.map(({ of, label, n }) => ({ label: named({ of, label }) ? `${WHO[of]}: ${label[0]!.toLowerCase()}${label.slice(1)}` : label, n })), ...(told?.telling ? [{ label: 'Parts that have moved, and that the older InFlite still tells people of', n: told.telling }] : [])],
   };
 }
 

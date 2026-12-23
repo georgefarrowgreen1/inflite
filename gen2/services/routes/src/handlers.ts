@@ -1,7 +1,8 @@
 // The route planner's front: a ride through places in order, or a loop of about a length, on InFlite's own router.
 import { Refused, type BodyOf, type OutputOf } from '@inflite/contract';
-import { notYet, type Handlers } from '@inflite/server';
+import type { Handlers } from '@inflite/server';
 import type { Env } from './env.ts';
+import { healthViews } from './health.ts';
 
 type Point = { lat: number; lon: number }; type Plan = OutputOf<'routes.plan'>;
 interface Way { line: [number, number][]; heights: number[] }
@@ -66,7 +67,7 @@ async function round(env: Env, by: string, from: Point, length: number, end: num
   if (best.off > .25) throw new Refused('cannot', 'There isn’t a good loop of that length from there. Try another length, or another place to start.', { field: 'loop' }); return best.way;
 }
 export const handlers: Handlers<'routes', Env> = {
-  'routes.health': notYet,
+  ...healthViews,
   'routes.find': notYet,
   async 'routes.plan'({ env, body: b }): Promise<Plan> {
     for (const [i, p] of b.points.entries()) if (Math.abs(p.lat) > 90 || Math.abs(p.lon) > 180) throw new Refused('bad_request', 'That isn’t a place on the map.', { field: `points.${i}` });

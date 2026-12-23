@@ -2510,6 +2510,7 @@ Never served by the front door: only services bound to each other can call these
 | `identity.export` | identity | Everything identity holds about an account |
 | `identity.reach` | identity | How and when an account may be reached, one that’s leaving too |
 | `identity.health` | identity | How identity is |
+| `identity.owners` | identity | The public halves of the owner’s passkeys that work here, for the front door to give the status page |
 | `identity.gone` | identity | Accounts whose fourteen days are up, for the front door to remove everywhere |
 | `identity.due` | identity | Notices whose time has come: the front door passes them on |
 | `identity.remove` | identity | Delete it all, last of the services |

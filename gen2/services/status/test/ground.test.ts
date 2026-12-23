@@ -1,15 +1,16 @@
 // The status page before it's ever looked: it never says all's well, its list is of what InFlite really uses, and nothing meant for the services can be asked at its address.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { routes, StatusNow, StatusPart, statusRoutes } from '@inflite/contract'; import { testDb } from '@inflite/server/testing.ts';
-import { list, partOf, shown } from '../src/list.ts'; import { answer, nothingYet } from '../src/routes.ts'; import type { Env } from '../src/env.ts'; import { files, uncommented } from '../../../tools/source.mjs'; import { build } from '../../../tools/build-status.mjs';
+import { list, partOf, shown } from '../src/list.ts'; import { drawn } from './drawn.ts'; import type { Env } from '../src/env.ts'; import { files, uncommented } from '../../../tools/source.mjs'; import { build } from '../../../tools/build-status.mjs';
 
-const env = {} as Env, ctx = { waitUntil() {} }, ask = (at: string, method = 'GET') => answer(new Request(`https://status2.inflite.ai${at}`, { method }), env, ctx);
+const { answer } = await drawn(), env = { DB: testDb(join(import.meta.dirname, '../migrations')), WATCHES: 'https://2.inflite.ai', OWN: 'https://status2.inflite.ai', ORIGINS: 'https://status2.inflite.ai', RP_ID: 'inflite.ai' } as Env, ctx = { waitUntil() {} }, ask = (at: string, method = 'GET') => answer(new Request(`https://status2.inflite.ai${at}`, { method }), env, ctx);
 test('before it’s ever looked it says it can’t tell, and any site may read that', async () => {
-  const r = await ask('/now.json'), now = StatusNow.parse(await r.json()); assert.equal(now.state, 'unknown'); assert.equal(now.at, null); assert.equal(now.say, 'We can’t tell just now'); assert.ok(now.parts.length > 10 && now.parts.every((p) => p.state === 'unknown')); assert.deepEqual(now, nothingYet());
+  const r = await ask('/now.json'), now = StatusNow.parse(await r.json()); assert.equal(now.state, 'unknown'); assert.equal(now.at, null); assert.equal(now.say, 'We can’t tell just now'); assert.ok(now.parts.length > 10 && now.parts.every((p) => p.state === 'unknown'));
   assert.equal(r.headers.get('access-control-allow-origin'), '*'); assert.equal(r.headers.get('cache-control'), 'no-store'); const p = await ask('/'); assert.equal(p.status, 200); assert.match(await p.text(), /can’t tell/); assert.equal(await (await ask('/', 'HEAD')).text(), '');
 });
 test('nothing that’s for the services, or that isn’t there, is answered at its address', async () => {
-  for (const [at, method] of [['/internal/status/owners', 'PUT'], [routes['status.owners'].path, routes['status.owners'].method], ['/v2/me', 'GET'], ['/now.json', 'POST'], ['/owner/incidents', 'POST'], ['/nothing', 'GET']] as const) { const r = await ask(at, method); assert.equal(r.status, 404, at); assert.equal(r.headers.get('access-control-allow-origin'), null); }
+  for (const [at, method] of [['/internal/status/owners', 'PUT'], [routes['status.owners'].path, routes['status.owners'].method], ['/v2/me', 'GET'], ['/now.json', 'POST'], ['/owner/nothing', 'POST'], ['/nothing', 'GET']] as const) { const r = await ask(at, method); assert.equal(r.status, 404, at); assert.equal(r.headers.get('access-control-allow-origin'), null); }
+  assert.equal((await ask('/owner/incidents', 'POST')).status, 403, 'the owner’s own is there, and not for a page that isn’t this one');
   for (const [n, r] of Object.entries(statusRoutes)) assert.doesNotMatch(r.path, /^\/(internal|v2)\//, n);
 });
 test('there’s one list, of every part, once, and what the front door’s health says of each is there to be asked', () => {

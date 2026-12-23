@@ -15,7 +15,7 @@ npm run dev                 # http://localhost:4321, and a link to join with
 npm run dev -- --gen1       # with the first generation beside it, and two people who have data there
 ```
 
-`dev` starts the Workers as they're deployed, all but the status page's, each with its own local database in `.state/dev`, and makes them again when code changes. `--fresh` starts empty, `--port` chooses a port, `--no-internet` keeps it from calling anything outside. The first generation needs its accounts repository beside this one (or `GF_ROOT`).
+`dev` starts the Workers as they're deployed, with the status page's too if you add `--status`, each with its own local database in `.state/dev`, and makes them again when code changes. `--fresh` starts empty, `--port` chooses a port, `--no-internet` keeps it from calling anything outside. The first generation needs its accounts repository beside this one (or `GF_ROOT`).
 
 ## What's where
 
@@ -38,7 +38,7 @@ npm run dev -- --gen1       # with the first generation beside it, and two peopl
 | `services/chat` | Chats: who’s in each, and what’s said, locked so that it can’t read a word. |
 | `services/live` | Streams, connections, notifications and webhooks. |
 | `services/routes` | The route planner's front. |
-| `services/status` | The status page. It stands by itself: it has its own address, and an ordinary release doesn’t send it. |
+| `services/status` | The status page. It stands by itself: it has its own address, and an ordinary release [doesn’t send it](docs/status.md). |
 | `ios` | The iPhone app, which shows this one and adds what only an app can. [How it's made](ios/README.md). |
 
 Calls go one way: `web` to the others, `live` to `core`, `mail`, `chat` and `identity`, and some of them to the first generation. Nothing calls `web`. `tools/lint-walls.mjs` holds the code and the bindings to that.
@@ -90,6 +90,7 @@ A release builds them all first, then gives the databases what’s new, then sen
 
 - [Staging](docs/staging.md): making it, using it, starting again.
 - [Going live](docs/going-live.md): every step in order, whose it is, and how to go back from it. The iPhone app too.
+- [The status page](docs/status.md): sending it, which nothing else does, and whose it is.
 - [Moving across](docs/moving-across.md): what must be true before an old address may send people here.
 
 The first time, queues, databases and secrets come before the first release: a Worker can’t first be sent without the secrets it needs. A migration only ever adds, which a test holds it to, so that the version that’s running keeps working. To let the first person in, someone with a first-generation account signs in with it; without one, `node tools/invite.mjs --env next`.

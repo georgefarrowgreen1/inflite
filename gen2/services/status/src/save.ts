@@ -1,8 +1,11 @@
 // What's kept: each part as last seen, what's gone wrong and what's planned. The clock writes it, the owner does too, and the page
 // reads it, so how a row becomes any of these is here once.
 import { StatusPart, type PartState, type StatusSaying } from '@inflite/contract';
-import { together } from '@inflite/server';
-import type { Env } from './env.ts';
+import { newId, together } from '@inflite/server';
+import { dayFrom, dayOf } from './days.ts';
+import { DAY, type Env } from './env.ts';
+import { closing, inOrder, joining, meansOf, opening, overOf, reckon, titleOf } from './incidents.ts';
+import { say } from './tell.ts';
 
 /** As `state` is kept: 0, 1, 2 and 3. */
 export const STATES = ['fine', 'slow', 'down', 'unknown'] as const satisfies readonly PartState[];
@@ -58,5 +61,44 @@ export async function sure(db: D1Database, all: Maybe[]): Promise<boolean> { try
 /** An incident begun, with the first thing said of it. Whoever writes one adds what's to be told to the same batch: see `say` in ./tell.ts. */
 export const begin = (db: D1Database, x: Omit<Incident, 'ended' | 'real' | 'updates'>, first: Update): Statement[] => [db.prepare('INSERT INTO incidents (id, kind, title, parts, started) VALUES (?1, ?2, ?3, ?4, ?5)').bind(x.id, x.kind, x.title, JSON.stringify(x.parts), x.started), add(db, x.id, first)];
 export const add = (db: D1Database, incident: string, u: Update): Statement => db.prepare('INSERT INTO updates (incident, at, kind, words, own) VALUES (?1, ?2, ?3, ?4, ?5)').bind(incident, u.at, u.kind, u.words, Number(u.own));
+/** How long each is kept: every look for two days, a day's figures and what happened for longer than the page shows. */
+const LOOKS = 2 * DAY, KEPT = 120, OVER = 30 * DAY;
+/** The bad looks in a row that led up to now, oldest first: not those before the last time it was all over, or during planned work. */
+async function ledUp(db: D1Database, part: StatusPart, bad: number, now: number): Promise<{ at: number; counted: number }[]> {
+  if (bad < 2) return []; const { results } = await db.prepare("SELECT at, counted FROM checks WHERE part = ?1 AND state = 2 AND at < ?2 AND at > coalesce((SELECT max(i.ended) FROM incidents i WHERE i.ended < ?2 AND EXISTS (SELECT 1 FROM json_each(i.parts) WHERE value = ?1)), 0) ORDER BY at DESC LIMIT ?3").bind(part, now, bad - 1).all<{ at: number; counted: number }>(); return results.reverse();
+}
 /** Saves a look at everything, or at what was wrong (`counted` false: it's in no day's figures), with whatever it opens, closes and says. False: another run was there first, and this one's dropped. */
-export async function save(_env: Env, _was: readonly Seen[], _looks: readonly Look[], _now: number, _counted: boolean): Promise<boolean> { return false; /* 2.2's looking */ }
+export async function save({ DB: db }: Pick<Env, 'DB'>, was: readonly Seen[], looks: readonly Look[], now: number, counted: boolean, version?: string): Promise<boolean> {
+  const last = Math.max(0, ...was.map((s) => s.at)); if (last >= now) return false;
+  const [open, planned] = await Promise.all([incidentsSince(db, now), works(db, now)]), r = reckon(was, looks, open, planned, now), today = dayOf(now), statements: Maybe[] = [must(db, 'SELECT 1 WHERE (SELECT coalesce(max(at), 0) FROM parts WHERE part IN (SELECT value FROM json_each(?2))) = ?1', last, JSON.stringify(StatusPart.options))];
+  // (the owner may have said something meanwhile: what's added to or ended has to be as it was)
+  const still = (x: Incident) => must(db, 'SELECT 1 FROM incidents WHERE id = ?1 AND ended IS NULL AND real = ?2 AND (SELECT count(*) FROM updates WHERE incident = ?1) = ?3', x.id, Number(x.real), x.updates.length);
+  const rows = JSON.stringify(r.looked.map(({ spared, ...s }) => ({ ...s, state: STATES.indexOf(s.state), counted: Number(counted && !spared && s.state !== 'unknown') })));
+  statements.push(
+    db.prepare("INSERT INTO parts (part, state, ms, why, at, bad, good) SELECT value ->> 'part', value ->> 'state', value ->> 'ms', value ->> 'why', ?2, value ->> 'bad', value ->> 'good' FROM json_each(?1) WHERE true ON CONFLICT (part) DO UPDATE SET state = excluded.state, ms = excluded.ms, why = excluded.why, at = excluded.at, bad = excluded.bad, good = excluded.good").bind(rows, now),
+    db.prepare("INSERT INTO checks (part, at, state, ms, counted) SELECT value ->> 'part', ?2, value ->> 'state', value ->> 'ms', value ->> 'counted' FROM json_each(?1)").bind(rows, now),
+    db.prepare("INSERT INTO days (part, day, n, slow, down) SELECT value ->> 'part', ?2, 1, value ->> 'state' = 1, value ->> 'state' = 2 FROM json_each(?1) WHERE value ->> 'counted' = 1 ON CONFLICT (part, day) DO UPDATE SET n = n + 1, slow = slow + excluded.slow, down = down + excluded.down").bind(rows, today),
+  );
+  // (what each has added to the days is kept beside it, so that it can be taken out again, and put back)
+  const adds: { incident: string; part: StatusPart; day: string }[] = [], bad = new Set(counted ? r.looked.flatMap((s) => s.state === 'down' && !s.spared ? [s.part] : []) : []);
+  for (const x of open) if (x.kind === 'auto') for (const part of x.parts) if (bad.has(part)) adds.push({ incident: x.id, part, day: today });
+  if (r.wrong.length) {
+    const before = await Promise.all(r.wrong.map((p) => ledUp(db, p, r.seen.find((s) => s.part === p)!.bad, now))), first = Math.min(now, ...before.flatMap((b) => b.map((c) => c.at))), wrong = inOrder(r.wrong), parts = inOrder([...r.to?.parts ?? [], ...wrong]);
+    const x = { id: r.to?.id ?? newId('inc'), kind: 'auto' as const, title: titleOf(parts), parts, started: r.to?.started ?? first }, words = r.to ? `${titleOf(wrong)} either. ${meansOf(wrong)}` : meansOf(parts), u: Update = { at: now, kind: r.to ? 'update' : 'spotted', words, own: false };
+    statements.push(...r.to ? [still(r.to), db.prepare('UPDATE incidents SET title = ?2, parts = ?3 WHERE id = ?1').bind(x.id, x.title, JSON.stringify(parts)), add(db, x.id, u), ...say(db, `${x.id}:${now}`, joining(x, wrong, words), now, ['own', 'subs'])] : [...begin(db, x, u), ...say(db, `${x.id}:${now}`, opening(x, words), now)]);
+    r.wrong.forEach((part, i) => { for (const c of before[i]!) if (c.counted) adds.push({ incident: x.id, part, day: dayOf(c.at) }); if (bad.has(part)) adds.push({ incident: x.id, part, day: today }); });
+  }
+  // (one the owner has said wasn't real was over for everyone then. Of one that was, what they said of it and hasn't got there yet would only come after its end)
+  for (const x of r.over) statements.push(still(x), db.prepare('UPDATE incidents SET ended = ?2 WHERE id = ?1').bind(x.id, now), add(db, x.id, { at: now, kind: 'over', words: overOf(x.parts, now - x.started), own: false }), ...(x.real ? [db.prepare("DELETE FROM tell WHERE way IN ('own', 'subs') AND substr(id, 1, ?2) = ?1 AND note ->> 'begun' IS NULL").bind(x.id, x.id.length), ...say(db, `${x.id}:${now}`, closing(x, now), now)] : []));
+  statements.push(adds.length > 0 && db.prepare("INSERT INTO counted (incident, part, day, down) SELECT value ->> 'incident', value ->> 'part', value ->> 'day', count(*) FROM json_each(?1) GROUP BY 1, 2, 3 ON CONFLICT (incident, part, day) DO UPDATE SET down = down + excluded.down").bind(JSON.stringify(adds)),
+    // (the first it ever hears of was out already, nobody knows since when: it's no day's)
+    version !== undefined && db.prepare('INSERT INTO versions (version, at) SELECT ?1, CASE WHEN EXISTS (SELECT 1 FROM versions) THEN ?2 ELSE 0 END WHERE true ON CONFLICT DO NOTHING').bind(version, now),
+    ...(counted ? tidy(db, now) : []));
+  return sure(db, statements);
+}
+const tidy = (db: D1Database, now: number): Statement[] => [
+  db.prepare('DELETE FROM checks WHERE at < ?1').bind(now - LOOKS), db.prepare('DELETE FROM days WHERE day < ?1').bind(dayFrom(dayOf(now), -KEPT)), db.prepare('DELETE FROM incidents WHERE ended < ?1').bind(now - KEPT * DAY),
+  db.prepare('DELETE FROM works WHERE ends < ?1').bind(now - OVER), db.prepare('DELETE FROM versions WHERE at > 0 AND at < ?1 AND at < (SELECT max(at) FROM versions)').bind(now - KEPT * DAY),
+  // (who asked to be told, as ./subs.ts counts them: gone with the day, whether or not anyone asks on the next)
+  db.prepare('DELETE FROM turns WHERE hour < ?1').bind(Math.floor(now / DAY) * 24), db.prepare("DELETE FROM meta WHERE k = 'salt' AND v ->> 'day' < ?1").bind(Math.floor(now / DAY)),
+];

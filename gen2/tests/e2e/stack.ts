@@ -1,9 +1,11 @@
-// The whole of InFlite 2 on this machine: its Workers as they're deployed (but for the status page, which stands by itself),
+// The whole of InFlite 2 on this machine: its Workers as they're deployed (the status page, which stands by itself, only if it's asked for),
 // read from their own wrangler.jsonc, each with its own local database, and nothing outside unless it's asked for.
 //
 //   const s = await stack();                       a new, empty one on a free port, with no way out to the internet
 //   await stack({ state: '.state/dev' })           kept between runs
 //   await stack({ gen1: '.state/gen1' })           with the first generation beside it: a running tools/gen1.mjs's folder
+//   await stack({ status: true })                  with the status page at s.status, a port of its own
+//   s.away(true)                                   the status page finds InFlite not answering, until it's false
 //   s.url                                          http://localhost:4321, where a browser allows passkeys
 //   await s.invite({ role: 'member' })             a link to join with: the only way into an empty InFlite
 //   await s.deliver('ada@…', 'tom@…', message)     a message arrives, as Email Routing would bring it;  await s.sent()  what's been sent
@@ -11,11 +13,12 @@
 //   await s.stop()
 import { build } from 'esbuild'; import { convertV4MiniflareOptions, Log, LogLevel, Miniflare, Response as Said, fetch as ask, type Request as Asked, type V4ServiceDesignator } from 'miniflare';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'; import { request } from 'node:http'; import { createServer, type AddressInfo } from 'node:net'; import { tmpdir } from 'node:os'; import { basename, join, resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
-import { run } from '../../tools/build.mjs'; import { invitation } from '../../tools/invite.mjs'; import { jsonc } from '../../tools/source.mjs';
+import { build as buildStatus } from '../../tools/build-status.mjs'; import { run } from '../../tools/build.mjs'; import { invitation } from '../../tools/invite.mjs'; import { jsonc } from '../../tools/source.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 export const services = ['web', 'identity', 'core', 'mail', 'chat', 'live', 'routes'] as const;
-export type ServiceName = typeof services[number];
+/** The status page is one of them only when it's asked for: none of the rest needs it, nor it them. */
+export type ServiceName = typeof services[number] | 'status';
 /** What's wanted of a wrangler.jsonc. */
 interface Config {
   name: string; compatibility_date: string; compatibility_flags?: string[]; vars?: Record<string, string>; d1_databases?: { binding: string; database_name: string }[]; r2_buckets?: { binding: string; bucket_name: string }[]; kv_namespaces?: { binding: string }[];
@@ -27,6 +30,7 @@ export interface Options {
   /** a running first generation's folder (GEN1_STATE) */ gen1?: string;
   /** the internet: true for the real one, or what answers for it. Without either, nothing outside answers. */ outside?: true | ((url: URL, r: Asked) => Said | Promise<Said>);
   /** a stand-in for the route planner's router, which draws straight lines. Without it, planning a route says it can't. */ router?: boolean;
+  /** the status page too, at a port of its own (this one, if it's a number) */ status?: boolean | number;
   /** more variables, for one service */ vars?: Partial<Record<ServiceName, Record<string, string>>>;
   /** a built app to serve; it's built, quickly, when there's none */ app?: string; /** another way into it: see tests/e2e/hands.ts */ entry?: string;
   /** say what the Workers say */ log?: boolean;
@@ -34,7 +38,7 @@ export interface Options {
 export interface Sent { from: string; to: string[]; subject: string; text?: string; html?: string; headers?: Record<string, string> }
 export interface Stack {
   url: string; mf: Miniflare; db(s: ServiceName): Promise<D1Database>; invite(o?: { role?: 'member' | 'guest'; email?: string }): Promise<string>;
-  deliver(from: string, to: string, message: string): Promise<{ refused?: string }>; sent(): Promise<Sent[]>; tick(s: ServiceName, cron?: string): Promise<void>; stop(): Promise<void>;
+  deliver(from: string, to: string, message: string): Promise<{ refused?: string }>; sent(): Promise<Sent[]>; tick(s: ServiceName, cron?: string): Promise<void>; /** the status page's address, or '' without it */ status: string; away(on: boolean): void; stop(): Promise<void>;
 }
 
 /** Sending mail, receiving it, and the router: what Cloudflare or another Worker does for the live site. */
@@ -98,33 +102,38 @@ export async function stack(o: Options = {}): Promise<Stack> {
   for (let left = 4; ; left--) try { return await started(o); } catch (e) { if (o.port || !left || (e as { code?: string }).code !== 'ERR_ADDRESS_IN_USE') throw e; }
 }
 async function started(o: Options): Promise<Stack> {
-  const port = o.port ?? await freePort(), url = `http://localhost:${port}`, gen1 = o.gen1 ? gen1Of(resolve(o.gen1)) : null;
-  const config = Object.fromEntries(services.map((s) => [s, jsonc(readFileSync(join(root, 'services', s, 'wrangler.jsonc'), 'utf8')) as Config])) as Record<ServiceName, Config>, scripts = await Promise.all(services.map((s) => bundle(join(root, 'services', s, 'src/index.ts'))));
+  const which: ServiceName[] = o.status ? [...services, 'status'] : [...services], port = o.port ?? await freePort(), url = `http://localhost:${port}`, own = !o.status ? 0 : typeof o.status === 'number' ? o.status : await freePort(), status = own ? `http://localhost:${own}` : '', gen1 = o.gen1 ? gen1Of(resolve(o.gen1)) : null;
+  const config = Object.fromEntries(which.map((s) => [s, jsonc(readFileSync(join(root, 'services', s, 'wrangler.jsonc'), 'utf8')) as Config])) as Record<ServiceName, Config>, scripts = await Promise.all(which.map((s) => bundle(join(root, 'services', s, 'src/index.ts'))));
   const kept = o.state ? resolve(o.state) : mkdtempSync(join(tmpdir(), 'inflite2-')), tidy = () => { if (!o.state) rmSync(kept, { recursive: true, force: true }); }; mkdirSync(kept, { recursive: true });
-  const app = o.app ? resolve(o.app) : join(kept, 'app'); if (!o.app) try { await run({ out: app, quick: true, entry: o.entry, say: () => {} }); } catch (e) { tidy(); throw e; }
+  const app = o.app ? resolve(o.app) : join(kept, 'app'); if (!o.app || own) try { if (!o.app) await run({ out: app, quick: true, entry: o.entry, say: () => {} }); if (own) await buildStatus(join(kept, 'status')); } catch (e) { tidy(); throw e; }
   // (made up here and never anywhere else; the same each time, so that what's kept can still be opened)
   const secrets = { KEEP_KEY: 'a-local-key-that-locks-nothing-but-local-things', GEN2_KEY: gen1?.keys.gen2 ?? 'nothing-is-asked-with-this-one-here', HUB_KEY: gen1?.keys.hub ?? 'nor-with-this-one' };
-  const vars: Record<ServiceName, Record<string, string>> = { web: { ORIGIN: url, STRICT: '1' }, identity: { RP_ID: 'localhost', ORIGINS: url }, core: {}, mail: { HOLD: '1' }, chat: {}, live: { ORIGIN: url }, routes: {} };
+  const vars: Record<ServiceName, Record<string, string>> = { web: { ORIGIN: url, STRICT: '1', ...(own && { STATUS_ORIGIN: status }) }, identity: { RP_ID: 'localhost', ORIGINS: url }, core: {}, mail: { HOLD: '1' }, chat: {}, live: { ORIGIN: url }, routes: {}, status: { WATCHES: url, OWN: status, ORIGINS: status, RP_ID: 'localhost', OWNER_EMAIL: 'maya@okafor.example' } };
   const nowhere = (r: Asked) => typeof o.outside === 'function' ? o.outside(new URL(r.url), r) : new Said('There’s no internet here.', { status: 503 });
-  const ours = new Map(services.map((s) => [config[s].name, s as string])), first = gen1 && throughTo(gen1);
-  const bound = (s: ServiceName): Record<string, V4ServiceDesignator> => Object.fromEntries((config[s].services ?? []).flatMap((b): [string, V4ServiceDesignator][] => { const to = ours.get(b.service); return to ? [[b.binding, b.entrypoint ? { name: to, entrypoint: b.entrypoint } : to]] : b.binding === 'ROUTER' ? o.router ? [[b.binding, { name: 'outside', entrypoint: 'Router' }]] : [] : first ? [[b.binding, first]] : []; }));
+  // (the status page asks InFlite as anyone would, at its address. While that's away, it's Cloudflare that answers)
+  let away = false; const asAnyone = async (r: Asked): Promise<Said> => {
+    const u = new URL(r.url); if (u.origin === url && away) return new Said('error code: 1101', { status: 500 }); if (u.origin !== url && o.outside !== true) return nowhere(r);
+    const headers = Object.fromEntries(r.headers as unknown as Iterable<[string, string]>); delete headers.host; headers['accept-encoding'] = 'identity'; return ask(r.url, { method: r.method, headers, body: r.method === 'GET' || r.method === 'HEAD' ? undefined : await r.arrayBuffer(), redirect: 'manual' });
+  };
+  const ours = new Map(which.map((s) => [config[s].name, s as string])), first = gen1 && throughTo(gen1);
+  const bound = (s: ServiceName): Record<string, V4ServiceDesignator> => Object.fromEntries((config[s].services ?? []).flatMap((b): [string, V4ServiceDesignator][] => { const to = ours.get(b.service); return to ? [[b.binding, b.entrypoint ? { name: to, entrypoint: b.entrypoint } : to]] : b.binding === 'ROUTER' ? o.router ? [[b.binding, { name: 'outside', entrypoint: 'Router' }]] : [] : first && b.binding !== 'STATUS' ? [[b.binding, first]] : []; }));
   const mf = new Miniflare(convertV4MiniflareOptions({
     host: '127.0.0.1', port, cf: false, telemetry: { enabled: false }, log: new Log(o.log ? LogLevel.WARN : LogLevel.ERROR), handleStructuredLogs: ({ level, message }) => { if (o.log || process.env.STACK_LOG) console.log(`[${level}] ${message}`); }, resourcePersistencePath: join(kept, 'data'),
-    workers: [...services.map((s, i) => { const c = config[s]; return {
+    workers: [...which.map((s, i) => { const c = config[s]; return {
       name: s, modules: scripts[i]!, compatibilityDate: c.compatibility_date, compatibilityFlags: c.compatibility_flags,
       bindings: { ...c.vars, ...secrets, ...vars[s], ...o.vars?.[s] }, serviceBindings: { ...bound(s), ...Object.fromEntries((c.send_email ?? []).map((e) => [e.name, { name: 'outside', entrypoint: 'Email' }])) },
       d1Databases: Object.fromEntries((c.d1_databases ?? []).map((d) => [d.binding, d.database_name])), r2Buckets: Object.fromEntries((c.r2_buckets ?? []).map((b) => [b.binding, b.bucket_name])), kvNamespaces: Object.fromEntries((c.kv_namespaces ?? []).map((k) => [k.binding, `${s}-${k.binding}`])),
       ratelimits: Object.fromEntries((c.ratelimits ?? []).map((x) => [x.name, { namespace_id: x.namespace_id, simple: x.simple }])), durableObjects: Object.fromEntries((c.durable_objects?.bindings ?? []).map((d) => [d.name, { className: d.class_name, useSQLite: true }])),
       queueProducers: Object.fromEntries((c.queues?.producers ?? []).map((q) => [q.binding, q.queue])), queueConsumers: Object.fromEntries((c.queues?.consumers ?? []).map((q) => [q.queue, { maxBatchSize: q.max_batch_size, maxBatchTimeout: q.max_batch_timeout, maxRetries: q.max_retries, deadLetterQueue: q.dead_letter_queue }])),
-      ...(c.assets ? { assets: { directory: app, binding: c.assets.binding, routerConfig: { invoke_user_worker_ahead_of_assets: true, has_user_worker: true }, assetConfig: { html_handling: 'none' as const, not_found_handling: 'none' as const } } } : {}),
-      ...(o.outside === true ? {} : { outboundService: nowhere }),
+      ...(c.assets ? { assets: { directory: s === 'status' ? join(kept, 'status') : app, binding: c.assets.binding, routerConfig: { invoke_user_worker_ahead_of_assets: true, has_user_worker: true }, assetConfig: { html_handling: 'none' as const, not_found_handling: 'none' as const } } } : {}),
+      ...(o.outside === true && s !== 'status' ? {} : { outboundService: s === 'status' ? asAnyone : nowhere }), ...(s === 'status' ? { unsafeDirectSockets: [{ host: '127.0.0.1', port: own }] } : {}),
     }; }), { name: 'outside', modules: true, script: OUTSIDE, compatibilityDate: config.web.compatibility_date, serviceBindings: { MAIL: 'mail' } }],
   }));
   const stop = async () => { await mf.dispose(); tidy(); };
   const db = async (s: ServiceName) => await mf.getD1Database('DB', s) as unknown as D1Database, around = async () => await mf.getWorker('outside') as unknown as { fetch(u: string, i: { method: string; body: string }): Promise<Response>; sent(): Promise<Sent[]> };
-  try { await mf.ready; for (const s of services) if (config[s].d1_databases?.length) await migrate(await db(s), join(root, 'services', s, 'migrations')); } catch (e) { await stop(); throw e; }
+  try { await mf.ready; for (const s of which) if (config[s].d1_databases?.length) await migrate(await db(s), join(root, 'services', s, 'migrations')); } catch (e) { await stop(); throw e; }
   return {
-    url, mf, db, stop, sent: async () => (await around()).sent(),
+    url, mf, db, stop, status, away: (on) => { away = on; }, sent: async () => (await around()).sent(),
     async invite({ role = 'member', email } = {}) {
       const { code, row: r } = await invitation(role, email ?? null); await (await db('identity')).prepare('INSERT INTO invites (id, hash, role, email, created, expires) VALUES (?, ?, ?, ?, ?, ?)').bind(r.id, r.hash, r.role, r.email, r.created, r.expires).run(); return `${url}/join#${code}`;
     },
