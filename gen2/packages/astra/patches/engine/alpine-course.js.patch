@@ -1,0 +1,11 @@
+# Says InFlite, where it said Fitness.
+diff --git a/engine/alpine-course.js b/engine/alpine-course.js
+--- a/engine/alpine-course.js
++++ b/engine/alpine-course.js
+@@ -652,5 +652,5 @@ export async function projectCourse(coords,name,kind="GPX"){
+   }
+   if(line.length<2)throw Error("No usable road on this course.");
+-  if(!globalThis.crypto?.subtle)throw Error("Open Fitness over HTTPS to ride a private course.");
++  if(!globalThis.crypto?.subtle)throw Error("Open InFlite over HTTPS to ride a road of your own.");
+   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(line)));
+   const code=Array.from(new Uint8Array(digest).slice(0,16),v=>v.toString(16).padStart(2,"0")).join("");

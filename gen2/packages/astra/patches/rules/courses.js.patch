@@ -1,0 +1,22 @@
+# Each name is given to others, as it was only the server’s own. Nothing else.
+diff --git a/rules/courses.js b/rules/courses.js
+--- a/rules/courses.js
++++ b/rules/courses.js
+@@ -1,6 +1,9 @@
+-const cafeRoads=[7,3,29,25,30,31];
+-const summitRoads=[9,10,11,12,14,15,17,18,19,20,22,23,26,27,28,30,31,32];
++// The roads every rider shares, as a service sees them: how long each course is, and where riders can meet. Never the road itself, which is a whole world to make.
++// Where there's a café, and which roads go over a top: by their number in alpine-course.js.
++export const cafeRoads=[7,3,29,25,30,31];
++export const summitRoads=[9,10,11,12,14,15,17,18,19,20,22,23,26,27,28,30,31,32];
+ const summitPrefix="a57a600000000000000000000000000";
+-function validRegroup(point,course,dir){
++// Somewhere to wait for each other: a café (-road), a top (road), or the top of the climb being ridden.
++export function validRegroup(point,course,dir){
+   if(course)return point===24&&dir===1&&course===summitPrefix+course.at(-1)&&Object.hasOwn(astraCourses,"summit"+course.at(-1));
+   return Number.isInteger(point)&&(point<0?cafeRoads.includes(-point):summitRoads.includes(point));
+@@ -21,3 +24,3 @@ export const astraCourses={
+ // centimetres. Tested against the rider's generated roads so the worker
+ // does not need to generate the whole 3D world to check a position.
+-const lakeGates=[0,2832.10,5498.54,8164.98,10997.08,13614.59,16398.44,19182.29,21799.80];
++export const lakeGates=[0,2832.10,5498.54,8164.98,10997.08,13614.59,16398.44,19182.29,21799.80];

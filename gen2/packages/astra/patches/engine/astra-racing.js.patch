@@ -1,0 +1,44 @@
+# Results only show. Ruling on a finish, captains, plans and championships are the events page’s.
+diff --git a/engine/astra-racing.js b/engine/astra-racing.js
+--- a/engine/astra-racing.js
++++ b/engine/astra-racing.js
+@@ -3,5 +3,5 @@ import { h, icon } from "./ui.js";
+ import { roadGap, clamp, lineClear } from "./alpine-course.js";
+ import { distanceOf, duration } from "./astra-deck.js";
+-import { raceCalls, venueOf, formatName, eventLength, classify, reviews, plans } from "./astra-race-rules.js";
++import { raceCalls, venueOf, formatName, eventLength, classify, reviews } from "./astra-race-rules.js";
+ 
+ export { raceCalls };
+@@ -228,29 +228,17 @@ export function finishReview(api,event){
+   const target=h("div"),status=h("small",{role:"status"});
+   let revision=0;
+-  async function load(op,params){
++  async function load(){
+     const turn=++revision;
+     status.textContent="Checking results…";
+     try{
+-      if(op)await api(op,{id:event.id,...params});
+-      const {rows,now,plan}=await api("results",{id:event.id});
++      const {rows}=await api("results",{id:event.id});
+       if(turn!==revision)return;
+       status.textContent="";
+-      if(op)status.textContent=op==="plan"?"Team plan updated":op==="captain"?"Captain updated":"Decision saved";
+       const ranked=classify(rows),me=ranked.find(r=>r.mine);
+-      const finish=rows.filter(r=>r.finish!=null);
+-      const steward=event.mine&&event.kind!=="group"&&finish.length>0&&h("details.ax-tour",{},
+-        h("summary",{},"Review finishes"),
+-        finish.map(r=>{
+-          const select=h("select",{"aria-label":"Decision for "+riderName(r)},h("option",{value:""},"Classified"),
+-            Object.entries(reviews).map(([k,v])=>h("option",{value:k},v)));
+-          select.value=r.ruling||"";
+-          return h("div.ax-event",{},h("b",{},riderName(r)),select,
+-            button("Apply decision",()=>load("ruling",{rider:r.id,reason:select.value})));
+-        }));
+       // Individual classifications earn a podium; team events are decided by team times.
+       const steps=!["group","relay","team"].includes(event.kind)&&podiumCard(formatName(event.kind),podium(ranked,r=>r.mine),r=>ms(r.finish));
+       target.replaceChildren(h("strong",{},event.title+(event.kind!=="group"&&me?" · P"+me.place:"")),
+         steps||"",standings(event,rows),...(event.kind==="group"?[]:[
+-          captainPanel(event,rows,now,plan,load)||"",finishStrip(rows)||"",steward||"",h("small",{},event.series?"Power source reported by the rider’s device.":"Open event · includes simulated rides.")
++          finishStrip(rows)||"",h("small",{},event.series?"Power source reported by the rider’s device.":"Open event · includes simulated rides.")
+         ]));
+     }catch(error){if(turn===revision)status.textContent=error.message||"Try refreshing the results.";}
