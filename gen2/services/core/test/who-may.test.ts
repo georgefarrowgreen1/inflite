@@ -47,6 +47,8 @@ async function scene() {
   await db.prepare("INSERT INTO photos (account, key, v, at) VALUES ('acc_olive', 'photos/olive', 'HOMEMARK', 1)").run();
   // (one member goes, the way they'd go)
   id.cursor = (await core.ok(who.gone, 'sync.pull', { query: { since: '' } })).cursor; await core.ok(a, 'spaces.leave', { params: { id: 'spc_home', account: who.gone.account } });
+  // (and one thing of each sort is in the Bin)
+  for (const [k, space] of [['binned', 'spc_home'], ['pbinned', 'me']] as const) { id[k] = await (space === 'me' ? priv : make)('document', 'in the Bin', { data: { kind: 'note', body: '' } }); await core.ok(a, 'items.remove', { params: { id: id[k] }, query: { version: 1 } }); }
   const v = async (i: string) => (await db.prepare('SELECT version FROM items WHERE id = ?1').bind(id[i]).first<number>('version'))!;
   const TABLES = ['items', 'members', 'spaces', 'plans', 'uploads', 'rules', 'links', 'found']; const print = async () => JSON.stringify(await Promise.all(TABLES.map(async (t) => (await db.prepare(`SELECT * FROM ${t}`).all()).results)));
   return { env, core, db, id, v, print };
@@ -93,9 +95,14 @@ const cases: Case[] = [
   { route: 'plans.approve', args: p('plan', { body: {} }), want: MINE, writes: true }, { route: 'plans.dismiss', args: p('plan'), want: MINE, writes: true }, { route: 'plans.undo', args: p('did'), want: MINE, writes: true },
   { route: 'plans.make', as: 'to change a private note', args: (s) => ({ body: { title: 't', steps: [{ id: 'a', do: 'remove', say: 's', target: s.id.secret }] } }), want: MINE, writes: true }, { route: 'plans.make', as: 'to add to Home', args: () => ({ body: { title: 't', steps: [{ id: 'a', do: 'create', say: 's', item: { type: 'task', title: 'x', space: 'spc_home', data: {} } }] } }), want: w('yes', 'yes', 'bad_request', 'bad_request', 'bad_request', 'bad_request'), writes: true },
   { route: 'journal.undo', args: p('jrn'), want: w('yes', 'yes', 'cannot', 'cannot', 'not_found', 'not_found'), writes: true }, { route: 'journal.undo', as: 'of a private change', args: p('pjrn'), want: MINE, writes: true },
+  { route: 'bin.list', args: q({}), want: READ }, { route: 'bin.list', as: 'for private words', args: q({ q: 'privmark' }), want: w('yes', 'none', 'none', 'none', 'none', 'none') },
+  { route: 'bin.restore', args: p('binned'), want: EDIT, writes: true }, { route: 'bin.restore', as: 'something private', args: p('pbinned'), want: MINE, writes: true },
+  { route: 'bin.remove', args: p('binned'), want: w('yes', 'not_allowed', 'not_allowed', 'not_allowed', 'not_found', 'not_found'), writes: true }, { route: 'bin.remove', as: 'something private', args: p('pbinned'), want: MINE, writes: true },
+  { route: 'items.pin', args: p('note', { body: { on: true } }), want: ONE, writes: true }, { route: 'items.pin', as: 'something private', args: p('secret', { body: { on: true } }), want: MINE, writes: true },
 ];
 /** Nothing in these names anyone else's thing: they make something of the caller's own, or are about no one. */
-const NOBODYS: Record<string, string> = { 'spaces.make': 'makes one of your own', 'rules.list': 'your own rules', 'rules.set': 'your own rules', 'weather.find': 'a search of place names', 'money.import': 'reads text into your own space', 'photo.put': 'your own photo', 'photo.remove': 'your own photo' };
+const NOBODYS: Record<string, string> = { 'spaces.make': 'makes one of your own', 'rules.list': 'your own rules', 'rules.set': 'your own rules', 'weather.find': 'a search of place names', 'money.import': 'reads text into your own space', 'photo.put': 'your own photo', 'photo.remove': 'your own photo',
+  'bin.empty': 'only ever takes your own' };
 
 const sky = (u: URL) => /open-meteo/.test(u.hostname) ? meteo('Europe/London', day, 7) : undefined;
 for (const x of cases) test(`${x.route}${x.as ? `, ${x.as}` : ''}`, async () => {

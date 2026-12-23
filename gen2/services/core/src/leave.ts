@@ -5,7 +5,7 @@ import { depart } from './households.ts';
 import { unread } from './inside.ts';
 import { KEPT } from './journal.ts';
 import { toItem, visible, type Row } from './store.ts';
-import { emptying, forsaken, known, letGo, strays } from './stored.ts';
+import { blanks, emptying, forsaken, known, letGo, strays } from './stored.ts';
 import { unseen } from './views/versions.ts';
 type Core = Handlers<'core', Env>;
 
@@ -15,8 +15,8 @@ export async function tidy(env: Env, account: string, now: number): Promise<void
   // (once a day is plenty, however often this is asked)
   if (!await db.prepare("INSERT INTO cache (key, value, until) VALUES (?1, '1', ?2) ON CONFLICT (key) DO UPDATE SET until = excluded.until WHERE until <= ?3 RETURNING key").bind(`tidy:${account}`, now + 864e5, now).first()) return;
   await known(env, { account });
-  const { results } = await db.prepare(`SELECT * FROM items WHERE owner = ?1 AND deleted < ?2 AND (title <> '' OR links <> '[]' OR json_extract(data, '$.file') IS NOT NULL OR json_extract(data, '$.sealed') IS NOT NULL OR json_extract(data, '$.body') IS NOT NULL
-    OR EXISTS (SELECT 1 FROM versions v WHERE v.item = items.id) OR EXISTS (SELECT 1 FROM inside x WHERE x.item = items.id)) LIMIT ?3`).bind(account, old, LOT).all<Row>(), gone = await emptying(db, results, now);
+  const { results } = await db.prepare(`SELECT * FROM items WHERE owner = ?1 AND deleted < ?2 AND (title <> '' OR links <> '[]' OR data <> json_extract(?4, '$.' || type)
+    OR EXISTS (SELECT 1 FROM versions v WHERE v.item = items.id) OR EXISTS (SELECT 1 FROM inside x WHERE x.item = items.id)) LIMIT ?3`).bind(account, old, LOT, blanks()).all<Row>(), gone = await emptying(db, results, now);
   await together(db, [
     ...gone.all,
     db.prepare('UPDATE journal SET before = NULL, after = NULL WHERE rowid IN (SELECT rowid FROM journal WHERE account = ?1 AND at < ?2 AND (before IS NOT NULL OR after IS NOT NULL) LIMIT 1000)').bind(account, old),

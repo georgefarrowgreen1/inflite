@@ -3,6 +3,7 @@
 import { Refused, type Actor, type Item, type ItemType } from '@inflite/contract';
 import { cursorOf, iso, readCursor, spaceFor, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
+import { isFolder, removeAll } from './folders.ts';
 import { count, listOf } from './views/say.ts';
 import { quoted } from './words.ts';
 import { putBack } from './bin.ts';
@@ -28,7 +29,8 @@ function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean
   if (!row) return 'It isn’t here any more.';
   if (!mine(row.space)) return 'You can’t change it where it is now.';
   if (e.before && !mine((JSON.parse(e.before) as Row).space)) return 'You can’t put it back where it was.';
-  if (e.did === 'removed') return row.deleted !== null ? null : 'It’s been put back already.';
+  // (removed again after more was done to it: what was there the first time would lose that)
+  if (e.did === 'removed') return row.deleted === null ? 'It’s been put back already.' : row.version === e.version || contentOf({ ...JSON.parse(e.before!) as Row, deleted: row.deleted }) === contentOf(row) ? null : 'It’s been put back and removed again since.';
   if (row.deleted !== null) return 'It’s been removed since.';
   // (a source repeating what it was told isn't a change)
   if (row.version !== e.version && !(e.after && contentOf(JSON.parse(e.after) as Row) === contentOf(row))) return 'It’s been changed since.';
@@ -82,7 +84,7 @@ export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: 
   let done;
   if (e.did === 'made') done = await unmade(c, now, why, e.id);
   else if (e.did === 'removed') done = await putBack(c, { ...before!, owner: now.owner, space: now.space }, now, e.id);
-  else if (before!.deleted !== null) done = await erase(c, now, why, e.id);
+  else if (before!.deleted !== null) done = await (isFolder(now) ? removeAll : erase)(c, now, why, e.id);
   else done = await write(c, now, { ...before!, owner: now.owner, source: now.source, ref: now.ref, mark: now.mark, chip: now.chip, readonly: now.readonly, created: now.created }, why, `Put ${quoted(toItem({ ...before!, source: now.source }, c.actor))} back as it was`, e.id);
   await db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now).run();
   const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now);

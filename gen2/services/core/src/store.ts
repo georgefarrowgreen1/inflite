@@ -345,13 +345,6 @@ export async function erase(c: Ctx, was: Row, because: Why = {}, undoes: string 
   const now: Row = { ...was, version: was.version + 1, updated: +c.now, deleted: +c.now, gone: null }, entry = explain(c, 'removed', was, now, sayRemoved(toItem(was, c.actor)), because, undoes); now.because = null;
   await put(c, [{ was, now, entry, push: true }]); return { item: toItem(now, c.actor), row: now, journal: entry.id };
 }
-/** Puts a removed item back. If its source has already lost it, it's made there again. `undoes` is the entry it undoes, if it's from the history. */
-export async function restore(c: Ctx, now: Row, was: Row, undoes: string | null): Promise<Done> {
-  const waiting = !HERE.has(was.source) && !!await c.env.DB.prepare('SELECT 1 FROM outbox WHERE item = ?1 AND connector = ?2 AND held IS NULL AND tries = 0').bind(was.id, was.source).first();
-  Object.assign(now, { version: was.version + 1, updated: +c.now, deleted: null, gone: null, source: was.source, ref: waiting || HERE.has(was.source) ? was.ref : null, mark: waiting ? was.mark : null, chip: was.chip });
-  const entry = explain(c, 'changed', was, now, '', { say: `Put back ${quoted(toItem(now, c.actor))}` }, undoes);
-  await put(c, [{ was, now, entry, push: true }]); return { item: toItem(now, c.actor), row: now, journal: entry.id };
-}
 /** Lets go of a whole source, or of everything someone had: every item that matches is kept as InFlite's own, or emptied and gone.
  *  `first` is done before any of it, while the rows still say where they're from, and `also` after. */
 export async function sweep(db: D1Database, o: { where: string; binds: unknown[]; keep: boolean; now: number; first?: D1PreparedStatement[]; also?: D1PreparedStatement[] }): Promise<{ count: number; seqs: Map<string, number> }> {
