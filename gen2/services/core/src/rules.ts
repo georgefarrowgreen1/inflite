@@ -61,7 +61,7 @@ async function rides(a: Around, mode: Mode): Promise<Ran> {
     const at = whereOf(r, linked(a, r), c.actor) ?? home; if (!at) continue; const d = dataOf<'activity'>(r), starts = r.starts!, ends = r.ends ?? starts + (d.minutes ?? 60) * MIN;
     // (moved by a rule once, or put back by the person, is decided)
     if (await db.prepare("SELECT 1 FROM journal WHERE item = ?1 AND by = 'rule' AND at > ?2 LIMIT 1").bind(r.id, now - 3 * DAY).first()) continue;
-    const f = await forecast(c.env, at), wet = outdoors(f.hours, starts, ends); if (!wet?.rain) continue;
+    const f = await forecast(c.env, at, now, 'held'), wet = outdoors(f.hours, starts, ends, c.actor.units); if (!wet?.rain) continue;
     const to = drier(f, starts, ends, { zone, now, busy: [...busy(a, r.id, starts - DAY, starts + DAY), ...held] }); if (to === null || to === starts) continue;
     // (the next one that needs a dry time doesn't take this one's)
     held.push([to, to + ends - starts]);

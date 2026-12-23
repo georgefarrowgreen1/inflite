@@ -3,16 +3,21 @@
 //   node tools/release.mjs next --go          does it
 //   node tools/release.mjs next --check       only whether the site answers
 //   node tools/release.mjs next --back FILE   back to the versions noted in FILE, which every release writes first (.state/releases)
+// It won't put a site back, by hand or by itself, to a version that would spoil what's kept there now (tools/floor.mjs). --anyway is for the owner alone: it does, and says what will go wrong.
 // Databases come first: a migration only ever adds, so the version that's running keeps working (tools/test/release.test.ts holds them to it).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, join, resolve } from 'node:path'; import { setTimeout as wait } from 'node:timers/promises';
-import { jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { look, migrations } from './ready.mjs'; import { root } from './source.mjs';
+import { jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { below, exact, FIRST, FLOORS, order, reasons, says } from './floor.mjs'; import { list, look, migrations } from './ready.mjs'; import { root } from './source.mjs';
 
 export const stored = (site) => SERVICES.filter((s) => site.services[s].d1_databases?.length && migrations(s).length);
-/** Each step, as [what it is, the service, what wrangler's asked]. */
-export const steps = (site, note = 'By hand') => ({
+/** This release's own number. */
+export const NUMBER = exact(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version);
+/** Writes down what came of it, for the owner's page: a row of live's `checks`, as [what it is, the service, what wrangler's asked]. */
+export const noted = (site, ok, number, say = null) => ['Note it for the owner’s page', 'live', ['d1', 'execute', site.services.live.d1_databases[0].database_name, '--remote', '--json', '--command', `INSERT INTO checks (at, by, ok, version, say) VALUES (unixepoch() * 1000, 'release', ${ok ? 1 : 0}, '${number}', ${say ? `'${say.slice(0, 300).replaceAll('\'', '\'\'')}'` : 'NULL'})`]];
+/** Each step, as [what it is, the service, what wrangler's asked]. Each version carries its release's number, as its tag, so that it can be told later which it is. */
+export const steps = (site, note = 'By hand', number = NUMBER) => ({
   build: SERVICES.map((s) => [`Build ${s}, without sending it`, s, ['deploy', '--dry-run']]),
   add: stored(site).map((s) => [`Give ${s}’s database what’s new`, s, ['d1', 'migrations', 'apply', site.services[s].d1_databases[0].database_name, '--remote']]),
-  send: SERVICES.map((s) => [`Send ${s}`, s, ['deploy', '--message', note]]),
+  send: SERVICES.map((s) => [`Send ${s}`, s, ['deploy', '--message', note, '--tag', number]]),
 });
 const last = (r) => `${r.err}\n${r.out}`.trim().split('\n').filter(Boolean).slice(-12).join('\n');
 
@@ -21,13 +26,28 @@ export async function running(site, run = wrangler) {
   const now = {}; for (const s of SERVICES) { const r = await run(site, s, ['deployments', 'status', '--json']); if (notThere(r)) { now[s] = null; continue; } const v = r.ok ? jsonIn(r.out)?.versions : null; if (!v?.length) throw new Error(`Couldn’t find out which version of ${s} is running, so there’d be nothing to go back to. Nothing was changed.\n${last(r)}`); now[s] = [...v].sort((a, b) => b.percentage - a.percentage)[0].version_id; }
   return now;
 }
-/** What's wrong with the site, or null. `version`: the build it should be sending. */
-export async function wrong(site, { version = null, fetch: get = fetch } = {}) {
-  const ask = (path, o) => get(site.origin + path, { redirect: 'manual', signal: AbortSignal.timeout(10_000), ...o }).catch(() => null);
-  const page = await ask('/'); if (page?.status !== 200 || !/<script type="module"/.test(await page.text())) return `${site.origin} doesn’t send the app.`;
-  const sw = await ask('/sw.js', { cache: 'no-store' }), is = sw?.ok ? /VERSION = "([0-9a-f]+)"/.exec(await sw.text())?.[1] : null; if (!is || version && is !== version) return is ? `${site.origin} is still sending an older build.` : `${site.origin} doesn’t send its service worker.`;
-  // (this goes through the front door to identity and its database, and signs nobody in)
-  const enter = await ask('/v2/signin/start', { method: 'POST', headers: { 'content-type': 'application/json', origin: site.origin }, body: '{"purpose":"signin"}' }); return enter?.status === 200 ? null : `Nobody can sign in at ${site.origin}: it answered ${enter?.status ?? 'nothing'}.`;
+/** The releases that are on the site, the oldest first (`seen`: usually one), and whether there may be others (`unsure`). What each version was sent as says it even when the site doesn't answer, or when a release stopped halfway. One made by setting a secret has no number of its own, and the rest speak for it. `was`: what's running, or null if that couldn't be asked. */
+export async function numbers(site, was, { run = wrangler, fetch: get = fetch } = {}) {
+  const all = [await says(site, { fetch: get })]; let unsure = !was; for (const s of SERVICES) if (was?.[s]) { const r = await run(site, s, ['versions', 'view', was[s], '--json']), v = r.ok ? jsonIn(r.out) : null; if (v) all.push(exact(v.annotations?.['workers/tag'])); else unsure = true; }
+  const seen = [...new Set(all.filter(Boolean))].sort(order); return { seen, unsure: unsure || !seen.length };
+}
+/** What's wrong with the site, or null. `version`: the build it should be sending. `release`: the number it should say it is. `least`: only whether there's a site at all, which people can get into. It signs nobody in, and all it leaves is a question for a passkey, which ends by itself. */
+export async function wrong(site, { version = null, release: number = null, least = false, fetch: get = fetch } = {}) {
+  // (each is read whole here: one cut off halfway is no answer, and mustn't stop a release from putting itself back)
+  const at = site.origin, ask = async (path, o) => { try { const r = await get(at + path, { redirect: 'manual', signal: AbortSignal.timeout(10_000), ...o }); return { status: r.status, ok: r.ok, headers: r.headers, text: await r.text() }; } catch { return null; } }, said = (r) => r?.status ?? 'nothing', read = (r) => { try { return JSON.parse(r.text); } catch { return null; } };
+  const page = await ask('/'); if (page?.status !== 200 || !/<script type="module"/.test(page.text)) return `${at} doesn’t send the app.`;
+  const sw = await ask('/sw.js', { cache: 'no-store' }), is = sw?.ok ? /VERSION = "([0-9a-f]+)"/.exec(sw.text)?.[1] : null; if (!is || version && is !== version) return is ? `${at} is still sending an older build.` : `${at} doesn’t send its service worker.`;
+  // (this goes through the front door to identity and its database)
+  const enter = await ask('/v2/signin/start', { method: 'POST', headers: { 'content-type': 'application/json', origin: at }, body: '{"purpose":"signin"}' }); if (enter?.status !== 200) return `Nobody can sign in at ${at}: it answered ${said(enter)}.`;
+  if (least) return null;
+  if (!/script-src/.test(page.headers.get('content-security-policy') ?? '')) return `${at} sends the app without saying what it may load and run.`;
+  const about = await ask('/manifest.webmanifest'), icon = about?.ok ? read(about)?.icons?.[0]?.src : null; if (!icon) return `${at} can’t be added to a Home Screen: its manifest answered ${said(about)}.`;
+  const picture = await ask(icon); if (!picture?.ok || !/^image\//.test(picture.headers.get('content-type') ?? '')) return `${at} doesn’t send its icon: it answered ${said(picture)}.`;
+  if (number) { const now = await says(site, { fetch: get }); if (now !== number) return `${at} says it’s ${now ?? 'no release at all'}, and not ${number}.`; }
+  // (and each of these to another service and its database. Live, with a key nobody has: it looks for it and refuses. A route that needs signing in is refused at the front door, and would say nothing of live)
+  const key = await ask('/v2/in/watch', { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ifk_${'0'.repeat(24)}` }, body: '{}' }); if (key?.status !== 401) return `Reminders, notifications and connections aren’t working at ${at}: live answered ${said(key)}.`;
+  // (Core, by the name of a place, which it keeps for days. If whoever it asks about places is down, that isn't core's doing)
+  const place = await ask('/v2/weather/places?q=london'); return place?.ok || place && read(place)?.error?.code === 'source_down' ? null : `Nothing anyone keeps can be opened at ${at}: core answered ${said(place)}.`;
 }
 /** Asks until it's right, or for as long as a new release may take to reach everywhere. */
 export async function settled(site, o = {}, { tries = 24, every = 5_000 } = {}) { for (let i = 1; ; i++) { const w = await wrong(site, o); if (!w || i >= tries) return w; await wait(every); } }
@@ -39,31 +59,60 @@ export async function back(site, was, { run = wrangler, say = console.log, only 
   const left = []; for (const s of [...SERVICES].reverse()) { if (!only.includes(s)) continue; if (!was[s]) { say(`${s} had no version before, so it’s left as it is.`); continue; } say(`Putting ${s} back.`); const r = await run(site, s, ['rollback', was[s], '--message', 'Going back', '--yes'], { show: true }); if (!r.ok) left.push(s); }
   return left;
 }
-/** A whole release. Returns whether it's out; if it isn't, what was running before is running again. */
-export async function release(site, { run = wrangler, say = console.log, ready = look, check = settled, version = built, keep = () => {}, note } = {}) {
-  const todo = steps(site, note), missing = (await ready(site)).filter((f) => f.kind === 'release'); if (missing.length) { say(`Not yet:\n${missing.map((f) => `  - ${f.what}${f.how ? `\n    ${f.how}` : ''}`).join('\n')}\nNothing was changed.`); return false; }
-  const was = await running(site, run), worked = !await check(site, {}, { tries: 3 }); keep(was);
-  // (all six are built before anything's touched, so one that can't be stops it here)
+const note = async (site, run, say, ...what) => { const [, s, args] = noted(site, ...what), r = await run(site, s, args); if (!r.ok) say('This couldn’t be noted for the owner’s page. Nothing else is different for that.'); };
+
+/** Back to what a release noted before it began, as `keep` was given it (or, from before 2.1, the versions alone). Returns whether it's there. Below a floor it changes nothing, unless it's `anyway`. */
+export async function goBack(site, kept, { run = wrangler, say = console.log, check = settled, fetch: get = fetch, floors = FLOORS, number = NUMBER, anyway = false } = {}) {
+  const was = kept.services ?? kept, to = (kept.services && exact(kept.release)) ?? FIRST; if (!SERVICES.some((s) => was[s])) { say('That file names no version to go back to. Nothing was changed.'); return false; }
+  // (going back mustn't wait on this: with nothing known, what depends on it counts as so)
+  const now = await running(site, run).catch(() => null), { seen, unsure } = await numbers(site, now, { run, fetch: get }), stops = await below(site, to, { seen, unsure, mine: number, run, floors });
+  if (stops.length) {
+    if (!anyway) { say(`It can’t go back to ${to}. The oldest it can go back to is ${stops[0].version}:\n${reasons(stops)}\nNothing was changed. Put it right with a new release instead.`); return false; }
+    say(`Going back to ${to} all the same, as you asked. This is what goes wrong:\n${reasons(stops)}`);
+  }
+  const left = await back(site, was, { run, say }); if (left.length) { say(`Couldn’t put back ${list(left)}. Do it by hand in each one’s folder: npx wrangler rollback`); return false; }
+  const w = await check(site, { release: kept.services ? exact(kept.release) : null }); await note(site, run, say, !w, to, `Went back${seen.length ? ` from ${seen.at(-1)}` : ''}. ${w ?? ''}`.trim()); say(w ? `Every part was put back, and it’s still not right. ${w}` : `${site.origin} answers, and is ${to} again.`); return !w;
+}
+/** A whole release. Returns whether it's out; if it isn't, what was running before is running again, unless that would spoil what's kept there now. */
+export async function release(site, { run = wrangler, say = console.log, ready = look, check = settled, version = built, keep = () => {}, note: why, number = NUMBER, fetch: get = fetch, floors = FLOORS, anyway = false } = {}) {
+  const todo = steps(site, why, number), missing = (await ready(site)).filter((f) => f.kind === 'release'); if (missing.length) { say(`Not yet:\n${missing.map((f) => `  - ${f.what}${f.how ? `\n    ${f.how}` : ''}`).join('\n')}\nNothing was changed.`); return false; }
+  const was = await running(site, run), worked = !await check(site, { least: true }, { tries: 3 }), { seen, unsure } = await numbers(site, was, { run, fetch: get }), from = seen[0] ?? FIRST;
+  // (sending an older one is going back by another way)
+  const old = await below(site, number, { seen, unsure, mine: number, run, floors }); if (old.length && !anyway) { say(`${number} can’t be sent here. The oldest that can is ${old[0].version}:\n${reasons(old)}\nNothing was changed.`); return false; }
+  if (old.length) say(`Sending ${number} all the same, as you asked. This is what goes wrong:\n${reasons(old)}`);
+  keep({ release: seen[0] ?? null, services: was });
+  // (asked again if it comes to it: someone may move while this runs)
+  const stuck = () => below(site, from, { seen: [...seen, number], unsure, run, floors }), ahead = worked ? await stuck() : []; if (ahead.length) say(`If this doesn’t work, it won’t go back to ${from} by itself:\n${reasons(ahead)}`);
+  // (all of them are built before anything's touched, so one that can't be stops it here)
   for (const [what, s, args] of todo.build) { say(what); const r = await run(site, s, args); if (!r.ok) { say(`${last(r)}\nNothing was changed.`); return false; } }
   for (const [what, s, args] of todo.add) { say(what); const r = await run(site, s, args, { show: true }); if (!r.ok) { say(`That didn’t work, so nothing was sent. What the databases were already given stays: the version that’s running works with it.`); return false; } }
-  const sent = [], undo = async (why) => {
+  const sent = [], put = async () => {
     // (setting a secret makes an empty Worker, so having a version before doesn't mean there was a site)
-    say(why); if (!worked) { say('The site didn’t answer before this either, so there’s nothing to go back to. Put it right and release again.'); return false; }
-    const left = await back(site, was, { run, say, only: sent }); say(left.length ? `Couldn’t put back ${left.join(', ')}. Do it by hand in each one’s folder: npx wrangler rollback` : 'What was running before is running again.'); return false;
-  };
+    if (!worked) return 'The site didn’t answer before this either, so there’s nothing to go back to. Put it right and release again.';
+    const stops = await stuck(); if (stops.length) return `It wasn’t put back to ${from}: the oldest it can go back to is ${stops[0].version}.\n${reasons(stops)}\nSo ${list(sent)} ${sent.length > 1 ? 'stay' : 'stays'} as sent${sent.length < SERVICES.length ? ', and the rest as they were' : ''}. Put right what stopped it, and release again.`;
+    const left = await back(site, was, { run, say, only: sent }); return left.length ? `Couldn’t put back ${list(left)}. Do it by hand in each one’s folder: npx wrangler rollback` : 'What was running before is running again.';
+  }, undo = async (what) => { say(what); const then = await put(); say(then); await note(site, run, say, false, number, `${what} ${then.split('\n')[0]}`); return false; };
   // (one that fails may still have changed something, so it's put back too)
   for (const [what, s, args] of todo.send) { say(what); sent.push(s); const r = await run(site, s, args, { show: true }); if (!r.ok) return undo(`${s} couldn’t be sent.`); }
-  say(worked ? 'Checking that the site answers' : 'Checking that the site answers. The first time, its address and certificate can take ten minutes'); const w = await check(site, { version: version() }, worked ? {} : { tries: 120 }); if (w) return undo(w);
-  say(`InFlite 2 is out on ${site.called}: ${site.origin}`); return true;
+  say(worked ? 'Checking that the site answers' : 'Checking that the site answers. The first time, its address and certificate can take ten minutes'); const w = await check(site, { version: version(), release: number }, worked ? {} : { tries: 120 }); if (w) return undo(w);
+  await note(site, run, say, true, number); say(`InFlite ${number} is out on ${site.called}: ${site.origin}`); return true;
+}
+/** What was asked for, from the command line. Throws, in words, when it can't be told. */
+export function asked([name, ...rest]) {
+  const o = { name, what: 'say', anyway: false }, does = (what) => { if (o.what !== 'say') throw new Error('Only one of --go, --check and --back FILE at a time. --back does it at once.'); o.what = what; };
+  for (let i = 0; i < rest.length; i++) { const f = rest[i]; if (f === '--go' || f === '--check') does(f.slice(2)); else if (f === '--anyway') o.anyway = true; else if (f === '--note') o.note = rest[++i]; else if (f === '--back') { does('back'); o.file = rest[++i]; if (!o.file || o.file.startsWith('--')) throw new Error('Say which file: --back FILE'); } else throw new Error(`${f} isn’t something this knows.`); }
+  return o;
 }
 if (import.meta.main) {
-  const [name, ...rest] = process.argv.slice(2), after = (flag) => rest[rest.indexOf(flag) + 1]; let site; try { site = siteOf(name); } catch (e) { console.error(e.message); process.exit(2); }
-  const fail = (e) => { console.error(e.message ?? e); process.exitCode = 1; };
-  if (rest.includes('--go')) {
+  let o, site; try { o = asked(process.argv.slice(2)); site = siteOf(o.name); } catch (e) { console.error(e.message); process.exit(2); }
+  const { name, what, anyway } = o, fail = (e) => { console.error(e.message ?? e); process.exitCode = 1; };
+  if (what === 'go') {
     const file = join(root, '.state/releases', `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`), keep = (was) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, `${JSON.stringify(was, null, 2)}\n`); console.log(`To go back to what’s running now: node tools/release.mjs ${name} --back ${file}`); };
-    await release(site, { keep, note: rest.includes('--note') ? after('--note') : undefined }).then((ok) => { if (!ok) process.exitCode = 1; }, fail);
-  } else if (rest.includes('--back')) {
-    const file = after('--back'); if (!file) fail('Say which file: --back FILE'); else await (async () => { const left = await back(site, JSON.parse(readFileSync(resolve(file), 'utf8'))); if (left.length) throw new Error(`Couldn’t put back ${left.join(', ')}.`); const w = await settled(site); if (w) throw new Error(w); console.log(`${site.origin} answers.`); })().catch(fail);
-  } else if (rest.includes('--check')) { const w = await wrong(site); console.log(w ?? `${site.origin} answers.`); process.exitCode = w ? 1 : 0; }
-  else { const t = steps(site); console.log(`For ${site.called}, in this order:\n${[...t.build, ...t.add, ...t.send].map(([w, s, a], i) => `${i + 1}. ${w}\n   services/${s}: npx wrangler ${a.map((x) => /\s/.test(x) ? `"${x}"` : x).join(' ')} --env ${site.env || '""'}`).join('\n')}\n${t.build.length + t.add.length + t.send.length + 1}. Check that ${site.origin} answers, and go back if it doesn’t\n\nAdd --go to do it.`); }
+    await release(site, { keep, anyway, note: o.note }).then((ok) => { if (!ok) process.exitCode = 1; }, fail);
+  } else if (what === 'back') await (async () => { if (!await goBack(site, JSON.parse(readFileSync(resolve(o.file), 'utf8')), { anyway })) process.exitCode = 1; })().catch(fail);
+  else if (what === 'check') { const w = await wrong(site); console.log(w ?? `${site.origin} answers.`); process.exitCode = w ? 1 : 0; }
+  else {
+    const t = steps(site), all = [...t.build, ...t.add, ...t.send], line = ([w, s, a], i) => `${i + 1}. ${w}\n   services/${s}: npx wrangler ${a.map((x) => /\s/.test(x) ? `"${x}"` : x).join(' ')} --env ${site.env || '""'}`;
+    console.log(`InFlite ${NUMBER}, for ${site.called}, in this order:\n${all.map(line).join('\n')}\n${all.length + 1}. Check that ${site.origin} answers, and go back if it doesn’t\n${line(noted(site, true, NUMBER), all.length + 1)}\n\nAdd --go to do it.`);
+  }
 }

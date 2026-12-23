@@ -13,7 +13,7 @@ const PRETEND: Record<string, string> = {
   'screens/week.tsx': `export default made('week') && (() => { if (globalThis.breaks) throw new TypeError('lost the road'); return <><Title title="Riding" /><Button onClick={() => say('Kept')}>Keep it</Button></>; });`,
   'screens/month.tsx': `export default made('month') && (() => { if (!globalThis.mended) throw new TypeError('no such day\\nand where it was'); return <Title title="Mended" />; });`,
   'screens/library/bin.tsx': `export default made('bin') && (() => <Title title="The Bin" />);`,
-  'screens/leaving.tsx': `export default made('leaving') && (() => <Title title="Your account goes on 5 January" />);`,
+  'screens/leaving.tsx': `export default made('leaving') && (() => <Title title="Your account will be deleted on 5 January" />);`,
   'parts/report.tsx': `export default made('report') && (({ of, onClose }) => { if (made('bad')) throw new Error('and so did this'); return <Sheet title="Report" onClose={onClose}><Text>{JSON.stringify(of)}</Text></Sheet>; });`,
   'parts/older.tsx': `export default made('older') && (({ onDone, onClose }) => <Sheet title="The older one" onClose={onClose} footer={<Button onClick={onDone}>I’ve signed in</Button>}><Text>Once</Text></Sheet>);`,
   'screens/settings/moved.tsx': `export const Moved = made('settings') && (() => <Text>Blocks</Text>), useMoved = (on) => on && made('settings') ? 'Ready to move' : null;`,
@@ -67,9 +67,9 @@ for (const phone of [true, false]) test(`a screen that has all of it has nothing
   await p.context().setOffline(true); await p.waitForFunction(() => !ground.on); assert.equal(await p.locator('.i-banner').count(), 0); assert.deepEqual((await lookAt(p, phone ? 'phone' : 'wide', 'whole', out)).wrong, []); await p.evaluate(() => ground.go('/')); await p.locator('.i-banner').first().waitFor(); assert.ok(await p.locator('nav').count()); assert.deepEqual(p.errors, []);
 });
 test('an account on its way out has one page, whatever’s asked for, but for what anyone may read', { timeout: 60_000 }, async () => {
-  const p = await at('/people', { made: ['leaving'], who: { leaves: '2027-01-05T03:41:00Z' } }); await heading(p, 'Your account goes on 5 January'); assert.equal(await p.locator('nav').count(), 0);
-  for (const path of ['/', '/item/x', '/settings', '/weather', '/qr/x', '/signin']) { await p.evaluate((x) => ground.go(x), path); await heading(p, 'Your account goes on 5 January'); } await p.evaluate(() => ground.go('/privacy')); await p.getByRole('heading', { name: 'Your account goes on 5 January' }).waitFor({ state: 'detached' });
-  await p.evaluate(() => ground.go('/')); await heading(p, 'Your account goes on 5 January'); await p.evaluate(() => ground.go('/undo#x')); await p.getByRole('heading', { name: 'Your account goes on 5 January' }).waitFor({ state: 'detached' }); assert.deepEqual(p.errors, []);
+  const p = await at('/people', { made: ['leaving'], who: { leaves: '2027-01-05T03:41:00Z' } }); await heading(p, 'Your account will be deleted on 5 January'); assert.equal(await p.locator('nav').count(), 0);
+  for (const path of ['/', '/item/x', '/settings', '/weather', '/qr/x', '/signin']) { await p.evaluate((x) => ground.go(x), path); await heading(p, 'Your account will be deleted on 5 January'); } await p.evaluate(() => ground.go('/privacy')); await p.getByRole('heading', { name: 'Your account will be deleted on 5 January' }).waitFor({ state: 'detached' });
+  await p.evaluate(() => ground.go('/')); await heading(p, 'Your account will be deleted on 5 January'); await p.evaluate(() => ground.go('/undo#x')); await p.getByRole('heading', { name: 'Your account will be deleted on 5 January' }).waitFor({ state: 'detached' }); assert.deepEqual(p.errors, []);
   // (a version without that page is one that doesn't know of leaving, and mustn't shut anyone out)
   const q = await at('/', { who: { leaves: '2027-01-05T03:41:00Z' } }); await q.getByRole('link', { name: 'People' }).first().waitFor(); await q.getByRole('heading', { name: 'Your account' }).waitFor({ state: 'detached' }); assert.deepEqual(q.errors, []);
 });

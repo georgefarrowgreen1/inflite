@@ -27,6 +27,7 @@ npm run dev -- --gen1       # with the first generation beside it, and two peopl
 | `packages/client` | The browser's side: calls, answers kept on the device, changes made offline, the live stream. |
 | `packages/crypto` | What only your devices can open. [How the keys work](packages/crypto/docs/keys.md). |
 | `packages/fit` | Training's sums: files read and written, load, zones, records and plans. The first generation's own, and it imports nothing. [How it's used](packages/fit/README.md). |
+| `packages/radar` | The rain map, moved from the first generation as it was, and the sums core shares with it (`src/point.ts`). |
 | `app` | The app: a router, a shell, and one file for each screen. |
 | `connectors` | One file for each service that can be connected. |
 | `services/web` | The front door, and the only one with an address: the API, the app, outside apps and assistants. |
@@ -77,9 +78,10 @@ There are two of everything: the live site at `2.inflite.ai`, and staging at `2-
 npm run ready -- next         # what's still missing, in words; it only reads (or: live)
 npm run release -- next       # what a release would do
 npm run release -- next --go  # does it
+npm run ready -- live --count # how many accounts and devices there are, to compare before and after a release; keep it somewhere private
 ```
 
-A release builds all six first, then gives the databases what’s new, then sends `routes`, `identity`, `core`, `mail`, `live` and `web`, checks that the site answers, and goes back by itself if it doesn’t. `--back FILE` goes back later. “Put InFlite 2 on staging or live” does the same from GitHub, after the checks.
+A release builds all six first, then gives the databases what’s new, then sends `routes`, `identity`, `core`, `mail`, `live` and `web`, checks that the site answers, and goes back by itself if it doesn’t. `--back FILE` goes back later. Neither goes back past what `tools/floor.mjs` allows, once people’s things are kept in a way an older version would spoil. “Put InFlite 2 on staging or live” does the same from GitHub, after the checks.
 
 - [Staging](docs/staging.md): making it, using it, starting again.
 - [Going live](docs/going-live.md): every step in order, whose it is, and how to go back from it. The iPhone app too.

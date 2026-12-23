@@ -47,7 +47,7 @@ test('from then on a ride goes in by Fitness’s own door, and by no other', asy
 });
 test('the older Fitness writes nothing more once it’s here: it’s only a reason to look there now', async () => {
   const s = stage(); await s.core.ok(live, 'item.apply', from('gen1-fitness', [said])); await s.here(); await s.crossing('fitness', 'on'); const looked = async () => (await s.rows<{ looked: number }>('SELECT looked FROM crossings'))[0]!.looked;
-  assert.deepEqual(await s.core.ok(live, 'item.apply', from('gen1-fitness', [])), { added: 0, changed: 0, removed: 0 }); assert.equal(await looked(), 99, 'an empty read is no reason'); const r = await s.core.ok(live, 'item.apply', from('gen1-fitness', [{ ...said, ref: '8' }], ['7'])); assert.deepEqual([r.added, r.changed, r.removed], [0, 0, 0]); assert.equal(await looked(), 0); assert.deepEqual((await s.rows('SELECT ref, deleted FROM items')).map((x) => ({ ...x })), [{ ref: '7', deleted: null }]);
+  assert.deepEqual(await s.core.ok(live, 'item.apply', from('gen1-fitness', [])), { added: 0, changed: 0, removed: 0, held: 0, late: [] }); assert.equal(await looked(), 99, 'an empty read is no reason'); const r = await s.core.ok(live, 'item.apply', from('gen1-fitness', [{ ...said, ref: '8' }], ['7'])); assert.deepEqual([r.added, r.changed, r.removed], [0, 0, 0]); assert.equal(await looked(), 0); assert.deepEqual((await s.rows('SELECT ref, deleted FROM items')).map((x) => ({ ...x })), [{ ref: '7', deleted: null }]);
   await s.here(5); assert.equal((await s.core.ok(live, 'item.apply', from('gen1-fitness', [{ ...said, ref: '8' }]))).added, 1, 'and when they go back it writes again');
 });
 test('one that was joined to another isn’t put back by an old Undo, and any other still is', async () => {

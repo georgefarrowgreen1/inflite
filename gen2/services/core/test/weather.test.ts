@@ -1,8 +1,9 @@
 import { mock, test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Handlers } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import type { Env } from '../src/env.ts';
-import { atNow, forecast, hourAt, outdoors, sayHours, shape, strip, weatherFor, weatherViews } from '../src/views/weather.ts';
+import { atNow, hourAt, outdoors, sayHours, shape, strip, weatherFor, weatherViews } from '../src/views/weather.ts';
 import { addDays, dayAt } from '../src/views/when.ts';
+import { forecast } from './purse.ts';
 import { ada, add, at, envWith, gen1, home, maya, meteo, online } from './scene.ts';
 const D = '2026-12-17', now = Date.parse('2026-12-17T08:10:00Z');
 const made = (wet: number[], o = {}) => shape(meteo('Europe/London', D, 3, { wet, ...o }), now);

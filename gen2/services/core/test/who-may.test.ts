@@ -19,7 +19,7 @@ const who = {
 };
 type Role = keyof typeof who; const roles = Object.keys(who) as Role[];
 const MARK = 'HOMEMARK', PRIV = 'PRIVMARK';
-class Files { all = new Map<string, string>([['files/home', 'HOMEMARK'], ['files/priv', 'PRIVMARK']]); up: string[] = [];
+class Files { all = new Map<string, string>([['files/home', 'HOMEMARK'], ['files/priv', 'PRIVMARK'], ['photos/olive', 'HOMEMARK']]); up: string[] = [];
   async head(k: string) { const b = this.all.get(k); return b === undefined ? null : { size: b.length, etag: 'e', httpEtag: '"e"' }; }
   async get(k: string) { const b = this.all.get(k); return b === undefined ? null : { size: b.length, body: new Blob([b]).stream() }; }
   async createMultipartUpload(k: string) { return { uploadId: `u:${k}` }; }
@@ -41,6 +41,8 @@ async function scene() {
   const pe = (await core.ok(a, 'items.change', { params: { id: id.secret }, body: { version: 1, title: `${PRIV} diary 2` } })); id.pjrn = pe.journal;
   const plan = (say: string) => core.ok(a, 'plans.make', { body: { title: `${PRIV} plan`, steps: [{ id: 'a', do: 'create', say, item: { type: 'task', title: `${PRIV} buy`, data: {} } }] } }); id.plan = (await plan('one')).plan.id; id.did = (await plan('two')).plan.id; await core.ok(a, 'plans.approve', { params: { id: id.did }, body: {} });
   id.upload = (await core.ok(a, 'file.start', { body: { name: `${PRIV}.txt`, size: 8, mime: 'text/plain', space: 'spc_home' } })).upload;
+  // (the owner has a photo, which is for whoever shares Home with them)
+  await db.prepare("INSERT INTO photos (account, key, v, at) VALUES ('acc_olive', 'photos/olive', 'HOMEMARK', 1)").run();
   // (one member goes, the way they'd go)
   id.cursor = (await core.ok(who.gone, 'sync.pull', { query: { since: '' } })).cursor; await core.ok(a, 'spaces.leave', { params: { id: 'spc_home', account: who.gone.account } });
   const v = async (i: string) => (await db.prepare('SELECT version FROM items WHERE id = ?1').bind(id[i]).first<number>('version'))!;
@@ -61,6 +63,7 @@ const cases: Case[] = [
   { route: 'sync.pull', as: 'from nothing', args: q({ since: '' }), want: READ }, { route: 'sync.pull', as: 'from a removed member’s cursor', args: (s) => ({ query: { since: s.id.cursor } }), want: w('*', '*', '*', '*', 'none', 'none') },
   { route: 'people.list', args: q({}), want: READ }, { route: 'people.get', args: p('person'), want: ONE }, { route: 'people.get', as: 'someone private', args: p('pperson'), want: MINE },
   { route: 'library.get', args: q({}), want: READ }, { route: 'library.get', as: 'of Home', args: q({ space: 'spc_home' }), want: ONE }, { route: 'library.get', as: 'a folder', args: (s) => ({ query: { folder: s.id.folder } }), want: READ }, { route: 'library.get', as: 'a private folder', args: (s) => ({ query: { folder: s.id.pfolder } }), want: w('yes', 'none', 'none', 'none', 'none', 'none') },
+  { route: 'photo.list', args: () => ({}), want: READ }, { route: 'photo.get', args: () => ({ params: { account: 'acc_olive' } }), want: ONE },
   { route: 'search', args: q({ q: 'homemark' }), want: READ }, { route: 'search', as: 'for private words', args: q({ q: 'privmark' }), want: w('yes', 'none', 'none', 'none', 'none', 'none') },
   { route: 'file.get', args: p('file'), want: ONE }, { route: 'file.get', as: 'a private file', args: p('pfile'), want: MINE },
   { route: 'spaces.list', args: q({}), want: w('yes', 'yes', 'yes', 'yes', 'none', 'none') }, { route: 'journal.list', args: q({}), want: w('yes', 'yes', 'yes', 'yes', 'none', 'none') }, { route: 'journal.list', as: 'of an item', args: (s) => ({ query: { item: s.id.event } }), want: w('yes', 'yes', 'yes', 'yes', 'none', 'none') }, { route: 'journal.list', as: 'of a private item', args: (s) => ({ query: { item: s.id.secret } }), want: w('yes', 'none', 'none', 'none', 'none', 'none') },
@@ -83,7 +86,7 @@ const cases: Case[] = [
   { route: 'journal.undo', args: p('jrn'), want: w('yes', 'yes', 'cannot', 'cannot', 'not_found', 'not_found'), writes: true }, { route: 'journal.undo', as: 'of a private change', args: p('pjrn'), want: MINE, writes: true },
 ];
 /** Nothing in these names anyone else's thing: they make something of the caller's own, or are about no one. */
-const NOBODYS: Record<string, string> = { 'spaces.make': 'makes one of your own', 'rules.list': 'your own rules', 'rules.set': 'your own rules', 'weather.find': 'a search of place names', 'money.import': 'reads text into your own space', 'fitness.get': 'where your own training lives, and it', 'astra.home': 'where your own Astra lives, and it' };
+const NOBODYS: Record<string, string> = { 'spaces.make': 'makes one of your own', 'rules.list': 'your own rules', 'rules.set': 'your own rules', 'weather.find': 'a search of place names', 'money.import': 'reads text into your own space', 'photo.put': 'your own photo', 'photo.remove': 'your own photo', 'fitness.get': 'where your own training lives, and it', 'astra.home': 'where your own Astra lives, and it' };
 
 const sky = (u: URL) => /open-meteo/.test(u.hostname) ? meteo('Europe/London', day, 7) : undefined;
 for (const x of cases) test(`${x.route}${x.as ? `, ${x.as}` : ''}`, async () => {
@@ -92,7 +95,7 @@ for (const x of cases) test(`${x.route}${x.as ? `, ${x.as}` : ''}`, async () => 
     if (x.want[role] === '*') continue; const s = await scene(), a = who[role], before = await s.print(), args = await x.args(s) as any; if (args.params?.account === '@self') args.params.account = a.account;
     let got = 'ok', text = '';
     await online(sky, async () => {
-      if (x.route === 'file.part' || x.route === 'file.get') { const r = await s.core.raw(a, x.route, args); text = await r.text(); if (!r.ok) got = JSON.parse(text).error?.code ?? JSON.parse(text).code ?? String(r.status); }
+      if ((routes as any)[x.route].raw) { const r = await s.core.raw(a, x.route, args); text = await r.text(); if (!r.ok) got = JSON.parse(text).error?.code ?? JSON.parse(text).code ?? String(r.status); }
       else { const r = await s.core.call(a, x.route, args); if (r.ok) text = JSON.stringify(r.body); else { got = r.error.code; text = JSON.stringify(r.error); } } });
     await s.core.settled().catch(() => {}); const same = await s.print() === before, home = text.includes(MARK), leak = text.includes(PRIV) && a.account !== who.owner.account, want = x.want[role];
     if (leak) wrong.push(`${role}: someone’s private words came back: ${text.slice(text.indexOf(PRIV) - 120, text.indexOf(PRIV) + 40)}`);

@@ -1,4 +1,4 @@
-import type { Actor, Api, Connector, FoundJob, RouteName, SendJob, ServiceBinding, Telling, Touched } from '@inflite/contract';
+import type { Actor, Api, Connector, Found, FoundJob, RouteName, SendJob, ServiceBinding, Telling, Touched } from '@inflite/contract';
 import { Refused, type AnswerOf, type BodyOf, type ParamsOf, type QueryOf } from '@inflite/contract';
 import { faultOf, newId, type Gen1Env } from '@inflite/server';
 import type { Account } from './account.ts';
@@ -22,9 +22,25 @@ export interface Env extends Gen1Env {
   ACCOUNT: { idFromName(name: string): DurableObjectId; get(id: DurableObjectId): AccountStub };
   JOBS: { send(job: Job, o?: { delaySeconds?: number }): Promise<unknown>; sendBatch(all: { body: Job; delaySeconds?: number }[]): Promise<unknown> };
 }
+/** A reminder in the first generation, as far as ringing goes: its version and time of change there, whether it's still to do, whether it rings, and when. */
+export interface Bell { ref: string; v: number; updated: string; open: boolean; on: boolean; due: number | null }
+export interface Rung { did: 'done' | 'changed' | 'gone' | 'past'; /** as it is there now */ now?: Bell }
+/** What moving someone here asks of the first generation's connectors, beyond reading and writing (connectors/index.ts). `part` is a connector's id. */
+export interface Older {
+  /** every record there with its mark, in one pass; how many it says it has itself; and how many of its links lead to what isn't coming */
+  there(api: Api, part: string): Promise<{ refs: [ref: string, updated: string][]; count: number; left?: number; bells?: Bell[] }>;
+  /** stops one ringing there, or starts it again. Each asks once: `changed` means someone else was first */
+  hush(api: Api, bell: Pick<Bell, 'ref' | 'v'>): Promise<Rung>; speak(api: Api, bell: Bell): Promise<Rung>;
+  /** of all there, those that would still ring, and those that were stopped and are to ring again: the soonest first */
+  toHush(all: Bell[]): Bell[]; toWake(all: Bell[], silenced: { has(ref: string): boolean }, now: Date): Bell[];
+  /** calendars brought in there from a file, which have no link to follow */
+  imported(api: Api): Promise<{ calendars: { id: string; name: string; refs: string[] }[]; items: Found[]; until?: string }>;
+  /** the connection an address makes */
+  linkId(url: string): string | Promise<string>;
+}
 /** What the outside world is to this service, so that tests can stand in for it. */
 export interface Deps {
-  connectors: Connector[];
+  connectors: Connector[]; older?: Older;
   fetch(url: string, init: RequestInit): Promise<Response>;
   /** every address a name has */
   lookup(host: string): Promise<string[]>;
@@ -37,7 +53,7 @@ export interface Deps {
 export const setting = (env: Env, name: string) => { const v = (env as unknown as Record<string, unknown>)[name]; return typeof v === 'string' && v ? v : undefined; };
 
 /* ---- an account's object ---- */
-export type Op = 'tell' | 'end' | 'look' | 'start' | 'back' | 'set' | 'stop' | 'receive' | 'devices' | 'mailOut' | 'nudge' | 'held' | 'move' | 'answer' | 'goBack' | 'remove';
+export type Op = 'tell' | 'end' | 'look' | 'start' | 'back' | 'set' | 'stop' | 'receive' | 'devices' | 'mailOut' | 'nudge' | 'held' | 'move' | 'moveAll' | 'answer' | 'goBack' | 'remove';
 export type Said = { ok: true; v: unknown } | { ok: false; code: Refused['code']; message: string; extra: Refused['extra'] };
 export interface AccountStub { run(account: string, op: Op, args: unknown[]): Promise<Said>; fetch(r: Request): Promise<Response> }
 /** Asks an account's object to do something. (A refusal crosses as plain data: an error's own fields may not.) */

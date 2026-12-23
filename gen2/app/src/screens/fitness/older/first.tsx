@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Empty, Menu, PageFrame, Stack, Title, Waiting } from '@inflite/ui';
 import { me, online, refresh } from '../../../data.ts'; import { back, go, useTitle } from '../../../router.ts';
-import { fromHash, toHash } from '../week.ts';
+import { Me } from '../../../parts/me.tsx'; import { fromHash, toHash } from '../week.ts';
 
 type Said = { t: 'hello' | 'on' | 'shut' } | { t: 'off'; why: 'unlinked' | 'down' | 'broke' } | { t: 'head'; title: string; line: string; acts: string[] } | { t: 'at'; hash: string } | { t: 'out'; to: string };
 type Off = Extract<Said, { t: 'off' }>['why'];
@@ -31,7 +31,7 @@ export function First({ rest, sections }: { rest: string; sections: { label: str
     // (what was recorded or moved in there is in the week here once it's been read)
     return () => { clearTimeout(late); clearTimeout(quiet); el.removeEventListener('load', loaded); seen.disconnect(); sun.removeEventListener('change', theme); removeEventListener('message', hear); refresh((n) => /^(fitness|day)\./.test(n)); };
   };
-  const title = <Title title={state === 'on' ? head.title : name} detail={state === 'on' ? head.line || undefined : undefined} sections={sections} end={<>{state === 'on' && head.acts.length > 0 && <Menu label="More in Fitness" items={head.acts.map((label, n) => ({ label, onPick: () => post.current({ t: 'act', n }) }))} />}<Button kind="plain" href="/fitness">Your week</Button></>} />;
+  const title = <Title title={state === 'on' ? head.title : name} detail={state === 'on' ? head.line || undefined : undefined} sections={sections} end={<>{state === 'on' && head.acts.length > 0 && <Menu label="More in Fitness" items={head.acts.map((label, n) => ({ label, onPick: () => post.current({ t: 'act', n }) }))} />}<Me /></>} />;
   if (why) { const [t, say] = WHY[why](astra ? 'Astra' : 'The rest of Fitness'); return <Stack gap={4}>{title}<Empty title={online.value ? t : `${astra ? 'Astra' : 'The rest of Fitness'} needs a connection`} action={why === 'unlinked' ? <Button href="/settings/connections">Connections</Button> : <Button onClick={() => { set('wait'); setTurn(turn + 1); }}>Try again</Button>}>{online.value ? say : 'It isn’t kept on this device. Your week is, as InFlite knew it last.'}</Empty></Stack>; }
   return <Stack gap={3}>{!(astra && state === 'on') && title}{state === 'on' && !online.value && <Banner>You’re offline. What’s on the screen is from before.</Banner>}{state === 'wait' && <Waiting lines={4} label={`Opening ${name}`} />}
     <PageFrame key={turn} src={`/frame/fitness${astra ? '?astra' : ''}${astra ? '' : first}`} title={astra ? 'Astra' : 'Fitness'} shown={state === 'on'} whole={astra && state === 'on'} inner={inner} /></Stack>;

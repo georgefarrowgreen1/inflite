@@ -24,22 +24,43 @@ export async function ask<T>(api: Api, path: string, o: { method?: string; body?
 export type Kind = 'calendar' | 'notes' | 'people';
 export interface Link { app: string; id?: string; item?: string }
 export interface Rec { id: string; kind: Kind; title: string; links?: Link[]; linkedLabels?: (Link & { unavailable?: boolean })[]; version: number; updatedAt: number; [field: string]: unknown }
-const at = '/api/account/today/organise/', HEX = /^[a-f0-9]{32}$/;
+const at = '/api/account/today/organise/', HEX = /^[a-f0-9]{32}$/, FILE = /^[\w-]{32}$/;
 export const list = async (api: Api, body: Record<string, unknown>) => (await ask<{ records?: Rec[]; cursor?: string | null }>(api, `${at}list`, { method: 'POST', body })).body;
 export async function read(api: Api, kind: Kind, id: string): Promise<Rec | null> { if (!HEX.test(id)) return null; const r = await ask<{ record: Rec }>(api, `${at}record?kind=${kind}&id=${id}`, { take: [404] }); return r.status === 404 ? null : r.body.record; }
-/** Links to its own calendar, notes and people, as another connector's records. */
-export const linksOf = (r: Rec) => (r.links ?? []).flatMap((l) => l.id && ['calendar', 'notes', 'people'].includes(l.app) ? [`gen1-${l.app}:${l.id}`] : []);
+/** A link there, as one here: its own calendar, notes and people are another connector's records, and a file is the item with its id, here yet or not. Null: it's to a page of some other app there, and stays behind. */
+export const linkOf = (l: Link): string | null => !l.id ? null : ['calendar', 'notes', 'people'].includes(l.app) ? `gen1-${l.app}:${l.id}` : l.app === 'files' && FILE.test(l.id) ? `inflite:itm_${l.id}` : null;
+export const linksOf = (r: Pick<Rec, 'links'>) => [...new Set((r.links ?? []).flatMap((l) => linkOf(l) ?? []))];
+export const leftOf = (links: Link[] | undefined) => (links ?? []).filter((l) => !linkOf(l)).length;
+/** What moving here has settled so far, by id: `own`, `without` or `silenced`, given as a list or as an object with those for keys. (One that can't be read stops everything: taken for none, what it names would all come a second time.) */
+export function settled(api: Api, name: 'own' | 'without' | 'silenced'): Set<string> {
+  const s = api.fields[name]; if (s === undefined) return new Set(); let v: unknown; try { v = JSON.parse(s); } catch { /* said below */ }
+  if (!v || typeof v !== 'object') throw new Error(`${name} can’t be read`); return new Set(Array.isArray(v) ? v.map(String) : Object.keys(v));
+}
 
 /** What each record was when it was last read: its version, and a mark of the maker's own. */
 type Known = Record<string, string>;
 const MOST = 60;
+/** Adds what its list says to `rows`, the last changed first. `front`: only as far as something `rows` had already. True if there was anything new. */
+async function listed(api: Api, kind: Kind, rows: Map<string, Rec>, front = false): Promise<boolean> {
+  let cursor: string | null | undefined, any = false;
+  for (let page = 0; page < 40; page++) {
+    const b = await list(api, { kind, limit: 100, ...(cursor ? { cursor } : {}) }); if (!Array.isArray(b.records)) throw new TryLater(300, 'the first generation’s list wasn’t one'); let known = false;
+    for (const r of b.records) { const had = rows.get(r.id); if (!had || had.version < r.version) { rows.set(r.id, r); any = true; } else known = true; } cursor = b.cursor; if (!cursor || (front && known)) break;
+  }
+  return any;
+}
+/** Everything it has now. `count`: how many it says that is, where it says. `left`: links to its other apps, which stay behind. */
+export interface There { refs: [ref: string, updated: string][]; count: number; left: number }
+/** Every record of a kind, from its list alone. */
+export async function there(api: Api, kind: Kind): Promise<There> {
+  const rows = new Map<string, Rec>(); await listed(api, kind, rows);
+  // (one edited meanwhile went to the front, past where this had got to: so the front is read again until it's as it was)
+  for (let go = 0; rows.size && go < 5; go++) if (!await listed(api, kind, rows, true)) break;
+  const all = [...rows.values()]; return { refs: all.map((r) => [r.id, updatedOf(r)]), count: all.length, left: all.reduce((n, r) => n + leftOf(r.links), 0) };
+}
 /** Every record that's new or changed, whole: a list leaves out the long parts, so each of those is fetched. */
 export async function pullRecords(api: Api, kind: Kind, known: Known | undefined, make: (r: Rec, mark: string | undefined) => { found: Found; mark?: string } | Promise<{ found: Found; mark?: string }>): Promise<Pull & { known: Known }> {
-  const rows = new Map<string, Rec>(); let cursor: string | null | undefined;
-  for (let page = 0; page < 40; page++) {
-    const b = await list(api, { kind, limit: 100, ...(cursor ? { cursor } : {}) }); if (!Array.isArray(b.records)) throw new TryLater(300, 'the first generation’s list wasn’t one');
-    for (const r of b.records) { const had = rows.get(r.id); if (!had || had.version < r.version) rows.set(r.id, r); } cursor = b.cursor; if (!cursor) break;
-  }
+  const rows = new Map<string, Rec>(); await listed(api, kind, rows);
   const now: Known = { ...known }, changed = [...rows.values()].filter((r) => now[r.id]?.split('.')[0] !== String(r.version)).sort((a, b) => a.updatedAt - b.updatedAt), missing = Object.keys(now).filter((id) => !rows.has(id));
   const turn = [...missing, ...changed.map((r) => r.id)].slice(0, MOST), items: Found[] = [], gone: string[] = [];
   // (one that's missing from the list may only have been edited, and moved to a page already read: so it's asked for)
