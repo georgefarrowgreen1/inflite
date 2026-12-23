@@ -213,3 +213,25 @@ test('one to go later that’s changed just as it’s being locked again is chan
     await m.h.send.changeLater(id, { what: { t: `Happy birthday, Tom, ${when}` } }); await nap(60); on_(); await until(async () => { const [o] = await m.db.all('out'); assert.equal(o?.trouble, undefined); return !o; }, 'it to go'); m.way[when] = undefined; const [l] = await m.db.all('later'); assert.equal((await m.h.open.later(l!))!.t, `Happy birthday, Tom, ${when}`); await m.look(); await nap(40);
   }
 }));
+test('nor is it stopped as if another device had changed it when it’s locked again just before the change is kept, or when somebody comes as it waits', () => run([MAYA, TOM, ADA, NAN], async (w, on) => {
+  for (const a of [TOM, ADA, NAN]) await w.pair(MAYA, a); const m = await on(MAYA), c = await m.h.group('Riders', [TOM]); await m.h.later(c, { t: 'Happy birthday' }, Date.now() + 36e5); await m.gone(); await m.look(); const { id } = (await m.db.all('later'))[0]!, version = async () => (await m.db.all('later'))[0]!.version;
+  const is = async (t: string) => { await until(async () => { const [o] = await m.db.all('out'); assert.equal(o?.trouble, undefined); return !o; }, 'it to go'); assert.equal((await m.h.open.later((await m.db.all('later'))[0]!))!.t, t); };
+  // (it's looked at to be changed, and by the time what's changed is made ready it's been locked again)
+  let come = () => {}, held = false; const answer = new Promise<void>((ok) => { come = ok; }); m.way.after = async (x) => { if (x === 'chat.later.put' && !held) { held = true; await answer; } }; await m.h.add(c, [ADA]); await until(() => held, 'it to be locked again');
+  const { get } = m.db, was = await version(); let once = false; m.db.get = (async (t: never, k: never) => { const x = await get(t, k); if (t === 'later' && !once) { once = true; come(); await until(async () => (await get('later', id))!.version > was, 'its answer'); } return x; }) as typeof get;
+  await m.h.send.changeLater(id, { what: { t: 'Happy birthday, Tom' } }); m.db.get = get; m.way.after = undefined; await is('Happy birthday, Tom');
+  // (the change waits for one that's locking it again, and Nan's put in from elsewhere before it goes)
+  await m.look(); await nap(40); const two = await on(MAYA); two.way.before = (x) => { if (x === 'chat.later.put') throw new CallFailed('busy'); }; let go = () => {}, n = 0; const slow = new Promise<void>((ok) => { go = ok; });
+  m.way.after = async (x) => { if (x === 'chat.later.put' && !n++) { await slow; await two.h.add(c, [NAN]); } }; await m.h.takeOut(c, ADA); await until(() => n, 'it to be locked again'); await m.h.send.changeLater(id, { what: { t: 'Happy birthday, both' } }); await nap(60); go(); await is('Happy birthday, both');
+}));
+test('one to go later that waits to be locked for somebody’s new key isn’t locked for that one when they’ve another by then', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA); await m.h.later(c, { t: 'Happy birthday' }, Date.now() + 36e5); await m.gone(); await w.enter(TOM, await newKey()); await m.look(); assert.equal((await m.db.all('later'))[0]!.stuck, 'keys');
+  // (what's new is on its way, with his next key in it, as she says yes to this one)
+  let come = () => {}, asked = false; const answer = new Promise<void>((ok) => { come = ok; }), old = w.mine(TOM).key; m.way.after = async (x) => { if (x === 'chat.sync' && !asked) { asked = true; await answer; } }; await w.enter(TOM, await newKey()); await until(() => asked, 'it to ask');
+  await m.h.trust(TOM); assert.notEqual(old, w.mine(TOM).key); await m.h.later(c, { t: 'And cake' }, Date.now() + 36e5); await nap(80); come(); await m.look(); await nap(80); assert.deepEqual([(await m.db.all('later')).map((l) => l.stuck), (await m.db.all('out')).map((o) => o.trouble?.why)], [['keys'], ['key']], 'they wait to be asked about');
+  await m.h.trust(TOM); await m.gone(); await until(async () => { const all = await m.db.all('later'); return all.length === 2 && all.every((l) => !l.stuck); }, 'them to be locked'); await due(w.env, Date.now() + 37e5); const t = await on(TOM); assert.deepEqual((await t.words(c)).sort(), ['And cake', 'Happy birthday']);
+}));
+test('two tabs, and two marks at once: both count', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA), a = await on(TOM), b = await phone(w, TOM, { disk: a.disk }); try { await m.h.say(c, { t: 'Saturday?' }); await m.gone(); await a.look(); const id = await a.said(c, 'Saturday?');
+    await Promise.all([a.h.mark(id, { r: '👍' }), b.h.mark(id, { say: 'yes' }), a.h.mark(id, { picks: ['opt_1'] })]); await a.gone(); await m.look(); assert.deepEqual((await m.h.shown.line(id))!.marks.find((x) => x.by === TOM)?.mark, { r: '👍', say: 'yes', picks: ['opt_1'] }); } finally { b.stop(); }
+}));
