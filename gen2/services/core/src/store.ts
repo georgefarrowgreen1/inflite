@@ -32,14 +32,17 @@ export type By = 'you' | 'member' | 'rule' | 'ask' | 'connector' | 'token';
 /** Why something changed. A person's own change needs none of it. */
 export interface Why { title?: string; text?: string; by?: By; who?: string; say?: string; plan?: string }
 export interface Extra extends Why { /** made by InFlite itself, so it may name a stored file */ file?: boolean; /** it has to be a new one: an id something already has is refused, not answered with what has it */ fresh?: boolean; /** several made as one thing: the history tells only of the first */ one?: boolean; source?: string; ref?: string; chip?: string; links?: string[] }
-type Told = NonNullable<Item['because']> & { who?: string; /** the version it explains: a later one can't be undone by it */ v: number };
+type Told = NonNullable<Item['because']> & { who?: string; /** the version it explains: a later one can't be undone by it */ v: number; /** it was `who`'s own until then, and only they can have it back as it was */ own?: true };
+
+/** Something a service brought: there's nothing here to put back, so it's removed, not undone. An item and the journal both ask this. */
+export const cameIn = (by: By, did: Entry['did']) => by === 'connector' && did === 'made';
 
 /* ---- reading ---- */
 export const dataOf = <T extends ItemType = ItemType>(r: Pick<Row, 'data'>) => JSON.parse(r.data) as ItemData[T];
 export const linksOf = (r: Pick<Row, 'links'>) => JSON.parse(r.links) as string[];
 export function toItem(r: Row, actor: Actor): Item {
   let because: Item['because'];
-  if (r.because) { const { who, v, ...b } = JSON.parse(r.because) as Told; if (b.by !== 'member' || who !== actor.account) because = { ...b, undo: b.undo && v === r.version }; }
+  if (r.because) { const { who, v, own, ...b } = JSON.parse(r.because) as Told; if (b.by !== 'member' || who !== actor.account) because = { ...b, undo: b.undo && v === r.version && !(own && who !== actor.account) && !cameIn(b.by, v === 1 ? 'made' : 'changed') }; }
   return {
     id: r.id, type: r.type, title: r.title, space: spaceFor(actor, r.space), owner: r.owner, source: r.source, ...(r.ref === null ? {} : { ref: r.ref }), sealed: !!r.sealed, ...(r.readonly ? { readonly: true } : {}),
     ...(r.starts === null ? {} : { starts: iso(r.starts) }), ...(r.ends === null ? {} : { ends: iso(r.ends) }), ...(r.all_day === null ? {} : { allDay: r.all_day }), ...(r.all_day_until === null ? {} : { allDayUntil: r.all_day_until }),
@@ -183,8 +186,8 @@ export function explain(c: Ctx, did: 'made' | 'changed' | 'removed', was: Row | 
   const by = why.by ?? byOf(c.actor), who = why.who ?? c.actor.name, id = newId('jrn');
   // (an item leaving a shared space is news to the people in it, so that's where it's told)
   const e: Entry = { id, at: +c.now, account: c.actor.account, space: was && isShared(was.space) && !isShared(now.space) ? was.space : now.space, item: now.id, by, who, why: why.text ?? why.title ?? null, say: why.say ?? say, did, before: was ? JSON.stringify(was) : null, after: null, version: now.version, plan: why.plan ?? null, undoes };
-  const title = why.title ?? (by === 'you' ? isShared(now.space) ? `${who} ${VERB[did]} this` : null : by === 'token' ? `One of your apps ${VERB[did]} this` : null);
-  now.because = title && !undoes ? JSON.stringify({ title: clean(title).slice(0, 200), ...(why.text ? { text: clean(why.text).slice(0, 500) } : {}), by: by === 'you' ? 'member' : by, at: iso(+c.now), journal: id, undo: true, v: now.version, ...(by === 'you' ? { who: c.actor.account } : {}) } satisfies Told) : null;
+  const own = !!was && !isShared(was.space) && isShared(now.space), title = why.title ?? (by === 'you' ? isShared(now.space) ? `${who} ${VERB[did]} this` : null : by === 'token' ? `One of your apps ${VERB[did]} this` : null);
+  now.because = title && !undoes ? JSON.stringify({ title: clean(title).slice(0, 200), ...(why.text ? { text: clean(why.text).slice(0, 500) } : {}), by: by === 'you' ? 'member' : by, at: iso(+c.now), journal: id, undo: true, v: now.version, ...(by === 'you' || own ? { who: c.actor.account } : {}), ...(own ? { own } : {}) } satisfies Told) : null;
   return e;
 }
 /** Where a new private item belongs while both generations run. What Gen 1 has no idea of lives only here. */

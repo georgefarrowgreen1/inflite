@@ -185,6 +185,8 @@ ul, ol { list-style: none; }
 .i-li[data-on] { --row: var(--lime-tint); background: var(--row); }
 .i-li-b { flex: 1; }
 .i-li b, .i-li .i-open { font-weight: var(--bold); display: block; }
+/* (a button is as wide as its longest word, if it's let) */
+.i-li button.i-open { max-width: 100%; }
 .i-li p { font-size: var(--t2); color: var(--mut); }
 .i-li[data-one] p, .i-li[data-one] b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* (once words are so large that few fit on a line, all of them are shown) */
@@ -280,7 +282,7 @@ ul, ol { list-style: none; }
 /* fields */
 .i-field { display: grid; gap: 5px; align-content: start; }
 .i-field > label, .i-field > .i-lab { color: var(--ink); font-size: var(--t2); font-weight: 600; }
-.i-in { color: var(--ink); width: 100%; min-height: var(--tap); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-field); padding: 10px 13px; font-size: max(16px, var(--t3)); }
+.i-in { color: var(--ink); width: 100%; min-height: var(--tap); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-field); padding: 10px 13px; font-size: max(16px, var(--t3)); /* (an example of what goes in it, shortened where it doesn't fit) */ text-overflow: ellipsis; }
 .i-pane .i-in, .i-sheet .i-in { background: var(--ground); }
 /* (the browser's own list, with our arrow) */
 .i-sel { position: relative; display: block; }

@@ -6,7 +6,7 @@ import { gen1Fetch, gen1Json, together, type Context } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { keep, photoFrom } from '../photos.ts';
 import { letGo } from '../stored.ts';
-import { Off, alone, askable, begun, bytesOf, crossed, crossingOf, hashed, later, refused, type Crossing } from './ledger.ts';
+import { Off, TRIES, WAITS, alone, askable, begun, bytesOf, crossed, crossingOf, hashed, later, refused, type Crossing } from './ledger.ts';
 import type { Mover } from './run.ts';
 
 type C = Context<'carry.run', Env>; type Answer = AnswerOf<'carry.run'>;
@@ -14,6 +14,9 @@ const AREA = 'photo', MOST = 5e6, FIRST = 300, DAY = 86400;
 interface Ours { key: string | null; v: string; sha: string | null; at: number; gen1: number | null; owed: number }
 const oursOf = (c: C) => c.env.DB.prepare('SELECT * FROM photos WHERE account = ?1').bind(c.actor.account).first<Ours>();
 const answer = (x: Crossing | null, there: number | null, ours: Ours | null, next: number | null = null, left: string[] = []): Answer => ({ state: x?.state ?? 'back', parts: [{ id: 'photo', name: 'Your photo', there: there === null ? 0 : 1, here: ours?.key ? 1 : 0 }], stuck: 0, left, next });
+/** The one there that couldn't be brought: when it was set, how often it's been tried, when it's to be tried again (null: never, until there's another), and what they're told. It's in the crossing's `counted`, as one photo isn't counted. */
+interface Lost { at: number; tries: number; next: number | null; say: string }
+const lostOf = (x: Crossing) => x.counted ? JSON.parse(x.counted) as Lost : null;
 /** Who they are there. Nothing's believed of a photo, least of all that there isn't one, unless it's this very account that says so. */
 async function them(c: C): Promise<{ at: number | null; closing: boolean }> {
   const m = await gen1Json<{ signedIn?: boolean; id?: string; photoAt?: number | null; deleting?: boolean }>(c.env, c.actor, 'account', '/api/account/me'); if (!m.signedIn || m.id !== c.actor.gen1!.id) throw new Refused('source_signed_out');
@@ -28,10 +31,19 @@ async function read(c: C): Promise<Uint8Array | null> {
 /** The same picture's in both: only when it was set there has to be noted. */
 const noted = (c: C, ours: Ours, at: number | null) => c.env.DB.prepare('UPDATE photos SET gen1 = ?3, owed = CASE WHEN v = ?2 THEN 0 ELSE owed END WHERE account = ?1').bind(c.actor.account, ours.v, at).run();
 
-/** Brings the one there, unless it's already the one here. What can't be anyone's photo here isn't asked for again until it's another. */
+/** Brings the one there, unless it's already the one here. One that doesn't come whole is tried again as a file is. What can't be anyone's photo here isn't asked for again until it's another. */
 async function bring(c: C, x: Crossing, at: number, ours: Ours | null, only: boolean): Promise<void> {
-  const db = c.env.DB, me = c.actor.account, b = await read(c); if (!b) return; let sha: string;
-  try { sha = (await photoFrom(b)).sha; } catch (e) { if (!(e instanceof Refused)) throw e; const why = e.message.split('. ')[0]!; Object.assign(x, { revision: at, error: `Your photo there couldn’t be brought: ${why.charAt(0).toLowerCase()}${why.slice(1).replace(/\.$/, '')}.` }); await crossed(db, me, AREA, { revision: at, error: x.error }).run(); return; }
+  const db = c.env.DB, me = c.actor.account, note = async (o: Lost | null) => { x.counted = o && JSON.stringify(o); await crossed(db, me, AREA, { counted: x.counted }).run(); };
+  const lost = async (why: string | null) => {
+    const was = lostOf(x), tries = (was?.at === at ? was.tries : 0) + 1, next = why === null && tries < TRIES ? +c.now + WAITS[tries]! : null;
+    await note({ at, tries, next, say: next !== null ? 'Your photo there didn’t arrive whole. It’s tried again by itself.' : `Your photo there couldn’t be brought: ${why ?? 'it was tried five times, and never arrived whole'}. Choose one here, or another there, and that’s the one in both.` });
+  };
+  let b: Uint8Array | null, sha: string; try { b = await read(c); } catch (e) { if (x.state !== 'on' || !(e instanceof Off) || e.then) throw e; return lost(null); }
+  // (it has been taken away or changed since it was looked at. If it hasn't, it's one that can't be found there)
+  if (!b) return (await them(c)).at === at ? lost(null) : undefined;
+  // (one that's cut short, or isn't a picture at all, may only have come so: the older one takes nothing but pictures. One that's too big always will be)
+  try { sha = (await photoFrom(b)).sha; } catch (e) { if (!(e instanceof Refused)) throw e; const why = e.message.split('. ')[0]!; return lost(e.code === 'too_big' ? `${why.charAt(0).toLowerCase()}${why.slice(1).replace(/\.$/, '')}` : null); }
+  if (x.counted) await note(null);
   if (ours?.key && ours.sha === sha) { await noted(c, ours, at); return; } if (only) return;
   // (they may have chosen one here meanwhile, which stands. Or gone altogether, and then nothing of theirs is made again)
   if (!await crossingOf(db, me, AREA)) throw new Refused('not_found'); const k = await keep(c, b, { gen1: at, over: ours?.v ?? null }); if (!k) return;
@@ -53,28 +65,32 @@ async function send(c: C, ours: Ours): Promise<boolean> {
 
 async function across(c: C, own: boolean): Promise<Answer> {
   const db = c.env.DB, me = c.actor.account, now = +c.now, x = own ? (await crossingOf(db, me, AREA))! : (await begun(db, me, AREA, now)).x; let tried = false;
-  const left = (at: number | null) => x.error && at !== null && x.revision === at ? [x.error] : [];
+  const LATE = 'Your photo as it was. What you changed here hasn’t got there yet, and is tried again by itself.', lost = (at: number | null) => { const l = lostOf(x); return l && l.at === at ? l : null; }, left = (at: number | null, late = false) => [...lost(at) ? [lost(at)!.say] : [], ...late ? [LATE] : []], due = (at: number | null) => { const next = lost(at)?.next; return next ? Math.max(1, Math.ceil((next - now) / 1000)) : null; };
   try {
     for (let turn = 0; ; turn++) {
-      const m = await them(c), ours = await oursOf(c), on = x.state === 'on', bad = m.at !== null && m.at === x.revision;
+      const m = await them(c), ours = await oursOf(c), on = x.state === 'on', was = lost(m.at), bad = !!was && (was.next === null || was.next > now);
       // (an account that's going takes nothing with it from here, and nothing's sent after it)
-      if (m.closing) { if (!on) throw new Refused('cannot', 'The older InFlite account is being closed, so your photo there stays there.'); return answer(x, m.at, ours); }
+      if (m.closing) { if (!on) throw new Refused('cannot', 'The older InFlite account is being closed, so your photo there stays there.'); return answer(x, m.at, ours, null, left(m.at)); }
       if (!on) {
         // (never moved, or gone back from: the later of the two. One they've only taken away here isn't taken away there)
         const theirs = m.at !== null && !bad && (!ours?.key || m.at > ours.at); if (theirs && (!ours?.key || ours.gen1 !== m.at)) await bring(c, x, m.at!, ours, false);
-        const is = await oursOf(c), owed = !!is?.key && (m.at === null || is.at > m.at); if (theirs && (!is?.key || is.gen1 !== m.at) && x.revision !== m.at) { if (turn >= 4) throw new Refused('changed_elsewhere'); continue; }
-        // (in one go: one chosen since it was looked at is owed, as it will be from now on)
-        await together(db, [db.prepare('UPDATE photos SET owed = 1 WHERE account = ?1 AND (?2 OR v IS NOT ?3)').bind(me, owed, is?.v ?? null), crossed(db, me, AREA, { state: 'on', switched: now, tries: 0 })]); Object.assign(x, { state: 'on', tries: 0 }); if (!owed && (await oursOf(c))?.v === is?.v) return answer(x, m.at, is, null, left(m.at)); continue;
+        const is = await oursOf(c), owed = !!is?.key && (m.at === null || is.at > m.at); if (theirs && (!is?.key || is.gen1 !== m.at) && !lost(m.at)) { if (turn >= 4) throw new Refused('changed_elsewhere'); continue; }
+        // (in one go: one chosen since it was looked at is owed, as it will be from now on. And with theirs not brought, the two have never been the same since)
+        await together(db, [db.prepare('UPDATE photos SET owed = 1 WHERE account = ?1 AND (?2 OR v IS NOT ?3)').bind(me, owed, is?.v ?? null), ...lost(m.at) ? [db.prepare('UPDATE photos SET gen1 = NULL WHERE account = ?1').bind(me)] : [], crossed(db, me, AREA, { state: 'on', switched: now, tries: 0 })]); Object.assign(x, { state: 'on', tries: 0 }); if (!owed && (await oursOf(c))?.v === is?.v) return answer(x, m.at, is, due(m.at), left(m.at)); continue;
       }
+      // (theirs was never brought, and they've taken it away: that says nothing of the one here, which goes there as it would have if there'd been none)
+      if (m.at === null && ours?.key && ours.gen1 === null && !ours.owed) { await db.prepare('UPDATE photos SET owed = 1 WHERE account = ?1 AND v = ?2').bind(me, ours.v).run(); continue; }
       const same = m.at === (ours?.gen1 ?? null);
       if (ours?.owed) {
         // (set there since this one was here: it may be this very one, whose answer never came. If not, the later stands)
-        if (!same && !bad && m.at !== null) { await bring(c, x, m.at, ours, m.at <= ours.at); const is = await oursOf(c); if (!is?.owed) continue; }
-        if (turn >= 4) return answer(x, m.at, ours, 60, left(m.at)); const wait = x.tries && !(own && !tried) ? x.looked + later(x.tries, FIRST, DAY) * 1000 - now : 0; if (wait > 0) return answer(x, m.at, ours, Math.ceil(wait / 1000), left(m.at));
+        if (!same && !bad && m.at !== null) { await bring(c, x, m.at, ours, m.at <= ours.at); const is = await oursOf(c); if (!is?.owed || lost(m.at)) continue; }
+        // (the later one is there: whether or not it may yet come whole, it isn't written over by an earlier one)
+        if (!same && bad && m.at! > ours.at) return answer(x, m.at, ours, due(m.at), left(m.at));
+        if (turn >= 4) return answer(x, m.at, ours, 60, left(m.at, true)); const wait = x.tries && !(own && !tried) ? x.looked + later(x.tries, FIRST, DAY) * 1000 - now : 0; if (wait > 0) return answer(x, m.at, ours, Math.ceil(wait / 1000), left(m.at, true));
         tried = true; if (!ours.key && m.at === null) { await noted(c, ours, null); continue; } if (await send(c, ours)) { x.tries = 0; await crossed(db, me, AREA, { tries: 0, looked: now }).run(); continue; }
-        x.tries++; x.looked = now; await crossed(db, me, AREA, { tries: x.tries, looked: now }).run(); return answer(x, m.at, ours, later(x.tries, FIRST, DAY), left(m.at));
+        x.tries++; x.looked = now; await crossed(db, me, AREA, { tries: x.tries, looked: now }).run(); return answer(x, m.at, ours, later(x.tries, FIRST, DAY), left(m.at, true));
       }
-      if (same || bad) { if (x.tries) await crossed(db, me, AREA, { tries: 0 }).run(); return answer(x, m.at, ours, null, left(m.at)); } if (turn >= 4) return answer(x, m.at, ours, 60);
+      if (same || bad) { if (x.tries) await crossed(db, me, AREA, { tries: 0 }).run(); return answer(x, m.at, ours, due(m.at), left(m.at)); } if (turn >= 4) return answer(x, m.at, ours, 60);
       if (m.at === null) { if (!await keep(c, null, { gen1: null, over: ours!.v })) await db.prepare('UPDATE photos SET gen1 = NULL WHERE account = ?1 AND v = ?2').bind(me, ours!.v).run(); } else await bring(c, x, m.at, ours, false);
     }
   } catch (e) {
@@ -85,7 +101,7 @@ async function across(c: C, own: boolean): Promise<Answer> {
 }
 /** Nothing more goes either way, and each side keeps the one it has. */
 async function back(c: C): Promise<Answer> {
-  const x = await crossingOf(c.env.DB, c.actor.account, AREA); if (x && x.state !== 'back') { await together(c.env.DB, [crossed(c.env.DB, x.account, AREA, { state: 'back', revision: null, error: null, tries: 0, switched: null }), c.env.DB.prepare('UPDATE photos SET owed = 0 WHERE account = ?1').bind(x.account)]); x.state = 'back'; }
+  const x = await crossingOf(c.env.DB, c.actor.account, AREA); if (x && x.state !== 'back') { await together(c.env.DB, [crossed(c.env.DB, x.account, AREA, { state: 'back', counted: null, error: null, tries: 0, switched: null }), c.env.DB.prepare('UPDATE photos SET owed = 0 WHERE account = ?1').bind(x.account)]); x.state = 'back'; }
   return answer(x, null, await oursOf(c));
 }
 export const photo: Mover = async (c) => {

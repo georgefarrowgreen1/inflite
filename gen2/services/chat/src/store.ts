@@ -2,7 +2,7 @@
 // that several of them make. A rule that more than one route keeps is here once, so that they can't come to disagree.
 import { Refused, type AnswerOf, type ChatAsk, type ChatMe, type ChatNote, type ChatPerson, type ChatRow, type LaterRow, type MarkRow, type RouteName, type Said } from '@inflite/contract';
 import { hashText, iso, newId, together, type Handlers } from '@inflite/server';
-import { MB, MIN, mostOf, type Env } from './env.ts';
+import { KEEPS, MB, MIN, mostOf, sentOn, type Env } from './env.ts';
 import { spread, drop, type Whom } from './feed.ts';
 
 type Statement = D1PreparedStatement; type Maybe = Statement | null | undefined | false;
@@ -118,9 +118,9 @@ export async function chatsFor(db: D1Database, me: string, only: string[] | null
   type Seen = ChatRec & { called: string | null; unread: number; newest: number | null };
   const [mine, all, us] = await db.batch([
     db.prepare(`SELECT c.*, m.joined, m.left, m."read", m.again, m.pinned, m.quiet, m.only, m.name AS called,
-        (SELECT count(*) FROM said s JOIN wraps w ON w.msg = s.id AND w.account = ?1 WHERE s.chat = c.id AND s."at" > m."read" AND s."by" <> ?1 AND s.back IS NULL AND s.note IS NULL) AS unread,
+        (SELECT count(*) FROM said s JOIN wraps w ON w.msg = s.id AND w.account = ?1 WHERE s.chat = c.id AND s."at" > m."read" AND s."by" <> ?1 AND s.back IS NULL AND s.note IS NULL AND ${sentOn()} > ?3) AS unread,
         (SELECT s."at" FROM said s WHERE s.chat = c.id AND ${sees('?1')} ORDER BY s."at" DESC LIMIT 1) AS newest
-      FROM members m JOIN chats c ON c.id = m.chat WHERE m.account = ?1 AND ${list(2, 'c.id')} ORDER BY coalesce(m.left, c.last) DESC, c.id`).bind(me, ids(only)),
+      FROM members m JOIN chats c ON c.id = m.chat WHERE m.account = ?1 AND ${list(2, 'c.id')} ORDER BY coalesce(m.left, c.last) DESC, c.id`).bind(me, ids(only), now - KEEPS),
     db.prepare(`SELECT o.chat, o.account, o.joined, ${upTo('"read"', 0)}, ${upTo('got', 1)}, ${THEN}, p.receipts, m.left AS went FROM members m JOIN members o ON o.chat = m.chat AND CASE WHEN m.left IS NULL THEN o.left IS NULL ELSE o.joined <= m.left AND (o.left IS NULL OR o.left >= m.left) END LEFT JOIN people p ON p.account = o.account WHERE m.account = ?1 AND ${list(2, 'm.chat')} ORDER BY o.joined, o.account`).bind(me, ids(only)),
     db.prepare('SELECT receipts FROM people WHERE account = ?1').bind(me),
   ]);

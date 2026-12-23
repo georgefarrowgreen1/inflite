@@ -61,7 +61,9 @@ export function Compose({ chat, draft, waiting, answering, changing, fill, onFil
 
   /* ---- the cursor ---- */
   useLayoutEffect(() => { const c = x.caret, b = boxHere(); if (c === null || !b) return; x.caret = null; b.setSelectionRange(c, c); });
-  const goTo = (at = x.t.length) => { x.caret = at; requestAnimationFrame(() => { const b = boxHere(); b?.focus(); if (x.caret !== null) { b?.setSelectionRange(x.caret, x.caret); x.caret = null; } }); };
+  // (they may have gone to something else in that moment, a message's menu say, and that would shut if the box took the cursor from it)
+  const elsewhere = (was: Element | null) => { const on = document.activeElement; return !!on && on !== document.body && on !== was && !on.closest('.i-chat-bar'); };
+  const goTo = (at = x.t.length) => { x.caret = at; const was = document.activeElement; requestAnimationFrame(() => { if ((!was || was.isConnected) && elsewhere(was)) { x.caret = null; return; } const b = boxHere(); b?.focus(); if (x.caret !== null) { b?.setSelectionRange(x.caret, x.caret); x.caret = null; } }); };
   const insert = (s: string) => { const b = boxHere(), from = b?.selectionStart ?? x.t.length, to = b?.selectionEnd ?? from; set(x.t.slice(0, from) + s + x.t.slice(to)); x.caret = from + s.length; };
   // (what they were writing is put by while something else is changed, and comes back after)
   useLayoutEffect(() => { if (changing) { x.aside ??= { t: x.t, at: x.at }; set(changing.t, changing.at ?? []); show(false); goTo(); } else if (x.aside) { const { t, at } = x.aside; x.aside = null; set(t, at); } }, [changing?.id]);
@@ -91,11 +93,11 @@ export function Compose({ chat, draft, waiting, answering, changing, fill, onFil
 
   /* ---- what goes with it ---- */
   const add = async (all: File[], as?: 'once' | 'file') => {
-    show(false); const { puts, said } = putsOf(all, { had: x.files.length, ...(as === 'file' ? { as } : as === 'once' ? { once: true } : {}) }); if (said) tell(said);
+    const was = document.activeElement; show(false); const { puts, said } = putsOf(all, { had: x.files.length, ...(as === 'file' ? { as } : as === 'once' ? { once: true } : {}) }); if (said) tell(said);
     for (const p of puts) {
       if (p.kind === 'photo') try { (await createImageBitmap(p.file)).close(); } catch { tell(p.once ? UNREAD_ONCE : UNREAD, () => { void add([p.file as File], 'file'); }, 'Send it as a file'); continue; }
       setFiles([...x.files, p].slice(0, FILES));
-    } goTo(x.caret ?? boxHere()?.selectionStart ?? undefined);
+    } if (!elsewhere(was)) goTo(x.caret ?? boxHere()?.selectionStart ?? undefined);
   };
   const pasted = (e: ClipboardEvent) => { const all = [...e.clipboardData?.files ?? []]; /* (words copied from a document come with a picture of themselves) */ if (!all.length || changing || e.clipboardData!.types.includes('text/plain')) return; e.preventDefault(); void add(all); };
 
@@ -114,6 +116,8 @@ export function Compose({ chat, draft, waiting, answering, changing, fill, onFil
   // (they're put away by the button that brought them, by Escape, or by choosing one)
   const kinds: [Exclude<Kind, 'item'>, string, 'day' | 'clock' | 'note' | 'locate'][] = [['event', 'An event', 'day'], ['times', 'Find a time', 'clock'], ['note', 'A note', 'note'], ['place', 'A place', 'locate']], /* (the button that brought them has the cursor by the time a sheet opens, as these have gone when it's shut) */ offer = (go: () => void) => () => { document.querySelector<HTMLElement>('#pane .i-chat-bar [aria-expanded="true"]')?.focus(); show(false); go(); };
   const sheets = <>{card && <MakeCard is={card} onDone={(c) => { make(null); void straight({ card: c }); }} onClose={() => make(null)} />}{library && <FromLibrary room={FILES - files.length} onDone={(all) => { look(false); setFiles([...x.files, ...all].slice(0, FILES)); }} onClose={() => look(false)} />}{when && <PickWhen was={changing?.due} onPick={(due) => { void sendAt(due); }} onClose={() => choose(false)} />}</>;
+  // (on a phone it's where Send will be, once there's something to send: with both there'd be no room for what the box is for)
+  const mic = !some && !changing && canRecord() && <RoundButton glyph="mic" kind="plain" label="Make a recording" onClick={() => record(true)} />;
   if (rec) return <Recording onDone={(put) => { record(false); void straight({ files: [put] }); }} onClose={() => { record(false); goTo(); }} />;
   if (instead) return <>{instead}{sheets}</>;
   return <>
@@ -125,7 +129,7 @@ export function Compose({ chat, draft, waiting, answering, changing, fill, onFil
     {could.length > 0 && <Line>{could.map((p, i) => <Button key={p.account} pressed={i === nth} label={`Name ${p.name}`} onClick={() => callOn(p)}>{p.name}</Button>)}</Line>}<Hidden live>{could.length ? `${listOf(could.map((p) => p.name))}. Enter for ${could[Math.min(nth, could.length - 1)]!.name}` : ''}</Hidden>
     <Say label={`Message ${chat.name}`} placeholder={group ? 'Message' : `Message ${first(chat.name)}`} value={t} onInput={input} onSend={() => { void send(); }} kept={!unkept && !changing} ready={some} onKeyDown={key} onPaste={pasted} onDrop={changing ? undefined : (e) => { void add([...e.dataTransfer?.files ?? []]); }}
       start={changing ? undefined : <RoundButton glyph={more ? 'close' : 'plus'} kind="plain" label={more ? 'Put these away' : 'Add something'} expanded={more} onClick={() => show(!more)} />}
-      end={<>{(!narrow || !some) && <RoundButton glyph="emoji" kind="plain" label="Choose an emoji" popup="dialog" expanded={emoji} onClick={() => pickEmoji(!emoji)} />}{!some && !changing && canRecord() && <RoundButton glyph="mic" kind="plain" label="Make a recording" onClick={() => record(true)} />}</>}
-      sendEnd={changing ? <>{changing.due !== undefined && <RoundButton glyph="clock" kind="plain" label="Change when it goes" onClick={() => choose(true)} />}<RoundButton glyph="check" kind="go" label="Save the change" type="submit" disabled={!can} /></> : some ? <SendSplit disabled={!can} onSend={() => { void send(); }} onLater={() => choose(true)} /> : undefined} />
+      end={<>{(!narrow || !some) && <RoundButton glyph="emoji" kind="plain" label="Choose an emoji" popup="dialog" expanded={emoji} onClick={() => pickEmoji(!emoji)} />}{!narrow && mic}</>}
+      sendEnd={changing ? <>{changing.due !== undefined && <RoundButton glyph="clock" kind="plain" label="Change when it goes" onClick={() => choose(true)} />}<RoundButton glyph="check" kind="go" label="Save the change" type="submit" disabled={!can} /></> : some ? <SendSplit disabled={!can} onSend={() => { void send(); }} onLater={() => choose(true)} /> : narrow && mic || undefined} />
     {emoji && <EmojiPick onPick={insert} onClose={() => pickEmoji(false)} />}{sheets}</>;
 }
