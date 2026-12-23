@@ -1,15 +1,15 @@
 // Mail coming in: to an InFlite address from Cloudflare's Email Routing, or from a mailbox someone's connected.
 // Nothing that comes is lost. An original is kept before it's read, and one that can't be read is still there to open.
 import type { FoundJob, Actor } from '@inflite/contract';
-import { hashText, newId, together } from '@inflite/server';
+import { newId, together } from '@inflite/server';
 import { flat } from './mime.ts';
 import { publish, spot } from './found.ts';
 import { inWords } from './plainer.ts';
 import { read, type Kept, type Letter } from './read.ts';
 import { ownOf, type Held } from './addresses.ts';
-import { hasMail, isOn } from './allowed.ts';
+import { hasMail, isOn, opened } from './allowed.ts';
 import { heard } from './chase.ts';
-import { KEPT } from './names.ts';
+import { KEPT, nameHash, plainOf, worksAt } from './names.ts';
 import { placed } from './senders.ts';
 import { stopIn } from './stop.ts';
 import { rethread, subjectOf, timeIn } from './store.ts';
@@ -130,25 +130,20 @@ const unreadable = (a: Arrival): Letter => ({
 });
 
 /* ---- InFlite addresses ---- */
-/** Letters and digits alone: dots and dashes don't make another name, and what comes after a plus is for the person to use. */
-export const plainOf = (local: string) => lower(local).replace(/\+.*$/, '').replace(/[._-]/g, '');
 /** Whose an address is, and which of theirs it is. Null: nobody's, or somebody's whose Mail is off. */
 export async function whose(env: Env, to: string): Promise<{ account: string; address: string } | null> {
   const [, local, domain] = /^(.+)@([^@]+)$/.exec(lower(to).replace(/^<|>$/g, '')) ?? []; if (!local || !domain) return null;
-  if (domain === domainOf(env)) { const plain = plainOf(local); return plain ? env.DB.prepare(`SELECT account, address FROM addresses WHERE plain = ?1 AND ${isOn('addresses.account')}`).bind(plain).first<{ account: string; address: string }>() : null; }
-  const bare = local.replace(/\+.*$/, '') || local, exact = `${local}@${domain}`, plus = `${bare}@${domain}`, [ds, made] = await env.DB.batch<Record<string, string | number | null>>([
-    env.DB.prepare("SELECT d.account, d.others, EXISTS (SELECT 1 FROM crossings c WHERE c.account = d.account AND c.area = 'mail' AND c.state <> 'on') AS moving FROM domains d WHERE d.domain = ?1").bind(domain),
-    env.DB.prepare(`SELECT h.address, h.account, (h.address = (SELECT home FROM allowed WHERE account = h.account) AND ${isOn('h.account')}) AS on_ FROM home_addresses h WHERE h.domain = ?1 AND h.address IN (?2, ?3) ORDER BY h.address = ?2 DESC LIMIT 1`).bind(domain, exact, plus)]);
-  const d = ds!.results[0] as { account: string; others: 'keep' | 'away'; moving: number } | undefined, h = made!.results[0] as { address: string; account: string; on_: number | null } | undefined;
+  const ours = domain === domainOf(env), home = domain === lower(env.HOME_DOMAIN), plain = plainOf(local), bare = local.replace(/\+.*$/, '') || local, plus = `${bare}@${domain}`;
+  // (what someone chose comes first: at the owner's own domain it's still theirs, or nobody's. It never falls to the owner, who isn't who it was written to, though their Mail is off or they've left)
+  const r = await env.DB.prepare(`SELECT a.address AS chosen, a.account AS theirs, ${isOn('a.account')} AS may, EXISTS (SELECT 1 FROM retired WHERE hash = ?6) AS left, d.account, d.others, EXISTS (SELECT 1 FROM crossings c WHERE c.account = d.account AND c.area = 'mail' AND c.state <> 'on') AS moving, h.address AS made
+    FROM (SELECT 1) LEFT JOIN addresses a ON a.plain = ?5 AND ?4 AND ${worksAt('?1', 'a.address')} LEFT JOIN domains d ON d.domain = ?1 LEFT JOIN home_addresses h ON h.address = (SELECT address FROM home_addresses WHERE domain = ?1 AND address IN (?2, ?3) ORDER BY address = ?2 DESC LIMIT 1)`).bind(domain, `${local}@${domain}`, plus, Number(ours && !!plain), plain, ours ? await nameHash(`${plain}@${domain}`) : '')
+    .first<{ chosen: string | null; theirs: string; may: number; left: number; account: string | null; others: 'keep' | 'away'; moving: number; made: string | null }>();
+  if (r!.chosen) return r!.may ? { account: r!.theirs, address: r!.chosen } : null; if (r!.left) return null;
   // (a domain that's to be someone's and isn't yet: their servers try again for days, and nothing's turned away for good)
-  if (!d && domain === lower(env.HOME_DOMAIN)) throw new Error('nobody has this domain yet'); if (!d) return null;
-  // (one the domain's owner has given somebody is that person's or nobody's. It never falls to the owner, who isn't who it was written to)
-  if (h && h.account !== d.account) return h.on_ ? { account: h.account, address: h.address } : null;
-  if (!h && await env.DB.prepare('SELECT 1 FROM retired WHERE hash IN (?1, ?2)').bind(await nameHash(exact), await nameHash(plus)).first()) return null;
+  if (!r!.account) { if (home) throw new Error('nobody has this domain yet'); return null; }
   // (while their mail's on its way here, or back, its addresses aren't all written down here: it's all kept, for whichever has them to say)
-  return h || d.others === 'keep' || d.moving || KEPT.has(bare) ? { account: d.account, address: h?.address ?? flat(plus, 320) } : null;
+  return r!.made || r!.others === 'keep' || r!.moving || KEPT.has(bare) ? { account: r!.account, address: r!.made ?? flat(plus, 320) } : null;
 }
-export const nameHash = (plain: string) => hashText(`inflite mail address\n${plain}`);
 
 /** What Cloudflare hands over. `email()`'s message, as far as it's used. */
 export interface Incoming { from: string; to: string; raw: ReadableStream<Uint8Array>; rawSize: number; setReject(why: string): void }
@@ -161,8 +156,11 @@ export async function incoming(env: Env, m: Incoming, now: number): Promise<void
   const id = newId('msg'); await env.MAIL.put(`in/${id}.eml`, raw, { customMetadata: note({ account: them.account, came: them.address, from: m.from, tries: 0 }) });
   // (it's safe now: whatever goes wrong from here, the timer reads it in)
   try { await take(env, id, raw, { account: them.account, came: them.address, from: m.from, tries: 0 }, now); } catch (e) { broke('incoming', e); }
-  // (the first to come straight here once their mail has moved: the old way's needed for thirty days more, and then not at all)
-  if (them.address.endsWith(`@${lower(env.HOME_DOMAIN)}`)) await env.DB.prepare("UPDATE crossings SET direct = ?2 WHERE account = ?1 AND area = 'mail' AND state = 'on' AND direct IS NULL").bind(them.account, now).run().catch((e) => broke('direct', e));
+  if (!them.address.endsWith(`@${lower(env.HOME_DOMAIN)}`)) return;
+  // (the first to come straight here once their mail has moved: the old way's needed for thirty days more, and then not at all. From then on people can choose addresses there)
+  await env.DB.prepare("UPDATE crossings SET direct = ?2 WHERE account = ?1 AND area = 'mail' AND state = 'on' AND direct IS NULL RETURNING account").bind(them.account, now).first().then((r) => r ? opened(env) : null).catch((e) => broke('direct', e));
+  // (and one that's come to a name the owner never made is the owner's from then on)
+  await env.DB.prepare('INSERT INTO met (plain) SELECT ?1 WHERE EXISTS (SELECT 1 FROM domains WHERE account = ?2) ON CONFLICT DO NOTHING').bind(plainOf(them.address.split('@')[0]!), them.account).run().catch((e) => broke('met', e));
 }
 interface Note { account: string; came: string | null; from: string; tries: number }
 const note = (n: Note) => ({ account: n.account, ...(n.came ? { came: encodeURIComponent(n.came) } : {}), from: encodeURIComponent(flat(n.from, 320)), tries: String(n.tries) });

@@ -1,4 +1,3 @@
-// STOP: the owner has changed this piece. Read gen2/READ-THIS-FIRST.txt now, all of it, then delete this line.
 // Settings, Mail: their addresses and how each is treated, what goes under what they write, and what they've decided about
 // the people who write to them. What's typed is kept as it's typed, and a choice as it's made.
 import { useState } from 'preact/hooks';
@@ -28,7 +27,7 @@ export const Mail: Section | null = () => {
   const route = useRoute('mail.addresses', {}, { fresh: 5000 });
   return <Ready of={route} what="Your mail settings" lines={6}>{(all) => all.addresses.length ? <Has all={all} /> : <Stack><ClaimForm domain={all.domain} /><Decided /><More /></Stack>}</Ready>;
 };
-/** For its row in Settings: "maya@me.inflite.ai and 2 more". */
+/** For its row in Settings: "maya@inflite.ai and 2 more". */
 export function useMail(on: boolean): Told {
   const all = useRoute('mail.addresses', on ? {} : null, { fresh: 60e3 }).data?.addresses; if (!on) return null; if (!all) return undefined; const [first] = mainFirst(all); return first ? `${plain(first.address)}${all.length > 1 ? ` and ${all.length - 1} more` : ''}` : 'Choose your address';
 }

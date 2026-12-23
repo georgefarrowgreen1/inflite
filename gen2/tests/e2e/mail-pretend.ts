@@ -5,14 +5,14 @@ type Row = AnswerOf<'mail.list'>['threads'][number]; type Letter = AnswerOf<'mai
 export interface Thread { row: Row; box: string; letters: Letter[]; about: About | null }
 export interface Told { path: string; body: Record<string, unknown> }
 
-export const MINE = 'maya@me.inflite.ai', MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
+export const MINE = 'maya@inflite.ai', MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const names: Record<string, string> = { 'ada@lind.example': 'Ada Lind', 'tom@reyes.example': 'Tom Reyes', 'news@seedlings.example': 'Seedlings Weekly', 'hello@bikes.example': 'The Bike Shed', 'help@bank.example': 'Your bank' };
 export const about = (address: string, o: Partial<About> = {}): About => ({ address, name: names[address] ?? '', sort: null, pictures: false, sure: true, stop: null, ...o });
 export const stopBy = (way: Stop['way'], o: Partial<Stop> = {}): Stop => ({ way, to: way === 'mail' ? 'stop@seedlings.example' : 'seedlings.example', message: 'msg_news', state: 'can', ...(way === 'mail' ? { subject: 'Unsubscribe 48213' } : {}), ...(way === 'page' ? { href: 'https://seedlings.example/stop?u=1' } : {}), ...o });
 
 export class Pretend {
   threads: Thread[] = []; asked: Told[] = []; senders = new Map<string, Decided>(); addresses: AnswerOf<'mail.addresses'>; crossing: AnswerOf<'mail.crossing'>['state'] = 'none'; /** what asking a sender to stop comes to */ stops: Stop['state'] = 'asked'; /** kept back until it's let go */ hold: Promise<unknown> | null = null; /** it can't be reached */ down = false; now = Date.now();
-  constructor() { this.addresses = routes['mail.addresses'].output.parse({ addresses: [{ address: MINE, main: true, kind: 'inflite', state: 'on' }], domain: 'me.inflite.ai' }); }
+  constructor() { this.addresses = routes['mail.addresses'].output.parse({ addresses: [{ address: MINE, main: true, kind: 'inflite', state: 'on' }], domain: 'inflite.ai' }); }
   add(id: string, from: string, subject: string, o: { box?: string; ago?: number; row?: Partial<Row>; letters?: Partial<Letter>[]; about?: About | null; text?: string } = {}): Thread {
     const at = new Date(this.now - (o.ago ?? HOUR)).toISOString(), who = { name: names[from] ?? '', address: from }, text = o.text ?? `Hello Maya,\n\nThis is about ${subject.toLowerCase()}.`;
     const letters = (o.letters ?? [{}]).map((l, i): Letter => ({ id: `msg_${id}${i || ''}`, from: who, to: [{ name: 'Maya', address: MINE }], cc: [], at, html: null, text, images: 'none', files: [], state: 'received', came: MINE, proved: true, original: true, ...l }));

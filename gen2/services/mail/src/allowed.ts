@@ -2,17 +2,15 @@
 // someone asks here first, whoever or whatever it's done by: a page, an app, live, or the clock.
 import { Refused, type Actor, type AnswerOf, type FoundJob } from '@inflite/contract';
 import { together, type Context, type Handlers } from '@inflite/server';
-import { KEPT, RESERVED, reserved } from './names.ts';
+import { waits, worksAt } from './names.ts';
 import { publish } from './found.ts';
-import { crossedOf, usesGen1 } from './old/index.ts';
-import { nameHash, plainOf } from './receive.ts';
 import { rethread } from './store.ts';
-import { DAY, broke, domainOf, lower, type Env } from './env.ts';
+import { broke, domainOf, type Env } from './env.ts';
 
 type Given = AnswerOf<'mail.give'>;
 type Note = NonNullable<FoundJob['tell']>[number];
 /** Whether an account (`a`, as SQL) has Mail. No row: they had something here before anyone had to be let in. */
-const ON = (a: string) => `coalesce((SELECT mail FROM allowed WHERE account = ${a}), EXISTS (SELECT 1 FROM addresses WHERE account = ${a}) OR EXISTS (SELECT 1 FROM mailboxes WHERE account = ${a}) OR EXISTS (SELECT 1 FROM domains WHERE account = ${a}) OR EXISTS (SELECT 1 FROM threads WHERE account = ${a}))`;
+const ON = (a: string) => `coalesce((SELECT mail FROM allowed WHERE account = ${a}), EXISTS (SELECT 1 FROM mailboxes WHERE account = ${a}) OR EXISTS (SELECT 1 FROM domains WHERE account = ${a}) OR EXISTS (SELECT 1 FROM threads WHERE account = ${a}))`;
 export const isOn = ON;
 /** For the clock: left out of whatever it's about to do. */
 export const NOT_OFF = 'account NOT IN (SELECT account FROM allowed WHERE mail = 0)';
@@ -44,57 +42,36 @@ export const UNSENT = 'Your message wasn’t sent';
 
 /* ---- the owner's page ---- */
 const ROWS = `WITH them AS (SELECT account FROM allowed UNION SELECT account FROM addresses UNION SELECT account FROM mailboxes UNION SELECT account FROM domains)
-  SELECT t.account, ${ON('t.account')} AS mail, (SELECT address FROM addresses WHERE account = t.account) AS address, (SELECT home FROM allowed WHERE account = t.account) AS home, (SELECT count(*) FROM mailboxes WHERE account = t.account AND address <> '' AND state <> 'signed-out') AS boxes FROM them t`;
+  SELECT t.account, ${ON('t.account')} AS mail, (SELECT address FROM addresses WHERE account = t.account AND ${worksAt('?1')}) AS address, (SELECT count(*) FROM mailboxes WHERE account = t.account AND address <> '' AND state <> 'signed-out') AS boxes FROM them t`;
 type Row = Omit<Given, 'mail'> & { mail: number };
 const said = (r: Row): Given => ({ ...r, mail: !!r.mail });
-const rowOf = async (env: Env, account: string): Promise<Given> => { const r = await env.DB.prepare(`${ROWS} WHERE t.account = ?1`).bind(account).first<Row>(); return r ? said(r) : { account, mail: false, address: null, home: null, boxes: 0 }; };
-/** The owner's own domain, and why nobody can be given an address there yet. Until its mail comes straight here, what's sent to one would reach the owner's older Mail. */
-async function homeFor(env: Env, owner: Actor): Promise<{ domain: string; why: string | null } | null> {
-  const [had, crossing] = await Promise.all([env.DB.prepare('SELECT domain FROM domains WHERE account = ?1').bind(owner.account).first<string>('domain'), crossedOf(env.DB, owner.account)]), domain = had ?? (lower(env.HOME_DOMAIN) || null); if (!domain) return null;
-  const why = !had || await usesGen1(env, owner) || crossing && crossing.state !== 'on' ? `Your mail at ${domain} is still kept by the older InFlite. Bring it across first, and then you can give people addresses there.` : crossing && crossing.direct === null ? `Mail to ${domain} still goes to the older InFlite first. Once it comes straight here, you can give people addresses there.` : null;
-  return { domain, why };
+const rowOf = async (env: Env, account: string): Promise<Given> => { const r = await env.DB.prepare(`${ROWS} WHERE t.account = ?2`).bind(domainOf(env), account).first<Row>(); return r ? said(r) : { account, mail: false, address: null, boxes: 0 }; };
+async function given({ env }: Context<'mail.given', Env>): Promise<AnswerOf<'mail.given'>> {
+  const [{ results }, no] = await Promise.all([env.DB.prepare(ROWS).bind(domainOf(env)).all<Row>(), waits(env)]); return { people: results.map(said), domain: domainOf(env), wait: no && `Nobody can choose an address yet. ${no}` };
 }
-async function given(c: Context<'mail.given', Env>): Promise<AnswerOf<'mail.given'>> {
-  const [{ results }, home] = await Promise.all([c.env.DB.prepare(ROWS).all<Row>(), homeFor(c.env, c.actor)]); return { people: results.map(said), domain: domainOf(c.env), home };
-}
-/** An address at the owner's domain, if it's one that can be this person's. It may have been theirs before. */
-async function named(c: Context<'mail.give', Env>, name: string, account: string): Promise<{ address: string; domain: string }> {
-  const { env, actor } = c, db = env.DB, home = await homeFor(env, actor), no = (why: string) => new Refused('cannot', why, { field: 'name' }); if (!home) throw no('You don’t have a domain of your own here to give addresses at.'); if (home.why) throw no(home.why);
-  const address = `${name}@${home.domain}`, plain = plainOf(name); if (name.includes('..')) throw new Refused('bad_request', 'Two dots can’t be next to each other.', { field: 'name' });
-  const { results } = await db.prepare('SELECT address, account FROM home_addresses WHERE domain = ?1').bind(home.domain).all<{ address: string; account: string }>(), had = results.find((r) => r.address === address);
-  if (had?.account === account) return { address, domain: home.domain };
-  if (had) throw no(had.account === actor.account ? `${address} is one of your own.` : `${address} is somebody else’s.`);
-  if (RESERVED.has(plain) || KEPT.has(name) || reserved(plain)) throw no(`${address} is kept for InFlite and for looking after the domain. Choose another name.`);
-  if (await db.prepare('SELECT 1 FROM retired WHERE hash = ?1').bind(await nameHash(address)).first()) throw no(`${address} was somebody’s who has left. Nobody else can have it.`);
-  if (results.some((r) => r.account !== account && plainOf(r.address.split('@')[0]!) === plain)) throw no(`That’s too close to an address that’s already someone’s. Choose another name.`);
-  // (what's come to it was theirs, and more may: whoever wrote it meant them)
-  if (await db.prepare("SELECT 1 FROM messages WHERE account = ?1 AND state = 'received' AND (came = ?2 OR instr(coalesce(also, ''), json_quote(?2)) > 0 OR instr(people, ' ' || ?2 || ' ') > 0) LIMIT 1").bind(actor.account, address).first()) throw no(`You’ve had mail at ${address}, so it can’t be anyone else’s. Choose another name.`);
-  if (await db.prepare('SELECT 1 FROM manners WHERE account = ?1 AND address = ?2').bind(actor.account, address).first()) throw no(`${address} is one of your own.`);
-  return { address, domain: home.domain };
-}
-const PLACED = 'Mail was turned off for you before this went. If Mail comes back, you can send it then.';
+const PLACED = 'Mail was turned off for you before this went. If Mail comes back, you can send it then.', TAG = 'mail-access';
+/** Told once that Mail is theirs: to choose their address, if one can be chosen yet. */
+const yours = (account: string, choose: boolean): Note => ({ account, title: 'You can use Mail now', body: choose ? 'Choose your address.' : 'Connect a mailbox you have. You can choose an InFlite address a little later.', url: '/mail', tag: TAG, kind: 'account' });
 async function give(c: Context<'mail.give', Env>): Promise<Given> {
   const { env, body: b } = c, db = env.DB, account = c.params.id, now = +c.now; if (!c.actor.fresh) throw new Refused('confirm'); if (account === c.actor.account) throw new Refused('cannot', 'Mail is always on for you.');
-  if (!b.mail && b.name) throw new Refused('bad_request', 'Turn Mail on for them first.', { field: 'name' });
-  const was = await rowOf(env, account), to = b.name ? await named(c, b.name, account) : null, home = b.name === undefined ? was.home : to?.address ?? null, off = await db.prepare('SELECT off FROM allowed WHERE account = ?1').bind(account).first<number>('off');
-  if (was.mail === b.mail && was.home === home) return was;
-  const back = b.mail && off !== null, ops: (D1PreparedStatement | false | null)[] = [
-    to && db.prepare('INSERT INTO home_addresses (address, domain, account, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT DO NOTHING').bind(to.address, to.domain, account, now),
-    // (theirs only if the row is: two people given one name in the same moment, and one of them has it)
-    db.prepare(`INSERT INTO allowed (account, mail, home, at, off) SELECT ?1, ?2, ?3, ?4, ?5 WHERE ?3 IS NULL OR EXISTS (SELECT 1 FROM home_addresses WHERE address = ?3 AND account = ?1) ON CONFLICT (account) DO UPDATE SET mail = ?2, home = ?3, at = ?4, off = ?5 RETURNING account`).bind(account, Number(b.mail), home, now, b.mail ? null : off ?? now),
-    // (given today by mistake, and never used: it needn't be kept from everyone else)
-    was.home !== null && was.home !== home && db.prepare("DELETE FROM home_addresses WHERE address = ?1 AND account = ?2 AND at > ?3 AND NOT EXISTS (SELECT 1 FROM messages WHERE account = ?2 AND (came = ?1 OR from_address = ?1 OR instr(people, ' ' || ?1 || ' ') > 0))").bind(was.home, account, now - DAY),
-    // (the days it was off aren't counted against what's in their Bin)
-    back && db.prepare('UPDATE threads SET binned = binned + ?2 WHERE account = ?1 AND binned > 0').bind(account, now - off),
+  const [was, off, no] = await Promise.all([rowOf(env, account), db.prepare('SELECT off FROM allowed WHERE account = ?1').bind(account).first<number>('off'), waits(env)]); if (was.mail === b.mail) return was;
+  // (on again while the older InFlite has the domain, what's written to them would come to the owner there)
+  if (b.mail && was.address && no) throw new Refused('cannot', `${was.address} can’t work just now, so Mail can’t be turned on again yet. ${no}`);
+  const back = b.mail && off !== null, ops: (D1PreparedStatement | false)[] = [
+    db.prepare('INSERT INTO allowed (account, mail, at, by, off) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (account) DO UPDATE SET mail = ?2, at = ?3, by = ?4, off = ?5').bind(account, Number(b.mail), now, c.actor.account, b.mail ? null : off ?? now),
     // (what hasn't been handed over doesn't go, now or later)
-    !b.mail && db.prepare("UPDATE messages SET state = 'failed', problem = ?2, leaves = NULL, pass = NULL WHERE account = ?1 AND state = 'sending' AND (claimed IS NULL OR (fetched IS NULL AND mailbox NOT IN ('inflite', 'gen1'))) RETURNING thread").bind(account, PLACED)];
-  const done = await together(db, ops), at = (i: number) => ops.slice(0, i).filter(Boolean).length; if (!done[at(1)]!.results.length) throw new Refused('cannot', `${home} is somebody else’s.`, { field: 'name' });
-  const stopped = b.mail ? [] : (done[at(4)]!.results as { thread: string }[]).map((r) => r.thread), threads = [...new Set(stopped)];
+    !b.mail && db.prepare("UPDATE messages SET state = 'failed', problem = ?2, leaves = NULL, pass = NULL WHERE account = ?1 AND state = 'sending' AND (claimed IS NULL OR (fetched IS NULL AND mailbox NOT IN ('inflite', 'gen1'))) RETURNING thread").bind(account, PLACED),
+    // (the days it was off aren't counted against what's in their Bin)
+    back && db.prepare('UPDATE threads SET binned = binned + ?2 WHERE account = ?1 AND binned > 0').bind(account, now - off)];
+  const done = await together(db, ops), stopped = b.mail ? [] : (done[1]!.results as { thread: string }[]).map((r) => r.thread), threads = [...new Set(stopped)];
   for (let i = 0; i < threads.length; i += 40) await db.batch(threads.slice(i, i + 40).flatMap((t) => rethread(db, account, t)));
-  const tell = (title: string, body: string, url: string): Note => ({ account, title, body, url, tag: 'mail-access', kind: 'account' });
-  if (was.mail && !b.mail) c.tell(tell('Mail is off for you now', `The owner of this InFlite turned it off. Everything in it is kept.${stopped.length ? ` ${stopped.length === 1 ? 'One message that was waiting to go wasn’t' : `${stopped.length} messages that were waiting to go weren’t`} sent.` : ''}`, '/'));
-  else if (b.mail && !was.mail) c.tell(tell('You have Mail', home ? `Your address is ${home}.` : was.address ? 'It’s back, with everything that was in it.' : 'Choose your address, or connect a mailbox you have.', '/mail'));
-  else if (home) c.tell(tell('You have a new address', `${home} is yours, in Mail.`, '/mail')); else c.tell(tell('An address has been taken back', `${was.home} isn’t yours to use now. What came to it is kept in Mail.`, '/mail'));
+  if (!b.mail) c.tell({ account, title: 'Mail is off for you now', body: `The owner of this InFlite turned it off. Everything in it is kept.${stopped.length ? ` ${stopped.length === 1 ? 'One message that was waiting to go wasn’t' : `${stopped.length} messages that were waiting to go weren’t`} sent.` : ''}`, url: '/', tag: TAG, kind: 'account' });
+  else c.tell(back || was.address ? { account, title: 'You can use Mail again', body: 'It’s back, with everything that was in it.', url: '/mail', tag: TAG, kind: 'account' } : yours(account, !no));
   c.touch(account, 'mail'); c.touch(account, 'account'); if (back) c.later(publish(env, account, now).catch((e) => broke('found', e))); return rowOf(env, account);
+}
+/** Addresses can be chosen from now on, so whoever was given Mail before then is told. */
+export async function opened(env: Env): Promise<void> {
+  if (await waits(env)) return; const { results } = await env.DB.prepare(`SELECT account FROM allowed WHERE mail = 1 AND by IS NOT NULL AND NOT EXISTS (SELECT 1 FROM addresses a WHERE a.account = allowed.account AND ${worksAt('?1', 'a.address')})`).bind(domainOf(env)).all<{ account: string }>();
+  for (const { account } of results) await env.FOUND.send({ do: 'found', account, items: [], tell: [{ account, title: 'You can choose your address now', body: `It’s one at ${domainOf(env)}, in Mail.`, url: '/mail', tag: TAG, kind: 'account' }], touched: [{ space: account, kind: 'mail' }] });
 }
 export const allowedViews: Pick<Handlers<'mail', Env>, 'mail.access' | 'mail.give' | 'mail.given'> = { 'mail.access': async (c) => ({ on: await mayUse(c.env, c.actor, +c.now) }), 'mail.give': give, 'mail.given': given };

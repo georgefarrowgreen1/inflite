@@ -1,4 +1,5 @@
-// Mail for InFlite addresses, received and sent. Email Routing hands it whatever comes to MAIL_DOMAIN.
+// Mail: what InFlite sends itself, from noreply@MAIL_DOMAIN, and people's own. Email Routing hands it whatever comes to MAIL_DOMAIN
+// once the owner's mail has moved here.
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "inflite2-mail",
@@ -17,8 +18,8 @@
   "queues": { "producers": [{ "binding": "FOUND", "queue": "inflite2-jobs" }] },
   // the owner's mailbox stays in the first generation's Mail, and is shown from there
   "services": [{ "binding": "GEN1MAIL", "service": "inflite-email" }],
-  // (HOME_DOMAIN: the one domain that’s all one person’s)
-  "vars": { "MAIL_DOMAIN": "me.inflite.ai", "HOME_DOMAIN": "inflite.ai", "ORIGIN": "https://2.inflite.ai" },
+  // (HOME_DOMAIN: the owner's own domain. It's the same one, so an address someone chose is looked for before the owner's)
+  "vars": { "MAIL_DOMAIN": "inflite.ai", "HOME_DOMAIN": "inflite.ai", "ORIGIN": "https://2.inflite.ai" },
   "secrets": { "required": ["KEEP_KEY"] },
   "triggers": { "crons": ["* * * * *"] },
 
@@ -29,7 +30,7 @@
     "send_email": [{ "name": "EMAIL" }],
     "queues": { "producers": [{ "binding": "FOUND", "queue": "inflite2-next-jobs" }] },
     "services": [{ "binding": "GEN1MAIL", "service": "inflite2-next-gen1" }],
-    "vars": { "MAIL_DOMAIN": "me-next.inflite.ai", "HOME_DOMAIN": "home-next.inflite.ai", "ORIGIN": "https://2-next.inflite.ai" },
+    "vars": { "MAIL_DOMAIN": "home-next.inflite.ai", "HOME_DOMAIN": "home-next.inflite.ai", "ORIGIN": "https://2-next.inflite.ai" },
     "secrets": { "required": ["KEEP_KEY"] },
     "triggers": { "crons": ["* * * * *"] }
   } }

@@ -54,22 +54,24 @@ export async function appActor(w: World, token: string, resources: string[]): Pr
 }
 
 /** The request as the library sees it, checked again each time: it's never taken on trust from the page. */
-async function asked(w: World, request: string) {
+async function asked(w: World, a: Actor, request: string) {
   const api = need(w).api(w.env); let r: Library.AuthRequest, about: Library.ConsentDescription;
   try { r = await api.parseAuthRequest(new Request(`${w.own}${ALLOW}?${request.replace(/^\?/, '')}`)); about = await api.describeConsent(r); }
   catch (e) { const n = (e as Error).name; if (n !== 'AuthorizationError' && n !== 'CimdFetchError') throw e; throw new Refused('cannot', 'That app’s request isn’t right, so nothing was connected. Start again from the app.'); }
   if (!r.codeChallenge || r.codeChallengeMethod !== 'S256') throw new Refused('cannot', 'That app doesn’t connect safely enough, so nothing was connected.');
   const known = r.scope.filter((s): s is Scope => s in scopes);
   if (!known.length && r.scope.some((s) => s !== 'offline_access')) throw new Refused('cannot', 'That app asked for something InFlite doesn’t have.');
-  return { api, r, about, wants: known.length ? [...new Set(known)] : usual };
+  // (nothing of Mail's is offered to an app by someone who hasn't got Mail)
+  const all = known.length ? [...new Set(known)] : usual, mail = (s: Scope) => s.startsWith('mail:'), wants = !all.some(mail) || (await send(w, 'mail.access', { ...a, via: 'system' })).on ? all : all.filter((s) => !mail(s));
+  if (!wants.length) throw new Refused('cannot', 'That app only works with Mail, which you don’t have here. The owner of this InFlite can turn it on for you.'); return { api, r, about, wants };
 }
 export const allow: Special = {
-  'app.ask': async (w, _a, i) => {
-    const { about, wants } = await asked(w, i.query.request);
+  'app.ask': async (w, a, i) => {
+    const { about, wants } = await asked(w, a, i.query.request);
     return { name: about.clientName.trim().slice(0, 100) || 'An app', site: about.clientDomain ? `https://${about.clientDomain}` : null, scopes: wants, to: about.redirectHost, local: about.redirectIsLoopback, known: !!about.clientDomain };
   },
   'app.allow': async (w, a, i) => {
-    const { api, r, about, wants } = await asked(w, i.body.request);
+    const { api, r, about, wants } = await asked(w, a, i.body.request);
     if (!i.body.yes) return { url: need(w).deniedTo(r) };
     const agreed = [...new Set(i.body.scopes)]; if (!agreed.length) throw new Refused('bad_request', 'Choose at least one thing it may do.', { field: 'scopes' });
     if (agreed.some((s) => !wants.includes(s))) throw new Refused('bad_request', 'That’s more than the app asked for.', { field: 'scopes' });

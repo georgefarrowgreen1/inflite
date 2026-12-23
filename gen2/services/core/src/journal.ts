@@ -109,7 +109,9 @@ export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: 
 /** An entry about no one item: "Google Calendar added 212 things". */
 export const said = (c: Ctx, space: string, say: string, by: Entry['by'], who: string): Entry => ({ id: `jrn_${crypto.randomUUID().replaceAll('-', '')}`, at: +c.now, account: c.actor.account, space, item: null, by, who, why: null, say, did: 'said', before: null, after: null, version: null, plan: null, undoes: null });
 
-export const journal: Pick<Core, 'journal.list' | 'journal.undo'> = {
+export const journal: Pick<Core, 'journal.list' | 'journal.undo' | 'journal.say'> = {
+  /** Something another service did, that there's no item for: only the front door says so. */
+  async 'journal.say'(c) { await c.env.DB.batch(journalled(c.env.DB, c.body.entries.map((e) => said(c, e.space, e.say, 'you', c.actor.name)))); for (const e of c.body.entries) c.touch(e.space, 'items'); return { ok: true }; },
   async 'journal.list'(c) {
     const { item, space, cursor, limit } = c.query, db = c.env.DB, at = readCursor(cursor);
     const { results } = await db.prepare(`SELECT *, rowid AS n FROM journal WHERE space IN (SELECT value FROM json_each(?1)) AND (?2 IS NULL OR item = ?2) AND (?3 IS NULL OR at < ?3 OR (at = ?3 AND rowid < ?4)) ORDER BY at DESC, rowid DESC LIMIT ?5`)

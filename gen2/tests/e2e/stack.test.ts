@@ -32,7 +32,7 @@ test('mail arrives, is announced, and goes out again', { timeout: 90_000 }, asyn
 });
 test('a message is read by the quick reader, as the live site reads it', { timeout: 60_000 }, async () => {
   // (the other, which stands in for it when it can't be loaded, takes that name as it's written: utf-8''☕ tables.gif)
-  const raw = readFileSync(path(import.meta.dirname, '../../services/mail/reader/mail-read/corpus/mail-parser/eml/regressions/readme-example.eml'), 'latin1'); assert.deepEqual(await s.deliver('art@post.example', 'maya@me.inflite.ai', raw), {});
+  const raw = readFileSync(path(import.meta.dirname, '../../services/mail/reader/mail-read/corpus/mail-parser/eml/regressions/readme-example.eml'), 'latin1'); assert.deepEqual(await s.deliver('art@post.example', 'maya@inflite.ai', raw), {});
   const row = await until('the message is listed', () => maya.page.evaluate(async () => (await hands.data.call('mail.list', { query: {} })).threads.find((t) => /^Why not both/.test(t.subject)) ?? null));
   assert.deepEqual(await maya.page.evaluate(async (id) => (await hands.data.call('mail.thread', { params: { id }, query: {} })).messages[0]!.files.map((f) => f.name), row.id), ['Book about ☕ tables.gif']);
 });

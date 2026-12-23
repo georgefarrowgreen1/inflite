@@ -14268,6 +14268,228 @@
     "x-limit": 20
    }
   },
+  "/v2/mail/access": {
+   "get": {
+    "operationId": "mail.access",
+    "summary": "Whether you have Mail here: the owner always does, and turns it on for anyone else",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "on": {
+           "type": "boolean"
+          }
+         },
+         "required": [
+          "on"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/owner/mail": {
+   "get": {
+    "operationId": "mail.people",
+    "summary": "Who can use Mail, and what each has",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "people": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "account": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
+             "mail": {
+              "type": "boolean"
+             },
+             "address": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "boxes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "name": {
+              "type": "string"
+             },
+             "role": {
+              "type": "string",
+              "enum": [
+               "owner",
+               "member",
+               "guest"
+              ]
+             }
+            },
+            "required": [
+             "account",
+             "mail",
+             "address",
+             "boxes",
+             "name",
+             "role"
+            ]
+           }
+          },
+          "domain": {
+           "type": "string"
+          },
+          "wait": {
+           "anyOf": [
+            {
+             "type": "string",
+             "maxLength": 400
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "people",
+          "domain",
+          "wait"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   }
+  },
+  "/v2/owner/mail/{id}": {
+   "put": {
+    "operationId": "mail.give",
+    "summary": "Turn Mail on or off for someone. They choose their own address. It needs a fresh confirmation",
+    "tags": [
+     "owner"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "mail": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "mail"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "account": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+          },
+          "mail": {
+           "type": "boolean"
+          },
+          "address": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "boxes": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "account",
+          "mail",
+          "address",
+          "boxes"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
+   }
+  },
   "/v2/mail/threads": {
    "get": {
     "operationId": "mail.list",
@@ -15925,6 +16147,15 @@
           "asked": {
            "default": false,
            "type": "boolean"
+          },
+          "choose": {
+           "type": "boolean"
+          },
+          "wait": {
+           "type": [
+            "string",
+            "null"
+           ]
           }
          },
          "required": [
@@ -15969,7 +16200,7 @@
         "properties": {
          "name": {
           "type": "string",
-          "pattern": "^[a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9])$"
+          "pattern": "^[a-z0-9](?:[a-z0-9.-]{1,28}[a-z0-9])$"
          }
         },
         "required": [
@@ -16214,6 +16445,15 @@
           "asked": {
            "default": false,
            "type": "boolean"
+          },
+          "choose": {
+           "type": "boolean"
+          },
+          "wait": {
+           "type": [
+            "string",
+            "null"
+           ]
           }
          },
          "required": [
@@ -16236,6 +16476,74 @@
       "session": []
      }
     ],
+    "x-guests": false
+   }
+  },
+  "/v2/mail/names": {
+   "get": {
+    "operationId": "mail.name",
+    "summary": "Whether an InFlite address can be yours, or two or three that could be",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "name": "name",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "free": {
+           "type": [
+            "boolean",
+            "null"
+           ]
+          },
+          "why": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "ideas": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          }
+         },
+         "required": [
+          "free",
+          "why",
+          "ideas"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30,
     "x-guests": false
    }
   },
@@ -16469,6 +16777,15 @@
           "asked": {
            "default": false,
            "type": "boolean"
+          },
+          "choose": {
+           "type": "boolean"
+          },
+          "wait": {
+           "type": [
+            "string",
+            "null"
+           ]
           }
          },
          "required": [
@@ -16670,6 +16987,15 @@
           "asked": {
            "default": false,
            "type": "boolean"
+          },
+          "choose": {
+           "type": "boolean"
+          },
+          "wait": {
+           "type": [
+            "string",
+            "null"
+           ]
           }
          },
          "required": [

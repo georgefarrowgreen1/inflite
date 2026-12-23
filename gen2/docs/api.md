@@ -1050,6 +1050,22 @@ Say which payments were for which days of a bill. `money.past.keep`
 
 ## Mail
 
+### GET /v2/mail/access
+
+Whether you have Mail here: the owner always does, and turns it on for anyone else. `mail.access`
+
+- Who: signed in
+- Answer: `{ on: boolean }`
+
+### PUT /v2/owner/mail/{id}
+
+Turn Mail on or off for someone. They choose their own address. It needs a fresh confirmation. `mail.give`
+
+- Who: InFlite’s owner. At most 30 a minute
+- Sent in the address: `{ id: string }`
+- Sent in the body: `{ mail: boolean }`
+- Answer: `{ account: string, mail: boolean, address: string | null, boxes: whole number }`
+
 ### GET /v2/mail/threads
 
 Your mail. `mail.list`
@@ -1183,7 +1199,7 @@ Put a file with a message you’re writing: its id goes in `files`. `mail.attach
 Your addresses, and how each is treated. `mail.addresses`
 
 - Who: signed in, not a guest
-- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean }`
+- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean, choose?: boolean, wait?: string | null }`
 
 ### POST /v2/mail/addresses
 
@@ -1193,13 +1209,21 @@ Choose your InFlite address. `mail.claim`
 - Sent in the body: `{ name: string }`
 - Answer: `{ address: string }`
 
+### GET /v2/mail/names
+
+Whether an InFlite address can be yours, or two or three that could be. `mail.name`
+
+- Who: signed in, not a guest. At most 30 a minute
+- Sent in the query: `{ name?: string }`
+- Answer: `{ free: boolean | null, why: string | null, ideas: string[] }`
+
 ### PATCH /v2/mail/addresses
 
 How one of your addresses is treated. `mail.address.set`
 
 - Who: signed in, not a guest
 - Sent in the body: `{ address: string, name?: string, signature?: string, sort?: "people" | "updates" | null, notify?: "people" | "all" | "none", main?: true, mirror?: boolean }`
-- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean }`
+- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean, choose?: boolean, wait?: string | null }`
 
 ### POST /v2/mail/addresses/home
 
@@ -1215,7 +1239,7 @@ Stop using one of them. Its mail stays. `mail.address.remove`
 
 - Who: signed in, not a guest
 - Sent in the body: `{ address: string }`
-- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean }`
+- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean, choose?: boolean, wait?: string | null }`
 
 ### PATCH /v2/mail/settings
 
@@ -1223,7 +1247,7 @@ What’s the same for every address. `mail.settings`
 
 - Who: signed in, not a guest
 - Sent in the body: `{ signature?: string, others?: "keep" | "away", asked?: true }`
-- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean }`
+- Answer: `{ addresses: ({ address: string, main: boolean, kind: "inflite" | "connected", state: "on" | "signed-out", home: boolean, name: string, signature: string, sort: "people" | "updates" | null, notify: "people" | "all" | "none", mirror: "on" | "off" | "cannot", count: whole number })[], domain: string, home: { domain: string, others: "keep" | "away" } | null, signature: string, asked: boolean, choose?: boolean, wait?: string | null }`
 
 ### PUT /v2/mail/senders
 
@@ -1832,6 +1856,13 @@ How InFlite is running. `owner.look`
 - Who: InFlite’s owner. At most 30 a minute
 - Answer: `{ state: "fine" | "trouble", parts: { service: string, ok: boolean, ms: whole number, say?: string }[], troubles: ({ code: string, what: string, service: string, first: string, last: string, times: whole number, state: "watching" | "open" | "over" })[], gave: { id: string, what: string, why: string, at: string }[], jobs: { name: string, at: string, ok: boolean, say?: string }[], checks: ({ at: string, by: "itself" | "release" | "outside", ok: boolean, version?: string, say?: string })[], numbers: { label: string, n: whole number }[], unsure: whole number }`
 
+### GET /v2/owner/mail
+
+Who can use Mail, and what each has. `mail.people`
+
+- Who: InFlite’s owner
+- Answer: `{ people: ({ account: string, mail: boolean, address: string | null, boxes: whole number, name: string, role: "owner" | "member" | "guest" })[], domain: string, wait: string | null }`
+
 ### GET /v2/health
 
 Whether each part of InFlite is working. No numbers, no reasons, and nothing of anyone’s. `health`
@@ -1850,10 +1881,12 @@ Never served by the front door: only services bound to each other can call these
 | `app.grant` | identity | An outside app was allowed: keep it in the list of access |
 | `identity.export` | identity | Everything identity holds about an account |
 | `identity.reach` | identity | How and when an account may be reached, one that’s leaving too |
+| `identity.people` | identity | Everyone who’s here, for the front door to put names to what another service knows |
 | `identity.health` | identity | How identity is |
 | `identity.gone` | identity | Accounts whose fourteen days are up, for the front door to remove everywhere |
 | `identity.due` | identity | Notices whose time has come: the front door passes them on |
 | `identity.remove` | identity | Delete it all, last of the services |
+| `journal.say` | core | Something done in another service, in the History of each it’s about |
 | `money.watch` | core | Price alerts and evening summaries someone is due now, and when to look again |
 | `money.tally` | core | What someone’s investments and savings come to here, by the first InFlite’s own prices, to set beside its count |
 | `item.apply` | core | What a connector read: added, changed or gone |
@@ -1879,6 +1912,7 @@ Never served by the front door: only services bound to each other can call these
 | `spaces.enter` | core | An invitation accepted |
 | `core.export` | core | Everything core holds about an account |
 | `core.remove` | core | Delete it all |
+| `mail.given` | mail | Everyone who has or has had Mail, for the owner’s page |
 | `mail.ingest` | mail | A message a mailbox connector fetched |
 | `mail.out` | mail | One message waiting to leave through a connected mailbox, whole, with any Bcc still in its headers; not_found once it’s been taken back or sent |
 | `mail.sent` | mail | How sending it went |

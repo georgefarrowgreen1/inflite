@@ -25,10 +25,10 @@ export function world(o: Partial<Env> = {}) {
   const bucket = new Bucket(), jobs: Job[] = [], sent: Sent[] = [], mood = { send: null as null | (() => unknown), queue: true };
   const env: Env = {
     DB: testDb(join(import.meta.dirname, '../migrations')), MAIL: bucket as unknown as R2Bucket, KEEP_KEY: 'k'.repeat(40), HOLD: '30',
-    EMAIL: { async send(m) { await mood.send?.(); sent.push(m as unknown as Sent); return { messageId: `<out-${sent.length}@me.inflite.ai>` }; } }, FOUND: { async send(j) { if (!mood.queue) throw new Error('the queue is down'); jobs.push(structuredClone(j)); } }, ...o,
+    EMAIL: { async send(m) { await mood.send?.(); sent.push(m as unknown as Sent); return { messageId: `<out-${sent.length}@inflite.ai>` }; } }, FOUND: { async send(j) { if (!mood.queue) throw new Error('the queue is down'); jobs.push(structuredClone(j)); } }, ...o,
   };
-  // (these two have Mail. Whoever a test brings besides has what the owner's given them: ./allowed.test.ts)
-  void env.DB.exec("INSERT INTO allowed (account, mail, at) VALUES ('acc_ada', 1, 1), ('acc_tom', 1, 1)");
+  // (everyone the tests bring has been given Mail, but for those in ./allowed.test.ts)
+  void env.DB.exec("INSERT INTO allowed (account, mail, at) VALUES ('acc_ada', 1, 1), ('acc_tom', 1, 1), ('acc_eve', 1, 1), ('acc_eva', 1, 1), ('acc_other', 1, 1)");
   const t = tester('mail', handlers, env);
   return {
     env, bucket, jobs, sent, mood, t, ada: testActor({ account: 'acc_ada', name: 'Ada Marsh' }), tom: testActor({ account: 'acc_tom', name: 'Tom Reed' }),
@@ -42,7 +42,7 @@ export type World = ReturnType<typeof world>;
 let n = 0;
 /** A message as it comes. A header given as null is left out. */
 export function eml(o: Record<string, string | null | undefined> & { body?: string } = {}): string {
-  const { body = 'Hello there.', ...h } = o, all: Record<string, string | null | undefined> = { From: 'Maya Lane <maya@lane.example>', To: 'ada@me.inflite.ai', Subject: 'Hello', Date: new Date().toUTCString(), 'Message-ID': `<m${++n}@lane.example>`, 'MIME-Version': '1.0', 'Content-Type': 'text/plain; charset=utf-8', ...h };
+  const { body = 'Hello there.', ...h } = o, all: Record<string, string | null | undefined> = { From: 'Maya Lane <maya@lane.example>', To: 'ada@inflite.ai', Subject: 'Hello', Date: new Date().toUTCString(), 'Message-ID': `<m${++n}@lane.example>`, 'MIME-Version': '1.0', 'Content-Type': 'text/plain; charset=utf-8', ...h };
   return `${Object.entries(all).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => `${k}: ${v}`).join('\n')}\n\n${body}\n`;
 }
 export const proved = (domain: string) => `mx.cloudflare.net; dkim=pass header.d=${domain}; dmarc=pass header.from=${domain} policy.dmarc=reject; spf=pass`;

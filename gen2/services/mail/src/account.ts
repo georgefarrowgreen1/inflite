@@ -1,16 +1,16 @@
 // Everything mail holds about someone: written out for them, or gone for good.
 import { Refused } from '@inflite/contract';
 import { b64u, iso } from '@inflite/server';
-import { nameHash, plainOf } from './receive.ts';
+import { nameHash, worksAt } from './names.ts';
 import { filesOf, rethread } from './store.ts';
-import { binned, bodyOf, broke, keyOf, parsed, type Chip, type Env, type FileRow, type Row, type Who } from './env.ts';
+import { binned, bodyOf, broke, domainOf, keyOf, parsed, type Chip, type Env, type FileRow, type Row, type Who } from './env.ts';
 
 const enc = new TextEncoder(), plain64 = (b: Uint8Array) => { const s = b64u(b).replaceAll('-', '+').replaceAll('_', '/'); return s + '='.repeat((4 - s.length % 4) % 4); };
 /** All that's new since the first generation's mailbox could come here, whole. (`marks` and `carried` are only work to do: they aren't given out) */
-const HOME = ['domains', 'home_addresses', 'manners', 'settings', 'senders', 'stops', 'marks', 'misread', 'paid', 'crossings', 'carried', 'allowed'];
+const HOME = ['domains', 'home_addresses', 'manners', 'settings', 'senders', 'stops', 'marks', 'misread', 'paid', 'crossings', 'carried', 'allowed', 'former'];
 /** How much is read from storage for one answer: one request can only ask for so many things. */
 const READS = 3000, PAGE = 100;
-const TABLES = { domains: 'domain, others, at', home_addresses: 'address, domain, at', manners: 'address, name, signature, sort, notify, main', settings: 'signature', senders: 'address, name, sort, pictures, used, last', stops: 'list, address, way, state, said, at', misread: 'sender, kind, ref, at', paid: 'payee, at, pence, kind, per, category', crossings: 'area, state, started, switched, direct, old', allowed: 'mail, home, at, off',
+const TABLES = { domains: 'domain, others, at', home_addresses: 'address, domain, at', manners: 'address, name, signature, sort, notify, main', settings: 'signature', senders: 'address, name, sort, pictures, used, last', stops: 'list, address, way, state, said, at', misread: 'sender, kind, ref, at', paid: 'payee, at, pence, kind, per, category', crossings: 'area, state, started, switched, direct, old', allowed: 'mail, at, off', former: 'address, at',
   mailboxes: 'id, address, name, state, mirror', unwanted: 'address, at', bookings: 'id, message, kind, title, sub, starts, ends, zone, place, ref, from_place, to_place, status', occasions: 'series, was, starts, ends, off, title', parcels: 'id, message, shop, carrier, stage, win_from, win_to, due, delivered, return_by, ref, number', bills: 'id, message, kind, payee, category, amount, due, per' };
 
 /** As JSON, written as it's read, so that however much there is only a little is ever held at once. */
@@ -77,9 +77,8 @@ export async function unboxed(env: Env, account: string, mailbox: string): Promi
   await dropped(env, account, 'mailbox = ?2', mailbox);
 }
 export async function removed(env: Env, account: string): Promise<void> {
-  const db = env.DB, address = await db.prepare('SELECT address FROM addresses WHERE account = ?1').bind(account).first<string>('address');
-  // (first, so that nothing more comes in while the rest goes. The name is never given to anyone else, nor is one they had at the owner's domain)
-  const lent = (await db.prepare('SELECT address FROM home_addresses WHERE account = ?1 AND domain NOT IN (SELECT domain FROM domains WHERE account = ?1)').bind(account).all<{ address: string }>()).results.map((r) => r.address), over = await Promise.all([...(address ? [plainOf(address.split('@')[0]!)] : []), ...lent].map(nameHash));
+  // (first, so that nothing more comes in while the rest goes. A name that's been somebody's is never anyone else's, and one that worked is nobody's to be written to by either)
+  const db = env.DB, { results } = await db.prepare(`SELECT plain, ${worksAt('?2')} AS works FROM addresses WHERE account = ?1 UNION ALL SELECT plain, 0 FROM former WHERE account = ?1`).bind(account, domainOf(env)).all<{ plain: string; works: number }>(), over = await Promise.all(results.flatMap((r) => [r.plain, ...r.works ? [`${r.plain}@${domainOf(env)}`] : []]).map(nameHash));
   await db.batch([...over.map((h) => db.prepare('INSERT INTO retired (hash, at) VALUES (?1, ?2) ON CONFLICT DO NOTHING').bind(h, Date.now())), ...['addresses', 'home_addresses', 'domains'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(account)), db.prepare('DELETE FROM mailboxes WHERE account = ?1').bind(account)]);
   await dropped(env, account, '1 = 1');
   for (;;) { const l = await env.MAIL.list({ prefix: keyOf.all(account), limit: 1000 }); await binned(env, l.objects.map((o) => o.key)); if (!l.truncated) break; }

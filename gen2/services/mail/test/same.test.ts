@@ -90,7 +90,7 @@ test('every awkward message is read the same by both, whichever way it’s read,
   const crashes = join(here, 'mail-read/fuzz/crashes'), messages = [...corpus(), ...readdirSync(crashes).map((name) => ({ name, raw: new Uint8Array(readFileSync(join(crashes, name))) }))]; assert.ok(messages.length >= 395);
   for (const { name, raw } of messages) {
     let read: { html: string; text: string; subject: string; from: { email: string }; fromName: string; date: number; attachments: { filename: string; type: string; content: unknown; method: string | null }[] } | undefined;
-    for (const mode of ['js', 'rust', 'shadow']) read = await both(`${mode}: ${name}`, (m) => m.reader.readIncoming!(raw, { envelopeFrom: 'x@lane.example', id: 'msg_1', domain: 'me.inflite.ai', now }, mode, { log: () => {} })) as typeof read ?? read;
+    for (const mode of ['js', 'rust', 'shadow']) read = await both(`${mode}: ${name}`, (m) => m.reader.readIncoming!(raw, { envelopeFrom: 'x@lane.example', id: 'msg_1', domain: 'inflite.ai', now }, mode, { log: () => {} })) as typeof read ?? read;
     if (!read) continue; const { html, text, subject, fromName, date: at } = read, files = read.attachments.map((a) => ({ filename: a.filename, mimeType: a.type, content: a.content, method: a.method }));
     // (as whoever wrote it, and as a courier, a shop and a company whose messages are looked at)
     for (const sender of [read.from.email, 'no-reply@evri.com', 'orders@zara.com', 'hello@octopus.energy']) await found(`${name} from ${sender}`, { html, text, subject, fromName, files, at, sender });
