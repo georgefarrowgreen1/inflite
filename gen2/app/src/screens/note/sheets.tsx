@@ -24,7 +24,7 @@ export function SealSheet({ item, keep, onClose }: { item: Doc; keep: Keeper; on
   }
   return <Sheet title={`Seal this ${what}?`} onClose={onClose} footer={<Button kind="go" glyph="lock" disabled={busy || lock.busy} onClick={lock.open}>{busy || lock.busy ? 'Sealing' : 'Seal it'}</Button>}><Stack>{error && <Banner tone="bad">{error}</Banner>}{lock.trouble}{lock.sheet}
     <Text>Only your own devices will be able to open it. InFlite keeps it, but can’t read a word of it, its title included.</Text><Text>So search in Ask and on other people’s devices won’t find it, Ask can’t use it, and it can’t be shared. You can still find it here, on a device that’s open.</Text>
-    <Text>Its earlier versions are wiped, and it leaves the first InFlite if it’s there too. If you ever lose every way into your account, nobody can get it back.</Text>{files && <Text tone="mut">Files and pictures that are already with it stay as they are: they aren’t sealed.</Text>}</Stack></Sheet>;
+    <Text>Its earlier versions are wiped, and it leaves the older InFlite if it’s there too. If you ever lose every way into your account, nobody can get it back.</Text>{files && <Text tone="mut">Files and pictures that are already with it stay as they are: they aren’t sealed.</Text>}</Stack></Sheet>;
 }
 export function UnsealSheet({ item, keep, onClose }: { item: Doc; keep: Keeper; onClose: () => void }) {
   const [busy, set] = useState(false), [error, setError] = useState(''), what = kindOf(item), pictures = insideIn(keep.words.value.body), waits = pictures.length > 0 && !online.value;

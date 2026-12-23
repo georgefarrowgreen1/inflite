@@ -41,7 +41,7 @@ export interface Hands {
   /** stops what a connection is doing */ halt(id: string): Promise<void>;
   /** a connection's way out, as a sync has it */ open(id: string, actor: Actor): Promise<{ c: Connector; row: Row | null; api: Api }>;
   /** takes changes made here to their source, all that will go. How many it asked to have again later */ push(c: Connector, actor: Actor, api: Api): Promise<number>;
-  /** finishes a connection that's ending; or ends one, keeping what it gave */ finish(id: string): Promise<void>; leave(id: string): Promise<void>;
+  /** finishes a connection that's ending; or ends one, and what it gave stays or goes */ finish(id: string): Promise<void>; leave(id: string, keep: boolean): Promise<void>;
   /** connects a calendar by its address, and says which connection it is */ follow(actor: Actor, url: string, name: string): Promise<string>;
   spread(touched: Touched[]): Promise<void>; /** tells their screens to look again */ news(): void;
 }
@@ -70,6 +70,8 @@ export const rowsIn = async (env: Env, account: string, area?: string) => (await
 export const rowIn = (env: Env, account: string, area: string, part: string) => env.DB.prepare('SELECT * FROM moves WHERE account = ?1 AND area = ?2 AND part = ?3').bind(account, area, part).first<MoveRow>();
 /** Between two steps that nothing else may come between: its connection neither reads nor writes. (One that's waiting at the start has nothing half done, and one that's stuck is as it was.) */
 export const busy = (r: Pick<MoveRow, 'state' | 'step'> | null | undefined) => !!r && (r.state === 'moving' || r.state === 'returning' || r.state === 'waiting' && r.step !== 'send');
+/** They've been asked about those that have gone there, or have said to keep them, and it hasn't moved yet: the ordinary reading takes none away. */
+export const keeping = (r: MoveRow | null | undefined) => !!r && (r.state === 'stuck' && wasOf(r).needs === 'answer' || (r.state === 'stuck' || r.state === 'waiting') && !!wasOf(r).keep);
 const wanting = (r: MoveRow) => r.state === 'moving' || r.state === 'waiting' || r.state === 'returning' || r.state === 'moved' && r.step !== 'done';
 /** Lays `was` over what's written for a part, whatever it's doing. */
 export const lay = (env: Env, r: Pick<MoveRow, 'account' | 'area' | 'part'>, was: Record<string, unknown>) => env.DB.prepare('UPDATE moves SET was = json_patch(was, ?4) WHERE account = ?1 AND area = ?2 AND part = ?3').bind(r.account, r.area, r.part, JSON.stringify(was));
@@ -176,7 +178,7 @@ export async function visit(h: Hands, actor: Actor): Promise<void> {
   for (const area of MoveId.options) {
     const m = moverOf(h.d, area), rows = all.filter((r) => r.area === area); if (!m) continue;
     const ran = rows.filter((r) => wasOf(r).run); for (const r of ran) await h.env.DB.batch([lay(h.env, r, { run: null }), h.env.DB.prepare("UPDATE moves SET step = 'after' WHERE account = ?1 AND area = ?2 AND part = ?3 AND state = 'moved'").bind(h.account, area, r.part)]);
-    if (ran.length || actor.gen1 && rows.some(signedOut)) stir(h, area, m.parts); else if (rows.some((r) => wanting(r) || r.state === 'stuck' && !mayMove(h.env, area, actor))) h.ring(`move:${area}`, h.d.now() + 5000);
+    if (ran.length || actor.gen1 && rows.some(signedOut) || actor.gen1gone && rows.some((r) => r.step === 'hush')) stir(h, area, m.parts); else if (rows.some((r) => wanting(r) || r.state === 'stuck' && !mayMove(h.env, area, actor))) h.ring(`move:${area}`, h.d.now() + 5000);
     // (or what of it was only stopped when it might no longer move)
     const back = rows.filter((r) => r.state === 'back'); if (actor.gen1 && allows(h.env, area) === 'all' && mayMove(h.env, area, actor) && (!rows.length || back.length && back.every((r) => wasOf(r).off))) await begin(h, area, m, { asked: {} });
   }
@@ -191,7 +193,8 @@ const SIGN_IN = 'Sign in to the older InFlite once to carry on.', signedOut = (r
 function trouble(h: Hands, r: MoveRow, e: unknown, fails: number): Went {
   const code = e instanceof Refused ? e.code : null, soon = Math.max(e instanceof TryLater ? e.seconds : e instanceof Refused ? e.extra.retry ?? 0 : 0, backoff(fails, h.d.random(), 60, 6 * 3600)), past = r.state === 'moved' || r.state === 'returning';
   if (e instanceof SignedOut || code === 'source_signed_out') return past ? { note: r.state === 'moved' ? r.note : SIGN_IN, again: Math.max(soon, 3600) } : { state: 'waiting', note: SIGN_IN, again: Math.max(soon, 3600) };
-  if (e instanceof TryLater || code !== null && ['source_down', 'busy', 'slow_down', 'changed_elsewhere'].includes(code)) return fails < 3 || r.state === 'moved' ? { again: soon } : { ...past ? {} : { state: 'waiting' as const }, note: 'The older InFlite isn’t answering. This carries on when it does.', again: soon };
+  // (one that isn't asked again for a while stands still till then, so it's said at once, as carry.ts does)
+  if (e instanceof TryLater || code !== null && ['source_down', 'busy', 'slow_down', 'changed_elsewhere'].includes(code)) return fails < 3 && soon < 240 || r.state === 'moved' ? { again: soon } : { ...past ? {} : { state: 'waiting' as const }, note: 'The older InFlite isn’t answering. This carries on when it does.', again: soon };
   if (!(e instanceof Refused)) broke('move', e, { area: r.area, part: r.part, step: r.step });
   if (r.state === 'moved') return { again: Math.max(soon, 600) };
   if (code === 'cannot' && r.state !== 'returning') return { state: 'stuck', note: (e as Refused).message, again: null };
@@ -210,7 +213,7 @@ export async function moveOn(h: Hands, area: string): Promise<number | null> {
     if (h.signal.aborted) return null; const r = await rowIn(h.env, h.account, area, part); if (!r || !wanting(r)) break;
     const now = h.d.now(), due = h.recall(nextKey(r)); if (due === 'asked' || due && Number(due) > now || now - began > LOOK || steps++ >= STEPS) break;
     let w: Went; const k = failKey(r); h.remember(nextKey(r), 'going');
-    try { w = !actor.gen1 && !actor.gen1gone ? { ...r.state === 'moving' || r.state === 'waiting' ? { state: 'waiting' as const } : {}, ...r.state === 'moved' ? {} : { note: SIGN_IN }, again: 3600 } : r.state === 'returning' ? await m.back(h, actor, r) : await m.go(h, actor, r); h.remember(k, null); } catch (e) {
+    try { w = !actor.gen1 && !actor.gen1gone ? { ...r.state === 'moving' || r.state === 'waiting' ? { state: 'waiting' as const } : {}, ...r.state === 'moved' ? {} : { note: SIGN_IN }, again: 3600 } : r.state === 'returning' ? { note: null, ...await m.back(h, actor, r) } : await m.go(h, actor, r); h.remember(k, null); } catch (e) {
       if (h.signal.aborted || e instanceof Stopped) return h.signal.aborted ? null : h.d.now() + 5000;
       const fails = Number(h.recall(k) ?? 0) + 1; h.remember(k, String(fails)); w = trouble(h, r, e, fails);
     }
