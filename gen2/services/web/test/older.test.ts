@@ -1,5 +1,5 @@
 // Every ten minutes the front door asks what's still only in the first generation, and live keeps the answer for the tools.
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { PARTS, Refused, type Call, type Part, type RouteName, type Standing } from '@inflite/contract';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { PARTS, Part, Refused, type Call, type RouteName, type Standing } from '@inflite/contract';
 import { OWN, stage } from './fake.ts'; import type { Older } from '../src/older.ts'; import type { World } from '../src/env.ts';
 const { keepOlder, leansOn, standings, stillOlder } = await import('../src/older.ts'), { world } = await import('../src/router.ts'), job = (await import('../src/index.ts')).default;
 
@@ -47,6 +47,11 @@ test('nobody answers for a part that isn’t theirs', async () => {
 test('more than five hundred are asked about in lots, and one lot that fails is all of them', async () => {
   const all = Array.from({ length: 1201 }, (_, i) => `acc_${i}`), x = asks(all); assert.equal((await x.older()).get('mail')!.n, 0); assert.deepEqual(x.mail().map((a) => its(a.call).length), [500, 500, 201]); assert.deepEqual(x.mail().flatMap((a) => its(a.call)), all);
   x.s.answers['mail.stands'] = (c) => { if (its(c).length < 500) throw new Refused('busy'); return { rows: HERE(its(c), MAIL), rest: [] }; }; assert.equal((await x.older()).get('mail')!.n, 1201);
+});
+test('a guest who only ever had chats there leaves nothing once those are here, and nothing but those until then', async () => {
+  const chat = ['chat'] as Part[], x = asks(['acc_ada', 'acc_tom'], { guests: ['acc_tom'] }); x.s.answers['core.stands'] = () => ({ rows: HERE(['acc_ada'], Part.options.filter((p) => PARTS[p] === 'core')) }); x.s.answers['mail.stands'] = () => ({ rows: HERE(['acc_ada'], MAIL), rest: [] });
+  x.s.answers['chat.stands'] = () => ({ rows: HERE(['acc_ada'], chat) }); const left = async () => [...(await x.older()).values()].filter((p) => p.n).map((p) => p.part), whose = async () => (await x.quietly(() => leansOn(x.w))).it.whose; assert.deepEqual(await left(), chat); assert.deepEqual(await whose(), { chat: ['acc_tom'] });
+  x.s.answers['chat.stands'] = (c) => ({ rows: HERE(its(c), chat) }); assert.deepEqual(await left(), []); assert.deepEqual(await whose(), {});
 });
 test('mail is asked as whoever’s InFlite this is, by the front door itself, and as nobody when that isn’t known', async () => {
   const x = asks(['acc_ada'], { owner: 'acc_maya' }); await x.older(); const [a] = x.mail(); assert.deepEqual([a!.call.actor!.account, a!.call.actor!.role, a!.call.actor!.via], ['acc_maya', 'owner', 'system']); const y = asks(['acc_ada']); await y.older(); assert.deepEqual([y.mail()[0]!.call.actor!.account, y.mail()[0]!.call.actor!.role], ['acc_inflite', 'member']);
