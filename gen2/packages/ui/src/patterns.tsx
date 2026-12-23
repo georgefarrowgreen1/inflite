@@ -1,7 +1,7 @@
 // The five shared patterns (moment, person, plan, receipt, sheet), and the frame they sit in.
 import type { ComponentChildren, TargetedClipboardEvent, TargetedDragEvent, TargetedKeyboardEvent } from 'preact';
 import { signal } from '@preact/signals';
-import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Avatar, Button, Check, Orb, RoundButton, Source, Tile } from './base.tsx';
 import { Glyph, type GlyphName } from './glyphs.tsx';
 
@@ -81,7 +81,8 @@ export function Sheet({ title, onClose, children, footer, open = true }: Kids & 
 export interface MenuItem { label: string; glyph?: GlyphName; onPick?: () => void; href?: string; on?: boolean; /** it has an address, but isn't a part of the place: Title keeps it in a menu */ aside?: true }
 export function Menu({ label, glyph = 'more', items, title }: { label: string; glyph?: GlyphName; items: MenuItem[]; title?: ComponentChildren }) {
   const [open, set] = useState(false), box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  // (the cursor's in it by the time it's seen, so a key pressed straight away isn't lost)
+  useLayoutEffect(() => {
     if (!open) return; const el = box.current!; (el.querySelector('.i-pop [aria-current], .i-pop button, .i-pop a') as HTMLElement | null)?.focus();
     const away = (e: Event) => { if (!el.contains(e.target as Node)) set(false); }; document.addEventListener('pointerdown', away); return () => document.removeEventListener('pointerdown', away);
   }, [open]);
