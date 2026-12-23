@@ -70,9 +70,11 @@ test('with no connection it’s the device that’s offline, on the shell’s li
   gives(null); await open('/status'); await answer('We can’t tell just now'); assert.deepEqual(await look(p, 'status-unknown', out), []); gives(says()); await p.getByRole('button', { name: 'Try again' }).click(); await answer('Everything’s working');
 });
 test('what fails says that InFlite knows, only when that part’s the one that’s down', { timeout: 90_000 }, async () => {
-  world.fail = '/v2/library'; gives(says({ mail: 'down' }, { state: 'some', say: 'Mail isn’t working' })); const n = asked; await open('/library');
-  await p.waitForFunction(() => /busy/.test(document.body.innerText)); await p.waitForTimeout(500); assert.ok(asked > n); assert.equal(await p.getByText('InFlite knows about this.', { exact: false }).count(), 0, 'Mail being down isn’t why');
-  gives(says({ day: 'down' }, { state: 'some', say: 'Your day isn’t working' })); await open('/library'); await p.getByText('InFlite knows about this.', { exact: false }).first().waitFor(); assert.deepEqual(await look(p, 'failed-known', out), []);
+  // (one that's been opened here before, with nothing in it, says so over what it had; one that hasn't has only that to say)
+  const kept = () => p.getByText('Nothing’s kept here yet'); await open('/library'); await kept().waitFor(); await p.waitForTimeout(300);
+  world.fail = '/v2/library'; gives(says({ mail: 'down' }, { state: 'some', say: 'Mail isn’t working' })); const n = asked; await open('/library'); await p.getByText('InFlite is busy.', { exact: false }).waitFor(); assert.equal(await kept().count(), 1); assert.deepEqual(await look(p, 'failed-over-none', out), []);
+  await open('/library?kind=trip'); await p.getByText('Your Library couldn’t be opened').waitFor(); await p.getByText('InFlite is busy.', { exact: false }).waitFor(); await p.waitForTimeout(500); assert.ok(asked > n); assert.equal(await p.getByText('InFlite knows about this.', { exact: false }).count(), 0, 'Mail being down isn’t why');
+  gives(says({ day: 'down' }, { state: 'some', say: 'Your day isn’t working' })); await open('/library'); await p.getByText('InFlite knows about this.', { exact: false }).first().waitFor(); assert.equal(await kept().count(), 1); await open('/library?kind=trip'); await p.getByText('InFlite knows about this.', { exact: false }).first().waitFor(); assert.deepEqual(await look(p, 'failed-known', out), []);
   await p.getByRole('link', { name: 'See what’s happening' }).first().click(); await answer('Your day isn’t working'); assert.equal(new URL(p.url()).pathname, '/status'); world.fail = '';
   assert.deepEqual(maya.errors, []);
 });

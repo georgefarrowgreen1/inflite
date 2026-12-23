@@ -84,7 +84,8 @@ function List({ first, query, choosing, empty, filtered }: { first: Got; query: 
   useEffect(() => { if (!offline) return; void items.all((i) => fits(i, query)).then((all) => set(all.sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 200))); }, [offline, query.kind, query.space, query.folder, now]);
   if (offline && own) return own.length ? <Lines of={own} words={words} choosing={choosing} /> : <Failed error={error!} what="Your Library" onRetry={() => { void first.refresh(); }} />;
   if (!data) return error && !first.waiting ? <Failed error={error} what="Your Library" onRetry={() => { void first.refresh(); }} /> : <Waiting lines={5} label="Opening your Library" />;
-  if (!data.items.length) return filtered ? <Empty title="Nothing here">Nothing of this kind is kept here. Show everything to see the rest.</Empty> : <>{empty}</>;
+  // (nothing in it when it was last looked at: that may not be so now, and isn't said as if it were)
+  if (!data.items.length) return <>{error && error.code !== 'offline' && <Older of={first} />}{filtered ? <Empty title="Nothing here">Nothing of this kind is kept here. Show everything to see the rest.</Empty> : empty}</>;
   return <Stack gap={3}><Older of={first} />{key.value === 'locked' && data.items.some((x) => x.sealed) && <Locked />}<Lines of={data.items} words={words} choosing={choosing} />{data.next && <Next query={query} cursor={data.next} words={words} choosing={choosing} />}</Stack>;
 }
 /** The next page, once it's asked for, and the one after that. */
