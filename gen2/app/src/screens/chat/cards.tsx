@@ -6,7 +6,7 @@ import { useRef, useState } from 'preact/hooks';
 import { Banner, Button, Choice, Field, Grid, Line as Across, Out, Row, Rows, Select, Sheet, Stack, TalkCard, Text, Written, say } from '@inflite/ui';
 import type { Item, NewItem } from '@inflite/contract';
 import { edit, mark, type Card, type Chat, type Line, type Mark } from '../../chat/index.ts';
-import { did, failed, items, load, me, newId, online, useItem, useRoute, type Change } from '../../data.ts';
+import { CallFailed, did, failed, items, load, me, newId, online, useItem, useRoute, type Change } from '../../data.ts';
 import { act } from '../../parts/acts.tsx';
 import { useLatest } from '../../parts/doing.tsx';
 import { begins, blank, bodyOf, check, endDay, type Draft } from '../../parts/draft.ts';
@@ -31,7 +31,7 @@ export function looks(all: Moment[], x: Then, zone: string, sure: boolean): { ha
   const own = (m: Moment) => m.type === 'event' && m.title.trim() === x.title.trim() && (x.starts ? !!m.at && Date.parse(m.at) === Date.parse(x.starts) : m.slot === 'all-day'), has = all.some(own), rest = all.filter((m, i) => BUSY.has(m.type) && !own(m) && all.findIndex((y) => y.id === m.id) === i);
   const from = x.starts ? Date.parse(x.starts) : 0, to = x.starts ? endOf(x.starts, x.ends) : Infinity, timed = rest.filter((m) => m.slot === 'timed' && m.at && Date.parse(m.at) < to && endOf(m.at, m.until) > from).sort((a, b) => a.at! < b.at! ? -1 : 1), one = timed[0], whole = rest.find((m) => m.slot === 'all-day'), name = (m: Moment) => m.title || 'Something';
   if (one) return { has, say: `${name(one)} ${one.until && Date.parse(one.at!) <= from ? 'until' : 'at'} ${timeAt(zone, one.until && Date.parse(one.at!) <= from ? one.until : one.at!)}${timed.length > 1 ? `, and ${timed.length - 1} more` : ''}` };
-  return { has, say: whole ? `${name(whole)}, all day` : sure ? 'You’re free' : '' };
+  return { has, say: whole ? `${name(whole)}, all day` : sure && !has ? 'You’re free' : '' };
 }
 /** The same, followed as their day changes. Nothing until it's known, or for what's been and gone. */
 function useLooks(x: Then | null, on = true): { has: boolean; say: string } {
@@ -67,6 +67,7 @@ export function Shared({ of, chat }: { of: Line; chat: Chat }) {
   }
 }
 
+// (what's looked for, to know that it's near, is inside the card: a card's only kept to the screen's width where it's put straight into a message)
 function AnEvent({ of, chat, card }: { of: Line; chat: Chat; card: Of<'event'> }) {
   const { zone, now, today } = useNow(), [ref, near] = useNear(), look = useLooks(card, near), { mine, put } = useMine(of), [open, set] = useState(false), busy = useRef(false), been = over(card, zone, now), may = of.can.mark && !been, long = (card.notes?.length ?? 0) > 160;
   const by = (s: Mark['say']) => namesOf(of.marks.filter((m) => m.mark.say === s), chat), yes = by('yes'), maybe = by('maybe'), no = by('no');
@@ -80,10 +81,10 @@ function AnEvent({ of, chat, card }: { of: Line; chat: Chat; card: Of<'event'> }
     } catch (e) { tell(e); } finally { busy.current = false; }
   };
   const one = (s: NonNullable<Mark['say']>, label: string) => <Button key={s} pressed={mine.say === s} label={`${label}: ${card.title}`} onClick={() => { void answer(s); }}>{label}</Button>;
-  return <div ref={ref}><TalkCard glyph="day" title={card.title} detail={[whenName(card, zone, today), card.place].filter(Boolean).join('. ')} actions={(may || long) && <>{may && [one('yes', 'I’m in'), one('maybe', 'Maybe'), one('no', 'Can’t')]}{long && <Button onClick={() => set(true)}>Read the rest</Button>}</>}>
+  return <TalkCard glyph="day" title={card.title} detail={[whenName(card, zone, today), card.place].filter(Boolean).join('. ')} actions={(may || long) && <>{may && [one('yes', 'I’m in'), one('maybe', 'Maybe'), one('no', 'Can’t')]}{long && <Button onClick={() => set(true)}>Read the rest</Button>}</>}><div ref={ref}><Stack gap={2}>
     {card.notes && <Written quiet>{long ? `${card.notes.slice(0, 140).trimEnd()}…` : card.notes}</Written>}{been ? <Text size={2} tone="mut">That’s been and gone.</Text> : (look.say || look.has) && <Text size={2}>{said(look.has && 'It’s in your day', look.say)}</Text>}
     {(yes.length > 0 || maybe.length > 0 || no.length > 0) && <Text size={2} live>{said(yes.length > 0 && they(yes, '’s in', yes[0] === 'you' && yes.length === 1 ? '’re in' : ' are in'), maybe.length > 0 && `${cap(listOf(maybe))} might be`, no.length > 0 && `${cap(listOf(no))} can’t`)}</Text>}
-    {open && <Sheet title={card.title} onClose={() => set(false)}><Written>{card.notes!}</Written></Sheet>}</TalkCard></div>;
+    </Stack></div>{open && <Sheet title={card.title} onClose={() => set(false)}><Written>{card.notes!}</Written></Sheet>}</TalkCard>;
 }
 
 function Times({ of, chat, card }: { of: Line; chat: Chat; card: Of<'times'> }) {
@@ -93,11 +94,11 @@ function Times({ of, chat, card }: { of: Line; chat: Chat; card: Of<'times'> }) 
   const settle = (to?: string) => { const { settled: _, ...rest } = card; return edit(of.id, { t: of.body?.t ?? '', at: of.body?.at, card: { ...rest, ...(to ? { settled: to } : {}) } }); };
   const choose = async (id: string, when: string) => { if (busy) return; set(id); try { await settle(id); say(`“${card.title}” is ${inside(when)}`, of.can.edit ? () => { void settle().catch(tell); } : undefined); } catch (e) { tell(e); } finally { set(''); } };
   const keep = async () => { if (busy || !at) return; set('keep'); try { if (await hadOf(at)) say(`“${card.title}” is in your day already`); else did(`“${card.title}” is in your day`, toMyDay(at, { place: card.place })); } catch (e) { tell(e); } finally { set(''); } };
-  if (at) { const all = who(at.id), been = over(at, zone, now); return <div ref={ref}><TalkCard glyph="day" title={card.title} detail={[whenName(at, zone, today), card.place].filter(Boolean).join('. ')} actions={!been && !look.has && <Button label={`Put it in my day: ${card.title}`} disabled={busy === 'keep'} onClick={() => { void keep(); }}>Put it in my day</Button>}>
-    <Text size={2} live>{said(been ? 'That’s been and gone' : 'This is the time that was chosen', all.length > 0 && can(all), look.has && 'It’s in your day', look.say)}</Text></TalkCard></div>; }
-  return <div ref={ref}><TalkCard glyph="clock" title={card.title} detail={[card.place, of.can.mark ? 'Tick each time you can make' : undefined].filter(Boolean).join('. ')}><Rows>{card.options.map((o) => <ATime key={o.id} of={o} title={card.title} near={near} who={who(o.id)} on={on.includes(o.id)}
-    onChange={of.can.mark ? (yes) => { picks.put(card.options.flatMap((x) => (x.id === o.id ? yes : on.includes(x.id)) ? [x.id] : [])); } : undefined} choose={mayChoose && who(o.id).length > 0 ? (when) => { void choose(o.id, when); } : undefined} busy={!!busy} />)}</Rows>
-    {picks.error ? <Text size={2} tone="bad" live>{picks.error.message}</Text> : !voted && <Text size={2} tone="mut">Nobody’s said yet.</Text>}</TalkCard></div>;
+  if (at) { const all = who(at.id), been = over(at, zone, now); return <TalkCard glyph="day" title={card.title} detail={[whenName(at, zone, today), card.place].filter(Boolean).join('. ')} actions={!been && !look.has && <Button label={`Put it in my day: ${card.title}`} disabled={busy === 'keep'} onClick={() => { void keep(); }}>Put it in my day</Button>}><div ref={ref}>
+    <Text size={2} live>{said(been ? 'That’s been and gone' : 'This is the time that was chosen', all.length > 0 && can(all), look.has && 'It’s in your day', look.say)}</Text></div></TalkCard>; }
+  return <TalkCard glyph="clock" title={card.title} detail={[card.place, of.can.mark ? 'Tick each time you can make' : undefined].filter(Boolean).join('. ')}><div ref={ref}><Rows>{card.options.map((o) => <ATime key={o.id} of={o} title={card.title} near={near} who={who(o.id)} on={on.includes(o.id)}
+    onChange={of.can.mark ? (yes) => { picks.put(card.options.flatMap((x) => (x.id === o.id ? yes : on.includes(x.id)) ? [x.id] : [])); } : undefined} choose={mayChoose && who(o.id).length > 0 ? (when) => { void choose(o.id, when); } : undefined} busy={!!busy} />)}</Rows></div>
+    {picks.error ? <Text size={2} tone="bad" live>{picks.error.message}</Text> : !voted && <Text size={2} tone="mut">Nobody’s said yet.</Text>}</TalkCard>;
 }
 /** (each looks at its own day, so that times months apart aren't months to ask for) */
 function ATime({ of: o, title, near, who, on, onChange, choose, busy }: { of: Of<'times'>['options'][number]; title: string; near: boolean; who: string[]; on: boolean; onChange?: (on: boolean) => void; choose?: (when: string) => void; busy: boolean }) {
@@ -119,7 +120,7 @@ function ANote({ card }: { card: Of<'note'> }) {
 }
 /** Sealed as any note of theirs is: InFlite couldn't read it in the chat, and it can't in the Library. */
 async function copyOf(card: Of<'note'>): Promise<Change> {
-  const s = await load(() => import('../../session.ts')); if (!await s.openKey()) throw new Error('Your account key isn’t open on this device, so this can’t be sealed. You can open it in Settings.');
+  const s = await load(() => import('../../session.ts')); if (!await s.openKey()) throw new CallFailed('cannot', 'Your account key isn’t open on this device, so this can’t be sealed. You can open it in Settings.');
   // (a list has no words of its own, so one that came with some is kept as a note, with its lines after them)
   const id = newId('document'), text = card.text?.trim(), list = text ? undefined : card.list, body = bodyOf([text, ...(text && card.list ? [card.list.map((l) => `${l.done ? '✓' : '•'} ${l.t}`).join('\n')] : [])].filter(Boolean).join('\n\n'));
   const sealed = await s.sealNote({ id, title: card.title, body, checks: list?.map((l) => ({ id: newId('document'), text: l.t, done: l.done })) }); return items.make({ id, type: 'document', title: '', sealed: true, data: { kind: list ? 'list' : 'note', sealed } });
@@ -129,7 +130,7 @@ async function copyOf(card: Of<'note'>): Promise<Change> {
 function APlace({ card }: { card: Of<'place'> }) {
   const at = card.lat !== undefined && card.lon !== undefined ? { lat: card.lat, lon: card.lon } : null;
   const keep = async () => { if (!at) return; try { if ((await items.all((i) => i.type === 'place' && samePlace(i.data, at) && i.title.trim() === card.name.trim()))[0]) say(`${card.name} is one of your places already`); else did(`${card.name} is one of your places`, items.make({ type: 'place', title: card.name, data: { ...at, ...(card.address ? { address: card.address } : {}), saved: true } })); } catch (e) { tell(e); } };
-  return <TalkCard glyph="pin" title={card.name} detail={card.address} actions={<><Out href={mapOf(at ?? [card.name, card.address].filter(Boolean).join(', '))} label={`Map of ${card.name}`}>Map</Out>{at && <><Button label={`Save ${card.name}`} onClick={() => { void keep(); }}>Save it</Button><Button href={spotHref({ ...at, label: card.name })} label={`Weather at ${card.name}`}>Weather there</Button></>}</>} />;
+  return <TalkCard glyph="pin" title={card.name} detail={card.address} actions={<><Out href={mapOf(at ?? [card.name, card.address].filter(Boolean).join(', '))} label={`Map of ${card.name}`}>Map</Out>{at && <><Button label={`Save it: ${card.name}`} onClick={() => { void keep(); }}>Save it</Button><Button href={spotHref({ ...at, label: card.name })} label={`Weather there: ${card.name}`}>Weather there</Button></>}</>} />;
 }
 
 /* ---- something in a space ---- */

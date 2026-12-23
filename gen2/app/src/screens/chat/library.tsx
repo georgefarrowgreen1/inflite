@@ -3,18 +3,18 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Row, Rows, Sheet, Stack, Text } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
 import type { Put } from '../../chat/index.ts';
-import { call, failed, items, online } from '../../data.ts';
+import { CallFailed, call, failed, items, online } from '../../data.ts';
 import { bytesOf } from '../../parts/kept-files.ts';
 import { FilePick } from '../../parts/pick.tsx';
 import { count } from '../../parts/words.ts';
 import { putsOf } from './photos.tsx';
 
-const LARGEST = 25 * 1024 * 1024, GONE = 'That file isn’t in your Library any more.';
+const LARGEST = 25 * 1024 * 1024, gone = () => new CallFailed('cannot', 'That file isn’t in your Library any more.');
 type One = { id: string; name: string; got?: File; bad?: string };
 async function read(f: Brief | Item, signal: AbortSignal): Promise<File> {
-  const item = 'data' in f ? f : (await items.all((i) => i.id === f.id))[0] ?? (await call('items.get', { params: { id: f.id } }).catch((e: unknown) => { throw failed(e).code === 'not_found' ? new Error(GONE) : e; })).item;
-  if (item?.type !== 'document' || item.data.kind !== 'file') throw new Error(GONE);
-  try { return await bytesOf(item as Parameters<typeof bytesOf>[0], signal); } catch (e) { throw failed(e).code === 'not_found' ? new Error(GONE) : e; }
+  const item = 'data' in f ? f : (await items.all((i) => i.id === f.id))[0] ?? (await call('items.get', { params: { id: f.id } }).catch((e: unknown) => { throw failed(e).code === 'not_found' ? gone() : e; })).item;
+  if (item?.type !== 'document' || item.data.kind !== 'file') throw gone();
+  try { return await bytesOf(item as Parameters<typeof bytesOf>[0], signal); } catch (e) { throw failed(e).code === 'not_found' ? gone() : e; }
 }
 /** `room`: how many more the message takes. */
 export function FromLibrary({ room, onDone, onClose }: { room: number; onDone(all: Put[]): void; onClose(): void }) {

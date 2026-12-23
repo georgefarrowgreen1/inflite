@@ -17,7 +17,7 @@ const nameOf = (kind: Had['kind']) => ({ photo: 'Photo', video: 'Video', voice: 
 /** Whether it's near enough to what's being looked at to be worth opening. It's let go of a while after it's gone by. */
 export function useNear() {
   const ref = useRef<HTMLDivElement>(null), [near, set] = useState(false);
-  useEffect(() => { let off: ReturnType<typeof setTimeout> | undefined; const o = new IntersectionObserver((all) => { clearTimeout(off); if (all.at(-1)!.isIntersecting) set(true); else off = setTimeout(() => set(false), 20e3); }, { rootMargin: '800px', scrollMargin: '800px' } as IntersectionObserverInit); o.observe(ref.current!); return () => { clearTimeout(off); o.disconnect(); }; }, []);
+  useEffect(() => { let off: ReturnType<typeof setTimeout> | undefined; const o = new IntersectionObserver((all) => { clearTimeout(off); if (all.at(-1)!.isIntersecting) set(true); else off = setTimeout(() => set(false), 20e3); }, { rootMargin: '100%', scrollMargin: '100%' } as IntersectionObserverInit); o.observe(ref.current!); return () => { clearTimeout(off); o.disconnect(); }; }, []);
   return [ref, near] as const;
 }
 type Src = string | null | undefined;
@@ -120,7 +120,8 @@ export function Going({ all, onChange }: { all: Put[]; onChange(all: Put[]): voi
   const items = all.map((p): StripItem => { const s = smalls.get(p.file); return { id: p.id, name: p.kind === 'file' ? p.name ?? 'File' : p.alt ? `${nameOf(p.kind)}: ${p.alt}` : nameOf(p.kind), src: p.kind === 'file' ? undefined : s?.src, glyph: p.kind === 'photo' ? 'image' : p.kind === 'video' ? 'video' : p.kind === 'voice' ? 'mic' : 'file', note: p.once ? 'Once' : p.kind === 'video' && s?.secs ? clock(s.secs) : undefined }; });
   // (only a photo by itself is offered to be seen once. One that is already stays so whatever's put beside it, until they say)
   const menu = (id: string): MenuItem[] => { const p = all.find((x) => x.id === id); return !p || p.kind !== 'photo' && p.kind !== 'video' ? [] : [{ label: p.alt ? 'Change what it’s of' : 'Describe it', glyph: 'edit', onPick: () => show(id) }, ...(p.kind === 'photo' && (p.once || all.length === 1) ? [{ label: p.once ? 'Let it be kept' : 'Let it be seen once', glyph: 'eye' as const, onPick: () => change(id, { once: p.once ? undefined : true }) }] : [])]; };
-  const bad = all.filter((p) => p.kind === 'photo' && smalls.get(p.file)?.bad), one = open && all.find((p) => p.id === open); if (!all.length) return <Strip items={[]} onRemove={() => {}} />;
+  const bad = all.filter((p) => p.kind === 'photo' && smalls.get(p.file)?.bad), one = open && all.find((p) => p.id === open);
+  // (there's always the strip, empty or not: it says what's been taken out)
   return <Stack gap={2}><Strip items={items} menu={menu} onRemove={(id) => onChange(now.current.filter((x) => x.id !== id))} onMove={(id, at) => { const rest = now.current.filter((x) => x.id !== id); onChange([...rest.slice(0, at), now.current.find((x) => x.id === id)!, ...rest.slice(at)]); }} />
     {bad[0] && <Banner tone="bad" action={<Button onClick={() => change(bad[0]!.id, { kind: 'file', once: undefined, alt: undefined })}>Send it as a file</Button>}>{UNREAD}</Banner>}{all.some((p) => p.once) && <Text size={2} tone="mut" live>{ONCE}</Text>}
     {one && <Describe of={one} src={smalls.get(one.file)?.src} onClose={(alt) => { show(null); if (alt !== (one.alt ?? '')) change(one.id, { alt: alt || undefined }); }} />}</Stack>;
