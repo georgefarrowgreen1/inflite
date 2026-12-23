@@ -10,7 +10,7 @@ async function having(all: [chat: string, by: string, what: string | Body, more?
   const { chats = [chatOf('cht_tom', 'Tom Reyes'), chatOf('cht_ride', 'Sunday riders', { kind: 'group' })] } = o;
   const db = memoryChats(), bodies = new Map<string, Body>(); let opened = 0;
   await db.write(all.map(([chat, by, what, more], i) => { const id = `msg_${i}`; bodies.set(id, typeof what === 'string' ? { v: 1, t: what } : what); return { in: 'said', put: { id, chat, by, at: new Date(17e11 + i * 1000).toISOString(), form: 2, n: 0, files: [], ...more } as Said }; }));
-  const find = searcher({ db, account: MAYA, shown: { chats: signal(chats), words: async (some) => { opened += some.length; return new Map(some.map((s) => [s.id, { body: bodies.get(s.id)! }])); } }, pause: async () => {}, ...(o.quiet ? { quiet: o.quiet } : {}) });
+  const find = searcher({ db, account: MAYA, shown: { chats: signal(chats), words: async (some) => { opened += some.length; return new Map(some.map((s) => [s.id, { body: bodies.get(s.id)! }])); } }, pause: async () => {}, now: () => 17e11 + 864e5, ...(o.quiet ? { quiet: o.quiet } : {}) });
   return { db, find, bodies, get opened() { return opened; }, async sees(q: string, chat?: string) { return (await find(q, chat)).map(shows); } };
 }
 

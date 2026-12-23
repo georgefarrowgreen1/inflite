@@ -9,7 +9,7 @@ import type { Outgoing } from '../parts/talk.ts';
 import type { ChatDb, Kept, Out, Write } from './store.ts';
 import type { Keeping } from './kept.ts';
 import { UNDRAWN } from './once.ts';
-import { KEEPS, goesBy, isPast, isStale, isWhole, sooner } from './days.ts';
+import { KEEPS, goesBy, isPast, isWhole, sooner } from './days.ts';
 import { goesAt, type Wire } from './wire.ts';
 
 /** What came of opening something. */
@@ -130,7 +130,7 @@ export function shown(d: ShownDeps): Shown {
   const waitingWords = (o: Out & { do: 'say' }, mine: Out[], was?: Body): Body | null | undefined => { const e = mine.filter((x): x is Out & { do: 'edit' } => x.do === 'edit' && x.id === o.id && x.trouble?.why !== 'no').at(-1), to = e ? had<Body | null>(`out ${e.turn}`, e.box) : null; if (to || to === undefined && was) return to ?? was; const b = had<Body | null>(`out ${o.turn}`, o.box); return b === undefined ? was : b; };
   /** The words that each chat's line in the list was last made of, and whose: they stay until what they're changed to is open, as in the chat. */ const lined = new Map<string, { id: string; body: Body | undefined }>();
   function lastLine(c: ChatRow, mine: Out[]): { line?: string; at: number; fresh?: { by?: string } } {
-    const tail = tails.value.get(c.id), hidden = new Set(mine.flatMap((o) => o.do === 'hide' ? [o.id] : [])), all = (tail?.said ?? []).filter((s) => !hidden.has(s.id) && !faded(s, c)), s = all.at(-1), waits = mine.filter((o): o is Out & { do: 'say' } => o.do === 'say' && !isStale(o, clock.value) && !all.some((x) => x.id === o.id)).at(-1), group = c.kind === 'group';
+    const tail = tails.value.get(c.id), hidden = new Set(mine.flatMap((o) => o.do === 'hide' ? [o.id] : [])), all = (tail?.said ?? []).filter((s) => !hidden.has(s.id) && !faded(s, c)), s = all.at(-1), waits = mine.filter((o): o is Out & { do: 'say' } => o.do === 'say' && !all.some((x) => x.id === o.id)).at(-1), group = c.kind === 'group';
     const wasOf = (id: string) => { const was = asleep ? undefined : lined.get(c.id); return was?.id === id ? was.body : undefined; }, lead = (by: string, words: string) => !group ? words : `${by === account ? 'You' : first(nameOf(by))}: ${words}`;
     if (waits) { const b = waitingWords(waits, mine, wasOf(waits.id)); lined.set(c.id, { id: waits.id, body: b ?? undefined }); return { ...(b ? { line: lead(account, d.short(b)) } : b === null ? { line: '' } : {}), at: Math.max(waits.at, ms(s?.at)) }; }
     const joined = joinedAt(c), at = Math.max(ms(s?.at), ms(c.last)) || joined, been = joined + KEEPS <= clock.value;
@@ -251,7 +251,7 @@ export function shown(d: ShownDeps): Shown {
       void more.value; const c = rows.value.get(w.chat.value ?? ''); if (!c) return []; const mine = outOf(c.id), hidden = new Set(mine.flatMap((o) => o.do === 'hide' ? [o.id] : [])), is = w.said.value.filter((s) => !hidden.has(s.id) && !faded(s, c)), has = new Set(is.map((s) => s.id));
       // (what comes once there's something to look at is drawn when its words are open: drawn before, it'd be read out without them, and grow under whoever's reading)
       const was = (id: string) => asleep ? undefined : lines.get(id)?.line, at = is.map((s) => lineOf(s, w.marks.value.get(s.id) ?? [], c, mine, was(s.id))); if (!drawn) drawn = w.ready.value && at.every((l) => l.not !== 'opening');
-      return [...(drawn ? at.filter((l) => l.not !== 'opening' || lines.has(l.id)) : at).map(same), ...(w.short.value ? [] : mine.flatMap((o) => o.do === 'say' && !has.has(o.id) && !hidden.has(o.id) && !isStale(o, clock.value) ? [same(lineOfOut(o, mine, was(o.id)))] : []))];
+      return [...(drawn ? at.filter((l) => l.not !== 'opening' || lines.has(l.id)) : at).map(same), ...(w.short.value ? [] : mine.flatMap((o) => o.do === 'say' && !has.has(o.id) && !hidden.has(o.id) ? [same(lineOfOut(o, mine, was(o.id)))] : []))];
     });
     let waited: Later[] = []; const later = computed<Later[]>(() => {
       const bodyOf = (id: string, key: string, sig: string) => { const b = had<Body | null>(key, sig); return b === undefined && !asleep ? waited.find((x) => x.id === id)?.body : b; };
