@@ -108,6 +108,25 @@ test('a feed’s events can still be linked and given an alert after the calenda
   const s = stage(); await s.apply(C, [event('e'), feed('1', 'School')]); await s.move(C, all('e')); const f = await s.named('Event 1'), n = await s.edit(f, { links: [(await s.named('Event e')).id], data: { alerts: [30] } }); assert.deepEqual([n.links.length, (n.data as { alerts?: number[] }).alerts, n.readonly, n.source], [1, [30], true, C]); assert.equal(await s.n('outbox'), 0);
 });
 
+const L = 'calendar-link~1a2b', stuck = async (s: ReturnType<typeof stage>, say: string, why: RegExp) => { const e = (await s.said()).find((x) => x.say === say)!; assert.equal(e.undo, 'cannot', say); assert.match(e.reason!, why); await assert.rejects(s.core.ok(ada, 'journal.undo', { params: { id: e.id } }), /cannot/); };
+test('what a feed says it has let go of isn’t put back by an undo: it’s here from its own address already, and nothing of it is written anywhere', async () => {
+  const s = stage(), xmas = { title: 'Christmas Day', starts: undefined, ends: undefined, allDay: '2026-12-25' }, bank = feed('1', 'Bank holidays', xmas); await s.apply(C, [event('e'), bank]); await s.move(C, all('e')); await s.apply(L, [{ ...bank, ref: 'x1' }], { whole: true }); await s.apply(C, [], { gone: ['feed:1'] });
+  const same = async (why: string) => { await stuck(s, 'Removed “Christmas Day”', /^It came from somewhere that doesn’t take changes\.$/); await s.named('Christmas Day'); assert.equal(await s.n('outbox'), 0, why); assert.deepEqual((await s.core.ok(ada, 'bin.list')).items, [], why); };
+  await same('moved'); await stuck(s, 'Your calendar lives in InFlite now. 1 came across.', /nothing to put back/); assert.equal((await s.named('Christmas Day')).source, L);
+  // (and once either has been disconnected, and what it gave is theirs)
+  for (const connector of [C, L]) { await s.core.ok(live, 'source.end', { body: { connector, keep: true } }); await same(`${connector} disconnected`); }
+});
+test('the same for a feed that’s been disconnected, kept or not; and what a calendar they can change let go of can still be put back', async () => {
+  for (const keep of [true, false]) { const s = stage(); await s.apply(L, [feed('1', 'Club'), feed('2', 'Club')], { whole: true }); await s.apply(L, [feed('2', 'Club')], { whole: true }); await stuck(s, 'Removed “Event 1”', /doesn’t take changes/); await s.core.ok(live, 'source.end', { body: { connector: L, keep } }); await stuck(s, keep ? 'Removed “Event 1”' : 'Changed something from a service you’ve disconnected', keep ? /doesn’t take changes/ : /wasn’t kept/); assert.equal((await s.list()).length, keep ? 1 : 0); }
+  const s = stage(); await s.apply('google', [event('e')]); await s.apply('google', [], { gone: ['e'] }); await s.core.ok(ada, 'journal.undo', { params: { id: (await s.said())[0]!.id } }); assert.deepEqual((await s.take('google')).map((x) => x.did), ['made']);
+});
+test('a feed’s event they removed while it was theirs comes out of the Bin, or back by an undo, as the feed’s own, and the older InFlite is told of neither', async () => {
+  for (const how of ['bin', 'undo']) {
+    const s = stage(), both = [event('e'), feed('1', 'Club')]; await s.apply(C, both); await s.core.ok(live, 'source.end', { body: { connector: C, keep: true } }); const { id } = await s.named('Event 1'), { journal } = await s.drop(await s.named('Event 1')); await s.apply(C, both); await s.move(C, all('e')); assert.equal((await s.back(C)).sent, 0); assert.deepEqual(await s.take(C), [], 'its going isn’t sent');
+    await (how === 'bin' ? s.core.ok(ada, 'bin.restore', { params: { id } }) : s.core.ok(ada, 'journal.undo', { params: { id: journal } })); const i = await s.named('Event 1'); assert.deepEqual([i.source, i.ref, i.readonly, await s.n('outbox')], [C, 'feed:1', true, 0], how); await s.apply(C, both); assert.equal((await s.named('Event 1')).id, id, 'read again, it’s the same one');
+  }
+});
+
 /* ---- going back ---- */
 test('going back gives each item its old ref, and sends only what changed', async () => {
   const s = stage(); await s.apply(N, ['a', 'b', 'c', 'd'].map((r) => note(r))); await s.move(N, all('a', 'b', 'c', 'd')); const b = await s.named('Note b'); await s.edit(b, { title: 'B, mine' }); await s.drop(await s.named('Note c')); const fresh = await s.make({ type: 'document', title: 'New', data: { kind: 'note', body: '<p>new</p>' } }), brief = await s.make({ type: 'document', title: 'Made and removed', data: { kind: 'note' } }); await s.drop(brief);

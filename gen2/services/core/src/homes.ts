@@ -105,7 +105,7 @@ const back: Handlers<'core', Env>['source.back'] = async (c) => {
   for (let turn = 0; ; turn++) {
     const home = await homeOf(db, me, part), was = JSON.parse(home?.was ?? '{}') as Was; if (!home || was.closed || was.told) return { left: 0, sent: 0, kept: 0 };
     const type = TYPE[part], { results: came } = await db.prepare('SELECT * FROM came WHERE account = ?1 AND source = ?2 AND settled = 0 ORDER BY ref LIMIT ?3').bind(me, part, limit).all<Came>(), rows = await findAll(db, came.map((k) => k.item)), writes: Write[] = []; let sent = 0, kept = 0, made = was.made ?? 0;
-    const put = (r: Row, o: Partial<Row>, push: boolean) => { writes.push({ was: r, now: { ...r, ...o, source: part, version: r.version + 1 }, push }); if (push) sent++; };
+    const put = (r: Row, o: Partial<Row>, push: boolean) => { const now: Row = { ...r, ...o, source: part, version: r.version + 1 }; writes.push({ was: r, now, push }); if (push && !now.readonly) sent++; };
     for (const k of came) {
       const r = rows.get(k.item), at = { ref: k.ref, mark: k.mark, chip: k.chip, readonly: k.readonly };
       // (one that's with someone else by now is theirs. One removed from a space they've left, or that has closed, goes there too)
