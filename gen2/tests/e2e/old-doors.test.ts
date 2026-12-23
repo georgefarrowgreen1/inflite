@@ -21,7 +21,7 @@ const another = async (run: (p: Page, c: BrowserContext) => Promise<void>, o: Br
 const keeps = (p: Page) => p.evaluate(async () => (await caches.keys()).includes('older-1'));
 /** What the older one there had and hadn't sent, left by its own page: it's that one's again for as long as its door isn't laid. Its worker opens it from the
  *  device once more after that, as it always has, and is let go of meanwhile. It's the next time that they come to the door. */
-const leave = async (p: Page, app: keyof typeof APPS) => { a.back(app); try { await p.goto(at(app)); await theirs(p, app); await button(p, 'Leave something here').click(); await p.getByText(/^Kept here/).waitFor(); await p.waitForFunction(() => !!navigator.serviceWorker.controller); await p.reload(); await until('it’s kept here', () => keeps(p)); } finally { a.lay(app); } await p.goto(at(app)); await theirs(p, app); await until('its worker has gone', async () => !await keeps(p)); };
+const leave = async (p: Page, app: keyof typeof APPS) => { a.back(app); try { await p.goto(at(app)); await theirs(p, app); await button(p, 'Leave something here').click(); await p.getByText(/^Kept here/).waitFor(); await p.waitForFunction(() => !!navigator.serviceWorker.controller); await p.reload(); await until('it’s kept here', () => keeps(p)); } finally { a.lay(app); } await p.goto(at(app)); await theirs(p, app); await until('its worker has gone', async () => !await keeps(p)); await p.goto('about:blank'); };
 
 test('with nothing left there, each goes straight to the screen that was asked for', { timeout: 180_000 }, async () => {
   const p = d.page;
@@ -60,5 +60,5 @@ test('the page there is right to look at and to use, on a phone, a tablet and a 
 });
 test('given back, the older one is there again with all that waited, whatever its door had put there', { timeout: 120_000 }, () => another(async (p, c) => {
   await p.goto(`${a.home}/auth/#${wayIn}`); await button(p, 'Tom').click(); await p.waitForURL(`${a.home}/`); await leave(p, 'chat'); await open(p, at('chat')); await p.getByRole('heading', { name: 'Before you go on' }).waitFor();
-  a.back('chat'); try { const q = await c.newPage(); await p.close(); await q.goto(at('chat')); await theirs(q, 'chat'); await q.getByText('Signed in as Tom.').waitFor(); await button(q, 'Count what’s here').click(); await q.getByText(/^[1-9]\d* kept here/).waitFor(); await until('and its own worker is back', async () => { await q.reload(); return keeps(q); }); } finally { a.lay('chat'); }
+  a.back('chat'); try { const q = await c.newPage(); await p.close(); await q.goto(at('chat')); await theirs(q, 'chat'); await q.getByText('Signed in as Tom.').waitFor(); await button(q, 'Count what’s here').click(); await q.getByText(/^[1-9]\d* kept here/).waitFor(); await q.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())!.update(); }); await until('its own worker is here', () => q.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!r?.active && !r.installing && !r.waiting; })); await q.reload(); await until('and keeps it again', () => keeps(q)); } finally { a.lay('chat'); }
 }));
