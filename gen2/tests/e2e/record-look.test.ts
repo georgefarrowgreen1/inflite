@@ -77,6 +77,25 @@ test('before a start, when it isn’t all well: a weak signal, none yet, locatio
   const lost = await open({ ready: [knows, () => { const real = navigator.geolocation; Object.defineProperty(navigator, 'geolocation', { value: { watchPosition: () => 1, clearWatch: () => real }, configurable: true }); indexedDB.open = () => { throw new DOMException('no', 'SecurityError'); }; }], missing: ['/v2/items/itm_way', '/v2/fitness/sessions/ses_gone'] }), r = await lost.tab('/fitness/record?route=itm_way&session=ses_gone'); await says(r, 'Finding you'); await says(r, 'You can start now. Distance starts when InFlite finds you.'); await says(r, /This window forgets everything when it’s closed/); assert.equal(await r.getByText('That one’s gone').count(), 2); assert.deepEqual((await lookAt(r, 'phone', 'before-lost', out)).wrong, []); await lost.done();
 });
 
+test('on a phone, nothing that’s said before a start is cut off, whatever’s followed and whatever isn’t here yet', { timeout: 90_000 }, async () => {
+  const cut = (p: Page) => p.locator('.i-li :is(p, b)').evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)), had = [planned.workout.name, WAY.title];
+  try { planned.workout = { ...planned.workout, name: 'Threshold, 3 by 10' }; WAY.title = 'Round the moor by Fenwick';
+    const { tab, w, done } = await open({ ready: [knows, bluetooth] }), p = await tab('/fitness/record?route=itm_way'); await says(p, 'Today’s is Threshold, 3 by 10'); await says(p, WAY.title); assert.deepEqual(await cut(p), []);
+    await press(p, 'Connect heart rate'); await says(p, /Red strap, 14\d/); await p.evaluate(async () => { const all = (await rl.here()).recorder.sensors.all as { value: { state: string }[] }; all.value = all.value.map((s) => ({ ...s, state: 'away' })); }); await says(p, 'Red strap, not heard. It’s joined again by itself'); assert.deepEqual(await cut(p), []); await p.close();
+    // (what isn't here yet says what it needs)
+    w.missing = []; const q = await tab('/library'); w.up = false; await q.evaluate(() => rl.router.go('/fitness/record?session=ses_far&route=itm_far')); await says(q, 'What to do in it needs a connection'); await says(q, 'It needs a connection the first time'); assert.deepEqual(await cut(q), []); await done();
+  } finally { planned.workout = { ...planned.workout, name: had[0]! }; WAY.title = had[1]!; }
+});
+test('a lap that’s said covers nothing: not what’s pressed, the figures or the way, on any screen', { timeout: 120_000 }, async () => {
+  const { tab, go, done } = await open({ ready: [knows] }), p = await tab('/fitness/record'); await says(p, 'Ready, within 6 m'); await press(p, 'Start'); await p.getByRole('button', { name: 'Pause' }).waitFor(); await go(2); let n = 0;
+  for (const [width, height, size] of [[390, 844, '100%'], [844, 390, '100%'], [390, 844, '200%'], [1366, 860, '100%']] as const) {
+    await p.setViewportSize({ width, height }); await p.evaluate((x) => { document.documentElement.style.fontSize = x; }, size); await go(2); await press(p, 'Lap'); const said = p.getByText(new RegExp(`^Lap ${++n}: `)).first(); await said.waitFor(); if (process.env.SHOTS) await p.screenshot({ path: join(out, `lap-${width}-${size}.png`) });
+    assert.deepEqual(await said.evaluate((e) => { const a = (e.closest('.i-toast') ?? e).getBoundingClientRect(); return [...document.querySelectorAll('.i-ride-now, .i-ride-cells li, .i-ride-side, .i-ride-foot > *, .i-ride-top button')].filter((x) => { const r = x.getBoundingClientRect(); return r.left < a.right - 1 && r.right > a.left + 1 && r.top < a.bottom - 1 && r.bottom > a.top + 1; }).map((x) => x.className || x.tagName); }), [], `${width} by ${height}, ${size}`);
+  }
+  // (and what it's instead of is back in a few seconds)
+  await says(p, /^GPS good/); assert.equal(await p.locator('.i-ride-top').getByText(/^Lap /).count(), 0); await done();
+});
+
 /* ---- all the way through ---- */
 test('started, a lap, locked, unlocked, paused, carried on, finished and saved: and it opens', { timeout: 120_000 }, async () => {
   const { tab, go, w, done } = await open({ ready: [knows] }), p = await tab('/fitness/record'); await says(p, 'Ready, within 6 m'); await press(p, 'Start'); await p.getByRole('button', { name: 'Pause' }).waitFor(); await go(6); await says(p, /GPS good/); await says(p, /km an hour$/);
@@ -84,7 +103,7 @@ test('started, a lap, locked, unlocked, paused, carried on, finished and saved: 
   // (locked, nothing's done by accident, and a tap isn't enough to unlock it)
   await press(p, 'Lock the screen'); assert.deepEqual([await p.getByRole('button', { name: 'Pause' }).count(), await p.getByRole('button', { name: /Leave it/ }).count()], [0, 0]); assert.deepEqual((await lookAt(p, 'phone', 'riding-locked', out)).wrong, []); const hold = p.getByRole('button', { name: /Hold to unlock/ }), at = (await hold.boundingBox())!; await p.mouse.move(at.x + 20, at.y + 20); await p.mouse.down(); await pause(300); await p.mouse.up(); assert.equal(await p.getByRole('button', { name: 'Pause' }).count(), 0); await p.mouse.down(); await pause(1300); await p.mouse.up(); await p.getByRole('button', { name: 'Pause' }).waitFor();
   // (finishing needs a pause first)
-  assert.equal(await p.getByRole('button', { name: 'Finish' }).count(), 0); await press(p, 'Pause'); await p.getByRole('button', { name: 'Finish' }).waitFor(); const stopped = await p.locator('.i-ride-read[data-size="main"] b').textContent(); await pause(2200); assert.equal(await p.locator('.i-ride-read[data-size="main"] b').textContent(), stopped); await says(p, /Paused for 0:0[2-9]/); assert.deepEqual(await look(p, 'riding-paused', out), []);
+  assert.equal(await p.getByRole('button', { name: 'Finish' }).count(), 0); await press(p, 'Pause'); await p.getByRole('button', { name: 'Finish' }).waitFor(); const stopped = await p.locator('.i-ride-read[data-size="main"] b').textContent(); await pause(2200); assert.equal(await p.locator('.i-ride-read[data-size="main"] b').textContent(), stopped); await says(p, /Paused for 0:0[2-9]/); await says(p, 'time so far'); assert.deepEqual(await look(p, 'riding-paused', out), []);
   await press(p, 'Carry on'); await p.getByRole('button', { name: 'Pause' }).waitFor(); assert.equal(await state(p), 'on'); await go(2);
   // (looking at something else changes nothing, and the way back is at the top of it)
   await p.evaluate(() => rl.router.go('/library')); const bar = p.getByRole('link', { name: /^Recording, 0:\d\d, 0\.\d km/ }); await bar.waitFor(); assert.deepEqual(await look(p, 'bar', out), []); await bar.click(); await p.getByRole('button', { name: 'Pause' }).click(); await press(p, 'Finish');

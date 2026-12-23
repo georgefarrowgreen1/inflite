@@ -34,7 +34,7 @@ function All() {
         : asked || groups.length < 3 ? groups.map(one) : <Beside side={groups.filter((g) => !FIRST.has(g.name)).map(one)}>{groups.filter((g) => FIRST.has(g.name)).map(one)}</Beside>}</Stack>; }}</Ready></Stack>;
 }
 const FIRST = new Set(['Yours', 'Rides']);
-const Group = ({ name, all, used }: { name: string; all: Kept[]; used: Used }) => <div><Label>{name}</Label><Rows>{all.map((w) => { const href = `/fitness/workouts/${encodeURIComponent(w.id)}`; return <Row key={w.id} title={w.name} detail={lineSaid(w, name === 'Yours')} href={href} on={isOpen(href)} end={w.sport === 'strength' ? undefined : <Shape small label="Its shape" steps={drawnOf(w, used)} />} />; })}</Rows></div>;
+const Group = ({ name, all, used }: { name: string; all: Kept[]; used: Used }) => <div><Label>{name}</Label><Rows>{all.map((w) => { const href = `/fitness/workouts/${encodeURIComponent(w.id)}`; return <Row key={w.id} wrap title={w.name} detail={lineSaid(w, name === 'Yours')} href={href} on={isOpen(href)} end={w.sport === 'strength' ? undefined : <Shape small label="Its shape" steps={drawnOf(w, used)} />} />; })}</Rows></div>;
 
 /** A file becomes one that's being written, so that it's looked at before it's kept. */
 function BringIn() {
