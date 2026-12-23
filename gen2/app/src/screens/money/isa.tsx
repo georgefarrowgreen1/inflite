@@ -1,7 +1,7 @@
 // This tax year's ISA: what's gone in, to any of them, and what's left of the allowance. It's one person's, so only their own
 // payments count, and it's all as they've said: nothing here is asked of a provider, and nothing says what they may still do.
 import { useState } from 'preact/hooks';
-import { AmountField, Button, Card, Choice, Empty, Field, Fold, Label, Meter, Row, Rows, Sheet, Stack, Text, say, type Amount } from '@inflite/ui';
+import { AmountField, Button, Card, Choice, Empty, Field, Figure, Figures, Fold, Label, Meter, Row, Rows, Sheet, Stack, Text, say, type Amount } from '@inflite/ui';
 import { did, failed, items, me } from '../../data.ts';
 import { sourceOf } from '../../parts/kinds.ts'; import { useNow } from '../../parts/now.ts'; import { LookOnly, useSpaces, useWhyNot } from '../../parts/where.tsx'; import { cap, dayAt, dayShort, isDay } from '../../parts/words.ts';
 import { ISA, isaKind, isaLeft, isaYears, pounds, taxYearOf, type IsaYear } from './earn.ts';
@@ -12,9 +12,10 @@ export default function Isa({ m }: MoneyScreen) {
   // (core says the allowance once something's been paid in. What was added here a moment ago is counted before it's heard of that)
   const allowance = m.isa?.from === year.from ? m.isa.allowance : null, add = (kind: 'go' | 'plain') => <Button kind={kind} glyph="plus" onClick={() => set('new')}>Add a payment in</Button>, it = open && open !== 'new' ? kept.find((i) => i.id === open.id) : undefined, last = [...year.all, ...before.flatMap((y) => y.all)].find((i) => i.data.category)?.data.category;
   const list = (all: Cash[]) => <Rows>{all.map((i) => <Line key={i.id} i={i} today={today} onOpen={() => set(i)} />)}</Rows>;
-  return <Stack gap={4}>{!year.all.length ? <Empty title={`Nothing paid in yet, ${year.name}`} action={add('go')}>Say what you’ve paid in this tax year, to any ISA.</Empty> : <>
+  const left = isaLeft(year.paid, allowance, year.to, today); return <Stack gap={4}>{!year.all.length ? <Empty title={`Nothing paid in yet, ${year.name}`} action={add('go')}>Say what you’ve paid in this tax year, to any ISA.</Empty> : <>
+    <div role="status"><Figures><Figure main value={left.figure}>{left.of}</Figure></Figures></div>
     <Card><Stack gap={2}>{allowance ? <Meter label={`Paid in, ${year.name}`} said={`${pounds(year.paid)} of ${pounds(allowance)}`} parts={([[ISA.cash, year.cash], [ISA.shares, year.shares], ['Not said which', year.unsaid]] as const).filter(([, n]) => n > 0).map(([name, n]) => ({ name: `${name}, ${pounds(n)}`, share: n / allowance }))} /> : <Text strong>{`${pounds(year.paid)} paid in, ${year.name}`}</Text>}
-      <Text live>{isaLeft(year.paid, allowance, year.to, today)}</Text></Stack></Card>
+      {left.more && <Text>{left.more}</Text>}</Stack></Card>
     <div><Label end={add('plain')}>What you’ve paid in</Label>{list(year.all)}</div></>}
     {(year.all.length > 0 || before.length > 0) && <Text size={2} tone="mut">This is what you’ve written down, for all your ISAs together. Check with your provider if you’ve taken money out and put it back.</Text>}
     {before.length > 0 && <div><Label>Years before</Label><Stack gap={2}>{before.map((y) => <Fold key={y.start} label={`${y.name}: ${pounds(y.paid)} paid in`} open={past === y.start} onToggle={(on) => see(on ? y.start : 0)}>{list(y.all)}</Fold>)}</Stack></div>}

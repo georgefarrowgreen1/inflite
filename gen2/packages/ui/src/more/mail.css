@@ -8,8 +8,11 @@
 .i-mail-lines > .i-mail-marks { display: flex; flex-wrap: wrap; gap: var(--s1); padding-top: var(--s1); overflow: visible; white-space: normal; }
 /* (on a phone they may reach under the space beside the buttons, which is nothing but room for a thumb) */
 .i-mail-lines > .i-mail-marks { margin-inline-end: calc(-1 * var(--s5)); }
-.i-mail-mark { display: inline-flex; max-width: 100%; }
-.i-mail-mark .i-src { max-width: 100%; }
+/* (an address too long for its line is cut short, and leaves the row's menu its room) */
+.i-mail-mark { display: inline-flex; min-width: 0; max-width: calc(100% - var(--s5)); }
+.i-mail-mark .i-src { min-width: 0; max-width: 100%; }
+.i-mail-mark .i-src > svg { flex: none; }
+.i-mail-mark .i-src > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .i-mail-mark[data-warn] .i-src { background: var(--bad-tint); color: var(--bad); }
 .i-mail-from { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
 .i-mail-from[data-unread] { font-weight: var(--bold); }

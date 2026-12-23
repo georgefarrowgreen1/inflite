@@ -4,7 +4,7 @@ import { useState } from 'preact/hooks';
 import { Beside, Button, Card, Choice, Empty, Facts, Figure, Figures, Label, Meter, ReadChart, Row, Rows, Select, Stack, Text, say } from '@inflite/ui';
 import { me, online, useRoute } from '../../data.ts'; import { go } from '../../router.ts';
 import { useNow } from '../../parts/now.ts'; import { More } from '../../parts/state.tsx'; import { cap, dateName, dayAt, dayShort, monthName } from '../../parts/words.ts';
-import { WithDividends } from './dividends.tsx';
+import { Unsure, WithDividends } from './dividends.tsx';
 import { aheadFrom, allowanceSaid, comingMonths, csv, healthSaid, heldSaid, monthAt, monthSaid, own, paidMonths, pounds, roughly, rowsOf, sharesSaid, taxMonths, taxYear, taxYearOf, taxed, undatedOf, yearly, yieldSaid, type Dividends, type Month, type Payout } from './earn.ts';
 import { axis, isCash, under, type Answer, type MoneyScreen } from './sums.ts';
 
@@ -15,8 +15,8 @@ const show = (part: Part, year?: number) => go(`/money/income${part === 'coming'
 
 export default function Income({ m, rest }: MoneyScreen) {
   const { part, year } = whichOf(rest), { now } = useNow(), today = dayAt('Europe/London', now);
-  return <WithDividends m={m}>{(r) => !r.got.length && !r.coming.length && !r.undated.length ? <Empty title="No dividends from what you hold" action={<Button href="/money/held">Go to Investments</Button>}>{r.left.length ? 'Nothing here is known to pay one. When something does, what’s coming and what you’ve been paid are here.' : 'None of it has paid one yet. If something starts to, what’s coming and what you’ve been paid are here.'}</Empty>
-    : <><Choice label="What to show" value={part} onChange={(p) => show(p)} options={[...PARTS]} />{part === 'coming' ? <Coming r={r} today={today} /> : part === 'paid' ? <Paid m={m} r={r} today={today} /> : <TaxYear m={m} r={r} today={today} year={year} />}</>}</WithDividends>;
+  return <WithDividends m={m}>{(r, unsure) => !r.got.length && !r.coming.length && !r.undated.length ? unsure ? <Unsure /> : <Empty title="No dividends from what you hold" action={<Button href="/money/held">Go to Investments</Button>}>{r.left.length ? 'Nothing here is known to pay one. When something does, what’s coming and what you’ve been paid are here.' : 'None of it has paid one yet. If something starts to, what’s coming and what you’ve been paid are here.'}</Empty>
+    : <><Choice label="What to show" value={part} onChange={(p) => show(p)} options={[...PARTS]} />{part === 'coming' ? <Coming r={r} today={today} unsure={unsure} /> : part === 'paid' ? <Paid m={m} r={r} today={today} /> : <TaxYear m={m} r={r} today={today} year={year} />}</>}</WithDividends>;
 }
 const inPounds = (n: number) => axis(n, 'GBP'), whose = (p: { own: boolean }) => !p.own && 'Shared with you, so it isn’t counted';
 /** One for each month, whose words are enough by themselves. */
@@ -26,9 +26,9 @@ function Bars({ all, today, label, nothing, summary }: { all: Month[]; today: st
 }
 
 /* ---- coming ---- */
-function Coming({ r, today }: { r: Dividends; today: string }) {
+function Coming({ r, today, unsure }: { r: Dividends; today: string; unsure: boolean }) {
   const [all, see] = useState(false), year = yearly(r.payers), shown = all ? r.coming : r.coming.slice(0, 6);
-  if (!r.coming.length) return <Empty title="Nothing’s expected">Nothing you hold has paid a dividend in the last year, so there’s nothing to say of the next.</Empty>;
+  if (!r.coming.length) return unsure ? <Unsure /> : <Empty title="Nothing’s expected">Nothing you hold has paid a dividend in the last year, so there’s nothing to say of the next.</Empty>;
   return <Beside side={<div><Label>Who pays, over a year</Label><Rows>{r.payers.map((p) => <Row key={p.item} wrap title={p.title} href={`/money/held/${encodeURIComponent(p.item)}`} detail={under(yieldSaid(p), healthSaid(p.health).replace(/\.$/, ''), whose(p))} end={<Text as="span" size={2} num>{roughly(p.year)}</Text>} />)}</Rows></div>}>{year > 0 && <><Figures><Figure main value={`About ${roughly(year)}`}>a year, if they pay what they did last year</Figure></Figures>
     <Bars all={comingMonths(r, today)} today={today} label="Dividends expected, by month" nothing="Nothing expected" summary={`About ${roughly(year)} is expected over the next twelve months.`} /></>}
     <div><Label end={r.coming.length > 6 && <Button kind="plain" onClick={() => see(!all)}>{all ? 'See fewer' : 'See all'}</Button>}>Expected</Label><Stack gap={2}><Rows>{shown.map((p, i) => <Row key={`${p.item} ${p.on} ${i}`} wrap title={p.title} href={`/money/held/${encodeURIComponent(p.item)}`} detail={under(p.on <= today ? 'Any day now' : `About ${dateName(p.on, today)}`, sharesSaid(p.units), heldSaid(p.held), whose(p))} end={<Text as="span" size={2} num strong>{pounds(p.amount)}</Text>} />)}</Rows>
@@ -60,9 +60,10 @@ function TaxYear({ m, r, today, year }: { m: Answer; r: Dividends; today: string
       {t.unsaid.length > 0 && <Text size={2} tone="mut">{`Nothing says what ${t.unsaid.length > 3 ? `${t.unsaid.length} of these are` : `${t.unsaid.join(' or ')} ${t.unsaid.length > 1 ? 'are' : 'is'}`} held in, so ${t.unsaid.length > 1 ? 'they’re' : 'it’s'} counted as outside. You can say so on ${t.unsaid.length > 1 ? 'each one’s' : 'its own'} page.`}</Text>}
       <Text size={2} tone="mut">Each is in the year it went ex-dividend. The money comes a few weeks after, so one near 5 April may belong to the next year.</Text></Stack>
     {t.got.length > 0 ? <Button glyph="file" wide onClick={save}>Save as a spreadsheet</Button> : <Text tone="mut">{`Nothing was paid in ${t.name}${past ? '' : ' so far'}, so there’s nothing to save.`}</Text>}<Undated m={m} r={r} /></Stack>}>{years.length > 1 && <Select label="Tax year" value={String(start)} onChange={(y) => show('tax', Number(y) === now ? undefined : Number(y))} options={years.map((y) => ({ value: String(y), label: `${taxYear(y).name}${y === now ? ', this year' : ''}` }))} />}
-    <Card><Stack gap={3}>{allowance ? <Meter label="Outside an ISA or a pension" said={is.said} parts={[{ share: t.outside / allowance, name: 'Paid' }]} /> : <Text strong>{is.said}</Text>}
+    <Figures><Figure main value={pounds(t.outside)}>{is.of}</Figure></Figures>
+    <Card><Stack gap={3}>{allowance ? <Meter label="Outside an ISA or a pension" said={`${Math.round(t.outside / allowance * 100)}% used`} parts={[{ share: t.outside / allowance, name: 'Paid' }]} /> : null}
       {(allowance !== undefined || then.error) && is.more && <Text size={2} tone="mut">{allowance === undefined ? online.value ? `The allowance for ${t.name} can’t be looked up just now.` : `The allowance for ${t.name} shows once you’re online.` : is.more}</Text>}
-      <Facts items={[['Outside', pounds(t.outside)], ['In an ISA or a pension', pounds(t.inside)], ...(past ? [] : [[`Expected outside by ${end}`, t.due ? `About ${roughly(t.due)} more` : 'Nothing more'] as [string, string]])]} /></Stack></Card>
+      <Facts items={[['In an ISA or a pension', pounds(t.inside)], ...(past ? [] : [[`Expected outside by ${end}`, t.due ? `About ${roughly(t.due)} more` : 'Nothing more'] as [string, string]])]} /></Stack></Card>
     {(t.got.length > 0 || t.due > 0) && <Bars all={taxMonths(r, start)} today={today} label={`Dividends in ${t.name}, by month`} nothing={past ? 'Nothing paid' : 'Nothing paid or expected'} summary={`${pounds(t.inside + t.outside)} was paid in ${t.name}.`} />}</Beside>;
 }
 /** Hands the browser a file it can save. */

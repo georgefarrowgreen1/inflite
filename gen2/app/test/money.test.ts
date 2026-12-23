@@ -1,7 +1,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Cash, Answer } from '../src/screens/money/sums.ts';
 import { ageSaid, between, costAll, costOf, currenciesOf, dueNow, heldTotals, holdingsOf, monthSaid, monthsOf, outBy, owedAfter, paidPatch, settledUp, shared, sharesOf, soldOf, sumsSaid, totals, watchingOf, type Holding } from '../src/screens/money/sums.ts';
-import { paidPatch as corePaid } from '../../services/core/src/views/day.ts';
+import { coins } from '../src/parts/words.ts'; import { paidPatch as corePaid } from '../../services/core/src/views/day.ts';
 import * as Tr from '../src/screens/money/trades.ts'; import * as H from '../src/screens/money/held.ts'; import * as core from '../../services/core/src/views/pool.ts'; import lists from '../../tools/test/cases/money.json' with { type: 'json' };
 import { blank, draftOf, itemFrom, patchFrom, textOf, unitsFrom, wrongWith } from '../src/screens/money/forms.ts';
 const Z = 'Europe/London', T = '2026-12-21', NOW = Date.parse('2026-12-21T15:00:00Z'); let n = 0;
@@ -137,6 +137,12 @@ test('what it’s come to, when it was priced, and what isn’t in it', () => {
   assert.equal(H.leftSaid(['Acme plc']), 'Not in this: Acme plc, which has no price just now.'); assert.equal(H.leftSaid(['A', 'B']), 'Not in this: A and B, which have no price just now.'); assert.equal(H.leftSaid(['A', 'B', 'C', 'D', 'E']), 'Not in this: A, B and 3 others, which have no price just now.');
   assert.deepEqual(H.gainOf(row({ units: 120, price: 9.14, quoted: 'GBP' }), 6.18), { by: 355.2000000000001, said: 'Up £355.20, 48%' }); assert.equal(H.gainOf(row({ units: 2, price: 100, quoted: 'USD' }), 110)!.said, 'Down $20, 9.1%'); assert.equal(H.gainOf(row({ value: 98050, cost: 98050 }), null)!.said, 'Worth what you paid'); assert.equal(H.gainOf(row({ value: 5 }), null), null);
 });
+test('a line that hasn’t all of them in it says how many it’s of, and which it leaves out', () => {
+  const left = (...names: string[]) => names.map((name) => ({ name, why: '' })), of = (...names: string[]) => names.map((name) => ({ ...row({ value: 100 }), name }));
+  assert.equal(H.drawnOf(of('A', 'B'), []), 'What it’s worth'); assert.equal(H.drawnOf(of('A', 'B', 'C'), left('C')), 'What these 2 are worth'); assert.equal(H.drawnOf(of('A', 'C'), left('C')), 'What this one is worth'); assert.equal(H.drawnOf([...of('A', 'B', 'C'), { ...row({}), name: 'D', value: null }], left('C')), 'What these 2 are worth', 'one with no price is in neither');
+  assert.equal(H.lineLeaves(left('Green energy fund', 'World tracker')), 'This line leaves out Green energy fund and World tracker.'); assert.equal(H.lineLeaves(left('A', 'B', 'C', 'D', 'E')), 'This line leaves out A, B, C and 2 others.');
+});
+test('less than a pound is said in pence', () => { assert.deepEqual([29, 100, 340, -29, 0].map((n) => coins(n, 'GBP')), ['29p', '£1', '£3.40', '29p', '£0']); assert.equal(coins(29, 'USD'), '$0.29'); });
 test('what something is, in a line', () => { assert.deepEqual([H.whatSaid({ kind: 'share', where: 'London', symbol: 'RR.L' }), H.whatSaid({ kind: 'crypto', where: 'Crypto', symbol: 'BTC-USD' })], ['Share, London. RR.L', 'Cryptocurrency. BTC-USD']); });
 test('lines: each point says itself, with what was put in only when that’s known all along', () => {
   const p = [{ on: '2026-12-17', value: 100, cost: 90 }, { on: '2026-12-18', value: 110, cost: 90 }, { on: '2026-12-21', value: 105, cost: 90 }], w = H.worthLine(p, 'GBP', 'week', T); assert.deepEqual([w.cost, w.points[0]!.said, w.points.map((x) => x.tick)], [true, '£1, £0.90 put in', ['Thu', 'Fri', 'Mon']]); assert.equal(H.worthLine([p[0]!, { ...p[1]!, cost: null }], 'GBP', 'week', T).cost, false);
@@ -155,7 +161,7 @@ test('a market that hasn’t opened today says nothing of the day before, and on
   assert.deepEqual(was([at(true), at(true)], { stale: true, priced: F }), { old: true, late: false }); assert.deepEqual(was([at(false), at(false, { value: null, price: null })], { stale: true, priced: F }), { old: false, late: true }, 'a weekend, with one that wasn’t there in time'); assert.deepEqual(was([at(true)], { stale: true, priced: now }), { old: true, late: false }); assert.deepEqual(was([at(false)], { stale: false, priced: F }), { old: false, late: false });
 });
 test('what a holding in dollars has made is said in pounds too, and where it’s held is said with who looks after it', () => {
-  assert.equal(H.gainOf(row({ units: 4, price: 188.92, quoted: 'USD', value: 58421 }), 140)!.said, 'Up $195.68, 35%. That’s £151.28 at today’s rate'); assert.equal(H.gainOf(row({ units: 120, price: 9.14, quoted: 'GBP', value: 109680 }), 6.18)!.said, 'Up £355.20, 48%');
+  const two = H.gainOf(row({ units: 4, price: 188.92, quoted: 'USD', value: 58421 }), 140)!, one = H.gainOf(row({ units: 120, price: 9.14, quoted: 'GBP', value: 109680 }), 6.18)!; assert.deepEqual([two.said, two.also], ['Up $195.68, 35%', 'That’s £151.28 at today’s rate'], 'under it, and not in the same breath'); assert.deepEqual([one.said, one.also], ['Up £355.20, 48%', undefined]);
   const of = (d: Partial<Cash['data']>) => H.accountOf(share('x', 'X.L', 1, d).data); assert.deepEqual([of({ held: 'isa', account: 'Broker' }), of({ held: 'isa', account: 'My ISA' }), of({ held: 'sipp' }), of({ account: 'Broker' }), of({})], ['ISA, Broker', 'My ISA', 'Pension', 'Broker', undefined]);
   assert.deepEqual(['Its prices don’t cover all the days it’s been held', 'Your connection only says what it’s worth now', 'There’s only what you last wrote down for it', 'It comes to more than InFlite can add up'].map((why) => H.undrawn([{ name: 'A', why }, { name: 'B', why }])[0]!.slice(27)), ['Their prices don’t cover all the days they’ve been held.', 'Your connection only says what they’re worth now.', 'There’s only what you last wrote down for them.', 'They come to more than InFlite can add up.']);
   assert.deepEqual([120, 61.42, .0000005].map(Tr.typedMany), ['120', '61.42', '0.0000005']); assert.equal(unitsFrom(Tr.typedMany(.0000005)), .0000005);

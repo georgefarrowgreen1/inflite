@@ -1,7 +1,7 @@
 // What Investments says of what's held: the order it's in, what it's made of, what's worth knowing, and its lines as something to read. Pure.
 // Figures only: nothing here says what to do with any of it.
 import type { AnswerOf, MARKETS } from '@inflite/contract';
-import { cap, count, dateName, dayAt, dayShort, listOf, LOCALE, money, monthName, timeAt, weekdayName } from '../../parts/words.ts';
+import { cap, coins, count, dateName, dayAt, dayShort, listOf, LOCALE, money, monthName, timeAt, weekdayName } from '../../parts/words.ts';
 import { many, priceSaid, type Trade } from './trades.ts';
 import type { Answer, Cash, Holding } from './sums.ts';
 
@@ -45,10 +45,10 @@ export function sinceSaid(inv: Invested): string | null {
   if (inv.cost === null || !inv.value) return null; const n = inv.value - inv.cost, held = inv.holdings.filter((h) => h.value !== null), got = held.reduce((t, h) => t + (h.back ?? 0), 0);
   return `Since you bought: ${n ? `${way(n)} ${money(n, inv.currency)}` : 'worth what you paid'}${got > 0 ? `, with ${held.some((h) => h.back === null && h.price !== null) ? 'at least ' : ''}${money(got, inv.currency)} of dividends` : ''}`;
 }
-/** Since they bought one: by what it cost each, in what it's sold in, and then in pounds; or by what they paid for all of it. */
-export function gainOf(h: Pick<Holding, 'units' | 'price' | 'quoted' | 'value' | 'cost' | 'currency'>, each: number | null): { by: number; said: string } | null {
-  const said = (by: number, of: number, amount: string) => ({ by, said: by ? `${cap(way(by))} ${amount}${of > 0 ? `, ${percent(by / of * 100)}` : ''}` : 'Worth what you paid' });
-  if (each !== null && h.price !== null && h.quoted) { const by = (h.price - each) * h.units, it = said(Math.abs(by) < .005 ? 0 : by, each * h.units, money(Math.round(by * minor(h.quoted)), h.quoted)); return it.by && h.value && h.quoted !== h.currency ? { ...it, said: `${it.said}. That’s ${money(Math.round(by * h.value / (h.price * h.units)), h.currency)} at today’s rate` } : it; }
+/** Since they bought one: by what it cost each, in what it's sold in, and `also` in pounds; or by what they paid for all of it. */
+export function gainOf(h: Pick<Holding, 'units' | 'price' | 'quoted' | 'value' | 'cost' | 'currency'>, each: number | null): { by: number; said: string; also?: string } | null {
+  const said = (by: number, of: number, amount: string): { by: number; said: string; also?: string } => ({ by, said: by ? `${cap(way(by))} ${amount}${of > 0 ? `, ${percent(by / of * 100)}` : ''}` : 'Worth what you paid' });
+  if (each !== null && h.price !== null && h.quoted) { const by = (h.price - each) * h.units, it = said(Math.abs(by) < .005 ? 0 : by, each * h.units, money(Math.round(by * minor(h.quoted)), h.quoted)); return it.by && h.value && h.quoted !== h.currency ? { ...it, also: `That’s ${coins(Math.round(by * h.value / (h.price * h.units)), h.currency)} at today’s rate` } : it; }
   if (h.cost === undefined || h.value === null) return null; return said(h.value - h.cost, h.cost, money(h.value - h.cost, h.currency));
 }
 const minor = (currency: string) => 10 ** (new Intl.NumberFormat(LOCALE, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2);
@@ -86,6 +86,9 @@ export function mixOf(all: Holding[], by: 'holding' | 'kind' | 'account', kinds:
   for (const h of all) { if (!h.value || h.currency !== main) continue; const kind = kinds[h.symbol], name = by === 'holding' ? h.name : by === 'account' ? accountOf(h.item?.data) ?? 'Not said' : !h.symbol ? 'Without a price of their own' : kind ? KINDS[kind] : 'Not known'; sums.set(name, (sums.get(name) ?? 0) + h.value); total += h.value; }
   const rows = [...sums].sort((a, b) => b[1] - a[1]).map(([name, n]) => ({ name, share: n / total, said: shareSaid(n / total) })); return rows.length > 6 ? { rows: rows.slice(0, 5), rest: count(rows.length - 5, 'other') } : { rows };
 }
+/** What a line that's drawn is of, when it isn't all they hold, and what it leaves out: the total above it counts them. */
+export const drawnOf = (all: Holding[], left: AnswerOf<'money.worth'>['left']): string => { const n = all.filter((h) => h.value !== null && !left.some((x) => x.name === h.name)).length; return !left.length ? 'What it’s worth' : n === 1 ? 'What this one is worth' : `What these ${n} are worth`; };
+export const lineLeaves = (left: AnswerOf<'money.worth'>['left']): string => `This line leaves out ${listOf(left.length > 4 ? [...left.slice(0, 3).map((x) => x.name), count(left.length - 3, 'other')] : left.map((x) => x.name))}.`;
 export const shareSaid = (n: number) => n > 0 && n < .005 ? 'Under 1%' : `${Math.round(n * 100)}%`;
 /** At most three things someone may not have seen for themselves. Each is a figure, and none of them says what to do. */
 export function knowing(all: Holding[], isa: Answer['isa'], today: string, kinds: Record<string, Kind | undefined> = {}): string[] {

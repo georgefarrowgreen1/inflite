@@ -10,9 +10,9 @@ const row = (o: Partial<Row> = {}): Row => ({ id: 'a', subject: 'Dinner', from: 
 
 test('later: only times still to come, soonest first, on the person’s own clock', () => {
   const of = (s: string) => laters(at(s), Z).map((l) => [l.id, l.say]);
-  assert.deepEqual(of('2026-12-21T10:00:00Z'), [['today', 'today at 18:00'], ['tomorrow', 'tomorrow at 08:00'], ['weekend', 'Saturday at 09:00'], ['week', '28 December at 08:00']]);
-  assert.deepEqual(of('2026-12-25T17:30:00Z'), [['tomorrow', 'tomorrow at 08:00'], ['week', 'Monday at 08:00']]); assert.deepEqual(of('2026-12-27T09:00:00Z').map(([x]) => x), ['today', 'tomorrow'], 'on a Sunday, next week is tomorrow');
-  assert.deepEqual(of('2026-12-21T02:00:00Z').slice(0, 2), [['morning', 'today at 08:00'], ['today', 'today at 18:00']]); assert.equal(laters(at('2026-07-01T10:00:00Z'), Z)[0]!.at, '2026-07-01T17:00:00.000Z', 'in summer the clocks are an hour on');
+  assert.deepEqual(of('2026-12-21T10:00:00Z'), [['today', 'At 18:00'], ['tomorrow', 'Tuesday at 08:00'], ['weekend', 'Saturday at 09:00'], ['week', '28 December at 08:00']]);
+  assert.deepEqual(of('2026-12-25T17:30:00Z'), [['tomorrow', 'Saturday at 08:00'], ['week', 'Monday at 08:00']]); assert.deepEqual(of('2026-12-27T09:00:00Z').map(([x]) => x), ['today', 'tomorrow'], 'on a Sunday, next week is tomorrow');
+  assert.deepEqual(of('2026-12-21T02:00:00Z').slice(0, 2), [['morning', 'At 08:00'], ['today', 'At 18:00']]); assert.equal(laters(at('2026-07-01T10:00:00Z'), Z)[0]!.at, '2026-07-01T17:00:00.000Z', 'in summer the clocks are an hour on');
 });
 test('a name can’t turn the line round, or hide anything in it', () => {
   assert.equal(plain('Bank\u202e txt.exe'), 'Bank txt.exe'); assert.equal(plain('  a\u200b\n b '), 'a b'); assert.equal(plain('נועה'), '\u2068נועה\u2069', 'right to left stays in its own place'); assert.equal(nameOf({ name: '\u202e', address: 'x@y.example' }), 'x@y.example'); assert.equal(nameOf({ name: '', address: '' }), 'Unknown sender');
@@ -108,7 +108,7 @@ test('part of a list: what each shows, and only what makes sense in a box is off
   for (const [q, is] of [['from:ada', true], ['proofs Has:file', true], ['is: late', false], ['zara', false], ['re: from: us', false], ['aftermath:x', false]] as const) assert.equal(narrowed(q), is, q);
 });
 test('when to say nobody’s answered: a morning, said as anyone would', () => {
-  const now = at('2026-12-21T12:00:00Z'), zone = 'Europe/London', all = chases(now, zone); assert.deepEqual(all.map((x) => x.at), ['2026-12-22T08:00:00.000Z', '2026-12-24T08:00:00.000Z', '2026-12-28T08:00:00.000Z']);
+  const now = at('2026-12-21T12:00:00Z'), zone = 'Europe/London', all = chases(now, zone); assert.deepEqual(all.map((x) => x.at), ['2026-12-22T08:00:00.000Z', '2026-12-24T08:00:00.000Z', '2026-12-28T08:00:00.000Z']); assert.deepEqual(all.map((x) => x.say), ['Tuesday at 08:00', 'Thursday at 08:00', '28 December at 08:00'], 'the day it is, not the name over it again');
   assert.deepEqual([...all.map((x) => x.at), '2026-12-21T18:00:00Z', '2027-01-04T18:30:00Z'].map((x) => toldSaid(x, now, zone)), ['tomorrow', 'on Thursday', 'on 28 December', 'today at 18:00', 'on 4 January at 18:30']);
 });
 test('how much is unread in each, while some of it is being read', () => {

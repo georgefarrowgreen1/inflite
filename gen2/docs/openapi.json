@@ -35223,6 +35223,13 @@
                     "type": "null"
                    }
                   ]
+                 },
+                 "line": {
+                  "maxItems": 24,
+                  "type": "array",
+                  "items": {
+                   "type": "number"
+                  }
                  }
                 },
                 "required": [
@@ -35491,6 +35498,13 @@
                 "type": "null"
                }
               ]
+             },
+             "line": {
+              "maxItems": 24,
+              "type": "array",
+              "items": {
+               "type": "number"
+              }
              }
             },
             "required": [
