@@ -151,7 +151,7 @@ export const across: Special = {
   'me.delete': async (w, a, i) => { await removeFrom(w, a); const r = await send(w, 'me.delete', a, { body: i.body as BodyOf<'me.delete'>, key: w.key }); await endStreams(w, a); return r; },
 };
 
-/** Once a day: people who deleted their first-generation account meant all of InFlite. */
+/** Once a day: those who asked to leave, and whose time is up, are removed. */
 export async function sweep(w: World): Promise<{ removed: number; failed: number }> {
   let removed = 0, failed = 0; const { accounts } = await send(w, 'identity.gone', itself('acc_inflite'));
   for (const id of accounts) try { await removeFrom(w, itself(id)); await send(w, 'identity.remove', itself(id)); await endStreams(w, itself(id)); removed++; } catch (e) { failed++; say('an account wasn’t removed', { code: (e as Refused).code }); }

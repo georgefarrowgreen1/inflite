@@ -1,18 +1,18 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import type { Change, Connector, Found, Item, ItemOf } from '@inflite/contract';
-import calendar from '../gen1-calendar.ts'; import day from '../gen1-day.ts'; import fitness from '../gen1-fitness.ts'; import markets from '../gen1-markets.ts'; import notes, { merged } from '../gen1-notes.ts'; import people from '../gen1-people.ts'; import reminders from '../gen1-reminders.ts'; import { idsFor } from '../lib/sessions.ts';
+import calendar, { imported } from '../gen1-calendar.ts'; import day from '../gen1-day.ts'; import fitness from '../gen1-fitness.ts'; import markets from '../gen1-markets.ts'; import notes, { merged } from '../gen1-notes.ts'; import people from '../gen1-people.ts'; import reminders, { hush, speak, there as remindersThere, toHush, toWake, type Bell } from '../gen1-reminders.ts'; import { there } from '../lib/gen1.ts'; import { older } from '../index.ts'; import { idsFor } from '../lib/sessions.ts';
 import { fake, held, item, later, refuses, signedOut, sync, type Asked, type World } from './fake.ts';
 
 /** Its records as the first generation keeps them: whole replacements, versions, operation ids, and no coming back from deletion. */
 function organise() {
-  type R = Record<string, any>; const all = new Map<string, R>(), ops = new Map<string, { body: string; r: R }>(); let t = Date.parse('2026-12-20T09:00:00Z'), full = false, before: ((a: Asked) => void) | null = null;
+  type R = Record<string, any>; const all = new Map<string, R>(), ops = new Map<string, { body: string; r: R }>(); let t = Date.parse('2026-12-20T09:00:00Z'), full = false, before: ((a: Asked) => void) | null = null, listed: ((page: number) => void) | null = null;
   const LONG = ['description', 'text', 'checklist', 'details'], KEYS: Record<string, string[]> = { calendar: ['title', 'description', 'allDay', 'timezone', 'start', 'end', 'startDate', 'endDate', 'links'], notes: ['title', 'text', 'checklist', 'links'], people: ['title', 'email', 'phone', 'organisation', 'details', 'links'] };
   const no = (status: number, error: string) => Response.json({ error }, { status });
   const save = (b: R): R => { const had = all.get(b.id), r = { ...(b.deleted ? { title: '', links: [] } : b.value), id: b.id, kind: b.kind, version: (had?.version ?? 0) + 1, updatedAt: t += 1000, createdAt: had?.createdAt ?? t, ...(b.deleted ? { deleted: true } : {}) }; all.set(b.id, r); return r; };
   const world: World = (a) => {
     before?.(a); const u = new URL(a.path, 'https://x.example');
     if (a.method === 'GET' && u.pathname.endsWith('/record')) { const r = all.get(u.searchParams.get('id')!); return r && !r.deleted && r.kind === u.searchParams.get('kind') ? { record: { ...r, linkedLabels: (r.links ?? []).map((l: R) => ({ ...l, ...(all.get(l.id)?.deleted ? { unavailable: true } : {}) })) } } : no(404, 'This item is no longer available.'); }
-    if (u.pathname.endsWith('/list')) { const b = a.json(), rows = [...all.values()].filter((r) => r.kind === b.kind && !r.deleted).sort((x, y) => y.updatedAt - x.updatedAt), at = Number(b.cursor ?? 0); assert.ok(b.limit <= 100); return { records: rows.slice(at, at + 5).map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !LONG.includes(k)))), cursor: rows.length > at + 5 ? String(at + 5) : null }; }
+    if (u.pathname.endsWith('/list')) { const b = a.json(), rows = [...all.values()].filter((r) => r.kind === b.kind && !r.deleted).sort((x, y) => y.updatedAt - x.updatedAt), at = Number(b.cursor ?? 0); assert.ok(b.limit <= 100); listed?.(at / 5); return { records: rows.slice(at, at + 5).map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !LONG.includes(k)))), cursor: rows.length > at + 5 ? String(at + 5) : null }; }
     if (a.method === 'PUT' && u.pathname.endsWith('/record')) {
       const b = a.json(); assert.deepEqual(Object.keys(b).sort(), ['deleted', 'id', 'kind', 'operationId', 'value', 'version']); for (const k of [b.id, b.operationId]) assert.match(k, /^[a-f0-9]{32}$/); if (!b.deleted) { for (const k of Object.keys(b.value)) assert.ok(KEYS[b.kind]!.includes(k), `${b.kind} has no ${k}`); assert.ok(b.value.title.length >= 1 && b.value.title.length <= 160); for (const c of b.value.checklist ?? []) assert.match(c.id, /^[a-f0-9]{32}$/); }
       const op = ops.get(b.operationId), had = all.get(b.id); if (op) return op.body === a.body ? { record: op.r } : no(409, 'This save was used for another change.'); if (had?.deleted) return no(410, 'This item was deleted.'); if ((had?.version ?? 0) !== b.version || (b.deleted && !had)) return no(409, 'This item changed on another device.');
@@ -20,7 +20,7 @@ function organise() {
     }
     if (u.pathname.endsWith('/calendars')) return { calendars: [] }; return no(404, 'Not found.');
   };
-  return { all, world, theirs: (kind: string, id: string, value: R) => save({ id, kind, value: { links: [], ...value } }), remove: (id: string) => save({ ...all.get(id), id, deleted: true }), fill: (v: boolean) => { full = v; }, before: (f: typeof before) => { before = f; } };
+  return { all, world, theirs: (kind: string, id: string, value: R) => save({ id, kind, value: { links: [], ...value } }), remove: (id: string) => save({ ...all.get(id), id, deleted: true }), fill: (v: boolean) => { full = v; }, before: (f: typeof before) => { before = f; }, listed: (f: typeof listed) => { listed = f; } };
 }
 const id = (n: number) => String(n).padStart(32, '0'), changed = (f: Found, o: object, data: object = {}): Change => { const before = held(f); return { did: 'changed', before, item: { ...before, ...o, data: { ...before.data, ...data } } as Item }; };
 const push = (c: Connector, api: ReturnType<typeof fake>, change: Change) => c.push!({ change, api }) as Promise<{ ref: string; updated?: string }>;
@@ -73,25 +73,140 @@ test('people: what it has no place for is a line in the notes, both ways', async
 
 /** Its reminders: ids of its own, made by an operation, and repeating ones that come round again. */
 function actions() {
-  type A = Record<string, any>; const all = new Map<string, A>(), made = new Map<string, { body: string; id: string }>(), ops = new Map<string, { body: string; id: string }>(); let n = 0; const no = (status: number) => Response.json({ error: 'No.' }, { status });
+  type A = Record<string, any>; const all = new Map<string, A>(), made = new Map<string, { body: string; id: string }>(), ops = new Map<string, { body: string; id: string }>(); let n = 0; let after: ((a: Asked) => void) | null = null; const no = (status: number) => Response.json({ error: 'No.' }, { status });
+  const theirs = (o: A): A => { const r = { id: `act_${++n}`, title: `Do ${n}`, notes: '', dueAt: null, notify: false, status: 'open', source: null, files: [], version: 1, createdAt: 1e12 + n, updatedAt: 1e12 + n, completedAt: null, recurrence: null, ...o }; all.set(r.id, r); return r; }, edit = (i: string, o: A) => { const r = all.get(i)!; all.set(i, { ...r, ...o, version: r.version + 1, updatedAt: ++n + 1e12 }); };
+  const answered: World = (a) => { const r = world(a); after?.(a); return r; };
   const world: World = (a) => {
     const u = new URL(a.path, 'https://x.example'), q = u.searchParams;
-    if (a.method === 'GET' && u.pathname.endsWith('/actions')) { const rows = [...all.values()].filter((r) => r.status !== 'deleted'), at = Number(q.get('cursor') ?? 0); assert.equal(q.get('status'), 'all'); return { actions: rows.slice(at, at + 2), cursor: rows.length > at + 2 ? String(at + 2) : null }; }
+    if (a.method === 'GET' && u.pathname.endsWith('/actions')) { const rows = [...all.values()].filter((r) => r.status !== 'deleted').reverse(), at = rows.findIndex((r) => r.id === q.get('cursor')) + 1; assert.equal(q.get('status'), 'all'); return { actions: rows.slice(at, at + 2), cursor: rows.length > at + 2 ? rows[at + 1]!.id : null, counts: { open: rows.filter((r) => r.status === 'open').length, done: rows.filter((r) => r.status === 'done').length } }; }
     if (a.method === 'GET') { const r = all.get(q.get('id')!); return r && r.status !== 'deleted' ? { action: r } : no(404); }
-    if (a.method === 'POST') { const b = a.json(), had = made.get(b.operationId); if (had) return had.body !== a.body ? no(409) : all.get(had.id)!.status === 'deleted' ? no(410) : { action: all.get(had.id)! }; const r = { id: `act_${++n}`, notes: '', dueAt: null, notify: false, status: 'open', source: null, version: 1, updatedAt: n, completedAt: null, recurrence: null, title: b.title }; all.set(r.id, r); made.set(b.operationId, { body: a.body, id: r.id }); return { action: r }; }
+    if (a.method === 'POST') { const b = a.json(), had = made.get(b.operationId); if (had) return had.body !== a.body ? no(409) : all.get(had.id)!.status === 'deleted' ? no(410) : { action: all.get(had.id)! }; const r = theirs({ title: b.title }); made.set(b.operationId, { body: a.body, id: r.id }); return { action: r }; }
     if (a.method === 'PATCH') { const { id: i, version, operationId, ...b } = a.json(), r = all.get(i), op = ops.get(operationId); if (op) return { action: all.get(op.id)! }; if (!r || r.status === 'deleted') return no(404); if (r.version !== version) return no(409); for (const k of Object.keys(b)) assert.ok(['title', 'notes', 'dueAt', 'notify', 'status', 'recurrence'].includes(k), k); if (b.recurrence) assert.ok((b.dueAt ?? r.dueAt) !== null); const v = { ...r, ...b, version: version + 1, updatedAt: ++n + 1e12, completedAt: b.status === 'done' ? 1.7e12 : r.completedAt }; all.set(i, v); ops.set(operationId, { body: a.body, id: i }); return { action: v }; }
     if (a.method === 'DELETE') { const r = all.get(q.get('id')!); if (!r) return no(404); if (r.version !== Number(q.get('version'))) return no(409); r.status = 'deleted'; r.version++; return { action: r }; } return no(404);
-  }; return { all, world };
+  }; return { all, world: answered, theirs, edit, after: (f: typeof after) => { after = f; } };
 }
 test('reminders: made once, with a day, a time, an alert or a repeat', async () => {
   const g = actions(), api = fake({ gen1: g.world }), cases = [{ due: '2026-12-24' }, { due: '2026-12-24T15:00:00.000Z', alert: '2026-12-24T15:00:00.000Z' }, { due: '2027-07-24T15:00:00.000Z', alert: '2027-07-24T09:30:00.000Z', notes: 'bring it' }, { due: '2026-12-31', repeat: { every: 'month', interval: 1, day: 31 } }, { notes: 'someday' }];
   for (const [n, d] of cases.entries()) { const i = item('task', { id: `itm_${n}`, title: `Do ${n}`, data: d }), a = await push(reminders, api, { did: 'made', item: i }), b = await push(reminders, api, { did: 'made', item: i }); assert.equal(a.ref, b.ref); const f = (await sync(reminders, api)).items.get(a.ref) as Extract<Found, { type: 'task' }>, { notes: said, ...rest } = f.data; assert.equal(said ?? '', d.notes ?? ''); const { notes: _, ...want } = d as ItemOf<'task'>['data']; if (want.repeat?.day === 31) delete want.repeat.day; assert.deepEqual(rest, want, JSON.stringify(d)); }
   assert.equal(g.all.size, 5);
 });
+test('reminders: one it won’t take, or that’s removed before word of it came back, leaves nothing there', async () => {
+  const g = actions(), api = fake({ gen1: g.world }), there = () => [...g.all.values()].filter((r) => r.status !== 'deleted').map((r) => r.title), to = (o: object) => item('task', { title: 'Bins', ...o });
+  for (const data of [{ notes: 'x'.repeat(2001) }, { due: '2026-12-24', repeat: { every: 'week', on: [1] } }]) await assert.rejects(push(reminders, api, { did: 'made', item: to({ data }) }), refuses()); assert.deepEqual(there(), []);
+  // (what's refused by it, not by us, is no different; and one of theirs with nothing in it yet isn't ours to take away)
+  await assert.rejects(push(reminders, fake({ gen1: (a) => a.method === 'PATCH' ? Response.json({ error: 'Choose a valid reminder date.' }, { status: 400 }) : g.world(a) }), { did: 'made', item: to({ data: { due: '2040-01-01' } }) }), refuses(/valid reminder date/)); assert.deepEqual(there(), []);
+  const own = g.theirs({ title: 'New reminder' }); await assert.rejects(push(reminders, api, { did: 'changed', item: to({ ref: own.id, data: { notes: 'x'.repeat(2001) } }) }), refuses()); assert.deepEqual(there(), ['New reminder']); own.status = 'deleted';
+  // its answer was lost, half made or whole, and then it was removed here
+  for (const [id, lost] of [['itm_a', 'PATCH'], ['itm_b', '']] as const) { const i = to({ id, data: { due: '2026-12-24' } }), cut = fake({ gen1: (a) => a.method === lost ? 503 : g.world(a) }); await push(reminders, cut, { did: 'made', item: i }).catch((e) => assert.ok(later(e))); assert.equal(there().length, 1); for (let k = 0; k < 2; k++) await push(reminders, api, { did: 'removed', item: i }); assert.deepEqual(there(), [], id); }
+});
 test('reminders: ticked, unticked, moved, refused and removed', async () => {
   const g = actions(), api = fake({ gen1: g.world }), a = await push(reminders, api, { did: 'made', item: item('task', { title: 'Bins', data: { due: '2026-12-24', repeat: { every: 'week' } } }) }), f = (await sync(reminders, api)).items.get(a.ref) as Extract<Found, { type: 'task' }>;
   await push(reminders, api, changed(f, {}, { due: '2026-12-31' })); assert.equal((((await sync(reminders, api)).items.get(a.ref) as typeof f).data).due, '2026-12-31'); await assert.rejects(push(reminders, api, changed(f, {}, { repeat: { every: 'week', interval: 2 } })), refuses(/only repeats every/));
   await push(reminders, api, changed(f, {}, { done: '2026-12-21T09:00:00.000Z' })); assert.deepEqual([g.all.get(a.ref)!.status, g.all.get(a.ref)!.recurrence], ['done', null]); for (let k = 0; k < 2; k++) await push(reminders, api, { did: 'removed', item: held(f) }); assert.equal(g.all.get(a.ref)!.status, 'deleted'); assert.equal((await sync(reminders, api)).items.size, 0);
+});
+
+/* ---- moving here: what's asked of each before, during and after ---- */
+test('there: every record’s ref and time from the list alone, and one edited while it’s read isn’t missed', async () => {
+  const g = organise(); for (let i = 0; i < 23; i++) g.theirs('notes', id(i), { title: `Note ${i}`, text: 'Hello', checklist: [], ...(i === 7 ? { links: [{ app: 'files', id: 'a'.repeat(32) }, { app: 'chats', id: 'tom' }, { app: 'fitness' }] } : {}) });
+  const api = fake({ gen1: g.world }), a = await there(api, 'notes'); assert.equal(a.count, 23); assert.equal(a.left, 2, 'its links to a chat and to Fitness stay there; the one to a file doesn’t'); assert.ok(api.asked.every((x) => x.path.endsWith('/list')));
+  assert.deepEqual(new Map(a.refs), new Map([...(await sync(notes, api)).items.values()].map((f) => [f.ref, f.updated])), 'and the times are the ones each came with');
+  // (the oldest is edited once the first page has been read, so it moves to a page that won't be read again)
+  let once = true; g.listed((page) => { if (page === 1 && once) { once = false; g.theirs('notes', id(0), { title: 'Edited', text: '', checklist: [] }); g.theirs('notes', id(50), { title: 'New', text: '', checklist: [] }); } }); const b = await there(api, 'notes'); assert.equal(b.count, 24); assert.equal(new Map(b.refs).get(id(0)), new Date(g.all.get(id(0))!.updatedAt).toISOString()); assert.ok(b.refs.some(([r]) => r === id(50)));
+  assert.deepEqual(await there(fake({ gen1: organise().world }), 'people'), { refs: [], count: 0, left: 0 });
+  assert.deepEqual(await older.there(api, 'gen1-notes'), await there(api, 'notes')); assert.deepEqual((await older.there(fake({ gen1: actions().world }), 'gen1-reminders')).bells, []); await assert.rejects(older.there(api, 'gen1-day'), refuses());
+});
+test('files there are links to the same files here, whichever comes first', async () => {
+  const g = organise(), file = 'Ab_-'.repeat(8), api = fake({ gen1: g.world }); for (const kind of ['notes', 'people', 'calendar']) g.theirs(kind, id(1 + kind.length), { title: 'x', allDay: true, startDate: '2026-12-24', endDate: '2026-12-25', timezone: 'UTC', links: [{ app: 'files', id: file }, { app: 'files', id: 'odd one' }, { app: 'mail', id: 'm1' }] });
+  for (const c of [notes, people, calendar]) for (const f of (await sync(c, api)).items.values()) assert.deepEqual(f.links, [`inflite:itm_${file}`], c.id);
+  const r = actions(); r.theirs({ files: [{ id: file, version: 1 }, { id: 'b'.repeat(32), version: 2 }], source: { app: 'files', id: file } }); r.theirs({ source: { app: 'notes', id: id(1) } }); r.theirs({ source: { app: 'mail', id: 'm1' } }); const seen = [...(await sync(reminders, fake({ gen1: r.world }))).items.values()]; assert.deepEqual(seen.map((f) => f.links).reverse(), [[`inflite:itm_${file}`, `inflite:itm_${'b'.repeat(32)}`], [`gen1-notes:${id(1)}`], undefined]); assert.equal((await remindersThere(fake({ gen1: r.world }))).left, 1);
+});
+test('reminders there: counted against its own count, all but one that’s being made this moment', async () => {
+  const g = actions(), now = Date.parse('2026-12-21T09:00:00Z'), api = fake({ gen1: g.world }); for (let i = 0; i < 5; i++) g.theirs({ status: i === 2 ? 'done' : 'open' }); g.theirs({ title: 'New reminder', createdAt: now - 1000 }); const a = await remindersThere(api); assert.deepEqual([a.count, a.refs.length, a.bells.length], [5, 5, 5]);
+  assert.deepEqual(new Map(a.refs), new Map([...(await sync(reminders, api)).items.values()].map((f) => [f.ref, f.updated])));
+  // (someone may call one that themselves: with a day, or left for longer than making one takes, it's theirs)
+  g.theirs({ title: 'New reminder', createdAt: now - 1000, dueAt: now }); g.theirs({ title: 'New reminder', createdAt: now - 2 * 864e5 }); assert.equal((await remindersThere(api)).count, 7); assert.equal((await sync(reminders, api)).items.size, 7);
+  // one added while it's being read: read again, so that both numbers are of the same moment
+  let once = true; g.after((x) => { if (once && x.path.includes('cursor')) { once = false; g.theirs({}); } }); const b = await remindersThere(api); assert.deepEqual([b.count, b.refs.length], [8, 8]);
+  // and one it counts but never gives is said as it is, not waited for
+  const short = fake({ gen1: (x) => ({ ...g.world(x) as object, counts: { open: 9, done: 1 } }) }); const c = await remindersThere(short); assert.deepEqual([c.count, c.refs.length], [9, 8]);
+});
+const DUE = Date.parse('2026-12-24T15:00:00Z'), bell = async (api: ReturnType<typeof fake>, ref: string) => (await remindersThere(api)).bells.find((b) => b.ref === ref)!;
+test('one reminder goes quiet there, and asked twice it’s done once', async () => {
+  const g = actions(), api = fake({ gen1: g.world }), r = g.theirs({ dueAt: DUE, notify: true }), b = await bell(api, r.id); assert.deepEqual({ ...b, updated: '' }, { ref: r.id, v: 1, updated: '', open: true, on: true, due: DUE });
+  const one = await hush(api, b), two = await hush(api, b); assert.deepEqual([one.did, one.now?.v, one.now?.on], ['done', 2, false]); assert.deepEqual(two, one, 'no answer the first time is as good as one'); assert.equal(g.all.get(r.id)!.version, 2); assert.equal(one.now!.updated, new Date(g.all.get(r.id)!.updatedAt).toISOString()); assert.deepEqual(Object.keys(api.asked.at(-1)!.json()).sort(), ['id', 'notify', 'operationId', 'version'], 'nothing else about it is touched');
+  assert.deepEqual([g.all.get(r.id)!.dueAt, g.all.get(r.id)!.title], [DUE, r.title]);
+});
+test('someone changes it at that very moment: theirs is what’s begun again from', async () => {
+  const g = actions(), api = fake({ gen1: g.world }), r = g.theirs({ dueAt: DUE, notify: true }), b = await bell(api, r.id); g.edit(r.id, { title: 'Theirs' }); const a = await hush(api, b); assert.deepEqual([a.did, a.now?.v, a.now?.on], ['changed', 2, true]); assert.equal(g.all.get(r.id)!.notify, true, 'and nothing was done to it');
+  const c = await hush(api, a.now!); assert.deepEqual([c.did, c.now?.v], ['done', 3]);
+  // done there, but the answer was lost, and then they edited it: it's quiet, and their edit is still news
+  g.edit(r.id, { title: 'Again' }); const d = await hush(api, a.now!); assert.deepEqual([d.did, d.now?.v, d.now?.on], ['changed', 4, false]);
+  g.edit(r.id, { status: 'deleted' }); assert.deepEqual(await hush(api, d.now!), { did: 'gone' }); assert.deepEqual(await hush(api, { ...b, ref: 'act_99' }), { did: 'gone' });
+});
+test('reminders to quieten, and which to wake: only those still to come', async () => {
+  const now = Date.parse('2026-12-21T09:00:00Z'), g = actions(), api = fake({ gen1: g.world }), on = g.theirs({ dueAt: DUE, notify: true }), past = g.theirs({ dueAt: now - 864e5, notify: true }), done = g.theirs({ dueAt: DUE, notify: true, status: 'done' }), quiet = g.theirs({ dueAt: DUE });
+  const { bells } = await remindersThere(api); assert.deepEqual(toHush(bells).map((b) => b.ref), [past.id, on.id], 'the soonest first'); const were = new Set<string>(); for (const b of toHush(bells)) { were.add(b.ref); assert.equal((await hush(api, b)).did, 'done'); }
+  const later = (await remindersThere(api)).bells; assert.deepEqual(toWake(later, were, api.now).map((b) => b.ref), [on.id]); assert.equal((await speak(api, later.find((b) => b.ref === past.id)!)).did, 'past'); assert.equal(g.all.get(past.id)!.notify, false, 'it would have told them there and then');
+  const woken = await speak(api, later.find((b) => b.ref === on.id)!); assert.deepEqual([woken.did, woken.now?.on], ['done', true]); assert.deepEqual([g.all.get(on.id)!.notify, g.all.get(quiet.id)!.notify, g.all.get(done.id)!.version], [true, false, 1]);
+  // (one that comes round again is in the past only until it's finished)
+  g.edit(past.id, { dueAt: DUE }); assert.deepEqual(toWake((await remindersThere(api)).bells, were, api.now).map((b) => b.ref), [past.id]);
+});
+test('one that InFlite quietened there says nothing about its alert; any other without one has none', async () => {
+  const g = actions(), a = g.theirs({ dueAt: DUE, notify: true }), b = g.theirs({ dueAt: DUE, notify: true }), api = fake({ gen1: g.world, fields: { silenced: JSON.stringify({ [a.id]: { v: 1, from: 'x' } }) } }), was = await sync(reminders, api); type T = Extract<Found, { type: 'task' }>; assert.equal((was.items.get(a.id) as T).data.alert, '2026-12-24T15:00:00.000Z', 'still on there: it says so');
+  g.edit(a.id, { notify: false }); g.edit(b.id, { notify: false }); const now = (await sync(reminders, api, was)).items, [x, y] = [now.get(a.id) as T, now.get(b.id) as T]; assert.ok(!('alert' in x.data) && !x.clear!.includes('alert')); assert.ok(y.clear!.includes('alert'));
+  g.edit(a.id, { dueAt: DUE + 864e5 }); const z = (await sync(reminders, api, was)).items.get(a.id) as T; assert.deepEqual([z.data.due, z.clear!.includes('alert')], ['2026-12-25T15:00:00.000Z', false]);
+});
+test('a reminder sent back whole doesn’t ring there at once if its time has gone by', async () => {
+  const g = actions(), api = fake({ gen1: g.world }); for (const [due, rings] of [['2026-12-20T15:00:00.000Z', false], ['2026-12-24T15:00:00.000Z', true]] as const) {
+    const r = g.theirs({ dueAt: Date.parse(due) }); await push(reminders, api, { did: 'changed', item: item('task', { ref: r.id, title: 'Mine', data: { due, alert: due } }) }); assert.deepEqual([g.all.get(r.id)!.title, g.all.get(r.id)!.notify], ['Mine', rings]);
+    const was = g.theirs({ dueAt: Date.parse(due), notify: true }); await push(reminders, api, { did: 'changed', item: item('task', { ref: was.id, title: 'Mine', data: { due, alert: due } }) }); assert.equal(g.all.get(was.id)!.notify, true, 'one that was on there is left on');
+  }
+  // (left on there, but its time here has been changed since, and has gone by as well)
+  const later = g.theirs({ dueAt: Date.parse('2026-12-01T15:00:00Z'), notify: true }); await push(reminders, api, { did: 'changed', item: item('task', { ref: later.id, title: 'Mine', data: { due: '2026-12-20T15:00:00.000Z', alert: '2026-12-20T15:00:00.000Z' } }) }); assert.equal(g.all.get(later.id)!.notify, false);
+  // (one that comes round again needs it on for the next time, and one that was quietened is woken for that)
+  const due = '2026-12-20T15:00:00.000Z', bins = g.theirs({ dueAt: Date.parse(due) }), hushed = g.theirs({ dueAt: Date.parse(due) }), back = fake({ gen1: g.world, fields: { silenced: JSON.stringify({ [hushed.id]: {} }) } }); for (const r of [bins, hushed]) await push(reminders, back, { did: 'changed', item: item('task', { ref: r.id, title: 'Bins', data: { due, alert: due, repeat: { every: 'week' } } }) }); assert.deepEqual([bins, hushed].map((r) => g.all.get(r.id)!.notify), [true, false]);
+});
+
+/** The calendars it subscribes to, each time of each event, and refusing a range with more than a thousand in one of them as it does. */
+function feeds(cals: { id: string; name: string; provider: string; events: { uid: string; at: string; days?: number }[] }[]) {
+  const g = organise(), asked: { from: number; to: number }[] = [], refreshed: string[] = [], token = (c: string, uid: string) => `${c.slice(0, 4)}${uid.replace(/\W/g, '')}`;
+  const world: World = (a) => {
+    if (a.path.endsWith('/calendars')) return { calendars: cals.map((c) => ({ id: c.id, name: c.name, provider: c.provider, version: 1, syncedAt: 0 })) }; if (a.path.endsWith('/calendar-refresh')) { refreshed.push(a.json().id); return { calendars: [] }; } if (!a.path.endsWith('/calendar-events')) return g.world(a);
+    const { from, to } = a.json(); asked.push({ from, to }); assert.ok(to > from && to - from <= 367 * 864e5); const events: object[] = [];
+    for (const c of cals) { const mine = c.events.filter((e) => Date.parse(e.at) < to && Date.parse(e.at) + 36e5 > from); if (mine.length > 1000) return Response.json({ error: 'Choose a smaller calendar or date range.' }, { status: 400 }); for (const e of mine) if (events.length < 1000) { const s = Date.parse(e.at), day = e.at.length === 10; events.push({ uid: `${e.uid}@club.example:${e.at.replace(/[-:]|\.\d+|Z$/g, '')}`, id: token(c.id, `${e.uid}${e.at}`), calendarId: c.id, calendarName: c.name, title: e.uid, allDay: day, timezone: 'Europe/London', ...(day ? { startDate: e.at, endDate: new Date(s + 864e5).toISOString().slice(0, 10) } : { start: s, end: s + 36e5 }) }); } } return { events };
+  }; return { world, cals, asked, refreshed, ref: (c: string, uid: string, at: string) => `feed:${token(c, uid + at)}` };
+}
+const FILE = 'Imported calendar', [LINKED, MINE, SAME] = ['1', '2', '3'].map((x) => x.repeat(32)) as [string, string, string], weekly = (uid: string, from: string, n: number) => Array.from({ length: n }, (_, i) => ({ uid, at: new Date(Date.parse(from) + i * 7 * 864e5).toISOString() }));
+test('an imported calendar comes whole: years back, and what’s once and far ahead', async () => {
+  const g = feeds([{ id: LINKED, name: 'Club', provider: 'Google Calendar', events: [{ uid: 'Match', at: '2026-12-24T15:00:00Z' }] }, { id: MINE, name: 'Club', provider: FILE, events: [{ uid: 'Old', at: '2020-05-01' }, { uid: 'Older', at: '2017-03-01T09:00:00Z' }, { uid: 'Soon', at: '2026-12-25T09:00:00Z' }, { uid: 'Far', at: '2029-07-01' }, ...weekly('Club night', '2026-01-05T19:00:00.000Z', 300)] }]), api = fake({ gen1: g.world }), a = await imported(api);
+  assert.deepEqual(a.calendars.map((c) => [c.id, c.name, c.refs.length]), [[MINE, 'Club', a.items.length]], 'one with the same name that’s read by a link isn’t taken with it'); const titles = new Set(a.items.map((f) => f.title)); assert.deepEqual([...titles].sort(), ['Club night', 'Far', 'Old', 'Older', 'Soon']);
+  assert.equal(a.until, '2028-01-24'); const last = a.items.filter((f) => f.title === 'Club night').map((f) => f.starts!).sort().at(-1)!; assert.ok(last.slice(0, 10) <= a.until && last > '2028-01-17', 'what comes round again is each time of it, and only so far ahead'); assert.equal(a.from, '2016-12-13'); assert.ok(g.asked.length < 20);
+  // as the ordinary reading has them, so that one read by both isn't written twice
+  const plain = await sync(calendar, api), soon = g.ref(MINE, 'Soon', '2026-12-25T09:00:00Z'); assert.deepEqual(a.items.find((f) => f.ref === soon), plain.items.get(soon)); assert.deepEqual(await imported(api), a);
+  const none = feeds([{ id: LINKED, name: 'Club', provider: 'Outlook', events: [] }]), b = await imported(fake({ gen1: none.world })); assert.deepEqual([b.calendars, b.items, none.asked.length], [[], [], 0]);
+});
+test('ten years of a very full calendar stops at plenty, and what happened once still comes from before that', async () => {
+  const twice = (uid: string) => Array.from({ length: 9000 }, (_, i) => ({ uid, at: new Date(Date.parse('2016-06-01T06:00:00Z') + i * 12 * 36e5).toISOString() })), g = feeds([{ id: MINE, name: 'Shifts', provider: FILE, events: [...twice('Early'), ...twice('Late'), { uid: 'First day', at: '2017-02-01' }] }]), a = await imported(fake({ gen1: g.world }));
+  assert.ok(a.items.length > 10000 && a.items.length < 12000, `${a.items.length}`); assert.ok(a.from > '2018' && a.from < '2023', a.from); assert.ok(a.items.some((f) => f.title === 'First day')); assert.ok(a.items.filter((f) => f.title !== 'First day').every((f) => f.starts!.slice(0, 10) >= a.from));
+});
+test('what’s theirs already, or read from its own address, is left out of what comes and of what’s gone', async () => {
+  const g = feeds([{ id: LINKED, name: 'Club', provider: 'Google Calendar', events: [{ uid: 'Match', at: '2026-12-24T15:00:00Z' }, { uid: 'Long ago', at: '2025-12-22T15:00:00Z' }] }, { id: MINE, name: 'Terms', provider: FILE, events: [{ uid: 'Term', at: '2027-01-05' }] }, { id: SAME, name: 'Other', provider: 'Outlook', events: [{ uid: 'Talk', at: '2027-01-06T10:00:00Z' }] }]);
+  const plain = fake({ gen1: g.world }), was = await sync(calendar, plain), [match, term, talk] = [g.ref(LINKED, 'Match', '2026-12-24T15:00:00Z'), g.ref(MINE, 'Term', '2027-01-05'), g.ref(SAME, 'Talk', '2027-01-06T10:00:00Z')]; assert.equal(was.items.size, 4);
+  g.refreshed.length = 0; const own = fake({ gen1: g.world, fields: { own: JSON.stringify([MINE]) } }), a = await sync(calendar, own, was); assert.deepEqual([a.fresh, a.gone], [[], []]); assert.ok(a.items.has(term)); g.cals[1]!.events = []; assert.deepEqual((await sync(calendar, own, a)).gone, []); g.cals.splice(1, 1); assert.deepEqual((await sync(calendar, own, was)).gone, [], 'nor when it’s taken off there, all at once');
+  const both = fake({ gen1: g.world, fields: { own: JSON.stringify([MINE]), without: JSON.stringify([LINKED]) } }); g.refreshed.length = 0; const b = await sync(calendar, both, a); assert.deepEqual(b.gone.sort(), [match, g.ref(LINKED, 'Long ago', '2025-12-22T15:00:00Z')].sort()); assert.ok(b.items.has(talk)); assert.deepEqual(g.refreshed, [SAME], 'and nobody’s asked to bring it up to date'); assert.deepEqual((await sync(calendar, both, b)).gone, []);
+  // (nothing left to read there: nothing's asked)
+  g.cals.splice(1, 1); g.asked.length = 0; const c = await sync(calendar, both, b); assert.deepEqual([c.gone, g.asked.length], [[talk], 0]);
+});
+test('a place kept by the version before, which didn’t say whose each event was, takes nothing of theirs away', async () => {
+  const g = feeds([{ id: MINE, name: 'Terms', provider: FILE, events: [{ uid: 'Term', at: '2027-01-05' }] }]), a = await sync(calendar, fake({ gen1: g.world })), old = JSON.parse(a.cursor!) as { feeds: Record<string, string> }; for (const k of Object.keys(old.feeds)) old.feeds[k] = old.feeds[k]!.split('.').slice(0, 2).join('.'); g.cals[0]!.events = [];
+  assert.deepEqual((await sync(calendar, fake({ gen1: g.world, fields: { own: JSON.stringify([MINE]) } }), { ...a, cursor: JSON.stringify(old) })).gone, []); assert.equal((await sync(calendar, fake({ gen1: g.world }), { ...a, cursor: JSON.stringify(old) })).gone.length, 1, 'and one that’s theirs there goes as it did');
+});
+test('a year with more in one calendar than it will give is asked for in halves', async () => {
+  const daily = Array.from({ length: 1500 }, (_, i) => ({ uid: `Shift ${i % 4}`, at: new Date(Date.parse('2026-12-01T06:00:00Z') + i * 6 * 36e5).toISOString() })), g = feeds([{ id: MINE, name: 'Shifts', provider: FILE, events: daily }]), api = fake({ gen1: g.world }); assert.equal((await sync(calendar, api)).items.size, 1500); assert.equal((await imported(api)).items.length, 1500);
+  const wrong = fake({ gen1: (a) => a.path.endsWith('/calendar-events') ? Response.json({ error: 'Choose an iCalendar file up to 512 KB.' }, { status: 400 }) : g.world(a) }); await assert.rejects(sync(calendar, wrong), refuses(/iCalendar/)); assert.ok(wrong.asked.length < 20, 'one it won’t give however little is asked for is soon given up on');
+});
+test('what a move has settled is never taken for nothing because it can’t be read', async () => {
+  const g = feeds([]), r = actions(); r.theirs({}); for (const bad of ['', '{', '"x"', '7', 'null']) { for (const f of ['own', 'without']) await assert.rejects(sync(calendar, fake({ gen1: g.world, fields: { [f]: bad } })), /can’t be read/, f); await assert.rejects(sync(reminders, fake({ gen1: r.world, fields: { silenced: bad } })), /can’t be read/); }
 });
 
 test('markets: worth in pence, and no price isn’t nothing', async () => {

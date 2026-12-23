@@ -49,7 +49,7 @@ test('what’s added from an address, and an address that’s wrong', { timeout:
 });
 test('an item says why it moved, and goes back; its name is changed in place', { timeout: 40_000 }, async () => {
   await open(`/item/${c.ids.longRide}`); await pane().getByText('Moved from Sunday').waitFor(); await pane().getByRole('link', { name: 'Box Hill loop' }).waitFor(); await pane().getByRole('button', { name: 'History', exact: true }).click(); await pane().getByText('Ask, approved by Maya', { exact: false }).last().waitFor();
-  await pane().locator('.i-card').getByRole('button', { name: 'Undo', exact: true }).click(); await until(() => get(c.ids.longRide), (x) => x.type === 'activity' && x.starts === instantOn(ZONE, addDays(SATURDAY, 1), '09:00'));
+  await pane().locator('.i-changed').getByRole('button', { name: 'Undo', exact: true }).click(); await until(() => get(c.ids.longRide), (x) => x.type === 'activity' && x.starts === instantOn(ZONE, addDays(SATURDAY, 1), '09:00'));
   await pane().getByRole('button', { name: 'Change', exact: true }).click(); await field('Minutes').fill('200'); assert.deepEqual(await look(p, 'session', out), []); await p.setViewportSize(WIDE.viewport); await press('Save'); await gone(); await until(() => get(c.ids.longRide), (x) => x.type === 'activity' && x.data.minutes === 200);
 });
 test('one time of a repeat is removed, or all of them, and either comes back', { timeout: 40_000 }, async () => {

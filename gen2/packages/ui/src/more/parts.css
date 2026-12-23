@@ -1,4 +1,4 @@
-/* the shared parts: progress, and what folds away */
+/* the shared parts: progress, what folds away, and a short list of things to do */
 .i-progress { display: grid; gap: var(--s2); font-size: var(--t2); color: var(--mut); }
 .i-progress p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s3); margin: 0; font-variant-numeric: tabular-nums; }
 .i-progress p b { color: var(--ink); font-weight: var(--bold); }
@@ -6,6 +6,34 @@
 .i-progress progress::-webkit-progress-bar { background: var(--dry); }
 .i-progress progress::-webkit-progress-value { background: var(--good); transition: inline-size var(--calm) var(--ease); }
 .i-progress progress::-moz-progress-bar { background: var(--good); }
-.i-fold { display: grid; gap: var(--s4); justify-items: start; }
+.i-fold { display: grid; gap: var(--s2); }
+.i-fold-b { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: var(--tap); border-radius: var(--s2); font-weight: var(--bold); }
+.i-fold-b .i-glyph { width: 18px; height: 18px; color: var(--mut); transition: rotate var(--quick) var(--ease); }
+.i-fold-b[aria-expanded="false"] .i-glyph { rotate: -90deg; }
 .i-fold-in { display: grid; gap: var(--s4); width: 100%; }
+/* (its lines have no ground of their own: it's one card, not cards in a card) */
+.i-checks { padding-block-end: var(--s1); }
+.i-checks > h2 { font-size: var(--t3); font-weight: var(--bold); }
+.i-checks > ul { margin-block-start: var(--s1); }
+.i-checks li { position: relative; display: flex; align-items: center; gap: var(--s3); }
+.i-checks li + li { border-block-start: 1px solid var(--hair); }
+.i-pane .i-checks li + li { border-color: var(--line); }
+.i-checks-in { flex: 1; display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s3); min-height: 48px; padding-block: 11px; }
+.i-checks-in:has(> .i-check) { flex-wrap: nowrap; }
+.i-checks label { cursor: pointer; }
+.i-checks .i-check { z-index: 1; }
+.i-checks-b { flex: 1 1 6rem; }
+.i-checks-b :is(b, .i-open) { display: block; font-weight: 600; }
+.i-checks-b small { display: block; margin-block-start: 1px; font-size: var(--t2); color: var(--mut); }
+.i-checks .i-open:focus-visible { outline: none; }
+.i-checks .i-open::after { content: ""; position: absolute; inset: 0 calc(-1 * var(--s2)); border-radius: var(--s2); }
+.i-checks li[data-done] :is(b, .i-open) { color: var(--mut); font-weight: 400; }
+.i-checks li[data-done] .i-check ~ .i-checks-b :is(b, .i-open) { text-decoration: line-through; }
+.i-checks-is { display: inline-flex; align-items: center; gap: 5px; font-size: var(--t2); font-weight: 600; color: var(--mut); }
+.i-checks-is .i-glyph { width: 16px; height: 16px; }
+.i-checks-is[data-state="done"] { color: var(--good); } .i-checks-is[data-state="now"] { color: var(--ink); } .i-checks-is[data-state="stuck"] { color: var(--bad); }
+.i-checks-end { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: var(--s2); font-size: var(--t1); color: var(--mut); }
+.i-checks-end:not(:has(button, input, a)) { pointer-events: none; }
+.i-checks > .i-acts { margin-block: var(--s1) var(--s2); }
+.i-checks > .i-acts > .i-btn[data-kind="plain"]:first-child { margin-inline-start: calc(-1 * var(--s2)); }
 @media (forced-colors: active) { .i-progress progress { appearance: auto; } }

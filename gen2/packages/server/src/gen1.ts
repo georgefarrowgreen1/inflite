@@ -22,3 +22,10 @@ export async function gen1Json<T>(env: Gen1Env, actor: Actor | null, host: Gen1H
   if (r.status >= 400 && r.status < 500 && b?.error) throw new Refused('cannot', b.error, { field: b.field });
   throw new Refused('source_down');
 }
+/** What only InFlite may ask there, with its key: `what` is a name under /api/account/gen2/. Null when that generation hasn't been taught it. What it answers may be a key to someone's things: it's never logged. */
+export async function gen1Keyed<T>(env: Gen1Env, what: string, body: Record<string, unknown>): Promise<T | null> {
+  if (!env.GEN2_KEY) return null;
+  const r = await gen1Fetch(env, null, 'account', `/api/account/gen2/${what}`, { method: 'POST', body: JSON.stringify(body), headers: { 'x-gen2-key': env.GEN2_KEY } });
+  if (r.status === 404 || r.status === 405) return null; if (r.status === 429) throw new Refused('slow_down', undefined, { retry: 60 });
+  const b = r.ok ? await r.json().catch(() => null) as T | null : null; if (b === null || typeof b !== 'object') throw new Refused('source_down'); return b;
+}

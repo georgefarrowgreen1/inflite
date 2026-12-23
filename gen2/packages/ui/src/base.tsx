@@ -1,16 +1,17 @@
 import type { ComponentChildren, Ref, TargetedKeyboardEvent, TargetedMouseEvent } from 'preact';
-import { useId } from 'preact/hooks';
+import { useId, useState } from 'preact/hooks';
 import { Glyph, type GlyphName } from './glyphs.tsx';
 
 type Kids = { children?: ComponentChildren };
 type Tap = (e: TargetedMouseEvent<HTMLElement>) => unknown;
 
-/** `kind="go"` is the lime one: at most one on a screen, for its main action. */
+/** `kind="go"` is the lime one: at most one on a screen, for its main action. With `pressed`, true or false, it's one of several small ones that can each
+ *  be on: any number of them, wrapping in a Line under a Label. (For one of a few, use Choice.) */
 export interface ButtonProps extends Kids { onClick?: Tap; kind?: 'go' | 'bad' | 'plain'; glyph?: GlyphName; wide?: boolean; disabled?: boolean; href?: string; type?: 'button' | 'submit'; form?: string; label?: string; pressed?: boolean; expanded?: boolean; popup?: 'menu' | 'dialog'; id?: string; inputRef?: Ref<HTMLButtonElement> }
 export function Button({ children, kind, glyph, wide, disabled, href, type = 'button', label, pressed, expanded, popup, inputRef, ...rest }: ButtonProps) {
   const inside = <>{glyph && <Glyph name={glyph} />}{children}</>;
   if (href) return <a class="i-btn" href={href} data-kind={kind} data-wide={wide || undefined} aria-label={label} onClick={rest.onClick} id={rest.id}>{inside}</a>;
-  return <button class="i-btn" type={type} data-kind={kind} data-wide={wide || undefined} disabled={disabled} aria-label={label} aria-pressed={pressed} aria-expanded={expanded} aria-haspopup={popup} ref={inputRef} {...rest}>{inside}</button>;
+  return <button class="i-btn" type={type} data-kind={pressed ? 'on' : kind} data-wide={wide || undefined} disabled={disabled} aria-label={label} aria-pressed={pressed} aria-expanded={expanded} aria-haspopup={popup} ref={inputRef} {...rest}>{inside}</button>;
 }
 /** A button that is only a glyph. `label` is what it does, in words. */
 export function RoundButton({ glyph, label, onClick, kind, expanded, popup, disabled, type = 'button', href }: { glyph: GlyphName; label: string; onClick?: Tap; kind?: 'go' | 'plain'; expanded?: boolean; popup?: 'menu' | 'dialog'; disabled?: boolean; type?: 'button' | 'submit'; href?: string }) {
@@ -30,8 +31,16 @@ const hues = ['red', 'blue', 'teal', 'violet', 'amber', 'slate', 'green', 'navy'
 export function hueOf(id: string) { let h = 0; for (const c of id) h = (h * 31 + c.codePointAt(0)!) >>> 0; return hues[h % hues.length]!; }
 /** One letter for a person or a thing, two for a group or a business. */
 export const initials = (name: string, group = false) => { const w = name.trim().split(/\s+/).filter(Boolean).map((x) => [...x][0]!); return (w.length ? w[0]! + (group && w.length > 1 ? w[w.length - 1]! : '') : '?').toUpperCase(); };
+/** A picture's address, until it won't load: then nothing, so that what's drawn without one is. */
+function useShown(src?: string) { const [lost, lose] = useState<string>(); return [src === lost ? undefined : src, () => lose(src)] as const; }
 export function Avatar({ id, name, src, size, glyph, group, hue }: { id: string; name: string; src?: string; size?: 'small' | 'large'; glyph?: GlyphName; group?: boolean; hue?: (typeof hues)[number] }) {
-  return <span class="i-av" data-size={size} style={{ '--hue': `var(--hue-${hue ?? hueOf(id)})` }} aria-hidden="true">{src ? <img src={src} alt="" loading="lazy" /> : glyph ? <Glyph name={glyph} /> : initials(name, group)}</span>;
+  const [shown, lost] = useShown(src);
+  return <span class="i-av" data-size={size} style={{ '--hue': `var(--hue-${hue ?? hueOf(id)})` }} aria-hidden="true">{shown ? <img src={shown} alt="" loading="lazy" onError={lost} /> : glyph ? <Glyph name={glyph} /> : initials(name, group)}</span>;
+}
+/** Anything that isn't a person or a business: what it is, or a picture of its own. The words beside it say it, so this says nothing. */
+export function Tile({ glyph, src, size }: { glyph: GlyphName; src?: string; size?: 'large' }) {
+  const [shown, lost] = useShown(src);
+  return <span class="i-tile" data-size={size} aria-hidden="true">{shown ? <img src={shown} alt="" loading="lazy" onError={lost} /> : <Glyph name={glyph} />}</span>;
 }
 
 /* layout */
@@ -61,9 +70,9 @@ export function Field({ label, hint, error, hideLabel, value, onInput, rows, onE
       : <input {...common} {...(rest as object)} type={type as 'text'} onInput={(e) => onInput(e.currentTarget.value)} onKeyDown={onEnter ? (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); onEnter(); } } : undefined} />}
     {error && <p class="i-err" id={`${id}e`} role="alert">{error}</p>}{hint && <p class="i-hint" id={`${id}h`}>{hint}</p>}</div>;
 }
-export function Select<T extends string>({ label, hint, value, onChange, options, hideLabel }: FieldBase & { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
-  const id = useId();
-  return <div class="i-field"><label for={id} class={hideLabel ? 'i-sr' : undefined}>{label}</label><select id={id} class="i-in" value={value} onChange={(e) => onChange(e.currentTarget.value as T)} aria-describedby={hint ? `${id}h` : undefined}>{options.map((o) => <option value={o.value} key={o.value} selected={o.value === value}>{o.label}</option>)}</select>{hint && <p class="i-hint" id={`${id}h`}>{hint}</p>}</div>;
+export function Select<T extends string>({ label, hint, error, value, onChange, options, hideLabel }: FieldBase & { value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
+  const id = useId(), more = [error && `${id}e`, hint && `${id}h`].filter(Boolean).join(' ') || undefined;
+  return <div class="i-field"><label for={id} class={hideLabel ? 'i-sr' : undefined}>{label}</label><span class="i-sel"><select id={id} class="i-in" value={value} onChange={(e) => onChange(e.currentTarget.value as T)} aria-invalid={error ? true : undefined} aria-describedby={more}>{options.map((o) => <option value={o.value} key={o.value} selected={o.value === value}>{o.label}</option>)}</select><Glyph name="down" /></span>{error && <p class="i-err" id={`${id}e`} role="alert">{error}</p>}{hint && <p class="i-hint" id={`${id}h`}>{hint}</p>}</div>;
 }
 /** A few choices side by side (four at most; use Select for more). */
 export function Choice<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
@@ -85,5 +94,6 @@ export const Banner = ({ children, tone, action }: Kids & { tone?: 'bad'; action
 export const Waiting = ({ lines = 3, label = 'Loading' }: { lines?: number; label?: string }) => <div class="i-stack" style={{ '--gap': 'var(--s3)' }} role="status" aria-label={label}>{Array.from({ length: lines }, (_, i) => <div class="i-skel" key={i} />)}</div>;
 
 /* figures */
-export const Figure = ({ value, children }: Kids & { value: ComponentChildren }) => <div class="i-fig"><b>{value}</b><span>{children}</span></div>;
+/** `main`: the one figure that's the answer. It has a line of `Figures` to itself, larger than the rest. */
+export const Figure = ({ value, main, children }: Kids & { value: ComponentChildren; main?: boolean }) => <div class="i-fig" data-main={main || undefined}><b>{value}</b><span>{children}</span></div>;
 export const Figures = ({ children }: Kids) => <div class="i-figs">{children}</div>;

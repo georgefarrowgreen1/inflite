@@ -4,7 +4,7 @@ import { notYet, type Handlers } from '@inflite/server';
 import { checkOpened, renewalText } from '@inflite/crypto';
 import { begin, checkBox, checkKeys, checkSealed, checkWrap, fits, LATE, saveSealed, saveWrap, take } from './ceremonies.ts';
 import type { C, Env } from './env.ts';
-import { handleOf, oldKeys } from './gen1.ts';
+import { handleOf, oldKeys, ownWay } from './gen1.ts';
 import { accountOf, lockedOf, must, noted, OPENS, plain, sure, taken, warn, type Account } from './store.ts';
 import { checkMade, toMake } from './webauthn.ts';
 
@@ -16,35 +16,43 @@ const WAYS = `SELECT 1 FROM wraps w WHERE account = ?1 AND ${OPENS}`;
 /** Sign-in ?2 was let in by another device and has never shown it's them itself, and the key opens only for a passkey that's off the
  *  account. So nothing on this device can confirm, and showing that the account key's open here stands in its place, for adding a passkey that holds it. */
 const LET_IN = `SELECT 1 FROM sessions s WHERE s.id = ?2 AND s.account = ?1 AND s.proved = 0 AND EXISTS (SELECT 1 FROM wraps w WHERE w.account = ?1 AND w.kind = 'passkey') AND NOT EXISTS (${WAYS} AND w.kind = 'passkey')`;
+/** The first-generation account behind ?1 has gone, and they've no way in of their own: at most a passkey from the old address, which many
+ *  browsers won't use here. Sign-in ?2 is from before it went, so it may add their first passkey here without confirming, and only that one. */
+const FIRST = `SELECT 1 FROM sessions s JOIN accounts a ON a.id = s.account WHERE s.id = ?2 AND a.id = ?1 AND s.created < a.gen1_gone AND NOT ${ownWay('?1', '?3')}`;
+/** Whether this sign-in may do that, for `signin.start` to say so in place of asking for a passkey they don't have. */
+export const firstIsNext = async (c: Pick<C<'passkey.start'>, 'env'> & { actor: Pick<C<'passkey.start'>['actor'], 'account' | 'access' | 'via'> }) => c.actor.via === 'session' && !!await c.env.DB.prepare(FIRST).bind(c.actor.account, c.actor.access, c.env.RP_ID).first();
 
 export const passkeys = {
   async 'passkey.start'(c: C<'passkey.start'>) {
     const a = await accountOf(c.env.DB, c.actor.account), rp = c.env.RP_ID, proof = c.actor.via === 'session' && !c.actor.fresh ? c.body.proof : undefined;
-    const opened = !!proof && !!a.sign && !!await c.env.DB.prepare(LET_IN).bind(a.id, c.actor.access).first() && await checkOpened(a.sign, `passkey:${c.actor.access}`, proof); if (!opened) fresh(c);
+    const opened = !!proof && !!a.sign && !!await c.env.DB.prepare(LET_IN).bind(a.id, c.actor.access).first() && await checkOpened(a.sign, `passkey:${c.actor.access}`, proof), first = !opened && !c.actor.fresh && await firstIsNext(c); if (!opened && !first) fresh(c);
     const { results } = await c.env.DB.prepare('SELECT id FROM passkeys WHERE account = ? AND rp = ?').bind(a.id, rp).all<{ id: string }>();
     if (results.length >= 20) throw new Refused('cannot', 'You have 20 passkeys. Remove one first.');
-    const { id, challenge } = await begin(c, 'passkey', { rp, opened }, { account: a.id, session: c.actor.access });
+    const { id, challenge } = await begin(c, 'passkey', { rp, opened, first }, { account: a.id, session: c.actor.access });
     return { ceremony: id, options: toMake({ challenge, rp, user: a.id, name: a.name, not: results.map((p) => p.id) }) };
   },
   async 'passkey.finish'(c: C<'passkey.finish'>) {
-    const b = c.body, db = c.env.DB, now = c.now.getTime(), a = await accountOf(db, c.actor.account), { expected, data: { opened } } = await take<{ rp: string; opened?: boolean }>(c, b.ceremony, ['passkey'], { account: a.id, session: c.actor.access }), p = await checkMade(b.credential, expected);
+    const b = c.body, db = c.env.DB, now = c.now.getTime(), a = await accountOf(db, c.actor.account), { expected, data: { opened, first } } = await take<{ rp: string; opened?: boolean; first?: boolean }>(c, b.ceremony, ['passkey'], { account: a.id, session: c.actor.access }), p = await checkMade(b.credential, expected);
     if (b.wrap) { if (!a.epoch) throw none(); checkWrap(b.wrap, a.epoch, ['passkey']); if (b.wrap.for !== p.id) throw new Refused('bad_request', 'That locked key is for another passkey.', { field: 'wrap' }); }
     // (added without confirming, it's there to open the key, and nothing goes to make room for it)
     if (opened && !b.wrap) throw new Refused('cannot', 'That passkey can’t hold your account key, so it wasn’t added. Do this on a phone or computer whose passkeys can, such as one with a fingerprint or face.', { field: 'wrap' });
     if (opened && b.replaces) throw new Refused('cannot', 'Add the passkey first, then remove the other one.', { field: 'replaces' });
     if (b.replaces === p.id) throw new Refused('bad_request', 'A passkey can’t take its own place.', { field: 'replaces' });
-    const old = b.replaces ? await db.prepare('SELECT id FROM passkeys WHERE id = ? AND account = ?').bind(b.replaces, a.id).first<{ id: string }>() : null; if (b.replaces && !old) throw new Refused('not_found', 'The passkey this replaces isn’t yours any more.', { field: 'replaces' });
+    // (nor when it's their first: one from the old address stays beside it, to be taken off once they can confirm)
+    const old = b.replaces && !first ? await db.prepare('SELECT id FROM passkeys WHERE id = ? AND account = ?').bind(b.replaces, a.id).first<{ id: string }>() : null; if (b.replaces && !first && !old) throw new Refused('not_found', 'The passkey this replaces isn’t yours any more.', { field: 'replaces' });
     // (without its own copy of the key the new one can't open what the old one could, so the old one stays)
     if (old && !b.wrap && await db.prepare("SELECT 1 FROM wraps WHERE account = ? AND kind = 'passkey' AND whose = ?").bind(a.id, old.id).first()) throw new Refused('cannot', 'The new passkey needs its own copy of your account key before it can replace that one.', { field: 'wrap' });
     try {
       if (!await sure(db, [
-        must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND epoch = ?2', a.id, a.epoch), must(db, 'SELECT 1 FROM sessions WHERE id = ?1 AND account = ?2', c.actor.access, a.id), opened && must(db, LET_IN, a.id, c.actor.access), old && must(db, 'SELECT 1 FROM passkeys WHERE id = ?1 AND account = ?2', old.id, a.id),
+        must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND epoch = ?2', a.id, a.epoch), must(db, 'SELECT 1 FROM sessions WHERE id = ?1 AND account = ?2', c.actor.access, a.id), opened && must(db, LET_IN, a.id, c.actor.access), first && must(db, FIRST, a.id, c.actor.access, c.env.RP_ID), old && must(db, 'SELECT 1 FROM passkeys WHERE id = ?1 AND account = ?2', old.id, a.id),
         db.prepare('INSERT INTO passkeys (id, account, key, alg, count, rp, label, by, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(p.id, a.id, p.key, p.alg, p.count, p.rp, plain(c.agent ? device(c.agent) : '') || null, c.actor.access, now),
         ...(b.wrap ? await saveWrap(db, a.id, b.wrap, now) : []), ...(old ? drop(db, a.id, old.id) : []),
         noted(db, a.id, old ? 'Replaced a passkey' : 'Added a passkey', c.place, now),
       ])) throw new Refused('changed_elsewhere', LATE);
     } catch (e) { if (taken(e, 'passkeys.id')) throw new Refused('already_done', 'That passkey is already here.', { field: 'passkey' }); if (taken(e, 'wraps.')) throw new Refused('already_done'); throw e; }
-    warn(c, a.id, old ? 'A passkey was replaced' : 'A passkey was added', 'If that wasn’t you, open this and choose This wasn’t me.'); return { id: p.id };
+    const title = old ? 'A passkey was replaced' : 'A passkey was added', body = 'If that wasn’t you, open this and choose This wasn’t me.'; warn(c, a.id, title, body);
+    // (nobody confirmed that one, so an address that's been shown to be theirs is written to as well)
+    return { id: p.id, ...(first && a.email && (a.email_own || !a.gen1_made) ? { post: { to: a.email, kind: 'security' as const, values: { title, body, url: '/settings/access' } } } : {}) };
   },
   async 'passkey.remove'(c: C<'passkey.remove'> | C<'access.end'>) {
     const db = c.env.DB, a = c.actor.account, id = c.params.id;

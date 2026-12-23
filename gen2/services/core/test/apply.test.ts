@@ -6,7 +6,8 @@ import { ada as someone, envWith, maya, shared } from './scene.ts';
 
 const ada: Actor = { ...someone, gen1: { id: 'g1', cookie: 'c' } }, live = background(ada, 'connector');
 const stage = () => { const env = envWith(), core = tester('core', handlers, env);
-  const apply = (items: unknown[], o: Record<string, unknown> = {}) => core.ok(live, 'item.apply', { body: { connector: 'google', items, ...o } });
+  // (nothing here has moved, so nothing of it is late, and nothing is held unless that was asked for)
+  const apply = async (items: unknown[], o: Record<string, unknown> = {}) => { const { held, late, ...did } = await core.ok(live, 'item.apply', { body: { connector: 'google', items, ...o } }); assert.deepEqual([held, late], [0, []]); return did; };
   const list = async (type?: string) => (await core.ok(ada, 'items.list', { query: { limit: 100, ...(type ? { type } : {}) } })).items;
   const take = async (connector: string) => (await core.ok(live, 'outbox.take', { body: { connector } })).changes, done = (id: string, o: Record<string, unknown>) => core.ok(live, 'outbox.done', { body: { id, ok: true, ...o } });
   const edit = async (i: Item, body: Record<string, unknown>) => (await core.ok(ada, 'items.change', { params: { id: i.id }, body: { version: i.version, ...body } })).item, drop = (i: Item) => core.ok(ada, 'items.remove', { params: { id: i.id }, query: { version: i.version } });

@@ -80,17 +80,22 @@ To release by hand, none of that is needed.
 
 ```sh
 npm run ready -- live
+npm run ready -- live --count    # how many there are of what mustn’t change: keep it
 npm run release -- live          # says what it would do
 npm run release -- live --go     # does it
+npm run ready -- live --count    # the same numbers again
 ```
+
+Do it outside 03:00 to 04:00 UTC, when the nightly tidying runs. The counts are of real people, and both repositories and GitHub’s logs are public, so they’re only ever made by hand and kept somewhere else.
 
 or on GitHub, with “Put InFlite 2 on staging or live” (see below). Either way it does the same things, and stops at the first that fails:
 
-1. Looks for anything missing, and notes which version of each service is running.
+1. Looks for anything missing, and notes which release is there and which version of each service is running. If it couldn’t go back by itself should this fail, it says so now, before anything’s changed.
 2. Builds them all without sending any.
 3. Gives each database its new migrations: identity, core, mail, chat, live. A migration only ever adds, so the version that’s running keeps working.
-4. Sends them in order: `routes`, `identity`, `core`, `mail`, `chat`, `live`, `web`. Each is bound only to the ones before it. `web` goes last, so nobody reaches a half-finished release.
-5. Checks that the site sends the app, that it’s this build, and that someone can begin to sign in. If not, it goes back.
+4. Sends them in order: `routes`, `identity`, `core`, `mail`, `chat`, `live`, `web`. Each is bound only to the ones before it. `web` goes last, so nobody reaches a half-finished release. Each is marked with the release’s number.
+5. Checks that the site sends the app, its rules and its icon, that it’s this build and says it’s this release, that someone can begin to sign in, and that `live` and `core` answer from behind the front door. If not, it goes back.
+6. Notes how it went, for the owner’s own page in Settings (How InFlite is running, from 2.1.2).
 
 *To go back at each step:*
 
@@ -98,10 +103,23 @@ or on GitHub, with “Put InFlite 2 on staging or live” (see below). Either wa
 | --- | --- |
 | 1 or 2 | Nothing. Nothing was changed. |
 | 3 | Nothing. The databases keep what they were given, and the older version works with it. |
-| 4 or 5 | `node tools/release.mjs live --back FILE`, with the file it named at the start. It puts `web` back first and `routes` last. For one service alone, in its folder: `npx wrangler rollback --env=""`. |
+| 4 or 5 | `node tools/release.mjs live --back FILE`, with the file it named at the start. It puts `web` back first and `routes` last, checks the site, and refuses if that’s too far back (below). |
 | The very first release | There’s no older version. Take the address away: in the Cloudflare dashboard, `inflite2-web`, Settings, Domains & Routes. |
 
-Going back changes code only. It doesn’t undo a migration, a secret or an address. If a database itself is wrong, Cloudflare can put it back to any minute of the last 30 days (7 on the free plan) with `npx wrangler d1 time-travel restore`. That loses everything saved since, so it’s a last resort, and the owner’s decision. A release that changes how `live` keeps its accounts (`migrations` in its `wrangler.jsonc`) can’t be gone back from: such a release says so in its notes.
+Going back changes code only. It doesn’t undo a migration, a secret or an address. If a database itself is wrong, Cloudflare can put it back to any minute of the last 30 days (7 on the free plan) with `npx wrangler d1 time-travel restore`. That loses everything saved since, so it’s a last resort, and the owner’s decision.
+
+**How far back it can go.** Once people’s things live here in a way an older version doesn’t know, that version would spoil them. `tools/floor.mjs` lists the oldest release each site may be put back to, and why. It’s asked before `--back`, before a failed release puts itself back, and before anything older than what’s there is sent. Staging and live each have their own answer. Below it, nothing’s changed and it says why. A copy of the code knows only its own releases, so one that’s older than the site refuses too: go back with the newest copy, and only then send an older one.
+
+| Can’t go back past | While |
+| --- | --- |
+| 2.1.1 | Anyone’s notes, calendar, people or reminders live here. It lifts once everyone has gone back, in Settings, Moved from the older InFlite |
+| 2.1.1 | From 2.1.2 on, for good: files can share what’s stored |
+
+- **What can’t be checked counts.** If Cloudflare doesn’t answer the question, try again before anything else.
+- **When a release fails and can’t go back,** what was sent stays and the rest is as it was. It says which. Put right what stopped it, and release again: nothing in between is lost.
+- **For one service alone,** `npx wrangler rollback` in its folder asks none of this. Don’t, unless this has said that release is safe.
+- **`--anyway`** goes back all the same, and first says what will go wrong. It’s the **owner’s** decision, by hand, and there’s no way to it from GitHub.
+- **A release that brings such a thing** adds its line to that file in the same change. So does one that changes how `live` keeps its accounts (`migrations` in its `wrangler.jsonc`), since Cloudflare itself won’t go back past that.
 
 **One address of the first generation’s.** The iPhone app needs `inflite.ai/.well-known/apple-app-site-association` to come from `web`: iPhones read it to let the app use passkeys that belong to `inflite.ai`. The web app doesn’t need it, so it isn’t taken until step 6 of the iPhone app’s, below.
 
@@ -176,7 +194,17 @@ A passkey made at the first generation’s older address, `georgefarrowgreen.com
 
 ## 7. What to watch
 
-For the first two weeks, in the Cloudflare dashboard:
+**From outside, always.** “Is InFlite 2 answering?” on GitHub looks at the live site twice an hour, as anyone could, and fails if two looks a minute apart both find something wrong. GitHub then emails whoever last changed its schedule, if their own settings on GitHub say to email them when a workflow fails. It has no secrets and changes nothing. By hand, it’s `node tools/release.mjs live --check`.
+
+- **Owner.** It only runs from the repository’s default branch, so it starts once `.github/workflows/gen2-watch.yml` is there, which needs the same yes as anything else put on that branch (section 3). Then press “Run workflow” once, and see it pass.
+- GitHub runs it late when it’s busy, and turns it off after sixty days with no change to the repository. It emails before it does: press “Enable workflow” to go on.
+- It says that something’s wrong, and which part. What to do is what follows: read the errors, then go back or put it right.
+
+**From inside.** From 2.1.2, InFlite looks at itself every ten minutes, and tells the owner in Settings, How InFlite is running. It can’t say that it’s down, which is what the watch is for.
+
+**After each release**, compare the two counts. There should be as many accounts as before, but for anyone who’s joined since, or who asked to go and has gone. “Being removed without having asked” has to be 0 once 2.1 has been there for a night, which is after 04:00 UTC. If it isn’t, put it right with a new release before the next night. Don’t go back to 2.0: that version would finish removing them.
+
+**For the first two weeks**, in the Cloudflare dashboard:
 
 - **Errors** in each Worker, above all `inflite2-web`. More than a few in an hour is worth reading.
 - **The queue `inflite2-jobs-dead`.** It should be empty. Anything there is work that was given up on.
@@ -198,7 +226,7 @@ Go back if people can’t sign in, if anything’s missing that was there before
 
 Staging is separate in its data, but not in what its token can do. Cloudflare’s tokens cover the whole account, so staging’s could change the live site and the first generation too. That’s why it asks for you as well. Having two means either can be ended by itself.
 
-It never sets InFlite’s own secrets: those are put in by hand, once. Each release keeps a note of what was running before it for 90 days. To go back, start it again, choose “go back”, and give it the number of the run to undo.
+It never sets InFlite’s own secrets: those are put in by hand, once. Each release keeps a note of what was running before it for 90 days. To go back, start it again, choose “go back”, and give it the number of the run to undo. It’s held to how far back it can go, as it is by hand (section 3).
 
 *To take it away:* delete both tokens in Cloudflare.
 
