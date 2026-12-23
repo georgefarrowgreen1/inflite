@@ -51,9 +51,11 @@ function Broken({ title, what, onAgain }: { title?: string; what: string; onAgai
 }
 function Show({ of, pane = false }: { of: Shown; pane?: boolean }) {
   arrived.value; const by = drawnBy(of.screen), Inner = by ? here.get(by) : undefined, lost = !!by && missing.value.has(by), fetchIt = () => { if (by) void fetchScreen(by); }; useEffect(fetchIt, [by]);
+  // (a browser may remember for as long as a page is open that a file didn't come, and after an update it may be gone: opening the page afresh is what's left. Not while there's something in hand)
+  const again = () => { if (by) void fetchScreen(by).then(() => { if (!here.has(by) && online.value && !held.value) void written().then(() => location.reload()); }); };
   if (Inner) return <Safe of={`${by} ${JSON.stringify(of.params)}`} title={pane ? undefined : of.title}><Inner params={of.params} query={of.query} pane={pane} /></Safe>;
   if (Inner === null) return <Show of={{ ...of, screen: 'not-found' }} pane={pane} />;
-  if (lost) return <Instead title={pane ? undefined : of.title}><Empty title={online.value ? 'This screen couldn’t be opened' : 'You’re offline'} action={<Line><Button onClick={fetchIt}>Try again</Button><WayOut /></Line>}>{online.value ? 'InFlite may have just been updated. Try again, or close it and open it again.' : 'This screen hasn’t been opened on this device before. Connect once and it’ll be here after that.'}</Empty></Instead>;
+  if (lost) return <Instead title={pane ? undefined : of.title}><Empty title={online.value ? 'This screen couldn’t be opened' : 'You’re offline'} action={<Line><Button onClick={again}>Try again</Button><WayOut /></Line>}>{online.value ? 'InFlite may have just been updated. Try again, or close it and open it again.' : 'This screen hasn’t been opened on this device before. Connect once and it’ll be here after that.'}</Empty></Instead>;
   return pane ? <Waiting /> : <Instead title={of.title}><Waiting lines={4} /></Instead>;
 }
 
