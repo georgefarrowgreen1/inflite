@@ -23,7 +23,7 @@
 import { effect, signal, type Signal } from '@preact/signals';
 import type { AnswerOf, Item } from '@inflite/contract';
 import { LockError, PRF_SALT, askCommit, askWords, gen1, keptTo, keyWords, lockChat, lockNote, lockSecret, newAccountKey, newKeys, newPart, newRecoveryKey, noteEpoch, oneTimePair, openKeys, openPasskey, openRecovery, openSecret, openTo, openWas, proveOpened, recoveryHint, recoveryProof, wrapPasskey, wrapRecovery, wrapTo, type NewWrap, type Note, type Sealed, type Wrap } from '@inflite/crypto';
-import { CallFailed, call, confirmThen, failed, flush, items, kept, load, me, newId, refresh, signedIn, signedOut, unsent, waiting, type Me } from './data.ts';
+import { CallFailed, call, confirmThen, failed, flush, items, kept, load, lock, me, newId, refresh, signedIn, signedOut, unsent, waiting, type Me } from './data.ts';
 import { deviceName, en, un, type Bytes } from './parts/browser.ts';
 import { inApp } from './parts/in-app.ts';
 import { openWithKey, renewNotes, renewal, type Key } from './parts/renew.ts';
@@ -102,6 +102,9 @@ export async function lookForKey(): Promise<KeyState> { if (await held()) return
 async function opened(): Promise<Key> { const k = await held(); if (!k) throw no('Your account key isn’t open on this device yet. Confirm it’s you to open it.', 'key'); return k; }
 
 type Entered = { me: Me; key: KeyState };
+/** What's asked for a new sign-in. The one it takes the place of is over as soon as it's made, and the stream says so, which can be before its
+ *  answer has come: whoever looks at who's signed in (the store's `check`) waits for that, or it would find nobody and shut everything. */
+const anew = <T>(ask: () => Promise<T>): Promise<T> => lock('inflite:who', ask);
 async function entered(who: Me, sealed: Sealed[], k: Key | null): Promise<Entered> {
   // (the same person again, on a page that's open: what they had open stays open, and this device goes on being told things, though it's a new sign-in)
   const again = me.peek()?.account === who.account; await signedIn(who); if (k) await keep(k); else if (!again || !await held()) keyState.value = sealed.length ? 'locked' : 'none';
@@ -118,19 +121,19 @@ const NOT_IN_USE = 'That isn’t the recovery key in use. A newer one may have b
 export async function join({ invite, name }: { invite: string; name: string }): Promise<Entered & { recovery?: string }> {
   const start = await call('join.start', { body: { invite, name } }), p = await make(options(start.options)), ak = newAccountKey(), k = await newKeys(ak, 1);
   const code = p.prf ? null : (await newRecoveryKey()).code, wrap = p.prf ? await wrapPasskey(ak, 1, p.id, p.prf) : await wrapRecovery(ak, 1, code!);
-  const { me: who } = await call('join.finish', { body: { ceremony: start.ceremony, credential: p.credential, wraps: [wrap], keys: k.keys, sealed: k.sealed, zone: zone(), device: deviceName() } });
+  const { me: who } = await anew(() => call('join.finish', { body: { ceremony: start.ceremony, credential: p.credential, wraps: [wrap], keys: k.keys, sealed: k.sealed, zone: zone(), device: deviceName() } }));
   return { ...await entered(who, k.sealed, { ak, epoch: 1, sealed: k.sealed }), ...(code ? { recovery: code } : {}) };
 }
 export async function signIn(): Promise<Entered> {
   const start = await call('signin.start', { body: { purpose: 'signin' } }), p = await use(options(start.options));
-  const r = await call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName() } });
+  const r = await anew(() => call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName() } }));
   const e = await entered(r.me, r.sealed, await withPasskey(p, r.wraps, r.sealed)); remember(p);
   // (a passkey from the first generation: the one tap is enough to set the account key up too)
   return e.key === 'none' && p.prf ? { ...e, key: (await setUpKey().catch(() => null)) ? 'open' : 'none' } : e;
 }
 /** `as`: whoever is in here already. They've looked at whose it is, but it could have changed since, and nobody carries on as somebody else. */
 export async function carryOn(as?: string): Promise<Entered & { first: boolean }> {
-  const r = await call('signin.gen1', { body: { device: deviceName(), zone: zone() } }); if (as && r.me.account !== as) { await call('signout').catch(() => {}); void refresh(() => true); throw no('Somebody else is signed in to the older InFlite in this browser now, so you’ve been signed out here.', 'account'); }
+  const r = await anew(() => call('signin.gen1', { body: { device: deviceName(), zone: zone() } })); if (as && r.me.account !== as) { await call('signout').catch(() => {}); void refresh(() => true); throw no('Somebody else is signed in to the older InFlite in this browser now, so you’ve been signed out here.', 'account'); }
   return { ...await entered(r.me, r.sealed, null), first: r.first };
 }
 /** The last passkey used here, for the moment it takes to set up a key with it. */
@@ -149,7 +152,7 @@ export function confirm(): Promise<void> {
 export async function showMe(began?: () => void): Promise<void> {
   const start = await call('signin.start', { body: { purpose: 'confirm' } }); began?.();
   const p = await use(options(start.options)).catch(async (e: unknown) => { throw failed(e).field !== 'gen1' && key && (await otherWays().catch(() => null))?.passkey === 'gone' ? no('That was cancelled, or took too long. If this device has no passkey of its own yet, add one first, in Settings, under Ways back in.', 'passkey') : e; });
-  const r = await call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName() } }); remember(p);
+  const r = await anew(() => call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName() } })); remember(p);
   if (!await held()) { const k = await withPasskey(p, r.wraps, r.sealed); if (k) await keep(k); else keyState.value = r.sealed.length ? 'locked' : 'none'; } await signedIn(r.me);
 }
 /** With their recovery key, which makes a passkey that works here. One that's somebody else's would sign them in as that person, so it's looked at first. */
@@ -244,7 +247,7 @@ export async function answerQr(id: string, key: string, number: string | null): 
 async function backIn(id: string, secret: string, k: Key): Promise<Entered> {
   const { sign } = await openKeys(k.ak, k.sealed), start = await call('recover.passkey', { params: { id }, body: { secret, proof: await proveOpened(sign, id) } }), p = await make(options(start.options));
   if (!p.prf) throw no('That passkey can’t hold your account key. Do this on a phone or computer whose passkeys can, such as one with a fingerprint or face.', 'passkey');
-  const { me: who } = await call('recover.finish', { params: { id }, body: { secret, ceremony: start.ceremony, credential: p.credential, wrap: await wrapPasskey(k.ak, k.epoch, p.id, p.prf), device: deviceName() } });
+  const wrap = await wrapPasskey(k.ak, k.epoch, p.id, p.prf), { me: who } = await anew(() => call('recover.finish', { params: { id }, body: { secret, ceremony: start.ceremony, credential: p.credential, wrap, device: deviceName() } }));
   return entered(who, k.sealed, k);
 }
 export const recoverWith = (code: string): Promise<Entered> => plainly((async () => {
