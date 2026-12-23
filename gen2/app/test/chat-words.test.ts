@@ -139,8 +139,16 @@ test('what’s happened in a chat is said as anyone would, a name that’s been 
   assert.deepEqual([await fades(1), await fades(7), await fades(null)], ['Messages fade a day after they’re read', 'Messages fade 7 days after they’re read', 'Messages stay for 30 days from now on']); assert.deepEqual([await named('Sunday ride'), await named(' ')], ['Tom changed the name to Sunday ride', 'Tom took the name away']);
 });
 test('those at the top of the list are had ready once they’re asked for: one opens with everything there at once, what’s new marked, and is let go of when it’s no longer near the top', async () => {
-  const w = await talking({ people: [MAYA, TOM, ADA] }), c = await w.pair(MAYA, TOM), all: string[] = []; await many(w, TOM, c, 5); for (let i = 0; i < 7; i++) { const g = await w.group([MAYA, ADA]); all.push(g); } const d = device(w); await d.whole(); const now = (id: string) => d.talk(id).talk.value.lines.map(said);
+  const w = await talking({ people: [MAYA, TOM, ADA] }), c = await w.pair(MAYA, TOM), all: string[] = []; await many(w, TOM, c, 5); for (let i = 0; i < 20; i++) { const g = await w.group([MAYA, ADA]); all.push(g); } const d = device(w); await d.whole(); const now = (id: string) => d.talk(id).talk.value.lines.map(said);
   assert.deepEqual(now(all[0]!), [], 'nothing’s ready before it’s asked for'); await d.pass(20e3); await w.say(TOM, c, 'n5'); await d.look(); d.ready(); await d.rest(); assert.deepEqual(now(c), ['n0', 'n1', 'n2', 'n3', 'n4', 'n5']); await d.pass(60e3); await w.say(TOM, c, 'n6'); await d.look(); assert.equal(now(c).at(-1), 'n6', 'and stays so as more comes');
   const t = await d.open(c); assert.equal(t.now.newFrom, t.now.lines[0]!.id); assert.ok(t.seen[0]!.lines.length === 7, 'there the first time it’s looked at'); t.leave(); await d.pass(20e3); await d.rest(); assert.equal(now(c).length, 7, 'and again after they’ve left it');
-  for (const g of all) await w.say(ADA, g, 'hello'); await d.look(); await d.pass(20e3); assert.deepEqual(now(c), []); assert.equal(now(all[6]!).at(-1), 'hello');
+  for (const g of all) await w.say(ADA, g, 'hello'); await d.look(); await d.pass(20e3); assert.deepEqual(now(c), []); assert.equal(now(all[19]!).at(-1), 'hello');
+});
+test('the chat that’s been opened is opened before those that are only had ready, though they’re newer', async () => {
+  const w = await talking({ people: [MAYA, TOM, ADA] }), c = await w.pair(MAYA, TOM), old = await many(w, TOM, c, 30), a = await w.pair(MAYA, ADA); w.pass(60e3); await many(w, ADA, a, 60); const d = device(w); await d.whole(); await d.rest(); let on = () => {}; d.d.hold = new Promise((ok) => { on = ok; });
+  d.ready(); await d.rest(); const n = d.d.opened.length; await d.open(c); d.d.hold = null; on(); await d.rest(); const after = d.d.opened.slice(n), last = Math.max(...old.slice(0, 28).map((id) => after.indexOf(id))); assert.ok(last < 55, `the last of it was number ${last} of ${after.length}`); assert.ok(old.slice(0, 28).every((id) => after.includes(id)));
+});
+test('one that was had ready with no connection, and with next to nothing in it, goes back for the rest when it’s opened with one', async () => {
+  const w = await talking(), c = await w.pair(MAYA, TOM); await many(w, TOM, c, 6); const d = device(w, MAYA, { sparing: true }); await d.rest(); d.online.value = false; d.ready(); await d.rest(); assert.ok(d.talk(c).talk.value.older?.error, 'it couldn’t be had');
+  await d.pass(60e3); d.online.value = true; await d.rest(); const t = await d.open(c); assert.equal(t.now.older?.error ?? null, null); assert.deepEqual(t.words(), ['n0', 'n1', 'n2', 'n3', 'n4', 'n5']);
 });
