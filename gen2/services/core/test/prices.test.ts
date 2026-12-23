@@ -4,7 +4,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { Refused, type Actor } from '@inflite/contract'; import { background } from '@inflite/server';
 import { market, type Market } from '../../../tools/older/prices.mjs';
 import type { Env } from '../src/env.ts';
-import { kindOf, plainName, readChart, readHistory } from '../src/prices/chart.ts'; import { pricesFor, type Prices, type Quote } from '../src/prices/index.ts';
+import { kindOf, nameOf, plainName, readChart, readHistory } from '../src/prices/chart.ts'; import { pricesFor, type Prices, type Quote } from '../src/prices/index.ts';
 import { Line, turnedAway, type Place } from '../src/prices/queue.ts'; import { isPair, pairOf, readRates } from '../src/prices/rates.ts'; import { goodUntil, nextOpen, sessionOf } from '../src/prices/session.ts'; import { sourceOf } from '../src/prices/source.ts';
 import { tidy } from '../src/leave.ts';
 import { ada, add, addAll, envWith, maya, shared, tom } from './scene.ts';
@@ -27,6 +27,7 @@ const symbolsIn = (w: World) => w.m.asked.map((u) => /chart\/([^?]+)/.exec(decod
 const answer = (meta: object, x: { t?: unknown[]; c?: unknown[]; events?: object } = {}) => ({ chart: { result: [{ meta, timestamp: x.t ?? [], events: x.events, indicators: { quote: [{ close: x.c ?? [] }] } }], error: null } }), S = NOON / 1000;
 test('names, as people say them', () => {
   for (const [a, b] of [['Rolls-Royce Holdings plc', 'Rolls-Royce'], ['ROLLS-ROYCE HOLDINGS PLC ORD SH', 'Rolls-Royce'], ['Arm Holdings plc American Depositary Shares', 'Arm'], ['Alphabet Inc. Class A', 'Alphabet'], ['BP p.l.c.', 'BP'], ['Vanguard S&P 500 UCITS ETF', 'Vanguard S&P 500 UCITS ETF'], ['JPMorgan Chase &amp; Co.', 'JPMorgan Chase'], ['Procter &amp; Gamble Company', 'Procter & Gamble'], ['AT&amp;T Inc.', 'AT&T'], ['Marks &#38; Spencer Group plc', 'Marks & Spencer'], ['Marks &#x26; Spencer Group plc', 'Marks & Spencer'], ['The City of London Investment Trust plc', 'City of London'], ['Polar Capital Technology Trust PLC', 'Polar Capital Technology Trust']]) assert.equal(plainName(a), b);
+  for (const [n, k, s, is] of [['FTSE 100', 'index', '^FTSE', 'FTSE 100'], ['FTSE 250', 'index', '^FTMC', 'FTSE 250'], ['S&P 500', 'index', '^GSPC', 'S&P 500'], ['USD/GBP', 'currency', 'USDGBP=X', 'USD/GBP'], ['', 'index', '^FTSE', '^FTSE'], ['ROLLS-ROYCE HOLDINGS PLC', 'share', 'RR.L', 'Rolls-Royce']] as const) assert.equal(nameOf(n, k, s), is);
   assert.equal(plainName('', 'AAPL'), 'AAPL'); assert.equal(plainName(null, 'AAPL'), 'AAPL'); assert.equal(plainName('&constructor; plc'), '&constructor;');
 });
 test('trusts, told from shares and funds', () => {
@@ -95,6 +96,10 @@ test('it’s asked once, kept for a minute while its market’s open, and then a
 test('two at once ask once, and a chart and a quote are one question', () => world(async (w) => {
   await add(w.env, ada, holding('HVL.L')); await add(w.env, tom, holding('HVL.L')); const [a, b, c] = await Promise.all([w.as(ada).quotes(['HVL.L']), w.as(tom).quotes(['HVL.L']), w.as(ada).chart('HVL.L', 'day')]);
   assert.equal(w.m.asked.length, 1); assert.deepEqual(a.get('HVL.L')!.value, b.get('HVL.L')!.value); assert.ok(c.value!.points.length);
+}));
+test('whoever only waits for what’s being asked goes on being there until it’s settled', () => world(async (w) => {
+  await addAll(w.env, ada, [holding('HVL.L')]); await add(w.env, tom, holding('HVL.L')); let go!: (x?: unknown) => void; w.hold.until = new Promise((ok) => { go = ok; }); const first = w.as(ada).quotes(['HVL.L']); while (!w.m.asked.length) await new Promise((ok) => setImmediate(ok));
+  const kept: Promise<unknown>[] = [], his = pricesFor({ env: w.env, actor: tom, now: new Date(NOON), later: (p) => { kept.push(p); } }); assert.equal((await his.quotes(['HVL.L'], undefined, 30)).size, 0); let over = false; void Promise.all(kept).then(() => { over = true; }); await new Promise((ok) => setTimeout(ok, 5)); assert.equal(over, false); go(); await first; await Promise.all(kept); assert.ok((await w.as(tom).quotes(['HVL.L'])).get('HVL.L')); assert.equal(w.m.asked.length, 1);
 }));
 test('an old answer says it’s old, and since when; and after a week it’s no answer', () => world(async (w) => {
   await add(w.env, ada, holding('HVL.L')); await w.as(ada).quotes(['HVL.L']); w.m.goes(503);
@@ -252,6 +257,11 @@ test('stories: their words made plain, and only over a safe address', () => worl
   const s = await w.as(ada).stories('HVL.L'); assert.equal(s.value[0]!.title, 'Harbour & Vale plc says its year went as it hoped'); assert.equal(s.value[0]!.by, 'The Example Ledger'); assert.deepEqual(s.value[0]!.about, ['HVL.L']); assert.equal(await spent(w, ada), 1);
   w.m.answer = () => ({ status: 200, type: 'application/json', text: JSON.stringify({ news: [{ title: 'Fish &amp; chips', link: 'http://plain.example/a', providerPublishTime: S }, { title: 'Bad', link: 'javascript:alert(1)', providerPublishTime: S }, { title: 'Fish &amp; chips', publisher: 'A &#39;paper', link: 'https://safe.example/a', providerPublishTime: S, relatedTickers: ['hvl.l', 4, 'not one!'] }, { title: '', link: 'https://safe.example/b', providerPublishTime: S }, null, 7] }) });
   assert.deepEqual((await w.as(ada).stories('^FTSE')).value, [{ title: 'Fish & chips', url: 'https://safe.example/a', by: 'A \'paper', at: NOON, about: ['HVL.L'] }]);
+}, { PRICES_NEWS: 'yes' }));
+test('rows that none of can be made out aren’t nothing found; ones that aren’t bought and sold here are', () => world(async (w) => {
+  const says = (o: object) => { w.m.answer = () => ({ status: 200, type: 'application/json', text: JSON.stringify(o) }); }, p = w.as(ada);
+  says({ quotes: [{ ticker: 'HVL.L', type: 'EQUITY' }, null] }); await assert.rejects(p.find('harbour'), code('source_down')); says({ quotes: [{ symbol: 'HVL.L261218C00009000', quoteType: 'OPTION' }] }); assert.deepEqual((await p.find('harbour options')).value, []); says({ quotes: [{ nothing: 1 }, { symbol: 'HVL.L', quoteType: 'EQUITY', longname: 'Harbour' }] }); assert.equal((await p.find('harbour and vale')).value.length, 1);
+  says({ news: [{ headline: 'x' }] }); await assert.rejects(p.stories('OAK.L'), code('source_down')); says({ news: [] }); assert.deepEqual((await p.stories('TIDE.L')).value, []);
 }, { PRICES_NEWS: 'yes' }));
 test('it’s left for as long as it says, and an older answer never takes a newer one’s place', () => world(async (w) => {
   const real = globalThis.fetch; globalThis.fetch = (async () => new Response('no', { status: 429, headers: { 'retry-after': '1200' } })) as typeof fetch; await add(w.env, ada, holding('HVL.L')); await assert.rejects(w.as(ada).chart('HVL.L', 'day'), code('source_down')); globalThis.fetch = real; assert.equal(await w.env.DB.prepare("SELECT CAST(value AS INTEGER) AS n FROM prices WHERE key = 'wait:yahoo'").first('n'), 20 * MIN);

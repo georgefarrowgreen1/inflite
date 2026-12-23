@@ -65,8 +65,8 @@ export interface Holding { key: string; name: string; units: number; symbol: str
 export function holdingsOf(m: Answer): Holding[] {
   const mine = m.kept.filter(isCash).filter((i) => i.data.kind === 'holding'), used = new Set<string>(), inv = m.investments;
   const live = (inv?.holdings ?? []).filter((h) => !h.id).map((h, n): Holding => { const item = mine.find((i) => i.source === 'gen1-markets' && i.data.symbol === h.symbol && !used.has(i.id)); if (item) used.add(item.id); return { key: item?.id ?? `${h.symbol}-${n}`, name: h.name, symbol: h.symbol, units: item?.data.units ?? h.units, currency: inv!.currency, value: h.value, day: h.change, at: inv!.priced, item, live: true, cost: item?.data.currency === inv!.currency ? item.data.cost : undefined }; });
-  // (while prices are live, what Money's first generation keeps is all in them: one that isn't has been sold)
-  const rest = mine.filter((i) => !used.has(i.id) && !(live.length && i.source === 'gen1-markets')).map((i): Holding => ({ key: i.id, name: i.title, symbol: i.data.symbol ?? '', units: i.data.units ?? 0, currency: i.data.currency, value: i.data.amount, day: null, at: i.allDay ? `${i.allDay}T12:00:00.000Z` : i.updated, item: i, live: false, cost: i.data.cost }));
+  // (while prices are live, what Money's first generation keeps is all in them: one that isn't has been sold. One added here that it hasn't been told of yet has no ref)
+  const rest = mine.filter((i) => !used.has(i.id) && !(live.length && i.source === 'gen1-markets' && (i.ref || live.some((l) => l.symbol === i.data.symbol)))).map((i): Holding => ({ key: i.id, name: i.title, symbol: i.data.symbol ?? '', units: i.data.units ?? 0, currency: i.data.currency, value: i.data.amount, day: null, at: i.allDay ? `${i.allDay}T12:00:00.000Z` : i.updated, item: i, live: false, cost: i.data.cost }));
   return [...live, ...rest].sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
 }
 export const heldTotals = (all: Holding[]) => ({ sums: totals(all.flatMap((h) => h.value === null ? [] : [{ currency: h.currency, amount: h.value }])), unpriced: all.filter((h) => h.value === null).length });

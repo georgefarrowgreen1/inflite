@@ -1,8 +1,8 @@
 // Finding a company or a fund, and headlines about it: what's asked, how it's put in order, whose it is, and what's said when nobody answers.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { Refused, type NewItem } from '@inflite/contract'; import { tester } from '@inflite/server/testing.ts'; import type { Handlers } from '@inflite/server';
-import type { Env } from '../src/env.ts'; import type { Chart, Found, Kept, Kind, Prices, Story, Why } from '../src/prices/index.ts';
-import { findWith, headlines, search, theirs } from '../src/views/find.ts'; import { market } from '../../../tools/older/prices.mjs'; import { handlers } from '../src/handlers.ts'; import { ada, add, addAll, envWith, maya, online, shared, tom } from './scene.ts';
+import type { Env } from '../src/env.ts'; import { heldBy, type Chart, type Found, type Kept, type Kind, type Prices, type Story, type Why } from '../src/prices/index.ts';
+import { findWith, headlines, search, theirs } from '../src/views/find.ts'; import { market } from '../../../tools/older/prices.mjs'; import { handlers } from '../src/handlers.ts'; import { ada, add, addAll, ctx, envWith, maya, online, shared, tom } from './scene.ts';
 
 type Asks = Pick<Prices, 'news' | 'chart' | 'find' | 'stories'>; const NOW = Date.now(), kept = <T>(value: T): Kept<T> => ({ value, at: NOW, stale: false });
 const f = (symbol: string, name: string, where = 'London', kind: Kind = 'share'): Found => ({ symbol, name, kind, where, currency: where === 'London' ? 'GBP' : 'USD' });
@@ -82,6 +82,10 @@ test('news is about what someone holds or follows, and each story says which', a
 test('one symbol: theirs is asked for as held, and any other as looking', async () => {
   const env = envWith(); await add(env, ada, holding('Rolls', 'RR.L')); const g = giver({ stories: { AAPL: [story('A new watch', 'w')] } }), c = core(env, g);
   assert.deepEqual((await c.ok(ada, 'money.news', { query: { symbol: 'aapl' } })).stories[0]!.about, ['AAPL']); await c.ok(ada, 'money.news', { query: { symbol: 'RR.L' } }); assert.deepEqual(g.asked.filter((x) => x.startsWith('stories')), ['stories AAPL looking', 'stories RR.L held']);
+});
+test('with more than are kept up to date, the ones asked for as theirs are the very ones that are', async () => {
+  const env = envWith(), symbols = Array.from({ length: 101 }, (_, i) => `H${i}.L`); await addAll(env, ada, symbols.slice(0, 60).map((s, i) => holding(s, s, { amount: i * 100 }))); await addAll(env, ada, symbols.slice(60).map((s, i) => holding(s, s, { amount: 9000 - i })));
+  const g = giver(), c = core(env, g), kept = await heldBy(ctx(env, ada, NOW)); assert.equal(kept.size, 100); for (const symbol of symbols) await c.ok(ada, 'money.news', { query: { symbol } }); assert.deepEqual(g.asked.filter((x) => x.startsWith('stories')), symbols.map((s) => `stories ${s} ${kept.has(s) ? 'held' : 'looking'}`));
 });
 test('a trust is looked for by its exchange’s name for it too, and only what’s about it is kept', async () => {
   const g = giver({ charts: { 'CTY.L': chart('CTY.L', 'City of London', 'trust') }, stories: { 'City of London investment trust': [story('City of London raises its dividend again', 'a'), story('Trusts to know', 'b', ['CTY.L']), story('London Bridge shut for repairs', 'c')] } });

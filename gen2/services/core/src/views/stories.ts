@@ -25,12 +25,17 @@ function stem(w: string): string {
 }
 const MARKET_STEMS = new Set([...MARKET].map(stem));
 /** A headline's words that say what it's about, their endings taken off. */
-export const wordsOf = (title: string) => new Set(title.toLowerCase().replace(/['’]s\b/g, '').split(/[^\p{L}\p{N}&]+/u).filter((w) => w.length >= 3 && !STOP.has(w)).map(stem));
+export const wordsOf = (title: string) => new Set(inOrder(title).map((w) => stem(w.toLowerCase())));
+const inOrder = (title: string) => title.replace(/['’]s\b/gi, '').split(/[^\p{L}\p{N}&]+/u).filter((w) => w.length >= 3 && !STOP.has(w.toLowerCase()));
+/** Its neighbours that both have a capital, but for a market's: a name of several words, like Lloyds Banking Group, is one thing in common and not three.
+ *  Where Every Word Has One there's no telling what's a name. */
+const pairsOf = (all: string[]) => new Set(all.slice(1).flatMap((w, i) => { const two = [all[i]!, w]; return two.every((x) => /^\p{Lu}/u.test(x)) ? [two.map((x) => stem(x.toLowerCase()))] : []; }).filter((two) => !two.some((x) => MARKET_STEMS.has(x))).map((two) => two.join(' ')));
+const capitals = (all: string[]) => all.every((w) => !/^\p{Ll}/u.test(w));
 /** Its names: the capitalised words that aren't just a headline's capitals (Okta, S&P; not Why or Stock). */
 const namesOf = (title: string) => new Set((title.match(/(?<![\p{L}\p{N}])\p{Lu}[\p{L}\p{N}&.-]{2,}/gu) ?? []).map((w) => w.toLowerCase().replace(/[.-]+$/, '')).filter((w) => !CAPITAL.has(w)));
 
 type Headline = Pick<Story, 'title' | 'about'>;
-const read = (s: Headline) => ({ words: wordsOf(s.title), names: namesOf(s.title), way: way(s.title), about: s.about.filter((t) => !INDEX.test(t)) });
+const read = (s: Headline) => ({ words: wordsOf(s.title), pairs: pairsOf(inOrder(s.title)), capitals: capitals(inOrder(s.title)), names: namesOf(s.title), way: way(s.title), about: s.about.filter((t) => !INDEX.test(t)) });
 type Read = ReturnType<typeof read>;
 /** Three or more of the words that say what they're about in common, one of them a name or a company both name (Okta joining
  *  the S&P 500, told three ways), and neither saying it went up where the other says down; or five in common however they're
@@ -38,6 +43,8 @@ type Read = ReturnType<typeof read>;
  *  are the same only where two more of their words are in common. */
 function same(a: Read, b: Read): boolean {
   let shared = 0, own = 0; for (const w of a.words) if (b.words.has(w)) { shared++; if (!MARKET_STEMS.has(w)) own++; }
+  // (with capitals all through both, only what's all they share, where each goes on to say something else, is taken for a name)
+  let names = 0; for (const p of a.pairs) if (b.pairs.has(p)) names++; if (!(a.capitals && b.capitals) || (names + 1 === shared && Math.min(a.words.size, b.words.size) >= shared + 2)) { shared -= names; own -= names; }
   if (own >= 5) return true; if (shared < 3 || (a.way && b.way && a.way !== b.way)) return false;
   let market = false; for (const n of a.names) if (b.names.has(n)) { if (!MARKET.has(n)) return true; market = true; }
   return a.about.some((t) => b.about.includes(t)) || (market && own >= 2);

@@ -1,6 +1,7 @@
 // Everything worth knowing about one item, as its own page says it: the line under its name, its facts one by one, what
 // can be done to it, and where it came from and who can see it. Pure.
 import type { AnswerOf, Brief, Item } from '@inflite/contract';
+import { withName } from './apart.ts';
 import { onlyThis, type Around } from './draft.ts';
 import { detailOf, expiryName, hrefOf, sourceOf, type Action, type Moment, type Space } from './kinds.ts';
 import { whoSees } from './rights.ts';
@@ -117,7 +118,7 @@ export const votesOf = (i: Of<'event'>, a: Around, me: string): Vote[] => (i.dat
 export function footOf(i: Item, spaces: Space[], me: string): string {
   if (i.sealed) return 'Sealed. Only your devices can open it, and InFlite can’t.'; const s = spaces.find((x) => x.id === i.space && x.kind !== 'private'), from = sourceOf({ ...i, because: undefined, space: 'me' }, spaces), said = from && (from.startsWith('From ') ? from : `From ${from}`);
   if (i.space === 'me') return sentences(said, 'Private to you') + (said ? '' : '.'); if (!s) return 'Shared.'; const seen = whoSees(i.space, spaces, me);
-  return sentences(said, `In ${s.name}`, seen.startsWith('Only') ? 'Only you’re in it so far' : `${seen.replace(` in ${s.name}`, '')} can see it`);
+  return sentences(said, `In ${s.name}`, seen.startsWith('Only') ? 'Only you’re in it so far' : withName(seen.replace(` in ${s.name}`, ''), 'can see it'));
 }
 /** "Added 3 December", for something with no history to show. */
 export const addedSaid = (at: string, a: Around) => { const day = dayAt(a.zone, at), today = dayAt(a.zone, a.now), n = Math.abs(Date.parse(today) - Date.parse(day)) / DAY; return `Added ${n < 2 ? dayShort(day, today) : dateName(day, today)}`; };

@@ -6,8 +6,9 @@ import { go } from '../../router.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { until } from '../../parts/getting-in.ts';
 import { Invite } from '../../parts/invite.tsx';
-import { Members, ROLE, whoIsIn } from '../../parts/members.tsx';
+import { Members, ROLE } from '../../parts/members.tsx';
 import { useNow } from '../../parts/now.ts';
+import { whoIsIn } from '../../parts/rights.ts';
 import { Gone, NeedsConnection, Ready } from '../../parts/state.tsx';
 import { useSpaces } from '../../parts/where.tsx';
 

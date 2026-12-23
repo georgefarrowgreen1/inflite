@@ -1,14 +1,16 @@
 // Money's totals, a company's page, charts and the line through time, through the routes, with someone made up to give the prices.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import type { Actor, ItemOf, NewItem } from '@inflite/contract'; import { Refused } from '@inflite/contract';
+import type { Actor, ItemOf, NewItem } from '@inflite/contract'; import { Refused } from '@inflite/contract'; import { background } from '@inflite/server';
 import { tester } from '@inflite/server/testing.ts';
 import type { Env } from '../src/env.ts'; import { handlers } from '../src/handlers.ts';
 import type { Chart, History, Kept, Kind, Prices, Quote, Range } from '../src/prices/index.ts';
-import { investWith } from '../src/views/invest.ts'; import { moneyWith } from '../src/views/money.ts';
+import { incomeOf } from '../src/views/income-view.ts'; import { investWith } from '../src/views/invest.ts'; import { moneyWith } from '../src/views/money.ts';
 import { addDays, dayAt, weekday } from '../src/views/when.ts';
-import { ada, add, addAll, envWith, gen1, maya, online, shared, tom } from './scene.ts'; import { EURO, market } from '../../../tools/older/prices.mjs';
+import { ada, add as addAt, addAll as allAt, ctx, envWith, gen1, maya, online, shared, tom } from './scene.ts'; import { EURO, market } from '../../../tools/older/prices.mjs';
 
 const NOW = Date.now(), today = dayAt('Europe/London', NOW), D = (n: number) => addDays(today, n);
+/** Added now: what's held says the days it was bought, and those are counted back from today. */
+const add = (env: Env, who: Actor, item: NewItem, x?: object) => addAt(env, who, item, x, NOW), addAll = (env: Env, who: Actor, all: NewItem[], x?: object) => allAt(env, who, all, x, NOW);
 /** What one sells for: its price now and at its last close, and what it paid. A chart of it is every day at the last close, and now. */
 interface Sells { /** when that was its price, if it isn't now */ time?: number; price?: number | null; before?: number | null; currency?: string; name?: string; kind?: Kind; divs?: History['divs']; splits?: History['splits']; stale?: boolean }
 interface Made { prices: () => Prices; asked: string[] }
@@ -61,6 +63,14 @@ test('a slip of a holding never stops Money from opening', async () => {
   const env = envWith(); await addAll(env, ada, [RR, share('Slip', { symbol: 'TSCO.L', quoted: 'GBP', trades: [{ id: 'a', on: D(-20), units: 1e15, price: 1e9 }] })]);
   const m = made({ 'RR.L': { price: 9.14, before: 9 }, 'TSCO.L': { price: 4, before: 3.9, divs: [{ on: D(-10), amount: 5 }] } }), c = core(env, m), v = (await c.ok(ada, 'money.get')).investments!; assert.deepEqual([v.value, v.change, v.cost, v.left], [109680, 1680, 48000, ['Slip']]); assert.deepEqual((await c.ok(ada, 'money.worth', { query: { range: 'week' } })).left.map((x) => x.name), ['Slip']);
 });
+test('prices that didn’t come in time are worth asking for again, and ones that never will aren’t', async () => {
+  const env = envWith(), all: Record<string, Sells | null> = { 'RR.L': { price: 9 }, AAPL: { price: 200, currency: 'USD' }, NOPE: null }, ask = async (m: Made) => (await core(env, m).ok(ada, 'money.get')).investments!.stale; await addAll(env, ada, [RR, share('Apple', { symbol: 'AAPL', units: 2 }), share('No such thing', { symbol: 'NOPE', units: 1 })]);
+  assert.equal(await ask(made(all)), false); assert.equal(await ask(made(all, { late: ['quote AAPL'] })), true); assert.equal(await ask(made(all, { per: {}, ratesStale: true })), true, 'nor did what a dollar is'); assert.equal(await ask(made(all, { per: {} })), false, 'a currency the bank never gives isn’t late');
+});
+test('a split nobody has said yes to changes nothing: what’s been paid, and the line, go by as many as they typed', async () => {
+  const env = envWith(), m = made({ 'RR.L': { price: 9, before: 9, divs: [{ on: D(-200), amount: .1 }, { on: D(-20), amount: .1 }], splits: [{ on: D(-3), times: 10 }] } }), c = core(env, m); await add(env, ada, share('Rolls-Royce', { symbol: 'RR.L', quoted: 'GBP', trades: [{ id: 'a', on: D(-400), units: 100, price: 5 }] }));
+  assert.equal((await c.ok(ada, 'money.get')).investments!.holdings[0]!.back, 2000); assert.deepEqual((await incomeOf(ctx(env, ada, NOW), m.prices)).got.map((g) => g.units), [100, 100]); assert.deepEqual([...new Set((await c.ok(ada, 'money.worth', { query: { range: 'week' } })).points.map((p) => p.value))], [90000]);
+});
 test('with nothing held or followed that has a price, no one’s asked for one', async () => {
   const env = envWith(), m = made({}); await addAll(env, ada, [{ type: 'money', title: 'Jar', data: { kind: 'account', amount: 5000, currency: 'GBP' } }, share('Fund', { amount: 120000, units: 3 })]); const a = await core(env, m).ok(ada, 'money.get'); assert.deepEqual([a.investments!.value, a.investments!.credit, m.asked], [120000, 'As you last wrote it down.', []]); assert.equal((await core(env, m).ok(tom, 'money.get')).investments, null);
 });
@@ -77,6 +87,18 @@ test('until someone’s investments move, the first InFlite says what they’re 
   assert.deepEqual(a.watching.map((h) => [h.name, h.change, h.id]), [['Vodafone', -4, undefined]], 'what was sold there isn’t followed'); assert.ok(!m.asked.includes('quote RR.L') && !m.asked.includes('quote AAPL'), 'nobody else is asked for a price it gave');
   await env.DB.prepare("INSERT INTO homes (account, part, at, was) VALUES ('acc_ada', 'gen1-markets', 1, '{}')").run(); older.asked.length = 0; const b = (await c.ok(me, 'money.get')).investments!; assert.deepEqual([older.asked, b.holdings.map((h) => [h.name, h.units, h.price, !!h.id])], [[], [['Rolls-Royce', 119, 5000, true], ['Tesco', 10, 4, true]]], 'and once they have, it isn’t asked again');
   await env.DB.prepare('UPDATE homes SET back = 2').run(); assert.equal((await c.ok(me, 'money.get')).investments!.value, 142000, 'gone back, it’s the first InFlite’s to say again');
+});
+test('disconnected and kept, it’s priced here and counted once, though the first InFlite would still say; connected again, that says', async () => {
+  const older = gen1({ '/api/markets/me': { ...MARKETS, holdings: MARKETS.holdings.slice(0, 1) } }), env = envWith({ GEN1: older }), c = core(env, made({ 'RR.L': { price: 10 } })), live = background(ada, 'connector'), say = { connector: 'gen1-markets' }, now = async () => { const v = (await c.ok(me, 'money.get')).investments!; return [v.holdings.map((h) => [h.name, h.units, !!h.id]), v.value]; };
+  const { id } = await add(env, ada, share('Rolls-Royce', { symbol: 'RR.L', units: 119 }), { source: 'gen1-markets', ref: 'holding:RR.L' }); assert.deepEqual(await now(), [[['Rolls-Royce', 120, false]], 108000]);
+  await c.ok(live, 'source.end', { body: { ...say, keep: true } }); older.asked.length = 0; assert.deepEqual(await now(), [[['Rolls-Royce', 119, true]], 119000]); assert.deepEqual(older.asked, [], 'nor is it asked');
+  const { version } = (await c.ok(me, 'items.get', { params: { id } })).item, { journal } = await c.ok(me, 'items.remove', { params: { id }, query: { version } }); assert.equal((await c.ok(me, 'money.get')).investments, null, 'nor does it come back when what was kept is removed'); await c.ok(me, 'journal.undo', { params: { id: journal } });
+  await c.ok(live, 'item.apply', { body: { ...say, items: [{ ref: 'holding:RR.L', type: 'money', title: 'Rolls-Royce', updated: '2', data: { kind: 'holding', amount: 108000, currency: 'GBP', symbol: 'RR.L', units: 120 } }], gone: [], whole: false } }); assert.deepEqual(await now(), [[['Rolls-Royce', 120, false]], 108000]);
+});
+test('one added here before the first InFlite has been told of it is counted, and once', async () => {
+  const env = envWith({ GEN1: gen1({ '/api/markets/me': { ...MARKETS, holdings: MARKETS.holdings.slice(0, 1) } }) }), c = core(env, made({ 'TSCO.L': { price: 4 } })), make = async (title: string, data: object) => (await c.ok(me, 'items.make', { body: share(title, data) })).item, tesco = await make('Tesco', { symbol: 'TSCO.L', units: 10 }), now = async () => { const v = (await c.ok(me, 'money.get')).investments!; return [v.value, v.holdings.map((h) => h.name)]; };
+  assert.deepEqual([tesco.source, tesco.ref], ['gen1-markets', undefined]); assert.deepEqual(await now(), [112000, ['Rolls-Royce', 'Tesco']]);
+  await make('Rolls', { symbol: 'rr.l', units: 120 }); assert.deepEqual(await now(), [112000, ['Rolls-Royce', 'Tesco']], 'one it has already is there once'); await env.DB.prepare("UPDATE items SET ref = 'holding:TSCO.L' WHERE id = ?1").bind(tesco.id).run(); assert.deepEqual(await now(), [108000, ['Rolls-Royce']], 'and one it knew of and hasn’t now was sold there');
 });
 test('until theirs move, what somebody else has shared from their own first InFlite is still seen, and never taken for theirs', async () => {
   const env = envWith({ GEN1: gen1({ '/api/markets/me': MARKETS }) }), c = core(env, made({ 'RR.L': { price: 5000 }, 'TSCO.L': { price: 4, before: 4 } })); await shared(env, 'spc_home', 'Home', [[maya, 'owner'], [ada, 'view']]);
@@ -112,6 +134,10 @@ test('a company: its price, its year, what it pays and when it split', async () 
   const a = await c.ok(ada, 'money.company', { query: { symbol: 'rr.l' } }); assert.deepEqual([a.symbol, a.name, a.kind, a.quoted, a.where, a.price, a.change, a.percent, a.session, a.stale, a.credit, a.item, a.splits], ['RR.L', 'Rolls-Royce', 'share', 'GBP', 'London', 9.14, .14, 1.56, 'open', false, 'Prices made up.', null, [{ on: '2026-06-03', times: 10 }]]); assert.deepEqual([a.dividend?.each, a.dividend?.last], [.06, D(-150)], 'the last there’s been, and not one that’s to come'); assert.ok(m.asked.includes('looking day RR.L'));
   const f = await c.ok(ada, 'money.company', { query: { symbol: '^FTSE' } }); assert.deepEqual([f.dividend, f.change, f.percent], [null, null, null]); for (const symbol of ['NOPE', 'QUIET']) { const r = await c.call(ada, 'money.company', { query: { symbol } }); assert.ok(!r.ok); assert.equal(r.error.code, symbol === 'NOPE' ? 'not_found' : 'source_down'); }
   await add(env, ada, RR); await c.ok(ada, 'money.company', { query: { symbol: 'RR.L' } }); assert.ok(m.asked.includes('held day RR.L'), 'one of theirs doesn’t count against a day’s looking');
+});
+test('a one-off isn’t part of what a company pays in a year, there as in what each of theirs pays', async () => {
+  const env = envWith(), m = made({ 'RR.L': { price: 10, divs: [...[-690, -510, -325, -145].map((n) => ({ on: D(n), amount: .05 })), { on: D(-60), amount: 1 }] } }), a = await core(env, m).ok(ada, 'money.company', { query: { symbol: 'RR.L' } }); await add(env, ada, RR);
+  assert.deepEqual(a.dividend, { year: .1, each: 1, last: D(-60) }); const { payers } = await incomeOf(ctx(env, ada, NOW), m.prices); assert.deepEqual(payers.map((p) => p.yield), [1]); assert.equal(a.dividend!.year / a.price! * 100, payers[0]!.yield);
 });
 test('a day’s looking used up is said for what isn’t theirs, and never for what is', async () => {
   const env = envWith(), c = core(env, made({ 'RR.L': { price: 9 }, 'VOD.L': { price: 1 } }, { spent: true })); await add(env, ada, RR); for (const n of ['money.company', 'money.chart'] as const) { const r = await c.call(ada, n, { query: { symbol: 'VOD.L' } }); assert.ok(!r.ok && r.error.code === 'slow_down'); assert.ok((await c.call(ada, n, { query: { symbol: 'RR.L' } })).ok); }

@@ -13183,6 +13183,10 @@
              "title": {
               "type": "string"
              },
+             "own": {
+              "default": true,
+              "type": "boolean"
+             },
              "on": {
               "type": "string",
               "format": "date",
@@ -13215,6 +13219,7 @@
             "required": [
              "item",
              "title",
+             "own",
              "on",
              "each",
              "units",
@@ -13234,6 +13239,10 @@
              },
              "title": {
               "type": "string"
+             },
+             "own": {
+              "default": true,
+              "type": "boolean"
              },
              "on": {
               "type": "string",
@@ -13271,6 +13280,7 @@
             "required": [
              "item",
              "title",
+             "own",
              "on",
              "each",
              "units",
@@ -13291,6 +13301,10 @@
              },
              "title": {
               "type": "string"
+             },
+             "own": {
+              "default": true,
+              "type": "boolean"
              },
              "year": {
               "type": "integer",
@@ -13372,6 +13386,7 @@
             "required": [
              "item",
              "title",
+             "own",
              "year",
              "yield",
              "onCost",

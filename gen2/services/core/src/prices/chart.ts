@@ -29,8 +29,8 @@ export function plainName(name: unknown, symbol = ''): string {
   for (let i = 0, was = ''; i < 6 && was !== s; i++) { was = s; s = s.replace(TAILS, '').replace(/\s*&$/, '').trim(); }
   return s.replace(/^the\s+/i, '') || symbol;
 }
-/** A coin is said without what it's priced in: Bitcoin, not Bitcoin USD. */
-export const nameOf = (name: string, kind: Kind, symbol: string) => kind === 'crypto' ? name.slice(0, 200).replace(/\s+(USD|GBP|EUR)$/, '') || symbol : plainName(name, symbol);
+/** A coin is said without what it's priced in: Bitcoin, not Bitcoin USD. An index or a pair is as it's given: FTSE 100 is no company's name in capitals. */
+export const nameOf = (name: string, kind: Kind, symbol: string) => kind === 'crypto' ? name.slice(0, 200).replace(/\s+(USD|GBP|EUR)$/, '') || symbol : kind === 'index' || kind === 'currency' ? name.slice(0, 200) || symbol : plainName(name, symbol);
 /** Investment trusts whose names don't say that's what they are. */
 const TRUSTS = new Set(['ALW.L', 'JGGI.L', 'HICL.L', 'RCP.L', 'LWDB.L', 'PSH.L', 'UKW.L', '3IN.L', 'TRIG.L', 'PIN.L', 'HVPE.L', 'CLDN.L', 'FCSS.L', 'INPP.L', 'BSIF.L', 'SEQI.L', 'HFEL.L', 'TFIF.L', 'ATST.L', 'BRWM.L', 'NESF.L', 'GCP.L', 'HGT.L', 'ICGT.L', 'SSON.L', 'FGT.L', 'PNL.L', 'CGT.L', 'JAM.L', 'JEDT.L']);
 const TYPES: Record<string, Kind> = { INDEX: 'index', CRYPTOCURRENCY: 'crypto', CURRENCY: 'currency', ETF: 'fund', MUTUALFUND: 'fund' };

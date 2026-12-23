@@ -5,7 +5,7 @@ import type { Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { said, type Together } from '../journal.ts';
 import { Stale, byOf, canEdit, dataOf, find, findAll, journalled, mayWrite, toItem, visible, type Row } from '../store.ts';
-import { paying, putDown } from '../pays.ts';
+import { COUNTS, paying, putDown } from '../pays.ts';
 import { daysOf, paceOf, pastOf, regular, rhythmOf, type Paid, type Round } from './rhythm.ts';
 import { clip, count } from './say.ts';
 import { addDays, dayAt, shortOf, zoneOr } from './when.ts';
@@ -23,7 +23,7 @@ const editable = async (c: Ctx) => (await c.env.DB.prepare("SELECT space FROM me
 /** A bill or a subscription that comes round, that this person can see. */
 async function billOf(c: Ctx, id: string): Promise<Row> { const row = await find(c.env.DB, c.actor, id), d = row.type === 'money' ? dataOf<'money'>(row) : null; if (!d || (d.kind !== 'bill' && d.kind !== 'subscription')) throw new Refused('cannot', 'That isn’t a bill.'); return row; }
 /** Payments that are down for a bill. */
-const DOWN = "deleted IS NULL AND type = 'money' AND json_extract(data, '$.pays.bill') IS NOT NULL AND json_extract(data, '$.pays.bill') = ?1";
+const DOWN = `deleted IS NULL AND type = 'money' AND json_extract(data, '$.pays.bill') IS NOT NULL AND json_extract(data, '$.pays.bill') = ?1 AND ${COUNTS}`;
 /** What's down for it already, the latest first: only what they can see, though a day someone else has a payment for is taken. */
 async function keptOf(c: Ctx, id: string): Promise<{ row: Row; on: string }[]> {
   const { results } = await c.env.DB.prepare(`SELECT * FROM items WHERE ${DOWN}`).bind(id).all<Row>(); return results.map((row) => ({ row, on: dataOf<'money'>(row).pays!.on })).sort((a, b) => a.on < b.on ? 1 : a.on > b.on ? -1 : 0);
