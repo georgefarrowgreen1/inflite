@@ -22,7 +22,9 @@ export interface Addresses {
 }
 /** The first InFlite's page, as its stand-in has it. */
 export const theirPage = (p: Page) => p.getByRole('heading', { name: 'The older InFlite, for practice' });
-export async function until(what: string, f: () => Promise<boolean>, most = 45_000): Promise<void> { for (const end = Date.now() + most; Date.now() < end;) { if (await f().catch(() => false)) return; await new Promise((ok) => setTimeout(ok, 150)); } assert.fail(`never: ${what}`); }
+/** Something that may never answer, given up on by its name. */
+export async function within<T>(what: string, f: Promise<T>, most = 45_000): Promise<T> { let t: ReturnType<typeof setTimeout>; try { return await Promise.race([f, new Promise<never>((_, no) => { t = setTimeout(() => no(new Error(`no answer: ${what}`)), Math.max(most, 1)); })]); } finally { clearTimeout(t!); } }
+export async function until(what: string, f: () => Promise<boolean>, most = 45_000): Promise<void> { let why: unknown; for (const end = Date.now() + most; Date.now() < end;) { if (await within(what, f(), end - Date.now()).catch((e: unknown) => { why = e; return false; })) return; await new Promise((ok) => setTimeout(ok, 150)); } assert.fail(`never: ${what}${why ? ` (${(why as Error).message.slice(0, 300)})` : ''}`); }
 const whole = async (r: IncomingMessage) => { const all: Buffer[] = []; for await (const x of r) all.push(x as Buffer); return Buffer.concat(all); };
 
 /** The real first InFlite (tools/gen1.mjs), at the addresses it has live and not at the plain ones it has here. Its sign-in is at inflite.ai as its own front door has it

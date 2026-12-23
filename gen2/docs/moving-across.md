@@ -133,11 +133,13 @@ A browser keeps these for one address only, and another address can’t see them
 | Changes to notes, events, people and reminders | Sent. One that was changed here as well is shown both ways, and the person chooses |
 | Files waiting to go up | They go into Library |
 | Something half written, or captured | A note that says where it’s from, or a reminder |
-| Messages that never went | Drafts in Mail, with their files. They’re never sent by themselves: they may be months old |
+| Messages that never went | Drafts in Mail, with their files. They’re never sent by themselves: they may be months old. Each goes once, whichever InFlite sends it: see below |
 | Chat’s and Fitness’s own unsent things | Chat and Fitness bring them |
 | Weather’s places, for someone who never signed in there | Offered |
 | Hive’s conversations | Put aside |
 | Somebody else’s things, on a shared device | Left locked, and said, until that person signs in there |
+
+**A message somebody pressed Send on in the older Mail with no connection** is a draft here, and still waits there too, in case the address is given back. Sent from here, it’s marked on that device, so the older Mail drops it before it sends anything. Sent by the older Mail, its draft here says so. Two cases can’t be reached, so think of them before giving the address back: a message sent from here on one device while it waited on another that hasn’t opened InFlite since, and a page of the older InFlite that’s been left open the whole time. Open InFlite on each device first, and close any old page.
 
 **At the apps’ own addresses**, `chat.inflite.ai` and the rest, InFlite 2 can’t bring them, as they belong to that address. So a small page there looks on the device. With nothing waiting it goes straight on to the right place in InFlite 2. With something waiting, it says what, and opens the older app so that it can be sent.
 

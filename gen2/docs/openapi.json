@@ -41857,6 +41857,103 @@
     "x-guests": false
    }
   },
+  "/v2/mail/left": {
+   "get": {
+    "operationId": "mail.left",
+    "summary": "What became of messages that waited to be sent in the older InFlite’s Mail: here, where each is a draft, and there",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "name": "ids",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": "",
+       "type": "string",
+       "maxLength": 4100,
+       "pattern": "^(?:[\\w-]{1,80}(?:,[\\w-]{1,80}){0,49})?$"
+      }
+     },
+     {
+      "name": "keys",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "default": "",
+       "type": "string",
+       "maxLength": 4100,
+       "pattern": "^(?:[\\w-]{1,80}(?:,[\\w-]{1,80}){0,49})?$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "here": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string"
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "draft",
+               "going",
+               "sent"
+              ]
+             }
+            },
+            "required": [
+             "id",
+             "state"
+            ]
+           }
+          },
+          "there": {
+           "anyOf": [
+            {
+             "type": "array",
+             "items": {
+              "type": "string"
+             }
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "here",
+          "there"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 60,
+    "x-guests": false
+   }
+  },
   "/v2/mail/messages/{id}/original": {
    "get": {
     "operationId": "mail.original",

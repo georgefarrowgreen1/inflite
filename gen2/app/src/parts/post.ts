@@ -6,6 +6,8 @@ import type { AnswerOf, BodyOf } from '@inflite/contract';
 import { caller } from '@inflite/client';
 import { say } from '@inflite/ui';
 import { call, failed, kept, me, newId, online, refresh, writing } from '../data.ts';
+import { begin as finding, early, found } from '../left/find.ts';
+import { load } from '../load.ts';
 import { at, go } from '../router.ts';
 import { backTo, bodyOf, doneSaid, plain, type Changes, type Draft, type Piece, type Reading, type Row } from './mail.ts';
 
@@ -48,7 +50,7 @@ async function run(j: Job): Promise<boolean | 'later'> {
   try {
     if (backed(j) && !j.sent) await edit((all) => all.map((x) => x.key === j.key ? { ...x, sent: true } : x));
     if (j.do === 'change') before = (await call('mail.change', { params: { id: j.thread }, body: j.body, key: j.key })).before; else if (j.do === 'read') before = await readThem(j); else if (j.do === 'sender') before = (await call('mail.sender', { body: j.body, key: j.key })).before; else if (j.do === 'wrong') { await call('mail.wrong', { params: { id: j.thread }, body: j.body, key: j.key }); before = []; } else if (j.do === 'draft') { const { id: _, ...body } = bodyOf(j.draft); await call('mail.draft', { params: { id: j.draft.id }, body, key: j.key }); } else if (j.do === 'bin') await call('mail.draft.remove', { params: { id: j.id }, key: j.key });
-    else { const { id } = await call('mail.send', { body: bodyOf(j.draft), key: j.key }); if (watcher) watcher.ok(id); else say(`${titled(j.draft)} has gone`); }
+    else { const id = await sendOne(j); if (watcher) watcher.ok(id); else say(`${titled(j.draft)} has gone`); }
   } catch (e) {
     const f = failed(e); if (mine !== who || f.code === 'offline' || f.code === 'signed_out' || f.field === 'leaving') { flying = ''; return false; }
     // (someone who's watching it go is told instead, and has it back as a draft)
@@ -68,6 +70,14 @@ async function run(j: Job): Promise<boolean | 'later'> {
   // (taken back meanwhile, what puts it back takes its place in the same moment, so that neither is ever lost by itself)
   await edit((all) => all.flatMap((x) => { if (x.key !== j.key) return [x]; const back = x.back && before ? backOf(x, before) : []; if (back.length) more = true; else if (x.back) void again(); return back; })); flying = ''; return true;
 }
+/** One that waited in the older Mail on this device goes from only one of the two (left/letters.ts). For nearly everyone there's nothing here to ask. */
+const olders = async () => { if (early()) return null; await finding(); return found.peek() ? load.quietly(() => import('../left/go.ts')) : null; };
+async function sendOne(j: Job & { do: 'send' }): Promise<string> {
+  const back = await (await olders())?.sending(j.draft.id);
+  // (with no answer it may have gone, so it stays marked)
+  try { return (await call('mail.send', { body: bodyOf(j.draft), key: j.key })).id; } catch (e) { if (!['offline', 'broken', 'already_done'].includes(failed(e).code)) await back?.(); throw e; }
+}
+const unmark = (id: string) => olders().then((o) => o?.unsent(id)).catch(() => {});
 const isBack = (key: string) => !!post.peek().find((x) => x.key === key)?.back;
 /** Kinds that can be taken back once InFlite has done them. */
 const backed = (j: Job) => j.do === 'change' || j.do === 'read' || j.do === 'sender' || j.do === 'wrong';
@@ -130,10 +140,10 @@ export async function send(draft: Draft): Promise<void> {
 export async function hold(d: Draft): Promise<void> {
   // (never while it's on its way: then it's either here to be kept, or there to be taken back)
   const here = await locked('inflite:posting', async () => { if (!post.peek().some((j) => j.do === 'send' && j.draft.id === d.id)) return false; await edit((all) => all.filter((j) => !(j.do === 'send' && j.draft.id === d.id))); await keepDraft(d); return true; });
-  if (!here) return takeBack(d.id); go(`/mail/${d.id}`); void flush();
+  if (!here) return takeBack(d.id); void unmark(d.id); go(`/mail/${d.id}`); void flush();
 }
 /** Takes back one that hasn't left yet, or that couldn't be sent, and opens it, unless they've gone somewhere else meanwhile. */
-export async function takeBack(id: string): Promise<void> { const from = at.peek().path; try { await call('mail.unsend', { params: { id } }); await again(); if (at.peek().path === from) go(`/mail/${id}`); } catch (e) { say(failed(e).message); } }
+export async function takeBack(id: string): Promise<void> { const from = at.peek().path; try { await call('mail.unsend', { params: { id } }); void unmark(id); await again(); if (at.peek().path === from) go(`/mail/${id}`); } catch (e) { say(failed(e).message); } }
 
 /* ---- files ---- */
 /** A `fetch` that says how much has gone up, which the browser's own can't. */

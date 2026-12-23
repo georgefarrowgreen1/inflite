@@ -556,10 +556,10 @@ async function elsewhere(account: string): Promise<{ count(): Promise<number>; /
     forget: () => Promise.allSettled([...rides.map((db) => forgetRides(db, account)), astra?.forget(account), older?.forgetOlder(), 'caches' in globalThis && load.quietly(() => import('./parts/map/kept.ts')).then((m) => m.forgetMaps())]),
   };
 }
-/** Each is waited for, but only for a moment. */
+/** For as long as someone would wait without wondering. What isn't done by then goes on by itself. */
 const moment = (...going: (Promise<unknown> | undefined)[]) => Promise.race([Promise.allSettled(going), pause(700)]);
 /** All that's on this device of whoever's signed in, for when they go from it. Asked for while they still are: afterwards nobody can say whose it was. */
-export async function leaving(): Promise<{ /** what's here and not in InFlite */ left(): Promise<number>; /** tries, for five seconds at most */ send(): Promise<void>; /** once InFlite has let them go. `also`: what else is to end here with them */ empty(also?: Promise<unknown>): Promise<void> }> {
+export async function leaving(): Promise<{ /** what's here and not in InFlite */ left(): Promise<number>; /** tries, for five seconds at most */ send(): Promise<void>; /** once InFlite has let them go */ empty(): Promise<void> }> {
   // (in the iPhone app, what's been shared and hasn't got here yet would go too)
   const app = inApp() ? await load(() => import('./native.ts')) : null, more = await elsewhere(me.peek()?.account ?? ''), known = () => { rode = app?.ride.peek()?.id; return app?.lastHere() ?? 0; }; let rode: string | undefined, shared = app ? await Promise.race([app.stillHere().then(known), pause(5000).then(known)]) : 0;
   return {
@@ -567,9 +567,10 @@ export async function leaving(): Promise<{ /** what's here and not in InFlite */
     async left() { return Math.max(await unsent() + shared + await more.count() - Number(!!rode && await more.has(rode)), Number(!!holding.peek())); },
     async send() { await Promise.race([Promise.all([flush(), load.quietly(() => import('./parts/post.ts')).then((p) => p.flush()), more.send()]).catch(() => {}), pause(5000)]); shared = known(); },
     // (nothing of theirs holds anything up after it, and that's how a ride that never got to the disk hears that they've gone)
-    async empty(also) {
-      // (emptied without waiting for the rest: this page may hear it's out before they answer, and it'd be whoever has signed in since who was emptied)
-      last = null; const rest = moment(also, app?.ask('out', {})); await more.forget(); holding.value = null; await signedOut(); await rest;
+    async empty() {
+      last = null; const rest = moment(letGoHere(), app?.ask('out', {})); await moment(more.forget()); holding.value = null;
+      // (emptied without waiting for those: this page may hear it's out before they answer, and it'd be whoever has signed in since who was emptied)
+      await signedOut(); await rest;
     },
   };
 }
@@ -584,6 +585,5 @@ async function out(anyway: boolean): Promise<number> {
   // (InFlite ends this sign-in's notifications with it. The rest waits for the browser's push company, the app or another tab, and they aren't kept signed in for that: it goes on by itself, or the next page does it)
   const off = forgotten().catch(() => {}); await moment(off);
   // (one that had ended already, or whose answer was lost, is what they asked for. If they're still in, they're told things here again, once it's done being forgotten)
-  await call('signout').catch((e: unknown) => { if (failed(e).code === 'signed_out') return; void off.then(stayOn).catch(() => {}); throw e; });
-  await all.empty(letGoHere()); return 0;
+  await call('signout').catch((e: unknown) => { if (failed(e).code === 'signed_out') return; void off.then(stayOn).catch(() => {}); throw e; }); await all.empty(); return 0;
 }

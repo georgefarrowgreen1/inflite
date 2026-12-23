@@ -1,5 +1,5 @@
-// What the first generation kept here and hadn't sent, opened as it was kept and given as plain things. Nothing is ever written to it, and nothing's made by
-// looking. A row that won't open is counted, and the rest go on. Only the store of the account that's asked about is opened: another's is counted by its rows.
+// What the first generation kept here and hadn't sent, opened as it was kept and given as plain things. Nothing's ever written to it, but for the mark on
+// a message that's gone from here (letters.ts), and nothing's made by looking. A row that won't open is counted, and the rest go on. Only the store of the account that's asked about is opened: another's is counted by its rows.
 import type { ItemData, LeftThing, NewItem } from '@inflite/contract';
 import { escaped } from '../parts/mail.ts';
 import { plainOf } from '../parts/facts.ts';
@@ -16,7 +16,7 @@ export interface Written { to: string[]; cc: string[]; bcc: string[]; subject: s
 export type Work = { id: string; title: string; said: Said } & (
   | { sort: Extract<Sort, 'note' | 'event' | 'person' | 'reminder'>; ref?: string; gone?: boolean; links: boolean; first: LeftThing; /** made since the first was begun, and to go after it */ then?: LeftThing }
   | { sort: 'file'; from: string; folder?: string; replaces?: string; /** its bytes, read when they're wanted: there can be 100 MB of them here */ file(): Promise<File> }
-  | { sort: 'half'; item: Extract<NewItem, { type: 'document' | 'task' }> } | { sort: 'message'; at: number; mail: Written }
+  | { sort: 'half'; item: Extract<NewItem, { type: 'document' | 'task' }> } | { sort: 'message'; at: number; mail: Written; /** marked: it's gone from here (letters.ts) */ went?: boolean }
   | { sort: 'chat' | 'fitness' | 'goal' });
 
 /* ---- opening ---- */
@@ -113,13 +113,15 @@ function writtenOf(v: unknown): Written | null {
   const m: Written = { to: people(c.to), cc: people(c.cc), bcc: people(c.bcc), subject: str(c.subject).slice(0, 500), text: str(c.text).trimEnd(), files: (Array.isArray(c.attachments) ? c.attachments : []).map(obj).map((f) => ({ name: str(f.filename) || 'File', type: str(f.type), size: num(f.size) ?? 0, bytes: f.bytes instanceof ArrayBuffer ? f.bytes : null })) };
   return m.subject.trim() || m.text.trim() || m.to.length || m.files.length ? { ...m, text: (m.text + quoted).slice(0, 400_000) } : null;
 }
-interface Kept { id: string; at?: number; owner: string; c: unknown }
+interface Kept { id: string; at?: number; owner: string; c: unknown; /** marked, by letters.ts: when it had been written, or simply that it is */ went?: number | true }
+/** What the older Mail has waiting. It drops one with no `key`, which is how letters.ts marks it, with that name in `went`. */
+export interface Queue { v: number; owner: string; value: { key?: string; went?: string; at?: number; draft?: unknown }[] }
 const posted = <T>(left: Left, go: (s: IDBObjectStore) => IDBRequest<T[]>): Promise<T[]> => left.stores.includes('mail-outbox') ? using('mail-outbox', [], (d) => asked(go(d.transaction('outbox').objectStore('outbox')))) : Promise.resolve([]);
 /** The messages kept in its small store: the one that was being written, and what the Mail before that one had waiting. */
 function halfWritten(left: Left): Kept[] {
   const out: Kept[] = []; for (const k of left.keys) if (k.startsWith(`${UNSENT}:`)) { const c = small<Record1>(k); if (c) out.push({ id: `unsent ${str(c.stamp) || str(c.composeId)}`, at: num(c.at) ?? 0, owner: k.slice(UNSENT.length + 1), c }); }
-  const mine = <T>(k: string) => { const x = small<{ v: number; owner: string; value: T }>(k); return x?.v === 1 && typeof x.owner === 'string' ? x : null; }, one = mine<Record1>(UNSENT), many = mine<{ key: string; at?: number; draft: unknown }[]>(OUTBOX);
-  if (one) out.push({ id: `unsent ${num(one.value?.at) ?? 0}`, at: num(one.value?.at) ?? 0, owner: one.owner, c: one.value }); for (const x of Array.isArray(many?.value) ? many.value : []) if (x?.key) out.push({ id: x.key, at: x.at, owner: many!.owner, c: x.draft });
+  const mine = <T>(k: string) => { const x = small<{ v: number; owner: string; value: T }>(k); return x?.v === 1 && typeof x.owner === 'string' ? x : null; }, one = mine<Record1>(UNSENT), many = mine<Queue['value']>(OUTBOX);
+  if (one) out.push({ id: `unsent ${num(one.value?.at) ?? 0}`, at: num(one.value?.at) ?? 0, owner: one.owner, c: one.value }); for (const x of Array.isArray(many?.value) ? many.value : []) { const id = x?.key ?? x?.went; if (id) out.push({ id, at: x.at, owner: many!.owner, c: x.draft, ...(x.key ? {} : { went: true }) }); }
   return out;
 }
 /** Every message of one account's that never went, with its files. One that's in both places is one. */
@@ -141,7 +143,7 @@ export function goal(account?: string): { goal: number; add: number; reinvest: b
 /** What's here of one account's, in the order it's to go. `who`: their InFlite account, which names what's made from it. */
 export async function workOf(account: string, who: string, left: Left): Promise<{ work: Work[]; unread: string[] }> {
   const { work, unread } = left.stores.includes(STORE + account) ? await stored(account, who) : { work: [], unread: [] }, none = { title: '', text: '' };
-  for (const r of await letters(left, account)) { const mail = writtenOf(r.c); if (mail) work.push({ id: `message ${r.id}`, sort: 'message', title: mail.subject, said: { title: mail.subject, text: mail.text }, at: r.at ?? 0, mail }); }
+  for (const r of await letters(left, account)) { const mail = writtenOf(r.c); if (mail) work.push({ id: `message ${r.id}`, sort: 'message', title: mail.subject, said: { title: mail.subject, text: mail.text }, at: typeof r.went === 'number' ? r.went : r.at ?? 0, mail, ...(r.went === undefined ? {} : { went: true }) }); }
   if (left.stores.includes('inflight') && (await chatting()).includes(account)) work.push({ id: 'chat', sort: 'chat', title: '', said: none }); if (left.stores.includes('fitness') && (await fits()).includes(account)) work.push({ id: 'fitness', sort: 'fitness', title: '', said: none }); if (left.keys.includes('markets:plan') && goal(account)) work.push({ id: 'goal', sort: 'goal', title: '', said: none });
   const order: Sort[] = ['person', 'event', 'note', 'reminder', 'file', 'half', 'message', 'chat', 'fitness', 'goal']; return { work: work.sort((a, b) => order.indexOf(a.sort) - order.indexOf(b.sort)), unread };
 }
@@ -155,7 +157,7 @@ export async function countOf(left: Left, stands: (account: string) => Promise<S
   for (const a of new Set([...left.stores.flatMap((s) => s.startsWith(STORE) ? [s.slice(STORE.length)] : []), ...post.map((p) => p.owner), ...talks, ...rides])) if (a !== but) {
     const was = await stands(a); if (was && was.mark === await markOf(a, left).catch(() => '')) { n += was.waiting; continue; }
     if (left.stores.includes(STORE + a)) n += await using(STORE + a, 0, async (d) => { const w = d.transaction('work').objectStore('work'); return (await Promise.all(KINDS.map((k) => asked(w.index('kind').count(k))))).reduce((x, y) => x + y, 0); }).catch(() => 0);
-    if (post.some((p) => p.owner === a)) n += (await letters(left, a).catch(() => [])).filter((r) => writtenOf(r.c)).length; n += Number(talks.includes(a)) + Number(rides.includes(a));
+    if (post.some((p) => p.owner === a)) n += (await letters(left, a).catch(() => [])).filter((r) => r.went === undefined && writtenOf(r.c)).length; n += Number(talks.includes(a)) + Number(rides.includes(a));
   }
   return n;
 }

@@ -11,13 +11,13 @@ import { how } from '../../left/state.ts';
 import { Connect } from '../../parts/connect.tsx';
 import { Trouble, useDoing, type Doing } from '../../parts/doing.tsx';
 import { connected, kindOf } from '../../parts/getting-in.ts';
-import { actOf, apartOf, asksOf, calendarsOf, firstOf, inOrder, leadOf, mainOf, movedSaid, needsYou, notNow, safeSaid, someHere, standsOf, staysOf, stepsOf, titleOf, waitsFirst, wordsOf, type Asked, type Move } from '../../parts/moved.ts';
+import { actOf, asksOf, calendarsOf, firstOf, inOrder, leadOf, mainOf, movedSaid, needsYou, notNow, restOf, safeSaid, someHere, standsOf, staysOf, stepsOf, titleOf, waitsFirst, wordsOf, type Asked, type Move } from '../../parts/moved.ts';
 import { leavesSaid } from '../../parts/moved-money.ts';
 import { useNow } from '../../parts/now.ts';
 import { removedSaid } from '../../parts/removed.ts';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
-import { go } from '../../router.ts';
 import { count } from '../../parts/words.ts';
+import { go } from '../../router.ts';
 import type { Section, Told } from '../settings.tsx';
 import { MailMove } from './mail-move.tsx';
 import { PutAside } from './moved-aside.tsx';
@@ -54,7 +54,7 @@ function Plain({ label, all, whole = false }: { label: string; all: string[]; wh
 }
 /** `full`: what will happen is told in full in the first that's offered, and a press away in the others. */
 function Block({ of: m, main, full }: { of: Move; main: boolean; full: boolean }) {
-  const { now, zone } = useNow(), doing = useDoing(), [leaving, leave] = useState(false), w = wordsOf(m.id), act = actOf(m), apart = apartOf(m), stands = m.state === 'moved' ? standsOf(m, now, zone) : null, off = !!doing.busy || !online.value, first = waitsFirst(m), here = someHere(m), going = m.state !== 'offered' && m.state !== 'moved', kind = main ? 'go' as const : undefined, post = useRoute('connections.list', m.id === 'diary' && stands ? {} : null, { fresh: 60e3 }).data?.connections.some((c) => c.id === 'gen1-day' && connected(c));
+  const { now, zone } = useNow(), doing = useDoing(), [leaving, leave] = useState(false), w = wordsOf(m.id), act = actOf(m), rest = restOf(m), stands = m.state === 'moved' ? standsOf(m, now, zone) : null, off = !!doing.busy || !online.value, first = waitsFirst(m), here = someHere(m), going = m.state !== 'offered' && m.state !== 'moved', kind = main ? 'go' as const : undefined, post = useRoute('connections.list', m.id === 'diary' && stands ? {} : null, { fresh: 60e3 }).data?.connections.some((c) => c.id === 'gen1-day' && connected(c));
   const start = (body: BodyOf<'moves.start'>, name: string, said = '') => { void doing.run(async () => { await confirmThen(() => call('moves.start', { params: { id: m.id }, body })); await look(); }, name).then((r) => { if (r.ok && said) say(said); }); };
   const back = async () => { if ((await doing.run(async () => { await confirmThen(() => call('moves.back', { params: { id: m.id } })); await look(); }, 'back')).ok) leave(false); };
   return <Stack gap={4}>
@@ -63,7 +63,7 @@ function Block({ of: m, main, full }: { of: Move; main: boolean; full: boolean }
     <Asks of={m} main={main} doing={doing} />
     <Calendars of={m} busy={doing.busy} onAgain={(name) => start({}, name, 'Trying again')} />
     {stands && <>{stands.rows.length > 0 && <Rows>{stands.rows.map((x) => <Row key={x.id} wrap title={x.title} detail={x.detail} />)}</Rows>}<Stack gap={2}><Said all={post ? [...w.kept, 'Trips and parcels from your old mailbox still arrive.'] : w.kept} /></Stack></>}
-    <Plain key={apart.label} label={apart.label} all={apart.says} whole={apart.all} />
+    <Plain key={rest.label} label={rest.label} all={rest.says} whole={rest.all} />
     {act === 'notify' && <Stack gap={3}><Banner>{m.parts.find((p) => p.needs === 'notify')?.note ?? 'Reminders will only reach you if notifications are on here.'}</Banner><Line gap={2}><Button kind={kind} href="/settings/notifications">Turn on notifications</Button>{m.state !== 'moved' && <Button disabled={off} onClick={() => start({ quiet: true }, 'quiet')}>{doing.busy === 'quiet' ? 'Moving them' : 'Move without them'}</Button>}</Line></Stack>}
     {m.state === 'stuck' && m.parts.some((p) => p.state === 'stuck' && p.needs !== 'answer') && <Stack gap={2}><Line gap={2}><Button kind={act === 'again' ? kind : undefined} disabled={off} onClick={() => start({}, 'again')}>{doing.busy === 'again' ? 'Starting' : 'Try again'}</Button>{w.without && <Button disabled={off} onClick={() => start({ without: true }, 'without')}>{doing.busy === 'without' ? 'Starting' : `Bring the rest without ${m.parts.some((p) => / without them\b/.test(p.note ?? '')) ? 'them' : 'it'}`}</Button>}</Line><Text size={2} tone="mut">{safeSaid(m)}</Text></Stack>}
     {act === 'go' && !first && <Line><Button kind={kind} disabled={off} onClick={() => start(w.use ? { step: 'copy' } : {}, 'go')}>{doing.busy === 'go' ? 'Starting' : w.go}</Button></Line>}

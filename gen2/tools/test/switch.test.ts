@@ -34,7 +34,7 @@ function world(site: Site, laid: Route[] = [], over: { /** what's asked outside,
 
 /* ---- giving and going back ---- */
 test('says and does nothing without --go', async () => {
-  const w = world(live), { now: _, ...how } = w.how, text = await plan(live, 'home', how); assert.deepEqual(w.did, []); assert.deepEqual(w.notes, []); assert.ok(w.calls.every((r) => r.method === 'GET')); assert.ok(!w.sql.some((q) => /INSERT|DELETE|UPDATE/.test(q)));
+  const w = world(live), { now: _, ...how } = w.how, text = await plan(live, 'home', how); assert.match(text, /sent from this InFlite on another, can go again/); assert.doesNotMatch(await plan(live, 'weather', how), /go again/); assert.deepEqual(w.did, []); assert.deepEqual(w.notes, []); assert.ok(w.calls.every((r) => r.method === 'GET')); assert.ok(!w.sql.some((q) => /INSERT|DELETE|UPDATE/.test(q)));
   assert.ok(text.indexOf('inflite.ai/auth*') < text.indexOf('inflite.ai/*')); assert.match(text, /Nothing stands in the way/); assert.match(text, /Nothing was changed\. Add --go/); assert.match(text, /node tools\/switch\.mjs live home --back$/);
   assert.deepEqual(asked(['live', 'home']), { site: 'live', step: 'home' }); assert.match(await plan(live, 'home', { ...how, ready: async () => [{ kind: 'switch', what: 'There’s no backup.', how: 'Make one.' }] }), /It would stop, until:\n {2}- There’s no backup\.\n {4}Make one\./);
 });

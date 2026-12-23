@@ -1,6 +1,6 @@
 # Going live
 
-> **To give `inflite.ai` back to the older InFlite, now:** from `gen2`, `node tools/switch.mjs live home --back`. It takes seconds, and needs no build and no checks. The same is on GitHub, as “switch back” with the step `home`.
+> **To give `inflite.ai` back to the older InFlite, now:** from `gen2`, `node tools/switch.mjs live home --back`. It takes seconds, and needs no build and no checks. The same is on GitHub, as “switch back” with the step `home`. If there’s time, open InFlite on each of your devices first, and close any page of the older one: a message that waited in the older Mail on one device and was sent from InFlite 2 on another could go twice otherwise ([moving across](moving-across.md)).
 >
 > **If that can’t run at all:** in the Cloudflare dashboard, open `inflite.ai`, then Workers Routes, and delete `inflite.ai/*`. That one is enough. Leave `inflite.ai/v2/*`, and leave everything under Domains & Routes in each Worker.
 

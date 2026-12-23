@@ -35,7 +35,7 @@ const DAY = 864e5;
 const idIn = (to: string | null) => to && decodeURIComponent(to.split('/').at(-1)!);
 /** What was done, once there was nothing more to do. `at` is when: what it was kept in goes 30 days after. */
 export interface Done extends Numbers { at: number; mark: string; looked: number; open: number; unread: number; needs: string[] }
-export const names = (account: string) => ({ done: `done ${account}`, stands: `stands ${account}`, of: (id: string) => `${account} ${id}` });
+export const names = (account: string) => ({ done: `done ${account}`, stands: `stands ${account}`, letters: `${account} letters`, of: (id: string) => `${account} ${id}` });
 /** How each account's stood the last time, for counting what's still to go. */
 export const standsIn = (notes: Notes) => (account: string) => notes.get<Stands>(names(account).stands);
 /** The same ways, for as long as it's still them: something long may be on its way when somebody else signs in, and nothing's to be done as them. */
@@ -102,7 +102,7 @@ export async function run({ ways, notes, left, who, now, tell, all }: Run): Prom
       return { is: 'sent', to: `/file/${await (to ? put(to).catch((e: unknown) => { if (!NO_PLACE.has(codeOf(e))) throw e; return put(); }) : put())}` };
     }
     if (w.sort === 'half') { await ways.make(w.item); return { is: 'sent', to: w.item.type === 'task' ? `/item/${w.item.id}` : `/note/${w.item.id}` }; }
-    if (w.sort === 'message') return letter(w);
+    if (w.sort === 'message') return w.went ? { is: 'sent' } : letter(w);
     // (not all of it is across yet: it goes on by itself, and is asked again the next time)
     const way = ways[w.sort]; if (!way) return null; if (await way()) { if (w.sort === 'chat') await notes.set('chats', [...new Set([...await notes.get<string[]>('chats') ?? [], account!])]); return { is: 'sent' }; } later = true; return null;
   }
@@ -123,7 +123,10 @@ export async function run({ ways, notes, left, who, now, tell, all }: Run): Prom
       const f = files[i]; if (f && 'id' in f) size += p.size;
     }
     files.forEach((f, i) => { if (!f) none.push(mail.files[i]!.name); else if ('to' in f) library++; });
-    const id = await idFor('msg', who, w.id); try { await ways.draft(id, { to: good(mail.to), cc: good(mail.cc), bcc: good(mail.bcc), subject: mail.subject, text: mail.text, files: files.flatMap((f) => f && 'id' in f ? [f.id] : []) }); } catch (e) { if (codeOf(e) !== 'already_done') throw e; }
+    const id = await idFor('msg', who, w.id);
+    // (only one that was to be sent there can go twice, not one that was still being written)
+    if (!w.id.startsWith('message unsent ')) { const l = await notes.get<Record<string, string>>(k.letters) ?? {}; if (!l[id]) await notes.set(k.letters, { ...l, [id]: w.id }); }
+    try { await ways.draft(id, { to: good(mail.to), cc: good(mail.cc), bcc: good(mail.bcc), subject: mail.subject, text: mail.text, files: files.flatMap((f) => f && 'id' in f ? [f.id] : []) }); } catch (e) { if (codeOf(e) !== 'already_done') throw e; }
     const say = [library ? library === 1 ? 'One of its files was too big for Mail, so it’s in Files.' : `${library} of its files were too big for Mail, so they’re in Files.` : '', none.length ? `${none.slice(0, 5).join(', ')} couldn’t come with it, as ${none.length === 1 ? 'it wasn’t' : 'they weren’t'} on this device.` : '', odd.length ? `This wasn’t an email address, so it was left out: ${odd.slice(0, 3).join(', ')}.` : ''].filter(Boolean).join(' ');
     return { is: 'draft', to: `/mail/${id}`, ...(files.some(Boolean) ? { files } : {}), ...(say ? { say } : {}) };
   }

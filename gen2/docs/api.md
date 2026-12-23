@@ -1925,6 +1925,14 @@ Delete a draft. `mail.draft.remove`
 - Sent in the address: `{ id: string }`
 - Answer: `{ ok: true }`
 
+### GET /v2/mail/left
+
+What became of messages that waited to be sent in the older InFlite’s Mail: here, where each is a draft, and there. `mail.left`
+
+- Who: signed in, not a guest. At most 60 a minute
+- Sent in the query: `{ ids?: string, keys?: string }`
+- Answer: `{ here: ({ id: string, state: "draft" | "going" | "sent" })[], there: string[] | null }`
+
 ### GET /v2/mail/messages/{id}/original
 
 A message exactly as it came, to keep. `mail.original`
