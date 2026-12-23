@@ -60,17 +60,26 @@ const QUIET = 'The news isn’t answering. Try again in a few minutes.';
 const mark = (symbol: string, all: Story[]): Seen[] => all.map((s) => ({ ...s, about: s.about.map((t) => t.toUpperCase()), under: [symbol] }));
 /** The stories filed under a symbol. */
 const filed = async (asks: Asks, symbol: string, why: Why) => mark(symbol, (await asks.stories(symbol, why)).value);
-/** A trust or a fund is rarely what a story's filed under, so those that name it are looked for too. */
-async function naming(asks: Asks, symbol: string, why: Why): Promise<Seen[]> {
-  const c = await asks.named(symbol, why); if (!c || (c.kind !== 'trust' && c.kind !== 'fund') || c.name.length < 4 || c.name === symbol) return [];
-  const name = c.name.toLowerCase(), all = (await asks.stories(`${c.name}${c.kind === 'trust' ? ' investment trust' : ''}`, why)).value; return mark(symbol, all.filter((s) => s.about.some((t) => t.toUpperCase() === symbol) || s.title.toLowerCase().includes(name)));
+/** Companies whose names are words like any other: in a headline, Next is only the shop where it's plainly a company's. */
+const WORDS = new Set('block boot card coats compass diploma experience fever future games gap hill home intermediate just key land match next on premier rank safe sage shell smart smiths snap spectrum square target tide visa wise'.split(' '));
+/** Whether a headline names a company: whole, and with its own capitals. Without a founder's initials, as it's written there, and with either way of saying "and". */
+function names(name: string): (title: string) => boolean {
+  const even = (s: string) => s.replace(/[‘’]/g, "'").replace(/\s+and\s+/gi, ' & '), n = even(name).replace(/^(?:\p{Lu}\.? )+(?=\p{L}{4})/u, ''); if (n.length < 4 && !/^[\p{Lu}\d&]{2,}$/u.test(n)) return () => false;
+  const exact = new RegExp(`(?<![\\p{L}\\p{N}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${WORDS.has(n.toLowerCase()) ? "(?:'s| (?:plc|PLC|shares?))" : ''}(?![\\p{L}\\p{N}])`, 'u'); return (title) => exact.test(even(title));
+}
+/** A trust or a fund is rarely what a story's filed under, so those that name it are looked for too; and those that name a company, where none's filed under it. */
+async function naming(asks: Asks, symbol: string, why: Why, under: Promise<Seen[]>): Promise<Seen[]> {
+  const c = await asks.named(symbol, why); if (!c || c.name === symbol) return []; const fund = c.kind === 'trust' || c.kind === 'fund', name = c.name.toLowerCase(); if (fund ? c.name.length < 4 : c.kind !== 'share') return [];
+  // (one that isn't answering has said so already)
+  if (!fund && (await under.catch(() => null))?.length !== 0) return [];
+  const says = fund ? (title: string) => title.toLowerCase().includes(name) : names(c.name), all = (await asks.stories(`${c.name}${c.kind === 'trust' ? ' investment trust' : !fund && WORDS.has(name) ? ' plc' : ''}`, why)).value; return mark(symbol, all.filter((s) => s.about.some((t) => t.toUpperCase() === symbol) || says(s.title)));
 }
 /** Headlines about these, from as many as answer in time. What's late is still kept for the next time it's asked. */
 export async function headlines(asks: Asks, symbols: { symbol: string; why: Why }[], theirs: ReadonlySet<string>, now: number, later: (p: Promise<unknown>) => void, wait = WAIT): Promise<AnswerOf<'money.news'>['stories']> {
   if (!symbols.length) return [];
   let timer: ReturnType<typeof setTimeout>; const late = new Promise<never>((_, no) => { timer = setTimeout(() => no(new Refused('source_down', QUIET)), wait); });
-  const within = (from: typeof filed) => { const all = symbols.map((s) => from(asks, s.symbol, s.why)); later(Promise.allSettled(all)); return Promise.allSettled(all.map((p) => Promise.race([p, late]))); };
-  const [under, more] = await Promise.all([within(filed), within(naming)]); clearTimeout(timer!); const got = [...under, ...more].flatMap((g) => g.status === 'fulfilled' ? g.value : []);
+  const within = (all: Promise<Seen[]>[]) => { later(Promise.allSettled(all)); return Promise.allSettled(all.map((p) => Promise.race([p, late]))); }, first = symbols.map((s) => filed(asks, s.symbol, s.why));
+  const [under, more] = await Promise.all([within(first), within(symbols.map((s, i) => naming(asks, s.symbol, s.why, first[i]!)))]); clearTimeout(timer!); const got = [...under, ...more].flatMap((g) => g.status === 'fulfilled' ? g.value : []);
   // (with nothing to show and even one of them not answering, "no news" would be a guess)
   const failed = got.length ? undefined : [...under, ...more].find((g) => g.status === 'rejected'); if (failed) { const e = failed.reason as unknown; throw e instanceof Refused && e.code === 'source_down' ? new Refused('source_down', QUIET, e.extra) : e; }
   return shown(got, theirs, now);

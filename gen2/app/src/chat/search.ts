@@ -2,6 +2,7 @@
 import { effect, type ReadonlySignal } from '@preact/signals';
 import type { Said } from '@inflite/contract';
 import type { Body, Chat, Found } from './index.ts';
+import { isPast } from './days.ts';
 import type { ChatDb, KeyOf, Write } from './store.ts';
 import type { Shown } from './words.ts';
 
@@ -30,7 +31,7 @@ export function matched(text: string, words: string[]): { sub: string; marks: [n
   for (const w of words) for (let i = p.t.indexOf(w); i >= 0; i = p.t.indexOf(w, i + w.length)) { const s = p.at(i), last = p.at(i + w.length - 1), e = p.at(i + w.length) > last ? p.at(i + w.length) : last + 1; if (s >= z) break; if (s >= a) marks.push([s - a + lead.length, Math.min(e, z) - a + lead.length]); }
   marks.sort((x, y) => x[0] - y[0]); const joined: typeof marks = []; for (const m of marks) { const l = joined.at(-1); if (l && m[0] <= l[1]) l[1] = Math.max(l[1], m[1]); else joined.push(m); } return { sub, marks: joined };
 }
-export interface SearchDeps { db: ChatDb; account: string; shown: Pick<Shown, 'words'> & Partial<Pick<Shown, 'ready'>> & { chats: ReadonlySignal<Chat[] | null> }; pause?(ms: number): Promise<unknown>; /** The next time there's nothing else to do, and they can see this. Without it nothing's opened before it's asked for */ quiet?(): Promise<unknown> }
+export interface SearchDeps { db: ChatDb; account: string; shown: Pick<Shown, 'words'> & Partial<Pick<Shown, 'ready'>> & { chats: ReadonlySignal<Chat[] | null> }; now?(): number; pause?(ms: number): Promise<unknown>; /** The next time there's nothing else to do, and they can see this. Without it nothing's opened before it's asked for */ quiet?(): Promise<unknown> }
 /** How many are opened ahead in one go, and how long before they're gone through again: they're let go of once the page has been out of sight for a while (words.ts). */
 const AHEAD = 50, AGAIN = 5 * 60e3;
 const seen = () => new Promise<void>((ok) => { if (!document.hidden) return ok(); const on = () => { if (!document.hidden) { document.removeEventListener('visibilitychange', on); ok(); } }; document.addEventListener('visibilitychange', on); });
@@ -61,7 +62,8 @@ export function searcher(d: SearchDeps) {
 
   return async (q: string, only?: string): Promise<Found[]> => {
     const words = wordsOf(q); if (!words) return []; const chats = new Map((d.shown.chats.peek() ?? []).filter((c) => c.over !== 'left' && (!only || c.id === only)).map((c) => [c.id, c])), hidden = new Set((await d.db.all('out')).flatMap((o) => o.do === 'hide' || o.do === 'back' ? [o.id] : []));
-    const those = (await all()).filter((s) => chats.has(s.chat) && !hidden.has(s.id)), out: Found[] = []; let since = performance.now();
+    // (the page may have been open since before some of them went)
+    const t = (d.now ?? Date.now)(), those = (await all()).filter((s) => !isPast(s, t) && chats.has(s.chat) && !hidden.has(s.id)), out: Found[] = []; let since = performance.now();
     for (let i = 0; i < those.length && out.length < MOST_FOUND; i += AT_ONCE) {
       const some = those.slice(i, i + AT_ONCE), is = await d.shown.words(some); for (const s of some) {
         const o = is.get(s.id), m = o && 'body' in o ? matched(allIn(o.body), words) : null; if (!m) continue; const c = chats.get(s.chat)!, by = s.by === d.account ? 'You' : (c.people.find((p) => p.account === s.by)?.name ?? '').split(' ')[0], lead = by ? `${by}: ` : '';

@@ -1,6 +1,6 @@
 // All of Chat on a device, put together as the app has it, against the real service: what needs InFlite's answer, and what's made of it.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { effect } from '@preact/signals'; import { CallFailed } from '@inflite/client'; import { openOf } from './chat-open.ts';
-import { ADA, MAYA, NAN, TOM, nap, newKey, phone, until, world, type Phone, type World } from './chat-world.ts';
+import { due } from '../../services/chat/src/later.ts'; import { ADA, MAYA, NAN, TOM, nap, newKey, phone, until, world, type Phone, type World } from './chat-world.ts';
 
 /** With everyone's devices put away after. */
 async function run(people: string[], go: (w: World, on: (account: string, o?: Parameters<typeof phone>[2]) => Promise<Phone>) => Promise<void>) { const w = await world(people), all: Phone[] = []; try { await go(w, async (a, o) => { const d = await phone(w, a, o); all.push(d); return d; }); } finally { for (const d of all) d.stop(); await nap(20); } }
@@ -161,4 +161,77 @@ test('a mark that goes as its message is first brought here is there, and not th
   // (signed out by itself with one still to go, and in again: what's to go is here before any of the chats are)
   t.online.value = false; await t.h.mark(id, { picks: ['opt_2'] }); const left = await t.db.all('out'); assert.equal(left.length, 1); t.stop(); const again = await on(TOM, { off: true }); await again.db.write(left.map((put) => ({ in: 'out', put }))); const marks = async () => Promise.all((await again.db.marksOn([id])).map(async (x) => (await again.h.open.mark(x))?.picks));
   let first = true; again.way.after = async (n) => { if (n === 'chat.mark') { first = false; again.way.before = async (x) => { if (x === 'chat.sync') await nap(80); }; } }; again.online.value = true; await until(() => !first, 'it to go'); await again.gone(); assert.deepEqual(await marks(), [['opt_2']]);
+}));
+test('two marks made one after the other both count, however fast, and whether or not what’s drawn has the first', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await m.h.say(c, { t: 'Saturday?' }); await m.gone(); await t.look(); const id = await t.said(c, 'Saturday?'), toms = async () => { await t.gone(); await m.look(); return (await m.h.shown.line(id))!.marks.find((x) => x.by === TOM)?.mark; };
+  await Promise.all([t.h.mark(id, { picks: ['opt_1'] }), t.h.mark(id, { r: '👍' })]); assert.deepEqual(await toms(), { r: '👍', picks: ['opt_1'] });
+  // (a tick is one more, or one fewer, than there are: so are two of them at once)
+  const tick = (o: string) => t.h.mark(id, ({ picks = [] }) => ({ picks: picks.includes(o) ? picks.filter((x) => x !== o) : [...picks, o] })); await Promise.all([tick('opt_2'), tick('opt_3'), tick('opt_1')]); assert.deepEqual(await toms(), { r: '👍', picks: ['opt_2', 'opt_3'] });
+  // with no connection, and while the first is on its way
+  t.online.value = false; await Promise.all([t.h.mark(id, { r: undefined }), t.h.mark(id, { say: 'yes' })]); t.online.value = true; assert.deepEqual(await toms(), { say: 'yes', picks: ['opt_2', 'opt_3'] });
+  let go = () => {}, off = false; const way = new Promise<void>((ok) => { go = ok; }); t.way.before = (n) => { if (n === 'chat.mark' && !off) { off = true; return way; } }; await t.h.mark(id, { r: '🎉' }); await until(() => off, 'it to set off'); await tick('opt_1'); go(); assert.deepEqual(await toms(), { r: '🎉', say: 'yes', picks: ['opt_2', 'opt_3', 'opt_1'] });
+  // on another device, where nothing's been drawn; and none at all is none, till there's another
+  const two = await on(TOM); await two.h.mark(id, { say: 'no' }); await two.gone(); await t.look(); assert.deepEqual(await toms(), { r: '🎉', say: 'no', picks: ['opt_2', 'opt_3', 'opt_1'] }); await Promise.all([t.h.mark(id, null), t.h.mark(id, { r: '😂' })]); assert.deepEqual(await toms(), { r: '😂' }); await t.h.mark(id, { r: undefined }); assert.equal(await toms(), undefined);
+  // one that InFlite wouldn't take isn't there, so nothing's made of it
+  await t.h.mark(id, { say: 'yes' }); await t.gone(); t.online.value = false; await t.h.mark(id, { r: '👍' }); const [o] = await t.db.all('out'); await t.db.write([{ in: 'out', put: { ...o!, trouble: { why: 'no', said: 'No.' } } }]); await t.h.mark(id, { picks: ['opt_1'] }); t.online.value = true; assert.deepEqual(await toms(), { say: 'yes', picks: ['opt_1'] });
+}));
+test('nor does a late answer undo what a group’s called, how soon its messages go, how they like things, or who’s been asked', () => run([MAYA, TOM, ADA], async (w, on) => {
+  const p = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM), two = await on(TOM), c = await m.h.group('Riders', [TOM]); await t.look(); const chat = () => t.h.shown.chats.value!.find((x) => x.id === c)!;
+  /** What's shown, each time it's different, from before something's done until all's still, with an answer on its way that tells of what was `first` and not of it. */
+  const during = async (first: () => Promise<unknown>, go: () => Promise<unknown>, shows: () => unknown) => {
+    await t.look(); await nap(60); let come = () => {}, asked = false; const answer = new Promise<void>((ok) => { come = ok; }); t.way.after = async (n) => { if (n === 'chat.sync' && !asked) { asked = true; await answer; } };
+    const seen: unknown[] = [], stop = effect(() => { const x = shows(); if (!seen.length || seen.at(-1) !== x) seen.push(x); }); await first(); await until(() => asked, 'it to ask'); const done = go(); await nap(60); come(); await done; await t.look(); await nap(60); stop(); t.way.after = undefined; return seen;
+  };
+  assert.deepEqual(await during(() => m.h.rename(c, 'Sunday'), () => t.h.rename(c, 'Sunday riders'), () => chat().name), ['Riders', 'Sunday', 'Sunday riders']);
+  assert.deepEqual(await during(() => m.h.fade(c, 1), () => t.h.fade(c, 7), () => chat().fade), [undefined, 1, 7]);
+  assert.deepEqual(await during(() => two.h.setMe({ handle: 'tom_a' }), () => t.h.setMe({ handle: 'tom_b' }), () => t.h.shown.mine.value!.handle), ['tom', 'tom_a', 'tom_b']);
+  // (all of it's asked for, by a page that's begun afresh)
+  await t.h.ask({ account: ADA }); const { id } = t.h.shown.asks.value[0]!; assert.deepEqual(await during(async () => { await t.db.write([{ in: 'meta', drop: 'seq' }]); void t.look(); }, () => t.h.unask(id), () => t.h.shown.asks.value.length), [1, 0]);
+  assert.deepEqual(await during(() => m.h.say(p, { t: 'Goodbye' }), () => t.h.end(p), () => t.h.shown.chats.value!.find((x) => x.id === p)!.over), [undefined, 'ended']);
+}));
+test('one to be seen once that’s been seen isn’t there to be pressed again when an answer comes late', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await m.h.fade(c, 7); await m.h.say(c, { t: 'Once', files: [{ id: 'p', file: new Blob(['a secret'], { type: 'image/jpeg' }), kind: 'photo', once: true }] }); await m.gone(); await t.look(); const id = await t.said(c, 'Once'), s = (await t.db.said(id))!, f = s.files[0]!.id, seen: boolean[] = [];
+  // (that it's been read is news of it, and it's opened before that's here)
+  let come = () => {}, asked = false; const answer = new Promise<void>((ok) => { come = ok; }); t.way.after = async (n) => { if (n === 'chat.sync' && !asked) { asked = true; await answer; } }; await t.h.send.read(c, s.at); await until(() => asked, 'it to ask'); await t.h.openOnce(id, f); await t.h.drawnOnce(f);
+  const off = t.db.heard((w) => { for (const x of w) if (x.in === 'said' && 'put' in x) seen.push(x.put.files[0]!.opened.includes(TOM)); }); come(); await t.gone(); await t.look(); await nap(40); off(); assert.ok(seen.length); assert.ok(!seen.includes(false)); assert.equal((await t.h.shown.line(id))!.files[0]!.seen, true);
+}));
+test('one to go later that’s locked again isn’t put back to what it was by an answer that comes late, and goes to whoever’s there', () => run([MAYA, TOM, ADA, NAN], async (w, on) => {
+  await w.pair(MAYA, TOM); await w.pair(MAYA, ADA); await w.pair(MAYA, NAN); const m = await on(MAYA), t = await on(TOM), a = await on(ADA), n = await on(NAN), c = await m.h.group('Riders', [TOM, ADA]); await m.h.later(c, { t: 'Happy birthday' }, Date.now() + 36e5); await m.gone(); await m.look(); await nap(60);
+  const row = async () => (await w.DB.prepare('SELECT version, wraps FROM later').first<{ version: number; wraps: string }>())!, sealed = async () => Object.keys(JSON.parse((await row()).wraps)).sort(), seen: number[] = [], off = m.db.heard((x) => { for (const y of x) if (y.in === 'later' && 'put' in y) seen.push(y.put.version); });
+  // (it's busy as Ada's taken out and Nan's put in, so it isn't locked again yet; and then everything's asked for, by a page that's begun afresh)
+  m.way.before = (x) => { if (x === 'chat.later.put') throw new CallFailed('busy'); }; await m.h.takeOut(c, ADA); await m.h.add(c, [NAN]); await m.look(); await nap(60); assert.equal((await row()).version, 1);
+  let come = () => {}, asked = false; const answer = new Promise<void>((ok) => { come = ok; }); m.way.after = async (x) => { if (x === 'chat.sync' && !asked) { asked = true; await answer; } }; await m.db.write([{ in: 'meta', drop: 'seq' }]); const look = m.look(); await until(() => asked, 'it to ask');
+  m.way.before = undefined; m.h.send.told(); await nap(80); come(); await look; await until(async () => (await row()).version === 2 && (await m.db.all('later'))[0]?.version === 2, 'it to be locked again'); await m.look(); await nap(60); off(); assert.ok(!seen.slice(seen.indexOf(2)).includes(1), `put back: ${seen}`); assert.deepEqual(await sealed(), [MAYA, NAN, TOM]);
+  // and when somebody goes while it waits to be locked for them, it's locked for whoever's left; and only they have it
+  asked = false; const again = new Promise<void>((ok) => { come = ok; }); m.way.after = async (x) => { if (x === 'chat.sync' && !asked) { asked = true; await again; } }; await t.h.leave(c); await until(() => asked, 'it to ask'); m.h.send.told(); await nap(40); come(); await until(async () => (await sealed()).join() === [MAYA, NAN].join(), 'it to be locked for those who are left');
+  await due(w.env, Date.now() + 37e5); for (const x of [m, t, a, n]) await x.look(); const has = await Promise.all([m, t, a, n].map(async (x) => (await x.words(c)).includes('Happy birthday'))); assert.deepEqual(has, [true, false, false, true]);
+}));
+test('one to go later that’s changed just as it’s being locked again is changed', () => run([MAYA, TOM, ADA], async (w, on) => {
+  await w.pair(MAYA, TOM); await w.pair(MAYA, ADA); const m = await on(MAYA), c = await m.h.group('Riders', [TOM]); await m.h.later(c, { t: 'Happy birthday' }, Date.now() + 36e5); await m.gone(); await m.look(); const { id } = (await m.db.all('later'))[0]!;
+  for (const when of ['before', 'after'] as const) {
+    let on_ = () => {}, held = false; const slow = new Promise<void>((ok) => { on_ = ok; }); m.way[when] = async (x) => { if (x === 'chat.later.put' && !held) { held = true; await slow; } }; if (when === 'before') await m.h.add(c, [ADA]); else await m.h.takeOut(c, ADA); await until(() => held, 'it to be locked again');
+    await m.h.send.changeLater(id, { what: { t: `Happy birthday, Tom, ${when}` } }); await nap(60); on_(); await until(async () => { const [o] = await m.db.all('out'); assert.equal(o?.trouble, undefined); return !o; }, 'it to go'); m.way[when] = undefined; const [l] = await m.db.all('later'); assert.equal((await m.h.open.later(l!))!.t, `Happy birthday, Tom, ${when}`); await m.look(); await nap(40);
+  }
+}));
+test('nor is it stopped as if another device had changed it when it’s locked again just before the change is kept, or when somebody comes as it waits', () => run([MAYA, TOM, ADA, NAN], async (w, on) => {
+  for (const a of [TOM, ADA, NAN]) await w.pair(MAYA, a); const m = await on(MAYA), c = await m.h.group('Riders', [TOM]); await m.h.later(c, { t: 'Happy birthday' }, Date.now() + 36e5); await m.gone(); await m.look(); const { id } = (await m.db.all('later'))[0]!, version = async () => (await m.db.all('later'))[0]!.version;
+  const is = async (t: string) => { await until(async () => { const [o] = await m.db.all('out'); assert.equal(o?.trouble, undefined); return !o; }, 'it to go'); assert.equal((await m.h.open.later((await m.db.all('later'))[0]!))!.t, t); };
+  // (it's looked at to be changed, and by the time what's changed is made ready it's been locked again)
+  let come = () => {}, held = false; const answer = new Promise<void>((ok) => { come = ok; }); m.way.after = async (x) => { if (x === 'chat.later.put' && !held) { held = true; await answer; } }; await m.h.add(c, [ADA]); await until(() => held, 'it to be locked again');
+  const { get } = m.db, was = await version(); let once = false; m.db.get = (async (t: never, k: never) => { const x = await get(t, k); if (t === 'later' && !once) { once = true; come(); await until(async () => (await get('later', id))!.version > was, 'its answer'); } return x; }) as typeof get;
+  await m.h.send.changeLater(id, { what: { t: 'Happy birthday, Tom' } }); m.db.get = get; m.way.after = undefined; await is('Happy birthday, Tom');
+  // (the change waits for one that's locking it again, and Nan's put in from elsewhere before it goes)
+  await m.look(); await nap(40); const two = await on(MAYA); two.way.before = (x) => { if (x === 'chat.later.put') throw new CallFailed('busy'); }; let go = () => {}, n = 0; const slow = new Promise<void>((ok) => { go = ok; });
+  m.way.after = async (x) => { if (x === 'chat.later.put' && !n++) { await slow; await two.h.add(c, [NAN]); } }; await m.h.takeOut(c, ADA); await until(() => n, 'it to be locked again'); await m.h.send.changeLater(id, { what: { t: 'Happy birthday, both' } }); await nap(60); go(); await is('Happy birthday, both');
+}));
+test('one to go later that waits to be locked for somebody’s new key isn’t locked for that one when they’ve another by then', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA); await m.h.later(c, { t: 'Happy birthday' }, Date.now() + 36e5); await m.gone(); await w.enter(TOM, await newKey()); await m.look(); assert.equal((await m.db.all('later'))[0]!.stuck, 'keys');
+  // (what's new is on its way, with his next key in it, as she says yes to this one)
+  let come = () => {}, asked = false; const answer = new Promise<void>((ok) => { come = ok; }), old = w.mine(TOM).key; m.way.after = async (x) => { if (x === 'chat.sync' && !asked) { asked = true; await answer; } }; await w.enter(TOM, await newKey()); await until(() => asked, 'it to ask');
+  await m.h.trust(TOM); assert.notEqual(old, w.mine(TOM).key); await m.h.later(c, { t: 'And cake' }, Date.now() + 36e5); await nap(80); come(); await m.look(); await nap(80); assert.deepEqual([(await m.db.all('later')).map((l) => l.stuck), (await m.db.all('out')).map((o) => o.trouble?.why)], [['keys'], ['key']], 'they wait to be asked about');
+  await m.h.trust(TOM); await m.gone(); await until(async () => { const all = await m.db.all('later'); return all.length === 2 && all.every((l) => !l.stuck); }, 'them to be locked'); await due(w.env, Date.now() + 37e5); const t = await on(TOM); assert.deepEqual((await t.words(c)).sort(), ['And cake', 'Happy birthday']);
+}));
+test('two tabs, and two marks at once: both count', () => run([MAYA, TOM], async (w, on) => {
+  const c = await w.pair(MAYA, TOM), m = await on(MAYA), a = await on(TOM), b = await phone(w, TOM, { disk: a.disk }); try { await m.h.say(c, { t: 'Saturday?' }); await m.gone(); await a.look(); const id = await a.said(c, 'Saturday?');
+    await Promise.all([a.h.mark(id, { r: '👍' }), b.h.mark(id, { say: 'yes' }), a.h.mark(id, { picks: ['opt_1'] })]); await a.gone(); await m.look(); assert.deepEqual((await m.h.shown.line(id))!.marks.find((x) => x.by === TOM)?.mark, { r: '👍', say: 'yes', picks: ['opt_1'] }); } finally { b.stop(); }
 }));

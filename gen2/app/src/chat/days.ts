@@ -17,7 +17,7 @@ export const goesBy = (s: Sent): number => sentAt(s) + KEEPS;
 export const isPast = (s: Sent, now: number): boolean => goesBy(s) <= now;
 /** Part of who's in a group, so it stays here for as long as InFlite has it. */
 export const isList = (s: Said): boolean => s.note?.n !== undefined;
-/** Written here that long ago, and never gone: it isn't sent now, as if it had only just been said. */
+/** Written here that long ago, and never gone: it isn't sent now, as if it had only just been said, until they say so. (It stays: the 30 days are from when something's sent.) */
 export const isStale = (o: Out, now: number): boolean => o.do === 'say' && o.at + KEEPS <= now;
 /** Whether everything that's still there is here, when this device has gone back so far in a chat. */
 export const isWhole = (back: string | true | undefined, now: number): boolean => back === true || !!back && Date.parse(back) + KEEPS <= now;

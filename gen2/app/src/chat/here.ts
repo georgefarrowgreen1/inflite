@@ -4,7 +4,7 @@ import { effect, signal, type ReadonlySignal } from '@preact/signals';
 import { CallFailed, failed, type Call } from '@inflite/client';
 import type { ChatJoin, ChatMe, ChatRow, LiveNote, Said, SendBody } from '@inflite/contract';
 import { gen1, safety, safetyGen1, sealSaid, type InIt, type Mine } from '@inflite/crypto';
-import type { Body, Draft, Found, Mark, Put, ReadBy, Report, Sent, Ticked } from './index.ts';
+import type { Body, Draft, Found, MarkTo, Put, ReadBy, Report, Sent, Ticked } from './index.ts';
 import type { Home } from './home.ts';
 import { groups, type Groups } from './groups.ts';
 import { cut, inShort, linksIn } from './body.ts';
@@ -15,9 +15,9 @@ import { drawnOnce, seeOnce } from './once.ts';
 import { opener } from './open.ts';
 import { searcher } from './search.ts';
 import { WAITS, sender, wordsFit } from './send.ts';
-import { newChatId, type ChatDb, type OutFile } from './store.ts';
+import { newChatId, type ChatDb, type OutFile, type Write } from './store.ts';
 import { trust, type Keys } from './trust.ts';
-import { wire } from './wire.ts';
+import { FOLLOW, wire } from './wire.ts';
 import { shown } from './words.ts';
 import { sooner, within } from './days.ts';
 
@@ -45,7 +45,10 @@ export function chatHere(d: HereDeps) {
   };
   const offs = [db.heard((w) => { if (w.some((x) => x.in === 'meta' && 'put' in x && x.put.k === 'me')) void mineIs().catch(() => {}); })];
   const start = (async () => { await g.start(); await mineIs(); if (!d.reads) await send.start(); })(); start.catch(() => {});
-  const look = () => follow.look().catch(() => {}), row = async (c: ChatRow | undefined) => { if (c) await db.write([{ in: 'chats', put: c }]); await look(); await g.settled(); };
+  const look = () => follow.look().catch(() => {});
+  /** Asks for something, writes down what came of it, and then looks. No answer to what's new is on its way from the one to the other (as in send.ts): one made ready before would put back what there was, and what this says could be put over something newer. */
+  const does = async <T>(ask: () => Promise<T>, made: (r: T) => Write[] | Promise<Write[]>): Promise<T> => { const r = await lock(FOLLOW, async () => { const r = await ask(), w = await made(r); if (w.length) await db.write(w); return r; }); await look(); await g.settled(); return r; };
+  const row = (c: ChatRow | undefined): Write[] => c ? [{ in: 'chats', put: c }] : [];
 
   /* ---- who's in a group ---- */
   /** Somebody, with the key that's trusted for them: nobody's put in a group by one that isn't. */
@@ -86,7 +89,7 @@ export function chatHere(d: HereDeps) {
     const of = show.chats.value; let r = reads.get(id); if (!r) { r = { v: signal<ReadBy>(NOBODY), of: undefined }; reads.set(id, r); if (reads.size > 20) reads.delete(reads.keys().next().value!); }
     if (r.of !== of) { const at = r; at.of = of; void show.readBy(id).then((v) => { if (at.of === of && JSON.stringify(v) !== JSON.stringify(at.v.peek())) at.v.value = v; }, () => {}); } return r.v.value ?? NOBODY;
   }
-  const search = searcher({ db, account, shown: show, ...(pause ? { pause } : {}) });
+  const search = searcher({ db, account, shown: show, ...(now ? { now } : {}), ...(pause ? { pause } : {}) });
   /** What was being written has been said, so it's put away. Not if it's something else: a card sent meanwhile, or what they've begun to write, or gone on to, while a photo was being made ready. (The last
    *  few letters of what was said may not have been kept before it went.) */
   async function wrote(chat: string, { t, card }: Draft): Promise<void> {
@@ -100,7 +103,7 @@ export function chatHere(d: HereDeps) {
     async flush(ms = 8000) { await start; await kept.flush().catch(() => {}); send.told(); for (let i = 0; online.peek() && i < ms / 100 && (await db.all('out')).some((o) => !o.trouble && !(o.next && o.next > (now ?? Date.now)())); i++) await rest(100); },
     // (it's said by now, whether or not what was being written can be put away: told that it wasn't, they'd say it again)
     async say(chat: string, what: Draft) { if (await send.say(chat, what) !== null) await wrote(chat, what).catch(() => {}); },
-    /** Done once it's shown: whoever makes another straight after makes it of this one. */ async mark(id: string, m: Mark | null) { await send.mark(id, m); await show.line(id); },
+    /** Done once it's shown. */ async mark(id: string, m: MarkTo | null) { await send.mark(id, m); await show.line(id); },
     async later(chat: string, what: Draft, due: number) { await send.later(chat, what, due); await wrote(chat, what).catch(() => {}); },
     async forward(ids: string[], chats: string[], words?: string) {
       // (everything's had and opened before any of it goes)
@@ -131,24 +134,24 @@ export function chatHere(d: HereDeps) {
     async isTheirs(a: string, key: string) { await g.settled(); return !g.changed(a) && trust.opens(g.keys.peek(), a, null)[0] === key; },
 
     /* ---- starting, and stopping ---- */
-    async ask(who: { account: string } | { handle: string }) { const r = await call('chat.ask', { body: who }); await row(r.chat); return { state: r.state, ...(r.chat ? { chat: r.chat.id } : {}) }; },
-    async answer(id: string, yes: boolean) { const { chat } = await call('chat.answer', { params: { id }, body: { yes } }); await db.write([{ in: 'asks', drop: id }]); await row(chat); return chat?.id; },
-    async unask(id: string) { await call('chat.unask', { params: { id } }).catch((e) => { if (failed(e).code !== 'not_found') throw e; }); await db.write([{ in: 'asks', drop: id }]); await look(); },
+    async ask(who: { account: string } | { handle: string }) { const r = await does(() => call('chat.ask', { body: who }), (r) => row(r.chat)); return { state: r.state, ...(r.chat ? { chat: r.chat.id } : {}) }; },
+    async answer(id: string, yes: boolean) { const { chat } = await does(() => call('chat.answer', { params: { id }, body: { yes } }), (r) => [{ in: 'asks', drop: id }, ...row(r.chat)]); return chat?.id; },
+    async unask(id: string) { await does(() => call('chat.unask', { params: { id } }).catch((e) => { if (failed(e).code !== 'not_found') throw e; }), () => [{ in: 'asks', drop: id }]); },
     async link() { const { url, until } = await call('chat.link'); return { url, until: Date.parse(until) }; },
     async linkFrom(code: string) { const { account: a, name } = await call('chat.link.read', { body: { code } }), chat = await pairWith(a); return { account: a, name, own: a === account, ...(chat ? { chat } : {}) }; },
-    async takeLink(code: string) { const { chat } = await call('chat.ask', { body: { code } }); await row(chat); if (!chat) throw new CallFailed('cannot', 'That link can’t be used any more. Ask them for another.'); return chat.id; },
+    async takeLink(code: string) { const { chat } = await does(() => call('chat.ask', { body: { code } }), (r) => row(r.chat)); if (!chat) throw new CallFailed('cannot', 'That link can’t be used any more. Ask them for another.'); return chat.id; },
     async group(name: string, who: string[]) {
       await g.settled(); const others = [...new Set(who)].filter((a) => a !== account), all = [{ account, key: (await me())[0]!.key }, ...others.map(them)], what = JSON.stringify([name.trim(), all]);
-      if (making?.for !== what) { const id = newChatId('cht'); making = { for: what, body: { id, name: name.trim(), people: others, join: await join(id, newChatId('msg'), 1, all, { add: others }) } }; } const { chat } = await call('chat.group', { body: making.body }).catch((e) => { if (!WAITS.has(failed(e).code)) making = null; throw e; }); making = null; await row(chat); return chat.id;
+      if (making?.for !== what) { const id = newChatId('cht'); making = { for: what, body: { id, name: name.trim(), people: others, join: await join(id, newChatId('msg'), 1, all, { add: others }) } }; } const { body } = making, { chat } = await does(() => call('chat.group', { body }).catch((e) => { if (!WAITS.has(failed(e).code)) making = null; throw e; }), (r) => { making = null; return row(r.chat); }); return chat.id;
     },
     async add(chat: string, who: string[]) { await g.settled(); for (const p of who.map(them)) await change(chat, (all) => all.some((x) => x.account === p.account) ? null : { all: [...all, p], add: [p.account] }, (j) => call('chat.add', { params: { id: chat, account: p.account }, body: { join: j } })); },
     takeOut: (chat: string, a: string) => change(chat, (all) => all.some((x) => x.account === a) ? { all: all.filter((x) => x.account !== a), out: [a] } : null, (j) => call('chat.out', { params: { id: chat, account: a }, body: { join: j } }).catch((e) => { /* (they're out already) */ if (failed(e).code !== 'not_found') throw e; }), a),
     // (with nothing sealed, so that somebody can always leave, whatever's the matter with who's there)
     async leave(chat: string) { await call('chat.out', { params: { id: chat, account }, body: {} }); await look(); await g.settled(); },
-    async rename(chat: string, name: string) { await row((await call('chat.change', { params: { id: chat }, body: { name } })).chat); },
-    async picture(chat: string, jpeg: Blob) { const { picture } = await call('chat.picture', { params: { id: chat }, body: jpeg }), c = await db.get('chats', chat); await row(c && { ...c, picture }); },
-    async fade(chat: string, days: 1 | 7 | 30 | null) { await row((await call('chat.fade', { params: { id: chat }, body: { days } })).chat); },
-    async end(chat: string) { await call('chat.end', { params: { id: chat } }); const c = await db.get('chats', chat); await row(c && { ...c, ended: true }); },
+    async rename(chat: string, name: string) { await does(() => call('chat.change', { params: { id: chat }, body: { name } }), (r) => row(r.chat)); },
+    async picture(chat: string, jpeg: Blob) { await does(() => call('chat.picture', { params: { id: chat }, body: jpeg }), async ({ picture }) => { const c = await db.get('chats', chat); return row(c && { ...c, picture }); }); },
+    async fade(chat: string, days: 1 | 7 | 30 | null) { await does(() => call('chat.fade', { params: { id: chat }, body: { days } }), (r) => row(r.chat)); },
+    async end(chat: string) { await does(() => call('chat.end', { params: { id: chat } }), async () => { const c = await db.get('chats', chat); return row(c && { ...c, ended: true }); }); },
     async block(a: string, on: boolean) { await call(on ? 'chat.block' : 'chat.unblock', { params: { account: a } }); await look(); }, blocked: async () => (await call('chat.blocks')).blocked,
     // (all that was ticked or nothing: whoever's told of it, and whoever tells, would each think there was no more)
     async report(a: string, what: Report, lines: Ticked[]) {
@@ -165,7 +168,7 @@ export function chatHere(d: HereDeps) {
         throw cannot(`${listOf(gone.map((l) => `“${cut(l.t.replace(/\s+/g, ' ').trim(), 40)}”`))} ${gone.length > 1 ? 'have' : 'has'} gone from InFlite, so ${gone.length > 1 ? 'they' : 'it'} can’t be sent. Untick ${gone.length > 1 ? 'them' : 'it'}, then send again.`);
       }
     },
-    async setMe(to: SendBody<'chat.set'>) { const v: ChatMe = await call('chat.set', { body: to }); await db.write([{ in: 'meta', put: { k: 'me', v } }]); await look(); },
+    async setMe(to: SendBody<'chat.set'>) { await does(() => call('chat.set', { body: to }), (v: ChatMe) => [{ in: 'meta', put: { k: 'me', v } }]); },
     async onDevice() { const [all, n] = await Promise.all([db.all('said'), files.size()]); return { messages: all.filter((s) => !s.note && !s.back).length, files: n }; },
     stop() { for (const f of offs) f(); send.stop(); show.stop(); g.stop(); kept.stop(); files.stop(); follow.stop(); },
   };

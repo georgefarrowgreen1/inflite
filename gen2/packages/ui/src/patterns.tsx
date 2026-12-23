@@ -36,7 +36,9 @@ export function Toasts({ sheet }: { sheet?: boolean }) {
   const me = useRef({}).current, from = useRef(sheet ? toastId : 0).current; useEffect(() => { if (!sheet) return; over.value = [...over.peek(), me]; return () => { over.value = over.peek().filter((x) => x !== me); }; }, []);
   useEffect(() => { if (sheet) return; for (const n of ['pointerdown', 'keydown']) document.addEventListener(n, used, true); return () => { for (const n of ['pointerdown', 'keydown']) document.removeEventListener(n, used, true); }; }, []);
   const last = toast.value, t = last && last.id > from && over.value.at(-1) === (sheet ? me : undefined) ? last : null, hold = () => clearTimeout(toastTimer), go = () => { clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.value = null; }, 4000); };
-  return <div class="i-live" aria-live="polite">{t && <div class="i-toast" key={t.id} data-pane={t.pane || undefined} onPointerEnter={hold} onPointerLeave={go} onFocusIn={hold} onFocusOut={go}><span>{t.text}</span>{t.undo && <Button onClick={() => { toast.value = null; t.undo!(); }}>{t.undoLabel}</Button>}</div>}</div>;
+  // (Undo goes as it's pressed, so the cursor goes to the sheet it was over, or the column)
+  const box = useRef<HTMLDivElement>(null), undo = (x: Toast) => { toast.value = null; x.undo!(); setTimeout(() => { if (document.activeElement && document.activeElement !== document.body) return; const at = box.current?.closest('dialog')?.querySelector<HTMLElement>(':scope > div') ?? ((x.pane && document.getElementById('pane')) || document.getElementById('main')); at?.focus({ preventScroll: true }); }, 50); };
+  return <div class="i-live" aria-live="polite" ref={box}>{t && <div class="i-toast" key={t.id} data-pane={t.pane || undefined} onPointerEnter={hold} onPointerLeave={go} onFocusIn={hold} onFocusOut={go}><span>{t.text}</span>{t.undo && <Button onClick={() => undo(t)}>{t.undoLabel}</Button>}</div>}</div>;
 }
 
 /* 5. sheet: one job, over whatever you were doing */

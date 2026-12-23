@@ -8,7 +8,7 @@ import { items, kept, load, me, online, state, useRoute } from '../../data.ts';
 import { faceOf } from '../../parts/faces.ts';
 import { useMayMail } from '../../parts/may-mail.tsx';
 import { Me } from '../../parts/me.tsx';
-import { finder, grouped, lineOf, recentWith, saidBy, snippetOf } from '../../parts/find.ts';
+import { finder, grouped, lineOf, recentWith, recentsBack, saidBy, snippetOf } from '../../parts/find.ts';
 import { ItemRow, isOpen } from '../../parts/item.tsx';
 import { detailOf, kindName, kindOf } from '../../parts/kinds.ts';
 import { useUnlock } from '../../parts/locked.tsx';
@@ -47,7 +47,11 @@ export default function Search({ query, pane }: ScreenProps) {
   const sealed = on ? [...words].filter(([, w]) => test([w.title, plainOf(w.body), ...w.checks.map((c) => c.text)].join('\n'))) : [], threads = on && !away && mails ? mail.data?.threads ?? [] : [], hits = on ? said : [], total = all.length + sealed.length + threads.length + hits.length, busy = on && (s !== q.trim() || (!away && (found.waiting || found.stale)));
   const recent = lately.value ?? [], asked = useRef(false); useEffect(() => { void latelyKept(); }, []);
   // (each goes by what's there at that moment: they may have been forgotten, or put back, since this was drawn)
-  const remember = () => { void latelyKept().then((had) => { const next = recentWith(had, q); if (next !== had) putLately(next); }); }, forget = () => { void latelyKept().then((was) => { putLately([]); say('Forgotten', () => { const since = lately.peek() ?? []; putLately([...since, ...was.filter((w) => !since.includes(w))].slice(0, 8)); }); }); };
+  const remember = () => { void latelyKept().then((had) => { const next = recentWith(had, q); if (next !== had) putLately(next); }); };
+  // (the button goes with them, so the cursor goes to the column it was in)
+  const forget = () => { const at = document.activeElement?.closest<HTMLElement>('#pane, #main'); void latelyKept().then((was) => {
+    putLately([]); requestAnimationFrame(() => { if (document.activeElement === document.body) at?.focus({ preventScroll: true }); });
+    say('What you looked for is forgotten', () => { putLately(recentsBack(was, lately.peek() ?? [])); say('What you looked for is back'); }); }); };
   // (it's worth keeping once something's opened from it, or it's been looked at for a while)
   useEffect(() => { asked.current = false; if (!on || !total) return; const t = setTimeout(remember, 4000); return () => clearTimeout(t); }, [s, on, !!total]);
   return <Arrows onEscape={() => set('')}><Stack>{!pane && <Title title="Search" detail="Everything you keep" end=<Me /> />}

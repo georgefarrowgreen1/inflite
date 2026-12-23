@@ -2,7 +2,8 @@
 import { useState } from 'preact/hooks';
 import { Button, CopyBox, Field, Label, Row, Rows, Select, Sheet, Stack, Steps, Text, say } from '@inflite/ui';
 import type { BodyOf } from '@inflite/contract';
-import { call, confirmThen, me, online, refresh, scopeWords, useRoute } from '../../data.ts';
+import { call, confirmThen, me, online, refresh, useRoute } from '../../data.ts';
+import { scopeWords } from '@inflite/client/scopes.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { Ender } from '../../parts/ender.tsx';
 import { ENDS, usedSaid, type Way } from '../../parts/getting-in.ts';
@@ -19,7 +20,8 @@ const HOOK = { on: 'Working', failing: 'Isn’t answering. InFlite keeps trying.
 const again = () => refresh((n) => n === 'access.list' || n === 'hooks.list');
 export function Tools() {
   const guest = me.value?.role === 'guest', access = useRoute('access.list', guest ? null : {}), hooks = useRoute('hooks.list', guest ? null : {}), { now, zone } = useNow(), [making, make] = useState<'token' | 'hook' | null>(null), [ending, end] = useState<Way | null>(null), [going, leave] = useState<{ id: string; host: string } | null>(null), doing = useDoing();
-  const stop = async (id: string, name: string) => { if ((await doing.run(() => call('hooks.remove', { params: { id } }))).ok) { leave(null); await again(); say(`${name} won’t be told any more`); } };
+  // (the list's read again before the sheet shuts, so that the cursor isn't given back to a row that's about to go)
+  const stop = async (id: string, name: string) => { if ((await doing.run(async () => { await call('hooks.remove', { params: { id } }); await again(); })).ok) { leave(null); say(`${name} won’t be told any more`); } };
   return <Stack><div><Label>Assistants</Label><Stack gap={3}><Text tone="mut" size={2}>An assistant that speaks MCP can read your day and propose plans. You still approve every plan here.</Text><CopyBox label="MCP address" value={`${location.origin}/mcp`} />
       <Steps>{['In the assistant, add a connector or an MCP server with this address.', 'It opens InFlite, which asks what it may do. Untick anything it doesn’t need.', 'End it whenever you like, in What can get in.']}</Steps></Stack></div>
     {!guest && <><div><Label end={<Button kind="plain" glyph="plus" onClick={() => make('token')}>Make one</Button>}>Personal tokens</Label><Stack gap={2}><Text tone="mut" size={2}>For a script or a tool of your own. Each does only what you choose, and runs out.</Text>

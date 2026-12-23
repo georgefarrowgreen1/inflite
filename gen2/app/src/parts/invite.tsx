@@ -3,8 +3,8 @@ import { useState } from 'preact/hooks';
 import { Button, Choice, CopyBox, Field, Fold, Label, Person, QrCode, Row, Rows, Select, Sheet, Stack, Switch, Text, say } from '@inflite/ui';
 import type { AnswerOf } from '@inflite/contract';
 import { home } from '../chat/home.ts';
-import { call, confirmThen, me, refresh, useRoute } from '../data.ts';
-import { Trouble, useDoing } from './doing.tsx';
+import { call, confirmThen, me, online, refresh, useRoute } from '../data.ts';
+import { Trouble, useDoing, type Doing } from './doing.tsx';
 import { faceOf } from './faces.ts';
 import { until } from './getting-in.ts';
 import type { Space } from './kinds.ts';
@@ -17,7 +17,7 @@ const invites = () => refresh((n) => n === 'invite.list');
 /** `space` is the one it was asked from. Without it, or with '', they can choose one, or none. `friend`: it's asked from People, so to begin with the two
  *  can chat as soon as they join; that's only offered once chats live here. */
 export function Invite({ space: to = '', spaces, friend = false, onClose }: { space?: string; spaces: Space[]; friend?: boolean; onClose: () => void }) {
-  const who = me.value!, runs = spaces.filter((s) => s.kind !== 'private' && s.role === 'owner'), [name, set] = useState(''), [email, mail] = useState(''), [role, be] = useState<'member' | 'guest'>('member'), [space, choose] = useState(to), [may, allow] = useState<May>('edit'), [more, open] = useState(false), [made, show] = useState<AnswerOf<'invite.make'> | null>(null);
+  const who = me.value!, runs = spaces.filter((s) => s.kind !== 'private' && s.role === 'owner'), [name, set] = useState(''), [email, mail] = useState(''), [role, be] = useState<'member' | 'guest'>('member'), [space, choose] = useState(to), [may, allow] = useState<May>('edit'), [more, open] = useState(false), [made, show] = useState<AnswerOf<'invite.make'> | null>(null), [back, take] = useState(false);
   const here = home.value === 'here', [chats, chat] = useState(friend), blocks = useRoute('chat.blocks', here && spaces.length > 0 ? {} : null);
   const doing = useDoing(), { now, zone } = useNow(), chosen = runs.find((s) => s.id === space), bad = doing.error, them = name.trim() || 'them';
   // (people in another space of theirs have said yes to that already, so they can be put straight in; anyone else says yes themselves)
@@ -26,9 +26,8 @@ export function Invite({ space: to = '', spaces, friend = false, onClose }: { sp
   for (const b of blocks.data?.blocked ?? []) near.delete(b.account); const settled = !here || !!blocks.data || !!blocks.error;
   const make = async () => { const r = await doing.run(() => confirmThen(() => call('invite.make', { body: { name: name.trim() || undefined, email: email.trim() || undefined, role, space: chosen?.id, spaceRole: may, ...(here && chats ? { friend: true } : {}) } }))); if (r.ok) { show(r.got); void invites(); } };
   const put = async (account: string, n: string) => { if (!(await doing.run(() => call('spaces.member', { params: { id: chosen!.id, account }, body: { role: may } }))).ok) return; onClose(); say(`${n} is in ${chosen!.name} now`); await refresh((_, s) => s === 'core'); };
-  const back = async () => { if (!(await doing.run(() => call('invite.cancel', { params: { id: made!.id } }))).ok) return; onClose(); say('The invitation is taken back'); void invites(); };
   const share = () => { void navigator.share({ title: 'Join me on InFlite', url: made!.url }).catch(() => {}); }, shares = 'share' in navigator;
-  if (made) return <Sheet title={`Send this to ${them}`} onClose={onClose} footer={<><Button disabled={!!doing.busy} onClick={() => { void back(); }}>Take it back</Button>{shares && <Button onClick={onClose}>Done</Button>}<Button kind="go" glyph={shares ? 'share' : undefined} onClick={shares ? share : onClose}>{shares ? 'Share it' : 'Done'}</Button></>}><Text>{`Send it to ${them} in a message, or let them point their camera at the code. It works once, and it’s only shown now.${here && chats ? ' When they join, you’ll both find the chat in People.' : ''}`}</Text><CopyBox label="Their link" value={made.url} hint={`${until(made.expires, now, zone)}.`} /><QrCode value={made.url} label="Their link, for a camera" /><Text size={2} tone="mut">If you take it back, the link stops working at once, and can’t be used again.</Text><Trouble of={bad} /></Sheet>;
+  if (made) return <Sheet title={`Send this to ${them}`} onClose={onClose} footer={<><Button disabled={!!doing.busy} onClick={() => { doing.clear(); take(true); }}>Take it back</Button>{shares && <Button onClick={onClose}>Done</Button>}<Button kind="go" glyph={shares ? 'share' : undefined} onClick={shares ? share : onClose}>{shares ? 'Share it' : 'Done'}</Button></>}><Text>{`Send it to ${them} in a message, or let them point their camera at the code. It works once, and it’s only shown now.${here && chats ? ' When they join, you’ll both find the chat in People.' : ''}`}</Text><CopyBox label="Their link" value={made.url} hint={`${until(made.expires, now, zone)}.`} /><QrCode value={made.url} label="Their link, for a camera" />{back && <TakeBack of={{ id: made.id, name: name.trim(), expires: made.expires }} doing={doing} onDone={onClose} onClose={() => take(false)} />}</Sheet>;
   return <Sheet title={to && chosen ? `Invite someone to ${chosen.name}` : 'Invite someone'} onClose={onClose} footer={<Button kind="go" disabled={!!doing.busy} onClick={() => { void make(); }}>{doing.busy ? 'Making it' : 'Make a link'}</Button>}>
     {here && <Rows><Row wrap title="Chat with them as soon as they join" detail="They’ll be in your People, and you in theirs." end={<Switch label="Chat with them as soon as they join" on={chats} onChange={chat} />} /></Rows>}
     {!to && runs.length > 0 && <Select label="Share a space with them" value={chosen ? space : ''} onChange={choose} options={[{ value: '', label: 'Not yet' }, ...runs.map((s) => ({ value: s.id, label: s.name }))]} />}
@@ -38,4 +37,12 @@ export function Invite({ space: to = '', spaces, friend = false, onClose }: { sp
     <Stack gap={2}><Text strong>They join as</Text><Choice label="What they join as" value={role} onChange={be} options={[{ value: 'member', label: 'A member' }, { value: 'guest', label: 'A guest' }]} /><Text size={2} tone="mut">{role === 'member' ? 'A member can connect their own calendars, make spaces and invite others. They only see what you share with them.' : 'A guest sees what’s shared with them. They can’t invite anyone, make spaces or connect anything.'}</Text></Stack>
     <Fold label="Their email address" open={more} onToggle={open}><Field label="Email" type="email" value={email} onInput={mail} autoComplete="off" hint="It’s kept with their account, so that they can use it to get back in. Nothing’s sent to it." error={bad?.field === 'email' ? bad.message : undefined} /></Fold>
     <Trouble of={bad} but={['email']} /><NeedsConnection>Inviting someone needs a connection.</NeedsConnection></Sheet>;
+}
+/** Taking one back, wherever it's done from: it's asked first, as it can't be undone. `doing` is what it was opened from's, so that the cursor has somewhere to go once this has shut. */
+export function TakeBack({ of, doing, onClose, onDone = onClose }: { of: { id: string; name?: string; expires: string }; doing: Doing; onClose: () => void; onDone?: () => void }) {
+  const { now, zone } = useNow(), when = until(of.expires, now, zone);
+  // (the list's read again before this shuts, so that the cursor isn't given back to a row that's about to go)
+  const back = async () => { if ((await doing.run(async () => { await call('invite.cancel', { params: { id: of.id } }); await invites(); })).ok) { onDone(); say(`The invitation${of.name ? ` for ${of.name}` : ''} is taken back`); } };
+  return <Sheet title={of.name ? `Take back the invitation for ${of.name}?` : 'Take the invitation back?'} onClose={onClose} footer={<><Button onClick={onClose}>Leave it</Button><Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void back(); }}>{doing.busy ? 'Taking it back' : 'Take it back'}</Button></>}>
+    <Text>{of.name ? `The link stops working at once, and can’t be used again. You can send ${of.name} another.` : `This is the one that works ${when.charAt(0).toLowerCase()}${when.slice(1)}. Its link stops working at once, and can’t be used again. You can make another.`}</Text><Trouble of={doing.error} /><NeedsConnection /></Sheet>;
 }

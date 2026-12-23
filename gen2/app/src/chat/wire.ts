@@ -60,7 +60,9 @@ export function wire(d: WireDeps): Wire {
       // (an answer to something done here can come before a page that was made ready earlier)
       if (was && (was.n > s.n || was.back && !s.back)) continue;
       if (was && was.at !== s.at) w.push({ in: 'said', drop: [was.chat, was.at] });
-      for (const f of s.back ? was?.files ?? [] : s.files.filter((f) => f.gone)) w.push({ in: 'files', drop: f.id }); w.push({ in: 'said', put: s });
+      for (const f of s.back ? was?.files ?? [] : s.files.filter((f) => f.gone)) w.push({ in: 'files', drop: f.id });
+      // (nor is one that's been seen once, here, there to be seen again, by an answer from before it was)
+      const seen = new Set(was?.files.flatMap((f) => f.once && f.opened.includes(account) ? [f.id] : [])); w.push({ in: 'said', put: seen.size ? { ...s, files: s.files.map((f) => seen.has(f.id) && !f.opened.includes(account) ? { ...f, opened: [...f.opened, account] } : f) } : s });
     }
     const on = new Set(marks.filter((m) => m.body).map((m) => `${m.msg} ${m.by}`)); if (!fresh) for (const m of await db.marksOn(ids)) if (!on.has(`${m.msg} ${m.by}`) || not.has(m.msg)) w.push({ in: 'marks', drop: [m.msg, m.by] });
     // (one on something this device hasn't got comes again with it)

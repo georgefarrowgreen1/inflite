@@ -93,7 +93,7 @@ function Quieter({ chat }: { chat: Chat }) {
 type Days = '0' | '1' | '7';
 function Fades({ chat }: { chat: Chat }) {
   const put = useLatest((v: Days) => fade(chat.id, (Number(v) || null) as 1 | 7 | null)), is = put.shown ?? String(chat.fade ?? 0) as Days;
-  return <div><Label>Messages that fade</Label><Stack gap={2}><Text size={2} tone="mut">{`Messages here go ${chatDays} days after they’re sent, for everyone. They can go sooner, once they’ve been read.`}</Text><Choice<Days> label="Messages that fade" value={is} onChange={(v) => { if (v !== is) put.put(v); }} options={[{ value: '0', label: 'Never' }, { value: '1', label: 'A day' }, { value: '7', label: 'A week' }]} />
+  return <div><Label>Go sooner, once they’re read</Label><Stack gap={2}><Text size={2} tone="mut">{`Messages here go ${chatDays} days after they’re sent, for everyone. They can go sooner, once they’ve been read.`}</Text><Choice<Days> label="Go sooner, once they’re read" value={is} onChange={(v) => { if (v !== is) put.put(v); }} options={[{ value: '0', label: 'No' }, { value: '1', label: 'After a day' }, { value: '7', label: 'After a week' }]} />
     <Text size={2} tone="mut">{is === '0' ? 'Everyone in it will see if you change this.' : `What’s said from now on goes ${is === '1' ? 'a day' : 'a week'} after it’s read. Everyone in it will see you changed this.`}</Text><NeedsConnection>Changing this needs a connection.</NeedsConnection><Trouble of={put.error} /></Stack></div>;
 }
 
