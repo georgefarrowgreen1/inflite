@@ -170,6 +170,7 @@ jobs:
       - *accounts
       - *node
       - *packages
+      - *mail1
       - *bridge
       - *older
       - name: Moved, counted, changed there, gone back and moved again
