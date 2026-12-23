@@ -72,16 +72,16 @@ export function shown(d: ShownDeps): Shown {
     if (over || asleep && !wake) return; for (const w of all) { if (opened.get(w.key)?.sig === w.sig) continue; wanted.set(w.key, w); } if (busy || !wanted.size) return; busy = true;
     void (async () => {
       while (wanted.size && !over) {
-        // (the newest first: that's what's being looked at)
-        const some = [...wanted.values()].sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0).slice(0, AT_ONCE); await Promise.all(some.map(async (w) => { let v: unknown; try { v = await w.go(); } catch { v = null; } opened.set(w.key, { sig: w.sig, v }); if (wanted.get(w.key) === w) wanted.delete(w.key); }));
+        // (what's still to go and what's in the chat that's open, however old it is; then the newest)
+        const here = new Set([...windows.values()].flatMap((w) => w.used ? w.said.peek().map((s) => s.id) : [])), now = (w: Want) => Number(w.at === '~' || here.has(w.key)), some = [...wanted.values()].sort((a, b) => now(b) - now(a) || (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).slice(0, AT_ONCE); await Promise.all(some.map(async (w) => { let v: unknown; try { v = await w.go(); } catch { v = null; } opened.set(w.key, { sig: w.sig, v }); if (wanted.get(w.key) === w) wanted.delete(w.key); }));
         for (const x of [...waiters]) { for (const w of some) x.keys.delete(w.key); if (!x.keys.size) { waiters.splice(waiters.indexOf(x), 1); x.ok(); } } more.value++; if (wanted.size) await pause(0);
       }
       busy = false;
     })();
   }
   const until = (all: Want[]) => new Promise<void>((ok) => { if (over) return ok(); const keys = new Set(all.filter((w) => opened.get(w.key)?.sig !== w.sig).map((w) => w.key)); if (!keys.size) return ok(); waiters.push({ keys, ok }); want(all, true); });
-  /** Everything that's shown now, or would be: the chat that's open before those that are only had ready, however old what's in it is. */
-  const need = () => { if (asleep) return; const now = new Set<string>(); for (const w of windows.values()) if (w.used) for (const s of w.said.peek()) now.add(s.id); want([...[...tails.peek().values()].flatMap((t) => t.said.slice(-2).filter(isWords).map(forSaid)), ...out.peek().filter((o) => 'box' in o && o.box).map(forOut), ...[...windows.values()].flatMap((w) => w.used || !w.left || early.has(w) ? [...w.said.peek().filter(isWords).map(forSaid), ...[...w.marks.peek().values()].flat().map(forMark), ...[...laters.peek().values()].filter((l) => l.chat === w.chat.peek()).map(forLater)] : [])].map((w) => now.has(w.key) ? { ...w, at: `~${w.at}` } : w)); };
+  /** Everything that's shown now, or would be. */
+  const need = () => { if (!asleep) want([...[...tails.peek().values()].flatMap((t) => t.said.slice(-2).filter(isWords).map(forSaid)), ...out.peek().filter((o) => 'box' in o && o.box).map(forOut), ...[...windows.values()].flatMap((w) => w.used || !w.left || early.has(w) ? [...w.said.peek().filter(isWords).map(forSaid), ...[...w.marks.peek().values()].flat().map(forMark), ...[...laters.peek().values()].filter((l) => l.chat === w.chat.peek()).map(forLater)] : [])]); };
   /** Everything that's still in a chat is here. */ const wholly = (chat: string) => isWhole(backs.value.get(chat), clock.value);
   /** What somebody's answered goes from their answer too, once it's gone: only that there was something is left. (Not while it may not have come yet, or was before this person was in the group.) */
   async function quoting(o: Opened, chat: string): Promise<Opened> {
