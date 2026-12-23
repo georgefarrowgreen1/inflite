@@ -74,7 +74,7 @@ jobs:
       - name: Build every one, for staging and for live, without sending them
         working-directory: gen2
         run: |
-          for service in routes identity core mail chat live webdoors status; do
+          for service in routes identity core mail chat live web doors status; do
             for site in "" next; do
               echo "::group::$service ${site:-live}"
               (cd "services/$service" && npx wrangler deploy --dry-run --env "$site")
