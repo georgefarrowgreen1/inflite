@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict';
 import { sealSaid } from '@inflite/crypto'; import { newId } from '@inflite/server';
-import { ADA, DAY, HOME, MAYA, NAN, TOM, ago, place, town, type Place } from './chat-whole.ts';
+import { DAY, MAYA, NAN, TOM, ago, place, town, type Place } from './chat-whole.ts';
 let at: Place; before(async () => { at = await place(); }, { timeout: 120_000 }); after(() => at?.shut());
 const ALL = 5000, WORDS = 'the lake was still when we set off and by noon the wind had come round so we took the long way back past the mill and the old bridge'.split(' ');
 test('probe', { timeout: 500_000 }, async () => {
@@ -22,5 +22,6 @@ test('probe', { timeout: 500_000 }, async () => {
       for (const q of ['lantern', 'mill', 'lantern', 'nowhere', 'lantern bri']) console.log(q, await m.evaluate(async (q) => { const t0 = performance.now(), f = await whole.chat.search(q, undefined); return [Math.round(performance.now() - t0), f.length]; }, q));
       const { profile } = await cdp.send('Profiler.stop'); const self = new Map<string, number>(), dt = profile.timeDeltas!, by = new Map(profile.nodes.map((n) => [n.id, n])); profile.samples!.forEach((x, i) => { const f = by.get(x)!.callFrame, k = `${f.functionName || '?'}:${f.lineNumber}`; self.set(k, (self.get(k) ?? 0) + dt[i]! / 1000); }); console.log([...self].sort((a, b) => b[1] - a[1]).slice(0, 22).map(([k, v]) => `${k} ${v.toFixed(0)}`).join(', '));
     }
+    assert.fail('only looking');
   } finally { t.end(); await m.done(); }
 });
