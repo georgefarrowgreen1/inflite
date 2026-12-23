@@ -133,7 +133,7 @@ const PHONE = '(max-width: 699.98px)', WIDE = '(min-width: 1080px)';
 /** Hears whether there's room for the open item beside its list, now and whenever that changes. */
 export function whenWide(hear: (on: boolean) => void): void { const m = matchMedia(WIDE); m.addEventListener('change', () => hear(m.matches)); hear(m.matches); }
 /** True on a phone: for what an open item covers, and the few words that are said shorter there. */
-export function useNarrow(): boolean { const [on, set] = useState(() => typeof matchMedia === 'function' && matchMedia(PHONE).matches); useEffect(() => { const m = matchMedia(PHONE), f = () => set(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []); return on; }
+export function useNarrow(): boolean { const [on, set] = useState(() => typeof matchMedia === 'function' && matchMedia(PHONE).matches); useEffect(() => { const m = matchMedia(PHONE), f = () => set(m.matches); m.addEventListener('change', f); /* (it may have changed since it was drawn) */ f(); return () => m.removeEventListener('change', f); }, []); return on; }
 /** What a place's `sections` come to where there's room: its parts, in a row, and the rest for a menu. One part by itself isn't worth a row. */
 export function partsOf(all: MenuItem[]): { pills: MenuItem[]; rest: MenuItem[] } { const pills = all.filter((m) => m.href && !m.aside); return pills.length > 1 ? { pills, rest: all.filter((m) => !pills.includes(m)) } : { pills: [], rest: all }; }
 /** A place's title: large at the top, a slim bar once it has scrolled away. `sections` is everything the place has and can do, once: on a phone they're a
