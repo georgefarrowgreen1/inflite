@@ -1,13 +1,13 @@
 // What Fitness's front page, its plan and a session have in common, drawn once.
 import { Button, Line, RouteLine, Row, Shape, Text, Tile } from '@inflite/ui';
 import type { FitBrief, Session } from '@inflite/contract';
-import { me } from '../../data.ts'; import { useNow } from '../../parts/now.ts'; import { drawnOf, hardSaid, levelsFor, type Used } from '../../parts/fit/workout.ts';
+import { me } from '../../data.ts'; import { useNow } from '../../parts/now.ts'; import { drawnOf, hardSaid, levelsFor, sizeOf, type Used } from '../../parts/fit/workout.ts';
 import { timeAt } from '../../parts/words.ts';
-import { useAstra } from './reads.ts'; import { briefSaid, markOf, sizeSaid } from './week.ts';
+import { useAstra } from './reads.ts'; import { briefSaid, markOf } from './week.ts';
 
 type Of = Pick<Session, 'id' | 'day' | 'starts' | 'sport' | 'workout' | 'is'>;
 /** "18:00, 1 h 5 min, load 74" */
-export const whenSize = (s: Of, zone: string) => [s.starts && timeAt(zone, s.starts), sizeSaid(s.is, s.sport)].filter(Boolean).join(', ');
+export const whenSize = (s: Of, zone: string) => [s.starts && timeAt(zone, s.starts), sizeOf(s.is, s.sport)].filter(Boolean).join(', ');
 export const Small = ({ of, n }: { of: Pick<Session, 'workout'>; n: Used }) => of.workout.sport === 'strength' ? null : <Shape small label={`The shape of ${of.workout.name}`} steps={drawnOf(of.workout, n)} />;
 /** Its whole shape, with how hard in their own watts or pace at its side. */
 export const Large = ({ of, n }: { of: Pick<Session, 'workout' | 'sport'>; n: Used }) => of.sport === 'strength' ? null : <Shape label={`${of.workout.name}, minute by minute`} levels={levelsFor(of.sport)} steps={drawnOf(of.workout, n)} format={(x) => hardSaid(of.sport, x, n).replace(/ (a|for) .*$/, '')} />;

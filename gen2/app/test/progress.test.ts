@@ -4,7 +4,7 @@ import type { AnswerOf, FitBrief, NumberEntry, Session, YearReview } from '@infl
 import { ZONES } from '@inflite/fit';
 import { TODAY, answers, brief, goal, on, race, session, year } from './fit-answers.ts';
 import { METRIC, addDays, units, weekday, type Units } from '../src/parts/words.ts';
-import { LENGTHS, backAgain, afterTwoHours, againstSaid, atLength, beatPoints, beatSaid, bestSaid, chartOf, curveOf, doorsOf, firstSport, forOne, ftpPoints, ftpSaid, goalOf, goalSaid, goalWrong, heatOf, heatSaid, highlights, holdSaid, isYear, mixOf, mixSaid, monthPart, monthPoints, monthsAgainst, moreNeeded, nightPoints, nightSaid, nightsKnown, paceName, perKilo, pictureOf, planDone, planSaid, raceSaid, riderRows, rowSaid, sinceStart, spanOf, sportsOf, storyOf, tilesOf, trainedSaid, weekPoints, wherePace, yearFigures, type Load } from '../src/screens/fitness/says.ts';
+import { goalSaid, wholeOf } from '../src/parts/fit/goals.ts'; import { LENGTHS, afterTwoHours, againstSaid, atLength, beatPoints, beatSaid, bestSaid, chartOf, curveOf, doorsOf, firstSport, forOne, ftpPoints, ftpSaid, goalOf, heatOf, heatSaid, highlights, holdSaid, isYear, mixOf, mixSaid, monthPart, monthPoints, monthsAgainst, moreNeeded, nightPoints, nightSaid, nightsKnown, paceName, perKilo, pictureOf, planDone, planSaid, raceSaid, riderRows, rowSaid, sinceStart, spanOf, sportsOf, storyOf, tilesOf, trainedSaid, weekPoints, wherePace, yearFigures, type Load } from '../src/screens/fitness/says.ts';
 
 type Got = AnswerOf<'fitness.progress'>; type Week = Got['weeks'][number]; const HOME = 'Europe/London';
 afterEach(() => { units.value = METRIC; });
@@ -143,12 +143,9 @@ test('a goal, by when, and whether they’ll be in time', () => {
   // (their rides say they could now, and nobody's told that there's no saying when)
   const close = { ...goal, say: '15 watts to go.', expect: null }, there = '15 watts to go. Your rides say 270 W already: use that, and you’re there.'; assert.equal(goalOf(close, TODAY, { ftp: 270 }), there); assert.equal(goalOf(close, TODAY, { ftp: goal.value }), there.replace('270', String(goal.value))); assert.match(goalOf(close, TODAY, { ftp: goal.value - 1 }), /There’s no saying when just yet\.$/); assert.equal(goalOf({ ...goal, reached: on(-4) }, TODAY, { ftp: 270 }), 'You got there on 18 December.');
   assert.equal(goalOf({ ...close, kind: 'kilo', value: 4.2 }, TODAY, { ftp: 270, weight: 64 }), there); assert.match(goalOf({ ...close, kind: 'kilo', value: 4.3 }, TODAY, { ftp: 270, weight: 64 }), /no saying when/); assert.match(goalOf({ ...close, kind: 'kilo', value: 4.2 }, TODAY, { ftp: 270 }), /no saying when/);
-  // (one that's let go and wanted back can't have a day that's gone)
-  assert.deepEqual(backAgain(goal, TODAY), { kind: 'ftp', value: goal.value, by: goal.by }); assert.deepEqual(backAgain({ ...goal, by: on(-1) }, TODAY), { kind: 'ftp', value: goal.value });
+  // (one that's let go and wanted back has the day it had, gone or not: InFlite knows it for an hour)
+  assert.deepEqual(wholeOf({ ...goal, sport: undefined, by: on(-1) }), { kind: 'ftp', value: goal.value, by: on(-1) });
   assert.equal(monthPart('2027-07-04', TODAY), 'early July'); assert.equal(monthPart('2027-07-14', TODAY), 'mid-July'); assert.equal(monthPart('2027-07-29', TODAY), 'late July'); assert.equal(monthPart('2028-07-14', TODAY), 'mid-July 2028');
-  assert.equal(goalWrong('ftp', '', '', TODAY)?.field, 'value'); assert.equal(goalWrong('ftp', '40', '', TODAY)?.say, 'FTP is usually between 50 and 600 W.'); assert.equal(goalWrong('kilo', '4.2', '', TODAY), null); assert.equal(goalWrong('kilo', '42', '', TODAY)?.say, 'Watts a kilo are usually between 0.5 and 10.'); assert.deepEqual(goalWrong('ftp', '270', '2026-12-01', TODAY), { field: 'by', say: 'That day has gone. Choose one that’s still to come.' }); assert.equal(goalWrong('ftp', '270', '2027-06-01', TODAY), null);
-  // (ten years is as far off as InFlite takes one, and one that's further comes back without its day)
-  assert.equal(goalWrong('ftp', '270', on(3653), TODAY), null); assert.deepEqual(goalWrong('ftp', '270', on(3654), TODAY), { field: 'by', say: 'That’s more than ten years away. Choose a sooner day.' }); assert.deepEqual(backAgain({ ...goal, by: on(3654) }, TODAY), { kind: 'ftp', value: goal.value });
 });
 
 /* ---- a year ---- */

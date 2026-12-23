@@ -25,7 +25,7 @@ test('who said well done is said in words', () => {
 });
 
 /* ---- words ---- */
-const said = { id: 'wrd_1', who: 'Ada', mine: false, text: 'You said that last week.', at: `${on(-2)}T13:20:00.000Z` };
+const said = { id: 'wrd_1', account: 'acc_ada', who: 'Ada', mine: false, text: 'You said that last week.', at: `${on(-2)}T13:20:00.000Z` };
 test('a comment is there as soon as it’s sent, says that it’s waiting, and is there once', () => {
   assert.deepEqual(wordsNow([said], [], 'Maya'), [said]);
   const now = wordsNow([said], [say('a', 'Same time next week?')], 'Maya'); assert.deepEqual(now[1], { id: 'wrd_a', who: 'Maya', mine: true, text: 'Same time next week?', at: `${TODAY}T09:00:00.000Z`, waiting: true });
@@ -114,7 +114,7 @@ test('a goal that’s changed or put back is the same to the metre, but for what
   const was = { kind: 'distance', sport: 'ride', value: 160_934, per: 'week' } as const; assert.equal(aimOf(was).value, '160.93'); assert.deepEqual(goalWhole(was), was); assert.deepEqual(bodyOf({ ...aimOf(was), per: 'month' }, was), { ...was, per: 'month' }); assert.equal(bodyOf({ ...aimOf(was), value: '170' }, was).value, 170_000); assert.equal(bodyOf({ ...aimOf(was), kind: 'climb' }, was).value, 161, 'the same figure of something else'); assert.deepEqual(goalWhole(goal), { kind: 'ftp', sport: 'ride', value: 265, by: '2027-05-01' });
 });
 test('one that couldn’t be is said under the field it’s about', () => {
-  const no = (x: Partial<Aim>) => goalWrong(aim(x), TODAY); assert.equal(no({}), null); assert.deepEqual(no({ value: '' }), { field: 'value', say: 'Say how many.' }); assert.equal(no({ value: '0' })!.field, 'value'); assert.equal(no({ value: 'lots' })!.field, 'value'); assert.equal(no({ kind: 'ftp', value: '900' })!.say, 'FTP is usually between 50 and 600 W.'); assert.equal(no({ kind: 'kilo', value: '12' })!.say, 'Watts a kilo are usually between 0.5 and 10.');
+  const no = (x: Partial<Aim>) => goalWrong(aim(x), TODAY); assert.equal(no({}), null); assert.deepEqual(no({ value: '' }), { field: 'value', say: 'Say how many.' }); assert.equal(no({ kind: 'ftp', value: '' })!.say, 'Say how many watts.'); assert.equal(no({ value: '0' })!.field, 'value'); assert.equal(no({ value: 'lots' })!.field, 'value'); assert.equal(no({ kind: 'ftp', value: '900' })!.say, 'FTP is usually between 50 and 600 W.'); assert.equal(no({ kind: 'kilo', value: '12' })!.say, 'Watts a kilo are usually between 0.5 and 10.');
   assert.deepEqual(no({ per: 'by', by: '' }), { field: 'by', say: 'Choose the day.' }); assert.equal(no({ per: 'by', by: on(-1) })!.field, 'by'); assert.equal(no({ kind: 'ftp', value: '265', per: 'by', by: '' }), null, 'no day is a fine one for this');
   const far = { field: 'by', say: 'That’s more than ten years away. Choose a sooner day.' }; for (const x of [{ per: 'by' as const }, { kind: 'ftp' as const, value: '265', per: 'by' as const }]) { assert.equal(no({ ...x, by: on(3653) }), null, 'ten years is as far as InFlite takes'); assert.deepEqual(no({ ...x, by: on(3654) }), far); assert.deepEqual(no({ ...x, by: '12027-01-01' }), far, 'a year with a figure too many'); }
   assert.equal(goalWrong(aim({ per: 'by', by: on(3654) }), TODAY, on(3654)), null, 'the day it had stands');

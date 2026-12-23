@@ -104,7 +104,9 @@ async function gen1Of(env: Env, a: Account): Promise<Actor['gen1']> {
 export const unitsOf = (a: Pick<Account, 'units'>) => UnitsKept.safeParse(parsed(a.units)).data ?? null;
 export async function actorFrom(env: Env, a: Account, o: Pick<Actor, 'via' | 'access' | 'scopes' | 'fresh'>): Promise<Actor> {
   const home = parsed<NonNullable<Actor['home']>>(a.home), gen1 = await gen1Of(env, a), units = unitsOf(a);
-  return { account: a.id, name: a.name, role: a.role, ...o, zone: a.zone, ...(home ? { home } : {}), ...(gen1 ? { gen1 } : {}), ...(units ? { units } : {}), ...(a.leaves ? { leaving: true as const } : {}), ...(a.gen1_gone ? { gen1gone: true as const } : {}) };
+  // (said whether or not they're signed in to it just now. One that's still to be made, or has gone, has nothing in it to ask about)
+  const made = !!env.GEN1 && !!a.gen1 && !!a.gen1_made && !a.gen1_wanted && !a.gen1_gone;
+  return { account: a.id, name: a.name, role: a.role, ...o, zone: a.zone, ...(home ? { home } : {}), ...(gen1 ? { gen1 } : {}), ...(made ? { gen1made: true as const } : {}), ...(units ? { units } : {}), ...(a.leaves ? { leaving: true as const } : {}), ...(a.gen1_gone ? { gen1gone: true as const } : {}) };
 }
 export async function bySession(env: Env, token: string, now: number): Promise<{ actor: Actor; account: Account; cookie?: string } | null> {
   if (!/^[\w-]{43}$/.test(token)) return null;

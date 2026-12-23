@@ -4,7 +4,7 @@ import { useState } from 'preact/hooks';
 import { Banner, Beside, Button, Card, Checklist, Choice, Figure, Figures, Fold, Label, Line, Progress, ReadChart, Row, Rows, Scale, Stack, Text, Waiting, WeekStrip, minutesSaid, say, type Step } from '@inflite/ui';
 import type { AnswerOf, Check, FitBrief, Fitness, Session } from '@inflite/contract';
 import { changes, me, online } from '../../data.ts'; import type { ScreenProps } from '../../router.ts';
-import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx'; import { usedOf } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { Failed, NeedsConnection, Older } from '../../parts/state.tsx';
+import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx'; import { FELT_ENDS, usedOf } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { Failed, NeedsConnection, Older } from '../../parts/state.tsx';
 import { addDays, cap, count, dateName, dayName, daysFrom, distance, listOf, timeAt, weekdayName } from '../../parts/words.ts';
 import { DoneRow, Large, OlderAstra, Start, whenSize } from './bits.tsx'; import { Asked, type Ask } from './change.tsx'; import { felt, move, tell, useBests, useFitness, useForm, useLately, useSources, useTraining, waits } from './reads.ts'; import { Left } from './left.tsx'; import { Offered } from './offered.tsx'; import { Top } from './top.tsx';
 import { asNow, bestSaid, comingSaid, formSaid, lateOf, linesOf, load, matchSaid, mondayOf, nextSaid, nightSaid, sendSaid, signed, sinceSaid, stateSaid, stoppedOf, stripOf, todayOf, trainers, weekSums } from './week.ts';
@@ -49,8 +49,8 @@ function Today({ f, done, sources, open }: { f: Fitness; done?: FitBrief[]; sour
 /** What was done, how that compares, and what it was like. */
 function Finished({ a, s, said }: { a: FitBrief; s: Session | null; said: string }) {
   const { today } = useNow(), bests = useBests(a.records.length ? a.sport : null), best = bests.data && bestSaid(a.id, bests.data.bests), how = useLatest((n: number) => felt(a.id, n)), figures = [[minutesSaid(a.minutes), 'time'], a.distance && [distance(a.distance), 'distance'], a.load && [load(a.load), 'load'], a.power && [`${a.power} W`, 'average power']].filter((x): x is [string, string] => !!x);
-  return <Card title={<Text as="span" size={5} strong>{a.title}</Text>} href={`/fitness/activities/${a.id}`} actions={<Button href={`/fitness/activities/${a.id}`}>Look at it</Button>}><Stack gap={3}>{best && <Text strong>{best}</Text>}<Figures>{figures.map(([v, of]) => <Figure key={of} value={v}>{of}</Figure>)}</Figures>{s && <Text>{`${matchSaid(s.is.minutes, a.minutes)}, as ${s.workout.name}.`}</Text>}{said && <Text>{said}</Text>}
-    {online.value ? <Scale label="How did it feel?" value={how.shown ?? a.effort ?? null} onChange={how.put} ends={['Very easy', 'Everything you had']} /> : <NeedsConnection>Saying how it felt needs a connection.</NeedsConnection>}<Trouble of={how.error} /></Stack></Card>;
+  return <Card title={<Text as="span" size={5} strong>{a.title}</Text>} href={`/fitness/activities/${a.id}`} actions={<Button href={`/fitness/activities/${a.id}`}>Look at it</Button>}><Stack gap={3}>{best && <Text strong>{best}</Text>}<Figures>{figures.map(([v, of]) => <Figure key={of} value={v}>{of}</Figure>)}</Figures>{s && <Text>{`Planned as ${s.workout.name}. ${matchSaid(s.is.minutes, a.minutes)}.`}</Text>}{said && <Text>{said}</Text>}
+    {online.value ? <Scale label="How did it feel?" value={how.shown ?? a.effort ?? null} onChange={how.put} ends={FELT_ENDS} /> : <NeedsConnection>Saying how it felt needs a connection.</NeedsConnection>}<Trouble of={how.error} /></Stack></Card>;
 }
 
 /* ---- how they are ---- */
@@ -63,9 +63,10 @@ function HowYouAre({ f }: { f: Fitness }) {
     <Fold label="What this is" open={open} onToggle={set}><Text size={2}>{`It’s from ${listOf([...(night ? ['your night'] : []), ...(told ? ['how you said you feel'] : []), 'how hard your last days were'])}, against what’s usual for you. This is a guide to training, not to your health.`}</Text></Fold></Stack></Card></section>;
 }
 function Tell({ day, was, onClose, onTold }: { day: string; was: Check | null; onClose: () => void; onTold: () => void }) {
-  const [c, set] = useState<Check>(was ?? { sleep: 1, legs: 1, mood: 1 }), d = useDoing(), one = (k: keyof Check, label: string) => <div key={k}><Text size={2} strong>{label}</Text><Choice label={label} value={String(c[k]) as '0' | '1' | '2'} onChange={(v) => set({ ...c, [k]: Number(v) })} options={[...FEEL]} /></div>;
-  const save = async () => { const r = await d.run(() => tell(day, c)); if (r.ok) { onTold(); say(r.got ?? 'Your plan stays as it is'); } };
-  return <Card title="How are you today?" actions={<><Button disabled={!!d.busy || !online.value} onClick={() => { void save(); }}>{d.busy ? 'Saving it' : 'Save'}</Button><Button kind="plain" onClick={onClose}>{was ? 'Leave it' : 'Not today'}</Button></>}><Stack gap={3}>{one('sleep', 'Sleep')}{one('legs', 'Legs')}{one('mood', 'Mood')}<NeedsConnection>Saving it needs a connection.</NeedsConnection><Trouble of={d.error} /></Stack></Card>;
+  // (none is chosen for them: how ready they are and the plan go by these, so each has to be theirs)
+  const [c, set] = useState<Partial<Check>>(was ?? {}), whole = c.sleep !== undefined && c.legs !== undefined && c.mood !== undefined, d = useDoing(), one = (k: keyof Check, label: string) => <div key={k}><Text size={2} strong>{label}</Text><Choice label={label} value={c[k] === undefined ? '' : String(c[k])} onChange={(v) => set({ ...c, [k]: Number(v) })} options={[...FEEL]} /></div>;
+  const save = async () => { const r = await d.run(() => tell(day, c as Check)); if (r.ok) { onTold(); say(r.got ?? 'Your plan stays as it is'); } };
+  return <Card title="How are you today?" actions={<><Button disabled={!whole || !!d.busy || !online.value} onClick={() => { void save(); }}>{d.busy ? 'Saving it' : 'Save'}</Button><Button kind="plain" onClick={onClose}>{was ? 'Leave it' : 'Not today'}</Button></>}><Stack gap={3}>{one('sleep', 'Sleep')}{one('legs', 'Legs')}{one('mood', 'Mood')}<NeedsConnection>Saving it needs a connection.</NeedsConnection><Trouble of={d.error} /></Stack></Card>;
 }
 
 /* ---- the week ---- */

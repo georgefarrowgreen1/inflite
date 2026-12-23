@@ -4,9 +4,9 @@ import { useState } from 'preact/hooks';
 import type { Goal } from '@inflite/contract';
 import { Banner, Button, Card, Choice, Detail, Empty, Field, Label, Progress, ReadChart, Row, Rows, Sheet, Stack, Text, Waiting, say } from '@inflite/ui';
 import { call, failed, newId, online, refresh, useRoute } from '../../data.ts'; import { useTitle } from '../../router.ts';
-import { Trouble, useDoing } from '../../parts/doing.tsx'; import { useNow } from '../../parts/now.ts'; import { NeedsConnection, Ready } from '../../parts/state.tsx'; import { addDays, cap, longWay } from '../../parts/words.ts';
+import { Trouble, useDoing } from '../../parts/doing.tsx'; import { GoalSheet } from '../../parts/fit/goal-sheet.tsx'; import { goalSaid, held } from '../../parts/fit/goals.ts'; import { useNow } from '../../parts/now.ts'; import { NeedsConnection, Ready } from '../../parts/state.tsx'; import { addDays, cap, longWay } from '../../parts/words.ts';
 import { Part, useDated, useGoing, useSports } from './going.tsx';
-import { ENOUGH, afterTwoHours, backAgain, beatPoints, beatSaid, drawnAt, ftpPoints, ftpSaid, goalOf, goalSaid, goalWrong, hourName, inForce, moreNeeded, type Aim, type Got, type Hour } from './says.ts';
+import { ENOUGH, afterTwoHours, beatPoints, beatSaid, drawnAt, ftpPoints, ftpSaid, goalOf, hourName, inForce, moreNeeded, type Got, type Hour } from './says.ts';
 
 const again = () => { void refresh((n) => n.startsWith('fitness.') || n.startsWith('goals.')); };
 export default function Engine() {
@@ -33,23 +33,12 @@ function Suggested({ today }: { today: string }) {
 }
 
 /* ---- a goal ---- */
-type Its = Goal & { kind: Aim };
 /** `seen`: the FTP their rides say, from the same answer as the goals, so that neither's ever told without the other. */
 function Goals({ goals, today, weight, ftp, seen }: { goals: Goal[] | undefined; today: string; weight?: number; ftp?: number; seen?: number }) {
-  const [open, set] = useState<Its | 'new' | null>(null), its = (goals ?? []).filter((g): g is Its => g.kind === 'ftp' || g.kind === 'kilo'); if (!goals || !ftp && !its.length) return null;
+  const [open, set] = useState<Goal | 'new' | null>(null), its = (goals ?? []).filter((g) => held(g.kind)); if (!goals || !ftp && !its.length) return null;
   return <div><Label>A goal</Label><Stack gap={3}>{its.length > 0 ? <Rows>{its.map((g) => <Row key={g.id} wrap title={goalSaid(g, today)} detail={goalOf(g, today, { ftp: seen, weight })} onOpen={() => set(g)} end={<Text as="span" size={2} num>{`${Math.round(g.share * 100)}%`}</Text>} />)}</Rows> : <Text tone="mut">Say what you’re working towards, and by when, and this says whether you’ll be there in time.</Text>}
     {its.length < 2 && <Button wide disabled={!online.value} onClick={() => set('new')}>{its.length ? 'Add another goal' : 'Set a goal'}</Button>}<NeedsConnection />
-    {open && <Aiming was={open === 'new' ? null : open} today={today} kilo={!!weight} ftp={ftp} onClose={() => set(null)} />}</Stack></div>;
-}
-const back = (g: Its, today: string) => call('goals.set', { params: { id: g.id }, body: backAgain(g, today) }).then(again, (e: unknown) => say(`It couldn’t be put back. ${failed(e).message}`));
-function Aiming({ was, today, kilo, ftp, onClose }: { was: Its | null; today: string; kilo: boolean; ftp?: number; onClose: () => void }) {
-  const [kind, setKind] = useState<Aim>(was?.kind ?? 'ftp'), [value, setValue] = useState(was ? String(was.value) : ''), [by, setBy] = useState(was?.by ?? ''), [tried, tryIt] = useState(false), doing = useDoing(), [id] = useState(() => was?.id ?? `gol_${newId('key')}`), wrong = goalWrong(kind, value, by !== was?.by ? by : '', today), theirs = (f: string) => tried && wrong?.field === f ? wrong.say : doing.error?.field === f ? doing.error.message : undefined;
-  const save = () => { if (wrong) return tryIt(true); void doing.run(() => call('goals.set', { params: { id }, body: { kind, value: Number(value.trim().replace(',', '.')), ...(by ? { by } : {}) } })).then((r) => { if (!r.ok) return; again(); say(`Your goal is ${goalSaid(r.got.goal, today)}`); onClose(); }); };
-  const off = () => void doing.run(() => call('goals.remove', { params: { id } }), 'off').then((r) => { if (r.ok) { again(); say('That goal is gone', was ? () => void back(was, today) : undefined); onClose(); } });
-  return <Sheet title={was ? 'Your goal' : 'Set a goal'} onClose={onClose} footer={<>{was && <Button glyph="bin" disabled={!online.value || !!doing.busy} onClick={off}>Remove</Button>}<Button kind="go" disabled={!online.value || !!doing.busy} onClick={save}>{doing.busy === 'yes' ? 'Saving' : was ? 'Save' : 'Set it'}</Button></>}><Stack><Trouble of={doing.error} but={['value', 'by']} />
-    {kilo && !was && <Choice label="What for" value={kind} onChange={(k) => { setKind(k); setValue(''); doing.clear(); }} options={[{ value: 'ftp', label: 'Watts' }, { value: 'kilo', label: 'Watts a kilo' }]} />}
-    <Field label={kind === 'ftp' ? 'Watts, for an hour' : 'Watts for each kilo'} hint={kind === 'ftp' && ftp ? `It’s ${Math.round(ftp)} now.` : undefined} value={value} onInput={(v) => { setValue(v); doing.clear(); }} inputMode="decimal" error={theirs('value')} onEnter={save} autoFocus={!was} />
-    <Field label="By" type="date" hint="Leave it empty if there’s no day." min={today} value={by} onInput={(v) => { setBy(v); doing.clear(); }} error={theirs('by')} /><NeedsConnection /></Stack></Sheet>;
+    {open && <GoalSheet was={open === 'new' ? undefined : open} kinds={weight ? ['ftp', 'kilo'] : ['ftp']} ftp={ftp} onClose={() => set(null)} />}</Stack></div>;
 }
 
 /* ---- how hard the heart works for it ---- */

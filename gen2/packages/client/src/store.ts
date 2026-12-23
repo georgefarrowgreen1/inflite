@@ -9,7 +9,7 @@ import { overlay, speaks, type Changes, type Now } from './overlay.ts';
 import { queue, type Done } from './queue.ts';
 
 export type Me = AnswerOf<'me.get'>;
-/** What's among this device's own things because it hasn't been sent: mail on its way, a route being planned, and words not yet put in their note. */
+/** What's among this device's own things because it hasn't been sent: mail on its way, a route being planned, and whatever's half written under `draft:`, as words not yet put in their note are. */
 const UNSENT = /^(mail\.post$|money\.plan$|route\.draft$|draft:)/;
 type Kind = Extract<LiveNote, { t: 'changed' }>['kind'];
 /** What tabs tell each other. */

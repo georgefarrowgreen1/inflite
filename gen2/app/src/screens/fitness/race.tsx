@@ -18,7 +18,7 @@ export default One;
 type Open = '' | 'change' | 'course' | 'result' | 'remove';
 function Whole({ race: r }: { race: Race }) {
   const { zone, today, now } = useNow(), [open, set] = useState<Open>(''), shut = () => set(''), pacing = usePacing(r), { way, route, gone, waiting } = useCourse(r, pacing.paced), past = r.day < today || !!r.result, doing = useDoing(), off = !online.value;
-  // (the same evening, when they'd be home: how it went is asked, and its pacing's still there)
+  // (the same evening, when they'd be home: how it went is asked, and its pacing's still there, but how it went has the one lime button)
   const over = past || r.day === today && !!r.starts && now > Date.parse(r.starts) + (pacing.paced?.secs ?? r.target ?? 4 * 3600) * 1000;
   const remove = async () => { const x = await doing.run(() => removeRace(r)); if (x.ok) go(LIST, { replace: true }); };
   // (what it leaves in the diary can be put back from there; with nothing there, it's gone for good, so it's asked)
@@ -27,17 +27,17 @@ function Whole({ race: r }: { race: Race }) {
   return <><Detail title={r.name} lead={`${whenSaid(r, zone, today)}. ${kindName(r.kind)}.`} more={menu}><Stack gap={5}>{(r.result || !over || way) && figures}<Trouble of={doing.error} />{off && <NeedsConnection>Changing a race needs a connection.</NeedsConnection>}
     {!r.item && !past && <Text size={2} tone="mut">It’s been taken out of your diary. Change its day to put it back.</Text>}
     {over && <Went race={r} paced={pacing.paced} metres={way?.distance} onSay={() => set('result')} />}
-    {waiting ? <Waiting lines={4} label="Loading its course" /> : way ? <Coursed race={r} way={way} past={past} title={route?.title} href={route ? `/fitness/routes/${encodeURIComponent(route.id)}` : undefined} gone={gone} onChange={() => set('change')} />
-      : <>{!past ? <Empty title={gone ? 'Its route isn’t here any more' : 'No course yet'} action={<Button kind="go" disabled={off} onClick={() => set('course')}>Choose its course</Button>}>{r.kind === 'run' ? 'With one, you see its hills and the wind on the day. Without one it’s still a day your plan builds for.' : 'With one, InFlite works out how to pace it, and the wind on the day. Without one it’s still a day your plan builds for.'}</Empty> : pacing.paced && <Paced_ race={r} />}</>}</Stack></Detail>
+    {waiting ? <Waiting lines={4} label="Loading its course" /> : way ? <Coursed race={r} way={way} past={past} over={over} title={route?.title} href={route ? `/fitness/routes/${encodeURIComponent(route.id)}` : undefined} gone={gone} onChange={() => set('change')} />
+      : <>{!past ? <Empty title={gone ? 'Its route isn’t here any more' : 'No course yet'} action={<Button kind={over ? undefined : 'go'} disabled={off} onClick={() => set('course')}>Choose its course</Button>}>{r.kind === 'run' ? 'With one, you see its hills and the wind on the day. Without one it’s still a day your plan builds for.' : 'With one, InFlite works out how to pace it, and the wind on the day. Without one it’s still a day your plan builds for.'}</Empty> : pacing.paced && <Paced_ race={r} />}</>}</Stack></Detail>
     {(open === 'change' || open === 'course') && <RaceSheet race={r} pick={open === 'course'} onClose={shut} onDone={shut} />}{open === 'result' && <ResultSheet race={r} paced={pacing.paced} metres={way?.distance} onClose={shut} />}
     {open === 'remove' && <Sheet title="Remove this race?" onClose={shut} footer={<><Button onClick={shut}>Keep it</Button><Button kind="bad" disabled={!!doing.busy} onClick={() => { shut(); void remove(); }}>Remove it</Button></>}><Text>{`“${r.name}”${pacing.paced ? ', its pacing' : ''}${r.result ? ' and your time' : ''} can’t be got back. What you recorded that day stays.`}</Text></Sheet>}</>;
 }
 /** Where it goes, what the day's like, and how to ride it. A finger along any of its charts moves the spot on the map. */
-function Coursed({ race: r, way, past, title, href, gone, onChange }: { race: Race; way: RouteWay; past: boolean; title?: string; href?: string; gone: boolean; onChange: () => void }) {
+function Coursed({ race: r, way, past, over, title, href, gone, onChange }: { race: Race; way: RouteWay; past: boolean; over: boolean; title?: string; href?: string; gone: boolean; onChange: () => void }) {
   const of = useAlong(way), rides = r.kind !== 'run', [open, set] = useState(false), up = of.land?.climbs.length ?? 0, day = useLook(r, way), wind = !past && day.l?.known ? day.l.parts : [];
   return <>{past && rides && <Paced_ race={r} of={of} />}<section><Label end={href && <Button kind="plain" href={href}>Open it</Button>}>{title ?? 'Its course'}</Label><Stack gap={3}><WayMap of={of} />{gone && <Text size={2} tone="mut">The route it had has been removed. This is the course as it was when it was paced.</Text>}
     <WayLand of={of} />{wind.length > 0 && <WindStrip parts={wind} summary={windSaid(wind)} />}{up > 0 && <Fold label={up === 1 ? 'Its climb' : `Its ${up} climbs`} open={open} onToggle={set}><WayClimbs of={of} /></Fold>}<WayCredit way={way} /></Stack></section>
-    {!past && <TheDay race={r} of={day} onSay={onChange} />}{!past && rides && <Paced_ race={r} of={of} />}</>;
+    {!past && <TheDay race={r} of={day} onSay={onChange} />}{!past && rides && <Paced_ race={r} of={of} over={over} />}</>;
 }
 /** The pacing comes when it's wanted: most of it is only for somebody with a course. */
 function Paced_(p: PacingProps) {

@@ -11,7 +11,7 @@ import { sessionsOf } from './sessions.ts';
 
 type Progress = AnswerOf<'fitness.progress'>; type Say = Progress['says'][number];
 /** Three years, and a little over so that none is cut short. */
-const LONGEST = 1100, AHEAD = 28, WEEKS4 = 28, ENOUGH = 56, MOST = 4, tenth = (n: number) => Math.round(n * 10) / 10, dayLoad = (l: Load) => ({ day: dayOf(l.day), load: Math.round(l.tss), fitness: tenth(l.ctl), fatigue: tenth(l.atl), form: tenth(l.tsb) });
+const LONGEST = 1100, AHEAD = 28, WEEKS4 = 28, ENOUGH = 56, /** how far back their rides must go before anything's said of eight weeks ago, ms: a line drawn through them would reach back past the first */ REACH = 49 * 864e5, MOST = 4, tenth = (n: number) => Math.round(n * 10) / 10, dayLoad = (l: Load) => ({ day: dayOf(l.day), load: Math.round(l.tss), fitness: tenth(l.ctl), fatigue: tenth(l.atl), form: tenth(l.tsb) });
 interface Done { item: string; day: string; seconds: number; metres: number | null; climb: number | null; load: number; sport: Sport; zones: string | null; hr: string | null; np: number | null; beats: number | null; share: number | null; drift: number | null; moving: number | null }
 
 /** The best for each length in some days: the most watts, or the least time over a distance. */
@@ -61,7 +61,7 @@ export const progressViews: Pick<Handlers<'core', Env>, 'fitness.progress'> = {
     return {
       days: first ? series.filter((d) => d.day >= wallOf(start) && d.day <= wallOf(last)).map(dayLoad) : [], ahead: live && Object.keys(planned).length ? forecast(begun.length ? begun : seriesOf([{ day: today, load: 0 }], today), planned, AHEAD).map(dayLoad) : [], weeks: first && all.length ? weeksOf(all, start, last) : [], curve, before,
       model: model ? { critical: model.cp, reserve: model.wPrime, peak: model.pmax } : null, efficiency: engine.pts.map((p) => ({ day: dayOf(p.day), value: Math.round(p.ef * 100) / 100 })), numbers,
-      says: live ? saysOf({ series, days, today, what: WHAT[sport], news, by, change: long >= ENOUGH && engine.pts.length > 4 ? engine.change ?? null : null, split: all.length > 5 ? modelIntensity(acts)?.model ?? null : null }) : [],
+      says: live ? saysOf({ series, days, today, what: WHAT[sport], news, by, change: long >= ENOUGH && engine.pts.length > 4 && wallOf(last) - engine.pts[0]!.day >= REACH ? engine.change ?? null : null, split: all.length > 5 ? modelIntensity(acts)?.model ?? null : null }) : [],
     };
   },
 };

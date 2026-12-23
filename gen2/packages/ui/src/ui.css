@@ -192,7 +192,7 @@ ul, ol { list-style: none; }
 /* (once words are so large that few fit on a line, all of them are shown) */
 .i-ls { container-type: inline-size; width: 100%; }
 @container (max-width: 15rem) { .i-li[data-one] p, .i-li[data-one] b { white-space: normal; } }
-@container (max-width: 11rem) { .i-li:has(> .i-li-end) { flex-wrap: wrap; } .i-li > .i-li-end { flex: 1 0 100%; justify-content: flex-end; } }
+@container (max-width: 13rem) { .i-li:has(> .i-li-end) { flex-wrap: wrap; } .i-li > .i-li-end { flex: 1 0 100%; justify-content: flex-end; } }
 .i-li-end { flex: none; font-size: var(--t1); color: var(--mut); display: flex; align-items: center; gap: var(--s2); position: relative; z-index: 1; }
 /* (a lock is as tall as the words beside it) */
 .i-li-end > .i-glyph[role="img"] { width: 15px; height: 15px; }

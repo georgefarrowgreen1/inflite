@@ -71,3 +71,7 @@ test('a box for words sends with its own button, or with what’s given in its p
 });
 test('a choice from many has our arrow, and is still the browser’s own', () => { const s = text(h(Select<string>, { label: 'Space', value: 'a', onChange: none, options: [{ value: 'a', label: 'Home' }] })); assert.match(s, /<span class="i-sel"><select[^>]*>.*<\/select><svg/s);
   assert.match(text(h(Select<string>, { label: 'Space', value: '', onChange: none, options: [], error: 'Say which' })), /aria-invalid.*Say which/s, 'and says what’s wrong with it'); });
+test('one of a few that hasn’t been chosen yet says so, and Tab still comes to it', () => {
+  const at = (value: '' | 'a' | 'b') => { const x = text(h(ui.Choice<'a' | 'b'>, { label: 'Sleep', value, onChange() {}, options: [{ value: 'a', label: 'Poor' }, { value: 'b', label: 'Good' }] })); return [every(x, /aria-checked="(\w+)"/), every(x, /tabindex="(-?\d)"/i)]; };
+  assert.deepEqual([at(''), at('a'), at('b')], [[['false', 'false'], ['0', '-1']], [['true', 'false'], ['0', '-1']], [['false', 'true'], ['-1', '0']]]);
+});

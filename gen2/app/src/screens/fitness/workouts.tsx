@@ -14,7 +14,7 @@ import { useNow } from '../../parts/now.ts';
 import { Failed, Gone, NeedsConnection, NoMatch, Older, Ready } from '../../parts/state.tsx';
 import { addDays, cap, dayShort, instantOn, isDay } from '../../parts/words.ts';
 import { Top } from './top.tsx';
-import { KINDS, draftFrom, foundSaid, isKind, shownOf } from './workout-draft.ts';
+import { KINDS, draftFrom, foundSaid, isKind, shownOf, whichOf } from './workout-draft.ts';
 import { sportName } from './week.ts';
 
 export default function Workouts(p: ScreenProps) { return p.params.is === 'workout' ? <One id={p.params.id!} /> : <All />; }
@@ -34,12 +34,12 @@ function All() {
         : asked || groups.length < 3 ? groups.map(one) : <Beside side={groups.filter((g) => !FIRST.has(g.name)).map(one)}>{groups.filter((g) => FIRST.has(g.name)).map(one)}</Beside>}</Stack>; }}</Ready></Stack>;
 }
 const FIRST = new Set(['Yours', 'Rides']);
-const Group = ({ name, all, used }: { name: string; all: Kept[]; used: Used }) => <div><Label>{name}</Label><Rows>{all.map((w) => { const href = `/fitness/workouts/${encodeURIComponent(w.id)}`; return <Row key={w.id} title={w.name} detail={lineSaid(w, name === 'Yours')} href={href} on={isOpen(href)} end={w.sport === 'strength' ? undefined : <Shape small label="Its shape" steps={drawnOf(w, used)} />} />; })}</Rows></div>;
+const Group = ({ name, all, used }: { name: string; all: Kept[]; used: Used }) => <div><Label>{name}</Label><Rows>{all.map((w) => { const href = `/fitness/workouts/${encodeURIComponent(w.id)}`; return <Row key={w.id} wrap title={w.name} detail={lineSaid(w, name === 'Yours')} href={href} on={isOpen(href)} end={w.sport === 'strength' ? undefined : <Shape small label="Its shape" steps={drawnOf(w, used)} />} />; })}</Rows></div>;
 
 /** A file becomes one that's being written, so that it's looked at before it's kept. */
 function BringIn() {
   const doing = useDoing();
-  const bring = ([file]: File[]) => { if (file) void doing.run(async () => { const { workout } = await call('workouts.read', { query: { name: file.name.slice(-255) }, body: file }); const now = Date.now(); await kept.set('workout:file', draftFrom(workout, 'file', now)); go(`/fitness/workouts/new?file=${now}`); }); };
+  const bring = ([file]: File[]) => { if (file) void doing.run(async () => { const { workout } = await call('workouts.read', { query: { name: file.name.slice(-255) }, body: file }); const now = Date.now(); await kept.set(whichOf({ file: 'yes' }), draftFrom(workout, 'file', now)); go(`/fitness/workouts/new?file=${now}`); }); };
   return <><FileButton accept=".zwo,.erg,.mrc,.fit" glyph="file" disabled={!!doing.busy || !online.value} onPick={bring}>{doing.busy ? 'Reading it' : 'Bring one in'}</FileButton><NeedsConnection>Bringing a file in needs a connection.</NeedsConnection><Trouble of={doing.error} /></>;
 }
 
