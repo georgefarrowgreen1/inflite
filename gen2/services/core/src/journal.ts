@@ -23,6 +23,8 @@ export const KEPT = 30 * 864e5;
 export interface Together { type: ItemType; /** the bills they settled, by the entry that says so */ bills?: Its[]; /** the account's balance it changed, likewise */ balance?: Its; /** what brought them, when it wasn't a statement: a file, or a move from the older InFlite */ source?: string; /** a file's: how many, and what it's called */ n?: number; from?: string; /** payments it put down as what settled a bill. With an item, the bill's own, that's all it did */ pays?: Pay[] }
 interface Its { id: string; title: string }
 const together = (e: Pick<Kept, 'after' | 'before'>) => e.after ?? e.before, many = (e: Kept) => e.did === 'said' && together(e) !== null && !movedIn(e);
+/** Where what's found in someone's mail comes from: ours, and the older InFlite's. */
+const READ = new Set(['mail', 'gen1-day']);
 /** Why this can't be undone, or null when it can. `row` is the item as it is now, and `me` whoever would undo it. */
 function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean, now: number, me: string): string | null {
   if (!many(e) && !movedIn(e) && (!e.item || e.did === 'said')) return 'There’s nothing to put back.';
@@ -34,7 +36,7 @@ function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean
   if (!mine(row.space)) return 'You can’t change it where it is now.';
   if (e.before && !mine((JSON.parse(e.before) as Row).space)) return 'You can’t put it back where it was.';
   // (what a feed let go of isn’t ours to put back: it may well be here from its own address by now, and there’s nowhere to put it. The line says whether it was, as the row forgets once that’s disconnected. What was found in their mail is InFlite’s own reading, which can be wrong, and is nowhere else)
-  if (e.did === 'removed' && e.by === 'connector' && row.deleted !== null) { const was = JSON.parse(e.before!) as Row; if (was.readonly && was.source !== 'mail') return 'It came from somewhere that doesn’t take changes.'; }
+  if (e.did === 'removed' && e.by === 'connector' && row.deleted !== null) { const was = JSON.parse(e.before!) as Row; if (was.readonly && !READ.has(was.source)) return 'It came from somewhere that doesn’t take changes.'; }
   // (removed again after more was done to it: what was there the first time would lose that)
   if (e.did === 'removed') return row.deleted === null ? 'It’s been put back already.' : row.version === e.version || contentOf({ ...JSON.parse(e.before!) as Row, deleted: row.deleted }) === contentOf(row) ? null : 'It’s been put back and removed again since.';
   if (row.deleted !== null) return 'It’s been removed since.';
