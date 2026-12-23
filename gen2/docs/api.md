@@ -955,7 +955,7 @@ Move a session to another time or day. `fitness.move`
 Bills, subscriptions, cash and investments. `money.get`
 
 - Who: signed in, or `money:read`
-- Answer: `{ due: Item[], subscriptions: Item[], payments: Item[], accounts: { name: string, balance: whole number, currency: string, asOf: string }[], investments: { value: whole number, currency: string, change: whole number, holdings: ({ name: string, symbol: string, units: number, value: whole number | null, change: number | null, id?: string, price: number | null, quoted: string | null, at: string | null, session: "open" | "shut" | "delayed" | null, stale: boolean, back: whole number | null, line?: number[] })[], priced: string | null, credit: string, stale: boolean, rates: string | null, left: string[], cost: whole number | null } | null, month: { in: whole number, out: whole number, currency: string }, kept: Item[], owing: Item[], pay: { [name]: Action }, months: { month: string, currency: string, in: whole number, out: whole number }[], watching: ({ name: string, symbol: string, units: number, value: whole number | null, change: number | null, id?: string, price: number | null, quoted: string | null, at: string | null, session: "open" | "shut" | "delayed" | null, stale: boolean, back: whole number | null, line?: number[] })[], plan: { goal: whole number | null, adding: whole number, reinvest: boolean, growth: number | null, evening: boolean }, isa: { name: string, from: string, to: string, allowance: whole number | null, paid: whole number, cash: whole number, shares: whole number } | null }`
+- Answer: `{ due: Item[], subscriptions: Item[], payments: Item[], accounts: { name: string, balance: whole number, currency: string, asOf: string }[], investments: { value: whole number, currency: string, change: whole number, holdings: ({ name: string, symbol: string, units: number, value: whole number | null, change: number | null, id?: string, price: number | null, quoted: string | null, at: string | null, session: "open" | "shut" | "delayed" | null, stale: boolean, back: whole number | null, line?: number[] })[], priced: string | null, credit: string, stale: boolean, rates: string | null, left: string[], cost: whole number | null } | null, month: { in: whole number, out: whole number, currency: string }, kept: Item[], owing: Item[], pay: { [name]: Action }, months: { month: string, currency: string, in: whole number, out: whole number }[], watching: ({ name: string, symbol: string, units: number, value: whole number | null, change: number | null, id?: string, price: number | null, quoted: string | null, at: string | null, session: "open" | "shut" | "delayed" | null, stale: boolean, back: whole number | null, line?: number[] })[], plan: { goal: whole number | null, adding: whole number, reinvest: boolean, growth: number | null, evening: boolean, amounts?: boolean }, isa: { name: string, from: string, to: string, allowance: whole number | null, paid: whole number, cash: whole number, shares: whole number } | null }`
 
 ### POST /v2/money/import
 
@@ -1014,15 +1014,15 @@ Headlines about what someone holds or follows, or about one symbol. `money.news`
 
 - Who: signed in, or `money:read`. At most 20 a minute
 - Sent in the query: `{ symbol?: string }`
-- Answer: `{ stories: { title: string, url: string, by: string, at: string, about: string[], also: { by: string, url: string }[] }[], offered: boolean }`
+- Answer: `{ stories: { title: string, url: string, by: string, at: string, about: string[], also: { by: string, url: string }[] }[], credit?: string, offered: boolean }`
 
 ### PUT /v2/money/plan
 
 What someone has chosen for looking ahead, and whether they’re told each evening. `money.plan`
 
 - Who: signed in, or `items:write`. At most 20 a minute
-- Sent in the body: `{ goal?: whole number | null, adding?: whole number, reinvest?: boolean, growth?: number | null, evening?: boolean }`
-- Answer: `{ goal: whole number | null, adding: whole number, reinvest: boolean, growth: number | null, evening: boolean }`
+- Sent in the body: `{ goal?: whole number | null, adding?: whole number, reinvest?: boolean, growth?: number | null, evening?: boolean, amounts?: boolean }`
+- Answer: `{ goal: whole number | null, adding: whole number, reinvest: boolean, growth: number | null, evening: boolean, amounts?: boolean }`
 
 ### GET /v2/money/regular
 

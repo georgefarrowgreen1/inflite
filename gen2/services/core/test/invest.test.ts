@@ -21,7 +21,7 @@ function made(all: Record<string, Sells | null>, o: { /** what's kept of the mon
   const one = <T>(what: string, symbol: string, make: (s: Sells) => T): Kept<T | null> => { asked.push(`${what} ${symbol}`); if (!(symbol in all)) throw new Refused('source_down'); const s = all[symbol]; return s ? kept(make(s), s) : kept(null); };
   const many = <T>(what: string, symbols: readonly string[], make: (symbol: string, s: Sells) => T) => { asked.push(...symbols.map((s) => `${what} ${s}`)); return new Map(symbols.flatMap((s) => s in all && !o.late?.includes(`${what} ${s}`) ? [[s, all[s] ? kept(make(s, all[s]), all[s]) : null] as const] : [])); }, history = (s: Sells): History => ({ divs: s.divs ?? [], splits: s.splits ?? [] });
   const prices: Prices = {
-    credit: 'Prices made up.', news: false, find: async () => kept([]), stories: async () => kept([]),
+    credit: 'Prices made up.', news: false, find: async () => kept([]), stories: async () => kept([]), named: async () => null,
     chart: async (symbol, range, why) => { if (o.spent && why !== 'held') throw new Refused('slow_down', 'As many as a day has.'); return one(`${why} ${range}`, symbol, (s) => chart(symbol, s, range)); }, history: async (symbol) => one('history', symbol, history),
     quotes: async (symbols) => many('quote', symbols, quote), charts: async (symbols, range) => many(range, symbols, (s, x) => chart(s, x, range)), histories: async (symbols) => many('history', symbols, (_, s) => history(s)),
     lately: async (symbols) => new Map(symbols.flatMap((s) => o.lately?.[s] ? [[s, o.lately[s]!] as const] : [])),

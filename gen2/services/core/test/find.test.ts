@@ -4,7 +4,7 @@ import { Refused, type NewItem } from '@inflite/contract'; import { tester } fro
 import type { Env } from '../src/env.ts'; import { heldBy, type Chart, type Found, type Kept, type Kind, type Prices, type Story, type Why } from '../src/prices/index.ts';
 import { findWith, headlines, search, theirs } from '../src/views/find.ts'; import { market } from '../../../tools/older/prices.mjs'; import { handlers } from '../src/handlers.ts'; import { ada, add, addAll, ctx, envWith, maya, online, shared, tom } from './scene.ts';
 
-type Asks = Pick<Prices, 'news' | 'chart' | 'find' | 'stories'>; const NOW = Date.now(), kept = <T>(value: T): Kept<T> => ({ value, at: NOW, stale: false });
+type Asks = Pick<Prices, 'news' | 'chart' | 'find' | 'stories' | 'named'>; const NOW = Date.now(), kept = <T>(value: T): Kept<T> => ({ value, at: NOW, stale: false });
 const f = (symbol: string, name: string, where = 'London', kind: Kind = 'share'): Found => ({ symbol, name, kind, where, currency: where === 'London' ? 'GBP' : 'USD' });
 const chart = (symbol: string, name: string, kind: Kind = 'share', price: number | null = 2): Chart => ({ symbol, name, kind, currency: 'GBP', where: 'London', zone: 'Europe/London', price, before: 2, time: NOW, day: null, year: null, hours: null, range: 'day', points: [] });
 const story = (title: string, url: string, about: string[] = [], at = NOW - 60e3): Story => ({ title, url: `https://news.example/${url}`, by: 'The Example', at, about });
@@ -12,7 +12,7 @@ const down = () => new Refused('source_down', 'Prices aren’t answering. Try ag
 /** Somebody who gives prices, with only these in it. What was asked is in `asked`, in order. */
 function giver(o: { find?: Record<string, Found[] | Error>; charts?: Record<string, Chart | Error>; news?: boolean; stories?: Record<string, Story[] | Error | Promise<Story[]>> } = {}): Asks & { asked: string[] } {
   const asked: string[] = [], give = async <T>(what: string, why: Why, v: T | Error | Promise<T>) => { asked.push(`${what} ${why}`); if (v instanceof Error) throw v; return kept(await v); };
-  return { asked, news: o.news ?? true, find: (w, why = 'looking') => give(`find ${w}`, why, o.find?.[w] ?? []), chart: (s, r, why = 'looking') => give(`chart ${s} ${r}`, why, o.charts?.[s] ?? null as Chart | null), stories: (w, why = 'looking') => give(`stories ${w}`, why, o.stories?.[w] ?? []) };
+  return { asked, news: o.news ?? true, find: (w, why = 'looking') => give(`find ${w}`, why, o.find?.[w] ?? []), chart: (s, r, why = 'looking') => give(`chart ${s} ${r}`, why, o.charts?.[s] ?? null as Chart | null), named: async (s, why = 'looking') => (await give(`named ${s}`, why, o.charts?.[s] ?? null as Chart | null)).value, stories: (w, why = 'looking') => give(`stories ${w}`, why, o.stories?.[w] ?? []) };
 }
 const names = (all: { symbol: string }[]) => all.map((x) => x.symbol), core = (env: Env, asks: Asks) => tester('core', findWith(() => asks) as unknown as Handlers<'core', Env>, env);
 const holding = (title: string, symbol: string, data: Record<string, unknown> = {}): NewItem => ({ type: 'money', title, data: { kind: 'holding', amount: 100_00, currency: 'GBP', units: 10, symbol, ...data } } as NewItem);
@@ -71,7 +71,7 @@ test('a currency nobody could make out isn’t given as one', async () => {
 });
 
 /* ---- news ---- */
-test('with no yes to news, nothing is asked and nothing is offered', async () => { const env = envWith(), g = giver({ news: false }); await add(env, ada, holding('Rolls', 'RR.L')); assert.deepEqual(await core(env, g).ok(ada, 'money.news'), { stories: [], offered: false }); assert.deepEqual(await core(env, g).ok(ada, 'money.news', { query: { symbol: 'RR.L' } }), { stories: [], offered: false }); assert.deepEqual(g.asked, []); });
+test('where there’s no news to give, nothing is asked and nothing is offered', async () => { const env = envWith(), g = giver({ news: false }); await add(env, ada, holding('Rolls', 'RR.L')); assert.deepEqual(await core(env, g).ok(ada, 'money.news'), { stories: [], offered: false }); assert.deepEqual(await core(env, g).ok(ada, 'money.news', { query: { symbol: 'RR.L' } }), { stories: [], offered: false }); assert.deepEqual(g.asked, []); });
 test('news is about what someone holds or follows, and each story says which', async () => {
   const env = envWith(); await addAll(env, ada, [holding('My nest egg', 'RR.L'), follow('Tesco', 'TSCO.L'), holding('Sold it', 'VOD.L', { units: 0 }), holding('A house share', 'NOT A SYMBOL')]); await add(env, maya, holding('Hers', 'AAPL'));
   const g = giver({ stories: { 'RR.L': [story('Rolls-Royce wins an engine order', 'a', ['rr.l', 'BA.L'], NOW - 9e6)], 'TSCO.L': [story('Tesco opens in Lewes', 'b')] } }), { stories, offered } = await core(env, g).ok(ada, 'money.news'); assert.equal(offered, true);
@@ -130,12 +130,12 @@ test('through the routes: with nobody answering, it’s said in words', async ()
   const m = market({ open: true }), c = tester('core', handlers, inside({ PRICES_NEWS: 'yes' })); m.goes(503); await add(c.env, ada, holding('Harbour', 'HVL.L'));
   await online(answering(m), async () => { const f = await c.call(ada, 'money.find', { query: { q: 'harbour' } }); assert.equal(!f.ok && f.error.message, 'Prices aren’t answering. Try again in a few minutes.'); const n = await c.call(ada, 'money.news'); assert.equal(!n.ok && n.error.message, 'The news isn’t answering. Try again in a few minutes.'); }); await c.settled();
 });
-test('through the routes: news only once there’s been a yes, and what’s held costs nothing of a day’s looking, a trust’s name too', async () => {
+test('through the routes: news only with its setting, and what’s held costs nothing of a day’s looking, a trust’s name too', async () => {
   const m = market({ open: true }), off = tester('core', handlers, inside()); await add(off.env, ada, holding('Harbour', 'HVL.L')); await online(answering(m), async () => assert.deepEqual(await off.ok(ada, 'money.news'), { stories: [], offered: false })); assert.deepEqual(m.asked, []);
   const on = tester('core', handlers, inside({ PRICES_NEWS: 'yes' })), spent = () => on.env.DB.prepare("SELECT value FROM cache WHERE key LIKE 'asked:%'").first<string>('value'); await addAll(on.env, ada, [holding('Harbour', 'HVL.L'), holding('Lights', 'NLT.L')]);
   await online(answering(m), async () => {
-    const { stories, offered } = await on.ok(ada, 'money.news'); assert.equal(offered, true); assert.deepEqual([...new Set(stories.flatMap((s) => s.about))].sort(), ['HVL.L', 'NLT.L']); assert.ok(stories.every((s) => s.url.startsWith('https://') && s.by)); assert.deepEqual(stories.map((s) => s.at), stories.map((s) => s.at).toSorted().reverse());
+    const { stories, offered, credit } = await on.ok(ada, 'money.news'); assert.equal(offered, true); assert.equal(credit, 'Headlines found by Yahoo Finance. InFlite doesn’t choose or check them.'); assert.deepEqual([...new Set(stories.flatMap((s) => s.about))].sort(), ['HVL.L', 'NLT.L']); assert.ok(stories.every((s) => s.url.startsWith('https://') && s.by)); assert.deepEqual(stories.map((s) => s.at), stories.map((s) => s.at).toSorted().reverse());
     assert.ok(m.asked.some((x) => /q=Northern%20Lights%20investment%20trust/i.test(x)), 'by its exchange’s name'); assert.equal(await spent(), null);
-    await on.ok(ada, 'money.news', { query: { symbol: 'KSTL' } }); assert.ok(Number(await spent()) >= 1, 'and somebody else’s company does');
+    await on.ok(ada, 'money.news', { query: { symbol: 'KSTL' } }); assert.equal(await spent(), null, 'nor does somebody else’s company, for its news or for finding out what it is'); assert.equal(await on.env.DB.prepare("SELECT value FROM cache WHERE key LIKE 'news-asked:%'").first('value'), '2', 'both are news’s own');
   }); await on.settled();
 });

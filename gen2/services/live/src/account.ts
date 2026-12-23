@@ -15,7 +15,7 @@ import * as moving from './moving.ts';
 import { arrived, feed, isPart, livesHere, movingNow, settled } from './moves/diary.ts';
 import { MARKETS } from './moves/money.ts';
 import { bring, giveBack } from './moves/morning.ts';
-import { bringChoices, release, tell } from './notices.ts';
+import { bringChoices, drop, release, reword, tell } from './notices.ts';
 import { exchange, goTo, renew, revoke, type OAuth, type Tokens } from './oauth.ts';
 import { Stopped, apiFor, bytes } from './runtime.ts';
 import { publicUrl } from './safe.ts';
@@ -227,7 +227,9 @@ export class Account {
   private async prices(): Promise<number | null> {
     if (!this.recall('devices')) return null;
     const actor = await actorOf(this.env, this.account, 'system'); if (!actor) return null;
-    const { notes, next } = (await asking(this.env.CORE, actor, 'money.watch')).body;
+    const { notes, next, evening } = (await asking(this.env.CORE, actor, 'money.watch')).body;
+    // (today's summary may still be waiting: it goes by what they've chosen since)
+    if (evening !== undefined && this.wasDone(`money:evening:${dayThere('Europe/London', this.d.now())}`)) await (evening ? reword(this.env, this.account, 'evening', evening.title, evening.body) : drop(this.env, this.account, ['evening']));
     for (const { id, title, body, url, until } of notes) {
       const k = `money:${id}`; if (this.wasDone(k)) continue;
       // (its tag is what it's about without the day, so today's takes the place of one that's still there from yesterday)

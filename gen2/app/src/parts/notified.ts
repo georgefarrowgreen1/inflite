@@ -36,12 +36,12 @@ export function unreached({ devices, missed }: Notices, shut: Shut | null | unde
   return { said: `“${short(lost[0]!.title)}”${lost.length > 1 ? ` and ${lost.length - 1} more` : ''} didn’t arrive.`, many: lost.length > 1, shut: { at: now, seen: lost.map(nameOf) } };
 }
 
-/** The kinds there are so far that can be turned off, in the order they're listed. (Messages comes with 2.2, and Money with 2.3) */
+/** The kinds there are so far that can be turned off, in the order they're listed. (Messages comes with 2.2) */
 export const KINDS = [
   { kind: 'mail', title: 'Mail', detail: 'Mail that’s worth it, and any of yours that couldn’t be sent' }, { kind: 'weather', title: 'Weather', detail: 'Rain on its way, and warnings, amber and red ones too' },
-  { kind: 'fitness', title: 'Training', detail: 'A ride that a rule has moved' }, { kind: 'space', title: 'Things you share', detail: 'A vote that’s settled, a new space, and people joining' },
+  { kind: 'money', title: 'Money', detail: 'A price you asked to hear about, and how your investments did, each evening you want it' }, { kind: 'fitness', title: 'Training', detail: 'A ride that a rule has moved' }, { kind: 'space', title: 'Things you share', detail: 'A vote that’s settled, a new space, and people joining' },
 ] as const;
-export type Mutable = (typeof KINDS)[number]['kind'] | 'chat' | 'money';
+export type Mutable = (typeof KINDS)[number]['kind'] | 'chat';
 
 /** Quiet hours as they're kept, "22:00-07:00", and back. What's shown before anyone has chosen is what to begin with. */
 export const hoursOf = (quiet: string | null | undefined) => { const [from = '', to = ''] = (quiet ?? '').split('-'); return from && to ? { on: true, from, to } : { on: false, from: '22:00', to: '07:00' }; };

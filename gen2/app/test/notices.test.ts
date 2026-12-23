@@ -125,5 +125,5 @@ test('what was missed is told apart from what waited, and nothing’s left out',
   assert.deepEqual(groupsOf([miss(3, { why: 'ride' }), miss(2), miss(1, { why: 'quiet' }), miss(0)]).map((g) => [g.title, g.all.map((m) => m.id)]), [['What you missed', ['2', '0']], ['While it was quiet', ['1']], ['While you were out', ['3']]]); assert.deepEqual(groupsOf([]), []);
 });
 test('quiet hours there and back, and the usual ones to begin with', () => {
-  assert.deepEqual(hoursOf('23:00-06:30'), { on: true, from: '23:00', to: '06:30' }); for (const none of [null, undefined, '']) assert.deepEqual(hoursOf(none), { on: false, from: '22:00', to: '07:00' }); assert.deepEqual(KINDS.map((k) => k.kind), ['mail', 'weather', 'fitness', 'space'], 'none for what doesn’t exist yet');
+  assert.deepEqual(hoursOf('23:00-06:30'), { on: true, from: '23:00', to: '06:30' }); for (const none of [null, undefined, '']) assert.deepEqual(hoursOf(none), { on: false, from: '22:00', to: '07:00' }); assert.deepEqual(KINDS.map((k) => k.kind), ['mail', 'weather', 'money', 'fitness', 'space'], 'none for what doesn’t exist yet');
 });
