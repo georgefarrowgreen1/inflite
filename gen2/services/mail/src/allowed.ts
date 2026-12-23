@@ -26,6 +26,8 @@ export const NOT_YOURS = 'You don’t have Mail here. The owner of this InFlite 
 export const FREE = new Set([
   // (about Mail itself, or InFlite's own; the owner's; and all that someone has, to take away or to be deleted)
   'mail.access', 'mail.give', 'mail.given', 'mail.notice', 'mail.health', 'mail.export', 'mail.remove',
+  // (asked of everyone at once, before anything of the first InFlite is shut)
+  'mail.stands',
   // (these see to it themselves: a mailbox can still be disconnected, and what had already gone out still ends as it ended)
   'mail.box', 'mail.out', 'mail.sent', 'mail.marks', 'mail.marked', 'mail.stopping', 'mail.stopped', 'mail.ingest',
 ]);

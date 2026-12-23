@@ -75,9 +75,10 @@ export const weather: Mover = async (c) => {
   // (someone who has gone since has no crossing, and mustn't get one again. What another of these has just switched stays so; and so does what went back while this was looking)
   const keep = (state: Crossing['state'], o: { tries?: number; error?: string | null; there: number; here: number }) => db.prepare(`UPDATE crossings SET state = CASE WHEN state = 'on' THEN state ELSE ?2 END, counted = ?3, kept = json_remove(CASE WHEN ?4 IS NULL OR revision IS ?5 AND json_type(kept, '$.settings') IS NOT NULL THEN kept ELSE json_set(kept, '$.settings', json(?4)) END, '$.gave'), revision = ?5, error = ?6, tries = ?7, looked = ?8, switched = coalesce(switched, CASE WHEN ?2 = 'on' THEN ?8 END) WHERE ${ME} AND state <> 'back'`)
     .bind(me, state, JSON.stringify({ there: o.there, here: o.here }), settings && JSON.stringify(settings), ver, o.error ?? null, o.tries ?? 0, now);
+  // (what another of these has brought since this one looked is here, and stays so)
   const writes = [
     ...news.length ? [db.prepare(`INSERT INTO carried (account, area, ref, kind, raw, more, state, at) SELECT ?1, 'weather', json_extract(w.value, '$.ref'), json_extract(w.value, '$.kind'), json_extract(w.value, '$.raw'), json_extract(w.value, '$.more'), json_extract(w.value, '$.state'), ?3 FROM json_each(?2) w WHERE true
-      ON CONFLICT (account, area, ref, part) DO UPDATE SET kind = excluded.kind, raw = excluded.raw, more = excluded.more, state = excluded.state, item = NULL, here = NULL`).bind(me, JSON.stringify(news), now)] : [],
+      ON CONFLICT (account, area, ref, part) DO UPDATE SET kind = excluded.kind, raw = excluded.raw, more = excluded.more, state = excluded.state, item = NULL, here = NULL WHERE carried.state <> 'here'`).bind(me, JSON.stringify(news), now)] : [],
     ...away.length ? [db.prepare(`DELETE FROM carried WHERE ${ME} AND ref IN (SELECT value FROM json_each(?2))`).bind(me, JSON.stringify(away))] : [],
     ...on ? [] : [db.prepare("INSERT INTO crossings (account, area, state, started) VALUES (?1, 'weather', 'copying', ?2) ON CONFLICT (account, area) DO UPDATE SET state = CASE WHEN crossings.state IN ('checked', 'on') THEN crossings.state ELSE 'copying' END, started = CASE WHEN crossings.state = 'back' THEN ?2 ELSE started END").bind(me, now)],
   ]; if (writes.length) await db.batch(writes);
