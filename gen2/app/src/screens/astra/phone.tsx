@@ -28,11 +28,15 @@ function useNow(on: boolean): number { const [now, set] = useState(Date.now); us
 
 export default function Phone(_: ScreenProps) {
   const [line] = useState<PhoneLine>(open), [tell, setTell] = useKept<boolean>('astra.phone.tell'), [buzz, setBuzz] = useKept<boolean>('astra.phone.buzz'), s = line.seen.value, on = looking.value, now = useNow(on && !!s.frame), how = howIs(s, now), there = how !== 'waiting' && how !== 'gone', { roads, lost, again } = useRoads(there), [sheet, show] = useState<'settings' | 'send' | null>(null);
+  // (a ride that's lost for a moment is still the same ride when it's back: its laps go on, and it isn't buzzed for twice)
+  const [lap] = useState(laps), alerts = useMemo(() => roads && { turn: roads.turnAlerts(), wheel: roads.wheelAlerts() }, [roads]);
   useTitle('Second screen'); useAwake();
   // (until it's known whether they want to be told, it isn't put away as if they didn't)
-  useEffect(() => { if (on) line.look(); else line.away(tell === true); }, [on, tell]); useEffect(() => () => line.stop(), []); useEffect(() => { if (on && online.value) line.look(); }, [online.value]);
+  useEffect(() => { if (on) line.look(); }, [on]); useEffect(() => { if (!on && tell !== undefined) line.away(tell === true); }, [on, tell]); useEffect(() => () => line.stop(), []);
+  // (one that was told to go doesn't come back by itself, whatever its connection does)
+  useEffect(() => { if (on && online.value && s.link === 'lost') line.look(); }, [online.value]);
   const extra = <>{sheet === 'settings' && <Settings tell={tell === true} setTell={setTell} buzz={buzz !== false} setBuzz={setBuzz} onSend={() => show('send')} onClose={() => show(null)} />}{sheet === 'send' && <Send onClose={() => show(null)} />}</>;
-  if (there && s.frame) return <><Riding line={line} seen={s} frame={s.frame} how={how} now={now} roads={roads} lost={lost} again={again} buzz={buzz !== false} onSettings={() => show('settings')} />{extra}</>;
+  if (there && s.frame) return <><Riding line={line} seen={s} frame={s.frame} how={how} now={now} roads={roads} lost={lost} again={again} lap={lap} alerts={alerts} buzz={buzz !== false} onSettings={() => show('settings')} />{extra}</>;
   return <><Away seen={s} gone={how === 'gone'} line={line} onSend={() => show('send')} tell={tell === true} setTell={setTell} />{extra}</>;
 }
 
@@ -43,6 +47,8 @@ function Away({ seen: s, gone, line, onSend, tell, setTell }: { seen: Seen; gone
     : s.link === 'signed-out' ? ['You’re signed out', 'Sign in again to see your ride here. It goes on without this phone.', <Button kind="go" href="/">Sign in</Button>] as const
     : off ? ['You’re offline', 'Your ride goes on without this phone. It’ll show up here again once you’re connected.', null] as const
     : late ? ['InFlite can’t be reached', 'Your ride goes on without this phone. It’s being tried again.', null] as const
+    // (the screen it's on closes its line once it's stopped, so this is all that's known)
+    : gone && s.paused ? ['You paused your ride.', 'If you carry on, it’ll show up here by itself.', null] as const
     : gone ? ['Your ride’s ended, or lost its connection.', 'If it goes on, it’ll show up here by itself.', null] as const
     : ['Waiting for your ride.', 'Open Astra on your computer and it’ll show up here.', null] as const;
   return <Stack><Title title="Second screen" back={{ label: 'Astra', href: '/astra' }} /><div role="status"><Empty title={title} action={act}>{words}</Empty></div>
@@ -54,22 +60,23 @@ function useLate(on: boolean, ms = 6000): boolean { const [late, set] = useState
 
 /* ---- riding ---- */
 const FRESH = 700;
-function Riding({ line, seen, frame: f, how, now, roads, lost, again, buzz, onSettings }: { line: PhoneLine; seen: Seen; frame: Frame; how: How; now: number; roads: PhoneSide | null; lost: boolean; again: () => void; buzz: boolean; onSettings: () => void }) {
-  const [busy, setBusy] = useState<string | null>(null), [note, tellNote] = useState<{ said: string } | null>(null), [page, turn] = useState(0), [far, setFar] = useState(false), [saying, speak] = useState(false), lap = useRef(laps()), at = Math.max(0, now - seen.at), live = how === 'live';
+function Riding({ line, seen, frame: f, how, now, roads, lost, again, lap, alerts, buzz, onSettings }: { line: PhoneLine; seen: Seen; frame: Frame; how: How; now: number; roads: PhoneSide | null; lost: boolean; again: () => void; lap: ReturnType<typeof laps>; alerts: { turn: ReturnType<PhoneSide['turnAlerts']>; wheel: ReturnType<PhoneSide['wheelAlerts']> } | null; buzz: boolean; onSettings: () => void }) {
+  const doing = useDoing(), stopping = useDoing(), [note, tellNote] = useState<{ said: string } | null>(null), [page, turn] = useState(0), [far, setFar] = useState(false), [saying, speak] = useState(false), at = Math.max(0, now - seen.at), live = how === 'live';
   // (what came of something, over the readings for a moment: at the foot it would be on top of what's pressed next)
   const tellAloud = (said: string) => tellNote({ said }); useEffect(() => { if (!note) return; const t = setTimeout(() => tellNote(null), 5000); return () => clearTimeout(t); }, [note]);
-  const j = useMemo(() => roads?.junction(f) ?? null, [roads, f]), [met, meet] = useState(''), alerts = useMemo(() => roads && { turn: roads.turnAlerts(), wheel: roads.wheelAlerts() }, [roads]);
-  useEffect(() => { lap.current.hear(f, seen.nth); if (!alerts) return; const turning = alerts.turn(seen.nth, f, at), wheel = alerts.wheel(seen.nth, f, at, now); if (turning && j) tellAloud(nextSaid(j)); if (wheel && !turning) tellAloud('The wheel in front is getting away'); const b = turning ?? wheel; if (b && buzz && canBuzz()) navigator.vibrate(b); }, [f]);
+  const j = useMemo(() => roads?.junction(f) ?? null, [roads, f]), [met, meet] = useState('');
+  useEffect(() => { lap.hear(f, seen.nth); if (!alerts) return; const turning = alerts.turn(seen.nth, f, at), wheel = alerts.wheel(seen.nth, f, at, now); if (turning && j) tellAloud(nextSaid(j)); if (wheel && !turning) tellAloud('The wheel in front is getting away'); const b = turning ?? wheel; if (b && buzz && canBuzz()) navigator.vibrate(b); }, [f]);
   // (one junction's buttons take another's place while a thumb's on its way down, so for a moment they can't be pressed)
   useEffect(() => { if (!j || met === j.key) return; const t = setTimeout(() => meet(j.key), met ? FRESH : 0); return () => clearTimeout(t); }, [j?.key]);
-  const ask = async (name: string, c: Command, done?: string) => { setBusy(name); const why = await line.ask(c); setBusy((was) => was === name ? null : was); if (why ?? done) tellAloud(why ?? done!); return why === null; };
+  // (stopping never waits for something else to be done)
+  const ask = async (name: string, c: Command, done?: string) => { const r = await (c.kind === 'pause' ? stopping : doing).run(() => line.ask(c), name); if (!r.ok) return false; if (r.got ?? done) tellAloud(r.got ?? done!); return r.got === null; };
   const way = (id: string) => { const w = j?.ways.find((x) => String(x.pick) === id); if (!j || !w) return; void ask(`way ${id}`, j.kind === 'earth' ? { kind: 'earth', junction: f.earth!.id, dir: f.dir, pick: w.pick } : { kind: 'turn', edge: f.edge, dir: f.dir, pick: w.pick }, `${onto(w)}. That’s set.`); };
-  const chosen = busy?.startsWith('way ') ? busy.slice(4) : String(j?.pick), still = !live || !!busy;
+  const chosen = doing.busy.startsWith('way ') ? doing.busy.slice(4) : String(j?.pick), still = !live || !!doing.busy || !!stopping.busy;
   const lapped = roads?.lapOf(f), state = how === 'paused' ? 'Paused' : how === 'behind' ? 'Catching up…' : [roads?.roadName(f) ?? 'Live', lapped && `lap ${lapped.lap} of ${lapped.laps}`].filter(Boolean).join(', '), road = roads && ahead(f, roads.heights(f));
   const top = <><RoundButton glyph="back" label="Astra" href="/astra" />{note && live ? <Text>{note.said}</Text> : <Source>{state}</Source>}<RoundButton glyph="gear" label="This phone" popup="dialog" onClick={onSettings} /></>;
-  const foot = <><Button disabled={still} onClick={() => { void ask('lap', { kind: 'lap' }).then((ok) => { if (ok) tellAloud(lap.current.done()); }); }}>Lap</Button><Button disabled={!live || busy === 'pause'} onClick={() => { void ask('pause', { kind: 'pause' }); }}>Pause</Button>
-    {f.shifting && f.gear !== undefined && <Line><RoundButton glyph="minus" label="Easier gear" disabled={still} onClick={() => { void ask('gear', { kind: 'shift', gear: f.gear!, delta: -1 }); }} /><Text size={5}>{String(f.gear)}</Text><RoundButton glyph="plus" label="Harder gear" disabled={still} onClick={() => { void ask('gear', { kind: 'shift', gear: f.gear!, delta: 1 }); }} /></Line>}
-    {f.social && <Button disabled={still} popup="dialog" onClick={() => speak(true)}>Say something</Button>}</>;
+  const foot = <><Button disabled={still} onClick={() => { void ask('lap', { kind: 'lap' }).then((ok) => { if (ok) tellAloud(lap.done()); }); }}>Lap</Button><Button disabled={!live || !!stopping.busy} onClick={() => { void ask('pause', { kind: 'pause' }); }}>Pause</Button>
+    {f.shifting && f.gear !== undefined && <Line><RoundButton glyph="minus" label="Easier gear" disabled={still || f.gear <= 1} onClick={() => { void ask('gear', { kind: 'shift', gear: f.gear!, delta: -1 }); }} /><Text size={5}>{String(f.gear)}</Text><RoundButton glyph="plus" label="Harder gear" disabled={still || f.gear >= 12} onClick={() => { void ask('gear', { kind: 'shift', gear: f.gear!, delta: 1 }); }} /></Line>}
+    {f.social && roads && <Button disabled={still} popup="dialog" onClick={() => speak(true)}>Say something</Button>}</>;
   const side: ComponentChildren = how === 'paused' ? <Stack><Banner>Paused. Carry on from the screen you’re riding on.</Banner></Stack>
     : lost ? <Stack><Banner action={<Button onClick={again}>Try again</Button>}>The road ahead didn’t arrive. Everything else here still works.</Banner></Stack>
     : roads && road && <Stack gap={3}>{j && <Junction j={j} value={chosen} disabled={still || met !== j.key} onPick={way} />}<Pages label="The road" at={page} onAt={turn}>{[<ClimbAhead key="climb" {...road} />, <Stack key="map" gap={2}><Drawn label={far ? 'A map of every road, with you on it' : 'A map of the road round you'} of={f} draw={far ? roads.drawAll : roads.drawNear} />{f.edge !== 24 && <Line><Button onClick={() => setFar(!far)}>{far ? 'Near you' : 'All of it'}</Button></Line>}</Stack>]}</Pages></Stack>;
@@ -88,7 +95,7 @@ function Tell({ on, set }: { on: boolean; set: (on: boolean) => void }) {
   return <Stack gap={2}><Rows><Row wrap title="Tell me when this phone’s locked" detail={cannot ? notifyingSaid(able) : is ? 'Climbs and junctions come as notifications while you ride.' : 'Climbs and junctions, as notifications while you ride.'} end={cannot ? undefined : <Switch label="Tell me when this phone’s locked" on={doing.busy ? true : is} disabled={!able} onChange={change} />} /></Rows><Trouble of={doing.error} /></Stack>;
 }
 const Settings = ({ tell, setTell, buzz, setBuzz, onSend, onClose }: { tell: boolean; setTell: (on: boolean) => void; buzz: boolean; setBuzz: (on: boolean) => void; onSend: () => void; onClose: () => void }) => <Sheet title="This phone" onClose={onClose}><Stack>
-  <Tell on={tell} set={setTell} />{canBuzz() && <Rows><Row wrap title="Buzz before a junction" detail="At 150 m, and again just before it." end={<Switch label="Buzz before a junction" on={buzz} onChange={setBuzz} />} /></Rows>}
+  <Tell on={tell} set={setTell} />{canBuzz() && <Rows><Row wrap title="Buzz before a junction" detail={`At ${near(150)}, and again just before it. Also when the wheel in front gets away.`} end={<Switch label="Buzz before a junction" on={buzz} onChange={setBuzz} />} /></Rows>}
   <Rows><Row wrap title="Send a route to your ride" detail="It waits for you on your other screens." onOpen={onSend} /></Rows></Stack></Sheet>;
 
 /** One route at a time waits, for ten minutes, wherever this person opens Astra next. */

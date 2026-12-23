@@ -40,8 +40,8 @@ async function middle() {
 type Middle = Awaited<ReturnType<typeof middle>>;
 const road = course.spawn as unknown as (name: string) => { edge: number; dir: 1 | -1; pick: number; s: number } & Record<string, unknown>;
 /** Somebody riding, on another screen: a frame four times a second, and whatever's asked is done. */
-async function ride(m: Middle, more: object = {}) {
-  const st = { ...road('free'), speed: 8.4, seconds: 754, metres: 6120, climb: 84 }, done: Command[] = [], r = { st, more, done, does: true, moving: true, go: true, wire: null as unknown as Wire<ToRide>, show: () => m.line.hear(r.wire, { t: 'f', data: { ...club.rideScreen!(st, { pwr: 211, hr: 148, cad: 88 }, { mode: 'solo', turns: true }) as object, ...r.more } }), async end() { clearInterval(tick); await m.line.left(r.wire as Wire<never>, 1000); }, async lost() { clearInterval(tick); await m.line.left(r.wire as Wire<never>, 1006); } };
+async function ride(m: Middle, more: object = {}, seconds = 754) {
+  const st = { ...road('free'), speed: 8.4, seconds, metres: 6120, climb: 84 }, done: Command[] = [], r = { st, more, done, does: true, moving: true, go: true, wire: null as unknown as Wire<ToRide>, show: () => m.line.hear(r.wire, { t: 'f', data: { ...club.rideScreen!(st, { pwr: 211, hr: 148, cad: 88 }, { mode: 'solo', turns: true }) as object, ...r.more } }), async end() { clearInterval(tick); await m.line.left(r.wire as Wire<never>, 1000); }, async lost() { clearInterval(tick); await m.line.left(r.wire as Wire<never>, 1006); } };
   r.wire = await m.line.sit<ToRide>('ride', 'ses_1', new Wire((x) => { if (x.t !== 'do') return; const { t: _, n, age: __, ...c } = x; done.push(c as Command); if (!r.does) return void queueMicrotask(() => m.line.hear(r.wire, { t: 'no', n })); if (c.kind === 'turn') st.pick = c.pick; if (c.kind === 'pause') r.go = false; if (c.kind === 'shift') r.more = { ...r.more, gear: c.gear + c.delta }; queueMicrotask(() => m.line.hear(r.wire, { t: 'did', n })); }));
   await r.show(); const tick = setInterval(() => { if (!r.go) return; if (r.moving) st.seconds += .25; void r.show(); }, 250); going.add(() => clearInterval(tick)); return r;
 }
@@ -103,12 +103,21 @@ test('lap, pause, gears and the things to say', async () => {
   const stop = button(p, 'Pause'); await until(() => stop.isEnabled(), 'it can be pressed'); await stop.click(); await says(p, 'Paused. Carry on from the screen you’re riding on.'); assert.equal(await stop.isDisabled(), true); assert.deepEqual(r.done.map((c) => c.kind), ['lap', 'shift', 'shift', 'regroup', 'pause']);
   await pause(3500); await says(p, 'Paused. Carry on from the screen you’re riding on.'); r.go = true; await until(() => stop.isEnabled(), 'and it goes on by itself'); assert.equal(await p.getByText('Paused. Carry on').count(), 0); await r.end(); await s.done();
 });
+test('by keyboard, whatever was pressed can be pressed again', async () => {
+  const s = await phone(await middle()), { p, m } = s, r = await ride(m, { shifting: true, gear: 10 }), up = button(p, 'Harder gear'), gear = () => (r.more as { gear: number }).gear, here = () => up.evaluate((x) => x === document.activeElement); await until(() => up.isEnabled(), 'it can be pressed'); await up.focus();
+  await p.keyboard.press('Enter'); await until(() => gear() === 11, 'it shifts'); await until(async () => await up.isEnabled() && await here() && await p.locator('.i-ride-foot').getByText('11', { exact: true }).count(), 'and the cursor’s still on it'); await p.keyboard.press('Enter'); await until(() => gear() === 12, 'so it shifts again'); await pause(600); assert.equal(await up.isDisabled(), true, 'there’s no gear after the last');
+  await r.end(); await s.done();
+});
+test('a ride that’s stopped from here is said to be, once its own screen has let go', async () => {
+  const s = await phone(await middle()), { p, m } = s, r = await ride(m), stop = button(p, 'Pause'); await until(() => stop.isEnabled(), 'it can be pressed'); await stop.click(); await says(p, 'Paused. Carry on from the screen you’re riding on.'); await r.end(); await says(p, 'You paused your ride.'); assert.equal(await p.getByText('Your ride’s ended').count(), 0);
+  const on = await ride(m, {}, r.st.seconds); await p.locator('.i-ride').waitFor(); await until(() => stop.isEnabled(), 'and carried on, it’s here again'); await on.end(); await says(p, /Your ride’s ended/); await s.done();
+});
 test('gears and things to say are only there when they can be used', async () => {
   const s = await phone(await middle()), { p, m } = s, r = await ride(m, { gear: 9 }); await says(p, /211 watts/); assert.deepEqual([await button(p, 'Harder gear').count(), await button(p, 'Say something').count()], [0, 0]); await p.getByText('Gear 9').first().waitFor({ state: 'attached' }); await r.end(); await s.done();
 });
 test('one that goes quiet says so, and one that’s gone says that; then it’s there again by itself', async () => {
   const s = await phone(await middle()), { p, m } = s, r = await ride(m); await says(p, /211 watts/); r.go = false; await says(p, 'Catching up…'); assert.equal(await button(p, 'Lap').isDisabled(), true); assert.equal(await button(p, 'Pause').isDisabled(), true); assert.equal(await p.locator('.i-ride').getAttribute('data-late'), 'true');
-  r.go = true; await until(() => button(p, 'Lap').isEnabled(), 'it caught up'); await r.end(); await says(p, 'Your ride’s ended, or lost its connection.'); const again = await ride(m); await p.locator('.i-ride').waitFor(); await again.lost(); await p.waitForTimeout(9500); await p.getByText('Your ride’s ended, or lost its connection.').waitFor({ timeout: 6000 }); await s.done();
+  r.go = true; await until(() => button(p, 'Lap').isEnabled(), 'it caught up'); await button(p, 'Lap').click(); await says(p, /^Lap 1: /); await r.end(); await says(p, 'Your ride’s ended, or lost its connection.'); const again = await ride(m, {}, r.st.seconds); await p.locator('.i-ride').waitFor(); await until(() => button(p, 'Lap').isEnabled(), 'it’s back'); await button(p, 'Lap').click(); await says(p, /^Lap 2: /); await again.lost(); await p.waitForTimeout(9500); await p.getByText('Your ride’s ended, or lost its connection.').waitFor({ timeout: 6000 }); await s.done();
 });
 test('with its screen locked it tells them, once they’ve asked for that and not before', async () => {
   const s = await phone(await middle()), { p, m } = s, asked = () => p.evaluate(() => (globalThis as never as { asked: number }).asked), tell = p.getByRole('switch', { name: 'Tell me when this phone’s locked' }); await tell.waitFor(); await until(() => tell.isEnabled(), 'it’s known how notices stand'); assert.equal(await asked(), 0);
@@ -134,7 +143,7 @@ test('without a connection it says the ride goes on, and it’s back by itself',
 });
 test('one that was let go for others can be used again, and one that’s signed out can’t', async () => {
   const s = await phone(await middle()), { p, m } = s, r = await ride(m); await says(p, /211 watts/); const mine = () => m.lines.filter((l) => l.closed === null && (l.seat as { as: string }).as === 'phone'); mine()[0]!.send(JSON.stringify({ t: 'bye', why: 'many' })); mine()[0]!.close(4000);
-  await says(p, 'This phone was let go'); await pause(1500); assert.equal(mine().length, 0, 'it doesn’t take it back by itself'); await button(p, 'Use this one').click(); await p.locator('.i-ride').waitFor(); await until(() => button(p, 'Lap').isEnabled(), 'it works');
+  await says(p, 'This phone was let go'); await pause(1500); assert.equal(mine().length, 0, 'it doesn’t take it back by itself'); await p.evaluate(() => { dispatchEvent(new Event('offline')); }); await pause(200); await p.evaluate(() => { dispatchEvent(new Event('online')); }); await pause(500); assert.equal(mine().length, 0, 'nor when its connection comes back'); await button(p, 'Use this one').click(); await p.locator('.i-ride').waitFor(); await until(() => button(p, 'Lap').isEnabled(), 'it works');
   mine()[0]!.send(JSON.stringify({ t: 'bye', why: 'signed-out' })); mine()[0]!.close(4001); await says(p, 'You’re signed out'); await r.end(); await s.done();
 });
 test('whatever it’s given from the ride, its roads are what the screen expects of them', async () => {

@@ -42,8 +42,8 @@ export function pack(f: Frame): RideReading[] | null {
   const gap = (w: typeof a, where: string): RideReading => !w ? none(where, `one ${where}`) : { value: near(Math.abs(w.gap)).replace(/ (?=m$)/, ' ').replace(' yards', ' yd'), unit: where, said: `Someone ${near(Math.abs(w.gap))} ${where}` };
   return [p.place ? { value: nth(p.place), unit: `of ${p.count + 1}`, said: `${nth(p.place)} of ${p.count + 1}` } : { value: String(p.count), unit: p.count === 1 ? 'rider with you' : 'riders with you', said: `${p.count} with you` }, gap(a, 'ahead'), gap(b, 'behind'), ...p.left === undefined ? [] : [{ value: near(p.left).split(' ')[0]!, unit: `${near(p.left).split(' ')[1]} to go`, said: p.left ? `${near(p.left)} to go` : 'Finished' }]];
 }
-/** Six on two pages, so that there's room for the road; and who's near on a third. */
-export const cells = (f: Frame): RideReading[][] => { const near = pack(f), more = f.gear ? READ.gear(f) : READ.slope(f); return [[READ.speed(f), READ.heart(f), more], [READ.far(f), READ.time(f), READ.up(f)], ...near ? [near.slice(0, 3)] : []]; };
+/** Six on two pages, so that there's room for the road; and who's near on a third. Where there's an end to reach, how far that is comes before how far up they've been. */
+export const cells = (f: Frame): RideReading[][] => { const near = pack(f), more = f.gear ? READ.gear(f) : READ.slope(f); return [[READ.speed(f), READ.heart(f), more], [READ.far(f), READ.time(f), near?.[3] ?? READ.up(f)], ...near && f.pack!.count ? [near.slice(0, 3)] : []]; };
 
 const KIND: Record<Block['kind'], string> = { warmup: 'warming up', work: 'work', rest: 'easy', cooldown: 'cooling down', steady: 'steady', free: 'as you like' };
 const hold = (b: Block, unit: 'W' | '%') => b.kind === 'free' ? 'as you like' : `${b.end !== undefined && b.end !== b.target ? `${b.target} to ${b.end}` : b.target}${unit === 'W' ? ' W' : '% of your threshold'}`;
