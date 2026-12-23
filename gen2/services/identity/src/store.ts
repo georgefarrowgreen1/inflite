@@ -140,7 +140,7 @@ export async function meOf(env: Env, a: Account, fresh: boolean): Promise<MeOut>
     account: a.id, name: a.name, role: a.role, email: a.email, zone: a.zone, home: parsed<MeOut['home']>(a.home), theme: a.theme, morning: a.morning, pinned: parsed<string[]>(a.pinned) ?? [],
     has: { password: !!a.password, passkeys: n!.passkeys, recovery: n!.recovery > 0, trusted: n!.trusted, gen1: !!env.GEN1 && !!a.gen1 && !a.gen1_wanted && !a.gen1_gone, ...(a.gen1_gone ? { older: 'gone' as const } : a.gen1 && !a.gen1_made ? { older: 'here' as const } : {}), renew: !!a.renew,
       ...(n!.older && await oldLeft(env, a) ? { oldKey: true } : {}), ...(n!.earlier ? { earlier: true } : {}) }, epoch: a.epoch, fresh, created: iso(a.created),
-    units: unitsOf(a), quiet: a.quiet, off: parsed<MeOut['off']>(a.off) ?? [], ride: a.ride, ...(a.leaves ? { leaves: iso(a.leaves) } : {}), setup: { shut: !!a.setup_shut },
+    units: unitsOf(a), quiet: a.quiet, off: parsed<MeOut['off']>(a.off) ?? [], ride: a.ride, ...(a.leaves ? { leaves: iso(a.leaves), ...(a.leaves_by ? { removed: true as const } : {}) } : {}), setup: { shut: !!a.setup_shut },
     emailProved: !!provedOf(a),
   };
 }
