@@ -1,4 +1,4 @@
-// The places someone kept in the first generation's Weather without signing in, for Weather to offer above its forecast. Nothing for nearly everyone.
+// The places someone kept in the first generation's Weather without signing in, for Weather to offer beside its forecast, or where there's none. Nothing for nearly everyone.
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Button, Card, Glyph, Label, Row, Rows, Stack, Text, say } from '@inflite/ui';
 import { early } from '../../left/names.ts';
@@ -15,10 +15,15 @@ type Places = typeof import('../../left/places.ts');
 async function some(): Promise<boolean> {
   if (early()) return false; if (location.hash.startsWith('#places=')) return true; try { if (localStorage.getItem('wx:places')) return true; } catch { /* storage is off */ } return !indexedDB.databases || (await indexedDB.databases()).some((d) => d.name === 'inflite2-left');
 }
-export function Brought() {
+interface Found { of: Places; spots: Spot[]; /** whoever's signed in */ who?: string }
+/** Taken in as Weather opens, whatever it goes on to show, so that what an address hands over is never lost. Null while there's none. */
+export function useBrought(): Found | null {
   const [of, got] = useState<Places | null>(null); useEffect(() => { void some().then(async (yes) => { if (!yes) return; const p = await load.quietly(() => import('../../left/places.ts')); await p.offer(); got(p); }).catch(() => {}); }, []);
-  const spots = of?.spots.value; return !of || !spots?.length || state.value === 'opening' ? null : me.value ? <Offer of={of} spots={spots} who={me.value.account} /> : <Here spots={spots} />;
+  const spots = of?.spots.value; return !of || !spots?.length || state.value === 'opening' ? null : { of, spots, who: me.value?.account };
 }
+export const Brought = ({ from: { of, spots, who } }: { from: Found }) => who ? <Offer of={of} spots={spots} who={who} /> : <Here spots={spots} />;
+/** The way in to keep places, for someone who isn't signed in. */
+export const KeepPlaces = ({ these }: { these?: boolean }) => <Card title="Keep your places" actions={<Button href="/signin">Sign in</Button>}>{`Sign in to ${these ? 'add them to your places' : 'save places'} and to see the weather beside your day.`}</Card>;
 /** Signed in: once, whether or not they're theirs. */
 function Offer({ of, spots, who }: { of: Places; spots: Spot[]; who: string }) {
   const doing = useDoing(), { data, error } = useRoute('items.list', { query: { type: 'place', limit: 100 } }, { fresh: 60e3 }), home = me.value?.home, news = useMemo(() => newTo(spots, [...home ? [home] : [], ...(data?.items ?? []).flatMap((i) => i.type === 'place' && i.data.saved ? [i.data] : [])]), [spots, data, home]);
@@ -30,5 +35,10 @@ function Offer({ of, spots, who }: { of: Places; spots: Spot[]; who: string }) {
   const no = () => void doing.run(async () => { await of.notMine(); say(news.length === 1 ? 'It won’t be offered again' : 'They won’t be offered again', again); }, 'no');
   return <Card title={`This device had ${count(news.length, 'place')} saved`} actions={<><Button disabled={!!doing.busy} onClick={add}>{news.length === 1 ? 'Add it' : 'Add them'}</Button><Button kind="plain" disabled={!!doing.busy} onClick={no}>Not mine</Button></>}>{placesSaid(news.map((s) => s.name))}<Trouble of={doing.error} /></Card>;
 }
+const FEW = 3;
 /** Nobody's signed in, so there's nowhere to keep them but here: each opens its own weather, and they're offered again to whoever comes in. */
-const Here = ({ spots }: { spots: Spot[] }) => <div><Label>Saved on this device</Label><Stack gap={2}><Rows>{spots.map((s) => <Row key={`${s.lat},${s.lon}`} lead={<Glyph name="pin" />} title={s.name} href={spotHref({ lat: s.lat, lon: s.lon, label: s.name })} end={<Glyph name="next" />} />)}</Rows><Text size={2} tone="mut">Sign in to add them to your places.</Text></Stack></div>;
+function Here({ spots }: { spots: Spot[] }) {
+  const [every, more] = useState(false);
+  return <div><Label>Saved on this device</Label><Stack gap={3}><Rows>{(every ? spots : spots.slice(0, FEW)).map((s) => <Row key={`${s.lat},${s.lon}`} lead={<Glyph name="pin" />} title={s.name} href={spotHref({ lat: s.lat, lon: s.lon, label: s.name })} end={<Glyph name="next" />} />)}</Rows>
+    {!every && spots.length > FEW && <Button kind="plain" label={`Show all ${spots.length} places saved on this device`} onClick={() => more(true)}>{`Show all ${spots.length}`}</Button>}<KeepPlaces these /></Stack></div>;
+}
