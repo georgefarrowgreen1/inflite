@@ -32,6 +32,8 @@ test('what’s to do is one list: five, then the rest, each ticked where it is o
 test('a to-do that repeats stays ticked until its next day is known, and one more press changes nothing', { timeout: 60_000 }, async () => {
   const bins = await c.maya.make({ type: 'task', title: 'Feed the cat', data: { due: c.today, repeat: { every: 'day', interval: 1 } } }), due = async () => { const i = await named('Feed the cat'); return i.type === 'task' ? i.data.due : undefined; }; assert.equal(bins.type, 'task');
   await open('/'); const box = list().getByRole('checkbox', { name: 'Feed the cat' }), count = () => main().getByRole('heading', { name: /^To do, \d+ things? left$/ }).first().evaluate((e) => e.getAttribute('aria-label')!); await box.waitFor(); const was = await count();
+  // (it can be on Day before this device has its own copy, and only one it has can be ticked with no connection)
+  await until(() => p.evaluate((id) => !!hands.data.items.now(id), bins.id), (x) => x);
   try {
     await p.context().setOffline(true); await p.evaluate(() => dispatchEvent(new Event('offline'))); await box.click(); await p.getByText('“Feed the cat” is done').waitFor(); await p.waitForTimeout(400); assert.equal(await box.isChecked(), true); assert.notEqual(await count(), was);
     await box.click(); await p.waitForTimeout(200); assert.equal(await box.isChecked(), true, 'the way back is Undo');
