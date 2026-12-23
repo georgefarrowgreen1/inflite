@@ -10,7 +10,7 @@ export type Repeat = NonNullable<ItemData['event']['repeat']>;
 export interface Draft {
   kind: AddKind; title: string; space: string;
   /** the first day, or when it's due; and the last, when that's another */ day: string; until: string; from: string; to: string; allDay: boolean;
-  /** the clocks it's kept on, for a repeat */ zone: string; repeat: Repeat | null; /** minutes before; a whole day counts back from nine that morning */ alerts: number[];
+  /** the clocks it's kept on, for a repeat */ zone: string; repeat: Repeat | null; /** a copy of a repeat: the times it's left out */ except?: string[]; /** minutes before; a whole day counts back from nine that morning */ alerts: number[];
   /** event: ids of people */ people: string[]; /** event: times to vote on, instead of one */ vote: boolean; times: { id: string; day: string; from: string }[];
   /** where, in words */ place: string; notes: string; /** list: one on each line */ lines: string; sealed: boolean;
   /** place */ at: { lat: number; lon: number } | null; address: string;
@@ -108,7 +108,7 @@ export function newItemOf(d: Draft): NewItem {
   const title = d.title.trim(), base = { title, space: d.space }, text = (s: string) => s.trim() || undefined, repeat = d.repeat ?? undefined;
   switch (d.kind) {
     case 'event': {
-      const data = { zone: d.zone, location: text(d.place), notes: text(d.notes), repeat: d.vote ? undefined : repeat, alerts: d.alerts.length ? [...new Set(d.alerts)].sort((a, b) => a - b) : undefined, people: d.people.length ? d.people : undefined };
+      const data = { zone: d.zone, location: text(d.place), notes: text(d.notes), repeat: d.vote ? undefined : repeat, ...(!d.vote && repeat && d.except?.length ? { except: d.except } : {}), alerts: d.alerts.length ? [...new Set(d.alerts)].sort((a, b) => a - b) : undefined, people: d.people.length ? d.people : undefined };
       if (d.vote) return { type: 'event', ...base, data: { ...data, poll: { options: d.times.map((t) => ({ id: t.id, starts: instantOn(d.zone, t.day, t.from) })) } } };
       if (d.allDay) return { type: 'event', ...base, allDay: d.day, ...(d.until > d.day ? { allDayUntil: d.until } : {}), data };
       return { type: 'event', ...base, starts: instantOn(d.zone, d.day, d.from), ...(d.to ? { ends: instantOn(d.zone, endDay(d), d.to) } : {}), data };

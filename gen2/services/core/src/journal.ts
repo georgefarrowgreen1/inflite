@@ -15,8 +15,8 @@ type Kept = Entry & { undone: number | null };
 type Shown = Awaited<ReturnType<Core['journal.list']>>['entries'][number];
 /** How long a change can be taken back. After that, what was there before is forgotten (tidy). */
 export const KEPT = 30 * 864e5;
-/** An entry about many things made at once, all of one type, that nothing else was told of: a statement's payments. */
-export interface Together { type: ItemType; /** the bills they settled, by the entry that says so */ bills?: Its[]; /** the account's balance it changed, likewise */ balance?: Its }
+/** An entry about many things made at once, all of one type, that nothing else was told of: a statement's payments, or what was in a file. */
+export interface Together { type: ItemType; /** the bills they settled, by the entry that says so */ bills?: Its[]; /** the account's balance it changed, likewise */ balance?: Its; /** what brought them, when it wasn't a statement: a file, or a move from the older InFlite */ source?: string; /** a file's: how many, and what it's called */ n?: number; from?: string }
 interface Its { id: string; title: string }
 const many = (e: Kept) => e.did === 'said' && e.after !== null;
 /** Why this can't be undone, or null when it can. `row` is the item as it is now. */
@@ -62,13 +62,32 @@ async function further(c: Ctx, from: string): Promise<void> {
 async function takeBack(c: Ctx, e: Kept): Promise<{ entry: Shown; item: null; left: string[] }> {
   const db = c.env.DB, type = typeOf(e)!, me = c.actor.account; if (!mayWrite(c.actor, type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   const reason = stopped(e, undefined, (s) => s === me, +c.now); if (reason) throw new Refused('cannot', reason);
-  const r = await sweep(db, { where: "owner = ?1 AND space = ?1 AND type = ?2 AND source = 'statement' AND created = ?3 AND version = 1", binds: [me, type, e.at], keep: false, now: +c.now });
+  const { bills: paid = [], balance, source = 'statement', from } = JSON.parse(e.after!) as Together, left: string[] = [];
+  const r = await sweep(db, { where: 'owner = ?1 AND space = ?1 AND type = ?2 AND source = ?4 AND created = ?3 AND version = 1', binds: [me, type, e.at, source], keep: false, now: +c.now });
   // (and what those payments settled is owed again, and the balance as it was, in the same tap: each by its own entry, as if it had been undone by itself)
-  const { bills: paid = [], balance } = JSON.parse(e.after!) as Together, left: string[] = [], put = async ({ id, title }: Its) => { try { await undo(c, id); return 1; } catch (x) { if (!(x instanceof Refused) || x.code === 'broken') throw x; if (x.code !== 'already_done') left.push(title); return 0; } };
+  const put = async ({ id, title }: Its) => { try { await undo(c, id); return 1; } catch (x) { if (!(x instanceof Refused) || x.code === 'broken') throw x; if (x.code !== 'already_done') left.push(title); return 0; } };
   let bills = 0; for (const b of paid) bills += await put(b); const held = balance ? await put(balance) : 0; if (held) await further(c, balance!.id); const back = [...(held ? ['the balance'] : []), ...(bills ? [count(bills, 'bill')] : [])];
-  const names = left.map((t) => `“${t}”`), say = `Took back ${count(r.count, 'payment')} read from a statement${back.length ? `, and put ${listOf(back)} back as ${held + bills === 1 ? 'it was' : 'they were'}` : ''}${left.length ? `. ${listOf(names)} ${left.length === 1 ? 'has been changed since, so it stays as it is' : 'have been changed since, so they stay as they are'}` : ''}`;
+  const names = left.map((t) => `“${t}”`), say = source !== 'statement' ? await stays(c, e, type, source, `Took back ${counted(type, r.count)}${from ? ` from “${from}”` : ''}`, left) : `Took back ${count(r.count, 'payment')} read from a statement${back.length ? `, and put ${listOf(back)} back as ${held + bills === 1 ? 'it was' : 'they were'}` : ''}${left.length ? `. ${listOf(names)} ${left.length === 1 ? 'has been changed since, so it stays as it is' : 'have been changed since, so they stay as they are'}` : ''}`;
   await db.batch([db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(e.id, +c.now), ...journalled(db, [{ ...said(c, me, say, 'you', c.actor.name), undoes: e.id }])]);
   c.touch(me, 'items', r.seqs.get(me)); const [entry] = await shown(db, c.actor, [{ ...e, undone: +c.now }], +c.now); return { entry: entry!, item: null, left };
+}
+const counted = (type: ItemType, n: number) => type === 'person' ? count(n, 'person', 'people') : count(n, type);
+/** What's still here of what's been taken back, and why. The first few are named, for whoever undid it. */
+async function stays(c: Ctx, e: Kept, type: ItemType, source: string, say: string, left: string[]): Promise<string> {
+  const { results } = await c.env.DB.prepare("SELECT title FROM items WHERE owner = ?1 AND source = ?4 AND type = ?2 AND created = ?3 AND deleted IS NULL ORDER BY title").bind(c.actor.account, type, e.at, source).all<{ title: string }>(), n = results.length;
+  left.push(...results.slice(0, 5).map((x) => x.title)); return n ? `${say}. ${n === 1 ? 'One has been changed or shared since, so it stays as it is' : `${n.toLocaleString('en-GB')} have been changed or shared since, so they stay as they are`}` : say;
+}
+/* ---- from a file ---- */
+/** One reading of a file, over however many calls it comes in. It has one line of history, begun with the first of it, and everything it gives is as old as that line: that's how it's all found again. */
+export interface Reading { id: string; at: number; /** how many so far */ n: number; begun: boolean }
+export async function reading(c: Ctx, batch: string): Promise<Reading> {
+  const id = `jrn_${batch}`, e = await c.env.DB.prepare('SELECT at, after, undone FROM journal WHERE id = ?1 AND account = ?2').bind(id, c.actor.account).first<Pick<Kept, 'at' | 'after' | 'undone'>>();
+  return { id, at: e?.at ?? +c.now, n: e?.after && !e.undone ? (JSON.parse(e.after) as Together).n ?? 0 : 0, begun: !!e };
+}
+/** Goes in with what was just made, so that the line always says how much has come. (Taken back while it was still coming in, it can be again.) */
+export function broughtIn(c: Ctx, r: Reading, made: Row[]): D1PreparedStatement[] {
+  const { type, chip } = made[0]!, n = r.n + made.length, from = chip ?? 'a file', say = `Added ${counted(type, n)} from “${from}”`, after = JSON.stringify({ type, source: 'file', n, from } satisfies Together);
+  return r.begun ? [c.env.DB.prepare('UPDATE journal SET say = ?2, after = ?3, undone = NULL WHERE id = ?1').bind(r.id, say, after)] : journalled(c.env.DB, [{ ...said(c, c.actor.account, say, 'you', c.actor.name), id: r.id, at: r.at, after }]);
 }
 /** Undoes one entry. Throws `cannot`, with the reason, if it can't be done. */
 export async function undo(c: Ctx, id: string, why: Why = {}): Promise<{ entry: Shown; item: Item | null; left?: string[] }> {

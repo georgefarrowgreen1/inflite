@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { Banner, Button, DayNote, Detail, Empty, Facts, Label, Line, Row, Rows, Sheet, Stack, Text, Waiting, say, useNarrow } from '@inflite/ui';
 import { call, load, me, refresh, useRoute } from '../data.ts';
 import { at, go, useTitle, type ScreenProps } from '../router.ts';
+import { BringFile } from '../parts/bring.tsx';
 import { Connect } from '../parts/connect.tsx';
 import { Trouble, useDoing } from '../parts/doing.tsx';
 import { byLink, connected, kindOf, mayDo, returned, saidOnce, type Connection } from '../parts/getting-in.ts';
@@ -23,7 +24,7 @@ export default function Connections({ params, query }: ScreenProps) {
   return <Detail title="Connections" lead="Each one reads only what it says, and you can stop it at any time."><Ready of={all} what="Your connections" lines={5}>{({ connections }) => { const on = connections.filter(connected), off = connections.filter((c) => c.state === 'off'), soon = connections.filter((c) => c.state === 'soon'), said = back && returned(back, connections); return <Stack>
     {said && <Banner tone={said.ok ? undefined : 'bad'} action={!said.ok && connections.some((c) => c.id === said.id) ? <Button href={`/settings/connections/${said.id}`}>Try again</Button> : undefined}>{said.say}</Banner>}
     {group('Connected', on)}{!on.length && <Text>Nothing’s connected yet. A calendar’s a good one to start with.</Text>}
-    {group(on.length ? 'You could add' : 'Choose one', off)}{group('Waiting on someone else', soon)}</Stack>; }}</Ready></Detail>;
+    {group(on.length ? 'You could add' : 'Choose one', off)}{group('Waiting on someone else', soon)}<BringFile /></Stack>; }}</Ready></Detail>;
 }
 /** One that isn't in the list. What has moved here from the older InFlite isn't something it's connected to any more, and it says so. */
 function Elsewhere({ id }: { id: string }) {

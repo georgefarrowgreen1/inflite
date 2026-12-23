@@ -20,3 +20,7 @@ test('left as it is, it stays so across going back and coming again', async () =
 test('turned on there by hand after it was brought here: going back keeps both', async () => {
   const w = await across(); await w.go(); await w.bring(); await w.old.order({ area: 'weather', do: 'late' }); await w.go(); await w.run('back'); const { rain, warn } = (await w.choices()).older!; assert.deepEqual([rain.sort(), warn.sort()], [['Keswick', 'Lewes'], ['Lewes', 'Whitby']]);
 });
+test('what was brought is taken back in one tap, and isn’t brought again', async () => {
+  const w = await across(), log = async () => (await w.core.ok(w.me, 'journal.list')).entries; await w.go(); const [e] = await log(); assert.equal(e!.undo, 'can'); await w.core.ok(w.me, 'journal.undo', { params: { id: e!.id } }); assert.deepEqual((await log()).map((x) => [x.say, x.undo]), [['Took back 5 places', 'cannot'], ['Brought 5 places from the older InFlite', 'done']]);
+  assert.deepEqual(await w.items(), []); const a = await w.go(); assert.deepEqual([a.state, a.left[0], await w.items()], ['on', '5 you’ve removed here are left out.', []]);
+});

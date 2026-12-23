@@ -106,7 +106,9 @@ test('a space: what’s in it, its name, and who may do what', { timeout: 60_000
 });
 test('someone who can only look sees what’s there, and no button that would be refused', { timeout: 40_000 }, async () => {
   const a = c.ada.device.page; await open(`/space/${c.ids.club}`, a); await a.getByText('but not change it', { exact: false }).waitFor(); assert.deepEqual((await a.locator('main').getByRole('button').allTextContents()).filter((x) => /Add|Rename|Invite|Close|Remove/.test(x)), []); assert.deepEqual(await look(a, 'only-look', out, { long: true }), []); await a.setViewportSize(WIDE.viewport);
-  await open(`/item/${c.ids.vote}`, a); assert.equal(await pane(a).getByRole('button', { name: /^(More for|Change|Remove|Who can|Link|Settle|Undo)/ }).count(), 0); await open(`/trip/${c.ids.lisbon}`, a); await pane(a).getByText('This trip isn’t here').waitFor();
+  await open(`/item/${c.ids.vote}`, a); assert.equal(await pane(a).getByRole('button', { name: /^(Change|Remove|Who can|Link|Settle|Undo)/ }).count(), 0);
+  // (it’s been settled by now, so it can be taken away, and there’s nothing else to do with it)
+  await pane(a).getByRole('button', { name: /^More for/ }).click(); assert.deepEqual(await a.getByRole('menuitem').allInnerTexts(), ['Make my own copy', 'Save as a file']); await a.keyboard.press('Escape'); await open(`/trip/${c.ids.lisbon}`, a); await pane(a).getByText('This trip isn’t here').waitFor();
   await open(`/space/${c.ids.club}`, a); await button('Leave', a).click(); await sheet(a).getByRole('button', { name: 'Leave', exact: true }).click(); await a.getByText('You’ve left Hill club').waitFor(); await until(async () => (await c.ada.ok('spaces.list', '/v2/spaces')).spaces, (x) => !x.some((y) => y.id === c.ids.club));
 });
 test('someone new is told where to begin', { timeout: 40_000 }, async () => {
