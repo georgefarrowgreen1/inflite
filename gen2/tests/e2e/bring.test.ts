@@ -37,6 +37,8 @@ test('what isn’t one says so, and another can be chosen; what fails can be tri
 });
 test('by keyboard, the cursor’s on what can be done next: once a file’s chosen, and when it couldn’t be added', { timeout: 60_000 }, async () => {
   p = c.tom.device.page; const on = async (want: string) => { await p.waitForFunction((w) => document.activeElement?.textContent === w, want); }, ctx = c.tom.device.context, by = async (name: string, f: string, text: string) => { await sheet().getByRole('button', { name, exact: true }).focus(); const [ask] = await Promise.all([p.waitForEvent('filechooser'), p.keyboard.press('Enter')]); await ask.setFiles({ name: f, mimeType: '', buffer: Buffer.from(text) }); };
+  // (heard all through: Playwright stops and starts catching the chooser with whoever listens, and a key pressed in between opens the browser's own)
+  p.on('filechooser', () => {});
   await start(); await by('Choose a file', 'export.zip', 'PK\u0003\u0004'); await sheet().getByText(/^That’s a zip file/).waitFor(); await on('Choose a file'); await by('Choose a file', 'Fixtures.ics', cal(ev(1))); await sheet().getByText('1 event', { exact: true }).waitFor(); await on('Choose another file');
   await ctx.route('**/v2/import', (r) => r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: { code: 'broken', message: 'Something went wrong. Try again in a moment.' } }) })); await sheet().getByRole('button', { name: 'Add 1 event' }).focus(); await p.keyboard.press('Enter'); await sheet().getByText('Something went wrong', { exact: false }).waitFor(); await on('Add 1 event');
   await ctx.unroute('**/v2/import'); await p.keyboard.press('Enter'); await gone(); await p.getByText('1 event added.').waitFor(); p = c.maya.device.page;
