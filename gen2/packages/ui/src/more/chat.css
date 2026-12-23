@@ -16,6 +16,8 @@
 .i-chat-head p > * { vertical-align: middle; } .i-chat-head p > .i-glyph { width: 1em; height: 1em; vertical-align: -.125em; }
 .i-chat-head p > * + * { margin-inline-start: var(--s2); }
 @media (min-width: 1080px) { .i-chat-head { padding-inline-start: 0; } }
+/* (where the words are twice the size on a small phone, there's room for the name or the picture. The name's the one that's needed) */
+.i-chat-head { container-type: inline-size; } @container (max-width: 11rem) { .i-chat-head > .i-av { display: none; } }
 .i-chat-in { flex: 1; display: grid; align-content: end; gap: var(--s3); padding-block: var(--s3); }
 .i-chat-in:has(> .i-empty, > .i-stack) { align-content: center; }
 .i-chat-bar { position: sticky; inset-block-end: 0; z-index: 6; display: grid; gap: var(--s2); padding: var(--s2) 0 calc(var(--s3) + env(safe-area-inset-bottom)); background: var(--surface); }
