@@ -29,11 +29,11 @@ export function nearlySaid(r: Room): string | null {
 }
 function InAll({ r, of }: { r: Room; of: Read<Room> }) {
   const [asking, ask] = useState(false), doing = useDoing(), files = Math.max(0, r.used - r.versions - r.bin), near = nearlySaid(r), share = (n: number) => r.limit > 0 ? n / r.limit : 0;
-  // (only what was there when it was looked at: a file replaced since keeps what it was before)
-  const clear = async () => { const before = new Date(of.at).toISOString(), got = await doing.run(() => call('versions.empty', { body: { before } })); if (!got.ok) return; ask(false); say(got.got.count ? 'Earlier versions are cleared' : 'There was nothing to clear'); await of.refresh(); refresh((name) => name === 'file.versions'); };
+  // (only what was there when it was looked at, by InFlite's clock and not this device's: a file replaced since keeps what it was before)
+  const clear = async () => { const got = await doing.run(() => call('versions.empty', { body: { before: r.now } })); if (!got.ok) return; ask(false); say(got.got.count ? 'Earlier versions are cleared' : 'There was nothing to clear'); await of.refresh(); refresh((name) => name === 'file.versions'); };
   return <><Card><Stack gap={3}><Meter label={`${sizeName(r.used)} used`} said={`of ${sizeName(r.limit)}`} parts={[{ share: share(files), name: `Files, ${sizeName(files)}` }, ...(r.versions > 0 ? [{ share: share(r.versions), name: `Earlier versions, ${sizeName(r.versions)}` }] : []), ...(r.bin > 0 ? [{ share: share(r.bin), name: `The Bin, ${sizeName(r.bin)}` }] : [])]} />
     {near ? <Banner tone="bad">{near}</Banner> : !r.count && <Text size={2} tone="mut">Files you add, and pictures in your notes, are counted here.</Text>}
-    <Button wide href="/bin">Open the Bin</Button>{r.versions > 0 && <Button wide disabled={!online.value} onClick={() => { doing.clear(); ask(true); }}>Clear earlier versions</Button>}{r.versions > 0 && <NeedsConnection>Clearing earlier versions needs a connection.</NeedsConnection>}</Stack></Card>
+    {r.bin > 0 && <Button wide href="/bin">Open the Bin</Button>}{r.versions > 0 && <Button wide disabled={!online.value} onClick={() => { doing.clear(); ask(true); }}>Clear earlier versions</Button>}{r.versions > 0 && <NeedsConnection>Clearing earlier versions needs a connection.</NeedsConnection>}</Stack></Card>
     {asking && <Sheet title="Clear earlier versions?" onClose={() => ask(false)} footer={<Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void clear(); }}>{doing.busy ? 'Clearing them' : 'Clear them'}</Button>}><Stack><Text>{`You get ${sizeName(r.versions)} back. Your files stay as they are now, but nobody can bring back what they were before.`}</Text><Trouble of={doing.error} /><NeedsConnection /></Stack></Sheet>}</>;
 }
 function Largest({ all }: { all: Room['largest'] }) {

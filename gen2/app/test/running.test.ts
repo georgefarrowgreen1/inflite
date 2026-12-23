@@ -3,7 +3,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 import { BY_JOB, briefly, checksOf, copied, fromPeople, inTurn, jobsOf, latelyOf, needsOf, partsOf, reportSaid, runningSaid, verdictOf, type Look } from '../src/parts/running.ts';
 
 const zone = 'Europe/London', now = Date.parse('2026-12-22T14:02:00Z'), t = { now, zone }, ago = (min: number) => new Date(now - min * 60e3).toISOString(), SILENT = 'It isn’t answering.';
-const SERVICES = ['web', 'identity', 'core', 'mail', 'live', 'routes'], PEOPLE = 'The part that keeps people’s things isn’t answering.';
+const SERVICES = ['web', 'identity', 'core', 'mail', 'chat', 'live', 'routes'], PEOPLE = 'The part that keeps people’s things isn’t answering.';
 const look = (o: Partial<Look> = {}): Look => ({ state: 'fine', parts: SERVICES.map((service) => ({ service, ok: true, ms: 40 })), troubles: [], gave: [], jobs: [{ name: 'Daily tidy', at: '2026-12-22T03:17:00Z', ok: true }], checks: [{ at: ago(4), by: 'itself', ok: true, version: '2.1.2' }], numbers: [], unsure: 0, ...o });
 const down = (service: string, say = SILENT) => SERVICES.map((s) => s === service ? { service: s, ok: false, ms: 900, say } : { service: s, ok: true, ms: 40 });
 const trouble = (code: string, o: Partial<Look['troubles'][number]> = {}): Look['troubles'][number] => ({ code, what: 'Notifications aren’t being sent.', service: code.split('.')[0]!, first: '2026-12-22T09:12:00Z', last: ago(3), times: 14, state: 'open', ...o });
@@ -23,17 +23,17 @@ test('a part that’s down is one thing, however many ways it was noticed', () =
   const l = { parts: down('core'), troubles: [trouble('core.failing', { what: PEOPLE }), trouble('check.failed', { service: 'web', what: `The part that keeps people’s things: ${SILENT}`, times: 1 })] };
   assert.deepEqual(said(l), [['Day and Library aren’t answering', 'Days, notes and files can’t be opened. 14 times since 09:12.']]); assert.deepEqual(latelyOf(look(l), t), [], 'nor is it said again further down');
   assert.deepEqual(said({ parts: down('mail') }), [['Mail isn’t answering', 'Mail can’t be read or sent.']]); assert.deepEqual(said({ parts: down('live', 'It can’t say how it is.') }), [['Notifications and connections can’t say how they are', 'They may still be working.']]);
-  assert.deepEqual(said({ parts: down('web', 'Nobody can sign in: it answered 503.') }), [['Nobody can sign in: it answered 503', 'The app']]); assert.deepEqual(said({ parts: down('chat').concat({ service: 'chat', ok: false, ms: 9, say: SILENT }) }), [['Chat isn’t answering', 'What it does will have to wait.']], 'one this page has never heard of');
+  assert.deepEqual(said({ parts: down('web', 'Nobody can sign in: it answered 503.') }), [['Nobody can sign in: it answered 503', 'The app']]); assert.deepEqual(said({ parts: down('chat') }), [['Chat isn’t answering', 'Messages can’t be read or sent.']]); assert.deepEqual(said({ parts: down('post').concat({ service: 'post', ok: false, ms: 9, say: SILENT }) }), [['Post isn’t answering', 'What it does will have to wait.']], 'one this page has never heard of');
 });
 test('once it’s answering again it says so, until an hour has gone by', () => {
   assert.deepEqual(said({ troubles: [trouble('core.failing', { what: PEOPLE, times: 3 })] }), [['The part that keeps people’s things isn’t answering', '3 times since 09:12. It’s answering now.']]);
   assert.deepEqual(said({ troubles: [trouble('check.failed', { service: 'web', what: `Mail: ${SILENT}`, times: 1, first: '2026-12-22T13:42:00Z', last: '2026-12-22T13:42:00Z' })] }), [['A check InFlite makes of itself failed', `Mail: ${SILENT} Once, at 13:42.`]]);
 });
 test('a part that’s only unhappy about one job is that job, and isn’t said to be down', () => {
-  const say = 'A message should have gone by now, and hasn’t.', l = look({ parts: down('mail', say), jobs: [{ name: 'Sending mail', at: ago(0), ok: false, say }, { name: 'Daily tidy', at: '2026-12-20T03:17:00Z', ok: false, say: 'It hasn’t run since then.' }] });
-  assert.deepEqual(needsOf(l, t).map((n) => [n.title, n.detail]), [['Sending mail', say], ['Daily tidy', 'Last ran on 20 December at 03:17. It hasn’t run since then.']]); assert.deepEqual(partsOf(l).find((p) => p.name === 'Mail'), { name: 'Mail', state: 'needs', detail: say });
-  assert.deepEqual(jobsOf(l, t).map((j) => [j.name, j.state, j.detail]), [['Sending mail', 'needs', say], ['Daily tidy', 'needs', 'Last ran on 20 December at 03:17. It hasn’t run since then.']]);
-  assert.deepEqual(said({ parts: down('mail', 'Something in it needs looking at.'), jobs: [{ name: 'Sending mail', at: ago(0), ok: false }] }), [['Sending mail', 'It didn’t finish.']]);
+  const say = 'A message should have gone by now, and hasn’t.', l = look({ parts: down('mail', say), jobs: [{ name: 'Sending mail', at: ago(0), ok: false, say }, { name: 'Daily tidy', at: '2026-12-20T03:17:00Z', ok: false, say: 'The daily tidy has missed a night. Nobody who’s asked to leave goes until it runs.' }] });
+  assert.deepEqual(needsOf(l, t).map((n) => [n.title, n.detail]), [['A message should have gone by now, and hasn’t', 'Sending mail'], ['The daily tidy has missed a night', 'Nobody who’s asked to leave goes until it runs. Daily tidy last ran on 20 December at 03:17.']], 'what’s wrong, and under it which job that was'); assert.deepEqual(partsOf(l).find((p) => p.name === 'Mail'), { name: 'Mail', state: 'needs', detail: say });
+  assert.deepEqual(jobsOf(l, t).map((j) => [j.name, j.state, j.detail]), [['Sending mail', 'needs', say], ['Daily tidy', 'needs', 'Last ran on 20 December at 03:17. The daily tidy has missed a night. Nobody who’s asked to leave goes until it runs.']]);
+  assert.deepEqual(said({ parts: down('mail', 'Something in it needs looking at.'), jobs: [{ name: 'Sending mail', at: ago(0), ok: false }] }), [['Sending mail didn’t finish', '']]);
 });
 test('what was given up on is put together, and can all be tried again at once', () => {
   const l = look({ gave: [gave('a'), gave('b', { at: ago(5) }), gave('c', { what: 'Sending a message from a connected mailbox' })], troubles: [trouble('live.deliver', { what: 'Webhooks aren’t being told what changed.' })] }), needs = needsOf(l, t);
@@ -52,7 +52,7 @@ test('older accounts too many to believe, and a watch that has stopped', () => {
 });
 test('while what keeps count of trouble isn’t answering, it doesn’t say that the rest is fine', () => {
   for (const say of [SILENT, 'It can’t say how it is.']) { const l = look({ parts: down('live', say), checks: [] }); assert.equal(verdictOf(l, needsOf(l, t), now, t).detail, 'With notifications and connections not answering, what else has gone wrong can’t be seen. Looked just now.'); }
-  const l = look({ parts: down('live', 'Its database is over half full.') }); assert.equal(verdictOf(l, needsOf(l, t), now, t).detail, 'Everything else is fine. Looked just now.');
+  const l = look({ parts: down('live', 'The database for connections and notifications is over half full.') }); assert.equal(verdictOf(l, needsOf(l, t), now, t).detail, 'Everything else is fine. Looked just now.');
 });
 test('whatever the server calls trouble is something on the page', () => {
   for (const o of [{ parts: down('core') }, { parts: down('mail', 'Odd.') }, { troubles: [trouble('x.y')] }, { gave: [gave('a')] }, { unsure: 1 }, { jobs: [{ name: 'Room for mail', at: ago(0), ok: false }] }]) assert.equal(needsOf(look(o), t).length, 1, JSON.stringify(o));

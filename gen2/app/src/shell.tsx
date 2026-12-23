@@ -10,7 +10,7 @@ import type { OlderSheet } from './parts/older.tsx';
 import type { ReportSheet } from './parts/report.tsx';
 import { useFaces } from './parts/faces.ts';
 import { holding, whenFree } from './parts/hold.ts';
-import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roomy, type ScreenName, type ScreenProps, type Shown, type Where } from './router.ts';
+import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roomy, upPane, type ScreenName, type ScreenProps, type Shown, type Where } from './router.ts';
 
 /* ---- screens, each fetched when it's first wanted ---- */
 /** One whose file gives null hasn't been made yet: its address is here for what will use it, and says there's nothing at it. */
@@ -136,7 +136,7 @@ function Page() {
   const side = inside ? sideOf(w) : null, pane = w.pane ?? side, name = (w.pane ? w.path : beside.value.href ?? '').split('?')[0];
   // (on a phone what's open covers the rest, so the ride is said over that)
   const ride = mine && !w.whole ? <RideOn who={mine} /> : null, over = narrow && !!w.pane;
-  return <Frame place={w.place} wide={w.wide} whole={w.whole} pinned={inside ? pinned : []} spaces={spaces} settings={on('/settings')} pane={pane ? <OnlyShown.Provider value={!w.pane}>{over && ride}<Show key={`${name} ${times.shut}`} of={pane} pane /></OnlyShown.Provider> : side !== null && <></>} paneOpen={!!w.pane} onClosePane={closePane} onUsePane={openBeside} onScrollPane={holdBeside} paneTitle={pane?.title}>
+  return <Frame place={w.place} wide={w.wide} whole={w.whole} pinned={inside ? pinned : []} spaces={spaces} settings={on('/settings')} pane={pane ? <OnlyShown.Provider value={!w.pane}>{over && ride}<Show key={`${name} ${times.shut}`} of={pane} pane /></OnlyShown.Provider> : side !== null && <></>} paneOpen={!!w.pane} onClosePane={narrow ? upPane : closePane} onUsePane={openBeside} onScrollPane={holdBeside} paneTitle={pane?.title}>
     {!over && ride}{!w.whole && <Notices />}<Show key={w.list.screen} of={w.list} /></Frame>;
 }
 

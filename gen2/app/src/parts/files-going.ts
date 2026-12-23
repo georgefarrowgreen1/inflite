@@ -11,7 +11,7 @@ import { keyFor, type FilesDb, type Put } from './files-db.ts';
 
 export interface To { space?: string; folder?: string; /** a file it takes the place of */ replaces?: string }
 /** How far a file has got, enough to carry on from. */
-export interface Far { key: string; up?: { upload: string; part: number; parts: number }; etags?: (string | null)[]; /** when it was first told that it's all there */ tried?: number }
+export interface Far { key: string; up?: { upload: string; part: number; parts: number }; etags?: (string | null)[] }
 export interface Going extends Far { by: string; id: string; name: string; mime: string; size: number; to: To; at: number }
 export interface Sending { id: string; name: string; /** the file it takes the place of */ replaces?: string; done: number; paused?: boolean; error?: CallFailed }
 export type GoNote = { by: string; id: string } & ({ t: 'at'; now: Sending } | { t: 'add' | 'stop' | 'again' } | { t: 'done'; item: Item | null });
@@ -24,8 +24,6 @@ export interface GoingDeps {
   /** one's in their Library: told in the tab it was added in, or in whichever sent it when that's closed since */ landed(id: string, name: string, item: Item): void;
   say(text: string): void;
 }
-/** How long core remembers an upload that hasn't been finished: under a week. */
-const FORGETS = 6.5 * 864e5;
 
 export function filesGoing(d: GoingDeps) {
   const list = signal<Sending[]>([]), asked = new Map<string, (i: Item | null) => void>(), stops = new Map<string, AbortController>(), stopped = new Set<string>(), elsewhere = new Set<string>(); let life = 0, wake = () => {};
@@ -59,7 +57,7 @@ export function filesGoing(d: GoingDeps) {
   async function send(g: Going): Promise<void> {
     const mine = life, stop = new AbortController(); stops.set(g.id, stop); let now = g, writing: Promise<unknown> = Promise.resolve(); const live = () => mine === life && !stop.signal.aborted;
     // (one after another, and never once it's been stopped, which would bring it back)
-    const note = (p: Partial<Far>) => { now = { ...now, ...p }; const put = now; return writing = writing.then(() => live() ? d.db.write([{ in: 'going', key: key(g.id), put }]) : undefined).catch(() => {}) as Promise<void>; }, afresh = () => note({ key: newId('key'), up: undefined, etags: undefined, tried: undefined });
+    const note = (p: Partial<Far>) => { now = { ...now, ...p }; const put = now; return writing = writing.then(() => live() ? d.db.write([{ in: 'going', key: key(g.id), put }]) : undefined).catch(() => {}) as Promise<void>; }, afresh = () => note({ key: newId('key'), up: undefined, etags: undefined });
     const done = async (item: Item | null) => { await writing; if (!live()) return; await d.db.write(away(g.id)); if (!live()) return; drop(g.id); answer(g.id, item); d.tabs.post({ t: 'done', by: g.by, id: g.id, item }); if (item && !elsewhere.has(g.id)) d.landed(g.id, g.name, item); };
     try {
       const blob = await d.db.get<Blob>('bytes', key(g.id)); if (!live()) return;
@@ -69,9 +67,9 @@ export function filesGoing(d: GoingDeps) {
       catch (e) {
         if (!live()) return; const f = failed(e); if (f.code !== 'not_found' || !now.up || i > 2) { // (InFlite has let go of what was up)
           if (['cannot', 'not_found', 'not_allowed'].includes(f.code) && f.field !== 'leaving') await afresh(); patch(g.id, { error: f, paused: false }); tell(g.id); return; }
-        // (all of it was there and it isn't now: it became a file, whose answer was lost, and that's been removed since)
-        if (now.tried && d.now() - now.tried < FORGETS) { await done(null); return; }
-        // (it waited longer than InFlite keeps the start of a file)
+        // (it became a file, whose answer was lost, and that's been removed since. Core has to say so: anything else that's gone from there is only here now)
+        if (f.field === 'landed') { await done(null); return; }
+        // (it waited longer than InFlite keeps the start of a file, or was refused there and nobody heard why: it's asked again from the start, and says)
         if (!await d.same()) return; await afresh(); told(0, false);
       }
     } finally { if (stops.get(g.id) === stop) stops.delete(g.id); }

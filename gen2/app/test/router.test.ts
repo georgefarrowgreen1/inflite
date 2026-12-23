@@ -18,7 +18,7 @@ test('a week, a month and the Bin are places of their own, and what’s opened f
   for (const by of ['week', 'month']) for (const at of [`/${by}`, `/${by}/2026-12-21`]) { const w = look(at); assert.deepEqual([w.list.screen, w.place, w.wide, w.pane, w.whole], [by, 'day', true, undefined, false], at); assert.deepEqual(w.list.params, at === `/${by}` ? {} : { date: '2026-12-21' }); }
   assert.deepEqual(says('/item/a', '/week/2026-12-21'), ['week', 'item', '/week/2026-12-21']); assert.deepEqual([look('/item/a', '/month').wide, look('/item/a', '/month').place], [true, 'day']);
   const bin = look('/bin?kind=file'); assert.deepEqual([bin.list.screen, bin.list.title, bin.place, bin.pane], ['bin', 'Bin', 'library', undefined]); assert.deepEqual(bin.list.query, { kind: 'file' }, 'narrowed by whatever led to it');
-  assert.deepEqual([MOVED['/library/bin'], MOVED['/trash'], MOVED['/storage']], ['/bin', '/bin', '/settings/storage']);
+  assert.deepEqual([MOVED['/library/bin'], MOVED['/trash'], MOVED['/storage'], MOVED['/mail/box/bin']], ['/bin', '/bin', '/settings/storage', '/bin?kind=mail']);
   for (const part of ['moved', 'storage', 'running']) assert.deepEqual([look(`/settings/${part}`, '/library').pane?.params, look(`/settings/${part}`, '/library').under], [{ section: part }, '/settings']);
 });
 test('each of Fitness’s screens has an address, by itself or beside its list', () => {

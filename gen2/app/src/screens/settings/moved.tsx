@@ -1,4 +1,4 @@
-// Moved from the older InFlite: one block for each thing that moves, whatever moves later. Its words are in ../../parts/moved.ts.
+// From the older InFlite: one block for each thing that moves, whatever moves later. Its words are in ../../parts/moved.ts.
 // Nothing here asks again and again: live says when something has moved on, and the list is read again by itself.
 import type { ComponentType } from 'preact';
 import { useRef, useState } from 'preact/hooks';
@@ -45,7 +45,7 @@ function Block({ of: m, main, full }: { of: Move; main: boolean; full: boolean }
     {stands && <>{stands.rows.length > 0 && <Rows>{stands.rows.map((x) => <Row key={x.id} wrap title={x.title} detail={x.detail} />)}</Rows>}<Stack gap={2}><Said all={post ? [...w.kept, 'Trips and parcels from your old mailbox still arrive.'] : w.kept} /></Stack></>}
     {m.state !== 'offered' && m.state !== 'returning' && <Plain label="Still in the older InFlite" all={m.left} />}
     {act === 'notify' && <Stack gap={3}><Banner>{m.parts.find((p) => p.needs === 'notify')?.note ?? 'Reminders will only reach you if notifications are on here.'}</Banner><Line gap={2}><Button kind={kind} href="/settings/notifications">Turn on notifications</Button><Button disabled={off} onClick={() => start({ quiet: true }, 'quiet')}>{doing.busy === 'quiet' ? 'Moving them' : 'Move without them'}</Button></Line></Stack>}
-    {m.state === 'stuck' && m.parts.some((p) => p.state === 'stuck' && p.needs !== 'answer') && <Stack gap={2}><Line gap={2}><Button kind={act === 'again' ? kind : undefined} disabled={off} onClick={() => start({}, 'again')}>{doing.busy === 'again' ? 'Starting' : 'Try again'}</Button>{w.without && <Button disabled={off} onClick={() => start({ without: true }, 'without')}>{doing.busy === 'without' ? 'Starting' : 'Bring the rest without it'}</Button>}</Line><Text size={2} tone="mut">{safeSaid(m)}</Text></Stack>}
+    {m.state === 'stuck' && m.parts.some((p) => p.state === 'stuck' && p.needs !== 'answer') && <Stack gap={2}><Line gap={2}><Button kind={act === 'again' ? kind : undefined} disabled={off} onClick={() => start({}, 'again')}>{doing.busy === 'again' ? 'Starting' : 'Try again'}</Button>{w.without && <Button disabled={off} onClick={() => start({ without: true }, 'without')}>{doing.busy === 'without' ? 'Starting' : `Bring the rest without ${m.parts.some((p) => / without them\b/.test(p.note ?? '')) ? 'them' : 'it'}`}</Button>}</Line><Text size={2} tone="mut">{safeSaid(m)}</Text></Stack>}
     {act === 'go' && <Line><Button kind={kind} disabled={off} onClick={() => start({}, 'go')}>{doing.busy === 'go' ? 'Starting' : w.go}</Button></Line>}
     {!leaving && <Trouble of={doing.error} />}
     {m.canGoBack && (m.state === 'moved' || m.state !== 'returning' && needsYou(m)) && <Line><Button kind="plain" disabled={!!doing.busy} label={`Go back to the older InFlite with ${w.name}`} onClick={() => { doing.clear(); leave(true); }}>Go back to the older InFlite</Button></Line>}

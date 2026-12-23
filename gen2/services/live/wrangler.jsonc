@@ -35,7 +35,7 @@
     "durable_objects": { "bindings": [{ "name": "ACCOUNT", "class_name": "Account" }] },
     "queues": { "producers": [{ "binding": "JOBS", "queue": "inflite2-next-jobs" }], "consumers": [{ "queue": "inflite2-next-jobs", "max_batch_size": 20, "max_batch_timeout": 1, "max_retries": 10, "dead_letter_queue": "inflite2-next-jobs-dead" }, { "queue": "inflite2-next-jobs-dead", "max_batch_size": 20, "max_retries": 100 }] },
     "services": [{ "binding": "CORE", "service": "inflite2-next-core" }, { "binding": "IDENTITY", "service": "inflite2-next-identity" }, { "binding": "MAIL", "service": "inflite2-next-mail" }, { "binding": "CHAT", "service": "inflite2-next-chat" }, { "binding": "GEN1", "service": "inflite2-next-gen1" }],
-    "vars": { "ORIGIN": "https://2-next.inflite.ai", "APPLE_APP": "", "MOVES": "diary:all" },
+    "vars": { "ORIGIN": "https://2-next.inflite.ai", "APPLE_APP": "", "MOVES": "diary:all,files:all,photo:all" },
     "secrets": { "required": ["GEN2_KEY", "KEEP_KEY"] }
   } }
 }

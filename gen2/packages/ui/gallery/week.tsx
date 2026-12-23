@@ -28,11 +28,11 @@ const crowded = [0, 1, 2, 3, 4, 5].map((i) => bar(i % 3, 3 + i % 4, `All day ${i
 
 const cells: MonthCell[][] = Array.from({ length: 5 }, (_, w) => Array.from({ length: 7 }, (_, d) => {
   const n = w * 7 + d, at = new Date(Date.UTC(2026, 10, 30 + n)), number = at.getUTCDate(), out = at.getUTCMonth() !== 11, one = (title: string, time?: string, x: object = {}) => ({ id: `${n} ${title}`, title, href: `#${title}`, time, ...x });
-  const things = n % 7 === 5 ? [one('Long ride', '09:30', { glyph: 'fitness', maybe: true }), one('Dinner at Ada’s', '19:00')] : n === 22 ? [one('Tom’s away'), one(LONG, '10:00')] : n % 5 === 1 ? [one('Yoga', '18:00', { past: n < 22 })] : n === 23 || n === 21 ? [one('Tom’s away')] : [];
-  return { date: at.toISOString().slice(0, 10), number, said: `${NAMES[d]} ${number} ${out ? (n ? 'January' : 'November') : 'December'}, ${things.length} things`, href: `#${number}`, things, ...(out ? { out } : {}), ...(n === 22 ? { today: true, more: 3 } : {}), ...(n === 26 ? { on: true } : {}) };
+  const things = n % 7 === 5 ? [one('Long ride', '09:30', { glyph: 'fitness', maybe: true }), one('Dinner at Ada’s', '19:00')] : n === 22 ? [one('Tom’s away'), one(LONG, '10:00'), one('Swim', '12:30', { glyph: 'fitness' }), one('Dentist', '16:00'), one('Dinner', '19:00')] : n % 5 === 1 ? [one('Yoga', '18:00', { past: n < 22 })] : n === 23 || n === 21 ? [one('Tom’s away')] : [];
+  return { date: at.toISOString().slice(0, 10), number, said: `${NAMES[d]} ${number} ${out ? (n ? 'January' : 'November') : 'December'}, ${things.length} things`, href: `#${number}`, things, ...(out ? { out } : {}), ...(n === 22 ? { today: true } : {}), ...(n === 26 ? { on: true } : {}) };
 }));
 const Month = (p: Partial<MonthProps> & { note?: string }) => <Page title="Month" name="December" note={p.note}><MonthGrid label="December" heads={NAMES} weeks={cells} {...p} /></Page>;
-const bare = cells.map((w) => w.map((d) => ({ ...d, things: [], more: undefined })));
+const bare = cells.map((w) => w.map((d) => ({ ...d, things: [] })));
 
 export const views: Views = {
   screen: () => <Week />, screenPressed: Pressed, screenWaiting: () => <Week waiting="Not here yet" slots={[]} allDay={[]} />, screenNothing: () => <Week slots={[]} allDay={[]} note="Nothing on this week" />,

@@ -117,7 +117,7 @@ export const binViews: Pick<Handlers<'core', Env>, 'bin.list' | 'bin.restore' | 
     if (!asked) rows.push(...(await db.prepare(`SELECT i.* ${from} AND ${BY_ITSELF} ORDER BY i.deleted DESC, i.n DESC LIMIT ?8`).bind(...v, limit + 1).all<Row & { n: number }>()).results);
     else if (words.length) for await (const r of saying(db, words, (await db.prepare(`SELECT i.n, length(i.data) + coalesce((SELECT length(x.words) FROM inside x WHERE x.item = i.id), 0) AS size ${from} ORDER BY i.deleted DESC, i.n DESC`).bind(...v).all<{ n: number; size: number }>()).results)) { rows.push(r); if (rows.length > limit) break; }
     const page = rows.slice(0, limit), last = page.at(-1), kinds = (await counts)?.results ?? [];
-    return { items: await drawn(c, page, may), next: rows.length > limit && last ? cursorOf(last.deleted!, last.n) : null, kinds: BinKind.options.flatMap((k) => kinds.find((x) => x.kind === k) ?? []) };
+    return { items: await drawn(c, page, may), next: rows.length > limit && last ? cursorOf(last.deleted!, last.n) : null, now: iso(+c.now), kinds: BinKind.options.flatMap((k) => kinds.find((x) => x.kind === k) ?? []) };
   },
   async 'bin.restore'(c) {
     const was = await binned(c, c.params.id); if (!mayWrite(c.actor, was.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');

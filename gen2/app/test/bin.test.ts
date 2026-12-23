@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { atOf, backSaid, detailIn, emptySaid, inOrder, inTurn, itsKind, keyOf, leftSaid, looksFor, manyBackSaid, nameIn, together, untilOf, type Binned, type Gone, type Letter } from '../src/parts/bin.ts';
+import { atOf, backSaid, detailIn, emptySaid, inOrder, inTurn, itsKind, keyOf, leftSaid, looksFor, manyBackSaid, nameIn, together, type Binned, type Gone, type Letter } from '../src/parts/bin.ts';
 const ZONE = 'Europe/London', NOW = Date.parse('2026-12-23T10:00:00Z'), around = { zone: ZONE, now: NOW, placeOf: (id: string) => id === 'spc_home' ? 'Home' : 'Shared' };
 const ago = (ms: number) => new Date(NOW - ms).toISOString(), HOUR = 36e5, DAY = 864e5;
 const thing = (id: string, x: Partial<Binned> = {}): Gone => { const removed = x.removed ?? ago(HOUR); return { of: 'thing', row: { id, type: 'document', kind: 'note', title: id, space: 'me', source: 'inflite', updated: removed, removed, goes: new Date(Date.parse(removed) + 30 * DAY).toISOString(), inside: 0, mine: true, ...x } }; };
@@ -49,13 +49,9 @@ test('what things were in goes back before they do, and the outer folder before 
   const all = [thing('plan', { removed: ago(9) }), letter('l'), thing('outer', { kind: 'folder', removed: ago(10) }), thing('milk', { type: 'task', kind: undefined }), thing('shopping', { kind: 'list' }), thing('inner', { kind: 'folder', removed: ago(20) })];
   assert.deepEqual(inTurn([...all].reverse()).map((x) => x.map((g) => g.row.id)), [['outer'], ['inner'], ['shopping'], ['milk', 'l', 'plan']]); assert.deepEqual(inTurn([]), []);
 });
-test('mail is emptied up to the newest that was shown, or to when it was read if there’s any that doesn’t say when it went in', () => {
-  const rows = (...x: Partial<Letter>[]) => x.map((y) => (letter('x', y) as Extract<Gone, { of: 'letter' }>).row); assert.equal(untilOf(rows({ binned: ago(DAY) }, { binned: ago(HOUR) }), false, NOW), ago(HOUR));
-  assert.equal(untilOf(rows({ binned: ago(DAY) }, { binned: undefined }), false, NOW - 5), ago(5), 'the older InFlite’s own would be counted, and stay'); assert.equal(untilOf(rows({ binned: ago(DAY) }), true, NOW - 5), ago(5), 'there may be some of those further down');
-});
 test('emptying says how many of each, what it frees, and what stays', () => {
-  assert.equal(emptySaid({ things: 41, letters: 0, bytes: 12e8, others: 0 }), 'Remove 41 things for good? That frees 1.2 GB.'); assert.equal(emptySaid({ things: 1, letters: 12, bytes: 0, others: 0 }), 'Remove 1 thing and 12 emails for good?');
-  assert.equal(emptySaid({ things: 0, letters: 1, bytes: 0, others: 3 }), 'Remove 1 email for good? What others added to spaces you share stays until its 30 days are up.'); assert.equal(emptySaid({ things: 0, letters: 0, bytes: 0, others: 3 }), 'Everything here was added by others, to spaces you share. It stays until its 30 days are up.');
+  assert.equal(emptySaid({ things: 41, letters: 0, bytes: 12e8, others: 0 }), 'This removes 41 things for good. That frees 1.2 GB.'); assert.equal(emptySaid({ things: 1, letters: 12, bytes: 0, others: 0 }), 'This removes 1 thing and 12 emails for good.');
+  assert.equal(emptySaid({ things: 0, letters: 1, bytes: 0, others: 3 }), 'This removes 1 email for good. What others added to spaces you share stays until its 30 days are up.'); assert.equal(emptySaid({ things: 0, letters: 0, bytes: 0, others: 3 }), 'Everything here was added by others, to spaces you share. It stays until its 30 days are up.');
 });
 test('its sort is what it’s listed by, a folder with the files; and with no connection it’s still found by its name', () => {
   assert.equal(itsKind(thing('x', { kind: 'folder' })), 'file'); assert.equal(itsKind(thing('x', { type: 'money', kind: 'bill' })), 'money'); assert.equal(itsKind(letter('x')), 'mail'); assert.ok(looksFor('nan’s caf')(thing('Nan’s café'))); assert.ok(looksFor('ada re')(letter('Rent'))); assert.ok(!looksFor('ent')(letter('Rent', { from: 'Tom', address: 't@x.example' }))); assert.ok(!looksFor('x')(thing('x', { sealed: true })), 'nothing sealed is found by a name that isn’t its own');

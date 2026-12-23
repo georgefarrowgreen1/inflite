@@ -39,9 +39,6 @@ export function inTurn(all: Gone[]): Gone[][] {
   const turn = (g: Gone) => g.of === 'letter' || g.row.type !== 'document' ? 2 : g.row.kind === 'folder' ? 0 : g.row.kind === 'list' ? 1 : 2, of = (n: number) => all.filter((g) => turn(g) === n);
   return [...of(0).sort((a, b) => atOf(b) - atOf(a)).map((g) => [g]), of(1), of(2)].filter((x) => x.length > 0);
 }
-/** Up to when mail's Bin is emptied: the newest that's been shown. What the older InFlite put there itself doesn't say when, only that it was there by the time
- *  this was read (`at`), so with any of that, or more that hasn't been read, it's that. */
-export const untilOf = (rows: Letter[], more: boolean, at: number) => new Date(more || rows.some((r) => !r.binned) ? at : Math.max(...rows.map((r) => Date.parse(r.binned!)))).toISOString();
 const bare = (s: string) => s.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
 /** Finds by name with no connection. What's inside things is only found by asking. */
 export function looksFor(q: string): (g: Gone) => boolean {
@@ -83,5 +80,5 @@ export function manyBackSaid(n: number, lost: Gone[], bad: number, why = ''): st
 /** Before it's emptied: what goes, and what doesn't. `others` is how many were added by somebody else. */
 export function emptySaid({ things, letters, bytes, others }: { things: number; letters: number; bytes: number; others: number }): string {
   const goes = [things && count(things, 'thing'), letters && count(letters, 'email')].filter(Boolean).join(' and '); if (!goes) return 'Everything here was added by others, to spaces you share. It stays until its 30 days are up.';
-  return `Remove ${goes} for good?${bytes ? ` That frees ${sizeName(bytes)}.` : ''}${others ? ' What others added to spaces you share stays until its 30 days are up.' : ''}`;
+  return `This removes ${goes} for good.${bytes ? ` That frees ${sizeName(bytes)}.` : ''}${others ? ' What others added to spaces you share stays until its 30 days are up.' : ''}`;
 }

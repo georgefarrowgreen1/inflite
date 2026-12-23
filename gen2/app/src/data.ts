@@ -235,10 +235,7 @@ export async function upload(file: File, to: To = {}, told: (done: number, pause
   const one = async () => {
     for (let n = left.shift(); n !== undefined; n = left.shift()) { const at = n, part = file.slice(at * up.part, (at + 1) * up.part); etags[at] = (await send(() => call('file.part', { params: { id: up.upload, n: at + 1 }, body: part, signal }))).etag; void far?.note({ etags: etags.slice() }); sent += part.size; say(); }
   };
-  await Promise.all(Array.from({ length: Math.min(4, left.length) }, one)); let maybe = !!far?.tried; if (!maybe) await far?.note({ tried: Date.now() });
-  const { item } = await send(() => call('file.finish', { params: { id: up.upload }, body: { etags: etags as string[] }, signal }).catch(async (e: unknown) => {
-    // (whether it may have landed, its answer lost. Refused, it hasn't: one that's then gone from there has to be sent again, not taken for one that's been removed)
-    const { code } = failed(e); if (['offline', 'busy', 'slow_down', 'broken'].includes(code)) maybe = true; else if (code !== 'signed_out' && !(maybe && code === 'not_found')) await far?.note({ tried: undefined }); throw e;
-  })); void shop.pull(); return item;
+  await Promise.all(Array.from({ length: Math.min(4, left.length) }, one));
+  const { item } = await send(() => call('file.finish', { params: { id: up.upload }, body: { etags: etags as string[] }, signal })); void shop.pull(); return item;
 }
 export type { Args };

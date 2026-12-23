@@ -90,7 +90,7 @@ ul, ol { list-style: none; }
 /* the parts of a place, under its title where there's room for them */
 /* (the title is as tall with a line under its name as without, so that going between them moves neither it nor the row) */
 .i-title:has(+ .i-parts) { min-height: 4.375rem; box-sizing: border-box; }
-.i-title:has(+ .i-parts) > :has(h1) { align-self: flex-start; }
+.i-title:has(+ .i-parts) > :is(:has(h1), .i-title-end) { align-self: flex-start; }
 .i-parts { display: flex; flex-wrap: wrap; gap: var(--s1); padding-block-end: var(--s4); margin-block-start: calc(-1 * var(--s1)); }
 .i-parts a { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 14px; border-radius: var(--r-pill); color: var(--mut); font-size: var(--t2); font-weight: 600; text-decoration: none; }
 .i-parts a:hover { background: var(--sunk); color: var(--ink); }

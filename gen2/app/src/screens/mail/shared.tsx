@@ -27,8 +27,8 @@ export function useFromMail(found: boolean): Item[] {
 }
 
 export const DOES: Record<Act, { label: string; glyph: GlyphName }> = { archive: { label: 'Archive', glyph: 'archive' }, inbox: { label: 'Move to inbox', glyph: 'mail' }, later: { label: 'Later', glyph: 'clock' }, bin: { label: 'Bin', glyph: 'bin' }, spam: { label: 'Spam', glyph: 'spam' }, unread: { label: 'Mark as unread', glyph: 'mail' }, read: { label: 'Mark as read', glyph: 'check' }, flag: { label: 'Flag', glyph: 'flag' }, unflag: { label: 'Take the flag off', glyph: 'flag' }, chase: { label: 'Tell me if nobody answers', glyph: 'bell' } };
-/** What it's called in this box: what's moved to the inbox from Spam wasn't spam, and from the Bin it goes back where it was. */
-export const doesIn = (w: Act, box: Box) => w === 'bin' && box === 'drafts' ? 'Delete' : w !== 'inbox' ? DOES[w].label : box === 'spam' ? 'Not spam' : box === 'bin' ? 'Put back' : DOES.inbox.label;
+/** What it's called in this box: what's moved to the inbox from Spam wasn't spam. */
+export const doesIn = (w: Act, box: Box) => w === 'bin' && box === 'drafts' ? 'Delete' : w !== 'inbox' ? DOES[w].label : box === 'spam' ? 'Not spam' : DOES.inbox.label;
 /** These change how a conversation is, not where: it stays on the screen. */
 export const STAYS: ReadonlySet<Act> = new Set<Act>(['read', 'unread', 'flag', 'unflag', 'chase']);
 

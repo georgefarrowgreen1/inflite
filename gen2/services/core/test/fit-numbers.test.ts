@@ -122,7 +122,7 @@ test('a recording is waited for only while there’s an activity it’s of', asy
 });
 test('nothing yet: every part of it has an answer, and none is made up', async () => {
   const s = await stage(), f = await now(s); assert.equal(f.home, 'here'); assert.deepEqual([f.version, f.numbers, f.form, f.goals, f.next, f.race, f.stopped, f.waiting, f.pace, f.suggest, f.count, f.first], [0, {}, null, [], null, null, [], 0, {}, null, 0, null]); assert.deepEqual(f.today, { day: today, session: null, done: [], night: null, check: null, ready: null, best: null }); assert.deepEqual(f.room, { used: 0, limit: 5 * 1024 ** 3 });
-  await s.run('DELETE FROM homes'); const away = await now(s); assert.notEqual(away.home, 'here'); assert.equal(away.form, null);
+  await s.run('DELETE FROM homes'); const away = await now(s, { ...ada, gen1: { id: 'g', cookie: 'c', bearer: 'b' } }); assert.notEqual(away.home, 'here'); assert.equal(away.form, null);
 });
 test('today’s session, the best time for it round the rest of the day, the next one and what’s been done', async () => {
   const s = await stage(), workout = { id: 'x', sport: 'ride', kind: 'Endurance', name: 'Endurance', about: '', steps: [{ kind: 'steady', secs: 3600, from: .65 }] }, late = NOW > at(0, 16), base = late ? 1 : 0;

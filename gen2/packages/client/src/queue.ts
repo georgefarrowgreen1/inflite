@@ -60,9 +60,10 @@ export interface QueueDeps {
 }
 const iso = (t: number) => new Date(t).toISOString();
 const isFolder = (i?: Item | null) => i?.type === 'document' && i.data.kind === 'folder', folderOf = (i: Item) => i.type === 'document' ? i.data.folder : undefined;
-/** What's in a folder, however far down, each folder before what's in it. (One that's somehow inside itself is met once) */
-function within(top: string, all: Item[]): Item[] {
-  const by = new Map<string, Item[]>(); for (const i of all) { const f = folderOf(i); if (f && i.id !== top) by.set(f, [...by.get(f) ?? [], i]); }
+/** What's in a folder, however far down, each folder before what's in it. (One that's somehow inside itself is met once.) Only what's in the folder's own space, as core has it:
+    a sealed note, or someone else's thing, stays where it was when a folder is shared, and goes on naming it. */
+function within(top: string, space: string | undefined, all: Item[]): Item[] {
+  const by = new Map<string, Item[]>(); for (const i of all) { const f = folderOf(i); if (f && i.id !== top && i.space === space) by.set(f, [...by.get(f) ?? [], i]); }
   const out: Item[] = [], seen = new Set([top]); for (let at = [top]; at.length;) at = at.flatMap((f) => (by.get(f) ?? []).filter((i) => !seen.has(i.id) && !!seen.add(i.id))).map((i) => { out.push(i); return i.id; }); return out;
 }
 /** Enough to tell one request from another, without keeping it twice. */
@@ -293,7 +294,7 @@ export function queue(d: QueueDeps) {
         } else if (item && x.from && !x.sent) x.from = (x.did === 'change' || x.undoes) && (made || o.did === 'change') ? rebased(x.from, o.patch ?? {}, o.from!, item) : x.from;
         w.push(put(x));
       }
-      const kids = o.all && !item ? within(o.id, (await d.db.all<Item>('items')).map(([, i]) => i)) : []; if (kids.length) done.with = kids.map((i) => i.id);
+      const kids = o.all && !item ? within(o.id, o.from?.space, (await d.db.all<Item>('items')).map(([, i]) => i)) : []; if (kids.length) done.with = kids.map((i) => i.id);
       const aside = o.did === 'remove' ? now.aside : undefined; if (aside) { const old = (await d.db.all<{ at?: number }>('meta')).filter(([k, v]) => k.startsWith(ASIDE) && (v.at ?? 0) < d.now() - PUT_BACK); w.push(...old.map(([key]): Write => ({ in: 'meta', key })), { in: 'meta', key: ASIDE + o.id, put: { ...aside, at: d.now() } }); }
       if (o.did === 'undo' && item) w.push(...await back(item.id, all));
       if (o.id) w.push({ in: 'items', key: o.id, put: item ?? undefined }, ...kids.map((i): Write => ({ in: 'items', key: i.id }))); if (mine !== life) return 0;
@@ -344,7 +345,7 @@ export function queue(d: QueueDeps) {
     const from = base(id), a = add({ id, did: 'remove', at: d.now(), from, ...all && isFolder(from) ? { all } : {} }), mine = life; a.landed.then(() => flush(), () => {});
     // (written down first, as anything is. What's in it is looked for then: what's here, with what's been changed or made here)
     if (a.o.all) void d.db.all<Item>('items').then(async (had) => {
-      if (mine !== life) return; const c = changes.peek(), kids = within(id, [...had.flatMap(([k, i]) => c.has(k) ? [] : [i]), ...[...c.values()].flatMap((x) => x.item ?? [])]); if (!kids.length) return;
+      if (mine !== life) return; const c = changes.peek(), kids = within(id, from.space, [...had.flatMap(([k, i]) => c.has(k) ? [] : [i]), ...[...c.values()].flatMap((x) => x.item ?? [])]); if (!kids.length) return;
       const know = (o: Op): Op => o.n === a.o.n ? { ...o, with: kids.map((i) => i.id) } : o; batch(() => { for (const i of kids) { const s = d.held(i.id); if (s.peek() === undefined && !c.get(i.id)?.made) s.value = i; } fresh.value = fresh.value.map(know); kept.value = kept.value.map(know); });
       await a.kept; await edit((ops, write) => { for (const o of ops) if (o.n === a.o.n) write(put(know(o))); });
     }).catch(() => {});

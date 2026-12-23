@@ -1,4 +1,5 @@
 // Changing what InFlite knows about the person themselves, and whether this device is notified. For joining and settings.
+import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { Button, Card, Field, Line, Row, Rows, Stack, Switch, Text, say } from '@inflite/ui';
 import type { BodyOf } from '@inflite/contract';
@@ -12,12 +13,14 @@ import { NeedsConnection } from './state.tsx';
 export async function changeYou(body: BodyOf<'me.change'>): Promise<void> { await signedIn(await call('me.change', { body })); }
 
 const notices = () => load(() => import('../notices.ts'));
+// (one for every screen: Settings' list is still there, under the page where they're turned on)
+const stands = signal<Notifying | null>(null);
 /** How notifications stand on this device; null until that's known. `turn` gives how they stand then; turned on where they're on already, it begins again. */
 export function useNotifying(): { state: Notifying | null; turn(on: boolean): Promise<Notifying> } {
-  const [state, set] = useState<Notifying | null>(null), look = async () => { const now = await (await load.quietly(() => import('../notices.ts'))).notifying(); set(now); return now; };
+  const state = stands.value, set = (now: Notifying) => { stands.value = now; }, look = async () => { const now = await (await load.quietly(() => import('../notices.ts'))).notifying(); set(now); return now; };
   // (they may have been to the browser's own settings, or the phone's, and come back)
   useEffect(() => { const again = () => { if (document.visibilityState !== 'hidden') look().catch(() => {}); }, app = inApp(); again(); document.addEventListener('visibilitychange', again); if (app) addEventListener('inflite:native', again); return () => { document.removeEventListener('visibilitychange', again); if (app) removeEventListener('inflite:native', again); }; }, []);
-  return { state, async turn(on) { const n = await notices(); let now: Notifying; if (on) set(now = await n.notify(state === 'on')); else { await n.stopNotifying(); now = await look(); } void refresh((name) => name === 'push.list'); return now; } };
+  return { state, async turn(on) { const n = await notices(); let now: Notifying; if (on) set(now = await n.notify(stands.peek() === 'on')); else { await n.stopNotifying(); now = await look(); } void refresh((name) => name === 'push.list'); return now; } };
 }
 const NOTIFYING: Record<Notifying, string> = {
   on: 'On. Reminders, the morning summary and anything waiting for you come here.', off: 'Off. Your browser will ask you to allow it.', lost: 'Off. This browser stopped them by itself. Turn them on again.',
