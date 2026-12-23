@@ -36,7 +36,7 @@ test('too big, empty, no room, too many today and a chat that’s over are each 
   const w = await start({ room: { ROOM_FILES: '1' } }), big = new Uint8Array(26 * 1024 * 1024); assert.match(await told(await w.up(MAYA, 'cfl_1', big)), /^too_big A file sent in a chat can be up to 25 MB/); assert.match(await told(await w.up(MAYA, 'cfl_1', big, { headers: { 'content-length': '10' } })), /^too_big A file/);
   assert.match(await told(await w.up(MAYA, 'cfl_1', new Uint8Array())), /^bad_request That file’s empty/); assert.match(await told(await w.up(MAYA, 'cfl_1', big.slice(0, 2 * 1024 * 1024))), /^too_big Your chats have filled their room/);
   await w.DB.prepare("INSERT INTO counts VALUES (?1, 'filed', ?2, ?3)").bind(MAYA, new Date().toISOString().slice(0, 10), DAILY.filed).run(); assert.match(await told(await w.up(MAYA, 'cfl_1', 'x')), /^cannot That’s all for today/);
-  await w.DB.prepare('INSERT INTO blocks VALUES (?1, ?2, 1)').bind(MAYA, TOM).run(); assert.match(await told(await w.up(TOM, 'cfl_1', 'x')), /^not_found You can’t chat with them now/); assert.equal(await canSay(w.DB, TOM, w.chat), false);
+  await w.DB.prepare('INSERT INTO blocks ("by", who, "at") VALUES (?1, ?2, 1)').bind(MAYA, TOM).run(); assert.match(await told(await w.up(TOM, 'cfl_1', 'x')), /^not_found You can’t chat with them now/); assert.equal(await canSay(w.DB, TOM, w.chat), false);
   assert.equal((await w.up(ADA, 'cfl_1', 'x')).status, 404); assert.equal(w.files.size, 0); assert.equal((await all(w.DB, 'SELECT * FROM files')).length, 0); assert.equal(await w.room(MAYA), 0);
 });
 test('only whoever was sent the message has its file, for a year, and a browser never shows it', async () => {

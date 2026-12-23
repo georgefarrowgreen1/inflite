@@ -1,5 +1,5 @@
 // The clock: what was to go later goes once, or says why it didn't; what's had its time goes; and one part failing leaves the rest.
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { ADA, all, as, group, MAYA, NOW, person, say, TOM, world } from './fakes.ts';
+import { mock, test } from 'node:test'; import assert from 'node:assert/strict'; import { ADA, all, as, group, MAYA, NOW, person, say, TOM, world } from './fakes.ts';
 import { tester } from '@inflite/server/testing.ts';
 import { handlers } from '../src/handlers.ts'; import { DAY, HOUR, MIN, keyOf } from '../src/env.ts'; import { changes, spread } from '../src/feed.ts'; import { withFiles } from '../src/files.ts'; import { befriend, chatFor, goHome, homeOf, laterFor, leave, recount, saidFor, sure, tie } from '../src/store.ts'; import { tick } from '../src/timer.ts';
 
@@ -32,7 +32,7 @@ test('it goes to who’s still there and was when it was written, and nobody els
   const told = await w.run(NOW + HOUR); assert.deepEqual((await all<{ account: string }>(w.DB, "SELECT account FROM wraps WHERE msg = 'msg_l' ORDER BY account")).map((r) => r.account), [ADA, MAYA]); assert.deepEqual(told.map((n) => n.account), [ADA]); assert.equal(await w.DB.prepare("SELECT named FROM said WHERE id = 'msg_l'").first('named'), `["${ADA}"]`); assert.deepEqual(await saidFor(w.DB, 'acc_sam', '1', []), []);
 });
 test('what can’t go says why and is told of once: the chat ended, a block, its writer left, or nobody’s left who could open it', async () => {
-  for (const [why, sql, chat] of [['ended', 'UPDATE chats SET ended = 1', 'pair'], ['ended', `INSERT INTO blocks VALUES ('${TOM}', '${MAYA}', 1)`, 'pair'], ['ended', `UPDATE members SET left = 1 WHERE account = '${MAYA}'`, 'both'], ['people', `UPDATE members SET left = 1 WHERE account <> '${MAYA}'`, 'both']] as const) {
+  for (const [why, sql, chat] of [['ended', 'UPDATE chats SET ended = 1', 'pair'], ['ended', `INSERT INTO blocks ("by", who, "at") VALUES ('${TOM}', '${MAYA}', 1)`, 'pair'], ['ended', `UPDATE members SET left = 1 WHERE account = '${MAYA}'`, 'both'], ['people', `UPDATE members SET left = 1 WHERE account <> '${MAYA}'`, 'both']] as const) {
     const w = await start(); await w.later('msg_l', NOW, { chat: w[chat] }); await w.DB.prepare(sql).run(); const told = await w.run(NOW + 1); assert.deepEqual(told.map((n) => n.account), [MAYA], why + sql); assert.match(`${told[0]!.title} ${told[0]!.body}`, /didn’t go/); assert.equal(await w.stuck('msg_l'), why);
     assert.equal((await laterFor(w.DB, MAYA))[0]!.stuck, why); assert.deepEqual(w.touched(), [MAYA]); assert.deepEqual(await w.run(NOW + MIN), []); assert.equal((await w.texts('msg_l')).length, 0);
   }
@@ -93,6 +93,13 @@ test('what fades goes its time after the last of them read it, with its file, it
 test('where someone hides whether they’ve read, it goes from when it was sent; someone who’s left isn’t waited for', async () => {
   const w = await start(), { DB } = w, a = await say(DB, w.pair, MAYA, [TOM], NOW), b = await say(DB, w.both, MAYA, [TOM, ADA], NOW + 1), c = await say(DB, w.both, ADA, [TOM, MAYA], NOW + 2), d = await say(DB, w.pair, MAYA, [TOM], NOW + 3); for (const m of [a, b, c]) await fades(DB, m); await fades(DB, d, 7); await DB.prepare('UPDATE people SET receipts = 0 WHERE account = ?1').bind(ADA).run();
   await w.run(NOW + DAY + 5); assert.deepEqual((await all<{ id: string }>(DB, "SELECT id FROM said WHERE note IS NULL AND fade IS NOT NULL ORDER BY \"at\"")).map((s) => s.id), [a, d]); const e = await say(DB, w.both, MAYA, [TOM, ADA], NOW + DAY); await fades(DB, e); await DB.prepare('UPDATE people SET receipts = 1').run(); await reads(DB, e, TOM, NOW + DAY); await w.run(NOW + 3 * DAY); assert.equal((await w.texts(e)).length, 1); await DB.batch([leave(DB, w.both, ADA)]); await w.run(NOW + 3 * DAY + 11 * MIN); assert.equal((await w.texts(e)).length, 0);
+});
+test('hiding whether they’ve read takes away nothing that’s waiting to be read: it goes its time after they began to', async () => {
+  const w = await start(), { DB } = w, t = tester('chat', handlers, w.env), clock = (now: number) => { mock.timers.reset(); mock.timers.enable({ apis: ['Date'], now }); }, set = (a: string, receipts: boolean) => t.ok(as(a), 'chat.set', { body: { receipts } }), n = async (...m: string[]) => (await Promise.all(m.map(async (x) => (await w.texts(x)).length))).join(' ');
+  try {
+    const a = await say(DB, w.pair, MAYA, [TOM], NOW), b = await say(DB, w.pair, TOM, [MAYA], NOW + 1); for (const m of [a, b]) await fades(DB, m, 7); clock(NOW + 8 * DAY); await set(TOM, false); await w.run(NOW + 8 * DAY); assert.equal(await n(a, b), '1 1'); clock(NOW + 9 * DAY); await set(TOM, false); await t.ok(as(TOM), 'chat.set', { body: { typing: false } }); await w.run(NOW + 15 * DAY - MIN); assert.equal(await n(a, b), '1 1');
+    await w.run(NOW + 15 * DAY + 10 * MIN); assert.equal(await n(a, b), '0 0'); const c = await say(DB, w.pair, MAYA, [TOM], NOW + 16 * DAY); await fades(DB, c); clock(NOW + 18 * DAY); await set(TOM, true); await w.run(NOW + 18 * DAY); assert.equal(await n(c), '1', 'shown again, it waits to be read'); await set(TOM, false); await w.run(NOW + 19 * DAY - MIN); assert.equal(await n(c), '1'); await w.run(NOW + 19 * DAY + 10 * MIN); assert.equal(await n(c), '0');
+  } finally { mock.timers.reset(); }
 });
 test('someone who’s left and come back isn’t waited for over what was said before: they begin afresh', async () => {
   const w = await start(), { DB } = w, m = await say(DB, w.both, MAYA, [TOM, ADA], NOW); await fades(DB, m); await reads(DB, m, TOM, NOW + HOUR); await DB.batch([leave(DB, w.both, ADA)]); await DB.prepare('UPDATE members SET left = NULL, joined = ?3, "read" = ?3 WHERE chat = ?1 AND account = ?2').bind(w.both, ADA, NOW + 2 * HOUR).run();

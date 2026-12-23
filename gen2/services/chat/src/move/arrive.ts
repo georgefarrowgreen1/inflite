@@ -5,7 +5,7 @@ import { drop, spread } from '../feed.ts';
 
 export const oldId = (gen1: string) => `old_${gen1}`;
 /** Where one account is written, table by table. A test looks through every column there is for one that was missed. */
-const WHOSE = [['members', 'account'], ['chats', 'runs'], ['chats', 'fade_by'], ['said', 'by'], ['wraps', 'account'], ['marks', 'by'], ['files', 'by'], ['opened', 'account'], ['later', 'by'], ['asks', 'by'], ['asks', 'to'], ['blocks', 'by'], ['blocks', 'who'], ['to_gen1', 'by'], ['to_gen1', 'who'],
+const WHOSE = [['members', 'account'], ['chats', 'runs'], ['chats', 'fade_by'], ['said', 'by'], ['said', 'answered'], ['wraps', 'account'], ['marks', 'by'], ['files', 'by'], ['opened', 'account'], ['later', 'by'], ['asks', 'by'], ['asks', 'to'], ['blocks', 'by'], ['blocks', 'who'], ['to_gen1', 'by'], ['to_gen1', 'who'],
   ['links', 'by'], ['reports', 'by'], ['reports', 'who'], ['kept', 'account'], ['counts', 'account'], ['room', 'account'], ['ties', 'account'], ['ties', 'other'], ['once', 'account'], ['moved', 'account']] as const;
 /** And where it's inside something written as JSON: a name in quotes, which nothing anyone wrote can hold, since a quote of theirs has a stroke before it. */
 const AMONG = [['said', 'named'], ['said', 'note'], ['marks', 'wraps'], ['later', 'wraps'], ['later', 'named'], ['reports', 'said']] as const;

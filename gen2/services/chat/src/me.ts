@@ -57,7 +57,7 @@ export const meViews: Views<'chat.start' | 'chat.set' | 'chat.enter'> = {
       const around = seen || reads ? await peopleAround(db, me) : [];
       const ok = await sure(db, [
         here(db), must(db, 'SELECT 1 FROM people WHERE account = ?1 AND handle IS ?2 AND receipts = ?3 AND about = ?4', me, was.handle, was.receipts, was.about), is.handle ? must(db, `SELECT 1 WHERE ${FREE}`, me, is.handle) : null,
-        db.prepare('UPDATE people SET handle = ?2, receipts = ?3, about = ?4, typing = coalesce(?5, typing), notices = json_patch(notices, ?6) WHERE account = ?1').bind(me, is.handle, is.receipts, is.about, bit(b.typing), JSON.stringify(b.notices ?? {})),
+        db.prepare('UPDATE people SET handle = ?2, receipts = ?3, hid = CASE WHEN ?3 THEN NULL WHEN receipts THEN ?7 ELSE hid END, about = ?4, typing = coalesce(?5, typing), notices = json_patch(notices, ?6) WHERE account = ?1').bind(me, is.handle, is.receipts, is.about, bit(b.typing), JSON.stringify(b.notices ?? {}), c.now.getTime()),
         ...spread(db, 'me', '', null, { accounts: [me] }), ...(seen && around.length ? [...spread(db, 'person', me, null, { accounts: around }), ...(is.about !== was.about ? spread(db, 'person', around, null, { accounts: [me] }) : [])] : []), ...(reads ? [...spreadChats(db, me), ...spreadFading(db, me)] : []),
       ]);
       if (!ok) { if (b.handle && !await db.prepare(`SELECT 1 AS x WHERE ${FREE}`).bind(me, b.handle).first()) throw new Refused('cannot', 'Someone else goes by that name. Try another.', { field: 'handle' }); return null; }

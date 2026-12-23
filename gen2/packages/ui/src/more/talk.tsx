@@ -146,13 +146,15 @@ function Doing({ marks, had, onMark, onMore, menu, onRun, onClose, asMenu }: { m
 /** `src` undefined: it's being opened; null: it can't be here, and `said` is why. Its shape is known first, so nothing jumps when it comes. */
 export interface TalkPhoto { id: string; src: string | null | undefined; /** what it's of */ alt?: string; w?: number; h?: number; /** a very small one, to show until it's here */ tiny?: string; film?: boolean; secs?: number; said?: string }
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-/** Photos and films: four at most, then how many more there are. Opening any of them is opening them all. */
+/** Photos and films: four at most, then how many more there are. Opening any of them is opening them all. One that's here and can't be drawn is as one that
+ *  can't be here, but for a film with a small picture of itself: it may still play when it's opened. */
 export function TalkPhotos({ items, onOpen }: { items: TalkPhoto[]; onOpen: (id: string) => void }) {
-  const n = items.length, shown = items.slice(0, 4), rest = n - shown.length; if (!n) return null;
+  const [bad, lost] = useState<string[]>([]), broke = (x: TalkPhoto) => !!x.src && bad.includes(x.src), n = items.length, shown = items.slice(0, 4).map((x) => broke(x) && !(x.film && x.tiny) ? { ...x, src: null } : x), rest = n - shown.length; if (!n) return null;
   return <div class="i-talk-pics" data-n={shown.length} role={n > 1 ? 'group' : undefined} aria-label={n > 1 ? `${n} ${items.every((x) => x.film) ? 'films' : items.some((x) => x.film) ? 'photos and films' : 'photos'}` : undefined}>{shown.map((x, i) => {
     const what = `${x.alt || (x.film ? 'Film' : 'Photo')}${n > 1 ? `, ${i + 1} of ${n}` : ''}${x.film && x.secs ? `, ${clock(x.secs)}` : ''}`, last = rest > 0 && i === 3, shape = n === 1 && x.w && x.h ? { '--shape': String(Math.min(1.9, Math.max(.7, x.w / x.h))) } : undefined;
     return <button type="button" key={x.id} style={shape} aria-label={`${what}${x.src === null ? `. ${x.said ?? 'It can’t be opened here'}` : x.src === undefined ? '. Opening it' : ''}${last ? `, and ${rest} more` : ''}`} data-src={x.src === null ? 'none' : x.src ? undefined : 'soon'} onClick={() => onOpen(x.id)}>
-      {x.tiny && !x.src && <img class="i-talk-tiny" src={x.tiny} alt="" />}{x.src && (x.film ? <video src={x.src} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true" /> : <img src={x.src} alt="" draggable={false} />)}
+      {/* (the small one stays under it: a big photo is a moment being drawn, and some phones draw nothing of a film until it plays) */}
+      {x.tiny && x.src !== null && <img class="i-talk-tiny" src={x.tiny} alt="" />}{x.src && !broke(x) && (x.film ? <video src={x.src} muted playsInline preload="metadata" tabIndex={-1} aria-hidden="true" onError={() => lost((b) => [...b, x.src!])} /> : <img src={x.src} alt="" draggable={false} onError={() => lost((b) => [...b, x.src!])} />)}
       {x.src === null && !last && <span class="i-talk-none"><Glyph name="image" />{n < 3 && <small>{x.said ?? 'It can’t be opened here'}</small>}</span>}{x.film && x.src !== null && !last && <span class="i-talk-film"><Glyph name="play" />{!!x.secs && clock(x.secs)}</span>}{last && <b>+{rest}</b>}</button>; })}</div>;
 }
 /** Something shared: an event, times to choose from, a note, a place. It's a message and not a Card, so it may hold Rows. */
@@ -190,10 +192,10 @@ export function Strip({ items, onRemove, onMove, menu }: { items: StripItem[]; o
     {open === x.id && <Pop role="menu" label={x.name} by={() => of(x.id)?.getBoundingClientRect()} onClose={() => set(null)} onKeyDown={(e) => about(e, [], () => {})}><Doing asMenu marks={[]} onMark={() => {}} onMore={() => {}} menu={offers(x.id, i)} onRun={(m) => { set(null); m.onPick?.(); }} onClose={() => set(null)} /></Pop>}</li>)}</ul><span class="i-sr" role="status">{told}</span></>;
 }
 
-/** Send, and the arrow beside it that sends later: for Say's `sendEnd`. Holding Send is the arrow too. */
+/** Send, and the clock beside it that sends later: for Say's `sendEnd`. Holding Send is the clock too. */
 export function SendSplit({ onSend, onLater, disabled, quiet }: { onSend: () => void; onLater: () => void; disabled?: boolean; /** something else has the lime */ quiet?: boolean }) {
   const due = useRef<ReturnType<typeof setTimeout>>(undefined), held = useRef(false), off = () => clearTimeout(due.current); useEffect(() => off, []);
   // (the box keeps the cursor, and a phone its keyboard)
-  return <span class="i-talk-send" onMouseDown={(e) => e.preventDefault()}><button type="button" aria-label="Send later" title="Send later" disabled={disabled} onClick={onLater}><Glyph name="down" /></button>
+  return <span class="i-talk-send" onMouseDown={(e) => e.preventDefault()}><button type="button" aria-label="Send later" title="Send later" disabled={disabled} onClick={onLater}><Glyph name="clock" /></button>
     <button type="button" class="i-round" data-kind={quiet ? undefined : 'go'} aria-label="Send" title="Send" disabled={disabled} onPointerDown={() => { held.current = false; due.current = setTimeout(() => { held.current = true; onLater(); }, HOLD); }} onPointerUp={off} onPointerLeave={off} onPointerCancel={off} onContextMenu={(e) => e.preventDefault()} onClick={(e) => { off(); /* (a press that ended somewhere else has no click of its own, and a key's isn't one) */ const was = held.current; held.current = false; if (!was || !e.detail) onSend(); }}><Glyph name="send" /></button></span>;
 }

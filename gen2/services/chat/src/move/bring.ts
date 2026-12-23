@@ -24,9 +24,10 @@ const keyFor = (c: { kind: string; id: string }) => `${c.kind[0]}:${c.id}`;
 async function enter(db: D1Database, account: string, p: OldSync['me'], f: Facts, now: number, told: Set<string>, chose: boolean): Promise<void> {
   const had = await personOf(db, account), MINE = ['receipts', 'about', 'typing'] as const, other = f.been ? !chose && MINE.some((k) => !p[k] && had?.[k] !== 0) : MINE.some((k) => had?.[k] !== Number(p[k])); if (had?.gen1 === p.id && had.key && !other) return;
   if (had?.gen1 !== p.id) { for (const a of await arrive(db, p.id, account, now) ?? []) told.add(a); if (await db.prepare('SELECT 1 FROM people WHERE gen1 = ?1 AND account <> ?2').bind(p.id, account).first()) throw new Twice(); }
+  const keeps = f.been && chose, is = (k: string) => f.been ? `min(people.${k}, excluded.${k})` : `excluded.${k}`;
   // (a name that someone here has already is theirs)
-  await db.batch([db.prepare(`INSERT INTO people (account, name, handle, "key", gen1, receipts, about, typing, made) VALUES (?1, ?2, CASE WHEN EXISTS (SELECT 1 FROM people WHERE handle = ?3) THEN NULL ELSE ?3 END, ?4, ?5, ?6, ?7, ?8, ?9)
-    ON CONFLICT (account) DO UPDATE SET gen1 = excluded.gen1, "key" = coalesce(people."key", excluded."key")${!f.been ? MINE.map((k) => `, ${k} = excluded.${k}`).join('') : chose ? '' : MINE.map((k) => `, ${k} = min(people.${k}, excluded.${k})`).join('')}`).bind(account, p.name ?? p.handle ?? 'Someone', p.handle, p.key, p.id, ...MINE.map((k) => Number(p[k])), now),
+  await db.batch([db.prepare(`INSERT INTO people (account, name, handle, "key", gen1, receipts, about, typing, made, hid) VALUES (?1, ?2, CASE WHEN EXISTS (SELECT 1 FROM people WHERE handle = ?3) THEN NULL ELSE ?3 END, ?4, ?5, ?6, ?7, ?8, ?9, CASE WHEN ?6 THEN NULL ELSE ?9 END)
+    ON CONFLICT (account) DO UPDATE SET gen1 = excluded.gen1, "key" = coalesce(people."key", excluded."key")${keeps ? '' : `${MINE.map((k) => `, ${k} = ${is(k)}`).join('')}, hid = CASE WHEN ${is('receipts')} THEN NULL WHEN people.receipts THEN excluded.made ELSE people.hid END`}`).bind(account, p.name ?? p.handle ?? 'Someone', p.handle, p.key, p.id, ...MINE.map((k) => Number(p[k])), now),
   ...(f.been && other ? spread(db, 'me', '', null, { accounts: [account] }) : [])]);
   if (f.been && other) told.add(account);
 }

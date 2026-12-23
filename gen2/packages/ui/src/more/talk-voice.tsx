@@ -35,7 +35,7 @@ async function seek(src: string, to: number) {
 }
 
 /** The shape it's drawn as: the loudest of each few, so that it's as clear on a phone. */
-const SHOWN = 32, shapeOf = (peaks: number[]) => Array.from({ length: SHOWN }, (_, i) => { const n = peaks.length; return n ? Math.max(...peaks.slice(Math.floor(i * n / SHOWN), Math.max(Math.floor(i * n / SHOWN) + 1, Math.floor((i + 1) * n / SHOWN)))) : 6; });
+const SHOWN = 24, shapeOf = (peaks: number[]) => Array.from({ length: SHOWN }, (_, i) => { const n = peaks.length; return n ? Math.max(...peaks.slice(Math.floor(i * n / SHOWN), Math.max(Math.floor(i * n / SHOWN) + 1, Math.floor((i + 1) * n / SHOWN)))) : 6; });
 export const SPEEDS = [1, 1.5, 2] as const;
 /** A recording. `src` undefined: it's being opened; null: it can't be here. `peaks` are 0 to 31. */
 export function VoicePlay({ src, secs, peaks, label, speed = 1, onSpeed, onEnd }: { src: string | null | undefined; secs: number; peaks?: number[]; /** "Recording from Maya" */ label: string; speed?: number; onSpeed?: (speed: number) => void; onEnd?: () => void }) {
