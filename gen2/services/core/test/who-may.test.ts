@@ -58,6 +58,12 @@ const w = (owner: Want, edit: Want, view: Want, guest: Want, gone: Want, out: Wa
 const READ = w('yes', 'yes', 'yes', 'yes', 'none', 'none'), ONE = w('yes', 'yes', 'yes', 'yes', 'not_found', 'not_found'), EDIT = w('yes', 'yes', 'not_allowed', 'not_allowed', 'not_found', 'not_found'), MINE = w('yes', 'not_found', 'not_found', 'not_found', 'not_found', 'not_found');
 const p = (k: string, more: Args = {}) => (s: S): Args => ({ params: { id: s.id[k] ?? k }, ...more });
 const q = (query: Args) => () => ({ query });
+/** The owner's ride, shared with Home, with a word from one of the others and one place on the board: and everyone's Fitness here, or nothing of it answers. */
+const outing = (more: Args, params: Args = {}) => async (s: S): Promise<Args> => {
+  const run = (sql: string, ...v: unknown[]) => s.db.prepare(sql).bind(...v).run(), a = who.owner.account, ride = s.id.ride!; for (const x of new Set(roles.map((r) => who[r].account))) await run("INSERT OR IGNORE INTO homes (account, part, at) VALUES (?1, 'gen1-fitness', 1)", x);
+  await run("INSERT OR IGNORE INTO fit_activities (item, account, start, day, sport, seconds, how, updated) VALUES (?1, ?2, ?3, ?4, 'ride', 3600, 'time', 1)", ride, a, T, day); await run("INSERT OR IGNORE INTO fit_shares (item, space, account, shown, day, at) VALUES (?1, 'spc_home', ?2, ?3, ?4, 1)", ride, a, JSON.stringify({ name: `${MARK} club ride`, sport: 'ride', day, minutes: 60, indoor: false }), day);
+  await run("INSERT OR IGNORE INTO fit_words (id, item, space, account, text, at) VALUES ('wrd_edit', ?1, 'spc_home', ?2, ?3, 1)", ride, who.edit.account, `${MARK} nice`); await run("INSERT OR IGNORE INTO fit_boards (space, account, at) VALUES ('spc_home', ?1, 1)", a); return { params: { id: 'spc_home', item: ride, ...params }, ...more };
+};
 const cases: Case[] = [
   /* reading */
   { route: 'day.get', args: q({ from: day, to: next }), want: READ }, { route: 'day.get', as: 'of Home', args: q({ from: day, to: next, space: 'spc_home' }), want: ONE },
@@ -87,6 +93,11 @@ const cases: Case[] = [
   { route: 'plans.approve', args: p('plan', { body: {} }), want: MINE, writes: true }, { route: 'plans.dismiss', args: p('plan'), want: MINE, writes: true }, { route: 'plans.undo', args: p('did'), want: MINE, writes: true },
   { route: 'plans.make', as: 'to change a private note', args: (s) => ({ body: { title: 't', steps: [{ id: 'a', do: 'remove', say: 's', target: s.id.secret }] } }), want: MINE, writes: true }, { route: 'plans.make', as: 'to add to Home', args: () => ({ body: { title: 't', steps: [{ id: 'a', do: 'create', say: 's', item: { type: 'task', title: 'x', space: 'spc_home', data: {} } }] } }), want: w('yes', 'yes', 'bad_request', 'bad_request', 'bad_request', 'bad_request'), writes: true },
   { route: 'journal.undo', args: p('jrn'), want: w('yes', 'yes', 'cannot', 'cannot', 'not_found', 'not_found'), writes: true }, { route: 'journal.undo', as: 'of a private change', args: p('pjrn'), want: MINE, writes: true },
+  /* what's been shared of somebody's training: whoever's in the space sees it, and may like it and say something, as they'd vote */
+  ...([['share.kudos', 'on', { body: { on: true } }], ['share.say', 'on', { body: { text: 'x' } }], ['share.board.set', 'on', { body: { on: true } }], ['share.words', '', {}], /* (only names and sums come back) */ ['share.board', 'on', { query: { month: day.slice(0, 7) } }]] as const).map(([route, writes, more]): Case => ({ route, args: outing(more), want: ONE, ...(writes ? { writes: true } : {}) })),
+  { route: 'share.list', args: outing({}), want: READ }, { route: 'share.list', as: 'of Home', args: outing({ query: { space: 'spc_home' } }), want: { ...ONE, key: 'not_allowed' } }, { route: 'share.unsay', as: 'somebody else’s words', args: outing({}, { word: 'wrd_edit' }), want: w('yes', 'yes', 'not_allowed', 'not_allowed', 'not_found', 'not_found'), writes: true },
+  // (each answers with the whole activity, so whoever's it is has a yes the day fitness.activity is built)
+  ...(['share.set', 'share.remove'] as const).map((route): Case => ({ route, args: async (s) => { await outing({})(s); return { params: { id: s.id.ride, space: 'spc_home' }, body: route === 'share.set' ? { words: 'x' } : undefined }; }, want: { ...MINE, owner: handlers['fitness.activity'] === notYet ? '*' : 'yes' }, writes: true })),
 ];
 /** Nothing in these names anyone else's thing: they make something of the caller's own, or are about no one. */
 const NOBODYS: Record<string, string> = { 'spaces.make': 'makes one of your own', 'rules.list': 'your own rules', 'rules.set': 'your own rules', 'weather.find': 'a search of place names', 'money.import': 'reads text into your own space', 'photo.put': 'your own photo', 'photo.remove': 'your own photo', 'money.plan': 'your own choices', 'money.company': 'a price anyone may ask for, and invest.test.ts says who’s told that it’s held', 'money.chart': 'prices anyone may ask for',
