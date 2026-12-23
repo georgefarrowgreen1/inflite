@@ -1,16 +1,19 @@
 // Getting to someone in Chat, from wherever they are: why there are no chats, opening them, asking someone, and groups.
 import { useEffect, useState } from 'preact/hooks';
 import { Avatar, Banner, Button, Empty, Field, Label, Person, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
+import { home } from '../chat/home.ts';
 import { caughtUp, again, answer, ask, befriend, befriendAccount, block, blockedNow, bring, friends, live, mine, pictureOf, requests, standing, type Blocked } from '../chat.ts';
 import { failed, online, useRoute } from '../data.ts';
 import { go } from '../router.ts';
+import { AddHere, RequestsHere, StartChat, StartGroup, theirs } from './chats-here.tsx';
 import { OldMessages, useUnlock } from './locked.tsx';
 import { TickRow } from './pick.tsx';
 import { askedSaid, chatHref, standingSaid, type Listed } from './talk.ts';
+export { Block, ShareLink } from './chats-here.tsx';
 
 /** Why there aren't any chats, or they may be old, with the way on from there. Nothing when all's well. `whole`: it's all there is to show. */
 export function ChatsAway({ whole }: { whole?: boolean }) {
-  const s = standingSaid(standing.value, online.value), [sheet, set] = useState<'' | 'password'>(''), [busy, wait] = useState(false), lock = useUnlock(() => {});
+  const s = standingSaid(standing.value, online.value, home.value === 'here' && live.value), [sheet, set] = useState<'' | 'password'>(''), [busy, wait] = useState(false), lock = useUnlock(() => {});
   const doing = async (f: () => Promise<unknown>) => { if (busy) return; wait(true); try { await f(); } catch (e) { say(failed(e).message); } wait(false); };
   const on = !s ? undefined : { again: ['Try again', () => doing(again)], password: ['Bring them', () => set('password')], none: null,
     open: ['Open them', lock.open],
@@ -20,16 +23,27 @@ export function ChatsAway({ whole }: { whole?: boolean }) {
     {sheet === 'password' && <OldMessages bring={bring} onClose={() => set('')} />}{lock.sheet}</>;
 }
 /* ---- people who want to chat ---- */
-export function Requests() {
+/** Who wants to chat, and once chats live here, who's been asked. */
+export const Requests = () => home.value === 'here' ? <RequestsHere /> : <Theirs />;
+function Theirs() {
   const [busy, set] = useState(''), all = requests.value, theirs = all.filter((r) => r.dir === 'in'); if (!theirs.length) return null;
   const say1 = async (id: string, name: string, yes: boolean) => { if (busy) return; set(id); try { await answer(id, yes); await caughtUp(); say(yes ? `You and ${name} can chat now` : `${name} won’t be told you said no`); } catch (e) { say(failed(e).message); } set(''); };
   return <div><Label>{theirs.length === 1 ? 'Someone wants to chat' : `${theirs.length} people want to chat`}</Label><Rows>{theirs.map((r) => <Row key={r.id} wrap lead={<Avatar id={r.id} name={r.name || r.handle} />} title={r.name || r.handle} detail={`@${r.handle}`} end={<><Button disabled={busy === r.id} label={`Chat with ${r.name}`} onClick={() => { void say1(r.id, r.name, true); }}>Yes</Button><Button disabled={busy === r.id} label={`Don’t chat with ${r.name}`} onClick={() => { void say1(r.id, r.name, false); }}>No</Button></>} />)}</Rows></div>;
 }
-/** Asks someone who has an account here. True once they can be waited for. */
-export async function askThem(account: string, name: string): Promise<void> { try { const r = await befriendAccount(account); say(r === null ? `${name} isn’t in Chat yet` : askedSaid(r, name)); void caughtUp(); } catch (e) { say(failed(e).message); } }
+/** Asks someone who has an account here, and says what came of it. */
+export async function askThem(account: string, name: string): Promise<void> {
+  if (home.peek() === 'here') try { const { chat } = await (await theirs()).ask({ account }); if (chat) go(chatHref(chat)); else say(askedSaid('Request sent', name)); } catch (e) { say(failed(e).message); }
+  else try { const r = await befriendAccount(account); say(r === null ? `${name} isn’t in Chat yet` : askedSaid(r, name)); void caughtUp(); } catch (e) { say(failed(e).message); }
+}
 
 /* ---- starting one ---- */
-export function NewChat({ onClose }: { onClose: () => void }) {
+/** `onGroup`: there's a way to a group from it. Each of these three is the one for where chats live, and stays that while it's open. */
+export function NewChat(p: { onClose: () => void; onGroup?: () => void }) { const here = useHere(); return !here ? <NewFriend {...p} /> : live.value ? <StartChat {...p} /> : <Sheet title="Start a chat" onClose={p.onClose}><ChatsAway whole /></Sheet>; }
+export function NewGroup(p: { onClose: () => void }) { const here = useHere(); return !here ? <NewFlock {...p} /> : live.value ? <StartGroup {...p} /> : <Sheet title="Start a group" onClose={p.onClose}><ChatsAway whole /></Sheet>; }
+/** `had`: those who are in it, by the id a friend has; by account, once chats live here. */
+export function AddToGroup(p: { id: string; had: string[]; onClose: () => void }) { return useHere() ? <AddHere {...p} /> : <AddFlock {...p} />; }
+const useHere = () => useState(home.value === 'here')[0];
+function NewFriend({ onClose }: { onClose: () => void }) {
   const [q, set] = useState(''), [error, no] = useState(''), [busy, wait] = useState(false), [gone, setGone] = useState<Blocked[]>([]), { data } = useRoute('people.list', {}, { fresh: 60e3 }), all = friends.value, s = q.trim().toLowerCase().replace(/^@/, '');
   useEffect(() => { if (live.value) void blockedNow().then(setGone); }, [live.value]);
   const handle = s.replaceAll(' ', '_'), found = all.filter((f) => !s || f.name.toLowerCase().includes(s) || f.handle.includes(s)), known = new Set(all.map((f) => f.id)), asked = new Set(requests.value.filter((r) => r.dir === 'out').map((r) => r.id));
@@ -48,13 +62,13 @@ function Friends({ value, onChange, had = [] }: { value: string[]; onChange: (id
   const all = friends.value.filter((f) => !had.includes(f.id)); if (!all.length) return <Text tone="mut">{had.length ? 'Everyone you chat with is in it already.' : 'There’s nobody to put in it yet. A group is made of people you chat with.'}</Text>;
   return <Rows>{all.map((f) => <TickRow key={f.id} label={f.name} detail={`@${f.handle}`} on={value.includes(f.id)} onChange={(on) => onChange(on ? [...value, f.id] : value.filter((x) => x !== f.id))} />)}</Rows>;
 }
-export function NewGroup({ onClose }: { onClose: () => void }) {
+function NewFlock({ onClose }: { onClose: () => void }) {
   const [name, set] = useState(''), [who, pick] = useState<string[]>([]), [error, no] = useState(''), [busy, wait] = useState(false);
   const make = async () => { if (busy) return; if (!name.trim()) return no('Give it a name.'); wait(true); try { const r = await ask<{ id?: string; group?: { id: string } }>('meta', 'groups', { name: name.trim(), members: who }); await caughtUp(); onClose(); const id = r.id ?? r.group?.id; if (id) go(chatHref(id, true)); } catch (e) { no(failed(e).message); wait(false); } };
   if (!live.value) return <Sheet title="Start a group" onClose={onClose}><ChatsAway whole /></Sheet>;
   return <Sheet title="Start a group" onClose={onClose} footer={friends.value.length > 0 && <Button kind="go" disabled={busy || !who.length} onClick={() => { void make(); }}>Start it</Button>}><Stack><Field label="What’s it called?" value={name} onInput={(v) => { set(v); no(''); }} maxLength={40} error={error || undefined} /><Friends value={who} onChange={pick} /><Text size={2} tone="mut">Only the people in it can read what’s said. Someone added later sees what comes after.</Text></Stack></Sheet>;
 }
-export function AddToGroup({ id, had, onClose }: { id: string; had: string[]; onClose: () => void }) {
+function AddFlock({ id, had, onClose }: { id: string; had: string[]; onClose: () => void }) {
   const [who, pick] = useState<string[]>([]), [busy, wait] = useState(false);
   const add = async () => { wait(true); try { await ask('meta', 'group-add', { id, members: who }); await caughtUp(); onClose(); say(who.length === 1 ? 'Added' : `Added ${who.length} people`); } catch (e) { onClose(); say(failed(e).message); } };
   return <Sheet title="Add people" onClose={onClose} footer={<Button kind="go" disabled={busy || !who.length} onClick={() => { void add(); }}>Add them</Button>}><Friends value={who} onChange={pick} had={had} /></Sheet>;
