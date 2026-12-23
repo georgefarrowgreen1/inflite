@@ -15,7 +15,7 @@ import type { Here } from './here.ts';
 import { inShort } from './body.ts';
 import { UUID, keptOf, keyOf, there, type Ask, type OldNow } from './bring.ts';
 import type { Out, Write } from './store.ts';
-import { sooner } from './days.ts';
+import { isStale, sooner } from './days.ts';
 import type { InIt } from './trust.ts';
 import { dateName, dayAt, timeAt, weekdayName, zoneOr } from '../parts/words.ts';
 
@@ -69,7 +69,7 @@ export function backing(d: BackDeps) {
       for (;;) { if (!going()) return []; try { if (await wire.older(c.id)) break; } catch (e) { if (failed(e).code !== 'not_found') throw e; break; } }
       for (const s of await db.page(c.id, { most: Infinity })) if (s.by === d.account && s.form !== 1 && !s.note && !s.back) items.push({ id: s.id, chat: c.id, at: Date.parse(s.at), said: s, ...((e) => e ? { edit: e } : {})(out.findLast((o) => o.id === s.id && o.do === 'edit' && !asks(o))) });
     }
-    const has = new Set(items.map((x) => x.id)); for (const o of out) if ((o.do === 'say' || o.do === 'later') && !has.has(o.id) && !await db.said(o.id)) { has.add(o.id); items.push({ id: o.id, chat: o.chat, at: o.at, out: o, ...(o.do === 'later' ? { due: Date.parse(o.due) } : {}) }); }
+    const has = new Set(items.map((x) => x.id)); for (const o of out) if ((o.do === 'say' || o.do === 'later') && !isStale(o, now()) && !has.has(o.id) && !await db.said(o.id)) { has.add(o.id); items.push({ id: o.id, chat: o.chat, at: o.at, out: o, ...(o.do === 'later' ? { due: Date.parse(o.due) } : {}) }); }
     for (const l of await db.all('later')) if (!has.has(l.id)) items.push({ id: l.id, chat: l.chat, at: Date.parse(l.due), due: Date.parse(l.due), later: l }); else { const x = items.find((y) => y.id === l.id); if (x?.out) x.later = l; }
     return items.filter((x) => !off.has(x.id)).sort((a, b) => Number(!!a.due) - Number(!!b.due) || a.at - b.at);
   }

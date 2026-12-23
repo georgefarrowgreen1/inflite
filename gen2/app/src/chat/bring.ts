@@ -139,7 +139,7 @@ export function bringing(d: BringDeps) {
     const chat = await chatOf(x.to); if (!chat || chat.left || chat.ended) return 'who'; if ((await got(x)).has(x.id)) return null;
     const is = await opened(x, uid, chat); if (!is) return 'shut'; const { files: [f] = [], ...rest } = is, file = f ? await filed(x, chat.id, f) : null; if (f && !file) return 'shut';
     const body: Body = { ...rest, ...(file ? { files: [file.sent] } : {}) }, due = Number(x.meta.landAt) || 0, ahead = due > now() + 9e4, [me] = await d.me(); if (!me) throw new LockError('missing');
-    const trouble: { trouble?: Trouble } = due && !ahead ? { trouble: { why: 'no', said: GONE_BY } } : x.err ? { trouble: { why: 'no', said: REFUSED } } : {}, row = { turn: newTurn(), chat: chat.id, id, at: x.at ?? now(), tries: 0, box: await sealKept(me, waitingName({ do: 'say', id }), 0, body), files: file ? [file.out] : [], ...trouble };
+    const trouble: { trouble?: Trouble } = due && !ahead ? { trouble: { why: 'no', said: GONE_BY } } : x.err ? { trouble: { why: 'no', said: REFUSED } } : {}, row = { turn: newTurn(), chat: chat.id, id, at: Math.max(x.at ?? now(), ahead ? 0 : due), tries: 0, box: await sealKept(me, waitingName({ do: 'say', id }), 0, body), files: file ? [file.out] : [], ...trouble };
     // (another device may have done it while this one was looking)
     if (over || await has()) { if (file) await media.drop([file.out.id]); return null; } await db.write([{ in: 'out', put: ahead ? { ...row, do: 'later', due: new Date(due).toISOString() } : { ...row, do: 'say', ...(body.re ? { answers: body.re.id } : {}) } }]); return null;
   }

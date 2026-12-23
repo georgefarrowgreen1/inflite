@@ -210,7 +210,7 @@ export function shown(d: ShownDeps): Shown {
   /** A message by its id, going back as far as it takes. Null: it isn't in this chat any more, or can't be reached now. */
   async function find(w: Window, chat: string, id: string): Promise<Said | null> {
     let error: CallFailed | null = null; try {
-      for (let all = backs.peek().get(chat) === true; ;) {
+      for (let all = isWhole(backs.peek().get(chat), now()); ;) {
         const s = await db.said(id) ?? await db.said(`msg_${id}`); if (s && (s.chat !== chat || all || s.at >= from(chat))) return s.chat === chat ? s : null; if (all || w.over) return null;
         w.back.value = { waiting: true, error: null }; w.ready.value = true; all = await d.wire.older(chat);
       }
@@ -221,7 +221,7 @@ export function shown(d: ShownDeps): Shown {
     const chat = w.chat.peek(); if (!chat || w.back.peek().waiting || w.over) return; w.back.value = { waiting: true, error: null }; let error: CallFailed | null = null; const end = () => w.short.peek() ? w.said.peek().at(-1)?.at : undefined;
     try {
       for (;;) {
-        const at = w.said.peek().find((s) => s.at >= from(chat))?.at, here = (await db.page(chat, { ...(at ? { before: at } : {}), most: LINES })).filter((s) => s.at >= from(chat)), all = backs.peek().get(chat) === true; if (w.over) return;
+        const at = w.said.peek().find((s) => s.at >= from(chat))?.at, here = (await db.page(chat, { ...(at ? { before: at } : {}), most: LINES })).filter((s) => s.at >= from(chat)), all = isWhole(backs.peek().get(chat), now()); if (w.over) return;
         if (here.length >= LINES || all) { await show(w, here[0]?.at ?? at, end()); await opens(here); break; } let whole = false; try { whole = await d.wire.older(chat); } catch (e) { if (here.length) { await show(w, here[0]!.at, end()); await opens(here); } else error = failed(e); break; }
         if (whole && backs.peek().get(chat) !== true) changed(backs, (m) => m.set(chat, true));
       }

@@ -30,7 +30,7 @@ export const heldViews: Views<'chat.held'> = {
     /** One that could be kept, or why it couldn't. The same in it twice is one. */
     const looked = <T extends { was: { id: string; from: string; to?: string; group?: string; type: string; sentAt: number }; body: string; box?: string }>(all: T[], type: 'msg' | 'react', most: number) => [...new Map(all.map((h) => [h.was.id, h])).values()].flatMap((h) => {
       const at = isOldId(h.was.id) && h.was.type === type && h.was.sentAt > 0 ? where(h.was) : null; if (!at) { no(h.was.id, 'between'); return []; }
-      if (h.body.length > most) { no(h.was.id, 'big'); return []; } if (h.was.sentAt > now + MIN) { no(h.was.id, 'future'); return []; } 
+      if (h.body.length > most) { no(h.was.id, 'big'); return []; } if (h.was.sentAt > now + MIN) { no(h.was.id, 'future'); return []; }
       // (it's had its thirty days, so there's nothing more to be done with it)
       if (h.was.sentAt <= now - KEEPS) { had++; return []; } return [{ ...h, ...at, box: h.was.group ? h.box ?? '' : '' }];
     });

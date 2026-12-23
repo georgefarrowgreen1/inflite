@@ -11,7 +11,6 @@ import { counted, filled, fits, hadChat, hashSaid, heard, here, homeOf, inChat, 
 import { settle, tellSaid, toTell } from './tell.ts';
 
 type Statement = D1PreparedStatement;
-/** Settling some times has longer: it's when they all suit that's being waited for. */
 
 /* ---- sealed for the right people: what anything said, changed, marked or left to go later shares ---- */
 interface Sealed { list?: number; wraps: Record<string, string> }

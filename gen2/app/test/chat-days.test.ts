@@ -1,7 +1,7 @@
 // Everything said goes 30 days after it was, on a device as on InFlite: never shown past that, however long it's been since there was a connection, and cleared at the next opening.
 import { mock, test } from 'node:test'; import assert from 'node:assert/strict'; import { effect, signal } from '@preact/signals'; import { chatDays } from '@inflite/client'; import type { Said } from '@inflite/contract';
 import { tick } from '../../services/chat/src/timer.ts'; import { KEEPS as THERE } from '../../services/chat/src/env.ts';
-import { KEEPS, isPast, isStale, isWhole, within } from '../src/chat/days.ts'; import { memoryChats, type Out } from '../src/chat/store.ts'; import { EMPTY, GONE } from '../src/chat/words.ts'; import type { Line } from '../src/chat/index.ts'; import { clears, type Told } from '../src/chat/notice.ts';
+import { KEEPS, isPast, isStale, isWhole, within } from '../src/chat/days.ts'; import { memoryChats, type Out } from '../src/chat/store.ts'; import { EMPTY, GONE } from '../src/chat/words.ts'; import type { Line } from '../src/chat/index.ts'; import { clears, type Told } from '../src/chat/notice.ts'; import { backOf } from '../src/chat/wire.ts';
 import { ADA, MAYA, NAN, TOM, nap, phone, until, world, type Phone, type World } from './chat-world.ts';
 
 const DAY = 864e5, HOUR = 36e5, START = Date.parse('2026-11-02T09:00:00Z');
@@ -10,7 +10,7 @@ async function run(people: string[], go: (w: World, on: (account: string, o?: Pa
   let now = START; mock.timers.enable({ apis: ['Date'], now }); const all: Phone[] = []; try { const w = await world(people); await go(w, async (a, o) => { const d = await phone(w, a, o); all.push(d); return d; }, (ms) => { now += ms; mock.timers.setTime(now); }); } finally { for (const d of all) d.stop(); await nap(20); mock.timers.reset(); }
 }
 /** A chat, as it's looked at. */
-async function open(d: Phone, chat: string) { const t = d.h.shown.talk(chat), stop = effect(() => { void t.talk.value; }), leave = t.use(); await until(() => t.talk.value.chat !== undefined, 'the chat'); await until(() => t.talk.value.lines.every((l) => l.not !== 'opening'), 'its words'); return { get now() { return t.talk.value; }, words: () => t.talk.value.lines.map((l: Line) => l.happened ? `(${l.happened.is})` : l.body?.t ?? `(${l.not})`), leave() { stop(); leave(); } }; }
+async function open(d: Phone, chat: string, at?: string) { const t = d.h.shown.talk(chat, at), stop = effect(() => { void t.talk.value; }), leave = t.use(); await until(() => t.talk.value.chat !== undefined, 'the chat'); await until(() => t.talk.value.lines.every((l) => l.not !== 'opening'), 'its words'); return { get now() { return t.talk.value; }, words: () => t.talk.value.lines.map((l: Line) => l.happened ? `(${l.happened.is})` : l.body?.t ?? `(${l.not})`), leave() { stop(); leave(); } }; }
 const row = (d: Phone, c: string) => d.h.shown.chats.value!.find((x) => x.id === c)!, jpeg = (t: string) => new File([t], 'boat.pdf', { type: 'application/pdf' });
 
 test('the same number of days here as on InFlite, from the one place', () => { assert.equal(KEEPS, chatDays * DAY); assert.equal(KEEPS, THERE); assert.equal(chatDays, 30); });
@@ -43,6 +43,10 @@ test('while it’s open it goes at its time, and what’s newer stays, with how 
 test('a chat that was all here, and then has more said in it than its line looks at, still counts all there is to read', () => run([MAYA, TOM], async (w, on) => {
   const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await until(() => row(m, c)?.fresh, 'an empty one'); for (let i = 1; i <= 30; i++) await t.h.send.say(c, { t: `Line ${i}` });
   await until(async () => (await m.h.db.get('chats', c))?.mine.unread === 30, 'them all to come'); assert.equal(row(m, c).unread, 30);
+}));
+test('looked for by a notice or a link with no connection, one that’s past is known to be gone, and not only out of reach', () => run([MAYA, TOM], async (w, on, pass) => {
+  const c = await w.pair(MAYA, TOM), t = await on(TOM); for (let i = 1; i <= 60; i++) await t.h.send.say(c, { t: `Line ${i}` }); await t.gone(); const id = await t.said(c, 'Line 1'), m = await on(MAYA); assert.equal(typeof await backOf(m.db, c), 'string', 'it hasn’t all of it'); pass(31 * DAY); await t.h.say(c, { t: 'Still there?' }); await t.gone(); await until(async () => (await m.words(c)).includes('Still there?')); m.stop();
+  const off = await on(MAYA, { disk: m.disk, off: true }), talk = off.h.shown.talk(c, id), older: unknown[] = [], stop = effect(() => { older.push(talk.talk.value.older); }), leave = talk.use(); await until(() => talk.talk.value.lines.some((l) => l.body), 'the newest'); assert.ok(older.every((x) => !x), 'there’s nothing to go back for'); stop(); leave();
 }));
 test('an answer to something that’s gone says so, and not what it said', () => run([MAYA, TOM], async (w, on, pass) => {
   const c = await w.pair(MAYA, TOM), m = await on(MAYA), t = await on(TOM); await t.h.say(c, { t: 'Lunch at the mill?' }); await t.gone(); await until(async () => (await m.words(c)).length === 1); const id = await m.said(c, 'Lunch at the mill?'); pass(20 * DAY); await m.h.say(c, { t: 'Yes, let’s', re: id }); await m.gone();
