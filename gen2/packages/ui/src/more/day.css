@@ -21,6 +21,7 @@
 
 .i-day-note { color: var(--mut); font-size: var(--t2); padding: 0 var(--s1) var(--s2); }
 div:has(> .i-moment) + div > .i-day-note:first-child { padding-block: var(--s4) 0; }
+.i-day-links[data-apart] { display: flex; flex-wrap: wrap; gap: 0 var(--s4); } .i-day-links[data-apart] a { display: inline-flex; align-items: center; min-width: var(--tap); min-height: var(--tap); }
 .i-day-links a, .i-day-said a { color: inherit; text-decoration-color: var(--mut); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .i-day-said { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 68ch; }
 .i-day-said[data-quiet] { color: var(--mut); font-size: var(--t2); }

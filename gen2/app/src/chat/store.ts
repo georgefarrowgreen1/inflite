@@ -32,7 +32,7 @@ export type Out = { turn: string; chat: string; id: string; at: number; tries: n
 
 /* ---- the rest ---- */
 /** Something kept for oneself: the keys (trust.ts), a group's list, a draft. `mine`: changed here, and not sent yet. */
-export type Kept = AnswerOf<'chat.sync'>['kept'][number] & { mine?: true; /** what another device has made of it since ours was changed: the two are to be put together (kept.ts) */ theirs?: { box: string; version: number } };
+export type Kept = AnswerOf<'chat.sync'>['kept'][number] & { mine?: true; /** what another device has made of it since ours was changed: the two are to be put together (kept.ts) */ theirs?: { box: string; version: number }; /** the last few of ours that set off and weren't answered: one of them that comes back is no news of anybody's */ sent?: string[] };
 /** A file's bytes, sealed. The least recently opened go first when there's too much; one that's still to go up never does, and "used" is put at Infinity for it, so that this is
  *  known of it without its bytes. */
 export interface FileHere { id: string; chat: string; data: ArrayBuffer; size: number; /** when it was last opened, in ms */ used: number; out?: true; /** when it was made ready, for one that's to go up */ made?: number }

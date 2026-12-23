@@ -13,7 +13,7 @@ import { media, type Draw, type Media } from './media.ts';
 import { seeOnce } from './once.ts';
 import { opener } from './open.ts';
 import { searcher } from './search.ts';
-import { WAITS, sender } from './send.ts';
+import { WAITS, sender, wordsFit } from './send.ts';
 import { newChatId, type ChatDb, type OutFile } from './store.ts';
 import { trust, type Keys } from './trust.ts';
 import { wire } from './wire.ts';
@@ -84,10 +84,10 @@ export function chatHere(d: HereDeps) {
     if (r.of !== of) { const at = r; at.of = of; void show.readBy(id).then((v) => { if (at.of === of && JSON.stringify(v) !== JSON.stringify(at.v.peek())) at.v.value = v; }, () => {}); } return r.v.value ?? NOBODY;
   }
   const search = searcher({ db, account, shown: show, ...(pause ? { pause } : {}) });
-  /** What was being written has been said, so it's put away. Not if it's something else: a card sent meanwhile, or what they've begun to write while a photo was being made ready. (The last
+  /** What was being written has been said, so it's put away. Not if it's something else: a card sent meanwhile, or what they've begun to write, or gone on to, while a photo was being made ready. (The last
    *  few letters of what was said may not have been kept before it went.) */
   async function wrote(chat: string, { t, card }: Draft): Promise<void> {
-    const had = await kept.draft(chat), [is, was] = [t.trim(), had?.t.trim() ?? '']; if (!had || was && (!is || !is.startsWith(was) && !was.startsWith(is)) || !is && card && had.files) return; await kept.write(chat, { t: '' });
+    await kept.written(chat); const had = await kept.draft(chat), [is, was] = [t.trim(), had?.t.trim() ?? '']; if (!had || was && (!is || !is.startsWith(was)) || !is && card && had.files) return; await kept.write(chat, { t: '' });
   }
 
   return {
@@ -103,10 +103,15 @@ export function chatHere(d: HereDeps) {
         const x = await said(id); if (!x) throw cannot('That can’t be opened on this device, so it can’t be forwarded.'); if (x.s.fade || g.row(x.s.chat)?.fade) throw cannot('Messages here go after they’re read, so they can’t be forwarded.'); const f = x.body.files ?? []; if (f.some((y) => y.once)) throw cannot('Something to be seen once can’t be forwarded.'); const files: Omit<Put, 'id'>[] = [];
         for (const y of f) files.push({ file: await files_(x.s, y), kind: y.kind, ...(y.name ? { name: y.name } : {}), ...(y.alt ? { alt: y.alt } : {}), ...(y.secs ? { secs: y.secs } : {}), ...(y.peaks ? { peaks: y.peaks } : {}) }); all.push({ body: x.body, files, ids: f.map((y) => y.id) });
       }
-      for (const chat of chats) {
-        for (const { body, files: f, ids: of } of all) { const sent: Sent[] = [], out: OutFile[] = []; for (const [i, p] of f.entries()) { const r = await files.ready(chat, { ...p, id: `${of[i]} ${newChatId('cfl')}` }); sent.push(r.sent); out.push(r.out); } const { t, card } = body; await send.put(chat, { v: 1, ...(t ? { t } : {}), ...(sent.length ? { files: sent } : {}), ...(card ? { card } : {}), fwd: true }, out); }
-        if (words?.trim()) await send.say(chat, { t: words });
-      }
+      // (and made ready for every chat, so that it goes to all of them or none)
+      if (words) wordsFit(words); const going: { chat: string; body: Body; out: OutFile[] }[] = [], ready: string[] = [];
+      try {
+        for (const chat of chats) for (const { body: { t, card }, files: f, ids: of } of all) {
+          const sent: Sent[] = [], out: OutFile[] = []; for (const [i, p] of f.entries()) { const r = await files.ready(chat, { ...p, id: `${of[i]} ${newChatId('cfl')}` }); sent.push(r.sent); out.push(r.out); ready.push(r.out.id); }
+          going.push({ chat, body: { v: 1, ...(t ? { t } : {}), ...(sent.length ? { files: sent } : {}), ...(card ? { card } : {}), fwd: true }, out });
+        }
+      } catch (e) { await files.drop(ready).catch(() => {}); throw e; }
+      for (const chat of chats) { for (const g of going) if (g.chat === chat) await send.put(chat, g.body, g.out); if (words?.trim()) await send.say(chat, { t: words }); }
     },
     fileOf: async (line: string, file: string) => { const { s, f } = await fileIn(line, file); return files.file(s, f); }, 
     /** This is the once (once.ts). */ async openOnce(line: string, file: string) { const { f } = await fileIn(line, file), s = await db.said(line); if (!s) throw cannot('That hasn’t been sent yet.'); return seeOnce({ db, call, account, ...(now ? { now } : {}), ...(pause ? { pause } : {}) }, s, f); },
@@ -140,8 +145,9 @@ export function chatHere(d: HereDeps) {
     async fade(chat: string, days: 1 | 7 | 30 | null) { await row((await call('chat.fade', { params: { id: chat }, body: { days } })).chat); },
     async end(chat: string) { await call('chat.end', { params: { id: chat } }); const c = await db.get('chats', chat); await row(c && { ...c, ended: true }); },
     async block(a: string, on: boolean) { await call(on ? 'chat.block' : 'chat.unblock', { params: { account: a } }); await look(); }, blocked: async () => (await call('chat.blocks')).blocked,
+    // (all that was ticked or nothing: whoever's told of it, and whoever tells, would each think there was no more)
     async report(a: string, what: Report, lines: string[]) {
-      const all: NonNullable<SendBody<'chat.report'>['said']> = []; for (const id of lines) { const x = await said(id); if (!x?.s.at || !x.s.by) continue; const k = await open.key(x.s as Said); all.push({ msg: id, ...(k ? { k } : {}), at: x.s.at, by: x.s.by, t: (x.body.t?.trim() ? x.body.t : inShort(x.body)).slice(0, 2000) }); }
+      const all: NonNullable<SendBody<'chat.report'>['said']> = []; for (const id of lines) { const x = await said(id); if (!x?.s.at || !x.s.by) throw cannot('One of those messages can’t be opened on this device, so it can’t be sent. Untick it, then send again.'); const k = await open.key(x.s as Said); all.push({ msg: id, ...(k ? { k } : {}), at: x.s.at, by: x.s.by, t: (x.body.t?.trim() ? x.body.t : inShort(x.body)).slice(0, 2000) }); }
       await call('chat.report', { body: { ...what, about: a, said: all } });
     },
     async setMe(to: SendBody<'chat.set'>) { const v: ChatMe = await call('chat.set', { body: to }); await db.write([{ in: 'meta', put: { k: 'me', v } }]); await look(); },

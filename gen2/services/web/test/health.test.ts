@@ -1,6 +1,6 @@
 // How InFlite says it is, to anyone who asks: a state for each part and nothing more. And how the status page hears who the owner is.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readdirSync, readFileSync } from 'node:fs'; import { join } from 'node:path';
-import type { AnswerOf, RouteName } from '@inflite/contract'; import { STOPS } from '../src/health.ts'; import { RELEASE } from '../src/openapi.ts'; import { handOver } from '../src/owners.ts'; import { world } from '../src/router.ts';
+import type { AnswerOf, RouteName } from '@inflite/contract'; import { health, STOPS } from '../src/health.ts'; import { RELEASE } from '../src/openapi.ts'; import { handOver } from '../src/owners.ts'; import { world } from '../src/router.ts';
 import { OWN, answerOf, requestFor, stage, type Stage } from './fake.ts';
 type Health = AnswerOf<'health'>;
 const SIX = ['identity.health', 'core.health', 'mail.health', 'chat.health', 'live.health', 'routes.health'] as const, IDS = ['signin', 'day', 'mail', 'chat', 'live', 'routes', 'jobs'];
@@ -22,6 +22,8 @@ test('one that never answers is down, and one that takes its time is slow', { ti
 });
 test('a hundred at once ask the services once, and again only once that’s old', async (t) => {
   const s = up(); await Promise.all(Array.from({ length: 100 }, (_, i) => s.go('/v2/health', { headers: { 'cf-connecting-ip': `192.0.2.${i}` } }).then((r) => assert.equal(r.status, 200)))); assert.deepEqual(s.names().sort(), [...SIX].sort());
+  // (whoever asked first may have gone by the time it's known, and everyone else is waiting for it)
+  const one = up(), waits: Promise<unknown>[] = [], w = world(one.env, { waitUntil: (p) => { waits.push(p); } }, OWN, null), [is] = await Promise.all([health.health!(w, null as never, {} as never), health.health!(w, null as never, {} as never)]); assert.equal(waits.length, 1); assert.deepEqual(await waits[0], is);
   s.answers['mail.health'] = () => { throw new Error('gone'); }; assert.deepEqual(not(await ask(s)), {}); t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 21e3 }); assert.deepEqual(not(await ask(s)), { mail: 'down' }); assert.equal(s.asked.length, 12);
 });
 test('what a service stands on not answering is that part down; what’s only for the owner’s page isn’t', async () => {
@@ -46,6 +48,8 @@ function beside(o: { role?: 'owner' | 'member'; fails?: number } = {}) {
 test('the status page is given the owner’s passkeys when they may have changed, and nobody waits for it', async () => {
   for (const n of ['passkey.finish', 'passkey.remove', 'access.end', 'access.notme'] as const) { const b = beside(); await b.does(n); assert.deepEqual(b.told, [KEYS], n); }
   const tom = beside({ role: 'member' }); await tom.does('passkey.finish'); assert.deepEqual(tom.told, []); assert.equal(tom.s.names().includes('identity.owners'), false);
+  // (nor has whoever follows the link that puts an address back, which takes off the passkeys made since. Whose it was isn't said here, so it's told whoever they are)
+  for (const signedOut of ['acc_maya', undefined]) { const b = beside(); b.s.answers['email.undo'] = () => ({ email: signedOut ? 'maya@home.example' : null, signedOut }); assert.equal((await b.s.go(requestFor('email.undo'))).status, 200); await b.s.settle(); assert.deepEqual(b.told, signedOut ? [KEYS] : []); }
   // (someone signing in has no name yet when they ask: whose it is, is in the answer)
   // (nor does it matter who was signed in here before)
   for (const n of ['signin.finish', 'recover.finish'] as const) for (const role of ['owner', 'member'] as const) for (const before of [true, false]) {

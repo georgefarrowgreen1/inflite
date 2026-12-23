@@ -1,8 +1,8 @@
 /* how something stands: a shape and a word, and the answer a page opens with */
 .i-state { display: inline-flex; align-items: baseline; gap: 5px; font-size: var(--t2); color: var(--mut); }
 .i-state .i-glyph { width: 16px; height: 16px; align-self: center; }
-.i-state[data-state="fine"] .i-glyph { color: var(--good); }
-.i-state[data-state="slow"] { color: var(--warn); font-weight: 600; } .i-state[data-state="down"] { color: var(--bad); font-weight: 600; }
+.i-state:is([data-state="fine"], [data-state="over"]) .i-glyph { color: var(--good); }
+.i-state[data-state="slow"] { color: var(--warn); font-weight: 600; } .i-state:is([data-state="down"], [data-state="on"]) { color: var(--bad); font-weight: 600; }
 /* (with words so large that one wouldn’t fit beside its mark, the mark is above them) */
 .i-verdict { color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
 .i-verdict > span { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--ink) 9%, var(--surface)); }
@@ -35,6 +35,12 @@
 .i-days-key { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); font-size: var(--t2); color: var(--mut); } .i-days-key li { display: inline-flex; align-items: center; gap: 6px; }
 .i-days-key .i-glyph { width: 15px; height: 15px; } .i-days-key [data-state="slow"] .i-glyph { color: var(--warn); } .i-days-key [data-state="down"] .i-glyph { color: var(--bad); }
 
+/* (as the strip draws them) */
+.i-days-key .i-days { width: 5px; height: 16px; } .i-days-key .i-days i { flex: none; width: 5px; }
+.i-days-key > [data-more] { display: none; } @media (min-width: 700px) { .i-days-key > [data-more] { display: inline-flex; } }
+/* (with large letters each of the two breaks inside itself, and they stay side by side) */
+.i-days-turn { display: flex; justify-content: space-between; gap: var(--s2); } .i-days-turn .i-btn { flex: 0 1 auto; min-width: 0; margin-inline: calc(-1 * var(--s2)); } .i-days-turn [data-next] { margin-inline-start: auto; } .i-days-turn .i-glyph { flex: none; }
+
 /* one thing that's looked at, on a line of its own */
 .i-stand-rows { background: var(--surface); border-radius: var(--r-card); }
 .i-stand-row { position: relative; display: grid; gap: var(--s2); padding: var(--s3) 14px 14px; }
@@ -46,7 +52,7 @@
 /* what's been said of it, newest first */
 .i-updates { display: grid; gap: var(--s4); }
 .i-updates > li { display: grid; gap: 2px; } .i-updates b { color: var(--ink); font-weight: var(--bold); }
-.i-updates p:first-child { font-size: var(--t2); color: var(--mut); } .i-updates p + p { color: var(--ink); white-space: pre-line; }
+.i-updates p:first-child { font-size: var(--t2); color: var(--mut); } .i-updates p + p { color: var(--ink); white-space: pre-line; } :is(.i-updates p + p, .i-stand .i-card p) { max-width: 68ch; }
 .i-updates-latest { display: grid; gap: var(--s1); }
 .i-opens > summary { display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); cursor: pointer; list-style: none; border-radius: var(--s2); font-size: var(--t2); font-weight: var(--bold); }
 .i-opens > summary::-webkit-details-marker { display: none; }
@@ -66,7 +72,9 @@
 .i-stand .i-card .i-open:focus-visible { outline: none; } .i-stand .i-card .i-open:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -3px; }
 .i-stand .i-card :is(.i-opens, .i-btn) { position: relative; z-index: 1; }
 .i-stand-title { display: grid; gap: var(--s2); } .i-stand-title h1 { font-size: var(--title); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
-.i-stand-answer { padding-block: var(--s2); }
+.i-stand-title > .i-btn { justify-self: start; margin-inline-start: calc(-1 * var(--s2)); } .i-stand-title[data-quiet] { gap: 0; } .i-stand-title[data-quiet] h1 { font-size: var(--t4); letter-spacing: -.01em; line-height: 1.3; }
+.i-stand-answer { padding-block: var(--s2); } .i-stand-title[data-quiet] + .i-stand-answer { padding-block-start: 0; }
+.i-sample { background: var(--ground); padding: var(--s3); border-radius: var(--r-field); }
 .i-stand-answer .i-verdict { gap: var(--s4); } .i-stand-answer .i-verdict h2 { font-size: var(--title); letter-spacing: -.03em; line-height: 1.1; text-wrap: balance; } .i-stand-answer .i-verdict p { font-size: var(--t3); margin-top: 5px; }
 .i-stand-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s5); } .i-stand-cols > * { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--s5); }
 @media (min-width: 700px) { .i-stand { padding-block-start: var(--s6); gap: var(--s6); } .i-stand-answer .i-verdict > span { width: 64px; height: 64px; } .i-stand-answer .i-verdict h2 { font-size: var(--t7); } }

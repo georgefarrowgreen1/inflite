@@ -1,12 +1,12 @@
 // The feed: what's gone wrong and what's planned, for anyone who'd rather not be notified. It says the same as the page.
-import { DAY, type Env } from './env.ts';
+import type { Env } from './env.ts';
 import { dayOf, spanOf } from './days.ts';
 import type { Incident, Work } from './save.ts';
 import { between, dateName, lasted, STAGES, timeAt, wholeDay } from './words.ts';
 
 const xml = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), iso = (t: number) => new Date(t).toISOString();
-/** Where the first page's incidents reach back to is ninety days, and the feed's is a year, so that a reader who's been away has them too. */
-export const SINCE = 365 * DAY, MOST = 30;
+/** The first page goes back ninety days, and the feed as far as anything's kept (`KEPT` in ./save.ts), up to so many, so that a reader who's been away has them too. */
+const MOST = 30;
 export function feed(env: Pick<Env, 'OWN' | 'RP_ID'>, incidents: readonly Incident[], works: readonly Work[], now: number): string {
   // (when work was planned isn't kept, so until it starts it's this morning's: the same all day, or a reader would call it new each time)
   // (a reader may show it days later, so every time has its date: there's no 'yesterday' or 'tonight')

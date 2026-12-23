@@ -1,9 +1,10 @@
 // How something stands: a shape and a word for it, a verdict, and the days before. All of it is drawn with no script, so that a page with none can have it.
 import type { ComponentChildren } from 'preact';
+import { Button } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
 
-const STANDS = { fine: ['check', 'Working'], slow: ['clock', 'Slow'], down: ['alert', 'Not working'], unknown: ['minus', 'Couldn’t tell'] } as const satisfies Record<string, readonly [GlyphName, string]>;
-/** How one part stands, at the end of its row: a shape and a word, never only a colour. `detail` goes after the word: “Slow, 2.1 s”. */
+const STANDS = { fine: ['check', 'Working'], slow: ['clock', 'Slow'], down: ['alert', 'Not working'], unknown: ['minus', 'Couldn’t tell'], on: ['alert', 'Still going on'], over: ['check', 'Over'] } as const satisfies Record<string, readonly [GlyphName, string]>;
+/** How one part stands, at the end of its row, or whether what went wrong is `over` or still going `on`: a shape and a word, never only a colour. `detail` goes after the word: “Slow, 2.1 s”. */
 export const StateMark = ({ state, detail }: { state: keyof typeof STANDS; detail?: string }) => <span class="i-state" data-state={state}><Glyph name={STANDS[state][0]} />{STANDS[state][1]}{detail && `, ${detail}`}</span>;
 
 const VERDICTS = { fine: 'check', trouble: 'alert', down: 'alert', some: 'clock', works: 'gear', unknown: 'minus' } as const satisfies Record<string, GlyphName>;
@@ -32,8 +33,11 @@ export function DaySquares({ weeks, hrefOf, label }: { weeks: (DayStand | null)[
   }))}</div>;
 }
 
-/** What the marks in them mean, for as many of them as there are to see. */
-export const DaysKey = ({ slow, down }: { slow?: boolean; down?: boolean }) => <ul class="i-days-key" role="list" aria-hidden="true">{slow && <li data-state="slow"><Glyph name={STANDS.slow[0]} />Slow, or brief trouble</li>}{down && <li data-state="down"><Glyph name={STANDS.down[0]} />Not working for some of it</li>}</ul>;
+/** What the marks in them mean, for as many of them as there are to see. With `bars` it's a strip's, and shows the marks themselves; `older` is one that's only in what a phone leaves out. */
+export const DaysKey = ({ bars, ...has }: { slow?: boolean | 'older'; down?: boolean | 'older'; none?: boolean | 'older'; bars?: boolean }) => <ul class="i-days-key" role="list" aria-hidden="true">{([['slow', 'Slow, or brief trouble'], ['down', 'Not working for some of it'], ['none', 'Not looked at']] as const).map(([s, words]) => has[s] && <li key={s} data-state={s} data-more={has[s] === 'older' || undefined}>{bars || s === 'none' ? <span class="i-days"><i data-state={s} /></span> : <Glyph name={STANDS[s][0]} />}{words}</li>)}</ul>;
+/** From one day to the one before or after it, on one line: the later one is always at the end of it. */
+export interface OtherDay { day: string; href: string }
+export const DaysTurn = ({ before, after }: { before?: OtherDay; after?: OtherDay }) => <nav class="i-days-turn" aria-label="Other days">{before && <a class="i-btn" data-kind="plain" href={before.href}><Glyph name="back" /><span>{before.day}<span class="i-sr">, the day before</span></span></a>}{after && <a class="i-btn" data-kind="plain" data-next href={after.href}><span>{after.day}<span class="i-sr">, the day after</span></span><Glyph name="next" /></a>}</nav>;
 
 /* ---- one thing that's looked at ---- */
 /** Its name, how it stands, and its days under both. Pressed anywhere, it opens. */
@@ -56,11 +60,13 @@ export const StandPage = ({ name, mark, home, top, foot, children }: { name: str
   const inside = <><img src={mark} alt="" width="32" height="32" />{name}</>;
   return <div class="i-stand">{top}<header>{home ? <a href={home}>{inside}</a> : <h1>{inside}</h1>}</header><main id="main" tabIndex={-1}>{children}</main>{foot && <footer>{foot}</footer>}</div>;
 };
-/** What the page is about, under the way back, and how it stands. */
-export const StandTitle = ({ title, children }: { title: string; children?: ComponentChildren }) => <div class="i-stand-title"><h1>{title}</h1>{children}</div>;
+/** What the page is about, under the way back, and how it stands. `quiet`: what follows is the answer, so this isn't as large. `back`: what it's a part of. */
+export const StandTitle = ({ title, quiet, back, children }: { title: string; quiet?: boolean; back?: { label: string; href: string }; children?: ComponentChildren }) => <div class="i-stand-title" data-quiet={quiet || undefined}>{back && <Button kind="plain" glyph="back" href={back.href}>{back.label}</Button>}<h1>{title}</h1>{children}</div>;
 /** The answer, larger than anything else on the page. */
 export const StandAnswer = ({ children }: { children?: ComponentChildren }) => <div class="i-stand-answer">{children}</div>;
 /** Side by side where there's room, and one under the other where there isn't. */
 export const StandColumns = ({ children }: { children?: ComponentChildren }) => <div class="i-stand-cols">{children}</div>;
+/** How something will look once it's sent, on the page's own ground: on a sheet's, a card is white on white. */
+export const Sample = ({ children }: { children?: ComponentChildren }) => <div class="i-sample">{children}</div>;
 /** Only where the page's script has come: a button that would do nothing without it isn't shown. */
 export const WithScript = ({ children }: { children?: ComponentChildren }) => <div class="i-scripted">{children}</div>;

@@ -24,7 +24,7 @@ export interface Keeping {
   /** `keys` or `list:<chat>`, opened, as this device has it now. Null: there's none, or it's put away. It isn't to be changed: see `change`. */ get<T>(name: string): Promise<T | null>;
   /** Changes it here at once, in one tab at a time, and sends it after. `to` may give back the very thing it was given, and then nothing's done. */ change<T>(name: string, to: (was: T | null) => T | null): Promise<T | null>;
   /** Hears the name of each that's changed, and whether that was done in this tab. */ heard(f: (name: string, here: boolean) => void): () => void;
-  /** What's being written in a chat, its files too, as it is now. */ draft(chat: string): Promise<Draft | null>;
+  /** What's being written in a chat, its files too, as it is now. */ draft(chat: string): Promise<Draft | null>; /** once what's been written so far is on this device */ written(chat: string): Promise<void>;
   /** As it's typed. Settles once it's on this device, and throws only for a file that can't be sent, when the words are kept all the same. An empty one puts it away: when it's
    *  been said, that comes after it's in `out`, so that its files are known to be wanted. */ write(chat: string, what: Draft): Promise<void>;
   /** Sends whatever hasn't been. */ flush(): Promise<void>; stop(): void;
@@ -48,18 +48,19 @@ export function keeping(d: KeepingDeps): Keeping {
     if (!box) return null; const had = known.get(name); if (had?.box === box && had.version === version) return had.v;
     const go = async () => { try { const v = await openKept(await d.me(), name, version, box); known.set(name, { box, version, v }); return v; } catch (e) { if (e instanceof LockError) return undefined; throw e; } }, v = await go();
     // (locked by a device that has a newer key than this one: without it this would put its own in place of what that one knows. It looks once for each)
-    if (v !== undefined || !isGuarded(name) || !d.renew || renewed.has(box)) return v; renewed.add(box); await d.renew().catch(() => { renewed.delete(box); }); return go();
+    if (v !== undefined || !isGuarded(name) || !d.renew || renewed.has(box)) return v; renewed.add(box); // (when it couldn't look, that's known of neither: the box waits, and it's looked for again)
+    try { await d.renew(); } catch (e) { renewed.delete(box); throw e; } return go();
   }
   const sealed = async (name: string, version: number, v: unknown) => { if (v === null) return ''; const [me] = await d.me(); if (!me) throw new LockError('missing'); const box = await sealKept(me, name, version, v as object); known.set(name, { box, version, v }); return box; };
   const rowOf = async (name: string) => { const k = await db.get('kept', name); return k && { ...k, v: await opened(name, k.box, k.version) }; };
   let mine = 0; const write = async (w: Write[]) => { mine++; try { await db.write(w); } finally { mine--; } };
-  const off = db.heard((all) => { for (const x of all) if (x.in === 'kept' && !('clear' in x)) { const name = 'put' in x ? x.put.name : x.drop, here = mine > 0; for (const f of hearers) f(name.replace(/^strip:/, 'draft:'), here); if (!here && 'put' in x && x.put.theirs) void settle(name).catch(() => {}); } });
+  const off = db.heard((all) => { for (const x of all) if (x.in === 'kept' && !('clear' in x)) { const name = 'put' in x ? x.put.name : x.drop, here = mine > 0; for (const f of hearers) f(name.replace(/^strip:/, 'draft:'), here); if (!here && 'put' in x && x.put.theirs) void settle(name).catch(() => again(RESTS)); } });
 
   type Row = NonNullable<Awaited<ReturnType<typeof rowOf>>>;
-  const get = async <T>(name: string): Promise<T | null> => { const k = await rowOf(name); return (k?.theirs ? await settle(name) : k?.v) as T | null | undefined ?? null; };
+  const get = async <T>(name: string): Promise<T | null> => { const k = await rowOf(name); /* (one that can't be told yet leaves what's here as it is) */ return (k?.theirs ? await settle(name).catch((e) => { if (k.v === undefined || k.v === null) throw e; return k.v; }) : k?.v) as T | null | undefined ?? null; };
   const change = <T>(name: string, to: (was: T | null) => T | null): Promise<T | null> => d.lock(KEEPING, async () => {
-    let k = await rowOf(name); if (k?.theirs) k = await settled(k); const was = (k?.v ?? null) as T | null, v = to(was); if (v === was || over) return was;
-    const version = !k ? 1 : k.mine ? k.version : k.version + 1; await write([{ in: 'kept', put: { name, box: await sealed(name, version, v), version, mine: true } }]);
+    let k = await rowOf(name); /* (theirs may not be told yet: ours is changed all the same, and they're put together when it is) */ if (k?.theirs) { const had = k; k = await settled(had).catch((e) => { if (had.v === undefined || had.v === null) throw e; return had; }); } const was = (k?.v ?? null) as T | null, v = to(was); if (v === was || over) return was;
+    const version = !k ? 1 : k.mine ? k.version : k.version + 1; await write([{ in: 'kept', put: { name, box: await sealed(name, version, v), version, mine: true, ...(k?.sent ? { sent: k.sent } : {}), ...(k?.theirs ? { theirs: k.theirs } : {}) } }]);
     if (isSent(name)) soon(name.startsWith('draft:') ? RESTS : 0); return v;
   });
 
@@ -71,14 +72,16 @@ export function keeping(d: KeepingDeps): Keeping {
   }
   /** Another device's put with ours. The lock's held. */
   async function settled(k: Row): Promise<Row> {
-    const { name, theirs } = k, there = await opened(name, theirs!.box, theirs!.version), is = there !== undefined && same(k.v, there), was = !is && !!k.v && isGuarded(name) && (!there || theirs!.version <= k.version - (k.mine ? 1 : 0)), v = was || !there && k.mine ? k.v ?? null : k.mine ? both(name, k.v ?? null, there) : there;
+    const { name, theirs } = k, there = await opened(name, theirs!.box, theirs!.version), is = there !== undefined && same(k.v, there), was = !is && !!k.v && isGuarded(name) && (!there || theirs!.version <= k.version - (k.mine ? 1 : 0)), /* one of ours that got there, unheard: what's here was made since */ old = !!k.mine && !!k.sent?.includes(theirs!.box), v = was || old || !there && k.mine ? k.v ?? null : k.mine ? both(name, k.v ?? null, there) : there;
     const at = is || !was && same(v, there) ? { name, box: theirs!.box, version: theirs!.version } : { name, box: await sealed(name, theirs!.version + 1, v), version: theirs!.version + 1, mine: true as const };
     if (!over) await write([{ in: 'kept', put: at }]); if (at.mine) soon(0); return { ...at, v };
   }
   const settle = (name: string) => d.lock(KEEPING, async () => { const k = await rowOf(name); return (k?.theirs ? await settled(k) : k)?.v; });
   async function send(name: string): Promise<void> {
     for (let i = 0; i < 6 && !over; i++) {
-      const k = await db.get('kept', name); if (!k?.mine) return; if (k.theirs) { await settle(name); continue; }
+      // (it's written down first that this one has set off: it may get there and its answer not be heard, or not before the next is made)
+      const k = await d.lock(KEEPING, async () => { const is = await db.get('kept', name); if (!is?.mine || is.theirs || !is.box || is.sent?.includes(is.box) || over) return is; const to: Kept = { ...is, sent: [...is.sent ?? [], is.box].slice(-5) }; await write([{ in: 'kept', put: to }]); return to; });
+      if (!k?.mine || over) return; if (k.theirs) { await settle(name); continue; }
       try {
         const { version } = await d.call('chat.keep', { params: { name }, body: { box: k.box, version: k.version - 1 } });
         await d.lock(KEEPING, async () => {
@@ -109,7 +112,7 @@ export function keeping(d: KeepingDeps): Keeping {
   const again = (ms: number) => { const mine = turn; void pause(ms).then(() => { if (mine === turn && !over) void flush().catch(() => {}); }); };
   async function flush(): Promise<void> {
     if (!d.online.peek()) return;
-    try { await d.lock(SENDING, async () => { for (const k of await db.all('kept')) if (k.mine && isSent(k.name)) await send(k.name); }); tries = 0; }
+    try { await d.lock(SENDING, async () => { let bad: unknown; for (const k of await db.all('kept')) if (isSent(k.name)) { if (k.theirs) try { await settle(k.name); } catch (e) { /* (only that one waits) */ bad ??= e; continue; } if (k.mine || k.theirs) await send(k.name); } if (bad) throw bad; }); tries = 0; }
     catch (e) { const f = failed(e); if (f.code !== 'signed_out' && !over) again(Math.max((f.retry ?? 0) * 1000, Math.min(SELDOM, 1000 * 2 ** tries++))); throw f; }
   }
   const stops = [off, d.online.subscribe((on) => { if (on) soon(0); }), d.seen.subscribe((on) => { if (!on) soon(0); })];
@@ -145,5 +148,5 @@ export function keeping(d: KeepingDeps): Keeping {
     for (const { id } of old) if (!wanted.has(id)) { const f = await db.get('files', id); if (f && now() - (f.made ?? 0) > DAY && !over) await db.write([{ in: 'files', drop: id }]); }
   });
   void sweep().catch(() => {});
-  return { get, change, draft, write: writes, flush, heard(f) { hearers.add(f); return () => { hearers.delete(f); }; }, stop() { over = true; for (const f of stops) f(); hearers.clear(); known.clear(); } };
+  return { get, change, draft, written: async (chat) => { await doing.get(chat)?.done.catch(() => {}); }, write: writes, flush, heard(f) { hearers.add(f); return () => { hearers.delete(f); }; }, stop() { over = true; for (const f of stops) f(); hearers.clear(); known.clear(); } };
 }

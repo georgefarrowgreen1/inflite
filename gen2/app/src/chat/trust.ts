@@ -38,7 +38,6 @@ export interface Trust {
   /** A friend has come across, so old_<id> is acc_… now. With the same key they're the same person, and only then is what was known of them theirs. */
   came(held: Held, them: Pick<ChatPerson, 'account' | 'key' | 'gen1'>): Held;
   /** The one InFlite shows for this person, against the one this device has. */ mineIsRight(mine: Key, shown: Key | null): boolean;
-  /** Someone's left, or deleted their account, with nothing sealed to say so: a list only ever gets shorter that way. Null: that number has been passed. */ without(list: GroupList, account: string, n: number): GroupList | null;
   /** InFlite's own idea of who's in it, against the list. `at`: the number InFlite says it's at, so one that's higher is only not here yet. */ against(list: GroupList | null, shown: InIt[], at: number): Match;
 }
 
@@ -81,7 +80,6 @@ export const trust: Trust = {
     return { keys: all, lists: Object.fromEntries(Object.entries(lists).map(([chat, l]) => [chat, l.all.some((p) => p.account === as && theirs.includes(p.key)) && !l.all.some((p) => p.account === account) ? { n: l.n, all: l.all.map((p) => p.account === as && theirs.includes(p.key) ? { account, key: p.key } : p) } : l])) };
   },
   mineIsRight: (mine, shown) => shown === null || shown === mine,
-  without: (list, account, n) => n <= list.n ? null : { n, all: list.all.filter((p) => p.account !== account) },
   against(list, shown, at) {
     if (!list || at !== list.n) return { state: 'looking', unknown: [] }; const inIt = (s: InIt) => list.all.some((p) => isThem(p, s.account, [s.key])), unknown = shown.filter((s) => !inIt(s)).map((s) => s.account);
     return { state: unknown.length || list.all.some((p) => !shown.some((s) => isThem(p, s.account, [s.key]))) ? 'wrong' : 'right', unknown };

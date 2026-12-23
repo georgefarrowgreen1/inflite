@@ -3,6 +3,7 @@
 import { Refused, type StatusBrowser, type StatusPart } from '@inflite/contract';
 import { hashText, keep, reveal, secret } from '@inflite/server';
 import { keysLoad, pushable, vapid, type Sub } from '@inflite/server/webpush.ts';
+import { homeOf } from './ask.ts';
 import { HOUR, type Env } from './env.ts';
 import { world, type World } from './out.ts';
 import { packed, pushTo } from './push.ts';
@@ -18,13 +19,9 @@ export const openSub = async (env: Env, row: { hash: string; sub: string }) => J
 /** Who a note is for, but for the owner's own, which are told of everything. ?1: its parts, as JSON. ?2: 1 if it's planned work. Who's counted before something's said, and who's then sent it, are both this. */
 export const FOR = "own = 0 AND (?2 = 0 OR works = 1) AND (parts = '[]' OR ?1 = '[]' OR EXISTS (SELECT 1 FROM json_each(subs.parts) a JOIN json_each(?1) b ON b.value = a.value))";
 export const forNote = (n: Pick<Note, 'parts' | 'works'>) => [JSON.stringify(n.parts), Number(!!n.works)] as const;
-/** How many browsers would be told: said to the owner before they say it. */
-export const howMany = async (db: D1Database, n: Pick<Note, 'parts' | 'works'>) => (await db.prepare(`SELECT count(*) AS n FROM subs WHERE own = 1 OR (${FOR})`).bind(...forNote(n)).first<number>('n')) ?? 0;
 
 /** How many from one address in an hour, and how many browsers there's room for, the owner's own besides. */
 const HOURLY = 10, ROOM = 2000;
-/** One IPv6 home is a /64: whoever has one has all of it. */
-const homeOf = (ip: string) => { if (!ip.includes(':')) return ip; const [a = '', b] = ip.toLowerCase().split('::'), split = (x = '') => x.split(':').filter(Boolean), head = split(a), tail = split(b); return [...head, ...Array<string>(b === undefined ? 0 : Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail].slice(0, 4).map((x) => x.replace(/^0+(?=.)/, '')).join(':'); };
 /** Counts this try, and refuses one too many. Who it was is a hash with a salt that's thrown away with the day, so the next day nobody can tell. */
 async function paced(db: D1Database, from: string, now: number): Promise<void> {
   const day = Math.floor(now / 864e5), read = () => db.prepare("SELECT v ->> 'salt' FROM meta WHERE k = 'salt' AND v ->> 'day' = ?1").bind(day).first<string>("v ->> 'salt'"); let salt = await read();

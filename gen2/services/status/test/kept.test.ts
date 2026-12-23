@@ -3,7 +3,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 import { testDb } from '@inflite/server/testing.ts'; import type { StatusPart } from '@inflite/contract'; import { browser } from '../../live/test/stand.ts';
 import { DAY, HOUR, MIN, type Env } from '../src/env.ts'; import { shown } from '../src/list.ts';
 import { dayFrom, dayOf, dayState, daysOf, lastDays, spanOf, uptime } from '../src/days.ts'; import { add, begin, covered, incidentOf, incidentsSince, looksAt, must, partsIn, seen, STATES, sure, versionsIn, works, type Incident } from '../src/save.ts';
-import { say, toShow, type Note } from '../src/tell.ts'; import { FOR, forNote, howMany, keyOf, lockSub, openSub, stop, unfirst } from '../src/subs.ts';
+import { say, toShow, type Note } from '../src/tell.ts'; import { FOR, forNote, keyOf, lockSub, openSub, stop, unfirst } from '../src/subs.ts';
 
 const NOW = Date.parse('2027-03-14T14:10:00Z'), env = () => ({ DB: testDb(join(import.meta.dirname, '../migrations')), KEEP_KEY: 'k'.repeat(40), OWN: 'https://status2.inflite.ai', WATCHES: 'https://2.inflite.ai' }) as unknown as Env;
 const put = (db: D1Database, table: string, ...rows: object[]) => db.batch(rows.map((r) => db.prepare(`INSERT INTO ${table} (${Object.keys(r).join(', ')}) VALUES (${Object.keys(r).map((_, i) => `?${i + 1}`).join(', ')})`).bind(...Object.values(r))));
@@ -57,6 +57,6 @@ test('a browser is kept locked, by a hash of where it is; anyone’s can be let 
 });
 test('who’d be told is who is: by the parts they chose, planned work only if they asked, and the owner always', async () => {
   const { DB } = env(), sub = (hash: string, parts: string[], works = 1, own = 0) => ({ hash, sub: 'k1', parts: JSON.stringify(parts), works, own, made: NOW }); await put(DB, 'subs', sub('all', []), sub('chat', ['chat', 'x-strava']), sub('mail', ['mail'], 0), sub('quiet', [], 0), sub('owner', ['mail'], 0, 1));
-  const who = async (parts: StatusPart[], planned?: true) => { const about = { parts, ...(planned && { works: planned }) }, { results } = await DB.prepare(`SELECT hash FROM subs WHERE ${FOR} ORDER BY hash`).bind(...forNote(about)).all<{ hash: string }>(); assert.equal(await howMany(DB, about), results.length + 1, 'and the owner’s'); return results.map((r) => r.hash); };
+  const who = async (parts: StatusPart[], planned?: true) => { const about = { parts, ...(planned && { works: planned }) }, { results } = await DB.prepare(`SELECT hash FROM subs WHERE ${FOR} ORDER BY hash`).bind(...forNote(about)).all<{ hash: string }>(); return results.map((r) => r.hash); };
   assert.deepEqual(await who(['chat']), ['all', 'chat', 'quiet']); assert.deepEqual(await who(['mail', 'x-strava']), ['all', 'chat', 'mail', 'quiet']); assert.deepEqual(await who(['live']), ['all', 'quiet']); assert.deepEqual(await who([]), ['all', 'chat', 'mail', 'quiet'], 'nothing named is everything'); assert.deepEqual(await who(['chat'], true), ['all', 'chat']); assert.deepEqual(await who([], true), ['all', 'chat']);
 });

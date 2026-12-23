@@ -103,8 +103,8 @@ export function shown(d: ShownDeps): Shown {
     const who = listed(n.who.map((p) => p.account === account ? 'you' : first(p.name))), one = by === account ? 'You' : first(nameOf(by)), self = n.who.length === 1 && n.who[0]!.account === by;
     switch (n.is) {
       case 'joined': return self ? `${one} joined` : `${one} added ${who}`; case 'left': return `${one} left`; case 'out': return self ? `${one} left` : `${one} took ${who} out`;
-      case 'key': return self && by === account ? 'Your key changed' : `${self ? `${one}’s` : `${who}’s`} key changed`; case 'named': return `${one} named it “${n.name ?? ''}”`;
-      case 'fades': return n.days ? `Messages go ${n.days === 1 ? 'a day' : `${n.days} days`} after they’re read` : 'Messages stay from now on';
+      case 'key': return self && by === account ? 'Your key changed' : `${self ? `${one}’s` : `${who}’s`} key changed`; case 'named': return n.name?.trim() ? `${one} changed the name to ${n.name}` : `${one} took the name away`;
+      case 'fades': return n.days ? `Messages fade ${n.days === 1 ? 'a day' : `${n.days} days`} after they’re read` : 'Messages stay from now on';
     }
   };
   const happened = (s: Said): Happened => ({ is: s.note!.is, who: (s.note!.who ?? [s.by]).map(them), ...(s.note!.name === undefined ? {} : { name: s.note!.name }), ...(s.note!.days === undefined ? {} : { days: s.note!.days }) });

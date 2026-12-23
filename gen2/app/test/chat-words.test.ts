@@ -1,7 +1,7 @@
 // What's shown of Chat: the list, and one chat, always as things are on this device, with what's waiting in it, and nothing flickering as it goes.
 import { afterEach, mock, test } from 'node:test'; import assert from 'node:assert/strict'; import { effect, signal } from '@preact/signals';
 import type { MarkRow, Said } from '@inflite/contract'; import { iso, newId } from '@inflite/server';
-import { ADA, MAYA, NOW, TOM } from '../../services/chat/test/fakes.ts'; import { sealed, talking, type Talking } from '../../services/chat/test/talk.ts'; import { DAY } from '../../services/chat/src/env.ts';
+import { ADA, MAYA, NOW, TOM } from '../../services/chat/test/fakes.ts'; import { sealed, talking, type Talking } from '../../services/chat/test/talk.ts'; import { DAY } from '../../services/chat/src/env.ts'; import { note } from '../../services/chat/src/store.ts';
 import type { Body, Draft, Line, Mark, Talk } from '../src/chat/index.ts'; import { newTurn, type Out, type Write } from '../src/chat/store.ts'; import { FORGET, LINES, shown, type Opened, type Opener } from '../src/chat/words.ts';
 import { page, turn } from './chat-page.ts';
 
@@ -122,4 +122,8 @@ test('whoever’s waiting for words has them, though the page is put away meanwh
 test('one old message by itself isn’t where a chat begins: the newest are, with nothing missing between', async () => {
   const w = await talking(), c = await w.pair(MAYA, TOM), ids = await many(w, TOM, c, 700), all = [] as Said[]; const d = device(w, MAYA, { sparing: true }); await d.rest(); all.push(...await d.db.page(c, { most: Infinity })); const old = (await w.ok(MAYA, 'chat.older', { params: { id: c }, query: { limit: 200, before: all[0]!.at } })).body.said[0]!;
   await d.put({ in: 'said', clear: true }, { in: 'meta', drop: `back:${c}` }, { in: 'said', put: old }); await d.rest(); const n = d.asked.length, t = await d.open(c); const n1 = t.now.lines.length; assert.ok(n1 >= LINES && n1 <= LINES + 1, `${n1} shown`); assert.deepEqual(t.words(), Array.from({ length: n1 }, (_, i) => `n${ids.length - n1 + i}`)); assert.equal(d.asked.slice(n).filter((x) => x.startsWith('chat.older')).length, 1);
+});
+test('what’s happened in a chat is said as anyone would, a name that’s been taken away too', async () => {
+  const w = await talking({ people: [MAYA, TOM, ADA] }), c = await w.group([MAYA, TOM, ADA]); await w.say(TOM, c, 'before'); const d = device(w); await d.whole(); const line = async () => { await d.look(); return d.chat(c).line; }, named = async (name: string) => { w.pass(1000); await w.DB.batch([w.DB.prepare('UPDATE chats SET name = ?2 WHERE id = ?1').bind(c, name), ...note(w.DB, c, TOM, { is: 'named', name }, w.now())]); return line(); }, fades = async (days: number | null) => { w.pass(1000); await w.ok(MAYA, 'chat.fade', { params: { id: c }, body: { days } }); return line(); };
+  assert.deepEqual([await fades(1), await fades(7), await fades(null)], ['Messages fade a day after they’re read', 'Messages fade 7 days after they’re read', 'Messages stay from now on']); assert.deepEqual([await named('Sunday ride'), await named(' ')], ['Tom changed the name to Sunday ride', 'Tom took the name away']);
 });
