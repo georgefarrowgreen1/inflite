@@ -7,7 +7,7 @@ import type { AnswerOf } from '@inflite/contract';
 import { friends, live, mine, pictureOf, requests } from '../chat.ts';
 import { home } from '../chat/home.ts';
 import { call, failed, load, me, online, onLive, refresh, useRoute } from '../data.ts';
-import { go } from '../router.ts';
+import { at, go } from '../router.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import { until } from './getting-in.ts';
 import { Invite } from './invite.tsx';
@@ -59,8 +59,9 @@ export function RequestsHere() {
   const doing = useDoing(), [blocking, block] = useState<Request | null>(null), [no, wrong] = useState(''), all = requests.value, away = !online.value, nameOf = (r: Request) => r.name || r.handle || 'Someone'; if (!all.length && !blocking) return null;
   const run = (r: Request, name: string, f: (c: Awaited<ReturnType<typeof theirs>>) => Promise<unknown>) => { wrong(r.id); return doing.run(async () => f(await theirs()), `${r.id} ${name}`); };
   const trouble = (r: Request) => no === r.id && <Trouble of={doing.error} />, busy = !!doing.busy || away;
-  return <Stack gap={3}>{all.filter((r) => r.dir === 'in').map((r) => { const name = nameOf(r), first = firstOf(name); return <Card key={r.id} title={<Line gap={3}><Avatar id={r.account ?? r.id} name={name} src={pictureOf(r.avatar)} /><span>{`${name} wants to chat`}</span></Line>}
-    actions={<><Button kind="go" disabled={busy} label={`Chat with ${name}`} onClick={() => { void run(r, 'yes', (c) => c.answer(r.id, true)).then((x) => { if (x.ok && typeof x.got === 'string') go(chatHref(x.got)); }); }}>{`Chat with ${first}`}</Button><Button disabled={busy} label={`No, don’t chat with ${name}`} onClick={() => { void run(r, 'no', (c) => c.answer(r.id, false)).then((x) => { if (x.ok) say(`${first} won’t be told you said no`); }); }}>No</Button>
+  // (one of them has the lime, unless something's open beside them: then what's in that is what's next)
+  return <Stack gap={3}>{all.filter((r) => r.dir === 'in').map((r, i) => { const name = nameOf(r), first = firstOf(name); return <Card key={r.id} title={<Line gap={3}><Avatar id={r.account ?? r.id} name={name} src={pictureOf(r.avatar)} /><span>{`${name} wants to chat`}</span></Line>}
+    actions={<><Button kind={i || at.value.pane ? undefined : 'go'} disabled={busy} label={`Chat with ${name}`} onClick={() => { void run(r, 'yes', (c) => c.answer(r.id, true)).then((x) => { if (x.ok && typeof x.got === 'string') go(chatHref(x.got)); }); }}>{`Chat with ${first}`}</Button><Button disabled={busy} label={`No, don’t chat with ${name}`} onClick={() => { void run(r, 'no', (c) => c.answer(r.id, false)).then((x) => { if (x.ok) say(`${first} won’t be told you said no`); }); }}>No</Button>
       {r.account && <Menu label={`More for ${name}`} items={[{ label: 'Block', glyph: 'close', onPick: () => away ? say('Blocking someone needs a connection.') : block(r) }]} />}</>}>{r.handle && <Text size={2} tone="mut">{`@${r.handle} in Chat`}</Text>}{trouble(r)}</Card>; })}
     {all.some((r) => r.dir === 'out') && <Rows>{all.filter((r) => r.dir === 'out').map((r) => { const name = nameOf(r); return <Row key={r.id} wrap lead={<Avatar id={r.account ?? r.id} name={name} />} title={`You’ve asked ${name}`} detail={no === r.id && doing.error ? doing.error.message : 'You can chat once they say yes.'} end={<Button disabled={busy} label={`Take it back from ${name}`} onClick={() => { void run(r, 'back', (c) => c.unask(r.id)).then((x) => { if (x.ok) say('Taken back'); }); }}>Take it back</Button>} />; })}</Rows>}
     {all.length > 0 && <NeedsConnection>Answering needs a connection.</NeedsConnection>}{blocking && <Block account={blocking.account!} name={nameOf(blocking)} onClose={() => block(null)} />}</Stack>;
