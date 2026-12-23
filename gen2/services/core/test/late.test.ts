@@ -16,6 +16,12 @@ test('new there: it’s made here as theirs, once, and says it came late', async
   s.meanwhile(() => s.apply(N, [note('y')])); await s.apply(N, [note('y')]); await s.named('Note y');
   const many = await s.apply(N, Array.from({ length: 12 }, (_, i) => note(`m${i}`))); assert.deepEqual([many.added, many.late.length], [12, 12]); assert.equal((await s.said())[0]!.say, '12 things came late from Notes'); assert.equal((await s.named('Note m3')).because, undefined);
 });
+test('what came late says the same on its own page as in Changes: there’s no taking it back', async () => {
+  const s = await moved('a'); await s.apply(N, [note('z', { title: 'Late' })]); await s.edit(await s.named('Note a'), { data: { body: '<p>Mine</p>' } }); await s.apply(N, [note('a', { updated: 'a.2', data: { kind: 'note', body: '<p>Theirs</p>' } })]);
+  for (const title of ['Late', 'Note a (from before the move)']) { const b = (await s.named(title)).because!, e = (await s.said()).find((x) => x.id === b.journal)!; assert.deepEqual([b.by, b.undo, e.undo, e.reason], ['connector', false, 'cannot', 'It came from another service. Remove it instead.'], title); }
+  // (but what the older one has changed since can be put back as it was, and both say so)
+  await s.apply(N, [note('a', { updated: 'a.3', data: { kind: 'note', body: '<p>Theirs again</p>' } })]); const b = (await s.named('Note a (from before the move)')).because!; assert.deepEqual([b.undo, (await s.said()).find((x) => x.id === b.journal)!.undo], [true, 'can']); await s.core.ok(ada, 'journal.undo', { params: { id: b.journal! } }); assert.equal(body(await s.named('Note a (from before the move)')), '<p>Theirs</p>');
+});
 test('changed there and untouched here: 1.0’s is taken, as often as it changes', async () => {
   const s = await moved('a'), a = await s.named('Note a'); for (const n of [2, 3]) { const r = await s.apply(N, [note('a', { updated: `a.${n}`, title: `Note ${n}` })]); assert.deepEqual(plain(r), { ...quiet, changed: 1, late: [['a', a.id]] }); const i = await s.named(`Note ${n}`); assert.deepEqual([i.id, i.source, i.ref], [a.id, 'inflite', undefined]); }
   assert.deepEqual(plain(await s.apply(N, [note('a', { updated: 'a.3', title: 'Note 3' })])), quiet); assert.equal(await s.n('outbox'), 0);

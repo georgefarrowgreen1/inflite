@@ -10,7 +10,7 @@ import { quoted } from './words.ts';
 import { letGo, type Pay } from './pays.ts';
 import { putBack } from './bin.ts';
 import { unmade } from './views/versions.ts';
-import { Stale, byOf, canEdit, commit, contentOf, erase, findAll, journalled, mayRead, mayWrite, onlyAlerts, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
+import { Stale, byOf, cameIn, canEdit, commit, contentOf, erase, findAll, journalled, mayRead, mayWrite, onlyAlerts, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
 
 type Core = Handlers<'core', Env>;
 type Kept = Entry & { undone: number | null };
@@ -29,7 +29,7 @@ function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean
   if (!many(e) && (!e.item || e.did === 'said')) return 'There’s nothing to put back.';
   if (e.at < now - KEPT) return 'It was too long ago.';
   if (many(e)) return mine(e.space) ? null : 'You can’t change it where it is now.';
-  if (e.by === 'connector' && e.did === 'made') return 'It came from another service. Remove it instead.';
+  if (cameIn(e.by, e.did)) return 'It came from another service. Remove it instead.';
   if (e.did !== 'made' && !e.before) return 'What was there before wasn’t kept.';
   if (!row) return 'It isn’t here any more.';
   if (!mine(row.space)) return 'You can’t change it where it is now.';

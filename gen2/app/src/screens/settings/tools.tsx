@@ -11,7 +11,7 @@ import { useNow } from '../../parts/now.ts';
 import { TickRow } from '../../parts/pick.tsx';
 import { LiveOnly } from '../../parts/not-kept.tsx';
 import { NeedsConnection } from '../../parts/state.tsx';
-import { ago } from '../../parts/words.ts';
+import { ago, within } from '../../parts/words.ts';
 
 type Scope = keyof typeof scopeWords; type Event = BodyOf<'hooks.make'>['events'][number];
 const EVENTS: Record<Event, string> = { 'item.made': 'Something’s added', 'item.changed': 'Something’s changed', 'item.removed': 'Something’s removed', 'mail.received': 'Mail arrives', 'plan.done': 'A plan of Ask’s is done' };
@@ -25,7 +25,7 @@ export function Tools() {
     {!guest && <><div><Label end={<Button kind="plain" glyph="plus" onClick={() => make('token')}>Make one</Button>}>Personal tokens</Label><Stack gap={2}><Text tone="mut" size={2}>For a script or a tool of your own. Each does only what you choose, and runs out.</Text>
         <LiveOnly of={access} what="Your tokens" lines={1}>{(d) => { const tokens = d.access.filter((w) => w.kind === 'token'); return tokens.length ? <Rows>{tokens.map((w) => <Row key={w.id} wrap title={w.name} detail={`${w.detail}. ${w.used ? usedSaid(w, now, zone) : 'Not used yet'}`} onOpen={() => end(w)} />)}</Rows> : null; }}</LiveOnly></Stack></div>
       <div><Label end={<Button kind="plain" glyph="plus" onClick={() => make('hook')}>Add one</Button>}>Webhooks</Label><Stack gap={2}><Text tone="mut" size={2}>InFlite tells an address of yours when something changes. It says what changed, never what’s in it.</Text>
-        <LiveOnly of={hooks} what="Your webhooks" lines={1}>{(d) => d.hooks.length ? <Rows>{d.hooks.map((h) => { const host = hostOf(h.url); return <Row key={h.id} wrap title={host} detail={`${HOOK[h.state]}${h.state === 'on' && h.last ? `. Last told ${ago(h.last, now, zone).toLowerCase()}` : ''}`} end={<Button disabled={!!doing.busy} label={`Remove ${host}`} onClick={() => { doing.clear(); leave({ id: h.id, host }); }}>Remove</Button>} />; })}</Rows> : null}</LiveOnly></Stack></div>
+        <LiveOnly of={hooks} what="Your webhooks" lines={1}>{(d) => d.hooks.length ? <Rows>{d.hooks.map((h) => { const host = hostOf(h.url); return <Row key={h.id} wrap title={host} detail={`${HOOK[h.state]}${h.state === 'on' && h.last ? `. Last told ${within(ago(h.last, now, zone))}` : ''}`} end={<Button disabled={!!doing.busy} label={`Remove ${host}`} onClick={() => { doing.clear(); leave({ id: h.id, host }); }}>Remove</Button>} />; })}</Rows> : null}</LiveOnly></Stack></div>
       <div><Label>Everything InFlite can do</Label><Rows><Row title="API description" detail="Every route, as OpenAPI" href="/v2/openapi.json" /></Rows></div></>}
     <NeedsConnection>Changing these needs a connection.</NeedsConnection>{making === 'token' && <MakeToken onClose={() => make(null)} />}{making === 'hook' && <MakeHook onClose={() => make(null)} />}{ending && <Ender of={ending} onClose={() => end(null)} />}
     {going && <Sheet title={`Remove ${going.host}?`} onClose={() => leave(null)} footer={<><Button onClick={() => leave(null)}>Keep it</Button><Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void stop(going.id, going.host); }}>{doing.busy ? 'Removing it' : 'Remove it'}</Button></>}><Text>{ENDS.hook.means(going.host)}</Text><Trouble of={doing.error} /><NeedsConnection /></Sheet>}</Stack>;

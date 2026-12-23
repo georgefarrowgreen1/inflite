@@ -14,6 +14,10 @@ test('days are said as someone would say them, on the person’s own clocks', ()
   assert.equal(w.daysName('2026-12-18', '2026-12-20', today), '18 to 20 December'); assert.equal(w.daysName('2026-12-30', '2027-01-02', today), '30 December to 2 January');
   assert.deepEqual([-10, 30, 300, 4 * 3600, 30 * 3600, 9 * 86400].map((s) => w.ago(now - s * 1000, now, L)), ['Just now', 'Just now', '5 min ago', '09:05', 'Yesterday', '12 December']);
 });
+test('a day keeps its capital in a sentence, unless it’s only today, tomorrow or yesterday', () => {
+  assert.deepEqual(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-29', '2026-12-31'].map((d) => w.within(w.dayName(d, today))), ['yesterday', 'today', 'tomorrow', 'Tuesday 29 December', 'Thursday 31 December']);
+  assert.deepEqual(['2026-12-22T09:00:00Z', '2026-12-31T09:00:00Z'].map((starts) => w.within(w.whenName({ starts }, L, today))), ['tomorrow, 09:00', 'Thursday 31 December, 09:00']); assert.deepEqual([10, 300, 30 * 3600, 9 * 86400].map((s) => w.within(w.ago(now - s * 1000, now, L))), ['just now', '5 min ago', 'yesterday', '12 December']);
+});
 test('a day the clocks change keeps its times', () => {
   assert.equal(w.instantOn(L, '2027-03-28', '09:00'), '2027-03-28T08:00:00.000Z'); assert.equal(w.instantOn(L, '2027-03-27', '09:00'), '2027-03-27T09:00:00.000Z');
   assert.equal(w.instantOn(L, '2027-03-28', '01:30'), '2027-03-28T01:30:00.000Z', 'a time that’s skipped is as long after'); assert.equal(w.instantOn(L, '2026-10-25', '01:30'), '2026-10-25T00:30:00.000Z', 'one that comes twice is the first');
