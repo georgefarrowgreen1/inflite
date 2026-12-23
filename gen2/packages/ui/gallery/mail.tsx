@@ -1,5 +1,5 @@
 // A letter's row and its head, and later what a letter asks of whoever's reading it and a signature as it will go.
-import { useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact'; import { useState } from 'preact/hooks';
 import { Asks, Avatar, Button, Label, Letter, LetterFrom, LetterHead, LetterLines, Mark, RoundButton, Row, RowEnd, Rows, Signed, Stack, Swipe, Text } from '../src/index.ts';
 import type { Views } from './all.ts';
 
@@ -15,14 +15,16 @@ function Letters() {
       later={<><RoundButton glyph="archive" label={`Archive: ${r.subject}`} kind="plain" onClick={() => away(r.id)} />{menu}</>} end={<RowEnd time={r.time} dateTime="2026-12-21T10:05:00Z">{menu}</RowEnd>} /></Swipe>; })}</Rows><Text live>{said}</Text>{gone.length > 0 && <Button onClick={() => set([])}>Put them back</Button>}</Stack>;
 }
 const Heads = () => <Stack gap={5}><Label>A letter’s head</Label><LetterHead id="tom" name="Tom Reyes" src={FACE} address="tom@reyes.example" to="To you and Ada" time="10:05" dateTime="2026-12-21T10:05:00Z" /><LetterHead id="ada" name="Ada Lind" src="/gone.png" address="ada@lind.example" to="To you" time="Yesterday" dateTime="2026-12-20T10:05:00Z" onToggle={nothing} open={false} /><LetterHead id="me" you name="You" face="Maya" time="10:20" dateTime="2026-12-21T10:20:00Z" /><LetterHead id="hall" group name="Exampleton Village Hall" address="bookings@hall.exampleton.example" time="12 December" dateTime="2026-12-12T10:05:00Z" /></Stack>;
+/** One letter, under what it's in, as every letter is. */
+const Asking = ({ children }: { children: ComponentChildren }) => <Stack><Label>The garden wall</Label><Letter>{zara}{children}</Letter></Stack>;
 
 export const views: Views = {
   letters: Letters, heads: Heads,
-  'asks pictures': () => <Letter>{zara}<Asks actions={<><Button>Show pictures</Button><Button kind="plain">Always from Zara</Button></>}>Pictures are off. Loading them can tell the sender you’ve opened it.</Asks></Letter>,
-  'asks pictures, not sure who': () => <Letter>{zara}<Asks actions={<Button>Show pictures</Button>}>Pictures are off. Loading them can tell the sender you’ve opened it.</Asks></Letter>,
-  'asks unsubscribe': () => <Letter>{zara}<Asks actions={<Button>Unsubscribe</Button>}>You haven’t opened their last 9.</Asks></Letter>,
-  'asks doubt': () => <Letter>{zara}<Asks warn>InFlite couldn’t prove this came from help@bank.example. Don’t open its links or pay anything until you’ve checked with them another way.</Asks></Letter>,
-  'asks long': () => <Letter>{zara}<Asks actions={<><Button>Show pictures</Button><Button kind="plain">Always from {long}</Button></>}>InFlite can’t be sure this is from {long}.</Asks></Letter>,
+  'asks pictures': () => <Asking><Asks actions={<><Button>Show pictures</Button><Button kind="plain">Always from Zara</Button></>}>Pictures are off. Loading them can tell the sender you’ve opened it.</Asks></Asking>,
+  'asks pictures, not sure who': () => <Asking><Asks actions={<Button>Show pictures</Button>}>Pictures are off. Loading them can tell the sender you’ve opened it.</Asks></Asking>,
+  'asks unsubscribe': () => <Asking><Asks actions={<Button>Unsubscribe</Button>}>You haven’t opened their last 9.</Asks></Asking>,
+  'asks doubt': () => <Asking><Asks warn>InFlite couldn’t prove this came from help@bank.example. Don’t open its links or pay anything until you’ve checked with them another way.</Asks></Asking>,
+  'asks long': () => <Asking><Asks actions={<><Button>Show pictures</Button><Button kind="plain">Always from {long}</Button></>}>InFlite can’t be sure this is from {long}.</Asks></Asking>,
   'signed': () => <Stack><Signing words={'Ada Marsh\nMarsh and Lane'} /></Stack>,
   'signed one line': () => <Signed>Ada</Signed>,
   'signed long': () => <Signing words={`Ada Marsh, who looks after the catalogue and everything that goes with it\n${long}\n\nhttps://marsh.example/a/very/long/address/that/has/nowhere/to/break`} />,

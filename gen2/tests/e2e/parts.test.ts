@@ -89,6 +89,10 @@ test('with no connection, adding still works, and it’s sent once', { timeout: 
 for (const [name, view, props] of [['day', 'day'], ['library', 'library'], ['item', 'item', () => ({ id: c.ids.dental })], ['add', 'add'], ['add-event', 'add', () => ({ kind: 'event' })], ['add-note', 'add', () => ({ kind: 'note' })], ['add-bill', 'add', () => ({ kind: 'bill' })], ['add-person', 'add', () => ({ kind: 'person' })], ['pick', 'pick'], ['states', 'states']] as [string, View, (() => object)?][])
   test(`${name} is right to look at, touch and hear, at every size and in both themes`, { timeout: 60_000 }, async () => { await open(p, view, props?.()); const more = p.getByRole('dialog').getByRole('button', { name: 'More', exact: true }); if (await more.count()) await more.click(); assert.deepEqual(await look(p, name, out), []); });
 
+test('a page that’s turned as it’s drawn has what it has at the width it ends at', { timeout: 30_000 }, async () => {
+  await p.setViewportSize({ width: 1366, height: 860 }); await p.evaluate(() => { const real = matchMedia; window.matchMedia = (q) => /max-width: 699/.test(q) ? Object.defineProperty(real(q), 'matches', { value: true }) : real(q); try { gallery('talk/screen-back'); } finally { window.matchMedia = real; } });
+  await p.getByRole('navigation', { name: 'Places' }).first().waitFor(); await p.waitForFunction(() => !document.querySelector('.i-list')!.hasAttribute('inert')); assert.equal(await p.getByRole('heading', { name: 'People', level: 1 }).count(), 1);
+});
 // (whoever fills one of these files needs no test of their own to have it photographed. ground.tsx has one: look-parts.test.ts)
 const files = readdirSync(resolve(import.meta.dirname, '../../packages/ui/gallery')).filter((f) => /^(?!index|show|ground)\w+\.tsx$/.test(f)).map((f) => f.slice(0, -4)), only = process.env.PART;
 test('every file of parts is in the gallery', async () => { const all = await p.evaluate(() => gallery.views); assert.deepEqual(all.filter((x) => !['ground', ...files].includes(x.split('/')[0]!)), []); assert.ok(all.some((x) => x.startsWith('view/')) && all.some((x) => x.startsWith('status/'))); });
