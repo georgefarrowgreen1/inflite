@@ -68,7 +68,7 @@ export function filesGoing(d: GoingDeps) {
       for (let i = 0; ; i++) try { const item = await d.upload(file, g.to, told, stop.signal, { ...now, note }); await done(item); return; }
       catch (e) {
         if (!live()) return; const f = failed(e); if (f.code !== 'not_found' || !now.up || i > 2) { // (InFlite has let go of what was up)
-          if (['cannot', 'not_found', 'not_allowed'].includes(f.code)) await afresh(); patch(g.id, { error: f, paused: false }); tell(g.id); return; }
+          if (['cannot', 'not_found', 'not_allowed'].includes(f.code) && f.field !== 'leaving') await afresh(); patch(g.id, { error: f, paused: false }); tell(g.id); return; }
         // (all of it was there and it isn't now: it became a file, whose answer was lost, and that's been removed since)
         if (now.tried && d.now() - now.tried < FORGETS) { await done(null); return; }
         // (it waited longer than InFlite keeps the start of a file)
@@ -87,6 +87,8 @@ export function filesGoing(d: GoingDeps) {
     },
     async stop(id: string): Promise<void> { stopped.add(id); stops.get(id)?.abort(); drop(id); answer(id, null); d.tabs.post({ t: 'stop', by: d.account(), id }); await d.db.write(away(id)); wake(); },
     again(id: string): void { patch(id, { error: undefined, done: 0 }); d.tabs.post({ t: 'again', by: d.account(), id }); wake(); void drain(); },
+    /** The account was to be deleted, and isn't now: what was refused only for that goes on. */
+    stays(): void { for (const s of list.peek()) if (s.error?.field === 'leaving') this.again(s.id); },
     /** How many InFlite hasn't got yet. */
     left: async (): Promise<number> => (await all()).length,
     /** Somebody's here: what they left is shown at once, and goes when it can. */

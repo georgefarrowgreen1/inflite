@@ -123,6 +123,10 @@ test('refused at the very end, and what was up let go of there: asked again it g
   const { w, db, open, upload } = up(); let no = true; const g = open({ upload: async (f, to, told, signal, far) => { if (!no) return upload(f, to, told, signal, far); await far.note({ up: { upload: 'upl_x', part: 4, parts: 4 }, etags: ['e', 'e', 'e', 'e'], tried: w.now }); throw new CallFailed('not_allowed'); } });
   const a = await g.add(file(), {}); await rest(); assert.equal(g.list.value[0]?.error?.code, 'not_allowed'); no = false; g.again(a.id); await rest(); assert.deepEqual([(await a.item)?.title, w.made.length, db.shelves.going.size], ['Rota.txt', 1, 0]);
 });
+test('refused because the account’s to be deleted, it goes by itself once that’s called off, from where it was', async () => {
+  const { w, open } = up(), g = open(); let leaving = true; w.stop = (s) => { if (leaving && s === 'part 2') throw new CallFailed('not_allowed', undefined, { field: 'leaving' }); }; const a = await g.add(file(), {}); await rest(); assert.equal(await g.left(), 1);
+  w.stop = (s) => { if (s === 'start') throw new CallFailed('cannot'); }; const b = await g.add(file('Lease.txt'), {}); await rest(); leaving = false; w.stop = null; g.stays(); assert.equal((await a.item)?.title, 'Rota.txt'); await rest(); assert.deepEqual([w.made, w.parts.length], [['upl_0 Rota.txt'], 4], 'nothing went up twice'); assert.deepEqual(g.list.value.map((s) => s.id), [b.id], 'and what was refused for another reason still waits to be asked');
+});
 test('no room to write it down: nothing’s half kept, and whoever asked hears', async () => { const { db, open } = up(memoryFiles({ left: 5 })), g = open(); await assert.rejects(g.add(file(), {})); assert.deepEqual([db.shelves.going.size, g.list.value], [0, []]); });
 
 /* ---- whose it is ---- */

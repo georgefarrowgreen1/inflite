@@ -64,6 +64,8 @@ export async function putUp(files: File[], to: To = {}, quiet = false): Promise<
 export const left = async (): Promise<number> => held.peek().length + (filed.has('going') ? await going.left() : 0);
 countUploads(left);
 
+let leaves = false;
+effect(() => { const now = !!me.value?.leaves; if (leaves && !now) going.stays(); leaves = now; });
 let who = '';
 effect(() => {
   const now = me.value?.account ?? ''; if (now === who) return; who = now; queue.length = 0; for (const u of held.peek()) u.stop(); going.forget(); hush.clear(); landed = { all: 0, last: '' };
