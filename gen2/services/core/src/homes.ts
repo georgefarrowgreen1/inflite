@@ -28,11 +28,15 @@ export const unmade = (db: D1Database, writes: Pick<Write, 'was' | 'now'>[]): D1
 /** An empty, removed row at a ref, whose place in the outbox takes away the copy that's there. While the row stays, reading that copy makes nothing. */
 const stub = (c: Ctx, k: Came, type: ItemType): Write => ({ was: null, push: true, now: { ...emptied(type), id: newId(prefixOf(type)), type, space: k.account, owner: k.account, source: k.source, ref: k.ref, mark: k.mark, chip: null, sealed: 0, readonly: 0, starts: null, ends: null, all_day: null, all_day_until: null, repeats: 0, because: null, version: 1, seq: 0, created: +c.now, updated: +c.now, deleted: +c.now, gone: null } });
 const forgotten = (db: D1Database, account: string, source: string, refs: string[]) => db.prepare('DELETE FROM came WHERE account = ?1 AND source = ?2 AND ref IN (SELECT value FROM json_each(?3))').bind(account, source, JSON.stringify(refs));
-/** A note being sealed that came from somewhere which may still have it to read, or is a copy late.ts made of what's there: what takes that away, and what to do in the same batch. */
-export async function sealedAway(c: Ctx, was: Row): Promise<{ writes: Write[]; also: D1PreparedStatement[] }> {
+const STAYS = 'The older InFlite still has a copy that can be read.';
+/** A note being sealed that came from somewhere which may still have it to read, or is a copy late.ts made of what's there: what takes that away, and what to do in the same batch. `say`: what they have to do about it, where nothing goes there any more. */
+export async function sealedAway(c: Ctx, was: Row): Promise<{ writes: Write[]; also: D1PreparedStatement[]; say?: string }> {
   const db = c.env.DB, { results } = await db.prepare("SELECT * FROM came WHERE account = ?2 AND (item = ?1 OR json_extract(mark, '$.c[0]') = ?1)").bind(was.id, was.owner).all<Came>(), older = results.filter((k) => k.source.startsWith('gen1-'));
+  // (disconnected: what's kept from it was written down as it ended, after any going back, and nothing is from there now. Once it has moved too, it can't be connected again)
+  const cut = c.actor.gen1 && older.length ? await db.prepare(`SELECT h.back IS NULL AND json_extract(h.was, '$.closed') AS closed FROM json_each(?2) o JOIN came k ON k.account = ?1 AND k.source = json_extract(o.value, '$[0]') AND k.ref = json_extract(o.value, '$[1]') LEFT JOIN homes h ON h.account = ?1 AND h.part = k.source
+    WHERE CASE WHEN h.part IS NOT NULL AND h.back IS NULL THEN json_extract(h.was, '$.closed') ELSE (coalesce(h.back, 0) < k.at OR json_extract(h.was, '$.closed')) AND NOT EXISTS (SELECT 1 FROM items i WHERE i.owner = ?1 AND i.source = k.source AND i.ref IS NOT NULL AND i.deleted IS NULL) END LIMIT 1`).bind(was.owner, JSON.stringify(older.map((k) => [k.source, k.ref]))).first<{ closed: number | null }>() : null;
   // (any other service keeps its own, and connecting it again never ties that to this one: nothing readable comes back into it)
-  return { writes: older.map((k) => stub(c, k, was.type)), also: [...older.map((k) => forgotten(db, was.owner, k.source, [k.ref])), ...results.length > older.length ? [db.prepare("UPDATE came SET settled = 1 WHERE item = ?1 AND account = ?2 AND source NOT LIKE 'gen1-%'").bind(was.id, was.owner)] : []] };
+  return { ...cut && { say: `${STAYS} ${cut.closed ? 'Delete it there.' : 'Delete it there, or connect Notes again and it goes.'}` }, writes: older.map((k) => stub(c, k, was.type)), also: [...older.map((k) => forgotten(db, was.owner, k.source, [k.ref])), ...results.length > older.length ? [db.prepare("UPDATE came SET settled = 1 WHERE item = ?1 AND account = ?2 AND source NOT LIKE 'gen1-%'").bind(was.id, was.owner)] : []] };
 }
 /** Fills `came` from the rows that match, for `sweep`'s `first`: `version` is what the sweep is about to leave. One whose change never reached its source counts as changed here. */
 export const remember = (db: D1Database, o: { where: string; settled: string; binds: unknown[]; now: number }) => db.prepare(`INSERT INTO came (account, source, ref, item, version, mark, chip, readonly, settled, gone, missing, at)
@@ -99,7 +103,7 @@ const back: Handlers<'core', Env>['source.back'] = async (c) => {
     db.prepare("UPDATE homes SET back = ?3, was = json_remove(was, '$.made', '$.sent', '$.kept', '$.told') WHERE account = ?1 AND part = ?2 AND back IS NULL").bind(me, part, now),
   ]);
   for (let turn = 0; ; turn++) {
-    const home = await homeOf(db, me, part), was = JSON.parse(home?.was ?? '{}') as Was; if (!home || was.closed || was.told) return { left: 0, sent: 0 };
+    const home = await homeOf(db, me, part), was = JSON.parse(home?.was ?? '{}') as Was; if (!home || was.closed || was.told) return { left: 0, sent: 0, kept: 0 };
     const type = TYPE[part], { results: came } = await db.prepare('SELECT * FROM came WHERE account = ?1 AND source = ?2 AND settled = 0 ORDER BY ref LIMIT ?3').bind(me, part, limit).all<Came>(), rows = await findAll(db, came.map((k) => k.item)), writes: Write[] = []; let sent = 0, kept = 0, made = was.made ?? 0;
     const put = (r: Row, o: Partial<Row>, push: boolean) => { writes.push({ was: r, now: { ...r, ...o, source: part, version: r.version + 1 }, push }); if (push) sent++; };
     for (const k of came) {
@@ -126,7 +130,7 @@ const back: Handlers<'core', Env>['source.back'] = async (c) => {
       const all = (was.sent ?? 0) + sent, stay = (was.kept ?? 0) + kept;
       await together(db, [db.prepare("UPDATE homes SET was = json_set(was, '$.told', json('true')) WHERE account = ?1 AND part = ?2").bind(me, part), ...journalled(db, [said(c, me, `${lives(part)} in the older InFlite again.${all ? ` ${count(all, 'change')} made here ${all === 1 ? 'is' : 'are'} on the way there.` : ''}${stay ? ` ${stay.toLocaleString('en-GB')} it has no place for stayed here.` : ''}`, 'you', c.actor.name)])]); c.touch(me);
     }
-    return { left, sent };
+    return { left, sent, kept };
   }
 };
 

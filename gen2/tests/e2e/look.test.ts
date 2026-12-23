@@ -113,6 +113,13 @@ test('a place’s parts are in a row where there’s room and in its title where
   for (const size of [SIZES.middle, SIZES.wide]) { await p.setViewportSize(size); await open('/library'); assert.equal(await p.getByRole('navigation', { name: 'Library', exact: true }).locator('[aria-current=page]').innerText(), 'Everything'); assert.equal(await p.locator('h1 button, .i-menu-title').count(), 0); await row.getByRole('link', { name: 'Notes' }).click(); await title('Notes'); assert.equal(await on.innerText(), 'Notes'); }
   await p.setViewportSize(SIZES.phone); await open('/library'); assert.equal(await row.count(), 0); await p.locator('.i-menu-title').click(); await p.getByRole('menuitem', { name: 'Notes' }).click(); await title('Notes'); await p.setViewportSize(SIZES.wide);
 });
+test('going between a place’s parts moves neither its name nor the row of them, and the row says which it is', { timeout: 120_000 }, async () => {
+  const top = async (at: string) => Math.round((await box(at)).y);
+  for (const size of [SIZES.middle, SIZES.wide]) { await p.setViewportSize(size); const seen = new Set<string>(); for (const to of ['/money', '/money/bills', '/money/held', '/ask', '/ask/memory', '/fitness', '/fitness?show=routes']) { await open(to); await p.locator('.i-parts').waitFor(); seen.add(`${await top('.i-title h1')}, ${await top('.i-parts')}`); if (to === '/money/bills') assert.equal(await p.locator('.i-title p').count(), 0); } assert.equal(seen.size, 1, [...seen].join('; ')); }
+  // (a phone has no row, so it's said under the name; and between the two widths none is left on a line by itself)
+  await p.setViewportSize(SIZES.phone); await open('/money/bills'); assert.equal(await p.locator('.i-title p').innerText(), 'Bills');
+  await p.setViewportSize({ width: 1180, height: 820 }); for (const to of ['/mail', '/library', '/ask']) { await open(to); assert.ok((await box('.i-parts')).height < 70, `${to}: ${(await box('.i-parts')).height}`); } await p.setViewportSize(SIZES.wide);
+});
 test('at 820 and 1366 every one of a screen’s own actions is reached by pointer and by key, in Ask, Day and Mail', { timeout: 90_000 }, async () => {
   // (what's been asked is only kept while InFlite's open, so nothing here opens it again)
   const go = async (to: string) => { await p.evaluate((x) => hands.router.go(x), to); await still(p); }; await open('/ask'); await p.locator('.i-say textarea').first().fill('what’s on tomorrow'); await p.keyboard.press('Enter'); await p.locator('.i-ask-turn').first().waitFor();

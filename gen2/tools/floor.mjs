@@ -8,6 +8,8 @@ import { jsonIn, wrangler } from './cloud.mjs';
  *  `when`: while a question for one of its databases (`db`: whose) comes to more than none. So it lifts by itself, and staging and live each have their own answer. */
 export const FLOORS = [
   { version: '2.1.1', why: 'Someone’s notes, calendar, people or reminders live here now, and an older version would send new ones to the older InFlite. This ends by itself once everyone has gone back, in Settings, under Moved from the older InFlite.', when: { db: 'core', sql: 'SELECT count(*) AS n FROM homes WHERE back IS NULL' } },
+  { version: '2.1.1', why: 'Someone’s older InFlite account is going or can’t be found, and an older version would delete everything they have here with it. This ends by itself once that account is known to have gone, or is found again.', when: { db: 'identity', sql: 'SELECT count(*) AS n FROM accounts WHERE gen1 IS NOT NULL AND gen1_shut = 0 AND gone IS NULL AND (gone_seen IS NOT NULL OR gen1_told IS NOT NULL)' } },
+  { version: '2.1.1', why: 'Someone follows a calendar by its link in a way an older version can’t read, show or disconnect.', when: { db: 'live', sql: "SELECT count(*) AS n FROM connections WHERE id LIKE '%~%' AND state <> 'off'" } },
   { version: '2.1.1', why: 'Files can share what’s stored now, and an older version would delete some that are still wanted.', once: '2.1.2' },
 ];
 
@@ -30,8 +32,8 @@ export async function below(site, to, { seen = [], unsure = !seen.length, mine =
     if (f.once) { if (seen.some((v) => order(v, f.once) >= 0)) add(f); else if (unsure) add(f, true); continue; }
     const name = site.services[f.when.db]?.d1_databases?.[0]?.database_name; if (!name) { add(f, true); continue; }
     const r = await run(site, f.when.db, ['d1', 'execute', name, '--remote', '--json', '--command', f.when.sql]);
-    // (no such table: no version that would put anything in it has ever been here)
-    if (!r.ok && /no such table/i.test(r.out + r.err)) continue;
+    // (no such table or column: no version that would put anything in it has ever been here)
+    if (!r.ok && /no such (?:table|column)/i.test(r.out + r.err)) continue;
     const n = r.ok ? Object.values(jsonIn(r.out)?.[0]?.results?.[0] ?? {})[0] : null; if (typeof n !== 'number') add(f, true); else if (n > 0) add(f);
   }
   return found.sort((a, b) => order(b.version, a.version));

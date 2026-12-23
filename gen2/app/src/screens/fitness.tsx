@@ -16,7 +16,7 @@ export default function Fitness({ params, query, pane }: ScreenProps) {
 }
 function Native({ query, part, pane, sections }: { query: Record<string, string>; part: Part; pane: boolean; sections: { label: string; href: string; on: boolean }[] }) {
   const { today, zone } = useNow(), [open, set] = useState<Open | null>(query.plan ? { is: 'plan' } : null), from = mondayOf(isDay(query.from ?? '') ? query.from! : today), week = useRoute('fitness.week', { query: { from } }, { hold: true }), w = week.data, days = w ? daysOf(w, zone) : [];
-  const plan = w?.plan, title = !pane && <Title title="Fitness" detail={plan ? `${plan.name}${plan.week && plan.of ? `, week ${plan.week} of ${plan.of}` : ''}` : part ? PARTS[part] : undefined} sections={sections} end={<><RoundButton glyph="route" kind="plain" label="Plan a route" onClick={() => set({ is: 'plan' })} /><Me /></>} />;
+  const plan = w?.plan, title = !pane && <Title title="Fitness" detail={plan ? `${plan.name}${plan.week && plan.of ? `, week ${plan.week} of ${plan.of}` : ''}` : undefined} part={part && PARTS[part]} sections={sections} end={<><RoundButton glyph="route" kind="plain" label="Plan a route" onClick={() => set({ is: 'plan' })} /><Me /></>} />;
   const progress = w && <><Form w={w} /><Progressed w={w} today={today} /></>, main = !w ? week.error ? <Failed error={week.error} what="Your training" onRetry={() => { void week.refresh(); }} /> : <Waiting lines={7} label="Loading your week" /> : <TheWeek w={w} days={days} today={today} open={set} />;
   return <Stack gap={4}>{title}{w && <Older of={week} />}
     {part === 'progress' ? w ? progress : main : part === 'routes' ? <Routes open={set} /> : <Beside side={<>{progress}<Routes open={set} few /><Connected /></>}>{main}</Beside>}

@@ -20,7 +20,7 @@ const again = () => refresh((n, s) => n === 'access.list' || n === 'me.get' || s
 export default function Access(_: ScreenProps) {
   useTitle('What can get in'); const all = useRoute('access.list', {}), { now, zone } = useNow(), [open, set] = useState<Way | null>(null), [not, notMe] = useState(false), [few, less] = useState(true), doing = useDoing(), which = useWhich();
   const others = async () => { const r = await doing.run(() => confirmThen(() => call('signout.others'))); if (r.ok) { await again(); say(`${count(r.got.ended, 'device')} signed out`); } };
-  return <Detail title="What can get in" lead={<Text tone="mut" as="span">Everything that can reach your account. If you don’t know what something is, end it.</Text>}>
+  return <Detail title="What can get in" lead="Everything that can reach your account. If you don’t know what something is, end it.">
     <HelpAsked /><LiveOnly of={all} what="This list" lines={5}>{({ access, recent, held }) => <Stack><LettingIn of={held} />
       {groupsOf(access).map((g) => <div key={g.label}><Label end={g.label === 'Devices' && g.ways.length > 1 && <Button kind="plain" disabled={!!doing.busy} onClick={() => { void others(); }}>Sign out the others</Button>}>{g.label}</Label><Rows>{g.ways.map((w) => <Row key={w.id} wrap title={w.name} detail={[which(w).replace(/\. $/, ''), w.detail !== 'Passkey' && w.detail, w.id !== 'gen1' && usedSaid(w, now, zone)].filter(Boolean).join('. ')} onOpen={() => set(w)} />)}</Rows></div>)}
       <Trouble of={doing.error} /><NeedsConnection>Ending something needs a connection.</NeedsConnection>

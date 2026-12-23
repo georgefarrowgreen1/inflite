@@ -16,6 +16,14 @@ test('sealed at the moment notes move, or once they’ve gone back, the readable
   const r = await s.core.call(ada, 'items.change', { params: { id: a.id }, body: { version: a.version, data: { sealed: 'AAAA' } } }); assert.ok(!r.ok && r.error.code === 'changed_elsewhere'); await s.edit(await s.named('Note a'), { data: { sealed: 'AAAA' } }); assert.deepEqual((await s.take(N)).map((x) => [x.did, x.item.ref]), [['removed', 'a']]);
   const t = stage(); await t.apply(N, [note('a')]); await t.move(N, all('a')); await t.back(N); await t.edit(await t.named('Note a'), { data: { sealed: 'AAAA' } }); assert.deepEqual((await t.take(N)).map((x) => [x.did, x.item.ref]), [['removed', 'a']]);
 });
+test('sealed once the older Notes is disconnected, it says the copy there can still be read, and what to do', async () => {
+  const said = async (s: ReturnType<typeof stage>) => { const { id } = await s.named('Note a'); await s.edit(await s.named('Note a'), { data: { sealed: 'AAAA' } }); return (await s.said()).find((e) => e.item === id)!.say; }, STILL = 'Sealed a note. The older InFlite still has a copy that can be read.', end = (s: ReturnType<typeof stage>) => s.core.ok(live, 'source.end', { body: { connector: N, keep: true } });
+  const s = stage(); await s.apply(N, [note('a'), note('b')]); await end(s); await s.make({ type: 'document', title: 'New', data: { kind: 'note' } }); assert.equal(await said(s), `${STILL} Delete it there, or connect Notes again and it goes.`); assert.ok((await s.take(N)).some((x) => x.did === 'removed' && x.item.ref === 'a'), 'and it’s still on its way, for when they do');
+  // (once it has moved that way it can’t be connected again)
+  const t = stage(); await t.apply(N, [note('a')]); await end(t); await t.move(N, [], { closed: true }); assert.equal(await said(t), `${STILL} Delete it there.`);
+  // (where the copy does go, there's nothing to say: before moving, after it, and gone back)
+  for (const how of ['before', 'here', 'back']) { const u = stage(); await u.apply(N, [note('a')]); if (how !== 'before') await u.move(N, all('a')); if (how === 'back') await u.back(N); assert.equal(await said(u), 'Sealed a note', how); }
+});
 test('a note kept from another service is sealed here for good: connecting that again doesn’t touch it', async () => {
   const s = stage(), words = note('x', { title: 'Plans' }); await s.apply('google', [words], { whole: true }); await s.core.ok(live, 'source.end', { body: { connector: 'google', keep: true } }); const i = await s.named('Plans'); await s.edit(i, { data: { sealed: 'AAAA' } });
   assert.deepEqual({ ...await s.apply('google', [{ ...words, updated: 'x.2' }], { whole: true }) }, { added: 0, changed: 0, removed: 0, held: 0, late: [] }); const r = await s.row(i.id); assert.deepEqual([r.sealed, r.source, r.ref], [1, 'inflite', null]); assert.equal(await s.n('outbox'), 0);
@@ -76,7 +84,7 @@ test('a part they’d disconnected brings nothing, and new things live here', as
   const s = stage(); await s.make({ type: 'document', title: 'Never sent', data: { kind: 'note' } }); assert.equal(await s.n('outbox'), 1); assert.deepEqual(await s.move(N, [], { closed: true }), { ...here, here: 0 }); assert.equal(await s.n('outbox'), 0); assert.equal((await s.named('Never sent')).source, 'inflite'); assert.equal((await s.make({ type: 'document', title: 'New', data: { kind: 'note' } })).source, 'inflite');
   assert.equal((await s.said()).some((e) => e.say === 'New notes live in InFlite now.'), true); assert.deepEqual((await s.core.ok(live, 'source.homes')).homes[0]!.was, { here: 0, closed: true });
   // (and back again there's nothing to give, but new ones go there)
-  assert.deepEqual(await s.back(N), { sent: 0, turns: 1 }); assert.equal((await s.make({ type: 'document', title: 'Newer', data: { kind: 'note' } })).source, N); assert.equal((await s.named('New')).source, 'inflite');
+  assert.deepEqual(await s.back(N), { sent: 0, kept: 0, turns: 1 }); assert.equal((await s.make({ type: 'document', title: 'Newer', data: { kind: 'note' } })).source, N); assert.equal((await s.named('New')).source, 'inflite');
 });
 test('an account that’s deleted leaves no homes and no memory of refs', async () => {
   const s = stage(); await s.apply(N, [note('a')]); await s.move(N, all('a')); await s.core.ok({ ...ada, via: 'system' }, 'core.remove'); assert.deepEqual([await s.n('homes'), await s.n('came'), await s.n('items')], [0, 0, 0]);
@@ -106,13 +114,13 @@ test('going back gives each item its old ref, and sends only what changed', asyn
   await s.core.ok(live, 'source.mark', { body: { connector: N, marks: [['a', 'a.1', 'a.2'], ['d', 'wrong', 'd.2']] } }); const r = await s.back(N, 2); assert.equal(r.sent, 3); assert.ok(r.turns >= 3, 'some at a time');
   const at = async (t: string) => { const x = await s.row((await s.named(t)).id); return [x.source, x.ref, JSON.parse(x.mark ?? '{}').u]; }; assert.deepEqual([await at('Note a'), await at('B, mine'), await at('Note d'), await at('New')], [[N, 'a', 'a.2'], [N, 'b', 'b.1'], [N, 'd', 'd.1'], [N, null, undefined]]);
   assert.deepEqual((await s.take(N)).map((x) => [x.did, x.item.ref, x.item.title, x.before]).sort(), [['changed', 'b', 'B, mine', undefined], ['made', undefined, 'New', undefined], ['removed', 'c', 'Note c', undefined]].sort()); assert.equal((await s.named('New')).id, fresh.id); assert.equal(await s.n('came'), 0);
-  assert.equal((await s.said())[0]!.say, 'Your notes live in the older InFlite again. 3 changes made here are on the way there.'); assert.deepEqual(await s.back(N), { sent: 0, turns: 1 }); assert.deepEqual((await s.core.ok(live, 'source.homes')).homes, []);
+  assert.equal((await s.said())[0]!.say, 'Your notes live in the older InFlite again. 3 changes made here are on the way there.'); assert.deepEqual(await s.back(N), { sent: 0, kept: 0, turns: 1 }); assert.deepEqual((await s.core.ok(live, 'source.homes')).homes, []);
   // (and as if nothing had happened, the same read again is no news)
   assert.deepEqual({ ...await s.apply(N, [note('a', { updated: 'a.2' }), note('d'), note('c', { updated: 'c.7' })]) }, { added: 0, changed: 0, removed: 0, held: 0, late: [] });
 });
 test('going back keeps here what 1.0 can’t hold, and takes its old copy away', async () => {
   const s = stage(); await shared(s.env, 'spc_home', 'Home', [[ada, 'owner'], [maya, 'edit']]); await s.apply(C, [event('e1'), event('e2')]); await s.move(C, all('e1', 'e2')); const e = await s.edit(await s.named('Event e1'), { data: { repeat: { every: 'week' } } }); await s.edit(await s.named('Event e2'), { space: 'spc_home' }); await s.make({ type: 'event', title: 'Weekly', starts: '2026-12-25T09:00:00Z', data: { repeat: { every: 'week', interval: 1 } } });
-  const r = await s.back(C); assert.equal(r.sent, 2); for (const t of ['Event e1', 'Event e2', 'Weekly']) assert.equal((await s.named(t)).source, 'inflite', t); assert.deepEqual((await s.take(C)).map((x) => [x.did, x.item.ref, x.item.title]).sort(), [['removed', 'e1', ''], ['removed', 'e2', '']]); assert.match((await s.said())[0]!.say, /3 it has no place for stayed here\.$/);
+  const r = await s.back(C); assert.deepEqual([r.sent, r.kept], [2, 3]); for (const t of ['Event e1', 'Event e2', 'Weekly']) assert.equal((await s.named(t)).source, 'inflite', t); assert.deepEqual((await s.take(C)).map((x) => [x.did, x.item.ref, x.item.title]).sort(), [['removed', 'e1', ''], ['removed', 'e2', '']]); assert.match((await s.said())[0]!.say, /3 it has no place for stayed here\.$/);
   await s.apply(C, [event('e1', { updated: 'e1.5' })]); assert.equal((await s.named('Event e1')).id, e.id, 'and it doesn’t come back as a second one');
 });
 test('something shared and then removed stays removed once things go back, though its space has closed or they’ve left it', async () => {
@@ -126,7 +134,7 @@ test('what 1.0 said had gone, and they were never asked about, stays theirs when
   await s.apply(N, [note('d')], { whole: true }); assert.equal((await s.list()).length, 4, 'and nothing after that takes them'); await s.apply(N, [note('a', { updated: 'a.2' })]); await s.named('Note a');
 });
 test('a note made or changed while things are going back isn’t missed', async () => {
-  const s = stage(); await s.apply(N, [note('a'), note('b')]); await s.move(N, all('a', 'b')); const r = await s.core.ok(live, 'source.back', { body: { connector: N, limit: 1 } }); assert.deepEqual(r, { left: 1, sent: 0 }); assert.equal((await s.make({ type: 'document', title: 'New', data: { kind: 'note' } })).source, N); await s.edit(await s.named('Note b'), { title: 'B' });
+  const s = stage(); await s.apply(N, [note('a'), note('b')]); await s.move(N, all('a', 'b')); const r = await s.core.ok(live, 'source.back', { body: { connector: N, limit: 1 } }); assert.deepEqual(r, { left: 1, sent: 0, kept: 0 }); assert.equal((await s.make({ type: 'document', title: 'New', data: { kind: 'note' } })).source, N); await s.edit(await s.named('Note b'), { title: 'B' });
   s.meanwhile(async () => s.edit(await s.named('B'), { title: 'B again' }), (n) => n > 4); await s.back(N); assert.deepEqual((await s.take(N)).map((x) => [x.did, x.item.title]).sort(), [['changed', 'B again'], ['made', 'New']]);
 });
 

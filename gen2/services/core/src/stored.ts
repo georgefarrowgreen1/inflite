@@ -92,10 +92,10 @@ export async function strays(env: Env, account: string, now: number): Promise<vo
   if (wanted.length) await db.prepare(`UPDATE stored SET gone = NULL, account = ${OWNER} WHERE key IN (SELECT value FROM json_each(?1))`).bind(JSON.stringify(wanted)).run();
   await clear(env, due, true);
 }
-/** Someone goes: nothing is counted against them or says it was theirs. `rows` go last in the batch that takes the rest of them; then `bytes`. `more`: keys of theirs that aren't files, such as a photo's. */
-export async function forsaken(env: Env, account: string, now: number, more: string[]): Promise<{ rows: D1PreparedStatement[]; bytes: () => Promise<void> }> {
+/** Someone goes: nothing is counted against them or says it was theirs. `rows` go last in the batch that takes the rest of them; then `bytes`, given any keys that same batch marked. `more`: keys of theirs that aren't files yet. */
+export async function forsaken(env: Env, account: string, now: number, more: string[]): Promise<{ rows: D1PreparedStatement[]; bytes: (also?: string[]) => Promise<void> }> {
   const db = env.DB; await known(env, { account });
   const { results } = await db.prepare(`SELECT key FROM stored WHERE account = ?1 UNION SELECT ${FILE} FROM items i WHERE i.owner = ?1 AND i.type = 'document' AND ${FILE} IS NOT NULL
     UNION SELECT v.key FROM versions v JOIN items i ON i.id = v.item WHERE i.owner = ?1 UNION SELECT key FROM carried WHERE account = ?1 AND key IS NOT NULL`).bind(account).all<{ key: string }>(), all = lots([...results.map((r) => r.key), ...more]);
-  return { rows: [...all.flatMap((keys) => loosed(db, { keys }, now)), ...loosed(db, { account }, now), db.prepare("UPDATE stored SET account = CASE account WHEN ?1 THEN '' ELSE account END, who = CASE who WHEN ?1 THEN '' ELSE who END WHERE account = ?1 OR who = ?1").bind(account)], bytes: async () => { for (const keys of all) await clear(env, keys, true); } };
+  return { rows: [...all.flatMap((keys) => loosed(db, { keys }, now)), ...loosed(db, { account }, now), db.prepare("UPDATE stored SET account = CASE account WHEN ?1 THEN '' ELSE account END, who = CASE who WHEN ?1 THEN '' ELSE who END WHERE account = ?1 OR who = ?1").bind(account)], bytes: async (also = []) => { for (const keys of [...all, ...lots(also)]) await clear(env, keys, true); } };
 }

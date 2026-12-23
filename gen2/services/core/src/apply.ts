@@ -54,17 +54,20 @@ interface Waiting { id: string; item: string; before: string | null; held: numbe
 const RULED: Partial<Record<ItemType, RuleId>> = { event: 'bookings', trip: 'bookings', money: 'bills' };
 
 async function apply(c: Ctx, b: { connector: string; items: Record<string, unknown>[]; gone: string[]; whole: boolean; batch?: string; last: boolean; links: boolean; careful: boolean }): Promise<{ added: number; changed: number; removed: number; held: number; late: [string, string][] }> {
-  const db = c.env.DB, me = c.actor.account, now = +c.now, all = [...new Map(b.items.map(checked).map((f) => [f.ref, f])).values()], who = nameOf(b.connector);
+  const db = c.env.DB, me = c.actor.account, now = +c.now, all = [...new Map(b.items.map(checked).map((f) => [f.ref, f])).values()], who = nameOf(b.connector), [plain = '', one] = b.connector.split('~');
   const list = (v: unknown) => JSON.stringify(v), marks = new Map<string, string>(await Promise.all(all.map(async (f) => [f.ref, await hashText(list(sorted(f)))] as const)));
   const modes = b.connector === 'mail' ? new Map(await Promise.all((['bookings', 'bills'] as const).map(async (r) => [r, await modeOf(db, c.actor, r)] as const))) : null;
   for (let turn = 0; ; turn++) {
     const { missing, since } = b.whole ? await notHere(c, b, all.map((f) => f.ref), turn) : { missing: [], since: now }, gone = [...new Set([...b.gone, ...missing])];
     const wanted = new Map<string, Set<string>>(); const want = (source: string, ref: string) => { let s = wanted.get(source); if (!s) wanted.set(source, s = new Set()); s.add(ref); };
     for (const f of all) { want(b.connector, f.ref); for (const l of f.links ?? []) for (const [s, ref] of linkOf(b.connector, l)) want(s, ref); } for (const g of gone) want(b.connector, g);
+    // (from before there could be several of one kind, the one there was had the plain name, and what it gave is remembered under that)
+    if (one) for (const f of all) want(plain, f.ref);
     // (where it lives is asked first: if that changes before the rows are read, what's written is refused, and it's read again)
     const here = (await partsHere(db, me)).has(b.connector), asked = list([...wanted].flatMap(([s, refs]) => [...refs].map((r) => [s, r]))), IN = '(source, ref) IN (SELECT json_extract(value, \'$[0]\'), json_extract(value, \'$[1]\') FROM json_each(?2))';
     const { results: rows } = await db.prepare(`SELECT * FROM items WHERE owner = ?1 AND ref IS NOT NULL AND ${IN}`).bind(me, asked).all<Row>();
     const { results: came } = await db.prepare(`SELECT * FROM came WHERE account = ?1 AND ${IN}`).bind(me, asked).all<Came>(), were = new Map(came.map((k) => [`${k.source}\n${k.ref}`, k])), things = await findAll(db, came.flatMap((k) => [k.item, ...copyOf(k)]));
+    const before = (f: Found) => { const k = one ? were.get(`${plain}\n${f.ref}`) : undefined, r = k && things.get(k.item); return r && r.source !== 'inflite' ? undefined : k; }, wasKept = (f: Found) => were.get(`${b.connector}\n${f.ref}`) ?? before(f);
     const { results: pending } = await db.prepare('SELECT id, item, before, held, tries FROM outbox WHERE account = ?1 AND connector = ?2').bind(me, b.connector).all<Waiting>();
     const known = new Map(rows.map((r) => [`${r.source}\n${r.ref}`, r])), waits = new Map(pending.map((o) => [o.item, o])), ids = new Map([...came.flatMap((k) => things.get(k.item)?.owner === me ? [[`${k.source}\n${k.ref}`, k.item] as const] : []), ...[...known].map(([k, r]) => [k, r.id] as const)]);
     // (made at the source a moment ago, and read back before the answer to that came: it's the same one)
@@ -73,12 +76,12 @@ async function apply(c: Ctx, b: { connector: string; items: Record<string, unkno
     const at = (f: Found) => { const t = f.updated ? Date.parse(f.updated) : NaN; return t > 946684800000 && t < now ? t : now; };
     const fresh = (f: Found, id: string, mark: string | null, links: string[]) => merged({ id, type: f.type, title: '', space: me, owner: me, source: b.connector, ref: f.ref, sealed: 0, readonly: 0, starts: null, ends: null, all_day: null, all_day_until: null, repeats: 0, links: '[]', data: '{}', because: null, mark, chip: null, version: 1, seq: 0, created: at(f), updated: at(f), deleted: null, gone: null }, f, links);
     // (kept when this was disconnected, before what it was known as was: the same thing exactly is the same one)
-    const owned = b.whole && !here && !modes ? await ours(c, b.connector, all.filter((f) => !known.has(`${b.connector}\n${f.ref}`) && !were.has(`${b.connector}\n${f.ref}`)).map((f) => fresh(f, '', null, []))) : new Map<string, Row>();
+    const owned = b.whole && !here && !modes ? await ours(c, b.connector, all.filter((f) => !known.has(`${b.connector}\n${f.ref}`) && !wasKept(f)).map((f) => fresh(f, '', null, []))) : new Map<string, Row>();
     for (const [ref, r] of owned) ids.set(`${b.connector}\n${ref}`, r.id);
-    for (const f of all) { const k = `${b.connector}\n${f.ref}`; if (!ids.has(k)) ids.set(k, newId(prefixOf(f.type))); }
+    for (const f of all) { const k = `${b.connector}\n${f.ref}`, kept = before(f); if (!ids.has(k)) ids.set(k, kept && things.get(kept.item)?.owner === me ? kept.item : newId(prefixOf(f.type))); }
     for (const f of all) {
       const key = `${b.connector}\n${f.ref}`, mark = list({ ...(f.updated ? { u: f.updated } : {}), h: marks.get(f.ref) } satisfies Mark), links = (f.links ?? []).flatMap((l) => { const own = b.connector.startsWith('gen1-') ? OWN.exec(l) : null; if (own) return [own[1]!]; for (const at of linkOf(b.connector, l)) { const id = ids.get(at.join('\n')); if (id) return [id]; } return []; });
-      const was = known.get(key) ?? null, k = was ? undefined : were.get(key), same = owned.get(f.ref);
+      const was = known.get(key) ?? null, k = was ? undefined : wasKept(f), same = owned.get(f.ref);
       if (k) { const r = things.get(k.item); if (k.settled || !r || r.sealed || (r.owner !== me && (here || r.deleted !== null))) continue; if (r.owner === me) { (here ? late : rejoined)(a, k, r, f, mark, links); continue; } also.push(db.prepare('DELETE FROM came WHERE account = ?1 AND source = ?2 AND ref = ?3').bind(me, k.source, k.ref)); }
       if (same) { const now: Row = { ...fresh(f, same.id, mark, [...linksOf(same), ...links]), data: same.data, space: same.space, created: same.created, updated: same.updated, because: same.because, version: same.version + 1 }; writes.push({ was: same, now }); continue; }
       if (!was) { const i = unnamed.findIndex((r) => r.type === f.type && r.title === f.title.trim() && r.starts === (f.starts ? ms(f.starts) : null) && r.all_day === (f.allDay ?? null)); if (i >= 0) { const [r] = unnamed.splice(i, 1); quiet.push({ id: r!.id, mark }); also.push(db.prepare('UPDATE items SET ref = ?2 WHERE id = ?1 AND ref IS NULL').bind(r!.id, f.ref)); continue; } }

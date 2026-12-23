@@ -211,6 +211,12 @@ test('a calendar link connected before there could be several still works, and i
   const { w, many, add, list } = await calendars({ before: true }); await add('https://cal.example/work.ics'); await w.pass(5 * MIN); let n = 0; w.does.pull = async () => { n++; return { items: [], cursor: '1' }; }; many(); await w.pass(24 * HOUR); assert.deepEqual((await list()).map((c) => [c.id, c.state]), [['link', 'on']]); assert.ok(n > 0, 'and is still read');
   await add('https://cal.example/work.ics'); assert.deepEqual((await list()).map((c) => c.id), ['link'], 'typed again, it’s that one'); await add('https://cal.example/home.ics'); assert.deepEqual((await list()).filter((c) => c.state === 'on').map((c) => c.id).sort(), ['link', 'link~00000002']);
 });
+test('the same calendar under its old name and its new one becomes one again when it’s typed again', async () => {
+  const { w, add, list } = await calendars(), url = 'https://cal.example/work.ics'; await add(url); const [one] = await list(), at = w.deps.connectors.findIndex((c) => c.id === 'link'), now = w.deps.connectors[at]!;
+  // (as the version before connected it, which knew of only one)
+  w.deps.connectors[at] = { ...now, many: undefined }; await add(url); w.deps.connectors[at] = now; await w.pass(5 * MIN); const on = async () => (await list()).filter((c) => c.state === 'on').map((c) => c.id); assert.deepEqual(await on(), [one!.id, 'link']);
+  await add(url); assert.deepEqual(await on(), [one!.id]); assert.deepEqual(w.asked('source.end').map((c) => c.body), [{ connector: 'link', keep: false }], 'and only what came twice goes');
+});
 test('twelve calendars are as many as InFlite follows', async () => { const { add, list } = await calendars(); for (let i = 0; i < 12; i++) await add(`https://cal.example/c${i}.ics`); await assert.rejects(add('https://cal.example/more.ics'), /as many calendars as InFlite can follow\. Stop one first/); await add('https://cal.example/c3.ics'); assert.equal((await list()).filter((c) => c.state === 'on').length, 12); });
 test('stopped as the last page of everything was given, it’s all read again: by itself that page would look as though the rest had gone', async () => {
   const w = await world(); w.does.pull = async ({ since }): Promise<Pull> => since ? { items: [event('c')], cursor: null, whole: true } : { items: [event('a'), event('b')], cursor: 'p2', more: true, whole: true }; const real = w.core['item.apply']!; let once = true;

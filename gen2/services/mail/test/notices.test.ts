@@ -32,10 +32,10 @@ test('the old address gets a way back that works once, after the # where no log 
 });
 test('the day an account goes is the day where they are', async () => {
   const s = stage(), at = '2027-01-05T00:30:00.000Z'; for (const kind of ['leaving', 'leaving-soon'] as const) {
-    assert.equal((await s.letter(kind, { leaves: at, zone: 'Europe/London' })).subject, 'Your InFlite account goes on Tuesday 5 January'); assert.equal((await s.letter(kind, { leaves: at, zone: 'America/New_York' })).subject, 'Your InFlite account goes on Monday 4 January');
-    assert.equal((await s.letter(kind, { leaves: at, zone: 'Nowhere/AtAll' })).subject, 'Your InFlite account goes on Tuesday 5 January'); const m = await s.letter(kind, { leaves: 'soon' }); assert.equal(m.subject, 'Your InFlite account is going to be deleted'); assert.match(m.text, /keep it/); assert.deepEqual(links(m.html), [`${HOME}/`]);
+    assert.equal((await s.letter(kind, { leaves: at, zone: 'Europe/London' })).subject, 'Your InFlite account will be deleted on Tuesday 5 January'); assert.equal((await s.letter(kind, { leaves: at, zone: 'America/New_York' })).subject, 'Your InFlite account will be deleted on Monday 4 January');
+    assert.equal((await s.letter(kind, { leaves: at, zone: 'Nowhere/AtAll' })).subject, 'Your InFlite account will be deleted on Tuesday 5 January'); const m = await s.letter(kind, { leaves: 'soon' }); assert.equal(m.subject, 'Your InFlite account is going to be deleted'); assert.match(m.text, /will be deleted too, for good|gone for good/); assert.match(m.text, /keep it/); assert.deepEqual(links(m.html), [`${HOME}/`]);
     // (as live passes on what their devices were told)
-    const t = await s.letter(kind, { title: 'Your account now goes on 5 January', body: 'You asked for it to be deleted.' }); assert.equal(t.subject, 'Your account now goes on 5 January'); assert.match(t.text, /You asked for it to be deleted\.[\s\S]*keep it/);
+    const t = await s.letter(kind, { title: 'Your account will be deleted on 5 January', body: 'You asked for it to be deleted.' }); assert.equal(t.subject, 'Your account will be deleted on 5 January'); assert.match(t.text, /You asked for it to be deleted\.[\s\S]*keep it/);
   }
 });
 test('a safety note is said as their devices would have said it, and leads only to the two pages that help', async () => {

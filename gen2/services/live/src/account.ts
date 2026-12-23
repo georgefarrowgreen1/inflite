@@ -243,10 +243,13 @@ export class Account {
   }
   /** Which connection an address is, where there can be several: the same address is the same one, whoever wrote it how. */
   private async which(base: string, url: string): Promise<string> {
-    const id = this.d.older ? await this.d.older.linkId(url) : base, all = (await rowsOf(this.env, this.account)).filter((r) => baseOf(r.id) === base && going(r)); if (all.some((r) => r.id === id)) return id;
+    const id = this.d.older ? await this.d.older.linkId(url) : base, all = (await rowsOf(this.env, this.account)).filter((r) => baseOf(r.id) === base && going(r)), had = all.some((r) => r.id === id);
     // (one from before there could be several has the plain id)
-    const plain = all.find((r) => r.id === base), was = plain && (await this.open(plain).catch(() => ({} as Kept))).fields?.url; if (was && this.d.older && await this.d.older.linkId(was) === id) return base;
-    if (all.length >= MANY) throw new Refused('cannot', 'That’s as many calendars as InFlite can follow. Stop one first.'); return id;
+    const plain = all.find((r) => r.id === base), was = plain && (await this.open(plain).catch(() => ({} as Kept))).fields?.url; if (was && this.d.older && await this.d.older.linkId(was) === id) {
+      // (both, after a while on the version before: one is enough, and everything in it was there twice)
+      if (!had || id === base) return base; await this.still(base); await this.leave(base, false);
+    }
+    if (had) return id; if (all.length >= MANY) throw new Refused('cannot', 'That’s as many calendars as InFlite can follow. Stop one first.'); return id;
   }
   /** Back from the service, with the code it gave. */
   async back(actor: Actor, id: string, code: string, verifier: string, redirect: string) {

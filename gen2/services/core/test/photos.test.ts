@@ -44,6 +44,10 @@ test('the list and the photo agree, for everyone and everyone', async () => {
   for (const who of all) { const seen = await s.list(who); for (const whose of all) assert.equal((await s.get(who, whose)).status === 200, whose.account in seen, `${who.name}, ${whose.name}`); }
   assert.deepEqual(Object.keys(await s.list(ada)), ['acc_maya', 'acc_tom', 'acc_zed'], 'each once'); assert.deepEqual(Object.keys(await s.list(zed)), ['acc_zed']);
 });
+test('someone goes just as their other device sends a new photo: neither is left', async () => {
+  const s = await stage(); await s.set(maya); await s.set(ada); const batch = s.db.batch.bind(s.db); let did = false; s.db.batch = (async (all: D1PreparedStatement[]) => { if (!did && all.length > 15) { did = true; await s.set(maya, jpeg(9)); } return batch(all); }) as typeof s.db.batch;
+  await s.core.ok({ ...maya, via: 'system' }, 'core.remove'); assert.ok(did); assert.equal(await s.row(maya), null); assert.deepEqual([...s.files.all.keys()], [(await s.row(ada))!.key]); assert.deepEqual((await s.db.prepare("SELECT account, who FROM stored WHERE gone IS NULL OR account <> ''").all()).results, []);
+});
 test('a guest may have one, and it isn’t for a key or an outside app to change', async () => {
   const s = await stage(), v = await s.set(guest); assert.deepEqual(await s.list(maya), { acc_tom: v });
   const key: Actor = { ...maya, via: 'token', scopes: ['people:read'] }, other: Actor = { ...key, scopes: ['items:read'] }; assert.deepEqual(await s.list(key), { acc_tom: v }); assert.equal((await s.get(key, tom)).status, 200);

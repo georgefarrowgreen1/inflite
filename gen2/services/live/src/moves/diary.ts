@@ -171,8 +171,8 @@ async function switched(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise
 /* ---- once it's here ---- */
 async function after(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise<Went> {
   forget(h, part); const w = was(r);
-  // (for someone who hasn't been here, the older one goes on doing what it does for them until they have)
-  if (part === 'gen1-calendar' && !w.run) { await h.put(r, { was: { rules: true } }); await asking(h.env.CORE, actor, 'rules.move', { body: { back: false } }); }
+  // (it leaves its row like any other part. For someone who hasn't been here, the older one goes on doing what it does for them until they have)
+  if (part === 'gen1-calendar') { await h.put(r, { was: { rules: true } }); await asking(h.env.CORE, actor, 'rules.move', { body: { back: false, quiet: !w.run } }); }
   return { step: w.closed ? 'done' : LINKED.includes(part) ? 'links' : 'done', again: w.closed ? null : 0 };
 }
 /** So that what links to something that came after it finds it: all of it is given once more, and only links are added. */
@@ -328,7 +328,7 @@ export const diary: Mover = {
       await h.halt(p);
       if (await home(h, actor, p)) { if (p === 'gen1-reminders' && Object.keys(was(r).silenced ?? {}).length && !await wake(h, actor)) return { again: MIN }; return { step: 'give', again: 0 }; }
     } else { const { body, touched } = await asking(h.env.CORE, actor, 'source.back', { body: { connector: p, limit: 200 } }); await h.spread(touched); if (body.left) return { again: 0 }; }
-    if (was(r).rules) await asking(h.env.CORE, actor, 'rules.move', { body: { back: true } });
+    if (was(r).rules) await asking(h.env.CORE, actor, 'rules.move', { body: { back: true, quiet: true } });
     h.ring(`sync:${p}`, h.d.now()); return { state: 'back', step: 'send', note: null, needs: null, was: { rules: null }, again: null };
   },
   async answer(h, actor, r, gone) { const { touched } = await asking(h.env.CORE, { ...actor, via: 'connector' }, 'source.missing', { body: { connector: r.part, do: gone } }); await h.spread(touched); return { note: spoken(r) }; },

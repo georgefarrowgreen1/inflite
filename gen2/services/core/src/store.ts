@@ -313,16 +313,16 @@ async function staysWith(c: Ctx, was: Row, now: Row, back: boolean): Promise<voi
 export async function write(c: Ctx, was: Row, now: Row, because: Why = {}, say?: string, undoes: string | null = null): Promise<Done> {
   yours(c, was, now, because); const push = !HERE.has(was.source) && matters(was, now); if (push && was.readonly) throw new Refused('cannot', READONLY);
   if (now.space !== was.space) await staysWith(c, was, now, undoes !== null);
-  Object.assign(now, { version: was.version + 1, updated: +c.now }); const writes: Write[] = [], also: D1PreparedStatement[] = [];
+  Object.assign(now, { version: was.version + 1, updated: +c.now }); const writes: Write[] = [], also: D1PreparedStatement[] = []; let still = '';
   const sealing = !!now.sealed && !was.sealed, away = push && was.source.startsWith('gen1-') && was.source === gen1For({ ...was, sealed: 0, space: was.owner }) && gen1For({ ...now, space: now.owner }) === null;
   if (sealing && !HERE.has(was.source) && !was.source.startsWith('gen1-')) throw new Refused('cannot', 'This lives in another service, which can read it. Copy it into a new note to seal it.');
   // (sealed again with a newer account key, what the older one opens goes, as when it was first sealed. And it never goes back to an older one)
   const newer = was.sealed && now.sealed ? keyOf(now) - keyOf(was) : 0; if (newer < 0 && keyOf(now)) throw new Refused('cannot', 'That was sealed with a key you’ve replaced. Open InFlite again on the device that has it.', { field: 'data.sealed' });
   if (away) { const d = detach(c, was, now); writes.push(d.stub); also.push(...d.also); }
-  if (sealing) { const s = await sealedAway(c, was); writes.push(...s.writes); also.push(...s.also); }
+  if (sealing) { const s = await sealedAway(c, was); writes.push(...s.writes); also.push(...s.also); if (s.say) still = `. ${s.say}`; }
   if (was.type === 'document') { const a = dataOf<'document'>(was), b = dataOf<'document'>(now); if (b.file && b.file !== a.file) also.push(...await swapped(c, was, now)); if (b.kind === 'folder' && b.folder && b.folder !== a.folder) also.push(...await fits(c, was, now)); }
   const names = now.space === was.space ? null : { from: await spaceName(c, was.space), to: await spaceName(c, now.space) };
-  const entry = explain(c, 'changed', was, now, '', because, undoes); entry.say = because.say ?? say ?? sayChanged(toItem(was, c.actor), toItem(now, c.actor), c.actor.zone, names);
+  const entry = explain(c, 'changed', was, now, '', because, undoes); entry.say = because.say ?? say ?? sayChanged(toItem(was, c.actor), toItem(now, c.actor), c.actor.zone, names); entry.say += still;
   if (sealing || newer > 0) { Object.assign(entry, { before: null, why: null }, newer > 0 ? { say: 'Sealed a note with your new key' } : {}); also.push(...forget(c.env.DB, now)); }
   writes.unshift({ was, now, entry, push: push && !away });
   await put(c, writes, also); return { item: toItem(now, c.actor), row: now, journal: entry.id };

@@ -45,6 +45,8 @@ async function look(env: Env, now: number): Promise<Seen | null> {
   }
   await together(db, [
     db.prepare(`UPDATE accounts SET gone_seen = ?2 WHERE ${IN} AND ${ASKED} AND gone_seen IS NULL`).bind(JSON.stringify(s.gone), now), db.prepare(`UPDATE accounts SET gone_seen = NULL WHERE ${IN} AND ${ASKED} AND gone_seen IS NOT NULL`).bind(JSON.stringify([...alive, ...s.deleting])),
+    // (called off there, it isn't going any more: that they were told is still in their list, and nothing here waits on it)
+    db.prepare(`UPDATE accounts SET gen1_told = NULL WHERE ${IN} AND ${ASKED} AND gen1_told IS NOT NULL`).bind(JSON.stringify(alive)),
     ...tooMany(s.gone.length, s.asked) ? [db.prepare(`${TELL} SELECT o.id, ?1, ?2, ?3, 'running' FROM ${OWNER} AND NOT EXISTS (SELECT 1 FROM ran WHERE what = 'unsure')`).bind(now, `${s.gone.length} of ${s.asked} older accounts couldn’t be found`, 'Nothing’s changed for them here. The older InFlite may be having trouble, or they may have gone. It’s looked at again each night.'), db.prepare("INSERT OR IGNORE INTO ran (what, at) VALUES ('unsure', ?)").bind(now)] : [db.prepare(OVER)],
   ]);
   return s;
@@ -64,7 +66,7 @@ async function believe(env: Env, s: Seen, now: number): Promise<number> {
     db.prepare(`${TELL} SELECT o.id, ?2, CASE n WHEN 1 THEN 'A chat account has gone from the first InFlite' ELSE n || ' chat accounts have gone from the first InFlite' END, ?3, 'running' FROM (SELECT COUNT(*) AS n ${SURE} AND gen1_made = 1) JOIN ${OWNER} AND n > 0`).bind(gone, now, 'It was made there when someone joined here, so that they could chat. Everything they have here stays, but Chat won’t work for them.'),
     // (what they're signed in with here rests on nothing there now. `gen1_shut` also keeps them from the version before, which marks nobody whose way in is shut)
     db.prepare(`UPDATE sessions SET lone = 0 WHERE lone = 1 AND account IN (SELECT id ${SURE})`).bind(gone, now), db.prepare(`UPDATE accounts SET gen1_gone = ?2, gen1_shut = 1, gen1_told = CASE WHEN ${theirs} THEN COALESCE(gen1_told, ?2) ELSE gen1_told END WHERE id IN (SELECT id ${SURE})`).bind(gone, now),
-    db.prepare(`${TELL} SELECT id, ?2, ?3, ?4, 'access' ${leaving}`).bind(going, now, GOING, STAYS), db.prepare(`${NOTE} SELECT id, ?2, ?3 ${leaving}`).bind(going, now, GOING), db.prepare(`UPDATE accounts SET gen1_told = ?2 WHERE id IN (SELECT id ${leaving})`).bind(going, now),
+    db.prepare(`${TELL} SELECT id, ?2, ?3, ?4, 'access' ${leaving} AND ${unsaid}`).bind(going, now, GOING, STAYS), db.prepare(`${NOTE} SELECT id, ?2, ?3 ${leaving} AND ${unsaid}`).bind(going, now, GOING), db.prepare(`UPDATE accounts SET gen1_told = ?2 WHERE id IN (SELECT id ${leaving})`).bind(going, now),
     // (once they're believed, too many at once is another time)
     db.prepare(OVER),
   ]);

@@ -47,21 +47,23 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
     const db = c.env.DB, me = c.actor.account;
     // (each space first, while they're still in it: it finds itself someone else to run it, or closes)
     const { results: spaces } = await db.prepare('SELECT space FROM members WHERE account = ?1').bind(me).all<{ space: string }>(); for (const s of spaces) await depart(c, s.space, me);
-    const { results: uploads } = await db.prepare('SELECT key, upload FROM uploads WHERE account = ?1').bind(me).all<{ key: string; upload: string }>(), photo = await db.prepare('SELECT key FROM photos WHERE account = ?1 AND key IS NOT NULL').bind(me).first<string>('key');
+    const { results: uploads } = await db.prepare('SELECT key, upload FROM uploads WHERE account = ?1').bind(me).all<{ key: string; upload: string }>();
     for (const u of uploads) if (u.upload) await c.env.FILES.resumeMultipartUpload(u.key, u.upload).abort().catch(() => { /* its parts were joined, or have gone already */ });
     // (someone may have a copy of a file of theirs, or run a space it's in now, so what's under each key goes only if it's nobody's)
-    const files = await forsaken(c.env, me, +c.now, [...uploads.map((u) => u.key), ...photo ? [photo] : []]);
-    await together(db, [
+    const files = await forsaken(c.env, me, +c.now, uploads.map((u) => u.key));
+    // (their photo's key as it is when its row goes, and marked first: one sent from another device a moment ago would be left with nothing naming it)
+    const [, photo] = await together(db, [
+      db.prepare("INSERT INTO stored (key, account, size, mime, made, gone) SELECT key, '', 0, '', ?2, ?2 FROM photos WHERE account = ?1 AND key IS NOT NULL ON CONFLICT (key) DO UPDATE SET gone = excluded.gone").bind(me, +c.now), db.prepare('DELETE FROM photos WHERE account = ?1 RETURNING key').bind(me),
       db.prepare('DELETE FROM found WHERE rowid IN (SELECT n FROM items WHERE space = ?1)').bind(me), db.prepare('DELETE FROM items WHERE space = ?1').bind(me),
       // (what others in a space see of what they did stays, without their name)
       db.prepare('DELETE FROM journal WHERE space = ?1').bind(me), db.prepare("UPDATE journal SET who = 'Someone who has left', account = '', before = NULL, after = NULL, say = 'Changed something' WHERE account = ?1").bind(me),
       ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_remove(${k}, '$.because') WHERE instr(${k}, ?1)`).bind(me)),
       db.prepare("UPDATE items SET because = NULL WHERE json_extract(because, '$.who') = ?1").bind(me),
       db.prepare(`UPDATE items SET data = replace(replace(replace(data, '"' || ?1 || '",', ''), ',"' || ?1 || '"', ''), '"' || ?1 || '"', '') WHERE type = 'event' AND json_extract(data, '$.poll') IS NOT NULL AND instr(data, ?1)`).bind(me),
-      ...['plans', 'rules', 'outbox', 'wholes', 'uploads', 'once', 'homes', 'came', 'pins', 'photos', 'crossings', 'carried', 'weather_choices', 'weather_told'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(me)),
+      ...['plans', 'rules', 'outbox', 'wholes', 'uploads', 'once', 'homes', 'came', 'pins', 'crossings', 'carried', 'weather_choices', 'weather_told'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(me)),
       db.prepare('DELETE FROM moved WHERE space = ?1').bind(me), db.prepare('DELETE FROM spaces_seq WHERE space = ?1').bind(me), db.prepare("DELETE FROM cache WHERE instr(key, ?1)").bind(me), ...files.rows,
     ]);
-    await files.bytes();
+    await files.bytes((photo!.results as { key: string | null }[]).flatMap((p) => p.key ?? []));
     return { ok: true };
   },
 };

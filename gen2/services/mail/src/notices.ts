@@ -39,10 +39,10 @@ function dayOf(v: Values): string | null {
 /* ---- the words ---- */
 const PAGES = new Map([['/settings/access', 'See what can get in'], ['/settings/recovery', 'See your ways back in']]), ACCESS = ['See what can get in', '/settings/access'] as const;
 const YOURS = 'InFlite writes to this address only about your account.', STRANGER = 'If this wasn’t you, you can ignore this email. Nothing of yours has changed.';
-const LAST = 'Everything in it goes too, for good.';
+const LAST = 'Everything in it will be deleted too, for good.';
 const going = (v: Values, say: string[]): Words => {
   const on = dayOf(v), title = said(v.title), body = said(v.body);
-  return { ...(on ? { subject: `Your InFlite account goes on ${on}`, title: `Your account goes on ${on.replace(/(\d) /, '$1\u00a0')}` } : { subject: title || 'Your InFlite account is going to be deleted' }), say: !on && body ? [body, `${LAST} Until then you can take a copy of it in InFlite.`] : say, go: ['Open InFlite to keep it', '/'], foot: YOURS };
+  return { ...(on ? { subject: `Your InFlite account will be deleted on ${on}`, title: `Your account will be deleted on ${on.replace(/(\d) /, '$1\u00a0')}` } : { subject: title || 'Your InFlite account is going to be deleted' }), say: !on && body ? [body, `${LAST} Until then you can take a copy of it in InFlite.`] : say, go: ['Open InFlite to keep it', '/'], foot: YOURS };
 };
 const WORDS: Record<Letter['kind'], (v: Values) => Words> = {
   'email-code'(v) {
@@ -57,7 +57,7 @@ const WORDS: Record<Letter['kind'], (v: Values) => Words> = {
     return { subject: 'Your InFlite email address was changed', say: [...say, back ? 'If it wasn’t you, put this address back. That signs out every device too. The link works once, for seven days.' : 'If it wasn’t you, see what can get in, and end what isn’t yours.'], go: back ? ['Put this address back', `/undo#${v.code}`] : ACCESS, foot: 'This came here because it was the address on your account until now.' };
   },
   'invited': () => ({ subject: 'Somebody opened an invitation sent to you', say: ['You already have an InFlite account, so there’s no need to make another. Sign in, then open the invitation again to use it.', 'If it wasn’t you, nothing of yours was shown or changed. An invitation opens for anyone who has its link.'], go: ['Sign in', '/signin'], foot: YOURS }),
-  'leaving': (v) => going(v, ['Nothing’s been deleted yet. Until it goes you can open InFlite and keep it, or take a copy of what’s in it.', 'After that everything in it is gone for good.', 'If you didn’t ask for this, keep your account, then see what can get in.']),
+  'leaving': (v) => going(v, ['Nothing’s been deleted yet. Until then you can open InFlite and keep it, or take a copy of what’s in it.', 'After that everything in it is gone for good.', 'If you didn’t ask for this, keep your account, then see what can get in.']),
   'leaving-soon': (v) => going(v, [`${LAST} If you’ve changed your mind, open InFlite before then and keep it. You can take a copy there too.`]),
   'left': () => ({ subject: 'Your InFlite account has been deleted', say: ['Everything in it has gone, and can’t be brought back.', 'InFlite won’t write to you about it again.'], foot: 'This came here because it was the address on your account.' }),
   'security'(v) {

@@ -15,7 +15,7 @@ const rows = async (x: Diary, sql: string) => (await x.w.env.DB.prepare(sql).all
 test('a whole diary moves: both sides counted, everything keeps what it was, and what links to something later finds it', async () => {
   const x = await moving(); await x.visit(); await x.pass(1000); const m = await x.move();
   assert.equal(m.state, 'moved'); assert.equal(m.canGoBack, true); assert.deepEqual(m.parts.map((p) => [p.name, p.there, p.here]), [['People', 2, 2], ['Calendar', 4, 4], ['Notes', 2, 2], ['Reminders', 4, 4]]); assert.ok(x.live().every((i) => i.source === 'inflite'));
-  assert.deepEqual(x.item('plan').links.sort(), [x.item('call').id, x.item('lunch').id].sort()); assert.deepEqual(x.rules, [false], 'and rides are moved out of the rain from here');
+  assert.deepEqual(x.item('plan').links.sort(), [x.item('call').id, x.item('lunch').id].sort()); assert.deepEqual(x.rules, ['here'], 'and rides are moved out of the rain from here');
   assert.deepEqual((['call', 'bins', 'past', 'someday'] as const).map((r) => !!x.old.get('gen1-reminders', r)!.on), [false, false, false, false], 'nothing rings there any more'); assert.ok(x.item('call').alert, 'and it does here');
   const { connections } = await x.w.t.ok(x.ada(), 'connections.list'); assert.ok(!connections.some((c) => c.id.startsWith('gen1-')), 'they aren’t something it’s connected to any more');
   await assert.rejects(x.w.t.ok(x.ada(), 'connections.set', { params: { id: 'gen1-notes' }, body: { sync: true } }), /Your notes live here now\. See Settings, From the older InFlite\./); await assert.rejects(x.w.t.ok(x.ada(), 'connections.end', { params: { id: 'gen1-notes' } }), /live here now/); await assert.rejects(x.w.t.ok(x.ada(), 'connections.start', { params: { id: 'gen1-people' }, body: {} }), /Your people live here now/);
@@ -241,8 +241,8 @@ test('connecting the calendar again after going back brings no second copies', a
 /* ---- someone who hasn't come ---- */
 test('moves.run for someone who never came leaves a row in every part and quietens nothing, until they come', async () => {
   const x = await moving({ moves: 'diary:all', device: false }), run = () => x.w.t.ok({ ...x.w.tom, via: 'system' }, 'moves.run', { body: { account: 'acc_ada' } }); assert.deepEqual((await run()).moves.map((m) => [m.id, m.state]), [['diary', 'moving']]); await x.pass(HOUR); assert.equal((await run()).moves[0]!.state, 'moved'); await x.pass(DAY);
-  assert.equal(x.here().length, 12); assert.deepEqual([x.old.asked('hush').length, x.rules], [0, []]); assert.equal(x.old.get('gen1-reminders', 'bins')!.on, true); assert.deepEqual(x.rung(), []);
-  await x.visit(); await x.pass(1000); assert.deepEqual(x.rules, [false]); assert.equal(x.old.asked('hush').length, 0, 'nor then, with nothing to ring here'); await x.w.t.ok(x.ada(), 'push.on', { body: (await browser()).sub }); await x.pass(1000); assert.equal(x.old.get('gen1-reminders', 'bins')!.on, false);
+  assert.equal(x.here().length, 12); assert.deepEqual([x.old.asked('hush').length, x.rules], [0, ['row only']], 'rules have their row too, and go on being the older one’s'); assert.equal(x.old.get('gen1-reminders', 'bins')!.on, true); assert.deepEqual(x.rung(), []);
+  await x.visit(); await x.pass(1000); assert.deepEqual(x.rules, ['row only', 'here']); assert.equal(x.old.asked('hush').length, 0, 'nor then, with nothing to ring here'); await x.w.t.ok(x.ada(), 'push.on', { body: (await browser()).sub }); await x.pass(1000); assert.equal(x.old.get('gen1-reminders', 'bins')!.on, false);
 });
 test('moves.run finishes what was left waiting or stuck, beside what had moved', async () => {
   const x = await moving({ device: false }); x.old.put('gen1-notes', 'odd', { bad: true }); await x.visit(); await x.pass(1000); assert.deepEqual(await x.states(), { ...ALL, Notes: 'stuck', Reminders: 'waiting' }); x.old.edit('gen1-notes', 'odd', { bad: undefined });
