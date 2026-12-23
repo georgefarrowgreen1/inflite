@@ -63,10 +63,11 @@ export function Toasts({ sheet }: { sheet?: boolean }) {
 /* 5. sheet: one job, over whatever you were doing */
 /** The sheets that are up, or only now being shut as what was pressed in them opens another, and where the cursor goes after each. */
 const up: { d: Element; was: HTMLElement[] }[] = [];
-/** What has the cursor now, and what may have it if that's gone by the time it's given back: whatever the sheet it's in was opened from; or the message it's in, the next one or the one before; and then what it was all in. */
+/** What has the cursor now, and what may have it if that's gone by the time it's given back: whatever the sheet it's in was opened from; or the message it's in, the next one or the one before, and then what they were all in. */
 function cursorAt(): HTMLElement[] {
   const at = globalThis.document?.activeElement; if (!(at instanceof HTMLElement) || at === document.body) return up.at(-1)?.was ?? []; const sheet = at.closest('dialog'); if (sheet) return [at, ...up.find((x) => x.d === sheet)?.was ?? []];
-  const pane = at.closest<HTMLElement>('#pane, #main'), msg = at.closest<HTMLElement>('[role="article"]'), all = msg && pane ? [...pane.querySelectorAll<HTMLElement>('[role="article"]')] : [], n = all.indexOf(msg!); return [at, ...all.slice(Math.max(0, n)), ...all.slice(0, Math.max(0, n)).reverse(), ...pane ? [pane] : []];
+  // (a list that's lost what was pressed says for itself where the cursor goes next: main and pane are only for a chat, which has nothing better)
+  const msg = at.closest<HTMLElement>('[role="article"]'), pane = msg?.closest<HTMLElement>('#pane, #main'); if (!msg || !pane) return [at]; const all = [...pane.querySelectorAll<HTMLElement>('[role="article"]')], n = all.indexOf(msg); return [at, ...all.slice(n), ...all.slice(0, n).reverse(), pane];
 }
 export function Sheet({ title, onClose, children, footer, open = true }: Kids & { title: string; onClose: () => void; footer?: ComponentChildren; open?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId();
