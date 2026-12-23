@@ -11,6 +11,7 @@ import { LiveOnly } from '../../parts/not-kept.tsx';
 import { useNow } from '../../parts/now.ts';
 import { whenSaid } from '../../parts/said.ts';
 import { NeedsConnection } from '../../parts/state.tsx';
+import { mailSaid } from './mail.tsx';
 import { ago, cap, count, sizeName } from '../../parts/words.ts';
 import { go, useTitle } from '../../router.ts';
 
@@ -69,7 +70,7 @@ function Reading({ of: l, onClose }: { of: Letter; onClose: () => void }) {
 /* ---- one person ---- */
 type Doing = 'help' | 'role' | 'end' | 'remove' | 'keep';
 function One({ id, all, named, onAct }: { id: string; all: PersonRow[]; /** the page hasn't said who they are */ named: boolean; onAct: (what: Doing) => void }) {
-  const clock = useNow(), p = all.find((x) => x.account === id), mine = id === me.value?.account;
+  const clock = useNow(), p = all.find((x) => x.account === id), mine = id === me.value?.account, mail = useRoute('mail.people', p && !mine && p.role !== 'owner' ? {} : null, KEEP), has = mail.data?.people.find((x) => x.account === id);
   if (!p) return <Empty title="They aren’t here" action={<Button href={HOME}>Everyone</Button>}>Their account may have been deleted.</Empty>;
   const may: [Doing, GlyphName, string, string][] = [['help', 'key', 'Help them back in', waysOf(p).length ? 'If they can’t use any of their own ways' : 'With a link that works once'], ...(p.state === 'leaving' ? [] : [p.role === 'guest' ? ['role', 'people', 'Make them a member', 'They could invite and connect things'] : ['role', 'people', 'Make them a guest', 'They’d only see what’s shared with them']] as [Doing, GlyphName, string, string][]),
     ...(p.devices ? [['end', 'lock', 'Sign them out everywhere', `On ${count(p.devices, 'device')}`] as [Doing, GlyphName, string, string]] : []), ...(p.state === 'leaving' ? [] : [['remove', 'bin', 'Remove them', p.state === 'waiting' ? 'Everything that was brought across, at once' : 'Their account and everything in it, in fourteen days'] as [Doing, GlyphName, string, string]])];
@@ -77,7 +78,8 @@ function One({ id, all, named, onAct }: { id: string; all: PersonRow[]; /** the 
     {p.state === 'leaving' && p.leaves && <Banner action={p.role !== 'owner' && <Button disabled={!online.value} onClick={() => onAct('keep')}>Keep them</Button>}>{`${mine ? 'Your' : 'Their'} account will be deleted on ${dated(p.leaves, clock)}, with everything in it.`}</Banner>}
     <Facts items={[[p.state === 'waiting' ? 'Brought here' : 'Joined', cap(dated(p.made, clock))], ['Last here', p.used ? cap(onDay(p.used, clock).replace(/^on (?=\d)/, '')) : 'Not yet'], ['Devices', p.devices ? String(p.devices) : 'None'], ['Apps', p.apps ? String(p.apps) : 'None'], ...(p.bytes === undefined ? [] : [['Space used', sizeName(p.bytes)] as [string, string]]), ['Email', p.email ? p.back.email ? p.email : `${p.email}, though we don’t know it’s theirs` : 'None', 'long'], ['Ways back in', mine ? waysSaid(p).replace(' they trust', ' you trust').replace('their email', 'your email') : waysSaid(p), 'long']]} />
     {mine ? <Rows><Row title="You" detail="Your name, photo and address" href="/settings/you" /><Row title="Ways back in" detail="A passkey, a recovery key, people you trust" href="/settings/recovery" /></Rows> : p.role === 'owner' ? <Text size={2} tone="mut">They run InFlite too, so nothing can be done to their account from here.</Text>
-      : <div><Label>What you can do</Label><Rows>{may.map(([what, glyph, title, detail]) => <Row key={what} wrap lead={<Glyph name={glyph} />} title={title} detail={detail} onOpen={() => onAct(what)} />)}</Rows></div>}</Stack>;
+      : <div><Label>What you can do</Label><Rows>{may.map(([what, glyph, title, detail]) => <Row key={what} wrap lead={<Glyph name={glyph} />} title={title} detail={detail} onOpen={() => onAct(what)} />)}
+        {/* (they choose their own address, so this only says which) */ (p.role !== 'guest' || has?.mail) && p.state !== 'leaving' && <Row wrap lead={<Glyph name="mail" />} title="Mail" detail={has ? mailSaid(has, mail.data!.wait) : mail.error && mail.error.code !== 'offline' ? 'Couldn’t be looked at just now' : undefined} href={`/settings/mail?person=${encodeURIComponent(id)}`} />}</Rows></div>}</Stack>;
 }
 /** One thing done to someone: what it means first, and then done, once whoever's asking has shown it's them. */
 function Doer({ of: p, what, onClose }: { of: PersonRow; what: Exclude<Doing, 'help'>; onClose: () => void }) {

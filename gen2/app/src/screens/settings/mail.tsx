@@ -76,6 +76,8 @@ function AddressSheet({ of: a, all, onClose }: { of: Mine; all: All; onClose: ()
 /* ---- who can use Mail: the owner's ---- */
 type Given = AnswerOf<'mail.people'>['people'][number];
 const boxesSaid = (n: number) => n ? `${count(n, 'mailbox', 'mailboxes')} connected` : '', chosenSaid = (p: Given, wait: string | null) => p.address ?? (wait ? 'Can’t choose an address yet' : 'Hasn’t chosen yet');
+/** The same in a line, for someone's own page. */
+export const mailSaid = (p: Given, wait: string | null) => p.mail ? `On. ${chosenSaid(p, wait)}` : p.address ? `Off. Had ${p.address}` : 'Off';
 /** `person`: whose is open, from an address (/settings/mail?person=…), as a notification and someone's own page have it. */
 function WhoCan({ person }: { person?: string }) {
   const route = useRoute('mail.people', {}, { fresh: 5000 }), [open, setOpen] = useState<string | null>(null), id = open ?? person, close = () => { setOpen(null); if (person) go('/settings/mail', { replace: true }); };
