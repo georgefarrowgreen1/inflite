@@ -28,11 +28,13 @@ export function onceEach(all: Ride[]): Ride[] { const out: Ride[] = []; for (con
 
 /** In a place they can see: their own, or a space they're in. */
 const SEEN = '(space = ?1 OR space IN (SELECT space FROM members WHERE account = ?1))';
-const LONG = 42, SHORT = 7, YEAR = 400;
+/** Their training between two times (?2, ?3), or for the days between them (?4, ?5): the one and then the other, so that each is found by its own index and none of the years before are read. */
+const TRAINED = "n IN (SELECT n FROM items WHERE type = 'activity' AND deleted IS NULL AND owner = ?1 AND starts >= ?2 AND starts < ?3 UNION ALL SELECT n FROM items WHERE type = 'activity' AND deleted IS NULL AND owner = ?1 AND all_day >= ?4 AND all_day < ?5)";
+const LONG = 42, SHORT = 7, YEAR = 400, /** the first day of the twelve weeks, from this one's: all that's wanted once Fitness says what form is */ WEEKS = 77;
 /** The twelve weeks up to this one, and form: Fitness's own sums, from what every activity since then says of itself. */
-async function before(env: Env, actor: Actor, zone: string, from: string, today: string): Promise<Pick<AnswerOf<'fitness.week'>, 'weeks' | 'form'>> {
-  const { account } = actor, until = addDays(from, 7), first = addDays(from, -YEAR), w = windowOf(zone, first, until), end = today < until ? today : addDays(until, -1);
-  const { results } = await env.DB.prepare(`SELECT * FROM items WHERE deleted IS NULL AND type = 'activity' AND owner = ?1 AND ${SEEN} AND json_extract(data, '$.planned') = 0 AND ((starts >= ?2 AND starts < ?3) OR (all_day >= ?4 AND all_day < ?5))${unsaid(actor, 'items.id')}`).bind(account, w.from, w.to, first, until).all<Row>();
+async function before(env: Env, actor: Actor, zone: string, from: string, today: string, back = YEAR): Promise<Pick<AnswerOf<'fitness.week'>, 'weeks' | 'form'>> {
+  const { account } = actor, until = addDays(from, 7), first = addDays(from, -back), w = windowOf(zone, first, until), end = today < until ? today : addDays(until, -1);
+  const { results } = await env.DB.prepare(`SELECT * FROM items WHERE ${TRAINED} AND ${SEEN} AND json_extract(data, '$.planned') = 0${unsaid(actor, 'items.id')} ORDER BY source, n`).bind(account, w.from, w.to, first, until).all<Row>();
   const by = new Map<string, Ride[]>(); for (const r of results) { const day = r.starts !== null ? dayAt(zone, r.starts) : r.all_day!, i = toItem(r, actor); if (i.type !== 'activity') continue; const had = by.get(day); if (had) had.push(i); else by.set(day, [i]); }
   const on = new Map([...by].map(([d, all]) => [d, onceEach(all)])), sum = (all: Ride[], k: 'minutes' | 'distance' | 'climb' | 'load') => Math.round(all.reduce((n, r) => n + (r.data[k] ?? 0), 0)), of = (a: string, n: number) => [...eachDay(a, addDays(a, n))].flatMap((d) => on.get(d) ?? []);
   const weeks = Array.from({ length: 12 }, (_, i) => addDays(from, (i - 11) * 7)).map((a) => { const all = of(a, 7); return { from: a, minutes: sum(all, 'minutes'), distance: sum(all, 'distance'), climb: sum(all, 'climb'), load: sum(all, 'load'), count: all.length }; });
@@ -71,11 +73,11 @@ export const weekViews: Pick<Handlers<'core', Env>, 'fitness.week' | 'fitness.mo
   async 'fitness.week'(c) {
     const from = c.query.from, to = addDays(from, 7), zone = zoneOr(c.actor.zone), w = windowOf(zone, from, to), now = +c.now, here = await fitnessHome(c.env.DB, c.actor.account) === 'here', today = dayAt(zone, now);
     // (your own training: a club's rides are in your day, not your week)
-    const [{ results }, plan] = await Promise.all([c.env.DB.prepare(`SELECT * FROM items WHERE deleted IS NULL AND type = 'activity' AND owner = ?1 AND ${SEEN} AND ((starts >= ?2 AND starts < ?3) OR (all_day >= ?4 AND all_day < ?5))${unsaid(c.actor, 'items.id')} ORDER BY coalesce(starts, 0), created`).bind(c.actor.account, w.from, w.to, from, to).all<Row>(), here ? planHere(c, from) : planOf(c.env, c.actor, zone, from, now)]);
+    const [{ results }, plan] = await Promise.all([c.env.DB.prepare(`SELECT * FROM items WHERE ${TRAINED} AND ${SEEN}${unsaid(c.actor, 'items.id')} ORDER BY coalesce(starts, 0), created, source, n`).bind(c.actor.account, w.from, w.to, from, to).all<Row>(), here ? planHere(c, from) : planOf(c.env, c.actor, zone, from, now)]);
     const all = results.map((r) => toItem(r, c.actor)).filter((i): i is Ride => i.type === 'activity'), done = onceEach(all.filter((r) => !r.data.planned)), on = (r: Item) => r.starts ? dayAt(zone, Date.parse(r.starts)) : r.allDay;
     // a session ticked off with nothing recorded for it still counts as done
     const ticked = all.filter((r) => r.data.planned && r.data.done && !done.some((d) => d.data.sport === r.data.sport && on(d) === on(r))), counted = [...done, ...ticked], sum = (k: 'minutes' | 'distance' | 'climb' | 'load') => Math.round(counted.reduce((n, r) => n + (r.data[k] ?? 0), 0));
-    const [past, sessions, form] = await Promise.all([before(c.env, c.actor, zone, from, today), here ? sessionsOf(c, from, to) : [], here ? daysOf(c).then((d) => formOf(d, today < to ? today : addDays(to, -1))) : null]);
+    const [past, sessions, form] = await Promise.all([before(c.env, c.actor, zone, from, today, here ? WEEKS : YEAR), here ? sessionsOf(c, from, to) : [], here ? daysOf(c).then((d) => formOf(d, today < to ? today : addDays(to, -1))) : null]);
     return { from, plan, ...past, ...(here ? { form } : {}), days: [...eachDay(from, to)].map((date) => ({ date, planned: all.filter((r) => r.data.planned && on(r) === date), done: counted.filter((r) => on(r) === date), sessions: sessions.filter((s) => s.day === date) })), totals: { minutes: sum('minutes'), distance: sum('distance'), climb: sum('climb'), load: sum('load') } };
   },
   async 'fitness.move'(c) {

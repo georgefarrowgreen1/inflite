@@ -12,5 +12,7 @@ export const alone = (item: string) => `(EXISTS (SELECT 1 FROM fit_sources f WHE
 export const aloneOf = (sources: Pick<Src, 'source'>[]) => sources.length > 0 && sources.every((s) => s.source === SECRET);
 /** The end of a question's WHERE: whoever isn't the person themselves gets none of those. */
 export const unsaid = (a: Actor, item: string) => outside(a) ? ` AND NOT ${alone(item)}` : '';
+/** The same end, for what isn't in the Bin. It's asked of the few that are, by an index with nothing else in it, and not of each one's own row. */
+export const unbinned = (item: string) => `NOT EXISTS (SELECT 1 FROM items x INDEXED BY items_binned WHERE x.id = ${item} AND x.deleted IS NOT NULL)`;
 /** Of these, those that may be told to whoever's asking. */
 export async function said(db: D1Database, a: Actor, ids: string[]): Promise<string[]> { if (!outside(a) || !ids.length) return ids; return (await db.prepare(`SELECT w.value AS id FROM json_each(?1) w WHERE NOT ${alone('w.value')}`).bind(JSON.stringify([...new Set(ids)])).all<{ id: string }>()).results.map((r) => r.id); }

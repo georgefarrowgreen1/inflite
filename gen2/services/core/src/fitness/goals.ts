@@ -5,7 +5,7 @@ import type { Handlers } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { count, lengthOf } from '../views/say.ts';
 import { addDays, dayAt, daysFrom, monthOf, weekday, zoneOr } from '../views/when.ts';
-import { unsaid } from './alone.ts';
+import { unbinned, unsaid } from './alone.ts';
 import { numbersSaid, type Asking } from './form.ts';
 import { ridden } from './numbers.ts';
 
@@ -30,7 +30,7 @@ function left(g: Kept, n: number, miles: boolean): string {
 export async function goalsOf(c: Asking, entries?: NumberEntry[], id?: string): Promise<Goal[]> {
   const db = c.env.DB, me = c.actor.account, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), miles = c.actor.units?.distance === 'mi', { results: all } = await db.prepare('SELECT id, kind, sport, value, per, by, made, reached FROM fit_goals WHERE account = ?1 AND (?2 IS NULL OR id = ?2) ORDER BY made, id').bind(me, id ?? null).all<Kept>(); if (!all.length) return [];
   const spans = new Map(all.map((g) => [g.id, spanOf(g, today, zone)])), sums = all.filter((g) => !held(g.kind)), first = sums.map((g) => spans.get(g.id)!.from).sort()[0], power = all.some((g) => held(g.kind));
-  const [said, { results: days }, acts] = await Promise.all([entries ?? numbersSaid(c), first ? db.prepare(`SELECT a.day, a.sport, count(*) AS count, sum(a.metres) AS metres, sum(a.climb) AS climb, sum(a.seconds) AS seconds FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND a.day BETWEEN ?2 AND ?3 AND i.deleted IS NULL${unsaid(c.actor, 'a.item')} GROUP BY a.day, a.sport ORDER BY a.day`).bind(me, first, today).all<{ day: string; sport: Sport; count: number; metres: number | null; climb: number | null; seconds: number }>() : { results: [] }, power ? ridden(c, addDays(today, -26 * 7 - 91), addDays(today, 1), DURATIONS) : []]);
+  const [said, { results: days }, acts] = await Promise.all([entries ?? numbersSaid(c), first ? db.prepare(`SELECT a.day, a.sport, count(*) AS count, sum(a.metres) AS metres, sum(a.climb) AS climb, sum(a.seconds) AS seconds FROM fit_activities a WHERE a.account = ?1 AND a.day BETWEEN ?2 AND ?3 AND ${unbinned('a.item')}${unsaid(c.actor, 'a.item')} GROUP BY a.day, a.sport ORDER BY a.day`).bind(me, first, today).all<{ day: string; sport: Sport; count: number; metres: number | null; climb: number | null; seconds: number }>() : { results: [] }, power ? ridden(c, addDays(today, -26 * 7 - 91), addDays(today, 1), DURATIONS) : []]);
   const past = acts.length ? ftpHistory(acts, wallOf(today)) : [];
   return all.map((g) => {
     const base = { id: g.id, kind: g.kind, ...(g.sport ? { sport: g.sport } : {}), value: g.value, ...(g.per ? { per: g.per } : {}), ...(g.by ? { by: g.by } : {}) }, begun = dayAt(zone, g.made); let reached = g.reached === null ? null : dayAt(zone, g.reached);
