@@ -15,7 +15,7 @@ import { suggest } from './plans.ts';
 import { modeOf, type RuleId } from './rules.ts';
 import { sourceViews } from './source.ts';
 import { ALERT_SAID, Stale, commit, contentOf, dataOf, detachQuietly, emptied, explain, findAll, journalled, linksOf, onlyAlerts, sameAlerts, settled, sorted, sweep, toItem, type Entry, type Row, type Write } from './store.ts';
-import { letGo } from './stored.ts';
+import { going, letGo } from './stored.ts';
 import { count } from './views/say.ts';
 import { zoneOr } from './views/when.ts';
 import { sayChanged, sayMade, sayRemoved } from './words.ts';
@@ -210,7 +210,7 @@ export const outside: Pick<Core, 'item.apply' | 'outbox.take' | 'outbox.done' | 
     const { connector, keep } = c.body, db = c.env.DB, me = c.actor.account;
     // (once Fitness lives here a ride is InFlite's own, whoever told us of it: those only this service knew of go with the rest)
     const rides = !keep && RIDES.has(connector) && connector !== FITNESS && (await partsHere(db, me)).has(FITNESS) ? await serviceGone(c.env, me, connector) : null;
-    const r = await sweep(db, { where: `owner = ?1 AND (source = ?2${rides ? ' OR id IN (SELECT value FROM json_each(?3))' : ''})`, binds: [me, connector, ...rides ? [JSON.stringify(rides.items)] : []], keep, now: +c.now, first: keep ? [remember(db, { where: 'owner = ?1 AND source = ?2', settled: '0', binds: [me, connector], now: +c.now })] : [], also: [...rides?.also ?? [], db.prepare('DELETE FROM outbox WHERE account = ?1 AND connector = ?2').bind(me, connector), db.prepare('DELETE FROM wholes WHERE account = ?1 AND connector = ?2').bind(me, connector), ...journalled(db, [said(c, me, keep ? kept(connector) : `Disconnected ${nameOf(connector)}, and removed what it gave`, 'you', c.actor.name)])] });
+    const r = await sweep(db, { where: `owner = ?1 AND (source = ?2${rides ? ' OR id IN (SELECT value FROM json_each(?3))' : ''})`, binds: [me, connector, ...rides ? [JSON.stringify(rides.items)] : []], keep, now: +c.now, first: keep ? [remember(db, { where: 'owner = ?1 AND source = ?2', settled: '0', binds: [me, connector], now: +c.now })] : [], also: [...rides ? [...rides.also, ...going(db, rides.keys, +c.now)] : [], db.prepare('DELETE FROM outbox WHERE account = ?1 AND connector = ?2').bind(me, connector), db.prepare('DELETE FROM wholes WHERE account = ?1 AND connector = ?2').bind(me, connector), ...journalled(db, [said(c, me, keep ? kept(connector) : `Disconnected ${nameOf(connector)}, and removed what it gave`, 'you', c.actor.name)])] });
     if (rides) await letGo(c.env, rides.keys, +c.now); for (const [space, seq] of r.seqs) c.touch(space, 'items', seq); c.touch(me); if (rides) c.touch(me, 'fitness'); return { removed: keep ? 0 : r.count };
   },
 };

@@ -34,7 +34,7 @@ export async function serviceGone(env: Env, me: string, source: string): Promise
     FROM fit_sources s LEFT JOIN fit_activities a ON a.item = s.item WHERE s.account = ?1 AND s.source = ?2`).bind(me, source).all<{ item: string; key: string | null; other: number; used: number; file: string | null; streams: string | null }>();
   const items = results.flatMap((r) => r.other ? [] : [r.item]), less = results.filter((r) => r.other && r.used && r.file), gone = await letGoOf(env, items);
   return { items, keys: [...new Set([...gone.keys, ...results.flatMap((r) => r.key ?? []), ...less.flatMap((r) => [r.file, r.streams].flatMap((k) => k ?? []))])], also: [...gone.also,
-    db.prepare("UPDATE fit_activities SET file = NULL, name = NULL, kind = NULL, size = 0, sha = NULL, streams = NULL, streams_size = 0, laps = NULL, line = NULL, shape = NULL, worked = 0 WHERE item IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(less.map((r) => r.item))),
+    db.prepare("UPDATE fit_activities SET file = NULL, name = NULL, kind = NULL, size = 0, sha = NULL, streams = NULL, streams_size = 0, laps = NULL, line = NULL, shape = NULL, worked = 0, updated = updated + 1 WHERE item IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(less.map((r) => r.item))),
     db.prepare('DELETE FROM fit_sources WHERE account = ?1 AND source = ?2').bind(me, source), db.prepare('DELETE FROM fit_nights WHERE account = ?1 AND source = ?2').bind(me, source), db.prepare('DELETE FROM fit_sends WHERE account = ?1 AND dest = ?2').bind(me, source)] };
 }
 type All = <T>(sql: string) => Promise<T[]>; type Out = Record<string, unknown>;

@@ -1,8 +1,21 @@
 // The only way in for something that was done. A service's list, a file someone adds, a recording live fetched and a copy
 // from the first generation all end here, so that one outing is one activity however many places say it.
-import { type Detail, type Found, type Recording, type Sport } from '@inflite/contract';
-import { notYet, type Handlers } from '@inflite/server';
-import type { Ctx, Env } from '../env.ts';
+import { Refused, type Detail, type FitSettings, type Found, type Recording, type Sport } from '@inflite/contract';
+import { better, dayOf, sameAs, thrownAway, toWall, unpack, type Outing, type Unpacked, type Worked } from '@inflite/fit';
+import { chunks, hashText, iso, ms, newId, together, type Handlers } from '@inflite/server';
+import { nameOf } from '../apply.ts';
+import { broke, type Ctx, type Env } from '../env.ts';
+import { said as line } from '../journal.ts';
+import { contentOf, dataOf, explain, findAll, journalled, linksOf, sorted, toItem, visible, type Entry, type Row, type Write } from '../store.ts';
+import { count } from '../views/say.ts';
+import { dayAt, instantOn, zoneOr } from '../views/when.ts';
+import { quoted, sayChanged, sayMade, sayRemoved } from '../words.ts';
+import { LIMITS, NOT_ONE, bodyOf, inTurn, kindOf, letGo, packed, put, putStreams, read, readBack, roomUsed, shaOf, type Held, type Kind } from './bytes.ts';
+import { fitnessHome } from './home.ts';
+import { ROOM } from './now.ts';
+import { reshown, shareNew } from './shares.ts';
+import { REACH, known, numbersFor, saidOf, save, settle, steadily, usedOf, wroteOf, type Change, type Fit, type Known, type Nums, type Own, type Rec, type Said, type Settled, type Src } from './work.ts';
+import { tellArrived } from './tell.ts';
 
 /** An activity as a connector's list says it. */
 export type Listed = Extract<Found, { type: 'activity' }>;
@@ -10,7 +23,7 @@ export type Listed = Extract<Found, { type: 'activity' }>;
 export interface Arrival {
   /** strava, garmin, wahoo, apple-health; inflite, for one recorded or added here; older, for the first generation's */
   source: string; ref: string;
-  listed?: Listed; recording?: { bytes: Uint8Array; kind: Recording; name?: string };
+  listed?: Listed; /** its bytes are let go of as they're read, so to try one again they have to be given again */ recording?: { bytes: Uint8Array; kind: Recording; name?: string };
   /** what the person who added it says of it. With an `id` it's that activity however often it's sent, and what's kept is proved to them */
   own?: { id?: string; title?: string; sport?: Sport; indoor?: boolean; gear?: string; session?: string; route?: string; by: 'file' | 'recorder' | 'astra'; course?: string; ridden?: number };
   /** from the first generation: the item it's already known by, if it is, and its figures whole */
@@ -18,9 +31,291 @@ export interface Arrival {
 }
 /** What became of one. new: made. joined: another record of one that was here. same: nothing to write. removed: they threw it away, so it stays thrown away. unread: `say` is why, for the person. */
 export interface Arrived { source: string; ref: string; id: string | null; how: 'new' | 'joined' | 'changed' | 'same' | 'removed' | 'unread'; name?: string; say?: string; kept?: { id: string; size: number; sha256: string } }
-/** Takes in everything given, or what it can of it: a recording holding several activities gives several. `gone`: refs a source no longer has. `quiet`: a first read or a copy, which tells nobody anything. */
-export async function arrive(_c: Ctx, _all: Arrival[], _o: { gone?: { source: string; ref: string }[]; quiet?: true } = {}): Promise<{ came: Arrived[]; added: number; changed: number; removed: number }> { return notYet(); }
-/** After an activity is made, changed, removed or put back by anyone, anywhere (store.ts calls it): its figures, its session and the plan follow what its item says now. Does nothing while their Fitness isn't here. It mustn't change the item itself, or it would be called again. */
-export async function follow(_c: Ctx, _ids: string[]): Promise<void> { /* nothing to bring into step yet */ }
+interface Asked { gone?: { source: string; ref: string }[]; quiet?: true }
+const MANY = 10, MOST = 10_000, LOT = 100, busy = () => new Refused('busy', 'Something else is being added just now. Try again in a moment.', { retry: 5 }), FULL = `${MOST.toLocaleString('en-GB')} activities is the most there’s room for.`, NO_ROOM = `There’s no more room for recordings: ${ROOM / 1024 ** 3} GB is the most. Remove some you don’t need first.`;
+/** The services with a recording to fetch, and not only a list. */
+const FETCHED = new Set(['garmin', 'wahoo', 'strava']);
 
-export const arriveViews: Pick<Handlers<'core', Env>, 'fitness.add'> = { 'fitness.add': notYet };
+/** Takes in everything given, or what it can of it: a recording holding several activities gives several. `gone`: refs a source no longer has. `quiet`: a first read or a copy, which tells nobody anything. */
+export async function arrive(c: Ctx, all: Arrival[], o: Asked = {}): Promise<{ came: Arrived[]; added: number; changed: number; removed: number }> {
+  const came: Arrived[] = [], lists = all.filter((a) => !a.recording); let removed = 0; for (const lot of chunks(o.gone ?? [], LOT)) removed += await steadily(() => letGone(c, lot.filter((g) => !all.some((a) => a.source === g.source && a.ref === g.ref))), busy);
+  if (lists.length) {
+    // (the first read of a service is years of rides: news to nobody)
+    const nums = await numbersFor(c, c.actor.account), { results } = await c.env.DB.prepare('SELECT DISTINCT source FROM fit_sources WHERE account = ?1').bind(c.actor.account).all<{ source: string }>(), had = new Set(results.map((r) => r.source));
+    for (const lot of chunks([...new Map(lists.map((a) => [`${a.source}\n${a.ref}`, a])).values()], LOT)) came.push(...await steadily(() => listed(c, nums, lot, { quiet: o.quiet || lot.every((a) => !had.has(a.source)) || undefined, copy: !!o.quiet }), busy));
+  }
+  for (const a of all) if (a.recording) came.push(...(await inTurn(() => recorded(c, a, o))).came);
+  return { came, added: came.filter((x) => x.how === 'new').length, changed: came.filter((x) => x.how === 'changed' || x.how === 'joined').length, removed };
+}
+
+/* ---- finding which it is ---- */
+type Near = Outing & { id: string };
+const key = (s: string, ref: string) => `${s}\n${ref}`, refsOf = (all: { source: string; ref: string }[]) => JSON.stringify(all.map((a) => [a.source, a.ref])), PAIRS = "(SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?2))";
+async function sourcesOf(db: D1Database, me: string, refs: { source: string; ref: string }[]): Promise<Map<string, Src>> { const { results } = await db.prepare(`SELECT * FROM fit_sources WHERE account = ?1 AND (source, ref) IN ${PAIRS}`).bind(me, refsOf(refs)).all<Src>(); return new Map(results.map((s) => [key(s.source, s.ref), s])); }
+/** What began about then: what's here, and what was thrown away here, of which in the end only when it began is left. (A service that has lost one may have it again under another number) */
+async function around(db: D1Database, me: string, starts: number[]): Promise<{ near: Near[]; thrown: { id: string; starts: number }[] }> {
+  if (!starts.length) return { near: [], thrown: [] }; const v = JSON.stringify(starts), [here, gone] = await Promise.all([
+    db.prepare(`SELECT DISTINCT a.item AS id, a.start, a.seconds, json_extract(a.sums, '$.secs') AS secs, a.sport, (SELECT json_group_array(s.source) FROM fit_sources s WHERE s.item = a.item AND s.gone IS NULL) AS of FROM json_each(?2) w CROSS JOIN fit_activities a ON a.account = ?1 AND a.start BETWEEN w.value - ?3 AND w.value + ?3 JOIN items i ON i.id = a.item WHERE i.deleted IS NULL`).bind(me, v, REACH).all<{ id: string; start: number; seconds: number; secs: number | null; sport: string; of: string }>(),
+    // (while its figures are here they say when it was, wherever in the diary it was put)
+    db.prepare(`${["i.id, i.starts FROM items i JOIN json_each(?2) w ON i.starts BETWEEN w.value - 60000 AND w.value + 60000 WHERE i.type = 'activity' AND NOT EXISTS (SELECT 1 FROM fit_activities a WHERE a.item = i.id)", 'i.id, a.start AS starts FROM json_each(?2) w CROSS JOIN fit_activities a ON a.account = ?1 AND a.start BETWEEN w.value - 60000 AND w.value + 60000 JOIN items i ON i.id = a.item WHERE true'].map((of) => `SELECT ${of} AND i.owner = ?1 AND i.deleted IS NOT NULL AND i.gone IS NULL AND EXISTS (SELECT 1 FROM fit_sources s WHERE s.item = i.id)`).join(' UNION ')}`).bind(me, v).all<{ id: string; starts: number }>()]);
+  return { near: here.results.map((r) => ({ id: r.id, start: r.start, secs: r.secs ?? r.seconds, sport: r.sport, from: JSON.parse(r.of) as string[] })), thrown: gone.results };
+}
+/** Thrown away by a person, and not only gone from where it came from. */
+const binned = (r: Row) => r.deleted !== null && r.gone === null;
+const figure = (v: number | undefined) => v === undefined || !Number.isFinite(v) ? undefined : v;
+/** A list's words as they're kept. Garmin's own load is only ever shown, and only Wahoo's is a training stress. */
+function saysOf(f: Listed, older: boolean, zone: string): Said {
+  const d = f.data, start = f.starts ? ms(f.starts) : f.allDay ? instantOn(zone, f.allDay, '12:00') : undefined, ends = f.ends ? ms(f.ends) : undefined, detail: Detail = { ...f.detail }, whole = start !== undefined && ends !== undefined && ends > start ? (ends - start) / 1000 : undefined;
+  return JSON.parse(JSON.stringify({ title: f.title, start, secs: detail.seconds ?? whole, moving: detail.moving ?? (d.minutes === undefined ? undefined : whole !== undefined && Math.round(whole / 60) === Math.round(d.minutes) ? whole : d.minutes * 60), sport: d.sport, indoor: d.indoor, metres: figure(d.distance), climb: figure(d.climb), power: figure(d.power), heart: figure(d.heart), effort: d.effort, notes: d.notes, page: d.outside, ...(Object.keys(detail).length ? { detail } : {}), ...(older ? { older } : {}) })) as Said;
+}
+const withLoad = (c: Ctx, a: Arrival): Said => { const s = saysOf(a.listed!, !!a.older, zoneOr(c.actor.zone)), load = a.listed!.data.load; if (load !== undefined && !a.older) { if (a.source === 'wahoo') s.detail = { tss: load, ...s.detail }; if (a.source === 'garmin') s.detail = { garmin: load, ...s.detail }; } if (a.older?.detail) s.detail = { ...s.detail, ...a.older.detail }; return s; };
+const outing = (s: { start?: number; secs?: number; moving?: number; sport?: string }, source: string): Outing => ({ sport: s.sport ?? 'other', start: s.start ?? 0, secs: s.secs ?? s.moving ?? 0, from: [source] });
+/** Strava only has what a watch sent it, so its copy is asked for when nobody else has the recording. */
+const sourced = (all: Src[]) => all.map((s): Src => s.source === 'strava' && s.file === 'wanted' && all.some((x) => x !== s && x.source !== 'strava' && (x.file === 'wanted' || x.file === 'had')) ? { ...s, file: 'none' } : s);
+const wantedFrom = (source: string): Src['file'] => FETCHED.has(source) ? 'wanted' : 'none';
+const fresh = (a: { source: string; ref: string }, account: string, item: string, now: number): Src => ({ account, source: a.source, ref: a.ref, item, said: '{}', mark: null, gone: null, file: 'none', tries: 0, due: null, key: null, kind: null, size: 0, sha: null, at: now });
+const chipOf = (a: Arrival) => a.older || a.source === 'inflite' ? null : nameOf(a.source);
+/** Items the ids name that this person may see, of what someone said of their own ride: one that isn't theirs is left out, and never the ride. */
+async function checked(c: Ctx, own: NonNullable<Arrival['own']>): Promise<{ gear?: string; session?: string; route?: string }> {
+  const db = c.env.DB, me = c.actor.account, [gear, session, route] = await Promise.all([own.gear ? db.prepare('SELECT id FROM fit_gear WHERE id = ?1 AND account = ?2').bind(own.gear, me).first<string>('id') : null, own.session ? db.prepare('SELECT id FROM fit_sessions WHERE id = ?1 AND account = ?2').bind(own.session, me).first<string>('id') : null, own.route ? db.prepare("SELECT id FROM items WHERE id = ?1 AND type = 'document' AND deleted IS NULL AND space IN (SELECT value FROM json_each(?2))").bind(own.route, JSON.stringify(await visible(db, c.actor))).first<string>('id') : null]);
+  return { ...(gear ? { gear } : {}), ...(session ? { session } : {}), ...(route ? { route } : {}) };
+}
+/** The bike or the shoes someone always uses for it, when that's one and not several. */
+async function usualGear(db: D1Database, me: string): Promise<(sport: string, day: string) => string | null> {
+  const { results } = await db.prepare('SELECT id, data, since FROM fit_gear WHERE account = ?1 AND retired IS NULL').bind(me).all<{ id: string; data: string; since: string | null }>(), all = results.map((g) => ({ ...g, usual: (JSON.parse(g.data) as { usual?: string[] }).usual ?? [] }));
+  return (sport, day) => { const fit = all.filter((g) => g.usual.includes(sport) && (g.since ?? '') <= day); return fit.length === 1 ? fit[0]!.id : null; };
+}
+
+/* ---- sessions ---- */
+interface Session { id: string; day: string; sport: string; workout: string; placed: number | null; state: string; given: string | null; activity: string | null; revision: number }
+/** How long a session is meant to take, in minutes. */
+function minutesOf(workout: string): number { type Step = { secs?: number; repeat?: number; steps?: Step[] }; const sum = (all: Step[]): number => all.reduce((n, s) => n + (s.repeat ? s.repeat * sum(s.steps ?? []) : s.secs ?? 60), 0); try { return sum((JSON.parse(workout) as { steps?: Step[] }).steps ?? []) / 60; } catch { return 0; } }
+/** Each of these to the session it was: of its sport, on its day, the nearest in length. `asked` is a session named by hand. What was asked of them is kept as it stood, for good. */
+export async function toSessions(c: Ctx, me: string, steps: Settled[], asked?: string): Promise<{ writes: Write[]; also: D1PreparedStatement[] }> {
+  const db = c.env.DB, now = +c.now, writes: Write[] = [], also: D1PreparedStatement[] = [], open = steps.filter((s) => asked || !s.fit.session && !wroteOf(s.fit).apart); if (!open.length) return { writes, also };
+  const { results } = await db.prepare(`SELECT id, day, sport, workout, placed, state, given, activity, revision FROM fit_sessions f WHERE account = ?1 AND ${asked ? 'id = ?2' : "day IN (SELECT value FROM json_each(?2)) AND state IN ('planned', 'missed', 'done') AND (activity IS NULL OR NOT EXISTS (SELECT 1 FROM items i WHERE i.id = f.activity AND i.deleted IS NULL))"}`).bind(me, asked ?? JSON.stringify([...new Set(open.map((s) => s.fit.day))])).all<Session>(); if (!results.length) return { writes, also };
+  const items = await findAll(db, results.map((s) => s.id)), left = [...results], far = (s: Session, f: Fit) => Math.abs((minutesOf(s.workout) || (items.has(s.id) ? dataOf<'activity'>(items.get(s.id)!).minutes ?? 0 : 0)) - f.seconds / 60);
+  for (const { fit: f } of open) {
+    const mine = asked ? left : left.filter((s) => s.day === f.day && s.sport === f.sport), s = mine.sort((a, b) => far(a, f) - far(b, f))[0]; if (!s) continue; left.splice(left.indexOf(s), 1); if (f.session === s.id) continue;
+    if (f.session) { const off = await fromSession(c, f.session, f.item); writes.push(...off.writes); also.push(...off.also); } f.session = s.id;
+    const item = items.get(s.id); let placed = s.placed; if (item && item.deleted === null && item.type === 'activity') { const d = dataOf<'activity'>(item); if (d.planned && !d.done) { const n: Row = { ...item, data: JSON.stringify({ ...d, done: true }), version: item.version + 1, updated: now }; writes.push({ was: item, now: n }); if (placed === item.version) placed = n.version; } }
+    // (two that come in at once may both have found it free)
+    also.push(db.prepare('INSERT INTO guard (ok) SELECT coalesce((SELECT revision FROM fit_sessions WHERE id = ?1), -1) = ?2').bind(s.id, s.revision), db.prepare("UPDATE fit_sessions SET activity = ?2, state = 'done', given = coalesce(given, workout), placed = ?3, revision = revision + 1, updated = ?4 WHERE id = ?1").bind(s.id, f.item, placed, now));
+    if (s.activity && s.activity !== f.item) also.push(db.prepare('UPDATE fit_activities SET session = NULL, updated = updated + 1 WHERE item = ?1').bind(s.activity));
+  }
+  return { writes, also };
+}
+/** A session that isn't this activity's after all: still to do, if its day isn't over. */
+export async function fromSession(c: Ctx, id: string, item: string): Promise<{ writes: Write[]; also: D1PreparedStatement[] }> {
+  const db = c.env.DB, row = (await findAll(db, [id])).get(id), writes: Write[] = [], today = dayAt(zoneOr(c.actor.zone), +c.now); let up = 0;
+  if (row && row.deleted === null && row.type === 'activity') { const d = dataOf<'activity'>(row); if (d.planned && d.done) { const { done: _, ...left } = d; writes.push({ was: row, now: { ...row, data: JSON.stringify(left), version: row.version + 1, updated: +c.now } }); up = 1; } }
+  return { writes, also: [db.prepare("UPDATE fit_sessions SET activity = NULL, state = CASE WHEN day < ?3 THEN 'missed' ELSE 'planned' END, placed = CASE WHEN placed = ?4 THEN placed + ?5 ELSE placed END, revision = revision + 1, updated = ?6 WHERE id = ?1 AND activity = ?2").bind(id, item, today, row?.version ?? -1, up, +c.now)] };
+}
+
+/* ---- telling ---- */
+const who = (a: { source: string; older?: unknown }) => a.source === 'inflite' || a.source === 'older' ? null : nameOf(a.source);
+/** The line in the history for one, or none: a figure put right isn't news, and a name, a time or a sport is. */
+function entryFor(c: Ctx, s: Settled, from: string | null, back = false): Entry | undefined {
+  const why = from ? { by: 'connector' as const, who: from } : {}; if (!s.was) return { ...explain(c, 'made', null, s.row, sayMade(toItem(s.row, c.actor)), why), before: null };
+  if (back || s.was.deleted !== null && s.row.deleted === null) return explain(c, 'changed', s.was, s.row, `Put back ${quoted(toItem(s.row, c.actor))}`, why);
+  if (contentOf(s.row) === contentOf(s.was)) return; const a = dataOf<'activity'>(s.was), b = dataOf<'activity'>(s.row); if (s.was.title === s.row.title && a.sport === b.sport && s.was.starts === s.row.starts) return;
+  const because = s.row.because, e = explain(c, 'changed', s.was, s.row, sayChanged(toItem(s.was, c.actor), toItem(s.row, c.actor), c.actor.zone, null), why); if (from) s.row.because = because; return e;
+}
+/** `ids`: all that changed. `news`: those that are new. What a space sees of each follows, and none of it can undo what's been written. */
+async function finish(c: Ctx, ids: string[], news: string[], o: { quiet?: boolean }, freed: string[]): Promise<void> { if (freed.length) await letGo(c.env, freed); await reshown(c, ids).catch((e) => broke('reshown', e)); if (o.quiet) return; await shareNew(c, ids).catch((e) => broke('shareNew', e)); if (news.length) await tellArrived(c, news).catch((e) => broke('tellArrived', e)); }
+
+/* ---- a list ---- */
+/** What it is now: `at` is the copy being changed. */
+interface Held1 { was: Row | null; at: Known; put: Map<string, { now: Src; was: Src | null }>; set?: Change['set']; still?: boolean; back?: boolean; from: string | null }
+async function listed(c: Ctx, nums: Nums, lot: Arrival[], o: { quiet?: boolean; copy: boolean }): Promise<Arrived[]> {
+  const db = c.env.DB, me = c.actor.account, now = +c.now, srcs = await sourcesOf(db, me, lot), says = new Map(lot.map((a) => [a, withLoad(c, a)])), marks = new Map(await Promise.all(lot.map(async (a) => [a, { u: a.listed?.updated, h: await hashText(JSON.stringify(sorted({ ...a.listed, updated: undefined, older: a.older }))) }] as const)));
+  const news = lot.filter((a) => !srcs.has(key(a.source, a.ref))), starts = news.flatMap((a) => says.get(a)!.start ?? []), named = new Map(lot.flatMap((a) => { const id = (a.listed?.links ?? []).map((l) => /^inflite[:-](itm_[\w~.-]+)$/.exec(l)?.[1]).find(Boolean); return id ? [[key(a.source, a.ref), id] as const] : []; }));
+  const [{ near, thrown }, sent, total] = await Promise.all([around(db, me, starts), db.prepare(`SELECT item, dest, ref FROM fit_sends WHERE account = ?1 AND (dest, ref) IN ${PAIRS}`).bind(me, refsOf(news)).all<{ item: string; dest: string; ref: string }>(), news.length ? db.prepare('SELECT count(*) AS n FROM fit_activities WHERE account = ?1').bind(me).first<number>('n') : 0]);
+  for (const s of sent.results) named.set(key(s.dest, s.ref), s.item);
+  const here = await known(db, [...[...srcs.values()].map((s) => s.item), ...near.map((n) => n.id), ...named.values(), ...lot.flatMap((a) => a.older?.item ?? [])]), at = new Map<string, Held1>(), out: Arrived[] = [], made = new Set<string>(), sources: { now: Src; was: Src | null }[] = [], joined: Near[] = [...near]; let room = MOST - (total ?? 0);
+  const holds = (k: Known): Held1 => { let h = at.get(k.row.id); if (!h) at.set(k.row.id, h = { was: made.has(k.row.id) ? null : k.row, at: { row: k.row, fit: k.fit, sources: [...k.sources] }, put: new Map(), from: null }); return h; };
+  for (const a of lot) {
+    const k0 = key(a.source, a.ref), was = srcs.get(k0) ?? null, s = says.get(a)!, m = marks.get(a)!, mark = JSON.stringify(m), tell = (id: string | null, how: Arrived['how'], more: Partial<Arrived> = {}) => { out.push({ source: a.source, ref: a.ref, id, how, name: a.listed?.title, ...more }); };
+    const add = (k: Known, over: Partial<Src> = {}, says: Said = s) => { const h = holds(k), old = was ? saidOf(was) : null, n: Src = { ...(was ?? fresh(a, me, k.row.id, now)), said: JSON.stringify({ ...says, ...(old?.rec ? { rec: old.rec } : {}), ...(old?.own ? { own: old.own } : {}), ...(old?.older && !says.older ? { older: true } : {}) }), mark, gone: null, at: now, ...(!was || was.gone !== null && was.file === 'none' && !old!.older ? { file: a.older ? 'none' : wantedFrom(a.source) } : {}), ...over }; h.put.set(k0, { now: n, was }); h.at.sources = [...h.at.sources.filter((x) => key(x.source, x.ref) !== k0), n]; h.from ??= who(a); if (a.older) { h.still = !!h.was; h.set = { was: JSON.stringify(a.older.was ?? null), ...(a.older.effort === undefined ? {} : { effort: a.older.effort }), ...(a.older.notes ? { notes: a.older.notes } : {}) }; } return h; };
+    if (was) {
+      const k = here.get(was.item); if (!k || binned(k.row)) { tell(was.item, 'removed'); continue; }
+      const had = was.mark ? JSON.parse(was.mark) as { u?: string; h?: string } : {}; if (k.row.deleted === null && was.gone === null && (had.h === m.h || m.u !== undefined && had.u === m.u)) { tell(was.item, 'same'); continue; }
+      const h = named.get(k0) === was.item ? add(k, { file: was.file }, s.page ? { page: s.page } : {}) : add(k); if (k.row.deleted !== null) { h.back = true; tell(was.item, 'new'); } else tell(was.item, 'changed'); continue;
+    }
+    // (what InFlite sent there, on its way back: nothing it says is news)
+    const id = named.get(k0), ours = id ? here.get(id) : undefined; if (ours && ours.row.owner === me && ours.fit) { if (binned(ours.row)) { sources.push({ now: { ...fresh(a, me, id!, now), file: 'passed' }, was: null }); tell(id!, 'removed'); } else { add(ours, { file: 'none' }, s.page ? { page: s.page } : {}); tell(id!, 'joined'); } continue; }
+    const theirs = a.older?.item ? here.get(a.older.item) : undefined; if (theirs && theirs.row.owner === me) { if (binned(theirs.row)) { sources.push({ now: { ...fresh(a, me, theirs.row.id, now), file: 'passed' }, was: null }); tell(theirs.row.id, 'removed'); } else { add(theirs); tell(theirs.row.id, theirs.fit ? 'joined' : 'new'); } continue; }
+    if (s.start !== undefined && !a.older?.item) {
+      const same = sameAs(outing(s, a.source), joined); if (same) { const k = here.get(same.id); if (k) { add(k); joined.splice(joined.indexOf(same), 1, { ...same, from: [...same.from, a.source] }); tell(same.id, 'joined'); continue; } }
+      const gone = thrown.find((t) => thrownAway(s.start!, t.starts)); if (gone) { sources.push({ now: { ...fresh(a, me, gone.id, now), file: 'passed' }, was: null }); tell(gone.id, 'removed'); continue; }
+    }
+    if (room-- <= 0) { tell(null, 'unread', { say: FULL }); continue; }
+    const n = a.older?.item ?? newId('itm'), k: Known = { row: { id: n } as Row, fit: null, sources: [] }; made.add(n); here.set(n, k); const h = add(k); h.was = null; joined.push({ ...outing(s, a.source), id: n }); tell(n, 'new');
+  }
+  if (!at.size && !sources.length) return out;
+  const usual = made.size && !o.quiet ? await usualGear(db, me) : () => null, steps: (Settled & { entry?: Entry })[] = [], freed: string[] = [];
+  for (const [id, h] of at) {
+    const all = sourced(h.at.sources); for (const s of all) { const k = key(s.source, s.ref), p = h.put.get(k); if (p) p.now = s; else { const b = here.get(id)!.sources.find((x) => key(x.source, x.ref) === k); if (b && b !== s) h.put.set(k, { now: s, was: b }); } }
+    const s = await settle(c, me, nums, { id, was: h.was, fit: h.at.fit, sources: all, still: h.still, set: h.set }); if (!h.was) { s.row.chip = h.from; s.fit.gear ??= usual(s.fit.sport, s.fit.day); } if (h.back) s.row = { ...s.row, deleted: null, gone: null };
+    steps.push(s); sources.push(...h.put.values());
+  }
+  const sess = o.copy ? { writes: [], also: [] } : await toSessions(c, me, steps), entries: D1PreparedStatement[] = [], born = steps.filter((s) => !s.was);
+  if (!o.copy) { if (born.length > MANY) { const by = new Map<string, number>(); for (const s of born) { const w = at.get(s.fit.item)!.from ?? c.actor.name; by.set(w, (by.get(w) ?? 0) + 1); } entries.push(...journalled(db, [...by].map(([w, n]) => line(c, me, `${w} added ${count(n, 'activity', 'activities')}`, 'connector', w)))); } for (const s of steps) if (s.was || born.length <= MANY) s.entry = entryFor(c, s, at.get(s.fit.item)!.from); }
+  await save(c, me, { steps, sources, ...sess, entries, freed, near: { starts: born.flatMap((s) => at.get(s.fit.item)!.at.sources.some((x) => saidOf(x).older) ? [] : [s.fit.start]), seen: near.map((n) => n.id) } }); await finish(c, steps.map((s) => s.fit.item), born.map((s) => s.fit.item), o, freed); return out;
+}
+
+/** Gone from where it came from. What only that place knew of, and nobody has touched, goes to the Bin; anything else stays, and says so. */
+async function letGone(c: Ctx, lot: { source: string; ref: string }[]): Promise<number> {
+  const db = c.env.DB, me = c.actor.account, now = +c.now, srcs = [...(await sourcesOf(db, me, lot)).values()].filter((s) => s.gone === null); if (!srcs.length) return 0; const here = await known(db, srcs.map((s) => s.item)), sources: { now: Src; was: Src }[] = [], writes: Write[] = [];
+  const shared = new Set((await db.prepare('SELECT DISTINCT item FROM fit_shares WHERE item IN (SELECT value FROM json_each(?1))').bind(JSON.stringify([...here.keys()])).all<{ item: string }>()).results.map((r) => r.item));
+  for (const [id, k] of here) {
+    const lost = k.sources.filter((s) => srcs.some((x) => key(x.source, x.ref) === key(s.source, s.ref))); for (const s of lost) sources.push({ now: { ...s, gone: now, file: s.file === 'wanted' ? 'none' : s.file, at: now }, was: s }); if (k.row.deleted !== null || !k.fit) continue;
+    const left = k.sources.filter((s) => s.gone === null && !lost.includes(s)), used = usedOf(k.sources);
+    // (Strava was only waiting for one that won't come now)
+    if (lost.some((s) => s.file === 'wanted') && !left.some((s) => s.file === 'wanted' || s.file === 'had')) for (const s of left) if (s.source === 'strava' && s.file === 'none' && saidOf(s).start !== undefined && !saidOf(s).older) sources.push({ now: { ...s, file: 'wanted', tries: 0, due: null, at: now }, was: s });
+    if (left.length || (k.fit.file || k.fit.streams) && !(used && lost.includes(used)) || touched(k) || shared.has(id)) continue;
+    const n: Row = { ...k.row, version: k.row.version + 1, updated: now, deleted: now, gone: now }, name = who(lost[0]!) ?? c.actor.name, e = explain(c, 'removed', k.row, n, sayRemoved(toItem(k.row, c.actor)), { by: 'connector', who: name }); n.because = null; writes.push({ was: k.row, now: n, entry: e });
+  }
+  await save(c, me, { steps: [], sources, writes }); await finish(c, [...here.keys()], [], { quiet: true }, []); return writes.length;
+}
+/** Whether a person has had anything to do with it since it came. */
+function touched(k: Known): boolean {
+  const w = wroteOf(k.fit) as Record<string, unknown>, d = dataOf<'activity'>(k.row) as Record<string, unknown>, now: Record<string, unknown> = { ...d, title: k.row.title, starts: k.row.starts ?? undefined, ends: k.row.ends ?? undefined };
+  return k.fit!.effort !== null || k.row.space !== k.row.owner || linksOf(k.row).length > 0 || !!d.route || Object.keys({ ...now, ...w }).some((x) => !['planned', 'done', 'route', 'apart'].includes(x) && now[x] !== w[x]);
+}
+
+/* ---- a recording ---- */
+const recOf = (w: Worked): Rec => JSON.parse(JSON.stringify({ title: w.name ?? undefined, start: w.start, secs: w.sums.secs ?? w.seconds, moving: w.sums.moving ?? w.seconds, sport: w.sport, guessed: w.guessed || undefined, indoor: w.indoor, metres: w.metres ?? undefined, climb: w.climb ?? undefined, power: w.sums.avgPwr, heart: w.sums.avgHr, device: w.device ?? undefined, has: hasOf(w) })) as Rec;
+const heard = (v?: (number | null)[]) => !!v?.some((x) => x !== null && x > 0), hasOf = (w: Worked): Rec['has'] => ({ n: w.streams.n, power: heard(w.streams.power), heart: heard(w.streams.heart), place: !!w.streams.lat?.some((x) => x !== null) });
+const asStreams = (h: Rec['has']) => ({ n: h.n, ...(h.power ? { power: [1] } : {}), ...(h.heart ? { heart: [1] } : {}), ...(h.place ? { lat: [1] } : {}) });
+/** `i` and when it began: a ride recorded here, which its device let go of on our word. Another recording from the same start has the first of its hash after that. */
+const RIDE = /^i(\d+)(?:-[0-9a-f]{8})?$/, startOf = (ref: string) => RIDE.exec(ref)?.[1];
+/** Bytes nobody else has any more, so they're never thrown away, whichever recording is used. */
+const only = (s: Src) => s.source === 'inflite' && RIDE.test(s.ref) || !!saidOf(s).older;
+/** Which of two recordings is used. Two from one start are one ride saved twice, so the longer one is the whole of it. */
+export const wins = (a: { s: Src; rec: Rec }, b: { s: Src; rec?: Rec }): boolean => !b.rec || (startOf(a.s.ref) && startOf(a.s.ref) === startOf(b.s.ref) ? a.rec.secs > b.rec.secs : better(asStreams(a.rec.has), asStreams(b.rec.has)));
+export const betterOf = (all: Src[]): Src | null => all.filter((s) => s.key).reduce<Src | null>((best, s) => { const rec = saidOf(s).rec; return !best || rec && wins({ s, rec }, { s: best, rec: saidOf(best).rec }) ? s : best; }, null);
+
+interface Bytes1 { file: { key: string; size: number }; streams: { key: string; size: number } | null; sha: string; kind: string; name: string | null }
+/** Whoever gave a recording: its files one at a time, each let go of before the next. */
+async function* filesOf(r: NonNullable<Arrival['recording']>): AsyncGenerator<Unpacked | Held> {
+  let b = r.bytes; const name = r.name ?? ''; r.bytes = new Uint8Array(); if (b[0] === 0x50 && b[1] === 0x4b || b[0] === 0x1f && b[1] === 0x8b || b.length > LIMITS.each) { yield* unpack(b, { ...LIMITS, name }); return; } const one = { bytes: b, name } as Held; b = r.bytes; yield one;
+}
+/** A recording, and everything that's in it. Whoever calls has the turn (`inTurn`). */
+export async function recorded(c: Ctx, a: Arrival, o: Asked): Promise<{ came: Arrived[] }> {
+  const db = c.env.DB, me = c.actor.account, came: Arrived[] = [], r = a.recording!, own = a.own, nums = await numbersFor(c, me), asked = own ? await checked(c, own) : {}, unread = (name: string, say: string) => { came.push({ source: a.source, ref: a.ref, id: null, how: 'unread', name, say }); }; let given = r.bytes;
+  if (!given.length) { unread(r.name ?? '', 'That file’s empty.'); return { came }; }
+  // (a device is told what became of the very bytes it sent, packed or not)
+  const packedUp = given[0] === 0x50 && given[1] === 0x4b || given[0] === 0x1f && given[1] === 0x8b, sent = packedUp && (own?.id || a.older) ? { sha: await shaOf(given), z: await packed(given) } : null; let n = 0;
+  // (only one from the older InFlite is kept whether it can be read or not. Any other is let go of as soon as it's been turned into words)
+  if (!a.older) given = new Uint8Array();
+  for await (const f of filesOf(r)) {
+    if ('why' in f) { if (!await kept(c, nums, a, given, sent, o, came)) unread(f.name, f.say); continue; }
+    const held = f as Held, kind: Kind | null = r.kind === 'streams' ? 'streams' : kindOf(held.bytes!), sha = sent?.sha ?? await shaOf(held.bytes!), ref = a.ref || `f${sha.slice(0, 24)}`;
+    if (a.source === 'inflite') { const was = await steadily(() => again(c, a, ref, sha, held.bytes!), busy); if (was) { came.push({ ...was, name: held.name }); continue; } }
+    const z = sent?.z ?? await packed(held.bytes!); let all: Worked[];
+    try { all = await read(c, nums, held, kind, own?.sport ?? null); } catch (e) { if (!await kept(c, nums, a, z, { sha, z }, o, came)) unread(held.name, (e as Error).message); continue; }
+    for (const [i, w] of all.entries()) {
+      const at = own?.id || a.ref ? (n ? `${ref}-${n + 1}` : ref) : i ? `${ref}-${i + 1}` : ref; n++; const file = await put(c, z), streams = await putStreams(c, w.streams), b: Bytes1 = { file, streams, sha, kind: kind!, name: held.name || null };
+      const one = await steadily(() => takeIn(c, nums, a, at, w, b, i ? {} : asked, o), busy).catch(async (e) => { await letGo(c.env, [file.key, streams.key]); throw e; }); came.push({ ...one, name: one.name ?? held.name });
+    }
+  }
+  // (one that can't be read won't be any better the next time it's asked for)
+  if (a.source !== 'inflite' && !a.older && came.length && came.every((x) => x.how === 'unread' && x.say !== FULL && x.say !== NO_ROOM)) await passOver(c, a.source, a.ref);
+  return { came };
+}
+/** The very same bytes as before: nothing is written, and the answer is what it was. */
+async function again(c: Ctx, a: Arrival, ref: string, sha: string, b: Uint8Array): Promise<Arrived | null> {
+  const db = c.env.DB, me = c.actor.account, refs = a.own?.id ? [ref, `${ref}-${sha.slice(0, 8)}`] : [ref], srcs = [...(await sourcesOf(db, me, refs.flatMap((r) => [{ source: 'inflite', ref: r }, { source: 'older', ref: r }]))).values()], s = srcs.find((x) => x.sha === sha); if (!s) return null;
+  const k = (await known(db, [s.item])).get(s.item); if (!k?.fit) return null; if (binned(k.row) && !a.own?.id) return null; const at = s.key ?? (usedOf(k.sources) && key(s.source, s.ref) === key(usedOf(k.sources)!.source, usedOf(k.sources)!.ref) ? k.fit.file : null), out: Arrived = { source: s.source, ref: s.ref, id: s.item, how: binned(k.row) ? 'removed' : 'same' };
+  if (!a.own?.id || !at) return out; let back = await readBack(c.env, at);
+  // (what's in the store isn't what was put there, and here's the one who has it whole)
+  if (back.sha256 !== sha) {
+    const p = await put(c, await packed(b)), { row, fit, sources } = k, named = { named: [p.key], freed: [at] };
+    await save(c, me, s.key ? { steps: [], sources: [{ now: { ...s, key: p.key, size: p.size }, was: s }], ...named } : { steps: [{ was: row, row, before: fit, fit: { ...fit, file: p.key, size: p.size, updated: Math.max(+c.now, fit.updated + 1) }, bests: null, sources }], ...named }).catch(async (e) => { await letGo(c.env, [p.key]); throw e; });
+    await letGo(c.env, [at]); back = await readBack(c.env, p.key);
+  }
+  return { ...out, kept: { id: s.item, ...back } };
+}
+/** One from the first generation that can't be read is kept all the same, as it was there. */
+async function kept(c: Ctx, nums: Nums, a: Arrival, given: Uint8Array, sent: { sha: string; z: Uint8Array } | null, o: Asked, came: Arrived[]): Promise<boolean> {
+  if (!a.older || came.length) return false; const z = sent ?? { sha: await shaOf(given), z: await packed(given) }, file = await put(c, z.z), name = a.recording!.name ?? null, b: Bytes1 = { file, streams: null, sha: z.sha, kind: a.recording!.kind === 'zip' ? 'fit' : a.recording!.kind, name };
+  came.push(await steadily(() => takeIn(c, nums, a, a.ref, null, b, {}, o), busy).catch(async (e) => { await letGo(c.env, [file.key]); throw e; })); return true;
+}
+/** No more is asked of that place for this one, and Strava is, if it was only waiting for it. */
+export async function passOver(c: Ctx, source: string, ref: string, file: 'passed' | 'none' = 'passed'): Promise<void> {
+  const db = c.env.DB, me = c.actor.account; await together(db, [db.prepare("UPDATE fit_sources SET file = ?4, due = NULL WHERE account = ?1 AND source = ?2 AND ref = ?3 AND file = 'wanted'").bind(me, source, ref, file),
+    ...source === 'strava' ? [] : [db.prepare("UPDATE fit_sources SET file = 'wanted', tries = 0, due = NULL WHERE account = ?1 AND source = 'strava' AND file = 'none' AND gone IS NULL AND json_extract(said, '$.start') IS NOT NULL AND item = (SELECT item FROM fit_sources WHERE account = ?1 AND source = ?2 AND ref = ?3) AND NOT EXISTS (SELECT 1 FROM fit_sources o WHERE o.item = fit_sources.item AND o.file IN ('wanted', 'had'))").bind(me, source, ref)]]); c.touch(me, 'fitness');
+}
+
+/** One activity from a recording: found, joined or made, the better of two used, and nothing lost that only we have. */
+async function takeIn(c: Ctx, nums: Nums, a: Arrival, ref: string, w: Worked | null, b: Bytes1, asked: { gear?: string; session?: string; route?: string }, o: Asked): Promise<Arrived> {
+  const db = c.env.DB, me = c.actor.account, now = +c.now, own = a.own, byHand = a.source === 'inflite', rec = w ? recOf(w) : undefined, all = [b.file.key, ...b.streams ? [b.streams.key] : []], first = [...(await sourcesOf(db, me, [{ source: a.source, ref }, ...byHand && own?.id ? [{ source: 'older', ref }] : []])).values()];
+  let src = first.find((s) => s.source === a.source) ?? null; const other = own?.id ? first.find((s) => s.sha !== null && s.sha !== b.sha) ?? null : null; if (other) { ref = `${ref}-${b.sha.slice(0, 8)}`; src = (await sourcesOf(db, me, [{ source: a.source, ref }])).get(key(a.source, ref)) ?? null; }
+  const start = rec?.start ?? (a.listed?.starts ? ms(a.listed.starts) : undefined), { near, thrown } = await around(db, me, start === undefined ? [] : [start]), here = await known(db, [src?.item, other?.item, own?.id, a.older?.item, ...near.map((n) => n.id), ...thrown.map((t) => t.id)].filter((x): x is string => !!x)), out = (id: string | null, how: Arrived['how'], more: Partial<Arrived> = {}): Arrived => ({ source: a.source, ref, id, how, ...more });
+  // (the same bytes at the same moment, from two places at once)
+  if (src?.sha === b.sha && src.file === 'had') { const k = here.get(src.item); if (k?.fit && k.row.deleted === null) { await letGo(c.env, all); const at = src.key ?? k.fit.file; return out(src.item, 'same', own?.id && at ? { kept: { id: src.item, ...await readBack(c.env, at) } } : {}); } }
+  let k: Known | undefined, how: Arrived['how'] = 'joined', back = false; const inIt = (id: string | undefined) => id ? here.get(id) : undefined, mine = inIt(src?.item) ?? inIt(other?.item) ?? (a.older?.item ? inIt(a.older.item) : undefined);
+  if (mine && !binned(mine.row)) { k = mine; how = mine.fit ? 'changed' : 'new'; if (mine.row.deleted !== null) back = true; }
+  else if (!mine) { const same = start === undefined || a.older?.item ? null : sameAs({ ...outing({ start, secs: rec?.secs, sport: own?.sport ?? (rec?.guessed ? 'other' : rec?.sport) }, a.source) }, near.map((n) => rec?.guessed ? { ...n, sport: 'other' } : n)); k = same ? here.get(same.id) : undefined; }
+  // (thrown away: a service that says it again is only another that knows of it. A person who adds it wants it)
+  const bin = k ? undefined : mine ?? inIt(start === undefined ? undefined : thrown.find((t) => thrownAway(start, t.starts))?.id);
+  if (bin && !byHand) { await save(c, me, { steps: [], sources: [{ now: { ...(src ?? fresh({ source: a.source, ref }, me, bin.row.id, now)), file: 'passed', due: null }, was: src }] }); await letGo(c.env, all); return out(bin.row.id, 'removed'); }
+  if (await roomUsed(db, me) + b.file.size + (b.streams?.size ?? 0) > ROOM) { await letGo(c.env, all); return out(null, 'unread', { say: NO_ROOM }); }
+  if (bin?.fit) { k = bin; back = true; } if (back) how = 'new';
+  if (!k) {
+    if ((await db.prepare('SELECT count(*) AS n FROM fit_activities WHERE account = ?1').bind(me).first<number>('n') ?? 0) >= MOST) { await letGo(c.env, all); return out(null, 'unread', { say: FULL }); }
+    const id = own?.id && !await db.prepare('SELECT 1 FROM items WHERE id = ?1').bind(own.id).first() ? own.id : a.older?.item ?? newId('itm'); k = { row: { id } as Row, fit: null, sources: [] }; how = 'new';
+  }
+  const fresher = !k.fit && !k.row.type, id = k.row.id, freed: string[] = [], old = src ? saidOf(src) : null, says: Said = { ...old, ...(a.listed ? withLoad(c, a) : {}), ...(rec ? { rec } : {}), ...(own ? { own: JSON.parse(JSON.stringify({ title: own.title, sport: own.sport, indoor: own.indoor, by: own.by, course: own.course, ridden: own.ridden })) as Own } : {}), ...(a.older ? { older: true as const } : {}), ...(b.name ? { name: b.name } : {}) };
+  let me1: Src = { ...(src ?? fresh({ source: a.source, ref }, me, id, now)), item: id, said: JSON.stringify(says), ...(a.listed ? { mark: JSON.stringify({ u: a.listed.updated, h: await hashText(JSON.stringify(sorted({ ...a.listed, updated: undefined, older: a.older }))) }) } : {}), gone: null, sha: b.sha, due: null, at: now };
+  const cur = usedOf(k.sources.filter((s) => key(s.source, s.ref) !== key(a.source, ref))), has = !!k.fit && !!(k.fit.file || k.fit.streams), win = !has || !!rec && wins({ s: me1, rec }, { s: cur ?? me1, rec: cur ? saidOf(cur).rec : undefined }), put = new Map<string, { now: Src; was: Src | null }>(); let sources = k.sources.filter((s) => key(s.source, s.ref) !== key(a.source, ref)), file: Change['file'];
+  if (win) {
+    file = { file: b.file.key, name: b.name, kind: b.kind, size: b.file.size, sha: b.sha, streams: b.streams?.key ?? null, streams_size: b.streams?.size ?? 0 }; me1 = { ...me1, file: 'had', key: null, kind: null, size: 0 }; if (k.fit?.streams) freed.push(k.fit.streams);
+    if (cur && k.fit?.file && only(cur)) { const n: Src = { ...cur, key: k.fit.file, kind: k.fit.kind, size: k.fit.size, sha: k.fit.sha, at: now }; put.set(key(cur.source, cur.ref), { now: n, was: cur }); sources = sources.map((s) => s === cur ? n : s); }
+    else { if (k.fit?.file) freed.push(k.fit.file); if (cur) { const n: Src = { ...cur, file: 'passed', at: now }; put.set(key(cur.source, cur.ref), { now: n, was: cur }); sources = sources.map((s) => s === cur ? n : s); } }
+  } else { if (b.streams) freed.push(b.streams.key); if (only(me1) || src?.key) me1 = { ...me1, file: 'had', key: b.file.key, kind: b.kind, size: b.file.size }; else { me1 = { ...me1, file: 'passed', key: null }; freed.push(b.file.key); } }
+  // (added again, one that was kept beside another is these bytes now, and not the ones there were)
+  if (src?.key && src.key !== me1.key) freed.push(src.key);
+  sources = sourced([...sources, me1]); for (const s of sources) { const n = key(s.source, s.ref), p = put.get(n), was = k.sources.find((x) => key(x.source, x.ref) === n) ?? (s === me1 || n === key(a.source, ref) ? src : null); if (p) p.now = s; else if (s !== was) put.set(n, { now: s, was }); }
+  const settled = await settle(c, me, nums, { id, was: fresher ? null : k.row, fit: k.fit, sources, ...(win ? { ...(w ? { worked: w } : {}), file } : {}), still: !!a.older && !fresher, set: { ...(asked.gear ? { gear: asked.gear } : {}), ...(asked.route ? { route: asked.route } : {}), ...(a.older ? { was: JSON.stringify(a.older.was ?? null), ...(a.older.effort === undefined ? {} : { effort: a.older.effort }), ...(a.older.notes ? { notes: a.older.notes } : {}) } : {}) } });
+  if (back) settled.row = { ...settled.row, deleted: null, gone: null }; if (fresher) { settled.row.chip = chipOf(a); if (!o.quiet) settled.fit.gear ??= (await usualGear(db, me))(settled.fit.sport, settled.fit.day); }
+  const sess = o.quiet ? { writes: [], also: [] } : await toSessions(c, me, [settled], asked.session), entry = o.quiet ? undefined : entryFor(c, settled, who(a), back), also = [...sess.also];
+  if (byHand && !o.quiet && !sources.some((s) => s.source === 'strava') && (JSON.parse(await db.prepare('SELECT data FROM fit_people WHERE account = ?1').bind(me).first<string>('data') ?? '{}') as Partial<FitSettings>).strava) also.push(db.prepare("INSERT OR IGNORE INTO fit_sends (account, item, dest, state, due, at) VALUES (?1, ?2, 'strava', 'waiting', ?3, ?3)").bind(me, id, now));
+  await save(c, me, { steps: [{ ...settled, ...(entry ? { entry } : {}) }], sources: [...put.values()], writes: sess.writes, also, named: all.filter((x) => !freed.includes(x)), freed, near: fresher && start !== undefined && !a.older ? { starts: [start], seen: near.map((n) => n.id) } : undefined }); await finish(c, [id], [id], o, freed);
+  const at = win ? b.file.key : me1.key; return out(id, how, { name: settled.row.title, ...((own?.id || a.older) && at ? { kept: { id, ...await readBack(c.env, at) } } : {}) });
+}
+
+/* ---- after anyone changes one ---- */
+/** After an activity is made, changed, removed or put back by anyone, anywhere (store.ts calls it): its figures, its session and the plan follow what its item says now. Does nothing while their Fitness isn't here. It mustn't change the item itself, or it would be called again. */
+export async function follow(c: Ctx, ids: string[]): Promise<void> {
+  const db = c.env.DB, rows = [...(await findAll(db, ids)).values()].filter((r) => r.type === 'activity'), owners = [...new Set(rows.map((r) => r.owner))];
+  for (const me of owners) {
+    if (await fitnessHome(db, me) !== 'here') continue; const mine = rows.filter((r) => r.owner === me), done = mine.filter((r) => r.deleted === null && !dataOf<'activity'>(r).planned), planned = mine.filter((r) => dataOf<'activity'>(r).planned || r.deleted !== null);
+    if (planned.length) await sessionMoved(c, me, planned);
+    if (done.length) { const nums = await numbersFor(c, me); for (const lot of chunks(done, LOT)) await steadily(async () => { const all = [...(await known(db, lot.map((r) => r.id))).values()].filter((k) => k.row.deleted === null), steps: Settled[] = []; for (const k of all) steps.push(await settle(c, me, nums, { id: k.row.id, was: k.row, fit: k.fit, sources: k.sources, still: true })); await save(c, me, { steps, ...await toSessions(c, me, steps) }); }, busy); }
+    await reshown(c, mine.map((r) => r.id)).catch((e) => broke('reshown', e)); c.touch(me, 'fitness');
+  }
+}
+/** A session's own row keeps step with its item: moved in the diary it's held there, and ticked there it's done. */
+async function sessionMoved(c: Ctx, me: string, rows: Row[]): Promise<void> {
+  const db = c.env.DB, zone = zoneOr(c.actor.zone), today = dayAt(zone, +c.now), { results } = await db.prepare('SELECT id, day, sport, workout, placed, state, given, activity, revision FROM fit_sessions WHERE account = ?1 AND id IN (SELECT value FROM json_each(?2))').bind(me, JSON.stringify(rows.map((r) => r.id))).all<Session>(), all: D1PreparedStatement[] = [db.prepare('UPDATE fit_people SET plan_due = ?2 WHERE account = ?1 AND plan_due IS NULL').bind(me, +c.now)];
+  for (const s of results) {
+    const r = rows.find((x) => x.id === s.id)!, d = dataOf<'activity'>(r); if (r.deleted !== null) continue; const day = r.starts !== null ? dayOf(toWall(r.starts, zone)) : r.all_day ?? s.day, state = d.done && ['planned', 'missed'].includes(s.state) ? 'done' : !d.done && s.state === 'done' && !s.activity ? day < today ? 'missed' : 'planned' : s.state;
+    // (another version than the plan last wrote is a person's doing, or a rule's: the plan leaves it where it is)
+    all.push(db.prepare("UPDATE fit_sessions SET day = ?2, sport = ?3, held = CASE WHEN placed IS NULL OR placed <> ?4 THEN 1 ELSE held END, state = ?5, given = CASE WHEN ?5 = 'done' THEN coalesce(given, workout) ELSE given END, revision = revision + 1, updated = ?6 WHERE id = ?1 AND (day <> ?2 OR sport <> ?3 OR state <> ?5 OR held = 0)").bind(s.id, day, d.sport, r.version, state, +c.now));
+  }
+  await together(db, all);
+}
+
+/** The id a recorded ride goes by, from the moment it starts: `itm_ride-`, when it began in ms, and a hash of whose it is. */
+export const RIDE_ID = /^itm_ride-(\d{12,14})-[\w]{1,40}$/;
+export const arriveViews: Pick<Handlers<'core', Env>, 'fitness.add'> = {
+  async 'fitness.add'(c) {
+    const { name, by, id, ...q } = c.query, start = id && RIDE_ID.exec(id)?.[1]; if (id && !start) throw new Refused('bad_request', 'That id should be itm_ride-, when it began, and whose it is.', { field: 'id' });
+    if (id && await c.env.DB.prepare('SELECT 1 FROM items WHERE id = ?1 AND owner <> ?2').bind(id, c.actor.account).first()) throw new Refused('bad_request', 'That id is taken.', { field: 'id' });
+    const all = await bodyOf(c.raw), { came } = await inTurn(async () => recorded(c, { source: 'inflite', ref: start ? `i${start}` : '', recording: { bytes: await all(), kind: 'zip', name }, own: { ...q, by, ...(id ? { id } : {}) } }, {}));
+    const of = (...how: Arrived['how'][]) => [...new Set(came.flatMap((x) => x.id && how.includes(x.how) ? [x.id] : []))], added = of('new');
+    return { added, already: of('joined', 'changed', 'same', 'removed').filter((x) => !added.includes(x)), unread: came.flatMap((x) => x.how === 'unread' ? [{ name: x.name || name, say: x.say ?? NOT_ONE }] : []), kept: came.find((x) => x.kept)?.kept ?? null };
+  },
+};

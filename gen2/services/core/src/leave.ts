@@ -7,7 +7,7 @@ import { depart } from './households.ts';
 import { KEPT } from './journal.ts';
 import { ALERTED, sifted } from './own-alerts.ts';
 import { toItem, visible, type Row } from './store.ts';
-import { emptying, forsaken, known, letGo, strays } from './stored.ts';
+import { emptying, forsaken, going, known, letGo, strays } from './stored.ts';
 type Core = Handlers<'core', Env>;
 
 const LOT = 200, DAY = 864e5;
@@ -21,7 +21,9 @@ export async function tidy(env: Env, account: string, now: number): Promise<void
   const { results } = await db.prepare(`SELECT * FROM items WHERE owner = ?1 AND deleted < ?2 AND (title <> '' OR links <> '[]' OR json_extract(data, '$.file') IS NOT NULL OR json_extract(data, '$.sealed') IS NOT NULL OR json_extract(data, '$.body') IS NOT NULL
     OR EXISTS (SELECT 1 FROM versions v WHERE v.item = items.id) OR EXISTS (SELECT 1 FROM inside x WHERE x.item = items.id)) LIMIT ?3`).bind(account, old, LOT).all<Row>(), gone = await emptying(db, results, now), rides = await letGoOf(env, results.flatMap((r) => r.type === 'activity' ? [r.id] : []));
   await together(db, [
-    ...gone.all, ...rides.also,
+    // (once Fitness has let go of a ride, its item's time is all it's known by: so that's the recording's, or a service that still has it would bring it back)
+    db.prepare("UPDATE items SET starts = coalesce((SELECT a.start FROM fit_activities a WHERE a.item = items.id), starts) WHERE deleted IS NOT NULL AND type = 'activity' AND id IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(results.map((r) => r.id))),
+    ...gone.all, ...rides.also, ...going(db, rides.keys, now),
     db.prepare('UPDATE journal SET before = NULL, after = NULL WHERE rowid IN (SELECT rowid FROM journal WHERE account = ?1 AND at < ?2 AND (before IS NOT NULL OR after IS NOT NULL) LIMIT 1000)').bind(account, old),
     db.prepare("DELETE FROM plans WHERE account = ?1 AND updated < ?2").bind(account, now - 90 * 864e5),
     db.prepare('DELETE FROM cache WHERE until < ?1').bind(now - 864e5), db.prepare('DELETE FROM wholes WHERE at < ?1').bind(now - 864e5),

@@ -9,13 +9,12 @@ import { visible } from '../spaces.ts';
 import { clip } from '../views/say.ts';
 import { dayAt } from '../views/when.ts';
 import { activityViews } from './activities.ts';
+import { alone } from './same.ts';
 
 type Core = Handlers<'core', Env>; type Outing = Awaited<ReturnType<Core['share.list']>>['outings'][number]; type Kudos = Outing['kudos'];
 type Mine = Pick<Core, 'share.set' | 'share.remove' | 'share.list' | 'share.kudos' | 'share.words' | 'share.say' | 'share.unsay' | 'share.board' | 'share.board.set'>;
 const GONE = 'That isn’t here any more.', STRAVA = 'Strava lets only you see this one. Add its file to share it.', DAY = 864e5, MOST = 500, /** how long after it was done something can still be a new one */ NEW = 30 * DAY;
 const IN = (n: number) => `IN (SELECT value FROM json_each(?${n}))`;
-/** True of an item only Strava knows of. Its agreement lets nobody but its rider see that. */
-const alone = (item: string) => `(EXISTS (SELECT 1 FROM fit_sources f WHERE f.item = ${item} AND f.source = 'strava') AND NOT EXISTS (SELECT 1 FROM fit_sources f WHERE f.item = ${item} AND f.source <> 'strava'))`;
 /** Every share that may be seen at all, with whose it is. ?1: the spaces. ?2: whoever is kept apart from the one asking. */
 const SEEN = `fit_shares s JOIN items i ON i.id = s.item JOIN members m ON m.space = s.space AND m.account = s.account WHERE s.space ${IN(1)} AND s.account NOT ${IN(2)} AND i.deleted IS NULL AND NOT ${alone('s.item')}`;
 interface Share { item: string; space: string; account: string; name: string; words: string; shown: string; at: number; comments: number }
@@ -23,11 +22,8 @@ interface Done { item: string; space: string; title: string; sport: Shown['sport
 const DONE = 'i.title, i.version, a.item, a.sport, a.day, a.seconds, a.metres, a.climb, a.indoor, a.line, a.updated';
 const shown = (d: Done, shape: boolean) => shownOf({ title: d.title, sport: d.sport, day: d.day, minutes: d.seconds / 60, distance: d.metres, climb: d.climb, indoor: !!d.indoor, line: d.line }, shape);
 
-/** Everyone this person has blocked in Chat or been blocked by: the two see nothing of each other here. (Before Chat is here there's nowhere to say so.) */
-async function apart(db: D1Database, me: string): Promise<string> {
-  try { return JSON.stringify((await db.prepare('SELECT other AS a FROM ties WHERE account = ?1 AND blocked = 1 UNION SELECT account FROM ties WHERE other = ?1 AND blocked = 1').bind(me).all<{ a: string }>()).results.map((r) => r.a)); }
-  catch (e) { if (/no such table: ties/.test(String(e))) return '[]'; throw e; }
-}
+/** Everyone this person has blocked in Chat or been blocked by: the two see nothing of each other here. */
+const apart = async (db: D1Database, me: string): Promise<string> => JSON.stringify((await db.prepare('SELECT other AS a FROM ties WHERE account = ?1 AND blocked = 1 UNION SELECT account FROM ties WHERE other = ?1 AND blocked = 1').bind(me).all<{ a: string }>()).results.map((r) => r.a));
 /** Which spaces, and who isn't seen in them. A space that isn't theirs is refused, as if it weren't there. */
 const looking = async (c: { env: Env; actor: Actor }, space?: string) => { const [spaces, hid] = await Promise.all([visible(c.env.DB, c.actor, space), apart(c.env.DB, c.actor.account)]); return { spaces: JSON.stringify(spaces), hid }; };
 async function outing(c: { env: Env; actor: Actor; params: { id: string; item: string } }): Promise<{ s: Share; hid: string }> {
