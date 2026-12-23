@@ -54,6 +54,12 @@ test('something that keeps changing there is waited for, not chased for ever', a
   const x = await moving(); let on = true; x.old.before = (what, ref) => { if (on && what === 'list' && ref === 'gen1-people') x.old.edit('gen1-people', 'maya', { title: `maya ${x.count()}` }); };
   await x.visit(); await x.pass(1000); const p = await x.part('gen1-people'); assert.deepEqual([p.state, p.note], ['waiting', 'Something keeps changing in the older InFlite. This tries again in an hour.']); on = false; await x.pass(2 * HOUR); assert.deepEqual(await x.states(), ALL);
 });
+test('a part that’s read again as it’s switched is never counted backwards', async () => {
+  const x = await moving(); for (let i = 0; i < 9; i++) x.old.put('gen1-calendar', `event ${i}`); let once = true; const at: Promise<[number, number]>[] = [];
+  // (core has one of them otherwise than it's there, so all of it is read once more, a page at a time)
+  x.old.before = (what, ref) => { if (once && what === 'there' && ref === 'gen1-calendar') { once = false; x.item('lunch').mark = 'another'; } if (what === 'read' || what === 'list') at.push(x.part('gen1-calendar').then((p) => [p.here ?? 0, p.there ?? 0])); };
+  await x.visit(); await x.pass(1000); assert.deepEqual(await x.states(), ALL); const all = await Promise.all(at); assert.ok(!once && all.filter(([, there]) => there === 13).length > 13, 'it was read again after it was counted'); for (let i = 1; i < all.length; i++) assert.ok(all[i]![0] >= all[i - 1]![0], JSON.stringify(all)); assert.deepEqual([(await x.part('gen1-calendar')).there, (await x.part('gen1-calendar')).here], [13, 13]);
+});
 test('a change made there during the move is brought by it, and one made here goes there first', async () => {
   const x = await moving({ moves: '' }); await x.visit(); await x.pass(1000); x.w.env.MOVES = 'diary:ask'; let once = true; x.old.before = (what, ref) => { if (once && what === 'there' && ref === 'gen1-notes') { once = false; x.old.edit('gen1-notes', 'shop', { title: 'shop, for Sunday' }); } if (what === 'imported') x.change('plan', { title: 'the plan' }); };
   await x.start(); await x.pass(1000); assert.deepEqual(await x.states(), ALL); assert.deepEqual(x.here('document'), ['shop, for Sunday', 'the plan']); assert.equal(x.old.get('gen1-notes', 'plan')!.title, 'the plan');
@@ -101,7 +107,7 @@ test('from an account that’s being deleted there, nothing that’s missing is 
   await x.w.t.ok({ ...x.w.actors.acc_ada!, via: 'system' }, 'live.sync'); await x.pass(DAY); assert.equal(x.here().length, 12); const m = await x.move(); assert.deepEqual([m.state, m.canGoBack], ['moved', false]); await assert.rejects(x.back(), /account has gone, so this can’t go back/);
 });
 test('nothing starts a sync of a part while it’s moving', async () => {
-  const x = await moving({ moves: 'diary:ask' }); await x.visit(); await x.pass(1000); let on = true; x.old.before = (what, ref) => { if (on && what === 'there' && ref === 'gen1-notes') throw new TryLater(600); }; await x.start(); await x.pass(1000); assert.equal((await x.part('gen1-notes')).state, 'moving'); const before = x.old.asks.length;
+  const x = await moving({ moves: 'diary:ask' }); await x.visit(); await x.pass(1000); let on = true; x.old.before = (what, ref) => { if (on && what === 'there' && ref === 'gen1-notes') throw new TryLater(600); }; await x.start(); await x.pass(1000); assert.deepEqual((await rows(x, "SELECT state, step FROM moves WHERE part = 'gen1-notes'"))[0], { state: 'waiting', step: 'count' }, 'part way, and it says so'); const before = x.old.asks.length;
   x.change('shop', { title: 'shop 5' }); await assert.rejects(x.w.t.ok(x.ada(), 'connections.set', { params: { id: 'gen1-notes' }, body: { sync: true } }), /Your notes are moving\. Wait until that’s done\./); await x.visit(); await x.w.t.ok({ ...x.ada(), via: 'system' }, 'live.tell', { body: { touched: [{ space: 'acc_ada', kind: 'items' }] } }); await x.pass(8 * MIN);
   assert.deepEqual(x.old.asks.slice(before).filter((a) => a.ref === 'gen1-notes' || a.what === 'push'), [], '“sync now”, a change made here and the clock'); on = false; await x.pass(HOUR); assert.equal(x.old.get('gen1-notes', 'shop')!.title, 'shop 5'); assert.deepEqual(await x.states(), ALL);
 });
@@ -146,6 +152,13 @@ test('it moves by itself when they next open InFlite, and never again once they�
 test('1.0 being down is waited for, said after a while, and nothing is lost', async () => {
   const x = await moving(); let down = true; x.old.before = () => { if (down) throw new TryLater(120); }; await x.visit(); await x.pass(HOUR); const p = await x.part('gen1-people'); assert.deepEqual([p.state, p.note], ['waiting', 'The older InFlite isn’t answering. This carries on when it does.']); down = false; await x.pass(6 * HOUR); assert.deepEqual(await x.states(), ALL); assert.equal((await x.part('gen1-people')).note, undefined);
 });
+test('1.0 stopping part way, and not to be asked again for five minutes, is said by then, and it’s asked no more often', async () => {
+  const x = await moving(); let down = false, n = 0; const at: number[] = []; x.old.before = (what, ref) => { if (what === 'read' && ref === 'dentist') down = true; if (down) { if (what === 'list' && ref === 'gen1-calendar' || what === 'read') at.push(x.w.now()); n++; throw new TryLater(300); } }; const say = 'The older InFlite isn’t answering. This carries on when it does.';
+  await x.visit(); await x.pass(MIN); let p = await x.part('gen1-calendar'); assert.deepEqual([p.state, p.note], ['waiting', say]); assert.ok(n > 0); await x.pass(20 * MIN); for (let i = 1; i < at.length; i++) assert.ok(at[i]! - at[i - 1]! >= 300e3, String(at)); assert.ok(at.length > 1);
+  x.old.before = undefined; await x.pass(HOUR); assert.deepEqual(await x.states(), ALL); p = await x.part('gen1-calendar'); assert.equal(p.note, undefined);
+  // (and on the way back, where it's no longer said once it answers)
+  const y = await moved(), said = async () => (await rows(y, "SELECT note FROM moves WHERE part = 'gen1-reminders'"))[0]!.note; y.old.before = () => { throw new TryLater(300); }; await y.back(); await y.pass(MIN); assert.equal(await said(), say); let after: Promise<unknown> | undefined; y.old.before = undefined; const back = y.w.core['source.back']!; y.w.core['source.back'] = ((c: Parameters<typeof back>[0]) => { if ((c.body as unknown as { connector: string }).connector === 'gen1-reminders') after ??= said(); return back(c); }) as typeof back; await y.pass(HOUR); assert.deepEqual(await y.states(), OFFERED); assert.equal(await after, null);
+});
 test('signed out there: it says so, and carries on as soon as they’ve been', async () => {
   const x = await moving({ moves: 'diary:ask' }); await x.start(); const { gen1, ...out } = x.ada(); x.w.actors.acc_ada = out; await x.pass(2 * HOUR); const { moves } = await x.w.t.ok(out, 'moves.list'); assert.ok(moves[0]!.parts.every((p) => p.state === 'waiting' && p.note === 'Sign in to the older InFlite once to carry on.')); x.w.actors.acc_ada = { ...out, gen1 }; await x.visit(); await x.pass(1000); assert.deepEqual(await x.states(), ALL);
 });
@@ -166,6 +179,30 @@ test('reminders are silenced only once a device here can be told', async () => {
   await x.start({ quiet: true }); await x.pass(1000); assert.deepEqual(await x.states(), ALL); await x.pass(2 * HOUR); assert.equal(x.old.get('gen1-reminders', 'bins')!.on, true); await x.w.t.ok(x.ada(), 'push.on', { body: (await browser()).sub }); await x.pass(1000); assert.equal(x.old.get('gen1-reminders', 'bins')!.on, false);
   const y = await moving({ device: false }); await y.visit(); await y.pass(1000); await y.w.t.ok(y.ada(), 'push.on', { body: (await browser()).sub }); await y.pass(1000); assert.deepEqual(await y.states(), ALL, 'and turning them on is all it waits for');
   const z = await moving({ device: false }); for (const r of ['call', 'bins']) z.old.drop('gen1-reminders', r); await z.visit(); await z.pass(1000); assert.deepEqual(await z.states(), ALL, 'with none still to come there’s nothing to wait for');
+});
+const RINGS = 'The older InFlite still reminds you, until notifications are on here.';
+test('moved without them, it says that the older one still reminds them, for as long as it does', async () => {
+  const x = await moving({ device: false }); await x.visit(); await x.pass(1000); await x.start({ quiet: true }); await x.pass(1000); assert.deepEqual(await x.states(), ALL); assert.equal((await x.part('gen1-reminders')).note, RINGS); await x.pass(2 * HOUR); assert.equal((await x.part('gen1-reminders')).note, RINGS);
+  await x.w.t.ok(x.ada(), 'push.on', { body: (await browser()).sub }); await x.pass(1000); assert.equal(x.old.get('gen1-reminders', 'bins')!.on, false); assert.equal((await x.part('gen1-reminders')).note, undefined);
+  // (with none to come there's nothing to say, until one comes late)
+  const z = await moving({ device: false }); for (const r of ['call', 'bins']) z.old.drop('gen1-reminders', r); await z.visit(); await z.pass(1000); assert.deepEqual(await z.states(), ALL); assert.equal((await z.part('gen1-reminders')).note, undefined);
+  z.old.put('gen1-reminders', 'tablets', { due: z.w.now() + 8 * HOUR, on: true }); await z.pass(HOUR + MIN); assert.equal((await z.part('gen1-reminders')).late, 1); assert.equal((await z.part('gen1-reminders')).note, RINGS);
+  // (and with the account there gone, nothing there reminds them of anything)
+  const { gen1: _, ...gone } = z.ada(); z.w.actors.acc_ada = { ...gone, gen1gone: true }; await z.visit(); await z.pass(MIN); assert.equal((await z.part('gen1-reminders')).note, undefined);
+});
+test('what they’re asked of those that have gone doesn’t hide it, nor lose it', async () => {
+  const x = await moving({ device: false }); await x.visit(); await x.pass(1000); for (const r of ['one', 'two', 'three']) x.old.put('gen1-reminders', r); await x.start({ quiet: true }); await x.pass(1000); for (const r of ['call', 'past', 'someday', 'one', 'two']) x.old.drop('gen1-reminders', r); await x.pass(3 * HOUR); const p = await x.part('gen1-reminders'); assert.equal(p.needs, 'answer'); assert.match(p.note!, /have gone/);
+  const { move } = await x.w.t.ok(x.ada(), 'moves.answer', { params: { id: 'diary', part: 'gen1-reminders' }, body: { gone: 'keep' } }); assert.equal(move.parts[3]!.note, RINGS); await x.pass(HOUR); assert.equal((await x.part('gen1-reminders')).note, RINGS);
+});
+test('an older one that said there were none, and an answer to that, still leaves the question about notifications', async () => {
+  for (const [say, comes] of [['keep', false], ['keep', true], ['remove', true], ['remove', false]] as const) {
+    const x = await moving({ moves: '', device: false }), had = (['call', 'bins', 'past', 'someday'] as const).map((r) => x.old.get('gen1-reminders', r)!); await x.visit(); await x.pass(1000); for (const r of had) x.old.drop('gen1-reminders', r.ref); x.w.env.MOVES = 'diary:ask'; await x.start(); await x.pass(1000); assert.equal((await x.part('gen1-reminders')).needs, 'answer');
+    if (comes) for (const r of had) x.old.put('gen1-reminders', r.ref, r); await x.w.t.ok(x.ada(), 'moves.answer', { params: { id: 'diary', part: 'gen1-reminders' }, body: { gone: say } }); await x.pass(1000); const p = await x.part('gen1-reminders'), of = `${say}${comes ? ', and they were back' : ''}`;
+    // (told to remove them, and they were still gone: there's nothing left to be reminded of)
+    if (say === 'remove' && !comes) { assert.deepEqual([p.state, p.needs], ['moved', undefined], of); continue; }
+    assert.deepEqual([p.state, p.needs, p.note], ['waiting', 'notify', 'Reminders will only reach you if notifications are on here.'], of); await x.pass(DAY); assert.equal((await x.part('gen1-reminders')).needs, 'notify', of);
+    if (comes) await x.w.t.ok(x.ada(), 'push.on', { body: (await browser()).sub }); else await x.start({ quiet: true }); await x.pass(1000); assert.deepEqual(await x.states(), ALL, of); assert.equal(x.here('task').length, 4, of); assert.equal((await x.part('gen1-reminders')).note, undefined, `${of}: nothing rings there now`);
+  }
 });
 test('what they chose the last time isn’t what they choose this time', async () => {
   const x = await moving({ moves: 'diary:ask', device: false }); await x.start({ quiet: true }); await x.pass(1000); assert.deepEqual(await x.states(), ALL); await x.back(); await x.pass(1000); await x.start(); await x.pass(1000); assert.deepEqual(await x.states(), { ...ALL, Reminders: 'waiting' }); assert.equal((await x.part('gen1-reminders')).needs, 'notify');

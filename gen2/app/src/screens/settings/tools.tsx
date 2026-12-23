@@ -6,7 +6,7 @@ import { call, confirmThen, me, online, refresh, scopeWords, useRoute } from '..
 import { didSaid, movedSaid } from '../../parts/coming-back.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
 import { Ender } from '../../parts/ender.tsx';
-import type { Way } from '../../parts/getting-in.ts';
+import { ENDS, type Way } from '../../parts/getting-in.ts';
 import { useMayMail } from '../../parts/may-mail.tsx';
 import { useNow } from '../../parts/now.ts';
 import { TickRow } from '../../parts/pick.tsx';
@@ -19,8 +19,8 @@ const EVENTS: Record<Event, string> = { 'item.made': 'Something’s added', 'ite
 const HOOK = { on: 'Working', failing: 'Isn’t answering. InFlite keeps trying.', off: 'Stopped, because it hasn’t answered. Remove it and add it again.' };
 const again = () => refresh((n) => n === 'access.list' || n === 'hooks.list');
 export function Tools() {
-  const guest = me.value?.role === 'guest', access = useRoute('access.list', guest ? null : {}), hooks = useRoute('hooks.list', guest ? null : {}), { now, zone } = useNow(), [making, make] = useState<'token' | 'hook' | null>(null), [ending, end] = useState<Way | null>(null), doing = useDoing();
-  const stop = async (id: string, name: string) => { if ((await doing.run(() => call('hooks.remove', { params: { id } }))).ok) { await again(); say(`${name} won’t be told any more`); } };
+  const guest = me.value?.role === 'guest', access = useRoute('access.list', guest ? null : {}), hooks = useRoute('hooks.list', guest ? null : {}), { now, zone } = useNow(), [making, make] = useState<'token' | 'hook' | null>(null), [ending, end] = useState<Way | null>(null), [going, leave] = useState<{ id: string; host: string } | null>(null), doing = useDoing();
+  const stop = async (id: string, name: string) => { if ((await doing.run(() => call('hooks.remove', { params: { id } }))).ok) { leave(null); await again(); say(`${name} won’t be told any more`); } };
   // (with no connection there's one thing to say of all three, and it's said once. What gets in is one list, so when that fails it's said of the first)
   const none = !online.value && !access.data && !hooks.data, tokens = !!access.data || online.value && !access.error;
   return <Stack>{!guest && none && <NeedsConnection>Your assistants, tokens and webhooks aren’t kept on this device, so seeing them needs a connection.</NeedsConnection>}<div><Label>Assistants</Label><Stack gap={3}><Text tone="mut" size={2}>An assistant that speaks MCP can read your day and propose plans. You still approve every plan here.</Text><CopyBox label="MCP address" value={`${location.origin}/mcp`} />
@@ -29,9 +29,10 @@ export function Tools() {
     {!guest && <><div><Label end={<Button kind="plain" glyph="plus" onClick={() => make('token')}>Make one</Button>}>Personal tokens</Label><Stack gap={2}><Text tone="mut" size={2}>For a script or a tool of your own. Each does only what you choose, and runs out.</Text>
         {tokens && <LiveOnly of={access} what="Your tokens" lines={1}>{(d) => { const tokens = d.access.filter((w) => w.kind === 'token'); return tokens.length ? <Rows>{tokens.map((w) => <Row key={w.id} wrap title={w.name} detail={`${w.detail}. ${didSaid(w, now, zone)}`} onOpen={() => end(w)} />)}</Rows> : null; }}</LiveOnly>}</Stack></div>
       <div><Label end={<Button kind="plain" glyph="plus" onClick={() => make('hook')}>Add one</Button>}>Webhooks</Label><Stack gap={2}><Text tone="mut" size={2}>InFlite tells an address of yours when something changes. It says what changed, never what’s in it.</Text>
-        {!none && <LiveOnly of={hooks} what="Your webhooks" lines={1}>{(d) => d.hooks.length ? <Rows>{d.hooks.map((h) => { const host = hostOf(h.url); return <Row key={h.id} wrap title={host} detail={`${HOOK[h.state]}${h.state === 'on' && h.last ? `. Last told ${ago(h.last, now, zone).toLowerCase()}` : ''}`} end={<Button disabled={!!doing.busy} label={`Remove ${host}`} onClick={() => { void stop(h.id, host); }}>Remove</Button>} />; })}</Rows> : null}</LiveOnly>}<Trouble of={doing.error} /></Stack></div>
+        {!none && <LiveOnly of={hooks} what="Your webhooks" lines={1}>{(d) => d.hooks.length ? <Rows>{d.hooks.map((h) => { const host = hostOf(h.url); return <Row key={h.id} wrap title={host} detail={`${HOOK[h.state]}${h.state === 'on' && h.last ? `. Last told ${ago(h.last, now, zone).toLowerCase()}` : ''}`} end={<Button disabled={!!doing.busy} label={`Remove ${host}`} onClick={() => { doing.clear(); leave({ id: h.id, host }); }}>Remove</Button>} />; })}</Rows> : null}</LiveOnly>}</Stack></div>
       <div><Label>Everything InFlite can do</Label><Rows><Row title="API description" detail="Every route, as OpenAPI" href="/v2/openapi.json" /></Rows></div></>}
-    {!none && <NeedsConnection>Changing these needs a connection.</NeedsConnection>}{making === 'token' && <MakeToken onClose={() => make(null)} />}{making === 'hook' && <MakeHook onClose={() => make(null)} />}{ending && <Ender of={ending} onClose={() => end(null)} />}</Stack>;
+    {!none && <NeedsConnection>Changing these needs a connection.</NeedsConnection>}{making === 'token' && <MakeToken onClose={() => make(null)} />}{making === 'hook' && <MakeHook onClose={() => make(null)} />}{ending && <Ender of={ending} onClose={() => end(null)} />}
+    {going && <Sheet title={`Remove ${going.host}?`} onClose={() => leave(null)} footer={<><Button onClick={() => leave(null)}>Keep it</Button><Button kind="bad" disabled={!!doing.busy || !online.value} onClick={() => { void stop(going.id, going.host); }}>{doing.busy ? 'Removing it' : 'Remove it'}</Button></>}><Text>{ENDS.hook.means(going.host)}</Text><Trouble of={doing.error} /><NeedsConnection /></Sheet>}</Stack>;
 }
 const hostOf = (u: string) => { try { return new URL(u).hostname; } catch { return u; } };
 const DAYS = [['7', 'A week'], ['30', 'A month'], ['90', 'Three months'], ['365', 'A year']] as const;

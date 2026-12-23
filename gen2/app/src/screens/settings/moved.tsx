@@ -14,7 +14,9 @@ import { connected, kindOf } from '../../parts/getting-in.ts';
 import { actOf, apartOf, asksOf, calendarsOf, firstOf, inOrder, leadOf, mainOf, movedSaid, needsYou, notNow, safeSaid, someHere, standsOf, staysOf, stepsOf, titleOf, waitsFirst, wordsOf, type Asked, type Move } from '../../parts/moved.ts';
 import { leavesSaid } from '../../parts/moved-money.ts';
 import { useNow } from '../../parts/now.ts';
+import { removedSaid } from '../../parts/removed.ts';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
+import { go } from '../../router.ts';
 import { count } from '../../parts/words.ts';
 import type { Section, Told } from '../settings.tsx';
 import { MailMove } from './mail-move.tsx';
@@ -81,8 +83,8 @@ function Before({ of: m, full, main }: { of: Move; full: boolean; main: boolean 
 }
 /** The older one says that some have gone, or two numbers can't both be right. Nothing changes until it's answered, and it's asked once. */
 function Asks({ of: m, main, doing }: { of: Move; main: boolean; doing: Doing }) {
-  const off = !!doing.busy || !online.value, answer = ({ id: part, said, about }: Asked, gone: 'keep' | 'remove') => { const here = m.parts.some((p) => p.id === part && p.state === 'moved'); let other = false; void doing.run(async () => { const r = await call('moves.answer', { params: { id: m.id, part }, body: { gone, ...about ? { about } : {} } }); /* (another device had answered that one, and this is the next) */ other = !!about && r?.move?.parts.some((p) => p.id === part && p.needs === 'answer' && p.about !== about); await look(); }, `${gone} ${part}`).then((r) => { if (r.ok && !other) say(said ? said[gone] : gone === 'keep' ? 'Kept here' : here ? 'Removed here too. You can undo this in Changes' : 'InFlite looks there once more, then removes what’s still gone'); }); };
-  return <>{asksOf(m).map((a, i) => <Stack key={a.id} gap={3}><Banner>{a.note}</Banner><Line gap={2}><Button kind={main && !i ? 'go' : undefined} disabled={off} onClick={() => answer(a, 'keep')}>{doing.busy === `keep ${a.id}` ? 'Keeping' : a.keep}</Button><Button disabled={off} onClick={() => answer(a, 'remove')}>{doing.busy === `remove ${a.id}` ? 'Removing' : a.remove}</Button></Line><Text size={2} tone="mut">{a.under ?? `If you remove ${a.keep === 'Keep it' ? 'it' : 'them'}, you can undo that in Changes.`}</Text></Stack>)}</>;
+  const off = !!doing.busy || !online.value, answer = ({ id: part, said, about }: Asked, gone: 'keep' | 'remove') => { const here = m.parts.some((p) => p.id === part && p.state === 'moved'); let other = false; void doing.run(async () => { const r = await call('moves.answer', { params: { id: m.id, part }, body: { gone, ...about ? { about } : {} } }); /* (another device had answered that one, and this is the next) */ other = !!about && r?.move?.parts.some((p) => p.id === part && p.needs === 'answer' && p.about !== about); await look(); }, `${gone} ${part}`).then((r) => { if (!r.ok || other) return; if (!said && gone === 'remove' && here) say(removedSaid('What had gone there'), () => go('/bin'), 'Open the Bin'); else say(said ? said[gone] : gone === 'keep' ? 'Kept here' : 'InFlite looks there once more, then removes what’s still gone'); }); };
+  return <>{asksOf(m).map((a, i) => <Stack key={a.id} gap={3}><Banner>{a.note}</Banner><Line gap={2}><Button kind={main && !i ? 'go' : undefined} disabled={off} onClick={() => answer(a, 'keep')}>{doing.busy === `keep ${a.id}` ? 'Keeping' : a.keep}</Button><Button disabled={off} onClick={() => answer(a, 'remove')}>{doing.busy === `remove ${a.id}` ? 'Removing' : a.remove}</Button></Line><Text size={2} tone="mut">{a.under ?? a.lost}</Text></Stack>)}</>;
 }
 /** Calendars that the older one had by a link: one it can't hand over is connected here by its own, and one that couldn't be read is tried again. (Two may have the same name, so each is known by which of them it is.) */
 function Calendars({ of: m, busy, onAgain }: { of: Move; busy: string; onAgain: (name: string) => void }) {
