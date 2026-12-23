@@ -145,7 +145,7 @@ This release makes two new kinds of object in `live`: `World`, where people see 
 | --- | --- | --- |
 | It stopped before anything was sent | 2.4.1, whole | Put right what it says, and release again |
 | `routes`, `identity`, `core`, `mail` or `chat` couldn’t be sent | Those before it are 2.4.2, the rest 2.4.1. They’re the same but for their number, so everything works | Release again. It doesn’t put them back by itself, and needn’t |
-| `live` couldn’t be sent | The same, unless Cloudflare took it and the answer was lost. Either way everything works | Release again. What’s already made isn’t made twice |
+| `live` or `web` couldn’t be sent | The same, but `live` may have its rooms already: it does if `web` was the one, or if Cloudflare took it and the answer was lost. Either way everything works | Release again. What’s already made isn’t made twice |
 | It was all sent, and the site doesn’t answer as it should | 2.4.2 | Read the errors. Put it right in a new release, 2.4.3 |
 | The rooms themselves turn out to be the trouble | 2.4.2 | Turn them off (below), as 2.4.3 |
 
@@ -154,7 +154,7 @@ This release makes two new kinds of object in `live`: `World`, where people see 
 - `World`, `Pair` and `Account` in `services/live/src/index.ts`;
 - every `tag` under `migrations` in `services/live/wrangler.jsonc`, unchanged.
 
-**To turn the rooms off,** take the `WORLD` and `PAIR` lines out of `durable_objects` in that file, for live and for staging, and leave the rest. Take out the tests that ride in them for as long (`astra-rooms.test.ts` in `tests/e2e`, `world.worker.test.ts` and `astra-rooms.worker.test.ts` in `services/live/test`), or the checks stop the release. Each way in then says InFlite can’t do that yet, everything else goes on, and putting the lines back turns the rooms on again with what they had.
+**To turn the rooms off,** take `WORLD` and `PAIR` out of `durable_objects` in that file, for live and for staging, and leave the rest. Take out the tests that ride in them for as long (`astra-rooms.test.ts` in `tests/e2e`, `world.worker.test.ts` and `astra-rooms.worker.test.ts` in `services/live/test`, and by then those of Astra’s own pages that do), or the checks stop the release. Each way in then says InFlite can’t do that yet, everything else goes on, and putting them back turns the rooms on again with what they had.
 
 - **Never delete or rename a kind of object** (`deleted_classes`, `renamed_classes`) to get round this. Deleting one deletes everything in it, at once and for good. In `Account`, that’s everyone’s timers and connections.
 - **`--anyway` doesn’t help** once `live` has been sent. Everything but `live` would go back, `live` would be refused, and it would say so. If that’s been done, release 2.4.2 again.

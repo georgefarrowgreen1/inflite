@@ -4,9 +4,10 @@ import { build } from 'esbuild'; import { Miniflare, convertV4MiniflareOptions }
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url)), actor = (name: string, access = `ses_${name}`): Actor => testActor({ account: `acc_${name}`, name: name[0]!.toUpperCase() + name.slice(1), access }), sys = (a: Actor): Actor => ({ ...a, via: 'system' });
 const maya = actor('maya'), phone = actor('maya', 'ses_phone'), tom = actor('tom'), ada = actor('ada');
 interface Kinds { compatibility_date: string; durable_objects: { bindings: { name: string; class_name: string }[] }; migrations: { tag: string; new_sqlite_classes: string[] }[] } const sent = siteOf('live').services.live as unknown as Kinds;
-// (all of src/index.ts, with a clock that can be put forward and a way to see what the pair keeps)
-const ENTRY = `export { default, Account, World } from './index.ts'; import { Pair as Sent } from './index.ts'; let ahead = 0; const now = Date.now; Date.now = () => now() + ahead;
-export class Pair extends Sent { async test(later) { if (later) { ahead += 11 * 60e3; await this.alarm(); } return [...this.ctx.storage.kv.list()].map(([k]) => k); } }`;
+// (all of src/index.ts, with a clock that can be put forward, a count of how often a world has woken, and a way to see what the pair keeps)
+const ENTRY = `export { default, Account } from './index.ts'; import { Pair as Sent, World as Road } from './index.ts'; let ahead = 0, woken = 0; const now = Date.now; Date.now = () => now() + ahead;
+export class World extends Road { constructor(ctx, env) { super(ctx, env); woken++; } }
+export class Pair extends Sent { woken() { return woken; } async test(later) { if (later) { ahead += 11 * 60e3; await this.alarm(); } return [...this.ctx.storage.kv.list()].map(([k]) => k); } }`;
 // (core and identity in one: Maya and Tom have Astra here and ride together, and Ada hasn't)
 const AROUND = `import { WorkerEntrypoint } from 'cloudflare:workers'; const here = ['acc_maya', 'acc_tom'];
 export default class extends WorkerEntrypoint { async call(c) { const me = c.actor?.account; if (c.route === 'actor.of') return { ok: true, body: { actor: null } };
@@ -39,7 +40,8 @@ async function open(a: Actor, route: 'live' | 'astra.world' | 'astra.pair', quer
 const DOORS = [['astra.riding'], ['astra.next'], ['astra.next.send', { body: { route: 'lake', dir: 1 } }], ['astra.next.take', { params: { id: 'nxt_1' } }]] as const, SOCKETS = [['astra.world', {}], ['astra.pair', { as: 'ride' }], ['astra.pair', { as: 'phone' }]] as const;
 const shut = async (a: Actor) => { for (const [route, o] of DOORS) { const r = await call(a, route, o); assert.ok(!r.ok && r.error.code === 'cannot', `${route}: ${JSON.stringify(r)}`); } for (const [route, query] of SOCKETS) assert.equal((await open(a, route, query)).inside, false, route); };
 const pose = (seq: number) => ({ t: 'p', seq, edge: 0, s: 20, dir: 1, speed: 9, pick: 0, lane: 0, standing: false, sampleMs: 0 }), data = { paths: 4, volcano: true, edge: 3, s: 100, dir: 1, pick: 0, turns: true, seconds: 60, metres: 500, speed: 8, climb: 4, remaining: 200, grade: 2, ahead: Array.from({ length: 41 }, (_, i) => [0, i * 25, i]) };
-const sleep = (what: 'World' | 'Pair', name: string) => mf.unsafeEvictDurableObject('live', what, { name, webSockets: 'hibernate' } as never), keeps = async (later = false) => { const ns = await mf.getDurableObjectNamespace('PAIR', 'live') as unknown as { idFromName(n: string): unknown; get(id: unknown): { test(later: boolean): Promise<string[]> } }; return ns.get(ns.idFromName('acc_maya')).test(later); };
+const sleep = (what: 'World' | 'Pair', name: string) => mf.unsafeEvictDurableObject('live', what, { name, webSockets: 'hibernate' } as never), pairOf = async (name: string) => { const ns = await mf.getDurableObjectNamespace('PAIR', 'live') as unknown as { idFromName(n: string): unknown; get(id: unknown): { woken(): Promise<number>; test(later: boolean): Promise<string[]> } }; return ns.get(ns.idFromName(name)); };
+const keeps = async (later = false) => (await pairOf('acc_maya')).test(later), woken = async () => (await pairOf('acc_nobody')).woken();
 
 test('made beside what’s there: people’s own objects go on as they were, and nobody’s way in opens before Astra’s theirs', async () => {
   await shut(maya); const a = await open(ada, 'live'), t = await open(tom, 'live'); a.say('ping'); await a.until(() => a.said[0]?.t === 'hello' && a.pongs() === 1); assert.ok((await call(sys(ada), 'live.end', { body: { access: [ada.access] } })).ok, 'a sign-in ends with no rooms to tell'); await a.until(() => a.closed() === 4001); assert.ok(t.inside);
@@ -54,10 +56,13 @@ test('two people ride together, one with a phone beside her, and it all goes on 
     await m.at('move', M); const ids = [(await t.at('move', T)).riders, (await m.at('move', M)).riders].map((x) => (x as { id: string }[]).map((r) => r.id)); assert.deepEqual(ids, [['acc_maya'], ['acc_tom']]); const had = t.said.length; m.say(pose(seq)); assert.equal((await t.until(() => t.said.slice(had).find((x) => x.t === 'p'), 'her pose')).id, 'acc_maya');
     const seen = by.said.length, asks = ride.said.length; ride.say({ t: 'f', data }); await by.until(() => by.said.slice(seen).some((x) => x.t === 'f'), 'a frame'); by.say({ t: 'do', n: ++turns, kind: 'turn', edge: 3, dir: 1, pick: 1 }); const d = await ride.until(() => ride.said.slice(asks).find((x) => x.t === 'do'), 'the turn'); ride.say({ t: 'did', n: d.n }); await by.until(() => by.said.some((x) => x.t === 'did' && x.n === turns), 'that it’s done');
   };
-  await all(1); await sleep('World', 'free'); await sleep('Pair', 'acc_maya'); assert.deepEqual([m, t, ride, by].map((x) => x.closed()), [null, null, null, null]); await all(2); for (const x of [m, ride]) { x.say('ping'); await x.until(() => x.pongs() === 1, 'a pong'); }
+  await all(1); const woke = await woken(); await sleep('World', 'free'); await sleep('Pair', 'acc_maya'); assert.deepEqual([m, t, ride, by].map((x) => x.closed()), [null, null, null, null]);
+  for (const x of [m, ride]) { x.say('ping'); await x.until(() => x.pongs() === 1, 'a pong'); } assert.equal(await woken(), woke, 'asked if it’s there, it answers in its sleep'); await all(2); assert.equal(await woken(), woke + 1);
   // (her sign-in on the bike ends, and so does all it had open. The phone's is another, and Tom rides on)
   assert.ok((await call(sys(maya), 'live.end', { body: { access: [maya.access] } })).ok); await m.until(() => m.closed() === 4001); await ride.until(() => ride.closed() === 4001); await by.until(() => by.said.at(-1)?.t === 'ride' && by.said.at(-1)!.on === false, 'that the ride’s over'); assert.equal(by.closed(), null); assert.deepEqual((await t.at('move', T)).riders, []);
-  for (const [route, query] of [SOCKETS[0], SOCKETS[1]]) assert.equal((await open(maya, route, query)).inside, false, 'and it’s let into neither again'); t.ws.close(1000); by.ws.close(1000);
+  for (const [route, query] of [SOCKETS[0], SOCKETS[1]]) assert.equal((await open(maya, route, query)).inside, false, 'and it’s let into neither again');
+  // (a ride that’s closed, and not only lost, is over for the phone at once)
+  const bike = await open(actor('maya', 'ses_bike'), 'astra.pair', { as: 'ride' }); await by.until(() => by.said.at(-1)?.on === true, 'that there’s another'); bike.ws.close(1000); await by.until(() => by.said.at(-1)?.on === false, 'that it’s over too'); t.ws.close(1000); by.ws.close(1000);
 });
 test('the pair’s clock empties it, and someone who’s deleted leaves no route behind', async () => {
   assert.ok((await keeps()).includes('ended:ses_maya')); assert.deepEqual(await keeps(true), []); const next = { body: { route: 'lake', dir: 1 } }; assert.ok((await call(phone, 'astra.next.send', next)).ok); assert.deepEqual(await keeps(), ['next']);
