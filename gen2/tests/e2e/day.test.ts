@@ -76,6 +76,9 @@ test('an item says why it moved, and goes back; its name is changed in place', {
 test('one time of a repeat is removed, or all of them, and either comes back', { timeout: 40_000 }, async () => {
   const yoga = (await named('event', 'Yoga'))[0]!, next = addDays(c.today, 7); await open(`/item/${yoga.id}?on=${next}`); await more('Yoga', 'Remove'); assert.deepEqual(await look(p, 'remove', out), []); await p.setViewportSize(WIDE.viewport);
   await press(`Only ${dayName(next, c.today)}`); await gone(); await until(() => get(yoga.id), (x) => x.type === 'event' && x.data.except?.length === 1); await button('Undo').last().click(); await until(() => get(yoga.id), (x) => x.type === 'event' && !x.data.except?.length);
+  // (and Thursday is said with its capital: only today, tomorrow and yesterday are without)
+  const thursday = Array.from({ length: 7 }, (_, i) => addDays(c.today, i + 2)).find((d) => weekdayName(d) === 'Thursday')!, walk = await c.maya.make({ type: 'event', title: 'Walk to work', starts: instantOn(ZONE, c.today, '08:00'), ends: instantOn(ZONE, c.today, '08:30'), data: { zone: ZONE, repeat: { every: 'day' } } });
+  await open(`/item/${walk.id}?on=${thursday}`); await more('Walk to work', 'Remove'); await press(`Only ${dayName(thursday, c.today)}`); await p.getByText(`“Walk to work” is removed, only ${dayName(thursday, c.today)}`).first().waitFor(); const { version } = await until(() => get(walk.id), (x) => x.type === 'event' && x.data.except?.length === 1); await c.maya.ok('items.remove', `/v2/items/${walk.id}?version=${version}`, { method: 'DELETE' });
   await open(`/item/${yoga.id}?on=${next}`); await more('Yoga', 'Remove'); await press('Every one'); await until(() => named('event', 'Yoga'), (x) => !x.length); await button('Undo').last().click(); await until(() => named('event', 'Yoga'), (x) => x.length === 1);
 });
 test('two things are linked, and the vote is settled', { timeout: 40_000 }, async () => {

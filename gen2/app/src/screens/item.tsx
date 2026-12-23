@@ -21,7 +21,7 @@ import { writable } from '../parts/rights.ts';
 import { Failed, Gone, NeedsConnection } from '../parts/state.tsx';
 import { LookOnly, MoveSheet, useSpaces, useWhyNot } from '../parts/where.tsx';
 import { Because, History } from '../parts/why.tsx';
-import { addDays, dayAt, dayName, isDay, listOf } from '../parts/words.ts';
+import { addDays, dayAt, dayName, isDay, listOf, within } from '../parts/words.ts';
 import { OnlyShown, at, closePane, useTitle, type ScreenProps } from '../router.ts';
 import { WithFile, type Filed } from './item/file.tsx';
 import { owedAfter } from './money/sums.ts';
@@ -91,7 +91,7 @@ function Votes({ item, may }: { item: Extract<Item, { type: 'event' }>; may: boo
 /** The time most people can make is offered first. */
 function Settle({ item, all }: { item: Item; all: ReturnType<typeof votesOf> }) {
   const most = [...all].sort((a, b) => b.yes.length - a.yes.length).slice(0, 2);
-  return <Line><Acts title={item.title} main actions={most.map((o) => ({ kind: 'approve', label: `Settle on ${o.when.charAt(0).toLowerCase() === 't' ? o.when.charAt(0).toLowerCase() + o.when.slice(1) : o.when}`, route: 'items.settle', params: { id: item.id }, body: { option: o.id, version: item.version } }))} /></Line>;
+  return <Line><Acts title={item.title} main actions={most.map((o) => ({ kind: 'approve', label: `Settle on ${within(o.when)}`, route: 'items.settle', params: { id: item.id }, body: { option: o.id, version: item.version } }))} /></Line>;
 }
 /** The next hours at a place of theirs. */
 function WeatherThere({ id, name }: { id: string; name: string }) {
@@ -100,6 +100,6 @@ function WeatherThere({ id, name }: { id: string; name: string }) {
 }
 /** A repeating event: only the time that was opened, or every one. */
 function RemoveSheet({ item, on, onAll, onClose }: { item: Extract<Item, { type: 'event' }>; on?: string; onAll: () => void; onClose: () => void }) {
-  const { zone, now, today } = useNow(), one = () => { did(`“${item.title}” is removed, only ${/^[TY]/.test(dayName(on!, today)) ? dayName(on!, today).toLowerCase() : dayName(on!, today)}`, items.change(item.id, { data: { except: onlyThis(item, on!, { zone, now }).except } })); onClose(); closePane(); };
+  const { zone, now, today } = useNow(), one = () => { did(`“${item.title}” is removed, only ${within(dayName(on!, today))}`, items.change(item.id, { data: { except: onlyThis(item, on!, { zone, now }).except } })); onClose(); closePane(); };
   return <Sheet title={`Remove “${item.title}”?`} onClose={onClose}><Text>{on ? 'It comes round again. Remove one time, or all of them.' : 'It comes round again, and this removes every time. To remove one, open it from its day.'}</Text><Stack gap={2}>{on && <Button wide onClick={one}>{`Only ${dayName(on, today)}`}</Button>}<Button wide kind="bad" onClick={onAll}>Every one</Button></Stack></Sheet>;
 }
