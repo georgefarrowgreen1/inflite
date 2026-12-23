@@ -25,7 +25,7 @@ test('what needs them is first when the page opens, and nothing changes places a
   assert.deepEqual(w.inOrder([diary('moved'), files('stuck'), move('weather', 'moving', [])], ['weather', 'diary', 'files']), ['weather', 'diary', 'files']); assert.deepEqual(w.inOrder([diary('moved'), move('photo', 'offered', [])], ['weather', 'diary']), ['diary', 'photo'], 'one that’s gone goes, and a new one is last');
 });
 test('one thing on the page is the thing to do', () => {
-  const main = (...all: w.Move[]) => w.mainOf(all); assert.equal(main(diary('moving'), files('offered'), move('photo', 'offered', [])), 'files'); assert.equal(main(diary('moved')), undefined); assert.equal(main(diary('moved', { held: 2, needs: 'answer' }), files('offered')), 'diary'); assert.equal(main(files('stuck'), diary('offered')), 'files', 'the first on the page, whatever order live gives them in');
+  const main = (...all: w.Move[]) => w.mainOf(all); assert.equal(main(diary('moving'), files('offered'), move('photo', 'offered', [])), 'files'); assert.equal(main(diary('moved')), undefined); assert.equal(main(diary('moved', { held: 2, needs: 'answer' }), files('offered')), 'diary'); assert.equal(main(files('stuck'), diary('offered')), 'files', 'the first on the page, whatever order live gives them in'); assert.equal(w.mainOf([files('offered'), diary('stuck')], true), undefined, 'something above them has it');
   assert.deepEqual([diary('offered'), diary('moving'), diary('waiting'), diary('waiting', {}, {}, {}, { needs: 'notify' }), diary('stuck'), diary('stuck', { state: 'stuck', needs: 'answer', held: 3 }, { state: 'moved' }, { state: 'moved' }, { state: 'moved' }), diary('moved'), diary('returning')].map(w.actOf), ['go', null, null, 'notify', 'again', 'answer', null, null]);
 });
 

@@ -9,7 +9,7 @@ import { count, dateName, dayAt, listOf } from '../parts/words.ts';
 import { go } from '../router.ts';
 import { inWords } from './read.ts';
 import type { Part } from './send.ts';
-import { DIARY, how, type Sort, type Thing } from './state.ts';
+import { DIARY, how, shutOut, type Sort, type Thing } from './state.ts';
 
 const its = () => load.quietly(() => import('./go.ts'));
 const KIND: Record<Sort, [one: string, many: string, glyph: GlyphName]> = { note: ['note', 'notes', 'note'], event: ['event', 'events', 'day'], person: ['person', 'people', 'people'], reminder: ['reminder', 'reminders', 'check'], file: ['file', 'files', 'file'], half: ['unfinished note', 'unfinished notes', 'note'], message: ['message', 'messages', 'mail'], chat: ['conversation', 'conversations', 'chat'], fitness: ['ride or change in Fitness', 'rides or changes in Fitness', 'fitness'], goal: ['goal in Money', 'goals in Money', 'money'] };
@@ -26,7 +26,7 @@ export const useHere = () => { const h = how.value; return !!h && (h.found > 0 |
 export default function OnThisDevice() {
   const h = how.value, [listed, list] = useState(false), needs = h && h.needs.join('\n'); useEffect(() => { void its().then((m) => m.open(), () => {}); }, []); useEffect(() => { if (needs !== null) void its().then((m) => m.looked(), () => {}); }, [needs]);
   const { zone, today } = useNow(); if (!h || !h.found && !h.others) return null;
-  const all = h.things ?? [], of = (is: Thing['is']) => all.filter((t) => t.is === is), clash = of('clash'), refused = of('refused'), drafts = of('draft'), waits = of('waiting'), shut = h.on ? [] : waits.filter((t) => DIARY.has(t.sort)), rides = waits.some((t) => t.sort === 'fitness'), left = h.waiting - shut.length - Number(rides), over = h.found > 0 && !h.waiting && !h.open && !h.unread, why = waits.find((t) => t.say)?.say;
+  const all = h.things ?? [], of = (is: Thing['is']) => all.filter((t) => t.is === is), clash = of('clash'), refused = of('refused'), drafts = of('draft'), waits = of('waiting'), shut = shutOut.value, rides = waits.some((t) => t.sort === 'fitness'), left = h.waiting - shut.length - Number(rides), over = h.found > 0 && !h.waiting && !h.open && !h.unread, why = waits.find((t) => t.say)?.say;
   // (those with something to say about them first)
   const told = [...drafts].sort((a, b) => Number(!!b.say) - Number(!!a.say)).slice(0, Math.max(5, drafts.filter((t) => t.say).length));
   return <Stack gap={2}><Label>On this device</Label>
@@ -37,7 +37,7 @@ export default function OnThisDevice() {
     {drafts.length > 0 && <Card actions={<Button href={drafts.length === 1 ? drafts[0]!.to : '/mail/box/drafts'}>{drafts.length === 1 ? 'Open it' : 'Open Drafts'}</Button>}><Text>{drafts.length === 1 ? `1 message wasn’t sent. It’s in Drafts${theirs(drafts[0]!) ? ', with its files' : ''}.` : `${drafts.length} messages weren’t sent. They’re in Drafts${drafts.some(theirs) ? ', with their files' : ''}.`}</Text>{told.map((t) => <Text key={t.id} size={2} tone="mut">{`${nameOf(t)}${t.at ? `, written on ${dateName(dayAt(zone, t.at), today)}` : ''}.${t.say ? ` ${t.say}` : ''}`}</Text>)}{drafts.length > told.length && <Text size={2} tone="mut">{`And ${drafts.length - told.length} more.`}</Text>}</Card>}
     {rides && <Card actions={<Button href="/fitness">Open Fitness</Button>}><Text>The older Fitness has something on this device that it never sent or saved.</Text></Card>}
     {clash.length > 0 && <Card><Text>{clash.every((t) => t.to) ? `${many(clash)} had also changed here. Both are kept.` : clash.some((t) => t.to) ? `${many(clash)} had also changed here. Nothing’s lost.` : `You’d removed ${many(clash)}, but ${clash.length === 1 ? 'it' : 'they'} had changed here since, so ${clash.length === 1 ? 'it’s' : 'they’re'} still here.`}</Text>
-      <Rows>{clash.flatMap((t) => [<Now key={t.id} of={t} detail="As it is in InFlite" />, ...(t.to ? [<Row key={`${t.id} own`} lead={<Glyph name="note" />} title={nameOf(t)} detail="As it was on this device, in a note" href={t.to} />] : [])])}</Rows></Card>}
+      <Rows>{clash.flatMap((t) => [<Now key={t.id} of={t} detail="As it is in InFlite" />, ...(t.to ? [<Row key={`${t.id} own`} wrap lead={<Glyph name="note" />} title={nameOf(t)} detail="As it was on this device, in a note" href={t.to} />] : [])])}</Rows></Card>}
     {refused.map((t) => <Refused key={t.id} of={t} />)}
     {shut.length > 0 && <Shut of={shut} />}
     {h.unread > 0 && <Card><Text>{`${h.unread === 1 ? 'One thing here can’t be read. It’s' : `${h.unread} things here can’t be read. They’re`} kept${h.until ? ` until ${dateName(dayAt(zone, h.until), today)}` : ' for now'}.`}</Text></Card>}
@@ -46,8 +46,8 @@ export default function OnThisDevice() {
 }
 /** One, and where it is now: known already, or asked for when it's pressed, as the first generation's things come here a moment after it has them. */
 function Now({ of: t, detail, own }: { of: Thing; detail: string; own?: boolean }) {
-  const part = PART[t.sort], lead = <Glyph name={KIND[t.sort][2]} />, title = nameOf(t); if (own && t.to) return <Row lead={lead} title={title} detail={detail} href={t.to} />; if (!part || !t.ref || t.gone && t.is === 'sent' || t.is === 'waiting' || t.is === 'refused' || t.is === 'left') return <Row lead={lead} title={title} detail={t.gone && t.is === 'sent' ? `${detail}. You’d removed it` : detail} />;
-  const find = async () => { try { const { to } = await call('left.find', { query: { part, ref: t.ref! } }); if (to) go(to); else say('It’s on its way here. Try again in a few minutes.'); } catch (e) { say(failed(e).message); } }; return <Row lead={lead} title={title} detail={detail} onOpen={() => { void find(); }} />;
+  const part = PART[t.sort], lead = <Glyph name={KIND[t.sort][2]} />, title = nameOf(t); if (own && t.to) return <Row wrap lead={lead} title={title} detail={detail} href={t.to} />; if (!part || !t.ref || t.gone && t.is === 'sent' || t.is === 'waiting' || t.is === 'refused' || t.is === 'left') return <Row wrap lead={lead} title={title} detail={t.gone && t.is === 'sent' ? `${detail}. You’d removed it` : detail} />;
+  const find = async () => { try { const { to } = await call('left.find', { query: { part, ref: t.ref! } }); if (to) go(to); else say('It’s on its way here. Try again in a few minutes.'); } catch (e) { say(failed(e).message); } }; return <Row wrap lead={lead} title={title} detail={detail} onOpen={() => { void find(); }} />;
 }
 /** The first generation said no, in its own words, or InFlite did, which may only have been short of room. What it was is still here, so it can be taken somewhere else. */
 function Refused({ of: t }: { of: Thing }) {

@@ -72,6 +72,8 @@ async function run(j: Job): Promise<boolean | 'later'> {
 }
 /** One that waited in the older Mail on this device goes from only one of the two (left/letters.ts). For nearly everyone there's nothing here to ask. */
 const olders = async () => { if (early()) return null; await finding(); return found.peek() ? load.quietly(() => import('../left/go.ts')) : null; };
+/** Whether the older Mail has sent one that waited there, by its name for it. A device that never had it asks this; one that did knows already. */
+export const wentThere = async (key: string) => !!(await call('mail.left', { query: { keys: key } })).there?.includes(key);
 async function sendOne(j: Job & { do: 'send' }): Promise<string> {
   const back = await (await olders())?.sending(j.draft.id);
   // (with no answer it may have gone, so it stays marked)
