@@ -1,7 +1,7 @@
 // The page at an old address, in a real browser, with what the older apps really leave on a device: their stores, their worker, their icon.
 // Only the doors: the first generation and InFlite are played here. SHOTS=<folder> photographs every state at every width.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { createServer, type Server } from 'node:http'; import { readFileSync } from 'node:fs'; import { createRequire } from 'node:module'; import type { AddressInfo } from 'node:net'; import { resolve } from 'node:path';
-import { build } from 'esbuild'; import type { Browser, BrowserContextOptions, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs';
+import { build } from 'esbuild'; import type { Browser, BrowserContextOptions, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { untilIn } from './until.ts';
 
 const APPS = { today: 'os', chat: 'chat', weather: 'weather', fitness: 'fitness', mail: 'email' }, OLD = '<!DOCTYPE html><title>old</title><h1>The older app</h1><script>navigator.serviceWorker.register("/sw.js")</script>', SHOTS = process.env.SHOTS;
 /** The worker the older apps had: it keeps the page, and opens it from there ever after. */
@@ -50,10 +50,10 @@ test('the older Mail opens where its messages are, not where InFlite is', { time
 }));
 test('a device that still opens the older app from its own store is let go of', { timeout: 60_000 }, () => device(async (p) => {
   laid = false; try { await p.goto(at('weather')); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => !!navigator.serviceWorker.controller); await p.goto(at('weather')); assert.equal(await p.title(), 'kept'); } finally { laid = true; }
-  await p.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())!.update(); }); await p.waitForFunction(async () => !(await caches.keys()).length);
+  await p.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())!.update(); }); await untilIn(p, async () => !(await caches.keys()).length);
   // (what's still sent to that address is shown, with InFlite's own picture)
   const origin = at('weather', ''), dev = await p.context().newCDPSession(p), known = new Promise<string>((ok) => { dev.on('ServiceWorker.workerRegistrationUpdated', ({ registrations: [r] }) => { if (r) ok(r.registrationId); }); }); await p.context().grantPermissions(['notifications'], { origin }); await dev.send('ServiceWorker.enable'); await dev.send('ServiceWorker.deliverPushMessage', { origin, registrationId: await known, data: JSON.stringify({ title: 'Rain soon', tag: 'rain', url: './#radar' }) });
-  await p.waitForFunction(async () => (await (await navigator.serviceWorker.ready).getNotifications())[0]?.title === 'Rain soon'); for (let i = 0; i < 50 && !fetched.includes('/icon-192.png'); i++) await p.waitForTimeout(100); assert.ok(fetched.includes('/icon-192.png'), 'its icon is let through');
+  await untilIn(p, async () => (await (await navigator.serviceWorker.ready).getNotifications())[0]?.title === 'Rain soon'); for (let i = 0; i < 50 && !fetched.includes('/icon-192.png'); i++) await p.waitForTimeout(100); assert.ok(fetched.includes('/icon-192.png'), 'its icon is let through');
   await p.goto(at('weather')).catch(() => {}); await home(p); assert.ok(counted.includes('weather.localhost worker'));
 }));
 test('without its script, by choice or by a poor connection, there’s still one way on', { timeout: 60_000 }, async () => {

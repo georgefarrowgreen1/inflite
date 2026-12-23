@@ -12,6 +12,10 @@ export type Me = AnswerOf<'me.get'>;
 /** What's among this device's own things because it hasn't been sent: mail on its way, a route being planned, and words not yet put in their note. */
 const UNSENT = /^(mail\.post$|money\.plan$|route\.draft$|draft:)/;
 type Kind = Extract<LiveNote, { t: 'changed' }>['kind'];
+/** Of those, what's only half written: nothing sends it, and only whoever began it can finish it or let it go. A name that isn't here is one that something
+ *  sends by itself, from wherever InFlite is opened. What each is called, and where it's finished, is in app/src/parts/half.ts. */
+const HALF = /^(route\.draft$|draft:(plan$|workout:|[a-z]{3}_))/;
+export const isHalf = (name: string): boolean => HALF.test(name);
 /** What tabs tell each other. */
 export type TabNote = { t: 'queue' } | { t: 'done'; n: string; done?: Done; merged: number; error?: { code: string; message: string } } | { t: 'items'; ids: string[] } | { t: 'me'; me: Me } | { t: 'out' } | { /** someone's signing out in another tab */ t: 'leaving' };
 export interface StoreDeps {
@@ -209,6 +213,8 @@ export function store(d: StoreDeps) {
   const own = async (who = account()) => (await d.db.all('keys')).flatMap(([k, v]): [string, unknown][] => who && k.startsWith(`${who} `) ? [[k.slice(who.length + 1), v]] : []);
   /** How many things signing out would lose: changes not sent or waiting for an answer, mail, and words not yet kept in their note. */
   const unsent = async () => { await q.show(); return q.ops.peek().length + (await own()).reduce((n, [k, v]) => n + (UNSENT.test(k) ? Array.isArray(v) ? v.length : 1 : 0), 0); };
+  /** Which of those are only half written, by the names they're kept under: they're never sent, so there's no trying again. */
+  const half = async (): Promise<string[]> => (await own()).flatMap(([k]) => isHalf(k) ? [k] : []);
   /** The sign-in was ended from somewhere else, or ran out. Nothing of theirs stays to be read, but what they hadn't sent waits for them to come back. */
   async function ended() {
     let who: string | undefined; forget(); await d.lock('inflite:queue', async () => {
@@ -256,7 +262,7 @@ export function store(d: StoreDeps) {
     return { item: view, look: () => { const mine = life; void d.db.get<Item>('items', id).then(async (i) => { if (i || mine !== life || q.changes.peek().has(id)) return; at.value = undefined; try { const r = await d.call('items.get', { params: { id } }); if (mine === life && !(await d.db.get('items', id))) { await write([{ in: 'items', key: id, put: r.item }], mine); at.value = r.item; } } catch (e) { if (mine === life && at.peek() === undefined) at.value = null; if (failed(e).code === 'signed_out') void check(); } }).catch(() => {}); } };
   }
   return {
-    me: me as ReadonlySignal<Me | null>, online: online as ReadonlySignal<boolean>, ready: ready as ReadonlySignal<boolean>, waiting: q.waiting, unwritten: q.unwritten as ReadonlySignal<number>, writing: q.writing, unsent, problems: q.problems, changes: q.changes,
+    me: me as ReadonlySignal<Me | null>, online: online as ReadonlySignal<boolean>, ready: ready as ReadonlySignal<boolean>, waiting: q.waiting, unwritten: q.unwritten as ReadonlySignal<number>, writing: q.writing, unsent, half, problems: q.problems, changes: q.changes,
     route, refresh, item, pull, flush: q.flush, catchUp, changed, heard, start, check, signedIn, signedOut, ended,
     /** whether InFlite answered last time */
     reached(yes: boolean) { if (online.peek() === yes) return; online.value = yes; if (yes) void catchUp(); },
