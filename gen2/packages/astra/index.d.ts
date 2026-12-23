@@ -23,6 +23,12 @@ export interface Options {
   event?: RideEvent;
   /** The account of a friend to watch. */
   watch?: string;
+  /** The account of a friend to ride beside. */
+  join?: string;
+  /** With a `route`: the account whose best on it to ride against, theirs or this rider's own. If it can't be had, the road's the same without it. */
+  against?: string;
+  /** The stage they've got to on the Grand Crossing, or on the High passes. */
+  tour?: 'grand' | 'skyline';
 }
 export interface Handle {
   /** Pauses the ride, eases the trainer off, and settles once it's on this device's disk: false if it couldn't be, and asking again tries again. Nothing starts by itself after it. The screen stays,

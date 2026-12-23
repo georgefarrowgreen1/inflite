@@ -76,9 +76,10 @@ export async function run({ out = PUBLIC, quick = false, alone = false, entry: s
     const how = { absWorkingDir: root, bundle: true, format: 'esm', platform: 'browser', target: ['es2022', 'chrome111', 'safari16.4', 'firefox114'], minify: !quick, metafile: true, outdir: assets, entryNames: '[name]-[hash]', legalComments: 'none', plugins: [facts], logLevel: 'error' }, node = { 'process.env.NODE_ENV': quick ? '"development"' : '"production"' };
     // (a worker is a file of its own, made first so that the app knows its name)
     const work = await build({ ...how, entryPoints: { 'fit-work': 'app/src/parts/fit/work.ts' }, define: node }), worker = Object.keys(work.metafile.outputs)[0];
+    // (Astra's addresses go in as one string: esbuild gives anything larger a file of its own, which a first visit then loads)
     const js = await build({
       ...how, entryPoints: { app: start }, splitting: true, jsx: 'automatic', jsxImportSource: 'preact', chunkNames: '[name]-[hash]', external: ['/hive/*', '/chats/*', '/gen1/*', '/assets/radar-*'],
-      define: { ...node, INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), INFLITE_RADAR: JSON.stringify(map), INFLITE_FIT_WORK: JSON.stringify(`/${relative(tmp, join(root, worker))}`), ASTRA_FILES: JSON.stringify(made) },
+      define: { ...node, INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), INFLITE_RADAR: JSON.stringify(map), INFLITE_FIT_WORK: JSON.stringify(`/${relative(tmp, join(root, worker))}`), ASTRA_FILES: JSON.stringify(JSON.stringify(made)) },
     });
     const css = await build({ stdin: styles(), bundle: true, minify: !quick, outfile: join(assets, 'ui.css'), entryNames: '[name]-[hash]', write: false, logLevel: 'error' });
     const named = (name, ext, text) => { const f = `/assets/${name}-${eight(text)}.${ext}`; writeFileSync(join(tmp, f), text); return f; };

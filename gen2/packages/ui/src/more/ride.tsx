@@ -74,6 +74,10 @@ export function HoldButton({ label, held, onDone, ms = 1000, ask, yes, no = 'Not
 /** On every other screen while it's recording: how it's going, and the way back to it. */
 export const RecordBar = ({ said, href, paused }: { said: string; href: string; paused?: boolean }) => <a class="i-ride-bar" href={href} data-paused={paused || undefined}><i aria-hidden="true" /><span>{said}</span><b>Open</b></a>;
 
+let drawn: boolean | undefined;
+/** Whether a world can be drawn on this device at all (WebGL2). Looked at once, and what was made to look with is given back. */
+export function canDraw(): boolean { if (drawn === undefined) try { const gl = document.createElement('canvas').getContext('webgl2'); drawn = !!gl; gl?.getExtension('WEBGL_lose_context')?.loseContext(); } catch { drawn = false; } return drawn; }
+
 /** A way in to somewhere, with its picture behind the words. On navy in both themes, so they always read. */
 export function Door({ src, title, detail, actions }: { src?: string; title: string; detail?: ComponentChildren; actions?: ComponentChildren }) {
   const [bad, set] = useState<string>(); // (which didn't come: another might)

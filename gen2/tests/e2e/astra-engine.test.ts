@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test'; import assert from 'node:assert
 import { build } from 'esbuild'; import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs';
 import type { Handle, Options, openAstra } from '@inflite/astra'; import type { PretendHost } from '../../packages/astra/test/pretend.js';
 
-type There = typeof globalThis & { host: PretendHost; astra: { openAstra: typeof openAstra }; ride: Handle; phone: { read(): Record<string, unknown>; receive(c: object): boolean } | null; asked: unknown[] };
+type There = typeof globalThis & { host: PretendHost; astra: { openAstra: typeof openAstra }; ride: Handle; failed: string; phone: { read(): Record<string, unknown>; receive(c: object): boolean } | null; asked: unknown[] };
 declare const here: There; const root = resolve(import.meta.dirname, '../../packages/astra'); let b: Browser, server: Server, at: string; const wrong: string[] = [];
 // (as the app is served: nothing from anywhere else, and no style or script that isn't in a file)
 const CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:";
@@ -26,7 +26,8 @@ async function page(): Promise<Page> {
     Object.assign(g.host.net.world, { ask: async (op: string) => { g.asked.push(op); return { now: Date.now(), riders: [] }; } }); Object.assign(g.host.net.pair, { share: (read: never, receive: never) => { g.phone = { read, receive }; return () => { g.phone = null; }; } });
   }); return p;
 }
-const open = (p: Page, o: Options = {}) => p.evaluate(async (o) => { here.ride = await here.astra.openAstra(here.host as never, o); return here.ride.phase(); }, o);
+// (asked, and then looked for: waiting inside the page for one that opens beside a friend, Chrome 151 says the promise was collected, though it opens in 50 ms)
+const open = async (p: Page, o: Options = {}) => { await p.evaluate((o) => { here.ride = null as never; here.failed = ''; here.astra.openAstra(here.host as never, o).then((r) => { here.ride = r; }, (e) => { here.failed = String(e); }); }, o); await p.waitForFunction(() => here.ride || here.failed, null, { timeout: 60_000 }); assert.equal(await p.evaluate(() => here.failed), ''); return p.evaluate(() => here.ride.phase()); };
 const press = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).last().click();
 /** What's left of it on the page. */
 const left = (p: Page) => p.evaluate(async () => [document.querySelectorAll('dialog, canvas').length, (await navigator.locks.query()).held!.length]);
@@ -54,6 +55,22 @@ test('a route of their own, an event, a friend to watch; and the garage keeps it
   const event = { id: 'e1', title: 'Thursday lap', kind: 'race', course: 'lake', starts: new Date(Date.now() + 6e5).toISOString() }; await open(p, { event }); await p.getByText('Thursday lap').waitFor(); await p.getByText(/^Starts /).waitFor(); await p.getByText('Tom', { exact: true }).first().waitFor(); await p.evaluate(() => here.ride.leave());
   await open(p, { event: { ...event, course: 'summit1', kind: 'endurance' } }); assert.match((await p.evaluate(() => here.host.said)).at(-1)!, /Reload InFlite/); await p.evaluate(() => here.ride.leave());
   await open(p, { watch: 'tom' }); await p.getByText('No friends live yet').waitFor(); assert.ok((await p.evaluate(() => here.asked)).includes('watch')); await p.evaluate(() => here.ride.leave()); await empty(p); assert.deepEqual(wrong.splice(0), []); await p.context().close();
+});
+test('opened to ride against someone’s best, it’s on their course with their time to beat; and without it when it can’t be had', { timeout: 120_000 }, async () => {
+  const p = await page(); await p.evaluate(() => { const ask = here.host.net.ask; here.host.net.ask = (async (op: string, about: { course: string; account: string }) => { if (op !== 'ghost') return (ask as (...a: unknown[]) => unknown)(op, about); here.asked.push(about); if (about.account === 'ada') throw new Error('There’s no time there to ride against.'); return { name: 'Tom', seconds: 2512, trace: [[0, 0], [25120, 21800]] }; }) as never; });
+  await open(p, { route: { id: 'lake', dir: 1 }, against: 'tom' }); await p.getByRole('button', { name: 'Racing Tom · Remove' }).waitFor(); assert.ok((await p.evaluate(() => here.asked)).some((x) => JSON.stringify(x) === '{"course":"lake","account":"tom"}')); await p.evaluate(() => here.ride.leave());
+  await open(p, { route: { id: 'lake', dir: 1 }, against: 'maya' }); await p.getByRole('button', { name: 'Racing Personal best · Remove' }).waitFor(); await p.evaluate(() => here.ride.leave());
+  await open(p, { route: { id: 'lake', dir: 1 }, against: 'ada' }); await p.getByText('Couldn’t get that time to ride against. The road’s the same without it.').waitFor(); assert.equal(await p.evaluate(() => here.ride.phase()), 'setup'); await p.evaluate(() => here.ride.leave()); await empty(p); assert.deepEqual(wrong.splice(0), []); await p.context().close();
+});
+test('opened to join a friend, they’re chosen as soon as they’re heard from', { timeout: 90_000 }, async () => {
+  const p = await page(); await p.evaluate(() => { here.host.net.world.ask = async () => ({ now: Date.now(), riders: [{ id: 'ada', name: 'Ada', updated: Date.now(), edge: 0, s: 900, dir: 1, speed: 8, pick: 0 }, { id: 'tom', name: 'Tom', updated: Date.now(), edge: 0, s: 400, dir: 1, speed: 8, pick: 0 }] }); });
+  await open(p, { join: 'tom' }); await p.getByRole('button', { name: /Tom.*Joining/ }).waitFor(); assert.equal(await p.getByRole('button', { name: /Ada/, pressed: true }).count(), 0); assert.equal(await p.getByLabel('Ride with').inputValue(), 'friends');
+  await p.getByLabel('Ride with').selectOption('solo'); await p.getByLabel('Ride with').selectOption('friends'); await p.getByRole('button', { name: /Tom.*Ride together/ }).waitFor(); await p.evaluate(() => here.ride.leave()); assert.deepEqual(wrong.splice(0), []); await p.context().close();
+});
+test('carrying on a tour opens on the stage it’s got to, from as far as they’d ridden', { timeout: 90_000 }, async () => {
+  const p = await page(); await set(p, 'astra', { records: {}, roads: [], peaks: [], weeks: {}, distance: 160_000, gain: 3000, rides: 4, journeys: { grand: { route: 'dolomira-crossing', progress: 12_000, done: false } } });
+  await open(p, { tour: 'grand' }); await p.getByText('Grand Crossing · Stage 3 / 16').waitFor(); await press(p, 'Ride'); await p.waitForFunction(() => here.ride.phase() === 'recording'); await p.waitForTimeout(1500); await p.evaluate(() => here.ride.suspend());
+  const at = await kept(p, 'ride-in-progress'); assert.match(JSON.stringify(at), /"route":"dolomira-crossing","stage":3/); await p.evaluate(() => here.ride.leave()); await empty(p); assert.deepEqual(wrong.splice(0), []); await p.context().close();
 });
 test('it says so when a paused ride couldn’t be kept', { timeout: 90_000 }, async () => {
   const p = await page(); await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => { const put = here.host.store.put; here.host.store.put = async (key, ...rest) => { if (key[0] === 'ride-in-progress') throw new Error('Full'); return put(key, ...rest); }; });

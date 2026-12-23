@@ -12,7 +12,7 @@ export function trace(seconds = 1200) {
 const failed = (code, words) => Object.assign(new Error(words), { code }), clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 /** `pace`: seconds ridden in each real one. */
-export const openAt = (pace) => async function openAstra(host, { route, area = 'Ride', quick = false, event, watch } = {}) {
+export const openAt = (pace) => async function openAstra(host, { route, area = 'Ride', quick = false, event, watch, join, against, tour } = {}) {
   if (!host.current()) throw failed('gone', 'That’s someone else’s ride now.');
   const key = ['ride-in-progress', host.owner]; let free = () => {};
   if (globalThis.navigator?.locks) { const mine = await new Promise((yes, no) => navigator.locks.request(`fitness:ride:${host.owner}`, { ifAvailable: true }, (lock) => { yes(!!lock); return lock ? new Promise((r) => { free = r; }) : undefined; }).catch(no)); if (!mine) throw failed('elsewhere', 'A ride’s open in another tab.'); }
@@ -45,7 +45,7 @@ export const openAt = (pace) => async function openAstra(host, { route, area = '
   function draw() {
     const title = el('h2', { setup: 'Set up ride', recording: 'Indoor ride', paused: 'Ride paused', finished: 'Finish ride' }[phase]), live = el('p', ''), bar = document.createElement('footer'); title.id = 'rr-title'; live.dataset.live = '';
     bar.append(...{ setup: [el('button', 'Ride', start)], recording: [el('button', 'Pause', pause)], paused: [el('button', 'Finish', finish), el('button', 'Resume', start)], finished: [el('button', 'Back', () => { phase = 'paused'; draw(); }), el('button', 'Save ride', save)] }[phase]);
-    const about = el('p', phase === 'setup' ? [area, named, event?.title, watch && `Watching ${watch}`].filter(Boolean).join(' · ') : name), away = el('button', ride ? 'Keep for later' : 'Close', close); dialog.replaceChildren(title, ...(phase === 'recording' ? [] : [away]), about, ...(ride ? [live] : []), said, bar); say(''); if (ride) show();
+    const about = el('p', phase === 'setup' ? [area, named, event?.title, watch && `Watching ${watch}`, join && `Joining ${join}`, against && `Against ${against}`, tour && `Touring ${tour}`].filter(Boolean).join(' · ') : name), away = el('button', ride ? 'Keep for later' : 'Close', close); dialog.replaceChildren(title, ...(phase === 'recording' ? [] : [away]), about, ...(ride ? [live] : []), said, bar); say(''); if (ride) show();
   }
   draw(); document.body.append(dialog); dialog.showModal(); if (quick && phase === 'setup') start();
   return { async suspend() { pause(); return wrote; }, leave() { if (phase === 'recording') pause(); else if (ride && phase !== 'finished') keep(); end(); }, phase: () => phase };

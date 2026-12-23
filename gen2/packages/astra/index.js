@@ -56,7 +56,7 @@ function dressed(href) {
 }
 function download(name, bytes) { const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' })), a = Object.assign(document.createElement('a'), { href: url, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
 
-export async function openAstra(host, { route, area, quick = false, event, watch } = {}) {
+export async function openAstra(host, { route, area, quick = false, event, watch, join, against, tour } = {}) {
   const gone = () => failed('gone', 'You’ve signed out, or someone else has signed in.'); if (!host.current()) throw gone();
   Object.assign(files, host.files);
   const [history, routes] = await Promise.all([here(() => host.rides()), here(() => host.routes()), dressed(host.files.css)]); if (!host.current()) throw gone();
@@ -68,7 +68,7 @@ export async function openAstra(host, { route, area, quick = false, event, watch
     profile: { weight: weight ?? null, heightCm: heightCm ?? null }, ftp: ftp ?? null, lthr: lthr ?? null, best5: best5 ?? 0, saveNumbers: (n) => { if (host.current()) host.saveNumbers(n); },
     mine: host.mine, planned: host.planned, history, activities: history.filter((r) => r.sport === 'ride' && !r.indoor), loadActivity: (a) => soon(() => host.loadRide(a.id)),
     routes, loadRoute: async (id) => { const w = await soon(() => host.loadRoute(id)); return { title: w.title, coords: coordsOf(w), gravel: w.by === 'gravel' || w.by === 'mtb' }; },
-    astraRoute: route && { route: route.id, dir: route.dir }, area, quickRide: quick, onboarding: !!host.first, event: known ? { ...event, start: Date.parse(event.starts) } : undefined, watch,
+    astraRoute: route && { route: route.id, dir: route.dir }, area, quickRide: quick, onboarding: !!host.first, event: known ? { ...event, start: Date.parse(event.starts) } : undefined, watch, join, against, tour,
     ...(host.mac && { mac: true, bluetooth: host.mac.bluetooth, fan: host.mac.fan && ((n) => host.mac.fan(n)), connected: host.mac.connected }),
     save: (a) => host.save(a, fit(a)), download: async (a) => { await (host.download ?? download)(a.raw.name, fit(a)); }, toast: host.toast, open: host.open, done: () => { shut = true; if (open) { open = false; host.done(); } },
   };

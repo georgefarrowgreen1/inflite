@@ -11,7 +11,7 @@ import {rideStream,wheelControl,rollingRegroup,rideScreen,intervalPanel,workoutL
   standings,timesBoard,spatialVoice} from "./astra-club.js";
 import {routeChoices,matchRoutes,islandFeature,alpineBackdrop,studioNav,speedTrace,deck,duration,titleOf,distanceOf,junctionHeading,slidingPill,flipRows} from "./astra-deck.js";
 import {readPacingCourse} from "./roof/route-files.js";
-import {journeyDesk,recordJourney,markJourney,journeyCue,checkpoint,publicJourney,restoreCourse,recoveryCourse} from "./astra-journeys.js";
+import {itinerary,journeyDesk,recordJourney,markJourney,journeyCue,checkpoint,publicJourney,restoreCourse,recoveryCourse} from "./astra-journeys.js";
 import {earthPicker,earthTurnPanel} from "./astra-earth.js";
 import {worldWind,rainBand,applyEarthChoice,showHandSignal,roadViewGap} from "./alpine-course.js";
 import {setupSnapshot,fittingRoom,locker} from "./astra-garage.js";
@@ -817,7 +817,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
   let track=summit>=0?summitCourse(summit):continent?continentCourse(picked):restoreCourse(restored?.ride?.track)||null;
   let serial=0,busy=false,problem="",broadcast=false,companion=!!shareCompanion;
   installCourse(track);
-  let state=restored?.ride?.world||spawn(track?"imported":Object.hasOwn(circuits,picked)?picked:"free",initial?.dir===-1?-1:1), mode=restored?.ride?.mode||"solo", selected="";
+  let state=restored?.ride?.world||spawn(track?"imported":Object.hasOwn(circuits,picked)?picked:"free",initial?.dir===-1?-1:1), mode=restored?.ride?.mode||"solo", selected="", wanted="";
   const routeInfo=()=>{
     const route=track?track.key||track.continent?.id:state.name;
     return publicRoute(route)?{route,dir:state.dir,name:circuits[state.name].name}:null;
@@ -1590,7 +1590,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
     }
     const environment=h("section.rr-panel.as-display",{},h("h3",{},icon("contrast"),"World & sound"),
       label("Lighting",select([["cycle","Day to night"],...Object.entries(lighting).map(([k,v])=>[k,v.name])],lightingMode,k=>{lightingMode=k;})),weatherPicker(),sounds.setup(),lockAlertSetting());
-    const rideWith=select(state.stage!=null?[["race","Grand Tour"]]:event?[["friends","Event riders"]]:groupSelect(),mode,k=>{mode=k;selected="";event=null;broadcast=false;redraw();});
+    const rideWith=select(state.stage!=null?[["race","Grand Tour"]]:event?[["friends","Event riders"]]:groupSelect(),mode,k=>{mode=k;selected=wanted="";event=null;broadcast=false;redraw();});
     block.append(label("Ride with",rideWith));
     if((mode==="solo"||mode==="friends")&&!event&&state.stage==null&&!state.tt){
       const hint=h("small");
@@ -1697,6 +1697,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
         const now=performance.now(),online=group.preview(now);
         const ids=new Set(online.map(r=>r.id));
         if(!ids.has(selected))selected="";
+        if(wanted&&ids.has(wanted)){selected=wanted;wanted="";}
         for(const [id,nodes] of shown)if(!ids.has(id)){
           if(document.activeElement===nodes.button)rideWith.focus({preventScroll:true});
           nodes.button.remove();shown.delete(id);
@@ -3568,6 +3569,21 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
     setup,summary,start,friendStart,step,mount,stop,decorate,saveMeasurements,
     enter:entry=>chooseCourse(entry.course,entry),
     follow:id=>watch(null,0,false,id),
+    // Chosen as soon as they’re heard from, as if they’d been pressed.
+    join:id=>{mode="friends";wanted=id;redraw();},
+    // The stage a tour has got to, from as far along it as they've ridden.
+    tour:id=>{
+      const trip=itinerary(book,id);
+      if(!trip?.route)return;
+      mode="solo";cohesion=false;
+      setTrack(continentCourse(trip.route.id),{id,route:trip.route.id,stage:trip.index+1,progress:trip.progress});
+      redraw();
+    },
+    // Someone's best on a public course, theirs or the rider's own, if it's here while they're still setting up.
+    against:async(id,course,waiting)=>{
+      const own=id===owner,ghost=await api("ghost",{id,course});
+      if(waiting())chooseCourse(course,null,own?{...ghost,label:"Personal best"}:ghost);
+    },
     preferences:()=>({display:displayPrefs(),build:build(),route:routeInfo(),
       auto:mode==="solo"&&!event&&!ghost&&!state.gate&&!state.startCafe&&!state.expedition&&state.stage==null}),
     readiness:()=>({companion,quality,rate,mode}),

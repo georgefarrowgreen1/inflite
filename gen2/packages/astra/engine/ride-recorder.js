@@ -3517,6 +3517,10 @@ async function startRecorder(opts) {
     if(!live()||ride||!world);
     else if(opts.event)world.enter(opts.event);
     else if(opts.watch)world.follow(opts.watch);
+    else if(opts.join)world.join(opts.join);
+    else if(opts.tour)world.tour(opts.tour);
+    else if(opts.against&&opts.astraRoute)world.against(opts.against,opts.astraRoute.route,()=>live()&&phase==="setup")
+      .catch(()=>{if(live()&&phase==="setup")warn("Couldn’t get that time to ride against. The road’s the same without it.");});
   }catch(e){
     // Half a dialog, its clock and its sensors mustn't outlive what went wrong.
     destroy();throw e;

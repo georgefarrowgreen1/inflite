@@ -312,7 +312,7 @@ diff --git a/engine/ride-recorder.js b/engine/ride-recorder.js
 +      if(go)go.prepend(icon(phase==="review"?"check":"ride",21));
      }
      const card=world&&phase==="paused"&&foot.querySelector(".as-pause-card");
-@@ -3520,41 +3484,56 @@ async function startRecorder(opts) {
+@@ -3520,41 +3484,60 @@ async function startRecorder(opts) {
      if (phase==="recording" || savePending || (ride && (backupPending || !storeOK))) {e.preventDefault(); e.returnValue=true;}
    });
 -  if (ride?.world||!ride&&opts.astra){
@@ -358,6 +358,10 @@ diff --git a/engine/ride-recorder.js b/engine/ride-recorder.js
 +    if(!live()||ride||!world);
 +    else if(opts.event)world.enter(opts.event);
 +    else if(opts.watch)world.follow(opts.watch);
++    else if(opts.join)world.join(opts.join);
++    else if(opts.tour)world.tour(opts.tour);
++    else if(opts.against&&opts.astraRoute)world.against(opts.against,opts.astraRoute.route,()=>live()&&phase==="setup")
++      .catch(()=>{if(live()&&phase==="setup")warn("Couldn’t get that time to ride against. The road’s the same without it.");});
 +  }catch(e){
 +    // Half a dialog, its clock and its sensors mustn't outlive what went wrong.
 +    destroy();throw e;
