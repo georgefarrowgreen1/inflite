@@ -1,5 +1,6 @@
 // Chats in Settings: your name there, what others see of you, what you're told about, what's on this device, and who's blocked. Guests have it too.
 // While chats live in the older InFlite (../../chat/home.ts) there's nothing here to set, so it has no row, and its address says where they are.
+import { chatDays } from '@inflite/client';
 import { useEffect, useState } from 'preact/hooks';
 import type { SendBody } from '@inflite/contract';
 import { Avatar, Button, Choice, Empty, Field, Label, Line, Row, Rows, Stack, Switch, Text, Waiting, say } from '@inflite/ui';
@@ -73,7 +74,7 @@ function OnThisDevice({ chat }: { chat: Chat }) {
   const clear = () => void doing.run(async () => { await chat.clearFiles(); await look(); }).then((r) => { if (r.ok) say('Cleared. Each comes back when you next look at it'); });
   return <div><Label>This device</Label><Stack gap={3}><Rows><Row wrap title="Enter sends" detail="When it’s off, Enter starts a new line." end={<Switch label="Enter sends" on={enter ?? !byFinger()} onChange={keep} />} />
     <Row wrap title="Kept here" detail={has ? `${count(has.messages, 'message')}, ${has.files ? `${sizeName(has.files)} of photos and files` : 'and no photos'}` : lost ? 'This couldn’t be counted just now.' : 'Counting'} /></Rows>
-    {!!has?.files && <Stack gap={2}><Line><Button disabled={!!doing.busy} onClick={clear}>{doing.busy ? 'Clearing' : 'Clear photos kept here'}</Button></Line><Text size={2} tone="mut">Your messages stay. Photos and files aren’t deleted from your chats: each comes back when you next look at it, with a connection.</Text></Stack>}<Trouble of={doing.error} /></Stack></div>;
+    {!!has?.files && <Stack gap={2}><Line><Button disabled={!!doing.busy} onClick={clear}>{doing.busy ? 'Clearing' : 'Clear photos kept here'}</Button></Line><Text size={2} tone="mut">{`Your messages stay for their ${chatDays} days. Photos and files aren’t deleted from your chats: each comes back when you next look at it, with a connection.`}</Text></Stack>}<Trouble of={doing.error} /></Stack></div>;
 }
 
 /* ---- people ---- */

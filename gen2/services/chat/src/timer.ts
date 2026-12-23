@@ -1,7 +1,7 @@
 // Every minute: what was to be said later is said, and held notices are told. Every ten: what's had its time goes. Each part by
 // itself, so that one failing leaves the rest; and each may be run twice at once, or stopped anywhere, and still be done once.
 import { tidyOnce } from '@inflite/server';
-import { DAY, MIN, broke, type Env } from './env.ts';
+import { DAY, KEEPS, MIN, broke, sentOn, type Env } from './env.ts';
 import { spread, tidyFeed } from './feed.ts';
 import { onceDone, swept } from './files.ts';
 import { wiped } from './gone.ts';
@@ -24,7 +24,8 @@ export async function tick(env: Env, now: number): Promise<void> {
   if (tidying) {
     const heard = new Set<string>(), telling = async (f: Promise<string[]>) => { for (const a of await f) heard.add(a); };
     await Promise.all([
-      // (until chats have lived here, the older Chat sees to its own)
+      // (what's come from the older Chat goes when it goes there, wherever chats live. What fades is read there until they've lived here, so that's for it to see to)
+      each('messages past their time', () => telling(past(env, now))),
       ...(been ? [each('messages that fade', () => telling(faded(env, now)))] : []), each('photos seen once', () => telling(onceDone(env, now))), each('groups’ pictures', () => unseen(env)), each('answers kept', () => tidyOnce(db)),
       each('old rows', () => db.batch([db.prepare('DELETE FROM links WHERE until < ?1').bind(now), db.prepare('DELETE FROM counts WHERE day < ?1').bind(dayOf(now - 2 * DAY)), db.prepare('DELETE FROM reports WHERE done < ?1').bind(now - 30 * DAY), ...tidyFeed(db, now)])),
       each('room', () => counted(db, now)),
@@ -59,6 +60,20 @@ async function faded(env: Env, now: number): Promise<string[]> {
         AND NOT (s.form = 1 AND s."at" > ?1 - ${STILL_THERE} AND EXISTS (SELECT 1 FROM members m JOIN chats c ON c.id = m.chat AND c.kind = 'group' WHERE m.chat = s.chat AND m.account <> s."by" AND m.left IS NULL AND m.joined <= s."at"
           AND NOT EXISTS (SELECT 1 FROM wraps w WHERE w.msg = s.id AND w.account = m.account) AND NOT EXISTS (SELECT 1 FROM moved v WHERE v.account = m.account AND v.state = 'checked')))
       ORDER BY s."at" LIMIT 100`).bind(now).all<{ id: string }>();
+    const gone = await wiped(env, results.map((r) => r.id), now); for (const a of gone ?? []) told.add(a); if (results.length < 100) break;
+  }
+  return [...told];
+}
+/** How long a group's changes are kept for someone who hasn't been back since. */
+const WAITS = 180 * DAY;
+/** Everything said goes thirty days after it was sent, read or not. What says who's in a group is its list as well (docs/keys.md): the newest that's sealed, and what's come after it, is how a device knows whom to
+ *  lock things for, and one that's been away finds its way there by those it missed. So they stay for as long as they're that, and are never shown as something said (app/src/chat). */
+async function past(env: Env, now: number): Promise<string[]> {
+  const told = new Set<string>(), IN = 'SELECT 1 FROM members m LEFT JOIN people p ON p.account = m.account WHERE m.chat = s.chat AND m.left IS NULL';
+  for (let go = 0; go < 20; go++) {
+    const { results } = await env.DB.prepare(`SELECT s.id FROM said s WHERE ${sentOn()} <= ?1 - ${KEEPS} AND NOT (s.note->>'n' IS NOT NULL AND EXISTS (${IN})
+        AND (s.note->>'n' >= coalesce((SELECT max(x.note->>'n') FROM said x WHERE x.chat = s.chat AND x.note IS NOT NULL AND x.body IS NOT NULL), 0) OR s."at" > ?1 - ${WAITS} AND EXISTS (${IN} AND m.joined <= s."at" AND coalesce(p.seen, 0) <= s."at")))
+      ORDER BY ${sentOn()} LIMIT 100`).bind(now).all<{ id: string }>();
     const gone = await wiped(env, results.map((r) => r.id), now); for (const a of gone ?? []) told.add(a); if (results.length < 100) break;
   }
   return [...told];

@@ -4,7 +4,7 @@ import { effect, signal, type ReadonlySignal } from '@preact/signals';
 import { CallFailed, failed, type Call } from '@inflite/client';
 import type { ChatJoin, ChatMe, ChatRow, LiveNote, Said, SendBody } from '@inflite/contract';
 import { gen1, safety, safetyGen1, sealSaid, type InIt, type Mine } from '@inflite/crypto';
-import type { Body, Draft, Found, Put, ReadBy, Report, Sent, Ticked } from './index.ts';
+import type { Body, Draft, Found, Mark, Put, ReadBy, Report, Sent, Ticked } from './index.ts';
 import type { Home } from './home.ts';
 import { groups, type Groups } from './groups.ts';
 import { cut, inShort, linksIn } from './body.ts';
@@ -19,6 +19,7 @@ import { newChatId, type ChatDb, type OutFile } from './store.ts';
 import { trust, type Keys } from './trust.ts';
 import { wire } from './wire.ts';
 import { shown } from './words.ts';
+import { sooner, within } from './days.ts';
 
 export interface HereDeps {
   db: ChatDb; account: string; call: Call; /** one at a time, across tabs */ lock<T>(name: string, go: () => Promise<T>): Promise<T>; /** this person's Chat keys, the one in use first */ me(): Promise<Mine[]>; /** looks at them again, in case another device has brought an older one across */ renew?(): Promise<unknown>;
@@ -30,11 +31,12 @@ const rest = (ms: number) => new Promise((ok) => { setTimeout(ok, ms); });
 const cannot = (words: string) => new CallFailed('cannot', words), first = (name: string | undefined) => name?.trim().split(/\s+/)[0] || 'They';
 
 export function chatHere(d: HereDeps) {
-  const { db, account, call, lock, me, online, seen, now, pause } = d, own = { db, account, call, lock, online, seen, ...(now ? { now } : {}), ...(pause ? { pause } : {}) };
-  const follow = wire({ ...own, homeIs: d.homeIs, live: d.live, missed: d.missed, ...(d.sparing ? { sparing: () => d.sparing!() } : {}), ...(d.ended ? { ended: () => d.ended!() } : {}) }), files: Media = media({ ...own, ...(d.draw ? { draw: d.draw } : {}) });
+  // (`whole`: what this device keeps. `db`: that, with nothing past its 30 days, for everything but following InFlite and who's in a group: days.ts)
+  const { db: whole, account, call, lock, me, online, seen, now, pause } = d, db = within(whole, now), own = { db, account, call, lock, online, seen, ...(now ? { now } : {}), ...(pause ? { pause } : {}) };
+  const follow = wire({ ...own, db: whole, homeIs: d.homeIs, live: d.live, missed: d.missed, ...(d.sparing ? { sparing: () => d.sparing!() } : {}), ...(d.ended ? { ended: () => d.ended!() } : {}) }), files: Media = media({ ...own, ...(d.draw ? { draw: d.draw } : {}) });
   const kept = keeping({ ...own, me, ...(d.renew ? { renew: () => d.renew!() } : {}), together: (a, b) => trust.merged(a as Keys, b as Keys), look: follow.look, files });
   // (what couldn't be opened, or sent, may be now)
-  let told = () => {}; const g: Groups = groups({ ...own, me, kept, look: follow.look, older: follow.older, told: () => told() }), open = opener({ db, account, me, groups: g }), send = sender({ ...own, me, groups: g, open, look: follow.look, older: follow.older, media: files });
+  let told = () => {}; const g: Groups = groups({ ...own, db: whole, me, kept, look: follow.look, older: follow.older, told: () => told() }), open = opener({ db: whole, account, me, groups: g }), send = sender({ ...own, me, groups: g, open, look: follow.look, older: follow.older, media: files });
   const show = shown({ ...own, open, wire: follow, kept, trust: { changed: g.changed, checked: g.checked, who: g.who }, going: send.going, face: d.face, short: inShort, links: linksIn }); told = () => { send.told(); show.again(); };
   /** Whether the key InFlite gives others for this person is one of theirs. (Another device may have brought one across that this one hasn't got yet: it looks, once for each, before it says.) */
   const right = signal(true); let sure = ''; const mineIs = async () => {
@@ -98,11 +100,12 @@ export function chatHere(d: HereDeps) {
     async flush(ms = 8000) { await start; await kept.flush().catch(() => {}); send.told(); for (let i = 0; online.peek() && i < ms / 100 && (await db.all('out')).some((o) => !o.trouble && !(o.next && o.next > (now ?? Date.now)())); i++) await rest(100); },
     // (it's said by now, whether or not what was being written can be put away: told that it wasn't, they'd say it again)
     async say(chat: string, what: Draft) { if (await send.say(chat, what) !== null) await wrote(chat, what).catch(() => {}); },
+    /** Done once it's shown: whoever makes another straight after makes it of this one. */ async mark(id: string, m: Mark | null) { await send.mark(id, m); await show.line(id); },
     async later(chat: string, what: Draft, due: number) { await send.later(chat, what, due); await wrote(chat, what).catch(() => {}); },
     async forward(ids: string[], chats: string[], words?: string) {
       // (everything's had and opened before any of it goes)
       const all: { body: Body; files: Omit<Put, 'id'>[]; ids: string[] }[] = []; for (const id of ids) {
-        const x = await said(id); if (!x) throw cannot('That can’t be opened on this device, so it can’t be forwarded.'); if (x.s.fade || g.row(x.s.chat)?.fade) throw cannot('Messages here go after they’re read, so they can’t be forwarded.'); const f = x.body.files ?? []; if (f.some((y) => y.once)) throw cannot('Something to be seen once can’t be forwarded.'); const files: Omit<Put, 'id'>[] = [];
+        const x = await said(id); if (!x) throw cannot('That can’t be opened on this device, so it can’t be forwarded.'); if (sooner(x.s.fade) || sooner(g.row(x.s.chat)?.fade)) throw cannot('Messages here go after they’re read, so they can’t be forwarded.'); const f = x.body.files ?? []; if (f.some((y) => y.once)) throw cannot('Something to be seen once can’t be forwarded.'); const files: Omit<Put, 'id'>[] = [];
         for (const y of f) files.push({ file: await files_(x.s, y), kind: y.kind, ...(y.name ? { name: y.name } : {}), ...(y.alt ? { alt: y.alt } : {}), ...(y.secs ? { secs: y.secs } : {}), ...(y.peaks ? { peaks: y.peaks } : {}) }); all.push({ body: x.body, files, ids: f.map((y) => y.id) });
       }
       // (and made ready for every chat, so that it goes to all of them or none)
