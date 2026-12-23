@@ -20,7 +20,7 @@ const PRETEND: Record<string, string> = {
 const TABLE = `export const oldPlace = (app, path, hash) => ({ '': path === '/roof/life/x' ? { to: '/library' } : path === '/tracker/' ? { left: 'pigeons' } : ['/hive', '/atlas'].includes(path) ? { to: '/ask' } : null, '#files': { to: '/library' }, '#x': { to: path === '/weather' ? '/weather?lat=1&lon=2' : path }, ...Object.fromEntries(['a', 'b'].map((ref) => ['#item=' + ref, { find: { part: 'notes', ref }, else: '${LIST}' }])), '#conversations=a': { left: 'hive' }, '#reset=x': { away: '/auth/#reset=x' } })[hash] ?? null;`;
 const pretend: Plugin = { name: 'pretend', setup(b) {
   b.onResolve({ filter: /contract\/old\.ts$/ }, () => ({ path: 'table', namespace: 'pretend' })); b.onLoad({ filter: /.*/, namespace: 'pretend' }, () => ({ contents: TABLE, loader: 'js' }));
-  b.onLoad({ filter: /app[\\/]src[\\/]left[\\/]find\.ts$/ }, () => ({ contents: 'export const begin = async () => { globalThis.home.looked++; };', loader: 'js' }));
+  b.onLoad({ filter: /app[\\/]src[\\/]left[\\/]find\.ts$/ }, ({ path }) => ({ contents: `export const begin = async () => { globalThis.home.looked++; }; export { early, found } from './names.ts';`, resolveDir: join(path, '..'), loader: 'js' }));
   b.onLoad({ filter: /app[\\/]src[\\/].*\.tsx$/ }, ({ path }) => { const p = PRETEND[path.slice(src.length + 1).replaceAll('\\', '/')]; return p ? { loader: 'tsx', resolveDir: join(path, '..'), contents: `import { useEffect, useState } from 'preact/hooks'; import { Banner, Sheet, Text, Title } from '@inflite/ui'; const made = (n) => globalThis.made?.includes(n) ? true : null;\n${p}` } : null; });
 } };
 /** `seen` is every title there's been: what was drawn before the right one. (A screen that's on its way has a name of its own.) */
