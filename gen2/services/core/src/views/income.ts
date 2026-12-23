@@ -58,7 +58,7 @@ export interface Got { on: string; /** a share */ each: number; units: number; /
  *  day is too late). Null when nothing says when it was bought. */
 export function paidTo(d: Pick<ItemData['money'], 'units' | 'trades' | 'since'>, history: History, today: string): Got[] | null {
   if (!d.trades?.length && !d.since) return null;
-  return marked(history.divs).flatMap((x) => { const units = x.on <= today ? unitsOn(d, addDays(x.on, -1), history.splits) ?? 0 : 0; return units > 0 ? [{ on: x.on, each: x.amount, units, amount: x.amount * units, special: x.special }] : []; });
+  return marked(history.divs).flatMap((x) => { const units = x.on <= today ? unitsOn(d, addDays(x.on, -1)) ?? 0 : 0; return units > 0 ? [{ on: x.on, each: x.amount, units, amount: x.amount * units, special: x.special }] : []; });
 }
 
 /** The UK's tax year a day is in: 6 April to 5 April, both in it. `start` is its first year. (Hand it London's day.) */

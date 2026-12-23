@@ -3,6 +3,7 @@ import { Banner, Button, Glyph, Grow, Line, Select, Sheet, Stack, Text } from '@
 import { useState } from 'preact/hooks';
 import type { Item } from '@inflite/contract';
 import { did, failed, items, me, useRoute } from '../data.ts';
+import { withName } from './apart.ts';
 import type { Space } from './kinds.ts';
 import { copyOf, keptAs, mayEditIn, staysWith, whoSees, whyNot, writable } from './rights.ts';
 
@@ -16,7 +17,7 @@ export function useWhyNot(item: Pick<Item, 'space' | 'readonly'> | null | undefi
 /** Which space something goes in. Nothing at all when there's only their own. */
 export function SpacePick({ value, onChange, label = 'Who can see it', sealed }: { value: string; onChange: (space: string) => void; label?: string; /** a sealed thing can only be kept to yourself */ sealed?: boolean }) {
   const { spaces } = useSpaces(), all = writable(spaces), account = me.value?.account ?? ''; if (!all.length || sealed) return null;
-  return <Select label={label} value={value} onChange={onChange} hint={value === 'me' ? undefined : `${whoSees(value, spaces, account)} can see it.`} options={[{ value: 'me', label: 'Only you' }, ...all.map((s) => ({ value: s.id, label: s.name }))]} />;
+  return <Select label={label} value={value} onChange={onChange} hint={value === 'me' ? undefined : `${withName(whoSees(value, spaces, account), 'can see it')}.`} options={[{ value: 'me', label: 'Only you' }, ...all.map((s) => ({ value: s.id, label: s.name }))]} />;
 }
 /** One line at the foot of an item: sealed, private or shared, and with whom. */
 export function Kept({ item }: { item: Pick<Item, 'space' | 'sealed' | 'readonly'> }) {

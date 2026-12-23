@@ -9,9 +9,10 @@ import { Glance, Timeline, Moments, useDays, type Glancing } from '../parts/days
 import { ahead, isToDo, nextOf, over } from '../parts/days.ts';
 import { ItemRows } from '../parts/item.tsx';
 import { hrefOf, type Space as Shared } from '../parts/kinds.ts';
-import { Members, whoIsIn } from '../parts/members.tsx';
+import { Members } from '../parts/members.tsx';
 import { useNow } from '../parts/now.ts';
 import { Uploads, useUploads } from '../parts/pick.tsx';
+import { whoIsIn } from '../parts/rights.ts';
 import { Gone, More, NeedsConnection, Ready } from '../parts/state.tsx';
 import { dayName, isDay } from '../parts/words.ts';
 import { again, go, opensBeside, useBeside, useTitle, type ScreenProps } from '../router.ts';

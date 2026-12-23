@@ -18,6 +18,10 @@ test('different stories stay apart, even written alike', () => {
   assert.equal(sameStory(st('Apple beats on earnings', ['AAPL']), st('Apple faces a lawsuit over the App Store', ['AAPL'])), false, 'one company, two stories');
   assert.ok(sameStory(st('Apple unveils its new iPhone at September event', ['AAPL']), st('Apple shares slip after iPhone event disappoints', ['AAPL'])), 'one company, one event');
 });
+test('a name of several words is one thing in common, however many it has', () => {
+  for (const [a, b] of [['Lloyds Banking Group sets aside more for car loans', 'Lloyds Banking Group names a new finance chief'], ['Rolls-Royce shares climb after an upgrade', 'Rolls-Royce shares: is it too late to buy?'], ['British American Tobacco lifts its payout', 'British American Tobacco faces a vaping inquiry'], ['Lloyds Banking Group Sets Aside More for Car Loans', 'Lloyds Banking Group Names a New Finance Chief']]) assert.equal(sameStory(st(a!), st(b!)), false, a);
+  assert.ok(sameStory(st('Lloyds Banking Group sets aside £450m for car loans'), st('Car loans cost Lloyds Banking Group £450m')), 'and what they did still counts'); assert.ok(sameStory(st('Rolls-Royce Wins Heathrow Engine Contract'), st('Heathrow Engine Contract Goes to Rolls-Royce')));
+});
 test('one market, different stories: its index and where it is aren’t a story in common', () => {
   assert.equal(sameStory(st('FTSE 100 closes higher as housebuilders gain'), st('FTSE 100 closes lower as banks drag')), false, 'the index, and a word');
   assert.equal(sameStory(st('S&P 500 hits record high on tech rally'), st('Nasdaq slips as S&P 500 retreats from record')), false, 'the index, and record');

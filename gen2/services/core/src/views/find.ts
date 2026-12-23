@@ -3,13 +3,12 @@
 import { Refused, type Actor, type AnswerOf } from '@inflite/contract';
 import type { Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
-import { pricesFor, type Found, type Prices, type Story, type Why } from '../prices/index.ts';
+import { heldBy, pricesFor, type Found, type Prices, type Story, type Why } from '../prices/index.ts';
+import { SYMBOL } from '../prices/source.ts';
 import { visible } from '../spaces.ts';
 import { shown, type Seen } from './stories.ts';
 
 type Asks = Pick<Prices, 'news' | 'chart' | 'find' | 'stories'>;
-/** What can be asked about, as the contract has it. Someone may have written anything in the box for a symbol: only this is ever sent. */
-const SYMBOL = /^[A-Z0-9^][A-Z0-9.\-=^]{0,19}$/;
 
 /* ---- what's theirs ---- */
 interface Owned { id: string; symbol: string; kind: 'held' | 'followed' | 'sold' }
@@ -57,8 +56,6 @@ export async function search(asks: Asks, q: string): Promise<Found[]> {
 /* ---- news ---- */
 /** How many of someone's things are asked about at once, and how long an answer waits for all of them. */
 const MOST = 12, WAIT = 6000;
-/** As many as are kept up to date for one person (prices/index.ts). A trust is asked about by its name too, which only this can say is theirs. */
-const HELD = 100;
 const QUIET = 'The news isn’t answering. Try again in a few minutes.';
 const mark = (symbol: string, all: Story[]): Seen[] => all.map((s) => ({ ...s, about: s.about.map((t) => t.toUpperCase()), under: [symbol] }));
 /** The stories filed under a symbol. */
@@ -88,8 +85,9 @@ export const findWith = (pricesFor: (c: Ctx) => Asks): Pick<Handlers<'core', Env
   },
   async 'money.news'(c) {
     const asks = pricesFor(c); if (!asks.news) return { stories: [], offered: false };
-    const one = c.query.symbol, mine = bySymbol(await owned(c.env.DB, c.actor)), all = [...mine.values()].filter((o) => o.kind !== 'sold').map((o) => o.symbol), upkept = new Set([...mine.keys()].slice(0, HELD));
-    const symbols = one ? [{ symbol: one, why: upkept.has(one) ? 'held' as const : 'looking' as const }] : all.slice(0, MOST).map((symbol) => ({ symbol, why: 'held' as const }));
+    // (a trust is asked about by its name too, which only this can say is one that's kept up to date for them)
+    const one = c.query.symbol, [mine, upkept] = await Promise.all([owned(c.env.DB, c.actor), heldBy(c)]), all = [...bySymbol(mine).values()].filter((o) => o.kind !== 'sold').map((o) => o.symbol);
+    const symbols = (one ? [one] : all.slice(0, MOST)).map((symbol) => ({ symbol, why: upkept.has(symbol) ? 'held' as const : 'looking' as const }));
     return { stories: await headlines(asks, symbols, new Set(one ? [one, ...all] : all), +c.now, c.later), offered: true };
   },
 });

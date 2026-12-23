@@ -3,6 +3,7 @@
 // rate is never counted as nothing: it's left out, and named. Figures only, and never a word about what to do with any of it.
 import type { ItemData, ItemOf } from '@inflite/contract';
 import type { Chart, History, Kept, Quote, Range, Rates } from '../prices/index.ts';
+import { SYMBOL } from '../prices/source.ts';
 import { pooled, unitsOn, type Trade } from './pool.ts';
 import { DAY, addDays, dayAt, instantOn, wallOf, weekday, zoneOr } from './when.ts';
 
@@ -28,7 +29,7 @@ const to2 = (n: number) => Math.round(n * 100) / 100 || 0;
 /** Whether its price is from today, by its own market's clock. */
 export const tradedToday = (q: Pick<Quote, 'time' | 'zone'>, now: number) => { const zone = zoneOr(q.zone); return q.time !== null && dayAt(zone, q.time) === dayAt(zone, now); };
 /** What its price is asked for by, however it was typed: null when that isn't something that could have one. */
-export const symbolOf = (d: Pick<Money, 'symbol'>) => { const s = d.symbol?.trim().toUpperCase() ?? ''; return /^[A-Z0-9^][A-Z0-9.\-=^]{0,19}$/.test(s) ? s : null; };
+export const symbolOf = (d: Pick<Money, 'symbol'>) => { const s = d.symbol?.trim().toUpperCase() ?? ''; return SYMBOL.test(s) ? s : null; };
 /** Whether what's written on it is all there is to go by: nothing has a price by its symbol, or it doesn't say how many, or a connection says what it's worth. */
 export const asSaid = (t: Pick<Thing, 'given' | 'data'>) => !symbolOf(t.data) || t.data.units === undefined || !!t.given;
 /** All sold, and here for what it paid them while they had it. */
@@ -96,17 +97,14 @@ export function closes(c: Chart, last?: { at: number; price: number } | null): O
   return (day) => { let lo = 0, hi = all.length; while (lo < hi) { const m = (lo + hi) >> 1; if (all[m]![0] <= day) lo = m + 1; else hi = m; } const at = all[lo - 1]; if (at) return near(at[0], day) ? at[1] : null; return all[0] && c.before !== null && near(day, all[0][0]) ? c.before : null; };
 }
 const near = (a: string, b: string) => wallOf(b) - wallOf(a) <= 7 * DAY;
-/** The splits someone has said happened. Only these are counted back through: one nobody's answered yet leaves how many they had as it is
- *  now, as the total does, so the line never falls by what a split did to the price. */
-const splitsSaid = (d: Money) => (d.trades ?? []).flatMap((t) => t.times === undefined ? [] : [{ on: t.on, times: t.times }]);
 interface Had { units: number; /** all of them, in the currency they're sold in */ cost: { n: number; in: string } | null }
 /** How many there were at the end of each day, as today's shares, and what they'd cost. (Worked out once for each stretch between buys and sales that's asked about.) */
 function course(d: Money, sells: string): (day: string) => Had {
   const none: Had = { units: 0, cost: null }; if (!d.trades?.length) { const had = { units: d.units ?? 0, cost: costOf(d, d.units, d.each, sells) }; return (day) => d.since && d.since <= day ? had : none; }
-  const splits = splitsSaid(d), steps = [...new Set(d.trades.map((t) => t.on))].sort(), had = new Map<string, Had>();
+  const steps = [...new Set(d.trades.map((t) => t.on))].sort(), had = new Map<string, Had>();
   return (day) => {
     const on = steps.findLast((s) => s <= day); if (!on) return none; let h = had.get(on);
-    if (!h) { const p = pooled(d.trades!.filter((t) => t.on <= on)); had.set(on, h = { units: unitsOn(d, on, splits) ?? 0, cost: costOf(d, p.units, p.each, sells) }); } return h;
+    if (!h) { const p = pooled(d.trades!.filter((t) => t.on <= on)); had.set(on, h = { units: unitsOn(d, on) ?? 0, cost: costOf(d, p.units, p.each, sells) }); } return h;
   };
 }
 

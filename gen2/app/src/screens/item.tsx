@@ -15,6 +15,7 @@ import { ShareSheet } from '../parts/fit/share.tsx';
 import { ItemRow, useOwnScreen } from '../parts/item.tsx';
 import { hrefOf, type Moment } from '../parts/kinds.ts';
 import { LinkSheet } from '../parts/link.tsx';
+import { useNames, withName } from '../parts/names.ts';
 import { useNow } from '../parts/now.ts';
 import { removedSaid } from '../parts/removed.ts';
 import { writable } from '../parts/rights.ts';
@@ -68,19 +69,19 @@ function Whole({ item, linked, weather, history, on }: { item: Item; linked: Bri
 
 /** Facts drawn: names and addresses are ways to somewhere. */
 export function Known({ facts }: { facts: Fact[] }) {
-  const names = useRoute('people.list', facts.some((f) => f.people) ? {} : null, { fresh: 60e3 }).data?.people ?? [], { spaces } = useSpaces(), mine = me.value?.account, member = (id: string) => id === mine ? 'You' : spaces.flatMap((s) => s.members).find((m) => m.account === id)?.name.split(' ')[0] ?? 'Someone';
+  const names = useRoute('people.list', facts.some((f) => f.people) ? {} : null, { fresh: 60e3 }).data?.people ?? [], called = useNames();
   // (names and addresses are in a column too, unless they're as long as the words that have a line to themselves: see Facts)
   const to = (name: string, ways: Way[]): [string, ComponentChildren, 'long'?] => [name, <Links items={ways} />, ways.map((w) => w.label).join(', ').length > 44 ? 'long' : undefined];
   const all = facts.flatMap((f): [string, ComponentChildren, 'long'?][] => {
     if (f.people) { const ways = f.people.flatMap((id) => { const p = names.find((x) => x.id === id); return p ? [{ label: p.name, href: `/people/${id}` }] : []; }); return ways.length ? [to(f.name, ways)] : []; }
-    if (f.accounts) return [[f.name, `${listOf(f.accounts.map(member))}, ${f.text}`]]; if (f.ways) return [to(f.name, f.ways)]; return [[f.name, f.words ? <Written>{f.words}</Written> : f.text]];
+    if (f.accounts) return [[f.name, `${listOf(f.accounts.map(called.of))}, ${f.text}`]]; if (f.ways) return [to(f.name, f.ways)]; return [[f.name, f.words ? <Written>{f.words}</Written> : f.text]];
   });
   return all.length ? <Facts items={all} /> : null;
 }
 /** Who can make which time. Anyone who can see it can answer; whoever may change it can settle it. */
 function Votes({ item, may }: { item: Extract<Item, { type: 'event' }>; may: boolean }) {
-  const { zone, now } = useNow(), who = me.value?.account ?? '', { spaces } = useSpaces(), poll = item.data.poll!, all = votesOf(item, { zone, now }, who), members = spaces.find((s) => s.id === item.space)?.members ?? [], name = (id: string) => id === who ? 'you' : members.find((m) => m.account === id)?.name.split(' ')[0] ?? 'someone';
-  if (poll.settled) return null; const said = (yes: string[]) => { const n = listOf([...yes].sort((x, y) => Number(y === who) - Number(x === who)).map(name)); return n ? `${n.charAt(0).toUpperCase()}${n.slice(1)} can` : 'No one has said yes yet'; };
+  const { zone, now } = useNow(), who = me.value?.account ?? '', names = useNames(), poll = item.data.poll!, all = votesOf(item, { zone, now }, who), name = (id: string) => id === who ? 'you' : names.of(id).replace(/^Someone who/, 'someone who');
+  if (poll.settled) return null; const said = (yes: string[]) => { const n = listOf([...yes].sort((x, y) => Number(y === who) - Number(x === who)).map(name)); return n ? withName(`${n.charAt(0).toUpperCase()}${n.slice(1)}`, 'can') : 'No one has said yes yet'; };
   return <div><Label>Which time?</Label><Stack gap={3}><Rows>{all.map((o) => <Row key={o.id} wrap title={o.when} detail={o.past ? 'That time has gone' : said(o.yes)} end={!o.past && <Acts title={o.when} actions={[{ kind: 'vote', label: o.mine ? 'I can’t' : 'I can', route: 'items.vote', params: { id: item.id }, body: { option: o.id, yes: !o.mine } }]} />} />)}</Rows>
     {may && all.some((o) => o.yes.length && !o.past) && <Settle item={item} all={all.filter((o) => o.yes.length && !o.past)} />}<NeedsConnection>Voting needs a connection.</NeedsConnection></Stack></div>;
 }

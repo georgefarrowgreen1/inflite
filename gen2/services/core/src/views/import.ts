@@ -4,7 +4,7 @@ import { newId, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { said, type Together } from '../journal.ts';
 import { Stale, change, commit, dataOf, explain, journalled, settled, toItem, type Row, type Write } from '../store.ts';
-import { paying, putDown, type Pay } from '../pays.ts';
+import { COUNTS, paying, putDown, type Pay } from '../pays.ts';
 import { current, paidPatch } from './day.ts';
 import { alike, pastOf, reach, type Round } from './rhythm.ts';
 import { clip, count, dayName, listOf, money } from './say.ts';
@@ -27,18 +27,20 @@ export function freshOf(rows: Payment[], refs: string[], account: string): { p: 
   const top = new Map<string, number>(); for (const k of known) { const at = `${k.at}|${k.payee}`; top.set(at, Math.max(top.get(at) ?? -1, k.nth)); }
   return fresh.map((p) => { const at = `${p.date}|${p.amount}|${p.currency}|${payeeKey(p.payee).slice(0, 80)}`, nth = (top.get(at) ?? -1) + 1; top.set(at, nth); return { p, ref: refOf(account, p, nth) }; });
 }
+/** A payment that's here and says which day of which bill it was for. If the bill's still waiting for that day, reading it stopped between the two, and goes on from there. */
+const downAs = (bill: string, on: string, p: Pick<Payment, 'date' | 'amount' | 'currency'>) => `${bill} ${on} ${p.date} ${p.amount} ${p.currency}`;
 export interface Settles { row: Row; due: string; p: Payment; /** the days before it that nothing was found for */ missed: string[] }
 /** Unpaid bills these payments settle, in the order they're paid: the same money going the same way, near the day, to a payee that sounds like it; or to
  *  anyone, on the day itself, if it's the only one. A bill that comes round is there once for each day of it that's been paid. */
-export function settles(rows: { row: Row; item: Cash }[], all: Payment[], fresh: Set<Payment>, zone: string, today: string): Settles[] {
+export function settles(rows: { row: Row; item: Cash }[], all: Payment[], fresh: Set<Payment>, zone: string, today: string, /** what's down for a day of one of them already: `downAs` */ down: ReadonlySet<string> = new Set()): Settles[] {
   const span = all.map((p) => p.date).sort(), first = span[0] ?? '', last = span.at(-1) ?? '';
   const sums = new Map<string, Payment[]>(), used = new Set<Payment>(), out: Settles[] = [], left = new Map<Row, Cash>(); for (const p of all) { const sum = `${p.amount} ${p.currency}`, had = sums.get(sum); if (had) had.push(p); else sums.set(sum, [p]); }
   /** How many days before and after the day it's due a payment can be for it. */
   const either = (row: Row, { data: d }: Cash, due: string) => reach(due, d.repeat ? nextDay(d.repeat, d.due!, due, shortOf(row)) : null);
   const pays = (row: Row, i: Cash, due: string, named: boolean, its: (p: Payment) => boolean = () => true): Payment | undefined => {
     const d = i.data, { early, late } = either(row, i, due);
-    // (a bill that comes again has moved on once it's paid, so only a payment that's new here can settle it)
-    const near = (sums.get(`${d.amount} ${d.currency}`) ?? []).filter((p) => !used.has(p) && its(p) && (!d.repeat || fresh.has(p)) && daysFrom(due, p.date) >= -early && daysFrom(due, p.date) <= late);
+    // (a bill that comes again has moved on once it's paid, so only a payment that's new here can settle it, or one that's down for this very day)
+    const near = (sums.get(`${d.amount} ${d.currency}`) ?? []).filter((p) => !used.has(p) && its(p) && (!d.repeat || fresh.has(p) || down.has(downAs(row.id, due, p))) && daysFrom(due, p.date) >= -early && daysFrom(due, p.date) <= late);
     const name = [i.title, d.payee ?? ''].join(' '), away = (p: Payment) => Math.abs(daysFrom(due, p.date)), sure = near.filter((p) => alike(p.payee, name) || (d.payee && alike(p.payee, d.payee))).sort((a, b) => away(a) - away(b))[0], only = near.filter((p) => away(p) <= 2);
     return named ? sure : only.length === 1 && near.length === 1 ? only[0] : undefined;
   };
@@ -75,7 +77,7 @@ type Pays = NonNullable<ItemData['money']['pays']>;
 /** New payments that were surely for a day a bill has already moved on from: the same amount, to who it's to. Any that aren't so sure are asked about on the bill itself. */
 async function earlier(c: Ctx, bills: { row: Row; item: Cash }[], fresh: Payment[], zone: string, today: string): Promise<Map<Payment, Pays>> {
   const out = new Map<Payment, Pays>(), round = bills.filter(({ item: { data: d } }) => d.repeat && d.due && d.amount); if (!round.length || !fresh.length) return out;
-  const { results } = await c.env.DB.prepare("SELECT data FROM items WHERE deleted IS NULL AND type = 'money' AND json_extract(data, '$.pays.bill') IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(round.map((x) => x.row.id))).all<Pick<Row, 'data'>>(), taken = new Map<string, Set<string>>(), sums = new Map<string, Payment[]>();
+  const { results } = await c.env.DB.prepare(`SELECT data FROM items WHERE deleted IS NULL AND type = 'money' AND json_extract(data, '$.pays.bill') IN (SELECT value FROM json_each(?1)) AND ${COUNTS}`).bind(JSON.stringify(round.map((x) => x.row.id))).all<Pick<Row, 'data'>>(), taken = new Map<string, Set<string>>(), sums = new Map<string, Payment[]>();
   for (const { bill, on } of results.map((r) => dataOf<'money'>(r).pays!)) { const had = taken.get(bill); if (had) had.add(on); else taken.set(bill, new Set([on])); } for (const p of fresh) { const sum = `${p.amount} ${p.currency}`, had = sums.get(sum); if (had) had.push(p); else sums.set(sum, [p]); }
   for (const { row, item: { title, data } } of round) for (const { payment, on } of pastOf({ title, data, ...(data.paid ? { paidOn: dayAt(zone, Date.parse(data.paid)) } : {}), how: shortOf(row) } satisfies Round, (sums.get(`${data.amount} ${data.currency}`) ?? []).filter((p) => !out.has(p)).map((p) => ({ p, id: '', on: p.date, payee: p.payee, amount: p.amount, currency: p.currency })), today, taken.get(row.id))) out.set(payment.p, { bill: row.id, on });
   return out;
@@ -96,7 +98,8 @@ export const importViews: Pick<Handlers<'core', Env>, 'money.import'> = {
     // (one that was removed here is still known, so sending the file again doesn't bring it back)
     const refs = (await db.prepare("SELECT ref FROM items WHERE owner = ?1 AND source = 'statement' AND ref >= ?2 AND ref < ?3").bind(c.actor.account, `${account}|${first}`, `${account}|${last}~`).all<{ ref: string }>()).results.map((r) => r.ref), fresh = freshOf(s.rows, refs, account);
     const { results: open } = await db.prepare("SELECT i.* FROM items i LEFT JOIN members m ON m.space = i.space AND m.account = ?1 WHERE i.deleted IS NULL AND (i.readonly = 0 OR json_extract(i.data, '$.repeat') IS NULL) AND i.type = 'money' AND json_extract(i.data, '$.kind') IN ('bill', 'subscription') AND (i.space = ?1 OR m.role IN ('owner', 'edit'))").bind(c.actor.account).all<Row>(), bills = open.map((row) => ({ row, item: toItem(row, c.actor) as Cash }));
-    const paid = settles(bills.filter((x) => x.item.data.kind === 'bill'), s.rows, new Set(fresh.map((x) => x.p)), zone, today);
+    const { results: were } = await db.prepare("SELECT all_day, data FROM items WHERE owner = ?1 AND deleted IS NULL AND source = 'statement' AND ref >= ?2 AND ref < ?3 AND json_extract(data, '$.pays') IS NOT NULL").bind(c.actor.account, `${account}|${first}`, `${account}|${last}~`).all<Pick<Row, 'all_day' | 'data'>>(), down = new Set(were.map((r) => { const d = dataOf<'money'>(r); return downAs(d.pays!.bill, d.pays!.on, { date: r.all_day!, amount: d.amount, currency: d.currency }); }));
+    const paid = settles(bills.filter((x) => x.item.data.kind === 'bill'), s.rows, new Set(fresh.map((x) => x.p)), zone, today, down);
     const pays = new Map<Payment, Pays>(paid.map((x) => [x.p, { bill: x.row.id, on: x.due }])), marked = await earlier(c, bills, fresh.map((x) => x.p).filter((p) => !pays.has(p)), zone, today); for (const [p, x] of marked) pays.set(p, x);
     const missedOf = (row: Row) => paid.flatMap((x) => x.row === row ? x.missed : []), rows = [...new Set(paid.map((x) => x.row))];
     const answer = { found: s.rows.length, fresh: fresh.length, first, last, sample: s.rows.toSorted((a, b) => a.date < b.date ? 1 : -1).slice(0, 8).map((r) => ({ date: r.date, payee: r.payee, amount: r.amount, currency: r.currency })), matched: rows.length, marked: marked.size, passed: rows.flatMap((row) => missedOf(row).length ? [{ title: row.title, days: missedOf(row) }] : []), skipped: s.skipped }; if (!c.body.save) return answer; const entry = said(c, c.actor.account, `Read ${count(fresh.length, 'payment')} from your ${name} statement`, 'you', c.actor.name);
@@ -108,7 +111,7 @@ export const importViews: Pick<Handlers<'core', Env>, 'money.import'> = {
     const told = fresh.length ? journalled(db, [{ ...entry, after: JSON.stringify({ type: 'money' } satisfies Together) }]) : [];
     try { for (let i = 0; i < writes.length; i += LOT) { const lot = writes.slice(i, i + LOT); await commit(db, lot, i ? [] : told); c.touch(c.actor.account, 'items', lot[lot.length - 1]!.now.seq); } }
     catch (e) { if (e instanceof Stale) throw new Refused('busy', 'That statement is being read somewhere else too. Try again in a moment.'); throw e; }
-    const settledBy: NonNullable<Together['bills']> = [], found = await already(c, paid, new Set(fresh.map((x) => x.p)), account); try { for (const row of rows) {
+    let again = false; const settledBy: NonNullable<Together['bills']> = [], found = await already(c, paid.filter((x) => !down.has(downAs(x.row.id, x.due, x.p))), new Set(fresh.map((x) => x.p)), account); try { for (const row of rows) {
       // (however many times it was paid, it's one change, and one to undo)
       const its = paid.filter((x) => x.row === row), p = its[0]!.p, missed = missedOf(row), data = its.reduce<{ i: Cash; patch: Record<string, unknown> }>(({ i, patch }, x) => ({ i: after(i, x.due, x.p, shortOf(row), zone, c.actor.account), patch: { ...patch, ...paidPatch(i, x.due, instantOn(zone, x.p.date, '12:00'), shortOf(row), { who: c.actor.account, on: x.p.date }) } }), { i: toItem(row, c.actor) as Cash, patch: {} }).patch;
       try { const { journal } = await change(c, row.id, { version: row.version, data }, { say: `Marked “${clip(row.title, 80)}” paid: ${money(p.amount, p.currency)}${its.length > 1 ? `, ${its.length} times` : ''}${row.space === c.actor.account ? ` ${p.amount > 0 ? 'came into' : 'left'} your ${name} account` : ''}${missed.length ? `. Nothing was found for ${missed.length > 3 ? count(missed.length, 'other day') : listOf(missed.map((d) => dayName(d, '')))}` : ''}` }); settledBy.push({ id: journal, title: clip(row.title, 80) }); }
@@ -117,7 +120,12 @@ export const importViews: Pick<Handlers<'core', Env>, 'money.import'> = {
       catch (e) { if (!(e instanceof Refused) || !['changed_elsewhere', 'not_found', 'not_allowed', 'cannot'].includes(e.code)) throw e; answer.matched--; answer.passed = answer.passed.filter((x) => x.title !== row.title || x.days.join() !== missed.join()); }
     } }
     // (so that taking the reading back takes this back too)
-    finally { if ((settledBy.length || balance || found.length) && fresh.length) await db.prepare('UPDATE journal SET after = ?2 WHERE id = ?1').bind(entry.id, JSON.stringify({ type: 'money', bills: settledBy, balance, ...(found.length ? { pays: found } : {}) } satisfies Together)).run(); }
-    return fresh.length ? { ...answer, journal: entry.id } : answer;
+    finally {
+      const after = JSON.stringify({ type: 'money', bills: settledBy, balance, ...(found.length ? { pays: found } : {}) } satisfies Together);
+      if (fresh.length) { if (settledBy.length || balance || found.length) await db.prepare('UPDATE journal SET after = ?2 WHERE id = ?1').bind(entry.id, after).run(); }
+      // (nothing new was in it, but it settled something: that's told, and is one thing to undo)
+      else if (again = settledBy.length > 0 || found.length > 0) await db.batch(journalled(db, [{ ...entry, say: `Read your ${name} statement again${settledBy.length ? `, and marked ${count(settledBy.length, 'bill')} paid` : ''}`, after }]));
+    }
+    return fresh.length || again ? { ...answer, journal: entry.id } : answer;
   },
 };

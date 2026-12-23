@@ -31,20 +31,21 @@ export function sourceOf(env: Env): Source {
     const j = await ask(`/v8/finance/chart/${encodeURIComponent(symbol)}?${query}`); if (j === null) return null; const c = read(j); if (c) return c;
     if (text(obj(obj(obj(j).chart).error).code) === 'Not Found') return null; throw new Unclear('Its answer couldn’t be read');
   }
-  /** (nothing at that address isn't "nothing by that name") */
-  async function search<T>(query: string, name: string, read: (x: Record<string, unknown>) => T | null): Promise<T[]> {
-    const all = obj(await ask(`/v1/finance/search?${query}&listsCount=0`))[name]; if (!Array.isArray(all)) throw new Error('Its answer couldn’t be read'); return all.flatMap((x) => read(obj(x)) ?? []);
+  /** (nothing at that address isn't "nothing by that name". Nor are rows that none of can be made out, for which `read` gives nothing at all: null is one that's only left out) */
+  async function search<T>(query: string, name: string, read: (x: Record<string, unknown>) => T | null | undefined): Promise<T[]> {
+    const all = obj(await ask(`/v1/finance/search?${query}&listsCount=0`))[name]; if (!Array.isArray(all)) throw new Error('Its answer couldn’t be read');
+    const rows = all.map((x) => read(obj(x))); if (rows.length && rows.every((r) => r === undefined)) throw new Unclear('Its answer couldn’t be read'); return rows.flatMap((r) => r ?? []);
   }
   return {
     id: 'yahoo', credit: 'Prices from Yahoo Finance, which may be delayed.', news: env.PRICES_NEWS === 'yes',
     chart: (symbol, range) => charted(symbol, `${SPANS[range]}&includePrePost=false`, (j) => readChart(j, symbol, range)),
     history: (symbol) => charted(symbol, 'range=max&interval=3mo&events=div,split', readHistory),
-    find: (words) => search(`q=${encodeURIComponent(words)}&quotesCount=12&newsCount=0&enableFuzzyQuery=false&region=GB&lang=en-GB`, 'quotes', (x): Found | null => {
-      const symbol = text(x.symbol).toUpperCase(), type = text(x.quoteType); if (!SYMBOL.test(symbol) || !LISTED.has(type)) return null; const long = text(x.longname) || text(x.shortname), kind: Kind = kindOf(type, long, symbol);
+    find: (words) => search(`q=${encodeURIComponent(words)}&quotesCount=12&newsCount=0&enableFuzzyQuery=false&region=GB&lang=en-GB`, 'quotes', (x): Found | null | undefined => {
+      const symbol = text(x.symbol).toUpperCase(), type = text(x.quoteType); if (!symbol || !type) return undefined; if (!SYMBOL.test(symbol) || !LISTED.has(type)) return null; const long = text(x.longname) || text(x.shortname), kind: Kind = kindOf(type, long, symbol);
       return { symbol, name: nameOf(long, kind, symbol), kind, where: placeOf(x.exchange, x.exchDisp) };
     }),
-    stories: (words) => search(`q=${encodeURIComponent(words)}&quotesCount=0&newsCount=8&region=GB&lang=en-GB`, 'news', (x): Story | null => {
-      const title = text(x.title).slice(0, 300), url = secure(x.link), at = num(x.providerPublishTime); if (!title || !url || at === null || !(at > 0 && at < 4e9)) return null;
+    stories: (words) => search(`q=${encodeURIComponent(words)}&quotesCount=0&newsCount=8&region=GB&lang=en-GB`, 'news', (x): Story | undefined => {
+      const title = text(x.title).slice(0, 300), url = secure(x.link), at = num(x.providerPublishTime); if (!title || !url || at === null || !(at > 0 && at < 4e9)) return undefined;
       return { title, url, by: text(x.publisher).slice(0, 100), at: Math.round(at * 1000), about: list(x.relatedTickers).map((t) => text(t).toUpperCase()).filter((t) => SYMBOL.test(t)).slice(0, 8) };
     }),
   };

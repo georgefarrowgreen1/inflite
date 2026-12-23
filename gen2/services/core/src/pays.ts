@@ -6,6 +6,8 @@ import { Stale, canEdit, commit, dataOf, findAll, settled, type Row, type Write 
 /** One payment, and the day of the bill it was for. */
 export interface Pay { id: string; bill: string; on: string }
 type Pays = ItemData['money']['pays'];
+/** Whether a payment counts for the bill it names: only from whoever's bill it is, or someone who may change things where it's kept. Anyone else's says nothing of it. */
+export const COUNTS = "EXISTS (SELECT 1 FROM items b WHERE b.id = json_extract(items.data, '$.pays.bill') AND (b.owner = items.owner OR EXISTS (SELECT 1 FROM members m WHERE m.space = b.space AND m.account = items.owner AND m.role IN ('owner', 'edit'))))";
 /** The payment as it'll be. (No source is told: which of someone's bills it was for is only InFlite's.) */
 export const paying = (c: Ctx, was: Row, pays: Pays): Write => { const { pays: _, ...d } = dataOf<'money'>(was); return { was, now: settled({ ...was, data: JSON.stringify(pays ? { ...d, pays } : d), version: was.version + 1, updated: +c.now }) }; };
 /** A statement can have settled thousands, so they go in lots. */

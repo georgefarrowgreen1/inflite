@@ -55,9 +55,9 @@ test('with no buys, it’s from the day someone said; with neither, nobody can s
   const h = { divs: divs([['2026-03-10', .5], ['2026-09-10', .25]]), ...none }; assert.deepEqual(paidTo({ units: 10, since: '2026-04-01' }, h, '2026-12-23')!.map((g) => g.amount), [2.5]); assert.deepEqual(paidTo({ units: 10, since: '2026-03-10' }, h, '2026-12-23')!.length, 1);
   assert.equal(paidTo({ units: 10 }, h, '2026-12-23'), null); assert.equal(paidTo({ units: 10, trades: [] }, h, '2026-12-23'), null); assert.deepEqual(paidTo({ units: 10, since: '2026-04-01' }, { divs: [], ...none }, '2026-12-23'), []);
 });
-test('across a split: the source’s old dividends are as today’s shares, and so is what was held', () => {
+test('across a split: the source’s old dividends are as today’s shares, and so is what was held once they’ve said it split', () => {
   const h = { divs: divs([['2026-01-10', .1], ['2026-09-10', .1]]), splits: [{ on: '2026-06-03', times: 10 }] };
-  for (const more of [[], [{ id: 'split-2026-06-03', on: '2026-06-03', times: 10 }]]) assert.deepEqual(paidTo({ trades: [{ id: 'a', on: '2025-01-01', units: 12, price: 50 }, ...more] }, h, '2026-12-23')!.map((g) => g.units), more.length ? [120, 120] : [120, 12]);
+  for (const more of [[], [{ id: 'split-2026-06-03', on: '2026-06-03', times: 10 }]]) assert.deepEqual(paidTo({ trades: [{ id: 'a', on: '2025-01-01', units: 12, price: 50 }, ...more] }, h, '2026-12-23')!.map((g) => g.units), more.length ? [120, 120] : [12, 12], 'and until they have, how many they typed is how many there were');
 });
 
 for (const c of cases.taxYears) test(`tax year: ${c.it}`, () => { const { it, day, ...want } = c; void it; assert.deepEqual(taxYearOf(day), want); assert.deepEqual(taxYear(c.start), want); });

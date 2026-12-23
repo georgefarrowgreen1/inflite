@@ -16,7 +16,7 @@ import { alertsOf, keepAlerts, onlyOwn } from './own-alerts.ts';
 import { canEdit, mayRead, mayWrite, visible } from './spaces.ts';
 import { swapped, taken } from './stored.ts';
 import { tidied } from './views/pool.ts';
-import { dayAt, nextDay, timeAt, instantOn, zoneOr } from './views/when.ts';
+import { addDays, dayAt, nextDay, timeAt, instantOn, zoneOr } from './views/when.ts';
 import { quoted, sayChanged, sayMade, sayRemoved, wordsOf } from './words.ts';
 export { brief, whenOf } from './words.ts';
 export { visible, canEdit, mayRead, mayWrite, typesFor } from './spaces.ts';
@@ -98,6 +98,15 @@ export const sameAlerts = (a: Row, b: Row) => JSON.stringify(sorted(alertsOf(a))
 export const onlyAlerts = (was: Row, now: Row) => contentOf(was) === contentOf(now) && !sameAlerts(was, now);
 export const ALERT_SAID = 'Changed a price alert';
 export function sorted(v: unknown): unknown { return Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, sorted(x)])) : v; }
+
+/** What a person or an app writes of what they hold has to be able to be so. (What's here already, or comes from where it's kept, is left as it is.) */
+export function sensible(c: Ctx, was: Row | null, now: Row): Row {
+  if (now.type !== 'money') return now; const d = dataOf<'money'>(now), b = was?.type === 'money' ? dataOf<'money'>(was) : null;
+  if (d.units !== undefined && d.units < 0 && d.units !== b?.units) throw new Refused('bad_request', 'There can’t be fewer than none.', { field: 'data.units' });
+  // (a day's grace: it's tomorrow already somewhere)
+  const last = addDays(dayAt('Europe/London', +c.now), 1), had = new Set((b?.trades ?? []).map((t) => `${t.id} ${t.on}`)), ahead = d.since && d.since > last && d.since !== b?.since ? 'since' : d.trades?.some((t) => t.on > last && !had.has(`${t.id} ${t.on}`)) ? 'trades' : null;
+  if (ahead) throw new Refused('bad_request', 'That day hasn’t come yet.', { field: `data.${ahead}` }); return now;
+}
 
 /* ---- writing ---- */
 export interface Entry { id: string; at: number; account: string; space: string; item: string | null; by: By; who: string; why: string | null; say: string; did: 'made' | 'changed' | 'removed' | 'said'; before: string | null; after: string | null; version: number | null; plan: string | null; undoes: string | null }
@@ -188,6 +197,8 @@ export function gen1For(r: Pick<Row, 'type' | 'space' | 'sealed' | 'data' | 'sta
   if (r.type === 'money') return (d.kind === 'holding' && !!d.symbol && (!!d.units || !!(d.trades as unknown[] | undefined)?.length)) || (d.kind === 'account' && d.currency === 'GBP' && (d.amount as number) >= 0) ? 'gen1-markets' : null;
   return null;
 }
+/** A holding of something with a price, with none left: one that's there already goes on there as followed. Only a new one has no place there. */
+const noneLeft = (r: Row) => { if (r.type !== 'money') return false; const d = dataOf<'money'>(r); return d.kind === 'holding' && !!d.symbol; };
 /** Kept here only: a source that doesn't know of these isn't told, and what it says doesn't clear them. */
 export const OURS: Record<ItemType, string[]> = { person: ['account', 'birthday', 'same'], event: ['leave', 'poll', 'people', 'alerts', 'series', 'except'], task: ['list', 'from', 'alert'], place: ['home', 'saved'], document: ['folder', 'expires'], message: [], activity: ['route', 'indoor'], money: ['paid', 'from', 'category', 'split', 'owed', 'order', 'shares', 'pays'], trip: ['packing'] };
 const STORED = ['file', 'mime', 'size'];
@@ -236,7 +247,7 @@ function yours(c: Ctx, was: Row | null, now: Row, why: Why): void {
 
 type Sent = Parameters<typeof JSON.stringify>[0] & SendItem;
 /** The row a new item would be, checked as it will be when it's made. */
-export const laid = (c: Ctx, input: SendItem, id: string, space: string): Row => settled({ ...blank(id, input.type, c), title: input.title, space, starts: input.starts ? ms(input.starts) : null, ends: input.ends ? ms(input.ends) : null, all_day: input.allDay ?? null, all_day_until: input.allDayUntil ?? null, links: JSON.stringify(input.links ?? []), data: JSON.stringify(input.data) });
+export const laid = (c: Ctx, input: SendItem, id: string, space: string): Row => sensible(c, null, settled({ ...blank(id, input.type, c), title: input.title, space, starts: input.starts ? ms(input.starts) : null, ends: input.ends ? ms(input.ends) : null, all_day: input.allDay ?? null, all_day_until: input.allDayUntil ?? null, links: JSON.stringify(input.links ?? []), data: JSON.stringify(input.data) }));
 async function drafted(c: Ctx, input: Sent, x: Extra, here: Set<string>, edits: Map<string, boolean>): Promise<Row> {
   if (!mayWrite(c.actor, input.type)) throw new Refused('not_allowed', 'That key isn’t allowed to do this.');
   const id = input.id ?? newId(prefixOf(input.type)), space = spaceOf(c.actor, input.space ?? 'me'), given = { ...(input.data as Record<string, unknown>) };
@@ -316,7 +327,7 @@ export async function change(c: Ctx, id: string, patch: ItemPatch, because: Why 
   if (was.type === 'document' && STORED.some((k) => patch.data && k in patch.data)) throw new Refused('cannot', 'Add a file by uploading it.', { field: 'data.file' });
   let next = patched(was, patch, c), again = false;
   if (was.type === 'task' && patch.data?.done && !dataOf<'task'>(was).done) { const d = dataOf<'task'>(next); again = rolled(d, c); if (again) next = { ...next, data: JSON.stringify(d) }; }
-  const now = settled(next);
+  const now = sensible(c, was, settled(next));
   if (now.space !== was.space && !await canEdit(c.env.DB, c.actor, now.space)) throw new Refused('not_allowed', 'You can’t add things to that space.');
   await keepAlerts(c.env.DB, c.actor.account, was, now); if (contentOf(now) === contentOf(was) && sameAlerts(now, was)) return { item: toItem(was, c.actor), row: was, journal: newId('jrn') }; // (an id of its own: the last one's would take back something else)
   return write(c, was, now, because, again ? `Finished “${was.title}”, which comes round again` : undefined);
@@ -334,7 +345,7 @@ export async function write(c: Ctx, was: Row, now: Row, because: Why = {}, say?:
   yours(c, was, now, because); const push = !HERE.has(was.source) && matters(was, now); if (push && was.readonly) throw new Refused('cannot', READONLY);
   if (now.space !== was.space) { await staysWith(c, was, now, undoes !== null); if (now.type === 'activity' && now.space !== now.owner && await onlyTheirs(c.env.DB, now.id)) throw new Refused('cannot', STRAVA, { field: 'space' }); }
   Object.assign(now, { version: was.version + 1, updated: +c.now }); const writes: Write[] = [], also: D1PreparedStatement[] = []; let still = '';
-  let other = false; const sealing = !!now.sealed && !was.sealed, away = push && was.source.startsWith('gen1-') && was.source === gen1For({ ...was, sealed: 0, space: was.owner }) && gen1For({ ...now, space: now.owner }) === null;
+  let other = false; const sealing = !!now.sealed && !was.sealed, away = push && was.source.startsWith('gen1-') && was.source === gen1For({ ...was, sealed: 0, space: was.owner }) && gen1For({ ...now, space: now.owner }) === null && !noneLeft(now);
   if (sealing && !HERE.has(was.source) && !was.source.startsWith('gen1-')) throw new Refused('cannot', 'This lives in another service, which can read it. Copy it into a new note to seal it.');
   // (sealed again with a newer account key, what the older one opens goes, as when it was first sealed. And it never goes back to an older one)
   const newer = was.sealed && now.sealed ? keyOf(now) - keyOf(was) : 0; if (newer < 0 && keyOf(now)) throw new Refused('cannot', 'That was sealed with a key you’ve replaced. Open InFlite again on the device that has it.', { field: 'data.sealed' });

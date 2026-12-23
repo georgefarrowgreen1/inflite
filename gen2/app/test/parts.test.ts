@@ -1,7 +1,7 @@
 // The parts every screen shares, apart from how they look: words, kinds, rights, and what's sent when something's added or changed.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Item } from '@inflite/contract'; import { ItemPatch, NewItem } from '@inflite/contract';
-import * as w from '../src/parts/words.ts'; import { detailOf, expiryName, glyphOf, hrefOf, kindOf, sourceOf, type Entry, type Space } from '../src/parts/kinds.ts'; import { copyOf, keptAs, mayEditIn, staysWith, whoSees, whyNot, writable } from '../src/parts/rights.ts';
+import * as w from '../src/parts/words.ts'; import { detailOf, expiryName, glyphOf, hrefOf, kindOf, sourceOf, type Entry, type Space } from '../src/parts/kinds.ts'; import { copyOf, keptAs, mayEditIn, staysWith, whoIsIn, whoSees, whyNot, writable } from '../src/parts/rights.ts';
 import { becauseSaid, entrySaid, saidOf, whenSaid } from '../src/parts/said.ts'; import { amountOf, begins, blank, bodyOf, check, draftOf, endDay, newItemOf, oftenOf, onlyThis, ownItemOf, patchOf, repeatOf, type Draft } from '../src/parts/draft.ts';
 
 const L = 'Europe/London', today = '2026-12-21', now = Date.parse('2026-12-21T13:05:00Z'), a = { zone: L, now };
@@ -56,6 +56,11 @@ test('who can see it, and who may change it', () => {
   assert.equal(whoSees('spc_h', all, 'acc_m'), 'You and Tom'); assert.equal(whoSees('spc_c', all, 'acc_m'), 'You and 4 others in Ride club'); assert.equal(whoSees('me', all, 'acc_m'), 'Only you');
   assert.equal(whyNot({ space: 'spc_h' }, all), null); assert.match(whyNot({ space: 'spc_c' }, all)!, /look at what’s in Ride club/); assert.match(whyNot({ space: 'me', readonly: true }, all)!, /doesn’t take changes/); assert.equal(mayEditIn('spc_new', all), false, 'not until it’s known'); assert.deepEqual(writable(all).map((s) => s.id), ['spc_h']);
   assert.match(keptAs({ space: 'me', sealed: true }, all, 'acc_m'), /^Sealed/); assert.equal(keptAs({ space: 'spc_h' }, all, 'acc_m'), 'Shared. You and Tom can see it.');
+});
+test('two with the same first name are told apart wherever a space names them', () => {
+  const s = space('spc_h', 'edit', ['Maya Okafor', 'Tom Reyes']), sam = (account: string, name: string, joined = '2026-01-01T00:00:00Z') => ({ account, name, role: 'edit' as const, joined }), two = [{ ...s, members: [...s.members, sam('acc_1', 'Sam Lee'), sam('acc_2', 'Sam Ito')] }], same = [{ ...s, members: [s.members[0]!, sam('acc_1', 'Sam Lee', '2026-03-01T00:00:00Z'), sam('acc_2', 'Sam Lee')] }];
+  assert.equal(whoSees('spc_h', two, 'acc_m'), 'You, Tom, Sam Lee and Sam Ito'); assert.equal(whoIsIn(two[0]!, 'acc_m'), 'Household. You, Tom, Sam Lee and Sam Ito'); assert.equal(whoIsIn(s, 'acc_m'), 'Household. You and Tom'); assert.equal(staysWith({ space: 'spc_h', owner: 'acc_2' }, 'me', two, 'acc_m'), 'Sam Ito added this, so only they can take it out of Home.');
+  assert.equal(whoSees('spc_h', same, 'acc_m'), 'You, Sam Lee, who joined in March and Sam Lee, who joined in January'); assert.equal(staysWith({ space: 'spc_h', owner: 'acc_1' }, 'me', same, 'acc_m'), 'Sam Lee, who joined in March, added this, so only they can take it out of Home.');
 });
 test('a thing stays with whoever added it, and that’s said before anyone presses anything', () => {
   const all = [space('spc_h', 'edit', ['Maya Okafor', 'Tom Reyes']), { ...space('spc_c', 'edit', ['Maya', 'Ada'], 'group') }], toms = { space: 'spc_h', owner: 'acc_t' };

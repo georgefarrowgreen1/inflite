@@ -36,7 +36,7 @@ export async function incomeOf(c: Pick<Ctx, 'env' | 'actor' | 'now'>, prices: ()
       const { i, d } = x, units = d.units ?? 0, h = counted(x) ? histories.get(x.symbol) : null, sells = quotes.get(x.symbol), q = sells?.value; silent ||= h === undefined; stale ||= h === undefined || !!h?.stale;
       if (!h) { left.add(i.title); continue; } if (!h.value.divs.length) continue; stale ||= sells === undefined || !!sells?.stale;
       const currency = sold(x), pounds = currency && rate(currency); if (!pounds) { const quiet = currency ? rates!.stale : sells === undefined; left.add(i.title); silent ||= quiet; stale ||= quiet; continue; } if (currency !== 'GBP') stale ||= rates!.stale;
-      const divs = marked(h.value.divs), one = { item: i.id, title: i.title }, held = d.held ? { held: d.held } : {}, pence = (n: number) => whole(n * pounds * 100);
+      const divs = marked(h.value.divs), one = { item: i.id, title: i.title, own: i.owner === me }, held = d.held ? { held: d.held } : {}, pence = (n: number) => whole(n * pounds * 100);
       const paid = paidTo(d, h.value, today), been = paid ?? [], due = units > 0 ? coming(divs, today) : []; if ([...been.map((g) => g.amount), ...due.map((p) => p.amount * units)].some((n) => !(pence(n) <= MOST))) { left.add(i.title); continue; }
       if (!paid && divs[0]!.on <= today) undated.add(i.title); for (const g of been) got.push({ ...one, on: g.on, each: g.each, units: g.units, amount: pence(g.amount), ...held, special: g.special });
       if (!due.length) continue; const each = due.reduce((n, p) => n + p.amount, 0), may = due.map((p) => ({ ...one, on: p.on, each: p.amount, units, amount: pence(p.amount * units), ...held, special: false, sure: false as const })); next.push(...may);
@@ -49,7 +49,7 @@ export async function incomeOf(c: Pick<Ctx, 'env' | 'actor' | 'now'>, prices: ()
     if (!got.length && !payers.length && silent) throw new Refused('source_down', 'Prices aren’t answering. Try again in a few minutes.');
   } else for (const x of all) left.add(x.i.title);
   // (what's shared with them is in what they see, but tax is one person's: only what's their own counts towards that)
-  const mine = new Set(all.filter((x) => x.i.owner === me).map((x) => x.i.id)), within = (p: { on: string }) => p.on >= from && p.on <= to; for (const g of got) if (within(g) && mine.has(g.item)) year[g.held === 'isa' || g.held === 'sipp' ? 'inside' : 'outside'] += g.amount;
+  const within = (p: { on: string }) => p.on >= from && p.on <= to; for (const g of got) if (within(g) && g.own) year[g.held === 'isa' || g.held === 'sipp' ? 'inside' : 'outside'] += g.amount;
   const years = [...new Set(got.map((g) => taxYearOf(g.on).start))].sort((a, b) => b - a), by = (way: 1 | -1) => (a: { on: string; title: string }, b: { on: string; title: string }) => a.on < b.on ? -way : a.on > b.on ? way : a.title < b.title ? -1 : a.title > b.title ? 1 : 0, only = <T extends { on: string }>(xs: T[]) => asked === undefined ? xs : xs.filter(within);
   return { got: only(got).sort(by(-1)), coming: only(next).sort(by(1)), payers: payers.sort((a, b) => b.year - a.year), year: { name, from, to, ...year, allowance: dividendAllowance(start) }, years, growth: growthOf(payers.map((p) => ({ year: p.year, growth: p.health?.growth ?? null }))), stale, left: [...left], undated: [...undated] };
 }

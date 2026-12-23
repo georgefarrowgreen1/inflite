@@ -2,7 +2,7 @@
 import type { Actor, AnswerOf, ItemData, ItemOf } from '@inflite/contract';
 import { gen1Json, iso, type Handlers } from '@inflite/server';
 import { broke, type Ctx, type Env } from '../env.ts';
-import { partsHere } from '../homes.ts';
+import { keptHere, partsHere } from '../homes.ts';
 import { pricesFor, type History, type Kept, type Quote, type Rates } from '../prices/index.ts';
 import { RATES_CREDIT } from '../prices/rates.ts';
 import { sessionOf } from '../prices/session.ts';
@@ -30,8 +30,8 @@ interface Older { held: Thing[]; watching: Thing[]; quotes: Map<string, Kept<Quo
 interface Markets { signedIn?: boolean; at?: number; holdings?: { symbol?: unknown; name?: unknown; qty?: unknown; cost?: unknown; since?: unknown; buys?: unknown }[]; rates?: Record<string, unknown>;
   quotes?: Record<string, { name?: string; price?: unknown; prev?: unknown; chg?: unknown; cur?: string; time?: unknown; tz?: string; kind?: string; ex?: string; stale?: boolean; open?: { start?: unknown; end?: unknown } | null } | undefined> }
 const real = (x: unknown): number | null => typeof x === 'number' && Number.isFinite(x) ? x : null;
-/** What it says, while their investments are still there. Null when they've moved, or it isn't answering: then what the connector brought is priced here. */
-async function markets(env: Env, actor: Actor): Promise<Markets | null> { if (!actor.gen1 || (await partsHere(env.DB, actor.account)).has('gen1-markets')) return null; try { return await gen1Json<Markets>(env, actor, 'markets', '/api/markets/me'); } catch { return null; } }
+/** What it says, while their investments are still there. Null when they've moved, when they've disconnected it and kept what it gave, or when it isn't answering: then what's here is priced here. */
+async function markets(env: Env, actor: Actor): Promise<Markets | null> { if (!actor.gen1) return null; const [here, kept] = await Promise.all([partsHere(env.DB, actor.account), keptHere(env.DB, actor.account, 'gen1-markets')]); if (kept || here.has('gen1-markets')) return null; try { return await gen1Json<Markets>(env, actor, 'markets', '/api/markets/me'); } catch { return null; } }
 function older(m: Markets | null, kept: readonly Cash[], now: number): Older | null {
   if (!m?.signedIn || !Array.isArray(m.holdings)) return null;
   const quotes: Older['quotes'] = new Map(), rates = Object.fromEntries(Object.entries(m.rates ?? {}).flatMap(([c, n]) => real(n) !== null && real(n)! > 0 ? [[c, real(n)!]] : [])), held: Thing[] = [], watching: Thing[] = [];
@@ -51,8 +51,8 @@ const KINDS = ['share', 'trust', 'fund', 'index', 'crypto', 'currency'] as const
 /** Everything they hold and follow, at prices from here, and from the first InFlite for what's still there. */
 async function investments(c: Ctx, pricesOf: typeof pricesFor, items: Cash[], there: Markets | null, zone: string): Promise<Pick<Money, 'investments' | 'watching'>> {
   const by = +c.now, until = Date.now() + WAIT, left = () => Math.max(0, until - Date.now()), day = dayAt('Europe/London', by), own = (a: Cash, b: Cash) => Number(b.space === 'me') - Number(a.space === 'me');
-  // (what somebody else has shared from theirs isn't in this one's)
-  const brought = (i: Cash) => i.source === 'gen1-markets' && i.owner === c.actor.account, from = older(there, items.filter(brought), by), here = items.filter((i) => !(from && i.data.kind === 'holding' && brought(i))).sort(own), things = [...from?.held ?? [], ...here.filter((i) => i.data.kind === 'holding').map((i) => thingOf(i, zone))], kept = here.filter((i) => i.data.kind === 'watch' && symbolOf(i.data)).map((i) => thingOf(i, zone)), following = [...kept, ...from?.watching.filter((t) => !kept.some((k) => symbolOf(k.data) === t.data.symbol)) ?? []];
+  // (what somebody else has shared from theirs isn't in this one's. Nor is one added here until it's been told of it: that's counted here, unless it has one of those itself)
+  const brought = (i: Cash) => i.source === 'gen1-markets' && i.owner === c.actor.account, from = older(there, items.filter(brought), by), its = new Set(from?.held.map((t) => t.data.symbol)), here = items.filter((i) => !(from && i.data.kind === 'holding' && brought(i) && (i.ref || its.has(symbolOf(i.data) ?? undefined)))).sort(own), things = [...from?.held ?? [], ...here.filter((i) => i.data.kind === 'holding').map((i) => thingOf(i, zone))], kept = here.filter((i) => i.data.kind === 'watch' && symbolOf(i.data)).map((i) => thingOf(i, zone)), following = [...kept, ...from?.watching.filter((t) => !kept.some((k) => symbolOf(k.data) === t.data.symbol)) ?? []];
   const held = things.filter((t) => !sold(t.data)), priced = [...held.filter((t) => !asSaid(t)), ...following], want = [...new Set(priced.map((t) => symbolOf(t.data)!))].filter((s) => !from?.quotes.has(s)), abroad = (all: (string | undefined)[]) => [...new Set(all.flatMap((x) => x && x !== 'GBP' && !from?.rates[x] ? [x] : []))];
   let quotes: Known<Quote> = new Map(), rates: Kept<Rates> = { value: { on: '', per: {} }, at: by, stale: false }, paid: Known<History> = new Map(), ours = '', known: string[] = [];
   // (Money still opens, with its bills, whatever goes wrong with prices)
@@ -75,11 +75,13 @@ async function investments(c: Ctx, pricesOf: typeof pricesFor, items: Cash[], th
   };
   const watching = following.map((thing) => { const k = quotes.get(symbolOf(thing.data)!), q = k?.value ?? null; return row({ thing, value: null, change: q && moved(q, by), quote: q, stale: k?.stale ?? false, written: false }); });
   if (!w.lines.length) return { investments: null, watching };
+  // (one that wasn't there in time isn't in the answer. One there's no such thing as is, as nothing, and won't be there next time either)
+  const late = want.some((s) => !quotes.has(s)) || (rates.stale && known.some((x) => !rates.value.per[x]));
   const times = w.lines.flatMap((l) => !l.written && l.value !== null && l.quote?.time ? [l.quote.time] : []), written = w.lines.filter((l) => l.written && l.value !== null), given = written.some((l) => l.thing.given || l.thing.lately), typed = written.some((l) => !l.thing.given && !l.thing.lately);
   // (whoever gave what's in the total is said, and nobody who didn't)
   const credits = new Set([...w.lines.filter((l) => !l.written && l.value !== null).map((l) => from?.quotes.has(symbolOf(l.thing.data)!) ? CREDIT : ours), ...known.some((x) => rates.value.per[x]) && w.rates ? [RATES_CREDIT] : []]);
   const how = given ? typed ? 'as your connections last gave it, and as you wrote it down' : 'as your connections last gave it' : 'as you last wrote it down', credit = [...credits, written.length ? credits.size ? `The rest is ${how}.` : `${how[0]!.toUpperCase()}${how.slice(1)}.` : ''].filter(Boolean).join(' ');
-  return { watching, investments: { value: w.value, currency: w.currency, change: w.change, holdings: w.lines.map(row).sort((a, b) => (b.value ?? -1) - (a.value ?? -1)), priced: times.length ? iso(Math.max(...times)) : written.length ? iso(Math.min(...written.map((l) => l.thing.said))) : null, credit, stale: w.stale, rates: w.rates, left: w.left, cost: w.cost } };
+  return { watching, investments: { value: w.value, currency: w.currency, change: w.change, holdings: w.lines.map(row).sort((a, b) => (b.value ?? -1) - (a.value ?? -1)), priced: times.length ? iso(Math.max(...times)) : written.length ? iso(Math.min(...written.map((l) => l.thing.said))) : null, credit, stale: w.stale || late, rates: w.rates, left: w.left, cost: w.cost } };
 }
 
 /** With whatever gives the prices: the one there is, or one a test makes up. */

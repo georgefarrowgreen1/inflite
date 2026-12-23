@@ -39,11 +39,13 @@ export function short(trades: readonly Trade[], before?: readonly Trade[]): { sa
   const now = oversold(trades); if (!before) return now.all[0] ?? null; const was = oversold(before); if (now.missing <= was.missing + EPS) return null;
   return now.all.find((s) => { const o = was.all.find((x) => x.sale.id === s.sale.id); return !o || s.had < o.had - EPS || s.sale.units !== o.sale.units; }) ?? now.all[0] ?? null;
 }
-/** How many there were at the end of a day, counted as today's shares, as the source's old prices and dividends are: `splits` are
- *  those the source knows of. Null when nothing says when they were bought. (With no buys, how many is what they say it is now.) */
-export function unitsOn(d: Pick<Money, 'units' | 'trades' | 'since'>, day: string, splits: readonly { on: string; times: number }[]): number | null {
+/** How many there were at the end of a day, counted as today's shares, as the source's old prices and dividends are. Only the splits someone
+ *  has said happened are counted: one nobody's answered yet leaves how many they had as it is now, as the total does, so the line never falls
+ *  by what a split did to the price, and what's been paid on them is by the same number. Null when nothing says when they were bought. (With
+ *  no buys, how many is what they say it is now.) */
+export function unitsOn(d: Pick<Money, 'units' | 'trades' | 'since'>, day: string): number | null {
   if (!d.trades?.length) return d.since ? d.since <= day ? d.units ?? 0 : 0 : null;
-  return to8(splits.reduce((n, s) => s.on > day ? n * s.times : n, pooled(d.trades.filter((t) => t.on <= day)).units));
+  return to8(d.trades.reduce((n, t) => t.times !== undefined && t.on > day ? n * t.times : n, pooled(d.trades.filter((t) => t.on <= day)).units));
 }
 /** What a holding with buys and sales has to say beside them, whoever wrote it: they're in order, each is there once, and how many
  *  there are and what they cost come from them alone. Without any, nothing: how many is as it was typed. An empty list is none. */
