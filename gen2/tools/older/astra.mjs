@@ -14,7 +14,7 @@ const no = (status, error, more = {}) => json({ error, ...more }, status), GONE 
 /** A whole garage. `bike` is what it weighs, which is enough to tell one from another. */
 export const garage = (bike = 7.4) => ({ kit: [2, 1, 0, 1, 3, 0, 1, 0], style: { hair: 1, primary: '#c8f04b' }, psi: 70, bike, position: 'hoods', slots: [{ kit: [0, 0, 0, 0, 0, 0, 0, 0], style: {}, psi: 0 }, null, null] });
 /** A road from where it starts: metres east, up and south, never where that is. */
-export const road = (n = 400) => ({ line: Array.from({ length: n }, (_, i) => [i * 12, Math.round(400 + 300 * (1 - Math.cos(i / n * Math.PI))) / 10, i ? Math.round(900 * Math.sin(i / 40)) / 10 : 0]), flat: false, surface: 'Asphalt' });
+export const road = (n = 400) => ({ line: Array.from({ length: n }, (_, i) => [i * 12, Math.round(400 + 300 * (1 - Math.cos(i / n * Math.PI))) / 10, Math.round(900 * Math.sin(i / 40)) / 10 + 0]), flat: false, surface: 'Asphalt' });
 /** A whole run of a course: [tenths of a second, metres], a little slower uphill. */
 export const run = (course, secs) => { const n = 60, m = astraCourses[course]; return { seconds: secs, trace: Array.from({ length: n + 1 }, (_, i) => [Math.round(secs * 10 * i / n), i === n ? m : Math.round(m * (i / n + .02 * Math.sin(i / n * 2 * Math.PI)))]) }; };
 export const setGarage = (s, who, setup) => { const revision = (s.get(`garage/${who}`)?.revision ?? 0) + 1; s.put(`garage/${who}`, { revision, setup }); return revision; };

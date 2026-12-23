@@ -22,7 +22,7 @@ export function asked(args, known) {
   const [area, what, ...more] = plain; if (area === 'send' && !what) return { send: true, go: !!flags.go };
   if (flags.go) throw new Error('Only send takes --go.');
   const can = [...known, ...Object.keys(WITH).filter((a) => known.includes(WITH[a]))].sort(); if (!can.includes(area)) throw new Error(`${area ? `There’s nothing to practise for ${area} yet` : 'Say what to practise'}. ${can.length ? `There’s ${list(can)}.` : 'No area has a part in tools/older yet.'}`);
-  if (area === 'astra' && what === 'page' && !more.length) return { area, page: true };
+  if (area === 'astra' && what === 'page' && !more.length) return { page: area };
   if (more.length || what !== undefined && !Object.hasOwn(DO, what)) throw new Error(`After ${area}, say late, stop or back, or nothing to fill it.`);
   const o = { area, do: what ?? 'fill' }; if (what !== 'stop') { if (['as', 'after', 'times'].some((f) => f in flags)) throw new Error('--as, --after and --times are for stop.'); return o; }
   if ('as' in flags) { if (!/^[\w-]{1,30}$/.test(flags.as)) throw new Error('Say how after --as.'); o.as = flags.as; }
@@ -76,5 +76,5 @@ export async function send(site, { run = wrangler, say = console.log, go = false
 }
 
 if (import.meta.main) {
-  try { const site = siteOf('next'), all = await areas(), o = asked(process.argv.slice(2), Object.keys(all)), ok = o.page ? pasted(all[o.area].page()) : o.send ? await send(site, o) : await practise(site, o); if (!ok) process.exitCode = 1; } catch (e) { console.error(e.message); process.exitCode = 2; }
+  try { const site = siteOf('next'), all = await areas(), o = asked(process.argv.slice(2), Object.keys(all)), ok = o.page ? pasted(all[o.page].page()) : o.send ? await send(site, o) : await practise(site, o); if (!ok) process.exitCode = 1; } catch (e) { console.error(e.message); process.exitCode = 2; }
 }

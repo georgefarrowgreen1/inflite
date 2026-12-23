@@ -93,7 +93,8 @@ async function time(c: C, course: string, was: Carried | undefined, me: () => Pr
 async function times(c: C, x: Crossing, rows: Map<string, Carried>): Promise<boolean> {
   const db = c.env.DB, me = c.actor.account, so = keptOf(x).so ?? {}, asked = new Set(so.asked ?? []), from = Date.now(); let who = so.me, asks = 0; const asking = () => { asks++; };
   const note = async () => { await db.prepare("UPDATE crossings SET kept = json_set(kept, '$.so', json(?2)) WHERE account = ?1 AND area = 'astra' AND state <> 'back'").bind(me, JSON.stringify({ asked: [...asked], ...who === undefined ? {} : { me: who } })).run(); };
-  const mine = async () => { if (who === undefined) { asking(); who = (await ask<{ me?: { id?: string } | null }>(c, 'social', { op: 'read', owner: c.actor.gen1!.id }))?.me?.id ?? null; } return who; };
+  // (asked once, though two courses may want it at the same moment)
+  let being: Promise<string | null> | null = null; const mine = async () => who !== undefined ? who : who = await (being ??= (asking(), ask<{ me?: { id?: string } | null }>(c, 'social', { op: 'read', owner: c.actor.gen1!.id }).then((r) => r?.me?.id ?? null)));
   // (what couldn't be read is asked for again, once a go, when all the rest has been)
   const first = COURSES.filter((k) => !asked.has(k)), again = !first.length, todo = again ? [...rows.values()].filter((r) => r.kind === 'time' && r.state === 'stuck').map((r) => r.ref.slice(5)) : first;
   while (todo.length && asks < ASKS && Date.now() - from < LONG) {
