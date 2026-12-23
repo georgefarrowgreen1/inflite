@@ -79,7 +79,7 @@ export const weather: Mover = async (c) => {
   const writes = [
     ...news.length ? [db.prepare(`INSERT INTO carried (account, area, ref, kind, raw, more, state, at) SELECT ?1, 'weather', json_extract(w.value, '$.ref'), json_extract(w.value, '$.kind'), json_extract(w.value, '$.raw'), json_extract(w.value, '$.more'), json_extract(w.value, '$.state'), ?3 FROM json_each(?2) w WHERE true
       ON CONFLICT (account, area, ref, part) DO UPDATE SET kind = excluded.kind, raw = excluded.raw, more = excluded.more, state = excluded.state, item = NULL, here = NULL WHERE carried.state <> 'here'`).bind(me, JSON.stringify(news), now)] : [],
-    ...away.length ? [db.prepare(`DELETE FROM carried WHERE ${ME} AND ref IN (SELECT value FROM json_each(?2))`).bind(me, JSON.stringify(away))] : [],
+    ...away.length ? [db.prepare(`DELETE FROM carried WHERE ${ME} AND state <> 'here' AND ref IN (SELECT value FROM json_each(?2))`).bind(me, JSON.stringify(away))] : [],
     ...on ? [] : [db.prepare("INSERT INTO crossings (account, area, state, started) VALUES (?1, 'weather', 'copying', ?2) ON CONFLICT (account, area) DO UPDATE SET state = CASE WHEN crossings.state IN ('checked', 'on') THEN crossings.state ELSE 'copying' END, started = CASE WHEN crossings.state = 'back' THEN ?2 ELSE started END").bind(me, now)],
   ]; if (writes.length) await db.batch(writes);
   if (news.length || away.length) rows = await rowsOf(db, me);
