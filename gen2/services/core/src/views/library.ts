@@ -36,11 +36,11 @@ export function tripDays(i: Extract<Item, { type: 'trip' }>, zone: string): [str
 }
 const ticks = (i: Extract<Item, { type: 'document' }>, a: Around) => { const t = a.tasks.get(i.id), c = i.data.checks ?? []; return { done: c.filter((x) => x.done).length + (t?.done ?? 0), left: [...c.filter((x) => !x.done).map((x) => x.text), ...t?.left ?? []] }; };
 const base = (i: Item, detail: string, end: string): Brief => ({ id: i.id, type: i.type, title: i.title, ...sortOf(i), ...(detail ? { detail: clip(detail, 200) } : {}), ...(end ? { end: clip(end, 80) } : {}), space: i.space, ...(i.sealed ? { sealed: true } : {}), ...(i.space === 'me' ? {} : { shared: true }), source: i.source, updated: i.updated });
-function docDetail(i: Extract<Item, { type: 'document' }>, a: Around): string {
+function docDetail(i: Extract<Item, { type: 'document' }>, a: Around, units: Actor['units']): string {
   const d: Doc = i.data; if (i.sealed) return 'Only your devices can open this';
   if (d.expires) return expiry(d.expires, a.today);
   if (d.kind === 'folder') { const n = a.inside.get(i.id) ?? 0; return n ? count(n, 'thing') : 'Empty'; }
-  if (d.kind === 'route') return wayOf(d);
+  if (d.kind === 'route') return wayOf(d, units);
   if (d.kind === 'file') return d.size === undefined ? '' : sizeOf(d.size);
   const t = ticks(i, a), all = t.done + t.left.length; return all ? t.left.length ? `${t.done} of ${all} done` : 'All done' : firstLine(d.body && textOf(d.body));
 }
@@ -48,7 +48,7 @@ function docDetail(i: Extract<Item, { type: 'document' }>, a: Around): string {
 export function shelved(r: Row, actor: Actor, a: Around): Brief {
   const i = toItem(r, actor), shared = sharedWith(r.space, a);
   if (i.type === 'trip') { const d = tripDays(i, a.zone); return base(i, shared || (d ? spanName(d[0], d[1], a.today) : i.data.place ?? ''), 'Trip'); }
-  return i.type === 'document' ? base({ ...i, title: i.title || 'Untitled' }, docDetail(i, a) || shared, KIND[i.data.kind]) : base(i, shared, '');
+  return i.type === 'document' ? base({ ...i, title: i.title || 'Untitled' }, docDetail(i, a, actor.units) || shared, KIND[i.data.kind]) : base(i, shared, '');
 }
 /** The same thing as news from a shared space: what someone did to it lately, or what's left in it. */
 export function sharedRow(r: Row, actor: Actor, a: Around, now: number): Brief {
@@ -56,7 +56,7 @@ export function sharedRow(r: Row, actor: Actor, a: Around, now: number): Brief {
   if (i.type === 'trip') { const d = tripDays(i, a.zone); return base(i, news || (d ? spanName(d[0], d[1], a.today) : sharedWith(r.space, a)), i.data.parts.length ? count(i.data.parts.length, 'item') : 'Trip'); }
   if (i.type !== 'document') return base(i, news || '', '');
   const t = ticks(i, a); if (!i.data.expires && t.left.length + t.done) return base(i, t.left.length ? t.left.slice(0, 4).map((x) => x.replace(/\s+/g, ' ').trim()).join(', ') : 'All done', t.left.length ? `${t.left.length} left` : 'List');
-  return base({ ...i, title: i.title || 'Untitled' }, news || docDetail(i, a) || sharedWith(r.space, a), KIND[i.data.kind]);
+  return base({ ...i, title: i.title || 'Untitled' }, news || docDetail(i, a, actor.units) || sharedWith(r.space, a), KIND[i.data.kind]);
 }
 
 const WHERE = {

@@ -17,6 +17,8 @@
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none", "not_found_handling": "none" },
   "services": [
     { "binding": "IDENTITY", "service": "inflite2-identity" }, { "binding": "CORE", "service": "inflite2-core" }, { "binding": "MAIL", "service": "inflite2-mail" }, { "binding": "CHAT", "service": "inflite2-chat" }, { "binding": "LIVE", "service": "inflite2-live" }, { "binding": "ROUTES", "service": "inflite2-routes" },
+    // the status page, only to be told the owner's public keys. (It's sent by itself, and has to be there before this is)
+    { "binding": "STATUS", "service": "inflite2-status", "entrypoint": "Inside" },
     // the first generation, while both run
     { "binding": "GEN1", "service": "inflite-apps" }
   ],
@@ -27,9 +29,9 @@
     { "name": "RATE", "namespace_id": "4200", "simple": { "limit": 1200, "period": 60 } }, { "name": "RATE_5", "namespace_id": "4201", "simple": { "limit": 5, "period": 60 } }, { "name": "RATE_10", "namespace_id": "4202", "simple": { "limit": 10, "period": 60 } },
     { "name": "RATE_30", "namespace_id": "4203", "simple": { "limit": 30, "period": 60 } }, { "name": "RATE_120", "namespace_id": "4204", "simple": { "limit": 120, "period": 60 } }
   ],
-  // APPLE_APP: the iPhone app, once there is one. The owner's Apple team id, a dot, and its bundle id
+  // STATUS_ORIGIN: the status page's own address. APPLE_APP: the iPhone app, once there is one. The owner's Apple team id, a dot, and its bundle id
   // ALSO: the other addresses it answers at, comma separated, whether or not they're laid yet. SEND_ON: "1" once those that aren't ORIGIN only send people on
-  "vars": { "ORIGIN": "https://2.inflite.ai", "ALSO": "https://inflite.ai", "SEND_ON": "", "APPLE_APP": "" },
+  "vars": { "ORIGIN": "https://2.inflite.ai", "ALSO": "https://inflite.ai", "SEND_ON": "", "STATUS_ORIGIN": "https://status2.inflite.ai", "APPLE_APP": "" },
   // (HUB_KEY is optional: the first generation believes where a request came from only while its own Workers hold the same one, and today they hold none)
   "secrets": { "required": ["GEN2_KEY"] },
   "triggers": { "crons": ["41 3 * * *", "*/10 * * * *"] },
@@ -38,13 +40,13 @@
   "env": { "next": {
     "name": "inflite2-next-web", "workers_dev": false, "preview_urls": false,
     "routes": [{ "pattern": "2-next.inflite.ai", "custom_domain": true }],
-    "services": [{ "binding": "IDENTITY", "service": "inflite2-next-identity" }, { "binding": "CORE", "service": "inflite2-next-core" }, { "binding": "MAIL", "service": "inflite2-next-mail" }, { "binding": "CHAT", "service": "inflite2-next-chat" }, { "binding": "LIVE", "service": "inflite2-next-live" }, { "binding": "ROUTES", "service": "inflite2-next-routes" }, { "binding": "GEN1", "service": "inflite2-next-gen1" }],
+    "services": [{ "binding": "IDENTITY", "service": "inflite2-next-identity" }, { "binding": "CORE", "service": "inflite2-next-core" }, { "binding": "MAIL", "service": "inflite2-next-mail" }, { "binding": "CHAT", "service": "inflite2-next-chat" }, { "binding": "LIVE", "service": "inflite2-next-live" }, { "binding": "ROUTES", "service": "inflite2-next-routes" }, { "binding": "STATUS", "service": "inflite2-next-status", "entrypoint": "Inside" }, { "binding": "GEN1", "service": "inflite2-next-gen1" }],
     "kv_namespaces": [{ "binding": "OAUTH_KV" }],
     "ratelimits": [
       { "name": "RATE", "namespace_id": "4300", "simple": { "limit": 1200, "period": 60 } }, { "name": "RATE_5", "namespace_id": "4301", "simple": { "limit": 5, "period": 60 } }, { "name": "RATE_10", "namespace_id": "4302", "simple": { "limit": 10, "period": 60 } },
       { "name": "RATE_30", "namespace_id": "4303", "simple": { "limit": 30, "period": 60 } }, { "name": "RATE_120", "namespace_id": "4304", "simple": { "limit": 120, "period": 60 } }
     ],
-    "vars": { "ORIGIN": "https://2-next.inflite.ai", "ALSO": "https://1.2-next.inflite.ai", "SEND_ON": "", "STRICT": "1", "APPLE_APP": "" },
+    "vars": { "ORIGIN": "https://2-next.inflite.ai", "ALSO": "https://1.2-next.inflite.ai", "SEND_ON": "", "STATUS_ORIGIN": "https://status.2-next.inflite.ai", "STRICT": "1", "APPLE_APP": "" },
     "secrets": { "required": ["GEN2_KEY"] },
     "triggers": { "crons": ["41 3 * * *", "*/10 * * * *"] }
   } }

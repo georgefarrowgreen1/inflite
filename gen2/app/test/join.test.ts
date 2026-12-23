@@ -1,6 +1,6 @@
 // What several screens say, said once: which things are news, where a thing opens from its name alone, and an answer's words.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import type { Item } from '@inflite/contract'; import { hrefOf, kindName, kindOf } from '../src/parts/kinds.ts'; import { worthSaying } from '../src/parts/said.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
+import type { Item } from '@inflite/contract'; import { NOT_LATELY, cameInto, foundThere, forThem, forgetInvite, joinSaid, keepInvite, keptInvite, olderSite, type There } from '../src/parts/coming-in.ts'; import { hrefOf, kindName, kindOf } from '../src/parts/kinds.ts'; import { worthSaying } from '../src/parts/said.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
 
 type Because = NonNullable<Item['because']>; const because = (by: Because['by'], title: string): Because => ({ by, title, at: '2026-12-21T09:00:00Z' }) as Because;
 test('a card says why only when it’s news', () => {
@@ -31,4 +31,37 @@ test('an address is taken whole, without what’s only around it', () => {
   const only = (t: string) => linked(t, (a) => `to:${a}`).filter((b) => b.href).map((b) => b.href);
   assert.deepEqual(only('(see https://club.example/a?b=(c)&d=[e]), or “https://two.example/x”. Ask ann.o+club@mail.club.example, or (tom@club.example).'), ['https://club.example/a?b=(c)&d=[e]', 'https://two.example/x', 'to:ann.o+club@mail.club.example', 'to:tom@club.example']);
   assert.equal(only(`https://club.example/${'a'.repeat(1900)}`).length, 1); assert.deepEqual(only(`https://club.example/${'a'.repeat(3000)} then https://club.example/b`), ['https://club.example/b'], 'one too long to be an address stays as words'); assert.deepEqual(only('https:// and @club.example and a@b'), []);
+});
+
+/* ---- coming in: an invitation for someone who's here already, and the older InFlite ---- */
+const garden = { name: 'Allotment', kind: 'group' }, there = (o: Partial<There> = {}): There => ({ name: 'Maya', known: true, same: true, at: '2026-12-23T08:55:00Z', ...o }), NOW = Date.parse('2026-12-23T09:00:00Z');
+test('an invitation says what’s in it for someone who has an account, and nothing is an answer', () => {
+  assert.equal(forThem({ space: garden, role: 'member' }, 'member'), 'space'); assert.equal(forThem({ space: garden, role: 'guest' }, 'guest'), 'space'); assert.equal(forThem({ space: null, role: 'member' }, 'guest'), 'more');
+  assert.equal(forThem({ space: null, role: 'member' }, 'member'), null); assert.equal(forThem({ space: null, role: 'member' }, 'owner'), null); assert.equal(forThem({ space: null, role: 'guest' }, 'guest'), null);
+  assert.equal(joinSaid({ space: garden }), 'You’ll join Allotment, a group. You can leave at any time.'); assert.equal(joinSaid({ space: null }), 'You’re a guest now. This gives you all of InFlite.');
+});
+test('the space they’ve come into is the one that wasn’t there before, though two have one name', () => {
+  const one = { id: 'spc_1', ...garden }, two = { id: 'spc_2', ...garden }, home = { id: 'spc_h', name: 'Allotment', kind: 'household' as const }, at = (before: object[], after: object[] | null) => cameInto(garden, before as never, after as never);
+  assert.deepEqual(at([home], [home, one]), { to: '/space/spc_1', said: 'You’re in Allotment' }); assert.deepEqual(at([one], [one, two]), { to: '/space/spc_2', said: 'You’re in Allotment' });
+  assert.deepEqual(at([one], [one]), { to: '/space/spc_1', said: 'You’re already in Allotment' }); assert.deepEqual(at([one, two], [one, two]), { to: '/', said: 'You’re already in Allotment' }, 'and it doesn’t guess which');
+  assert.deepEqual(at([], null), { to: '/', said: 'You’re in Allotment' }, 'they’re in, though it can’t be shown yet'); assert.equal(at([home], [home]), null, 'they couldn’t be let in');
+});
+test('a sign-in to the older InFlite counts only if it’s theirs, and they’ve just made it', () => {
+  assert.equal(foundThere(there(), null, 'Maya', NOW), 'carry'); assert.equal(foundThere(there({ at: '2026-12-23T08:49:00Z' }), null, 'Maya', NOW), NOT_LATELY); assert.equal(foundThere(there({ at: null }), null, 'Maya', NOW), NOT_LATELY); assert.equal(foundThere(there({ name: null, same: false, at: null }), null, 'Maya', NOW), null);
+  assert.equal(foundThere(there({ name: 'Tom', same: false }), null, 'Maya', NOW), 'The older InFlite is signed in as Tom in this browser. Sign in there as Maya.'); assert.match(foundThere(there({ same: false }), null, 'Maya', NOW)!, /another account called Maya/, 'never told to sign in as who they look to be already');
+});
+test('a clock that’s wrong here doesn’t stop someone who’s just signed in there', () => {
+  const late = NOW + 3600e3, old = there({ at: '2026-12-01T08:00:00Z' }), nobody = there({ name: null, same: false, at: null });
+  assert.equal(foundThere(there(), null, 'Maya', late), NOT_LATELY); assert.equal(foundThere(there(), old, 'Maya', late), 'carry'); assert.equal(foundThere(there(), nobody, 'Maya', late), 'carry'); assert.equal(foundThere(there(), there(), 'Maya', late), NOT_LATELY, 'the same one as before is no newer');
+  assert.equal(foundThere(there(), there({ name: 'Tom', same: false, at: '2026-12-23T08:59:00Z' }), 'Maya', late), 'carry', 'whoever was there before them says nothing about theirs');
+});
+test('the older InFlite is offered only where a sign-in there can be seen from here', () => {
+  assert.equal(olderSite('2.inflite.ai', false), 'https://inflite.ai/auth'); assert.equal(olderSite('2.inflite.ai', true), null, 'the iPhone app doesn’t share Safari’s'); assert.equal(olderSite('2-next.inflite.ai', false), null, 'staging has none');
+});
+test('an invitation is kept until it’s used, even where a browser keeps nothing', () => {
+  const real = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage'), kept = new Map<string, string>(), put = (value: unknown) => Object.defineProperty(globalThis, 'sessionStorage', { value, configurable: true });
+  try {
+    put({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) }); assert.equal(keptInvite(), null); keepInvite('an-invitation'); assert.equal(keptInvite(), 'an-invitation'); assert.equal(kept.size, 1); forgetInvite(); assert.equal(keptInvite(), null); assert.equal(kept.size, 0);
+    const no = () => { throw new DOMException('', 'SecurityError'); }; put({ getItem: no, setItem: no, removeItem: no }); keepInvite('another-one'); assert.equal(keptInvite(), 'another-one'); forgetInvite(); assert.equal(keptInvite(), null);
+  } finally { if (real) Object.defineProperty(globalThis, 'sessionStorage', real); else delete (globalThis as { sessionStorage?: unknown }).sessionStorage; }
 });

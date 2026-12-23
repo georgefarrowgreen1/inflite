@@ -2,6 +2,7 @@
 // each once. With no connection it's the copy alone.
 import { answer, call, failed, items, me, online } from '../../data.ts';
 import { nowHere } from '../../parts/now.ts';
+import { toKm } from '../../parts/sky.ts';
 import { addDays, daysFrom } from '../../parts/words.ts';
 import { daysFromThings, type Records, type Spot } from './records.ts';
 
@@ -20,8 +21,10 @@ export function reads(): Reads {
     people: () => once('people', async () => { try { return (await answer('people.list', {})).data.people; } catch (e) { if (!off(e)) throw e; return (await things()).flatMap((i) => i.type === 'person' ? [{ id: i.id, name: i.title, kind: i.data.kind, ...(i.data.account ? { account: i.data.account } : {}) }] : []); } }),
     spaces: () => once('spaces', async () => (await answer('spaces.list', {})).data.spaces), search: async (q) => (await call('search', { query: { q, limit: 20 } })).results,
     money: () => once('money', async () => (await answer('money.get', {})).data), week: (from) => once(`week ${from}`, async () => (await answer('fitness.week', { query: { from } })).data),
-    weather: (at) => once(`weather ${at.lat} ${at.lon}`, async () => (await answer('weather.get', { query: at.place ? { place: at.place } : { lat: at.lat, lon: at.lon, label: at.label.slice(0, 100) } })).data),
+    weather: (at) => once(`weather ${at.lat} ${at.lon}`, async () => (await answer('weather.get', { query: at.place ? { place: at.place } : { ...toKm({ lat: at.lat, lon: at.lon }), label: at.label.slice(0, 100) } })).data),
     places: async (q) => q.length < 2 ? [] : (await call('weather.find', { query: { q: q.slice(0, 100) } })).places.map((p): Spot => ({ label: p.label, lat: p.lat, lon: p.lon })),
-    mail: async (q) => (await call('mail.list', { query: { box: 'inbox', limit: 20, ...(q.person ? { person: q.person } : {}), ...(q.q ? { q: q.q } : {}) } })).threads, plans: async () => (await answer('plans.list', {})).data.plans,
+    mail: async (q) => (await call('mail.list', { query: { box: 'inbox', limit: 20, ...(q.person ? { person: q.person } : {}), ...(q.q ? { q: q.q } : {}) } })).threads,
+    // (when it isn't sorted into the two, what's unread is all of it)
+    unread: async () => { const { threads, unread, split } = await call('mail.list', { query: { box: 'inbox', sort: 'people', show: 'unread', limit: 20 } }); return { threads, people: split?.people ?? unread, updates: split?.updates ?? 0 }; }, plans: async () => (await answer('plans.list', {})).data.plans,
   };
 }

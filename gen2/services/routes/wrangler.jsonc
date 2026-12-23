@@ -10,7 +10,10 @@
   "workers_dev": false, "preview_urls": false,
   // InFlite's own cycling router, in the accounts repository: workers/routing
   "services": [{ "binding": "ROUTER", "service": "inflite-routing", "entrypoint": "RoutingService" }],
+  // Calls to it in a minute: by one account, and by everyone. It's shared with the older InFlite, which has the rest.
+  "ratelimits": [{ "name": "MINE", "namespace_id": "4220", "simple": { "limit": 30, "period": 60 } }, { "name": "CALLS", "namespace_id": "4221", "simple": { "limit": 60, "period": 60 } }],
 
   // (staging has no router: planning a route there says so)
-  "env": { "next": { "name": "inflite2-next-routes", "workers_dev": false, "preview_urls": false } }
+  "env": { "next": { "name": "inflite2-next-routes", "workers_dev": false, "preview_urls": false,
+    "ratelimits": [{ "name": "MINE", "namespace_id": "4320", "simple": { "limit": 30, "period": 60 } }, { "name": "CALLS", "namespace_id": "4321", "simple": { "limit": 60, "period": 60 } }] } }
 }

@@ -1,0 +1,80 @@
+// After the switch: a look there each hour, and whenever InFlite opens, for what an old phone sent it late, or somebody did
+// there by habit. Rides come, a new name comes, and one more route or outing does; what's been taken out here stays out, and a
+// plan changed there is only said. Nothing goes from here to there.
+import { Refused, type AnswerOf } from '@inflite/contract';
+import { together } from '@inflite/server';
+import { broke } from '../env.ts';
+import { arrive, follow, inAlready } from '../fitness/arrive.ts';
+import { inTurn, shaOf } from '../fitness/bytes.ts';
+import { known, saidOf, save, settle, steadily, type Src } from '../fitness/work.ts';
+import { unmade } from '../homes.ts';
+import { commit, explain, toItem, type Row, type Write } from '../store.ts';
+import { sayChanged } from '../words.ts';
+import { count, dayName, weekdayName } from '../views/say.ts';
+import { dayAt, daysFrom } from '../views/when.ts';
+import { onlyHere } from './fit-back.ts';
+import { inside, late, nameOf, numbersOf, type Go } from './fit-copy.ts';
+import { AREA, HOUR, MIN, blank, keep, mark, rawOf, rowsOf, type ActMore } from './fit-rows.ts';
+import { rowsSaid, staying, restOf, unitsOf, type Kept1 } from './fit-rest.ts';
+import { chores } from './fit-switch.ts';
+import { fileThere, meThere, reviewThere, type Act, type OldOuting, type OldState } from './fit-there.ts';
+import { hands } from './hands.ts';
+import { onto, outingSaid } from './outings.ts';
+import type { Carried } from './run.ts';
+
+type Answer = AnswerOf<'carry.run'>;
+const WAITS = [10 * MIN, HOUR, 6 * HOUR, 17 * HOUR], OFTEN = 5 * MIN, busy = () => new Refused('busy', undefined, { retry: 5 }), j = JSON.stringify;
+/** What the older plan is made from. When they feel something, or change how it looks, that isn't it. */
+export const planIn = (d: OldState | null | undefined) => { const { profile, plan, rhythm, swaps, workouts } = d ?? {}; const { ftpLog: _, ...p } = profile ?? {}; return j([p, plan ?? null, rhythm ?? null, swaps ?? {}, workouts ?? []]); };
+
+/** One that's new there: already here by its service's own number, or fetched, with the two of it compared, and taken in as anything is. */
+async function late1(g: Go, r: Carried): Promise<Carried> {
+  const { c, db, me } = g, a = rawOf<Act>(r), [source, ref] = nameOf(a.id), more: ActMore = { src: [source, ref] }, here = async (id: string, o: Partial<Carried> = {}, m: ActMore = more): Promise<Carried> => ({ ...r, item: id, state: 'here', here: await db.prepare('SELECT version FROM items WHERE id = ?1').bind(id).first<number>('version'), error: null, tries: 0, at: g.now, more: j(m), ...o });
+  const had = await inAlready(c, source, ref); if (had) return here(had); const bytes = await fileThere(c, a.id), sha = await shaOf(bytes); if (bytes.length !== a.size || await shaOf(await fileThere(c, a.id)) !== sha) throw new Error('differs');
+  const { leg, unread, kind, of } = await inTurn(() => inside(c, a, bytes), 2 * MIN), one = of <= 1, review = one ? await reviewThere(c, a.id) : null, secs = (a.sum as { secs?: number } | null)?.secs, s = (a.sum ?? {}) as Record<string, number | undefined>;
+  const { came } = await arrive(c, [{ source, ref, recording: { bytes, kind: leg ? 'zip' : kind, ...(a.file ? { name: a.file } : {}) }, ...(one ? { older: { was: a, ...(review?.effort ? { effort: review.effort } : {}), ...(review?.notes ? { notes: review.notes } : {}) } } : {}),
+    listed: { type: 'activity', ref, title: a.name?.trim() || 'Ride', starts: new Date(a.start).toISOString(), ...(secs ? { ends: new Date(a.start + secs * 1000).toISOString() } : {}), data: { sport: a.sport, planned: false, done: true, ...(a.indoor ? { indoor: true } : {}), ...(s.dist ? { distance: s.dist } : {}), ...(s.ascent ? { climb: s.ascent } : {}), ...(s.avgPwr ? { power: s.avgPwr } : {}), ...(s.avgHr ? { heart: s.avgHr } : {}) } } as never }], { quiet: true });
+  const it = came.find((x) => x.ref === ref) ?? came[0]; if (!it?.id) throw new Error(it?.say ?? 'nothing came of it'); if (it.how === 'removed') return { ...r, item: it.id, state: 'left', error: null, more: j({ ...more, removed: true }) };
+  await follow(c, [...new Set(came.flatMap((x) => x.id ?? []))]); return here(it.id, { size: a.size, sha }, { ...more, ...(review ? { review } : {}), ...(unread ? { unread } : {}) });
+}
+/** Given another name there: taken, unless they've given it one here. */
+async function renamed(g: Go, all: { r: Carried; to: string }[]): Promise<void> {
+  const { c, db, me } = g; for (const { r, to } of all) await steadily(async () => {
+    const k = r.item ? (await known(db, [r.item])).get(r.item) : undefined, [source, ref] = nameOf(r.ref), src = k?.sources.find((s) => s.source === source && s.ref === ref); if (!k?.fit || !src || k.row.deleted !== null) return;
+    const now: Src = { ...src, said: j({ ...saidOf(src), title: to }), at: g.now }, s = await settle(c, me, numbersOf(rawOf<Act>(r)), { id: k.row.id, was: k.row, fit: k.fit, sources: k.sources.map((x) => x === src ? now : x) }), why = { by: 'connector' as const, who: 'The older InFlite' };
+    await save(c, me, { steps: [{ ...s, ...(s.row.title !== k.row.title ? { entry: explain(c, 'changed', k.row, s.row, sayChanged(toItem(k.row, c.actor), toItem(s.row, c.actor), c.actor.zone, null), why) } : {}) }], sources: [{ now, was: src }], also: unmade(db, [{ was: k.row, now: { ...k.row, version: k.row.version + 1 } as Row }]) });
+  }, busy);
+}
+
+export async function lookLate(g: Go): Promise<Answer> {
+  const { c, db, me, kept } = g; let next = 3600, short = false;
+  if (g.now - g.x.looked >= OFTEN || g.x.error) {
+    const m = await meThere(c, kept.at! - MIN), had = new Map((await rowsOf(db, me, ['activity'], 'AND ref IN (SELECT value FROM json_each(?3))', j(m.acts.map((a) => a.id)))).map((r) => [r.ref, r])), rows: Carried[] = [], names: { r: Carried; to: string }[] = [];
+    for (const a of m.acts) { const r = had.get(a.id), raw = j(a); if (!r) { rows.push(blank(c, 'activity', a.id, raw, { there: a.start, state: 'found', more: j({ src: nameOf(a.id) } satisfies ActMore) })); continue; } if (r.raw === raw) continue; const to = a.name?.trim(); if (to && r.state === 'here' && to !== rawOf<Act>(r).name?.trim()) names.push({ r, to }); rows.push({ ...r, raw }); }
+    await renamed(g, names); const set = await db.prepare(`SELECT raw FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind = 'settings'`).bind(me).first<string>('raw'), was = set && planIn((JSON.parse(set) as Kept1).data), now = planIn(m.data);
+    // (whatever they did last there is what's said, on the day this found it)
+    if (was && was !== now && kept.plan?.is !== now) kept.plan = { ver: m.ver, at: g.now, is: now }; else if (was === now) delete kept.plan;
+    kept.at = m.at; await together(db, [...keep(db, me, rows), mark(db, me, { kept })]); await others(g);
+  }
+  // (one began before another out of the same file, so that a file with several in it is read by the first of them)
+  const left = await rowsOf(db, me, ['activity'], "AND state = 'found' AND at <= ?3 ORDER BY length(ref), there", g.now); for (const r of left) {
+    if (late(g)) { short = true; break; } try { await together(db, keep(db, me, [await late1(g, r)])); } catch (e) {
+      if (e instanceof Refused && e.code !== 'not_found' && e.code !== 'cannot') throw e; if (!(e instanceof Refused) && (e as Error).message !== 'differs') broke('carry.fitness.late', e); const wait = WAITS[r.tries]; await together(db, keep(db, me, [{ ...r, tries: r.tries + 1, state: wait === undefined ? 'stuck' : 'found', error: (e as Error).message.slice(0, 200), at: g.now + (wait ?? 0) }])); }
+  }
+  if (!short) await mark(db, me, { looked: g.now, error: null, tries: 0 }).run(); next = Math.min(next, await chores(g)); return { ...await saidLate(g), next: short ? 1 : next };
+}
+/** Another route planned there, and outings said yes to there since. */
+async function others(g: Go): Promise<void> {
+  const { c, db, me, kept } = g, write = async (b: { writes: Write[]; rows: Carried[] }) => { await commit(db, b.writes, [...unmade(db, b.writes), ...keep(db, me, b.rows)]); for (const w of b.writes) c.touch(w.now.space, 'items', w.now.seq); }; await steadily(async () => { const b = await hands.route.laterRoute(c, await rowsOf(db, me, ['route'])); if (b) await write({ writes: b.writes, rows: [b.row] }); }, busy);
+  const now = await hands.outings.readOutings(c), had = await rowsOf(db, me, ['outing']), fresh = now.flatMap((r) => { const was = had.find((x) => x.ref === r.ref); return was && was.state !== 'left' ? [] : [onto(r, was)]; }); if (fresh.length) await steadily(async () => write(await hands.outings.bringOutings(c, fresh)), busy);
+  const off = had.filter((r) => r.state === 'here' && r.there > g.now && !now.some((x) => x.ref === r.ref)).map((r) => r.ref); if (j(off) !== j(kept.off ?? [])) { if (off.length) kept.off = off; else delete kept.off; await mark(db, me, { kept }).run(); }
+}
+/** Where things stand, for the page. */
+async function saidLate(g: Go): Promise<Omit<Answer, 'next'>> {
+  const { db, me, kept, zone } = g, today = dayAt(zone, g.now), n = (await db.prepare(`SELECT coalesce(sum(state <> 'left'), 0) AS there, coalesce(sum(state = 'here'), 0) AS here, coalesce(sum(state = 'stuck'), 0) AS stuck FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind = 'activity'`).bind(me).first<{ there: number; here: number; stuck: number }>())!, r = await restOf(g), out: string[] = [];
+  if (kept.plan?.at) { const day = dayAt(zone, kept.plan.at), n = daysFrom(day, today), on = n < 2 ? dayName(day, today) : `on ${n < 7 ? weekdayName(day) : dayName(day, today)}`; out.push(`You changed your plan in the older InFlite ${on}. It isn’t used any more.`); }
+  if (n.stuck) out.push(`${count(n.stuck, 'activity', 'activities')} added to the older InFlite since couldn’t be brought.`);
+  for (const x of r.outings) { const o = rawOf<OldOuting>(x); if (x.state !== 'here' || o.start < g.now) continue; out.push(kept.off?.includes(x.ref) ? outingSaid(g.c, o, 'isn’t on your list in the older InFlite any more. It’s still in your diary here.') : outingSaid(g.c, o)); }
+  // (their units are told each time, since whoever asked may not have heard the first)
+  const units = unitsOf(r.set.data); return { state: 'on', ...(units ? { account: { units } } : {}), parts: rowsSaid(g.x.counted, n), stuck: n.stuck, left: [...out, ...await onlyHere(g), ...staying(r)].map((x) => x.slice(0, 300)) };
+}

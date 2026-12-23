@@ -46,6 +46,8 @@ for d in identity core mail chat live doors; do npx wrangler d1 create inflite2-
 
 Where InFlite 2 was put live before 2.2, only `chat` is new: `npx wrangler d1 create inflite2-chat`, before 2.2 is sent.
 
+Before 2.2 is sent, [the status page](status.md) has to be there too. It goes out by itself, on a yes of its own, and the earlier the better.
+
 Then the secrets, each with `npx wrangler secret put NAME --env=""` in the service’s folder. A Worker can’t first be sent without the ones it needs, and the command offers to make the Worker: say yes.
 
 | Secret | In | What to give it |
@@ -118,8 +120,11 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 
 | Can’t go back past | While |
 | --- | --- |
-| 2.1.1 | Anyone’s notes, calendar, people or reminders live here. It lifts once everyone has gone back, in Settings, Moved from the older InFlite |
+| 2.1.1 | Anyone’s notes, calendar, people or reminders live here. It lifts once everyone has gone back, in Settings, From the older InFlite |
 | 2.1.1 | From 2.1.2 on, for good: files can share what’s stored |
+| 2.2.1 | Chats live here. It lifts once they’ve gone back to the older Chat |
+| 2.3.1 | Money has anything in it that 2.2 has no place for: buys, sales, interest, price alerts or uneven shares |
+| 2.3.1 | The first InFlite’s mail lives here, or has gone back while its domain is still answered for here |
 
 - **What can’t be checked counts.** If Cloudflare doesn’t answer the question, try again before anything else.
 - **When a release fails and can’t go back,** what was sent stays and the rest is as it was. It says which. Put right what stopped it, and release again: nothing in between is lost.
@@ -205,6 +210,8 @@ A passkey made at the first generation’s older address, `georgefarrowgreen.com
 - **Owner.** It only runs from the repository’s default branch, so it starts once `.github/workflows/gen2-watch.yml` is there, which needs the same yes as anything else put on that branch (section 3). Then press “Run workflow” once, and see it pass.
 - GitHub runs it late when it’s busy, and turns it off after sixty days with no change to the repository. It emails before it does: press “Enable workflow” to go on.
 - It says that something’s wrong, and which part. What to do is what follows: read the errors, then go back or put it right.
+
+It looks at [the status page](status.md) too, in a job of its own, once there is one.
 
 **From inside.** From 2.1.2, InFlite looks at itself every ten minutes, and tells the owner in Settings, How InFlite is running. It can’t say that it’s down, which is what the watch is for.
 

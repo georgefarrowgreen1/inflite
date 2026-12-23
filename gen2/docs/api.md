@@ -801,7 +801,7 @@ Copy a file, or a folder and what’s in it. `file.copy`
 How much room your files take, and what takes most. `files.room`
 
 - Who: signed in, or `items:read`
-- Answer: `{ used: whole number, limit: whole number, bin: whole number, versions: whole number, count: whole number, largest: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, size: whole number })[] }`
+- Answer: `{ used: whole number, limit: whole number, bin: whole number, versions: whole number, count: whole number, largest: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, size: whole number })[], now: string }`
 
 ### POST /v2/versions/empty
 
@@ -817,7 +817,7 @@ What’s been removed and can be put back, newest first. `bin.list`
 
 - Who: signed in, or `items:read`
 - Sent in the query: `{ kind?: "note" | "list" | "file" | "route" | "event" | "task" | "person" | "place" | "activity" | "money" | "trip", q?: string, cursor?: string, limit?: whole number }`
-- Answer: `{ items: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, removed: string, goes: string, who?: string, folder?: string, inside: whole number, mine: boolean })[], next: string | null, kinds: ({ kind: "note" | "list" | "file" | "route" | "event" | "task" | "person" | "place" | "activity" | "money" | "trip", count: whole number, mine: whole number })[] }`
+- Answer: `{ items: ({ id: string, type: "person" | "event" | "task" | "place" | "document" | "message" | "activity" | "money" | "trip", title: string, kind?: string, detail?: string, end?: string, space: "me" | string, sealed?: boolean, shared?: boolean, source: string, updated: string, removed: string, goes: string, who?: string, folder?: string, inside: whole number, mine: boolean })[], next: string | null, kinds: ({ kind: "note" | "list" | "file" | "route" | "event" | "task" | "person" | "place" | "activity" | "money" | "trip", count: whole number, mine: whole number })[], now: string }`
 
 ### POST /v2/bin/{id}/restore
 
@@ -1041,7 +1041,7 @@ Good times to be out, what’s changed since yesterday, and how it compares with
 What you want from Weather. `weather.choices`
 
 - Who: signed in
-- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean } | null }`
+- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean, left: boolean } | null }`
 
 ### PATCH /v2/weather/choices
 
@@ -1049,7 +1049,7 @@ Change what you want from Weather. `weather.choose`
 
 - Who: signed in
 - Sent in the body: `{ rain?: ("home" | string)[], warn?: ("home" | string)[], outings?: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also?: ("washing" | "stars" | "sunset")[] }`
-- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean } | null }`
+- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean, left: boolean } | null }`
 
 ### POST /v2/weather/notices/bring
 
@@ -1057,7 +1057,7 @@ Be told of rain and warnings from here, not from the older InFlite. Or leave it 
 
 - Who: signed in
 - Sent in the body: `{ yes: boolean }`
-- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean } | null }`
+- Answer: `{ choices: { rain: ("home" | string)[], warn: ("home" | string)[], outings: ("run" | "walk" | "ride" | "golf" | "sail" | "garden" | "tennis" | "hike" | "bbq" | "swim")[], also: ("washing" | "stars" | "sunset")[] }, places: ({ key: "home" | string, label: string })[], older: { rain: string[], warn: string[], emails: boolean, ready: boolean, left: boolean } | null }`
 
 ### POST /v2/routes/along
 
@@ -1680,7 +1680,7 @@ The café a space meets at. `astra.base`
 Bills, subscriptions, cash and investments. `money.get`
 
 - Who: signed in, or `money:read`
-- Answer: `{ due: Item[], subscriptions: Item[], payments: Item[], accounts: { name: string, balance: whole number, currency: string, asOf: string }[], investments: { value: whole number, currency: string, change: whole number, holdings: ({ name: string, symbol: string, units: number, value: whole number | null, change: number | null, id?: string, price: number | null, quoted: string | null, at: string | null, session: "open" | "shut" | "delayed" | null, stale: boolean, back: whole number | null })[], priced: string | null, credit: string, stale: boolean, rates: string | null, left: string[], cost: whole number | null } | null, month: { in: whole number, out: whole number, currency: string }, kept: Item[], owing: Item[], pay: { [name]: Action }, months: { month: string, currency: string, in: whole number, out: whole number }[], watching: ({ name: string, symbol: string, units: number, value: whole number | null, change: number | null, id?: string, price: number | null, quoted: string | null, at: string | null, session: "open" | "shut" | "delayed" | null, stale: boolean, back: whole number | null })[], plan: { goal: whole number | null, adding: whole number, reinvest: boolean, growth: number | null, evening: boolean }, isa: { name: string, from: string, to: string, allowance: whole number | null, paid: whole number, cash: whole number, shares: whole number } | null }`
+- Answer: `{ due: Item[], subscriptions: Item[], payments: Item[], accounts: { name: string, balance: whole number, currency: string, asOf: string }[], investments: { value: whole number, currency: string, change: whole number, holdings: ({ name: string, symbol: string, units: number, value: whole number | null, change: number | null, id?: string, price: number | null, quoted: string | null, at: string | null, session: "open" | "shut" | "delayed" | null, stale: boolean, back: whole number | null, line?: number[] })[], priced: string | null, credit: string, stale: boolean, rates: string | null, left: string[], cost: whole number | null } | null, month: { in: whole number, out: whole number, currency: string }, kept: Item[], owing: Item[], pay: { [name]: Action }, months: { month: string, currency: string, in: whole number, out: whole number }[], watching: ({ name: string, symbol: string, units: number, value: whole number | null, change: number | null, id?: string, price: number | null, quoted: string | null, at: string | null, session: "open" | "shut" | "delayed" | null, stale: boolean, back: whole number | null, line?: number[] })[], plan: { goal: whole number | null, adding: whole number, reinvest: boolean, growth: number | null, evening: boolean }, isa: { name: string, from: string, to: string, allowance: whole number | null, paid: whole number, cash: whole number, shares: whole number } | null }`
 
 ### POST /v2/money/import
 
@@ -1788,8 +1788,8 @@ Where something from the first generation is now. `left.find`
 Your mail. `mail.list`
 
 - Who: signed in, not a guest, or `mail:read`
-- Sent in the query: `{ box?: "inbox" | "later" | "sent" | "drafts" | "archive" | "spam" | "bin", q?: string, person?: string, mailbox?: string, cursor?: string, limit?: whole number }`
-- Answer: `{ threads: MailRow[], next: string | null, unread: whole number, count?: whole number, missing: Missing[], split?: { people: whole number, updates: whole number, from: string[] } }`
+- Sent in the query: `{ box?: "inbox" | "later" | "sent" | "drafts" | "archive" | "spam" | "bin", q?: string, person?: string, mailbox?: string, sort?: "people" | "updates", show?: "unread" | "flagged" | "files", cursor?: string, limit?: whole number }`
+- Answer: `{ threads: MailRow[], next: string | null, unread: whole number, count?: whole number, now?: string, missing: Missing[], split?: { people: whole number, updates: whole number, from: string[] } }`
 - Ask’s tool: `list_mail`
 
 ### GET /v2/mail/threads/{id}
@@ -1858,7 +1858,7 @@ What was found in it isn’t right: take it out, and stop looking for that from 
 Send, after a few seconds in which you can take it back. `mail.send`
 
 - Who: signed in, not a guest, or `mail:send`. At most 20 a minute
-- Sent in the body: `{ id?: string, from?: string, to: string[], cc?: string[], bcc?: string[], subject: string, text: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[] }`
+- Sent in the body: `Compose`
 - Answer: `{ id: string, leaves: string }`
 
 ### POST /v2/mail/messages/{id}/unsend
@@ -1875,7 +1875,7 @@ Keep a draft. `mail.draft`
 
 - Who: signed in, not a guest. At most 120 a minute
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ id?: string, from?: string, to?: string[], cc?: string[], bcc?: string[], subject?: string, text?: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[] }`
+- Sent in the body: `{ id?: string, from?: string, to?: string[], cc?: string[], bcc?: string[], subject?: string, text?: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[], chase?: string, sign?: boolean }`
 - Answer: `{ id: string, saved: string }`
 
 ### DELETE /v2/mail/drafts/{id}
@@ -2699,6 +2699,7 @@ Never served by the front door: only services bound to each other can call these
 | `letter.take` | identity | What the contact form was sent |
 | `identity.reach` | identity | How and when an account may be reached, one that’s leaving too |
 | `identity.health` | identity | How identity is |
+| `identity.owners` | identity | The public halves of the owner’s passkeys that work here, for the front door to give the status page |
 | `identity.gone` | identity | Accounts whose fourteen days are up, for the front door to remove everywhere |
 | `identity.due` | identity | Notices whose time has come: the front door passes them on |
 | `identity.remove` | identity | Delete it all, last of the services |
@@ -2724,7 +2725,7 @@ Never served by the front door: only services bound to each other can call these
 | `source.missing` | core | What to do with those the source says have gone |
 | `source.carry` | core | A calendar comes by another way now: what they’d put on its events goes with it |
 | `carry.run` | core | Copy an area across from the first InFlite, as far as `to` |
-| `rules.move` | core | Which InFlite moves a ride out of the rain: this one, or the older one again |
+| `rules.move` | core | Which InFlite moves rides: this one, or the older one again |
 | `rules.run` | core | Look at the next two days and do, or suggest, what the rules allow |
 | `day.morning` | core | The morning summary, in a sentence or two |
 | `day.alerts` | core | Reminders due between two times |

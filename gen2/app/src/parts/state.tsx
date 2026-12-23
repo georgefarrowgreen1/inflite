@@ -26,7 +26,7 @@ export function Failed({ error, onRetry, what, part }: { error: CallFailed; onRe
 /** What was asked for isn't there: removed, or never shared with this person. */
 export const Gone = ({ what = 'This', href = '/', back = 'Go to Day' }: { what?: string; href?: string; back?: string }) => <Empty title={`${what} isn’t here`} action={<Button href={href}>{back}</Button>}>It may have been removed, or it isn’t shared with you any more.</Empty>;
 /** What someone looked for isn't here, said the same wherever they looked. */
-export const NoMatch = ({ words, action }: { words: string; action?: ComponentChildren }) => <Empty title={`Nothing matches “${words.length > 60 ? `${words.slice(0, 60)}…` : words}”`} action={action}>Try one word, or the start of a name.</Empty>;
+export const NoMatch = ({ words, action, more }: { words: string; action?: ComponentChildren; /** what else may be tried here */ more?: string }) => <Empty title={`Nothing matches “${words.length > 60 ? `${words.slice(0, 60)}…` : words}”`} action={action}>{`Try one word, or the start of a name.${more ? ` ${more}` : ''}`}</Empty>;
 /** The screen's whole answer to a question it asked with useRoute. `children` is given the answer, whether it's new or from
  *  before; `empty` says whether there's nothing in it, and `none` is what to show then. */
 export function Ready<T>({ of, what, part, lines, empty, none, children }: { of: Read<T>; what?: string; part?: string; lines?: number; empty?: (data: T) => boolean; none?: ComponentChildren; children: (data: T) => ComponentChildren }) {

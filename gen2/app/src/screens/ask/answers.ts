@@ -1,7 +1,7 @@
 // Answering from someone's own records: exactly, at once, and saying what was used. Nothing here is guessed or worked out
 // by a model, and when the records don't say, that's the answer. Pure: it reads through Records.
 import type { Item, ItemOf } from '@inflite/contract';
-import { HOUR, addDays, ago, birthdayName, cap, count, dateName, dayAt, dayName, dayShort, daysFrom, daysName, degrees, distance, height, lengthName, listOf, money, timeAt, weekdayName } from '../../parts/words.ts';
+import { HOUR, addDays, ago, birthdayName, cap, count, dateName, dayAt, dayName, dayShort, daysFrom, daysName, degrees, distance, height, lengthName, listOf, money, speed, timeAt, weekdayName } from '../../parts/words.ts';
 import { slotName } from '../../parts/days.ts';
 import { lineOf } from '../../parts/find.ts';
 import { detailOf, expiryName, hrefOf } from '../../parts/kinds.ts';
@@ -103,7 +103,7 @@ async function weather(r: Records, a: Ask): Promise<Answer> {
   if (days.length > 1) return say(`${cap(a.when.name ?? daysName(from, a.when.to!, c.today))}${where}: ${days.slice(0, 7).map((x) => `${weekdayName(x.date)} ${x.say.replace(/\.$/, '').replace(/^./, (y) => y.toLowerCase())}, up to ${degrees(x.high)}`).join('; ')}.`, used);
   const part = a.when.part ? ` ${a.when.part}` : ''; switch (a.field) {
     case 'rain': { if (hours.length) return say(wet.length ? `Yes${where}, rain ${from === c.today && part ? `this${part}` : onDay(from, c.today)} from about ${wet[0]!.time}${wet.length < hours.length - hours.indexOf(wet[0]!) ? `, on and off until ${clockOf(minutesOf(wet.at(-1)!.time) + 60)}` : ''}.` : `No rain${where} expected ${from === c.today && part ? 'this' : onDay(from, c.today)}${part}${from === c.today && !part ? ', for what’s left of it' : ''}.`, used, { detail: `${d.say.replace(/\.$/, '')}. ${range}.` }); const likely = d.mm >= .5 || (d.chance ?? 0) >= 50; return say(`${likely ? 'Probably' : 'Probably not'}${where}. ${when}: ${d.say.replace(/\.$/, '')}${d.chance === undefined ? '' : `, ${d.chance}% chance of rain`}.`, used, { detail: `${range}.` }); }
-    case 'wind': { const top = hours.length ? Math.max(...hours.map((h) => h.wind)) : d.wind; return say(`${when}${where}: wind up to ${Math.round(top)} km/h${d.gust ? `, gusting ${Math.round(d.gust)}` : ''}.`, used, { detail: `${d.say.replace(/\.$/, '')}.` }); }
+    case 'wind': { const top = hours.length ? Math.max(...hours.map((h) => h.wind)) : d.wind; return say(`${when}${where}: wind up to ${speed(top)}${d.gust ? `, gusting ${speed(d.gust)}` : ''}.`, used, { detail: `${d.say.replace(/\.$/, '')}.` }); }
     case 'temp': { const t = hours.map((h) => degrees(h.temp)), low = degrees(Math.min(...hours.map((h) => h.temp))), high = degrees(Math.max(...hours.map((h) => h.temp))); return say(`${when}${where}: ${t.length && part ? low === high ? low : `${low} to ${high}` : range}.`, used, { detail: `${d.say.replace(/\.$/, '')}.` }); }
     default: return say(`${when}${where}: ${d.say.replace(/\.$/, '')}. ${range}.`, used, from === c.today ? { detail: f.say } : {});
   }
@@ -172,7 +172,8 @@ async function travel(r: Records, a: Ask): Promise<Answer> {
 async function letters(r: Records, a: Ask, t: Told): Promise<Answer> {
   const c = r.clock, next = { label: 'Open Mail', href: '/mail' }, show = (x: { id: string; subject: string; from: string; at: string }): Used => ({ id: x.id, title: x.subject || 'No subject', detail: `${x.from}, ${ago(x.at, c.now, c.zone).toLowerCase()}`, href: `/mail/${encodeURIComponent(x.id)}` });
   if (a.q) { const { all, no } = await calledBy(r, a.q, knownAs(a.q, t.facts), t.typed), d = all.length === 1 ? recordOf(all[0]!, await r.things())?.data : undefined; if (no) return no; const got = await r.mail(d?.emails[0] ? { person: d.emails[0] } : { q: a.q }); return got.length ? say(`The latest from ${all[0]?.name ?? cap(a.q)} is ${titled(got[0]!.subject || 'No subject')}, ${ago(got[0]!.at, c.now, c.zone).toLowerCase()}.`, got.slice(0, 5).map(show), { next }) : say(`No mail from ${all[0]?.name ?? cap(a.q)}.`, [], { next }); }
-  const got = (await r.mail({})).filter((x) => x.unread); return got.length ? say(`${count(got.length, 'unread message')}. The newest is from ${got[0]!.from}.`, got.slice(0, 5).map(show), { next }) : say('No unread mail.', [], { next });
+  // (as Mail itself has it: what people wrote, newest first, and how much there is of everything else)
+  const { threads: got, people: n, updates: m } = await r.unread(), rest = m ? count(m, 'update') : ''; return got.length && n ? say(`${count(n, 'unread message')}${rest && `, and ${rest}`}. The newest is from ${got[0]!.from}.`, got.slice(0, 5).map(show), { next }) : say(rest ? `Nothing unread from people, and ${rest}.` : 'No unread mail.', [], { next });
 }
 async function waiting(r: Records): Promise<Answer> { const all = (await r.plans()).filter((p) => p.state === 'proposed'); return all.length ? say(`${count(all.length, 'plan is', 'plans are')} waiting for you.`, all.slice(0, few).map((p) => ({ id: p.id, title: p.title, detail: count(p.steps.length, 'step'), href: `/ask/plan/${encodeURIComponent(p.id)}` }))) : say('Nothing’s waiting for you to approve.'); }
 async function why(r: Records, a: Ask): Promise<Answer> {

@@ -54,7 +54,7 @@ async function investments(c: Ctx, pricesOf: typeof pricesFor, items: Cash[], th
   // (what somebody else has shared from theirs isn't in this one's. Nor is one added here until it's been told of it: that's counted here, unless it has one of those itself)
   const brought = (i: Cash) => i.source === 'gen1-markets' && i.owner === c.actor.account, from = older(there, items.filter(brought), by), its = new Set(from?.held.map((t) => t.data.symbol)), here = items.filter((i) => !(from && i.data.kind === 'holding' && brought(i) && (i.ref || its.has(symbolOf(i.data) ?? undefined)))).sort(own), things = [...from?.held ?? [], ...here.filter((i) => i.data.kind === 'holding').map((i) => thingOf(i, zone))], kept = here.filter((i) => i.data.kind === 'watch' && symbolOf(i.data)).map((i) => thingOf(i, zone)), following = [...kept, ...from?.watching.filter((t) => !kept.some((k) => symbolOf(k.data) === t.data.symbol)) ?? []];
   const held = things.filter((t) => !sold(t.data)), priced = [...held.filter((t) => !asSaid(t)), ...following], want = [...new Set(priced.map((t) => symbolOf(t.data)!))].filter((s) => !from?.quotes.has(s)), abroad = (all: (string | undefined)[]) => [...new Set(all.flatMap((x) => x && x !== 'GBP' && !from?.rates[x] ? [x] : []))];
-  let quotes: Known<Quote> = new Map(), rates: Kept<Rates> = { value: { on: '', per: {} }, at: by, stale: false }, paid: Known<History> = new Map(), ours = '', known: string[] = [];
+  let quotes: Known<Quote> = new Map(), rates: Kept<Rates> = { value: { on: '', per: {} }, at: by, stale: false }, paid: Known<History> = new Map(), ours = '', known: string[] = [], lines = new Map<string, number[]>();
   // (Money still opens, with its bills, whatever goes wrong with prices)
   try {
     const since = [...new Set(held.filter((t) => !asSaid(t) && (t.data.trades?.length || t.data.since)).map((t) => symbolOf(t.data)!))], said = abroad(held.flatMap((t) => [t.data.currency, t.data.quoted]));
@@ -68,10 +68,11 @@ async function investments(c: Ctx, pricesOf: typeof pricesFor, items: Cash[], th
     }
   } catch (e) { broke('prices', e); }
   if (from) { quotes = new Map([...quotes, ...from.quotes]); rates = { ...rates, value: { on: rates.value.on || day, per: { ...rates.value.per, ...from.rates } } }; }
+  if (held.length) try { lines = await pricesOf(c).lately([...new Set(held.filter((t) => !asSaid(t)).map((t) => symbolOf(t.data)!))]); } catch (e) { broke('prices', e); }
   const w = valued(things, quotes, rates, by);
   const row = (l: Pick<Line, 'thing' | 'value' | 'change' | 'quote' | 'stale' | 'written'>): Holding => {
-    const { thing: t, quote: q } = l, on = !l.written && q?.price != null ? q : null, s = symbolOf(t.data), history = s ? paid.get(s)?.value : undefined, got = on && history ? paidTo(t.data, history, day) : null, r = on ? w.rate(on.currency) : null;
-    return { name: t.title, symbol: s ?? t.data.symbol ?? '', units: t.data.units ?? 0, value: l.value, change: l.change, ...(t.id ? { id: t.id } : {}), price: on?.price ?? null, quoted: on?.currency.length === 3 && on.currency !== 'XXX' ? on.currency : null, at: on ? on.time === null ? null : iso(on.time) : l.written ? iso(t.said) : null, session: on ? sessionOf(on, by, l.stale) : null, stale: !!on && l.stale, back: got && r !== null ? pence(got.reduce((n, x) => n + x.amount, 0) * r, minorOf(w.currency)) : null };
+    const { thing: t, quote: q } = l, on = !l.written && q?.price != null ? q : null, s = symbolOf(t.data), history = s ? paid.get(s)?.value : undefined, got = on && history ? paidTo(t.data, history, day) : null, r = on ? w.rate(on.currency) : null, line = on && s ? lines.get(s) : undefined;
+    return { name: t.title, symbol: s ?? t.data.symbol ?? '', units: t.data.units ?? 0, value: l.value, change: l.change, ...(t.id ? { id: t.id } : {}), price: on?.price ?? null, quoted: on?.currency.length === 3 && on.currency !== 'XXX' ? on.currency : null, at: on ? on.time === null ? null : iso(on.time) : l.written ? iso(t.said) : null, session: on ? sessionOf(on, by, l.stale) : null, stale: !!on && l.stale, back: got && r !== null ? pence(got.reduce((n, x) => n + x.amount, 0) * r, minorOf(w.currency)) : null, ...(line ? { line } : {}) };
   };
   const watching = following.map((thing) => { const k = quotes.get(symbolOf(thing.data)!), q = k?.value ?? null; return row({ thing, value: null, change: q && moved(q, by), quote: q, stale: k?.stale ?? false, written: false }); });
   if (!w.lines.length) return { investments: null, watching };

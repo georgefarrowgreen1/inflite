@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { eml, world, type World } from './fakes.ts';
+import { PICTURED } from './older.ts';
+import type { Actor } from '@inflite/contract';
 import { DAY, MIN } from '../src/env.ts';
 import { tick } from '../src/timer.ts';
 
@@ -88,6 +90,17 @@ test('everything can be taken away, whole, and then everything can go', async ()
   const r = await w.t.raw(sys, 'mail.export'), all = await r.json() as { addresses: unknown[]; next: null; messages: { subject: string; box: string; text: string; original: string | null; files: { name: string; content?: string }[] }[] }; assert.equal(all.next, null); assert.equal(all.addresses.length, 1); assert.deepEqual(all.messages.map((m) => m.subject).sort(), ['Half', 'One “quoted”']);
   const one = all.messages.find((m) => m.box === 'inbox')!, half = all.messages.find((m) => m.box === 'drafts')!; assert.ok(Buffer.from(one.original!, 'base64').toString().includes(blob)); assert.deepEqual(half.files, [{ name: 'b.bin', type: 'application/octet-stream', size: 4, content: 'AQIDBA==' }]); assert.ok(!JSON.stringify(all).includes('Tom’s'));
   await w.t.ok(sys, 'mail.remove', { body: {} }); assert.ok([...w.bucket.all.keys()].every((k) => k.startsWith('a/acc_tom/'))); for (const t of ['messages', 'threads', 'files', 'addresses', 'accounts', 'bookings', 'told', 'unwanted', 'once']) assert.equal(await w.env.DB.prepare(`SELECT count(*) AS n FROM ${t} WHERE account = 'acc_ada'`).first('n'), 0, t); assert.equal(await w.env.DB.prepare('SELECT count(*) AS n FROM words').first('n'), 1); assert.equal((await list(w, {}, w.tom)).threads.length, 1);
+});
+/** Two mailboxes connected, and what came to more than one address: by the first of them, and then straight here or by the other. */
+test('disconnecting a mailbox keeps what also came to another of their addresses, with its files, its conversation and what was found in it', async () => {
+  const w = await start(), db = w.env.DB, sys = { ...w.ada, via: 'system' } as Actor, box = (id: string, address: string) => w.t.ok(sys, 'mail.box', { params: { id }, body: { address, state: 'on' } }); await box('con_1', 'ada@work.example'); await box('con_2', 'ada@home.example');
+  const both = eml(PICTURED({ Subject: 'Straight here too', 'Message-ID': '<b1@lane.example>' })), two = eml({ Subject: 'By the other too', 'Message-ID': '<b2@lane.example>' }), three = eml({ Subject: 'By all of them', 'Message-ID': '<b3@lane.example>' }); await w.ingest(w.ada, eml({ Subject: 'Only there' }), 'con_1', '1');
+  await w.ingest(w.ada, both, 'con_1', '2'); await w.deliver(both, 'ada@me.inflite.ai'); await w.ingest(w.ada, two, 'con_1', '3'); await w.ingest(w.ada, two, 'con_2', '9'); await w.ingest(w.ada, three, 'con_1', '4'); await w.ingest(w.ada, three, 'con_2', '10'); await w.deliver(three, 'ada@me.inflite.ai');
+  const of = async (s: string) => (await db.prepare('SELECT id, thread, mailbox, uid, came, also FROM messages WHERE subject = ?1').bind(s).all<Record<string, string | null>>()).results[0]!, was = await of('Straight here too'); await db.prepare("INSERT INTO bookings (account, id, message, sender, kind, title, sub, starts, zone, status, mailed) VALUES ('acc_ada', 'bkg_1', ?1, 'x', 'table', 'A table', '', 1, 'UTC', 'confirmed', 1)").bind(was.id!).run();
+  await w.t.ok(sys, 'mail.remove', { body: { mailbox: 'con_1' } }); assert.deepEqual((await subjects(w, {})).sort(), ['By all of them', 'By the other too', 'Straight here too']);
+  assert.deepEqual(await of('Straight here too'), { ...was, mailbox: 'inflite', uid: null, came: 'ada@me.inflite.ai', also: null }); assert.deepEqual([(await of('By the other too')).mailbox, (await of('By the other too')).came], ['con_2', 'ada@home.example']); const last = await of('By all of them'); assert.deepEqual([last.mailbox, last.came, last.also], ['con_2', 'ada@home.example', '["ada@me.inflite.ai"]']);
+  const m = (await w.t.ok(w.ada, 'mail.thread', { params: { id: was.thread! } })).messages[0]!; assert.equal(await (await w.t.raw(w.ada, 'mail.file', { params: { id: m.files.find((f) => f.name === 'quote.txt')!.id } })).text(), 'Two thousand'); assert.equal(await db.prepare('SELECT count(*) AS n FROM bookings').first('n'), 1);
+  await w.t.ok(sys, 'mail.remove', { body: { mailbox: 'con_2' } }); assert.deepEqual((await subjects(w, {})).sort(), ['By all of them', 'Straight here too']); assert.deepEqual([(await of('By all of them')).mailbox, (await of('By all of them')).also], ['inflite', null]);
 });
 test('what’s for the other services only isn’t for a person to ask', async () => { const w = await start(); for (const [n, a] of [['mail.box', { params: { id: 'x' }, body: { address: 'a@b.example', state: 'on' } }], ['mail.sent', { params: { id: 'x' }, body: { ok: true } }], ['mail.remove', { body: {} }]] as const) assert.notEqual(await code(w.t.call(w.ada, n, a)), 'ok'); for (const n of ['mail.export', 'mail.out'] as const) assert.ok((await w.t.raw(w.ada, n, { params: { id: 'x' } })).status >= 400); });
 test('one address at a time: only what came to it or went from it, drafts too', async () => {

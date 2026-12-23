@@ -34,8 +34,8 @@ async function openInvite(c: Any, code: string) {
   if (!i) throw new Refused('not_found', NO_INVITE); return i;
 }
 const spaceIn = (i: InviteRow) => i.space ? { name: i.space_name ?? 'A shared space', kind: i.space_kind ?? 'group' } : null;
-/** For the front door to let them in to the space it's for. */
-const entering = (i: InviteRow) => i.space && i.by ? { enter: { space: i.space, role: i.space_role ?? 'edit' as const, by: i.by } } : {};
+/** For the front door to let them in to the space it's for, and make them friends with whoever asked. */
+const entering = (i: InviteRow) => ({ ...(i.space && i.by ? { enter: { space: i.space, role: i.space_role ?? 'edit' as const, by: i.by } } : {}), ...(i.friend && i.by ? { pal: i.by } : {}) });
 export const invites = {
   /** An invitation, used by someone who has an account: they're let in to its space, and a guest can become a member. Nobody's lowered by one, and
    *  one with nothing in it for them is left for whoever it was meant for. */
@@ -44,13 +44,13 @@ export const invites = {
     // (the same person again: they're in already. The front door may have stopped just before it let them in, so for a few minutes it's asked to again. Any later, and somebody taken out of a space could put themselves back)
     const again = async () => { const i = await db.prepare('SELECT * FROM invites WHERE hash = ? AND used_by = ?').bind(hash, me.id).first<InviteRow>(); return i && { space: spaceIn(i), already: true, ...(i.used! > now - 10 * MIN ? entering(i) : {}) }; };
     let i: Awaited<ReturnType<typeof openInvite>>; try { i = await openInvite(c, c.body.code); } catch (e) { const mine = await again(); if (mine) return mine; throw e; }
-    if (i.by === me.id) throw new Refused('cannot', 'This is an invitation you sent. Give the link to the person it’s for.');
-    const raised = me.role === 'guest' && i.role === 'member'; if (!i.space && !raised) return { space: null, already: true };
+    if (i.by === me.id) throw new Refused('cannot', 'This is an invitation you sent. Give the link to the person it’s for.', { field: 'yours' });
+    const raised = me.role === 'guest' && i.role === 'member'; if (!i.space && !raised && !(i.friend && i.by)) return { space: null, already: true };
     if (!await sure(db, [
       must(db, `SELECT 1 FROM invites WHERE id = ?1 AND ${OPEN} AND ${HERE}`, i.id, now), must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND gone IS NULL', me.id), db.prepare('UPDATE invites SET used = ?1, used_by = ?2 WHERE id = ?3').bind(now, me.id, i.id),
       raised && db.prepare("UPDATE accounts SET role = 'member' WHERE id = ? AND role = 'guest'").bind(me.id), noted(db, me.id, `Accepted an invitation${i.from_name ? ` from ${i.from_name}` : ''}`, c.place, now),
     ])) { const mine = await again(); if (mine) return mine; throw new Refused('not_found', NO_INVITE); }
-    if (i.by) { c.tell({ account: i.by, title: `${me.name} accepted your invitation`, body: i.space ? `They’ve joined ${i.space_name ?? 'a space you share'}.` : 'They have all of InFlite now.', url: '/people', tag: 'joined', kind: 'space' }); c.touch(i.by, 'account'); }
+    if (i.by) { c.tell({ account: i.by, title: `${me.name} accepted your invitation`, body: i.space ? `They’ve joined ${i.space_name ?? 'a space you share'}.` : raised ? 'They have all of InFlite now.' : 'You can chat now.', url: '/people', tag: 'joined', kind: 'space' }); c.touch(i.by, 'account'); }
     c.touch(me.id, 'account'); return { space: spaceIn(i), already: false, ...entering(i) };
   },
   async 'invite.look'(c: C<'invite.look'>) {
@@ -117,7 +117,7 @@ export const join = {
     // (Chat between the generations needs an account there too. If it can't be made now it's made later, and joining doesn't wait on it)
     if (gen1) await checkGen1(c.env, a, { now: true, proved: true });
     if (i.by) { c.tell({ account: i.by, title: `${d.name} joined InFlite`, body: 'They used your invitation.', url: '/people', tag: 'joined', kind: 'space' }); c.touch(i.by, 'account'); }
-    return { me: await meOf(c.env, await accountOf(db, a), true), ...entering(i), ...(i.friend && i.by ? { pal: i.by } : {}) };
+    return { me: await meOf(c.env, await accountOf(db, a), true), ...entering(i) };
   },
 };
 export function zoned(z: string) { try { return new Intl.DateTimeFormat('en-GB', { timeZone: z }).resolvedOptions().timeZone; } catch { throw new Refused('bad_request', 'That time zone isn’t one InFlite knows.', { field: 'zone' }); } }
@@ -143,7 +143,7 @@ export const signin = {
     const { results } = await c.env.DB.prepare('SELECT id, rp FROM passkeys WHERE account = ? ORDER BY created').bind(a.account).all<PasskeyRow>();
     // (one made at the first generation's old address still shows it's them, though it can't sign in here)
     if (!results.some((p) => p.rp === rp)) rp = LEGACY_RP; const only = results.filter((p) => p.rp === rp).map((p) => p.id);
-    if (!only.length) throw new Refused('cannot', 'You don’t have a passkey yet. Sign in to your InFlite account again, then come back.', { field: 'gen1' });
+    if (!only.length) throw new Refused('cannot', 'You don’t have a passkey here yet.', { field: 'gen1' });
     const { id, challenge } = await begin(c, 'confirm', { rp }, { account: a.account, session: a.access }); return { ceremony: id, options: toUse({ challenge, rp, only }) };
   },
   async 'signin.finish'(c: C<'signin.finish'>) {

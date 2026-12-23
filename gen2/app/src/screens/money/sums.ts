@@ -60,14 +60,33 @@ export const outBy = (all: Cash[], day: string) => totals(all.filter((i) => i.da
 export const passedSaid = (passed: { title: string; days: string[] }[], today: string): string => passed.map(({ title, days }) => `Nothing was found for “${title}” ${days.length > 3 ? `on ${days.length} of its days` : `on ${listOf(days.map((d) => dateName(d, today)))}`}, so ${days.length === 1 ? 'that day is' : 'those days are'} passed over.`).join(' ');
 
 /* ---- what's held ---- */
-export interface Holding { key: string; name: string; units: number; symbol: string; currency: string; /** null: there's no price for it just now */ value: number | null; /** percent since the last close, when there's a live price */ day: number | null; at: string | null; item?: Cash; live: boolean; cost?: number }
-/** What's invested: what has a live price first, joined to the item it can be changed by, then what's only written down. */
-export function holdingsOf(m: Answer): Holding[] {
-  const mine = m.kept.filter(isCash).filter((i) => i.data.kind === 'holding'), used = new Set<string>(), inv = m.investments;
-  const live = (inv?.holdings ?? []).filter((h) => !h.id).map((h, n): Holding => { const item = mine.find((i) => i.source === 'gen1-markets' && i.data.symbol === h.symbol && !used.has(i.id)); if (item) used.add(item.id); return { key: item?.id ?? `${h.symbol}-${n}`, name: h.name, symbol: h.symbol, units: item?.data.units ?? h.units, currency: inv!.currency, value: h.value, day: h.change, at: inv!.priced, item, live: true, cost: item?.data.currency === inv!.currency ? item.data.cost : undefined }; });
-  // (while prices are live, what Money's first generation keeps is all in them: one that isn't has been sold. One added here that it hasn't been told of yet has no ref)
-  const rest = mine.filter((i) => !used.has(i.id) && !(live.length && i.source === 'gen1-markets' && (i.ref || live.some((l) => l.symbol === i.data.symbol)))).map((i): Holding => ({ key: i.id, name: i.title, symbol: i.data.symbol ?? '', units: i.data.units ?? 0, currency: i.data.currency, value: i.data.amount, day: null, at: i.allDay ? `${i.allDay}T12:00:00.000Z` : i.updated, item: i, live: false, cost: i.data.cost }));
+export interface Holding {
+  key: string; name: string; units: number; symbol: string; currency: string; /** null: there's no price for it just now */ value: number | null; /** per cent, today; null when that isn't known */ day: number | null; at: string | null; item?: Cash; /** it's worth what its price says, and not what someone wrote down */ live: boolean; cost?: number;
+  /** each, in `quoted`, in its main unit */ price: number | null; quoted: string | null; session: 'open' | 'shut' | 'delayed' | null; /** the last price there was, as they aren't answering */ stale: boolean; /** what it has paid them since they bought it */ back: number | null; /** its closes over the last month */ line?: number[]; /** written down here, and core hasn't been heard from since */ fresh?: boolean;
+}
+const theirs = { price: null, quoted: null, session: null, stale: false, back: null } as const;
+/** All sold: kept for what it made and what it paid while it was theirs. */
+export const isSold = (i: Cash) => i.data.kind === 'holding' && i.data.units === 0 && !!(i.data.trades?.length || i.data.symbol);
+export const soldOf = (m: Pick<Answer, 'kept'>) => m.kept.filter(isCash).filter(isSold);
+/** What's invested: what core has worked out, each joined to its item, and with this device's own changes since; then what core hasn't heard of yet.
+ *  One the first InFlite prices is as it says there, however many the item says, until there's no connection (`away`) to ask it by. */
+export function holdingsOf(m: Pick<Answer, 'kept' | 'investments'>, away = false): Holding[] {
+  const held = m.kept.filter(isCash).filter((i) => i.data.kind === 'holding'), used = new Set<string>(), inv = m.investments, by = new Map(held.map((i) => [i.id, i])), told = inv?.holdings ?? [], named = new Set(told.flatMap((h) => h.id ? [h.id] : []));
+  const live = told.flatMap((h, n): Holding[] => {
+    // (one with an item that isn't here now has been taken away, or is only followed, since this was worked out)
+    const item = h.id ? by.get(h.id) : held.find((i) => i.source === 'gen1-markets' && i.data.symbol === h.symbol && !used.has(i.id) && !named.has(i.id)); if (h.id && !item) return []; if (item) used.add(item.id); if (item && isSold(item) && (h.id || away)) return [];
+    const units = item && (h.id || away) ? item.data.units ?? h.units : h.units, value = h.value !== null && h.price !== null && h.units && units !== h.units ? Math.round(h.value / h.units * units) : h.price === null && h.value !== null && item && item.data.currency === inv!.currency && !item.data.symbol ? item.data.amount : h.value;
+    return [{ key: item?.id ?? `${h.symbol}-${n}`, name: h.id ? item!.title : h.name, symbol: item?.data.symbol ?? h.symbol, units, currency: inv!.currency, value, day: h.change, at: h.at ?? (h.id ? null : inv!.priced), item, live: !h.id || h.price !== null || h.value === null, cost: item?.data.currency === inv!.currency ? item.data.cost : undefined, price: h.price, quoted: h.quoted, session: h.session, stale: h.stale, back: h.back, ...(h.line ? { line: h.line } : {}) }];
+  });
+  // (while the first InFlite's prices are here, what it keeps is all in them: one that isn't has been sold. One added here that it hasn't been told of yet has no ref)
+  const older = told.some((h) => !h.id), rest = held.filter((i) => !used.has(i.id) && !isSold(i) && !(older && i.source === 'gen1-markets' && (i.ref || live.some((l) => l.symbol === i.data.symbol)))).map((i): Holding => ({ ...theirs, key: i.id, name: i.title, symbol: i.data.symbol ?? '', units: i.data.units ?? 0, currency: i.data.currency, value: i.data.symbol ? null : i.data.amount, day: null, at: i.data.symbol ? null : i.allDay ? `${i.allDay}T12:00:00.000Z` : i.updated, item: i, live: !!i.data.symbol, cost: i.data.cost, fresh: true }));
   return [...live, ...rest].sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
+}
+/** What's followed and not owned, with one core hasn't heard of yet. */
+export function watchingOf(m: Pick<Answer, 'kept' | 'watching'>): Holding[] {
+  const mine = m.kept.filter(isCash).filter((i) => i.data.kind === 'watch' && i.data.symbol), by = new Map(m.kept.filter(isCash).map((i) => [i.id, i])), seen = new Set(m.watching.flatMap((h) => h.id ? [h.id] : [])), base = { units: 0, currency: 'GBP', value: null, live: true };
+  return [...m.watching.flatMap((h): Holding[] => { const item = h.id ? by.get(h.id) : undefined; return h.id && item?.data.kind !== 'watch' ? [] : [{ ...base, key: h.id ?? h.symbol, name: item?.title ?? h.name, symbol: h.symbol, day: h.change, at: h.at, item, price: h.price, quoted: h.quoted, session: h.session, stale: h.stale, back: null }]; }),
+    ...mine.filter((i) => !seen.has(i.id)).map((i): Holding => ({ ...theirs, ...base, key: i.id, name: i.title, symbol: i.data.symbol!, day: null, at: null, item: i, fresh: true }))];
 }
 export const heldTotals = (all: Holding[]) => ({ sums: totals(all.flatMap((h) => h.value === null ? [] : [{ currency: h.currency, amount: h.value }])), unpriced: all.filter((h) => h.value === null).length });
 /** How old a price or a balance is: "Priced at 14:20", "As of yesterday", "As of 3 December, 18 days ago" */
@@ -75,8 +94,6 @@ export function ageSaid(at: string | null, now: number, zone: string, word = 'As
   if (!at) return 'No date on it'; const day = dayAt(zone, at), today = dayAt(zone, now), n = daysFrom(day, today); if (word === 'Priced' && n <= 0) return /^\d\d:/.test(ago(at, now, zone)) ? `Priced at ${ago(at, now, zone)}` : `Priced ${ago(at, now, zone).toLowerCase()}`;
   return `${word} ${dayShort(day, today)}${n > 6 ? `, ${n.toLocaleString(LOCALE)} days ago` : ''}`;
 }
-/** "Up £120 on what it cost", exact; null when it isn't said what it cost. */
-export function gainSaid(h: Pick<Holding, 'value' | 'cost' | 'currency'>): string | null { if (h.value === null || h.cost === undefined) return null; const n = h.value - h.cost; return n ? `${n > 0 ? 'Up' : 'Down'} ${money(n, h.currency)} on what it cost` : 'Worth what it cost'; }
 export const unitsSaid = (n: number) => `${n.toLocaleString(LOCALE, { maximumFractionDigits: 8 })} ${n === 1 ? 'unit' : 'units'}`;
 
 /* ---- by month ---- */

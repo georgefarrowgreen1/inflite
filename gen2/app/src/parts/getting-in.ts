@@ -69,12 +69,21 @@ const lower = (s: string) => /^(Just|Yesterday|Today)/.test(s) ? s.charAt(0).toL
 const NAMES: Record<string, string> = { event: 'events', task: 'to-dos', person: 'people', message: 'mail', activity: 'rides and training', document: 'files and notes', money: 'money', place: 'places', trip: 'trips' };
 const named = (all: string[]) => listOf(all.map((t) => NAMES[t] ?? t));
 /** What a connection may do, in a sentence each. */
-export function mayDo(c: Pick<Connection, 'reads' | 'writes' | 'name' | 'signIn'>): string[] {
+export function mayDo(c: Pick<Connection, 'reads' | 'writes' | 'name' | 'signIn' | 'kind'>): string[] {
+  // (a mailbox is never changed by an item, but by what's read and archived: ../../../connectors/imap.ts, `mark`)
+  if (c.kind === 'mail') return ['Reads mail, and sends what you write from it.', 'While it’s kept in step, what you read and archive here is read and archived there, and the other way round.', 'Never deletes anything there. Later, Spam and the Bin stay in InFlite.'];
   return [c.reads.length ? `${c.signIn === 'key' ? 'Sends' : 'Reads'} ${named(c.reads)}.` : '', c.writes.length ? `Changes ${named(c.writes)} there when you change them here.` : `Never changes anything in ${c.name}.`].filter(Boolean);
 }
 export const connected = (c: Pick<Connection, 'state'>) => c.state !== 'off' && c.state !== 'soon';
 /** What's wrong with one of them, for Settings' own list: one that needs its owner first, and one that's only not answering isn't said to. */
 export const hurtSaid = (all: Pick<Connection, 'state' | 'name'>[]): string => { const by = (s: Connection['state']) => all.find((c) => c.state === s)?.name, out = by('signed-out'), down = by('failing'); return out ? `${out} needs you` : down ? `${down} isn’t answering` : ''; };
+/** What each is, where there can be several and every one goes by its own name. */
+const BY: Record<string, string> = { 'calendar-link': 'Calendar by link' };
+const baseOf = (id: string) => id.split('~')[0]!;
+/** 'Calendar by link', for one that goes by its own name. */
+export const byLink = (c: Connection) => c.many && connected(c) ? BY[baseOf(c.id)] : undefined;
+/** The one to connect another like it with. (One from before there could be several is that one itself.) */
+export const kindOf = <C extends Pick<Connection, 'id'>>(c: Pick<Connection, 'id'>, all: C[]): C | undefined => all.find((x) => x.id === baseOf(c.id));
 /** Under a connection's name in the list. */
 export function connectionSaid(c: Connection, now: number, zone: string): string {
   switch (c.state) {
@@ -88,7 +97,7 @@ const well = (c: Connection, now: number) => c.state === 'on' && c.signIn !== 'k
  *  gives, or how it stands. What's wrong with one is always on its own row, however many it's wrong with. */
 export function saidOnce(all: Connection[], now: number, zone: string): { over?: string; rows: { of: Connection; detail: string }[] } {
   const fine = all.filter((c) => well(c, now)).length > 1, notes = all.flatMap((c) => c.state === 'soon' ? [connectionSaid(c, now, zone)] : []), note = notes.find((n, i) => notes.indexOf(n) !== i);
-  return { over: fine ? 'Read in the last hour.' : note?.replace(/\bthis service\b/, 'each service'), rows: all.map((c) => { const said = connectionSaid(c, now, zone); return { of: c, detail: fine && well(c, now) ? c.account && c.account !== c.name ? c.account : c.gives : c.state === 'soon' && said === note ? c.gives : said }; }) };
+  return { over: fine ? 'Read in the last hour.' : note?.replace(/\bthis service\b/, 'each service'), rows: all.map((c) => { const is = byLink(c), said = connectionSaid(c, now, zone), each = is && (c.state === 'on' || c.state === 'paused') ? `${is}, ${said.charAt(0).toLowerCase()}${said.slice(1)}` : said; return { of: c, detail: fine && well(c, now) ? is ?? (c.account && c.account !== c.name ? c.account : c.gives) : c.state === 'soon' && said === note ? c.gives : each }; }) };
 }
 /** What came of signing in to a service, from the address it sent them back to. */
 export function returned(q: Record<string, string>, all: Pick<Connection, 'id' | 'name'>[]): { ok: boolean; say: string; id: string } | null {
@@ -121,8 +130,8 @@ export const modeSaid = (r: Pick<Rule, 'id' | 'mode'>): string | undefined => OW
 const TWINS: Record<string, string> = { 'ride-weather': 'moved', 'usual-ride': 'added' };
 export const twinSaid = (r: Pick<Rule, 'id' | 'mode'>, gen1: boolean) => !gen1 || !Object.hasOwn(TWINS, r.id) ? null : `${r.mode === 'quiet' ? 'The InFlite you had before has a rule for this too. If you turn this one on, that one’s turned off' : 'The same rule in the InFlite you had before has been turned off'}, so that a ride’s only ${TWINS[r.id]} once.`;
 
-/** What signing out here would lose, when there's something: a change, or a whole ride. */
-export const lostBy = (n: number) => `${count(n, 'thing')} on this device ${n === 1 ? 'hasn’t' : 'haven’t'} been sent yet. If you sign out now, ${n === 1 ? 'it’s' : 'they’re'} lost.`;
+/** What signing out here would lose, when there's something: a change, a file on its way up, or a whole ride. */
+export const lostBy = (n: number) => `${count(n, 'thing')} from this device ${n === 1 ? 'is' : 'are'} still waiting to be sent. If you sign out now, ${n === 1 ? 'it’s' : 'they’re'} lost.`;
 
 /* ---- how long something lasts ---- */
 /** "Until tomorrow", "Until 3 December" */

@@ -32,7 +32,7 @@ interface Went { name: string; file: boolean; item: string | null; /** it didn't
 /** What a round of sending came to, leaving out what somebody here was told. */
 export interface Done { landed: Went[]; stopped: (Went & { why: string })[] }
 export interface QueueDeps {
-  open(): Promise<RideDb>; /** whether there's a store at all, without making one by looking */ any?(): Promise<boolean>; call: Call; me: ReadonlySignal<{ account: string } | null>; /** whoever the browser is signed in as now, which another tab may have changed */ whose?(): Promise<string | undefined>; online: ReadonlySignal<boolean>; /** whether the device itself says there's a connection */ reachable(): boolean;
+  open(): Promise<RideDb>; /** whether there's a store at all, without making one by looking */ any?(): Promise<boolean>; call: Call; me: ReadonlySignal<{ account: string; leaves?: string } | null>; /** whoever the browser is signed in as now, which another tab may have changed */ whose?(): Promise<string | undefined>; online: ReadonlySignal<boolean>; /** whether the device itself says there's a connection */ reachable(): boolean;
   /** one at a time over every tab */ lock<T>(name: string, go: () => Promise<T>): Promise<T>; tabs: { post(n: Note): void; hear(f: (n: Note) => void): void };
   now(): number; /** gives what calls it off */ later(go: () => void, ms: number): () => void; done?(d: Done): void; saving?: Signal<Saving[]>;
 }
@@ -46,7 +46,7 @@ const cut = (s: string, n: number) => s.trim().slice(0, n), fileOf = (j: Waiting
 export function rideQueue(d: QueueDeps) {
   const shown = d.saving ?? signal<Saving[]>([]), list = new Map<string, Waiting>(), puts = new Map<string, Put>(), hearers = new Map<string, Set<Told>>(), fresh = new Set<string>();
   // `life` goes up with each person, so that nothing begun for one is finished for another
-  let who: string | undefined, known: string | undefined, life = 0, stop = new AbortController(), begun = Promise.resolve(), all: Put = NEVER, slow = false, older = false, timer = () => {};
+  let who: string | undefined, known: string | undefined, life = 0, stop = new AbortController(), begun = Promise.resolve(), all: Put = NEVER, slow = false, older = false, leaves = false, timer = () => {};
   const show = () => { shown.value = [...list.values()].sort((a, b) => a.at - b.at).map((j) => ({ id: j.id, item: j.item ?? null, name: j.title ?? j.name, start: j.start ?? j.at, minutes: j.minutes ?? 0, say: j.state === 'stopped' ? j.said ?? messages.broken : null })); };
   const put = (j: Waiting) => { list.set(j.id, j); show(); }, off = (id: string) => { puts.delete(id); if (list.delete(id)) show(); };
   const lightly = ({ file: _, ...j }: Sending): Waiting => j;
@@ -128,7 +128,7 @@ export function rideQueue(d: QueueDeps) {
       if (mine !== life) return false;
       tell(j, came, round, waited); return true;
     } catch (e) {
-      if (mine !== life) return false; const f = failed(e); if (AWAY.has(f.code)) { slow = f.code === 'slow_down'; return away(f.retry); } all = NEVER; slow = false;
+      if (mine !== life) return false; const f = failed(e); if (AWAY.has(f.code) || f.field === 'leaving') { slow = f.code === 'slow_down'; return away(f.retry); } all = NEVER; slow = false;
       // (a refusal of everything, while their training's still in the older one, isn't about this ride)
       if (f.code === 'cannot' && !older) { older = !await isHere().catch(() => false); if (mine !== life) return false; } if (older) return away();
       // (nor does it say it's only here once it's there, and just its notes can't be put with it yet)
@@ -167,7 +167,8 @@ export function rideQueue(d: QueueDeps) {
     if (n.t === 'put') { put(n.one); if (n.one.state !== 'stopped') { plan(); spread(); } } else if (n.t === 'gone') off(n.id); else if (n.t === 'wait') { if (n.id) puts.set(n.id, n.put); else all = n.put; plan(); } else { for (const hear of hearers.get(n.id) ?? []) hear(n.came); if (n.came.say === null) hearers.delete(n.id); }
   }); });
   d.me.subscribe((m) => {
-    if (m?.account === who) return; stop.abort(); stop = new AbortController(); who = m?.account; known = who ?? known; const mine = ++life; list.clear(); puts.clear(); hearers.clear(); fresh.clear(); all = NEVER; slow = older = false; timer(); show(); if (!who) return; const its = who;
+    // (an account that was to be deleted has been kept: what that held up goes)
+    const stays = leaves && !m?.leaves; leaves = !!m?.leaves; if (m?.account === who) { if (who && stays) { all = NEVER; puts.clear(); void run(); } return; } stop.abort(); stop = new AbortController(); who = m?.account; known = who ?? known; const mine = ++life; list.clear(); puts.clear(); hearers.clear(); fresh.clear(); all = NEVER; slow = older = false; timer(); show(); if (!who) return; const its = who;
     begun = (async () => await (d.any?.() ?? true) ? (await d.open()).waiting(its) : [])().then((had) => { if (mine !== life) return; for (const j of had) if (!list.has(j.id)) list.set(j.id, j); show(); }, () => {}); void run();
   });
   // (back again: at once, but one that's failed a few times isn't sent whole each time a poor line comes and goes)

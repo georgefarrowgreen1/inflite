@@ -75,6 +75,7 @@ export const going = (db: D1Database, keys: string[], now: number): D1PreparedSt
 export async function letGo(env: Env, keys: string[], now = Date.now()): Promise<void> { for (const some of lots(keys)) { await together(env.DB, loosed(env.DB, { keys: some }, now)); await clear(env, some); } }
 /** What's left of each type of thing once it's been emptied, as JSON, to ask SQL for by type. */
 export const blanks = () => JSON.stringify(Object.fromEntries(itemTypes.map((t) => [t, emptied(t).data])));
+const RACE = 'EXISTS (SELECT 1 FROM fit_races r WHERE r.item = items.id AND r.gone IS NOT items.deleted)';
 /** Empties removed items for good: what they said, what was found inside them, how they were before, here and in what's still to be told to their source, and for a ride what Fitness has of it. `keys` are to be let go of once it's done: they're marked here, so if that never happens the next tidying does it. One that's been put back meanwhile is left as it is. */
 export async function emptying(db: D1Database, rows: Row[], now = Date.now()): Promise<{ all: D1PreparedStatement[]; keys: string[] }> {
   if (!rows.length) return { all: [], keys: [] };
@@ -84,7 +85,8 @@ export async function emptying(db: D1Database, rows: Row[], now = Date.now()): P
     // (once Fitness has let go of a ride, its item's time is all it's known by: so that's kept, as the recording has it, or a service that still has the ride would bring it back)
     ...(rides.also.length ? [db.prepare(`UPDATE items SET starts = coalesce((SELECT a.start FROM fit_activities a WHERE a.item = items.id), starts) WHERE type = 'activity' AND id IN ${still}`).bind(ids)] : []),
     ...['versions', 'inside', 'pins'].map((t) => db.prepare(`DELETE FROM ${t} WHERE item IN ${still}`).bind(ids)),
-    db.prepare(`UPDATE items SET title = '', links = '[]', data = json_extract(?2, '$.' || type), because = NULL, chip = NULL, starts = CASE WHEN type = 'activity' AND EXISTS (SELECT 1 FROM fit_sources f WHERE f.item = items.id) THEN starts END, ends = NULL, all_day = NULL, all_day_until = NULL, repeats = 0 WHERE id IN ${still}`).bind(ids, blanks()),
+    // (and a race that's still theirs, out of the diary, is on the day they'd moved it to there)
+    db.prepare(`UPDATE items SET title = '', links = '[]', data = json_extract(?2, '$.' || type), because = NULL, chip = NULL, starts = CASE WHEN type = 'activity' AND (EXISTS (SELECT 1 FROM fit_sources f WHERE f.item = items.id) OR ${RACE}) THEN starts END, ends = NULL, all_day = CASE WHEN type = 'activity' AND ${RACE} THEN all_day END, all_day_until = NULL, repeats = 0 WHERE id IN ${still}`).bind(ids, blanks()),
     // (and without what it was, a source that won't let go of its copy can't bring it back: it's asked again)
     db.prepare(`UPDATE outbox SET before = NULL WHERE item IN ${still}`).bind(ids),
     ...rides.also, ...going(db, keys, now),

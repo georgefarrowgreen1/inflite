@@ -9988,6 +9988,11 @@
              "size"
             ]
            }
+          },
+          "now": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
           }
          },
          "required": [
@@ -9996,7 +10001,8 @@
           "bin",
           "versions",
           "count",
-          "largest"
+          "largest",
+          "now"
          ]
         }
        }
@@ -10308,12 +10314,18 @@
              "mine"
             ]
            }
+          },
+          "now": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
           }
          },
          "required": [
           "items",
           "next",
-          "kinds"
+          "kinds",
+          "now"
          ]
         }
        }
@@ -13118,13 +13130,17 @@
               },
               "ready": {
                "type": "boolean"
+              },
+              "left": {
+               "type": "boolean"
               }
              },
              "required": [
               "rain",
               "warn",
               "emails",
-              "ready"
+              "ready",
+              "left"
              ]
             },
             {
@@ -13369,13 +13385,17 @@
               },
               "ready": {
                "type": "boolean"
+              },
+              "left": {
+               "type": "boolean"
               }
              },
              "required": [
               "rain",
               "warn",
               "emails",
-              "ready"
+              "ready",
+              "left"
              ]
             },
             {
@@ -13565,13 +13585,17 @@
               },
               "ready": {
                "type": "boolean"
+              },
+              "left": {
+               "type": "boolean"
               }
              },
              "required": [
               "rain",
               "warn",
               "emails",
-              "ready"
+              "ready",
+              "left"
              ]
             },
             {
@@ -37218,6 +37242,13 @@
                     "type": "null"
                    }
                   ]
+                 },
+                 "line": {
+                  "maxItems": 24,
+                  "type": "array",
+                  "items": {
+                   "type": "number"
+                  }
                  }
                 },
                 "required": [
@@ -37486,6 +37517,13 @@
                 "type": "null"
                }
               ]
+             },
+             "line": {
+              "maxItems": 24,
+              "type": "array",
+              "items": {
+               "type": "number"
+              }
              }
             },
             "required": [
@@ -39471,6 +39509,31 @@
       }
      },
      {
+      "name": "sort",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "people",
+        "updates"
+       ]
+      }
+     },
+     {
+      "name": "show",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "unread",
+        "flagged",
+        "files"
+       ]
+      }
+     },
+     {
       "name": "cursor",
       "in": "query",
       "required": false,
@@ -39520,6 +39583,11 @@
            "type": "integer",
            "minimum": -9007199254740991,
            "maximum": 9007199254740991
+          },
+          "now": {
+           "type": "string",
+           "format": "date-time",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
           },
           "missing": {
            "default": [],
@@ -40406,84 +40474,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "type": "object",
-        "properties": {
-         "id": {
-          "type": "string",
-          "maxLength": 80
-         },
-         "from": {
-          "type": "string",
-          "maxLength": 320
-         },
-         "to": {
-          "maxItems": 50,
-          "type": "array",
-          "items": {
-           "type": "string",
-           "format": "email",
-           "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-          }
-         },
-         "cc": {
-          "default": [],
-          "maxItems": 50,
-          "type": "array",
-          "items": {
-           "type": "string",
-           "format": "email",
-           "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-          }
-         },
-         "bcc": {
-          "default": [],
-          "maxItems": 50,
-          "type": "array",
-          "items": {
-           "type": "string",
-           "format": "email",
-           "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
-          }
-         },
-         "subject": {
-          "type": "string",
-          "maxLength": 500
-         },
-         "text": {
-          "type": "string",
-          "maxLength": 400000
-         },
-         "html": {
-          "type": "string",
-          "maxLength": 800000
-         },
-         "reply": {
-          "type": "string",
-          "maxLength": 200
-         },
-         "quote": {
-          "type": "string",
-          "enum": [
-           "none",
-           "reply",
-           "forward"
-          ]
-         },
-         "files": {
-          "default": [],
-          "maxItems": 20,
-          "type": "array",
-          "items": {
-           "type": "string",
-           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
-          }
-         }
-        },
-        "required": [
-         "to",
-         "subject",
-         "text"
-        ]
+        "$ref": "#/components/schemas/ComposeSent"
        }
       }
      }
@@ -40685,6 +40676,14 @@
            "type": "string",
            "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
           }
+         },
+         "chase": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+         },
+         "sign": {
+          "type": "boolean"
          }
         }
        }
@@ -55819,6 +55818,94 @@
      "images",
      "files",
      "state"
+    ]
+   },
+   "ComposeSent": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "maxLength": 80
+     },
+     "from": {
+      "type": "string",
+      "maxLength": 320
+     },
+     "to": {
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "format": "email",
+       "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+      }
+     },
+     "cc": {
+      "default": [],
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "format": "email",
+       "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+      }
+     },
+     "bcc": {
+      "default": [],
+      "maxItems": 50,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "format": "email",
+       "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+      }
+     },
+     "subject": {
+      "type": "string",
+      "maxLength": 500
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 400000
+     },
+     "html": {
+      "type": "string",
+      "maxLength": 800000
+     },
+     "reply": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "quote": {
+      "type": "string",
+      "enum": [
+       "none",
+       "reply",
+       "forward"
+      ]
+     },
+     "files": {
+      "default": [],
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+      }
+     },
+     "chase": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "sign": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "to",
+     "subject",
+     "text"
     ]
    },
    "Connection": {

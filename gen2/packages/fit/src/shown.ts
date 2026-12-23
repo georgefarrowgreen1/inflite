@@ -11,7 +11,7 @@ export const shownOf = (a: ShownFrom, shape: boolean): Shown => ({ name: plainNa
 
 const PLAIN: Record<Sport, string> = { ride: 'Ride', run: 'Run', swim: 'Swim', walk: 'Walk', row: 'Row', strength: 'Strength', other: 'Activity' };
 /** Strava's own names begin with the time of day and so do ours, and Garmin's with the town. A person's rarely have all these capitals, or stop there. */
-const PART = '(?:(?:early|late) )?(?:morning|lunch|lunchtime|midday|afternoon|evening|night) ', DID = 'ride|run|swim|walk|hike|row|cycle|workout|activity|strength|weight training|yoga|cycling|biking|running|swimming|walking|hiking|rowing';
+const PART = '(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day )?(?:(?:early|late) )?(?:morning|lunch|lunchtime|midday|afternoon|evening|night) ', DID = 'ride|run|swim|walk|hike|row|cycle|workout|activity|strength|weight training|yoga|cycling|biking|running|swimming|walking|hiking|rowing';
 const WHEN = [new RegExp(`^${PART}(?=(?:(?:e-?bike|mountain bike|gravel|road|virtual|indoor|trail|track|treadmill|pool|open water) )?(?:${DID})$)`, 'i'), /^(?:(?:Early|Late) )?(?:Morning|Lunch|Lunchtime|Midday|Afternoon|Evening|Night) (?=\p{Lu}\S*(?: \p{Lu}\S*){0,2}$)/u];
 const WHERE = /^\p{Lu}.*? (?=(?:(?:Road|Gravel|Mountain|Indoor|Virtual|Trail|Street|Track|Treadmill|Pool|Open Water) )?(?:Cycling|Biking|Running|Walking|Hiking|Swimming|Rowing)$)/u;
 const KIND = /^(?:Road|Gravel|Mountain|Indoor|Virtual|Trail|Street|Track|Treadmill|Pool|Open Water) $/;

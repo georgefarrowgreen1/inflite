@@ -2,9 +2,9 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Actor, NewItem } from '@inflite/contract';
 import type { Handlers } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import type { Env } from '../src/env.ts';
-import { alertViews } from '../src/views/alerts.ts'; import { makeDays } from '../src/views/day.ts'; import { fitnessViews } from '../src/views/fitness.ts'; import { morningViews, summary } from '../src/views/morning.ts'; import { fileName, headersFor, rangeOf } from '../src/views/files.ts';
+import { alertViews } from '../src/views/alerts.ts'; import { makeDays } from '../src/views/day.ts'; import { weekViews as fitnessViews } from '../src/fitness/week.ts'; import { morningViews, summary } from '../src/views/morning.ts'; import { fileName, headersFor, rangeOf } from '../src/views/files.ts';
 import { addDays, dayAt } from '../src/views/when.ts';
-import { ada, add, addAll, at, envWith, gen1, maya, meteo, online, shared, tom } from './scene.ts';
+import { RHYTHM, done, planned } from './fit-stage.ts'; import { ada, add, addAll, at, envWith, gen1, maya, meteo, online, shared, tom } from './scene.ts';
 const core = (env: Env) => tester('core', { ...fitnessViews, ...alertViews, ...morningViews } as unknown as Handlers<'core', Env>, env), sys = (a: Actor): Actor => ({ ...a, via: 'system' }), today = dayAt('Europe/London', Date.now());
 const ride = (title: string, starts: string, data = {}): NewItem => ({ type: 'activity', title, starts, data: { sport: 'ride', planned: false, ...data } });
 
@@ -23,6 +23,15 @@ test('twelve weeks and form, from what each activity says of itself, and nothing
   // (the first generation's own fitness() in fitness/load.js, given the same seventy days)
   assert.deepEqual(w.form, { fitness: 41, fatigue: 50, form: -10, on: '2026-12-13', before: 32, said: 42, of: 42, guessed: 0 });
   const few = envWith(); await addAll(few, ada, Array.from({ length: 10 }, (_, i) => ride(`Walk ${i}`, at(addDays('2026-12-01', i), '08:00'), { minutes: 60, ...(i < 7 ? { load: 40 } : {}) }))); assert.equal((await core(few).ok(ada, 'fitness.week', { query: { from: '2026-12-07' } })).form, null);
+});
+test('where Fitness lives here, the week has its sessions, its plan by name, and form from every activity’s load', async () => {
+  const s = await planned(), M = '2026-11-02', week = (from = M, who: Actor = ada) => s.call('fitness.week', { query: { from } }, who); await done(s, Array.from({ length: 70 }, (_, i) => ({ day: addDays(M, -70 + i), load: 50, how: i % 7 === 0 ? 'time' : 'power' }))); await s.set(RHYTHM); s.to('2026-11-02', '07:00'); const w = await week();
+  assert.equal(w.plan.name, 'Your weekly rhythm'); assert.deepEqual(w.days.map((d: { sessions: unknown[]; planned: unknown[] }) => [d.sessions.length, d.planned.length]), [[0, 0], [1, 1], [0, 0], [1, 1], [0, 0], [1, 1], [1, 1]]); assert.equal(w.days[1].sessions[0].id, w.days[1].planned[0].id); assert.deepEqual([w.form.of, w.form.guessed, w.form.said, w.form.on], [41, 5, 36, M]); assert.equal(w.form.form < 0, true);
+  const older = await week('2026-10-05'); assert.equal(older.form.on, '2026-10-11'); assert.equal(older.plan, null, 'before the plan began there was none'); await s.set({ plan: { is: 'programme', id: 'ftp', from: '2026-11-04' } }); assert.deepEqual((await week('2026-11-09')).plan, { name: 'FTP builder', week: 2, of: 6 }); assert.equal((await week('2027-03-01')).plan, null); await s.set({ plan: { is: 'none' } }); assert.equal((await week()).plan, null);
+  assert.equal((await week(M, maya)).form, null); await s.run('DELETE FROM homes'); const old = await week(); assert.ok(old.days.every((d: { sessions: unknown[] }) => !d.sessions.length), 'and with it in the older one, none of that'); assert.equal(old.form.guessed, 0);
+});
+test('moving a session where the plan’s made here has the plan made round it before it answers', async () => {
+  const s = await planned(); await done(s, Array.from({ length: 30 }, (_, i) => ({ day: addDays('2026-11-02', -2 * i - 1) }))); await s.set(RHYTHM); const x = (await s.get()).sessions[0]!, r = await s.call('fitness.move', { params: { id: x.id }, body: { starts: at('2026-11-04', '18:00') } }); assert.equal(r.item.starts, at('2026-11-04', '18:00')); const [row] = await s.rows<{ day: string; held: number }>('SELECT day, held FROM fit_sessions WHERE id = ?1', x.id); assert.deepEqual({ ...row }, { day: '2026-11-04', held: 1 }); assert.equal((await s.rows('SELECT 1 FROM fit_people WHERE plan_due IS NOT NULL')).length, 0);
 });
 test('moving a session keeps its length, and what’s done or past stays put', async () => {
   const env = envWith(), c = core(env), soon = at(addDays(today, 2), '12:30'), a = await add(env, ada, ride('Endurance', at(addDays(today, 1), '17:30'), { planned: true, minutes: 75 })), b = await add(env, ada, ride('Done', at(addDays(today, -1), '08:00'), { minutes: 60 }));

@@ -30,7 +30,9 @@ async function answer({ url }: { url: string }, stop: AbortController): Promise<
 interface Module { Map: Engine['Map']; setWorkerUrl(at: string): void; addProtocol(name: string, f: typeof answer): void }
 let had: Promise<Engine> | undefined;
 const styled = () => new Promise<void>((ok, no) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `${FROM}vendor/maplibre-gl.css`; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error('The map’s styles didn’t come.')); }; document.head.appendChild(l); });
+/** (a browser remembers for as long as the page is open that a file didn't come. One that never came has no state of its own, so it's asked for under another address) */
+let missed = 0; const drawer = () => load.quietly(() => import(`${FROM}vendor/maplibre-gl.mjs${missed ? `?again=${missed}` : ''}`).catch((e) => { missed++; throw e; }) as Promise<Module>);
 /** Once: every map shares it. When it can't be had it's asked for afresh the next time. */
 export function engine(): Promise<Engine> {
-  return had ??= (async () => { const from = `${FROM}vendor/maplibre-gl.mjs`, [m] = await Promise.all([load.quietly(() => import(from) as Promise<Module>), styled()]); m.setWorkerUrl(new URL(`${FROM}vendor/maplibre-gl-worker.mjs`, location.href).href); m.addProtocol('land', answer); return { Map: m.Map, land }; })().catch((e) => { had = undefined; throw e; });
+  return had ??= (async () => { const [m] = await Promise.all([drawer(), styled()]); m.setWorkerUrl(new URL(`${FROM}vendor/maplibre-gl-worker.mjs`, location.href).href); m.addProtocol('land', answer); return { Map: m.Map, land }; })().catch((e) => { had = undefined; throw e; });
 }

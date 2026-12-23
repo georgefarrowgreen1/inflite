@@ -2,13 +2,15 @@
 import { spawn } from 'node:child_process'; import { existsSync, readFileSync } from 'node:fs'; import { join, resolve } from 'node:path';
 import { jsonc, root } from './source.mjs';
 
-/** In the order they go out: each is bound only to the ones before it. (doors is bound to none of them, and nobody's sent to it until tools/switch.mjs lays an address. The status page isn't one of them: it's sent by itself, so that what says something's broken doesn't change at the moment it breaks.) */
+/** In the order they go out: each is bound only to the ones before it. (doors is bound to none of them, and nobody's sent to it until tools/switch.mjs lays an address.) */
 export const SERVICES = ['routes', 'identity', 'core', 'mail', 'chat', 'live', 'web', 'doors'];
+/** The status page, which no ordinary release sends, so that what says something's broken doesn't change at the moment it breaks: `release.mjs next --only status`. */
+export const ALONE = ['status'];
 /** The live site, or staging: each service's own settings there. */
 export function siteOf(name, read = (service) => readFileSync(join(root, 'services', service, 'wrangler.jsonc'), 'utf8')) {
   if (name !== 'live' && name !== 'next') throw new Error('Say which: live, or next for staging.');
-  const services = Object.fromEntries(SERVICES.map((s) => { const all = jsonc(read(s)); return [s, name === 'next' ? all.env.next : all]; }));
-  return { name, called: name === 'next' ? 'staging' : 'the live site', env: name === 'next' ? 'next' : '', services, origin: services.web.vars.ORIGIN, first: name === 'live' };
+  const services = Object.fromEntries([...SERVICES, ...ALONE].map((s) => { const all = jsonc(read(s)); return [s, name === 'next' ? all.env.next : all]; }));
+  return { name, called: name === 'next' ? 'staging' : 'the live site', env: name === 'next' ? 'next' : '', services, origin: services.web.vars.ORIGIN, status: services.status.vars.OWN, first: name === 'live' };
 }
 /** The accounts repository beside this one: Chat's client is built in from it. */
 export const accounts = () => resolve(process.env.GF_ROOT ?? resolve(root, '../../georgefarrowgreen'));

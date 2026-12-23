@@ -184,8 +184,33 @@ const day0 = (() => { const p = new Intl.DateTimeFormat('en-CA', { timeZone: TZ 
 function offset(t) { const o = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(t).map((x) => [x.type, Number(x.value)])); return Date.UTC(o.year, o.month - 1, o.day, o.hour, o.minute) - t; }
 const when = (d, h, m = 0) => day0 + d * DAY + (h * 60 + m) * 6e4, ymd = (d) => new Date(day0 + d * DAY + 12 * 36e5).toISOString().slice(0, 10);
 
+/** Fitness as someone has it who has used it for years: files from each place in each kind, one packed, one cut short, one of 25 MB; numbers, nights, a plan changed by hand, a session asked for and what they said of it, and outings. */
+async function rider(a, friend) {
+  const { fileOf, sumOf, unusual, clock, dayOf } = await import('./older/rides.mjs'), { settle } = await import('./older/fitness.mjs'), now = Date.now(), kept = new Map(), fit = async (what, path, method, body) => good(what, await hub(a, `/api/fitness/${path}`, { method, body }));
+  settle({ now: () => now, put: (k, v) => kept.set(k, v) }, 'maya'); const { data } = kept.get('me/maya'), day = (d) => dayOf(clock(now, d, 12));
+  await fit('Maya’s record', 'me', 'PUT', { base: (await fit('Maya’s Fitness', 'me')).ver || 0, data });
+  for (const o of unusual(now)) {
+    const kind = o.kind ?? 'fit', meta = { id: o.id, start: o.start, sport: o.sport, indoor: false, name: o.name, device: o.device ?? 'Garmin Edge 840', file: `${o.id}.${kind}`, type: kind, sum: sumOf(o, { ftp: 245, lthr: 168, runPace: 292, css: 112 }) }, f = new FormData(); f.set('meta', JSON.stringify(meta)); f.set('file', new Blob([await fileOf(o)]), meta.file);
+    const form = new Response(f), r = good(`Maya’s ${o.name}`, await hub(a, '/api/fitness/acts', { method: 'POST', raw: Buffer.from(await form.arrayBuffer()), headers: { 'Content-Type': form.headers.get('Content-Type') } })); if (!r.kept) throw new Error(`Maya’s ${o.name} wasn’t kept`);
+  }
+  await fit('what she thought of it', 'acts/i-packed/review', 'PUT', { base: 0, review: { workoutId: 'rh:threshold:60:3', effort: 7, notes: 'The second one hurt.' } });
+  const { key } = await fit('her nights’ key', 'health/key', 'POST', {}); for (const n of kept.get('well/maya').health.slice(0, 5)) good('a night', await ask(IF, `/api/fitness/health/${key}`, { method: 'POST', ip: a.ip, body: { day: n.day, hrv: n.hrv, rhr: n.rhr, sleep: `${n.sleep} s` } }));
+  // (the week as her phone works it out: today's, a day off she asked for, her own, and the event)
+  const own = data.workouts[0], card = (id, name, kind, secs, steps) => ({ state: 'session', id, sport: 'ride', name, kind, secs, tss: Math.round(secs / 60), hard: false, why: 'Steady work that builds the week.', steps }), easy = [[600, .5, .65], [1800, .68, .68], [300, .6, .45]];
+  await fit('her week', 'today', 'POST', { tz: TZ, units: 'metric', days: { [day(0)]: card('rh:endurance:45', 'Endurance 45 min', 'Endurance', 2700, easy), [day(1)]: { state: 'rest', why: 'A day off lets the work settle.' }, [day(2)]: card(own.id, own.name, own.kind, 2820, [[600, .5, .7], [300, 1, 1], [180, .5, .5], [300, 1, 1], [180, .5, .5], [300, 1, 1], [180, .5, .5], [300, 1, 1], [180, .5, .5], [300, .6, .45]]), [day(3)]: card('rh:endurance:45', 'Endurance 45 min', 'Endurance', 2700, easy) } });
+  await fit('an hour of her own', 'time', 'PUT', { day: day(3), start: clock(now, 3, 6, 30), stop: clock(now, 3, 7, 30), tz: TZ });
+  const asked = { ftp: 245, objective: 'threshold', workout: { id: 'r2:threshold:3:600', family: 'threshold', sport: 'ride', kind: 'Threshold', name: 'Three tens', steps: [{ kind: 'warmup', secs: 600, from: .5, to: .7 }, ...[0, 1, 2].flatMap(() => [{ kind: 'work', secs: 600, from: .97 }, { kind: 'rest', secs: 300, from: .55 }]), { kind: 'cooldown', secs: 300, from: .6, to: .45 }], dose: { reps: 3, work: 600, recovery: 300, intensity: .97 } } };
+  const { record } = await fit('a session asked for yesterday', 'rhythm2/prescriptions', 'POST', { ...asked, day: day(-1) }); await fit('what she said of it', 'rhythm2/feedback', 'POST', { id: record.id, revision: record.revision, completion: 'skipped', reason: 'fatigue', effort: 0 }); await fit('today’s', 'rhythm2/prescriptions', 'POST', { ...asked, day: day(0) });
+  // Outings a friend arranged: one in her calendar, one she's going to with its way round, one she isn't, and one that's been. (A way round comes of a planned route, and one that's been can't be arranged, so those two are put straight in.)
+  const club = async (who, op, b = {}) => good(op, await hub(who, '/api/fitness/social', { method: 'POST', body: { op, owner: who.id, ...b } })); await club(friend, 'enable'); await club(a, 'enable'); const c = (await club(friend, 'createClub', { name: 'Southdown Riders', place: 'Lewes', about: '', sport: 'ride', goal: 400 })).id;
+  const going = async (title, d, how) => { const e = await club(friend, 'createEvent', { club: c, title, place: 'Lewes station', description: 'A stop half way.', sport: 'ride', pace: 'Steady', start: clock(now, d, 9), end: clock(now, d, 12), distance: 41000 }); if (how) await club(a, 'join', { id: e.id, calendar: how === 'calendar', timezone: TZ }); return e.id; };
+  await going('Beacon and back', 6, 'calendar'); const long = await going('Sunday’s long one', 8, 'yes'), been = await going('Last week’s', 10, 'yes'); await going('Not for her', 9);
+  const line = Array.from({ length: 80 }, (_, i) => [.01 + .04 * Math.sin(i / 80 * 2 * Math.PI), 50.87 + .03 * (1 - Math.cos(i / 80 * 2 * Math.PI))].map((x) => Math.round(x * 1e5) / 1e5));
+  sql(`INSERT INTO fs_tracks (outing, coords) VALUES ('${long}', '${JSON.stringify(line)}'); UPDATE fs_outings SET start = ${clock(now, -7, 9)}, end = ${clock(now, -7, 12)} WHERE id = '${been}'`);
+}
+
 async function seed() {
-  log('seeding: two accounts');
+  log('seeding: three accounts');
   const admin = await account({ name: 'Ada Admin', handle: 'ada', email: 'owner@example.com', password: 'correct-horse-ada-1', ip: '203.0.113.10' });
   const member = await account({ name: 'Max Member', handle: 'max', email: 'max@example.com', password: 'correct-horse-max-1', ip: '203.0.113.20' });
   sql(`INSERT OR REPLACE INTO pg_meta (k, v) VALUES ('admin_user', '${admin.id}'); INSERT OR IGNORE INTO pg_passkeys (id, user_id, public_key, alg, created_at) VALUES ('admin-test-key', '${admin.id}', 'x', -7, ${Date.now()}); UPDATE pg_users SET email_ok = 1`);
@@ -245,6 +270,8 @@ async function seed() {
       good('its content', await hub(a, `/api/files/content?id=${f.id}`, { method: 'PUT', raw, headers: { 'Content-Type': mime } }));
     }
   }
+  // Maya, who has the rides that have gone wrong for somebody once, and the rest of what Fitness keeps (tools/older has the same, pretended). Nobody else's figures are touched by them.
+  const maya = out.maya = await account({ name: 'Maya Rider', handle: 'maya', email: 'maya@example.com', password: 'correct-horse-maya-1', ip: '203.0.113.30' }); sql('UPDATE pg_users SET email_ok = 1'); await rider(maya, member);
   // Mail (the admin's alone): people, a receipt, one with an attachment, through Mail's own email handler
   const mail = async (from, subject, text, extra) => { const b = `b${hex()}`, addr = /<(.+)>/.exec(from)[1], head = [`From: ${from}`, 'To: hello@inflite.ai', `Subject: ${subject}`, `Message-ID: <${hex()}@example.com>`, `Date: ${new Date().toUTCString()}`, 'MIME-Version: 1.0'];
     const raw = Buffer.from([...head, ...(extra ? [`Content-Type: multipart/mixed; boundary="${b}"`, '', `--${b}`, 'Content-Type: text/plain; charset=utf-8', '', text, `--${b}`, `Content-Type: text/csv; name="${extra}"`, `Content-Disposition: attachment; filename="${extra}"`, '', 'room,area', 'kitchen,14', `--${b}--`] : ['Content-Type: text/plain; charset=utf-8', '', text]), ''].join('\r\n'));
@@ -262,14 +289,14 @@ if (from) {
   for (const [what, r] of [['who they are', await hub(ada, '/api/session')], ['their diary', await hub(ada, '/api/organise/list', { method: 'POST', body: { kind: 'notes' } })], ['Weather', await hub(ada, '/api/weather/me')], ['Fitness', await hub(ada, '/api/fitness/me')], ['Chat', await chat(ada, 'sync')]]) good(what, r); log('somebody new can join, and sign in');
 }
 if (!accounts && !from && !arg.has('--no-seed')) {
-  const { admin, member } = await seed();
-  accounts = { at: Date.now(), hub: HUB, connect: `127.0.0.1:${P}`, ports: port, registry: REG, persist: { gf: `${S}/gf`, hub: `${S}/ifl`, mail: `${S}/mailbox` }, src: { gf: GF, inflite: IFL }, keys: { hub: 'hub-test-key', mail: 'mail-test-key', tick: 'tick-test-secret', gen2: GEN2_KEY }, origins: Object.fromEntries(['account', 'auth', 'chat', 'weather', 'fitness', 'finance', 'email'].map((a) => [a, at(a)])), admin, member };
+  const { admin, member, maya } = await seed();
+  accounts = { at: Date.now(), hub: HUB, connect: `127.0.0.1:${P}`, ports: port, registry: REG, persist: { gf: `${S}/gf`, hub: `${S}/ifl`, mail: `${S}/mailbox` }, src: { gf: GF, inflite: IFL }, keys: { hub: 'hub-test-key', mail: 'mail-test-key', tick: 'tick-test-secret', gen2: GEN2_KEY }, origins: Object.fromEntries(['account', 'auth', 'chat', 'weather', 'fitness', 'finance', 'email'].map((a) => [a, at(a)])), admin, member, maya };
 }
 if (accounts) {
   // (a passkey said as used just now, as the admin's pages and Mail need it, each time it's started)
   sql(`UPDATE pg_sessions SET auth_at = ${Date.now()}`);
   writeFileSync(`${file}.new`, JSON.stringify(accounts, null, 2)); renameSync(`${file}.new`, file);
-  for (const a of ['admin', 'member']) writeFileSync(`${S}/${a}.cookie`, accounts[a].cookie);
+  for (const a of ['admin', 'member', 'maya']) if (accounts[a]) writeFileSync(`${S}/${a}.cookie`, accounts[a].cookie);
 }
 writeFileSync(`${S}/up`, String(process.pid)); log('ready:', accounts ? file : 'no accounts', '· pid', process.pid);
 setInterval(() => {}, 1 << 30);

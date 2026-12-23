@@ -16,6 +16,7 @@ interface Pays { divs?: [string, number][]; splits?: History['splits']; price?: 
 function pretend(all: Record<string, Pays | null>, per: Record<string, number> = {}, old = false): Prices & { asked: string[][] } {
   const asked: string[][] = [], many = <T>(symbols: readonly string[], one: (p: Pays, s: string) => Kept<T> | undefined) => { asked.push([...symbols]); return Promise.resolve(new Map(symbols.flatMap((s): [string, Kept<T> | null][] => { const p = all[s]; if (!p) return [[s, null]]; const v = one(p, s); return v ? [[s, v]] : []; }))); }, never = () => { throw new Error('not asked for'); };
   return { asked, credit: 'Pretend', news: false, chart: never, history: never, find: never, stories: never, charts: never,
+    lately: async () => new Map(),
     histories: (s) => many(s, (p) => p.silent ? undefined : kept<History>({ divs: (p.divs ?? []).map(([on, amount]) => ({ on, amount })), splits: p.splits ?? [] }, p.old)),
     quotes: (s) => many(s, (p, symbol) => p.unpriced ? undefined : kept<Quote>({ symbol, name: symbol, kind: 'share', currency: p.currency ?? 'GBP', where: 'London', zone: 'Europe/London', price: p.price === undefined ? 10 : p.price, before: 10, time: Date.parse(NOW), day: null, year: null, hours: null }, p.oldPrice)),
     rates: (which) => { asked.push(['rates', ...which ?? []]); return Promise.resolve(kept({ on: '2026-12-22', per: { GBP: 1, ...per } }, old)); } };
@@ -117,6 +118,9 @@ test('all of it waits six seconds and no more: rates have what’s left of them'
 test('growth is what theirs have grown by, from those that have paid long enough to say', async () => {
   const env = envWith(); await add(env, ada, holding('Acme', { symbol: 'ACME.L', units: 10 })); await add(env, ada, holding('Bolt', { symbol: 'BOLT.L', units: 10 })); const r = await income(env, ada, pretend({ 'ACME.L': { divs: Array.from({ length: 10 }, (_, i): [string, number] => [`${2017 + i}-05-01`, 1.05 ** i]) }, 'BOLT.L': { divs: HALVES } }));
   assert.equal(r.growth, 5); assert.deepEqual(r.payers[0]!.health, { raised: 7, held: 7, cut: null, growth: 5, years: 8, paid: 8 }); assert.equal(r.payers[1]!.health!.growth, null);
+  // (what somebody else has shared is no part of how theirs have grown)
+  await shared(env, 'spc_home', 'Home', [[ada, 'owner'], [tom, 'edit']]); await add(env, tom, holding('Tom’s', { symbol: 'TOMS.L', units: 9000 }, { space: 'spc_home' })); const steep = Array.from({ length: 10 }, (_, i): [string, number] => [`${2017 + i}-05-01`, 1.05 ** i]);
+  assert.equal((await income(env, ada, pretend({ 'ACME.L': { divs: steep }, 'BOLT.L': { divs: HALVES }, 'TOMS.L': { divs: steep.map(([on]) => [on, 1]) } }))).growth, 5);
 });
 test('asked for as the front door does, of whoever really gives the prices: pence are pounds, and it’s asked once', async () => {
   const env = envWith(), core = tester('core', handlers, env), m = market({ open: true }), web = (u: URL) => { const a = m.answer(u); return a ? new Response(a.text, { status: a.status, headers: { 'content-type': a.type } }) : undefined; }, one = { units: 100, since: '2015-01-01' }, year = new Date().getUTCFullYear();

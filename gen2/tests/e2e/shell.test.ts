@@ -93,7 +93,7 @@ test('signing out empties this device, in every tab', { timeout: 90_000 }, async
 });
 test('a device that’s been signed out from elsewhere is told nothing more, and what’s still to be sent is counted before an account goes', { timeout: 60_000 }, async () => {
   const uma = await device(b, s), p = uma.page; await join(uma, await s.invite(), 'Uma'); await p.goto('/settings/delete'); await ready(p); await p.evaluate(async () => { await hands.data.kept.set('mail.post', [{ key: 'key_1', do: 'change', ids: ['msg_1'], body: { unread: false }, at: Date.now() + 9e6 }]); }); await uma.context.setOffline(true); await p.waitForFunction(() => !hands.data.online.value);
-  await p.evaluate(async () => { await hands.data.items.make({ type: 'task', title: 'Not yet sent', data: {} }).kept; }); await p.getByText('2 things on this device haven’t been sent, and won’t be.').waitFor();
+  await p.evaluate(async () => { await hands.data.items.make({ type: 'task', title: 'Not yet sent', data: {} }).kept; }); await p.getByText('2 things from this device haven’t been sent. They wait here, and are sent only if you keep your account.').waitFor();
   await p.evaluate(async () => { PushManager.prototype.getSubscription = () => Promise.resolve({ unsubscribe: async () => { (globalThis as unknown as { quiet: boolean }).quiet = true; return true; } } as unknown as PushSubscription); await hands.data.signedOut(); }); await p.waitForFunction(() => (globalThis as unknown as { quiet?: boolean }).quiet); await uma.close();
 });
 test('on a phone, an item covers its list, and Back is always the way back to it', { timeout: 60_000 }, async () => {

@@ -111,7 +111,7 @@ function Compose({ id, kind, name, draft, reply, onReply }: { id: string; kind: 
       const small = as === 'photo' || as === 'keep' ? await shrunk(file) : file; await sendMedia(id, kind, as === 'keep' ? new File([small], 'photo.jpg', { type: small.type }) : small, as === 'keep' ? 'file' : as);
     } catch (e) { say(failed(e).message); } finally { wait(''); }
   };
-  const rec = useRecorder((b) => { void put(b, 'voice'); });
+  const rec = useRecorder((b) => { void put(b, 'voice'); }); useInHand(rec.on || !!busy || going.length > 0);
   // (chats may move while this is open: it stays until what's in hand has gone, or is back in the box)
   const inHand = rec.on || !!busy || going.length > 0; useInHand(inHand); useLayoutEffect(() => hold(inHand), [inHand]); useLayoutEffect(() => () => hold(false), []);
   return <>{going.map((g) => <ChatMsg key={g.key} mine from="You" foot="Sending">{g.text}</ChatMsg>)}{busy && <Text size={2} tone="mut" live>{busy}</Text>}

@@ -2,7 +2,7 @@
 // while a change is on its way. Pure: nothing here asks InFlite, the page or the clock.
 import type { AnswerOf, BodyOf } from '@inflite/contract';
 import { removedSaid } from './removed.ts';
-import { addDays, dayAt, dayShort, instantOn, sizeName, timeAt, weekday } from './words.ts';
+import { addDays, dayAt, dayShort, daysFrom, instantOn, sizeName, timeAt, weekday, weekdayName } from './words.ts';
 
 export type Row = AnswerOf<'mail.list'>['threads'][number];
 export type Letter = AnswerOf<'mail.thread'>['messages'][number];
@@ -19,7 +19,8 @@ export const BOXES: Record<Box, { name: string; none: string; next: string }> = 
   drafts: { name: 'Drafts', none: 'No drafts', next: 'A message you’ve begun is kept here, on every device, until you send it.' },
   archive: { name: 'Archive', none: 'Nothing in your archive', next: 'Archive a message when you’ve finished with it. It’s still here when you search.' },
   spam: { name: 'Spam', none: 'No spam', next: 'What looks like junk is put here, away from your inbox.' },
-  bin: { name: 'Bin', none: 'Your bin is empty', next: 'What you bin stays here for 30 days.' },
+  // (it's the one Bin, narrowed to mail, so it never says that it's empty itself)
+  bin: { name: 'Bin', none: '', next: '' },
 };
 export const boxOf = (s: string | undefined): Box => s && Object.hasOwn(BOXES, s) ? s as Box : 'inbox';
 /** What a list can be of: a box, or the inbox's updates, which have an address of their own. (The inbox itself is people's mail, once there are any updates.) */
@@ -28,20 +29,28 @@ export const LISTINGS: Record<Listing, { name: string; none: string; next: strin
 export const listingOf = (s: string | undefined): Listing => s === 'updates' ? s : boxOf(s);
 /** The box a list is of, which is what decides what can be done there, and what to ask mail for. `parted`: whether updates are kept apart. */
 export const inBox = (l: Listing): Box => l === 'updates' ? 'inbox' : l, askOf = (l: Listing, parted = true): { box: Box; sort?: 'people' | 'updates' } => ({ box: inBox(l), ...(l === 'updates' ? { sort: 'updates' as const } : l === 'inbox' && parted ? { sort: 'people' as const } : {}) });
+/** What of a list to show, when it isn't everything, and what's said when that's nothing. */
+export type Show = 'unread' | 'flagged' | 'files';
+export const SHOWS: Record<Show, { name: string; none: string; next?: string }> = { unread: { name: 'Unread', none: 'Nothing unread' }, flagged: { name: 'Flagged', none: 'Nothing flagged', next: 'Flag something to keep it to hand.' }, files: { name: 'With files', none: 'Nothing with files' } };
+/** The ones worth offering in a box: what you wrote is never new to you, and a draft is only waiting to be finished. */
+export const showsIn = (box: Box): Show[] => box === 'drafts' ? [] : box === 'sent' ? ['flagged', 'files'] : ['unread', 'flagged', 'files'];
+export const isShown = (r: Pick<Row, 'unread' | 'flag' | 'files'>, show: Show | null) => !show || (show === 'unread' ? r.unread : show === 'flagged' ? !!r.flag : r.files > 0);
+/** Whether a search already says where to look, so that nobody's told how who knows. */
+export const narrowed = (q: string) => /(?:^|\s)(?:from|to|file|has|is|before|after|in):\S/i.test(q);
 /** Where a box is, for one address when there are several. */
-export const boxHref = (box: Listing, mailbox?: string) => `${box === 'inbox' ? '/mail' : `/mail/box/${box}`}${mailbox ? `?at=${encodeURIComponent(mailbox)}` : ''}`;
+export const boxHref = (box: Listing, mailbox?: string) => box === 'bin' ? '/bin?kind=mail' : `${box === 'inbox' ? '/mail' : `/mail/box/${box}`}${mailbox ? `?at=${encodeURIComponent(mailbox)}` : ''}`;
 /** What each box lets you do with what's in it. */
 export type Doing = 'archive' | 'inbox' | 'later' | 'bin' | 'spam' | 'unread' | 'read';
 export function doings(row: Pick<Row, 'unread' | 'later' | 'id'>, box: Box): Doing[] {
   if (box === 'drafts') return ['bin']; const seen: Doing = row.unread ? 'read' : 'unread';
-  if (box === 'spam' || box === 'bin') return ['inbox', ...(box === 'spam' ? ['bin' as const] : [])];
+  if (box === 'spam') return ['inbox', 'bin'];
   return [...(box === 'archive' ? ['inbox' as const] : box === 'later' ? ['inbox' as const, 'archive' as const] : ['archive' as const]), 'later', 'bin', seen, ...(box === 'sent' ? [] : ['spam' as const])];
 }
 /** The same, with what's in its menu besides. A flag goes on whatever can be found again, and only your own last word can be waited on. */
 export type Act = Doing | 'flag' | 'unflag' | 'chase';
 export function acts(row: Pick<Row, 'unread' | 'later' | 'id' | 'flag'>, box: Box, mine = false): Act[] { const all = doings(row, box); return box === 'drafts' || box === 'spam' || box === 'bin' ? all : [...all, row.flag ? 'unflag' : 'flag', ...(mine ? ['chase' as const] : [])]; }
-/** What to ask for. (One that's waiting is in the inbox already: it only has to stop waiting. One in the Bin goes back to where it was) */
-export const changesOf = (what: Act, box: Box, at: string | null = null): Changes => what === 'flag' || what === 'unflag' ? { flag: what === 'flag' } : what === 'chase' ? { chase: at } : what === 'later' || (what === 'inbox' && box === 'later') ? { later: at } : what === 'unread' || what === 'read' ? { unread: what === 'unread' } : what === 'inbox' && box === 'bin' ? { box: 'back' } : { box: what };
+/** What to ask for. (One that's waiting is in the inbox already: it only has to stop waiting.) */
+export const changesOf = (what: Act, box: Box, at: string | null = null): Changes => what === 'flag' || what === 'unflag' ? { flag: what === 'flag' } : what === 'chase' ? { chase: at } : what === 'later' || (what === 'inbox' && box === 'later') ? { later: at } : what === 'unread' || what === 'read' ? { unread: what === 'unread' } : { box: what };
 
 /* ---- later ---- */
 export interface Later { id: string; label: string; at: string; say: string }
@@ -52,8 +61,15 @@ export function laters(now: number, zone: string): Later[] {
   // (after midnight, "tomorrow" is the morning that's coming)
   if (clock < '05:00') all.push(['morning', 'This morning', today, '08:00']); else all.push(['tomorrow', 'Tomorrow morning', addDays(today, 1), '08:00']);
   if (d < 5) all.push(['weekend', 'This weekend', addDays(today, 6 - d), '09:00']); if (d !== 7) all.push(['week', 'Next week', addDays(today, 8 - d), '08:00']);
-  return all.map(([id, label, day, time]) => ({ id, label, at: instantOn(zone, day, time), say: laterSaid(instantOn(zone, day, time), now, zone) })).filter((x) => Date.parse(x.at) > now + 60e3).sort((a, b) => a.at < b.at ? -1 : 1);
+  return all.map(([id, label, day, time]) => ({ id, label, at: instantOn(zone, day, time), say: whenIs(instantOn(zone, day, time), now, zone) })).filter((x) => Date.parse(x.at) > now + 60e3).sort((a, b) => a.at < b.at ? -1 : 1);
 }
+/** When to say that nobody's answered: a morning, since that's when something's done about it. */
+export const chases = (now: number, zone: string): Later[] => ([['day', 'Tomorrow', 1], ['days', 'In 3 days', 3], ['week', 'In a week', 7]] as const).map(([id, label, n]) => { const at = instantOn(zone, addDays(dayAt(zone, now), n), MORNING); return { id, label, at, say: whenIs(at, now, zone) }; });
+const MORNING = '08:00';
+/** "on Friday", "tomorrow", "on 4 January at 18:00": when they'll be told, in a sentence. A morning goes without saying. */
+export const toldSaid = (at: string, now: number, zone: string) => { const day = dayShort(dayAt(zone, at), dayAt(zone, now)), time = timeAt(zone, at); return `${/^to/.test(day) ? '' : 'on '}${day}${time === MORNING ? '' : ` at ${time}`}`; };
+/** Under a name like "Tomorrow morning", the day it is: "Thursday at 08:00", "30 December at 08:00", or for today only "At 18:00". */
+const whenIs = (at: string, now: number, zone: string) => { const day = dayAt(zone, at), today = dayAt(zone, now), n = daysFrom(today, day), time = timeAt(zone, at); return n < 1 ? `At ${time}` : `${n < 7 ? weekdayName(day) : dayShort(day, today)} at ${time}`; };
 /** "tomorrow at 08:00" */
 export const laterSaid = (at: string, now: number, zone: string) => `${dayShort(dayAt(zone, at), dayAt(zone, now))} at ${timeAt(zone, at)}`;
 
@@ -99,7 +115,8 @@ export const MOST = 18 * 1024 * 1024;
 export const blank = (id: string, over: Partial<Draft> = {}): Draft => ({ id, from: '', to: [], cc: [], bcc: [], subject: '', html: '', text: '', files: [], ...over });
 /** An answer to a message, or the message passed on: its files go with it then. */
 export function answer(id: string, m: Letter, how: 'reply' | 'all' | 'forward', subject: string, own: string[]): Draft {
-  const from = [...m.to, ...m.cc].find((w) => own.some((a) => same(a, w.address)))?.address ?? (own.some((a) => same(a, m.from.address)) ? m.from.address : '');
+  // (from the address it came to, where that's known: it may be in neither To nor Cc)
+  const from = own.find((a) => m.came && same(a, m.came)) ?? [...m.to, ...m.cc].find((w) => own.some((a) => same(a, w.address)))?.address ?? (own.some((a) => same(a, m.from.address)) ? m.from.address : '');
   if (how === 'forward') return blank(id, { from, subject: fwdSubject(subject), reply: m.id, quote: 'forward', files: m.files.map(({ id: f, name, mime, size }) => ({ id: f, name, mime, size })) });
   return blank(id, { from, ...answerTo(m, own, how === 'all'), subject: reSubject(subject), reply: m.id, quote: 'reply' });
 }
@@ -160,6 +177,11 @@ export function settled(rows: Row[], box: Box, moving: (Moving | { body: Reading
     const { later: _, waits: __, ...rest } = r, asks = b.chase === undefined ? r.waits : b.chase ?? undefined; return [{ ...rest, unread: b.unread ?? r.unread, ...(b.flag === undefined ? {} : { flag: b.flag }), ...(later ? { later } : {}), ...(asks ? { waits: asks } : {}) }];
   });
 }
+/** How much is unread among people's and among updates, once what's on its way is done. `rows`: those listed, as InFlite has them. All of a list being marked is all but what's come since, which is on it. */
+export function unreadLeft(split: { people: number; updates: number }, rows: Row[], moving: (Moving | { body: Reading })[], now: number): { people: number; updates: number } {
+  const of = (sort: 'people' | 'updates') => { const mine = rows.filter((r) => !!r.news === (sort === 'updates')), n = (all: Row[]) => all.filter((r) => r.unread).length, left = n(settled(mine, 'inbox', moving, now)); return moving.some((m) => !('thread' in m) && !m.body.unread && !m.body.threads && !m.body.mailbox && (m.body.sort ?? sort) === sort) ? left : Math.max(0, split[sort] - n(mine) + left); };
+  return { people: of('people'), updates: of('updates') };
+}
 /** What to show once some have gone: the one after, or the one before when there's none. */
 export function nextAfter(ids: string[], gone: string[], at: string): string | null {
   const i = ids.indexOf(at); if (i < 0) return null; const left = (all: string[]) => all.find((x) => !gone.includes(x) && x !== at) ?? null; return left(ids.slice(i + 1)) ?? left(ids.slice(0, i).reverse());
@@ -170,11 +192,9 @@ export const doneSaid = (d: Changes, n: number, when = ''): string => { const it
 
 /* ---- the keyboard ---- */
 export type Key = 'next' | 'before' | 'open' | 'archive' | 'later' | 'bin' | 'spam' | 'unread' | 'reply' | 'all' | 'forward' | 'new' | 'search' | 'choose' | 'help' | 'flag' | 'readall';
-export const KEYS: [string, Key, string][] = [['j', 'next', 'Next message'], ['k', 'before', 'Message before'], ['e', 'archive', 'Archive'], ['l', 'later', 'Later'], ['#', 'bin', 'Bin'], ['!', 'spam', 'Spam'], ['u', 'unread', 'Read or unread'], ['r', 'reply', 'Reply'], ['a', 'all', 'Reply to everyone'], ['f', 'forward', 'Forward'], ['c', 'new', 'New message'], ['x', 'choose', 'Choose several'], ['/', 'search', 'Search'], ['?', 'help', 'These keys']];
-/** The two for flags and for a whole list. They're apart from the rest until the list does them, so that the sheet of keys never offers one that does nothing. */
-export const KEYS_TOO: typeof KEYS = [['s', 'flag', 'Flag, or take it off'], ['i', 'readall', 'Mark all as read']];
+export const KEYS: [string, Key, string][] = [['j', 'next', 'Next message'], ['k', 'before', 'Message before'], ['e', 'archive', 'Archive'], ['l', 'later', 'Later'], ['#', 'bin', 'Bin'], ['!', 'spam', 'Spam'], ['u', 'unread', 'Read or unread'], ['s', 'flag', 'Flag, or take it off'], ['r', 'reply', 'Reply'], ['a', 'all', 'Reply to everyone'], ['f', 'forward', 'Forward'], ['c', 'new', 'New message'], ['x', 'choose', 'Choose several'], ['i', 'readall', 'Mark all as read'], ['/', 'search', 'Search'], ['?', 'help', 'These keys']];
 /** What a key asks for, when nothing else wants it. */
-export const keyOf = (e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; isComposing?: boolean }): Key | null => e.ctrlKey || e.metaKey || e.altKey || e.isComposing ? null : e.key === 'Delete' ? 'bin' : [...KEYS, ...KEYS_TOO].find(([k]) => k === (e.key.length === 1 ? e.key.toLowerCase() : e.key))?.[1] ?? null;
+export const keyOf = (e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; isComposing?: boolean }): Key | null => e.ctrlKey || e.metaKey || e.altKey || e.isComposing ? null : e.key === 'Delete' ? 'bin' : KEYS.find(([k]) => k === (e.key.length === 1 ? e.key.toLowerCase() : e.key))?.[1] ?? null;
 
 /* ---- the first address ---- */
 /** Something short to begin with, from a name. */

@@ -54,17 +54,17 @@ export function gen1Files(out, { chat = resolve(process.env.GF_ROOT ?? resolve(r
   return existsSync(chat) ? [`Chat’s client (${closure(chat, ['roof/core.js', 'roof/service.js'], join(out, 'chats'))} files)`] : ['not Chat’s client: its repository isn’t beside this one (set GF_ROOT)'];
 }
 
-/** The rain map, copied as it is: its files find each other by address, so they're never bundled, and share one folder named after all of them. Its address. */
-export function radarFiles(out, { from = join(root, 'packages/radar/src') } = {}) {
-  const all = walk(from).filter((f) => !f.endsWith('.ts')).map((f) => relative(from, f).replaceAll('\\', '/')).sort(), at = `/assets/radar-${eight(all.map((f) => `${f} ${hash(readFileSync(join(from, f)))}`).join('\n'))}/`;
-  for (const f of all) { mkdirSync(dirname(join(out, at, f)), { recursive: true }); cpSync(join(from, f), join(out, at, f)); } return at;
-}
-
 /* ---- what Ask runs on ---- */
 /** Hive's own modules, as they are: small, and what Ask is built on. */
 export function hiveFiles(out) { for (const d of ['roof', 'local']) cpSync(join(root, 'packages/hive', d), join(out, 'hive', d), { recursive: true }); }
 /** …and its engine, which runs on the device from this address. */
 export async function hiveEngine(out) { (await import('../packages/hive/build.mjs')).buildLocalRuntime(out); }
+
+/** The rain map, copied as it is: its files find each other by address, so they're never bundled, and share one folder named after all of them. Its address. */
+export function radarFiles(out, { from = join(root, 'packages/radar/src') } = {}) {
+  const all = walk(from).filter((f) => !f.endsWith('.ts')).map((f) => relative(from, f).replaceAll('\\', '/')).sort(), at = `/assets/radar-${eight(all.map((f) => `${f} ${hash(readFileSync(join(from, f)))}`).join('\n'))}/`;
+  for (const f of all) { mkdirSync(dirname(join(out, at, f)), { recursive: true }); cpSync(join(from, f), join(out, at, f)); } return at;
+}
 
 /** `entry`: another way in, for tests that need to reach what the app is made of. */
 export async function run({ out = PUBLIC, quick = false, alone = false, entry: start = 'app/src/main.tsx', say = console.log } = {}) {

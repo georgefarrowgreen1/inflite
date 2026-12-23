@@ -1,12 +1,13 @@
-// InFlite 2 on this machine, remade whenever its code changes:  npm run dev -- [--port 4321] [--fresh] [--gen1[=folder]] [--no-internet]
+// InFlite 2 on this machine, remade whenever its code changes:  npm run dev -- [--port 4321] [--fresh] [--gen1[=folder]] [--status] [--no-internet]
 //   It prints a link to join with, as nobody can get in without one. Everything's kept in .state/dev until --fresh.
 //   --gen1          starts the first generation beside it (tools/gen1.mjs, half a minute) and prints a way in as each of its two people.
+//   --status        starts the status page too (docs/status.md), two ports up, looking at this one
 //   --gen1=folder   uses one that's already running: the GEN1_STATE it was started with
 import { spawn } from 'node:child_process'; import { existsSync, readFileSync, rmSync, watch } from 'node:fs'; import { createServer } from 'node:http'; import { join, resolve } from 'node:path';
 import { gen1Of, stack } from '../tests/e2e/stack.ts';
 const root = resolve(import.meta.dirname, '..'), arg = (n) => { const i = process.argv.findIndex((a) => a === `--${n}` || a.startsWith(`--${n}=`)); if (i < 0) return null; const a = process.argv[i]; return a.includes('=') ? a.slice(a.indexOf('=') + 1) : process.argv[i + 1]?.startsWith('--') === false ? process.argv[i + 1] : ''; };
 const port = Number(arg('port') || 4321), state = join(root, '.state/dev'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-if (!Number.isInteger(port) || port < 1024 || port > 65534) { console.error('--port is a number from 1024 to 65534.'); process.exit(1); }
+if (!Number.isInteger(port) || port < 1024 || port > 65533) { console.error('--port is a number from 1024 to 65533.'); process.exit(1); }
 if (arg('fresh') !== null) rmSync(state, { recursive: true, force: true });
 
 /* ---- the first generation ---- */
@@ -25,7 +26,7 @@ if (folder === '') {
 let now = null, busy = null, again = false;
 async function start() {
   const t = Date.now(); if (now) { const was = now; now = null; await was.stop(); }
-  now = await stack({ port, state, log: true, outside: arg('no-internet') === null ? true : undefined, ...(folder ? { gen1: folder } : {}) }); return Date.now() - t;
+  now = await stack({ port, state, log: true, ...(arg('status') === null ? {} : { status: port + 2 }), outside: arg('no-internet') === null ? true : undefined, ...(folder ? { gen1: folder } : {}) }); return Date.now() - t;
 }
 /** Made again after a change; one that doesn't build leaves nothing running until it's put right. */
 function remake(why) {
@@ -33,7 +34,7 @@ function remake(why) {
   busy = (async () => { do { again = false; try { console.log(`${why} changed: ready again in ${await start()} ms.`); } catch (e) { console.error(e.errors?.length ? 'That doesn’t build yet. It’ll be tried again when something changes.' : e.message); } } while (again); })().finally(() => { busy = null; });
 }
 try { await start(); } catch (e) { console.error(e.message); child?.kill('SIGTERM'); process.exit(1); }
-const { url } = now; console.log(`\nInFlite is at ${url}\nJoin with: ${await now.invite()}`);
+const { url } = now; console.log(`\nInFlite is at ${url}\n${now.status ? `The status page is at ${now.status}\n` : ''}Join with: ${await now.invite()}`);
 
 // (the first generation's cookie, put on this address: what being signed in to inflite.ai already is on the live site)
 let door = null;
@@ -47,7 +48,7 @@ console.log('');
 let soon; const seen = (dir) => watch(join(root, dir), { recursive: true }, (_, f) => { if (!f || /(^|\/)(node_modules|test|gallery|\.[^/]*)(\/|$)|^(web|status)\/public(\/|$)|~$/.test(f)) return; clearTimeout(soon); soon = setTimeout(() => remake(`${dir}/${f}`), 150); });
 const watching = ['app', 'packages', 'services', 'connectors'].map(seen);
 // (what a crontab does on the live site: mail and messages that are waiting to leave go on the minute, and whatever is due by itself every ten)
-let minutes = 0; const clock = setInterval(() => { for (const s of ['mail', 'chat']) void now?.tick(s).catch(() => {}); if (++minutes % 10 === 0) void now?.tick('web', '*/10 * * * *').catch(() => {}); }, 60e3);
+let minutes = 0; const clock = setInterval(() => { for (const s of ['mail', 'chat', ...(now?.status ? ['status'] : [])]) void now?.tick(s).catch(() => {}); if (++minutes % 10 === 0) void now?.tick('web', '*/10 * * * *').catch(() => {}); }, 60e3);
 let ending = false;
 async function end() { if (ending) return; ending = true; clearInterval(clock); clearTimeout(soon); for (const w of watching) w.close(); door?.close(); await busy; await now?.stop(); if (child && child.exitCode === null) { child.kill('SIGTERM'); await new Promise((r) => child.once('exit', r)); } process.exit(0); }
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { void end(); });

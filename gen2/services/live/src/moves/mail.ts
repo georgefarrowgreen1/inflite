@@ -1,8 +1,10 @@
 // The owner's mailbox, copied and switched by mail (services/mail/src/old). This asks for each step, a slice at a time, and
 // says how it's going. Unlike the other areas it waits for them to press Switch, and then for a rule only they can change.
-import type { Actor, AnswerOf } from '@inflite/contract';
+import { Refused, type Actor, type AnswerOf } from '@inflite/contract';
+import { quietOlder, wakeOlder } from '../hush.ts';
 import { mayMove, wasOf, type Hands, type Mover, type MoveRow, type Went } from '../moving.ts';
-import { asking } from '../types.ts';
+import { asking, broke } from '../types.ts';
+import { canTell } from './diary.ts';
 
 type Crossing = AnswerOf<'mail.cross'>;
 type Do = 'look' | 'copy' | 'carry' | 'switch' | 'back' | 'again' | 'spare';
@@ -30,9 +32,20 @@ export function wentOf(c: Crossing): Went {
     case 'back': return went('back', 'back', null);
   }
 }
+const LOUD = 'Nothing here can tell you about new mail yet, so the older Mail goes on as it was. Turn on notifications, and InFlite tells you instead.';
+/** The older one's own notices, turned off once ours would come instead, if they weren't as it moved (../cross.ts): there may have been no device here to tell. What it can't do now is tried again at the next step. */
+async function hushed(h: Hands, actor: Actor): Promise<boolean> {
+  try {
+    if (!await quietOlder(h.env, h.d, actor, 'mail')) return false; const { over } = (await asking(h.env.MAIL!, actor, 'mail.crossed', { body: { part: 'quiet', way: 'on' } })).body;
+    // (they went back in that very moment)
+    if (over) await wakeOlder(h.env, h.d, actor, 'mail'); return !over;
+  } catch (e) { if (!(e instanceof Refused)) broke('hush', e, { area: 'mail' }); return false; }
+}
+/** Not finished with, then. `hush` is looked at again as soon as they've a device: `perhaps`, in ../moving.ts. */
+const loud = async (h: Hands, w: Went): Promise<Partial<Went>> => { if (w.step !== 'done') return {}; const can = await canTell(h.env, h.account); return { step: 'hush', ...can ? { again: HOUR } : { again: null, needs: 'notify', note: w.note ?? LOUD } }; };
 export const mail: Mover = {
   parts: [{ id: 'mail', name: 'Mail' }], name: 'mail',
   // (a press is forgotten once mail has answered it, so that it's never done again by itself later)
-  go: async (h, actor, row) => ({ ...wentOf(await ask(h, actor, nextOf(row))), ...(wasOf(row).asked?.step ? { was: { asked: { step: null } } } : {}) }),
+  go: async (h, actor, row) => { const c = await ask(h, actor, nextOf(row)), went = wentOf(c); return { ...went, ...c.state === 'on' && c.told && !wasOf(row).hushed && !await hushed(h, actor) ? await loud(h, went) : {}, ...(wasOf(row).asked?.step ? { was: { asked: { step: null } } } : {}) }; },
   back: async (h, actor, row) => wentOf(await ask(h, actor, row.step === 'returning' ? 'look' : 'back')),
 };

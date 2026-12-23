@@ -1,7 +1,7 @@
 // Bringing the engine over (tools/bring-astra.mjs), tried on an older generation of three small files.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { dirname, join, resolve } from 'node:path';
-import { AWAY, ENGINE, PART, TESTS, bring, keep, merge, moved, pieces } from '../../../../tools/bring-astra.mjs';
+import { AWAY, ENGINE, PART, TESTS, bring, drawn, keep, look, merge, moved, pieces } from '../../../../tools/bring-astra.mjs';
 
 const ROAD = `// How far.\nimport {round} from "./sums.js";\nexport const far = n=>round(n)+" m";\n// Asks the old server.\nexport function ask(){\n  return fetch("/api/old");\n}\nexport const a = 1;\nexport const b = 2;\nexport const c = 3;\nexport const hill = 7;\nexport const d = 4;\nexport const e = 5;\nexport const last = 1;\n`;
 const engine = () => ({ 'engine/road.js': { from: 'fitness/road.js', without: ['ask'] }, 'engine/sums.js': { from: 'fitness/sums.js' }, 'engine/files.js': { ours: 'export const files = {};' }, 'engine/load.js': { says: "export { DAY } from '@inflite/fit';" }, 'engine/logo.js': { from: 'fitness/logo.svg', picture: true } });
@@ -18,6 +18,10 @@ test('what’s listed comes as it was, without what’s to be left, and it says 
   assert.equal(got.files['engine/sums.js'], 'export const round = Math.round;\n'); assert.equal(got.files['engine/road.js'], ROAD.replace(/\/\/ Asks[^]*?\n}\n/, '')); assert.match(got.files['engine/load.js'], /@inflite\/fit/); assert.match(got.files['engine/logo.js'], /^export default "data:image\/svg/);
   assert.equal(got.files['test/engine/road.test.mjs'], 'import {far} from "../../engine/road.js";\nfar(1);\n'); assert.doesNotMatch(got.files['test/engine/part.test.mjs'], /server|serve/); assert.match(got.files['test/engine/part.test.mjs'], /the road/);
   const says = moved(got); assert.ok(says.includes(o.first.slice(0, 12)) && says.includes('“the server”') && says.includes('Without `ask`')); assert.ok(!existsSync(o.here), 'and nothing’s been written');
+});
+test('its look comes too: the rules for what it draws, and its pictures as they are', (t) => {
+  const o = older(t), picture = Buffer.from([0x52, 0xff, 0x00, 0xc3, 0x28]); o.commit({ 'fitness/road.css': 'dialog.rr { color: red }\n.gone { color: blue }\n', 'fitness/all.css': 'body { margin: 0 }\n.rr b { color: red }\n', 'fitness/coast.webp': picture, 'fitness/road.js': `${ROAD}export const way = ".rr";\n` });
+  const got = bring({ ...o.how, sheet: { 'css/astra.css': ['fitness/road.css', 'fitness/all.css'] }, pictures: { 'img/coast.webp': 'fitness/coast.webp' } }); assert.equal(got.files['css/astra.css'], '.rr b { color: red }\n\ndialog.rr { color: red }\n'); assert.deepEqual(got.files['img/coast.webp'], picture); assert.match(moved(got), /`css\/astra\.css` \| `fitness\/road\.css`, `fitness\/all\.css`/);
 });
 test('a change here is kept as a patch, and goes on again over what’s new there', (t) => {
   const o = older(t), got = bring(o.how); o.write(got.files); assert.deepEqual(keep({ base: got.base, here: o.here }), []);
@@ -44,4 +48,10 @@ test('every test of Astra’s there is brought, brought in part, or said to have
   const all = execFileSync('git', ['ls-tree', '--name-only', at, '.tools/tests/unit/'], { cwd: from, encoding: 'utf8' }).split('\n').map((f) => /([^/]+)\.test\.mjs$/.exec(f)?.[1]).filter((f) => /^astra|^ride-hud|^zwift|^fitness-(alpine|bluetooth|recorder)$/.test(f ?? ''));
   const known = new Set([...TESTS, ...Object.keys(PART), ...AWAY]); assert.deepEqual(all.filter((f) => !known.has(f)), []); assert.equal(new Set([...TESTS, ...Object.keys(PART), ...AWAY]).size, TESTS.length + Object.keys(PART).length + AWAY.length); assert.ok(ENGINE['engine/alpine.js']);
   const r = spawnSync(process.execPath, [resolve(import.meta.dirname, '../../../../tools/bring-astra.mjs'), '--check', '--from', from, '--at', at], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+test('what’s taken from an older stylesheet is what could be drawn, whole', () => {
+  const named = (c) => ['rr', 'al-on', 'al-map'].includes(c);
+  const css = '/* one */\n.rr .al-on, .rr .al-gone { color: red; }\n.al-gone { a: "}"; }\n@media (x) {\n  .al-map:not(.al-gone) { b: 1 }\n  .al-gone { b: 2 }\n}\n@media (y) { .al-gone { c: 1 } }\n:root[data-glass=off] .rr { d: 1 }\n:is(.al-gone, .rr) .al-map { e: 1 }\n:is(.al-gone, .al-none) { f: 1 }';
+  assert.deepEqual(drawn(css, named).map((r) => r.head), ['.rr .al-on', '@media (x)', ':is(.al-gone, .rr) .al-map']); assert.doesNotMatch(drawn(css, named)[1].body, /b: 2/);
+  const got = look(['::view-transition-old(root) { animation: none }\n.rr { animation: rise 1s; color: var(--ifl-soft); }\n@keyframes rise { from { opacity: 0 } }\n@keyframes sink { to { opacity: 0 } }', ':root { --ifl-soft: 1; }\n:root { --other: 1; }\n.tab { x: 1 }\n.tab:is(.card, .rr-launch) { x: 2 }\n.rr b { y: 1 }'], ['"dialog.rr tab card"']); assert.match(got, /^:root \{ --ifl-soft: 1; \}\n\.rr b/); assert.match(got, /@keyframes rise/); assert.match(got, /^:root:has\(dialog\.rr\[open\]\)::view-transition-old\(root\)/m); assert.doesNotMatch(got, /sink|--other|\.tab/);
 });

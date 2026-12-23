@@ -8,8 +8,11 @@
 .i-mail-lines > .i-mail-marks { display: flex; flex-wrap: wrap; gap: var(--s1); padding-top: var(--s1); overflow: visible; white-space: normal; }
 /* (on a phone they may reach under the space beside the buttons, which is nothing but room for a thumb) */
 .i-mail-lines > .i-mail-marks { margin-inline-end: calc(-1 * var(--s5)); }
-.i-mail-mark { display: inline-flex; max-width: 100%; }
-.i-mail-mark .i-src { max-width: 100%; }
+/* (an address too long for its line is cut short, and leaves the row's menu its room) */
+.i-mail-mark { display: inline-flex; min-width: 0; max-width: calc(100% - var(--s5)); }
+.i-mail-mark .i-src { min-width: 0; max-width: 100%; }
+.i-mail-mark .i-src > svg { flex: none; }
+.i-mail-mark .i-src > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .i-mail-mark[data-warn] .i-src { background: var(--bad-tint); color: var(--bad); }
 .i-mail-from { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
 .i-mail-from[data-unread] { font-weight: var(--bold); }
@@ -35,12 +38,15 @@
 .i-mail-bar { display: flex; align-items: center; margin-block: calc(-1 * var(--s2)); margin-inline-start: calc(-1 * var(--s3)); }
 
 .i-mail-letter { display: grid; gap: var(--s3); grid-template-columns: minmax(0, 1fr); padding-top: var(--s4); border-top: 1px solid var(--hair); }
-.i-mail-head { display: flex; align-items: flex-start; gap: var(--s3); outline: none; }
-.i-mail-head > div:has(> h3) { flex: 1; min-width: 0; }
+/* (where words are large and there's little room, when it came goes under who it's from, not over it) */
+.i-mail-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s1) var(--s3); outline: none; }
+.i-mail-head > div:has(> h3) { flex: 1 1 5.5rem; min-width: 0; }
 .i-mail-head > .i-menu, .i-mail-head > :last-child:not(time) { flex: none; margin-block: calc(-1 * var(--s1)); }
 .i-mail-head h3 { font: inherit; font-weight: var(--bold); }
 .i-mail-head p { color: var(--mut); font-size: var(--t2); overflow-wrap: anywhere; }
-.i-mail-head time { color: var(--mut); font-size: var(--t1); white-space: nowrap; padding-top: 2px; }
+.i-mail-head time { color: var(--mut); font-size: var(--t1); white-space: nowrap; padding-top: 2px; margin-inline-start: auto; }
+/* (what cuts a list down stays beside its search, whatever's said under that) */
+.i-line:has(> [data-grow] input[type=search]) { align-items: flex-start; }
 .i-mail-who { font: inherit; font-weight: var(--bold); position: relative; }
 .i-mail-who::before { content: ""; position: absolute; inset: calc(-1 * var(--s3)) calc(-1 * var(--s2)); }
 /* (the words keep enough room to be read, so the buttons go under them on a phone or when the words are large) */

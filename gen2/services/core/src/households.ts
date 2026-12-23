@@ -44,7 +44,7 @@ export async function depart(c: Ctx, space: string, account: string): Promise<vo
   const db = c.env.DB, { results: all } = await db.prepare('SELECT * FROM members WHERE space = ?1 ORDER BY joined, account').bind(space).all<MemberRow>(), who = all.find((m) => m.account === account); if (!who) throw new Refused('not_found', 'They’ve left already.');
   const rest = all.filter((m) => m.account !== account); if (!rest.length) return close(c, space);
   const heir = who.role === 'owner' && !rest.some((m) => m.role === 'owner') ? rest.find((m) => m.role === 'edit') ?? rest[0]! : null, runs = heir ?? rest.find((m) => m.role === 'owner')!;
-  const theirs = `owner = ?2 AND (source <> 'inflite' OR ${training('?2')})`, shown = fitnessLeft(db, space, account), ridden = astraLeft(db, space, account, runs.account), did = await together(db, [
+  const theirs = `owner = ?2 AND (source <> 'inflite' OR ${training('?2')})`, shown = fitnessLeft(db, space, account), ridden = astraLeft(db, space, account, runs.account, +c.now), did = await together(db, [
     ...shown, ...ridden,
     // (their price alerts go with them, and anyone else's stay behind: a thing that leaves has only theirs, and one that stays none of them)
     db.prepare(`UPDATE items SET data = ${sifted('data', "(a.id = ?2) = (items.owner = ?2 AND items.source <> 'inflite')")} WHERE space = ?1 AND ${ALERTED}`).bind(space, account),
@@ -77,7 +77,7 @@ async function close(c: Ctx, space: string): Promise<void> {
   }
   await together(db, [...work, db.prepare('DELETE FROM journal WHERE space = ?1').bind(space), 
     // (what was removed here is in its owner's Bin. Emptied, it stays known by its ref, so that its source can't bring it back, and a ride for what's known of it)
-    astraShut(db, space), db.prepare(`UPDATE items SET space = owner, seq = 0 WHERE space = ?1 AND (ref IS NOT NULL OR title <> '' OR links <> '[]' OR data <> json_extract(?2, '$.' || type) OR ${training()})`).bind(space, blanks()), db.prepare('DELETE FROM items WHERE space = ?1').bind(space),
+    ...await astraShut(c, space), db.prepare(`UPDATE items SET space = owner, seq = 0 WHERE space = ?1 AND (ref IS NOT NULL OR title <> '' OR links <> '[]' OR data <> json_extract(?2, '$.' || type) OR ${training()})`).bind(space, blanks()), db.prepare('DELETE FROM items WHERE space = ?1').bind(space),
     db.prepare('DELETE FROM moved WHERE space = ?1').bind(space), db.prepare('DELETE FROM members WHERE space = ?1').bind(space), db.prepare('DELETE FROM spaces WHERE id = ?1').bind(space), db.prepare('DELETE FROM spaces_seq WHERE space = ?1').bind(space), ...journalled(db, entries)]);
   for (const m of all) c.touch(m.account);
 }

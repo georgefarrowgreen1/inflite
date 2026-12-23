@@ -25,7 +25,7 @@ test('when something is, whole', () => {
   assert.equal(w.whenName({ allDay: '2026-12-26' }, L, today), 'Saturday 26 December'); assert.equal(w.whenName({ allDay: '2026-12-26', allDayUntil: '2026-12-28' }, L, today), '26 to 28 December'); assert.equal(w.whenName({}, L, today), '');
 });
 test('amounts', () => {
-  assert.deepEqual([75, 60, 180, 150, 45, 0].map(w.lengthName), ['75 min', '1 hour', '3 hours', '2 h 30 min', '45 min', '0 min']); assert.deepEqual([48000, 9500, 62000, 900].map(w.distance), ['48 km', '9.5 km', '62 km', '0.9 km']); assert.equal(w.height(1610), '1,610 m');
+  assert.deepEqual([75, 60, 180, 150, 45, 0].map(w.lengthName), ['75 min', '1 hour', '3 hours', '2 h 30 min', '45 min', '0 min']); assert.deepEqual([48000, 9500, 62000, 900].map((m) => w.distance(m)), ['48 km', '9.5 km', '62 km', '0.9 km']); assert.equal(w.height(1610), '1,610 m');
   assert.deepEqual([w.money(-4210, 'GBP'), w.money(1200, 'GBP'), w.money(-500, 'JPY'), w.money(-4210, 'EUR', { sign: true }), w.money(4210, 'GBP', { sign: true }), w.money(100, 'nope')], ['£42.10', '£12', '¥500', '−€42.10', '+£42.10', '1.00 nop']);
   assert.deepEqual([1, 900, 1200, 2_400_000, 48_000_000].map(w.sizeName), ['1 byte', '900 bytes', '1.2 KB', '2.4 MB', '48 MB']); assert.equal(w.listOf(['Maya', 'Tom', 'Ada']), 'Maya, Tom and Ada'); assert.equal(w.degrees(-3.2), '−3°'); assert.equal(w.count(1200, 'mile'), '1,200 miles');
 });
@@ -40,6 +40,7 @@ test('everything has a kind, a glyph and somewhere it opens', () => {
   assert.deepEqual(['note', 'list', 'file', 'folder', 'route'].map((k) => hrefOf(doc(k))), ['/note/itm_1', '/list/itm_1', '/file/itm_1', '/library/folder/itm_1', '/item/itm_1']);
   const row = { id: 'itm_1', type: 'document' as const }; assert.deepEqual([kindOf({ ...row, kind: 'note' }), kindOf({ ...row, kind: 'list', end: '3 left' }), kindOf({ id: 'per_1', type: 'person', kind: 'business' }), kindOf(row)], ['note', 'list', 'business', 'document']); assert.equal(hrefOf(row), '/item/itm_1', 'which knows where to send it');
   assert.equal(hrefOf({ id: 'per_1', type: 'person' }), '/people/per_1'); assert.equal(hrefOf({ id: 'itm_1', type: 'trip' }), '/trip/itm_1'); assert.equal(hrefOf(item({ type: 'message', data: { kind: 'mail', thread: 'a/b' } })), '/people/mail/a%2Fb');
+  assert.deepEqual(['holding', 'watch', 'bill'].map((kind) => hrefOf({ id: 'itm_1', type: 'money', kind })), ['/money/held/itm_1', '/money/held/itm_1', '/item/itm_1']);
   assert.equal(hrefOf({ id: 'itm_1@2026-12-26', item: 'itm_1', type: 'event' }), '/item/itm_1?on=2026-12-26'); assert.equal(hrefOf({ id: 'itm_1@2026-12-26#x', item: 'itm_1', type: 'trip' }), '/trip/itm_1'); assert.equal(hrefOf({ id: 'pln_1', type: 'task' }), '/ask/plan/pln_1'); assert.equal(glyphOf({ id: 'x', type: 'money', data: { kind: 'subscription' } }), 'repeat');
   assert.equal(sourceOf(item({ type: 'event', space: 'spc_h' }), [{ id: 'spc_h', name: 'Home' }]), 'Home calendar'); assert.equal(sourceOf(item({ type: 'event' })), undefined); assert.equal(sourceOf(item({ type: 'task', source: 'google-drive' })), 'Google drive'); assert.equal(sourceOf(item({ type: 'event', source: 'calendar-link~0a1b2c3d' })), 'Calendar'); assert.equal(sourceOf(item({ type: 'activity' })), 'Fitness');
 });

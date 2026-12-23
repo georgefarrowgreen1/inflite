@@ -5,6 +5,7 @@ import { Refused, type Actor, type AnswerOf } from '@inflite/contract';
 import { iso, type Context } from '@inflite/server';
 import { dropped } from './account.ts';
 import * as gen1 from './gen1box.ts';
+import { usesGen1 } from './old/index.ts';
 import { gone, threadOf, type MailRow, type Thread } from './store.ts';
 import { DAY, broke, type Env } from './env.ts';
 
@@ -38,7 +39,7 @@ export async function expired(env: Env, now: number): Promise<void> { await take
 const FIRST = 'Put it in the Bin first. Then it can be removed for good.';
 export async function erase(c: Context<'mail.erase', Env>): Promise<AnswerOf<'mail.erase'>> {
   const { env, actor, mine, params: { id } } = c, t = await threadOf(env.DB, mine, id);
-  if (!t) { if (!gen1.isGen1(id) || !gen1.hasGen1(env, actor)) throw new Refused('not_found'); await eraseThere(env, actor, id); }
+  if (!t) { if (!gen1.isGen1(id) || !await usesGen1(env, actor)) throw new Refused('not_found'); await eraseThere(env, actor, id); }
   else {
     if (t.box !== 'bin' && t.box !== 'spam') throw new Refused('cannot', FIRST);
     // (what it was a moment ago isn't what decides)
@@ -51,7 +52,7 @@ export async function erase(c: Context<'mail.erase', Env>): Promise<AnswerOf<'ma
 export async function empty(c: Context<'mail.empty', Env>, failed: (e: unknown) => AnswerOf<'mail.empty'>['missing'][number]): Promise<AnswerOf<'mail.empty'>> {
   const { env, actor, mine, body: { box, until } } = c, at = Date.parse(until), here = await taken(env.DB, `account = ?1 AND box = ?2 AND coalesce(binned, at) <= ?3 AND ${LEFT}`, mine, box, at), missing: AnswerOf<'mail.empty'>['missing'] = [];
   if (here) c.later(cleared(env, mine).catch((e) => broke('bin', e)));
-  const there = box === 'bin' && gen1.hasGen1(env, actor) ? await emptyThere(env, actor, at).catch((e) => { missing.push(failed(e)); return null; }) : null;
+  const there = box === 'bin' && await usesGen1(env, actor) ? await emptyThere(env, actor, at).catch((e) => { missing.push(failed(e)); return null; }) : null;
   if (here || there?.count || missing.length) c.touch(mine, 'mail'); return { count: here + (there?.count ?? 0), more: !!there?.more, missing };
 }
 

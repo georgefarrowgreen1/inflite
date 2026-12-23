@@ -1,6 +1,6 @@
 # Where Astra’s engine is from
 
-The first generation’s Astra, brought over whole by `tools/bring-astra.mjs` from its commit `52eb42298449`. This file is written by it too. Everything in `engine/` has the name it had there, and nothing in it has been changed but what’s said here: each change is a patch in `patches/`, so that a newer engine can be brought over while there’s still one there. To change something in `engine/`, change it, then run `node tools/bring-astra.mjs --keep`.
+The first generation’s Astra, brought over whole by `tools/bring-astra.mjs` from its commit `52eb42298449`. This file is written by it too. Everything in `engine/` has the name it had there, and nothing in it has been changed but what’s said here: each change is a patch in `patches/`, so that a newer engine can be brought over while there’s still one there. To change something in `engine/`, change it, then run `node tools/bring-astra.mjs --keep`. To change how it looks, change `css/bridge.css`.
 
 | Here | From | Its last change there | What was changed |
 | --- | --- | --- | --- |
@@ -54,6 +54,9 @@ The first generation’s Astra, brought over whole by `tools/bring-astra.mjs` fr
 | `engine/load.js` |  |  | Not here: `packages/fit` has it. |
 | `engine/rhythm.js` |  |  | Not here: `packages/fit` has it. |
 | `engine/workouts.js` |  |  | Not here: `packages/fit` has it. |
+| `css/astra.css` | `fitness/alpine.css`, `fitness/interface.css` | `a99ab4a2`, `287ddb94` | Only the rules for what the engine draws, and a change of view is only its own in a ride. How it differs here is `css/bridge.css`, which is ours. |
+| `img/astra-coast.webp` | `fitness/astra-coast.webp` | `5c337269` | Nothing. |
+| `img/astra-pass.webp` | `fitness/astra-pass.webp` | `5c337269` | Nothing. |
 
 ## Its tests
 

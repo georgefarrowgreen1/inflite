@@ -173,14 +173,22 @@ export const TicksRead = ({ label, all }: { label: string; all: TickLine[] }) =>
 
 /* ---- the Library ---- */
 /** One thing that's kept: a tile with what it is, or its own small picture; and while several are being chosen, whether it is. */
-export function Shelf({ name, detail, end, href, on, glyph, src, pick, sealed }: { name: string; sealed?: boolean; detail?: ComponentChildren; end?: ComponentChildren; href?: string; on?: boolean; glyph: GlyphName; src?: string; pick?: { on: boolean; onChange: (on: boolean) => void; /** why it can't be chosen */ no?: string } }) {
-  if (!pick) return <Thing glyph={glyph} src={src} title={name} detail={detail} end={end} href={href} on={on} sealed={sealed} />;
-  return <Row lead={pick.no ? <span class="i-library-nopick" aria-hidden="true" /> : <span class="i-library-pick"><Check label={name} on={pick.on} onChange={pick.onChange} /></span>} title={name} detail={pick.no ?? detail} end={end} on={pick.on} sealed={sealed} />;
+export function Shelf({ name, detail, end, href, on, glyph, src, pick, sealed, wrap }: { name: string; sealed?: boolean; /** all of its detail, however many lines */ wrap?: boolean; detail?: ComponentChildren; end?: ComponentChildren; href?: string; on?: boolean; glyph: GlyphName; src?: string; pick?: { on: boolean; onChange: (on: boolean) => void; /** why it can't be chosen */ no?: string } }) {
+  if (!pick) return <Thing wrap={wrap} glyph={glyph} src={src} title={name} detail={detail} end={end} href={href} on={on} sealed={sealed} />;
+  return <Row wrap={wrap} lead={pick.no ? <span class="i-library-nopick" aria-hidden="true" /> : <span class="i-library-pick"><Check label={name} on={pick.on} onChange={pick.onChange} /></span>} title={name} detail={pick.no ?? detail} end={end} on={pick.on} sealed={sealed} />;
 }
 /** The main button of a file: it's opened, or kept where `save` names it, away from this page. */
 export const FileLink = ({ href, save, glyph, children }: Kids & { href: string; save?: string; glyph?: GlyphName }) => <a class="i-btn" data-kind="go" href={href} {...(save === undefined ? { target: '_blank', rel: 'noopener noreferrer' } : { download: save })}>{glyph && <Glyph name={glyph} />}{children}</a>;
 /** What to do with what's been chosen, at the foot of the page. */
-export const Bar = ({ label, children, says }: Kids & { label: string; says: string }) => <div class="i-library-bar" role="group" aria-label={label}><span aria-live="polite">{says}</span>{children}</div>;
+export function Bar({ label, children, says }: Kids & { label: string; says: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // (however tall it is, and wherever a short list leaves it, a message is over it and not on it: `--bar` is how far up that is. With room for one underneath, it's where it always is)
+  useLayoutEffect(() => {
+    const at = document.body.style, look = () => { const r = ref.current!.getBoundingClientRect(); if (innerHeight - r.bottom < 240) at.setProperty('--bar', `${Math.round(innerHeight - r.top + 12)}px`); else at.removeProperty('--bar'); }, sizes = new ResizeObserver(look); look();
+    for (const e of [ref.current!, document.body, ref.current!.parentElement!]) sizes.observe(e); addEventListener('scroll', look, { capture: true, passive: true }); addEventListener('resize', look); return () => { sizes.disconnect(); removeEventListener('scroll', look, { capture: true }); removeEventListener('resize', look); at.removeProperty('--bar'); };
+  }, []);
+  return <div class="i-library-bar" role="group" aria-label={label} ref={ref}><span aria-live="polite">{says}</span>{children}</div>;
+}
 /** Takes files dropped anywhere on what's inside, or pasted while nothing's being written. A folder is taken as what's in it. */
 export function DropArea({ children, says, onFiles, off }: Kids & { says: string; onFiles: (files: File[]) => void; off?: boolean }) {
   const [over, set] = useState(false), depth = useRef(0), hear = useRef(onFiles); hear.current = onFiles;

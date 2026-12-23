@@ -50,6 +50,8 @@ test('someone who’s leaving can keep it, take a copy or go, and nothing else',
   for (const n of ['signin.start', 'signin.finish', 'weather.get'] as const) { const s = stage({ actor: { leaving: true } }); assert.ok((await s.go(requestFor(n, { headers: s.as('good') }))).ok, `${n} is anyone’s, and they confirm it’s them with it`); }
   const s = stage({ actor: { leaving: true } }), older = await s.go('/api/fitness/me', { headers: s.as('good') }); assert.equal(older.status, 403); assert.equal((await older.json() as { field?: string }).field, 'leaving'); assert.equal(s.gen1.length, 0, 'nor by way of the older screens');
 });
+/** What has to have one thing or another, which its schema can't say. */
+const one: Partial<Record<RouteName, unknown>> = { 'chat.ask': { account: 'acc_ada' } };
 test('every other route reaches its own service once, with checked input, and its answer comes back', async () => {
   // (the front door's own aren't any one service's. By name, so that a new one is either in a service or thought about here)
   const here = new Set<RouteName>([...SOCKETS, 'signin.gen1', 'signin.gen1.look', 'me.export', 'me.delete', 'access.notme', 'app.ask', 'app.allow', 'owner.look', 'people.help', 'people.move', 'first.look', 'first.join', 'contact.send', 'health']);

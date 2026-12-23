@@ -68,7 +68,7 @@ test('Apple’s model is offered beside the others, and used once it’s chosen'
 });
 test('signing out says a ride the app has would be lost, though everything else has gone', { timeout: 60_000 }, async () => {
   await open('/settings'); await p.evaluate((account) => { app.hello.can.ride = true; app.gives['ride.look'] = { id: 'itm_ride-1782860400000-0a1b2c3d4e5f', account, sport: 'ride', state: 'finished', ms: 61000, moving: 60000, metres: 412.5, climb: 3, spd: null, acc: null, battery: null, rows: 61 }; app.says({ t: 'state', hello: app.hello }); }, account);
-  await button('Sign out').click(); await says(/^1 thing on this device hasn’t been sent yet/); assert.equal((await heard('out')).length, 0); assert.equal(await p.evaluate(() => hands.data.state.value), 'in'); await p.reload(); await open('/settings'); await p.evaluate(() => { app.hello.can.ride = false; app.says({ t: 'state', hello: app.hello }); });
+  await button('Sign out').click(); await says(/^1 thing from this device is still waiting to be sent/); assert.equal((await heard('out')).length, 0); assert.equal(await p.evaluate(() => hands.data.state.value), 'in'); await p.reload(); await open('/settings'); await p.evaluate(() => { app.hello.can.ride = false; app.says({ t: 'state', hello: app.hello }); });
 });
 test('signing out says what was shared would be lost, then tells the app, and ends its pass', { timeout: 60_000 }, async () => {
   const token = await p.evaluate(() => app.token); assert.equal((await as(token, '/v2/me')).status, 200); await open('/settings'); await p.evaluate(() => { app.shares = [{ id: '0f9c1f0e-6c1b-4c1e-9d59-1f2e3d4c5b6b', at: '', title: 'A picture', text: '' }]; app.refuse['shares.take'] = 'failed'; app.says({ t: 'state', hello: app.hello }); });

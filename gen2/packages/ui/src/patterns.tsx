@@ -77,13 +77,19 @@ export function Sheet({ title, onClose, children, footer, open = true }: Kids & 
     <header><h2 id={id}>{title}</h2><RoundButton glyph="close" label="Close" onClick={onClose} /></header><div>{children}</div>{footer && <footer>{footer}</footer>}<Toasts sheet /></dialog>;
 }
 
+/** Keeps what's just opened inside the window: along it as far as it needs to go, and over what opened it when there's no room under that. */
+function within(pop: HTMLElement) {
+  const r = pop.getBoundingClientRect(), by = r.left < 8 ? 8 - r.left : Math.min(0, document.documentElement.clientWidth - 8 - r.right); if (by) pop.style.transform = `translateX(${by}px)`;
+  // (a sheet scrolls to all of it, and has a foot of its own)
+  const dock = document.querySelector('.i-dock')?.getBoundingClientRect(), foot = dock?.height ? dock.top : innerHeight - 8; if (r.bottom > foot && r.height + 8 < pop.parentElement!.getBoundingClientRect().top && !pop.closest('dialog')) Object.assign(pop.style, { top: 'auto', bottom: '100%' });
+}
 /** A short list of actions from one button. */
 export interface MenuItem { label: string; glyph?: GlyphName; onPick?: () => void; href?: string; on?: boolean; /** it has an address, but isn't a part of the place: Title keeps it in a menu */ aside?: true }
 export function Menu({ label, glyph = 'more', items, title }: { label: string; glyph?: GlyphName; items: MenuItem[]; title?: ComponentChildren }) {
   const [open, set] = useState(false), box = useRef<HTMLDivElement>(null);
   // (the cursor's in it by the time it's seen, so a key pressed straight away isn't lost)
   useLayoutEffect(() => {
-    if (!open) return; const el = box.current!; (el.querySelector('.i-pop [aria-current], .i-pop button, .i-pop a') as HTMLElement | null)?.focus();
+    if (!open) return; const el = box.current!; within(el.querySelector('.i-pop')!); (el.querySelector('.i-pop [aria-current], .i-pop button, .i-pop a') as HTMLElement | null)?.focus();
     const away = (e: Event) => { if (!el.contains(e.target as Node)) set(false); }; document.addEventListener('pointerdown', away); return () => document.removeEventListener('pointerdown', away);
   }, [open]);
   const shut = () => { set(false); (box.current!.querySelector('[aria-haspopup]') as HTMLElement | null)?.focus(); };

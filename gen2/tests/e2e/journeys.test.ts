@@ -28,7 +28,7 @@ const today = () => dayAt(ZONE, Date.now());
 /* ---- arriving ---- */
 for (const [where, at] of BOTH) test(`an invitation becomes a useful Day in four steps, on ${where}`, { timeout: 90_000 }, async () => {
   const { url } = await c.maya.ok('invite.make', '/v2/invites', { method: 'POST', body: { name: 'Uma', space: c.ids.home, spaceRole: 'edit', role: 'member' } }), d = await fresh(at, '/welcome'), p = d.page; await p.goto(url);
-  await title(p, 'Maya Okafor invited you to InFlite'); await fine(p, at, 'join-1'); await press(p, 'Join with a passkey');
+  await title(p, 'Maya Okafor invited you to InFlite'); await fine(p, at, 'join-1'); await press(p, /^I’m new here/);
   await title(p, 'What should people call you?'); await p.getByLabel('Your name').fill(`Uma ${where}`); await press(p, 'Create account');
   await title(p, 'Choose a way back in'); await fine(p, at, 'join-3'); await press(p, 'Do this later');
   await title(p, 'Start your day'); await press(p, 'Say where home is'); await sheet(p).getByLabel('Find it').fill('Read'); await sheet(p).getByRole('button', { name: /^Reading/ }).click(); await button(p, /^Home: Reading/).waitFor();
@@ -106,7 +106,7 @@ for (const [where, at] of BOTH) test(`with no connection everything’s still re
 for (const [where, at] of [['a phone', 'phone'], ['a wide screen', 'wide']] as const) test(`someone who’s taken out of a space sees nothing more of it, on ${where}`, { timeout: 60_000 }, async () => {
   // (Tom from Home, while he has its list open; then Ada from the Ride club, while she's looking at it)
   const [who, name, space, open, had] = at === 'phone' ? [c.tom, 'Tom Reyes', c.ids.home, `/list/${c.ids.shopping}`, 'Lamp oil'] as const : [c.ada, 'Ada Lind', c.ids.club, `/item/${c.ids.vote}`, 'Sunday ride'] as const, m = c.maya.device.page, q = who.device.page, id = open.split('/').pop()!; await size(q, at); await size(m, at === 'phone' ? 'wide' : 'phone'); await go(q, open); await pane(q).getByText(had).or(pane(q).getByRole('checkbox', { name: had })).first().waitFor();
-  await go(m, `/space/${space}?show=people`); await m.locator('main').getByRole('button', { name: new RegExp(name) }).click(); await sheet(m).getByRole('button', { name: /^Take them out/ }).click(); await pane(q).getByText('isn’t here', { exact: false }).first().waitFor(); await fine(q, at, 'removed');
+  await go(m, `/space/${space}?show=people`); await m.locator('main').getByRole('button', { name, exact: true }).click(); await sheet(m).getByRole('button', { name: /^Take them out/ }).click(); await pane(q).getByText('isn’t here', { exact: false }).first().waitFor(); await fine(q, at, 'removed');
   const status = async (p: string) => (await fetch(s.url + p, { headers: { cookie: who.cookie } })).status; assert.deepEqual([await status(`/v2/items/${id}`), (await who.ok('spaces.list', '/v2/spaces')).spaces.some((x) => x.id === space)], [404, false]); assert.equal(await q.evaluate(async (space) => (await hands.data.items.all((i: Item) => i.space === space)).length, space), 0, 'nor is it kept on the device');
   for (const to of ['/', '/library', '/people']) { await go(q, to); assert.doesNotMatch(await q.locator('#main').innerText(), at === 'phone' ? /Lamp oil|Lisbon trip|Bins out/ : /Vote: Sunday ride/); }
 });

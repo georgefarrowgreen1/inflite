@@ -14,7 +14,7 @@ Each part is moved by itself, for one person at a time, on a page of its own: it
 | --- | --- |
 | The account | Everyone, by the owner, whether or not they’ve opened InFlite 2. Passkeys made at `inflite.ai` go on working. One made at `georgefarrowgreen.com` can’t be used here, so they sign in there once, carry on, and make a new one |
 | Diary, notes, people, reminders | All of it |
-| Files and photos | Each with its folder, checked against the copy there |
+| Files and photos | Each with its folder, earlier versions, date and favourite, checked against the copy there |
 | Weather | Home and saved places |
 | Money | Holdings, cash, what’s followed, the goal |
 | Mail | The owner’s mailbox |

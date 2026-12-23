@@ -1,18 +1,20 @@
 // A space: what's coming up in it, what's kept in it, and who's there. Someone who can only look sees all of it, and no
 // button that would be refused.
 import { useRef, useState } from 'preact/hooks';
-import { Banner, Button, DayNote, Empty, FileButton, Label, Line, Select, Stack, Text, Title, type MenuItem } from '@inflite/ui';
+import { Banner, Button, DayNote, Empty, FileButton, Label, Line, Person, Rows, Select, Sheet, Stack, Text, Title, type MenuItem } from '@inflite/ui';
 import { me, online, useRoute } from '../data.ts';
 import { Me } from '../parts/me.tsx';
 import { AddButton } from '../parts/add.tsx';
 import { Glance, Timeline, Moments, useDays, type Glancing } from '../parts/days.tsx';
 import { ahead, isToDo, nextOf, over } from '../parts/days.ts';
+import { faceOf } from '../parts/faces.ts';
 import { ItemRows } from '../parts/item.tsx';
 import { hrefOf, type Space as Shared } from '../parts/kinds.ts';
-import { Members } from '../parts/members.tsx';
+import { Members, ROLE } from '../parts/members.tsx';
 import { useNow } from '../parts/now.ts';
 import { Uploads, useUploads } from '../parts/pick.tsx';
 import { whoIsIn } from '../parts/rights.ts';
+import Report from '../parts/report.tsx';
 import { Gone, More, NeedsConnection, Ready } from '../parts/state.tsx';
 import { dayName, isDay } from '../parts/words.ts';
 import { again, go, opensBeside, useBeside, useTitle, type ScreenProps } from '../router.ts';
@@ -32,7 +34,12 @@ function One({ of: s, all, query }: { of: Shared; all: Shared[]; query: Record<s
   if (show === 'calendar') return <><Timeline key={`${day} ${again.value}`} focus={day} space={s.id} within={s.name} onReading={setReading} head={<>{title(`Calendar from ${/^[TY]o|^Ye/.test(dayName(day, today)) ? dayName(day, today).toLowerCase() : dayName(day, today)}`)}<Stack gap={3}><Line><Button onClick={() => look('week')}>Week</Button><Button onClick={() => look('month')}>Month</Button>{day !== today && <Button href={dayHref(today)}>Today</Button>}</Line>{looks}</Stack></>}
     none={() => <Empty title={day === today ? 'Nothing here today' : 'Nothing here that day'}>{may ? 'What anyone adds to this space shows here, and in everyone’s day.' : 'What’s added to this space shows here, and in your day.'}</Empty>} />{glance && <Glance by={glance} day={day} space={s.id} hrefOf={dayHref} onClose={() => look(null)} />}</>;
   return <>{title(show === 'all' ? whoIsIn(s, who.account) : SHOW[show])}<Stack>{show !== 'people' && looks}
-    {show === 'all' && <Soon of={s} href={to('calendar')} may={may} />}{(show === 'all' || show === 'library') && <Kept key={show} of={s} may={may} href={show === 'all' ? to('library') : undefined} />}{(show === 'all' || show === 'people') && <Members of={s} all={all} onLeft={() => go('/library', { replace: true })} />}</Stack></>;
+    {show === 'all' && <Soon of={s} href={to('calendar')} may={may} />}{(show === 'all' || show === 'library') && <Kept key={show} of={s} may={may} href={show === 'all' ? to('library') : undefined} />}{(show === 'all' || show === 'people') && <Members of={s} all={all} onLeft={() => go('/library', { replace: true })} />}{show === 'people' && <Tell of={s} />}</Stack></>;
+}
+/** A quiet way to say that someone here isn't behaving. Its own button, so that nobody's name has it beside it. */
+function Tell({ of: s }: { of: Shared }) {
+  const others = s.members.filter((m) => m.account !== me.value?.account), [open, set] = useState(false), [one, pick] = useState<Shared['members'][number] | null>(null), only = others.length === 1 ? others[0]! : null, shut = () => { set(false); pick(null); }, who = one ?? only; if (!others.length) return null;
+  return <><Line><Button kind="plain" onClick={() => set(true)}>{only ? `Report ${only.name}` : 'Report someone here'}</Button></Line>{open && (who ? <Report of={{ kind: 'person', account: who.account, name: who.name, space: s.id }} onClose={shut} /> : <Sheet title="Who is it about?" onClose={shut}><Rows>{others.map((m) => <Person key={m.account} id={m.account} name={m.name} src={faceOf(m.account)} detail={ROLE[m.role]} onOpen={() => pick(m)} />)}</Rows></Sheet>)}</>;
 }
 /** What's on in it now or next, shown beside it on a wide screen. With nothing coming up, it's what was kept in it last. */
 function useNext(space: string, day: string): { href: string | null | undefined; /** whether something's still among what it was chosen from */ still: (href: string) => boolean } {

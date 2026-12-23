@@ -14,8 +14,8 @@ export class Fake extends WorkerEntrypoint {
     if (c.route === 'live.end') return ok({ ok: true }); if (c.route === 'live.tell') { told.push(c.body); return ok({ ok: true }); }
     if (c.route === 'plans.dismiss') return ok({ ok: true }, { touched: [{ space: 'acc_maya', seq: 3 }], cookie: ['__Host-inflite=next; Path=/; Secure; HttpOnly; SameSite=Lax'] });
     if (c.route === 'identity.due') return ok({ told: 1 }, { tell: [{ account: 'acc_maya', title: 'In an hour', url: '/settings/access' }] });
-    if (c.route.endsWith('.health')) return ok({ ok: true, unsure: 0, jobs: [], numbers: [], troubles: [], gave: [], checks: [], telling: 0 }); if (c.route === 'check.note') { told.push(['check.note', c.body]); return ok({ ok: true }); }
     if (c.route === 'chat.ties') return ok({ ties: [{ account: 'acc_maya', other: 'acc_tom', name: 'Tom', friends: false, blocked: true, at: 7 }] }); if (/^people\\.(met|parted)$|^chat\\.ties\\.told$/.test(c.route)) { told.push([c.route, c.actor.account, c.body]); return ok({ ok: true }); }
+    if (c.route.endsWith('.health')) return ok({ ok: true, unsure: 0, jobs: [], numbers: [], troubles: [], gave: [], checks: [], telling: 0 }); if (c.route === 'check.note') { told.push(['check.note', c.body]); return ok({ ok: true }); }
     if (c.route === 'spaces.list') return ok({ spaces: [] }); if (c.route === 'identity.gone') return ok({ accounts: ['acc_gone'] });
     if (c.route === 'me.keep') { told.push(['me.keep']); await scheduler.wait(400); return ok({ ok: true }); } if (c.route === 'live.sync') { told.push(['live.sync', c.actor.account]); return ok({ ok: true }); }
     if (c.route.endsWith('.remove')) { told.push([c.route, c.actor.account]); return ok({ ok: true }); }

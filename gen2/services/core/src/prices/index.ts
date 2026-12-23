@@ -59,6 +59,8 @@ export interface Prices {
   quotes(symbols: readonly string[], why?: Why, within?: number): Promise<Map<string, Kept<Quote> | null>>;
   charts(symbols: readonly string[], range: Range, why?: Why, within?: number): Promise<Map<string, Kept<Chart> | null>>;
   histories(symbols: readonly string[], why?: Why, within?: number): Promise<Map<string, Kept<History> | null>>;
+  /** What each closed at over the last month, oldest first and few enough to draw small: only from what's kept already, so nothing's ever asked. One that's old isn't in it. */
+  lately(symbols: readonly string[]): Promise<Map<string, number[]>>;
   /** Today's, for these and any others it knows. Never refused: with nothing known there's only the pound, and it's stale. For days gone by,
    *  ask for the chart of the pair, as pairOf (rates.ts) names it. */
   rates(currencies?: readonly string[], within?: number): Promise<Kept<Rates>>;
@@ -106,6 +108,10 @@ export function pricesFor(c: Pick<Ctx, 'env' | 'actor' | 'now' | 'later'>): Pric
     charts: (symbols, range, why = 'held', within = 8000) => several(symbols, why, within, (s) => chart(s, range), (v) => v),
     async histories(symbols, why = 'held', within = 8000) {
       const got = await several(symbols.filter((s) => PAYS(said(s))), why, within, history, (v) => v); return new Map(symbols.flatMap((s): [string, Kept<History> | null][] => PAYS(said(s)) ? got.has(s) ? [[s, got.get(s)!]] : [] : [[s, nothing()]]));
+    },
+    async lately(symbols) {
+      const by = new Map(symbols.map((s) => [`chart:${said(s)}:month`, s])), { results } = await env.DB.prepare("SELECT key, (SELECT json_group_array(json_extract(p.value, '$.price')) FROM json_each(prices.value, '$.points') p) AS line FROM prices WHERE key IN (SELECT value FROM json_each(?1)) AND at > ?2").bind(JSON.stringify([...by.keys()]), keep.now() - 4 * DAY).all<{ key: string; line: string }>();
+      return new Map(results.flatMap((r): [string, number[]][] => { const all = (JSON.parse(r.line) as (number | null)[]).filter((n) => typeof n === 'number').slice(-24); return all.length > 1 ? [[by.get(r.key)!, all]] : []; }));
     },
     async rates(currencies, within = 8000) {
       const pounds: Kept<Rates> = { value: { on: dayAt('Europe/London', keep.now()), per: { GBP: 1 } }, at: keep.now(), stale: false }; if (currencies?.every((x) => x === 'GBP')) return pounds;

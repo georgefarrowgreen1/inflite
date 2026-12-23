@@ -1,7 +1,7 @@
 // How days are laid out: which to ask for, where now falls in one, what's worth saying about a week or a month. Pure.
 import type { AnswerOf, Item } from '@inflite/contract';
 import type { Moment } from './kinds.ts';
-import { addDays, count, dayName, dateName, daysFrom, listOf, monthName, timeAt, weekday, weekdayName } from './words.ts';
+import { addDays, count, dayName, dateName, daysFrom, inTemp, listOf, monthName, timeAt, weekday, weekdayName } from './words.ts';
 
 export type View = AnswerOf<'day.get'>['days'][number];
 type Hour = NonNullable<View['weather']>['hours'][number];
@@ -72,10 +72,10 @@ export function nextOf(days: View[], focus: string, today: string, now: number, 
   const from = days.filter((d) => d.date >= focus).map((d) => ({ date: d.date, all: d.moments.filter((m) => counts(m) && (focus !== today || !over(m, now))) })), timed = (m: Moment) => m.slot === 'timed' && (focus !== today || !gone(m, now)), own = from.find((d) => d.date === focus)?.all ?? [];
   return own.find(timed) ?? (focus === today ? from.find((d) => d.date === addDays(focus, 1))?.all.find(timed) : undefined) ?? own[0] ?? from.flatMap((d) => d.all)[0];
 }
-/** Six hours that say how a day will be: every other one from now, or from morning to night on any other day. */
+/** Six hours that say how a day will be, as warm as they read it: every other one from now, or from morning to night on any other day. */
 export function strip(hours: Hour[], now: number, today: boolean): { time: string; temp: number; rain: boolean; label: string }[] {
   const some = hours.filter((h) => { const n = Number(h.time.slice(0, 2)); return today ? n % 2 === 0 && Date.parse(h.at) + 2 * 36e5 > now : n >= 7 && n % 3 === 1; });
-  return some.slice(0, 6).map((h) => ({ time: h.time.slice(0, 2), temp: h.temp, rain: h.rain, label: h.label.toLowerCase() }));
+  return some.slice(0, 6).map((h) => ({ time: h.time.slice(0, 2), temp: inTemp(h.temp), rain: h.rain, label: h.label.toLowerCase() }));
 }
 
 /* ---- a week or a month at a glance ---- */

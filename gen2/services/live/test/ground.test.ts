@@ -14,10 +14,10 @@ test('the switch says who an area may move for, and says nobody unless it’s sp
   for (const MOVES of [undefined, '']) assert.equal(allows({ MOVES }, 'diary'), null); assert.equal(mayMove(on, 'diary', { role: 'member' }), false); assert.equal(mayMove(on, 'diary', { role: 'owner' }), true); assert.equal(mayMove(on, 'files', { role: 'member' }), true); assert.equal(mayMove(on, 'mail', { role: 'owner' }), false);
   const all = { MOVES: 'files:all,chat:all' }; assert.deepEqual([mayMove(all, 'files', { role: 'guest' }), mayMove(all, 'chat', { role: 'guest' }), mayMove({ MOVES: 'chat:owner' }, 'chat', { role: 'guest' })], [false, true, false], 'a guest has chats to move, and nothing else');
 });
-test('nothing moves on the live site, and on staging the diary does as soon as core can take the rules too', () => {
-  // (whoever fills rules.move puts diary:all on staging in the same commit, or the practice would have nothing to move)
+test('nothing moves on the live site, and on staging everything that’s built does', () => {
+  // (whoever builds one puts it on staging in the same commit, or the practice would have nothing to move. The diary waited for core to take the rules)
   const said = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '')) as { vars: { MOVES: string }; env: { next: { vars: { MOVES: string } } } }, built = !/'rules\.move': notYet\b/.test(readFileSync(new URL('../../core/src/rules.ts', import.meta.url), 'utf8'));
-  assert.equal(said.vars.MOVES, ''); assert.equal(said.env.next.vars.MOVES, built ? 'diary:all' : '');
+  assert.equal(said.vars.MOVES, ''); assert.equal(said.env.next.vars.MOVES, built ? 'diary:all,files:all,photo:all' : '');
 });
 test('with nothing switched on, someone from the first generation is as they were: nothing moves, and nothing is asked of it', async () => {
   const w = await world(); w.actors.acc_ada = { ...w.ada, gen1: { id: 'g1', cookie: 'c' } }; await w.t.ok({ ...w.actors.acc_ada!, via: 'system' }, 'live.sync'); await w.pass(2 * DAY);
@@ -28,10 +28,10 @@ test('a timer this version knows nothing of is let go of, not rung for ever', as
   const w = await world(); await w.cloud(); const t = clock(w); for (const n of ['tides', 'move:tides']) t.timer(n, w.now()); await t.plan(); await w.pass(HOUR); assert.deepEqual([t.due('tides'), t.due('move:tides')], [undefined, undefined]);
 });
 test('2.1 leaves no timer that the version before would ring for ever', async () => {
-  // (2.0 never lets go of one it doesn't know, and is what a release that fails goes back to. Once 2.1.1 is out, a new one is safe: 2.1-33 may add `weather` here. `fitness` is 2.4's, and every version from 2.1.1 lets go of it, as the test above holds)
+  // (2.0 never let go of one it didn't know. 2.1.1 does, and so does everything since, so a new one is safe: `prices` is 2.3's and `fitness` 2.4's. These are all there are)
   const w = await world(), t = clock(w), set = new Set<string>(), real = t.timer.bind(t); t.timer = (n, at) => { if (at !== null) set.add(n); real(n, at); };
   await w.t.ok(sys(w), 'live.sync'); await w.cloud(); await w.t.ok(w.ada, 'push.on', { body: (await browser()).sub }); await w.t.ok(sys(w), 'live.tell', { body: { touched: ['items', 'account'].map((kind) => ({ space: 'acc_ada', kind })) } }); await w.pass(2 * DAY);
-  for (const n of ['alerts', 'morning', 'tidy']) assert.ok(set.has(n), n); assert.deepEqual([...set].filter((n) => !/^(?:alerts|morning|out|rules|tidy|fitness|(?:sync|end):.+)$/.test(n)), []);
+  for (const n of ['alerts', 'morning', 'prices', 'tidy']) assert.ok(set.has(n), n); assert.deepEqual([...set].filter((n) => !/^(?:alerts|morning|prices|out|rules|tidy|carry|weather|fitness|(?:sync|end):.+)$/.test(n)), []);
 });
 test('while there’s nobody to do things as, what’s moving waits for them and the rest stops', async () => {
   const w = await world(); await w.cloud(); await w.pass(1000); const t = clock(w); for (const n of ['move:diary', 'carry']) t.timer(n, w.now() + 30 * DAY); w.actors.acc_ada = null; await w.pass(2 * DAY);

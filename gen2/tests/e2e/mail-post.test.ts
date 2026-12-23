@@ -1,8 +1,8 @@
-// Marking a whole list as read, and deciding about a sender: both wait on the device like any change to mail, go once, and
+// Marking a whole list as read, deciding about a sender, and saying something found isn't right: each waits on the device like any change to mail, goes once, and
 // can be put back. In a real browser; InFlite is played here.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { build } from 'esbuild'; import { resolve } from 'node:path';
 import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs';
-import type { person } from '../../packages/client/test/core.ts';
+import { person } from '../../packages/client/test/core.ts';
 
 type Of = { data: typeof import('../../app/src/data.ts'); post: typeof import('../../app/src/parts/post.ts'); person: typeof person };
 const AT = 'http://localhost:9/', SOURCE = `import { render, h } from 'preact'; import { Toasts } from '@inflite/ui'; import * as data from './app/src/data.ts'; import * as post from './app/src/parts/post.ts'; import { person } from './packages/client/test/core.ts'; render(h(Toasts, {}), document.body); globalThis.it = { data, post, person };`;
@@ -15,13 +15,15 @@ interface Asked { path: string; body: Record<string, unknown>; key: string }
 async function open(says: (a: Asked) => object | null | Promise<object>) {
   const c = await b.newContext(), asked: Asked[] = []; await c.route(`${AT}**`, async (r) => {
     const q = r.request(), { pathname } = new URL(q.url()); if (!pathname.startsWith('/v2/')) return r.fulfill({ contentType: 'text/html', body: `<!doctype html><body><script type="module">${js.replaceAll('</script', '<\\/script')}</script>` });
-    if (!pathname.startsWith('/v2/mail')) return r.fulfill({ json: { ok: true } }); const a = { path: `${q.method()} ${pathname}`, body: JSON.parse(q.postData() ?? '{}') as Record<string, unknown>, key: q.headers()['idempotency-key'] ?? '' }, x = await says(a);
+    // (who they are is asked again each time there's a connection)
+    if (!pathname.startsWith('/v2/mail')) return r.fulfill({ json: pathname === '/v2/me' ? person() : { ok: true } }); const a = { path: `${q.method()} ${pathname}`, body: JSON.parse(q.postData() ?? '{}') as Record<string, unknown>, key: q.headers()['idempotency-key'] ?? '' }, x = await says(a);
     if (!x) return r.abort('connectionrefused'); asked.push(a); return r.fulfill({ status: 'error' in x ? 400 : 200, json: x });
   });
   const p = await c.newPage(); await p.goto(AT); await p.waitForFunction(() => !!globalThis.it); await p.evaluate(() => (globalThis.it as unknown as Of).data.signedIn((globalThis.it as unknown as Of).person())); return { c, p, asked };
 }
 const left = (p: Page) => p.evaluate(async () => (await (globalThis.it as unknown as Of).data.kept.get<{ do: string }[]>('mail.post') ?? []).map((j) => j.do)), none = async (p: Page) => { while ((await left(p)).length) await p.waitForTimeout(20); };
-const been = async (asked: Asked[], n: number) => { while (asked.length < n) await new Promise((r) => setTimeout(r, 20)); };
+/** (given up on in the end, as one that went on would keep the whole run waiting) */
+const been = async (asked: Asked[], n: number) => { for (const end = Date.now() + 25_000; asked.length < n;) { if (Date.now() > end) throw new Error(`asked ${asked.length} of ${n}`); await new Promise((r) => setTimeout(r, 20)); } };
 const all = (p: Page, n: number) => p.evaluate((n) => (globalThis.it as unknown as Of).post.readAll({ until: '2026-12-21T10:00:00.000Z', sort: 'people' }, n), n), until = '2026-12-21T10:00:00.000Z';
 
 test('a list of any length is marked as read in as many asks as it takes, and put back as it was', { timeout: 30_000 }, async () => {
@@ -50,12 +52,18 @@ test('taken back before it goes, it never does', { timeout: 30_000 }, async () =
   const { c, p, asked } = await open(() => ({ threads: ['a'], more: false })); await p.waitForLoadState('networkidle'); await p.route('**/v2/**', (r) => r.abort('connectionrefused')); await p.evaluate(() => dispatchEvent(new Event('offline'))); await p.waitForFunction(() => !(globalThis.it as unknown as Of).data.online.value); await all(p, 2); await p.getByRole('button', { name: 'Undo' }).click(); await none(p);
   await p.unroute('**/v2/**'); await p.evaluate(() => { dispatchEvent(new Event('online')); return (globalThis.it as unknown as Of).post.flush(); }); assert.equal(asked.length, 0); await c.close();
 });
+test('what InFlite can’t do just now is kept, and goes by itself once it can: a draft is never lost to it, and nothing else waits', { timeout: 30_000 }, async () => {
+  let moving = true; const { c, p, asked } = await open(({ path }) => moving && !path.endsWith('/other') ? { error: { code: 'busy', message: 'Your mail is moving. Try again in a minute.', retry: 1 } } : { before: { unread: true, box: 'inbox', later: null } });
+  await p.evaluate(async () => { const { post } = globalThis.it as unknown as Of; for (const text of ['Hello', 'Hello Tom']) await post.keepDraft({ id: 'drf_1', to: [], cc: [], bcc: [], subject: 'Tea', text, files: [] } as never); post.change(['mine'], { box: 'archive' }); post.change(['mine'], { unread: false }); post.change(['other'], { box: 'archive' }); });
+  await been(asked, 3); await p.waitForFunction(() => (globalThis.it as unknown as Of).post.post.value.length === 3); assert.deepEqual(await left(p), ['draft', 'change', 'change']); assert.equal(await p.getByText('Your mail is moving').count(), 0); assert.equal(asked.filter((a) => a.path.endsWith('/mine')).some((a) => a.body.unread === false), false, 'the second waits behind the first');
+  moving = false; await none(p); const last = asked.slice(-3); assert.deepEqual(last.map((a) => a.body.text ?? a.body.box ?? a.body.unread), ['Hello Tom', 'archive', false]); assert.equal(last[1]!.key, asked.find((a) => a.path.endsWith('/mine'))!.key); await c.close();
+});
 /** What's asked of each, and InFlite's answer to it. */
-const KINDS = { change: { ask: { box: 'archive' }, back: { box: 'inbox', later: null }, answer: { before: { unread: true, box: 'inbox', later: null } } }, read: { ask: { until, sort: 'people', unread: false }, back: { until, unread: true, threads: ['a'] }, answer: { threads: ['a'], more: false } }, sender: { ask: { address: 'maya@lane.example', unwanted: true }, back: { address: 'maya@lane.example', unwanted: false }, answer: { before: { sort: null, pictures: false, unwanted: false } } } } as const;
-for (const kind of ['change', 'read', 'sender'] as const) for (const reload of [false, true]) test(`done by InFlite with its answer lost, a ${kind} that’s taken back is put back${reload ? ', though the page was closed meanwhile' : ''}`, { timeout: 30_000 }, async () => {
+const KINDS = { change: { ask: { box: 'archive' }, back: { box: 'inbox', later: null }, answer: { before: { unread: true, box: 'inbox', later: null } } }, read: { ask: { until, sort: 'people', unread: false }, back: { until, unread: true, threads: ['a'] }, answer: { threads: ['a'], more: false } }, sender: { ask: { address: 'maya@lane.example', unwanted: true }, back: { address: 'maya@lane.example', unwanted: false }, answer: { before: { sort: null, pictures: false, unwanted: false } } }, wrong: { ask: { ref: 'booking:b1' }, back: { ref: 'booking:b1', undo: true }, answer: { ok: true } } } as const;
+for (const kind of ['change', 'read', 'sender', 'wrong'] as const) for (const reload of [false, true]) test(`done by InFlite with its answer lost, a ${kind} that’s taken back is put back${reload ? ', though the page was closed meanwhile' : ''}`, { timeout: 30_000 }, async () => {
   // (the first ask arrives and its answer never does; from then on the same key is given the same answer)
   const did: Asked[] = []; let cut = true; const { c, p, asked } = await open((a) => { if (!did.some((x) => x.key === a.key)) did.push(a); return cut ? null : KINDS[kind].answer; });
-  await p.evaluate((kind) => { const { post } = globalThis.it as unknown as Of; if (kind === 'change') post.change(['t1'], { box: 'archive' }); else if (kind === 'read') post.readAll({ until: '2026-12-21T10:00:00.000Z', sort: 'people' }, 1); else post.decide({ address: 'maya@lane.example', unwanted: true }, 'Mail from Maya goes to Spam'); }, kind);
+  await p.evaluate((kind) => { const { post } = globalThis.it as unknown as Of; if (kind === 'change') post.change(['t1'], { box: 'archive' }); else if (kind === 'read') post.readAll({ until: '2026-12-21T10:00:00.000Z', sort: 'people' }, 1); else if (kind === 'wrong') post.notRight('t1', 'booking:b1', 'InFlite won’t look for bookings from Maya again'); else post.decide({ address: 'maya@lane.example', unwanted: true }, 'Mail from Maya goes to Spam'); }, kind);
   await p.waitForFunction(() => !(globalThis.it as unknown as Of).data.online.value); await p.getByRole('button', { name: 'Undo' }).click(); await p.waitForFunction(() => { const { post } = globalThis.it as unknown as Of; return post.post.value.length === 1 && !post.under.value.length; }); assert.equal(did.length, 1);
   cut = false; if (reload) { await p.waitForTimeout(100); await p.reload(); await p.waitForFunction(() => !!globalThis.it); await p.evaluate(() => (globalThis.it as unknown as Of).data.signedIn((globalThis.it as unknown as Of).person())); } await p.evaluate(() => { dispatchEvent(new Event('online')); void (globalThis.it as unknown as Of).post.flush(); });
   await been(asked, 2); await none(p); assert.deepEqual(did.map((a) => a.body), [KINDS[kind].ask, KINDS[kind].back]); assert.equal(asked[0]!.key, did[0]!.key, 'asked again as the same one'); await c.close();

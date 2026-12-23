@@ -3,7 +3,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Item } from '@inflite/contract';
 import { METRIC, asOf, airWord, chartOf, far, modelsSay, moonOn, radarSays, rainSays, soonSays, spanOf, speed, spotFrom, spotHref, sureSays, tableOf, trendWord, unitsFrom, uvWord, warmth, wayOf, wet, whereIs, whileOn, windSays, type Day, type Fcast, type Hour, type Units } from '../src/parts/sky.ts';
 import { scaleOf } from '../../packages/ui/src/more/weather-scale.ts';
-const Z = 'Europe/London', T = '2026-12-21', at = (s: string) => Date.parse(`${s}:00Z`), iso = (t: number) => new Date(t).toISOString(), US: Units = { temp: 'f', speed: 'mph', rain: 'in' };
+const Z = 'Europe/London', T = '2026-12-21', at = (s: string) => Date.parse(`${s}:00Z`), iso = (t: number) => new Date(t).toISOString(), US: Units = { temp: 'f', speed: 'mph', rain: 'in', distance: 'mi', pressure: 'inhg' };
 const hour = (i: number, x: Partial<Hour> = {}): Hour => { const t = at(`${T}T10:00`) + i * 36e5; return { time: iso(t).slice(11, 16), at: iso(t), temp: 8 + i % 5, rain: false, mm: 0, chance: 10, wind: 14, gust: 26, dir: 225, feels: 6 + i % 5, sky: 'cloud', label: 'Overcast', ...x }; };
 const day = (date: string, x: Partial<Day> = {}): Day => ({ date, high: 12, low: 4, mm: 0, wind: 20, sky: 'cloud', say: 'Dry all day. High 12°.', ...x });
 const sure = (level: 'high' | 'medium' | 'low', wetN = 0): NonNullable<Day['sure']> => ({ level, models: 7, wet: wetN, high: [10, 12] });
@@ -11,7 +11,7 @@ const fcast = (x: Partial<Fcast> = {}): Fcast => ({ place: 'Reading', lat: 51.45
 
 test('every figure in the units someone reads', () => {
   assert.deepEqual([warmth(-.4, METRIC), warmth(-3, METRIC), warmth(0, US), speed(100, US), wet(1.44, METRIC), wet(25.4, US), wet(.04, METRIC), wet(.1, US), wet(0, METRIC), wet(14.6, METRIC), far(24140, METRIC), far(1609, US), far(24140, US)], ['0°', '−3°', '32°', '62 mph', '1.4 mm', '1 in', 'under 0.1 mm', 'under 0.01 in', '0 mm', '15 mm', '24 km', '1 mile', '15 miles']);
-  assert.deepEqual(unitsFrom('{"temp":"f","speed":"furlongs"}'), { temp: 'f', speed: 'kmh', rain: 'mm' }); for (const bad of [null, 'null', '{', '3']) assert.deepEqual(unitsFrom(bad), METRIC);
+  assert.deepEqual(unitsFrom('{"temp":"f","speed":"furlongs"}'), { ...METRIC, temp: 'f' }); assert.deepEqual([unitsFrom('{"speed":"mph"}').distance, unitsFrom('{"speed":"mph","distance":"km"}').distance], ['mi', 'km'], 'what was kept before there was a choice of distance went with the wind'); for (const bad of [null, 'null', '{', '3']) assert.deepEqual(unitsFrom(bad), METRIC);
 });
 test('what a figure means', () => {
   assert.deepEqual([wayOf(0), wayOf(359), wayOf(225), wayOf(-90)], ['the north', 'the north', 'the south-west', 'the west']); assert.equal(windSays({ wind: 14, dir: 225, gust: 26 }, METRIC), '14 km/h from the south-west, gusts of 26 km/h'); assert.equal(windSays({ wind: 14, gust: 15 }, METRIC), '14 km/h'); assert.equal(windSays({ wind: .2, dir: 1 }, METRIC), 'Calm');
