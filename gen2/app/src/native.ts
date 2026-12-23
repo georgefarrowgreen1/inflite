@@ -121,11 +121,16 @@ async function take() {
   }
   if (names.length) say(names.length === 1 ? `“${names[0]!}” is in Library` : `${names.length} things you shared are in Library`);
 }
-/** Training files that were shared go the way every ride does (parts/rides.ts), which says when they're in. Each is let go of once it's on this device. */
+/** Who has been told, since InFlite was opened, that a file is waiting. */
+let toldOf = '';
+/** Training files that were shared go the way every ride does (parts/rides.ts), which says when they're in. Each is let go of once it's on this device.
+ *  While their Fitness is still in the older InFlite there's nowhere for one to go, so the app keeps it, says so, and it goes in when it can. */
 async function takeFiles() {
   const who = me.peek()?.account, ours = () => state.peek() === 'in' && !!who && me.peek()?.account === who && !!passHere(hello.peek(), who); if (!ridesHere() || !ours()) return;
   for (const tried = new Set<string>(); ;) {
-    const { files } = await ask('files.take', {}), id = files.find((f) => UUID.test(f.id) && !tried.has(f.id))?.id; if (!id) return; tried.add(id);
+    const { files } = await ask('files.take', {}), id = files.find((f) => UUID.test(f.id) && !tried.has(f.id))?.id; if (!id) return;
+    if (!tried.size) { const home = await call('fitness.get').then((x) => x.home).catch(() => null); if (!ours()) return; if (home && home !== 'here') { if (toldOf !== who) { toldOf = who!; const n = new Set(files.map((f) => f.id)).size; say(`${n === 1 ? `“${files.find((f) => f.id === id)!.name}” is` : `${n} training files are`} kept in the app until your Fitness has moved here from the older InFlite`); } return; } toldOf = ''; }
+    tried.add(id);
     // (one the phone can't read just now waits there, and doesn't hold up the rest)
     const got: { name: string; file: ArrayBuffer }[] = []; try { for (const f of files.filter((x) => x.id === id)) got.push({ name: f.name, file: await wholeFile(f) }); } catch { continue; }
     const { sendFile } = await load.quietly(() => import('./parts/rides.ts')); for (const f of got) { if (!ours()) return; await sendFile(f); }
