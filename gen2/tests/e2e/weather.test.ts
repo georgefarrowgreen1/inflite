@@ -2,7 +2,7 @@
 // key and by finger, a day beside the rest, warnings that can and can't be checked, places, units, what a trip's for, and no connection.
 //
 //   SHOTS=<folder> node --no-warnings --test tests/e2e/weather.test.ts     leaves the photographs there
-import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { createServer, type Server } from 'node:http'; import type { AddressInfo } from 'node:net'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path';
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import sharp from 'sharp'; import type { Browser, Page } from 'playwright'; import { Response as Said } from 'miniflare'; import { launch } from '../../tools/browser.mjs'; import { look, still } from '../../tools/shots.mjs';
 import { addDays, dayAt, instantOn } from '../../app/src/parts/words.ts'; import { device, type Device } from './people.ts'; import { ZONE, outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts'; import { alert, box } from '../../services/core/test/feeds.ts'; import type {} from './hands.ts';
 
@@ -31,17 +31,13 @@ function weather(u: URL): Said {
 }
 /** What the weather services say, when they answer. */
 const official = { up: true, warnings: [alert('wind', Date.now(), { onset: Date.now() - 36e5, expires: Date.now() + 8 * 36e5, description: 'Gusts of 55 to 65 km/h inland, and up to 80 km/h over high ground. Some short power cuts are possible.', instruction: 'Tie down anything loose outside, and leave more time to travel.', area: 'London and South East England', polygon: box(51, -1.5, 52, .3) })] };
-/** What the first generation is asked for: the files of its rain map, from its own repository when that's beside this one. */
-const GF = process.env.GF_ROOT ?? resolve(import.meta.dirname, '../../../../georgefarrowgreen'), MAP = join(GF, 'weather'), TYPE: Record<string, string> = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
-let first: Server, gen1 = '';
 
 let s: Stack, b: Browser, c: Scene, p: Page, out: string, tmp: string; const shots = process.env.SHOTS;
 before(async () => {
-  tmp = mkdtempSync(join(tmpdir(), 'weather-')); out = shots ?? join(tmp, 'shots'); gen1 = join(tmp, 'gen1'); mkdirSync(gen1); first = createServer((r, a) => { const path = (r.url ?? '').split('?')[0]!, f = /^\/(?:(?:roof|vendor)\/)?[\w-]+(\.m?js|\.css)$/.exec(path), at = join(MAP, path); if (f && existsSync(at)) return void a.writeHead(200, { 'content-type': TYPE[f[1]!] }).end(readFileSync(at)); a.writeHead(404, { 'content-type': 'application/json' }).end('{}'); });
-  await new Promise<void>((ok) => { first.listen(0, '127.0.0.1', ok); }); const { port } = first.address() as AddressInfo; writeFileSync(join(gen1, 'accounts.json'), JSON.stringify({ hub: `http://localhost:${port}`, ports: { weather: port }, keys: { hub: 'h'.repeat(40), gen2: 'g'.repeat(40) } })); writeFileSync(join(gen1, 'up'), '');
-  s = await stack({ entry: 'tests/e2e/hands.ts', outside: weather, gen1 }); b = await launch(); c = await scene(s, b, { open: ['maya'] }); p = c.maya.device.page; c.maya.device.context.setDefaultTimeout(8000);
+  tmp = mkdtempSync(join(tmpdir(), 'weather-')); out = shots ?? join(tmp, 'shots');
+  s = await stack({ entry: 'tests/e2e/hands.ts', outside: weather }); b = await launch(); c = await scene(s, b, { open: ['maya'] }); p = c.maya.device.page; c.maya.device.context.setDefaultTimeout(8000);
 }, { timeout: 120_000 });
-after(async () => { await b?.close(); await s?.stop(); first?.close(); rmSync(tmp, { recursive: true, force: true }); });
+after(async () => { await b?.close(); await s?.stop(); rmSync(tmp, { recursive: true, force: true }); });
 
 // (what's measured stands until the hour turns, and then it's what was forecast for the next: so once it has, it's asked for again)
 let hour = 0; const open = async (page: Page, path: string) => { const now = Math.floor(Date.now() / 36e5); if (hour !== now) { hour = now; await forget(); } await page.goto(s.url + path); await page.waitForFunction(() => globalThis.hands && hands.data.state.value !== 'opening'); await still(page); };
@@ -102,7 +98,7 @@ test('signed out: found, read, and nothing offered that needs an account; and a 
   await q.locator('#main .i-title').getByRole('button', { name: 'More' }).click(); assert.deepEqual(await q.getByRole('menuitem').allInnerTexts(), ['Units']); await q.keyboard.press('Escape'); assert.deepEqual(await look(q, 'out', out), []);
   down = true; await q.goto(`${s.url}/weather?lat=1&lon=1&label=Nowhere`); await q.getByText('The forecast isn’t answering').waitFor(); down = false; await q.getByRole('button', { name: 'Try again' }).click(); await q.waitForFunction(() => document.title.startsWith('Weather in Nowhere')); await d.close(); assert.ok(asked > 0); assert.deepEqual(c.maya.device.errors.filter((e) => !/Failed to load resource|ERR_INTERNET/.test(e)), []);
 });
-test('the rain map is the first generation’s own, runs under this site’s rules, and is put away with its pane', { timeout: 60_000, skip: !existsSync(join(MAP, 'radar.js')) && 'the first generation’s repository isn’t beside this one' }, async () => {
+test('the rain map runs under this site’s rules, and is put away with its pane', { timeout: 60_000 }, async () => {
   const now = Math.floor(Date.now() / 6e5) * 600, d = await device(b, s, { path: '/about' }), q = d.page; d.context.setDefaultTimeout(12_000); const refused: string[] = []; q.on('console', (m) => { if (/Content Security Policy/.test(m.text())) refused.push(m.text().slice(0, 300)); });
   // (bands of rain across every tile, in three of the blues RainViewer writes it in)
   const px = Buffer.alloc(512 * 512 * 4); for (let i = 0; i < 512 * 512; i++) { const n = (i % 512 + (i >> 9)) % 32; if (n < 20) px.set(n < 6 ? [0x88, 0xdd, 0xee, 255] : n < 14 ? [0x1b, 0xae, 0xe2, 255] : [0x36, 0xba, 0xe5, 255], i * 4); } const tile = await sharp(px, { raw: { width: 512, height: 512, channels: 4 } }).png().toBuffer(), clear = await sharp({ create: { width: 512, height: 512, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer(), open = { 'access-control-allow-origin': '*' };
@@ -112,9 +108,8 @@ test('the rain map is the first generation’s own, runs under this site’s rul
   assert.equal(await pane.getByText(/^Around /).innerText(), 'Around Reading.', 'what’s falling now is only the radar’s to say'); await q.locator('#main').getByText('The radar shows drizzle here now, which the forecast missed.').waitFor();
   assert.deepEqual(await look(q, 'map', out), []); assert.deepEqual(refused, []);
   await q.setViewportSize({ width: 1366, height: 860 }); await q.keyboard.press('Escape'); await pane.waitFor({ state: 'detached' }); assert.equal(await q.locator('.radar-map').count(), 0); await d.close();
-  assert.equal((await fetch(`${s.url}/gen1/weather/radar.js`)).status, 200, 'and it’s there for someone signed out');
 });
-test('a rain map left open keeps up with the radar, and so does what’s said beside it', { timeout: 60_000, skip: !existsSync(join(MAP, 'radar.js')) && 'the first generation’s repository isn’t beside this one' }, async () => {
+test('a rain map left open keeps up with the radar, and so does what’s said beside it', { timeout: 60_000 }, async () => {
   const d = await device(b, s, { path: '/about' }), q = d.page; d.context.setDefaultTimeout(12_000); let falls = true; const px = Buffer.alloc(512 * 512 * 4); for (let i = 0; i < 512 * 512; i++) px.set([0x88, 0xdd, 0xee, 255], i * 4);
   const tile = await sharp(px, { raw: { width: 512, height: 512, channels: 4 } }).png().toBuffer(), clear = await sharp({ create: { width: 512, height: 512, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer(), open = { 'access-control-allow-origin': '*' };
   await d.context.route('https://api.rainviewer.com/**', (r) => { const now = Math.floor(Date.now() / 6e5) * 600 + (falls ? 0 : 600); return r.fulfill({ headers: open, json: { version: '2.0', generated: now, host: 'https://tilecache.rainviewer.com', radar: { past: Array.from({ length: 13 }, (_, i) => ({ time: now - (12 - i) * 600, path: `/v2/radar/${now - (12 - i) * 600}${falls ? '' : 'd'}` })), nowcast: [] } } }); });
@@ -122,7 +117,7 @@ test('a rain map left open keeps up with the radar, and so does what’s said be
   await q.clock.install({ time: new Date() }); await q.setViewportSize({ width: 1366, height: 860 }); await q.goto(`${s.url}/weather?lat=51.45&lon=-0.97&label=Reading`); await q.getByRole('link', { name: 'Rain map' }).click(); const main = q.locator('#main'); await main.getByText('The radar shows drizzle here now, which the forecast missed.').waitFor(); await main.getByText(/^Drizzle\. Feels like/).waitFor();
   falls = false; await q.clock.fastForward(3 * 6e4); await q.clock.fastForward(3 * 6e4); await q.locator('#radar-said').getByText(/^No rain within/).waitFor({ state: 'attached' }); await main.getByText('The radar shows').waitFor({ state: 'detached' }); await main.getByText(/^Drizzle\. Feels like/).waitFor({ state: 'detached' }); await d.close();
 });
-test('a rain map left open stays at a time someone’s looking at, and has how warm it is as the page has it', { timeout: 60_000, skip: !existsSync(join(MAP, 'radar.js')) && 'the first generation’s repository isn’t beside this one' }, async () => {
+test('a rain map left open stays at a time someone’s looking at, and has how warm it is as the page has it', { timeout: 60_000 }, async () => {
   const d = await device(b, s, { path: '/about' }), q = d.page, open = { 'access-control-allow-origin': '*' }, clear = await sharp({ create: { width: 512, height: 512, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer(); d.context.setDefaultTimeout(12_000); let fetched = 0;
   await d.context.route('https://api.rainviewer.com/**', (r) => { fetched++; const now = Math.floor(Date.now() / 6e5) * 600; return r.fulfill({ headers: open, json: { version: '2.0', generated: now, host: 'https://tilecache.rainviewer.com', radar: { past: Array.from({ length: 13 }, (_, i) => ({ time: now - (12 - i) * 600, path: `/v2/radar/${now - (12 - i) * 600}` })), nowcast: [] } } }); });
   await d.context.route('https://tilecache.rainviewer.com/**', (r) => r.fulfill({ headers: open, contentType: 'image/png', body: clear })); await d.context.route(/open-meteo\.com|openfreemap\.org/, (r) => r.fulfill({ status: 503, headers: open, body: '' }));
@@ -135,7 +130,7 @@ test('a rain map left open stays at a time someone’s looking at, and has how w
     // (opened again at the map, which starts from what's kept while what's newer is on its way)
     warmer = 40; await forget(); await q.reload(); await q.locator('.mp-t').waitFor(); await until(pin, (n) => n > cool + 30); } finally { warmer = 0; await forget(); } await d.close();
 });
-test('a rain map with no rain to be had says so in place of its bar, and can be tried again', { timeout: 60_000, skip: !existsSync(join(MAP, 'radar.js')) && 'the first generation’s repository isn’t beside this one' }, async () => {
+test('a rain map with no rain to be had says so in place of its bar, and can be tried again', { timeout: 60_000 }, async () => {
   const d = await device(b, s, { path: '/about' }), q = d.page, open = { 'access-control-allow-origin': '*' }; d.context.setDefaultTimeout(12_000); let there = false; const now = Math.floor(Date.now() / 6e5) * 600, clear = await sharp({ create: { width: 512, height: 512, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer();
   await d.context.route('https://api.rainviewer.com/**', (r) => there ? r.fulfill({ headers: open, json: { version: '2.0', generated: now, host: 'https://tilecache.rainviewer.com', radar: { past: Array.from({ length: 13 }, (_, i) => ({ time: now - (12 - i) * 600, path: `/v2/radar/${now - (12 - i) * 600}` })), nowcast: [] } } }) : r.fulfill({ status: 503, headers: open, body: '' })); await d.context.route('https://tilecache.rainviewer.com/**', (r) => r.fulfill({ headers: open, contentType: 'image/png', body: clear })); await d.context.route(/open-meteo\.com|openfreemap\.org/, (r) => r.fulfill({ status: 503, headers: open, body: '' }));
   await q.setViewportSize({ width: 1366, height: 860 }); await q.goto(`${s.url}/weather/map?lat=51.45&lon=-0.97&label=Reading`); await q.getByText('Where the rain is can’t be had just now, so this is only the map.').waitFor(); assert.equal(await q.locator('.radar-dock').isVisible(), false, 'no bar with nothing on it'); assert.deepEqual(await look(q, 'map-without', out), []);
