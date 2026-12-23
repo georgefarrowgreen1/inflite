@@ -56,7 +56,7 @@ test('a clock that’s wrong here doesn’t stop someone who’s just signed in 
   assert.equal(foundThere(there(), there({ name: 'Tom', same: false, at: '2026-12-23T08:59:00Z' }), 'Maya', late), 'carry', 'whoever was there before them says nothing about theirs');
 });
 test('the older InFlite is offered only where a sign-in there can be seen from here', () => {
-  assert.equal(olderSite('2.inflite.ai', false), 'https://inflite.ai/auth'); assert.equal(olderSite('2.inflite.ai', true), null, 'the iPhone app doesn’t share Safari’s'); assert.equal(olderSite('2-next.inflite.ai', false), null, 'staging has none');
+  assert.equal(olderSite('2.inflite.ai', false), 'https://inflite.ai/auth'); assert.equal(olderSite('2.inflite.ai', true), null, 'the iPhone app doesn’t share Safari’s'); assert.equal(olderSite('2-next.inflite.ai', false), null, 'staging has none'); assert.equal(olderSite('inflite.ai', false), null, 'its own pages have gone from there');
 });
 test('an invitation is kept until it’s used, even where a browser keeps nothing', () => {
   const real = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage'), kept = new Map<string, string>(), put = (value: unknown) => Object.defineProperty(globalThis, 'sessionStorage', { value, configurable: true });

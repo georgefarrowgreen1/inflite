@@ -42,8 +42,7 @@ test('back in with a code sent to an address, and a passkey made before anything
 });
 test('someone who has never been here makes their key with the one passkey, and nobody’s offered the older InFlite once it’s shut', { timeout: 90_000 }, async () => {
   const { account } = await lost('Nan Lane', 'nan@lane.example'), l = await link(account); await sql('DELETE FROM sealed WHERE account = ?', account); await sql('UPDATE accounts SET epoch = 0, box = NULL, sign = NULL, waiting = ? WHERE id = ?', Date.now(), account);
-  // (whether it's shut is pretended: identity doesn't say yet)
-  const d = await fresh('/'), p = d.page; await title(p, 'Sign in to InFlite'); await p.getByRole('button', { name: 'Carry on from the older InFlite' }).waitFor(); await p.route('**/v2/signin/current/look', (r) => r.fulfill({ json: { name: null, known: false, same: false, at: null, shut: true } })); await p.goto('/signin'); await p.reload(); await title(p, 'Sign in to InFlite'); await p.getByRole('button', { name: 'Carry on from the older InFlite' }).waitFor({ state: 'detached' }); await fine(p, 'signin-shut');
+  const d = await fresh('/'), p = d.page; await title(p, 'Sign in to InFlite'); await p.getByRole('button', { name: 'Carry on from the older InFlite' }).waitFor({ state: 'detached' }); await fine(p, 'signin-shut');
   await p.goto(l.in); await press(p, 'Come in'); await title(p, 'Welcome back, Nan Lane'); await press(p, 'Make a passkey'); await title(p, 'Choose a way back in'); assert.equal(await p.evaluate(() => hands.session.keyState.value), 'open'); assert.deepEqual(d.errors, []);
 });
 test('an address nobody has says just the same', { timeout: 60_000 }, async () => {

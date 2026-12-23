@@ -9,6 +9,7 @@ import { Me } from '../../parts/me.tsx';
 import { useNow } from '../../parts/now.ts';
 import { asOf, glyphFor, lower, near, radarSays, soonChart, soonSays, spotHref, sureSays, warmth, whileOn, type Fcast, type Spot } from '../../parts/sky.ts';
 import { Failed, Gone, Older } from '../../parts/state.tsx';
+import { Brought } from '../../parts/weather/brought.tsx';
 import { seen } from '../../parts/rain-map.ts';
 import { ago, dayAt, timeAt } from '../../parts/words.ts';
 import { changeYou } from '../../parts/you.tsx';
@@ -35,7 +36,7 @@ function Body({ f, of, spot, today, now, top, foot }: { f: Fcast; of: Read<Fcast
   const u = units.value, soon = soonSays(f.soon, now), sure = sureSays(f.days, today, u), d = f.days[0], warm = f.hours.slice(0, 24), radar = radarSays(f, seen.value, now);
   if (!f.hours.length || !d) return <Stack><Empty title="This forecast has run out" action={<Button onClick={() => { void of.refresh(); }}>Try again</Button>}>{online.value ? 'Nothing newer came. Try again in a minute.' : 'It was kept a while ago, and all of it has passed. Connect to get a new one.'}</Empty>{foot}</Stack>;
   return <Beside side={<><More f={f} today={today} />{sure && <div><Label>How sure this is</Label><Card title={sure.say}>{sure.why}</Card></div>}{foot}<Text size={1} tone="mut">{`${f.credit}. Worked out ${inside(ago(f.updated, now, f.zone))}.${f.covered && f.checked && !f.warnings.length ? ' No official warnings are in force here.' : ''}`}</Text></>}>
-    {of.error && of.error.code !== 'offline' && <Older of={of} />}{top}<Warnings f={f} now={now} retry={() => { void of.refresh(); }} />
+    {of.error && of.error.code !== 'offline' && <Older of={of} />}{!spot && <Brought />}{top}<Warnings f={f} now={now} retry={() => { void of.refresh(); }} />
     <Outlook glyph={glyphFor(radar?.sky ?? f.now.sky)} value={warmth(f.now.temp, u)} label={`${radar?.label ?? f.now.label}. Feels like ${warmth(f.now.feels, u)}. High ${warmth(d.high, u)}, low ${warmth(d.low, u)}.`} note={[radar && f.say && `The forecast: ${f.say}`, soon && !soon.falls && soon.say, f.why].filter(Boolean).join(' ')}>{radar?.say ?? f.say}</Outlook>
     {soon?.falls && <Card title={radar ? `The forecast: ${lower(soon.say)}` : soon.say}><Reader of={soonChart(f.soon, u)} short /></Card>}
     <Rows><Row lead={<Glyph name="rain" />} title="Rain map" detail="Where it’s raining, now and soon" href={spotHref(spot ?? {}, 'map')} end={<Glyph name="next" />} /></Rows>

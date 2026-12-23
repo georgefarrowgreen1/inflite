@@ -100,8 +100,9 @@ async function current(w: World, r: Request, a: Actor | null, given: Input) {
 /** Whose sign-in that is, before anyone carries on with it. It signs nobody in, and not knowing is an answer: nobody's stopped by it. */
 async function lookThere(w: World, r: Request, a: Actor | null, given: Input) {
   const n = 'signin.gen1.look', none = { name: null, known: false, same: false, at: null }; await limitRoute(w, n, a, checkIn(n, given).params);
-  const headers = there(w, r), had = w.cookies.length; if (!headers) return none;
-  try { return checkOut(w, n, await within(send(w, n, a, { headers }), 10e3)); } catch { return none; } finally { w.cookies.length = had; }
+  const headers = there(w, r), had = w.cookies.length;
+  // (asked with none as well: it may be that the older InFlite isn't used any more, and then nobody's offered it)
+  try { return checkOut(w, n, await within(send(w, n, a, headers ? { headers } : {}), 10e3)); } catch { return none; } finally { w.cookies.length = had; }
 }
 
 /* ---- everything ---- */

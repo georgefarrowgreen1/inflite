@@ -34,7 +34,7 @@ const chats: Room = { first: '/people', on: { ...secret, open: ({ v }) => /^[\w-
 const weather: Room = { first: '/weather', on: { day: (a) => spot(day(a.v) ? `/weather/day/${a.v}` : '/weather', a), radar: (a) => spot('/weather/map', a), settings: SETTINGS.weather! } };
 const money: Room = { first: '/money', on: { holdings: '/money/held', s: ({ v }) => v ? `/money/company?symbol=${encodeURIComponent(v)}` : '/money', income: '/money/income', isa: '/money/isa' } };
 const fitness: Room = { first: '/fitness', on: { act: find('activities', activities), activities, routes: '/fitness/routes', plan: '/fitness/plan', training: '/fitness/plan', progress: '/fitness/progress', day: dated('/fitness/plan?from=', '/fitness/plan'), companion: '/astra', social: '/fitness/friends', strava: '/settings/connections', settings: SETTINGS.fitness! } };
-const mail: Room = { first: '/mail', on: { thread: ({ v }) => /^[\w-]{1,64}$/.test(v) ? `/mail/g1_${v}` : '/mail', later: '/mail/box/later', done: '/mail/box/archive', sent: '/mail/box/sent', trash: '/mail/box/bin', drafts: '/mail/box/drafts', settings: SETTINGS.mail! } };
+const mail: Room = { first: '/mail', on: { thread: ({ v }) => /^[\w-]{1,64}$/.test(v) ? `/mail/g1_${v}` : '/mail', later: '/mail/box/later', done: '/mail/box/archive', sent: '/mail/box/sent', trash: '/bin?kind=mail', drafts: '/mail/box/drafts', settings: SETTINGS.mail! } };
 const ask: Room = { first: '/ask', on: { conversations: ({ v }) => v ? { left: 'hive' } : '/ask', routine: hive, 'ride-watch': '/fitness/plan' } };
 const only = (first: string): Room => ({ first, on: {} });
 /** An app's folder at inflite.ai. (pigeon: Chat's first one, which every notification of its own still names) */

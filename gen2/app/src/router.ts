@@ -73,7 +73,7 @@ const nowAt = (url: string, wanted?: () => boolean) => load.quietly(() => import
 // (two slashes at the front would be another site)
 const one = (path: string) => path.replace(/^\/+/, '/'); export const plain = (path: string) => one(path).replace(/(.)\/+$/, '$1');
 // (auth and account are the first generation's pages, at the address the two share)
-const ELSEWHERE = /^\/(v2|api|gen1|mcp|oauth|frame|\.well-known|assets|hive|auth|account)(\/|$)/;
+const ELSEWHERE = /^\/((v2|api|gen1|mcp|oauth|frame|\.well-known|assets|auth|account)(\/|$)|hive\/.)/;
 /** Whether this app shows what's there: files and the API aren't screens. */
 export const isPlace = (path: string) => !ELSEWHERE.test(path) && !/\.\w{1,12}$/.test(path);
 

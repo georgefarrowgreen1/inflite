@@ -973,6 +973,9 @@
              "type": "null"
             }
            ]
+          },
+          "shut": {
+           "type": "boolean"
           }
          },
          "required": [

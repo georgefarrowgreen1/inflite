@@ -26,7 +26,7 @@ async function free(): Promise<boolean> {
 async function behind(): Promise<number> {
   const db = await openDb(), who = await db.get<string>('meta', 'account'); if (!who) return 0; const [queue, keys] = await Promise.all([db.all<{ by?: string }>('queue'), db.all('keys')]), { hasDb, ridesHere, unsaved } = await load.quietly(() => import('./ride/db.ts')), astra = await hasDb('inflite2-astra') ? await load.quietly(() => import('../screens/astra/left.ts')) : null;
   // (one that can't be read may have something in it)
-  const rides = await Promise.all([...(await ridesHere()).map((r) => unsaved(r, who)), ...astra ? [astra.left(who)] : []].map((n) => n.catch(() => 1)));
+  const rides = await Promise.all([load.quietly(() => import('../chat/store.ts')).then((c) => c.chatsHere.unsent(who)), ...(await ridesHere()).map((r) => unsaved(r, who)), ...astra ? [astra.left(who)] : []].map((n) => n.catch(() => 1)));
   return queue.filter(([, o]) => o.by === who).length + keys.reduce((n, [k, v]) => n + (k.startsWith(`${who} `) ? Array.isArray(v) ? v.length : 1 : 0), 0) + rides.reduce((a, n) => a + n, 0);
 }
 const session = () => load.quietly(() => import('../session.ts'));

@@ -167,6 +167,7 @@ export const signin = {
   },
   /** Whose that cookie is, for a page to say before anything's done with it. It signs nobody in, writes nothing, and never fails: nobody is an answer. */
   async 'signin.gen1.look'(c: C<'signin.gen1.look'>) {
+    if (!connected(c.env)) return { name: null, known: false, same: false, at: null, shut: true };
     const cookie = c.headers.gen1 ?? '', from = HANDED.test(cookie) ? await adoptable(c.env, { cookie }).catch((e: unknown) => { if (!(e instanceof Refused)) console.error(JSON.stringify({ where: 'identity:look', ...faultOf(e) })); return null; }) : null;
     // (one that was made for them from here is no sign-in of their own)
     if (!from || from.made) return { name: null, known: false, same: false, at: null };
