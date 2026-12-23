@@ -6,7 +6,7 @@ const no = (say: string): never => { throw new Error(say); }, damaged = () => no
 const MOST = 200_000, LAPS = 2000, long = () => no(`This is too long to read: ${MOST.toLocaleString('en-GB')} readings is the most, or ${LAPS.toLocaleString('en-GB')} laps. Split it first, then add the parts.`);
 
 /** The messages readFit keeps, by number: every other is read past. */
-const KEPT = new Set([0, 18, 19, 20, 21, 23, 26, 27, 34]), SESSION = 18, LAP = 19, RECORD = 20;
+const KEPT = new Set([0, 18, 19, 20, 21, 23, 26, 27, 31, 32, 34]), SESSION = 18, LAP = 19, RECORD = 20;
 /** What it keeps of a record. Devices put lists in others, which cost nothing. */
 const COLUMNS = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 13, 73, 78, 253]);
 /** How long one of each type is. A field that's longer is a list, and each thing in it takes eight bytes or so. A string is always one. */

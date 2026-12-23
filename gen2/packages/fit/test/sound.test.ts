@@ -16,7 +16,7 @@ const quick = (what: string, f: () => void, why: RegExp) => { const at = process
 
 test('a FIT file of nothing, a byte at a time, is refused before anything’s made of it', () => {
   // each byte is a whole message with nothing in it, and an object in memory
-  for (const num of [20, 19, 18, 21, 27]) quick(`${num}`, () => soundFit(fitOf(FILE_ID, shape(1, num), times(20 * MB, [1]))), LONG);
+  for (const num of [20, 19, 18, 21, 27, 31, 32]) quick(`${num}`, () => soundFit(fitOf(FILE_ID, shape(1, num), times(20 * MB, [1]))), LONG);
   // the same, their time told in the first byte
   quick('packed times', () => soundFit(fitOf(FILE_ID, shape(1, 20), times(20 * MB, [0x80 | 1 << 5 | 1]))), LONG);
   // fields of no size: a byte in the file, and 255 to walk through

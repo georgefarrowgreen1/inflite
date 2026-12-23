@@ -1,8 +1,8 @@
 // FIT, the file Garmin's and Wahoo's devices record a ride in and read a workout from, written and read here with no
 // library (as the account page writes its own PDF). A FIT file is a 14-byte header, then messages, each laid out by a
 // definition sent before it (which fields, how big, which way round the bytes go), then a CRC. Only what Fitness needs
-// is named here: a file's type and maker, a ride's records, laps and session, a device's name, and a workout and its
-// steps. Anything else in a file is read past.
+// is named here: a file's type and maker, a ride's records, laps and session, a device's name, a workout and its
+// steps, and a course and its points. Anything else in a file is read past.
 //
 // Numbers as FIT keeps them: times are seconds since 31 December 1989 (UTC), places are semicircles (2³¹ of them to 180°),
 // and most other fields are whole numbers with a scale and an offset (altitude is metres × 5 + 500). A value of all ones
@@ -34,6 +34,7 @@ const MESGS = {
     elapsed: [7, "uint32", 1000], timer: [8, "uint32", 1000], distance: [9, "uint32", 100], avgHeartRate: [15, "uint8"], maxHeartRate: [16, "uint8"],
     avgCadence: [17, "uint8"], avgPower: [19, "uint16"], maxPower: [20, "uint16"], ascent: [21, "uint16"], descent: [22, "uint16"], intensity: [23, "enum"],
     trigger: [24, "enum"], sport: [25, "enum"], normalizedPower: [33, "uint16"],
+    startLat: [3, "sint32"], startLon: [4, "sint32"], endLat: [5, "sint32"], endLon: [6, "sint32"],
   }],
   session: [18, {
     timestamp: [253, "uint32"], messageIndex: [254, "uint16"], event: [0, "enum"], eventType: [1, "enum"], startTime: [2, "uint32"],
@@ -53,7 +54,10 @@ const MESGS = {
     // (a second target alongside the first, as newer Edges and watches follow it: a cadence while the power's held)
     target2Type: [19, "enum"], target2Value: [20, "uint32"], low2: [21, "uint32"], high2: [22, "uint32"],
   }],
+  course: [31, { sport: [4, "enum"], name: [5, "string"] }],
+  coursePoint: [32, { messageIndex: [254, "uint16"], timestamp: [1, "uint32"], lat: [2, "sint32"], lon: [3, "sint32"], distance: [4, "uint32", 100], type: [5, "enum"], name: [6, "string"] }],
 };
+const PLACES = ["lat", "lon", "startLat", "startLon", "endLat", "endLon"];
 const BY_NUM = Object.fromEntries(Object.entries(MESGS).map(([name, [num, fields]]) => [num, { name, fields: Object.fromEntries(Object.entries(fields).map(([k, f]) => [f[0], [k, ...f.slice(1)]])) }]));
 
 // What's in a FIT file's enums that Fitness says in words
@@ -150,8 +154,7 @@ function readData(b, dv, p, def, out, ts) {
   if (m.timestamp != null) { out._ts = m.timestamp; m.timestamp += FIT_EPOCH; }
   if (!known) return p;
   for (const k of ["startTime", "created", "local"]) if (m[k] != null) m[k] += FIT_EPOCH;
-  if (m.lat != null) m.lat /= SEMI;
-  if (m.lon != null) m.lon /= SEMI;
+  for (const k of PLACES) if (m[k] != null) m[k] /= SEMI;
   (out.messages[known.name] ||= []).push(m);
   return p;
 }
@@ -214,7 +217,7 @@ export function writeFit(messages) {
       let v = values[k];
       if (type === "string") { d.set(new TextEncoder().encode(String(v)).subarray(0, sizes[i] - 1), p); p += sizes[i]; return; }
       if (k === "timestamp" || k === "startTime" || k === "created" || k === "local") v -= FIT_EPOCH;
-      if (k === "lat" || k === "lon") v *= SEMI;
+      if (PLACES.includes(k)) v *= SEMI;
       v = Math.round((v + offset) * scale);
       const [, , invalid] = T[type];
       // (out of the field's range: not recorded, rather than wrapped round to something wrong)

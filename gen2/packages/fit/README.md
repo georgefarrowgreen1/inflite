@@ -12,8 +12,9 @@ import { planTimeTrial } from '@inflite/fit/pacing/model.js';
 
 Five have another name at that door, as two files used one: `rhythmPlan` and `rhythm2Plan` (each file's `plan`), and `modelIntensity`, `modelEfficiency` and `modelStreak`.
 
-**The `.ts` files are new.** `wall`, `same`, `unpack`, `sound`, `shown`, `streams`, `numbers`, `load`, `plan`, `figures` and `route/route`.
+**The `.ts` files are new.** `wall`, `same`, `unpack`, `sound`, `shown`, `streams`, `numbers`, `load`, `plan`, `figures`, and the folder `route`.
 
+- **Routes** are in `route`, each file asked for by its own name. `routeOf` is the one way to make one to keep, and `wayOf` the one way to read one. `routesIn` and `fileOf` take them from GPX, FIT and TCX files and back. `begin` and `step` follow one, a fix at a time, and `ios/Fixtures/follow.json` holds the iPhone app to the same rule. Heights and climbing are null when nobody knows them, and a turn only ever comes from the router or a file, never from the line's shape.
 - **Which day it was.** The first generation's sums take the clock they run beside for the person's own. On a server that's nobody's, so give them walls: `toWall(ms, zone)`, the person's own time written as if it were UTC. Then a ride at twenty past midnight in July is that day's. `wallOf` and `dayOf` go between a wall and `YYYY-MM-DD`. In a browser, where the clock is theirs, there's nothing to do.
 - **On a server, a file from anyone** is opened by `unpack`, which limits what may come out, and read by `work`, which looks it over first (`sound`): 200,000 readings, 2,000 laps, and nothing that would keep a reader for ever. The first generation's own readers and `readAny` have no limits. They're for the app, with one file of the person's own, and core isn't let use them.
 - **`work`** gives an activity's figures from its file, and the streams to keep. They're worked out from the streams, so the file isn't needed to do them again when a number changes. What streams don't say (laps, name, device) is only in the file. A figure that needs a number nobody has given is left out, not guessed.

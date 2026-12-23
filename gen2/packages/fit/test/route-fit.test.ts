@@ -1,0 +1,35 @@
+// A FIT course: read back by ours, by its bytes, and what others put in theirs.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { crc16, readFit, writeFit, type FitMessage, type FitName } from '../src/index.ts'; import { NotARoute } from '../src/route/check.ts'; import { readCourse, writeCourse } from '../src/route/course.ts'; import { apart, type Line } from '../src/route/line.ts'; import { minutesOf } from '../src/route/climb.ts'; import { routeOf, wayOf, type RouteWay } from '../src/route/route.ts';
+
+const loop = JSON.parse(readFileSync(new URL('./loop.json', import.meta.url), 'utf8')) as { coords: [number, number, number][] };
+const WAY: RouteWay = wayOf(routeOf({ title: 'Ada’s loop', line: loop.coords.map(([lon, lat]) => [lat, lon]), heights: loop.coords.map((c) => c[2]), by: 'road', turns: [[0, 'roundabout'], [2000, 'left'], [32_700, 'right']], stops: [{ lat: 51.4, lon: -.28, kind: 'cafe', label: 'Thé à la crème brûlée', at: 5000 }] }))!;
+const all = (way = WAY) => readFit(writeCourse(way)).messages, why = (f: () => unknown) => { try { f(); } catch (e) { assert.ok(e instanceof NotARoute, String(e)); return e.message; } return assert.fail('it was let through'); };
+
+test('it’s a course, by the numbers a computer looks for', () => {
+  const m = all(), last = m.record!.at(-1)!; assert.equal(m.fileId![0]!.type, 6); assert.deepEqual([m.course![0]!.sport, m.course![0]!.name], [2, 'Ada’s loop']); assert.equal(m.lap!.length, 1); assert.deepEqual(m.event!.map((e) => [e.event, e.eventType]), [[0, 0], [0, 4]]); assert.equal(m.record!.length, WAY.line.length);
+  const lap = m.lap![0]!; assert.ok(apart([lap.startLat as number, lap.startLon as number], WAY.line[0]!) < .1 && apart([lap.endLat as number, lap.endLon as number], WAY.line.at(-1)!) < .1); assert.equal(lap.elapsed, minutesOf(WAY.distance, WAY.climb, 'road') * 60); assert.equal(lap.distance, last.distance); assert.equal(lap.ascent, WAY.climb);
+  for (const [i, r] of m.record!.entries()) { assert.ok(apart([r.lat as number, r.lon as number], WAY.line[i]!) < .1); if (i) { const was = m.record![i - 1]!; assert.ok((r.timestamp as number) > (was.timestamp as number)); assert.ok((r.distance as number) >= (was.distance as number)); } }
+  const p = m.coursePoint!; assert.deepEqual(p.map((c) => c.messageIndex), p.map((_, i) => i)); assert.deepEqual(p.map((c) => [c.name, c.type]), [['Roundabout', 0], ['Left', 6], ['Thé à la crè', 4], ['0.9 km at 4%', 0], ['Summit', 1], ['Right', 7]]); assert.deepEqual([p[1]!.distance, p[2]!.distance], [2000, 5000].map((m) => p.find((c) => Math.abs((c.distance as number) - m) < 3)!.distance)); const times = new Set(m.record!.map((r) => r.timestamp)); assert.ok(p.every((c) => times.has(c.timestamp!)));
+});
+test('its bytes: the length and both sums a computer checks', () => {
+  const b = writeCourse(WAY), v = new DataView(b.buffer); assert.equal(v.getUint8(0), 14); assert.equal(v.getUint32(4, true), b.length - 16); assert.equal(v.getUint16(12, true), crc16(b.subarray(0, 12))); assert.equal(v.getUint16(b.length - 2, true), crc16(b.subarray(0, -2)));
+  // one shape for each kind of point, or a computer with room for few shapes loses count: header bytes with 0x40 define one
+  const shapes = new Set<number>(); let i = 14, n = 0; const size = new Map<number, number>(); while (i < b.length - 2) { const h = b[i]!; if (h & 0x40) { const k = b[i + 5]!; let s = 0; for (let f = 0; f < k; f++) s += b[i + 6 + f * 3 + 1]!; size.set(h & 15, s); shapes.add(h & 15); i += 6 + k * 3; n++; } else i += 1 + size.get(h & 15)!; } assert.equal(i, b.length - 2); assert.ok(shapes.size <= 16 && n < 30, `${n}`);
+});
+test('as many points as there may be, and a long name in any letters', () => {
+  const line: Line = Array.from({ length: 12_000 }, (_, i) => [51 + i * 2e-5, -1 + Math.sin(i / 100) * .001]), way: RouteWay = { title: 'é'.repeat(200), line, heights: null, distance: 30_000, climb: null, stops: [{ lat: 51, lon: -1, kind: 'other', label: '🚲'.repeat(25), at: 10 }] }, [r] = readCourse(writeCourse(way)); assert.equal(r!.line.length, 12_000); assert.equal(r!.title, 'é'.repeat(30), 'cut between letters'); assert.equal(r!.stops![0]!.label, '🚲🚲🚲'); assert.ok(readFit(writeCourse(way)).messages.record!.every((x, i, a) => !i || (x.timestamp as number) > (a[i - 1]!.timestamp as number)), 'more points than seconds, and still each later'); assert.equal(readCourse(writeCourse({ ...way, title: '' }))[0]!.title, 'Route');
+});
+test('it takes as long as they do', () => { const m = readFit(writeCourse(WAY, 75)).messages; assert.equal(m.lap![0]!.elapsed, 4500); assert.equal((m.record!.at(-1)!.timestamp as number) - (m.record![0]!.timestamp as number), 4500); });
+
+const T = 1_700_000_000, other = (type: number, more: [FitName, FitMessage][] = []) => writeFit([['fileId', { type, manufacturer: 1, product: 1, created: T }], ...more, ...Array.from({ length: 20 }, (_, i): [FitName, FitMessage] => ['record', { timestamp: T + i * 10, lat: 51 + i * .001, lon: -1, altitude: 100 + i * 2, distance: i * 111.2 }])]);
+test('a course as another program writes one: names with nothing in, points only by the time, and numbers we don’t use', () => {
+  const [r, ...more] = readCourse(other(6, [['course', { name: 'Their course' }], ['coursePoint', { timestamp: T + 50, type: 6 }], ['coursePoint', { timestamp: T + 100, type: 3, name: 'Fountain' }], ['coursePoint', { timestamp: T + 120, type: 8, name: 'Straight' }], ['coursePoint', { timestamp: T + 9999, type: 7 }]]), 'x.fit'); assert.deepEqual(more, []);
+  assert.deepEqual([r!.title, r!.ridden, r!.line.length, r!.climb], ['Their course', false, 20, 36]); assert.deepEqual(r!.turns, [[556, 'left']]); assert.deepEqual(r!.stops!.map((s) => [s.kind, s.label, s.at]), [['water', 'Fountain', 1112]]); assert.equal(readCourse(other(6), 'Two_lakes.fit')[0]!.title, 'Two lakes');
+});
+test('a ride someone’s done can be a route, and it’s known to be one', () => { const [r] = readCourse(other(4), 'Tuesday.fit'); assert.deepEqual([r!.title, r!.ridden, r!.line.length], ['Tuesday', true, 20]); });
+test('a workout, half a course and a broken one are refused in words', () => {
+  assert.equal(why(() => readCourse(writeFit([['fileId', { type: 5, created: T }]]))), 'That’s a workout, not a route.'); assert.equal(why(() => readCourse(writeFit([['fileId', { type: 4, created: T }]]))), 'There’s no line to follow in this.');
+  const b = writeCourse(WAY); assert.equal(why(() => readCourse(b.slice(0, b.length >> 1))), 'This is damaged, or part of it is missing.'); const bad = b.slice(); bad[b.length - 1]! ^= 255; assert.equal(why(() => readCourse(bad)), 'This is damaged, or part of it is missing.'); assert.ok(why(() => readCourse(new Uint8Array(20)))); 
+  let seed = 5; for (let i = 0; i < 60; i++) { const c = b.slice(0, 6000); for (let k = 0; k < 20; k++) c[14 + (seed = seed * 16807 % 2147483647) % 5900] = seed & 255; try { readCourse(c); } catch (e) { assert.ok(e instanceof NotARoute, String(e)); } }
+});

@@ -29,7 +29,6 @@ export interface Thresholds { ftp?: number; lthr?: number; maxHr?: number; /** s
 
 /* ---- fit.js: the FIT format ---- */
 export type FitMessage = { [field: string]: number | string | number[] | null | undefined };
-/** `course` and `coursePoint` are named for route files, and fit.js can't write them until 2.4-11 gives it their fields. */
 export type FitName = 'fileId' | 'deviceInfo' | 'event' | 'record' | 'lap' | 'session' | 'activity' | 'workout' | 'workoutStep' | 'course' | 'coursePoint';
 export const FIT_EPOCH: number;
 export const FILE: { activity: number; workout: number; course: number };
