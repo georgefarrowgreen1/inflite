@@ -1,7 +1,7 @@
 // Who's in InFlite and how they'd get back in, for whoever runs it: at /settings/people, with one person at ?person=<account>. Nothing of what anyone
 // has put in is shown, and none of it is kept on this device. Its words are in ../../parts/looking-after.ts.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Avatar, Banner, Button, CopyBox, Empty, Facts, Glyph, Grid, Label, Line, Row, Rows, Sheet, Stack, Text, Written, say, type GlyphName } from '@inflite/ui';
+import { Avatar, Banner, Button, CopyBox, Detail, Empty, Facts, Glyph, Grid, Label, Line, Row, Rows, Sheet, Stack, Text, Written, say, type GlyphName } from '@inflite/ui';
 import { call, confirmThen, me, online, refresh, useRoute, type Read } from '../../data.ts';
 import type { Section, Told } from '../settings.tsx';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
@@ -12,7 +12,7 @@ import { useNow } from '../../parts/now.ts';
 import { whenSaid } from '../../parts/said.ts';
 import { NeedsConnection } from '../../parts/state.tsx';
 import { ago, cap, count, sizeName } from '../../parts/words.ts';
-import { go } from '../../router.ts';
+import { go, useTitle } from '../../router.ts';
 
 const HOME = '/settings/people', KEEP = { keep: false, fresh: 60e3 }, useAll = (on: boolean) => useRoute('people.all', on ? {} : null, KEEP), again = () => refresh((n) => n === 'people.all');
 /** For its row in Settings. How many there are: '4 people, 1 invited'. Null, and nothing's asked, for anyone but whoever runs InFlite (`on`). */
@@ -22,13 +22,16 @@ export const usePeople = (on: boolean): Told => { const all = useAll(on); return
 function useRoom() {
   const box = useRef<HTMLDivElement>(null), [roomy, set] = useState(false); useLayoutEffect(() => { const el = box.current!, see = () => set(el.clientWidth >= 660), o = new ResizeObserver(see); see(); o.observe(el); return () => o.disconnect(); }, []); return { box, roomy };
 }
+/** Who someone is here, in a word or two. */
+const whoIs = (p: PersonRow) => p.account === me.value?.account ? 'This is you' : p.role === 'owner' ? 'Runs InFlite too' : p.state === 'waiting' ? 'Hasn’t come across from the older InFlite yet' : p.role === 'guest' ? 'A guest' : 'A member';
 export const People: Section | null = ({ query }) => {
-  const all = useAll(true), { box, roomy } = useRoom(), id = query.person, [act, set] = useState<{ id: string; what: Doing } | null>(null), of = act && act.id === id ? all.data?.people.find((p) => p.account === id) : undefined, shut = () => set(null); useEffect(shut, [id]);
-  return <div ref={box}><Stack>{all.data && <NeedsConnection>Looking after people needs a connection.</NeedsConnection>}<LiveOnly of={all} what="The list of people" lines={6}>{(d) => {
-    const one = id ? <One key={id} id={id} all={d.people} onAct={(what) => set({ id, what })} /> : null; return !one ? <List of={d} /> : roomy ? <Grid min="large"><List of={d} on={id} />{one}</Grid> : <Stack><Line><Button href={HOME} glyph="back">Everyone</Button></Line>{one}</Stack>;
+  const all = useAll(true), { box, roomy } = useRoom(), id = query.person, [act, set] = useState<{ id: string; what: Doing } | null>(null), them = id ? all.data?.people.find((p) => p.account === id) : undefined, of = act && act.id === id ? them : undefined, shut = () => set(null); useEffect(shut, [id]); useTitle(them?.name ?? 'People');
+  // (with no room for the list beside them, the page is theirs, and says so first)
+  const only = roomy ? undefined : them; return <Detail title={only?.name ?? 'People'} lead={only ? whoIs(only) : 'Who’s in InFlite and how they’d get back in. What they’ve put in isn’t shown here.'}><div ref={box}><Stack>{all.data && <NeedsConnection>Looking after people needs a connection.</NeedsConnection>}<LiveOnly of={all} what="The list of people" lines={6}>{(d) => {
+    const one = id ? <One key={id} id={id} all={d.people} named={roomy} onAct={(what) => set({ id, what })} /> : null; return !one ? <List of={d} /> : roomy ? <Grid min="large"><List of={d} on={id} />{one}</Grid> : <Stack><Line><Button href={HOME} glyph="back">Everyone</Button></Line>{one}</Stack>;
   }}</LiveOnly></Stack>
     {/* (not in the person's own part of the page: turning a tablet draws that again, and a link that's only shown once would go with it) */}
-    {act && of && (act.what === 'help' ? <Helping of={of} onClose={shut} /> : <Doer of={of} what={act.what} onClose={shut} />)}</div>;
+    {act && of && (act.what === 'help' ? <Helping of={of} onClose={shut} /> : <Doer of={of} what={act.what} onClose={shut} />)}</div></Detail>;
 };
 
 /* ---- the list ---- */
@@ -65,12 +68,12 @@ function Reading({ of: l, onClose }: { of: Letter; onClose: () => void }) {
 
 /* ---- one person ---- */
 type Doing = 'help' | 'role' | 'end' | 'remove' | 'keep';
-function One({ id, all, onAct }: { id: string; all: PersonRow[]; onAct: (what: Doing) => void }) {
+function One({ id, all, named, onAct }: { id: string; all: PersonRow[]; /** the page hasn't said who they are */ named: boolean; onAct: (what: Doing) => void }) {
   const clock = useNow(), p = all.find((x) => x.account === id), mine = id === me.value?.account;
   if (!p) return <Empty title="They aren’t here" action={<Button href={HOME}>Everyone</Button>}>Their account may have been deleted.</Empty>;
   const may: [Doing, GlyphName, string, string][] = [['help', 'key', 'Help them back in', waysOf(p).length ? 'If they can’t use any of their own ways' : 'With a link that works once'], ...(p.state === 'leaving' ? [] : [p.role === 'guest' ? ['role', 'people', 'Make them a member', 'They could invite and connect things'] : ['role', 'people', 'Make them a guest', 'They’d only see what’s shared with them']] as [Doing, GlyphName, string, string][]),
     ...(p.devices ? [['end', 'lock', 'Sign them out everywhere', `On ${count(p.devices, 'device')}`] as [Doing, GlyphName, string, string]] : []), ...(p.state === 'leaving' ? [] : [['remove', 'bin', 'Remove them', p.state === 'waiting' ? 'Everything that was brought across, at once' : 'Their account and everything in it, in fourteen days'] as [Doing, GlyphName, string, string]])];
-  return <Stack><div><Text as="h2" size={5} strong>{p.name}</Text><Text size={2} tone="mut">{mine ? 'This is you' : p.role === 'owner' ? 'Runs InFlite too' : p.state === 'waiting' ? 'Hasn’t come across from the older InFlite yet' : p.role === 'guest' ? 'A guest' : 'A member'}</Text></div>
+  return <Stack>{named && <div><Text as="h2" size={5} strong>{p.name}</Text><Text size={2} tone="mut">{whoIs(p)}</Text></div>}
     {p.state === 'leaving' && p.leaves && <Banner action={p.role !== 'owner' && <Button disabled={!online.value} onClick={() => onAct('keep')}>Keep them</Button>}>{`${mine ? 'Your' : 'Their'} account will be deleted on ${dated(p.leaves, clock)}, with everything in it.`}</Banner>}
     <Facts items={[[p.state === 'waiting' ? 'Brought here' : 'Joined', cap(dated(p.made, clock))], ['Last here', p.used ? cap(onDay(p.used, clock).replace(/^on (?=\d)/, '')) : 'Not yet'], ['Devices', p.devices ? String(p.devices) : 'None'], ['Apps', p.apps ? String(p.apps) : 'None'], ...(p.bytes === undefined ? [] : [['Space used', sizeName(p.bytes)] as [string, string]]), ['Email', p.email ? p.back.email ? p.email : `${p.email}, though we don’t know it’s theirs` : 'None', 'long'], ['Ways back in', mine ? waysSaid(p).replace(' they trust', ' you trust').replace('their email', 'your email') : waysSaid(p), 'long']]} />
     {mine ? <Rows><Row title="You" detail="Your name, photo and address" href="/settings/you" /><Row title="Ways back in" detail="A passkey, a recovery key, people you trust" href="/settings/recovery" /></Rows> : p.role === 'owner' ? <Text size={2} tone="mut">They run InFlite too, so nothing can be done to their account from here.</Text>
