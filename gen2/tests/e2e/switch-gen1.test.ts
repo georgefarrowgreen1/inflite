@@ -9,6 +9,7 @@ before(async () => {
   // (as it's on a phone's Home Screen, which is where it opens with no connection. A still minute is a second and a half: that's its own way for tests)
   c = await holding({ ...devices['Pixel 7'] }, true);
 }, { timeout: 180_000 });
+const stuck = async (e: unknown) => { for (const p of c.pages()) { console.log('STUCK', p.url(), await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(), kept = [...document.querySelectorAll("dialog[open], .ifa-layer, [aria-busy='true']")].map((x) => x.outerHTML.slice(0, 200)); return JSON.stringify({ online: navigator.onLine, focus: document.activeElement?.outerHTML.slice(0, 200), kept, session: { ...sessionStorage }, local: Object.fromEntries(Object.entries(localStorage).map(([k, v]) => [k, String(v).slice(0, 150)])), sw: [r?.active?.scriptURL, r?.active?.state, r?.waiting?.state, r?.installing?.state], caches: await caches.keys(), dbs: await indexedDB.databases() }); }).catch(String)); console.log((await p.locator('body').ariaSnapshot().catch(String)).slice(0, 6000)); } console.log(a.asked.filter((x) => !/assets|\.(js|css|svg|webp|png)$|_fmt|autofill/.test(x.path)).slice(-60).map((x) => `${x.who} ${x.status} ${x.method} ${x.host}${x.path}`).join('\n')); throw e; };
 after(async () => { await c?.close(); await a?.stop(); await s?.stop(); });
 
 /** Somebody's device, signed in to the first InFlite. `phone`: on its Home Screen, which is where that opens with no connection. A still minute is a second and a half: that's its own way for tests. */
@@ -37,7 +38,8 @@ const carryOn = async (p: Page) => { await button(p, 'Carry on from the older In
 const NAMES = ['Worktop lead times', 'Collect the worktop', 'Measure the alcove', 'Alcove.txt', 'The oak worktop'], ONCE = NAMES.map((n) => [n, 1]), once = async (names = NAMES) => { const n = await here(); return names.map((x) => [x, n[x] ?? 0]); };
 const THERE = [['notes', 'Worktop lead times'], ['calendar', 'Collect the worktop'], ['actions', 'Measure the alcove'], ['files', 'Alcove.txt']] as const, inBoth = () => Promise.all(THERE.map(async ([k, n]) => [n, await there(k, n)]));
 
-test('a phone filled by using it, with no connection: given, everything’s here once. Given back, it’s all there once. Given again, nothing’s twice', { skip, timeout: 540_000 }, async () => {
+test('a phone filled by using it, with no connection: given, everything’s here once. Given back, it’s all there once. Given again, nothing’s twice', { skip, timeout: 540_000 }, () => phone().catch(stuck));
+async function phone() {
   let p = await c.newPage(); const wrong: string[] = []; c.on('weberror', (e) => wrong.push(e.error().message));
   // used with a connection first, as it has been, so that its worker has what it needs
   for (const x of ['/', '/notes/', '/calendar/']) { await p.goto(a.home + x); await apps(p).waitFor(); await p.waitForLoadState('networkidle'); }
@@ -66,10 +68,10 @@ test('a phone filled by using it, with no connection: given, everything’s here
   await p.goto(`${a.home}/chats/`); await p.getByRole('link', { name: /The oak is twelve weeks/ }).click(); await box(p, 'Message').waitFor(); await until('it was said, once', async () => await p.getByRole('button', { name: 'You: The oak is twelve weeks' }).count() === 1 && await p.getByText(/Queued/).count() === 0);
 
   // and given again: the older one opens from the device, and goes over by itself
-  a.lay('home'); await p.close(); p = await c.newPage(); a.asked = []; await p.goto(a.home); await ours(p).catch(async (e: Error) => { console.log('STUCK', p.url(), await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(), kept = [...document.querySelectorAll("dialog[open], .ifa-layer, [aria-busy='true']")].map((x) => x.outerHTML.slice(0, 200)); return JSON.stringify({ online: navigator.onLine, focus: document.activeElement?.outerHTML.slice(0, 200), kept, session: { ...sessionStorage }, sw: [r?.active?.scriptURL, r?.active?.state, r?.waiting?.state, r?.installing?.state], caches: await caches.keys(), dbs: await indexedDB.databases() }); })); console.log((await p.locator('body').ariaSnapshot()).slice(0, 5000)); console.log(a.asked.filter((x) => !/assets|\.(js|css|svg|webp|png)$/.test(x.path)).map((x) => `${x.who} ${x.status} ${x.method} ${x.host}${x.path}`).join('\n')); throw e; }); await until('nothing’s waiting', async () => (await stands())?.waiting === 0, 90_000); assert.deepEqual(await once(), ONCE); assert.ok((await inBoth()).every(([, n]) => n === 1));
+  a.lay('home'); await p.close(); p = await c.newPage(); a.asked = []; await p.goto(a.home); await ours(p); await until('nothing’s waiting', async () => (await stands())?.waiting === 0, 90_000); assert.deepEqual(await once(), ONCE); assert.ok((await inBoth()).every(([, n]) => n === 1));
   // (all it asks of them is about the message, which only they can send. The note was sent from here and from there, and it's the same note)
   await p.goto(`${a.home}/settings/moved`); await says(p, /^1 message wasn’t sent\. It’s in Drafts/); assert.equal(await p.getByText(/had also changed here/).count(), 0); assert.deepEqual(wrong, []);
-});
+}
 
 test('open at a computer, with a note being written: it stays for as long as they write, then goes over by itself, and every word is here', { skip, timeout: 300_000 }, async () => {
   a.back('home'); const d = await holding({ viewport: { width: 1280, height: 860 } });
