@@ -34,6 +34,11 @@ const posted = (subject = 'The oak worktop') => Promise.all((['sent', 'drafts'] 
 }));
 /** What InFlite 2 has, by name, and how often. */
 const here = async () => { const n: Record<string, number> = {}; for (const { title } of await rows<{ title: string }>('core', 'SELECT title FROM items WHERE deleted IS NULL')) n[title] = (n[title] ?? 0) + 1; for (const { subject } of await rows<{ subject: string }>('mail', "SELECT subject FROM messages WHERE state = 'draft'")) n[subject] = (n[subject] ?? 0) + 1; return n; };
+/** They show that it's them, as the first InFlite's Mail only opens for a sign-in with a passkey. (Their sign-in there is looked at again five seconds after the last time at the soonest) */
+const proves = async (p: Page) => {
+  const cdp = await p.context().newCDPSession(p); await cdp.send('WebAuthn.enable'); await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+  await p.waitForTimeout(5500); await p.evaluate(async () => { await hands.session.addPasskey(); await hands.session.confirm(); }); await p.reload(); await ours(p);
+};
 const stands = async () => (await rows<{ found: number; sent: number; kept: number; waiting: number }>('live', 'SELECT found, sent, kept, waiting FROM left_devices ORDER BY at DESC LIMIT 1'))[0];
 /** The page that's open has seen that there's another InFlite. A browser that was told it had no connection doesn't tell a page opened then that it's back, as a phone would. */
 const sees = (p: Page) => until('it looks whether InFlite has changed', async () => { await p.evaluate(() => dispatchEvent(new Event('online'))); return a.asked.some((x) => x.who === 'web' && x.path === '/version'); });
@@ -61,13 +66,13 @@ test('a phone filled by using it, with no connection: given, everything’s here
   a.asked = []; a.lay('home'); await c.setOffline(false); await sees(p); const text = await writes(p, 'Twelve weeks for the oak'); await button(p, 'Back to Notes').click(); await says(p, 'InFlite has changed. Close it and open it again.');
   { const next = await c.newPage(); await p.close(); p = next; } await p.goto(a.home); await ours(p); await says(p, 'This device still has 6 things the older InFlite hadn’t sent.'); await carryOn(p);
   // (what was said in Chat goes when Chat's opened, and is counted until then)
-  await until('all but the chat has gone', async () => { const n = await stands(); return n?.found === 6 && n.sent === 5 && n.waiting === 1; }, 90_000); await until('and it’s here', async () => JSON.stringify(await once()) === JSON.stringify(ONCE), 90_000).catch(async () => assert.deepEqual(await once(), ONCE));
+  await until('all but the chat has gone', async () => { const n = await stands(); return n?.found === 6 && n.sent === 5 && n.waiting === 1; }, 90_000); await until('and it’s here', async () => JSON.stringify(await once()) === JSON.stringify(ONCE), 90_000).catch(async () => { const n = await once(); assert.equal(JSON.stringify(n), JSON.stringify(ONCE), JSON.stringify([n, Date.now(), await rows('live', "SELECT id, state, fails, note, last, next FROM connections WHERE id LIKE 'gen1-%'"), await rows('live', 'SELECT area, part, state, step, note FROM moves')])); });
   assert.equal((await rows('core', `SELECT id FROM items WHERE title = 'Worktop lead times' AND data LIKE '%${text}%'`)).length, 1, 'with the last of what was typed'); for (const [k, n] of THERE.slice(0, 3)) assert.equal(await there(k, n), 1, `${n}, there`); assert.equal(await there('files', 'Alcove.txt'), 0, 'a file comes here, not to an InFlite that’s going');
   // (its sign-in and account are still its own, though InFlite 2's worker has the address)
   const other = await c.newPage(); a.asked = []; await other.goto(`${a.home}/auth/`); assert.equal(await mark(other).count(), 0); assert.equal(a.asked.find((x) => x.path === '/auth/')?.who, 'first'); await other.close();
 
-  // (nor has the message gone: here it's a draft)
-  assert.deepEqual(await posted(), [0, 0]);
+  // (nor has the message gone: here it's a draft. There it may be one too, as its Mail saves what's being written every five seconds, while there's a connection)
+  assert.equal((await posted())[0], 0);
 
   // given back, and opened as anyone would
   a.back('home'); await p.close(); p = await c.newPage(); await until('the older one opens', async () => { await p.goto(a.home); await apps(p).waitFor({ timeout: 8000 }); return !await mark(p).count(); }, 60_000); await p.goto(`${a.home}/notes/`); await p.getByRole('button', { name: /^Worktop lead times/ }).waitFor(); assert.equal(await p.getByRole('button', { name: /^Worktop lead times/ }).count(), 1);
@@ -88,17 +93,17 @@ test('a phone filled by using it, with no connection: given, everything’s here
   await p.goto(`${a.home}/settings/moved`); await button(p, 'See what was here').click(); await button(p, 'Hide what was here').waitFor(); const list = (await p.locator('body').innerText()).split('Hide what was here')[1]!.trim().split(/\n+/);
   for (const t of [/wasn’t sent/, /had also changed here/, /still to send/]) assert.equal(await p.getByText(t).count(), 0, String(t)); assert.ok(list.includes('Your files live here now') && !list.includes('The oak worktop'), list.join('\n')); assert.deepEqual(await once(), ONCE); assert.deepEqual(await posted(), [1, 0]);
   // (and its draft here says so, and doesn't send it again)
-  const [d] = await rows<{ id: string }>('mail', "SELECT id FROM messages WHERE state = 'draft' AND subject = 'The oak worktop'"); await p.goto(`${a.home}/mail/${d!.id}`); await says(p, 'The older InFlite has sent this. It’s in Sent.'); await button(p, 'Send').click(); await says(p, /^The older InFlite has already sent this/); assert.deepEqual(await posted(), [1, 0]); assert.deepEqual(wrong, []);
+  await proves(p); const [d] = await rows<{ id: string }>('mail', "SELECT id FROM messages WHERE state = 'draft' AND subject = 'The oak worktop'"); await p.goto(`${a.home}/mail/${d!.id}`); await says(p, 'The older InFlite has sent this. It’s in Sent.'); await button(p, 'Send').click(); await says(p, /^The older InFlite has already sent this/); assert.deepEqual(await posted(), [1, 0]); assert.deepEqual(wrong, []);
 });
 
 test('a message that waited in the older Mail and was sent from here doesn’t go again when the address is given back', { skip, timeout: 420_000 }, async () => {
   a.back('home'); const d = await holding({ ...devices['Pixel 7'] }, true), subject = 'The ash worktop';
   try {
     const mail = await d.newPage(); await mail.goto(a.home); await apps(mail).waitFor(); await mail.goto(`${a.home}/mail/`); await button(mail, 'Write').click(); await box(mail, 'To').fill('harlow@example.com'); await mail.keyboard.press('Enter'); await box(mail, 'Subject').fill(subject); await box(mail, 'Message').fill('Ash after all.'); await d.setOffline(true); await button(mail, 'Send').click(); await says(mail, /Queued/); await mail.close();
-    a.lay('home'); await d.setOffline(false); let p = await d.newPage(); await p.goto(a.home); await ours(p); const draft = async () => (await rows<{ id: string; state: string }>('mail', `SELECT id, state FROM messages WHERE subject = '${subject}'`))[0]; await carryOn(p); await until('it’s a draft here', async () => (await draft())?.state === 'draft', 90_000); assert.deepEqual(await posted(subject), [0, 0]);
+    a.lay('home'); await d.setOffline(false); let p = await d.newPage(); await p.goto(a.home); await ours(p); const draft = async () => (await rows<{ id: string; state: string }>('mail', `SELECT id, state FROM messages WHERE subject = '${subject}'`))[0]; await carryOn(p); await until('it’s a draft here', async () => (await draft())?.state === 'draft', 90_000); assert.equal((await posted(subject))[0], 0);
     // (from the first InFlite's own address, as it was to go: so it's in Sent there, once it's gone)
-    await p.goto(`${a.home}/mail/${(await draft())!.id}`); await button(p, 'Send').click(); await until('it goes', async () => (await posted(subject))[0] === 1, 90_000); const kept = () => p.evaluate(() => localStorage.getItem('mail:outbox:v1')); assert.doesNotMatch(await kept() ?? '', /"key":/);
-    a.back('home'); await p.close(); p = await d.newPage(); await until('the older one opens', async () => { await p.goto(a.home); await apps(p).waitFor({ timeout: 8000 }); return !await mark(p).count(); }, 60_000); await p.goto(`${a.home}/mail/`); await button(p, 'Write').waitFor(); await p.waitForTimeout(5000); await p.reload(); await button(p, 'Write').waitFor(); await p.waitForTimeout(3000); assert.deepEqual(await posted(subject), [1, 0]); assert.equal(await p.getByText(/Queued/).count(), 0);
+    await proves(p); await p.goto(`${a.home}/mail/${(await draft())!.id}`); await button(p, 'Send').click(); await until('it goes', async () => (await posted(subject))[0] === 1, 90_000); const kept = () => p.evaluate(() => localStorage.getItem('mail:outbox:v1')); assert.doesNotMatch(await kept() ?? '', /"key":/);
+    a.back('home'); await p.close(); p = await d.newPage(); await until('the older one opens', async () => { await p.goto(a.home); await apps(p).waitFor({ timeout: 8000 }); return !await mark(p).count(); }, 60_000); await p.goto(`${a.home}/mail/`); await button(p, 'Write').waitFor(); await p.waitForTimeout(5000); await p.reload(); await button(p, 'Write').waitFor(); await p.waitForTimeout(3000); assert.equal((await posted(subject))[0], 1); assert.equal(await p.getByText(/Queued/).count(), 0);
   } finally { await d.close(); }
 });
 

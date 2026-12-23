@@ -1,7 +1,7 @@
 // A message that waited in the older Mail, and is a draft here: it goes once, whichever of them sends it. The older Mail here is its own code (email/public/roof).
 import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict'; import { join } from 'node:path';
 import type { AnswerOf } from '@inflite/contract'; import { CallFailed } from '@inflite/client';
-import { SENT, back, leaving, look, queued, type Ask } from '../src/left/letters.ts'; import { looks } from '../src/left/find.ts'; import { countOf } from '../src/left/read.ts'; import { names, run, standsIn, type Ways } from '../src/left/send.ts'; import { notesIn, sentThere, type How, type Notes, type Outcome } from '../src/left/state.ts';
+import { SENT, TWIN, back, leaving, look, queued, type Ask } from '../src/left/letters.ts'; import { looks } from '../src/left/find.ts'; import { countOf } from '../src/left/read.ts'; import { names, run, standsIn, type Ways } from '../src/left/send.ts'; import { notesIn, sentThere, type How, type Notes, type Outcome } from '../src/left/state.ts';
 import { MAYA, WHO, device, letter, posted, type World } from './left-world.ts';
 
 const ROOF = join(import.meta.dirname, '../../../email/public/roof'), KEY = 'ifl-mq1abc-k2m4p6q8', Q = 'mail:outbox:v1';
@@ -29,6 +29,14 @@ test('left alone here, the older Mail sends it when it has its address back; and
 test('sent from here, the older Mail lets go of it before it sends anything, and sends what else waited', async () => {
   const id = await begun(), q = JSON.parse(w.small.getItem(Q)!) as { value: object[] }; q.value.push({ key: 'ifl-mq1abc-another1', at: 6, draft: { to: [{ email: 'ada@byron.example' }], subject: 'Tea', text: 'Now?' } }); w.small.setItem(Q, JSON.stringify(q));
   const off = await leaving(id, WHO, notes, ask); assert.ok(off); assert.equal(await queued(MAYA, KEY), 'marked'); here.set(id, 'sent'); assert.equal(await look(MAYA, notes, ask), true); assert.equal(await stands(), 'sent'); assert.deepEqual(await opens(), ['ifl-mq1abc-another1']); assert.deepEqual(await opens(), []);
+});
+test('sent from here as the older Mail, which keeps it itself: it’s gone from here, and it was sent, not thrown away', async () => {
+  const id = await begun(); await leaving(id, WHO, notes, ask); here.delete(id); assert.equal(await look(MAYA, notes, ask), true); assert.equal(await stands(), 'sent');
+});
+test('the older Mail had saved a draft of it too: whichever of the two is sent, the other isn’t, nor is the one in its queue', async () => {
+  const twin = 'g1_d1234567'; queue({ draftId: 'd1234567' }); await comes(); const [id] = [...here.keys()]; await leaving(twin, WHO, notes, ask); assert.equal(await look(MAYA, notes, ask), false, 'the one here is still a draft'); assert.equal(await stands(), 'draft');
+  await assert.rejects(leaving(id!, WHO, notes, ask), { code: 'cannot', message: TWIN }); assert.ok(await leaving(twin, WHO, notes, ask), 'asked for again, it’s the same one'); assert.deepEqual(await opens(), []);
+  queue({ draftId: 'd1234567' }); await back(twin, WHO, notes); assert.ok(await leaving(id!, WHO, notes, ask)); await assert.rejects(leaving(twin, WHO, notes, ask), { message: TWIN });
 });
 test('one that didn’t go after all, or was taken back, waits there as it did', async () => {
   const id = await begun(), was = JSON.parse(w.small.getItem(Q)!) as object; await (await leaving(id, WHO, notes, ask))!(); assert.deepEqual(JSON.parse(w.small.getItem(Q)!), was); await leaving(id, WHO, notes, ask); await back(id, WHO, notes); assert.deepEqual(JSON.parse(w.small.getItem(Q)!), was); assert.deepEqual(await opens(), [KEY]);

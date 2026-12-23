@@ -125,7 +125,7 @@ export async function run({ ways, notes, left, who, now, tell, all }: Run): Prom
     files.forEach((f, i) => { if (!f) none.push(mail.files[i]!.name); else if ('to' in f) library++; });
     const id = await idFor('msg', who, w.id);
     // (only one that was to be sent there can go twice, not one that was still being written)
-    if (!w.id.startsWith('message unsent ')) { const l = await notes.get<Record<string, string>>(k.letters) ?? {}; if (!l[id]) await notes.set(k.letters, { ...l, [id]: w.id }); }
+    if (!w.id.startsWith('message unsent ')) { const l = await notes.get<Record<string, string>>(k.letters) ?? {}; if (!l[id]) await notes.set(k.letters, { ...l, [id]: w.id, ...(w.twin ? { [`g1_${w.twin}`]: w.id } : {}) }); }
     try { await ways.draft(id, { to: good(mail.to), cc: good(mail.cc), bcc: good(mail.bcc), subject: mail.subject, text: mail.text, files: files.flatMap((f) => f && 'id' in f ? [f.id] : []) }); } catch (e) { if (codeOf(e) !== 'already_done') throw e; }
     const say = [library ? library === 1 ? 'One of its files was too big for Mail, so it’s in Files.' : `${library} of its files were too big for Mail, so they’re in Files.` : '', none.length ? `${none.slice(0, 5).join(', ')} couldn’t come with it, as ${none.length === 1 ? 'it wasn’t' : 'they weren’t'} on this device.` : '', odd.length ? `This wasn’t an email address, so it was left out: ${odd.slice(0, 3).join(', ')}.` : ''].filter(Boolean).join(' ');
     return { is: 'draft', to: `/mail/${id}`, ...(files.some(Boolean) ? { files } : {}), ...(say ? { say } : {}) };

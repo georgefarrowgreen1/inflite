@@ -8,6 +8,7 @@ import { names, type Done, type Look } from './send.ts';
 import { sentThere, type Notes, type Outcome } from './state.ts';
 
 export const SENT = 'The older InFlite has already sent this, so it hasn’t gone again. To send it again, copy it into a new message.';
+export const TWIN = 'This has already been sent from the other draft of it. To send it again, copy it into a new message.';
 export type Ask = (of: { ids: string[]; keys: string[] }) => Promise<AnswerOf<'mail.left'>>;
 type Row = 'waiting' | 'marked' | 'none'; const MESSAGE = 'message ';
 /** Where one stands in the older Mail's queue here, by the name that gave it. `mark` puts the mark on, or takes it off again. */
@@ -31,23 +32,27 @@ export async function leaving(id: string, who: string, notes: Notes, ask: Ask): 
   const m = await find(notes, who, id); if (!m) return null; const { account, work, key } = m, row = await queued(account, key); let there: string[] = [];
   // (still in its queue, and it can't be asked: it hasn't gone from there, as far as anyone could know)
   try { there = (await ask({ ids: [], keys: [key] })).there ?? []; } catch (e) { if (row === 'none' || ['offline', 'signed_out'].includes(failed(e).code)) throw e; }
-  if (there.includes(key)) { const of = names(account).of(work), o = await notes.get<Outcome>(of); if (o) await notes.set(of, { ...o, there: true }); told(id, 'sent'); throw new CallFailed('cannot', SENT); }
-  if (row !== 'waiting') return async () => {}; await queued(account, key, true); return () => queued(account, key, false);
+  const of = names(account).of(work), o = await notes.get<Outcome>(of), by = async (x?: string) => { const now = await notes.get<Outcome>(of); if (now) { const { by: _, ...rest } = now; await notes.set(of, x ? { ...rest, by: x } : rest); } };
+  if (there.includes(key)) { if (o) await notes.set(of, { ...o, there: true }); told(id, 'sent'); throw new CallFailed('cannot', SENT); }
+  // (the older Mail may have saved a draft of its own before the connection went, so there can be two of it here)
+  if (row === 'marked' && o?.by && o.by !== id) throw new CallFailed('cannot', TWIN);
+  if (row !== 'waiting') return async () => {}; await by(id); await queued(account, key, true); return async () => { await queued(account, key, false); await by(); };
 }
 /** It's been taken back: it's a draft again, and still waits there as it did. */
-export async function back(id: string, who: string, notes: Notes): Promise<void> { const m = await find(notes, who, id); if (m) await queued(m.account, m.key, false); }
+export async function back(id: string, who: string, notes: Notes): Promise<void> { const m = await find(notes, who, id); if (!m) return; await queued(m.account, m.key, false); const of = names(m.account).of(m.work), o = await notes.get<Outcome>(of); if (o?.by) { const { by: _, ...rest } = o; await notes.set(of, rest); } }
 
 /** Looks at each that's still a draft, as far as this device knew: one sent or thrown away from another device is marked here too, and one the older Mail has sent is
  *  said to be. True when any of them needs nobody any more. */
 export async function look(account: string, notes: Notes, ask: Ask): Promise<boolean> {
   const k = names(account), all: { id: string; at: string; key: string; o: Outcome; row: Row }[] = [], said: Record<string, 'sent' | 'maybe'> = {}; let settled = false;
-  for (const [id, work] of Object.entries(await lettersOf(notes, account))) { const at = k.of(work), o = await notes.get<Outcome>(at); if (o?.is === 'draft') all.push({ id, at, key: work.slice(MESSAGE.length), o, row: await queued(account, work.slice(MESSAGE.length)) }); }
+  for (const [id, work] of Object.entries(await lettersOf(notes, account))) if (!id.startsWith('g1_')) { const at = k.of(work), o = await notes.get<Outcome>(at); if (o?.is === 'draft') all.push({ id, at, key: work.slice(MESSAGE.length), o, row: await queued(account, work.slice(MESSAGE.length)) }); }
   for (let i = 0; i < all.length; i += 50) {
     const some = all.slice(i, i + 50), got = await ask({ ids: some.map((x) => x.id), keys: some.map((x) => x.key) }).catch(() => null);
     for (const { id, at, key, o, row } of some) {
       const now = got && (got.here.find((x) => x.id === id)?.state ?? 'gone'), there = !!o.there || !!got?.there?.includes(key);
       if (now && now !== 'draft' && row === 'waiting') await queued(account, key, true);
-      if (now === 'sent' || now === 'gone') { await notes.set(at, { ...o, is: now === 'sent' ? 'sent' : 'left' } satisfies Outcome); settled = true; continue; }
+      // (one sent as the older Mail is kept there, not here, so it's gone from here: only what was going is marked)
+      if (now === 'sent' || now === 'gone') { await notes.set(at, { ...o, is: now === 'sent' || row === 'marked' ? 'sent' : 'left' } satisfies Outcome); settled = true; continue; }
       if (there && !o.there) await notes.set(at, { ...o, there } satisfies Outcome); if (there) said[id] = 'sent'; else if (row === 'none' && !got?.there) said[id] = 'maybe';
     }
   }
