@@ -24,18 +24,19 @@ export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Sa
 export const FOLLOW: { id: Programmed; name: string; weeks: number; about: string }[] = PLANS.map((p) => ({ id: p.id as Programmed, name: p.name, weeks: p.weeks, about: p.about.replaceAll("'", '’') }));
 /** What InFlite's plan eases off for. The rest are days it works round. */
 const RIDDEN: ReadonlySet<Kind> = new Set(['sportive', 'race', 'tt']);
-const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'], inWords = (n: number) => WORDS[n] ?? String(n), sum = (days: number[]) => days.reduce((n, m) => n + m, 0), nextMonday = (today: string) => weekday(today) === 1 ? today : addDays(mondayOf(today), 7);
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'], inWords = (n: number) => WORDS[n] ?? String(n), FAR = 365, sooner = (a: Race, b: Race) => a.day < b.day ? -1 : 1, sum = (days: number[]) => days.reduce((n, m) => n + m, 0), nextMonday = (today: string) => weekday(today) === 1 ? today : addDays(mondayOf(today), 7);
 
 /* ---- beginning ---- */
-export const changing = (s: FitSettings) => s.plan.is !== 'none';
+/** There's one going. (One to follow that has had its last week is over, and the next is begun afresh.) */
+export const changing = (s: FitSettings, today: string) => s.plan.is !== 'none' && !(s.plan.is === 'programme' && endOf(s.plan) < today);
 /** The parts of their settings that this changes: one that's the same is the same plan, whatever else they've set. */
 export const baseOf = (s: FitSettings): string => JSON.stringify([s.plan, s.days, s.level, s.aim, s.mode, s.run, s.swim]);
 export const elsewhere = (d: PlanDraft, s: FitSettings) => d.base !== baseOf(s);
 /** Whether the plan would have to guess how fit they are: it goes by the last six weeks (packages/fit, `sparse`). */
 export const littleToGoBy = (f: Pick<Fitness, 'first' | 'form'>, today: string) => !f.first || daysFrom(f.first, today) < 28 || (f.form?.of ?? 0) < 6;
 export function newDraft(f: Fitness, races: readonly Race[], { today, now, id }: { today: string; now: number; /** for a race that isn't there yet */ id: string }): PlanDraft {
-  const s = f.settings, { plan } = s, r = f.race && races.find((x) => x.id === f.race!.id);
-  return { v: 1, at: now, on: changing(s) ? 'see' : 'for', been: changing(s), is: plan.is === 'programme' ? 'follow' : r && plan.is === 'rhythm' && r.day >= today ? 'event' : s.mode === 'hold' && plan.is === 'rhythm' ? 'hold' : 'fitter', race: r ? { id: r.id, kind: r.kind, day: r.day, name: r.name } : { id, kind: 'sportive', day: '', name: '' }, follow: plan.is === 'programme' ? { id: plan.id, from: plan.from } : { id: 'ftp', from: nextMonday(today) },
+  const s = f.settings, going = changing(s, today), plan = going ? s.plan : { is: 'none' as const }, near = races.filter((x) => x.day >= today && daysFrom(today, x.day) <= FAR && !x.result).sort(sooner), r = near.find((x) => RIDDEN.has(x.kind)) ?? near[0];
+  return { v: 1, at: now, on: going ? 'see' : 'for', been: going, is: plan.is === 'programme' ? 'follow' : plan.is === 'none' ? 'fitter' : s.mode === 'hold' ? 'hold' : r ? 'event' : 'fitter', race: r ? { id: r.id, kind: r.kind, day: r.day, name: r.name } : { id, kind: 'sportive', day: '', name: '' }, follow: plan.is === 'programme' ? { id: plan.id, from: plan.from } : { id: 'ftp', from: nextMonday(today) },
     days: s.days, level: s.level, aim: s.aim, run: s.run, swim: s.swim, numbers: { ftp: '', heart: '' }, asks: (['ftp', 'heart'] as const).filter((n) => !f.numbers[n]), little: littleToGoBy(f, today), base: baseOf(s), since: plan.is === 'rhythm' ? plan.since : null };
 }
 /** One that was begun on this device, for a week. A day to begin on that has gone by is moved to one that hasn't. */
@@ -47,14 +48,17 @@ export function keptDraft(x: unknown, now: number, today?: string): PlanDraft | 
 export const stepsOf = (d: PlanDraft): Step[] => ['for', ...d.is === 'follow' ? [] : ['when', ...d.little ? ['now'] : []], ...d.asks.length ? ['numbers'] : [], ...d.is === 'follow' ? [] : ['lean'], 'see'] as Step[];
 export const stepSaid = (d: PlanDraft, on: Step) => { const all = stepsOf(d); return `Step ${all.indexOf(on) + 1} of ${all.length}`; };
 export const after = (d: PlanDraft, on: Step): Step | null => stepsOf(d)[stepsOf(d).indexOf(on) + 1] ?? null, before = (d: PlanDraft, on: Step): Step | null => stepsOf(d)[stepsOf(d).indexOf(on) - 1] ?? null;
-export type Wrong = Partial<Record<'day' | 'days' | 'ftp' | 'heart', string>>;
+export type Wrong = Partial<Record<'day' | 'from' | 'days' | 'ftp' | 'heart', string>>;
 const RANGE = { ftp: [50, 600, ' watts'], heart: [80, 230, ''] } as const, read = (t: string) => { const n = Number(t.trim().replace(',', '.')); return t.trim() ? n : null; };
 /** Why this one can't be left yet, beside what it's about. */
 export function wrongIn(d: PlanDraft, on: Step, today: string): Wrong {
-  if (on === 'for' && d.is === 'event') { const { day } = d.race; return !isDay(day) ? { day: 'Choose the day it’s on.' } : day < today ? { day: 'That day has passed. Choose one to come.' } : daysFrom(today, day) > 365 ? { day: 'Come back nearer the time, or choose Get fitter.' } : {}; }
+  if (on === 'for' && d.is === 'event') { const { day } = d.race; return !isDay(day) ? { day: 'Choose the day it’s on.' } : day < today ? { day: 'That day has passed. Choose one to come.' } : daysFrom(today, day) > FAR ? { day: 'Come back nearer the time, or choose Get fitter.' } : {}; }
+  if (on === 'for' && d.is === 'follow' && endOf(d.follow) < today) return { from: 'It would be over by now. Choose a later day.' };
   if (on === 'when' && !sum(d.days)) return { days: 'Say how long you have on at least one day.' };
   return on === 'numbers' ? Object.fromEntries(d.asks.flatMap((k) => { const n = read(d.numbers[k]), [from, to, unit] = RANGE[k]; return n === null || n >= from && n <= to ? [] : [[k, `That’s usually between ${from} and ${to}${unit}.`]]; })) : {};
 }
+/** The first question whose answer won't do: one that's left by its neighbour's row, or a day that has gone by since. There's nothing to see until it's put right. */
+export const lacking = (d: PlanDraft, today: string): Step | null => stepsOf(d).find((s) => Object.keys(wrongIn(d, s, today)).length) ?? null;
 
 /* ---- in words ---- */
 export const raceName = (r: PlanDraft['race']) => r.name.trim() || KINDS.find((k) => k.value === r.kind)!.one.replace(/^An? /, '').replace(/^./, (c) => c.toUpperCase());
@@ -66,6 +70,11 @@ export function raceSaid(d: PlanDraft, today: string): string | null {
 }
 /** The Mondays one to follow can begin on: this week's, and the next eight. */
 export function startsFor(today: string): { value: string; label: string }[] { const m = mondayOf(today); return Array.from({ length: 9 }, (_, i) => addDays(m, i * 7)).map((value, i) => ({ value, label: !i ? value === today ? 'Today' : 'This week, what’s left of it' : `${i === 1 ? 'Next ' : ''}Monday${i === 1 ? ',' : ''} ${dateName(value, today)}` })); }
+/** Another of them begins at its beginning; the one that's going, when it did. */
+export function following(d: PlanDraft, id: Programmed, today: string): PlanDraft['follow'] {
+  const [was] = JSON.parse(d.base) as [FitSettings['plan']], { from } = d.follow; if (was.is === 'programme' && was.id === id && endOf(was) >= today) return { id, from: was.from };
+  return { id, from: startsFor(today).some((x) => x.value === from) && !(was.is === 'programme' && was.from === from) ? from : nextMonday(today) };
+}
 const planned = (id: Programmed) => FOLLOW.find((x) => x.id === id)!;
 export const endOf = (f: PlanDraft['follow']) => addDays(mondayOf(f.from), planned(f.id).weeks * 7 - 1), followSaid = (f: PlanDraft['follow'], today: string) => `It ends on Sunday ${dateName(endOf(f), today)}.`;
 /** "5 h 30 min a week over four days. Rest on Monday, Wednesday and Friday." */
@@ -92,8 +101,10 @@ export function settingsOf(d: PlanDraft, today: string): Partial<FitSettings> {
 /** The race it's for, with everything else that was set for that day. Null when there's none, or nothing about it has changed. */
 export function raceBody(d: PlanDraft, races: readonly Race[], zone: string): { id: string; body: SendBody<'races.set'> } | null {
   if (d.is !== 'event') return null; const had = races.find((r) => r.id === d.race.id), { kind, day } = d.race, name = raceName(d.race).slice(0, 80); if (had && had.kind === kind && had.day === day && had.name === name) return null;
-  const { id: _, item: __, plan: ___, revision = 0, starts, ...more } = had ?? { id: '', item: null, plan: undefined }; return { id: d.race.id, body: { ...more, revision, name, kind, day, ...(starts ? { starts: instantOn(zone, day, timeAt(zone, starts)) } : {}) } };
+  const { revision = 0, starts, ...more } = had ? raceAs(had, had.revision) : {}; return { id: d.race.id, body: { ...more, revision, name, kind, day, ...(starts ? { starts: instantOn(zone, day, timeAt(zone, starts)) } : {}) } };
 }
+/** All that's set for one, as it's sent. (Its pacing isn't in the list, and stays as it is when it isn't said.) */
+export function raceAs({ id: _, item: __, plan: ___, ...r }: Race, revision: number): SendBody<'races.set'> { return { ...r, revision }; }
 
 /* ---- seeing it ---- */
 export type Phase = 'base' | 'build' | 'race' | 'taper' | 'easier'; export interface Week { from: string; minutes: number; load: number; phase: Phase | null; /** its days are chosen; otherwise it's roughly how it will go */ chosen: boolean }
@@ -117,8 +128,8 @@ export function weeksSummary(all: Week[], d: PlanDraft, today: string): string {
   return d.is === 'event' ? n === 1 ? `${raceName(d.race)} is this week, on ${weekdayName(d.race.day)}.` : `${cap(weeks)} to ${raceName(d.race)} on ${dateName(d.race.day, today)}, ${long}.` : `The next ${weeks}, ${long}, with a lighter one every fourth.`;
 }
 /** The others that are in their races, which a plan eases off for whatever else it's for. */
-const ridden = (d: PlanDraft, races: readonly Race[], today: string) => races.filter((r) => RIDDEN.has(r.kind) && r.day >= today && r.id !== d.race.id).sort((a, b) => a.day < b.day ? -1 : 1);
-export const alsoSaid = (d: PlanDraft, races: readonly Race[], today: string): string | null => { const all = races.find((r) => r.id === d.race.id && r.day >= today && d.is !== 'event' && RIDDEN.has(r.kind)), [r] = [...all ? [all] : [], ...ridden(d, races, today)].sort((a, b) => a.day < b.day ? -1 : 1); return !r || d.is === 'event' && r.day > d.race.day ? null : `${r.name} on ${dateName(r.day, today)} is in your races, so ${d.is === 'follow' ? 'the days beside it are easier' : `the plan eases off for it${d.is === 'event' ? ' first' : ''}`}.`; };
+const ridden = (d: PlanDraft, races: readonly Race[], today: string) => races.filter((r) => RIDDEN.has(r.kind) && r.day >= today && !(d.is === 'event' && r.id === d.race.id)).sort(sooner);
+export const alsoSaid = (d: PlanDraft, races: readonly Race[], today: string): string | null => { const [r] = ridden(d, races, today); return !r || d.is === 'event' && r.day > d.race.day ? null : `${r.name} on ${dateName(r.day, today)} is in your races, so ${d.is === 'follow' ? 'the days beside it are easier' : `the plan eases off for it${d.is === 'event' ? ' first' : ''}`}.`; };
 /** InFlite works out a plan with the races it has, so the days beside one that isn't in yet are as if it weren't there. */
 export const closeSaid = (d: PlanDraft, races: readonly Race[], today: string): string | null => { const r = d.race; return d.is === 'event' && RIDDEN.has(r.kind) && daysFrom(today, r.day) < 18 && !races.some((x) => x.id === r.id && x.day === r.day && x.kind === r.kind) ? `These days are from before ${raceName(r)} is in your plan. The ones nearest to it get easier once it is.` : null; };
 export const firstDays = (d: PlanDraft, { sessions }: Pick<Preview, 'sessions'>, today: string): { day: string; sessions: Session[]; race: string | null }[] => Array.from({ length: 7 }, (_, i) => addDays(today, i)).map((day) => ({ day, sessions: sessions.filter((s) => s.day === day), race: d.is === 'event' && d.race.day === day ? raceName(d.race) : null }));

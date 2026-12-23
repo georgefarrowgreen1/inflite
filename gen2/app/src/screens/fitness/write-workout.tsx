@@ -11,7 +11,7 @@ import { Failed, Gone, NeedsConnection } from '../../parts/state.tsx';
 import { KINDS, begun, blank, bodyOf, draftFrom, fine, keptWorkout, whichOf, wrongWith, type Kind, type WorkoutDraft } from './workout-draft.ts';
 import { sportName } from './week.ts';
 
-export default function WriteWorkout({ query }: ScreenProps) { const which = whichOf(query); return <Begin key={which} which={which} id={query.change ?? query.from ?? null} how={query.change ? 'change' : 'copy'} />; }
+export default function WriteWorkout({ query }: ScreenProps) { const which = whichOf(query); /* (each file that's brought in is looked at afresh, though the last is still open) */ return <Begin key={`${which} ${query.file ?? ''}`} which={which} id={query.change ?? query.from ?? null} how={query.change ? 'change' : 'copy'} />; }
 /** What it begins as: what they'd written before, or the one it's made from. */
 function Begin({ which, id, how }: { which: string; id: string | null; how: 'change' | 'copy' }) {
   const [had, set] = useState<WorkoutDraft | null | undefined>(undefined), of = useRoute('workouts.get', id ? { params: { id } } : null), all = useRoute('workouts.list', {}), w = of.data?.workout ?? all.data?.workouts.find((x) => x.id === id);
@@ -22,7 +22,7 @@ function Begin({ which, id, how }: { which: string; id: string | null; how: 'cha
 }
 const TITLES = { new: 'Write a workout', copy: 'Copy and change', change: 'Change it', file: 'Bring it in' } as const;
 function Write({ which, first, again }: { which: string; first: WorkoutDraft; /** they began this before now */ again?: boolean }) {
-  const [d, put] = useState(first), [old, seen] = useState(!!again), [tried, trying] = useState(false), doing = useDoing(), used = usedOf(useRoute('fitness.get', {}).data?.numbers), wrong = wrongWith(d), body = bodyOf(d, d.id ?? 'own-new'), rides = d.sport !== 'strength'; useTitle(TITLES[d.from]);
+  const [mine, put] = useState(again ? first : null), d = mine ?? first /* (until it's touched it goes by what InFlite says, which may still be on its way) */, [old, seen] = useState(!!again), [tried, trying] = useState(false), doing = useDoing(), used = usedOf(useRoute('fitness.get', {}).data?.numbers), wrong = wrongWith(d), body = bodyOf(d, d.id ?? 'own-new'), rides = d.sport !== 'strength'; useTitle(TITLES[d.from]);
   const hold = (x: WorkoutDraft | null) => { void kept.set(which, x && begun(x) ? x : undefined); }, set = (p: Partial<WorkoutDraft>) => { const x = { ...d, ...p, at: Date.now() }; put(x); hold(x); };
   const afresh = () => { hold(null); if (d.from === 'new') { put(blank(Date.now())); seen(false); trying(false); } else go('/fitness/workouts', { replace: true }); };
   const keep = async () => { trying(true); if (!fine(wrong)) return; const id = d.id ?? `own-${newId('key')}`; if (!d.id) set({ id }); // (kept with its name before it's sent, so that trying again doesn't make two)
@@ -31,7 +31,7 @@ function Write({ which, first, again }: { which: string; first: WorkoutDraft; /*
   return <Detail title={TITLES[d.from]} lead={is ? sizeOf(is, d.sport) : undefined}><Stack gap={4}>
     {old && begun(first) && <Banner action={<Button onClick={afresh}>{d.from === 'new' ? 'Start again' : 'Leave it as it was'}</Button>}>This is where you left it.</Banner>}
     <Field label="Name" value={d.name} onInput={(name) => set({ name })} maxLength={60} error={tried && wrong.name ? wrong.name : undefined} />
-    {d.from === 'new' || d.from === 'copy' ? <Choice label="Sport" value={d.sport} onChange={(sport) => set({ sport, ...(sport === 'strength' ? { kind: 'Strength' } : {}) })} options={[...(['ride', 'run', 'swim'] as const), ...(first.sport === 'strength' ? ['strength' as const] : [])].map((value) => ({ value: value as WorkoutDraft['sport'], label: sportName(value) }))} /> : null}
+    {d.from === 'new' || d.from === 'copy' ? <Choice label="Sport" value={d.sport} onChange={(sport) => set({ sport, ...(sport === 'strength' ? { kind: 'Strength' } : d.kind === 'Strength' ? { kind: 'Endurance' } : {}) })} options={[...(['ride', 'run', 'swim'] as const), ...(first.sport === 'strength' ? ['strength' as const] : [])].map((value) => ({ value: value as WorkoutDraft['sport'], label: sportName(value) }))} /> : null}
     <Select label="What it’s for" value={d.kind} onChange={(kind) => set({ kind })} options={KINDS.map((k) => ({ value: k as Kind, label: k }))} />
     {rides && shown.length > 0 && <Card><Shape label={`What you’ve written${is ? `, ${sizeOf(is, d.sport)}` : ''}`} steps={shown} levels={levelsFor(d.sport)} format={(n) => hardSaid(d.sport, n, used).replace(/ (a km|a mile|for 100 m)$/, '')} /></Card>}
     <StepEditor steps={d.steps} onChange={(steps) => set({ steps })} wrong={tried ? wrong.steps : {}} zones={zonesFor(d.sport)} said={farSaid} />

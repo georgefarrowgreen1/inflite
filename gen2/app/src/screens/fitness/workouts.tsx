@@ -20,8 +20,8 @@ import { sportName } from './week.ts';
 export default function Workouts(p: ScreenProps) { return p.params.is === 'workout' ? <One id={p.params.id!} /> : <All />; }
 /** What InFlite calls it, however a file or 1.0 wrote it. */
 const kindSaid = (w: Pick<Workout, 'kind'>) => KINDS.find((k) => isKind(w, k)) ?? cap(w.kind);
-/** "Ride, Tempo, 68 min, load 72", with Strength said once. */
-const lineSaid = (w: Kept, sport: boolean) => [...new Set([...sport ? [sportName(w.sport)] : [], kindSaid(w), sizeOf(w.is, w.sport)])].join(', ');
+/** "Ride, Tempo, 1 h 8 min, load 72", with Strength said once. */
+const lineSaid = (w: Kept, sport: boolean) => [...new Set([...sport ? [sportName(w.sport)] : [], kindSaid(w), sizeOf(w.is, w.sport)])].filter(Boolean).join(', ');
 const useNumbers = (): Used => usedOf(useRoute('fitness.get', {}).data?.numbers);
 
 /* ---- all of them ---- */
@@ -39,7 +39,7 @@ const Group = ({ name, all, used }: { name: string; all: Kept[]; used: Used }) =
 /** A file becomes one that's being written, so that it's looked at before it's kept. */
 function BringIn() {
   const doing = useDoing();
-  const bring = ([file]: File[]) => { if (file) void doing.run(async () => { const { workout } = await call('workouts.read', { query: { name: file.name.slice(-255) }, body: file }); await kept.set('workout:file', draftFrom(workout, 'file', Date.now())); go('/fitness/workouts/new?file=yes'); }); };
+  const bring = ([file]: File[]) => { if (file) void doing.run(async () => { const { workout } = await call('workouts.read', { query: { name: file.name.slice(-255) }, body: file }); const now = Date.now(); await kept.set('workout:file', draftFrom(workout, 'file', now)); go(`/fitness/workouts/new?file=${now}`); }); };
   return <><FileButton accept=".zwo,.erg,.mrc,.fit" glyph="file" disabled={!!doing.busy || !online.value} onPick={bring}>{doing.busy ? 'Reading it' : 'Bring one in'}</FileButton><NeedsConnection>Bringing a file in needs a connection.</NeedsConnection><Trouble of={doing.error} /></>;
 }
 

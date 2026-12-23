@@ -3,7 +3,7 @@
 import type { AnswerOf, Fitness, Workout, WorkoutStep } from '@inflite/contract';
 import type { LevelNames, ReadStep, ShapeStep } from '@inflite/ui';
 import { flatten, type Used } from '@inflite/fit';
-import { KINDS, ZONES, lengthSaid, zoneOf, type Length, type Zone } from '@inflite/ui/more/written.ts';
+import { KINDS, ZONES, lengthSaid, minutesSaid, zoneOf, type Length, type Zone } from '@inflite/ui/more/written.ts';
 import { lengthName, longWay } from '../words.ts';
 export type { Used } from '@inflite/fit';
 /** One of InFlite's or of theirs, with how long and how hard it is. */
@@ -34,8 +34,8 @@ export function farSaid(l: Length): string { const { metres: per, one, many } = 
 const paced = (secs: number, share: number, far = 1) => clock(secs / Math.max(.1, share) * far);
 /** What a share of threshold comes to: "238 W", "4:45 a km", or "95%" with no number to go by. */
 export const hardSaid = (sport: Workout['sport'], share: number, n: Used): string => sport === 'ride' && n.ftp ? `${Math.round(share * n.ftp)} W` : sport === 'run' && n.run ? `${paced(n.run, share, longWay().metres / 1000)} a ${longWay().one}` : sport === 'swim' && n.swim ? `${paced(n.swim, share)} for 100 m` : `${Math.round(share * 100)}%`;
-/** "68 min, load 72" */
-export const sizeOf = (is: Kept['is'], sport?: Workout['sport']) => [lengthName(is.minutes), is.load > 0 && sport !== 'strength' && `load ${is.load}`].filter(Boolean).join(', ');
+/** "1 h 8 min, load 72" */
+export const sizeOf = (is: Kept['is'], sport?: Workout['sport']) => [is.minutes > 0 && minutesSaid(is.minutes), is.load > 0 && sport !== 'strength' && `load ${is.load}`].filter(Boolean).join(', ');
 
 /* ---- step by step ---- */
 const CUES = { warmup: 'Spin up gradually. Nothing hard yet.', cooldown: 'Ease right off and spin the legs out.', rest: 'Spin easy and let your breathing settle.' } as const, ZONE_CUES = ['Very easy: barely pressing on the pedals.', 'You could talk in full sentences.', 'Comfortably hard: steady pressure, breathing deep.', 'Hard but steady: a few words at a time.', 'As hard as you can hold for the whole effort.', 'Very hard and short: everything but a sprint.', 'All out, from a rolling start.'];

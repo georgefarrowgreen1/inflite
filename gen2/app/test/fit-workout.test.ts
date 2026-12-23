@@ -42,7 +42,7 @@ test('a run’s zones are a run’s: easy is easy, and threshold is what they ca
   for (const w of WORKOUTS) for (const x of r.drawnOf(w as unknown as Workout, N)) assert.ok(r.levelsFor(w.sport as Workout['sport'])[x.level], w.id);
 });
 test('how long and how hard in a line, and the numbers as the sums want them', () => {
-  assert.equal(r.sizeOf({ minutes: 68, load: 72, intensity: .8, hard: true }), '68 min, load 72'); assert.equal(r.sizeOf({ minutes: 150, load: 0, intensity: 0, hard: false }), '2 h 30 min'); assert.equal(r.sizeOf({ minutes: 27, load: 20, intensity: .6, hard: false }, 'strength'), '27 min', 'a load means nothing for strength'); assert.deepEqual(r.usedOf(fitness.numbers), { ftp: 250, heart: 168, max: 188 }); assert.deepEqual(r.usedOf(undefined), {});
+  assert.equal(r.sizeOf({ minutes: 68, load: 72, intensity: .8, hard: true }), '1 h 8 min, load 72'); assert.equal(r.sizeOf({ minutes: 150, load: 0, intensity: 0, hard: false }), '2 h 30 min'); assert.equal(r.sizeOf({ minutes: 27, load: 20, intensity: .6, hard: false }, 'strength'), '27 min', 'a load means nothing for strength'); assert.equal(r.sizeOf({ minutes: 0, load: 0, intensity: 0, hard: false }), ''); assert.deepEqual(r.usedOf(fitness.numbers), { ftp: 250, heart: 168, max: 188 }); assert.deepEqual(r.usedOf(undefined), {});
 });
 
 test('where one can be sent goes by what it is, and each says what to do there', () => {
