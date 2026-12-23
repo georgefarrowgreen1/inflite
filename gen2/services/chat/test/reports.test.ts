@@ -47,8 +47,8 @@ test('only the owner reads them, and says one’s dealt with', async () => {
   await w.DB.prepare('DELETE FROM people WHERE account = ?1').bind(TOM).run(); assert.equal((await reports())[0]!.about.name, 'Someone who’s left');
 });
 test('pressed again after an answer that was lost, it’s the one report; something more is another', async () => {
-  const { w, says, reports } = await talk(), one = await says({ v: 1, t: 'Pay me or else' }), two = await says({ v: 1, t: 'I mean it' }); for (const x of [about([one]), about([one]), about([one, two]), about([one], { note: 'And again today' })]) await w.ok(MAYA, 'chat.report', x);
-  const all = await reports(); assert.deepEqual(all.map((r) => [r.said.length, r.note]).sort(), [[1, 'And again today'], [1, undefined], [2, undefined]]); assert.equal(w.told.length, 3, 'and told of once each');
+  const { w, says, reports } = await talk(), one = await says({ v: 1, t: 'Pay me or else' }), two = await says({ v: 1, t: 'I mean it' }), told: number[] = []; for (const x of [about([one]), about([one]), about([one, two]), about([one], { note: 'And again today' })]) { await w.ok(MAYA, 'chat.report', x); told.push(w.told.length); }
+  const all = await reports(); assert.deepEqual(all.map((r) => [r.said.length, r.note]).sort(), [[1, undefined], [1, 'And again today'], [2, undefined]]); assert.deepEqual(told, [1, 0, 1, 1], 'and told of once each');
   for (const r of all) await w.ok(OWNER, 'chat.report.done', { params: { id: r.id } }); await w.ok(MAYA, 'chat.report', about([one])); assert.equal((await reports()).length, 4, 'one that was dealt with, and it’s happened again');
 });
 test('twenty a day, wherever chats live, and the owner’s known from when they last opened it', async () => {

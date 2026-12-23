@@ -66,7 +66,7 @@ ${b64('%PDF')}
   assert.match(l.text, /Café at eight/); assert.match(l.html, /Café at eight –/); assert.deepEqual(l.files.map((f) => [f.name, f.cid?.replace(/[<>]/g, '') ?? null]), [['logo.png', 'logo@x'], ['Menü.pdf', null]]);
 });
 test('letters from other alphabets, however they were coded', async () => {
-  const l = await take(new Uint8Array(Buffer.concat([Buffer.from('From: =?ISO-2022-JP?B?GyRCJDMkcyRLJEEkTxsoQg==?= <a@lane.example>\r\nTo: ada@me.inflite.ai\r\nSubject: =?windows-1251?Q?=CF=F0=E8=E2=E5=F2?=\r\nContent-Type: text/plain; charset=Shift_JIS\r\nContent-Transfer-Encoding: 8bit\r\n\r\n'), Buffer.from([0x93, 0x8c, 0x8b, 0x9e])]))); assert.deepEqual([l.from.name, l.subject, l.text.trim()], ['こんにちは', 'Привет', '東京']);
+  const l = await take(new Uint8Array(Buffer.concat([Buffer.from('From: =?ISO-2022-JP?B?GyRCJDMkcyRLJEEkTxsoQg==?= <a@lane.example>\r\nTo: ada@inflite.ai\r\nSubject: =?windows-1251?Q?=CF=F0=E8=E2=E5=F2?=\r\nContent-Type: text/plain; charset=Shift_JIS\r\nContent-Transfer-Encoding: 8bit\r\n\r\n'), Buffer.from([0x93, 0x8c, 0x8b, 0x9e])]))); assert.deepEqual([l.from.name, l.subject, l.text.trim()], ['こんにちは', 'Привет', '東京']);
 });
 /** One property of Outlook's, and a whole winmail.dat, made as it makes them. */
 const u32 = (n: number) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; }, u16 = (n: number) => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b; }, part = (level: number, id: number, d: Uint8Array) => Buffer.concat([Buffer.from([level]), u32(id), u32(d.length), d, u16(d.reduce((a, x) => a + x, 0) & 0xffff)]);
@@ -92,7 +92,7 @@ test('a very big message has its words cut, never its files', async () => {
 });
 test('every awkward message there is can be read and kept, with nothing in it that could run', async () => {
   const w = world(); await w.t.ok(w.ada, 'mail.claim', { body: { name: 'ada' } }); const files = ['generated', 'mail-parser', 'postal-mime'].flatMap((d) => readdirSync(`${folder}/${d}`, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && !/\.txt$/.test(f.name)).map((f) => `${f.parentPath}/${f.name}`)); assert.ok(files.length > 300);
-  for (const f of files) assert.equal(await w.deliver(readFileSync(f), 'ada@me.inflite.ai', 'x@lane.example', now), null, f);
+  for (const f of files) assert.equal(await w.deliver(readFileSync(f), 'ada@inflite.ai', 'x@lane.example', now), null, f);
   let next: string | undefined, n = 0; const ids = new Set<string>();
   for (const box of ['inbox', 'spam'] as const) { next = undefined; do { const l: Awaited<ReturnType<typeof w.t.ok<'mail.list'>>> = await w.t.ok(w.ada, 'mail.list', { query: { box, limit: 100, ...(next ? { cursor: next } : {}) } }); next = l.next ?? undefined; for (const t of l.threads) { assert.ok(!ids.has(t.id), 'twice'); ids.add(t.id); let older: string | null = null; do { const c: Awaited<ReturnType<typeof w.t.ok<'mail.thread'>>> = await w.t.ok(w.ada, 'mail.thread', { params: { id: t.id }, query: older ? { older } : {} }); older = c.older; for (const m of c.messages) { n++; assert.ok(!/<script|\son\w+\s*=|javascript:|<iframe|<form/i.test((m.html ?? '').replace(/>[^<]*/g, '>')), t.subject); } } while (older); } } while (next); }
   assert.ok(n > 300, `${n} of ${files.length}`);

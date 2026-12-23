@@ -11,7 +11,7 @@ What to do, in order, to put InFlite 2 at `2.inflite.ai` beside the first genera
 | 1 | Builder | The checks pass (`npm run check`, or the InFlite 2 checks on GitHub). |
 | 2 | Owner | [Staging](staging.md) is made, has been used, and going back has been tried on it. |
 | 3 | Owner | Decide who’s let in first. One person, for two weeks, is a good start. **Anyone with a first-generation account can sign in as soon as it’s live**, invited or not, so give the address only to those you want to start. |
-| 4 | Owner | Decide about InFlite addresses. Each needs a rule of its own (below), so it can wait. |
+| 4 | Builder | Nobody can choose an InFlite address yet, so `CHOOSE_ADDRESS` isn’t in `services/mail/wrangler.jsonc`. |
 
 ## 1. The first generation’s side
 
@@ -136,18 +136,17 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 
 *To go back:* stop using `2.inflite.ai`. What was made in a private space for an app the first generation has is there too. Sealed notes, shared spaces and anything it has no idea of are only here: Settings can give you a copy of all of it first.
 
-## 5. Mail for InFlite addresses
+## 5. Mail from InFlite
 
-Cloudflare only lets a whole domain have one rule for every address, and `inflite.ai`’s belongs to the first generation’s Mail. **Leave that rule alone.** Addresses at `me.inflite.ai` need a rule each, up to 200.
+InFlite sends some mail itself: codes, invitations, and word of what’s happened to an account. It comes from `noreply@inflite.ai`, and `inflite.ai` is already set up to send, so there’s nothing to add.
 
-1. **Owner.** In Email Routing for `inflite.ai`, open Settings and add the subdomain `me.inflite.ai`.
-2. **Owner.** In Email Sending, add `me.inflite.ai`.
-3. **Owner.** For each person who has chosen an address, add a rule that sends that address to the Worker `inflite2-mail`. Until it’s there, mail to it doesn’t arrive.
-4. Send a message each way, with a file.
+1. **Owner.** In Email Routing for `inflite.ai`, check that the rule for every other address still sends to the Worker `inflite-email`, and that no rule sends to `inflite2-mail`. **Leave both as they are**: all mail to `inflite.ai` belongs to the first generation’s Mail, answers to `noreply` too.
+2. **Builder.** `npm run ready -- live` says that mail can be sent from `inflite.ai`, and that no mail is sent here.
+3. **Owner.** In Settings, under You, open Email, have a code sent to an address of yours, and see that it comes from `noreply@inflite.ai`.
 
-*To go back:* turn the rule off. The rule for `inflite.ai` was never touched.
+*To go back:* there’s nothing to undo. Going back to an earlier version takes the name it sent from with it.
 
-For more than a few people, use a domain of InFlite’s own instead, with one rule for every address, and set it as `MAIL_DOMAIN` in `services/mail/wrangler.jsonc` before anyone has an address.
+**Nobody can choose an InFlite address yet.** People read and write mail here by connecting a mailbox they have already. Choosing one opens with `CHOOSE_ADDRESS` in `services/mail/wrangler.jsonc`, in 2.3, once mail to `inflite.ai` comes straight here. Don’t set it before then: mail to a new address would go to the first generation’s Mail. Anyone who chose one at the name used before keeps the record of it, and isn’t shown it, as no mail ever reached it.
 
 ## 6. The iPhone app
 
@@ -215,7 +214,7 @@ It looks at [the status page](status.md) too, in a job of its own, once there is
 - **Errors** in each Worker, above all `inflite2-web`. More than a few in an hour is worth reading.
 - **The queue `inflite2-jobs-dead`.** It should be empty. Anything there is work that was given up on.
 - **`inflite-apps` and `inflite-email`.** InFlite 2 asks them for things, so a rise in their errors or use may be ours.
-- **Mail**, once there are addresses: one message each way every few days.
+- **Mail**: one message each way, by a connected mailbox, every few days.
 - **Each person**, once a week: is anything missing here that they go back to the old one for?
 
 Go back if people can’t sign in, if anything’s missing that was there before, or if the first generation gets slower. Write down what happened before trying again.

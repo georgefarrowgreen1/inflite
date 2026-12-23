@@ -16,6 +16,8 @@ const listed = (at) => { try { return jsonc(readFileSync(at, 'utf8')).vars.HUB_O
 const quiet = async (p) => { try { return await p; } catch { return null; } };
 const asker = (get) => (url, o) => quiet(get(url, { redirect: 'manual', signal: AbortSignal.timeout(10_000), ...o }));
 const inShell = (site) => site.env ? ` --env ${site.env}` : ' --env=""';
+/** Whether Email Sending's list has this very name, and turned on. */
+const canSend = (list, domain) => list.split('\n').some((l) => { const [, name, on] = l.split('│').map((x) => x.trim()); return name === domain && on === 'yes'; });
 /** Whether someone's signed in to Cloudflare here. */
 const signedIn = async (site, run, say) => { if (jsonIn((await run(site, 'web', ['whoami', '--json'])).out)?.loggedIn) return true; say('release', 'You aren’t signed in to Cloudflare here.', 'npx wrangler login, or set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.'); return false; };
 /** The databases of these services. Returns those that the next release gives something new. */
@@ -84,19 +86,20 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
     }
 
     // (only a whole domain can have a rule for every address, and this one's belongs to the first generation's Mail)
-    const domain = S.mail.vars.MAIL_DOMAIN, to = S.mail.name, r = await run(site, 'mail', ['email', 'routing', 'rules', 'list', ZONE]);
+    // (until people can choose an address here, nothing should come: it would only be turned away)
+    const domain = S.mail.vars.MAIL_DOMAIN, chosen = S.mail.vars.CHOOSE_ADDRESS === '1', to = S.mail.name, r = await run(site, 'mail', ['email', 'routing', 'rules', 'list', ZONE]);
     if (!r.ok) say('unsure', `Where mail for ${domain} goes.`); else {
-      const rules = r.out.split(/^(?=Rule: )/m).filter((x) => x.startsWith('Rule: ')), ours = rules.filter((x) => new RegExp(`\\bto:[^\\s,]+@${domain.replaceAll('.', '\\.')}(?![\\w.-])`).test(x) && x.includes(`worker:${to}`) && /Enabled: +true/.test(x)).length;
-      ours ? say('done', `Mail for ${ours === 1 ? 'one address' : `${ours} addresses`} at ${domain} comes to InFlite. Each new address needs a rule of its own.`) : say('open', `No address at ${domain} has mail sent to InFlite yet.`, `In Email Routing, add a rule for each address, sent to the Worker ${to}.`);
-      if (new RegExp(`^Catch-all rule:.*worker:${to}\\b`, 'm').test(r.out)) say('open', `Every other address at ${ZONE} is sent here too, so the first generation’s Mail gets nothing.`, 'In Email Routing, send the catch-all back to the Worker inflite-email.');
+      const here = r.out.split(/^(?=Rule: )/m).filter((x) => x.startsWith('Rule: ') && new RegExp(`worker:${to}(?![\\w-])`).test(x) && /Enabled: +true/.test(x)), ours = here.filter((x) => new RegExp(`\\bto:[^\\s,]+@${domain.replaceAll('.', '\\.')}(?![\\w.-])`).test(x)).length, all = new RegExp(`^Catch-all rule:.*worker:${to}\\b`, 'm').test(r.out);
+      if (!chosen) { if (here.length) say('open', `Mail for ${here.length === 1 ? 'one address' : `${here.length} addresses`} is sent to InFlite, where nobody has an address yet, so it’s turned away.`, `In Email Routing, take away each rule that sends to the Worker ${to}.`); else if (!all) say('done', 'Nobody has an InFlite address yet, and no mail is sent here.'); } else ours ? say('done', `Mail for ${ours === 1 ? 'one address' : `${ours} addresses`} at ${domain} comes to InFlite. Each new address needs a rule of its own.`) : say('open', `No address at ${domain} has mail sent to InFlite yet.`, `In Email Routing, add a rule for each address, sent to the Worker ${to}.`);
+      if (all) say('open', `Every other address at ${ZONE} is sent here too, so the first generation’s Mail gets nothing.`, 'In Email Routing, send the catch-all back to the Worker inflite-email.');
     }
     const sends = await run(site, 'mail', ['email', 'sending', 'list', ZONE]);
-    if (!sends.ok) say('unsure', `Whether mail can be sent from ${domain}.`); else sends.out.includes(domain) ? say('done', `Mail can be sent from ${domain}.`) : say('open', `Mail can’t be sent from ${domain} yet.`, `In Email Sending, add ${domain}.`);
+    if (!sends.ok) say('unsure', `Whether mail can be sent from ${domain}.`); else canSend(sends.out, domain) ? say('done', `Mail can be sent from ${domain}.`) : say('open', `Mail can’t be sent from ${domain} yet.`, `In Email Sending, add ${domain}.`);
   }
 
   /* ---- outside ---- */
-  const domain = S.mail.vars.MAIL_DOMAIN, servers = await mx(domain).catch((e) => ['ENODATA', 'ENOTFOUND'].includes(e.code) ? [] : null);
-  if (!servers) say('unsure', `Whether ${domain} can be sent mail.`); else servers.some((m) => /\.mx\.cloudflare\.net\.?$/i.test(m.exchange)) ? say('done', `${domain} can be sent mail.`) : say('open', `${domain} can’t be sent mail yet.`, `In Email Routing for ${ZONE}, open Settings and add the subdomain ${domain}.`);
+  const domain = S.mail.vars.MAIL_DOMAIN, whole = domain === ZONE, servers = await mx(domain).catch((e) => ['ENODATA', 'ENOTFOUND'].includes(e.code) ? [] : null);
+  if (!servers) say('unsure', `Whether ${domain} can be sent mail.`); else servers.some((m) => /\.mx\.cloudflare\.net\.?$/i.test(m.exchange)) ? say('done', `${domain} can be sent mail.`) : say(S.mail.vars.CHOOSE_ADDRESS === '1' || whole ? 'open' : 'later', `${domain} can’t be sent mail yet.`, whole ? `In Email Routing, turn it on for ${ZONE}.` : `In Email Routing for ${ZONE}, open Settings and add the subdomain ${domain}. It’s only needed once people have addresses there.`);
   const page = await ask(site.origin); page?.ok ? say('done', `${site.origin} answers.`) : say('open', `${site.origin} doesn’t answer yet.`, 'The first release makes the address. It can take a few minutes.');
   if (site.first) {
     if (app) { const r = await ask(`https://${ZONE}/.well-known/apple-app-site-association`), text = r?.ok ? await quiet(r.text()) : ''; text?.includes(app) ? say('done', `${ZONE} says the iPhone app may use its passkeys.`) : say('open', `${ZONE} doesn’t say yet that the iPhone app may use its passkeys.`, 'A release with APPLE_APP set does it.'); }
@@ -118,7 +121,7 @@ export async function lookAlone(site, { run = wrangler, fetch: get = fetch } = {
   if (!had) say('unsure', 'The secrets of status.'); else for (const n of S.secrets.required) had.includes(n) ? say('done', `${n} is set for status.`) : say('release', `${n} isn’t set for status.`, `In services/status: ${n === 'KEEP_KEY' ? 'openssl rand -base64 48 | ' : ''}npx wrangler secret put ${n}${env}${n === 'OWNER_EMAIL' ? ', and give it the address that’s told when something breaks' : ''}`);
   const page = await ask(`${site.status}/now.json`), ours = page?.ok ? Array.isArray((await quiet(page.json()))?.parts) : false;
   if (ours) say('done', `${site.status} answers.`); else if (page && there === false) say('open', `Something else answers at ${at}.`, `If ${at} has a record of its own in Cloudflare’s DNS, take it away first. Sending the page makes the right one.`); else say('open', `${site.status} doesn’t answer yet.`, there ? 'It was sent, so its address or certificate may still be on the way.' : 'Sending it makes the address.');
-  const sends = await run(site, 'status', ['email', 'sending', 'list', ZONE]); if (!sends.ok) say('unsure', `Whether it can send email from ${domain}.`); else new RegExp(`(^|[^\\w.-])${domain.replaceAll('.', '\\.')}(?![\\w.-])`, 'm').test(sends.out) ? say('done', `It can send email from ${from}.`) : say('open', `It can’t send email from ${domain} yet, so the owner wouldn’t hear by email.`, `In Email Sending, add ${domain}.`);
+  const sends = await run(site, 'status', ['email', 'sending', 'list', ZONE]); if (!sends.ok) say('unsure', `Whether it can send email from ${domain}.`); else canSend(sends.out, domain) ? say('done', `It can send email from ${from}.`) : say('open', `It can’t send email from ${domain} yet, so the owner wouldn’t hear by email.`, `In Email Sending, add ${domain}.`);
   // (what's sent from it would look like theirs, and answers would go to them)
   const taken = await number(site, 'mail', `SELECT count(*) AS n FROM addresses WHERE lower(address) = '${from}'`, run); taken === null ? say('unsure', `Whether anyone has the address ${from}.`) : taken ? say('release', `Someone has the address ${from}, which its emails come from.`, 'Give FROM another name in services/status/wrangler.jsonc, and add that name to RESERVED in services/mail/src/handlers.ts.') : say('done', `Nobody has the address ${from}.`);
   // (counted, and never named)
