@@ -26,9 +26,9 @@ async function find(c: Pick<Context<'routes.find' | 'routes.plan', Env>, 'env' |
 }
 export const handlers: Handlers<'routes', Env> = {
   ...healthViews,
-  async 'routes.find'(c) { return { ways: (await find(c, c.body)).map(wayOf), credit: CREDIT }; },
+  async 'routes.find'(c) { return { ways: (await find(c, c.body)).map(wayOf), credit: c.env.CREDIT ?? CREDIT }; },
   async 'routes.plan'(c) {
     const { points, loop, by } = c.body; for (const [i, p] of points.entries()) if (Math.abs(p.lat) > 90 || Math.abs(p.lon) > 180) throw new Refused('bad_request', 'That isn’t a place on the map.', { field: `points.${i}` });
-    const [way] = await find(c, { points: loop ? points.slice(0, 1) : points, loop: loop && Math.round(loop), by, rough: false, again: 0 }, true); return { ...planOf(way!, by), credit: CREDIT };
+    const [way] = await find(c, { points: loop ? points.slice(0, 1) : points, loop: loop && Math.round(loop), by, rough: false, again: 0 }, true); return { ...planOf(way!, by), credit: c.env.CREDIT ?? CREDIT };
   },
 };

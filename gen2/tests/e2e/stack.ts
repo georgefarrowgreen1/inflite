@@ -29,7 +29,7 @@ export interface Options {
   port?: number; /** a folder to keep everything in; without it, it all goes when it's stopped */ state?: string;
   /** a running first generation's folder (GEN1_STATE) */ gen1?: string;
   /** the internet: true for the real one, or what answers for it. Without either, nothing outside answers. */ outside?: true | ((url: URL, r: Asked) => Said | Promise<Said>);
-  /** a stand-in for the route planner's router, which draws straight lines. Without it, planning a route says it can't. */ router?: boolean;
+  /** a stand-in for the route planner's router, which draws straight lines. Without it, planning a route says it can't. 'practice' is staging's own, with roads (tools/older/router.mjs). */ router?: boolean | 'practice';
   /** the status page too, at a port of its own (this one, if it's a number) */ status?: boolean | number;
   /** more variables, for one service */ vars?: Partial<Record<ServiceName, Record<string, string>>>;
   /** a built app to serve; it's built, quickly, when there's none */ app?: string; /** another way into it: see tests/e2e/hands.ts */ entry?: string;
@@ -116,7 +116,7 @@ async function started(o: Options): Promise<Stack> {
     const headers = Object.fromEntries(r.headers as unknown as Iterable<[string, string]>); delete headers.host; headers['accept-encoding'] = 'identity'; return ask(r.url, { method: r.method, headers, body: r.method === 'GET' || r.method === 'HEAD' ? undefined : await r.arrayBuffer(), redirect: 'manual' });
   };
   const ours = new Map(which.map((s) => [config[s].name, s as string])), first = gen1 && throughTo(gen1);
-  const bound = (s: ServiceName): Record<string, V4ServiceDesignator> => Object.fromEntries((config[s].services ?? []).flatMap((b): [string, V4ServiceDesignator][] => { const to = ours.get(b.service); return to ? [[b.binding, b.entrypoint ? { name: to, entrypoint: b.entrypoint } : to]] : b.binding === 'ROUTER' ? o.router ? [[b.binding, { name: 'outside', entrypoint: 'Router' }]] : [] : first && b.binding !== 'STATUS' ? [[b.binding, first]] : []; }));
+  const bound = (s: ServiceName): Record<string, V4ServiceDesignator> => Object.fromEntries((config[s].services ?? []).flatMap((b): [string, V4ServiceDesignator][] => { const to = ours.get(b.service); return to ? [[b.binding, b.entrypoint ? { name: to, entrypoint: b.entrypoint } : to]] : b.binding === 'ROUTER' ? o.router === 'practice' ? [[b.binding, 'practice-router']] : o.router ? [[b.binding, { name: 'outside', entrypoint: 'Router' }]] : [] : first && b.binding !== 'STATUS' ? [[b.binding, first]] : []; }));
   const mf = new Miniflare(convertV4MiniflareOptions({
     host: '127.0.0.1', port, cf: false, telemetry: { enabled: false }, log: new Log(o.log ? LogLevel.WARN : LogLevel.ERROR), handleStructuredLogs: ({ level, message }) => { if (o.log || process.env.STACK_LOG) console.log(`[${level}] ${message}`); }, resourcePersistencePath: join(kept, 'data'),
     workers: [...which.map((s, i) => { const c = config[s]; return {
@@ -127,7 +127,8 @@ async function started(o: Options): Promise<Stack> {
       queueProducers: Object.fromEntries((c.queues?.producers ?? []).map((q) => [q.binding, q.queue])), queueConsumers: Object.fromEntries((c.queues?.consumers ?? []).map((q) => [q.queue, { maxBatchSize: q.max_batch_size, maxBatchTimeout: q.max_batch_timeout, maxRetries: q.max_retries, deadLetterQueue: q.dead_letter_queue }])),
       ...(c.assets ? { assets: { directory: s === 'status' ? join(kept, 'status') : app, binding: c.assets.binding, routerConfig: { invoke_user_worker_ahead_of_assets: true, has_user_worker: true }, assetConfig: { html_handling: 'none' as const, not_found_handling: 'none' as const } } } : {}),
       ...(o.outside === true && s !== 'status' ? {} : { outboundService: s === 'status' ? asAnyone : nowhere }), ...(s === 'status' ? { unsafeDirectSockets: [{ host: '127.0.0.1', port: own }] } : {}),
-    }; }), { name: 'outside', modules: true, script: OUTSIDE, compatibilityDate: config.web.compatibility_date, serviceBindings: { MAIL: 'mail' } }],
+    }; }), { name: 'outside', modules: true, script: OUTSIDE, compatibilityDate: config.web.compatibility_date, serviceBindings: { MAIL: 'mail' } },
+    ...(o.router === 'practice' ? [{ name: 'practice-router', modules: await bundle(join(root, 'tools/older/router.mjs')), compatibilityDate: config.web.compatibility_date, durableObjects: { MACHINES: { className: 'Machine', useSQLite: true } }, outboundService: nowhere }] : [])],
   }));
   const stop = async () => { await mf.dispose(); tidy(); };
   const db = async (s: ServiceName) => await mf.getD1Database('DB', s) as unknown as D1Database, around = async () => await mf.getWorker('outside') as unknown as { fetch(u: string, i: { method: string; body: string }): Promise<Response>; sent(): Promise<Sent[]> };

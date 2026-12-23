@@ -1,0 +1,18 @@
+// The practice router, which staging's route planner is bound to in place of InFlite's own (./router.mjs says what it does). It's staging's alone, so
+// this file has no live site and no environments, and it holds nothing of anybody's. From this folder, before staging's own services:
+//   npx wrangler deploy --config wrangler-router.jsonc --message "The practice router"
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "inflite2-next-router",
+  "main": "router.mjs",
+  "compatibility_date": "2026-10-01",
+  // (what's asked for is where someone would set off from, even in practice)
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  // No address of its own: only the services bound to it can reach it.
+  "workers_dev": false, "preview_urls": false,
+  // Two machines, each doing one thing at a time, as the real one has.
+  "durable_objects": { "bindings": [{ "name": "MACHINES", "class_name": "Machine" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Machine"] }],
+  // Seconds for each calculation, seconds to start after ten minutes with nothing to do, and whether its ways say where to turn. To try others: --var SLOW:6 --var WAKE:45 --var TURNS:0
+  "vars": { "SLOW": "0", "WAKE": "0", "TURNS": "1" }
+}

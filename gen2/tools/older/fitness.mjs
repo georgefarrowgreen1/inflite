@@ -4,9 +4,10 @@
 import { session } from '@inflite/fit';
 import { json, signedOut } from './index.mjs';
 import { clock, dayOf, keyOf, fileOf, sumOf, unusual, years } from './rides.mjs';
+import { planned, plannedFor, replanned, routes } from './routes.mjs';
 
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR, FIRST = 400, PAGE = 1000, FIT = '/api/fitness/', TODAY = '/api/account/today/', TYPE = { fit: 'application/octet-stream' };
-export const ways = { first: 'spoils a byte of each file the first time it’s read', second: 'spoils a byte of each file the second time it’s read', moves: 'has a ride renamed between two pages of the list', someone: 'answers as somebody else' };
+export const ways = { first: 'spoils a byte of each file the first time it’s read', second: 'spoils a byte of each file the second time it’s read', moves: 'has a ride renamed between two pages of the list', someone: 'answers as somebody else', gap: 'gives a planned route with a stretch of it missing' };
 
 /* ---- what's kept: act/<who>/<id>, and one of each of the rest for each person ---- */
 const no = (status, error, more = {}) => json({ error, ...more }, status), GONE = () => no(404, 'That activity isn’t here any more.');
@@ -36,7 +37,7 @@ function card(s, who, day, now) {
 /* ---- answering ---- */
 export async function answers(request, s) {
   const { pathname: path, searchParams: q } = new URL(request.url), { method } = request, at = path.startsWith(FIT) ? path.slice(FIT.length) : null, is = (m, p) => method === m && at === p, today = path.startsWith(TODAY) ? path.slice(TODAY.length) : null;
-  if (today !== null && !['notify', 'rules', 'cards'].includes(today) || at === null && today === null) return null; if (at?.startsWith('routes/')) return null;
+  if (today !== null && !['notify', 'rules', 'cards'].includes(today) || at === null && today === null) return null;
   const p = s.who(request); if (!p) return signedOut(); const { who } = p, now = s.now(), owner = request.headers.get('x-inflite-route-owner'), body = async () => request.json().catch(() => ({}));
   if (owner && owner !== p.id) return no(409, 'Another account is signed in now.', { field: 'owner' });
   const rides = () => mine(s, who), page = (all, most) => ({ acts: all.slice(0, most).map(row), more: all.length > most });
@@ -58,6 +59,7 @@ export async function answers(request, s) {
     const k = `reads/${who}/${a.id}`, n = s.get(k) ?? 0, b = await fileOf(a.how); s.put(k, n + 1); if (n % 2 === 0 ? s.wrong('first') : s.wrong('second')) b[b.length >> 1] ^= 0x55;
     return new Response(b, { headers: { 'content-type': TYPE[a.type] ?? 'application/xml', 'content-length': String(b.length), 'cache-control': 'private, no-store' } });
   }
+  if (at?.startsWith('routes/')) return routes(request, s, who);
   if (is('GET', 'rhythm2')) return json({ records: s.get(`rhythm/${who}`) ?? [] });
   if (is('POST', 'time-trial/library')) {
     const all = s.get(`library/${who}`); if (!all) return no(403, 'Time trial pacing is available to the site admin.'); const b = await body(), key = JSON.stringify(b.key);
@@ -99,17 +101,17 @@ export function outings(s) {
   s.put('outings', [of('ev1', 'Beacon and back', 6, { maya: 'calendar', tom: 'yes' }), of('ev2', 'Sunday’s long one', 8, { maya: 'yes' }, { coords: LINE }), of('ev3', 'Not for her', 9, { tom: 'yes' }), of('ev4', 'Last week’s', -7, { maya: 'yes' })]);
 }
 export async function seed(s) {
-  const now = s.now(); for (const who of ['maya', 'tom']) settle(s, who); outings(s); const odd = unusual(now);
+  const now = s.now(); for (const who of ['maya', 'tom']) settle(s, who); outings(s); planned(s); const odd = unusual(now);
   for (const o of odd) await add(s, 'maya', o); for (const o of years(7, 1972 - odd.length, 6, now)) await add(s, 'maya', o); for (const o of years(11, 300, 1, now)) await add(s, 'tom', o);
   s.put('review/maya/g8801', { ver: 1, review: { workoutId: 'rh:endurance:45', effort: 4, notes: 'Legs were good.' } }); s.put('review/maya/i-packed', { ver: 2, review: { workoutId: 'rh:threshold:60:3', effort: 7, notes: '' } });
-  return 'Maya has six years of rides, Tom has a year of them, and Ada has none.';
+  return 'Maya has six years of rides, Tom has a year of them, and Ada has none. Maya and Tom each have a route planned.';
 }
 /** What somebody does there afterwards: a phone sends a ride it was holding, one's renamed, one's removed, the plan's changed, an outing's joined and another's called off. */
 export async function later(s) {
   const now = s.now(), start = clock(now, 0, 6, 10) < now - HOUR ? clock(now, 0, 6, 10) : now - 2 * HOUR, me = s.get('me/maya'); await add(s, 'maya', { id: `i${start}`, start, secs: 2400, watts: 150, beats: 130, sport: 'ride', kind: 'fit', name: 'From the old phone' });
   alter(s, 'maya', 'g8801', { name: 'Ditchling, both ways' }); remove(s, 'maya', 's7702'); if (me) s.put('me/maya', { ver: me.ver + 1, data: { ...me.data, rhythm: { ...me.data.rhythm, mode: 'hold' } } });
-  s.put('outings', (s.get('outings') ?? []).filter((e) => e.id !== 'ev2').map((e) => e.id === 'ev3' ? { ...e, on: { ...e.on, maya: 'yes' } } : e)); return 'Maya’s old phone sent a ride, one was renamed and one was removed, her plan changed, and she’s going to another outing.';
+  s.put('outings', (s.get('outings') ?? []).filter((e) => e.id !== 'ev2').map((e) => e.id === 'ev3' ? { ...e, on: { ...e.on, maya: 'yes' } } : e)); replanned(s); return 'Maya’s old phone sent a ride, one was renamed and one was removed, her plan changed, and she’s going to another outing. She saved her planned route again for later that morning, and Tom saved his with another way round.';
 }
 export function holds(s) {
-  const out = {}; for (const [who, name] of [['maya', 'Maya’s'], ['tom', 'Tom’s'], ['ada', 'Ada’s']]) { const all = mine(s, who); out[`${name} activities`] = all.length; out[`${name} hours`] = Math.round(all.reduce((n, a) => n + (a.sum.moving ?? 0), 0) / 3600); out[`${name} usual ride there`] = s.get(`rule/${who}`) ?? 'quiet'; out[`${name} morning notice there`] = s.get(`notify/${who}`)?.fitness?.morning ? 'on' : 'off'; } return out;
+  const out = {}; for (const [who, name] of [['maya', 'Maya’s'], ['tom', 'Tom’s'], ['ada', 'Ada’s']]) { const all = mine(s, who); out[`${name} activities`] = all.length; out[`${name} hours`] = Math.round(all.reduce((n, a) => n + (a.sum.moving ?? 0), 0) / 3600); out[`${name} usual ride there`] = s.get(`rule/${who}`) ?? 'quiet'; out[`${name} morning notice there`] = s.get(`notify/${who}`)?.fitness?.morning ? 'on' : 'off'; out[`${name} planned route`] = plannedFor(s, who); } return out;
 }

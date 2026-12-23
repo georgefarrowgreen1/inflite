@@ -39,6 +39,12 @@ From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: 
    node tools/practice.mjs send --env next --go   # does it
    ```
 
+   From 2.4, the route planner is joined to a practice router too, so send that as well:
+
+   ```sh
+   (cd tools/older && npx wrangler deploy --config wrangler-router.jsonc --message "The practice router")
+   ```
+
 5. See what’s missing, then release:
 
    ```sh
@@ -193,6 +199,55 @@ To begin again, go back first, then fill it afresh with the command in step 8 ab
 
 With `money:all` in `MOVES` for staging, fill what the stand-in has with `node tools/practice.mjs money --env next`. Then move it, compare the two, write a few buys here, go back, and move it again, twice over. Prices come from the real source there too, unless `PRICES_URL` is set for staging ([going live](going-live.md), “Money, from 2.3”). Watch there whether that source answers Cloudflare at all, and how often it refuses.
 
+## Practise Fitness and routes
+
+`fitness` has to be in `MOVES` in `services/live/wrangler.jsonc`, under `next`, before moving can be practised: add `,fitness:ask`, so that switching is pressed as it will be on the live site. Send the stand-in and the practice router again (step 4 above) whenever `tools/older` has changed.
+
+### Moving
+
+Maya has six years of rides, Tom has one, and Ada has none. Maya and Tom each have a route planned: hers for the day after tomorrow, by eight places, and his for Saturday.
+
+1. Fill it, and write the numbers down. Join as Maya, on a computer and a phone, and see the older Fitness’s pages.
+
+   ```sh
+   node tools/practice.mjs fitness --env next
+   ```
+
+2. Turn notifications on, on the phone. In Settings, From the older InFlite, press “Bring it here” for her training. Close InFlite while it copies, and see that it has gone on.
+3. Compare the numbers. Some are odd on purpose, and none of them should hold it up: one recording is cut short, two are very large, one is packed, and one ride is there twice, from Garmin and from Strava. If it says that her form or her plan comes out differently here, find out why before the same is done live. Then press “Use Fitness here”, which is the switch.
+4. Look at her planned route: “Café <b>ride</b>”, spelt just so, with ten places on the way, on that day’s ride. Look at the week, the race on day five, and the rest day.
+5. Change things there, as an old phone would, and see them here within the hour, or on opening InFlite once five minutes have gone since it last looked. A ride comes, and one is renamed. The one that’s removed there stays. Her route was only saved for a later time, so she still has one. Tom’s went another way round, so if he’s moved, he has two.
+
+   ```sh
+   node tools/practice.mjs fitness late --env next
+   ```
+
+6. Plan a route here, and go back. Every ride is there once, the route made here is still here, and `node tools/practice.mjs fitness back --env next` says what’s there beside what there was. Then move again: nothing is there twice.
+
+**Stopped halfway.** Have it stop, then move as Tom. Nothing’s switched and nothing’s said to be lost, and it goes on by itself once it answers. Do it with `503`, `429`, `half` and `401`, and with its own: `first` and `second` (a file with a byte wrong, the first or second time it’s read), `moves` (a ride renamed while the list is read), `someone` (it answers as somebody else, and nothing may come) and `gap` (a planned route with a stretch missing: it says so, and the rest can come without it).
+
+```sh
+node tools/practice.mjs fitness stop --as gap --after 0 --env next
+node tools/practice.mjs fitness back --env next
+```
+
+### Planning a route
+
+The roads are made up. They’re the same each time, but they don’t match the map: what’s to be seen is how planning works, not where it goes. There are main roads, lanes, tracks, hills, roundabouts, and enough for a loop of any length anywhere in the United Kingdom.
+
+- A loop from home, of each kind of riding. There are usually three to choose from. Keep one, and find it in the list, in search and in the Library.
+- A way by three places. Drag one, drag the line, undo and redo. Then do it with only the keyboard.
+- A place in Lough Neagh, Morecambe Bay or the Wash: that place says there’s no road near, and the rest stays as it was. One in France says that only the United Kingdom can be planned. There’s no way from Belfast to Bath.
+- Send it to a cycling computer, bring the file back in, and use it for a planned ride.
+
+The real router is slower, sleeps, and does two things at once. Send the practice one as it really is, then look for a loop from two accounts together. Nobody should wait more than a minute and a half for an answer. Asleep, one of them may be told that it took too long, and to try again in a minute. Awake, both should have a loop:
+
+```sh
+(cd tools/older && npx wrangler deploy --config wrangler-router.jsonc --message "The practice router" --var SLOW:6 --var WAKE:45)
+```
+
+`--var TURNS:0` is the real one before its own change ([going live](going-live.md), section 9): the ways are the same, and nothing says a turn. Send it again with none of these to put it back.
+
 ## Go back
 
 Every release first notes what was running, in `.state/releases`, and goes back by itself if the site doesn’t answer afterwards. Once someone’s things have moved on staging it won’t go back past 2.1.1: have them go back first, in Settings, or add `--anyway`, which says what goes wrong. Go back with the newest copy of the code: one older than the site refuses. By hand:
@@ -203,4 +258,4 @@ node tools/release.mjs next --back .state/releases/next-….json
 
 ## Start again
 
-Staging can be emptied whenever you like. In the Cloudflare dashboard, delete what’s named `inflite2-next-…`, **and only that**: the Workers, `web` first, then the stand-in, then the databases, file stores (`inflite2-next-old-mail` is one of each), queues and key store. Then make it again from step 2. Passkeys made there stop working, and can be deleted from your devices.
+Staging can be emptied whenever you like. In the Cloudflare dashboard, delete what’s named `inflite2-next-…`, **and only that**: the Workers, `web` first, then the stand-in and the practice router, then the databases, file stores (`inflite2-next-old-mail` is one of each), queues and key store. Then make it again from step 2. Passkeys made there stop working, and can be deleted from your devices.

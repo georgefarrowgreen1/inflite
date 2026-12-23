@@ -9,7 +9,7 @@ Before an old address may send people on to InFlite 2, everything they had there
 It’s on the first generation’s servers, and InFlite 2 reads it there and writes it back:
 
 - Calendar, notes, people and reminders, until they move (below); what Today changed by itself, and its rules
-- Fitness: rides, runs, plans and progress. Fitness’s own screens and Astra open inside InFlite 2
+- Fitness: rides, runs, plans and progress. Fitness’s own screens and Astra open inside InFlite 2. From 2.4 it can be brought to live here (“How Fitness moves”, below)
 - Weather: home and saved places, once they’re saved to an account, until they move
 - Money: holdings and cash. From 2.3 they can be brought to live here (“How Money moves”, below)
 - Chats: the same conversations with the same people, once their key is here. A passkey used with the old Chat brings it, or the old password. From 2.2 they can be brought to live here (“How Chat moves”, below)
@@ -84,6 +84,27 @@ What doesn’t come, as it was only ever on one device: the goal, the monthly am
 
 *To go back*, press “Go back to the older InFlite” in the same place in Settings. The older Markets is as it was, and holdings and cash changed here are changed there. What it has no place for (buys and sales written here, interest, alerts, ISA payments) is listed and kept. Moving again puts it back, once.
 
+## How Fitness moves
+
+Each person’s training moves when they say so, in Settings, From the older InFlite, or by itself where `MOVES` says so ([going live](going-live.md), section 9). Until it does, Fitness in InFlite 2 is the older one’s pages. Nothing in the older Fitness is deleted.
+
+1. **Copied.** Every activity with its file, figures and note, and the plan, numbers, workouts, goal, races, prescriptions and checks, the last 60 nights, the route they have planned, and outings still to come. It goes a little at a time, can stop anywhere and carry on, and doing it twice changes nothing. Each file is read twice there and once here, and all three have to be the same. A ride that’s already in InFlite 2 keeps its place, its links and its notes. The figures shown are the ones it had there.
+2. **Counted.** Activities by sport and year, files and their sizes, distance, time, climbing and load, and everything else, on both sides. It isn’t switched unless they agree. What can’t be brought is named, and the person can choose to go on without it. If their form today, or the plan for any of the next seven days, comes out differently here, it says so, and that doesn’t stop the switch.
+3. **Switched.** Theirs to press, unless `MOVES` says `all`. What’s been changed here and hasn’t reached the older one goes first. One ride that came from several places becomes one, the usual ride is added from here, and the older morning notice goes quiet once a device here can ring.
+4. **Afterwards**, it looks there every hour. A ride an old phone was still holding comes, and so does a name changed there, unless it’s been changed here too. A ride removed there stays here, and one removed here stays removed. A plan changed there isn’t used, and it says so. Nothing goes from here to there.
+
+**Begun here first.** Someone with nothing in the older InFlite has Fitness here from the first time they, or an app of theirs, use it, and has nothing to go back to. If they sign in to an older account later, its training can still be brought. What they’ve chosen here stands: a plan chosen here goes on, and they’re told that the older one isn’t used.
+
+**The planned route.** The older Fitness keeps one for each person, for one day. It’s on its server, so it comes with the rest, and no device has to be opened for it. It becomes a saved route with the same line, hills and places, compared with the original before the switch, and it’s put on that day’s ride. Planned again there afterwards, it’s one more saved route here. One that’s only had its time changed there isn’t brought twice.
+
+**What has to be done by hand.** Strava and Garmin are connected here once, as their sign-ins there are locked. Outings and rides agreed there go on being changed there.
+
+**What stays there:** clubs, posts and what they’ve saved, outings that are over, and nights more than 60 days old, which are in the account download the older InFlite makes. Clubs and saved posts are said by number.
+
+*To go back*, they say so in the same place. Every ride is there once afterwards. A ride recorded or added here stays in InFlite 2, is named, and can be downloaded to add there. **Routes made here stay here**, as the older Fitness never had them. The one that came goes to the Bin if it hasn’t been touched. A ride made since that both have takes the older one’s name for it: that’s the one thing that isn’t kept.
+
+To practise all of it on staging, with invented people: “Practise Fitness and routes” in [staging](staging.md).
+
 ## What doesn’t, though it’s on a server
 
 | What | Now | What must be done |
@@ -102,7 +123,7 @@ A browser keeps these for one address only, and another address can’t see them
 | `inflite.ai`, `os.inflite.ai`, `next.inflite.ai`: Today, Calendar, Notes, People, Files, Hive | Changes to notes, events and people made offline; half-written forms; things captured; files waiting to go up; settings. All in the store `ifl:offline:v1:…`, locked for one account | Hive’s conversations, memory and index, unless its sync is on; its downloaded model, which can be fetched again |
 | `inflite.ai/chats`, `chat.inflite.ai`, `georgefarrowgreen.com/pigeon` | Messages waiting to go, drafts, pins, in the store `inflight` | The key that opens every conversation. **Without it or another way in, old messages can’t be read** |
 | `inflite.ai/mail`, `email.inflite.ai` | Messages with files that haven’t gone, in `mail-outbox`; the copy of a message that was neither sent nor saved | Reading settings |
-| `inflite.ai/fitness`, `fitness.inflite.ai`, `astra.inflite.ai`, `fitness.georgefarrowgreen.com` | Changes to the plan, how a session felt, workouts and rides not yet saved, in the store `fitness`; a ride being recorded; a planned route | Copies of the last files; Astra’s camera, buttons, sound and measurements |
+| `inflite.ai/fitness`, `fitness.inflite.ai`, `astra.inflite.ai`, `fitness.georgefarrowgreen.com` | Changes to the plan, how a session felt, workouts and rides not yet saved, in the store `fitness`; a ride being recorded | Copies of the last files; Astra’s camera, buttons, sound and measurements |
 | `inflite.ai/weather`, `weather.inflite.ai`, `weather.georgefarrowgreen.com` | Signed in: a change to places made offline. **Signed out: every place and setting**, as there’s nowhere else for them | Units and layout |
 | `inflite.ai/markets`, `finance.inflite.ai` | Nothing: each change is saved at once | The goal and monthly amount used for looking ahead; news hidden or read |
 | `account.`, `auth.` and `status.inflite.ai` | Nothing | Nothing that matters |
@@ -117,7 +138,7 @@ In the first generation, one address at a time, each change small. None of it is
 
 1. **Say what’s waiting.** One function for each address, answering “is anything unsent here?” from the stores above, never by sending a private word anywhere. Today has one. Chat, Mail, Fitness and Weather need one.
 2. **Send it.** On opening, each sends what’s waiting, as it does now, and doesn’t move until that’s answered. What can’t be sent, such as a half-written form or an unsent message, is kept as a draft on the server or shown to the person to copy.
-3. **Hand over what’s only there.** A page with nothing to see at each old address, which gives what it holds to InFlite 2 and nobody else, after checking that it’s the same person, and forgets it only once InFlite 2 says it has it. Chat’s is the pattern. It carries: Chat’s key, for anyone with no other way in; Hive’s conversations and memory; a planned route; the goal in Money; Weather’s places, for anyone signed out.
+3. **Hand over what’s only there.** A page with nothing to see at each old address, which gives what it holds to InFlite 2 and nobody else, after checking that it’s the same person, and forgets it only once InFlite 2 says it has it. Chat’s is the pattern. It carries: Chat’s key, for anyone with no other way in; Hive’s conversations and memory; the goal in Money; Weather’s places, for anyone signed out.
 4. **Count.** Each address notes, with no names, how many devices opened it this week and how many still had something waiting. An address may move when that’s been none for a month.
 5. **Move.** The service worker at each old address keeps answering with the old app even after the address changes, so the last release there must replace it with one that clears its files, leaves people’s stores alone, and lets the redirect through. Keep it up for a year: a device may not be opened until then.
 6. **Send each page to its own place**, not to the front page, with links to a note, chat, day or shared thing still opening it. Only pages move. **Calls from apps and other services stay where they are** until each is replaced.

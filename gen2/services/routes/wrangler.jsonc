@@ -13,7 +13,8 @@
   // Calls to it in a minute: by one account, and by everyone. It's shared with the older InFlite, which has the rest.
   "ratelimits": [{ "name": "MINE", "namespace_id": "4220", "simple": { "limit": 30, "period": 60 } }, { "name": "CALLS", "namespace_id": "4221", "simple": { "limit": 60, "period": 60 } }],
 
-  // (staging has no router: planning a route there says so)
+  // (staging has a practice one, over made-up roads: tools/older/router.mjs. It's sent first, by itself, and docs/staging.md says how)
   "env": { "next": { "name": "inflite2-next-routes", "workers_dev": false, "preview_urls": false,
+    "vars": { "CREDIT": "Made-up roads, for practice." }, "services": [{ "binding": "ROUTER", "service": "inflite2-next-router" }],
     "ratelimits": [{ "name": "MINE", "namespace_id": "4320", "simple": { "limit": 30, "period": 60 } }, { "name": "CALLS", "namespace_id": "4321", "simple": { "limit": 60, "period": 60 } }] } }
 }

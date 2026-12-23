@@ -121,6 +121,7 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 | 2.2.1 | Chats live here. It lifts once they’ve gone back to the older Chat |
 | 2.3.1 | Money has anything in it that 2.2 has no place for: buys, sales, interest, price alerts or uneven shares; or someone’s investments live here now |
 | 2.3.1 | The first InFlite’s mail lives here, or has gone back while its domain is still answered for here |
+| 2.4.1 | Anyone’s training lives here. It lifts once they’ve gone back to the older Fitness, in Settings |
 
 - **What can’t be checked counts.** If Cloudflare doesn’t answer the question, try again before anything else.
 - **When a release fails and can’t go back,** what was sent stays and the rest is as it was. It says which. Put right what stopped it, and release again: nothing in between is lost.
@@ -353,6 +354,47 @@ Only symbols, a trust’s or a fund’s listed name (to find its news), and what
 *To go back:* press “Go back to the older InFlite” in the same place. Markets has everything it had, and its alerts and summary come back as they were. Buys, sales, interest and alerts it has no place for are listed there and kept, and are put back if you move again. Do it before putting a version from before 2.3 out (section 3).
 
 **In the first week,** look for `prices` in `inflite2-core`’s errors. If the source often refuses, people see the last price it gave and when that was. Nothing else is held up.
+
+## 9. Fitness and routes
+
+From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](moving-across.md), “How Fitness moves”, says what comes and what stays. Each step below waits for the owner’s yes to it.
+
+| Release | `MOVES` gains | Then |
+| --- | --- | --- |
+| 2.4.1 | Nothing | Nobody has moved. People with training in the older Fitness see its pages, as now. Anyone without has the new one |
+| The next | `fitness:owner` | The owner’s is copied, counted and looked at beside the older one, then switched |
+| A fortnight later | `fitness:ask` | Everyone else is offered it, and it moves when they say so |
+| Later in 2.4 | | Astra’s own pages |
+| The last of 2.4 | | The older pages come out. Only once everyone has switched, nobody has gone back for a fortnight, and Astra has been open to all for a month |
+
+**Before 2.4.1**
+
+1. **Builder.** Practise it on staging, to the end ([staging](staging.md), “Practise Fitness and routes”).
+2. **Owner.** Say yes to one character in the accounts repository, so that ways say where to turn: `turnInstructionMode` from `1` to `3`, line 61 of `workers/routing/profiles/road.brf`. It’s ready, on a branch that hasn’t been sent anywhere. **It goes live by itself from `main`**, for the older Fitness as well, so it’s sent there on a quiet day and not before that yes. Without it everything works, but nothing says a turn.
+3. **Builder.** Before it’s sent, time one loop of 120 km in the older Fitness. Send it. Once “UK routing service” is green, time the same loop again: each calculation has 18 seconds, and turns are more to work out. Then plan a ride there, as the owner, and see that it still comes. *To go back:* put the `1` back, the same way.
+
+**Once 2.4.1 is live**
+
+1. **Builder.** Plan a loop and a way through three places at once, somewhere real. Staging’s roads are made up, so this is the first time the new planner has met the real router. The first of the day can take 45 seconds, while it wakes.
+2. Look at both on a map. “Send to a bike computer” says when a way has no turns. If it has them, save it there as a TCX, and check three or four in the file against the map, one of them a roundabout.
+3. **Owner.** Send one to a cycling computer, and see that it opens there with its turns.
+4. Look at `inflite2-routes` and `inflite-routing` for errors for a day. They share two machines with the older Fitness: InFlite 2 asks them for at most 60 things a minute in all, and 30 for each person.
+
+**Then the owner’s own**, with `fitness:owner`:
+
+1. **Owner.** Connect Strava and Garmin in InFlite 2, if they aren’t: their sign-ins can’t be brought. Turn notifications on, on every device that should ring.
+2. **Owner.** In Settings, From the older InFlite, press “Bring it here” for your training. Six years of rides may take up to an hour. It goes on if InFlite’s closed.
+3. **Owner.** Look at both numbers of each part, at anything it names, and at a few old rides beside the older app. It may say that your form or your plan comes out differently here: that doesn’t stop the switch, but have the builder find out why first. Then press “Use Fitness here”, which is the switch.
+4. **Owner.** Live with it, and with the plan, for a fortnight. See a ride arrive once, the usual ride appear once, one morning notice and not two, and the planned route on its day.
+5. **Builder.** Release with `fitness:ask`. Whoever has the fewest rides goes first, if they agree, and does the switch and the way back once each, before anybody else with years of them.
+
+*To go back:*
+
+| Who | Do |
+| --- | --- |
+| One person | They press “Go back to the older InFlite” in the same place. Every ride is there once. What was recorded here stays here, and can be downloaded. Routes made here stay here |
+| Nobody new | Take `fitness` out of `MOVES` and release. What hadn’t switched is undone by itself, and what had stays |
+| The release itself | Section 3. It can’t go back past 2.4.1 while anyone’s training lives here, so everyone goes back first |
 
 ## Releasing from GitHub
 
