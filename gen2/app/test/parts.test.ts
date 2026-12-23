@@ -37,7 +37,7 @@ test('repeats, reminders and birthdays in words', () => {
 
 test('everything has a kind, a glyph and somewhere it opens', () => {
   const doc = (kind: string) => item({ type: 'document', data: { kind } });
-  assert.deepEqual(['note', 'list', 'file', 'folder', 'route'].map((k) => hrefOf(doc(k))), ['/note/itm_1', '/list/itm_1', '/file/itm_1', '/library/folder/itm_1', '/item/itm_1']);
+  assert.deepEqual(['note', 'list', 'file', 'folder', 'route'].map((k) => hrefOf(doc(k))), ['/note/itm_1', '/list/itm_1', '/file/itm_1', '/library/folder/itm_1', '/fitness/routes/itm_1']);
   const row = { id: 'itm_1', type: 'document' as const }; assert.deepEqual([kindOf({ ...row, kind: 'note' }), kindOf({ ...row, kind: 'list', end: '3 left' }), kindOf({ id: 'per_1', type: 'person', kind: 'business' }), kindOf(row)], ['note', 'list', 'business', 'document']); assert.equal(hrefOf(row), '/item/itm_1', 'which knows where to send it');
   assert.equal(hrefOf({ id: 'per_1', type: 'person' }), '/people/per_1'); assert.equal(hrefOf({ id: 'itm_1', type: 'trip' }), '/trip/itm_1'); assert.equal(hrefOf(item({ type: 'message', data: { kind: 'mail', thread: 'a/b' } })), '/people/mail/a%2Fb');
   assert.deepEqual(['holding', 'watch', 'bill'].map((kind) => hrefOf({ id: 'itm_1', type: 'money', kind })), ['/money/held/itm_1', '/money/held/itm_1', '/item/itm_1']);

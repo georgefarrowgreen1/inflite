@@ -3,7 +3,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { badStart, besideOf, betterTime, daysFor, daysOf, firstSlot, formSaid, fromHash, missed, mondayOf, outThen, paceOf, reasonOf, saidOf, signed, stateSaid, sumsOf, takenIn, toFive, toHash, trainers, weekName, weeksOf, type Session, type Week } from '../src/screens/fitness/week.ts';
 import { askedDay, asNow, bestSaid, briefSaid, clashOf, comingSaid, eating, fitsSaid, hardSaid, headSaid, kilojoules, lateOf, lightSaid, linesOf, markOf, matchSaid, monthLoad, movedSaid, nextSaid, nightSaid, placed, planWeeks, sendSaid, sizeSaid, spotsOf, stoppedOf, strengthAfter, stripOf, swapOf, todayOf, weekAfter, weekDetail, weekSums, weeksChart, zoneMinutes, type Planned, type Spot } from '../src/screens/fitness/week.ts';
 import type { Fitness } from '@inflite/contract'; import { answers, brief, session as asked, settings, workout } from './fit-answers.ts';
-import { decode, drawn, encode, evenly, keepable, lineSaid, longest, metresFrom, type Line } from '../src/screens/fitness/route.ts';
+import { decode, encode, evenly, keepable, type Line } from '@inflite/fit/route/line.ts'; import { drawn, lineSaid, longest, metresFrom } from '../src/screens/fitness/route.ts';
 import { lengthName } from '../src/parts/words.ts';
 
 const ZONE = 'Europe/London', TODAY = '2026-12-16', NOW = Date.parse('2026-12-16T12:00:00Z'); let n = 0;
@@ -60,7 +60,7 @@ test('the first generation’s addresses go there and back', () => {
 test('a line is kept in a few characters, comes back, and is drawn to scale', () => {
   assert.equal(encode([[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]]), '_p~iF~ps|U_ulLnnqC_mqNvxq`@'); const line: Line = [[51.23, -.33], [51.3, -.2], [51.23, -.33]]; assert.deepEqual(decode(encode(line)), line); assert.deepEqual(decode('not a line \u0001'), []); assert.deepEqual(decode(''), []);
   const d = drawn(line)!; assert.equal(d.to, undefined, 'a loop has one end'); assert.ok(d.h >= 220 && d.h <= 420); assert.ok(drawn(line.slice(0, 2))!.to); assert.equal(drawn([[1, 1]]), null); assert.match(lineSaid(line, 48_000, 610), /^A loop of 48 km with 610 m of climbing, out to the north-east$/); assert.doesNotMatch(drawn([[1, 1], [1, 1]])!.d, /NaN/);
-  const long: Line = Array.from({ length: 90_000 }, (_, i) => [51 + Math.sin(i) / 9, i / 1e4]), s = keepable(long); assert.ok(s.length <= 190_000); assert.deepEqual(decode(s).at(-1), long.at(-1)!.map((x) => Math.round(x * 1e5) / 1e5));
+  const long: Line = Array.from({ length: 90_000 }, (_, i) => [51 + Math.sin(i / 3000) / 9 + (i * 7919 % 13) * 2e-5, i / 3e4]), s = keepable(long); assert.ok(s.length <= 190_000); assert.deepEqual(decode(s).at(-1), long.at(-1)!.map((x) => Math.round(x * 1e5) / 1e5));
 });
 test('heights are even along the way, and a distance is only a distance', () => {
   assert.deepEqual(evenly([[0, 0], [0, 1], [0, 4]], [0, 10, 40], 5), [0, 10, 20, 30, 40]); assert.equal(evenly([[0, 0], [0, 1]], [1, 2], 500).length, 500); assert.deepEqual([' 48 km', '30.5', '0', '301', 'ten', '4e2', '0.5', '20 miles'].map(metresFrom), [48_000, 30_500, null, null, null, null, null, 32_187]); assert.equal(longest(), 300);

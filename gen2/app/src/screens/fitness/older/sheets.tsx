@@ -6,7 +6,8 @@ import { call, did, failed, items, me, online, refresh, useItem, useRoute, type 
 import { putBack } from '../../../parts/acts.tsx'; import { useNow } from '../../../parts/now.ts'; import { PlacePick, type Found } from '../../../parts/pick.tsx'; import { removedSaid } from '../../../parts/removed.ts'; import { Gone, NeedsConnection } from '../../../parts/state.tsx'; import { Kept, LookOnly, useWhyNot } from '../../../parts/where.tsx'; import { Because } from '../../../parts/why.tsx';
 import { addDays, cap, dayAt, dayShort, distance, height, instantOn, lengthName, longWay, whenName } from '../../../parts/words.ts';
 import { badStart, besideOf, betterTime, daysFor, firstSlot, load, MEASURES, outThen, paceOf, sportName, takenIn, toFive, type Session } from '../week.ts';
-import { decode, drawn, evenly, guessMinutes, keepable, lineSaid, longest, metresFrom, type Line } from '../route.ts';
+import { minutesOf } from '@inflite/fit/route/climb.ts'; import { decode, evenly, type Line } from '@inflite/fit/route/line.ts'; import { routeOf } from '@inflite/fit/route/route.ts';
+import { drawn, lineSaid, longest, metresFrom } from '../route.ts';
 
 export type Open = { is: 'activity' | 'move' | 'route'; id: string } | { is: 'plan'; for?: string };
 type Planned = AnswerOf<'routes.plan'>;
@@ -57,7 +58,7 @@ const CREDIT = '© OpenStreetMap contributors. Routes by BRouter.';
 /** The line, its length and climb, and the ground under it. */
 export function RouteDrawn({ line, metres, climb, minutes, heights, credit = CREDIT }: { line: Line; metres: number; climb: number; minutes?: number; heights?: number[]; credit?: string }) {
   const box = drawn(line), top = heights?.length ? Math.max(...heights) : 0; return <Stack gap={3}>{box && <RouteLine d={box.d} w={box.w} h={box.h} from={box.from} to={box.to} label={lineSaid(line, metres, climb)} />}
-    <Figures><Figure value={distance(metres)}>distance</Figure><Figure value={height(climb)}>climbing</Figure><Figure value={lengthName(minutes ?? guessMinutes(metres, climb))}>roughly</Figure></Figures>
+    <Figures><Figure value={distance(metres)}>distance</Figure><Figure value={height(climb)}>climbing</Figure><Figure value={lengthName(minutes ?? minutesOf(metres, climb))}>roughly</Figure></Figures>
     {heights && heights.length > 2 && top - Math.min(...heights) >= 5 && <Chart points={heights} height={72} format={height} labels={['Start', distance(metres / 2), distance(metres)]} summary={`Between ${height(Math.min(...heights))} and ${height(top)} above the sea`} />}
     {box && <Text size={1} tone="mut">{credit}</Text>}</Stack>;
 }
@@ -85,8 +86,8 @@ export function PlanSheet({ session, onClose }: { session?: string; onClose: () 
     catch (e) { if (!stop.current?.signal.aborted) setError((failed(e) as CallFailed).message); } finally { setBusy(false); }
   };
   const keep = () => {
-    if (!plan) return; const title = name.trim() || 'Route', line = plan.line as Line;
-    try { const c = items.make({ type: 'document', title, data: { kind: 'route', distance: Math.round(plan.distance), climb: Math.round(plan.climb), line: keepable(line), heights: evenly(line, plan.heights) } });
+    if (!plan) return; const title = name.trim() || 'Route';
+    try { const c = items.make(routeOf({ title, line: plan.line as Line, heights: plan.heights, distance: plan.distance, climb: plan.climb, by, made: 'planned' }));
       if (ride) { const u = items.change(ride.id, { data: { route: c.id }, links: [...new Set([...ride.links, c.id])] }); say(`“${title}” is kept, for “${ride.title}”`, () => { void items.undo(u).then(() => items.undo(c)); }); } else did(`“${title}” is kept in your routes`, c); onClose(); } catch (e) { setError(failed(e).message); }
   };
   return <Sheet title={ride ? `A route for “${ride.title}”` : 'Plan a route'} onClose={onClose} footer={plan ? <><Button disabled={busy} onClick={() => setPlan(null)}>Change it</Button><Button kind="go" onClick={keep}>{ride ? 'Use it' : 'Keep it'}</Button></> : <Button kind="go" disabled={busy || !online.value} onClick={() => { void go(); }}>{busy ? 'Working it out' : 'Plan it'}</Button>}><Stack>

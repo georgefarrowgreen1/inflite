@@ -22,7 +22,7 @@ import { Because, History } from '../parts/why.tsx';
 import { addDays, count, degrees, listOf } from '../parts/words.ts';
 import { closePane, go, useTitle, type ScreenProps } from '../router.ts';
 import { me } from '../data.ts';
-import { decode, drawn, lineSaid } from './fitness/route.ts';
+import { decode } from '@inflite/fit/route/line.ts'; import { drawn, lineSaid } from './fitness/route.ts';
 
 export default function OneTrip({ params }: ScreenProps) {
   const id = params.id!, { item } = useItem(id), r = useRoute('items.get', { params: { id } }); useTitle(item?.title);

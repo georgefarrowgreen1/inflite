@@ -24,7 +24,7 @@ import { LookOnly, useSpaces } from '../parts/where.tsx';
 import { sizeName } from '../parts/words.ts';
 import { useKept } from '../parts/you.tsx';
 import { go, opensBeside, useBeside, useTitle, type ScreenProps } from '../router.ts';
-import { FilesSheet, FolderGo, FolderName, ShareSheet, goingOf, removeThese, type Going } from './library/sheets.tsx';
+import { BringSheet, FilesSheet, FolderGo, FolderName, ShareSheet, goingOf, removeThese, type Going } from './library/sheets.tsx';
 import Search from './library/search.tsx';
 
 type Section = 'all' | 'note' | 'list' | 'file' | 'trip' | 'route';
@@ -32,7 +32,7 @@ const SECTIONS: [Section, string, string][] = [['all', 'Library', 'Everything yo
 /** What each says with nothing in it: its title, what to do, and that where there's room to drop a file too. */
 const NONE: Record<Section, [string, string, string?]> = {
   all: ['Nothing’s kept here yet', 'Notes, lists, files and trips live here. Add one with +.', 'Notes, lists, files and trips live here. Add one, or drop a file anywhere on this page.'], note: ['No notes yet', 'Write one, and it’s sealed so that only your devices can open it, unless you share it.'], list: ['No lists yet', 'Make one for the shopping or the packing. Share it, and everyone ticks the same one.'],
-  file: ['No files yet', 'Add some with the button.', 'Add some with the button, or drop them anywhere on this page.'], trip: ['No trips yet', 'Make one, and its tickets, places and packing list stay together.'], route: ['No routes yet', 'Routes come in with your rides. Connect where you record them, in Settings.'],
+  file: ['No files yet', 'Add some with the button.', 'Add some with the button, or drop them anywhere on this page.'], trip: ['No trips yet', 'Make one, and its tickets, places and packing list stay together.'], route: ['No routes yet', 'Plan a loop from your door, or bring in a file from another app.'],
 };
 export default function Library(p: ScreenProps) { return p.params.search ? <Search {...p} /> : p.params.folder ? <Folder key={p.params.folder} id={p.params.folder} {...p} /> : <Home {...p} />; }
 
@@ -70,14 +70,14 @@ function Folder({ id, pane }: ScreenProps & { id: string }) {
 interface Asked { kind: Section; space?: string; folder?: string }
 /** The list itself, with adding, dropping files, and choosing several. */
 function Page({ query, folder, title, label, filter = [], none, adds, children, pane }: { query: Asked; folder?: Doc; title: (end: ComponentChildren) => ComponentChildren; label: string; filter?: MenuItem[]; none: [string, string, string?]; adds?: Section; children?: ComponentChildren; pane?: boolean }) {
-  const [adding, add] = useState<'' | AddKind | 'folder' | 'files'>(''), [files, setFiles] = useState<File[]>([]), [chosen, choose] = useState<ReadonlySet<string> | null>(null), [then, does] = useState<'' | 'folder' | 'share' | 'go'>(''), [several, setSeveral] = useState<Item[]>([]), [going, goes] = useState<Going | null>(null), { may } = useSpaces();
+  const [adding, add] = useState<'' | AddKind | 'folder' | 'files' | 'route'>(''), [files, setFiles] = useState<File[]>([]), [chosen, choose] = useState<ReadonlySet<string> | null>(null), [then, does] = useState<'' | 'folder' | 'share' | 'go'>(''), [several, setSeveral] = useState<Item[]>([]), [going, goes] = useState<Going | null>(null), { may } = useSpaces();
   const first = useRoute('library.get', { query }), guest = me.value?.role === 'guest', here = folder ? may(folder.space) : true, space = folder?.space ?? (query.space && may(query.space) ? query.space : undefined), up = uploads.value, narrow = useNarrow(), bare = !!folder && first.data?.items.length === 0; useEffect(() => { choose(null); }, [query.kind, query.space]);
   // (the newest is shown beside it: one that's sealed only where this device can open it)
   const shows = first.data?.items.filter((x) => opensBeside(hrefOf(x)) && (!x.sealed || key.value === 'open')); useBeside(first.data?.items[0]?.sealed && key.value === null ? undefined : shows ? shows[0] ? hrefOf(shows[0]) : null : first.waiting ? undefined : null, (was) => !!shows?.some((x) => hrefOf(x) === was), first.stale);
-  const want: MenuItem[] = [{ label: 'A note', glyph: 'note', onPick: () => add('note') }, { label: 'A list', glyph: 'list', onPick: () => add('list') }, ...(guest ? [] : [{ label: 'Files', glyph: 'file' as const, onPick: () => add('files') }]), { label: 'A folder', glyph: 'folder', onPick: () => add('folder') }, ...(folder ? [] : [{ label: 'A trip', glyph: 'trip' as const, onPick: () => add('trip') }])];
+  const want: MenuItem[] = [{ label: 'A note', glyph: 'note', onPick: () => add('note') }, { label: 'A list', glyph: 'list', onPick: () => add('list') }, ...(guest ? [] : [{ label: 'Files', glyph: 'file' as const, onPick: () => add('files') }]), { label: 'A folder', glyph: 'folder', onPick: () => add('folder') }, ...(folder ? [] : [{ label: 'A trip', glyph: 'trip' as const, onPick: () => add('trip') }, ...(query.kind === 'route' ? [{ label: 'Plan a route', glyph: 'route' as const, href: '/fitness/routes/new' }, { label: 'A route from a file', glyph: 'attach' as const, onPick: () => add('route') }] : [])])];
   const end = <>{!folder && <RoundButton glyph="search" kind="plain" label="Search" href="/search" />}{here && <Menu label="Add" glyph="plus" items={want} />}</>;
   // (in a folder they go where the folder is; otherwise it's asked, when there's anywhere else they could go)
-  const took = (all: File[]) => { if (guest) { say('Adding files is for members of this InFlite.'); return; } if (folder) void putUp(all, { space: folder.space, folder: folder.id }); else { setFiles(all); add('files'); } };
+  const took = (all: File[]) => { if (query.kind === 'route' && !folder) { setFiles(all); add('route'); } else if (guest) say('Adding files is for members of this InFlite.'); else if (folder) void putUp(all, { space: folder.space, folder: folder.id }); else { setFiles(all); add('files'); } };
   const act = async (go: (all: Item[]) => void) => { const all = await items.all((i) => chosen!.has(i.id)); setSeveral(all); go(all); }, done = () => { choose(null); does(''); };
   const remove = () => void act((all) => { void goingOf(all).then((g) => { if (g.inside.length) { goes(g); does('go'); } else { removeThese(all, g); done(); } }); });
   const bin = { label: 'Bin', glyph: 'bin' as const, href: folder || query.kind === 'all' ? '/bin' : `/bin?kind=${query.kind}` };
@@ -85,8 +85,8 @@ function Page({ query, folder, title, label, filter = [], none, adds, children, 
   const begin = adds === 'file' ? guest ? null : 'files' : adds === 'trip' ? 'trip' : adds === 'list' ? 'list' : 'note';
   // (nothing here yet, but their files are on the way from the older one)
   const moving = !!useRoute('moves.list', !guest && !folder && !query.space && (query.kind === 'file' || query.kind === 'all') && first.data?.items.length === 0 ? {} : null, { fresh: 60e3 }).data?.moves.some((m) => m.id === 'files' && m.state === 'moving');
-  const empty = moving ? <Empty title="Your files are on their way">Your files from the older InFlite are on their way. They’ll be here in a few minutes.</Empty> : <Empty title={none[0]} action={here && query.kind !== 'route' && begin ? <Button kind="go" onClick={() => add(begin)}>{begin === 'files' ? 'Add files' : begin === 'trip' ? 'Plan a trip' : begin === 'list' ? 'Make a list' : 'Write a note'}</Button> : query.kind === 'route' ? <Button href="/settings/connections">Connections</Button> : undefined}>{!narrow && none[2] || none[1]}</Empty>;
-  return <DropArea says={folder ? `Drop to put them in “${folder.title}”` : 'Drop to add them'} onFiles={took} off={pane || !here || guest}><Stack>{title(end)}{children}
+  const empty = moving ? <Empty title="Your files are on their way">Your files from the older InFlite are on their way. They’ll be here in a few minutes.</Empty> : <Empty title={none[0]} action={here && query.kind !== 'route' && begin ? <Button kind="go" onClick={() => add(begin)}>{begin === 'files' ? 'Add files' : begin === 'trip' ? 'Plan a trip' : begin === 'list' ? 'Make a list' : 'Write a note'}</Button> : query.kind === 'route' ? <Line gap={2}><Button kind="go" glyph="route" href="/fitness/routes/new">Plan a route</Button><Button glyph="attach" onClick={() => add('route')}>Bring in a file</Button></Line> : undefined}>{!narrow && none[2] || none[1]}</Empty>;
+  return <DropArea says={folder ? `Drop to put them in “${folder.title}”` : query.kind === 'route' ? 'Drop a file here to keep its route' : 'Drop to add them'} onFiles={took} off={pane || !here || guest && query.kind !== 'route'}><Stack>{title(end)}{children}
     {up.length > 0 && <div><Label>{!online.value ? 'Waiting for a connection' : 'On their way up'}</Label><Uploads all={up} /></div>}
     {!chosen && !folder && <Top of={first.data?.pinned} />}
     <div><Label end={chosen ? <Button kind="plain" onClick={() => choose(null)}>Stop choosing</Button> : <Menu label="Show and choose" items={options} />}>{chosen ? 'Choose several' : !bare && label}</Label><List first={first} query={query} choosing={choosing || undefined} empty={empty} filtered={!!query.space} /></div>
@@ -95,6 +95,7 @@ function Page({ query, folder, title, label, filter = [], none, adds, children, 
     {(adding === 'note' || adding === 'list' || adding === 'trip') && <AddSheet kind={adding} over={space ? { space } : undefined} onClose={() => add('')} onDone={folder ? (id) => { if (adding !== 'trip') items.change(id, { data: { folder: folder.id } }); go(adding === 'list' ? `/list/${id}` : adding === 'note' ? `/note/${id}` : `/trip/${id}`); } : undefined} />}
     {adding === 'folder' && <FolderNew space={space} folder={folder} onClose={() => add('')} onDone={(id) => { add(''); go(`/library/folder/${id}`); }} />}
     {adding === 'files' && <FilesSheet files={files} space={space} folder={folder} onClose={() => { add(''); setFiles([]); }} />}
+    {adding === 'route' && <BringSheet files={files} onClose={() => { add(''); setFiles([]); }} />}
     {then === 'folder' && <FolderSheet of={several} onClose={() => does('')} onDone={done} />}{then === 'share' && <ShareSheet of={several} onClose={() => does('')} onDone={done} />}{then === 'go' && going && <FolderGo of={several} going={going} onClose={() => does('')} onDone={done} />}</DropArea>;
 }
 

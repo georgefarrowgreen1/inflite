@@ -32,7 +32,7 @@ export function hrefOf(x: Thing): string {
   switch (kind) {
     case 'person': case 'business': return `/people/${id}`; case 'note': return `/note/${id}`; case 'list': return `/list/${id}`; case 'file': return `/file/${id}`; case 'folder': return `/library/folder/${id}`; case 'trip': return `/trip/${id}`;
     case 'mail': return thread ? `/people/mail/${encodeURIComponent(thread)}` : `/item/${id}`;
-    case 'holding': case 'watch': return `/money/held/${id}`;
+    case 'holding': case 'watch': return `/money/held/${id}`; case 'route': return `/fitness/routes/${id}`;
     default: return `/item/${id}${on && kind === 'event' ? `?on=${on}` : ''}`;
   }
 }
@@ -51,6 +51,8 @@ export function sourceOf(x: Pick<Item, 'type' | 'source' | 'space'> & { because?
 const firstLine = (s: string | undefined) => (s ?? '').split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? '';
 export function expiryName(day: string, today: string): string { const name = dayShort(day, today); return `${day < today ? 'Expired' : 'Expires'} ${/^\d/.test(name) ? 'on ' : ''}${name}`; }
 const dotted = (...all: (string | false | undefined)[]) => all.filter(Boolean).join(', ');
+/** What a route was planned for, as core says it (services/core/src/words.ts). */
+const RIDDEN: Partial<Record<string, string>> = { quiet: 'mostly quiet lanes', gravel: 'gravel' };
 /** For an Item, which a screen has whole. (A Brief comes with its own `detail`.) */
 export function detailOf(i: Item, zone: string, now: number): string {
   const today = dayAt(zone, now);
@@ -60,7 +62,7 @@ export function detailOf(i: Item, zone: string, now: number): string {
     case 'task': { const d = i.data; if (d.done) return `Done ${dayShort(dayAt(zone, d.done), today)}`; if (!d.due) return firstLine(d.notes); const timed = d.due.length > 10, day = timed ? dayAt(zone, d.due) : d.due; return `${day < today ? 'Was due' : 'Due'} ${dayShort(day, today)}${timed ? ` at ${timeAt(zone, d.due)}` : ''}`; }
     case 'place': return i.data.address ?? (i.data.home ? 'Home' : '');
     case 'document': {
-      const d = i.data; if (i.sealed) return 'Only your devices can open this'; if (d.expires) return expiryName(d.expires, today); if (d.kind === 'route') return dotted(d.distance !== undefined && distance(d.distance), d.climb !== undefined && `${height(d.climb)} climbing`);
+      const d = i.data; if (i.sealed) return 'Only your devices can open this'; if (d.expires) return expiryName(d.expires, today); if (d.kind === 'route') return dotted(d.distance !== undefined && distance(d.distance), d.climb !== undefined && `${height(d.climb)} climbing`, d.by && RIDDEN[d.by]);
       if (d.checks?.length) { const done = d.checks.filter((c) => c.done).length; return done === d.checks.length ? 'All done' : `${done} of ${d.checks.length} done`; } return d.kind === 'file' && d.size !== undefined ? sizeName(d.size) : '';
     }
     case 'message': return i.data.lands ? `${Date.parse(i.data.lands) <= now ? 'Landed' : 'Lands'} ${dayShort(dayAt(zone, i.data.lands), today)} at ${timeAt(zone, i.data.lands)}` : i.data.preview ?? '';
