@@ -11,7 +11,7 @@ after(async () => { await b?.close(); await s?.stop(); await g?.stop(); });
 test('brought, and here for the first time when the older one’s gone: a code lets them in, and the password they had opens their old key', { skip, timeout: 150_000 }, async () => {
   const them = real!.member, db = await s.db('identity'), maya = await device(b, s), owner = (await join(maya, await s.invite(), 'Maya')).account, now = Date.now();
   // (what tools/older/accounts.mjs would have found, had it looked)
-  await db.batch([db.prepare("UPDATE accounts SET role = 'owner' WHERE id = ?").bind(owner), db.prepare('INSERT INTO found (gen1, at) VALUES (?, ?)').bind(them.id, now), db.prepare("INSERT INTO settings (k, v, at) VALUES ('found_at', '', ?)").bind(now)]); await maya.page.reload();
+  await db.batch([db.prepare("UPDATE accounts SET role = 'owner' WHERE id = ?").bind(owner), db.prepare('INSERT INTO found (gen1, at) VALUES (?, ?)').bind(them.id, now), db.prepare("INSERT INTO settings (k, v, at) VALUES ('found_at', '', ?)").bind(now)]); await maya.page.reload(); await maya.page.waitForFunction(() => globalThis.hands?.data.me.value?.role === 'owner');
   assert.equal((await maya.page.evaluate(() => hands.data.confirmThen(() => hands.data.call('first.bring')))).brought, 1); const row = await db.prepare('SELECT id, email, password, waiting FROM accounts WHERE gen1 = ?').bind(them.id).first<{ id: string; email: string; password: number; waiting: number | null }>(); assert.deepEqual([row!.email, row!.password, !!row!.waiting], [them.email, 1, true]);
 
   // (everything's here, inflite.ai came a month ago and more, and nothing's been sent there since: so it can be stopped, and it's told so itself)
