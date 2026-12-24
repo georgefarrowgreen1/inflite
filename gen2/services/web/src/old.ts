@@ -4,8 +4,6 @@ import type { Alone } from '@inflite/contract/alone.ts';
 import type { Env, World } from './env.ts';
 import { RELEASE } from './openapi.ts';
 
-/** What this says it is, to a page of the older InFlite: never what one of those would. */
-const SAID = `InFlite ${RELEASE}`;
 /** Every address this answers at: `ORIGIN`, then those in `ALSO`. */
 export const oursOf = (env: Pick<Env, 'ORIGIN' | 'ALSO'>) => [env.ORIGIN ?? 'https://inflite.ai', ...(env.ALSO ?? '').split(',').map((s) => s.trim()).filter(Boolean)];
 /** Whether `HOME` is this InFlite's just now, null when that couldn't be told. It's given by laying a route and can be taken back in seconds, when no release could follow, so it's asked:
@@ -68,7 +66,7 @@ export function old(w: World, r: Request): Response | null {
   if (p === '/api' || p.startsWith('/api/')) { r.body?.cancel().catch(() => {}); return answer('{"error":"InFlite has changed. Close it and open it again."}', 'application/json', 503, { 'retry-after': '3600' }); }
   if (!read) return null;
   // (what that page looks at to see whether there's a newer one, before it asks our worker to take over: app/public/sw.js. It goes by whether this is the very
-  // one it is, and the older apps have numbers of the same kind: so it's said in a way none of theirs ever was: SAID)
-  if (p === '/version') return answer(JSON.stringify({ app: SAID, build: SAID, min: null }), 'application/json');
+  // one it is, and the older apps have numbers of the same kind: so it's said in a way none of theirs ever was)
+  if (p === '/version') { const said = `InFlite ${RELEASE}`; return answer(JSON.stringify({ app: said, build: said, min: null }), 'application/json'); }
   const app = /^\/(\w+)\/sw\.js$/.exec(p)?.[1]; return app && Object.hasOwn(KEPT, app) ? answer(retired(app), 'text/javascript') : null;
 }
