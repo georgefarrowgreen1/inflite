@@ -94,6 +94,8 @@ export const recover = {
       // (someone else's key was opened for them, so it's as when its owner stops it)
       ...(wrong && was!.state === 'ready' ? [noted(db, wrong.account, 'Someone being let in as you said it isn’t their account', was!.place, now), db.prepare('UPDATE accounts SET renew = 1 WHERE id = ? AND epoch > 0').bind(wrong.account)] : []), add({ who, hash: b.commit, helping: (b.helper && knownAs(b.helper)) || undefined, no, expires })]);
     if (wrong) c.touch(wrong.account, 'account');
+    // (and whoever had answered hears that it's over, or their screen goes on asking them for two words that nobody's reading out)
+    if (was?.helper) c.touch(was.helper, 'account');
     // (what's said back is the same whoever that is, and if it's nobody. Each of them is told a few times at most, however often it's
     //  asked, and only what could be for them counts towards that)
     const { results } = await db.prepare(`SELECT a.id, COALESCE(${WAS}, a.name) AS name, w.whose, ${reached(couldBe('x', 'h', false))} AS asked, ${reached(`EXISTS (SELECT 1 FROM wraps v JOIN accounts k ON k.id = v.whose WHERE v.account = a.id AND v.kind = 'trusted' AND v.shut IS NULL AND ${couldBe('x', 'k', false)})`)} AS many FROM recoveries r JOIN accounts a JOIN wraps w ON w.account = a.id AND w.kind = 'trusted' AND w.shut IS NULL JOIN accounts h ON h.id = w.whose AND ${COULD_BE} WHERE r.id = ?1 LIMIT 50`).bind(id, now).all<{ id: string; name: string; whose: string; asked: number; many: number }>();

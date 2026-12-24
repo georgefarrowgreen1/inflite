@@ -43,7 +43,10 @@ test('Chat’s asked through the front door, and until chats have moved here it 
   const say = await maya.page.evaluate(() => hands.data.call('chat.room').then(() => '', (e: Error) => e.message)); assert.equal(say, 'Chats haven’t moved here yet.'); assert.equal(await (await s.db('chat')).prepare("SELECT v FROM facts WHERE k = 'home'").first('v'), 'gen1');
 });
 test('leaving takes everything with it, from every service', { timeout: 60_000 }, async () => {
-  const account = await maya.page.evaluate(() => hands.data.me.value!.account); await maya.page.evaluate(() => hands.data.confirmThen(() => hands.data.call('me.delete', { body: { sure: 'delete my account', now: true } })));
+  const account = await maya.page.evaluate(() => hands.data.me.value!.account);
+  // (what her page would hear if it asked who it was the moment it was told she’d been signed out)
+  await maya.page.evaluate(() => { Object.assign(globalThis, { asked: new Promise<number>((ok) => { hands.data.onLive((n) => { if (n.t === 'signed-out') ok(fetch('/v2/me').then((r) => r.status)); }); }) }); });
+  await maya.page.evaluate(() => hands.data.confirmThen(() => hands.data.call('me.delete', { body: { sure: 'delete my account', now: true } })));
   const left = async () => (await Promise.all([['identity', 'SELECT COUNT(*) n FROM accounts WHERE id = ?'], ['core', 'SELECT COUNT(*) n FROM items WHERE owner = ? AND deleted IS NULL'], ['mail', 'SELECT COUNT(*) n FROM messages WHERE account = ?']].map(async ([d, sql]) => (await (await s.db(d as 'core')).prepare(sql!).bind(account).first<{ n: number }>())!.n))).reduce((a, x) => a + x, 0);
-  await until('it’s all gone', async () => await left() === 0 && true); await maya.page.waitForFunction(() => hands.data.state.value === 'out'); assert.deepEqual([...maya.errors, ...tom.errors], []);
+  await until('it’s all gone', async () => await left() === 0 && true); await maya.page.waitForFunction(() => hands.data.state.value === 'out'); assert.equal(await maya.page.evaluate(() => (globalThis as unknown as { asked: Promise<number> }).asked), 401, 'told she’s out once she is, and not before'); assert.deepEqual([...maya.errors, ...tom.errors], []);
 });
