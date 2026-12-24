@@ -437,7 +437,7 @@ Files that come count towards the room each person has here, which is 1 GB (`ROO
 | --- | --- |
 | One person | They press “Go back to the older InFlite” in Settings, From the older InFlite. What they’ve changed in their diary here is sent there first. Files and places they’ve added or changed here stay here |
 | Nobody new | Take the area out of `MOVES` and release. What hadn’t finished moving goes back by itself, and what had moved stays moved. Changes made in the older InFlite still come to a diary, but no longer to files, places or a photo |
-| The release itself | Section 3. First take everything out of `MOVES` and release, or somebody could begin as it goes back. What had moved stays moved. It never goes back past 2.1.1, even once everyone has gone back |
+| The release itself | Section 3. First take everything out of `MOVES` and release, or somebody could begin as it goes back. What had moved stays moved. It never goes back past 2.1.1, even once everyone has gone back. Going back to 2.5.2 is done with 2.5.2’s own `MOVES`, which is empty: don’t fill it in. With training in it, 2.5.2 could switch somebody’s without looking again at what comes out differently |
 
 ## Money, from 2.3
 

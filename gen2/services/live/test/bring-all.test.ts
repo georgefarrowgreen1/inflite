@@ -133,6 +133,12 @@ test('files wait while training’s coming, and are let go whatever becomes of i
   const y = await stage(); y.core.slow.fitness = true; await y.press('fitness', { step: 'copy' }); await y.press('files'); await y.pass(5000); assert.equal((await y.one('files')).state, 'moved', 'and only one press for everything has it wait at all');
 });
 
+test('files don’t wait for ever: not for training that’s trying again, nor past three hours', async () => {
+  const x = await stage(), note = 'Something there couldn’t be read. It’s tried again by itself, and nothing changes here until all of it has come.'; x.core.slow.fitness = true; await x.begin(); await x.pass(MIN); assert.equal((await x.one('files')).parts[0]!.note, HOLDS); x.core.slow.fitness = false; x.core.says.fitness = () => ({ state: 'copying', next: 600, differs: undefined }); await x.pass(10 * MIN);
+  assert.deepEqual([(await x.one('fitness')).state, (await x.one('fitness')).parts[0]!.note, (await x.one('files')).state, x.of('files').used], ['moving', note, 'moved', 1]);
+  const y = await stage(); y.core.slow.fitness = true; await y.begin(); await y.pass(3 * HOUR - 5 * MIN); assert.deepEqual([(await y.one('files')).parts[0]!.note, y.of('files').used], [HOLDS, 0]); await y.pass(10 * MIN); assert.deepEqual([(await y.one('files')).state, y.of('files').used, (await y.one('fitness')).state], ['moved', 1, 'moving']);
+});
+
 /* ---- what's offered ---- */
 test('what’s offered, and to whom', async () => {
   const at = async (moves: string, role: Actor['role'] = 'member', gen1 = true) => { const x = await stage({ moves, role }); if (!gen1) x.w.actors.acc_ada = { ...x.ada(), gen1: undefined }; return (await x.list()).offer; }, all = MoveId.options.filter((a) => a !== 'mail');
@@ -156,6 +162,43 @@ test('only what’s on the page is begun, and what may not move is passed over',
 });
 test('it’s only for somebody signed in who has just shown it’s them, and never for an app or a key', async () => {
   const x = await stage(), body = { areas: ['photo'] as Id[] }, no = async (a: Actor) => { const r = await x.w.t.call(a, 'moves.begin', { body }); return r.ok ? 'ok' : r.error.code; }; assert.equal(await no({ ...x.ada(), fresh: false }), 'confirm'); for (const via of ['token', 'app'] as const) for (const fresh of [true, false]) { assert.notEqual(await no({ ...x.ada(), via, fresh, scopes: ['read', 'write'] } as unknown as Actor), 'ok', via); for (const r of [await x.w.t.call({ ...x.ada(), via, scopes: ['read', 'write'] } as unknown as Actor, 'moves.later', { body }), await x.w.t.call({ ...x.ada(), via, scopes: ['read', 'write'] } as unknown as Actor, 'moves.look', { params: { id: 'photo' } })]) assert.ok(!r.ok, via); } assert.deepEqual(await x.rows(), []);
+});
+
+test('what went back only because it might no longer move isn’t said to be here, is offered again by itself, and is brought alone', async () => {
+  // (their reminders wait for notifications as everything else comes, and MOVES goes meanwhile: as going back a version has it)
+  const x = await stage({ device: false }); await x.begin(); await x.pass(30 * MIN); const parts = async () => Object.fromEntries((await x.one('diary')).parts.map((p) => [p.id, p.state])), want = { 'gen1-people': 'moved', 'gen1-calendar': 'moved', 'gen1-notes': 'moved', 'gen1-reminders': 'offered' }, rest = ['money', 'astra', 'chat'], was = x.of('files').used;
+  x.w.env.MOVES = ''; await x.visit(); await x.pass(10 * MIN); assert.deepEqual(await parts(), want); assert.deepEqual((await x.list()).offer, { areas: [], show: false, notYet: ['diary', ...rest] }, 'some of it’s still there, and nothing may come');
+  x.w.env.MOVES = ASK; assert.deepEqual((await x.list()).offer, { areas: ['diary'], show: true, notYet: rest }); await x.w.t.ok(x.w.ada, 'push.on', { body: (await browser()).sub });
+  await x.begin(['diary']); await x.pass(10 * MIN); assert.deepEqual(await x.states(), HERE); assert.deepEqual([(await x.list()).offer, x.of('files').used], [{ areas: [], show: false, notYet: rest }, was]); const all = await stage(); await all.begin(); await all.pass(HOUR); assert.deepEqual(x.live().map((i) => i.title).sort(), all.live().map((i) => i.title).sort(), 'once, and all of it');
+  // (sent back by them, a part of it isn't put in front of them again)
+  await x.goBack('diary'); await x.pass(HOUR); assert.deepEqual([(await x.list()).offer!.areas, (await x.list()).offer!.show], [['diary'], false]);
+});
+test('an area with some of it on its way back isn’t offered, and one whose rest is disconnected isn’t either', async () => {
+  const x = await stage({ moves: 'diary:ask', device: false }), set = (part: string, state: string) => x.w.env.DB.prepare("UPDATE moves SET state = ?2, step = CASE ?2 WHEN 'moved' THEN 'done' ELSE 'send' END WHERE part = ?1").bind(part, state).run(); await x.begin(['diary']); await x.pass(10 * MIN);
+  await set('gen1-reminders', 'back'); assert.deepEqual((await x.list()).offer!.areas, ['diary']); await set('gen1-notes', 'returning'); const { offer } = await x.list(); assert.deepEqual([offer!.areas, offer!.notYet.includes('diary')], [[], false]); await set('gen1-notes', 'moved');
+  await x.w.env.DB.prepare("INSERT INTO connections (account, id, state, made) VALUES ('acc_ada', 'gen1-reminders', 'off', 1) ON CONFLICT DO UPDATE SET state = 'off'").run(); assert.deepEqual((await x.list()).offer!.areas, [], 'nothing would come of it');
+});
+test('with MOVES taken away as things are coming, what went back is still said to be there', async () => {
+  const x = await stage(); x.core.down.add('files'); await x.begin(); await x.pass(3 * HOUR); assert.deepEqual(await x.states(), { ...HERE, files: 'waiting' }); x.core.down.clear(); x.w.env.MOVES = ''; await x.visit(); await x.pass(HOUR);
+  const { moves, offer } = await x.list(); assert.ok(!moves.some((m) => m.id === 'files')); // (a photo that may no longer move goes back too, as it's kept the same in both)
+  assert.deepEqual([offer, x.of('files').used], [{ areas: [], show: false, notYet: ['files', 'photo', 'money', 'astra', 'chat'] }, 0]); x.w.actors.acc_ada = { ...x.ada(), gen1: undefined }; assert.equal((await x.list()).offer, undefined, 'without a sign-in there, it can’t be told');
+  const y = await stage(); await y.later(['photo']); y.w.env.MOVES = ''; assert.equal((await y.list()).offer, undefined, 'a “Not now” is nothing of theirs');
+});
+
+/* ---- what they'd disconnected ---- */
+const OFF = 'Your notes: you disconnected them here, so they stay in the older InFlite.', shut = (x: Stage, id: string) => x.w.env.DB.prepare("INSERT INTO connections (account, id, state, made) VALUES ('acc_ada', ?1, 'off', 1) ON CONFLICT DO UPDATE SET state = 'off'").bind(id).run();
+test('a part they’d disconnected is said to have stayed, wherever it’s stopped; connected again after going back, it isn’t', async () => {
+  const first = await stage({ moves: 'diary:ask' }); await shut(first, 'gen1-notes'); await first.begin(['diary']); await first.pass(30 * MIN); const most = first.count(); assert.deepEqual((await first.one('diary')).left, [OFF]);
+  for (let n = 1; n <= most; n++) { const x = await stage({ moves: 'diary:ask' }); await shut(x, 'gen1-notes'); x.stopAt(n); await x.begin(['diary']).catch(() => {}); await x.pass(1000); x.w.object('acc_ada').wake(); await x.pass(HOUR); const m = await x.one('diary'), p = m.parts.find((q) => q.id === 'gen1-notes')!; assert.deepEqual([m.state, m.left, p.note, p.here], ['moved', [OFF], 'You disconnected this, so nothing was brought.', undefined], `stopped at ${n}`); assert.equal(x.homes.get('gen1-notes'), true); }
+  await first.goBack('diary'); await first.pass(HOUR); assert.equal((await first.one('diary')).state, 'offered'); await first.w.env.DB.prepare("UPDATE connections SET state = 'on' WHERE id = 'gen1-notes'").run(); await first.begin(['diary']); assert.deepEqual((await first.one('diary')).left, []); await first.pass(HOUR); const m = await first.one('diary'); assert.deepEqual([m.state, m.left, m.parts.every((p) => p.here === p.there && p.here !== undefined)], ['moved', [], true]);
+});
+test('connected again before it could be settled, it comes as any other does', async () => {
+  const x = await stage({ moves: 'diary:ask' }), move = x.w.core['source.move']!; await shut(x, 'gen1-notes'); (x.w.core as Record<string, unknown>)['source.move'] = (c: { body: unknown }) => { if ((c.body as { closed: boolean }).closed) throw new Refused('source_down'); return (move as (c: unknown) => unknown)(c); }; await x.begin(['diary']); await x.pass(MIN);
+  (x.w.core as Record<string, unknown>)['source.move'] = move; await x.w.env.DB.prepare("UPDATE connections SET state = 'on' WHERE id = 'gen1-notes'").run(); await x.pass(3 * HOUR); const m = await x.one('diary'); assert.deepEqual([m.state, m.left, m.parts.find((p) => p.id === 'gen1-notes')!.here], ['moved', [], 2]);
+});
+test('each of the others is said by its own name, and nothing is where the account there has gone', async () => {
+  const x = await stage({ moves: 'diary:ask' }); for (const id of ['gen1-people', 'gen1-calendar', 'gen1-reminders']) await shut(x, id); await x.begin(['diary']); await x.pass(30 * MIN); assert.deepEqual((await x.one('diary')).left.sort(), ['Your calendar: you disconnected it here, so it stays in the older InFlite.', 'Your people: you disconnected them here, so they stay in the older InFlite.', 'Your reminders: you disconnected them here, so they stay in the older InFlite.']);
+  const y = await stage({ moves: 'diary:ask' }); await y.begin(['diary']); y.w.actors.acc_ada = { ...y.ada(), gen1: undefined, gen1gone: true } as Actor; await y.pass(HOUR); assert.deepEqual((await y.one('diary')).left, []);
 });
 
 /* ---- how much there is ---- */
