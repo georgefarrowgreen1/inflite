@@ -12,17 +12,17 @@ const quiet = async (f: () => Promise<void>) => { const old = console.error; con
 const SURE = 'delete my account', leaves = '2027-01-05T10:00:00Z', goes = (s: Stage, more: object = {}) => go(s, 'me.delete', { sure: SURE, ...more });
 const letters = (s: Stage) => s.asked.filter((a) => a.name === 'mail.notice').map((a) => a.call.body as unknown as { to: string; kind: string; values: object });
 test('deleting an account now: everywhere else first, the account last, then its streams', async () => {
-  const s = stage(); assert.equal((await goes(s, { now: true })).status, 200); await s.settle(); assert.deepEqual(s.names(), ['live.remove', 'mail.remove', 'chat.remove', 'chat.ties', 'core.remove', 'me.delete', 'live.end', 'chat.remove']); assert.ok(s.asked.every((a) => a.call.actor!.account === 'acc_test1'));
+  const s = stage(); assert.equal((await goes(s, { now: true })).status, 200); await s.settle(); assert.deepEqual(s.names(), ['live.remove', 'mail.remove', 'chat.remove', 'chat.ties', 'core.remove', 'me.delete', 'live.end', 'chat.remove', 'live.remove']); assert.ok(s.asked.every((a) => a.call.actor!.account === 'acc_test1'));
 });
-test('a page of theirs that opens as they go leaves nobody in Chat, whom everyone’s chats would wait for', () => quiet(async () => {
+test('a page of theirs that opens as they go leaves nobody in Chat, whom everyone’s chats would wait for, and nothing begun in Live', () => quiet(async () => {
   for (const how of ['now', 'the owner', 'the sweep'] as const) {
-    const s = stage({ actor: { role: 'owner', fresh: true } }), chat = new Set(['acc_kit', 'acc_test1']), id = how === 'now' ? 'acc_test1' : 'acc_kit'; let fails = 1;
+    const s = stage({ actor: { role: 'owner', fresh: true } }), chat = new Set(['acc_kit', 'acc_test1']), live = new Set(chat), id = how === 'now' ? 'acc_test1' : 'acc_kit'; let fails = 1;
     s.answers['people.remove'] = () => ({ leaves: null }); s.answers['identity.gone'] = () => ({ accounts: [id] });
     // (one that was let in before they went is put in Chat again, after they were taken out of it)
-    s.answers['core.remove'] = () => { chat.add(id); return { ok: true }; }; s.answers['chat.remove'] = (c) => { if (!chat.has(id) || s.names().includes('core.remove') && fails-- > 0) return no('busy')(); chat.delete(c.actor!.account); return { ok: true }; };
+    s.answers['core.remove'] = () => { chat.add(id); live.add(id); return { ok: true }; }; s.answers['live.remove'] = (c) => { live.delete(c.actor!.account); return { ok: true }; }; s.answers['chat.remove'] = (c) => { if (!chat.has(id) || s.names().includes('core.remove') && fails-- > 0) return no('busy')(); chat.delete(c.actor!.account); return { ok: true }; };
     if (how === 'now') assert.equal((await goes(s, { now: true })).status, 200); else if (how === 'the sweep') assert.deepEqual(await sweep(world(s.env, { waitUntil() {} }, OWN, s.oauth)), { removed: 1, failed: 0 });
     else assert.equal((await s.go('/v2/owner/people/acc_kit', { method: 'DELETE', headers: { ...s.as('good'), origin: OWN, 'content-type': 'application/json' }, body: JSON.stringify({ sure: true, now: true }) })).status, 200);
-    for (let i = 0; i < 40 && chat.has(id); i++) { await s.settle(); await new Promise((ok) => setTimeout(ok, 50)); } assert.ok(!chat.has(id), how);
+    for (let i = 0; i < 40 && (chat.has(id) || live.has(id)); i++) { await s.settle(); await new Promise((ok) => setTimeout(ok, 50)); } assert.deepEqual([chat.has(id), live.has(id)], [false, false], how);
   }
 }));
 test('if one part can’t be deleted, the person is still here to try again', () => quiet(async () => {

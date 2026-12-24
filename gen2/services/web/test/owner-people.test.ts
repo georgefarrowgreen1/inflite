@@ -97,7 +97,7 @@ test('what’s done to someone reaches what they had open, and nothing of whoeve
   const who = decodeURIComponent(new URL(requestFor('people.end').url).pathname.split('/')[4]!); assert.ok(who && who !== id);
   assert.deepEqual(await did('people.end'), [['live.end', who]]); assert.deepEqual(await did('people.keep'), [['live.sync', who]]); assert.deepEqual(await did('people.role', { role: 'guest' }), []);
   s.answers['people.remove'] = () => ({ leaves: ago(-14) }); assert.deepEqual(await did('people.remove', { sure: true }), [], 'they’re still here until then');
-  s.answers['people.remove'] = () => ({ leaves: null }); assert.deepEqual(await did('people.remove', { sure: true, now: true }), ['live.remove', 'mail.remove', 'chat.remove', 'chat.ties', 'core.remove', 'identity.remove', 'live.end', 'chat.remove'].map((n) => [n, who]));
+  s.answers['people.remove'] = () => ({ leaves: null }); assert.deepEqual(await did('people.remove', { sure: true, now: true }), ['live.remove', 'mail.remove', 'chat.remove', 'chat.ties', 'core.remove', 'identity.remove', 'live.end', 'chat.remove', 'live.remove'].map((n) => [n, who]));
   assert.deepEqual(s.asked.filter((a) => a.name === 'chat.remove').map((a) => a.call.body), [{ never: true }, { never: true }], 'and their friends keep what they’d said to them in the older Chat');
 });
 test('a guest, or someone who’s going or is signed out everywhere, has no apps let in', async () => {
