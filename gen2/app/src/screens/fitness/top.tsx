@@ -2,7 +2,7 @@
 // so that it's the same wherever someone is. An open item (`pane`) has a Detail instead.
 import type { ComponentChildren, ComponentType } from 'preact';
 import { useState } from 'preact/hooks';
-import { RoundButton, Title, type MenuItem } from '@inflite/ui';
+import { RoundButton, Title, useAlong, type MenuItem } from '@inflite/ui';
 import { load, me } from '../../data.ts'; import { at } from '../../router.ts';
 import { Me } from '../../parts/me.tsx';
 import { useFitnessHome } from './reads.ts';
@@ -15,7 +15,7 @@ export const olderParts = (on: '' | 'progress' | 'routes' | 'all' | 'astra'): Me
 /** `on`: which of the six this is; none of them for the likes of Races, which the menu then has as the one that's open. `end` goes before Record. */
 export function Top({ on, detail, end }: { on?: Part; detail?: ComponentChildren; end?: ComponentChildren }) {
   // (Routes is everyone's, so this may be somebody who has none of the rest here. Until that's known, neither menu is shown)
-  const { is: home } = useFitnessHome(), [Add, set] = useState<ComponentType<{ onClose: () => void }> | null>(null), here = at.value.path.split('?')[0]!, own = !on && MORE.find(([, href]) => here === href || here.startsWith(`${href}/`));
+  const { is: home } = useFitnessHome(), [Add, set] = useState<ComponentType<{ onClose: () => void }> | null>(null), here = at.value.path.split('?')[0]!, own = !on && MORE.find(([, href]) => here === href || here.startsWith(`${href}/`)); useAlong(home === 'here' ? on : undefined);
   const sections: MenuItem[] = [...(Object.keys(PARTS) as Part[]).map((p): MenuItem => ({ label: PARTS[p][0], href: PARTS[p][1], on: p === on })), { label: 'Add a file', glyph: 'plus', onPick: () => { void load(() => import('./add.tsx')).then((m) => { if (m.AddFiles) set(() => m.AddFiles); }, () => {}); } },
     ...MORE.filter(([, , mine]) => !mine || me.value?.role === mine).map(([label, href]): MenuItem => ({ label, href, aside: true, on: own ? own[0] === label : false }))];
   if (home !== 'here') return <Title title="Fitness" detail={detail} part={own ? own[0] : undefined} sections={home ? olderParts(own && own[0] === 'Routes' ? 'routes' : '') : undefined} end={<>{end}<Me /></>} />;
