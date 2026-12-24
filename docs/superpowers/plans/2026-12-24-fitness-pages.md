@@ -35,15 +35,15 @@
 
 **Interfaces:** Produces `Title({ …, row?: boolean })`: the parts are a row on a phone too, and the menu has the rest. `PARTS` keys `today | plan | progress | ride | friends | you`; Activities and Routes are in `MORE`. Addresses `/fitness/ride` (`is: 'ride'`) and `/fitness/you` (`is: 'you'`).
 
-- [ ] Tests: `look('/fitness/ride')` is `['fitness', 'ride']` and the same for `you`; `newAt({rest:'you'})` is `/fitness/you`, `newAt({rest:'ride'})` is null-safe as the address is ours now; `olderAt({is:'ride'})` and `olderAt({is:'you'})` lead to pages of the older one.
-- [ ] End to end at 390 and 320 px: the row has the six in order, the open one has `aria-current="page"` and is in view, nothing scrolls sideways but the row, the menu has Activities and Routes and not Plan; an account on the older side sees no row at `/fitness/routes`.
-- [ ] Build it, run those tests, commit.
+- [x] Tests: `look('/fitness/ride')` is `['fitness', 'ride']` and the same for `you`; `newAt({rest:'you'})` is `/fitness/you`, `newAt({rest:'ride'})` is null-safe as the address is ours now; `olderAt({is:'ride'})` and `olderAt({is:'you'})` lead to pages of the older one.
+- [x] End to end at 390 and 320 px: the row has the six in order, the open one has `aria-current="page"` and is in view, nothing scrolls sideways but the row, the menu has Activities and Routes and not Plan; an account on the older side sees no row at `/fitness/routes`.
+- [x] Build it, run those tests, commit.
 
 ### Task 2: The score beside the word
 
 **Files:** `app/src/screens/fitness/overview.tsx`; test in `tests/e2e/fitness-front.test.ts`.
 
-- [ ] Test: with `ready: { score: 72, word: 'Ready' }` the card says "Ready" and "72 out of 100"; with `ready: null` there's no number. Build, run, commit.
+- [x] Test: with `ready: { score: 72, word: 'Ready' }` the card says "Ready" and "72 out of 100"; with `ready: null` there's no number. Build, run, commit.
 
 ### Task 3: Critical power, W′ and held for
 
@@ -51,9 +51,9 @@
 
 **Interfaces:** `model` gains `held?: { watts: number; seconds: number } | null`; the answer gains `was?: { critical: number; reserve: number } | null`, from `before`. Produces `limitsOf(got: Got, before: string): Tile[]`.
 
-- [ ] Core test: two spans of rides give `was.critical` lower than `model.critical`, and `held.seconds` within the longest best; a run has neither.
-- [ ] App test: `critical 236, was 248, reserve 18600, held 238 W for 2460 s` gives `236 W`, "critical power, 12 W down on the 3 months before"; `18.6 kJ`; `41 min`, "the longest you’ve held 238 W". The same critical says "the same as". With no `was` there's no change said; with no `model` there are no tiles; a kept answer with neither field still draws.
-- [ ] Build, `npm run docs`, run, commit.
+- [x] Core test: two spans of rides give `was.critical` lower than `model.critical`, and `held.seconds` within the longest best; a run has neither.
+- [x] App test: `critical 236, was 248, reserve 18600, held 238 W for 2460 s` gives `236 W`, "critical power, 12 W down on the 3 months before"; `18.6 kJ`; `41 min`, "the longest you’ve held 238 W". The same critical says "the same as". With no `was` there's no change said; with no `model` there are no tiles; a kept answer with neither field still draws.
+- [x] Build, `npm run docs`, run, commit.
 
 ### Task 4: Two routes: totals and figures
 
@@ -63,18 +63,18 @@
 - `fitness.totals` GET `/v2/fitness/totals` → `{ on: Day, sport: Sport | null, week: Total, month: Total, year: Total, row: int }`, `Total = { count, minutes, distance, climb }`.
 - `fitness.figures` GET `/v2/fitness/figures?sport&from&to` → `{ activities: { id, day, title, minutes, load, distance?, climb?, work?, power?, share?, heart?, cadence? }[] }`, oldest first, a year and a month at most, 2,000 at most.
 
-- [ ] Tests: a ride on Monday, one last month and one last year fall in the right totals; a week that began last year still counts all its days; rides win over runs, runs are used when there are no rides; a day with load 0 keeps a run of days going; nothing today still counts to yesterday; what's in the Bin is in neither; a key doesn't get what only Strava knows of; nothing yet is noughts and `sport: null`; a figure that isn't known is left out.
-- [ ] Build, `npm run docs`, run, commit.
+- [x] Tests: a ride on Monday, one last month and one last year fall in the right totals; a week that began last year still counts all its days; rides win over runs, runs are used when there are no rides; a day with load 0 keeps a run of days going; nothing today still counts to yesterday; what's in the Bin is in neither; a key doesn't get what only Strava knows of; nothing yet is noughts and `sport: null`; a figure that isn't known is left out.
+- [x] Build, `npm run docs`, run, commit.
 
 ### Task 5: Explore
 
-**Files:** new `packages/ui/src/more/dots.tsx`, `dots.css`, a line in `more/index.ts`, `packages/ui/gallery/`; new `app/src/screens/fitness/explore.tsx`, `explore-said.ts`; `app/src/screens/fitness.tsx`; `says.ts` (`doorsOf`); tests `packages/ui/test/dots.test.ts`, `app/test/explore.test.ts`, new `tests/e2e/explore.test.ts`.
+**Files:** `Dots` in `packages/ui/src/more/chart.tsx`, `chart.css` and `gallery/chart.tsx` (with the other charts, so their tests press and photograph it too); new `app/src/screens/fitness/explore.tsx`, `explore-said.ts`; `app/src/screens/fitness.tsx`; `says.ts` (`doorsOf`); tests `packages/ui/test/dots.test.ts`, `app/test/explore.test.ts`, new `tests/e2e/explore.test.ts`.
 
 **Interfaces:** `Dots({ label, summary, dots: { x, y, at, said }[], across: Axis, up: Axis, line?, at, onAt, table })`, `Axis = { name, format }`. `figuresKnown(all, sport)`, `overTime(all, figure, by, today)`, `together(all, across, up)`.
 
-- [ ] Tests: sums add up and means are averaged, an empty week is 0 for a sum and a gap for a mean, weeks begin on Monday and the last isn't said to be falling because it isn't over; `together` says "closely" over .7, "loosely" over .4, else "hardly", and "Too few to say" under eight; same x for all doesn't divide by nought.
-- [ ] End to end: choosing a figure changes the chart and the address, Back leaves the page, a dot is read by arrow key and opens its activity, it works with no connection once opened.
-- [ ] Build, run, commit.
+- [x] Tests: sums add up and means are averaged, an empty week is 0 for a sum and a gap for a mean, weeks begin on Monday and the last isn't said to be falling because it isn't over; `together` says "closely" over .7, "loosely" over .4, else "hardly", and "Too few to say" under eight; same x for all doesn't divide by nought.
+- [x] End to end: choosing a figure changes the chart and the address, Back leaves the page, a dot is read by arrow key and opens its activity, it works with no connection once opened.
+- [x] Build, run, commit.
 
 ### Task 6: Ride and You
 
@@ -82,9 +82,9 @@
 
 **Interfaces:** `Kept({ at, by })` draws the routes and their menu. `WhoHead({ face, name, detail, end })`. `spanName(which: 'week' | 'month' | 'year', on: Day, today: Day): string`.
 
-- [ ] Tests: `spanName('week', on, today)` is "This week" in the same week and the week's own name in another; month and year are by name; a total with no climbing leaves climbing out.
-- [ ] End to end: Ride opens Record, Astra and Plan a route, and lists a kept route that opens; You has the name, the totals change with the choice, the newest activity opens, the numbers lead to Your numbers; somebody new sees what to do first on both; a very long name at 320 px doesn't scroll sideways.
-- [ ] Build, run, commit.
+- [x] Tests: `spanName('week', on, today)` is "This week" in the same week and the week's own name in another; month and year are by name; a total with no climbing leaves climbing out.
+- [x] End to end: Ride opens Record, Astra and Plan a route, and lists a kept route that opens; You has the name, the totals change with the choice, the newest activity opens, the numbers lead to Your numbers; somebody new sees what to do first on both; a very long name at 320 px doesn't scroll sideways.
+- [x] Build, run, commit.
 
 ### Task 7: The whole of it
 

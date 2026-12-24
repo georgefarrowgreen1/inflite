@@ -125,7 +125,7 @@ export function doorsOf({ got, records, today, sports }: { got: Got | undefined;
   return [{ title: rides ? feet ? 'Power and pace' : 'Power' : 'Pace', href: '/fitness/progress/power', detail: rides && got?.model ? `About ${hourOf(got.model)} W for an hour` : rides ? 'What you can hold, and for how long' : 'How fast you go, by how far' },
     { title: 'Records', href: '/fitness/progress/power?show=records', detail: newest ? `${newest.kind === 'power' ? `${bestSaid(newest)} for ${forOne(newest.at)}` : `${atLength(newest.at, 'run')} in ${bestSaid(newest)}`}, ${dayShort(newest.day, today)}` : 'Your bests, and when they were' },
     { title: 'Training', href: '/fitness/progress/training', detail: row > 1 ? `${cap(few(row))} weeks in a row` : 'How much, how hard, and how much of your plan' },
-    { title: 'Engine', href: '/fitness/progress/engine', detail: ftp ? `FTP ${whole(ftp.value)} W, and what’s behind it` : pace ? `${cap(paceName(pace.value, pace.what === 'swim' ? 'swim' : 'run'))} for an hour, and what’s behind it` : 'What’s changing underneath' }, { title: 'Year in review', href: `/fitness/progress/year/${today.slice(0, 4)}`, detail: `${today.slice(0, 4)} so far, and a picture of it to share` }];
+    { title: 'Engine', href: '/fitness/progress/engine', detail: ftp ? `FTP ${whole(ftp.value)} W, and what’s behind it` : pace ? `${cap(paceName(pace.value, pace.what === 'swim' ? 'swim' : 'run'))} for an hour, and what’s behind it` : 'What’s changing underneath' }, { title: 'Explore', href: '/fitness/progress/explore', detail: 'Any figure by week or month, and how two go together' }, { title: 'Year in review', href: `/fitness/progress/year/${today.slice(0, 4)}`, detail: `${today.slice(0, 4)} so far, and a picture of it to share` }];
 }
 
 /* ---- power, pace and records ---- */
@@ -145,6 +145,12 @@ export const paceName = (secs: number, sport: 'run' | 'swim') => sport === 'swim
 export const wherePace = (secs: number, metres: number, sport: 'run' | 'swim') => paceName(secs / metres * (sport === 'swim' ? 100 : 1000), sport);
 const hourOf = (m: NonNullable<Got['model']>) => Math.round((m.critical + m.reserve / 3600) / 5) * 5;
 export const holdSaid = (m: NonNullable<Got['model']>) => `You could hold ${hourOf(m)} W for about an hour`;
+/** What's under the curve, by the names people look them up by: how much is that against the time before, when there was one. */
+export function limitsOf({ model: m, was }: Pick<Got, 'model' | 'was'>, over: Length): Tile[] {
+  if (!m) return []; const before = LENGTHS.find((l) => l.value === over)!.before.replace(/^The/, 'the'), kilo = (j: number) => Math.round(j / 100) / 10, moved = (by: number, unit: string) => `, ${by ? `${Math.abs(by)} ${unit} ${by > 0 ? 'up' : 'down'} on` : 'the same as'} ${before}`;
+  return [{ value: `${whole(m.critical)} W`, label: `critical power${was ? moved(Math.round(m.critical) - Math.round(was.critical), 'W') : ''}` }, { value: `${kilo(m.reserve).toFixed(1)} kJ`, label: `W′${was ? moved(Math.round((kilo(m.reserve) - kilo(was.reserve)) * 10) / 10, 'kJ') : ''}` },
+    ...(m.held ? [{ value: lengthName(m.held.seconds / 60), label: `the longest you’ve held ${whole(m.held.watts)} W` }] : [])];
+}
 export interface Curve { points: ReadPoint[]; rows: { at: number; name: string; value: string; more: string; day: string; id: string }[]; format: (n: number) => string; said: string }
 /** The best at each length, beside what it was in the time before. Someone on foot or in water is drawn by how fast, so that up is better there too, and it's read as a pace. */
 export function curveOf(now: Best[], before: Best[], sport: Ridden, today: string): Curve {

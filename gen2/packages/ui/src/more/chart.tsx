@@ -101,6 +101,29 @@ export function ReadChart({ kind = 'line', label, points, summary, format, zero,
     {table && <AsTable caption={label} head={table.head} rows={() => table.rows ?? points.map((q, k) => [q.at, sentences([q.said || 'No reading', ...flags.filter((m) => m.at === k).map((m) => m.label), groundAt(k)])])} />}</div>;
 }
 
+/* ---- how two figures go together ---- */
+/** One thing with both, in the chart's own numbers. `at` and `said` are its reading in words. */
+export interface Dot { x: number; y: number; at: string; said: string }
+/** Something in one figure against another: a dot each, with a dashed line through the middle of them when they go together. Point at one, or go along
+ *  them with the arrow keys, in the order `dots` come. Both names are written on it, so it's read without what chose them. */
+export function Dots({ label, dots, summary, across, up, line, at, onAt, table }: { label: string; dots: Dot[]; summary: string; across: { name: string; format: (n: number) => string; least?: number }; up: { name: string; format: (n: number) => string; least?: number }; /** from, and to */ line?: [number, number, number, number]; at?: number; onAt?: (i: number) => void; table?: { head: [string, string] } }) {
+  const id = useId(), [on, set] = useSteered(at, dots.length - 1, at), drawn = useMemo(() => {
+    if (!dots.length) return null; const side = (all: number[], f: (n: number) => string, least?: number) => { let s = scaleOf(all, { least }); for (let k = 0; k < 6 && new Set(s.map(f)).size < s.length; k++) s = scaleOf(all, { least: (s.at(-1)! - s[0]!) * 1.5 }); return s; }, of = (s: number[]) => (v: number) => (v - s[0]!) / (s.at(-1)! - s[0]!) * 100;
+    const h = side(dots.map((d) => d.x), across.format, across.least), v = side(dots.map((d) => d.y), up.format, up.least), x = of(h), y = (n: number) => 100 - of(v)(n);
+    // (the line stops at the edge, where it would go over or under)
+    const ends = line && (() => { const [a, b, c, d] = [x(line[0]), y(line[1]), x(line[2]), y(line[3])], put = (px: number) => within(b + (c === a ? 0 : (d - b) * (px - a) / (c - a)), 0, 100), cut = (px: number, py: number) => d === b || py >= 0 && py <= 100 ? px : a + (within(py, 0, 100) - b) * (c - a) / (d - b), p = cut(a, b), q = cut(c, d); return `M${p.toFixed(2)} ${put(p).toFixed(2)}L${q.toFixed(2)} ${put(q).toFixed(2)}`; })();
+    return { h, v, x, y, body: <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{v.map((n) => <path key={n} data-part="grid" d={`M0 ${y(n)}H100`} />)}<path data-part="dot" data-many d={dots.map((d) => `M${x(d.x).toFixed(2)} ${y(d.y).toFixed(2)}h0`).join('')} />{ends && <path data-part="second" d={ends} />}</svg> };
+  }, [dots, line?.join(), across.format, up.format]);
+  if (!drawn) return null; const { h, v, x, y, body } = drawn, i = within(on, 0, dots.length - 1), d = dots[i]!, go = (k: number) => { if (k === i) return; set(k); onAt?.(k); };
+  const move = (e: TargetedPointerEvent<HTMLDivElement>) => { const a = alongOf(e); if (!a) return; const box = e.currentTarget.getBoundingClientRect(), py = e.clientY - box.top; let best = i, by = Infinity; dots.forEach((q, k) => { const off = Math.hypot(x(q.x) / 100 * box.width - a.px, y(q.y) / 100 * box.height - py); if (off < by) { by = off; best = k; } }); go(best); };
+  return <div class="i-chart-whole" data-dots style={{ '--wide': Math.max(...v.map((n) => up.format(n).length)) }}><p class="i-chart-read" aria-hidden="true"><b>{d.at}</b><span>{d.said}</span></p><p class="i-chart-name" aria-hidden="true">{up.name}</p>
+    <div class="i-chart-body"><div class="i-chart-y" aria-hidden="true">{v.map((n) => <span key={n} style={{ '--y': pc(y(n)) }}>{up.format(n)}</span>)}</div>
+      <div class="i-chart-plot" {...sideways} onPointerDown={move} onPointerMove={move} onPointerUp={thenKeys}>{body}<i class="i-chart-at" data-dot style={{ '--x': pc(x(d.x)), '--y': pc(y(d.y)) }} />
+        <input type="range" min={0} max={dots.length - 1} step={1} value={i} aria-label={label} aria-valuetext={`${d.at}: ${d.said}`} aria-describedby={id} onInput={(e) => go(Number(e.currentTarget.value))} /></div>
+      <div class="i-chart-x" aria-hidden="true">{h.map((n, k) => <span key={n} data-start={!k || undefined} data-end={k === h.length - 1 || undefined} style={{ '--x': pc(x(n)) }}>{across.format(n)}</span>)}</div></div>
+    <p class="i-chart-name" data-of="across" aria-hidden="true">{across.name}</p><p class="i-sr" id={id}>{summary}</p>{table && <AsTable caption={label} head={table.head} rows={() => dots.map((q) => [q.at, q.said])} />}</div>;
+}
+
 /* ---- several on one clock ---- */
 /** One reading, all the way along, with its own scale written beside it. `ground` fills under it: for height. */
 export interface Lane { name: string; unit: string; values: (number | null)[]; format: (n: number) => string; ground?: boolean }

@@ -97,6 +97,11 @@ ul, ol { list-style: none; }
 .i-parts a:hover { background: var(--sunk); color: var(--ink); }
 .i-parts a[aria-current] { background: var(--surface); color: var(--ink); }
 @media (pointer: coarse) { .i-parts a { min-height: var(--tap); } }
+/* (on a phone, for a place that keeps them in sight: one line, from edge to edge, that goes along sideways when it has to) */
+.i-parts[data-row] { position: relative; flex-wrap: nowrap; justify-content: space-between; gap: 0; margin-inline: calc(-1 * var(--s4)); padding-inline: var(--s3); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.i-parts[data-row]::-webkit-scrollbar { display: none; }
+.i-parts[data-row] a { flex: none; justify-content: center; min-width: var(--tap); min-height: var(--tap); padding-inline: 10px; }
+.i-title:has(+ .i-parts[data-row]) { min-height: 0; } .i-title:has(+ .i-parts[data-row]) > :is(:has(h1), .i-title-end) { align-self: center; }
 /* (where the second column opens the list is at its narrowest, and one by itself on a second line looks like a mistake) */
 @media (min-width: 1080px) and (max-width: 1279.98px) { .i-parts { gap: 2px; } .i-parts a { padding-inline: 10px; } }
 
