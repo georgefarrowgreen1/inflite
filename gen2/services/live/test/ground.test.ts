@@ -14,10 +14,10 @@ test('the switch says who an area may move for, and says nobody unless it’s sp
   for (const MOVES of [undefined, '']) assert.equal(allows({ MOVES }, 'diary'), null); assert.equal(mayMove(on, 'diary', { role: 'member' }), false); assert.equal(mayMove(on, 'diary', { role: 'owner' }), true); assert.equal(mayMove(on, 'files', { role: 'member' }), true); assert.equal(mayMove(on, 'mail', { role: 'owner' }), false);
   const all = { MOVES: 'files:all,chat:all' }; assert.deepEqual([mayMove(all, 'files', { role: 'guest' }), mayMove(all, 'chat', { role: 'guest' }), mayMove({ MOVES: 'chat:owner' }, 'chat', { role: 'guest' })], [false, true, false], 'a guest has chats to move, and nothing else');
 });
-test('nothing moves on the live site, and on staging everything that’s built does', () => {
+test('on the live site only what the owner has said yes to may move, and for the owner alone; on staging everything that’s built may', () => {
   // (whoever builds one puts it on staging in the same commit, or the practice would have nothing to move. The diary waited for core to take the rules)
   const said = JSON.parse(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '')) as { vars: { MOVES: string }; env: { next: { vars: { MOVES: string } } } }, built = !/'rules\.move': notYet\b/.test(readFileSync(new URL('../../core/src/rules.ts', import.meta.url), 'utf8'));
-  assert.equal(said.vars.MOVES, ''); assert.equal(said.env.next.vars.MOVES, built ? 'diary:all,files:all,photo:all,weather:all,fitness:ask' : '');
+  /* (more on live, or for anybody else, is a yes of the owner's own, and is changed here with it) */ assert.equal(said.vars.MOVES, 'diary:owner,files:owner,photo:owner,weather:owner,fitness:owner'); assert.deepEqual((['diary', 'files', 'photo', 'weather', 'fitness', 'money', 'mail', 'chat', 'astra'] as const).filter((a) => (['member', 'guest'] as const).some((role) => mayMove(said.vars, a, { role }))), []); assert.equal(said.env.next.vars.MOVES, built ? 'diary:ask,files:ask,photo:ask,weather:ask,fitness:ask' : '');
 });
 test('with nothing switched on, someone from the first generation is as they were: nothing moves, and nothing is asked of it', async () => {
   const w = await world(); w.actors.acc_ada = { ...w.ada, gen1: { id: 'g1', cookie: 'c' } }; await w.t.ok({ ...w.actors.acc_ada!, via: 'system' }, 'live.sync'); await w.pass(2 * DAY);

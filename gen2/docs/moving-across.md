@@ -42,7 +42,7 @@ Reading and writing back needs the first generation for ever. So, one area at a 
 - Rain and warnings: in Weather, once their places are here.
 - The sun on their panels: in Weather, under Solar panels.
 
-Somebody who has disconnected one of the first generation’s apps here doesn’t have it moved, and one that’s paused waits until it’s started again.
+Somebody who has disconnected one of the first generation’s apps here doesn’t have it moved, and is told that it stays there. One that’s paused waits until it’s started again.
 
 ### All of it at once
 
@@ -50,12 +50,12 @@ Somebody who comes in with the passkey they have in the older InFlite, and has n
 
 - **What’s asked for is what they were shown.** Areas that may move for them, haven’t yet, and wouldn’t stop at once. An area opened since is offered, and never begun by an earlier press. Before they press, it says how much there is where the older one can say in an ask or two, and nothing where it can’t.
 - **It’s the same move.** Every area’s begun in one write, so stopping there leaves all of them begun or none, and pressing twice, or on two devices, is one move. The server carries on by itself with InFlite closed. Each area’s counted by itself, and one that stops holds up none of the others.
-- **One press stands for the second only where everything agrees.** Training’s used here once every number is the same on both sides and nothing they’d want to see comes out differently. It’s counted again in the very step that switches it. The mailbox is, once its counts are the same and nothing’s stuck or still to come. Otherwise it waits, says why, and nothing has changed. Chats are copied, and wait for everyone’s as ever, whoever pressed.
-- **Files wait while training’s coming**, as both read a great deal through the older one. They start as soon as training is here, or has stopped for anything.
-- **“Not now”** is kept with the account, so it’s so on every device. It’s offered again only when another area may move, and it’s always in Settings. An area somebody has sent back isn’t put in front of them again either.
+- **One press stands for the second only where everything agrees.** Training’s used here once every number is the same on both sides and nothing they’d want to see comes out differently. A plan whose days there haven’t been read here yet can’t be compared, so that asks too. It’s counted again in the very step that switches it. The mailbox is, once its counts are the same and nothing’s stuck or still to come. Otherwise it waits, says why, and nothing has changed. Chats are copied, and wait for everyone’s as ever, whoever pressed.
+- **Files wait while training’s coming**, as both read a great deal through the older one. They start as soon as training is here, has stopped for anything or is trying something again, and after three hours whatever it’s doing.
+- **“Not now”** is kept with the account, so it’s so on every device. It’s offered again only when another area may move, and it’s always in Settings. An area somebody has sent back isn’t put in front of them again either. One that went back by itself, all of it or a part, because `MOVES` was taken away, is offered again once it may move.
 - **Trying again** what stopped is still that one press. A button beside an area in Settings means only what it says.
 
-Some of it is theirs to do by hand: connect Garmin, Strava and any calendar that has no address of its own, and turn notifications on, so that reminders can come. What isn’t open to them yet is said to stay in the older InFlite.
+Some of it is theirs to do by hand: connect Garmin, Strava and any calendar that has no address of its own, and turn notifications on, so that reminders can come. What isn’t open to them yet is said to stay in the older InFlite, and so is whatever went back if `MOVES` is emptied.
 
 A passkey made at the older InFlite’s first address, before `inflite.ai`, can’t sign anybody in here. They carry on from the older InFlite, and make a new one.
 

@@ -128,7 +128,7 @@ async function listed(env: Env, d: Deps, actor: Actor): Promise<{ moves: Move[];
   const all = await rowsIn(env, actor.account), moves: Move[] = [], stopped = new Set<MoveId>(), may = (area: MoveId) => !!moverOf(d, area) && mayMove(env, area, actor);
   for (const area of MoveId.options) {
     const m = moverOf(d, area), rows = all.filter((r) => r.area === area); if (!m || !(rows.some((r) => r.state !== 'back') || actor.gen1 && may(area))) continue;
-    const before = await m.before?.(env, actor.account) ?? {}; moves.push(viewOf(area, m, rows, actor, before)); if (m.parts.every((p) => before[p.id]?.note && !before[p.id]!.fine)) stopped.add(area);
+    const before = await m.before?.(env, actor.account) ?? {}; moves.push(viewOf(area, m, rows, actor, before)); if (m.parts.every((p) => before[p.id]?.note && !before[p.id]!.fine || rows.some((r) => r.part === p.id && r.state !== 'back'))) stopped.add(area);
   }
   const offer = offerOf(actor, all, moves, stopped, may); return { moves, ...offer ? { offer } : {} };
 }
