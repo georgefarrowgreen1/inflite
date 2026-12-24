@@ -17,7 +17,7 @@ import { keepAlerts, onlyOwn } from './own-alerts.ts';
 import { suggest } from './plans.ts';
 import { modeOf, type RuleId } from './rules.ts';
 import { sourceViews } from './source.ts';
-import { ALERT_SAID, Stale, commit, contentOf, dataOf, detachQuietly, emptied, explain, findAll, journalled, linksOf, onlyAlerts, sameAlerts, settled, sorted, sweep, toItem, type Entry, type Row, type Write } from './store.ts';
+import { ALERT_SAID, Stale, commit, contentOf, dataOf, detachQuietly, emptied, explain, findAll, journalled, leaving, linksOf, onlyAlerts, sameAlerts, settled, sorted, sweep, toItem, type Entry, type Row, type Write } from './store.ts';
 import { going, letGo } from './stored.ts';
 import { count } from './views/say.ts';
 import { dayAt, zoneOr } from './views/when.ts';
@@ -52,7 +52,7 @@ export function merged(r: Row, f: Found, links: string[], zone: string): Row {
     const starts = f.starts ? ms(f.starts) : null, ends = f.ends ? ms(f.ends) : null;
     Object.assign(n, { starts, ends: starts !== null && ends !== null && ends >= starts ? ends : null, all_day: starts === null ? f.allDay ?? null : null, all_day_until: starts === null && f.allDay && f.allDayUntil && f.allDayUntil > f.allDay ? f.allDayUntil : null });
   }
-  n.data = JSON.stringify(d); n.links = JSON.stringify([...new Set([...linksOf(r), ...links])].slice(0, 200)); return settled(n);
+  n.data = JSON.stringify(d); n.links = JSON.stringify([...new Set([...linksOf(r), ...links])].slice(0, 200)); return settled(leaving(r, n));
 }
 const same = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 /** Both sides changed it: what only the source changed is taken, and what the person changed stands. */
@@ -61,7 +61,7 @@ function reconciled(base: Row, ours: Row, theirs: Row): Row {
   if (ours.title === base.title) n.title = theirs.title;
   if (same(time(ours), time(base))) Object.assign(n, { starts: theirs.starts, ends: theirs.ends, all_day: theirs.all_day, all_day_until: theirs.all_day_until });
   for (const k of new Set([...Object.keys(b), ...Object.keys(t)])) if (same(o[k], b[k])) { if (t[k] === undefined) delete d[k]; else d[k] = t[k]; }
-  n.data = JSON.stringify(d); n.links = JSON.stringify([...new Set([...linksOf(ours), ...linksOf(theirs)])].slice(0, 200)); n.chip = theirs.chip; return settled(n);
+  n.data = JSON.stringify(d); const had = linksOf(base); n.links = JSON.stringify([...new Set([...linksOf(ours), ...linksOf(theirs).filter((l) => !had.includes(l))])].slice(0, 200)); n.chip = theirs.chip; return settled(n);
 }
 interface Waiting { id: string; item: string; before: string | null; held: number | null; tries: number }
 // (the one to-do mail finds is the last day to send a parcel back, which goes with the parcel)

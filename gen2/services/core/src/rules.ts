@@ -114,7 +114,9 @@ async function setOff(a: Around, mode: Mode): Promise<Ran> {
     if (await c.env.DB.prepare("SELECT 1 FROM journal WHERE item = ?1 AND by = 'rule' AND undone IS NOT NULL LIMIT 1").bind(r.id).first()) continue;
     const why: Why = { by: 'rule', who: 'When to set off', title: `Set off at ${timeAt(zone, leave)}`, text: `It’s about ${lengthOf(minutes)} from home.`, say: `Worked out when to set off for “${r.title}”: ${timeAt(zone, leave)}` };
     if (mode === 'do') { await change(c, r.id, { version: r.version, data: { leave: iso(leave) } }, why); out.did++; }
-    else if (await suggest(c, `leave:${r.id}:${r.starts}`, `Set off at ${timeAt(zone, leave)} for “${r.title}”`.slice(0, 200), [{ id: 's1', do: 'change', say: why.text!, target: r.id, patch: { version: r.version, data: { leave: iso(leave) } } }])) out.suggested++;
+    // (offered once, unless it comes out different, as it does for another place)
+    const mark = `leave:${r.id}:${r.starts}`, title = `Set off at ${timeAt(zone, leave)} for “${r.title}”`.slice(0, 200), had = mode === 'suggest' ? await c.env.DB.prepare('SELECT title FROM plans WHERE account = ?1 AND mark = ?2').bind(c.actor.account, mark).first<string>('title') : null;
+    if (mode === 'suggest' && await suggest(c, had === null || had === title ? mark : `${mark}:${iso(leave)}`, title, [{ id: 's1', do: 'change', say: why.text!, target: r.id, patch: { version: r.version, data: { leave: iso(leave) } } }])) out.suggested++;
   }
   return out;
 }

@@ -309,6 +309,13 @@ function rolled(d: ItemData['task'], c: Ctx): boolean {
   if (d.repeat.every === 'month' || d.repeat.every === 'year') d.repeat = { ...d.repeat, day: d.repeat.day ?? Number(first.slice(8)) };
   if (d.repeat.count !== undefined) d.repeat = { ...d.repeat, count: d.repeat.count - 1 }; delete d.done; return true;
 }
+const placesOf = (r: Row) => linksOf(r).filter((id) => id.startsWith(`${prefixOf('place')}_`));
+/** When to set off moves with an event. For another place it's no use, and is worked out again (rules.ts). */
+export function leaving(was: Row, now: Row): Row {
+  if (was.type !== 'event' || now.type !== 'event') return now; const a = dataOf<'event'>(was), { leave, ...d } = dataOf<'event'>(now); if (!leave || leave !== a.leave) return now; const before = placesOf(was), after = placesOf(now);
+  if (now.starts === null || (d.location && d.location !== a.location) || (before.length && String(before) !== String(after))) return { ...now, data: JSON.stringify(d) };
+  return was.starts === null || was.starts === now.starts ? now : { ...now, data: JSON.stringify({ ...d, leave: iso(ms(leave) + now.starts - was.starts) }) };
+}
 /** The row a patch would leave. Moving only the start keeps the length. */
 export function patched(r: Row, p: Omit<ItemPatch, 'version'>, c: Ctx): Row {
   const n = { ...r }, at = (v: string | null) => v === null ? null : ms(v);
@@ -329,9 +336,13 @@ export function patched(r: Row, p: Omit<ItemPatch, 'version'>, c: Ctx): Row {
   if (r.type === 'event' && (r.starts === null) !== (n.starts === null) && p.data?.except === undefined) {
     const d = dataOf<'event'>(n), zone = zoneOr(d.zone, c.actor.zone), to = n.starts; if (d.except?.length) n.data = JSON.stringify({ ...d, except: d.except.map((x) => r.starts === null ? to === null ? x : iso(instantOn(zone, x.slice(0, 10), timeAt(zone, to))) : `${dayAt(zone, ms(x))}T00:00:00.000Z`) });
   }
-  // (when to set off moves with it)
-  if (r.type === 'event' && n.starts !== r.starts && r.starts !== null && p.data?.leave === undefined) { const d = dataOf<'event'>(n); if (d.leave) { if (n.starts === null) delete d.leave; else d.leave = iso(ms(d.leave) + n.starts - r.starts); n.data = JSON.stringify(d); } }
-  return n;
+  return p.data?.leave === undefined ? leaving(r, n) : n;
+}
+/** Said to be somewhere else, it isn't at the saved place it was at: one that was named where it's said to be, and isn't now. */
+async function elsewhere(c: Ctx, was: Row, now: Row, again: boolean): Promise<Row> {
+  const say = (r: Row) => (dataOf<'event'>(r).location ?? '').toLowerCase(), from = say(was), to = say(now), ids = from === to ? [] : placesOf(now); if (!ids.length) return now;
+  const rows = await findAll(c.env.DB, ids), left = ids.filter((id) => { const r = rows.get(id), name = r?.type === 'place' ? r.title.trim().toLowerCase() : ''; return name && from.includes(name) && !to.includes(name); });
+  if (!left.length) return now; const { leave, ...d } = dataOf<'event'>(now); return { ...now, links: JSON.stringify(linksOf(now).filter((id) => !left.includes(id))), data: JSON.stringify(again || !leave ? d : { ...d, leave }) };
 }
 const spaceName = async (c: Ctx, id: string) => id === c.actor.account ? 'your own' : await c.env.DB.prepare('SELECT name FROM spaces WHERE id = ?1').bind(id).first<string>('name') ?? 'someone’s own';
 export async function change(c: Ctx, id: string, patch: ItemPatch, because: Why = {}): Promise<Done> {
@@ -339,6 +350,7 @@ export async function change(c: Ctx, id: string, patch: ItemPatch, because: Why 
   if (was.type === 'document' && STORED.some((k) => patch.data && k in patch.data)) throw new Refused('cannot', 'Add a file by uploading it.', { field: 'data.file' });
   let next = patched(was, patch, c), again = false;
   if (was.type === 'task' && patch.data?.done && !dataOf<'task'>(was).done) { const d = dataOf<'task'>(next); again = rolled(d, c); if (again) next = { ...next, data: JSON.stringify(d) }; }
+  if (was.type === 'event' && patch.links === undefined && patch.data?.location !== undefined) next = await elsewhere(c, was, next, patch.data.leave === undefined);
   const now = sensible(c, was, settled(next));
   if (now.space !== was.space && !await canEdit(c.env.DB, c.actor, now.space)) throw new Refused('not_allowed', 'You can’t add things to that space.');
   await keepAlerts(c.env.DB, c.actor.account, was, now); if (contentOf(now) === contentOf(was) && sameAlerts(now, was)) return { item: toItem(was, c.actor), row: was, journal: newId('jrn') }; // (an id of its own: the last one's would take back something else)
