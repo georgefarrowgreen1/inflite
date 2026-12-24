@@ -2,7 +2,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Actor } from '@inflite/contract'; import type { Handlers } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import type { Env } from '../src/env.ts'; import { handlers } from '../src/handlers.ts';
-import { makeDays } from '../src/views/day.ts'; import { distanceOf, heightOf } from '../src/views/say.ts'; import { addDays, dayAt } from '../src/views/when.ts';
+import { makeDays } from '../src/views/day.ts'; import { distanceOf, heightOf, lengthOf } from '../src/views/say.ts'; import { addDays, dayAt } from '../src/views/when.ts';
 import { why } from '../src/weather/forecast.ts'; import { outdoors } from '../src/weather/say.ts'; import { pressed, wavesOf } from '../src/weather/units.ts'; import { brief } from '../src/words.ts';
 import { ada, add, addAll, at, envWith, meteo, online } from './scene.ts';
 
@@ -33,3 +33,4 @@ test('the weather: a week’s days, and why', async () => {
   const env = envWith(), c = tester('core', handlers as Handlers<'core', Env>, env), today = dayAt('Europe/London', Date.now());
   await online((u) => u.pathname === '/v1/forecast' ? meteo('Europe/London', addDays(today, -1), 17, { gust: 72, temp: () => 10 }) : undefined, async () => { const f = await c.ok(us, 'weather.get', { query: {} }); assert.match(f.say, /50°.*45 mph/); assert.equal(f.now.temp, 10); }); await c.settled();
 });
+test('nothing at all is said in minutes', () => { assert.deepEqual([0, .4, 1, 59.6, 60, 120, 150].map(lengthOf), ['0 min', '0 min', '1 min', '1 hour', '1 hour', '2 hours', '2 h 30 min']); });
