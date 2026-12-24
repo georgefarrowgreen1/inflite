@@ -377,7 +377,7 @@ const forget = (db: D1Database, r: Row) => [
 /** Removes one. `all`: a folder goes with everything in it, where otherwise it has to be empty. */
 export async function remove(c: Ctx, id: string, version: number, because: Why = {}, all = false): Promise<Done & { count?: number }> {
   const was = await editable(c, id, version); if (was.readonly) throw new Refused('cannot', READONLY);
-  if (was.type === 'document' && dataOf<'document'>(was).kind === 'folder' && await c.env.DB.prepare('SELECT 1 FROM links l JOIN items i ON i.id = l.item WHERE l.other = ?1 AND i.deleted IS NULL AND json_extract(i.data, \'$.folder\') = ?1 LIMIT 1').bind(id).first()) { if (all) return removeAll(c, was, because); throw new Refused('cannot', 'That folder isn’t empty. Move or remove what’s in it first.'); }
+  if (was.type === 'document' && dataOf<'document'>(was).kind === 'folder' && await c.env.DB.prepare('SELECT 1 FROM links l JOIN items i ON i.id = l.item WHERE l.other = ?1 AND i.space = ?2 AND i.deleted IS NULL AND json_extract(i.data, \'$.folder\') = ?1 LIMIT 1').bind(id, was.space).first()) { if (all) return removeAll(c, was, because); throw new Refused('cannot', 'That folder isn’t empty. Move or remove what’s in it first.'); }
   return erase(c, was, because);
 }
 export async function erase(c: Ctx, was: Row, because: Why = {}, undoes: string | null = null): Promise<Done> {
