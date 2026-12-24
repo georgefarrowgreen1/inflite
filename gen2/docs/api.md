@@ -2841,6 +2841,7 @@ Never served by the front door: only services bound to each other can call these
 | `source.move` | core | A part of someone’s life lives here from now on, if both sides agree on every record of it |
 | `source.back` | core | It lives where it came from again. Some at a time: asked until none are left |
 | `source.homes` | core | Which parts live here |
+| `source.made` | core | What was made here and given to a source, by its name there: the rest of what that has came from it |
 | `source.mark` | core | InFlite changed these there itself: that’s not news |
 | `source.missing` | core | What to do with those the source says have gone |
 | `source.carry` | core | A calendar comes by another way now: what they’d put on its events goes with it |
