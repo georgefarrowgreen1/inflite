@@ -6,6 +6,7 @@
 //   await join(d, await s.invite(), 'Maya');                   whoever joins as Maya, Tom or Ada has their things there
 //   await g.order({ area: 'diary', do: 'late' });              as tools/practice.mjs says it;  g.state('diary')  one area's part
 //   g.shut = true; g.asked.length = 0;                         from now on nothing's answered, and `asked` has whatever's tried
+//   g.amiss.set(`id=${id}`, () => ({ status: 500 }));          only what's asked for by an address with that in it goes wrong, however it says, until it's deleted
 //   await g.stop();
 //
 //   const g = await everyone();                                 only who's there: Tom, Ada and Kit, and nobody here has heard of them. (Or a real one: GEN1_STATE)
@@ -19,20 +20,26 @@ import { siteOf, type Run } from '../../tools/cloud.mjs'; import { look } from '
 import type { Gen1, ServiceName, Stack } from './stack.ts';
 
 
+/** What becomes of one answer, given what it would have been and how many of them there have been: another status, other bytes, or cut off half way through them. */
+export type Amiss = (has: Buffer, nth: number) => { status?: number; has?: Buffer; cut?: true };
 /** `asked`: what it was asked for so far, as 'account POST /api/…'. `shut`: it answers nothing. `older`: the stand-in itself. */
-export interface StandIn { folder: string; older: Older; order: Older['order']; as: Older['as']; state(area: string): State; noted: Older['noted']; asked: string[]; shut: boolean; stop(): Promise<void> }
+export interface StandIn { folder: string; older: Older; order: Older['order']; as: Older['as']; state(area: string): State; noted: Older['noted']; asked: string[]; shut: boolean; amiss: Map<string, Amiss>; stop(): Promise<void> }
 /** Its addresses there, each a port of its own here, so that an area can tell them apart. */
 const AT = { ifl: 'inflite.ai', account: 'account.inflite.ai', chat: 'chat.inflite.ai', weather: 'weather.inflite.ai', fitness: 'fitness.inflite.ai', finance: 'finance.inflite.ai', email: 'email.inflite.ai', auth: 'auth.inflite.ai' };
-/** `real`: one that's running (GEN1_STATE), which answers in its place. */
-export async function standIn(areas: Record<string, Area>, { real, ...o }: { now?: () => number; real?: Gen1 } = {}): Promise<StandIn> {
-  const keys = real?.keys ?? { gen2: 'the-key-a-practice-has', hub: 'and-its-other-one' }, g = older(areas, { key: keys.gen2, ...o }), ports: Record<string, number> = {}, servers: Server[] = [], folder = mkdtempSync(join(tmpdir(), 'inflite2-older-')); for (const area of Object.keys(areas)) await g.order({ area, do: 'fill' });
-  const it: StandIn = { folder, older: g, order: g.order, as: g.as, state: g.state, noted: g.noted, asked: [], shut: false, async stop() { for (const x of servers) { x.closeAllConnections(); await new Promise((done) => x.close(done)); } rmSync(folder, { recursive: true, force: true }); } };
-  for (const [name, host] of Object.entries(AT)) {
+/** `real`: one that's running (GEN1_STATE), which answers in its place. `wire`: the Workers ask it themselves, so an answer can break off half way (./stack.ts). */
+export async function standIn(areas: Record<string, Area>, { real, wire, ...o }: { now?: () => number; real?: Gen1; wire?: true } = {}): Promise<StandIn> {
+  const keys = real?.keys ?? { gen2: 'the-key-a-practice-has', hub: 'and-its-other-one' }, g = older(areas, { key: keys.gen2, ...o }), ports: Record<string, number> = {}, servers: Server[] = [], folder = mkdtempSync(join(tmpdir(), 'inflite2-older-')), times = new Map<Amiss, number>(); for (const area of Object.keys(areas)) await g.order({ area, do: 'fill' });
+  const it: StandIn = { folder, older: g, order: g.order, as: g.as, state: g.state, noted: g.noted, asked: [], shut: false, amiss: new Map(), async stop() { for (const x of servers) { x.closeAllConnections(); await new Promise((done) => x.close(done)); } rmSync(folder, { recursive: true, force: true }); } };
+  for (const [name, at] of Object.entries({ ...AT, ...wire ? { wire: '' } : {} })) {
     const server = createServer((q, a) => void (async () => {
+      const host = at || q.headers.host!;
       it.asked.push(`${name} ${q.method} ${q.url!.split('?')[0]}`); if (it.shut) return void a.writeHead(503, { 'content-type': 'text/html' }).end('<h1>Back soon</h1>');
       const h = new Headers(); for (const [k, v] of Object.entries(q.headers)) if (v !== undefined && !['host', 'connection', 'content-length', 'transfer-encoding'].includes(k)) h.set(k, String(v));
       const body = await buffer(q), init = { method: q.method!, headers: h, redirect: 'manual' as const, ...body.length && !['GET', 'HEAD'].includes(q.method!) ? { body } : {} }, r = real ? await fetch(`http://127.0.0.1:${real.ports[name]}${q.url}`, init) : await g.fetch(`https://${host}${q.url}`, init);
-      const out = new Headers(r.headers); for (const k of ['content-length', 'content-encoding', 'transfer-encoding', 'connection']) out.delete(k); a.writeHead(r.status, Object.fromEntries(out)).end(Buffer.from(await r.arrayBuffer()));
+      const out = new Headers(r.headers); for (const k of ['content-length', 'content-encoding', 'transfer-encoding', 'connection']) out.delete(k); const has = Buffer.from(await r.arrayBuffer()), wrong = q.method === 'GET' && [...it.amiss].find(([k]) => q.url!.includes(k))?.[1]; if (!wrong) return void a.writeHead(r.status, Object.fromEntries(out)).end(has);
+      const nth = (times.get(wrong) ?? 0) + 1, w = wrong(has, nth); times.set(wrong, nth); if (!w.cut) return void a.writeHead(w.status ?? r.status, Object.fromEntries(out)).end(w.has ?? has);
+      // (it says how much is coming, sends half of it, and the line goes dead)
+      a.writeHead(r.status, { ...Object.fromEntries(out), 'content-length': String(has.length) }); a.write(has.subarray(0, has.length >> 1), () => setTimeout(() => a.destroy(), 50));
     })().catch((e: Error) => { a.writeHead(502).end(e.message); })); servers.push(server);
     // (one that's shut while the stack is about to ask again is a connection reset, now and then)
     server.keepAliveTimeout = 60_000; await new Promise<void>((done) => server.listen(0, '127.0.0.1', done)); ports[name] = (server.address() as AddressInfo).port;
