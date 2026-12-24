@@ -104,13 +104,21 @@ test('the owner’s goes as anybody’s does, and there’s no going back for th
 });
 type Crossing = AnswerOf<'mail.crossing'>;
 async function mailbox(o: Partial<Crossing> = {}, role: Actor['role'] = 'owner') {
-  let slices = 2; const now = { state: 'none', counts: [{ what: 'Conversations', there: 9, here: 9 }], same: true, stuck: [], problem: null, waiting: 0, switched: null, direct: null, old: null, told: false, loud: 0, left: [], ...o } as Crossing, did: string[] = [];
-  const w = await world({ mail: { 'mail.cross': (c) => { const { do: what } = c.body as unknown as { do: string }; if (what !== 'look') did.push(what); if (what === 'copy') now.state = 'copying'; if (what === 'carry' && now.state === 'copying' && !--slices) now.state = 'copied'; if (what === 'switch') now.state = 'on'; return now; } } }); w.env.MOVES = 'mail:must'; w.actors.acc_ada = { ...w.ada, role, gen1: { id: 'g1', cookie: 'c' } }; const a = w.actors.acc_ada;
-  await w.t.ok({ ...a, via: 'system' }, 'live.sync'); return { w, now, did, a, list: () => w.t.ok(a, 'moves.list') };
+  let slices = 2; const now = { state: 'none', counts: [{ what: 'Conversations', there: 9, here: 9 }], same: true, stuck: [], problem: null, waiting: 0, switched: null, direct: null, old: null, told: false, loud: 0, left: [], ...o } as Crossing, did: string[] = []; let also = (_: string) => {};
+  const w = await world({ mail: { 'mail.cross': (c) => { const { do: what } = c.body as unknown as { do: string }; if (what !== 'look') did.push(what); if (what === 'copy') now.state = 'copying'; if (what === 'carry' && now.state === 'copying' && !--slices) now.state = 'copied'; if (what === 'switch') now.state = 'on'; also(what); return now; } } }); w.env.MOVES = 'mail:must'; w.actors.acc_ada = { ...w.ada, role, gen1: { id: 'g1', cookie: 'c' } }; const a = w.actors.acc_ada;
+  await w.t.ok({ ...a, via: 'system' }, 'live.sync'); return { w, now, did, a, does: (f: (what: string) => void) => { also = f; }, list: () => w.t.ok(a, 'moves.list') };
 }
 test('the mailbox is the owner’s alone: used here by itself once it’s all here and the same, and what’s left is the rule, or what couldn’t come', async () => {
   const at = async (x: Awaited<ReturnType<typeof mailbox>>) => { const [m] = (await x.list()).moves; return [m!.state, m!.parts[0]!.needs]; }; const x = await mailbox(); await x.w.pass(HOUR); assert.deepEqual([await at(x), x.did], [['moved', 'rule'], ['copy', 'carry', 'carry', 'switch']]);
   const y = await mailbox({ stuck: [{ what: 'A photo', why: 'its copy isn’t the same' }] }); await y.w.pass(2 * DAY); assert.deepEqual([await at(y), y.did.includes('switch')], [['waiting', 'switch'], false]); const z = await mailbox({}, 'member'); await z.w.pass(HOUR); assert.deepEqual([(await z.list()).moves, (await z.list()).must, z.did], [[], undefined, []]);
+});
+test('a switch that only met something passing is asked for again by itself, and nobody has to press it', async () => {
+  const x = await mailbox(), away = 'A message is still being sent by the older InFlite.'; let refusals = 2; x.now.told = true; x.does((what) => { if (what === 'switch') { const no = refusals-- > 0; x.now.problem = no ? away : null; if (no) x.now.state = 'copied'; } });
+  await x.w.pass(HOUR); await x.w.pass(2 * DAY); assert.deepEqual([(await x.list()).moves[0]!.state, x.did], ['moved', ['copy', 'carry', 'carry', 'switch', 'switch', 'switch']]);
+});
+test('and one that waited for a message that couldn’t be copied goes once it could', async () => {
+  const x = await mailbox({ stuck: [{ what: 'A photo', why: 'its copy isn’t the same' }] }); await x.w.pass(2 * DAY); assert.equal((await x.list()).moves[0]!.state, 'waiting'); assert.ok(!x.did.includes('switch'));
+  x.now.stuck = []; await x.w.pass(DAY); assert.deepEqual([(await x.list()).moves[0]!.state, x.did.filter((d) => d === 'switch')], ['moved', ['switch']]);
 });
 
 /* ---- chats: everyone's, at the same moment ---- */
@@ -122,7 +130,7 @@ async function chats() {
   const list = async (a: Actor) => (await w.t.ok(a, 'moves.list')).moves.find((m) => m.id === 'chat')!, visit = (a: Actor) => w.t.ok({ ...a, via: 'system' }, 'live.sync'); return { w, chat, maya, ada, gus, list, visit };
 }
 test('chats are copied as each comes in, and everyone’s move by themselves once nobody’s missing, and not before', async () => {
-  const x = await chats(); for (const a of [x.ada, x.gus, x.maya]) await x.visit(a); await x.w.pass(DAY); assert.deepEqual([x.chat.homes, (await x.list(x.ada)).state, (await x.list(x.maya)).parts[0]!.note], [[], 'waiting', '2 of 3 are ready. Still to come: Tom.']); assert.match((await x.list(x.ada)).parts[0]!.note!, /once everyone’s are here/); assert.equal((await x.w.t.ok(x.gus, 'moves.list')).must!.show, true, 'a guest has chats too');
+  const x = await chats(); for (const a of [x.ada, x.gus, x.maya]) await x.visit(a); await x.w.pass(DAY); assert.deepEqual([x.chat.homes, (await x.list(x.ada)).state, (await x.list(x.maya)).parts[0]!.note], [[], 'waiting', '2 of 3 are ready. Still to come: Tom. Everyone’s move by themselves once nobody’s missing, or as soon as you say so.']); assert.match((await x.list(x.ada)).parts[0]!.note!, /once everyone’s are here/); assert.equal((await x.w.t.ok(x.gus, 'moves.list')).must!.show, true, 'a guest has chats too');
   x.chat.missing = []; await x.w.pass(DAY); assert.deepEqual(x.chat.homes, [{ home: 'here', may: 'all' }]); for (const a of [x.ada, x.gus, x.maya]) assert.equal((await x.list(a)).state, 'moved'); await x.w.pass(3 * DAY); assert.equal(x.chat.homes.length, 1); movers.chat = real.chat;
 });
 test('the owner may still move everyone’s without whoever’s missing, and nobody sends them back', async () => {

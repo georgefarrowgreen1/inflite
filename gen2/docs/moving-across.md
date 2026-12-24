@@ -19,7 +19,8 @@ Each part is moved by itself, for one person at a time, on a page of its own: it
 | Money | Holdings, cash, what’s followed (“How Money moves”, below). The goal is set again here |
 | Mail | The owner’s mailbox (“How Mail moves”, below) |
 | Chat | The same conversations with the same people, once their key is here. A passkey used with the old Chat brings it, or the old password. From 2.2 they can be brought to live here (“How Chat moves”, below) |
-| Fitness and Astra | Rides, runs, plans, progress, routes, the garage (“How Fitness moves”, below) |
+| Fitness | Rides, runs, plans, progress and routes (“How Fitness moves”, below) |
+| Astra | Nothing yet. The garage, their own road and their best times stay there (“When it has to come”, below) |
 
 ## What moves its home here
 
@@ -85,8 +86,8 @@ With `must`, what somebody has in the older InFlite comes here whether or not th
 | Files, photo, places | Yes | Nothing |
 | Money | Yes, once every number agrees | A difference is tried again, and said. Two numbers that can’t both be right are theirs to choose between |
 | Training | Yes, once every ride and file agrees. A form or plan that comes out differently is said, and used | Nothing. Rides go on coming through the older one |
-| Mail | Yes, for the owner, once everything matches | The rule at Cloudflare is the owner’s. So is switching where something couldn’t be brought |
-| Chat | Copied by itself. Everyone’s move at one moment, soon after the last person’s are here | While somebody’s missing, only the owner can go on without them, in Settings |
+| Mail | Yes, for the owner, once everything matches. What stops the switch for a while, such as a message still being sent there, only holds it up: it’s asked for again within ten minutes | The rule at Cloudflare is the owner’s. So is switching where something couldn’t be brought, which is named. It’s looked at again each hour, and goes by itself if that has come after all |
+| Chat | Copied by itself. Everyone’s move at one moment, soon after the last person’s are here | While somebody’s missing, only the owner can go on without them, in Settings, which says who. Somebody quiet for a month who still shares a chat with someone who isn’t is waited for as well |
 | Astra | No. Nothing moves it yet, so `astra:must` begins nothing and says nothing to anybody. The garage, their own road and their best times stay in the older InFlite, where Astra goes on using them | A builder’s, before the older one is ever stopped |
 
 The morning summary, and notices of rain, warnings and the sun, still come only when they’re asked for. The older one goes on sending them until then.
@@ -97,8 +98,8 @@ A conversation has two ends, so Chat moves for everyone at once. Until it does, 
 
 1. **Copied.** Each person’s chats are brought here as them, by the sign-in they already have there, a little at a time. It can stop anywhere and carry on, and doing it twice changes nothing. Messages stay locked as they were: only people’s own devices open them. Each keeps its own time, so it goes 30 days after it was sent, here as there, and one that’s past that is never brought or counted. A photo to be seen once is never asked for, since asking opens it, and nobody’s marked as having seen anything. What each has chosen to show there (when they’ve read something, when they were last there, that they’re typing) is what’s shown here until everyone moves. For someone who comes later, whatever they’d turned off there starts off here.
 2. **Counted.** Friends, groups, messages, marks, files and what’s unread are counted on both sides. Each person’s says *all here* only when every number agrees, or there’s a name for why it doesn’t: still on its way, a photo that had gone, one to be seen once, faded or deleted here, more than the older Chat gives at once (its newest 300 in a chat), or from someone who isn’t in the group here. If something here and there has the same number and different words, it stops, and both are kept. `node services/chat/tools/move.mjs --next` or `--live` prints the numbers, and no names.
-3. **Switched.** The owner moves everyone, in Settings; with `chat:must` it’s done by itself once nobody’s missing. It’s refused while anyone who’s used the older Chat in the last month, or shares a chat with someone who has, isn’t all here, and it says who. The owner can go on anyway: what’s sent to someone who hasn’t come waits for them.
-4. **In step for 35 days.** What’s said in the older Chat afterwards still comes, every ten minutes, and tells whoever it’s for once. What’s said here doesn’t go back to it. Blocking someone or ending a chat here does the same there, and what’s been read there is read here. What someone’s deleted here isn’t brought back.
+3. **Switched.** The owner moves everyone, in Settings; with `chat:must` it’s done by itself once nobody’s missing. It’s refused while anyone who’s used the older Chat in the last month, or shares a chat with someone who has, isn’t all here, or hasn’t opened InFlite 2 yet, and it says who. The owner can go on anyway: what’s sent to someone who hasn’t come is there for them if they come within 30 days of it, as every message goes then. Whoever writes to them is told so, in the chat.
+4. **In step for 35 days, and longer for whoever talks with somebody who hasn’t come.** What’s said in the older Chat afterwards still comes, every ten minutes, and tells whoever it’s for once. After the 35 days it’s looked at each hour, for as long as somebody they share a chat with hasn’t come. What’s said here doesn’t go back to it. Blocking someone or ending a chat here does the same there, and what’s been read there is read here. What someone’s deleted here isn’t brought back.
 
 *To go back*, the owner says so in the same place, or, if the app itself is the trouble, `node services/chat/tools/move.mjs back --live`. The older Chat has everything up to the switch, untouched. What was said since can be read here until it’s 30 days old, and each person’s own device puts it back there. Go back before putting an older version of InFlite 2 out.
 

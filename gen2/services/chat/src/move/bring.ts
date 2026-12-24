@@ -4,14 +4,14 @@ import { Refused, type Actor } from '@inflite/contract';
 import { iso } from '@inflite/server';
 import { DAY, HOUR, MIN, broke, type Env, type Views } from '../env.ts';
 import { spread } from '../feed.ts';
-import { heard, personOf, type Home } from '../store.ts';
+import { NOT_COME, heard, personOf, type Home } from '../store.ts';
 import { arrive } from './arrive.ts';
 import { Odd, connected, sync, tell, type OldPerson, type OldSync } from './old.ts';
 import { NONE, empty, factsOf, keep, movedOf, plus, type Apart, type Counts, type Facts, type Moved, type Place } from './place.ts';
 import { Differs, bringTalk } from './talk.ts';
 import { Again, meet, type Work } from './who.ts';
 
-/** How long one call goes on for, how often it's asked again, and for how long after everyone's moved. */
+/** How long one call goes on for, how often it's asked again, and for how long after everyone's moved it's as often as that (`over`, below). */
 const TURN = 10_000, EVERY = 10 * MIN; export const KEEPS_ON = 35 * DAY;
 export interface Brought { home: Home; state: Moved['state']; next: number | null; heard: string[] }
 /** They're here under two accounts that each have things said to the same person, which can't be made into one (arrive.ts). */
@@ -68,17 +68,23 @@ const SAID = {
 /** How long to leave it, the longer it's been no use. */
 const pause = (tries: number) => Math.min(HOUR, MIN * 2 ** Math.min(6, Math.max(0, tries - 1)));
 
+/** Nobody they've a chat with is still to come, and might be writing to them there. */
+const allCome = async (db: D1Database, me: string) => !await db.prepare(`SELECT 1 AS x FROM members m JOIN chats c ON c.id = m.chat AND c.ended IS NULL JOIN members o ON o.chat = c.id AND o.left IS NULL AND o.account <> ?1 JOIN people p ON p.account = o.account WHERE m.account = ?1 AND m.left IS NULL AND ${NOT_COME} LIMIT 1`).bind(me).first();
+
 /** One turn of it. `now` is the time, asked as it goes, so that it knows when to stop. */
 export async function bring(env: Env, actor: Actor, now: () => number = Date.now, turn = TURN): Promise<Brought> {
   const db = env.DB, me = actor.account, began = now(), f = await factsOf(db), had = await movedOf(db, me), done = (m: Pick<Moved, 'state'>, next: number | null, told: Iterable<string> = []): Brought => ({ home: f.home, state: m.state, next, heard: [...told] });
-  const over = f.home === 'here' && f.since !== null && began > f.since + KEEPS_ON; if (!connected(env) || over) return done({ state: had?.state ?? 'new' }, null);
+  // (long after everyone's moved it's over, but only for someone who has all of theirs, and whom nobody could still be writing to there: whoever comes late has theirs brought like anyone)
+  const late = f.home === 'here' && f.since !== null && began > f.since + KEEPS_ON, over = late && had?.state === 'checked' && (!actor.gen1 || !!had.place.run && await allCome(db, me)); if (!connected(env) || over) return done({ state: had?.state ?? 'new' }, null);
   // (asked again after it stopped, it looks at everything afresh. What it was sure of before stays sure while it only looks for what's new, but not
   // if there was nobody to ask about: their account there may be known only since)
   const m: Moved & { apart: Apart } = had ? { ...had } : { account: me, state: 'copying', place: empty(), there: null, here: null, tries: 0, at: began, trouble: null, apart: {} }, told = new Set<string>(); if (m.state !== 'checked' || actor.gen1 && !m.place.run) { if (m.state === 'failed') { m.place.open = false; m.place.full = 0; m.tries = 0; } m.state = 'copying'; }
   const stop = async (why: keyof typeof SAID, wait: number | null, state = m.state): Promise<Brought> => { m.state = state; m.trouble = SAID[why]; if (state !== 'checked') m.at = now(); await keep(db, m); return done(m, wait === null ? null : now() + wait, f.home === 'here' ? told : []); };
   // Someone with nothing there: there's nothing to bring, and that's all of it.
   if (!actor.gen1) {
-    if ((await personOf(db, me))?.gen1) { m.tries++; return stop('signed', pause(m.tries)); }
+    // (their account there has gone: what had come is all there'll ever be, and nobody waits for more)
+    if (actor.gen1gone && had) { Object.assign(m, { state: 'checked', at: began, tries: 0, trouble: null }); await keep(db, m); return done(m, began + DAY); }
+    if (!actor.gen1gone && (await personOf(db, me))?.gen1) { m.tries++; return stop('signed', pause(m.tries)); }
     Object.assign(m, { state: 'checked', there: NONE, here: NONE, apart: {}, at: began, tries: 0, trouble: null }); await keep(db, m); return done(m, began + DAY);
   }
   const p = m.place; if (!p.open) { p.run++; p.open = true; if (began - p.full >= DAY) p.whole = p.run; }
@@ -99,7 +105,7 @@ export async function bring(env: Env, actor: Actor, now: () => number = Date.now
     const all = await count(db, me, s, p, f); Object.assign(m, { there: all.there, here: all.here, apart: all.apart }); p.open = false;
     if (all.missing) { m.tries++; p.full = 0; return stop(m.tries < 4 ? 'short' : 'stuck', m.tries < 4 ? pause(m.tries) : f.been ? DAY : null, m.tries < 4 ? 'copying' : 'failed'); }
     if (p.whole === p.run) p.full = began;
-    Object.assign(m, { state: 'checked', tries: 0, trouble: null, at: now() }); await keep(db, m); return done(m, now() + EVERY, f.home === 'here' ? told : []);
+    Object.assign(m, { state: 'checked', tries: 0, trouble: null, at: now() }); await keep(db, m); return done(m, now() + (late ? HOUR : EVERY), f.home === 'here' ? told : []);
   } catch (e) {
     m.tries++;
     if (e instanceof Refused) { if (e.code === 'source_signed_out') return stop('signed', pause(m.tries)); if (e.code === 'slow_down') return stop('slow', Math.max(MIN, (e.extra.retry ?? 60) * 1000)); return stop('down', pause(m.tries)); }

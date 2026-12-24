@@ -1,6 +1,6 @@
 // Where everyone's chats live: the one switch, and back. A chat has two ends, so it's one answer for everybody, and nobody but the
 // owner gives it.
-import { Refused } from '@inflite/contract';
+import { CHAT_DAYS, Refused } from '@inflite/contract';
 import { spread } from '../feed.ts';
 import { goHome, heard, homeOf, must, sure } from '../store.ts';
 import { NOBODY_MISSING, everyone, type Everyone } from './count.ts';
@@ -9,7 +9,7 @@ import type { Views } from '../env.ts';
 const list = (all: string[]) => all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
 const said = ({ missing }: Everyone) => {
   const out = missing.filter((m) => !m.came).map((m) => m.name), part = missing.filter((m) => m.came).map((m) => m.mine ? 'your' : `${m.name}’s`);
-  return [out.length ? `${list(out)} ${out.length === 1 ? 'hasn’t' : 'haven’t'} opened the new InFlite yet. What’s sent to them would wait.` : '', part.length ? `${list(part).replace(/^y/, 'Y')} messages aren’t all here yet.` : ''].filter(Boolean).join(' ');
+  return [out.length ? `${list(out)} ${out.length === 1 ? 'hasn’t' : 'haven’t'} opened the new InFlite yet. What’s sent to them would wait ${CHAT_DAYS} days, and no longer.` : '', part.length ? `${list(part).replace(/^y/, 'Y')} messages aren’t all here yet.` : ''].filter(Boolean).join(' ');
 };
 const fact = (db: D1Database, k: string, v: string, keep = false) => db.prepare(`INSERT INTO facts (k, v) VALUES (?1, ?2) ON CONFLICT (k) DO ${keep ? 'NOTHING' : 'UPDATE SET v = excluded.v'}`).bind(k, v);
 

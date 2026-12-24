@@ -84,7 +84,7 @@ The iPhone app for staging is InFlite Next. It can be on a phone beside the live
 
 Before anything of anyone’s moves on the live site, it’s moved here first, by hand, against the stand-in. `tests/e2e/practice.test.ts` does the same with every change, so what’s left to look for is how it reads, how long it takes, and what a phone does.
 
-`MOVES` in `services/live/wrangler.jsonc`, under `next`, says what may move on staging. It has to name an area before that one can be practised: `diary:ask,files:ask,photo:ask,weather:ask,fitness:ask`. Send the stand-in again whenever `tools/older` has changed, before the release:
+`MOVES` in `services/live/wrangler.jsonc`, under `next`, says what may move on staging. It has to name an area before that one can be practised. From 3.0.0 it says what the live site’s does, `diary:must,files:must,photo:must,weather:must,fitness:must,money:must,mail:must,chat:must`: everything begins as somebody comes in, goes to the end by itself, and can’t be sent back. So fill what they have before they first come in, and take “press”, “go back” and “move again” below as being from before: they’re for staging with `ask` in place of `must`. Send the stand-in again whenever `tools/older` has changed, before the release:
 
 ```sh
 node tools/practice.mjs send --env next --go
@@ -177,7 +177,7 @@ Do each area by itself before all of them at once. Going back past 2.1.1 is refu
 Do all of this before asking for `mail:owner` on the live site. It needs you to be staging’s owner. What each step should do is in [moving across](moving-across.md), “How Mail moves”.
 
 1. See that `home-next.inflite.ai` is in Email Routing and in Email Sending in Cloudflare. Don’t send any address there to a Worker yet.
-2. Put `mail:owner` in `MOVES` for staging, in `services/live/wrangler.jsonc`, and release.
+2. See that `MOVES` has mail in it for staging, in `services/live/wrangler.jsonc`, and release. With `mail:must` the copy and the switch in step 3 are done by themselves.
 3. In Settings, From the older InFlite: copy, and see that everything matches. Have one more arrive the old way, and switch:
 
    ```sh
@@ -202,11 +202,11 @@ To begin again, go back first, then fill it afresh with the command in step 8 ab
 
 ## Practise moving money
 
-With `money:all` in `MOVES` for staging, fill what the stand-in has with `node tools/practice.mjs money --env next`. Then move it, compare the two, write a few buys here, go back, and move it again, twice over. Prices come from the real source there too, unless `PRICES_URL` is set for staging ([going live](going-live.md), “Money, from 2.3”). Watch there whether that source answers Cloudflare at all, and how often it refuses.
+With money in `MOVES` for staging, as it is from 3.0.0, fill what the stand-in has with `node tools/practice.mjs money --env next`. Then move it, compare the two, write a few buys here, go back, and move it again, twice over. Prices come from the real source there too, unless `PRICES_URL` is set for staging ([going live](going-live.md), “Money, from 2.3”). Watch there whether that source answers Cloudflare at all, and how often it refuses.
 
 ## Practise Fitness and routes
 
-`MOVES` in `services/live/wrangler.jsonc`, under `next`, has `fitness:ask`, so that switching is pressed as it will be on the live site. Send the stand-in and the practice router again (step 4 above) whenever `tools/older` has changed.
+`MOVES` in `services/live/wrangler.jsonc`, under `next`, has `fitness:must`, as on the live site, so it’s used here by itself once every number agrees. Send the stand-in and the practice router again (step 4 above) whenever `tools/older` has changed.
 
 ### Moving
 

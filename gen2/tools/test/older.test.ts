@@ -128,8 +128,13 @@ test('when it can’t, it says why and what to do', async () => {
 });
 test('it says when an area can’t be moved on staging yet', () => {
   const said: Said = { area: 'files', did: 'fill', words: null, holds: null, first: null, people: { maya: true, tom: true, ada: true }, noted: {} }, at = (MOVES?: string) => words({ ...site, services: { ...site.services, live: { ...site.services.live!, vars: MOVES === undefined ? {} : { MOVES } } } }, said, { area: 'files', do: 'fill' });
-  assert.match(at(), /Add files:ask to MOVES/); assert.match(at('diary:ask'), /Add files:ask/); assert.doesNotMatch(at('diary:ask, files:ask'), /MOVES/); assert.match(at(), /Maya, Tom and Ada have joined\.\n/);
+  assert.match(at(), /Add files:must to MOVES/); assert.match(at('diary:ask'), /Add files:must/); assert.doesNotMatch(at('diary:ask, files:ask'), /MOVES/); assert.match(at(), /Maya, Tom and Ada have joined\.\n/);
   assert.match(words(site, { ...said, area: 'photo' }, { area: 'photo', do: 'fill' }), /^Filled photo, with files, which it’s part of\./);
+});
+test('where it has to come there’s nothing to press and no going back, so neither’s asked of whoever practises', () => {
+  const said = (area: string, did: Said['did']) => words(site, { area, did, words: null, holds: null, first: null, people: { maya: true, tom: true, ada: true }, noted: {} }, { area, do: did });
+  for (const area of ['diary', 'chat', 'mail']) for (const did of ['fill', 'late', 'stop', 'back'] as const) assert.doesNotMatch(said(area, did), /move it|going back|once the owner says|isn’t turned on/, `${area}, ${did}`);
+  assert.match(said('diary', 'fill'), /Now open InFlite as each of them\. It comes by itself, and https:\/\/2-next\.inflite\.ai\/settings\/moved says how far it’s got\./); assert.match(said('chat', 'fill'), /Everyone’s move at one moment, once nobody’s missing\./); assert.match(said('diary', 'back'), /nothing should be there twice/);
 });
 test('sending it says what it would do, stops for what’s missing, and changes nothing until it can be built', async () => {
   const trial = async (o: { dbs?: string[]; has?: (at: string) => string[] | null; bad?: string; go?: boolean } = {}) => {
