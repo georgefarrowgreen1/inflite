@@ -42,7 +42,7 @@ test('one that’s only partly here says so, and has a button for the rest where
 });
 test('while it moves: how far each part has got, and only what’s being read is now', () => {
   const m = diary('moving', done(13), { here: 0 }); assert.equal(w.titleOf(m), 'Moving your diary here'); assert.deepEqual(w.leadOf(m), ['You can close this. It carries on by itself.']);
-  assert.deepEqual(steps(m), [['People', '13 of 13', 'done'], ['Calendar', 'Reading', 'now'], ['Notes', '', 'waiting'], ['Reminders', '', 'waiting']]);
+  assert.deepEqual(steps(m), [['People', '13 of 13', 'done'], ['Calendar', 'Finding what’s there', 'now'], ['Notes', '', 'waiting'], ['Reminders', '', 'waiting']]);
   assert.deepEqual(steps(diary('moving', done(13), { here: 1200 }, { there: 214, here: 41 })), [['People', '13 of 13', 'done'], ['Calendar', '1,200 so far', 'now'], ['Notes', '41 of 214', 'now'], ['Reminders', '', 'waiting']]);
   assert.deepEqual(steps(files('moving', { there: 3, here: 2 }, done(1))), [['Files', '2 of 3', 'now'], ['Folders', '1 of 1', 'done'], ['Earlier versions', '', 'waiting']]);
   // (they kept what had gone there: there’s more of it here than there, and that’s not so many “of” none)

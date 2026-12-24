@@ -47,7 +47,7 @@ const plain = (id: MoveId): Words => ({ name: `your ${id}`, title: `Move your ${
 export const wordsOf = (id: MoveId): Words => WORDS[id] ?? plain(id);
 /** `must`: it has to come (services/live/src/moves/must.ts), so there's no saying so, and no going back. */
 export const wordsFor = (id: MoveId, must: boolean): Words => { const w = wordsOf(id); return must ? { ...w, says: ['It comes here by itself.', ...id === 'chat' ? w.says : []], happens: w.happens.flatMap((x) => x === 'You can go back' ? [] : [SAID_SO[x] ?? x]) } : w; };
-const SAID_SO: Record<string, string> = { 'Nothing changes until all of it is here and you say so': 'Nothing changes until all of it is here', 'Everyone’s chats move at the same moment, when whoever runs InFlite says so': 'Everyone’s chats move at the same moment, by themselves, once everyone’s are here' };
+const SAID_SO: Record<string, string> = { 'Nothing changes until all of it is here and you say so': 'Nothing changes until all of it is here', 'Everyone’s chats move at the same moment, when whoever runs InFlite says so': 'Everyone’s chats move together, by themselves, once they’re all here' };
 
 /** What live says when their sign-in there has ended (SIGN_IN, in services/live/src/moving.ts). It's one thing to do, however many wait for it. */
 export const SIGN_IN = 'Sign in to the older InFlite once to carry on.', KEEPS = 'InFlite can’t get into your older account just now. It keeps trying, and there’s nothing for you to do.';
@@ -57,14 +57,16 @@ export const plainly = <L extends Pick<AnswerOf<'moves.list'>, 'moves' | 'must'>
 /* ---- how it stands ---- */
 /** Something's theirs to do: nothing more happens there by itself. (That it may be used here now, or that everyone's chats may move, is an offer, and nothing's held up by it.) */
 export const needsYou = (m: Move) => m.state === 'stuck' || m.parts.some((p) => p.needs && p.needs !== 'switch' && p.state !== 'offered' && p.state !== 'returning');
+/** It has stopped, and it has to come (`must`): InFlite goes on trying by itself, so nothing waits for them, and nothing says that it does. */
+export const keepsTrying = (m: Move, must: boolean) => must && m.state === 'stuck' && !m.parts.some((p) => p.needs);
 /** Whether it's the move itself that has stopped for them. (A calendar to connect again is asked for once its part is here, and holds nothing up.) */
 const held = (m: Move) => needsYou(m) && (m.state === 'stuck' || m.parts.some((p) => p.needs && p.needs !== 'calendars'));
 /** What's still kept there of one that has otherwise moved: it went back by itself, or was never begun. Such a one is never said to be here. */
 export const restThere = (m: Move) => m.state === 'moved' ? m.parts.filter((p) => p.state === 'offered') : [];
-/** For Settings' own row. Null when there's nothing to move, as for most people. `may`: what live says could come now. */
-export function movedSaid(all: Move[], now: number, zone: string, may?: MoveId[]): string | null {
-  if (!all.length) return null; const is = (s: Move['state']) => all.some((m) => m.state === s), at = all.flatMap((m) => m.at ? [Date.parse(m.at)] : []), waits = all.some((m) => m.state === 'waiting' && !chatsReady(m) && actOf(m) !== 'switch');
-  return all.some(needsYou) ? 'Needs a look' : is('moving') || waits ? 'Moving' : is('returning') ? 'Going back' : is('offered') || all.some((m) => actOf(m) === 'switch' || restThere(m).length && actIn(m, may)) ? 'Ready to move' : all.some((m) => restThere(m).length) ? 'Part of it has moved' : at.length ? `Moved on ${dateOf(Math.max(...at), now, zone)}` : all.some(chatsReady) ? 'Your chats are ready' : 'Moved';
+/** For Settings' own row. Null when there's nothing to move, as for most people. `may`: what live says could come now. `must`: what has to, which goes on by itself. */
+export function movedSaid(all: Move[], now: number, zone: string, may?: MoveId[], must: MoveId[] = []): string | null {
+  if (!all.length) return null; const by = (m: Move) => must.includes(m.id) && (keepsTrying(m, true) || m.state === 'offered' && !waitsFirst(m)), is = (s: Move['state']) => all.some((m) => m.state === s), at = all.flatMap((m) => m.at ? [Date.parse(m.at)] : []), waits = all.some((m) => m.state === 'waiting' && !chatsReady(m) && actOf(m) !== 'switch');
+  return all.some((m) => needsYou(m) && !by(m)) ? 'Needs a look' : is('moving') || waits || all.some(by) ? 'Moving' : is('returning') ? 'Going back' : is('offered') || all.some((m) => actOf(m) === 'switch' || restThere(m).length && actIn(m, may)) ? 'Ready to move' : all.some((m) => restThere(m).length) ? 'Part of it has moved' : at.length ? `Moved on ${dateOf(Math.max(...at), now, zone)}` : all.some(chatsReady) ? 'Your chats are ready' : 'Moved';
 }
 const dateOf = (at: string | number, now: number, zone: string) => dateName(dayAt(zone, at), dayAt(zone, now)), n = (x: number) => x.toLocaleString(LOCALE);
 /** What needs them first, as the page opens. `was`: the order they're in already, which they keep, so that nothing moves from under a finger. */
@@ -82,8 +84,9 @@ export const comes = (p: Part) => p.state === 'offered' && (!p.note || keptFor(p
 /** Whose button is the page's one lime one, given them as they're on the page. `taken`: something above them has it. */
 export const mainOf = (all: Move[], taken = false, may?: MoveId[]): MoveId | undefined => taken ? undefined : all.find((m) => actIn(m, may))?.id;
 
-export function titleOf(m: Move): string {
-  if (m.id === 'chat') return chatTitle(m); const w = wordsOf(m.id); return m.state === 'offered' ? w.title : m.state === 'moved' ? restThere(m).length ? `Part of ${w.name} is still in the older InFlite` : apartOf(m) ?? w.here : m.state === 'returning' ? w.undoing ?? `Taking ${w.name} back` : held(m) ? w.during ? `${w.name.charAt(0).toUpperCase()}${w.name.slice(1)} needs a look` : `Moving ${w.name} needs a look` : actOf(m) === 'switch' && w.ready ? w.ready : w.during ?? `Moving ${w.name} here`;
+/** `keeps`: it has stopped, and keepsTrying. */
+export function titleOf(m: Move, keeps = false): string {
+  if (m.id === 'chat') return chatTitle(m); const w = wordsOf(m.id); return m.state === 'offered' ? w.title : m.state === 'moved' ? restThere(m).length ? `Part of ${w.name} is still in the older InFlite` : apartOf(m) ?? w.here : m.state === 'returning' ? w.undoing ?? `Taking ${w.name} back` : held(m) && !keeps ? w.during ? `${w.name.charAt(0).toUpperCase()}${w.name.slice(1)} needs a look` : `Moving ${w.name} needs a look` : actOf(m) === 'switch' && w.ready ? w.ready : w.during ?? `Moving ${w.name} here`;
 }
 /** It has moved, and isn't as that would have it: what's left says why. */
 const apartOf = (m: Move) => m.state === 'moved' && m.left.length ? wordsOf(m.id).apart : undefined;
@@ -99,12 +102,14 @@ export const restOf = (m: Move): { label: string; says: string[]; all: boolean }
 export const staysOf = (m: Move) => [...m.state === 'offered' ? wordsOf(m.id).stays ?? [] : [], ...m.left];
 
 /* ---- part by part ---- */
+/** While it's being read, and there's no number yet. */
+export const FINDING = 'Finding what’s there';
 /** A part that comes through a connection has its page, by the same id. */
 const pageOf = (p: Part) => p.id.startsWith('gen1-') ? `/settings/connections/${p.id}` : undefined;
 /** Before it's begun: whatever's to be known about a part first, and where that's put right, if anything is to be. */
 export const firstOf = (m: Move) => (m.state === 'offered' ? m.parts : restThere(m)).flatMap((p) => p.note ? [{ id: p.id, title: p.name, detail: p.note, ...keptFor(p.note) ? {} : { act: p.needs === 'resume' ? 'Open its connection' : 'Connect it first', href: pageOf(p) } }] : []);
-/** While it's going. What's asked under them isn't said in them too. Only the first that has nothing to show yet is being read: those after it wait their turn. */
-export function stepsOf(m: Move): Step[] {
+/** While it's going. What's asked under them isn't said in them too. Only the first that has nothing to show yet is being read: those after it wait their turn. `keeps`: it has stopped, and keepsTrying. */
+export function stepsOf(m: Move, keeps = false): Step[] {
   const over = overOf(m), back = m.state === 'returning', all = actOf(m) === 'switch', going = m.parts.find((p) => !p.note && p.state === (back ? 'returning' : 'moving'));
   return m.parts.map((p): Step => {
     // (more here than there: what has gone from there was kept)
@@ -113,8 +118,8 @@ export function stepsOf(m: Move): Step[] {
     if (p.state === 'moved') return { ...it, state: 'done', detail: counted ?? note }; if (back && p.state === 'offered') return { ...it, state: 'done', detail: 'Kept in the older InFlite' };
     // (an area that's copied is stuck all at once, and says why on one of them: that's the one that needs them)
     if (p.state === 'stuck' && !p.needs && !note && m.parts.some((q) => q.state === 'stuck' && q.note)) return { ...it, state: 'waiting', detail: counted };
-    if (p.state === 'stuck' || p.needs) return { ...it, state: 'stuck', detail: note, ...p.needs === 'resume' ? { href: pageOf(p) } : {} };
-    if (p === going || !note && p.state === 'moving' && p.here) return { ...it, state: 'now', detail: back ? 'Going back' : counted ?? (p.here ? `${n(p.here)} so far` : 'Reading') };
+    if (p.state === 'stuck' || p.needs) return { ...it, state: keeps ? 'waiting' : 'stuck', detail: note, ...p.needs === 'resume' ? { href: pageOf(p) } : {} };
+    if (p === going || !note && p.state === 'moving' && p.here) return { ...it, state: 'now', detail: back ? 'Going back' : counted ?? (p.here ? `${n(p.here)} so far` : FINDING) };
     return { ...it, state: 'waiting', detail: note };
   });
 }

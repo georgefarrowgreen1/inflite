@@ -51,9 +51,9 @@ function Room() {
   const also = [r.bin > 0 && `${sizeName(r.bin)} of that is in the Bin`, r.versions > 0 && `${sizeName(r.versions)} ${r.bin > 0 ? 'is' : 'of that is'} earlier versions of files`].filter(Boolean).join(', and ');
   return <Banner action={<Line gap={2}>{r.bin > 0 && <Button href="/bin?kind=file">Open the Bin</Button>}<Button kind={r.bin > 0 ? 'plain' : undefined} href="/settings/storage">Storage</Button></Line>}>{`${r.used < r.limit ? `You’ve used ${sizeName(r.used)} of ${sizeName(r.limit)}.` : r.used > r.limit ? `Your files take ${sizeName(r.used)}, ${sizeName(r.used - r.limit)} more than you have room for. You can’t add more until you’ve cleared some.` : `There’s no room left for files: all ${sizeName(r.limit)} of yours is used.`}${also ? ` ${also}.` : ''}`}</Banner>;
 }
-/** What was being copied from the older InFlite has stopped for want of them. It isn't sent as a notification, since nothing's lost. Put away, it stays so until it's something else that's stopped. */
+/** What was being copied from the older InFlite has stopped for want of them. It isn't sent as a notification, since nothing's lost. Put away, it stays so until it's something else that's stopped. (What has to come is tried again by itself, and Day says so) */
 function Stopped() {
-  const { data } = useRoute('moves.list', {}, { fresh: 60e3 }), [shut, put] = useKept<string>('moves.shut'), m = data?.moves.find((x) => x.state === 'stuck' && (x.id === 'files' || x.id === 'photo')), what = m && `${m.id} ${m.parts.map((p) => p.note).join(' ')}`; if (!m || shut === undefined || shut === what) return null;
+  const { data } = useRoute('moves.list', {}, { fresh: 60e3 }), [shut, put] = useKept<string>('moves.shut'), m = data?.moves.find((x) => x.state === 'stuck' && (x.id === 'files' || x.id === 'photo') && !(data.must?.areas.includes(x.id) && !x.parts.some((p) => p.needs))), what = m && `${m.id} ${m.parts.map((p) => p.note).join(' ')}`; if (!m || shut === undefined || shut === what) return null;
   return <Banner action={<Line gap={2}><Button href="/settings/moved">See what to do</Button><Button kind="plain" onClick={() => put(what!)}>Not now</Button></Line>}>{`${m.id === 'files' ? 'Some of your files' : 'Your photo'} couldn’t be brought from the older InFlite.`}</Banner>;
 }
 function Folder({ id, pane }: ScreenProps & { id: string }) {

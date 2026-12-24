@@ -20,13 +20,14 @@ function useLater<T>(on: boolean, get: () => Promise<T>): T | null { const [it, 
 const useBrought = () => useLater(home.value === 'here', read);
 const list = (all: string[]) => <Rows>{all.map((s) => <Row key={s} wrap title={s} />)}</Rows>;
 
-export function ChatsMove({ of: m, main, must = false }: { of: Move; main: boolean; must?: boolean }) {
+/** `said`: what's over all that moves, so it isn't said again here. */
+export function ChatsMove({ of: m, main, must = false, said = '' }: { of: Move; main: boolean; must?: boolean; said?: string }) {
   const { now, zone } = useNow(), doing = useDoing(), opened = useBrought()?.brought.value, [asking, ask] = useState<'' | 'switch' | 'back'>(''), s = chatOf(m, { now, zone, opened }), off = !!doing.busy || !online.value, kind = main ? 'go' as const : undefined, p = m.parts[0];
   const start = (body: BodyOf<'moves.start'>, name: string, said: string) => doing.run(async () => { await confirmThen(() => call('moves.start', { params: { id: 'chat' }, body })); await look(); }, name).then((r) => { if (r.ok) { ask(''); say(said); } });
   const back = () => void doing.run(async () => { await confirmThen(() => call('moves.back', { params: { id: 'chat' } })); await look(); }, 'back').then((r) => { if (r.ok) { ask(''); say('Everyone’s chats are in the older InFlite again'); } }), shut = () => { doing.clear(); ask(''); }, open = (what: 'switch' | 'back') => { doing.clear(); ask(what); };
   // (somebody isn't here yet: InFlite says who, and it's theirs to say again)
   const missing = doing.error?.code === 'cannot';
-  return <Stack gap={4}><Stack gap={2}><Text size={4} strong as="h2">{s.title}</Text>{s.going && <Progress {...s.going} />}{s.lines.map((x) => <Text key={x} tone="mut">{x}</Text>)}</Stack>
+  return <Stack gap={4}><Stack gap={2}><Text size={4} strong as="h2">{s.title}</Text>{s.going && <Progress {...s.going} />}{s.lines.filter((x) => !said.includes(x)).map((x) => <Text key={x} tone="mut">{x}</Text>)}</Stack>
     {m.state === 'offered' && list(wordsFor('chat', must).happens)}
     {s.act === 'notify' && <Stack gap={3}><Banner>{p?.note ?? 'Nothing here can tell you about new messages yet. Turn on notifications, and InFlite will.'}</Banner><Line><Button kind={kind} href="/settings/notifications">Turn on notifications</Button></Line></Stack>}
     {s.act === 'switch' && <Line><Button kind={kind} disabled={!!doing.busy} onClick={() => open('switch')}>Move everyone’s chats here</Button></Line>}
