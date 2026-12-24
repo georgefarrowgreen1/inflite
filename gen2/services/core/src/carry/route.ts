@@ -8,7 +8,7 @@ import { alongs, decode, flat, lengthOf, type Line, type Point } from '@inflite/
 import { routeOf, words, type By, type NewRoute, type Through } from '@inflite/fit/route/route.ts';
 import { gen1Json, hashText, iso } from '@inflite/server';
 import type { Ctx } from '../env.ts';
-import { dataOf, findAll, laid, type Row, type Write } from '../store.ts';
+import { dataOf, findAll, laid, visible, type Row, type Write } from '../store.ts';
 import { distanceOf } from '../views/say.ts';
 import { MIN, addDays, dayAt, instantOn, isDay, startOf, zoneOr } from '../views/when.ts';
 import type { Carried } from './run.ts';
@@ -121,12 +121,14 @@ export async function bringRoute(c: Ctx, asked: Carried): Promise<{ writes: Writ
   return { writes: [write, ride.write].filter((w) => !!w), row: { ...row, item: id, state: 'here', here: write?.now.version ?? row.here ?? (gone ? 0 : same?.here ?? 1), out: null, more: JSON.stringify(ride.more), error: null, at: +c.now }, ...(ride.hold && { hold: ride.hold }) };
 }
 /** After the switch, from the hourly look: another route planned there since, or null. `had`: every row of this kind they have. It only ever adds
- *  a route: with the same line only its time was changed, and its ride here is theirs now. */
+ *  a route: with the same line only its time was changed, and its ride here is theirs now. One that couldn't be brought is looked at again once a day, as
+ *  it's read there now; and one they've saved here themselves since is that one. */
 export async function laterRoute(c: Ctx, had: Carried[]): Promise<{ writes: Write[]; row: Carried } | null> {
-  const read = await readRoute(c); if (!read || had.some((r) => r.ref === read.ref && r.part === read.version)) return null;
-  const row = rowOf(c, read), b = became(read.raw); if ('say' in b) return { writes: [], row: { ...row, state: 'stuck', error: b.say } };
+  const read = await readRoute(c); if (!read) return null; const old = had.find((r) => r.ref === read.ref && r.part === read.version); if (old && !((old.state === 'left' || old.state === 'stuck') && old.error && old.at + 24 * 60 * MIN <= +c.now)) return null;
+  const row = { ...rowOf(c, read), tries: old ? old.tries + 1 : 0 }, b = became(read.raw); if ('say' in b) return { writes: [], row: { ...row, state: old?.state ?? 'stuck', error: b.say } }; if (old) had = had.filter((r) => r !== old);
   const way = shapeOf(read.raw); if (had.some((r) => shapeOf(r.raw) === way)) return { writes: [], row: { ...row, state: 'left' } };
   const id = await idFor(c, 'rt1', read.ref, ...(had.some((r) => r.ref === read.ref) ? [read.version] : [])), was = (await findAll(c.env.DB, [id])).get(id);
+  if (!was) { const spaces = await visible(c.env.DB, c.actor), own = await c.env.DB.prepare("SELECT id FROM items WHERE space IN (SELECT value FROM json_each(?2)) AND type = 'document' AND deleted IS NULL AND owner = ?1 AND json_extract(data, '$.line') = ?3 ORDER BY created, id").bind(c.actor.account, JSON.stringify(spaces), (b.item.data as NewRoute['data']).line).first<string>('id'); if (own) return { writes: [], row: { ...row, item: own, state: 'here', here: 0 } }; }
   return { writes: was ? [] : [placed(c, id, b.item, undefined)], row: { ...row, item: id, state: 'here', here: was && was.deleted !== null ? 0 : 1 } };
 }
 

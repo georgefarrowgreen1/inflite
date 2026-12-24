@@ -41,6 +41,9 @@ test('whatever somebody had done before, they’re taken through what’s left: 
 test('or they say to move their reminders without', async () => {
   const x = await stage({ moves: 'diary:must', device: false }); await x.visit(); await x.pass(MIN); assert.equal((await x.one('diary')).state, 'waiting'); await x.press('diary', { quiet: true }); await x.pass(MIN); assert.equal((await x.one('diary')).state, 'moved');
 });
+test('and that’s remembered: going on, once something has stopped, doesn’t ask them again', async () => {
+  const x = await stage({ moves: 'diary:must', device: false }); await x.visit(); await x.pass(MIN); await x.press('diary', { quiet: true }); await x.w.env.DB.prepare("UPDATE moves SET state = 'stuck', step = 'read' WHERE area = 'diary' AND part = 'gen1-reminders'").run(); await go(x, ['diary']); await x.pass(MIN); const p = (await x.one('diary')).parts.find((y) => y.id === 'gen1-reminders')!; assert.deepEqual([p.state, p.needs], ['moved', undefined]);
+});
 test('one they’d paused goes on, and one they’d disconnected stays there and says so', async () => {
   const x = await stage({ moves: '' }); await x.visit(); await x.pass(MIN); await x.w.t.ok(x.ada(), 'connections.set', { params: { id: 'gen1-notes' }, body: { paused: true } }); await x.w.t.ok(x.ada(), 'connections.end', { params: { id: 'gen1-people' }, query: { keep: '1' } }); await x.pass(MIN);
   x.w.env.MOVES = 'diary:must'; await x.visit(); await x.pass(HOUR); const m = await x.one('diary'); assert.equal(m.state, 'moved'); assert.deepEqual(m.left, ['Your people: you disconnected them here, so they stay in the older InFlite.']); assert.equal(x.here('document').length, 2);

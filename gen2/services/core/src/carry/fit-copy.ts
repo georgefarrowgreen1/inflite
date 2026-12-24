@@ -115,7 +115,7 @@ async function bring(g: Go, r: Carried): Promise<void> {
   } catch (e) { if (e instanceof Differs) await letGo(c.env, keys); else await unnamed(c.env, keys, e); throw e; }
 }
 /** The older one isn't well, or isn't answering: that's no fault of the ride's, and everything waits for it. */
-const itsFault = (e: unknown) => e instanceof Refused && ['source_down', 'source_signed_out', 'slow_down', 'changed_elsewhere', 'busy'].includes(e.code);
+export const itsFault = (e: unknown) => e instanceof Refused && ['source_down', 'source_signed_out', 'slow_down', 'changed_elsewhere', 'busy'].includes(e.code);
 /** As many as there's time for. Gives how many are still to do now. */
 export async function copies(g: Go): Promise<number> {
   const { db, me } = g, due = `AND state = 'found' AND at <= ?3`, all = await rowsOf(db, me, ['activity'], `${due} ORDER BY there DESC LIMIT ${MANY}`, g.now), one = async (r: Carried) => {
@@ -168,13 +168,13 @@ export async function behindSaid(g: Pick<Go, 'db' | 'me'>): Promise<string[]> {
 export async function doAgain(g: Go, refs: string[]): Promise<void> { if (refs.length) await g.db.prepare(`UPDATE carried SET state = CASE WHEN tries >= ${WAITS.length} THEN 'stuck' ELSE 'found' END, tries = tries + 1, sha = NULL, error = ?3, at = ?4 WHERE account = ?1 AND area = '${AREA}' AND kind = 'activity' AND ref IN (SELECT value FROM json_each(?2))`).bind(g.me, JSON.stringify(refs), 'came out differently here', g.now + MIN).run(); }
 
 /* ---- taken out again ---- */
-/** What was copied, taken out as if it never had been. Whatever's here of a ride for any other reason stays, and so does all of one that's theirs from when it was here before. */
-export async function uncopy(g: Go, rows: Carried[]): Promise<void> {
+/** What was copied, taken out as if it never had been, and what's written of it with it, unless that's to `stay`. Whatever's here of a ride for any other reason stays, and so does all of one that's theirs from when it was here before. */
+export async function uncopy(g: Go, rows: Carried[], stay = false): Promise<void> {
   for (const lot of chunks(rows, 200)) {
     const { db, me } = g, here = await known(db, lot.flatMap((r) => r.item ?? [])), keys: string[] = [], ids: string[] = [], alone: string[] = [], refs: [string, string][] = [];
     for (const r of lot) { const k = r.item ? here.get(r.item) : undefined, src = moreOf(r).src ?? nameOf(r.ref); if (!k || k.row.owner !== me || moreOf(r).removed || k.row.source === 'inflite' && !hidden(k.row)) continue; if (k.sources.some((s) => key(s) !== key({ source: src[0], ref: src[1] }))) continue; refs.push(src); keys.push(...[k.fit?.file, k.fit?.streams, ...k.sources.map((s) => s.key)].flatMap((x) => x ?? [])); ids.push(k.row.id); if (k.row.id.startsWith(HIDDEN) && hidden(k.row)) alone.push(k.row.id); }
     const v = JSON.stringify(ids), IN = 'item IN (SELECT value FROM json_each(?1))';
-    await together(db, [...ids.length ? [db.prepare(`DELETE FROM fit_bests WHERE ${IN}`).bind(v), db.prepare(`DELETE FROM fit_activities WHERE ${IN}`).bind(v), db.prepare('DELETE FROM fit_sources WHERE account = ?1 AND (source, ref) IN (SELECT json_extract(value, \'$[0]\'), json_extract(value, \'$[1]\') FROM json_each(?2))').bind(me, JSON.stringify(refs)), db.prepare('DELETE FROM items WHERE deleted IS NOT NULL AND id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(alone))] : [], ...drop(db, lot)]); await letGo(g.c.env, keys);
+    await together(db, [...ids.length ? [db.prepare(`DELETE FROM fit_bests WHERE ${IN}`).bind(v), db.prepare(`DELETE FROM fit_activities WHERE ${IN}`).bind(v), db.prepare('DELETE FROM fit_sources WHERE account = ?1 AND (source, ref) IN (SELECT json_extract(value, \'$[0]\'), json_extract(value, \'$[1]\') FROM json_each(?2))').bind(me, JSON.stringify(refs)), db.prepare('DELETE FROM items WHERE deleted IS NOT NULL AND id IN (SELECT value FROM json_each(?1))').bind(JSON.stringify(alone))] : [], ...stay ? keep(db, me, lot.map((r) => ({ ...r, item: null, sha: null }))) : drop(db, lot)]); await letGo(g.c.env, keys);
   }
 }
 export const zoneFor = (c: C) => zoneOr(c.actor.zone);

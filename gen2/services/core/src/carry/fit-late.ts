@@ -13,8 +13,8 @@ import { sayChanged } from '../words.ts';
 import { count, dayName, weekdayName } from '../views/say.ts';
 import { dayAt, daysFrom } from '../views/when.ts';
 import { onlyHere } from './fit-back.ts';
-import { behindSaid, inside, late, nameOf, numbersOf, type Go } from './fit-copy.ts';
-import { AREA, HOUR, MIN, blank, keep, mark, rawOf, rowsOf, type ActMore } from './fit-rows.ts';
+import { behindSaid, inside, itsFault, late, nameOf, numbersOf, uncopy, type Go } from './fit-copy.ts';
+import { AREA, DAY, HOUR, MIN, blank, drop, hidden, keep, mark, rawOf, rowsOf, type ActMore } from './fit-rows.ts';
 import { rowsSaid, staying, restOf, unitsOf, type Kept1 } from './fit-rest.ts';
 import { chores } from './fit-switch.ts';
 import { fileThere, meThere, reviewThere, type Act, type OldOuting, type OldState } from './fit-there.ts';
@@ -31,9 +31,10 @@ export const planIn = (d: OldState | null | undefined) => { const { profile, pla
 /** One that's new there: already here by its service's own number, or fetched, with the two of it compared, and taken in as anything is. */
 async function late1(g: Go, r: Carried): Promise<Carried> {
   const { c, db, me } = g, a = rawOf<Act>(r), [source, ref] = nameOf(a.id), more: ActMore = { src: [source, ref] }, here = async (id: string, o: Partial<Carried> = {}, m: ActMore = more): Promise<Carried> => ({ ...r, item: id, state: 'here', here: await db.prepare('SELECT version FROM items WHERE id = ?1').bind(id).first<number>('version'), error: null, tries: 0, at: g.now, more: j(m), ...o });
-  const had = await inAlready(c, source, ref); if (had) return here(had); const bytes = await fileThere(c, a.id), sha = await shaOf(bytes); if (bytes.length !== a.size || await shaOf(await fileThere(c, a.id)) !== sha) throw new Error('differs');
+  // (one that was copied, and left behind as it came out differently, is still here where nobody sees it: that's taken out once there's a whole one to take its place)
+  const had = await inAlready(c, source, ref), it0 = had && r.state !== 'found' ? (await known(db, [had])).get(had) : undefined, shut = !!it0 && hidden(it0.row); if (had && !shut) return here(had); const bytes = await fileThere(c, a.id), sha = await shaOf(bytes); if (bytes.length !== a.size || await shaOf(await fileThere(c, a.id)) !== sha) throw new Error('differs');
   const { leg, unread, kind, of } = await inTurn(() => inside(c, a, bytes), 2 * MIN), one = of <= 1, review = one ? await reviewThere(c, a.id) : null, secs = (a.sum as { secs?: number } | null)?.secs, s = (a.sum ?? {}) as Record<string, number | undefined>;
-  const { came } = await arrive(c, [{ source, ref, recording: { bytes, kind: leg ? 'zip' : kind, ...(a.file ? { name: a.file } : {}) }, ...(one ? { older: { was: a, ...(review?.effort ? { effort: review.effort } : {}), ...(review?.notes ? { notes: review.notes } : {}) } } : {}),
+  if (shut) await uncopy(g, [{ ...r, item: had }], true); const { came } = await arrive(c, [{ source, ref, recording: { bytes, kind: leg ? 'zip' : kind, ...(a.file ? { name: a.file } : {}) }, ...(one ? { older: { was: a, ...(review?.effort ? { effort: review.effort } : {}), ...(review?.notes ? { notes: review.notes } : {}) } } : {}),
     listed: { type: 'activity', ref, title: a.name?.trim() || 'Ride', starts: new Date(a.start).toISOString(), ...(secs ? { ends: new Date(a.start + secs * 1000).toISOString() } : {}), data: { sport: a.sport, planned: false, done: true, ...(a.indoor ? { indoor: true } : {}), ...(s.dist ? { distance: s.dist } : {}), ...(s.ascent ? { climb: s.ascent } : {}), ...(s.avgPwr ? { power: s.avgPwr } : {}), ...(s.avgHr ? { heart: s.avgHr } : {}) } } as never }], { quiet: true });
   const it = came.find((x) => x.ref === ref) ?? came[0]; if (!it?.id) throw new Error(it?.say ?? 'nothing came of it'); if (it.how === 'removed') return { ...r, item: it.id, state: 'left', error: null, more: j({ ...more, removed: true }) };
   await follow(c, [...new Set(came.flatMap((x) => x.id ?? []))]); return here(it.id, { size: a.size, sha }, { ...more, ...(review ? { review } : {}), ...(unread ? { unread } : {}) });
@@ -48,10 +49,10 @@ async function renamed(g: Go, all: { r: Carried; to: string }[]): Promise<void> 
 }
 
 export async function lookLate(g: Go): Promise<Answer> {
-  const { c, db, me, kept } = g; let next = 3600, short = false;
+  const { c, db, me, kept } = g; let next = 3600, short = false, there: Set<string> | null = null;
   if (g.now - g.x.looked >= OFTEN || g.x.error) {
     const m = await meThere(c, kept.at! - MIN), had = new Map((await rowsOf(db, me, ['activity'], 'AND ref IN (SELECT value FROM json_each(?3))', j(m.acts.map((a) => a.id)))).map((r) => [r.ref, r])), rows: Carried[] = [], names: { r: Carried; to: string }[] = [];
-    for (const a of m.acts) { const r = had.get(a.id), raw = j(a); if (!r) { rows.push(blank(c, 'activity', a.id, raw, { there: a.start, state: 'found', more: j({ src: nameOf(a.id) } satisfies ActMore) })); continue; } if (r.raw === raw) continue; const to = a.name?.trim(); if (to && r.state === 'here' && to !== rawOf<Act>(r).name?.trim()) names.push({ r, to }); rows.push({ ...r, raw }); }
+    there = new Set(m.ids); for (const a of m.acts) { const r = had.get(a.id), raw = j(a); if (!r) { rows.push(blank(c, 'activity', a.id, raw, { there: a.start, state: 'found', more: j({ src: nameOf(a.id) } satisfies ActMore) })); continue; } if (r.raw === raw) continue; const to = a.name?.trim(); if (to && r.state === 'here' && to !== rawOf<Act>(r).name?.trim()) names.push({ r, to }); rows.push({ ...r, raw }); }
     await renamed(g, names); const set = await db.prepare(`SELECT raw FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind = 'settings'`).bind(me).first<string>('raw'), was = set && planIn((JSON.parse(set) as Kept1).data), now = planIn(m.data);
     // (whatever they did last there is what's said, on the day this found it)
     if (was && was !== now && kept.plan?.is !== now) kept.plan = { ver: m.ver, at: g.now, is: now }; else if (was === now) delete kept.plan;
@@ -62,8 +63,20 @@ export async function lookLate(g: Go): Promise<Answer> {
     if (late(g)) { short = true; break; } try { await together(db, keep(db, me, [await (r.kind === 'waiting' ? takeWaiting : late1)(g, r)])); } catch (e) {
       if (e instanceof Refused && e.code !== 'not_found' && e.code !== 'cannot') throw e; if (!(e instanceof Refused) && (e as Error).message !== 'differs') broke('carry.fitness.late', e); const wait = WAITS[r.tries]; await together(db, keep(db, me, [{ ...r, tries: r.tries + 1, state: wait === undefined ? 'stuck' : 'found', error: (e as Error).message.slice(0, 200), at: g.now + (wait ?? 0) }])); }
   }
-  if (!short) await mark(db, me, { looked: g.now, error: null, tries: 0 }).run(); next = Math.min(next, await chores(g)); return { ...await saidLate(g), next: short ? 1 : next };
+  if (!short) await behindAgain(g, there); if (!short) await mark(db, me, { looked: g.now, error: null, tries: 0 }).run(); next = Math.min(next, await chores(g)); return { ...await saidLate(g), next: short ? 1 : next };
 }
+/** What was left behind, or never came, is tried once more a day after it last was, when nothing else is waiting. Until it comes it's as it was, and named; if the older one can't be asked just now, that holds up nothing.
+ *  One that isn't in its list (`there`) or anywhere else there any more, a day apart, has nothing left to come, or to say. */
+async function behindAgain(g: Go, there: ReadonlySet<string> | null): Promise<void> {
+  const { db, me } = g, all = await rowsOf(db, me, ['activity', 'waiting'], "AND state IN ('left', 'stuck') AND error IS NOT NULL AND json_extract(more, '$.removed') IS NULL AND at <= ?3 ORDER BY at, length(ref), ref", g.now - DAY);
+  for (const r of all) {
+    if (late(g)) return; try { await together(db, keep(db, me, [await (r.kind === 'waiting' ? takeWaiting : late1)(g, r)])); } catch (e) {
+      const its = itsFault(e), gone = e instanceof Refused && e.code === 'not_found', off = gone && r.kind === 'activity' && !!there && !there.has(r.ref); if (!(e instanceof Refused) && (e as Error).message !== 'differs') broke('carry.fitness.behind', e); if (off && r.error === AWAY) { await together(db, drop(db, [r])); continue; }
+      await db.prepare(`UPDATE carried SET at = ?4, tries = tries + 1, error = ?5 WHERE account = ?1 AND area = '${AREA}' AND ref = ?2 AND part = ?3`).bind(me, r.ref, r.part, g.now, off ? AWAY : r.error).run(); if (its) return;
+    }
+  }
+}
+const AWAY = 'isn’t there any more';
 /** Another route planned there, and outings said yes to there since. */
 async function others(g: Go): Promise<void> {
   const { c, db, me, kept } = g, write = async (b: { writes: Write[]; rows: Carried[] }) => { await commit(db, b.writes, [...unmade(db, b.writes), ...keep(db, me, b.rows)]); for (const w of b.writes) c.touch(w.now.space, 'items', w.now.seq); }; await steadily(async () => { const b = await hands.route.laterRoute(c, await rowsOf(db, me, ['route'])); if (b) await write({ writes: b.writes, rows: [b.row] }); }, busy);
