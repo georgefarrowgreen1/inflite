@@ -122,7 +122,7 @@ Neither moves anyone’s chats, mail or investments: `MOVES` does, later, each w
 | --- | --- |
 | 1 or 2 | Nothing. Nothing was changed. |
 | 3 | Nothing. The databases keep what they were given, and the older version works with it. |
-| 4 or 5 | `node tools/release.mjs live --back FILE`, with the file it named at the start. It puts them back the other way round, `routes` last, checks the site, and refuses if that’s too far back (below). |
+| 4 or 5 | `node tools/release.mjs live --back 2.9.0`, with the release that was there before, or `--back FILE` with the file it named at the start. It puts them back the other way round, `routes` last, checks the site, and refuses if that’s too far back (below). |
 | The very first release | There’s no older version. Take the address away: in the Cloudflare dashboard, `inflite2-web`, Settings, Domains & Routes. |
 
 Going back changes code only. It doesn’t undo a migration, a secret or an address. If a database itself is wrong, Cloudflare can put it back to any minute of the last 30 days (7 on the free plan) with `npx wrangler d1 time-travel restore`. That loses everything saved since, so it’s a last resort, and the owner’s decision.
@@ -219,11 +219,13 @@ If the release fails, or its own check does, it puts back everything it sent, by
 node tools/release.mjs live --back .state/releases/live-….json
 ```
 
-If a build trigger did the release, put the line kept from its log in a file, and name that. Where nobody’s signed in to Cloudflare on a computer, the trigger can go back too. Its command, for that one time, with that line between the quotes:
+If a build trigger did the release, name the release to go back to: Cloudflare says which versions that was. Where nobody’s signed in to Cloudflare on a computer, the trigger can go back too. Its command, for that one time:
 
 ```sh
-cd gen2 && printf '%s' '{…}' > was.json && env -u WRANGLER_CI_OVERRIDE_NAME -u WRANGLER_CI_MATCH_TAG node tools/release.mjs live --back was.json
+cd gen2 && env -u WRANGLER_CI_OVERRIDE_NAME -u WRANGLER_CI_MATCH_TAG node tools/release.mjs live --back 2.9.0
 ```
+
+(A trigger’s command hasn’t room for the line in the log, which names every version. That’s for a file, where the release is too long ago for Cloudflare to list: `--back FILE`.)
 
 Put the trigger’s own command back afterwards. Going back with Cloudflare’s dashboard or `npx wrangler rollback` asks none of what follows, so don’t.
 
@@ -557,7 +559,7 @@ From 3.0.0 InFlite 2 is at `inflite.ai`, and whoever signs in there has their th
 
 | | Whose | What | How long it’s good for | If it’s wrong |
 | --- | --- | --- | --- | --- |
-| 1 | Builder | 3.0.0 on staging, with `must` for each area in `MOVES`, and the practice there: `node tools/practice.mjs home --env next`, and `home done` once it’s all been seen | A fortnight from when the address was given there, and only for this release (below, “The practice”) | Put staging back a release: `node tools/release.mjs next --back FILE` |
+| 1 | Builder | 3.0.0 on staging, with `must` for each area in `MOVES`, and the practice there: `node tools/practice.mjs home --env next`, and `home done` once it’s all been seen | A fortnight from when the address was given there, and only for this release (below, “The practice”) | Put staging back a release: `node tools/release.mjs next --back 2.9.0` |
 | 2 | Builder, once the owner says yes | 3.0.0 on live (section 3), with `must` in live’s `MOVES` too, as it’s kept: `diary:must,files:must,photo:must,weather:must,fitness:must,money:must,mail:must,chat:must`. The older Mail is joined in it (section 5, “Once, before step 4”), its database by its id: a release stops without it. Whoever signs in at `2.inflite.ai` is moved from now | Until the next release | `node tools/release.mjs live --back FILE`. If a build trigger did it, FILE is the line kept from its log (section 3) |
 | 3 | Builder | Look for who’s in the older InFlite: `node tools/older/accounts.mjs live`. Run the command it prints, which tells InFlite of them. It reads ids alone | A day, so do it on the day | Look again |
 | 4 | **Owner** | Settings, People, the page about the older InFlite: press **Bring people across** until nobody’s left. It asks for a passkey. No release can do this | For good. Somebody who joins the older one later needs 3 and 4 again | Whoever couldn’t be brought is shown there. Press again |
@@ -571,7 +573,7 @@ From 3.0.0 InFlite 2 is at `inflite.ai`, and whoever signs in there has their th
 
 Not on the list, as there’s nothing to do: return addresses, while InFlite isn’t set up at Google, Microsoft, Strava or Wahoo (the switch looks, and asks if it is); telling the others, who know; and a second release. A week after 7, `2.inflite.ai` begins to send people on to `inflite.ai` by itself.
 
-**If something’s wrong.** The address stays InFlite 2’s. Put the release before back out, `node tools/release.mjs live --back FILE` with the file 3.0.0’s release wrote, or the line it put in a build’s log, which a trigger can go back with too (section 3): 2.9.0 answers at `inflite.ai` too, whoever was signed in still is, and everyone else gets in with the same passkey, or as they did. What 3.0.0 has moved stays moved. What it was in the middle of waits or is undone, for everyone whose move 2.9.0’s own `MOVES` doesn’t allow, and begins again by itself once 3.0.0 is out again. Or mend it, and release that.
+**If something’s wrong.** The address stays InFlite 2’s. Put the release before back out, `node tools/release.mjs live --back 2.9.0`, which a trigger can do too (section 3): 2.9.0 answers at `inflite.ai` too, whoever was signed in still is, and everyone else gets in with the same passkey, or as they did. What 3.0.0 has moved stays moved. What it was in the middle of waits or is undone, for everyone whose move 2.9.0’s own `MOVES` doesn’t allow, and begins again by itself once 3.0.0 is out again. Or mend it, and release that.
 
 **The older InFlite isn’t touched.** It goes on running behind the address until everybody’s things are here, and nothing of it is closed, emptied or deleted before there’s a backup, less than a week old: without one it’s the only other copy.
 

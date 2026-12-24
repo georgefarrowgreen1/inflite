@@ -87,7 +87,7 @@ npm run release -- next --go  # does it
 npm run ready -- live --count # how many accounts and devices there are, to compare before and after a release; keep it somewhere private
 ```
 
-A release builds them all first, then gives the databases what’s new, then sends `routes`, `identity`, `core`, `mail`, `chat`, `live`, `web` and `doors`, checks that the site answers, and goes back by itself if it doesn’t. `--back FILE` goes back later. Neither goes back past what `tools/floor.mjs` allows, once people’s things are kept in a way an older version would spoil. “Put InFlite 2 on staging or live” does the same from GitHub, after the checks.
+A release builds them all first, then gives the databases what’s new, then sends `routes`, `identity`, `core`, `mail`, `chat`, `live`, `web` and `doors`, checks that the site answers, and goes back by itself if it doesn’t. `--back 2.9.0`, or `--back FILE` with what a release wrote first, goes back later. Neither goes back past what `tools/floor.mjs` allows, once people’s things are kept in a way an older version would spoil. “Put InFlite 2 on staging or live” does the same from GitHub, after the checks.
 
 - [Staging](docs/staging.md): making it, using it, starting again.
 - [Going live](docs/going-live.md): every step in order, whose it is, and how to go back from it. The iPhone app too.

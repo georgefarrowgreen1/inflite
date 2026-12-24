@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { dirname, resolve } from 'node:path'; import { DatabaseSync } from 'node:sqlite';
 import { openapi } from '../../services/web/src/openapi.ts';
-import { SERVICES, siteOf, type Run } from '../cloud.mjs'; import { below, exact, FLOORS, order, type Floor } from '../floor.mjs'; import { migrations } from '../ready.mjs'; import { asked, back, goBack, noted, noteSaid, NUMBER, numbers, release, running, settled, steps, wrong, type Kept } from '../release.mjs'; import { routesOf } from '../doors.mjs'; import { tooFar } from '../zone.mjs';
+import { SERVICES, siteOf, type Run } from '../cloud.mjs'; import { below, exact, FLOORS, order, type Floor } from '../floor.mjs'; import { migrations } from '../ready.mjs'; import { asked, back, byNumber, goBack, noted, noteSaid, NUMBER, numbers, release, running, settled, steps, wrong, type Kept } from '../release.mjs'; import { routesOf } from '../doors.mjs'; import { tooFar } from '../zone.mjs';
 
 const site = siteOf('next'), ok = { ok: true, out: '', err: '' }, no = { ok: false, out: '', err: 'It broke.' };
 /** A Cloudflare that notes what it's asked to change. `fails`: the start of what goes wrong. `tags`: which release each service is. `asked`: what a question of a database comes to, or null if it can't be asked. */
@@ -58,7 +58,23 @@ test('says when routes changed under it', async () => {
   assert.doesNotMatch((await go(cloud(), { laid: seen(theirs, theirs) })).said, /changed while|couldn’t be read/, 'the older one’s own there changes nothing'); assert.match((await go(cloud(), { laid: seen(theirs, ours) })).said, /never does: weather\.inflite\.ai\/\* is inflite2-web’s now, and was inflite-apps’s\./); assert.match((await go(cloud(), { laid: seen(null, null) })).said, /couldn’t be read/); const bad = await go(cloud('mail deploy --message'), { laid: seen(home, []) }); assert.ok(!bad.out); assert.match(bad.said, /changed while this was done/, 'and when it didn’t go out');
 });
 test('what to go back with is said whole, as the file goes with the machine it’s made on', () => {
-  const was = kept('2.4.2'), said = noteSaid('live', '/x/live-1.json', was), line = said.split('\n').at(-1)!; assert.match(said, /node tools\/release\.mjs live --back \/x\/live-1\.json/); assert.deepEqual(JSON.parse(line), was);
+  const was = kept('2.4.2'), said = noteSaid('live', '/x/live-1.json', was), line = said.split('\n').at(-1)!; assert.match(said, /node tools\/release\.mjs live --back 2\.4\.2, or --back \/x\/live-1\.json/); assert.deepEqual(JSON.parse(line), was);
+});
+/** What Cloudflare has had out of a service, the first first: each as [the version, its release or null], and those that never went out. */
+const had = (over: Record<string, [string, string | null][] | null> = {}, broken = ''): Run => async (_s, service, args) => {
+  const all = service in over ? over[service]! : [[`a-${service}`, '2.9.0'], [`b-${service}`, '3.0.0']] as [string, string | null][]; if (!all) return { ok: false, out: '', err: 'This Worker does not exist on your account. [code: 10007]' }; if (`${service} ${args[0]}` === broken) return no; assert.deepEqual(args.slice(1), ['list', '--json']);
+  // (given in no order that's promised)
+  if (args[0] === 'deployments') return { ...ok, out: JSON.stringify(all.map(([v], i) => ({ created_on: new Date(1e12 + i * 6e4).toISOString(), versions: [{ version_id: v, percentage: 100 }] })).reverse()) };
+  return { ...ok, out: JSON.stringify([...new Map(all)].map(([id, tag]) => ({ id, annotations: tag ? { 'workers/tag': tag } : {} }))) };
+};
+test('a release can be gone back to by its number alone, as a build’s command hasn’t room for all its versions', async () => {
+  const every = (is: (s: string) => string) => Object.fromEntries(SERVICES.map((s) => [s, is(s)])); assert.deepEqual(await byNumber(site, '2.9.0', had()), { release: '2.9.0', services: every((s) => `a-${s}`) });
+  // (a secret set since goes with it; one that went out, failed and was put back doesn't count; and what was sent again is the later one)
+  const some = await byNumber(site, '2.9.0', had({ core: [['old', '2.8.6'], ['x', '2.9.0'], ['secret', null], ['n', '3.0.0'], ['m', null]], mail: [['good', '2.9.0'], ['bad', '2.9.0'], ['good', '2.9.0'], ['n', '3.0.0']], web: [['one', '2.9.0'], ['n', '3.0.0'], ['two', '2.9.0'], ['n2', '3.0.0']], doors: null })); assert.deepEqual([some.services.core, some.services.mail, some.services.web, some.services.doors], ['secret', 'good', 'two', null]);
+  await assert.rejects(byNumber(site, '2.9.0', had({ chat: [['b', '3.0.0']], live: [['c', '2.8.6']] })), /releases of chat and live have no 2\.9\.0[^]*Nothing was changed/); await assert.rejects(byNumber(site, '1.0.0', had()), /have no 1\.0\.0/);
+  for (const w of ['web deployments', 'web versions']) await assert.rejects(byNumber(site, '2.9.0', had({}, w)), /versions of web there have been couldn’t be read\. Nothing was changed/, w);
+  assert.deepEqual(asked(['live', '--back', '2.9.0']), { name: 'live', what: 'back', anyway: false, file: '2.9.0' });
+  const c = cloud(); assert.ok((await undo(c, await byNumber(site, '2.9.0', had()))).out); assert.deepEqual(c.did, [...SERVICES].reverse().map((s) => `${s} back a-${s}`));
 });
 test('when what’s laid can’t be read, it says before anything’s done that going back by hand may be refused', async () => {
   const said = (await go(cloud(), { laid: async () => null })).said, first = said.split('\n')[0]!; assert.match(first, /--back may refuse to go to anything from before 2\.8\.2/); assert.match(first, /Zone: Read/); assert.doesNotMatch((await go(cloud())).said, /--back may refuse/);
@@ -245,6 +261,6 @@ test('every migration only adds, so the version that’s running keeps working',
 /* ---- what's asked for ---- */
 test('what’s asked for is told from the command line, and never guessed', () => {
   assert.deepEqual(asked(['next']), { name: 'next', what: 'say', anyway: false }); assert.deepEqual(asked(['live', '--go', '--note', 'abc, run 1']), { name: 'live', what: 'go', anyway: false, note: 'abc, run 1' }); assert.deepEqual(asked(['live', '--check']), { name: 'live', what: 'check', anyway: false });
-  assert.deepEqual(asked(['live', '--back', 'a.json', '--anyway']), { name: 'live', what: 'back', anyway: true, file: 'a.json' }); for (const a of [['--back'], ['--back', '--anyway']]) assert.throws(() => asked(['live', ...a]), /Say which file/);
+  assert.deepEqual(asked(['live', '--back', 'a.json', '--anyway']), { name: 'live', what: 'back', anyway: true, file: 'a.json' }); for (const a of [['--back'], ['--back', '--anyway']]) assert.throws(() => asked(['live', ...a]), /Say which release, or which file/);
   assert.throws(() => asked(['live', '--back', 'a.json', '--go']), /Only one of/, 'or it would release instead of going back'); assert.throws(() => asked(['live', '--go', '--anway']), /--anway isn’t something/);
 });
