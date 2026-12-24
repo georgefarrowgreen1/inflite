@@ -13,10 +13,11 @@ People should be able to type in InFlite and have the AI they like best look thi
 - From a question typed in Ask to its answer: choose who answers, say what it may see, agree at OpenRouter, and come back to the answer. The question isn't typed twice.
 - The AI can look things up and make changes. What's only the person's own is done at once, with Undo. Anything else waits for their yes.
 - InFlite pays for nothing and holds no key of its own.
+- Whoever runs InFlite chooses which models people can use, and can turn it all off.
 
 ## Not goals
 
-Answers that appear word by word. Reading files or photos. Searching the web. Any AI beyond those three. A person's own key typed in. Guests. Taking the place of Hive, which stays the way Ask starts.
+Answers that appear word by word. Reading files or photos. Searching the web. A person's own key typed in. A different list of models for different people. Guests. Taking the place of Hive, which stays the way Ask starts.
 
 It would be a failure if:
 
@@ -30,7 +31,7 @@ It would be a failure if:
 The mock-up, "Connect your AI", shows each screen.
 
 1. **Ask, as now.** It opens on "On this device" every time. If Hive can't do what's typed, it says so and offers the chooser. It never sends the question on by itself.
-2. **Who answers?** On this device, Claude, ChatGPT or Gemini.
+2. **Who answers?** On this device, or one of the models offered here, each with about what a question costs. To begin with that's one each of Claude, ChatGPT and Gemini.
 3. **What it may use.** Day, tasks, notes and lists; People; and Training are on. Mail and Money are off. The most it can spend is $5 unless they change it. Under that:
 
    > What you type, and what Claude looks up to answer it, goes to OpenRouter and a company that runs Claude for it. Your own things can be undone. Anything shared waits for your yes. You need to be 18 or over.
@@ -38,7 +39,21 @@ The mock-up, "Connect your AI", shows each screen.
 5. **Credit, if there's none.** $5 is the least they sell, and costs $5.80 by card before tax. InFlite opens OpenRouter's page for it, and checks again when they come back.
 6. **The answer**, to the question they typed at the start.
 
-After that it's one tap to choose the AI in Ask, and changing between the three needs no new sign-in. **Settings, Your AI** has what's been spent, the limit, who answers, what it may use, and Disconnect.
+After that it's one tap to choose the AI in Ask, and changing between them needs no new sign-in. An answer can be opened to show what the AI looked at and what it cost. **Settings, Your AI** has what's been spent, the limit, who answers, what it may use, and Disconnect.
+
+## For whoever runs InFlite
+
+**Settings, AI models** is there only for the owner, beside People and How InFlite is running.
+
+- **One switch for everybody.** It's off when 3.1.0 arrives, and Ask is exactly as it was until it's turned on. Turning it off later stops every AI at once. Nobody's connection is lost.
+- **Each model has its own switch,** with about what a question costs. The list and prices come from OpenRouter. Mid-priced Claude, ChatGPT and Gemini are ticked to begin with.
+- **Only what's fit is offered:** it has to be able to look things up and make changes, and at least one company has to run it without keeping what it's sent. One that isn't is shown with the reason, and can't be ticked. On 24 December that rules out Claude Opus and Claude Fable.
+- **New versions arrive by themselves.** A new kind of model is off until it's ticked.
+- **When a model is taken away,** the next question for it isn't sent. The person is told, and chooses another. It's never swapped for them, as another may cost more or belong to another company.
+- **Where there's one from a maker, it's called by the maker's name,** such as "Claude". Where there are more, each has its own.
+- The owner sees how many people have connected, and never who, what they asked or what they spent.
+
+Live checks the switch and the list before every round, so an old page can't get past them.
 
 ## How it works
 
@@ -61,8 +76,9 @@ After that it's one tap to choose the AI in Ask, and changing between the three 
 
 - **Connecting** needs no registration or secret of ours. The code it gives works once, for ten minutes. The amount can be filled in, and the person can change it. If they say no, nothing comes back to match to who asked.
 - **Prices** for the mid-priced one of each, for a million tokens in and out: Claude $2 and $10, ChatGPT $2 and $10, Gemini $3 and $15. My estimate is 6 cents a question for the first two and 9 for Gemini: about 85 or 60 questions for $5. The trial measures it.
+- **Which models there are,** what they cost and who runs them without keeping anything is public there, and needs no key.
 - **Its always-current names** are used, so a new version arrives by itself.
-- **Privacy.** Each request asks for companies that keep nothing and don't train on it. All three can be had that way today. A company may still keep what its safety checks flag. So InFlite says "asked not to keep it" and never "never kept".
+- **Privacy.** Each request asks for companies that keep nothing and don't train on it. The three offered to begin with can be had that way today. A company may still keep what its safety checks flag. So InFlite says "asked not to keep it" and never "never kept".
 - **[Terms](https://openrouter.ai/terms):** 18 or over; credit may expire after a year; refunds within 24 hours. The app may not resell it, and InFlite doesn't.
 - **InFlite can't delete the key.** Disconnect forgets it at once, and gives a link to its page there to delete it.
 

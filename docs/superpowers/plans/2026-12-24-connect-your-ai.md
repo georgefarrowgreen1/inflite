@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Someone types in Ask, connects Claude, ChatGPT or Gemini on their own OpenRouter credit, and gets an answer or a change made in InFlite.
+**Goal:** Someone types in Ask, connects Claude, ChatGPT or Gemini on their own OpenRouter credit, and gets an answer or a change made in InFlite. The owner chooses which models are offered.
 
 **Architecture:** Live keeps the sealed key and is the only part that talks to OpenRouter. The front door runs the tool loop beside `mcp.ts`, as the person with `via: 'ask'` and the scopes they ticked. The AI only proposes; `mine.ts` decides in code which plans are approved at once.
 
@@ -27,6 +27,7 @@
 - A plan that looks private but isn't: moved into a shared space, on a connected calendar, or with people in it (Task 4).
 - The key is spent, deleted at OpenRouter, or out of credit in the middle of a run: plain words, and what was already done is still shown (Tasks 2 and 3).
 - They say no at OpenRouter, or come back late, or in another browser: nothing is connected, and the question isn't sent (Tasks 2 and 5).
+- The owner stops offering a model while someone's page still shows it: nothing is sent, and it isn't swapped for another (Tasks 2 and 5).
 - Someone signs out and another person signs in on that device: neither the waiting question nor the choice of AI carries over (Task 5).
 
 ---
@@ -50,11 +51,13 @@ Whether credit can be added while connecting is found out in Task 6, with a seco
 
 ```ts
 // ai.ts
-export const Who = z.enum(['claude', 'chatgpt', 'gemini']);
+export const Who = S().max(100).describe('a model’s always-current name at OpenRouter');
+export const Model = O({ id: Who, name: S().max(60), maker: S().max(40), cents: z.number().describe('about what a question costs') });
+export const Offered = Model.extend({ on: z.boolean(), not: z.enum(['kept', 'tools', 'gone']).optional().describe('why it can’t be offered') });
 export const Sees = z.enum(['day', 'people', 'training', 'mail', 'money']);
 export const seen: Record<z.infer<typeof Sees>, readonly Scope[]> = {
   day: ['day:read', 'items:read', 'weather:read'], people: ['people:read'], training: ['rides:read'], mail: ['mail:read'], money: ['money:read'] };
-export const Ai = O({ state: z.enum(['off', 'on', 'stopped']), who: Who.optional(), sees: z.array(Sees),
+export const Ai = O({ open: z.boolean().describe('the owner lets people connect one'), models: z.array(Model).max(20), state: z.enum(['off', 'on', 'stopped']), who: Who.optional(), sees: z.array(Sees),
   spent: z.number().optional().describe('US dollars, on this key'), most: z.number().optional(), credit: z.boolean().optional().describe('false: they have never bought any'),
   links: O({ credit: z.url(), key: z.url().optional() }) });
 export const Said = O({ say: S().max(8000), did: z.array(Plan).max(6), waits: z.array(Plan).max(6), looked: z.array(S().max(60)).max(12), spent: z.number() });
@@ -64,6 +67,8 @@ export const Said = O({ say: S().max(8000), did: z.array(Plan).max(6), waits: z.
 'ai.set':   PATCH  /v2/ai       live, member, guests: false, limit 30  { who?: Who, sees?: Sees[] }  -> { ai: Ai }
 'ai.end':   DELETE /v2/ai       live, member, guests: false                     -> { url?: string }
 'ai.ask':   POST   /v2/ai/ask   web,  member, guests: false, limit 10  { text: 1..2000, before?: { asked, say }[] max 3 } -> Said
+'ai.models': GET   /v2/owner/ai live, owner                                     -> { open: boolean, connected: int, models: Offered[] }
+'ai.offer': PUT    /v2/owner/ai live, owner, limit 30  { open?: boolean, on?: Who[] max 20 } -> as ai.models
 'ai.begin': POST   /internal/ai/begin   live, internal  { run: string }                     -> { who: Who, sees: Sees[] }
 'ai.turn':  POST   /internal/ai/turn    live, internal  { run, messages: unknown[], tools: unknown[], last: boolean } -> { message: unknown, cost: number }
 'ai.done':  POST   /internal/ai/done    live, internal  { run: string }                     -> { ok: true }
@@ -85,9 +90,9 @@ None of these has a `tool` or a `scope`, so no connected app can reach them.
 ### Task 2: Connecting, and live's side of OpenRouter
 
 **Files:**
-- Create: `services/live/src/your-ai.ts`
+- Create: `services/live/src/your-ai.ts`, `services/live/src/models.ts`
 - Modify: `packages/contract/src/routes.ts` (`connections.back`: `state` becomes optional, as OpenRouter leaves it off when someone says no; for every other service a missing one is still `late`), `services/live/src/handlers.ts` (the routes; `connections.back` hands `your-ai` over; `live.remove`, `live.export`), `services/live/src/oauth.ts` (export the state and verifier part of `goTo`)
-- Test: `services/live/test/your-ai.test.ts`
+- Test: `services/live/test/your-ai.test.ts`, `services/live/test/models.test.ts`
 
 **Interfaces — Produces:**
 
@@ -98,14 +103,18 @@ export const backAi: (env: Env, d: Deps, account: string, code: string, verifier
 export const turn: (env: Env, d: Deps, account: string, b: { run; messages; tools; last }) => Promise<{ message: unknown; cost: number }>;
 ```
 
+- `models.ts` has `catalogue(env, d)`, `offer(env, b)` and `mayUse(env, who)`. The catalogue is made from OpenRouter's public `/api/v1/models` and `/api/v1/endpoints/zdr`, asked without a key and kept for an hour; if they can't be reached, the last one is used. It holds only always-current names, without the free and `TEE` ones. `tools`: the model can't use tools. `kept`: no company runs it with tools and keeps nothing. `gone`: it was ticked and isn't there now.
+- `cents` is worked out from 24,000 tokens in and 900 out, until the trial gives better figures.
+- The switch and the ticks are in `meta`, as `ai:open` and `ai:on`. With neither, it's shut, and the mid-priced Claude, ChatGPT and Gemini are ticked. `offer` refuses one that has a `not`.
+- `startAi`, `ai.set`, `begin` and `turn` each ask `mayUse` first. When it's no: `not_allowed`, `field: 'model'`, "That isn't offered here any more. Choose who answers." Nothing is sent.
 - `startAi` keeps the choices in the row, and an `on` row stays on until a new key arrives. It returns `https://openrouter.ai/auth` with `callback_url` (`…/v2/connections/your-ai/back`, on the address they're using), `code_challenge`, `code_challenge_method=S256`, `state`, `key_label=InFlite` and `limit`.
 - `backAi` posts JSON `{ code, code_verifier, code_challenge_method }` to `https://openrouter.ai/api/v1/auth/keys` through `reach`, follows no redirect, and keeps `keep(env.KEEP_KEY, 'ai', account, key)` and the key's SHA-256.
 - The way back is always a 303 to `/ask?ai=on`, `/ask?ai=no` or `/ask?ai=late`. With no `state`, it's `no`.
-- `turn` posts to `/api/v1/chat/completions` with that person's key: the always-current name for `who` (one table, in this file), `max_tokens: 2000`, `parallel_tool_calls` left alone, `tool_choice: 'none'` when `last`, and `provider: { zdr: true, data_collection: 'deny', require_parameters: true }`. It waits 60 seconds at most and is never tried again. Reasoning that comes back is returned untouched, to be sent with the next round.
+- `turn` posts to `/api/v1/chat/completions` with that person's key: the model `who`, `max_tokens: 2000`, `parallel_tool_calls` left alone, `tool_choice: 'none'` when `last`, and `provider: { zdr: true, data_collection: 'deny', require_parameters: true }`. It waits 60 seconds at most and is never tried again. Reasoning that comes back is returned untouched, to be sent with the next round.
 - What it says when it can't: 401, state `stopped`, `source_signed_out`, "OpenRouter has stopped this connection. Connect it again."; 402, "You're out of credit at OpenRouter."; 403 with `limit_source: 'openrouter_key_limit'`, "That's the most you said it could spend."; other 403, "Claude wouldn't answer that."; 429 and 503, `busy` with their `Retry-After`; anything else, `source_down`. Which one it was is told by `field`: `credit`, `limit` or `refused`.
 
-- [ ] **Step 1: Write the failing tests:** the address has exactly those parameters, and no key or name of theirs; a code is changed for a key once; a wrong or used `state`, no `state`, and a refusal each connect nothing; the row holds no readable key; `ai.get`, `live.export` and every error and log line in the test hold neither key nor question; widening `sees` without `fresh` is refused with `confirm`, narrowing isn't; `ai.end` empties the row and answers with the key's page; `live.remove` clears both tables; each status above gives its words, and none is asked twice.
-- [ ] **Step 2:** Run `node --test services/live/test/your-ai.test.ts`. Expected: FAIL.
+- [ ] **Step 1: Write the failing tests:** the address has exactly those parameters, and no key or name of theirs; a code is changed for a key once; a wrong or used `state`, no `state`, and a refusal each connect nothing; the row holds no readable key; `ai.get`, `live.export` and every error and log line in the test hold neither key nor question; widening `sees` without `fresh` is refused with `confirm`, narrowing isn't; `ai.end` empties the row and answers with the key's page; `live.remove` clears both tables; each status above gives its words, and none is asked twice. For the models: the catalogue leaves out what it should and says why; one that keeps what it's sent can't be ticked; with the switch off, or a model unticked, nothing reaches `outside`; if OpenRouter can't be reached the last list stands; a member is refused both owner routes; `ai.models` holds no account.
+- [ ] **Step 2:** Run `node --test services/live/test/your-ai.test.ts services/live/test/models.test.ts`. Expected: FAIL.
 - [ ] **Step 3:** Write it.
 - [ ] **Step 4:** Run it again with `services/live/test/connections.test.ts` and `npm run lint`. Expected: PASS.
 - [ ] **Step 5:** Commit: `Live keeps someone's own AI, and asks it things`.
@@ -160,10 +169,10 @@ When it's true, `ask.ts` calls `plans.approve` as the person's own session actor
 - [ ] **Step 4:** Run them again with `services/web/test/ask.test.ts` and `npm run lint`. Expected: PASS.
 - [ ] **Step 5:** Commit: `Your own things are done at once, and the rest waits for you`.
 
-### Task 5: Ask, the chooser and Settings
+### Task 5: Ask, the chooser, Settings and the owner's page
 
 **Files:**
-- Create: `app/src/screens/ask/who.ts`, `app/src/screens/ask/who.tsx`, `app/src/screens/settings/ai.tsx`
+- Create: `app/src/screens/ask/who.ts`, `app/src/screens/ask/who.tsx`, `app/src/screens/settings/ai.tsx`, `app/src/screens/settings/ai-models.tsx`
 - Modify: `app/src/screens/ask.tsx`, `app/src/screens/ask/talk.ts`, `app/src/router.ts`, `app/src/screens/settings.tsx`
 - Test: `app/test/ask-who.test.ts`, `tests/e2e/your-ai.test.ts`
 
@@ -171,25 +180,28 @@ When it's true, `ask.ts` calls `plans.approve` as the person's own session actor
 
 ```ts
 // who.ts
-export type Answers = 'here' | 'claude' | 'chatgpt' | 'gemini';
+export type Answers = 'here' | (string & {});                          // or a model's id
+export const called: (m: Model, all: Model[]) => string;               // 'Claude' if it's the maker's only one, or 'Claude Haiku'
 export const answers: Signal<Answers>;                                  // 'here' each time Ask is opened, and after startAfresh, reopen and signing out
 export const hold: (account: string, text: string) => void;            // sessionStorage, 15 minutes
 export const held: (account: string) => string | null;                 // gives it once, and only to that account
 // talk.ts: Turn gains
-by?: Exclude<Answers, 'here'>; did?: Plan[]; waits?: Plan[]; needs?: 'credit' | 'limit' | 'again';
+by?: Exclude<Answers, 'here'>; did?: Plan[]; waits?: Plan[]; needs?: 'credit' | 'limit' | 'again' | 'model'; looked?: string[]; spent?: number;
 ```
 
-- With `answers` as `here`, `ask` is exactly as it is now. Otherwise it calls `ai.ask` once and nothing of Hive's.
+- With `open` false there's no chooser and no "Your AI", unless they're connected already, when Settings still lets them disconnect. With `answers` as `here`, `ask` is exactly as it is now. Otherwise it calls `ai.ask` once and nothing of Hive's.
 - The words under the box say who's answering, always: "Claude, on your OpenRouter credit" or "Hive, on this phone".
 - "Continue with OpenRouter" uses `confirmThen`, then `hold`, then goes as `parts/connect.tsx` does, with `signInTo(url, 'your-ai')` in the iPhone app.
 - `/ask?ai=on` takes `held` and sends it, and clears the address first so that a reload doesn't. If `credit` is false it shows "Add credit" first. `ai=no` and `ai=late` put the question back in the box, unsent.
 - Plans in `did` show what was done, with Undo; those in `waits` use the card there is now.
+- `needs: 'model'` opens the chooser with why, and the question goes back in the box.
+- Settings, AI models (`only: owner`, as `running` is) is as in the mock-up: the switch, the models by maker, and a sheet for each.
 - Settings, Your AI is as in the mock-up. Disconnect says InFlite has forgotten the key, and links to its page at OpenRouter.
 
-- [ ] **Step 1: Write the failing unit tests:** with `here`, no `ai.` route is called; with `claude`, `ai.ask` is called once and `understand` never; the choice goes back to `here` in each of the cases above; `held` gives nothing to another account, a second time or after 15 minutes; `keptOf` an AI's turn has no answer; `before` holds only turns the AI answered, three at most.
+- [ ] **Step 1: Write the failing unit tests:** with `here`, no `ai.` route is called; with a model, `ai.ask` is called once and `understand` never; the choice goes back to `here` in each of the cases above; `held` gives nothing to another account, a second time or after 15 minutes; `called` gives the maker's name for one and full names for two; `keptOf` an AI's turn has no answer; `before` holds only turns the AI answered, three at most.
 - [ ] **Step 2:** Run `node --test app/test/ask-who.test.ts`. Expected: FAIL.
 - [ ] **Step 3:** Write it.
-- [ ] **Step 4: Write the end-to-end test,** with `outside` standing in for `openrouter.ai`: Maya types, connects, comes back and reads her answer without typing it again; a task is added and undone; a change in the household waits, and is approved; no credit, the limit, and a stopped connection each show their words and the right button; saying no sends nothing; an answer holding markup and a link is shown as plain text; offline, only this device can be chosen; a guest sees no chooser. `look()` at 390 and 1280, light and dark, and nothing sideways at 320.
+- [ ] **Step 4: Write the end-to-end test,** with `outside` standing in for `openrouter.ai`: Maya types, connects, comes back and reads her answer without typing it again; a task is added and undone; a change in the household waits, and is approved; no credit, the limit, and a stopped connection each show their words and the right button; saying no sends nothing; an answer holding markup and a link is shown as plain text; offline, only this device can be chosen; a guest sees no chooser; the owner turns it on, ticks a second Claude, and Maya sees both by name; the owner unticks the one she's using, and her next question isn't sent. `look()` at 390 and 1280, light and dark, and nothing sideways at 320.
 - [ ] **Step 5:** Run `npm run build && node --test app/test/ask-who.test.ts && node --test tests/e2e/your-ai.test.ts tests/e2e/ask.test.ts && npm run lint`. Expected: PASS, and the first visit under 60 KB.
 - [ ] **Step 6:** Commit: `Choose who answers in Ask, and connect your own AI`.
 
@@ -201,9 +213,9 @@ by?: Exclude<Answers, 'here'>; did?: Plan[]; waits?: Plan[]; needs?: 'credit' | 
 - [ ] **Step 1:** Make those changes. Going back: `ai` and `ai_runs` are left alone by 3.0.0, and nothing else reads them.
 - [ ] **Step 2:** Run `npm run check`. Expected: PASS. Commit: `InFlite 3.1.0`.
 - [ ] **Step 3:** Run `npm run release -- next`, which only looks. Show the owner what it says, and **ask before `--go`**.
-- [ ] **Step 4:** On staging, the owner connects with the credit from Task 0, and someone who's never used OpenRouter connects a new account, timed.
+- [ ] **Step 4:** On staging, the owner turns on **Settings, AI models**, then connects with the credit from Task 0, and someone who's never used OpenRouter connects a new account, timed.
 - [ ] **Step 5:** Ask the twelve questions in the spec, then the four each. Write down right or wrong, seconds and cents. Check each change in **Settings, Changes**.
-- [ ] **Step 6:** Fill in the table below, and give it to the owner with what it says to do. **Live only on their word.**
+- [ ] **Step 6:** Fill in the table below, and give it to the owner with what it says to do. **Live only on their word**, and there too it's off until the owner turns it on.
 
 ## Found out
 
