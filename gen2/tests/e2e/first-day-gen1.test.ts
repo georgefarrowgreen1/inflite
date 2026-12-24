@@ -61,6 +61,13 @@ test('sent on from 2. with no passkey: they carry on at inflite.ai as they did t
     a.sendsOn = true; await p.goto(a.own); await until('they’re sent on', async () => p.url().startsWith(a.home)); await button(p, 'Carry on from the older InFlite').click(); await p.waitForFunction(() => globalThis.hands?.data.me.value?.name === 'Maya Rider'); assert.equal(await db.prepare('SELECT count(*) AS n FROM accounts').first('n'), n);
   } finally { a.sendsOn = false; a.back('home'); await c.close(); }
 });
+test('while their training is still in the older one, its pages open at inflite.ai as they did at 2.', { skip, timeout: 170_000 }, async () => {
+  a.lay('home'); const c = await someone({ viewport: { width: 1366, height: 900 } }); try {
+    await c.addCookies([jar(await signInThere(g!, g!.maya))]); const p = await c.newPage(); await key(p); await p.goto(a.home); await p.waitForFunction(() => !!globalThis.hands && hands.data.state.value !== 'opening'); await p.evaluate(() => hands.session.carryOn()); await p.waitForFunction(() => hands.data.me.value?.has.gen1);
+    assert.equal(await p.evaluate(async () => (await hands.data.call('fitness.get')).home), 'older'); a.asked = []; await p.goto(`${a.home}/fitness/today`); const inside = p.frameLocator('iframe[title="Fitness"]'); await inside.locator('#stage > .view:not([hidden])').first().waitFor(); await until('it has what’s hers', async () => /\S/.test(await inside.locator('#stage').innerText()));
+    const its = a.asked.filter((x) => x.path.startsWith('/api/fitness/')); assert.ok(its.some((x) => x.path.startsWith('/api/fitness/me'))); assert.deepEqual(its.filter((x) => x.status >= 500), []); assert.equal(new URL(p.url()).origin, a.home);
+  } finally { a.back('home'); await c.close(); }
+});
 test('one release, before and after: what it sends people leads to inflite.ai from when it’s this one’s, and a week later 2. sends people there by itself', { skip, timeout: 170_000 }, async () => {
   const o = await device(a.browser, a.at(a.own), { ignoreHTTPSErrors: true }), { page: p } = o; try {
     await o.context.addCookies([jar(await signInThere(g!))]); await p.evaluate(async () => { await hands.session.carryOn(); await hands.session.addPasskey(); }); const link = () => p.evaluate(async () => new URL((await hands.data.confirmThen(() => hands.data.call('invite.make', { body: { role: 'member' } }))).url).origin), lives = async () => (await (await a.cloudflare.ask(`${a.own}/v2/health`)).json() as { lives: string | null }).lives, db = await s.db('identity'), moved = (days: number) => db.prepare("INSERT INTO settings (k, v, at) VALUES ('moved_at', '', ?1) ON CONFLICT (k) DO UPDATE SET at = ?1").bind(Date.now() - days * 864e5).run();

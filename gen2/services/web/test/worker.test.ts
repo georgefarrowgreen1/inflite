@@ -54,6 +54,15 @@ test('what somebody’s begun is finished, though their connection has gone', as
   const at = await mf.unsafeGetDirectURL('web'), r = request({ host: at.hostname, port: at.port, method: 'POST', path: '/v2/me/keep', headers: { ...me, 'content-length': 2 } }); r.on('error', () => {}); r.end('{}'); assert.ok(await until(async () => JSON.stringify(await told()).includes('["me.keep"]'))); r.socket!.resetAndDestroy();
   assert.ok(await until(async () => JSON.stringify(await told()).includes('["live.sync","acc_maya"]')), 'kept, but what had stopped hasn’t started again');
 });
+test('whose inflite.ai is goes on being known, though whoever asked first has gone', async () => {
+  // (what somebody was waiting for ends with them, so nobody else may be waiting for the same)
+  let asks = 0, answers = () => {}; const slow = new Promise<void>((ok) => { answers = ok; }), made = await build({ stdin: { contents: "import { homeNow } from './old.ts'; export default { fetch: async (r, env) => new Response(await homeNow(env)) };", resolveDir: fileURLToPath(new URL('../src', import.meta.url)), loader: 'ts' }, bundle: true, format: 'esm', target: 'es2024', write: false, logLevel: 'error' });
+  const one = new Miniflare(convertV4MiniflareOptions({ workers: [{ name: 'home', modules: [{ type: 'ESModule', path: 'index.js', contents: made.outputFiles[0]!.text }], compatibilityDate: '2026-10-01', compatibilityFlags: ['global_fetch_strictly_public'], unsafeDirectSockets: [{ host: '127.0.0.1', port: 0 }], bindings: { ORIGIN: OWN, HOME: 'https://inflite.ai' }, outboundService: async () => { if (!asks++) await slow; return Said.json({ app: '3.0.1', build: '3.0.1' }); } }] }));
+  try {
+    await one.ready; const at = await one.unsafeGetDirectURL('home'), r = request(at); r.on('error', () => {}); r.end(); assert.ok(await until(async () => asks === 1)); r.socket!.resetAndDestroy(); await new Promise((ok) => setTimeout(ok, 200));
+    const next = await one.dispatchFetch('https://x.example/'); assert.equal(next.status, 200, await next.clone().text()); assert.equal(await next.text(), 'https://inflite.ai');
+  } finally { answers(); await one.dispose(); }
+});
 test('asked for without a lock, it only says where the locked one is', async () => {
   for (const [method, path] of [['GET', '/day?x=1'], ['POST', '/v2/signin/start'], ['GET', '//elsewhere.example/x']] as const) { const r = await go(OWN.replace('https:', 'http:') + path, { method, redirect: 'manual', headers: me, ...(method === 'POST' ? { body: '{}' } : {}) }); assert.equal(r.status, 308); assert.equal(r.headers.get('location'), OWN + path); assert.equal(r.headers.get('set-cookie'), null); }
 });

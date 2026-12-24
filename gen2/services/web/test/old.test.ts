@@ -30,6 +30,16 @@ test('the older Chat goes through for this InFlite alone: by its own name for it
   for (const authorization of ['Bearer theirs', 'the-front-door-has-it']) assert.equal((await ask('/api/pigeon/messages', { authorization })).status, 503, authorization);
   assert.equal((await ask('/api/fitness/me', its)).status, 503, 'only Chat has a client of its own here'); assert.equal((await at(s, `${HOME}/api/pigeon/messages`, { headers: its })).status, 401, 'and it lets nobody in'); assert.equal((await ask('/api/pigeon/messages', { ...its, origin: 'https://elsewhere.example' }, { method: 'POST', body: '{}' })).status, 403); assert.equal(s.gen1.length, 0);
 });
+test('the older Fitness goes through for the page this InFlite shows it in, for whoever’s training is still there, and for nothing else', async () => {
+  const s = stage({ actor: { gen1: { id: 'g1', cookie: 'c'.repeat(20), bearer: 'b'.repeat(20) } }, env: { ALSO: HOME } }), ask = async (path: string, referer: string | null, more: Record<string, string> = {}, init: RequestInit = {}) => { s.gen1.length = 0; const r = await at(s, HOME + path, { ...init, headers: { ...s.as('good'), 'sec-fetch-site': 'same-origin', ...referer === null ? {} : { referer }, ...more } }); return [r.status, s.gen1.length]; }, FRAME = `${HOME}/frame/fitness`;
+  for (const from of [FRAME, `${FRAME}?astra`]) { assert.deepEqual(await ask('/api/fitness/me?today=1&since=1', from), [200, 1], from); assert.deepEqual(await ask('/api/fitness/acts', from, { origin: HOME, 'content-type': 'application/json' }, { method: 'POST', body: '{}' }), [200, 1]); }
+  // (what its sums are worked out in is asked for by the page, and asks for the rest of itself by its own name)
+  assert.deepEqual(await ask('/api/fitness/time-trial/simulation.js', `${HOME}/api/fitness/time-trial/model`), [200, 1]);
+  // its own pages, still open from before, are told to wait, and so keep what they couldn't send
+  for (const from of [null, `${HOME}/`, `${HOME}/fitness/`, `${HOME}/today/`, `${HOME}/frame/fitness/x`, `${HOME}/frame/mail`, 'https://elsewhere.example/frame/fitness', 'not an address']) assert.deepEqual(await ask('/api/fitness/me', from), [503, 0], String(from));
+  for (const path of ['/api/pigeon/sync', '/api/account/today/organise', '/api/fitness', '/api/fitnessx/me']) assert.deepEqual(await ask(path, FRAME), [503, 0], path);
+  assert.equal((await ask('/api/fitness/acts', FRAME, { origin: 'https://elsewhere.example' }, { method: 'POST', body: '{}' }))[0], 403); assert.equal((await at(s, `${HOME}/api/fitness/me`, { headers: { referer: FRAME } })).status, 401, 'and it lets nobody in');
+});
 test('no screen asks the first generation by a name that’s only its own pages’', () => {
   const root = new URL('../../../app/src/', import.meta.url), files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)); assert.ok(files.length > 100);
   const its = (f: string) => readFileSync(new URL(f, root), 'utf8'), ITS = 'left/weather.ts'; assert.deepEqual(files.filter((f) => f !== ITS && /['"`(]\/api\//.test(its(f))), []);
