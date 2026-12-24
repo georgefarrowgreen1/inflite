@@ -59,6 +59,15 @@ function draft(store) {
   };
 }
 
+/* ---- the page of notices ---- */
+/** It's one page of every app's there, and here several areas each have a part of it: these keys are theirs, and all the rest is Weather's, which has the whole page. */
+const NOTICES = '/api/account/today/notify', PARTS = { fitness: ['fitness', 'chat'], money: ['markets', 'mail'] };
+/** What they've all said of it, as one. What's changed on it is told to each, and whoever hasn't got that part says nothing. */
+function together(all) {
+  const page = Object.assign({}, ...all.filter(([name]) => !PARTS[name]).map(([, x]) => x));
+  for (const [name, x] of all) for (const k of PARTS[name] ?? []) if (k in x) page[k] = k === 'fitness' ? { ...page[k], ...x[k] } : x[k]; return page;
+}
+
 /* ---- who's there ---- */
 const BRIDGE = '/api/account/gen2/', OWNERS = ['x-inflite-owner', 'x-inflite-files-owner', 'x-inflite-workspace-owner'];
 
@@ -87,12 +96,15 @@ export function older(parts, { store = memory(), now = Date.now, key } = {}) {
   async function answer(request) {
     const { pathname: path, href } = new URL(request.url), { method, headers } = request, body = method === 'GET' || method === 'HEAD' ? undefined : await request.arrayBuffer(), again = () => new Request(href, { method, headers, body });
     if (path.startsWith(BRIDGE)) { if (!key) return json({ error: 'Not found.' }, 404); if (headers.get('x-gen2-key') !== key) { note('It was asked about an account with another GEN2_KEY than its own'); return json({ error: 'Not allowed.' }, 401); } }
-    for (const [name, area] of Object.entries(areas)) {
+    /** What one area says. Null: that address isn't one of its own. */
+    const saidBy = async (name, area) => {
       const s = draft(store); let r; try { r = await area.answers(again(), state(name, s)); } catch (e) { note(`${name} broke at ${method} ${path}: ${e.message}`); return json({ error: 'Something went wrong.' }, 500); }
-      if (!r) continue; const t = store.get(`told/${name}`), as = t && Object.hasOwn(WAYS, t.as) && wrong(name, t.as) ? t.as : null;
+      if (!r) return null; const t = store.get(`told/${name}`), as = t && Object.hasOwn(WAYS, t.as) && wrong(name, t.as) ? t.as : null;
       if (as && as !== 'half' && as !== 'lost') return REFUSES[as](); s.keep(); if (as === 'lost') return REFUSES.lost(); if (!as || !r.body) return r;
       const all = await r.arrayBuffer(), kept = new Headers(r.headers); kept.delete('content-length'); return new Response(all.slice(0, all.byteLength >> 1), { status: r.status, headers: kept });
-    }
+    };
+    const said = []; for (const [name, area] of Object.entries(areas)) { const r = await saidBy(name, area); if (!r) continue; const x = path === NOTICES && r.ok ? await r.clone().json().catch(() => null) : null; if (!x) return r; said.push([name, x, r]); }
+    if (said.length) return said.length === 1 ? said[0][2] : json(together(said));
     // (as if it were down, never "not found": nobody should take it for word that something has gone)
     note(`Nothing here answers ${method} ${path.replace(/[\w-]*\d[\w-]{7,}/g, '…').slice(0, 120)}`); return REFUSES[503]();
   }

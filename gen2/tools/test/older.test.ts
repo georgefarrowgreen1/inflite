@@ -81,6 +81,14 @@ test('nothing is kept that the Worker’s own store would refuse, or that a call
 });
 
 /* ---- the areas that are here, and the Worker's file ---- */
+test('the page of notices is one, with every area’s own part of it, and each is turned off by itself', async () => {
+  const g = older(await areas(), { key: KEY }), a = await as(g); for (const area of ['weather', 'fitness', 'money']) await g.order({ area, do: 'fill' });
+  interface Page { weather: { brief: object | null; briefAt: string; places: { rain: boolean }[]; solar: { alert: boolean } }; fitness: { on: number; morning: boolean; at: number | null }; today: { on: boolean; at: number }; markets: { wrap: boolean; off: boolean } } const page = (body?: object) => gen1Json<Page>({ GEN1: g }, a, 'account', '/api/account/today/notify', body && { method: 'PATCH', body: JSON.stringify(body) });
+  const was = await page(); assert.deepEqual([was.weather.briefAt, !!was.weather.brief, was.weather.solar.alert, was.fitness, was.today.on, was.markets.off], ['06:45', true, true, { on: 0, morning: true, at: null }, false, false]);
+  await page({ fitness: { morning: false } }); await page({ weather: { brief: null, email: { brief: false } }, today: { on: false } }); await page({ markets: { alerts: false, wrap: false } });
+  const now = await page(); assert.deepEqual([now.weather.brief, now.fitness.morning, now.today.on, now.markets.off, now.markets.wrap], [null, false, false, true, false]); assert.equal(now.weather.places.filter((p) => p.rain).length, 1, 'rain is a switch of its own');
+  await g.order({ area: 'money', do: 'stop', as: '503', after: 0 }); await assert.rejects(page()); await g.order({ area: 'money', do: 'stop', as: 'half', after: 0 }); await assert.rejects(page()); await g.order({ area: 'money', do: 'back' }); assert.equal((await page()).fitness.morning, false);
+});
 test('every area here is whole, fills, changes, and can be put back', async () => {
   const all = await areas(), g = older(all, { key: KEY }); for (const [name, a] of Object.entries(all)) { for (const f of ['answers', 'seed', 'later'] as const) assert.equal(typeof a[f], 'function', `${name} has no ${f}`); for (const d of ['fill', 'late', 'back'] as const) await g.order({ area: name, do: d }); }
   const dir = mkdtempSync(join(tmpdir(), 'older-')); try { writeFileSync(join(dir, 'one.mjs'), 'export const answers = () => null;'); writeFileSync(join(dir, 'tool.mjs'), 'export const other = 1;'); assert.deepEqual(Object.keys(await areas(dir)), ['one']); } finally { rmSync(dir, { recursive: true }); }
