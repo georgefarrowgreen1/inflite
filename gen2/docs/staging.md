@@ -300,7 +300,7 @@ If staging’s passkeys don’t work at `1.2-next.inflite.ai`, look at `RP_ID` i
 
 Live’s address has a route of the older InFlite’s own over it already, so staging’s needs one to practise with: Cloudflare, `inflite.ai`, Workers Routes, `1-weather.2-next.inflite.ai/*` to `inflite2-next-gen1`. It’s laid once, and is there again after giving the address back.
 
-`1-weather.2-next.inflite.ai` is Weather alone once it’s given: `node tools/switch.mjs next weather --go`. Before that, open it in a browser, be Tom, and press **Leave something here**. Then:
+`1-weather.2-next.inflite.ai` is Weather alone once it’s given: `node tools/switch.mjs next weather --go`. The stand-in can’t be asked from here who has weather in it. So on staging it stops for anybody who’s here and hasn’t moved theirs, whether or not they had any, and goes on with `--without N` if there are no more than that. Before that, open it in a browser, be Tom, and press **Leave something here**. Then:
 
 1. It opens as Weather, with the three places that were left, and nobody signed in. The forecast, a day and the rain map all open. Add a place, make one home, and arrange the page. Close it and open it again: it’s as it was left.
 2. **Open InFlite** goes to staging’s own address, and so does a link to anything that isn’t the weather.
