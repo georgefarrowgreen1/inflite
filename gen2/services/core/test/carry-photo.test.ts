@@ -96,6 +96,15 @@ test('one that never comes whole is tried five times in a day and then once a da
     if (then === 'here') await t.set('moss'); else if (then === 'there') t.hands.photo('dusk'); else if (then === 'again') await t.back(); else t.pass(DAY); a = await t.look(); assert.deepEqual([a.next, a.left], [null, []], then); await both(t, then === 'here' ? 'moss' : then === 'there' ? 'dusk' : 'plum');
   }
 });
+test('one that breaks off, or that the older one can’t give though it answers for the rest, holds up nothing: after a few tries it’s said, and it comes once it can be had', async () => {
+  for (const how of ['breaks', '500', 'differs'] as const) for (const moved of [false, true]) {
+    const t = await stage(moved ? { theirs: 'sea', moved } : {}), fetch = t.env.GEN1!.fetch; let bad = true, n = 0; t.pass(MIN); t.hands.photo('plum');
+    t.env.GEN1!.fetch = async (r, i) => { const a = await fetch(r, i); if (!bad || !String(r).endsWith('me/photo') || i?.method) return a; if (how === '500') return new Response('no', { status: 500 }); const b = new Uint8Array(await a.arrayBuffer()); if (how === 'differs') { b[b.length >> 1] = ++n; return new Response(b); } return new Response(new ReadableStream({ start(c) { c.enqueue(b.slice(0, 40)); }, pull(c) { c.error(new Error('Network connection lost.')); } })); };
+    let a: Awaited<ReturnType<typeof t.look>> | null = null; for (let i = 0; i < 5 && !a; i++) try { a = await t.look(); } catch (e) { t.pass(((e as { extra?: { retry?: number } }).extra?.retry ?? 60) * 1000); } const of = `${how}, ${moved}`; assert.ok(a, `${of}: it’s still waited for`);
+    const waits: number[] = []; for (; a.next !== DAY / 1000; a = await t.look()) { assert.deepEqual([a.state, a.left], ['on', [NOT_WHOLE]], of); waits.push(a.next!); t.pass(a.next! * 1000); } assert.deepEqual(waits, [300, 3600, 5 * 3600, 18 * 3600], of); assert.match(a.left[0]!, /couldn’t be brought/); assert.equal(await t.here(), moved ? 'sea' : null); t.pass(DAY); assert.equal((await t.look()).left.length, 1);
+    bad = false; t.pass(DAY); a = await t.look(); assert.deepEqual([a.next, a.left], [null, []], of); await both(t, 'plum');
+  }
+});
 test('the later one there isn’t written over by one from here while it may still come whole', async () => {
   const t = await stage({ theirs: 'plum', moved: true, full: true }); t.pass(MIN); t.signed.up = false; await t.set('sea'); t.pass(MIN); t.hands.photo('dusk'); t.signed.up = true; await short(t); const a = await t.look(); assert.deepEqual([a.next, a.left, t.puts(), t.there()], [300, [NOT_WHOLE], 0, 'dusk']); await t.stop(); t.pass(5 * MIN); await t.look(); await both(t, 'dusk');
 });

@@ -39,7 +39,8 @@ async function bring(c: C, x: Crossing, at: number, ours: Ours | null, only: boo
     const was = lostOf(x), tries = (was?.at === at ? was.tries : 0) + 1, next = why === null ? +c.now + (tries < TRIES ? WAITS[tries]! : DAY * 1000) : null;
     await note({ at, tries, next, say: why === null && tries < TRIES ? 'Your photo there didn’t arrive whole. It’s tried again by itself.' : `Your photo there couldn’t be brought: ${why ?? 'it has never arrived whole, and is tried again once a day'}. Choose one here, or another there, and that’s the one in both.` });
   };
-  let b: Uint8Array | null, sha: string; try { b = await read(c); } catch (e) { if (x.state !== 'on' || !(e instanceof Off) || e.then) throw e; return lost(null); }
+  // (it has just said who they are, so it's well, and may only have stumbled: a few goes at it, and then it's this one that can't be had, and nothing else waits for it)
+  let b: Uint8Array | null, sha: string; try { b = await read(c); } catch (e) { if (!(e instanceof Off) || lostOf(x)?.at !== at && (x.state !== 'on' || e.then) && x.tries < TRIES - 1) throw e; return lost(null); }
   // (it has been taken away or changed since it was looked at. If it hasn't, it's one that can't be found there)
   if (!b) return (await them(c)).at === at ? lost(null) : undefined;
   // (one that's cut short, or isn't a picture at all, may only have come so: the older one takes nothing but pictures. One that's too big always will be)
