@@ -161,7 +161,7 @@ export async function attach(file: File, told: (done: number) => void, signal: A
 
 /* ---- keeping at it ---- */
 /** What was waiting when the page was last open goes as soon as it can. */
-function begin() { const mine = who; begun = kept.get<Job[]>(NAME).then((all) => { if (mine === who) post.value = (all ?? []).map(unwatched); }, () => {}); void flush(); }
+export function begin() { const mine = who; begun = kept.get<Job[]>(NAME).then((all) => { if (mine === who) post.value = (all ?? []).map(unwatched); }, () => {}); void flush(); }
 let who = me.peek()?.account, leaves = me.peek()?.leaves;
 me.subscribe((m) => { const stays = !!leaves && !m?.leaves; leaves = m?.leaves; if (m?.account !== who) { who = m?.account; post.value = []; if (m) begin(); } else if (stays) void flush(); }); if (who) begin();
 online.subscribe((yes) => { if (yes) void flush(); });

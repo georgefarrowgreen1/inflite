@@ -6,6 +6,7 @@ export { newRecoveryKey, recoveryHint, recoveryProof } from './recovery.ts';
 export { checkOpened, lockChat, lockSecret, newKeys, openKeys, openSecret, proveOpened, type Opened, type Sealed, type SecretName } from './keys.ts';
 export { oneTimePair, type PrivateJwk, type PublicJwk } from './pairs.ts';
 export { lockNote, openNote, type Note } from './notes.ts';
+export { lockUnsent, openUnsent, type Unsent } from './unsent.ts';
 export { joinText, joinWas, noteEpoch, openWas, renewKeys, renewalText, type Held, type Renewal, type Renewed, type Was } from './renew.ts';
 export { askCommit, askWords, keptTo, keyWords, newPart } from './words.ts';
 export { gen1, type Vault } from './gen1.ts';

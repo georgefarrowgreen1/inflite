@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button, Field, FileButton, Hidden, Label, Line, Person, Progress, Row, Rows, Sheet, Stack, Text, Waiting, WholeTick } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
-import { failed, items, me, online, upload, useRoute, type CallFailed } from '../data.ts';
+import { failed, items, me, online, useRoute, type CallFailed } from '../data.ts';
+import { upload } from './upload.ts';
 import { faceOf } from './faces.ts';
 import { spotIn } from './given.ts';
 import { useInHand } from './in-hand.ts';

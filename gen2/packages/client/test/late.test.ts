@@ -3,8 +3,8 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import ty
 import { memoryDb, tables, type Db } from '../src/db.ts'; import type { TabNote } from '../src/store.ts'; import { browser, core, person, rest, until } from './core.ts';
 const post = { type: 'task' as const, title: 'Post the parcel', data: {} }, tom = () => person('acc_tom', 'Tom');
 const gate = () => { let free = () => {}; const held = new Promise<void>((r) => { free = r; }); return { held, free }; };
-/** Everything on the disk that has words in it. */
-const words = async (db: Db) => JSON.stringify([await db.all('items'), await db.all('answers'), await db.all('meta'), await db.all('queue')]);
+/** Everything on the disk that has words in it. (What she did and hadn't been told had gone is hers, and waits for her) */
+const words = async (db: Db, but = '') => JSON.stringify([await db.all('items'), await db.all('answers'), await db.all('meta'), (await db.all<{ by?: string }>('queue')).filter(([, o]) => !but || o.by !== but)]);
 /** Ada's tab, with one thing in it. What's asked from here on is done there, and its answer waits for `free`. */
 async function ada(o: { quiet?: boolean } = {}) {
   const server = core(), db = memoryDb(), b = browser(server, db); let g: ReturnType<typeof gate> | null = null, on = 0; const slow = (async (name: string, a: object) => { const r = await server.call(name as never, a as never); if (g && name !== 'me.get') { on++; await g.held; } return r; }) as unknown as typeof server.call, t = b.tab({ call: slow });
@@ -16,7 +16,7 @@ async function ada(o: { quiet?: boolean } = {}) {
 const WAYS = ['signedOut', 'ended', 'tab'] as const;
 for (const quiet of [false, true]) for (const how of WAYS) if (!quiet || how === 'tab') {
   const says = `${how === 'signedOut' ? 'signed out' : how === 'ended' ? 'a sign-in ended' : 'someone else in another tab'}${quiet ? ' that hasn’t been heard' : ''}`, none = async (w: Awaited<ReturnType<typeof ada>>, u: ReturnType<ReturnType<typeof browser>['tab']>) => {
-    assert.doesNotMatch(await words(w.db), /parcel|Ada|acc_ada/); assert.deepEqual([(await u.items.all()).length, u.item(w.id).item.value ?? null, u.waiting.value, u.problems.value.length], [0, null, 0, 0]); assert.deepEqual([...u.said, ...w.t.said], []);
+    assert.doesNotMatch(await words(w.db, how === 'signedOut' ? '' : 'acc_ada'), /parcel|Ada|acc_ada/); assert.deepEqual([(await u.items.all()).length, u.item(w.id).item.value ?? null, u.waiting.value, u.problems.value.length], [0, null, 0, 0]); assert.deepEqual([...u.said, ...w.t.said], []);
   };
   test(`a change on its way: ${says}`, async () => { const w = await ada({ quiet }); w.t.items.change(w.id, { title: 'Ada’s parcel' }).saved.catch(() => {}); const u = await w.next(how); if (quiet) await w.db.write((await w.db.all<{ by?: string }>('queue')).flatMap(([key, o]) => o.by === 'acc_ada' ? [{ in: 'queue' as const, key }] : [])); await none(w, u); });
   test(`what’s changed there on its way: ${says}`, async () => { const w = await ada({ quiet }); w.server.there(w.id, { title: 'Ada’s parcel' }); void w.t.pull(); await none(w, await w.next(how)); });
@@ -70,7 +70,7 @@ test('and with no connection it waits, and goes once there is one', async () => 
 test('signing out isn’t taken for that: what another tab was putting away as it went isn’t there after', async () => {
   const server = core(), db = memoryDb(), b = browser(server, db), t = b.tab(), u = b.tab(); await t.signedIn(person()); const { id } = await t.items.make(post).saved; await u.start(); b.quiet = true; const { write } = db; let at: Promise<unknown> | null = null;
   // (as soon as it's emptied)
-  db.write = async (...x) => { await write(...x); if (x[1]?.includes('queue')) at ??= (async () => { await write([{ in: 'items', key: id, put: { title: 'Ada’s' } }], [], 'acc_ada'); await u.kept.set('draft:note', 'Ada’s'); assert.deepEqual([await db.all('items'), await db.all('keys')], [[], []]); await u.signedIn(person()); assert.equal(u.me.value, null); })(); };
+  db.write = async (...x) => { await write(...x); if (x[1]?.includes('items')) at ??= (async () => { await write([{ in: 'items', key: id, put: { title: 'Ada’s' } }], [], 'acc_ada'); await u.kept.set('draft:note', 'Ada’s'); assert.deepEqual([await db.all('items'), await db.all('keys')], [[], []]); await u.signedIn(person()); assert.equal(u.me.value, null); })(); };
   const out = t.signedOut(); await until(() => at !== null); await at; await out; assert.equal(await words(db), '[[],[],[["account",""]],[]]');
 });
 test('and a tab that hears nothing of it goes out as soon as it asks, with nothing of theirs left for whoever’s next', async () => {
@@ -87,7 +87,7 @@ for (const net of ['up', 'down'] as const) test(`a tab that missed the sign-out 
 });
 test('someone who signs in here in the moment it’s emptied for the second time stays signed in', async () => {
   const server = core(), db = memoryDb(), b = browser(server, db), t = b.tab(), g = gate(); await t.signedIn(person()); const { get } = db; let on = false;
-  const out = t.signedOut(); await until(async () => await get('meta', 'account') === ''); db.write = ((write) => async (...x: Parameters<Db['write']>) => { if (!on && x[1]?.includes('queue')) { on = true; await g.held; } return write(...x); })(db.write);
+  const out = t.signedOut(); await until(async () => await get('meta', 'account') === ''); db.write = ((write) => async (...x: Parameters<Db['write']>) => { if (!on && x[1]?.includes('items')) { on = true; await g.held; } return write(...x); })(db.write);
   await until(() => on); await db.write([{ in: 'meta', key: 'account', put: 'acc_tom' }]); g.free(); await out; assert.equal(await db.get('meta', 'account'), 'acc_tom');
 });
 for (const other of [false, true]) test(`what InFlite says of someone, being put away as they sign out${other ? ' in another tab' : ''}, doesn’t sign them in again`, async () => {
