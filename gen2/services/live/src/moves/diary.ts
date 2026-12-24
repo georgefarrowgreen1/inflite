@@ -60,13 +60,14 @@ export const canTell = async (env: Env, account: string, /** of the weather, whi
 export async function send(h: Hands, actor: Actor, r: MoveRow, part: Any): Promise<Went> {
   const w = was(r); let con = await rowOf(h.env, h.account, part); forget(h, part);
   // (core did it, and we never heard)
-  if (await home(h, actor, part)) return { state: 'moved', step: 'after', note: null, needs: null, again: 0 };
+  if (await home(h, actor, part)) return w.closed ? shut(actor, part) : { state: 'moved', step: 'after', note: null, needs: null, again: 0 };
   // (the account there has gone: what it gave stays, and is all there'll ever be)
   if (actor.gen1gone && going(con)) { await h.leave(part, true); con = await rowOf(h.env, h.account, part); }
   if (con?.state === 'ending') { await h.finish(part).catch((e) => broke('move:end', e)); con = await rowOf(h.env, h.account, part); if (con?.state === 'ending') return { state: 'waiting', note: 'InFlite is still clearing up after you disconnected this. It carries on when that’s done.', again: 5 * MIN }; }
   if (con?.state === 'off' || !con && actor.gen1gone) {
-    const { body } = await asking(h.env.CORE, actor, 'source.move', { body: { connector: part, refs: [], hurt: 0, own: [], keep: false, closed: true } }); if (!body.moved) return { again: MIN };
-    return { state: 'moved', step: 'after', there: null, here: null, note: actor.gen1gone ? 'The older InFlite account has gone. What had come from it is here.' : 'You disconnected this, so nothing was brought.', needs: null, was: { closed: true }, again: 0 };
+    // (first, that nothing of it comes: stopped once core has it, it would say it's here with nothing said of what stayed)
+    await h.put(r, { was: { closed: true } }); const { body } = await asking(h.env.CORE, actor, 'source.move', { body: { connector: part, refs: [], hurt: 0, own: [], keep: false, closed: true } }); if (!body.moved) return { again: MIN };
+    return shut(actor, part);
   }
   if (con?.paused) return { state: 'waiting', note: `Paused. Carry on with ${CALLED[part]} first.`, needs: 'resume', again: null };
   if (!con) await h.env.DB.prepare("INSERT INTO connections (account, id, state, made) VALUES (?1, ?2, 'on', ?3) ON CONFLICT DO NOTHING").bind(h.account, part, h.d.now()).run();
@@ -77,8 +78,10 @@ export async function send(h: Hands, actor: Actor, r: MoveRow, part: Any): Promi
   // (from here its connection keeps still: first said, then whatever it was at is stopped)
   if (r.state !== 'moving') return { state: 'moving', note: null, needs: null, again: 0 };
   await h.halt(part); const waits = await pushed(h, actor, part); if (waits) return waits;
-  return { step: 'read', note: null, needs: null, there: null, here: 0, again: 0 };
+  return { step: 'read', note: null, needs: null, there: null, here: 0, ...w.closed ? { was: { closed: null } } : {}, again: 0 };
 }
+/** Settled, with nothing brought: what they'd disconnected stays where it is, and is said to. */
+const shut = (actor: Actor, part: Any): Went => ({ state: 'moved', step: 'after', there: null, here: null, note: actor.gen1gone ? 'The older InFlite account has gone. What had come from it is here.' : 'You disconnected this, so nothing was brought.', needs: null, was: { closed: true, left: actor.gen1gone ? null : [`Your ${CALLED[part].toLowerCase()}: you disconnected ${part === 'gen1-calendar' ? 'it here, so it stays' : 'them here, so they stay'} in the older InFlite.`] }, again: 0 });
 const NOTIFY: Went = { state: 'waiting', step: 'send', note: 'Reminders will only reach you if notifications are on here.', needs: 'notify', again: null };
 /** When the last there that would still ring does. 0: none would. */
 const toCome = (h: Hands, bells: Bell[] = []) => h.d.older!.toHush(bells).reduce((last, b) => b.due !== null && b.due > h.d.now() ? Math.max(last, b.due) : last, 0);
@@ -366,7 +369,7 @@ export const diary: Mover = {
       if (await home(h, actor, p)) { if (p === 'gen1-reminders' && Object.keys(was(r).silenced ?? {}).length && !await wake(h, actor)) return { again: MIN }; return { step: 'give', again: 0 }; }
     } else { const { body, touched } = await asking(h.env.CORE, actor, 'source.back', { body: { connector: p, limit: 200 } }); await h.spread(touched); if (body.left) return { again: 0 }; }
     if (was(r).rules) await asking(h.env.CORE, actor, 'rules.move', { body: { back: true, quiet: true } });
-    h.ring(`sync:${p}`, h.d.now()); return { state: 'back', step: 'send', note: null, needs: null, was: { rules: null }, again: null };
+    h.ring(`sync:${p}`, h.d.now()); return { state: 'back', step: 'send', note: null, needs: null, was: { rules: null, left: null }, again: null };
   },
   async answer(h, actor, r, gone) { const { touched } = await asking(h.env.CORE, { ...actor, via: 'connector' }, 'source.missing', { body: { connector: r.part, do: gone } }); await h.spread(touched); return { note: spoken(r) }; },
   look: (h, actor) => diaryThere(h, actor, diary.parts),

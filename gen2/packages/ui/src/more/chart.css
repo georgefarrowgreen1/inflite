@@ -53,6 +53,9 @@
 .i-chart-at::after, .i-chart-too { content: ""; position: absolute; left: 50%; top: var(--y); width: 12px; height: 12px; translate: -50% -50%; border-radius: 50%; background: var(--focus); border: 2px solid var(--surface); }
 .i-chart-too { left: var(--x); background: var(--surface); border-color: var(--focus); pointer-events: none; }
 .i-chart-at[data-none]::after { content: none; }
+/* (dots are taller than a line needs, and one among many is a ring by itself with no line down from it) */
+.i-chart-whole[data-dots] { --h: 240px; } .i-chart-at[data-dot] { background: none; } .i-chart-plot [data-part="dot"][data-many] { opacity: .62; }
+.i-chart-whole .i-chart-name { margin: 0; font-size: var(--t1); color: var(--mut); } .i-chart-name[data-of="across"] { text-align: end; }
 /* (under a bar's place, so that the bars themselves stay as they are) */
 .i-chart-at[data-bar] { width: calc(100% / var(--n)); margin-left: calc(-50% / var(--n)); border-radius: 4px; opacity: .16; z-index: -1; }
 .i-chart-at[data-bar]::after { content: none; }

@@ -77,7 +77,7 @@ export async function placeOf(site, get = fetch) {
 /** The first release that knows both addresses. An older one answers inflite.ai as nowhere at all. */
 export const KNOWS = '2.5.0';
 /** The first that knows a step's address: Weather by itself came later. */
-export const knowsOf = (step) => step in BY_ITSELF ? '2.6.1' : KNOWS;
+export const knowsOf = (step) => step in BY_ITSELF ? '2.8.1' : KNOWS;
 export const atLeast = (v, least) => { const [a, b] = [v, least].map((x) => /^\d+(\.\d+){0,2}$/.test(x ?? '') ? [...x.split('.').map(Number), 0, 0] : null); return !!a && (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) >= 0; };
 /** Why a site can't go back to what a release noted: it's from before both addresses were known, and one of them is this InFlite's now. Null when it can. (Only a release from before says nothing of doors. Newer notes have its number too) */
 export async function tooFar(site, kept, routes = () => zone(site).routes()) {

@@ -186,7 +186,7 @@ A Worker that isn’t there yet, as `inflite2-doors` isn’t, is made as it’s 
 
 1. **Builder.** On staging: make the database, then send the stand-in again, since it has changed ([staging](staging.md)), and only then the release. The first lines of the release say whether the sign-in it uses can read what’s laid over the older addresses. If they say it can’t, give that sign-in **Zone: Read** and **Workers Routes: Edit** for `inflite.ai`, for live too, before going on. Without them a release that fails still puts itself back, but `--back` to 2.4.2 refuses.
 2. **Builder.** Practise it there: 2.4.2 to 2.5.1, back to 2.4.2, and up again ([staging](staging.md), “Practise 2.5”).
-3. **Builder.** See that `MOVES` in `services/live/wrangler.jsonc` is empty for live, and `SEND_ON` in `services/web/wrangler.jsonc` too.
+3. **Builder.** See that `MOVES` in `services/live/wrangler.jsonc` is empty for live at the first release, and `SEND_ON` in `services/web/wrangler.jsonc` too.
 4. **Owner.** Say yes, if that hasn’t been said.
 5. **Builder.** Make live’s database. `npm run ready -- live` then has nothing left that stops a release. Count: `npm run ready -- live --count`.
 6. **Builder.** Release (above), outside 03:00 to 04:00 UTC. **Keep the first file it names**, as going back needs it. In a build trigger the file goes when the build ends, so copy the line of the log under it, which is all that’s in it.
@@ -393,7 +393,7 @@ Go back if people can’t sign in, if anything’s missing that was there before
 
 From 2.1, what people have in the first generation can move its home here, one area at a time ([moving across](moving-across.md) says what comes and what stays). Nothing there is deleted, and it can be undone.
 
-`MOVES`, in `services/live/wrangler.jsonc`, is the one switch. It’s empty on the live site until the owner says otherwise. Each part is an area and who it’s for:
+`MOVES`, in `services/live/wrangler.jsonc`, is the one switch. On the live site it says only what the owner has said yes to: from 2.6.1, the diary, files, a photo, places and training, for the owner alone. Each part is an area and who it’s for:
 
 | Say | And |
 | --- | --- |
@@ -437,7 +437,7 @@ Files that come count towards the room each person has here, which is 1 GB (`ROO
 | --- | --- |
 | One person | They press “Go back to the older InFlite” in Settings, From the older InFlite. What they’ve changed in their diary here is sent there first. Files and places they’ve added or changed here stay here |
 | Nobody new | Take the area out of `MOVES` and release. What hadn’t finished moving goes back by itself, and what had moved stays moved. Changes made in the older InFlite still come to a diary, but no longer to files, places or a photo |
-| The release itself | Section 3. First take everything out of `MOVES` and release, or somebody could begin as it goes back. What had moved stays moved. It never goes back past 2.1.1, even once everyone has gone back |
+| The release itself | Section 3. First take everything out of `MOVES` and release, or somebody could begin as it goes back. What had moved stays moved. It never goes back past 2.1.1, even once everyone has gone back. Going back to 2.5.2 is done with 2.5.2’s own `MOVES`, which is empty: don’t fill it in. With training in it, 2.5.2 could switch somebody’s without looking again at what comes out differently |
 
 ## Money, from 2.3
 
@@ -485,8 +485,9 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 | 2.4.2 | Nothing | As 2.4.1, with what’s below the table |
 | 2.5.1 | Nothing | As 2.4.2: nobody’s training moves with it (section 3, “2.5.1”) |
 | 2.5.2 | Nothing | As 2.5.1. A page whose live connection hangs as it opens gives up on it after ten seconds, looks for what it missed, and tries again. No database changes, so it can go back to 2.5.1 |
-| 2.6.1 | Nothing | As 2.5.2. It has Weather by itself in it, at an address nobody’s given yet (section 10, “Weather, by itself”), and the forecast is put right by what the nearest airport has reported. `live` has a database change that only adds |
-| The next | `fitness:owner` | The owner’s is copied, counted and looked at beside the older one, then switched |
+| 2.6.1 | `fitness:owner`, and with it `diary`, `files`, `photo` and `weather` for the owner | The owner is offered everything from the older InFlite in one press. Training is copied, counted, and used here with no second press only if it all agrees. Nobody else is offered anything. No database changes, so it can go back to 2.5.2, whose own `MOVES` is empty: what was still on its way goes back by itself, and what had moved stays moved |
+| 2.7.1 | Nothing | Fitness’s pages are laid out again: a row of six on a phone, with Ride, You and Explore, how ready somebody is, and their limits against the time before. It only reads. No database changes, so it can go back to 2.6.1. Do that for all of it at once: a page left open on 2.7.1 can’t show You’s totals or Explore from an older core, and says so |
+| 2.8.1 | Nothing | As 2.7.1. It has Weather by itself in it, at an address nobody’s given yet (section 10, “Weather, by itself”), and the forecast is put right by what the nearest airport has reported. `live` has a database change that only adds |
 | A fortnight later | `fitness:ask` | Everyone else is offered it, and it moves when they say so |
 | Later in 2.4 | | Astra’s own pages |
 | The last of 2.4 | | The older pages come out. Only once everyone has switched, nobody has gone back for a fortnight, and Astra has been open to all for a month |
@@ -548,7 +549,7 @@ Each is a yes of its own from the **owner**.
 | 1 | Everyone brought, and their things moved, a part at a time | `node tools/older/accounts.mjs live` looks for who’s there, and prints how to tell InFlite. Then Settings, People, the page about the older InFlite: “Bring people across”. Then each part’s own page ([moving across](moving-across.md)) | Each part’s own yes |
 | 2 | InFlite 2 answers at both addresses | 2.5.1, an ordinary release (section 3). It can go out before 1 | Nothing. But before 5, both addresses are given to Google, Microsoft, Strava and Wahoo as somewhere people may come back to |
 | 3 | The spare names, then the status page | `spare`, then `status`, then a release of the status page that calls itself `status.inflite.ai` ([the status page](status.md), “At `status.inflite.ai`”) | The new status page has run for a fortnight, and the one that’s out has both addresses in its `ORIGINS`, as it does from 2.5 |
-| 4 | Money, Weather and Mail’s own addresses | `money`, `weather`, `mail`, one at a time | Nobody’s things of that part are only in the older one, and it’s been quiet for a week. For Weather, 2.6.1 or later is out (below, “Weather, by itself”) |
+| 4 | Money, Weather and Mail’s own addresses | `money`, `weather`, `mail`, one at a time | Nobody’s things of that part are only in the older one, and it’s been quiet for a week. For Weather, 2.8.1 or later is out (below, “Weather, by itself”) |
 | 5 | **`inflite.ai`** | `home` | Everything below |
 | 6 | A week on, InFlite 2 calls itself `inflite.ai` | A release with `ORIGIN` and `ALSO` the other way round in `web`, `live` and the rest | Nobody wants to go back |
 | 7 | Chat and Fitness’s own addresses | `chat`, `fitness` | `inflite.ai` has been here a fortnight, and what’s out has called itself that for a week, by the dates Cloudflare has of its releases. For Chat, everyone’s chats have also lived here for the 35 days it’s kept in step with the older one, and everyone who uses it can open their old messages here |
@@ -563,7 +564,7 @@ Each is a yes of its own from the **owner**.
 
 `weather.inflite.ai` doesn’t send people to InFlite, as the others do. InFlite 2 answers there as Weather alone: the same forecast from the same place, with its own name, its own icon and its own copy on the device. Anything there that isn’t the weather opens InFlite.
 
-1. **Builder.** 2.6.1 or later is out. On staging first: `node tools/switch.mjs next weather --go`, then everything in [staging](staging.md), “Weather, by itself”.
+1. **Builder.** 2.8.1 or later is out. On staging first: `node tools/switch.mjs next weather --go`, then everything in [staging](staging.md), “Weather, by itself”.
 2. **Owner.** In the accounts repository, add `https://weather.inflite.ai` to `HUB_ORIGINS` in `wrangler.worker.jsonc` and `wrangler.gfg.jsonc`, and put that live. Until then a passkey made at `georgefarrowgreen.com` doesn’t work there, and whoever has only that one gets in with a code by email. One made in InFlite works without it.
 3. **Owner.** Say yes, and then: `node tools/switch.mjs live weather --go`. It tries signing in there before anybody’s page changes, watches for two minutes, and goes back by itself if anything’s wrong.
 4. Afterwards, on a phone that had the older Weather: it opens as the new one with a connection, has the places that were kept on it, and asks them to sign in once. Rain is told of once. All that says two notifications are for one phone is what it’s called, so somebody with Weather on one iPhone and only InFlite on another chooses “Tell it too” for the second, in InFlite’s Settings, Notifications.

@@ -1197,7 +1197,7 @@ How it’s going, over up to three years. `fitness.progress`
 
 - Who: signed in, or `rides:read`
 - Sent in the query: `{ sport?: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other" | "all", from: string, to: string }`
-- Answer: `{ days: { day: string, load: number, fitness: number, fatigue: number, form: number }[], ahead: { day: string, load: number, fitness: number, fatigue: number, form: number }[], weeks: { from: string, minutes: number, distance: number, climb: number, load: number, count: whole number, power?: whole number[], heart?: whole number[] }[], curve: { at: whole number, value: number, id: string, day: string }[], before: { at: whole number, value: number, id: string, day: string }[], model: { critical: number, reserve: number, peak: number } | null, efficiency: { day: string, value: number }[], numbers: ({ what: "ftp" | "heart" | "max" | "rest" | "weight" | "height" | "run" | "swim", day: string, value: number, how: "you" | "seen" | "older" })[], says: { tone: string, title: string, body: string }[] }`
+- Answer: `{ days: { day: string, load: number, fitness: number, fatigue: number, form: number }[], ahead: { day: string, load: number, fitness: number, fatigue: number, form: number }[], weeks: { from: string, minutes: number, distance: number, climb: number, load: number, count: whole number, power?: whole number[], heart?: whole number[] }[], curve: { at: whole number, value: number, id: string, day: string }[], before: { at: whole number, value: number, id: string, day: string }[], model: { critical: number, reserve: number, peak: number, held?: { watts: whole number, seconds: whole number } } | null, was?: { critical: number, reserve: number }, efficiency: { day: string, value: number }[], numbers: ({ what: "ftp" | "heart" | "max" | "rest" | "weight" | "height" | "run" | "swim", day: string, value: number, how: "you" | "seen" | "older" })[], says: { tone: string, title: string, body: string }[] }`
 
 ### GET /v2/fitness/records
 
@@ -1214,6 +1214,21 @@ A year of it. `fitness.year`
 - Who: signed in, or `rides:read`
 - Sent in the address: `{ year: whole number }`
 - Answer: `{ year: { year: whole number, count: whole number, rides: whole number, dist: number, secs: number, ascent: number, tss: number, days: whole number, months: number[], longest: { id?: string, name: string, start: string, secs: number, dist: number } | null, bigWeek: { from: string, secs: number } | null, best20: { value: number, id?: string, day?: string } | null, peak: { value: number, day: string } | null } | null, sofar: boolean, lastYear: { year: whole number, count: whole number, rides: whole number, dist: number, secs: number, ascent: number, tss: number, days: whole number, months: number[], longest: { id?: string, name: string, start: string, secs: number, dist: number } | null, bigWeek: { from: string, secs: number } | null, best20: { value: number, id?: string, day?: string } | null, peak: { value: number, day: string } | null } | null }`
+
+### GET /v2/fitness/totals
+
+What you’ve done this week, this month and this year. `fitness.totals`
+
+- Who: signed in, or `rides:read`
+- Answer: `{ on: string, sport: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other" | null, week: { count: whole number, minutes: whole number, distance: whole number, climb: whole number }, month: { count: whole number, minutes: whole number, distance: whole number, climb: whole number }, year: { count: whole number, minutes: whole number, distance: whole number, climb: whole number }, row: whole number }`
+
+### GET /v2/fitness/figures
+
+Each activity’s figures, over up to a year and a month. `fitness.figures`
+
+- Who: signed in, or `rides:read`
+- Sent in the query: `{ sport?: "ride" | "run" | "swim" | "walk" | "row" | "strength" | "other", from: string, to: string }`
+- Answer: `{ activities: { id: string, day: string, title: string, minutes: whole number, load: whole number, distance?: whole number, climb?: whole number, work?: whole number, power?: whole number, share?: number, heart?: whole number, cadence?: whole number }[] }`
 
 ### GET /v2/fitness/nights
 

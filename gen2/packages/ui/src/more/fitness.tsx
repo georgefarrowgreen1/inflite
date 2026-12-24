@@ -1,13 +1,18 @@
 // What Fitness needed: a week to turn, a route drawn from where it goes, and a page of the first generation's own.
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { Glyph } from '../glyphs.tsx'; import { Menu, type MenuItem } from '../patterns.tsx';
+import { Avatar } from '../base.tsx'; import { Glyph } from '../glyphs.tsx'; import { Menu, useNarrow, type MenuItem } from '../patterns.tsx';
 
 /** A route as a line, north at the top, with where it starts and ends. `d` and the ends are in a box `w` by `h`. A `mark` is only its shape, as large as a tile, for a row that says the rest. */
 export function RouteLine({ d, w, h, from, to, label, size }: { d: string; w: number; h: number; from: [number, number]; to?: [number, number] } & ({ size: 'mark'; label?: undefined } | { size?: undefined; label: string })) {
   if (size) return <span class="i-fitness-mark" aria-hidden="true"><svg viewBox={`0 0 ${w} ${h}`}><path d={d} /></svg></span>;
   return <figure class="i-fitness-route" role="img" aria-label={label}><svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true"><path data-part="under" d={d} /><path data-part="line" d={d} />{to && <circle data-part="end" cx={to[0]} cy={to[1]} r="6" />}<circle data-part="start" cx={from[0]} cy={from[1]} r="7" /></svg></figure>;
 }
+
+/** Puts the one that's open in the middle of a Title's `row`, or as near as it goes, each time another is. (Here, as it isn't for the first load) */
+export function useAlong(on: string | undefined): void { const narrow = useNarrow(); useLayoutEffect(() => { const el = document.querySelector<HTMLElement>('.i-parts[data-row]'), it = el?.querySelector<HTMLElement>('[aria-current]'); if (el && it) el.scrollLeft = it.offsetLeft - (el.clientWidth - it.offsetWidth) / 2; }, [on, narrow]); }
+/** Whose page it is: their face, and what's to be said of them. */
+export const WhoHead = ({ id, name, src, children }: { id: string; name: string; src?: string; children?: ComponentChildren }) => <header class="i-fitness-who"><Avatar id={id} name={name} src={src} size="large" hue="navy" /><div><h2>{name}</h2>{children}</div></header>;
 
 /* ---- a week, and what's carried from one of its days to another ---- */
 interface Held { id: string; label: string; /** the day it would go to */ to: string }
