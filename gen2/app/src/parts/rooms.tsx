@@ -35,9 +35,13 @@ export interface Home { /** null while it isn't known */ is: 'here' | 'older' | 
 const last = new Map<string, { who: string; is: 'here' | 'older' }>();
 /** The older recorder, Fitness's or Astra's, has a lock of its own for as long as it's open. It's in a frame, so this is all there is to tell by. */
 const olderRide = async () => { try { return !!(await navigator.locks.query()).held?.some((l) => l.name?.startsWith('fitness:ride:')); } catch { return false; } };
+/** True once nothing's being ridden in the older one, for what would take it off the screen. It's only looked at while `want`. */
+export function useFree(want: boolean): boolean {
+  const [free, allow] = useState(false);
+  useEffect(() => { if (!want) return; let look: ReturnType<typeof setTimeout> | undefined, on = true; const see = async () => { const busy = await olderRide(); if (!on) return; if (busy) look = setTimeout(see, 2000); else allow(true); }; void see(); return () => { on = false; clearTimeout(look); allow(false); }; }, [want]); return free;
+}
 /** `name`: the route whose answer says it. What someone's in the middle of recording isn't pulled from under them: until that's done it's where it was. */
 export function useHome(name: 'fitness.get' | 'astra.home'): Home {
-  const of = useRoute<'fitness.get' | 'astra.home'>(name, {}, { fresh: 60e3 }), who = me.value?.account ?? '', was = last.get(name), is = homeOf(of), mine = was?.who === who ? was.is : null, leaving = mine === 'older' && is === 'here', [free, allow] = useState(false), still = mine && (holding.value || leaving && !free) ? mine : is;
-  useEffect(() => { if (!leaving) return; let look: ReturnType<typeof setTimeout> | undefined, on = true; const see = async () => { const busy = await olderRide(); if (!on) return; if (busy) look = setTimeout(see, 2000); else allow(true); }; void see(); return () => { on = false; clearTimeout(look); allow(false); }; }, [leaving]);
+  const of = useRoute<'fitness.get' | 'astra.home'>(name, {}, { fresh: 60e3 }), who = me.value?.account ?? '', was = last.get(name), is = homeOf(of), mine = was?.who === who ? was.is : null, leaving = mine === 'older' && is === 'here', free = useFree(leaving), still = mine && (holding.value || leaving && !free) ? mine : is;
   useEffect(() => { if (still) last.set(name, { who, is: still }); }, [still, who]); return { is: still, error: of.error, again: () => { void of.refresh(); } };
 }

@@ -1,10 +1,10 @@
 // Astra's door. Its screens are in ./astra/. While someone's Astra is still in the older InFlite they ride in that one, in its
 // frame, until it can move here: then that's offered first, whichever of the new addresses they came by.
-import { useEffect, useState } from 'preact/hooks'; import { signal } from '@preact/signals';
+import { useEffect, useRef, useState } from 'preact/hooks'; import { signal } from '@preact/signals';
 import { Button, Checklist, Door, Line, Stack, Text, Title } from '@inflite/ui';
 import { call, confirmThen, load, me, online, refresh, useRoute } from '../data.ts'; import type { ScreenProps } from '../router.ts';
 import { Me } from '../parts/me.tsx'; import { actOf, firstOf, needsYou, safeSaid, stepsOf, type Move } from '../parts/moved.ts';
-import { Opening, Sent, useHome, useRoom, type Fetch } from '../parts/rooms.tsx'; import { Failed, NeedsConnection } from '../parts/state.tsx'; import { Trouble, useDoing } from '../parts/doing.tsx';
+import { Opening, Sent, useFree, useHome, useRoom, type Fetch } from '../parts/rooms.tsx'; import { Failed, NeedsConnection } from '../parts/state.tsx'; import { Trouble, useDoing } from '../parts/doing.tsx';
 import { files } from './astra/files.ts';
 
 const OLDER: Fetch = () => load.quietly(() => import('./fitness/older/fitness.tsx')), FRONT: Fetch = () => load.quietly(() => import('./astra/home.tsx')), ride: Fetch = () => load.quietly(() => import('./astra/ride.tsx'));
@@ -17,7 +17,7 @@ const onward = (to: string | undefined) => { if (!to || !/^\/astra\/[^/\\]/.test
 
 /** Whoever has nothing in the older one has it here from the first time they open it, and only this door says that they have. InFlite answers for everyone else that it's still there, as it does for all until its owner opens Astra. */
 const asked = new Map<string, number>(), FRESH = 60e3, WAIT = 6e3;
-/** True while that's being found out: never for long, and never with no connection, when the older one's as good as it was. */
+/** True while that's being found out: never for long, and never with no connection, when the older one's as good as it was. It's asked again a minute on, which is for whoever calls this to wait for or not. */
 function useOpening(old: boolean): boolean {
   const who = me.value?.account ?? '', [, seen] = useState(0), ask = old && online.value && !(Date.now() - (asked.get(who) ?? 0) < FRESH);
   useEffect(() => {
@@ -30,8 +30,12 @@ function useOpening(old: boolean): boolean {
 }
 
 export default function Astra(p: ScreenProps) {
-  const { is } = p.params, home = useHome('astra.home'), here = home.is === 'here', old = home.is === 'older', room = useRoom(here ? is ? ROOMS[is]! : FRONT : null);
-  const moves = useRoute('moves.list', old ? {} : null, { fresh: 60e3 }), of = moves.data?.moves.find((m) => m.id === 'astra'), move = of && of.state !== 'returning' && !(later.value === me.value?.account && of.state !== 'moved') ? of : null, wait = useOpening(old) || old && moves.waiting, older = useRoom(old && !wait && !move ? OLDER : null);
+  const { is } = p.params, who = me.value?.account ?? '', home = useHome('astra.home'), here = home.is === 'here', old = home.is === 'older', room = useRoom(here ? is ? ROOMS[is]! : FRONT : null);
+  const moves = useRoute('moves.list', old ? {} : null, { fresh: 60e3 }), of = moves.data?.moves.find((m) => m.id === 'astra'), wants = old && of && of.state !== 'returning' && !(later.value === who && of.state !== 'moved') ? of : null;
+  // What's on this screen for them already, which nothing that's only being asked takes away: the older one may have a ride going in it, and so what there'd be in its place waits for that as well
+  const shown = useRef<{ who: string; frame: boolean } | null>(null), was = shown.current?.who === who && old ? shown.current : null, asking = useOpening(old), wait = !was && (asking || old && moves.waiting), free = useFree(!!was?.frame && !!wants), move = was?.frame && !free ? null : wants, older = useRoom(old && !wait && !move ? OLDER : null);
+  // (with no connection there's nothing on it yet, so that whoever's new still has only the new one once there is)
+  shown.current = old && !wait && (was || online.value) ? { who, frame: !move && !!older.room } : null;
   // (the move's own answer is what says it's here now, a moment before the rest of Astra's does)
   const moved = of?.state === 'moved'; useEffect(() => { if (moved) void refresh((n) => n === 'astra.home'); }, [moved]);
   if (!home.is) return <Opening pane={p.pane}>{home.error && <Failed error={home.error} what="Astra" onRetry={home.again} />}</Opening>;
