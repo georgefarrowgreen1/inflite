@@ -25,6 +25,9 @@ test('the best for every length, the same time before, and the numbers a curve c
 test('a run’s best are times over distances, and there’s no model of them', async () => {
   const s = await stage(); await s.send(ada, asFit({ start: at(-3), secs: 2400, speed: 3.5, sport: 'run', beats: 150 })); const p = await progress(s, { sport: 'run' }); assert.equal(p.model, null); const k = p.curve.find((x) => x.at === 1000)!; assert.ok(Math.abs(k.value - 1000 / 3.5) < 3, String(k.value)); assert.deepEqual((await progress(s)).curve, [], 'and they aren’t a ride’s');
 });
+test('three steady rides on one day are no way to tell how the engine’s changing, and nothing to fall over', async () => {
+  const s = await stage(); await number(s, 'ftp', -80, 280); for (const hour of [6, 10, 14]) await s.send(ada, asFit({ start: at(-3, hour), secs: 2400, watts: 190, beats: 140 })); const p = await progress(s); assert.equal(p.efficiency.length, 3); assert.ok(p.curve.length > 0);
+});
 test('the next four weeks, if the plan’s ridden', async () => {
   const s = await stage(); await s.list('garmin', Array.from({ length: 10 }, (_, i) => ridden(-i - 1, 25000))); assert.deepEqual((await progress(s)).ahead, []); const a = await add(s.env, ada, { type: 'activity', title: 'Long', allDay: day(2), data: { sport: 'ride', planned: true, minutes: 120 } } as never); await s.run("INSERT INTO fit_sessions (id, account, day, sport, workout, by, revision, made, updated) VALUES (?1, 'acc_ada', ?2, 'ride', ?3, 'plan', 1, 1, 1)", a.id, day(2), JSON.stringify({ id: 'x', sport: 'ride', kind: 'Endurance', name: 'Long', about: '', steps: [{ kind: 'steady', secs: 7200, from: .7 }] }));
   const p = await progress(s); assert.equal(p.ahead.length, 28); assert.equal(p.ahead[0]!.day, day(1)); assert.deepEqual(p.ahead.slice(0, 3).map((d) => d.load > 0), [false, true, false]); assert.ok(p.ahead[1]!.fitness > p.ahead[0]!.fitness); assert.deepEqual((await progress(s, { sport: 'run' })).ahead, []);
