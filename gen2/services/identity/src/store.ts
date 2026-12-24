@@ -72,6 +72,8 @@ export interface NewSession { account: string; device: string; proved?: boolean;
 /** A sign-in is always a new one, with a token nobody had before. Any this browser already had is ended with it. */
 export async function newSession(c: Any & { actor: Actor | null }, s: NewSession) {
   const db = c.env.DB, token = secret(), id = newId('ses'), now = c.now.getTime(), device = plain(s.device) || 'A device';
+  // (somebody else's: their screens and notifications here end with it, which live sees to when it's told)
+  if (c.actor?.via === 'session' && c.actor.account !== s.account) c.touch(c.actor.account, 'account');
   return {
     id, cookie: giveCookie(token), fresh: now - (s.proved ? now : s.at ?? 0) < FRESH,
     statements: [

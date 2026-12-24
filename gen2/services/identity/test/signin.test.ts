@@ -163,3 +163,7 @@ test('looking never fails: with no older InFlite, no cookie, one that’s no goo
   assert.deepEqual(await said(world({ gen1: false }), g.cookie), { ...NOBODY, shut: true }); assert.deepEqual(await said(world({ gen1: false })), { ...NOBODY, shut: true }, 'and that it isn’t asked any more is said to anyone'); const m = mock.method(console, 'error', () => {}); try { w.gen1.down = true; assert.deepEqual(await said(w, g.cookie), NOBODY); w.gen1.down = false; w.gen1.fetch = async () => new Response('<html>', { status: 502 }); assert.deepEqual(await said(w, g.cookie), NOBODY); } finally { m.mock.restore(); }
   const v = world(), a = await who(v, await join(v, 'Tom')), made = v.gen1.all.get(a.gen1!.id)!; made.cookies.add(g.cookie); assert.deepEqual(await said(v, g.cookie), NOBODY, 'one made from here isn’t anybody’s own');
 });
+test('signing in as somebody else tells the one whose sign-in this browser had that it’s over', async () => {
+  const w = world(), p = await join(w), tom = await join(w, 'Tom'), a = await who(w, p), touched = (r: Awaited<ReturnType<typeof signIn>>) => r.ok ? [...new Set((r.touched ?? []).map((t) => t.space))].sort() : [];
+  assert.deepEqual(touched(await signIn(w, tom.on, { as: a })), [p.id, tom.id].sort()); assert.equal(await resolved(w, p), null); assert.deepEqual(touched(await signIn(w, tom.on)), [tom.id]);
+});
