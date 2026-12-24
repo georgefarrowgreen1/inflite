@@ -3,7 +3,7 @@
 // asks for it to stop, or for this one's in its place, which then begins with what it told them of. Its store is only ever written in to say that it was turned off.
 // What it keeps here is only as fresh as its last visit, so for whoever's signed in it's asked itself, as its own page asks it: /api stays its own at that address.
 import { say } from '@inflite/ui';
-import { NAME } from '../alone.ts';
+import { ALONE, NAME } from '../alone.ts';
 import { CallFailed, call, load, me, refresh } from '../data.ts';
 import { stands, stillYou } from '../parts/still-you.ts';
 import { listOf } from '../parts/words.ts';
@@ -18,6 +18,8 @@ const record = (v: unknown): Any => v && typeof v === 'object' && !Array.isArray
 const theirs = async () => { const has = me.peek()?.has; return has?.gen1 || has?.older ? (await call('left.look')).account : null; };
 /** What it has for that account now. Null when it says it's somebody else who's signed in there, or nobody, or what it has can't be read, which isn't "nothing". */
 async function there(id: unknown): Promise<Any | null> {
+  // (anywhere else that name is this InFlite's to answer, and it only says to wait: services/web/src/old.ts)
+  if (!ALONE) return null;
   const r = await fetch('/api/weather/me', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(12e3) }); if (!r.ok) throw new Error(`${r.status}`); const a = record(await r.json()), data = record(a.data), set = data.settings;
   return a.signedIn === true && a.id === id && a.ver && set && typeof set === 'object' && data.notify ? { ...record(set), notify: data.notify } : null;
 }
