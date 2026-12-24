@@ -12,7 +12,7 @@ import Open from './chat/open.tsx';
 import Shown from './chat/shown.tsx';
 
 export default function Chat(p: ScreenProps) {
-  const still = useContext(OnlyShown), all = chats.value, { id, kind, about } = p.params, c = all?.find((x) => x.id === id);
+  const still = !!useContext(OnlyShown), all = chats.value, { id, kind, about } = p.params, c = all?.find((x) => x.id === id);
   if (!all) return standing.value === 'opening' || standing.value === 'ready' ? <Opening /> : <ChatPane head={<ChatHead id={id!} name="Chat" />}><ChatsAway whole /></ChatPane>;
   if (!c || (c.kind === 'group') !== (kind === 'group')) return <Elsewhere key={id} {...p} still={still} />;
   return still ? <Shown {...p} /> : about ? <About {...p} /> : <Open {...p} />;

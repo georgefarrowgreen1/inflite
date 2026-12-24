@@ -143,7 +143,7 @@ function Page() {
   if (now === 'opening' && !w.open) return <Frame place={w.place} wide={w.wide} whole={w.whole} pane={sideOf(w) !== null && <></>}><Instead title={w.list.title}><Waiting lines={4} /></Instead></Frame>;
   // (a ride in Astra outlasts a sign-in, and what's said when it's saved has to be seen)
   if (!inside && !w.open) return <><Show of={{ screen: 'welcome', params: {}, query: {}, title: 'Welcome' }} /><Toasts /></>;
-  if (leaving && !anyones(w) && here.get('leaving') !== null) return <Show of={LEAVING} />;
+  if (leaving && !anyones(w) && here.get('leaving') !== null) return <OnlyShown.Provider value={w.pane && false}><Show of={LEAVING} /></OnlyShown.Provider>;
   if (w.bare) return <Show of={screen} />;
   const on = (path: string) => w.under === path || w.under.startsWith(`${path}/`) || w.under.startsWith(`${path}?`);
   const pinned = (who?.pinned.length ? who.pinned : ['weather', 'fitness', 'money', 'mail']).flatMap((id): SideLink[] => APPS[id] && (id !== 'mail' || mail) ? [{ label: APPS[id], href: `/${id}`, on: on(`/${id}`) }] : []);

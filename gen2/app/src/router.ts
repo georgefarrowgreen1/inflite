@@ -8,7 +8,7 @@
 //   useBeside('/item/itm_1')     for a list: what's worth showing beside it on a wide screen while nothing's open
 import { createContext } from 'preact';
 import { signal } from '@preact/signals';
-import { useContext, useEffect } from 'preact/hooks';
+import { useContext, useEffect, useLayoutEffect } from 'preact/hooks';
 import type { Place } from '@inflite/ui';
 import { ALONE, NAME, elsewhere } from './alone.ts';
 import { load } from './load.ts';
@@ -115,7 +115,7 @@ function scrollBack(to: Scroll, n: number, tries = 60) {
 }
 /** Shows an address, and puts focus and scrolling where someone would expect them. `still`: the cursor is left in the list. */
 function show(next: Where, back?: Scroll, still?: boolean) {
-  const was = at.peek(); at.value = next; document.title = titled((next.pane ?? next.list).title); const n = trail().n;
+  const was = at.peek(); at.value = next; name(); const n = trail().n;
   const list = was.under !== next.under, pane = was.pane && was.path !== next.path && !next.pane ? 'shut' : next.pane && (was.path !== next.path) ? 'new' : '';
   // (before the new item is drawn: a chat then puts itself at its newest, and is left there)
   const old = boxes().pane; if (pane && !back && old) old.scrollTop = 0;
@@ -132,13 +132,20 @@ function show(next: Where, back?: Scroll, still?: boolean) {
 /** Goes up each time someone asks for the place they're already in: Day goes back to today. */
 export const again = signal(0);
 const titled = (t: string) => ALONE && t === NAME ? t : `${t} · ${NAME}`;
-/** Names the browser's tab after what's on the screen, once it's known. */
-export function useTitle(title: string | null | undefined) { const still = useContext(OnlyShown); useEffect(() => { if (title && !still) document.title = titled(title); }, [title, still]); }
+/** What the list and what's open each say they're called, while they're on the screen. The tab has the open one's, and the list's again once that's shut. */
+const said: { list?: string; pane?: string } = {};
+const name = () => { const w = at.peek(), is = w.pane ? 'pane' : 'list'; document.title = titled(said[is] ?? w[is]!.title); };
+/** Names the browser's tab after what's on the screen, once it's known. (As it's drawn, and not a moment after: until then the tab would have another page's name.) */
+export function useTitle(title: string | null | undefined) {
+  const still = useContext(OnlyShown), is = still === false ? 'pane' : 'list';
+  useLayoutEffect(() => { if (!title || still) return; said[is] = title; name(); return () => { if (said[is] === title) { delete said[is]; name(); } }; }, [title, still]);
+}
 
 /* ---- beside a list, while nothing's open ---- */
 /** On a wide screen a list with nothing open shows what it thinks is worth seeing. It isn't an open item: the address, the
- *  focus and what's been read stay as they were, until someone uses it. Then it's the open item, as if they'd pressed its line. */
-export const OnlyShown = createContext(false);
+ *  focus and what's been read stay as they were, until someone uses it. Then it's the open item, as if they'd pressed its line.
+ *  True for that, false in an open item, and undefined in a list or a page. */
+export const OnlyShown = createContext<boolean | undefined>(undefined);
 /** Whether there's room for a third column: the shell says. */
 export const roomy = signal(false);
 interface Aside { of: string; href?: string | null; held?: boolean; used?: number }
@@ -165,7 +172,7 @@ export const holdBeside = (): void => { const b = beside.peek(); if (!b.href) re
 /** What was beside it has been used, so it's opened: nothing moves, and Back is the way to the list by itself. */
 export function openBeside(): void {
   const href = besideNow(), next = href && look(href, at.peek().under); if (!next || !next.pane || next.under !== at.peek().under) return; mark(); const n = trail().n;
-  for (const k of scrolls.keys()) if (k > n) scrolls.delete(k); history.pushState({ n: n + 1, under: next.under, list: n } satisfies Trail, '', href); at.value = next; document.title = titled(next.pane.title);
+  for (const k of scrolls.keys()) if (k > n) scrolls.delete(k); history.pushState({ n: n + 1, under: next.under, list: n } satisfies Trail, '', href); at.value = next; name();
   // (whatever they pressed may have made way for the thing itself)
   soon(() => { if (document.activeElement === document.body) boxes().pane?.focus({ preventScroll: true }); });
 }
@@ -208,7 +215,7 @@ export async function start(): Promise<void> {
   if (ALONE) { const out = elsewhere(path); if (out) { location.replace(out + to); await new Promise(() => {}); } }
   if (old && !isPlace(path) && path !== plain(pathname)) { location.replace(to); await new Promise(() => {}); } const moved = MOVED[path] ?? to;
   if (moved !== was || history.state === null) history.replaceState({ n: s.n, under: s.under } satisfies Trail, '', moved);
-  at.value = look(here(), trail().under); document.title = titled((at.peek().pane ?? at.peek().list).title);
+  at.value = look(here(), trail().under); name();
   document.addEventListener('click', (e) => { const to = linkOf(e); if (to !== null) { e.preventDefault(); go(to); } });
   // (someone who opens one from a bookmark while InFlite is open only changes what's after the #)
   addEventListener('popstate', () => { const t = trail(), now = here() + location.hash; if (isOld(now)) go(now, { replace: true }); else { latest++; show(look(here(), t.under), scrolls.get(t.n) ?? TOP); } });
