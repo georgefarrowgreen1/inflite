@@ -4,7 +4,7 @@ import { test, beforeEach } from 'node:test'; import assert from 'node:assert/st
 import type { Me } from '@inflite/client'; import type { Item } from '@inflite/contract'; import { lockSecret, newAccountKey, newKeys, oneTimePair, wrapTo } from '@inflite/crypto';
 
 /* ---- a browser that several people use, whose own things can be made to wait ---- */
-const names = 'CallFailed call confirmThen failed flush half items kept load lock me newId online refresh signedIn signedOut state unsent waiting writing answer hushed'.split(' ');
+const names = 'CallFailed call confirmThen failed flush half items kept load lock me newId online refresh signedIn signedOut state unsent waiting writing answer hushed same onFlush'.split(' ');
 registerHooks({
   resolve: (s, c, next) => !/\/app\/src\//.test(c.parentURL ?? '') ? next(s, c) : /\/data\.ts$/.test(s) ? { url: 'pretend:data', shortCircuit: true } : s === '@inflite/ui' ? { url: 'pretend:ui', shortCircuit: true } : /\/router\.ts$/.test(s) ? { url: 'pretend:router', shortCircuit: true } : next(s, c),
   load: (u, c, next) => u === 'pretend:data' ? { format: 'module', shortCircuit: true, source: `const p = globalThis.pretend; export const { ${names.join(', ')} } = p;` } : u === 'pretend:ui' ? { format: 'module', shortCircuit: true, source: 'export const say = (t) => { globalThis.pretend.said.push(t); };' } : u === 'pretend:router' ? { format: 'module', shortCircuit: true, source: 'export const at = { peek: () => ({ path: "/" }), value: { path: "/" } }, go = () => {};' } : next(u, c),
@@ -15,9 +15,9 @@ const me = signal<Me | null>(null), state = signal('out'), shelf = new Map<strin
 /** What's asked for by one of these names waits until it's let go. */
 let held: { what: string; go: () => void; at: Promise<void>; came: Promise<void> } | null = null, came = () => {};
 const hold = (what: string) => { let go = () => {}; const at = new Promise<void>((ok) => { go = ok; }); held = { what, go, at, came: new Promise<void>((ok) => { came = ok; }) }; return held; }, passes = async (what: string) => { if (held?.what === what) { const { at } = held; came(); await at; } };
-let answers: Record<string, unknown> = {}, things: Item[] = [];
+let answers: Record<string, unknown> = {}, things: Item[] = [], theirs = true;
 const pretend = {
-  said, CallFailed, me, state, online: signal(true), waiting: signal(0), newId: (() => { let n = 0; return (p: string) => `${p}_${++n}`; })(), failed: (e: unknown) => e, flush: async () => {}, unsent: async () => 0, half: async () => [], refresh: async () => {}, signedOut: async () => {}, hushed() {},
+  said, CallFailed, me, state, online: signal(true), waiting: signal(0), newId: (() => { let n = 0; return (p: string) => `${p}_${++n}`; })(), failed: (e: unknown) => e, flush: async () => {}, unsent: async () => 0, half: async () => [], refresh: async () => {}, signedOut: async () => {}, hushed() {}, /** whether this browser is still theirs, when a tab may not have heard that it isn't */ same: async () => theirs, onFlush() {},
   call: async (name: string) => { calls.push(name); await passes(name); if (!(name in answers)) throw new CallFailed('offline'); return answers[name]; }, confirmThen: (go: () => unknown) => go(), answer: async () => { throw new CallFailed('offline'); },
   items: { all: async (want: (i: Item) => boolean) => { const had = things.filter(want); await passes('items'); return had; }, fetch: async () => {} },
   // (it goes under whoever's here when it's put there, as the store does it)
@@ -27,7 +27,7 @@ const pretend = {
 Object.assign(globalThis, { pretend, location: { hash: '', pathname: '/' }, document: { visibilityState: 'visible', addEventListener() {}, documentElement: { dataset: {} } }, addEventListener() {}, removeEventListener() {} });
 const enters = (who: Me | null) => { me.value = who; state.value = who ? 'in' : 'out'; }, soon = () => new Promise((ok) => setTimeout(ok, 15));
 const NEXT: [string, () => void][] = [['they’ve signed out', () => enters(null)], ['somebody else is here', () => { enters(null); enters(TOM); }]];
-const session = await import('../src/session.ts'), sealed = await import('../src/parts/sealed.ts'), post = await import('../src/parts/post.ts'), { stillYou } = await import('../src/parts/still-you.ts'), search = await import('../src/screens/library/lately.ts');
+const session = await import('../src/session.ts'), sealed = await import('../src/parts/sealed.ts'), post = await import('../src/parts/post.ts'), outings = await import('../src/parts/fit/said.ts'), { stillYou } = await import('../src/parts/still-you.ts'), search = await import('../src/screens/library/lately.ts');
 /** Their account key, kept on this device as session.ts keeps it. */
 const ready = async (who: Me) => { const ak = newAccountKey(), k = await newKeys(ak, 1), pair = await oneTimePair(); shelf.set(`${who.account} device`, { wrap: await wrapTo(ak, 1, 'device', 'dev_1', pair.key), privateKey: pair.privateKey, sealed: k.sealed }); answers = { ...answers, 'keys.get': { epoch: 1, sealed: k.sealed } }; return { ak, k }; };
 /** A letter that was waiting for a connection when InFlite was last open here. */
@@ -66,6 +66,11 @@ for (const [then, next] of NEXT) {
   });
 }
 test('a letter that goes while they’re still here is told of', async () => { enters(ADA); answers = { 'mail.send': { id: 'mail_1' } }; await wrote('Results'); await soon(); assert.equal(said.length, 1); assert.match(said[0]!, /Results/); });
+
+test('what waits in a tab that hasn’t heard that somebody else is here isn’t sent as them, and goes once it’s theirs again', async () => {
+  const well = { key: 'key_2', at: 1, space: 'spc_run', item: 'itm_run', name: 'Bea', do: 'say', id: 'wrd_1', text: 'Well done' }; answers = { 'mail.send': { id: 'mail_1' }, 'share.say': { words: [], kudos: [] } }; theirs = false; try { shelf.set('acc_ada draft:outings', [well]); await wrote('Results'); await outings.flush(); await soon(); assert.deepEqual(calls.filter((c) => /^(mail|share)/.test(c)), []); assert.deepEqual([post.post.peek().length, outings.waiting.peek().length, said], [1, 1, []]); } finally { theirs = true; }
+  await post.flush(); await outings.flush(); assert.deepEqual(calls.filter((c) => /^(mail|share)/.test(c)).sort(), ['mail.send', 'share.say']);
+});
 
 /* ---- a key that's still being made, or written down, as somebody else signs in ---- */
 const prf = crypto.getRandomValues(new Uint8Array(32)), some = () => new Uint8Array([1, 2, 3]).buffer; class Used {}

@@ -5,7 +5,7 @@ import { computed, signal } from '@preact/signals';
 import type { AnswerOf, BodyOf } from '@inflite/contract';
 import { caller } from '@inflite/client';
 import { say } from '@inflite/ui';
-import { call, failed, kept, me, newId, online, refresh, writing } from '../data.ts';
+import { call, failed, kept, me, newId, online, refresh, same, writing } from '../data.ts';
 import { begin as finding, early, found } from '../left/find.ts';
 import { load } from '../load.ts';
 import { at, go } from '../router.ts';
@@ -46,7 +46,8 @@ const about = (j: Job) => j.do === 'change' || j.do === 'wrong' ? j.thread : j.d
 let soon: ReturnType<typeof setTimeout> | undefined;
 /** False: there's no connection, or nobody's signed in, or their account's on its way out, and the rest wait too. `later`: InFlite can't do this one just now (their mail may be moving), so it's kept, and asked again. */
 async function run(j: Job): Promise<boolean | 'later'> {
-  flying = j.key; let before: Before | null = null; const watcher = watching.get(j.key), mine = who;
+  // (another tab may have signed in as somebody else, and this one not heard: nothing's sent as them)
+  if (!await same()) return false; flying = j.key; let before: Before | null = null; const watcher = watching.get(j.key), mine = who;
   try {
     if (backed(j) && !j.sent) await edit((all) => all.map((x) => x.key === j.key ? { ...x, sent: true } : x));
     if (j.do === 'change') before = (await call('mail.change', { params: { id: j.thread }, body: j.body, key: j.key })).before; else if (j.do === 'read') before = await readThem(j); else if (j.do === 'sender') before = (await call('mail.sender', { body: j.body, key: j.key })).before; else if (j.do === 'wrong') { await call('mail.wrong', { params: { id: j.thread }, body: j.body, key: j.key }); before = []; } else if (j.do === 'draft') { const { id: _, ...body } = bodyOf(j.draft); await call('mail.draft', { params: { id: j.draft.id }, body, key: j.key }); } else if (j.do === 'bin') await call('mail.draft.remove', { params: { id: j.id }, key: j.key });
