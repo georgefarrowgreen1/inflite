@@ -1,7 +1,7 @@
 // Astra coming across: a garage, a road and best times, each counted, and nothing of it seen until all of it's here. Against the stand-in for the older InFlite.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { Refused, routes, type Actor, type AnswerOf, type ErrorCode } from '@inflite/contract'; import { background } from '@inflite/server';
 import { astraCourses } from '@inflite/astra/rules/courses.js'; import { older } from '../../../tools/older/index.mjs'; import * as area from '../../../tools/older/astra.mjs'; import * as training from '../../../tools/older/fitness.mjs';
-import type { Env } from '../src/env.ts'; import { astra, settled } from '../src/carry/astra.ts'; import { tidyAstra } from '../src/astra/leave.ts'; import { shaOf } from '../src/fitness/bytes.ts'; import { ada, maya, ran, stage, tom } from './astra-scene.ts'; import { ctx } from './scene.ts';
+import type { Env } from '../src/env.ts'; import { astra, settled } from '../src/carry/astra.ts'; import { standsOf } from '../src/older-left.ts'; import { tidyAstra } from '../src/astra/leave.ts'; import { shaOf } from '../src/fitness/bytes.ts'; import { ada, maya, ran, stage, tom } from './astra-scene.ts'; import { ctx } from './scene.ts';
 
 type Answer = AnswerOf<'carry.run'>; type To = 'copy' | 'here' | 'back'; const people = { maya, tom, ada }, MIN = 60e3, DAY = 864e5, COURSES = Object.keys(astraCourses).length;
 async function crossing(who: keyof typeof people = 'maya', o: { empty?: boolean; fitness?: boolean } = {}) {
@@ -29,6 +29,10 @@ test('all of it comes, counted, and nothing shows until all of it’s here', asy
   const t = await crossing(); let a = await t.go(); assert.deepEqual([a.state, a.next], ['copying', 0]); assert.deepEqual(counts(a).garage, '1 of 1'); assert.deepEqual(await t.what(), { garage: [], roads: [], times: {} }); assert.equal((await t.core.ok(t.me, 'astra.home')).home, 'moving');
   a = await t.all(); assert.deepEqual([a.state, counts(a), a.stuck, a.left], ['on', WHOLE, 0, []]); await same(t); const h = await t.core.ok(t.me, 'astra.home'); assert.deepEqual([h.home, h.since], ['here', new Date(t.clock.now).toISOString()]); assert.ok(t.touched.includes('acc_maya')); assert.deepEqual(t.there.noted(), {}); assert.equal(t.garage().revision, 3, 'and nothing was changed there');
   assert.ok(t.asked.filter((x) => x === 'POST astra board').length === COURSES, 'each board once'); assert.equal(t.asked.filter((x) => x === 'POST astra ghost').length, 4);
+});
+test('it’s said to be here from the switch on and not before, with whose it was there, and to be there again once it’s gone back', async () => {
+  const t = await crossing(), says = async () => (await standsOf(t.db, [t.me.account])).map((r) => [r.part, r.is, r.chose]), HERE = [['astra', 'here', false]]; assert.deepEqual(await says(), []); await t.go(); assert.deepEqual(await says(), []); await t.all(); assert.deepEqual(await says(), HERE); assert.equal((JSON.parse((await t.row())!.kept) as { id: string }).id, t.me.gen1!.id);
+  await t.go('back'); assert.deepEqual(await says(), []); await t.all(); assert.deepEqual(await says(), HERE); const none = await crossing('tom', { empty: true }); await none.all(); assert.deepEqual((await standsOf(none.db, [none.me.account])).map((r) => r.part), ['astra'], 'with nothing there, too');
 });
 
 test('a time is theirs alone here, whoever could see it there, as their friends here aren’t the same people; and when they made each is kept', async () => { const t = await crossing(); await t.all(); assert.deepEqual([...new Set(Object.values((await t.what()).times).map((x) => x[1]))], ['me']); const made = await t.rows<{ made: number }>("SELECT made FROM astra_times WHERE account = 'acc_maya' AND course = 'riviera'"); assert.equal(made[0]!.made, Date.parse('2027-02-01T10:00:00Z') - 3 * DAY); assert.equal((await t.what()).times.riviera![1], 'me'); });

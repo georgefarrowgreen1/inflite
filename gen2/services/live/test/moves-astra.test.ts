@@ -56,8 +56,13 @@ test('somebody new isn’t begun for by themselves: it’s left to Astra’s own
 });
 test('moved for everybody at once, somebody new has it opened for them, and only what’s there is brought', async () => {
   const run = (w: Awaited<ReturnType<typeof moving>>) => w.t.ok({ ...w.me(), via: 'system' }, 'moves.run', { body: { account: 'acc_ada' } } as never), opens = (w: Awaited<ReturnType<typeof moving>>) => w.asked('astra.new').filter((c) => (c.body as unknown as { open: boolean }).open).length;
-  const w = await moving('astra:all'); w.it.began = true; w.actors.acc_ada = { ...w.actors.acc_ada!, gen1made: true }; w.core['astra.new'] = (c: Call) => { if ((c.body as unknown as { open: boolean }).open) w.it.astra = 'here'; return { astra: w.it.astra, fitness: 'here' }; }; await run(w); await w.pass(MIN); assert.deepEqual([opens(w), w.asks(), await rowsIn(w.env, 'acc_ada', 'astra')], [1, [], []]);
+  const w = await moving('astra:all'); w.it.began = true; w.actors.acc_ada = { ...w.actors.acc_ada!, gen1made: true }; w.core['astra.new'] = (c: Call) => { if ((c.body as unknown as { open: boolean }).open) w.it.astra = 'here'; return { astra: w.it.astra, fitness: 'here' }; }; await run(w); await w.pass(MIN); assert.deepEqual([opens(w), w.asks()[0], (await w.list())!.state], [1, 'astra here', 'moved'], 'it’s here at once, and what’s there is looked at too');
   const x = await moving('astra:all'); x.actors.acc_ada = { ...x.actors.acc_ada!, gen1made: true }; await run(x); await x.pass(MIN); assert.equal((await x.list())!.state, 'moved', 'what’s there comes'); const y = await moving('astra:all'); await run(y); await y.pass(MIN); assert.deepEqual([opens(y), (await y.list())!.state], [0, 'moved']);
+});
+
+test('whoever runs InFlite brings theirs, when it began here: what’s there is looked at, once, as nothing else would ever say that none is left', async () => {
+  const run = (w: Awaited<ReturnType<typeof moving>>) => w.t.ok({ ...w.me(), via: 'system' }, 'moves.run', { body: { account: 'acc_ada' } } as never);
+  for (const MOVES of ['astra:ask', 'astra:all']) { const w = await moving(MOVES); w.it.began = true; w.it.astra = 'here'; w.actors.acc_ada = { ...w.actors.acc_ada!, gen1made: true }; await run(w); await w.pass(MIN); assert.equal((await w.list())!.state, 'moved', MOVES); assert.equal(w.asks()[0], 'astra here'); const n = w.asks().length; await run(w); assert.equal(w.asks().length, n); }
 });
 
 /* ---- the account there goes half-way ---- */

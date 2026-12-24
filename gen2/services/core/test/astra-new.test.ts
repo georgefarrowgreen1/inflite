@@ -61,6 +61,10 @@ describe('an account there that was only made for them', () => {
     x.state.put('joined/ada', true); area.setTime(x.state, 'ada', 'lake', 2300); area.setRoad(x.state, 'ada', area.road()); for (let i = 0; i < 6; i++) { await x.core.ok(background(x.me, 'connector'), 'carry.run', { body: { area: 'astra', to: 'here', without: false } }); await x.run("UPDATE crossings SET kept = json_remove(kept, '$.pace') WHERE area = 'astra'"); x.clock.on += 61e3; }
     const h = await x.core.ok(x.me, 'astra.home'); assert.deepEqual(h.times.map((t) => [t.course, t.seconds]), [['lake', 2300]]); assert.equal(h.road!.hash, await shaOf(new TextEncoder().encode(JSON.stringify(area.road())))); assert.ok((await says()).includes('astra'));
   });
+  test('and with nothing there still, once it’s been looked at it is said', async () => {
+    const x = await joined(), says = async () => (await standsOf(x.db, [x.me.account])).some((r) => r.part === 'astra'); await x.open(); assert.equal(await says(), false); let state = '';
+    for (let i = 0; i < 6 && state !== 'on'; i++) { state = (await x.core.ok(background(x.me, 'connector'), 'carry.run', { body: { area: 'astra', to: 'here', without: false } })).state; assert.equal(await says(), state === 'on'); await x.run("UPDATE crossings SET kept = json_remove(kept, '$.pace') WHERE area = 'astra'"); x.clock.on += 61e3; } assert.equal(state, 'on');
+  });
 });
 
 describe('everybody else', () => {

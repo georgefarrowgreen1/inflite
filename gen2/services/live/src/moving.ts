@@ -169,7 +169,8 @@ export async function start(h: Hands, actor: Actor, area: MoveId, asked: Asked):
 export async function moveAll(h: Hands): Promise<Move[]> {
   const actor = await actorOf(h.env, h.account, 'system'); if (!actor) return [];
   // (what's waiting or stuck beside what has moved is taken up too: they aren't here to do that either)
-  if (actor.gen1 || actor.gen1gone) for (const area of MoveId.options) { const m = moverOf(h.d, area); if (!m || !mayMove(h.env, area, actor)) continue; const rows = await rowsIn(h.env, h.account, area); if (!rows.length || rows.some((r) => ['back', 'stuck', 'waiting'].includes(r.state))) { if (!rows.length && actor.gen1made && m.opens && await m.opens(h.env, actor)) continue; await begin(h, area, m, { asked: {}, run: true }); } }
+  // (somebody new has it here at once. What's there is looked at all the same: until it has been, nothing may say that none is left (core/src/older-left.ts), and the older InFlite could never be stopped)
+  if (actor.gen1 || actor.gen1gone) for (const area of MoveId.options) { const m = moverOf(h.d, area); if (!m || !mayMove(h.env, area, actor)) continue; const rows = await rowsIn(h.env, h.account, area); if (!rows.length || rows.some((r) => ['back', 'stuck', 'waiting'].includes(r.state))) { if (!rows.length && actor.gen1made && m.opens) await m.opens(h.env, actor); await begin(h, area, m, { asked: {}, run: true }); } }
   return listed(h.env, h.d, actor);
 }
 export async function answer(h: Hands, actor: Actor, area: MoveId, part: string, gone: 'keep' | 'remove', about?: string): Promise<Move> {
