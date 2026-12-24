@@ -21,6 +21,7 @@ export const FLOORS = [
   // (what two services said of one ride has been made one of by then, and only 2.4.1 finishes that, or undoes it. `step`: services/core/src/carry/fit-switch.ts, fit-new.ts and fit-back.ts)
   { version: '2.4.1', why: 'Someone’s training is part of the way here, or back, and an older version would leave it like that, with some rides missing or there twice. It’s soon over: they open Fitness again, and it finishes.', when: { db: 'core', sql: "SELECT count(*) AS n FROM crossings WHERE area = 'fitness' AND state <> 'back' AND json_extract(kept, '$.step') IS NOT NULL" } },
   { version: '2.5.1', why: 'Someone has an earlier key put aside, or what others locked to it, and an older version wouldn’t know of either. This ends by itself the night after the last one’s time is up.', when: { db: 'identity', sql: 'SELECT count(*) AS n FROM (SELECT 1 FROM old_keys UNION ALL SELECT 1 FROM wraps WHERE shut IS NOT NULL)' } },
+  { version: '2.8.1', why: 'Somebody has Weather’s notifications on at its own address, and an older version would send that device everything InFlite tells them of. This ends by itself once they’re all turned off.', when: { db: 'live', sql: 'SELECT count(*) AS n FROM devices WHERE only IS NOT NULL' } },
 ];
 
 /** What a release that doesn't say its number counts as: none did before 2.1. */

@@ -178,7 +178,7 @@ test('and when what it reads is an hour old, or lacks a part', async () => {
 });
 test('and in the middle of a move, or with something wrong', async () => { assert.match((await stops(live, 'home', { "'moving'": [{ n: 2 }] })).join(), /2 things are being moved/); assert.match((await stops(live, 'home', { incidents: [{ n: 1 }] })).join(), /Something’s wrong/); assert.match((await stops(live, 'home', { troubles: null })).join(), /couldn’t be read/); });
 test('a door asks only for its own part', async () => {
-  const all = Object.fromEntries(Object.keys(PARTS).map((p) => [p, 1])); for (const [step, part] of [['money', 'markets'], ['weather', 'weather'], ['mail', 'mail']] as const) { assert.deepEqual(await stops(live, step, { older_seen: seen({ ...all, [part]: 0 }) }, { backup: null, practice: null, returns: false, version: '2.8.1' }), [], step); assert.equal((await stops(live, step, { older_seen: seen({ [part]: 1 }) }, { version: '2.8.1' })).length, 1); }
+  const all = Object.fromEntries(Object.keys(PARTS).map((p) => [p, 1])); for (const [step, part] of [['money', 'markets'], ['weather', 'weather'], ['mail', 'mail']] as const) { assert.deepEqual(await stops(live, step, { older_seen: seen({ ...all, [part]: 0 }) }, { backup: null, practice: null, returns: false, version: '2.8.2' }), [], step); assert.equal((await stops(live, step, { older_seen: seen({ [part]: 1 }) }, { version: '2.8.2' })).length, 1); }
   // (Weather's address is Weather by itself, which what's out has to know)
   assert.match((await stops(live, 'weather', {}, { version: '2.5.2' })).join(), /2\.5\.2 is out, and doesn’t know it’s to answer at weather\.inflite\.ai/);
   assert.match((await stops(live, 'weather', { 'max(done)': [{ at: NOW - 2 * DAY }] })).join(), /moved 2 days ago/); assert.deepEqual(await stops(next, 'chat', { 'max(done)': [{ at: NOW }] }), []); assert.deepEqual(await stops(live, 'spare', { older_seen: null }), []);
@@ -187,16 +187,16 @@ test('a door asks only for its own part', async () => {
   assert.match((await stops(live, 'astra', long)).join(), /Astra for Mac/); assert.deepEqual(await stops(live, 'astra', long, { mac: true }), []); assert.match((await stops(live, 'status', { 'min(day)': [{ day: '2027-04-28' }] })).join(), /hasn’t run for a fortnight/); assert.deepEqual(await stops(live, 'status', { 'min(day)': [{ day: '2027-04-01' }] }), []);
 });
 test('somebody with their weather only in the older one stops Weather’s address, though everyone who’s here has theirs', async () => {
-  const at = (n: number) => stops(live, 'weather', { wx_accts: ['g1', 'g8', 'g9'].slice(0, n).map((id) => ({ id })) }, { version: '2.8.1' }); assert.deepEqual(await at(0), []); assert.deepEqual(await at(1), []);
+  const at = (n: number) => stops(live, 'weather', { wx_accts: ['g1', 'g8', 'g9'].slice(0, n).map((id) => ({ id })) }, { version: '2.8.2' }); assert.deepEqual(await at(0), []); assert.deepEqual(await at(1), []);
   assert.deepEqual(await at(2), ['1 person has places or notices in the older Weather and no account here, so they wouldn’t see them.']); assert.match((await at(3)).join(), /^2 people have places/);
-  assert.match((await stops(live, 'weather', { wx_accts: null }, { version: '2.8.1' })).join(), /couldn’t be read/); assert.deepEqual(await stops(live, 'money', { wx_accts: [{ id: 'g9' }] }), []);
+  assert.match((await stops(live, 'weather', { wx_accts: null }, { version: '2.8.2' })).join(), /couldn’t be read/); assert.deepEqual(await stops(live, 'money', { wx_accts: [{ id: 'g9' }] }), []);
 });
-test('the owner’s word lets by the one thing it’s for, until it ends, and nobody has given one', async () => {
-  assert.deepEqual(OWNER_SAID, {}); const soon = NOW + DAY, week = { 'max(done)': [{ at: NOW - DAY }] }, left = { wx_accts: [{ id: 'g8' }, { id: 'g9' }] }, at = (rows: Record<string, object[] | null>, said: OwnerSaid, step = 'weather', version = '2.8.1') => stops(live, step, rows, { version, said });
+test('the owner’s word lets by the one thing it’s for, until it ends; and there are exactly two, for Weather', async () => {
+  const end = Date.parse('2026-12-31T09:25:00Z'); assert.deepEqual(OWNER_SAID, { weather: { week: end, without: { n: 3, until: end } } }); const soon = NOW + DAY, week = { 'max(done)': [{ at: NOW - DAY }] }, left = { wx_accts: [{ id: 'g8' }, { id: 'g9' }] }, at = (rows: Record<string, object[] | null>, said: OwnerSaid, step = 'weather', version = '2.8.2') => stops(live, step, rows, { version, said });
   assert.deepEqual(await at(week, { weather: { week: soon } }), []); assert.match((await at(week, { weather: { week: NOW } })).join(), /moved yesterday/); assert.match((await at(week, { weather: { week: soon } }, 'money')).join(), /moved yesterday/); assert.match((await at({ 'max(done)': null }, { weather: { week: soon } })).join(), /couldn’t be read/);
   assert.deepEqual(await at(left, { weather: { without: { n: 2, until: soon } } }), []); assert.match((await at(left, { weather: { without: { n: 1, until: soon } } })).join(), /2 people/, 'more than they were told of'); assert.match((await at(left, { weather: { without: { n: 2, until: NOW } } })).join(), /2 people/);
   assert.match((await at({ ...week, ...left }, { weather: { week: soon } })).join(), /^2 people have places or notices/); assert.match((await at({ ...week, ...left }, { weather: { without: { n: 2, until: soon } } })).join(), /^The last of it was moved yesterday/);
-  assert.match((await at({}, { weather: { week: soon, without: { n: 9, until: soon } } }, 'weather', '2.7.1')).join(), /2\.7\.1 is out/);
+  for (const v of ['2.7.1', '2.8.1']) assert.match((await at({}, { weather: { week: soon, without: { n: 9, until: soon } } }, 'weather', v)).join(), /is out, and doesn’t know/, v);
 });
 test('a week of calling itself inflite.ai is counted from what’s out, and never from this copy', async () => {
   const long = { "'moved_at'": [{ at: NOW - 15 * DAY }] }, here = { ...live, origin: NEW }, say = async (out?: [string | null, number][]) => (await stops(here, 'fitness', long, { out })).join();

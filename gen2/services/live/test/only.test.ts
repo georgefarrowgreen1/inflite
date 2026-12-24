@@ -46,3 +46,8 @@ test('a test comes to every one of them, and turning one on again on the same ph
   const x = await ready(BOTH); x.says.app = 410; await x.say('Hi', 'chat'); x.got(); const b = await browser('https://updates.push.services.mozilla.com/wpush/v2/wx2'); await x.w.t.ok(x.w.ada, 'push.on', { body: { ...b.sub, device: 'iPhone, Safari', only: 'weather' } }); assert.equal((await x.list()).devices.filter((d) => d.state === 'lost').length, 1, 'InFlite’s stopped, and Weather’s coming on doesn’t hide that');
   const y = await ready(BOTH); assert.equal((await y.w.t.ok(y.w.ada, 'push.test')).devices.length, 2); assert.deepEqual(y.got(), ['app: It works', 'wx: It works']);
 });
+test('with neither to be reached just now, rain is told of once when they are; and by InFlite if Weather’s has gone by then', async () => {
+  const x = await ready(BOTH); x.says.app = x.says.wx = 429; await x.say('Rain'); assert.deepEqual(x.got(), ['app: Rain', 'wx: Rain'], 'each was tried'); delete x.says.app; delete x.says.wx; await hush(() => x.w.pass(10 * MIN)); assert.deepEqual(x.got(), ['wx: Rain']);
+  x.says.app = x.says.wx = 429; await x.say('More rain'); x.got(); delete x.says.app; x.says.wx = 410; await hush(() => x.w.pass(10 * MIN)); assert.deepEqual(x.got(), ['app: More rain', 'wx: More rain']);
+});
+test('if Weather’s can’t be reached to the end, InFlite’s is tried then', async () => { const x = await ready(BOTH); x.says.app = x.says.wx = 429; await x.say('Rain'); x.got(); delete x.says.app; await hush(() => x.w.pass(HOUR * 20)); const got = x.got(); assert.equal(got.filter((g) => g.startsWith('app')).length, 1, got.join()); });

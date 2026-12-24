@@ -2,7 +2,7 @@
 // was going is kept until they're in. There are no receipts here (they belong to the frame): what goes wrong is said in place.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Field, Loud, Option, Options, QrCode, Row, Rows, Sheet, Stack, Text, Waiting, Welcome, say } from '@inflite/ui';
-import { ALONE } from '../alone.ts';
+import { ALONE, HOME } from '../alone.ts';
 import { CallFailed, answer, call, failed, load, me, online, refresh, signedIn, state, useRoute } from '../data.ts';
 import { go, type ScreenProps } from '../router.ts';
 import { early, found } from '../left/names.ts';
@@ -96,7 +96,7 @@ const Opening = () => <Welcome orb><Waiting lines={2} label="Opening InFlite" />
 /** The way in is one of two pages, and stays the one it was: null is the ordinary one, undefined until it's known. Finding what the older InFlite left has this long. */
 let wayIn: RebuiltPage | null | undefined; const LOOKS = 600;
 function SignIn({ way, onStart, wanted, invited, signedIn }: { way: Way; onStart: () => void; wanted: string; invited: boolean; signedIn: boolean }) {
-  const doing = useDoing(), can = session.canPasskey(), older = doing.error?.code === 'signed_out', site = olderSite(location.host, inApp()), [went, set] = useState(false), [there, look] = useState<{ name: string | null; /** the older InFlite isn't asked any more */ shut?: boolean } | null>(null), [Rebuilt, got] = useState<RebuiltPage | null | undefined>(() => wayIn);
+  const doing = useDoing(), can = session.canPasskey(), older = doing.error?.code === 'signed_out', site = ALONE ? null : olderSite(location.host, inApp()), [went, set] = useState(false), [there, look] = useState<{ name: string | null; /** the older InFlite isn't asked any more */ shut?: boolean } | null>(null), [Rebuilt, got] = useState<RebuiltPage | null | undefined>(() => wayIn);
   // (someone who's in already, or has just come in from another tab)
   useEffect(() => { if (signedIn && !doing.busy) way.leave(); }, [signedIn, doing.busy]);
   useEffect(() => {
@@ -110,7 +110,8 @@ function SignIn({ way, onStart, wanted, invited, signedIn }: { way: Way; onStart
   const carryOn = () => { onStart(); void doing.run(async () => { const r = await session.carryOn(); way.came(r); if (!r.me.has.passkeys) way.to('passkey'); else way.entered(r); }, 'older'); };
   // (they've been to sign in there and come back. If nobody has, nothing's said)
   useBack(() => { if (went && !doing.busy && !signedIn) void call('signin.gen1.look').then((l) => { if (l.name && !me.peek()) carryOn(); }, () => {}); });
-  const passkey = (words: string) => can && <Button kind="go" wide disabled={!!doing.busy} onClick={enter}>{doing.busy === 'yes' ? 'Signing in' : words}</Button>, phone = <Button kind={can ? undefined : 'go'} wide disabled={!!doing.busy} onClick={() => way.to('phone')}>Use another device</Button>, carry = !there?.shut && <Button wide disabled={!!doing.busy} onClick={carryOn}>{doing.busy === 'older' ? 'Looking for your account' : 'Carry on from the older InFlite'}</Button>, stuck = <Button kind="plain" wide href="/recover">I can’t get in</Button>;
+  const passkey = (words: string) => can && <Button kind="go" wide disabled={!!doing.busy} onClick={enter}>{doing.busy === 'yes' ? 'Signing in' : words}</Button>, phone = <Button kind={can ? undefined : 'go'} wide disabled={!!doing.busy} onClick={() => way.to('phone')}>Use another device</Button>, // (the older sign-in is only ever read at InFlite's own address: they carry on there, make a passkey, and it's good here)
+    carry = ALONE ? <Button wide href={`${HOME}/signin`}>Carry on from the older InFlite</Button> : !there?.shut && <Button wide disabled={!!doing.busy} onClick={carryOn}>{doing.busy === 'older' ? 'Looking for your account' : 'Carry on from the older InFlite'}</Button>, stuck = <Button kind="plain" wide href="/recover">I can’t get in</Button>;
   // (cancelled, or not one InFlite knows. Another refusal says what to do itself, and carrying on may be refused for the same reason)
   const bad = doing.error, other = bad?.field === 'passkey' && (bad.code === 'not_found' || bad.code === 'cannot' && !bad.request);
   const wrong = <>{!can && <Banner>This browser can’t use passkeys. Use a device that’s signed in, or open InFlite in Safari, Chrome, Edge or Firefox.</Banner>}

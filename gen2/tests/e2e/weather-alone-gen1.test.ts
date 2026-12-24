@@ -1,0 +1,35 @@
+// Weather's own address given to InFlite 2 and given back, with the real first InFlite's Weather on the other side of it: somebody with an account there and none
+// here, whose places and alerts are that one's. (What the command itself does is switch.test.ts's.) It needs a running first generation (see gen1.test.ts).
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import type { Page } from 'playwright';
+import { addresses, firstAs, until, type Addresses } from './addresses.ts'; import { WIDE, type Device } from './people.ts'; import { service, tap } from './pushes.ts'; import { outside } from './scene.ts'; import { gen1Of, signInThere, stack, type Stack } from './stack.ts'; import type {} from './hands.ts';
+const folder = process.env.GEN1_STATE, skip = folder ? false : 'GEN1_STATE isn’t set', g = folder ? gen1Of(folder) : null, pushes = service(), its = 'https://weather.inflite.ai'; let s: Stack, a: Addresses, account = '';
+before(async () => { if (!g) return; s = await stack({ as: 'live', entry: 'tests/e2e/hands.ts', gen1: folder, vars: { identity: { OWNER_GEN1: g.admin.id }, live: { MOVES: 'weather:owner' } }, outside: async (u, q) => await pushes.answer(u, q) ?? outside(u) }); a = await addresses(s, 'live', firstAs(g)); account = await signInThere(g, g.member); }, { timeout: 180_000 });
+after(async () => { await a?.stop(); await s?.stop(); });
+
+interface Kept { ver: number; data: { places: { name: string; lat: number; lon: number }[]; notify: { places: { name: string; rain: boolean; warn: boolean }[] } } }
+/** Asked there as its own page asks. */
+const there = async (put?: object) => { const r = await firstAs(g!)(new Request(`${its}/api/weather/me`, { method: put ? 'PUT' : 'GET', headers: { cookie: `__Secure-account=${account}`, origin: its, 'content-type': 'application/json' }, ...put ? { body: JSON.stringify(put) } : {} })), t = await r.text(); assert.equal(r.status, 200, t); return JSON.parse(t) as Kept; };
+/** What that one keeps in this browser, but for when it last looked. */
+const kept = (p: Page) => p.evaluate(() => Object.fromEntries(['wx:places', 'wx:acct', 'wx:settings', 'test:push'].map((k) => [k, localStorage.getItem(k)])));
+const older = (p: Page) => p.locator('#settings-btn, #me-btn').first(), ours = (p: Page) => p.locator('#main').getByRole('heading', { name: 'Saved on this device' });
+
+test('their places show at the new address with nobody signed in, an alert opens its place, and all of it is as it was when the address is given back', { skip, timeout: 240_000 }, async () => {
+  const { ver, data } = await there(), names = ['Leeds', 'Keswick']; await there({ base: ver, data: { ...data, places: [{ name: 'Leeds', region: 'England', lat: 53.8, lon: -1.55 }, { name: 'Keswick', region: 'England', lat: 54.6013, lon: -3.1347 }], notify: { places: [{ name: 'Leeds', lat: 53.8, lon: -1.55, rain: true, warn: true }], brief: null, briefAt: '07:00', email: { warn: false, brief: false } } } });
+  const c = await a.browser.newContext({ ...WIDE, ignoreHTTPSErrors: true, locale: 'en-GB', timezoneId: 'Europe/London' }); let p = await c.newPage(); try {
+    c.setDefaultTimeout(30_000); await c.route((u) => !u.hostname.endsWith('inflite.ai'), (r) => r.abort()); await c.addCookies([{ name: '__Secure-account', value: account, domain: '.inflite.ai', path: '/', secure: true, httpOnly: true, sameSite: 'Lax' }]); const phone = await pushes.reaches({ context: c, page: p } as unknown as Device);
+    // (it's the older one's, which they use: their places come from their account, and this device is told what that asks for)
+    await p.goto(`${its}/`); await older(p).waitFor(); await until('their account is on this device, and it’s told', () => p.evaluate(() => { const at = (k: string) => localStorage.getItem(k) ?? '', n = (JSON.parse(at('wx:settings') || '{}') as { notify?: { devId?: string } }).notify; return at('wx:acct').includes('"ver"') && at('wx:places').includes('Keswick') && !!n?.devId; }));
+    await p.reload(); await older(p).waitFor(); await p.waitForTimeout(3000); const was = await kept(p), had = await there(); assert.ok(was['test:push'] && phone.addresses === 1);
+    // (the older one opens from its own copy first, and gives way by itself)
+    a.lay('weather'); await p.goto(`${its}/`); await ours(p).waitFor({ timeout: 60_000 }); const main = p.locator('#main'); for (const n of names) await main.getByRole('link', { name: n, exact: true }).waitFor(); await p.getByText('The older Weather still tells this device').waitFor(); assert.deepEqual(await kept(p), was);
+    assert.equal(await p.evaluate(() => hands.data.state.value), 'out'); assert.deepEqual(a.asked.filter((x) => x.who === 'web' && /^\/v2\/(moves|places|items)/.test(x.path)), []);
+    // (as that one sends it: functions/_wxpush.js, linkTo)
+    await p.evaluate(async () => { await (await navigator.serviceWorker.ready).update(); }); const alert = { title: 'Rain soon in Leeds', body: 'From about 14:20.', tag: 'rain', url: './?lat=53.8&lon=-1.55&name=Leeds' }, shown = await phone.show(p, alert); assert.equal(shown.title, alert.title);
+    await tap(p, alert.title); await until('it opens on Leeds', async () => { for (const x of c.pages()) if (await x.title().catch(() => '') === 'Weather in Leeds · Weather') return true; await p.goto(new URL(shown.url, `${its}/`).href); return false; }); assert.deepEqual(await kept(p), was);
+    a.back('weather'); await p.goto(`${its}/`); await until('it’s the older one again', async () => { if (await older(p).isVisible()) return true; await p.reload(); return false; }); await p.waitForTimeout(3000);
+    const now = await kept(p), at = (x: typeof was, k: string) => JSON.parse(x[k] ?? 'null') as Record<string, unknown>; assert.deepEqual(at(now, 'wx:places'), at(was, 'wx:places')); assert.equal(at(now, 'wx:acct').id, at(was, 'wx:acct').id); assert.equal(now['test:push'], was['test:push']); assert.deepEqual((at(now, 'wx:settings').notify as { places: unknown }).places, (at(was, 'wx:settings').notify as { places: unknown }).places); assert.deepEqual((await there()).data, had.data);
+    // (a page that's just gone over to a version doesn't to the same one again for ten minutes, so it's opened afresh)
+    // and given again, they turn them off there; nothing they have with their account changes
+    a.lay('weather'); await p.close(); p = await c.newPage(); await p.goto(`${its}/`); await ours(p).waitFor({ timeout: 60_000 }); await p.getByRole('button', { name: 'Turn them off' }).click(); await p.getByText('This device won’t be told any more').waitFor(); assert.equal((await kept(p))['test:push'], null); assert.deepEqual((await there()).data, had.data); for (const n of names) await p.locator('#main').getByRole('link', { name: n, exact: true }).waitFor();
+  } catch (e) { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/weather-alone-gen1.png` }).catch(() => {}); throw e; } finally { a.back('weather'); await c.close(); await there({ base: (await there()).ver, data }); }
+});

@@ -45,8 +45,9 @@ export async function calls(site, run, enough = 0) {
 function statusOf(site, at = join(root, 'services/status/wrangler.jsonc')) { if (!existsSync(at)) return null; const all = jsonc(readFileSync(at, 'utf8')); return (site.env ? all.env[site.env] : all).d1_databases[0].database_name; }
 
 /** What the owner has let by, by a step: { week: until when it needn't have been here for a week, without: { n: how many people may be left with it only in the older one, until } }.
- *  Each is a word of its own, and neither stands for the other. It's written here only once they've said it, knowing what it does, with a day it ends. Nobody has, so nothing is. */
-export const OWNER_SAID = {};
+ *  Each is a word of its own, and neither stands for the other. It's written here only once they've said it, knowing what it does, with a day it ends.
+ *  Weather's: asked on 24 December 2026 whether to switch it once 2.8.2 is live and practised, "without waiting the week or for the other three people to be moved", and they said yes. */
+export const OWNER_SAID = { weather: { week: Date.parse('2026-12-31T09:25:00Z'), without: { n: 3, until: Date.parse('2026-12-31T09:25:00Z') } } };
 /** Everything that has to be so before a step, as { kind: 'switch' | 'done', what, how? }. 'switch' stops it.
  *  `returns`: the owner has said the return addresses are changed. `mac`: that Astra for Mac signs in here. `state`: where the backup and the practice are noted. */
 export async function before(site, step, { run = wrangler, fetch: get = fetch, now = Date.now(), state = STATE, returns = false, mac = false, status = statusOf(site), said: word = OWNER_SAID } = {}) {

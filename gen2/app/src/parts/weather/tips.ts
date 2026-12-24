@@ -10,7 +10,7 @@ export interface Tip { id: string; level: 'warn' | 'tip'; glyph: GlyphName; titl
 /** Gusts in km/h, rain in mm, and how it feels in °C. */
 const WINDY = 50, GALE = 62, DAMAGING = 80, POURING = 8, SOAKING = 20, HOT = 27, VERY_HOT = 32, BITTER = -5, UV_HIGH = 6;
 const top = (all: Hour[], of: (h: Hour) => number | undefined, way = 1) => all.reduce<Hour | undefined>((a, h) => { const v = of(h); return v === undefined ? a : a === undefined || way * v > way * of(a)! ? h : a; }, undefined);
-const feels = (h: Hour) => h.feels ?? h.temp, sum = (all: Hour[]) => all.reduce((n, h) => n + h.mm, 0), isWet = (h: Hour) => h.rain || h.mm >= .1;
+const feels = (h: Hour) => h.feels ?? h.temp, sum = (all: Hour[]) => all.reduce((n, h) => n + h.mm, 0), /** As the page has it: core says which hours are wet, and a trace isn't. */ isWet = (h: Hour) => h.rain;
 /** "this afternoon", "tonight", "tomorrow morning", "overnight", "on Friday evening" */
 function when(h: { at: string }, zone: string, now: number): string {
   const day = dayAt(zone, h.at), today = dayAt(zone, now), n = Number(timeAt(zone, h.at).slice(0, 2)), part = n < 6 ? 'night' : n < 12 ? 'morning' : n < 17 ? 'afternoon' : n < 21 ? 'evening' : 'night', small = n < 6;
@@ -43,7 +43,7 @@ export function tipsOf(f: Fcast, now: number, u: Units, commute: Commute | null)
   const today = dayAt(zone, now), late = timeAt(zone, now) >= '20:00', on = late ? addDays(today, 1) : today, [from, to] = ['07:00', '22:00'].map((t) => Date.parse(instantOn(zone, on, t))), out2 = all.filter((h) => { const t = Date.parse(h.at); return t >= Math.max(from!, Math.floor(now / HOUR) * HOUR) && t < to!; });
   if (out2.length) {
     const wets = out2.filter(isWet), likely = top(out2, (h) => h.chance), odds = (wets.length ? top(wets, (h) => h.chance) : likely)?.chance, one = wets[0] ?? likely, about = one && (late ? 'tomorrow' : at(one)), kind = wets.length && wets.every((h) => h.sky === 'snow') ? 'Snow' : 'Rain';
-    if (one && (wets.length || (odds ?? 0) >= 50)) add('umbrella', 'tip', 'drop', odds === undefined || odds >= 60 ? 'Take an umbrella' : 'Maybe an umbrella', `${kind} is likely ${about}${odds === undefined ? '' : `, with a ${odds}% chance`}.${wets.length ? ` ${cap(wet(sum(out2), u))} in all.` : ''}`);
+    if (one && (wets.length || (odds ?? 0) >= 50)) add('umbrella', 'tip', 'drop', odds === undefined || odds >= 60 ? 'Take an umbrella' : 'Maybe an umbrella', `${kind} is ${(odds ?? 100) >= 50 ? 'likely' : 'possible'} ${about}${odds === undefined ? '' : `, with a ${odds}% chance`}.${wets.length ? ` ${cap(wet(sum(out2), u))} in all.` : ''}`);
     else if (likely && (odds ?? 0) >= 25) add('umbrella', 'tip', 'drop', 'Maybe an umbrella', `There’s a ${odds}% chance of a shower ${late ? 'tomorrow' : at(likely)}. Most of the day stays dry.`);
     const lo = feels(top(out2, feels, -1)!), hi = feels(top(out2, feels)!), a = wearAt(lo), b = wearAt(hi), proof = [...wets.length ? ['waterproof'] : [], ...out2.some((h) => (h.gust ?? 0) >= 45) ? ['windproof'] : []];
     add('wear', 'tip', 'shoes', late ? 'What to wear tomorrow' : 'What to wear', `Feels like ${warmth(lo, u)}${Math.round(hi - lo) >= 3 ? ` to ${warmth(hi, u)}` : ''}: ${a}${a !== b && hi - lo >= 5 ? `, then ${b} later` : ''}.${proof.length ? ` Something ${listOf(proof)}.` : ''}`);

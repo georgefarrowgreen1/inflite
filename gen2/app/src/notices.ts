@@ -41,6 +41,10 @@ export async function notifying(): Promise<Notifying> {
 }
 /** Whether the first generation made it, which was told things at this address too. Nothing from here comes to one made with its key, and it's ./left/go.ts that asks for one of ours instead, and says so. */
 const theirs = async (s: PushSubscription) => { const its = en(s.options.applicationServerKey), key = its && await call('push.key').then((k) => k.key, () => null); return !!key && its !== key; };
+/** Whether the first generation still tells this browser of things, with nobody signed in here. (What was on for whoever has signed out ends with that, and is known until it has) */
+export const olderTells = async (): Promise<boolean> => able() && !me.peek() && !wanted() && may() === 'granted' && !!await (await worker())?.pushManager.getSubscription();
+/** Ends the address it was given. It's told so the next time it sends to it, and forgets it. */
+export const olderStops = (): Promise<void> => alone(async () => { if (await olderTells() && !await (await (await worker())!.pushManager.getSubscription())!.unsubscribe()) throw no('This browser wouldn’t turn them off. Check its settings.'); });
 /** Subscribes this browser and says so to InFlite, for `who` asked for it. `afresh`: the one it has isn't working. */
 async function subscribe(r: ServiceWorkerRegistration, who: string | undefined, afresh = false): Promise<void> {
   const still = async (s?: PushSubscription) => { if (!over(who)) return; await s?.unsubscribe(); throw no('You’ve been signed out here.'); };

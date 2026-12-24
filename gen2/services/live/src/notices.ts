@@ -64,7 +64,7 @@ export async function arrive(env: Env, d: Deps, j: Push): Promise<void> {
   const { account, note, at } = j, now = d.now(), tries = (j.tries ?? 0) + 1; if (now - at > DAY || note.until && ms(note.until) <= now) return;
   if (j.only === POST) return post(env, d, j);
   if (j.tries === undefined) { const v = await ruled(env, d, account, note); if (v === 'drop') return; if (v !== 'go') { if (await wants(env, account, now, note.kind === 'weather')) await hold(env, d, account, note, at, v); return; } }
-  const went = await notify(env, d, account, note, at, { one: j.only }), later = went.filter((w) => w.went === 'later');
+  const went = await notify(env, d, account, note, at, { one: j.only, last: tries >= TRIES }), later = went.filter((w) => w.went === 'later');
   if (later.length && tries < TRIES) await enqueue(env, later.map((w) => ({ body: { ...j, tries, only: w.hash }, delaySeconds: Math.max(w.seconds ?? 0, backoff(tries, d.random(), 30)) })));
   else for (const w of later) await stands(env, account, w, now);
   const reached = went.some((w) => w.went === 'sent'), safety = SAFETY[note.tag ?? ''];

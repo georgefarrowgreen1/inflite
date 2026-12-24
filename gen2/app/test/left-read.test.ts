@@ -1,7 +1,7 @@
 // What the first generation kept on a device, read back from what its own code wrote.
 import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict';
 import { LeftThing, NewItem } from '@inflite/contract';
-import { looks } from '../src/left/find.ts'; import { chatting, countOf, fits, goal, inWords, markOf, workOf, type Work } from '../src/left/read.ts'; import { handed, offer, notMine, add, spots, spotsIn } from '../src/left/places.ts'; import { notesIn } from '../src/left/state.ts';
+import { looks } from '../src/left/find.ts'; import { chatting, countOf, fits, goal, inWords, markOf, workOf, type Work } from '../src/left/read.ts'; import { handed, offer, notMine, add, putRight, spots, spotsIn, theirs } from '../src/left/places.ts'; import { notesIn } from '../src/left/state.ts';
 import { MAYA, TOM, WHO, caught, change, device, file, half, hex, its, letter, posted, reminder, type World } from './left-world.ts';
 
 let w: World; beforeEach(() => { w = device(); });
@@ -56,10 +56,20 @@ test('Chat, Fitness and Money are only said to have something when they do', asy
 const LEEDS = { name: 'Leeds', lat: 53.7996, lon: -1.5491 }, code = (v: unknown) => `#places=${Buffer.from(JSON.stringify(v)).toString('base64url')}`;
 test('places kept without signing in: what isn’t one is left out, and so is where someone was', () => {
   assert.deepEqual(spotsIn([LEEDS, { ...LEEDS, name: 'Leeds again' }, { name: 'Here', lat: 1, lon: 2, gps: true }, { name: '', lat: 1, lon: 1 }, { name: 'Off', lat: 91, lon: 1 }, null, 7]), [{ name: 'Leeds', lat: 53.8, lon: -1.55 }]); assert.deepEqual(spotsIn('no'), []);
-  assert.deepEqual(handed(code([{ ...LEEDS, name: 'Málaga' }])), [{ name: 'Málaga', lat: 53.8, lon: -1.55 }]); for (const bad of ['#places=', '#places=!!', '#places=e30', `#places=${'a'.repeat(5000)}`, '#x']) assert.deepEqual(handed(bad), []); assert.equal(handed(code(Array.from({ length: 40 }, (_, i) => ({ name: `P${i}`, lat: i, lon: i })))).length, 20);
+  assert.deepEqual(handed(code([{ ...LEEDS, name: 'Málaga' }])), [{ name: 'Málaga', lat: 53.8, lon: -1.55 }]); for (const bad of ['#places=', '#places=!!', '#places=e30', `#places=${'a'.repeat(5000)}`, '#x']) assert.deepEqual(handed(bad), []); assert.equal(handed(code(Array.from({ length: 40 }, (_, i) => ({ name: `P${i}`, lat: i, lon: i })))).length, 40);
 });
 test('places an account was keeping are that person’s, and come with their Weather: they’re never offered to whoever’s signed in', async () => {
   Object.assign(globalThis, { location: new URL('https://in.example/weather') }); w.small.setItem('wx:places', JSON.stringify([LEEDS])); w.small.setItem('wx:acct', JSON.stringify({ id: TOM, ver: 3 })); await offer(notesIn('theirs')); assert.deepEqual(spots.value, []);
+  // (they’re known, to be shown at Weather’s own address with nobody signed in, as they were there)
+  assert.deepEqual(theirs(), [{ name: 'Leeds', lat: 53.8, lon: -1.55 }]); assert.ok(w.small.getItem('wx:places') && w.small.getItem('wx:acct'), 'and stay as they were'); w.small.removeItem('wx:acct'); assert.deepEqual(theirs(), []);
+});
+test('fifty kept here are all offered, and a second address adds to what a first handed over', async () => {
+  Object.assign(globalThis, { location: new URL('https://in.example/weather'), history: { state: null, replaceState() {} } }); w.small.setItem('wx:places', JSON.stringify(Array.from({ length: 50 }, (_, i) => ({ name: `P${i}`, lat: i, lon: 1 })))); await offer(notesIn('fifty')); assert.equal(spots.value.length, 50);
+  w.small.removeItem('wx:places'); const n = notesIn('two'); for (const p of [LEEDS, { name: 'Lisbon', lat: 38.72, lon: -9.14 }]) { Object.assign(globalThis, { location: new URL(`https://in.example/weather${code([p])}`) }); await offer(n); } assert.deepEqual(spots.value.map((x) => x.name), ['Leeds', 'Lisbon']); spots.value = [];
+});
+test('one that was taken off or binned is one of their places again once it’s added', async () => {
+  const did: string[] = [], how = { restore: async (id: string) => { did.push(`restore ${id}`); }, save: async (id: string) => { did.push(`save ${id}`); } }, of = (x: object) => ({ id: 'plc_1', type: 'place', data: { lat: 1, lon: 1, saved: true }, ...x }) as never;
+  await putRight(of({}), how); assert.deepEqual(did, []); await putRight(null, how); assert.deepEqual(did, []); await putRight(of({ data: { lat: 1, lon: 1 } }), how); assert.deepEqual(did.splice(0), ['save plc_1']); await putRight(of({ deleted: '2026-12-01T00:00:00Z' }), how); assert.deepEqual(did.splice(0), ['restore plc_1']); await putRight(of({ deleted: '2026-12-01T00:00:00Z', data: {} }), how); assert.deepEqual(did, ['restore plc_1', 'save plc_1']);
 });
 test('with twenty handed over and twenty kept here, all forty are offered', async () => {
   const some = (n: number) => Array.from({ length: 20 }, (_, i) => ({ name: `P${n + i}`, lat: n + i, lon: 1 })); w.small.removeItem('wx:acct'); Object.assign(globalThis, { location: new URL(`https://in.example/weather${code(some(0))}`), history: { state: null, replaceState() {} } }); w.small.setItem('wx:places', JSON.stringify(some(30))); await offer(notesIn('forty')); assert.equal(spots.value.length, 40); spots.value = [];

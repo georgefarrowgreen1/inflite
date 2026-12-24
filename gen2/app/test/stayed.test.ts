@@ -131,6 +131,6 @@ test('how to have it on each kind of screen', () => {
 test('places are named, but not twenty of them', () => {
   assert.equal(placesSaid(['Leeds']), 'Leeds'); assert.equal(placesSaid(['Leeds', 'Lisbon', 'Girona']), 'Leeds, Lisbon and Girona'); assert.equal(placesSaid(['A', 'B', 'C', 'D', 'E', 'F']), 'A, B, C, D, E and F'); assert.equal(placesSaid(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']), 'A, B, C, D, E and 3 more');
 });
-test('a place they have already isn’t offered', () => {
-  const leeds = { name: 'Leeds', lat: 53.8, lon: -1.55 }, lisbon = { name: 'Lisbon', lat: 38.72, lon: -9.14 }; assert.deepEqual(newTo([leeds, lisbon], [{ lat: 53.79, lon: -1.54 }]), [lisbon]); assert.deepEqual(newTo([leeds], []), [leeds]);
+test('a place they have already isn’t offered, and one that’s only near it is', () => {
+  const leeds = { name: 'Leeds', lat: 53.8, lon: -1.55 }, lisbon = { name: 'Lisbon', lat: 38.72, lon: -9.14 }; assert.deepEqual(newTo([leeds, lisbon], [{ lat: 53.8003, lon: -1.5496 }]), [lisbon]); assert.deepEqual(newTo([leeds, lisbon], [{ lat: 53.79, lon: -1.54 }]), [leeds, lisbon], 'a mile off'); assert.deepEqual(newTo([leeds], []), [leeds]);
 });

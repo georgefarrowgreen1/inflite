@@ -76,8 +76,8 @@ export async function placeOf(site, get = fetch) {
 
 /** The first release that knows both addresses. An older one answers inflite.ai as nowhere at all. */
 export const KNOWS = '2.5.0';
-/** The first that knows a step's address: Weather by itself came later. */
-export const NEWEST = '2.8.1', knowsOf = (step) => step in BY_ITSELF ? NEWEST : KNOWS;
+/** The first that may be at a step's address: Weather by itself came later. (2.8.1 answers there too, but loses a place kept near one of the account's, and shows an older account's to nobody) */
+export const NEWEST = '2.8.2', knowsOf = (step) => step in BY_ITSELF ? NEWEST : KNOWS;
 export const atLeast = (v, least) => { const [a, b] = [v, least].map((x) => /^\d+(\.\d+){0,2}$/.test(x ?? '') ? [...x.split('.').map(Number), 0, 0] : null); return !!a && (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) >= 0; };
 /** Whether an address one app has by itself is all the first InFlite's just now, as someone outside sees it: its page's version is that one's, and /v2 there isn't answered by this one. Anything that can't be told counts as not. */
 async function olderAt(h, get) {
