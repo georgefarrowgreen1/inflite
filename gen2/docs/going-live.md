@@ -139,7 +139,7 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 | 2.3.1 | The first InFlite’s mail lives here, or has gone back while its domain is still answered for here |
 | 2.4.1 | Anyone’s training lives here. It lifts once they’ve gone back to the older Fitness, in Settings. Someone whose training began here has nowhere to go back to, so with them it’s for good |
 | 2.4.1 | Anyone’s training is part of the way here, or part of the way back. It’s soon over: when they next open Fitness, it finishes |
-| 2.5.1 | Anyone has started with a new key and their earlier one is put aside. It lifts when the last one’s 30 days are up, or it’s been opened |
+| 2.5.1 | Anyone has started with a new key and their earlier one is put aside. It lifts when it’s been opened, or the night after the last one’s 30 days are up, when what others locked to it to help them back in goes too |
 | 2.5.1 | Any of the older InFlite’s addresses is given to InFlite 2 (section 10). It lifts once they’re given back |
 
 - **What can’t be checked counts.** If Cloudflare doesn’t answer the question, try again before anything else.
@@ -172,7 +172,7 @@ It goes out after 2.4.2, to `2.inflite.ai` alone, and has to be right there for 
 
 **By hand, that’s one command for each site**, from `gen2`, signed in to Cloudflare. It offers to add the database to a file: say no. Its id goes nowhere, as every database of InFlite 2’s own is found by its name. There are no new secrets, queues, file stores or addresses.
 
-The release does the rest itself: `0009_people` and `0010_back_again` for `identity`, `0004_older_key` for `mail`, and `0001_doors` for `doors`. They only add, so 2.4.2 works with all of them. Any that joined 2.5.1 since this was written only add too: `ls services/*/migrations` beside 2.4.2’s says which.
+The release does the rest itself, every database before any Worker: `0009_people` and `0010_back_again` for `identity`, `0010_light` for `core`, `0004_older_key` for `mail`, and `0001_doors` for `doors`. They only add, so 2.4.2 works with all of them. The order matters for `core`: what 2.5.1 asks about training names an index that `0010_light` makes, and fails without it. Any that joined 2.5.1 since this was written only add too: `ls services/*/migrations` beside 2.4.2’s says which.
 
 **Where a build trigger in Cloudflare does the release**, it’s the trigger of one Worker, `inflite2-web`, and it has to run the whole release as its command, not that Worker’s own deploy. Cloudflare gives a build the name of the trigger’s Worker, and wrangler would send all nine under it. So the command takes that name away first:
 
@@ -206,7 +206,7 @@ A Worker that isn’t there yet, as `inflite2-doors` isn’t, is made as it’s 
 
 **Until `inflite.ai` moves**, leave these alone:
 
-- Looking for people with `tools/older/accounts.mjs live`, “Bring people across” and “Bring theirs across”. The first makes accounts for people who haven’t come. The last does nothing while `MOVES` is empty, and says that nothing can be moved.
+- Looking for people with `tools/older/accounts.mjs live`, “Bring people across” and “Bring theirs across”. The first makes accounts for people who haven’t come. The last isn’t offered while `MOVES` is empty, and the page says that moving things across hasn’t been opened yet.
 - `tools/switch.mjs` with `--go`, for any step.
 - “Stop using it”, on the page about the older InFlite. It can’t be pressed before then.
 - The return addresses at Google and the rest. People who use `2.inflite.ai` are sent back there, as now.
@@ -229,7 +229,7 @@ Put the trigger’s own command back afterwards. Going back with Cloudflare’s 
 
 It refuses, and changes nothing, in two cases:
 
-- Somebody has started with a new key. 2.4.2 doesn’t know of the earlier one, so couldn’t open it for them, or put it away when its time is up. It lifts by itself (the table above). To know beforehand: `npx wrangler d1 execute inflite2-identity --remote --env="" --command "SELECT count(*) AS n FROM old_keys"` in `services/identity`.
+- Somebody has started with a new key. 2.4.2 doesn’t know of the earlier one, so couldn’t open it for them, or put it away when its time is up. It lifts by itself (the table above). To know beforehand: `npx wrangler d1 execute inflite2-identity --remote --env="" --command "SELECT count(*) AS n FROM (SELECT 1 FROM old_keys UNION ALL SELECT 1 FROM wraps WHERE shut IS NOT NULL)"` in `services/identity`.
 - An older address is given to InFlite 2, or that can’t be read.
 
 What holds it at an earlier release (the table above) never stops it going back to 2.4.2.
@@ -240,8 +240,11 @@ What holds it at an earlier release (the table above) never stops it going back 
 
 - The new tables and columns stay. 2.4.2 doesn’t look at them, and 2.5.1 finds them as they were.
 - A code or a link that was sent stops working in 2.4.2, and it has no page for either. Someone who was in the middle of getting back in has to wait, or use a recovery key.
+- Someone who came back by a code or a link and hasn’t made a passkey yet stays signed in, but can’t make one in 2.4.2, which asks for a passkey first. So look before going back, in `services/identity`, and ask whoever it is to make one: `npx wrangler d1 execute inflite2-identity --remote --env="" --command "SELECT count(*) AS n FROM accounts a WHERE EXISTS (SELECT 1 FROM backs b JOIN sessions s ON s.id = b.session WHERE b.account = a.id) AND NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = a.id)"`. Settings, People says how each person would get back in.
+- An email that says somebody has asked to start with a new key goes up to ten minutes after they ask. One that hasn’t gone by then never does: 2.4.2 tells their devices again instead.
 - What was written on the contact page is kept, but nobody can read it until 2.5.1 is back.
-- Someone whoever runs InFlite has removed still goes when their fourteen days are up. 2.4.2 doesn’t know who asked, and takes it as their own doing.
+- Someone whoever runs InFlite has removed still goes when their fourteen days are up. 2.4.2 doesn’t know who asked, and takes it as their own doing, so it lets them keep their account. If they do, remove them again in 2.5.1.
+- Someone who was brought and first signs in while it’s 2.4.2 isn’t noted as having come. 2.5.1 sees that they have the next time they open it, or that night.
 - An email that has gone out has gone.
 
 **One address of the first generation’s.** The iPhone app needs `inflite.ai/.well-known/apple-app-site-association` to come from `web`: iPhones read it to let the app use passkeys that belong to `inflite.ai`. The web app doesn’t need it. It comes with the rest of `inflite.ai`, when that address is given to InFlite 2 (the step called `home` in `tools/doors.mjs`), and until then the iPhone app can’t use anyone’s passkeys.
