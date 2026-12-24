@@ -187,6 +187,12 @@ test('a name that was only tried on isn’t taken for theirs while someone else 
   // (the real one's name was changed on a phone that's lost, and another Maya's still here)
   await quiet(w, p, 60 * DAY); await w.db.prepare('UPDATE accounts SET created = created - ?').bind(60 * DAY).run(); await join(w); await rename(await who(w, p), 'Zed'); assert.deepEqual([await sees(b), await sees(c)], [[p.id], []]); assert.ok(h.id);
 });
+test('stopped by the account’s own, whoever had answered hears of it at once, before they’ve let anyone in or after', async () => {
+  for (const yes of [false, true]) {
+    const w = world(), { a, h, p, b } = await trusting(w), s = await asking(w, 'Maya', 'Tom'), on = await answered(w, h, p.id); if (yes) assert.equal(codeOf(await on.help(await s.words())), 'fine');
+    const r = await w.t.call(a, 'recover.refuse', { params: { id: s.id } }); assert.ok(r.ok && r.touched!.some((t) => t.space === h.id && t.kind === 'account'), `let in: ${yes}`); assert.deepEqual((await w.t.ok(b, 'recover.asks')).asks, []);
+  }
+});
 test('when someone else has answered, they aren’t asked the next time', async () => {
   const w = world(), { p, h, b } = await trusting(w), eve = await join(w), pal = await join(w, 'Tom'), c = await who(w, pal); await trust(w, eve, pal); const sees = async (a: Actor) => (await w.t.ok(a, 'recover.asks')).asks.map((x) => [x.account, x.taken]);
   const one = await asking(w, 'Maya', 'Tom'); await answered(w, pal, eve.id); assert.deepEqual(await sees(b), [[p.id, true]]); assert.deepEqual(await sees(c), [[eve.id, false]]);
