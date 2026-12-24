@@ -1,5 +1,5 @@
 import type { Actor, Api, Connector, CrossJob, Found, FoundJob, MarkJob, RouteName, SendJob, ServiceBinding, StopJob, Telling, Touched } from '@inflite/contract';
-import { Refused, type AnswerOf, type BodyOf, type ParamsOf, type QueryOf } from '@inflite/contract';
+import { Refused, TryLater, type AnswerOf, type BodyOf, type ParamsOf, type QueryOf } from '@inflite/contract';
 import { faultOf, newId, type Gen1Env } from '@inflite/server';
 import type { Account } from './account.ts';
 
@@ -77,5 +77,7 @@ export async function actorOf(env: Env, account: string, via: 'connector' | 'sys
 export const system = (account: string): Actor => ({ account, name: 'InFlite', role: 'member', via: 'system', access: 'live', scopes: '*', fresh: false, zone: 'UTC' });
 /** What broke, for the log: never what it said, which could be someone's. */
 export const broke = (where: string, e: unknown, more: Record<string, string | number> = {}) => console.error(JSON.stringify({ service: 'live', where, ...faultOf(e), ...more }));
+/** The older InFlite is only away or busy: that passes by itself, so nobody waits longer than this from one try to the next, in seconds, unless it asked for longer itself. */
+export const AWAY = 600, isAway = (e: unknown) => e instanceof TryLater || e instanceof Refused && ['source_down', 'busy', 'slow_down', 'changed_elsewhere'].includes(e.code);
 /** How long to wait after so many failures: doubling to a ceiling, and spread out so that everyone doesn't come back at once. */
 export const backoff = (fails: number, random: number, first = 60, most = 6 * 3600) => Math.round(Math.min(most, first * 2 ** Math.max(0, Math.min(fails, 30) - 1)) * (0.5 + random / 2));

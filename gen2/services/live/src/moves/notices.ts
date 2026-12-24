@@ -4,7 +4,7 @@
 // said themselves of either, already, stands. (./morning.ts does the one, and core the others: services/core/src/weather/choices.ts)
 import { MoveId, Refused, TryLater, type Actor } from '@inflite/contract';
 import { mayMove, moverOf, rowsIn, stir, type Hands } from '../moving.ts';
-import { actorOf, asking, backoff, broke, system } from '../types.ts';
+import { AWAY, actorOf, asking, backoff, broke, isAway, system } from '../types.ts';
 import { canTell } from './diary.ts';
 import { isMust } from './must.ts';
 
@@ -17,13 +17,13 @@ export function ringNotices(h: Hands, visitor?: Actor, after = 0): void {
 }
 /** When to try again. Null: it's done, or it's as well to wait until something changes. */
 export async function notices(h: Hands): Promise<number | null> {
-  const actor = await actorOf(h.env, h.account, 'connector'); if (!actor || !await canTell(h.env, h.account)) return null; let next = Infinity, wait = 0, failed = false, off = false;
+  const actor = await actorOf(h.env, h.account, 'connector'); if (!actor || !await canTell(h.env, h.account)) return null; let next = Infinity, wait = 0, failed = false, off = false, most = AWAY;
   const go = async (area: MoveId, work: () => Promise<number | null>) => {
-    if (!comes(h, area, actor)) return; try { next = Math.min(next, await work() ?? Infinity); } catch (e) { h.signal.throwIfAborted(); failed = true; if (e instanceof TryLater) wait = Math.max(wait, e.seconds); else if (e instanceof Refused) wait = Math.max(wait, e.extra.retry ?? 0); else broke('move', e, { area: NOTICES }); }
+    if (!comes(h, area, actor)) return; try { next = Math.min(next, await work() ?? Infinity); } catch (e) { h.signal.throwIfAborted(); failed = true; if (!isAway(e)) most = 3600; if (e instanceof TryLater) wait = Math.max(wait, e.seconds); else if (e instanceof Refused) wait = Math.max(wait, e.extra.retry ?? 0); else broke('move', e, { area: NOTICES }); }
   };
   await go('diary', () => h.morning(actor)); h.signal.throwIfAborted(); await go('weather', async () => { off = !await sky(h, actor); return null; });
   if (!failed) { h.remember(FAILS, null); /* (and what's off here may be on by the next time they're here) */ h.remember(NEXT, off ? null : String(h.d.now() + HOUR)); return next === Infinity ? null : next; }
-  const fails = Number(h.recall(FAILS) ?? 0) + 1; h.remember(FAILS, String(fails)); h.remember(NEXT, null); return Math.min(next, h.d.now() + 1000 * Math.max(wait, backoff(fails, h.d.random(), 60, 3600)));
+  const fails = Number(h.recall(FAILS) ?? 0) + 1; h.remember(FAILS, String(fails)); h.remember(NEXT, null); return Math.min(next, h.d.now() + 1000 * Math.max(wait, backoff(fails, h.d.random(), 60, most)));
 }
 /** Rain, warnings and the sun, once their places are here. False: weather's notices are off here, so they'd be told by nobody, and the older one goes on. */
 async function sky(h: Hands, actor: Actor): Promise<boolean> {

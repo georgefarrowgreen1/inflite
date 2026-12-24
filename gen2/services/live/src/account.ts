@@ -25,7 +25,7 @@ import { fitnessTime, rides, type Lent } from './rides.ts';
 import { Stopped, apiFor, bytes } from './runtime.ts';
 import { publicUrl } from './safe.ts';
 import { enqueue, tellAll } from './tell.ts';
-import { actorOf, asking, backoff, broke, system, type Deps, type Env, type Op, type Said, type Tell } from './types.ts';
+import { AWAY, actorOf, asking, backoff, broke, isAway, system, type Deps, type Env, type Op, type Said, type Tell } from './types.ts';
 import { weatherTime } from './weather.ts';
 
 const OPS: Op[] = ['tell', 'end', 'look', 'start', 'back', 'set', 'stop', 'receive', 'devices', 'mailOut', 'mailMark', 'quiet', 'wake', 'nudge', 'held', 'move', 'moveAll', 'startAll', 'goOn', 'notNow', 'peek', 'answer', 'goBack', 'stir', 'mornings', 'depart', 'remove'];
@@ -309,7 +309,7 @@ export class Account {
       if (!r && !here.has(c.id) && c.kind === 'inflite' && c.signIn.how === 'none' && !c.soon && actor.gen1) { await this.env.DB.prepare("INSERT INTO connections (account, id, state, made) VALUES (?1, ?2, 'on', ?3) ON CONFLICT DO NOTHING").bind(this.account, c.id, now).run(); r = await rowOf(this.env, this.account, c.id) ?? undefined; }
       if (r?.state === 'ending') this.sooner(`end:${c.id}`, now);
       if (!live(r ?? null) || !c.pull && !c.push) continue;
-      const name = `sync:${c.id}`; if ([...this.runs].some((x) => x.id === c.id && x.full) || this.recall(`begun:${c.id}`)) continue; if (this.due(name) === undefined) this.timer(name, now); else if (this.recall(`off:${c.id}`)) this.sooner(name, now); else if (!r!.fails && now - (r!.last ?? 0) > (here.has(c.id) ? HOUR / 2 : Math.min(every(c) * MIN / 2, c.kind === 'inflite' ? MIN : 5 * MIN))) this.sooner(name, now);
+      const name = `sync:${c.id}`; if ([...this.runs].some((x) => x.id === c.id && x.full) || this.recall(`begun:${c.id}`)) continue; if (this.due(name) === undefined) this.timer(name, now); else if (this.recall(`off:${c.id}`)) this.sooner(name, now); else if (actor.gen1 && this.recall(`out:${c.id}`)) { this.forget(`out:${c.id}`); this.sooner(name, now); } else if (!r!.fails && now - (r!.last ?? 0) > (here.has(c.id) ? HOUR / 2 : Math.min(every(c) * MIN / 2, c.kind === 'inflite' ? MIN : 5 * MIN))) this.sooner(name, now);
     }
     this.sooner('rules', now + 30e3); if (this.due('tidy') === undefined) this.timer('tidy', now + DAY * this.d.random());
     if (this.recall('devices')) for (const t of ['alerts', 'morning', 'prices']) if (this.due(t) === undefined) this.timer(t, now);
@@ -553,7 +553,7 @@ export class Account {
         try { const r = await c.push!({ change: { did, item, before }, api }); inARow = 0; sent++; await say({ ok: true, ref: r?.ref, updated: r?.updated }); } catch (e) {
           if (e instanceof Stopped) throw e;
           if (e instanceof SignedOut) { await say({ ok: false, again: 30 }); throw e; }
-          if (e instanceof TryLater) { inARow++; await again(Math.max(e.seconds, backoff(tries + 1, this.d.random()))); if (inARow === 3) break; continue; }
+          if (e instanceof TryLater) { inARow++; await again(Math.max(e.seconds, backoff(tries + 1, this.d.random(), 60, c.kind === 'inflite' ? AWAY : undefined))); if (inARow === 3) break; continue; }
           if (e instanceof Refused && !['broken', 'source_down', 'busy', 'slow_down'].includes(e.code)) { if (e.code === 'source_signed_out') { await say({ ok: false, again: 30 }); throw e; } await say({ ok: false, message: e.message.slice(0, 300) }); continue; }
           // (one that breaks each time is given up on, and says so; the ones behind it aren't kept waiting)
           if (!(e instanceof Refused)) broke('push:item', e, { connector: c.id });
@@ -597,10 +597,12 @@ export class Account {
       if (c.kind === 'mail' && this.env.MAIL) await asking(this.env.MAIL, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: row.who ?? '', state: 'signed-out' } }).catch((x) => broke('mail.box', x));
       this.noteConnections(); return;
     }
-    const wait = e instanceof TryLater ? e.seconds : e instanceof Refused ? e.extra.retry ?? 0 : 0, quiet = out || e instanceof TryLater || (e instanceof Refused && ['source_down', 'busy', 'slow_down'].includes(e.code)), fails = row.fails + 1;
+    const wait = e instanceof TryLater ? e.seconds : e instanceof Refused ? e.extra.retry ?? 0 : 0, quiet = out || e instanceof TryLater || (e instanceof Refused && ['source_down', 'busy', 'slow_down'].includes(e.code)), fails = row.fails + 1, old = c.kind === 'inflite', most = old && isAway(e) ? AWAY : undefined;
+    // (there's nothing of the connection's own for them to sign in to: it's asked again as soon as they're here and signed in there)
+    if (old && out) this.remember(`out:${c.id}`, '1'); else if (old) this.forget(`out:${c.id}`);
     if (!quiet) broke('sync', e, { connector: c.id });
-    if (!full) { this.sooner('out', now + Math.max(wait, backoff(fails, this.d.random())) * 1000); return; }
-    const next = now + Math.max(wait * (1 + this.d.random() / 10), backoff(fails, this.d.random())) * 1000, said = e instanceof Refused && e.code === 'cannot' ? e.message : quiet ? `${c.name} isn’t answering. InFlite will keep trying.` : `${c.name} sent something InFlite couldn’t read. It will keep trying.`;
+    if (!full) { this.sooner('out', now + Math.max(wait, backoff(fails, this.d.random(), 60, most)) * 1000); return; }
+    const next = now + Math.max(wait * (1 + this.d.random() / 10), backoff(fails, this.d.random(), 60, most)) * 1000, said = e instanceof Refused && e.code === 'cannot' ? e.message : quiet ? `${c.name} isn’t answering. InFlite will keep trying.` : `${c.name} sent something InFlite couldn’t read. It will keep trying.`;
     // (failing again and again from the same place: perhaps the place is what's wrong, so once, begin again from the start)
     const afresh = !quiet && fails === 5; if (afresh) this.forget(`whole:${c.id}`);
     await this.env.DB.prepare(`UPDATE connections SET fails = ?3, state = CASE WHEN ?3 >= 3 THEN 'failing' ELSE state END, note = CASE WHEN ?3 >= 3 THEN ?4 ELSE note END, next = ?5${afresh ? ', cursor = NULL' : ''} WHERE account = ?1 AND id = ?2 AND paused = 0 AND state IN ('on', 'failing')`).bind(this.account, c.id, fails, said, Math.round(next)).run();

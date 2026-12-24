@@ -43,7 +43,7 @@ async function hushed(h: Hands, actor: Actor): Promise<boolean> {
   } catch (e) { if (!(e instanceof Refused)) broke('hush', e, { area: 'mail' }); return false; }
 }
 /** Not finished with, then. `hush` is looked at again as soon as they've a device: `perhaps`, in ../moving.ts. */
-const loud = async (h: Hands, w: Went): Promise<Partial<Went>> => { if (w.step !== 'done') return {}; const can = await canTell(h.env, h.account); return { step: 'hush', ...can ? { again: HOUR } : { again: null, needs: 'notify', note: w.note ?? LOUD } }; };
+const loud = async (h: Hands, w: Went): Promise<Partial<Went>> => { if (w.step !== 'done') return {}; const can = await canTell(h.env, h.account); return { step: 'hush', ...can ? { again: 10 * MIN } : { again: null, needs: 'notify', note: w.note ?? LOUD } }; };
 export const mail: Mover = {
   parts: [{ id: 'mail', name: 'Mail' }], name: 'mail',
   /** (nobody but the owner has any there) */ bare: async (_, actor) => actor.role !== 'owner',

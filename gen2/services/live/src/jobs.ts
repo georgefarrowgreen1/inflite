@@ -10,7 +10,7 @@ import { arrive } from './notices.ts';
 import { letGo } from './running.ts';
 import { stop } from './stop.ts';
 import { tellAll } from './tell.ts';
-import { actorOf, backoff, broke, inside, type Deps, type Env, type Job } from './types.ts';
+import { AWAY, actorOf, backoff, broke, inside, isAway, type Deps, type Env, type Job } from './types.ts';
 
 const TRIES = 8;
 interface Letter { id?: string; body: Job; attempts: number; ack(): void; retry(o?: { delaySeconds?: number }): void }
@@ -40,7 +40,7 @@ export async function work(batch: { messages: readonly Letter[] }, env: Env, d: 
     const j = m.body; if (j?.do === 'hooks' && !j.received?.length) { if (looked.has(j.account)) return m.ack(); looked.add(j.account); }
     try { await one(env, d, j, m.attempts >= TRIES); m.ack(); } catch (e) {
       const later = e instanceof TryLater ? e.seconds : e instanceof Refused ? e.extra.retry ?? 0 : 0; if (!(e instanceof Refused) && !(e instanceof TryLater)) broke(`job:${j?.do}`, e);
-      const again = () => m.retry({ delaySeconds: Math.min(43200, Math.max(later, backoff(m.attempts, d.random(), 10, 3600))) }); if (m.attempts < TRIES) return again();
+      const again = () => m.retry({ delaySeconds: Math.min(43200, Math.max(later, backoff(m.attempts, d.random(), 10, j?.do === 'cross' && isAway(e) ? AWAY : 3600))) }); if (m.attempts < TRIES) return again();
       // (one that can't even be written down goes on, to the queue that's for those: ./running.ts, `buried`)
       try { broke(`job:${j?.do}`, { name: 'given up' }); await letGo(env, d, m.id ?? newId('job'), j, e); m.ack(); } catch (x) { broke('given up', x); again(); }
     }

@@ -25,7 +25,7 @@ import { photo } from './moves/photo.ts';
 import { weather } from './moves/weather.ts';
 import { tell } from './notices.ts';
 import { Stopped } from './runtime.ts';
-import { actorOf, backoff, broke, inside, type Deps, type Env } from './types.ts';
+import { AWAY, actorOf, backoff, broke, inside, isAway, type Deps, type Env } from './types.ts';
 
 export type Move = AnswerOf<'moves.list'>['moves'][number];
 export type Offer = NonNullable<AnswerOf<'moves.list'>['offer']>; export type Looked = AnswerOf<'moves.look'>;
@@ -251,10 +251,10 @@ export async function perhaps(h: Hands, needs: 'notify' | 'calendars' | 'resume'
 const SIGN_IN = 'Sign in to the older InFlite once to carry on.', signedOut = (r: MoveRow) => r.note === SIGN_IN;
 /** What a step that couldn't be done means. What has moved stays moved, whatever goes wrong after. */
 function trouble(h: Hands, r: MoveRow, e: unknown, fails: number): Went {
-  const code = e instanceof Refused ? e.code : null, soon = Math.max(e instanceof TryLater ? e.seconds : e instanceof Refused ? e.extra.retry ?? 0 : 0, backoff(fails, h.d.random(), 60, 6 * 3600)), past = r.state === 'moved' || r.state === 'returning';
+  const code = e instanceof Refused ? e.code : null, soon = Math.max(e instanceof TryLater ? e.seconds : e instanceof Refused ? e.extra.retry ?? 0 : 0, backoff(fails, h.d.random(), 60, isAway(e) ? AWAY : 6 * 3600)), past = r.state === 'moved' || r.state === 'returning';
   if (e instanceof SignedOut || code === 'source_signed_out') return past ? { note: r.state === 'moved' ? r.note : SIGN_IN, again: Math.max(soon, 3600) } : { state: 'waiting', note: SIGN_IN, again: Math.max(soon, 3600) };
   // (one that isn't asked again for a while stands still till then, so it's said at once, as carry.ts does)
-  if (e instanceof TryLater || code !== null && ['source_down', 'busy', 'slow_down', 'changed_elsewhere'].includes(code)) return fails < 3 && soon < 240 || r.state === 'moved' ? { again: soon } : { ...past ? {} : { state: 'waiting' as const }, note: 'The older InFlite isn’t answering. This carries on when it does.', again: soon };
+  if (isAway(e)) return fails < 3 && soon < 240 || r.state === 'moved' ? { again: soon } : { ...past ? {} : { state: 'waiting' as const }, note: 'The older InFlite isn’t answering. This carries on when it does.', again: soon };
   if (!(e instanceof Refused)) broke('move', e, { area: r.area, part: r.part, step: r.step });
   if (r.state === 'moved') return { again: Math.max(soon, 600) };
   if (code === 'cannot' && r.state !== 'returning') return { state: 'stuck', note: (e as Refused).message, again: null };

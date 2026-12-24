@@ -164,6 +164,12 @@ test('1.0 stopping part way, and not to be asked again for five minutes, is said
   // (and on the way back, where it's no longer said once it answers)
   const y = await moved(), said = async () => (await rows(y, "SELECT note FROM moves WHERE part = 'gen1-reminders'"))[0]!.note; y.old.before = () => { throw new TryLater(300); }; await y.back(); await y.pass(MIN); assert.equal(await said(), say); let after: Promise<unknown> | undefined; y.old.before = undefined; const back = y.w.core['source.back']!; y.w.core['source.back'] = ((c: Parameters<typeof back>[0]) => { if ((c.body as unknown as { connector: string }).connector === 'gen1-reminders') after ??= said(); return back(c); }) as typeof back; await y.pass(HOUR); assert.deepEqual(await y.states(), OFFERED); assert.equal(await after, null);
 });
+test('1.0 away for a day: whatever’s waiting asks again within ten minutes every time, moving or back again, and goes on within ten of its return', async () => {
+  const x = await moving(), at: number[] = []; x.old.before = () => { at.push(x.w.now()); throw new TryLater(120); }; await x.visit(); await x.pass(DAY); at.sort((a, b) => a - b); const gaps = at.slice(1).map((t, i) => t - at[i]!); assert.ok(at.length > 100 && Math.max(...gaps) <= 11 * MIN, String(Math.max(...gaps) / MIN));
+  x.old.before = undefined; await x.pass(15 * MIN); assert.deepEqual(await x.states(), ALL);
+  // (one it asks for itself is kept to, however long)
+  const y = await moving(), then: number[] = []; y.old.before = () => { then.push(y.w.now()); throw new TryLater(3000); }; await y.visit(); await y.pass(5 * HOUR); const first = then[0]!; assert.ok(then.every((t) => t < first + MIN || t >= first + 3000e3), String(then.map((t) => (t - first) / MIN)));
+});
 test('signed out there: it says so, and carries on as soon as they’ve been', async () => {
   const x = await moving({ moves: 'diary:ask' }); await x.start(); const { gen1, ...out } = x.ada(); x.w.actors.acc_ada = out; await x.pass(2 * HOUR); const { moves } = await x.w.t.ok(out, 'moves.list'); assert.ok(moves[0]!.parts.every((p) => p.state === 'waiting' && p.note === 'Sign in to the older InFlite once to carry on.')); x.w.actors.acc_ada = { ...out, gen1 }; await x.visit(); await x.pass(1000); assert.deepEqual(await x.states(), ALL);
 });
