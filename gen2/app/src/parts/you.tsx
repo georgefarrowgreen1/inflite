@@ -23,7 +23,7 @@ export function useNotifying(): { state: Notifying | null; turn(on: boolean): Pr
 const NOTIFYING: Record<Notifying, string> = {
   on: 'On. Reminders, the morning summary and anything waiting for you come here.', off: 'Off. Your browser will ask you to allow it.', lost: 'Off. This browser stopped them by itself. Turn them on again.',
   blocked: 'Turned off in this browser’s settings. Allow notifications for this address there, then come back.', install: 'On an iPhone or iPad, add InFlite to your Home Screen first: choose Share, then Add to Home Screen, and open it from there.', cannot: 'This browser can’t show notifications. Try your phone.',
-  refused: 'Turned off for InFlite in this iPhone’s Settings. Allow them there, then come back.', soon: 'Notifications in the app aren’t set up yet. Your other devices can still have them.', older: 'The older Weather tells this device.',
+  refused: 'Turned off for InFlite in this iPhone’s Settings. Allow them there, then come back.', soon: 'Notifications in the app aren’t set up yet. Your other devices can still have them.', older: 'The older Weather may still tell this device.',
 };
 export const notifyingSaid = (state: Notifying): string => state === 'off' && inApp() ? 'Off. This iPhone will ask you to allow it.' : NOTIFYING[state];
 const HERE = 'Notifications on this device';

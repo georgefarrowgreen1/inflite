@@ -315,8 +315,8 @@ Live’s address has a route of the older InFlite’s own over it already, so st
    await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: await crypto.subtle.exportKey('raw', k.publicKey) });
    ```
 
-   Open it again: it says the older Weather still tells this device. **Turn them off**, and open it once more: it doesn’t say so, and `await (await navigator.serviceWorker.ready).pushManager.getSubscription()` is `null`.
-8. **And signed in.** Make them again as in 7, sign in, and turn notifications on for Weather. A test arrives, once. Sign out: it doesn’t say the older one still tells this device.
+   Open it again: it says the older Weather may still tell this device. **Turn them off**, and open it once more: it doesn’t say so, and `await (await navigator.serviceWorker.ready).pushManager.getSubscription()` is `null`.
+8. **And signed in.** Make them again as in 7, sign in, and turn notifications on for Weather. A test arrives, once. Sign out: it doesn’t say the older one may still tell this device.
 9. **Nobody loses a place.** Sign in, and have two places in the account: keep one, take the other off, and remove it for good from the bin. Sign out. Add a place about a mile from the one that’s kept, and the one that was removed. Sign in and press **Add them**: all three are in the account’s places, there and in InFlite.
 10. `node tools/switch.mjs next weather --back`: the older one’s page opens there again, and **Count what’s here** says 3, in the browser from 6 as well. The route to `inflite2-next-gen1` is there again (`node tools/switch.mjs next --look` says nothing of any other). Then give it once more, and what was added there is there.
 
