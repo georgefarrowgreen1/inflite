@@ -105,3 +105,8 @@ test('two days at a reading a second are worked out in a Worker’s room', () =>
   const most = ride(172_799), bytes = fit.fitFromActivity(most), run = `import * as f from ${JSON.stringify(new URL('../src/index.ts', import.meta.url).href)}; const c = []; for await (const x of process.stdin) c.push(x); const file = { kind: 'fit', bytes: new Uint8Array(Buffer.concat(c.splice(0))) }; const { spent } = await import(${JSON.stringify(new URL('./spent.ts', import.meta.url).href)}), ms = spent(), [w] = f.work(file, null, () => ({ ftp: 250, heart: 168 })); console.log(w.streams.n, w.load > 0, w.line.length < 60000, ms() < 20000);`;
   assert.equal(execFileSync(process.execPath, ['--max-old-space-size=100', '--input-type=module', '-e', run], { input: bytes, encoding: 'utf8', timeout: 300e3 }).trim(), '172800 true true true');
 });
+test('a recording whose times can’t be read is damaged, and not a ride of no length', () => {
+  // (each definition that says the time is a number says here that it’s words)
+  const b = fit.fitFromActivity(ride(600)); let told = 0; for (let i = 14; i < b.length - 3; i++) if (b[i] === 253 && b[i + 1] === 4 && b[i + 2] === 0x86) { b[i + 2] = 7; told++; } assert.ok(told); let at = 0; for (const v of b.subarray(0, -2)) { at ^= v; for (let k = 0; k < 8; k++) at = at & 1 ? at >> 1 ^ 0xA001 : at >> 1; } b[b.length - 2] = at & 255; b[b.length - 1] = at >> 8;
+  assert.throws(() => work({ kind: 'fit', bytes: b }, null, all), DAMAGED);
+});

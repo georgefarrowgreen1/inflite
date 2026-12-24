@@ -28,10 +28,10 @@ const to = (v: number, places: number) => Math.round(v * 10 ** places) / 10 ** p
 export function work(file: RideFile, sport: Sport | null, numbers: (start: number) => Used, stops = false): Worked[] {
   // (before any of 1.0's readers, always: they've no limits of their own, and this is where anyone's file comes in)
   if (file.kind === 'fit') soundFit(file.bytes); else if (file.kind !== 'streams') soundText(file.text); else soundStreams(file.streams);
-  let parts: (Read & { streams: Streams })[];
-  try { parts = readOf(file).map((a) => ({ ...a, streams: toStreams(a) })); }
+  let parts: (Read & { streams: Streams })[]; const damaged = () => new Error('This is damaged, or part of it is missing.');
+  try { parts = readOf(file).map((a) => { if (![a.start, ...a.s.t].every(Number.isFinite)) throw damaged(); return { ...a, streams: toStreams(a) }; }); }
   // (what 1.0 says for itself is in words. The rest is what happens to code that's given something it never expected)
-  catch (e) { if (e instanceof TypeError || e instanceof RangeError) throw new Error('This is damaged, or part of it is missing.'); throw e; }
+  catch (e) { if (e instanceof TypeError || e instanceof RangeError) throw damaged(); throw e; }
   // (somebody who says it was a run means the one there is; of three, each knows what it was)
   return parts.map((a) => { const own = a.sport as Sport, is = parts.length > 1 && !a.guessed ? own : sport ?? own; return workedOut({ ...a, sport: is, guessed: a.guessed && !sport }, is, numbers(a.start), stops); });
 }
