@@ -32,7 +32,8 @@ async function device(o: Partial<World> & { site?: string; path?: string; agent?
     if (p === '/v2/items' && m === 'GET') return r.fulfill(yes({ items: world.places, next: null }));
     if (p === '/v2/items' && m === 'POST') { if (world.slow) await new Promise((ok) => setTimeout(ok, world.slow)); if (!world.in) return r.fulfill(no(401, 'signed_out', 'Sign in to go on.')); if (world.no) return r.fulfill(world.no === 400 ? no(400, 'bad_request', 'That note is too long to keep.') : no(world.no, 'busy', 'InFlite is busy. Try again in a moment.')); const x = q.postDataJSON() as { id: string; title: string }; made.push(x.title); kept.set(x.id, { ...x, owner: 'acc_maya', space: 'me', source: 'inflite', links: [], sealed: false, version: 1, created: '2026-12-22T09:00:00.000Z', updated: '2026-12-22T09:00:00.000Z' }); return r.fulfill(yes({ item: kept.get(x.id), journal: 'jrn_2' })); }
     if (p.startsWith('/v2/items/') && m === 'GET' && kept.has(p.slice(10))) return r.fulfill(yes({ item: kept.get(p.slice(10)) }));
-    return r.fulfill(no(503, 'busy', 'Try again in a minute.'));
+    // (it says how long to wait, so nothing's asked for twice, and the page isn't left loading)
+    return r.fulfill({ ...yes({ error: { code: 'busy', message: 'Try again in a minute.', retry: 60, request: 'r' } }), status: 503 });
   });
   await c.routeWebSocket('**/*', () => {}); if (o.init) await c.addInitScript(o.init);
   if (o.icon) await c.addInitScript(() => { const was = globalThis.matchMedia.bind(globalThis); globalThis.matchMedia = (q: string) => q.includes('standalone') ? { ...was('all'), matches: true, addEventListener() {}, removeEventListener() {} } as unknown as MediaQueryList : was(q); });
