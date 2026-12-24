@@ -23,7 +23,7 @@ const cloud = (site: Site, over: Record<string, ReturnType<typeof said>> = {}) =
     throw new Error(`Nothing should ask for: ${line}`);
   }; return { run, asked };
 };
-const outside = (over: Record<string, Response> = {}) => (async (url: string) => over[url] ?? (url.includes('/gen2/') ? new Response('', { status: 401 }) : url === OLDER ? Response.json({ origins: ['https://chat.inflite.ai', 'https://2.inflite.ai', 'https://weather.inflite.ai'] }) : new Response(`{"webcredentials":{"apps":["${APP}"]}}`))) as unknown as typeof fetch;
+const outside = (over: Record<string, Response> = {}) => (async (url: string) => over[url] ?? (url.includes('/gen2/') ? new Response('', { status: 401 }) : url === OLDER ? Response.json({ origins: ['https://chat.inflite.ai', 'https://inflite.ai', 'https://weather.inflite.ai'] }) : new Response(`{"webcredentials":{"apps":["${APP}"]}}`))) as unknown as typeof fetch;
 /** A site as it's kept here, with the iPhone app named and each id in its place. */
 const asKept = (name = 'live', app = APP) => { const s = siteOf(name); for (const k of ['web', 'live']) s.services[k]!.vars.APPLE_APP = app; for (const d of Object.values(s.services).flatMap((x) => x!.d1_databases ?? [])) if (!d.migrations_dir) d.database_id = 'an-id'; return s; };
 /** The live site as it's joined to the first generation's own mail, whose database is known by this id, or by none. */
@@ -133,9 +133,9 @@ test('whether the first generation answers is told apart from not being able to 
   assert.ok(of(off.found, 'open').some((w) => w.startsWith('The first generation doesn’t answer'))); assert.ok(of(odd.found, 'unsure').includes('Whether the first generation answers InFlite 2.')); assert.ok(!of(odd.found, 'open').length);
 });
 test('the older passkeys work here once their own site says so, and both its Workers’ settings do', async () => {
-  const at = mkdtempSync(join(tmpdir(), 'ready-')), has = '{ "vars": { "HUB_ORIGINS": "https://inflite.ai, https://2.inflite.ai" } }', weather = '{ "vars": { "HUB_ORIGINS": "https://2.inflite.ai,https://weather.inflite.ai" } }', not = '{ // a word\n "vars": { "HUB_ORIGINS": "https://inflite.ai" } }', asked = async (worker: string, gfg: string, live?: Response) => {
+  const at = mkdtempSync(join(tmpdir(), 'ready-')), has = '{ "vars": { "HUB_ORIGINS": "https://os.inflite.ai, https://inflite.ai" } }', weather = '{ "vars": { "HUB_ORIGINS": "https://inflite.ai,https://weather.inflite.ai" } }', not = '{ // a word\n "vars": { "HUB_ORIGINS": "https://os.inflite.ai" } }', asked = async (worker: string, gfg: string, live?: Response) => {
     writeFileSync(join(at, 'wrangler.worker.jsonc'), worker); writeFileSync(join(at, 'wrangler.gfg.jsonc'), gfg); const { found } = await seen(named(), { repo: at, web: live ? { [OLDER]: live } : {} }); return found.filter((f) => /passkeys made at georgefarrowgreen\.com/i.test(f.what));
-  }, away = () => new Response('', { status: 503 }), old = () => Response.json({ origins: ['https://inflite.ai'] });
+  }, away = () => new Response('', { status: 503 }), old = () => Response.json({ origins: ['https://os.inflite.ai'] });
   try {
     const [one] = await asked(has, not, away()); assert.equal(one!.kind, 'open'); assert.match(one!.how!, /wrangler\.gfg\.jsonc/); assert.doesNotMatch(one!.how!, /worker/);
     const [other] = await asked(not, has); assert.equal(other!.kind, 'open'); assert.match(other!.how!, /wrangler\.worker\.jsonc/); assert.doesNotMatch(other!.how!, /gfg/);

@@ -18,7 +18,7 @@
   // the owner's mailbox stays in the first generation's Mail, and is shown from there
   "services": [{ "binding": "GEN1MAIL", "service": "inflite-email" }],
   // (HOME_DOMAIN: the owner's own domain. It's the same one, so an address someone chose is looked for before the owner's)
-  "vars": { "MAIL_DOMAIN": "inflite.ai", "HOME_DOMAIN": "inflite.ai", "ORIGIN": "https://2.inflite.ai", "ORIGINS": "https://2.inflite.ai,https://inflite.ai" },
+  "vars": { "MAIL_DOMAIN": "inflite.ai", "HOME_DOMAIN": "inflite.ai", "ORIGIN": "https://inflite.ai", "ORIGINS": "https://inflite.ai" },
   "secrets": { "required": ["KEEP_KEY"] },
   "triggers": { "crons": ["* * * * *"] },
 

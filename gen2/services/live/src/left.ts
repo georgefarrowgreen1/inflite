@@ -4,7 +4,7 @@ import type { AnswerOf, LeftThing } from '@inflite/contract';
 import { gen1Fetch, type Handlers } from '@inflite/server';
 import { broke, inside, type Deps, type Env } from './types.ts';
 
-const HERE = 'https://2.inflite.ai';
+const HERE = 'https://inflite.ai';
 /** The address they left from, when it's one of ours; otherwise the one there's always been. What asked is only ever compared, never believed. */
 export function homeOf(env: Pick<Env, 'ORIGIN' | 'ORIGINS'>, origin: string): string { return (env.ORIGINS ?? '').split(',').some((o) => o.trim() === origin && origin !== '') ? origin : env.ORIGIN ?? HERE; }
 

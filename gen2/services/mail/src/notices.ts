@@ -25,7 +25,7 @@ type Letter = BodyOf<'mail.notice'>; type Values = Letter['values'];
 interface Words { subject: string; title?: string; code?: string; say: string[]; go?: readonly [label: string, path: string]; /** a second, smaller one */ also?: readonly [label: string, path: string]; foot: string }
 
 /** Where a link in one leads: InFlite itself, and never an address that came with what was asked. */
-export function linkTo(env: Pick<Env, 'ORIGIN'>, path: string): string { const own = new URL(env.ORIGIN ?? 'https://2.inflite.ai'), to = new URL(path, own); return to.origin === own.origin ? to.href : own.href; }
+export function linkTo(env: Pick<Env, 'ORIGIN'>, path: string): string { const own = new URL(env.ORIGIN ?? 'https://inflite.ai'), to = new URL(path, own); return to.origin === own.origin ? to.href : own.href; }
 
 /** This InFlite, at the address it's at as a letter goes: what asked says, if that's one of its own, and otherwise the one it always has. */
 const sentFrom = (env: Env, at: string): Env => at && (env.ORIGINS ?? '').split(',').some((o) => o.trim() === at) ? { ...env, ORIGIN: at } : env;

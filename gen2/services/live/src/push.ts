@@ -34,7 +34,7 @@ export const endsAt = (n: Pick<Note, 'until' | 'ttl'>, at: number) => Math.min(a
 export async function sendTo(env: Env, d: Deps, sub: Sub, n: Note, at: number): Promise<Sent> {
   if (isApple(sub.endpoint)) return sendApple(env, d, sub, n, at);
   const post = (url: string, init: RequestInit) => reach(d, url, init, { check: (u) => { if (!pushable(u.href)) throw new Error('elsewhere'); }, wait: 10000, most: 64 * 1024 });
-  return push(sub, pack(n), { key: await vapid(env), contact: env.ORIGIN ?? 'https://2.inflite.ai', now: d.now(), until: endsAt(n, at), tag: n.tag, post, refused: (status) => broke('push', { name: 'refused', status }) });
+  return push(sub, pack(n), { key: await vapid(env), contact: env.ORIGIN ?? 'https://inflite.ai', now: d.now(), until: endsAt(n, at), tag: n.tag, post, refused: (status) => broke('push', { name: 'refused', status }) });
 }
 /** How it went with one device. `later`: its service asked to wait, or didn't answer, and says how many seconds. */
 export interface Went { hash: string; name: string; went: 'sent' | 'refused' | 'gone' | 'later'; seconds?: number; /** those of the same name that wait on this one, and are told if it never comes */ held?: string[] }

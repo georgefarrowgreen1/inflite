@@ -12,7 +12,7 @@
   // the first generation: only its bridge, functions/_gen2.js, asked with GEN2_KEY
   "services": [{ "binding": "GEN1", "service": "inflite-apps" }],
   // ORIGINS: every address of ours, where a passkey may be used. Links go to the one that asked, or to the first
-  "vars": { "RP_ID": "inflite.ai", "ORIGINS": "https://2.inflite.ai,https://inflite.ai,https://weather.inflite.ai" },
+  "vars": { "RP_ID": "inflite.ai", "ORIGINS": "https://inflite.ai,https://weather.inflite.ai" },
   // KEEP_KEY locks first-generation sign-ins at rest: never change it. OWNER_GEN1 is the owner's first-generation account.
   "secrets": { "required": ["GEN2_KEY", "KEEP_KEY", "OWNER_GEN1"] },
   "triggers": { "crons": ["17 3 * * *"] },

@@ -6,7 +6,7 @@ export interface Env extends Gen1Env {
   KEEP_KEY: string;
   /** whose passkeys these are: inflite.ai */
   RP_ID: string;
-  /** the addresses a passkey may be used from, comma separated: https://2.inflite.ai */
+  /** the addresses a passkey may be used from, comma separated: https://inflite.ai */
   ORIGINS: string;
   /** the first-generation account that's InFlite's owner */
   OWNER_GEN1?: string;

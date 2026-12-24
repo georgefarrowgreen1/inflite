@@ -6,6 +6,8 @@
 >
 > **If that can’t run at all:** in the Cloudflare dashboard, open `inflite.ai`, then Workers Routes, and delete `inflite.ai/*`. That one is enough. Leave `inflite.ai/v2/*`, and leave everything under Domains & Routes in each Worker. Once the command works again, run it all the same: it takes off what’s left and writes down that the address went back. Until then InFlite 2 goes on counting its days there.
 
+> **`2.inflite.ai` was taken away on 24 December 2026, with 3.0.3,** as the owner asked. InFlite 2 is at `inflite.ai` and `weather.inflite.ai` only, and its `ORIGIN` is `https://inflite.ai`. What’s below about `2.inflite.ai` is how it was until then. **Before `inflite.ai` is ever given back** (`--back` with `home`), InFlite 2 needs an address again, or it’s at none: `2.inflite.ai` in web’s `routes`, and as `ORIGIN` and in `ALSO` or `ORIGINS` everywhere it was before 3.0.3, released first.
+
 What to do, in order, to put InFlite 2 at `2.inflite.ai` beside the first generation. Nothing here replaces or removes anything of the first generation’s: people can use either, on the same data, until the owner decides otherwise.
 
 **Owner** steps need an account, a key or a decision only the owner has. **Builder** steps are work in a repository. `npm run ready` says at any point what’s still missing, in words, and only ever reads.
@@ -57,7 +59,7 @@ Then the secrets, each with `npx wrangler secret put NAME --env=""` in the servi
 | `GEN2_KEY` | identity, core, live, web | The key from section 1, the same in all four |
 | `KEEP_KEY` | identity, mail, live | A new one in each. **Never change one**: what it locked can’t be opened again. Keep them in your password manager |
 | `OWNER_GEN1` | identity | Your account id in the first generation (below) |
-| `GOOGLE_ID`, `GOOGLE_SECRET`, and the same for `MICROSOFT_`, `STRAVA_`, `WAHOO_` | live | Optional, and can come later. Give each service the address `https://inflite.ai/v2/connections/<id>/back` from the start, and `https://2.inflite.ai/v2/connections/<id>/back` beside it for as long as anybody opens that. Strava takes one callback domain: `inflite.ai`, which is good for both |
+| `GOOGLE_ID`, `GOOGLE_SECRET`, and the same for `MICROSOFT_`, `STRAVA_`, `WAHOO_` | live | Optional, and can come later. Give each service the address `https://inflite.ai/v2/connections/<id>/back`. Strava takes one callback domain: `inflite.ai` |
 
 **Finding your account id.** This only reads. It lists the first generation’s oldest accounts: copy the `id` beside your own name, exactly.
 
@@ -571,7 +573,7 @@ From 3.0.0 InFlite 2 is at `inflite.ai`, and whoever signs in there has their th
 
 **Before 7, while `status.inflite.ai` is still the older one’s.** Its check called “Today API” asks `inflite.ai` for something only the older InFlite answers. Once the address is InFlite 2’s it would say, for good, that Today needs attention, and tell the owner and whoever asked to be told. **Owner.** Say yes to that line being taken out of `functions/_monitorlist.js` in the accounts repository, and put that live. Its other checks have addresses of their own, or go on working.
 
-Not on the list, as there’s nothing to do: return addresses, while InFlite isn’t set up at Google, Microsoft, Strava or Wahoo (the switch looks, and asks if it is); telling the others, who know; and a second release. A week after 7, `2.inflite.ai` begins to send people on to `inflite.ai` by itself.
+Not on the list, as there’s nothing to do: return addresses, while InFlite isn’t set up at Google, Microsoft, Strava or Wahoo (the switch looks, and asks if it is); telling the others, who know; and a second release. `2.inflite.ai` was taken away the same day (3.0.3).
 
 **If something’s wrong.** The address stays InFlite 2’s. Put the release before back out, `node tools/release.mjs live --back 2.9.0`, which a trigger can do too (section 3): 2.9.0 answers at `inflite.ai` too, whoever was signed in still is, and everyone else gets in with the same passkey, or as they did. What 3.0.0 has moved stays moved. What it was in the middle of waits or is undone, for everyone whose move 2.9.0’s own `MOVES` doesn’t allow, and begins again by itself once 3.0.0 is out again. Or mend it, and release that.
 
@@ -599,9 +601,9 @@ Each is a yes of its own from the **owner**.
 | 3 | The spare names, then the status page | `spare`, then `status`, then a release of the status page that calls itself `status.inflite.ai` ([the status page](status.md), “At `status.inflite.ai`”) | The new status page has run for a fortnight, or, until the end of 6 January 2027, the owner has said to go on without (`OWNER_SAID`, in `tools/across.mjs`). And the one that’s out has both addresses in its `ORIGINS`, as it does from 2.5 |
 | 4 | Money, Weather and Mail’s own addresses | `money`, `weather`, `mail`, one at a time | Nobody’s things of that part are only in the older one, and it’s been quiet for a week. For Weather, 2.8.2 or later is out (below, “Weather, by itself”) |
 | 5 | **`inflite.ai`** | `home` | “3.0.0”, above. It doesn’t wait for 3 or 4 |
-| 6 | InFlite 2 calls itself `inflite.ai` | By itself, within a minute of 5, and ten for its emails (`HOME` in `web`). `ORIGIN` stays `2.inflite.ai` | 3.0.0 |
+| 6 | InFlite 2 calls itself `inflite.ai` | By itself, within a minute of 5, and ten for its emails (`HOME` in `web`). From 3.0.3 `ORIGIN` is `inflite.ai` too | 3.0.0 |
 | 7 | Chat and Fitness’s own addresses | `chat`, `fitness` | `inflite.ai` has been here a fortnight, and what’s out has had it as its `HOME` for a week, by the dates Cloudflare has of its releases. For Chat, everyone’s chats have also lived here for the 35 days it’s kept in step with the older one, and everyone who uses it can open their old messages here |
-| 8 | `2.inflite.ai` sends people on | By itself, a week after 5 (`SEND_ON` in `web`, in days) | 3.0.0 |
+| 8 | `2.inflite.ai` is taken away | 3.0.3, then its domain is deleted in Cloudflare. Done on 24 December 2026 | 3.0.0 |
 | 9 | After 30 quiet days, “Stop using it” | The owner’s page in Settings | `node tools/ready.mjs live --older` agrees on every line, and there’s a backup less than a week old |
 | 10 | 30 days after that, InFlite 2 without its ways to the older one | A release | Everybody’s things are here |
 | 11 | The older InFlite closed, a piece at a time | Below, “Turning the first generation off” | 10, and a new backup |
@@ -655,9 +657,9 @@ A page of the older InFlite that’s open on the day, with a reminder it couldn�
 | From | How | Afterwards |
 | --- | --- | --- |
 | One of the apps’ own addresses | `--back` with its step | The older app opens there again. What it kept on each device was never touched |
-| The status page’s | If it’s been released as `status.inflite.ai`, release it with `OWN` at `status2.inflite.ai` again. Then `--back` with `status` | The older status page is there again. Whoever asked the new one to tell them, at that address, has to ask again at `status2.inflite.ai` |
+| The status page’s | Give it `status2.inflite.ai` again first, in its `routes`, `ORIGINS` and `OWN`, and release it ([the status page](status.md)). Then `--back` with `status` | The older status page is there again. Whoever asked the new one to tell them, at that address, has to ask again at `status2.inflite.ai` |
 | Chat’s, Fitness’s and Astra’s | `--back` with its step | The same. Astra’s older page signs in at `inflite.ai/auth`, which goes on |
-| `2.inflite.ai` sending people on | A release with `SEND_ON` empty | `2.inflite.ai` can be used again at once |
+| `2.inflite.ai` taken away | A release with it in web’s `routes`, and in `ALSO` and each `ORIGINS` | `2.inflite.ai` can be used again, within minutes |
 | After 9 | “Use it again”, on the owner’s page | Everyone can, at once |
 | After 10 | The release before | The same. Its secrets were left where they were |
 | After 11 | The backup | This is the only slow one, which is why it’s last |

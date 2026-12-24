@@ -2,8 +2,10 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 import { PARTS, stillThere } from '@inflite/contract/older.ts';
 import { before, calls, older, OWNER_SAID, table, type Count, type OwnerSaid } from '../across.mjs'; import { siteOf, type Run, type Site } from '../cloud.mjs'; import { routesOf, whose, type Laid } from '../doors.mjs'; import { noteOf } from '../practised.mjs'; import { asked, backWrong, give, giveBack, looked, plan, wayBack, type How } from '../switch.mjs'; import { laidOf, strange, zone, type Ask, type Route } from '../zone.mjs';
 
-const TOKEN = 'a-token-nobody-may-see-0123456789', NOW = Date.parse('2027-05-04T10:00:00Z'), DAY = 864e5, live = siteOf('live'), next = siteOf('next'), bare = (r: Laid) => `${r.pattern} ${r.script}`, names = (l: Laid[]) => l.map(bare).sort();
+const TOKEN = 'a-token-nobody-may-see-0123456789', NOW = Date.parse('2027-05-04T10:00:00Z'), DAY = 864e5, now = siteOf('live'), next = siteOf('next'), bare = (r: Laid) => `${r.pattern} ${r.script}`, names = (l: Laid[]) => l.map(bare).sort();
 /** The live site while its status page had an address of its own, as it did before it was given status.inflite.ai. */
+/** The live site as it was while it had 2.inflite.ai too, which every step was given from. */
+const live = { ...now, origin: 'https://2.inflite.ai', services: { ...now.services, web: { ...now.services.web!, routes: [{ pattern: '2.inflite.ai', custom_domain: true }], vars: { ...now.services.web!.vars, ORIGIN: 'https://2.inflite.ai', ALSO: 'https://inflite.ai,https://weather.inflite.ai', SEND_ON: '7' } } } } as Site;
 const first = { ...live, status: 'https://status2.inflite.ai', services: { ...live.services, status: { ...live.services.status!, routes: [{ pattern: 'status2.inflite.ai', custom_domain: true }] } } } as Site;
 const NEW = 'https://inflite.ai', OLD = 'https://2.inflite.ai'; const rowsOf = (site: Site, step: string, stay = true) => routesOf(site, step).filter((r) => stay || r.part !== 'stay');
 /** What the release that's out was sent from, and that it was practised with. */

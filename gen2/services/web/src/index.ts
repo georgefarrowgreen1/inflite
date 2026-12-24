@@ -17,7 +17,7 @@ const oauthFor = (own: string) => {
 export default {
   fetch: (r, env, ctx) => front(r, env, ctx, oauthFor),
   async scheduled(at, env, ctx) {
-    const own = env.ORIGIN ?? 'https://2.inflite.ai', o = oauthFor(own);
+    const own = env.ORIGIN ?? 'https://inflite.ai', o = oauthFor(own);
     // (what identity has to say at a time of its own goes out with the answer, as with any call, and its letters after it)
     if (at.cron === '*/10 * * * *') {
       const w = world(env, ctx, own, o), now = async (what: string, go: () => Promise<unknown>) => { try { await go(); } catch (e) { say(what, { code: (e as { code?: string }).code ?? 'broken' }); } };

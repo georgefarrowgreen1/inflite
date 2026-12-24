@@ -55,7 +55,7 @@ test('an address in somebody’s words isn’t one a mail app would make a link 
   const s = stage(), m = await s.letter('security', { title: 'bad。example has a new key', body: 'Open this, or go to bad．example, bad｡example or tom@bad.example.' }); assert.doesNotMatch(m.text + m.html.replace(/<title>.*?<\/title>/, ''), /bad[.。．｡]example/); assert.match(m.text, /^Open InFlite, or go to bad/m);
 });
 test('a link in one leads to InFlite, wherever this InFlite is, and to nowhere else', () => {
-  assert.equal(linkTo({ ORIGIN: HOME }, '/undo#a'), `${HOME}/undo#a`); assert.equal(linkTo({}, '/'), 'https://2.inflite.ai/'); for (const p of ['//bad.example/x', '/\\bad.example', 'https://bad.example/', 'javascript:alert(1)']) assert.equal(linkTo({ ORIGIN: HOME }, p), `${HOME}/`, p);
+  assert.equal(linkTo({ ORIGIN: HOME }, '/undo#a'), `${HOME}/undo#a`); assert.equal(linkTo({}, '/'), 'https://inflite.ai/'); for (const p of ['//bad.example/x', '/\\bad.example', 'https://bad.example/', 'javascript:alert(1)']) assert.equal(linkTo({ ORIGIN: HOME }, p), `${HOME}/`, p);
 });
 test('it leads to the address InFlite is at when it’s sent, when that’s one of InFlite’s own', async () => {
   const both = { ORIGIN: 'https://2.inflite.ai', ORIGINS: 'https://2.inflite.ai,https://inflite.ai' }; for (const [origin, is] of [['https://inflite.ai', 'https://inflite.ai'], ['https://2.inflite.ai', 'https://2.inflite.ai'], ['', 'https://2.inflite.ai'], ['https://weather.inflite.ai', 'https://2.inflite.ai'], ['https://bad.example', 'https://2.inflite.ai'], ['https://inflite.ai.bad.example', 'https://2.inflite.ai']] as const) {
