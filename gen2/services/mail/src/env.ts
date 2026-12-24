@@ -13,7 +13,7 @@ export interface Env {
   GEN1MAIL?: { fetch(r: Request): Promise<Response> };
   /** the first generation's Mail as it's kept, to move it here. Only ./old reads them, and only ./old/back.ts writes */
   OLD_DB?: D1Database; OLD_MAIL?: R2Bucket;
-  /** where people reach InFlite, for the links in what it sends */ ORIGIN?: string;
+  /** where people reach InFlite, for the links in what it sends */ ORIGIN?: string; /** every address of ours a letter may lead to, comma separated, `ORIGIN` among them: whoever asks says which it’s at just now */ ORIGINS?: string;
   KEEP_KEY: string; /** what InFlite's own letters come from, and what's after the @ in an InFlite address */ MAIL_DOMAIN?: string; /** a whole domain that's the owner's, but for the addresses others have chosen. The same one */ HOME_DOMAIN?: string; MAIL_READER?: string; /** seconds a message can be taken back for */ HOLD?: string;
 }
 export const MIN = 60e3, HOUR = 36e5, DAY = 864e5, MB = 1024 * 1024;

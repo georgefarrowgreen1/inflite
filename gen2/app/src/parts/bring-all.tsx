@@ -68,7 +68,7 @@ function Lines({ title, of, lime, busy, off, onAgain }: { title: string; of: One
 }
 /** Their sign-in there has ended. It's the one thing, however many wait for it, and they go on by themselves once they're back. */
 export function SignIn() {
-  const site = olderSite(location.host, inApp()), [went, set] = useState(false); useBack(() => { if (went) void look(); }); if (!site) return <Banner>{KEEPS}</Banner>;
+  const site = olderSite(location.host, inApp(), true), [went, set] = useState(false); useBack(() => { if (went) void look(); }); if (!site) return <Banner>{KEEPS}</Banner>;
   return <Banner action={<Button kind="go" onClick={() => { openThere(site); set(true); }}>Sign in to the older InFlite</Button>}>Sign in to the older InFlite once to carry on.</Banner>;
 }
 

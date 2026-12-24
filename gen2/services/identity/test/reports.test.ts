@@ -5,6 +5,9 @@ const DAY = 864e5, HOUR = 3600e3, system = (account = 'acc_inflite') => testActo
 /** Ada runs it; Maya and Tom use it. */
 async function scene() { const w = world(), [ada, maya, tom] = [await join(w, 'Ada'), await join(w), await join(w, 'Tom')]; await w.db.prepare("UPDATE accounts SET role = 'owner' WHERE id = ?").bind(ada.id).run(); return { w, ada, maya, tom, owner: await who(w, ada), a: await who(w, maya), b: await who(w, tom), list: async (state?: 'open' | 'closed') => (await w.t.ok(await who(w, ada), 'report.list', { query: state ? { state } : {} })).reports }; }
 
+test('it says when inflite.ai came here, for the front door', async () => {
+  const s = await scene(); assert.equal((await healthy(s.w.env, Date.now())).moved, undefined); await run(s.w, "INSERT INTO settings (k, v, at) VALUES ('moved_at', '5', 5000)"); assert.equal((await healthy(s.w.env, Date.now())).moved, '1970-01-01T00:00:05.000Z');
+});
 test('a problem reaches whoever runs InFlite, with what was sent and who sent it, and they’re told', async () => {
   const s = await scene(), r = await s.w.t.call(s.a, 'report.make', { body: { kind: 'problem', words: ' The week won’t open ', page: '/week/2026-12-28', version: '2.1.1' }, agent: PHONE }); assert.ok(r.ok); const { code } = r.body as { code: string }; assert.match(code, /^IF-T-[0-9A-HJKMNP-TV-Z]{5}$/);
   assert.deepEqual(r.tell, [{ account: s.ada.id, title: 'Someone reported a problem', body: `${code}. Open this to read it.`, url: '/settings/running', tag: 'running', kind: 'account' }]); const [x] = await s.list(); assert.deepEqual({ ...x, id: 0, at: 0 }, { id: 0, at: 0, code, kind: 'problem', by: { account: s.maya.id, name: 'Maya' }, about: undefined, words: 'The week won’t open', page: '/week/2026-12-28', version: '2.1.1', device: 'iPhone, Safari 26', detail: undefined, state: 'open', answer: undefined });

@@ -25,6 +25,10 @@ test('today’s three are as they were: asked, it’s only offered; and nothing 
   const x = await stage(); await x.visit(); await x.pass(MIN); const l = await x.list(); assert.equal(l.must, undefined); assert.ok(l.moves.every((m) => m.state === 'offered')); const y = await stage({ moves: 'photo:all' }); await y.visit(); await y.pass(MIN); assert.deepEqual([(await y.list()).must, (await y.one('photo')).state, (await y.one('photo')).canGoBack], [undefined, 'moved', true]);
 });
 
+test('Astra can be said to have to come, and as nothing moves it yet nobody’s told that it’s on its way', async () => {
+  const x = await stage({ moves: 'photo:must,astra:must' }); assert.deepEqual((await x.list()).must, { areas: ['photo'], show: true }); await x.visit(); await x.pass(HOUR); assert.deepEqual((await x.list()).moves.map((m) => m.id), ['photo']); assert.equal((await x.one('photo')).state, 'moved');
+});
+
 /* ---- somebody part of the way ---- */
 test('whatever somebody had done before, they’re taken through what’s left: “Not now”, some of it moved, some sent back, one waiting for them and one stopped', async () => {
   const x = await stage({ device: false }); await x.later([...EVERY]); await x.begin(['photo']); await x.pass(MIN); await x.goBack('photo'); await x.pass(MIN); await x.begin(['weather']); await x.pass(MIN); assert.equal((await x.one('weather')).state, 'moved');

@@ -6,11 +6,22 @@ import { RELEASE } from './openapi.ts';
 
 /** Every address this answers at: `ORIGIN`, then those in `ALSO`. */
 export const oursOf = (env: Pick<Env, 'ORIGIN' | 'ALSO'>) => [env.ORIGIN ?? 'https://2.inflite.ai', ...(env.ALSO ?? '').split(',').map((s) => s.trim()).filter(Boolean)];
-/** The address people should be at, once the one they're used to only sends them on: null while it doesn't, and while that address isn't this InFlite's.
- *  It can be given back in seconds, when no release could stop this in time, and whoever was sent there then would find the first InFlite. So it's asked: here `/version` gives its build as its `app` too (`old`, below), and there it doesn't. */
-export async function movedTo(env: Pick<Env, 'ORIGIN' | 'SEND_ON'>): Promise<string | null> {
-  if (env.SEND_ON !== '1' || !env.ORIGIN) return null;
-  try { const r = await fetch(`${env.ORIGIN}/version`, { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(2500) }), is = r.ok ? await r.json() as { app?: unknown; build?: unknown } | null : null; return typeof is?.app === 'string' && is.app === is.build ? env.ORIGIN : null; } catch { return null; }
+/** Whether `HOME` is this InFlite's just now, null when that couldn't be told. It's given by laying a route and can be taken back in seconds, when no release could follow, so it's asked:
+ *  here `/version` gives its build as its `app` too (`old`, below), and the first InFlite's doesn't. */
+async function isHere(home: string): Promise<boolean | null> {
+  try { const r = await fetch(`${home}/version`, { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(2500) }); if (r.status >= 500) return null; const is = r.ok ? await r.json().catch(() => null) as { app?: unknown; build?: unknown } | null : null; return typeof is?.app === 'string' && is.app === is.build; } catch { return null; }
+}
+const seen = new WeakMap<object, { till: number; is: Promise<boolean> }>();
+/** Where InFlite is, for what goes to somebody else: a link in an email, an invitation. That's `HOME` from the minute it's this InFlite's until the minute it isn't, and `ORIGIN`, which always is, on either side.
+ *  Never where a passkey was used or somebody comes back to: that's wherever they are. A moment when it can't be told changes nothing. */
+export async function homeNow(env: Pick<Env, 'ORIGIN' | 'HOME'>): Promise<string> {
+  const own = env.ORIGIN ?? 'https://2.inflite.ai', { HOME } = env; if (!HOME || HOME === own) return own; let had = seen.get(env);
+  if (!had || Date.now() >= had.till) { const before = had?.is; seen.set(env, had = { till: Date.now() + 60e3, is: isHere(HOME).then(async (is) => is ?? await before ?? false) }); } return await had.is ? HOME : own;
+}
+/** The address people should be at, once the one they're used to only sends them on: null while it doesn't, which is until `HOME` has been this InFlite's for `SEND_ON` days, and while it isn't. (`moved`: when it came here, as identity has it.)
+ *  Asked afresh every time, and never on a guess: whoever was sent there after it was given back would find the first InFlite. */
+export async function movedTo(env: Pick<Env, 'ORIGIN' | 'HOME' | 'SEND_ON'>, moved: string | undefined): Promise<string | null> {
+  const days = /^[1-9]\d?$/.test(env.SEND_ON ?? '') ? Number(env.SEND_ON) : 0; return days && env.HOME && moved && Date.now() - Date.parse(moved) >= days * 864e5 && await isHere(env.HOME) ? env.HOME : null;
 }
 /** inflite.ai, where the first generation was: staging's, then the one a test gives itself. */
 const HOME = new Set(['inflite.ai', '1.2-next.inflite.ai', 'home.localhost']);

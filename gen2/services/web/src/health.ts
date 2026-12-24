@@ -17,15 +17,15 @@ export const STOPS: ReadonlySet<string> = new Set(['Keeping files', 'Keeping mai
 const MISSED = 15 * MIN;
 
 /** One part, and its jobs, if it could say. */
-async function part(w: World, id: Exclude<Id, 'jobs'>, n: typeof PARTS[number][1]): Promise<{ id: Id; state: 'ok' | 'slow' | 'down'; late: boolean | null }> {
+async function part(w: World, id: Exclude<Id, 'jobs'>, n: typeof PARTS[number][1]): Promise<{ id: Id; state: 'ok' | 'slow' | 'down'; late: boolean | null; /** when inflite.ai came here, as identity has it */ moved?: string }> {
   const from = Date.now();
   try {
     const { service, output } = routes[n], r = await within(serviceOf(w.env, service).call(callOf(w, n, itself('acc_inflite'), {})), MOST), h = r.ok ? output.safeParse(r.body) : null; if (!h?.success) return { id, state: 'down', late: null };
-    const bad = (h.data.jobs ?? []).filter((j) => !j.ok), now = Date.now(); return { id, state: bad.some((j) => STOPS.has(j.name)) ? 'down' : now - from > SLOW ? 'slow' : 'ok', late: bad.some((j) => now - Date.parse(j.at) > MISSED) };
+    const bad = (h.data.jobs ?? []).filter((j) => !j.ok), now = Date.now(); return { id, state: bad.some((j) => STOPS.has(j.name)) ? 'down' : now - from > SLOW ? 'slow' : 'ok', late: bad.some((j) => now - Date.parse(j.at) > MISSED), ...('moved' in h.data && typeof h.data.moved === 'string' ? { moved: h.data.moved } : {}) };
   } catch { return { id, state: 'down', late: null }; }
 }
 async function look(w: World): Promise<Health> {
-  const [lives, ...all] = await Promise.all([movedTo(w.env), ...PARTS.map(([id, n]) => part(w, id, n))]);
+  const all = await Promise.all(PARTS.map(([id, n]) => part(w, id, n))), lives = await movedTo(w.env, all[0]!.moved);
   // (none that could say is no better than one that's late)
   return { at: iso(Date.now()), version: RELEASE, parts: [...all.map(({ id, state }) => ({ id, state })), { id: 'jobs', state: all.some((p) => p.late) || all.every((p) => p.late === null) ? 'down' : 'ok' }], lives };
 }

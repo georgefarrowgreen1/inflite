@@ -60,15 +60,14 @@ export const RUN = [
   ]],
   ['It’s refused', [`${SWITCH} --go says no, and names what’s Ada’s. Bring her across, move her things, and count them`, 'Leave one of Tom’s files not copied: it says no again, and names it. Copy it', 'Give it a token that may not edit Workers Routes (CLOUDFLARE_API_TOKEN): it says so, and nothing has changed']],
   ['Forward', [`${SWITCH} --go`, 'Each browser and the phone becomes InFlite 2 by itself, or the next time it’s opened. The tab with something typed waits until it’s left alone', 'What was waiting on each has arrived, once: count it. Tom’s note says it was changed in both. Somebody else’s store wasn’t opened', `${H}/auth/ and /account/ are still the older pages (a route with no Worker leaves the address to whoever has it)`, 'Notifications are still allowed, and nobody was asked twice', 'Write down what the Home Screen icon kept: signed in, notifications, what was stored', 'georgefarrowgreen.com, Fit Studio and Kitchen Diary open and sign in as they did']],
-  ['Back', [`${SWITCH} --back`, 'The older page opens again on every one, with nothing to clear', 'Change something in each']],
-  ['Forward again', [`${SWITCH} --go, and stop it with Ctrl+C between two routes. Look with node tools/switch.mjs next --look, then run it again: it ends as it should`, 'Count again. What was changed in between has arrived, and nothing’s there twice']],
-  ['It goes back by itself', [`${SWITCH} --back, then have the stand-in stop answering once it’s given: ${PRACTISE} pages stop --env next --after 20, and ${SWITCH} --go`, `It says what’s wrong and puts back what was there within half a minute. Then ${PRACTISE} pages back --env next, and forward once more`]],
+  ['One of each way in', ['Somebody with only a password, on a device that’s never been theirs: Carry on from the older InFlite shows them where to sign in, and brings them back', 'Somebody whose passkey is from the older address: the same, and they make a new one', 'Somebody who’s only opened InFlite 2’s first address, with a passkey made there: it signs them in here']],
+  ['If something’s wrong', ['Put the release before this one back out, with the address as it is: node tools/release.mjs next --back FILE. It answers here, and everyone who was in still is', 'Sign out and in again, and accept an invitation this release made', 'Send this release again: everything’s there, once']],
 ];
 export const run = () => `Giving ${H} to InFlite 2, as inflite.ai will be. Everyone in it is invented.\n\n${RUN.map(([title, all]) => `${title}\n${all.map((x) => `  [ ] ${x}.`).join('\n')}`).join('\n\n')}\n\nOnce every line is ticked: ${PRACTISE} home done --env next`;
-/** What the switch wrote down of each go at it on this machine says whether it went there, back and there again. Null when it did, or what's missing. */
+/** What the switch wrote down of each go at it on this machine says whether it went there, and is there still. Null when it is, or what's missing. */
 export function unseen(notes, now) {
-  const all = notes.filter((n) => n?.site === 'next' && n.step === 'home' && n.done && now - n.done < 14 * 864e5).sort((a, b) => a.done - b.done), first = all.findIndex((n) => !n.back), back = all.findIndex((n, i) => i > first && n.back), again = all.findIndex((n, i) => i > back && !n.back);
-  return first < 0 ? 'It hasn’t gone forward in the last fortnight, from this machine' : back < 0 ? 'It hasn’t gone back since' : again < 0 ? 'It hasn’t gone forward again since' : null;
+  const last = notes.filter((n) => n?.site === 'next' && n.step === 'home' && n.done && now - n.done < 14 * 864e5).sort((a, b) => a.done - b.done).at(-1);
+  return !last ? 'It hasn’t gone forward in the last fortnight, from this machine' : last.back ? 'It was given back since' : null;
 }
 /** Notes that it was practised, for tools/across.mjs to read. */
 export function seen({ state = STATE, now = Date.now(), say = console.log } = {}) {
