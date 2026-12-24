@@ -132,7 +132,7 @@ export async function lookForKey(): Promise<KeyState> { if (await held()) return
 const NOT_OPEN = 'Your account key isn’t open on this device yet. Confirm it’s you to open it.';
 async function opened(): Promise<Key> { const k = await held(); if (!k) throw no(NOT_OPEN, 'key'); return k; }
 
-type Entered = { me: Me; key: KeyState };
+type Entered = { me: Me; key: KeyState; /** they've come from the older InFlite, and this is the first time */ first?: boolean };
 /** What's asked for a new sign-in. The one it takes the place of is over as soon as it's made, and the stream says so, which can be before its
  *  answer has come: whoever looks at who's signed in (the store's `check`) waits for that, or it would find nobody and shut everything. */
 export const anew = <T>(ask: () => Promise<T>): Promise<T> => lock('inflite:who', ask);
@@ -160,7 +160,7 @@ export async function join({ invite, name }: { invite: string; name: string }): 
 export async function signIn(): Promise<Entered> {
   const start = await call('signin.start', { body: { purpose: 'signin' } }), p = await use(options(start.options));
   const r = await anew(() => call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName(), zone: zone() } }));
-  const e = await entered(r.me, r.sealed, await withPasskey(p, r.wraps, r.sealed)); remember(p);
+  const e = { ...await entered(r.me, r.sealed, await withPasskey(p, r.wraps, r.sealed)), first: r.first }; remember(p);
   // (a passkey from the first generation: the one tap is enough to set the account key up too)
   return e.key === 'none' && p.prf ? { ...e, key: (await setUpKey().catch(() => null)) ? 'open' : 'none' } : e;
 }
