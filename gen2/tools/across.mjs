@@ -2,7 +2,7 @@
 // It only reads, and only numbers: no name, address or word of anyone's passes through here. tools/ready.mjs shows it and
 // tools/switch.mjs stops for it. What can't be read counts as not being so, since somebody could be cut off by a guess.
 import { existsSync, readFileSync } from 'node:fs'; import { join } from 'node:path';
-import { jsonIn, wrangler } from './cloud.mjs'; import { BY_ITSELF, HOMES, routesOf } from './doors.mjs'; import { jsonc, root } from './source.mjs'; import { atLeast, knowsOf, ownOf } from './zone.mjs';
+import { jsonIn, wrangler } from './cloud.mjs'; import { BY_ITSELF, HOMES, routesOf } from './doors.mjs'; import { jsonc, root } from './source.mjs'; import { atLeast, knowsOf, losesAt, ownOf } from './zone.mjs';
 
 const MIN = 60_000, DAY = 86_400_000, WEEK = 7 * DAY, some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`, ago = (ms) => ms < DAY ? 'today' : ms < 2 * DAY ? 'yesterday' : `${Math.floor(ms / DAY)} days ago`, lasting = (ms) => ms < DAY ? 'less than a day' : some(Math.floor(ms / DAY), 'day');
 export const STATE = join(root, '.state');
@@ -17,7 +17,7 @@ export const askOf = (site, run) => async (service, sql, db = site.services[serv
 /** The first InFlite's own accounts: ids alone. Those made there for someone who joined here aren't among them. */
 export const THEIRS = "SELECT id FROM pg_users WHERE delete_at IS NULL AND email NOT LIKE '%@gen2.invalid'";
 /** Whoever has something of their own in its Weather: places and settings, or a device it tells. */
-const OWN_WEATHER = 'SELECT user_id AS id FROM wx_accts UNION SELECT user_id FROM wx_devs WHERE user_id IS NOT NULL';
+const OWN_WEATHER = 'SELECT user_id AS id FROM wx_accts UNION SELECT user_id FROM wx_devs WHERE user_id IS NOT NULL', /** The devices it tells with nobody signed in, who can't be asked for by account. */ NOBODYS = 'SELECT count(*) AS n FROM wx_devs WHERE user_id IS NULL';
 /** Those found there who aren't here. waits: still to be brought. went: they were here and chose to go, so aren't to be brought back, and whether their account there goes on is theirs to say. */
 const FOUND = "SELECT f.gen1, f.done IS NULL AS waits, f.done IS NOT NULL AND f.why = 'left' AS went FROM found f WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.gen1 = f.gen1)";
 /** Whose passkeys work at a site. */
@@ -44,13 +44,13 @@ export async function calls(site, run, enough = 0) {
 /** Where the status page keeps what's broken, once there is one. */
 function statusOf(site, at = join(root, 'services/status/wrangler.jsonc')) { if (!existsSync(at)) return null; const all = jsonc(readFileSync(at, 'utf8')); return (site.env ? all.env[site.env] : all).d1_databases[0].database_name; }
 
-/** What the owner has let by, by a step: { week: until when it needn't have been here for a week, without: { n: how many people may be left with it only in the older one, until } }.
- *  Each is a word of its own, and neither stands for the other. It's written here only once they've said it, knowing what it does, with a day it ends.
- *  Weather's: asked on 24 December 2026 whether to switch it once 2.8.2 is live and practised, without waiting the week, or for those whose weather is only in the older one, and they said yes. */
-export const OWNER_SAID = { weather: { week: Date.parse('2026-12-31T09:25:00Z'), without: { n: 3, until: Date.parse('2026-12-31T09:25:00Z') } } };
-/** Everything that has to be so before a step, as { kind: 'switch' | 'done', what, how? }. 'switch' stops it.
- *  `returns`: the owner has said the return addresses are changed. `mac`: that Astra for Mac signs in here. `state`: where the backup and the practice are noted. */
-export async function before(site, step, { run = wrangler, fetch: get = fetch, now = Date.now(), state = STATE, returns = false, mac = false, status = statusOf(site), said: word = OWNER_SAID } = {}) {
+/** What the owner has let by, by a step, each until when. week: it needn't have been here for a week. without: some may be left with it only in the older one.
+ *  Each is a word of its own, and neither stands for the other. It's written here only once they've said it, knowing what it does. How many people that is never is, as anybody
+ *  can read this: it's typed on the day (--without N), and what's counted is held to it. */
+export const OWNER_SAID = { weather: { week: Date.parse('2026-12-31T09:25:00Z'), without: Date.parse('2026-12-31T09:25:00Z') } };
+/** Everything that has to be so before a step, as { kind: 'switch' | 'note' | 'done', what, how? }. 'switch' stops it, and 'note' only informs.
+ *  `returns`: the owner has said the return addresses are changed. `mac`: that Astra for Mac signs in here. `without`: how many people they've said may be left with it only there. `state`: where the backup and the practice are noted. */
+export async function before(site, step, { run = wrangler, fetch: get = fetch, now = Date.now(), state = STATE, returns = false, mac = false, without = 0, status = statusOf(site), said: word = OWNER_SAID } = {}) {
   const found = [], say = (ok, what, how) => { found.push(ok ? { kind: 'done', what } : { kind: 'switch', what, how }); }, ask = askOf(site, run), live = site.name === 'live', { PARTS, stillThere } = await import('../packages/contract/src/older.ts');
   if (step !== 'settle') routesOf(site, step);
   const moved = async () => { const r = await ask('identity', "SELECT at FROM settings WHERE k = 'moved_at'"); return r && (r[0]?.at ?? 0); };
@@ -75,8 +75,12 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
   /** Whether anybody has weather of their own in the older one and nobody here. `parts` can't say: it only knows of those who are here. (Ids alone, and only counted. Whoever has left here has it there too) */
   const onlyThere = async () => {
     const theirs = await ask('web', OWN_WEATHER, 'bio-db'), ours = await ask('identity', 'SELECT gen1 FROM accounts WHERE gen1 IS NOT NULL'); if (!theirs || !ours) return say(false, 'Who has their weather only in the older InFlite couldn’t be read.', 'This sign-in to Cloudflare has to be able to read bio-db.');
-    const have = new Set(ours.map((x) => x.gen1)), n = theirs.filter((x) => !have.has(x.id)).length, allowed = word[step]?.without, ok = !n || !!allowed && now < allowed.until && n <= allowed.n;
-    say(ok, n ? `${some(n, 'person has', 'people have')} places or notices in the older Weather and no account here, so they wouldn’t see them.${ok ? ' The owner has said to go on all the same.' : ''}` : 'Nobody has their weather only in the older InFlite.', 'Bring them here first, with their places. Or it’s the owner’s to say, knowing how many.');
+    const have = new Set(ours.map((x) => x.gen1)), n = theirs.filter((x) => !have.has(x.id)).length, until = word[step]?.without ?? 0, ok = !n || now < until && n <= without;
+    say(ok, n ? `${some(n, 'person has', 'people have')} places or notices in the older Weather, and no account here to bring them to.${ok ? ' The owner has said to go on all the same.' : ''}` : 'Nobody with an account has their weather only in the older InFlite.',
+      `Bring them here first, with their places. Or it’s the owner’s to say, knowing how many. ${now < until ? without ? `That’s more than the ${without} they said.` : 'They’ve said they may be left: add --without N, with how many.' : until ? `Their word on that ended on ${new Date(until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' })}.` : ''}`.trim());
+  };
+  const signedOut = async () => {
+    const n = (await ask('web', NOBODYS, 'bio-db'))?.[0]?.n; if (n !== 0) found.push({ kind: 'note', what: n ? `The older Weather also tells ${some(n, 'device')} with nobody signed in. ${n === 1 ? 'It’s' : 'They’re'} not in that count, which is of accounts. ${n === 1 ? 'It goes' : 'They go'} on being told until somebody presses “Turn them off” there.` : 'How many devices the older Weather tells with nobody signed in couldn’t be read. They’re not in that count, which is of accounts.' });
   };
   const quiet = async () => {
     const [mid, open, down] = [await ask('live', "SELECT count(*) AS n FROM moves WHERE state IN ('moving', 'returning')"), await ask('live', "SELECT count(*) AS n FROM troubles WHERE state = 'open'"), status ? await ask('status', 'SELECT count(*) AS n FROM incidents WHERE ended IS NULL AND real = 1', status) : [{ n: 0 }]];
@@ -87,7 +91,7 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
   /** Whether what's out answers at this step's address, as itself. */
   const released = async () => {
     const h = step === 'home' ? HOMES[site.name] : new URL(`https://${routesOf(site, step)[0].pattern}`).host, vars = site.services.web.vars, has = (k) => (vars[k] ?? '').split(',').map((x) => x.trim()), least = knowsOf(step), v = await versionAt(site.origin, get), ok = atLeast(v, least) && has('ALSO').concat(site.origin).includes(`https://${h}`) && (step === 'home' || has('ALONE').includes(`https://${h}=${BY_ITSELF[step]}`));
-    say(ok, !v ? `${site.origin} didn’t say which release it is.` : ok ? `InFlite ${v} is out, and knows ${step === 'home' ? 'both addresses' : h}.` : `InFlite ${v} is out, and doesn’t know it’s to answer at ${h}.`, `Release ${least} or later first: node tools/release.mjs ${site.name} --go`);
+    say(ok, !v ? `${site.origin} didn’t say which release it is.` : ok ? `InFlite ${v} is out, and knows ${step === 'home' ? 'both addresses' : h}.` : losesAt(step, v) ? `InFlite ${v} is out. It answers at ${h}, but can lose a place kept only on a device.` : `InFlite ${v} is out, and doesn’t know it’s to answer at ${h}.`, `Release ${least} or later first: node tools/release.mjs ${site.name} --go`);
   };
 
   if (step === 'home') {
@@ -111,7 +115,7 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
     if (step in BY_ITSELF) await released(); await parts([PART[step]]);
     // (staging is practised in an afternoon)
     if (live) {
-      if (step === 'weather') await onlyThere();
+      if (step === 'weather') { await onlyThere(); await signedOut(); }
       const r = await ask('live', `SELECT max(done) AS at FROM moves WHERE area = '${step}' AND state = 'moved'`), last = r?.[0]?.at ?? 0, long = step === 'chat' ? 35 * DAY : WEEK, said = step === 'chat' ? '35 days' : 'a week';
       // (what's said in the older Chat still comes here for 35 days, services/chat/src/move/bring.ts: until then somebody may be saying it there)
       const been = r && now - last >= long, told = r && !been && now < (word[step]?.week ?? 0);

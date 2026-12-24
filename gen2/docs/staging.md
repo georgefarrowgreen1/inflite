@@ -307,7 +307,18 @@ Live’s address has a route of the older InFlite’s own over it already, so st
 3. Sign in. It offers to put the device’s places in the account, once. They’re in InFlite too.
 4. Add it to a phone’s Home Screen: it’s called Weather, and has its own icon. With no connection it opens with the last forecast.
 5. Turn notifications on there and in InFlite, on one phone, and send a test from Settings: both arrive. When rain’s coming, only Weather says so. A message or a reminder comes only from InFlite.
-6. `node tools/switch.mjs next weather --back`: the older one’s page opens there again.
+6. **An older account’s places.** Given back, in a browser that’s new to it, be Tom and leave something again. Then, in the browser’s console, make it an account’s: `localStorage.setItem('wx:acct', '{"id":"practice","ver":1}')`. Give the address. With nobody signed in, the three places show, with no way to take them off. Now sign in as somebody else: none of them is offered, and none is in their places. Sign out, and they show again.
+7. **The older one’s alerts, signed out.** The stand-in sends none, so make what the older Weather leaves behind. With nobody signed in, in the console there, and say yes when it asks:
+
+   ```js
+   const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+   await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: await crypto.subtle.exportKey('raw', k.publicKey) });
+   ```
+
+   Open it again: it says the older Weather still tells this device. **Turn them off**, and open it once more: it doesn’t say so, and `await (await navigator.serviceWorker.ready).pushManager.getSubscription()` is `null`.
+8. **And signed in.** Make them again as in 7, sign in, and turn notifications on for Weather. A test arrives, once. Sign out: it doesn’t say the older one still tells this device.
+9. **Nobody loses a place.** Sign in, and have two places in the account: keep one, take the other off, and remove it for good from the bin. Sign out. Add a place about a mile from the one that’s kept, and the one that was removed. Sign in and press **Add them**: all three are in the account’s places, there and in InFlite.
+10. `node tools/switch.mjs next weather --back`: the older one’s page opens there again, and **Count what’s here** says 3, in the browser from 6 as well. The route to `inflite2-next-gen1` is there again (`node tools/switch.mjs next --look` says nothing of any other). Then give it once more, and what was added there is there.
 
 ## Practise bringing people across
 
@@ -332,4 +343,4 @@ node tools/release.mjs next --back .state/releases/next-….json
 
 ## Start again
 
-Staging can be emptied whenever you like. In the Cloudflare dashboard, delete what’s named `inflite2-next-…`, **and only that**, once any address is given back (`node tools/switch.mjs next home --back --all`): the Workers, `web` first, then the stand-in and the practice router, then the databases, file stores (`inflite2-next-old-mail` is one of each), queues and key store. Then make it again from step 2. Passkeys made there stop working, and can be deleted from your devices.
+Staging can be emptied whenever you like. In the Cloudflare dashboard, delete what’s named `inflite2-next-…`, **and only that**, once any address is given back (`node tools/switch.mjs next home --back --all`): the Workers, `web` first, then the stand-in and the practice router, then the databases, file stores (`inflite2-next-old-mail` is one of each), queues and key store. The stand-in’s route `1-weather.2-next.inflite.ai/*` is laid by hand (above, “Weather, by itself”), so it’s taken off by hand, and laid again afterwards. Then make it again from step 2. Passkeys made there stop working, and can be deleted from your devices.

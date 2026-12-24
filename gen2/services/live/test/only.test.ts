@@ -51,3 +51,43 @@ test('with neither to be reached just now, rain is told of once when they are; a
   x.says.app = x.says.wx = 429; await x.say('More rain'); x.got(); delete x.says.app; x.says.wx = 410; await hush(() => x.w.pass(10 * MIN)); assert.deepEqual(x.got(), ['app: More rain', 'wx: More rain']);
 });
 test('if Weather’s can’t be reached to the end, InFlite’s is tried then', async () => { const x = await ready(BOTH); x.says.app = x.says.wx = 429; await x.say('Rain'); x.got(); delete x.says.app; await hush(() => x.w.pass(HOUR * 20)); const got = x.got(); assert.equal(got.filter((g) => g.startsWith('app')).length, 1, got.join()); });
+
+/* Every way it can go the first time, and who has had it once everything's back: how many of InFlite's, and how many of Weather's.
+   Down the side, how Weather's were found the first time, and along the top InFlite's: r reached, b busy, g gone. */
+const FOUND = ['r', 'b', 'g', 'rr', 'rb', 'rg', 'bb', 'bg', 'gg'], ALIKE: Record<string, string> = {
+  //    r   b   g   rr  rb  rg  bb  bg  gg
+  r:  '0+1 0+1 0+1 2+1 2+1 1+1 2+1 1+1 0+1',
+  b:  '1+0 0+1 0+1 2+0 2+0 1+1 2+1 1+1 0+1',
+  g:  '1+0 1+0 0+0 2+0 2+0 1+0 2+0 1+0 0+0',
+  rr: '0+2 0+2 0+2 0+2 0+2 0+2 0+2 0+2 0+2',
+  rb: '0+2 0+2 0+2 2+1 1+2 1+2 0+2 0+2 0+2',
+  rg: '0+1 0+1 0+1 2+1 2+1 1+1 2+1 1+1 0+1',
+  bb: '1+2 0+2 0+2 2+0 2+0 1+2 0+2 0+2 0+2',
+  bg: '1+1 0+1 0+1 2+0 2+0 1+1 2+1 1+1 0+1',
+  gg: '1+0 1+0 0+0 2+0 2+0 1+0 2+0 1+0 0+0',
+};
+const SAYS = { r: 201, b: 429, g: 410 }, PHONE = 'iPhone, Safari', two = <T>(l: T[]): T[][] => l.length < 2 ? [l] : [l, [l[1]!, l[0]!]];
+/** Told once with each found as it says, then again with all but those that are gone back. `then`: any that aren't, by what they are (a1, w2). Who has had it, and how many times. */
+async function told(ours: string, weathers: string, { name = PHONE, then = {} }: { name?: string; then?: Record<string, number> } = {}) {
+  const each = [...[...ours].map((s, i) => ({ as: `a${i + 1}`, name, s })), ...[...weathers].map((s, i) => ({ as: `w${i + 1}`, name: PHONE, only: 'weather' as const, s }))], x = await ready(each); let had: string[] = []; const answer = x.w.web.answer; x.w.web.answer = async (u, i) => { const r = await answer(u, i); if (r.ok) had.push(String(u).split('/').at(-1)!); return r; };
+  for (const d of each) x.says[d.as] = SAYS[d.s as 'r']; await x.say('Rain'); for (const d of each) x.says[d.as] = d.s === 'g' ? 410 : 201; Object.assign(x.says, then); await hush(() => x.w.pass(20 * HOUR)); had = had.sort(); assert.deepEqual(had, [...new Set(had)], `none of them twice: ${ours} ${weathers}`); return had;
+}
+test('one and two of InFlite’s and of Weather’s, all of one name: nobody is told twice, and nobody not at all', async () => {
+  for (const w of FOUND) for (const [i, a] of FOUND.entries()) {
+    const had = await told(a, w), at = `InFlite’s ${a}, Weather’s ${w}`, n = (k: string) => had.filter((d) => d[0] === k).length; assert.equal(`${n('a')}+${n('w')}`, ALIKE[w]!.split(' ')[i], at);
+    // (whichever of them share a phone, something on it has had it. InFlite's is only left out where Weather's has reached as many as are called that)
+    for (const pairs of two([...w].map((_, k) => k))) for (let p = 0; p < Math.max(a.length, w.length); p++) { const k = pairs[p], ours = p < a.length && a[p] !== 'g', theirs = k !== undefined && w[k] !== 'g', some = ours && had.includes(`a${p + 1}`) || theirs && had.includes(`w${k! + 1}`); if (theirs || ours && a.length > n('w')) assert.ok(some, `${at}: phone ${p + 1}`); }
+  }
+});
+test('of different names, each has it by itself', async () => { for (const [a, w, had] of [['r', 'b', 'a1 w1'], ['b', 'b', 'a1 w1'], ['bb', 'b', 'a1 a2 w1'], ['b', 'bb', 'a1 w1 w2'], ['rb', 'gb', 'a1 a2 w2'], ['g', 'r', 'w1'], ['bg', 'gg', 'a1']] as const) assert.equal((await told(a, w, { name: 'Mac, Safari' })).join(' '), had, `${a} ${w}`); });
+test('what was waited for doesn’t come back: whoever waited on it is told then, and once', async () => {
+  for (const [a, w, then, had] of [
+    ['b', 'b', { w1: 410 }, 'a1'], ['bb', 'b', { w1: 410 }, 'a1 a2'], ['b', 'bb', { w1: 410 }, 'w2'], ['b', 'bb', { w1: 410, w2: 410 }, 'a1'], ['b', 'rb', { w2: 410 }, 'w1'], ['bb', 'bb', { w1: 410, w2: 410 }, 'a1 a2'], ['bb', 'bb', { w1: 410 }, 'a1 a2 w2'],
+    ['bb', 'rb', { w2: 410 }, 'a1 a2 w1'], ['rb', 'rb', { w2: 410 }, 'a1 a2 w1'], ['r', 'bb', { w1: 410, w2: 410 }, 'a1'], ['bb', 'bb', { w1: 429, w2: 429 }, 'a1 a2'],
+    // (Weather's was let go, as InFlite's had it)
+    ['rb', 'bb', { a2: 410 }, 'a1 w1 w2'], ['rb', 'b', { a2: 410 }, 'a1 w1'], ['rb', 'b', { a2: 429 }, 'a1 w1'],
+  ] as const) assert.equal((await told(a, w, { then })).join(' '), had, `InFlite’s ${a}, Weather’s ${w}, then ${JSON.stringify(then)}`);
+});
+test('Weather’s is turned off while InFlite’s waits on it: InFlite’s is told then', async () => {
+  const x = await ready(BOTH); x.says.app = x.says.wx = 429; await x.say('Rain'); x.got(); x.says.app = 201; await x.w.t.ok(x.w.ada, 'push.off', { body: { endpoint: 'https://updates.push.services.mozilla.com/wpush/v2/wx' } }); await hush(() => x.w.pass(HOUR)); assert.deepEqual(x.got(), ['app: Rain']);
+});
