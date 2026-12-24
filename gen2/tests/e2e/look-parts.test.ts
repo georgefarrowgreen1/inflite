@@ -57,6 +57,14 @@ test('a row’s menu lies over the rows under it, buttons and all', { timeout: 3
   for (const [name, size] of [['rows', PHONE], ['rows', WIDE], ['screen-open', WIDE]] as const) { const p = await open(name, size), more = p.getByRole('button', { name: 'More for Saturday’s ride: the long way round, if it’s dry' }); await p.locator('.i-li', { has: more }).hover(); await more.click(); await p.locator('.i-pop').waitFor();
     assert.deepEqual(await p.locator('.i-pop').evaluate((e) => { const r = e.getBoundingClientRect(), on = new Set<string>(); for (let y = r.top + 14; y < r.bottom - 8; y += 6) for (let x = r.left + 14; x < r.right - 8; x += 6) { const at = document.elementFromPoint(x, y); if (!e.contains(at)) on.add(at?.className.toString() ?? 'nothing'); } return [...on]; }), [], `${name} at ${size.width}`); await end(p); }
 });
+test('a sheet looks the same whatever it was opened from', { timeout: 30_000 }, async () => {
+  const p = await open('asides', PHONE), at = (host: string) => p.evaluate((host) => {
+    const d = document.createElement('dialog'), box = document.createElement('div'); d.className = 'i-sheet'; d.innerHTML = '<header><h2>New bill</h2><button class="i-round">x</button></header><div><p class="i-text">Words</p><div class="i-field"><label>Who</label><p class="i-err">Say who</p><p class="i-hint">Hint</p></div><b>Bold</b></div><footer><button class="i-btn">Add</button></footer>';
+    box.className = host; (host === 'i-title-end' ? document.querySelector('.i-title')! : document.body).append(box); box.append(d); d.showModal();
+    const all = [d, ...d.querySelectorAll('*')].map((e) => { const c = getComputedStyle(e); return [e.tagName, e.className, c.color, c.fontSize, c.fontWeight, c.lineHeight, c.textAlign, c.whiteSpace, e === d ? '' : c.marginTop, c.marginLeft, c.backgroundColor].join(' '); }); box.remove(); return all;
+  }, host); const alone = await at('');
+  for (const host of ['i-title-end', 'i-empty', 'i-banner']) assert.deepEqual(await at(host), alone, host); await end(p);
+});
 test('Remove isn’t beside the main button', { timeout: 30_000 }, async () => {
   const p = await open('screen-open'); assert.equal(await p.getByRole('button', { name: 'Remove' }).count(), 0); await p.getByRole('button', { name: 'More for Dentist' }).click(); assert.deepEqual(await p.getByRole('menuitem').allInnerTexts(), ['Change', 'Share', 'Remove']);
   const h = await box(p, '#pane h2'), more = await box(p, '#pane .i-detail-h .i-round'), menu = await box(p, '#pane .i-pop'), pane = await box(p, '#pane'); assert.ok(more.y < h.y + h.height && more.y + more.height > h.y, 'they’re on one line'); assert.ok(menu.x >= pane.x && menu.x + menu.width <= 1366); await end(p);

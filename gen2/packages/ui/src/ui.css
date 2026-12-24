@@ -75,9 +75,10 @@ ul, ol { list-style: none; }
 /* title: large at the top of a place, a slim bar once you scroll */
 .i-title { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding: var(--s1) var(--s1) 14px; }
 .i-title h1 { font-size: min(var(--t6), 10.5vw); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
-.i-title p { color: var(--mut); font-size: var(--t2); margin-top: 3px; }
+/* (only its own words and buttons, not those of a sheet they open) */
+.i-title > div > p { color: var(--mut); font-size: var(--t2); margin-top: 3px; }
 .i-title-end { display: flex; align-items: center; gap: var(--s2); flex: none; }
-.i-title-end .i-round:not([data-kind="go"]) { background: none; margin-inline: -4px; }
+:is(.i-title-end, .i-title-end > .i-anchor) > .i-round:not([data-kind="go"]) { background: none; margin-inline: -4px; }
 /* (what it's in, beside its name, with the arrow in line with what's under it) */
 .i-title > .i-round { margin-inline: -14px calc(-1 * var(--s2)); }
 .i-title > .i-round + div { flex: 1; }
@@ -151,7 +152,7 @@ ul, ol { list-style: none; }
 .i-btn svg { width: 19px; height: 19px; }
 .i-round { width: var(--tap); height: var(--tap); border-radius: 50%; display: grid; place-items: center; color: var(--ink); background: var(--btn); flex: none; }
 :is(.i-card, .i-li, .i-sheet, .i-say) :is(.i-btn, .i-round):not([data-kind]) { background: var(--quiet); }
-.i-banner .i-btn:not([data-kind]) { background: var(--surface); flex: none; max-width: 100%; }
+:is(.i-banner, .i-banner > .i-line) > .i-btn:not([data-kind]) { background: var(--surface); flex: none; max-width: 100%; }
 .i-round[data-kind="go"] { background: var(--lime); color: var(--on-lime); }
 .i-round[data-kind="plain"] { background: none; }
 .i-round svg { width: 20px; height: 20px; }
@@ -328,8 +329,8 @@ textarea.i-in { min-height: 110px; resize: vertical; field-sizing: content; }
 @media (pointer: coarse) { .i-seg button { min-height: var(--tap); } }
 @media (forced-colors: active) { :is(.i-side, .i-dock, .i-parts) a[aria-current], .i-li[data-on] { outline: 2px solid Highlight; outline-offset: -2px; } :is(.i-btn, .i-round):not([data-kind="plain"]) { border: 1px solid; } :is(.i-seg button[aria-checked="true"], .i-btn[data-kind="on"]) { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 
-/* sheet */
-.i-sheet { border: 0; padding: 0; background: var(--surface); color: var(--ink); width: 100%; max-width: 560px; max-height: calc(100dvh - 40px - env(safe-area-inset-top)); border-radius: var(--r-sheet) var(--r-sheet) 0 0; margin: auto auto 0; overflow: hidden; box-shadow: var(--lift); }
+/* sheet: over everything, but still inside whatever opened it, so it has its own words and not that thing's */
+.i-sheet { border: 0; padding: 0; background: var(--surface); color: var(--ink); font: 400 var(--t3)/1.4 var(--font); text-align: start; white-space: normal; width: 100%; max-width: 560px; max-height: calc(100dvh - 40px - env(safe-area-inset-top)); border-radius: var(--r-sheet) var(--r-sheet) 0 0; margin: auto auto 0; overflow: hidden; box-shadow: var(--lift); }
 .i-sheet[open] { display: flex; flex-direction: column; animation: i-up var(--calm) var(--ease); }
 .i-sheet::backdrop { background: var(--scrim); }
 .i-sheet > header { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); padding: var(--s4) var(--s4) var(--s2) var(--s5); }
@@ -401,7 +402,7 @@ textarea.i-in { min-height: 110px; resize: vertical; field-sizing: content; }
 /* states */
 .i-empty { padding: var(--s6) var(--s4); text-align: center; color: var(--mut); display: grid; gap: var(--s2); justify-items: center; }
 .i-empty > .i-line { justify-content: center; }
-.i-empty b { color: var(--ink); font-size: var(--t4); }
+.i-empty > b { color: var(--ink); font-size: var(--t4); }
 .i-banner { background: var(--sunk); border-radius: var(--r-card); padding: var(--s3) 14px; font-size: var(--t2); display: flex; gap: var(--s3); align-items: center; justify-content: space-between; flex-wrap: wrap; }
 /* (with much larger words, what it offers goes underneath) */
 .i-banner > :first-child:not(:only-child) { flex: 1 1 11rem; }
