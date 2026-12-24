@@ -5,9 +5,16 @@ import { existsSync, readFileSync } from 'node:fs'; import { join } from 'node:p
 import { jsonIn, wrangler } from './cloud.mjs'; import { BY_ITSELF, HOMES, routesOf } from './doors.mjs'; import { jsonc, root } from './source.mjs'; import { atLeast, knowsOf, losesAt, ownOf } from './zone.mjs';
 
 const MIN = 60_000, DAY = 86_400_000, WEEK = 7 * DAY, some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`, ago = (ms) => ms < DAY ? 'today' : ms < 2 * DAY ? 'yesterday' : `${Math.floor(ms / DAY)} days ago`, lasting = (ms) => ms < DAY ? 'less than a day' : some(Math.floor(ms / DAY), 'day');
-export const STATE = join(root, '.state');
+export const STATE = join(root, '.state'), /** Under this, beside the parts: how many people have any of them there (services/web/src/older.ts) */ ANYONE = 'anyone';
 /** What the first InFlite calls each part that has an address of its own (packages/contract/src/older.ts), and what this one's moves call it. */
 const PART = { money: 'markets', weather: 'weather', mail: 'mail', chat: 'chat', fitness: 'fitness', astra: 'astra' };
+/** Which area of `MOVES` brings each part of what somebody has there (services/live/src/moves). */
+export const AREA = { people: 'diary', calendar: 'diary', notes: 'diary', reminders: 'diary', rules: 'diary', weather: 'weather', files: 'files', photo: 'photo', markets: 'money', fitness: 'fitness', routes: 'fitness', astra: 'astra', chat: 'chat', mail: 'mail' };
+/** What `MOVES` says of an area that everybody has to move as they sign in, and can't put off. */
+const MUST = 'must';
+/** Whom people sign in to from here, by the setting that says it's set up, and what each calls it in a return address. Strava is told a whole site, and only one. */
+const GIVERS = { GOOGLE_ID: ['Google', 'google'], MICROSOFT_ID: ['Microsoft', 'microsoft'], STRAVA_ID: ['Strava', null], WAHOO_ID: ['Wahoo', 'wahoo'] };
+const listed = (all) => all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`, dayOf = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' });
 const kept = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
 
 /** One question of a database: its rows, or null when it couldn't be asked. `none`: what it is when there's no such table, [] unless that would pass for nobody. */
@@ -41,26 +48,59 @@ export async function calls(site, run, enough = 0) {
   }
   return { is, since };
 }
+/** What a service that's out was given: { vars, joins }, its settings and whom it's joined to by name, as Cloudflare has them. A copy of the code can say one thing and what's out another. Null when it can't be read, or while two that differ are out at once. */
+export async function givenTo(site, run, service) {
+  const said = async (args) => { const r = await run(site, service, [...args, '--json']); return r.ok ? jsonIn(r.out) : null; }, all = await said(['deployments', 'list']); if (!Array.isArray(all) || !all.length) return null;
+  const last = [...all].sort((a, b) => Date.parse(b.created_on) - Date.parse(a.created_on))[0], each = []; for (const v of last.versions ?? []) if (v.percentage !== 0) { const b = (await said(['versions', 'view', v.version_id]))?.resources?.bindings; if (!Array.isArray(b)) return null; each.push({ vars: Object.fromEntries(b.filter((x) => x.type === 'plain_text').map((x) => [x.name, x.text]).sort()), joins: b.filter((x) => x.type === 'service').map((x) => x.name).sort() }); }
+  return each.length && each.every((x) => JSON.stringify(x) === JSON.stringify(each[0])) ? each[0] : null;
+}
 /** Where the status page keeps what's broken, once there is one. */
 function statusOf(site, at = join(root, 'services/status/wrangler.jsonc')) { if (!existsSync(at)) return null; const all = jsonc(readFileSync(at, 'utf8')); return (site.env ? all.env[site.env] : all).d1_databases[0].database_name; }
 
-/** What the owner has let by, by a step, each until when. week: it needn't have been here for a week. without: some may be left with it only in the older one.
+/** What the owner has let by, by a step, each until when. week: it needn't have been here for a week. without: some may be left with it only in the older one. backup: there needn't be one of the older InFlite.
  *  Each is a word of its own, and neither stands for the other. It's written here only once they've said it, knowing what it does. How many people that is never is, as anybody
- *  can read this: it's typed on the day (--without N), and what's counted is held to it. */
-export const OWNER_SAID = { weather: { week: Date.parse('2026-12-31T09:25:00Z'), without: Date.parse('2026-12-31T09:25:00Z') } };
+ *  can read this: it's typed on the day (--without N), and what's counted is held to it.
+ *  home, said on 24 December 2026: everyone who signs in there has to move, so not everyone need have beforehand; and there needn't be a backup. When each of those ends wasn't said, so it's no later than it need be. */
+export const OWNER_SAID = { weather: { week: Date.parse('2026-12-31T09:25:00Z'), without: Date.parse('2026-12-31T09:25:00Z') }, home: { without: Date.parse('2027-01-31T23:59:00Z'), backup: Date.parse('2027-01-31T23:59:00Z') } };
 /** Everything that has to be so before a step, as { kind: 'switch' | 'note' | 'done', what, how? }. 'switch' stops it, and 'note' only informs.
- *  `returns`: the owner has said the return addresses are changed. `mac`: that Astra for Mac signs in here. `without`: how many people they've said may be left with it only there. `state`: where the backup and the practice are noted. */
-export async function before(site, step, { run = wrangler, fetch: get = fetch, now = Date.now(), state = STATE, returns = false, mac = false, without = 0, status = statusOf(site), said: word = OWNER_SAID } = {}) {
+ *  `returns`: the owner has said the return addresses are changed. `mac`: that Astra for Mac signs in here. `without`: how many people they've said may be left with it only there. `bare`: that it goes on without a backup. `state`: where the backup and the practice are noted. */
+export async function before(site, step, { run = wrangler, fetch: get = fetch, now = Date.now(), state = STATE, returns = false, mac = false, without = 0, bare = false, status = statusOf(site), said: word = OWNER_SAID } = {}) {
   const found = [], say = (ok, what, how) => { found.push(ok ? { kind: 'done', what } : { kind: 'switch', what, how }); }, ask = askOf(site, run), live = site.name === 'live', { PARTS, stillThere } = await import('../packages/contract/src/older.ts');
   if (step !== 'settle') routesOf(site, step);
   const moved = async () => { const r = await ask('identity', "SELECT at FROM settings WHERE k = 'moved_at'"); return r && (r[0]?.at ?? 0); };
   /** (`may`: how many the owner has said may be left) Whether nobody still has these parts only there, by what the front door last found (services/web/src/older.ts). A minute's answer, never an old one. */
-  const parts = async (names, may = 0) => {
+  const parts = async (names, may = 0, except) => {
     const rows = await ask('live', 'SELECT part, n, say, at FROM older_seen'); if (!rows) return say(false, 'What’s still only in the older InFlite couldn’t be read.', 'Try again. If it goes on, npm run ready says what’s wrong.');
     const had = new Map(rows.filter((r) => now - r.at <= 15 * MIN && r.at - now <= MIN).map((r) => [r.part, r])), silent = names.filter((p) => !had.has(p)), left = names.map((p) => had.get(p)).filter((r) => r && r.n > 0);
     // (nobody's told of a part by its id: its name is the contract's)
     if (silent.length) say(false, `Whether anyone’s ${silent.length === names.length && names.length > 1 ? 'things are' : `${silent.map((p) => stillThere([], []).find((x) => x.part === p)?.say.split(':')[0] ?? p).join(', ')} is`} still only in the older InFlite isn’t known: nothing has said so in the last quarter of an hour.`, 'It’s looked at every ten minutes. Wait for the next, and try again.');
+    if (except && left.length && !silent.length) return except(left, had.get(ANYONE)?.n ?? null);
     const n = left.reduce((sum, r) => sum + r.n, 0), ok = n > 0 && n <= may; for (const r of left) say(ok, `${r.say}${ok ? ' The owner has said to go on all the same.' : ''}`, `Settings, People, on the owner’s page says whose, and can move them.${may ? ` That’s more than the ${may} they said may be left.` : ''}`); if (!silent.length && !left.length) say(true, names.length > 1 ? 'Everyone’s things are here.' : 'Everyone’s is here.');
+  };
+  /** inflite.ai, while somebody has things only there. It goes on for no more people than the owner has said, and only where nobody's cut off from them by it: what's out makes each of them move as they sign in, and can go on reading the older one from behind the new address for as long as anybody's left. */
+  const leaving = async (left, people) => {
+    const until = word.home?.without ?? 0, called = (r) => stillThere([], []).find((x) => x.part === r.part)?.say.split(':')[0] ?? r.part, names = left.map(called).join(', '), how = now >= until ? until ? ` The owner’s word that some may be left ended on ${dayOf(until)}.` : '' : people === null ? ' How many people that is isn’t known: the release that’s out is from before it was said.' : !without ? ` Or go on, as each of them moves when they sign in: the owner has said they may be left. Add --without ${people}, which is how many people that is now.` : people > without ? ` That’s ${some(people, 'person', 'people')}, more than the ${without} they said may be left.` : null;
+    if (how !== null) { for (const r of left) say(false, r.say, `Settings, People, on the owner’s page says whose, and can move them.${how}`); return; }
+    const live = await givenTo(site, run, 'live'), moves = new Map((live?.vars.MOVES ?? '').split(',').map((x) => x.trim().split(':'))), not = left.filter((r) => moves.get(AREA[r.part]) !== MUST).map(called);
+    if (!live) say(false, 'Whether what’s out makes everyone move couldn’t be read.', 'This sign-in to Cloudflare has to be able to read the releases of live. Then try again.'); else if (not.length) say(false, `What’s out doesn’t make everyone move their ${listed(not)} as they sign in, so theirs would be left behind.`, `Release live with ${[...new Set(left.map((r) => AREA[r.part]))].filter((a) => moves.get(a) !== MUST).map((a) => `${a}:${MUST}`).join(', ')} in its MOVES. Or move them first: Settings, People, on the owner’s page.`);
+    const ways = Object.entries(site.services).flatMap(([s, c]) => (c.services ?? []).filter((x) => /^GEN1/.test(x.binding)).map((x) => [s, x.binding])), off = [], blind = []; for (const [s, name] of ways) { const g = s === 'live' ? live : await givenTo(site, run, s); if (!g) blind.push(s); else if (!g.joins.includes(name)) off.push(s); }
+    if (off.length) say(false, `The ${listed(off)} that’s out has no way to the older InFlite, so nobody’s things could be read from there.`, 'Release it with its GEN1 bindings.'); else if (!ways.length || blind.length) say(false, 'Whether what’s out can read the older InFlite couldn’t be seen.', 'This sign-in to Cloudflare has to be able to read the releases of each service. Then try again.');
+    const first = await ask('identity', "SELECT v FROM settings WHERE k = 'first'"); if (!first) say(false, 'Whether the older InFlite is still used couldn’t be read.', 'Try again.'); else if (first[0]?.v === 'shut') say(false, 'InFlite has stopped using the older InFlite, so nobody’s things could be read from there.', '“Use it again”, on the owner’s page.');
+    // (asked from outside, with no key: refused is there, and not found isn't)
+    if (site.name === 'live') { let r = null; try { r = await get('https://account.inflite.ai/api/account/gen2/adopt', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', redirect: 'manual', signal: AbortSignal.timeout(10_000) }); r.body?.cancel().catch(() => {}); } catch { /* said below */ } if (r?.status !== 401) say(false, 'The older InFlite doesn’t answer InFlite 2, so nobody could bring their things from there.', 'npm run ready -- live says what’s wrong with it.'); }
+    found.push({ kind: 'note', what: `${some(people, 'person has', 'people have')} things only in the older InFlite (${names}). Each of them moves as they sign in. The owner has said to go on all the same. The older one has to go on running until nobody’s left.` });
+  };
+  /** A backup of the older InFlite, less than a week old. (`may`: the owner has said it can go on without) */
+  const backup = (may = false) => {
+    const b = kept(join(state, 'backup.json')), ok = !!b?.hash && !!b.proved && now - b.at < WEEK, what = !b ? 'There’s no backup of the older InFlite noted here.' : !b.hash || !b.proved ? 'The last backup wasn’t finished.' : now - b.at < WEEK ? `The older InFlite was backed up ${ago(now - b.at)}.` : `The last backup is from ${ago(now - b.at)}.`, until = word[step]?.backup ?? 0;
+    if (!ok && may && now < until && bare) return found.push({ kind: 'note', what: `There’s no backup of the older InFlite less than a week old. The owner has said to go on without one. So the older InFlite, running behind the address, is the only other copy of everyone’s things: nothing of it may be closed or emptied until there’s a backup.` });
+    say(ok, what, `node tools/backup.mjs live --to FOLDER, on this machine. It has to be less than a week old.${!ok && may && now < until ? ' Or, as the owner has said it can go on without one, add --no-backup.' : ''}`);
+  };
+  /** Where people come back to from whoever they sign in to for a connection. There's nothing to change where none of those is set up, which its settings say by name. */
+  const returning = async () => {
+    const r = await run(site, 'live', ['secret', 'list', '--format', 'json']), all = r.ok ? jsonIn(r.out) : null, names = Array.isArray(all) && all.length && all.every((x) => typeof x?.name === 'string') ? all.map((x) => x.name) : null, set = Object.entries(GIVERS).filter(([k]) => !names || names.includes(k) || site.services.live.vars?.[k]).map(([, x]) => x), adds = set.filter(([, id]) => id), whole = set.find(([, id]) => !id);
+    if (!set.length) return say(true, 'InFlite isn’t set up at Google, Microsoft, Strava or Wahoo, so there’s no return address to change.');
+    say(returns, returns ? 'The return addresses have been changed.' : 'Nobody has said that the return addresses are changed.', `${[adds.length && `At ${listed(adds.map(([n]) => n))}, add https://${HOMES.live}/v2/connections/${adds.length > 1 ? `{${adds.map(([, id]) => id).join(',')}}` : adds[0][1]}/back beside the ${adds.length > 1 ? 'ones' : 'one'} there.`, whole && `Set ${whole[0]}’s callback domain to ${HOMES.live}.`].filter(Boolean).join(' ')} Then add --returns-done.`);
   };
   const everyone = async () => {
     const away = await ask('identity', FOUND), wait = away?.filter((x) => x.waits), n = wait?.length; if (!away) say(false, 'Whether everyone has been brought here couldn’t be read.', 'Try again.'); else if (n > 0) say(false, `${some(n, 'person', 'people')} in the older InFlite ${n === 1 ? 'hasn’t' : 'haven’t'} been brought here.`, 'Bring everyone on the owner’s page, and move their things.');
@@ -97,17 +137,18 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
 
   if (step === 'home') {
     if (live) {
-      const b = kept(join(state, 'backup.json')); say(b?.hash && b.proved && now - b.at < WEEK, !b ? 'There’s no backup of the older InFlite noted here.' : !b.hash || !b.proved ? 'The last backup wasn’t finished.' : now - b.at < WEEK ? `The older InFlite was backed up ${ago(now - b.at)}.` : `The last backup is from ${ago(now - b.at)}.`, 'node tools/backup.mjs live --to FOLDER, on this machine. It has to be less than a week old.');
+      backup(true);
       const p = kept(join(state, 'practice.json'))?.home; say(p && now - p < 2 * WEEK, !p ? 'The switch hasn’t been practised on staging.' : now - p < 2 * WEEK ? `It was practised on staging ${ago(now - p)}.` : `It was last practised on staging ${ago(now - p)}.`, 'node tools/practice.mjs home --env next lists what to do. It has to be less than a fortnight old.');
-      say(returns, returns ? 'The return addresses have been changed.' : 'Nobody has said that the return addresses are changed.', `At Google, Microsoft and Wahoo, add https://${HOMES.live}/v2/connections/{google,microsoft,wahoo}/back beside the ones there, and set Strava’s callback domain to ${HOMES.live}. Then add --returns-done.`);
+      await returning();
     }
-    await released(); await everyone(); await parts(Object.keys(PARTS)); await quiet();
+    await released(); await everyone(); await parts(Object.keys(PARTS), 0, leaving); await quiet();
   } else if (step === 'status') {
     const day = status ? (await ask('status', 'SELECT min(day) AS day FROM days', status))?.[0]?.day : null, for2 = day && now - Date.parse(day) >= 2 * WEEK; if (live) say(for2, for2 ? 'The new status page has run for a fortnight.' : day ? 'The new status page hasn’t run for a fortnight yet.' : 'Whether the new status page has run for a fortnight couldn’t be read.', 'Leave it running at its own address until it has.');
     // (asked of the one that's out, at the address it has already)
     for (const { pattern } of routesOf(site, step)) { const h = pattern.split('/')[0], at = ownOf(site, 'status'); let r = null; try { r = await get(`${at}/sub`, telling(`https://${h}`)); } catch { /* it couldn't be asked */ } const ok = !!r && tells(r.status); say(ok, ok ? `The new status page knows ${h} as its own.` : r?.status === 403 ? `The new status page that’s out doesn’t know ${h}, so nobody could ask to be told there, nor could its owner sign in.` : `Whether the new status page knows ${h} couldn’t be seen${r ? `: it answered ${r.status}` : ''}.`, `Release it by itself first, with https://${h} in its ORIGINS: node tools/release.mjs ${site.name} --only status --go`); }
   } else if (step === 'settle') {
     const at = await moved(), [first, waits] = [await ask('identity', "SELECT v FROM settings WHERE k = 'first'"), await ask('live', `SELECT count(CASE WHEN at > ${now - 60 * DAY} THEN 1 END) AS n, count(CASE WHEN at <= ${now - 60 * DAY} THEN 1 END) AS asleep FROM left_devices WHERE waiting > 0`)], asleep = waits?.[0]?.asleep ?? 0, tied = (site.services.web.services ?? []).some((s) => s.binding === 'GEN1');
+    if (live) backup();
     say(at && (!live || now - at >= 30 * DAY), at ? `${HOMES[site.name]} has been this InFlite’s for ${lasting(now - at)}.` : `${HOMES[site.name]} isn’t this InFlite’s, or that couldn’t be read.`, 'It has to have been for 30 days.');
     say(first?.[0]?.v === 'shut', first?.[0]?.v === 'shut' ? 'The older InFlite isn’t used any more.' : 'The older InFlite is still used.', '“Stop using it”, on the owner’s page.'); say(!tied, tied ? 'This InFlite is still released with its ways to the older one.' : 'This InFlite has no ways to the older one.', 'Release it without the GEN1 bindings first.');
     // (one that hasn't been heard from for sixty days may never be, and it's the same to live: services/live/src/older-left.ts)
