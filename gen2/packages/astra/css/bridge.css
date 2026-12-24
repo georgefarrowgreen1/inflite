@@ -11,6 +11,8 @@
 :is(.as-route-filters, .as-route-results, .as-timed-options, .as-nav, .as-garage-tabs, .ag-views) button:focus-visible, .as-studio :is(.as-disclose, .as-status, summary):focus-visible { outline-offset: -3px !important; border-radius: var(--r-field); }
 .as-route-search input:focus-visible, .as-route-row .as-route-change:focus-visible { outline: 0 !important; }
 :is(.as-route-search:focus-within, .rr.as-studio .as-route-row:has(.as-route-change:focus-visible), .rr.as-studio .as-climb-chart:has(input:focus-visible)) { outline: 3px solid var(--focus); outline-offset: -3px; }
+/* (a passing note was one line, cut off where the room ran out: on a phone, what a trainer's now doing was the half that went) */
+.al-hud.al-glass.al-sheeted .rh-pulse { border-radius: 24px; } .al-hud.al-glass.al-sheeted .rh-pulse .rh-tx { white-space: normal; line-height: 1.2; }
 /* (once the route's map is open its button says “Close map”, where there's room to. That's its name then, so its other one goes) */
 @media (min-width: 880px) and (min-height: 521px) { .al-reading .al-map .rh-sr { display: none; } }
 

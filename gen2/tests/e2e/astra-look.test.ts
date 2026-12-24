@@ -5,7 +5,7 @@ import type { Handle, Options, Paused, openAstra } from '@inflite/astra'; import
 
 const root = resolve(import.meta.dirname, '../..'), OLDER = resolve(process.env.GF_ROOT ?? resolve(root, '../../georgefarrowgreen'), 'fitness'), skip = existsSync(join(OLDER, 'ride-recorder.js')) ? false : 'the first generation isn’t beside this one';
 type Which = 'older' | 'new'; const BOTH: Which[] = ['older', 'new'];
-type There = typeof globalThis & { host: PretendHost; ride: Handle & { destroy?(): void } | null; failed: string; watts: number; trainer(n: number): number[]; started: number; files: object };
+type There = typeof globalThis & { host: PretendHost; ride: Handle & { destroy?(): void } | null; failed: string; watts: number; quiet?: boolean; trainer(n: number): number[]; started: number; files: object };
 declare const here: There; let b: Browser, server: Server, at: string, dir: string;
 const TYPES: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.html': 'text/html' };
 const CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; media-src 'self' blob:; font-src 'self'";
@@ -32,7 +32,7 @@ async function open(which: Which, o: Options = {}, size = { width: 1180, height:
       id: number; value?: DataView; constructor(id: number) { super(); this.id = id; }
       send(x: number[]) { this.value = view(x); this.dispatchEvent(new Event('characteristicvaluechanged')); }
       async readValue() { return this.id === 0x2acc ? view([0, 0, 0, 0, 12, 32, 0, 0]) : this.id === 0x2ad8 ? view([30, 0, 232, 3, 1, 0]) : view([0, 0, 100, 0, 1, 0]); }
-      async startNotifications() { if (this.id === 0x2ad2) setInterval(() => { const n = g.started ? Math.max(0, performance.now() - g.started) / 1000 : 0; this.send(g.trainer(n)); }, 250); }
+      async startNotifications() { if (this.id === 0x2ad2) setInterval(() => { if (g.quiet) return; const n = g.started ? Math.max(0, performance.now() - g.started) / 1000 : 0; this.send(g.trainer(n)); }, 250); }
       async writeValueWithResponse(x: Uint8Array) { setTimeout(() => this.send([128, x[0]!, 1]), 10); }
     }
     // (speed, cadence and power, as a trainer says them: the watts are the same at the same second of either's ride)
@@ -114,18 +114,18 @@ const CHANGED: [string[], string[], string][] = [
 ];
 test('each screen has what the older one has, or it’s known why not', { skip, timeout: 400_000 }, async () => {
   const { older, ours } = await both(async (which) => {
-    const x = await open(which, { route: { id: 'riviera', dir: 1 } }), { p } = x, press = pressIn(p), all: Record<string, string[]> = {};
+    const x = await open(which, { route: { id: 'riviera', dir: 1 } }), { p } = x, press = pressIn(p), all: Record<string, string[]> = {}; let riding = false;
     // (how far they've got by then is the browser's own time, so a distance isn't compared here)
-    const see = async (n: string, f?: () => Promise<unknown>, back = false) => { await f?.(); await p.waitForTimeout(600); all[n] = (await names(p)).map((y) => y.replace(/\d+(\.\d+)? k?m\b/g, 'so far')); if (back) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); } };
+    const see = async (n: string, f?: () => Promise<unknown>, back = false) => { await f?.(); await p.waitForTimeout(600); /* (on a slow machine the ride's controls can be asleep again by now) */ if (riding) for (let i = 0; i < 20 && !(await names(p)).includes('button Pause'); i++) { await wake(p); await p.waitForTimeout(100); } all[n] = (await names(p)).map((y) => y.replace(/\d+(\.\d+)? k?m\b/g, 'so far')); if (back) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); } };
     await see('Ride'); await see('Choose a route', () => press('Change route'), true); await see('3D preview', () => press(/^3D preview/)); await press('Done'); await see('Guided setup', () => press(/^Guided setup/)); await press('Skip guide');
     await see('Routes', () => press(/^Routes & GPX/)); await see('Challenges', () => press(/^Challenges/)); for (const n of ['Grand Tour', 'Climbs', 'Tours', 'Passport']) await see(n, () => press(n));
     const ways = p.locator('dialog[open] label').filter({ hasText: /^Ride with/ }).locator('select').first(); for (const v of (await ways.locator('option').evaluateAll((o) => o.map((e) => (e as HTMLOptionElement).value))).sort()) await see(`Ride with: ${v}`, () => ways.selectOption(v)); await ways.selectOption('solo');
     await see('Watch live', () => press(/^Watch live/)); await press('Back to ride');
     await see('Garage', async () => { await press('Garage'); await openAll(p); }); await see('Rider setup', async () => { await press('Rider setup'); await openAll(p); }); await see('Devices', async () => { await press('Devices'); await openAll(p); });
     await see('A trainer', async () => { await press(/^Smart trainer/); await p.getByText(/^Pretend trainer/).first().waitFor(); await openAll(p); }); await see('Display', async () => { await press('Display'); await openAll(p); });
-    await see('Riding', async () => { await press(which === 'new' ? 'Ride' : 'Start ride'); await p.locator('dialog.rr-world').waitFor(); await p.waitForTimeout(9000); await wake(p); });
+    await see('Riding', async () => { await press(which === 'new' ? 'Ride' : 'Start ride'); await p.locator('dialog.rr-world').waitFor(); await p.waitForTimeout(9000); await wake(p); riding = true; });
     for (const n of ['Ride controls', 'Riders', 'Keyboard shortcuts', 'Toggle route map']) { await wake(p); await see(n, () => tapIn(p)(n)); await wake(p); await tapIn(p)(n === 'Toggle route map' ? /^(Toggle route|Close) map$/ : n); }
-    await see('Paused', () => stop(x)); await see('Finish', async () => { await press('Finish'); await openAll(p); }); await see('Discard', () => press('Discard ride')); await x.close(); return all;
+    riding = false; await see('Paused', () => stop(x)); await see('Finish', async () => { await press('Finish'); await openAll(p); }); await see('Discard', () => press('Discard ride')); await x.close(); return all;
   });
   assert.deepEqual(Object.keys(ours), Object.keys(older), 'the same screens, and the same ways to ride'); assert.ok(older.Ride!.length > 50 && older.Devices!.length > 100 && older.Finish!.length > 20);
   const gone = new Set<string>(), more = new Set<string>(); for (const k of Object.keys(older)) { for (const y of older[k]!) if (!ours[k]!.includes(y)) gone.add(y); for (const y of ours[k]!) if (!older[k]!.includes(y)) more.add(y); }
@@ -139,7 +139,12 @@ test('nothing in it is faint, cut off or too small to press, on a computer or a 
   const see = async (n: string, f?: () => Promise<unknown>) => { await f?.(); for (const size of ['wide', 'phone'] as const) wrong.push(...(await lookAt(p, size, n, dir)).wrong.filter((y) => !(n.startsWith('riding') && y.includes('i.rh-at'))).map((y) => `${n}: ${y}`)); await p.setViewportSize({ width: 1366, height: 860 }); };
   await see('ride', async () => { await press(/^Routes & GPX/); await press(/^Challenges/); }); await see('choosing', () => press('Change route')); await p.keyboard.press('Escape'); await see('preview', () => press(/^3D preview/)); await press('Done'); await see('guide', () => press(/^Guided setup/)); await press('Skip guide');
   await see('watching', () => press(/^Watch live/)); await press('Back to ride'); await see('garage', async () => { await press('Garage'); await openAll(p); }); await see('rider', async () => { await press('Rider setup'); await openAll(p); }); await see('devices', async () => { await press('Devices'); await openAll(p); await press(/^Smart trainer/); await p.getByText(/^Pretend trainer/).first().waitFor(); }); await see('display', async () => { await press('Display'); await openAll(p); });
-  await see('riding', async () => { await press('Ride'); await p.locator('dialog.rr-world').waitFor(); await p.waitForTimeout(6000); await wake(p); }); await see('riding, the map', async () => { await wake(p); await tapIn(p)('Toggle route map'); }); await tapIn(p)(/^(Toggle route|Close) map$/); await see('paused', () => stop(x)); await see('finish', async () => { await press('Finish'); await openAll(p); }); await see('discard', () => press('Discard ride')); await x.close(); assert.deepEqual(wrong, []);
+  await see('riding', async () => { await press('Ride'); await p.locator('dialog.rr-world').waitFor(); await p.waitForTimeout(6000); await wake(p); }); await see('riding, the map', async () => { await wake(p); await tapIn(p)('Toggle route map'); }); 
+  // (a trainer that says nothing for a while and then does: the note's all there on the smallest phone, beside the map as well)
+  await p.setViewportSize({ width: 320, height: 640 }); await p.evaluate(() => { here.quiet = true; }); await p.waitForTimeout(6000); await p.evaluate(() => { here.quiet = false; }); const note = p.locator('.rh-pulse .rh-tx').filter({ hasText: 'Easing resistance' }).first(); await note.waitFor();
+  const [over, right, foot] = await note.evaluate((e) => [e.scrollWidth - e.clientWidth, Math.max(...[...e.children].map((y) => y.getBoundingClientRect().right)), document.querySelector('.al-hud .al-map')!.getBoundingClientRect().top - e.closest('.rh-pulse')!.getBoundingClientRect().bottom]);
+  assert.ok(over! <= 0 && right! <= 320 && foot! >= 0, `cut off by ${over}px, as far as ${right}, and ${foot}px over the map’s button`); await p.setViewportSize({ width: 1366, height: 860 });
+  await wake(p); await tapIn(p)(/^(Toggle route|Close) map$/); await see('paused', () => stop(x)); await see('finish', async () => { await press('Finish'); await openAll(p); }); await see('discard', () => press('Discard ride')); await x.close(); assert.deepEqual(wrong, []);
 });
 
 /* ---- the way to it from Fitness ---- */
