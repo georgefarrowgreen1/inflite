@@ -72,6 +72,11 @@ test('it holds nobody up: no connection, no answer, a slow one, or one that neve
   for (const x of [{ list: [503, 'busy', 'Try again in a minute.'] as No }, { slow: 60_000 }] as Partial<World>[]) { const from = Date.now(), p = await at(t, world(must(), x), '/'); await day(p); assert.ok(Date.now() - from < 9000); assert.equal(await p.getByRole('heading', { name: MOVING }).count(), 0); }
   const w = world(must(), { does: { 'PUT /v2/moves': () => [503, 'busy', 'Try again in a minute.'] } }), p = await at(t, w, '/'); await met(p); await press(p, GO); await not(p); await p.reload(); await not(p); assert.ok(w.sent.length > 1, 'it’s sent again, and they aren’t asked twice');
 });
+test('an answer that doesn’t come is asked for again: they’re told on this visit, whether or not it’s their first', { timeout: 60_000 }, async (t) => {
+  // (the whole of one goes wrong, with what `call` tries again by itself, as it does while a new version arrives)
+  const list = must(); let no = 2; const w = world(list, { does: { 'GET /v2/moves': (): unknown => no-- > 0 ? [503, 'busy', 'Try again in a minute.'] : list } }), p = await at(t, w, '/'); await met(p); assert.ok(no < 0);
+  no = 2; await p.reload(); await met(p); assert.ok(no < 0); await press(p, GO); await p.waitForLoadState('networkidle'); assert.deepEqual(p.errors, []);
+});
 test('with nothing there, or an account there that was only made for them, they never hear of it', { timeout: 60_000 }, async (t) => {
   for (const [list, x] of [[{ moves: [] }, { who: NEW }], [must([], { sign: true }), { who: NEW }], [must([]), { who: { has: { ...MAYA.has, gen1: false, older: undefined } } }]] as [List, Partial<World>][]) { const p = await at(t, world(list, x), '/'); await not(p); await unsaid(p, 'Day'); }
 });
