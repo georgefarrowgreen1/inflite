@@ -33,6 +33,9 @@ test('ordinary mail keeps its look and its words', () => {
   assert.equal(safe('5 < 6 and 7 > 2'), '5 &lt; 6 and 7 &gt; 2'); assert.equal(safe('<o:p>word</o:p>'), 'word'); assert.equal(safe('<noscript>plain</noscript>'), 'plain');
   assert.match(safe('<div style="font-family:\'Segoe UI\',Arial;font-size:14px;mso-line-height-rule:exactly">x</div>'), /^<div style="font-family:'Segoe UI',Arial;font-size:14px;">x<\/div>$/);
 });
+test('pointing at a link never shows something its writer says of it', () => {
+  assert.equal(safe('<a href="https://post.lane.example/x" title="https://bank.example"><b title="bank.example">bank.example</b></a><abbr title="Also">a</abbr>'), '<a href="https://post.lane.example/x" target="_blank" rel="noopener noreferrer nofollow"><b>bank.example</b></a><abbr title="Also">a</abbr>');
+});
 test('tags are balanced, and an end can’t climb out of its cell', () => {
   assert.equal(safe('</div></div><b><i>x</b>y'), '<b><i>x</i></b>y'); assert.equal(safe('<div><table><tr><td></div><b>x</td></tr></table></div>'), '<div><table><tr><td><b>x</b></td></tr></table></div>');
   const many = safe('<p>a'.repeat(1000) + '<b>end</b>'); assert.equal(many.match(/<p>/g)!.length, 1000); assert.match(many, /<b>end<\/b>$/);

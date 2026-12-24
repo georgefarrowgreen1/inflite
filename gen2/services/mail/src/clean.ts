@@ -70,6 +70,8 @@ class Page {
       if (size('width') <= 1 || size('height') <= 1) return;
       const src = this.picture(decode(attrs.get('src') ?? '')), alt = attrs.get('alt'); if (src) s += ` src="${written(src)}"`; s += ` alt="${alt === undefined ? '' : quoted(alt)}"`;
     }
+    // (what shows as someone points at a link is the browser's to say, which says where it goes, and never its writer's)
+    if (name === 'a' || attrs.has('title') && this.open.includes('a')) attrs.delete('title');
     if (name === 'a') { const h = attrs.has('href') ? link(decode(attrs.get('href')!)) : null; if (h) s += ` href="${written(h)}"${h.startsWith('#') ? '' : ' target="_blank" rel="noopener noreferrer nofollow"'}`; if (attrs.has('name')) s += ` name="${quoted(attrs.get('name')!)}"`; }
     const back = attrs.get('background'); if (back) { const p = this.picture(decode(back)); if (p) css += `background-image:url("${p.replace(/["\\]/g, '')}");`; }
     for (const [k, v] of attrs) {
