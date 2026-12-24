@@ -7,9 +7,9 @@ const NOON = '2026-12-21T12:00:00Z', MIN = 60e3, HOUR = 60 * MIN;
 /** Ada, with these devices. `says`: what the browser's own service answers for each; 201 unless it's here. */
 async function ready(devices: { as: string; name: string; only?: 'weather' }[], chose: Partial<AnswerOf<'identity.reach'>> = {}, when = NOON) {
   const o = { riding: null as string | null }, w = await world({ at: when, identity: { 'identity.reach': () => ({ name: 'Ada', email: null, owner: null, zone: 'Europe/London', quiet: null, off: [], ride: null, ...chose }) }, core: { 'day.riding': () => ({ until: o.riding }) } }), says: Record<string, number> = {}, got: string[] = [], subs: Record<string, Awaited<ReturnType<typeof browser>>> = {};
-  for (const d of devices) { const b = subs[d.as] = await browser(`https://updates.push.services.mozilla.com/wpush/v2/${d.as}`); await w.t.ok(w.ada, 'push.on', { body: { ...b.sub, device: d.name, ...d.only && { only: d.only } } }); await w.pass(1000); }
+  const on = async (d: (typeof devices)[number]) => { const b = subs[d.as] = await browser(`https://updates.push.services.mozilla.com/wpush/v2/${d.as}`); await w.t.ok(w.ada, 'push.on', { body: { ...b.sub, device: d.name, ...d.only && { only: d.only } } }); await w.pass(1000); }; for (const d of devices) await on(d);
   w.web.answer = async (u, i) => { const as = String(u).split('/').at(-1)!, n = await subs[as]!.read(i.body as Uint8Array<ArrayBuffer>); got.push(`${as}: ${n.title}`); return new Response('', { status: says[as] ?? 201, ...says[as] === 429 && { headers: { 'retry-after': '60' } } }); };
-  return { w, o, says, got: () => got.splice(0).sort(), say: async (title: string, kind: NoticeKind = 'weather', more: Partial<Note> = {}) => { await tell(w.env, w.deps, 'acc_ada', { title, url: '/weather', ...more }, { kind, urgent: more.urgent, until: more.until }); await hush(() => w.pass(1000)); }, list: () => w.t.ok(w.ada, 'push.list') };
+  return { w, o, on, says, got: () => got.splice(0).sort(), say: async (title: string, kind: NoticeKind = 'weather', more: Partial<Note> = {}) => { await tell(w.env, w.deps, 'acc_ada', { title, url: '/weather', ...more }, { kind, urgent: more.urgent, until: more.until }); await hush(() => w.pass(1000)); }, list: () => w.t.ok(w.ada, 'push.list') };
 }
 const BOTH = [{ as: 'app', name: 'iPhone, Safari' }, { as: 'wx', name: 'iPhone, Safari', only: 'weather' as const }];
 
@@ -68,9 +68,10 @@ const FOUND = ['r', 'b', 'g', 'rr', 'rb', 'rg', 'bb', 'bg', 'gg'], ALIKE: Record
 };
 const SAYS = { r: 201, b: 429, g: 410 }, PHONE = 'iPhone, Safari', two = <T>(l: T[]): T[][] => l.length < 2 ? [l] : [l, [l[1]!, l[0]!]];
 /** Told once with each found as it says, then again with all but those that are gone back. `then`: any that aren't, by what they are (a1, w2). Who has had it, and how many times. */
-async function told(ours: string, weathers: string, { name = PHONE, then = {} }: { name?: string; then?: Record<string, number> } = {}) {
+async function told(ours: string, weathers: string, { name = PHONE, then = {}, since, before = false }: { name?: string; then?: Record<string, number>; since?: string; before?: boolean } = {}) {
   const each = [...[...ours].map((s, i) => ({ as: `a${i + 1}`, name, s })), ...[...weathers].map((s, i) => ({ as: `w${i + 1}`, name: PHONE, only: 'weather' as const, s }))], x = await ready(each); let had: string[] = []; const answer = x.w.web.answer; x.w.web.answer = async (u, i) => { const r = await answer(u, i); if (r.ok) had.push(String(u).split('/').at(-1)!); return r; };
-  for (const d of each) x.says[d.as] = SAYS[d.s as 'r']; await x.say('Rain'); for (const d of each) x.says[d.as] = d.s === 'g' ? 410 : 201; Object.assign(x.says, then); await hush(() => x.w.pass(20 * HOUR)); had = had.sort(); assert.deepEqual(had, [...new Set(had)], `none of them twice: ${ours} ${weathers}`); return had;
+  if (before) { await x.w.t.ok(x.w.ada, 'push.test'); await x.w.pass(1000); had = []; }
+  for (const d of each) x.says[d.as] = SAYS[d.s as 'r']; await x.say('Rain'); if (since) await x.on({ as: since, name: PHONE, only: 'weather' }); for (const d of each) x.says[d.as] = d.s === 'g' ? 410 : 201; Object.assign(x.says, then); await hush(() => x.w.pass(20 * HOUR)); had = had.sort(); assert.deepEqual(had, [...new Set(had)], `none of them twice: ${ours} ${weathers}`); return had;
 }
 test('one and two of InFlite’s and of Weather’s, all of one name: nobody is told twice, and nobody not at all', async () => {
   for (const w of FOUND) for (const [i, a] of FOUND.entries()) {
@@ -87,6 +88,26 @@ test('what was waited for doesn’t come back: whoever waited on it is told then
     // (Weather's was let go, as InFlite's had it)
     ['rb', 'bb', { a2: 410 }, 'a1 w1 w2'], ['rb', 'b', { a2: 410 }, 'a1 w1'], ['rb', 'b', { a2: 429 }, 'a1 w1'],
   ] as const) assert.equal((await told(a, w, { then })).join(' '), had, `InFlite’s ${a}, Weather’s ${w}, then ${JSON.stringify(then)}`);
+  // `since`: Weather's turned on after it was told of, under another address (w9), or opened again (w2). `before`: they'd all been told of something
+  for (const [a, w, then, since, had, before] of [
+    ['b', 'b', { w1: 410 }, 'w9', 'a1'], ['bb', 'bb', { w1: 410, w2: 410 }, 'w9', 'a1 a2'], ['b', 'bb', { w1: 410 }, 'w9', 'w2'], ['b', 'b', {}, 'w9', 'w1'], ['b', 'bb', { w1: 410 }, 'w2', 'w2', true],
+  ] as const) assert.equal((await told(a, w, { then, since, before })).join(' '), had, `InFlite’s ${a}, Weather’s ${w}, then ${JSON.stringify(then)}, ${since} since`);
+});
+/** Told once of rain so many minutes off, with each asked to wait so many seconds, or answering as it says. InFlite's are there from then on; Weather's when it says. */
+const rain = async (mins: number, waits: Record<string, number>, back: Record<string, number> = {}) => {
+  const each = Object.keys(waits), x = await ready(each.map((as) => ({ as, name: PHONE, ...as[0] === 'w' && { only: 'weather' as const } }))), had: string[] = [], from = Date.parse(NOON) + each.length * 1000, answer = x.w.web.answer;
+  x.w.web.answer = async (u, i) => { await answer(u, i); const as = String(u).split('/').at(-1)!, now = x.w.deps.now(), wait = waits[as]!; if (wait && now < from + (back[as] ?? 1 / 60) * MIN) return new Response('', { status: 429, headers: { 'retry-after': String(wait) } }); had.push(as); return new Response('', { status: 201 }); };
+  await x.say('Rain', 'weather', { until: new Date(from + mins * MIN).toISOString() }); await hush(() => x.w.pass(20 * HOUR)); assert.deepEqual(had, [...new Set(had)], 'none of them twice'); return had.sort().join(' ');
+};
+test('rain that starts before Weather’s can be tried again is told of by InFlite’s; and it waits for as long as there’s time', async () => {
+  for (const [mins, waits, back, had] of [
+    // (Weather's stays busy until it has started: InFlite's is told at the last try there's time for)
+    [5, { a1: 60, w1: 60 }, { w1: 60 }, 'a1'], [30, { a1: 60, w1: 60 }, { w1: 60 }, 'a1'], [5, { a1: 60, a2: 60, w1: 60, w2: 60 }, { w1: 60, w2: 60 }, 'a1 a2'],
+    // (asked at once to wait for longer than that)
+    [30, { a1: 60, w1: 1800 }, {}, 'a1'], [30, { a1: 60, w1: 1800, w2: 60 }, {}, 'w2'], [30, { a1: 60, w1: 1800, w2: 60 }, { w2: 60 }, 'a1'], [30, { a1: 0, a2: 1800, w1: 60 }, {}, 'a1 w1'],
+    // (there in time: only Weather's)
+    [30, { a1: 60, w1: 60 }, {}, 'w1'], [30, { a1: 60, w1: 1700 }, {}, 'w1'], [30, { a1: 60, w1: 60 }, { w1: 3 }, 'w1'],
+  ] as const) assert.equal(await rain(mins, waits, back), had, `${mins} minutes off, ${JSON.stringify(waits)}, back ${JSON.stringify(back)}`);
 });
 test('Weather’s is turned off while InFlite’s waits on it: InFlite’s is told then', async () => {
   const x = await ready(BOTH); x.says.app = x.says.wx = 429; await x.say('Rain'); x.got(); x.says.app = 201; await x.w.t.ok(x.w.ada, 'push.off', { body: { endpoint: 'https://updates.push.services.mozilla.com/wpush/v2/wx' } }); await hush(() => x.w.pass(HOUR)); assert.deepEqual(x.got(), ['app: Rain']);
