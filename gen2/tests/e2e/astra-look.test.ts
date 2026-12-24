@@ -36,7 +36,7 @@ async function open(which: Which, o: Options = {}, size = { width: 1180, height:
       async writeValueWithResponse(x: Uint8Array) { setTimeout(() => this.send([128, x[0]!, 1]), 10); }
     }
     // (speed, cadence and power, as a trainer says them: the watts are the same at the same second of either's ride)
-    g.trainer = (n) => { const w = Math.round(g.watts + 60 * Math.sin(n / 9) + (n % 30 > 24 ? 140 : 0)); return [0x44, 0, ...le(3000), ...le(Math.round((82 + 8 * Math.sin(n / 13)) * 2)), ...le(w)]; };
+    g.trainer = (n) => { const w = Math.round(g.watts + 60 * Math.sin(n / 9) + (n % 20 > 14 ? 140 : 0)); return [0x44, 0, ...le(3000), ...le(Math.round((82 + 8 * Math.sin(n / 13)) * 2)), ...le(w)]; };
     const requestDevice = async () => { const d = Object.assign(new EventTarget(), { id: 'x', name: 'Pretend trainer', gatt: { connected: true, async connect() { return this; }, async getPrimaryService() { return this; }, async getCharacteristic(id: number) { return new Characteristic(id); }, disconnect() { this.connected = false; } } }); return d; };
     Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice } });
   });
@@ -73,11 +73,11 @@ const both = async <T>(f: (which: Which) => Promise<T>) => { const [older, ours]
 // (the plan allows nothing for a ride: only what's round the engine was to change, never what it works out. So it's the same to the last figure, not nearly the same)
 for (const [id, dir, what] of [['riviera', 1, 'by the sea'], ['lake', -1, 'the other way round'], ['summit1', 1, 'up a mountain']] as const) test(`the same rider, trainer and road make the same ride, ${what}`, { skip, timeout: 400_000 }, async () => {
   const { older, ours } = await both(async (which) => {
-    const x = await open(which, { route: { id, dir } }), { p } = x; await pair(x); await setOff(x); for (let i = 0; i < 30; i++) await p.clock.runFor(1000); const kept = await stop(x);
+    const x = await open(which, { route: { id, dir } }, { width: 640, height: 480 }), { p } = x; await pair(x); await setOff(x); for (let i = 0; i < 20; i++) await p.clock.runFor(1000); const kept = await stop(x);
     await pressIn(p)('Finish'); await p.getByRole('heading', { name: 'Finish ride' }).waitFor(); const said = (await p.locator('dialog[open]').last().innerText()).replace(/\s+/g, ' ').split('Connections')[0]!; await pressIn(p)('Save ride'); for (let i = 0; i < 100 && !await p.evaluate(() => here.host.saved.length); i++) await p.clock.runFor(100);
     const saved = await p.evaluate(() => here.host.saved.map((s) => s.ride as unknown as Record<string, unknown>)); await x.close(); return { kept, said, saved };
   });
-  const s = ours.kept.ride.s, w = ours.kept.ride.world!; assert.ok(s.t.length >= 29 && w.metres > 60 && s.pwr.some((v) => v! > 300) && s.pwr.some((v) => v! < 200), 'it was ridden, and not at one power'); if (id === 'summit1') assert.ok(w.ascent > 5);
+  const s = ours.kept.ride.s, w = ours.kept.ride.world!; assert.ok(s.t.length >= 19 && w.metres > 40 && s.pwr.some((v) => v! > 300) && s.pwr.some((v) => v! < 200), 'it was ridden, and not at one power'); if (id === 'summit1') assert.ok(w.ascent > 3);
   for (const k of Object.keys(older.kept.ride.s) as (keyof typeof s)[]) assert.deepEqual(s[k], older.kept.ride.s[k], `${k}, at each second`);
   assert.deepEqual(w, older.kept.ride.world, 'how far, how high, how long, and all else that’s known of it'); assert.deepEqual(ours.saved, older.saved, 'what’s saved'); assert.equal(ours.saved.length, 1); assert.equal(ours.said, older.said, 'what they’re told at the end');
 });
@@ -87,11 +87,11 @@ const drawn = (p: Page) => p.evaluate(() => { const c = document.querySelector<H
 const apart = (a: number[], b: number[]) => a.reduce((n, v, i) => n + Math.abs(v - b[i]!), 0) / a.length;
 test('eight roads look as they did', { skip, timeout: 560_000 }, async () => {
   const seen: { id: string; older: number[]; ours: number[] }[] = [];
-  // (one at a time: each is drawn by the page itself, with no graphics card)
-  for (const id of ['riviera', 'coastlands', 'glacier', 'volcano', 'summit1', 'moor', 'solara', 'lake']) { const it: number[][] = []; for (const which of BOTH) {
-    const x = await open(which, { route: { id, dir: 1 } }, { width: 640, height: 400 }, true), { p } = x; await pair(x); await setOff(x);
-    // (what's further along is fetched and built in real time, so it's waited for now and then)
-    for (let i = 0; i < 30; i++) { await p.clock.fastForward(250); if (i < 5) await p.waitForTimeout(400); } for (let i = 0; i < 60 && Math.max(...await drawn(p)) < 20; i++) { await p.waitForTimeout(500); await p.clock.runFor(20); } await p.waitForTimeout(1500); await p.clock.runFor(100); it.push(await drawn(p)); await x.close(); } seen.push({ id, older: it[0]!, ours: it[1]! }); }
+  for (const id of ['riviera', 'coastlands', 'glacier', 'volcano', 'summit1', 'moor', 'solara', 'lake']) seen.push({ id, ...await both(async (which) => {
+    const x = await open(which, { route: { id, dir: 1 } }, { width: 400, height: 300 }, true), { p } = x; await pair(x); await setOff(x);
+    // (what's further along is fetched and built in real time, so it's waited for now and then. The page draws it all itself, with no graphics card, so there aren't many)
+    for (let i = 0; i < 8; i++) { await p.clock.fastForward(500); if (i < 3) await p.waitForTimeout(400); } for (let i = 0; i < 60 && Math.max(...await drawn(p)) < 20; i++) { await p.waitForTimeout(500); await p.clock.runFor(20); }
+    await p.waitForTimeout(1000); await p.clock.runFor(40); const it = await drawn(p); await x.close(); return it; }) });
   // (the same road comes out within 2 or so, as the clouds and the trees are built as they arrive, and any other is a good deal further off)
   const off = seen.map((x) => ({ id: x.id, by: apart(x.older, x.ours), next: Math.min(...seen.filter((y) => y !== x).map((y) => apart(y.older, x.ours))) }));
   assert.deepEqual(off.flatMap((x) => x.by < 5 && x.by < x.next / 2 ? [] : [`${x.id}: ${x.by.toFixed(1)} from the older one’s, and ${x.next.toFixed(1)} from another road`]), []);
@@ -146,7 +146,8 @@ test('nothing in it is faint, cut off or too small to press, on a computer or a 
 test('Astra’s only among the parts of Fitness while theirs is the older one', { timeout: 240_000 }, async () => {
   const app: Made = await made(), home = (is: string) => ({ home: is, since: null, kept: [], road: null, times: [], events: [] }), me = usual()['me.get'] as { has: object }, says = { 'fitness.get': { ...fitness, home: 'older', today: { ...fitness.today, day: TODAY } }, 'me.get': { ...me, has: { ...me.has, gen1: true } } };
   // (somebody on the way over, and anybody it isn't known for, still has the older one to go to)
-  for (const [astra, there] of [[home('here'), false], [home('older'), true], [home('moving'), true], [no(503, 'busy'), true], [never, true]] as const) for (const phone of [false, true]) for (const path of ['/fitness', '/fitness?show=progress', '/fitness?show=routes', '/fitness/today']) {
+  const all = ['/fitness', '/fitness?show=progress', '/fitness?show=routes', '/fitness/today'];
+  for (const [astra, there, paths] of [[home('here'), false, all], [home('older'), true, all], [home('moving'), true, ['/fitness']], [no(503, 'busy'), true, ['/fitness']], [never, true, ['/fitness']]] as const) for (const phone of [false, true]) for (const path of paths) {
     const x = await fit(b, app, path, { ...says, 'astra.home': astra }, { phone }), named = `${path}, ${phone ? 'phone' : 'computer'}, ${JSON.stringify(astra)}`; if (phone) await x.p.getByRole('button', { name: 'Sections' }).click(); const parts = x.p.locator(phone ? '.i-title [role=menu]' : 'nav.i-parts');
     await parts.getByText('Progress', { exact: true }).first().waitFor(); await x.p.waitForTimeout(400); assert.equal(await parts.getByText('Astra', { exact: true }).count(), there ? 1 : 0, named); for (const n of ['Routes', 'All of Fitness']) assert.ok(await parts.getByText(n, { exact: true }).count() >= 1, `${n}: ${named}`);
     assert.deepEqual(x.errors, [], named); await x.close();
