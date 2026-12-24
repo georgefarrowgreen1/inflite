@@ -9,7 +9,7 @@ import { aside, sweep } from './aside.ts';
 import { back, leaving, look } from './letters.ts';
 import { found, still, type Left } from './names.ts';
 import { countOf, goal, workOf, type Work } from './read.ts';
-import { only, run, settle, standsIn, type Ways } from './send.ts';
+import { KEY, only, run, settle, standsIn, type Ways } from './send.ts';
 import { how, notes, seen, sentThere, type How } from './state.ts';
 
 /** This device's name for itself, to say how it went here. */
@@ -30,7 +30,7 @@ export const ways: Ways = {
   },
 };
 /** How messages from the older Mail stand here, and which of them went from there. */
-const askLeft = ({ ids, keys }: { ids: string[]; keys: string[] }) => call('mail.left', { query: { ids: ids.join(','), keys: keys.filter((k) => /^[\w-]{8,64}$/.test(k)).join(',') } });
+const askLeft = ({ ids, keys }: { ids: string[]; keys: string[] }) => call('mail.left', { query: { ids: ids.join(','), keys: keys.filter((k) => KEY.test(k)).join(',') } });
 /** For what sends mail (parts/post.ts): just before a message goes, and once one's been taken back. */
 export const sending = async (id: string) => { const who = me.peek()?.account; return who ? leaving(id, who, notes, askLeft) : null; }, unsent = async (id: string) => { const who = me.peek()?.account; if (who) await back(id, who, notes); };
 const PAUSE = [1, 5, 30]; let tries = 0, timer: ReturnType<typeof setTimeout> | undefined, going: Promise<void> | null = null, more = false, all = false;

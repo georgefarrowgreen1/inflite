@@ -51,9 +51,9 @@ export const people: Pick<Handlers<'identity', Env>, 'people.all' | 'people.role
       ...(role === 'guest' ? ['tokens', 'apps'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?`).bind(a.id)) : []), ...acted(db, now, a, `Made ${a.name} ${was}`, `${c.actor.name} made you ${was}`)])) throw NOT_NOW();
     c.touch(a.id, 'account'); c.touch(c.actor.account, 'account'); return ok;
   },
-  /** Every device, and every sign-in with the first generation, since each of those is a way in here. For someone who's never come that's the only InFlite they use, so it's left alone. */
+  /** Every device, app and token, and every sign-in with the first generation, since each of those is a way in here. For someone who's never come that's the only InFlite they use, so it's left alone. */
   async 'people.end'(c: C<'people.end'>) {
-    const db = c.env.DB, a = await about(c) as Row, now = c.now.getTime(), r = await db.batch<{ id: string }>([...endSessions(db, a.id, '1 = 1'), ...(a.gen1_made || a.waiting ? [] : endOlder(db, a, now)), ...acted(db, now, a, `Signed ${a.name} out everywhere`, `${c.actor.name} signed you out everywhere`)]);
+    const db = c.env.DB, a = await about(c) as Row, now = c.now.getTime(), r = await db.batch<{ id: string }>([...endSessions(db, a.id, '1 = 1'), ...(a.gen1_made || a.waiting ? [] : endOlder(db, a, now)), ...['tokens', 'apps'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?`).bind(a.id)), ...acted(db, now, a, `Signed ${a.name} out everywhere`, `${c.actor.name} signed you out everywhere`)]);
     if (a.gen1 && connected(c.env)) c.later(payOwed(c.env, a.gen1)); c.touch(a.id, 'account'); c.touch(c.actor.account, 'account'); return { ended: r[ENDED]!.results.length };
   },
   /** In fourteen days, as when they ask for it themselves: they can still sign in and take a copy, but only the owner can keep it. */

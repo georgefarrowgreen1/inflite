@@ -34,6 +34,7 @@ export interface Row {
   /** 1 when it's from who it says */ proved: number | null;
   /** one being sent: when to say that nobody has answered it */ chase: number | null;
   /** one being written: 0 when its signature is left off */ sign: number | null;
+  /** what the older Mail calls it, when it was waiting to be sent there */ older: string | null;
 }
 /** What a conversation's row has besides. `flag`: when it was flagged. `chase`: when to say nobody has answered `chasing`; `quiet`: when that was said, which its label shows while it's in the inbox. */
 export interface Kept { flag: number | null; chase: number | null; chasing: string | null; quiet: number | null }

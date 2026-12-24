@@ -4,7 +4,7 @@
 //   SHOTS=<folder> node --no-warnings --test tests/e2e/ends.test.ts     leaves the photographs there
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join as path } from 'node:path';
 import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { SIZES, look, still } from '../../tools/shots.mjs';
-import { addDays, instantOn } from '../../app/src/parts/words.ts'; import { WIDE, device } from './people.ts'; import { ZONE, outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts'; import type {} from './hands.ts';
+import { addDays, instantOn } from '../../app/src/parts/words.ts'; import { WIDE, device } from './people.ts'; import { ZONE, outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts'; import type {} from './hands.ts'; import { untilIn } from './until.ts';
 
 let s: Stack, b: Browser, c: Scene, p: Page; const out = process.env.SHOTS ?? mkdtempSync(path(tmpdir(), 'ends-')); mkdirSync(out, { recursive: true });
 before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', outside }), launch()]); c = await scene(s, b, { context: WIDE }); p = c.maya.device.page; c.maya.device.context.setDefaultTimeout(8000); }, { timeout: 120_000 });
@@ -24,7 +24,7 @@ test('the others are signed out, and stay out', { timeout: 60_000 }, async () =>
   const d = await device(b, s, { path: '/signin' }); await d.page.getByRole('link', { name: 'I can’t get in' }).click(); await d.page.getByRole('button', { name: /^A recovery key/ }).click(); await d.page.getByLabel('Recovery key').fill(recovery); await d.page.getByRole('button', { name: 'Get back in' }).click(); await d.page.getByRole('link', { name: 'Open Day' }).click(); await d.page.waitForFunction(() => !!document.querySelector('nav'));
   await open('/settings/access'); await button('Sign out the others').click(); await p.getByText(/signed out$/).first().waitFor(); await d.page.waitForFunction(() => hands.data.state.value === 'out'); assert.equal(await d.page.locator('nav').count(), 0); assert.equal(await p.evaluate(() => hands.data.state.value), 'in'); await d.close();
   // (the one that stays is still told of what changes elsewhere, now and after coming back)
-  for (const title of ['Buy a bulb', 'Post the form']) { await c.maya.ok('items.make', '/v2/items', { method: 'POST', body: { type: 'task', title, data: { due: c.today } } }); await p.waitForFunction((x) => hands.data.items.all((i) => i.title === x).then((all) => all.length > 0), title); await open('/'); }
+  for (const title of ['Buy a bulb', 'Post the form']) { await c.maya.ok('items.make', '/v2/items', { method: 'POST', body: { type: 'task', title, data: { due: c.today } } }); await untilIn(p, async (x) => (await hands.data.items.all((i) => i.title === x)).length > 0, title); await open('/'); }
 });
 test('signing out with something still to send is asked about first', { timeout: 60_000 }, async () => {
   await open('/'); await p.context().setOffline(true);

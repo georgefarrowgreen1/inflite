@@ -1,12 +1,16 @@
 // The status page before it's ever looked: it never says all's well, its list is of what InFlite really uses, and nothing meant for the services can be asked at its address.
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, mkdtempSync, readFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import { routes, StatusNow, StatusPart, statusRoutes } from '@inflite/contract'; import { testDb } from '@inflite/server/testing.ts';
-import { list, partOf, shown } from '../src/list.ts'; import { drawn } from './drawn.ts'; import type { Env } from '../src/env.ts'; import { files, uncommented } from '../../../tools/source.mjs'; import { build } from '../../../tools/build-status.mjs';
+import { list, partOf, shown } from '../src/list.ts'; import { drawn } from './drawn.ts'; import type { Env } from '../src/env.ts'; import { files, jsonc, uncommented } from '../../../tools/source.mjs'; import { build } from '../../../tools/build-status.mjs';
 
 const { answer } = await drawn(), env = { DB: testDb(join(import.meta.dirname, '../migrations')), WATCHES: 'https://2.inflite.ai', OWN: 'https://status2.inflite.ai', ORIGINS: 'https://status2.inflite.ai', RP_ID: 'inflite.ai' } as Env, ctx = { waitUntil() {} }, ask = (at: string, method = 'GET') => answer(new Request(`https://status2.inflite.ai${at}`, { method }), env, ctx);
 test('before it’s ever looked it says it can’t tell, and any site may read that', async () => {
   const r = await ask('/now.json'), now = StatusNow.parse(await r.json()); assert.equal(now.state, 'unknown'); assert.equal(now.at, null); assert.equal(now.say, 'We can’t tell just now'); assert.ok(now.parts.length > 10 && now.parts.every((p) => p.state === 'unknown'));
   assert.equal(r.headers.get('access-control-allow-origin'), '*'); assert.equal(r.headers.get('cache-control'), 'no-store'); const p = await ask('/'); assert.equal(p.status, 200); assert.match(await p.text(), /can’t tell/); assert.equal(await (await ask('/', 'HEAD')).text(), '');
+});
+test('it takes the address it’s to have for its own, as it’s released', async () => {
+  const { vars } = jsonc(readFileSync(join(import.meta.dirname, '../wrangler.jsonc'), 'utf8')) as { vars: Record<string, string> }, live = { ...env, ...vars, KEEP_KEY: 'k'.repeat(40) } as Env, at = async (own: string, method: string, path: string) => (await answer(new Request(own + path, { method, headers: { origin: own, 'content-type': 'application/json' }, body: '{}' }), live, ctx)).status;
+  for (const own of ['https://status2.inflite.ai', 'https://status.inflite.ai']) { assert.equal(await at(own, 'PUT', '/sub'), 400, own); assert.notEqual(await at(own, 'POST', '/owner/start'), 403, own); } assert.equal(await at('https://other.example', 'PUT', '/sub'), 403);
 });
 test('nothing that’s for the services, or that isn’t there, is answered at its address', async () => {
   for (const [at, method] of [['/internal/status/owners', 'PUT'], [routes['status.owners'].path, routes['status.owners'].method], ['/v2/me', 'GET'], ['/now.json', 'POST'], ['/owner/nothing', 'POST'], ['/nothing', 'GET']] as const) { const r = await ask(at, method); assert.equal(r.status, 404, at); assert.equal(r.headers.get('access-control-allow-origin'), null); }

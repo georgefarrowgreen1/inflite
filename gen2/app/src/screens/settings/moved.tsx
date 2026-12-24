@@ -7,7 +7,7 @@ import { Banner, Button, Checklist, Empty, Fold, Label, Line, Row, Rows, Sheet, 
 import { call, confirmThen, me, online, refresh, useRoute } from '../../data.ts';
 import OnThisDevice, { useHere } from '../../left/here.tsx';
 import { early, found } from '../../left/names.ts';
-import { how } from '../../left/state.ts';
+import { how, shutOut } from '../../left/state.ts';
 import { Connect } from '../../parts/connect.tsx';
 import { Trouble, useDoing, type Doing } from '../../parts/doing.tsx';
 import { connected, kindOf } from '../../parts/getting-in.ts';
@@ -42,7 +42,7 @@ export const Moved: Section | null = () => {
   const moves = <Ready of={of} what="What’s moving" lines={4} empty={({ moves }) => !moves.length} none={none}>{({ moves }) => <All of={moves} />}</Ready>; return <Stack gap={7}>{here && <OnThisDevice />}<NotSent />{moves}</Stack>;
 };
 function All({ of: moves }: { of: Move[] }) {
-  const order = useRef<MoveId[] | undefined>(undefined); order.current = inOrder(moves, order.current); const all = order.current.map((id) => moves.find((m) => m.id === id)!), main = mainOf(all), first = all.find((m) => m.state === 'offered' && !OWN[m.id])?.id;
+  const order = useRef<MoveId[] | undefined>(undefined); order.current = inOrder(moves, order.current); const all = order.current.map((id) => moves.find((m) => m.id === id)!), main = mainOf(all, shutOut.value.length > 0), first = all.find((m) => m.state === 'offered' && !OWN[m.id])?.id;
   return <Stack gap={7}>{all.map((m) => { const { id } = m, Own = OWN[id]; return Own ? <Own key={id} of={m} main={main === id} /> : <section key={id} aria-label={titleOf(m)}><Block of={m} main={main === id} full={first === id} /></section>; })}
     <NeedsConnection>Connect to move anything, or to go back.</NeedsConnection><Morning going={moves.some((m) => m.state === 'moving' || m.state === 'returning')} /></Stack>;
 }

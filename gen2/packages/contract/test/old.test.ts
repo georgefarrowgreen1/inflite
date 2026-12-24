@@ -19,8 +19,7 @@ function lands(x: Old | null, asked: string) {
   const at = 'to' in x ? x.to : x.else, w = look(at), path = at.split('?')[0]!, shown = w.pane ?? w.list; assert.notEqual(shown.screen, 'not-found', `${asked} → ${at}`); assert.ok(!Object.hasOwn(MOVED, path), `${asked} → ${at}, which moved`);
   assert.ok(ways.some((y) => y.screen === shown.screen)); if (shown.screen === 'settings' && shown.params.section) assert.ok(sections.has(shown.params.section), `${asked} → ${at}: no such setting`);
 }
-// (Chats, Mail and Fitness are settings that come with 2.2, 2.3 and 2.4)
-const sections = new Set([...readFileSync(new URL('../../../app/src/screens/settings.tsx', import.meta.url), 'utf8').matchAll(/(\w+): \{ title: '/g)].map((m) => m[1]!).concat('chats', 'mail', 'fitness'));
+const sections = new Set([...readFileSync(new URL('../../../app/src/screens/settings.tsx', import.meta.url), 'utf8').matchAll(/(\w+): \{ title: '/g)].map((m) => m[1]!));
 
 test('every section 1.0’s router knows goes somewhere', () => {
   assert.ok(Object.keys(theirs.REGISTRY).length >= 9); assert.ok(sections.size > 12);

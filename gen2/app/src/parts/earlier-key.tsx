@@ -14,20 +14,22 @@ import { listOf } from './words.ts';
 const again = () => refresh((n) => n === 'access.list' || n === 'me.get' || n.startsWith('keys.'));
 type Kept = session.EarlierKey;
 
-/** For Ways back in: nothing at all unless there's one. */
-export function EarlierKey() {
+/** For Ways back in: nothing at all unless there's one. `quiet`: something else there is what to press now. */
+export function EarlierKey({ quiet }: { quiet?: boolean }) {
   const has = !!me.value?.has.earlier, { data } = useRoute('keys.earlier', has ? {} : null, { keep: false }), { now, zone } = useNow(), [open, set] = useState(false), [mine, know] = useState(false), can = toOpen(data), e = can ?? data?.earlier, until = e?.until;
   // (or this device may have it open, whatever else does)
   useEffect(() => { if (!e || can) return; let on = true; void session.earlierKey().then((k) => { if (on) know(!!k?.open); }, () => {}); return () => { on = false; }; }, [e?.epoch, !!can]);
   if (!open && !(has && e && (can || mine))) return null;
   const days = until && earlierDays(until, now, zone);
-  return <>{has && days && <Card title={`Your earlier key is still here, until ${days.until}`} actions={<Button kind="go" disabled={!online.value} onClick={() => set(true)}>Use it</Button>}>{`It opens what was sealed before there was a new one, on ${days.began}.`}</Card>}
+  return <>{has && days && <Card title={`Your earlier key is still here, until ${days.until}`} actions={<Button kind={quiet ? undefined : 'go'} disabled={!online.value} onClick={() => set(true)}>Use it</Button>}>{`It opens what was sealed before there was a new one, on ${days.began}.`}</Card>}
     {open && <Sheet title="Your earlier key" onClose={() => set(false)}><EarlierSteps onClose={() => set(false)} onDone={() => { set(false); say('Everything your earlier key opens is open again'); }} /></Sheet>}</>;
 }
-/** Opened here, then asked whose doing it was, and what that means. `onDone`: it was theirs, and it's beside the one they have. */
-export function EarlierSteps({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+/** Opened here, then asked whose doing it was, and what that means. `onDone`: it was theirs, and it's beside the one they have. `onEnd`: whether it's
+ *  come to its last words, which have a Done of their own, so whatever else would leave it isn't wanted. */
+export function EarlierSteps({ onClose, onDone, onEnd }: { onClose: () => void; onDone: () => void; onEnd?: (yes: boolean) => void }) {
   const [key, know] = useState<Kept | null | undefined>(undefined), [bad, fail] = useState<CallFailed | null>(null), [tries, look] = useState(0), [at, step] = useState<'which' | 'someone' | 'over'>('which'), [code, type] = useState(''), [made, make] = useState<{ code: string; save(): Promise<void> } | null>(null), doing = useDoing(), { now, zone } = useNow(), { data } = useRoute('access.list', {}, { keep: false }), { data: all } = useRoute('keys.earlier', {}, { keep: false }), [was, set] = useState<string[]>([]);
   useEffect(() => { let on = true; fail(null); void session.earlierKey().then((k) => { if (on) know(k); }, (e) => { if (on) fail(failed(e)); }); return () => { on = false; }; }, [tries]);
+  const ended = at === 'over' || key === null; useEffect(() => { onEnd?.(ended); }, [ended]);
   const drawn = () => {
     if (at === 'over') return <Stack><Text live strong>Your account key is replaced.</Text><Text>Everything but this device is signed out. Your sealed notes take the new key from here.</Text><Text>{was.length ? `${listOf(was)} can’t help you back in with your new key. Choose them again.` : 'Choose someone you trust, so that you have another way back in.'}</Text><Button kind="go" wide onClick={onClose}>Done</Button></Stack>;
     if (key === undefined) return bad ? <Stack><Trouble of={bad} /><Button wide onClick={() => look(tries + 1)}>Try again</Button></Stack> : <Waiting lines={2} />;

@@ -10,7 +10,7 @@ import { useLinkSheet } from '../../parts/link-to.tsx';
 import { MOST, check, isAddress, once, people, plain, room, toldSaid, untouched, type Draft, type Who, type Wrong } from '../../parts/mail.ts';
 import { useNow } from '../../parts/now.ts';
 import { FilePick } from '../../parts/pick.tsx';
-import { attach, binDraft, flush, keepDraft, post, send } from '../../parts/post.ts';
+import { attach, binDraft, flush, keepDraft, post, send, wentThere } from '../../parts/post.ts';
 import { fromName, mentionsFile, offered, signatureOf, signedAlready } from '../../parts/writing.ts';
 import { count, sizeName } from '../../parts/words.ts';
 import { at } from '../../router.ts';
@@ -50,6 +50,8 @@ export function Write({ start, title, inline, onClose, onGone }: { start: Draft;
   const answering = !!start.reply && start.quote !== 'forward';
   // (what's shown is what it goes from: one that isn't theirs any more, or that nobody has chosen, is their main one)
   const mine = addresses.find((a) => sameAddress(a.address, d.from)) ?? addresses[0], signature = signatureOf(mine, owned.data?.signature ?? ''), told = d.chase && Date.parse(d.chase) > clock ? toldSaid(d.chase, clock, zone) : '';
+  // (one that waited in the older Mail, on whichever device that was, may have been sent from there since)
+  const [went, setWent] = useState(false), there = sentThere.value[d.id] ?? (went ? 'sent' : undefined); useEffect(() => { if (start.older && online.value) void wentThere(start.older).then(setWent, () => {}); }, [start.older, online.value]);
   const whole = useRef((x: Draft) => x); whole.current = (x) => { const { chase, ...rest } = x; return { ...rest, ...(chase && Date.parse(chase) > Date.now() ? { chase } : {}), from: mine?.address ?? x.from }; };
 
   /* kept as it's typed, and once more on leaving */
@@ -104,7 +106,7 @@ export function Write({ start, title, inline, onClose, onGone }: { start: Draft;
   const state = note && going.length ? note : !online.value ? 'You’re offline. Send it now and it’ll go when you’re back.' : kept || undefined;
   const body = <DropArea onFiles={files} says="Drop to add them"><Stack gap={3}>
     {!!owned.data && !addresses.length && (choose ? <Banner action={<Button href="/mail">Choose one</Button>}>You need an address of your own to send this.</Banner> : <Banner action={<Button href="/settings/connections">Connections</Button>}>Connect a mailbox to send this.</Banner>)}
-    {sentThere.value[d.id] && !error && <Banner>{sentThere.value[d.id] === 'sent' ? 'The older InFlite has sent this. It’s in Sent.' : 'The older InFlite may have sent this. Look in Sent before you send it.'}</Banner>}
+    {there && !error && <Banner>{there === 'sent' ? 'The older InFlite has sent this. It’s in Sent.' : 'The older InFlite may have sent this. Look in Sent before you send it.'}</Banner>}
     {error && <Banner tone="bad">{error}</Banner>}
     {from.length > 1 && <Select label="From" value={mine!.address} options={from} onChange={(v) => set({ from: v })} />}
     {field('to')}{copies && <>{field('cc')}{field('bcc')}</>}

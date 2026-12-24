@@ -7,6 +7,7 @@ export function laidOf(site: Site, now: Route[]): { all: string[]; some: string[
 /** `needs`: what a sign-in has to be allowed, in words, for when it isn't. */
 export function cloudflare(site: Site, o?: Way & { needs?: string }): { ask<T = unknown>(path: string, method?: string, body?: object): Promise<T>; again<T>(f: () => Promise<T>): Promise<T>; all<T = unknown>(path: string): Promise<T[]>; bytes(path: string): Promise<Buffer | null>; account(): Promise<string> };
 export function zone(site: Site, o?: Way): { routes(): Promise<Route[]>; lay(r: Laid): Promise<boolean>; take(r: Laid): Promise<boolean> };
+/** the address web (or `status`) has had since it began */ export function ownOf(site: Site, service?: 'web' | 'status'): string; /** the site by an address that's this InFlite's just now */ export function placeOf(site: Site, get?: typeof fetch): Promise<Site>;
 export const KNOWS: string; export function atLeast(v: string | null | undefined, least: string): boolean;
 /** Which version of each service, as a release notes them, with or without its number. */
 export type Kept = Record<string, string | null> | { release: string; services: Record<string, string | null> };

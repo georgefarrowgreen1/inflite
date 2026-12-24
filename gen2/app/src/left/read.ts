@@ -17,7 +17,7 @@ export type Work = { id: string; title: string; said: Said } & (
   | { sort: Extract<Sort, 'note' | 'event' | 'person' | 'reminder'>; ref?: string; gone?: boolean; links: boolean; first: LeftThing; /** made since the first was begun, and to go after it */ then?: LeftThing }
   | { sort: 'file'; from: string; folder?: string; replaces?: string; /** its bytes, read when they're wanted: there can be 100 MB of them here */ file(): Promise<File> }
   | { sort: 'half'; item: Extract<NewItem, { type: 'document' | 'task' }> } | { sort: 'message'; at: number; mail: Written; /** marked: it's gone from here (letters.ts) */ went?: boolean; /** the draft the older Mail had saved of it while there was a connection, which is in Drafts here too */ twin?: string }
-  | { sort: 'chat' | 'fitness' | 'goal' });
+  | { sort: 'chat'; /** what waits there, by their own ids */ ids: string[] } | { sort: 'fitness' | 'goal' });
 
 /* ---- opening ---- */
 export const asked = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -131,12 +131,14 @@ const names = async (left: Left): Promise<Omit<Kept, 'c'>[]> => [...(await poste
 export const writers = async (left: Left): Promise<string[]> => (await names(left)).map((r) => r.owner);
 
 /* ---- all of it ---- */
-/** Whose conversations still have something unsent in the first generation's Chat. */
-export const chatting = (): Promise<string[]> => using('inflight', [], async (d) => { if (!d.objectStoreNames.contains('kv')) return []; const s = () => d.transaction('kv').objectStore('kv'), out: string[] = []; for (const k of (await asked(s().getAllKeys())).map(String)) if (k.startsWith('outbox:') && ((await asked(s().get(k)) as unknown[] | undefined)?.length ?? 0)) out.push(k.slice(7)); return out; });
-/** Whose changes, or paused ride, its Fitness still has. What's been done about either is for Fitness to say (parts/fit/older.ts): here it's only that they're there. */
-export const fits = (): Promise<string[]> => using('fitness', [], async (d) => {
-  if (!d.objectStoreNames.contains('files')) return []; const s = () => d.transaction('files').objectStore('files'), out = new Set<string>(); for (const k of await asked(s().getAllKeys())) if (Array.isArray(k) && k[0] === 'ride-in-progress') out.add(String(k[1]));
-  const box = await asked(s().get('me:outbox')) as unknown; try { const { id } = obj(typeof box === 'string' ? JSON.parse(box) : box); if (typeof id === 'string') out.add(id); } catch { /* nothing that can be read */ } return [...out];
+/** What's still unsent in the first generation's Chat: the messages' ids, by whose they are. */
+export const chatting = (): Promise<Map<string, string[]>> => using('inflight', new Map(), async (d) => { const out = new Map<string, string[]>(); if (!d.objectStoreNames.contains('kv')) return out; const s = () => d.transaction('kv').objectStore('kv'); for (const k of (await asked(s().getAllKeys())).map(String)) if (k.startsWith('outbox:')) { const all = await asked(s().get(k)) as unknown[] | undefined; if (all?.length) out.set(k.slice(7), all.map((m) => String(obj(m).id)).sort()); } return out; });
+/** Whose changes, or paused ride, its Fitness still has. What's been done about either is for Fitness to say (parts/fit/older.ts): here it's only that they're there,
+ *  and which they are. They stay there once they've been dealt with, so it's by its name that another ride, more of the same one, or a later change is known to be new. */
+export const fits = (): Promise<Map<string, string>> => using('fitness', new Map(), async (d) => {
+  const out = new Map<string, string>(); if (!d.objectStoreNames.contains('files')) return out; const s = () => d.transaction('files').objectStore('files'), add = (a: string, what: string) => { out.set(a, `${out.get(a) ?? 'fitness'} ${what}`); };
+  for (const k of await asked(s().getAllKeys())) if (Array.isArray(k) && k[0] === 'ride-in-progress') { const ride = obj(obj(await asked(s().get(k))).ride), t = obj(ride.s).t; add(String(k[1]), `ride ${num(ride.start) ?? ''}+${Array.isArray(t) ? t.length : 0}`); }
+  const box = await asked(s().get('me:outbox')) as unknown; try { const { id, at } = obj(typeof box === 'string' ? JSON.parse(box) : box); if (typeof id === 'string') add(id, `changes ${num(at) ?? ''}`); } catch { /* nothing that can be read */ } return out;
 });
 /** What they'd set in Markets for looking ahead: pounds a month, as it kept them. It didn't say whose that was, but it did say whose Markets it had last: `account` is who's asking. */
 export function goal(account?: string): { goal: number; add: number; reinvest: boolean } | null { const p = small<Record1>('markets:plan'), g = Number(p?.goal), last = small<Record1>('markets:last'), whose = last?.id ?? obj(last?.me).id; return p && g > 0 && !(account && whose && whose !== account) ? { goal: g, add: Number(p.add) || 0, reinvest: p.reinvest !== false } : null; }
@@ -144,7 +146,8 @@ export function goal(account?: string): { goal: number; add: number; reinvest: b
 export async function workOf(account: string, who: string, left: Left): Promise<{ work: Work[]; unread: string[] }> {
   const { work, unread } = left.stores.includes(STORE + account) ? await stored(account, who) : { work: [], unread: [] }, none = { title: '', text: '' };
   for (const r of await letters(left, account)) { const mail = writtenOf(r.c); if (mail) work.push({ id: `message ${r.id}`, sort: 'message', title: mail.subject, said: { title: mail.subject, text: mail.text }, at: typeof r.went === 'number' ? r.went : r.at ?? 0, mail, ...(r.went === undefined ? {} : { went: true }), ...(/^[\w-]{1,64}$/.test(str(obj(r.c).draftId)) ? { twin: str(obj(r.c).draftId) } : {}) }); }
-  if (left.stores.includes('inflight') && (await chatting()).includes(account)) work.push({ id: 'chat', sort: 'chat', title: '', said: none }); if (left.stores.includes('fitness') && (await fits()).includes(account)) work.push({ id: 'fitness', sort: 'fitness', title: '', said: none }); if (left.keys.includes('markets:plan') && goal(account)) work.push({ id: 'goal', sort: 'goal', title: '', said: none });
+  // (by what's there and not only its kind: something left there later is something new)
+  const talk = left.stores.includes('inflight') && (await chatting()).get(account), fit = left.stores.includes('fitness') && (await fits()).get(account); if (talk) work.push({ id: await idFor('chat', ...talk), sort: 'chat', ids: talk, title: '', said: none }); if (fit) work.push({ id: fit, sort: 'fitness', title: '', said: none }); if (left.keys.includes('markets:plan') && goal(account)) work.push({ id: 'goal', sort: 'goal', title: '', said: none });
   const order: Sort[] = ['person', 'event', 'note', 'reminder', 'file', 'half', 'message', 'chat', 'fitness', 'goal']; return { work: work.sort((a, b) => order.indexOf(a.sort) - order.indexOf(b.sort)), unread };
 }
 const KINDS = ['notes', 'calendar', 'people'].flatMap((x) => [`organise-${x}`, `organise-form-${x}`]).concat('capture', 'upload', 'action');
@@ -153,13 +156,13 @@ export interface Stands { mark: string; waiting: number }
 /** How many things here haven't been sent, for everyone but `but`. What's sent is still kept here for a while, so it goes by how each one's stands; for
  *  somebody who hasn't been in since, it's told from what kind each thing is, and nothing of theirs is unlocked. */
 export async function countOf(left: Left, stands: (account: string) => Promise<Stands | undefined>, but?: string | null): Promise<number> {
-  const none = (): string[] => [], [talks, rides, post] = await Promise.all([left.stores.includes('inflight') ? chatting().catch(none) : none(), left.stores.includes('fitness') ? fits().catch(none) : none(), names(left).catch((): Omit<Kept, 'c'>[] => [])]); let n = 0;
-  for (const a of new Set([...left.stores.flatMap((s) => s.startsWith(STORE) ? [s.slice(STORE.length)] : []), ...post.map((p) => p.owner), ...talks, ...rides])) if (a !== but) {
+  const none = () => new Map<string, never>(), [talks, rides, post] = await Promise.all([left.stores.includes('inflight') ? chatting().catch(none) : none(), left.stores.includes('fitness') ? fits().catch(none) : none(), names(left).catch((): Omit<Kept, 'c'>[] => [])]); let n = 0;
+  for (const a of new Set([...left.stores.flatMap((s) => s.startsWith(STORE) ? [s.slice(STORE.length)] : []), ...post.map((p) => p.owner), ...talks.keys(), ...rides.keys()])) if (a !== but) {
     const was = await stands(a); if (was && was.mark === await markOf(a, left).catch(() => '')) { n += was.waiting; continue; }
     if (left.stores.includes(STORE + a)) n += await using(STORE + a, 0, async (d) => { const w = d.transaction('work').objectStore('work'); return (await Promise.all(KINDS.map((k) => asked(w.index('kind').count(k))))).reduce((x, y) => x + y, 0); }).catch(() => 0);
-    if (post.some((p) => p.owner === a)) n += (await letters(left, a).catch(() => [])).filter((r) => r.went === undefined && writtenOf(r.c)).length; n += Number(talks.includes(a)) + Number(rides.includes(a));
+    if (post.some((p) => p.owner === a)) n += (await letters(left, a).catch(() => [])).filter((r) => r.went === undefined && writtenOf(r.c)).length; n += Number(talks.has(a)) + Number(rides.has(a));
   }
   return n;
 }
 /** What would change if there were anything new of theirs: names and sizes only, so nothing's unlocked to tell. */
-export async function markOf(account: string, left: Left): Promise<string> { return JSON.stringify([left.stores.includes(STORE + account) ? await using(STORE + account, [], (d) => asked(d.transaction('quota').objectStore('quota').getAll()) as Promise<unknown[]>) : [], (await names(left)).filter((r) => r.owner === account).map((r) => [r.id, r.at]), left.stores.includes('inflight') && (await chatting()).includes(account), left.stores.includes('fitness') && (await fits()).includes(account), localStorage.getItem('markets:plan')]); }
+export async function markOf(account: string, left: Left): Promise<string> { return JSON.stringify([left.stores.includes(STORE + account) ? await using(STORE + account, [], (d) => asked(d.transaction('quota').objectStore('quota').getAll()) as Promise<unknown[]>) : [], (await names(left)).filter((r) => r.owner === account).map((r) => [r.id, r.at]), left.stores.includes('inflight') && (await chatting()).get(account), left.stores.includes('fitness') && (await fits()).get(account), localStorage.getItem('markets:plan')]); }

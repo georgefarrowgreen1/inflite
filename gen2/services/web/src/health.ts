@@ -25,9 +25,9 @@ async function part(w: World, id: Exclude<Id, 'jobs'>, n: typeof PARTS[number][1
   } catch { return { id, state: 'down', late: null }; }
 }
 async function look(w: World): Promise<Health> {
-  const all = await Promise.all(PARTS.map(([id, n]) => part(w, id, n)));
+  const [lives, ...all] = await Promise.all([movedTo(w.env), ...PARTS.map(([id, n]) => part(w, id, n))]);
   // (none that could say is no better than one that's late)
-  return { at: iso(Date.now()), version: RELEASE, parts: [...all.map(({ id, state }) => ({ id, state })), { id: 'jobs', state: all.some((p) => p.late) || all.every((p) => p.late === null) ? 'down' : 'ok' }], lives: movedTo(w.env) };
+  return { at: iso(Date.now()), version: RELEASE, parts: [...all.map(({ id, state }) => ({ id, state })), { id: 'jobs', state: all.some((p) => p.late) || all.every((p) => p.late === null) ? 'down' : 'ok' }], lives };
 }
 const kept = new WeakMap<Env, { till: number; is: Promise<Health> }>();
 /** However many ask, the services are asked once. Whoever's asking for the rest finishes though they've gone; and if theirs still never comes, this one asks for itself. */

@@ -1,7 +1,7 @@
 // The routes Cloudflare has for inflite.ai: read, laid and taken off, and nothing more. tools/switch.mjs changes them by what's in
 // tools/doors.mjs; tools/release.mjs only reads them, and tools/backup.mjs what else is there. It speaks to Cloudflare itself, as wrangler lays a route only with a Worker's release.
 import { request } from 'node:https'; import { setTimeout as wait } from 'node:timers/promises';
-import { jsonIn, wrangler } from './cloud.mjs'; import { routesOf, stepsOf, ZONE } from './doors.mjs';
+import { jsonIn, wrangler } from './cloud.mjs'; import { HOMES, routesOf, stepsOf, ZONE } from './doors.mjs';
 
 const API = 'https://api.cloudflare.com/client/v4', NEEDS = `It needs Workers Routes: Edit and Zone: Read on ${ZONE}.`;
 export const list = (all, and = 'and') => all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} ${and} ${all.at(-1)}`;
@@ -63,6 +63,15 @@ export function zone(site, { pause = 1_500, ...o } = {}) {
     /** Whether it had to be taken off: false when it wasn't there. Another Worker's on the same address is left. */
     take: ({ pattern, script }) => until((now) => !now.some((r) => same(r, { pattern, script })), async (now) => { await ask(`${await at()}/${now.find((r) => same(r, { pattern, script })).id}`, 'DELETE'); }),
   };
+}
+
+/** The address a service has had since it began, which no switch changes: web's, or the status page's. */
+export const ownOf = (site, service = 'web') => { const given = stepsOf(site).flatMap((s) => hostsOf(site, s)), at = site.services[service].routes?.map((r) => r.pattern).find((h) => !given.includes(h)); return at ? `https://${at}` : service === 'web' ? site.origin : site.status; };
+/** The site by an address that's this InFlite's just now. It calls itself inflite.ai in time, and that can still be given back: then what answers there says nothing of
+ *  a release. The first InFlite is known by its `/version`: there's a build in it, and this one's gives that as its `app` too. Anything else there, or nothing, is this one's to answer for. */
+export async function placeOf(site, get = fetch) {
+  const own = ownOf(site); if (site.origin === own || site.origin !== `https://${HOMES[site.name]}`) return site;
+  try { const r = await get(`${site.origin}/version`, { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(10_000) }), is = r.ok ? await r.json() : null; return typeof is?.build === 'string' && is.app !== is.build ? { ...site, origin: own } : site; } catch { return site; }
 }
 
 /** The first release that knows both addresses. An older one answers inflite.ai as nowhere at all. */

@@ -35,7 +35,7 @@ export const aside = (n: Notes = notes, first = early()): Promise<boolean> => fi
 }).catch(() => false).then((ok) => { if (!ok) going = undefined; return ok; });
 /** What signing out must leave alone, by its name: the first generation's Chat until what it hadn't sent is across, and its Hive until that's aside. */
 export async function held(n: Notes = notes, first = early()): Promise<(name: string) => boolean> {
-  const none = () => false; if (first || !await looks()) return none; const hive = !await n.get('aside'), over = await n.get<string[]>('chats') ?? [], chat = (await chatting()).some((w) => !over.includes(w));
+  const none = () => false; if (first || !await looks()) return none; const hive = !await n.get('aside'), over = await n.get<string[]>('chats') ?? [], chat = [...(await chatting()).values()].flat().some((id) => !over.includes(id));
   return (name) => name.startsWith('inflight') ? chat : hive && name.startsWith(HIVE);
 }
 
@@ -53,7 +53,7 @@ export async function sweep({ left, notes: n, now, settled }: { left: Left; note
   const others = !old && [...whose, ...await writers(left)].some((a) => !mine.includes(a)), box = left.stores.includes('mail-outbox') ? await opened('mail-outbox') : null;
   if (box) { const t = box.transaction('outbox', 'readwrite'), end = done(t), o = t.objectStore('outbox'); let rest = 0; for (const k of await asked(o.getAllKeys())) if (old || mine.includes(String((k as string[])[0]))) o.delete(k); else rest++; await end; box.close(); if (!rest) await away('mail-outbox'); }
   if (others) return gone;
-  const theirs = async (all: Promise<string[]>) => !old && (await all).some((a) => !mine.includes(a)), kept = [await theirs(chatting()) && 'inflight', await theirs(fits()) && 'fitness'];
+  const theirs = async (all: Promise<Map<string, unknown>>) => !old && [...(await all).keys()].some((a) => !mine.includes(a)), kept = [await theirs(chatting()) && 'inflight', await theirs(fits()) && 'fitness'];
   for (const s of left.stores) if ((s.startsWith(ASIDE) || ['fitness', 'inflite-notes', 'inflight'].includes(s)) && !kept.includes(s)) await away(s);
   // (places are offered, and nobody may have said yet)
   const offered = old || await n.get('places said') || !ownerless().length; for (const k of Object.keys(localStorage)) if ((left.keys.includes(k) || k.startsWith(ASIDE)) && (offered || k !== 'wx:places')) key(k); for (const c of left.caches) { await caches.delete(c); gone.push(c); } return gone;

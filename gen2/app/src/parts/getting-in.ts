@@ -1,5 +1,6 @@
 // Words and small workings for joining, signing in, connecting and what can get in. Pure.
 import type { AnswerOf } from '@inflite/contract';
+import { halfSaid, unfinished, type Lost } from './half.ts';
 import { ago, count, dateName, dayAt, dayShort, listOf, sameName, timeAt } from './words.ts';
 
 export type Invite = AnswerOf<'invite.look'>;
@@ -130,8 +131,9 @@ export const modeSaid = (r: Pick<Rule, 'id' | 'mode'>): string | undefined => OW
 const TWINS: Record<string, string> = { 'ride-weather': 'moved', 'usual-ride': 'added' };
 export const twinSaid = (r: Pick<Rule, 'id' | 'mode'>, gen1: boolean) => !gen1 || !Object.hasOwn(TWINS, r.id) ? null : `${r.mode === 'quiet' ? 'The older InFlite has a rule for this too. If you turn this one on, that one’s turned off' : 'The same rule in the older InFlite has been turned off'}, so that a ride’s only ${TWINS[r.id]} once.`;
 
-/** What signing out here would lose, when there's something: a change, a file on its way up, or a whole ride. */
-export const lostBy = (n: number) => `${count(n, 'thing')} from this device ${n === 1 ? 'is' : 'are'} still waiting to be sent. If you sign out now, ${n === 1 ? 'it’s' : 'they’re'} lost.`;
+/** What signing out here would lose, when there's something: a change, a file on its way up, a whole ride, or something only they can finish. */
+export const lostBy = ({ n, half }: Lost) => { const waits = `${count(n, 'thing')} from this device ${n === 1 ? 'is' : 'are'} still waiting to be sent`, one = n + half.length === 1; return `${!n ? unfinished(half) : half.length ? `${waits}, and ${halfSaid(half)} ${half.length === 1 ? 'isn’t' : 'aren’t'} finished` : waits}. If you sign out now, ${one ? 'it’s' : 'they’re'} lost.`; };
+export const lostTitle = ({ n, half }: Lost) => n ? 'Some things haven’t been sent' : half.length === 1 ? 'Something isn’t finished' : 'Some things aren’t finished';
 
 /* ---- how long something lasts ---- */
 /** "Until tomorrow", "Until 3 December" */

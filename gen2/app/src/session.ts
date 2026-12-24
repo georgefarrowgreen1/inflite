@@ -19,18 +19,20 @@
 //   newKey(others)                replaces the account key; renewing follows the notes being sealed again
 //   startAgain()                  back in with nothing that opens the key: a new one, and the earlier's put aside. It may have to wait a day
 //   earlierKey() → openEarlier(code?) → joinEarlier() / overEarlier()   the one that was put aside: it was me, or it wasn't
-//   addPasskey(), newRecovery(), sealNote(), openSealed(), account(), signOut()
+//   addPasskey(), newRecovery(), sealNote(), openSealed(), account(), signOut(), leave()
 //   notifying(), notify(), stopNotifying()   this device's notifications: ./notices.ts, which can be loaded without all of this
 // Everything here throws CallFailed, whose message can be shown as it is.
 import { effect, signal, type Signal } from '@preact/signals';
 import type { AnswerOf, Item } from '@inflite/contract';
 import { LockError, PRF_SALT, askCommit, askWords, gen1, keptTo, keyWords, lockChat, lockNote, lockSecret, newAccountKey, newKeys, newPart, newRecoveryKey, noteEpoch, oneTimePair, openKeys, openPasskey, openRecovery, openSecret, openTo, openWas, proveOpened, recoveryHint, recoveryProof, wrapPasskey, wrapRecovery, wrapTo, type Note, type Sealed, type Wrap } from '@inflite/crypto';
-import { CallFailed, call, confirmThen, failed, flush, items, kept, load, lock, me, newId, refresh, signedIn, signedOut, unsent, waiting, type Me } from './data.ts';
+import { CallFailed, call, confirmThen, failed, flush, half, items, kept, load, lock, me, newId, online, refresh, signedIn, signedOut, unsent, waiting, type Me } from './data.ts';
 import { home } from './chat/home.ts';
 import { deviceName, en, un, type Bytes } from './parts/browser.ts';
+import { lostOf, type Lost } from './parts/half.ts';
 import { holding } from './parts/hold.ts';
 import { earlierCopy, joined, letGo as letEarlierGo, openCopy, putBy, tidy, type Here } from './parts/earlier.ts';
 import { inApp } from './parts/in-app.ts';
+import { loadWaits } from './parts/waits.ts';
 import { openWithKey, renewNotes, renewal, type Key } from './parts/renew.ts';
 import { forgotten, letGoHere, stayOn } from './notices.ts';
 import { askOlder } from './older.ts';
@@ -559,13 +561,13 @@ async function elsewhere(account: string): Promise<{ count(): Promise<number>; /
 /** For as long as someone would wait without wondering. What isn't done by then goes on by itself. */
 const moment = (...going: (Promise<unknown> | undefined)[]) => Promise.race([Promise.allSettled(going), pause(700)]);
 /** All that's on this device of whoever's signed in, for when they go from it. Asked for while they still are: afterwards nobody can say whose it was. */
-export async function leaving(): Promise<{ /** what's here and not in InFlite */ left(): Promise<number>; /** tries, for five seconds at most */ send(): Promise<void>; /** once InFlite has let them go */ empty(): Promise<void> }> {
+export async function leaving(): Promise<{ /** what's here and not in InFlite */ left(): Promise<number>; /** which of that nothing can send, as it's only half written: parts/half.ts */ half(): Promise<string[]>; /** tries, for five seconds at most */ send(): Promise<void>; /** once InFlite has let them go */ empty(): Promise<void> }> {
   // (in the iPhone app, what's been shared and hasn't got here yet would go too)
   const app = inApp() ? await load(() => import('./native.ts')) : null, more = await elsewhere(me.peek()?.account ?? ''), known = () => { rode = app?.ride.peek()?.id; return app?.lastHere() ?? 0; }; let rode: string | undefined, shared = app ? await Promise.race([app.stillHere().then(known), pause(5000).then(known)]) : 0;
   return {
     // (a ride the app has and this page keeps a line of is one ride; and one that's being recorded is asked about even when nothing of it could be written down)
-    async left() { return Math.max(await unsent() + shared + await more.count() - Number(!!rode && await more.has(rode)), Number(!!holding.peek())); },
-    async send() { await Promise.race([Promise.all([flush(), load.quietly(() => import('./parts/post.ts')).then((p) => p.flush()), more.send()]).catch(() => {}), pause(5000)]); shared = known(); },
+    async left() { return Math.max(await unsent() + shared + await more.count() - Number(!!rode && await more.has(rode)), Number(!!holding.peek())); }, half,
+    async send() { await Promise.race([Promise.all([flush(), online.peek() && loadWaits().then(flush), load.quietly(() => import('./parts/post.ts')).then((p) => p.flush()), more.send()]).catch(() => {}), pause(5000)]); shared = known(); },
     // (nothing of theirs holds anything up after it, and that's how a ride that never got to the disk hears that they've gone)
     async empty() {
       last = null; const rest = moment(letGoHere(), app?.ask('out', {})); await moment(more.forget()); holding.value = null;
@@ -574,12 +576,16 @@ export async function leaving(): Promise<{ /** what's here and not in InFlite */
     },
   };
 }
+/** What signing out would lose, as things are now. */
+export const stillHere = async (): Promise<Lost> => { const all = await leaving(); return lostOf(await all.left(), await all.half()); };
 /** Signs this device out and empties it. When something here hasn't been sent, or is waiting for an answer, it gives how many and does nothing, unless `anyway`. */
 export async function signOut(anyway = false): Promise<number> {
   // (what the first generation hadn't sent from here gets a last try, and first, as some of it goes with what's sent below. Nothing left of it is lost: it
   //  stays for when they're back, and the way in says so)
   const on = await load.quietly(() => import('./left/find.ts')).then(async (f) => { if (f.early()) return; await f.begin(); return f.found.peek() ? (await load.quietly(() => import('./left/go.ts'))).lastGo(anyway) : undefined; }).catch(() => {}); try { return await out(anyway); } finally { on?.(); }
 }
+/** The same, saying which of what's here is waiting to be sent and which is only half written, for whoever asks them (`lostBy`, parts/getting-in.ts). Null once they're out. */
+export async function leave(anyway = false): Promise<Lost | null> { const n = await signOut(anyway); return n ? lostOf(n, await half()) : null; }
 async function out(anyway: boolean): Promise<number> {
   const all = await leaving(); if (await all.left()) { await all.send(); const left = anyway ? 0 : await all.left(); if (left) return left; }
   // (InFlite ends this sign-in's notifications with it. The rest waits for the browser's push company, the app or another tab, and they aren't kept signed in for that: it goes on by itself, or the next page does it)

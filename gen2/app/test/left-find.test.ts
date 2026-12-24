@@ -36,8 +36,9 @@ test('at the address InFlite 2 had first, Ask’s conversations are its own and 
 test('signing out doesn’t delete Chat’s before it’s across, nor Hive’s before it’s aside', async () => {
   const none = await held(notes, false); assert.equal(none('inflight'), false); w.small.setItem('ifl-build:chats', '1'); await hive(); await w.put('inflight', 'kv', [{ id: 'm1' }], `outbox:${MAYA}`);
   let h = await held(notes, false); assert.deepEqual([h('inflight'), h('inflight-lock'), h('ifl:hive:history:v1')], [true, true, true]);
-  await notes.set('aside', true); await notes.set('chats', [MAYA]); h = await held(notes, false); assert.deepEqual([h('inflight'), h('ifl:hive:history:v1')], [false, false]);
+  await notes.set('aside', true); await notes.set('chats', ['m1']); h = await held(notes, false); assert.deepEqual([h('inflight'), h('ifl:hive:history:v1')], [false, false]);
   await w.put('inflight', 'kv', [{ id: 'm2' }], `outbox:${TOM}`); assert.equal((await held(notes, false))('inflight'), true, 'Tom’s isn’t across because Maya’s is');
+  await w.put('inflight', 'kv', [], `outbox:${TOM}`); await w.put('inflight', 'kv', [{ id: 'm3' }], `outbox:${MAYA}`); assert.equal((await held(notes, false))('inflight'), true, 'nor is what she’s written there since');
 });
 
 const over = { found: 1, sent: 1, kept: 0, waiting: 0, mark: '', looked: 0, open: 0, unread: 0 }, day = 1e12, go = async (now: number, settled = true, left?: Left) => sweep({ left: left ?? (await looks())!, notes, now, settled: async () => settled });
@@ -54,6 +55,10 @@ test('another person’s wait for them, or a year', async () => {
 });
 test('a ride nobody’s saved, and another person’s changes, keep Fitness’s where it is', async () => {
   await used(); await w.put('fitness', 'files', {}, ['ride-in-progress', TOM]); await go(day + 40 * DAY); assert.ok(names().includes('fitness')); await go(day + 365 * DAY); assert.ok(!names().includes('fitness'));
+});
+test('a ride paused there since the last was dealt with, or more of the same one, keeps Fitness’s, and its 30 days aren’t the other’s', async () => {
+  const ride = (start: number, n: number) => w.put('fitness', 'files', { ride: { start, s: { t: Array.from({ length: n }, (_, i) => i) } } }, ['ride-in-progress', MAYA]); await used(); await ride(1, 3); await isDone();
+  for (const [start, n] of [[99, 3], [1, 4]] as const) { await ride(start, n); assert.deepEqual(await go(day + 40 * DAY), []); assert.ok(names().includes('fitness')); } await ride(1, 3); await go(day + 40 * DAY); assert.ok(!names().includes('fitness'));
 });
 test('something kept there since it was all done keeps it where it is, whoever has or hasn’t looked at it yet', async () => {
   await used(); await its(MAYA, [change('notes', 'Written since')]); assert.deepEqual(await go(day + 40 * DAY), []); assert.ok(names().includes(`ifl:offline:v1:${MAYA}`));
