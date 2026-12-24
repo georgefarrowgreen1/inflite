@@ -128,7 +128,7 @@ function fresher(k: Key, anew = false): Promise<Key | null> {
   })(); looked.set(k, go); go.catch(() => looked.delete(k)); return go;
 }
 /** Looks for the account key on this device, and says how it stands. */
-export async function lookForKey(): Promise<KeyState> { if (await held()) return 'open'; const { epoch } = await call('keys.get'); return keyState.value = epoch ? 'locked' : 'none'; }
+export async function lookForKey(): Promise<KeyState> { if (await held()) return 'open'; const { epoch } = await call('keys.get'); /* (it may have been opened, or made, while that was asked) */ return keyState.value = await held() ? 'open' : epoch ? 'locked' : 'none'; }
 const NOT_OPEN = 'Your account key isn’t open on this device yet. Confirm it’s you to open it.';
 async function opened(): Promise<Key> { const k = await held(); if (!k) throw no(NOT_OPEN, 'key'); return k; }
 
