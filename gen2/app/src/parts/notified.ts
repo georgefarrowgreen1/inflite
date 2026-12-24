@@ -17,7 +17,7 @@ export const deviceCalled = (d: Pick<NoticeDevice, 'name' | 'only'>) => d.only ?
 export function deviceSaid(d: NoticeDevice, c: Clock): string {
   if (d.state === 'lost') { const on = dayShort(dayAt(c.zone, d.made), c.today); return `Stopped ${at(on === 'today' ? timeAt(c.zone, d.made) : on)}`; }
   const said = d.state === 'failing' ? `${d.sent ? `Nothing’s got through since ${past(d.sent, c)}` : 'Nothing’s got through yet'}. Turn notifications off and on ${d.here ? 'here' : 'there'}.` : d.sent ? `The last one got through ${at(past(d.sent, c))}` : 'Nothing’s been sent to it yet';
-  return d.here ? `This device. ${said}` : said;
+  const wx = d.state !== 'ok' ? '' : d.weather === 'left' ? '. It leaves rain and warnings to Weather, on a device of the same name' : d.weather === 'also' ? '. Rain and warnings come here as well as to Weather' : ''; return `${d.here ? 'This device. ' : ''}${said}${wx}`;
 }
 /** How a test went with it. `came`: this device has it, whatever it has done with it since. */
 export const wentSaid = (went: Went, here: boolean, came = false): string => here && came ? 'It arrived here' : { sent: 'Sent', refused: `It refused it. Turn notifications off and on ${here ? 'here' : 'there'}.`, gone: `It has stopped them. Turn notifications on again ${here ? 'here' : 'there'}.`, later: 'It couldn’t be reached just now. Try again in a few minutes.' }[went];

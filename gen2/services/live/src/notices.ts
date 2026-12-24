@@ -7,7 +7,7 @@
 import { Refused, type Actor, type AnswerOf, type NoticeKind } from '@inflite/contract';
 import { gen1Json, hashText, iso, keep, ms, reveal, type Handlers } from '@inflite/server';
 import { nextAt } from './clock.ts';
-import { FOR, notify, stands, type Went } from './push.ts';
+import { FOR, leaves, notify, stands, type Went } from './push.ts';
 import { trouble } from './running.ts';
 import { enqueue, tellAll } from './tell.ts';
 import { mayMail } from './may-mail.ts';
@@ -172,8 +172,8 @@ async function choices(env: Env, actor: Actor) {
 type Listed = AnswerOf<'push.list'>;
 export const noticeViews = (d: Deps): Pick<Handlers<'live', Env>, 'push.list' | 'push.test' | 'push.seen'> => ({
   'push.list': async (c) => {
-    const db = c.env.DB, now = d.now(), [on, off] = await db.batch<Record<string, never>>([db.prepare('SELECT hash, name, access, made, sent, failing, only FROM devices WHERE account = ?1 ORDER BY made, hash').bind(c.mine), db.prepare('SELECT hash, name, at, only FROM lost WHERE account = ?1 AND at > ?2 ORDER BY at, hash').bind(c.mine, now - 30 * DAY)]) as unknown as [{ results: { hash: string; name: string; access: string | null; made: number; sent: number | null; failing: number | null; only: 'weather' | null }[] }, { results: { hash: string; name: string; at: number; only: 'weather' | null }[] }];
-    const devices: Listed['devices'] = on.results.map((r) => ({ id: r.hash, name: r.name, here: !!r.access && r.access === c.actor.access, made: iso(r.made), ...r.sent === null ? {} : { sent: iso(r.sent) }, state: r.failing === null ? 'ok' as const : 'failing' as const, ...r.only && { only: r.only } }));
+    const db = c.env.DB, now = d.now(), [on, off] = await db.batch<Record<string, never>>([db.prepare('SELECT hash, name, access, made, sent, failing, only, also FROM devices WHERE account = ?1 ORDER BY made, hash').bind(c.mine), db.prepare('SELECT hash, name, at, only FROM lost WHERE account = ?1 AND at > ?2 ORDER BY at, hash').bind(c.mine, now - 30 * DAY)]) as unknown as [{ results: { hash: string; name: string; access: string | null; made: number; sent: number | null; failing: number | null; only: 'weather' | null; also: number | null }[] }, { results: { hash: string; name: string; at: number; only: 'weather' | null }[] }];
+    const devices: Listed['devices'] = on.results.map((r) => ({ id: r.hash, name: r.name, here: !!r.access && r.access === c.actor.access, made: iso(r.made), ...r.sent === null ? {} : { sent: iso(r.sent) }, state: r.failing === null ? 'ok' as const : 'failing' as const, ...r.only ? { only: r.only } : r.also ? { weather: 'also' as const } : leaves(r, on.results) ? { weather: 'left' as const } : {} }));
     // (`made` of one that's lost is when it stopped)
     const missed = (await kept(c.env, c.mine, 'waits = 0 AND at > ?2 ORDER BY at DESC, id DESC LIMIT ?3', now - WEEK, SHOWN)).map(({ id, at, held, note: { title, body, url } }) => ({ id: String(id), at: iso(at), title, ...body ? { body } : {}, url, why: held ?? 'lost' as const }));
     return { devices: [...devices, ...off.results.map((r) => ({ id: r.hash, name: r.name, here: false, made: iso(r.at), state: 'lost' as const, ...r.only && { only: r.only } }))], missed };

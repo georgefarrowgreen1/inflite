@@ -80,6 +80,8 @@ export const handlers = (d: Deps): Handlers<'live', Env> => ({
     await inside(c.env, c.mine, 'devices'); return ok;
   },
 
+  'push.also': async (c) => { const r = await c.env.DB.prepare('UPDATE devices SET also = ?3 WHERE account = ?1 AND hash = ?2 AND only IS NULL').bind(c.mine, c.body.id, c.body.also ? 1 : null).run(); if (!r.meta.changes) throw new Refused('not_found', 'That device isn’t here any more.'); return ok; },
+
   'live.tell': async (c) => { await tellAll(c.env, c.body.touched.map((t) => ({ ...t, space: spaceOf(c.actor, t.space), kind: t.kind as Extract<LiveNote, { t: 'changed' }>['kind'] | undefined })), c.body.tell.map((t) => ({ ...t, kind: t.kind ?? 'account' })), { now: d.now() }); return ok; },
   'live.sync': async (c) => { await inside(c.env, c.mine, 'look', c.actor); return ok; },
   'live.end': async (c) => {

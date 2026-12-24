@@ -6,7 +6,7 @@ import type { Context, Handlers } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { DAY, HOUR, MIN, dayAt, isZone, timeAt } from '../views/when.ts';
 import { count, purseFor, type Purse } from './budget.ts';
-import { apart, ask, at, canWait, cellOf, clamp, kept, needed, num, recordKey, tenth, type By, type WeatherEnv } from './forecast.ts';
+import { RECORD, apart, ask, at, canWait, cellOf, clamp, kept, needed, num, recordKey, tenth, type By, type WeatherEnv } from './forecast.ts';
 
 export type Record15 = NonNullable<AnswerOf<'weather.record'>['record']> & { by: By };
 /** A report as it's sent. Wind is in knots. */
@@ -44,7 +44,7 @@ async function reports(env: WeatherEnv, path: string, now: number): Promise<unkn
 /** The record near a place, worked out twice a day at the most. */
 export async function recordAt(env: WeatherEnv, spot: { lat: number; lon: number }, now: number, purse: Purse): Promise<Record15 | null> {
   const db = env.DB, { lat, lon } = cellOf(spot), here = { lat: Number(lat), lon: Number(lon) };
-  return kept(db, recordKey(spot), now, 12 * HOUR, 36 * HOUR, async () => {
+  return kept(db, recordKey(spot), now, RECORD.fresh, RECORD.stale, async () => {
     // (a square of a tenth of a degree, so that many places near each other ask the same)
     const [a, o] = [here.lat, here.lon].map((n) => Math.round(n * 10) / 10) as [number, number], box = [a - .4, o - .6, a + .4, o + .6].map((n) => n.toFixed(1)).join(','), near = stationsIn(await kept(db, `airports:${box}`, now, 7 * DAY, 30 * DAY, () => reports(env, `stationinfo?bbox=${box}`, now)), here);
     // (what's shut at night can't say how cold it got, so the next is tried)
@@ -55,6 +55,8 @@ export async function recordAt(env: WeatherEnv, spot: { lat: number; lon: number
     return null;
   });
 }
+/** The same, for a forecast that's just been read. Once in half an hour at the most, so that a source that's down isn't asked by everyone who looks. */
+export async function recordFor(env: WeatherEnv, spot: { lat: number; lon: number }, now: number, purse: Purse): Promise<void> { if (await count(env.DB, `${recordKey(spot)}:tried:${Math.floor(now / (30 * MIN))}`, 1, 1, now + HOUR) !== null) await recordAt(env, spot, now, purse); }
 
 export const recordView: Pick<Handlers<'core', Env>, 'weather.record'> = {
   'weather.record': async (c: Context<'weather.record', Env>) => { const r = await recordAt(c.env, c.query, +c.now, purseFor(c.actor)); return { record: r && { station: r.station, km: r.km, days: r.days, high: r.high, low: r.low, corrected: r.corrected } }; },

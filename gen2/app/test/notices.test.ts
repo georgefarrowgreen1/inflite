@@ -132,6 +132,7 @@ test('how each device is doing, in a line', () => {
   for (const [d, said] of [
     [{}, 'Nothing’s been sent to it yet'], [{ sent: '2026-12-22T07:15:00Z' }, 'The last one got through at 07:15'], [{ sent: '2026-12-21T07:15:00Z' }, 'The last one got through yesterday'], [{ sent: '2026-12-18T07:15:00Z', here: true }, 'This device. The last one got through on Friday'], [{ sent: '2026-12-01T07:15:00Z' }, 'The last one got through on 1 December'],
     [{ state: 'failing', sent: '2026-12-18T07:15:00Z' }, 'Nothing’s got through since Friday. Turn notifications off and on there.'], [{ state: 'failing', here: true }, 'This device. Nothing’s got through yet. Turn notifications off and on here.'], [{ state: 'lost' }, 'Stopped on 14 December'], [{ state: 'lost', made: '2026-12-21T09:00:00Z' }, 'Stopped yesterday'], [{ state: 'lost', made: '2026-12-22T09:00:00Z' }, 'Stopped at 09:00'],
+    [{ sent: '2026-12-22T09:20:00Z', weather: 'left' }, 'The last one got through at 09:20. It leaves rain and warnings to Weather, on a device of the same name'], [{ here: true, sent: '2026-12-22T09:20:00Z', weather: 'also' }, 'This device. The last one got through at 09:20. Rain and warnings come here as well as to Weather'],
   ] as [Partial<NoticeDevice>, string][]) assert.equal(deviceSaid(dev(d), CLOCK), said);
 });
 test('how a test went, on each, and what to do about it', () => {

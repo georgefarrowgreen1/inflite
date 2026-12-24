@@ -45027,6 +45027,13 @@
              "only": {
               "type": "string",
               "const": "weather"
+             },
+             "weather": {
+              "type": "string",
+              "enum": [
+               "left",
+               "also"
+              ]
              }
             },
             "required": [
@@ -45082,6 +45089,70 @@
          "required": [
           "devices",
           "missed"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ]
+   },
+   "patch": {
+    "operationId": "push.also",
+    "summary": "Whether a device is told of the weather though Weather is on one of the same name",
+    "tags": [
+     "push"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "id": {
+          "type": "string",
+          "maxLength": 80
+         },
+         "also": {
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "id",
+         "also"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
          ]
         }
        }

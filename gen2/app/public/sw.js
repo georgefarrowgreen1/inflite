@@ -27,8 +27,11 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
     // (the version before stays as it is. Part of this one, left here, would be taken for the one before the next, which is the one that's kept)
     if (!had) await caches.delete(NAME); throw x;
   }
-  if (!self.registration.active) await self.skipWaiting();
+  // (where an app's by itself, the older one's worker took over as soon as it was there, and its page waits for that and never asks: until one of these has been here, it's done its way)
+  if (!self.registration.active || APP !== 'InFlite' && await overOlder()) await self.skipWaiting();
 })()));
+/** Whether it's the older app's worker that's in charge here, and not one of these. */
+const overOlder = async () => { const all = await caches.keys(); return all.some((k) => FIRST.test(k)) && !all.some((k) => k.startsWith(PREFIX) && k !== NAME); };
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   // (the one before stays: another tab may still be running it, and want a screen it hasn't opened yet)
   const all = await caches.keys(), old = all.filter((k) => k.startsWith(PREFIX) && k !== NAME), first = all.filter((k) => FIRST.test(k)); await Promise.all([...old.slice(0, -1), ...first].map((k) => caches.delete(k)));

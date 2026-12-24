@@ -2,7 +2,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Actor } from '@inflite/contract'; import type { Handlers } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import type { Env } from '../src/env.ts'; import { handlers } from '../src/handlers.ts'; import { addDays, dayAt, startOf } from '../src/views/when.ts'; import { changedSince } from '../src/weather/changed.ts';
-import { corrected, forecast, shape, type Forecast } from '../src/weather/forecast.ts'; import { judged, stationsIn, type Report } from '../src/weather/record.ts';
+import { cellOf, corrected, forecast, shape, type Forecast } from '../src/weather/forecast.ts'; import { judged, stationsIn, type Report } from '../src/weather/record.ts';
 import { ada, envWith, home, meteo, online } from './scene.ts';
 const ZONE = 'Europe/London', HOUR = 36e5, NOW = Date.parse('2026-12-16T09:30:00Z'), KT = 1.852, wave = (h: number) => 8 + 4 * Math.sin((h - 9) / 24 * 2 * Math.PI);
 /** What was said a day ahead, for a fortnight to `now`. */
@@ -38,11 +38,20 @@ const world = (o: { shut?: boolean; down?: string } = {}) => (u: URL) => { const
 
 test('asked for beside the forecast, kept, and then the forecast is put right wherever it’s read', async () => {
   const s = stage(); await online(world(), async (asked) => {
-    const before = await s.get(); assert.equal(before.corrected, undefined); assert.ok(!asked.some((u) => u.includes('aviationweather')), 'the forecast never waits for it'); const { record } = await s.record(); assert.deepEqual(record, { station: 'Shoreham', km: 21, days: 9, high: 2, low: 2, corrected: true });
+    const before = await s.get(); assert.equal(before.corrected, undefined); await s.core.settled(); const { record } = await s.record(); assert.deepEqual(record, { station: 'Shoreham', km: 21, days: 9, high: 2, low: 2, corrected: true });
     const n = asked.length; assert.deepEqual(await s.record(ada), { record }); assert.equal(asked.length, n, 'kept'); const after = await s.get(); assert.equal(after.corrected, true); const far = after.hours.at(-1)!, old = before.hours.find((h) => h.at === far.at)!; assert.equal(Math.round((old.temp - far.temp) * 10) / 10, 1.5); assert.equal((await forecast(s.env, home, Date.now(), 'held')).corrected, true);
     const air = asked.filter((u) => u.includes('aviationweather')); assert.deepEqual(air.map((u) => new URL(u).pathname), ['/api/data/stationinfo', '/api/data/metar']); assert.ok(!air.some((u) => u.includes('50.87,') || u.includes('0.01')), 'where they are isn’t said to it, only a square about it');
   }); await s.core.settled();
 });
+test('it’s worked out for the forecast itself, though nobody has it on their page, and goes on being', async () => {
+  const s = stage(); await online(world(), async (asked) => {
+    assert.equal((await s.get()).corrected, undefined, 'never waited for'); await s.core.settled(); assert.equal((await s.get()).corrected, true); await s.core.settled(); const its = () => asked.filter((u) => /aviationweather|previous-runs/.test(u)).length, n = its(); assert.equal(n, 3); await s.get(); await s.core.settled(); assert.equal(its(), n, 'and it’s kept');
+    // half a day on it's worked out afresh, and until then what's known stands: for a week, if nobody looks
+    const by = async (ms: number) => { await s.env.DB.prepare("DELETE FROM cache WHERE key LIKE '%:tried:%'").run(); await s.env.DB.prepare("UPDATE cache SET until = until - ?1 WHERE key LIKE 'record:%' OR key LIKE 'airport:%'").bind(ms).run(); }; await by(13 * HOUR); assert.equal((await s.get()).corrected, true); await s.core.settled(); assert.ok(its() > n, 'asked again'); await by(6 * 24 * HOUR); assert.equal((await s.get()).corrected, true); await s.core.settled();
+  });
+  const t = stage(); await online(world({ down: 'stationinfo' }), async (asked) => { for (let i = 0; i < 5; i++) { await t.get(); await t.core.settled(); } assert.equal(asked.filter((u) => u.includes('stationinfo')).length, 1, 'with nobody answering it isn’t asked each time'); });
+});
+test('what’s kept of it being nonsense never stops a forecast', async () => { const s = stage(); await online(world(), async () => { const { lat, lon } = cellOf(home); await s.env.DB.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3)').bind(`record:${lat},${lon}`, '{', Date.now() + 99 * HOUR).run(); assert.ok((await s.get()).hours.length); await s.core.settled(); }); });
 test('one that shuts at night is passed over for the next; with none, there’s no record, and that’s kept too', async () => {
   const s = stage(); await online(world({ shut: true }), async () => { assert.equal((await s.record()).record!.station, 'London Gatwick'); }); const t = stage(); await online((u) => u.pathname.endsWith('/stationinfo') ? [] : undefined, async (asked) => { assert.deepEqual(await t.record(), { record: null }); await t.record(); assert.equal(asked.length, 1); });
 });

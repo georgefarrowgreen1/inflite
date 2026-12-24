@@ -19,6 +19,17 @@ test('with both on a phone, rain comes from Weather and everything else from InF
 });
 test('their other devices are told by InFlite as they were', async () => { const x = await ready([...BOTH, { as: 'mac', name: 'Mac, Safari' }]); await x.say('Rain'); assert.deepEqual(x.got(), ['mac: Rain', 'wx: Rain']); });
 test('two phones alike and Weather on one of them: both of InFlite’s are told, as nobody can say which it is', async () => { const x = await ready([...BOTH, { as: 'other', name: 'iPhone, Safari' }]); await x.say('Rain'); assert.deepEqual(x.got(), ['app: Rain', 'other: Rain', 'wx: Rain']); });
+test('Weather on one phone and only InFlite on another of the same name: it’s said that one leaves the weather to it, and it can be told too', async () => {
+  const x = await ready([{ as: 'work', name: 'iPhone, Safari' }, { as: 'wx', name: 'iPhone, Safari', only: 'weather' }, { as: 'mac', name: 'Mac, Safari' }]), list = async () => (await x.list()).devices.map((d) => [d.name, d.only ?? d.weather]); await x.say('Rain'); assert.deepEqual(x.got(), ['mac: Rain', 'wx: Rain']);
+  assert.deepEqual(await list(), [['iPhone, Safari', 'left'], ['iPhone, Safari', 'weather'], ['Mac, Safari', undefined]]); const id = (await x.list()).devices[0]!.id; await assert.rejects(x.w.t.ok(x.w.tom, 'push.also', { body: { id, also: true } }), /not_found/); await x.w.t.ok(x.w.ada, 'push.also', { body: { id, also: true } });
+  assert.deepEqual((await list())[0], ['iPhone, Safari', 'also']); await x.say('Rain'); assert.deepEqual(x.got(), ['mac: Rain', 'work: Rain', 'wx: Rain']);
+  // (an app says it's here each time it opens, and that isn't changing their mind)
+  const b = await browser('https://updates.push.services.mozilla.com/wpush/v2/work'); await x.w.t.ok(x.w.ada, 'push.on', { body: { ...b.sub, device: 'iPhone, Safari' } }); assert.equal((await list()).filter(([, how]) => how === 'also').length, 1);
+  await x.w.t.ok(x.w.ada, 'push.also', { body: { id, also: false } }); await x.say('Rain'); assert.deepEqual(x.got(), ['mac: Rain', 'wx: Rain']);
+});
+test('of two of InFlite’s on phones alike, saying which one is another phone leaves the other to Weather', async () => {
+  const x = await ready([...BOTH, { as: 'other', name: 'iPhone, Safari' }]), at = (await x.list()).devices.filter((d) => !d.only); assert.deepEqual(at.map((d) => d.weather), [undefined, undefined]); await x.w.t.ok(x.w.ada, 'push.also', { body: { id: at[1]!.id, also: true } }); await x.say('Rain'); assert.deepEqual(x.got(), ['other: Rain', 'wx: Rain']);
+});
 test('Weather’s can’t be reached: InFlite’s is, and it’s said to have stopped, as Weather’s', async () => {
   const x = await ready(BOTH); x.says.wx = 410; await x.say('Rain'); assert.deepEqual(x.got(), ['app: Rain', 'wx: Rain']); await x.say('More rain'); assert.deepEqual(x.got(), ['app: More rain']); assert.deepEqual((await x.list()).devices.map((d) => [d.state, d.only]), [['ok', undefined], ['lost', 'weather']]);
   const y = await ready(BOTH); y.says.wx = 429; await y.say('Rain'); assert.deepEqual(y.got(), ['app: Rain', 'wx: Rain']); y.says.wx = 201; await hush(() => y.w.pass(10 * MIN)); assert.deepEqual(y.got(), [], 'InFlite’s has had it, so it isn’t tried again and told twice');

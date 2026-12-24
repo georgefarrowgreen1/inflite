@@ -3,7 +3,7 @@
 import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict';
 import { signal } from '@preact/signals';
 import type { Item } from '@inflite/contract'; import type { Me } from '@inflite/client';
-import { followUnits, keepHere } from '../src/parts/chosen-units.ts';
+import { followUnits, fromOlder, keepHere } from '../src/parts/chosen-units.ts';
 import { strip } from '../src/parts/days.ts'; import { factsOf } from '../src/parts/facts.ts';
 import { found, pressure, really, spotFrom, spotHref, toKm, waves, wet } from '../src/parts/sky.ts';
 import { METRIC, degrees, distance, height, speed, units, unitsFrom, type Units } from '../src/parts/words.ts';
@@ -84,4 +84,9 @@ test('no address, and nothing asked with, has a place more exactly than two deci
   for (const h of [spotHref(s), spotHref(s, '2026-12-24'), spotHref(s, 'map')]) { assert.doesNotMatch(h, /\d\.\d{3}/); assert.match(h, /lat=51\.46&lon=-0\.98/); } assert.equal(spotHref({ place: 'plc_1' }), '/weather?place=plc_1');
   const there = spotFrom({ lat: '51.46', lon: '-0.98', label: 'The lock' })!; assert.deepEqual(really({ lat: there.lat!, lon: there.lon! }), { lat: 51.46, lon: -.98 }, 'from someone’s link it’s as near as the link says');
   assert.deepEqual(found(s), toKm(s)); assert.deepEqual(really({ lat: there.lat!, lon: there.lon! }), { lat: 51.456789, lon: -.976543 });
+});
+test('the older Weather’s, on a device where nobody’s signed in, are this one’s: once, and what it kept stays as it was', () => {
+  const theirs = JSON.stringify({ temp: 'f', wind: 'mph', precip: 'in', pressure: 'inhg', clock: '12' }); kept.set('wx:settings', theirs); fromOlder(); assert.deepEqual(unitsFrom(kept.get(KEY)!), US); assert.equal(kept.get('wx:settings'), theirs);
+  kept.set(KEY, JSON.stringify(SEA)); fromOlder(); assert.deepEqual(unitsFrom(kept.get(KEY)!), SEA, 'chosen here since'); kept.delete(KEY); fromOlder(); assert.equal(kept.has(KEY), false, 'given to an account since');
+  for (const bad of ['{', 'null', '7', '[]', '{"temp":"k"}']) { kept.clear(); kept.set('wx:settings', bad); fromOlder(); assert.ok(!kept.has(KEY) || JSON.stringify(unitsFrom(kept.get(KEY)!)) === JSON.stringify(METRIC), bad); } kept.clear(); fromOlder(); assert.equal(kept.size, 0);
 });

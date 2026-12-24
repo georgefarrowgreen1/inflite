@@ -135,6 +135,12 @@ test('by itself, it’s Weather’s: what the older Weather kept goes, and nothi
   const w = worker((p) => new Response(p), WX); for (const n of ['wx-3.2.1', 'wx-tiles', 'roof-weather-1', 'inflite-maps']) await caches.open(n); await w.tell('install'); await w.tell('activate'); assert.deepEqual([...had.keys()].sort(), ['inflite-maps', 'inflite2-app-two', 'roof-weather-1']); assert.ok(!w.asked.includes('/chat.js'));
   await w.push('not json'); assert.equal(w.shown[0]!.title, 'Weather');
 });
+test('with the older Weather open there it takes over by itself, as that page waits for: it never says when', async () => {
+  const w = worker((p) => new Response(p), WX, [{ id: 'theirs' }]); w.reg.active = {}; await caches.open('wx-3.2.1'); await w.tell('install'); assert.equal(w.skipped(), 1); await w.tell('activate');
+  // and from then on it's as InFlite is: a new version of its own waits to be asked, whatever's kept beside it
+  const next = worker((p) => new Response(p), WX, [{ id: 'ours' }], true); next.reg.active = {}; await caches.delete('inflite2-app-two'); await caches.open('inflite2-app-one'); await caches.open('wx-tint'); await next.tell('install'); assert.equal(next.skipped(), 0);
+  const home = worker((p) => new Response(p), HOME, [{ id: 'theirs' }]); home.reg.active = {}; await caches.open('inflite-shell-set-7.0.0'); await home.tell('install'); assert.equal(home.skipped(), 0, 'InFlite’s older one asks for it');
+});
 test('a notice opens the right place in it, from this InFlite or from the older Weather', async () => {
   const w = worker((p) => new Response(p), WX), to = async (m: object) => { w.shown.length = w.opened.length = 0; await w.push({ title: 'T', ...m }); await w.tap(w.shown[0]!); return w.opened[0]; };
   for (const [app, url, here] of [[undefined, '/weather/map?lat=51.5&lon=-0.1', '/weather/map?lat=51.5&lon=-0.1'], ['weather', './#warnings', '/weather/#warnings'], ['weather', `${WX}/#warnings`, '/#warnings'], ['weather', `${WX}/weather/day/2026-12-26`, '/weather/day/2026-12-26'], [undefined, undefined, '/']]) assert.equal(await to({ app, url }), here, url);

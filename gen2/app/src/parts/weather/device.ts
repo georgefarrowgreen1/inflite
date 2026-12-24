@@ -18,8 +18,11 @@ export function readIn(text: string | null): Here {
 const read = () => { try { return readIn(localStorage.getItem(KEY)); } catch { return NONE; } };
 export const here = signal<Here>(read());
 addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) here.value = read(); });
+let stuck = false;
+/** Whether what's here will still be here tomorrow: false once a browser wouldn't keep it, as its store is off or full. */
+export const isKept = () => !stuck;
 function put(x: Here): void {
-  here.value = x; try { if (x.places.length || x.home || x.page || x.commute) localStorage.setItem(KEY, JSON.stringify({ v: 1, ...x })); else localStorage.removeItem(KEY); } catch { /* storage is off or full: it lasts until it's closed */ }
+  here.value = x; stuck = true; try { if (x.places.length || x.home || x.page || x.commute) localStorage.setItem(KEY, JSON.stringify({ v: 1, ...x })); else localStorage.removeItem(KEY); stuck = false; } catch { /* storage is off or full: it lasts until it's closed */ }
 }
 /** False: there are as many as it keeps. One that's there already stays as it was. */
 export function keepPlace(s: Spot): boolean { const { places } = here.peek(); if (places.some((p) => near(p, s))) return true; if (places.length >= MOST) return false; put({ ...here.peek(), places: spotsIn([...places, s]) }); return true; }

@@ -2545,7 +2545,15 @@ The key push subscriptions are made for. `push.key`
 The devices InFlite notifies, how each is doing, and what didn’t reach you. `push.list`
 
 - Who: signed in
-- Answer: `{ devices: ({ id: string, name: string, here: boolean, made: string, sent?: string, state: "ok" | "failing" | "lost", only?: "weather" })[], missed: ({ id: string, at: string, title: string, body?: string, url: string, why: "lost" | "quiet" | "ride" })[] }`
+- Answer: `{ devices: ({ id: string, name: string, here: boolean, made: string, sent?: string, state: "ok" | "failing" | "lost", only?: "weather", weather?: "left" | "also" })[], missed: ({ id: string, at: string, title: string, body?: string, url: string, why: "lost" | "quiet" | "ride" })[] }`
+
+### PATCH /v2/push
+
+Whether a device is told of the weather though Weather is on one of the same name. `push.also`
+
+- Who: signed in
+- Sent in the body: `{ id: string, also: boolean }`
+- Answer: `{ ok: true }`
 
 ### POST /v2/push/test
 

@@ -566,9 +566,9 @@ Each is a yes of its own from the **owner**.
 1. **Builder.** 2.6.1 or later is out. On staging first: `node tools/switch.mjs next weather --go`, then everything in [staging](staging.md), “Weather, by itself”.
 2. **Owner.** In the accounts repository, add `https://weather.inflite.ai` to `HUB_ORIGINS` in `wrangler.worker.jsonc` and `wrangler.gfg.jsonc`, and put that live. Until then a passkey made at `georgefarrowgreen.com` doesn’t work there, and whoever has only that one gets in with a code by email. One made in InFlite works without it.
 3. **Owner.** Say yes, and then: `node tools/switch.mjs live weather --go`. It tries signing in there before anybody’s page changes, watches for two minutes, and goes back by itself if anything’s wrong.
-4. Afterwards, on a phone that had the older Weather: it opens as the new one with a connection, has the places that were kept on it, and asks them to sign in once. Rain is told of once.
+4. Afterwards, on a phone that had the older Weather: it opens as the new one with a connection, has the places that were kept on it, and asks them to sign in once. Rain is told of once. All that says two notifications are for one phone is what it’s called, so somebody with Weather on one iPhone and only InFlite on another chooses “Tell it too” for the second, in InFlite’s Settings, Notifications.
 
-What the older Weather’s own `/api` answered there goes on being answered by it, as the older InFlite’s pages ask it for the weather. So does this InFlite, for whoever hasn’t moved. `inflite-apps` has to stay until neither does.
+What the older Weather’s own `/api` answered there goes on being answered by it, as the older InFlite’s pages ask it for the weather. So does this InFlite, for whoever hasn’t moved. `inflite-apps` has to stay until neither does. The browser sends it whoever’s signed in at that address, so nothing it answers under `/api` there may be a page.
 
 *To go back:* `node tools/switch.mjs live weather --back`. The older Weather opens there again with what it had. Places added since stay in InFlite 2. A device that had notifications from the new one is in InFlite’s Settings, Notifications, as “Weather on” and its name: remove it there, and InFlite tells them of the rain itself.
 

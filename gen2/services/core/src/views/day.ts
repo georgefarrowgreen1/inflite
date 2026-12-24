@@ -222,9 +222,9 @@ export function order(all: Moment[], day: string, zone: string): Moment[] {
   return all.map((m) => ({ m, k: key(m) })).sort((a, b) => a.k - b.k || Number(a.m.past) - Number(b.m.past) || (a.m.title < b.m.title ? -1 : 1)).map((x) => x.m);
 }
 export interface Made { days: View[]; missing: Missing[]; look: Look }
-export async function makeDays(env: Env, actor: Actor, from: string, to: string, now: number, space?: string): Promise<Made> {
+export async function makeDays(env: Env, actor: Actor, from: string, to: string, now: number, space?: string, later?: (p: Promise<unknown>) => void): Promise<Made> {
   const db = env.DB, zone = zoneOr(actor.zone), w = windowOf(zone, from, to), today = dayAt(zone, now), missing: Missing[] = [], spaces = await visible(db, actor, space);
-  const [rows, info, offers, wx] = await Promise.all([gather(db, actor, spaces, w, now, missing), spacesOf(db, actor), space && space !== 'me' ? [] : offersFor(db, actor, now, missing), homeWeather(env, actor, w, now, missing)]);
+  const [rows, info, offers, wx] = await Promise.all([gather(db, actor, spaces, w, now, missing), spacesOf(db, actor), space && space !== 'me' ? [] : offersFor(db, actor, now, missing), homeWeather(env, actor, w, now, missing, later)]);
   const bad = new Set<string>(), read = (r: Row): Item | null => { try { return toItem(r, actor); } catch { bad.add(r.source); return null; } };
   const all = [...rows.events, ...rows.repeats].flatMap((r) => { const i = read(r); return i ? [{ r, i }] : []; });
   // when each happens, worked out once for the whole run of days
@@ -257,15 +257,15 @@ async function offersFor(db: D1Database, actor: Actor, now: number, missing: Mis
   } catch (e) { broke('day:plans', e); missing.push({ source: 'plans', label: PART.plans, message: 'Suggestions couldn’t be read just now.' }); return []; }
 }
 /** The weather at home, when home and the days are ones a forecast covers. */
-async function homeWeather(env: Env, actor: Actor, w: Window, now: number, missing: Missing[]): Promise<{ label: string; forecast: Forecast } | null> {
+async function homeWeather(env: Env, actor: Actor, w: Window, now: number, missing: Missing[], later?: (p: Promise<unknown>) => void): Promise<{ label: string; forecast: Forecast } | null> {
   if (w.to < now - DAY || w.from > now + 16 * DAY) return null; const home = await homeOf(env, actor, now); if (!home) return null;
-  try { return { label: home.label, forecast: atNow(await forecast(env, home, now, 'held'), now) }; } catch { missing.push({ source: 'weather', label: 'Weather', message: 'The forecast isn’t answering, so the day has no weather.' }); return null; }
+  try { return { label: home.label, forecast: atNow(await forecast(env, home, now, 'held', later), now) }; } catch { missing.push({ source: 'weather', label: 'Weather', message: 'The forecast isn’t answering, so the day has no weather.' }); return null; }
 }
 
 export const dayViews: Pick<Core, 'day.get'> = {
   async 'day.get'(c) {
     const from = c.query.from, to = c.query.to ?? addDays(from, 1), n = daysFrom(from, to);
     if (n < 1) throw new Refused('bad_request', 'The last day comes before the first.', { field: 'to' }); if (n > LONGEST) throw new Refused('bad_request', `Ask for ${LONGEST} days or fewer at a time.`, { field: 'to' });
-    const { days, missing } = await makeDays(c.env, c.actor, from, to, +c.now, c.query.space); return { days, now: iso(+c.now), missing };
+    const { days, missing } = await makeDays(c.env, c.actor, from, to, +c.now, c.query.space, c.later); return { days, now: iso(+c.now), missing };
   },
 };

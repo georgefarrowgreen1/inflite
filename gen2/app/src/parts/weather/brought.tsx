@@ -9,7 +9,7 @@ import { near, spotHref } from '../sky.ts';
 import { count } from '../words.ts';
 import { changeYou } from '../you.tsx';
 import { newTo, placesSaid } from './brought.ts';
-import { dropPlace, here, keepPlace, letGo, makeHome, setHere } from './device.ts';
+import { dropPlace, here, isKept, keepPlace, letGo, makeHome, setHere } from './device.ts';
 
 type Places = typeof import('../../left/places.ts');
 /** Whether there may be any, without making a store to look in: handed over in the address, kept here by the older Weather, or handed over before and not yet answered. */
@@ -20,7 +20,8 @@ interface Found { spots: Spot[]; /** whoever's signed in */ who?: string; /** wh
 /** Taken in as Weather opens, whatever it goes on to show, so that what an address hands over is never lost. With nobody signed in they become this Weather's own on this device. Null while there's none. */
 export function useBrought(): Found | null {
   const [of, got] = useState<Places | null>(null); useEffect(() => { void some().then(async (yes) => { if (!yes) return; const p = await load.quietly(() => import('../../left/places.ts')); await p.offer(); got(p); }).catch(() => {}); }, []);
-  const old = of?.spots.value, now = state.value, { places, home } = here.value; useEffect(() => { if (now === 'out' && of && old?.length && old.every(keepPlace)) void of.notMine().catch(() => {}); }, [now, of, old]);
+  // (a full store wouldn't keep them, and then what the older Weather kept is still all there is)
+  const old = of?.spots.value, now = state.value, { places, home } = here.value; useEffect(() => { if (now === 'out' && of && old?.length && old.every(keepPlace) && isKept()) void of.notMine().catch(() => {}); }, [now, of, old]);
   const spots = useMemo(() => spotsIn([home, ...places, ...old ?? []]), [home, places, old]); return !spots.length || now === 'opening' ? null : { of, spots, who: me.value?.account };
 }
 export const Brought = ({ from: { of, spots, who } }: { from: Found }) => who ? <Offer of={of} spots={spots} who={who} /> : <Here spots={spots} />;

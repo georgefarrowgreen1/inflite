@@ -59,6 +59,12 @@ const count = async () => APP === 'weather' ? JSON.parse(localStorage.getItem('w
 doing('fill', async () => say('Kept here: ' + await FILLS[APP](mine.id ?? 'nobody') + '.')); doing('count', async () => say(await count() + ' kept here.'));
 // (as the older app does by itself once it's open and online)
 doing('send', async () => { const n = await count(); if (APP === 'weather') localStorage.removeItem('wx:places'); else await kept((s) => s.clear())(...STORE); say(n + ' sent, and nothing’s kept here now.'); });
+// (as the older Weather's page did with each new version, by itself: it waited ten seconds for the new worker to have taken over, asked it for its files, and opened again)
+if (APP === 'weather') doing('look', async () => {
+  const sw = navigator.serviceWorker, reg = await sw.ready, was = reg.active, now = await (await fetch('/version', { cache: 'no-store' })).json(); if (now.build === ${JSON.stringify(build)}) return say('This is the newest version.');
+  const over = new Promise((ok) => { sw.addEventListener('controllerchange', () => ok(true), { once: true }); setTimeout(ok, 10000); }); await reg.update().catch(() => {}); if (reg.installing || reg.waiting) { await over; if (reg.active === was) return say('The update isn’t ready yet.'); }
+  await new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = ok; setTimeout(ok, 8000); sw.controller.postMessage({ ifl: 'renew' }, [c.port2]); }); location.reload();
+});
 $('ready').hidden = false;
 `;
 const AUTH = `const code = location.hash.slice(1), out = document.getElementById('out'); history.replaceState(null, '', location.pathname);
@@ -81,6 +87,14 @@ self.addEventListener('fetch', (e) => {
 `;
 /** Each older app had one of its own, for its own files. */
 const DOORWORKER = "self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));\nself.addEventListener('fetch', (e) => { if (e.request.mode === 'navigate') e.respondWith(fetch(e.request).then(async (r) => { if (r.ok) await (await caches.open('older-1')).put('/', r.clone()); return r; }, async () => await caches.match('/') || Response.error())); });\n";
+
+/** Weather's was the odd one: it opened from the device whatever the network said, and each new one took over as soon as it was there, which is what its page waited for. */
+const WEATHERWORKER = `const SET = 'wx-3.2.1';
+self.addEventListener('install', (e) => e.waitUntil((async () => { const c = await caches.open(SET); await Promise.all(['/', '/app.js'].map(async (f) => { const r = await fetch(new Request(f, { cache: 'no-cache', credentials: 'omit', redirect: 'error' })); if (r.status !== 200 || f === '/' && !(await r.clone().text()).includes('The older Weather')) throw new Error(f + ' isn’t its own'); await c.put(f, r); })); await self.skipWaiting(); })()));
+self.addEventListener('activate', (e) => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('wx-') && k !== SET) await caches.delete(k); await self.clients.claim(); })()));
+self.addEventListener('message', (e) => { if (e.data?.ifl === 'renew') e.ports[0]?.postMessage({ ifl: 'renewed' }); });
+self.addEventListener('fetch', (e) => { const u = new URL(e.request.url), page = e.request.mode === 'navigate'; if (e.request.method !== 'GET' || u.origin !== self.location.origin || (page ? u.pathname !== '/' : u.pathname !== '/app.js')) return; e.respondWith((async () => await (await caches.open(SET)).match(page ? '/' : '/app.js') || fetch(e.request))()); });
+`;
 
 /* ---- what it answers ---- */
 const STYLE = 'body{font:16px/1.5 system-ui,sans-serif;max-width:38rem;margin:2rem auto;padding:0 1rem;color-scheme:light dark}button{font:inherit;min-height:2.75rem;padding:0 1rem;margin:0 .5rem .5rem 0}textarea{font:inherit;width:100%;box-sizing:border-box}pre{white-space:pre-wrap;overflow-wrap:anywhere}';
@@ -106,8 +120,8 @@ function home(r, path, state) {
 function door(r, path, app) {
   // (what the switch asks of an address before it's given, and while it is: the older one goes on answering there)
   if (path === '/api/version' && r.method === 'GET') return json({ app, build }); if (path.startsWith('/api/')) return null; if (r.method !== 'GET' && r.method !== 'HEAD') return GONE();
-  switch (path) { case '/sw.js': return file(DOORWORKER); case '/app.js': return file(DOOR(app)); case '/version': return json({ app, build }); case '/manifest.webmanifest': return file(JSON.stringify({ name: NAMES[app], start_url: '/', display: 'standalone' }), 'application/manifest+json'); }
-  return html(`The older ${NAMES[app]}, for practice`, `${WHO}<div id="ready" hidden><button id="fill">Leave something here</button><button id="count">Count what’s here</button><button id="send">Send what’s waiting</button></div>${OUT}`, '/app.js');
+  switch (path) { case '/sw.js': return file(app === 'weather' ? WEATHERWORKER : DOORWORKER); case '/app.js': return file(DOOR(app)); case '/version': return json({ app, build }); case '/manifest.webmanifest': return file(JSON.stringify({ name: NAMES[app], start_url: '/', display: 'standalone' }), 'application/manifest+json'); }
+  return html(`The older ${NAMES[app]}, for practice`, `${WHO}<div id="ready" hidden><button id="fill">Leave something here</button><button id="count">Count what’s here</button><button id="send">Send what’s waiting</button>${app === 'weather' ? '<button id="look">Look for a new version</button>' : ''}</div>${OUT}`, '/app.js');
 }
 /** (the services bound to it ask at the first InFlite's real addresses, so what they want is never here) */
 export function answers(r, state) {
