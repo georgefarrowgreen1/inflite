@@ -3,7 +3,7 @@
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import type { Browser } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { device, type Device } from './people.ts'; import { gen1Of, signInThere, stack, type Stack } from './stack.ts'; import type {} from './hands.ts';
 const folder = process.env.GEN1_STATE, skip = folder ? false : 'GEN1_STATE isn’t set', g = folder ? gen1Of(folder) : null, b64 = (b: ArrayBuffer | Uint8Array) => Buffer.from(b as Uint8Array).toString('base64url');
 let s: Stack, b: Browser, d: Device;
-before(async () => { if (g) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder }), launch()]); }, { timeout: 120_000 });
+before(async () => { if (g) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder, vars: { /* (the morning by itself: training that moves here quiets the older Fitness's too) */ live: { MOVES: '' } } }), launch()]); }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); });
 
 interface Notify { quiet: { on: boolean }; weather: { brief: { name: string } | null; briefAt: string; email: { brief: boolean; warn: boolean } }; fitness: { morning: boolean; at: number | null }; today: { on: boolean; at: number; devices: number } }
