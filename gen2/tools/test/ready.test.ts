@@ -37,7 +37,7 @@ const seen = async (site: Site, o: { over?: Parameters<typeof cloud>[1]; web?: R
 const of = (found: Found[], kind: Found['kind']) => found.filter((f) => f.kind === kind).map((f) => f.what);
 
 /** The status page saying how things are. */
-const PAGE = { live: 'https://status2.inflite.ai/now.json', next: 'https://status.2-next.inflite.ai/now.json' } as const, saying = (more = {}) => Response.json({ at: null, state: 'fine', parts: [{ id: 'open' }], ...more });
+const PAGE = { live: 'https://status.inflite.ai/now.json', next: 'https://status.2-next.inflite.ai/now.json' } as const, saying = (more = {}) => Response.json({ at: null, state: 'fine', parts: [{ id: 'open' }], ...more });
 const alone = async (name: 'live' | 'next', over: Parameters<typeof cloud>[1] = {}, page: Response | null = saying()) => { const site = siteOf(name), c = cloud(site, over), found = await lookAlone(site, { run: c.run, fetch: (async (u: string) => { assert.equal(u, PAGE[name]); if (!page) throw new Error('no such address'); return page; }) as unknown as typeof fetch }); return { ...c, site, found, says: words(site, found, 'status') }; };
 /** The front door joined to it, as it is from 2.2.1. */
 const joinedTo = (site: Site) => { site.services.web!.services = [{ binding: 'STATUS', service: site.services.status!.name }]; return site; };
@@ -188,7 +188,7 @@ test('an ordinary look says only whether the status page is there, and that stop
 });
 test('a release that gives a database something new says that work can be planned, unless it is, or there’s no page to plan it on', async () => {
   const over = { 'core d1 execute': json([{ results: [{ name: '0001_core.sql' }] }]) }, plan = async (web: Response | undefined, more = {}) => (await seen(named(), { over: { ...over, ...more }, web: web ? { [PAGE.live]: web } : {} })).found.filter((f) => f.plan);
-  const [one, ...rest] = await plan(saying()); assert.deepEqual(rest, []); assert.equal(one!.kind, 'later', 'it stops nothing'); assert.match(one!.what, /gives core something new, and no work’s planned/); assert.match(one!.how!, /https:\/\/status2\.inflite\.ai .*Plan some work/);
+  const [one, ...rest] = await plan(saying()); assert.deepEqual(rest, []); assert.equal(one!.kind, 'later', 'it stops nothing'); assert.match(one!.what, /gives core something new, and no work’s planned/); assert.match(one!.how!, /https:\/\/status\.inflite\.ai .*Plan some work/);
   assert.deepEqual(await plan(saying({ works: { title: 'Moving house' } })), []); assert.deepEqual(await plan(saying(), { 'status versions list': gone }), []); assert.equal((await plan(new Response('', { status: 500 }))).length, 1); assert.deepEqual((await seen(named())).found.filter((f) => f.plan), []);
   assert.deepEqual(await plan(saying(), { 'core d1 execute': json([{ results: [] }]) }), [], 'a database’s first release stops nobody');
 });
@@ -198,7 +198,7 @@ test('with everything in place, the status page can go out, and InFlite needn’
 test('the first time, it says what to make for the status page, and how', async () => {
   const { found, says } = await alone('next', { 'd1 list': json([]), 'secret list': gone, 'versions list': gone }, null); assert.deepEqual(found.filter((f) => f.kind === 'release').map((f) => f.how), ['npx wrangler d1 create inflite2-next-status', 'In services/status: openssl rand -base64 48 | npx wrangler secret put KEEP_KEY --env next', 'In services/status: npx wrangler secret put OWNER_EMAIL --env next, and give it the address that’s told when something breaks']);
   assert.deepEqual(of(found, 'open'), ['https://status.2-next.inflite.ai doesn’t answer yet.']); assert.match(says, /Before it can be sent:[\s\S]*Before it can be relied on:[\s\S]*3 things to do before it can be sent\.$/); assert.ok(!found.some((f) => /told|knows/.test(f.what)), 'there’s nothing to ask of a page that isn’t there');
-  const other = await alone('live', { 'versions list': gone }, new Response('Hello')); assert.ok(of(other.found, 'open').includes('Something else answers at status2.inflite.ai.'));
+  const other = await alone('live', { 'versions list': gone }, new Response('Hello')); assert.ok(of(other.found, 'open').includes('Something else answers at status.inflite.ai.'));
 });
 test('the page has one owner, who can sign in to it, be reached, and has said where', async () => {
   const none = json([{ results: [{ n: 0 }] }]), two = json([{ results: [{ n: 2 }] }]), odd = said('timed out', false), open = async (over: Record<string, ReturnType<typeof said>>) => of((await alone('live', over)).found, 'open'), at = (db: string, sql: string) => `d1 execute inflite2-${db} --remote --json --command SELECT count(*) AS n FROM ${sql}`;

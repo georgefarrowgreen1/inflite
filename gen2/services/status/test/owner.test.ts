@@ -162,5 +162,5 @@ test('a time is London’s, whatever the season', () => { assert.equal(span(Date
 test('this page’s passkeys are the ones InFlite gives it: they belong to one name, on staging and live', () => {
   const of = (s: string) => jsonc(readFileSync(join(import.meta.dirname, `../../${s}/wrangler.jsonc`), 'utf8')) as { vars: Record<string, string>; env: { next: { vars: Record<string, string> } } }, [mine, identity, web] = [of('status'), of('identity'), of('web')];
   for (const at of [(c: ReturnType<typeof of>) => c.vars, (c: ReturnType<typeof of>) => c.env.next.vars]) { assert.equal(at(mine).RP_ID, at(identity).RP_ID); assert.ok(new URL(at(mine).OWN!).hostname.endsWith(`.${at(mine).RP_ID}`)); assert.equal(at(web).STATUS_ORIGIN, at(mine).OWN); assert.equal(at(web).ORIGIN, at(mine).WATCHES); }
-  const both = of('status').vars; assert.deepEqual(both.ORIGINS!.split(',').sort(), ['https://status.inflite.ai', 'https://status2.inflite.ai'], 'and the older page’s address, before it’s given (docs/status.md)');
+  const both = of('status').vars; assert.deepEqual(both.ORIGINS!.split(',').sort(), ['https://status.inflite.ai', 'https://status2.inflite.ai'], 'and the one it had first (docs/status.md)');
 });

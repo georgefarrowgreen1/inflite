@@ -3,7 +3,7 @@
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join as path } from 'node:path';
 import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { look } from '../../tools/shots.mjs'; import { device, join, type Device } from './people.ts'; import { stack, type Stack } from './stack.ts';
 
-const HOME = 'https://2.inflite.ai', STATUS = 'https://status2.inflite.ai', out = process.env.SHOTS ?? mkdtempSync(path(tmpdir(), 'known-')), ago = (min: number) => new Date(Date.now() - min * 60e3).toISOString();
+const HOME = 'https://2.inflite.ai', STATUS = 'https://status.inflite.ai', out = process.env.SHOTS ?? mkdtempSync(path(tmpdir(), 'known-')), ago = (min: number) => new Date(Date.now() - min * 60e3).toISOString();
 type State = 'fine' | 'slow' | 'down' | 'unknown';
 const NAMES = { open: 'Opening InFlite', signin: 'Signing in', day: 'Your day, notes and files', chat: 'Chat', mail: 'Mail', live: 'Notifications and connections', routes: 'Planning routes', jobs: 'Overnight work', 'x-weather': 'Weather forecasts', 'x-strava': 'Strava' };
 const says = (states: Partial<Record<keyof typeof NAMES, State>> = {}, more: object = {}) => ({ at: ago(0), state: 'fine', say: 'Everything’s working', parts: Object.entries(NAMES).map(([id, name]) => ({ id, name, state: states[id as 'open'] ?? 'fine', group: id.startsWith('x-') ? 'relies' : 'own' })), ...more });

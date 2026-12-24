@@ -2917,7 +2917,7 @@ Never served by the front door: only services bound to each other can call these
 
 ## The status page
 
-At https://status2.inflite.ai. How InFlite is, asked from outside it, and open to anyone but for what only its owner may do.
+At https://status.inflite.ai. How InFlite is, asked from outside it, and open to anyone but for what only its owner may do.
 
 | Asked | What it does | Answer |
 | --- | --- | --- |
