@@ -39,15 +39,15 @@ const A = '0123456789abcdefghjkmnpqrstvwxyz';
 /** A new item's id, made here so that it has one before there's a connection. */
 export function newId(type: ItemType | 'key') { let s = ''; for (const b of crypto.getRandomValues(new Uint8Array(20))) s += A[b & 31]; return type === 'key' ? s : `${prefixes[type]}_${s}`; }
 
-export interface CallDeps { fetch(url: string, init: RequestInit): Promise<Response>; /** whether InFlite answered, whatever it said */ reached?(yes: boolean): void }
+export interface CallDeps { fetch(url: string, init: RequestInit): Promise<Response>; /** whose page is asking. It's by the browser's cookie that InFlite knows who somebody is, and that may be somebody else's by now: told this too, it does nothing for them (the front door's `itsOwn`) */ who?(): string | undefined; /** whether InFlite answered, whatever it said */ reached?(yes: boolean): void }
 const slow: Partial<Record<RouteName, number>> = { 'routes.plan': 90e3, 'file.part': 600e3, 'file.get': 600e3, 'mail.attach': 600e3, 'me.export': 120e3, 'money.import': 60e3, 'chat.file.put': 600e3, 'chat.file.get': 600e3, 'chat.file.once': 600e3, 'fitness.add': 600e3, 'routes.find': 90e3, 'import.file': 120e3, 'first.look': 60e3, 'first.bring': 60e3, 'first.join': 120e3, 'people.move': 60e3 };
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export function caller(d: CallDeps): Call {
   return async function call<N extends RouteName>(name: N, ...[ask]: Args<N>): Promise<Answer<N>> {
     const f = factOf(name), a = (ask ?? {}) as Extra & { body?: unknown }, write = f.method !== 'GET', headers: Record<string, string> = { accept: f.raw === 'out' ? '*/*' : 'application/json' };
     if (write) headers['idempotency-key'] = a.key ?? newId('key');
-    const bytes = f.raw === 'in'; if (a.body !== undefined && !bytes) headers['content-type'] = 'application/json';
-    if (bytes) headers['content-type'] = (a.body instanceof Blob && a.body.type) || 'application/octet-stream';
+    const who = d.who?.(); if (who) headers['x-account'] = who;
+    const bytes = f.raw === 'in', type = bytes ? a.body instanceof Blob && a.body.type || 'application/octet-stream' : a.body !== undefined && 'application/json'; if (type) headers['content-type'] = type;
     const init = { method: f.method, headers, credentials: 'same-origin' as const, body: a.body === undefined ? undefined : bytes ? a.body as Blob : JSON.stringify(a.body) }, url = addressOf(name, ...([ask] as Args<N>));
     let r: Response; const from = Date.now();
     // (a dropped connection is tried once more: the key makes sure a write is done once. So is a read that went wrong there, as one does while a new version's arriving, after a second or two so that not everybody asks at once; but not one whose answer is settled, or took long to come, or says to wait longer than a moment)
@@ -66,6 +66,6 @@ export function caller(d: CallDeps): Call {
     const e = (body as { error?: { code?: ErrorCode; message?: string; current?: number; field?: string; retry?: number; request?: string } } | undefined)?.error;
     // (an answer that isn't ours: a gateway's own page, or a network that wants signing in to)
     if (!e?.code || !(e.code in messages)) throw new CallFailed(r.status === 429 ? 'slow_down' : r.status >= 500 ? 'busy' : 'broken');
-    throw new CallFailed(e.code, e.message, { current: e.current, field: e.field, retry: e.retry, request: e.request });
+    const { message, ...more } = e; throw new CallFailed(e.code, message, more);
   };
 }

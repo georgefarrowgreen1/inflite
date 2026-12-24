@@ -64,6 +64,18 @@ test('nor is any day it’s asked about with others, nor one that’s wet before
   const both = wet('14:00'), early = wet('02:00', '05:00').hourly.precipitation; Object.assign(both.hourly, { precipitation: both.hourly.precipitation.map((x, i) => Math.max(x, early[i]!)) });
   assert.equal(await of(both, 'what’s the weather on Saturday'), 'Saturday: Dry from 06:00 to 14:00, then rain. 4° to 11°.');
 });
+test('today is only said to be dry for what’s left of it, as what came before six isn’t known any more', async () => {
+  const of = (j: object, now: string) => when(j, now, async (r) => { const i = understand('what’s the weather today', r.clock); assert.ok(i.kind === 'ask'); return (await answer(i, r, told)).say; });
+  assert.equal(await of(wet('02:00', '05:00'), '2026-12-26T09:28:00Z'), 'Today: Dry for the rest of the day. 4° to 11°.'); assert.equal(await of(wet('02:00', '05:00'), '2026-12-26T00:28:00Z'), 'Today: Dry from 06:00 to 22:00. 4° to 11°.');
+  assert.equal(await of(wet('22:00', '22:00'), '2026-12-26T00:28:00Z'), 'Today: Dry all day. 4° to 11°.'); assert.equal(await of(wet('22:00'), '2026-12-26T09:28:00Z'), 'Today: Dry from 06:00 to 22:00. 4° to 11°.');
+});
+test('one that goes on past midnight is told of the rain there is then', async () => {
+  const SUNDAY = '2026-12-27', run = (j: object, q: string, now = '2026-12-24T10:28:00Z', kept = false) => when(j, now, (r) => says(q, r), envWith(), kept), LATE = 'go for a run on Saturday at 11pm for 2 hours';
+  assert.equal(await run(around(SUNDAY, '00:00', '03:00'), LATE), 'Run at 23:00, 2 hours. Dry until 00:00.'); assert.equal(await run(around(SUNDAY, '01:00', '03:00'), LATE), 'Run at 23:00, 2 hours. Dry all day.', 'it’s over by then'); assert.equal(await run(around(SUNDAY, '01:00', '03:00'), LATE.replace('2 hours', '3 hours')), 'Run at 23:00, 3 hours. Dry until 01:00.');
+  assert.equal(await run(around(SUNDAY, '00:00', '03:00'), LATE.replace('on Saturday', 'today'), '2026-12-26T12:28:00Z'), 'Run at 23:00, 2 hours. Dry until 00:00.', 'asked that day'); assert.equal(await run(wet('23:00'), LATE), 'Run at 23:00, 2 hours. It’s likely to rain.', 'and wet from the start it’s said as ever');
+  // (and the night the clocks go back)
+  assert.equal(await run(around(AUTUMN, '00:00', '01:00'), LATE, '2026-10-22T10:28:00Z'), 'Run at 23:00, 2 hours. Dry until 00:00.');
+});
 test('the same when the clocks change that day, and it’s an hour longer or shorter', async () => {
   for (const day of [AUTUMN, SPRING]) {
     assert.deepEqual(await over(around(day, '20:00'), day, 'plan Sunday around a long ride'), { '0-47': 'Long ride, 3 hours. Dry until 20:00.' }, day);

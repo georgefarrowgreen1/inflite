@@ -9,7 +9,7 @@ import { go } from '../../router.ts';
 import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
 import { ThisDevice, changeYou, useNotifying } from '../../parts/you.tsx';
-import { MOST, calledAt, headed, leftTo, olderSays, olderToo, quietSays, sunToo, turned, type Chosen, type Older } from './telling.ts';
+import { LEFT, MOST, calledAt, headed, olderSays, olderToo, quietSays, sunToo, turned, type Chosen, type Older } from './telling.ts';
 
 type Off = NonNullable<BodyOf<'me.change'>['off']>;
 const again = () => refresh((n) => n === 'weather.choices'), offNow = () => (me.peek()?.off ?? []) as Off, without = (off: Off) => off.filter((k) => k !== 'weather');
@@ -36,7 +36,7 @@ function Told({ c, onClose }: { c: Chosen; onClose: () => void }) {
     <Trouble of={put.error} />{c.places.length ? c.places.map((p) => <div key={p.key}><Label>{headed(p)}</Label><Rows>{KINDS.map(({ kind, title, detail }) => <Row key={kind} wrap title={title} detail={detail} end={<Switch label={`${title} at ${calledAt(p)}`} on={on[kind].includes(p.key)} onChange={(to) => turn(kind, p.key, to)} />} />)}</Rows></div>) : <Text>Save a place, or set your home, and it will be here.</Text>}
     {full && <Banner>{`That’s ${MOST} places already for ${full === 'rain' ? 'rain' : 'warnings'}, which is the most there can be. Turn one off first.`}</Banner>}
     {(c.choices.roofs ?? []).length > 0 && <div><Label>Solar panels</Label><Sun c={c} notifying={notifying} /></div>}
-    {ALONE && notifying.state === 'on' && <Text size={2} tone="mut">{leftTo(!!older || !!c.olderSun)} If you have another device of the same name with only InFlite on it, choose “Tell it too” for it in InFlite’s own notifications.</Text>}
+    {ALONE && notifying.state === 'on' && <Text size={2} tone="mut">{LEFT} If you have another device of the same name with only InFlite on it, choose “Tell it too” for it in InFlite’s own notifications.</Text>}
     <Rows><Row wrap lead={<Glyph name="moon" />} title="Quiet hours" detail={`${quietSays(me.value?.quiet)}. Amber and red warnings come whatever the hour.`} onOpen={() => { onClose(); go('/settings/notifications'); }} end={<Glyph name="next" />} /></Rows></>;
 }
 /** The one switch for the sun on their panels: here, and where the panels are put in. Turned on it stops the older InFlite telling them, so its line says so first, and it isn't until something here can be reached. `alone`: nothing else here says how this device is. */

@@ -18,6 +18,12 @@ test('signed out: every route but the public ones says so, and nothing is asked'
     const s = stage(), r = await s.go(requestFor(n, { headers: socket(n) ? { ...headers, upgrade: 'websocket', origin: OWN } : headers })); assert.equal(await codeOf(r), 'signed_out', n); assert.match(r.headers.get('www-authenticate') ?? '', /resource_metadata="https:\/\/2\.inflite\.ai\/\.well-known\/oauth-protected-resource\/v2"/); nothing(s, n);
   }
 });
+test('a page that’s one person’s does and reads nothing as another whose sign-in is there now: it can only ask who’s here, and sign out', async () => {
+  const may: string[] = []; for (const n of open.filter((x) => !socket(x))) {
+    const ask = async (who: string) => { const s = stage({ actor: { role: 'owner', fresh: true } }); return { s, code: await codeOf(await s.go(requestFor(n, { headers: { ...s.as('good'), 'x-account': who } }))) }; }, other = await ask('acc_somebodyelse'), own = await ask(testActor().account);
+    if (specOf(n).access === 'public') { assert.equal(other.code, own.code, n); continue; } assert.notEqual(own.code, 'signed_out', `${n} for whoever’s it is`); if (other.code === 'signed_out') nothing(other.s, n); else may.push(n);
+  } assert.deepEqual(may.sort(), ['me.get', 'signout']);
+});
 test('another site can’t write as someone, whatever it leaves out', async () => {
   for (const n of open.filter((x) => write(x) && !outside(x))) for (const [origin, site] of [['https://evil.example', 'cross-site'], ['https://inflite.ai', 'same-site'], ['null', 'cross-site'], [null, 'cross-site'], [null, ''], [OWN, 'cross-site']] as const) {
     const s = stage(), r = await s.go(requestFor(n, { origin, headers: { ...s.as('good'), ...(site ? { 'sec-fetch-site': site } : {}) } })); assert.equal(await codeOf(r), 'not_allowed', `${n} from ${origin} ${site}`); nothing(s, n);

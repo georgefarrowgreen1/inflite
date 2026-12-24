@@ -78,7 +78,7 @@ export function OlderAlerts() {
   useEffect(() => { set(null); look(); }, [who, state.value]); useEffect(look, [how]); useBack(look);
   const off = () => void doing.run(async () => { await (await load.quietly(() => import('../../notices.ts'))).olderStops(); set(null); say('This device won’t be told any more'); }); if (!whose || who && whose === 'another') return null;
   // (they were signed out just as they'd asked for it from here. Said until this page goes, and not again)
-  if (whose === 'ended') return <Card title="The older Weather has stopped telling this device" actions={<Button href="/signin">Sign in</Button>}>You were signed out before this one could start. Sign in, then choose “Tell me about rain and warnings” in the menu at the top to have them from here.</Card>;
+  if (whose === 'ended') return <Card title="The older Weather has stopped telling this device" actions={<Button href="/signin">Sign in</Button>}>It stopped for this one to begin, and whoever asked for that was signed out before it could. Sign in, then choose “Tell me about rain and warnings” in the menu at the top to have them from here.</Card>;
   return <Card title="The older Weather may still tell this device" actions={<Button disabled={!!doing.busy} onClick={off}>Turn them off</Button>}>{who ? 'Anything it’s still asked to tell this device comes here. Turn them off, or choose “Tell me about rain and warnings” in the menu at the top to have them from here instead.' : 'Anything it’s still asked to tell this device comes here. Turn them off, or sign in to choose what you’re told of here instead.'}<Trouble of={doing.error} /></Card>;
 }
 const FEW = 3;

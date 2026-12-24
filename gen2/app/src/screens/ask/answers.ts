@@ -99,9 +99,9 @@ async function todo(r: Records, a: Ask): Promise<Answer> {
 /* ---- weather ---- */
 /** Where a name is: a saved place or a trip first, then the forecast's own list of places. */
 export async function spotOf(r: Records, q: string | undefined): Promise<Spot | null> { if (!q || /^(?:home|here)$/i.test(q)) return r.home; const saved = best(q, (await r.things()).filter((i): i is ItemOf<'place'> => i.type === 'place'), (i) => i.title)[0]; if (saved) return { label: saved.title, lat: saved.data.lat, lon: saved.data.lon, place: saved.id }; return (await r.places(q))[0] ?? null; }
-/** A day's own words are of 06:00 to 22:00, so they only say it's dry all day when every hour that's left of it is known to be, and dry until some time when none before six is known to be wet.
+/** A day's own words are of 06:00 to 22:00, so they only say it's dry all day when every hour of it is known to be, or for the rest of it once some have gone, and dry until some time when none before six is known to be wet.
  *  `its`: the hours of it that are left and there, and `all`: that's every one of them. */
-export const saysOf = (d: Forecast['days'][number], its: Forecast['hours'], all: boolean) => { const said = d.say.replace(/\.$/, ''); return said === 'Dry all day' ? all && its.length && !its.some((h) => h.rain) ? said : 'Dry from 06:00 to 22:00' : its.some((h) => h.rain && h.time < '06:00') ? said.replace(/^Dry until/, 'Dry from 06:00 to') : said; };
+export const saysOf = (d: Forecast['days'][number], its: Forecast['hours'], all: boolean) => { const said = d.say.replace(/\.$/, ''); return said === 'Dry all day' ? all && its.length && !its.some((h) => h.rain) ? its[0]!.time === '00:00' ? said : 'Dry for the rest of the day' : 'Dry from 06:00 to 22:00' : its.some((h) => h.rain && h.time < '06:00') ? said.replace(/^Dry until/, 'Dry from 06:00 to') : said; };
 export interface Dry { from: string; until: string | null }
 async function weather(r: Records, a: Ask): Promise<Answer> {
   const c = r.clock, spot = await spotOf(r, a.q), next = { label: 'Open Weather', href: '/weather' }; if (!spot) return a.q ? say(`No place called ${titled(cap(a.q))} was found.`, [], { next }) : say('InFlite doesn’t know where home is yet, so say a place, or set your home.', [], { next: { label: 'Set your home', href: '/settings' } });
