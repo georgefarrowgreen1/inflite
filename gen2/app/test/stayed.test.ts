@@ -1,6 +1,6 @@
 // Going from the address InFlite 2 had first to the one it has now: when it's time, what's seen to before, and what's said when it can't be done yet.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { DAY, homeFor, howTo, mover, type MoverDeps, type Note } from '../src/parts/moved-on.ts'; import { newTo, placesSaid } from '../src/parts/weather/brought.ts';
+import { DAY, homeFor, howTo, mover, type MoverDeps, type Note } from '../src/parts/moved-on.ts'; import { placesSaid } from '../src/parts/weather/brought.ts'; import { without } from '../src/left/spots.ts';
 
 const HOME = 'https://inflite.ai';
 interface World { lives: string | null | undefined; who: 'opening' | 'in' | 'out'; online: boolean; icon: boolean; free: boolean; left: number; /** how many go at each try */ goes: number; problems: number; behind: number; /** what's half written, by name, here and of whoever's sign-in ran out */ half: string[]; halfBehind: string[]; path: string; hash: string; notifying: boolean; ask: boolean; now: number; note: Note }
@@ -131,6 +131,6 @@ test('how to have it on each kind of screen', () => {
 test('places are named, but not twenty of them', () => {
   assert.equal(placesSaid(['Leeds']), 'Leeds'); assert.equal(placesSaid(['Leeds', 'Lisbon', 'Girona']), 'Leeds, Lisbon and Girona'); assert.equal(placesSaid(['A', 'B', 'C', 'D', 'E', 'F']), 'A, B, C, D, E and F'); assert.equal(placesSaid(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']), 'A, B, C, D, E and 3 more');
 });
-test('a place they have already isn’t offered, and one that’s only near it is', () => {
-  const leeds = { name: 'Leeds', lat: 53.8, lon: -1.55 }, lisbon = { name: 'Lisbon', lat: 38.72, lon: -9.14 }; assert.deepEqual(newTo([leeds, lisbon], [{ lat: 53.8003, lon: -1.5496 }]), [lisbon]); assert.deepEqual(newTo([leeds, lisbon], [{ lat: 53.79, lon: -1.54 }]), [leeds, lisbon], 'a mile off'); assert.deepEqual(newTo([leeds], []), [leeds]);
+test('a place they have already is left out, and one that’s only near it, or has another name, isn’t', () => {
+  const leeds = { name: 'Leeds', lat: 53.8, lon: -1.55 }, lisbon = { name: 'Lisbon', lat: 38.72, lon: -9.14 }; assert.deepEqual(without([leeds, lisbon], [{ name: ' Leeds ', lat: 53.8003, lon: -1.5496 }]), [lisbon]); assert.deepEqual(without([leeds, lisbon], [{ ...leeds, lat: 53.79, lon: -1.54 }]), [leeds, lisbon], 'a mile off'); assert.deepEqual(without([leeds], [{ ...leeds, name: 'Headingley' }]), [leeds]); assert.deepEqual(without([leeds], []), [leeds]);
 });
