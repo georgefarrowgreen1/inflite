@@ -1,5 +1,5 @@
 /* What joining, signing in and settings needed. */
-.i-welcome h1:focus { outline: none; }
+/* (a new title is given the cursor to be read out: it isn't something to press) */ :is(.i-welcome h1, .i-detail-h h2 > [tabindex="-1"]):focus { outline: none; }
 .i-b1-qr { display: block; width: 100%; max-width: 248px; margin-inline: auto; border-radius: var(--r-card); forced-color-adjust: none; }
 .i-b1-qr rect { fill: var(--on-navy); } .i-b1-qr path { fill: var(--on-lime); }
 .i-b1-copy { display: grid; gap: 5px; }
