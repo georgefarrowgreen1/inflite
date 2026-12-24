@@ -180,3 +180,29 @@ jobs:
       - name: What the first generation said
         if: failure() && steps.bridge.outputs.there
         run: tail -200 "$RUNNER_TEMP/gen1.log"
+
+  # (each by itself, for the same reason. What they need is started for each)
+  day:
+    name: The day everyone moves, ${{ matrix.of }}
+    runs-on: ubuntu-24.04
+    container: *browser
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        of: [must, must-home, must-notices, first-day, rides]
+    steps:
+      - *checkout
+      - *accounts
+      - *node
+      - *packages
+      - *mail1
+      - *bridge
+      - *older
+      - name: All of it comes by itself, once, and nothing's lost
+        if: steps.bridge.outputs.there
+        working-directory: gen2
+        run: node --test tests/e2e/${{ matrix.of }}-gen1.test.ts
+      - name: What the first generation said
+        if: failure() && steps.bridge.outputs.there
+        run: tail -200 "$RUNNER_TEMP/gen1.log"
