@@ -43,6 +43,12 @@ test('someone else’s doesn’t', async () => {
   // (signed by theirs, and passed off as the owner's)
   assert.equal((await p.enter(tom, { id: p.mine.id })).status, 400); assert.equal(await n(p.db, 'seats'), 0); for (const lie of [{ verified: false }, { rp: 'evil.example' }, { origin: 'https://2.inflite.ai' }, { origin: 'https://evil.example' }] as Lie[]) assert.notEqual((await p.enter(p.phone, lie)).status, 200, JSON.stringify(lie)); assert.equal(await n(p.db, 'seats'), 0);
 });
+test('nor does theirs from another address of this page’s: that may be another site’s, as the older one is at status.inflite.ai until it’s given', async () => {
+  const LATER = 'https://status.inflite.ai', p = await place({ origins: (jsonc(readFileSync(join(import.meta.dirname, '../wrangler.jsonc'), 'utf8')) as { vars: { ORIGINS: string } }).vars.ORIGINS }); assert.ok(p.env.ORIGINS.includes(LATER));
+  const r = await p.enter(p.phone, { origin: LATER }); assert.equal(r.status, 400); assert.equal(r.cookie, null); assert.equal(await n(p.db, 'seats'), 0);
+  // (and at that one, once it's this page's, it's the other way about)
+  const there = async (origin: string) => (await owner(new Request(`${LATER}/owner`, { method: 'POST', headers: { origin: LATER, 'content-type': 'application/json' }, body: JSON.stringify({ credential: await p.phone.use(await p.options(), { origin }) }) }), p.env, undefined, NOW))!.status; assert.equal(await there(HOME), 400); assert.equal(await there(LATER), 200);
+});
 test('a challenge works once, for five minutes, and one made up elsewhere never', async () => {
   const p = await place(), o = await p.options(), c = await p.phone.use(o); assert.equal((await p.ask('POST', '/owner', { credential: c })).status, 200); const again = await p.ask('POST', '/owner', { credential: c }); assert.equal(again.status, 400); assert.match(again.body.error!.message, /too long/); assert.equal(again.cookie, null);
   const late = await p.phone.use(await p.options()); p.now += 5 * MIN; assert.equal((await p.ask('POST', '/owner', { credential: late })).status, 400); assert.equal((await p.enter(p.phone, { challenge: b64(new Uint8Array(32)) })).status, 400);

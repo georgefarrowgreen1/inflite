@@ -66,12 +66,13 @@ const did: { [N in OwnerRoute]: (c: Asked<N>) => Promise<StatusRoutes[N]['output
     // (anyone can ask this, so it doesn't say which passkeys are the owner's: the browser offers those it has)
     return { options: toProve({ challenge, rp: env.RP_ID }) };
   },
-  async 'owner.in'({ env, db, now, body, cookie }) {
+  async 'owner.in'({ r, env, db, now, body, cookie }) {
     const c = body.credential as Credential, id = idOf(c), challenge = challengeOf(c);
     // (used up whatever comes of it, so that one's never tried twice)
     if (!await db.prepare('DELETE FROM asked WHERE challenge = ?1 AND expires > ?2 RETURNING 1').bind(challenge, now).first()) throw new Refused('bad_request', 'That took too long. Try again.', { field: 'passkey' });
     const p = await db.prepare('SELECT key, alg, count FROM owners WHERE id = ?1').bind(id).first<{ key: string; alg: Algorithm; count: number }>(); if (!p) throw new Refused('not_allowed', 'That passkey isn’t the owner’s. If you’ve only just made it, open InFlite once, then come back.', { field: 'passkey' });
-    const { count } = await checkUsed({ id, ...p, rp: env.RP_ID }, c, { challenge, rp: env.RP_ID, origins: originsOf(env) }), seat = secret();
+    // (used on this page, which `ownPage` has seen is one of ours. Another address of ours may still be another site's)
+    const { count } = await checkUsed({ id, ...p, rp: env.RP_ID }, c, { challenge, rp: env.RP_ID, origins: [new URL(r.url).origin] }), seat = secret();
     // (still theirs, and still at the count it was checked against: two at once can't both be the next)
     if (!await sure(db, [must(db, 'SELECT 1 FROM owners WHERE id = ?1 AND count = ?2', id, p.count), db.prepare('UPDATE owners SET count = ?2 WHERE id = ?1').bind(id, count), db.prepare('DELETE FROM seats WHERE expires <= ?1').bind(now), db.prepare('INSERT INTO seats (hash, expires) VALUES (?1, ?2)').bind(await hashText(seat), now + SITS)])) throw new Refused('changed_elsewhere', 'That didn’t go through. Try again.');
     cookie(seat, SITS); return ok;
