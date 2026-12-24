@@ -7,7 +7,7 @@ import { resolveMx } from 'node:dns/promises'; import { existsSync, readFileSync
 import { accounts, ALONE, chatHere, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { says } from './floor.mjs'; import { jsonc, root } from './source.mjs'; import { before, older, table as counted } from './across.mjs';
 
 /** What each kind of thing found stands in the way of. A release stops for the first, and only the first. */
-export const KINDS = { release: 'Before a release can go out', switch: 'Before that address can change', open: 'Before people come in', owner: 'Yours to do, when you’re ready', later: 'Can wait', unsure: 'Couldn’t be checked', done: 'Done' };
+export const KINDS = { release: 'Before a release can go out', switch: 'Before that address can change', open: 'Before people come in', owner: 'Yours to do, when you’re ready', later: 'Can wait', unsure: 'Couldn’t be checked', note: 'To know', done: 'Done' };
 const ALONE_KINDS = { release: 'Before it can be sent', open: 'Before it can be relied on' };
 const PAIRS = { GOOGLE: 'Google', MICROSOFT: 'Microsoft', STRAVA: 'Strava', WAHOO: 'Wahoo' }, ZONE = 'inflite.ai', OLDER = 'georgefarrowgreen.com', HUBS = ['wrangler.worker.jsonc', 'wrangler.gfg.jsonc'];
 // (a key the first generation makes and shares out itself, and nobody ever sees)
