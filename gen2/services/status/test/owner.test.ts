@@ -43,8 +43,8 @@ test('someone else’s doesn’t', async () => {
   // (signed by theirs, and passed off as the owner's)
   assert.equal((await p.enter(tom, { id: p.mine.id })).status, 400); assert.equal(await n(p.db, 'seats'), 0); for (const lie of [{ verified: false }, { rp: 'evil.example' }, { origin: 'https://2.inflite.ai' }, { origin: 'https://evil.example' }] as Lie[]) assert.notEqual((await p.enter(p.phone, lie)).status, 200, JSON.stringify(lie)); assert.equal(await n(p.db, 'seats'), 0);
 });
-test('nor does theirs from another address of this page’s: that may be another site’s, as the older one is at status.inflite.ai until it’s given', async () => {
-  const LATER = 'https://status.inflite.ai', p = await place({ origins: (jsonc(readFileSync(join(import.meta.dirname, '../wrangler.jsonc'), 'utf8')) as { vars: { ORIGINS: string } }).vars.ORIGINS }); assert.ok(p.env.ORIGINS.includes(LATER));
+test('nor does theirs from another address of this page’s: that may be another site’s, as the older one was at status.inflite.ai until it was given', async () => {
+  const LATER = 'https://status.inflite.ai', p = await place({ origins: `${HOME},${LATER}` });
   const r = await p.enter(p.phone, { origin: LATER }); assert.equal(r.status, 400); assert.equal(r.cookie, null); assert.equal(await n(p.db, 'seats'), 0);
   // (and at that one, once it's this page's, it's the other way about)
   const there = async (origin: string) => (await owner(new Request(`${LATER}/owner`, { method: 'POST', headers: { origin: LATER, 'content-type': 'application/json' }, body: JSON.stringify({ credential: await p.phone.use(await p.options(), { origin }) }) }), p.env, undefined, NOW))!.status; assert.equal(await there(HOME), 400); assert.equal(await there(LATER), 200);
@@ -162,5 +162,5 @@ test('a time is London’s, whatever the season', () => { assert.equal(span(Date
 test('this page’s passkeys are the ones InFlite gives it: they belong to one name, on staging and live', () => {
   const of = (s: string) => jsonc(readFileSync(join(import.meta.dirname, `../../${s}/wrangler.jsonc`), 'utf8')) as { vars: Record<string, string>; env: { next: { vars: Record<string, string> } } }, [mine, identity, web] = [of('status'), of('identity'), of('web')];
   for (const at of [(c: ReturnType<typeof of>) => c.vars, (c: ReturnType<typeof of>) => c.env.next.vars]) { assert.equal(at(mine).RP_ID, at(identity).RP_ID); assert.ok(new URL(at(mine).OWN!).hostname.endsWith(`.${at(mine).RP_ID}`)); assert.equal(at(web).STATUS_ORIGIN, at(mine).OWN); assert.equal(at(web).ORIGIN, at(mine).WATCHES); }
-  const both = of('status').vars; assert.deepEqual(both.ORIGINS!.split(',').sort(), ['https://status.inflite.ai', 'https://status2.inflite.ai'], 'and the one it had first (docs/status.md)');
+  assert.equal(of('status').vars.ORIGINS, 'https://status.inflite.ai', 'and no other address (docs/status.md)');
 });

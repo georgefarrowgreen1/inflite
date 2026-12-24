@@ -74,13 +74,13 @@ That was the older InFlite’s status page until it was given to this one, on 24
 
 1. The one that was out had both addresses in its `ORIGINS`, as it has from 2.5. The switch asks it, and refuses until it has: at an address it doesn’t know, nobody could ask to be told and the owner couldn’t sign in.
 2. `node tools/switch.mjs live status --go`. Pages asked for there were sent on to `status2.inflite.ai` until the next step.
-3. In `services/status/wrangler.jsonc`, `OWN` is `https://status.inflite.ai`. `STATUS_ORIGIN` in `services/web/wrangler.jsonc` is the same, and so is `LIVE` in `app/src/parts/known.ts`. The status page went out by itself, then an ordinary release. From then on `status2.inflite.ai` sends pages on to it, and goes on answering what programs ask. It can’t be before step 2: it would send everyone to the older page, and the release would fail.
+3. In `services/status/wrangler.jsonc`, `OWN` is `https://status.inflite.ai`. `STATUS_ORIGIN` in `services/web/wrangler.jsonc` is the same, and so is `LIVE` in `app/src/parts/known.ts`. The status page went out by itself, then an ordinary release. It can’t be before step 2: it would send everyone to the older page, and the release would fail.
 
-Browsers that asked to be told at `status2.inflite.ai` still are. The owner signs in once more at the new address.
+Then `status2.inflite.ai`, which it had first, was taken away the same day, once 3.0.2 was out. So `status.inflite.ai` is the only address it has. It’s a route over the older InFlite’s, which `tools/switch.mjs` laid and no release touches.
 
 The older page’s checks of the older apps, and of `georgefarrowgreen.com`, go on, and tell the owner. There’s no page that shows them.
 
-*To go back:* step 3 the other way round, then `node tools/switch.mjs live status --back`.
+*To go back:* give it an address of its own again first, or it has none: `status2.inflite.ai` in its `routes` and `ORIGINS`, and step 3 the other way round. Then `node tools/switch.mjs live status --back`.
 
 ## When work might stop something
 
