@@ -39,10 +39,10 @@ const plain = (o) => o.legs ? several(o.legs, o.whole) : o.kind === 'gpx' ? text
 export async function fileOf(o) { let b = plain(o); if (o.pad) { const big = new Uint8Array(o.pad).fill(32); big.set(b); b = big; } if (o.gz) b = await gzip(b); return o.cut ? b.slice(0, b.length >> 1) : b; }
 
 const SUMS = new Map();
-/** What the older Fitness worked out from it with these numbers ({ ftp, lthr, runPace, css }): the same sums, which don't mind when it was. */
+/** What the older Fitness worked out from it with these numbers ({ ftp, lthr, runPace, css }): the same sums, which don't mind when it was, but that a gap of over ten seconds is a stop there. So one with a reading only every half a minute hardly moved, at a speed nobody goes. */
 export function sumOf(o, my = {}) {
   const { id: _, start: __, name: ___, gz: ____, cut: _____, pad: ______, whole: _______, also: ________, off, ...same } = o, by = Object.fromEntries(Object.entries({ ftp: my.ftp, heart: my.lthr, run: my.runPace, swim: my.css }).filter(([, v]) => v)), k = JSON.stringify([same, by]);
-  if (!SUMS.has(k)) { const T0 = Date.UTC(2026, 0, 5, 9), b = plain({ ...same, start: T0, whole: T0 }), all = work(same.kind === 'gpx' || same.kind === 'tcx' ? { kind: same.kind, text: new TextDecoder().decode(b) } : { kind: 'fit', bytes: b }, same.legs ? null : same.sport ?? 'ride', () => by), { by: mine, ...sums } = all[same.leg ?? 0].sums; void mine; SUMS.set(k, { ...sums, tss: all[same.leg ?? 0].load, ...my }); }
+  if (!SUMS.has(k)) { const T0 = Date.UTC(2026, 0, 5, 9), b = plain({ ...same, start: T0, whole: T0 }), all = work(same.kind === 'gpx' || same.kind === 'tcx' ? { kind: same.kind, text: new TextDecoder().decode(b) } : { kind: 'fit', bytes: b }, same.legs ? null : same.sport ?? 'ride', () => by, true), { by: mine, ...sums } = all[same.leg ?? 0].sums; void mine; SUMS.set(k, { ...sums, ...(sums.moving && sums.dist ? { avgSpd: sums.dist / sums.moving } : {}), tss: all[same.leg ?? 0].load, ...my }); }
   // (one worked out years ago, by an older Fitness that did it another way)
   const s = SUMS.get(k); return off ? { ...s, tss: s.tss + off } : { ...s };
 }

@@ -1,8 +1,9 @@
 // Every activity there, looked at, copied with its file, and counted against what's here. Three copies of a file have to be the
 // same: as it first came, as the store gives it back, and as it comes a second time. What's shown is the older one's own figure,
-// so that nobody's history changes because it moved; ours fill in what it hadn't. Nobody sees any of it before the switch.
+// so that nobody's history changes because it moved; ours fill in what it hadn't, and a moving time there that can't be right
+// (`timeOurs`). Nobody sees any of it before the switch.
 import { Refused } from '@inflite/contract';
-import { unpack, type Used, type Worked } from '@inflite/fit';
+import { timeOurs, unpack, work, type Used, type Worked } from '@inflite/fit';
 import { chunks, hashText, together } from '@inflite/server';
 import { broke } from '../env.ts';
 import { LIMITS, inTurn, kindOf, letGo, packed, put, putStreams, read, readBack, shaOf, unnamed, type Kind } from '../fitness/bytes.ts';
@@ -65,7 +66,7 @@ const some = (v?: (number | null)[]) => !!v?.some((x) => x !== null && x > 0);
 export const recOf = (w: Worked, of: number): Rec => tidy({ title: w.name ?? undefined, start: w.start, secs: w.sums.secs ?? w.seconds, moving: w.sums.moving ?? w.seconds, sport: w.sport, guessed: w.guessed || undefined, indoor: w.indoor, metres: w.metres ?? undefined, climb: w.climb ?? undefined, power: w.sums.avgPwr, heart: w.sums.avgHr, device: w.device ?? undefined, has: { n: w.streams.n, power: some(w.streams.power), heart: some(w.streams.heart), place: !!w.streams.lat?.some((x) => x !== null) }, of }) as Rec;
 export function saysOf(a: Act, rec?: Rec): Said {
   const s = a.sum ?? {}, page = /^s(\d+)$/.exec(a.id) ? `https://www.strava.com/activities/${a.id.slice(1)}` : /^g(\d+)$/.exec(a.id) ? `https://connect.garmin.com/modern/activity/${a.id.slice(1)}` : undefined;
-  return tidy({ title: a.name?.trim() || undefined, start: a.start, secs: num(s.secs), moving: num(s.moving), sport: sportOf(a.sport), indoor: a.indoor || undefined, metres: num(s.dist), climb: num(s.ascent), power: num(s.avgPwr), heart: num(s.avgHr), page, older: true as const, name: a.file ?? undefined, rec, ...(a.device ? { detail: { device: a.device.slice(0, 200) } } : {}) }) as Said;
+  return tidy({ title: a.name?.trim() || undefined, start: a.start, secs: num(s.secs), moving: timeOurs(s, a.sport, rec?.moving) ? undefined : num(s.moving), sport: sportOf(a.sport), indoor: a.indoor || undefined, metres: num(s.dist), climb: num(s.ascent), power: num(s.avgPwr), heart: num(s.avgHr), page, older: true as const, name: a.file ?? undefined, rec, ...(a.device ? { detail: { device: a.device.slice(0, 200) } } : {}) }) as Said;
 }
 interface Read1 { leg: Worked | null; unread?: ActMore['unread']; kind: Kind; of: number }
 /** What's in its file: of several, the one that began when the row did. One that can't be read is kept all the same, and its figures are the older one's. */
@@ -74,10 +75,10 @@ export async function inside(c: C, a: Act, bytes: Uint8Array): Promise<Read1> {
   try { for await (const f of unpack(bytes, { ...LIMITS, name: a.file ?? '' })) { if ('why' in f) { why = f.why === 'big' || f.why === 'most' ? 'big' : 'cant'; continue; } kind = kindOf(f.bytes) ?? kind; all.push(...await read(c, numbersOf(a), { bytes: f.bytes, name: f.name }, kindOf(f.bytes), sportOf(a.sport))); } } catch (e) { if (e instanceof Refused) throw e; why = 'cant'; }
   const near = all.filter((w) => Math.abs(w.start - a.start) <= MIN).sort((x, y) => Math.abs(x.start - a.start) - Math.abs(y.start - a.start))[0], leg = near ?? (all.length === 1 ? all[0]! : null); return { leg, kind, of: all.length, ...(leg ? {} : { unread: why ?? 'cant' }) };
 }
-/** Which of its figures come out differently when they're worked out again here. */
+/** Which of its figures come out differently when they're worked out again here. Where its moving time can't be right, that isn't one, and nor is what followed from it: its load and its power are looked at beside a reading done its way, with every gap a stop. */
 function differing(a: Act, w: Worked): string[] {
-  const s = a.sum ?? {}, far = (was: unknown, now: number | null | undefined, by: number) => typeof was === 'number' && now !== null && now !== undefined && Math.abs(was - now) > by, dist = num(s.dist);
-  return [far(s.tss, w.load, 1) && 'load', dist && far(dist, w.metres, dist * .005) && 'distance', far(s.moving, w.sums.moving ?? w.seconds, 2) && 'time', far(s.np, w.sums.np, 1) && 'power'].filter((x): x is string => !!x);
+  const s = a.sum ?? {}, ours = w.sums.moving ?? w.seconds, bad = timeOurs(s, a.sport, ours), as = bad ? work({ kind: 'streams', streams: w.streams }, w.sport, () => numbersOf(a).on(''), true)[0]! : w, far = (was: unknown, now: number | null | undefined, by: number) => typeof was === 'number' && now !== null && now !== undefined && Math.abs(was - now) > by, dist = num(s.dist);
+  return [far(s.tss, as.load, 1) && 'load', dist && far(dist, w.metres, dist * .005) && 'distance', !bad && far(s.moving, ours, 2) && 'time', far(s.np, as.sums.np, 1) && 'power'].filter((x): x is string => !!x);
 }
 const key = (s: Pick<Src, 'source' | 'ref'>) => `${s.source}\n${s.ref}`, thrown = (r: Row) => r.deleted !== null && r.gone === null;
 /** The item it's known by here already, if it is, and what we have of it from there. */
@@ -96,14 +97,14 @@ async function bring(g: Go, r: Carried): Promise<void> {
   try {
     let bytes = await fileThere(c, a.id); const sha = await shaOf(bytes); if (bytes.length !== a.size) throw new Differs(DIFFERS); const file = await put(c, await packed(bytes)); keys.push(file.key);
     const back = await readBack(c.env, file.key); bytes = await fileThere(c, a.id); if (back.sha256 !== sha || back.size !== a.size || await shaOf(bytes) !== sha) throw new Differs(DIFFERS);
-    const review = await reviewThere(c, a.id), { leg, unread, kind, of } = await inTurn(() => inside(c, a, bytes), 2 * MIN), streams = leg && await putStreams(c, leg.streams); if (streams) keys.push(streams.key); bytes = new Uint8Array();
+    const review = await reviewThere(c, a.id), { leg, unread, kind, of, off } = await inTurn(async () => { const r = await inside(c, a, bytes); return { ...r, off: r.leg ? differing(a, r.leg) : [] }; }, 2 * MIN), streams = leg && await putStreams(c, leg.streams); if (streams) keys.push(streams.key); bytes = new Uint8Array();
     const freed = await steadily(async () => {
       const { k, src, bin } = await whose(g, r, source, ref); if (bin) throw new Stale(); const others = (k?.sources ?? []).filter((s) => key(s) !== key({ source, ref })), cur = usedOf(others), beside = !!cur && !!k?.fit?.file, id = k?.row.id ?? `${HIDDEN}${(await hashText(JSON.stringify([c.actor.gen1!.id, a.id]))).slice(0, 32)}`, rec = leg ? recOf(leg, of) : undefined, seen = !!k && !hidden(k.row);
       // (another recording of it is in use, from when it was here before: this one's kept whole beside it)
       const mine: Src = { account: me, source, ref, item: id, said: JSON.stringify(saysOf(a, rec)), mark: src?.mark ?? null, gone: null, file: 'had', tries: 0, due: null, key: beside ? file.key : null, kind: beside ? kind : null, size: beside ? file.size : 0, sha, at: g.now };
       const s = await settle(c, me, numbersOf(a), { id, was: k?.row ?? null, fit: beside ? k.fit : null, sources: [...others, mine], still: seen, ...(beside ? {} : { ...(leg ? { worked: leg } : {}), file: { file: file.key, name: a.file ?? null, kind, size: file.size, sha, streams: streams?.key ?? null, streams_size: streams?.size ?? 0 } }), set: { was: beside && k.fit!.was ? k.fit!.was : r.raw } });
       if (k?.fit) { s.before = k.fit; Object.assign(s.fit, { updated: Math.max(g.now, k.fit.updated + 1) }, beside ? {} : { effort: k.fit.effort, gear: k.fit.gear, session: k.fit.session }); } if (!seen) Object.assign(s.row, { deleted: g.now, gone: g.now });
-      const old = [...beside ? [streams?.key] : [k?.fit?.file, k?.fit?.streams], src?.key].flatMap((x) => x ?? []), off = leg ? differing(a, leg) : [];
+      const old = [...beside ? [streams?.key] : [k?.fit?.file, k?.fit?.streams], src?.key].flatMap((x) => x ?? []);
       await save(c, me, { steps: [s], sources: [{ now: mine, was: src }], named: keys.filter((x) => !old.includes(x)), freed: old, also: done({ item: id, size: a.size, sha }, { review, ...(unread ? { unread } : {}), ...(off.length ? { off } : {}) }) }); return old;
     }, () => new Refused('busy', undefined, { retry: 5 })); await letGo(c.env, freed);
   } catch (e) { if (e instanceof Differs) await letGo(c.env, keys); else await unnamed(c.env, keys, e); throw e; }
@@ -129,14 +130,16 @@ export async function reviewsAgain(g: Go): Promise<void> {
 }
 
 /* ---- 3. counted ---- */
-interface Beside { ref: string; state: string; item: string | null; start: number; sport: string; size: number; dist: number | null; time: number | null; climb: number | null; load: number | null; held: number; sha: string | null; error: string | null; more: string; now: number | null; is: string | null; seconds: number | null; metres: number | null; up: number | null; load2: number | null; own: number; theirs: number; file: number; source: number }
-const SIDES = `SELECT k.ref, k.state, k.item, k.there AS start, json_extract(k.raw, '$.sport') AS sport, json_extract(k.raw, '$.size') AS size, json_extract(k.raw, '$.sum.dist') AS dist, coalesce(json_extract(k.raw, '$.sum.moving'), json_extract(k.raw, '$.sum.secs')) AS time, json_extract(k.raw, '$.sum.ascent') AS climb, json_extract(k.raw, '$.sum.tss') AS load, k.size AS held, k.sha, k.error, k.more,
+interface Beside { ref: string; state: string; item: string | null; start: number; sport: string; size: number; dist: number | null; time: number | null; moved: number | null; whole: number | null; ours: number | null; climb: number | null; load: number | null; held: number; sha: string | null; error: string | null; more: string; now: number | null; is: string | null; seconds: number | null; metres: number | null; up: number | null; load2: number | null; own: number; theirs: number; file: number; source: number }
+const SIDES = `SELECT k.ref, k.state, k.item, k.there AS start, json_extract(k.raw, '$.sport') AS sport, json_extract(k.raw, '$.size') AS size, json_extract(k.raw, '$.sum.dist') AS dist, coalesce(json_extract(k.raw, '$.sum.moving'), json_extract(k.raw, '$.sum.secs')) AS time, json_extract(k.raw, '$.sum.moving') AS moved, json_extract(k.raw, '$.sum.secs') AS whole, CASE WHEN s.key IS NULL THEN json_extract(s.said, '$.rec.moving') END AS ours, json_extract(k.raw, '$.sum.ascent') AS climb, json_extract(k.raw, '$.sum.tss') AS load, k.size AS held, k.sha, k.error, k.more,
   a.start AS now, a.sport AS "is", a.seconds, a.metres, a.climb AS up, a.load AS load2, coalesce(json_extract(a.was, '$.id') = k.ref, 0) AS own,
   ${['minutes', 'distance', 'climb', 'load', 'sport'].map((f) => `json_extract(i.data, '$.${f}') IS NOT json_extract(a.wrote, '$.${f}')`).join(' OR ')} OR i.starts IS NOT json_extract(a.wrote, '$.starts') AS theirs, a.file IS NOT NULL OR s.key IS NOT NULL AS file, s.ref IS NOT NULL AS source
   FROM carried k LEFT JOIN fit_activities a ON a.item = k.item LEFT JOIN items i ON i.id = k.item LEFT JOIN fit_sources s ON s.account = k.account AND s.source = json_extract(k.more, '$.src[0]') AND s.ref = json_extract(k.more, '$.src[1]') WHERE k.account = ?1 AND k.area = '${AREA}' AND k.kind = 'activity'`;
 const close = (there: number | null, here: number | null, by: number) => there === null || !there && !here || here !== null && Math.abs(there - here) <= by;
+/** Its moving time: the older one's, or, where that can't be right and ours can, one that can. (The older one's stays where ours can't either, or where another recording of the ride is the one that's used and has nothing better.) */
+const timed = (b: Beside) => { const can = (ours: number | null) => timeOurs({ moving: b.moved, secs: b.whole, dist: b.dist } as Parameters<typeof timeOurs>[0], b.sport, ours); return can(b.seconds) || !can(b.ours) && close(b.time, b.seconds, 2); };
 /** Whether one here says what the older one does. Two there may be one here, when it was put together from both before; and what somebody has changed here since is theirs. */
-const agrees = (b: Beside) => !!b.source && !!b.file && b.now !== null && b.sha !== null && b.held === b.size && (!b.own || !!b.theirs || b.now === b.start && b.is === sportOf(b.sport) && close(b.time, b.seconds, 2) && close(b.dist, b.metres, Math.max(1, (b.dist ?? 0) * .005)) && close(b.climb, b.up, 1) && close(b.load, b.load2, 1));
+const agrees = (b: Beside) => !!b.source && !!b.file && b.now !== null && b.sha !== null && b.held === b.size && (!b.own || !!b.theirs || b.now === b.start && b.is === sportOf(b.sport) && timed(b) && close(b.dist, b.metres, Math.max(1, (b.dist ?? 0) * .005)) && close(b.climb, b.up, 1) && close(b.load, b.load2, 1));
 export interface Sides { activities: [there: number, here: number]; files: [there: number, here: number]; bytes: [there: number, here: number]; by: Counted['by']; /** what's kept but doesn't say the same */ wrong: string[]; stuck: { name: string; error: string | null }[]; removed: number; left: number; unread: string[]; off: string[] }
 /** Both sides, ride by ride, from what it last said and what the tables here hold. */
 export async function sides(g: Pick<Go, 'db' | 'me' | 'zone'>): Promise<Sides> {
