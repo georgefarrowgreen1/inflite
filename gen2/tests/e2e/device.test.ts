@@ -57,6 +57,12 @@ test('a browser that clears what it keeps under an open page: what’s written t
   // (InFlite says who it is once there's a connection, and it's still theirs)
   await p.evaluate(() => it.data.signedIn(it.person())); assert.deepEqual((await kept(p)).map((o) => o.id), [id]); await p.goto(`${AT}again`); await ready(p); await p.evaluate(() => it.data.open()); assert.deepEqual(await p.evaluate(async () => [it.data.me.value?.account, it.data.waiting.value, await it.data.kept.get('draft:one')]), ['acc_ada', 1, 'An hour of writing']); await c.close();
 });
+test('and a letter written there by itself goes, or is there to go when it’s opened again', { timeout: 60_000 }, async () => {
+  let up = true; const sent: string[] = [], c = await open((path) => { if (!up) return 'gone'; if (path === 'POST /v2/mail/send') sent.push(path); return path === 'GET /v2/me' ? ADA : { ok: true, id: letter.id }; }), p = await page(c); await signIn(p); await p.evaluate(() => it.data.written());
+  const cleared = () => p.evaluate(async () => { for (const t of ['items', 'answers', 'queue', 'meta', 'keys'] as const) await (await it.client.openDb()).write([], [t]); });
+  await cleared(); await p.evaluate((d) => it.post.send(d as never), letter); assert.deepEqual([sent.length, await waiting(p)], [1, []]);
+  up = false; await cleared(); await p.evaluate((d) => it.post.send(d as never), letter); await p.goto(`${AT}again`); await ready(p); await p.evaluate(() => it.data.signedIn(it.person())); assert.deepEqual(await waiting(p), ['send']); await c.close();
+});
 test('something written for one person is written only while the browser’s theirs, all of it or none', { timeout: 30_000 }, async () => {
   const c = await open(() => 'gone'), p = await page(c); await signIn(p); const got = await p.evaluate(async () => {
     const db = await it.client.openDb(), who = await db.get<string>('meta', 'account'), put = (key: string) => [{ in: 'items' as const, key, put: { id: key } }, { in: 'answers' as const, key, put: key }], has = async (k: string) => [!!await db.get('items', k), !!await db.get('answers', k)];

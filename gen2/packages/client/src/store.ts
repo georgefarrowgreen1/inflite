@@ -213,7 +213,11 @@ export function store(d: StoreDeps) {
   }
   function forget() { life++; noMore(); commits++; toDisk = null; batch(() => { me.value = null; for (const e of entries.values()) { e.raw.value = undefined; e.error.value = null; } for (const s of items.values()) s.value = null; }); entries.clear(); items.clear(); q.forget(); }
   /** One of their own things. It's handed over before anything's looked at, as the page may be going; then it goes again if this browser isn't theirs any more. */
-  async function putOwn(who: string, key: string, put: unknown): Promise<void> { await d.db.write([{ in: 'keys', key, put }]); if ((await d.db.get('meta', 'account').catch(() => who) ?? who) !== who) await d.db.write([{ in: 'keys', key }]); }
+  async function putOwn(who: string, key: string, put: unknown): Promise<void> {
+    await d.db.write([{ in: 'keys', key, put }]); const had = await d.db.get<string>('meta', 'account').catch(() => who);
+    // (nobody's name is here when the browser has cleared its storage: it's theirs again)
+    if (had === undefined) await d.db.write([{ in: 'meta', key: 'account', put: who }], [], who); else if (had !== who) await d.db.write([{ in: 'keys', key }]);
+  }
   /** Everything of theirs, off this device. `whose`: '' says it's nobody's, for a tab that hasn't heard yet, as storage the browser has cleared doesn't name anyone. */
   async function wipe(whose?: '') { forget(); await d.lock('inflite:queue', () => d.db.write([{ in: 'meta', key: 'account', put: whose }], ['items', 'answers', 'queue', 'meta', 'keys'])); }
   /** This account's own things in the `keys` table, by their names. Each is kept under whose it is, so that nobody else can read it. */

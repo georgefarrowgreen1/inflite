@@ -59,6 +59,10 @@ test('a browser that clears its storage under an open tab: what’s written ther
   await t.kept.set('draft:note', 'An hour of writing'); await t.items.make({ ...post, title: 'Written after' }).kept; await until(() => [...server.items.values()].some((i) => i.title === 'Written after')); await until(() => !t.waiting.value);
   await t.catchUp(); await rest(60); assert.equal(await t.kept.get('draft:note'), 'An hour of writing'); assert.equal((await t.items.all()).length, 2); assert.equal(await db.get('meta', 'account'), 'acc_ada'); assert.deepEqual(t.said, []);
 });
+test('words kept there by themselves say whose the browser is again, and are there when it’s opened next', async () => {
+  const server = core(), db = memoryDb(), b = browser(server, db), t = b.tab(); await t.signedIn(person()); await rest(); await db.write([], tables);
+  await t.kept.set('draft:note', 'An hour of writing'); assert.ok(await t.same()); const u = b.tab(); await u.start(); await u.check(); assert.equal(await u.kept.get('draft:note'), 'An hour of writing');
+});
 test('and with no connection it waits, and goes once there is one', async () => {
   const server = core(), db = memoryDb(), t = browser(server, db).tab(); await t.signedIn(person()); await rest(); server.net = 'down'; await db.write([], tables); await t.items.make({ ...post, title: 'Written after' }).kept; await rest(); assert.equal(t.waiting.value, 1);
   server.net = 'up'; await t.catchUp(); await until(() => !t.waiting.value); assert.deepEqual([...server.items.values()].map((i) => i.title), ['Written after']);
