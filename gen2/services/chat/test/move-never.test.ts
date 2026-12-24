@@ -43,7 +43,7 @@ test('a chat that’s over, however lately anything was said in it, isn’t one 
 });
 test('somebody whose chats were brought for them, and who’s never opened InFlite 2, is waited for: they’d never see an answer', async () => {
   const w = await moving([['maya', 'tom']]); await w.comes('maya'); await w.run('tom'); assert.deepEqual(await w.missing(), ['Tom']);
-  const r = await w.here(); assert.ok(!r.ok); assert.equal(r.error.message, 'Tom hasn’t opened the new InFlite yet. What’s sent to them would wait.'); await w.opens('tom'); assert.deepEqual(await w.missing(), []); assert.ok((await w.here()).ok);
+  const r = await w.here(); assert.ok(!r.ok); assert.equal(r.error.message, 'Tom hasn’t opened the new InFlite yet. What’s sent to them would wait 30 days, and no longer.'); await w.opens('tom'); assert.deepEqual(await w.missing(), []); assert.ok((await w.here()).ok);
 });
 test('moved all the same, whoever writes to them is told that they haven’t opened it, until they do', async () => {
   const w = await moving([['maya', 'tom'], ['maya', 'ada']]); await w.comes('maya', 'ada'); await w.run('tom'); assert.ok((await w.here({ anyway: true })).ok); const came = async () => Object.fromEntries((await peopleFor(w.DB, MAYA, [TOM, ADA])).map((p) => [p.account, p.came]));
