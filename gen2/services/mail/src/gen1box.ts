@@ -99,7 +99,10 @@ export async function thread(env: Env, a: Actor, id: string, o: { images: boolea
     if (!(e instanceof Refused) || e.code !== 'not_found' || o.older) throw e;
     const d = await full(env, a, id); if (d.folder !== 'drafts') throw e; return { thread: draftRow(d), messages: [await shown(env, a, d, o.images, room)], older: null, ids: [], trashed: false };
   }
-  const p = page ?? t, all = await some(p.messages ?? [], 6, async (m) => { const x = await full(env, a, here(m.id)); return { own: x.messageId, m: await shown(env, a, x, o.images, room) }; });
+  const p = page ?? t, got = await some(p.messages ?? [], 6, async (m) => { try { const x = await full(env, a, here(m.id)); return { own: x.messageId, m: await shown(env, a, x, o.images, room) }; } catch (e) { return { brief: m, e }; } }), failed = got.flatMap((x) => x.brief ? [x.e] : []);
+  // (one that can't be read is shown as far as the list knows it, so that it keeps nobody from the others. If none can, or they're signed out, it's not about the one)
+  const out = failed.find((e) => failed.length === got.length || e instanceof Refused && e.code === 'source_signed_out'); if (out) throw out;
+  const all = await some(got, 6, async (x) => x.brief ? { own: null, m: await shown(env, a, { ...x.brief, text: `${flat(x.brief.snippet ?? '', 240)}\n\nThe rest of this message can’t be read just now.`.trim() }, o.images, room) } : x);
   return { thread: rowOf(t, false, chips(t, a.zone)), messages: all.map((x) => x.m).reverse(), older: p.nextAfter ?? null, ids: all.flatMap((x) => x.own ? [x.own] : []), trashed: !!t.trashed };
 }
 /** Which of the boxes here it would be in. (One that's all yours is `done` there, with no box of its own.) */
