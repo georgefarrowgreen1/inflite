@@ -2,8 +2,8 @@
 // run into one another, and it breathes, in quicker than out and with a rest after. No two waves in it have lengths that fit, so it never repeats.
 // It wakes from how ui.css draws it at rest, which is what's seen until this is here, and wherever it can't be: nothing waits for it, or needs it.
 const CORNERS = 'attribute vec2 a;varying vec2 p;void main(){p=a*1.3;gl_Position=vec4(a,0.,1.);}';
-// t: seconds it's been awake. px: a pixel. big: 0 for the one in the dock, too small for a glow. c: its colours
-const ORB = `precision highp float;varying vec2 p;uniform float t,px,big;uniform vec3 c[6];
+// t: seconds it's been awake. px: a pixel. c: its colours
+const ORB = `precision highp float;varying vec2 p;uniform float t,px;uniform vec3 c[6];
 float hash(vec2 q){q=fract(q*vec2(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}
 float noise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y)*2.-1.;}
 vec2 flow(vec2 q,float s){return vec2(noise(q+vec2(s,3.7)),noise(q+vec2(11.3,-s)));}
@@ -16,17 +16,12 @@ void main(){
     +.013*noise(vec2(cos(a),sin(a))*1.4+t*.21)+.046*skin+.012*air*cos(2.*a-t*.19),wake);
   float d=r/edge;
   // what's in it: six pigments, each on a way of its own, in something that's never quite still
-  vec2 q=p/(1.+.05*air);q+=wake*.17*flow(q*1.15,t*.13)+wake*.06*flow(q*2.6+4.,t*.21);
-  float turn=wake*(.9*wave(t*.093,0.)+.35*wave(t*.21,2.)-.36)+.55*wake*sin(t*.17)*(r-.5);
+  vec2 q=p/(1.+.05*air);q+=wake*.27*flow(q*1.25,t*.13)+wake*.08*flow(q*2.4+4.,t*.19);
+  float turn=wake*(.9*wave(t*.093,0.)+.35*wave(t*.21,2.)-.36)+.9*wake*sin(t*.17)*(r-.5);
   vec3 col=vec3(0.);float sum=0.;
-  for(int i=0;i<6;i++){float k=float(i),b=3.6652+k*1.0472+turn+wake*.24*wave(t*(.19+.031*k),k*2.1),m=.66+wake*.13*wave(t*(.27-.017*k),k*1.7);
-    vec2 e=q-vec2(sin(b),cos(b))*m;float w=exp(-dot(e,e)*(6.4+wake*1.1*wave(t*.33,k*1.3)));col+=c[i]*w;sum+=w;}
+  for(int i=0;i<6;i++){float k=float(i),b=3.6652+k*1.0472+turn+wake*.3*wave(t*(.19+.031*k),k*2.1),m=.66+wake*.2*wave(t*(.27-.017*k),k*1.7);
+    vec2 e=q-vec2(sin(b),cos(b))*m;float w=exp(-dot(e,e)*(4.9+wake*1.1*wave(t*.33,k*1.3)));col+=c[i]*w;sum+=w;}
   col/=sum;
-  // light: round its edge, going out through it with each breath, and the two places it falls
-  col=mix(col,vec3(1.),big*(.3*smoothstep(.62,1.06,d)*smoothstep(.62,1.06,d)+.05*air*exp(-pow((d-.25-.7*air)*3.,2.))));
-  vec2 lean=wake*.025*vec2(wave(t*.41,1.),wave(t*.37,3.))+.02*vec2(-air,air);
-  float one=length((p-vec2(-.32,.4)-lean)*vec2(1.,1.+.12*wake*wave(t*.29,0.))),two=length(p-vec2(.36,-.16)+lean);
-  col=mix(col,vec3(1.),exp(-one*one*19.)*(.92+.08*air));col=mix(col,vec3(1.,.985,.914),exp(-two*two*25.)*(.86+.1*air));
   // (a grain too fine to see, so that no step shows between one shade and the next)
   float cover=1.-smoothstep(1.-px*1.2,1.+px*1.2,d);col=pow(clamp(col,0.,1.),vec3(1./2.2))+(hash(gl_FragCoord.xy)-.5)/255.;gl_FragColor=vec4(col*cover,cover);}`;
 
@@ -37,7 +32,7 @@ function brush(on: HTMLCanvasElement, of: HTMLElement): ((t: number) => void) | 
   gl.bindAttribLocation(made, 0, 'a'); gl.linkProgram(made); if (!gl.getProgramParameter(made, gl.LINK_STATUS)) return;
   gl.useProgram(made); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const at = (n: string) => gl.getUniformLocation(made, n), look = getComputedStyle(of), t = at('t'), px = at('px');
-  gl.uniform3fv(at('c'), [1, 2, 3, 4, 5, 6].flatMap((n) => { const c = look.getPropertyValue(`--orb-${n}`).trim(); return [1, 3, 5].map((i) => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2); })); gl.uniform1f(at('big'), of.dataset.size ? 1 : 0);
+  gl.uniform3fv(at('c'), [1, 2, 3, 4, 5, 6].flatMap((n) => { const c = look.getPropertyValue(`--orb-${n}`).trim(); return [1, 3, 5].map((i) => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2); }));
   return (now) => {
     const w = Math.round(on.clientWidth * Math.max(2, devicePixelRatio)); if (w !== on.width) { on.width = on.height = w; gl.viewport(0, 0, w, w); gl.uniform1f(px, 2.6 / w); }
     gl.uniform1f(t, now); gl.drawArrays(gl.TRIANGLES, 0, 3);
