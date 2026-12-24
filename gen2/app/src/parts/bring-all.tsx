@@ -61,7 +61,7 @@ function Whole({ of: l, first, onBegun, top }: { of: List; first?: First; onBegu
 /** A line for each, as it stands. What stops one is beside it to be put right, and holds up none of the others. */
 function Lines({ title, of, lime, busy, off, onAgain }: { title: string; of: One[]; lime: boolean; busy: string; off: boolean; onAgain: (id: MoveId) => void }) {
   const main = lime ? of.find((x) => x.act)?.id : undefined;
-  return <Checklist title={title} items={of.map(({ id, title, state, detail, act }): Step => { const kind = id === main ? 'go' as const : undefined; return { id, title, state, detail, end: act === 'again' ? <Button kind={kind} disabled={off} label={`Try again: ${title}`} onClick={() => onAgain(id)}>{busy === id ? 'Starting' : 'Try again'}</Button> : act && <Button kind={kind} href="/settings/moved" label={`Look: ${title}`}>Look</Button> }; })} />;
+  return <Checklist title={title} items={of.map(({ id, title, state, detail, act }): Step => { const kind = id === main ? 'go' as const : undefined; return { id, title, /* (what's beside it to press says that it needs them, and on a phone the words need the room) */ ...act ? {} : { state }, detail, end: act === 'again' ? <Button kind={kind} disabled={off} label={`Try again: ${title}`} onClick={() => onAgain(id)}>{busy === id ? 'Starting' : 'Try again'}</Button> : act && <Button kind={kind} href="/settings/moved" label={`Look: ${title}`}>Look</Button> }; })} />;
 }
 /** Their sign-in there has ended. It's the one thing, however many wait for it, and they go on by themselves once they're back. */
 function SignIn() {
@@ -75,7 +75,7 @@ function Before({ of, put, more = false }: { of: Move[]; put: One[]; more?: bool
   const is = (id: MoveId) => of.some((m) => m.id === id), much = useMuch(of.map((m) => m.id)), room = useRoute('files.room', is('files') ? {} : null, { fresh: 60e3 }).data, tight = roomSaid(much.files?.size, room);
   return <Stack gap={5}><div>{more && <Label>This can come too</Label>}<Rows>{of.map((m) => { const r = rowOf(m, much[m.id]); return <Row key={r.id} wrap title={r.title} detail={r.detail} />; })}{justChats(of) && !more && wordsOf('chat').happens.map((x) => <Row key={x} wrap title={x} />)}</Rows></div>
     {is('diary') && <Notified />}{tight && <Banner>{tight}</Banner>}{is('mail') && <Text tone="mut">{RULE}</Text>}
-    {put.length > 0 && <div><Label>Not until something else is put right</Label><Rows>{put.map((x) => <Row key={x.id} wrap title={x.title} detail={x.detail} end={<Button href="/settings/moved" label={`Look: ${x.title}`}>Look</Button>} />)}</Rows></div>}
+    {put.length > 0 && <div><Label>Needs something from you first</Label><Rows>{put.map((x) => <Row key={x.id} wrap title={x.title} detail={x.detail} end={<Button href="/settings/moved" label={`Look: ${x.title}`}>Look</Button>} />)}</Rows></div>}
     <Behind label="What stays behind" of={behindOf(of)} /></Stack>;
 }
 /** Asked beside the page and never before it, and kept nowhere. No answer: no number, and nothing said of it. */
@@ -90,7 +90,7 @@ function Notified() {
   return <Stack gap={2}><Rows><Row wrap title="Turn on notifications" detail={STAYS_THERE} end={can && <Button disabled={!!doing.busy || !online.value} label="Turn on notifications here" onClick={() => { void doing.run(() => turn(true)); }}>{doing.busy ? 'Turning on' : 'Turn on'}</Button>} /></Rows>{state && !can && <Text size={2} tone="mut">{notifyingSaid(state)}</Text>}<Trouble of={doing.error} /></Stack>;
 }
 function Behind({ label, of }: { label: string; of: { id: string; title: string; says: string[] }[] }) {
-  const [open, set] = useState(false); return of.length > 0 && <Fold label={label} open={open} onToggle={set}><Stack gap={4}>{of.map((x) => <div key={x.id}><Label>{x.title}</Label><Rows>{x.says.map((w) => <Row key={w} wrap title={w} />)}</Rows></div>)}</Stack></Fold>;
+  const [open, set] = useState(false); return of.length > 0 && <Fold label={label} open={open} onToggle={set}><Stack gap={4}>{of.map((x) => <Card key={x.id} title={x.title}>{x.says.map((w) => <Text key={w} size={2}>{w}</Text>)}</Card>)}</Stack></Fold>;
 }
 
 /* ---- Day ---- */

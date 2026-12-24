@@ -45,7 +45,7 @@ export const Moved: Section | null = () => {
 function All({ of: list }: { of: List }) {
   const { moves } = list, whole = blockOf(list);
   const order = useRef<MoveId[] | undefined>(undefined); order.current = inOrder(moves, order.current); const all = order.current.map((id) => moves.find((m) => m.id === id)!), main = mainOf(all, shutOut.value.length > 0 || !!whole?.main), first = all.find((m) => m.state === 'offered' && !OWN[m.id])?.id;
-  return <Stack gap={7}>{whole && <section aria-label={whole.title}><Stack gap={4}><Stack gap={2}><Text size={4} strong as="h2">{whole.title}</Text><Text tone="mut">{whole.says}</Text></Stack><Line><Button kind={whole.main && !shutOut.value.length ? 'go' : undefined} href="/settings/bring">{whole.go}</Button></Line></Stack></section>}
+  return <Stack gap={7}>{whole && <Stack gap={4}><Stack gap={2}><Text size={4} strong as="h2">{whole.title}</Text><Text tone="mut">{whole.says}</Text></Stack><Line><Button kind={whole.main && !shutOut.value.length ? 'go' : undefined} href="/settings/bring">{whole.go}</Button></Line></Stack>}
     {all.map((m) => { const { id } = m, Own = OWN[id]; return Own ? <Own key={id} of={m} main={main === id} /> : <section key={id} aria-label={titleOf(m)}><Block of={m} main={main === id} full={first === id} /></section>; })}
     <NeedsConnection>Connect to move anything, or to go back.</NeedsConnection><Morning going={moves.some((m) => m.state === 'moving' || m.state === 'returning')} /></Stack>;
 }
