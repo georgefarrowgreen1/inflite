@@ -13,7 +13,7 @@ import { canSignIn } from '../../parts/coming-in.ts';
 import { Connect } from '../../parts/connect.tsx';
 import { Trouble, useDoing, type Doing } from '../../parts/doing.tsx';
 import { connected, kindOf } from '../../parts/getting-in.ts';
-import { actIn, asksOf, calendarsOf, firstOf, goSaid, inOrder, leadOf, mainOf, movedSaid, needsYou, notNow, plainly, restOf, restThere, safeSaid, someHere, standsOf, staysOf, stepsOf, titleOf, waitsFirst, wordsFor, type Asked, type Move } from '../../parts/moved.ts';
+import { actIn, asksOf, calendarsOf, firstOf, goSaid, inOrder, keepsTrying, leadOf, mainOf, movedSaid, needsYou, notNow, plainly, restOf, restThere, safeSaid, someHere, standsOf, staysOf, stepsOf, titleOf, waitsFirst, wordsFor, type Asked, type Move } from '../../parts/moved.ts';
 import { leavesSaid } from '../../parts/moved-money.ts';
 import { useNow } from '../../parts/now.ts';
 import { removedSaid } from '../../parts/removed.ts';
@@ -26,12 +26,12 @@ import { PutAside } from './moved-aside.tsx';
 import { ChatsMove, NotSent, useNotSent } from './moved-chats.tsx';
 
 /** An area whose move is more than words is drawn by itself, in its place among the others, under the heading it has. `main`: it may have the page's lime button. */
-const OWN: Partial<Record<MoveId, ComponentType<{ of: Move; main: boolean; must?: boolean }> | null>> = { mail: MailMove, chat: ChatsMove };
+const OWN: Partial<Record<MoveId, ComponentType<{ of: Move; main: boolean; must?: boolean; said?: string }> | null>> = { mail: MailMove, chat: ChatsMove };
 const look = () => refresh((n) => n === 'moves.list' || n === 'connections.list');
 
 /** For its row in Settings. How it stands: 'Ready to move'. Null until it's known that there's something to move, as most people never have a row. */
 export const useMoved = (on: boolean): Told => {
-  const here = useHere(), h = how.value, { data } = useRoute('moves.list', on ? {} : null, { fresh: 60e3 }), { now, zone } = useNow(), unsent = useNotSent(); if (!on) return null; const said = unsent ? 'Some messages weren’t sent' : data ? movedSaid(data.moves, now, zone, data.offer?.areas) : null; if (!here || !h) return said;
+  const here = useHere(), h = how.value, { data } = useRoute('moves.list', on ? {} : null, { fresh: 60e3 }), { now, zone } = useNow(), unsent = useNotSent(); if (!on) return null; const said = unsent ? 'Some messages weren’t sent' : data ? movedSaid(data.moves, now, zone, data.offer?.areas, data.must?.areas) : null; if (!here || !h) return said;
   // (what this device still has comes first, as it's nowhere else)
   return h.waiting ? `${count(h.waiting, 'thing')} still to send from this device` : h.open || h.unread ? `${count(h.open || h.unread, 'thing')} on this device couldn’t be ${h.open ? 'saved' : 'read'}` : said ?? (h.found ? 'Everything on this device has come across' : 'Another person’s things are on this device');
 };
@@ -49,7 +49,7 @@ function All({ of }: { of: List }) {
   const list = plainly(of, canSignIn(), me.value?.has.older === 'here'), { moves } = list, must = list.must?.areas, may = list.offer?.areas, links = useRoute('connections.list', moves.some((m) => m.id === 'fitness' && m.state === 'moved') ? {} : null, { fresh: 60e3 }).data?.connections, whole = blockOf(list, linksOf(links));
   const order = useRef<MoveId[] | undefined>(undefined); order.current = inOrder(moves, order.current); const all = order.current.map((id) => moves.find((m) => m.id === id)!), main = mainOf(all, shutOut.value.length > 0 || !!whole?.main, may), first = all.find((m) => m.state === 'offered' && !OWN[m.id])?.id;
   return <Stack gap={7}>{whole && <Stack gap={4}><Stack gap={2}><Text size={4} strong as="h2">{whole.title}</Text><Text tone="mut">{whole.says}</Text></Stack><Line><Button kind={whole.main && !shutOut.value.length ? 'go' : undefined} href="/settings/bring">{whole.go}</Button></Line></Stack>}
-    {all.map((m) => { const { id } = m, Own = OWN[id]; return Own ? <Own key={id} of={m} main={main === id} must={must?.includes(id)} /> : <section key={id} aria-label={titleOf(m)}><Block of={m} may={may} main={main === id} full={first === id} must={must?.includes(id)} /></section>; })}
+    {all.map((m) => { const { id } = m, Own = OWN[id]; return Own ? <Own key={id} of={m} main={main === id} must={must?.includes(id)} said={whole?.says} /> : <section key={id} aria-label={titleOf(m, keepsTrying(m, !!must?.includes(id)))}><Block of={m} may={may} main={main === id} full={first === id} must={must?.includes(id)} said={whole?.says} /></section>; })}
     <NeedsConnection>{moves.some((m) => m.canGoBack) ? 'Connect to move anything, or to go back.' : 'Connect to change anything here.'}</NeedsConnection><Morning going={moves.some((m) => m.state === 'moving' || m.state === 'returning')} /></Stack>;
 }
 
@@ -59,12 +59,12 @@ function Plain({ label, all, whole = false }: { label: string; all: string[]; wh
   return all.length > 0 && <div><Label>{label}</Label><Rows>{some.map((s) => <Row key={s} wrap title={s} />)}</Rows>{some.length < all.length && <Button kind="plain" onClick={() => less(false)}>{`Show all ${all.length}`}</Button>}</div>;
 }
 /** `full`: what will happen is told in full in the first that's offered, and a press away in the others. */
-function Block({ of: m, may, main, full, must = false }: { of: Move; may?: MoveId[]; main: boolean; full: boolean; /** it has to come: it does so by itself, and there's nothing to say to that */ must?: boolean }) {
-  const { now, zone } = useNow(), doing = useDoing(), [leaving, leave] = useState(false), w = wordsFor(m.id, must), act = actIn(m, may), rest = restOf(m), stands = m.state === 'moved' ? standsOf(m, now, zone) : null, off = !!doing.busy || !online.value, first = waitsFirst(m), here = someHere(m), going = m.state !== 'offered' && m.state !== 'moved', kind = main ? 'go' as const : undefined, post = useRoute('connections.list', m.id === 'diary' && stands ? {} : null, { fresh: 60e3 }).data?.connections.some((c) => c.id === 'gen1-day' && connected(c));
+function Block({ of: m, may, main, full, must = false, said = '' }: { of: Move; may?: MoveId[]; main: boolean; full: boolean; /** it has to come: it does so by itself, and there's nothing to say to that */ must?: boolean; /** over them all, so that no one of them says it again */ said?: string }) {
+  const { now, zone } = useNow(), doing = useDoing(), [leaving, leave] = useState(false), w = wordsFor(m.id, must), act = actIn(m, may), rest = restOf(m), stands = m.state === 'moved' ? standsOf(m, now, zone) : null, off = !!doing.busy || !online.value, first = waitsFirst(m), here = someHere(m), keeps = keepsTrying(m, must), going = m.state !== 'offered' && m.state !== 'moved', kind = main ? 'go' as const : undefined, post = useRoute('connections.list', m.id === 'diary' && stands ? {} : null, { fresh: 60e3 }).data?.connections.some((c) => c.id === 'gen1-day' && connected(c));
   const start = (body: BodyOf<'moves.start'>, name: string, said = '') => { void doing.run(async () => { await confirmThen(() => call('moves.start', { params: { id: m.id }, body })); await look(); }, name).then((r) => { if (r.ok && said) say(said); }); };
   const back = async () => { if ((await doing.run(async () => { await confirmThen(() => call('moves.back', { params: { id: m.id } })); await look(); }, 'back')).ok) leave(false); };
   return <Stack gap={4}>
-    {going ? <Checklist title={titleOf(m)} detail={leadOf(m).join(' ') || undefined} items={stepsOf(m)} /> : <Stack gap={2}><Text size={4} strong as="h2">{titleOf(m)}</Text>{m.state === 'offered' && <Said all={w.says} />}{stands?.when && <Text tone="mut">{stands.when}</Text>}</Stack>}
+    {going ? <Checklist title={titleOf(m, keeps)} detail={leadOf(m).filter((x) => !said.includes(x)).join(' ') || undefined} items={stepsOf(m, keeps)} /> : <Stack gap={2}><Text size={4} strong as="h2">{titleOf(m)}</Text>{m.state === 'offered' && <Said all={w.says} />}{stands?.when && <Text tone="mut">{stands.when}</Text>}</Stack>}
     {m.state === 'offered' && <Before of={m} full={full} main={main && first} must={must} />}
     {restThere(m).length > 0 && <First of={m} main={main && first} />}
     <Asks of={m} main={main} doing={doing} />

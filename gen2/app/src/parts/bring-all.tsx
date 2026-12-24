@@ -63,13 +63,13 @@ function Whole({ of: l, older, away, first, onBegun, top }: { of: List; older: b
 }
 /** A line for each, as it stands. What stops one is beside it to be put right, and holds up none of the others. */
 function Lines({ title, of, lime, busy, off, onAgain }: { title: string; of: One[]; lime: boolean; busy: string; off: boolean; onAgain: (id: MoveId) => void }) {
-  const main = lime ? of.find((x) => x.act)?.id : undefined;
+  const main = lime ? of.find((x) => x.act && x.is !== 'going')?.id : undefined;
   return <Checklist title={title} items={of.map(({ id, title, state, detail, act }): Step => { const kind = id === main ? 'go' as const : undefined; return { id, title, /* (what's beside it to press says that it needs them, and on a phone the words need the room) */ ...act ? {} : { state }, detail, end: act === 'again' ? <Button kind={kind} disabled={off} label={`Try again: ${title}`} onClick={() => onAgain(id)}>{busy === id ? 'Starting' : 'Try again'}</Button> : act && <Button kind={kind} href="/settings/moved" label={`Look: ${title}`}>Look</Button> }; })} />;
 }
 /** Their sign-in there has ended. It's the one thing, however many wait for it, and they go on by themselves once they're back. */
 export function SignIn() {
   const site = olderSite(location.host, inApp(), true), [went, set] = useState(false); useBack(() => { if (went) void look(); }); if (!site) return <Banner>{KEEPS}</Banner>;
-  return <Banner action={<Button kind="go" onClick={() => { openThere(site); set(true); }}>Sign in to the older InFlite</Button>}>Sign in to the older InFlite once to carry on.</Banner>;
+  return <Banner action={<Button kind="go" disabled={!online.value} onClick={() => { openThere(site); set(true); }}>Sign in to the older InFlite</Button>}>The older InFlite needs you to sign in once, so your things can come. It opens on a page of its own. Come back here after.</Banner>;
 }
 
 /* ---- before it's begun ---- */

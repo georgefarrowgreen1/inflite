@@ -2,13 +2,16 @@
 // on into InFlite. It holds nobody up. It has begun by the time they read this (live begins it as they come in) and goes on without them, so going on waits for no
 // answer; and with no connection, or when it can't be told in a moment, they're in without it, and meet it the next time. Its words are in must.ts.
 import type { ComponentType } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { AnswerOf, MoveId } from '@inflite/contract';
 import { Button, Checklist, Stack, Text } from '@inflite/ui';
 import { answer, call, kept, me, online, refresh, useRoute } from '../data.ts';
+import { useTitle } from '../router.ts';
 import { Notified, SignIn } from './bring-all.tsx';
 import { RULE } from './bring-all.ts';
+import { canSignIn } from './coming-in.ts';
 import { holding } from './hold.ts';
+import { plainly } from './moved.ts';
 import { meetOf, toMeet } from './must.ts';
 import { Page } from './page.tsx';
 
@@ -34,9 +37,14 @@ export async function meet(who: string, tell: (page: Met | null) => void): Promi
   } catch { /* it's told the next time */ } finally { clearTimeout(late); on(); }
 }
 
+/** Where they are now has the cursor, unless something on it does already, so that it's read from its beginning. */
+const settle = (at: string) => { scrollTo(0, 0); const on = document.activeElement; if (!on || on === document.body) document.querySelector<HTMLElement>(at)?.focus({ preventScroll: true }); };
+
 export default function Must({ onDone }: { onDone(): void }) {
-  const { data } = useRoute('moves.list', {}), [first] = useState(data), l = data?.must ? data : first; if (!l?.must) return <Page title="Your things are moving here" actions={<Button kind="go" wide onClick={onDone}>Go on</Button>} />;
-  const s = meetOf(l), mail = s.rows.some((r) => r.id === 'mail' && r.state !== 'done'), rings = l.must.areas.includes('diary') && !s.over && l.moves.some((m) => m.id === 'diary' && m.parts.some((p) => p.id === 'gen1-reminders' && p.state !== 'moved'));
-  return <Page title={s.title} lead={s.says[0]} actions={<Button kind={s.sign ? undefined : 'go'} wide onClick={() => { void goOn(l.must!.areas).catch(() => {}); onDone(); }}>Go on</Button>}>
-    <Stack gap={5}>{s.sign && <SignIn />}{s.rows.length > 0 && <Checklist title={s.over ? 'What came' : 'What’s coming'} items={s.rows} />}{rings && <Notified />}{mail && <Text tone="mut">{RULE}</Text>}{s.says.slice(1).map((x) => <Text key={x} tone="mut">{x}</Text>)}</Stack></Page>;
+  const { data } = useRoute('moves.list', {}), [first] = useState(data), got = data?.must ? data : first, came = me.value?.has.older === 'here', site = canSignIn(), l = got?.must && plainly(got, site, came), s = l?.must && meetOf(l), title = s ? s.title : 'Your things are moving here'; useTitle(title); useEffect(() => settle('#main h1'), []);
+  const on = () => { if (l?.must) void goOn(l.must.areas).catch(() => {}); onDone(); setTimeout(settle, 50, '#main'); }; if (!s) return <Page title={title} actions={<Button kind="go" wide onClick={on}>Go on</Button>} />;
+  // (nobody could sign them in there from here, and InFlite keeps trying)
+  const away = came && !!got!.must!.sign && !site, mail = s.rows.some((r) => r.id === 'mail' && r.state !== 'done');
+  return <Page title={title} lead={s.says[0]} actions={<Button kind={s.sign ? undefined : 'go'} wide onClick={on}>Go on</Button>}>
+    <Stack gap={5}>{(s.sign || away) && <SignIn />}{s.rows.length > 0 && <Checklist title={s.over ? 'What came' : 'What’s coming'} items={s.rows} />}{s.rings && <Notified />}{mail && <Text tone="mut">{RULE}</Text>}{(away ? ['You can go on meanwhile.'] : s.says.slice(1)).map((x) => <Text key={x} tone="mut">{x}</Text>)}{!online.value && !s.over && <Text tone="mut" live>{s.sign ? 'Signing in needs a connection.' : 'You’re offline. It carries on without you.'}</Text>}</Stack></Page>;
 }

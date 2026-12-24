@@ -26,8 +26,10 @@ const cloud = (site: Site, over: Record<string, ReturnType<typeof said>> = {}) =
 const outside = (over: Record<string, Response> = {}) => (async (url: string) => over[url] ?? (url.includes('/gen2/') ? new Response('', { status: 401 }) : url === OLDER ? Response.json({ origins: ['https://chat.inflite.ai', 'https://2.inflite.ai', 'https://weather.inflite.ai'] }) : new Response(`{"webcredentials":{"apps":["${APP}"]}}`))) as unknown as typeof fetch;
 /** A site as it's kept here, with the iPhone app named and each id in its place. */
 const asKept = (name = 'live', app = APP) => { const s = siteOf(name); for (const k of ['web', 'live']) s.services[k]!.vars.APPLE_APP = app; for (const d of Object.values(s.services).flatMap((x) => x!.d1_databases ?? [])) if (!d.migrations_dir) d.database_id = 'an-id'; return s; };
-/** The live site joined to the first generation's own mail, as it is once that's about to be moved. */
-const joinedMail = (id?: string, app = APP) => { const s = asKept('live', app); s.services.mail!.d1_databases!.push({ binding: 'OLD_DB', database_name: 'inflite-email-db', ...(id && { database_id: id }) }); s.services.mail!.r2_buckets!.push({ binding: 'OLD_MAIL', bucket_name: 'inflite-email-mail' }); return s; };
+/** The live site as it's joined to the first generation's own mail, whose database is known by this id, or by none. */
+const joinedMail = (id?: string, app = APP) => { const s = asKept('live', app), old = s.services.mail!.d1_databases!.find((d) => d.binding === 'OLD_DB')!; if (id) old.database_id = id; else delete old.database_id; return s; };
+/** And as it was before that. */
+const apart = () => { const s = asKept(), m = s.services.mail!; m.d1_databases = m.d1_databases!.filter((d) => d.binding !== 'OLD_DB'); m.r2_buckets = m.r2_buckets!.filter((b) => b.binding !== 'OLD_MAIL'); return s; };
 /** With everything in place: `MOVES` has mail in it, so the live site is joined to that as well. */
 const named = (name = 'live', app = APP) => name === 'live' ? joinedMail('an-id', app) : asKept(name, app);
 const mx = async () => [{ exchange: 'amir.mx.cloudflare.net', priority: 1 }], gf = `${import.meta.dirname}/nowhere`;
@@ -92,10 +94,12 @@ test('the first generation’s own database is named by its id, and never compar
   const { found } = await seen(joinedMail()), { asked } = await seen(joinedMail('an-id')); assert.deepEqual(found.filter((f) => f.kind === 'release' && /OLD_DB/.test(f.what)).map((f) => f.what), ['OLD_DB has no id, so an empty one could be made.']); assert.ok(!asked.some((a) => a.startsWith('d1 execute inflite-email-db')));
   assert.deepEqual(of((await seen(named('next'), { over: { 'd1 list': json([]) } })).found, 'release').filter((w) => w.includes('old-mail')), ['The database inflite2-next-old-mail isn’t there.']);
 });
-test('the live site isn’t joined to the first generation’s own mail, and can’t have mail in MOVES until it is', async () => {
-  const mail = siteOf('live').services.mail!; assert.deepEqual([mail.d1_databases!.map((d) => d.binding), mail.r2_buckets!.map((b) => b.binding)], [['DB'], ['MAIL']]);
+test('the live site is joined to the first generation’s own mail by its id, and couldn’t have mail in MOVES if it weren’t', async () => {
+  const mail = siteOf('live').services.mail!, old = mail.d1_databases!.find((d) => d.binding === 'OLD_DB')!; assert.deepEqual([mail.d1_databases!.map((d) => d.binding), mail.r2_buckets!.map((b) => [b.binding, b.bucket_name])], [['DB', 'OLD_DB'], [['MAIL', 'inflite2-mail'], ['OLD_MAIL', 'inflite-email-mail']]]);
+  assert.equal(old.database_name, 'inflite-email-db'); assert.match(old.database_id ?? '', /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/); assert.equal(old.migrations_dir, undefined, 'and nothing here ever changes how it’s laid out');
   const says = async (site: Site, moves: string) => { site.services.live!.vars.MOVES = moves; return of((await seen(site)).found, 'release'); }, not = 'Mail is in MOVES, and the older Mail isn’t joined to it.';
-  assert.deepEqual(await says(asKept(), ''), []); assert.deepEqual(await says(asKept(), 'diary:owner'), []); for (const m of ['mail:owner', 'diary:all, mail:all', siteOf('live').services.live!.vars.MOVES!]) { assert.deepEqual(await says(asKept(), m), [not], m); assert.deepEqual(await says(joinedMail('an-id'), m), [], m); }
+  assert.deepEqual(await says(apart(), ''), []); assert.deepEqual(await says(apart(), 'diary:owner'), []); for (const m of ['mail:owner', 'diary:all, mail:all', siteOf('live').services.live!.vars.MOVES!]) { assert.deepEqual(await says(apart(), m), [not], m); assert.deepEqual(await says(joinedMail('an-id'), m), [], m); }
+  const half = apart(); half.services.mail!.d1_databases!.push({ ...old, database_id: 'an-id' }); assert.deepEqual(await says(half, 'mail:must'), [not], 'its database alone isn’t enough');
 });
 test('an id that’s another database’s is said, and nobody’s ever told to make the first generation’s', async () => {
   const site = joinedMail('an-id'), list = (uuid: string, has = true) => ({ 'd1 list': json(SERVICES.flatMap((s) => site.services[s]!.d1_databases ?? []).filter((d) => has || d.migrations_dir).map((d) => ({ name: d.database_name, uuid: d.migrations_dir ? 'ours' : uuid }))) }), stops = async (o: Record<string, ReturnType<typeof said>>) => (await seen(site, { over: o })).found.filter((f) => f.kind === 'release');

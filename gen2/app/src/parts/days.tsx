@@ -10,6 +10,7 @@ import { ahead, behind, buttonsOf, daySaid, fewOf, firstOf, freeOf, gathered, is
 import { MomentLine, isOpen } from './item.tsx';
 import { hrefOf, type Moment } from './kinds.ts';
 import { useNow } from './now.ts';
+import { useComing } from './on-its-way.tsx';
 import { Failed, MissingSources, Older, Ready } from './state.tsx';
 import { addDays, dayName, daysFrom, isDay, timeAt, weekdayName } from './words.ts';
 
@@ -46,10 +47,10 @@ function ToDos({ of: all, within }: { of: Moment[]; within?: string }) {
 }
 /** `lead`: the stretch before ended with nothing on, and has spoken for the first of these. `tail`: how far the days with nothing on go past the end of this one. */
 function Runs({ of: s, days, focus, within, next, lead, tail }: { of: Span; days: View[]; focus: string; within?: string; next?: string; lead?: boolean; tail?: string }) {
-  const { today } = useNow(), all = runsOf(days, s, focus).map((r) => 'day' in r || r.to !== s.last || !tail ? r : { ...r, to: tail }); if (lead && all[0] && !('day' in all[0])) all.shift();
+  const { today } = useNow(), coming = useComing('diary', 'gen1-calendar', !within), all = runsOf(days, s, focus).map((r) => 'day' in r || r.to !== s.last || !tail ? r : { ...r, to: tail }); if (lead && all[0] && !('day' in all[0])) all.shift();
   return <>{all.map((r) => 'day' in r
     ? r.day.date === focus ? null : <DayPart key={r.day.date} day={r.day.date} label={dayName(r.day.date, today)}><Label>{dayName(r.day.date, today)}</Label><Moments of={r.day} within={within} next={next} /></DayPart>
-    : <DayPart key={r.from} day={r.from} label={runName(r.from, r.to, today)}><Label>{runName(r.from, r.to, today)}</Label><DayNote>{r.to < today ? 'Nothing was planned.' : 'Nothing planned.'}</DayNote></DayPart>)}</>;
+    : <DayPart key={r.from} day={r.from} label={runName(r.from, r.to, today)}><Label>{runName(r.from, r.to, today)}</Label><DayNote>{coming ? 'Nothing here yet.' : r.to < today ? 'Nothing was planned.' : 'Nothing planned.'}</DayNote></DayPart>)}</>;
 }
 function Stretch({ of: s, focus, space, within, next, lead, tail, onHeard }: { of: Span; focus: string; space?: string; within?: string; next?: string; lead?: boolean; tail?: string; onHeard?: (from: string, free: Free) => void }) {
   const r = useDays(s, space), free = r.data && freeOf(r.data.days, s); useEffect(() => { if (free) onHeard?.(s.from, free); }, [free?.to, free?.end]);

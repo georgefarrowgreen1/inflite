@@ -2,7 +2,7 @@
 // reads anything, so it's tested without a browser. The page is bring-all.tsx. Each area's own words are moved.ts's, and what live says of a part
 // (its `note`) is shown as it's written.
 import type { AnswerOf, MoveId } from '@inflite/contract';
-import { SIGN_IN, actOf, calendarsOf, chatsReady, comes, firstOf, restThere, safeSaid, someHere, staysOf, waitsFirst, wordsOf, type Move } from './moved.ts';
+import { FINDING, SIGN_IN, actOf, calendarsOf, chatsReady, comes, firstOf, keepsTrying, restThere, safeSaid, someHere, staysOf, waitsFirst, wordsOf, type Move } from './moved.ts';
 export { SIGN_IN } from './moved.ts';
 import { connected } from './getting-in.ts';
 import { LOCALE, cap, count, listOf, sizeName } from './words.ts';
@@ -14,8 +14,8 @@ const n = (x: number) => x.toLocaleString(LOCALE);
 export const nameOf = (id: MoveId) => cap(wordsOf(id).name);
 /** What's in it, for somebody who knows it by the older InFlite's names. One that has none here says what its parts are called. */
 const HOLDS: Partial<Record<MoveId, string>> = {
-  diary: 'Calendar, notes, people and reminders', files: 'Folders and earlier versions too', photo: 'If you have one in each, the newer one is kept', weather: 'The places you follow in Weather',
-  money: 'What you hold, and what you’ve bought and sold', mail: 'Everything at inflite.ai', fitness: 'Your activities, plan and numbers', chat: 'Still sealed, so only you can read them',
+  diary: 'Calendar, notes, people and reminders', files: 'Folders and earlier versions too', photo: 'The newer one, if you have two', weather: 'The places you follow in Weather',
+  money: 'What you hold, and what you’ve bought and sold', mail: 'Everything at inflite.ai', fitness: 'Your activities, plan and numbers', chat: 'Sealed, so only you can read them',
 };
 /** Where it's kept there, for what stays there for now. (A photo isn't a place, so it's only said when it's all there is) */
 const THERE: Record<MoveId, string> = { diary: 'your diary', files: 'Files', photo: '', weather: 'Weather', money: 'Money', mail: 'Mail', fitness: 'Fitness', astra: 'Astra', chat: 'Chat' };
@@ -61,11 +61,11 @@ export function lineOf(m: Move, said?: string, must = false): Line {
   const is = isOf(m), it = { id: m.id, is, title: nameOf(m.id) }, note = m.parts.find((p) => p.note && p.note !== said && p.state !== 'moved')?.note, counted = countOf(m);
   switch (is) {
     case 'here': return apart(m) ? { ...it, state: 'waiting', detail: apart(m) } : { ...it, state: 'done', detail: allOf(m) };
-    case 'needs': { const why = m.parts.find((p) => p.note && (p.needs ? p.needs !== 'calendars' : p.state === 'stuck'))?.note ?? note, again = m.state === 'stuck' && actOf(m) === 'again'; return { ...it, state: 'stuck', act: again ? 'again' : 'look', detail: [why ?? (again ? 'Something went wrong here.' : 'Look, then use it here.'), again && (someHere(m) ? safeSaid(m) : 'It’s still in the older InFlite, as it was.'), again && must && 'InFlite tries again by itself.'].filter(Boolean).join(' ') }; }
+    case 'needs': { const why = m.parts.find((p) => p.note && (p.needs ? p.needs !== 'calendars' : p.state === 'stuck'))?.note ?? note, again = m.state === 'stuck' && actOf(m) === 'again'; return { ...it, ...keepsTrying(m, must) ? { is: 'going', state: 'waiting' } : { state: 'stuck' }, act: again ? 'again' : 'look', detail: [why ?? (again ? 'Something went wrong here.' : 'Look, then use it here.'), again && (someHere(m) ? safeSaid(m) : 'It’s still in the older InFlite, as it was.'), again && must && 'InFlite tries again by itself.'].filter(Boolean).join(' ') }; }
     case 'sign': return { ...it, state: 'waiting', detail: counted }; case 'ready': return { ...it, state: 'waiting', detail: 'Ready', ...m.parts.some((p) => p.needs === 'switch') ? { act: 'look' as const } : {} };
     case 'back': return { ...it, state: 'now', detail: 'Going back to the older InFlite' };
     case 'part': case 'offered': { if (is === 'part' && !waitsFirst(m)) return { ...it, state: 'waiting', detail: `Still in the older InFlite: ${partsOf(restThere(m))}` }; const f = firstOf(m).find((x) => x.href) ?? firstOf(m)[0]; return { ...it, state: 'stuck', act: 'look', detail: f ? `${f.title}: ${f.detail}` : undefined }; }
-    case 'going': return m.state === 'moving' ? { ...it, state: 'now', detail: note ?? counted ?? 'Reading' } : { ...it, state: 'waiting', detail: note ?? counted };
+    case 'going': return m.state === 'moving' ? { ...it, state: 'now', detail: note ?? counted ?? FINDING } : { ...it, state: 'waiting', detail: note ?? counted };
   }
 }
 
@@ -76,7 +76,7 @@ export interface Hand { id: string; title: string; href: string; done: boolean }
 export interface Apart { id: string; title: string; detail: string; act: string; href?: string }
 export interface Stands { at: At; title: string; says: string[]; lines: Line[]; /** what one press would begin now: those on the page, and no others are ever sent */ offer: Move[]; /** what can't come until something else is put right */ first: Line[]; /** and the same of single parts of those in `offer`: the rest comes without them */ apart: Apart[]; /** they're to sign in there again */ sign: boolean; /** what to do by hand, once nothing's on its way */ hand: Hand[]; /** what's true of it that there's nothing to do about */ know: string[]; stayed: { id: MoveId; title: string; says: string[] }[] }
 const START = 'It’s copied, counted on both sides, and only then used here. Nothing in the older InFlite is deleted', GOES = 'You can close this. It carries on by itself.', TOGETHER = 'Everyone’s move at the same moment, when whoever runs InFlite says so. Until then, go on talking in the older one.';
-export const BY_THEMSELVES = 'Everyone’s move at the same moment, by themselves, once everyone’s are here. Until then, go on talking in the older one.';
+export const BY_THEMSELVES = 'Everyone’s chats move together, by themselves, once they’re all here. Until then, go on chatting as usual.';
 /** What's allowed and not begun. (Live goes by what's begun, and so does this: one that's on its way is never offered, whichever of the two was read first) */
 export const offerOf = (l: List): Move[] => (l.offer?.areas ?? []).flatMap((id) => { const m = l.moves.find((x) => x.id === id); return m && (m.state === 'offered' || restThere(m).length) && !waitsFirst(m) ? [m] : []; });
 /** Something began and has stopped for them. For the top of Day, which says nothing of what's here already: that's in Settings. */
@@ -90,12 +90,12 @@ export const linksOf = (all?: AnswerOf<'connections.list'>['connections']): Link
 /** `links`: what's connected here, or undefined while that isn't known. `older`: they came from the older InFlite, so an empty list only means that nothing can come just now. */
 export function standsOf(l: List, links?: Link[], older = true): Stands {
   const has = new Set(l.must?.areas), by = (m: Move) => has.has(m.id); const offer = offerOf(l), begun = l.moves.filter((m) => m.state !== 'offered'), notYet = (l.offer?.notYet ?? []).filter((id) => !begun.some((m) => m.id === id && m.state === 'moved' && !restThere(m).length)), is = (...k: Is[]) => begun.filter((m) => k.includes(isOf(m)));
-  const first = l.moves.filter((m) => !offer.includes(m) && !notYet.includes(m.id) && !(by(m) && !waitsFirst(m)) && firstOf(m).length).map((m) => lineOf(m)), sign = !!l.must?.sign || is('sign').length > 0, needs = is('needs').length + (sign ? 1 : 0), ahead = l.must && older ? l.must.areas.filter((id) => !begun.some((m) => m.id === id) && !l.moves.some((m) => m.id === id && waitsFirst(m))) : [], going = is('going').length > 0 || ahead.length > 0;
+  const first = l.moves.filter((m) => !offer.includes(m) && !notYet.includes(m.id) && !(by(m) && !waitsFirst(m)) && firstOf(m).length).map((m) => lineOf(m)), sign = !!l.must?.sign || is('sign').length > 0, waits = is('needs').filter((m) => !keepsTrying(m, by(m))).length, needs = waits + (sign ? 1 : 0), ahead = l.must && older ? l.must.areas.filter((id) => !begun.some((m) => m.id === id) && !l.moves.some((m) => m.id === id && waitsFirst(m))) : [], going = is('going').length > 0 || ahead.length > 0 || is('needs').length > waits;
   // (what several would each say is said once over them)
   const over = is('going').map((m) => m.parts.find((p) => p.note && p.state !== 'moved')?.note).find((x, i, all) => x && all.indexOf(x) !== i), lines = [...begun.map((m) => lineOf(m, over, by(m))), ...ahead.map((id): Line => ({ id, is: 'going', title: nameOf(id), state: 'waiting' }))];
   const apart = offer.flatMap((m) => firstOf(m).flatMap((f): Apart[] => f.act ? [{ ...f, act: f.act }] : [])), it = { lines, offer, first, apart, sign, hand: [] as Hand[], know: [] as string[], stayed: [] as Stands['stayed'] }, more = over ? [over] : [];
-  if (needs) return { ...it, at: 'needs', title: thingsNeed(needs), says: [...more, ...going ? ['The rest carries on.'] : []] };
-  if (going) return { ...it, at: 'going', title: 'Bringing your things here', says: [...more, GOES] };
+  if (needs) return { ...it, at: 'needs', title: thingsNeed(needs), says: [...more, ...l.must?.sign ? ['The rest comes by itself after that.'] : going ? ['The rest carries on.'] : []] };
+  if (going) return { ...it, at: 'going', title: 'Bringing your things here', says: [...more, over && /carries on/.test(over) ? 'You can close this.' : GOES] };
   if (offer.length) return { ...it, at: 'offer', ...startOf(offer) };
   if (is('back').length) return { ...it, at: 'back', title: 'Taking some of it back', says: [GOES] };
   if (first.length) return { ...it, at: 'put', title: thingsNeed(first.length), says: ['Put this right first, and it can come.'], lines: [...lines, ...first.filter((x) => !lines.some((y) => y.id === x.id))] };

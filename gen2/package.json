@@ -1,6 +1,6 @@
 {
   "name": "inflite-gen2",
-  "version": "2.9.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "description": "InFlite 2: one product for your day. One repository, one contract, one design system, and a Worker for each part.",

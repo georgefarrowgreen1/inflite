@@ -163,9 +163,9 @@ export const recover = {
   async 'recover.refuse'(c: C<'recover.refuse'>) {
     // (a code or a link that would let someone in is stopped from the same list. Whoever those are for may have nothing to confirm with, and what they were sent about it stops it without)
     if (await stopMine(c, c.params.id)) return ok; if (!c.actor.fresh) throw new Refused(c.actor.via === 'session' ? 'confirm' : 'not_found');
-    const db = c.env.DB, a = c.actor.account, r = await db.prepare("UPDATE recoveries SET state = 'refused', wrap = NULL WHERE id = ? AND account = ? AND by = 'trusted' AND state IN ('answered', 'ready') RETURNING id").bind(c.params.id, a).first(); if (!r) throw new Refused('not_found', 'That’s already stopped, or they’re already in.');
+    const db = c.env.DB, a = c.actor.account, r = await db.prepare("UPDATE recoveries SET state = 'refused', wrap = NULL WHERE id = ? AND account = ? AND by = 'trusted' AND state IN ('answered', 'ready') RETURNING helper").bind(c.params.id, a).first<{ helper: string | null }>(); if (!r) throw new Refused('not_found', 'That’s already stopped, or they’re already in.');
     // (whoever helped has had the key open)
-    await db.batch([noted(db, a, 'You stopped someone being let in as you', c.place, c.now.getTime()), db.prepare('UPDATE accounts SET renew = 1 WHERE id = ? AND epoch > 0').bind(a)]); warn(c, a, 'Someone was stopped from getting in', 'You, or one of your devices, stopped them.'); return ok;
+    await db.batch([noted(db, a, 'You stopped someone being let in as you', c.place, c.now.getTime()), db.prepare('UPDATE accounts SET renew = 1 WHERE id = ? AND epoch > 0').bind(a)]); warn(c, a, 'Someone was stopped from getting in', 'You, or one of your devices, stopped them.'); if (r.helper) c.touch(r.helper, 'account'); return ok;
   },
   async 'recover.passkey'(c: C<'recover.passkey'>) {
     const r = await ready(c, c.params.id, c.body.secret), a = await accountOf(c.env.DB, r.account), sign = (await earlierOf(c, r) ?? a).sign;
