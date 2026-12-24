@@ -251,8 +251,12 @@ export async function moveOn(h: Hands, area: string): Promise<number | null> {
   return next === Infinity ? null : Math.max(next, h.d.now());
 }
 
-export const moveViews = (d: Deps): Pick<Handlers<'live', Env>, 'moves.list' | 'moves.start' | 'moves.answer' | 'moves.back' | 'moves.run'> => ({
+export const moveViews = (d: Deps): Pick<Handlers<'live', Env>, 'moves.list' | 'moves.begin' | 'moves.later' | 'moves.look' | 'moves.start' | 'moves.answer' | 'moves.back' | 'moves.run'> => ({
   'moves.list': async (c) => ({ moves: await listed(c.env, d, c.actor) }),
+  // (not built yet: nothing's offered, so these answer as they will to somebody with nothing to bring)
+  'moves.begin': async () => { throw new Refused('cannot', 'There’s nothing to bring here now.'); },
+  'moves.later': async () => ({ ok: true as const }),
+  'moves.look': async () => ({ parts: [] }),
   'moves.start': async (c) => ({ move: await inside(c.env, c.mine, 'move', c.actor, c.params.id, c.body) }),
   'moves.answer': async (c) => ({ move: await inside(c.env, c.mine, 'answer', c.actor, c.params.id, c.params.part, c.body.gone, c.body.about) }),
   'moves.back': async (c) => ({ move: await inside(c.env, c.mine, 'goBack', c.actor, c.params.id) }),

@@ -87,11 +87,12 @@ async function move(c: C, home: Home, anyway?: true): Promise<void> {
   const wrong = (e: unknown) => broke('move', e, { area: 'chat' });
   c.later((async () => { const { results } = await c.env.DB.prepare("SELECT DISTINCT account FROM moves WHERE area = 'chat'").all<{ account: string }>(); for (const some of chunks(results, 90)) await Promise.all(some.map((r) => inside(c.env, r.account, 'stir', 'chat').catch(wrong))); })().catch(wrong));
 }
-type Views = Pick<Handlers<'live', Env>, 'moves.list' | 'moves.start' | 'moves.answer' | 'moves.back' | 'moves.run'>;
+type Views = Pick<Handlers<'live', Env>, 'moves.list' | 'moves.begin' | 'moves.later' | 'moves.look' | 'moves.start' | 'moves.answer' | 'moves.back' | 'moves.run'>;
 /** The machine's answers, but for chats: theirs come from Chat, and the owner's two buttons are for everyone. */
 export const withChats = (d: Deps, v: Views): Views => ({
   ...v,
-  'moves.list': async (c) => { const { moves } = await v['moves.list'](c); return { moves: await Promise.all(moves.map((m) => m.id === 'chat' ? now(c, m as Move) : m)) }; },
+  'moves.list': async (c) => { const { moves, ...rest } = await v['moves.list'](c); return { ...rest, moves: await Promise.all(moves.map((m) => m.id === 'chat' ? now(c, m as Move) : m)) }; },
+  'moves.begin': async (c) => { const { moves } = await v['moves.begin'](c); return { moves: await Promise.all(moves.map((m) => m.id === 'chat' ? now(c, m as Move) : m)) }; },
   'moves.start': async (c) => {
     if (c.params.id !== 'chat') return v['moves.start'](c); if (c.body.step !== 'switch') return { move: await now(c, (await v['moves.start'](c)).move as Move) };
     if (c.actor.role !== 'owner') throw new Refused('cannot', TOGETHER); if (!mayMove(c.env, 'chat', c.actor)) throw new Refused('cannot', 'That can’t be moved here yet.');

@@ -825,6 +825,10 @@
            "items": {
             "$ref": "#/components/schemas/Sealed"
            }
+          },
+          "first": {
+           "type": "boolean",
+           "const": true
           }
          },
          "required": [
@@ -45114,6 +45118,53 @@
              "left"
             ]
            }
+          },
+          "offer": {
+           "type": "object",
+           "properties": {
+            "areas": {
+             "type": "array",
+             "items": {
+              "type": "string",
+              "enum": [
+               "diary",
+               "files",
+               "photo",
+               "weather",
+               "money",
+               "mail",
+               "fitness",
+               "astra",
+               "chat"
+              ]
+             }
+            },
+            "show": {
+             "type": "boolean"
+            },
+            "notYet": {
+             "type": "array",
+             "items": {
+              "type": "string",
+              "enum": [
+               "diary",
+               "files",
+               "photo",
+               "weather",
+               "money",
+               "mail",
+               "fitness",
+               "astra",
+               "chat"
+              ]
+             }
+            }
+           },
+           "required": [
+            "areas",
+            "show",
+            "notYet"
+           ]
           }
          },
          "required": [
@@ -45132,9 +45183,380 @@
       "session": []
      }
     ]
+   },
+   "post": {
+    "operationId": "moves.begin",
+    "summary": "Bring all of these here with one press. Each is copied and counted on both sides, and used here only if every count agrees and nothing comes out differently: if not, that one stops and asks",
+    "tags": [
+     "moves"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "areas": {
+          "minItems": 1,
+          "maxItems": 9,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "enum": [
+            "diary",
+            "files",
+            "photo",
+            "weather",
+            "money",
+            "mail",
+            "fitness",
+            "astra",
+            "chat"
+           ]
+          }
+         }
+        },
+        "required": [
+         "areas"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "moves": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "enum": [
+               "diary",
+               "files",
+               "photo",
+               "weather",
+               "money",
+               "mail",
+               "fitness",
+               "astra",
+               "chat"
+              ]
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "offered",
+               "moving",
+               "waiting",
+               "moved",
+               "returning",
+               "stuck"
+              ]
+             },
+             "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "canGoBack": {
+              "type": "boolean"
+             },
+             "parts": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string",
+                 "maxLength": 40
+                },
+                "name": {
+                 "type": "string"
+                },
+                "state": {
+                 "type": "string",
+                 "enum": [
+                  "offered",
+                  "moving",
+                  "waiting",
+                  "moved",
+                  "returning",
+                  "stuck"
+                 ]
+                },
+                "there": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "here": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "late": {
+                 "default": 0,
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "at": {
+                 "type": "string",
+                 "format": "date-time",
+                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "note": {
+                 "type": "string",
+                 "maxLength": 300
+                },
+                "held": {
+                 "default": 0,
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "needs": {
+                 "type": "string",
+                 "enum": [
+                  "notify",
+                  "calendars",
+                  "resume",
+                  "answer",
+                  "switch",
+                  "rule",
+                  "quiet"
+                 ]
+                },
+                "about": {
+                 "type": "string",
+                 "maxLength": 80
+                },
+                "leaves": {
+                 "type": "string",
+                 "maxLength": 600
+                }
+               },
+               "required": [
+                "id",
+                "name",
+                "state",
+                "late",
+                "held"
+               ]
+              }
+             },
+             "left": {
+              "default": [],
+              "type": "array",
+              "items": {
+               "type": "string",
+               "maxLength": 300
+              }
+             }
+            },
+            "required": [
+             "id",
+             "state",
+             "canGoBack",
+             "parts",
+             "left"
+            ]
+           }
+          }
+         },
+         "required": [
+          "moves"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "description": "Needs a passkey confirmed in the last ten minutes.",
+    "x-limit": 10
+   }
+  },
+  "/v2/moves/offer": {
+   "put": {
+    "operationId": "moves.later",
+    "summary": "Not now: these aren’t put in front of them again, on any device. They can still be moved",
+    "tags": [
+     "moves"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "areas": {
+          "minItems": 1,
+          "maxItems": 9,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "enum": [
+            "diary",
+            "files",
+            "photo",
+            "weather",
+            "money",
+            "mail",
+            "fitness",
+            "astra",
+            "chat"
+           ]
+          }
+         }
+        },
+        "required": [
+         "areas"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "ok": {
+           "type": "boolean",
+           "const": true
+          }
+         },
+         "required": [
+          "ok"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
    }
   },
   "/v2/moves/{id}": {
+   "get": {
+    "operationId": "moves.look",
+    "summary": "How much of it there is in the older InFlite, asked of it now. It begins nothing",
+    "tags": [
+     "moves"
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "diary",
+        "files",
+        "photo",
+        "weather",
+        "money",
+        "mail",
+        "fitness",
+        "astra",
+        "chat"
+       ]
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "parts": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "maxLength": 40
+             },
+             "there": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "id",
+             "there"
+            ]
+           }
+          },
+          "size": {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "parts"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 60
+   },
    "post": {
     "operationId": "moves.start",
     "summary": "Move it here. For a guest, only their chats: a chat has two ends, so everyone’s move",
