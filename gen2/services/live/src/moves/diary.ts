@@ -9,7 +9,7 @@ import { baseOf, going, live, rowOf, rowsOf, type Row } from '../connections.ts'
 import { afresh, type Hands, type MoveRow, type Mover, type Was, type Went } from '../moving.ts';
 import { asking, broke, system, type Bell, type Env } from '../types.ts';
 import { calendarsThere, diaryBare, diaryThere } from './look.ts';
-import { goes } from './must.ts';
+import { goes, unheard } from './must.ts';
 import { FOR } from '../push.ts';
 
 /** What the diary keeps in `was`, beside what the machine does. */
@@ -74,8 +74,8 @@ export async function send(h: Hands, actor: Actor, r: MoveRow, part: Any): Promi
   if (con?.paused && goes(h.env, r)) { await h.env.DB.prepare('UPDATE connections SET paused = 0, fails = 0 WHERE account = ?1 AND id = ?2').bind(h.account, part).run(); con = await rowOf(h.env, h.account, part); }
   if (con?.paused) return { state: 'waiting', note: `Paused. Carry on with ${CALLED[part]} first.`, needs: 'resume', again: null };
   if (!con) await h.env.DB.prepare("INSERT INTO connections (account, id, state, made) VALUES (?1, ?2, 'on', ?3) ON CONFLICT DO NOTHING").bind(h.account, part, h.d.now()).run();
-  // (the older one stops ringing once they're here, so something here has to be able to)
-  if (part === 'gen1-reminders' && !w.asked?.quiet && !w.run && !await canTell(h.env, h.account)) {
+  // (the older one stops ringing once they're here, so something here has to be able to. But nothing of theirs rings there, if they've never been)
+  if (part === 'gen1-reminders' && !w.asked?.quiet && !w.run && !unheard(h.env, actor, 'diary') && !await canTell(h.env, h.account)) {
     const { api } = await h.open(part, actor); if (toCome(h, (await h.d.older!.there(api, part)).bells)) return NOTIFY;
   }
   // (from here its connection keeps still: first said, then whatever it was at is stopped)
@@ -159,7 +159,7 @@ async function counted(h: Hands, actor: Actor, r: MoveRow, part: Part): Promise<
   const p = recalled<Read>(h, readKey(part)); if (!p) return { step: 'send', again: 0 };
   const { api } = await h.open(part, actor), t = await h.d.older!.there(api, part), refs = refsOf(h, part), here = Object.keys(refs).length, same = t.refs.length === here && t.refs.every(([ref]) => ref in refs);
   // (looked at again now: it may have said at first that there was nothing, and what they kept then rings nowhere but here)
-  if (same && t.count === here && part === 'gen1-reminders' && !was(r).asked?.quiet && !was(r).run && (was(r).keep || toCome(h, t.bells)) && !await canTell(h.env, h.account)) return NOTIFY;
+  if (same && t.count === here && part === 'gen1-reminders' && !was(r).asked?.quiet && !was(r).run && !unheard(h.env, actor, 'diary') && (was(r).keep || toCome(h, t.bells)) && !await canTell(h.env, h.account)) return NOTIFY;
   if (same && t.count === here) return { step: 'switch', there: t.count, here, left: t.left ?? 0, was: { left: t.left ? [stays(t.left, part)] : null }, again: 0 };
   // (something came or went between the two: looked at again. If it still doesn't add up, it isn't that)
   if (++p.rounds <= ROUNDS && !same) { kept(h, readKey(part), p); return { step: 'again', again: 0 }; }

@@ -72,10 +72,11 @@ A passkey made at the older InFlite’s first address, before `inflite.ai`, can�
 
 With `must`, what somebody has in the older InFlite comes here whether or not they’d have asked for it. It’s `all`, and then to the end (`services/live/src/moves/must.ts`):
 
-- **One page says so**, before anything else, the first time they open InFlite or sign in: what’s coming, and one button, “Go on”. There’s no “Not now”, and nowhere that takes any of it back, for the owner either. It’s kept with the account, so no other device says it again. Somebody new, with nothing there, never sees it.
+- **One page says so**, before anything else, the first time they open InFlite or sign in: what’s coming, and one button, “Go on”. There’s no “Not now”, and nowhere that takes any of it back, for the owner either. It’s kept with the account, so no other device says it again. Somebody new never sees it.
 - **It locks nobody out.** It has begun by the time they read it, and is written down, so it carries on with InFlite closed. The page isn’t waited for longer than four seconds, and isn’t shown with no connection: they’re in, and meet it the next time.
 - **What waited for a yes doesn’t.** Whoever said “Not now”, had begun, had stopped or had sent something back is taken through what’s left. Something that has gone from the older one while it moves is kept here, and they’re told how many. What can’t be read there is left there, by name, and the rest comes.
 - **Nothing’s used here that doesn’t count the same.** It says so, stays where it was, and is tried again every six hours by itself.
+- **Whoever joined InFlite 2 by a link hears nothing of it, whatever’s there.** What they make here is given to the account that was made for them in the older one, until it’s kept here. It’s moved as anybody’s is, each thing compared and here once, and without a word: no page, no list, nothing to do. Their reminders don’t wait for notifications, as the older one has no device of theirs to ring. If something stops, it’s tried again, and what they made is here all the while. (`unheard`, in `services/live/src/moves/must.ts`)
 - **Until it’s here, a place with nothing in it says it’s on its way.** What only they can do is at the top of Day, by name, until it’s done.
 
 | Area | By itself, to the end | What may be left, and whose it is |

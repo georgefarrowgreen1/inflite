@@ -24,6 +24,8 @@ describe('everything but chats', () => {
   });
   test('somebody with things there meets the page, goes on, and all of it comes by itself but reminders, which wait until a device can ring or they say to move without; then there’s no going back, nor a word of it', { timeout: 100_000 }, async (t) => {
     const d = await device(b, s); t.after(() => d.close()); d.page.setDefaultTimeout(20_000); const { account } = await join(d, await s.invite(), 'Tom');
+    // (he came from there, and isn't somebody new who had an account made for him: they never hear of it, must-new.test.ts)
+    await (await s.db('identity')).prepare('UPDATE accounts SET gen1_made = 0 WHERE id = ?1').bind(account).run();
     await until('it’s to be told', async () => (await list(d)).must?.show); await d.page.goto('/library'); await d.page.getByRole('heading', { name: TITLE }).waitFor(); await d.page.getByRole('button', { name: 'Go on', exact: true }).click(); await heading(d.page, 'Library').waitFor(); assert.equal(new URL(d.page.url()).pathname, '/library');
     await here(account, 'gen1-reminders'); await d.page.goto('/'); const need = d.page.locator('.i-banner', { hasText: 'Turn on notifications, so your reminders can come here' }); await need.waitFor(); await need.getByRole('link', { name: 'Look' }).click(); await d.page.getByRole('button', { name: 'Move without them', exact: true }).click(); await here(account);
     const l = await until('InFlite knows that they went on', async () => { const l = await list(d); return !l.must?.show && l; }); assert.ok(l.moves.every((m) => m.state === 'moved' && !m.canGoBack));
@@ -40,7 +42,7 @@ describe('everyone’s chats', () => {
   const how = async (d: Device) => (await list(d)).moves.find((m) => m.id === 'chat')!, home = (d: Device) => d.page.evaluate(() => moved.home.value);
 
   test('they move at one moment by themselves, once the last person’s are here and not before, and everybody’s open', { timeout: 200_000 }, async () => {
-    for (const name of ['Maya', 'Tom', 'Ada']) { const d = await device(b, s), { account } = await join(d, await s.invite(), name); d.context.setDefaultTimeout(20_000); all.push({ name, d, account }); } const [maya, tom, ada] = all as [typeof all[0], typeof all[0], typeof all[0]]; await (await s.db('identity')).prepare("UPDATE accounts SET role = 'owner' WHERE id = ?").bind(maya.account).run();
+    for (const name of ['Maya', 'Tom', 'Ada']) { const d = await device(b, s), { account } = await join(d, await s.invite(), name); d.context.setDefaultTimeout(20_000); await (await s.db('identity')).prepare('UPDATE accounts SET gen1_made = 0 WHERE id = ?1').bind(account).run(); all.push({ name, d, account }); } const [maya, tom, ada] = all as [typeof all[0], typeof all[0], typeof all[0]]; await (await s.db('identity')).prepare("UPDATE accounts SET role = 'owner' WHERE id = ?").bind(maya.account).run();
     // (two of them talk to each other there. With a whole month of the older Chat there'd be people in it who never come, and then it's the owner's to say)
     old.g.state('chat').put('links', [{ a: 'maya', b: 'tom', is: 'ok' }]);
     const id = await tom.d.page.evaluate(() => olderWay.say('Maya', 'Is the gate still stuck', {})); assert.ok(id);

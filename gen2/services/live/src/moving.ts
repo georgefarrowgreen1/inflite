@@ -19,7 +19,7 @@ import { fitness } from './moves/fitness.ts';
 import { mail } from './moves/mail.ts';
 import { money } from './moves/money.ts';
 import { nothing, seek, theirs, unsaid, wondering } from './moves/nothing.ts';
-import { enlist, goes, isMust, keptSaid, mustOf, onward, retried, revive, toldOf, type Must } from './moves/must.ts';
+import { enlist, goes, isMust, keptSaid, mustOf, onward, retried, revive, toldOf, unheard, type Must } from './moves/must.ts';
 import { photo } from './moves/photo.ts';
 import { weather } from './moves/weather.ts';
 import { tell } from './notices.ts';
@@ -132,12 +132,12 @@ function viewOf(id: MoveId, m: Mover, rows: MoveRow[], actor: Pick<Actor, 'gen1'
 export async function seen(env: Env, d: Deps, account: string, actor: Actor, area: MoveId): Promise<Move> { const m = moverOf(d, area)!, rows = await rowsIn(env, account, area); return viewOf(area, m, rows, actor, await m.before?.(env, account), isMust(env, area)); }
 /** Areas in the order they're shown: those they may move, and those they have. And, for somebody with things there that may move, what one press would bring (./moves/all.ts). Nobody's offered a move of nothing; and somebody whose account there was only made for them isn't told of what was made by itself, unless it's `every` one that's asked for. It's all of it or none: with any of it theirs, they see what anybody does. */
 async function listed(env: Env, d: Deps, actor: Actor, every = false): Promise<{ moves: Move[]; offer?: Offer; must?: Must; unsaid?: true }> {
-  const all = await rowsIn(env, actor.account), moves: Move[] = [], stopped = new Set<MoveId>(), may = (area: MoveId) => !!moverOf(d, area) && mayMove(env, area, actor), none = nothing(actor, all, may), hush = !every && !!actor.gen1made && !theirs(all);
+  const all = await rowsIn(env, actor.account), moves: Move[] = [], stopped = new Set<MoveId>(), may = (area: MoveId) => !!moverOf(d, area) && mayMove(env, area, actor), silent = (area: MoveId) => !every && unheard(env, actor, area), told = all.filter((r) => !silent(r.area as MoveId)), open = (area: MoveId) => may(area) && !silent(area), none = nothing(actor, told, open), hush = !every && !!actor.gen1made && !theirs(told);
   for (const area of MoveId.options) {
-    const m = moverOf(d, area), rows = all.filter((r) => r.area === area), begun = rows.some((r) => r.state !== 'back'); if (!m || !(begun || actor.gen1 && may(area) && !none) || begun && hush) continue;
+    const m = moverOf(d, area), rows = all.filter((r) => r.area === area), begun = rows.some((r) => r.state !== 'back'); if (!m || silent(area) || !(begun || actor.gen1 && may(area) && !none) || begun && hush) continue;
     const before = await m.before?.(env, actor.account) ?? {}; moves.push(viewOf(area, m, rows, actor, before, isMust(env, area))); if (m.parts.every((p) => before[p.id]?.note && !before[p.id]!.fine || rows.some((r) => r.part === p.id && r.state !== 'back'))) stopped.add(area);
   }
-  const offer = (none || hush) && !moves.length ? undefined : offerOf(actor, all, moves, stopped, may, (a) => isMust(env, a)), must = mustOf(actor, all, MoveId.options.filter((a) => isMust(env, a) && may(a))); return { moves, ...must ? { must } : {}, ...offer ? { offer: none ? { ...offer, areas: [], show: false } : offer } : {}, ...!moves.length && unsaid(actor, all, may) ? { unsaid: true as const } : {} };
+  const offer = (none || hush) && !moves.length ? undefined : offerOf(actor, told, moves, stopped, open, (a) => isMust(env, a)), must = mustOf(actor, all, MoveId.options.filter((a) => isMust(env, a) && may(a))); return { moves, ...must ? { must } : {}, ...offer ? { offer: { ...offer, ...none ? { areas: [], show: false } : {}, notYet: offer.notYet.filter((a) => !silent(a)) } } : {}, ...!moves.length && (MoveId.options.some(open) || !MoveId.options.some(may)) && unsaid(actor, told, open) ? { unsaid: true as const } : {} };
 }
 
 /* ---- in the account's object ---- */
@@ -286,7 +286,7 @@ export async function moveOn(h: Hands, area: string): Promise<number | null> {
   // (looked at last, since one part's step may be what another was waiting for)
   rows = await rowsIn(h.env, h.account, area); for (const r of rows) if ((wanting(r) || retried(h.env, r)) && parts.some((p) => p.id === r.part)) { const due = h.recall(nextKey(r)); if (due !== 'asked') later(Number(due) || h.d.now()); }
   // (one that has stood still for a day, wanting them, is worth a notice, or for one that's only copied a line above their files: once, and never for someone who isn't here yet)
-  const still = rows.filter((r) => { const w = wasOf(r); return w.since && !w.told && !w.run && (!w.must || r.state === 'stuck'); }), old = still.filter((r) => wasOf(r).since! + DAY <= h.d.now()); for (const r of still) if (!old.includes(r)) later(wasOf(r).since! + DAY);
+  const still = rows.filter((r) => { const w = wasOf(r); return w.since && !w.told && !w.run && !unheard(h.env, actor, area) && (!w.must || r.state === 'stuck'); }), old = still.filter((r) => wasOf(r).since! + DAY <= h.d.now()); for (const r of still) if (!old.includes(r)) later(wasOf(r).since! + DAY);
   if (old.length) { if (!m.quiet) await tell(h.env, h.d, h.account, { title: `Moving your ${m.name ?? 'things'} needs a look`, body: old[0]!.note ?? undefined, url: SCREEN, tag: `move:${area}` }, { kind: 'account' }); await h.env.DB.batch(still.map((r) => lay(h.env, r, { told: true }))); }
   return next === Infinity ? null : Math.max(next, h.d.now());
 }

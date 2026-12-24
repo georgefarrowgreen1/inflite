@@ -84,9 +84,13 @@ test('taken away again, what hadn’t moved goes back by itself, and what had st
 });
 
 /* ---- who never sees it ---- */
-test('somebody whose account there was only made for them hears nothing of it, unless there’s something of theirs', async () => {
-  const x = await stage({ moves: 'diary:must', empty: true, device: false }); x.w.actors.acc_ada = { ...x.ada(), gen1made: true }; await x.visit(); assert.equal((await x.list()).must?.show, false); await x.pass(HOUR); const l = await x.list(); assert.deepEqual([l.moves, l.must?.show], [[], false]);
-  const y = await stage({ moves: 'diary:must', device: false }); y.w.actors.acc_ada = { ...y.ada(), gen1made: true }; await y.visit(); await y.pass(HOUR); assert.equal((await y.list()).must!.show, true);
+test('somebody whose account there was only made for them never hears of it, though it holds what they’ve made here: it’s all kept here by itself, and nothing’s asked of them', async () => {
+  const quiet = { moves: [] }, made = (x: Stage) => { x.w.actors.acc_ada = { ...x.ada(), gen1made: true }; return x; }, nobody = made(await stage({ moves: MUST, empty: true, device: false })); assert.deepEqual(await nobody.list(), quiet); await nobody.visit(); await nobody.pass(HOUR); assert.deepEqual(await nobody.list(), quiet);
+  // (one of each kind is there, as whatever's made here before it has moved is given to it. No device of theirs can ring, here or there)
+  const x = made(await stage({ moves: MUST, device: false })); assert.deepEqual(await x.list(), quiet);
+  for (const ms of [0, MIN, HOUR, DAY, 7 * DAY]) { await x.visit(); await x.pass(ms); assert.deepEqual(await x.list(), quiet, `after ${ms}`); } assert.ok((await x.rows()).filter((r) => r.area !== 'offer').every((r) => r.state === 'moved'), JSON.stringify((await x.rows()).map((r) => [r.part, r.state, r.note]))); assert.ok(!x.rung().some((t) => /^Moving your/.test(t)));
+  // (nor of what stops: it's tried again, and what they made is here whether or not it has moved)
+  const y = made(await stage({ moves: MUST })); y.core.says.files = () => ({ stuck: 1, left: ['One.'], next: null }); y.core.down.add('photo'); await y.visit(); await y.pass(3 * DAY); assert.deepEqual(await y.list(), quiet); assert.ok(!y.rung().some((t) => /^Moving your/.test(t))); y.core.down.clear(); await y.pass(DAY); await y.visit(); await y.pass(HOUR); assert.equal(y.of('photo').used, 1);
 });
 test('nor somebody who came from there and never kept anything in it, once that’s known; until it is, they’re told', async () => {
   const x = await stage({ moves: 'diary:must', empty: true, device: false }); assert.equal((await x.list()).must!.show, true); await x.visit(); await x.pass(HOUR); assert.equal((await x.list()).must!.show, false);
