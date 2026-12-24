@@ -188,8 +188,10 @@ const when = (d, h, m = 0) => day0 + d * DAY + (h * 60 + m) * 6e4, ymd = (d) => 
 
 /** Fitness as someone has it who has used it for years: files from each place in each kind, one packed, one cut short, one of 25 MB; numbers, nights, a plan changed by hand, a session asked for and what they said of it, and outings. */
 async function rider(a, friend) {
-  const { fileOf, sumOf, unusual, clock, dayOf } = await import('./older/rides.mjs'), { settle } = await import('./older/fitness.mjs'), now = Date.now(), kept = new Map(), fit = async (what, path, method, body) => good(what, await hub(a, `/api/fitness/${path}`, { method, body }));
+  const { fileOf, sumOf, unusual, clock, dayOf, keyOf } = await import('./older/rides.mjs'), { settle } = await import('./older/fitness.mjs'), now = Date.now(), kept = new Map(), fit = async (what, path, method, body) => good(what, await hub(a, `/api/fitness/${path}`, { method, body }));
   settle({ now: () => now, put: (k, v) => kept.set(k, v) }, 'maya'); const { data } = kept.get('me/maya'), day = (d) => dayOf(clock(now, d, 12));
+  // (a session she's put on today herself, the one her phone tells below: her own week has a day off in it, and on that one there'd be nothing to start)
+  data.swaps[keyOf(now, 0)] = 'rh:endurance:45';
   await fit('Maya’s record', 'me', 'PUT', { base: (await fit('Maya’s Fitness', 'me')).ver || 0, data });
   for (const o of unusual(now)) {
     const kind = o.kind ?? 'fit', meta = { id: o.id, start: o.start, sport: o.sport, indoor: false, name: o.name, device: o.device ?? 'Garmin Edge 840', file: `${o.id}.${kind}`, type: kind, sum: sumOf(o, { ftp: 245, lthr: 168, runPace: 292, css: 112 }) }, f = new FormData(); f.set('meta', JSON.stringify(meta)); f.set('file', new Blob([await fileOf(o)]), meta.file);
