@@ -10,6 +10,7 @@
 //   stayOn()          each time InFlite opens, and after signing in: what was on here stays on
 // Everything here throws CallFailed, whose message can be shown as it is.
 import { CallFailed, answer, call, kept, load, me, online, refresh } from './data.ts';
+import { ALONE } from './alone.ts';
 import { deviceName, en, un } from './parts/browser.ts';
 import { inApp } from './parts/in-app.ts';
 
@@ -47,7 +48,7 @@ async function subscribe(r: ServiceWorkerRegistration, who: string | undefined, 
   // (one made for an older key is no use, and stands in the way of a new one)
   let s = await r.pushManager.getSubscription(); const before = [s?.endpoint, mine()?.at]; if (s && (afresh || en(s.options.applicationServerKey) !== pub)) { await s.unsubscribe(); s = null; }
   s ??= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: un(pub) }).catch(() => { throw no('This browser wouldn’t turn notifications on. Check its settings.'); }); await still(s);
-  const { id } = await call('push.on', { body: { endpoint: s.endpoint, keys: { p256dh: en(s.getKey('p256dh'))!, auth: en(s.getKey('auth'))! }, device: deviceName() } }); await still(s); want({ who, at: s.endpoint, id });
+  const { id } = await call('push.on', { body: { endpoint: s.endpoint, keys: { p256dh: en(s.getKey('p256dh'))!, auth: en(s.getKey('auth'))! }, device: deviceName(), ...ALONE === 'weather' && { only: 'weather' as const } } }); await still(s); want({ who, at: s.endpoint, id });
   // (or an address it had would go on being tried, and then be said to have stopped)
   for (const was of new Set(before)) if (was && was !== s.endpoint) await call('push.off', { body: { endpoint: was } }).catch(() => {});
   // (for the service worker, which has to say it when a browser changes the address with nothing open)

@@ -179,7 +179,7 @@ self.addEventListener('pushsubscriptionchange', (e) => e.waitUntil((async () => 
   }
   // (what it's called, as the app last said it: see `subscribe` there)
   const name = await (await caches.match('/device', { cacheName: 'inflite2-device' }))?.text(), { endpoint, keys: { p256dh, auth } } = s.toJSON();
-  const r = await told('PUT', { endpoint, keys: { p256dh, auth }, device: name || 'A device that changed its address' });
+  const r = await told('PUT', { endpoint, keys: { p256dh, auth }, device: name || 'A device that changed its address', ...APP === 'Weather' ? { only: 'weather' } : {} });
   // (nobody's signed in here any more. And once it's known by the new one, the old one isn't said to have stopped)
   if (r.status === 401) await s.unsubscribe(); else if (r.ok && was && was.endpoint !== endpoint) await told('DELETE', { endpoint: was.endpoint });
 })()));

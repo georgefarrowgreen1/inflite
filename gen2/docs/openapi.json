@@ -44869,6 +44869,10 @@
          "device": {
           "type": "string",
           "maxLength": 80
+         },
+         "only": {
+          "type": "string",
+          "const": "weather"
          }
         },
         "required": [
@@ -45019,6 +45023,10 @@
                "failing",
                "lost"
               ]
+             },
+             "only": {
+              "type": "string",
+              "const": "weather"
              }
             },
             "required": [

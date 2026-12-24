@@ -9,6 +9,7 @@ import { baseOf, going, live, rowOf, rowsOf, type Row } from '../connections.ts'
 import { afresh, type Hands, type MoveRow, type Mover, type Was, type Went } from '../moving.ts';
 import { asking, broke, system, type Bell, type Env } from '../types.ts';
 import { diaryThere } from './look.ts';
+import { FOR } from '../push.ts';
 
 /** What the diary keeps in `was`, beside what the machine does. */
 interface Diary extends Was {
@@ -52,7 +53,7 @@ export const isHere = (n: number, p: Any, left?: number) => `The older InFlite s
 
 export async function home(h: Hands, actor: Actor, part: string) { return (await asking(h.env.CORE, actor, 'source.homes')).body.homes.some((x) => x.part === part); }
 /** Whether a device here can be told: one that notices reach. */
-export const canTell = async (env: Env, account: string) => !!(await env.DB.prepare('SELECT 1 x FROM devices WHERE account = ?1 AND failing IS NULL LIMIT 1').bind(account).first());
+export const canTell = async (env: Env, account: string, /** of the weather, which is all that Weather by itself is told */ weather = false) => !!(await env.DB.prepare(`SELECT 1 x FROM devices WHERE account = ?1 AND failing IS NULL${FOR(weather)} LIMIT 1`).bind(account).first());
 
 /* ---- the steps, one part at a time ---- */
 /** First, how its connection is: what someone turned off mustn't come back by moving. */

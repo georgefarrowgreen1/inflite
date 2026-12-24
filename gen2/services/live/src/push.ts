@@ -16,17 +16,17 @@ export const vapid = (env: Env) => keyOf(env, 'live');
 export const pack = ({ kind: _k, urgent: _u, until: _t, ttl: _l, ...n }: Note, most?: number): Uint8Array => fit(n, most);
 
 /* ---- devices ---- */
-export async function remember(env: Env, account: string, access: string, s: Sub, name: string, now: number) {
+export async function remember(env: Env, account: string, access: string, s: Sub, name: string, now: number, only: 'weather' | null = null) {
   if (!pushable(s.endpoint)) throw new Refused('cannot', 'This browser’s notifications go through a service InFlite doesn’t know.');
   if (isApple(s.endpoint) && !appleReady(env)) throw new Refused('cannot', 'Notifications in the app aren’t set up yet.');
   if (!await keysLoad(s)) throw new Refused('bad_request', 'Those notification keys aren’t right.');
   const hash = await hashText(s.endpoint), sub = await keep(env.KEEP_KEY, 'push', account, JSON.stringify(s));
   await env.DB.batch([
     // (an app says this each time it opens, so how it has been doing is kept: turning it off and on begins again)
-    env.DB.prepare('INSERT INTO devices (hash, account, access, name, sub, made) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (hash) DO UPDATE SET sent = CASE WHEN account = ?2 THEN sent END, failing = CASE WHEN account = ?2 THEN failing END, why = CASE WHEN account = ?2 THEN why END, account = ?2, access = ?3, name = ?4, sub = ?5, made = ?6').bind(hash, account, access, name, sub, now),
+    env.DB.prepare('INSERT INTO devices (hash, account, access, name, sub, made, only) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (hash) DO UPDATE SET sent = CASE WHEN account = ?2 THEN sent END, failing = CASE WHEN account = ?2 THEN failing END, why = CASE WHEN account = ?2 THEN why END, account = ?2, access = ?3, name = ?4, sub = ?5, made = ?6, only = ?7').bind(hash, account, access, name, sub, now, only),
     env.DB.prepare('DELETE FROM devices WHERE account = ?1 AND hash NOT IN (SELECT hash FROM devices WHERE account = ?1 ORDER BY made DESC LIMIT 20)').bind(account),
     // (the one that stopped is this one, back under another address)
-    env.DB.prepare('DELETE FROM lost WHERE account = ?1 AND (hash = ?2 OR name = ?3)').bind(account, hash, name),
+    env.DB.prepare('DELETE FROM lost WHERE account = ?1 AND (hash = ?2 OR name = ?3 AND only IS ?4)').bind(account, hash, name, only),
   ]);
 }
 /** When a note stops being worth bringing: a day on, or sooner if it says so, as a time or as so many seconds from when it was said. */
@@ -42,16 +42,25 @@ export interface Went { hash: string; name: string; went: 'sent' | 'refused' | '
 export async function stands(env: Env, account: string, { hash, name, went }: Went, now: number): Promise<void> {
   const db = env.DB, one = (sql: string, ...v: unknown[]) => db.prepare(sql).bind(account, hash, now, ...v);
   try {
-    if (went === 'gone') await db.batch([one('INSERT INTO lost (account, hash, name, at) VALUES (?1, ?2, ?4, ?3) ON CONFLICT (account, hash) DO UPDATE SET name = ?4, at = ?3', name), db.prepare('DELETE FROM devices WHERE account = ?1 AND hash = ?2').bind(account, hash)]);
+    if (went === 'gone') await db.batch([one('INSERT INTO lost (account, hash, name, at, only) VALUES (?1, ?2, ?4, ?3, (SELECT only FROM devices WHERE account = ?1 AND hash = ?2)) ON CONFLICT (account, hash) DO UPDATE SET name = ?4, at = ?3, only = excluded.only', name), db.prepare('DELETE FROM devices WHERE account = ?1 AND hash = ?2').bind(account, hash)]);
     else if (went === 'sent') await one('UPDATE devices SET sent = ?3, failing = NULL, why = NULL WHERE account = ?1 AND hash = ?2').run();
     else await one('UPDATE devices SET failing = coalesce(failing, ?3), why = ?4 WHERE account = ?1 AND hash = ?2', went === 'refused' ? 'refused' : 'unreachable').run();
   } catch (e) { broke('push:device', e); }
 }
-/** Sends a note to an account's devices, all at once, and says how it went with each. (Whether it should go is ./notices.ts's to say, and nothing else calls this) */
-export async function notify(env: Env, d: Deps, account: string, n: Note, at: number, only?: string): Promise<Went[]> {
-  const { results } = await env.DB.prepare(`SELECT hash, name, sub FROM devices WHERE account = ?1${only ? ' AND hash = ?2' : ''}`).bind(...only ? [account, only] : [account]).all<{ hash: string; name: string; sub: string }>();
-  return Promise.all(results.map(async ({ hash, name, sub }) => {
+/** Which of someone's devices a note is for. What isn't about the weather is never for Weather by itself. */
+export const FOR = (weather: boolean) => weather ? '' : ' AND only IS NULL';
+/** Sends a note to an account's devices, all at once, and says how it went with each. `one`: only to this device, as it's being tried again. `all`: a test, which goes to every one of
+ *  them alike. (Whether it should go is ./notices.ts's to say, and nothing else calls this) */
+export async function notify(env: Env, d: Deps, account: string, n: Note, at: number, { one, all = false }: { one?: string; all?: boolean } = {}): Promise<Went[]> {
+  const { results } = await env.DB.prepare(`SELECT hash, name, sub, only FROM devices WHERE account = ?1${one ? ' AND hash = ?2' : FOR(all || n.kind === 'weather')}`).bind(...one ? [account, one] : [account]).all<{ hash: string; name: string; sub: string; only: string | null }>();
+  const send = (to: typeof results) => Promise.all(to.map(async ({ hash, name, sub }): Promise<Went> => {
     let s: Sent = 'refused'; try { s = await sendTo(env, d, JSON.parse(await reveal(env.KEEP_KEY, 'push', account, sub)) as Sub, n, at); } catch (e) { broke('push', e); }
     if (typeof s !== 'string') return { hash, name, went: 'later', seconds: s.again }; const went = { hash, name, went: s }; await stands(env, account, went, d.now()); return went;
   }));
+  const own = results.filter((r) => r.only), rest = results.filter((r) => !r.only); if (all || !own.length || !rest.length) return send(results);
+  // (Weather by itself has it first, and InFlite on the same phone isn't told again. All that says it's the same phone is what it's called, so if more are called that than Weather reached, they're all told)
+  const first = await send(own), had = (name: string) => first.filter((w) => w.name === name && w.went === 'sent').length, called = (name: string) => rest.filter((r) => r.name === name).length, second = await send(rest.filter((r) => called(r.name) > had(r.name)));
+  // (InFlite's had it there, so Weather's isn't tried again, or it'd come twice)
+  const [again, over] = [first.filter((w) => !(w.went === 'later' && second.some((o) => o.name === w.name && o.went === 'sent'))), first.filter((w) => w.went === 'later' && second.some((o) => o.name === w.name && o.went === 'sent'))]; for (const w of over) await stands(env, account, w, d.now());
+  return [...again, ...second];
 }

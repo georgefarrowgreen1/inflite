@@ -1,8 +1,9 @@
 // Where someone's told of rain and warnings, and whether of the sun on their panels: a sheet, opened from Weather's menu and from the
 // Notifications page, which has when, and whether at all. And the offer to be told from here, for someone the older InFlite still tells.
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { BodyOf } from '@inflite/contract';
 import { Banner, Button, Glyph, Label, Line, Row, Rows, Sheet, Stack, Switch, Text, say } from '@inflite/ui';
+import { ALONE, NAME } from '../../alone.ts';
 import { call, me, refresh, useRoute } from '../../data.ts';
 import { go } from '../../router.ts';
 import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx';
@@ -65,7 +66,7 @@ function useMove() {
   const move = () => { set(false); void doing.run(async () => {
     // (asked from the same tap, or a browser won't show its question)
     const here = notifying.state === 'off' || notifying.state === 'lost' ? await notifying.turn(true).catch(() => null) : notifying.state;
-    if (!await instead(here, () => call('weather.bring', { body: { yes: true } }), (c) => !!c.older)) return set(true); say('InFlite tells you about the weather from here now');
+    if (!await instead(here, () => call('weather.bring', { body: { yes: true } }), (c) => !!c.older)) return set(true); say(`${NAME} tells you about the weather from here now`);
   }, 'move'); };
   return { notifying, doing, need, move };
 }
@@ -75,7 +76,10 @@ const Go = ({ of }: { of: ReturnType<typeof useMove> }) => <Button disabled={!!o
 function Move({ older, sun }: { older: Older; sun: boolean }) { const of = useMove(); return <Stack gap={2}><Banner action={<Go of={of} />}>{olderSays(older, sun)}</Banner><Need of={of} /></Stack>; }
 /** At the top of Weather, once, for someone the older InFlite still tells and whose places are here. */
 export function Offer() {
-  const { data } = useRoute('weather.choices', me.value ? {} : null, { fresh: 60e3 }), older = data?.older, of = useMove(); if (!older?.ready || older.left) return null;
+  const { data } = useRoute('weather.choices', me.value ? {} : null, { fresh: 60e3 }), older = data?.older, of = useMove(), offered = !!older?.ready && !older.left, once = useRef(false);
+  // (at Weather's own address, with notifications on here, there's nothing to ask: it's Weather telling them of the weather, as it did. If it can't be done now the offer stays)
+  const self = !!ALONE && offered && of.notifying.state === 'on' && !me.value?.off?.includes('weather'); useEffect(() => { if (self && !once.current) { once.current = true; of.move(); } }, [self]);
+  if (!offered || self && !of.doing.error && !of.need) return null;
   const leave = () => void of.doing.run(async () => { await call('weather.bring', { body: { yes: false } }); await again(); say('Left as it is. It’s in “Rain and warnings” if you change your mind.'); }, 'leave');
   return <Stack gap={2}><Banner action={<Line gap={2}><Go of={of} /><Button kind="plain" disabled={!!of.doing.busy} onClick={leave}>Leave it</Button></Line>}>{olderSays(older, !!data?.olderSun)}</Banner><Need of={of} /></Stack>;
 }

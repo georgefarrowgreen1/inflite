@@ -2522,7 +2522,7 @@ Stop one. `hooks.remove`
 Notify this device. `push.on`
 
 - Who: signed in
-- Sent in the body: `{ endpoint: string, keys: { p256dh: string, auth: string }, device: string }`
+- Sent in the body: `{ endpoint: string, keys: { p256dh: string, auth: string }, device: string, only?: "weather" }`
 - Answer: `{ ok: true, id: string }`
 
 ### DELETE /v2/push
@@ -2545,7 +2545,7 @@ The key push subscriptions are made for. `push.key`
 The devices InFlite notifies, how each is doing, and what didn’t reach you. `push.list`
 
 - Who: signed in
-- Answer: `{ devices: ({ id: string, name: string, here: boolean, made: string, sent?: string, state: "ok" | "failing" | "lost" })[], missed: ({ id: string, at: string, title: string, body?: string, url: string, why: "lost" | "quiet" | "ride" })[] }`
+- Answer: `{ devices: ({ id: string, name: string, here: boolean, made: string, sent?: string, state: "ok" | "failing" | "lost", only?: "weather" })[], missed: ({ id: string, at: string, title: string, body?: string, url: string, why: "lost" | "quiet" | "ride" })[] }`
 
 ### POST /v2/push/test
 
