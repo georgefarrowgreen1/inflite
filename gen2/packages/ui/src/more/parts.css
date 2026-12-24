@@ -37,6 +37,10 @@
 .i-checks-is[data-state="done"] { color: var(--good); } .i-checks-is[data-state="now"] { color: var(--ink); } .i-checks-is[data-state="stuck"] { color: var(--bad); }
 .i-checks-end { position: relative; z-index: 1; flex: none; display: flex; align-items: center; gap: var(--s2); font-size: var(--t1); color: var(--mut); }
 .i-checks-end:not(:has(button, input, a)) { pointer-events: none; }
+/* (with big words on a small phone, what there is to press goes under them rather than breaking them) */
+.i-checks li:has(> .i-checks-end :is(button, a)) { flex-wrap: wrap; row-gap: 0; justify-content: flex-end; }
+.i-checks li:has(> .i-checks-end :is(button, a)) > .i-checks-in { flex-basis: 8rem; }
+.i-checks-end:has(button, a) { padding-block: 2px; }
 /* (where there's little room, where it's from goes under the words and in line with them, so that it's never what breaks them) */
 @media not all and (min-width: 700px) {
   .i-checks li:not(:has(> .i-checks-end :is(button, input, a))) { flex-wrap: wrap; row-gap: 0; }
