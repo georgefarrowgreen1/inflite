@@ -54,13 +54,14 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
   const found = [], say = (ok, what, how) => { found.push(ok ? { kind: 'done', what } : { kind: 'switch', what, how }); }, ask = askOf(site, run), live = site.name === 'live', { PARTS, stillThere } = await import('../packages/contract/src/older.ts');
   if (step !== 'settle') routesOf(site, step);
   const moved = async () => { const r = await ask('identity', "SELECT at FROM settings WHERE k = 'moved_at'"); return r && (r[0]?.at ?? 0); };
-  /** Whether nobody still has these parts only there, by what the front door last found (services/web/src/older.ts). A minute's answer, never an old one. */
-  const parts = async (names) => {
+  /** (`may`: how many the owner has said may be left. It gives how many there are) Whether nobody still has these parts only there, by what the front door last found (services/web/src/older.ts). A minute's answer, never an old one. */
+  const parts = async (names, may = 0) => {
     const rows = await ask('live', 'SELECT part, n, say, at FROM older_seen'); if (!rows) return say(false, 'What’s still only in the older InFlite couldn’t be read.', 'Try again. If it goes on, npm run ready says what’s wrong.');
     const had = new Map(rows.filter((r) => now - r.at <= 15 * MIN).map((r) => [r.part, r])), silent = names.filter((p) => !had.has(p)), left = names.map((p) => had.get(p)).filter((r) => r && r.n > 0);
     // (nobody's told of a part by its id: its name is the contract's)
     if (silent.length) say(false, `Whether anyone’s ${silent.length === names.length && names.length > 1 ? 'things are' : `${silent.map((p) => stillThere([], []).find((x) => x.part === p)?.say.split(':')[0] ?? p).join(', ')} is`} still only in the older InFlite isn’t known: nothing has said so in the last quarter of an hour.`, 'It’s looked at every ten minutes. Wait for the next, and try again.');
-    for (const r of left) say(false, r.say, 'Settings, People, on the owner’s page says whose, and can move them.'); if (!silent.length && !left.length) say(true, names.length > 1 ? 'Everyone’s things are here.' : 'Everyone’s is here.');
+    const n = left.reduce((sum, r) => sum + r.n, 0), ok = n > 0 && n <= may; for (const r of left) say(ok, `${r.say}${ok ? ' The owner has said to go on all the same.' : ''}`, `Settings, People, on the owner’s page says whose, and can move them.${may ? ` That’s more than the ${may} they said may be left.` : ''}`); if (!silent.length && !left.length) say(true, names.length > 1 ? 'Everyone’s things are here.' : 'Everyone’s is here.');
+    return n;
   };
   const everyone = async () => {
     const away = await ask('identity', FOUND), wait = away?.filter((x) => x.waits), n = wait?.length; if (!away) say(false, 'Whether everyone has been brought here couldn’t be read.', 'Try again.'); else if (n > 0) say(false, `${some(n, 'person', 'people')} in the older InFlite ${n === 1 ? 'hasn’t' : 'haven’t'} been brought here.`, 'Bring everyone on the owner’s page, and move their things.');
@@ -72,12 +73,12 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
       const at = (await ask('identity', "SELECT at FROM settings WHERE k = 'found_at'"))?.[0]?.at; say(at > now - DAY, at > now - DAY ? 'Everyone the stand-in has is here.' : 'Nobody has looked today who’s in the stand-in for the older InFlite.', 'node tools/older/accounts.mjs next looks for who’s there. Then bring them.');
     }
   };
-  /** Whether anybody has weather of their own in the older one and nobody here. `parts` can't say: it only knows of those who are here. (Ids alone, and only counted. Whoever has left here has it there too) */
-  const onlyThere = async () => {
+  /** Whether anybody has weather of their own in the older one and nobody here. `parts` can't say: it only knows of those who are here. `here`: how many of those have theirs only there, as whoever's left is left alike, and the owner's number is for them all. (Ids alone, and only counted. Whoever has left here has it there too) */
+  const onlyThere = async (here = 0) => {
     const theirs = await ask('web', OWN_WEATHER, 'bio-db'), ours = await ask('identity', 'SELECT gen1 FROM accounts WHERE gen1 IS NOT NULL'); if (!theirs || !ours) return say(false, 'Who has their weather only in the older InFlite couldn’t be read.', 'This sign-in to Cloudflare has to be able to read bio-db.');
-    const have = new Set(ours.map((x) => x.gen1)), n = theirs.filter((x) => !have.has(x.id)).length, until = word[step]?.without ?? 0, ok = !n || now < until && n <= without;
+    const have = new Set(ours.map((x) => x.gen1)), n = theirs.filter((x) => !have.has(x.id)).length, until = word[step]?.without ?? 0, ok = !n || now < until && n + here <= without;
     say(ok, n ? `${some(n, 'person has', 'people have')} places or notices in the older Weather, and no account here to bring them to.${ok ? ' The owner has said to go on all the same.' : ''}` : 'Nobody with an account has their weather only in the older InFlite.',
-      `Bring them here first, with their places. Or it’s the owner’s to say, knowing how many. ${now < until ? without ? `That’s more than the ${without} they said.` : 'They’ve said they may be left: add --without N, with how many.' : until ? `Their word on that ended on ${new Date(until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' })}.` : ''}`.trim());
+      `Bring them here first, with their places. Or it’s the owner’s to say, knowing how many. ${now < until ? without ? `${here ? `With the ${here === 1 ? 'one' : here} above, that’s` : 'That’s'} more than the ${without} they said.` : 'They’ve said they may be left: add --without N, with how many.' : until ? `Their word on that ended on ${new Date(until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' })}.` : ''}`.trim());
   };
   const signedOut = async () => {
     const n = (await ask('web', NOBODYS, 'bio-db'))?.[0]?.n; if (n !== 0) found.push({ kind: 'note', what: n ? `The older Weather also tells ${some(n, 'device')} with nobody signed in. ${n === 1 ? 'It’s' : 'They’re'} not in that count, which is of accounts. ${n === 1 ? 'It goes' : 'They go'} on being told until somebody presses “Turn them off” there.` : 'How many devices the older Weather tells with nobody signed in couldn’t be read. They’re not in that count, which is of accounts.' });
@@ -112,10 +113,11 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
     // (one that hasn't been heard from for sixty days may never be, and it's the same to live: services/live/src/older-left.ts)
     say(waits?.[0]?.n === 0, waits?.length ? waits[0].n ? `${some(waits[0].n, 'device')} still ${waits[0].n === 1 ? 'has' : 'have'} things to send.` : asleep ? `No device has anything left to send, but ${asleep === 1 ? 'one that hasn’t' : `${asleep} that haven’t`} been heard from for 60 days.` : 'No device has anything left to send.' : 'Whether devices still have things to send couldn’t be read.', 'node tools/switch.mjs live --look says how many. They send them when they’re next opened with a connection.');
   } else if (PART[step]) {
-    if (step in BY_ITSELF) await released(); await parts([PART[step]]);
+    const until = word[step]?.without ?? 0, may = now < until ? without : 0;
+    if (step in BY_ITSELF) await released(); const here = await parts([PART[step]], may);
     // (staging is practised in an afternoon)
     if (live) {
-      if (step === 'weather') { await onlyThere(); await signedOut(); }
+      if (step === 'weather') { await onlyThere(here); await signedOut(); }
       const r = await ask('live', `SELECT max(done) AS at FROM moves WHERE area = '${step}' AND state = 'moved'`), last = r?.[0]?.at ?? 0, long = step === 'chat' ? 35 * DAY : WEEK, said = step === 'chat' ? '35 days' : 'a week';
       // (what's said in the older Chat still comes here for 35 days, services/chat/src/move/bring.ts: until then somebody may be saying it there)
       const been = r && now - last >= long, told = r && !been && now < (word[step]?.week ?? 0);
