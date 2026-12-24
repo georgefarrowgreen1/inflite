@@ -4,6 +4,7 @@ import { askCommit, askWords, keptTo, lockChat, newAccountKey, newKeys, newPart,
 import { checkGen1 } from '../src/gen1.ts';
 import { knownAs } from '../src/store.ts';
 import { Authenticator } from './support/authenticator.ts';
+import { help, letterOf, lost, nowOn, owner, parts, use } from './support/owner.ts';
 import { answered, asking, carryOn, confirm, cookieOf, did, helped, invited, join, refused, resolved, signIn, trust, who, world, type Person, type World } from './support/people.ts';
 const codeOf = (r: Awaited<ReturnType<World['t']['call']>>) => r.ok ? 'fine' : r.error.code;
 async function addPasskey(w: World, a: Actor, p: { ak: Uint8Array }, o: { replaces?: string; bare?: boolean; on?: Authenticator } = {}) {
@@ -273,6 +274,10 @@ test('with no other way in, they stay signed in when the older account goes, and
   }
   // (an address that only came with an invitation may be someone else's, so nothing's sent there)
   const w = world(), x = await only(w); await found(w, x.id); await w.db.prepare('UPDATE accounts SET gen1_made = 1 WHERE id = ?').bind(x.id).run(); const n = await addPasskey(w, await who(w, x), { ak: new Uint8Array() }, { bare: true }); assert.deepEqual(n.r.ok && n.r.body, { id: n.id });
+});
+test('someone let back in who was only ever invited: their first passkey writes to no address that nobody’s shown is theirs', async () => {
+  for (const proved of [false, true]) { const w = world({ gen1: false }), ada = await owner(w), p = await lost(w, { email: 'maya@home.example', proved }), h = await help(w, ada.sys, p.id), [id, code] = parts(h.url ?? `#${h.post!.values.code}`); await nowOn(w, id); const cookie = cookieOf(await use(w, id, code)), n = await addPasskey(w, { ...await who(w, { cookie }), fresh: false }, { ak: new Uint8Array() }, { bare: true });
+    assert.ok(n.r.ok); assert.equal(letterOf(n.r)?.to, proved ? 'maya@home.example' : undefined); }
 });
 test('one passkey only, and not from a sign-in made afterwards, a token, or with another way in', async () => {
   const w = world(), x = await only(w), start = async (p: { cookie: string }) => w.t.call({ ...await who(w, p), fresh: false }, 'passkey.start'); await found(w, x.id, Date.now() + 1); await new Promise((ok) => setTimeout(ok, 5)); const later = await letIn(w, x); assert.equal(codeOf(await start(later)), 'confirm', 'made afterwards'); assert.equal(await refused(w.t.call({ ...await who(w, x), fresh: false, via: 'system' }, 'passkey.start')), 'confirm');
