@@ -107,13 +107,22 @@ ul, ol { list-style: none; }
 .i-dock svg { width: 22px; height: 22px; }
 .i-glyph { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; width: 22px; height: 22px; flex: none; }
 
-/* the orb: always means Ask, and never appears for any other reason */
-.i-orb { display: block; flex: none; width: var(--orb, 25px); aspect-ratio: 1; border-radius: 47% 53% 44% 56% / 54% 46% 55% 45%; background: radial-gradient(circle at 34% 30%, #fff 0 7%, #fff0 26%), radial-gradient(circle at 68% 58%, #fffbe9 0 5%, #fff0 24%), conic-gradient(from 210deg at 52% 54%, #6fb3c6, #f19ab4, #ee5b62, #f3a13b, #fbdc55, #f8efc4, #6fb3c6); }
-.i-orb[data-size="large"] { --orb: 112px; margin: 6px auto var(--s1); box-shadow: inset 0 0 40px #ffffff8c; }
-.i-orb[data-size="medium"] { --orb: 64px; box-shadow: inset 0 0 24px #ffffff8c; }
-.i-orb[data-busy] { animation: i-think 2.8s linear infinite; }
-@keyframes i-think { to { rotate: 360deg; } }
-@media (prefers-reduced-motion: reduce) { .i-orb[data-busy] { animation: none; opacity: .75; } }
+/* the orb: always means Ask, and never appears for any other reason. This is how it is at rest; orb-live.ts wakes it from here, and draws over it. It's drawn
+   at twice its size and shown at half, so that it's sharp on any screen. Its colours are blurred into one another, so that they don't meet at a point, and
+   only then cut to its shape, so that its edge is clean. For the blur to have something to take from past that edge, its box is a quarter larger than its
+   shape: the 10% all round, and corners that are eight tenths of 47% 53% 44% 56% / 54% 46% 55% 45% */
+.i-orb { --orb: 25px; position: relative; display: block; flex: none; width: var(--orb); aspect-ratio: 1; }
+.i-orb::before, .i-orb::after { content: ""; position: absolute; scale: .5; }
+.i-orb::before { inset: -75%; clip-path: inset(10% round 37.6% 42.4% 35.2% 44.8% / 43.2% 36.8% 44% 36%); filter: blur(calc(var(--orb) / 10)); background: var(--glow, none), conic-gradient(from 210deg at 51.6% 53.2% in oklab, var(--orb-1), var(--orb-2), var(--orb-3), var(--orb-4), var(--orb-5), var(--orb-6), var(--orb-1)); }
+.i-orb::after { inset: -50%; background: radial-gradient(circle at 34% 30%, #fff, #fffffff2 4%, #ffffffc4 8%, #ffffff80 13%, #ffffff3d 18%, #ffffff12 23%, #fff0 28%), radial-gradient(circle at 68% 58%, #fffbe9, #fffbe9e0 4%, #fffbe9a8 8%, #fffbe95e 13%, #fffbe926 18%, #fffbe90a 22%, #fffbe900 26%); }
+.i-orb[data-size] { --glow: radial-gradient(closest-side, #fff0 46%, #ffffff08 56%, #ffffff1c 66%, #ffffff38 74%, #ffffff54 82%); }
+.i-orb[data-size="large"] { --orb: 112px; margin: 6px auto var(--s1); }
+.i-orb[data-size="medium"] { --orb: 64px; }
+/* (room round it to swell into. What's under it goes once it's all here) */
+.i-orb canvas { position: absolute; z-index: 1; inset: -15%; width: 130%; height: 130%; opacity: 0; transition: opacity var(--calm); }
+.i-orb[data-live] canvas { opacity: 1; }
+.i-orb[data-live]::before, .i-orb[data-live]::after { opacity: 0; transition: opacity 0s var(--calm); }
+.i-orb[data-busy]:not([data-live]) { opacity: .75; }
 
 /* buttons: one lime per screen */
 .i-btn { min-height: var(--tap); padding: var(--s2) var(--s4); border-radius: var(--r-pill); background: var(--btn); font-weight: var(--bold); font-size: var(--t2); display: inline-flex; align-items: center; justify-content: center; gap: var(--s2); text-decoration: none; color: var(--ink); text-align: center; transition: scale var(--quick) var(--ease); }
