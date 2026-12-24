@@ -8,7 +8,7 @@ import { said, type Together } from '../journal.ts';
 import { commit, journalled, laid, Stale, type Write } from '../store.ts';
 import { giveBack, saidOf, theirs, type Theirs } from '../weather/older.ts';
 import { keyAt, keysHere, spotOf } from '../weather/places.ts';
-import { roofsFrom, sunBack } from '../weather/solar.ts';
+import { roofsFrom, sunBack, sunOf } from '../weather/solar.ts';
 import { count, listOf } from '../views/say.ts';
 import type { Mover } from './run.ts';
 
@@ -57,16 +57,17 @@ export async function holdsWeather(c: C): Promise<boolean> {
 
 /* ---- what stays behind, in words ---- */
 const names = (all: string[]) => listOf([...all.slice(0, 4).map((n) => `“${n.length > 40 ? `${n.slice(0, 39).trimEnd()}…` : n}”`), ...all.length > 4 ? [`${all.length - 4} more`] : []]);
-function leftOf(rows: Row[], there: Theirs | null): string[] {
+function leftOf(rows: Row[], there: Theirs | null, must: boolean): string[] {
   const raw = (r: Row) => (JSON.parse(r.raw) as { name?: string } | null)?.name || 'A place with no name', stuck = rows.filter((r) => r.state === 'stuck').map(raw), gone = rows.filter((r) => r.live === 0).length, out: string[] = [];
   const called = rows.flatMap((r) => { const { label } = JSON.parse(r.more) as { label?: string }; return r.kind === 'same' && r.live !== 0 && label && label.toLowerCase() !== raw(r).trim().toLowerCase() ? [[raw(r), label]] : []; });
   if (stuck.length) out.push(`${names(stuck)} ${stuck.length === 1 ? 'doesn’t say where it is, so it stays' : 'don’t say where they are, so they stay'} in the older InFlite.`);
   if (gone) out.push(`${gone} you’ve removed here ${gone === 1 ? 'is' : 'are'} left out.`);
   if (called.length) out.push(`${names(called.map(([n]) => n!))} ${called.length === 1 ? `is here already, as ${names([called[0]![1]!])}.` : 'are here already, by other names.'}`);
-  const s = there?.data.settings ?? null, own = activities(s).filter((a) => !ours(a) && typeof a.name === 'string').map((a) => a.name as string), told = there && saidOf(there), sun = !!there?.devices && roofsFrom(s).length > 0 && (s!.solar as { alert?: unknown }).alert !== false;
+  const s = there?.data.settings ?? null, own = activities(s).filter((a) => !ours(a) && typeof a.name === 'string').map((a) => a.name as string), told = there && saidOf(there), sun = !!there && sunOf(there);
   if (own.length) out.push(`${names(own)} ${own.length === 1 ? 'is an activity' : 'are activities'} InFlite hasn’t got, so ${own.length === 1 ? 'it stays' : 'they stay'} in the older Weather.`);
-  if (told) out.push('The older Weather still tells you of rain and warnings, until you have InFlite do it. That’s in Weather here.');
-  if (sun) out.push('The older Weather still tells you when the sun’s coming out on your solar panels, until you have InFlite do it. That’s in Weather here, under Solar panels.');
+  // (where it has to be here they come by themselves, or have stayed for a reason: which, and what they can do, is said there)
+  if (told) out.push(must ? 'The older Weather still tells you of rain and warnings. That’s in Weather here, under Rain and warnings.' : 'The older Weather still tells you of rain and warnings, until you have InFlite do it. That’s in Weather here.');
+  if (sun) out.push(`The older Weather still tells you when the sun’s coming out on your solar panels${must ? '' : ', until you have InFlite do it'}. That’s in Weather here, under Solar panels.`);
   return out;
 }
 
@@ -100,7 +101,7 @@ export const weather: Mover = async (c) => {
   /** Both sides of what can come, less what they've removed here since. `yes`: whether one counts as here. */
   const counted = (yes: (r: Row) => boolean) => { const its = new Map(rows.map((r) => [r.ref, r])), can = all.filter((f) => f.ok && its.get(f.ref)?.live !== 0), n = can.filter((f) => { const r = its.get(f.ref); return r && yes(r); }).length; return { there: can.length, here: n }; };
   // (once they're here, one that has been removed there since is still here, and counts as that)
-  const answer = (state: Said['state'], n: { there: number; here: number }, next: number | null, account?: Said['account']): Said => ({ state, parts: parts(n.there, n.here + (state === 'on' ? rows.filter((r) => isHere(r) && !all.some((f) => f.ref === r.ref)).length : 0)), stuck: rows.filter((r) => r.state === 'stuck').length, left: leftOf(all.flatMap((f) => rows.find((r) => r.ref === f.ref) ?? []), there), next, ...account ? { account } : {} });
+  const answer = (state: Said['state'], n: { there: number; here: number }, next: number | null, account?: Said['account']): Said => ({ state, parts: parts(n.there, n.here + (state === 'on' ? rows.filter((r) => isHere(r) && !all.some((f) => f.ref === r.ref)).length : 0)), stuck: rows.filter((r) => r.state === 'stuck').length, left: leftOf(all.flatMap((f) => rows.find((r) => r.ref === f.ref) ?? []), there, !!c.body.must), next, ...account ? { account } : {} });
 
   if (!on) {
     // Home, and units, are the account's, which is live's to change; and home counts only once the account has it.

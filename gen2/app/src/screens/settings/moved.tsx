@@ -104,8 +104,8 @@ function Calendars({ of: m, busy, onAgain }: { of: Move; busy: string; onAgain: 
     <Text size={2} tone="mut">{need.until}</Text>
     {open && by && <Sheet title={`Connect ${open.name || 'a calendar'}`} onClose={() => set(null)}><Text tone="mut">Its address is where you first got it: in the calendar app or on the website it came from.</Text><Connect of={by} called={open.name || undefined} onDone={() => { add((x) => [...x, open.id]); set(null); say(`${open.name || 'That calendar'} is connected`); void look(); }} /></Sheet>}</Stack>;
 }
-/** The morning summary isn't in the list of what moves: it's brought with a tap, where notifications are. The older one is asked each time, so not at every step of a move. */
+/** The morning summary isn't in the list of what moves: it's brought with a tap, where notifications are, or comes by itself where it has to be here. The older one is asked each time, so not at every step of a move. */
 function Morning({ going }: { going: boolean }) {
   const it = useRoute('notices.older', me.value?.has.gen1 && !going ? {} : null, { fresh: 60e3, hold: true }).data?.morning; if (!it || it.brought) return null;
-  return <div><Label>Moved separately</Label><Rows><Thing wrap glyph="bell" title="Your morning summary" detail={`The older InFlite sends it at ${it.at}. You can bring it here in Notifications.`} href="/settings/notifications" /></Rows></div>;
+  return <div><Label>Moved separately</Label><Rows><Thing wrap glyph="bell" title="Your morning summary" detail={`The older InFlite sends it at ${it.at}. ${it.self ? 'It comes from here by itself, once notifications are on here.' : 'You can bring it here in Notifications.'}`} href="/settings/notifications" /></Rows></div>;
 }

@@ -18,7 +18,7 @@ import { arrived, feed, isPart, livesHere, movingNow, settled } from './moves/di
 import { stopped as heldByFitness } from './moves/fitness.ts';
 import { MARKETS } from './moves/money.ts';
 import { later } from './moves/all.ts';
-import { bring, giveBack } from './moves/morning.ts';
+import { ABOUT, bring, giveBack, over, stays, type Over } from './moves/morning.ts';
 import { bringChoices, drop, release, reword, tell } from './notices.ts';
 import { exchange, goTo, renew, revoke, type OAuth, type Tokens } from './oauth.ts';
 import { fitnessTime, rides, type Lent } from './rides.ts';
@@ -118,7 +118,7 @@ export class Account {
     const alive = () => { if (signal.aborted) throw new Stopped(); };
     return {
       env: this.env, d: this.d, account: this.account, signal, recall: (k) => this.recall(k), remember: (k, v) => { alive(); if (v === null) this.forget(k); else this.remember(k, v); }, rang: (a) => this.markDone(`alert:${a}`), late: (at) => { alive(); if (Number(this.recall('alerts') ?? 0) > at) this.remember('alerts', String(at)); this.sooner('alerts', this.d.now()); }, ring: (t, at) => { alive(); this.sooner(t, at); },
-      put: (r, w) => moving.put(this.env, this.d.now(), r, w), halt: (id) => this.halt(id), finish: (id) => this.finish(id), leave: (id, keep) => this.leave(id, keep), spread: (touched) => this.spread(touched), news: () => this.noteConnections(),
+      put: (r, w) => moving.put(this.env, this.d.now(), r, w), halt: (id) => this.halt(id), finish: (id) => this.finish(id), leave: (id, keep) => this.leave(id, keep), spread: (touched) => this.spread(touched), news: () => this.noteConnections(), morning: async (actor) => { alive(); const r = await this.mornings(actor, 'itself'); if (typeof r !== 'string') return r; await this.spread([{ space: this.account, kind: 'account' }]); return null; },
       open: async (id, actor) => { const c = connectorOf(this.d, id), row = await rowOf(this.env, this.account, id); return { c, row, api: this.door(c, actor, row ? await this.open(row) : {}, signal, haul(), undefined, false, await this.older(id)) }; },
       push: async (c, actor, api) => { const h = haul(); try { const n = await this.pushOut(c, actor, api, h, alive); if (n) await this.log(c.id, 'changed', `Changed ${n === 1 ? 'one thing' : `${n} things`} there`, n); return h.later; } finally { await this.flush(h); } },
       follow: async (actor, url, name) => (await this.start(actor, 'calendar-link', { url }, '', name)).id!,
@@ -139,14 +139,24 @@ export class Account {
   answer(actor: Actor, area: MoveId, part: string, gone: 'keep' | 'remove', about?: string) { return moving.answer(this.hands(), actor, area, part, gone, about); }
   goBack(actor: Actor, area: MoveId) { return moving.goBack(this.hands(), actor, area); }
   stir(area: MoveId) { return moving.anew(this.hands(), area, true); }
-  /** The morning summary, brought here or given back: one press after another. */
-  mornings(actor: Actor, how: 'bring' | 'leave'): Promise<string | null> {
+  /** The morning summary, brought here or given back: one press after another, and what comes by itself in its turn (when to try that again). */
+  mornings(actor: Actor, how: 'bring' | 'leave' | 'itself'): Promise<string | number | null> {
     const go = async () => {
       if (this.removing) throw new Refused('cannot', 'This account is being deleted.');
       // (one that failed may have left ours on, and what's refused tells nobody: so its clock is set, and their screens told, from here)
-      try { if (how === 'bring') return await bring(this.env, this.d, actor); await giveBack(this.env, this.d, actor); return null; } catch (e) { this.tell([{ t: 'changed', kind: 'account', space: 'me' }]); throw e; }
+      try {
+        if (how !== 'leave' && stays(this.env)) {
+          const o = await over(this.env, this.d, actor, how === 'itself').catch((e) => { if (how === 'bring') this.sooner('move:notices', this.d.now() + MIN); throw e; });
+          if (o && typeof o === 'object') { await this.begins(o); return o.at; } if (how === 'itself') return o; if (o !== null) { this.sooner('move:notices', o); throw new Refused('busy', ABOUT); }
+        }
+        if (how === 'bring') return await bring(this.env, this.d, actor); await giveBack(this.env, this.d, actor); return null; } catch (e) { this.tell([{ t: 'changed', kind: 'account', space: 'me' }]); throw e; }
     };
     const mine = this.pressed.then(go); this.pressed = mine.catch(() => {}); return mine;
+  }
+  /** Theirs is off there, and ours is on: the day that theirs last came has had its one, whenever ours would be; and one that nobody sent, as it had stopped there and couldn't say so, is still worth sending for a while. */
+  private async begins({ at, came }: Over) {
+    const now = this.d.now(), { zone } = (await asking(this.env.IDENTITY, system(this.account), 'me.get')).body, last = nextAt(at, zone, now - DAY)!, day = dayThere(zone, now);
+    if (came !== null && dayThere(zone, came) === day) this.markDone(`morning:${day}`); else if (dayThere(zone, last) === day) this.remember('morning', String(last)); this.sooner('morning', now);
   }
   /** They've asked for this account to go, and nothing here tells them anything from now on. What was made quiet in the first generation is told of there again: by a timer, since there may be a lot of it, and as the one who asked, since nobody can be asked for later. */
   async depart(actor: Actor) { this.remember('departs', JSON.stringify({ since: this.d.now(), as: await keep(this.env.KEEP_KEY, 'departs', this.account, JSON.stringify(actor)) })); this.timer('rouse', this.d.now()); }

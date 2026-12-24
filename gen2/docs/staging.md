@@ -162,7 +162,7 @@ A photo left `short` is tried as often, and meanwhile Settings says your photo i
 The same again, with `weather`.
 
 1. Maya has six places. The first becomes her home, unless she has one here. Two in Whitby are close together, one is by the date line in Fiji, one has no name and goes by where it is, and one has a very long one. Her units come as well: °F with miles an hour.
-2. Turn notifications on, and have InFlite tell her of rain and warnings when Weather offers. The stand-in then has none to tell of: `node tools/practice.mjs weather back --env next` says so.
+2. Turn notifications on. With `weather:must`, rain and warnings then come here by themselves within a minute or two. Otherwise have InFlite tell her when Weather offers. The stand-in then has none to tell of: `node tools/practice.mjs weather back --env next` says so.
 3. Remove a place here, then add one there with `weather late`. The new one comes, and the one you removed doesn’t.
 4. Go back. The places stay here, and the stand-in tells her of rain and warnings again.
 

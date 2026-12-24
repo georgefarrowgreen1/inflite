@@ -44,7 +44,7 @@ const official = { up: true, warnings: [alert('wind', Date.now(), { onset: Date.
 let s: Stack, b: Browser, c: Scene, p: Page, out: string, tmp: string; const shots = process.env.SHOTS;
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), 'weather-')); out = shots ?? join(tmp, 'shots');
-  s = await stack({ entry: 'tests/e2e/hands.ts', outside: weather }); b = await launch(); c = await scene(s, b, { open: ['maya'] }); p = c.maya.device.page; c.maya.device.context.setDefaultTimeout(8000); await plainly();
+  s = await stack({ entry: 'tests/e2e/hands.ts', outside: weather, /* (it doesn't have to come, but where a test says so) */ vars: { live: { MOVES: '' } } }); b = await launch(); c = await scene(s, b, { open: ['maya'] }); p = c.maya.device.page; c.maya.device.context.setDefaultTimeout(8000); await plainly();
   c.maya.device.context.on('response', (r) => { if (r.headers()['x-frame-options']) asks[new URL(r.url()).pathname as keyof typeof asks]?.at.push(Date.now()); });
 }, { timeout: 120_000 });
 /** When she last had these from InFlite, and how many in a minute leave room for a test's own: nobody may ask for 60 of the one, or 30 of the other. These open a page every second or two, so now and then one waits for its turn. */
@@ -202,6 +202,14 @@ test('someone the older InFlite still tells is offered it here, once, and never 
     // (the answer's lost, when the older one may have stopped already: so what was turned on here stays on)
     await p.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' }); Object.assign(x, { older, lost: true }); await p.evaluate(() => hands.data.call('me.change', { body: { off: ['weather'] } }).then(hands.data.signedIn)); await open(p, '/weather'); await main.getByRole('button', { name: 'Tell me here instead' }).click(); await main.getByText(says).waitFor({ state: 'detached' }); await until(() => p.evaluate(() => hands.data.waiting.value), (n) => !n); await p.waitForTimeout(500); assert.deepEqual([await off(), x.brought], [[], [false, true, true, true]], 'asked for once more, as anything that’s lost is');
   } finally { await c.maya.device.context.unroute('**/v2/push'); await x.stop(); await c.maya.ok('me.change', '/v2/me', { method: 'PATCH', body: { off: [] } }); }
+});
+test('where Weather has to be here, what the older one tells comes by itself: it isn’t offered, and the sheet says so; what stayed there can still be asked for', { timeout: 60_000 }, async () => {
+  const older = { rain: ['Home'], warn: ['Lewes'], emails: false, ready: true, left: false }, says = 'The older InFlite still tells you about the weather: rain at Home; warnings at Lewes.', x = await choosing({ older }), { context } = c.maya.device; await context.route('**/v2/moves', (r) => r.request().method() === 'GET' ? r.fulfill({ json: { moves: [], must: { areas: ['weather'], show: false } } }) : r.fallback());
+  try {
+    await p.setViewportSize({ width: 1366, height: 860 }); const asked = p.waitForResponse('**/v2/moves'); await open(p, '/weather'); await asked; const sheet = p.getByRole('dialog'); await p.waitForTimeout(500); assert.equal(await p.locator('#main').getByText(says).count(), 0);
+    await menu(p, 'Tell me about rain and warnings'); await sheet.getByText(`${says} That comes from here by itself, once notifications are on here.`).waitFor(); assert.equal(await p.getByRole('button', { name: 'Tell me here instead' }).count(), 0); assert.deepEqual(await look(p, 'by-itself', out), []); await p.setViewportSize({ width: 1366, height: 860 }); await p.keyboard.press('Escape'); await sheet.waitFor({ state: 'detached' });
+    x.older = { ...older, rain: [], stays: true }; await open(p, '/weather'); await menu(p, 'Tell me about rain and warnings'); await sheet.getByText('The older InFlite still tells you about the weather: warnings at Lewes.').waitFor(); await sheet.getByRole('button', { name: 'Tell me here instead' }).waitFor(); assert.equal(await p.locator('#main').getByRole('button', { name: 'Leave it' }).count(), 0); await p.keyboard.press('Escape');
+  } finally { await context.unroute('**/v2/moves'); await x.stop(); }
 });
 test('a warning opened from a notice, one that’s over, and one that can’t be checked', { timeout: 60_000 }, async () => {
   const was = { ...official }; try {

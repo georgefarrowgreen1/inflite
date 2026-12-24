@@ -18,6 +18,7 @@ import { files } from './moves/files.ts';
 import { fitness } from './moves/fitness.ts';
 import { mail } from './moves/mail.ts';
 import { money } from './moves/money.ts';
+import { NOTICES, notices, ringNotices } from './moves/notices.ts';
 import { nothing, seek, theirs, unsaid, wondering } from './moves/nothing.ts';
 import { enlist, goes, isMust, keptSaid, mustOf, onward, retried, revive, toldOf, unheard, type Must } from './moves/must.ts';
 import { photo } from './moves/photo.ts';
@@ -57,6 +58,7 @@ export interface Hands {
   /** finishes a connection that's ending; or ends one, and what it gave stays or goes */ finish(id: string): Promise<void>; leave(id: string, keep: boolean): Promise<void>;
   /** connects a calendar by its address, and says which connection it is */ follow(actor: Actor, url: string, name: string): Promise<string>;
   spread(touched: Touched[]): Promise<void>; /** tells their screens to look again */ news(): void;
+  /** the morning summary, brought here with nobody pressing (./moves/morning.ts): when to try again, or null when it's done, or there's nothing to do */ morning(actor: Actor): Promise<number | null>;
 }
 /** Where a step got to, to be written down, and the seconds until the next: 0 straight away, null not until something asks. `was` is laid over what's there, and null takes a key away. */
 export type Went = Partial<Pick<MoveRow, 'state' | 'step' | 'there' | 'here' | 'late' | 'held' | 'left' | 'note'>> & { was?: Record<string, unknown>; needs?: Needs | null; again: number | null; /** the area's other parts, for one whose steps are all of it at once */ also?: Record<string, Omit<Went, 'again' | 'also'>> };
@@ -236,12 +238,14 @@ export async function visit(h: Hands, actor: Actor): Promise<void> {
     const back = rows.filter((r) => r.state === 'back'), must = isMust(h.env, area); if (must && actor.gen1 && mayMove(h.env, area, actor) && await enlist(h, area, rows, () => stir(h, area, m.parts))) any = true;
     if (actor.gen1 && (must || allows(h.env, area) === 'all') && mayMove(h.env, area, actor) && (!rows.length || back.length && back.every((r) => must || wasOf(r).off))) { await begin(h, area, m, { asked: {}, self: true }); any = true; }
   }
+  ringNotices(h, actor);
   // (whether there's anything there to offer them is asked afterwards, so that nothing they're doing waits for it)
   if (wondering(actor, any ? await rowsIn(h.env, h.account) : all, (a) => !!moverOf(h.d, a) && mayMove(h.env, a, actor), h.d.now())) h.ring(`move:${AREA}`, h.d.now());
 }
 /** Something a part was waiting for may have come: notifications on a device, a calendar connected by hand, or a connection carried on with. */
 export async function perhaps(h: Hands, needs: 'notify' | 'calendars' | 'resume'): Promise<void> {
   for (const r of await rowsIn(h.env, h.account)) if (wasOf(r).needs === needs || needs === 'notify' && r.state === 'moved' && r.step === 'hush') { const m = moverOf(h.d, r.area); if (m) stir(h, r.area, m.parts); }
+  if (needs === 'notify') ringNotices(h);
 }
 
 const SIGN_IN = 'Sign in to the older InFlite once to carry on.', signedOut = (r: MoveRow) => r.note === SIGN_IN;
@@ -259,7 +263,7 @@ function trouble(h: Hands, r: MoveRow, e: unknown, fails: number): Went {
 }
 /** The timer `move:<area>`: takes steps for a while, writes down where each got to, and says when to look again. One for an area this version doesn't know is let go. */
 export async function moveOn(h: Hands, area: string): Promise<number | null> {
-  if (area === AREA) return seek(h); const m = moverOf(h.d, area); if (!m) return null;
+  if (area === AREA) return seek(h); if (area === NOTICES) return notices(h); const m = moverOf(h.d, area); if (!m) return null;
   let rows = await rowsIn(h.env, h.account, area); if (!rows.length) return null;
   // (what has to come and has stopped is on a clock of its own)
   for (const r of rows) if (retried(h.env, r)) { const due = h.recall(nextKey(r)); if (due !== 'asked' && !(Number(due) > h.d.now())) { for (const k of [nextKey(r), failKey(r)]) h.remember(k, null); await revive(h.env, r); } }
