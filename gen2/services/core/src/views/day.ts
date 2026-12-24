@@ -14,6 +14,7 @@ import { typesFor, visible } from '../spaces.ts';
 import { cap, clip, count, dayName, distanceOf, firstLine, heightOf, lengthOf, listOf, money, possessive, sentence, timesOf } from './say.ts';
 import { owedAfter, type Payer } from './shares.ts';
 import { atNow, forecast, homeOf, outdoors, strip, type Forecast } from './weather.ts';
+import { recordFor } from '../weather/record.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, daysFrom, eachDay, happens, instantOn, nextBirthday, nextDay, shortOf, timeAt, touches, windowOf, zoneOr, type Once, type Repeat, type Short, type Window } from './when.ts';
 
 type Core = Handlers<'core', Env>; type Answer = AnswerOf<'day.get'>; type View = Answer['days'][number]; type Missing = Answer['missing'][number];
@@ -259,7 +260,7 @@ async function offersFor(db: D1Database, actor: Actor, now: number, missing: Mis
 /** The weather at home, when home and the days are ones a forecast covers. */
 async function homeWeather(env: Env, actor: Actor, w: Window, now: number, missing: Missing[], later?: (p: Promise<unknown>) => void): Promise<{ label: string; forecast: Forecast } | null> {
   if (w.to < now - DAY || w.from > now + 16 * DAY) return null; const home = await homeOf(env, actor, now); if (!home) return null;
-  try { return { label: home.label, forecast: atNow(await forecast(env, home, now, 'held', later), now) }; } catch { missing.push({ source: 'weather', label: 'Weather', message: 'The forecast isn’t answering, so the day has no weather.' }); return null; }
+  try { const f = atNow(await forecast(env, home, now, 'held'), now); later?.(recordFor(env, home, now, 'held')); return { label: home.label, forecast: f }; } catch { missing.push({ source: 'weather', label: 'Weather', message: 'The forecast isn’t answering, so the day has no weather.' }); return null; }
 }
 
 export const dayViews: Pick<Core, 'day.get'> = {

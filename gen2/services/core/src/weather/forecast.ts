@@ -5,7 +5,6 @@ import { Refused, type AnswerOf, type UnitsKept } from '@inflite/contract';
 import { iso, type Context } from '@inflite/server';
 import { broke, type Env } from '../env.ts';
 import { DAY, HOUR, MIN, dayAt, isZone, timeAt } from '../views/when.ts';
-import { recordFor } from './record.ts';
 import { BESIDE, take, turnedAway, type Purse } from './budget.ts';
 import { FALLS, QUARTER, sayRain, what } from './say.ts';
 import { pressed } from './units.ts';
@@ -105,9 +104,9 @@ export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a
 export const needed = (by: By) => by.wind !== 1 || by.temp.some((x) => x !== 0);
 /** How long the record there stands before it's worked out afresh, and how long after that it still does, if nobody has looked. */
 export const RECORD = { fresh: 12 * HOUR, stale: 7 * DAY };
-/** What it usually gets wrong here, from what's kept: a forecast never waits for it to be worked out. `due`: it ought to be, now that someone has asked about here. */
-async function usuallyWrong(db: D1Database, spot: { lat: number; lon: number }, now: number): Promise<{ by: By | null; due: boolean }> {
-  try { const r = await db.prepare('SELECT value, until FROM cache WHERE key = ?1 AND until > ?2').bind(recordKey(spot), now).first<{ value: string; until: number }>(); return { by: r ? (JSON.parse(r.value) as { by?: By } | null)?.by ?? null : null, due: !r || r.until - RECORD.stale <= now }; } catch (e) { broke('weather:record', e); return { by: null, due: false }; }
+/** What it usually gets wrong here, from what's kept: a forecast never waits for it to be worked out. */
+async function usuallyWrong(db: D1Database, spot: { lat: number; lon: number }, now: number): Promise<By | null> {
+  try { const v = await db.prepare('SELECT value FROM cache WHERE key = ?1 AND until > ?2').bind(recordKey(spot), now).first<string>('value'); return v ? (JSON.parse(v) as { by?: By } | null)?.by ?? null : null; } catch (e) { broke('weather:record', e); return null; }
 }
 /** Each hour from now on, by what's usually wrong at that time of day, eased in over three hours from how it is now; and the days as their warmest and coldest hours went. Pure. */
 export function corrected(f: Forecast, by: By, now: number): Forecast {
@@ -129,12 +128,10 @@ export async function asItWas(db: D1Database, spot: { lat: number; lon: number }
   const cell = cellOf(spot), keys = [12, 24, 36].map((h) => halfDay(cell, now - h * HOUR)), { results } = await db.prepare('SELECT value FROM cache WHERE key IN (SELECT value FROM json_each(?1)) AND until > ?2').bind(JSON.stringify(keys), now).all<{ value: string }>();
   const off = (t: Then) => Math.abs(now - t.at - DAY); return results.map((r) => JSON.parse(r.value) as Then).filter((t) => off(t) <= 12 * HOUR).sort((a, b) => off(a) - off(b))[0] ?? null;
 }
-/** Everything known about a spot's weather: yesterday, today and the next fifteen days. `purse`: whose allowance it's asked from. `later`: someone's looking at it, so how close
- *  it's been there is worked out as well, after they've been answered, for the next time. */
-export async function forecast(env: Env, spot: { lat: number; lon: number }, now: number, purse: Purse, later?: (p: Promise<unknown>) => void): Promise<Forecast> {
+/** Everything known about a spot's weather: yesterday, today and the next fifteen days. `purse`: whose allowance it's asked from. */
+export async function forecast(env: Env, spot: { lat: number; lon: number }, now: number, purse: Purse): Promise<Forecast> {
   const cell = cellOf(spot), { lat, lon } = cell, [f, wrong] = await Promise.all([kept(env.DB, `wx2:${lat},${lon}`, now, 30 * MIN, 6 * HOUR, async () => { const f = shape(await ask(env.DB, `${(env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&current=${FIELDS.current}&hourly=${FIELDS.hourly}&daily=${FIELDS.daily}&minutely_15=${FIELDS.soon}&forecast_minutely_15=20&past_days=1&forecast_days=16&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh`, purse, { cost: 5 }), now); await keepAsWas(env.DB, cell, f); return f; }), usuallyWrong(env.DB, spot, now)]);
-  if (wrong.due) later?.(recordFor(env as WeatherEnv, spot, now, purse).catch(() => { /* another time */ }));
-  return byQuarter(wrong.by ? corrected(f, wrong.by, now) : f, now);
+  return byQuarter(wrong ? corrected(f, wrong, now) : f, now);
 }
 /** The forecast as it is at this moment, with one story for now and for the hour it's in. What was measured stands until the
  *  clock is in a later hour, and then it's what that hour says. Rain that's still to come this hour is said to be coming. */

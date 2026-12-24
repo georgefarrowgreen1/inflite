@@ -55,8 +55,12 @@ export async function recordAt(env: WeatherEnv, spot: { lat: number; lon: number
     return null;
   });
 }
-/** The same, for a forecast that's just been read. Once in half an hour at the most, so that a source that's down isn't asked by everyone who looks. */
-export async function recordFor(env: WeatherEnv, spot: { lat: number; lon: number }, now: number, purse: Purse): Promise<void> { if (await count(env.DB, `${recordKey(spot)}:tried:${Math.floor(now / (30 * MIN))}`, 1, 1, now + HOUR) !== null) await recordAt(env, spot, now, purse); }
+/** The same, for whoever's looking at the forecast there: after they've been answered, for the next time, if it's due. Once in half an hour at the most, so that a source that's down isn't asked by everyone who looks. */
+export async function recordFor(env: WeatherEnv, spot: { lat: number; lon: number }, now: number, purse: Purse): Promise<void> {
+  try {
+    if (await env.DB.prepare('SELECT 1 FROM cache WHERE key = ?1 AND until > ?2').bind(recordKey(spot), now + RECORD.stale).first() || await count(env.DB, `${recordKey(spot)}:tried:${Math.floor(now / (30 * MIN))}`, 1, 1, now + HOUR) === null) return; await recordAt(env, spot, now, purse);
+  } catch { /* another time */ }
+}
 
 export const recordView: Pick<Handlers<'core', Env>, 'weather.record'> = {
   'weather.record': async (c: Context<'weather.record', Env>) => { const r = await recordAt(c.env, c.query, +c.now, purseFor(c.actor)); return { record: r && { station: r.station, km: r.km, days: r.days, high: r.high, low: r.low, corrected: r.corrected } }; },
