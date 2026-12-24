@@ -18,7 +18,7 @@ import { Gone } from '../parts/state.tsx';
 import { putUp } from '../parts/uploads.ts';
 import { Kept, LookOnly, MoveSheet, useSpaces, useWhyNot } from '../parts/where.tsx';
 import { Because, History } from '../parts/why.tsx';
-import { OnlyShown, closePane, go, useTitle, type ScreenProps } from '../router.ts';
+import { OnlyShown, at, closePane, go, useTitle, type ScreenProps } from '../router.ts';
 import { linesOf } from '@inflite/client/words.ts';
 import { PictureSheet, SealSheet, UnsealSheet } from './note/sheets.tsx';
 import Settle from '../settle.tsx';
@@ -26,7 +26,7 @@ import Settle from '../settle.tsx';
 const writes = (i: { type: string; data: unknown }) => i.type === 'document' && ['note', 'list'].includes((i.data as { kind: string }).kind);
 export default function Note({ params }: ScreenProps) {
   const { item } = useItem(params.id!), to = item && !writes(item) ? hrefOf(item) : null; useEffect(() => { if (to) go(to, { replace: true }); }, [to]);
-  if (item === undefined || to) return <Waiting lines={4} label="Opening it" />; if (!item) return <Gone what="This note" href="/library" back="Go to Library" />;
+  if (item === undefined || to) return <Waiting lines={4} label="Opening it" />; if (!item) return <Gone what={at.peek().path.startsWith('/list/') ? 'This list' : 'This note'} href="/library" back="Go to Library" />;
   const doc = item as Doc; return doc.sealed ? <Shut key="sealed" item={doc} /> : <Open key="open" item={doc} />;
 }
 function Open({ item }: { item: Doc }) { const fixed = useWhyNot(item), { ready } = useSpaces(); useTitle(item.title || 'Untitled'); return fixed ? ready || item.readonly ? <Read item={item} /> : <Waiting lines={4} label="Opening it" /> : <Write item={item} begun={wordsOf(item)} />; }

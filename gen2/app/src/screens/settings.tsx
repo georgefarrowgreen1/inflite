@@ -55,7 +55,7 @@ const SECTIONS: Record<string, { title: string; of: Section | null; lead?: strin
 };
 export default function Settings({ params, query, pane }: ScreenProps) { return pane ? <Part name={params.section ?? ''} query={query} /> : <List />; }
 function Part({ name, query }: { name: string; query: Record<string, string> }) {
-  const who = me.value, found = Object.hasOwn(SECTIONS, name) ? SECTIONS[name] : undefined, s = found && (!found.only || who && found.only(who)) ? found : undefined; useTitle(s?.own ? null : s?.of ? s.title : 'Settings'); if (!s?.of) return <Gone what="That setting" href="/settings" back="Go to Settings" />;
+  const who = me.value, found = Object.hasOwn(SECTIONS, name) ? SECTIONS[name] : undefined, s = found && (!found.only || who && found.only(who)) ? found : undefined; useTitle(s?.own ? null : s?.of ? s.title : 'Settings'); if (!s?.of) return <Gone what="That setting" href="/settings" back="Go to Settings" why="They’re all in the list." />;
   if (name === 'spaces' && query.space) return <OneSpace key={query.space} id={query.space} />; const Of = s.of; return s.own ? <Of key={name} query={query} /> : <Detail title={s.title} lead={s.lead}><Of key={name} query={query} /></Detail>;
 }
 

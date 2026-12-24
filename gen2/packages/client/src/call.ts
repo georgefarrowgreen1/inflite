@@ -66,6 +66,8 @@ export function caller(d: CallDeps): Call {
     const e = (body as { error?: { code?: ErrorCode; message?: string; current?: number; field?: string; retry?: number; request?: string } } | undefined)?.error;
     // (an answer that isn't ours: a gateway's own page, or a network that wants signing in to)
     if (!e?.code || !(e.code in messages)) throw new CallFailed(r.status === 429 ? 'slow_down' : r.status >= 500 ? 'busy' : 'broken');
+    // (an address with a part that can't be one, as when a link's been cut short, is of something that isn't here: trying again wouldn't help)
+    if (!write && e.code === 'bad_request' && e.field && e.field in ((ask as { params?: object })?.params ?? {})) throw new CallFailed('not_found');
     const { message, ...more } = e; throw new CallFailed(e.code, message, more);
   };
 }
