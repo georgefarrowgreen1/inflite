@@ -10,4 +10,8 @@ test('a page that’s stopped answering fails the step that was waiting for it, 
   await p.evaluate(() => { setTimeout(() => { for (;;); }, 50); }); await new Promise((r) => setTimeout(r, 300));
   await assert.rejects(p.evaluate(() => document.title), /page\.evaluate\(\(\) => document\.title\) on data:.* isn’t back after \d+ s, and the page doesn’t answer/); await assert.rejects(p.emulateMedia({ colorScheme: 'dark' }), /page\.emulateMedia\(\{"colorScheme":"dark"\}\)/); assert.match(told.join('\n'), /Pages’ processes: .*\d+ R \d+%/);
 });
+test('one that goes somewhere while it’s being asked says where, and that it was opened again', { timeout: 30_000 }, async () => {
+  const c = await b.newContext(), q = await c.newPage(); await c.route('http://here.example/**', (r) => r.fulfill({ contentType: 'text/html', body: '<h1>Weather</h1>' })); await q.goto('http://here.example/weather');
+  await assert.rejects(q.evaluate(() => new Promise(() => { setTimeout(() => { location.reload(); }, 50); })), /context was destroyed.* It went to http:\/\/here\.example\/weather \d+ ms ago, then http:\/\/here\.example\/weather \d+ ms ago\. Now: \{"type":"reload".*"says":"Weather"/); await c.close();
+});
 test('and one beside it is as it was', { timeout: 30_000 }, async () => { const c = await b.newContext(), q = await c.newPage(); await c.setOffline(true); assert.equal(await q.evaluate(() => navigator.onLine), false); await c.setOffline(false); await c.close(); });
