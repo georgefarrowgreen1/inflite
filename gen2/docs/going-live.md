@@ -282,6 +282,8 @@ Codes, invitations, and word of what’s happened to an account. `inflite.ai` is
 
 **Then, each with a yes of its own:**
 
+From 3.0.0 `MOVES` has `mail:must` in it. Then 4 to 6 are done by themselves once the older Mail is joined, and only 7 to 9 are left.
+
 3. **Release 2.3 without Mail in `MOVES`.** Nothing about mail changes for anyone.
 4. **Release again with that, and with `mail:owner` in `MOVES`**, for `live` in `services/live/wrangler.jsonc`. The owner then finds “Copy my mail” in Settings, From the older InFlite. Copying only reads there, and can be done as often as you like.
 5. **Compare.** The page counts both sides. Go on only when it says “Everything matches”.
@@ -393,14 +395,14 @@ Go back if people can’t sign in, if anything’s missing that was there before
 
 From 2.1, what people have in the first generation can move its home here, one area at a time ([moving across](moving-across.md) says what comes and what stays). Nothing there is deleted, and it can be undone, but not what has moved with `must`.
 
-`MOVES`, in `services/live/wrangler.jsonc`, is the one switch. On the live site it says only what the owner has said yes to: from 2.6.1, the diary, files, a photo, places and training, for the owner alone. Each part is an area and who it’s for:
+`MOVES`, in `services/live/wrangler.jsonc`, is the one switch. On the live site it says only what the owner has said yes to. From 2.6.1 that was the diary, files, a photo, places and training, for the owner alone. From 3.0.0 it’s `must` for everything that moves, on staging too: `diary:must,files:must,photo:must,weather:must,fitness:must,money:must,mail:must,chat:must`. So the steps below, and those for mail, money and training in sections 5, 8 and 9, are from before 3.0.0. With it nobody presses Move, Switch or Go back, and all that’s left to do by hand is what “When it has to come” ([moving across](moving-across.md)) says is somebody’s own. Each part is an area and who it’s for:
 
 | Say | And |
 | --- | --- |
 | `diary:owner` | It’s offered to the owner, and to nobody else |
 | `diary:ask` | It’s offered to everyone who has something there, and moves when they press Move |
 | `diary:all` | It begins by itself, the next time each person opens InFlite |
-| `diary:must` | The same, and it goes on to the end by itself. They’re told on one page, with nothing to refuse, and nobody can take it back, the owner included ([moving across](moving-across.md), “When it has to come”). `astra:must` may be said, and moves nothing yet |
+| `diary:must` | The same, and it goes on to the end by itself. They’re told on one page, with nothing to refuse, and nobody can take it back, the owner included ([moving across](moving-across.md), “When it has to come”). `astra:must` may be said, and moves nothing yet, so it isn’t |
 
 Whoever has something that may move is offered all of it in one press: as they come in for the first time, or at the top of their Day ([moving across](moving-across.md), “All of it at once”). That goes with `ask`. With `all` or `must`, it begins before they’ve said anything. While `MOVES` is empty nobody’s offered anything, and an area added later is offered to people who said “Not now” to the others.
 
@@ -497,7 +499,7 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 | 2.8.4 | Nothing | As 2.8.3, and only the app changes: the orb that means Ask is alive, and still where there’s no graphics chip or somebody would rather nothing moved. (2.5.3 had it for a few minutes, and 2.6.1 to 2.8.3 were made without it.) No database changes, so it can go back to 2.8.3 |
 | 2.8.6 | Nothing | An iPhone is no longer asked to make the page shorter for its keyboard: from iOS 27.3 it could stay short once the keyboard had gone, with the places halfway up the screen. No database changes, so it can go back to 2.8.4. |
 | 2.9.0 | Nothing | As 2.8.6, and nobody new here is offered a move of nothing: live asks the older InFlite whether it holds anything of theirs, and says nothing until that’s known. The move’s page never says more is here than live knows. Ask reads every hour of the day it’s asked about before it calls it dry. Fitness has five small mends, pacing goes again when InFlite was too busy for it, and a tab is named for what’s open. No database changes, so it can go back to 2.8.6. |
-| A fortnight later | `fitness:ask` | Everyone else is offered it, and it moves when they say so |
+| 3.0.0 | `must`, for everybody and everything that moves (section 8) | Everyone’s training is copied as they come in, and used here once it all agrees. What comes out differently is said, and used |
 | Later in 2.4 | | Astra’s own pages |
 | The last of 2.4 | | The older pages come out. Only once everyone has switched, nobody has gone back for a fortnight, and Astra has been open to all for a month |
 
@@ -556,7 +558,7 @@ From 3.0.0 InFlite 2 is at `inflite.ai`, and whoever signs in there has their th
 | | Whose | What | How long it’s good for | If it’s wrong |
 | --- | --- | --- | --- | --- |
 | 1 | Builder | 3.0.0 on staging, with `must` for each area in `MOVES`, and the practice there: `node tools/practice.mjs home --env next`, and `home done` once it’s all been seen | A fortnight, on the computer it was done on | Put staging back a release: `node tools/release.mjs next --back FILE` |
-| 2 | Builder, once the owner says yes | 3.0.0 on live (section 3), with `must` in live’s `MOVES` too: `diary:must,files:must,photo:must,weather:must,money:must,fitness:must,astra:must,chat:must,mail:must`. Whoever signs in at `2.inflite.ai` is moved from now | Until the next release | `node tools/release.mjs live --back FILE` |
+| 2 | Builder, once the owner says yes | 3.0.0 on live (section 3), with `must` in live’s `MOVES` too, as it’s kept: `diary:must,files:must,photo:must,weather:must,fitness:must,money:must,mail:must,chat:must`. The older Mail has to be joined first (section 5, “Once, before step 4”), its database by its id: the release stops until it is. Whoever signs in at `2.inflite.ai` is moved from now | Until the next release | `node tools/release.mjs live --back FILE` |
 | 3 | Builder | Look for who’s in the older InFlite: `node tools/older/accounts.mjs live`. Run the command it prints, which tells InFlite of them. It reads ids alone | A day, so do it on the day | Look again |
 | 4 | **Owner** | Settings, People, the page about the older InFlite: press **Bring people across** until nobody’s left. It asks for a passkey. No release can do this | For good. Somebody who joins the older one later needs 3 and 4 again | Whoever couldn’t be brought is shown there. Press again |
 | 5 | Builder | Ten minutes later, look without changing anything: `node tools/switch.mjs live home`. It says everything still in the way, and how many people have things only in the older InFlite | A quarter of an hour | It names what to do for each |
