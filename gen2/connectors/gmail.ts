@@ -1,8 +1,8 @@
 // Gmail, by its own API: the last three months, then what its history says has arrived. If they want it kept in step,
 // what's read and archived here is read and archived there, and the other way about. What it asks for can't delete
 // anything for good, and nothing here moves anything to its bin.
-import { connector, oauth, Refused, type Api, type Mark, type Pull } from '@inflite/contract';
-import { json } from './lib/json.ts';
+import { connector, oauth, Refused, TryLater, type Api, type Mark, type Pull } from '@inflite/contract';
+import { json, slow } from './lib/json.ts';
 import { MB, notice } from './lib/letter.ts';
 import { cursorOf, each } from './lib/text.ts';
 import { DAY } from './lib/time.ts';
@@ -57,10 +57,11 @@ export default connector({
     const c = cursorOf<Cursor>(since); if (!c.history || c.day !== undefined) return first(api, c);
     let { history, page, todo = [] } = c, there: Mark[] = [];
     if (!todo.length) {
-      const { status, body: h } = await json<History>(api, `${API}/history?startHistoryId=${encodeURIComponent(history)}&historyTypes=messageAdded${api.mirror ? '&historyTypes=labelAdded&historyTypes=labelRemoved' : ''}&maxResults=500${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`, { take: [404] });
+      const { status, body: h } = await json<History>(api, `${API}/history?startHistoryId=${encodeURIComponent(history)}&historyTypes=messageAdded&historyTypes=labelRemoved${api.mirror ? '&historyTypes=labelAdded' : ''}&maxResults=500${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`, { take: [404] });
       // (it keeps about a week of history. Past that, it's all looked at again, and mail knows what it already has)
       if (status === 404) return first(api, {});
-      todo = [...new Set((h.history ?? []).flatMap((x) => x.messagesAdded ?? []).map((x) => x.message.id))]; there = changed(h.history ?? []); page = h.nextPageToken; if (!page) history = h.historyId ?? history;
+      // (one taken out of its spam or its bin was passed over when it came. Mail knows one that it has already)
+      todo = [...new Set((h.history ?? []).flatMap((x) => [...x.messagesAdded ?? [], ...(x.labelsRemoved ?? []).filter((l) => l.labelIds?.some((k) => k === 'SPAM' || k === 'TRASH'))]).map((x) => x.message.id))]; there = changed(h.history ?? []); page = h.nextPageToken; if (!page) history = h.historyId ?? history;
     }
     const now = todo.slice(0, MANY), rest = todo.slice(await copy(api, now)), more = !!rest.length || !!page;
     // (after they're copied, or one that's come and been read since the last look would be told of before it's here. One still to be copied says for itself)
@@ -79,7 +80,8 @@ export default connector({
     const head = new TextDecoder('latin1').decode(raw.subarray(0, 65536)).split(/\r?\n\r?\n/)[0]!, id = /^message-id[ \t]*:\s*<([^<>\s]+)>/im.exec(head)?.[1];
     if (id && (await json<Ids>(api, `${API}/messages?q=${encodeURIComponent(`in:sent rfc822msgid:${id}`)}`)).body.messages?.length) return;
     // (it's sent to everyone in To, Cc and Bcc, and Gmail takes Bcc out of what they get)
-    const r = await api.fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media', { method: 'POST', headers: { 'content-type': 'message/rfc822' }, body: raw as Uint8Array<ArrayBuffer> }); await r.body?.cancel();
+    const r = await api.fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media', { method: 'POST', headers: { 'content-type': 'message/rfc822' }, body: raw as Uint8Array<ArrayBuffer> }), said = r.status === 403 ? await r.text() : void await r.body?.cancel();
+    if (said && slow.test(said)) throw new TryLater(120, 'it has sent as much as it will for now');
     if (r.status === 413) throw new Refused('cannot', 'It’s too big for Gmail. Send fewer files, or share them from Files.');
     if (r.status >= 400 && r.status < 500) throw new Refused('cannot', 'Gmail wouldn’t send it. Check the addresses.'); if (!r.ok) throw new Refused('cannot', 'InFlite couldn’t confirm it was sent. Look in your Sent folder before you send it again.');
   },
