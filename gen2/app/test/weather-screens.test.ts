@@ -1,7 +1,7 @@
 // The words on Weather's own screens: good times, what's changed, the time of year, and being told of rain and warnings.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { ALSO, OUTINGS, againstSays, aroundUsual, changedOf, covers, eventOf, goodOf, looksFor, noneSays, normalOf, recordSays, usualSays, whenOf, type More } from '../src/screens/weather/outings.ts';
-import { LEFT, headed, olderSays, olderToo, quietSays, sunToo, turned, whatOf, whereOn, type Chosen } from '../src/screens/weather/telling.ts';
+import { LEFT, headed, olderComes, olderSays, olderToo, quietSays, sunToo, turned, whatOf, whereOn, type Chosen } from '../src/screens/weather/telling.ts';
 import { METRIC, type Units } from '../src/parts/sky.ts';
 import { OUTINGS as CORE } from '../../services/core/src/weather/times.ts';
 const Z = 'Europe/London', at = (s: string) => Date.parse(`2026-12-${s}:00Z`), iso = (s: string) => new Date(at(s)).toISOString(), US: Units = { temp: 'f', speed: 'mph', rain: 'in', distance: 'mi', pressure: 'inhg' }, NOW = at('21T10:05');
@@ -26,6 +26,11 @@ test('what’s changed, and the time of year, are only said on the day they’re
   assert.equal(changedOf(m, NOW, Z, NOW + 36e5)!.days.length, 2); assert.equal(changedOf(m, NOW, Z, at('22T09:00')), null); assert.equal(changedOf(m, at('21T23:50'), Z, at('22T00:10')), null, 'tomorrow is today by then'); assert.equal(changedOf(more(), NOW, Z, NOW), null); assert.ok(normalOf(m, NOW, Z, NOW + 36e5)); assert.equal(normalOf(m, at('21T23:50'), Z, at('22T00:10')), null);
   assert.equal(usualSays(m.normal!, METRIC), 'The high’s usually 5° to 11°. It rains on about 4 days in 10. Warmest 15° in 2015, coldest −6° in 2010. From 30 years, 1996 to 2025.'); const dry = usualSays({ ...m.normal!, wet: .02, record: undefined }, US); assert.match(dry, /41° to 52°\. It hardly ever rains\. From/); assert.match(usualSays({ ...m.normal!, wet: .97 }, METRIC), /nearly every day/); assert.match(usualSays({ ...m.normal!, wet: .1 }, METRIC), /about 1 day in 10/);
   assert.deepEqual(aroundUsual(m.normal!), { from: -1, to: 17 }); assert.deepEqual(['yesterday', 'this morning', 'earlier today', 'Monday'].map((x) => /it said (.*)\.$/.exec(againstSays(x))![1]), ['yesterday', 'this morning', 'earlier today', 'on Monday']);
+});
+test('where Weather has to be here, what the older one still tells them of comes by itself: no button, and what it’s waiting for', () => {
+  const o = { rain: ['Home'], warn: ['Home', 'Lewes'], emails: true, ready: true, left: false }, what = 'The older InFlite still tells you about the weather: rain at Home; warnings at Home and Lewes.', gone = ' Its emails stop then, as InFlite sends notifications only.';
+  assert.equal(olderComes(o, false, 'off'), `${what} That comes from here by itself, once notifications are on here.${gone}`); assert.equal(olderComes({ ...o, emails: false }, true, 'on'), `${what} It tells you when the sun’s coming out on your solar panels too. All of that comes from here by itself soon.`);
+  assert.equal(olderComes({ ...o, rain: [], warn: [] }, false, 'on'), 'The older InFlite still emails you official warnings. That comes from here by itself soon. Its emails stop then, as InFlite sends notifications only.');
 });
 test('where someone’s told of rain and warnings, in a line, and a place turned on and off', () => {
   const places: Chosen['places'] = [{ key: 'home', label: 'Reading' }, ...['Lewes', 'Whitby', 'Dorking'].map((label) => ({ key: `itm_${label}`, label }))], on = (rain: string[], warn: string[], sun = false) => whereOn({ places, choices: { rain, warn, outings: [], also: [], roofs: [], sun, commute: null, page: null } });

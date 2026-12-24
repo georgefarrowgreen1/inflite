@@ -44,7 +44,7 @@ test('whoever has said already is left as they are: to leave it, or to have it h
   const y = await maya({ MOVES: 'weather:all' }); await y.on(); await y.w.pass(HOUR); assert.deepEqual([y.told(), await y.chosen()], [y.was, NONE], 'where it doesn’t have to be here, it waits to be pressed'); await y.bring(); await y.ask('weather.choose', { rain: [], warn: [], sun: false }); y.w.env.MOVES = MUST; const n = y.kept().ver; await y.visit(); await y.w.pass(HOUR); assert.deepEqual([await y.chosen(), y.kept().ver], [NONE, n]);
 });
 test('somebody who’s turned weather’s notices off here would hear it from nobody, so the older one goes on until they’re on', async () => {
-  const x = await maya(); x.me.off = ['weather']; await x.on(); await x.w.pass(HOUR); assert.deepEqual([x.told(), await x.chosen()], [x.was, NONE]); x.me.off = []; await x.w.pass(HOUR); await x.visit(); await x.w.pass(MIN); assert.deepEqual([x.told().places, await x.chosen()], [[], ALL]);
+  const x = await maya(); x.me.off = ['weather']; await x.on(); await x.w.pass(HOUR); assert.deepEqual([x.told(), await x.chosen()], [x.was, NONE]); x.me.off = []; await x.visit(); await x.w.pass(MIN); assert.deepEqual([x.told().places, await x.chosen()], [[], ALL]);
 });
 test('with a device here already, they come as soon as Weather has', async () => {
   const x = await brought({ MOVES: MUST }); await x.w.pass(MIN); assert.deepEqual([x.told().places, await x.here()], [[], { rain: 1, warn: 2, older: false }]);
