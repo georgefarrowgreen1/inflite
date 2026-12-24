@@ -37,7 +37,7 @@ Reading and writing back needs the first generation for ever. So, one area at a 
 
 **People should turn notifications on here first.** Until a device can ring, reminders go on ringing there, and their move waits and says why.
 
-**Other notices come only when somebody asks for them,** each in its own place, and stop there as they start here, so nobody’s told twice or not at all:
+**Other notices come only when somebody asks for them,** each in its own place, and stop there as they start here, so nobody’s told twice or not at all. Under `must` they come by themselves, as below:
 
 - The morning summary: “Bring it here”, in Settings, Notifications. It takes the place of Weather’s and Fitness’s there too.
 - Rain and warnings: in Weather, once their places are here.
@@ -90,7 +90,16 @@ With `must`, what somebody has in the older InFlite comes here whether or not th
 | Chat | Copied by itself. Everyone’s move at one moment, soon after the last person’s are here | While somebody’s missing, only the owner can go on without them, in Settings, which says who. Somebody quiet for a month who still shares a chat with someone who isn’t is waited for as well |
 | Astra | No. Nothing moves it yet, so `astra:must` begins nothing and says nothing to anybody. The garage, their own road and their best times stay in the older InFlite, where Astra goes on using them | A builder’s, before the older one is ever stopped |
 
-The morning summary, and notices of rain, warnings and the sun, still come only when they’re asked for. The older one goes on sending them until then.
+**The morning summary, rain, warnings and the sun come by themselves too.** The first goes with `diary`, and the rest with `weather`, once its places are here. (`services/live/src/moves/notices.ts`)
+
+- They wait for the same thing as reminders do: a device that notifications really reach. Until then the older one goes on sending them. A device that’s only on for Weather’s own address doesn’t count, as the older one may be telling their others.
+- Theirs is turned off in the older one first, and read back. Nothing’s sent from here for any of them until it’s known to be off, and it’s tried again by itself, after a minute at first and never more than an hour.
+- Their time and places are kept. Somewhere the older one tells them of that isn’t a place here is made one. What’s off there is off here.
+- The morning isn’t changed over in the five minutes before it’s due there or the ten after, nor while Today says that day’s hasn’t gone yet. So there’s one that day, from one or the other. If it had stopped there and couldn’t say so until after its time, that day’s comes from here, late, for up to three hours.
+- What they’ve said already stands: brought, sent back, or “Leave it”. So does a morning time they’ve chosen here, which is the one that’s used.
+- Some stays in the older one, and it says so in Weather: a place they’ve removed here, more than twelve for rain or for warnings, or all of it while Weather’s notices are off here.
+- The older one’s emails of them stop. InFlite sends notifications only.
+- “Go back to the older one” isn’t there any more. Only leaving InFlite has the older one tell them again.
 
 ## How Chat moves
 

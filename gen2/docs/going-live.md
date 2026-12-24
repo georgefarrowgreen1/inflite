@@ -429,10 +429,10 @@ Without it, each person pastes each calendar’s address once, and until then th
 
 | Area | During the week |
 | --- | --- |
-| `diary` | Connect any calendar it asks for. A reminder rings once and not twice, a repeating one comes round, and something added in the older InFlite arrives. Then press “Bring it here” for the morning summary, in Settings, Notifications |
+| `diary` | Connect any calendar it asks for. A reminder rings once and not twice, a repeating one comes round, and something added in the older InFlite arrives. With notifications on, the morning summary has come by itself, at the time it had: Settings, Notifications says so, and the next morning there’s one and not two |
 | `files` | Open a few in both: the biggest, the oldest, and one with earlier versions. Replace one in the older InFlite, and see it replaced here |
 | `photo` | Change it in one, and see it change in the other |
-| `weather` | Home and every place are right, and so are the units. Have InFlite tell you of rain and warnings, when Weather offers, and see one notice and not two |
+| `weather` | Home and every place are right, and so are the units. With notifications on, rain and warnings are on here by themselves, at the places they were (“Rain and warnings”, in Weather), and there’s one notice and not two |
 
 Files that come count towards the room each person has here, which is 1 GB (`ROOM_GB`), but the move doesn’t stop at it: all of them come. Settings says so where it offers the move, though with `files:all` it has mostly begun before anybody reads that. Somebody with more than that sees it in Storage and in Library, and can’t add another file until they’ve cleared some.
 
