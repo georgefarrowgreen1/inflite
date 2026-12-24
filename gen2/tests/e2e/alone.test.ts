@@ -7,7 +7,7 @@ import type { BrowserContextOptions, Page } from 'playwright'; import { still } 
 import { addresses, until, type Addresses } from './addresses.ts'; import { PHONE, WIDE, device, join, type Device } from './people.ts'; import { service } from './pushes.ts'; import { outside } from './scene.ts'; import { stack, type Stack } from './stack.ts'; import type {} from './hands.ts';
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8'), SHOTS = process.env.SHOTS;
-const pushes = service(); let s: Stack, a: Addresses, maya: string, ivy: string, noor: string, its: string, n = 0;
+const pushes = service(); let s: Stack, a: Addresses, maya: string, ivy: string, noor: string, tess: string, its: string, n = 0;
 before(async () => {
   if (SHOTS) mkdirSync(SHOTS, { recursive: true }); s = await stack({ as: 'next', entry: 'tests/e2e/hands.ts', outside: async (u, q) => await pushes.answer(u, q) ?? outside(u) }); a = await addresses(s, 'next', async () => new Response('The older one.')); a.lay('home'); a.lay('weather'); its = 'https://1-weather.2-next.inflite.ai'; // (Maya, who's from Reading and goes to Lisbon)
   const d = await device(a.browser, a.at(a.home), { ignoreHTTPSErrors: true }); await join(d, await s.invite(), 'Maya Okafor'); await d.page.evaluate(async () => {
@@ -15,8 +15,9 @@ before(async () => {
   }); maya = (await d.context.cookies(a.home)).find((x) => x.name === '__Host-inflite')!.value; await d.close();
   // (and Ivy, who's asked little of the weather: each person may only ask so much of it in a minute)
   const e = await device(a.browser, a.at(a.home), { ignoreHTTPSErrors: true }); await join(e, await s.invite(), 'Ivy Bell'); await e.page.evaluate(() => hands.data.call('me.change', { body: { home: { label: 'Bath', lat: 51.38, lon: -2.36 } } })); ivy = (await e.context.cookies(a.home)).find((x) => x.name === '__Host-inflite')!.value; await e.close();
-  // (and Noor, whom the older Weather told of things in some of these)
-  const f = await device(a.browser, a.at(a.home), { ignoreHTTPSErrors: true }); await join(f, await s.invite(), 'Noor Aziz'); await f.page.evaluate(async () => { await hands.data.call('me.change', { body: { home: { label: 'Settle', lat: 54.07, lon: -2.28 } } }); await hands.data.call('items.make', { body: { type: 'place', title: 'Leeds', data: { lat: 53.8, lon: -1.55, saved: true } } }); }); noor = (await f.context.cookies(a.home)).find((x) => x.name === '__Host-inflite')!.value; await f.close();
+  // (and Noor and Tess, for what the older Weather tells a browser they sign in to and out of)
+  const other = async (name: string, home: object) => { const f = await device(a.browser, a.at(a.home), { ignoreHTTPSErrors: true }); await join(f, await s.invite(), name); await f.page.evaluate(async (home) => { await hands.data.call('me.change', { body: { home: home as never } }); await hands.data.call('items.make', { body: { type: 'place', title: 'Leeds', data: { lat: 53.8, lon: -1.55, saved: true } } }); }, home); const at = (await f.context.cookies(a.home)).find((x) => x.name === '__Host-inflite')!.value; await f.close(); return at; };
+  noor = await other('Noor Aziz', { label: 'Settle', lat: 54.07, lon: -2.28 }); tess = await other('Tess Reed', { label: 'Bath', lat: 51.38, lon: -2.36 });
 }, { timeout: 180_000 });
 after(async () => { await a?.stop(); await s?.stop(); });
 
@@ -182,7 +183,7 @@ const byOlder = (p: Page, places: object[] = [], acct?: string) => p.evaluate(as
 }, [places, acct] as const), endpoint = (p: Page) => p.evaluate(async () => (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.endpoint ?? null), TOLD = [{ name: 'Leeds', lat: 53.8, lon: -1.55, rain: true, warn: true }, { name: 'Whitby', lat: 54.49, lon: -.61, rain: true, warn: false }];
 const comeIn = async (p: Page, d: Device, who: string) => { await asMaya(d, who); await p.goto('/'); await seen(p); await p.waitForFunction(() => hands.data.state.value === 'in'); await still(p); await p.waitForTimeout(2500); }, tells = (p: Page) => p.evaluate(async () => (await hands.data.call('push.list')).devices.filter((x) => x.here).length), HERE = 'The older Weather still tells this device';
 test('somebody else signing in there, and out again, ends nothing the older Weather tells it, isn’t told a word of where, and is asked before it stops', { timeout: 120_000 }, () => someone(async (p, d) => {
-  await pushes.reaches(d); await p.goto(`${its}/weather`); await still(p); const was = await byOlder(p, TOLD, 'u_older'); await comeIn(p, d, ivy); assert.equal(await endpoint(p), was); assert.equal(await tells(p), 0); assert.equal(await p.getByText('Notifications are on here').count(), 0); assert.equal(await p.getByText(HERE).count(), 0);
+  await pushes.reaches(d); await p.goto(`${its}/weather`); await still(p); const was = await byOlder(p, TOLD, 'u_older'); await comeIn(p, d, tess); assert.equal(await endpoint(p), was); assert.equal(await tells(p), 0); assert.equal(await p.getByText('Notifications are on here').count(), 0); assert.equal(await p.getByText(HERE).count(), 0);
   await menu(p, 'Tell me about rain and warnings'); const sheet = p.getByRole('dialog'); await sheet.getByText('The older Weather tells this device about somebody else’s places.').waitFor(); await shot(p, 'in-another'); assert.doesNotMatch(await p.locator('body').innerText(), /Whitby/); await sheet.getByRole('switch', { name: /^Rain on its way at/ }).first().click(); await p.waitForTimeout(1500); assert.equal(await endpoint(p), was, 'choosing here takes nothing from them'); await p.keyboard.press('Escape');
   await p.evaluate(() => hands.session.signOut()); await p.goto('/'); await p.getByText(HERE).waitFor(); assert.equal(await endpoint(p), was);
 }, WIDE));
