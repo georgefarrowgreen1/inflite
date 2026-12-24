@@ -56,17 +56,17 @@ export const unreadThere = async (o: Older, given: ReadonlySet<string>) => (awai
 /** How many devices it still tells itself. */
 export const loudThere = async (o: Older) => (await o.db.prepare('SELECT count(*) AS n FROM push_subs').first<number>('n')) ?? 0;
 
-/** What it holds, counted from its tables and its storage and nothing else. */
+/** What it holds, counted from its tables and its storage and nothing else. `but`: messages and drafts that aren't counted. */
 export interface Tally { conversations: number; inbox: number; archive: number; bin: number; sent: number; drafts: number; files: number; filed: number; originals: number; originally: number; addresses: number; people: number; rules: number; chases: number; bookings: number; parcels: number; bills: number }
-export async function tallyThere(o: Older): Promise<Tally & { hidden: number; missing: number }> {
-  const one = (sql: string) => o.db.prepare(sql).first<number>('n').then((n) => n ?? 0), folder = (f: string) => one(`SELECT count(*) AS n FROM messages WHERE folder = '${f}'`);
+export async function tallyThere(o: Older, but: string[] = []): Promise<Tally & { hidden: number; missing: number }> {
+  const out = JSON.stringify(but), counted = 'id NOT IN (SELECT value FROM json_each(?1))', count = (q: D1PreparedStatement) => q.first<number>('n').then((n) => n ?? 0), one = (sql: string) => count(o.db.prepare(sql)), folder = (f: string) => count(o.db.prepare(`SELECT count(*) AS n FROM messages WHERE folder = '${f}' AND ${counted}`).bind(out));
   const [conversations, inbox, archive, bin, sent, drafts, people, rules, chases, bookings, parcels, bills, hidden, addresses, kept, raws, bodies] = await Promise.all([
-    one("SELECT count(DISTINCT coalesce(thread_id, id)) AS n FROM messages WHERE folder <> 'drafts'"), folder('inbox'), folder('archive'), folder('trash'), folder('sent'), folder('drafts'), one("SELECT count(*) AS n FROM contacts WHERE instr(email, '@') > 0"), one("SELECT count(*) AS n FROM sender_rules WHERE category IN ('people', 'updates')"), one('SELECT count(*) AS n FROM mail_followups'),
+    count(o.db.prepare(`SELECT count(DISTINCT coalesce(thread_id, id)) AS n FROM messages WHERE folder <> 'drafts' AND ${counted}`).bind(out)), folder('inbox'), folder('archive'), folder('trash'), folder('sent'), folder('drafts'), one("SELECT count(*) AS n FROM contacts WHERE instr(email, '@') > 0"), one("SELECT count(*) AS n FROM sender_rules WHERE category IN ('people', 'updates')"), one('SELECT count(*) AS n FROM mail_followups'),
     one('SELECT count(*) AS n FROM spots WHERE hidden = 0'), one('SELECT count(*) AS n FROM parcels WHERE hidden = 0'), one('SELECT count(*) AS n FROM bills WHERE hidden = 0'), one('SELECT (SELECT count(*) FROM spots WHERE hidden <> 0) + (SELECT count(*) FROM parcels WHERE hidden <> 0) + (SELECT count(*) FROM bills WHERE hidden <> 0) AS n'), one('SELECT count(*) AS n FROM addresses'),
     stored(o.files, 'att/'), stored(o.files, 'raw/'), stored(o.files, 'body/')]);
   const t = { conversations, inbox, archive, bin, sent, drafts, files: 0, filed: 0, originals: 0, originally: 0, addresses, people, rules, chases, bookings, parcels, bills, hidden, missing: 0 };
   for (let n = 0; ;) {
-    const { results } = await o.db.prepare(`SELECT rowid AS n_, id, folder, prev_folder, (SELECT json_group_array(id) FROM attachments WHERE message_id = messages.id) AS files FROM messages WHERE rowid > ?1 AND folder <> 'drafts' ORDER BY rowid LIMIT 2000`).bind(n).all<{ n_: number; id: string; folder: string; prev_folder: string | null; files: string }>(); if (!results.length) return t; n = results.at(-1)!.n_;
+    const { results } = await o.db.prepare(`SELECT rowid AS n_, id, folder, prev_folder, (SELECT json_group_array(id) FROM attachments WHERE message_id = messages.id) AS files FROM messages WHERE rowid > ?2 AND folder <> 'drafts' AND ${counted} ORDER BY rowid LIMIT 2000`).bind(out, n).all<{ n_: number; id: string; folder: string; prev_folder: string | null; files: string }>(); if (!results.length) return t; n = results.at(-1)!.n_;
     for (const m of results) {
       const raw = raws.get(`raw/${m.id}.eml`); if (raw !== undefined) { t.originals++; t.originally += raw; } else if (!sentThere(m)) t.missing++;
       // (one it couldn't read has only its original: there's nothing missing)

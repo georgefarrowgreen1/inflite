@@ -8,7 +8,7 @@ import { hasGen1 } from '../gen1box.ts';
 import { known } from '../receive.ts';
 import { DAY, broke, lower, parsed, type Env } from '../env.ts';
 import { goneBack, leftHere, letGo, readBack, returning } from './back.ts';
-import { leftOf, slice } from './carry.ts';
+import { ASIDE, leftOf, slice } from './carry.ts';
 import { byDay, namesOf, oursFor, replaced, type Findings } from './map.ts';
 import { findingsThere, loudThere } from './read.ts';
 import { crossedOf, follow, holding, kept, keptOf, olderOf, overtaken, type Crossed, type Crossing, type State } from './row.ts';
@@ -48,7 +48,7 @@ async function answer(env: Env, account: string): Promise<Crossing> {
   const [left, stuck, loud, back] = await Promise.all([leftOf(env, account), env.DB.prepare("SELECT raw, ref, error FROM carried WHERE account = ?1 AND state = 'stuck' ORDER BY at LIMIT 50").bind(account).all<{ raw: string | null; ref: string; error: string | null }>().then((r) => r.results.map((x) => ({ what: parsed<{ what?: string }>(x.raw, {}).what || 'A message', why: x.error || 'It couldn’t be copied.' }))),
     c.state === 'on' && !c.spare && o ? loudThere(o).catch((e) => { broke('older', e); return 1; }) : 0, returning(env, c)]);
   const names = c.state === 'on' || c.state === 'going back' || c.state === 'back' ? await leftHere(env, c) : [];
-  return { state: c.state, counts: back ? back.counts : k.counts, same: !moved && c.state !== 'copying' && !left.found && !left.stuck && matches(k), stuck: back ? back.stuck : stuck, waiting: back ? back.waiting : left.found + (k.pending ?? 0), switched: isoOr(c.switched) ?? null, direct: isoOr(c.direct) ?? null, old: isoOr(c.old) ?? null, loud, told: !!c.told, left: names, problem: c.error };
+  return { state: c.state, counts: back ? back.counts : k.counts, same: !moved && c.state !== 'copying' && !left.found && left.stuck <= ASIDE && matches(k), stuck: back ? back.stuck : stuck, waiting: back ? back.waiting : left.found + (k.pending ?? 0), switched: isoOr(c.switched) ?? null, direct: isoOr(c.direct) ?? null, old: isoOr(c.old) ?? null, loud, told: !!c.told, left: names, problem: c.error };
 }
 /** There's nothing to move where there's no first generation to read. */
 const older = (env: Env) => { const o = olderOf(env); if (!o) throw new Refused('cannot', 'There’s no older mail to bring across here.'); return o; };
