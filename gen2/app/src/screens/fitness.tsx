@@ -15,17 +15,17 @@ const ROOMS: Record<string, Fetch> = {
 }, workouts: Fetch = () => load.quietly(() => import('./fitness/workouts.tsx')), gear: Fetch = () => load.quietly(() => import('./fitness/gear.tsx')), friends: Fetch = () => load.quietly(() => import('./fitness/friends.tsx'));
 Object.assign(ROOMS, { workouts, workout: workouts, gear, 'one-gear': gear, friends, space: friends });
 const PARTS: Record<string, Fetch> = { power: () => load.quietly(() => import('./fitness/power.tsx')), training: () => load.quietly(() => import('./fitness/training.tsx')), engine: () => load.quietly(() => import('./fitness/engine.tsx')) };
-/** Routes were never in the older Fitness alone, so they're the same for everyone. */
+/** Routes were never in the older Fitness alone, so they're the same for everyone: all but one that's open in the older pages, which is by the older one's own name for it. */
 const ROUTES: Record<string, Fetch> = { routes: () => load.quietly(() => import('./fitness/routes/list.tsx')), 'route-new': () => load.quietly(() => import('./fitness/routes/plan.tsx')), route: () => load.quietly(() => import('./fitness/routes/route.tsx')) };
 const roomOf = ({ is, part }: Record<string, string>): Fetch | null => { const from = is === 'part' ? PARTS : ROOMS, name = (is === 'part' ? part : is) ?? ''; return Object.hasOwn(from, name) ? from[name]! : null; };
 
 export default function Fitness(p: ScreenProps) {
-  const { is } = p.params, home = useFitnessHome(), route = useRoom(is && Object.hasOwn(ROUTES, is) ? ROUTES[is]! : null), front = useRoom(home.is === 'here' ? FRONT : null);
+  const { is } = p.params, home = useFitnessHome(), own = !!is && Object.hasOwn(ROUTES, is) && !(is === 'route' && home.is !== 'here' && !!olderAt(p.params).rest), route = useRoom(own ? ROUTES[is]! : null), front = useRoom(home.is === 'here' ? FRONT : null);
   // (until its front page has been made there's nowhere new to go)
   const here = home.is === 'here' && front.room !== null, sent = here ? newAt(p.params, p.query) : null, room = useRoom(here && is ? roomOf(p.params) : null), older = useRoom(here ? null : OLDER), was = useRef<VNode | null>(null);
   const shown = ((): VNode | 'wait' => {
     const wait = (r: typeof room) => r.lost ? <Opening pane={p.pane} room={r} /> : 'wait';
-    if (route.room) return <route.room {...p} />; if (is && Object.hasOwn(ROUTES, is) && route.room === undefined) return wait(route);
+    if (route.room) return <route.room {...p} />; if (own && route.room === undefined) return wait(route);
     // (the older week is read from InFlite, and says for itself what's wrong)
     if (!home.is && (!home.error || is || p.params.rest)) return home.error ? <Opening pane={p.pane}><Failed error={home.error} what="Fitness" onRetry={home.again} /></Opening> : 'wait';
     if (!here) { const to = olderAt(p.params); return to.to ? <Sent to={to.to} pane={p.pane} /> : older.room ? <older.room {...p} params={to.rest ? { rest: to.rest } : {}} /> : wait(older); }

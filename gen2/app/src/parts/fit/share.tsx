@@ -8,13 +8,14 @@ import { call, me, online, refresh, useRoute } from '../../data.ts';
 import { Trouble, useDoing } from '../doing.tsx';
 import { useNow } from '../now.ts';
 import { whoSees } from '../rights.ts';
+import { homeOf } from '../home.ts'; import { useLooked } from '../looked.ts';
 import { NeedsConnection, Ready } from '../state.tsx';
 import { MoveSheet, useSpaces } from '../where.tsx';
 import { cap, dayAt, dayShort, distance, height, lengthName } from '../words.ts';
 
-/** (someone whose training is still in the older InFlite has nothing to share it with yet: theirs moves to a space, as anything else does) */
+/** (someone whose training is still in the older InFlite has nothing to share it with yet: theirs moves to a space, as anything else does, and that can be asked for with no connection too) */
 export function ShareSheet({ item, space, onClose }: { item: Item; /** the one it's most likely for: the one they're in */ space?: string; onClose: () => void }) {
-  const of = useRoute('fitness.activity', { params: { id: item.id } }); if (of.error?.code === 'cannot') return <MoveSheet item={item} onClose={onClose} />; return of.data ? <Asked of={of.data} again={of.refresh} first={space} onClose={onClose} /> : <Sheet title="Share this" onClose={onClose}><Ready of={of} what="This">{() => null}</Ready></Sheet>;
+  const of = useRoute('fitness.activity', { params: { id: item.id } }), home = homeOf(useLooked(true, 60e3)); if (of.error?.code === 'cannot' || !of.data && !online.value && home === 'older') return <MoveSheet item={item} onClose={onClose} />; return of.data ? <Asked of={of.data} again={of.refresh} first={space} onClose={onClose} /> : <Sheet title="Share this" onClose={onClose}><Ready of={of} what="This">{() => null}</Ready></Sheet>;
 }
 function Asked({ of: a, again, first, onClose }: { of: FitActivity; again: () => Promise<void>; first?: string; onClose: () => void }) {
   const { spaces } = useSpaces(), all = spaces.filter((s) => s.kind !== 'private'), [picked, pick] = useState(first ?? ''), space = all.find((s) => s.id === picked) ?? all[0], there = a.shares.find((x) => x.space === space?.id), /* (null until they've said: it goes by what's shared there now, which may still be on its way) */ [typed, put] = useState<string | null>(null), [asked, draw] = useState<boolean | null>(null), words = typed ?? there?.said ?? '', drawn = asked ?? there?.drawn ?? false, doing = useDoing(), { zone, now } = useNow();
