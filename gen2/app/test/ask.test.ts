@@ -32,6 +32,7 @@ const SAID: [string, string][] = [
   ['when is the dentist', 'Dentist is on Thursday from 09:30 to 10:00.'],
   ["when is Tom's birthday", 'Tom Reyes’s birthday is 14 February, in 55 days. Tom turns 39.'],
   ["what's Tom's phone number", 'Tom Reyes: 07700 900123.'],
+  ['roof bill £12.5 due friday', '+money Friday: Roof bill, £12.50.'], ['roof bill £10k due friday', '+money Friday: Roof bill, £10,000.'], ['roof bill £12,50 due friday', 'wrong “£12,50” isn’t an amount. Write it like £42.10.'], ['roof meeting on friday 3-4', '+event Friday: Roof meeting at 15:00.'],
   ['how much is the water bill', 'Water bill is £42.10, due tomorrow.'],
   ['what bills are due this week', '2 bills due this week, £53.09. First is Water bill, tomorrow.'],
   ['will it rain on saturday', 'Yes, rain on Saturday from about 14:00.'],

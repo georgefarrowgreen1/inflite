@@ -95,6 +95,7 @@ test('what’s wrong is said where it’s wrong', () => {
   for (const kind of ['event', 'todo', 'note', 'list', 'place', 'person', 'bill', 'trip'] as const) assert.ok(check(blank(kind, a)).title, kind);
   const e = blank('event', a, { title: 'x' }); assert.ok(check({ ...e, day: '' }).day); assert.ok(check({ ...e, day: '2026-02-30' }).day); assert.ok(check({ ...e, from: '' }).from); assert.ok(check({ ...e, allDay: true, until: '2026-12-01' }).until);
   assert.ok(check(blank('place', a, { title: 'x' })).at); assert.ok(check(blank('person', a, { title: 'x', email: 'nope' })).email); assert.ok(check(blank('person', a, { title: 'x', birthDay: '31', birthMonth: '2' })).birthday); assert.deepEqual(check(blank('person', a, { title: 'x', birthDay: '29', birthMonth: '2' })), {}); assert.ok(check(blank('todo', a, { title: 'x', repeat: { every: 'day', interval: 1 } })).day);
+  assert.deepEqual(['10k', '1.5k', '42p', '42 pence', '1e3', '12 or 30', '12 30', '1 250', '1 250 000', '42 GBP', '42 pounds', 'US$42', '12.50 £'].map((s) => amountOf(s, 'GBP')), [null, null, null, null, null, null, null, 125000, 125000000, 4200, 4200, 4200, 1250]);
   assert.deepEqual(['42.10', '1,250', '£42', '.5', '42.105', '-3', 'lots', '1,2', ''].map((s) => amountOf(s, 'GBP')), [4210, 125000, 4200, 50, null, null, null, null, null]); assert.equal(amountOf('500', 'JPY'), 500); assert.equal(amountOf('5.0', 'JPY'), null);
 });
 test('changing something sends only what changed', () => {
