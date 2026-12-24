@@ -29,6 +29,11 @@ export function ownSocket(r: Request, own: string) {
   if (r.headers.get('origin') !== own) throw new Refused('not_allowed', STRANGE);
 }
 
+/** A page says whose it is with each thing it asks (`x-account`). One that was opened as somebody, or has things of theirs still to be sent, may find that the browser's
+ *  sign-in is somebody else's by now: nothing's done or read for it then, or what one person wrote would be kept as the other's. All it's left is to ask who's here, and to sign out. */
+const ANYONE = new Set<RouteName>(['me.get', 'signout']);
+export function itsOwn(r: Request, n: RouteName, a: Actor | null): void { const who = r.headers.get('x-account'); if (who !== null && a && a.account !== who && specOf(n).access !== 'public' && !ANYONE.has(n)) throw new Refused('signed_out'); }
+
 /** What's left to someone whose account is going, beside what anyone may do: to see when, change their mind, take a copy, or have it gone now. */
 const LEAVING = new Set<RouteName>(['me.get', 'me.keep', 'me.delete', 'me.export', 'keys.get', 'email.cancel', 'signout']);
 export function staying(a: Actor | null): void { if (a?.leaving) throw new Refused('not_allowed', 'Your account is going to be deleted. Keep it to go on using InFlite.', { field: 'leaving' }); }

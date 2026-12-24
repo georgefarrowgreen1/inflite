@@ -61,7 +61,7 @@ export const lock = <T>(name: string, go: () => Promise<T>): Promise<T> => {
 };
 const channel = 'BroadcastChannel' in globalThis ? new BroadcastChannel('inflite2') : null;
 let shop: Store;
-export const call = caller({ fetch: (u, i) => fetch(u, i), reached: (yes) => shop.reached(yes) });
+export const call = caller({ fetch: (u, i) => fetch(u, i), reached: (yes) => shop.reached(yes), who: () => shop.me.peek()?.account });
 /** 'opening' until this device's own copy has been read. 'out': nobody is signed in here. */
 export const state = signal<'opening' | 'in' | 'out'>('opening');
 shop = store({
