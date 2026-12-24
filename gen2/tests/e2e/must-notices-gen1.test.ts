@@ -28,7 +28,8 @@ async function person(p: Gen1['admin'], at: number) {
   return { d, ask, notify, older: () => d.page.evaluate(async () => (await hands.data.call('notices.older')).morning), mine: () => d.page.evaluate(async () => (await hands.data.call('me.get')).morning), on: () => d.page.evaluate(async (sub) => { await hands.data.call('push.on', { body: { ...sub, device: 'Laptop' } }); }, laptop.sub),
     /** how many mornings each has sent */ async sent() { const all = existsSync(box) ? readFileSync(box, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as { headers: Record<string, string>; body: string }) : []; return { there: await read(phone, all.filter((x) => x.headers['x-endpoint'] === phone.sub.endpoint).map((x) => new Uint8Array(Buffer.from(x.body, 'base64'))), 'today-morning'), here: await read(laptop, here.get(laptop.sub.endpoint) ?? [], 'morning') }; } };
 }
-const until = async (what: string, f: () => Promise<boolean>, most: number) => { for (const end = Date.now() + most; Date.now() < end; await wait(1000)) if (await f()) return; assert.fail(`never: ${what}`); };
+/** (every five seconds, as it's told so to anybody who asks oftener for long) */
+const until = async (what: string, f: () => Promise<boolean>, most: number) => { for (const end = Date.now() + most; Date.now() < end; await wait(5000)) if (await f()) return; assert.fail(`never: ${what}`); };
 
 test('changed over before its time, and after it: exactly one that morning, and one the next, from here', { skip, timeout: 28 * MIN }, async () => {
   const now = Date.now(), soon = Math.ceil((mins(now) + 9) / 5) * 5, gone = Math.floor(mins(now) / 5) * 5 - 15, [early, late] = await Promise.all([person(g!.member, soon), person(g!.admin, gone)]);
