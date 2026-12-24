@@ -50,9 +50,10 @@ self.addEventListener('message', (e) => {
   })()); else if (m?.ifl === 'renew') say({ ifl: 'renewed', build: m.build });
 });
 
-/** The same page can come with newer rules about what it may do. A different page waits for its own version, unless it isn't this InFlite's at all. */
+/** The same page can come with newer rules about what it may do, or, where an app's by itself, with where InFlite is now. A different page waits for its own version, unless it isn't this InFlite's at all. */
+const plain = (html) => html.replace(/ data-home="[^"]*"/, '');
 async function fresher(cache, had) {
-  try { const r = await front(); if (!r) return; if (await r.clone().text() === await had.text()) await cache.put('/', r); else if (await given(r)) await leave(); } catch { /* no connection */ }
+  try { const r = await front(); if (!r) return; if (plain(await r.clone().text()) === plain(await had.text())) await cache.put('/', r); else if (await given(r)) await leave(); } catch { /* no connection */ }
 }
 const pause = (ms) => new Promise((ok) => { setTimeout(ok, ms); }), front = async () => { const r = await fetch('/', { cache: 'no-cache', credentials: 'same-origin' }); return r.status === 200 && !r.redirected ? r : null; };
 /** Whether the address has been given back to the first generation: a whole page that isn't one of ours, and its worker there too. (Something in the way, a

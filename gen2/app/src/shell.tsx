@@ -7,6 +7,7 @@ import { NAME } from './alone.ts';
 import { follow, held, home } from './chat/home.ts';
 import { afresh, call, failed, kept, load, me, onLive, online, problems, refresh, state, useRoute, waiting, written } from './data.ts';
 import { older } from './older.ts';
+import type { Met } from './parts/must.tsx';
 import type { OlderSheet } from './parts/older.tsx';
 import type { ReportSheet } from './parts/report.tsx';
 import { useFaces } from './parts/faces.ts';
@@ -78,14 +79,13 @@ function Later<P extends object>({ from, give, children }: { from: () => Promise
 }
 const many = (n: number) => n === 1 ? '1 change' : `${n} changes`;
 export function Notices() {
-  const [open, set] = useState(false), [slow, setSlow] = useState(false), n = waiting.value, all = problems.value;
+  const [slow, setSlow] = useState(false), n = waiting.value, all = problems.value;
+  // (once there's been one it stays, so that what they're settling it in can say when all of it is)
+  const been = useRef(false), had = been.current ||= all.length > 0;
   // (a change that goes in a moment isn't news)
   useEffect(() => { setSlow(false); if (!n || !online.value) return; const t = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(t); }, [n > 0, online.value]);
-  // (InFlite can't put two versions of a sealed note together, because it can't read either: this device can)
-  useEffect(() => { const sealed = all.filter((p) => p.kind === 'both-edited' && p.clashes.some((c) => c.field === 'sealed')); if (sealed.length) void load.later(() => import('./parts/sealed.ts')).then(async (s) => { for (const p of sealed) await s.settleSealed(p); }, () => {}); }, [all]);
   return <>{!online.value ? <Later from={() => load.quietly(() => import('./parts/known.tsx'))} give={{ unsent: n }}><Banner>{n ? `You’re offline. ${many(n)} will be sent when you’re back.` : 'You’re offline. This is what InFlite knew last.'}</Banner></Later> : slow && n > 0 && <Banner>{`${many(n)} still to send. InFlite keeps trying.`}</Banner>}
-    {all.length > 0 && <Banner action={<Button onClick={() => { void loadSettle().then(set); }}>{all.length === 1 ? 'Look' : 'Look at them'}</Button>}>{all.length === 1 ? all[0]!.message : `${many(all.length)} need you to decide.`}</Banner>}
-    {open && Settle && <Settle onClose={() => set(false)} />}</>;
+    {had && <Later from={() => load.quietly(() => import('./parts/problems.tsx'))} give={{}}>{all[0] && <Banner>{all[0].message}</Banner>}</Later>}</>;
 }
 /** A ride of theirs that's being recorded, here or in another tab. What draws it, and says whose it is, is only fetched when there is one. (What sets
  *  this does it with the whole screen, so this is drawn again by the time that's left.) */
@@ -96,8 +96,6 @@ function RideOn({ who }: { who: string }) {
   useEffect(() => { let on = true; if (id) void Promise.all([load.later(() => import('./parts/ride/bar.tsx')), load.later(() => import('./parts/rides.ts')).then((r) => r.isRideOf(id, who))]).then(([m, theirs]) => { if (on) draw({ Bar: theirs ? m.default : null }); }, () => {}); return () => { on = false; draw({ Bar: null }); }; }, [id, who]);
   return Bar && <Bar />;
 }
-let Settle: ComponentType<{ onClose: () => void }> | null = null;
-const loadSettle = async () => { try { Settle = (await load(() => import('./settle.tsx'))).default; return true; } catch (e) { say(failed(e).message); return false; } };
 
 /* ---- signing in to the older InFlite, when that's where their passkey is from ---- */
 let Older: OlderSheet | null = null;
@@ -125,11 +123,11 @@ const APPS: Record<string, string> = { weather: 'Weather', fitness: 'Fitness', m
 const LEAVING: Shown = { screen: 'leaving', params: {}, query: {}, title: 'Your account' }, anyones = (w: Where) => /^(about|contact)$/.test(w.list.screen) || /^(undo|stop)$/.test(w.list.params.step ?? '');
 /** At the address InFlite 2 had before it had inflite.ai's, or staging's, it goes there when it's time. Anywhere else is where the first generation was. */
 export const early = /^2(-next)?\./.test(location.hostname);
-/** What's on this device beside its own store of things, each only fetched when there's some of it. */
-async function lookRound(account: string) {
-  // (neither waits for the other: a browser that won't say what's in its caches still sends a ride)
-  if ('caches' in globalThis) void caches.has('inflite-maps').then(async (some) => { if (some) await (await load.later(() => import('./parts/map/kept.ts'))).mapsFor(account); }).catch(() => {});
-  if (!indexedDB.databases || (await indexedDB.databases()).some((d) => d.name === 'inflite2-ride')) await load.later(() => import('./parts/rides.ts'));
+/** Somebody whose things have to come from the older InFlite is told so once, before anything else (./parts/must.tsx). `who`: they may have some there, and it's the moment. What there is to show, null for nothing, and undefined until it's known, which is never for long. */
+function useMet(who: string | null) {
+  const [is, set] = useState<{ who?: string | null; it?: Met | null }>({}), give = (it: Met | null) => set({ who, it });
+  useEffect(() => { if (!INFLITE_ALONE && who && is.who !== who) void load.quietly(() => import('./parts/must.tsx')).then((m) => m.meet(who, give)).catch(() => give(null)); }, [who]);
+  return { Must: who ? is.who === who ? is.it : undefined : null, met: () => give(null) };
 }
 export const Shell = () => <><Page /><AskOlder />{early && <Later from={() => load.quietly(() => import('./parts/moved-on.tsx'))} give={{}} />}</>;
 function Page() {
@@ -139,12 +137,13 @@ function Page() {
   useEffect(() => { if (now === 'in') void loadWaits(); }, [now]);
   arrived.value; const leaving = inside && !!who.leaves; useEffect(() => { if (leaving) void fetchScreen('leaving'); }, [leaving]); useFaces(inside);
   // (so do rides. And maps that were kept here are only for whoever kept them)
-  const mine = inside ? who.account : null; useEffect(() => { if (mine) void lookRound(mine).catch(() => {}); }, [mine]);
-  if (now === 'opening' && !w.open) return <Frame place={w.place} wide={w.wide} whole={w.whole} pane={sideOf(w) !== null && <></>}><Instead title={w.list.title}><Waiting lines={4} /></Instead></Frame>;
+  const mine = inside ? who.account : null; useEffect(() => { if (mine) void load.later(() => import('./parts/round.ts')).then((m) => m.lookRound(mine)).catch(() => {}); }, [mine]);
+  const { Must, met } = useMet(!INFLITE_ALONE && inside && who.has.gen1 && !leaving && !w.bare && !w.whole && !rideOpen() ? who.account : null);
+  if ((now === 'opening' || Must === undefined) && !w.open) return <Frame place={w.place} wide={w.wide} whole={w.whole} pane={sideOf(w) !== null && <></>}><Instead title={w.list.title}><Waiting lines={4} /></Instead></Frame>;
   // (a ride in Astra outlasts a sign-in, and what's said when it's saved has to be seen)
   if (!inside && !w.open) return <><Show of={{ screen: 'welcome', params: {}, query: {}, title: 'Welcome' }} /><Toasts /></>;
   if (leaving && !anyones(w) && here.get('leaving') !== null) return <OnlyShown.Provider value={w.pane && false}><Show of={LEAVING} /></OnlyShown.Provider>;
-  if (w.bare) return <Show of={screen} />;
+  if (w.bare) return <Show of={screen} />; if (Must) return <Must onDone={met} />;
   const on = (path: string) => w.under === path || w.under.startsWith(`${path}/`) || w.under.startsWith(`${path}?`);
   const pinned = (who?.pinned.length ? who.pinned : ['weather', 'fitness', 'money', 'mail']).flatMap((id): SideLink[] => APPS[id] && (id !== 'mail' || mail) ? [{ label: APPS[id], href: `/${id}`, on: on(`/${id}`) }] : []);
   const spaces = (data?.spaces ?? []).flatMap((s): SideLink[] => s.kind === 'private' ? [] : [{ label: s.name, href: `/space/${s.id}`, on: on(`/space/${s.id}`) }]);

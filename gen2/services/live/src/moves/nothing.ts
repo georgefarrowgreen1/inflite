@@ -4,26 +4,26 @@
 import { MoveId, Refused, TryLater, type Actor } from '@inflite/contract';
 import { mayMove, moverOf, rowsIn, wasOf, type Hands, type MoveRow, type Was } from '../moving.ts';
 import { actorOf, backoff, broke } from '../types.ts';
-import { AREA, PART, saidNot } from './all.ts';
+import { AREA, HELD, PART, saidNot } from './all.ts';
 import { signedOut } from './look.ts';
 
 /** `of`: the areas that held nothing. `in`: where something was found, and then no more were asked. `next`: when it's worth asking again. `fails`: how often it couldn't be told since. `had`: of a look that ran out of time, when each said that it held nothing, which is good for an hour; and `from`, where the next goes on. */
 interface There { of: MoveId[]; in?: MoveId; next: number; fails?: number; had?: Partial<Record<MoveId, number>>; from?: MoveId }
 type Rows = readonly MoveRow[]; type Who = Pick<Actor, 'gen1' | 'gen1made'>;
-const LOOK = 20e3, HOUR = 36e5, DAY = 24 * HOUR, thereOf = (all: Rows) => { const r = all.find((x) => x.area === AREA && x.part === PART); return r && wasOf<{ there?: There }>(r).there; };
+const LOOK = 20e3, HOUR = 36e5, DAY = 24 * HOUR; export const thereOf = (all: Rows) => { const r = all.find((x) => x.area === AREA && x.part === PART); return r && wasOf<{ there?: There }>(r).there; };
 
 type Came = { /** calendars followed here now, and those that came from a file (./diary.ts) */ link?: object; own?: string[] };
 /** An area that began by itself, or for them, and that nothing has come of: nothing's asked of them, and there's nothing to tell them, such as why it waits. Where the older one has said there's nothing of it (`bare`), how many it counts and what else would tell them of it are nothing to them either. */
 export function idle(rows: Rows): boolean {
   const bare = rows.map((r) => wasOf(r).bare).find((x) => x !== undefined);
-  return bare !== false && rows.every((r) => { const { self, needs, link, own } = wasOf<Was & Came>(r); return !!self && r.state !== 'stuck' && (bare ? !needs || needs === 'notify' : !needs && !r.note && !r.there && !r.here && !own?.length && !Object.keys(link ?? {}).length); });
+  return bare !== false && rows.every((r) => { const { self, needs, link, own } = wasOf<Was & Came>(r); return !!self && r.state !== 'stuck' && (bare ? !needs || needs === 'notify' : !needs && (!r.note || r.note === HELD) && !r.there && !r.here && !own?.length && !Object.keys(link ?? {}).length); });
 }
 /** Areas nothing of which has moved, or is on its way. */
 const open = (all: Rows, may: (area: MoveId) => boolean) => MoveId.options.filter((a) => may(a) && all.every((r) => r.area !== a || r.state === 'back'));
 /** They've begun, moved or sent back something, or said "Not now", or some of what began by itself is theirs to know of: they're shown all of it, whatever's there. (Having their morning summary from here isn't a move) */
 export const theirs = (all: Rows) => saidNot(all).size > 0 || MoveId.options.some((a) => { const rows = all.filter((r) => r.area === a); return rows.length > 0 && !idle(rows); });
 /** Undefined: it isn't known. */
-const holds = (t: There | undefined, areas: readonly MoveId[]) => !t ? undefined : t.in ? areas.includes(t.in) || undefined : areas.every((a) => t.of.includes(a)) ? false : undefined;
+export const holds = (t: There | undefined, areas: readonly MoveId[]) => !t ? undefined : t.in ? areas.includes(t.in) || undefined : areas.every((a) => t.of.includes(a)) ? false : undefined;
 
 /** Nothing's to be offered. Until it's known, somebody who came from there is told what they always were, and somebody whose account there was only made for them is told nothing yet. */
 export function nothing(actor: Who, all: Rows, may: (area: MoveId) => boolean): boolean {

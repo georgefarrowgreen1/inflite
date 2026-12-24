@@ -75,6 +75,8 @@ export async function arrive(env: Env, d: Deps, j: Push): Promise<void> {
 }
 /** Whether another device has had it, or may yet: one that has let it down since is `failing`. (`made` is when its app last said so, which may be since) */
 const others = async (env: Env, j: Push) => !!await env.DB.prepare(`SELECT 1 x FROM devices WHERE account = ?1 AND (sent >= ?2 OR made <= ?2 AND failing IS NULL)${FOR(j.note.kind === 'weather')} LIMIT 1`).bind(j.account, j.at).first();
+/** Where InFlite was when the front door last looked, which it does every ten minutes (services/web/src/older.ts): nothing here can see that for itself. '' when it hasn't said lately, and mail takes no address but one of InFlite's own. */
+const homeOfMail = async (env: Env, now: number) => await env.DB.prepare("SELECT say FROM older_seen WHERE part = 'home' AND at > ?1").bind(now - 60 * MIN).first<string>('say').catch(() => null) ?? '';
 /** Emails a note about their account's safety: only to an address that's proved to be theirs, once, and never more than a few a day, unless it's that their account is going. */
 async function post(env: Env, d: Deps, j: Push): Promise<void> {
   const { account, note } = j, now = d.now(), tries = (j.tries ?? 0) + 1, kind = SAFETY[note.tag ?? '']; if (!env.MAIL || !kind) return; const key = `post:${await hashText(`${j.at} ${note.tag} ${note.title}`)}`, db = env.DB;
@@ -82,7 +84,7 @@ async function post(env: Env, d: Deps, j: Push): Promise<void> {
     const { email } = (await asking(env.IDENTITY, system(account), 'identity.reach')).body; if (!email) return;
     // (kept where a write's own key is, which goes after a day. One that was begun and never said to have gone is sent again)
     if (!await db.prepare("INSERT INTO once (account, key, route, hash, at) SELECT ?1, ?2, 'mail.notice', '', ?3 WHERE ?6 OR (SELECT count(*) FROM once WHERE account = ?1 AND route = 'mail.notice' AND at > ?4 AND key <> ?2) < ?5 ON CONFLICT (account, key) DO UPDATE SET at = ?3 WHERE reply IS NULL AND at < ?3 - 60000 RETURNING key").bind(account, key, now, now - DAY, LETTERS, kind === 'leaving' ? 1 : 0).first()) return;
-    const { title, body = '', url } = note; await asking(env.MAIL, system(account), 'mail.notice', { body: { to: email, kind, values: kind === 'security' ? { title, body, url } : { title, body } } });
+    const { title, body = '', url } = note; await asking(env.MAIL, system(account), 'mail.notice', { origin: await homeOfMail(env, now), body: { to: email, kind, values: kind === 'security' ? { title, body, url } : { title, body } } });
     await db.prepare("UPDATE once SET reply = '{}' WHERE account = ?1 AND key = ?2").bind(account, key).run();
   } catch (e) {
     await db.prepare('DELETE FROM once WHERE account = ?1 AND key = ?2').bind(account, key).run(); if (!(e instanceof Refused)) broke('post', e);

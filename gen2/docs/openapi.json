@@ -46065,6 +46065,39 @@
             "notYet"
            ]
           },
+          "must": {
+           "type": "object",
+           "properties": {
+            "areas": {
+             "type": "array",
+             "items": {
+              "type": "string",
+              "enum": [
+               "diary",
+               "files",
+               "photo",
+               "weather",
+               "money",
+               "mail",
+               "fitness",
+               "astra",
+               "chat"
+              ]
+             }
+            },
+            "show": {
+             "type": "boolean"
+            },
+            "sign": {
+             "type": "boolean",
+             "const": true
+            }
+           },
+           "required": [
+            "areas",
+            "show"
+           ]
+          },
           "unsaid": {
            "type": "boolean",
            "const": true
@@ -46299,6 +46332,218 @@
     ],
     "description": "Needs a passkey confirmed in the last ten minutes.",
     "x-limit": 10
+   },
+   "put": {
+    "operationId": "moves.go",
+    "summary": "They’ve been told that these have to come: any that haven’t begun do, and it isn’t said again on any device",
+    "tags": [
+     "moves"
+    ],
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/Once"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "areas": {
+          "minItems": 1,
+          "maxItems": 9,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "enum": [
+            "diary",
+            "files",
+            "photo",
+            "weather",
+            "money",
+            "mail",
+            "fitness",
+            "astra",
+            "chat"
+           ]
+          }
+         }
+        },
+        "required": [
+         "areas"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "moves": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "enum": [
+               "diary",
+               "files",
+               "photo",
+               "weather",
+               "money",
+               "mail",
+               "fitness",
+               "astra",
+               "chat"
+              ]
+             },
+             "state": {
+              "type": "string",
+              "enum": [
+               "offered",
+               "moving",
+               "waiting",
+               "moved",
+               "returning",
+               "stuck"
+              ]
+             },
+             "at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+             },
+             "canGoBack": {
+              "type": "boolean"
+             },
+             "parts": {
+              "type": "array",
+              "items": {
+               "type": "object",
+               "properties": {
+                "id": {
+                 "type": "string",
+                 "maxLength": 40
+                },
+                "name": {
+                 "type": "string"
+                },
+                "state": {
+                 "type": "string",
+                 "enum": [
+                  "offered",
+                  "moving",
+                  "waiting",
+                  "moved",
+                  "returning",
+                  "stuck"
+                 ]
+                },
+                "there": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "here": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "late": {
+                 "default": 0,
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "at": {
+                 "type": "string",
+                 "format": "date-time",
+                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "note": {
+                 "type": "string",
+                 "maxLength": 300
+                },
+                "held": {
+                 "default": 0,
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "needs": {
+                 "type": "string",
+                 "enum": [
+                  "notify",
+                  "calendars",
+                  "resume",
+                  "answer",
+                  "switch",
+                  "rule",
+                  "quiet"
+                 ]
+                },
+                "about": {
+                 "type": "string",
+                 "maxLength": 80
+                },
+                "leaves": {
+                 "type": "string",
+                 "maxLength": 600
+                }
+               },
+               "required": [
+                "id",
+                "name",
+                "state",
+                "late",
+                "held"
+               ]
+              }
+             },
+             "left": {
+              "default": [],
+              "type": "array",
+              "items": {
+               "type": "string",
+               "maxLength": 300
+              }
+             }
+            },
+            "required": [
+             "id",
+             "state",
+             "canGoBack",
+             "parts",
+             "left"
+            ]
+           }
+          }
+         },
+         "required": [
+          "moves"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     }
+    ],
+    "x-limit": 30
    }
   },
   "/v2/moves/offer": {

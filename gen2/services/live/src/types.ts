@@ -54,7 +54,7 @@ export interface Deps {
 export const setting = (env: Env, name: string) => { const v = (env as unknown as Record<string, unknown>)[name]; return typeof v === 'string' && v ? v : undefined; };
 
 /* ---- an account's object ---- */
-export type Op = 'tell' | 'end' | 'look' | 'start' | 'back' | 'set' | 'stop' | 'receive' | 'devices' | 'mailOut' | 'mailMark' | 'quiet' | 'wake' | 'nudge' | 'held' | 'move' | 'moveAll' | 'startAll' | 'notNow' | 'peek' | 'answer' | 'goBack' | 'stir' | 'mornings' | 'depart' | 'remove';
+export type Op = 'tell' | 'end' | 'look' | 'start' | 'back' | 'set' | 'stop' | 'receive' | 'devices' | 'mailOut' | 'mailMark' | 'quiet' | 'wake' | 'nudge' | 'held' | 'move' | 'moveAll' | 'startAll' | 'goOn' | 'notNow' | 'peek' | 'answer' | 'goBack' | 'stir' | 'mornings' | 'depart' | 'remove';
 export type Said = { ok: true; v: unknown } | { ok: false; code: Refused['code']; message: string; extra: Refused['extra'] };
 export interface AccountStub { run(account: string, op: Op, args: unknown[]): Promise<Said>; fetch(r: Request): Promise<Response> }
 /** Asks an account's object to do something. (A refusal crosses as plain data: an error's own fields may not.) */
@@ -64,8 +64,8 @@ export async function inside<K extends Op>(env: Env, account: string, op: K, ...
   return r.v as Awaited<ReturnType<Account[K]>>;
 }
 /** Asks another service, and keeps what it wants others told. */
-export async function asking<N extends RouteName>(to: ServiceBinding, actor: Actor, name: N, a: { params?: ParamsOf<N>; query?: QueryOf<N>; body?: BodyOf<N> } = {}): Promise<{ body: AnswerOf<N>; touched: Touched[]; tell: Tell[] }> {
-  const r = await to.call({ route: name, actor, params: a.params ?? {}, query: a.query ?? {}, body: a.body, request: newId('req'), origin: '' } as unknown as Parameters<ServiceBinding['call']>[0]);
+export async function asking<N extends RouteName>(to: ServiceBinding, actor: Actor, name: N, a: { params?: ParamsOf<N>; query?: QueryOf<N>; body?: BodyOf<N>; origin?: string } = {}): Promise<{ body: AnswerOf<N>; touched: Touched[]; tell: Tell[] }> {
+  const r = await to.call({ route: name, actor, params: a.params ?? {}, query: a.query ?? {}, body: a.body, request: newId('req'), origin: a.origin ?? '' } as unknown as Parameters<ServiceBinding['call']>[0]);
   if (!r.ok) throw new Refused(r.error.code, r.error.message, r.error);
   return { body: r.body as AnswerOf<N>, touched: r.touched ?? [], tell: r.tell ?? [] };
 }

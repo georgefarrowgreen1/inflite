@@ -6,11 +6,23 @@ import { RELEASE } from './openapi.ts';
 
 /** Every address this answers at: `ORIGIN`, then those in `ALSO`. */
 export const oursOf = (env: Pick<Env, 'ORIGIN' | 'ALSO'>) => [env.ORIGIN ?? 'https://2.inflite.ai', ...(env.ALSO ?? '').split(',').map((s) => s.trim()).filter(Boolean)];
-/** The address people should be at, once the one they're used to only sends them on: null while it doesn't, and while that address isn't this InFlite's.
- *  It can be given back in seconds, when no release could stop this in time, and whoever was sent there then would find the first InFlite. So it's asked: here `/version` gives its build as its `app` too (`old`, below), and there it doesn't. */
-export async function movedTo(env: Pick<Env, 'ORIGIN' | 'SEND_ON'>): Promise<string | null> {
-  if (env.SEND_ON !== '1' || !env.ORIGIN) return null;
-  try { const r = await fetch(`${env.ORIGIN}/version`, { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(2500) }), is = r.ok ? await r.json() as { app?: unknown; build?: unknown } | null : null; return typeof is?.app === 'string' && is.app === is.build ? env.ORIGIN : null; } catch { return null; }
+/** Whether `HOME` is this InFlite's just now, null when that couldn't be told. It's given by laying a route and can be taken back in seconds, when no release could follow, so it's asked:
+ *  here `/version` gives its build as its `app` too (`old`, below), and the first InFlite's doesn't. */
+async function isHere(home: string): Promise<boolean | null> {
+  try { const r = await fetch(`${home}/version`, { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(2500) }); if (r.status >= 500) return null; const is = r.ok ? await r.json().catch(() => null) as { app?: unknown; build?: unknown } | null : null; return typeof is?.app === 'string' && is.app === is.build; } catch { return null; }
+}
+/** (only ever an answer: what one request is waiting for ends with it, so another that waited for the same would never be told) */
+const seen = new WeakMap<object, { till: number; is: boolean }>();
+/** Where InFlite is, for what goes to somebody else: a link in an email, an invitation. That's `HOME` from the minute it's this InFlite's until the minute it isn't, and `ORIGIN`, which always is, on either side.
+ *  Never where a passkey was used or somebody comes back to: that's wherever they are. A moment when it can't be told changes nothing. */
+export async function homeNow(env: Pick<Env, 'ORIGIN' | 'HOME'>): Promise<string> {
+  const own = env.ORIGIN ?? 'https://2.inflite.ai', { HOME } = env; if (!HOME || HOME === own) return own; const had = seen.get(env); if (had && Date.now() < had.till) return had.is ? HOME : own;
+  const is = await isHere(HOME) ?? seen.get(env)?.is ?? false; seen.set(env, { till: Date.now() + 60e3, is }); return is ? HOME : own;
+}
+/** The address people should be at, once the one they're used to only sends them on: null while it doesn't, which is until `HOME` has been this InFlite's for `SEND_ON` days, and while it isn't. (`moved`: when it came here, as identity has it.)
+ *  Asked afresh every time, and never on a guess: whoever was sent there after it was given back would find the first InFlite. */
+export async function movedTo(env: Pick<Env, 'ORIGIN' | 'HOME' | 'SEND_ON'>, moved: string | undefined): Promise<string | null> {
+  const days = /^[1-9]\d?$/.test(env.SEND_ON ?? '') ? Number(env.SEND_ON) : 0; return days && env.HOME && moved && Date.now() - Date.parse(moved) >= days * 864e5 && await isHere(env.HOME) ? env.HOME : null;
 }
 /** inflite.ai, where the first generation was: staging's, then the one a test gives itself. */
 const HOME = new Set(['inflite.ai', '1.2-next.inflite.ai', 'home.localhost']);
@@ -37,6 +49,8 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
   }).map((x) => x.catch(() => { /* it's been closed */ })));
 })()));
 `;
+/** The page this InFlite shows the older Fitness in, and what its sums run in, which asks for the rest of itself. */
+const FRAMED = /^\/(frame\/fitness|api\/fitness\/time-trial\/model)$/, within = (own: string, from: string | null) => { try { const u = new URL(from ?? ''); return u.origin === own ? u.pathname : ''; } catch { return ''; } };
 const answer = (body: string, type: string, status = 200, more: Record<string, string> = {}) => new Response(body, { status, headers: { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store', ...more } });
 /** What the first generation's pages and workers go on asking for on devices that still have them, at an address that was its own. Null for all the rest, which is a page's.
  *  Nothing's kept by a browser or for good, as the address may be given back. */
@@ -47,6 +61,8 @@ export function old(w: World, r: Request): Response | null {
   // (Chat's client, which this InFlite still runs for anyone whose chats have gone back, asks by the same names: a sign-in that's no sign-in of anybody's, which only
   // app/src/chat-gen1.ts gives it, says it's that one. It's then asked who they are like everything else that goes through)
   if (atHome(w.own) && p.startsWith('/api/pigeon/') && r.headers.get('authorization') === 'Bearer the-front-door-has-it') return null;
+  // (so does the page this InFlite shows the older Fitness in, for as long as somebody's training is still there. Which page asked is all that tells it from the older one's own)
+  if (atHome(w.own) && p.startsWith('/api/fitness/') && FRAMED.test(within(w.own, r.headers.get('referer')))) return null;
   if (p === '/api' || p.startsWith('/api/')) { r.body?.cancel().catch(() => {}); return answer('{"error":"InFlite has changed. Close it and open it again."}', 'application/json', 503, { 'retry-after': '3600' }); }
   if (!read) return null;
   // (what that page looks at to see whether there's a newer one, before it asks our worker to take over: app/public/sw.js)

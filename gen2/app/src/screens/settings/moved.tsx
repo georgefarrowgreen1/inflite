@@ -8,11 +8,12 @@ import { call, confirmThen, me, online, refresh, useRoute } from '../../data.ts'
 import OnThisDevice, { useHere } from '../../left/here.tsx';
 import { early, found } from '../../left/names.ts';
 import { how, shutOut } from '../../left/state.ts';
-import { JUST_NOW, blockOf, type List } from '../../parts/bring-all.ts';
+import { JUST_NOW, blockOf, linksOf, type List } from '../../parts/bring-all.ts';
+import { canSignIn } from '../../parts/coming-in.ts';
 import { Connect } from '../../parts/connect.tsx';
 import { Trouble, useDoing, type Doing } from '../../parts/doing.tsx';
 import { connected, kindOf } from '../../parts/getting-in.ts';
-import { actIn, asksOf, calendarsOf, firstOf, goSaid, inOrder, leadOf, mainOf, movedSaid, needsYou, notNow, restOf, restThere, safeSaid, someHere, standsOf, staysOf, stepsOf, titleOf, waitsFirst, wordsOf, type Asked, type Move } from '../../parts/moved.ts';
+import { actIn, asksOf, calendarsOf, firstOf, goSaid, inOrder, leadOf, mainOf, movedSaid, needsYou, notNow, plainly, restOf, restThere, safeSaid, someHere, standsOf, staysOf, stepsOf, titleOf, waitsFirst, wordsFor, type Asked, type Move } from '../../parts/moved.ts';
 import { leavesSaid } from '../../parts/moved-money.ts';
 import { useNow } from '../../parts/now.ts';
 import { removedSaid } from '../../parts/removed.ts';
@@ -25,7 +26,7 @@ import { PutAside } from './moved-aside.tsx';
 import { ChatsMove, NotSent, useNotSent } from './moved-chats.tsx';
 
 /** An area whose move is more than words is drawn by itself, in its place among the others, under the heading it has. `main`: it may have the page's lime button. */
-const OWN: Partial<Record<MoveId, ComponentType<{ of: Move; main: boolean }> | null>> = { mail: MailMove, chat: ChatsMove };
+const OWN: Partial<Record<MoveId, ComponentType<{ of: Move; main: boolean; must?: boolean }> | null>> = { mail: MailMove, chat: ChatsMove };
 const look = () => refresh((n) => n === 'moves.list' || n === 'connections.list');
 
 /** For its row in Settings. How it stands: 'Ready to move'. Null until it's known that there's something to move, as most people never have a row. */
@@ -44,12 +45,12 @@ export const Moved: Section | null = () => {
     : <Empty title="Nothing to move" action={<Button href="/settings">All settings</Button>}>{!came ? of.data?.unsaid ? JUST_NOW : 'Everything you have is here.' : me.value?.has.gen1 ? 'What you keep in the older InFlite shows here when it’s ready to move.' : 'Everything you have is here. If you use the older InFlite, what you keep there shows here when it’s ready to move.'}</Empty>;
   const moves = <Ready of={of} what="What’s moving" lines={4} empty={({ moves }) => !moves.length} none={none}>{(list) => <All of={list} />}</Ready>; return <Detail title={title}><Stack gap={7}>{here && <OnThisDevice />}<NotSent />{moves}</Stack></Detail>;
 };
-function All({ of: list }: { of: List }) {
-  const { moves } = list, may = list.offer?.areas, links = useRoute('connections.list', moves.some((m) => m.id === 'fitness' && m.state === 'moved') ? {} : null, { fresh: 60e3 }).data?.connections, whole = blockOf(list, links?.map((c) => ({ id: c.id, name: c.name, on: connected(c) })));
+function All({ of }: { of: List }) {
+  const list = plainly(of, canSignIn(), me.value?.has.older === 'here'), { moves } = list, must = list.must?.areas, may = list.offer?.areas, links = useRoute('connections.list', moves.some((m) => m.id === 'fitness' && m.state === 'moved') ? {} : null, { fresh: 60e3 }).data?.connections, whole = blockOf(list, linksOf(links));
   const order = useRef<MoveId[] | undefined>(undefined); order.current = inOrder(moves, order.current); const all = order.current.map((id) => moves.find((m) => m.id === id)!), main = mainOf(all, shutOut.value.length > 0 || !!whole?.main, may), first = all.find((m) => m.state === 'offered' && !OWN[m.id])?.id;
   return <Stack gap={7}>{whole && <Stack gap={4}><Stack gap={2}><Text size={4} strong as="h2">{whole.title}</Text><Text tone="mut">{whole.says}</Text></Stack><Line><Button kind={whole.main && !shutOut.value.length ? 'go' : undefined} href="/settings/bring">{whole.go}</Button></Line></Stack>}
-    {all.map((m) => { const { id } = m, Own = OWN[id]; return Own ? <Own key={id} of={m} main={main === id} /> : <section key={id} aria-label={titleOf(m)}><Block of={m} may={may} main={main === id} full={first === id} /></section>; })}
-    <NeedsConnection>Connect to move anything, or to go back.</NeedsConnection><Morning going={moves.some((m) => m.state === 'moving' || m.state === 'returning')} /></Stack>;
+    {all.map((m) => { const { id } = m, Own = OWN[id]; return Own ? <Own key={id} of={m} main={main === id} must={must?.includes(id)} /> : <section key={id} aria-label={titleOf(m)}><Block of={m} may={may} main={main === id} full={first === id} must={must?.includes(id)} /></section>; })}
+    <NeedsConnection>{moves.some((m) => m.canGoBack) ? 'Connect to move anything, or to go back.' : 'Connect to change anything here.'}</NeedsConnection><Morning going={moves.some((m) => m.state === 'moving' || m.state === 'returning')} /></Stack>;
 }
 
 const Said = ({ all }: { all: string[] }) => <>{all.map((s) => <Text key={s} tone="mut">{s}</Text>)}</>;
@@ -58,21 +59,21 @@ function Plain({ label, all, whole = false }: { label: string; all: string[]; wh
   return all.length > 0 && <div><Label>{label}</Label><Rows>{some.map((s) => <Row key={s} wrap title={s} />)}</Rows>{some.length < all.length && <Button kind="plain" onClick={() => less(false)}>{`Show all ${all.length}`}</Button>}</div>;
 }
 /** `full`: what will happen is told in full in the first that's offered, and a press away in the others. */
-function Block({ of: m, may, main, full }: { of: Move; may?: MoveId[]; main: boolean; full: boolean }) {
-  const { now, zone } = useNow(), doing = useDoing(), [leaving, leave] = useState(false), w = wordsOf(m.id), act = actIn(m, may), rest = restOf(m), stands = m.state === 'moved' ? standsOf(m, now, zone) : null, off = !!doing.busy || !online.value, first = waitsFirst(m), here = someHere(m), going = m.state !== 'offered' && m.state !== 'moved', kind = main ? 'go' as const : undefined, post = useRoute('connections.list', m.id === 'diary' && stands ? {} : null, { fresh: 60e3 }).data?.connections.some((c) => c.id === 'gen1-day' && connected(c));
+function Block({ of: m, may, main, full, must = false }: { of: Move; may?: MoveId[]; main: boolean; full: boolean; /** it has to come: it does so by itself, and there's nothing to say to that */ must?: boolean }) {
+  const { now, zone } = useNow(), doing = useDoing(), [leaving, leave] = useState(false), w = wordsFor(m.id, must), act = actIn(m, may), rest = restOf(m), stands = m.state === 'moved' ? standsOf(m, now, zone) : null, off = !!doing.busy || !online.value, first = waitsFirst(m), here = someHere(m), going = m.state !== 'offered' && m.state !== 'moved', kind = main ? 'go' as const : undefined, post = useRoute('connections.list', m.id === 'diary' && stands ? {} : null, { fresh: 60e3 }).data?.connections.some((c) => c.id === 'gen1-day' && connected(c));
   const start = (body: BodyOf<'moves.start'>, name: string, said = '') => { void doing.run(async () => { await confirmThen(() => call('moves.start', { params: { id: m.id }, body })); await look(); }, name).then((r) => { if (r.ok && said) say(said); }); };
   const back = async () => { if ((await doing.run(async () => { await confirmThen(() => call('moves.back', { params: { id: m.id } })); await look(); }, 'back')).ok) leave(false); };
   return <Stack gap={4}>
     {going ? <Checklist title={titleOf(m)} detail={leadOf(m).join(' ') || undefined} items={stepsOf(m)} /> : <Stack gap={2}><Text size={4} strong as="h2">{titleOf(m)}</Text>{m.state === 'offered' && <Said all={w.says} />}{stands?.when && <Text tone="mut">{stands.when}</Text>}</Stack>}
-    {m.state === 'offered' && <Before of={m} full={full} main={main && first} />}
+    {m.state === 'offered' && <Before of={m} full={full} main={main && first} must={must} />}
     {restThere(m).length > 0 && <First of={m} main={main && first} />}
     <Asks of={m} main={main} doing={doing} />
     <Calendars of={m} busy={doing.busy} onAgain={(name) => start({}, name, 'Trying again')} />
     {stands && <>{stands.rows.length > 0 && <Rows>{stands.rows.map((x) => <Row key={x.id} wrap title={x.title} detail={x.detail} />)}</Rows>}<Stack gap={2}><Said all={post ? [...w.kept, 'Trips and parcels from your old mailbox still arrive.'] : w.kept} /></Stack></>}
     <Plain key={rest.label} label={rest.label} all={rest.says} whole={rest.all} />
     {act === 'notify' && <Stack gap={3}><Banner>{m.parts.find((p) => p.needs === 'notify')?.note ?? 'Reminders will only reach you if notifications are on here.'}</Banner><Line gap={2}><Button kind={kind} href="/settings/notifications">Turn on notifications</Button>{m.state !== 'moved' && <Button disabled={off} onClick={() => start({ quiet: true }, 'quiet')}>{doing.busy === 'quiet' ? 'Moving them' : 'Move without them'}</Button>}</Line></Stack>}
-    {m.state === 'stuck' && m.parts.some((p) => p.state === 'stuck' && p.needs !== 'answer') && <Stack gap={2}><Line gap={2}><Button kind={act === 'again' ? kind : undefined} disabled={off} onClick={() => start({}, 'again')}>{doing.busy === 'again' ? 'Starting' : 'Try again'}</Button>{w.without && <Button disabled={off} onClick={() => start({ without: true }, 'without')}>{doing.busy === 'without' ? 'Starting' : `Bring the rest without ${m.parts.some((p) => / without them\b/.test(p.note ?? '')) ? 'them' : 'it'}`}</Button>}</Line><Text size={2} tone="mut">{safeSaid(m)}</Text></Stack>}
-    {act === 'go' && !first && <Line><Button kind={kind} disabled={off} onClick={() => start(w.use ? { step: 'copy' } : {}, 'go')}>{doing.busy === 'go' ? 'Starting' : goSaid(m)}</Button></Line>}
+    {m.state === 'stuck' && m.parts.some((p) => p.state === 'stuck' && p.needs !== 'answer') && <Stack gap={2}><Line gap={2}><Button kind={act === 'again' ? kind : undefined} disabled={off} onClick={() => start({}, 'again')}>{doing.busy === 'again' ? 'Starting' : 'Try again'}</Button>{w.without && <Button disabled={off} onClick={() => start({ without: true }, 'without')}>{doing.busy === 'without' ? 'Starting' : `Bring the rest without ${m.parts.some((p) => / without them\b/.test(p.note ?? '')) ? 'them' : 'it'}`}</Button>}</Line><Text size={2} tone="mut">{`${safeSaid(m)}${must ? ' InFlite tries again by itself.' : ''}`}</Text></Stack>}
+    {act === 'go' && !first && !(must && m.state === 'offered') && <Line><Button kind={kind} disabled={off} onClick={() => start(w.use ? { step: 'copy' } : {}, 'go')}>{doing.busy === 'go' ? 'Starting' : goSaid(m)}</Button></Line>}
     {m.id === 'money' && m.state !== 'moved' && <PutAside />}
     {act === 'switch' && w.use && <Line gap={2}><Button kind={kind} disabled={off} onClick={() => start({ step: 'switch' }, 'switch')}>{doing.busy === 'switch' ? 'Starting' : w.use}</Button>{m.canGoBack && <Button disabled={!!doing.busy} onClick={() => { doing.clear(); leave(true); }}>Not now</Button>}</Line>}
     {!leaving && <Trouble of={doing.error} />}
@@ -85,8 +86,8 @@ function First({ of: m, main }: { of: Move; main: boolean }) {
   const first = firstOf(m), lime = main ? first.find((f) => f.href)?.id : undefined;
   return first.length > 0 && <div><Label>Before you start</Label><Rows>{first.map((f) => <Row key={f.id} wrap title={f.title} detail={f.detail} end={f.href && <Button kind={f.id === lime ? 'go' : undefined} href={f.href} label={`${f.act}: ${f.title}`}>{f.act}</Button>} />)}</Rows></div>;
 }
-function Before({ of: m, full, main }: { of: Move; full: boolean; main: boolean }) {
-  const [open, set] = useState(false), w = wordsOf(m.id); return <>
+function Before({ of: m, full, main, must }: { of: Move; full: boolean; main: boolean; must: boolean }) {
+  const [open, set] = useState(false), w = wordsFor(m.id, must); return <>
     <First of={m} main={main} />
     {full ? <Plain label="What happens" all={w.happens} /> : <Fold label="What happens" open={open} onToggle={set}><Rows>{w.happens.map((s) => <Row key={s} wrap title={s} />)}</Rows></Fold>}
     <Plain label="Stays behind" all={staysOf(m)} /></>;

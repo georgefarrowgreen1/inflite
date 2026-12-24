@@ -10,6 +10,7 @@ import { quietOlder, wakeOlder } from '../hush.ts';
 import { rowIn, type Hands, type MoveRow, type Mover, type Was, type Went } from '../moving.ts';
 import { asking, broke, system } from '../types.ts';
 import { CHANGING, canTell, forget, home, isHere, pushed, send, steady, unsent } from './diary.ts';
+import { onlyOurs } from './look.ts';
 
 export const MARKETS = 'gen1-markets';
 const MIN = 60, HOUR = 3600, ROUNDS = 5, KEY = `move:${MARKETS}`, STAY = 'Your investments stay there for now.', LOUD = 'The older InFlite goes on telling you about prices until notifications are on here.';
@@ -114,7 +115,7 @@ async function after(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
 async function hushed(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
   const w = was(r), asked = w.needs === 'answer'; if (w.run) return { again: null };
   // (nor is somebody new told that it goes on telling them of what they haven't got there)
-  if (!actor.gen1gone && !await canTell(h.env, h.account)) return { ...asked || w.asked?.quiet || actor.gen1made && w.bare ? {} : { needs: 'notify', note: LOUD }, again: null };
+  if (!actor.gen1gone && !await canTell(h.env, h.account)) return { ...asked || w.asked?.quiet || (actor.gen1made || w.must) && w.bare ? {} : { needs: 'notify', note: LOUD }, again: null };
   return await quietOlder(h.env, h.d, actor, 'money') ? { step: 'done', ...asked ? {} : { needs: null, note: null }, again: null } : { again: 10 * MIN };
 }
 const buys = (n: number, sales: boolean) => `${n} ${sales ? n === 1 ? 'buy or sale' : 'buys and sales' : n === 1 ? 'buy' : 'buys'}`;
@@ -158,7 +159,7 @@ export const money: Mover = {
       }
     }
   },
-  async bare(h, actor) { const { c, api } = await h.open(MARKETS, actor); return !(await c.tally!({ api }) as There).refs.length; },
+  async bare(h, actor) { const { c, api } = await h.open(MARKETS, actor); const { refs } = await c.tally!({ api }) as There; return !refs.length || await onlyOurs(h, actor, MARKETS, async () => refs); },
   /** The older one tells them of it again before any of it goes back. */
   async back(h, actor, r) {
     if (actor.gen1gone) return { state: 'moving', step: 'send', again: 0 }; forget(h, MARKETS);

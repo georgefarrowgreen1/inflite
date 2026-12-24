@@ -13,8 +13,8 @@ export interface Room { until: number; asks: number; bytes: number; rows: number
 export const room = (): Room => ({ until: Date.now() + 20_000, asks: 900, bytes: 40 * MB, rows: 200 }), over = (r: Room) => Date.now() >= r.until || r.asks <= 0 || r.bytes <= 0 || r.rows <= 0;
 /** Whether what's there is only added to what's here now, or is still all there is. */
 export const hasMoved = (c: Pick<Crossed, 'state'>) => c.state === 'on' || c.state === 'going back';
-/** When one that failed is tried again: five times, over a day. */
-const AGAIN = [0, 10 * MIN, HOUR, 6 * HOUR, 16 * HOUR];
+/** When one that failed is tried again: five times, over a day. Then it's said to be stuck, and is still tried now and then, as nobody may be there to press Try again. */
+const AGAIN = [0, 10 * MIN, HOUR, 6 * HOUR, 16 * HOUR], STUCK = 6 * HOUR;
 
 /* ---- looking ---- */
 /** Marks what's new or different there since it was last read, and before the switch lets go of what's gone. How many were new. */
@@ -88,14 +88,14 @@ interface Row { kind: 'message' | 'draft'; ref: string; hash: string; raw: strin
 /** Copies what's been found, for as long as there's room. */
 export async function copyAll(env: Env, c: Crossed, o: Older, now: number, r: Room): Promise<void> {
   while (!over(r)) {
-    const { results } = await env.DB.prepare("SELECT kind, ref, hash, raw, tries FROM carried WHERE account = ?1 AND state = 'found' AND at <= ?2 ORDER BY at, ref LIMIT 8").bind(c.account, now).all<Row>(); if (!results.length) return; r.rows -= results.length;
+    const { results } = await env.DB.prepare("SELECT kind, ref, hash, raw, tries FROM carried WHERE account = ?1 AND (state = 'found' AND at <= ?2 OR state = 'stuck' AND at <= ?3) ORDER BY at, ref LIMIT 8").bind(c.account, now, now - STUCK).all<Row>(); if (!results.length) return; r.rows -= results.length;
     const got = await Promise.all(results.map((w) => messageThere(o, w.ref))), each = (w: Row, i: number) => one(env, c, o, w, got[i] ?? null, r, now);
     // (small ones together, big ones one at a time: only so much can be held at once)
     if (got.reduce((n, g) => n + (g?.m.size ?? 0), 0) < 8 * MB) await Promise.all(results.map(each)); else for (const [i, w] of results.entries()) { if (i && over(r)) return; await each(w, i); }
   }
 }
 async function one(env: Env, c: Crossed, o: Older, w: Row, got: { m: OldMessage; files: OldFile[] } | null, r: Room, now: number): Promise<void> {
-  const { account } = c, moved = hasMoved(c), had = parsed<Partial<Copied>>(w.raw, {}), before = had.row && had.place ? had as Copied : null, at = [account, w.kind, w.ref] as const, stays = () => env.DB.prepare("UPDATE carried SET state = 'here' WHERE account = ?1 AND kind = ?2 AND ref = ?3 AND state = 'found'").bind(...at).run();
+  const { account } = c, moved = hasMoved(c), had = parsed<Partial<Copied>>(w.raw, {}), before = had.row && had.place ? had as Copied : null, at = [account, w.kind, w.ref] as const, stays = () => env.DB.prepare("UPDATE carried SET state = 'here' WHERE account = ?1 AND kind = ?2 AND ref = ?3 AND state IN ('found', 'stuck')").bind(...at).run();
   // (gone between being seen and being fetched, or now one of the other kind: the next look says)
   if (!got || (got.m.folder === 'drafts') !== (w.kind === 'draft')) { if (moved && before) await stays(); else if (!moved) await forgotten(env, account, w.kind, [w.ref]); else await env.DB.prepare('DELETE FROM carried WHERE account = ?1 AND kind = ?2 AND ref = ?3').bind(...at).run(); return; }
   try {

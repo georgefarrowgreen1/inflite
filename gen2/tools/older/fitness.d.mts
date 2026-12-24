@@ -8,3 +8,6 @@ type Who = 'maya' | 'tom' | 'ada' | (string & {});
 /** For a test that fills it itself: one ride, everything but the rides, and the outings. */
 export function add(state: State, who: Who, ride: Made & { id: string }, numbers?: { ftp?: number; lthr?: number; runPace?: number; css?: number }): Promise<Act>;
 export function alter(state: State, who: Who, id: string, change: Partial<Act>): Act | undefined; export function remove(state: State, who: Who, id: string): void; export function settle(state: State, who: Who): void; export function outings(state: State): void;
+/** One that Garmin (`g123`) or Strava (`s123`) has given it, and that nobody has opened its page to read yet. */
+export function wait(state: State, who: Who, ride: Made & { id: string }): void;
+export function zipped(name: string, file: Uint8Array): Uint8Array<ArrayBuffer>;

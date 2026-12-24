@@ -12,7 +12,8 @@ export function RouteLine({ d, w, h, from, to, label, size }: { d: string; w: nu
 /** Puts the one that's open in the middle of a Title's `row`, or as near as it goes, each time another is, and when the row or what's in it is another size; and the whole of whichever a key takes focus to. (Here, as it isn't for the first load) */
 export function useAlong(on: string | undefined): void { const narrow = useNarrow(); useLayoutEffect(() => {
   const el = document.querySelector<HTMLElement>('.i-parts[data-row]'), it = el?.querySelector<HTMLElement>('[aria-current]'); if (!el || !it) return; const put = () => { el.scrollLeft = it.offsetLeft - (el.clientWidth - it.offsetWidth) / 2; }, sizes = new ResizeObserver(put); put(); for (const x of [el, ...el.children]) sizes.observe(x);
-  const into = (e: FocusEvent) => { const a = e.target as HTMLElement, from = a.offsetLeft, to = from + a.offsetWidth - el.clientWidth; if (a.matches(':focus-visible')) el.scrollLeft = Math.min(from, Math.max(to, el.scrollLeft)); }; el.addEventListener('focusin', into);
+  // (measured to the fraction: offsetLeft and offsetWidth are rounded, and between them could leave most of a pixel of it cut off)
+  const into = (e: FocusEvent) => { const a = e.target as HTMLElement, at = a.getBoundingClientRect(), row = el.getBoundingClientRect(), now = el.scrollLeft, from = Math.floor(now + at.left - row.left), to = Math.ceil(now + at.right - row.right); if (a.matches(':focus-visible')) el.scrollLeft = Math.min(from, Math.max(to, now)); }; el.addEventListener('focusin', into);
   return () => { sizes.disconnect(); el.removeEventListener('focusin', into); };
 }, [on, narrow]); }
 /** Whose page it is: their face, and what's to be said of them. */

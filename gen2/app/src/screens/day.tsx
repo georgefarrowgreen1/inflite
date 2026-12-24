@@ -9,6 +9,7 @@ import { Timeline, useDays } from '../parts/days.tsx';
 import { ahead, nextOf, type View } from '../parts/days.ts';
 import { hrefOf as itemHref } from '../parts/kinds.ts';
 import { useNow } from '../parts/now.ts';
+import { OnItsWay } from '../parts/on-its-way.tsx';
 import { Reaching } from '../parts/reaching.tsx';
 import { Setup, putAway } from '../parts/setup.tsx';
 import { useLastWay, viewsOf } from '../parts/views.ts';
@@ -39,6 +40,6 @@ function Whole({ params, query }: ScreenProps) {
 /** A day with nothing on it. Someone who has nothing at all is told where to begin, unless what's left to set up says it over this. */
 function Nothing({ day, week }: { day: string; week: View[] }) {
   const { today } = useNow(), new_ = day === today && !week.some((d) => d.moments.length), [open, set] = useState(false);
-  return <Empty title={new_ ? 'Your day starts here' : day < today ? 'Nothing was planned' : 'Nothing planned'} action={<Line><Button onClick={() => set(true)}>Add something</Button>{new_ && putAway() && <Button href="/settings/connections">Connect a calendar</Button>}{open && <AddSheet over={{ day }} onClose={() => set(false)} />}</Line>}>
-    {new_ ? 'Add an event or a to-do, or connect a calendar you already use and it’ll be here too.' : day < today ? undefined : 'The day’s free.'}</Empty>;
+  const nothing = <Empty title={new_ ? 'Your day starts here' : day < today ? 'Nothing was planned' : 'Nothing planned'} action={<Line><Button onClick={() => set(true)}>Add something</Button>{new_ && putAway() && <Button href="/settings/connections">Connect a calendar</Button>}{open && <AddSheet over={{ day }} onClose={() => set(false)} />}</Line>}>
+    {new_ ? 'Add an event or a to-do, or connect a calendar you already use and it’ll be here too.' : day < today ? undefined : 'The day’s free.'}</Empty>; return new_ ? <OnItsWay of="diary" part="gen1-calendar">{nothing}</OnItsWay> : nothing;
 }

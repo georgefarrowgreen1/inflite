@@ -8,7 +8,7 @@ import { checkIn, checkOut, ours, perform, refusal, refused, say, send, sendRaw,
 import { owner } from './checkup.ts';
 import type { Env, Input, Special, World } from './env.ts';
 import { gen1, isGen1, isGen1Data } from './gen1.ts';
-import { SESSION, addressOf, bearerOf, cookieOf, fromOutside, gate, limitAll, limitRoute, limitTo, mostOf, ownPage, ownSocket, readUpTo, specOf, staying, streamUpTo } from './guard.ts';
+import { SESSION, addressOf, bearerOf, cookieOf, fromOutside, gate, itsOwn, limitAll, limitRoute, limitTo, mostOf, ownPage, ownSocket, readUpTo, specOf, staying, streamUpTo } from './guard.ts';
 import { finish } from './headers.ts';
 import { health } from './health.ts';
 import { mcp } from './mcp.ts';
@@ -80,7 +80,7 @@ async function route(w: World, r: Request, u: URL): Promise<Response> {
   if (key !== null) { if (!/^[\w.:-]{8,100}$/.test(key)) throw new Refused('bad_request', 'That key isn’t right.', { field: 'Idempotency-Key' }); w.key = key; }
   const a = out ? null : await whoIs(w, r, [resourcesOf(w.own).api, resourcesOf(w.own).mcp]);
   // (refused before a body is read: nobody signed out gets to send megabytes)
-  gate(name, a);
+  itsOwn(r, name, a); gate(name, a);
   const input: Input = { params, query: queryOf(u), body: undefined };
   if (spec.raw && !w.special[name]) { const x = await bytes(w, r, name, a, input); if (x.status < 400) used(w, a, name); return x; }
   input.body = await bodyOf(r, name);

@@ -39,6 +39,14 @@ test('something kept as a service is disconnected, and removed before, is put ba
   const s = stage(); await s.apply('google', [event('e1'), event('e2')]); const i = await s.named('Event e1'), { journal } = await s.drop(i); await s.core.ok(live, 'source.end', { body: { connector: 'google', keep: true } }); await s.core.ok(ada, 'journal.undo', { params: { id: journal } }); assert.equal((await s.named('Event e1')).source, 'inflite'); assert.equal(await s.n('outbox'), 0);
 });
 
+/* ---- whose it is there ---- */
+test('what was made here and given to the older one is told from what came from there', async () => {
+  const s = stage(), made = async (connector: string) => (await s.core.ok(live, 'source.made', { query: { connector } })).refs; await s.apply(N, [note('a')]); assert.deepEqual(await made(N), []);
+  await s.make({ type: 'document', title: 'Mine', data: { kind: 'note' } }); assert.deepEqual(await made(N), [], 'it hasn’t been given it yet'); await s.sent(N); const { ref } = await s.named('Mine'); assert.ok(ref); assert.deepEqual([await made(N), await made(C)], [[ref], []]);
+  // (changed here since, one that came from there is still theirs. And one of ours that's removed is there until the older one has heard)
+  await s.edit(await s.named('Note a'), { title: 'Changed' }); await s.sent(N); assert.deepEqual(await made(N), [ref]); await s.drop(await s.named('Mine')); assert.deepEqual(await made(N), [ref]);
+});
+
 /* ---- coming here ---- */
 test('a part moves in one go, and every item keeps its id, links and history', async () => {
   const s = stage(); await s.apply(C, [event('e')]); const e = await s.named('Event e'); await s.apply(N, [note('a', { links: [`${C}:e`] }), note('b')]); const pull = async (since = '') => (await s.core.ok(ada, 'sync.pull', { query: { since } })).spaces.find((x) => x.space === 'me')!, { seq } = await pull(); const was = await s.list(), a = was.find((i) => i.title === 'Note a')!; assert.deepEqual(a.links, [e.id]); const history = async () => (await s.core.ok(ada, 'journal.list', { query: { item: a.id } })).entries.map((x) => x.id), before = await history();

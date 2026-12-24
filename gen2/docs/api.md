@@ -2611,13 +2611,21 @@ Have it from the older InFlite again. `morning.leave`
 What can move here from the older InFlite, and what has. Empty for anyone with nothing to move. `moves.list`
 
 - Who: signed in
-- Answer: `{ moves: ({ id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat", state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", at?: string, canGoBack: boolean, parts: ({ id: string, name: string, state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", there?: whole number, here?: whole number, late: whole number, at?: string, note?: string, held: whole number, needs?: "notify" | "calendars" | "resume" | "answer" | "switch" | "rule" | "quiet", about?: string, leaves?: string })[], left: string[] })[], offer?: { areas: ("diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat")[], show: boolean, notYet: ("diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat")[] }, unsaid?: true }`
+- Answer: `{ moves: ({ id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat", state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", at?: string, canGoBack: boolean, parts: ({ id: string, name: string, state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", there?: whole number, here?: whole number, late: whole number, at?: string, note?: string, held: whole number, needs?: "notify" | "calendars" | "resume" | "answer" | "switch" | "rule" | "quiet", about?: string, leaves?: string })[], left: string[] })[], offer?: { areas: ("diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat")[], show: boolean, notYet: ("diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat")[] }, must?: { areas: ("diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat")[], show: boolean, sign?: true }, unsaid?: true }`
 
 ### POST /v2/moves
 
 Bring all of these here with one press. Each is copied and counted on both sides, and used here only if every count agrees and nothing comes out differently: if not, that one stops and asks. `moves.begin`
 
 - Who: signed in, confirmed with a passkey in the last ten minutes. At most 10 a minute
+- Sent in the body: `{ areas: ("diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat")[] }`
+- Answer: `{ moves: ({ id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat", state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", at?: string, canGoBack: boolean, parts: ({ id: string, name: string, state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", there?: whole number, here?: whole number, late: whole number, at?: string, note?: string, held: whole number, needs?: "notify" | "calendars" | "resume" | "answer" | "switch" | "rule" | "quiet", about?: string, leaves?: string })[], left: string[] })[] }`
+
+### PUT /v2/moves
+
+They’ve been told that these have to come: any that haven’t begun do, and it isn’t said again on any device. `moves.go`
+
+- Who: signed in. At most 30 a minute
 - Sent in the body: `{ areas: ("diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat")[] }`
 - Answer: `{ moves: ({ id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat", state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", at?: string, canGoBack: boolean, parts: ({ id: string, name: string, state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", there?: whole number, here?: whole number, late: whole number, at?: string, note?: string, held: whole number, needs?: "notify" | "calendars" | "resume" | "answer" | "switch" | "rule" | "quiet", about?: string, leaves?: string })[], left: string[] })[] }`
 
@@ -2841,6 +2849,7 @@ Never served by the front door: only services bound to each other can call these
 | `source.move` | core | A part of someone’s life lives here from now on, if both sides agree on every record of it |
 | `source.back` | core | It lives where it came from again. Some at a time: asked until none are left |
 | `source.homes` | core | Which parts live here |
+| `source.made` | core | What was made here and given to a source, by its name there: the rest of what that has came from it |
 | `source.mark` | core | InFlite changed these there itself: that’s not news |
 | `source.missing` | core | What to do with those the source says have gone |
 | `source.carry` | core | A calendar comes by another way now: what they’d put on its events goes with it |

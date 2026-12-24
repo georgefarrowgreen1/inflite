@@ -57,7 +57,7 @@ Then the secrets, each with `npx wrangler secret put NAME --env=""` in the servi
 | `GEN2_KEY` | identity, core, live, web | The key from section 1, the same in all four |
 | `KEEP_KEY` | identity, mail, live | A new one in each. **Never change one**: what it locked can’t be opened again. Keep them in your password manager |
 | `OWNER_GEN1` | identity | Your account id in the first generation (below) |
-| `GOOGLE_ID`, `GOOGLE_SECRET`, and the same for `MICROSOFT_`, `STRAVA_`, `WAHOO_` | live | Optional, and can come later. Give each service the address `https://2.inflite.ai/v2/connections/<id>/back` |
+| `GOOGLE_ID`, `GOOGLE_SECRET`, and the same for `MICROSOFT_`, `STRAVA_`, `WAHOO_` | live | Optional, and can come later. Give each service the address `https://inflite.ai/v2/connections/<id>/back` from the start, and `https://2.inflite.ai/v2/connections/<id>/back` beside it for as long as anybody opens that. Strava takes one callback domain: `inflite.ai`, which is good for both |
 
 **Finding your account id.** This only reads. It lists the first generation’s oldest accounts: copy the `id` beside your own name, exactly.
 
@@ -282,6 +282,8 @@ Codes, invitations, and word of what’s happened to an account. `inflite.ai` is
 
 **Then, each with a yes of its own:**
 
+From 3.0.0 `MOVES` has `mail:must` in it. Then 4 to 6 are done by themselves once the older Mail is joined, and only 7 to 9 are left.
+
 3. **Release 2.3 without Mail in `MOVES`.** Nothing about mail changes for anyone.
 4. **Release again with that, and with `mail:owner` in `MOVES`**, for `live` in `services/live/wrangler.jsonc`. The owner then finds “Copy my mail” in Settings, From the older InFlite. Copying only reads there, and can be done as often as you like.
 5. **Compare.** The page counts both sides. Go on only when it says “Everything matches”.
@@ -391,19 +393,20 @@ Go back if people can’t sign in, if anything’s missing that was there before
 
 ## 8. Moving people across
 
-From 2.1, what people have in the first generation can move its home here, one area at a time ([moving across](moving-across.md) says what comes and what stays). Nothing there is deleted, and it can be undone.
+From 2.1, what people have in the first generation can move its home here, one area at a time ([moving across](moving-across.md) says what comes and what stays). Nothing there is deleted, and it can be undone, but not what has moved with `must`.
 
-`MOVES`, in `services/live/wrangler.jsonc`, is the one switch. On the live site it says only what the owner has said yes to: from 2.6.1, the diary, files, a photo, places and training, for the owner alone. Each part is an area and who it’s for:
+`MOVES`, in `services/live/wrangler.jsonc`, is the one switch. On the live site it says only what the owner has said yes to. From 2.6.1 that was the diary, files, a photo, places and training, for the owner alone. From 3.0.0 it’s `must` for everything that moves, on staging too: `diary:must,files:must,photo:must,weather:must,fitness:must,money:must,mail:must,chat:must`. So the steps below, and those for mail, money and training in sections 5, 8 and 9, are from before 3.0.0. With it nobody presses Move, Switch or Go back, and all that’s left to do by hand is what “When it has to come” ([moving across](moving-across.md)) says is somebody’s own. Each part is an area and who it’s for:
 
 | Say | And |
 | --- | --- |
 | `diary:owner` | It’s offered to the owner, and to nobody else |
 | `diary:ask` | It’s offered to everyone who has something there, and moves when they press Move |
 | `diary:all` | It begins by itself, the next time each person opens InFlite |
+| `diary:must` | The same, and it goes on to the end by itself. They’re told on one page, with nothing to refuse, and nobody can take it back, the owner included ([moving across](moving-across.md), “When it has to come”). `astra:must` may be said, and moves nothing yet, so it isn’t |
 
-Whoever has something that may move is offered all of it in one press: as they come in for the first time, or at the top of their Day ([moving across](moving-across.md), “All of it at once”). That goes with `ask`. With `all`, it begins before they’ve said anything. While `MOVES` is empty nobody’s offered anything, and an area added later is offered to people who said “Not now” to the others.
+Whoever has something that may move is offered all of it in one press: as they come in for the first time, or at the top of their Day ([moving across](moving-across.md), “All of it at once”). That goes with `ask`. With `all` or `must`, it begins before they’ve said anything. While `MOVES` is empty nobody’s offered anything, and an area added later is offered to people who said “Not now” to the others.
 
-Somebody who joined here, and has nothing in the older InFlite, is offered nothing with `ask`, so nothing of theirs has moved, and they’re counted among those who haven’t come across. Before the older one can be stopped, press “Bring theirs across” beside each of them in Settings, People, or have a release that says `all`. It moves nothing, and from then on their things are kept here.
+Somebody who joined here, and has nothing in the older InFlite, is offered nothing with `ask`, so nothing of theirs has moved, and they’re counted among those who haven’t come across. Before the older one can be stopped, press “Bring theirs across” beside each of them in Settings, People, or have a release that says `all` or `must`. It moves nothing, and from then on their things are kept here.
 
 Each step below is a release of its own, one minor number up, with a yes of its own. Put a week between them.
 
@@ -438,8 +441,9 @@ Files that come count towards the room each person has here, which is 1 GB (`ROO
 | Who | Do |
 | --- | --- |
 | One person | They press “Go back to the older InFlite” in Settings, From the older InFlite. What they’ve changed in their diary here is sent there first. Files and places they’ve added or changed here stay here |
+| Somebody’s that moved with `must` | There’s no going back: while `MOVES` says `must`, it’s refused, and there’s no button |
 | Nobody new | Take the area out of `MOVES` and release. What hadn’t finished moving goes back by itself, and what had moved stays moved. Changes made in the older InFlite still come to a diary, but no longer to files, places or a photo |
-| The release itself | Section 3. First take everything out of `MOVES` and release, or somebody could begin as it goes back. What had moved stays moved. It never goes back past 2.1.1, even once everyone has gone back. Going back to 2.5.2 is done with 2.5.2’s own `MOVES`, which is empty: don’t fill it in. With training in it, 2.5.2 could switch somebody’s without looking again at what comes out differently |
+| The release itself | Section 3. First take everything out of `MOVES` and release, or somebody could begin as it goes back. What had moved stays moved. It never goes back past 2.1.1, even once everyone has gone back. 2.9.0 and before don’t know `must`, and take it for nobody: the same, so what had moved stays, and what hadn’t goes back by itself. Going back to 2.5.2 is done with 2.5.2’s own `MOVES`, which is empty: don’t fill it in. With training in it, 2.5.2 could switch somebody’s without looking again at what comes out differently |
 
 ## Money, from 2.3
 
@@ -495,7 +499,7 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 | 2.8.4 | Nothing | As 2.8.3, and only the app changes: the orb that means Ask is alive, and still where there’s no graphics chip or somebody would rather nothing moved. (2.5.3 had it for a few minutes, and 2.6.1 to 2.8.3 were made without it.) No database changes, so it can go back to 2.8.3 |
 | 2.8.6 | Nothing | An iPhone is no longer asked to make the page shorter for its keyboard: from iOS 27.3 it could stay short once the keyboard had gone, with the places halfway up the screen. No database changes, so it can go back to 2.8.4. |
 | 2.9.0 | Nothing | As 2.8.6, and nobody new here is offered a move of nothing: live asks the older InFlite whether it holds anything of theirs, and says nothing until that’s known. The move’s page never says more is here than live knows. Ask reads every hour of the day it’s asked about before it calls it dry. Fitness has five small mends, pacing goes again when InFlite was too busy for it, and a tab is named for what’s open. No database changes, so it can go back to 2.8.6. |
-| A fortnight later | `fitness:ask` | Everyone else is offered it, and it moves when they say so |
+| 3.0.0 | `must`, for everybody and everything that moves (section 8) | Everyone’s training is copied as they come in, and used here once it all agrees. What comes out differently is said, and used |
 | Later in 2.4 | | Astra’s own pages |
 | The last of 2.4 | | The older pages come out. Only once everyone has switched, nobody has gone back for a fortnight, and Astra has been open to all for a month |
 
@@ -516,7 +520,7 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 
 **Then the owner’s own**, with `fitness:owner`:
 
-1. **Owner.** Connect Strava and Garmin in InFlite 2, if they aren’t: their sign-ins can’t be brought. Turn notifications on, on every device that should ring.
+1. **Owner.** Nothing has to be connected first: rides go on coming through the older InFlite. If Garmin or Strava has been set up for InFlite 2, connect it here before the older one is ever stopped, as their sign-ins can’t be brought. Turn notifications on, on every device that should ring.
 2. **Owner.** In Settings, From the older InFlite, press “Bring it here” for your training. Six years of rides may take up to an hour. It goes on if InFlite’s closed.
 3. **Owner.** Look at both numbers of each part, at anything it names, and at a few old rides beside the older app. It may say that your form or your plan comes out differently here: that doesn’t stop the switch, but have the builder find out why first. Then press “Use Fitness here”, which is the switch.
 4. **Owner.** Live with it, and with the plan, for a fortnight. See a ride arrive once, the usual ride appear once, one morning notice and not two, and the planned route on its day.
@@ -534,12 +538,12 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 
 ## 10. Give InFlite 2 the older addresses
 
-Each of the older InFlite’s addresses can be given to InFlite 2, and given back. It’s done by laying a route over the address in Cloudflare, and undone by taking it off. Nothing of the older InFlite’s is moved, changed or deleted, so it’s all still there to go back to. The addresses and their steps are in `tools/doors.mjs`, and only `tools/switch.mjs` lays one.
+Each of the older InFlite’s addresses can be given to InFlite 2. It’s done by laying a route over the address in Cloudflare. Nothing of the older InFlite’s is moved, changed or deleted by that, and it goes on running behind the address, as that’s where everybody’s things are brought from. The addresses and their steps are in `tools/doors.mjs`, and only `tools/switch.mjs` lays one.
 
 ```sh
 node tools/switch.mjs live home          # says what it would do, and what’s still in the way
 node tools/switch.mjs live home --go     # does it
-node tools/switch.mjs live home --back   # gives it back
+node tools/switch.mjs live money --back  # gives one of the apps’ own back
 node tools/switch.mjs live --look        # what’s given now, and who has come across
 ```
 
@@ -547,23 +551,58 @@ With `--go` it looks at what has to be so first, tries one path nobody uses, lay
 
 No step is about georgefarrowgreen.com, Fit Studio or Kitchen Diary, but they share things with the older InFlite. On the live site it looks at the first two before and after every step: their front pages, and what they say to somebody who isn’t signed in. **Owner.** Before each step and after it, open all three and sign in to each. It can’t do that part, and it doesn’t look at Kitchen Diary at all.
 
+### 3.0.0: `inflite.ai`, in order
+
+From 3.0.0 InFlite 2 is at `inflite.ai`, and whoever signs in there has their things moved. There’s no going back to the older InFlite. **One release does it all**: before the address is given it goes by `2.inflite.ai`, and from the minute it is, what InFlite sends people leads to `inflite.ai`. So nothing has to be released on the day once it’s out.
+
+| | Whose | What | How long it’s good for | If it’s wrong |
+| --- | --- | --- | --- | --- |
+| 1 | Builder | 3.0.0 on staging, with `must` for each area in `MOVES`, and the practice there: `node tools/practice.mjs home --env next`, and `home done` once it’s all been seen | A fortnight, on the computer it was done on | Put staging back a release: `node tools/release.mjs next --back FILE` |
+| 2 | Builder, once the owner says yes | 3.0.0 on live (section 3), with `must` in live’s `MOVES` too, as it’s kept: `diary:must,files:must,photo:must,weather:must,fitness:must,money:must,mail:must,chat:must`. The older Mail has to be joined first (section 5, “Once, before step 4”), its database by its id: the release stops until it is. Whoever signs in at `2.inflite.ai` is moved from now | Until the next release | `node tools/release.mjs live --back FILE` |
+| 3 | Builder | Look for who’s in the older InFlite: `node tools/older/accounts.mjs live`. Run the command it prints, which tells InFlite of them. It reads ids alone | A day, so do it on the day | Look again |
+| 4 | **Owner** | Settings, People, the page about the older InFlite: press **Bring people across** until nobody’s left. It asks for a passkey. No release can do this | For good. Somebody who joins the older one later needs 3 and 4 again | Whoever couldn’t be brought is shown there. Press again |
+| 5 | Builder | Ten minutes later, look without changing anything: `node tools/switch.mjs live home`. It says everything still in the way, and how many people have things only in the older InFlite | A quarter of an hour | It names what to do for each |
+| 6 | **Owner** | Say yes to that number of people being moved as they sign in, and to there being no backup | Both until the end of 31 January 2027 (`OWNER_SAID`, in `tools/across.mjs`) | |
+| 7 | Builder | `node tools/switch.mjs live home --go --no-backup --without N`, with that number, from the computer the practice was done on and not from GitHub | It watches for two minutes, and takes the address off again by itself if InFlite 2 doesn’t answer there | “If something’s wrong”, below |
+| 8 | **Owner** | Open `inflite.ai` on a computer and a phone, and sign in. Open georgefarrowgreen.com, Fit Studio and Kitchen Diary, and sign in to each | | The same |
+| 9 | Builder | Stop the check on GitHub called `signin-check`: it starts at `inflite.ai`, and would say that sign-in is broken | For good | Start it again |
+
+**Before 7, while `status.inflite.ai` is still the older one’s.** Its check called “Today API” asks `inflite.ai` for something only the older InFlite answers. Once the address is InFlite 2’s it would say, for good, that Today needs attention, and tell the owner and whoever asked to be told. **Owner.** Say yes to that line being taken out of `functions/_monitorlist.js` in the accounts repository, and put that live. Its other checks have addresses of their own, or go on working.
+
+Not on the list, as there’s nothing to do: return addresses, while InFlite isn’t set up at Google, Microsoft, Strava or Wahoo (the switch looks, and asks if it is); telling the others, who know; and a second release. A week after 7, `2.inflite.ai` begins to send people on to `inflite.ai` by itself.
+
+**If something’s wrong.** The address stays InFlite 2’s. Put the release before back out, `node tools/release.mjs live --back FILE` with the file 3.0.0’s release wrote: 2.9.0 answers at `inflite.ai` too, whoever was signed in still is, and everyone else gets in with the same passkey, or as they did. What 3.0.0 has moved stays moved. What it was in the middle of waits or is undone, for everyone whose move 2.9.0’s own `MOVES` doesn’t allow, and begins again by itself once 3.0.0 is out again. Or mend it, and release that.
+
+**The older InFlite isn’t touched.** It goes on running behind the address until everybody’s things are here, and nothing of it is closed, emptied or deleted before there’s a backup, less than a week old: without one it’s the only other copy.
+
+### How each person gets in, on the first day
+
+| Who | What they do at `inflite.ai` |
+| --- | --- |
+| Has a passkey made at `inflite.ai`, in either InFlite | Signs in with it |
+| Is signed in to the older InFlite in that browser | Presses “Carry on from the older InFlite”. It knows them, and they make a passkey if they’ve none that works |
+| Has only a password, or a passkey for `georgefarrowgreen.com` | Presses “Carry on from the older InFlite”, or “Sign in as I did before”. That opens the older sign-in at `inflite.ai/auth`, which takes either, and brings them back. Then they make a passkey |
+| Was signed in at `2.inflite.ai` | Signs in once more, as a browser keeps each address apart. The same passkey works |
+| Has an icon, an open tab or something unsent from the older one | It becomes InFlite 2 the next time it’s opened with a connection, and sends what was waiting ([moving across](moving-across.md), “What a device may still be holding”) |
+| Has no connection | Sees the older one, as the device kept it, until there’s a connection |
+
 ### The order
 
 Each is a yes of its own from the **owner**.
 
 | | What | How | Before it can |
 | --- | --- | --- | --- |
-| 1 | Everyone brought, and their things moved, a part at a time | `node tools/older/accounts.mjs live` looks for who’s there, and prints how to tell InFlite. Then Settings, People, the page about the older InFlite: “Bring people across”. Then each part’s own page ([moving across](moving-across.md)) | Each part’s own yes |
-| 2 | InFlite 2 answers at both addresses | 2.5.1, an ordinary release (section 3). It can go out before 1 | Nothing. But before 5, both addresses are given to Google, Microsoft, Strava and Wahoo as somewhere people may come back to |
+| 1 | Everyone brought | `node tools/older/accounts.mjs live` looks for who’s there, and prints how to tell InFlite. Then Settings, People, the page about the older InFlite: “Bring people across”. From 3.0.0 their things move as each signs in ([moving across](moving-across.md)) | Nothing |
+| 2 | InFlite 2 answers at both addresses | 2.5.1, an ordinary release (section 3). It can go out before 1 | Nothing. But before 5, whichever of Google, Microsoft, Strava and Wahoo InFlite is set up at is given both addresses as somewhere people may come back to |
 | 3 | The spare names, then the status page | `spare`, then `status`, then a release of the status page that calls itself `status.inflite.ai` ([the status page](status.md), “At `status.inflite.ai`”) | The new status page has run for a fortnight, and the one that’s out has both addresses in its `ORIGINS`, as it does from 2.5 |
 | 4 | Money, Weather and Mail’s own addresses | `money`, `weather`, `mail`, one at a time | Nobody’s things of that part are only in the older one, and it’s been quiet for a week. For Weather, 2.8.2 or later is out (below, “Weather, by itself”) |
-| 5 | **`inflite.ai`** | `home` | Everything below |
-| 6 | A week on, InFlite 2 calls itself `inflite.ai` | A release with `ORIGIN` and `ALSO` the other way round in `web`, `live` and the rest | Nobody wants to go back |
-| 7 | Chat and Fitness’s own addresses | `chat`, `fitness` | `inflite.ai` has been here a fortnight, and what’s out has called itself that for a week, by the dates Cloudflare has of its releases. For Chat, everyone’s chats have also lived here for the 35 days it’s kept in step with the older one, and everyone who uses it can open their old messages here |
-| 8 | `2.inflite.ai` sends people on | A release with `SEND_ON` set to `1` in `web` | A week after 6 |
-| 9 | After 30 quiet days, “Stop using it” | The owner’s page in Settings | `node tools/ready.mjs live --older` agrees on every line |
-| 10 | 30 days after that, InFlite 2 without its ways to the older one | A release | Nobody has wanted it back |
-| 11 | The older InFlite closed, a piece at a time | Below, “Turning the first generation off” | 10 |
+| 5 | **`inflite.ai`** | `home` | “3.0.0”, above. It doesn’t wait for 3 or 4 |
+| 6 | InFlite 2 calls itself `inflite.ai` | By itself, within a minute of 5, and ten for its emails (`HOME` in `web`). `ORIGIN` stays `2.inflite.ai` | 3.0.0 |
+| 7 | Chat and Fitness’s own addresses | `chat`, `fitness` | `inflite.ai` has been here a fortnight, and what’s out has had it as its `HOME` for a week, by the dates Cloudflare has of its releases. For Chat, everyone’s chats have also lived here for the 35 days it’s kept in step with the older one, and everyone who uses it can open their old messages here |
+| 8 | `2.inflite.ai` sends people on | By itself, a week after 5 (`SEND_ON` in `web`, in days) | 3.0.0 |
+| 9 | After 30 quiet days, “Stop using it” | The owner’s page in Settings | `node tools/ready.mjs live --older` agrees on every line, and there’s a backup less than a week old |
+| 10 | 30 days after that, InFlite 2 without its ways to the older one | A release | Everybody’s things are here |
+| 11 | The older InFlite closed, a piece at a time | Below, “Turning the first generation off” | 10, and a new backup |
 
 `astra` waits for a release of Astra for Mac that doesn’t name the old address, and for `inflite.ai` (5), as it leads to `inflite.ai/astra`, which the older InFlite doesn’t have. It holds nothing else up. When both are so: `node tools/switch.mjs live astra --go --mac-done`. On GitHub, tick the box about Astra for Mac.
 
@@ -574,8 +613,8 @@ Each is a yes of its own from the **owner**.
 1. **Builder.** 2.8.2 or later is out: 2.8.1 answers there too, but can lose a place kept only on a device as its owner signs in. On staging first: `node tools/switch.mjs next weather --go`, then everything in [staging](staging.md), “Weather, by itself”.
 2. **Owner.** In the accounts repository, add `https://weather.inflite.ai` to `HUB_ORIGINS` in `wrangler.worker.jsonc` and `wrangler.gfg.jsonc`, and put that live. Until then the checks say No to it, and Mail and Chat there can’t ask for a passkey made at `georgefarrowgreen.com` as proof of who someone is. It isn’t about signing in: such a passkey never signs anyone in to InFlite 2, with the setting or without it. It only confirms that it’s them, or opens their key. Someone who has no other gets in as they do at InFlite itself.
 3. **Owner.** Say yes, and then: `node tools/switch.mjs live weather --go`. It stops while anybody’s places or notices are only in the older Weather, and says how many people that is and how many of them have an account here. That’s everyone who has any there, by its own tables, less those whose account here has moved them, by core’s: somebody brought here a minute ago is still counted, so is somebody whose account here is being removed, and somebody here who never had any there isn’t. If either can’t be read, it stops. `MOVES` lets Weather’s things come for the owner alone, so signing in here wouldn’t bring theirs. Going on without them, or before it’s been here for a week, is the owner’s to say, each by itself, and `OWNER_SAID` in `tools/across.mjs` has until when each holds: 31 December 2026, for both. How many people that is isn’t written there, as anybody can read it. It’s typed on the day: add `--without N` to the command, with the number the owner has said yes to, which is for all of them, here or not. If there are more than that by then, it stops. If not, it goes on, and says how many are left as it does. Staging takes a number too, to practise with, but counts by another rule ([staging](staging.md), “Weather, by itself”). The count is of accounts. Devices the older Weather tells with nobody signed in aren’t in it, and are said beside it, only so that it’s known: they go on being told until somebody presses “Turn them off” there. It’s given from the owner’s machine and not from GitHub, whose logs are public. It tries signing in there before anybody’s page changes, watches for two minutes, and goes back by itself if anything’s wrong.
-4. Afterwards, on a phone that had the older Weather: it opens as the new one with a connection, has the places that were kept on it, and asks them to sign in once. Rain is told of once. All that says two notifications are for one phone is what it’s called, so somebody with Weather on one iPhone and only InFlite on another chooses “Tell it too” for the second, in InFlite’s Settings, Notifications.
-5. Somebody with an account in the older Weather and none here sees the places it left in that browser, though what they change there isn’t sent to that account. A device it tells goes on being told, and pressing one of those opens its place, until they press “Turn them off” there: the older one then forgets the device the next time it tries it, and its own page doesn’t turn them on again. A browser can only be told by one of the two, and signing in moves nothing: the older one goes on telling that device, and Weather says so, for the owner as for everybody else. “Tell me about rain and warnings” says what would stop, and “Tell me here instead” begins with the same places, on that device alone. The older account’s own list isn’t touched, so each other device of theirs goes on being told by the older one until it’s pressed there too. If this one can’t start once the older one has stopped, it says that nobody tells the device, and to press again. Only one thing happens by itself: where the older account has nothing left to tell of, as when it was moved in InFlite itself, and rain or warnings are chosen here, the device is told from here. An older account that isn’t linked to theirs has “Turn them off” in the same place. Signing in takes a passkey for `inflite.ai`. Without one, “Carry on from the older InFlite” there leads to InFlite, where they carry on as themselves, make one, and are brought back. Weather inside the older InFlite is as it was for them.
+4. Afterwards, on a phone that had the older Weather: it opens as the new one with a connection, has the places that were kept on it, and asks them to sign in once. Rain is told of once, by this InFlite. The older InFlite’s own notifications go to a device by its address at `inflite.ai`, which Weather can’t see from its own, so somebody who has those on too would be told twice: “Rain and warnings” says what the older one is still set to tell their devices and, once their places have come across, that it’s stopped in InFlite itself, by “Tell me about rain and warnings” there. It goes on after `inflite.ai` is this InFlite’s too, until InFlite is opened there on that device and signed in to. All that says two notifications are for one phone is what it’s called, so somebody with Weather on one iPhone and only InFlite on another chooses “Tell it too” for the second, in InFlite’s Settings, Notifications.
+5. Somebody with an account in the older Weather and none here sees the places it left in that browser, though what they change there isn’t sent to that account. A device it tells goes on being told, and pressing one of those opens its place, until they press “Turn them off” there: the older one then forgets the device the next time it tries it, and its own page doesn’t turn them on again. At this address a browser can only be told by one of the two, and signing in moves nothing: the older one goes on telling that device, and Weather says so, for the owner as for everybody else. “Tell me about rain and warnings” says what would stop, and what’s chosen here that the older one doesn’t tell of, and “Tell me here instead” begins with the same places, on that device alone. The older account’s own list isn’t touched, so each other device of theirs goes on being told by the older one until it’s pressed there too. If this one can’t start once the older one has stopped, it says that neither tells the device, and to press again. Closed before that, this one starts by itself the next time Weather opens there. Signed out before that, Weather says once that the older one has stopped. Otherwise only one thing happens by itself: where the older account has nothing left to tell of, as when it was moved in InFlite itself, and rain or warnings are chosen here, the device is told from here. An older account that isn’t linked to theirs has “Turn them off” in the same place. Signing in takes a passkey for `inflite.ai`. Without one, “Carry on from the older InFlite” there leads to InFlite, where they carry on as themselves, make one, and are brought back. Weather inside the older InFlite is as it was for them.
 
 The older InFlite’s own Worker has a route over `weather.inflite.ai/*` already, from before it was a domain of its own, and over Finance’s, Fitness’s and Chat’s. It’s in none of its settings. The switch knows them (`THEIRS` in `tools/doors.mjs`): it makes that route this InFlite’s in one go, and going back makes it the older one’s again. If that can’t be done, the route is taken off, and the same Worker answers without it. Any other route there still stops it, and one laid by hand since is left, and said.
 
@@ -589,7 +628,7 @@ What the older Weather’s own `/api` answered there goes on being answered by i
 
 It’s refused until all of this is so, and says which isn’t. To look without trying: `node tools/ready.mjs live --switch home`.
 
-1. **Owner. A backup**, less than a week old:
+1. **Owner. A backup**, less than a week old. For `inflite.ai` the owner has said it can go on without one, until the end of 31 January 2027: add `--no-backup`. That’s for giving the address alone. Closing any of the older InFlite still needs one:
 
    ```sh
    node tools/backup.mjs live --to ~/inflite-backup
@@ -599,23 +638,13 @@ It’s refused until all of this is so, and says which isn’t. To look without 
 
    To open it again: `node tools/backup.mjs open FILE --to FOLDER`.
 2. **Builder. The practice on staging**, less than a fortnight old: `node tools/practice.mjs home --env next` is the list.
-3. **Owner. Everyone brought**, and nobody’s things left only in the older one. Someone who has never opened InFlite 2 stops it too, until they’ve been brought. On the day, look for who’s there once more (`node tools/older/accounts.mjs live`), as somebody may have joined it since, and bring them. A look is good for a day. Then `node tools/ready.mjs live --older` has to say Yes as well to the accounts, the names and Chat keys, the passkeys, the ways back in and the owner. The switch doesn’t look at that itself. The lines under those are for later, before the older one is stopped.
+3. **Owner. Everyone brought.** Someone who has never opened InFlite 2 stops it too, until they’ve been brought: nobody may meet a closed door. Their things may still be only in the older one, but no more people’s than the owner has said (`--without N`), only until the end of 31 January 2027, and only where what’s out moves them as they sign in (`must` in `MOVES`) and can read the older InFlite from behind the new address. The switch looks at each of those itself. On the day, look for who’s there once more (`node tools/older/accounts.mjs live`), as somebody may have joined it since, and bring them. A look is good for a day. Then `node tools/ready.mjs live --older` has to say Yes as well to the accounts, the names and Chat keys, the passkeys, the ways back in and the owner. The switch doesn’t look at that itself. The lines under those are for later, before the older one is stopped.
 4. **Builder.** The release that’s out knows both addresses, nothing’s in the middle of moving, and nothing’s wrong on the status page.
-5. **Owner.** Both addresses are given to Google and the rest. Only you can see that, so say it: add `--returns-done`.
+5. **Owner.** Whichever of Google, Microsoft, Strava and Wahoo InFlite is set up at has both addresses. The switch sees by name which those are. With none, it says so and goes on. With any, only you can see that it’s done, so say it: add `--returns-done`.
 
-The backup and the practice are noted on the computer they were done on, so `inflite.ai` is given from that computer, and not from GitHub. It can be given back from either.
+The backup and the practice are noted on the computer they were done on, so `inflite.ai` is given from that computer, and not from GitHub.
 
 A page of the older InFlite that’s open on the day, with a reminder it couldn’t send, doesn’t become InFlite 2 by itself. It has to be closed and opened again ([moving across](moving-across.md), “What a device may still be holding”). A small change to the older InFlite would mend that. It’s live, so it’s a yes of the **owner’s**, before this.
-
-Stop the check on GitHub called `signin-check` the same day: it starts at `inflite.ai`, and would say sign-in is broken.
-
-### Telling the others
-
-Whether to, and when, is the owner’s to decide. Words that will do:
-
-> InFlite is new from today, at the same address. Everything of yours is already there, and if you had it on your Home Screen it changes by itself the next time you open it.
->
-> inflite.ai
 
 ### Going back
 
@@ -623,18 +652,15 @@ Whether to, and when, is the owner’s to decide. Words that will do:
 | --- | --- | --- |
 | One of the apps’ own addresses | `--back` with its step | The older app opens there again. What it kept on each device was never touched |
 | The status page’s | If it’s been released as `status.inflite.ai`, release it with `OWN` at `status2.inflite.ai` again. Then `--back` with `status` | The older status page is there again. Whoever asked the new one to tell them, at that address, has to ask again at `status2.inflite.ai` |
-| `inflite.ai`, in the first week | `--back` | The older InFlite opens on each device the next time it’s opened with a connection. What was changed in InFlite 2 stays there, at `2.inflite.ai`, so the older one can show older things. To use it in earnest, use “Go back” on each part’s own page as well |
-| After 6 | `--back`, then the release before | Links already sent to `inflite.ai` for joining don’t open, but do at `2.inflite.ai`. Until the address is given again, any release has to have `ORIGIN` at `2.inflite.ai`, in `web`, `live` and the rest, and says so if it hasn’t. While `inflite.ai` is away, a release is checked at `2.inflite.ai` |
-| After 7 | The same as after 6. If `astra` was given, `--back` with that too, which it reminds you of | The doors of Chat, Fitness and the rest lead to the older InFlite’s own pages. Astra’s would lead nowhere |
-| After 8, only `2.inflite.ai` | A release without `SEND_ON` | `2.inflite.ai` can be used again at once |
-| After 8, `inflite.ai` as well | `--back`, then the release before 6 | `2.inflite.ai` stops sending people on by itself within a minute, so it can be used before there’s any release |
+| Chat’s, Fitness’s and Astra’s | `--back` with its step | The same. Astra’s older page signs in at `inflite.ai/auth`, which goes on |
+| `2.inflite.ai` sending people on | A release with `SEND_ON` empty | `2.inflite.ai` can be used again at once |
 | After 9 | “Use it again”, on the owner’s page | Everyone can, at once |
 | After 10 | The release before | The same. Its secrets were left where they were |
 | After 11 | The backup | This is the only slow one, which is why it’s last |
 
-To go forward again, it’s the same command. A device carries on where it was.
+`inflite.ai` isn’t given back: “If something’s wrong”, above, is what’s done instead. To give one of the others again, it’s the same command.
 
-A release never touches these routes, and says so if one changed while it ran. It won’t go back to a version from before both addresses were known while any is laid, as that version would answer nobody there. Give them back first. For `inflite.ai`, that one time, add `--all`, which takes `/v2` off too.
+A release never touches these routes, and says so if one changed while it ran. It won’t go back to a version from before both addresses were known while any is laid, as that version would answer nobody there. 2.5.1 and later know both.
 
 ## Releasing from GitHub
 
@@ -673,7 +699,7 @@ A later decision, and the owner’s alone. Nothing here does it. Two things come
 | `pigeon` and `weather` in the accounts repository | Chat’s client and the rain map | Moved into `gen2` |
 | `functions/_gen2.js` and `GEN2_KEY` | Everything above that asks as a person | Last of all |
 
-Then, in this order, a week apart, each a yes from the owner. Make a new backup first.
+Then, in this order, a week apart, each a yes from the owner. **Make a new backup first, and see it open.** `inflite.ai` may have been given without one, and from here on something of the older InFlite is closed or deleted.
 
 1. **What it sends by itself**: its timer, `workers/ticker`, and its schedules on GitHub. Before that, `node tools/ready.mjs live --older` shows who would stop being told something, and each line is 0, or the owner has said yes to it.
 2. **Strava**: end the older one’s subscription and start InFlite 2’s, in the same hour. Change Apple Health’s address on the phone.

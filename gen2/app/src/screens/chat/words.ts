@@ -8,6 +8,8 @@ import { calledIn, cap, count, dayAt, dayShort, listOf, timeAt } from '../../par
 
 type Clock = { zone: string; now: number };
 export const first = (name: string) => name.trim().split(/\s+/)[0] || name;
+/** To whoever writes to somebody who hasn't come yet. A message goes that long after it's sent, whether or not they've come for it. */
+export const notYetSaid = (name: string) => `${first(name)} hasn’t opened the new InFlite yet. What you send will be there if they come within ${chatDays} days.`;
 /** The most words a message can have, and the most files. */
 export const LETTERS = MOST.words, FILES = MOST.files;
 

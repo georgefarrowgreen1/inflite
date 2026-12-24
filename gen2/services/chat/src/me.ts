@@ -48,6 +48,8 @@ export const meViews: Views<'chat.start' | 'chat.set' | 'chat.enter'> = {
   async 'chat.start'(c: C<'chat.start'>) {
     const db = c.env.DB, a = c.actor, [{ home }, p] = await Promise.all([homeOf(db), begun(db, a, c.now.getTime())]);
     if (a.role === 'owner' && await ownerOf(db) !== a.account) await db.prepare("INSERT INTO facts (k, v) VALUES ('owner', ?1) ON CONFLICT (k) DO UPDATE SET v = excluded.v").bind(a.account).run();
+    // (it's what InFlite 2 does as it's opened, so they've come: until now they may only have been brought. After everyone's moved, those they talk with hear so)
+    const now = c.now.getTime(), around = p.seen === null && p.gen1 && home === 'here' ? await peopleAround(db, a.account) : []; if (p.seen === null && await sure(db, [must(db, 'SELECT 1 FROM people WHERE account = ?1 AND seen IS NULL', a.account), db.prepare('UPDATE people SET seen = ?2 WHERE account = ?1').bind(a.account, now), ...(around.length ? spread(db, 'person', a.account, null, { accounts: around }) : [])])) heard(c, around);
     return { home, me: showMe(p) };
   },
   async 'chat.set'(c: C<'chat.set'>) {

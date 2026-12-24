@@ -1,6 +1,6 @@
 // After the switch: a look there each hour, and whenever InFlite opens, for what an old phone sent it late, or somebody did
-// there by habit. Rides come, a new name comes, and one more route or outing does; what's been taken out here stays out, and a
-// plan changed there is only said. Nothing goes from here to there.
+// there by habit. Rides come, what Garmin and Strava go on giving it too (./fit-wait.ts), a new name comes, and one more route or
+// outing does; what's been taken out here stays out, and a plan changed there is only said. Nothing made here goes there.
 import { Refused, type AnswerOf } from '@inflite/contract';
 import { together } from '@inflite/server';
 import { broke } from '../env.ts';
@@ -18,6 +18,7 @@ import { AREA, HOUR, MIN, blank, keep, mark, rawOf, rowsOf, type ActMore } from 
 import { rowsSaid, staying, restOf, unitsOf, type Kept1 } from './fit-rest.ts';
 import { chores } from './fit-switch.ts';
 import { fileThere, meThere, reviewThere, type Act, type OldOuting, type OldState } from './fit-there.ts';
+import { makeRoom, nightsSince, noteWaiting, takeWaiting } from './fit-wait.ts';
 import { hands } from './hands.ts';
 import { onto, outingSaid } from './outings.ts';
 import type { Carried } from './run.ts';
@@ -54,11 +55,11 @@ export async function lookLate(g: Go): Promise<Answer> {
     await renamed(g, names); const set = await db.prepare(`SELECT raw FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind = 'settings'`).bind(me).first<string>('raw'), was = set && planIn((JSON.parse(set) as Kept1).data), now = planIn(m.data);
     // (whatever they did last there is what's said, on the day this found it)
     if (was && was !== now && kept.plan?.is !== now) kept.plan = { ver: m.ver, at: g.now, is: now }; else if (was === now) delete kept.plan;
-    kept.at = m.at; await together(db, [...keep(db, me, rows), mark(db, me, { kept })]); await others(g);
+    kept.at = m.at; await together(db, [...keep(db, me, rows), ...await noteWaiting(g, m), mark(db, me, { kept })]); await nightsSince(g, m); await others(g); if (await makeRoom(g, m)) next = OFTEN / 1000;
   }
   // (one began before another out of the same file, so that a file with several in it is read by the first of them)
-  const left = await rowsOf(db, me, ['activity'], "AND state = 'found' AND at <= ?3 ORDER BY length(ref), there", g.now); for (const r of left) {
-    if (late(g)) { short = true; break; } try { await together(db, keep(db, me, [await late1(g, r)])); } catch (e) {
+  const left = await rowsOf(db, me, ['activity', 'waiting'], "AND state = 'found' AND at <= ?3 ORDER BY length(ref), there", g.now); for (const r of left) {
+    if (late(g)) { short = true; break; } try { await together(db, keep(db, me, [await (r.kind === 'waiting' ? takeWaiting : late1)(g, r)])); } catch (e) {
       if (e instanceof Refused && e.code !== 'not_found' && e.code !== 'cannot') throw e; if (!(e instanceof Refused) && (e as Error).message !== 'differs') broke('carry.fitness.late', e); const wait = WAITS[r.tries]; await together(db, keep(db, me, [{ ...r, tries: r.tries + 1, state: wait === undefined ? 'stuck' : 'found', error: (e as Error).message.slice(0, 200), at: g.now + (wait ?? 0) }])); }
   }
   if (!short) await mark(db, me, { looked: g.now, error: null, tries: 0 }).run(); next = Math.min(next, await chores(g)); return { ...await saidLate(g), next: short ? 1 : next };
@@ -71,7 +72,7 @@ async function others(g: Go): Promise<void> {
 }
 /** Where things stand, for the page. */
 async function saidLate(g: Go): Promise<Omit<Answer, 'next'>> {
-  const { db, me, kept, zone } = g, today = dayAt(zone, g.now), n = (await db.prepare(`SELECT coalesce(sum(state <> 'left'), 0) AS there, coalesce(sum(state = 'here'), 0) AS here, coalesce(sum(state = 'stuck'), 0) AS stuck FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind = 'activity'`).bind(me).first<{ there: number; here: number; stuck: number }>())!, r = await restOf(g), out: string[] = [];
+  const { db, me, kept, zone } = g, today = dayAt(zone, g.now), n = (await db.prepare(`SELECT coalesce(sum(state <> 'left'), 0) AS there, coalesce(sum(state = 'here'), 0) AS here, coalesce(sum(state = 'stuck'), 0) AS stuck FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind IN ('activity', 'waiting')`).bind(me).first<{ there: number; here: number; stuck: number }>())!, r = await restOf(g), out: string[] = [];
   if (kept.plan?.at) { const day = dayAt(zone, kept.plan.at), n = daysFrom(day, today), on = n < 2 ? dayName(day, today) : `on ${n < 7 ? weekdayName(day) : dayName(day, today)}`; out.push(`You changed your plan in the older InFlite ${on}. It isn’t used any more.`); }
   if (n.stuck) out.push(`${count(n.stuck, 'activity', 'activities')} added to the older InFlite since couldn’t be brought.`);
   for (const x of r.outings) { const o = rawOf<OldOuting>(x); if (x.state !== 'here' || o.start < g.now) continue; out.push(kept.off?.includes(x.ref) ? outingSaid(g.c, o, 'isn’t on your list in the older InFlite any more. It’s still in your diary here.') : outingSaid(g.c, o)); }

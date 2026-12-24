@@ -101,7 +101,7 @@ test('every area has all its words, one that’s new has some that make sense, a
 /* ---- Fitness, copied first and used when they say so ---- */
 const training = (state: w.Move['state'], ...of: Bit[]) => move('fitness', state, ['Activities', 'Files', 'Plan and numbers', 'Planned route', 'Outings'].map((name, i) => part(['activities', 'files', 'plan', 'route', 'outings'][i]!, name, { state, ...of[i] })));
 test('someone’s training: what comes, what stays, and that nothing changes until they say so', () => {
-  const m = training('offered'), x = w.wordsOf('fitness'); assert.equal(w.titleOf(m), 'Bring your training here'); assert.equal(x.go, 'Bring it here'); assert.equal(x.happens[0], 'Nothing changes until all of it is here and you say so'); assert.deepEqual(w.staysOf({ ...m, left: ['Two clubs stay in the older InFlite'] }).length, 4); assert.match(w.staysOf(m)[0]!, /^Garmin and Strava\. Connect each here once/);
+  const m = training('offered'), x = w.wordsOf('fitness'); assert.equal(w.titleOf(m), 'Bring your training here'); assert.equal(x.go, 'Bring it here'); assert.equal(x.happens[0], 'Nothing changes until all of it is here and you say so'); assert.deepEqual(w.staysOf({ ...m, left: ['Two clubs stay in the older InFlite'] }).length, 4); assert.match(w.staysOf(m)[0]!, /^Garmin and Strava, if you have them there\. Your rides go on coming here/);
   assert.deepEqual(steps(training('moving', { there: 1972, here: 812 })), [['Activities', '812 of 1,972', 'now'], ['Files', '', 'waiting'], ['Plan and numbers', '', 'waiting'], ['Planned route', '', 'waiting'], ['Outings', '', 'waiting']]);
 });
 test('once it’s all here and matches, it’s theirs to say when: nothing is wrong, and nothing is held up', () => {

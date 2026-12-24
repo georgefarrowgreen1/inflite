@@ -9,7 +9,7 @@ import { go } from '../../router.ts';
 import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
 import { ThisDevice, changeYou, useNotifying } from '../../parts/you.tsx';
-import { MOST, calledAt, headed, olderSays, olderToo, quietSays, turned, type Chosen, type Older } from './telling.ts';
+import { LEFT, MOST, calledAt, headed, olderSays, olderToo, quietSays, sunToo, turned, type Chosen, type Older } from './telling.ts';
 
 type Off = NonNullable<BodyOf<'me.change'>['off']>;
 const again = () => refresh((n) => n === 'weather.choices'), offNow = () => (me.peek()?.off ?? []) as Off, without = (off: Off) => off.filter((k) => k !== 'weather');
@@ -32,11 +32,11 @@ function Told({ c, onClose }: { c: Chosen; onClose: () => void }) {
     if (to && !on.rain.length && !on.warn.length && (notifying.state === 'off' || notifying.state === 'lost')) void notifying.turn(true).catch(() => {}); put.put({ rain: on.rain, warn: on.warn, [kind]: next });
   };
   // (while the older Weather tells this very device, that's what's said, by ThisDevice)
-  return <>{older && !byOlder(notifying) && (older.ready && !ALONE ? <Move older={older} sun={!!c.olderSun} /> : <Text size={2} tone="mut">{olderToo(older, !!ALONE)}</Text>)}<Unheard notifying={notifying} />
+  return <>{older && !byOlder(notifying) && (older.ready && !ALONE ? <Move older={older} sun={!!c.olderSun} /> : <Text size={2} tone="mut">{olderToo(older, !!ALONE, notifying.state)}</Text>)}<Unheard notifying={notifying} />
     <Trouble of={put.error} />{c.places.length ? c.places.map((p) => <div key={p.key}><Label>{headed(p)}</Label><Rows>{KINDS.map(({ kind, title, detail }) => <Row key={kind} wrap title={title} detail={detail} end={<Switch label={`${title} at ${calledAt(p)}`} on={on[kind].includes(p.key)} onChange={(to) => turn(kind, p.key, to)} />} />)}</Rows></div>) : <Text>Save a place, or set your home, and it will be here.</Text>}
     {full && <Banner>{`That’s ${MOST} places already for ${full === 'rain' ? 'rain' : 'warnings'}, which is the most there can be. Turn one off first.`}</Banner>}
     {(c.choices.roofs ?? []).length > 0 && <div><Label>Solar panels</Label><Sun c={c} notifying={notifying} /></div>}
-    {ALONE && notifying.state === 'on' && <Text size={2} tone="mut">InFlite on this device leaves these to Weather, so you’re told once. If you have another device of the same name with only InFlite on it, choose “Tell it too” for it in InFlite’s own notifications.</Text>}
+    {ALONE && notifying.state === 'on' && <Text size={2} tone="mut">{LEFT} If you have another device of the same name with only InFlite on it, choose “Tell it too” for it in InFlite’s own notifications.</Text>}
     <Rows><Row wrap lead={<Glyph name="moon" />} title="Quiet hours" detail={`${quietSays(me.value?.quiet)}. Amber and red warnings come whatever the hour.`} onOpen={() => { onClose(); go('/settings/notifications'); }} end={<Glyph name="next" />} /></Rows></>;
 }
 /** The one switch for the sun on their panels: here, and where the panels are put in. Turned on it stops the older InFlite telling them, so its line says so first, and it isn't until something here can be reached. `alone`: nothing else here says how this device is. */
@@ -45,7 +45,7 @@ function Sun({ c, notifying, alone }: { c: Chosen; notifying: Notify; alone?: bo
   // (asked from the same tap, or a browser won't show its question)
   const turn = (to: boolean) => { set(false); asked.current = to && (notifying.state === 'off' || notifying.state === 'lost') ? notifying.turn(true).catch(() => null) : null; put.put(to); };
   return <Stack gap={2}><Rows><Row wrap title="When the sun’s coming out on them" detail={`Up to an hour and a half before, twice a day at most, and never in quiet hours.${!c.olderSun || on ? '' : c.olderSun.ready ? ' The older InFlite tells you now. Turned on here, it stops there.' : ALONE ? ' The older InFlite is set to tell you too.' : ' The older InFlite tells you now, and would go on.'}`} end={<Switch label="When the sun’s coming out on your panels" on={on} onChange={turn} />} /></Rows>
-    {c.olderSun && on && put.shown === null && (c.olderSun.ready ? <Banner action={<Button onClick={() => turn(true)}>Stop it there</Button>}>The older InFlite tells you as well.</Banner> : <Text size={2} tone="mut">{ALONE ? 'The older InFlite is still set to tell any other device of yours as well.' : 'The older InFlite tells you as well.'}</Text>)}{need && <><Text size={2} live>{NEED}</Text>{alone && <ThisDevice of={notifying} />}</>}<Trouble of={put.error} /></Stack>;
+    {c.olderSun && on && put.shown === null && (c.olderSun.ready ? <Banner action={<Button onClick={() => turn(true)}>Stop it there</Button>}>The older InFlite tells you as well.</Banner> : <Text size={2} tone="mut">{ALONE ? sunToo(c.older && !alone ? null : notifying.state) : 'The older InFlite tells you as well.'}</Text>)}{need && <><Text size={2} live>{NEED}</Text>{alone && <ThisDevice of={notifying} />}</>}<Trouble of={put.error} /></Stack>;
 }
 /** That, by itself, with what might keep it from being heard. */
 export function TellSun({ c }: { c: Chosen }) { const notifying = useNotifying(); return <div><Label>Tell me</Label><Stack>{c.choices.sun && <Unheard notifying={notifying} />}<Sun c={c} notifying={notifying} alone /></Stack></div>; }

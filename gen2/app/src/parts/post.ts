@@ -156,7 +156,7 @@ const counted = (told: (done: number) => void) => (url: string, o: RequestInit) 
   if (o.signal?.aborted) return x.abort(); o.signal?.addEventListener('abort', () => x.abort()); x.send(o.body as Blob);
 });
 export async function attach(file: File, told: (done: number) => void, signal: AbortSignal): Promise<Piece> {
-  const put = caller({ fetch: counted(told) as typeof fetch }), name = file.name.slice(0, 255) || 'File', mime = file.type || 'application/octet-stream'; const { id, size } = await put('mail.attach', { query: { name, mime }, body: file, signal }); return { id, name, mime, size };
+  const put = caller({ fetch: counted(told) as typeof fetch, who: () => me.peek()?.account }), name = file.name.slice(0, 255) || 'File', mime = file.type || 'application/octet-stream'; const { id, size } = await put('mail.attach', { query: { name, mime }, body: file, signal }); return { id, name, mime, size };
 }
 
 /* ---- keeping at it ---- */

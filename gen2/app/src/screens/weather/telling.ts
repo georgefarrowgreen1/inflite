@@ -24,8 +24,17 @@ export const both = (o: Pick<Older, 'rain' | 'warn'>) => [o.rain.length && `rain
 /** What the older InFlite does, for the offer to do it from here. `sun`: it tells them of the sun on their panels as well, which comes with the rest. */
 export const olderSays = (o: Older, sun = false) => `${still(o)}${sun ? ' It tells you when the sun’s coming out on your solar panels too, and that would come from here as well.' : ''}`;
 const still = (o: Older) => both(o) ? `The older InFlite still tells you about the weather: ${both(o)}.${o.emails ? ' The emails would stop. InFlite sends notifications only.' : ''}` : 'The older InFlite still emails you official warnings. That would stop, as InFlite sends notifications only.';
-/** The same while their places are still there, so that nobody turns on a second set without knowing. `alone`: at Weather's own address, where this may have been the one device it told, so only what it's set to do is said. */
-export const olderToo = (o: Older, alone = false) => both(o) ? alone ? `The older InFlite is still set to tell any other device of yours: ${both(o)}.` : `The older InFlite tells you about these places too: ${both(o)}.` : 'The older InFlite emails you official warnings too.';
+/** At Weather's own address the older InFlite can't be seen telling this very device, which it does through inflite.ai's: so it's said what it's set to do, and this. It goes on once that address is InFlite 2's,
+ *  until InFlite is opened there and signed in to (../../left/go.ts), and there's no page of the older one's by then to turn it off on. So nobody's sent to one. */
+export const TWICE = 'If the older InFlite’s notifications are on here too, you’d be told twice.';
+/** That, for a device that's told of the weather here, by this (`on`) or by the older Weather (`older`). Told by neither it isn't said: nothing would come twice, and stopping the older one would leave nobody telling it. `ready`: InFlite can stop it, at whichever address it has by now. */
+const twice = (state: string | null, ready = false) => state === 'on' || state === 'older' ? ` ${TWICE}${ready ? ' To stop the older one on all your devices, open Weather in InFlite itself, and choose “Tell me about rain and warnings” there.' : ''}` : '';
+/** The same while their places are still there, so that nobody turns on a second set without knowing. `alone`: at Weather's own address, where `state` is how this device's notifications are. (With its emails on and warnings alone, it may be set to tell no device at all) */
+export const olderToo = (o: Older, alone = false, state: string | null = null) => both(o) ? alone ? `The older InFlite is still set to tell ${o.emails && !o.rain.length ? 'you' : 'your devices'}: ${both(o)}.${twice(state, o.ready)}` : `The older InFlite tells you about these places too: ${both(o)}.` : 'The older InFlite emails you official warnings too.';
+/** The same of the sun on their panels, at Weather's own address. */
+export const sunToo = (state: string | null) => `The older InFlite is still set to tell your devices as well.${twice(state)}`;
+/** At Weather's own address, told from here: what InFlite does on this device. (That they're told once isn't promised: core can't tell an older one with nothing to say from one that didn't answer) */
+export const LEFT = 'InFlite on this device leaves these to Weather.';
 
 /* ---- a notice that's been opened ---- */
 /** What's become of the warning a notice was about. `wait`: what's here is from before, and what's newer is on its way. `unsure`: they couldn't all be read, so it can't be called over. */

@@ -10,6 +10,7 @@
 //   stayOn()          each time InFlite opens, and after signing in: what was on here stays on
 //   olderTells()      at Weather's own address: whether the older Weather has the one address a browser can be told things at. olderStops() ends it. Nothing else here
 //                     does, but for notify(), which begins with what that one told them of
+//   olderEnded()      there too: whether it was ended for this one to begin, and they'd gone before it had. Said once, and not after somebody else has signed in
 // Everything here throws CallFailed, whose message can be shown as it is.
 import { CallFailed, answer, call, kept, load, me, online, refresh } from './data.ts';
 import { ALONE } from './alone.ts';
@@ -48,21 +49,29 @@ const KEY = 'inflite:notices-key', keyHere = () => { try { return localStorage.g
 /** At Weather's own address, the one the older Weather was given, if that's what this browser has. Nobody's asked for InFlite's here until its key is known, so then it can only be that. */
 const olders = async (): Promise<PushSubscription | null> => { if (!ALONE || !able() || may() !== 'granted') return null; const s = await (await worker())?.pushManager.getSubscription(); return s && s.endpoint !== wanted()?.at && en(s.options.applicationServerKey) !== keyHere() ? s : null; };
 export const olderTells = async (): Promise<boolean> => !!await olders();
-/** Ends the address it was given, and leaves word of that for its own page. It's told so the next time it sends to it, and forgets it. */
-export const olderStops = (): Promise<void> => alone(async () => { const s = await olders(); if (!s) return; if (!await s.unsubscribe()) throw no('This browser wouldn’t turn them off. Check its settings.'); (await load(() => import('./left/weather.ts'))).turnedOff(); });
+/** Word that the older one's was ended and this one hasn't begun, for whoever opens the page with nobody signed in, and whose it was: with nothing else kept, nobody would know that this device is told nothing. */
+const ENDED = 'inflite:older-ended', leaveWord = (who: string | null) => { try { if (who) localStorage.setItem(ENDED, who); else localStorage.removeItem(ENDED); } catch { /* storage is off */ } };
+export const olderEnded = (): boolean => { try { return !!localStorage.getItem(ENDED); } catch { return false; } finally { leaveWord(null); } };
+/** Ends it for this one to begin. That they've asked is kept first, so that if this closes with neither, it begins by itself the next time (`stay`); and it's as it was if the browser won't. */
+async function makeWay(r: ServiceWorkerRegistration, s: PushSubscription, who: string): Promise<void> {
+  const had = wanted(); want({ ...mine(), who }); leaveWord(who); if (await s.unsubscribe().catch(() => false) || !await r.pushManager.getSubscription()) return;
+  if (!over(who)) want(had); leaveWord(null); throw no('This browser wouldn’t let the older Weather stop, so that goes on telling this device. Check its settings.');
+}
+/** Ends the address it was given, and leaves word of that for its own page. It's told so the next time it sends to it, and forgets it. Nothing's asked for here any more either, or what was on here before would begin in its place. */
+export const olderStops = (): Promise<void> => alone(async () => { const s = await olders(); if (!s) return; if (!await s.unsubscribe()) throw no('This browser wouldn’t turn them off. Check its settings.'); want(null); leaveWord(null); (await load(() => import('./left/weather.ts'))).turnedOff(); });
 /** Subscribes this browser and says so to InFlite, for `who` asked for it. `afresh`: the one it has isn't working. */
 async function subscribe(r: ServiceWorkerRegistration, who: string | undefined, afresh = false): Promise<void> {
   const still = async (s?: PushSubscription) => { if (!over(who)) return; await s?.unsubscribe(); throw no('You’ve been signed out here.'); };
   await still(); const { key: pub } = await call('push.key'); if (!who || !pub) throw no('Notifications can’t be turned on just now. Try again in a minute.'); if (ALONE) try { localStorage.setItem(KEY, pub); } catch { /* storage is off, and nothing's known here for long */ }
   // (one made for an older key is no use, and stands in the way of a new one. Nothing's ended for somebody who has gone since)
-  let s = await r.pushManager.getSubscription(), ended = false; const before = [s?.endpoint, mine()?.at]; await still(); if (s && (afresh || en(s.options.applicationServerKey) !== pub)) { ended = !!ALONE && s.endpoint !== mine()?.at; await s.unsubscribe(); s = null; }
+  let s = await r.pushManager.getSubscription(), ended = false; const before = [s?.endpoint, mine()?.at]; await still(); if (s && (afresh || en(s.options.applicationServerKey) !== pub)) { ended = !!ALONE && s.endpoint !== mine()?.at; await (ended ? makeWay(r, s, who) : s.unsubscribe()); s = null; }
   const begin = async (): Promise<string> => {
     s ??= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: un(pub) }).catch(() => { throw no('This browser wouldn’t turn notifications on. Check its settings.'); }); await still(s);
     const { id } = await call('push.on', { body: { endpoint: s.endpoint, keys: { p256dh: en(s.getKey('p256dh'))!, auth: en(s.getKey('auth'))! }, device: deviceName(), ...ALONE === 'weather' && { only: 'weather' as const } } }); await still(s); return id;
   };
   // (with the older Weather's ended nobody tells this device, so it's tried for some seconds. Still not, it's off here, and begun again when they press or next open it)
-  const trying = async (waits: number[]): Promise<string> => { try { return await begin(); } catch (e) { if (!ended || over(who)) throw e; const [wait, ...rest] = waits; if (wait) { await new Promise((go) => setTimeout(go, wait)); return trying(rest); } await s?.unsubscribe().catch(() => {}); want({ who }); throw no('The older Weather has stopped telling this device, and this one couldn’t start. Press again in a minute.'); } };
-  const id = await trying([1e3, 2e3, 4e3]), at = s!.endpoint; want({ who, at, id });
+  const trying = async (waits: number[]): Promise<string> => { try { return await begin(); } catch (e) { if (!ended || over(who)) throw e; const [wait, ...rest] = waits; if (wait) { await new Promise((go) => setTimeout(go, wait)); return trying(rest); } await s?.unsubscribe().catch(() => {}); want({ who }); leaveWord(null); throw no('The older Weather has stopped telling this device, and this one couldn’t start. Press again in a minute.'); } };
+  const id = await trying([1e3, 2e3, 4e3]), at = s!.endpoint; want({ who, at, id }); if (ALONE) leaveWord(null);
   // (or an address it had would go on being tried, and then be said to have stopped)
   for (const was of new Set(before)) if (was && was !== at) await call('push.off', { body: { endpoint: was } }).catch(() => {});
   // (for the service worker, which has to say the one when a browser changes the address with nothing open, and tell which are InFlite's by the other)
@@ -103,7 +112,7 @@ let going: Promise<void> | null = null;
 /** What was on here stays on, whatever has happened to it since. The shell calls it once someone's in, and it never asks them anything. */
 export function stayOn(): Promise<void> { return going ??= (inApp() ? stayInApp() : alone(stay)).finally(() => { going = null; }); }
 async function stay(): Promise<void> {
-  if (!able()) return; const who = me.peek()?.account, r = await worker(); if (!who || !r) return; const s = await r.pushManager.getSubscription(), w = wanted();
+  if (!able()) return; const who = me.peek()?.account, r = await worker(); if (!who || !r) return; try { if (localStorage.getItem(ENDED) !== who) leaveWord(null); } catch { /* storage is off */ } const s = await r.pushManager.getSubscription(), w = wanted();
   // (nobody's asked for the older Weather's to stop. What the last person here had of InFlite's has gone)
   if (await olders()) { if (w && w.who !== who) want(null); return; }
   // (whoever was here before goes on being told nothing here, and whoever's here now hasn't asked. It's known for theirs until it has gone, or it'd be taken for one from before this was remembered)

@@ -16,6 +16,9 @@ test('its page is Weather’s, and knows where InFlite is', async () => {
   }
   assert.match(await (await at(s, `${HOME}/weather`)).text(), /<title>InFlite</, 'and at InFlite’s it’s InFlite’s, with one page kept for each'); assert.match(await (await at(s, `${WX}/`)).text(), /<title>Weather</);
 });
+test('where the rest of InFlite is, is inflite.ai once that’s this InFlite’s', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ app: '3.0.1', build: '3.0.1', min: null })); const s = two({ HOME }); assert.ok((await (await at(s, `${WX}/`)).text()).includes(`data-home="${HOME}"`)); assert.equal((await at(s, `${WX}/people?a=1`)).headers.get('location'), `${HOME}/people?a=1`);
+});
 test('its icon, name and worker are its own, under the names every page uses', async () => {
   const s = two(), text = async (u: string) => (await at(s, u)).text(); assert.equal(await text(`${WX}/manifest.webmanifest`), '{"name":"Weather"}'); assert.equal(await text(`${WX}/icon-192.png`), 'its own'); assert.equal(await text(`${WX}/sw.js`), 'its worker'); assert.equal((await at(s, `${WX}/sw.js`)).headers.get('cache-control'), 'no-cache');
   assert.equal(await text(`${WX}/app-ABCDEFGH.js`), '1', 'and the rest are InFlite’s'); assert.equal(await text(`${HOME}/sw.js`), '2'); for (const o of [WX, HOME, OWN]) assert.equal((await at(s, `${o}/alone/weather/index.html`)).status, 404, 'nobody’s given them by any other name');

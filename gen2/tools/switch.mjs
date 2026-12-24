@@ -6,6 +6,7 @@
 //   node tools/switch.mjs live --look             what's laid, and which devices have come across
 //   For live's home, --returns-done says the return addresses are changed; for astra, --mac-done that Astra for Mac signs in here; for weather,
 //   --without N, typed on the day, how many people the owner has said may be left with theirs only in the older one. Without it, it says how many there are.
+//   The same for home; and there --no-backup, that they've said to go on without one.
 // An address is given by laying routes over it (tools/doors.mjs has them all). The first InFlite's Workers and domains aren't touched,
 // so taking the routes off again is all there is to going back. (One of its own that's there already is changed, and made its own again: doors.mjs, THEIRS.) What has to be so first is tools/across.mjs.
 import { mkdirSync, writeFileSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { setTimeout as sleep } from 'node:timers/promises';
@@ -99,11 +100,11 @@ async function watched(look, { now, wait, times, say }) {
   }
 }
 /** Gives an address, as { ok, back? }. What it can't finish it takes back. */
-export async function give(site, step, { run = wrangler, fetch: get = fetch, ask = outside, say = console.log, now = Date.now, wait = sleep, returns, mac, without, ready = before, state = STATE, keep, times = TIMES, env, pause } = {}) {
+export async function give(site, step, { run = wrangler, fetch: get = fetch, ask = outside, say = console.log, now = Date.now, wait = sleep, returns, mac, without, bare, ready = before, state = STATE, keep, times = TIMES, env, pause } = {}) {
   const z = zone(site, { run, fetch: get, env, pause }), at = now(), want = step === SETTLED ? [] : routesOf(site, step), holes = step === SETTLED ? routesOf(site, 'home').filter((r) => r.part === 'holes') : [];
   let there; try { there = await z.routes(); } catch (e) { say(`${e.message}\nNothing was changed.`); return false; }
   const odd = strange(site, step === SETTLED ? 'home' : step, there); if (odd.length) { say(`${others(odd)} Nothing was changed.`); return false; }
-  const found = await ready(site, step, { run, fetch: ask, now: at, state, returns, mac, without }), stops = told(found, 'switch', 'Not yet'), know = told(found, 'note', 'To know'); if (stops) { say(`${stops}${know}Nothing was changed.`); return false; } if (know) say(know.trimEnd());
+  const found = await ready(site, step, { run, fetch: ask, now: at, state, returns, mac, without, bare }), stops = told(found, 'switch', 'Not yet'), know = told(found, 'note', 'To know'); if (stops) { say(`${stops}${know}Nothing was changed.`); return false; } if (know) say(know.trimEnd());
   if (step === SETTLED) return settle(site, z, holes, there, { ask, say, now, wait, times });
 
   let is, was; try { is = isApp(step) ? await runningNow(site, ask) : null; was = await answers(staysOf(site, step), ask); } catch (e) { say(`${/^https/.test(e.message) ? e.message : 'What answers there now couldn’t be seen.'}\nNothing was changed.`); return false; }
@@ -172,7 +173,8 @@ export async function giveBack(site, step, { run = wrangler, fetch: get = fetch,
 /** What else to do once inflite.ai has gone back: what goes on by itself, and what doesn't. */
 async function rest(site, z, say) {
   const h = HOMES[site.name], own = ownOf(site).slice(8);
-  if (site.services.web.vars.SEND_ON === '1') say(`${own} was sending people on to ${h}. It sees that ${h} has gone back, and stops by itself within a minute, so InFlite 2 can be used at ${own} at once.`);
+  say(`What InFlite sends people leads to ${own} again by itself, within ten minutes. It needs no release. A link it sent meanwhile opens there too, with ${own} in the place of ${h}.`);
+  if (/^[1-9]/.test(site.services.web.vars.SEND_ON ?? '')) say(`If ${own} had begun sending people on, it stops within a minute: it sees that ${h} has gone back. InFlite 2 can be used there at once.`);
   if (site.origin === `https://${h}`) say(`Until ${h} is given again, the next release has to have ORIGIN at https://${own}, in web, live and the rest, and SEND_ON empty: what InFlite sends people links there.`);
   // (what's laid may not be known, and it has gone back all the same)
   if (stepsOf(site).includes('astra')) { let on = null; try { on = laidOf(site, await z.routes()); } catch { /* said below */ } if (!on || [...on.all, ...on.some].includes('astra')) say(`${on ? 'The old Astra address sends' : 'If the old Astra address has been given, it sends'} people to ${h}/astra, which the older InFlite doesn’t have. Give that back too:\n  ${wayBack(site, 'astra')}`); }
@@ -181,8 +183,8 @@ async function rest(site, z, say) {
 /** The one thing going back can't be sure of: docs/moving-across.md, “What a device may still be holding”. */
 export const TWICE = 'Before going back: a message that waited in the older Mail on one device, and was sent from this InFlite on another, can go again from the first if InFlite hasn’t been opened there since. So open it on each device first, and close any page of the older InFlite that’s still open.';
 /** What it would do, in words. */
-export async function plan(site, step, { run = wrangler, fetch: get = fetch, ask = outside, now = Date.now(), returns, mac, without, ready = before, state = STATE, env, pause } = {}) {
-  const home = step === 'home', want = step === SETTLED ? routesOf(site, 'home').filter((r) => r.part === 'holes') : routesOf(site, step), found = await ready(site, step, { run, fetch: ask, now, state, returns, mac, without }), stops = told(found, 'switch', 'It would stop, until'), know = told(found, 'note', 'To know'); let there = null, why; try { there = await zone(site, { run, fetch: get, env, pause }).routes(); } catch (e) { why = e.message; }
+export async function plan(site, step, { run = wrangler, fetch: get = fetch, ask = outside, now = Date.now(), returns, mac, without, bare, ready = before, state = STATE, env, pause } = {}) {
+  const home = step === 'home', want = step === SETTLED ? routesOf(site, 'home').filter((r) => r.part === 'holes') : routesOf(site, step), found = await ready(site, step, { run, fetch: ask, now, state, returns, mac, without, bare }), stops = told(found, 'switch', 'It would stop, until'), know = told(found, 'note', 'To know'); let there = null, why; try { there = await zone(site, { run, fetch: get, env, pause }).routes(); } catch (e) { why = e.message; }
   const odd = there ? strange(site, step === SETTLED ? 'home' : step, there) : [], had = (r) => there?.some((x) => same(x, r)), theirs = (r) => r.script && there?.some((x) => x.pattern === r.pattern && x.script === theirsAt(site, r.pattern)), n = (all) => all.map((t, i) => `${i + 1}. ${t}`).join('\n');
   const does = step === SETTLED ? [...want].reverse().map((r) => `Take off ${r.pattern}, so that it’s this InFlite’s${there && !had(r) ? ' (it’s off)' : ''}`) : want.flatMap((r) => [`Lay ${line(r)}${had(r) ? ' (it’s there)' : theirs(r) ? ` (it’s ${theirsAt(site, r.pattern)}’s now, and is changed in one go)` : ''}`, ...isApp(step) && r.part === 'stay' ? ['Try /v2 there, and stop if it isn’t this release or nobody could sign in'] : []]);
   return `${site.called.replace(/^t/, 'T').replace(/^s/, 'S')}, ${step}, in this order:\n${n([...does, ...home ? ['Write down when it moved'] : [], 'Watch it from outside for two minutes, and go back if anything’s wrong for 20 seconds'])}\n${why ? `\n${why} So what’s there now isn’t known.\n` : odd.length ? `\nIt would stop: there’s a route here that isn’t one of InFlite’s.\n${odd.map((r) => `  - ${r.pattern}`).join('\n')}\n` : ''}\n${stops || 'Nothing stands in the way.\n'}${know && `\n${know}`}${home ? `\n${TWICE}\n` : ''}\nNothing was changed. Add --go to do it. The way back is:\n  ${wayBack(site, step)}`;
@@ -201,10 +203,11 @@ export async function looked(site, { run = wrangler, fetch: get = fetch, now = D
 
 /** What was asked for, from the command line. Throws, in words, when it can't be told. */
 export function asked(args) {
-  const FLAGS = { '--go': 'go', '--back': 'back', '--look': 'look', '--all': 'all', '--returns-done': 'returns', '--mac-done': 'mac' }, o = {}, plain = []; for (let i = 0; i < args.length; i++) { const a = args[i]; if (Object.hasOwn(FLAGS, a)) o[FLAGS[a]] = true; else if (a === '--without') { if ('without' in o) throw new Error('--without is said once.'); const n = args[++i] ?? ''; if (!/^[1-9]\d?$/.test(n)) throw new Error('After --without, say how many people: a whole number from 1 to 99.'); o.without = Number(n); } else if (a.startsWith('-')) throw new Error(`${a} isn’t something this knows.`); else plain.push(a); }
+  const FLAGS = { '--go': 'go', '--back': 'back', '--look': 'look', '--all': 'all', '--returns-done': 'returns', '--mac-done': 'mac', '--no-backup': 'bare' }, o = {}, plain = []; for (let i = 0; i < args.length; i++) { const a = args[i]; if (Object.hasOwn(FLAGS, a)) o[FLAGS[a]] = true; else if (a === '--without') { if ('without' in o) throw new Error('--without is said once.'); const n = args[++i] ?? ''; if (!/^[1-9]\d?$/.test(n)) throw new Error('After --without, say how many people: a whole number from 1 to 99.'); o.without = Number(n); } else if (a.startsWith('-')) throw new Error(`${a} isn’t something this knows.`); else plain.push(a); }
   const [site, step, ...more] = plain; if (site !== 'live' && site !== 'next') throw new Error('Say which: live, or next for staging.'); if ([o.go, o.back, o.look].filter(Boolean).length > 1) throw new Error('Only one of --go, --back and --look at a time.');
   // (held to a count that's only made for these, it would stop nothing anywhere else)
   const may = Object.keys(OWNER_SAID).filter((s) => OWNER_SAID[s].without); if ('without' in o && (!may.includes(step) || o.back || o.look)) throw new Error(`--without is only for giving ${list(may, 'or')}, where the owner has said some may be left.`);
+  if (o.bare && (!OWNER_SAID[step]?.backup || o.back || o.look)) throw new Error('--no-backup is only for giving home, where the owner has said it can go on without one.');
   if (o.look) { if (step) throw new Error('--look is for all of them at once.'); return { site, ...o }; } if (o.all && !o.back) throw new Error('--all is for --back.');
   const steps = [...stepsOf(site), SETTLED]; if (more.length || !steps.includes(step)) throw new Error(`Say which step: ${list(steps, 'or')}.`); return { site, step, ...o };
 }

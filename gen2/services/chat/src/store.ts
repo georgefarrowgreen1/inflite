@@ -58,6 +58,8 @@ interface LaterRec { id: string; chat: string; due: number; key: string; body: s
 export const ALWAYS_QUIET = 8.64e15;
 /** Still in the older InFlite only. */
 export const isOld = (account: string) => account.startsWith('old_');
+/** Of the person `p`, in SQL: they've an account in the older InFlite and have never opened this one, though their chats may have been brought for them. Until they have, what they write is written there. */
+export const NOT_COME = "(p.gen1 IS NOT NULL AND (p.seen IS NULL OR substr(p.account, 1, 4) = 'old_'))";
 /** What two people have between them is under this, whichever of them asks. */
 export const pairKey = (a: string, b: string) => a < b ? `${a} ${b}` : `${b} ${a}`;
 export const otherOf = (pair: string | null, me: string) => { const [a, b] = (pair ?? '').split(' '); return a === me ? b! : a!; };
@@ -101,7 +103,7 @@ export const showMe = (p: PersonRow): ChatMe => ({ account: p.account, name: p.n
 export async function peopleFor(db: D1Database, me: string, accounts: string[]): Promise<ChatPerson[]> {
   if (!accounts.length) return [];
   const { results } = await db.prepare(`SELECT p.*, p.about AND (SELECT m.about FROM people m WHERE m.account = ?1) AND ${canChat('?1', 'p.account')} AS shows FROM people p WHERE p.account IN (SELECT value FROM json_each(?2)) ORDER BY p.account`).bind(me, JSON.stringify(accounts)).all<PersonRow & { shows: number }>();
-  return results.map((p) => ({ account: p.account, name: p.name, ...(p.handle ? { handle: p.handle } : {}), key: p.key, ...(p.shows && p.seen ? { seen: iso(Math.floor(p.seen / MIN) * MIN) } : {}), came: !isOld(p.account), ...(p.gen1 ? { gen1: p.gen1 } : {}) }));
+  return results.map((p) => ({ account: p.account, name: p.name, ...(p.handle ? { handle: p.handle } : {}), key: p.key, ...(p.shows && p.seen ? { seen: iso(Math.floor(p.seen / MIN) * MIN) } : {}), came: !isOld(p.account) && !(p.gen1 && p.seen === null), ...(p.gen1 ? { gen1: p.gen1 } : {}) }));
 }
 /** Everyone whose name they need: in a chat while they were, or who wrote something there that they still have, or asked either way. (Someone who's come back
  *  into a group has only the latest time they joined, so when each was there doesn't say whose messages the other has.) */
