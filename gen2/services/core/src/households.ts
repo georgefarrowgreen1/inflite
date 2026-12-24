@@ -63,6 +63,8 @@ export async function depart(c: Ctx, space: string, account: string, gone = fals
     db.prepare('UPDATE items SET owner = ?3 WHERE space = ?1 AND owner = ?2').bind(space, account, runs.account),
     db.prepare('DELETE FROM members WHERE space = ?1 AND account = ?2').bind(space, account),
     heir && db.prepare("UPDATE members SET role = 'owner' WHERE space = ?1 AND account = ?2").bind(space, heir.account),
+    // (that they were added stays, without their name, unless somebody else here has it too)
+    gone && !rest.some((m) => m.name === who.name) && db.prepare("UPDATE journal SET say = 'Added someone who has left' WHERE space = ?1 AND did = 'said' AND item IS NULL AND say = ?2").bind(space, `Added ${who.name}`),
     db.prepare('UPDATE spaces SET version = version + 1 WHERE id = ?1').bind(space),
     ...journalled(db, [said(c, space, account === c.actor.account ? `${who.name} left` : `${who.name} was removed`, 'you', c.actor.name)]),
   ]);

@@ -46,6 +46,8 @@ async function savings(all: <T>(sql: string) => Promise<T[]>) {
   const [plan, aside] = await Promise.all([all('SELECT goal, adding, reinvest, growth, evening, amounts, updated FROM money_plans WHERE account = ?1'), all<{ aside: string }>("SELECT json_extract(was, '$.aside') AS aside FROM homes WHERE account = ?1 AND json_extract(was, '$.aside') IS NOT NULL")]);
   return { plan: plan[0] ?? null, aside: Object.assign({}, ...aside.map((x) => JSON.parse(x.aside) as object)) as object };
 }
+/** SQL: an event's `data` without what ?1 said to its times. */
+const unvoted = (data: string) => `replace(replace(replace(${data}, '"' || ?1 || '",', ''), ',"' || ?1 || '"', ''), '"' || ?1 || '"', '')`;
 export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
   async 'core.export'(c) {
     const db = c.env.DB, a = c.actor, me = a.account, all = async <T>(sql: string) => (await db.prepare(sql).bind(me).all<T>()).results;
@@ -78,7 +80,8 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
       db.prepare('DELETE FROM journal WHERE space = ?1').bind(me), db.prepare("UPDATE journal SET who = 'Someone who has left', account = '', before = NULL, after = NULL, say = 'Changed something' WHERE account = ?1").bind(me),
       ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_remove(${k}, '$.because') WHERE instr(${k}, ?1)`).bind(me)),
       db.prepare("UPDATE items SET because = NULL WHERE json_extract(because, '$.who') = ?1").bind(me),
-      db.prepare(`UPDATE items SET data = replace(replace(replace(data, '"' || ?1 || '",', ''), ',"' || ?1 || '"', ''), '"' || ?1 || '"', '') WHERE type = 'event' AND json_extract(data, '$.poll') IS NOT NULL AND instr(data, ?1)`).bind(me),
+      db.prepare(`UPDATE items SET data = ${unvoted('data')} WHERE type = 'event' AND json_extract(data, '$.poll') IS NOT NULL AND instr(data, ?1)`).bind(me),
+      ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_set(${k}, '$.data', ${unvoted(`json_extract(${k}, '$.data')`)}) WHERE instr(${k}, ?1) AND json_extract(${k}, '$.type') = 'event' AND json_extract(json_extract(${k}, '$.data'), '$.poll') IS NOT NULL`).bind(me)),
       // (and an alert of theirs that's still in anything, or in what a change can be put back from)
       db.prepare(`UPDATE items SET data = ${sifted('data', 'a.id <> ?1')} WHERE ${ALERTED} AND instr(data, ?1)`).bind(me),
       ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_set(${k}, '$.data', ${sifted(`json_extract(${k}, '$.data')`, 'a.id <> ?1')} || '') WHERE instr(${k}, ?1) AND json_extract(${k}, '$.type') = 'money' AND json_extract(json_extract(${k}, '$.data'), '$.alerts') IS NOT NULL`).bind(me)),

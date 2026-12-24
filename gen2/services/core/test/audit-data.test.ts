@@ -39,3 +39,12 @@ test('what a plan did in a shared space says only that step to the others there,
   const { item, history } = await core.ok(maya, 'items.get', { params: { id: dinner.id } }); assert.equal(item.because?.title, 'Change “Dinner”: call it “Supper”.'); assert.equal(item.because?.text, undefined); assert.ok(!JSON.stringify([item, history]).includes('ring'));
   const own = (await core.ok(ada, 'items.list', { query: { type: 'task', limit: 10 } })).items[0]!; assert.equal(own.because?.title, plan.title, 'their own says it as it was');
 });
+test('once an account has gone, nothing another person did here can put back who they were or what they said', async () => {
+  const { env, core, make } = await stage(); await core.ok(maya, 'spaces.make', { body: { name: 'Club', kind: 'group' } }).then(async ({ space }) => {
+    await core.ok(maya, 'spaces.member', { params: { id: space.id, account: ada.account }, body: { role: 'edit' } }); const poll = await make(maya, { type: 'event', title: 'Dinner', space: space.id, starts: '2027-12-24T19:00:00Z', data: { poll: { options: [{ id: 'a', starts: '2027-12-24T19:00:00Z', yes: [] }, { id: 'b', starts: '2027-12-25T19:00:00Z', yes: [] }] } } });
+    await core.ok(ada, 'items.vote', { params: { id: poll.id }, body: { option: 'a', yes: true } }); await core.ok(maya, 'items.vote', { params: { id: poll.id }, body: { option: 'a', yes: true } });
+    const now = (await core.ok(maya, 'items.get', { params: { id: poll.id } })).item, { journal } = await core.ok(maya, 'items.change', { params: { id: poll.id }, body: { version: now.version, title: 'Supper' } });
+    await core.ok(background(ada, 'system'), 'core.remove'); const { results } = await env.DB.prepare('SELECT * FROM journal WHERE space = ?1').bind(space.id).all(); assert.ok(results.length > 2); assert.ok(!JSON.stringify(results).includes('Ada'), 'their name'); assert.ok(!JSON.stringify(results).includes(ada.account), 'what they said');
+    const { item } = await core.ok(maya, 'journal.undo', { params: { id: journal } }); assert.ok(item?.type === 'event'); assert.equal(item.title, 'Dinner'); assert.deepEqual(item.data.poll!.options.map((o) => o.yes), [[maya.account], []]);
+  });
+});
