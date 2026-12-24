@@ -20,7 +20,7 @@ test('a ride in a space they may only look at now isn’t moved, and doesn’t s
     const { env, core, make } = await stage(), me = { ...ada, home }, ride = (title: string, time: string, space = 'me') => make(me, { type: 'activity', title, space, starts: at('2026-12-21', time), data: { sport: 'ride', planned: true, minutes: 60 } });
     // (the shared one is made first and starts first, so it's met first however they're looked through)
     const ours = await ride('Club ride', '14:00', 'spc_home'), own = await ride('My ride', '15:00'); await env.DB.prepare("UPDATE items SET n = -1 WHERE id = ?1").bind(ours.id).run().catch(() => {}); await env.DB.prepare("UPDATE members SET role = 'view' WHERE account = ?1").bind(ada.account).run();
-    const r = await core.call(background(me, 'rule'), 'rules.run'); assert.ok(r.ok); assert.equal(r.body.did, 1);
+    const r = await core.call(background(me, 'rule'), 'rules.run'); assert.ok(r.ok); assert.equal((r.body as { did: number }).did, 1);
     const is = new Map((await core.ok(me, 'items.list', { query: { limit: 100 } })).items.map((i) => [i.id, i.starts])); assert.equal(is.get(ours.id), at('2026-12-21', '14:00')); assert.notEqual(is.get(own.id), at('2026-12-21', '15:00'));
   }); } finally { mock.timers.reset(); }
 });
@@ -55,4 +55,10 @@ test('a day a repeat is left out stays left out when it’s given a time, or mad
   const { item: timed } = await core.ok(me, 'items.change', { params: { id: all.id }, body: { version: 1, starts: at('2027-01-05', '19:00', zone), ends: at('2027-01-05', '20:00', zone) } }); assert.deepEqual(await seen(all.id), ['2027-01-05', '2027-01-19']);
   // (seven in the evening there is midnight in Greenwich)
   await core.ok(me, 'items.change', { params: { id: all.id }, body: { version: timed.version, allDay: '2027-01-05' } }); assert.deepEqual(await seen(all.id), ['2027-01-05', '2027-01-19']);
+});
+test('what a thing is called where it came from is for whoever brought it, not for everyone it’s shared with', async () => {
+  const { core } = await stage(), ref = 'sam%40example.com/e1', got = async (who: typeof ada, id: string) => [(await core.ok(who, 'items.get', { params: { id } })).item.ref, (await core.ok(who, 'items.list', { query: { limit: 100 } })).items.find((i) => i.id === id)!.ref];
+  await core.ok(background(ada, 'connector'), 'item.apply', { body: { connector: 'google', items: [{ type: 'event', ref, title: 'Dentist', starts: '2026-12-23T09:00:00Z', data: {}, updated: 'v1' }] } }); const { id, version } = (await core.ok(ada, 'items.list', { query: { limit: 100 } })).items[0]!;
+  await core.ok(ada, 'items.change', { params: { id }, body: { version, space: 'spc_home' } }); assert.deepEqual(await got(maya, id), [undefined, undefined]); assert.deepEqual(await got(ada, id), [ref, ref]);
+  const seen = JSON.stringify([await core.ok(maya, 'journal.list'), await core.ok(maya, 'day.get', { query: { from: '2026-12-23' } }), await core.ok(maya, 'sync.pull', { query: {} as never })]); assert.ok(seen.includes('Dentist')); assert.ok(!seen.includes('example.com'));
 });

@@ -53,7 +53,7 @@ export const prefixOf = (t: ItemType) => ({ person: 'per', place: 'plc' } as Par
 export const Because = z.object({ title: text(200), text: text(500).optional(), by: z.enum(['you', 'member', 'rule', 'ask', 'connector', 'token']), at: Instant, journal: Id.optional(), undo: z.boolean().default(false) });
 const envelope = {
   id: Id, title: text(500), space: SpaceId, owner: Id,
-  source: text(40).describe("the connector it came from; 'inflite' if it was made here"), ref: text(400).optional().describe('its id at the source'),
+  source: text(40).describe("the connector it came from; 'inflite' if it was made here"), ref: text(400).optional().describe('its id at the source, told only to whoever it’s from'),
   sealed: z.boolean().default(false), readonly: z.boolean().optional().describe('the source won’t take changes'),
   starts: Instant.optional(), ends: Instant.optional(), allDay: Day.optional(), allDayUntil: Day.optional().describe('the last day, included; only when there’s more than one'),
   links: z.array(Id).max(200).default([]), because: Because.optional(),

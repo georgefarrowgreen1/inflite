@@ -43,8 +43,9 @@ export const linksOf = (r: Pick<Row, 'links'>) => JSON.parse(r.links) as string[
 export function toItem(r: Row, actor: Actor): Item {
   let because: Item['because'];
   if (r.because) { const { who, v, own, ...b } = JSON.parse(r.because) as Told; if (b.by !== 'member' || who !== actor.account) because = { ...b, undo: b.undo && v === r.version && !(own && who !== actor.account) && !cameIn(b.by, v === 1 ? 'made' : 'changed') }; }
+  // (its id at the source may name an account or somebody's address there, so it's only for whoever brought it)
   return {
-    id: r.id, type: r.type, title: r.title, space: spaceFor(actor, r.space), owner: r.owner, source: r.source, ...(r.ref === null ? {} : { ref: r.ref }), sealed: !!r.sealed, ...(r.readonly ? { readonly: true } : {}),
+    id: r.id, type: r.type, title: r.title, space: spaceFor(actor, r.space), owner: r.owner, source: r.source, ...(r.ref === null || r.owner !== actor.account ? {} : { ref: r.ref }), sealed: !!r.sealed, ...(r.readonly ? { readonly: true } : {}),
     ...(r.starts === null ? {} : { starts: iso(r.starts) }), ...(r.ends === null ? {} : { ends: iso(r.ends) }), ...(r.all_day === null ? {} : { allDay: r.all_day }), ...(r.all_day_until === null ? {} : { allDayUntil: r.all_day_until }),
     links: linksOf(r), data: r.type === 'money' ? onlyOwn(dataOf(r), actor.account) : dataOf(r), ...(because ? { because } : {}), version: r.version, created: iso(r.created), updated: iso(r.updated), ...(r.deleted === null ? {} : { deleted: isoOr(r.deleted) }),
   } as Item;
