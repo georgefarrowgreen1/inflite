@@ -15,7 +15,9 @@ const reminders = (m: { parts: { id: string }[] }) => m.parts.find((p) => p.id =
 // (first, while nobody else is there to use up any of the answers it gives before it stops)
 test('stopped half way, both have everything, and it goes on from where it was', { timeout: 200_000 }, async () => {
   tom = await device(b, s); const his = pretend(state(), 'tom'); try {
-    await practice('stop', { as: '503', after: 12 }); await join(tom, await s.invite(), 'Tom'); const half = await until('some of it is here', async () => { const m = await move(tom); return (m?.state === 'moving' || m?.state === 'waiting') && m.parts.some((p) => p.state === 'moved') && m; }); const n = g.asked.length; await wait(6000);
+    await practice('stop', { as: '503', after: 12 }); await join(tom, await s.invite(), 'Tom');
+    // (once none of it's on its way: until then, each of the rest is still being asked for the first time)
+    const half = await until('some of it is here, and the rest has stopped', async () => { const m = await move(tom); return m?.state === 'waiting' && m.parts.some((p) => p.state === 'moved') && m; }); const n = g.asked.length; await wait(6000);
     const still = (await move(tom))!; assert.deepEqual([still.state, still.canGoBack, still.parts[3]!.state, still.parts[3]!.note], ['waiting', true, 'waiting', 'The older InFlite isn’t answering. This carries on when it does.'], JSON.stringify([half, still])); assert.ok(g.asked.length - n < 20, 'and it isn’t asked over and over'); assert.equal((await here(tom, 'person')).length, 2); await same(tom, { ...his, records: (k) => k === 'people' ? his.records(k) : [], actions: () => [] }, (await Promise.all((['event', 'document', 'task'] as const).map((t) => here(tom, t)))).flat().map((i) => i.title)); assert.equal(his.actions().filter((a) => a.notify).length, 2, 'nothing’s quiet there yet');
     // (left alone, it goes on within five minutes)
     await practice('back'); await notified(tom); await start(tom); const m = await comes(tom, 'moved', 120); assert.deepEqual(counts(m).map((c) => c[1]), [2, 3, 2, 3]); await same(tom, his);
@@ -57,7 +59,8 @@ test('going back, and moving again, with everything there once each time', { tim
 });
 test('each way it can go wrong while something moves, and nothing’s lost, doubled or taken away', { timeout: 280_000 }, async () => {
   const his = pretend(state(), 'tom'), was = JSON.stringify([his.records('notes'), his.records('people'), his.records('calendar')].map((x) => x.map((r) => r.title).sort())), away = async () => { await back(tom); await until('it’s back', async () => (await move(tom))!.state === 'offered'); };
-  try {
+  // (his reminders move only once something here can ring, whatever became of the first test)
+  await notified(tom); try {
     for (const as of ['429', '409', 'half', 'lost', 'change', 'short', '401']) {
       await away(); await practice('stop', { as, after: 6, times: as === 'change' ? 3 : 8 }); await start(tom); await wait(2500); await practice('back'); if ((await move(tom))!.state !== 'moved') await start(tom); await comes(tom, 'moved', 90).catch((e: Error) => { throw new Error(`${as}: ${e.message}`); }); await same(tom, his);
     }
