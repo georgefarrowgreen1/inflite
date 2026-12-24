@@ -295,12 +295,14 @@ type Poll = NonNullable<ItemData['event']['poll']>;
 /** People answer for themselves (items.vote), so an edit to a poll can change its times and never its answers. */
 const votesOnly = (p: Poll, was: Poll | null | undefined): Poll => ({ ...p, options: Array.isArray(p.options) ? p.options.map((o) => ({ ...o, yes: was?.options.find((x) => x.id === o.id && x.starts === o.starts)?.yes ?? [] })) : p.options });
 /** A repeating task that's finished is due again: next time after today, on the same clock. */
+/** How far a task's reminder moves with the day it's for. A whole day's counts back from nine that morning, so it stays at the same time when the clocks change. */
+export const shift = (zone: string, from: string, to: string) => { if (from.length > 10 && to.length > 10) return ms(to) - ms(from); const at = (d: string) => instantOn(zone, d.length > 10 ? dayAt(zone, ms(d)) : d, '09:00'); return at(to) - at(from); };
 function rolled(d: ItemData['task'], c: Ctx): boolean {
   if (!d.done || !d.repeat || !d.due) return false;
   const zone = zoneOr(c.actor.zone), timed = d.due.length > 10, first = timed ? dayAt(zone, ms(d.due)) : d.due, today = dayAt(zone, +c.now);
   if (d.repeat.count !== undefined && d.repeat.count <= 1) return false;
   const next = nextDay({ ...d.repeat, count: undefined }, first, first > today ? first : today); if (!next) return false;
-  const from = d.due; d.due = timed ? iso(instantOn(zone, next, timeAt(zone, ms(from)))) : next; if (d.alert) d.alert = iso(ms(d.alert) + (timed ? ms(d.due) - ms(from) : Date.parse(next) - Date.parse(first)));
+  const from = d.due; d.due = timed ? iso(instantOn(zone, next, timeAt(zone, ms(from)))) : next; if (d.alert) d.alert = iso(ms(d.alert) + shift(zone, from, d.due));
   // (one for the 31st still means the 31st after a short month)
   if (d.repeat.every === 'month' || d.repeat.every === 'year') d.repeat = { ...d.repeat, day: d.repeat.day ?? Number(first.slice(8)) };
   if (d.repeat.count !== undefined) d.repeat = { ...d.repeat, count: d.repeat.count - 1 }; delete d.done; return true;

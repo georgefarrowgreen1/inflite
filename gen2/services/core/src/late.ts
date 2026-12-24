@@ -10,8 +10,9 @@ import { unmade, type Came } from './homes.ts';
 import { textOf } from './html.ts';
 import { said } from './journal.ts';
 import { lateMoney } from './money-moves.ts';
-import { OURS, contentOf, dataOf, detachQuietly, explain, gen1For, linksOf, matters, toItem, whenOf, type Entry, type Row, type Write } from './store.ts';
+import { OURS, contentOf, dataOf, detachQuietly, explain, gen1For, linksOf, matters, shift, toItem, whenOf, type Entry, type Row, type Write } from './store.ts';
 import { clip, count, listOf } from './views/say.ts';
+import { zoneOr } from './views/when.ts';
 import { quoted, sayChanged, sayMade, sayRemoved } from './words.ts';
 
 export interface Arriving { c: Ctx; connector: string; who: string; /** the part lives here */ here: boolean; /** add links to what's as it was */ links: boolean; /** every item that anything arriving is known as, and copies made of them */ rows: Map<string, Row>; /** of investments: what's here already of what's new there, or back there, by symbol; and what the older one last had of each, to be remembered by ref */ twins?: Map<string, Row>; there: [string, string][]; /** what's new to a part that lives here */ fresh: Write[]; /** writes nobody made, whose items count as untouched still */ untold: Write[]; /** what's new to be remembered: ref, item, mark, chip */ met: [string, string, string, string | null][]; /** and the mark each now has: ref, the one it had, the one it has */ seen: [string, string | null, string][]; writes: Write[]; also: D1PreparedStatement[]; entries: Entry[]; sum: { added: number; changed: number; removed: number; held: number; late: [string, string][] } }
@@ -41,7 +42,7 @@ export function tied(a: Arriving, r: Row, links: string[]): void {
 function over(r: Row, f: Found, links: string[], zone: string): Row {
   // (a reminder that has gone quiet there was most likely quietened by us, so its alert here is never taken away. It moves with the time it's for)
   const task = r.type === 'task' && f.type === 'task', n = merged(r, task ? { ...f, clear: (f.clear ?? []).filter((k) => k !== 'alert') } : f, links, zone); detachQuietly(n);
-  if (task && !f.data.alert) { const was = dataOf<'task'>(r), d = dataOf<'task'>(n); if (was.alert && was.due && d.due && was.due !== d.due) { const timed = was.due.length > 10 && d.due.length > 10, day = (s: string) => timed ? ms(s) : Date.parse(s.slice(0, 10)); n.data = JSON.stringify({ ...d, alert: new Date(ms(was.alert) + day(d.due) - day(was.due)).toISOString() }); } }
+  if (task && !f.data.alert) { const was = dataOf<'task'>(r), d = dataOf<'task'>(n); if (was.alert && was.due && d.due && was.due !== d.due) n.data = JSON.stringify({ ...d, alert: new Date(ms(was.alert) + shift(zoneOr(zone), was.due, d.due)).toISOString() }); }
   return n;
 }
 /** A record of a part that lives here. `k` is what it was known as, or null for one that's new, whose row is `r`. */
