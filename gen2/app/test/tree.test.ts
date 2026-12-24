@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import type { Item } from '@inflite/contract';
-import { DEEP, above, placesFor, under, whyStays } from '../src/parts/tree.ts';
+import { DEEP, above, placesFor, startsSaid, under, whyStays } from '../src/parts/tree.ts';
 const doc = (id: string, folder?: string, x: Partial<Item> & { kind?: string } = {}) => ({ id, type: 'document', title: id, space: 'me', owner: 'acc_1', readonly: false, sealed: false, ...x, data: { kind: x.kind ?? 'note', ...(folder ? { folder } : {}) } }) as unknown as Item, dir = (id: string, folder?: string, x: Partial<Item> = {}) => doc(id, folder, { ...x, kind: 'folder' }) as Extract<Item, { type: 'document' }>;
 const ids = (all: { id: string }[]) => all.map((x) => x.id);
 
@@ -16,4 +16,8 @@ test('a folder can go anywhere but in itself, in what’s in it, or too deep', (
 test('why a folder can’t go with everything in it, before it’s tried', () => {
   assert.equal(whyStays([]), null); assert.equal(whyStays(Array.from({ length: 500 }, (_, i) => doc(`${i}`))), null); assert.equal(whyStays(Array.from({ length: 501 }, (_, i) => doc(`${i}`))), 'There are more than 500 things in it, which is too many to remove at once. Remove some of them first.');
   assert.equal(whyStays([doc('Rota', undefined, { readonly: true })]), '“Rota” comes from somewhere that doesn’t take changes. Move it out of the folder first.');
+});
+test('before a route is shared it’s said that where it starts is seen', () => {
+  const doc = (title: string, kind: string) => ({ id: title, space: 'me', type: 'document', title, data: { kind } }) as unknown as Item, a = doc('Loop', 'route'), b = doc('Hills', 'route'), note = doc('Notes', 'note');
+  assert.equal(startsSaid([note]), ''); assert.match(startsSaid([a]), /see where it starts/); assert.match(startsSaid([note, a]), /where “Loop” starts/); assert.match(startsSaid([a, b, note]), /where the routes start/);
 });
