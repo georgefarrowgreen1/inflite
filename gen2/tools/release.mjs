@@ -2,24 +2,25 @@
 //   node tools/release.mjs next               what it would do, and nothing else
 //   node tools/release.mjs next --go          does it
 //   node tools/release.mjs next --check       only whether the site answers
+//   node tools/release.mjs next --back 3.0.0  back to that release, as Cloudflare has it
 //   node tools/release.mjs next --back FILE   back to the versions noted in FILE, which every release writes first (.state/releases)
 // The older InFlite's addresses are never its business (tools/switch.mjs): it says if they changed under it, and won't go back to a release that doesn't know them.
 //   …next --only status, with any of these    the status page alone. An ordinary release never sends it, and it can go out while InFlite is down
 // It won't put a site back, by hand or by itself, to a version that would spoil what's kept there now (tools/floor.mjs). --anyway is for the owner alone: it does, and says what will go wrong.
 // Databases come first: a migration only ever adds, so the version that's running keeps working (tools/test/release.test.ts holds them to it).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, join, resolve } from 'node:path'; import { setTimeout as wait } from 'node:timers/promises';
-import { ALONE, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { below, exact, FIRST, FLOORS, order, reasons, says } from './floor.mjs'; import { list, look, lookAlone, migrations } from './ready.mjs'; import { root } from './source.mjs'; import { changed, placeOf, tooFar, zone } from './zone.mjs';
+import { ALONE, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { below, exact, FIRST, FLOORS, order, reasons, says } from './floor.mjs'; import { list, look, lookAlone, migrations } from './ready.mjs'; import { here as hereNow, noteOf } from './practised.mjs'; import { root } from './source.mjs'; import { NEWEST, changed, placeOf, tooFar, zone } from './zone.mjs';
 
 export const stored = (site, which = SERVICES) => which.filter((s) => site.services[s].d1_databases?.length && migrations(s).length);
 /** This release's own number. */
 export const NUMBER = exact(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version);
 /** Writes down what came of it, for the owner's page: a row of live's `checks`, as [what it is, the service, what wrangler's asked]. */
 export const noted = (site, ok, number, say = null) => ['Note it for the owner’s page', 'live', ['d1', 'execute', site.services.live.d1_databases[0].database_name, '--remote', '--json', '--command', `INSERT INTO checks (at, by, ok, version, say) VALUES (unixepoch() * 1000, 'release', ${ok ? 1 : 0}, '${number}', ${say ? `'${say.slice(0, 300).replaceAll('\'', '\'\'')}'` : 'NULL'})`]];
-/** Each step, as [what it is, the service, what wrangler's asked]. Each version carries its release's number, as its tag, so that it can be told later which it is. */
-export const steps = (site, note = 'By hand', number = NUMBER, which = SERVICES) => ({
+/** Each step, as [what it is, the service, what wrangler's asked]. Each version carries its release's number, as its tag, so that it can be told later which it is; and in its message which commit it's `from` (tools/practised.mjs). */
+export const steps = (site, note = 'By hand', number = NUMBER, which = SERVICES, from = which === ALONE ? null : hereNow()) => ({
   build: which.map((s) => [`Build ${s}, without sending it`, s, ['deploy', '--dry-run']]),
   add: stored(site, which).map((s) => [`Give ${s}’s database what’s new`, s, ['d1', 'migrations', 'apply', site.services[s].d1_databases[0].database_name, '--remote']]),
-  send: which.map((s) => [`Send ${s}`, s, ['deploy', '--message', note, '--tag', number]]),
+  send: which.map((s) => [`Send ${s}`, s, ['deploy', '--message', noteOf(note, from), '--tag', number]]),
 });
 const last = (r) => `${r.err}\n${r.out}`.trim().split('\n').filter(Boolean).slice(-12).join('\n');
 
@@ -70,7 +71,7 @@ const host = (site) => new URL(site.origin).host;
 const elsewhere = (site, here, say, more = '') => { if (here.origin !== site.origin) say(`${host(site)} is the older InFlite’s just now, so this is checked at ${host(here)}.${more}`); };
 
 /** What's said of what was running, and the file it's in. What's in it too: a build trigger's machine goes once it's done, and the file with it. */
-export const noteSaid = (name, file, was) => `To go back to what’s running now: node tools/release.mjs ${name} --back ${file}\nIf that file’s gone, make it again with this in it:\n${JSON.stringify(was)}`;
+export const noteSaid = (name, file, was) => `To go back to what’s running now: node tools/release.mjs ${name} --back ${exact(was.release) && !was.services?.status ? `${was.release}, or --back ` : ''}${file}\nIf that file’s gone, make it again with this in it:\n${JSON.stringify(was)}`;
 /** Whether anything stops this from going out, said if so. */
 const stopped = (found, say) => { const missing = found.filter((f) => f.kind === 'release'); if (missing.length) say(`Not yet:\n${missing.map((f) => `  - ${f.what}${f.how ? `\n    ${f.how}` : ''}`).join('\n')}\nNothing was changed.`); return missing.length > 0; };
 /** Builds them all before anything's touched, so that one that can't be stops it here; then the databases. Whether they can be sent now. */
@@ -89,21 +90,33 @@ export async function goBack(site, kept, { run = wrangler, say = console.log, ch
     if (!anyway) { say(`It can’t go back to ${to}. The oldest it can go back to is ${stops[0].version}:\n${reasons(stops)}\nNothing was changed. Put it right with a new release instead.`); return false; }
     say(`Going back to ${to} all the same, as you asked. This is what goes wrong:\n${reasons(stops)}`);
   }
-  const far = await tooFar(site, kept, laid); if (far) { say(anyway ? `Going back all the same, as you asked. ${far}` : `${far}\nNothing was changed.`); if (!anyway) return false; }
+  const far = await tooFar(site, kept, laid, { fetch: get, say }); if (far) { say(anyway ? `Going back all the same, as you asked. ${far}` : `${far}\nNothing was changed.`); if (!anyway) return false; }
   const here = await placeOf(site, get); elsewhere(site, here, say);
   const left = await back(site, was, { run, say }); if (left.length) { say(`Couldn’t put back ${list(left)}. Do it by hand in each one’s folder: npx wrangler rollback`); return false; }
   const w = await check(here, { release: kept.services ? exact(kept.release) : null }); await note(site, run, say, !w, to, `Went back${seen.length ? ` from ${seen.at(-1)}` : ''}. ${w ?? ''}`.trim()); say(w ? `Every part was put back, and it’s still not right. ${w}` : `${here.origin} answers, and is ${to} again.`); return !w;
+}
+/** A release that was out before, by its number, as `goBack` wants it. Cloudflare says which version of each service that was: the last that was out under it, which one made by setting a secret since goes with, having no number of its own. Throws, in words, unless every service has one. */
+export async function byNumber(site, to, run = wrangler) {
+  const services = {}, without = []; await Promise.all(SERVICES.map(async (s) => {
+    const [sent, all] = await Promise.all([run(site, s, ['deployments', 'list', '--json']), run(site, s, ['versions', 'list', '--json'])]); if (notThere(sent)) { services[s] = null; return; }
+    const out = sent.ok ? jsonIn(sent.out) : null, known = all.ok ? jsonIn(all.out) : null; if (!Array.isArray(out) || !Array.isArray(known)) throw new Error(`Which versions of ${s} there have been couldn’t be read. Nothing was changed.\n${last(sent.ok ? all : sent)}`);
+    const tags = new Map(known.map((v) => [v.id, exact(v.annotations?.['workers/tag'])])); let is = null, id = null;
+    for (const d of [...out].sort((a, b) => Date.parse(a.created_on) - Date.parse(b.created_on))) { const v = [...d.versions ?? []].sort((a, b) => b.percentage - a.percentage)[0]?.version_id; if (!v) continue; is = tags.get(v) ?? (tags.has(v) ? is : null); if (is === to) id = v; }
+    if (id) services[s] = id; else without.push(s);
+  }));
+  if (without.length || !SERVICES.some((s) => services[s])) throw new Error(`Cloudflare’s last few releases of ${list(without.length ? without : SERVICES)} have no ${to}, so it can’t be gone back to by its number. Use the file, or the line, that was written as the next one went out: --back FILE. Nothing was changed.`);
+  return { release: to, services };
 }
 /** The routes laid just now, or null when they couldn't be read. */
 const laidNow = (site) => zone(site).routes().catch(() => null);
 /** A whole release. Returns whether it's out; if it isn't, what was running before is running again, unless that would spoil what's kept there now. Either way, it says if any route changed meanwhile. */
 export async function release(site, { laid = laidNow, say = console.log, ...o } = {}) {
-  const had = await laid(site); if (!had) say('What’s laid over the older addresses couldn’t be read, so --back would refuse to go to anything from before 2.5. This sign-in to Cloudflare needs Workers Routes: Edit and Zone: Read on inflite.ai.');
+  const had = await laid(site); if (!had) say(`What’s laid over the older addresses couldn’t be read, so --back may refuse to go to anything from before ${NEWEST}. This sign-in to Cloudflare needs Workers Routes: Edit and Zone: Read on inflite.ai.`);
   const out = await send(site, { ...o, say }), odd = out || had ? changed(had, await laid(site)) : null; if (odd) say(odd); return out;
 }
-async function send(site, { run = wrangler, say, ready = look, check = settled, version = built, keep = () => {}, note: why, number = NUMBER, fetch: get = fetch, floors = FLOORS, anyway = false } = {}) {
-  const todo = steps(site, why, number), found = await ready(site), plan = found.find((f) => f.plan); if (stopped(found, say)) return false;
-  if (plan) say(`${plan.what} ${plan.how}`);
+async function send(site, { run = wrangler, say, ready = look, check = settled, version = built, keep = () => {}, note: why, number = NUMBER, fetch: get = fetch, floors = FLOORS, anyway = false, made = hereNow() } = {}) {
+  const todo = steps(site, why, number, SERVICES, made), found = await ready(site), plan = found.find((f) => f.plan); if (stopped(found, say)) return false;
+  if (plan) say(`${plan.what} ${plan.how}`); if (!made) say(`Which commit this is can’t be told, or something in it isn’t committed. It can go out, but ${site.first ? 'inflite.ai can’t be given while it’s what’s out' : 'giving the address with it won’t count as practised'}.`);
   const here = await placeOf(site, get); elsewhere(site, here, say, ` What it sends people still links to ${host(site)}: until that’s given again, release it with ORIGIN at ${here.origin}, in web, live and the rest.`);
   const was = await running(site, run), worked = !await check(here, { least: true }, { tries: 3 }), { seen, unsure } = await numbers(site, was, { run, fetch: get }), from = seen[0] ?? FIRST;
   // (sending an older one is going back by another way)
@@ -177,8 +190,8 @@ export async function watchAlone(site, { fetch: get = fetch, now = Date.now } = 
 
 /** What was asked for, from the command line. Throws, in words, when it can't be told. */
 export function asked([name, ...rest]) {
-  const o = { name, what: 'say', anyway: false }, does = (what) => { if (o.what !== 'say') throw new Error('Only one of --go, --check and --back FILE at a time. --back does it at once.'); o.what = what; };
-  for (let i = 0; i < rest.length; i++) { const f = rest[i]; if (f === '--go' || f === '--check') does(f.slice(2)); else if (f === '--anyway') o.anyway = true; else if (f === '--note') o.note = rest[++i]; else if (f === '--only') { o.only = rest[++i]; if (!ALONE.includes(o.only)) throw new Error('Only the status page is ever sent by itself: --only status'); } else if (f === '--back') { does('back'); o.file = rest[++i]; if (!o.file || o.file.startsWith('--')) throw new Error('Say which file: --back FILE'); } else throw new Error(`${f} isn’t something this knows.`); }
+  const o = { name, what: 'say', anyway: false }, does = (what) => { if (o.what !== 'say') throw new Error('Only one of --go, --check and --back at a time. --back does it at once.'); o.what = what; };
+  for (let i = 0; i < rest.length; i++) { const f = rest[i]; if (f === '--go' || f === '--check') does(f.slice(2)); else if (f === '--anyway') o.anyway = true; else if (f === '--note') o.note = rest[++i]; else if (f === '--only') { o.only = rest[++i]; if (!ALONE.includes(o.only)) throw new Error('Only the status page is ever sent by itself: --only status'); } else if (f === '--back') { does('back'); o.file = rest[++i]; if (!o.file || o.file.startsWith('--')) throw new Error('Say which release, or which file: --back 3.0.0, or --back FILE'); } else throw new Error(`${f} isn’t something this knows.`); }
   return o;
 }
 if (import.meta.main) {
@@ -187,8 +200,8 @@ if (import.meta.main) {
   if (what === 'go') {
     const file = join(root, '.state/releases', `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}${only ? `-${only}` : ''}.json`), keep = (was) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, `${JSON.stringify(was, null, 2)}\n`); console.log(noteSaid(name, file, was)); };
     await (only ? releaseAlone(site, { keep, note: o.note }) : release(site, { keep, anyway, note: o.note })).then((ok) => { if (!ok) process.exitCode = 1; }, fail);
-  // (the file says which it's of, so going back asks for no more than the file)
-  } else if (what === 'back') await (async () => { const kept = JSON.parse(readFileSync(resolve(o.file), 'utf8')); if (!await (only || kept.services?.status ? goBackAlone(site, kept) : goBack(site, kept, { anyway }))) process.exitCode = 1; })().catch(fail);
+  // (the file says which it's of, so going back asks for no more than the file; and a number is found among what's been out)
+  } else if (what === 'back') await (async () => { if (only && exact(o.file)) throw new Error('The status page has numbers of its own: go back to one with its file, --back FILE.'); const kept = exact(o.file) ? await byNumber(site, exact(o.file)) : JSON.parse(readFileSync(resolve(o.file), 'utf8')); if (!await (only || kept.services?.status ? goBackAlone(site, kept) : goBack(site, kept, { anyway }))) process.exitCode = 1; })().catch(fail);
   // (3: there isn't one yet, which only the watch from outside lets pass)
   else if (what === 'check' && only) { const w = await watchAlone(site); console.log(w.say); process.exitCode = w.yet ? 3 : w.wrong ? 1 : 0; }
   else if (what === 'check') { const w = await wrong(site); console.log(w ?? `${(await placeOf(site)).origin} answers.`); process.exitCode = w ? 1 : 0; }

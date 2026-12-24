@@ -27,6 +27,8 @@ async function moving({ small = true } = {}) {
 type World = Awaited<ReturnType<typeof moving>>;
 const at = async <T>(when: number, f: () => Promise<T>): Promise<T> => { mock.timers.enable({ apis: ['Date'], now: when }); try { return await f(); } finally { mock.timers.reset(); } };
 const home = (w: World, to: 'here' | 'gen1', o: object = {}, who: Who = 'maya') => at(w.clock.at, () => w.api.call(w.actors[who], 'chat.home', { body: { home: to, may: 'all', ...o } }));
+/** Each of them opens InFlite 2, as its app says it does. */
+const opened = (w: World, ...who: Who[]) => at(w.clock.at, async () => { for (const x of who) await w.api.ok({ ...w.actors[x], via: 'session' }, 'chat.start'); });
 const switched = async (w: World) => { await w.everyone(); const r = await home(w, 'here', { anyway: true }); assert.ok(r.ok, JSON.stringify(r)); w.clock.at += HOUR; };
 const one = (from: string, when: number, o: Partial<Msg> = {}): Msg => ({ id: crypto.randomUUID(), from, sent: when, land: when, instant: true, text: 'And another thing', ...o });
 const id = async (w: World, who: string) => { const { results } = await w.DB.prepare('SELECT account FROM people WHERE handle = ?1').bind(who).all<{ account: string }>(); return results[0]!.account; };
@@ -85,6 +87,10 @@ test('the older Chat not answering, asking for a minute, or not knowing them any
   assert.equal((await w.run('maya')).state, 'checked'); assert.equal((await w.moved('maya')).trouble, undefined);
   // Once it's all here, a bad day there doesn't make it unsure of what it has.
   await w.g.order({ area: 'chat', do: 'stop', after: 0 }); w.clock.at += 10 * MIN; const r = await w.once('maya'); assert.equal(r.state, 'checked'); assert.match((await w.moved('maya')).trouble!, /isn’t answering/);
+});
+test('the older Chat away for hours: it’s asked every ten minutes at most, and what hasn’t arrived just after is given its own few tries. Signed out, it’s an hour', async () => {
+  const w = await moving(), waits = async (n: number) => { const all: number[] = []; for (let i = 0; i < n; i++) { const r = await w.once('maya'); all.push(r.next! - w.clock.at); w.clock.at = r.next!; } return all; }; await w.g.order({ area: 'chat', do: 'stop', after: 0 }); assert.deepEqual(await waits(8), [1, 2, 4, 8, 10, 10, 10, 10].map((m) => m * MIN)); await w.g.order({ area: 'chat', do: 'stop', after: 0, as: '401' }); assert.equal((await waits(1))[0], HOUR);
+  await w.g.order({ area: 'chat', do: 'back' }); const r = await w.run('maya'); assert.equal(r.state, 'checked');
 });
 test('someone with nothing in the older Chat has nothing to bring, and that’s all of it', async () => {
   const w = await moving(), r = await bring(w.env, testActor({ account: 'acc_sam' }), () => w.clock.at), m = await w.api.ok(testActor({ account: 'acc_sam', via: 'system' }), 'chat.moving'); assert.deepEqual([r.state, r.next], ['checked', w.clock.at + DAY]); assert.deepEqual(m.there, m.here);
@@ -212,12 +218,12 @@ const rightMarks = async (db: D1Database) => assert.deepEqual(await all(db, "SEL
 test('switching refuses while someone’s missing, when it isn’t for everyone, and from anyone but the owner', async () => {
   const w = await moving(), no = async (o: object = {}, who: Who = 'maya') => { const r = await home(w, 'here', o, who); assert.ok(!r.ok); return `${r.error.code} ${r.error.message}`; };
   assert.match(await no({}, 'tom'), /^not_allowed/); assert.match(await no({ may: 'owner' }), /^cannot Only your own/); assert.match(await no(), /^cannot Your messages aren’t all here yet/); await w.run('maya');
-  await w.DB.prepare('UPDATE moved SET state = \'copying\'').run(); assert.match(await no(), /Your messages aren’t all here yet\.$/); await w.run('maya'); const said = await no(); assert.match(said, /Ada, .*Four.* and Twelve haven’t opened the new InFlite yet. What’s sent to them would wait\./); assert.deepEqual((await w.moved('maya')).everyone!.ready, 1); assert.equal((await w.moved('tom')).everyone, undefined); await w.run('tom'); await w.run('ada'); assert.doesNotMatch(await no(), /Ada|Tom/);
+  await w.DB.prepare('UPDATE moved SET state = \'copying\'').run(); assert.match(await no(), /Your messages aren’t all here yet\.$/); await w.run('maya'); const said = await no(); assert.match(said, /Ada, .*Four.* and Twelve haven’t opened the new InFlite yet. What’s sent to them would wait 30 days, and no longer\./); assert.deepEqual((await w.moved('maya')).everyone!.ready, 1); assert.equal((await w.moved('tom')).everyone, undefined); await w.run('tom'); await w.run('ada'); await opened(w, 'tom', 'ada'); assert.doesNotMatch(await no(), /Ada|Tom/);
   assert.equal((await all(w.DB, "SELECT v FROM facts WHERE k = 'home'"))[0]!.v, 'gen1'); const seq = (await all<{ seq: number }>(w.DB, 'SELECT seq FROM people WHERE account = ?1', ADA))[0]!.seq, r = await home(w, 'here', { anyway: true }); assert.ok(r.ok); assert.deepEqual(r.body, { home: 'here', accounts: [ADA, MAYA, TOM] }); assert.equal((await all<{ kind: string }>(w.DB, 'SELECT kind FROM feed WHERE account = ?1 AND seq = ?2', ADA, seq + 1))[0]!.kind, 'me');
   assert.deepEqual((await home(w, 'here')).ok && (await home(w, 'here') as { body: unknown }).body, { home: 'here', accounts: [] }, 'asked twice, it’s done once');
 });
 test('a copy that was counted days ago isn’t good enough, and someone who’s part of the way is said apart', async () => {
-  const w = await moving(); for (const [k, l] of w.s.list<Group[]>('groups')) w.s.put(k, []); w.s.put('links', [{ a: 'maya', b: 'tom', is: 'ok' }]); await w.run('maya'); await w.run('tom'); await w.DB.prepare('UPDATE moved SET "at" = ?1 WHERE account = ?2').bind(NOW - 2 * DAY, TOM).run();
+  const w = await moving(); for (const [k, l] of w.s.list<Group[]>('groups')) w.s.put(k, []); w.s.put('links', [{ a: 'maya', b: 'tom', is: 'ok' }]); await w.run('maya'); await w.run('tom'); await opened(w, 'maya', 'tom'); await w.DB.prepare('UPDATE moved SET "at" = ?1 WHERE account = ?2').bind(NOW - 2 * DAY, TOM).run();
   const r = await home(w, 'here'); assert.ok(!r.ok); assert.equal(r.error.message, 'Tom’s messages aren’t all here yet.'); w.clock.at += 10 * MIN; await w.run('tom'); assert.ok((await home(w, 'here')).ok);
 });
 test('said in the old Chat after the switch, it’s told once here, and what was said before tells nobody', async () => {
@@ -241,8 +247,8 @@ test('read in the old Chat after it came, it’s been read here, as far as somet
   w.put(w.k.mt, [...w.said(w.k.mt), ...news]); assert.equal(await reads(), 3); assert.equal(await reads(0), 2); assert.equal(await reads(0, 2), 2, 'the one between hasn’t been'); await say(w.DB, c, TOM, [MAYA], w.clock.at + 1); assert.equal(await reads(0, 1, 2), 1, 'what was said here hasn’t either');
   const told = await feed(w.DB); w.clock.at += DAY; await w.run('maya'); assert.deepEqual(await feed(w.DB), told, 'and it’s only said once');
 });
-test('it goes on for thirty-five days after the switch, and then it stops asking', async () => {
-  const w = await moving(); await switched(w); assert.equal((await w.once('maya')).next, w.clock.at + 10 * MIN); w.clock.at = NOW + KEEPS_ON + MIN; const n = w.g.noted(); await w.g.order({ area: 'chat', do: 'stop', after: 0 }); assert.equal((await w.once('maya')).next, null); assert.deepEqual(w.g.noted(), n);
+test('it goes on for thirty-five days after the switch, and then, with everyone they talk with here, it stops asking', async () => {
+  const w = await moving(); w.s.put('groups', []); w.s.put('links', [{ a: 'maya', b: 'tom', is: 'ok' }]); await opened(w, 'maya', 'tom'); await switched(w); assert.equal((await w.once('maya')).next, w.clock.at + 10 * MIN); w.clock.at = NOW + KEEPS_ON + MIN; const n = w.g.noted(); await w.g.order({ area: 'chat', do: 'stop', after: 0 }); assert.equal((await w.once('maya')).next, null); assert.deepEqual(w.g.noted(), n);
 });
 test('a block here is made there, and tried again until it is', async () => {
   const w = await moving(); await switched(w); const five = await id(w, 'ten'), links = () => w.s.get<Link[]>('links')!.filter((l) => l.is === 'blocked').map((l) => `${l.a} ${l.b}`); await w.g.order({ area: 'chat', do: 'stop', after: 0 });

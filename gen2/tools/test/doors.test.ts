@@ -15,9 +15,11 @@ test('with home laid, /auth, /account and /identity-recovery.css and .js are 1.0
   for (const p of ['/', '/day', '/?x=/auth', '/weather/', '/v2/me', '/v2/auth', '/api/x', '/version', '/sw.js', '/apps/allow']) assert.equal(live(`inflite.ai${p}`, ['home']), WEB, p); for (const p of ['/', '/v2/me']) assert.equal(live(`2.inflite.ai${p}`, ORDER), null, 'its own address is its own');
 });
 test('with a door laid, /api is 1.0’s', () => {
-  for (const [step, host] of [['money', 'finance'], ['weather', 'weather'], ['mail', 'email'], ['chat', 'chat'], ['fitness', 'fitness'], ['astra', 'astra'], ['spare', 'os'], ['spare', 'next']] as const) {
+  for (const [step, host] of [['money', 'finance'], ['mail', 'email'], ['chat', 'chat'], ['fitness', 'fitness'], ['astra', 'astra'], ['spare', 'os'], ['spare', 'next']] as const) {
     for (const p of ['/', '/sw.js', '/apix', '/~/seen', '/x?y=/api/']) assert.equal(live(`${host}.inflite.ai${p}`, [step]), DOOR, host + p); for (const p of ['/api/', '/api/fitness/ride-stream', '/api/x?y=1']) assert.equal(live(`${host}.inflite.ai${p}`, [step]), null, host + p);
   }
+  // (Weather by itself is InFlite 2 all through, but for what the older one's own pages ask its older one for)
+  for (const p of ['/', '/sw.js', '/apix', '/weather/map', '/v2/me', '/people']) assert.equal(live(`weather.inflite.ai${p}`, ['weather']), WEB, p); for (const p of ['/api/', '/api/version', '/api/weather/unsubscribe?k=1']) assert.equal(live(`weather.inflite.ai${p}`, ['weather']), null, p);
   assert.equal(live('chat.inflite.ai/', ['weather', 'home']), null, 'and one that isn’t laid is as it was');
 });
 test('holes are laid before the wide one, and what stays before either', () => {

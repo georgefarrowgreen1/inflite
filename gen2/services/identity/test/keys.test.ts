@@ -187,17 +187,24 @@ test('a name that was only tried on isn’t taken for theirs while someone else 
   // (the real one's name was changed on a phone that's lost, and another Maya's still here)
   await quiet(w, p, 60 * DAY); await w.db.prepare('UPDATE accounts SET created = created - ?').bind(60 * DAY).run(); await join(w); await rename(await who(w, p), 'Zed'); assert.deepEqual([await sees(b), await sees(c)], [[p.id], []]); assert.ok(h.id);
 });
+test('stopped by the account’s own, whoever had answered hears of it at once, before they’ve let anyone in or after', async () => {
+  for (const yes of [false, true]) {
+    const w = world(), { a, h, p, b } = await trusting(w), s = await asking(w, 'Maya', 'Tom'), on = await answered(w, h, p.id); if (yes) assert.equal(codeOf(await on.help(await s.words())), 'fine');
+    const r = await w.t.call(a, 'recover.refuse', { params: { id: s.id } }); assert.ok(r.ok && r.touched!.some((t) => t.space === h.id && t.kind === 'account'), `let in: ${yes}`); assert.deepEqual((await w.t.ok(b, 'recover.asks')).asks, []);
+  }
+});
 test('when someone else has answered, they aren’t asked the next time', async () => {
   const w = world(), { p, h, b } = await trusting(w), eve = await join(w), pal = await join(w, 'Tom'), c = await who(w, pal); await trust(w, eve, pal); const sees = async (a: Actor) => (await w.t.ok(a, 'recover.asks')).asks.map((x) => [x.account, x.taken]);
   const one = await asking(w, 'Maya', 'Tom'); await answered(w, pal, eve.id); assert.deepEqual(await sees(b), [[p.id, true]]); assert.deepEqual(await sees(c), [[eve.id, false]]);
   // (only for whoever asked the first one)
   const other = await asking(w, 'Maya', 'Tom', { id: one.id, secret: 'x'.repeat(43) }); assert.equal((await sees(c)).length, 1); assert.equal((await one.wait()).state, 'answered'); const same = await asking(w, 'Maya', 'Tom', other); assert.equal((await other.wait()).state, 'refused', 'the last one’s over'); assert.equal((await sees(c)).length, 1, 'and nobody’s left out when nobody had answered'); assert.ok(same.id); await w.db.prepare('DELETE FROM recoveries WHERE id <> ?').bind(one.id).run();
   const two = await asking(w, 'Maya', 'Tom', one); assert.equal((await one.wait()).state, 'refused'); assert.deepEqual([await sees(b), await sees(c)], [[[p.id, false]], []]); assert.equal(await refused(w.t.call(c, 'recover.answer', { body: { account: eve.id, ids: [two.id], part: newPart() } })), 'not_found'); assert.deepEqual(told(two, h, pal), [true, false]);
+  assert.ok(two.r.ok && two.r.touched!.some((t) => t.space === pal.id && t.kind === 'account'), 'and an open page of his hears that it’s over'); assert.ok(other.r.ok && !other.r.touched!.length, 'which nobody can say but whoever asked');
   const on = await answered(w, h, p.id); assert.equal(codeOf(await on.help(await two.words())), 'fine');
 });
 test('starting again leaves nobody out, and someone else’s answer leaves out only that helper for that account', async () => {
   const w = world(), { p, h, b } = await trusting(w), gran = await join(w); await trust(w, gran, h); const sees = async () => (await w.t.ok(b, 'recover.asks')).asks.map((x) => [x.account, x.taken, x.requests.length]);
-  const one = await asking(w, 'Maya', 'Tom'); await answered(w, h, p.id); const two = await asking(w, 'Maya', 'Tom', one, false); assert.equal((await one.wait()).state, 'refused'); assert.deepEqual(await sees(), [[p.id, false, 1], [gran.id, false, 1]], 'he can help her again');
+  const one = await asking(w, 'Maya', 'Tom'); await answered(w, h, p.id); const two = await asking(w, 'Maya', 'Tom', one, false); assert.equal((await one.wait()).state, 'refused'); assert.deepEqual(two.r.ok && two.r.touched!.map((t) => t.space), [h.id]); assert.deepEqual(await sees(), [[p.id, false, 1], [gran.id, false, 1]], 'he can help her again');
   await answered(w, h, gran.id); const three = await asking(w, 'Maya', 'Tom', two); assert.deepEqual(await sees(), [[p.id, false, 1]], 'the same helper, and the right account'); const on = await answered(w, h, p.id); assert.equal(codeOf(await on.help(await three.words())), 'fine'); assert.equal((await three.wait()).state, 'held');
 });
 test('whoever’s asking sees who’s letting them in and whose account it is, and can say it’s neither, however far it’s got', async () => {

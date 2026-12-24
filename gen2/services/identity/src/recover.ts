@@ -94,6 +94,8 @@ export const recover = {
       // (someone else's key was opened for them, so it's as when its owner stops it)
       ...(wrong && was!.state === 'ready' ? [noted(db, wrong.account, 'Someone being let in as you said it isn’t their account', was!.place, now), db.prepare('UPDATE accounts SET renew = 1 WHERE id = ? AND epoch > 0').bind(wrong.account)] : []), add({ who, hash: b.commit, helping: (b.helper && knownAs(b.helper)) || undefined, no, expires })]);
     if (wrong) c.touch(wrong.account, 'account');
+    // (and whoever had answered hears that it's over, or their screen goes on asking them for two words that nobody's reading out)
+    if (was?.helper) c.touch(was.helper, 'account');
     // (what's said back is the same whoever that is, and if it's nobody. Each of them is told a few times at most, however often it's
     //  asked, and only what could be for them counts towards that)
     const { results } = await db.prepare(`SELECT a.id, COALESCE(${WAS}, a.name) AS name, w.whose, ${reached(couldBe('x', 'h', false))} AS asked, ${reached(`EXISTS (SELECT 1 FROM wraps v JOIN accounts k ON k.id = v.whose WHERE v.account = a.id AND v.kind = 'trusted' AND v.shut IS NULL AND ${couldBe('x', 'k', false)})`)} AS many FROM recoveries r JOIN accounts a JOIN wraps w ON w.account = a.id AND w.kind = 'trusted' AND w.shut IS NULL JOIN accounts h ON h.id = w.whose AND ${COULD_BE} WHERE r.id = ?1 LIMIT 50`).bind(id, now).all<{ id: string; name: string; whose: string; asked: number; many: number }>();
@@ -161,9 +163,9 @@ export const recover = {
   async 'recover.refuse'(c: C<'recover.refuse'>) {
     // (a code or a link that would let someone in is stopped from the same list. Whoever those are for may have nothing to confirm with, and what they were sent about it stops it without)
     if (await stopMine(c, c.params.id)) return ok; if (!c.actor.fresh) throw new Refused(c.actor.via === 'session' ? 'confirm' : 'not_found');
-    const db = c.env.DB, a = c.actor.account, r = await db.prepare("UPDATE recoveries SET state = 'refused', wrap = NULL WHERE id = ? AND account = ? AND by = 'trusted' AND state IN ('answered', 'ready') RETURNING id").bind(c.params.id, a).first(); if (!r) throw new Refused('not_found', 'That’s already stopped, or they’re already in.');
+    const db = c.env.DB, a = c.actor.account, r = await db.prepare("UPDATE recoveries SET state = 'refused', wrap = NULL WHERE id = ? AND account = ? AND by = 'trusted' AND state IN ('answered', 'ready') RETURNING helper").bind(c.params.id, a).first<{ helper: string | null }>(); if (!r) throw new Refused('not_found', 'That’s already stopped, or they’re already in.');
     // (whoever helped has had the key open)
-    await db.batch([noted(db, a, 'You stopped someone being let in as you', c.place, c.now.getTime()), db.prepare('UPDATE accounts SET renew = 1 WHERE id = ? AND epoch > 0').bind(a)]); warn(c, a, 'Someone was stopped from getting in', 'You, or one of your devices, stopped them.'); return ok;
+    await db.batch([noted(db, a, 'You stopped someone being let in as you', c.place, c.now.getTime()), db.prepare('UPDATE accounts SET renew = 1 WHERE id = ? AND epoch > 0').bind(a)]); warn(c, a, 'Someone was stopped from getting in', 'You, or one of your devices, stopped them.'); if (r.helper) c.touch(r.helper, 'account'); return ok;
   },
   async 'recover.passkey'(c: C<'recover.passkey'>) {
     const r = await ready(c, c.params.id, c.body.secret), a = await accountOf(c.env.DB, r.account), sign = (await earlierOf(c, r) ?? a).sign;

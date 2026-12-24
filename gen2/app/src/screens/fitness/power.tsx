@@ -2,11 +2,11 @@
 // With ?show=records it's the records: the best at each length, when, and on which.
 import { useState } from 'preact/hooks';
 import type { AnswerOf, FitBrief } from '@inflite/contract';
-import { Button, Card, Choice, Detail, Empty, Label, Mix, ReadChart, Row, Rows, Select, Stack, Text, Waiting } from '@inflite/ui';
+import { Button, Card, Choice, Detail, Empty, Figure, Figures, Fold, Label, Mix, ReadChart, Row, Rows, Select, Stack, Text, Waiting } from '@inflite/ui';
 import { useRoute } from '../../data.ts'; import { go, useTitle, type ScreenProps } from '../../router.ts';
 import { useNow } from '../../parts/now.ts'; import { Failed, Ready } from '../../parts/state.tsx'; import { cap, dateName, dayShort, distance, height } from '../../parts/words.ts';
 import { HowFar, length, useGoing, useSports } from './going.tsx';
-import { LENGTHS, atLength, bestSaid, curveOf, forOne, holdSaid, riderRows, wherePace, type Got, type Records, type Ridden } from './says.ts';
+import { LENGTHS, atLength, bestSaid, curveOf, forOne, holdSaid, limitsOf, riderRows, wherePace, type Got, type Records, type Ridden } from './says.ts';
 
 const SPORTS: { value: Ridden; label: string }[] = [{ value: 'ride', label: 'Rides' }, { value: 'run', label: 'Runs' }, { value: 'swim', label: 'Swims' }];
 const where = (sport: Ridden, records: boolean) => `/fitness/progress/power${[records && 'show=records', `sport=${sport}`].filter(Boolean).map((q, i) => `${i ? '&' : '?'}${q}`).join('')}`, activity = (id: string) => `/fitness/activities/${encodeURIComponent(id)}`;
@@ -29,12 +29,18 @@ function Held({ sport, records }: { sport: Ridden; records: Records | undefined 
 }
 /** `at`: which length is being read. It's the same one when they look further back, whatever else has a best there. */
 function Curve({ got, sport, today, at: [want, choose] }: { got: Got; sport: Ridden; today: string; at: [number, (at: number) => void] }) {
-  const c = curveOf(got.curve, got.before, sport, today), i = Math.max(0, c.rows.findIndex((x) => x.at === want)), r = c.rows[i]!, over = LENGTHS.find((l) => l.value === length.value)!, both = got.before.length > 0 && c.points.some((p) => typeof p.second === 'number'), said = sport === 'ride' && got.model ? `${holdSaid(got.model)}.` : c.said || `${r.name} in ${r.value}.`;
+  const c = curveOf(got.curve, got.before, sport, today), i = Math.max(0, c.rows.findIndex((x) => x.at === want)), r = c.rows[i]!, over = LENGTHS.find((l) => l.value === length.value)!, both = got.before.length > 0 && c.points.some((p) => typeof p.second === 'number'), hold = sport === 'ride' && got.model ? holdSaid({ model: got.model, curve: got.curve }) : '', said = hold ? `${hold}.` : c.said || `${r.name} in ${r.value}.`;
   return <><Text size={5} strong>{said}</Text>
     <Card><ReadChart label={sport === 'ride' ? 'The most you’ve held, by how long' : 'The fastest you’ve been, by how far'} points={c.points} summary={[said, c.said].filter((x, k, a) => x && a.indexOf(x) === k).join(' ')} format={c.format} zero={sport === 'ride'} names={both ? [`The last ${over.label.toLowerCase().replace(/^a /, '')}`, over.before] : undefined} at={i} onAt={(k) => choose(c.rows[k]!.at)} table={{ head: [sport === 'ride' ? 'How long' : 'How far', sport === 'ride' ? 'Power' : 'Time'] }} /></Card>
     {c.said && said !== c.said && <Text>{c.said}</Text>}
     <Select label={sport === 'ride' ? 'How long' : 'How far'} value={String(r.at)} onChange={(v) => choose(Number(v))} options={c.rows.map((x) => ({ value: String(x.at), label: x.name }))} />
-    <Rows><Row wrap title={sport === 'ride' ? `${r.value} for ${forOne(r.at)}` : `${r.name} in ${r.value}`} detail={[r.more, cap(dayShort(r.day, today))].filter(Boolean).join(', ')} href={activity(r.id)} /></Rows></>;
+    <Rows><Row wrap title={sport === 'ride' ? `${r.value} for ${forOne(r.at)}` : `${r.name} in ${r.value}`} detail={[r.more, cap(dayShort(r.day, today))].filter(Boolean).join(', ')} href={activity(r.id)} /></Rows>{sport === 'ride' && <Limits got={got} />}</>;
+}
+/** The numbers behind the sentence, for those who train by them. */
+function Limits({ got }: { got: Got }) {
+  const [open, set] = useState(false), all = limitsOf(got, length.value); if (!all.length) return null;
+  return <div><Label>Your limits</Label><Card><Stack gap={3}><Figures>{all.map((t) => <Figure key={t.label} value={t.value}>{t.label}</Figure>)}</Figures>
+    <Fold label="What these are" open={open} onToggle={set}><Stack gap={2}><Text size={2}>Critical power is about the hardest you can go without slowly running out.{all.some((t) => t.label.startsWith('W′')) && ' W′ (say “W prime”) is what you have to spend above it, on a hill or a sprint: it empties while you’re over, and fills again while you’re under.'}</Text><Text size={2}>They’re worked out from your best rides of two to twenty minutes, so they’re only as good as the hardest of those.</Text></Stack></Fold></Stack></Card></div>;
 }
 function Rider({ of }: { of: NonNullable<Records['rider']> }) {
   const rows = riderRows(of.scores); return <div><Label>What kind of rider</Label><Card title={of.name}><Stack gap={3}><Text>{of.says}</Text>{rows.length > 0 && <Mix label="Against what’s usual for your FTP" rows={rows} />}<Text size={2} tone="mut">Each length is set against what’s usual for somebody with your FTP, over the last three months.</Text></Stack></Card></div>;

@@ -122,7 +122,7 @@ jobs:
     name: Both generations together
     runs-on: ubuntu-24.04
     container: *browser
-    timeout-minutes: 40
+    timeout-minutes: 50
     steps:
       - *checkout
       - *accounts
@@ -152,7 +152,7 @@ jobs:
       - name: Accounts, chats, investments, mail, fitness, mornings, keys, files, rules and weather that come across, what a device had left, the older addresses given and given back, a backup that starts, and the first generation stopped
         if: steps.bridge.outputs.there
         working-directory: gen2
-        run: node --test --test-concurrency=1 tests/e2e/gen1.test.ts tests/e2e/markets-gen1.test.ts tests/e2e/invest-gen1.test.ts tests/e2e/b1-gen1.test.ts tests/e2e/keys-gen1.test.ts tests/e2e/morning-gen1.test.ts tests/e2e/carry-gen1.test.ts tests/e2e/calendars-gen1.test.ts tests/e2e/rules-gen1.test.ts tests/e2e/weather-moves-gen1.test.ts tests/e2e/chat.test.ts tests/e2e/chat-move.test.ts tests/e2e/photo.test.ts tests/e2e/fitness.test.ts tests/e2e/fitness-gen1.test.ts tests/e2e/left-gen1.test.ts tests/e2e/switch-gen1.test.ts tests/e2e/backup-gen1.test.ts tests/e2e/mail-crossing.test.ts tests/e2e/first-gen1.test.ts
+        run: node --test --test-concurrency=1 tests/e2e/gen1.test.ts tests/e2e/markets-gen1.test.ts tests/e2e/invest-gen1.test.ts tests/e2e/keys-gen1.test.ts tests/e2e/morning-gen1.test.ts tests/e2e/carry-gen1.test.ts tests/e2e/calendars-gen1.test.ts tests/e2e/rules-gen1.test.ts tests/e2e/weather-moves-gen1.test.ts tests/e2e/weather-alone-gen1.test.ts tests/e2e/chat.test.ts tests/e2e/chat-move.test.ts tests/e2e/photo.test.ts tests/e2e/fitness.test.ts tests/e2e/fitness-gen1.test.ts tests/e2e/left-gen1.test.ts tests/e2e/switch-gen1.test.ts tests/e2e/backup-gen1.test.ts tests/e2e/mail-crossing.test.ts tests/e2e/first-gen1.test.ts tests/e2e/bring-all-gen1.test.ts
       - name: What the first generation said
         if: failure() && steps.bridge.outputs.there
         run: tail -200 "$RUNNER_TEMP/gen1.log"
@@ -177,6 +177,33 @@ jobs:
         if: steps.bridge.outputs.there
         working-directory: gen2
         run: node --test tests/e2e/move-gen1.test.ts
+      - name: What the first generation said
+        if: failure() && steps.bridge.outputs.there
+        run: tail -200 "$RUNNER_TEMP/gen1.log"
+
+  # (each by itself, for the same reason, and because everything somebody has there really moves in them: whatever came
+  # after would find that first generation changed. What they need is started for each)
+  day:
+    name: The day everyone moves, ${{ matrix.of }}
+    runs-on: ubuntu-24.04
+    container: *browser
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        of: [b1, must, must-home, must-notices, first-day, rides]
+    steps:
+      - *checkout
+      - *accounts
+      - *node
+      - *packages
+      - *mail1
+      - *bridge
+      - *older
+      - name: All of it comes by itself, once, and nothing's lost
+        if: steps.bridge.outputs.there
+        working-directory: gen2
+        run: node --test tests/e2e/${{ matrix.of }}-gen1.test.ts
       - name: What the first generation said
         if: failure() && steps.bridge.outputs.there
         run: tail -200 "$RUNNER_TEMP/gen1.log"

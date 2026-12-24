@@ -3,6 +3,7 @@
 import { copied } from '../carry.ts';
 import { rowIn, type Mover, type Went } from '../moving.ts';
 import { asking, broke, system, type Env } from '../types.ts';
+import { bareOf } from './look.ts';
 
 const PARTS = [{ id: 'garage', name: 'Garage' }, { id: 'road', name: 'Your road' }, { id: 'times', name: 'Best times' }] as const, FIRST = 'Your rides are saved in Fitness, so move that here first.';
 const fitness = async (env: Env, account: string) => (await rowIn(env, account, 'fitness', 'activities'))?.state;
@@ -12,7 +13,7 @@ export const stands = async (env: Env, account: string) => (await asking(env.COR
 let made: Mover | undefined; const it = () => made ??= copied('astra', PARTS, { name: 'Astra', ends: true });
 
 export const astra: Mover = {
-  parts: PARTS, whole: true, name: 'Astra', quiet: true,
+  parts: PARTS, whole: true, name: 'Astra', quiet: true, bare: (h, actor) => bareOf('astra')(h, actor),
   async go(h, actor, r): Promise<Went> {
     // (what has moved stays, whatever becomes of Fitness)
     const at = r.state === 'moved' ? 'moved' : await fitness(h.env, h.account); if (at !== 'moved' && (await stands(h.env, h.account)).fitness !== 'here') return { state: 'waiting', note: FIRST, again: at === 'moving' || at === 'waiting' ? 300 : 3600, also: Object.fromEntries(PARTS.slice(1).map((p) => [p.id, { state: 'waiting', note: null }])) };

@@ -7,7 +7,7 @@ import { resolveMx } from 'node:dns/promises'; import { existsSync, readFileSync
 import { accounts, ALONE, chatHere, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { exact, ROOMS, says, unset } from './floor.mjs'; import { jsonc, root } from './source.mjs'; import { before, older, table as counted } from './across.mjs';
 
 /** What each kind of thing found stands in the way of. A release stops for the first, and only the first. */
-export const KINDS = { release: 'Before a release can go out', switch: 'Before that address can change', open: 'Before people come in', owner: 'Yours to do, when you’re ready', later: 'Can wait', unsure: 'Couldn’t be checked', done: 'Done' };
+export const KINDS = { release: 'Before a release can go out', switch: 'Before that address can change', open: 'Before people come in', owner: 'Yours to do, when you’re ready', later: 'Can wait', unsure: 'Couldn’t be checked', note: 'To know', done: 'Done' };
 const ALONE_KINDS = { release: 'Before it can be sent', open: 'Before it can be relied on' };
 const PAIRS = { GOOGLE: 'Google', MICROSOFT: 'Microsoft', STRAVA: 'Strava', WAHOO: 'Wahoo' }, ZONE = 'inflite.ai', OLDER = 'georgefarrowgreen.com', HUBS = ['wrangler.worker.jsonc', 'wrangler.gfg.jsonc'];
 // (a key the first generation makes and shares out itself, and nobody ever sees)
@@ -64,7 +64,7 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
   else if (!/^[A-Z0-9]{10}\.[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(app)) say('release', 'APPLE_APP isn’t a team id, a dot and a bundle id.', 'A team id is ten capitals and digits.');
   else say('done', 'The iPhone app is named.');
 
-  // (moving mail reads the first generation's own, which the live site isn't joined to before then)
+  // (moving mail reads the first generation's own, so the live site has to be joined to that)
   if (site.first && /(^|,)\s*mail:/.test(S.live.vars.MOVES ?? '') && !['d1_databases', 'r2_buckets'].every((k) => S.mail[k]?.some((x) => x.binding === { d1_databases: 'OLD_DB', r2_buckets: 'OLD_MAIL' }[k]))) say('release', 'Mail is in MOVES, and the older Mail isn’t joined to it.', 'Name OLD_DB and OLD_MAIL in services/mail/wrangler.jsonc, as docs/going-live.md says.');
 
   /* ---- Cloudflare ---- */
@@ -137,9 +137,12 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
     const b = await ask(`https://account.${ZONE}/api/account/gen2/adopt`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     b?.status === 401 ? say('done', 'The first generation answers InFlite 2.') : b?.status === 404 ? say('open', 'The first generation doesn’t answer InFlite 2 yet, so nobody can carry on with the account they have.', 'Put functions/_gen2.js live in the accounts repository, and give its Worker the same GEN2_KEY.') : say('unsure', 'Whether the first generation answers InFlite 2.');
     // (passkeys made at the older address are used here only if that address says so, which is the list browsers read. Two Workers there have one each)
-    const r = await ask(`https://${OLDER}/.well-known/webauthn`), said = r?.ok ? (await quiet(r.json()))?.origins : null, lists = HUBS.map((f) => [f, listed(join(repo, f))]), lacks = lists.filter(([, l]) => l && !l.includes(site.origin)).map(([f]) => f);
-    if (lacks.length || Array.isArray(said) && !said.includes(site.origin)) say('open', `Passkeys made at ${OLDER} can’t be used at ${site.origin} yet, to confirm it’s someone or to open their key.`, `In the accounts repository, add ${site.origin} to HUB_ORIGINS in ${list(lacks.length ? lacks : HUBS)}, and put that live.`);
-    else if (Array.isArray(said) || lists.every(([, l]) => l)) say('done', `Passkeys made at ${OLDER} can be used at ${site.origin}.`); else say('unsure', `Whether passkeys made at ${OLDER} can be used at ${site.origin}.`);
+    const r = await ask(`https://${OLDER}/.well-known/webauthn`), said = r?.ok ? (await quiet(r.json()))?.origins : null, lists = HUBS.map((f) => [f, listed(join(repo, f))]);
+    for (const at of [site.origin, ...(S.web.vars.ALONE ?? '').split(',').map((x) => x.split('=')[0].trim()).filter(Boolean)]) {
+      const lacks = lists.filter(([, l]) => l && !l.includes(at)).map(([f]) => f);
+      if (lacks.length || Array.isArray(said) && !said.includes(at)) say('open', `Passkeys made at ${OLDER} can’t be used at ${at} yet, to confirm it’s someone or to open their key.`, `In the accounts repository, add ${at} to HUB_ORIGINS in ${list(lacks.length ? lacks : HUBS)}, and put that live.`);
+      else if (Array.isArray(said) || lists.every(([, l]) => l)) say('done', `Passkeys made at ${OLDER} can be used at ${at}.`); else say('unsure', `Whether passkeys made at ${OLDER} can be used at ${at}.`);
+    }
   }
   return found;
 }

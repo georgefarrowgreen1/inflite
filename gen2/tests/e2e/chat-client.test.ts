@@ -21,7 +21,7 @@ const HOME = 'https://in.example', SOURCE = `
     },
     async photo(w = 300, h = 200) { const c = new OffscreenCanvas(w, h), g = c.getContext('2d'); g.fillStyle = '#0a7'; g.fillRect(0, 0, w, h); return c.convertToBlob({ type: 'image/png' }); } };`;
 let b: Browser, js = '';
-before(async () => { [b, js] = await Promise.all([launch(), build({ stdin: { contents: SOURCE, resolveDir: resolve(import.meta.dirname, '../..'), loader: 'tsx' }, bundle: true, format: 'esm', write: false, target: 'es2022', jsx: 'automatic', jsxImportSource: 'preact', define: { INFLITE_VERSION: '"0"' }, external: ['/hive/*', '/chats/*', '/gen1/*'], logLevel: 'error' }).then((r) => r.outputFiles[0]!.text)]); }, { timeout: 90_000 });
+before(async () => { [b, js] = await Promise.all([launch(), build({ stdin: { contents: SOURCE, resolveDir: resolve(import.meta.dirname, '../..'), loader: 'tsx' }, bundle: true, format: 'esm', write: false, target: 'es2022', jsx: 'automatic', jsxImportSource: 'preact', define: { INFLITE_ALONE: '""', INFLITE_VERSION: '"0"' }, external: ['/hive/*', '/chats/*', '/gen1/*'], logLevel: 'error' }).then((r) => r.outputFiles[0]!.text)]); }, { timeout: 90_000 });
 after(async () => { await b?.close(); });
 
 const chats = Object.entries(routes).filter(([n]) => n.startsWith('chat.')).map(([name, r]) => { const names: string[] = []; return { name: name as RouteName, method: r.method, names, raw: 'raw' in r ? r.raw : undefined, is: new RegExp(`^${r.path.replace(/\{(\w+)\}/g, (_, n: string) => { names.push(n); return '([^/]+)'; })}$`) }; }).sort((x, y) => x.names.length - y.names.length);

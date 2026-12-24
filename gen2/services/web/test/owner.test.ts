@@ -52,6 +52,10 @@ test('the site is looked at as a browser finds it', async () => {
   assert.equal(await web('/v2/signin/start', () => new Response('', { status: 429 })), null, 'asked too often is still an answer'); assert.match((await web('/', () => { throw new Error('no such address'); }))!, /nothing answered/);
   asked = []; const local = well({ actor: { role: 'owner' }, own: 'http://localhost:4321' }); const r = await local.go('/v2/owner', { headers: local.as('good') }); assert.equal(rowOf(await r.json() as Look, 'web').ok, true); assert.deepEqual(asked, [], 'on somebody’s own computer nothing’s fetched');
 });
+test('and at inflite.ai as well, once that’s this InFlite’s', async (t) => {
+  let here = true; const at: string[] = [], real = globalThis.fetch; t.mock.method(globalThis, 'fetch', async (u: string, o?: RequestInit) => { const x = new URL(u); if (x.origin === OWN) return real(u, o); at.push(x.pathname); return x.pathname === '/version' ? Response.json(here ? { app: '3', build: '3' } : { build: 'f00d' }) : new Response('nobody', { status: 502 }); });
+  const say = async () => { const s = well(); s.env.HOME = 'https://inflite.ai'; return rowOf(await look(s), 'web').say ?? null; }; assert.equal(await say(), 'The app doesn’t open at its own address: it answered 502.'); here = false; at.length = 0; assert.equal(await say(), null); assert.deepEqual(at, ['/version'], 'the older one’s page is nothing of ours to look at');
+});
 
 const checked = async (s: Stage) => { const waits: Promise<unknown>[] = []; await check(world(s.env, { waitUntil(p: Promise<unknown>) { waits.push(p); } }, OWN, s.oauth), 5); await Promise.all(waits); return s.asked.filter((a) => a.name === 'check.note').map((a) => a.call.body as unknown as { ok: boolean; say?: string; version?: string }); };
 test('every ten minutes what it found is kept, with the release it is', async () => { assert.deepEqual(await checked(well()), [{ ok: true, version: RELEASE }]); });

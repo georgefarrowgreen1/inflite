@@ -1,7 +1,8 @@
 // The app itself. One page for every place in it, its files, and the few addresses other programs look for.
 import type { Env, World } from './env.ts';
 import { b64std } from './hash.ts';
-import { atHome } from './old.ts';
+import { staysAlone } from '@inflite/contract/alone.ts';
+import { aloneAt, homeNow, mayGoBack } from './old.ts';
 import { fitnessFrame, mailFrame, pagePolicy, policyOf } from './headers.ts';
 import { resourceInfo, resourcesOf } from './apps.ts';
 
@@ -11,7 +12,7 @@ const text = (s: string, type = 'text/plain; charset=utf-8', cache = 'public, ma
 const json = (x: unknown) => new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600', 'cross-origin-resource-policy': 'cross-origin' } });
 const go = (to: string, status = 302) => new Response(null, { status, headers: { location: to } });
 /** To the tidier address of the same page, for good: except where the first generation was, which sends people the other way. A browser that remembered both would go round and round once it's back. */
-const tidy = (own: string, path: string) => atHome(own) ? new Response(null, { status: 302, headers: { location: own + path, 'cache-control': 'no-store' } }) : go(own + path, 308);
+const tidy = (w: World, path: string) => mayGoBack(w.env, w.own) ? forNow(w.own + path) : go(w.own + path, 308), forNow = (to: string) => new Response(null, { status: 302, headers: { location: to, 'cache-control': 'no-store' } });
 
 function wellKnown(w: World, path: string): Response | null {
   switch (path) {
@@ -35,19 +36,22 @@ export function passkeyHost(env: Env, r: Request): Response {
 const open = (x: unknown) => { const r = json(x); r.headers.set('access-control-allow-origin', '*'); return r; };
 
 const asset = (env: Env, own: string, path: string, r?: Request) => env.ASSETS.fetch(new Request(own + path, { headers: Object.fromEntries(['if-none-match', 'range'].flatMap((k) => { const v = r?.headers.get(k); return v ? [[k, v]] : []; })) }));
-let kept: { html: string; scripts: string[]; styles: string[] } | undefined;
+/** What an app by itself has of its own, under the names every page and browser asks for them by. The build puts them in a folder (tools/build.mjs). */
+const ITS_OWN = /^\/(index\.html|manifest\.webmanifest|sw\.js|icon\.svg|icon(-maskable)?-\d+\.png)$/, fileAt = (w: World, path: string) => { const app = ITS_OWN.test(path) && aloneAt(w.env, w.own); return app ? `/alone/${app}${path}` : path; };
+/** The page as it is at each address that has one of its own, with what's written into it. */
+const kept = new Map<string, { html: string; scripts: string[]; styles: string[] }>();
 async function shell(w: World, status: number): Promise<Response> {
-  let a = await asset(w.env, w.own, '/index.html'); if (a.status >= 300 && a.status < 400) a = await asset(w.env, w.own, '/');
+  const at = fileAt(w, '/index.html'); let a = await asset(w.env, w.own, at); if (a.status >= 300 && a.status < 400) a = await asset(w.env, w.own, '/');
   if (a.status !== 200) return new Response('InFlite is being updated. Try again in a moment.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '10' } });
-  const html = await a.text();
+  let html = await a.text(); if (html.includes('__HOME__')) { const home = w.env.ORIGIN ? await homeNow(w.env) : w.own; html = html.replace('__HOME__', () => home); }
   // (anything written into the page itself is allowed by its hash, never by allowing all of it)
-  if (kept?.html !== html) { const inside = (tag: string) => Promise.all([...html.matchAll(new RegExp(`<${tag}(?![^>]*\\ssrc=)[^>]*>([\\s\\S]*?)</${tag}>`, 'g'))].map((m) => m[1]!).filter(Boolean).map(b64std)); const [scripts, styles] = await Promise.all([inside('script'), inside('style')]); kept = { html, scripts, styles }; }
+  let is = kept.get(at); if (is?.html !== html) { const inside = (tag: string) => Promise.all([...html.matchAll(new RegExp(`<${tag}(?![^>]*\\ssrc=)[^>]*>([\\s\\S]*?)</${tag}>`, 'g'))].map((m) => m[1]!).filter(Boolean).map(b64std)); const [scripts, styles] = await Promise.all([inside('script'), inside('style')]); kept.set(at, is = { html, scripts, styles }); }
   // (sent as it is: otherwise Cloudflare writes a script of its own into it, to count visits, which the policy then stops)
-  return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'content-security-policy': pagePolicy(w.own, kept, w.env.STATUS_ORIGIN) } });
+  return new Response(html, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'content-security-policy': pagePolicy(w.own, is, w.env.STATUS_ORIGIN) } });
 }
 /** One of the app's own files, if there's one at that address. */
 export async function file(w: World, r: Request, path: string): Promise<Response | null> {
-  const a = await asset(w.env, w.own, path, r);
+  if (path.startsWith('/alone/')) return null; const a = await asset(w.env, w.own, fileAt(w, path), r);
   if (a.status !== 200 && a.status !== 206 && a.status !== 304) { a.body?.cancel().catch(() => {}); return null; }
   const out = new Response(a.body, a), h = out.headers;
   // (a name with its content's hash in it, its own or its folder's, never changes; anything else is asked about each time)
@@ -60,8 +64,9 @@ export async function page(w: World, r: Request): Promise<Response> {
   const known = wellKnown(w, path); if (known) return known;
   if (path === '/frame/mail') return mailFrame(u.searchParams.get('images') === '1');
   if (path === '/frame/fitness') return fitnessFrame(w.own);
-  if (path === '/index.html') return tidy(w.own, '/');
+  if (path === '/index.html') return tidy(w, '/');
   if (path.startsWith('/.well-known/') || /\.\w{1,12}$/.test(path)) return await file(w, r, path) ?? new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
-  if (path.length > 1 && path.endsWith('/')) return tidy(w.own, (path.replace(/\/+$/, '').replace(/^\/{2,}/, '/') || '/') + u.search);
-  return shell(w, PLACES.has(path.split('/')[1]!) ? 200 : 404);
+  if (path.length > 1 && path.endsWith('/')) return tidy(w, (path.replace(/\/+$/, '').replace(/^\/{2,}/, '/') || '/') + u.search);
+  const app = aloneAt(w.env, w.own), ours = PLACES.has(path.split('/')[1]!); if (app && ours && w.env.ORIGIN && !staysAlone(app, path)) return forNow(await homeNow(w.env) + path + u.search);
+  return shell(w, ours ? 200 : 404);
 }

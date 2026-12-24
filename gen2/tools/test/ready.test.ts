@@ -23,10 +23,15 @@ const cloud = (site: Site, over: Record<string, ReturnType<typeof said>> = {}) =
     throw new Error(`Nothing should ask for: ${line}`);
   }; return { run, asked };
 };
-const outside = (over: Record<string, Response> = {}) => (async (url: string) => over[url] ?? (url.includes('/gen2/') ? new Response('', { status: 401 }) : url === OLDER ? Response.json({ origins: ['https://chat.inflite.ai', 'https://2.inflite.ai'] }) : new Response(`{"webcredentials":{"apps":["${APP}"]}}`))) as unknown as typeof fetch;
-const named = (name = 'live', app = APP) => { const s = siteOf(name); for (const k of ['web', 'live']) s.services[k]!.vars.APPLE_APP = app; for (const d of Object.values(s.services).flatMap((x) => x!.d1_databases ?? [])) if (!d.migrations_dir) d.database_id = 'an-id'; return s; };
-/** The live site joined to the first generation's own mail, as it is once that's about to be moved. */
-const joinedMail = (id?: string) => { const s = named(); s.services.mail!.d1_databases!.push({ binding: 'OLD_DB', database_name: 'inflite-email-db', ...(id && { database_id: id }) }); s.services.mail!.r2_buckets!.push({ binding: 'OLD_MAIL', bucket_name: 'inflite-email-mail' }); return s; };
+const outside = (over: Record<string, Response> = {}) => (async (url: string) => over[url] ?? (url.includes('/gen2/') ? new Response('', { status: 401 }) : url === OLDER ? Response.json({ origins: ['https://chat.inflite.ai', 'https://2.inflite.ai', 'https://weather.inflite.ai'] }) : new Response(`{"webcredentials":{"apps":["${APP}"]}}`))) as unknown as typeof fetch;
+/** A site as it's kept here, with the iPhone app named and each id in its place. */
+const asKept = (name = 'live', app = APP) => { const s = siteOf(name); for (const k of ['web', 'live']) s.services[k]!.vars.APPLE_APP = app; for (const d of Object.values(s.services).flatMap((x) => x!.d1_databases ?? [])) if (!d.migrations_dir) d.database_id = 'an-id'; return s; };
+/** The live site as it's joined to the first generation's own mail, whose database is known by this id, or by none. */
+const joinedMail = (id?: string, app = APP) => { const s = asKept('live', app), old = s.services.mail!.d1_databases!.find((d) => d.binding === 'OLD_DB')!; if (id) old.database_id = id; else delete old.database_id; return s; };
+/** And as it was before that. */
+const apart = () => { const s = asKept(), m = s.services.mail!; m.d1_databases = m.d1_databases!.filter((d) => d.binding !== 'OLD_DB'); m.r2_buckets = m.r2_buckets!.filter((b) => b.binding !== 'OLD_MAIL'); return s; };
+/** With everything in place: `MOVES` has mail in it, so the live site is joined to that as well. */
+const named = (name = 'live', app = APP) => name === 'live' ? joinedMail('an-id', app) : asKept(name, app);
 const mx = async () => [{ exchange: 'amir.mx.cloudflare.net', priority: 1 }], gf = `${import.meta.dirname}/nowhere`;
 const seen = async (site: Site, o: { over?: Parameters<typeof cloud>[1]; web?: Record<string, Response>; repo?: string; mx?: typeof mx; number?: string; rooms?: string | null } = {}) => { const c = cloud(site, o.over); return { ...c, found: await look(site, { run: c.run, fetch: outside(o.web), mx: o.mx ?? mx, repo: o.repo ?? gf, chat: true, number: o.number ?? '2.9.2', rooms: o.rooms === undefined ? '2.9.1' : o.rooms }) }; };
 const of = (found: Found[], kind: Found['kind']) => found.filter((f) => f.kind === kind).map((f) => f.what);
@@ -94,10 +99,12 @@ test('the first generation’s own database is named by its id, and never compar
   const { found } = await seen(joinedMail()), { asked } = await seen(joinedMail('an-id')); assert.deepEqual(found.filter((f) => f.kind === 'release' && /OLD_DB/.test(f.what)).map((f) => f.what), ['OLD_DB has no id, so an empty one could be made.']); assert.ok(!asked.some((a) => a.startsWith('d1 execute inflite-email-db')));
   assert.deepEqual(of((await seen(named('next'), { over: { 'd1 list': json([]) } })).found, 'release').filter((w) => w.includes('old-mail')), ['The database inflite2-next-old-mail isn’t there.']);
 });
-test('the live site isn’t joined to the first generation’s own mail, and can’t have mail in MOVES until it is', async () => {
-  const mail = siteOf('live').services.mail!; assert.deepEqual([mail.d1_databases!.map((d) => d.binding), mail.r2_buckets!.map((b) => b.binding)], [['DB'], ['MAIL']]);
+test('the live site is joined to the first generation’s own mail by its id, and couldn’t have mail in MOVES if it weren’t', async () => {
+  const mail = siteOf('live').services.mail!, old = mail.d1_databases!.find((d) => d.binding === 'OLD_DB')!; assert.deepEqual([mail.d1_databases!.map((d) => d.binding), mail.r2_buckets!.map((b) => [b.binding, b.bucket_name])], [['DB', 'OLD_DB'], [['MAIL', 'inflite2-mail'], ['OLD_MAIL', 'inflite-email-mail']]]);
+  assert.equal(old.database_name, 'inflite-email-db'); assert.match(old.database_id ?? '', /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/); assert.equal(old.migrations_dir, undefined, 'and nothing here ever changes how it’s laid out');
   const says = async (site: Site, moves: string) => { site.services.live!.vars.MOVES = moves; return of((await seen(site)).found, 'release'); }, not = 'Mail is in MOVES, and the older Mail isn’t joined to it.';
-  assert.deepEqual(await says(named(), ''), []); assert.deepEqual(await says(named(), 'diary:owner'), []); for (const m of ['mail:owner', 'diary:all, mail:all']) { assert.deepEqual(await says(named(), m), [not], m); assert.deepEqual(await says(joinedMail('an-id'), m), [], m); }
+  assert.deepEqual(await says(apart(), ''), []); assert.deepEqual(await says(apart(), 'diary:owner'), []); for (const m of ['mail:owner', 'diary:all, mail:all', siteOf('live').services.live!.vars.MOVES!]) { assert.deepEqual(await says(apart(), m), [not], m); assert.deepEqual(await says(joinedMail('an-id'), m), [], m); }
+  const half = apart(); half.services.mail!.d1_databases!.push({ ...old, database_id: 'an-id' }); assert.deepEqual(await says(half, 'mail:must'), [not], 'its database alone isn’t enough');
 });
 test('an id that’s another database’s is said, and nobody’s ever told to make the first generation’s', async () => {
   const site = joinedMail('an-id'), list = (uuid: string, has = true) => ({ 'd1 list': json(SERVICES.flatMap((s) => site.services[s]!.d1_databases ?? []).filter((d) => has || d.migrations_dir).map((d) => ({ name: d.database_name, uuid: d.migrations_dir ? 'ours' : uuid }))) }), stops = async (o: Record<string, ReturnType<typeof said>>) => (await seen(site, { over: o })).found.filter((f) => f.kind === 'release');
@@ -131,12 +138,14 @@ test('whether the first generation answers is told apart from not being able to 
   assert.ok(of(off.found, 'open').some((w) => w.startsWith('The first generation doesn’t answer'))); assert.ok(of(odd.found, 'unsure').includes('Whether the first generation answers InFlite 2.')); assert.ok(!of(odd.found, 'open').length);
 });
 test('the older passkeys work here once their own site says so, and both its Workers’ settings do', async () => {
-  const at = mkdtempSync(join(tmpdir(), 'ready-')), has = '{ "vars": { "HUB_ORIGINS": "https://inflite.ai, https://2.inflite.ai" } }', not = '{ // a word\n "vars": { "HUB_ORIGINS": "https://inflite.ai" } }', asked = async (worker: string, gfg: string, live?: Response) => {
+  const at = mkdtempSync(join(tmpdir(), 'ready-')), has = '{ "vars": { "HUB_ORIGINS": "https://inflite.ai, https://2.inflite.ai" } }', weather = '{ "vars": { "HUB_ORIGINS": "https://2.inflite.ai,https://weather.inflite.ai" } }', not = '{ // a word\n "vars": { "HUB_ORIGINS": "https://inflite.ai" } }', asked = async (worker: string, gfg: string, live?: Response) => {
     writeFileSync(join(at, 'wrangler.worker.jsonc'), worker); writeFileSync(join(at, 'wrangler.gfg.jsonc'), gfg); const { found } = await seen(named(), { repo: at, web: live ? { [OLDER]: live } : {} }); return found.filter((f) => /passkeys made at georgefarrowgreen\.com/i.test(f.what));
   }, away = () => new Response('', { status: 503 }), old = () => Response.json({ origins: ['https://inflite.ai'] });
   try {
     const [one] = await asked(has, not, away()); assert.equal(one!.kind, 'open'); assert.match(one!.how!, /wrangler\.gfg\.jsonc/); assert.doesNotMatch(one!.how!, /worker/);
     const [other] = await asked(not, has); assert.equal(other!.kind, 'open'); assert.match(other!.how!, /wrangler\.worker\.jsonc/); assert.doesNotMatch(other!.how!, /gfg/);
+    // (Weather by itself has an address of its own, and it's said of each)
+    assert.deepEqual((await asked(has, has, away())).map((f) => f.kind), ['done', 'open']); assert.match((await asked(has, has, away()))[1]!.how!, /add https:\/\/weather\.inflite\.ai to HUB_ORIGINS/); assert.deepEqual((await asked(weather, weather, away())).map((f) => f.kind), ['done', 'done']);
     assert.equal((await asked(has, has, away()))[0]!.kind, 'done'); assert.equal((await asked(has, has))[0]!.kind, 'done'); assert.equal((await asked(has, has, old()))[0]!.kind, 'open', 'changed there, and not live yet');
     assert.equal((await seen(named(), { web: { [OLDER]: away() } })).found.find((f) => /passkeys made at georgefarrowgreen\.com/i.test(f.what))!.kind, 'unsure');
   } finally { rmSync(at, { recursive: true }); }

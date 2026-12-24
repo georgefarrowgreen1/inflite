@@ -4,7 +4,7 @@
 //
 //   join({ invite, name })        → { me, recovery? }    recovery: this device's passkey can't hold the key, so this code is the only way
 //                                                         back in. Show it, and don't go on until it's been written down
-//   signIn()                      → { me, key }          with a passkey
+//   signIn(told)                  → { me, key }          with a passkey. `told` hears as soon as they're in
 //   carryOn(as?)                  → { me, key, first }   with the InFlite account this browser is already signed in to. `as`: only if it's this person's
 //   askPhone(told)                → { url, number, expires, done, stop }     shows a QR code here; `done` settles once the phone agrees
 //   lookQr(id, key) / answerQr()  the phone's side
@@ -128,11 +128,11 @@ function fresher(k: Key, anew = false): Promise<Key | null> {
   })(); looked.set(k, go); go.catch(() => looked.delete(k)); return go;
 }
 /** Looks for the account key on this device, and says how it stands. */
-export async function lookForKey(): Promise<KeyState> { if (await held()) return 'open'; const { epoch } = await call('keys.get'); return keyState.value = epoch ? 'locked' : 'none'; }
+export async function lookForKey(): Promise<KeyState> { if (await held()) return 'open'; const { epoch } = await call('keys.get'); /* (it may have been opened, or made, while that was asked) */ return keyState.value = await held() ? 'open' : epoch ? 'locked' : 'none'; }
 const NOT_OPEN = 'Your account key isn’t open on this device yet. Confirm it’s you to open it.';
 async function opened(): Promise<Key> { const k = await held(); if (!k) throw no(NOT_OPEN, 'key'); return k; }
 
-type Entered = { me: Me; key: KeyState };
+type Entered = { me: Me; key: KeyState; /** they've come from the older InFlite, and this is the first time */ first?: boolean };
 /** What's asked for a new sign-in. The one it takes the place of is over as soon as it's made, and the stream says so, which can be before its
  *  answer has come: whoever looks at who's signed in (the store's `check`) waits for that, or it would find nobody and shut everything. */
 export const anew = <T>(ask: () => Promise<T>): Promise<T> => lock('inflite:who', ask);
@@ -157,10 +157,10 @@ export async function join({ invite, name }: { invite: string; name: string }): 
   const { me: who } = await anew(() => call('join.finish', { body: { ceremony: start.ceremony, credential: p.credential, wraps: [wrap], keys: k.keys, sealed: k.sealed, zone: zone(), device: deviceName() } }));
   return { ...await entered(who, k.sealed, { ak, epoch: 1, sealed: k.sealed }), ...(code ? { recovery: code } : {}) };
 }
-export async function signIn(): Promise<Entered> {
+export async function signIn(/** they're in: their key may still take a moment */ told?: (r: Entered) => void): Promise<Entered> {
   const start = await call('signin.start', { body: { purpose: 'signin' } }), p = await use(options(start.options));
   const r = await anew(() => call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName(), zone: zone() } }));
-  const e = await entered(r.me, r.sealed, await withPasskey(p, r.wraps, r.sealed)); remember(p);
+  const e = { ...await entered(r.me, r.sealed, await withPasskey(p, r.wraps, r.sealed)), first: r.first }; remember(p); told?.(e);
   // (a passkey from the first generation: the one tap is enough to set the account key up too)
   return e.key === 'none' && p.prf ? { ...e, key: (await setUpKey().catch(() => null)) ? 'open' : 'none' } : e;
 }

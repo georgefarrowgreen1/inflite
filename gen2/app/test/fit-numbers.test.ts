@@ -61,6 +61,9 @@ test('a connection that goes part way loses nothing; one InFlite won’t have is
   const w = device(), q = w.tab(); w.no = ['offline']; assert.equal(await q.put({ what: 'ftp', day: TODAY, value: 252 }), null, 'it was thought to be there'); w.online = false; for (const what of ['heart', 'max'] as const) await q.put({ what, day: TODAY, value: 170 }); w.online = true; w.no = [null, 'offline']; await q.send(); assert.deepEqual(q.all.value.map((h) => h.what), ['heart', 'max']);
   w.no = ['busy']; await q.send(); assert.equal(w.timers.length, 1); assert.equal(q.all.value.length, 2); w.no = ['cannot', null]; w.timers.shift()!(); await q.open(); assert.deepEqual([q.all.value, w.refused, [...w.there.keys()]], [[], ['heart: No.'], [`ftp ${TODAY}`, `max ${TODAY}`]]);
 });
+test('one that’s on its way as everything’s asked to go, and InFlite’s too busy for, goes again before that’s done', async () => {
+  const w = device(), q = w.tab(); w.online = false; await q.put({ what: 'ftp', day: TODAY, value: 252 }); w.online = true; w.no = ['busy']; let flushed: Promise<void> | undefined; w.during = () => { w.during = null; flushed = q.send(); }; await q.send(); await flushed; assert.deepEqual([w.calls, w.disk, w.there.get(`ftp ${TODAY}`)], [2, undefined, 252]);
+});
 test('one changed again with a connection isn’t undone by what was waiting', async () => { const w = device(), q = w.tab(); w.online = false; await q.put({ what: 'ftp', day: TODAY, value: 240 }); w.online = true; await q.put({ what: 'ftp', day: TODAY, value: 252 }); await q.send(); assert.equal(w.there.get(`ftp ${TODAY}`), 252); assert.equal(w.calls, 1); });
 test('someone else signed in here is never shown, or sent, what the last one left waiting', async () => {
   const w = device(), q = w.tab(); w.online = false; await q.put({ what: 'ftp', day: TODAY, value: 240 }); await q.put({ what: 'weight', day: TODAY, value: 64 }); const hers = w.disk; w.online = true;

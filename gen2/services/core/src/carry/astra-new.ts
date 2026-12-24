@@ -13,9 +13,9 @@ import type { C } from './fit-there.ts';
 
 /** How long opening Astra waits for the older one, and how long what it said is gone by. */
 const PATIENCE = 2500, DAY = 864e5, MIN = 60e3;
-/** (their times, their events and what they've entered are only ever there for someone who's joined Groups, and go when they leave: so that one answer is as good as asking all of its boards, which it wouldn't let anyone do at once) */
-async function holds(c: C): Promise<boolean> {
-  const wait = PATIENCE, [g, r, s] = await Promise.all([ask<{ revision: number; setup?: Setup | null }>(c, 'astra-setup', undefined, wait), ask<{ revision: number; road?: unknown }>(c, 'astra-road', undefined, wait), ask<{ me?: unknown }>(c, 'social', { op: 'read', owner: c.actor.gen1!.id }, wait)]);
+/** (their times, their events and what they've entered are only ever there for someone who's joined Groups, and go when they leave: so that one answer is as good as asking all of its boards, which it wouldn't let anyone do at once. `wait`: how long it's given, where somebody's waiting for it) */
+export async function holdsAstra(c: C, wait?: number): Promise<boolean> {
+  const [g, r, s] = await Promise.all([ask<{ revision: number; setup?: Setup | null }>(c, 'astra-setup', undefined, wait), ask<{ revision: number; road?: unknown }>(c, 'astra-road', undefined, wait), ask<{ me?: unknown }>(c, 'social', { op: 'read', owner: c.actor.gen1!.id }, wait)]);
   // (each has to have said so itself: an answer without the word for it isn't "none")
   numbered(g); numbered(r); if (!s || s.me === undefined || g!.setup === undefined || !validSetup(g!.setup) || r!.road === undefined) throw new Refused('source_down'); return !!g!.setup || !!r!.road || !!s.me;
 }
@@ -24,7 +24,7 @@ async function nothingThere(c: Ctx): Promise<boolean> {
   const db = c.env.DB, now = +c.now, key = `astra-there:${c.actor.account}`; if (!c.env.GEN1 || !c.actor.gen1) return false;
   if (await db.prepare('SELECT 1 AS x FROM cache WHERE key = ?1 AND until > ?2').bind(key, now).first()) return false;
   // (what it says in words that it can't read is there all the same: it's asked again in a minute, and says the same)
-  const has = await holds(c as unknown as C).catch((e: unknown) => { if (!(e instanceof Refused) && (e as Error).name === 'TypeError') broke('carry.astra.empty', e); return null; }); if (has === false) return true;
+  const has = await holdsAstra(c as unknown as C, PATIENCE).catch((e: unknown) => { if (!(e instanceof Refused) && (e as Error).name === 'TypeError') broke('carry.astra.empty', e); return null; }); if (has === false) return true;
   await db.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = excluded.value, until = excluded.until').bind(key, has ? 'holds' : 'unsaid', now + (has ? DAY : MIN)).run(); return false;
 }
 /** Their Astra has been brought before, or was on its way: whatever's there now, they've used it. */

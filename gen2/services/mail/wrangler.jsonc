@@ -9,16 +9,16 @@
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   // No address of its own: only the services bound to it can reach it.
   "workers_dev": false, "preview_urls": false,
-  // The live site isn't joined to the first generation's own mail until it's about to be moved here: docs/going-live.md, "The owner's
-  // mail at inflite.ai", says how. Staging has a made-up one, as OLD_DB and OLD_MAIL, to practise with. Only src/old reads them.
-  "d1_databases": [{ "binding": "DB", "database_name": "inflite2-mail", "migrations_dir": "migrations" }],
-  "r2_buckets": [{ "binding": "MAIL", "bucket_name": "inflite2-mail" }],
+  // OLD_DB and OLD_MAIL are the first generation's own mail, joined from 3.0.0 so that it can be moved here: docs/going-live.md, "The owner's
+  // mail at inflite.ai". By its id, or a new and empty one of that name would do. Staging has a made-up one to practise with. Only src/old reads them.
+  "d1_databases": [{ "binding": "DB", "database_name": "inflite2-mail", "migrations_dir": "migrations" }, { "binding": "OLD_DB", "database_name": "inflite-email-db", "database_id": "90ae6228-633e-4ba6-bc82-108fd293e7cd" }],
+  "r2_buckets": [{ "binding": "MAIL", "bucket_name": "inflite2-mail" }, { "binding": "OLD_MAIL", "bucket_name": "inflite-email-mail" }],
   "send_email": [{ "name": "EMAIL" }],
   "queues": { "producers": [{ "binding": "FOUND", "queue": "inflite2-jobs" }] },
   // the owner's mailbox stays in the first generation's Mail, and is shown from there
   "services": [{ "binding": "GEN1MAIL", "service": "inflite-email" }],
   // (HOME_DOMAIN: the owner's own domain. It's the same one, so an address someone chose is looked for before the owner's)
-  "vars": { "MAIL_DOMAIN": "inflite.ai", "HOME_DOMAIN": "inflite.ai", "ORIGIN": "https://2.inflite.ai" },
+  "vars": { "MAIL_DOMAIN": "inflite.ai", "HOME_DOMAIN": "inflite.ai", "ORIGIN": "https://2.inflite.ai", "ORIGINS": "https://2.inflite.ai,https://inflite.ai" },
   "secrets": { "required": ["KEEP_KEY"] },
   "triggers": { "crons": ["* * * * *"] },
 
@@ -29,7 +29,7 @@
     "send_email": [{ "name": "EMAIL" }],
     "queues": { "producers": [{ "binding": "FOUND", "queue": "inflite2-next-jobs" }] },
     "services": [{ "binding": "GEN1MAIL", "service": "inflite2-next-gen1" }],
-    "vars": { "MAIL_DOMAIN": "home-next.inflite.ai", "HOME_DOMAIN": "home-next.inflite.ai", "ORIGIN": "https://2-next.inflite.ai" },
+    "vars": { "MAIL_DOMAIN": "home-next.inflite.ai", "HOME_DOMAIN": "home-next.inflite.ai", "ORIGIN": "https://2-next.inflite.ai", "ORIGINS": "https://2-next.inflite.ai,https://1.2-next.inflite.ai" },
     "secrets": { "required": ["KEEP_KEY"] },
     "triggers": { "crons": ["* * * * *"] }
   } }

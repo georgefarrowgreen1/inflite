@@ -139,7 +139,7 @@ export async function quietAgain(h: Hands, actor: Actor): Promise<true> {
     if (area === 'weather' || area === 'places') {
       if (!(await rowsIn(h.env, h.account, 'weather')).some((r) => r.state === 'moved')) continue;
       // (one it says no to is somewhere that isn't a place here any more: the older one goes on telling them, and Weather offers to)
-      try { if (!await placesHere(h, actor) || area === 'weather' && !await canTell(h.env, h.account)) left.push(area); else if (area === 'weather') await tellHere(h, actor); } catch (e) { if (!(e instanceof Refused)) throw e; if (e.code !== 'cannot') left.push(area); } continue;
+      try { if (!await placesHere(h, actor) || area === 'weather' && !await canTell(h.env, h.account, true)) left.push(area); else if (area === 'weather') await tellHere(h, actor); } catch (e) { if (!(e instanceof Refused)) throw e; if (e.code !== 'cannot') left.push(area); } continue;
     }
     if ((await rowFor(h.env, h.account, area))?.state === 'moved' && !await quietOlder(h.env, h.d, actor, area)) left.push(area);
   }

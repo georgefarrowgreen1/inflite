@@ -3,6 +3,7 @@
 import { routes, type AnswerOf, type Service } from '@inflite/contract';
 import { WHO, callOf, itself, say, send, serviceOf, within } from './calls.ts';
 import type { Special, World } from './env.ts';
+import { homeNow } from './old.ts';
 import { RELEASE } from './openapi.ts';
 
 export type Look = AnswerOf<'owner.look'>;
@@ -39,7 +40,7 @@ async function address(own: string): Promise<string | null> {
 
 /** All of it, now. */
 export async function checkup(w: World): Promise<Look> {
-  const [web, ...all] = await Promise.all([part('web', () => address(w.own)), health(w, 'identity.health'), health(w, 'core.health'), health(w, 'mail.health'), health(w, 'chat.health'), health(w, 'live.health'), health(w, 'routes.health')]);
+  const [web, ...all] = await Promise.all([part('web', async () => { const home = await homeNow(w.env); return await address(w.own) ?? (home === w.own ? null : address(home)); }), health(w, 'identity.health'), health(w, 'core.health'), health(w, 'mail.health'), health(w, 'chat.health'), health(w, 'live.health'), health(w, 'routes.health')]);
   const parts = [web, ...all.map((h) => h.part)], [identity, , , , live] = all, told = live.had, unsure = identity.had?.unsure ?? 0;
   // (each says how big its own database is in the same words, so what more than one of them counts says whose it is. Chat's always do: its people and its files aren't everybody's)
   const counts = all.flatMap((h) => (h.had?.numbers ?? []).map((c) => ({ ...c, of: h.part.service as Service }))), named = (c: { label: string; of: Service }) => c.of === 'chat' || counts.filter((x) => x.label === c.label).length > 1;

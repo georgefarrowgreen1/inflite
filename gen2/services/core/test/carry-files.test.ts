@@ -74,7 +74,16 @@ test('busy, changing or away: tried again, and after longer each time', async ()
     // (and once it's come right, it starts from the beginning)
     await t.wrong({ as, times: null }); assert.equal((await t.refused(code)).extra.retry, 60); await t.stop();
   }
-  const t = await crossing(); t.signed.up = false; for (let i = 0; i < 12; i++) await t.refused('source_down'); assert.equal((await t.refused('source_down')).extra.retry, 6 * 3600, 'never longer than six hours');
+  const t = await crossing(); t.signed.up = false; for (let i = 0; i < 12; i++) await t.refused('source_down'); assert.equal((await t.refused('source_down')).extra.retry, 600, 'never longer than ten minutes');
+  // (signed out needs them, so it's asked less and less often)
+  t.signed.up = true; t.signed.on = false; assert.equal((await t.refused('source_signed_out')).extra.retry, 6 * 3600);
+});
+test('gone in the middle of a file, however often: it’s the older one that’s away, and none of the file’s own tries are used', async () => {
+  for (const how of ['away', 'breaks'] as const) {
+    const t = await crossing(), fetch = t.env.GEN1!.fetch; let off = true; t.env.GEN1!.fetch = async (r, i) => { if (!off || !String(r).includes('content?id=')) return fetch(r, i); const a = await fetch(r, i); t.signed.up = false; if (how === 'away') throw new Error('away'); const b = new Uint8Array(await a.arrayBuffer()); return new Response(b.slice(0, b.length >> 1)); };
+    for (let i = 0; i < 12; i++) { assert.ok((await t.refused('source_down')).extra.retry! <= 600, how); assert.deepEqual((await t.rows()).filter((r) => r.tries || r.error).map((r) => r.ref), [], how); t.signed.up = true; t.pass(10 * MIN); }
+    off = false; assert.equal((await t.all()).state, 'on', how); await t.same(); await t.tidied();
+  }
 });
 test('away for the bytes and not for the list, the file is tried again, and the others aren’t held up by it for ever', async () => {
   const t = await crossing(), fetch = t.env.GEN1!.fetch, bad = t.id('budget'); let off = true; t.env.GEN1!.fetch = async (r, i) => String(r).includes(`content?id=${bad}`) && off ? new Response('no', { status: 503 }) : fetch(r, i);
@@ -193,6 +202,24 @@ test('removed here after it came: it doesn’t come back, whatever’s done with
 });
 test('one that can’t be had later is tried for a day, then once a day, and named', async () => {
   const t = await settled(); t.hands.replace(t.id('sizes'), 'New.\n'); await t.wrong({ as: 'short', times: null }); let a = await t.all(); assert.equal(a.state, 'on'); for (let i = 0; a.next !== null && i < 6; i++) { t.pass(a.next * 1000); a = await t.all(); } assert.deepEqual([a.stuck, a.left], [2, ['“Measurements.txt” didn’t arrive whole.', 'An earlier version of “Measurements.txt” didn’t arrive whole.']]); assert.match(await t.open(t.bare, t.item('sizes')), /3\.42/, 'what came before is still here'); const asks = t.asked.length; await t.all(); assert.deepEqual(t.asked.slice(asks), ['GET list']); await t.stop(); t.pass(DAY); a = await t.all(); assert.deepEqual([a.stuck, a.left], [0, []]); await t.same(); await t.tidied();
+});
+
+/** One that never comes whole, until `well`: they've gone on without it. */
+const without = async () => {
+  const t = await crossing(), fetch = t.env.GEN1!.fetch, bad = t.id('lease'); let spoil = true; t.env.GEN1!.fetch = async (r, i) => { const u = new URL(String(r)), a = await fetch(r, i); return spoil && u.searchParams.get('id') === bad && u.pathname.endsWith('content') ? new Response((await a.arrayBuffer()).slice(1)) : a; };
+  let a = await t.all('here', { without: true }); while (a.state !== 'on') { t.pass(a.next! * 1000); a = await t.all('here', { without: true }); } assert.deepEqual(a.left, ['“Lease.pdf” didn’t arrive whole.']); return { ...t, bad, well: () => { spoil = false; } };
+};
+test('what was left behind is tried again by itself, once a day, and comes with its earlier versions once it can', async () => {
+  const t = await without(), n = () => t.asked.filter((x) => x.startsWith(`GET content ${t.bad}`)).length; let was = n(); t.pass(DAY / 2); assert.deepEqual((await t.all()).left, ['“Lease.pdf” didn’t arrive whole.']); assert.equal(n(), was, 'not before a day has gone');
+  for (let i = 0; i < 3; i++) { t.pass(DAY); for (let h = 0; h < 3; h++) { const a = await t.all(); assert.deepEqual([a.state, a.stuck, a.left], ['on', 0, ['“Lease.pdf” didn’t arrive whole.']]); } assert.ok(n() > was && n() <= was + 2, `${n() - was} asks in a day`); was = n(); } await t.tidied();
+  t.well(); t.pass(DAY); const a = await t.all(); assert.deepEqual([a.state, a.left], ['on', []]); t.pass(DAY); await t.all(); await t.same(); await t.tidied(); assert.equal((await t.live()).filter((i) => i.title === 'Lease.pdf').length, 1); assert.equal((await t.told()).filter((x) => /^Brought 1 file/.test(x)).length, 1); await t.all(); assert.equal((await t.live()).length, 9);
+});
+test('and one they’ve put in themselves since is that one: it isn’t there twice, nor is anything there written over it', async () => {
+  const t = await without(), now = `${LEASE}Signed.\n`, id = (await t.up(t.bare, 'Lease.pdf', now)).item!.id, other = (await t.up(t.bare, 'Other lease.pdf', now)).item!.id; t.well(); t.pass(DAY); const a = await t.all(); assert.deepEqual([a.state, a.left], ['on', []]); assert.deepEqual((await t.live()).filter((i) => /ease\.pdf/.test(i.title)).map((i) => i.id).sort(), [id, other].sort()); await t.tidied();
+  t.hands.replace(t.bad, 'Newer there.\n'); t.pass(DAY); await t.all(); assert.equal(await t.open(t.bare, id), now); assert.equal((await t.live()).filter((i) => /ease/.test(i.title)).length, 3, 'what’s newer there goes beside it'); await t.tidied();
+});
+test('one that couldn’t be put here because somebody else has its place is only ever said', async () => {
+  const t = await crossing(), id = t.item('lease'); await t.sql("INSERT INTO items (id, type, title, space, owner, source, data, created, updated, version, seq) VALUES (?1, 'document', 'His', ?2, ?2, 'inflite', '{\"kind\":\"note\"}', 1, 1, 1, 1)", id, tom.account); let a = await t.all(); assert.equal(a.state, 'on'); const said = a.left, n = t.asked.length; assert.equal(said.length > 0, true); for (let i = 0; i < 2; i++) { t.pass(DAY); a = await t.all(); assert.deepEqual(a.left, said); } assert.ok(t.asked.slice(n).every((x) => x === 'GET list'), 'its bytes aren’t asked for');
 });
 
 /* ---- going back ---- */

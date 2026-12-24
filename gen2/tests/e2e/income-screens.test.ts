@@ -70,15 +70,30 @@ test('looking ahead has no goal until one’s set, and every assumption is a con
   await offline(async () => { await added.fill('250'); await says(/^Your goal can be saved when you’re online\./); await open('/money'); }); await until(plan, (x) => x.adding === 25000); await open('/money/ahead');
   await main().getByRole('button', { name: 'Change your goal' }).click(); await sheet().getByRole('textbox').fill('2000m'); await press('Save'); await sheet().getByText('That’s more than InFlite can keep.').waitFor(); await sheet().getByRole('textbox').fill('1m'); await press('Save'); await gone(); await says('Not reached'); await main().getByRole('button', { name: 'Change your goal' }).click(); assert.deepEqual(await look(p, 'ahead-goal-sheet', out), []); await press('Remove it'); await gone(); await goal.waitFor(); await until(plan, (x) => x.goal === null);
 });
+/** What the page itself is told when it sends what's chosen for looking ahead, until it's `null`: that InFlite's busy, at once or (`held`) when `let-go` is heard. It outlasts opening the page again. Not a
+ *  route in the browser: what a page asks for as one's put there or taken away now and then never gets an answer, which flush() waits its half minute for, or a part of the app doesn't come. */
+const planSays = async (how: 'busy' | 'held' | null) => {
+  const stand = () => {
+    const all = globalThis as unknown as { stood?: boolean }, real = globalThis.fetch; if (all.stood) return; all.stood = true;
+    globalThis.fetch = async (u, i) => { const now = sessionStorage['try:plan']; if (!now || !String(u).endsWith('/v2/money/plan')) return real(u, i); sessionStorage['try:sent'] = Number(sessionStorage['try:sent']) + 1; if (now === 'held') await new Promise((ok) => { addEventListener('let-go', ok, { once: true }); }); return Response.json({ error: { code: 'busy', message: 'InFlite is busy. Try again in a minute.' } }, { status: 503 }); };
+  };
+  if (how) { await p.addInitScript(stand); await p.evaluate(stand); } await p.evaluate((x) => { if (x) { sessionStorage['try:plan'] = x; sessionStorage['try:sent'] = 0; } else sessionStorage.removeItem('try:plan'); }, how);
+}, sent = () => p.evaluate(() => Number(sessionStorage['try:sent']));
 test('what was chosen and never got there goes wherever InFlite’s opened next, and before signing out, with Money not looked at', { timeout: 90_000 }, async () => {
-  const plan = async () => (await c.maya.ok('money.get', '/v2/money')).plan, unsent = () => p.evaluate(() => hands.data.unsent()), busy = '**/v2/money/plan'; let tried = 0; await open('/money/ahead'); const added = main().getByRole('textbox', { name: 'Added each month' }); await added.waitFor(); assert.equal(await unsent(), 0);
+  const plan = async () => (await c.maya.ok('money.get', '/v2/money')).plan, unsent = () => p.evaluate(() => hands.data.unsent()); await open('/money/ahead'); const added = main().getByRole('textbox', { name: 'Added each month' }); await added.waitFor(); assert.equal(await unsent(), 0);
   // (InFlite's busy, which leaves it here as no connection does, and the page can still be opened again)
-  await p.route(busy, (r) => { tried++; return r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'busy', message: 'InFlite is busy. Try again in a minute.' } }) }); });
+  await planSays('busy');
   try {
-    await added.fill('300'); await until(async () => tried, (n) => n > 0); await until(unsent, (n) => n === 1); const n = tried; await p.goto('/settings'); await p.waitForFunction(() => typeof hands !== 'undefined' && hands.data.state.value === 'in'); await until(async () => tried, (now) => now > n); assert.equal(await unsent(), 1);
-  } finally { await p.unroute(busy); }
-  assert.notEqual((await plan()).adding, 30000); await p.evaluate(() => hands.data.flush()); assert.equal((await plan()).adding, 30000, 'it’s gone by the time that’s done'); assert.equal(await unsent(), 0); assert.equal(new URL(p.url()).pathname, '/settings');
+    await added.fill('300'); await until(sent, (n) => n > 0); await until(unsent, (n) => n === 1); const n = await sent(); await p.goto('/settings'); await p.waitForFunction(() => typeof hands !== 'undefined' && hands.data.state.value === 'in'); await until(sent, (now) => now > n); assert.equal(await unsent(), 1); assert.notEqual((await plan()).adding, 30000);
+  } finally { await planSays(null); }
+  await p.evaluate(() => hands.data.flush()); assert.equal((await plan()).adding, 30000, 'it’s gone by the time that’s done'); assert.equal(await unsent(), 0); assert.equal(new URL(p.url()).pathname, '/settings');
   await open('/money/ahead'); await until(() => added.inputValue(), (v) => v === '300'); assert.equal(await main().getByText(/^Your goal can be saved/).count(), 0);
+});
+test('what’s on its way as they sign out, and InFlite’s too busy for, goes again before that’s done', { timeout: 60_000 }, async () => {
+  const plan = async () => (await c.maya.ok('money.get', '/v2/money')).plan, unsent = () => p.evaluate(() => hands.data.unsent()); await open('/money/ahead'); const added = main().getByRole('textbox', { name: 'Added each month' }); await added.waitFor(); assert.equal(await unsent(), 0);
+  // (the first is held until everything's been asked to go, and only then is InFlite too busy for it)
+  await planSays('held'); try { await added.fill('350'); await until(sent, (n) => n === 1); assert.equal(await unsent(), 1); } finally { await planSays(null); }
+  await p.evaluate(() => { const went = hands.data.flush(); dispatchEvent(new Event('let-go')); return went; }); assert.equal((await plan()).adding, 35000, 'it’s gone by the time that’s done'); assert.equal(await unsent(), 0);
 });
 
 test('this year’s ISA, a payment at a time, with the years before put away', { timeout: 150_000 }, async () => {

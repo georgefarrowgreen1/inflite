@@ -10,6 +10,7 @@ import { quietOlder, wakeOlder } from '../hush.ts';
 import { rowIn, type Hands, type MoveRow, type Mover, type Was, type Went } from '../moving.ts';
 import { asking, broke, system } from '../types.ts';
 import { CHANGING, canTell, forget, home, isHere, pushed, send, steady, unsent } from './diary.ts';
+import { onlyOurs } from './look.ts';
 
 export const MARKETS = 'gen1-markets';
 const MIN = 60, HOUR = 3600, ROUNDS = 5, KEY = `move:${MARKETS}`, STAY = 'Your investments stay there for now.', LOUD = 'The older InFlite goes on telling you about prices until notifications are on here.';
@@ -82,7 +83,7 @@ async function counted(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
   const p = recalled(h); if (!p?.whole) return { step: 'send', again: 0 }; const { there: t, here } = await tallied(h, actor, was(r).keep), refs = Object.keys(p.refs), new_ = t.refs.filter((ref) => !(ref in p.refs)), n = new Set([...t.refs, ...refs.filter((ref) => ref.startsWith('isa:'))]).size;
   // (there's nothing to say what it's worth, and nobody has ever known: it isn't here yet, and is in a day whether it has a price or not)
   const priceless = new_.find((ref) => ref.startsWith('holding:') && t.units[ref.slice(8)] && !t.quotes[ref.slice(8)]?.price); if (priceless) { forget(h, MARKETS); return { state: 'waiting', step: 'send', there: n, note: `The older InFlite has no price for ${t.names[priceless.slice(8)]} just now, so it can’t be counted. This tries again in an hour.`, again: HOUR }; }
-  const out = differs(t, here); if (!out.length && !new_.length && n === refs.length) return { step: 'switch', there: n, here: n, again: 0 };
+  const out = differs(t, here); if (!out.length && !new_.length && n === refs.length) return { step: 'switch', there: n, here: n, was: { bare: !n }, again: 0 };
   if (!p.differed) { Object.assign(p, { differed: true, done: true }); kept(h, p); return { step: 'read', again: 0 }; }
   forget(h, MARKETS); return { state: 'stuck', there: n, here: refs.length, note: `${out[0] ?? `The older InFlite has ${n}, and ${refs.length} could be read.`} ${STAY}`, again: null };
 }
@@ -113,7 +114,8 @@ async function after(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
 /** Not until something here can tell them instead; and not for someone who hasn't been here yet. A question waiting for them holds none of it up. */
 async function hushed(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
   const w = was(r), asked = w.needs === 'answer'; if (w.run) return { again: null };
-  if (!actor.gen1gone && !await canTell(h.env, h.account)) return { ...asked || w.asked?.quiet ? {} : { needs: 'notify', note: LOUD }, again: null };
+  // (nor is somebody new told that it goes on telling them of what they haven't got there)
+  if (!actor.gen1gone && !await canTell(h.env, h.account)) return { ...asked || w.asked?.quiet || (actor.gen1made || w.must) && w.bare ? {} : { needs: 'notify', note: LOUD }, again: null };
   return await quietOlder(h.env, h.d, actor, 'money') ? { step: 'done', ...asked ? {} : { needs: null, note: null }, again: null } : { again: 10 * MIN };
 }
 const buys = (n: number, sales: boolean) => `${n} ${sales ? n === 1 ? 'buy or sale' : 'buys and sales' : n === 1 ? 'buy' : 'buys'}`;
@@ -157,6 +159,7 @@ export const money: Mover = {
       }
     }
   },
+  async bare(h, actor) { const { c, api } = await h.open(MARKETS, actor); const { refs } = await c.tally!({ api }) as There; return !refs.length || await onlyOurs(h, actor, MARKETS, async () => refs); },
   /** The older one tells them of it again before any of it goes back. */
   async back(h, actor, r) {
     if (actor.gen1gone) return { state: 'moving', step: 'send', again: 0 }; forget(h, MARKETS);
@@ -164,7 +167,7 @@ export const money: Mover = {
       await h.halt(MARKETS); const homes = async () => (await asking(h.env.CORE, actor, 'source.homes')).body.homes;
       if ((await homes()).some((x) => x.part === MARKETS)) { if (!was(r).closed) await lastRead(h, actor); const written = writtenOf(await homes()) ?? null; return await wakeOlder(h.env, h.d, actor, 'money') ? { step: 'give', was: { written }, again: 0 } : { again: MIN }; }
     } else { const { body, touched } = await asking(h.env.CORE, actor, 'source.back', { body: { connector: MARKETS, limit: 200 } }); await h.spread(touched); if (body.left) return { again: 0 }; }
-    await allAgain(h); h.ring(`sync:${MARKETS}`, h.d.now()); return { state: 'back', step: 'send', note: null, needs: null, was: { ask: null }, again: null };
+    await allAgain(h); h.ring(`sync:${MARKETS}`, h.d.now()); return { state: 'back', step: 'send', note: null, needs: null, was: { ask: null, left: null }, again: null };
   },
   /** Either what to do with those the older one says have gone; or whether their own buys are right ('keep'), or the older one's number. */
   async answer(h, actor, r, gone) {
@@ -172,10 +175,10 @@ export const money: Mover = {
     // (and then whether there's another)
     if (ask) { const { touched } = await asking(h.env.CORE, { ...actor, via: 'connector' }, 'source.move', { body: { connector: MARKETS, refs: [[ask, gone === 'keep' ? 'here' : 'there']], hurt: 0, own: [], keep: false, closed: false } }); await h.spread(touched); } return { note: null, step: 'after', was: { ask: null } };
   },
-  async before(env, account): Promise<Record<string, { note?: string; needs?: 'resume'; leaves?: string }>> {
+  async before(env, account): Promise<Record<string, { note?: string; fine?: true; needs?: 'resume'; leaves?: string }>> {
     const [con, r] = await Promise.all([rowOf(env, account, MARKETS), rowIn(env, account, 'money', MARKETS)]);
     if (r?.state === 'moved') { if (was(r).closed) return {}; const homes = await asking(env.CORE, system(account), 'source.homes').then((x) => x.body.homes, (e) => { broke('move:before', e); return []; }), w = writtenOf(homes), left = w && leaves(w); return left ? { [MARKETS]: { leaves: left } } : {}; }
     if (con?.state === 'off' || con?.state === 'ending') return { [MARKETS]: { note: 'Disconnected, so nothing will be brought.' } }; if (con?.paused) return { [MARKETS]: { note: 'Paused. Carry on with Investments first.', needs: 'resume' } };
-    const note = r?.state === 'back' && was(r).written ? keeps(was(r).written!) : undefined; return note ? { [MARKETS]: { note } } : {};
+    const note = r?.state === 'back' && was(r).written ? keeps(was(r).written!) : undefined; return note ? { [MARKETS]: { note, fine: true } } : {};
   },
 };

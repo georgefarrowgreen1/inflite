@@ -87,6 +87,9 @@ async function everything(api: Api): Promise<{ all: Action[]; count: number }> {
   return { all, count };
 }
 
+/** How many there are, by its own count, or by its first page if that's all of them. Null: there are more. */
+export async function few(api: Api): Promise<number | null> { const { actions, counts, cursor } = (await ask<{ actions: Action[]; counts?: { open: number; done: number }; cursor: string | null }>(api, `${at}actions?status=all`)).body; if (!Array.isArray(actions)) throw new TryLater(300, 'the first generation’s list wasn’t one'); return counts ? counts.open + counts.done : cursor ? null : actions.length; }
+
 /* ---- moving here: its notices, one reminder at a time ---- */
 /** One there: its version and its time, whether it's still to be done, whether it will tell them, and when. */
 export interface Bell { ref: string; v: number; updated: string; open: boolean; on: boolean; due: number | null }

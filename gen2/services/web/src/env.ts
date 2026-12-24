@@ -14,11 +14,15 @@ export interface Env extends Gen1Env {
   ASSETS: Files;
   /** outside apps' sign-ins (the OAuth library's own store) */
   OAUTH_KV?: KVNamespace;
-  /** the address people type, https://2.inflite.ai: what a request's Origin is held to */
+  /** the address that's always this InFlite's, https://2.inflite.ai: what a request's Origin is held to */
   ORIGIN?: string;
   /** more addresses it answers at, comma separated. Each is held to itself: see ./old.ts */
   ALSO?: string;
-  /** '1' once an address that isn't `ORIGIN` only sends people on. It does nothing while `ORIGIN` is somebody else's: ./old.ts, movedTo */
+  /** those that are one app by itself, as `https://weather.inflite.ai=weather`, comma separated. Each is in `ALSO` too */
+  ALONE?: string;
+  /** the address people type, https://inflite.ai, which was the first generation's and may be again. It's in `ALSO` too. What's sent to people leads there for as long as it's this InFlite's: ./old.ts, homeNow */
+  HOME?: string;
+  /** for how many days `HOME` has been this InFlite's before `ORIGIN` only sends people on to it. Empty: it never does. ./old.ts, movedTo */
   SEND_ON?: string;
   /** every request, by address: at least 600 a minute */
   RATE?: Limiter;

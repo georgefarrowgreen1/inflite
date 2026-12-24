@@ -30,6 +30,6 @@ export function AlertSheet({ item, now, quoted, sells, onClose }: { item: Cash; 
 /** Whether anything would reach them, and putting that right from here. Where nobody can say how their other devices are, this one's is what's said. */
 function Heard() {
   const { data, error } = useRoute('push.list', {}, { fresh: 60e3 }), notifying = useNotifying(), doing = useDoing(), off = me.value?.off.includes('money'), can = notifying.state === 'off' || notifying.state === 'on';
-  if (off) return <Banner action={<Button href="/settings/notifications">Change it</Button>}>Money notifications are off, so you wouldn’t be told.</Banner>; const none = data ? !data.devices.some((d) => d.state !== 'lost') : error ? notifying.state !== null && notifying.state !== 'on' : false; if (!none) return null;
+  if (off) return <Banner action={<Button href="/settings/notifications">Change it</Button>}>Money notifications are off, so you wouldn’t be told.</Banner>; const none = data ? !data.devices.some((d) => !d.only && d.state !== 'lost') : error ? notifying.state !== null && notifying.state !== 'on' : false; if (!none) return null;
   return <Stack gap={2}><Banner action={can ? <Button disabled={!!doing.busy || !online.value} onClick={() => { void doing.run(async () => { await notifying.turn(true); refresh((n) => n === 'push.list'); }); }}>Turn them on</Button> : <Button href="/settings/notifications">See how</Button>}>{data ? 'Notifications are off on all your devices.' : 'Notifications are off on this device.'}</Banner><Trouble of={doing.error} /></Stack>;
 }

@@ -252,6 +252,8 @@ export function efficiency(acts, today, days = 120) {
   pts.sort((a, b) => a.day - b.day);
   if (pts.length < 3) return { pts, trend: null };
   const fit = linear(pts.map((p) => (p.day - today) / DAY_MS), pts.map((p) => p.ef));
+  // (all on one day: there's no line through them)
+  if (!fit) return { pts, trend: null };
   const now = fit.a, then = fit.a - fit.b * Math.min(days, 56);
   const drifts = pts.filter((p) => p.drift != null);
   return {

@@ -79,8 +79,19 @@ start('wx', process.execPath, [`${M}/weathermock.mjs`, `${S}/box/wx.jsonl`], S);
 start('pwned', process.execPath, [`${M}/pwnedmock.mjs`, `${S}/box/pwned.jsonl`], S);
 start('markets', process.execPath, [`${M}/marketsmock.mjs`, `${S}/box/markets.jsonl`], S);
 const F = await import(pathToFileURL(`${M}/wxappdata.mjs`));
+// (a Garmin for whoever gives it this key: a short ride every other hour, more of them than the older Fitness will name at once)
+const WATCH = { key: 'test-garmin-personal-api-key', token: `x.${Buffer.from(JSON.stringify({ sub: 'watch', exp: Math.round(Date.now() / 1000) + 86400 })).toString('base64url')}.x`, rides: Array.from({ length: 56 }, (_, i) => ({ id: 5001 + i, start: Math.floor(Date.now() / 1000) * 1000 - (2 + (55 - i) * 2) * 36e5 })) };
+async function watch(q, s, u) {
+  const { fileOf } = await import('./older/rides.mjs'), { zipped } = await import('./older/fitness.mjs'), say = (code, body, type) => { s.writeHead(code, { 'Content-Type': type }); s.end(body); }, data = (x) => say(200, JSON.stringify(x), 'application/json');
+  if (u.pathname.endsWith('/personal-api-key/token')) return q.headers.authorization === `ApiKey ${WATCH.key}` ? say(200, WATCH.token, 'text/plain') : say(401, '', 'text/plain'); if (q.headers.authorization !== `Bearer ${WATCH.token}`) return say(401, '{}', 'application/json');
+  const day = (t) => new Date(t).toISOString().slice(0, 10), last = day(Date.now() - 2 * 36e5), one = /^\/download-service\/files\/activity\/(\d+)$/.exec(u.pathname), r = one && WATCH.rides.find((x) => String(x.id) === one[1]);
+  if (r) return say(200, Buffer.from(zipped(`${r.id}_ACTIVITY.fit`, await fileOf({ start: r.start, sport: 'ride', secs: 300, watts: 170, beats: 140, every: 5 }))), 'application/zip');
+  if (u.pathname.includes('/activities/search/')) return data(Number(u.searchParams.get('start')) ? [] : WATCH.rides.filter((x) => day(x.start) >= u.searchParams.get('startDate') && day(x.start) <= u.searchParams.get('endDate')).map((x) => ({ activityId: x.id, activityName: `By the watch ${x.id}`, startTimeGMT: new Date(x.start).toISOString().slice(0, 19).replace('T', ' '), activityType: { typeKey: 'road_biking' }, duration: 300 })));
+  if (u.pathname.startsWith('/hrv-service/')) return data({ hrvSummaries: [{ calendarDate: last, lastNightAvg: 61 }] }); return data([]);
+}
 http.createServer((q, s) => {   // Open-Meteo, MeteoAlarm, the Environment Agency, the aviation reports
   const u = new URL(q.url, 'http://x'), send = (o) => { s.writeHead(200, { 'Content-Type': 'application/json' }); s.end(JSON.stringify(o)); };
+  if (/^\/(personalapitoken|activitylist|download|hrv|sleep|usersummary)-service\//.test(u.pathname)) return void watch(q, s, u).catch((e) => { s.writeHead(500); s.end(String(e)); });
   try {
     if (u.pathname === '/v1/forecast') { const n = (u.searchParams.get('latitude') || '').split(',').length, f = F.forecast(Date.now(), { rainIn: 90 });
       if (u.searchParams.get('timeformat') === 'unixtime') for (const k of ['minutely_15', 'hourly', 'daily']) if (f[k]?.time) f[k].time = f[k].time.map((x) => (typeof x === 'string' ? Date.parse(x.length === 10 ? x + 'T00:00Z' : x + 'Z') / 1000 : x));

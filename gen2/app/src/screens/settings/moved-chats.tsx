@@ -6,7 +6,7 @@ import { Banner, Button, Fold, Label, Line, Progress, Row, Rows, Sheet, Stack, T
 import { home } from '../../chat/home.ts';
 import { call, confirmThen, kept, load, online, refresh, useRoute } from '../../data.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
-import { chatOf, wordsOf, type Move } from '../../parts/moved.ts';
+import { chatOf, wordsFor, wordsOf, type Move } from '../../parts/moved.ts';
 import { useNow } from '../../parts/now.ts';
 import { whenSaid } from '../../parts/said.ts';
 import { NeedsConnection } from '../../parts/state.tsx';
@@ -20,14 +20,15 @@ function useLater<T>(on: boolean, get: () => Promise<T>): T | null { const [it, 
 const useBrought = () => useLater(home.value === 'here', read);
 const list = (all: string[]) => <Rows>{all.map((s) => <Row key={s} wrap title={s} />)}</Rows>;
 
-export function ChatsMove({ of: m, main }: { of: Move; main: boolean }) {
+/** `said`: what's over all that moves, so it isn't said again here. */
+export function ChatsMove({ of: m, main, must = false, said = '' }: { of: Move; main: boolean; must?: boolean; said?: string }) {
   const { now, zone } = useNow(), doing = useDoing(), opened = useBrought()?.brought.value, [asking, ask] = useState<'' | 'switch' | 'back'>(''), s = chatOf(m, { now, zone, opened }), off = !!doing.busy || !online.value, kind = main ? 'go' as const : undefined, p = m.parts[0];
   const start = (body: BodyOf<'moves.start'>, name: string, said: string) => doing.run(async () => { await confirmThen(() => call('moves.start', { params: { id: 'chat' }, body })); await look(); }, name).then((r) => { if (r.ok) { ask(''); say(said); } });
   const back = () => void doing.run(async () => { await confirmThen(() => call('moves.back', { params: { id: 'chat' } })); await look(); }, 'back').then((r) => { if (r.ok) { ask(''); say('Everyone’s chats are in the older InFlite again'); } }), shut = () => { doing.clear(); ask(''); }, open = (what: 'switch' | 'back') => { doing.clear(); ask(what); };
   // (somebody isn't here yet: InFlite says who, and it's theirs to say again)
   const missing = doing.error?.code === 'cannot';
-  return <Stack gap={4}><Stack gap={2}><Text size={4} strong as="h2">{s.title}</Text>{s.going && <Progress {...s.going} />}{s.lines.map((x) => <Text key={x} tone="mut">{x}</Text>)}</Stack>
-    {m.state === 'offered' && list(wordsOf('chat').happens)}
+  return <Stack gap={4}><Stack gap={2}><Text size={4} strong as="h2">{s.title}</Text>{s.going && <Progress {...s.going} />}{s.lines.filter((x) => !said.includes(x)).map((x) => <Text key={x} tone="mut">{x}</Text>)}</Stack>
+    {m.state === 'offered' && list(wordsFor('chat', must).happens)}
     {s.act === 'notify' && <Stack gap={3}><Banner>{p?.note ?? 'Nothing here can tell you about new messages yet. Turn on notifications, and InFlite will.'}</Banner><Line><Button kind={kind} href="/settings/notifications">Turn on notifications</Button></Line></Stack>}
     {s.act === 'switch' && <Line><Button kind={kind} disabled={!!doing.busy} onClick={() => open('switch')}>Move everyone’s chats here</Button></Line>}
     {s.act === 'go' && <Line><Button kind={kind} disabled={off} onClick={() => { void start({}, 'go', 'Bringing your chats'); }}>{doing.busy === 'go' ? 'Starting' : wordsOf('chat').go}</Button></Line>}
@@ -35,7 +36,7 @@ export function ChatsMove({ of: m, main }: { of: Move; main: boolean }) {
     {!asking && <Trouble of={doing.error} />}{!!opened?.why && <Apart all={[opened.why]} label={SHUT} />}<Apart all={s.apart} />
     {s.back && <Line><Button kind="plain" disabled={!!doing.busy} onClick={() => open('back')}>Go back to the older Chat</Button></Line>}
     {asking === 'switch' && <Sheet title="Move everyone’s chats here?" onClose={shut} footer={<><Button onClick={shut}>Not yet</Button>{missing ? <Button kind="bad" disabled={off} onClick={() => { void start({ step: 'switch', anyway: true }, 'anyway', MOVED); }}>{doing.busy ? 'Moving them' : 'Move them anyway'}</Button> : <Button kind="go" disabled={off} onClick={() => { void start({ step: 'switch' }, 'switch', MOVED); }}>{doing.busy ? 'Moving them' : 'Move them'}</Button>}</>}>
-      <Text>Everyone’s chats move at once. The older Chat keeps working, and you can go back.</Text>{p?.note && !missing && <Text tone="mut">{p.note}</Text>}<NeedsConnection /><Trouble of={doing.error} /></Sheet>}
+      <Text>Everyone’s chats move at once. {must ? 'Nothing in the older Chat is deleted.' : 'The older Chat keeps working, and you can go back.'}</Text>{p?.note && !missing && <Text tone="mut">{p.note}</Text>}<NeedsConnection /><Trouble of={doing.error} /></Sheet>}
     {asking === 'back' && <Sheet title="Go back to the older Chat?" onClose={shut} footer={<><Button onClick={shut}>Stay</Button><Button kind="bad" disabled={off} onClick={back}>{doing.busy === 'back' ? 'Going back' : 'Go back'}</Button></>}>{wordsOf('chat').back.map((x) => <Text key={x}>{x}</Text>)}<NeedsConnection /><Trouble of={doing.error} /></Sheet>}</Stack>;
 }
 const MOVED = 'Everyone’s chats are here now';

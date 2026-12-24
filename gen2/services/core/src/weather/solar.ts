@@ -8,6 +8,7 @@ import { clip } from '../views/say.ts';
 import { DAY, HOUR, MIN, addDays, dayAt, isZone, startOf, timeAt } from '../views/when.ts';
 import type { Purse } from './budget.ts';
 import { apart, ask, at, cellOf, kept, num, type Spot, type WeatherEnv } from './forecast.ts';
+import type { Theirs } from './older.ts';
 import { cameHere } from './places.ts';
 import { light } from './sun.ts';
 
@@ -98,8 +99,10 @@ export const toKm = <T extends { lat: number; lon: number }>(r: T): T => ({ ...r
 export async function olderSun(env: Env, actor: Actor, now: number): Promise<{ ready: boolean } | null> {
   if (!actor.gen1) return null; const [told, ready] = await Promise.all([kept(env.DB, cached(actor.account), now, 10 * MIN, DAY, async () => tells(await gen1Json<Told>(env, actor, 'account', NOTIFY))), cameHere(env.DB, actor.account)]); return told ? { ready } : null;
 }
+/** Whether that reaches them, by all that Weather keeps for them there. */
+export const sunOf = ({ devices, data: { settings: s } }: Theirs) => devices > 0 && roofsFrom(s).length > 0 && (s!.solar as { alert?: unknown }).alert !== false;
 /** Turns it on or off there, and only that. Refused if it can't be, or if it didn't take. (Until it's known to be off, that it was on is still what's said) */
-async function there(env: Env, actor: Actor, on: boolean): Promise<void> {
+export async function sunThere(env: Env, actor: Actor, on: boolean): Promise<void> {
   const forget = env.DB.prepare('DELETE FROM cache WHERE key = ?1').bind(cached(actor.account)); if (on) await forget.run();
   const t = await gen1Json<Told>(env, actor, 'account', NOTIFY, { method: 'PATCH', body: JSON.stringify({ weather: { solar: on } }) }); await forget.run();
   // (with no panels there any more, there's nothing to turn on)
@@ -108,10 +111,10 @@ async function there(env: Env, actor: Actor, on: boolean): Promise<void> {
 /** Stops it there, once they're told from here. That it was on is written down first, for going back. */
 export async function stopOlder(env: Env, actor: Actor, now: number): Promise<void> {
   if (!(await olderSun(env, actor, now))?.ready) return;
-  await env.DB.prepare("UPDATE crossings SET kept = json_set(kept, '$.sun', json('true')) WHERE account = ?1 AND area = 'weather'").bind(actor.account).run(); await there(env, actor, false);
+  await env.DB.prepare("UPDATE crossings SET kept = json_set(kept, '$.sun', json('true')) WHERE account = ?1 AND area = 'weather'").bind(actor.account).run(); await sunThere(env, actor, false);
 }
 /** Going back: it tells them again, and then this doesn't. Nothing here changes unless it does. */
 export async function sunBack(env: Env, actor: Actor, now: number): Promise<void> {
-  const db = env.DB, me = actor.account; if (!await db.prepare("SELECT 1 FROM crossings WHERE account = ?1 AND area = 'weather' AND json_extract(kept, '$.sun') = 1").bind(me).first()) return; await there(env, actor, true);
-  await db.batch([db.prepare("UPDATE weather_choices SET data = json_set(data, '$.sun', json('false')), updated = ?2 WHERE account = ?1").bind(me, now), db.prepare("UPDATE crossings SET kept = json_remove(kept, '$.sun') WHERE account = ?1 AND area = 'weather'").bind(me)]);
+  const db = env.DB, me = actor.account; if (!await db.prepare("SELECT 1 FROM crossings WHERE account = ?1 AND area = 'weather' AND json_extract(kept, '$.sun') = 1").bind(me).first()) return; await sunThere(env, actor, true);
+  await db.batch([db.prepare("UPDATE weather_choices SET data = json_set(data, '$.sun', json('false')), updated = ?2 WHERE account = ?1").bind(me, now), db.prepare("UPDATE crossings SET kept = json_remove(kept, '$.sun', '$.sunDue') WHERE account = ?1 AND area = 'weather'").bind(me)]);
 }

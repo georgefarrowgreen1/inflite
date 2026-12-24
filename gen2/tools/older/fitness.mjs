@@ -1,7 +1,7 @@
 // The older Fitness's part of the stand-in: six years of Maya's rides, a year of Tom's and none of Ada's, answered in its own shapes
 // (functions/api/fitness there), with the plan, the nights, the outings and the two things InFlite 2 may set. A ride's kept as
 // how to make it (./rides.mjs), and its file is made when it's asked for: the same bytes each time.
-import { session } from '@inflite/fit';
+import { crc32, session } from '@inflite/fit';
 import { json, signedOut } from './index.mjs';
 import { clock, dayOf, keyOf, fileOf, sumOf, unusual, years } from './rides.mjs';
 import { planned, plannedFor, replanned, routes } from './routes.mjs';
@@ -24,6 +24,18 @@ const sizes = new Map(), kindOf = ({ id: _, start: __, ...o }) => JSON.stringify
 export const alter = (s, who, id, o) => { const a = s.get(`act/${who}/${id}`); if (a) s.put(`act/${who}/${id}`, { ...a, ...o, at: s.now() }); return a; };
 export const remove = (s, who, id) => s.delete(`act/${who}/${id}`);
 
+/* ---- what Garmin and Strava have given it, waiting to be read: wait/<service>/<who>/<id> ---- */
+// (it only fetches them. A page of its own reads each one and keeps it, so for somebody who never opens it they stay here. Fifty are named at a time, the oldest first)
+const NAMED = 50, waits = (s, who, id) => s.list(`wait/${id}/${who}/`).map(([, w]) => w).sort((a, b) => a.start - b.start);
+/** A service has one more: `g123` is Garmin's 123, and `s123` Strava's. */
+export const wait = (s, who, o) => { const id = o.id.slice(1), by = o.id[0] === 'g' ? 'garmin' : 'strava'; s.put(`wait/${by}/${who}/${id}`, { id, start: o.start, name: o.name ?? 'Ride', ...(by === 'strava' ? { sport: o.sport ?? 'ride', indoor: !!o.indoor, device: o.device ?? 'Garmin Edge 840' } : {}), how: { sport: 'ride', ...o, ...(by === 'strava' ? { kind: 'tcx', gz: true } : {}) } }); };
+/** A zip with one file in it, as Garmin gives them. */
+export function zipped(name, b) {
+  const n = new TextEncoder().encode(name), v = (at, ...all) => { const out = new Uint8Array(at), d = new DataView(out.buffer); for (const [i, x, two] of all) if (two) d.setUint16(i, x, true); else d.setUint32(i, x, true); return out; }, c = crc32(b), l = b.length;
+  const head = v(30, [0, 0x04034b50], [4, 20, 1], [14, c], [18, l], [22, l], [26, n.length, 1]), list = v(46, [0, 0x02014b50], [4, 20, 1], [6, 20, 1], [16, c], [20, l], [24, l], [28, n.length, 1]), end = v(22, [0, 0x06054b50], [8, 1, 1], [10, 1, 1], [12, 46 + n.length], [16, 30 + n.length + l]);
+  const out = new Uint8Array(30 + n.length + l + 46 + n.length + 22); let at = 0; for (const x of [head, n, b, list, n, end]) { out.set(x, at); at += x.length; } return out;
+}
+
 /* ---- the week ---- */
 const WEEK = ['rh:threshold:60:3', 'rh:endurance:45', 'rh:sweet:60:3', null, 'rh:endurance:120', 'rh:tempo:75:2', null];
 /** What it says of a day: a session, an event, or nothing. */
@@ -42,9 +54,17 @@ export async function answers(request, s) {
   if (owner && owner !== p.id) return no(409, 'Another account is signed in now.', { field: 'owner' });
   const rides = () => mine(s, who), page = (all, most) => ({ acts: all.slice(0, most).map(row), more: all.length > most });
 
+  const brings = (id) => { const { [id]: well } = s.get(`well/${who}`) ?? {}, new_ = waits(s, who, id).slice(0, NAMED).map(({ how: _, ...w }) => w); return well || new_.length ? { on: true, ...(id === 'health' ? {} : { ok: true, waiting: new_ }), ...(id === 'strava' ? { ready: true } : { well: well ?? [] }) } : { on: false, ...(id === 'strava' ? { ready: true } : {}) }; };
+  const fresh = /^(garmin|strava)\/new\/(\d{1,20})$/.exec(at ?? '');
+  if (fresh && method === 'GET') { const w = s.get(`wait/${fresh[1]}/${who}/${fresh[2]}`); if (!w) return no(404, 'That activity isn’t waiting any more.'); const b = await fileOf(w.how); return new Response(fresh[1] === 'garmin' ? zipped(`${w.id}_ACTIVITY.fit`, b) : b, { headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store' } }); }
+  if (is('POST', 'acts')) {
+    if (!(Number(request.headers.get('content-length')) > 0)) return no(411, 'Bad request.'); const f = await request.formData(), m = JSON.parse(f.get('meta')), file = f.get('file'), [, by, id] = /^([gs])(\d+)/.exec(m.id) ?? [], k = `wait/${by === 'g' ? 'garmin' : 'strava'}/${who}/${id}`, w = s.get(k), already = rides().some((a) => a.id === m.id || Math.abs(a.start - m.start) < MIN);
+    if (!w || typeof file === 'string') return no(400, 'Bad request.'); if (!already) s.put(`act/${who}/${m.id}`, { id: m.id, start: m.start, sport: m.sport, indoor: !!m.indoor, name: m.name, device: m.device, file: m.file, type: m.type, size: file.size, sum: m.sum, gz: true, how: { ...w.how, kind: m.type, gz: true }, at: now }); s.delete(k); return json(already ? { kept: false, already: true } : { kept: true });
+  }
+  if (method === 'GET' && ['garmin', 'health', 'strava'].includes(at)) return json(brings(at));
   if (is('GET', 'me')) {
-    const since = Number(q.get('since')), all = rides(), me = s.get(`me/${who}`) ?? { ver: 0, data: null }, z = s.get(`well/${who}`) ?? {}, listed = since ? { acts: all.filter((a) => a.at > since).map(row), ids: all.map((a) => a.id), since } : page(all, FIRST); if (!listed.more) delete listed.more;
-    return json({ signedIn: true, id: s.wrong('someone') ? '99999999-0000-4000-8000-000000000000' : p.id, name: p.name, handle: p.handle, ver: me.ver, data: me.data, ...listed, at: now - 2000, garmin: z.garmin ? { on: true, ok: true, waiting: [], well: z.garmin } : { on: false }, health: z.health ? { on: true, well: z.health } : { on: false }, strava: { on: false },
+    const since = Number(q.get('since')), all = rides(), me = s.get(`me/${who}`) ?? { ver: 0, data: null }, listed = since ? { acts: all.filter((a) => a.at > since).map(row), ids: all.map((a) => a.id), since } : page(all, FIRST); if (!listed.more) delete listed.more;
+    return json({ signedIn: true, id: s.wrong('someone') ? '99999999-0000-4000-8000-000000000000' : p.id, name: p.name, handle: p.handle, ver: me.ver, data: me.data, ...listed, at: now - 2000, garmin: brings('garmin'), health: brings('health'), strava: brings('strava'),
       offers: s.get(`offers/${who}`) ?? [], ...(q.get('today') === '1' ? { offersToday: true } : {}), times: s.get(`times/${who}`) ?? [] });
   }
   if (is('GET', 'me/older')) {

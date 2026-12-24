@@ -115,11 +115,17 @@ async function exported(w: World, a: Actor): Promise<Response> {
   })());
   return new Response(readable, { headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="inflite-${at.slice(0, 10)}.json"`, 'cache-control': 'no-store' } });
 }
+const outOfChat = (w: World, a: Actor, never: boolean) => send(w, 'chat.remove', asSystem(a), never ? { body: { never: true } } : {});
+/** Once the account has gone. A page of theirs that was opening just then has given them to Chat again, where everyone's chats would wait for them for good, or begun something in Live that'd never be over. */
+const reallyGone = async (w: World, a: Actor, never = false) => {
+  await endStreams(w, a); given.delete(a.account);
+  await Promise.all([surely(w, 'someone who’s gone may still be in Chat', () => outOfChat(w, a, never)), surely(w, 'something of someone who’s gone may still be in Live', () => send(w, 'live.remove', asSystem(a), {}))]);
+};
 /** The account itself goes last: if a service can't do its part, the person is still signed in and can try again. */
 async function removeFrom(w: World, a: Actor, never = false) {
   for (const n of ['live.remove', 'mail.remove'] as const) await send(w, n, asSystem(a), {});
   // (years of chats may be more than one go can delete. Each goes on from where the last stopped. What someone who never came had said to friends in the older Chat stays with those friends)
-  for (let i = 0; ; i++) try { await send(w, 'chat.remove', asSystem(a), never ? { body: { never: true } } : {}); break; } catch (e) { if (i === 3 || !(e instanceof Refused) || e.code !== 'busy' && e.code !== 'broken') throw e; }
+  for (let i = 0; ; i++) try { await outOfChat(w, a, never); break; } catch (e) { if (i === 3 || !(e instanceof Refused) || e.code !== 'busy' && e.code !== 'broken') throw e; }
   given.delete(a.account);
   // (core hears who they've parted from first, and then forgets them. Told any later it would keep somebody who's gone, so nothing's left to be tried after)
   const parted = () => ties(w, asSystem(a)); await parted().catch(parted).catch(() => {}); await send(w, 'core.remove', asSystem(a), {});
@@ -255,7 +261,7 @@ export const across: Special = {
   'me.export': (w, a) => exported(w, a),
   'me.delete': async (w, a, i) => {
     const ask = () => send(w, 'me.delete', a, { body: i.body as BodyOf<'me.delete'>, key: w.key });
-    if (i.body.now) { await removeFrom(w, a); const r = await ask(); await endStreams(w, a); return r; }
+    if (i.body.now) { await removeFrom(w, a); const r = await ask(); await reallyGone(w, a); return r; }
     const r = await ask();
     // (no date: an identity from before there was one has deleted it already, and nothing of theirs may be left behind)
     if (!r.leaves) { await surely(w, 'someone who’s gone wasn’t removed everywhere', () => removeFrom(w, a)); await endStreams(w, a); return r; }
@@ -277,7 +283,7 @@ export const across: Special = {
   'people.remove': async (w, a, i) => {
     const r = await send(w, 'people.remove', a, { params: i.params, body: i.body, key: w.key }), { id } = i.params;
     // (no date: they'd never come, and go now. The nightly sweep finishes one that can't be finished here)
-    if (r.leaves) await appsOf(w, id); else await surely(w, 'someone who’s gone wasn’t removed everywhere', async () => { await removeFrom(w, itself(id), true); await send(w, 'identity.remove', itself(id)); await endStreams(w, itself(id)); }); return r;
+    if (r.leaves) await appsOf(w, id); else await surely(w, 'someone who’s gone wasn’t removed everywhere', async () => { await removeFrom(w, itself(id), true); await send(w, 'identity.remove', itself(id)); await reallyGone(w, itself(id), true); }); return r;
   },
   'people.keep': async (w, a, i) => { const r = await send(w, 'people.keep', a, { params: i.params, key: w.key }); await surely(w, 'what stopped hasn’t started again', () => send(w, 'live.sync', itself(i.params.id))); return r; },
 };
@@ -298,7 +304,7 @@ export async function sweep(w: World): Promise<{ removed: number; failed: number
   for (const id of accounts) try {
     // (their address goes with the rest, so it's asked for first. One that can't be read just now doesn't keep them here)
     const to = await send(w, 'identity.reach', itself(id)).then((x) => x.email, () => null);
-    await removeFrom(w, itself(id), never.includes(id)); await send(w, 'identity.remove', itself(id)); await endStreams(w, itself(id)); removed++; if (to) post(w, { to, kind: 'left', values: {} });
+    await removeFrom(w, itself(id), never.includes(id)); await send(w, 'identity.remove', itself(id)); await reallyGone(w, itself(id), never.includes(id)); removed++; if (to) post(w, { to, kind: 'left', values: {} });
   } catch (e) { failed++; say('an account wasn’t removed', { code: (e as Refused).code }); troubled(w, 'web', 'leaving', 'Someone whose time was up couldn’t be removed everywhere. It’s tried again tomorrow.'); }
   return { removed, failed };
 }

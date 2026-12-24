@@ -18,6 +18,7 @@ import { useNow } from '../parts/now.ts';
 import { Uploads } from '../parts/pick.tsx';
 import { usePinned } from '../parts/pins.ts';
 import { key, useOpened } from '../parts/sealed.ts';
+import { OnItsWay } from '../parts/on-its-way.tsx';
 import { Failed, Gone, More, Older } from '../parts/state.tsx';
 import { putUp, uploads } from '../parts/uploads.ts';
 import { LookOnly, useSpaces } from '../parts/where.tsx';
@@ -50,9 +51,9 @@ function Room() {
   const also = [r.bin > 0 && `${sizeName(r.bin)} of that is in the Bin`, r.versions > 0 && `${sizeName(r.versions)} ${r.bin > 0 ? 'is' : 'of that is'} earlier versions of files`].filter(Boolean).join(', and ');
   return <Banner action={<Line gap={2}>{r.bin > 0 && <Button href="/bin?kind=file">Open the Bin</Button>}<Button kind={r.bin > 0 ? 'plain' : undefined} href="/settings/storage">Storage</Button></Line>}>{`${r.used < r.limit ? `You’ve used ${sizeName(r.used)} of ${sizeName(r.limit)}.` : r.used > r.limit ? `Your files take ${sizeName(r.used)}, ${sizeName(r.used - r.limit)} more than you have room for. You can’t add more until you’ve cleared some.` : `There’s no room left for files: all ${sizeName(r.limit)} of yours is used.`}${also ? ` ${also}.` : ''}`}</Banner>;
 }
-/** What was being copied from the older InFlite has stopped for want of them. It isn't sent as a notification, since nothing's lost. Put away, it stays so until it's something else that's stopped. */
+/** What was being copied from the older InFlite has stopped for want of them. It isn't sent as a notification, since nothing's lost. Put away, it stays so until it's something else that's stopped. (What has to come is tried again by itself, and Day says so) */
 function Stopped() {
-  const { data } = useRoute('moves.list', {}, { fresh: 60e3 }), [shut, put] = useKept<string>('moves.shut'), m = data?.moves.find((x) => x.state === 'stuck' && (x.id === 'files' || x.id === 'photo')), what = m && `${m.id} ${m.parts.map((p) => p.note).join(' ')}`; if (!m || shut === undefined || shut === what) return null;
+  const { data } = useRoute('moves.list', {}, { fresh: 60e3 }), [shut, put] = useKept<string>('moves.shut'), m = data?.moves.find((x) => x.state === 'stuck' && (x.id === 'files' || x.id === 'photo') && !(data.must?.areas.includes(x.id) && !x.parts.some((p) => p.needs))), what = m && `${m.id} ${m.parts.map((p) => p.note).join(' ')}`; if (!m || shut === undefined || shut === what) return null;
   return <Banner action={<Line gap={2}><Button href="/settings/moved">See what to do</Button><Button kind="plain" onClick={() => put(what!)}>Not now</Button></Line>}>{`${m.id === 'files' ? 'Some of your files' : 'Your photo'} couldn’t be brought from the older InFlite.`}</Banner>;
 }
 function Folder({ id, pane }: ScreenProps & { id: string }) {
@@ -83,9 +84,8 @@ function Page({ query, folder, title, label, filter = [], none, adds, children, 
   const bin = { label: 'Bin', glyph: 'bin' as const, href: folder || query.kind === 'all' ? '/bin' : `/bin?kind=${query.kind}` };
   const choosing = chosen && { chosen, toggle: (id: string, on: boolean) => { const next = new Set(chosen); if (on) next.add(id); else next.delete(id); choose(next); } }, options: MenuItem[] = [...filter, { label: 'Choose several', glyph: 'check', onPick: () => choose(new Set()) }, bin];
   const begin = adds === 'file' ? guest ? null : 'files' : adds === 'trip' ? 'trip' : adds === 'list' ? 'list' : 'note';
-  // (nothing here yet, but their files are on the way from the older one)
-  const moving = !!useRoute('moves.list', !guest && !folder && !query.space && (query.kind === 'file' || query.kind === 'all') && first.data?.items.length === 0 ? {} : null, { fresh: 60e3 }).data?.moves.some((m) => m.id === 'files' && m.state === 'moving');
-  const empty = moving ? <Empty title="Your files are on their way">Your files from the older InFlite are on their way. They’ll be here in a few minutes.</Empty> : <Empty title={none[0]} action={here && query.kind !== 'route' && begin ? <Button kind="go" onClick={() => add(begin)}>{begin === 'files' ? 'Add files' : begin === 'trip' ? 'Plan a trip' : begin === 'list' ? 'Make a list' : 'Write a note'}</Button> : query.kind === 'route' ? <Line gap={2}><Button kind="go" glyph="route" href="/fitness/routes/new">Plan a route</Button><Button glyph="attach" onClick={() => add('route')}>Bring in a file</Button></Line> : undefined}>{!narrow && none[2] || none[1]}</Empty>;
+  // (nothing here yet, but their files may be on the way from the older one)
+  const nothing = <Empty title={none[0]} action={here && query.kind !== 'route' && begin ? <Button kind="go" onClick={() => add(begin)}>{begin === 'files' ? 'Add files' : begin === 'trip' ? 'Plan a trip' : begin === 'list' ? 'Make a list' : 'Write a note'}</Button> : query.kind === 'route' ? <Line gap={2}><Button kind="go" glyph="route" href="/fitness/routes/new">Plan a route</Button><Button glyph="attach" onClick={() => add('route')}>Bring in a file</Button></Line> : undefined}>{!narrow && none[2] || none[1]}</Empty>, empty = !guest && !folder && !query.space && (query.kind === 'file' || query.kind === 'all') ? <OnItsWay of="files">{nothing}</OnItsWay> : nothing;
   return <DropArea says={folder ? `Drop to put them in “${folder.title}”` : query.kind === 'route' ? 'Drop a file here to keep its route' : 'Drop to add them'} onFiles={took} off={pane || !here || guest && query.kind !== 'route'}><Stack>{title(end)}{children}
     {up.length > 0 && <div><Label>{!online.value ? 'Waiting for a connection' : 'On their way up'}</Label><Uploads all={up} /></div>}
     {!chosen && !folder && <Top of={first.data?.pinned} />}

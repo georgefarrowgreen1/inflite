@@ -8,11 +8,11 @@ import { checkIn, checkOut, ours, perform, refusal, refused, say, send, sendRaw,
 import { owner } from './checkup.ts';
 import type { Env, Input, Special, World } from './env.ts';
 import { gen1, isGen1, isGen1Data } from './gen1.ts';
-import { SESSION, addressOf, bearerOf, cookieOf, fromOutside, gate, limitAll, limitRoute, limitTo, mostOf, ownPage, ownSocket, readUpTo, specOf, staying, streamUpTo } from './guard.ts';
+import { SESSION, addressOf, bearerOf, cookieOf, fromOutside, gate, itsOwn, limitAll, limitRoute, limitTo, mostOf, ownPage, ownSocket, readUpTo, specOf, staying, streamUpTo } from './guard.ts';
 import { finish } from './headers.ts';
 import { health } from './health.ts';
 import { mcp } from './mcp.ts';
-import { old, oursOf } from './old.ts';
+import { aloneAt, old, oursOf } from './old.ts';
 import { openapi, served } from './openapi.ts';
 import { run } from './owner.ts';
 import { handing } from './owners.ts';
@@ -80,7 +80,7 @@ async function route(w: World, r: Request, u: URL): Promise<Response> {
   if (key !== null) { if (!/^[\w.:-]{8,100}$/.test(key)) throw new Refused('bad_request', 'That key isn’t right.', { field: 'Idempotency-Key' }); w.key = key; }
   const a = out ? null : await whoIs(w, r, [resourcesOf(w.own).api, resourcesOf(w.own).mcp]);
   // (refused before a body is read: nobody signed out gets to send megabytes)
-  gate(name, a);
+  itsOwn(r, name, a); gate(name, a);
   const input: Input = { params, query: queryOf(u), body: undefined };
   if (spec.raw && !w.special[name]) { const x = await bytes(w, r, name, a, input); if (x.status < 400) used(w, a, name); return x; }
   input.body = await bodyOf(r, name);
@@ -90,7 +90,7 @@ async function route(w: World, r: Request, u: URL): Promise<Response> {
   return b instanceof Response ? b : Response.json(b, { status: w.status });
 }
 /** Gen 1's own cookie, if this browser has one: read for these two alone, handed to identity once, and it goes nowhere else. */
-function there(w: World, r: Request) { const cookie = cookieOf(r, w.own.startsWith('https:') ? '__Secure-account' : 'account'); return cookie && /^[\w-]{20,100}$/.test(cookie) ? { gen1: cookie } : undefined; }
+function there(w: World, r: Request) { const cookie = !aloneAt(w.env, w.own) && cookieOf(r, w.own.startsWith('https:') ? '__Secure-account' : 'account'); return cookie && /^[\w-]{20,100}$/.test(cookie) ? { gen1: cookie } : undefined; }
 /** Carrying on from Gen 1. */
 async function current(w: World, r: Request, a: Actor | null, given: Input) {
   const n = 'signin.gen1', input = checkIn(n, given); await limitRoute(w, n, a, input.params);
@@ -100,7 +100,8 @@ async function current(w: World, r: Request, a: Actor | null, given: Input) {
 /** Whose sign-in that is, before anyone carries on with it. It signs nobody in, and not knowing is an answer: nobody's stopped by it. */
 async function lookThere(w: World, r: Request, a: Actor | null, given: Input) {
   const n = 'signin.gen1.look', none = { name: null, known: false, same: false, at: null }; await limitRoute(w, n, a, checkIn(n, given).params);
-  const headers = there(w, r), had = w.cookies.length;
+  // (at an app's own address everyone signs in to this InFlite, once: nothing's asked of the older one there)
+  if (aloneAt(w.env, w.own)) return { ...none, shut: true }; const headers = there(w, r), had = w.cookies.length;
   // (asked with none as well: it may be that the older InFlite isn't used any more, and then nobody's offered it)
   try { return checkOut(w, n, await within(send(w, n, a, headers ? { headers } : {}), 10e3)); } catch { return none; } finally { w.cookies.length = had; }
 }
@@ -135,7 +136,7 @@ async function answer(w: World, r: Request, ctx: ExecutionContext): Promise<Resp
   }
   // (before the first generation's own API, which some of this InFlite's screens reach by the same names: at its old address nothing goes through to it)
   const was = old(w, r); if (was) return was;
-  if (isGen1(p)) {
+  if (isGen1(p) && !aloneAt(w.env, w.own)) {
     await limitAll(w.env, w.ip); const data = isGen1Data(p);
     // (a sibling site mustn't read or change someone's data through here, nor load these as if they were its own)
     if (data) ownPage(r, w.own); else if (!same.has(r.headers.get('sec-fetch-site') ?? 'none')) throw new Refused('not_allowed', 'That request didn’t come from InFlite.');

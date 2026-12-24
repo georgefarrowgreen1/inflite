@@ -11,11 +11,13 @@ interface Clock { now: number; zone: string; today: string }
 /** In a sentence about something past: "14:20", "yesterday", "Tuesday", "14 December". */
 const past = (at: string, { zone, today }: Clock) => { const day = dayAt(zone, at), n = daysFrom(day, today); return n <= 0 ? timeAt(zone, at) : n === 1 ? 'yesterday' : n < 7 ? weekdayName(day) : dateName(day, today); };
 const at = (x: string) => /^\d\d:/.test(x) ? `at ${x}` : x === 'yesterday' ? x : `on ${x}`;
+/** What it's called in a list of them. */
+export const deviceCalled = (d: Pick<NoticeDevice, 'name' | 'only'>) => d.only ? `Weather on ${d.name}` : d.name;
 /** How a device is doing, for the line under its name. */
 export function deviceSaid(d: NoticeDevice, c: Clock): string {
   if (d.state === 'lost') { const on = dayShort(dayAt(c.zone, d.made), c.today); return `Stopped ${at(on === 'today' ? timeAt(c.zone, d.made) : on)}`; }
   const said = d.state === 'failing' ? `${d.sent ? `Nothing’s got through since ${past(d.sent, c)}` : 'Nothing’s got through yet'}. Turn notifications off and on ${d.here ? 'here' : 'there'}.` : d.sent ? `The last one got through ${at(past(d.sent, c))}` : 'Nothing’s been sent to it yet';
-  return d.here ? `This device. ${said}` : said;
+  const wx = d.state !== 'ok' ? '' : d.weather === 'left' ? '. It leaves rain and warnings to Weather, on a device of the same name' : d.weather === 'also' ? '. Rain and warnings come here as well as to Weather' : ''; return `${d.here ? 'This device. ' : ''}${said}${wx}`;
 }
 /** How a test went with it. `came`: this device has it, whatever it has done with it since. */
 export const wentSaid = (went: Went, here: boolean, came = false): string => here && came ? 'It arrived here' : { sent: 'Sent', refused: `It refused it. Turn notifications off and on ${here ? 'here' : 'there'}.`, gone: `It has stopped them. Turn notifications on again ${here ? 'here' : 'there'}.`, later: 'It couldn’t be reached just now. Try again in a few minutes.' }[went];
@@ -31,7 +33,8 @@ export interface Shut { at: number; seen: string[] }
 const REST = 30 * 864e5, nameOf = (m: Missed) => `${m.id} ${m.at}`, short = (s: string) => [...s].length > 60 ? `${[...s].slice(0, 60).join('').trimEnd()}…` : s;
 /** For Day: null unless nothing reaches any of their devices and something was missed because of it. What only waited, for quiet hours or a ride, isn't that. */
 export function unreached({ devices, missed }: Notices, shut: Shut | null | undefined, now: number): { said: string; many: boolean; shut: Shut } | null {
-  const lost = missed.filter((m) => m.why === 'lost'); if (!lost.length || !devices.length || devices.some((d) => d.state === 'ok')) return null;
+  // (Weather by itself is told only of the weather)
+  devices = devices.filter((d) => !d.only); const lost = missed.filter((m) => m.why === 'lost'); if (!lost.length || !devices.length || devices.some((d) => d.state === 'ok')) return null;
   if (shut && now - shut.at < REST && lost.every((m) => shut.seen.includes(nameOf(m)))) return null;
   return { said: `“${short(lost[0]!.title)}”${lost.length > 1 ? ` and ${lost.length - 1} more` : ''} didn’t arrive.`, many: lost.length > 1, shut: { at: now, seen: lost.map(nameOf) } };
 }

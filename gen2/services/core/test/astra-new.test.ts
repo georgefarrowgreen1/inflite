@@ -24,6 +24,10 @@ describe('an account there that was only made for them', () => {
     const h = await x.core.ok(x.me, 'astra.home'); assert.ok(h.since); assert.deepEqual([h.kept, h.road, h.times], [[], null, []]); assert.equal((await x.core.ok(x.me, 'astra.time', { params: { course: 'lake' }, body: ran('lake', 2000) })).best, true); await x.core.ok(x.me, 'astra.keep', { params: { what: 'garage' }, body: { version: 0, body: area.garage() as never } }); assert.equal((await x.core.ok(x.me, 'fitness.get')).home, 'here');
     const n = astras(x.asked).filter((y) => y !== 'GET astra-setup').length; assert.equal(await x.open(), 'here'); assert.equal(astras(x.asked).filter((y) => y !== 'GET astra-setup').length, n, 'and it’s never asked again');
   });
+  test('whether there’s anything to bring is asked by itself, by the same reading: it opens nothing, and what can’t be told is never nothing', async () => {
+    const holds = async (x: Awaited<ReturnType<typeof joined>>) => { const r = await x.core.call(background(x.me, 'connector'), 'carry.holds', { query: { area: 'astra' } }); return r.ok ? (r.body as { holds: boolean }).holds : r.error.code; };
+    const x = await joined(); assert.equal(await holds(x), false); assert.deepEqual([astras(x.asked), await x.crossings(), await x.home()], [THREE, [], 'older']); x.off.path = 'astra-road'; assert.equal(await holds(x), 'source_down'); assert.equal(await holds(await joined('maya', { fill: true })), true);
+  });
   test('only Astra’s door opens it: not its home being asked for, nor Fitness being opened, nor being asked where it is', async () => {
     const x = await joined(); assert.equal(await x.home(), 'older'); assert.deepEqual(await x.ask(false), { astra: 'older', fitness: 'older' }); assert.deepEqual(x.asked, []); assert.equal((await x.core.ok(x.me, 'fitness.get')).home, 'here'); assert.equal(await x.home(), 'older'); assert.equal(await x.row(), undefined); assert.deepEqual(await x.ask(false), { astra: 'older', fitness: 'here' }); assert.equal(await x.open(), 'here');
     assert.equal((await x.core.call(x.me, 'astra.new', { body: { open: true } })).ok, false, 'and nobody but InFlite itself can ask');

@@ -84,7 +84,7 @@ The iPhone app for staging is InFlite Next. It can be on a phone beside the live
 
 Before anything of anyone’s moves on the live site, it’s moved here first, by hand, against the stand-in. `tests/e2e/practice.test.ts` does the same with every change, so what’s left to look for is how it reads, how long it takes, and what a phone does.
 
-`MOVES` in `services/live/wrangler.jsonc`, under `next`, says what may move on staging. It has to name an area before that one can be practised: `diary:all,files:all,photo:all,weather:all,fitness:ask`. Send the stand-in again whenever `tools/older` has changed, before the release:
+`MOVES` in `services/live/wrangler.jsonc`, under `next`, says what may move on staging. It has to name an area before that one can be practised. From 3.0.0 it says what the live site’s does, `diary:must,files:must,photo:must,weather:must,fitness:must,money:must,mail:must,chat:must`: everything begins as somebody comes in, goes to the end by itself, and can’t be sent back. So fill what they have before they first come in, and take “press”, “go back” and “move again” below as being from before: they’re for staging with `ask` in place of `must`. Send the stand-in again whenever `tools/older` has changed, before the release:
 
 ```sh
 node tools/practice.mjs send --env next --go
@@ -97,7 +97,14 @@ Whoever accepts an invitation as a member (nothing of a guest’s moves) with th
 await (await fetch('/v2/me', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sure: 'delete my account', now: true }) })).json()
 ```
 
-Someone who has gone back isn’t moved again by `all`. They press Move.
+Where it says `ask`, nothing begins until they press: for everything at once (“Everything at once”, below), or Move beside one area in Settings, From the older InFlite. With `all` it begins by itself as InFlite’s opened, except for someone who has gone back.
+
+### Everything at once
+
+1. Fill `diary`, `files`, `photo`, `weather` and `fitness` for Tom, as each says below, and come in as him for the first time.
+2. His account there was made as he joined, so it’s offered a moment later, at the top of his Day, once it’s been found that there’s something in it. Somebody who joins with any other name has nothing there, and hears nothing of it. Say “Not now”: it isn’t offered again on any device, and it’s still in Settings, From the older InFlite. Then press for all of it there, and close InFlite.
+3. Files wait until training has come, and say so. What agrees is used with no second press. Training that comes out differently, and reminders while no device can ring, wait for him, and the rest carries on.
+4. Open it on another device: it says the same. Compare both sides of each area, as below, then have one go back in Settings: it isn’t offered as he opens InFlite any more, and can be brought again.
 
 ### The diary
 
@@ -107,7 +114,7 @@ Someone who has gone back isn’t moved again by `all`. They press Move.
    node tools/practice.mjs diary --env next
    ```
 
-2. Join as Maya, on a computer and a phone. With `diary:all` it begins as soon as InFlite’s open, and Settings, From the older InFlite says how it’s going. It takes about five minutes, as 1.0 only answers someone 240 times in a minute. People come first, and reminders last.
+2. Join as Maya, on a computer and a phone. Press Move for the diary in Settings, From the older InFlite, which says how it’s going. It takes about five minutes, as 1.0 only answers someone 240 times in a minute. People come first, and reminders last.
 3. It stops before the reminders, as nothing here can ring yet. Turn notifications on, on the phone.
 4. Compare. People, events, notes and reminders are as many here as there. The one called “New reminder” isn’t counted: it’s only just been begun.
 5. Look at the calendars. The two of bank holidays are read from their own address. One “Club fixtures” can’t be, and it says so: that one still arrives through the stand-in. The other, and “The old job”, came from files, and are Maya’s own now.
@@ -146,7 +153,7 @@ The same four commands, with `files`. A photo each is filled with them. Files, f
 3. After `files late`, open InFlite again. Within a minute or two there’s a new folder with a file in it, one replaced with the old one under Earlier versions, one renamed and moved, and another photo. What was removed there is still here, so Files says one more here than there.
 4. Go back. What came is in the Bin, but for what you’ve changed here, and each InFlite keeps the photo it has. Move again: everything’s there once.
 
-Its own ways to go wrong are `spoil` (a byte is wrong), `short` (one’s missing) and `change` (a file’s replaced as it’s read). None may leave a file here that isn’t the same as there. With `--times 1` it’s put right in about five minutes. Always use `--times 1` with `spoil`: without it the stand-in spoils every reading alike, which no comparing can tell. Left `short`, a file is tried for a day, then named, with a way to bring the rest without it.
+Its own ways to go wrong are `spoil` (a byte is wrong), `short` (one’s missing) and `change` (a file’s replaced as it’s read). None may leave a file here that isn’t the same as there. With `--times 1` it’s put right in about five minutes. Always use `--times 1` with `spoil`: without it the stand-in spoils every reading alike, which no comparing can tell. Left `short`, a file is tried for a day, then named, with a way to bring the rest without it. After that it’s tried again once a day.
 
 A photo left `short` is tried as often, and meanwhile Settings says your photo isn’t the same in both. Have the stand-in answer again and it comes by itself at the next try, five minutes after the first and then an hour. After a day it isn’t asked for again, and Settings says to choose another.
 
@@ -155,7 +162,7 @@ A photo left `short` is tried as often, and meanwhile Settings says your photo i
 The same again, with `weather`.
 
 1. Maya has six places. The first becomes her home, unless she has one here. Two in Whitby are close together, one is by the date line in Fiji, one has no name and goes by where it is, and one has a very long one. Her units come as well: °F with miles an hour.
-2. Turn notifications on, and have InFlite tell her of rain and warnings when Weather offers. The stand-in then has none to tell of: `node tools/practice.mjs weather back --env next` says so.
+2. Turn notifications on. With `weather:must`, rain and warnings then come here by themselves within a minute or two. Otherwise have InFlite tell her when Weather offers. The stand-in then has none to tell of: `node tools/practice.mjs weather back --env next` says so.
 3. Remove a place here, then add one there with `weather late`. The new one comes, and the one you removed doesn’t.
 4. Go back. The places stay here, and the stand-in tells her of rain and warnings again.
 
@@ -170,7 +177,7 @@ Do each area by itself before all of them at once. Going back past 2.1.1 is refu
 Do all of this before asking for `mail:owner` on the live site. It needs you to be staging’s owner. What each step should do is in [moving across](moving-across.md), “How Mail moves”.
 
 1. See that `home-next.inflite.ai` is in Email Routing and in Email Sending in Cloudflare. Don’t send any address there to a Worker yet.
-2. Put `mail:owner` in `MOVES` for staging, in `services/live/wrangler.jsonc`, and release.
+2. See that `MOVES` has mail in it for staging, in `services/live/wrangler.jsonc`, and release. With `mail:must` the copy and the switch in step 3 are done by themselves.
 3. In Settings, From the older InFlite: copy, and see that everything matches. Have one more arrive the old way, and switch:
 
    ```sh
@@ -195,11 +202,11 @@ To begin again, go back first, then fill it afresh with the command in step 8 ab
 
 ## Practise moving money
 
-With `money:all` in `MOVES` for staging, fill what the stand-in has with `node tools/practice.mjs money --env next`. Then move it, compare the two, write a few buys here, go back, and move it again, twice over. Prices come from the real source there too, unless `PRICES_URL` is set for staging ([going live](going-live.md), “Money, from 2.3”). Watch there whether that source answers Cloudflare at all, and how often it refuses.
+With money in `MOVES` for staging, as it is from 3.0.0, fill what the stand-in has with `node tools/practice.mjs money --env next`. Then move it, compare the two, write a few buys here, go back, and move it again, twice over. Prices come from the real source there too, unless `PRICES_URL` is set for staging ([going live](going-live.md), “Money, from 2.3”). Watch there whether that source answers Cloudflare at all, and how often it refuses.
 
 ## Practise Fitness and routes
 
-`MOVES` in `services/live/wrangler.jsonc`, under `next`, has `fitness:ask`, so that switching is pressed as it will be on the live site. Send the stand-in and the practice router again (step 4 above) whenever `tools/older` has changed.
+`MOVES` in `services/live/wrangler.jsonc`, under `next`, has `fitness:must`, as on the live site, so it’s used here by itself once every number agrees. Send the stand-in and the practice router again (step 4 above) whenever `tools/older` has changed.
 
 ### Moving
 
@@ -275,17 +282,47 @@ Staging has names that stand in for the older InFlite’s: `1.2-next.inflite.ai`
 node tools/practice.mjs home --env next    # the whole of it, as a list to tick
 node tools/practice.mjs pages --env next   # a way in to those pages, good for a day
 node tools/older/accounts.mjs next         # who’s in the stand-in, and how to tell InFlite, good for a day
-node tools/switch.mjs next home --go       # gives inflite.ai’s stand-in to staging
-node tools/switch.mjs next home --back     # and back
+node tools/switch.mjs next home            # says what’s in the way, and how many have things only in the stand-in
+node tools/switch.mjs next home --go --without N   # gives inflite.ai’s stand-in to staging, with that number
 node tools/switch.mjs next --look          # what’s given now
 node tools/practice.mjs home done --env next
 ```
 
 The way in is a link. Open it in each browser and choose who to be: Maya, Tom or Ada, who are all invented. **Fill this browser** puts in it what people’s have, unsent notes and files among it, kept by the first InFlite’s own code. Then switch, and see where each thing goes. Use a browser that isn’t signed in to the real InFlite, or sign out there first: its sign-in is sent to every name under `inflite.ai`, and with two InFlite takes neither. The page says so if that’s what has happened.
 
-The last command notes that it was practised, once it has gone there, back and there again. The live address isn’t given without that, or a fortnight after it.
+`--without` is only taken where staging’s `MOVES` says `must` for whatever’s left, as live’s has to.
+
+Practise what’s done if something’s wrong too: with the address given, put the release before back out (`node tools/release.mjs next --back 2.9.0`), sign in there, and send this one again.
+
+The last command writes down on staging that it was practised, once the address was given there and held, is there still and answers as it should, and staging’s release is the one it was given with. It can be run on another computer, or by a build. The live address isn’t given without that, while it can’t be read, a fortnight after staging’s was given, or while another release than that one is out ([going live](going-live.md), “The practice”).
 
 If staging’s passkeys don’t work at `1.2-next.inflite.ai`, look at `RP_ID` in `services/identity/wrangler.jsonc`: that name has to be under it.
+
+### Weather, by itself
+
+**Before 2.8.1 is sent to staging**, with the release that’s there now: `node tools/switch.mjs next --look`. If `1-weather.2-next.inflite.ai` has been given, it’s sent on by `doors`, which 2.8.1 doesn’t do for Weather and so wouldn’t know as its own. Give it back first: `node tools/switch.mjs next weather --back`.
+
+Live’s address has a route of the older InFlite’s own over it already, so staging’s needs one to practise with: Cloudflare, `inflite.ai`, Workers Routes, `1-weather.2-next.inflite.ai/*` to `inflite2-next-gen1`. It’s laid once, and is there again after giving the address back.
+
+`1-weather.2-next.inflite.ai` is Weather alone once it’s given: `node tools/switch.mjs next weather --go`. The stand-in can’t be asked from here who has weather in it. So on staging it stops for anybody who’s here and hasn’t moved theirs, whether or not they had any, and goes on with `--without N` if there are no more than that. Before that, open it in a browser, be Tom, and press **Leave something here**. Then:
+
+1. It opens as Weather, with the three places that were left, and nobody signed in. The forecast, a day and the rain map all open. Add a place, make one home, and arrange the page. Close it and open it again: it’s as it was left.
+2. **Open InFlite** goes to staging’s own address, and so does a link to anything that isn’t the weather.
+3. Sign in. It offers to put the device’s places in the account, once. They’re in InFlite too.
+4. Add it to a phone’s Home Screen: it’s called Weather, and has its own icon. With no connection it opens with the last forecast.
+5. Turn notifications on there and in InFlite, on one phone, and send a test from Settings: both arrive. When rain’s coming, only Weather says so. A message or a reminder comes only from InFlite.
+6. **An older account’s places.** Given back, in a browser that’s new to it, be Tom and leave something again. Then, in the browser’s console, make it an account’s: `localStorage.setItem('wx:acct', '{"id":"practice","ver":1}')`. Give the address. With nobody signed in, the three places show, with no way to take them off. Now sign in as somebody else: none of them is offered, and none is in their places. Sign out, and they show again.
+7. **The older one’s alerts, signed out.** The stand-in sends none, so make what the older Weather leaves behind. With nobody signed in, in the console there, and say yes when it asks:
+
+   ```js
+   const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+   await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: await crypto.subtle.exportKey('raw', k.publicKey) });
+   ```
+
+   Open it again: it says the older Weather may still tell this device. **Turn them off**, and open it once more: it doesn’t say so, and `await (await navigator.serviceWorker.ready).pushManager.getSubscription()` is `null`.
+8. **And signed in.** Make them again as in 7, and sign in. Nothing moves: it still says the older Weather may tell this device. In “Tell me about rain and warnings”, press **Tell me here instead**. It doesn’t say so any more, and a test arrives, once. (The stand-in tells nobody anything. A device with the older InFlite’s own notifications on as well would be told by both, as that one tells it by its address at InFlite’s, until they’re turned off there.) Sign out: it still doesn’t.
+9. **Nobody loses a place.** Sign in, and have two places in the account: keep one, take the other off, and remove it for good from the bin. Sign out. Add a place about a mile from the one that’s kept, and the one that was removed. Sign in and press **Add them**: all three are in the account’s places, there and in InFlite.
+10. `node tools/switch.mjs next weather --back`: the older one’s page opens there again, and **Count what’s here** says 3, in the browser from 6 as well. The route to `inflite2-next-gen1` is there again (`node tools/switch.mjs next --look` says nothing of any other). Then give it once more, and what was added there is there.
 
 ## Practise bringing people across
 
@@ -316,7 +353,7 @@ node tools/practice.mjs astra page --env next     # prints what a device keeps f
 5. As Ada, see it say that her garage couldn’t be read, and bring the rest without it.
 6. Have it stop halfway: `node tools/practice.mjs astra stop --as 503 --after 9 --env next`, move, see it wait, then `astra back`. Besides the usual ways there’s `someone` (answers as somebody else), `torn` (a time with its end missing), `crowded` (fifty faster on every board) and `roadless` (nowhere to keep a road).
 7. Join by a link with a name the stand-in doesn’t know, and open Astra: the new one’s there at once, and Settings doesn’t offer to move it, or say that it moved, with `astra:all` either. With `astra` taken out of `MOVES` it’s the older one.
-8. As Maya, with Astra moved, try to take Fitness back: it says to take Astra back first. Then ride in the older Astra for two minutes with InFlite 2 open, turn the connection off and on, and see that the ride goes on.
+8. As Maya, with Astra moved, look for a way to take Fitness back: there’s none while `MOVES` says `fitness:must`. (With `fitness:ask` there is, and it says to take Astra back first.) Then ride in the older Astra for two minutes with InFlite 2 open, turn the connection off and on, and see that the ride goes on.
 
 ## Go back
 
@@ -332,4 +369,4 @@ node tools/release.mjs next --back .state/releases/next-….json
 
 ## Start again
 
-Staging can be emptied whenever you like. In the Cloudflare dashboard, delete what’s named `inflite2-next-…`, **and only that**, once any address is given back (`node tools/switch.mjs next home --back --all`): the Workers, `web` first, then the stand-in and the practice router, then the databases, file stores (`inflite2-next-old-mail` is one of each), queues and key store. Then make it again from step 2. Passkeys made there stop working, and can be deleted from your devices.
+Staging can be emptied whenever you like. In the Cloudflare dashboard, delete what’s named `inflite2-next-…`, **and only that**, once any address is given back (`node tools/switch.mjs next home --back --all`): the Workers, `web` first, then the stand-in and the practice router, then the databases, file stores (`inflite2-next-old-mail` is one of each), queues and key store. The stand-in’s route `1-weather.2-next.inflite.ai/*` is laid by hand (above, “Weather, by itself”), so it’s taken off by hand, and laid again afterwards. Then make it again from step 2. Passkeys made there stop working, and can be deleted from your devices.

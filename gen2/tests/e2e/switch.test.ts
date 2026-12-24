@@ -92,7 +92,9 @@ test('given with things waiting there, and given back with something waiting her
   saves.clear(); said.length = 0; const was = await there(), { c, p } = await toms(); assert.ok(await give(site, 'home', { ...a.cloudflare, ...how }), said.join('\n')); await becomes(p);
   await p.getByRole('heading', { name: 'InFlite has been rebuilt' }).waitFor(); await press(p, 'Carry on from the older InFlite'); await isIn(p); await until('all of it has gone', all(1));
   // (but for his message, as nobody's given him Mail yet: it stays whole, says so, and goes once they have)
-  await arrives(was, OWN(1).filter((x) => !x.startsWith('Draft: ')), DIARY(1)); await mailed(s, 'acc_owner', [await p.evaluate(() => hands.data.me.value!.account)], 'away', 'home-next.inflite.ai'); await p.goto(`${a.home}/settings/moved`); await reads(p, 'One message couldn’t be saved: You don’t have Mail here.'); await press(p, 'Try again'); await arrives(was, OWN(1), DIARY(1));
+  await arrives(was, OWN(1).filter((x) => !x.startsWith('Draft: ')), DIARY(1)); await mailed(s, 'acc_owner', [await p.evaluate(() => hands.data.me.value!.account)], 'away', 'home-next.inflite.ai'); await p.goto(`${a.home}/settings/moved`);
+  // (he's told once that his things are moving, wherever he comes in, and goes on to where he was going)
+  await title(p, 'Your things are moving here'); await press(p, 'Go on'); await reads(p, 'One message couldn’t be saved: You don’t have Mail here.'); await press(p, 'Try again'); await arrives(was, OWN(1), DIARY(1));
   // (its own sign-in is still where it was, past this InFlite's worker)
   const other = await c.newPage(); await other.goto(`${a.home}/auth/`); await other.getByRole('heading', { name: 'The older sign-in, for practice' }).waitFor(); await other.close();
   // given back while something made here hasn't been sent: that address goes on taking it, and then the first InFlite opens there, with nothing gone and nobody signed out
@@ -112,4 +114,23 @@ test('shut after every step of it, and opened again: the same as straight throug
   assert.ok(shut > 3, `it was only shut ${shut} times`);
   // (the first InFlite may be told twice when the answer never got here, and has it once: it knows a save by its own number)
   const q = await c.newPage(), once = () => { for (const x of saves.values()) x.times = 1; }; await q.goto(a.home); await isIn(q); once(); await arrives(was, OWN(1), DIARY(1)); assert.equal((await stands())!.found, (await stands())!.sent);
+});
+
+/* ---- Weather by itself ---- */
+test('Weather’s address given: the older one’s page becomes the new Weather with the places it had, and is itself again when it’s given back', { timeout: 180_000 }, async () => {
+  const at = 'https://1-weather.2-next.inflite.ai', c = await a.browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-GB', timezoneId: 'Europe/London' }), p = await c.newPage(), older = (q: Page) => q.getByRole('heading', { name: 'The older Weather, for practice' }).waitFor(), kept = (q: Page) => q.evaluate(() => (JSON.parse(localStorage.getItem('wx:places') ?? '[]') as unknown[]).length); c.setDefaultTimeout(30_000); open.push({ context: c, page: p, errors: [], close: () => c.close() } as unknown as Device);
+  await p.goto(at); await older(p); await press(p, 'Leave something here'); await p.getByText('Kept here: three Weather places.').waitFor(); await p.waitForFunction(() => !!navigator.serviceWorker.controller); await p.reload(); await older(p); const had = await kept(p); assert.ok(had >= 3); await p.evaluate(() => { localStorage.setItem('wx:settings', JSON.stringify({ temp: 'f', wind: 'mph' })); });
+  // (its own Worker has a route there already, as live's does: it's changed to this InFlite's, and back)
+  const its = () => a.laid().filter((r) => r.pattern === '1-weather.2-next.inflite.ai/*').map((r) => r.script); assert.deepEqual(its(), ['inflite2-next-gen1']);
+  said.length = 0; assert.ok(await give(site, 'weather', { ...a.cloudflare, ...how }), said.join('\n')); assert.deepEqual(its(), ['inflite2-next-web']); assert.equal(await who('/'), 'theirs', 'and InFlite’s own address is as it was');
+  // (its page was open all along, and looks for a new version as it always did: the new worker has to take over there and then, or it'd never open)
+  await press(p, 'Look for a new version');
+  const alone = p.locator('meta[name="inflite-alone"][content="weather"]'); await alone.waitFor({ state: 'attached' }); assert.deepEqual((await p.evaluate(() => caches.keys())).filter((k) => k.startsWith('wx-')), []); await p.getByText('Saved on this device').waitFor(); assert.equal(new URL(p.url()).origin, at); assert.equal(await p.title(), 'Weather'); assert.equal(await p.evaluate(() => (JSON.parse(localStorage.getItem('weather-units') ?? '{}') as { temp?: string }).temp), 'f', 'in the units it had');
+  const mine = p.locator('#main').getByRole('button', { name: /^Take .* off your places$/ }); await mine.first().waitFor(); assert.equal(await mine.count(), Math.min(had, 3)); await until('its own worker is here', () => p.evaluate(async () => (await caches.keys()).some((k) => k.startsWith('inflite2-app-')) && !!navigator.serviceWorker.controller));
+  // with no connection it opens, as itself, from what's kept here
+  await c.setOffline(true); await p.reload(); await p.getByText('Saved on this device').waitFor(); await c.setOffline(false);
+  // given back: the older one opens there again, with nothing of its own gone
+  assert.ok(await giveBack(site, 'weather', { ...a.cloudflare, ...how }), said.join('\n')); assert.match(said.at(-1)!, /older InFlite’s again/); assert.deepEqual(its(), ['inflite2-next-gen1']); await until('it’s the older one again', async () => { await p.goto(at).catch(() => {}); return await p.getByRole('heading', { name: 'The older Weather, for practice' }).isVisible(); });
+  // and wrong from the first word of it: nobody's page changes
+  a.odd = (u, w) => w === 'web' && u.origin === at && u.pathname === '/v2/signin/start' ? new Response('', { status: 403 }) : null; said.length = 0; assert.equal(await give(site, 'weather', { ...a.cloudflare, ...how }), false); assert.match(said.join('\n'), /Nobody could sign in at 1-weather/); await p.reload(); await older(p);
 });

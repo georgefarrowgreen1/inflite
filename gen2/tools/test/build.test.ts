@@ -9,3 +9,17 @@ test('the worker that reads training files is a file of its own, and it’s kept
     const page = readFileSync(join(out, 'index.html'), 'utf8'), mark = /includes\('(<meta name="inflite"[^']+)'\)/.exec(readFileSync(join(out, 'sw.js'), 'utf8'))![1]!; assert.equal(page.split(mark).length, 2, 'the page says it’s this InFlite’s, in the words its worker looks for'); assert.ok(page.includes('</html>'));
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('Weather by itself: its own page, name, icons and worker, and none of the rest of InFlite', { timeout: 60_000 }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'built-')), out = join(dir, 'public'), read = (f: string) => readFileSync(join(out, f), 'utf8'); try {
+    const { files, version, alone } = await run({ out, quick: true, say: () => {} }) as { files: string[]; version: string; alone: { weather: { files: string[]; version: string } } }, its = alone.weather, page = read('alone/weather/index.html'), sw = read('alone/weather/sw.js');
+    assert.match(page, /<title>Weather<\/title>/); assert.match(page, /name="apple-mobile-web-app-title" content="Weather"/); assert.ok(page.includes('<meta name="inflite" content="2">')); assert.ok(page.includes('<meta name="inflite-alone" content="weather" data-home="__HOME__">')); assert.doesNotMatch(page, /InFlite/);
+    assert.doesNotMatch(read('index.html'), /inflite-alone|__/); assert.equal((JSON.parse(read('alone/weather/manifest.webmanifest')) as { name: string }).name, 'Weather'); assert.notEqual(read('alone/weather/icon.svg'), read('icon.svg'));
+    assert.notEqual(its.version, version); assert.ok(sw.includes(JSON.stringify(its.version))); assert.doesNotMatch(sw + read('sw.js'), /'__\w+__'|__FILES__/); assert.match(sw, /FIRST = \/\^wx-\//); assert.match(sw, /CHAT = "", APP = "Weather"/);
+    // (what a phone keeps of it is what it needs)
+    const script = its.files.filter((f) => f.endsWith('.js')).map(read).join('\n'); for (const f of its.files) if (f !== '/') assert.ok(read(f.startsWith('/assets/') ? f : `alone/weather${f}`)); assert.ok(its.files.length < files.length / 2, `${its.files.length} of ${files.length}`);
+    for (const x of ['screens/weather/whole.tsx', 'screens/welcome.tsx']) assert.ok(script.includes(`// app/src/${x}`), x); for (const x of ['screens/day.tsx', 'screens/mail.tsx', 'screens/chat.tsx', 'screens/settings.tsx', 'screens/about.tsx', 'screens/fitness.tsx', 'parts/fit/read.ts']) assert.ok(!script.includes(`// app/src/${x}`), `has ${x}`);
+    // (nor has InFlite's own any of what only this does)
+    const whole = files.filter((f) => f.endsWith('.js')).map(read).join('\n'); assert.ok(!whole.includes('// app/src/alone')); assert.doesNotMatch(whole, /ALONE \?|function FrameAlone/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

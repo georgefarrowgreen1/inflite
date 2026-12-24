@@ -1,7 +1,7 @@
 // The routes Cloudflare has for inflite.ai: read, laid and taken off, and nothing more. tools/switch.mjs changes them by what's in
 // tools/doors.mjs; tools/release.mjs only reads them, and tools/backup.mjs what else is there. It speaks to Cloudflare itself, as wrangler lays a route only with a Worker's release.
 import { request } from 'node:https'; import { setTimeout as wait } from 'node:timers/promises';
-import { jsonIn, wrangler } from './cloud.mjs'; import { HOMES, routesOf, stepsOf, ZONE } from './doors.mjs';
+import { jsonIn, wrangler } from './cloud.mjs'; import { BY_ITSELF, HOMES, routesOf, stepsOf, theirsAt, ZONE } from './doors.mjs';
 
 const API = 'https://api.cloudflare.com/client/v4', NEEDS = `It needs Workers Routes: Edit and Zone: Read on ${ZONE}.`;
 export const list = (all, and = 'and') => all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} ${and} ${all.at(-1)}`;
@@ -13,8 +13,8 @@ const covers = (pattern, host) => new RegExp(`^${hostOf(pattern).split('*').map(
 export const hostsOf = (site, step) => [...new Set(routesOf(site, step).map((r) => hostOf(r.pattern)))];
 /** Every route the table has for a site, whichever step it's in. */
 export const known = (site) => stepsOf(site).flatMap((s) => routesOf(site, s));
-/** What's laid at one of a step's addresses that the table doesn't have: somebody else's work, which nothing here may guess about. */
-export const strange = (site, step, now) => { const ours = known(site), hosts = hostsOf(site, step); return now.filter((r) => hosts.some((h) => covers(r.pattern, h)) && !ours.some((o) => same(o, r))); };
+/** What's laid at one of a step's addresses that the table doesn't have: somebody else's work, which nothing here may guess about. (What the first InFlite has had there all along is known: doors.mjs, THEIRS) */
+export const strange = (site, step, now) => { const ours = known(site), hosts = hostsOf(site, step); return now.filter((r) => hosts.some((h) => covers(r.pattern, h)) && !ours.some((o) => same(o, r)) && !(r.script && theirsAt(site, r.pattern) === r.script)); };
 /** The steps that are laid: `all` of one's routes, or only `some`. What stays after going back doesn't count. */
 export function laidOf(site, now) {
   const all = [], some = []; for (const s of stepsOf(site)) { const want = routesOf(site, s).filter((r) => r.part !== 'stay'), n = want.filter((w) => now.some((r) => same(w, r))).length; if (n === want.length) all.push(s); else if (n) some.push(s); }
@@ -59,9 +59,17 @@ export function zone(site, { pause = 1_500, ...o } = {}) {
   return {
     routes,
     /** Whether it had to be laid: false when it was there. */
-    lay: ({ pattern, script }) => until((now) => now.some((r) => same(r, { pattern, script })), async () => { await ask(await at(), 'POST', script ? { pattern, script } : { pattern }); }),
-    /** Whether it had to be taken off: false when it wasn't there. Another Worker's on the same address is left. */
-    take: ({ pattern, script }) => until((now) => !now.some((r) => same(r, { pattern, script })), async (now) => { await ask(`${await at()}/${now.find((r) => same(r, { pattern, script })).id}`, 'DELETE'); }),
+    lay: ({ pattern, script }) => until((now) => now.some((r) => same(r, { pattern, script })), async (now) => {
+      // (the first InFlite's own over the same pattern is changed and never taken off first, so there's no moment when neither has it)
+      const had = script && now.find((r) => r.pattern === pattern && r.script && r.script === theirsAt(site, pattern)); if (had) await ask(`${await at()}/${had.id}`, 'PUT', { pattern, script }); else await ask(await at(), 'POST', script ? { pattern, script } : { pattern });
+    }),
+    /** Whether it had to be taken off: false when it wasn't there. Another Worker's on the same address is left. One that was the first InFlite's is made theirs again, and then it's whose. */
+    async take({ pattern, script }) {
+      const off = (now) => !now.some((r) => same(r, { pattern, script })), ours = async (now) => `${await at()}/${now.find((r) => same(r, { pattern, script })).id}`, theirs = script && theirsAt(site, pattern);
+      // (if theirs won't be laid, it's only taken off: whoever has the domain answers then, which is the first InFlite as well)
+      if (theirs) try { return await until(off, async (now) => { await ask(await ours(now), 'PUT', { pattern, script: theirs }); }) && theirs; } catch (e) { if (FINAL.test(e.message)) throw e; }
+      return until(off, async (now) => { await ask(await ours(now), 'DELETE'); });
+    },
   };
 }
 
@@ -76,16 +84,35 @@ export async function placeOf(site, get = fetch) {
 
 /** The first release that knows both addresses. An older one answers inflite.ai as nowhere at all. */
 export const KNOWS = '2.5.0';
+/** The first that may be at a step's address: Weather by itself came later. (ANSWERS is the first that answers there, but until NEWEST one can lose a place kept near one of the account's, and shows an older account's to nobody) */
+export const NEWEST = '2.8.2', knowsOf = (step) => step in BY_ITSELF ? NEWEST : KNOWS;
+const ANSWERS = '2.8.1'; export const losesAt = (step, v) => step in BY_ITSELF && atLeast(v, ANSWERS) && !atLeast(v, NEWEST);
 export const atLeast = (v, least) => { const [a, b] = [v, least].map((x) => /^\d+(\.\d+){0,2}$/.test(x ?? '') ? [...x.split('.').map(Number), 0, 0] : null); return !!a && (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) >= 0; };
-/** Why a site can't go back to what a release noted: it's from before both addresses were known, and one of them is this InFlite's now. Null when it can. (Only a release from before says nothing of doors. Newer notes have its number too) */
-export async function tooFar(site, kept, routes = () => zone(site).routes()) {
-  if (kept.release ? atLeast(kept.release, KNOWS) : (kept.services ?? kept).doors) return null; let now; try { now = await routes(); } catch (e) { return `That release is from before InFlite knew its other addresses, and whether one of them is laid couldn’t be read, so it counts as being. ${e.message}`; }
-  const steps = stepsOf(site).filter((s) => routesOf(site, s).some((r) => now.some((x) => same(r, x)))); return steps.length ? `That release is from before InFlite knew its other addresses, and would answer nobody at ${list([...new Set(steps.flatMap((s) => hostsOf(site, s)))])}. Give ${steps.length > 1 ? 'them' : 'it'} back first:\n${steps.map((s) => `  node tools/switch.mjs ${site.name} ${s} --back${s === 'home' ? ' --all' : ''}`).join('\n')}` : null;
+/** Whether an address one app has by itself is all the first InFlite's just now, as someone outside sees it: its page's version is that one's, and /v2 there isn't answered by this one. Anything that can't be told counts as not. */
+async function olderAt(h, get) {
+  const ask = (path) => get(`https://${h}${path}`, { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+  try {
+    const r = await ask('/version'), is = r.ok ? await r.json() : null; if (typeof is?.build !== 'string' || is.app === is.build) return false;
+    // (/v2 stays this one's after the pages have gone back, until --all)
+    const v = await ask('/v2/health'); if (v.status >= 500) return false; const said = await v.json().catch(() => null); return typeof said?.version !== 'string';
+  } catch { return false; }
+}
+/** Why a site can't go back to what a release noted: it's from before both addresses were known, or could lose something at one, and that one is this InFlite's now. Null when it can. (Only a release from before says nothing of doors. Newer notes have its number too) */
+export async function tooFar(site, kept, routes = () => zone(site).routes(), { fetch: get = fetch, say = () => {} } = {}) {
+  const has = (step) => kept.release ? atLeast(kept.release, knowsOf(step)) : !(step in BY_ITSELF) && !!(kept.services ?? kept).doors; const lacks = stepsOf(site).filter((s) => !has(s)); if (!lacks.length) return null; let now;
+  const hostsIn = (steps) => list([...new Set(steps.flatMap((s) => hostsOf(site, s)))]), loses = lacks.every((s) => losesAt(s, kept.release)) && `InFlite ${kept.release} answers at ${hostsIn(lacks)}, but can lose a place kept only on a device`;
+  try { now = await routes(); } catch (e) {
+    const hosts = [...new Set(lacks.flatMap((s) => hostsOf(site, s)))]; let older = lacks.every((s) => s in BY_ITSELF); for (const h of hosts) older &&= await olderAt(h, get);
+    if (older) { say(`What’s laid couldn’t be read. ${e.message} But ${list(hosts)} answers as the older InFlite’s, so going back is safe for it.`); return null; }
+    return `${loses ? `${loses}, and whether that’s laid` : 'That release is from before InFlite knew its other addresses, and whether one of them is laid'} couldn’t be read, so it counts as being. ${e.message}`;
+  }
+  const steps = lacks.filter((s) => routesOf(site, s).some((r) => now.some((x) => same(r, x)))); return steps.length ? `${loses || `That release is from before InFlite knew its other addresses, and would answer nobody at ${hostsIn(steps)}`}. Give ${steps.length > 1 ? 'them' : 'it'} back first:\n${steps.map((s) => `  node tools/switch.mjs ${site.name} ${s} --back${s === 'home' || s in BY_ITSELF ? ' --all' : ''}`).join('\n')}` : null;
 }
 /** What changed in the zone while something else was done, in words. A release has no business there. */
 export function changed(before, after) {
   if (!before || !after) return 'Whether the routes laid over the older addresses are as they were couldn’t be read. To look: node tools/switch.mjs live --look';
-  const [gone, come] = [[before, after], [after, before]].map(([a, b]) => a.filter((r) => !b.some((x) => same(r, x))).map((r) => r.pattern)); return gone.length || come.length ? `The routes at ${ZONE} changed while this was done, which a release never does: ${[gone.length && `${list(gone)} went`, come.length && `${list(come)} came`].filter(Boolean).join(', and ')}. Look into it now: node tools/switch.mjs live --look` : null;
+  const at = (all, r) => all.find((x) => x.pattern === r.pattern), whose = (r) => r.script ? `${r.script}’s` : 'nobody’s', [gone, come] = [[before, after], [after, before]].map(([a, b]) => a.filter((r) => !at(b, r)).map((r) => r.pattern)), turned = before.filter((r) => at(after, r) && !same(r, at(after, r))).map((r) => `${r.pattern} is ${whose(at(after, r))} now, and was ${whose(r)}`);
+  return gone.length || come.length || turned.length ? `The routes at ${ZONE} changed while this was done, which a release never does: ${[gone.length && `${list(gone)} went`, come.length && `${list(come)} came`, ...turned].filter(Boolean).join(', and ')}. Look into it now: node tools/switch.mjs live --look` : null;
 }
 
 /** Asks as someone outside would, on a connection of its own each time: a kept one could go on reaching what was there before. */

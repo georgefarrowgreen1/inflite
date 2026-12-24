@@ -2,7 +2,7 @@
 // is read from. Every number that comes in is metric (°C, km/h, mm, metres, hPa). Pure, but that it knows where a place that was found really is.
 import type { AnswerOf, Item } from '@inflite/contract';
 import type { GlyphName, ReadPoint } from '@inflite/ui';
-import { DAY, HOUR, LOCALE, METRIC, MIN, cap, count, dayAt, dayName, dayShort, daysFrom, degrees, inHeight, inSpeed, inTemp, lengthName, listOf, speed, timeAt, type Units } from './words.ts';
+import { DAY, HOUR, LOCALE, METRIC, MIN, cap, count, dayAt, dayName, dayShort, daysFrom, degrees, inHeight, inSpeed, inTemp, instantOn, lengthName, listOf, speed, timeAt, type Units } from './words.ts';
 export { METRIC, distance as far, inSpeed, inTemp, speed, units, unitsFrom, degrees as warmth, type Units } from './words.ts';
 
 export type Fcast = AnswerOf<'weather.get'>; export type Hour = Fcast['hours'][number]; export type Day = Fcast['days'][number]; type Sure = NonNullable<Day['sure']>;
@@ -88,6 +88,8 @@ export function sureSays(days: Day[], today: string, u: Units): { say: string; w
 /* ---- charts ---- */
 export type What = 'temp' | 'rain' | 'wind';
 export interface ChartOf { kind: 'line' | 'bar'; label: string; points: ReadPoint[]; summary: string; format: (n: number) => string; zero: boolean; least: number; names?: [string, string] }
+/** "a 20% chance", "an 80% chance" */
+export const chanceOf = (n: number) => `${/^(8|11$|18$)/.test(String(n)) ? 'an' : 'a'} ${n}% chance`;
 export const rainSays = (h: Pick<Hour, 'rain' | 'mm' | 'chance'>, u: Units) => `${h.mm > 0 ? wet(h.mm, u) : 'Dry'}${h.chance === undefined ? '' : `, ${h.chance}% chance of rain`}`;
 /** What a chart of these hours is drawn and read from, in the units someone reads. */
 export function chartOf(what: What, hours: Hour[], u: Units, today: string, zone: string): ChartOf {
@@ -137,12 +139,17 @@ export function whileOn(x: Item, f: Fcast, u: Units, today: string): string {
   const first = x.allDay ?? (x.starts ? dayAt(f.zone, x.starts) : x.type === 'trip' && x.data.parts?.[0] ? dayAt(f.zone, x.data.parts[0].starts) : undefined), last = x.allDayUntil ?? (x.ends ? dayAt(f.zone, x.ends) : first); if (!first || !last) return '';
   const days = f.days.filter((d) => d.date >= first && d.date <= last); if (!days.length) return last < today ? 'It’s over.' : `That’s further off than a forecast goes. Look again ${lengthTo(first, today)}.`;
   const rainy = days.filter((d) => d.mm >= 1).map((d) => dayShort(d.date, today)), some = days.length > 1 ? spread('Highs', days.map((d) => warmth(d.high, u)), days.map((d) => d.high)) : `High ${warmth(days[0]!.high, u)}, low ${warmth(days[0]!.low, u)}`;
-  return `${some}. ${!rainy.length ? 'It looks dry.' : days.length === 1 ? days[0]!.say : rainy.length === days.length ? 'Some rain each day.' : rainy.length > 3 ? `Rain on ${count(rainy.length, 'day')} of ${days.length}.` : `Rain ${/^\d/.test(rainy[0]!) || /day$/.test(rainy[0]!) && !/^(to|yester)day$/.test(rainy[0]!) ? 'on ' : ''}${listOf(rainy)}.`}`;
+  return `${some}. ${!rainy.length ? `It looks ${days.some((d) => d.mm) ? 'mostly ' : ''}dry.` : days.length === 1 ? days[0]!.say.replace('Dry all day', 'Dry from 06:00 to 22:00') : rainy.length === days.length ? 'Some rain each day.' : rainy.length > 3 ? `Rain on ${count(rainy.length, 'day')} of ${days.length}.` : `Rain ${/^\d/.test(rainy[0]!) || /day$/.test(rainy[0]!) && !/^(to|yester)day$/.test(rainy[0]!) ? 'on ' : ''}${listOf(rainy)}.`}`;
 }
 /** "Highs of 9° to 12°", or "Highs of 12°" when they'd read the same. */
 function spread(what: string, said: string[], n: number[]) { const lo = said[n.indexOf(Math.min(...n))]!, hi = said[n.indexOf(Math.max(...n))]!; return `${what} of ${lo === hi ? lo : `${lo} to ${hi}`}`; }
 /** When a day comes within the fifteen days that are forecast: "in 3 days" */
 const lengthTo = (day: string, today: string) => { const n = daysFrom(today, day) - 15; return n < 1 ? 'tomorrow' : `in ${count(n, 'day')}`; };
+
+/** A day's hours that are there. weather.get gives the next two days' unless it's asked for one, so they can stop part of the way
+ *  through a day, and a copy that was kept stops sooner still: `reaches` says whether they go on to a time that day ("17:00"), or to its end. */
+export const hoursOn = (f: Pick<Fcast, 'hours' | 'zone'>, day: string): Hour[] => f.hours.filter((h) => dayAt(f.zone, h.at) === day);
+export const reaches = (f: Pick<Fcast, 'hours' | 'zone'>, day: string, until = '24:00'): boolean => { const end = f.hours[f.hours.length - 1]; return !!end && Date.parse(end.at) + HOUR >= Date.parse(instantOn(f.zone, day, until)); };
 
 /* ---- as time passes ---- */
 /** A forecast as it is by now, for a page that's been left open: what's passed is gone, and once the clock is in a later hour than

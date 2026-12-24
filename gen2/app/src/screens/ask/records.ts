@@ -17,7 +17,7 @@ export interface Records {
   /** Every item this device has. */ things(): Promise<Item[]>;
   /** Whole days, both ends included. */ days(from: string, to: string): Promise<DayView[]>;
   people(): Promise<Listed[]>; spaces(): Promise<Space[]>; search(q: string): Promise<(Brief & { snippet?: string })[]>;
-  money(): Promise<Money>; /** what investments have paid and may: everything, or what's in the tax year that starts in `year` */ income(year?: number): Promise<Income>; week(from: string): Promise<Week>; weather(at: Spot): Promise<Forecast>; places(q: string): Promise<Spot[]>; mail(q: { person?: string; q?: string }): Promise<Letter[]>; /** the newest from people, how many of theirs are unread, and how many updates */ unread(): Promise<{ threads: Letter[]; people: number; updates: number }>; plans(): Promise<Plan[]>;
+  money(): Promise<Money>; /** what investments have paid and may: everything, or what's in the tax year that starts in `year` */ income(year?: number): Promise<Income>; week(from: string): Promise<Week>; /** the next two days' hours, or all of the hours of one `day`. With no connection it can be fewer: `reaches` says */ weather(at: Spot, day?: string): Promise<Forecast>; places(q: string): Promise<Spot[]>; mail(q: { person?: string; q?: string }): Promise<Letter[]>; /** the newest from people, how many of theirs are unread, and how many updates */ unread(): Promise<{ threads: Letter[]; people: number; updates: number }>; plans(): Promise<Plan[]>;
   /** What's been removed and can be put back, mail with the rest, the latest to go first. */ bin(q: Wanted): Promise<Bin>;
 }
 /** A line saying what an answer used, and where to look at it. */

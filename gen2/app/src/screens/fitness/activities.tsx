@@ -27,7 +27,7 @@ export default function Activities({ query }: ScreenProps) {
   const row = (b: FitBrief) => { const s = rowSaid(b, today, zone), rec = b.records[0]; return <Row key={b.id} wrap={!!rec || shared.has(b.id)} lead={<Mark of={b} />} title={b.title} detail={[s.detail, shared.has(b.id) && 'shared', rec && `${rec.charAt(0).toLowerCase()}${rec.slice(1)}`].filter(Boolean).join(', ')} end={s.end} href={hrefTo(b.id)} on={isOpen(hrefTo(b.id))} />; };
   // (the arrows go from the box to the first of them)
   return <Stack gap={5}>
-    <Top on="activities" end={<Menu glyph="plus" label="Add" items={[{ label: 'A file', glyph: 'file', onPick: () => add('files') }, { label: 'Something you didn’t record', glyph: 'edit', onPick: () => add('hand') }]} />} />
+    <Top detail="Everything you’ve done" end={<Menu glyph="plus" label="Add" items={[{ label: 'A file', glyph: 'file', onPick: () => add('files') }, { label: 'Something you didn’t record', glyph: 'edit', onPick: () => add('hand') }]} />} />
     <Arrows><ListBeside top={<Stack gap={5}>{(!none || narrowed || first.waiting) && <Stack gap={2}><Field label="Find one by its name" hideLabel type="search" placeholder="Find one by its name" value={q} onInput={type} /><Grid min="small"><Select label="Sport" hideLabel value={sport} options={sportOptions} onChange={(v) => to({ sport: v })} /><Select label="Year" hideLabel value={year} options={[{ value: 'all', label: 'Every year' }, ...years.map((y) => ({ value: y, label: y }))]} onChange={(v) => to({ year: v })} /></Grid></Stack>}
     <Hidden live>{got && narrowed && !first.stale ? foundSaid(got.count, sport) : ''}</Hidden>
     {!!fit.data?.waiting && <Bringing n={fit.data.waiting} />}

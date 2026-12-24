@@ -8,11 +8,11 @@
 //   node tools/practice.mjs accounts --env next      different kinds of people to bring across (tools/older/accounts-stand.mjs). tools/older/accounts.mjs finds them, and lists what to try
 //   node tools/practice.mjs pages --env next         a way in to the stand-in's own pages, to fill browsers with what people's have
 //   node tools/practice.mjs home --env next          the whole of giving inflite.ai to InFlite 2, as a list to tick: tools/switch.mjs next home does it
-//   node tools/practice.mjs home done --env next     once it's all been seen. The real switch won't start without it, and it's good for a fortnight
+//   node tools/practice.mjs home done --env next     once it's all been seen: staging keeps it. The real switch won't start without it, and it's good for a fortnight, for that release
 //   node tools/practice.mjs send --env next [--go]   puts the stand-in on staging, with the practice router, or says what that would do
 // It's staging's alone, and nothing here can reach the live site. What's asked is left in the stand-in's database, and it answers there: its addresses (tools/older/pages.mjs) can't change anything.
-import { randomUUID } from 'node:crypto'; import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'; import { join } from 'node:path'; import { setTimeout as wait } from 'node:timers/promises';
-import { STATE } from './across.mjs'; import { jsonIn, notThere, siteOf, wrangler } from './cloud.mjs'; import { HOMES } from './doors.mjs'; import { areas, mark } from './older/gather.mjs'; import { TABLE, WAYS, WITH } from './older/index.mjs';
+import { randomUUID } from 'node:crypto'; import { setTimeout as wait } from 'node:timers/promises';
+import { askOf } from './across.mjs'; import { jsonIn, notThere, siteOf, wrangler } from './cloud.mjs'; import { HOMES } from './doors.mjs'; import { areas, mark } from './older/gather.mjs'; import { TABLE, WAYS, WITH } from './older/index.mjs'; import { finished, lately, readOf, sentAs } from './practised.mjs'; import { wrongNow } from './switch.mjs';
 
 // (its own file has one site and no environments, and it's in its own folder)
 const NAME = 'inflite2-next-gen1', HERE = { env: '' }, AT = '../tools/older', SEND = 'node tools/practice.mjs send --env next', DO = { late: 'late', stop: 'stop', back: 'back' };
@@ -45,9 +45,11 @@ export function words(site, said, o, made = said.made) {
   if (here.length || not.length) add('', `${here.length ? `${list(here)} ${here.length === 1 ? 'has' : 'have'} joined. ` : ''}${not.length ? `Nobody has joined as ${list(not, 'or')}: accept an invitation at ${site.origin} with that name to be them.` : ''}`.trim());
   const noted = Object.entries(said.noted).sort((a, b) => b[1] - a[1]); if (noted.length) add('', 'Since it was last asked:', ...noted.map(([k, n]) => `  - ${k}${n > 1 ? ` (${n} times)` : ''}`));
   if (made !== said.made) add('', `What’s on staging isn’t what’s here. To send this: ${SEND} --go`);
-  const moves = site.services.live.vars.MOVES ?? ''; if (said.did === 'fill' && MOVES.includes(o.area) && !moves.split(',').some((m) => m.trim().startsWith(`${o.area}:`))) add('', `Moving ${o.area} isn’t turned on for staging. Add ${o.area}:all to MOVES in services/live/wrangler.jsonc, under next, and release it there.`);
+  const moves = site.services.live.vars.MOVES ?? '', must = moves.split(',').some((m) => m.trim() === `${o.area}:must`); if (said.did === 'fill' && MOVES.includes(o.area) && !moves.split(',').some((m) => m.trim().startsWith(`${o.area}:`))) add('', `Moving ${o.area} isn’t turned on for staging. Add ${o.area}:must to MOVES in services/live/wrangler.jsonc, under next, and release it there.`);
   if (o.area === 'pages') { add('', `What to do with it: node tools/practice.mjs home --env next`); return lines.join('\n'); }
   if (o.area === 'accounts') { const look = 'node tools/older/accounts.mjs next'; add('', said.did === 'fill' ? `Now tell InFlite who’s there: ${look}. What to try with each of them: node tools/older/accounts.mjs list. Then: ${at} late --env next` : said.did === 'late' ? `Now look for who’s there again: ${look}` : said.did === 'stop' ? `Now bring people on the owner’s page, and see it wait. Then: ${at} back --env next` : 'Now bring people again on the owner’s page: nobody should be here twice.'); return lines.join('\n'); }
+  // (where it has to come there's nothing to press, and no going back)
+  if (must) { add('', said.did === 'fill' ? `Now open InFlite as each of them. It comes by itself, and ${page} says how far it’s got.${o.area === 'chat' ? ' Everyone’s move at one moment, once nobody’s missing.' : ''} Then: ${at} late --env next` : said.did === 'late' ? 'Now open InFlite as they would, and see it arrive.' : said.did === 'stop' ? `Now open InFlite as they would, and see it wait. Then: ${at} back --env next` : 'Now open InFlite as they would, and see it carry on: nothing should be there twice.'); return lines.join('\n'); }
   add('', said.did === 'fill' ? `${o.area === 'chat' ? `Now have it copied at ${page} as each of them, and compare the counts. Everyone’s chats move together, once the owner says so there.` : `Now move it at ${page}, and compare the counts.`} Then: ${at} late --env next` : said.did === 'late' ? `Now open InFlite as they would, and see it arrive. After going back at ${page}: ${at} back --env next` : said.did === 'stop' ? `Now move it at ${page}, and see it wait. Then: ${at} back --env next` : `Now move it again at ${page}: nothing should be there twice.`);
   return lines.join('\n');
 }
@@ -62,21 +64,19 @@ export const RUN = [
   ]],
   ['It’s refused', [`${SWITCH} --go says no, and names what’s Ada’s. Bring her across, move her things, and count them`, 'Leave one of Tom’s files not copied: it says no again, and names it. Copy it', 'Give it a token that may not edit Workers Routes (CLOUDFLARE_API_TOKEN): it says so, and nothing has changed']],
   ['Forward', [`${SWITCH} --go`, 'Each browser and the phone becomes InFlite 2 by itself, or the next time it’s opened. The tab with something typed waits until it’s left alone', 'What was waiting on each has arrived, once: count it. Tom’s note says it was changed in both. Somebody else’s store wasn’t opened', `${H}/auth/ and /account/ are still the older pages (a route with no Worker leaves the address to whoever has it)`, 'Notifications are still allowed, and nobody was asked twice', 'Write down what the Home Screen icon kept: signed in, notifications, what was stored', 'georgefarrowgreen.com, Fit Studio and Kitchen Diary open and sign in as they did']],
-  ['Back', [`${SWITCH} --back`, 'The older page opens again on every one, with nothing to clear', 'Change something in each']],
-  ['Forward again', [`${SWITCH} --go, and stop it with Ctrl+C between two routes. Look with node tools/switch.mjs next --look, then run it again: it ends as it should`, 'Count again. What was changed in between has arrived, and nothing’s there twice']],
-  ['It goes back by itself', [`${SWITCH} --back, then have the stand-in stop answering once it’s given: ${PRACTISE} pages stop --env next --after 20, and ${SWITCH} --go`, `It says what’s wrong and puts back what was there within half a minute. Then ${PRACTISE} pages back --env next, and forward once more`]],
+  ['One of each way in', ['Somebody with only a password, on a device that’s never been theirs: Carry on from the older InFlite shows them where to sign in, and brings them back', 'Somebody whose passkey is from the older address: the same, and they make a new one', 'Somebody who’s only opened InFlite 2’s first address, with a passkey made there: it signs them in here']],
+  ['If something’s wrong', ['Put the release before this one back out, with the address as it is: node tools/release.mjs next --back FILE. It answers here, and everyone who was in still is', 'Sign out and in again, and accept an invitation this release made', 'Send this release again: everything’s there, once']],
 ];
 export const run = () => `Giving ${H} to InFlite 2, as inflite.ai will be. Everyone in it is invented.\n\n${RUN.map(([title, all]) => `${title}\n${all.map((x) => `  [ ] ${x}.`).join('\n')}`).join('\n\n')}\n\nOnce every line is ticked: ${PRACTISE} home done --env next`;
-/** What the switch wrote down of each go at it on this machine says whether it went there, back and there again. Null when it did, or what's missing. */
-export function unseen(notes, now) {
-  const all = notes.filter((n) => n?.site === 'next' && n.step === 'home' && n.done && now - n.done < 14 * 864e5).sort((a, b) => a.done - b.done), first = all.findIndex((n) => !n.back), back = all.findIndex((n, i) => i > first && n.back), again = all.findIndex((n, i) => i > back && !n.back);
-  return first < 0 ? 'It hasn’t gone forward in the last fortnight, from this machine' : back < 0 ? 'It hasn’t gone back since' : again < 0 ? 'It hasn’t gone forward again since' : null;
-}
-/** Notes that it was practised, for tools/across.mjs to read. */
-export function seen({ state = STATE, now = Date.now(), say = console.log } = {}) {
-  const at = join(state, 'doors'); let notes = []; try { notes = readdirSync(at).filter((f) => f.startsWith('next-home-')).map((f) => { try { return JSON.parse(readFileSync(join(at, f), 'utf8')); } catch { return null; } }); } catch { /* none yet */ }
-  const lacks = unseen(notes, now); if (lacks) { say(`${lacks}, so it isn’t practised yet. The list: ${PRACTISE} home --env next`); return false; }
-  mkdirSync(state, { recursive: true }); writeFileSync(join(state, 'practice.json'), `${JSON.stringify({ home: now }, null, 2)}\n`); say('Written down. It’s good for a fortnight: node tools/ready.mjs live --switch home'); return true;
+/** Notes that it was practised, once it was: the switch wrote on staging that it went there and held, that was lately, it's by the release that's still out, and it's all as it should be now. On staging, where whoever gives the live address can read it (tools/practised.mjs), and nowhere else. */
+export async function seen({ now = Date.now(), run: by = wrangler, say = console.log, look = wrongNow, wait: rest = wait } = {}) {
+  const site = siteOf('next'), no = (why) => { say(`${why}\nSo it isn’t practised yet. The list: ${PRACTISE} home --env next`); return false; }, was = await readOf(site, by);
+  if (was === undefined) return no('What’s written down on staging of the practice couldn’t be read.'); if (!was) return no('The address hasn’t been given on staging and held, or it was given back since.'); if (!lately(was.held, now)) return no('It was given on staging more than a fortnight ago.');
+  const moved = await askOf(site, by)('identity', "SELECT at FROM settings WHERE k = 'moved_at'"); if (!moved?.length) return no(moved ? `${H} isn’t this InFlite’s any more.` : `Whether ${H} is this InFlite’s couldn’t be read.`);
+  const out = await sentAs(site, by); if (!out) return no('What staging’s release was sent from couldn’t be read.'); if (out.version !== was.version || out.mark !== was.mark) return no(`Another release has gone out on staging since. Give the address again with this one: ${SWITCH} --go`);
+  const bad = await look(site, 'home'); if (bad.length) return no(bad.join('\n'));
+  if (!await finished(site, was, now, { run: by, wait: rest })) return no('It couldn’t be written down on staging.');
+  say(`Written down on staging. It’s good until ${new Date(was.held + 14 * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' })}, for InFlite ${was.version} as it’s out there: node tools/ready.mjs live --switch home`); return true;
 }
 /** What a device keeps for itself, which only a page can put there. */
 export function pasted(script, say = console.log) { say(`Open ${siteOf('next').origin} signed in as Maya, before Astra has moved here, and paste this where the browser’s own tools take a line of script:\n\n${script}\n\nThen move Astra, open it, and see 46 rides in the career, the bike, and the ride round the lake to carry on with. Nothing should ever show the 900 rides that are somebody else’s.`); return true; }
@@ -111,5 +111,5 @@ export async function send(site, { run = wrangler, say = console.log, go = false
 }
 
 if (import.meta.main) {
-  try { const site = siteOf('next'), all = await areas(), o = asked(process.argv.slice(2), [...Object.keys(all), 'accounts']), ok = o.home ? (o.home === 'done' ? seen() : (console.log(run()), true)) : o.page ? pasted(all[o.page].page()) : o.send ? await send(site, o) : await practise(site, o); if (!ok) process.exitCode = 1; } catch (e) { console.error(e.message); process.exitCode = 2; }
+  try { const site = siteOf('next'), all = await areas(), o = asked(process.argv.slice(2), [...Object.keys(all), 'accounts']), ok = o.home ? (o.home === 'done' ? await seen() : (console.log(run()), true)) : o.page ? pasted(all[o.page].page()) : o.send ? await send(site, o) : await practise(site, o); if (!ok) process.exitCode = 1; } catch (e) { console.error(e.message); process.exitCode = 2; }
 }

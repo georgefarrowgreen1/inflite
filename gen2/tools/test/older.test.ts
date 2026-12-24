@@ -1,7 +1,7 @@
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path';
 import { build } from 'esbuild'; import { Miniflare, convertV4MiniflareOptions } from 'miniflare'; import type { Actor } from '@inflite/contract'; import { gen1Fetch, gen1Json } from '@inflite/server'; import { testActor } from '@inflite/server/testing.ts';
 import { adoptable, aliveOf } from '../../services/identity/src/gen1.ts'; import type { Env as Identity } from '../../services/identity/src/env.ts'; import { join as joins, who, world } from '../../services/identity/test/support/people.ts';
-import { GEN2_KEY } from '../../services/identity/test/support/gen1.ts'; import { siteOf, type Run } from '../cloud.mjs'; import { PRACTICE } from '../doors.mjs'; import { areas, listed } from '../older/gather.mjs'; import { json, memory, older, signedOut, TABLE, WAYS, type Area, type Said } from '../older/index.mjs'; import { asked, practise, run, RUN, seen, send, unseen, words } from '../practice.mjs'; import { jsonc } from '../source.mjs';
+import { GEN2_KEY } from '../../services/identity/test/support/gen1.ts'; import { siteOf, type Run } from '../cloud.mjs'; import { PRACTICE } from '../doors.mjs'; import { areas, listed, mark } from '../older/gather.mjs'; import { json, memory, older, signedOut, TABLE, WAYS, type Area, type Said } from '../older/index.mjs'; import { asked, practise, run, RUN, send, words } from '../practice.mjs'; import { jsonc } from '../source.mjs';
 
 const KEY = 'a-key-for-tests-only-0123456789abcdef', PUB = { kty: 'EC', crv: 'P-256', x: 'x', y: 'y' }, folder = resolve(import.meta.dirname, '../older');
 /** An area as they're written: notes with numbered versions, and a way of its own to go wrong. */
@@ -81,6 +81,14 @@ test('nothing is kept that the Worker’s own store would refuse, or that a call
 });
 
 /* ---- the areas that are here, and the Worker's file ---- */
+test('the page of notices is one, with every area’s own part of it, and each is turned off by itself', async () => {
+  const g = older(await areas(), { key: KEY }), a = await as(g); for (const area of ['weather', 'fitness', 'money']) await g.order({ area, do: 'fill' });
+  interface Page { weather: { brief: object | null; briefAt: string; places: { rain: boolean }[]; solar: { alert: boolean } }; fitness: { on: number; morning: boolean; at: number | null }; today: { on: boolean; at: number }; markets: { wrap: boolean; off: boolean } } const page = (body?: object) => gen1Json<Page>({ GEN1: g }, a, 'account', '/api/account/today/notify', body && { method: 'PATCH', body: JSON.stringify(body) });
+  const was = await page(); assert.deepEqual([was.weather.briefAt, !!was.weather.brief, was.weather.solar.alert, was.fitness, was.today.on, was.markets.off], ['06:45', true, true, { on: 0, morning: true, at: null }, false, false]);
+  await page({ fitness: { morning: false } }); await page({ weather: { brief: null, email: { brief: false } }, today: { on: false } }); await page({ markets: { alerts: false, wrap: false } });
+  const now = await page(); assert.deepEqual([now.weather.brief, now.fitness.morning, now.today.on, now.markets.off, now.markets.wrap], [null, false, false, true, false]); assert.equal(now.weather.places.filter((p) => p.rain).length, 1, 'rain is a switch of its own');
+  await g.order({ area: 'money', do: 'stop', as: '503', after: 0 }); await assert.rejects(page()); await g.order({ area: 'money', do: 'stop', as: 'half', after: 0 }); await assert.rejects(page()); await g.order({ area: 'money', do: 'back' }); assert.equal((await page()).fitness.morning, false);
+});
 test('every area here is whole, fills, changes, and can be put back', async () => {
   const all = await areas(), g = older(all, { key: KEY }); for (const [name, a] of Object.entries(all)) { for (const f of ['answers', 'seed', 'later'] as const) assert.equal(typeof a[f], 'function', `${name} has no ${f}`); for (const d of ['fill', 'late', 'back'] as const) await g.order({ area: name, do: d }); }
   const dir = mkdtempSync(join(tmpdir(), 'older-')); try { writeFileSync(join(dir, 'one.mjs'), 'export const answers = () => null;'); writeFileSync(join(dir, 'tool.mjs'), 'export const other = 1;'); assert.deepEqual(Object.keys(await areas(dir)), ['one']); } finally { rmSync(dir, { recursive: true }); }
@@ -99,11 +107,9 @@ test('it’s told what to do in words that can’t be mistaken, and only for sta
   for (const [s, why] of [['notes', /only ever practised on staging/], ['notes --env live', /only ever practised on staging/], ['--env next', /Say what to practise\. There’s files, notes and photo/], ['toys --env next', /nothing to practise for toys/], ['notes go --env next', /late, stop or back/], ['notes toString --env next', /late, stop or back/], ['notes late more --env next', /late, stop or back/],
     ['notes --go --env next', /Only send/], ['notes late --after 2 --env next', /are for stop/], ['notes stop --after x --env next', /how many after --after/], ['notes stop --times 0 --env next', /how many after --times/], ["notes stop --as a'b --env next", /Say how/], ['notes --force --env next', /--force isn’t/]] as const) assert.throws(() => a(s), why, s);
 });
-test('giving the address is practised from a list, and it’s only done once it’s gone there, back and there again', () => {
+test('giving the address is practised from a list', () => {
   const a = (l: string) => asked(l.split(' '), [...known, 'pages']); assert.deepEqual(a('home --env next'), { home: 'list' }); assert.deepEqual(a('home done --env next'), { home: 'done' }); for (const l of ['home stop --env next', 'home done now --env next', 'home --after 2 --env next']) assert.throws(() => a(l), /After home/); assert.throws(() => a('home'), /only ever practised on staging/);
   assert.match(run(), /Giving 1\.2-next\.inflite\.ai to InFlite 2/); assert.ok(RUN.flatMap(([, l]) => l).every((x) => run().includes(`  [ ] ${x}.\n`)));
-  const now = Date.UTC(2027, 3, 20), gone = (days: number, back = false, more = {}) => ({ site: 'next', step: 'home', done: now - days * 864e5, ...(back ? { back } : {}), ...more }); for (const [notes, why] of [[[], /hasn’t gone forward in/], [[gone(20), gone(19, true), gone(18)], /hasn’t gone forward in/], [[gone(3), null], /hasn’t gone back/], [[gone(3), gone(2, true)], /forward again/], [[gone(3), gone(2, true), gone(1, false, { done: null })], /forward again/], [[gone(3), gone(2, true), gone(1, false, { site: 'live' })], /forward again/], [[gone(1), gone(3), gone(2, true)], null]] as const) { const said = unseen([...notes], now); if (why) assert.match(said!, why); else assert.equal(said, null); }
-  const dir = mkdtempSync(join(tmpdir(), 'practice-')), lines: string[] = [], o = { state: dir, now, say: (l: string) => lines.push(l) }; try { assert.equal(seen(o), false); assert.ok(!existsSync(join(dir, 'practice.json'))); mkdirSync(join(dir, 'doors')); for (const [i, n] of [gone(3), gone(2, true), gone(1)].entries()) writeFileSync(join(dir, 'doors', `next-home-${i}.json`), JSON.stringify(n)); writeFileSync(join(dir, 'doors/next-home-9.json'), '{'); assert.ok(seen(o)); assert.deepEqual(JSON.parse(readFileSync(join(dir, 'practice.json'), 'utf8')), { home: now }); assert.match(lines.join(), /isn’t practised yet.*Written down/); } finally { rmSync(dir, { recursive: true }); }
 });
 /** Cloudflare's database, with the stand-in at the other end of it. `late`: how many times it's looked for before it answers. */
 const cloud = (g: ReturnType<typeof stand>, late = 0) => {
@@ -128,8 +134,13 @@ test('when it can’t, it says why and what to do', async () => {
 });
 test('it says when an area can’t be moved on staging yet', () => {
   const said: Said = { area: 'files', did: 'fill', words: null, holds: null, first: null, people: { maya: true, tom: true, ada: true }, noted: {} }, at = (MOVES?: string) => words({ ...site, services: { ...site.services, live: { ...site.services.live!, vars: MOVES === undefined ? {} : { MOVES } } } }, said, { area: 'files', do: 'fill' });
-  assert.match(at(), /Add files:all to MOVES/); assert.match(at('diary:all'), /Add files:all/); assert.doesNotMatch(at('diary:all, files:all'), /MOVES/); assert.match(at(), /Maya, Tom and Ada have joined\.\n/);
+  assert.match(at(), /Add files:must to MOVES/); assert.match(at('diary:ask'), /Add files:must/); assert.doesNotMatch(at('diary:ask, files:ask'), /MOVES/); assert.match(at(), /Maya, Tom and Ada have joined\.\n/);
   assert.match(words(site, { ...said, area: 'photo' }, { area: 'photo', do: 'fill' }), /^Filled photo, with files, which it’s part of\./);
+});
+test('where it has to come there’s nothing to press and no going back, so neither’s asked of whoever practises', () => {
+  const said = (area: string, did: Said['did']) => words(site, { area, did, words: null, holds: null, first: null, people: { maya: true, tom: true, ada: true }, noted: {} }, { area, do: did });
+  for (const area of ['diary', 'chat', 'mail']) for (const did of ['fill', 'late', 'stop', 'back'] as const) assert.doesNotMatch(said(area, did), /move it|going back|once the owner says|isn’t turned on/, `${area}, ${did}`);
+  assert.match(said('diary', 'fill'), /Now open InFlite as each of them\. It comes by itself, and https:\/\/2-next\.inflite\.ai\/settings\/moved says how far it’s got\./); assert.match(said('chat', 'fill'), /Everyone’s move at one moment, once nobody’s missing\./); assert.match(said('diary', 'back'), /nothing should be there twice/);
 });
 test('sending it says what it would do, stops for what’s missing, and changes nothing until it can be built', async () => {
   const trial = async (o: { dbs?: string[]; has?: (at: string) => string[] | null; bad?: string; go?: boolean } = {}) => {
@@ -158,4 +169,8 @@ test('on a real Worker: what’s left in its database is done once, whoever look
   const say = async (path: string, body: object) => await (await get(`/api/account/gen2/${path}`, { method: 'POST', headers: { 'x-gen2-key': KEY }, body: JSON.stringify(body) })).json() as { cookie: string }, id = crypto.randomUUID(); await say('create', { id, name: 'Maya', pub: PUB }); const { cookie } = await say('session', { id }), count = async () => await (await get('/api/count', { headers: { cookie: `__Secure-account=${cookie}` } })).json();
   assert.deepEqual(await count(), { n: 1, of: 1500 }); const late = await leave({ area: 'notes', do: 'late' }), wrong = await leave({ area: 'toys', do: 'fill' }), all = (await Promise.all(Array.from({ length: 12 }, count))) as { n: number }[]; assert.deepEqual(all.map((x) => x.n).sort((a, b) => a - b), Array.from({ length: 12 }, (_, i) => 102 + i), 'done once, before the next answer'); assert.equal((await came(late)).did, 'late'); assert.match((await came(wrong)).cannot!, /part for toys/);
   await mf.dispose(); mf = await start(); assert.deepEqual(await count(), { n: 114, of: 1500 });
+});
+
+test('its mark is the same whichever folder it’s read from, so what’s just been sent is known for what’s here', () => {
+  const from = process.cwd(), one = mark(); try { process.chdir(tmpdir()); assert.equal(mark(), one); } finally { process.chdir(from); }
 });

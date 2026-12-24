@@ -3,6 +3,7 @@ import type { AnswerOf } from '@inflite/contract';
 import type { WindPart } from '@inflite/ui';
 import { apart, lengthOf, type Line } from '@inflite/fit/route/line.ts';
 import { hourAt, wind, type Forecast, type Spot } from '@inflite/fit/route/sample.ts';
+import { chanceOf } from '../../../parts/sky.ts';
 import { addDays, cap, daysFrom, degrees, distance, instantOn, MIN, speed, timeAt, type Units } from '../../../parts/words.ts';
 
 export type Along = AnswerOf<'routes.along'>; type Hour = Along['spots'][number]['hours'][number];
@@ -48,7 +49,7 @@ const lightOf = ({ spots }: Pick<Along, 'spots'>) => ({ rise: spots.find((s) => 
 export function lookAt(r: Riding, start: number): Look {
   const all = forecasts(r), { zone, spots, warnings } = r.along, end = start + r.minutes * MIN, n = Math.max(1, Math.ceil(r.minutes / 15)), hours = Array.from({ length: n }, (_, i) => hourAt(all, r.distance * i / n, start + i * QUARTER)), had = hours.filter((h) => h !== null), temps = had.map((h) => h.temp);
   const wet = hours.map((h) => !!h?.rain), first = wet.indexOf(true), last = wet.lastIndexOf(true), share = wet.filter(Boolean).length / n, chance = Math.max(0, ...had.map((h) => h.chance ?? 0)), when = (i: number) => timeAt(zone, start + i * QUARTER), falls = had.filter((h) => h.rain).map((h) => h.sky), what = falls.includes('storm') ? 'storms' : falls.filter((s) => s === 'snow').length * 2 > falls.length ? 'snow' : 'rain', whole = wet.slice(first, last + 1).every(Boolean);
-  const rain = first < 0 ? chance >= 40 ? `a ${chance}% chance of rain` : 'dry' : !whole ? `${what} on and off` : first === 0 ? last === n - 1 ? `${what} all the way` : `${what} until ${when(last + 1)}` : last === n - 1 ? `${what} from ${when(first)}` : `${what} from ${when(first)} to ${when(last + 1)}`;
+  const rain = first < 0 ? chance >= 40 ? `${chanceOf(chance)} of rain` : 'dry' : !whole ? `${what} on and off` : first === 0 ? last === n - 1 ? `${what} all the way` : `${what} until ${when(last + 1)}` : last === n - 1 ? `${what} from ${when(first)}` : `${what} from ${when(first)} to ${when(last + 1)}`;
   const parts = partsOf(r, start), k = r.distance / (lengthOf(r.line) || 1), later = wind(r.line, all, start, r.minutes).filter((w) => !isLoop(r.line) || w.from * k >= r.distance / 2), { rise, set } = lightOf(r.along);
   return {
     start, end, time: timeAt(zone, start), known: had.length * 2 >= n, whole: had.length === n, temps: temps.length ? [Math.min(...temps), Math.max(...temps)] : null, rain, wet: share, chance, gust: Math.max(0, ...had.map((h) => h.gust ?? 0)), parts, home: later.reduce((m, w) => m + w.against, 0) / (later.length || 1),

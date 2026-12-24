@@ -1,7 +1,7 @@
 // What the first generation left here that isn't to be sent. The old Hive's conversations were left behind on purpose, but Ask keeps its own by the same
 // names, so before Ask first opens any they're put aside, under names nothing reads. And once everything's across, 30 days on, all of it goes.
 import { early, looks, type Left } from './names.ts';
-import { ownerless } from './places.ts';
+import { left as leftOver } from './places.ts';
 import { OUTBOX, STORE, UNSENT, asked, chatting, fits, markOf, opened, small, writers } from './read.ts';
 import { notes, type Notes } from './state.ts';
 import type { Done } from './send.ts';
@@ -56,5 +56,5 @@ export async function sweep({ left, notes: n, now, settled }: { left: Left; note
   const theirs = async (all: Promise<Map<string, unknown>>) => !old && [...(await all).keys()].some((a) => !mine.includes(a)), kept = [await theirs(chatting()) && 'inflight', await theirs(fits()) && 'fitness'];
   for (const s of left.stores) if ((s.startsWith(ASIDE) || ['fitness', 'inflite-notes', 'inflight'].includes(s)) && !kept.includes(s)) await away(s);
   // (places are offered, and nobody may have said yet)
-  const offered = old || await n.get('places said') || !ownerless().length; for (const k of Object.keys(localStorage)) if ((left.keys.includes(k) || k.startsWith(ASIDE)) && (offered || k !== 'wx:places')) key(k); for (const c of left.caches) { await caches.delete(c); gone.push(c); } return gone;
+  const offered = old || !(await leftOver(n)).length; for (const k of Object.keys(localStorage)) if ((left.keys.includes(k) || k.startsWith(ASIDE)) && (offered || k !== 'wx:places')) key(k); for (const c of left.caches) { await caches.delete(c); gone.push(c); } return gone;
 }

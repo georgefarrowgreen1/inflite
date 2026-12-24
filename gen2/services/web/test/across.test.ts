@@ -12,8 +12,19 @@ const quiet = async (f: () => Promise<void>) => { const old = console.error; con
 const SURE = 'delete my account', leaves = '2027-01-05T10:00:00Z', goes = (s: Stage, more: object = {}) => go(s, 'me.delete', { sure: SURE, ...more });
 const letters = (s: Stage) => s.asked.filter((a) => a.name === 'mail.notice').map((a) => a.call.body as unknown as { to: string; kind: string; values: object });
 test('deleting an account now: everywhere else first, the account last, then its streams', async () => {
-  const s = stage(); assert.equal((await goes(s, { now: true })).status, 200); await s.settle(); assert.deepEqual(s.names(), ['live.remove', 'mail.remove', 'chat.remove', 'chat.ties', 'core.remove', 'me.delete', 'live.end']); assert.ok(s.asked.every((a) => a.call.actor!.account === 'acc_test1'));
+  const s = stage(); assert.equal((await goes(s, { now: true })).status, 200); await s.settle(); assert.deepEqual(s.names(), ['live.remove', 'mail.remove', 'chat.remove', 'chat.ties', 'core.remove', 'me.delete', 'live.end', 'chat.remove', 'live.remove']); assert.ok(s.asked.every((a) => a.call.actor!.account === 'acc_test1'));
 });
+test('a page of theirs that opens as they go leaves nobody in Chat, whom everyone’s chats would wait for, and nothing begun in Live', () => quiet(async () => {
+  for (const how of ['now', 'the owner', 'the sweep'] as const) {
+    const s = stage({ actor: { role: 'owner', fresh: true } }), chat = new Set(['acc_kit', 'acc_test1']), live = new Set(chat), id = how === 'now' ? 'acc_test1' : 'acc_kit'; let fails = 1;
+    s.answers['people.remove'] = () => ({ leaves: null }); s.answers['identity.gone'] = () => ({ accounts: [id] });
+    // (one that was let in before they went is put in Chat again, after they were taken out of it)
+    s.answers['core.remove'] = () => { chat.add(id); live.add(id); return { ok: true }; }; s.answers['live.remove'] = (c) => { live.delete(c.actor!.account); return { ok: true }; }; s.answers['chat.remove'] = (c) => { if (!chat.has(id) || s.names().includes('core.remove') && fails-- > 0) return no('busy')(); chat.delete(c.actor!.account); return { ok: true }; };
+    if (how === 'now') assert.equal((await goes(s, { now: true })).status, 200); else if (how === 'the sweep') assert.deepEqual(await sweep(world(s.env, { waitUntil() {} }, OWN, s.oauth)), { removed: 1, failed: 0 });
+    else assert.equal((await s.go('/v2/owner/people/acc_kit', { method: 'DELETE', headers: { ...s.as('good'), origin: OWN, 'content-type': 'application/json' }, body: JSON.stringify({ sure: true, now: true }) })).status, 200);
+    for (let i = 0; i < 40 && (chat.has(id) || live.has(id)); i++) { await s.settle(); await new Promise((ok) => setTimeout(ok, 50)); } assert.deepEqual([chat.has(id), live.has(id)], [false, false], how);
+  }
+}));
 test('if one part can’t be deleted, the person is still here to try again', () => quiet(async () => {
   const s = stage(); s.answers['mail.remove'] = no('busy'); assert.equal(await codeOf(await goes(s, { now: true })), 'busy'); await s.settle(); assert.ok(!s.names().includes('me.delete')); assert.ok(!s.names().includes('core.remove'));
 }));
@@ -137,7 +148,7 @@ test('the sweep leaves what somebody who never came had said with their friends,
     const s = stage({ actor: { role: 'owner', fresh: true } }), here = new Set(['acc_kit', 'acc_tom']), w = world(s.env, { waitUntil() {} }, OWN, s.oauth), bodies = () => s.asked.filter((a) => a.name === 'chat.remove').map((a) => [a.call.actor!.account, a.call.body]); s.answers['people.remove'] = () => ({ leaves: null }); if (at) s.answers[at] = no('cannot');
     assert.equal((await s.go('/v2/owner/people/acc_kit', { method: 'DELETE', headers: { ...s.as('good'), origin: OWN, 'content-type': 'application/json' }, body: JSON.stringify({ sure: true, now: true }) })).status, 200); await s.settle(); const hand = bodies().at(-1); if (hand) assert.deepEqual(hand, ['acc_kit', { never: true }], `${at}`);
     s.answers['identity.gone'] = () => ({ accounts: [...here], never: [...here].filter((id) => id === 'acc_kit') }); if (at) assert.deepEqual(await sweep(w), { removed: 0, failed: 2 }); if (at) delete s.answers[at]; s.asked.length = 0; s.answers['identity.remove'] = (c) => { here.delete(c.actor!.account); return { ok: true }; };
-    assert.deepEqual(await sweep(w), { removed: 2, failed: 0 }); assert.deepEqual(bodies(), [['acc_kit', { never: true }], ['acc_tom', undefined]], `${at}`); assert.deepEqual(await sweep(w), { removed: 0, failed: 0 });
+    assert.deepEqual(await sweep(w), { removed: 2, failed: 0 }); assert.deepEqual(bodies(), [['acc_kit', { never: true }], ['acc_kit', { never: true }], ['acc_tom', undefined], ['acc_tom', undefined]], `${at}`); assert.deepEqual(await sweep(w), { removed: 0, failed: 0 });
   }
 }));
 
@@ -225,11 +236,11 @@ test('someone deleting their account is parted from everyone while core still kn
   const s = stage(), c = pretend(s); s.answers['chat.remove'] = () => { c.tie(TOM, ME, { friends: false }); return { ok: true }; }; assert.equal((await goes(s, { now: true })).status, 200); assert.deepEqual(c.core, ['parted acc_tom acc_test1']); assert.ok(s.names().indexOf('people.parted') < s.names().indexOf('core.remove'));
 });
 test('core stumbling over that is told again before it forgets them, and not after, or it would keep someone who’s gone', () => quiet(async () => {
-  const s = stage(), c = pretend(s), up = s.answers['people.parted']!; let down = 1; s.answers['chat.remove'] = () => { c.tie(TOM, ME, { friends: false }); return { ok: true }; }; s.answers['people.parted'] = (x) => down-- > 0 ? no('busy')() : up(x);
+  const s = stage(), c = pretend(s), up = s.answers['people.parted']!; let down = 1, friends = true; s.answers['chat.remove'] = () => { if (friends) c.tie(TOM, ME, { friends: friends = false }); return { ok: true }; }; s.answers['people.parted'] = (x) => down-- > 0 ? no('busy')() : up(x);
   assert.equal((await goes(s, { now: true })).status, 200); await s.settle(); assert.deepEqual(c.core, ['parted acc_tom acc_test1']); assert.ok(s.names().lastIndexOf('people.parted') < s.names().indexOf('core.remove')); assert.equal(c.owed.size, 0);
 }));
 test('more chats than can be deleted in one go are gone on with, before anything after them', () => quiet(async () => {
-  const s = stage(); let left = 2; s.answers['chat.remove'] = () => left-- > 0 ? no('broken')() : { ok: true }; assert.equal((await goes(s, { now: true })).status, 200); assert.equal(said(s, 'chat.remove').length, 3); assert.ok(s.names().lastIndexOf('chat.remove') < s.names().indexOf('core.remove'));
+  const s = stage(); let left = 2; s.answers['chat.remove'] = () => left-- > 0 ? no('broken')() : { ok: true }; assert.equal((await goes(s, { now: true })).status, 200); assert.deepEqual(s.names().filter((n) => ['chat.remove', 'core.remove', 'me.delete'].includes(n)), ['chat.remove', 'chat.remove', 'chat.remove', 'core.remove', 'me.delete', 'chat.remove']);
 }));
 test('if Chat can’t delete its part, the person is still here to try again', () => quiet(async () => { const s = stage(); s.answers['chat.remove'] = no('busy'); assert.equal(await codeOf(await goes(s, { now: true })), 'busy'); assert.ok(!s.names().includes('core.remove') && !s.names().includes('me.delete')); }));
 

@@ -10,12 +10,12 @@ type Reach = AnswerOf<'identity.reach'>; type World = Awaited<ReturnType<typeof 
 const rows = async (w: World, sql: string) => (await w.env.DB.prepare(sql).all<Record<string, unknown>>()).results;
 /** Ada, with a phone and a laptop, each answering as the test says; and Tom, whose InFlite this is. */
 async function ready(o: { devices?: string[]; reach?: Partial<Reach> } = {}) {
-  const letters: { to: string; kind: string; values: Record<string, string> }[] = [], how = { post: null as Refused | null, reach: { name: 'Ada', email: 'ada@mail.example', owner: 'acc_tom', zone: 'Europe/London', quiet: '', off: [], ride: null, ...o.reach } as Reach };
-  const w = await world({ identity: { 'identity.reach': () => how.reach }, mail: { 'mail.notice': (c) => { if (how.post) throw how.post; letters.push(c.body as never); return { ok: true }; } } }), says: Record<string, number> = {}, heard: { on: string; title: string; at: number; ttl: number }[] = [], subs: Record<string, Awaited<ReturnType<typeof browser>>> = {};
+  const from: string[] = [], letters: { to: string; kind: string; values: Record<string, string> }[] = [], how = { post: null as Refused | null, reach: { name: 'Ada', email: 'ada@mail.example', owner: 'acc_tom', zone: 'Europe/London', quiet: '', off: [], ride: null, ...o.reach } as Reach };
+  const w = await world({ identity: { 'identity.reach': () => how.reach }, mail: { 'mail.notice': (c) => { if (how.post) throw how.post; letters.push(c.body as never); from.push(c.origin); return { ok: true }; } } }), says: Record<string, number> = {}, heard: { on: string; title: string; at: number; ttl: number }[] = [], subs: Record<string, Awaited<ReturnType<typeof browser>>> = {};
   w.web.answer = async (u, i) => { const on = new URL(u).pathname.split('/').pop()!, status = says[on] ?? 201; if (status === 0) throw new Error('nobody there'); if (status < 300) heard.push({ on, title: (await subs[on]!.read(i.body as Uint8Array<ArrayBuffer>)).title, at: w.now(), ttl: Number(new Headers(i.headers).get('ttl')) }); return new Response('', { status }); };
   const add = async (name: string, a: Actor = w.ada, access = name) => { subs[name] = await browser(`https://fcm.googleapis.com/fcm/send/${name}`); await w.t.ok({ ...a, access: `ses_${access}` }, 'push.on', { body: { ...subs[name]!.sub, device: name } }); };
   for (const n of o.devices ?? ['phone', 'laptop']) await add(n); await w.pass(1000);
-  return { w, how, letters, says, heard, add, subs, list: () => w.t.ok({ ...w.ada, access: 'ses_phone' }, 'push.list'), seen: async () => w.t.ok(w.ada, 'push.seen', { body: { ids: (await w.t.ok(w.ada, 'push.list')).missed.map((m) => m.id) } }), say: (title: string, kind: NoticeKind = 'reminder', tag?: string, until?: string) => tell(w.env, w.deps, 'acc_ada', { title, url: '/x', ...tag ? { tag } : {} }, { kind, ...until ? { until } : {} }) };
+  return { w, how, from, letters, says, heard, add, subs, list: () => w.t.ok({ ...w.ada, access: 'ses_phone' }, 'push.list'), seen: async () => w.t.ok(w.ada, 'push.seen', { body: { ids: (await w.t.ok(w.ada, 'push.list')).missed.map((m) => m.id) } }), say: (title: string, kind: NoticeKind = 'reminder', tag?: string, until?: string) => tell(w.env, w.deps, 'acc_ada', { title, url: '/x', ...tag ? { tag } : {} }, { kind, ...until ? { until } : {} }) };
 }
 
 /* ---- devices ---- */
@@ -29,6 +29,10 @@ test('gone, refused and out of reach: each says so, and what one of them had isn
 test('a device that’s failing since a day goes on saying since when, however often its app opens', async () => {
   const x = await ready({ devices: ['phone'] }); x.says.phone = 403; await x.say('One'); await hush(() => x.w.pass(1000)); const [a] = await rows(x.w, 'SELECT failing FROM devices'); await x.w.pass(DAY); await x.w.t.ok(x.w.ada, 'push.on', { body: x.subs.phone!.sub }); await x.say('Two'); await hush(() => x.w.pass(1000)); assert.deepEqual((await rows(x.w, 'SELECT failing FROM devices')), [a]);
   await x.w.t.ok(x.w.tom, 'push.on', { body: x.subs.phone!.sub }); assert.deepEqual(await rows(x.w, 'SELECT account, failing, why, sent FROM devices'), [{ account: 'acc_tom', failing: null, why: null, sent: null }], 'someone else’s now: it begins again');
+});
+test('an email live sends by itself leads to where the front door last said InFlite is, as mail holds it to', async () => {
+  const at = async (say: string | null, old = 0) => { const x = await ready({ devices: ['phone'] }); x.w.env.ORIGINS = 'https://2.inflite.ai,https://inflite.ai'; x.w.env.ORIGIN = 'https://2.inflite.ai'; if (say) await x.w.t.ok({ ...sys(x.w.ada), account: 'acc_inflite' }, 'older.keep', { body: { parts: [{ part: 'home', n: 0, say }] } }); await x.w.pass(old); x.says.phone = 410; await x.say('Signed in on a laptop', 'account', 'access'); await hush(() => x.w.pass(1000)); assert.equal(x.letters.length, 1, 'it was sent'); return x.from[0]; };
+  assert.equal(await at('https://inflite.ai'), 'https://inflite.ai'); assert.equal(await at('https://2.inflite.ai'), 'https://2.inflite.ai'); assert.equal(await at(null), '', 'mail has one of its own for that'); assert.equal(await at('https://inflite.ai', 2 * HOUR), '', 'nor on an old word');
 });
 test('a reminder that reached nobody is kept and shown, until it’s cleared', async () => {
   const x = await ready(); Object.assign(x.says, { phone: 410, laptop: 0 }); await x.say('Tablets'); await hush(() => x.w.pass(1000)); assert.deepEqual((await x.list()).missed, [], 'one of them may still get it'); await hush(() => x.w.pass(3 * HOUR));
@@ -120,6 +124,8 @@ test('a check that failed says so, and never makes the next one fail', async () 
 test('how many are still told by the older one of what lives here', async () => {
   const x = await ready(), put = (area: string, account: string, was: object, state = 'moved', step = 'done') => x.w.env.DB.prepare('INSERT INTO moves (account, area, part, state, step, was, started) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1)').bind(account, area, `${area}1`, state, step, JSON.stringify(was)).run(), telling = async () => (await x.w.t.ok(sys(x.w.tom), 'live.health')).telling;
   await put('files', 'acc_ada', {}); await put('money', 'acc_ada', { hushed: true }); await put('chat', 'acc_ada', {}, 'moving'); assert.equal(await telling(), 0); await put('money', 'acc_tom', {}); await put('diary', 'acc_tom', {}, 'moved', 'hush'); assert.equal(await telling(), 2);
+  // (of somebody with none of it there it has nothing to tell, so they never keep it going)
+  await put('money', 'acc_leo', { bare: true }, 'moved', 'hush'); await put('chat', 'acc_leo', { bare: true }, 'moved', 'hush'); await put('fitness', 'acc_leo', { bare: true }); assert.equal(await telling(), 2); await put('fitness', 'acc_ada', { bare: false }); assert.equal(await telling(), 3);
 });
 
 /* ---- leaving, and staying after all ---- */

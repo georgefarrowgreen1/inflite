@@ -94,7 +94,7 @@ test('it asks where the app would', () => { assert.equal(newestAt('cht_1', SOME)
 interface Shown { title: string; body?: string; tag: string; data: { url: string }; close(): void }
 /** sw.js as a browser runs it, with what it's shown, and `chat` in place of sw-chat.ts. */
 function worker(chat?: (m: Sent) => Promise<Sent>) {
-  const on: Record<string, (e: unknown) => void> = {}, src = readFileSync(join(import.meta.dirname, '../public/sw.js'), 'utf8').replace('__FILES__', '[]'); let up: Shown[] = []; const all: string[] = [], ran: string[] = [];
+  const on: Record<string, (e: unknown) => void> = {}, src = readFileSync(join(import.meta.dirname, '../public/sw.js'), 'utf8').replace("'__APP__'", '"InFlite"').replace('__FILES__', '[]'); let up: Shown[] = []; const all: string[] = [], ran: string[] = [];
   const registration = { getNotifications: async (o?: { tag?: string }) => up.filter((n) => !o?.tag || n.tag === o.tag), async showNotification(title: string, o: Omit<Shown, 'title' | 'close'>) { const n: Shown = { title, ...o, tag: o.tag ?? '', close() { up = up.filter((x) => x !== n); } }; up = [...up.filter((x) => !n.tag || x.tag !== n.tag), n]; all.push(`${title}: ${o.body}`); } };
   const self: Record<string, unknown> = { addEventListener: (t: string, f: (e: unknown) => void) => { on[t] = f; }, registration, clients: { matchAll: async () => [] } };
   new Function('self', 'caches', 'fetch', 'location', 'setTimeout', 'importScripts', src)(self, {}, () => Promise.reject(new Error('none')), { origin: 'https://in.example' }, setTimeout, (f: string) => { ran.push(f); if (!chat) throw new Error('it isn’t there'); self.chatNotice = chat; });

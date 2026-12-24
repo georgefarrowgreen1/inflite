@@ -10,6 +10,10 @@ test('an address carries its parts, safely', () => {
 test('a dropped connection is tried again with the same key', async () => {
   const a = answers(new TypeError('gone'), json({ ok: true })); await a.call('journal.undo', { params: { id: 'jrn_1' } }); assert.equal(a.sent.length, 2); assert.ok(a.sent[0]!.init.headers['idempotency-key']); assert.equal(a.sent[0]!.init.headers['idempotency-key'], a.sent[1]!.init.headers['idempotency-key']); assert.deepEqual(a.reached, [true]);
 });
+test('whose page it is goes with what’s asked, as it was when it was asked, and nothing’s said while that’s nobody', async () => {
+  let who: string | undefined = 'acc_ada'; const sent: Record<string, string>[] = [], call = caller({ who: () => who, fetch: async (_, init) => { sent.push(init.headers as Record<string, string>); if (sent.length === 1) { who = 'acc_tom'; throw new TypeError('gone'); } return json({ ok: true }); } });
+  await call('journal.undo', { params: { id: 'jrn_1' } }); who = undefined; await call('me.get'); assert.deepEqual(sent.map((h) => h['x-account']), ['acc_ada', 'acc_ada', undefined], 'tried again, it’s still the first one’s');
+});
 test('no connection says so, and a sign-in is never sent twice', async () => {
   const a = answers(new TypeError(), new TypeError()); await assert.rejects(a.call('me.get'), (e: CallFailed) => e.code === 'offline'); assert.deepEqual(a.reached, [false]);
   const b = answers(new TypeError()); await assert.rejects(b.call('signin.finish', { body: {} as never }), (e: CallFailed) => e.code === 'offline'); assert.equal(b.sent.length, 1);

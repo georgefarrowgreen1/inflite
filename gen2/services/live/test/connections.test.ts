@@ -3,7 +3,7 @@ import { Refused, SignedOut, TryLater, connector, fields, type Item, type Pull }
 import { challenge } from '../src/oauth.ts'; import { event, tokens, world } from './stand.ts';
 const quiet = async (f: () => Promise<unknown>) => { const old = console.error, said: string[] = []; console.error = (x: unknown) => { said.push(String(x)); }; try { await f(); } finally { console.error = old; } return said; };
 const code = (r: { ok: boolean; error?: { code: string } } | { ok: true }) => 'error' in r && r.error ? r.error.code : 'ok';
-const MIN = 60e3, HOUR = 60 * MIN;
+const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 test('signing in to a service: the right address, PKCE, and a state that works once, here, for this', async () => {
   const w = await world(), go = await w.t.ok(w.ada, 'connections.start', { params: { id: 'cloud' }, body: {} }), u = new URL(go.url!), q = u.searchParams, state = q.get('state')!;
@@ -59,6 +59,11 @@ test('failing waits longer each time, says so after three, and starts afresh onc
   const w = await world(); let ok = true; const at: number[] = [], from: (string | null)[] = []; w.does.pull = async ({ since }) => { if (ok) return { items: [event('a')], cursor: '9' }; at.push(w.now()); from.push(since); throw new Error('nonsense: ada@secret.example'); }; await w.cloud(); await w.pass(1000); ok = false;
   const said = await quiet(() => w.pass(20 * HOUR)); assert.ok(!said.join().includes('secret.example'), 'what broke may be someone’s'); const gaps = at.slice(1).map((t, i) => Math.round((t - at[i]!) / 1000)); assert.ok(gaps[0]! < gaps[1]! && gaps[1]! < gaps[2]! && gaps[5]! > 1200, gaps.join()); assert.ok(Math.max(...gaps) <= 6 * 3600); assert.equal(from[0], '9'); assert.equal(from[4], '9'); assert.equal(from[5], null);
   const s = await w.state('cloud'); assert.equal(s.state, 'failing'); assert.match(s.note!, /couldn’t read/); ok = true; await w.pass(7 * HOUR); assert.equal((await w.state('cloud')).state, 'on');
+});
+test('the older InFlite away: its things are asked for every ten minutes at most, as a move may be waiting. Signed out there, they’re asked for again as soon as they’ve been', async () => {
+  const w = await world(), gen1 = { id: 'g', cookie: 'c', bearer: 'b' }, ada = { ...w.ada, gen1 }, at: number[] = []; w.actors.acc_ada = ada; const old = w.deps.connectors.find((c) => c.id === 'gen1-notes')!, pull = old.pull; let why: (() => Error) | null = () => new TryLater(120);
+  old.pull = async (c) => { at.push(w.now()); if (why) throw why(); return pull!(c); }; const visit = () => w.t.ok({ ...ada, via: 'system' }, 'live.sync'); await visit(); await w.pass(12 * HOUR);
+  const gaps = at.slice(1).map((t, i) => t - at[i]!); assert.ok(at.length > 60 && Math.max(...gaps) <= 11 * MIN, String(Math.max(...gaps) / MIN)); why = () => new SignedOut(); await w.pass(2 * DAY); const n = at.length; await w.pass(HOUR); assert.ok(at.length - n <= 1, 'less often: it’s for them to do'); why = null; const m = at.length; await visit(); await w.pass(10e3); assert.equal(at.length, m + 1);
 });
 test('a service that asks InFlite to wait is left alone that long, by its own address and nobody’s else', async () => {
   const w = await world(); let hits = 0; w.does.pull = async ({ api }) => { await api.get('https://api.cloud.example/events'); return { items: [], cursor: null }; }; await w.cloud(); w.web.answer = () => { hits++; return new Response('', { status: 429, headers: { 'retry-after': '7200' } }); }; await w.pass(119 * MIN); assert.equal(hits, 1); await w.pass(20 * MIN); assert.equal(hits, 2);
@@ -174,7 +179,9 @@ test('a message leaves through its mailbox once, and mail hears how it went', as
 });
 test('deleting an account leaves nothing, and signs out of what it was connected to', async () => {
   const w = await world(); w.does.pull = async () => ({ items: [event('a')], cursor: '1' }); await w.cloud(); await w.pass(1000); const s = w.socket('acc_ada', 'ses_1'), sys = { ...w.ada, via: 'system' as const }; const dump = JSON.stringify(await w.t.ok(sys, 'live.export')); assert.match(dump, /"id":"cloud"/); assert.ok(!/a1|r1|k1\./.test(dump));
-  await w.t.ok(sys, 'live.remove'); assert.equal(s.closed, 4001); assert.ok(w.out.some((o) => o.url.endsWith('/revoke'))); for (const t of ['connections', 'log', 'devices', 'hooks', 'oauth']) assert.equal((await w.env.DB.prepare(`SELECT count(*) n FROM ${t}`).first<{ n: number }>())!.n, 0, t); assert.equal(w.object('acc_ada').alarm, null);
+  await w.t.ok(sys, 'live.remove'); assert.ok(w.out.some((o) => o.url.endsWith('/revoke'))); for (const t of ['connections', 'log', 'devices', 'hooks', 'oauth']) assert.equal((await w.env.DB.prepare(`SELECT count(*) n FROM ${t}`).first<{ n: number }>())!.n, 0, t); assert.equal(w.object('acc_ada').alarm, null);
+  // (they're signed in until identity has forgotten them, so they're told once it has, and not before)
+  assert.deepEqual([s.closed, s.said.filter((n) => n.t === 'signed-out').length], [null, 0]); await w.t.ok(sys, 'live.end', { body: {} }); assert.equal(s.closed, 4001); assert.deepEqual(s.said.at(-1), { t: 'signed-out' }); assert.equal(w.object('acc_ada').alarm, null);
 });
 
 /* ---- a reading that’s stopped part way ---- */

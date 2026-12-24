@@ -1,6 +1,6 @@
 // What several screens say, said once: which things are news, where a thing opens from its name alone, and an answer's words.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import type { Item } from '@inflite/contract'; import { NOT_LATELY, cameInto, foundThere, forThem, forgetInvite, joinSaid, keepInvite, keptInvite, olderSite, type There } from '../src/parts/coming-in.ts'; import { hrefOf, kindName, kindOf } from '../src/parts/kinds.ts'; import { worthSaying } from '../src/parts/said.ts'; import { askedHere, backParts, didSaid, earlierDays, latelySaid, movedSaid, newKeyUntil, openedBy, sixIn, toOpen } from '../src/parts/coming-back.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
+import type { Item } from '@inflite/contract'; import { oldPlace } from '@inflite/contract/old.ts'; import { FROM_WEATHER, NOT_LATELY, backTo, cameInto, foundThere, forThem, forgetInvite, joinSaid, keepInvite, keptInvite, olderSite, type There } from '../src/parts/coming-in.ts'; import { hrefOf, kindName, kindOf } from '../src/parts/kinds.ts'; import { worthSaying } from '../src/parts/said.ts'; import { askedHere, backParts, didSaid, earlierDays, latelySaid, movedSaid, newKeyUntil, openedBy, sixIn, toOpen } from '../src/parts/coming-back.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
 
 type Because = NonNullable<Item['because']>; const because = (by: Because['by'], title: string): Because => ({ by, title, at: '2026-12-21T09:00:00Z' }) as Because;
 test('a card says why only when it’s news', () => {
@@ -56,7 +56,10 @@ test('a clock that’s wrong here doesn’t stop someone who’s just signed in 
   assert.equal(foundThere(there(), there({ name: 'Tom', same: false, at: '2026-12-23T08:59:00Z' }), 'Maya', late), 'carry', 'whoever was there before them says nothing about theirs');
 });
 test('the older InFlite is offered only where a sign-in there can be seen from here', () => {
-  assert.equal(olderSite('2.inflite.ai', false), 'https://inflite.ai/auth'); assert.equal(olderSite('2.inflite.ai', true), null, 'the iPhone app doesn’t share Safari’s'); assert.equal(olderSite('2-next.inflite.ai', false), null, 'staging has none'); assert.equal(olderSite('inflite.ai', false), null, 'its own pages have gone from there');
+  assert.equal(olderSite('2.inflite.ai', false), 'https://inflite.ai/auth'); assert.equal(olderSite('2.inflite.ai', true), null, 'the iPhone app doesn’t share Safari’s'); assert.equal(olderSite('2-next.inflite.ai', false), null, 'staging has none'); assert.equal(olderSite('inflite.ai', true), null); assert.equal(olderSite('1.2-next.inflite.ai', false), null);
+  // (its sign-in stays where it was when inflite.ai is this InFlite's, and brings them back to it. All it's for there: nobody can use the code it brings)
+  const u = new URL(olderSite('inflite.ai', false)!); assert.equal(u.origin + u.pathname, 'https://inflite.ai/auth/'); assert.match(u.hash, /^#signin=today&ask=[A-Za-z0-9_-]{43}$/); assert.deepEqual(oldPlace('today', '/', '#signin=a-code&name=Max'), { to: '/signin' }, 'and what it brings opens the way in here');
+  assert.equal(olderSite('inflite.ai', false, true), 'https://inflite.ai/auth', 'to show it’s them, it’s where they can sign out first: signed in there already, they’d only be sent straight back');
 });
 test('an invitation is kept until it’s used, even where a browser keeps nothing', () => {
   const real = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage'), kept = new Map<string, string>(), put = (value: unknown) => Object.defineProperty(globalThis, 'sessionStorage', { value, configurable: true });
@@ -100,4 +103,8 @@ test('an earlier key’s days are counted from the one it runs out on', () => {
   assert.deepEqual(earlierDays('2027-04-21T09:00:00Z', SPRING, LONDON), { until: '21 April', began: '22 March' }); assert.equal(newKeyUntil(SPRING, LONDON), '21 April');
   // (the clocks go forward between the two: just after midnight on one, and not yet midnight on the other)
   assert.deepEqual(earlierDays('2027-04-20T23:30:00Z', SPRING, LONDON), { until: '21 April', began: '21 March' });
+});
+test('somebody Weather sent here goes back to its own address, by a word that can only mean that', () => {
+  assert.deepEqual(['inflite.ai', '2.inflite.ai', '2-next.inflite.ai', '1.2-next.inflite.ai'].map((h) => backTo(h, FROM_WEATHER)), ['https://weather.inflite.ai', 'https://weather.inflite.ai', 'https://1-weather.2-next.inflite.ai', 'https://1-weather.2-next.inflite.ai']);
+  for (const odd of ['', '?for=', '?for=mail', '?for=Weather', '?for=//elsewhere.example', '?for=https://elsewhere.example', '?to=weather']) assert.equal(backTo('inflite.ai', odd), null, odd); assert.equal(backTo('localhost', FROM_WEATHER), null);
 });

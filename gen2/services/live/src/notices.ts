@@ -7,7 +7,7 @@
 import { Refused, type Actor, type AnswerOf, type NoticeKind } from '@inflite/contract';
 import { gen1Json, hashText, iso, keep, ms, reveal, type Handlers } from '@inflite/server';
 import { nextAt } from './clock.ts';
-import { notify, stands, type Went } from './push.ts';
+import { FOR, leaves, notify, stands, type Went } from './push.ts';
 import { trouble } from './running.ts';
 import { enqueue, tellAll } from './tell.ts';
 import { mayMail } from './may-mail.ts';
@@ -57,15 +57,15 @@ const POST = 'email';
 /** What's emailed as well when it's about their account's safety, by its tag, and which letter it is. */
 const SAFETY: Record<string, 'security' | 'leaving' | 'running'> = { access: 'security', trusted: 'security', leaving: 'leaving', running: 'running' };
 /** Someone who has a device here, or had one that stopped by itself. Anyone else has chosen not to be told, and nothing is kept to show them. */
-const wants = async (env: Env, account: string, now: number) => !!await env.DB.prepare('SELECT 1 x FROM devices WHERE account = ?1 UNION ALL SELECT 1 FROM lost WHERE account = ?1 AND at > ?2 LIMIT 1').bind(account, now - 30 * DAY).first();
+const wants = async (env: Env, account: string, now: number, weather: boolean) => !!await env.DB.prepare(`SELECT 1 x FROM devices WHERE account = ?1${FOR(weather)} UNION ALL SELECT 1 FROM lost WHERE account = ?1 AND at > ?2${FOR(weather)} LIMIT 1`).bind(account, now - 30 * DAY).first();
 /** A note from the queue: it goes now, it waits, or it doesn't go. (`tries` is there once it has been judged, and it isn't again) */
 export async function arrive(env: Env, d: Deps, j: Push): Promise<void> {
   // (a reminder from yesterday is no use to anyone, nor is rain that has started)
   const { account, note, at } = j, now = d.now(), tries = (j.tries ?? 0) + 1; if (now - at > DAY || note.until && ms(note.until) <= now) return;
   if (j.only === POST) return post(env, d, j);
-  if (j.tries === undefined) { const v = await ruled(env, d, account, note); if (v === 'drop') return; if (v !== 'go') { if (await wants(env, account, now)) await hold(env, d, account, note, at, v); return; } }
-  const went = await notify(env, d, account, note, at, j.only), later = went.filter((w) => w.went === 'later');
-  if (later.length && tries < TRIES) await enqueue(env, later.map((w) => ({ body: { ...j, tries, only: w.hash }, delaySeconds: Math.max(w.seconds ?? 0, backoff(tries, d.random(), 30)) })));
+  if (j.tries === undefined) { const v = await ruled(env, d, account, note); if (v === 'drop') return; if (v !== 'go') { if (await wants(env, account, now, note.kind === 'weather')) await hold(env, d, account, note, at, v); return; } }
+  const went = await notify(env, d, account, note, at, { one: j.only, held: j.held, last: tries >= TRIES, again: (asked = 0) => Math.max(asked, backoff(tries, d.random(), 30)) }), later = went.filter((w) => w.went === 'later');
+  if (later.length && tries < TRIES) await enqueue(env, later.map((w) => ({ body: { ...j, tries, only: w.hash, held: w.held }, delaySeconds: w.seconds })));
   else for (const w of later) await stands(env, account, w, now);
   const reached = went.some((w) => w.went === 'sent'), safety = SAFETY[note.tag ?? ''];
   if (reached && j.only) await found(env, j);
@@ -74,7 +74,9 @@ export async function arrive(env: Env, d: Deps, j: Push): Promise<void> {
   await nobody(env, d, j); if (safety) await post(env, d, { ...j, tries: 0 });
 }
 /** Whether another device has had it, or may yet: one that has let it down since is `failing`. (`made` is when its app last said so, which may be since) */
-const others = async (env: Env, j: Push) => !!await env.DB.prepare('SELECT 1 x FROM devices WHERE account = ?1 AND (sent >= ?2 OR made <= ?2 AND failing IS NULL) LIMIT 1').bind(j.account, j.at).first();
+const others = async (env: Env, j: Push) => !!await env.DB.prepare(`SELECT 1 x FROM devices WHERE account = ?1 AND (sent >= ?2 OR made <= ?2 AND failing IS NULL)${FOR(j.note.kind === 'weather')} LIMIT 1`).bind(j.account, j.at).first();
+/** Where InFlite was when the front door last looked, which it does every ten minutes (services/web/src/older.ts): nothing here can see that for itself. '' when it hasn't said lately, and mail takes no address but one of InFlite's own. */
+const homeOfMail = async (env: Env, now: number) => await env.DB.prepare("SELECT say FROM older_seen WHERE part = 'home' AND at > ?1").bind(now - 60 * MIN).first<string>('say').catch(() => null) ?? '';
 /** Emails a note about their account's safety: only to an address that's proved to be theirs, once, and never more than a few a day, unless it's that their account is going. */
 async function post(env: Env, d: Deps, j: Push): Promise<void> {
   const { account, note } = j, now = d.now(), tries = (j.tries ?? 0) + 1, kind = SAFETY[note.tag ?? '']; if (!env.MAIL || !kind) return; const key = `post:${await hashText(`${j.at} ${note.tag} ${note.title}`)}`, db = env.DB;
@@ -82,7 +84,7 @@ async function post(env: Env, d: Deps, j: Push): Promise<void> {
     const { email } = (await asking(env.IDENTITY, system(account), 'identity.reach')).body; if (!email) return;
     // (kept where a write's own key is, which goes after a day. One that was begun and never said to have gone is sent again)
     if (!await db.prepare("INSERT INTO once (account, key, route, hash, at) SELECT ?1, ?2, 'mail.notice', '', ?3 WHERE ?6 OR (SELECT count(*) FROM once WHERE account = ?1 AND route = 'mail.notice' AND at > ?4 AND key <> ?2) < ?5 ON CONFLICT (account, key) DO UPDATE SET at = ?3 WHERE reply IS NULL AND at < ?3 - 60000 RETURNING key").bind(account, key, now, now - DAY, LETTERS, kind === 'leaving' ? 1 : 0).first()) return;
-    const { title, body = '', url } = note; await asking(env.MAIL, system(account), 'mail.notice', { body: { to: email, kind, values: kind === 'security' ? { title, body, url } : { title, body } } });
+    const { title, body = '', url } = note; await asking(env.MAIL, system(account), 'mail.notice', { origin: await homeOfMail(env, now), body: { to: email, kind, values: kind === 'security' ? { title, body, url } : { title, body } } });
     await db.prepare("UPDATE once SET reply = '{}' WHERE account = ?1 AND key = ?2").bind(account, key).run();
   } catch (e) {
     await db.prepare('DELETE FROM once WHERE account = ?1 AND key = ?2').bind(account, key).run(); if (!(e instanceof Refused)) broke('post', e);
@@ -115,7 +117,7 @@ const had = async (env: Env, j: Push) => (await kept(env, j.account, 'waits = 0 
 async function found(env: Env, j: Push) { const ids = (await had(env, j)).filter((k) => k.held === null).map((k) => k.id); if (ids.length) await without(env, j.account, ids).run(); }
 /** It reached no device, and won't: it's kept to show them, once. (What waited and came as one is kept already, each by itself) */
 async function nobody(env: Env, d: Deps, j: Push) {
-  const now = d.now(), { account, note, at } = j; if (note.tag === 'held' || !await wants(env, account, now)) return; const before = await had(env, j);
+  const now = d.now(), { account, note, at } = j; if (note.tag === 'held' || !await wants(env, account, now, note.kind === 'weather')) return; const before = await had(env, j);
   await env.DB.batch([before.length ? env.DB.prepare('UPDATE missed SET held = NULL WHERE account = ?1 AND id = ?2').bind(account, before[0]!.id) : env.DB.prepare('INSERT INTO missed (account, at, note, waits) VALUES (?1, ?2, ?3, 0)').bind(account, at, await keepNote(env, account, note)), older(env, account, now)]);
 }
 /** Keeps one until it may come. A newer one with the same tag takes its place, as it would on the device; and so does the same one, if this was stopped halfway and is done again. */
@@ -133,21 +135,24 @@ export async function reword(env: Env, account: string, tag: string, title: stri
 }
 /** "3 messages, 1 email, 1 about money" */
 const COUNTS: [NoticeKind, one: string, many: string][] = [['chat', 'message', 'messages'], ['mail', 'email', 'emails'], ['money', 'about money', 'about money'], ['weather', 'about the weather', 'about the weather'], ['fitness', 'about training', 'about training'], ['space', 'about things you share', 'about things you share']];
-function asOne(all: Kept[]): Note {
+/** Several that waited, as one. When it's all the weather, it's a notice of that. */
+function asOne(all: Kept[], weather = false): Note {
   const say = COUNTS.flatMap(([kind, one, many]) => { const n = all.filter((k) => k.note.kind === kind).length; return n ? [`${n} ${n === 1 ? one : many}`] : []; });
-  return { title: `${all.length} notifications while ${all.every((k) => k.held === 'ride') ? 'you were out' : 'it was quiet'}`, body: say.join(', '), url: PAGE, tag: 'held', kind: 'account' };
+  return { title: `${all.length} notifications while ${all.every((k) => k.held === 'ride') ? 'you were out' : 'it was quiet'}`, body: say.join(', '), url: weather ? '/weather' : PAGE, tag: 'held', kind: weather ? 'weather' : 'account' };
 }
 /** The timer `held`: judges what's waiting again, and says when to look next. */
 export async function release(env: Env, d: Deps, account: string): Promise<number | null> {
   const now = d.now(), all = await waiting(env, account); if (!all.length) return null;
-  if (!await wants(env, account, now)) { await without(env, account, all.map((k) => k.id)).run(); return null; }
+  if (!await wants(env, account, now, true)) { await without(env, account, all.map((k) => k.id)).run(); return null; }
   // (two with one tag that came at once: the newer. And one that has waited for more than a day is only shown to them)
   const twice = new Set(all.filter((k, i) => k.note.tag && all.slice(i + 1).some((o) => o.note.tag === k.note.tag)).map((k) => k.id)), old = all.filter((k) => !twice.has(k.id) && now - k.at > DAY), left = all.filter((k) => !twice.has(k.id) && now - k.at <= DAY);
   const them = left.length ? await themOf(env, account, left.some((k) => k.note.kind === 'mail')).catch((e) => { if (e instanceof Refused) return undefined; throw e; }) : null; if (them === undefined) return now + RIDE;
   const gone = [...twice], go: Kept[] = []; let next = Infinity;
   for (const k of left) { const v = judge(k.note, them!, now); if (v === 'go') go.push(k); else if (v === 'drop') gone.push(k.id); else next = Math.min(next, lookAt(v, now)); }
   // (the queue has it before they're marked: stopped between the two it comes again and takes the first one's place, and is never lost)
-  if (go.length) await enqueue(env, [{ body: go.length === 1 ? { do: 'push', account, note: go[0]!.note, at: go[0]!.at, tries: 0 } : { do: 'push', account, note: asOne(go), at: now, tries: 0 } }]);
+  // (Weather by itself says what waited of the weather, and InFlite the rest)
+  const apart = go.some((k) => k.note.kind === 'weather') && !!await env.DB.prepare('SELECT 1 x FROM devices WHERE account = ?1 AND only IS NOT NULL LIMIT 1').bind(account).first(), sets = apart ? [go.filter((k) => k.note.kind === 'weather'), go.filter((k) => k.note.kind !== 'weather')].filter((s) => s.length) : go.length ? [go] : [];
+  if (sets.length) await enqueue(env, sets.map((s) => ({ body: s.length === 1 ? { do: 'push', account, note: s[0]!.note, at: s[0]!.at, tries: 0 } : { do: 'push', account, note: asOne(s, apart && s[0]!.note.kind === 'weather'), at: now, tries: 0 } })));
   await env.DB.batch([without(env, account, gone), env.DB.prepare('UPDATE missed SET waits = 0 WHERE account = ?1 AND id IN (SELECT value FROM json_each(?2))').bind(account, JSON.stringify([...old, ...go].map((k) => k.id))), older(env, account, now)]);
   return next === Infinity ? null : next;
 }
@@ -169,13 +174,13 @@ async function choices(env: Env, actor: Actor) {
 type Listed = AnswerOf<'push.list'>;
 export const noticeViews = (d: Deps): Pick<Handlers<'live', Env>, 'push.list' | 'push.test' | 'push.seen'> => ({
   'push.list': async (c) => {
-    const db = c.env.DB, now = d.now(), [on, off] = await db.batch<Record<string, never>>([db.prepare('SELECT hash, name, access, made, sent, failing FROM devices WHERE account = ?1 ORDER BY made, hash').bind(c.mine), db.prepare('SELECT hash, name, at FROM lost WHERE account = ?1 AND at > ?2 ORDER BY at, hash').bind(c.mine, now - 30 * DAY)]) as unknown as [{ results: { hash: string; name: string; access: string | null; made: number; sent: number | null; failing: number | null }[] }, { results: { hash: string; name: string; at: number }[] }];
-    const devices: Listed['devices'] = on.results.map((r) => ({ id: r.hash, name: r.name, here: !!r.access && r.access === c.actor.access, made: iso(r.made), ...r.sent === null ? {} : { sent: iso(r.sent) }, state: r.failing === null ? 'ok' as const : 'failing' as const }));
+    const db = c.env.DB, now = d.now(), [on, off] = await db.batch<Record<string, never>>([db.prepare('SELECT hash, name, access, made, sent, failing, only, also FROM devices WHERE account = ?1 ORDER BY made, hash').bind(c.mine), db.prepare('SELECT hash, name, at, only FROM lost WHERE account = ?1 AND at > ?2 ORDER BY at, hash').bind(c.mine, now - 30 * DAY)]) as unknown as [{ results: { hash: string; name: string; access: string | null; made: number; sent: number | null; failing: number | null; only: 'weather' | null; also: number | null }[] }, { results: { hash: string; name: string; at: number; only: 'weather' | null }[] }];
+    const devices: Listed['devices'] = on.results.map((r) => ({ id: r.hash, name: r.name, here: !!r.access && r.access === c.actor.access, made: iso(r.made), ...r.sent === null ? {} : { sent: iso(r.sent) }, state: r.failing === null ? 'ok' as const : 'failing' as const, ...r.only ? { only: r.only } : r.also ? { weather: 'also' as const } : leaves(r, on.results) ? { weather: 'left' as const } : {} }));
     // (`made` of one that's lost is when it stopped)
     const missed = (await kept(c.env, c.mine, 'waits = 0 AND at > ?2 ORDER BY at DESC, id DESC LIMIT ?3', now - WEEK, SHOWN)).map(({ id, at, held, note: { title, body, url } }) => ({ id: String(id), at: iso(at), title, ...body ? { body } : {}, url, why: held ?? 'lost' as const }));
-    return { devices: [...devices, ...off.results.map((r) => ({ id: r.hash, name: r.name, here: false, made: iso(r.at), state: 'lost' as const }))], missed };
+    return { devices: [...devices, ...off.results.map((r) => ({ id: r.hash, name: r.name, here: false, made: iso(r.at), state: 'lost' as const, ...r.only && { only: r.only } }))], missed };
   },
   // (sent straight away, not by the queue: they're looking)
-  'push.test': async (c) => ({ devices: (await notify(c.env, d, c.mine, { title: 'It works', body: 'Notifications from InFlite reach this device.', url: PAGE, tag: 'test', kind: 'account' }, d.now())).map(({ hash, name, went }: Went) => ({ id: hash, name, went })) }),
+  'push.test': async (c) => ({ devices: (await notify(c.env, d, c.mine, { title: 'It works', body: 'Notifications from InFlite reach this device.', url: PAGE, tag: 'test', kind: 'account' }, d.now(), { all: true })).map(({ hash, name, went }: Went) => ({ id: hash, name, went })) }),
   'push.seen': async (c) => { await c.env.DB.prepare('DELETE FROM missed WHERE account = ?1 AND waits = 0 AND id IN (SELECT CAST(value AS INTEGER) FROM json_each(?2))').bind(c.mine, JSON.stringify(c.body.ids)).run(); return { ok: true as const }; },
 });

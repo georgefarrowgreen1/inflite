@@ -24,12 +24,13 @@ test('everything the first generation has is copied, starts again and lets someb
 
 test('an address is given while the first generation runs, but for the ways in that stay its own, and it’s given back at once', { skip, timeout: 420_000 }, () => inside(async (at) => {
   const P = 21_000 + Math.floor(Math.random() * 115) * 100, two = [['web', 60], ['doors', 61]].map(([n, p]) => http.createServer((_q, r) => r.end(`InFlite 2, ${n}`)).listen(P + Number(p), '127.0.0.1')); let out = '';
-  const kid = spawn(process.execPath, [join(root, 'tools/gen1.mjs'), '--no-seed'], { env: { ...process.env, GEN1_REGISTRY: '', GEN1_ROUTES: '', GEN1_PORT: String(P), GEN1_STATE: at, GEN1_DOORS: 'home,weather', GEN1_GEN2: `web=${P + 60},doors=${P + 61}` }, stdio: ['ignore', 'pipe', 'pipe'] }), off = new Promise((r) => kid.on('close', r)); for (const s of [kid.stdout, kid.stderr]) s.on('data', (d) => { out = (out + d).slice(-4000); });
+  const kid = spawn(process.execPath, [join(root, 'tools/gen1.mjs'), '--no-seed'], { env: { ...process.env, GEN1_REGISTRY: '', GEN1_ROUTES: '', GEN1_PORT: String(P), GEN1_STATE: at, GEN1_DOORS: 'home,weather,chat', GEN1_GEN2: `web=${P + 60},doors=${P + 61}` }, stdio: ['ignore', 'pipe', 'pipe'] }), off = new Promise((r) => kid.on('close', r)); for (const s of [kid.stdout, kid.stderr]) s.on('data', (d) => { out = (out + d).slice(-4000); });
   const who = (host: string, path = '/') => new Promise<string>((ok, no) => { http.get({ host: '127.0.0.1', port: P, path, headers: { Host: `${host}:${P}` }, agent: false }, (r) => { let t = ''; r.on('data', (c) => { t += c; }); r.on('end', () => ok(/^InFlite 2, (\w+)$/.exec(t)?.[1] ?? (r.statusCode! < 500 ? 'gen1' : `${r.statusCode} ${t.slice(0, 80)}`))); }).on('error', no); });
   const ask = () => Promise.all([who('ifl.test'), who('ifl.test', '/v2/version'), who('ifl.test', '/auth'), who('ifl.test', '/account'), who('weather.ifl.test'), who('weather.ifl.test', '/api/weather/me'), who('chat.ifl.test'), who('auth.ifl.test')]);
   try {
     for (let i = 0; !existsSync(join(at, 'up')); i++) { assert.ok(i < 300 && kid.exitCode === null, out); await new Promise((r) => setTimeout(r, 1000)); }
-    assert.deepEqual(await ask(), ['web', 'web', 'gen1', 'gen1', 'doors', 'gen1', 'gen1', 'gen1']);
+    // (Weather is by itself at its address, and Chat's only leads on to InFlite)
+    assert.deepEqual(await ask(), ['web', 'web', 'gen1', 'gen1', 'web', 'gen1', 'doors', 'gen1']);
     writeFileSync(join(at, 'doors'), ''); assert.deepEqual(await ask(), Array(8).fill('gen1')); writeFileSync(join(at, 'doors'), 'home'); assert.deepEqual(await ask(), ['web', 'web', 'gen1', 'gen1', 'gen1', 'gen1', 'gen1', 'gen1']);
   } finally { kid.kill('SIGTERM'); await off; for (const s of two) s.close(); }
 }));

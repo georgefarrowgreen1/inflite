@@ -55,6 +55,42 @@ describe('what it comes to', () => {
   });
 });
 
+// One press for everything uses it here only if nothing's different, so what's said to differ is all that anybody's asked about.
+describe('what they’d want to see before it’s used here', () => {
+  type A = Awaited<ReturnType<Stage['carry']>>; const within = (a: A) => { assert.ok(a.differs, 'it’s always said'); assert.ok(a.differs.every((x) => a.left.includes(x)), 'and is some of what’s said in all'); return a.differs; };
+  /** the same ride twice there and once here, so that form isn't the same */
+  const apart = async (s: Stage) => { await s.ride('s900', at(-2, 8) + 5e3, { watts: 170 }); await s.until('copy', 'checked'); const item = await s.one<string>("SELECT item FROM carried WHERE ref = 'g101'"); await s.run("UPDATE carried SET item = ?1 WHERE ref = 's900'", item); await s.run("UPDATE fit_sources SET item = ?1 WHERE ref = '900'", item); s.wait(HOUR); };
+  test('nothing’s different: it’s used at once', async () => { const s = await stage(); await five(s); assert.deepEqual(within(await s.until('copy', 'checked')), []); await s.until('here', 'on', { agreed: true }); assert.equal((await s.list()).activities.length, 5); });
+  test('what isn’t the same is said, and with no word from them since, nothing’s switched, however often it’s asked', async () => {
+    const s = await stage(); await five(s); await apart(s); const a = await s.until('copy', 'checked'); assert.deepEqual(within(a).map((x) => /^Your form today comes out at/.test(x)), [true]); assert.equal(a.stuck, 0);
+    for (let i = 0; i < 4; i++) { const b = await s.carry('here', { agreed: true }); assert.equal(b.state, 'checked'); assert.equal(within(b).length, 1); s.wait(HOUR); } await assert.rejects(s.list()); assert.equal(await s.one("SELECT json_extract(kept, '$.step') FROM crossings"), null); assert.equal(await s.one("SELECT count(*) FROM homes"), 0); await s.until('here', 'on'); assert.equal((await s.list()).activities.length, 5, 'and it is once they’ve said so');
+  });
+  test('one that’s come to differ since it was last counted is found by the asking itself', async () => {
+    const s = await stage(); await five(s); assert.deepEqual(within(await s.until('copy', 'checked')), []); await apart(s); const a = await s.until('here', 'checked', { agreed: true }); assert.equal(within(a).length, 1); await assert.rejects(s.list());
+  });
+  test('a file that differs, a route with a gap in it, and a week planned otherwise are all said', async () => {
+    const s = await stage(); await five(s); await s.wrong('second', { times: null }); assert.deepEqual(within(await s.until('copy', 'checked', { turns: 300 })), ['5 files came across differently each time.']); const w = await whole(), a = await w.until('copy', 'checked'); assert.ok(within(a).some((x) => /^Your plan comes out differently here for/.test(x)), a.left.join('\n')); assert.ok(a.left.length > a.differs!.length);
+  });
+  test('a plan whose days there haven’t been read here can’t be compared, and that’s said: nothing’s switched till they’ve looked, or it can be', async () => {
+    const UNSEEN = 'Your plan couldn’t be compared with the older InFlite’s. Once it’s here, the plan is made again.', w = await whole(), planned = "owner = 'acc_maya' AND source = 'gen1-fitness' AND ref LIKE 'plan:%'"; assert.ok(await w.one(`SELECT count(*) FROM items WHERE ${planned}`)); assert.ok(!within(await w.until('copy', 'checked')).includes(UNSEEN));
+    await w.run(`UPDATE items SET deleted = 1 WHERE ${planned}`); w.wait(HOUR); assert.ok(within(await w.until('copy', 'checked')).includes(UNSEEN)); assert.equal((await w.carry('here', { agreed: true })).state, 'checked'); assert.equal(await w.one('SELECT count(*) FROM homes'), 0);
+    // (a programme that's over has nothing to come on either side, so there's nothing to say)
+    const s = await stage(); await five(s); s.settle(); const me = s.state.get('me/maya') as { ver: number; data: object }; s.state.put('me/maya', { ...me, data: { ...me.data, rhythm: null, swaps: {}, plan: { id: 'sportive', start: at(-400, 0), at: at(-400, 9) } } }); assert.deepEqual((await s.until('copy', 'checked')).left.filter((x) => /plan/i.test(x)), []);
+  });
+  test('what stays there as it was always going to, what they took out themselves, and what they’ve left behind aren’t', async () => {
+    const s = await stage(); await five(s); s.settle(); s.outings(); const a = await s.until('copy', 'checked'); assert.ok(a.left.some((x) => /clubs stay in the older InFlite/.test(x))); assert.ok(a.left.some((x) => /saved posts stay/.test(x))); assert.ok(!within(a).some((x) => /stay in the older InFlite/.test(x)), a.differs!.join('\n'));
+    const t = await stage(); await five(t); await t.until('here', 'on'); const [one] = (await t.list()).activities; await t.core.ok(t.me, 'items.remove', { params: { id: one!.id }, query: { version: (await t.item(one!.id))!.version } }); await t.until('back', 'back'); t.wait(HOUR); const b = await t.until('copy', 'checked'); assert.ok(!within(b).some((x) => /removed/.test(x)));
+    const u = await stage(); await five(u); await u.wrong('second', { times: null, after: 0 }); await u.until('copy', 'checked', { turns: 300 }); const c = await u.until('copy', 'checked', { without: true, turns: 300 }); assert.ok(c.left.some((x) => /stayed behind/.test(x)), c.left.join('\n')); assert.ok(!within(c).some((x) => /stayed behind/.test(x)));
+  });
+  test('a switch that’s begun is finished, whatever’s come to differ since: half of it here would be worse', async () => {
+    const s = await stage(); await five(s); await s.until('copy', 'checked'); const prepare = s.db.prepare.bind(s.db); let quiet = false; s.db.prepare = (sql: string) => { if (/^SELECT 1 FROM items WHERE owner.* LIMIT 1$/.test(sql)) { quiet = true; throw new Error('D1 went quiet'); } return prepare(sql); };
+    for (let i = 0; i < 40 && !quiet; i++) await s.carry('here', { agreed: true }).then((a) => { if (a.state === 'checked') assert.deepEqual(a.differs, []); s.wait(Math.max(1, a.next ?? 1) * 1000); }, () => {}); assert.equal(quiet, true); s.db.prepare = prepare; s.wait(4 * MIN); s.alter('g101', { name: 'Named since' }); assert.deepEqual((await s.carry('copy')).differs, []); await s.until('here', 'on', { agreed: true }); assert.equal((await s.list()).activities.length, 5);
+  });
+  test('two asked at once: the one that finds the other at it doesn’t say it’s been checked', async () => {
+    const s = await stage(); await five(s); await s.until('copy', 'checked'); s.wait(HOUR); const both = await Promise.all([s.carry('copy'), s.carry('here', { agreed: true })]); for (const a of both) if (a.state === 'checked') within(a); assert.ok(both.some((a) => a.state === 'copying'), both.map((a) => a.state).join()); await s.until('here', 'on', { agreed: true }); assert.equal((await s.list()).activities.length, 5);
+  });
+});
+
 describe('the switch', () => {
   test('nothing shows until it’s here, and then all of it does, each ride once', async () => {
     const s = await whole(), before = await s.alive(), kept = new Map(await Promise.all(s.acts.map(async (a) => [a.id, (await s.by('gen1-fitness', a.id)).id] as const)));

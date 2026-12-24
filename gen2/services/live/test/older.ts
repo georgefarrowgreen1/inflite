@@ -56,6 +56,7 @@ export async function moving(o: { moves?: string; at?: string; keyed?: boolean; 
   };
   const older: Older = {
     there: async (_api, part) => ask('there', part, () => { const all = [...there.all.get(part as Kind)!.values()]; return { refs: all.map((r) => [r.ref, iso(r.updated)] as [string, string]), count: there.count[part as Kind] ?? all.length, left: 0, ...part === 'gen1-reminders' ? { bells: all.map(bell) } : {} }; }),
+    few: async (_api, part) => ask('few', part, () => { const n = there.count[part as Kind] ?? there.all.get(part as Kind)!.size; return n > 100 ? null : n; }),
     hush: toll(false), speak: toll(true), toHush: (all) => all.filter((b) => b.open && b.on), toWake: (all, silenced, now) => all.filter((b) => b.open && !b.on && silenced.has(b.ref) && b.due !== null && b.due > +now),
     imported: async () => ask('imported', undefined, () => { const mine = there.cals.filter((c) => !c.url); return { calendars: mine.map((c) => ({ id: c.id, name: c.name, refs: feedOf(c).map((f) => f.ref) })), items: mine.flatMap(feedOf), until: '2028-01-26' }; }),
     linkId: (url) => `calendar-link~${[...url].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0) >>> 0, 7).toString(16).padStart(8, '0')}`,
@@ -134,7 +135,7 @@ export async function moving(o: { moves?: string; at?: string; keyed?: boolean; 
   const ada = () => w.actors.acc_ada!, sys = () => ({ ...ada(), via: 'system' as const }); if (o.device !== false) await w.t.ok(w.ada, 'push.on', { body: (await browser()).sub });
   const x = {
     w, old, older, links, items, came, homes, out, rules, journal, said, ada,
-    count: () => n, stopAt: (k: number) => { stopAt = n + k; }, stops: () => stopped,
+    /** for more of core than is here: counted, and stopped at, as the rest is */ tick, count: () => n, stopAt: (k: number) => { stopAt = n + k; }, stops: () => stopped,
     async visit() { await w.t.ok(sys(), 'live.sync'); }, async pass(ms: number) { console.error = (l: string) => { said.push(String(l)); }; try { await w.pass(ms); } finally { console.error = real; } },
     async move() { const { moves } = await w.t.ok(ada(), 'moves.list'); return moves.find((m) => m.id === 'diary')!; }, async part(id: Kind) { return (await x.move()).parts.find((p) => p.id === id)!; }, async states() { return Object.fromEntries((await x.move()).parts.map((p) => [p.name, p.state])); },
     async was(part: Kind): Promise<Record<string, any>> { const r = await db.prepare("SELECT was FROM moves WHERE part = ?1 AND account = 'acc_ada'").bind(part).first<{ was: string }>(); return JSON.parse(r?.was ?? '{}'); },

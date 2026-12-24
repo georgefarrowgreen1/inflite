@@ -3,29 +3,31 @@ import { Component, type ComponentChildren, type ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { computed, effect, signal } from '@preact/signals';
 import { Banner, Button, Empty, Frame, Line, Stack, Text, Title, Toasts, Waiting, say, useNarrow, whenWide, type SideLink } from '@inflite/ui';
+import { NAME } from './alone.ts';
 import { follow, held, home } from './chat/home.ts';
-import { afresh, call, failed, kept, load, me, onLive, online, problems, refresh, state, useRoute, waiting, written } from './data.ts';
+import { afresh, call, failed, kept, load, me, onLive, online, pause, problems, refresh, state, useRoute, waiting, written } from './data.ts';
 import { older } from './older.ts';
+import type { Met } from './parts/must.tsx';
 import type { OlderSheet } from './parts/older.tsx';
 import type { ReportSheet } from './parts/report.tsx';
 import { useFaces } from './parts/faces.ts';
 import { holding, whenFree } from './parts/hold.ts';
-import { useMayMail } from './parts/may-mail.tsx';
+import { useMayMail } from './parts/mail-access.ts';
 import { loadWaits } from './parts/waits.ts';
 import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roomy, upPane, type ScreenName, type ScreenProps, type Shown, type Where } from './router.ts';
 
 /* ---- screens, each fetched when it's first wanted ---- */
 /** One whose file gives null hasn't been made yet: its address is here for what will use it, and says there's nothing at it. */
 type Screen = ComponentType<ScreenProps>;
-const screens: Record<ScreenName, () => Promise<{ default: Screen | null }>> = {
+const screens: Record<ScreenName, () => Promise<{ default: Screen | null }>> = INFLITE_ALONE ? { welcome: () => import('./screens/welcome.tsx'), weather: () => import('./screens/weather.tsx'), 'not-found': () => import('./screens/not-found.tsx') } as unknown as typeof screens : {
   welcome: () => import('./screens/welcome.tsx'), day: () => import('./screens/day.tsx'), week: () => import('./screens/week.tsx'), month: () => import('./screens/month.tsx'), item: () => import('./screens/item.tsx'), people: () => import('./screens/people.tsx'), person: () => import('./screens/person.tsx'), chat: () => import('./screens/chat.tsx'),
   'chat-gen1': () => import('./screens/chat-gen1.tsx'), 'ask-link': () => import('./screens/ask-link.tsx'),
   library: () => import('./screens/library.tsx'), bin: () => import('./screens/library/bin.tsx'), note: () => import('./screens/note.tsx'), trip: () => import('./screens/trip.tsx'), space: () => import('./screens/space.tsx'), ask: () => import('./screens/ask.tsx'), weather: () => import('./screens/weather.tsx'), fitness: () => import('./screens/fitness.tsx'), record: () => import('./screens/record.tsx'), astra: () => import('./screens/astra.tsx'), money: () => import('./screens/money.tsx'), mail: () => import('./screens/mail.tsx'),
   settings: () => import('./screens/settings.tsx'), connections: () => import('./screens/connections.tsx'), access: () => import('./screens/access.tsx'), allow: () => import('./screens/allow.tsx'), about: () => import('./screens/about.tsx'), contact: () => import('./screens/contact.tsx'), stayed: () => import('./screens/stayed.tsx'), leaving: () => import('./screens/leaving.tsx'), 'not-found': () => import('./screens/not-found.tsx'),
 };
-follow({ who: computed(() => me.value?.account ?? null), ask: async () => (await call('chat.start')).home, heard: onLive, kept, pause: (ms) => new Promise((ok) => setTimeout(ok, ms)), now: Date.now });
+if (!INFLITE_ALONE) follow({ who: computed(() => me.value?.account ?? null), ask: async () => (await call('chat.start')).home, heard: onLive, kept, pause, now: Date.now });
 /** A chat is drawn by the older InFlite's screen until chats live here, and changes over where it is, once that has nothing in hand (`stays`). Null while it's being found out. */
-const drawnBy = (name: ScreenName, stays = held.value): ScreenName | null => name === 'chat' ? home.value && (home.value === 'here' && !stays ? 'chat' : 'chat-gen1') : name;
+const drawnBy = (name: ScreenName, stays = held.value): ScreenName | null => !INFLITE_ALONE && name === 'chat' ? home.value && (home.value === 'here' && !stays ? 'chat' : 'chat-gen1') : name;
 const here = new Map<ScreenName, Screen | null>(), arrived = signal(0), missing = signal<ReadonlySet<ScreenName>>(new Set());
 const isMissing = (name: ScreenName, is: boolean) => { const now = new Set(missing.peek()); if (now.has(name) !== is) { now[is ? 'add' : 'delete'](name); missing.value = now; } };
 /** What's here or on its way, fetched once however many ask for it; and what someone's looking at the place of, as only for that may the page be opened again. */
@@ -38,9 +40,9 @@ function fetchScreen(name: ScreenName): Promise<void> {
 /** When there's nothing better to do. */
 export const idle = (go: () => void) => { if ('requestIdleCallback' in globalThis) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500); };
 // (a chat's comes after those, whenever it's known which it is, and the other if that changes)
-const quiet = signal(false); effect(() => { const by = quiet.value ? drawnBy('chat', false) : null; if (by) void fetchScreen(by); });
+const quiet = signal(false); if (!INFLITE_ALONE) effect(() => { const by = quiet.value ? drawnBy('chat', false) : null; if (by) void fetchScreen(by); });
 /** The four places and an item, once the first screen is up, so that opening them is instant. Then what this device was told goes on being told to it. */
-export const getReady = () => idle(() => { void (async () => { for (const n of ['day', 'people', 'library', 'ask', 'item', 'person', 'note'] as ScreenName[]) { await load.able(); await fetchScreen(n); if (missing.peek().has(n)) break; } quiet.value = true; await (await load.later(() => import('./notices.ts'))).stayOn(); })().catch(() => {}); });
+export const getReady = () => idle(() => { void (async () => { if (!INFLITE_ALONE) for (const n of ['day', 'people', 'library', 'ask', 'item', 'person', 'note'] as ScreenName[]) { await load.able(); await fetchScreen(n); if (missing.peek().has(n)) break; } quiet.value = true; await (await load.later(() => import('./notices.ts'))).stayOn(); })().catch(() => {}); });
 
 /** What's there in place of a screen, under its name. An open item's column has none of its own. */
 const Instead = ({ title, children }: { title?: string; children?: ComponentChildren }) => title ? <Stack><Title title={title} />{children}</Stack> : <>{children}</>;
@@ -58,7 +60,7 @@ function Broken({ title, what, onAgain }: { title?: string; what: string; onAgai
   const [Report, got] = useState<ReportSheet | null>(null), [open, set] = useState(false); useEffect(() => { void load.later(() => import('./parts/report.tsx')).then((m) => got(() => m.default), () => {}); }, []);
   return <Instead title={title}><Empty title="This screen stopped working" action={<Line><Button onClick={onAgain}>Open it again</Button>{Report && <Button kind="plain" onClick={() => set(true)}>Report it</Button>}<WayOut /></Line>}>Nothing you’ve saved is lost.</Empty>{Report && open && <Safe of="report" or={<Text live>The report couldn’t be opened.</Text>}><Report of={{ kind: 'problem', broke: what }} onClose={() => set(false)} /></Safe>}</Instead>;
 }
-function Show({ of, pane = false }: { of: Shown; pane?: boolean }) {
+export function Show({ of, pane = false }: { of: Shown; pane?: boolean }) {
   arrived.value; const by = drawnBy(of.screen), Inner = by ? here.get(by) : undefined, lost = !!by && missing.value.has(by);
   // (one that didn't come when it was fetched ahead is on its way again, until it's known that it won't)
   useEffect(() => { if (!by) return; looking.add(by); isMissing(by, false); void fetchScreen(by); return () => { looking.delete(by); }; }, [by]);
@@ -76,15 +78,14 @@ function Later<P extends object>({ from, give, children }: { from: () => Promise
   const [Of, got] = useState<ComponentType<P> | null>(null), or = <>{children}</>; useEffect(() => { void from().then((m) => got(() => m.default), () => {}); }, []); return Of ? <Safe of="" or={or}><Of {...give}>{children}</Of></Safe> : or;
 }
 const many = (n: number) => n === 1 ? '1 change' : `${n} changes`;
-function Notices() {
-  const [open, set] = useState(false), [slow, setSlow] = useState(false), n = waiting.value, all = problems.value;
+export function Notices() {
+  const [slow, setSlow] = useState(false), n = waiting.value, all = problems.value;
+  // (once there's been one it stays, so that what they're settling it in can say when all of it is)
+  const been = useRef(false), had = been.current ||= all.length > 0;
   // (a change that goes in a moment isn't news)
   useEffect(() => { setSlow(false); if (!n || !online.value) return; const t = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(t); }, [n > 0, online.value]);
-  // (InFlite can't put two versions of a sealed note together, because it can't read either: this device can)
-  useEffect(() => { const sealed = all.filter((p) => p.kind === 'both-edited' && p.clashes.some((c) => c.field === 'sealed')); if (sealed.length) void load.later(() => import('./parts/sealed.ts')).then(async (s) => { for (const p of sealed) await s.settleSealed(p); }, () => {}); }, [all]);
   return <>{!online.value ? <Later from={() => load.quietly(() => import('./parts/known.tsx'))} give={{ unsent: n }}><Banner>{n ? `You’re offline. ${many(n)} will be sent when you’re back.` : 'You’re offline. This is what InFlite knew last.'}</Banner></Later> : slow && n > 0 && <Banner>{`${many(n)} still to send. InFlite keeps trying.`}</Banner>}
-    {all.length > 0 && <Banner action={<Button onClick={() => { void loadSettle().then(set); }}>{all.length === 1 ? 'Look' : 'Look at them'}</Button>}>{all.length === 1 ? all[0]!.message : `${many(all.length)} need you to decide.`}</Banner>}
-    {open && Settle && <Settle onClose={() => set(false)} />}</>;
+    {had && <Later from={() => load.quietly(() => import('./parts/problems.tsx'))} give={{}}>{all[0] && <Banner>{all[0].message}</Banner>}</Later>}</>;
 }
 /** A ride of theirs that's being recorded, here or in another tab. What draws it, and says whose it is, is only fetched when there is one. (What sets
  *  this does it with the whole screen, so this is drawn again by the time that's left.) */
@@ -95,13 +96,11 @@ function RideOn({ who }: { who: string }) {
   useEffect(() => { let on = true; if (id) void Promise.all([load.later(() => import('./parts/ride/bar.tsx')), load.later(() => import('./parts/rides.ts')).then((r) => r.isRideOf(id, who))]).then(([m, theirs]) => { if (on) draw({ Bar: theirs ? m.default : null }); }, () => {}); return () => { on = false; draw({ Bar: null }); }; }, [id, who]);
   return Bar && <Bar />;
 }
-let Settle: ComponentType<{ onClose: () => void }> | null = null;
-const loadSettle = async () => { try { Settle = (await load(() => import('./settle.tsx'))).default; return true; } catch (e) { say(failed(e).message); return false; } };
 
 /* ---- signing in to the older InFlite, when that's where their passkey is from ---- */
 let Older: OlderSheet | null = null;
 /** Over whatever page it was asked from, and still there if that page changes underneath. */
-function AskOlder() {
+export function AskOlder() {
   const ask = older.value, [, draw] = useState(0);
   useEffect(() => { if (ask && !Older) void load(() => import('./parts/older.tsx')).then((m) => { Older = m.default; if (Older) draw((n) => n + 1); else ask.no(); }, (e) => { say(failed(e).message); ask.no(); }); }, [ask]);
   return ask && Older ? <Older onDone={ask.done} onClose={ask.no} /> : null;
@@ -124,26 +123,27 @@ const APPS: Record<string, string> = { weather: 'Weather', fitness: 'Fitness', m
 const LEAVING: Shown = { screen: 'leaving', params: {}, query: {}, title: 'Your account' }, anyones = (w: Where) => /^(about|contact)$/.test(w.list.screen) || /^(undo|stop)$/.test(w.list.params.step ?? '');
 /** At the address InFlite 2 had before it had inflite.ai's, or staging's, it goes there when it's time. Anywhere else is where the first generation was. */
 export const early = /^2(-next)?\./.test(location.hostname);
-/** What's on this device beside its own store of things, each only fetched when there's some of it. */
-async function lookRound(account: string) {
-  // (neither waits for the other: a browser that won't say what's in its caches still sends a ride)
-  if ('caches' in globalThis) void caches.has('inflite-maps').then(async (some) => { if (some) await (await load.later(() => import('./parts/map/kept.ts'))).mapsFor(account); }).catch(() => {});
-  if (!indexedDB.databases || (await indexedDB.databases()).some((d) => d.name === 'inflite2-ride')) await load.later(() => import('./parts/rides.ts'));
+/** Somebody whose things have to come from the older InFlite is told so once, before anything else (./parts/must.tsx). `who`: they may have some there, and it's the moment. What there is to show, null for nothing, and undefined until it's known, which is never for long. */
+function useMet(who: string | null | false) {
+  const [is, set] = useState<Record<string, Met | null>>({}), give = (it: Met | null) => who && set({ [who]: it });
+  // (its own file may never come, nor fail to: nobody's kept waiting for that either)
+  useEffect(() => { if (!INFLITE_ALONE && who && !(who in is)) void Promise.race([load.quietly(() => import('./parts/must.tsx')), pause(4000)]).then((m) => m!.meet(who, give)).catch(() => give(null)); }, [who]);
+  return { Must: who && is[who], met: () => give(null) };
 }
 export const Shell = () => <><Page /><AskOlder />{early && <Later from={() => load.quietly(() => import('./parts/moved-on.tsx'))} give={{}} />}</>;
 function Page() {
   const w = at.value, times = useRef({ shut: 0, open: false }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, mail = useMayMail(), screen = w.pane ?? w.list, narrow = useNarrow();
   const { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
-  useEffect(() => { if (now === 'in') getReady(); }, [now]);
-  useEffect(() => { if (now === 'in') void loadWaits(); }, [now]);
+  useEffect(() => { if (now === 'in') { getReady(); void loadWaits(); } }, [now]);
   arrived.value; const leaving = inside && !!who.leaves; useEffect(() => { if (leaving) void fetchScreen('leaving'); }, [leaving]); useFaces(inside);
   // (so do rides. And maps that were kept here are only for whoever kept them)
-  const mine = inside ? who.account : null; useEffect(() => { if (mine) void lookRound(mine).catch(() => {}); }, [mine]);
-  if (now === 'opening' && !w.open) return <Frame place={w.place} wide={w.wide} whole={w.whole} pane={sideOf(w) !== null && <></>}><Instead title={w.list.title}><Waiting lines={4} /></Instead></Frame>;
+  const mine = inside ? who.account : null; useEffect(() => { if (mine) void load.later(() => import('./parts/round.ts')).then((m) => m.lookRound(mine)).catch(() => {}); }, [mine]);
+  const { Must, met } = useMet(!INFLITE_ALONE && inside && who.has.gen1 && !leaving && !w.bare && !w.whole && !rideOpen() && mine);
+  if ((now === 'opening' || Must === undefined) && !w.open) return <Frame place={w.place} wide={w.wide} whole={w.whole} pane={sideOf(w) !== null && <></>}><Instead title={w.list.title}><Waiting lines={4} /></Instead></Frame>;
   // (a ride in Astra outlasts a sign-in, and what's said when it's saved has to be seen)
   if (!inside && !w.open) return <><Show of={{ screen: 'welcome', params: {}, query: {}, title: 'Welcome' }} /><Toasts /></>;
-  if (leaving && !anyones(w) && here.get('leaving') !== null) return <Show of={LEAVING} />;
-  if (w.bare) return <Show of={screen} />;
+  if (leaving && !anyones(w) && here.get('leaving') !== null) return <OnlyShown.Provider value={w.pane && false}><Show of={LEAVING} /></OnlyShown.Provider>;
+  if (w.bare) return <Show of={screen} />; if (Must) return <Must onDone={met} />;
   const on = (path: string) => w.under === path || w.under.startsWith(`${path}/`) || w.under.startsWith(`${path}?`);
   const pinned = (who?.pinned.length ? who.pinned : ['weather', 'fitness', 'money', 'mail']).flatMap((id): SideLink[] => APPS[id] && (id !== 'mail' || mail) ? [{ label: APPS[id], href: `/${id}`, on: on(`/${id}`) }] : []);
   const spaces = (data?.spaces ?? []).flatMap((s): SideLink[] => s.kind === 'private' ? [] : [{ label: s.name, href: `/space/${s.id}`, on: on(`/space/${s.id}`) }]);
@@ -168,8 +168,8 @@ export async function offline(): Promise<void> {
   sw.addEventListener('message', (e: MessageEvent<{ t?: string; url?: string }>) => { if (e.data?.t === 'go' && e.data.url) { void refresh(() => true); go(e.data.url); } if (e.data?.t === 'elsewhere' && !given) { given = true; giveBack(); } });
   sw.addEventListener('controllerchange', () => { if (mine) reload(); });
   try {
-    const r = await sw.register('/sw.js', { updateViaCache: 'none' }), take = () => { if (!r.waiting) return; if (holding.peek()) { say(`${holding.peek()} InFlite updates once that’s done.`); return; } mine = true; r.waiting.postMessage({ t: 'now' }); };
-    const offer = () => { if (r.waiting && sw.controller && !holding.peek()) say('There’s a new version of InFlite.', take, 'Update'); };
+    const r = await sw.register('/sw.js', { updateViaCache: 'none' }), take = () => { if (!r.waiting) return; if (holding.peek()) { say(INFLITE_ALONE ? `${holding.peek()} ${NAME} updates once that’s done.` : `${holding.peek()} InFlite updates once that’s done.`); return; } mine = true; r.waiting.postMessage({ t: 'now' }); };
+    const offer = () => { if (r.waiting && sw.controller && !holding.peek()) say(INFLITE_ALONE ? `There’s a new version of ${NAME}.` : 'There’s a new version of InFlite.', take, 'Update'); };
     // (whatever's just been done is said first, and only one thing's said at a time)
     offer(); whenFree(() => { setTimeout(offer, 6000); }); r.addEventListener('updatefound', () => { const next = r.installing; next?.addEventListener('statechange', () => { if (next.state === 'installed') offer(); }); });
     document.addEventListener('visibilitychange', () => {

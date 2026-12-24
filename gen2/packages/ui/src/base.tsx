@@ -1,5 +1,5 @@
 import type { ComponentChildren, Ref, TargetedKeyboardEvent, TargetedMouseEvent } from 'preact';
-import { useId, useState } from 'preact/hooks';
+import { useEffect, useId, useRef, useState } from 'preact/hooks';
 import { Glyph, type GlyphName } from './glyphs.tsx';
 
 type Kids = { children?: ComponentChildren };
@@ -19,8 +19,11 @@ export function RoundButton({ glyph, label, onClick, kind, expanded, popup, disa
   return <button class="i-round" type={type} data-kind={kind} aria-label={label} title={label} onClick={onClick} aria-expanded={expanded} aria-haspopup={popup} disabled={disabled}><Glyph name={glyph} /></button>;
 }
 
-/** The orb always means Ask. Nothing else may use it. */
-export const Orb = ({ size, busy }: { size?: 'medium' | 'large'; busy?: boolean }) => <span class="i-orb" data-size={size} data-busy={busy || undefined} aria-hidden="true" />;
+/** The orb always means Ask. Nothing else may use it. It's alive where it has a size or is `awake`, and still in a list or on a page that isn't Ask's. */
+export function Orb({ size, busy, awake = !!size }: { size?: 'medium' | 'large'; busy?: boolean; awake?: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null); useEffect(() => { if (awake) import('./orb-live.ts').then((m) => m.live(ref.current), () => {}); }, [awake]);
+  return <span class="i-orb" data-size={size} data-busy={busy || undefined} data-awake={awake || undefined} aria-hidden="true" ref={ref} />;
+}
 
 /** Says where something came from. */
 export const Source = ({ children, sealed, shared }: Kids & { sealed?: boolean; shared?: boolean }) =>

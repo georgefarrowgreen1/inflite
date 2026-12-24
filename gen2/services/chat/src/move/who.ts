@@ -54,7 +54,8 @@ export async function acquaint(db: D1Database, list: OldPerson[], f: Facts, now:
       fresh.length ? db.prepare(`INSERT INTO people (account, gen1, name, handle, "key", made) SELECT value->>'account', value->>'gen1', value->>'name', value->>'handle', value->>'key', ?2 FROM json_each(?1)`).bind(JSON.stringify(fresh), now) : null,
       changed.length ? db.prepare(`UPDATE people SET name = j.value->>'name', handle = j.value->>'handle', "key" = j.value->>'key' FROM json_each(?1) j WHERE people.account = j.value->>'account'`).bind(JSON.stringify(changed)) : null,
       ...changed.flatMap((c) => spread(db, 'person', c.account, null, { accounts: near.filter((n) => n.about === c.account).map((n) => n.account) })),
-      ...lists.flatMap((l) => [must(db, 'SELECT 1 FROM chats WHERE id = ?1 AND list = ?2', l.id, l.list), db.prepare('UPDATE chats SET list = list + 1 WHERE id = ?1').bind(l.id), ...note(db, l.id, l.account, { is: 'key', n: l.list + 1 }, now), ...spread(db, 'chat', l.id, l.id, { chat: l.id })]),
+      // (two in one group with another key each: the list goes on by one for each of them)
+      ...lists.map((l, i) => ({ ...l, list: l.list + lists.slice(0, i).filter((x) => x.id === l.id).length })).flatMap((l) => [must(db, 'SELECT 1 FROM chats WHERE id = ?1 AND list = ?2', l.id, l.list), db.prepare('UPDATE chats SET list = list + 1 WHERE id = ?1').bind(l.id), ...note(db, l.id, l.account, { is: 'key', n: l.list + 1 }, now), ...spread(db, 'chat', l.id, l.id, { chat: l.id })]),
     ]);
     return who;
   });

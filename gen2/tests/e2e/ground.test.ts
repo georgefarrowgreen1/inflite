@@ -28,7 +28,7 @@ const ENTRY = `import { ways, go } from './app/src/router.ts'; import { askOlder
 let b: Browser, files: Map<string, Uint8Array>, html = ''; const out = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), 'ground-')), open: Page[] = [];
 before(async () => {
   const [js, css] = await Promise.all([
-    build({ absWorkingDir: root, stdin: { contents: ENTRY, resolveDir: root, loader: 'ts' }, bundle: true, splitting: true, format: 'esm', target: 'es2022', jsx: 'automatic', jsxImportSource: 'preact', define: { INFLITE_VERSION: '"0"' }, outdir: '/a', write: false, plugins: [facts, pretend], external: ['/hive/*', '/chats/*', '/gen1/*'], logLevel: 'error' }),
+    build({ absWorkingDir: root, stdin: { contents: ENTRY, resolveDir: root, loader: 'ts' }, bundle: true, splitting: true, format: 'esm', target: 'es2022', jsx: 'automatic', jsxImportSource: 'preact', define: { INFLITE_ALONE: '""', INFLITE_VERSION: '"0"' }, outdir: '/a', write: false, plugins: [facts, pretend], external: ['/hive/*', '/chats/*', '/gen1/*'], logLevel: 'error' }),
     build({ stdin: styles(), bundle: true, write: false, logLevel: 'error' })]);
   files = new Map(js.outputFiles.map((f) => [f.path, f.contents])); html = `<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>InFlite</title><style>${css.outputFiles[0]!.text}</style></head><body><div id="app"></div><script type="module" src="/a/stdin.js"></script></body></html>`;
   b = await launch();
@@ -68,7 +68,8 @@ for (const phone of [true, false]) test(`a screen that has all of it has nothing
   const p = await at('/library', { made: ['week'], phone }); await p.evaluate(() => ground.go('/try/whole')); await heading(p, 'Riding'); assert.equal(await p.locator('nav, .i-frame, .i-pane').count(), 0); await p.waitForFunction(() => document.activeElement?.id === 'main');
   await p.getByRole('button', { name: 'Keep it' }).click(); const said = p.locator('.i-toast'); await said.getByText('Kept').waitFor(); await said.evaluate((e) => Promise.all(e.getAnimations().map((a) => a.finished))); const box = (await said.boundingBox())!, { width } = p.viewportSize()!; assert.ok(Math.abs(box.x + box.width / 2 - width / 2) < 2, 'in the middle, with no places to keep clear of');
   // (nothing's laid over what someone's riding by)
-  await p.context().setOffline(true); await p.waitForFunction(() => !ground.on); assert.equal(await p.locator('.i-banner').count(), 0); assert.deepEqual((await lookAt(p, phone ? 'phone' : 'wide', 'whole', out)).wrong, []); await p.evaluate(() => ground.go('/')); await p.locator('.i-banner').first().waitFor(); assert.ok(await p.locator('nav').count()); assert.deepEqual(p.errors, []);
+  // (what's pretended here would go on answering with no connection, and an answer means there's one)
+  await p.context().route('**/v2/**', (r) => r.abort()); await p.context().setOffline(true); await p.waitForFunction(() => !ground.on); assert.equal(await p.locator('.i-banner').count(), 0); assert.deepEqual((await lookAt(p, phone ? 'phone' : 'wide', 'whole', out)).wrong, []); await p.evaluate(() => ground.go('/')); await p.locator('.i-banner').first().waitFor(); assert.ok(await p.locator('nav').count()); assert.deepEqual(p.errors, []);
 });
 test('an account on its way out has one page, whatever’s asked for, but for what anyone may read', { timeout: 60_000 }, async () => {
   const p = await at('/people', { made: ['leaving'], who: { leaves: '2027-01-05T03:41:00Z' } }); await heading(p, 'Your account will be deleted on 5 January'); assert.equal(await p.locator('nav').count(), 0);
