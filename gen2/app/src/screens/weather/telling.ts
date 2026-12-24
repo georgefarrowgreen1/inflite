@@ -26,8 +26,12 @@ export const olderSays = (o: Older, sun = false) => `${still(o)}${sun ? ' It tel
 const still = (o: Older) => both(o) ? `The older InFlite still tells you about the weather: ${both(o)}.${o.emails ? ' The emails would stop. InFlite sends notifications only.' : ''}` : 'The older InFlite still emails you official warnings. That would stop, as InFlite sends notifications only.';
 /** At Weather's own address the older InFlite can't be seen telling this very device, which it does through its own address at inflite.ai. So it's said what it's set to do, and this. */
 export const TWICE = 'If the older InFlite’s notifications are on here too, turn them off there, or you’d be told twice.';
-/** The same while their places are still there, so that nobody turns on a second set without knowing. `alone`: at Weather's own address. (With its emails on and warnings alone, it may be set to tell no device at all) */
-export const olderToo = (o: Older, alone = false) => both(o) ? alone ? `The older InFlite is still set to tell ${o.emails && !o.rain.length ? 'you' : 'your devices'}: ${both(o)}. ${TWICE}` : `The older InFlite tells you about these places too: ${both(o)}.` : 'The older InFlite emails you official warnings too.';
+/** That, for a device that's told of the weather here, by this (`on`) or by the older Weather (`older`). Told by neither it isn't said: nothing would come twice, and turning the older one's off would leave nobody telling it. */
+const twice = (state: string | null) => state === 'on' || state === 'older' ? ` ${TWICE}` : '';
+/** The same while their places are still there, so that nobody turns on a second set without knowing. `alone`: at Weather's own address, where `state` is how this device's notifications are. (With its emails on and warnings alone, it may be set to tell no device at all) */
+export const olderToo = (o: Older, alone = false, state: string | null = null) => both(o) ? alone ? `The older InFlite is still set to tell ${o.emails && !o.rain.length ? 'you' : 'your devices'}: ${both(o)}.${twice(state)}` : `The older InFlite tells you about these places too: ${both(o)}.` : 'The older InFlite emails you official warnings too.';
+/** The same of the sun on their panels, at Weather's own address. */
+export const sunToo = (state: string | null) => `The older InFlite is still set to tell your devices as well.${twice(state)}`;
 /** At Weather's own address, told from here: what InFlite does on this device. `older`: the older one is still set to tell them something, so being told once isn't promised. */
 export const leftTo = (older: boolean) => `InFlite on this device leaves these to Weather${older ? '' : ', so you’re told once'}.`;
 

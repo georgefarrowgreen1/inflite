@@ -1,7 +1,7 @@
 // The words on Weather's own screens: good times, what's changed, the time of year, and being told of rain and warnings.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { ALSO, OUTINGS, againstSays, aroundUsual, changedOf, covers, eventOf, goodOf, looksFor, noneSays, normalOf, recordSays, usualSays, whenOf, type More } from '../src/screens/weather/outings.ts';
-import { headed, leftTo, olderSays, olderToo, quietSays, turned, whatOf, whereOn, type Chosen } from '../src/screens/weather/telling.ts';
+import { headed, leftTo, olderSays, olderToo, quietSays, sunToo, turned, whatOf, whereOn, type Chosen } from '../src/screens/weather/telling.ts';
 import { METRIC, type Units } from '../src/parts/sky.ts';
 import { OUTINGS as CORE } from '../../services/core/src/weather/times.ts';
 const Z = 'Europe/London', at = (s: string) => Date.parse(`2026-12-${s}:00Z`), iso = (s: string) => new Date(at(s)).toISOString(), US: Units = { temp: 'f', speed: 'mph', rain: 'in', distance: 'mi', pressure: 'inhg' }, NOW = at('21T10:05');
@@ -37,7 +37,10 @@ test('what the older InFlite still does, with and without its emails', () => {
   const o = { rain: ['Home'], warn: ['Home', 'Lewes'], emails: false, ready: true, left: false }; assert.equal(olderSays(o), 'The older InFlite still tells you about the weather: rain at Home; warnings at Home and Lewes.'); assert.match(olderSays({ ...o, emails: true }), /The emails would stop\. InFlite sends notifications only\.$/); assert.match(olderSays({ rain: [], warn: [], emails: true, ready: true, left: false }), /^The older InFlite still emails you official warnings/);
   assert.match(olderSays(o, true), /warnings at Home and Lewes\. It tells you when the sun’s coming out on your solar panels too/); assert.equal(olderToo({ ...o, warn: [] }), 'The older InFlite tells you about these places too: rain at Home.');
   // (at Weather's own address it can't be seen whether that's this device, through InFlite's; nor, with its emails on and warnings alone, that it's a device at all)
-  const twice = ' If the older InFlite’s notifications are on here too, turn them off there, or you’d be told twice.'; assert.equal(olderToo({ ...o, warn: [] }, true), `The older InFlite is still set to tell your devices: rain at Home.${twice}`); assert.equal(olderToo({ ...o, rain: [], emails: true }, true), `The older InFlite is still set to tell you: warnings at Home and Lewes.${twice}`);
+  const twice = ' If the older InFlite’s notifications are on here too, turn them off there, or you’d be told twice.'; assert.equal(olderToo({ ...o, warn: [] }, true, 'on'), `The older InFlite is still set to tell your devices: rain at Home.${twice}`); assert.equal(olderToo({ ...o, rain: [], emails: true }, true, 'on'), `The older InFlite is still set to tell you: warnings at Home and Lewes.${twice}`);
+  for (const by of ['on', 'older']) assert.equal(sunToo(by), `The older InFlite is still set to tell your devices as well.${twice}`);
+  // (told nothing from here, nobody's told twice: turning the older one's off as well would leave this device told by neither)
+  for (const none of ['off', 'lost', 'blocked', 'install', 'cannot', null]) { assert.equal(olderToo({ ...o, warn: [] }, true, none), 'The older InFlite is still set to tell your devices: rain at Home.', String(none)); assert.equal(sunToo(none), 'The older InFlite is still set to tell your devices as well.', String(none)); }
   assert.equal(leftTo(true), 'InFlite on this device leaves these to Weather.'); assert.equal(leftTo(false), 'InFlite on this device leaves these to Weather, so you’re told once.');
 });
 test('a warning someone was told of is only called over when that’s known', () => {
