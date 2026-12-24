@@ -93,7 +93,8 @@ test('signing out empties this device, in every tab', { timeout: 90_000 }, async
   assert.deepEqual(await titles(tom.page), ['Oil the chain'], 'and never sees Maya’s'); await tom.page.setViewportSize({ width: 1366, height: 860 }); await tom.page.waitForFunction(() => hands.router.besideNow()); await tom.page.evaluate(() => hands.session.signOut(true)); assert.equal(await tom.page.evaluate(() => hands.router.beside.value.href), undefined, 'what was beside it is forgotten');
   for (const p of [tom.page, two]) { await p.waitForFunction(() => hands.data.state.value === 'out'); assert.equal(await p.locator('nav').count(), 0); } await tom.page.waitForTimeout(500);
   const left = await tom.page.evaluate(async () => { const out: string[] = []; for (const d of await indexedDB.databases()) { const db = await new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open(d.name!); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error!); }); for (const n of db.objectStoreNames) out.push(...await new Promise<string[]>((ok) => { const r = db.transaction(n).objectStore(n).getAll(); r.onsuccess = () => ok(r.result.map((x) => `${d.name} ${n} ${JSON.stringify(x)}`)); })); db.close(); } return out; });
-  assert.deepEqual(left, []); assert.equal((await tom.page.evaluate(() => fetch('/v2/me').then((r) => r.status))), 401);
+  // (only that the browser's nobody's)
+  assert.deepEqual(left, ['inflite2 meta ""']); assert.equal((await tom.page.evaluate(() => fetch('/v2/me').then((r) => r.status))), 401);
   // and back in with the passkey, which opens the key again
   assert.equal(await tom.page.evaluate(async () => (await hands.session.signIn()).key), 'open'); await two.waitForFunction(() => hands.data.state.value === 'in'); assert.deepEqual(await titles(two), ['Oil the chain']); assert.deepEqual(tom.errors, []); await tom.close();
 });
@@ -115,7 +116,7 @@ test('on a phone, an item covers its list, and Back is always the way back to it
 test('nothing here that a screen reader or a keyboard would trip over', { timeout: 60_000 }, async () => {
   const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
   for (const at of ['/', '/library', '/item/itm_1', '/settings', '/privacy', '/no/such/place']) for (const colorScheme of ['light', 'dark'] as const) {
-    await maya.page.emulateMedia({ colorScheme }); await maya.page.goto(s.url + at); await maya.page.waitForFunction(() => hands.data.state.value === 'in'); await maya.page.locator('h1').first().waitFor(); await maya.page.evaluate(axe);
+    await maya.page.emulateMedia({ colorScheme }); await maya.page.goto(s.url + at); await maya.page.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); await maya.page.locator('h1').first().waitFor(); await maya.page.evaluate(axe);
     const wrong = await maya.page.evaluate(async () => (await (globalThis as unknown as { axe: { run(): Promise<{ violations: { id: string; nodes: { html: string }[] }[] }> } }).axe.run()).violations.map((v) => `${v.id}: ${v.nodes[0]!.html.slice(0, 120)}`)); assert.deepEqual(wrong, [], `${at} ${colorScheme}`);
   }
   assert.deepEqual(maya.errors, []); assert.match(account, /^acc_/);

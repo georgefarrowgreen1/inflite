@@ -45,6 +45,13 @@ test('a tab that finds out by asking that somebody else is here has nothing of t
   await q.evaluate(async () => { BroadcastChannel.prototype.postMessage = () => {}; await it.data.signedIn({ ...it.person(), account: 'acc_tom', name: 'acc_tom' }); }); who = 'acc_tom'; await p.evaluate(() => it.data.check());
   assert.deepEqual(await p.evaluate(async () => [it.data.me.value?.account, it.data.state.value, it.search.last.value, await it.search.latelyKept()]), ['acc_tom', 'in', '', []]); await p.waitForTimeout(50); assert.equal(await p.locator('.i-toast').count(), 0); await c.close();
 });
+for (const net of ['answers', 'can’t be reached']) test(`a tab that never heard they’ve signed out writes nothing of theirs back, and goes out as it tries, when InFlite ${net}`, { timeout: 60_000 }, async () => {
+  let out = false; const c = await open((path) => out ? net === 'answers' ? { error: { code: 'signed_out', message: 'Sign in.' } } : 'gone' : path === 'GET /v2/me' ? ADA : { ok: true, spaces: [], items: [] }), p = await page(c), q = await page(c), r = await page(c); await signIn(p);
+  for (const x of [q, r]) { await x.waitForFunction(() => it.data.me.value?.account === 'acc_ada'); await x.evaluate(async () => { it.data.state.value = 'in'; await it.data.written(); }); } await p.waitForTimeout(100);
+  await p.evaluate(() => { BroadcastChannel.prototype.postMessage = () => {}; }); out = true; await p.evaluate(() => it.data.signedOut()); assert.equal(await q.evaluate(() => it.data.me.value?.account), 'acc_ada');
+  await q.evaluate(() => { BroadcastChannel.prototype.postMessage = () => {}; void it.data.kept.set('draft:one', 'Ada’s').catch(() => {}); }); await r.evaluate(() => { it.data.items.make({ type: 'task', title: 'Ada’s', data: {} }).saved.catch(() => {}); });
+  for (const x of [q, r]) await x.waitForFunction(() => !it.data.me.value && it.data.state.value === 'out'); assert.deepEqual(await p.evaluate(async () => { const db = await it.client.openDb(); return Promise.all((['items', 'answers', 'queue', 'meta', 'keys'] as const).map((t) => db.all(t))); }), [[], [], [], [['account', '']], []]); await c.close();
+});
 test('signed out here, what was said is taken down, and the notices that are up are too', { timeout: 60_000 }, async () => {
   const c = await open(() => ({ ok: true, spaces: [], devices: [], missed: [] })); await c.addInitScript(() => { const told: unknown[] = []; Object.assign(globalThis, { told }); Object.defineProperty(navigator, 'serviceWorker', { value: { getRegistration: async () => ({ active: { postMessage: (m: unknown) => { told.push(m); } }, pushManager: { getSubscription: async () => null } }), addEventListener() {} } }); });
   const p = await page(c); await signIn(p); await p.evaluate(() => { it.toasts(); it.ui.say('“Biopsy, 10:00” is off your day', () => {}); }); await p.locator('.i-toast').waitFor(); await p.evaluate(() => it.data.signedOut()); assert.equal(await p.locator('.i-toast').count(), 0); await p.waitForFunction(() => (globalThis as unknown as { told: { t: string }[] }).told.some((m) => m.t === 'out')); await c.close();
@@ -56,6 +63,12 @@ test('a browser that clears what it keeps under an open page: what’s written t
   await untilIn(p, async () => (await (await it.client.openDb()).all<{ loose?: boolean }>('queue')).every(([, o]) => !o.loose)); assert.deepEqual((await kept(p)).map((o) => o.id), [id]);
   // (InFlite says who it is once there's a connection, and it's still theirs)
   await p.evaluate(() => it.data.signedIn(it.person())); assert.deepEqual((await kept(p)).map((o) => o.id), [id]); await p.goto(`${AT}again`); await ready(p); await p.evaluate(() => it.data.open()); assert.deepEqual(await p.evaluate(async () => [it.data.me.value?.account, it.data.waiting.value, await it.data.kept.get('draft:one')]), ['acc_ada', 1, 'An hour of writing']); await c.close();
+});
+test('and a letter written there by itself goes, or is there to go when it’s opened again', { timeout: 60_000 }, async () => {
+  let up = true; const sent: string[] = [], c = await open((path) => { if (!up) return 'gone'; if (path === 'POST /v2/mail/send') sent.push(path); return path === 'GET /v2/me' ? ADA : { ok: true, id: letter.id }; }), p = await page(c); await signIn(p); await p.evaluate(() => it.data.written());
+  const cleared = () => p.evaluate(async () => { for (const t of ['items', 'answers', 'queue', 'meta', 'keys'] as const) await (await it.client.openDb()).write([], [t]); });
+  await cleared(); await p.evaluate((d) => it.post.send(d as never), letter); await untilIn(p, async () => !(await it.data.kept.get<object[]>('mail.post'))?.length); assert.equal(sent.length, 1); await p.evaluate(() => it.data.written());
+  up = false; await cleared(); await p.evaluate((d) => it.post.send(d as never), letter); await p.goto(`${AT}again`); await ready(p); await p.evaluate(() => it.data.signedIn(it.person())); assert.deepEqual(await waiting(p), ['send']); await c.close();
 });
 test('something written for one person is written only while the browser’s theirs, all of it or none', { timeout: 30_000 }, async () => {
   const c = await open(() => 'gone'), p = await page(c); await signIn(p); const got = await p.evaluate(async () => {
@@ -98,7 +111,7 @@ test('a message that’s refused is one draft again, and is said once, to whoeve
   await p.waitForFunction(() => !it.post.post.value.length); assert.equal(saved.length, 1, 'and InFlite has it as a draft'); await c.close();
 });
 test('with no connection it waits, can be taken back, and is written down all the while', { timeout: 30_000 }, async () => {
-  const c = await open(() => 'gone'), p = await page(c); await signIn(p); await p.evaluate((d) => it.post.send(d as never), letter); assert.deepEqual(await waiting(p), ['send']); assert.deepEqual(await p.evaluate(() => it.post.post.value.map((j) => 'now' in j)), [false]);
+  const c = await open(() => 'gone'), p = await page(c); await signIn(p); await p.evaluate((d) => it.post.send(d as never), letter); await p.waitForFunction(() => it.post.post.value.length === 1 && !('now' in it.post.post.value[0]!)); assert.deepEqual(await waiting(p), ['send']); assert.deepEqual(await p.evaluate(() => it.post.post.value.map((j) => 'now' in j)), [false]);
   await p.evaluate((d) => it.post.hold(d as never), letter); assert.deepEqual(await waiting(p), ['draft']); assert.equal(await p.evaluate(() => it.data.unsent()), 1); await c.close();
 });
 test('signing out asks first about anything that would be lost: a change that was refused, and a message still to go', { timeout: 30_000 }, async () => {

@@ -145,6 +145,8 @@ export function queue(d: QueueDeps) {
     const landed = (async () => {
       try {
         await kept; if (mine !== life) throw new CallFailed('signed_out');
+        // (signed out in another tab, and not heard of here: it doesn't stay)
+        if (await d.db.get('meta', 'account') === '') { await d.db.write([gone(o)]); d.signedOut(); throw new CallFailed('signed_out'); }
         // (if it can't be put with the others it's still there, and goes after them)
         return await fold(o).catch(async (e) => { if (mine !== life) throw failed(e); await show().catch(() => { kept1(o); }); return o.n; });
       } finally { if (mine === life) fresh.value = fresh.value.filter((y) => y.n !== o.n); }

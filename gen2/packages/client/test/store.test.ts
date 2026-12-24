@@ -98,10 +98,12 @@ test('two tabs: one queue, sent once, and each shows what the other did', async 
   server.net = 'up'; server.log.length = 0; await Promise.all([one.flush(), two.flush()]); await until(() => !one.waiting.value && !two.waiting.value); assert.equal(server.items.get(m.id)?.title, 'Supper'); assert.equal(server.log.filter((l) => l.name === 'items.make').length, 1); assert.equal((await m.saved).item?.id, m.id, 'the tab that made it hears, whoever sent it');
   await two.items.change(m.id, { title: 'Tea' }).saved; await until(() => one.item(m.id).item.value?.title === 'Tea');
 });
+/** What's left once someone's signed out: that the browser's nobody's. */
+const NOBODYS = [['account', '']];
 test('signing out empties this device, in every tab, and nothing on its way is written after', async () => {
   const server = core(), b = browser(server), one = b.tab(), two = b.tab(); await one.signedIn(person()); await one.items.make(dinner).saved; await one.kept.set('device', { secret: 1 }); const l = two.route('items.list'); l.use(); await until(() => l.data.value);
   let free = () => {}; server.hold = new Promise((r) => { free = r; }); const late = l.refresh(), pull = one.pull(); await rest(); await one.signedOut(); server.hold = null; free(); await Promise.allSettled([late, pull]); await rest(40);
-  for (const t of ['items', 'answers', 'queue', 'meta', 'keys'] as const) assert.deepEqual(await b.db.all(t), [], t); assert.equal(two.me.value, null); assert.equal(l.data.value, undefined); assert.equal(two.outs(), 1); assert.equal(one.outs(), 1);
+  for (const t of ['items', 'answers', 'queue', 'meta', 'keys'] as const) assert.deepEqual(await b.db.all(t), t === 'meta' ? NOBODYS : [], t); assert.equal(two.me.value, null); assert.equal(l.data.value, undefined); assert.equal(two.outs(), 1); assert.equal(one.outs(), 1);
 });
 test('asked who they are as they change something: an answer from before the change doesn’t put it back', async () => {
   const server = core(), was = person(), now = { ...was, off: ['mail', 'fitness'] } as typeof was; let free = () => {}, asks = 0; const held = new Promise<void>((ok) => { free = ok; });
@@ -110,13 +112,13 @@ test('asked who they are as they change something: an answer from before the cha
 });
 test('signed out in one tab as another hears who it is: nothing of theirs is written after', async () => {
   const server = core(), db = memoryDb(), b = browser(server, db), one = b.tab(); await one.signedIn(person()); await one.items.make(dinner).saved; let slow = false; const two = b.tab({ db: { ...db, get: async <T>(t: Parameters<typeof db.get>[0], k: string) => { const v = await db.get<T>(t, k); if (slow && k === 'account') await rest(8); return v; } } });
-  await two.start(); await two.check(); slow = true; const asked = two.check(); await rest(1); server.who = null; await Promise.all([asked, one.signedOut()]); await rest(400); for (const t of ['items', 'answers', 'queue', 'meta', 'keys'] as const) assert.deepEqual(await db.all(t), [], t); assert.deepEqual([one.me.value, two.me.value], [null, null]);
+  await two.start(); await two.check(); slow = true; const asked = two.check(); await rest(1); server.who = null; await Promise.all([asked, one.signedOut()]); await rest(400); for (const t of ['items', 'answers', 'queue', 'meta', 'keys'] as const) assert.deepEqual(await db.all(t), t === 'meta' ? NOBODYS : [], t); assert.deepEqual([one.me.value, two.me.value], [null, null]);
 });
 test('signed out while a tab is asking who this is and no answer comes: emptied all the same, and what’s kept by whoever signs in next stays', async () => {
   const server = core(), b = browser(server), one = b.tab(), two = b.tab(); await one.signedIn(person()); await one.items.make(dinner).saved; await until(() => two.me.value); let free = () => {}, asks = 0; const held = new Promise<void>((r) => { free = r; }), ada = server.who!, call = (async (name: string, a: never) => { if (name !== 'me.get') return server.call(name as 'me.get', a); asks++; await held; return ada; }) as typeof server.call;
   // (one has its turn, and another's waiting for its own)
   const three = b.tab({ call }), four = b.tab({ call }); await three.start(); await four.start(); const asked = [three.check(), four.check()]; await until(() => asks === 1);
-  const out = one.signedOut(); assert.equal(await Promise.race([out.then(() => 'out'), rest(2500).then(() => 'still going')]), 'out'); for (const t of ['items', 'answers', 'queue', 'meta', 'keys'] as const) assert.deepEqual(await b.db.all(t), [], t); assert.deepEqual([one, two, three, four].map((t) => t.outs()), [1, 1, 1, 1]);
+  const out = one.signedOut(); assert.equal(await Promise.race([out.then(() => 'out'), rest(2500).then(() => 'still going')]), 'out'); for (const t of ['items', 'answers', 'queue', 'meta', 'keys'] as const) assert.deepEqual(await b.db.all(t), t === 'meta' ? NOBODYS : [], t); assert.deepEqual([one, two, three, four].map((t) => t.outs()), [1, 1, 1, 1]);
   server.who = { ...person(), account: 'acc_tom', name: 'Tom' }; await one.signedIn(server.who); free(); await Promise.all(asked); await rest(400); assert.equal(asks, 1); assert.equal(await b.db.get('meta', 'account'), 'acc_tom'); assert.equal(one.me.value?.name, 'Tom');
 });
 test('a sign-in ended elsewhere: nothing left to read, and what wasn’t sent waits for the same person only', async () => {
