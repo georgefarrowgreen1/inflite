@@ -95,3 +95,7 @@ for (const other of [false, true]) test(`what InFlite says of someone, being put
   await t.signedIn(person()); await t.items.make(post).saved; await rest(); if (other) await u.start(); slow = true; const p = t.signedIn({ ...person(), name: 'Ada B' }); await until(() => on); const out = u.signedOut(); server.who = null; server.net = 'down'; await rest(); g.free(); await p; await out; await rest();
   assert.equal(t.me.value, null); assert.equal(await base.get('meta', 'me'), undefined); assert.ok(!await base.get('meta', 'account'));
 });
+test('a change that’s been written down is kept and sent, though this browser can’t be read just after', async () => {
+  const server = core(), base = memoryDb(); let armed = false, lost = false; const db: Db = { ...base, write: async (w, ...x) => { await base.write(w, ...x); if (armed && w[0]?.in === 'queue') { armed = false; lost = true; } }, get: async <T,>(x: 'meta', k: string) => { if (lost) { lost = false; throw new DOMException('lost', 'UnknownError'); } return base.get<T>(x, k); } } as Db, t = browser(server, db).tab();
+  await t.signedIn(person()); await rest(); armed = true; const c = t.items.make({ type: 'task', title: 'Milk', data: {} }); assert.equal((await c.saved).item?.title, 'Milk'); await rest(); assert.deepEqual([lost, server.items.size, t.waiting.value], [false, 1, 0]); await c.undo(); await rest(); assert.equal(t.waiting.value, 0);
+});
