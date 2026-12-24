@@ -1,8 +1,10 @@
 // Two changes to one item: putting them together field by field, and what a person's answer comes to when only they can say.
 // Pure: no storage, no network. It's fetched apart from the rest, as most changes never meet another.
 import type { Item, NewItem } from '@inflite/contract';
-import { WHEN, dataOf, nothing, patched, same, sameWhen, type Clash, type Data, type Patch } from './apply.ts';
-import { whole, type Done, type Op, type Problem } from './queue.ts';
+import { WHEN, dataOf, drafted, nothing, patched, same, sameWhen, type Clash, type Data, type Patch } from './apply.ts';
+import { newId } from './call.ts';
+import type { Write } from './db.ts';
+import { whole, type Done, type Op, type Problem, type QueueDeps } from './queue.ts';
 import { mergeHtml } from './words.ts';
 
 /** Words someone wrote: when two devices both changed these, only a person can say which is right. */
@@ -70,6 +72,14 @@ export function merge(was: Item, p: Patch, now: Item): Merged {
 /* ---- what the person said ---- */
 /** The item as this device saw it, but with the clashing words as they are there: so this device's now simply follow them. */
 const agreed = (x: Op, theirs: Item): Item => ({ ...x.from!, sealed: theirs.sealed, data: { ...x.from!.data, ...Object.fromEntries(x.clashes!.map((c) => [c.field, (theirs.data as Data)[c.field]])) } } as Item);
+
+/* ---- what's said once two changes have met ---- */
+const dayName = (due: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: due.length > 10 ? undefined : 'UTC' }).format(new Date(due));
+const FIELD: Record<string, string> = { title: 'title', when: 'time', space: 'space', location: 'place', due: 'date', done: 'tick', amount: 'amount', owed: 'line for who owes what', split: 'list of who shares it', paid: 'payment', leave: 'time to leave', alert: 'reminder', lat: 'spot on the map', lon: 'spot on the map' };
+/** `on`: the day it's moved on to. `maybe`: it was this device's own tick, if its answer was lost. */
+export const movedSaid = (on: string | null, name: string, maybe: boolean) => { const has = on ? ` moved on to ${dayName(on)}` : ' been changed'; return maybe ? `${name} has${has}.` : `${name} had already${has}, so your tick wasn’t counted.`; };
+export const overSaid = (over: Clash[], name: string) => `${name} was changed on another device too. The ${over.map((c) => FIELD[c.field] ?? c.field).join(' and ')} from this one ${over.length > 1 ? 'were' : 'was'} kept.`;
+
 export interface Answered { keep: Op[]; go: Op[]; /** what those that go came to; without it they were let go */ done?: Done; /** the words, for an item of their own */ copy?: NewItem }
 /** What an answer does to the queue: what's kept, what goes, and what's copied out of it first. */
 export function answered(x: Op, all: Op[], how: Parameters<Problem['answer']>[0]): Answered {
@@ -85,4 +95,15 @@ export function answered(x: Op, all: Op[], how: Parameters<Problem['answer']>[0]
   const mine = whole(x, all)!, given = typeof how === 'object', patch = given ? how : apart(x.patch!), gone = nothing(patch);
   // (what was typed after it stands on words that aren't there any more: they're in the answer, or were let go with it)
   return { keep: [...gone ? [] : [{ ...next, patch, ...given ? { from: theirs } : {} }], ...rest.filter((y) => y.did === 'change').map((y) => ({ ...y, from: theirs, patch: apart(y.patch!) }))], go: gone ? [x] : [], done: { id: x.id, item: theirs }, copy: how === 'both' ? copy(mine, mine.space, mine.title && !mine.sealed ? `${mine.title} (from this device)` : mine.title) : undefined };
+}
+/** The same, as it's written down. `place`: one after everything that's waiting. */
+export async function written(x: Op, all: Op[], how: Parameters<Problem['answer']>[0], d: Pick<QueueDeps, 'now' | 'account' | 'held' | 'reseal'>, place: () => string): Promise<{ w: Write[]; go: Op[]; done?: Done }> {
+  const { keep, go, done, copy } = answered(x, all, how), w: Write[] = [], put = (o: Op) => { w.push({ in: 'queue', key: o.n, put: o }); };
+  // (sealed words are locked again before anything's written down: with the key that's in use now, and for a copy, as the copy's)
+  const locked = async (data: Record<string, unknown> | undefined, id: string) => typeof data?.sealed === 'string' && d.reseal ? { ...data, sealed: await d.reseal(data.sealed, x.id, id) } : data;
+  if (how === 'mine' || how === 'again') for (const y of [...keep, ...all.filter((y) => y.id === x.id && y.n > x.n && !go.includes(y))]) if (typeof y.patch?.data?.sealed === 'string') put(Object.assign(y, { patch: { ...y.patch, data: await locked(y.patch.data, y.id) } }));
+  // (a copy's written down as the old ones go, so that the words are always in one or the other)
+  for (const y of go) w.push({ in: 'queue', key: y.n }); keep.forEach(put); if (!copy) return { w, go, done };
+  const id = newId(copy.type), at = d.now(), data = await locked(copy.data as Record<string, unknown>, id); d.held(id);
+  put({ n: place(), id, did: 'make', at, by: d.account(), from: drafted({ ...copy, id, data } as NewItem & { id: string }, d.account(), new Date(at).toISOString()), merged: 1, tries: 0, state: 'waiting' }); return { w, go, done };
 }
