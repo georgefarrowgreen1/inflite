@@ -8,9 +8,9 @@ test('before it’s ever looked it says it can’t tell, and any site may read t
   const r = await ask('/now.json'), now = StatusNow.parse(await r.json()); assert.equal(now.state, 'unknown'); assert.equal(now.at, null); assert.equal(now.say, 'We can’t tell just now'); assert.ok(now.parts.length > 10 && now.parts.every((p) => p.state === 'unknown'));
   assert.equal(r.headers.get('access-control-allow-origin'), '*'); assert.equal(r.headers.get('cache-control'), 'no-store'); const p = await ask('/'); assert.equal(p.status, 200); assert.match(await p.text(), /can’t tell/); assert.equal(await (await ask('/', 'HEAD')).text(), '');
 });
-test('it takes the address it’s to have for its own, as it’s released', async () => {
+test('it takes the one address it has for its own, as it’s released', async () => {
   const { vars } = jsonc(readFileSync(join(import.meta.dirname, '../wrangler.jsonc'), 'utf8')) as { vars: Record<string, string> }, live = { ...env, ...vars, KEEP_KEY: 'k'.repeat(40) } as Env, at = async (own: string, method: string, path: string) => (await answer(new Request(own + path, { method, headers: { origin: own, 'content-type': 'application/json' }, body: '{}' }), live, ctx)).status;
-  for (const own of ['https://status2.inflite.ai', 'https://status.inflite.ai']) { assert.equal(await at(own, 'PUT', '/sub'), 400, own); assert.notEqual(await at(own, 'POST', '/owner/start'), 403, own); } assert.equal(await at('https://other.example', 'PUT', '/sub'), 403);
+  const own = 'https://status.inflite.ai'; assert.equal(await at(own, 'PUT', '/sub'), 400); assert.notEqual(await at(own, 'POST', '/owner/start'), 403); for (const no of ['https://status2.inflite.ai', 'https://other.example']) assert.equal(await at(no, 'PUT', '/sub'), 403, no);
 });
 test('nothing that’s for the services, or that isn’t there, is answered at its address', async () => {
   for (const [at, method] of [['/internal/status/owners', 'PUT'], [routes['status.owners'].path, routes['status.owners'].method], ['/v2/me', 'GET'], ['/now.json', 'POST'], ['/owner/nothing', 'POST'], ['/nothing', 'GET']] as const) { const r = await ask(at, method); assert.equal(r.status, 404, at); assert.equal(r.headers.get('access-control-allow-origin'), null); }

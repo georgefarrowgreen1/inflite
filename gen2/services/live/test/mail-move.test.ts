@@ -1,7 +1,7 @@
 // The mailbox's move as the one machine runs it, by what they press: `moves.start` and `moves.back`, with mail played here.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Actor, AnswerOf } from '@inflite/contract';
-import { DAY, HOUR } from './older.ts';
+import { DAY, HOUR, MIN } from './older.ts';
 import { browser, world } from './stand.ts';
 
 type Crossing = AnswerOf<'mail.crossing'>; type Step = 'copy' | 'switch' | 'again' | 'spare';
@@ -19,6 +19,11 @@ test('a mailbox is copied, switched when they say, and finished with once nothin
   await x.w.pass(3 * DAY); assert.deepEqual(await x.move(), ['waiting', 'switch'], 'it’s never switched by itself'); assert.deepEqual(await x.press('switch'), ['moved', 'rule']); await x.w.pass(HOUR); x.now.direct = '2026-12-21T09:00:00.000Z'; x.now.loud = 1; await x.w.pass(2 * HOUR); assert.deepEqual(await x.move(), ['moved', 'quiet']); x.now.loud = 0; x.now.told = true; await x.w.pass(2 * HOUR); assert.deepEqual(await x.move(), ['moved', null]);
   const n = x.w.asked('mail.cross').length; await x.w.pass(3 * DAY); assert.equal(x.w.asked('mail.cross').length, n, 'and nothing more is asked'); assert.deepEqual(x.did, ['copy', 'carry', 'carry', 'switch', 'quiet on']); assert.equal(x.older.inflite, false);
   assert.deepEqual(await x.press('spare'), ['moved', null]); assert.equal(x.did.at(-1), 'spare'); await x.w.pass(DAY); assert.equal(x.did.filter((d) => d === 'spare').length, 1);
+});
+test('the rule’s been moved: what asks for it goes as soon as they open InFlite, and not with the next hourly look', async () => {
+  const x = await crossing(); await x.press('copy'); await x.w.pass(HOUR); assert.deepEqual(await x.press('switch'), ['moved', 'rule']); const open = async () => { await x.w.t.ok({ ...x.w.actors.acc_ada!, via: 'system' }, 'live.sync'); await x.w.pass(MIN); };
+  await open(); assert.deepEqual(await x.move(), ['moved', 'rule'], 'it hasn’t been yet'); x.now.direct = '2026-12-21T09:00:00.000Z'; x.now.told = true; await open(); assert.deepEqual(await x.move(), ['moved', null]);
+  const n = x.w.asked('mail.cross').length; await open(); assert.equal(x.w.asked('mail.cross').length, n, 'and then opening it asks nothing more');
 });
 test('and it goes back from wherever it had got to, and may be brought again', async () => {
   for (const presses of [['copy'], ['copy', 'switch']] as Step[][]) { const x = await crossing(); for (const p of presses) { await x.press(p); await x.w.pass(HOUR); } assert.deepEqual(await x.back(), ['returning', null]); assert.equal(x.did.at(-1), 'back'); await x.w.pass(HOUR); assert.deepEqual(await x.move(), ['offered', null]); assert.equal(x.did.filter((d) => d === 'back').length, 1); await x.press('copy'); assert.equal(x.did.at(-1), 'copy'); }

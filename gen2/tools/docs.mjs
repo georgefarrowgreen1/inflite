@@ -1,7 +1,7 @@
 // Writes the API's documentation from the contract: node tools/docs.mjs, or --check to see that what's written is what the contract says now.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { resolve } from 'node:path';
 import { errors, routes, scopes, statusRoutes } from '@inflite/contract'; import { built, openapi, schema } from '../services/web/src/openapi.ts';
-const root = resolve(import.meta.dirname, '..'), ORIGIN = 'https://2.inflite.ai', STATUS = 'https://status2.inflite.ai', HEAD = '<!-- Written by tools/docs.mjs from packages/contract. Change that, then run: npm run docs -->';
+const root = resolve(import.meta.dirname, '..'), ORIGIN = 'https://inflite.ai', STATUS = 'https://status.inflite.ai', HEAD = '<!-- Written by tools/docs.mjs from packages/contract. Change that, then run: npm run docs -->';
 
 /** A JSON Schema said as briefly as a type is. */
 export function brief(s) {

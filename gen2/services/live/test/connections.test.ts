@@ -7,7 +7,7 @@ const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 
 test('signing in to a service: the right address, PKCE, and a state that works once, here, for this', async () => {
   const w = await world(), go = await w.t.ok(w.ada, 'connections.start', { params: { id: 'cloud' }, body: {} }), u = new URL(go.url!), q = u.searchParams, state = q.get('state')!;
-  assert.equal(go.state, 'go'); assert.equal(u.origin + u.pathname, 'https://cloud.example/agree'); assert.equal(q.get('x'), '1'); assert.equal(q.get('client_id'), 'inflite'); assert.equal(q.get('scope'), 'a b'); assert.equal(q.get('access_type'), 'offline'); assert.equal(q.get('code_challenge_method'), 'S256'); assert.equal(q.get('redirect_uri'), 'https://2.inflite.ai/v2/connections/cloud/back'); assert.ok(state.length >= 43);
+  assert.equal(go.state, 'go'); assert.equal(u.origin + u.pathname, 'https://cloud.example/agree'); assert.equal(q.get('x'), '1'); assert.equal(q.get('client_id'), 'inflite'); assert.equal(q.get('scope'), 'a b'); assert.equal(q.get('access_type'), 'offline'); assert.equal(q.get('code_challenge_method'), 'S256'); assert.equal(q.get('redirect_uri'), 'https://inflite.ai/v2/connections/cloud/back'); assert.ok(state.length >= 43);
   const kept = await w.env.DB.prepare('SELECT * FROM oauth').first(); assert.ok(!JSON.stringify(kept).includes(state), 'only its hash is kept');
   w.web.answer = tokens(); const back = (a = w.ada, id = 'cloud', s = state) => w.t.raw(a, 'connections.back', { params: { id }, query: { state: s, code: 'c0de' } });
   const r = await back(); assert.equal(r.status, 303); assert.equal(r.headers.get('location'), '/settings/connections?on=cloud');

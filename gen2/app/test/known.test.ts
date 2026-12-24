@@ -3,7 +3,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 import { asker, line, notFine, pageAt, read, restsOn, spell, statusAt, verdict, wrong, type Standing } from '../src/parts/known.ts';
 import { jsonc } from '../../tools/source.mjs';
 
-const now = Date.parse('2027-03-14T14:10:20Z'), clock = { now, zone: 'Europe/London' }, OWN = 'https://status2.inflite.ai';
+const now = Date.parse('2027-03-14T14:10:20Z'), clock = { now, zone: 'Europe/London' }, OWN = 'https://status.inflite.ai';
 const said = (x: object = {}) => ({ at: '2027-03-14T14:10:00Z', state: 'fine', say: 'Everything’s working', parts: [{ id: 'open', name: 'Opening InFlite', state: 'fine', group: 'own' }, { id: 'mail', name: 'Mail', state: 'fine', group: 'own' }, { id: 'x-weather', name: 'Weather forecasts', state: 'fine', group: 'relies' }], ...x });
 const with_ = (states: Record<string, string>, x: object = {}): Standing => { const s = said(x); return read({ ...s, parts: s.parts.map((p) => ({ ...p, state: states[p.id] ?? p.state })) })!; };
 const incident = { id: 'inc_1', title: 'Mail isn’t working', words: 'We’re looking into it.', since: '2027-03-14T14:02:00Z', parts: ['mail'], url: '/i/inc_1' };
@@ -13,7 +13,7 @@ const settings = (s: string) => jsonc(readFileSync(join(import.meta.dirname, '..
 const homes = (v: Record<string, string>) => [v.ORIGIN!, ...v.ALSO!.split(',').filter(Boolean)].map((x) => new URL(x).hostname);
 test('each address InFlite answers at has a status page, live and staging never each other’s', () => {
   const { vars, env } = settings('web'), live = new Set(homes(vars).map(statusAt)), next = new Set(homes(env.next.vars).map(statusAt)); assert.deepEqual([...live], [OWN]); assert.deepEqual([...next], ['https://status.2-next.inflite.ai']);
-  for (const h of ['localhost', '127.0.0.1', '', 'inflite.ai.example', 'x2.inflite.ai', 'status2.inflite.ai', 'toString', '__proto__']) assert.equal(statusAt(h), null, h);
+  for (const h of ['localhost', '127.0.0.1', '', 'inflite.ai.example', 'x2.inflite.ai', 'status.inflite.ai', 'status2.inflite.ai', 'toString', '__proto__']) assert.equal(statusAt(h), null, h);
 });
 test('and it’s the one the status page is really put at', { skip: !existsSync(join(import.meta.dirname, '../../services/status/wrangler.jsonc')) && 'services/status isn’t in this line yet' }, () => {
   const { vars, env } = settings('status'); for (const v of [vars, env.next.vars]) assert.equal(statusAt(new URL(v.WATCHES!).hostname), v.OWN);

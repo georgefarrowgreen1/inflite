@@ -1,6 +1,6 @@
 # The status page
 
-It says whether InFlite is working, at an address of its own: `status2.inflite.ai`, or `status.2-next.inflite.ai` for staging. It rests on nothing else of InFlite’s, so it answers when the rest doesn’t. It’s one Worker, `services/status`, with its own database, its own keys and its own clock.
+It says whether InFlite is working, at an address of its own: `status.inflite.ai`, or `status.2-next.inflite.ai` for staging. It rests on nothing else of InFlite’s, so it answers when the rest doesn’t. It’s one Worker, `services/status`, with its own database, its own keys and its own clock.
 
 **No ordinary release sends it.** What says something’s broken mustn’t change at the moment it breaks, so it’s sent by itself, with `--only status`. It can go out while InFlite is down.
 
@@ -70,15 +70,17 @@ A file from here goes back to the status page alone, and one from an ordinary re
 
 ## At `status.inflite.ai`
 
-That’s the older InFlite’s status page until it’s given to this one ([going live](going-live.md), section 10, row 3). Three things, in this order:
+That was the older InFlite’s status page until it was given to this one, on 24 December 2026 ([going live](going-live.md), section 10, row 3). Three things did it, in this order:
 
-1. The one that’s out has both addresses in its `ORIGINS`, as it does from 2.5. The switch asks it, and refuses until it has: at an address it doesn’t know, nobody could ask to be told and the owner couldn’t sign in.
-2. `node tools/switch.mjs live status --go`. Pages asked for there are sent on to `status2.inflite.ai` until the next step.
-3. In `services/status/wrangler.jsonc`, make `OWN` `https://status.inflite.ai`, and `STATUS_ORIGIN` in `services/web/wrangler.jsonc` the same. Send the status page by itself, then an ordinary release. From then on `status2.inflite.ai` sends pages on to it, and goes on answering what programs ask. Not before step 2: it would send everyone to the older page, and the release would fail.
+1. The one that was out had both addresses in its `ORIGINS`, as it has from 2.5. The switch asks it, and refuses until it has: at an address it doesn’t know, nobody could ask to be told and the owner couldn’t sign in.
+2. `node tools/switch.mjs live status --go`. Pages asked for there were sent on to `status2.inflite.ai` until the next step.
+3. In `services/status/wrangler.jsonc`, `OWN` is `https://status.inflite.ai`. `STATUS_ORIGIN` in `services/web/wrangler.jsonc` is the same, and so is `LIVE` in `app/src/parts/known.ts`. The status page went out by itself, then an ordinary release. It can’t be before step 2: it would send everyone to the older page, and the release would fail.
 
-Browsers that asked to be told at `status2.inflite.ai` still are. The owner signs in once more at the new address.
+Then `status2.inflite.ai`, which it had first, was taken away the same day, once 3.0.2 was out. So `status.inflite.ai` is the only address it has. It’s a route over the older InFlite’s, which `tools/switch.mjs` laid and no release touches.
 
-*To go back:* step 3 the other way round, then `node tools/switch.mjs live status --back`.
+The older page’s checks of the older apps, and of `georgefarrowgreen.com`, go on, and tell the owner. There’s no page that shows them.
+
+*To go back:* give it an address of its own again first, or it has none: `status2.inflite.ai` in its `routes` and `ORIGINS`, and step 3 the other way round. Then `node tools/switch.mjs live status --back`.
 
 ## When work might stop something
 

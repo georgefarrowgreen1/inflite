@@ -14,7 +14,7 @@ export interface Env extends Gen1Env {
   ASSETS: Files;
   /** outside apps' sign-ins (the OAuth library's own store) */
   OAUTH_KV?: KVNamespace;
-  /** the address that's always this InFlite's, https://2.inflite.ai: what a request's Origin is held to */
+  /** the address that's always this InFlite's, https://inflite.ai: what a request's Origin is held to */
   ORIGIN?: string;
   /** more addresses it answers at, comma separated. Each is held to itself: see ./old.ts */
   ALSO?: string;

@@ -78,7 +78,7 @@ GitHub does all of it on every change here, or to what's used of the first gener
 
 ## Put it live
 
-There are two of everything: the live site at `2.inflite.ai`, and staging at `2-next.inflite.ai` (`--env next`), which has its own data, keys and passkeys, and [a stand-in](docs/staging.md) for the first generation. Both are in one Cloudflare account. Nothing goes live without the owner’s word.
+There are two of everything: the live site at `inflite.ai`, and staging at `2-next.inflite.ai` (`--env next`; its addresses are taken away while nobody’s using it, and a release of it makes them again), which has its own data, keys and passkeys, and [a stand-in](docs/staging.md) for the first generation. Both are in one Cloudflare account. Nothing goes live without the owner’s word.
 
 ```sh
 npm run ready -- next         # what's still missing, in words; it only reads (or: live)
@@ -102,7 +102,7 @@ The first time, queues, databases and secrets come before the first release: a W
 | `KEEP_KEY` | identity, mail, live | Locks sign-ins at rest. 32 characters or more, different in each. **Never change one**: what it locked can’t be opened again. |
 | `OWNER_GEN1` | identity | The owner’s first-generation account id. [Going live](docs/going-live.md) says how to find it. |
 | `HUB_KEY` | web | Optional. With it the first generation’s apps believe where a request came from, but only while their own Workers hold the same one. Today they hold none. |
-| `GOOGLE_ID`, `GOOGLE_SECRET` | live | Google Calendar, Contacts, Gmail and Drive. The same pair for `MICROSOFT_`, `STRAVA_` and `WAHOO_`. A service can be connected once its two are set; the address to give it is `https://2.inflite.ai/v2/connections/<id>/back`. |
+| `GOOGLE_ID`, `GOOGLE_SECRET` | live | Google Calendar, Contacts, Gmail and Drive. The same pair for `MICROSOFT_`, `STRAVA_` and `WAHOO_`. A service can be connected once its two are set; the address to give it is `https://inflite.ai/v2/connections/<id>/back`. |
 | `APNS_KEY_ID`, `APNS_KEY` | live | Notifications in the iPhone app. |
 
 Staging needs `KEEP_KEY`, in the same three, and a `GEN2_KEY` of its own, shared with what stands in for the first generation there (below), not with the real one. The iPhone app’s name, `APPLE_APP`, isn’t a secret: it’s in web’s and live’s `wrangler.jsonc`.

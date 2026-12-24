@@ -9,8 +9,8 @@
   // (no line for each request: it would hold the whole address, and an invitation’s code can be in one)
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   "workers_dev": false, "preview_urls": false,
-  // Its own address, and only that: any other of inflite.ai's is laid and taken back by tools/switch.mjs, never by a release.
-  "routes": [{ "pattern": "2.inflite.ai", "custom_domain": true }],
+  // No address of its own: inflite.ai, and any other of its, is laid and taken back by tools/switch.mjs, never by a release. (2.inflite.ai, which it had first, was taken away on 24 December 2026)
+  "routes": [],
   // (the app is built into ./public first, so a deploy can never carry an old one)
   "build": { "command": "node ../../tools/build.mjs" },
   // Every request comes through the Worker: files are sent with its headers, and never by themselves.
@@ -32,7 +32,7 @@
   // STATUS_ORIGIN: the status page's own address. APPLE_APP: the iPhone app, once there is one. The owner's Apple team id, a dot, and its bundle id
   // ALSO: the other addresses it answers at, comma separated, whether or not they're laid yet. ALONE: those of them that are one app by itself. ORIGIN is always this InFlite's.
   // HOME: where it is for people, one of ALSO, for as long as that's given to it (tools/switch.mjs, home): what's sent to people leads there by itself, and to ORIGIN before and after. SEND_ON: how many days after that ORIGIN sends people on to it by itself; empty, never
-  "vars": { "ORIGIN": "https://2.inflite.ai", "HOME": "https://inflite.ai", "ALSO": "https://inflite.ai,https://weather.inflite.ai", "ALONE": "https://weather.inflite.ai=weather", "SEND_ON": "7", "STATUS_ORIGIN": "https://status2.inflite.ai", "APPLE_APP": "" },
+  "vars": { "ORIGIN": "https://inflite.ai", "HOME": "https://inflite.ai", "ALSO": "https://weather.inflite.ai", "ALONE": "https://weather.inflite.ai=weather", "SEND_ON": "", "STATUS_ORIGIN": "https://status.inflite.ai", "APPLE_APP": "" },
   // (HUB_KEY is optional: the first generation believes where a request came from only while its own Workers hold the same one, and today they hold none)
   "secrets": { "required": ["GEN2_KEY"] },
   "triggers": { "crons": ["41 3 * * *", "*/10 * * * *"] },

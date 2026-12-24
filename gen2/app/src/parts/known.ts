@@ -4,8 +4,7 @@ import type { CallFailed } from '../data.ts';
 import { whenSaid } from './said.ts';
 import { ago, count, dayAt, dayShort, timeAt } from './words.ts';
 
-const LIVE = 'https://status2.inflite.ai', NEXT = 'https://status.2-next.inflite.ai';
-// (it keeps this address when it's given status.inflite.ai too, so it's right before InFlite moves, after, and if it goes back)
+const LIVE = 'https://status.inflite.ai', NEXT = 'https://status.2-next.inflite.ai';
 const PAGES = new Map([['2.inflite.ai', LIVE], ['inflite.ai', LIVE], ['weather.inflite.ai', LIVE], ['2-next.inflite.ai', NEXT], ['1.2-next.inflite.ai', NEXT], ['1-weather.2-next.inflite.ai', NEXT]]);
 /** Where the status page is, for InFlite at this address. Null where there isn't one. */
 export const statusAt = (hostname: string): string | null => PAGES.get(hostname) ?? null;

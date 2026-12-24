@@ -10,7 +10,8 @@
   // (no line for each request: it would hold who asked for what)
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   "workers_dev": false, "preview_urls": false,
-  "routes": [{ "pattern": "status2.inflite.ai", "custom_domain": true }],
+  // (status.inflite.ai is laid over the older InFlite's by tools/switch.mjs, status, and stays through every release. It has no other)
+  "routes": [],
   // (its stylesheet, script and icons are made into ./public first)
   "build": { "command": "node ../../tools/build-status.mjs" },
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none", "not_found_handling": "none" },
@@ -19,7 +20,7 @@
   // the most requests a minute from one address, counted where Cloudflare serves them
   "ratelimits": [{ "name": "RATE", "namespace_id": "4210", "simple": { "limit": 60, "period": 60 } }],
   // WATCHES: the InFlite it looks at. OWN: the address it calls its own, and sends people to. ORIGINS: every address of its, with commas between, laid or not: where anyone may ask to be told, and the owner sign in (docs/status.md, “At status.inflite.ai”). RP_ID: whose passkeys they are.
-  "vars": { "WATCHES": "https://2.inflite.ai", "OWN": "https://status2.inflite.ai", "ORIGINS": "https://status2.inflite.ai,https://status.inflite.ai", "RP_ID": "inflite.ai", "FROM": "status@inflite.ai" },
+  "vars": { "WATCHES": "https://inflite.ai", "OWN": "https://status.inflite.ai", "ORIGINS": "https://status.inflite.ai", "RP_ID": "inflite.ai", "FROM": "status@inflite.ai" },
   // KEEP_KEY locks browsers' notification addresses at rest: never change it. OWNER_EMAIL is who's told.
   "secrets": { "required": ["KEEP_KEY", "OWNER_EMAIL"] },
   "triggers": { "crons": ["* * * * *"] },

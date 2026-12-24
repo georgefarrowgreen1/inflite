@@ -4,7 +4,7 @@
 import { jsonIn, wrangler } from './cloud.mjs';
 
 /** The release that first has Astra's rooms, by its own number ('3.1.1', say). Null until whoever releases it sets it (docs/going-live.md, “The release that makes Astra’s rooms”), and until then nothing with the rooms in it can be sent. Never changed once it's out. */
-export const ROOMS = null;
+export const ROOMS = '3.1.1';
 /** What holds from then on, for good: Cloudflare itself won't put back a version from before a new kind of object. */
 export const roomsFloor = (v) => ({ version: v, why: 'Astra’s rooms, where people ride together, can’t be taken away again: Cloudflare won’t put back a version of live from before it had them, so everything else would go back without it.', once: v });
 /** What's wrong with that number for a release called `number`, or null: with none, or one it hasn't reached, nobody would know that it can't be gone back past. */

@@ -23,7 +23,7 @@ const cloud = (site: Site, over: Record<string, ReturnType<typeof said>> = {}) =
     throw new Error(`Nothing should ask for: ${line}`);
   }; return { run, asked };
 };
-const outside = (over: Record<string, Response> = {}) => (async (url: string) => over[url] ?? (url.includes('/gen2/') ? new Response('', { status: 401 }) : url === OLDER ? Response.json({ origins: ['https://chat.inflite.ai', 'https://2.inflite.ai', 'https://weather.inflite.ai'] }) : new Response(`{"webcredentials":{"apps":["${APP}"]}}`))) as unknown as typeof fetch;
+const outside = (over: Record<string, Response> = {}) => (async (url: string) => over[url] ?? (url.includes('/gen2/') ? new Response('', { status: 401 }) : url === OLDER ? Response.json({ origins: ['https://chat.inflite.ai', 'https://inflite.ai', 'https://weather.inflite.ai'] }) : new Response(`{"webcredentials":{"apps":["${APP}"]}}`))) as unknown as typeof fetch;
 /** A site as it's kept here, with the iPhone app named and each id in its place. */
 const asKept = (name = 'live', app = APP) => { const s = siteOf(name); for (const k of ['web', 'live']) s.services[k]!.vars.APPLE_APP = app; for (const d of Object.values(s.services).flatMap((x) => x!.d1_databases ?? [])) if (!d.migrations_dir) d.database_id = 'an-id'; return s; };
 /** The live site as it's joined to the first generation's own mail, whose database is known by this id, or by none. */
@@ -42,7 +42,7 @@ test('nothing with Astra’s rooms in it can be sent, to staging either, until t
 });
 
 /** The status page saying how things are. */
-const PAGE = { live: 'https://status2.inflite.ai/now.json', next: 'https://status.2-next.inflite.ai/now.json' } as const, saying = (more = {}) => Response.json({ at: null, state: 'fine', parts: [{ id: 'open' }], ...more });
+const PAGE = { live: 'https://status.inflite.ai/now.json', next: 'https://status.2-next.inflite.ai/now.json' } as const, saying = (more = {}) => Response.json({ at: null, state: 'fine', parts: [{ id: 'open' }], ...more });
 const alone = async (name: 'live' | 'next', over: Parameters<typeof cloud>[1] = {}, page: Response | null = saying()) => { const site = siteOf(name), c = cloud(site, over), found = await lookAlone(site, { run: c.run, fetch: (async (u: string) => { assert.equal(u, PAGE[name]); if (!page) throw new Error('no such address'); return page; }) as unknown as typeof fetch }); return { ...c, site, found, says: words(site, found, 'status') }; };
 /** The front door joined to it, as it is from 2.2.1. */
 const joinedTo = (site: Site) => { site.services.web!.services = [{ binding: 'STATUS', service: site.services.status!.name }]; return site; };
@@ -138,9 +138,9 @@ test('whether the first generation answers is told apart from not being able to 
   assert.ok(of(off.found, 'open').some((w) => w.startsWith('The first generation doesn’t answer'))); assert.ok(of(odd.found, 'unsure').includes('Whether the first generation answers InFlite 2.')); assert.ok(!of(odd.found, 'open').length);
 });
 test('the older passkeys work here once their own site says so, and both its Workers’ settings do', async () => {
-  const at = mkdtempSync(join(tmpdir(), 'ready-')), has = '{ "vars": { "HUB_ORIGINS": "https://inflite.ai, https://2.inflite.ai" } }', weather = '{ "vars": { "HUB_ORIGINS": "https://2.inflite.ai,https://weather.inflite.ai" } }', not = '{ // a word\n "vars": { "HUB_ORIGINS": "https://inflite.ai" } }', asked = async (worker: string, gfg: string, live?: Response) => {
+  const at = mkdtempSync(join(tmpdir(), 'ready-')), has = '{ "vars": { "HUB_ORIGINS": "https://os.inflite.ai, https://inflite.ai" } }', weather = '{ "vars": { "HUB_ORIGINS": "https://inflite.ai,https://weather.inflite.ai" } }', not = '{ // a word\n "vars": { "HUB_ORIGINS": "https://os.inflite.ai" } }', asked = async (worker: string, gfg: string, live?: Response) => {
     writeFileSync(join(at, 'wrangler.worker.jsonc'), worker); writeFileSync(join(at, 'wrangler.gfg.jsonc'), gfg); const { found } = await seen(named(), { repo: at, web: live ? { [OLDER]: live } : {} }); return found.filter((f) => /passkeys made at georgefarrowgreen\.com/i.test(f.what));
-  }, away = () => new Response('', { status: 503 }), old = () => Response.json({ origins: ['https://inflite.ai'] });
+  }, away = () => new Response('', { status: 503 }), old = () => Response.json({ origins: ['https://os.inflite.ai'] });
   try {
     const [one] = await asked(has, not, away()); assert.equal(one!.kind, 'open'); assert.match(one!.how!, /wrangler\.gfg\.jsonc/); assert.doesNotMatch(one!.how!, /worker/);
     const [other] = await asked(not, has); assert.equal(other!.kind, 'open'); assert.match(other!.how!, /wrangler\.worker\.jsonc/); assert.doesNotMatch(other!.how!, /gfg/);
@@ -193,7 +193,7 @@ test('an ordinary look says only whether the status page is there, and that stop
 });
 test('a release that gives a database something new says that work can be planned, unless it is, or there’s no page to plan it on', async () => {
   const over = { 'core d1 execute': json([{ results: [{ name: '0001_core.sql' }] }]) }, plan = async (web: Response | undefined, more = {}) => (await seen(named(), { over: { ...over, ...more }, web: web ? { [PAGE.live]: web } : {} })).found.filter((f) => f.plan);
-  const [one, ...rest] = await plan(saying()); assert.deepEqual(rest, []); assert.equal(one!.kind, 'later', 'it stops nothing'); assert.match(one!.what, /gives core something new, and no work’s planned/); assert.match(one!.how!, /https:\/\/status2\.inflite\.ai .*Plan some work/);
+  const [one, ...rest] = await plan(saying()); assert.deepEqual(rest, []); assert.equal(one!.kind, 'later', 'it stops nothing'); assert.match(one!.what, /gives core something new, and no work’s planned/); assert.match(one!.how!, /https:\/\/status\.inflite\.ai .*Plan some work/);
   assert.deepEqual(await plan(saying({ works: { title: 'Moving house' } })), []); assert.deepEqual(await plan(saying(), { 'status versions list': gone }), []); assert.equal((await plan(new Response('', { status: 500 }))).length, 1); assert.deepEqual((await seen(named())).found.filter((f) => f.plan), []);
   assert.deepEqual(await plan(saying(), { 'core d1 execute': json([{ results: [] }]) }), [], 'a database’s first release stops nobody');
 });
@@ -203,7 +203,7 @@ test('with everything in place, the status page can go out, and InFlite needn’
 test('the first time, it says what to make for the status page, and how', async () => {
   const { found, says } = await alone('next', { 'd1 list': json([]), 'secret list': gone, 'versions list': gone }, null); assert.deepEqual(found.filter((f) => f.kind === 'release').map((f) => f.how), ['npx wrangler d1 create inflite2-next-status', 'In services/status: openssl rand -base64 48 | npx wrangler secret put KEEP_KEY --env next', 'In services/status: npx wrangler secret put OWNER_EMAIL --env next, and give it the address that’s told when something breaks']);
   assert.deepEqual(of(found, 'open'), ['https://status.2-next.inflite.ai doesn’t answer yet.']); assert.match(says, /Before it can be sent:[\s\S]*Before it can be relied on:[\s\S]*3 things to do before it can be sent\.$/); assert.ok(!found.some((f) => /told|knows/.test(f.what)), 'there’s nothing to ask of a page that isn’t there');
-  const other = await alone('live', { 'versions list': gone }, new Response('Hello')); assert.ok(of(other.found, 'open').includes('Something else answers at status2.inflite.ai.'));
+  const other = await alone('live', { 'versions list': gone }, new Response('Hello')); assert.ok(of(other.found, 'open').includes('Something else answers at status.inflite.ai.'));
 });
 test('the page has one owner, who can sign in to it, be reached, and has said where', async () => {
   const none = json([{ results: [{ n: 0 }] }]), two = json([{ results: [{ n: 2 }] }]), odd = said('timed out', false), open = async (over: Record<string, ReturnType<typeof said>>) => of((await alone('live', over)).found, 'open'), at = (db: string, sql: string) => `d1 execute inflite2-${db} --remote --json --command SELECT count(*) AS n FROM ${sql}`;

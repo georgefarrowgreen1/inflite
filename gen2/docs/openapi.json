@@ -2,12 +2,12 @@
  "openapi": "3.1.0",
  "info": {
   "title": "InFlite",
-  "version": "3.0.0",
+  "version": "3.1.1",
   "description": "Everything InFlite’s own app does, it does through this. A write may carry an Idempotency-Key, so that sending it twice does it once. An edit carries the version it was looking at; one that’s out of date gets `changed_elsewhere` and the current version."
  },
  "servers": [
   {
-   "url": "https://2.inflite.ai"
+   "url": "https://inflite.ai"
   }
  ],
  "paths": {
@@ -60113,12 +60113,12 @@
    },
    "app": {
     "type": "oauth2",
-    "description": "OAuth 2.1 with PKCE. Ask for the resource https://2.inflite.ai/v2.",
+    "description": "OAuth 2.1 with PKCE. Ask for the resource https://inflite.ai/v2.",
     "flows": {
      "authorizationCode": {
-      "authorizationUrl": "https://2.inflite.ai/apps/allow",
-      "tokenUrl": "https://2.inflite.ai/oauth/token",
-      "refreshUrl": "https://2.inflite.ai/oauth/token",
+      "authorizationUrl": "https://inflite.ai/apps/allow",
+      "tokenUrl": "https://inflite.ai/oauth/token",
+      "refreshUrl": "https://inflite.ai/oauth/token",
       "scopes": {
        "day:read": "See your day",
        "items:read": "Read your events, tasks, notes and places",

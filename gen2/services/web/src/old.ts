@@ -5,7 +5,7 @@ import type { Env, World } from './env.ts';
 import { RELEASE } from './openapi.ts';
 
 /** Every address this answers at: `ORIGIN`, then those in `ALSO`. */
-export const oursOf = (env: Pick<Env, 'ORIGIN' | 'ALSO'>) => [env.ORIGIN ?? 'https://2.inflite.ai', ...(env.ALSO ?? '').split(',').map((s) => s.trim()).filter(Boolean)];
+export const oursOf = (env: Pick<Env, 'ORIGIN' | 'ALSO'>) => [env.ORIGIN ?? 'https://inflite.ai', ...(env.ALSO ?? '').split(',').map((s) => s.trim()).filter(Boolean)];
 /** Whether `HOME` is this InFlite's just now, null when that couldn't be told. It's given by laying a route and can be taken back in seconds, when no release could follow, so it's asked:
  *  here `/version` gives its build as its `app` too (`old`, below), and the first InFlite's doesn't. */
 async function isHere(home: string): Promise<boolean | null> {
@@ -16,7 +16,7 @@ const seen = new WeakMap<object, { till: number; is: boolean }>();
 /** Where InFlite is, for what goes to somebody else: a link in an email, an invitation. That's `HOME` from the minute it's this InFlite's until the minute it isn't, and `ORIGIN`, which always is, on either side.
  *  Never where a passkey was used or somebody comes back to: that's wherever they are. A moment when it can't be told changes nothing. */
 export async function homeNow(env: Pick<Env, 'ORIGIN' | 'HOME'>): Promise<string> {
-  const own = env.ORIGIN ?? 'https://2.inflite.ai', { HOME } = env; if (!HOME || HOME === own) return own; const had = seen.get(env); if (had && Date.now() < had.till) return had.is ? HOME : own;
+  const own = env.ORIGIN ?? 'https://inflite.ai', { HOME } = env; if (!HOME || HOME === own) return own; const had = seen.get(env); if (had && Date.now() < had.till) return had.is ? HOME : own;
   const is = await isHere(HOME) ?? seen.get(env)?.is ?? false; seen.set(env, { till: Date.now() + 60e3, is }); return is ? HOME : own;
 }
 /** The address people should be at, once the one they're used to only sends them on: null while it doesn't, which is until `HOME` has been this InFlite's for `SEND_ON` days, and while it isn't. (`moved`: when it came here, as identity has it.)

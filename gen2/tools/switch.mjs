@@ -96,11 +96,12 @@ const keepIn = (site, step, at, state) => (note) => { const f = file(site, step,
 const practises = (site, step) => site.name === 'next' && step === 'home';
 const TIMES = { try: 120_000, watch: 120_000, bad: 20_000, every: 4_000 };
 
-/** Watches until it has been right for long enough, or wrong for too long. Null, or what was wrong. */
-async function watched(look, { now, wait, times, say }) {
-  const from = now(); let since = null, last = []; for (;;) {
-    const wrong = await look(), at = now(); if (!wrong.length) { if (since !== null) say('It’s as it should be again.'); since = null; } else { if (since === null) say(`Not right yet: ${wrong[0]}`); since ??= at; last = wrong; }
-    if (since !== null && at - since >= times.bad) return last; if (since === null && at - from >= times.watch) return null; await wait(times.every);
+/** Watches until it has been right for long enough, or wrong for too long. Null, or what was wrong.
+ *  `slow`: what may only not have reached everywhere yet. It has as long as /v2 does, until it's first right; anything else wrong hasn't. */
+async function watched(look, { now, wait, times, say, slow = () => false }) {
+  let from = now(), since = null, last = [], been = false; for (;;) {
+    const wrong = await look(), at = now(); if (!wrong.length) { if (since !== null) say('It’s as it should be again.'); since = null; if (!been) from = at; been = true; } else { if (since === null) say(`Not right yet: ${wrong[0]}`); since ??= at; last = wrong; }
+    if (since !== null && at - since >= (!been && last.every(slow) ? times.try : times.bad)) return last; if (since === null && at - from >= times.watch) return null; await wait(times.every);
   }
 }
 /** Gives an address, as { ok, back? }. What it can't finish it takes back. */
@@ -139,7 +140,7 @@ export async function give(site, step, { run = wrangler, fetch: get = fetch, ask
     for (const r of want.filter((x) => x.part !== 'stay')) await lay(r);
   } catch (e) { return await undo(`${e.message} So it’s going back.`); }
   if (step === 'home' && !await written(site, now(), { run, wait })) return undo('When it moved couldn’t be written down, and the older InFlite can’t be closed without it. So it’s going back.');
-  say('Watching it from outside for two minutes'); const bad = await watched(() => wrongAt(site, step, is, was, { ask }), { now, wait, times, say }); if (bad) return undo(`${bad.join('\n')}\nSo it’s going back.`);
+  say('Watching it from outside for two minutes'); const bad = await watched(() => wrongAt(site, step, is, was, { ask }), { now, wait, times, say, ...!isApp(step) && { slow: (l) => hostsOf(site, step).some((h) => l.startsWith(h)) } }); if (bad) return undo(`${bad.join('\n')}\nSo it’s going back.`);
   try { put({ ...note, done: now() }); } catch { /* said already */ }
   if (sent) say(await held(site, sent, now(), { run, wait }) ? 'That it was given here and held is written down on staging. Once it’s all been seen: node tools/practice.mjs home done --env next' : 'That it was given here and held couldn’t be written down on staging, so it doesn’t count as practised yet. Run it again for that.');
   say(`${list(hostsOf(site, step))} ${hostsOf(site, step).length > 1 ? 'are' : 'is'} this InFlite’s now.${step === 'home' ? ' Open it on each of your devices, and see them counted: node tools/switch.mjs ' + site.name + ' --look' : ''}\nTo go back, at any time:\n  ${wayBack(site, step)}`); return true;

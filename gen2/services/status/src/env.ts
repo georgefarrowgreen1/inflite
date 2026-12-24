@@ -9,7 +9,7 @@ export interface Env {
   EMAIL: { send(m: EmailMessageBuilder): Promise<{ messageId?: string } | void> };
   /** the most requests a minute from one address */
   RATE?: { limit(o: { key: string }): Promise<{ success: boolean }> };
-  /** the InFlite it looks at, https://2.inflite.ai */ WATCHES: string;
+  /** the InFlite it looks at, https://inflite.ai */ WATCHES: string;
   /** its own address, for links in what it sends */ OWN: string;
   /** where the owner's passkey may be used from, with commas between, and whose passkeys they are */ ORIGINS: string; RP_ID: string;
   /** who its emails are from, and who they're to */ FROM: string; OWNER_EMAIL: string;

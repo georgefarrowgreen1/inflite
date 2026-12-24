@@ -1,7 +1,7 @@
 <!-- Written by tools/docs.mjs from packages/contract. Change that, then run: npm run docs -->
 # InFlite’s API
 
-Everything InFlite’s own app does, it does through these. They’re at https://2.inflite.ai, and [openapi.json](openapi.json) says the same for programs.
+Everything InFlite’s own app does, it does through these. They’re at https://inflite.ai, and [openapi.json](openapi.json) says the same for programs.
 
 - **Who may call.** Someone signed in, by the browser’s cookie. A personal token (made in Settings) or an outside app someone has allowed sends `Authorization: Bearer …`, and may call only what lists a permission it has.
 - **A change** may carry `Idempotency-Key`, a new random value for each change: sent twice with the same one, it’s done once.
@@ -2925,7 +2925,7 @@ Never served by the front door: only services bound to each other can call these
 
 ## The status page
 
-At https://status2.inflite.ai. How InFlite is, asked from outside it, and open to anyone but for what only its owner may do.
+At https://status.inflite.ai. How InFlite is, asked from outside it, and open to anyone but for what only its owner may do.
 
 | Asked | What it does | Answer |
 | --- | --- | --- |
