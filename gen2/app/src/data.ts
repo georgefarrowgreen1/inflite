@@ -231,7 +231,7 @@ export async function confirmThen<T>(go: () => Promise<T>): Promise<T> {
 const reconnected = (signal?: AbortSignal) => new Promise<void>((ok) => {
   const was = online.peek(), end = () => { clearTimeout(t); stop(); signal?.removeEventListener('abort', end); ok(); }, t = setTimeout(end, was ? 3000 : 15e3), stop = online.subscribe((on) => { if (on && !was) end(); }); signal?.addEventListener('abort', end);
 });
-const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((ok) => { const end = () => { clearTimeout(t); signal?.removeEventListener('abort', end); ok(); }, t = setTimeout(end, ms); signal?.addEventListener('abort', end); });
+export const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((ok) => { const end = () => { clearTimeout(t); signal?.removeEventListener('abort', end); ok(); }, t = setTimeout(end, ms); signal?.addEventListener('abort', end); });
 /** Puts a file in the Library, a part at a time, four at once. `told` hears how much of it is up, 0 to 1, and whether it's
  *  waiting for a connection: it stays where it was, and carries on by itself. `far`: where it had got to before InFlite was closed,
  *  whose `note` is told each step as it's done. */
