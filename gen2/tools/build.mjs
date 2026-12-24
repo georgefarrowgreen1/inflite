@@ -14,8 +14,15 @@ export const MOST = 60_000;
 export const MAPS = 25_000;
 const LEAVE = ['index.html', 'manifest.webmanifest', 'sw.js', 'theme.js'];
 
+/** The apps that are at an address of their own as well, by themselves (packages/contract/src/alone.ts). Each is this same app built again with everything
+ *  else left out, and has a page, a name, icons (app/alone) and a worker of its own, in a folder that only the front door hands out. `first`: what the
+ *  first generation's worker kept at that address. */
+const ALONE = { weather: { name: 'Weather', about: 'The forecast for where you are, and your places.', first: '/^wx-/' } };
+
 /** Replaces facts.ts and scopes.ts, which read the whole contract, with what they come to. */
 export const facts = { name: 'facts', setup(b) {
+  // (all of InFlite: what's asked of alone.ts is written where it's asked, so that what only an app by itself does is left out of a first visit)
+  if (b.initialOptions.define?.INFLITE_ALONE === '""') b.onLoad({ filter: /app[\\/]src[\\/].*\.tsx?$/ }, ({ path }) => { const text = readFileSync(path, 'utf8'), at = /^import \{[^}]*\} from '[./]+\/alone\.ts';$/m; return at.test(text) ? { loader: path.endsWith('x') ? 'tsx' : 'ts', contents: text.replace(at, `const NAME = 'InFlite', HOME = '', elsewhere = () => null;`).replace(/\bALONE\b/g, 'INFLITE_ALONE') } : null; });
   b.onLoad({ filter: /packages[\\/]client[\\/]src[\\/](?:facts|scopes)\.ts$/ }, async ({ path }) => { const f = await import(pathToFileURL(path)); return { loader: 'js', contents: Object.entries(f).map(([k, v]) => `export const ${k} = ${JSON.stringify(v)};`).join('\n') }; });
 } };
 /** Everything an output loads before it can run: itself, and what it imports without being asked to later. */
@@ -77,10 +84,11 @@ export async function run({ out = PUBLIC, quick = false, alone = false, entry: s
     // (a worker is a file of its own, made first so that the app knows its name)
     const work = await build({ ...how, entryPoints: { 'fit-work': 'app/src/parts/fit/work.ts' }, define: node }), worker = Object.keys(work.metafile.outputs)[0];
     // (Astra's addresses go in as one string: esbuild gives anything larger a file of its own, which a first visit then loads)
-    const js = await build({
+    const scripts = (only) => build({
       ...how, entryPoints: { app: start }, splitting: true, jsx: 'automatic', jsxImportSource: 'preact', chunkNames: '[name]-[hash]', external: ['/hive/*', '/chats/*', '/gen1/*', '/assets/radar-*'],
-      define: { ...node, INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), INFLITE_RADAR: JSON.stringify(map), INFLITE_FIT_WORK: JSON.stringify(`/${relative(tmp, join(root, worker))}`), ASTRA_FILES: JSON.stringify(JSON.stringify(made)) },
+      define: { ...node, INFLITE_ALONE: JSON.stringify(only), INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), INFLITE_RADAR: JSON.stringify(map), INFLITE_FIT_WORK: JSON.stringify(`/${relative(tmp, join(root, worker))}`), ASTRA_FILES: JSON.stringify(JSON.stringify(made)) },
     });
+    const js = await scripts(''), by = Object.fromEntries(await Promise.all(Object.keys(ALONE).map(async (id) => [id, await scripts(id)])));
     const css = await build({ stdin: styles(), bundle: true, minify: !quick, outfile: join(assets, 'ui.css'), entryNames: '[name]-[hash]', write: false, logLevel: 'error' });
     const named = (name, ext, text) => { const f = `/assets/${name}-${eight(text)}.${ext}`; writeFileSync(join(tmp, f), text); return f; };
     const style = named('ui', 'css', css.outputFiles[0].text), src = join(root, 'app/public'), read = (f) => readFileSync(join(src, f), 'utf8');
@@ -89,21 +97,29 @@ export async function run({ out = PUBLIC, quick = false, alone = false, entry: s
     // (what reads a chat's notice, for the service worker alone. It isn't in `files`: a browser keeps what a worker imports with the worker itself)
     const noted = (await build({ absWorkingDir: root, entryPoints: ['app/src/sw-chat.ts'], bundle: true, format: 'iife', platform: 'browser', target: ['es2022', 'chrome111', 'safari16.4', 'firefox114'], minify: !quick, metafile: true, write: false, legalComments: 'none', plugins: [facts], logLevel: 'error' })), chat = named('sw-chat', 'js', noted.outputFiles[0].text);
     // (one import of a type written as a value would bring the whole contract and its library with it)
-    const stowed = [js, work, noted].flatMap((x) => Object.keys(x.metafile.inputs)).filter((f) => /node_modules\/zod\/|packages\/contract\/src\/routes\.ts$/.test(f)); if (stowed.length) throw new Error(`The browser’s script has the contract’s own code in it: ${stowed[0]}. Import its types with “import type”.`);
+    const stowed = [js, ...Object.values(by), work, noted].flatMap((x) => Object.keys(x.metafile.inputs)).filter((f) => /node_modules\/zod\/|packages\/contract\/src\/routes\.ts$/.test(f)); if (stowed.length) throw new Error(`The browser’s script has the contract’s own code in it: ${stowed[0]}. Import its types with “import type”.`);
     for (const f of readdirSync(src)) if (!LEAVE.includes(f)) cpSync(join(src, f), join(tmp, f), { recursive: true });
 
-    const outputs = js.metafile.outputs, url = (f) => `/${relative(tmp, join(root, f))}`, entry = Object.keys(outputs).find((f) => outputs[f].entryPoint === start), first = firstOf(outputs, entry), { light, dark } = ground();
-    // (`inflite`: which generation's page this is. sw.js looks for it, to know when an address has gone back to the first)
-    writeFileSync(join(tmp, 'index.html'), read('index.html').replace(/<!-- colours:.*-->/, `<meta name="inflite" content="2">\n<meta name="theme-color" media="(prefers-color-scheme: light)" content="${light}">\n<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${dark}">`)
-      .replace(/<!-- files:.*-->/, () => `<script>${inside}</script>\n<link rel="stylesheet" href="${style}">\n${first.filter((f) => f !== entry).map((f) => `<link rel="modulepreload" href="${url(f)}">\n`).join('')}<script type="module" src="${url(entry)}"></script>`));
-    writeFileSync(join(tmp, 'manifest.webmanifest'), JSON.stringify({ ...JSON.parse(read('manifest.webmanifest')), background_color: light, theme_color: light }));
-    const files = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-180.png', '/icon-192.png', style, url(worker), ...Object.keys(outputs).map(url)].sort();
-    const version = hash([...files.slice(1).map((f) => readFileSync(join(tmp, f))), readFileSync(join(tmp, 'index.html')), read('sw.js'), chat].map((x) => hash(x)).join());
-    writeFileSync(join(tmp, 'sw.js'), read('sw.js').replace("'__VERSION__'", JSON.stringify(version)).replace("'__CHAT__'", JSON.stringify(chat)).replace('__FILES__', JSON.stringify(files)));
+    const url = (f) => `/${relative(tmp, join(root, f))}`, { light, dark } = ground(), mainOf = (outputs) => Object.keys(outputs).find((f) => outputs[f].entryPoint === start), called = (html, id) => id ? html.replaceAll('InFlite', ALONE[id].name) : html;
+    /** The page, the name and the worker of one of them, or of InFlite itself. Which files every device keeps, and which version that makes it. */
+    const pageOf = ({ metafile: { outputs } }, id = '') => {
+      const to = id ? join(tmp, 'alone', id) : tmp, its = id ? join(root, 'app/alone', id) : src, app = ALONE[id], entry = mainOf(outputs), first = firstOf(outputs, entry), next = id ? Object.keys(outputs).filter((f) => ['app/src/alone-page.tsx', `app/src/screens/${id}.tsx`].includes(outputs[f].entryPoint)).flatMap((f) => firstOf(outputs, f)) : [], put = (f, text) => writeFileSync(join(to, f), text); if (id) cpSync(its, to, { recursive: true });
+      // (`inflite`: which generation's page this is. sw.js looks for it, to know when an address has gone back to the first. `data-home`: where InFlite is, which the front door writes in. `next`: there's only one screen it can open at, so that's fetched beside what it begins with)
+      put('index.html', called(read('index.html'), id).replace(/(name="description" content=")[^"]*/, (x, a) => app ? a + app.about : x).replace(/<!-- colours:.*-->/, `<meta name="inflite" content="2">${id && `\n<meta name="inflite-alone" content="${id}" data-home="__HOME__">`}\n<meta name="theme-color" media="(prefers-color-scheme: light)" content="${light}">\n<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${dark}">`)
+        .replace(/<!-- files:.*-->/, () => `<script>${called(inside, id)}</script>\n<link rel="stylesheet" href="${style}">\n${[...new Set([...first, ...next])].filter((f) => f !== entry).map((f) => `<link rel="modulepreload" href="${url(f)}">\n`).join('')}<script type="module" src="${url(entry)}"></script>`));
+      put('manifest.webmanifest', JSON.stringify({ ...JSON.parse(readFileSync(join(its, 'manifest.webmanifest'), 'utf8')), background_color: light, theme_color: light }));
+      // (nobody's chats are read there, and no training files)
+      const own = ['/manifest.webmanifest', '/icon.svg', '/icon-180.png', '/icon-192.png'], files = ['/', ...own, style, ...id ? [] : [url(worker)], ...Object.keys(outputs).map(url)].sort(), notes = id ? '' : chat;
+      const version = hash([...files.slice(1).map((f) => readFileSync(join(own.includes(f) ? to : tmp, f))), readFileSync(join(to, 'index.html')), read('sw.js'), notes].map((x) => hash(x)).join());
+      put('sw.js', read('sw.js').replace("'__VERSION__'", JSON.stringify(version)).replace("'__CHAT__'", JSON.stringify(notes)).replace("'__APP__'", JSON.stringify(app?.name ?? 'InFlite')).replace("'__FIRST__'", app?.first ?? '/^(inflite-shell-set-|today-app-|roof-)/').replace('__FILES__', JSON.stringify(files)));
+      return { outputs, entry, first, files, version };
+    };
+    const { outputs, entry, first, files, version } = pageOf(js), alones = Object.fromEntries(Object.entries(by).map(([id, x]) => [id, pageOf(x, id)]));
 
     const size = (f) => gzipSync(readFileSync(join(root, f)), { level: 9 }).length, html = readFileSync(join(tmp, 'index.html'), 'utf8'), [whole, bare] = [html, html.replace(inside, () => '')].map((x) => gzipSync(x, { level: 9 }).length), added = whole - bare, loads = first.reduce((n, f) => n + size(f), added), names = Object.fromEntries(Object.entries(outputs).flatMap(([f, o]) => { const m = /^app\/src\/(?:screens\/)?([\w-]+)\.tsx?$/.exec(o.entryPoint ?? ''); return m && f !== entry ? [[m[1], firstOf(outputs, f).filter((x) => !first.includes(x)).reduce((n, x) => n + size(x), 0)]] : []; }));
     say(`First load: ${kb(loads)} of script, ${kb(gzipSync(readFileSync(join(tmp, style)), { level: 9 }).length)} of styles, compressed. The most is ${kb(MOST)}.`);
     say(`Then: ${Object.entries(names).sort(([, a], [, b]) => b - a).map(([n, s]) => `${n} ${kb(s)}`).join(', ')}.`);
+    for (const [id, x] of Object.entries(alones)) { const loads = x.first.reduce((n, f) => n + size(f), added); say(`${ALONE[id].name} by itself: ${kb(loads)} of script to begin with, and ${kb(Object.keys(x.outputs).reduce((n, f) => n + size(f), 0))} kept on a device.`); if (!quick && loads > MOST) throw new Error(`${ALONE[id].name} by itself is ${kb(loads)} of script to begin with, over the ${kb(MOST)} it may be.`); }
     say(`For the service worker, when a chat has a notice: ${kb(gzipSync(readFileSync(join(tmp, chat)), { level: 9 }).length)}.`);
     if (!quick && loads > MOST) { const worst = Object.entries(outputs[entry].inputs).concat(...first.map((f) => Object.entries(outputs[f].inputs))).sort(([, a], [, b]) => b.bytesInOutput - a.bytesInOutput).slice(0, 8).map(([f, i]) => `  ${kb(i.bytesInOutput)}  ${f}`); throw new Error(`The first load is ${kb(loads)} of script, over the ${kb(MOST)} it may be. The largest parts, before compressing:\n${[...new Set(worst)].join('\n')}`); }
     const maps = mapsOf(outputs, first, (f) => readFileSync(join(root, f))); say(`Maps: ${kb(maps.bytes)} of script. The most is ${kb(MAPS)}.`);
@@ -111,7 +127,7 @@ export async function run({ out = PUBLIC, quick = false, alone = false, entry: s
     hiveFiles(tmp); if (!quick) await hiveEngine(tmp); if (!alone) { gen1Frame(tmp); if (!quick) say(`From the first generation: ${gen1Files(tmp).join(', ')}.`); }
     rmSync(out, { recursive: true, force: true }); renameSync(tmp, out);
     say(`Built ${version}: ${walk(out).length} files, ${(walk(out).reduce((n, f) => n + statSync(f).size, 0) / 1e6).toFixed(1)} MB, in ${relative(process.cwd(), out) || out}.`);
-    return { version, loads, files, names, maps: maps.bytes };
+    return { version, loads, files, names, maps: maps.bytes, alone: Object.fromEntries(Object.entries(alones).map(([id, { files, version }]) => [id, { files, version }])) };
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 if (import.meta.main) {

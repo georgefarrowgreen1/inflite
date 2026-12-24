@@ -18,6 +18,8 @@ export interface Env extends Gen1Env {
   ORIGIN?: string;
   /** more addresses it answers at, comma separated. Each is held to itself: see ./old.ts */
   ALSO?: string;
+  /** those that are one app by itself, as `https://weather.inflite.ai=weather`, comma separated. Each is in `ALSO` too */
+  ALONE?: string;
   /** '1' once an address that isn't `ORIGIN` only sends people on. It does nothing while `ORIGIN` is somebody else's: ./old.ts, movedTo */
   SEND_ON?: string;
   /** every request, by address: at least 600 a minute */

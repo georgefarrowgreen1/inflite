@@ -10,15 +10,17 @@ export const HOMES = { live: ZONE, next: `1.2-next.${ZONE}` };
 const pages = (...hosts) => ({ stay: [], holes: hosts.map((h) => [`${h}/api/*`, null]), wide: hosts.map((h) => [`${h}/*`, 'doors']) });
 // (what's sent before the switch can still arrive after going back, so /v2 stays: the first InFlite has nothing there. Its own sign-in, accounts and their two files stay with it)
 const home = (h) => ({ stay: [[`${h}/v2/*`, 'web']], holes: [[`${h}/auth*`, null], [`${h}/account*`, null], [`${h}/identity-recovery*`, null]], wide: [[`${h}/*`, 'web']] });
+// (Weather by itself. What anything asked its older one's own API still goes there: the older InFlite's own pages ask it for the weather)
+const alone = (h) => ({ stay: [[`${h}/v2/*`, 'web']], holes: [[`${h}/api/*`, null]], wide: [[`${h}/*`, 'web']] });
 const on = (...names) => names.map((n) => `${n}.${ZONE}`);
 /** Each step's routes. stay: laid first, and left when going back. holes (no Worker: whoever has the domain answers): laid before `wide`, and taken off after it, so what's in one never belongs to the wrong one, even for a second. */
 export const DOORS = {
-  spare: pages(...on('os', 'next')), money: pages(...on('finance')), weather: pages(...on('weather')), mail: pages(...on('email')), chat: pages(...on('chat')), fitness: pages(...on('fitness')), astra: pages(...on('astra')),
+  spare: pages(...on('os', 'next')), money: pages(...on('finance')), weather: alone(`weather.${ZONE}`), mail: pages(...on('email')), chat: pages(...on('chat')), fitness: pages(...on('fitness')), astra: pages(...on('astra')),
   status: { stay: [], holes: [], wide: [[`status.${ZONE}/*`, 'status']] },
   home: home(HOMES.live),
 };
 /** The same on staging, for the addresses that are practised with. */
-export const PRACTICE = { weather: pages(`1-weather.2-next.${ZONE}`), mail: pages(`1-mail.2-next.${ZONE}`), chat: pages(`1-chat.2-next.${ZONE}`), fitness: pages(`1-fitness.2-next.${ZONE}`), home: home(HOMES.next) };
+export const PRACTICE = { weather: alone(`1-weather.2-next.${ZONE}`), mail: pages(`1-mail.2-next.${ZONE}`), chat: pages(`1-chat.2-next.${ZONE}`), fitness: pages(`1-fitness.2-next.${ZONE}`), home: home(HOMES.next) };
 /** One at a time, in this order. */
 export const ORDER = ['spare', 'status', 'money', 'weather', 'mail', 'home', 'chat', 'fitness', 'astra'];
 

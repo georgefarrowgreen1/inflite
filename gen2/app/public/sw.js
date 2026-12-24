@@ -1,10 +1,11 @@
 // Keeps the app itself on this device, so it opens at once and with no connection, and shows notifications. It never
 // keeps anything of anyone's: what a person has is in the page's own store, and goes when they sign out.
-// tools/build.mjs fills in the version, the list of files, and where what reads a chat's notice is (app/src/sw-chat.ts).
-const VERSION = '__VERSION__', CHAT = '__CHAT__', FILES = __FILES__, PREFIX = 'inflite2-app-', NAME = PREFIX + VERSION;
+// tools/build.mjs fills in the version, the list of files, where what reads a chat's notice is (app/src/sw-chat.ts), and what this is called:
+// InFlite, or an app that's by itself at an address of its own, which has no chats.
+const VERSION = '__VERSION__', CHAT = '__CHAT__', APP = '__APP__', FILES = __FILES__, PREFIX = 'inflite2-app-', NAME = PREFIX + VERSION;
 const wanted = new Set(FILES), ELSEWHERE = /^\/((v2|api|gen1|mcp|oauth|frame|\.well-known|auth|account)(\/|$)|hive\/.)/;
-// (what the first generation's worker kept, at inflite.ai. This takes its place there, and may have to give it back)
-const FIRST = /^(inflite-shell-set-|today-app-|roof-)/;
+// (what the first generation's worker kept, at this address. This takes its place there, and may have to give it back)
+const FIRST = '__FIRST__';
 
 /** For a minute after a release some places still answer that a new file isn't there, so each is asked for again, less and less often, before it's given up. */
 const WAITS = [1, 2, 4, 8, 15, 30], waits = async (go) => { for (let i = 0; ; i++) try { return await go(); } catch (e) { if (i >= WAITS.length || self.navigator.onLine === false) throw e; await new Promise((ok) => { setTimeout(ok, WAITS[i] * 1000); }); } };
@@ -14,7 +15,7 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
   const had = await caches.has(NAME);
   try {
     // (a browser only lets a worker have, later on, what it had by the end of this. It's run when there's a notice for it)
-    await waits(() => importScripts(CHAT));
+    if (CHAT) await waits(() => importScripts(CHAT));
     const cache = await caches.open(NAME);
     await Promise.all(FILES.map(async (f) => {
       // (a file whose name has its content in it hasn't changed since the last version kept it)
@@ -120,7 +121,7 @@ const FOLDERS = { chat: 'chats', chats: 'chats', weather: 'weather', finance: 'm
 const inside = (url, app) => {
   const folder = (a) => Object.hasOwn(FOLDERS, a) ? `/${FOLDERS[a]}/` : null;
   try {
-    let u = new URL(typeof url === 'string' ? url : '', location.origin + (folder(app) ?? '/')); const its = folder(/^https:\/\/(\w+)\.inflite\.ai$/.exec(u.origin)?.[1]); if (its) u = new URL(its + u.pathname.replace(/^\/+(pigeon\/)?/, '') + u.search + u.hash, location.origin);
+    let u = new URL(typeof url === 'string' ? url : '', location.origin + (folder(app) ?? '/')); const its = folder(/^https:\/\/(\w+)\.inflite\.ai$/.exec(u.origin)?.[1]); if (its && u.origin !== location.origin) u = new URL(its + u.pathname.replace(/^\/+(pigeon\/)?/, '') + u.search + u.hash, location.origin);
     return u.origin === location.origin && !ELSEWHERE.test(u.pathname) ? u.pathname + u.search + u.hash : '/';
   } catch { return '/'; }
 };
@@ -150,10 +151,10 @@ async function ofChat(m, show) {
 self.addEventListener('push', (e) => {
   let m = {}; try { m = e.data?.json() ?? {}; } catch { /* not one of ours */ }
   // (a browser wants something shown for every push. One that takes another's place is heard as well, or news about the same thing would come without a sound)
-  const show = (n) => self.registration.showNotification(String(n.title || 'InFlite'), { body: n.body ? String(n.body) : undefined, ...m.tag ? { tag: String(m.tag), renotify: true } : {}, icon: '/icon-192.png', data: { url: inside(m.url, m.app) } });
+  const show = (n) => self.registration.showNotification(String(n.title || APP), { body: n.body ? String(n.body) : undefined, ...m.tag ? { tag: String(m.tag), renotify: true } : {}, icon: '/icon-192.png', data: { url: inside(m.url, m.app) } });
   e.waitUntil((async () => {
     // (that a message didn't go is this person's own news, with nobody's name in it: it's shown as it is)
-    const tag = String(m.tag ?? ''); await (tag.startsWith('ask ') || !tag.startsWith('later ') && chatAt(inside(m.url, m.app)) ? ofChat(m, show) : show(m));
+    const tag = String(m.tag ?? ''); await (CHAT && (tag.startsWith('ask ') || !tag.startsWith('later ') && chatAt(inside(m.url, m.app))) ? ofChat(m, show) : show(m));
     // (whoever sent a test is looking at the page: it can say that it got this far, and whatever hides it is this device's own)
     if (m.tag === 'test') for (const page of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) page.postMessage({ t: 'came' });
   })());

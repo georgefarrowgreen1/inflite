@@ -3,7 +3,8 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { join } from 'node:path'; import { createContext, runInContext } from 'node:vm';
 import { caches, had } from './caches.ts';
 
-const src = readFileSync(join(import.meta.dirname, '../public/sw.js'), 'utf8').replace("'__VERSION__'", '"two"').replace('__FILES__', '["/","/assets/app-ABCDEFGH.js"]'), A = '/assets/astra';
+const filled = (app: string, first: string, chat: string) => readFileSync(join(import.meta.dirname, '../public/sw.js'), 'utf8').replace("'__VERSION__'", '"two"').replace("'__APP__'", JSON.stringify(app)).replace("'__FIRST__'", first).replace("'__CHAT__'", JSON.stringify(chat)).replace('__FILES__', '["/","/assets/app-ABCDEFGH.js"]'), WX = 'https://weather.inflite.ai'
+const src = filled('InFlite', '/^(inflite-shell-set-|today-app-|roof-)/', '/chat.js'), itself = filled('Weather', '/^wx-/', ''), A = '/assets/astra';
 interface Win { id: string; frameType?: string; focused?: boolean; visibilityState?: string }
 /** `again`: with what the last one kept, as when a browser has stopped it and starts it again. `at`: the address it's at. `wins`: the pages open there; one leaves the list as it's closed. */
 function worker(net: (path: string) => Response | Promise<Response>, at = 'https://2.inflite.ai', wins: Win[] = [], again = false) {
@@ -12,7 +13,7 @@ function worker(net: (path: string) => Response | Promise<Response>, at = 'https
   const page = (w: Win) => ({ frameType: 'top-level', focused: false, visibilityState: 'visible', ...w, postMessage: (d: unknown) => { heard.push([w.id, structuredClone(d)]); }, focus: async () => {} });
   const self: Record<string, unknown> = { addEventListener: (t: string, f: (e: object) => void) => { hear[t] = f; }, skipWaiting: async () => { skipped++; }, registration: reg, clients: { claim: async () => {}, matchAll: async () => wins.map(page), openWindow: async (u: string) => { opened.push(u); } }, navigator: { onLine: true, clearAppBadge: async () => { badge = 0; } } };
   // (what reads a chat's notice has its own test, sw-chat.test.ts: here it's shown as it came)
-  runInContext(src, createContext({ self, importScripts: () => { self.chatNotice = async (m: unknown) => m; }, caches, fetch, URL, Set, Error, Array, Promise, Date, Object, String, Response, location: new URL(at), crypto, setTimeout: (f: () => void) => setTimeout(f, 0) }));
+  runInContext(at === WX ? itself : src, createContext({ self, importScripts: () => { self.chatNotice = async (m: unknown) => m; }, caches, fetch, URL, Set, Error, Array, Promise, Date, Object, String, Response, location: new URL(at), crypto, setTimeout: (f: () => void) => setTimeout(f, 0) }));
   const tell = async (t: string, e: object = {}) => { const all: Promise<unknown>[] = []; hear[t]!({ waitUntil: (p: Promise<unknown>) => { all.push(p); }, ...e }); for (const p of all) await p; };
   const ask = async (path: string, mode: string, isReloadNavigation = false) => {
     let a: Promise<Response> | null = null; const all: Promise<unknown>[] = []; hear.fetch!({ request: { method: 'GET', mode, url: at + path, isReloadNavigation }, resultingClientId: `new ${path}`, respondWith: (p: Promise<Response>) => { a = p; }, waitUntil: (p: Promise<unknown>) => { all.push(p); } });
@@ -128,3 +129,14 @@ test('and one that was already there when the address changed hands', async () =
   // (the two buttons it had)
   await w.tap(n, 'seen'); assert.deepEqual([w.opened.length, w.heard.length, w.shown.length], [1, 0, 0]); await w.tap(n, 'later'); assert.deepEqual([w.opened.length, w.heard.length], [1, 0]); assert.equal(w.shown[0]!.title, 'Lunch ride'); assert.equal(w.shown[0]!.silent, true); await w.tap(w.shown[0]!); assert.deepEqual(w.heard, [['a', { t: 'go', url: '/fitness/#act=9' }]], 'put off, it’s still there to open');
 });
+
+/* ---- at weather.inflite.ai, by itself ---- */
+test('by itself, it’s Weather’s: what the older Weather kept goes, and nothing of a chat’s is wanted', async () => {
+  const w = worker((p) => new Response(p), WX); for (const n of ['wx-3.2.1', 'wx-tiles', 'roof-weather-1', 'inflite-maps']) await caches.open(n); await w.tell('install'); await w.tell('activate'); assert.deepEqual([...had.keys()].sort(), ['inflite-maps', 'inflite2-app-two', 'roof-weather-1']); assert.ok(!w.asked.includes('/chat.js'));
+  await w.push('not json'); assert.equal(w.shown[0]!.title, 'Weather');
+});
+test('a notice opens the right place in it, from this InFlite or from the older Weather', async () => {
+  const w = worker((p) => new Response(p), WX), to = async (m: object) => { w.shown.length = w.opened.length = 0; await w.push({ title: 'T', ...m }); await w.tap(w.shown[0]!); return w.opened[0]; };
+  for (const [app, url, here] of [[undefined, '/weather/map?lat=51.5&lon=-0.1', '/weather/map?lat=51.5&lon=-0.1'], ['weather', './#warnings', '/weather/#warnings'], ['weather', `${WX}/#warnings`, '/#warnings'], ['weather', `${WX}/weather/day/2026-12-26`, '/weather/day/2026-12-26'], [undefined, undefined, '/']]) assert.equal(await to({ app, url }), here, url);
+});
+test('given back to the older Weather, it lets go of itself', async () => { const w = await settled(back, WX, [{ id: 'a' }]); await w.open('/'); assert.equal(await w.open('/'), THEIRS); assert.equal(w.reg.on, false); assert.deepEqual(files(), []); });
