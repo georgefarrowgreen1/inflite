@@ -227,13 +227,13 @@ export async function goBack(h: Hands, actor: Actor, area: MoveId): Promise<Move
   if (rows.some((r) => r.state !== 'back')) stir(h, area, m.parts);
   return seen(h.env, h.d, h.account, actor, area);
 }
-/** They're here. What's under way goes on, if it had stopped; what was begun for them is finished now that they've come; and an area that moves by itself starts, but never again for someone who went back, unless it has to come. */
+/** They're here. The rule for new mail is looked at again, since they may just have moved it. What's under way goes on, if it had stopped; what was begun for them is finished now that they've come; and an area that moves by itself starts, but never again for someone who went back, unless it has to come. */
 export async function visit(h: Hands, actor: Actor): Promise<void> {
   const all = await rowsIn(h.env, h.account); if (!all.length && !h.env.MOVES) return; let any = false;
   for (const area of MoveId.options) {
     const m = moverOf(h.d, area), rows = all.filter((r) => r.area === area); if (!m) continue;
     const ran = rows.filter((r) => wasOf(r).run); for (const r of ran) await h.env.DB.batch([lay(h.env, r, { run: null }), h.env.DB.prepare("UPDATE moves SET step = 'after' WHERE account = ?1 AND area = ?2 AND part = ?3 AND state = 'moved'").bind(h.account, area, r.part)]);
-    if (ran.length || actor.gen1 && rows.some(signedOut) || actor.gen1gone && rows.some((r) => r.step === 'hush')) stir(h, area, m.parts); else if (m.fresh && rows.some((r) => wanting(r) || r.state === 'moved')) await anew(h, area); else if (rows.some((r) => wanting(r) || r.state === 'stuck' && !mayMove(h.env, area, actor))) h.ring(`move:${area}`, h.d.now() + 5000);
+    if (ran.length || rows.some((r) => r.state === 'moved' && r.step === 'rule') || actor.gen1 && rows.some(signedOut) || actor.gen1gone && rows.some((r) => r.step === 'hush')) stir(h, area, m.parts); else if (m.fresh && rows.some((r) => wanting(r) || r.state === 'moved')) await anew(h, area); else if (rows.some((r) => wanting(r) || r.state === 'stuck' && !mayMove(h.env, area, actor))) h.ring(`move:${area}`, h.d.now() + 5000);
     // (or what of it was only stopped when it might no longer move)
     const back = rows.filter((r) => r.state === 'back'), must = isMust(h.env, area); if (must && actor.gen1 && mayMove(h.env, area, actor) && await enlist(h, area, rows, () => stir(h, area, m.parts))) any = true;
     if (actor.gen1 && (must || allows(h.env, area) === 'all') && mayMove(h.env, area, actor) && (!rows.length || back.length && back.every((r) => must || wasOf(r).off))) { await begin(h, area, m, { asked: {}, self: true }); any = true; }
