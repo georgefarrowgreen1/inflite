@@ -1,6 +1,6 @@
 // Where someone's told of rain and warnings, and whether of the sun on their panels: a sheet, opened from Weather's menu and from the
 // Notifications page, which has when, and whether at all. And the offer to be told from here, for someone the older InFlite still tells.
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import type { BodyOf } from '@inflite/contract';
 import { Banner, Button, Glyph, Label, Line, Row, Rows, Sheet, Stack, Switch, Text, say } from '@inflite/ui';
 import { ALONE, NAME } from '../../alone.ts';
@@ -32,7 +32,7 @@ function Told({ c, onClose }: { c: Chosen; onClose: () => void }) {
     if (to && !on.rain.length && !on.warn.length && (notifying.state === 'off' || notifying.state === 'lost')) void notifying.turn(true).catch(() => {}); put.put({ rain: on.rain, warn: on.warn, [kind]: next });
   };
   // (while the older Weather tells this very device, that's what's said, by ThisDevice)
-  return <>{older && !byOlder(notifying) && (older.ready ? <Move older={older} sun={!!c.olderSun} /> : <Text size={2} tone="mut">{olderToo(older, !!ALONE)}</Text>)}<Unheard notifying={notifying} />
+  return <>{older && !byOlder(notifying) && (older.ready && !ALONE ? <Move older={older} sun={!!c.olderSun} /> : <Text size={2} tone="mut">{olderToo(older, !!ALONE)}</Text>)}<Unheard notifying={notifying} />
     <Trouble of={put.error} />{c.places.length ? c.places.map((p) => <div key={p.key}><Label>{headed(p)}</Label><Rows>{KINDS.map(({ kind, title, detail }) => <Row key={kind} wrap title={title} detail={detail} end={<Switch label={`${title} at ${calledAt(p)}`} on={on[kind].includes(p.key)} onChange={(to) => turn(kind, p.key, to)} />} />)}</Rows></div>) : <Text>Save a place, or set your home, and it will be here.</Text>}
     {full && <Banner>{`That’s ${MOST} places already for ${full === 'rain' ? 'rain' : 'warnings'}, which is the most there can be. Turn one off first.`}</Banner>}
     {(c.choices.roofs ?? []).length > 0 && <div><Label>Solar panels</Label><Sun c={c} notifying={notifying} /></div>}
@@ -75,13 +75,11 @@ function useMove() {
 const Need = ({ of }: { of: ReturnType<typeof useMove> }) => <>{of.need && <Stack gap={2}><Text size={2} live>{NEED}</Text><ThisDevice of={of.notifying} /></Stack>}<Trouble of={of.doing.error} /></>;
 const Go = ({ of }: { of: ReturnType<typeof useMove> }) => <Button disabled={!!of.doing.busy} onClick={of.move}>{of.doing.busy === 'move' ? 'Moving it' : 'Tell me here instead'}</Button>;
 /** In the sheet, for as long as the older one still does it. */
-function Move({ older, sun }: { older: Older; sun: boolean }) { const of = useMove(); return <Stack gap={2}><Banner action={<Go of={of} />}>{olderSays(older, sun, !!ALONE)}</Banner><Need of={of} /></Stack>; }
-/** At the top of Weather, once, for someone the older InFlite still tells and whose places are here. */
+function Move({ older, sun }: { older: Older; sun: boolean }) { const of = useMove(); return <Stack gap={2}><Banner action={<Go of={of} />}>{olderSays(older, sun)}</Banner><Need of={of} /></Stack>; }
+/** At the top of Weather, once, for someone the older InFlite still tells and whose places are here. Not at Weather's own address: it would stop on their every device, and being told from there is about the one they're on. */
 export function Offer() {
-  const { data } = useRoute('weather.choices', me.value ? {} : null, { fresh: 60e3 }), older = data?.older, of = useMove(), offered = !!older?.ready && !older.left, once = useRef(false);
-  // (at Weather's own address, with notifications on here, there's nothing to ask: it's Weather telling them of the weather, as it did. If it can't be done now the offer stays)
-  const self = !!ALONE && offered && of.notifying.state === 'on' && !me.value?.off?.includes('weather'); useEffect(() => { if (self && !once.current) { once.current = true; of.move(); } }, [self]);
-  if (!offered || byOlder(of.notifying) || self && !of.doing.error && !of.need) return null;
+  const { data } = useRoute('weather.choices', me.value ? {} : null, { fresh: 60e3 }), older = data?.older, of = useMove();
+  if (ALONE || !older?.ready || older.left) return null;
   const leave = () => void of.doing.run(async () => { await call('weather.bring', { body: { yes: false } }); await again(); say('Left as it is. It’s in “Rain and warnings” if you change your mind.'); }, 'leave');
-  return <Stack gap={2}><Banner action={<Line gap={2}><Go of={of} /><Button kind="plain" disabled={!!of.doing.busy} onClick={leave}>Leave it</Button></Line>}>{olderSays(older, !!data?.olderSun, !!ALONE)}</Banner><Need of={of} /></Stack>;
+  return <Stack gap={2}><Banner action={<Line gap={2}><Go of={of} /><Button kind="plain" disabled={!!of.doing.busy} onClick={leave}>Leave it</Button></Line>}>{olderSays(older, !!data?.olderSun)}</Banner><Need of={of} /></Stack>;
 }

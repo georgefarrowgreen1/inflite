@@ -42,33 +42,45 @@ export function along(there: Told[], ours: Ours[]): { rain: string[]; warn: stri
 }
 const placesHere = async () => (await call('weather.places')).places, namesOf = (o: OlderHere) => ({ rain: o.places.filter((p) => p.rain).map((p) => p.name), warn: o.places.filter((p) => p.warn).map((p) => p.name) });
 
-/** What to say before they're told from here in its place. */
-export function hereSays(o: OlderHere, rest: string[]): string {
+/** What to say before they're told from here in its place. `gone`: rain or warnings are chosen here, and it's known to tell of neither any more. */
+export function hereSays(o: OlderHere, rest: string[], gone = false): string {
   if (noneLeft(o)) return 'The older Weather has nothing to tell this device any more.'; const told = both(namesOf(o)), stops = [o.brief && 'its briefing', o.sun && 'its word of sun on your panels'].filter((x) => x !== false), many = rest.length > 1;
-  return [o.whose === 'another' ? 'The older Weather may still tell this device about the weather, for an account that isn’t linked to yours here. To turn that off, sign out here and press “Turn them off”.' : told ? `${o.old ? 'As far as this device knows, the older Weather tells it' : 'The older Weather tells this device'} about the weather: ${told}.` : 'The older Weather may still tell this device.', 'A browser can only be told by one of them, so that stops here when you’re told from here instead.',
-    rest.length ? `Nothing would tell you about ${listOf(rest)}, as ${many ? 'those aren’t among' : 'that isn’t one of'} your places here. Save ${many ? 'them' : 'it'} first to keep that.` : told && 'You’ll be told about the same places.', stops.length > 0 && `${listOf(stops).replace('its', 'Its')} ${stops.length > 1 ? 'stop' : 'stops'} here too.`].filter(Boolean).join(' ');
+  return [o.whose === 'another' ? 'The older Weather may still tell this device about the weather, for an account that isn’t linked to yours here. You can turn that off here.' : gone ? `The older Weather doesn’t tell this device about rain or warnings any more. It still sends only ${listOf(stops)}.` : told ? `${o.old ? 'As far as this device knows, the older Weather tells it' : 'The older Weather tells this device'} about the weather: ${told}.` : 'The older Weather may still tell this device.', 'A browser can only be told by one of them, so that stops here when you’re told from here instead.',
+    rest.length ? `Nothing would tell you about ${listOf(rest)}, as ${many ? 'those aren’t among' : 'that isn’t one of'} your places here. Save ${many ? 'them' : 'it'} first to keep that.` : told && 'You’ll be told about the same places.', !gone && stops.length > 0 && `${listOf(stops).replace('its', 'Its')} ${stops.length > 1 ? 'stop' : 'stops'} here too.`].filter(Boolean).join(' ');
 }
-export async function saysHere(): Promise<string> { const o = await olderHere(); return hereSays(o, o.places.length ? along(o.places, await placesHere()).rest : []); }
+/** Everything that would stop here and not come from here, in one word to be told by; '' when that's nothing. */
+const losing = (o: OlderHere, rest: string[]) => rest.length || o.brief || o.sun ? JSON.stringify([me.peek()?.account, rest, o.brief, o.sun]) : '';
+/** That, with what it says would be lost, for `agree`; and whether it's somebody else's, which can be turned off there and then. */
+export async function saysHere(): Promise<{ said: string; lost: string; another: boolean }> {
+  const o = await olderHere(), rest = o.places.length ? along(o.places, await placesHere()).rest : [], gone = o.whose === 'mine' && !o.old && !o.places.length && (o.brief || o.sun) && await call('weather.choices').then(({ choices: { rain, warn } }) => rain.length + warn.length > 0, () => false);
+  return { said: hereSays(o, rest, gone), lost: losing(o, rest), another: o.whose === 'another' };
+}
+let agreed = '';
+/** They've pressed, having been told that this much would be lost: the next `bringAlong` ends nothing more than that. */
+export const agree = (lost: string): void => { agreed = lost; };
 /** Whatever isn't answered before its address ends stops that. */
-const first = <T>(f: Promise<T>): Promise<T> => f.catch((e: unknown) => { throw new CallFailed(e instanceof CallFailed ? e.code : 'broken', 'That couldn’t be done just now, so nothing has changed on this device. Try again in a minute.'); });
+const first = <T>(f: Promise<T>): Promise<T> => f.catch((e: unknown) => { throw new CallFailed(e instanceof CallFailed ? e.code : 'broken', 'That couldn’t be done just now, so the older Weather goes on telling this device. Try again in a minute.'); });
 /** Before its address ends: what it told them of is asked for here, beside what they have. */
 export async function bringAlong(): Promise<void> {
-  const o = await first(look()), off = me.peek()?.off ?? []; if (o.places.length) {
-    const [{ choices: had }, places] = await first(Promise.all([call('weather.choices'), placesHere()])), more = along(o.places, places), rain = [...new Set([...had.rain, ...more.rain])], warn = [...new Set([...had.warn, ...more.warn])];
+  const said = agreed; agreed = ''; const o = await first(look()), off = me.peek()?.off ?? [], more = along(o.places, o.places.length ? await first(placesHere()) : []), lost = losing(o, more.rest);
+  if (lost && lost !== said) throw new CallFailed('cannot', 'More would stop here than was said, so the older Weather goes on telling this device. Read what’s said now, then press again.');
+  if (o.places.length) {
+    const { choices: had } = await first(call('weather.choices')), rain = [...new Set([...had.rain, ...more.rain])], warn = [...new Set([...had.warn, ...more.warn])];
     if (Math.max(rain.length, warn.length) > MOST) throw new CallFailed('cannot', `With what the older Weather tells you of, that would be more than ${MOST} places. Turn some off here first.`);
     if (rain.length > had.rain.length || warn.length > had.warn.length) { await first(call('weather.choose', { body: { rain, warn } })); void refresh((n) => n === 'weather.choices'); }
   }
   // (turned off here, none of it would come)
   if (off.includes('weather')) await stillYou(await first(call('me.change', { body: { off: off.filter((k) => k !== 'weather') as never } })));
 }
-/** Somebody's signed in who was signed in there: all it told them of here is told from here, if all of it can be, or if that was moved on another device and there's none left. Otherwise it goes on as it was, and Weather says so (parts/weather/brought.tsx). */
-export async function moveOver(): Promise<void> {
-  const n = await load.quietly(() => import('../notices.ts')); if (!await n.olderTells() || me.peek()?.off.includes('weather')) return;
-  const o = await olderHere(); if (o.whose !== 'mine' || o.brief || o.sun) return;
-  // (its account may have been changed on another device since this browser last heard)
-  const { choices, older } = await call('weather.choices'), here = namesOf(o), none = noneLeft(o); if (none ? !choices.rain.length && !choices.warn.length && !choices.sun : !o.places.length || !older?.ready || older.left || older.rain.some((x) => !here.rain.includes(x)) || older.warn.some((x) => !here.warn.includes(x)) || along(o.places, await placesHere()).rest.length) return;
-  // (once it's on here they're told of all of it from here. If the older account can't be asked to stop just then, they're offered that: Offer, screens/weather/notices.tsx)
-  if (await n.notify() !== 'on') return; stands.value = 'on'; if (!none) await call('weather.bring', { body: { yes: true } }); void refresh((x) => x === 'weather.choices' || x === 'push.list'); say(`${NAME} tells you about the weather from here now`);
+let moving: Promise<void> | null = null;
+/** The one thing that's done with nobody asking: whoever's signed in was signed in there, that one is known to have nothing left for them, and something's chosen here. Then nothing can be lost, and this device is told from here. Anything else goes on as it was,
+ *  and Weather says so (parts/weather/brought.tsx): being told from here is about this device alone, so the older account's own list is never touched, and their other devices go on being told by it. */
+export function moveOver(): Promise<void> { return moving ??= over().finally(() => { moving = null; }); }
+async function over(): Promise<void> {
+  const n = await load.quietly(() => import('../notices.ts')); if (!await n.olderTells() || me.peek()?.off.includes('weather') || !noneLeft(await olderHere())) return;
+  const { choices } = await call('weather.choices'); if (!choices.rain.length && !choices.warn.length && !choices.sun) return;
+  try { if (await n.notify() !== 'on') return; } catch (e) { stands.value = await n.notifying(); throw e; }
+  stands.value = 'on'; void refresh((x) => x === 'push.list'); say(`${NAME} tells you about the weather from here now`);
 }
 /** As its own page writes it when somebody turns them off there: it never turns them on again by itself then. Signed out, what's wanted is the device's own, and that's nothing now. */
 export function turnedOff(): void {

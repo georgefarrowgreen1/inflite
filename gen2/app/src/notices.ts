@@ -39,7 +39,7 @@ export async function notifying(): Promise<Notifying> {
   if (may() === 'denied') return 'blocked'; if (await olders()) return 'older'; const has = async () => may() === 'granted' ? await (await worker())?.pushManager.getSubscription() : null, on = (s: Awaited<ReturnType<typeof has>>) => !!s && mine()?.at === s.endpoint;
   let s = await has(); if (on(s)) return 'on'; if (!wanted() && (!s || await theirs(s))) return 'off';
   // (it may only be waiting to be put right, as when they've just signed in. The browser having an address isn't enough: InFlite has to have been given it, unless that can't be asked now)
-  await stayOn().catch(() => {}); s = await has(); return on(s) || (s && !online.peek()) ? 'on' : mine()?.at ? 'lost' : 'off';
+  await stayOn().catch(() => {}); s = await has(); return on(s) || (s && !online.peek() && (!ALONE || mine()?.at)) ? 'on' : mine()?.at ? 'lost' : 'off';
 }
 /** Whether the first generation made it, which was told things at this address too. Nothing from here comes to one made with its key, and it's ./left/go.ts that asks for one of ours instead, and says so. */
 const theirs = async (s: PushSubscription) => { const its = en(s.options.applicationServerKey), key = its && await call('push.key').then((k) => k.key, () => null); return !!key && its !== key; };
@@ -54,12 +54,17 @@ export const olderStops = (): Promise<void> => alone(async () => { const s = awa
 async function subscribe(r: ServiceWorkerRegistration, who: string | undefined, afresh = false): Promise<void> {
   const still = async (s?: PushSubscription) => { if (!over(who)) return; await s?.unsubscribe(); throw no('You’ve been signed out here.'); };
   await still(); const { key: pub } = await call('push.key'); if (!who || !pub) throw no('Notifications can’t be turned on just now. Try again in a minute.'); if (ALONE) try { localStorage.setItem(KEY, pub); } catch { /* storage is off, and nothing's known here for long */ }
-  // (one made for an older key is no use, and stands in the way of a new one)
-  let s = await r.pushManager.getSubscription(); const before = [s?.endpoint, mine()?.at]; if (s && (afresh || en(s.options.applicationServerKey) !== pub)) { await s.unsubscribe(); s = null; }
-  s ??= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: un(pub) }).catch(() => { throw no('This browser wouldn’t turn notifications on. Check its settings.'); }); await still(s);
-  const { id } = await call('push.on', { body: { endpoint: s.endpoint, keys: { p256dh: en(s.getKey('p256dh'))!, auth: en(s.getKey('auth'))! }, device: deviceName(), ...ALONE === 'weather' && { only: 'weather' as const } } }); await still(s); want({ who, at: s.endpoint, id });
+  // (one made for an older key is no use, and stands in the way of a new one. Nothing's ended for somebody who has gone since)
+  let s = await r.pushManager.getSubscription(), ended = false; const before = [s?.endpoint, mine()?.at]; await still(); if (s && (afresh || en(s.options.applicationServerKey) !== pub)) { ended = !!ALONE && s.endpoint !== mine()?.at; await s.unsubscribe(); s = null; }
+  const begin = async (): Promise<string> => {
+    s ??= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: un(pub) }).catch(() => { throw no('This browser wouldn’t turn notifications on. Check its settings.'); }); await still(s);
+    const { id } = await call('push.on', { body: { endpoint: s.endpoint, keys: { p256dh: en(s.getKey('p256dh'))!, auth: en(s.getKey('auth'))! }, device: deviceName(), ...ALONE === 'weather' && { only: 'weather' as const } } }); await still(s); return id;
+  };
+  // (with the older Weather's ended nobody tells this device, so it's tried for some seconds. Still not, it's off here, and begun again when they press or next open it)
+  const trying = async (waits: number[]): Promise<string> => { try { return await begin(); } catch (e) { if (!ended || over(who)) throw e; const [wait, ...rest] = waits; if (wait) { await new Promise((go) => setTimeout(go, wait)); return trying(rest); } await s?.unsubscribe().catch(() => {}); want({ who }); throw no('The older Weather has stopped telling this device, and this one couldn’t start. Press again in a minute.'); } };
+  const id = await trying([1e3, 2e3, 4e3]), at = s!.endpoint; want({ who, at, id });
   // (or an address it had would go on being tried, and then be said to have stopped)
-  for (const was of new Set(before)) if (was && was !== s.endpoint) await call('push.off', { body: { endpoint: was } }).catch(() => {});
+  for (const was of new Set(before)) if (was && was !== at) await call('push.off', { body: { endpoint: was } }).catch(() => {});
   // (for the service worker, which has to say the one when a browser changes the address with nothing open, and tell which are InFlite's by the other)
   await globalThis.caches?.open('inflite2-device').then((c) => Promise.all([c.put('/device', new Response(deviceName())), c.put('/key', new Response(pub))])).catch(() => {});
 }

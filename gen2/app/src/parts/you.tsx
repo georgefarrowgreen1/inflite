@@ -3,7 +3,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { Banner, Button, Card, Field, Line, Row, Rows, Stack, Switch, Text, say } from '@inflite/ui';
 import type { BodyOf } from '@inflite/contract';
 import { call, kept, load, me, online, refresh, useRoute } from '../data.ts';
-import { Trouble, useDoing } from './doing.tsx';
+import { ALONE } from '../alone.ts';
+import { Trouble, useDoing, type Doing } from './doing.tsx';
 import type { Notifying } from '../notices.ts';
 import { inApp, usePhone } from './in-app.ts';
 import { NeedsConnection } from './state.tsx';
@@ -18,7 +19,7 @@ export function useNotifying(): { state: Notifying | null; turn(on: boolean): Pr
   const state = stands.value, set = (now: Notifying) => { stands.value = now; }, look = async () => { const now = await (await load.quietly(() => import('../notices.ts'))).notifying(); set(now); return now; };
   // (they may have been to the browser's own settings, or the phone's, and come back)
   useEffect(() => { const again = () => { if (document.visibilityState !== 'hidden') look().catch(() => {}); }, app = inApp(); again(); document.addEventListener('visibilitychange', again); if (app) addEventListener('inflite:native', again); return () => { document.removeEventListener('visibilitychange', again); if (app) removeEventListener('inflite:native', again); }; }, []);
-  return { state, async turn(on) { const n = await notices(); let now: Notifying; if (on) set(now = await n.notify(stands.peek() === 'on')); else { await n.stopNotifying(); now = await look(); } void refresh((name) => name === 'push.list'); return now; } };
+  return { state, async turn(on) { const n = await notices(); let now: Notifying; if (on) try { set(now = await n.notify(stands.peek() === 'on')); } catch (e) { /* (the older Weather's may have ended) */ if (ALONE) await look().catch(() => {}); throw e; } else { await n.stopNotifying(); now = await look(); } void refresh((name) => name === 'push.list'); return now; } };
 }
 const NOTIFYING: Record<Notifying, string> = {
   on: 'On. Reminders, the morning summary and anything waiting for you come here.', off: 'Off. Your browser will ask you to allow it.', lost: 'Off. This browser stopped them by itself. Turn them on again.',
@@ -28,13 +29,15 @@ const NOTIFYING: Record<Notifying, string> = {
 export const notifyingSaid = (state: Notifying): string => state === 'off' && inApp() ? 'Off. This iPhone will ask you to allow it.' : NOTIFYING[state];
 const HERE = 'Notifications on this device';
 export function ThisDevice({ of }: { of: ReturnType<typeof useNotifying> }) {
-  const { state, turn } = of, doing = useDoing(), phone = usePhone(); if (state === 'older') return <ByOlder turn={turn} />; if (!state) return <Rows><Row title={HERE} detail="Looking at this device" /></Rows>;
+  const { state, turn } = of, doing = useDoing(), phone = usePhone(); if (state === 'older') return <ByOlder turn={turn} doing={doing} />; if (!state) return <Rows><Row title={HERE} detail="Looking at this device" /></Rows>;
   return <Stack gap={2}><Rows><Row wrap title={HERE} detail={notifyingSaid(state)} end={state === 'on' || state === 'off' || state === 'lost' ? <Switch label={HERE} on={doing.busy ? doing.busy === 'on' : state === 'on'} onChange={(on) => { void doing.run(() => turn(on), on ? 'on' : 'off'); }} /> : undefined} /></Rows>{state === 'refused' && phone && <phone.PhoneSettings />}<Trouble of={doing.error} /></Stack>;
 }
-/** At Weather's own address, while the older Weather has the one address this browser can be told things at. What would stop is said first, and until that's known it can't be asked for. */
-function ByOlder({ turn }: Pick<ReturnType<typeof useNotifying>, 'turn'>) {
-  const [said, set] = useState(''), doing = useDoing(), yes = online.value; useEffect(() => { let on = true; if (yes) void load.quietly(() => import('../left/weather.ts')).then((w) => w.saysHere()).then((x) => { if (on) set(x); }, () => {}); return () => { on = false; }; }, [yes]);
-  return <Stack gap={2}><Banner action={<Button disabled={!said || !!doing.busy} onClick={() => { void doing.run(() => turn(true)); }}>Tell me here instead</Button>}>{said || notifyingSaid('older')}</Banner><Trouble of={doing.error} /></Stack>;
+/** At Weather's own address, while the older Weather has the one address this browser can be told things at. What would stop is said first, and until that's known it can't be asked for. `doing` is ThisDevice's, which has what went wrong to say once this has gone. */
+function ByOlder({ turn, doing }: Pick<ReturnType<typeof useNotifying>, 'turn'> & { doing: Doing }) {
+  const [is, set] = useState<{ said: string; lost: string; another: boolean } | null>(null), yes = online.value, older = () => load.quietly(() => import('../left/weather.ts')), look = () => { void older().then((w) => w.saysHere()).then(set, () => {}); }; useEffect(() => { if (yes) look(); }, [yes]);
+  // (what they've been told would be lost is all that is: anything more is said first, and asked again)
+  const here = () => void doing.run(async () => { (await older()).agree(is!.lost); await turn(true); }).then((r) => { if (!r.ok) look(); }), off = () => void doing.run(async () => { const n = await notices(); await n.olderStops(); stands.value = await n.notifying(); say('This device won’t be told any more'); });
+  return <Stack gap={2}><Banner action={<Line gap={2}><Button disabled={!is || !!doing.busy} onClick={here}>Tell me here instead</Button>{is?.another && <Button kind="plain" disabled={!!doing.busy} onClick={off}>Turn them off</Button>}</Line>}>{is?.said ?? notifyingSaid('older')}</Banner><Trouble of={doing.error} /></Stack>;
 }
 /** One of this device's own small things (`kept`), and changing it. Undefined until it's known. */
 export function useKept<T>(name: string): [T | null | undefined, (v: T | null) => void] {
