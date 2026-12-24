@@ -16,7 +16,7 @@ import { said as line } from '../journal.ts';
 import { commit, dataOf, detachQuietly, emptied, findAll, journalled, laid, linksOf, type Row, type Write } from '../store.ts';
 import { count } from '../views/say.ts';
 import { dayAt, daysFrom } from '../views/when.ts';
-import { late, nameOf, numbersOf, sides, thrownAway, zoneFor, type Go } from './fit-copy.ts';
+import { behindSaid, late, nameOf, numbersOf, sides, thrownAway, zoneFor, type Go } from './fit-copy.ts';
 import { hands } from './hands.ts';
 import { made, putSessions, restOf, shaped, staying, workoutThere, writeRest, type Made, type OneRace, type OneSession, type Rest } from './fit-rest.ts';
 import { AREA, HIDDEN, blank, hidden, keep, mark, moreOf, rawOf, rowsOf, sure, type ActMore, type Counted, type TwinMore } from './fit-rows.ts';
@@ -211,7 +211,7 @@ export const LOTS = 3;
 export async function switchOver(g: Go): Promise<Answer> {
   const { db, me } = g, parts = (JSON.parse(g.x.counted ?? (await db.prepare(`SELECT counted FROM crossings WHERE account = ?1 AND area = '${AREA}'`).bind(me).first<string>('counted'))!) as Counted).parts, to = async (step: string) => { g.kept.step = step; await mark(db, me, { kept: g.kept }).run(); };
   if (!g.kept.step) { await db.prepare('DELETE FROM came WHERE account = ?1 AND settled = 1 AND source IN (SELECT value FROM json_each(?2)) AND item IN (SELECT item FROM fit_sources WHERE account = ?1)').bind(me, j([...CONNECTED, 'older'])).run(); await to('acts'); }
-  const r = await restOf(g), m = await made(r, { id: g.kept.id, zone: g.zone, now: g.now, first: await db.prepare('SELECT min(day) AS day FROM fit_activities WHERE account = ?1').bind(me).first<string>('day'), ...await chosenHere(g) }), left = staying(r), account = m.units ? { account: { units: m.units } } : {};
+  const r = await restOf(g), m = await made(r, { id: g.kept.id, zone: g.zone, now: g.now, first: await db.prepare('SELECT min(day) AS day FROM fit_activities WHERE account = ?1').bind(me).first<string>('day'), ...await chosenHere(g) }), left = [...await behindSaid(g), ...staying(r)].map((x) => x.slice(0, 300)), account = m.units ? { account: { units: m.units } } : {};
   const does: Record<string, [() => Promise<boolean>, string]> = { acts: [() => activities(g), 'others'], others: [() => others(g), 'nights'], nights: [() => nights(g), 'plan'], plan: [() => plan(g, r, m), 'extra'], extra: [async () => !g.c.actor.gen1 || extra(g, await restOf(g)), 'last'], last: [() => last(g), ''] };
   // (what they should see was said before it was begun: from here on there's only getting to the end of it)
   const wait = await ready(g); if (wait) return { state: 'checked', parts, stuck: 0, left: [wait, ...left], differs: [], next: 60, ...account };

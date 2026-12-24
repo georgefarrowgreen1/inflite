@@ -17,7 +17,7 @@ export interface Kept {
 }
 export interface Counted { parts: { id: string; name: string; there: number; here: number }[]; /** by sport and year: how many, and how many of them agree */ by: Record<string, [there: number, here: number]>; bytes: [there: number, here: number]; at: number }
 /** What a row of `carried` keeps beside what was there, for an activity and for a twin. */
-export interface ActMore { /** what it's known as here: its service's own number for it */ src?: [source: string, ref: string]; review?: OldReview | null; /** its file couldn't be read there either: more than can be, or damaged */ unread?: 'big' | 'cant'; /** figures that came out differently here */ off?: string[]; /** they'd removed it here */ removed?: true; /** when it was first missing from the list there */ missing?: number }
+export interface ActMore { /** what it's known as here: its service's own number for it */ src?: [source: string, ref: string]; review?: OldReview | null; /** its file couldn't be read there either: more than can be, or damaged */ unread?: 'big' | 'cant'; /** figures that came out differently here */ off?: string[]; /** they'd removed it here */ removed?: true; /** when it was first missing from the list there */ missing?: number; /** gone from the list there, and kept here all the same */ kept?: true }
 export interface TwinMore { links: string[]; sources: [string, string][]; fit: Pick<Fit, 'effort' | 'gear' | 'wrote' | 'device' | 'was'>; /** made by the switch, and not by anybody joining two */ came: true }
 export const moreOf = <T = ActMore>(r: Pick<Carried, 'more'>) => JSON.parse(r.more) as T, rawOf = <T>(r: Pick<Carried, 'raw'>) => JSON.parse(r.raw) as T;
 
