@@ -62,11 +62,15 @@ async function given(r) {
   if (/^2(-next)?\./.test(location.hostname) || !/^text\/html\b/.test(r.headers.get('content-type') ?? '')) return false; const now = await r.text(); if (!now.includes('</html>') || now.includes('<meta name="inflite" content="2">')) return false;
   const w = await fetch('/sw.js', { cache: 'no-store', credentials: 'same-origin' }); return w.status === 200 && /javascript/.test(w.headers.get('content-type') ?? '') && !(await w.text()).includes(PREFIX);
 }
+/** Whether InFlite asked for this address for notices, and not the first generation (app/src/notices.ts puts the key here). Null when the browser doesn't say what it was made with. */
+const asked = async (s) => { const key = await (await caches.match('/key', { cacheName: 'inflite2-device' }))?.text(), its = s?.options?.applicationServerKey; return its ? btoa(String.fromCharCode(...new Uint8Array(its))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '') === key : null; };
+/** The first generation's page would take one of InFlite's for its own, and nothing it sent would ever come. So it ends as the address goes back, and that page asks for its own again. */
+const unheard = async () => { try { const s = await self.registration.pushManager.getSubscription(); if (await asked(s)) await s.unsubscribe(); } catch { /* it goes with this worker, then */ } };
 /** Without this, everyone would stay in the copy of InFlite 2 kept on their device. Nothing opens from here from now on, and a page that's open opens again
  *  when it's free (src/shell.tsx). Until then it may want a file it hasn't opened yet, so what's kept is only marked, and goes as it does (`opened`). */
 const BACK = '/given-back'; let leaving = false, gone = false; const back = new Set(), mine = async (cache) => leaving || await cache.match(BACK) ? undefined : cache.match('/');
 async function leave() {
-  leaving = true; const cache = await caches.open(NAME); await cache.put(BACK, new Response('')).catch(() => cache.delete('/') /* the device is full */);
+  leaving = true; const cache = await caches.open(NAME); await cache.put(BACK, new Response('')).catch(() => cache.delete('/') /* the device is full */); await unheard();
   // (one that's still opening isn't there yet to be told, or doesn't hear the first time. It's said less and less often, as each time a page that's on its way starts again)
   for (let ms = 1000; !gone && ms < 10e3; ms *= 2) { for (const page of await self.clients.matchAll({ type: 'window' })) if (!back.has(page.id)) page.postMessage({ t: 'elsewhere' }); await pause(ms); }
 }
@@ -80,7 +84,7 @@ async function opened(e) {
     if (leaving) {
       // (a page that's opening again is still one of these. One that isn't on the screen is somebody's other tab, unless the browser says it's that page)
       back.add(e.resultingClientId); const still = (await self.clients.matchAll({ type: 'window' })).filter((w) => w.frameType !== 'nested' && !back.has(w.id));
-      if (still.length < 2 && (e.request.isReloadNavigation || still[0]?.visibilityState !== 'hidden')) { await Promise.all((await caches.keys()).filter((k) => k.startsWith(PREFIX)).map((k) => caches.delete(k))); if (await self.registration.unregister() && !gone) { gone = true; return Response.redirect(e.request.url); } }
+      if (still.length < 2 && (e.request.isReloadNavigation || still[0]?.visibilityState !== 'hidden')) { await Promise.all([unheard(), ...(await caches.keys()).filter((k) => k.startsWith(PREFIX)).map((k) => caches.delete(k))]); if (await self.registration.unregister() && !gone) { gone = true; return Response.redirect(e.request.url); } }
     }
   } catch { /* no connection */ }
   return fetch(e.request);
@@ -176,6 +180,8 @@ const told = (method, body) => fetch('/v2/push', { method, credentials: 'same-or
  *  done now, the app does it when it's next opened (app/src/notices.ts). */
 self.addEventListener('pushsubscriptionchange', (e) => e.waitUntil((async () => {
   const push = self.registration.pushManager, was = e.oldSubscription; let s = e.newSubscription ?? await push.getSubscription();
+  // (by itself at the older Weather's address, that may be who tells this device: it's given the new one, as its own worker would)
+  if (APP !== 'InFlite' && was && await asked(was) === false) { s ??= await push.subscribe({ userVisibleOnly: true, applicationServerKey: was.options.applicationServerKey }); await fetch('/api/weather/move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ was: was.endpoint, sub: s.toJSON() }) }); return; }
   if (!s) {
     let key = was?.options?.applicationServerKey; if (!key) { const r = await fetch('/v2/push/key', { credentials: 'same-origin' }); key = r.ok ? (await r.json()).key : null; } if (!key) return;
     s = await push.subscribe({ userVisibleOnly: true, applicationServerKey: key });

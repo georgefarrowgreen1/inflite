@@ -7,7 +7,7 @@ import type { BrowserContextOptions, Page } from 'playwright'; import { still } 
 import { addresses, until, type Addresses } from './addresses.ts'; import { PHONE, WIDE, device, join, type Device } from './people.ts'; import { service } from './pushes.ts'; import { outside } from './scene.ts'; import { stack, type Stack } from './stack.ts'; import type {} from './hands.ts';
 
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8'), SHOTS = process.env.SHOTS;
-const pushes = service(); let s: Stack, a: Addresses, maya: string, ivy: string, its: string, n = 0;
+const pushes = service(); let s: Stack, a: Addresses, maya: string, ivy: string, noor: string, its: string, n = 0;
 before(async () => {
   if (SHOTS) mkdirSync(SHOTS, { recursive: true }); s = await stack({ as: 'next', entry: 'tests/e2e/hands.ts', outside: async (u, q) => await pushes.answer(u, q) ?? outside(u) }); a = await addresses(s, 'next', async () => new Response('The older one.')); a.lay('home'); a.lay('weather'); its = 'https://1-weather.2-next.inflite.ai'; // (Maya, who's from Reading and goes to Lisbon)
   const d = await device(a.browser, a.at(a.home), { ignoreHTTPSErrors: true }); await join(d, await s.invite(), 'Maya Okafor'); await d.page.evaluate(async () => {
@@ -15,6 +15,8 @@ before(async () => {
   }); maya = (await d.context.cookies(a.home)).find((x) => x.name === '__Host-inflite')!.value; await d.close();
   // (and Ivy, who's asked little of the weather: each person may only ask so much of it in a minute)
   const e = await device(a.browser, a.at(a.home), { ignoreHTTPSErrors: true }); await join(e, await s.invite(), 'Ivy Bell'); await e.page.evaluate(() => hands.data.call('me.change', { body: { home: { label: 'Bath', lat: 51.38, lon: -2.36 } } })); ivy = (await e.context.cookies(a.home)).find((x) => x.name === '__Host-inflite')!.value; await e.close();
+  // (and Noor, whom the older Weather told of things in some of these)
+  const f = await device(a.browser, a.at(a.home), { ignoreHTTPSErrors: true }); await join(f, await s.invite(), 'Noor Aziz'); await f.page.evaluate(async () => { await hands.data.call('me.change', { body: { home: { label: 'Settle', lat: 54.07, lon: -2.28 } } }); await hands.data.call('items.make', { body: { type: 'place', title: 'Leeds', data: { lat: 53.8, lon: -1.55, saved: true } } }); }); noor = (await f.context.cookies(a.home)).find((x) => x.name === '__Host-inflite')!.value; await f.close();
 }, { timeout: 180_000 });
 after(async () => { await a?.stop(); await s?.stop(); });
 
@@ -150,11 +152,38 @@ test('places an older account kept there are shown with nobody signed in, and ar
 test('what the older Weather still tells a device can be turned off there, with nobody signed in', { timeout: 90_000 }, () => someone(async (p, d) => {
   await pushes.reaches(d); await p.goto(`${its}/weather`); await still(p); const card = p.getByText('The older Weather still tells this device'); assert.equal(await card.count(), 0);
   const at = await p.evaluate(async () => (await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: new Uint8Array(65).fill(4) })).endpoint); await p.reload(); await card.waitFor(); await shot(p, 'out-told'); await p.getByRole('button', { name: 'Turn them off' }).click(); await p.getByText('This device won’t be told any more').waitFor(); await card.waitFor({ state: 'detached' });
-  assert.ok(at); assert.equal(await p.evaluate(async () => !!await (await navigator.serviceWorker.ready).pushManager.getSubscription()), false); await p.reload(); await still(p); assert.equal(await card.count(), 0);
+  assert.ok(at); assert.equal(await p.evaluate(async () => !!await (await navigator.serviceWorker.ready).pushManager.getSubscription()), false); assert.deepEqual(await p.evaluate(() => (JSON.parse(localStorage.getItem('wx:settings')!) as { notify: object }).notify), { off: true, endpoint: null, devId: null, places: [], brief: null }); await p.reload(); await still(p); assert.equal(await card.count(), 0);
+  // (its page, open since before in another tab, asks again by itself: it's said again as they come back to this one)
+  await byOlder(p); assert.equal(await card.count(), 0); await p.evaluate(() => { dispatchEvent(new Event('focus')); }); await card.waitFor();
+}, WIDE));
+/** The older Weather's own address for this browser, as its page asks for one, and what it tells it of. Whose account it was there, if anybody's. */
+const byOlder = (p: Page, places: object[] = [], acct?: string) => p.evaluate(async ([places, acct]) => {
+  if (places.length) localStorage.setItem('wx:settings', JSON.stringify({ temp: 'c', notify: { places, brief: null } })); if (acct) localStorage.setItem('wx:acct', JSON.stringify({ id: acct, ver: 3 })); return (await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: new Uint8Array(65).fill(4) })).endpoint;
+}, [places, acct] as const), endpoint = (p: Page) => p.evaluate(async () => (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.endpoint ?? null), TOLD = [{ name: 'Leeds', lat: 53.8, lon: -1.55, rain: true, warn: true }, { name: 'Whitby', lat: 54.49, lon: -.61, rain: true, warn: false }];
+const comeIn = async (p: Page, d: Device, who: string) => { await asMaya(d, who); await p.goto('/'); await seen(p); await p.waitForFunction(() => hands.data.state.value === 'in'); await still(p); await p.waitForTimeout(2500); }, tells = (p: Page) => p.evaluate(async () => (await hands.data.call('push.list')).devices.filter((x) => x.here).length), HERE = 'The older Weather still tells this device';
+test('somebody else signing in there, and out again, ends nothing the older Weather tells it, isn’t told a word of where, and is asked before it stops', { timeout: 120_000 }, () => someone(async (p, d) => {
+  await pushes.reaches(d); await p.goto(`${its}/weather`); await still(p); const was = await byOlder(p, TOLD, 'u_older'); await comeIn(p, d, ivy); assert.equal(await endpoint(p), was); assert.equal(await tells(p), 0); assert.equal(await p.getByText('Notifications are on here').count(), 0); assert.equal(await p.getByText(HERE).count(), 0);
+  await menu(p, 'Tell me about rain and warnings'); const sheet = p.getByRole('dialog'); await sheet.getByText('The older Weather tells this device about somebody else’s places.').waitFor(); await shot(p, 'in-another'); assert.doesNotMatch(await p.locator('body').innerText(), /Whitby/); await sheet.getByRole('switch', { name: /^Rain on its way at/ }).first().click(); await p.waitForTimeout(1500); assert.equal(await endpoint(p), was, 'choosing here takes nothing from them'); await p.keyboard.press('Escape');
+  await p.evaluate(() => hands.session.signOut()); await p.goto('/'); await p.getByText(HERE).waitFor(); assert.equal(await endpoint(p), was);
+}, WIDE));
+test('somebody the older Weather still tells is shown it when they’re in, and being told from here begins with what that told them of', { timeout: 120_000 }, () => someone(async (p, d) => {
+  const phone = await pushes.reaches(d); await p.goto(`${its}/weather`); await still(p); const was = await byOlder(p, TOLD); await comeIn(p, d, noor); await p.getByText(HERE).waitFor(); assert.equal(await endpoint(p), was); assert.equal(await tells(p), 0); await shot(p, 'in-told');
+  await menu(p, 'Tell me about rain and warnings'); const sheet = p.getByRole('dialog'); await sheet.getByText(/^The older Weather tells this device about the weather: rain at Leeds and Whitby; warnings at Leeds\. .* Nothing would tell you about Whitby/).waitFor(); assert.equal(await sheet.getByRole('switch', { name: 'Notifications on this device' }).count(), 0); await shot(p, 'in-told-sheet');
+  await sheet.getByRole('button', { name: 'Tell me here instead' }).click(); await until('it’s told from here', async () => await tells(p) === 1, 15_000); assert.notEqual(await endpoint(p), was); assert.equal(phone.addresses, 2); const { choices, places } = await p.evaluate(() => hands.data.call('weather.choices')), leeds = places.find((x) => x.label === 'Leeds')!.key; assert.deepEqual([choices.rain, choices.warn], [[leeds], [leeds]]);
+  await until('and the sheet says so', async () => await sheet.getByRole('switch', { name: 'Rain on its way at Leeds' }).isChecked() && await sheet.getByRole('button', { name: 'Tell me here instead' }).count() === 0, 15_000); await p.keyboard.press('Escape'); await p.getByText(HERE).waitFor({ state: 'detached' }); await p.reload(); await seen(p); await still(p); assert.equal(await p.getByText(HERE).count(), 0);
+  await p.evaluate(() => hands.session.signOut()); await p.goto('/'); await still(p); assert.equal(await endpoint(p), null, 'theirs ends with them');
 }, WIDE));
 test('whoever has only an older sign-in is sent to InFlite to carry on, as it can’t be read there', { timeout: 60_000 }, () => someone(async (p) => {
-  await p.goto(`${its}/signin`); const on = p.getByRole('link', { name: 'Carry on from the older InFlite' }); await on.waitFor(); assert.equal(await on.getAttribute('href'), `${a.own}/signin`);
+  const on = p.getByRole('link', { name: 'Carry on from the older InFlite' }); await p.goto(`${its}/signin`); await on.waitFor(); assert.equal(await on.getAttribute('href'), `${a.own}/signin?for=weather`);
+  // (just the same where the older Weather has been, and nobody's told that anything has come with them)
+  await p.evaluate(() => { localStorage.setItem('wx:places', '[{"name":"Leeds","lat":53.8,"lon":-1.55}]'); localStorage.setItem('wx:acct', '{"id":"u_older"}'); }); await p.reload(); await on.waitFor(); await p.getByRole('button', { name: 'Sign in with a passkey' }).waitFor(); await p.waitForTimeout(1500); assert.ok(await on.isVisible()); assert.equal(await p.getByText(/has come with you|has been rebuilt/).count(), 0); await shot(p, 'signin-older');
 }, PHONE));
+test('whoever Weather sent to InFlite to carry on ends with a way back to it, and nobody’s ever sent anywhere else', { timeout: 90_000 }, async () => {
+  const d = await device(a.browser, a.at(a.home), { ignoreHTTPSErrors: true, ...PHONE, extraHTTPHeaders: { 'cf-connecting-ip': '203.0.113.201' } }), p = d.page; try {
+    await join(d, await s.invite(), 'Moss'); for (const odd of ['https://elsewhere.example', '//elsewhere.example', 'mail']) { await p.goto(`${a.home}/signin?for=${encodeURIComponent(odd)}`); await p.getByRole('button', { name: 'Open Day' }).waitFor(); }
+    await p.goto(`${a.home}/signin?for=weather`); await p.getByRole('button', { name: 'Back to Weather' }).click(); await p.waitForURL(`${its}/signin`); await p.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click(); await p.waitForURL((u) => u.origin === its && u.pathname === '/weather'); assert.deepEqual(d.errors, []);
+  } finally { await d.close(); }
+});
 test('until it’s known who’s here, neither their commute nor the page can be saved', { timeout: 60_000 }, () => someone(async (p, d) => {
   await asMaya(d, ivy); await p.goto('/'); await seen(p); await still(p); const sheet = p.getByRole('dialog'); await menu(p, 'Your commute'); await sheet.getByRole('button', { name: 'Save' }).waitFor(); await p.evaluate(() => { (hands.data.state as { value: string }).value = 'opening'; (hands.data.me as { value: unknown }).value = null; });
   await p.waitForFunction(() => document.querySelector<HTMLButtonElement>('[role=dialog] button.i-go, dialog button.i-go')?.disabled ?? [...document.querySelectorAll('button')].find((b) => b.textContent === 'Save')?.disabled); assert.equal(await sheet.getByRole('switch').count(), 0);

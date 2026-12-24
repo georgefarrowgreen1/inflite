@@ -36,6 +36,8 @@ test('where someone’s told of rain and warnings, in a line, and a place turned
 test('what the older InFlite still does, with and without its emails', () => {
   const o = { rain: ['Home'], warn: ['Home', 'Lewes'], emails: false, ready: true, left: false }; assert.equal(olderSays(o), 'The older InFlite still tells you about the weather: rain at Home; warnings at Home and Lewes.'); assert.match(olderSays({ ...o, emails: true }), /The emails would stop\. InFlite sends notifications only\.$/); assert.match(olderSays({ rain: [], warn: [], emails: true, ready: true, left: false }), /^The older InFlite still emails you official warnings/);
   assert.match(olderSays(o, true), /warnings at Home and Lewes\. It tells you when the sun’s coming out on your solar panels too/); assert.equal(olderToo({ ...o, warn: [] }), 'The older InFlite tells you about these places too: rain at Home.');
+  // (at Weather's own address this may have been the one device it told, so it's only said to be set to)
+  assert.equal(olderSays(o, false, true), 'The older InFlite is still set to tell you about the weather: rain at Home; warnings at Home and Lewes.'); assert.equal(olderToo({ ...o, warn: [] }, true), 'The older InFlite is still set to tell any other device of yours: rain at Home.');
 });
 test('a warning someone was told of is only called over when that’s known', () => {
   const w = (id: string) => ({ id, title: 'Wind', level: 'yellow' as const, from: iso('21T09:00'), text: '' }), f = (checked = true, ...ids: string[]) => ({ warnings: ids.map(w), checked }), of = (x: ReturnType<typeof f>, stale = false, asking = true) => whatOf(x, 'a', { stale, asking });

@@ -1,5 +1,5 @@
 // The places kept on this device without signing in, here or in the first generation's Weather: Weather shows them under its forecast, or where there's none, and offers them to whoever signs in.
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Change } from '@inflite/client';
 import type { Item } from '@inflite/contract';
 import { Button, Card, Glyph, Label, RoundButton, Row, Rows, Stack, Text, say } from '@inflite/ui';
@@ -8,10 +8,11 @@ import { early } from '../../left/names.ts';
 import type { Account } from '../../left/places.ts';
 import { alike, without, type Spot } from '../../left/spots.ts';
 import { call, changes, failed, items, kept, load, lock, me, online, problems, refresh, state, stirred } from '../../data.ts';
+import { useBack } from '../coming-in.ts';
 import { Trouble, useDoing } from '../doing.tsx';
 import { spotHref } from '../sky.ts';
 import { count } from '../words.ts';
-import { changeYou } from '../you.tsx';
+import { changeYou, useNotifying } from '../you.tsx';
 import { allOf, placesSaid } from './brought.ts';
 import { dropPlace, here, isKept, letGoOf, makeHome, notTheirs, sayNot, setHere, takeIn } from './device.ts';
 
@@ -66,11 +67,14 @@ function Offer({ of, spots, who }: { of: Places | null; spots: Spot[]; who: stri
   const no = () => void doing.run(async () => { set(null); const { idOf } = await left(), ids = await Promise.all(news.map((s) => idOf(who, s))); sayNot(ids); say(news.length === 1 ? 'You won’t be offered it again. It stays on this device.' : 'You won’t be offered them again. They stay on this device.', () => sayNot(ids, false)); }, 'no');
   return <Card title={`This device had ${count(news.length, 'place')} saved`} actions={<><Button disabled={!!doing.busy} onClick={add}>{news.length === 1 ? 'Add it' : 'Add them'}</Button><Button kind="plain" disabled={!!doing.busy} onClick={no}>Not mine</Button></>}>{placesSaid(news.map((s) => s.name))}<Trouble of={doing.error} /></Card>;
 }
-/** The older Weather goes on telling a browser it told before this one came. Its own switch went with its page, so with nobody signed in it's here. */
+/** The older Weather goes on telling a browser it told before this one came. Its own switch went with its page, so it's here, but for somebody who's in and isn't whoever it's for. */
 export function OlderAlerts() {
-  const [on, set] = useState(false), doing = useDoing(), out = !!ALONE && state.value === 'out'; useEffect(() => { set(false); if (out) void load.quietly(() => import('../../notices.ts')).then((n) => n.olderTells()).then(set, () => {}); }, [out]);
-  const off = () => void doing.run(async () => { await (await load.quietly(() => import('../../notices.ts'))).olderStops(); set(false); say('This device won’t be told any more'); }); if (!on) return null;
-  return <Card title="The older Weather still tells this device" actions={<Button disabled={!!doing.busy} onClick={off}>Turn them off</Button>}>Its notifications of rain and warnings go on coming here. Turn them off, or sign in and choose what you’re told of.<Trouble of={doing.error} /></Card>;
+  const [whose, set] = useState<string | null>(null), doing = useDoing(), how = useNotifying().state, who = me.value?.account, turn = useRef(0);
+  // (its page may be open still, in another tab, and have turned them on again since)
+  const look = () => { const n = ++turn.current; if (ALONE && state.peek() !== 'opening') void (async () => { const { olderTells } = await load.quietly(() => import('../../notices.ts')), is = await olderTells() ? (await (await load.quietly(() => import('../../left/weather.ts'))).olderHere()).whose : null; if (n === turn.current) set(is); })().catch(() => {}); };
+  useEffect(() => { set(null); look(); }, [who, state.value]); useEffect(look, [how]); useBack(look);
+  const off = () => void doing.run(async () => { await (await load.quietly(() => import('../../notices.ts'))).olderStops(); set(null); say('This device won’t be told any more'); }); if (!whose || who && whose === 'another') return null;
+  return <Card title="The older Weather still tells this device" actions={<Button disabled={!!doing.busy} onClick={off}>Turn them off</Button>}>{who ? 'Whatever it was asked to tell this device goes on coming here. Turn them off, or choose “Tell me about rain and warnings” in the menu at the top to have them from here instead.' : 'Whatever it was asked to tell this device goes on coming here. Turn them off, or sign in to choose what you’re told of here instead.'}<Trouble of={doing.error} /></Card>;
 }
 const FEW = 3;
 /** Nobody's signed in, so they're kept here and nowhere else: each opens its own weather, and they're offered to whoever comes in. */
