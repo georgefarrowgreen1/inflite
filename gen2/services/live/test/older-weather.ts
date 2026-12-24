@@ -1,0 +1,24 @@
+// Weather's places moving, with core pretended an answer at a time (`moving`), or as it really is beside the stand-in for the older Weather (`brought`).
+import assert from 'node:assert/strict';
+import { Refused, type Actor, type AnswerOf, type Call, type Reply } from '@inflite/contract'; import { handle } from '@inflite/server'; import { testDb } from '@inflite/server/testing.ts';
+import { handlers } from '../../core/src/handlers.ts'; import type { Env as Core } from '../../core/src/env.ts'; import { older } from '../../../tools/older/index.mjs'; import * as weather from '../../../tools/older/weather.mjs';
+import type { MoveRow } from '../src/moving.ts'; import { ME, browser, world } from './stand.ts';
+
+export type Said = AnswerOf<'carry.run'>; export const HOUR = 36e5, HOME = { label: 'Lewes', lat: 50.87, lon: .01 }, UNITS = { temp: 'f', speed: 'mph', rain: 'mm', distance: 'mi', pressure: 'hpa' } as const, ALL = 'weather:all';
+export const said = (state: Said['state'], there = 0, here = 0, more: Partial<Said> = {}): Said => ({ state, parts: [{ id: 'places', name: 'Places', there, here }], stuck: 0, left: [], next: state === 'on' || state === 'back' ? null : 0, ...more });
+/** `core`: what it answers, in turn, and the last of them from then on. As core does, it asks for home until the one asking has it. */
+export async function moving(core: (Said | Refused)[], o: { whole?: (c: Call) => Promise<Reply>; me?: Partial<typeof ME & { units: object }>; needs?: boolean; MOVES?: string } = {}) {
+  const me = { ...ME, units: null, ...o.me } as Record<string, unknown>, sent: object[] = [], got: { to: string; home: unknown }[] = [], gen1 = { id: 'g1', cookie: 'c' };
+  const w = await world({ identity: { 'me.get': () => ({ ...me }), 'me.change': (c) => { sent.push(c.body as unknown as object); Object.assign(me, c.body); w.actors.acc_ada = { ...w.actors.acc_ada!, ...c.body as unknown as object }; return { ok: true, body: { ...me }, touched: [{ space: 'acc_ada', kind: 'account' }] }; } }, core: { 'carry.run': (c) => {
+    const { to } = c.body as unknown as { to: string }, a = c.actor as Actor; got.push({ to, home: a.home }); assert.equal(a.via, 'connector'); if (o.whole) return o.whole(c); if (to === 'back') return said('back'); if (o.needs && !a.home) return said('copying', 6, 5, { account: { home: HOME, units: UNITS } }); const x = core.length > 1 ? core.shift()! : core[0]!; if (x instanceof Refused) throw x; return { ok: true, body: x, touched: x.state === 'on' ? [{ space: 'acc_ada', kind: 'items', seq: 9 }] : [] };
+  } } }); w.env.MOVES = o.MOVES ?? ALL; w.actors.acc_ada = { ...w.ada, gen1 }; const ada = () => w.actors.acc_ada!;
+  return { w, me, sent, got, core, ada, visit: () => w.t.ok({ ...ada(), via: 'system' }, 'live.sync'), move: async () => (await w.t.ok(ada(), 'moves.list')).moves.find((m) => m.id === 'weather'), row: async () => (await w.env.DB.prepare("SELECT * FROM moves WHERE area = 'weather'").first<MoveRow>())! };
+}
+/** All of it as it really is, moved, and told of rain and warnings from here since. */
+export async function brought(o: { MOVES?: string; device?: boolean } = {}) {
+  const old = older({ weather }); await old.order({ area: 'weather', do: 'fill' }); const env = { DB: testDb(new URL('../../core/migrations', import.meta.url).pathname), GEN1: old } as unknown as Core, whole = (c: Call) => handle('core', handlers, env, c, () => {});
+  const x = await moving([], { whole, MOVES: o.MOVES }), real = x.w.env.CORE.call.bind(x.w.env.CORE); x.w.env.CORE.call = (async (c: Call) => c.route === 'weather.bring' ? whole(c) : real(c as never)) as typeof real; x.w.actors.acc_ada = { ...x.ada(), gen1: await old.as('maya') }; const told = () => (old.state('weather').get('maya/kept') as { data: { notify: { places: { name: string }[]; email: object } } }).data.notify, was = structuredClone(told());
+  if (o.device !== false) await x.w.t.ok(x.ada(), 'push.on', { body: (await browser()).sub }); await x.visit(); await x.w.pass(30e3); assert.equal((await x.move())!.state, 'moved'); const ask = (route: 'weather.choices' | 'weather.bring', body?: object) => whole({ route, actor: x.ada(), params: {}, query: {}, body, request: 'r', origin: '' } as never) as Promise<{ ok: true; body: AnswerOf<'weather.choices'> }>;
+  const here = async () => { const { choices: { rain, warn }, older: o } = (await ask('weather.choices')).body; return { rain: rain.length, warn: warn.length, older: !!o }; }; const go = async () => { const stays = x.w.actors.acc_ada!; x.w.actors.acc_ada = null; await x.w.t.ok({ ...stays, via: 'system' }, 'live.end', { body: { keep: stays.access } }); await x.w.pass(1000); return stays; };
+  return { ...x, core1: env.DB, old, was, told, here, bring: () => ask('weather.bring', { yes: true }), go, stay: async (a: Actor) => { x.w.actors.acc_ada = a; await x.visit(); await x.w.pass(2 * 60e3); } };
+}
