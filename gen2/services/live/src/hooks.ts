@@ -1,10 +1,10 @@
 // Webhooks: another service of the person's, told when something changes. A delivery says what changed and where, never
 // what it says: the service asks for that with its own permission. Signed as Standard Webhooks does it.
 import { Refused, type Item } from '@inflite/contract';
-import { hmac, iso, keep, ms, newId, reveal, secret } from '@inflite/server';
+import { chunks, hashText, hmac, iso, keep, ms, newId, reveal, secret } from '@inflite/server';
 import { checkHost, publicUrl, reach } from './safe.ts';
 import { mayMail } from './may-mail.ts';
-import { actorOf, asking, backoff, broke, type Deps, type Env } from './types.ts';
+import { actorOf, asking, backoff, broke, type Deps, type Env, type Job } from './types.ts';
 import { enqueue } from './tell.ts';
 
 interface Row { id: string; account: string; box: string; events: string; state: 'on' | 'failing' | 'off'; since: string | null; plans: string; checked: number; bad: number | null; last: number | null }
@@ -50,6 +50,7 @@ async function history(env: Env, actor: Actor, r: Row): Promise<{ since: string;
 export async function look(env: Env, d: Deps, account: string, received: string[] = []): Promise<void> {
   const { results } = await env.DB.prepare("SELECT * FROM hooks WHERE account = ?1 AND state != 'off'").bind(account).all<Row>(); if (!results.length) return;
   const actor = await actorOf(env, account, 'system'); if (!actor) return;
+  const jobs: { body: Job }[] = [], marks: D1PreparedStatement[] = [];
   for (const r of results) {
     const now = d.now(), first = r.since === null, h = await history(env, actor, r), events = h.events.filter((e) => wants(r, e.event)); let plans = JSON.parse(r.plans) as string[];
     if (wants(r, 'plan.done')) {
@@ -58,13 +59,13 @@ export async function look(env: Env, d: Deps, account: string, received: string[
       plans = [...new Set([...done, ...plans])].slice(0, 100);
     }
     // (asked before the mark moves: mail not answering has all of this tried again)
-    const came = received.length > 0 && wants(r, 'mail.received') && await mayMail(env, actor);
-    // (only the one that moves the mark on sends: two jobs at once tell once)
-    const moved = await env.DB.prepare('UPDATE hooks SET since = ?2, plans = ?3, checked = ?4 WHERE id = ?1 AND since IS ?5').bind(r.id, h.since, JSON.stringify(plans), now, r.since).run();
-    const out = moved.meta.changes ? events : []; if (came) out.push(...received.map((id): Event => ({ event: 'mail.received', id })));
-    const jobs = []; for (let i = 0; i < out.length; i += 100) { const id = newId('dlv'); jobs.push({ body: { do: 'deliver' as const, hook: r.id, id, body: JSON.stringify({ id, at: iso(now), events: out.slice(i, i + 100) }), tries: 0 } }); }
-    await enqueue(env, jobs);
+    const came = received.length > 0 && wants(r, 'mail.received') && await mayMail(env, actor) ? received.map((id): Event => ({ event: 'mail.received', id })) : [];
+    // (told apart, and each under an id made from where the mark was: two jobs at once, or one that's done again, say the same of the same, and `deliver` sends it once)
+    for (const part of [...chunks(events, 100), ...chunks(came, 100)]) { const id = `dlv_${await hashText(JSON.stringify([r.id, r.since, r.checked, part]))}`; jobs.push({ body: { do: 'deliver', hook: r.id, id, body: JSON.stringify({ id, at: iso(now), events: part }), tries: 0 } }); }
+    marks.push(env.DB.prepare('UPDATE hooks SET since = ?2, plans = ?3, checked = ?4 WHERE id = ?1 AND since IS ?5').bind(r.id, h.since, JSON.stringify(plans), now, r.since));
   }
+  // (the queue has them before a mark moves: stopped between the two they come again, and are never lost)
+  await enqueue(env, jobs); await env.DB.batch(marks);
 }
 
 /* ---- delivering ---- */
@@ -72,12 +73,16 @@ export const sign = async (key: string, id: string, at: number, body: string) =>
 /** One try. Answers with the seconds until the next, or null when there isn't one. */
 export async function deliver(env: Env, d: Deps, j: { hook: string; id: string; body: string; tries: number }): Promise<number | null> {
   const row = await env.DB.prepare("SELECT * FROM hooks WHERE id = ?1 AND state != 'off'").bind(j.hook).first<Row>(); if (!row) return null;
+  // (the same one, queued twice: it has gone already)
+  const key = `hook:${j.id}`; if (await env.DB.prepare('SELECT 1 FROM once WHERE account = ?1 AND key = ?2').bind(row.account, key).first()) return null;
   const box = await boxOf(env, row), at = Math.floor(d.now() / 1000); let status = 0;
   try {
     const r = await reach(d, publicUrl(box.url).href, { method: 'POST', headers: { 'content-type': 'application/json', 'user-agent': 'InFlite', 'webhook-id': j.id, 'webhook-timestamp': String(at), 'webhook-signature': await sign(box.secret, j.id, at, j.body) }, body: j.body, redirect: 'manual' }, { check: (u) => checkHost(d, u.hostname), wait: 10000, most: 64 * 1024 });
     status = r.status; r.body?.cancel().catch(() => {});
   } catch (e) { if ((e as Error).name !== 'Refused' && (e as Error).name !== 'TryLater') broke('hook', e); }
-  if (status >= 200 && status < 300) { await env.DB.prepare("UPDATE hooks SET state = 'on', bad = NULL, last = ?2 WHERE id = ?1").bind(j.hook, d.now()).run(); return null; }
+  if (status >= 200 && status < 300) {
+    await env.DB.batch([env.DB.prepare("UPDATE hooks SET state = 'on', bad = NULL, last = ?2 WHERE id = ?1").bind(j.hook, d.now()), env.DB.prepare("INSERT INTO once (account, key, route, hash, at) VALUES (?1, ?2, 'hooks', '', ?3) ON CONFLICT DO NOTHING").bind(row.account, key, d.now())]); return null;
+  }
   // (410 is the service saying it's done with these; three days of nothing but failures says the same)
   await env.DB.prepare("UPDATE hooks SET bad = coalesce(bad, ?2), state = CASE WHEN ?3 = 410 OR ?2 - coalesce(bad, ?2) > ?4 THEN 'off' ELSE 'failing' END WHERE id = ?1").bind(j.hook, d.now(), status, GIVE_UP).run();
   return status === 410 || j.tries + 1 >= TRIES ? null : Math.min(43200, backoff(j.tries + 1, d.random(), 30, 43200));
