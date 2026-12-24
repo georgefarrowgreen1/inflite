@@ -13,7 +13,7 @@ const made = async (account: string) => (await s.db('identity')).prepare('SELECT
 
 test('who joins by a link sees the new Fitness’s front page, though an account was made for them in the older one', { timeout: 90_000 }, async (t) => {
   const d = await device(b, s); t.after(() => d.close()); d.page.setDefaultTimeout(20_000); const { account } = await join(d, await s.invite(), 'Ada'); assert.deepEqual(await made(account), { made: 1, signed: 1 });
-  await open(d); await main(d).getByRole('link', { name: 'Say when you can train' }).waitFor(); assert.equal(await home(d), 'here'); assert.equal(await main(d).getByText('older InFlite').count(), 0); assert.ok(g.asked.some((x) => x.startsWith('GET /api/fitness/me'))); assert.deepEqual(d.errors, []);
+  await open(d); await main(d).getByRole('link', { name: 'Say when you can train' }).waitFor(); assert.equal(await home(d), 'here'); assert.equal(await main(d).getByText('older InFlite').count(), 0); assert.ok(g.asked.some((x) => x === 'fitness GET /api/fitness/me')); assert.deepEqual(d.errors, []);
 });
 test('who’s new and only looks at Settings, at a space or at a page with a map hasn’t opened Fitness', { timeout: 90_000 }, async (t) => {
   const d = await device(b, s); t.after(() => d.close()); d.page.setDefaultTimeout(20_000); const { account } = await join(d, await s.invite(), 'Eve'), homes = async () => (await s.db('core')).prepare('SELECT count(*) AS n FROM homes WHERE account = ?1').bind(account).first('n');
