@@ -4,5 +4,5 @@ export interface How extends Way { ask?: Ask; say?: (line: string) => void; now?
 export function wayBack(site: Site, step: string): string;
 export function give(site: Site, step: string, o?: How): Promise<boolean>; export function giveBack(site: Site, step: string, o?: How & { /** with /v2 */ all?: boolean }): Promise<boolean>;
 export function plan(site: Site, step: string, o?: Omit<How, 'now'> & { now?: number }): Promise<string>; export function looked(site: Site, o?: Way & { now?: number }): Promise<string>;
-export function wrongAt(site: Site, step: string, is: object | null, was: object[], o?: { ask?: Ask }): Promise<string[]>; export function backWrong(site: Site, step: string, o?: { ask?: Ask }): Promise<string | null>;
+/** by what's out now */ export function wrongNow(site: Site, step: string, o?: { ask?: Ask }): Promise<string[]>; export function wrongAt(site: Site, step: string, is: object | null, was: object[], o?: { ask?: Ask }): Promise<string[]>; export function backWrong(site: Site, step: string, o?: { ask?: Ask }): Promise<string | null>;
 export function asked(args: string[]): { site: 'live' | 'next'; step?: string; go?: true; back?: true; look?: true; all?: true; returns?: true; mac?: true; bare?: true; without?: number };
