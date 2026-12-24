@@ -9,8 +9,10 @@ export function RouteLine({ d, w, h, from, to, label, size }: { d: string; w: nu
   return <figure class="i-fitness-route" role="img" aria-label={label}><svg viewBox={`0 0 ${w} ${h}`} aria-hidden="true"><path data-part="under" d={d} /><path data-part="line" d={d} />{to && <circle data-part="end" cx={to[0]} cy={to[1]} r="6" />}<circle data-part="start" cx={from[0]} cy={from[1]} r="7" /></svg></figure>;
 }
 
-/** Puts the one that's open in the middle of a Title's `row`, or as near as it goes, each time another is. (Here, as it isn't for the first load) */
-export function useAlong(on: string | undefined): void { const narrow = useNarrow(); useLayoutEffect(() => { const el = document.querySelector<HTMLElement>('.i-parts[data-row]'), it = el?.querySelector<HTMLElement>('[aria-current]'); if (el && it) el.scrollLeft = it.offsetLeft - (el.clientWidth - it.offsetWidth) / 2; }, [on, narrow]); }
+/** Puts the one that's open in the middle of a Title's `row`, or as near as it goes, each time another is, and when the row or what's in it is another size. (Here, as it isn't for the first load) */
+export function useAlong(on: string | undefined): void { const narrow = useNarrow(); useLayoutEffect(() => {
+  const el = document.querySelector<HTMLElement>('.i-parts[data-row]'), it = el?.querySelector<HTMLElement>('[aria-current]'); if (!el || !it) return; const put = () => { el.scrollLeft = it.offsetLeft - (el.clientWidth - it.offsetWidth) / 2; }, sizes = new ResizeObserver(put); put(); for (const x of [el, ...el.children]) sizes.observe(x); return () => sizes.disconnect();
+}, [on, narrow]); }
 /** Whose page it is: their face, and what's to be said of them. */
 export const WhoHead = ({ id, name, src, children }: { id: string; name: string; src?: string; children?: ComponentChildren }) => <header class="i-fitness-who"><Avatar id={id} name={name} src={src} size="large" hue="navy" /><div><h2>{name}</h2>{children}</div></header>;
 
