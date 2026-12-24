@@ -52,8 +52,8 @@ Whether credit can be added while connecting is found out in Task 6, with a seco
 ```ts
 // ai.ts
 export const Who = S().max(100).describe('a model’s always-current name at OpenRouter');
-export const Model = O({ id: Who, name: S().max(60), maker: S().max(40), cents: z.number().describe('about what a question costs') });
-export const Offered = Model.extend({ on: z.boolean(), not: z.enum(['kept', 'tools', 'gone']).optional().describe('why it can’t be offered') });
+export const Model = O({ id: Who, name: S().max(60), maker: S().max(40), cents: z.number().describe('about what a question costs'), version: S().max(80).describe('the one that would answer now'), behind: z.boolean().describe('a newer one is out, and nobody runs it without keeping what it’s sent') });
+export const Offered = Model.extend({ on: z.boolean(), fresh: z.boolean().describe('arrived in the last two weeks'), not: z.enum(['kept', 'tools', 'gone']).optional().describe('why it can’t be offered') });
 export const Sees = z.enum(['day', 'people', 'training', 'mail', 'money']);
 export const seen: Record<z.infer<typeof Sees>, readonly Scope[]> = {
   day: ['day:read', 'items:read', 'weather:read'], people: ['people:read'], training: ['rides:read'], mail: ['mail:read'], money: ['money:read'] };
@@ -67,8 +67,8 @@ export const Said = O({ say: S().max(8000), did: z.array(Plan).max(6), waits: z.
 'ai.set':   PATCH  /v2/ai       live, member, guests: false, limit 30  { who?: Who, sees?: Sees[] }  -> { ai: Ai }
 'ai.end':   DELETE /v2/ai       live, member, guests: false                     -> { url?: string }
 'ai.ask':   POST   /v2/ai/ask   web,  member, guests: false, limit 10  { text: 1..2000, before?: { asked, say }[] max 3 } -> Said
-'ai.models': GET   /v2/owner/ai live, owner                                     -> { open: boolean, connected: int, models: Offered[] }
-'ai.offer': PUT    /v2/owner/ai live, owner, limit 30  { open?: boolean, on?: Who[] max 20 } -> as ai.models
+'ai.models': GET   /v2/owner/ai live, owner                                     -> { open: boolean, auto: boolean, connected: int, models: Offered[] }
+'ai.offer': PUT    /v2/owner/ai live, owner, limit 30  { open?: boolean, auto?: boolean, on?: Who[] max 20 } -> as ai.models
 'ai.begin': POST   /internal/ai/begin   live, internal  { run: string }                     -> { who: Who, sees: Sees[] }
 'ai.turn':  POST   /internal/ai/turn    live, internal  { run, messages: unknown[], tools: unknown[], last: boolean } -> { message: unknown, cost: number }
 'ai.done':  POST   /internal/ai/done    live, internal  { run: string }                     -> { ok: true }
@@ -103,8 +103,9 @@ export const backAi: (env: Env, d: Deps, account: string, code: string, verifier
 export const turn: (env: Env, d: Deps, account: string, b: { run; messages; tools; last }) => Promise<{ message: unknown; cost: number }>;
 ```
 
-- `models.ts` has `catalogue(env, d)`, `offer(env, b)` and `mayUse(env, who)`. The catalogue is made from OpenRouter's public `/api/v1/models` and `/api/v1/endpoints/zdr`, asked without a key and kept for an hour; if they can't be reached, the last one is used. It holds only always-current names, without the free and `TEE` ones. `tools`: the model can't use tools. `kept`: no company runs it with tools and keeps nothing. `gone`: it was ticked and isn't there now.
+- `models.ts` has `catalogue(env, d)`, `offer(env, b)` and `mayUse(env, who)`. The catalogue is made from OpenRouter's public `/api/v1/models` and `/api/v1/endpoints/zdr`, asked without a key and kept for an hour; if they can't be reached, the last one is used. It holds only always-current names, without the free and `TEE` ones. `tools`: the model can't use tools. `kept`: none of its five newest versions is run by a company with tools that keeps nothing, which is how OpenRouter itself chooses. `version` and `cents` are the newest that is. A version belongs to a name when they match with the numbers taken out (`gpt-<number>-sol` and `gpt-sol`). Two names that lead to one version are listed once. `gone`: it was ticked and isn't there now.
 - `cents` is worked out from 24,000 tokens in and 900 out, until the trial gives better figures.
+- When the catalogue is fetched, names not seen before go in `ai:seen` with the day. With `ai:auto` on, one from Anthropic, OpenAI or Google with no `not`, and `cents` no more than the dearest ticked, is ticked then. One seen before is never ticked by itself. The first fetch only fills `ai:seen`.
 - The switch and the ticks are in `meta`, as `ai:open` and `ai:on`. With neither, it's shut, and the mid-priced Claude, ChatGPT and Gemini are ticked. `offer` refuses one that has a `not`.
 - `startAi`, `ai.set`, `begin` and `turn` each ask `mayUse` first. When it's no: `not_allowed`, `field: 'model'`, "That isn't offered here any more. Choose who answers." Nothing is sent.
 - `startAi` keeps the choices in the row, and an `on` row stays on until a new key arrives. It returns `https://openrouter.ai/auth` with `callback_url` (`…/v2/connections/your-ai/back`, on the address they're using), `code_challenge`, `code_challenge_method=S256`, `state`, `key_label=InFlite` and `limit`.
@@ -113,7 +114,7 @@ export const turn: (env: Env, d: Deps, account: string, b: { run; messages; tool
 - `turn` posts to `/api/v1/chat/completions` with that person's key: the model `who`, `max_tokens: 2000`, `parallel_tool_calls` left alone, `tool_choice: 'none'` when `last`, and `provider: { zdr: true, data_collection: 'deny', require_parameters: true }`. It waits 60 seconds at most and is never tried again. Reasoning that comes back is returned untouched, to be sent with the next round.
 - What it says when it can't: 401, state `stopped`, `source_signed_out`, "OpenRouter has stopped this connection. Connect it again."; 402, "You're out of credit at OpenRouter."; 403 with `limit_source: 'openrouter_key_limit'`, "That's the most you said it could spend."; other 403, "Claude wouldn't answer that."; 429 and 503, `busy` with their `Retry-After`; anything else, `source_down`. Which one it was is told by `field`: `credit`, `limit` or `refused`.
 
-- [ ] **Step 1: Write the failing tests:** the address has exactly those parameters, and no key or name of theirs; a code is changed for a key once; a wrong or used `state`, no `state`, and a refusal each connect nothing; the row holds no readable key; `ai.get`, `live.export` and every error and log line in the test hold neither key nor question; widening `sees` without `fresh` is refused with `confirm`, narrowing isn't; `ai.end` empties the row and answers with the key's page; `live.remove` clears both tables; each status above gives its words, and none is asked twice. For the models: the catalogue leaves out what it should and says why; one that keeps what it's sent can't be ticked; with the switch off, or a model unticked, nothing reaches `outside`; if OpenRouter can't be reached the last list stands; a member is refused both owner routes; `ai.models` holds no account.
+- [ ] **Step 1: Write the failing tests:** the address has exactly those parameters, and no key or name of theirs; a code is changed for a key once; a wrong or used `state`, no `state`, and a refusal each connect nothing; the row holds no readable key; `ai.get`, `live.export` and every error and log line in the test hold neither key nor question; widening `sees` without `fresh` is refused with `confirm`, narrowing isn't; `ai.end` empties the row and answers with the key's page; `live.remove` clears both tables; each status above gives its words, and none is asked twice. For the models: the catalogue leaves out what it should and says why; one that keeps what it's sent can't be ticked; a newest version that's kept gives the one before, with `behind`; a new version needs no tick; a new kind is off, or on with `auto`, but not if it's dearer, from another maker, or was unticked; with the switch off, or a model unticked, nothing reaches `outside`; if OpenRouter can't be reached the last list stands; a member is refused both owner routes; `ai.models` holds no account.
 - [ ] **Step 2:** Run `node --test services/live/test/your-ai.test.ts services/live/test/models.test.ts`. Expected: FAIL.
 - [ ] **Step 3:** Write it.
 - [ ] **Step 4:** Run it again with `services/live/test/connections.test.ts` and `npm run lint`. Expected: PASS.

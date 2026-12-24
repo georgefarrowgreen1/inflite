@@ -47,8 +47,9 @@ After that it's one tap to choose the AI in Ask, and changing between them needs
 
 - **One switch for everybody.** It's off when 3.1.0 arrives, and Ask is exactly as it was until it's turned on. Turning it off later stops every AI at once. Nobody's connection is lost.
 - **Each model has its own switch,** with about what a question costs. The list and prices come from OpenRouter. Mid-priced Claude, ChatGPT and Gemini are ticked to begin with.
-- **Only what's fit is offered:** it has to be able to look things up and make changes, and at least one company has to run it without keeping what it's sent. One that isn't is shown with the reason, and can't be ticked. On 24 December that rules out Claude Opus and Claude Fable.
-- **New versions arrive by themselves.** A new kind of model is off until it's ticked.
+- **Only what's fit is offered:** it has to be able to look things up and make changes, and at least one company has to run it without keeping what it's sent. One that isn't is shown with the reason, and can't be ticked. On 24 December that rules out Claude Fable.
+- **New versions arrive by themselves.** What's ticked is a kind of model, such as Claude Sonnet, and never a version. OpenRouter uses the newest version that a company runs without keeping anything. So on 24 December Claude Opus is answered by the version before the newest, and the page says so. The price shown is that version's, looked up again each hour.
+- **New kinds are listed by themselves too,** within the hour of OpenRouter giving one an always-current name, and are marked as new. They're off until ticked. With "Add new models by themselves" on, a new kind of Claude, ChatGPT or Gemini is ticked as it arrives, if a question costs no more than with the dearest one ticked already. That switch is off to begin with, and never brings back one the owner has unticked.
 - **When a model is taken away,** the next question for it isn't sent. The person is told, and chooses another. It's never swapped for them, as another may cost more or belong to another company.
 - **Where there's one from a maker, it's called by the maker's name,** such as "Claude". Where there are more, each has its own.
 - The owner sees how many people have connected, and never who, what they asked or what they spent.
