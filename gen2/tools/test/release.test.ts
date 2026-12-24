@@ -170,8 +170,8 @@ test('a new kind of object has a release that’s never gone back past, on both 
     for (const b of c.durable_objects?.bindings ?? []) assert.ok(classes.includes(b.class_name), `${name} ${s}: ${b.class_name} is never made`); assert.deepEqual(made.map((m) => m.tag), s === 'live' ? Object.keys(since) : [], `${name} ${s}`);
   }
   for (const v of Object.values(since)) if (v && v !== FIRST) { assert.ok(FLOORS.some((f) => f.once === v && f.version === v), `${v} needs its line in tools/floor.mjs`); assert.ok(order(NUMBER, v) >= 0, `this release has it, so it’s ${v} or later: sent as anything older, nobody would know it can’t go back`); }
-  // (2.5's code is under the rooms and goes out before them, as 2.4.2 does: neither has them, so neither can be where they began)
-  if (ROOMS) assert.ok(order(ROOMS, '2.5.1') > 0, `${ROOMS} is out without the rooms, or will be`); else assert.ok(unset(NUMBER));
+  // (2.5's code is under the rooms and goes out before them, up to 2.5.2, as 2.4.2 does: none of those has them, so none can be where they began)
+  if (ROOMS) assert.ok(order(ROOMS, '2.5.2') > 0, `${ROOMS} is out without the rooms, or will be`); else assert.ok(unset(NUMBER));
 });
 test('2.1.1 can be gone back from freely until someone moves, and what comes after it only to there', async () => {
   const none = cloud().run; assert.deepEqual(await below(site, '2.0.0', { seen: ['2.1.1'], run: none }), []); assert.deepEqual((await below(site, '2.0.0', { seen: ['2.1.2'], run: none })).map((f) => f.version), ['2.1.1']); assert.deepEqual(await below(site, '2.1.1', { seen: ['2.1.2'], run: cloud('', false, { asked: 9 }).run, floors: FLOORS.filter((f) => f.version.startsWith('2.1.')) }), []);

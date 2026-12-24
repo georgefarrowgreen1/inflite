@@ -46,3 +46,16 @@ test('the stream says what changed, and catches up after a gap', async (t) => {
   const typing = { t: 'typing', chat: 'cht_1', who: 'acc_tom', on: true }; made[0]!.onmessage!({ data: JSON.stringify(typing) }); assert.deepEqual([heard[1], caught], [typing, 1], 'someone typing is handed on, and nothing’s looked for');
   made[0]!.onclose!(); await until(() => made.length === 2); made[1]!.onopen!(); assert.equal(caught, 2, 'anything may have been missed'); l.stop(); wanted = false; l.start(); await rest(); assert.equal(made.length, 2);
 });
+test('a stream that never opens and never says so is given up on, what was missed is looked for, and it\'s tried again', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] }); t.mock.method(Math, 'random', () => 1);
+  type W = { onopen?: (() => void) | null; onmessage?: unknown; closed: boolean; close(): void; send(): void; readyState: number }; const made: W[] = []; let caught = 0, wanted = true;
+  const l = live({ open: () => { const w: W = { closed: false, close() { w.closed = true; }, send() {}, readyState: 0 }; made.push(w); return w as never; }, heard() {}, catchUp: () => { caught++; }, wanted: () => wanted });
+  l.start(); t.mock.timers.tick(9_999); assert.deepEqual([made.length, caught], [1, 0], 'a slow network has a while');
+  t.mock.timers.tick(1); assert.deepEqual([made[0]!.closed, caught], [true, 1], 'let go, and looked for at once'); t.mock.timers.tick(1000); assert.equal(made.length, 2);
+  // (longer each time, for a network that's only slow)
+  t.mock.timers.tick(19_999); assert.equal(made[1]!.closed, false); t.mock.timers.tick(1); assert.deepEqual([made[1]!.closed, caught], [true, 1], 'after the first time it looks once a minute'); t.mock.timers.tick(2000); assert.equal(made.length, 3);
+  // (one that opens in time is kept, and looks for itself)
+  made[2]!.readyState = 1; made[2]!.onopen!(); assert.equal(caught, 2); t.mock.timers.tick(31_000); assert.deepEqual([made.length, made[2]!.closed, l.open], [3, false, true]);
+  // (stopped while it's opening: nothing is tried again)
+  l.stop(); l.start(); assert.equal(made.length, 4); l.stop(); wanted = false; t.mock.timers.tick(120_000); assert.deepEqual([made.length, caught], [4, 2]);
+});

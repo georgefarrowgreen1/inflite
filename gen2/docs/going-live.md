@@ -253,11 +253,11 @@ What holds it at an earlier release (the table above) never stops it going back 
 
 ### The release that makes Astra’s rooms
 
-This release makes two new kinds of object in `live`: `World`, where people see each other ride, and `Pair`, where someone’s phone meets their ride. **Nothing else is in it, and nobody sees any difference.** Until someone’s Astra is here (`astra` in `MOVES`, later, with a yes of its own), every way in to the rooms goes on telling them that it isn’t yet. It goes out by itself because Cloudflare won’t put back a version of a Worker from before it had a new kind of object, whatever anyone wants, so nothing else should be waiting on it. 2.4.2 and 2.5.1 go out before it, without the rooms.
+This release makes two new kinds of object in `live`: `World`, where people see each other ride, and `Pair`, where someone’s phone meets their ride. **Nothing else is in it, and nobody sees any difference.** Until someone’s Astra is here (`astra` in `MOVES`, later, with a yes of its own), every way in to the rooms goes on telling them that it isn’t yet. It goes out by itself because Cloudflare won’t put back a version of a Worker from before it had a new kind of object, whatever anyone wants, so nothing else should be waiting on it. 2.4.2, 2.5.1 and 2.5.2 go out before it, without the rooms.
 
-**What whoever releases it must set.** It has no number yet, and until it has one `npm run ready` and the release itself both stop, on staging too. Give it the next number after what’s live then, which is always later than 2.5.1, in these places:
+**What whoever releases it must set.** It has no number yet, and until it has one `npm run ready` and the release itself both stop, on staging too. Give it the next number after what’s live then, which is always later than 2.5.2, in these places:
 
-1. `ROOMS` in `tools/floor.mjs`: `'2.5.2'`, say, in place of `null`. That’s what keeps anything older from being put back. Once it’s been sent anywhere, staging included, it never changes again: a mend after it has a later number, and leaves `ROOMS` alone.
+1. `ROOMS` in `tools/floor.mjs`: `'2.5.3'`, say, in place of `null`. That’s what keeps anything older from being put back. Once it’s been sent anywhere, staging included, it never changes again: a mend after it has a later number, and leaves `ROOMS` alone.
 2. `version` in `package.json`, and in `package-lock.json` (twice, at the top).
 3. `RELEASE` in `services/web/src/openapi.ts`.
 
@@ -537,6 +537,7 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 | 2.4.1 | Nothing | Nobody has moved. People with training in the older Fitness see its pages, as now. Anyone without has the new one |
 | 2.4.2 | Nothing | As 2.4.1, with what’s below the table |
 | 2.5.1 | Nothing | As 2.4.2: nobody’s training moves with it (section 3, “2.5.1”) |
+| 2.5.2 | Nothing | As 2.5.1. A page whose live connection hangs as it opens gives up on it after ten seconds, looks for what it missed, and tries again. No database changes, so it can go back to 2.5.1 |
 | The next | `fitness:owner` | The owner’s is copied, counted and looked at beside the older one, then switched |
 | A fortnight later | `fitness:ask` | Everyone else is offered it, and it moves when they say so |
 | Later in 2.4 | | Astra’s own pages |
