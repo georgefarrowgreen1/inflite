@@ -1,6 +1,6 @@
 // The words on Weather's own screens: good times, what's changed, the time of year, and being told of rain and warnings.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { ALSO, OUTINGS, againstSays, aroundUsual, changedOf, covers, eventOf, goodOf, looksFor, noneSays, normalOf, usualSays, whenOf, type More } from '../src/screens/weather/outings.ts';
+import { ALSO, OUTINGS, againstSays, aroundUsual, changedOf, covers, eventOf, goodOf, looksFor, noneSays, normalOf, recordSays, usualSays, whenOf, type More } from '../src/screens/weather/outings.ts';
 import { headed, olderSays, olderToo, quietSays, turned, whatOf, whereOn, type Chosen } from '../src/screens/weather/telling.ts';
 import { METRIC, type Units } from '../src/parts/sky.ts';
 import { OUTINGS as CORE } from '../../services/core/src/weather/times.ts';
@@ -40,4 +40,7 @@ test('what the older InFlite still does, with and without its emails', () => {
 test('a warning someone was told of is only called over when that’s known', () => {
   const w = (id: string) => ({ id, title: 'Wind', level: 'yellow' as const, from: iso('21T09:00'), text: '' }), f = (checked = true, ...ids: string[]) => ({ warnings: ids.map(w), checked }), of = (x: ReturnType<typeof f>, stale = false, asking = true) => whatOf(x, 'a', { stale, asking });
   assert.deepEqual([of(f(true, 'b', 'a')), of(f(true, 'a'), true), of(f(true, 'b')), of(f(false)), of(f(), true), of(f(), true, false)], ['here', 'here', 'over', 'unsure', 'wait', 'unsure']);
+});
+test('how close the forecast’s been is said in their own units, as a difference and not a temperature', () => {
+  const r = { station: 'Shoreham', km: 21, days: 9, high: 1.2, low: .8, corrected: true }; assert.deepEqual(recordSays(r, METRIC), { title: 'Close lately', text: 'Over 9 days, the day before’s forecast was out by 1.2° for the high and 0.8° for the low on average, going by the reports from Shoreham, 21 km away.' }); const f = recordSays({ ...r, low: 5 / 9 }, { ...METRIC, temp: 'f', distance: 'mi' }); assert.match(f.text, /2\.2° for the high and 1° for the low.+13 miles away/); assert.equal(recordSays({ ...r, high: 3 }, METRIC).title, 'Some way out lately');
 });

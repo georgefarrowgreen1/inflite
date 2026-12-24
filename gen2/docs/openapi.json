@@ -12380,6 +12380,10 @@
            "format": "date-time",
            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
           },
+          "corrected": {
+           "type": "boolean",
+           "const": true
+          },
           "credit": {
            "type": "string"
           }
@@ -13242,6 +13246,111 @@
           "normal",
           "solar",
           "missing"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {},
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "weather:read"
+      ]
+     }
+    ],
+    "x-limit": 30
+   }
+  },
+  "/v2/weather/record": {
+   "get": {
+    "operationId": "weather.record",
+    "summary": "How close the forecast has been, against the nearest airport’s reports",
+    "tags": [
+     "weather"
+    ],
+    "parameters": [
+     {
+      "name": "lat",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "number",
+       "minimum": -90,
+       "maximum": 90
+      }
+     },
+     {
+      "name": "lon",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "number",
+       "minimum": -180,
+       "maximum": 180
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "record": {
+           "anyOf": [
+            {
+             "type": "object",
+             "properties": {
+              "station": {
+               "type": "string"
+              },
+              "km": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "days": {
+               "type": "integer",
+               "minimum": -9007199254740991,
+               "maximum": 9007199254740991
+              },
+              "high": {
+               "type": "number"
+              },
+              "low": {
+               "type": "number"
+              },
+              "corrected": {
+               "type": "boolean"
+              }
+             },
+             "required": [
+              "station",
+              "km",
+              "days",
+              "high",
+              "low",
+              "corrected"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          }
+         },
+         "required": [
+          "record"
          ]
         }
        }

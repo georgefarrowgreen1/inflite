@@ -24,6 +24,7 @@ import { NoticesSheet, Offer } from './notices.tsx';
 import { Find, HERE, NameIt, Places, PlacesSheet, asking, forget, useKept, useSpot } from './places.tsx';
 import { Panels, PanelsSheet } from './solar.tsx';
 import { CommuteSheet, Tips } from './tips.tsx';
+import { HowClose } from './record.tsx';
 import { Changed, GoodTimes, LookFor, TimeOfYear, useChosen, useMore, wantsNone } from './times.tsx';
 import type { Chosen } from './telling.ts';
 import { UnitsSheet, units } from './units.tsx';
@@ -55,7 +56,7 @@ function Body({ f, place, of, more, chosen, none, choose, panels, about, shut, s
   const parts: Record<PartId, () => ComponentChildren> = {
     tips: () => <Tips f={f} now={now} commute={commute} />, changed: () => <Changed of={more} f={f} now={now} />, map: () => <Rows><Row lead={<Glyph name="rain" />} title="Rain map" detail="Where it’s raining, now and soon" href={spotHref(spot ?? {}, 'map')} end={<Glyph name="next" />} /></Rows>,
     strip: () => <WeatherStrip hours={warm.map((h) => ({ time: h.time.slice(0, 2), temp: Number(warmth(h.temp, u).replace('−', '-').replace('°', '')), rain: h.rain, label: h.label }))} />, panels: () => <Panels of={more} chosen={chosen} f={f} now={now} change={panels} />, good: () => <GoodTimes of={more} f={f} place={place} now={now} spot={spot} none={none} choose={choose} />,
-    hours: () => <Hours hours={f.hours} today={today} zone={f.zone} label="The next two days" />, days: () => <Days days={f.days} spot={spot} today={today} />, usual: () => <TimeOfYear of={more} f={f} now={now} />, detail: () => <More f={f} today={today} />, sure: () => sure && <div><Label>How sure this is</Label><Card title={sure.say}>{sure.why}</Card></div>, record: () => null,
+    hours: () => <Hours hours={f.hours} today={today} zone={f.zone} label="The next two days" />, days: () => <Days days={f.days} spot={spot} today={today} />, usual: () => <TimeOfYear of={more} f={f} now={now} />, detail: () => <More f={f} today={today} />, sure: () => sure && <div><Label>How sure this is</Label><Card title={sure.say}>{sure.why}</Card></div>, record: () => <HowClose f={f} />,
   }, { main, side } = arranged(page), all = (ids: PartId[]) => ids.map((x) => <Fragment key={x}>{parts[x]()}</Fragment>);
   return <Beside side={<>{all(side)}{foot}<Text size={1} tone="mut">{`${f.credit}. Worked out ${inside(ago(f.updated, now, f.zone))}.${f.covered && f.checked && !f.warnings.length ? ' No official warnings are in force here.' : ''}`}</Text></>}>
     {of.error && of.error.code !== 'offline' && <Older of={of} />}{top}<Warnings f={f} of={of} spot={spot} now={now} about={about} shut={shut} />

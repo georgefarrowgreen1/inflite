@@ -13,7 +13,7 @@ type Fcast = AnswerOf<'weather.get'>;
 export type Hour = Fcast['hours'][number]; export type Sky = Hour['sky'];
 export interface Spot { lat: number; lon: number; label: string }
 /** Where forecasts and place names come from, for tests and for staging. */
-export type WeatherEnv = Env & { FORECAST_URL?: string; PLACES_URL?: string; AIR_URL?: string; SEA_URL?: string; ARCHIVE_URL?: string };
+export type WeatherEnv = Env & { FORECAST_URL?: string; PLACES_URL?: string; AIR_URL?: string; SEA_URL?: string; ARCHIVE_URL?: string; EARLIER_URL?: string; AIRPORT_URL?: string };
 export const CREDIT = 'Weather by Open-Meteo.com';
 
 /* ---- keeping ---- */
@@ -47,7 +47,9 @@ function skyOf(code: number, wet: boolean, day: boolean, cloud?: number, temp = 
 }
 
 /* ---- the forecast ---- */
-export interface Forecast { zone: string; updated: number; now: Fcast['now']; hours: Hour[]; soon: Fcast['soon']; days: Fcast['days']; signs: { pressure: number | null; wind: number | null; later: number | null; cape: number } }
+export interface Forecast { zone: string; updated: number; now: Fcast['now']; hours: Hour[]; soon: Fcast['soon']; days: Fcast['days']; signs: { pressure: number | null; wind: number | null; later: number | null; cape: number }; /** it's been put right by what's usually wrong here (record.ts), and this was each day's high before */ corrected?: true; plain?: Record<string, number> }
+/** What's usually wrong here a day ahead: °C too warm in each three hours of the day, and how strong the wind really is beside what's said. */
+export interface By { temp: number[]; wind: number }
 const FIELDS = { current: 'temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,wind_direction_10m,relative_humidity_2m,dew_point_2m,pressure_msl,visibility,uv_index,weather_code,is_day,precipitation,cloud_cover', soon: 'precipitation,weather_code', hourly: 'temperature_2m,apparent_temperature,uv_index,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day,cloud_cover,pressure_msl,cape', daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,uv_index_max,sunshine_duration' };
 type Column = Record<string, unknown> | undefined;
 export const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : null, at = (c: Column, k: string, i: number) => { const v = c?.[k]; return Array.isArray(v) ? num(v[i]) : null; }, tenth = (n: number) => Math.round(n * 10) / 10;
@@ -97,6 +99,18 @@ function byQuarter(f: Forecast, now: number): Forecast {
   const here = left.find((s) => Date.parse(s.at) <= now), [sky, label] = here && here.mm < FALLS ? dry(f.now.sky, f.now.label) : [f.now.sky, f.now.label];
   return { ...f, hours, soon: left, now: { ...f.now, sky, label }, days: f.days.map((d) => { const waking = told.has(d.date) ? wakingOf(hours, f.zone, d.date) : [], wet = waking.filter((h) => h.rain); return waking.length > 8 ? { ...d, say: sayRain(waking, 'all day', left), sky: d.sky === 'storm' ? d.sky : wet.length ? what(wet) : dry(d.sky, '')[0] } : d; }) };
 }
+/* ---- putting it right, by how it's been (record.ts) ---- */
+export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), recordKey = (spot: { lat: number; lon: number }) => { const { lat, lon } = cellOf(spot); return `record:${lat},${lon}`; };
+export const needed = (by: By) => by.wind !== 1 || by.temp.some((x) => x !== 0);
+/** What it usually gets wrong here, from what's kept: a forecast never waits for it to be worked out. */
+async function usuallyWrong(db: D1Database, spot: { lat: number; lon: number }, now: number): Promise<By | null> { const v = await db.prepare('SELECT value FROM cache WHERE key = ?1 AND until > ?2').bind(recordKey(spot), now).first<string>('value'); return v ? (JSON.parse(v) as { by?: By } | null)?.by ?? null : null; }
+/** Each hour from now on, by what's usually wrong at that time of day, eased in over three hours from how it is now; and the days as their warmest and coldest hours went. Pure. */
+export function corrected(f: Forecast, by: By, now: number): Forecast {
+  if (!needed(by)) return f; const much = (t: number) => clamp((t - now) / (3 * HOUR), 0, 1), blow = (v: number, e: number) => Math.round(v * (1 + (by.wind - 1) * e));
+  const hours = f.hours.map((h) => { const e = much(Date.parse(h.at)); if (!e) return h; const off = by.temp[Math.floor(Number(h.time.slice(0, 2)) / 3)]! * e; return { ...h, temp: tenth(h.temp - off), wind: blow(h.wind, e), ...h.feels === undefined ? {} : { feels: tenth(h.feels - off) }, ...h.gust === undefined ? {} : { gust: blow(h.gust, e) } }; });
+  const days = new Map<string, [was: number[], is: number[], most: number]>(); f.hours.forEach((h, i) => { const d = dayAt(f.zone, Date.parse(h.at)), x = days.get(d) ?? [[], [], 0]; x[0].push(h.temp); x[1].push(hours[i]!.temp); x[2] = Math.max(x[2], much(Date.parse(h.at))); days.set(d, x); });
+  return { ...f, corrected: true, plain: Object.fromEntries(f.days.map((d) => [d.date, d.high])), hours, days: f.days.map((d) => { const [was, is, e] = days.get(d.date) ?? [[], [], 0]; return !e ? d : { ...d, high: tenth(d.high + Math.max(...is) - Math.max(...was)), low: tenth(d.low + Math.min(...is) - Math.min(...was)), wind: blow(d.wind, e), ...d.gust === undefined ? {} : { gust: blow(d.gust, e) } }; }) };
+}
 /** What a day looked like when a forecast was fetched, for saying what's changed since. */
 export interface Then { at: number; days: Pick<Forecast['days'][number], 'date' | 'high' | 'mm' | 'chance'>[] }
 /** The first forecast of each half day is kept as it was, for three days. Past a week off it changes every time, so that much isn't. */
@@ -112,8 +126,8 @@ export async function asItWas(db: D1Database, spot: { lat: number; lon: number }
 }
 /** Everything known about a spot's weather: yesterday, today and the next fifteen days. `purse`: whose allowance it's asked from. */
 export async function forecast(env: Env, spot: { lat: number; lon: number }, now: number, purse: Purse): Promise<Forecast> {
-  const cell = cellOf(spot), { lat, lon } = cell;
-  return byQuarter(await kept(env.DB, `wx2:${lat},${lon}`, now, 30 * MIN, 6 * HOUR, async () => { const f = shape(await ask(env.DB, `${(env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&current=${FIELDS.current}&hourly=${FIELDS.hourly}&daily=${FIELDS.daily}&minutely_15=${FIELDS.soon}&forecast_minutely_15=20&past_days=1&forecast_days=16&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh`, purse, { cost: 5 }), now); await keepAsWas(env.DB, cell, f); return f; }), now);
+  const cell = cellOf(spot), { lat, lon } = cell, [f, wrong] = await Promise.all([kept(env.DB, `wx2:${lat},${lon}`, now, 30 * MIN, 6 * HOUR, async () => { const f = shape(await ask(env.DB, `${(env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&current=${FIELDS.current}&hourly=${FIELDS.hourly}&daily=${FIELDS.daily}&minutely_15=${FIELDS.soon}&forecast_minutely_15=20&past_days=1&forecast_days=16&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh`, purse, { cost: 5 }), now); await keepAsWas(env.DB, cell, f); return f; }), usuallyWrong(env.DB, spot, now)]);
+  return byQuarter(wrong ? corrected(f, wrong, now) : f, now);
 }
 /** The forecast as it is at this moment, with one story for now and for the hour it's in. What was measured stands until the
  *  clock is in a later hour, and then it's what that hour says. Rain that's still to come this hour is said to be coming. */
@@ -136,7 +150,7 @@ export function why(f: Forecast, o?: UnitsKept): string | undefined {
 
 /* ---- what's beside the forecast: each from its own source, and none worth waiting long for ---- */
 /** Signed out, these are the first to go: the forecast itself carries on for as long as there's any left. */
-const canWait = (purse: Purse) => purse === 'out' ? { most: BESIDE } : {};
+export const canWait = (purse: Purse) => purse === 'out' ? { most: BESIDE } : {};
 /** The big models, asked separately, to see whether they agree. */
 const MODELS = ['ecmwf_ifs', 'ukmo_seamless', 'gfs_seamless', 'icon_seamless', 'meteofrance_seamless', 'gem_seamless', 'ecmwf_aifs025_single'];
 type Sure = NonNullable<Fcast['days'][number]['sure']>;
