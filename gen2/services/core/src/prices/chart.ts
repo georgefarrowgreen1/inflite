@@ -21,7 +21,7 @@ const point = (n: number) => Number.isInteger(n) && n > 0 && n <= 0x10ffff && !(
 export const text = (x: unknown): string => typeof x !== 'string' ? '' : x.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) => e[0] === '#' ? point(/^#x/i.test(e) ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : own(ENTITIES, e.toLowerCase()) ?? m).replace(/\p{C}+/gu, ' ').replace(/\s+/g, ' ').trim();
 
 /* ---- names and kinds ---- */
-const TAILS = /[,.]?\s+(investment trust|investment company|american depositary shares?|american depositary receipts?|depositary receipts?|sponsored adr|adr|ads|common stock|ordinary shares?|ord sh|ord(inary)?( [0-9.p]+)?|class [a-z]( shares)?|plc|p\.l\.c\.|inc\.?|incorporated|corporation|corp\.?|company|co\.?|limited|ltd\.?|holdings?|group|n\.v\.|s\.a\.|se|ag|sa)$/i;
+const TAILS = /[,.]?\s+(investment trust|investment company|american depositary shares?|american depositary receipts?|depositary receipts?|sponsored adr|adr|ads|common stock|ordinary shares?|ord sh|ord(inary)?( [0-9.p]+)?|class [a-z]( shares)?|plc|p\.l\.c\.|inc\.?|incorporated|corporation|corp\.?|company|co\.?|public|limited|ltd\.?|holdings?|group|n\.v\.|s\.a\.|se|ag|sa)$/i;
 /** A company's name as people say it: "Rolls-Royce Holdings plc" is Rolls-Royce, and "JPMorgan Chase & Co." is JPMorgan Chase. */
 export function plainName(name: unknown, symbol = ''): string {
   let s = text(name).slice(0, 200); if (!s) return symbol;
