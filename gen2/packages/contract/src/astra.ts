@@ -22,10 +22,11 @@ export type AstraStanding = z.infer<typeof AstraStanding>;
 const Scope = z.enum(['me', 'friends']), course = O({ course: AstraCourse }), seconds = z.number().min(1).max(1e6), team = z.union([z.literal(1), z.literal(2)]), version = z.coerce.number().int().min(0);
 /** How it went, for riding against: tenths of a second from the start, and metres, both rising. */
 const Trace = z.array(z.tuple([z.int().min(0), z.number().min(0)])).min(2).max(2600);
+const Lives = z.enum(['older', 'moving', 'here']);
 const Next = O({ next: O({ id: S(), route: S(), dir: z.int(), until: Instant }).nullable() });
 
 export const astraRoutes = {
-  'astra.home': route({ method: 'GET', path: '/v2/astra', ...core, scope: see, summary: 'What’s yours in Astra, and where it lives', output: O({ home: z.enum(['older', 'moving', 'here']), since: Instant.nullable().describe('when it began to be here'), kept: z.array(O({ what: AstraKept, version: z.int() })), road: O({ version: z.int(), size: z.int(), hash: S() }).nullable(), times: z.array(O({ course: AstraCourse, seconds: z.number(), scope: Scope, made: Instant })), events: z.array(AstraEvent).max(5).describe('the next few') }) }),
+  'astra.home': route({ method: 'GET', path: '/v2/astra', ...core, scope: see, summary: 'What’s yours in Astra, and where it lives', output: O({ home: Lives, since: Instant.nullable().describe('when it began to be here'), kept: z.array(O({ what: AstraKept, version: z.int() })), road: O({ version: z.int(), size: z.int(), hash: S() }).nullable(), times: z.array(O({ course: AstraCourse, seconds: z.number(), scope: Scope, made: Instant })), events: z.array(AstraEvent).max(5).describe('the next few') }) }),
   'astra.kept': route({ method: 'GET', path: '/v2/astra/kept/{what}', ...core, scope: see, summary: 'Your garage, or your career', params: O({ what: AstraKept }), output: O({ version: z.int().describe('0: there’s none yet'), body: z.unknown() }) }),
   'astra.keep': route({ method: 'PUT', path: '/v2/astra/kept/{what}', ...core, scope: save, summary: 'Keep your garage, or your career', params: O({ what: AstraKept }), body: O({ version: z.int().min(0).describe('the one it replaces'), body: z.unknown() }), output: O({ version: z.int() }) }),
   'astra.road': route({ method: 'GET', path: '/v2/astra/road', ...core, scope: see, raw: 'out', summary: 'Your own road (gzip)', output: z.unknown() }),
@@ -54,7 +55,11 @@ export const astraRoutes = {
   'astra.next.send': route({ method: 'PUT', path: '/v2/astra/next', ...live, scope: save, summary: 'Send a route to your next ride', body: O({ route: S().min(1).max(40), dir: z.union([z.literal(1), z.literal(-1)]), replaces: S().max(80).optional().describe('the one you were looking at') }), output: Next }),
   'astra.next.take': route({ method: 'DELETE', path: '/v2/astra/next/{id}', ...live, scope: save, summary: 'Take it: only one screen gets it', params: O({ id: S().min(1).max(80) }), output: O({ route: S(), dir: z.int() }) }),
 
+  // (a session's alone, with no scope: nothing opens it but its own door)
+  'astra.open': route({ method: 'POST', path: '/v2/astra/open', ...live, limit: 30, summary: 'Astra’s own door has been opened: someone with nothing in the older one has it here from now on, once InFlite’s owner has said so', output: O({ home: Lives }) }),
+
   /* live asks core these */
+  'astra.new': route({ method: 'POST', path: '/internal/astra/new', service: 'core', access: 'internal', summary: 'Where Astra and Fitness live for them', body: O({ open: z.boolean().describe('and open both, for someone with nothing in the older ones') }), output: O({ astra: Lives, fitness: Lives }) }),
   'astra.company': route({ method: 'GET', path: '/internal/astra/company', service: 'core', access: 'internal', summary: 'Who this person rides with, and the race they’re in', query: O({ event: Id.optional() }), output: O({ name: S(), with: z.array(Id), race: O({ id: Id, kind: AstraKind, course: AstraCourse, starts: Instant, series: Id.optional(), round: z.int().optional(), team: z.int(), entries: z.array(O({ account: Id, name: S(), team: z.int(), joined: Instant, metres: z.int(), stamp: Instant.nullable(), finish: z.int().nullable() })) }).optional() }) }),
   'astra.progress': route({ method: 'POST', path: '/internal/astra/progress', service: 'core', access: 'internal', summary: 'How far each has got. It only ever goes forward, so twice or late changes nothing', body: O({ event: Id, rows: z.array(O({ account: Id, metres: z.int().min(0), stamp: Instant, sensor: z.boolean().nullable(), finish: z.int().min(0).nullable() })).max(200) }), output: none }),
 } as const;

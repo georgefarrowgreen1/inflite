@@ -1,6 +1,7 @@
 // Moving someone here: the steps, stopped anywhere and gone on with; what waits, and for what; what comes late; the
 // older one made quiet; and the way back. (./older.ts is the first generation, and core, small enough to see through.)
 import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { notYet } from '@inflite/server';
 import { TryLater, type Pull } from '@inflite/contract';
 import { keepOlder, movers, writeRow, type Mover } from '../src/moving.ts';
 import { DAY, HOUR, MIN, moving, type Diary, type Kind } from './older.ts';
@@ -320,12 +321,13 @@ test('someone with nothing there still ends with a row for each part', async () 
 
 /* ---- the machine, for the areas to come ---- */
 test('an area whose steps are all of it at once, that waits, breaks, and is stirred while it’s at it', async () => {
-  const x = await moving({ moves: 'photo:ask,astra:all' }), had = movers.photo!; let n = 0, mode = 'go'; const seen: string[] = []; const m: Mover = { whole: true, name: 'photos', parts: [{ id: 'photo', name: 'Your photo' }, { id: 'small', name: 'A small one' }], async go(h, _a, r) { n++; seen.push(r.part); if (mode === 'breaks') throw new Error('someone’s words'); if (mode === 'stir' && n < 3) { h.remember('next:photo:photo', null); return { again: null }; } if (mode === 'no') return { state: 'stuck', note: 'No.', again: null }; return { state: 'moved', step: 'done', there: 1, here: 1, also: { small: { state: 'moved', step: 'done', here: 1 } }, was: { left: ['An old one.'] }, again: null }; }, back: async () => ({ state: 'back', again: null, also: { small: { state: 'back' } } }) };
-  movers.photo = m; const get = async () => (await x.w.t.ok(x.ada(), 'moves.list')).moves.find((q) => q.id === 'photo')!, start = () => x.w.t.ok(x.ada(), 'moves.start', { params: { id: 'photo' }, body: { step: 'copy' } }), back = async () => { await x.w.t.ok(x.ada(), 'moves.back', { params: { id: 'photo' } }); await x.pass(1000); };
+  const x = await moving({ moves: 'photo:ask,astra:all' }), had = movers.photo!, astra = movers.astra!; let n = 0, mode = 'go'; const seen: string[] = []; const m: Mover = { whole: true, name: 'photos', parts: [{ id: 'photo', name: 'Your photo' }, { id: 'small', name: 'A small one' }], async go(h, _a, r) { n++; seen.push(r.part); if (mode === 'breaks') throw new Error('someone’s words'); if (mode === 'stir' && n < 3) { h.remember('next:photo:photo', null); return { again: null }; } if (mode === 'no') return { state: 'stuck', note: 'No.', again: null }; return { state: 'moved', step: 'done', there: 1, here: 1, also: { small: { state: 'moved', step: 'done', here: 1 } }, was: { left: ['An old one.'] }, again: null }; }, back: async () => ({ state: 'back', again: null, also: { small: { state: 'back' } } }) };
+  // (every area has its steps by now, so one is made to have none)
+  movers.photo = m; movers.astra = { ...astra, go: notYet as unknown as Mover['go'] }; const get = async () => (await x.w.t.ok(x.ada(), 'moves.list')).moves.find((q) => q.id === 'photo')!, start = () => x.w.t.ok(x.ada(), 'moves.start', { params: { id: 'photo' }, body: { step: 'copy' } }), back = async () => { await x.w.t.ok(x.ada(), 'moves.back', { params: { id: 'photo' } }); await x.pass(1000); };
   try {
     assert.deepEqual((await x.w.t.ok(x.ada(), 'moves.list')).moves.map((q) => q.id), ['photo'], 'and one with no steps yet isn’t offered'); await start(); await x.pass(1000); assert.deepEqual((await get()).parts.map((p) => p.state), ['moved', 'moved']); assert.deepEqual((await get()).left, ['An old one.']); assert.deepEqual(seen, ['photo']); await back(); assert.deepEqual((await get()).parts.map((p) => p.state), ['offered', 'offered']); assert.equal((await get()).canGoBack, false);
     mode = 'stir'; n = 0; await start(); await x.pass(1000); assert.equal(n, 3, 'asked for again while it was at it, so done again'); await back(); mode = 'breaks'; await start(); await x.pass(DAY); const p = (await get()).parts[0]!; assert.deepEqual([p.state, p.note], ['stuck', 'Something went wrong here, so this stays in the older InFlite for now.']); assert.ok(x.said.length && !x.said.join().includes('someone’s words')); await x.pass(2 * DAY); assert.deepEqual(x.rung(), ['Moving your photos needs a look']);
-  } finally { movers.photo = had; }
+  } finally { movers.photo = had; movers.astra = astra; }
 });
 test('what the first generation told them of is kept once, and a row can be written with no steps', async () => {
   const x = await moving({ moves: '' }), at = { account: 'acc_ada', area: 'notices', part: 'morning' }; await writeRow(x.w.env, 5, { ...at, state: 'moving' }, { a: 1 }); assert.deepEqual(await keepOlder(x.w.env, at, { on: true }), { on: true }); assert.deepEqual(await keepOlder(x.w.env, at, { on: false }), { on: true }, 'asked again, it’s what it was'); await writeRow(x.w.env, 9, { ...at, state: 'moved' }); await writeRow(x.w.env, 12, { ...at, state: 'moved', note: 'x' });

@@ -1,5 +1,27 @@
-// Astra is copied, by core (services/core/src/carry/astra.ts). What only a device has is brought by the app itself.
-import { notYet } from '@inflite/server';
-import type { Mover } from '../moving.ts';
+// Astra: the garage, a private road and best times, copied by core (services/core/src/carry/astra.ts). What's on a device comes
+// when Astra first opens there. It goes only once their Fitness is here, as that's where a ride is saved: begun before, it waits.
+import { copied } from '../carry.ts';
+import { rowIn, type Mover, type Went } from '../moving.ts';
+import { asking, broke, system, type Env } from '../types.ts';
 
-export const astra: Mover = { parts: [{ id: 'astra', name: 'Astra' }], go: notYet, back: notYet };
+const PARTS = [{ id: 'garage', name: 'Garage' }, { id: 'road', name: 'Your road' }, { id: 'times', name: 'Best times' }] as const, FIRST = 'Your rides are saved in Fitness, so move that here first.';
+const fitness = async (env: Env, account: string) => (await rowIn(env, account, 'fitness', 'activities'))?.state;
+/** Where core says both are. Someone new has no row here for either, as neither was moved: they began there (services/core/src/carry/astra-new.ts). */
+const stands = async (env: Env, account: string) => (await asking(env.CORE, system(account), 'astra.new', { body: { open: false } })).body;
+// (made when it's first asked for, as carry.ts and moving.ts load each other)
+let made: Mover | undefined; const it = () => made ??= copied('astra', PARTS, { name: 'Astra' });
+
+export const astra: Mover = {
+  parts: PARTS, whole: true, name: 'Astra', quiet: true,
+  async go(h, actor, r): Promise<Went> {
+    // (what has moved stays, whatever becomes of Fitness)
+    const at = r.state === 'moved' ? 'moved' : await fitness(h.env, h.account); if (at !== 'moved' && (await stands(h.env, h.account)).fitness !== 'here') return { state: 'waiting', note: FIRST, again: at === 'moving' || at === 'waiting' ? 300 : 3600, also: Object.fromEntries(PARTS.slice(1).map((p) => [p.id, { state: 'waiting', note: null }])) };
+    return it().go(h, actor, r);
+  },
+  back: (h, actor, r) => it().back(h, actor, r),
+  // (what's said here is only of what could still move. When core can't say, nothing is: pressed, it's asked again)
+  async before(env, account) {
+    const r = await rowIn(env, account, 'astra', PARTS[0].id); if (r && r.state !== 'back') return {}; const is = await stands(env, account).catch((e: unknown) => { broke('move:before', e); return null; });
+    return is?.astra === 'here' ? null : !is || is.fitness === 'here' || await fitness(env, account) === 'moved' ? {} : Object.fromEntries([[PARTS[0].id, { note: FIRST }]]);
+  },
+};

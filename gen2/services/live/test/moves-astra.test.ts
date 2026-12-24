@@ -1,0 +1,33 @@
+// Astra moving, from live: only once their Fitness is here, all of it at one moment, and back. Core answers as itself, against the stand-in for the older InFlite.
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { Refused, type Actor, type AnswerOf, type Call } from '@inflite/contract';
+import { rowsIn } from '../src/moving.ts'; import { world } from './stand.ts';
+
+type Told = AnswerOf<'carry.run'>; const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR, FIRST = 'Your rides are saved in Fitness, so move that here first.';
+const told = (state: Told['state'], o: Partial<Told> = {}): Told => ({ state, parts: [['garage', 'Garage', 1], ['road', 'Your road', 1], ['times', 'Best times', 4]].map(([id, name, n]) => ({ id: id as string, name: name as string, there: n as number, here: state === 'on' ? n as number : 0 })), stuck: 0, left: [], next: null, ...o });
+async function moving(MOVES = 'astra:ask', o: { role?: Actor['role']; fitness?: boolean } = {}) {
+  const it = { answer: (b: { to: string; without: boolean }): Told => told(b.to === 'back' ? 'back' : 'on'), /** as core has their Fitness: here, for someone whose it began to be */ began: false }, w = await world({ core: { 'astra.new': () => ({ astra: 'older', fitness: it.began ? 'here' : 'older' }), 'carry.run': (c: Call) => it.answer(c.body as unknown as { to: string; without: boolean }) } }); w.env.MOVES = MOVES; w.actors.acc_ada = { ...w.actors.acc_ada!, role: o.role ?? 'member', gen1: { id: 'g1', cookie: 'c' } };
+  const me = () => ({ ...w.actors.acc_ada!, fresh: true }), fitness = async () => { await w.env.DB.prepare("INSERT INTO moves (account, area, part, state, step, started, done) VALUES ('acc_ada', 'fitness', 'activities', 'moved', 'done', 1, 1)").run(); }; if (o.fitness !== false) await fitness();
+  return { ...w, me, it, fitness, list: async () => (await w.t.ok(me(), 'moves.list')).moves.find((m) => m.id === 'astra'), start: (body: object = {}) => w.t.ok(me(), 'moves.start', { params: { id: 'astra' }, body } as never), back: () => w.t.ok(me(), 'moves.back', { params: { id: 'astra' } } as never), asks: () => w.asked('carry.run').map((c) => { const b = c.body as unknown as { area: string; to: string; without: boolean }; return `${b.area} ${b.to}${b.without ? ' without' : ''}`; }), open: () => w.t.ok({ ...me(), via: 'system' }, 'live.sync') };
+}
+
+test('with nothing switched on it’s offered to nobody, and to the owner alone while it’s theirs to try', async () => {
+  const none = await moving(''); assert.equal(await none.list(), undefined); await none.open(); await none.pass(2 * DAY); assert.deepEqual(none.asks(), []); await assert.rejects(none.start(), /can’t be moved here yet/); assert.equal(await (await moving('astra:owner')).list(), undefined); assert.equal((await (await moving('astra:owner', { role: 'owner' })).list())!.state, 'offered');
+});
+test('it moves at once, each part with its own count, and goes back', async () => {
+  const w = await moving(); await w.start(); await w.pass(MIN); let m = (await w.list())!; assert.deepEqual([m.state, m.canGoBack, m.parts.map((p) => [p.name, p.state, p.here, p.there])], ['moved', true, [['Garage', 'moved', 1, 1], ['Your road', 'moved', 1, 1], ['Best times', 'moved', 4, 4]]]); assert.deepEqual(w.asks()[0], 'astra here'); await w.back(); await w.pass(MIN); m = (await w.list())!; assert.equal(m.state, 'offered'); assert.equal(w.asks().at(-1), 'astra back'); await w.start(); await w.pass(MIN); assert.equal((await w.list())!.state, 'moved');
+});
+test('before their Fitness is here it says so, waits, and asks core nothing', async () => {
+  const w = await moving('astra:ask', { fitness: false }); assert.equal((await w.list())!.parts[0]!.note, FIRST); await w.start(); await w.pass(MIN); const m = (await w.list())!; assert.deepEqual([m.state, m.parts[0]!.note], ['waiting', FIRST]); assert.deepEqual(w.asks(), []); await w.fitness(); await w.pass(2 * HOUR); assert.equal((await w.list())!.state, 'moved');
+});
+test('Fitness going back leaves Astra where it is', async () => { const w = await moving(); await w.start(); await w.pass(MIN); await w.env.DB.prepare("UPDATE moves SET state = 'back' WHERE area = 'fitness'").run(); await w.pass(2 * HOUR); assert.equal((await w.list())!.state, 'moved'); });
+test('taken out of what may move, it stays where it is, and core isn’t asked again', async () => { const w = await moving(); await w.start(); await w.pass(MIN); w.env.MOVES = ''; const n = w.asks().length; await w.pass(DAY); assert.equal(w.asks().length, n); assert.deepEqual([(await w.list())!.state, (await w.list())!.canGoBack], ['moved', true]); });
+test('what couldn’t be read is theirs to leave behind', async () => {
+  const w = await moving(); w.it.answer = (b) => b.without ? told('on', { left: ['Your garage there couldn’t be read, so it wasn’t brought.'] }) : told('copying', { stuck: 1, left: ['Your garage couldn’t be read there.'] }); await w.start(); await w.pass(MIN); assert.equal((await w.list())!.state, 'stuck'); await w.start({ without: true }); await w.pass(MIN); const m = (await w.list())!; assert.deepEqual([m.state, m.left], ['moved', ['Your garage there couldn’t be read, so it wasn’t brought.']]);
+});
+test('signed out there, it waits, and says what to do', async () => { const w = await moving(); w.it.answer = () => { throw new Refused('source_signed_out'); }; await w.start(); await w.pass(MIN); const m = (await w.list())!; assert.deepEqual([m.state, m.parts[0]!.note], ['waiting', 'Sign in to the older InFlite once to carry on.']); assert.equal((await rowsIn(w.env, 'acc_ada', 'astra')).length, 3); });
+test('begun while their Fitness is on its way, it follows within minutes', async () => {
+  const w = await moving('astra:ask', { fitness: false }), fit = (state: string) => w.env.DB.prepare("INSERT INTO moves (account, area, part, state, step, started) VALUES ('acc_ada', 'fitness', 'activities', ?1, 'done', 1) ON CONFLICT DO UPDATE SET state = ?1").bind(state).run(); await fit('moving'); await w.start(); await w.pass(MIN); assert.equal((await w.list())!.state, 'waiting'); await fit('moved'); await w.pass(6 * MIN); assert.equal((await w.list())!.state, 'moved');
+});
+test('whose Fitness began here has nothing to move first: it’s said of nobody else, and Astra goes at once', async () => {
+  const w = await moving('astra:ask', { fitness: false }); w.it.began = true; assert.deepEqual([(await w.list())!.state, (await w.list())!.parts[0]!.note], ['offered', undefined]); await w.start(); await w.pass(MIN); assert.equal((await w.list())!.state, 'moved'); await w.back(); await w.pass(MIN); assert.deepEqual([(await w.list())!.state, (await w.list())!.parts[0]!.note], ['offered', undefined]);
+});

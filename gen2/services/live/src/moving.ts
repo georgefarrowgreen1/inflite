@@ -57,7 +57,7 @@ export interface Mover {
   /** in the order they move */ parts: readonly { id: string; name: string }[]; /** its first part's steps are the whole area's */ whole?: true; /** as "Your … needs a look" has it: "diary" */ name?: string; /** one that has stopped is said in the app, never sent: it's only a copy, and nothing's late for the want of it */ quiet?: true; /** looked at again each time they open InFlite, what's finished too (./moves/chat.ts) */ fresh?: true;
   go(h: Hands, actor: Actor, row: MoveRow): Promise<Went>; back(h: Hands, actor: Actor, row: MoveRow): Promise<Went>;
   /** once it's here: they've said what to do with those the older one says have gone */ answer?(h: Hands, actor: Actor, row: MoveRow, gone: 'keep' | 'remove'): Promise<Omit<Went, 'again'>>;
-  /** before it's begun: anything to know about a part */ before?(env: Env, account: string): Promise<Record<string, { note?: string; needs?: Needs; /** and once it's here, what going back would leave */ leaves?: string }>>;
+  /** before it's begun: anything to know about a part. Null: it began here, so there's nothing to offer */ before?(env: Env, account: string): Promise<Record<string, { note?: string; needs?: Needs; /** and once it's here, what going back would leave */ leaves?: string }> | null>;
 }
 export const movers: Partial<Record<MoveId, Mover>> = { diary, files, photo, weather, money, mail, chat, fitness, astra };
 /** An area this version knows how to move. (One whose steps aren't built yet, or whose connectors can't do it, is as good as one it has never heard of.) */
@@ -108,7 +108,7 @@ export async function keepOlder<T>(env: Env, r: Pick<MoveRow, 'account' | 'area'
 const asSeen = (s: MoveRow['state']): Move['state'] => s === 'back' ? 'offered' : s;
 /** Which question is waiting for them. (What has gone comes first, as it's what an answer is taken to be about) */
 const askedOf = (r: MoveRow): { about?: string } => { const w = wasOf(r); if (w.needs !== 'answer') return {}; const about = r.held ? 'gone' : w.ask; return about ? { about } : {}; };
-function viewOf(id: MoveId, m: Mover, rows: MoveRow[], actor: Pick<Actor, 'gen1'>, before: Awaited<ReturnType<NonNullable<Mover['before']>>> = {}): Move {
+function viewOf(id: MoveId, m: Mover, rows: MoveRow[], actor: Pick<Actor, 'gen1'>, before: NonNullable<Awaited<ReturnType<NonNullable<Mover['before']>>>> = {}): Move {
   const by = new Map(rows.map((r) => [r.part, r])), left = new Set<string>();
   const parts = m.parts.map(({ id: part, name }): Move['parts'][number] => {
     const r = by.get(part); if (!r || r.state === 'back') return { id: part, name, state: 'offered', late: 0, held: 0, ...before[part] };
@@ -118,11 +118,11 @@ function viewOf(id: MoveId, m: Mover, rows: MoveRow[], actor: Pick<Actor, 'gen1'
   const has = (s: Move['state']) => parts.some((p) => p.state === s), state = (['returning', 'moving', 'stuck', 'waiting', 'moved'] as const).find(has) ?? 'offered', ends = rows.flatMap((r) => r.state === 'moved' && r.done !== null ? [r.done] : []);
   return { id, state, ...ends.length ? { at: iso(Math.max(...ends)) } : {}, canGoBack: !!actor.gen1 && rows.some((r) => r.state !== 'back' && r.state !== 'returning'), parts, left: [...left] };
 }
-export async function seen(env: Env, d: Deps, account: string, actor: Actor, area: MoveId): Promise<Move> { const m = moverOf(d, area)!, rows = await rowsIn(env, account, area); return viewOf(area, m, rows, actor, await m.before?.(env, account)); }
+export async function seen(env: Env, d: Deps, account: string, actor: Actor, area: MoveId): Promise<Move> { const m = moverOf(d, area)!, rows = await rowsIn(env, account, area); return viewOf(area, m, rows, actor, await m.before?.(env, account) ?? {}); }
 /** Areas in the order they're shown: those they may move, and those they have. */
 async function listed(env: Env, d: Deps, actor: Actor): Promise<Move[]> {
   const all = await rowsIn(env, actor.account), out: Move[] = [];
-  for (const area of MoveId.options) { const m = moverOf(d, area), rows = all.filter((r) => r.area === area); if (m && (rows.some((r) => r.state !== 'back') || actor.gen1 && mayMove(env, area, actor))) out.push(viewOf(area, m, rows, actor, await m.before?.(env, actor.account))); }
+  for (const area of MoveId.options) { const m = moverOf(d, area), rows = all.filter((r) => r.area === area), on = rows.some((r) => r.state !== 'back'); if (!m || !on && !(actor.gen1 && mayMove(env, area, actor))) continue; const before = m.before ? await m.before(env, actor.account) : {}; if (before || on) out.push(viewOf(area, m, rows, actor, before ?? {})); }
   return out;
 }
 

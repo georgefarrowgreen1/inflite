@@ -6,7 +6,7 @@ import type { AnswerOf, AstraEvent, FitActivity, FitBrief, FitSettings, Fitness,
 
 type Asked = Extract<RouteName, `fitness.${string}` | `plan.${'get' | 'preview'}` | `session.${string}` | `workouts.${string}` | `goals.${string}` | `races.${string}` | `gear.${string}` | `share.${string}` | `astra.${string}` | 'routes.find' | 'routes.along' | 'left.look'>;
 /** What only services ask each other, and what isn't JSON: bytes, below, and streams. */
-type Between = 'fitness.wanted' | 'fitness.ingest' | 'fitness.passed' | 'fitness.out' | 'fitness.nights.apply' | 'fitness.tick' | 'astra.company' | 'astra.progress';
+type Between = 'fitness.wanted' | 'fitness.ingest' | 'fitness.passed' | 'fitness.out' | 'fitness.nights.apply' | 'fitness.tick' | 'astra.company' | 'astra.progress' | 'astra.new';
 type Raw = 'fitness.streams' | 'fitness.file' | 'workouts.file' | 'astra.road' | 'astra.world' | 'astra.pair';
 export type Answered = Exclude<Asked, Between | Raw>;
 
@@ -65,7 +65,7 @@ export const answers: { [N in Answered]: AnswerOf<N> } = {
   'astra.home': { home: 'here', since: at('2026-12-01', '09:00'), kept: [{ what: 'garage', version: 3 }, { what: 'career', version: 9 }], road: { version: 1, size: 740_000, hash: 'f'.repeat(64) }, times: [{ course: 'summit-1', seconds: 912.4, scope: 'friends', made: at(on(-5), '19:00') }], events: [event] }, 'astra.kept': { version: 3, body: { bike: 'blue', wheels: 'deep' } }, 'astra.keep': { version: 4 }, 'astra.road.keep': { version: 2 }, 'astra.road.drop': { version: 3 },
   'astra.board': { times: [{ account: 'acc_tom', name: 'Tom', me: false, seconds: 880.1, made: at(on(-9), '18:00'), scope: 'friends' }, { account: 'acc_maya', name: 'Maya', me: true, seconds: 912.4, made: at(on(-5), '19:00'), scope: 'friends' }] }, 'astra.ghost': { name: 'Tom', seconds: 880.1, trace: [[0, 0], [4400, 3100], [8801, 6200]] }, 'astra.time': { best: true, seconds: 912.4 }, 'astra.time.share': ok, 'astra.time.drop': ok,
   'astra.events': { events: [event], bases: [{ space: 'spc_club', name: 'Sunday club', cafe: 2, mine: false }] }, 'astra.event': { event, rows: [{ account: 'acc_tom', name: 'Tom', me: false, team: 1, metres: 0, finish: null, sensor: null, ruling: null, captain: false }, { account: 'acc_maya', name: 'Maya', me: true, team: 1, metres: 0, finish: null, sensor: null, ruling: null, captain: true }], plan: null, captain: true }, 'astra.event.make': { id: 'ast_new' }, 'astra.event.enter': ok, 'astra.event.leave': ok, 'astra.event.cancel': ok, 'astra.event.rule': ok, 'astra.event.captain': ok, 'astra.event.plan': ok, 'astra.base': ok,
-  'astra.riding': { riders: [{ account: 'acc_tom', name: 'Tom', place: 'Coast road', watch: true }], mine: null }, 'astra.next': { next: { id: 'nxt_1', route: 'summit-1', dir: 1, until: at(TODAY, '20:00') } }, 'astra.next.send': { next: { id: 'nxt_2', route: 'coast', dir: -1, until: at(TODAY, '20:00') } }, 'astra.next.take': { route: 'summit-1', dir: 1 },
+  'astra.open': { home: 'here' }, 'astra.riding': { riders: [{ account: 'acc_tom', name: 'Tom', place: 'Coast road', watch: true }], mine: null }, 'astra.next': { next: { id: 'nxt_1', route: 'summit-1', dir: 1, until: at(TODAY, '20:00') } }, 'astra.next.send': { next: { id: 'nxt_2', route: 'coast', dir: -1, until: at(TODAY, '20:00') } }, 'astra.next.take': { route: 'summit-1', dir: 1 },
 };
 /** What `fitness.streams` gives, before it's packed: ten minutes, a reading a second, with a gap in the heart rate. */
 const each = (f: (i: number) => number | null) => Array.from({ length: 600 }, (_, i) => f(i));

@@ -136,6 +136,7 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 | 2.3.1 | Someone’s investments live here. It lifts once they’ve gone back, in the same place |
 | 2.3.1 | The first InFlite’s mail lives here, or has gone back while its domain is still answered for here |
 | 2.4.1 | Anyone’s training lives here. It lifts once they’ve gone back to the older Fitness, in Settings. Someone whose training began here has nowhere to go back to, so with them it’s for good |
+| 2.4.1 | Anyone’s Astra lives here. It lifts once they’ve gone back, in Settings, but someone whose Astra began here has nowhere to go back to. Astra’s rooms are there by then, and the next line holds further |
 | The release that makes Astra’s rooms | For good, from that release on: `live` has them, and Cloudflare itself won’t put back a version from before ([below](#the-release-that-makes-astras-rooms)) |
 
 - **What can’t be checked counts.** If Cloudflare doesn’t answer the question, try again before anything else.
@@ -148,7 +149,7 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 
 ### The release that makes Astra’s rooms
 
-This release makes two new kinds of object in `live`: `World`, where people see each other ride, and `Pair`, where someone’s phone meets their ride. **Nothing else is in it, and nobody sees any difference.** Until someone’s Astra has moved here (`astra` in `MOVES`, later, with a yes of its own), every way in to the rooms goes on telling them that it hasn’t. It goes out by itself because Cloudflare won’t put back a version of a Worker from before it had a new kind of object, whatever anyone wants, so nothing else should be waiting on it. 2.4.2 and 2.5.1 go out before it, without the rooms.
+This release makes two new kinds of object in `live`: `World`, where people see each other ride, and `Pair`, where someone’s phone meets their ride. **Nothing else is in it, and nobody sees any difference.** Until someone’s Astra is here (`astra` in `MOVES`, later, with a yes of its own), every way in to the rooms goes on telling them that it isn’t yet. It goes out by itself because Cloudflare won’t put back a version of a Worker from before it had a new kind of object, whatever anyone wants, so nothing else should be waiting on it. 2.4.2 and 2.5.1 go out before it, without the rooms.
 
 **What whoever releases it must set.** It has no number yet, and until it has one `npm run ready` and the release itself both stop, on staging too. Give it the next number after what’s live then, which is always later than 2.5.1, in these places:
 
@@ -183,6 +184,21 @@ Then `npm run docs`, and `npm run check`.
 
 - **Never delete or rename a kind of object** (`deleted_classes`, `renamed_classes`) to get round this. Deleting one deletes everything in it, at once and for good. In `Account`, that’s everyone’s timers and connections.
 - **`--anyway` doesn’t help** once `live` has been sent. Everything but `live` would go back, `live` would be refused, and it would say so. If that’s been done, send the newest release again.
+
+### Astra, when its turn comes
+
+Four releases, each quiet before the next. **None of them is sent without the owner’s yes.**
+
+1. **The new Fitness**, moved and settled. Astra waits for it, person by person.
+2. **Astra’s rooms, in a release of their own**, with nothing using them yet ([above](#the-release-that-makes-astras-rooms)). From then on nothing older can be put back, only something newer sent.
+3. **Astra itself.** `MOVES` in `services/live/wrangler.jsonc` doesn’t name it, so everyone still has the older pages. `ROOMS` in `tools/floor.mjs` keeps the number the second was given.
+4. **`MOVES` gains `astra:owner`**, a release of `live` with nothing else in it. The owner moves theirs, rides it on a real trainer, goes back, and moves again. Then, on their yes, `astra:ask`, which offers it to everyone, or `astra:all`, which moves them by itself. Each word also opens Astra, the first time they go to it, for whoever it names and who has nothing in the older one: `astra:owner` for the owner alone, `astra:ask` and `astra:all` for everyone new, and without `astra` for nobody.
+
+**Before the fourth**, see that the first generation’s database has had all its migrations: a road is kept in a table that one of them makes. Without it a road can’t be read there, and the page asks each person whether to bring the rest without it.
+
+**Afterwards**, look at Settings, How InFlite is running, for anything stuck.
+
+*To go back:* each person who moved can, in Settings, From the older InFlite. Whoever began here has nothing to go back to. InFlite itself goes back as far as the second of these releases and no further. Taking `astra` out of `MOVES` stops new moves, opens it for nobody else, and leaves those who’ve moved or begun here where they are. The older pages stay until everyone’s Fitness has moved, nobody has gone back for a fortnight and Astra has been open to all for a month. After that there’s nothing to go back to.
 
 ## 4. Let people in
 

@@ -160,6 +160,13 @@ test('Not now is the older one until InFlite’s opened again, and an address fr
   const a = await at('/astra', { says: { 'astra.home': lives('older'), 'moves.list': move('offered') } }); await a.press('Not now'); await frame(a.p); await a.go('/library'); await a.go('/astra/times'); await a.is('/astra'); await frame(a.p); await a.close();
   for (const next of ['//elsewhere.example/astra', '/settings', '/astra//x', '/astra/../settings', '/astra/%2e%2e/settings']) { const x = await at(`/astra?next=${encodeURIComponent(next)}`); await x.has('Ready to ride'); await x.close(); }
 });
+test('somebody new has it here from the first time they open it, and at the address they came by', { timeout: 90_000 }, async () => {
+  let is = 'older'; const opens = (a: { asked: { name: string }[] }) => a.asked.filter((x) => x.name === 'astra.open').length, says: Says = { 'astra.home': lives('older'), 'moves.list': { moves: [] } }, a = await at('/astra/times', { says: { ...says, 'astra.home': () => lives(is), 'astra.open': () => { is = 'here'; return { home: 'here' }; } } }); await a.p.getByText('Lake Alba').first().waitFor(); await a.is('/astra/times'); assert.equal(opens(a), 1); await a.close();
+  // (still there: asked once in a while, and never again for each of its pages)
+  const b = await at('/astra', { says: { ...says, 'astra.open': { home: 'older' } } }); await frame(b.p); await b.go('/library'); await b.go('/astra'); await frame(b.p); assert.equal(opens(b), 1); await b.go('/fitness'); await b.go('/library'); assert.equal(opens(b), 1); await b.close();
+  // (InFlite never says: they've the one they had, and it isn't waited for long)
+  const c = await at('/astra', { says: { ...says, 'astra.open': never } }); await frame(c.p); await c.close(); const d = await at('/fitness', { says: { ...says, 'astra.open': { home: 'here' } } }); await d.p.waitForTimeout(500); assert.equal(opens(d), 0, 'Fitness doesn’t open it'); await d.close();
+});
 
 /* ---- times, and the Mac ---- */
 test('times: theirs and who may see them, their friends’, and riding against either', { timeout: 120_000 }, async () => {

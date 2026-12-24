@@ -211,6 +211,14 @@ async function rider(a, friend) {
   sql(`INSERT INTO fs_tracks (outing, coords) VALUES ('${long}', '${JSON.stringify(line)}'); UPDATE fs_outings SET start = ${clock(now, -7, 9)}, end = ${clock(now, -7, 12)} WHERE id = '${been}'`);
 }
 
+/** Astra as she has it who has ridden it a while: a garage changed three times, a road of her own, times on four courses, one of them for anyone to see, and events a friend holds: one to come and one over. */
+async function rides3d(a, friend) {
+  const { garage, road, run } = await import('./older/astra.mjs'), at = async (who, what, path, body) => good(what, await hub(who, `/api/fitness/${path}`, { method: 'POST', body })); let { revision } = good('Maya’s garage', await hub(a, '/api/fitness/astra-setup'));
+  for (const bike of [8.8, 8, 7.4]) ({ revision } = await at(a, 'Maya’s garage', 'astra-setup', { revision, setup: garage(bike) })); await at(a, 'Maya’s road', 'astra-road', { revision: 0, road: road() });
+  for (const [course, secs, scope] of [['lake', 2412.6, 'friends'], ['summit4', 2951, 'friends'], ['moor', 4020.3, 'friends'], ['riviera', 2480, 'public']]) await at(a, `Maya’s time on ${course}`, 'astra', { op: 'share', course, scope, trace: run(course, secs).trace });
+  await at(friend, 'an event in Astra', 'astra', { op: 'create', kind: 'race', scope: 'public', title: 'Sunday on the lake', course: 'lake', start: Date.now() + 4 * DAY }); const { id } = await at(friend, 'one that’s over', 'astra', { op: 'create', kind: 'race', scope: 'public', title: 'Last week’s', course: 'lake', start: Date.now() + DAY }); sql(`UPDATE fs_astra_events SET start = ${Date.now() - 2 * DAY} WHERE id = '${id}'`);
+}
+
 async function seed() {
   log('seeding: three accounts');
   const admin = await account({ name: 'Ada Admin', handle: 'ada', email: 'owner@example.com', password: 'correct-horse-ada-1', ip: '203.0.113.10' });
@@ -283,7 +291,7 @@ async function seed() {
     }
   }
   // Maya, who has the rides that have gone wrong for somebody once, and the rest of what Fitness keeps (tools/older has the same, pretended). Nobody else's figures are touched by them.
-  const maya = out.maya = await account({ name: 'Maya Rider', handle: 'maya', email: 'maya@example.com', password: 'correct-horse-maya-1', ip: '203.0.113.30' }); sql('UPDATE pg_users SET email_ok = 1'); await rider(maya, member);
+  const maya = out.maya = await account({ name: 'Maya Rider', handle: 'maya', email: 'maya@example.com', password: 'correct-horse-maya-1', ip: '203.0.113.30' }); sql('UPDATE pg_users SET email_ok = 1'); await rider(maya, member); await rides3d(maya, member);
   // Mail (the admin's alone): people, a receipt, one with an attachment, through Mail's own email handler
   const mail = async (from, subject, text, extra) => { const b = `b${hex()}`, addr = /<(.+)>/.exec(from)[1], head = [`From: ${from}`, 'To: hello@inflite.ai', `Subject: ${subject}`, `Message-ID: <${hex()}@example.com>`, `Date: ${new Date().toUTCString()}`, 'MIME-Version: 1.0'];
     const raw = Buffer.from([...head, ...(extra ? [`Content-Type: multipart/mixed; boundary="${b}"`, '', `--${b}`, 'Content-Type: text/plain; charset=utf-8', '', text, `--${b}`, `Content-Type: text/csv; name="${extra}"`, `Content-Disposition: attachment; filename="${extra}"`, '', 'room,area', 'kitchen,14', `--${b}--`] : ['Content-Type: text/plain; charset=utf-8', '', text]), ''].join('\r\n'));

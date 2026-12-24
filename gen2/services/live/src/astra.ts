@@ -1,12 +1,18 @@
 // Riding together: who's out, and the way in to where they are (./world.ts). Someone's phone beside their own ride is ./pair.ts's.
 import { Refused } from '@inflite/contract';
 import { notYet, type Handlers } from '@inflite/server';
+import { allows } from './moving.ts';
 import { FREE, askRoom, eventRoom, openRoom, ridingFor } from './world.ts';
 import { endPair, pairHandlers } from './pair.ts';
-import type { Deps, Env } from './types.ts';
+import { asking, type Deps, type Env } from './types.ts';
 
-type Mine = 'astra.riding' | 'astra.world' | 'astra.pair' | 'astra.next' | 'astra.next.send' | 'astra.next.take';
+type Mine = 'astra.open' | 'astra.riding' | 'astra.world' | 'astra.pair' | 'astra.next' | 'astra.next.send' | 'astra.next.take';
 export const astraHandlers = (d: Deps): Pick<Handlers<'live', Env>, Mine> => ({
+  // (`MOVES` opens it, as it does moving: to InFlite's owner alone, or to everyone, for whom core looks at what's there first (services/core/src/carry/astra-new.ts). A guest rides here too, though they've nothing to move. Without it core isn't even asked)
+  'astra.open': async (c) => {
+    const who = allows(c.env, 'astra'); if (who === null || who === 'owner' && c.actor.role !== 'owner') return { home: 'older' };
+    const { body, touched } = await asking(c.env.CORE, { ...c.actor, via: 'system' }, 'astra.new', { body: { open: true } }); for (const t of touched) c.touch(t.space, t.kind, t.seq); return { home: body.astra };
+  },
   'astra.riding': async (c) => c.env.WORLD ? ridingFor(c.env, c.actor) : notYet(),
   'astra.world': async (c) => {
     if (c.headers.upgrade?.toLowerCase() !== 'websocket') throw new Refused('bad_request', 'This is where people ride: open it as a WebSocket.'); if (!c.env.WORLD) return notYet();
