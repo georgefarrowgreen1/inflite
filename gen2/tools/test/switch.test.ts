@@ -310,6 +310,10 @@ test('the old Astra address waits for inflite.ai, which is all it leads to, and 
 test('the status page isn’t given an address the one that’s out doesn’t know', async () => {
   const day = { 'min(day)': [{ day: '2027-04-01' }] }; assert.deepEqual(await stops(live, 'status', day), [], 'as it’s released from here'); assert.match((await stops(live, 'status', day, { status: ['https://status2.inflite.ai'] })).join(), /doesn’t know status\.inflite\.ai, so nobody could ask to be told there/);
   const w = world(live, [], { status: ['https://status2.inflite.ai'] }); assert.equal(await give(live, 'status', w.how), false, 'nor kept, if it didn’t say'); assert.match(w.said(), /status\.inflite\.ai\/sub answered 403/); assert.deepEqual(w.routes, []);
+  // (the older page goes on answering until it has reached everywhere, which isn't wrong. Once it's been right, it has as long as anything else)
+  const old = (u: URL) => u.host === 'status.inflite.ai' ? new Response('<title>Status</title>', { status: u.pathname === '/sub' ? 405 : 200 }) : null, from = (a: number, b: number) => world(live, [], { web: (u, t) => t >= NOW + a && t < NOW + b ? old(u) : null });
+  const late = from(0, 60_000); assert.ok(await give(live, 'status', late.how), late.said()); assert.deepEqual(late.did, ['+ status.inflite.ai/*']); assert.ok(late.passed() >= 180_000, 'and watched for two minutes from then');
+  const never = from(0, 1e9); assert.equal(await give(live, 'status', never.how), false); assert.ok(never.passed() >= 120_000 && never.passed() < 180_000); assert.deepEqual(never.routes, []); const lost = from(30_000, 1e9); assert.equal(await give(live, 'status', lost.how), false); assert.ok(lost.passed() < 60_000); assert.deepEqual(lost.routes, []);
   const own = { ...live, status: 'https://status.inflite.ai' }, x = world(live, rowsOf(live, 'status')); assert.ok(await giveBack(own, 'status', x.how)); assert.match(x.said(), /with OWN at https:\/\/status2\.inflite\.ai/);
 });
 test('nor does the first InFlite close while anyone uses it', async () => {
