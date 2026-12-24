@@ -1,7 +1,7 @@
 // Money: what's due and who owes whom, what's taken by itself, what's gone in and out, and what's held. Every amount is the
 // currency's own, and nothing's worth is ever guessed.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Beside, Button, Card, Empty, Figure, Figures, Label, Menu, ReadChart, Row, Rows, Select, Stack, Text, Title, say, type MenuItem } from '@inflite/ui';
+import { Beside, Button, Card, Empty, Figure, Figures, Label, Line, Menu, ReadChart, Row, Rows, Select, Stack, Text, Title, say, type MenuItem } from '@inflite/ui';
 import type { ComponentChildren } from 'preact';
 import { items, did, failed, me, useRoute, type Patch, type Read } from '../data.ts'; import { go, type ScreenProps } from '../router.ts';
 import { Acts } from '../parts/acts.tsx'; import { AddSheet } from '../parts/add.tsx'; import { sourceOf, type Action } from '../parts/kinds.ts'; import { useNow } from '../parts/now.ts'; import { Older, Ready } from '../parts/state.tsx'; import { useSpaces } from '../parts/where.tsx';
@@ -26,7 +26,7 @@ function Place({ rest }: { rest: string }) {
   const more: MenuItem[] = [{ label: 'A bill', glyph: 'money', onPick: add('bill') }, { label: 'A subscription', glyph: 'repeat', onPick: add('subscription') }, { label: 'A payment', glyph: 'plus', onPick: add('payment') }, { label: 'An account', glyph: 'library', onPick: add('account') }, { label: 'An investment', glyph: 'money', onPick: add('holding') }, ...(guest ? [] : [{ label: 'Payments from a statement', glyph: 'file' as const, onPick: () => set({ is: 'statement' }) }])];
   const statement = guest ? null : <Button kind="plain" onClick={() => set({ is: 'statement' })}>Read a statement</Button>;
   return <Stack gap={4}><Title title="Money" detail={own ? own[1] : undefined} part={part && PARTS[part]} sections={[...(Object.keys(PARTS) as Part[]).map((p) => ({ label: PARTS[p], href: p ? `/money/${p}` : '/money', on: own ? p === 'held' : p === part })), BIN, ...(part === 'held' && !own ? actionsHere(all.data, set) : [])]} end={<><Menu label="Add to Money" glyph="plus" items={more} /><Me /></>} />
-    <Ready of={all} what="Money" lines={6} empty={own || part === 'held' ? undefined : nothing} none={<OnItsWay of="money"><Empty title="Nothing in Money yet" action={statement ?? <Button onClick={() => set({ is: 'add', form: 'bill' })}>Add a bill</Button>}>{`Add a bill, and it’s in your day when it’s due. ${guest ? '' : 'Or read a statement from your bank, to see what goes in and out. '}${mail ? 'Bills in your mail come here by themselves.' : ''}`.trim()}</Empty></OnItsWay>}>{(m) => <><Older of={all} /><Body m={m} of={all} at={at} open={set} see={see} statement={statement} /></>}</Ready>
+    <Ready of={all} what="Money" lines={6} empty={own || part === 'held' ? undefined : nothing} none={<OnItsWay of="money"><Empty title="Nothing in Money yet" action={<Line gap={2}><Button onClick={() => set({ is: 'add', form: 'bill' })}>Add a bill</Button>{statement}</Line>}>{`Add a bill, and it’s in your day when it’s due. ${guest ? '' : 'Or read a statement from your bank, to see what goes in and out. '}${mail ? 'Bills in your mail come here by themselves.' : ''}`.trim()}</Empty></OnItsWay>}>{(m) => <><Older of={all} /><Body m={m} of={all} at={at} open={set} see={see} statement={statement} /></>}</Ready>
     {open && <Opened open={open} m={all.data} set={set} see={see} />}</Stack>;
 }
 const nothing = (m: Answer) => !m.due.length && !m.subscriptions.length && !m.payments.length && !m.kept.length && !m.owing.length && !m.investments;

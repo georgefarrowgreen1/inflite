@@ -86,7 +86,7 @@ const birthday = (d: Draft): string | undefined => { const day = Number(d.birthD
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** What's wrong, by the field it's in. Empty when it can be saved. */
 export function check(d: Draft): Wrong {
-  const w: Wrong = {}, dated = d.kind === 'event' && !d.vote || d.kind === 'trip', needs: Record<AddKind, string> = { event: 'Say what it is.', todo: 'Say what there is to do.', note: 'Give it a title.', list: 'Give it a name.', place: 'Give it a name.', person: 'What’s their name?', bill: 'Who’s it to?', trip: 'Where are you going?' };
+  const w: Wrong = {}, dated = d.kind === 'event' && !d.vote || d.kind === 'trip', needs: Record<AddKind, string> = { event: 'Say what it is.', todo: 'Say what there is to do.', note: 'Give it a title.', list: 'Give it a name.', place: 'Give it a name.', person: 'What’s their name?', bill: 'Say who it’s to.', trip: 'Where are you going?' };
   if (!d.title.trim()) w.title = needs[d.kind]; else if (d.title.length > 500) w.title = 'That’s too long for a name.';
   if (d.day ? !isDay(d.day) : dated) w.day = 'Choose a day.';
   if (dated && !w.day) { if (d.until && (!isDay(d.until) || d.until < d.day)) w.until = 'The last day is before the first.'; if (d.kind === 'event' && !d.allDay) { if (!d.from) w.from = 'Choose a time, or make it all day.'; else if (d.until === d.day && d.to && d.to < d.from) w.to = 'It ends before it starts.'; } }

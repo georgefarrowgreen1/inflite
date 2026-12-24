@@ -92,7 +92,7 @@ test('what’s typed is what’s sent, and the contract takes all of it', () => 
   sent(blank('note', a, { title: 'Boiler' })); sent(blank('trip', a, { title: 'Lisbon', day: '2027-02-12', until: '2027-02-15', place: 'Lisbon' })); sent(blank('place', a, { title: 'The Oak', at: { lat: 51.2, lon: -0.3 } }));
 });
 test('what’s wrong is said where it’s wrong', () => {
-  for (const kind of ['event', 'todo', 'note', 'list', 'place', 'person', 'bill', 'trip'] as const) assert.ok(check(blank(kind, a)).title, kind);
+  for (const kind of ['event', 'todo', 'note', 'list', 'place', 'person', 'bill', 'trip'] as const) assert.match(check(blank(kind, a)).title ?? '', /^(Say|Give|What’s|Where are)/, `${kind}: more than its label says`);
   const e = blank('event', a, { title: 'x' }); assert.ok(check({ ...e, day: '' }).day); assert.ok(check({ ...e, day: '2026-02-30' }).day); assert.ok(check({ ...e, from: '' }).from); assert.ok(check({ ...e, allDay: true, until: '2026-12-01' }).until);
   assert.ok(check(blank('place', a, { title: 'x' })).at); assert.ok(check(blank('person', a, { title: 'x', email: 'nope' })).email); assert.ok(check(blank('person', a, { title: 'x', birthDay: '31', birthMonth: '2' })).birthday); assert.deepEqual(check(blank('person', a, { title: 'x', birthDay: '29', birthMonth: '2' })), {}); assert.ok(check(blank('todo', a, { title: 'x', repeat: { every: 'day', interval: 1 } })).day);
   assert.deepEqual(['42.10', '1,250', '£42', '.5', '42.105', '-3', 'lots', '1,2', ''].map((s) => amountOf(s, 'GBP')), [4210, 125000, 4200, 50, null, null, null, null, null]); assert.equal(amountOf('500', 'JPY'), 500); assert.equal(amountOf('5.0', 'JPY'), null);
