@@ -3,9 +3,9 @@
 import { MoveId, type Actor } from '@inflite/contract';
 import { rowsIn, wasOf, type Hands, type Move, type MoveRow, type Offer, type Went } from '../moving.ts';
 
-/** Their "Not now", as a row of `moves` that no list shows and nothing takes a step for: it's `back`, which is as good as none to anything that counts them, a version from before this too. */
-const AREA = 'offer', PART = 'all';
-const saidNot = (all: readonly MoveRow[]): ReadonlySet<string> => { const r = all.find((x) => x.area === AREA && x.part === PART); return new Set(r ? wasOf<{ areas?: string[] }>(r).areas : []); };
+/** Their "Not now", as a row of `moves` that no list shows and nothing takes a step for: it's `back`, which is as good as none to anything that counts them, a version from before this too. (What's known of the older one is kept there too: ./nothing.ts) */
+export const AREA = 'offer', PART = 'all';
+export const saidNot = (all: readonly MoveRow[]): ReadonlySet<string> => { const r = all.find((x) => x.area === AREA && x.part === PART); return new Set(r ? wasOf<{ areas?: string[] }>(r).areas : []); };
 /** Adds these to what they've said "Not now" to. (All in one go, as two devices may say it of different ones at once) */
 export async function later(h: Hands, areas: readonly MoveId[]): Promise<void> {
   await h.env.DB.prepare(`INSERT INTO moves (account, area, part, state, step, was, started) VALUES (?1, '${AREA}', '${PART}', 'back', 'done', json_object('areas', json(?2)), ?3)

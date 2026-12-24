@@ -8,7 +8,7 @@ import { apply, type Applied } from '../apply.ts';
 import { baseOf, going, live, rowOf, rowsOf, type Row } from '../connections.ts';
 import { afresh, type Hands, type MoveRow, type Mover, type Was, type Went } from '../moving.ts';
 import { asking, broke, system, type Bell, type Env } from '../types.ts';
-import { diaryThere } from './look.ts';
+import { diaryBare, diaryThere } from './look.ts';
 
 /** What the diary keeps in `was`, beside what the machine does. */
 interface Diary extends Was {
@@ -371,7 +371,7 @@ export const diary: Mover = {
     h.ring(`sync:${p}`, h.d.now()); return { state: 'back', step: 'send', note: null, needs: null, was: { rules: null, left: null }, again: null };
   },
   async answer(h, actor, r, gone) { const { touched } = await asking(h.env.CORE, { ...actor, via: 'connector' }, 'source.missing', { body: { connector: r.part, do: gone } }); await h.spread(touched); return { note: spoken(r) }; },
-  look: (h, actor) => diaryThere(h, actor, diary.parts),
+  look: (h, actor) => diaryThere(h, actor, diary.parts), bare: (h, actor) => diaryBare(h, actor, diary.parts),
   async before(env, account) {
     const { results } = await env.DB.prepare("SELECT id, state, paused FROM connections WHERE account = ?1 AND id LIKE 'gen1-%'").bind(account).all<Pick<Row, 'id' | 'state' | 'paused'>>();
     return Object.fromEntries(results.flatMap((c) => !isPart(c.id) ? [] : c.state === 'off' || c.state === 'ending' ? [[c.id, { note: 'Disconnected, so nothing will be brought.' }]] : c.paused ? [[c.id, { note: `Paused. Carry on with ${NAMES[c.id]} first.`, needs: 'resume' as const }]] : []));

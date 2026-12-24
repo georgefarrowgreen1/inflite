@@ -5,6 +5,7 @@ import { Refused, type Actor } from '@inflite/contract';
 import { gen1Json } from '@inflite/server';
 import { going } from '../connections.ts';
 import type { Hands, Looked } from '../moving.ts';
+import { asking } from '../types.ts';
 
 const down = () => new Refused('source_down'), whole = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 const theirs = (actor: Actor, a: { signedIn?: unknown; id?: unknown } | null) => { if (a?.signedIn === false || a?.id !== undefined && a.id !== actor.gen1!.id) throw new Refused('source_signed_out'); if (a?.signedIn !== true) throw down(); };
@@ -26,4 +27,13 @@ export async function trainingThere(h: Hands, actor: Actor): Promise<Looked> {
 /** Whichever of its four one ask can count. What they've disconnected won't be brought, so it isn't said. */
 export async function diaryThere(h: Hands, actor: Actor, parts: readonly { id: string }[]): Promise<Looked> {
   const each = await Promise.all(parts.map(async ({ id }) => { const { row, api } = await h.open(id, actor), n = row && !going(row) ? null : await h.d.older!.few(api, id); return n === null ? [] : [{ id, there: n }]; })); return { parts: each.flat() };
+}
+/* ---- whether there's anything at all ---- */
+/** An area that core copies, as core says it. */
+export const bareOf = (area: 'files' | 'photo' | 'weather' | 'fitness') => async (h: Hands, actor: Actor): Promise<boolean> => !(await asking(h.env.CORE, { ...actor, via: 'connector' }, 'carry.holds', { query: { area } })).body.holds;
+/** What they've disconnected is there all the same. More than one ask can count isn't nothing. */
+export async function diaryBare(h: Hands, actor: Actor, parts: readonly { id: string }[]): Promise<boolean> { for (const { id } of parts) if (await h.d.older!.few((await h.open(id, actor)).api, id) !== 0) return false; return true; }
+/** A friend, a group, somebody asking or asked, or somebody they've blocked. (`quiet`: it isn't them, looking) */
+export async function chatsBare(h: Hands, actor: Actor): Promise<boolean> {
+  const a = await gen1Json<Record<string, unknown> | null>(h.env, actor, 'chat', '/api/pigeon/sync?quiet=1'), all = ['friends', 'groups', 'incoming', 'outgoing', 'blocked'].map((k) => a?.[k]); if (!a?.me || !all.every(Array.isArray)) throw down(); return all.every((x) => !(x as unknown[]).length);
 }

@@ -79,7 +79,7 @@ export const offerOf = (l: List): Move[] => (l.offer?.areas ?? []).flatMap((id) 
 /** Something began and has stopped for them. For the top of Day, which says nothing of what's here already: that's in Settings. */
 export const stopped = (l: List) => l.moves.filter((m) => m.state !== 'moved' && ['needs', 'sign'].includes(isOf(m)));
 const thingsNeed = (k: number) => k === 1 ? 'One thing needs you' : `${k} things need you`;
-/** `links`: what's connected here, or undefined while that isn't known. `older`: they have the older InFlite, so an empty list only means that nothing can come just now. */
+/** `links`: what's connected here, or undefined while that isn't known. `older`: they came from the older InFlite, so an empty list only means that nothing can come just now. */
 export function standsOf(l: List, links?: { id: string; name: string; on: boolean }[], older = true): Stands {
   const offer = offerOf(l), begun = l.moves.filter((m) => m.state !== 'offered'), notYet = (l.offer?.notYet ?? []).filter((id) => !begun.some((m) => m.id === id && m.state === 'moved' && !restThere(m).length)), is = (...k: Is[]) => begun.filter((m) => k.includes(isOf(m)));
   const first = l.moves.filter((m) => !offer.includes(m) && !notYet.includes(m.id) && firstOf(m).length).map((m) => lineOf(m)), sign = is('sign').length > 0, needs = is('needs').length + (sign ? 1 : 0), going = is('going').length > 0;

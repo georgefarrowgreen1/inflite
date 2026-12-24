@@ -2829,6 +2829,7 @@ Never served by the front door: only services bound to each other can call these
 | `source.missing` | core | What to do with those the source says have gone |
 | `source.carry` | core | A calendar comes by another way now: what they’d put on its events goes with it |
 | `carry.run` | core | Copy an area across from the first InFlite, as far as `to` |
+| `carry.holds` | core | Whether the first InFlite holds anything of this area for them. It copies nothing, and refuses when any of it couldn’t be told |
 | `rules.move` | core | Which InFlite moves rides: this one, or the older one again |
 | `rules.run` | core | Look at the next two days and do, or suggest, what the rules allow |
 | `day.morning` | core | The morning summary, in a sentence or two |

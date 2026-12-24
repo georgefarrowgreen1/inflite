@@ -3,7 +3,7 @@
 import type { ComponentType } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import type { BodyOf, MoveId } from '@inflite/contract';
-import { Banner, Button, Checklist, Empty, Fold, Label, Line, Row, Rows, Sheet, Stack, Text, Thing, Waiting, say } from '@inflite/ui';
+import { Banner, Button, Checklist, Detail, Empty, Fold, Label, Line, Row, Rows, Sheet, Stack, Text, Thing, Waiting, say } from '@inflite/ui';
 import { call, confirmThen, me, online, refresh, useRoute } from '../../data.ts';
 import OnThisDevice, { useHere } from '../../left/here.tsx';
 import { early, found } from '../../left/names.ts';
@@ -18,7 +18,7 @@ import { useNow } from '../../parts/now.ts';
 import { removedSaid } from '../../parts/removed.ts';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
 import { count } from '../../parts/words.ts';
-import { go } from '../../router.ts';
+import { go, useTitle } from '../../router.ts';
 import type { Section, Told } from '../settings.tsx';
 import { MailMove } from './mail-move.tsx';
 import { PutAside } from './moved-aside.tsx';
@@ -37,10 +37,12 @@ export const useMoved = (on: boolean): Told => {
 
 /** What this device still had of it is above the rest. */
 export const Moved: Section | null = () => {
-  const here = useHere(), of = useRoute('moves.list', {}), unknown = !early() && (found.value === undefined || !!found.value && !how.value);
+  const here = useHere(), of = useRoute('moves.list', {}), unknown = !early() && (found.value === undefined || !!found.value && !how.value), came = !!me.value?.has.older;
+  // (somebody new here who has nothing there may never have heard of it)
+  const title = came || here || !of.data || of.data.moves.length ? 'From the older InFlite' : 'Moving here'; useTitle(title);
   const none = here ? null : unknown ? online.value ? <Waiting label="Looking at what’s on this device" /> : <Empty title="You’re offline">What the older InFlite left on this device is shown once you’re back online.</Empty>
-    : <Empty title="Nothing to move" action={<Button href="/settings">All settings</Button>}>{me.value?.has.gen1 ? 'What you keep in the older InFlite shows here when it’s ready to move.' : 'Everything you have is here. If you use the older InFlite, what you keep there shows here when it’s ready to move.'}</Empty>;
-  const moves = <Ready of={of} what="What’s moving" lines={4} empty={({ moves }) => !moves.length} none={none}>{(list) => <All of={list} />}</Ready>; return <Stack gap={7}>{here && <OnThisDevice />}<NotSent />{moves}</Stack>;
+    : <Empty title="Nothing to move" action={<Button href="/settings">All settings</Button>}>{!came ? 'Everything you have is here.' : me.value?.has.gen1 ? 'What you keep in the older InFlite shows here when it’s ready to move.' : 'Everything you have is here. If you use the older InFlite, what you keep there shows here when it’s ready to move.'}</Empty>;
+  const moves = <Ready of={of} what="What’s moving" lines={4} empty={({ moves }) => !moves.length} none={none}>{(list) => <All of={list} />}</Ready>; return <Detail title={title}><Stack gap={7}>{here && <OnThisDevice />}<NotSent />{moves}</Stack></Detail>;
 };
 function All({ of: list }: { of: List }) {
   const { moves } = list, may = list.offer?.areas, links = useRoute('connections.list', moves.some((m) => m.id === 'fitness' && m.state === 'moved') ? {} : null, { fresh: 60e3 }).data?.connections, whole = blockOf(list, links?.map((c) => ({ id: c.id, name: c.name, on: connected(c) })));

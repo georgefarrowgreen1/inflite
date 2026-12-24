@@ -9,7 +9,7 @@
 import { MoveId, Refused, SignedOut, TryLater, type Actor, type Api, type AnswerOf, type Connector, type Touched } from '@inflite/contract';
 import { iso, notYet, type Handlers } from '@inflite/server';
 import type { Row } from './connections.ts';
-import { held, offerOf } from './moves/all.ts';
+import { AREA, held, offerOf } from './moves/all.ts';
 import { astra } from './moves/astra.ts';
 import { chat } from './moves/chat.ts';
 import { diary } from './moves/diary.ts';
@@ -17,6 +17,7 @@ import { files } from './moves/files.ts';
 import { fitness } from './moves/fitness.ts';
 import { mail } from './moves/mail.ts';
 import { money } from './moves/money.ts';
+import { idle, nothing, seek, wondering } from './moves/nothing.ts';
 import { photo } from './moves/photo.ts';
 import { weather } from './moves/weather.ts';
 import { tell } from './notices.ts';
@@ -32,6 +33,7 @@ export interface MoveRow { account: string; area: string; part: string; state: '
 export interface Was {
   /** what they chose when they pressed the button */ asked?: Asked;
   /** begun for someone who hasn't been here (`moves.run`), so nothing there may be made quiet until they have */ run?: true;
+  /** nobody pressed for it: it began by itself, or for them */ self?: true;
   /** it stopped because `MOVES` no longer lets it, not because they went back */ off?: true;
   needs?: Needs; /** what stays behind, in words */ left?: string[]; /** stuck, or waiting for an answer, since; and they've been told */ since?: number; told?: true; /** the item they've been asked about, where the question isn't what has gone */ ask?: string | null;
   /** what the first generation told them of, before any of it was turned off (./hush.ts) */ older?: unknown;
@@ -60,6 +62,7 @@ export interface Mover {
   go(h: Hands, actor: Actor, row: MoveRow): Promise<Went>; back(h: Hands, actor: Actor, row: MoveRow): Promise<Went>;
   /** once it's here: they've said what to do with those the older one says have gone */ answer?(h: Hands, actor: Actor, row: MoveRow, gone: 'keep' | 'remove'): Promise<Omit<Went, 'again'>>;
   /** before it's begun: how much of it there is, where one or two asks can say. It writes nothing. What couldn't be told isn't said, and never as nought */ look?(h: Hands, actor: Actor): Promise<Looked>;
+  /** before it's begun: whether the older one holds nothing of it at all, and says so. It throws when that can't be told. One without this always counts as something */ bare?(h: Hands, actor: Actor): Promise<boolean>;
   /** before it's begun: anything to know about a part */ before?(env: Env, account: string): Promise<Record<string, { note?: string; /** it's worth saying, and holds nothing up */ fine?: true; needs?: Needs; /** and once it's here, what going back would leave */ leaves?: string }>>;
 }
 export const movers: Partial<Record<MoveId, Mover>> = { diary, files, photo, weather, money, mail, chat, fitness, astra };
@@ -123,14 +126,15 @@ function viewOf(id: MoveId, m: Mover, rows: MoveRow[], actor: Pick<Actor, 'gen1'
   return { id, state, ...ends.length ? { at: iso(Math.max(...ends)) } : {}, canGoBack: !!actor.gen1 && rows.some((r) => r.state !== 'back' && r.state !== 'returning'), parts, left: [...left] };
 }
 export async function seen(env: Env, d: Deps, account: string, actor: Actor, area: MoveId): Promise<Move> { const m = moverOf(d, area)!, rows = await rowsIn(env, account, area); return viewOf(area, m, rows, actor, await m.before?.(env, account)); }
-/** Areas in the order they're shown: those they may move, and those they have. And, for somebody with things there that may move, what one press would bring (./moves/all.ts). */
-async function listed(env: Env, d: Deps, actor: Actor): Promise<{ moves: Move[]; offer?: Offer }> {
-  const all = await rowsIn(env, actor.account), moves: Move[] = [], stopped = new Set<MoveId>(), may = (area: MoveId) => !!moverOf(d, area) && mayMove(env, area, actor);
+/** Areas in the order they're shown: those they may move, and those they have. And, for somebody with things there that may move, what one press would bring (./moves/all.ts). Nobody's offered a move of nothing; and somebody whose account there was only made for them isn't told of one that was made by itself, unless it's `every` one that's asked for. */
+async function listed(env: Env, d: Deps, actor: Actor, every = false): Promise<{ moves: Move[]; offer?: Offer }> {
+  const all = await rowsIn(env, actor.account), moves: Move[] = [], stopped = new Set<MoveId>(), may = (area: MoveId) => !!moverOf(d, area) && mayMove(env, area, actor), none = nothing(actor, all, may); let quiet = none;
   for (const area of MoveId.options) {
-    const m = moverOf(d, area), rows = all.filter((r) => r.area === area); if (!m || !(rows.some((r) => r.state !== 'back') || actor.gen1 && may(area))) continue;
+    const m = moverOf(d, area), rows = all.filter((r) => r.area === area), begun = rows.some((r) => r.state !== 'back'); if (!m || !(begun || actor.gen1 && may(area) && !none)) continue;
+    if (begun && !every && actor.gen1made && rows.every(idle)) { quiet = true; continue; }
     const before = await m.before?.(env, actor.account) ?? {}; moves.push(viewOf(area, m, rows, actor, before)); if (m.parts.every((p) => before[p.id]?.note && !before[p.id]!.fine || rows.some((r) => r.part === p.id && r.state !== 'back'))) stopped.add(area);
   }
-  const offer = offerOf(actor, all, moves, stopped, may); return { moves, ...offer ? { offer } : {} };
+  const offer = quiet && !moves.length ? undefined : offerOf(actor, all, moves, stopped, may); return { moves, ...offer ? { offer: none ? { ...offer, areas: [], show: false } : offer } : {} };
 }
 
 /* ---- in the account's object ---- */
@@ -154,13 +158,13 @@ export async function anew(h: Hands, area: string, stuck = false): Promise<void>
 }
 
 /** An area's rows as it's begun. `over`: what may be begun again. One that was waiting goes on from where it was. */
-function begun(h: Hands, area: MoveId, m: Mover, was: Pick<Was, 'asked' | 'run'>, over: readonly MoveRow['state'][] = ['back', 'waiting', 'stuck']): D1PreparedStatement[] {
-  const on = { run: null, ...was, needs: null, since: null, told: null, off: null }, fresh = JSON.stringify({ ...on, closed: null, keep: null, brake: null }); ready(h, area, m.parts);
+function begun(h: Hands, area: MoveId, m: Mover, was: Pick<Was, 'asked' | 'run' | 'self'>, over: readonly MoveRow['state'][] = ['back', 'waiting', 'stuck']): D1PreparedStatement[] {
+  const on = { run: null, self: null, ...was, needs: null, since: null, told: null, off: null }, fresh = JSON.stringify({ ...on, closed: null, keep: null, brake: null }); ready(h, area, m.parts);
   return m.parts.map((p) => h.env.DB.prepare(`INSERT INTO moves (account, area, part, state, step, was, started) VALUES (?1, ?2, ?3, 'moving', 'send', json_patch('{}', ?4), ?5)
     ON CONFLICT (account, area, part) DO UPDATE SET state = 'moving', step = CASE WHEN moves.state = 'waiting' THEN step ELSE 'send' END, note = NULL, was = json_patch(json_remove(was, '$.asked'), CASE WHEN moves.state = 'waiting' THEN ?6 ELSE ?4 END), there = NULL, here = NULL, held = 0, done = NULL, late = CASE WHEN moves.state = 'back' THEN 0 ELSE late END, left = CASE WHEN moves.state = 'back' THEN 0 ELSE left END, started = CASE WHEN moves.state = 'back' THEN ?5 ELSE started END
     WHERE moves.state IN (SELECT value FROM json_each(?7))`).bind(h.account, area, p.id, fresh, h.d.now(), JSON.stringify(on), JSON.stringify(over)));
 }
-async function begin(h: Hands, area: MoveId, m: Mover, was: Pick<Was, 'asked' | 'run'>) { await h.env.DB.batch(begun(h, area, m, was)); stir(h, area, m.parts); h.news(); }
+async function begin(h: Hands, area: MoveId, m: Mover, was: Pick<Was, 'asked' | 'run' | 'self'>) { await h.env.DB.batch(begun(h, area, m, was)); stir(h, area, m.parts); h.news(); }
 const sure = (actor: Actor) => { if (!actor.gen1) throw new Refused('cannot', actor.gen1gone ? 'The older InFlite account has gone, so there’s nothing there to move.' : 'Sign in to the older InFlite first, so that InFlite can see what’s there.'); };
 /** Asked twice, by two taps or two devices, it's one move: the second is answered with how it's going. */
 export async function start(h: Hands, actor: Actor, area: MoveId, asked: Asked): Promise<Move> {
@@ -187,8 +191,8 @@ export const peek = async (h: Hands, actor: Actor, area: MoveId): Promise<Looked
 export async function moveAll(h: Hands): Promise<Move[]> {
   const actor = await actorOf(h.env, h.account, 'system'); if (!actor) return [];
   // (what's waiting or stuck beside what has moved is taken up too: they aren't here to do that either)
-  if (actor.gen1 || actor.gen1gone) for (const area of MoveId.options) { const m = moverOf(h.d, area); if (!m || !mayMove(h.env, area, actor)) continue; const rows = await rowsIn(h.env, h.account, area); if (!rows.length || rows.some((r) => ['back', 'stuck', 'waiting'].includes(r.state))) await begin(h, area, m, { asked: {}, run: true }); }
-  return (await listed(h.env, h.d, actor)).moves;
+  if (actor.gen1 || actor.gen1gone) for (const area of MoveId.options) { const m = moverOf(h.d, area); if (!m || !mayMove(h.env, area, actor)) continue; const rows = await rowsIn(h.env, h.account, area); if (!rows.length || rows.some((r) => ['back', 'stuck', 'waiting'].includes(r.state))) await begin(h, area, m, { asked: {}, run: true, self: true }); }
+  return (await listed(h.env, h.d, actor, true)).moves;
 }
 export async function answer(h: Hands, actor: Actor, area: MoveId, part: string, gone: 'keep' | 'remove', about?: string): Promise<Move> {
   const m = moverOf(h.d, area), r = m && await rowIn(h.env, h.account, area, part); if (!m || !r) throw new Refused('not_found');
@@ -205,7 +209,7 @@ export async function goBack(h: Hands, actor: Actor, area: MoveId): Promise<Move
   const m = moverOf(h.d, area), rows = m ? await rowsIn(h.env, h.account, area) : []; if (!m || !rows.length) throw new Refused('cannot', 'That hasn’t been moved here.');
   if (rows.some((r) => r.state !== 'back' && r.state !== 'returning')) {
     if (!actor.gen1) throw new Refused('cannot', actor.gen1gone ? 'The older InFlite account has gone, so this can’t go back to it.' : 'Sign in to the older InFlite first, so that this can go back to it.'); ready(h, area, m.parts);
-    await h.env.DB.prepare("UPDATE moves SET state = 'returning', step = 'back', note = NULL, held = 0, was = json_patch(was, ?3) WHERE account = ?1 AND area = ?2 AND state NOT IN ('back', 'returning')").bind(h.account, area, JSON.stringify({ asked: null, needs: null, since: null, told: null })).run(); h.news();
+    await h.env.DB.prepare("UPDATE moves SET state = 'returning', step = 'back', note = NULL, held = 0, was = json_patch(was, ?3) WHERE account = ?1 AND area = ?2 AND state NOT IN ('back', 'returning')").bind(h.account, area, JSON.stringify({ asked: null, self: null, needs: null, since: null, told: null })).run(); h.news();
   }
   // (some of it may be on its way back already, only because it may no longer move: from now on it's because they said)
   if (rows.some((r) => wasOf(r).off)) await h.env.DB.batch(rows.map((r) => lay(h.env, r, { off: null })));
@@ -214,14 +218,16 @@ export async function goBack(h: Hands, actor: Actor, area: MoveId): Promise<Move
 }
 /** They're here. What's under way goes on, if it had stopped; what was begun for them is finished now that they've come; and an area that moves by itself starts, but never again for someone who went back. */
 export async function visit(h: Hands, actor: Actor): Promise<void> {
-  const all = await rowsIn(h.env, h.account); if (!all.length && !h.env.MOVES) return;
+  const all = await rowsIn(h.env, h.account); if (!all.length && !h.env.MOVES) return; let any = false;
   for (const area of MoveId.options) {
     const m = moverOf(h.d, area), rows = all.filter((r) => r.area === area); if (!m) continue;
     const ran = rows.filter((r) => wasOf(r).run); for (const r of ran) await h.env.DB.batch([lay(h.env, r, { run: null }), h.env.DB.prepare("UPDATE moves SET step = 'after' WHERE account = ?1 AND area = ?2 AND part = ?3 AND state = 'moved'").bind(h.account, area, r.part)]);
     if (ran.length || actor.gen1 && rows.some(signedOut) || actor.gen1gone && rows.some((r) => r.step === 'hush')) stir(h, area, m.parts); else if (m.fresh && rows.some((r) => wanting(r) || r.state === 'moved')) await anew(h, area); else if (rows.some((r) => wanting(r) || r.state === 'stuck' && !mayMove(h.env, area, actor))) h.ring(`move:${area}`, h.d.now() + 5000);
     // (or what of it was only stopped when it might no longer move)
-    const back = rows.filter((r) => r.state === 'back'); if (actor.gen1 && allows(h.env, area) === 'all' && mayMove(h.env, area, actor) && (!rows.length || back.length && back.every((r) => wasOf(r).off))) await begin(h, area, m, { asked: {} });
+    const back = rows.filter((r) => r.state === 'back'); if (actor.gen1 && allows(h.env, area) === 'all' && mayMove(h.env, area, actor) && (!rows.length || back.length && back.every((r) => wasOf(r).off))) { await begin(h, area, m, { asked: {}, self: true }); any = true; }
   }
+  // (whether there's anything there to offer them is asked afterwards, so that nothing they're doing waits for it)
+  if (wondering(actor, any ? await rowsIn(h.env, h.account) : all, (a) => !!moverOf(h.d, a) && mayMove(h.env, a, actor), h.d.now())) h.ring(`move:${AREA}`, h.d.now());
 }
 /** Something a part was waiting for may have come: notifications on a device, a calendar connected by hand, or a connection carried on with. */
 export async function perhaps(h: Hands, needs: 'notify' | 'calendars' | 'resume'): Promise<void> {
@@ -243,7 +249,7 @@ function trouble(h: Hands, r: MoveRow, e: unknown, fails: number): Went {
 }
 /** The timer `move:<area>`: takes steps for a while, writes down where each got to, and says when to look again. One for an area this version doesn't know is let go. */
 export async function moveOn(h: Hands, area: string): Promise<number | null> {
-  const m = moverOf(h.d, area); if (!m) return null;
+  if (area === AREA) return seek(h); const m = moverOf(h.d, area); if (!m) return null;
   let rows = await rowsIn(h.env, h.account, area); if (!rows.length) return null;
   const began = h.d.now(), actor = await actorOf(h.env, h.account, 'connector'); if (!actor) return began + DAY;
   // (it may no longer move: what has moved is left as it is, and what hasn't stops where nobody can tell it began)

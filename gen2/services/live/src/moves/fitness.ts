@@ -6,7 +6,7 @@ import { quietOlder, wakeOlder } from '../hush.ts';
 import { allows, rowIn, rowsIn, wasOf, type Hands, type MoveRow, type Mover, type Went } from '../moving.ts';
 import { asking, broke, system, type Deps, type Env } from '../types.ts';
 import { canTell } from './diary.ts';
-import { trainingThere } from './look.ts';
+import { bareOf, trainingThere } from './look.ts';
 
 type Told = AnswerOf<'carry.run'>; type Part = Omit<Went, 'again' | 'also'>;
 const OLDER = 'gen1-fitness', MIN = 60, HOUR = 60 * MIN;
@@ -44,10 +44,11 @@ export const fitnessWith = (older: Older): Mover => {
     const quiet = !wasOf(r).run && !!actor.gen1 && await surely(older.quiet(h.env, h.d, actor, 'fitness')), loud = !quiet && !wasOf(r).run && !!actor.gen1 && !await canTell(h.env, h.account);
     return all(a, { state: 'moved', step: 'look', note: loud ? LOUD : null, needs: loud ? 'notify' : null, was: { ...left(a), asked: null }, again: Math.min(Math.max(a.next ?? HOUR, 1), HOUR) });
   };
+  const bare = bareOf('fitness');
   /** Copied, and a yes is wanted: whoever pressed one button for everything hadn't seen how it came out. */
   const asks = (a: Told, agreed: boolean): Went => { const n = a.parts.find((p) => p.id === PARTS[0].id)?.there ?? 0; return all(a, { state: 'waiting', step: 'copy', note: agreed && (a.differs?.length || !a.parts.every((p) => p.there === p.here)) ? APART : n ? n === 1 ? 'It’s here, and matches.' : `All ${num(n)} are here, and match.` : 'All of it is here, and matches.', needs: 'switch', was: left(a), again: Math.min(Math.max(a.next ?? HOUR, MIN), HOUR) }); };
   return {
-    parts: PARTS, whole: true, name: 'training', look: trainingThere,
+    parts: PARTS, whole: true, name: 'training', look: trainingThere, bare,
     async go(h, actor, r) {
       const w = wasOf(r), agreed = !!w.asked?.all, without = !!w.asked?.without, may = (a: Told) => agreed ? agrees(a) && !without : allows(h.env, 'fitness') === 'all' || w.asked?.step === 'switch';
       if (r.state === 'moved') return actor.gen1 ? here(h, actor, r, await carry(h, actor, 'here')) : { step: 'look', again: HOUR };
@@ -57,7 +58,8 @@ export const fitnessWith = (older: Older): Mover => {
         const a = await carry(h, actor, 'copy', without);
         if (a.stuck && a.state === 'checked') return all(a, { state: 'stuck', step: 'copy', note: `${a.left.slice(0, 2).join(' ')} Nothing has changed here yet.`, was: left(a), again: null });
         if (a.state === 'on') return here(h, actor, r, a); if (a.state !== 'checked') return all(a, { state: 'moving', step: 'copy', note: a.left[0] ?? ((a.next ?? 0) >= 5 * MIN ? 'Something there couldn’t be read. It’s tried again by itself, and nothing changes here until all of it has come.' : null), needs: null, was: left(a), again: Math.max(a.next ?? MIN, 1) });
-        if (!may(a)) return asks(a, agreed);
+        // (brought for somebody who has nothing there, there's nothing to ask them about)
+        if (!may(a) && !(w.self && agrees(a) && a.parts.every((p) => !p.there) && await bare(h, actor))) return asks(a, agreed);
         return all(a, { state: 'moving', step: 'switch', note: null, needs: null, was: left(a), again: 0 });
       }
       for (const id of STOPS) await h.halt(id); const waits = await sent(h, actor), a = await carry(h, actor, 'here', without, agreed); await units(h, actor, a);

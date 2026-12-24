@@ -157,6 +157,7 @@ export const money: Mover = {
       }
     }
   },
+  async bare(h, actor) { const { c, api } = await h.open(MARKETS, actor); return !(await c.tally!({ api }) as There).refs.length; },
   /** The older one tells them of it again before any of it goes back. */
   async back(h, actor, r) {
     if (actor.gen1gone) return { state: 'moving', step: 'send', again: 0 }; forget(h, MARKETS);

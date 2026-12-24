@@ -85,15 +85,18 @@ function answer(g: Go, next: number | null, more: string[] = []): Answer {
 /* ---- 1. what's there ---- */
 interface Node extends Said { id: string; name: string; parentId: string | null; kind: 'file' | 'folder'; version: number }
 interface Page { items: Node[]; cursor: string | null; revision: number }
-const owner = (g: Go) => ({ 'x-inflite-files-owner': g.c.actor.gen1!.id }), num = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+type Asks = Pick<Go, 'c' | 'asks'>;
+const owner = (g: Asks) => ({ 'x-inflite-files-owner': g.c.actor.gen1!.id }), num = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 /** Asks for a list, and takes nothing that isn't whole. */
-async function asked<T>(g: Go, path: string, whole: (b: T) => boolean): Promise<T> {
+async function asked<T>(g: Asks, path: string, whole: (b: T) => boolean): Promise<T> {
   g.asks++; const r = await gen1Fetch(g.c.env, g.c.actor, 'account', `/api/account/today/files/${path}`, { headers: owner(g) });
   if (r.status === 401) throw new Refused('source_signed_out'); if (r.status === 409) throw new Moved(); if (r.status === 429) throw new Refused('slow_down', undefined, { retry: 60 }); if (r.status === 404) throw new Off('couldn’t be opened there');
   const b = r.ok ? await r.json().catch(() => null) as T | null : null; if (!b || typeof b !== 'object' || !whole(b)) throw new Refused('source_down'); return b;
 }
 const fine = (n: Node) => /^[\w-]{8,70}$/.test(n?.id) && typeof n.name === 'string' && (n.kind === 'file' || n.kind === 'folder') && num(n.size) && num(n.version) && num(n.createdAt) && num(n.modifiedAt);
-const page = (g: Go, cursor: string | null) => asked<Page>(g, `list?view=search&sort=name${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, (b) => Array.isArray(b.items) && b.items.every(fine) && num(b.revision));
+const page = (g: Asks, cursor: string | null) => asked<Page>(g, `list?view=search&sort=name${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, (b) => Array.isArray(b.items) && b.items.every(fine) && num(b.revision));
+/** Whether there's anything to copy. (What's in the Trash there isn't, as that stays behind) */
+export const holdsFiles = async (c: C): Promise<boolean> => { try { return (await page({ c, asks: 0 }, null)).items.length > 0; } catch (e) { throw e instanceof Moved ? new Refused('changed_elsewhere') : e; } };
 /** Reads the whole list, if anything there has changed since it was last read, and writes down what's new or different. One that changes while it's read is begun again. */
 async function look(g: Go): Promise<void> {
   let first: Page, nodes: Map<string, Node>;

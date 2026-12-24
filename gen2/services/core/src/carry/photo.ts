@@ -22,6 +22,7 @@ async function them(c: C): Promise<{ at: number | null; closing: boolean }> {
   const m = await gen1Json<{ signedIn?: boolean; id?: string; photoAt?: number | null; deleting?: boolean }>(c.env, c.actor, 'account', '/api/account/me'); if (!m.signedIn || m.id !== c.actor.gen1!.id) throw new Refused('source_signed_out');
   return { at: typeof m.photoAt === 'number' ? m.photoAt : null, closing: !!m.deleting };
 }
+export const holdsPhoto = async (c: C): Promise<boolean> => (await them(c)).at !== null;
 /** The one there, read twice, as it's all that says a byte wasn't spoilt on the way. Null: it's gone since. */
 async function read(c: C): Promise<Uint8Array | null> {
   const all: Uint8Array[][] = [], shas: string[] = [];

@@ -48,6 +48,14 @@ Somebody who has disconnected one of the first generation’s apps here doesn’
 
 Somebody who comes in with the passkey they have in the older InFlite, and has never been here, is offered everything that may move for them, and so is anybody else who has something there. One press brings it. Signing in alone never does.
 
+**Nobody’s offered a move of nothing.** Whoever joins InFlite 2 is made an account in the older one too, so having one says nothing. Live asks it, an area at a time, as far as the first that holds something (`services/live/src/moves/nothing.ts`):
+
+- It’s asked after they’ve opened InFlite, never while they wait, and what it said is kept with their “Not now”. Nothing there is asked about again another day, when they next open InFlite; something, a week later. So whatever’s put there since is offered then.
+- It’s nothing only when every area that may move has said so. If it doesn’t answer, they’re signed out there, or it answers for only some of it, nothing’s decided: it’s asked again, less often each time.
+- Until it’s known, somebody whose account there was made for them is told nothing, and somebody who came from there is offered it as ever.
+- Whoever has begun, moved or sent back anything, or has said “Not now”, sees what they always did, and it isn’t asked for them.
+- With `all`, everything still moves by itself, for somebody with nothing there too, as that’s what makes InFlite 2 where their things are kept. If their account there was made for them, they’re told of it only once something has come, or if it needs them.
+
 - **What’s asked for is what they were shown.** Areas that may move for them, haven’t yet, and wouldn’t stop at once. An area opened since is offered, and never begun by an earlier press. Before they press, it says how much there is where the older one can say in an ask or two, and nothing where it can’t.
 - **It’s the same move.** Every area’s begun in one write, so stopping there leaves all of them begun or none, and pressing twice, or on two devices, is one move. The server carries on by itself with InFlite closed. Each area’s counted by itself, and one that stops holds up none of the others.
 - **One press stands for the second only where everything agrees.** Training’s used here once every number is the same on both sides and nothing they’d want to see comes out differently. A plan whose days there haven’t been read here yet can’t be compared, so that asks too. It’s counted again in the very step that switches it. The mailbox is, once its counts are the same and nothing’s stuck or still to come. Otherwise it waits, says why, and nothing has changed. Chats are copied, and wait for everyone’s as ever, whoever pressed.

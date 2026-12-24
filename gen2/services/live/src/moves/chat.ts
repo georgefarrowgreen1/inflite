@@ -8,6 +8,7 @@ import { allows, clipped, mayMove, rowsIn, seen, wasOf, type Hands, type Move, t
 import { tellAll } from '../tell.ts';
 import { asking, broke, inside, type Deps, type Env } from '../types.ts';
 import { canTell } from './diary.ts';
+import { chatsBare } from './look.ts';
 
 type Home = BodyOf<'chat.home'>['home']; type Moving = AnswerOf<'chat.moving'>;
 /** All that may be asked of Chat from here (its binding is for this file, and tools/lint-walls.mjs keeps it so). */
@@ -37,7 +38,7 @@ export const chatWith = (older: Older): Mover => {
   const surely = (did: Promise<boolean>) => did.catch((e: unknown) => { if (!(e instanceof Refused)) broke('hush', e, { area: 'chat' }); return false; });
   const hushed = (r: MoveRow) => { const w = wasOf(r); return r.state === 'moved' || w.hushed !== undefined || w.older !== undefined; };
   return {
-    parts: [{ id: 'chats', name: 'Chats' }], name: 'chats', fresh: true,
+    parts: [{ id: 'chats', name: 'Chats' }], name: 'chats', fresh: true, bare: chatsBare,
     async go(h, actor, row): Promise<Went> {
       const owner = actor.role === 'owner', stays = row.state === 'moved'; let said: AnswerOf<'chat.bring'>, m: Moving;
       try {

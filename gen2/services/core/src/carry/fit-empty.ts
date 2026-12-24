@@ -20,7 +20,7 @@ function chosen(ver: number, d: OldState | null): boolean {
 /** (one that's connected may be about to bring something) */
 const holds = (me: Me) => me.acts.length > 0 || !!me.more || chosen(me.ver, me.data) || [me.garmin, me.health, me.strava].some((x) => x?.on || (x as Me['garmin'])?.well?.length) || !!me.offers?.length || !!me.times?.length;
 /** All of it that copying reads. Throws when any of it didn't answer. */
-async function asks(c: C): Promise<boolean> {
+export async function holdsFitness(c: C): Promise<boolean> {
   const [me, asked, trials, social, route] = await Promise.all([meThere(c), askedThere(c), trialsThere(c), socialThere(c), hands.route.readRoute(c as unknown as Ctx)]);
   // (it says so when it read what's been offered them, and leaves it out when it couldn't)
   if (!me.offersToday) throw new Refused('source_down'); return holds(me) || asked.length > 0 || trials.length > 0 || !!social.me || !!route;
@@ -30,6 +30,6 @@ export async function nothingThere(c: Ctx): Promise<boolean> {
   const db = c.env.DB, { GEN1 } = c.env, now = +c.now, key = `fit-there:${c.actor.account}`; if (!GEN1 || !c.actor.gen1) return false;
   if (await db.prepare('SELECT 1 AS x FROM cache WHERE key = ?1 AND until > ?2').bind(key, now).first()) return false;
   const over = AbortSignal.timeout(PATIENCE), quick = { ...c, env: { ...c.env, GEN1: { fetch: (r: Request | string, init?: RequestInit) => GEN1.fetch(r, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, over]) : over }) } } } as unknown as C;
-  const holding = await asks(quick).catch((e: unknown) => { if (!(e instanceof Refused) && !over.aborted) broke('carry.fitness.empty', e); return null; }); if (holding === false) return true;
+  const holding = await holdsFitness(quick).catch((e: unknown) => { if (!(e instanceof Refused) && !over.aborted) broke('carry.fitness.empty', e); return null; }); if (holding === false) return true;
   await db.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = excluded.value, until = excluded.until').bind(key, holding ? 'holds' : 'unsaid', now + (holding ? DAY : MIN)).run(); return false;
 }
