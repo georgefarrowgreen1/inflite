@@ -16,8 +16,14 @@ test('no connection says so, and a sign-in is never sent twice', async () => {
 });
 test('an error keeps what came with it, and one that isn’t ours never shows its own page', async () => {
   await assert.rejects(answers(json({ error: { code: 'changed_elsewhere', message: 'It changed.', current: 4 } }, 409)).call('me.get'), (e: CallFailed) => e.code === 'changed_elsewhere' && e.current === 4 && e.message === 'It changed.');
-  await assert.rejects(answers(new Response('<h1>Bad gateway</h1>', { status: 502 })).call('me.get'), (e: CallFailed) => e.code === 'busy' && !/gateway/i.test(e.message));
+  await assert.rejects(answers(...[1, 2].map(() => new Response('<h1>Bad gateway</h1>', { status: 502 }))).call('me.get'), (e: CallFailed) => e.code === 'busy' && !/gateway/i.test(e.message));
   await assert.rejects(answers(new Response('<h1>Sign in to the wifi</h1>')).call('me.get'), (e: CallFailed) => e.code === 'offline');
+});
+test('a read that went wrong there is asked once more by itself, a second or two later; a write never is', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] }); const settle = async () => { for (let i = 0; i < 9; i++) await new Promise((r) => setImmediate(r)); }, wait = async (ms: number) => { await settle(); t.mock.timers.tick(ms); await settle(); }, no = (status: number) => status === 502 ? new Response('<h1>Bad gateway</h1>', { status }) : json({ error: { code: status === 500 ? 'broken' : 'busy' } }, status), codeOf = (p: Promise<unknown>) => p.then(() => 'fine', (e: CallFailed) => e.code);
+  for (const status of [500, 502, 503]) { const a = answers(no(status), json({ name: 'Maya' })), got = codeOf(a.call('me.get')); await wait(999); assert.equal(a.sent.length, 1, `${status}: not at once`); await wait(1001); assert.equal(a.sent.length, 2); assert.equal(await got, 'fine'); assert.deepEqual(a.reached, [true]); }
+  const twice = answers(no(503), no(503), json({})), got = codeOf(twice.call('me.get')); await wait(2000); assert.equal(await got, 'busy'); await wait(9000); assert.equal(twice.sent.length, 2, 'once');
+  for (const [status, name] of [[500, 'journal.undo'], [503, 'journal.undo'], [404, 'me.get'], [409, 'me.get'], [429, 'me.get']] as const) { const a = answers(json({ error: { code: status === 429 ? 'slow_down' : 'broken' } }, status), json({})), got = codeOf(name === 'me.get' ? a.call(name) : a.call(name, { params: { id: 'jrn_1' } })); await wait(9000); assert.notEqual(await got, 'fine', `${status} ${name}`); assert.equal(a.sent.length, 1, `${status} ${name}`); }
 });
 test('ids are the contract’s, and don’t meet', () => { assert.match(newId('event'), /^[a-z]+_[0-9a-hjkmnp-tv-z]{20}$/); assert.equal(new Set(Array.from({ length: 500 }, () => newId('event'))).size, 500); });
 test('an open stream means InFlite can be reached, even the first time', () => {
