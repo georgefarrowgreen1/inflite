@@ -116,8 +116,11 @@ async function exported(w: World, a: Actor): Promise<Response> {
   return new Response(readable, { headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="inflite-${at.slice(0, 10)}.json"`, 'cache-control': 'no-store' } });
 }
 const outOfChat = (w: World, a: Actor, never: boolean) => send(w, 'chat.remove', asSystem(a), never ? { body: { never: true } } : {});
-/** Once the account has gone. A page of theirs that was opening just then has given them to Chat again, where everyone's chats would wait for them for good. */
-const reallyGone = async (w: World, a: Actor, never = false) => { await endStreams(w, a); given.delete(a.account); await surely(w, 'someone who’s gone may still be in Chat', () => outOfChat(w, a, never)); };
+/** Once the account has gone. A page of theirs that was opening just then has given them to Chat again, where everyone's chats would wait for them for good, or begun something in Live that'd never be over. */
+const reallyGone = async (w: World, a: Actor, never = false) => {
+  await endStreams(w, a); given.delete(a.account);
+  await Promise.all([surely(w, 'someone who’s gone may still be in Chat', () => outOfChat(w, a, never)), surely(w, 'something of someone who’s gone may still be in Live', () => send(w, 'live.remove', asSystem(a), {}))]);
+};
 /** The account itself goes last: if a service can't do its part, the person is still signed in and can try again. */
 async function removeFrom(w: World, a: Actor, never = false) {
   for (const n of ['live.remove', 'mail.remove'] as const) await send(w, n, asSystem(a), {});
