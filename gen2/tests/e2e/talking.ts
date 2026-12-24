@@ -102,5 +102,8 @@ export async function searched(t: Town, words: string[]): Promise<string[]> {
   for (const service of services) {
     const db = await t.s.db(service).catch(() => null); if (db) for (const { name } of (await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf%' ESCAPE '\\' AND name NOT LIKE 'sqlite%'").all<{ name: string }>()).results) for (const r of (await db.prepare(`SELECT * FROM "${name}"`).all()).results) for (const [k, v] of Object.entries(r)) look(`${service} ${name}.${k}`, Array.isArray(v) || v instanceof ArrayBuffer ? Buffer.from(v as number[]) : Buffer.from(String(v)));
   }
-  for (const f of readdirSync(t.state, { recursive: true, withFileTypes: true })) if (f.isFile()) look('the disk', readFileSync(at(f.parentPath, f.name))); return [...found].sort();
+  // (a database puts its side file away once what's in it is in its main one, which may have been read before that: so with one gone, all of them are read again)
+  const disk = () => { for (const f of readdirSync(t.state, { recursive: true, withFileTypes: true })) if (f.isFile()) look('the disk', readFileSync(at(f.parentPath, f.name))); };
+  for (let i = 1; ; i++) try { disk(); break; } catch (e) { if (i > 5 || (e as NodeJS.ErrnoException).code !== 'ENOENT') throw e; await new Promise((ok) => { setTimeout(ok, 200); }); }
+  return [...found].sort();
 }

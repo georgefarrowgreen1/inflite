@@ -8,7 +8,7 @@ const two = (also = HOME, own = OWN) => stage({ own, env: { ALSO: also } }), at 
 test('`/version` as 1.0’s updater reads it', async () => {
   const { version } = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as { version: string };
   for (const [also, own] of [[HOME, OWN], [NEXT, 'https://2-next.inflite.ai']] as const) {
-    const s = two(also, own), r = await at(s, `${also}/version`); assert.equal(r.status, 200); assert.match(r.headers.get('content-type')!, /^application\/json/); assert.equal(r.headers.get('cache-control'), 'no-store'); assert.deepEqual(await r.json(), { app: version, build: version, min: null });
+    const s = two(also, own), r = await at(s, `${also}/version`); assert.equal(r.status, 200); assert.match(r.headers.get('content-type')!, /^application\/json/); assert.equal(r.headers.get('cache-control'), 'no-store'); assert.deepEqual(await r.json(), { app: `InFlite ${version}`, build: `InFlite ${version}`, min: null });
     const h = await at(s, `${also}/version`, { method: 'HEAD' }); assert.equal(h.status, 200); assert.equal(await h.text(), ''); assert.equal((await at(s, `${also}/version`, { method: 'POST' })).status, 404); assert.deepEqual(s.gen1, []);
   }
 });
