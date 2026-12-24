@@ -15,7 +15,7 @@ const session = () => load(() => import('../session.ts'));
 
 const Older: OlderSheet | null = ({ onDone, onClose }) => {
   // (who they are as it opens: a sign-in there is theirs or it isn't, whatever happens to this page meanwhile)
-  const { who, none } = useRef({ who: me.peek(), none: older.peek()?.why === 'none' }).current, site = who?.has.older === 'here' ? olderSite(location.host, inApp()) : null, off = !online.value;
+  const { who, none } = useRef({ who: me.peek(), none: older.peek()?.why === 'none' }).current, site = who?.has.older === 'here' ? olderSite(location.host, inApp(), true) : null, off = !online.value;
   const [view, set] = useState<'start' | 'device' | 'key'>('start'), [went, go] = useState(false), [looking, look] = useState(false), [said, tell] = useState(''), [ended, end] = useState(''), [code, type] = useState(''), doing = useDoing(), was = useRef<There | null>(null), on = useRef(false), still = useRef(true), body = useRef<HTMLDivElement>(null);
   useEffect(() => { still.current = true; return () => { still.current = false; }; }, []);
   /** `shown`: they're waiting for it, so it says that it's looking. `pressed`: and that there's nobody there. */
