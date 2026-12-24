@@ -242,10 +242,10 @@ What holds it at an earlier release (the table above) never stops it going back 
 
 - The new tables and columns stay. 2.4.2 doesn’t look at them, and 2.5.1 finds them as they were.
 - A code or a link that was sent stops working in 2.4.2, and it has no page for either. Someone who was in the middle of getting back in has to wait, or use a recovery key.
-- Someone who came back by a code or a link and hasn’t made a passkey yet stays signed in, but can’t make one in 2.4.2, which asks for a passkey first. So look before going back, in `services/identity`, and ask whoever it is to make one: `npx wrangler d1 execute inflite2-identity --remote --env="" --command "SELECT count(*) AS n FROM accounts a WHERE EXISTS (SELECT 1 FROM backs b JOIN sessions s ON s.id = b.session WHERE b.account = a.id) AND NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = a.id)"`. Settings, People says how each person would get back in.
+- Someone who came back by a code or a link and hasn’t made a new passkey yet stays signed in, but can’t make one in 2.4.2, which asks for a passkey first. So look before going back, in `services/identity`, and ask whoever it is to make one: `npx wrangler d1 execute inflite2-identity --remote --env="" --command "SELECT count(DISTINCT b.account) AS n FROM backs b JOIN sessions s ON s.id = b.session WHERE NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = b.account AND p.by = s.id)"`. Settings, People says how each person would get back in.
 - An email that says somebody has asked to start with a new key goes up to ten minutes after they ask. One that hasn’t gone by then never does: 2.4.2 tells their devices again instead.
 - What was written on the contact page is kept, but nobody can read it until 2.5.1 is back.
-- Someone whoever runs InFlite has removed still goes when their fourteen days are up. 2.4.2 doesn’t know who asked, and takes it as their own doing, so it lets them keep their account. If they do, remove them again in 2.5.1.
+- Someone whoever runs InFlite has removed still goes when their fourteen days are up. 2.4.2 doesn’t know who asked, and takes it as their own doing, so it lets them keep their account. If they do, remove them again in 2.5.1. If they then ask to go themselves in 2.4.2, only the owner can keep them in 2.5.1.
 - Someone who was brought and first signs in while it’s 2.4.2 isn’t noted as having come. 2.5.1 sees that they have the next time they open it, or that night.
 - An email that has gone out has gone.
 

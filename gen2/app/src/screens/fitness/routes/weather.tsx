@@ -4,7 +4,7 @@ import { Banner, Button, Label, Level, Line, Row, Rows, Select, Stack, StartSlid
 import { simpler } from '@inflite/fit/route/line.ts';
 import type { RouteWay } from '@inflite/fit/route/route.ts';
 import { spots } from '@inflite/fit/route/sample.ts';
-import { call, did, items, online, refresh, useItem, useRoute } from '../../../data.ts';
+import { call, CallFailed, did, items, online, refresh, useItem, useRoute } from '../../../data.ts';
 import { putBack } from '../../../parts/acts.tsx';
 import { useDays } from '../../../parts/days.tsx';
 import { mondayOf } from '../../../parts/days.ts';
@@ -40,8 +40,11 @@ function Then({ a, riding: r, now, mine, own, onPlan, onDay, onMoved }: { a: Alo
   // (a time that's gone by while this was open is no longer one to leave at)
   const usual = own ?? best[0]?.time ?? (range.first > '10:00' ? range.first : range.last < '10:00' ? range.last : '10:00'), at = time && time >= range.first ? time : usual, starts = instantOn(zone, day, at), l = lookAt(r, Date.parse(starts)), light = lightSaid(r, l), clash = clashOf(r, l), when = `${day === here ? '' : `${dayShort(day, here)} at `}${at}`;
   const move = () => void doing.run(async () => {
-    const said = `“${mine!.title}” is ${/^t/.test(dayShort(day, here)) ? '' : 'on '}${dayShort(day, here)} at ${at}`; if (!online.value) { const long = mine!.ends ? Date.parse(mine!.ends) - Date.parse(mine!.starts!) : r.minutes * MIN; did(said, items.change(mine!.id, { starts, ends: new Date(Date.parse(starts) + long).toISOString() })); }
-    else { const { journal } = await call('fitness.move', { params: { id: mine!.id }, body: { starts } }); void refresh((_, service) => service === 'core'); say(said, () => { void putBack(journal); }); } set(null); onMoved();
+    const said = `“${mine!.title}” is ${/^t/.test(dayShort(day, here)) ? '' : 'on '}${dayShort(day, here)} at ${at}`;
+    // (the connection can have gone without anything having noticed yet: then it's kept and goes later, as it does when that's known)
+    const there = online.value && await call('fitness.move', { params: { id: mine!.id }, body: { starts } }).catch((e: unknown) => { if (e instanceof CallFailed && e.code === 'offline') return null; throw e; });
+    if (there) { void refresh((_, service) => service === 'core'); say(said, () => { void putBack(there.journal); }); }
+    else { const long = mine!.ends ? Date.parse(mine!.ends) - Date.parse(mine!.starts!) : r.minutes * MIN; did(said, items.change(mine!.id, { starts, ends: new Date(Date.parse(starts) + long).toISOString() })); } set(null); onMoved();
   });
   return <><Text live strong>{saidOf(r, l, u)}</Text>
     <StartSlider label="Leave at" value={at} first={range.first} last={range.last} onChange={set} {...own ? { mark: { at: own, label: 'The ride’s time' } } : {}} />{l.parts.length > 0 && <WindStrip parts={l.parts} summary={windSaid(l.parts, u)} />}
