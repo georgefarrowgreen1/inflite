@@ -322,6 +322,7 @@ test('and not without the owner’s word, past its day, or for more people than 
 });
 test('nor where somebody’s part wouldn’t move as they sign in, or that can’t be read', async () => {
   for (const [moves, says] of [[EACH.map((a) => `${a}:${a === 'files' ? 'all' : 'must'}`).join(), /doesn’t make everyone move their Files as they sign in/], [EACH.map((a) => `${a}:owner`).join(), /move their Notes and Files as they sign in/], ['', /Notes and Files/]] as const) { const no = await leaving({ moves }).stop(); assert.equal(no.length, 1); assert.match(no[0]!, says); }
+  for (const moves of ['diary:must,files:owner,files:must', 'diary:must,files: must']) assert.match((await leaving({ moves }).stop()).join(), /move their Files/, `${moves}: as live itself reads it, which takes the first`);
   assert.deepEqual(await leaving({ moves: 'diary:must, files:must' }).stop(), [], 'only what somebody has left has to'); assert.match((await leaving({ given: false }).stop()).join(), /Whether what’s out makes everyone move couldn’t be read/);
 });
 test('nor where the older one couldn’t be read from here afterwards', async () => {
