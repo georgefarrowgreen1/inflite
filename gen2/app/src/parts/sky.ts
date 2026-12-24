@@ -88,6 +88,8 @@ export function sureSays(days: Day[], today: string, u: Units): { say: string; w
 /* ---- charts ---- */
 export type What = 'temp' | 'rain' | 'wind';
 export interface ChartOf { kind: 'line' | 'bar'; label: string; points: ReadPoint[]; summary: string; format: (n: number) => string; zero: boolean; least: number; names?: [string, string] }
+/** "a 20% chance", "an 80% chance" */
+export const chanceOf = (n: number) => `${/^(8|11$|18$)/.test(String(n)) ? 'an' : 'a'} ${n}% chance`;
 export const rainSays = (h: Pick<Hour, 'rain' | 'mm' | 'chance'>, u: Units) => `${h.mm > 0 ? wet(h.mm, u) : 'Dry'}${h.chance === undefined ? '' : `, ${h.chance}% chance of rain`}`;
 /** What a chart of these hours is drawn and read from, in the units someone reads. */
 export function chartOf(what: What, hours: Hour[], u: Units, today: string, zone: string): ChartOf {

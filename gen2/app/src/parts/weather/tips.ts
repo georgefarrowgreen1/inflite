@@ -3,15 +3,13 @@
 import type { AnswerOf } from '@inflite/contract';
 import type { GlyphName } from '@inflite/ui';
 import { DAY, HOUR, addDays, cap, dayAt, dayName, instantOn, listOf, timeAt, weekday } from '../words.ts';
-import { speed, warmth, wayOf, wet, type Fcast, type Hour, type Units } from '../sky.ts';
+import { chanceOf, speed, warmth, wayOf, wet, type Fcast, type Hour, type Units } from '../sky.ts';
 
 export type Commute = NonNullable<AnswerOf<'weather.choices'>['choices']['commute']>;
 export interface Tip { id: string; level: 'warn' | 'tip'; glyph: GlyphName; title: string; text: string }
 /** Gusts in km/h, rain in mm, how it feels in °C, and how warm it may be for snow to settle. */
 const WINDY = 50, GALE = 62, DAMAGING = 80, POURING = 8, SOAKING = 20, HOT = 27, VERY_HOT = 32, BITTER = -5, SETTLES = 3, UV_HIGH = 6;
 const top = (all: Hour[], of: (h: Hour) => number | undefined, way = 1) => all.reduce<Hour | undefined>((a, h) => { const v = of(h); return v === undefined ? a : a === undefined || way * v > way * of(a)! ? h : a; }, undefined);
-/** "a 20% chance", "an 80% chance" */
-const chanceOf = (n: number) => `${/^(8|11$|18$)/.test(String(n)) ? 'an' : 'a'} ${n}% chance`;
 const feels = (h: Hour) => h.feels ?? h.temp, sum = (all: Hour[]) => all.reduce((n, h) => n + h.mm, 0), /** As the page has it: core says which hours are wet, and a trace isn't. */ isWet = (h: Hour) => h.rain;
 /** "this afternoon", "tonight", "tomorrow morning", "overnight", "on Friday evening" */
 function when(h: { at: string }, zone: string, now: number): string {
