@@ -20,7 +20,7 @@ declare module '*/cloud.mjs' {
   export type Run = (site: Site, service: string, args: string[], o?: { show?: boolean }) => Promise<Said>; export const SERVICES: string[]; export const ALONE: string[]; export function siteOf(name: string, read?: (service: string) => string): Site; export function jsonIn(text: string): unknown; export function notThere(r: Said): boolean;
 }
 declare module '*/ready.mjs' {
-  type Cloud = typeof import('*/cloud.mjs'); export interface Found { kind: 'release' | 'switch' | 'open' | 'owner' | 'later' | 'unsure' | 'done'; what: string; how?: string; /** only the one that says to plan some work */ plan?: true }
+  type Cloud = typeof import('*/cloud.mjs'); export interface Found { kind: 'release' | 'switch' | 'open' | 'owner' | 'later' | 'unsure' | 'note' | 'done'; what: string; how?: string; /** only the one that says to plan some work */ plan?: true }
   export function look(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run; fetch?: typeof fetch; mx?: (name: string) => Promise<{ exchange: string; priority: number }[]>; repo?: string; chat?: boolean }): Promise<Found[]>;
   export function words(site: ReturnType<Cloud['siteOf']>, found: Found[], only?: string | null): string; export function lookAlone(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run; fetch?: typeof fetch }): Promise<Found[]>; export function migrations(service: string): string[];
   export interface Counted { what: string; n: number | null; say?: string } export function counts(site: ReturnType<Cloud['siteOf']>, o?: { run?: import('*/cloud.mjs').Run }): Promise<Counted[]>; export function table(all: Counted[]): string;
@@ -45,6 +45,6 @@ declare module '*/release.mjs' {
 }
 declare module '*/doors.mjs' {
   type At = 'live' | 'next' | import('*/cloud.mjs').Site; type Part = 'stay' | 'holes' | 'wide'; type Table = Record<string, Record<Part, [string, string | null][]>>; export interface Laid { pattern: string; script: string | null; part?: Part }
-  export const ZONE: string; export const HOMES: Record<'live' | 'next', string>; export const DOORS: Table; export const PRACTICE: Table; export const ORDER: string[];
+  export const ZONE: string; export const HOMES: Record<'live' | 'next', string>; export const DOORS: Table; export const PRACTICE: Table; export const THEIRS: Record<'live' | 'next', Record<string, string>>; export const ORDER: string[];
   export function tableOf(site: At): Table; export function stepsOf(site: At): string[]; export function routesOf(site: At, step: string): Required<Laid>[]; export function whose(site: At, url: string, laid: (string | Laid)[]): string | null;
 }

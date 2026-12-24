@@ -21,12 +21,12 @@ export function olderAt({ is, rest, id }: Params): { rest?: string; to?: string 
     case 'plan': return { rest: 'plan' }; case 'make-plan': case 'workouts': return { rest: 'training' }; case 'workout': case 'write-workout': return { to: '/fitness/workouts' };
     case 'session': return { to: ours(id) ? `/item/${id}` : '/fitness/plan' }; case 'activity': case 'review': return { to: ours(id) ? `/item/${id}` : `/fitness/act/${encodeURIComponent(id ?? '')}` };
     case 'activities': return { rest: 'activities' }; case 'progress': return { rest: 'progress' }; case 'part': case 'year': return { to: '/fitness/progress' }; case 'friends': case 'space': return { rest: 'feed' }; case 'numbers': return { rest: 'settings' }; case 'sources': return { to: '/settings/connections' };
-    case 'routes': return { rest: 'routes' }; case 'route': return ours(id) ? { to: `/item/${id}` } : { rest: `routes/${id}` }; case 'route-new': return { to: '/fitness?plan=yes' };
+    case 'routes': case 'ride': return { rest: 'routes' }; case 'you': return { rest: 'you' }; case 'route': return ours(id) ? { to: `/item/${id}` } : { rest: `routes/${id}` }; case 'route-new': return { to: '/fitness?plan=yes' };
     // (it has none of these: races, bikes and shoes)
     default: return is ? { to: '/fitness' } : {};
   }
 }
-const NOW: Record<string, string> = { today: '/fitness', you: '/fitness', training: '/fitness/plan', offer: '/fitness/plan', feed: '/fitness/friends', social: '/fitness/friends', settings: '/fitness/numbers', act: '/fitness/activities', plan: '/fitness/plan', activities: '/fitness/activities', progress: '/fitness/progress', routes: '/fitness/routes' };
+const NOW: Record<string, string> = { today: '/fitness', you: '/fitness/you', lab: '/fitness/progress', training: '/fitness/plan', offer: '/fitness/plan', feed: '/fitness/friends', social: '/fitness/friends', settings: '/fitness/numbers', act: '/fitness/activities', plan: '/fitness/plan', activities: '/fitness/activities', progress: '/fitness/progress', routes: '/fitness/routes' };
 /** Where one of the older addresses leads for someone whose Fitness is here. Null: it's still the right one. Undefined: there's nothing at it. */
 export function newAt({ is, rest }: Params, query: Params): string | null | undefined {
   // (it writes most of its own pages as you/<page>)

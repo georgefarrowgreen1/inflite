@@ -3,16 +3,17 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { join } from 'node:path'; import { createContext, runInContext } from 'node:vm';
 import { caches, had } from './caches.ts';
 
-const src = readFileSync(join(import.meta.dirname, '../public/sw.js'), 'utf8').replace("'__VERSION__'", '"two"').replace('__FILES__', '["/","/assets/app-ABCDEFGH.js"]'), A = '/assets/astra';
+const filled = (app: string, first: string, chat: string) => readFileSync(join(import.meta.dirname, '../public/sw.js'), 'utf8').replace("'__VERSION__'", '"two"').replace("'__APP__'", JSON.stringify(app)).replace("'__FIRST__'", first).replace("'__CHAT__'", JSON.stringify(chat)).replace('__FILES__', '["/","/assets/app-ABCDEFGH.js"]'), WX = 'https://weather.inflite.ai'
+const src = filled('InFlite', '/^(inflite-shell-set-|today-app-|roof-)/', '/chat.js'), itself = filled('Weather', '/^wx-/', ''), A = '/assets/astra';
 interface Win { id: string; frameType?: string; focused?: boolean; visibilityState?: string }
 /** `again`: with what the last one kept, as when a browser has stopped it and starts it again. `at`: the address it's at. `wins`: the pages open there; one leaves the list as it's closed. */
 function worker(net: (path: string) => Response | Promise<Response>, at = 'https://2.inflite.ai', wins: Win[] = [], again = false) {
-  if (!again) had.clear(); const hear: Record<string, (e: object) => void> = {}, asked: string[] = [], fetch = async (r: string | { url: string }) => { const p = new URL(typeof r === 'string' ? r : r.url, at).pathname; asked.push(p); return net(p); }; let skipped = 0, badge = 3;
+  if (!again) had.clear(); const hear: Record<string, (e: object) => void> = {}, asked: string[] = [], fetch = async (r: string | { url: string }, o?: { body?: string }) => { const p = new URL(typeof r === 'string' ? r : r.url, at).pathname; asked.push(p); if (o?.body) sent.push([p, JSON.parse(o.body)]); return net(p); }, sent: [string, unknown][] = []; let skipped = 0, badge = 3;
   const heard: [string, unknown][] = [], shown: { title: string; body?: string; tag?: string; silent?: boolean; data: { url: string } }[] = [], opened: string[] = [], reg = { active: {} as object | null, waiting: null as object | null, on: true, unregister: async () => { reg.on = false; return true; }, showNotification: async (title: string, o: object) => { shown.push({ title, ...o } as never); } };
   const page = (w: Win) => ({ frameType: 'top-level', focused: false, visibilityState: 'visible', ...w, postMessage: (d: unknown) => { heard.push([w.id, structuredClone(d)]); }, focus: async () => {} });
   const self: Record<string, unknown> = { addEventListener: (t: string, f: (e: object) => void) => { hear[t] = f; }, skipWaiting: async () => { skipped++; }, registration: reg, clients: { claim: async () => {}, matchAll: async () => wins.map(page), openWindow: async (u: string) => { opened.push(u); } }, navigator: { onLine: true, clearAppBadge: async () => { badge = 0; } } };
   // (what reads a chat's notice has its own test, sw-chat.test.ts: here it's shown as it came)
-  runInContext(src, createContext({ self, importScripts: () => { self.chatNotice = async (m: unknown) => m; }, caches, fetch, URL, Set, Error, Array, Promise, Date, Object, String, Response, location: new URL(at), crypto, setTimeout: (f: () => void) => setTimeout(f, 0) }));
+  runInContext(at === WX ? itself : src, createContext({ self, importScripts: () => { self.chatNotice = async (m: unknown) => m; }, caches, fetch, URL, Set, Error, Array, Promise, Date, Object, String, Response, location: new URL(at), crypto, btoa, setTimeout: (f: () => void) => setTimeout(f, 0) }));
   const tell = async (t: string, e: object = {}) => { const all: Promise<unknown>[] = []; hear[t]!({ waitUntil: (p: Promise<unknown>) => { all.push(p); }, ...e }); for (const p of all) await p; };
   const ask = async (path: string, mode: string, isReloadNavigation = false) => {
     let a: Promise<Response> | null = null; const all: Promise<unknown>[] = []; hear.fetch!({ request: { method: 'GET', mode, url: at + path, isReloadNavigation }, resultingClientId: `new ${path}`, respondWith: (p: Promise<Response>) => { a = p; }, waitUntil: (p: Promise<unknown>) => { all.push(p); } });
@@ -20,7 +21,7 @@ function worker(net: (path: string) => Response | Promise<Response>, at = 'https
     // (sent on to the same address, a page is the network's once this has let go of it)
     let r = await (a as Promise<Response> | null); if (r?.status === 302) { assert.equal(r.headers.get('location'), at + path); assert.equal(reg.on, false); r = await net(path); } const said = r && await r.text(); for (const p of all) await p; return said;
   };
-  return { asked, tell, heard, shown, opened, reg, wins, badge: () => badge, skipped: () => skipped, say: (data: unknown) => tell('message', { data }), get: (path: string) => ask(path, 'cors'), open: (path: string, again = false) => ask(path, 'navigate', again),
+  return { asked, sent, tell, heard, shown, opened, reg, wins, badge: () => badge, skipped: () => skipped, say: (data: unknown) => tell('message', { data }), get: (path: string) => ask(path, 'cors'), open: (path: string, again = false) => ask(path, 'navigate', again),
     /** Something said to it by one of the pages, and what it said back. */
     async from(id: string, data: object) { const said: unknown[] = []; await tell('message', { data, source: { id }, ports: [{ postMessage: (d: unknown) => { said.push(structuredClone(d)); } }] }); return said; },
     push: (m: unknown) => tell('push', { data: { json: () => { if (typeof m === 'string') throw new SyntaxError('no'); return m; } } }), async tap(n: { data?: unknown; title?: string; tag?: string }, action = '') { let shut = false; await tell('notificationclick', { action, notification: { ...n, close: () => { shut = true; } } }); assert.ok(shut); } };
@@ -127,4 +128,30 @@ test('and one that was already there when the address changed hands', async () =
   w.wins.push({ id: 'a' }); await w.tap(n); assert.deepEqual(w.heard, [['a', { t: 'go', url: '/fitness/#act=9' }]]); w.heard.length = 0;
   // (the two buttons it had)
   await w.tap(n, 'seen'); assert.deepEqual([w.opened.length, w.heard.length, w.shown.length], [1, 0, 0]); await w.tap(n, 'later'); assert.deepEqual([w.opened.length, w.heard.length], [1, 0]); assert.equal(w.shown[0]!.title, 'Lunch ride'); assert.equal(w.shown[0]!.silent, true); await w.tap(w.shown[0]!); assert.deepEqual(w.heard, [['a', { t: 'go', url: '/fitness/#act=9' }]], 'put off, it’s still there to open');
+});
+
+/* ---- at weather.inflite.ai, by itself ---- */
+test('by itself, it’s Weather’s: what the older Weather kept goes, and nothing of a chat’s is wanted', async () => {
+  const w = worker((p) => new Response(p), WX); for (const n of ['wx-3.2.1', 'wx-tiles', 'roof-weather-1', 'inflite-maps']) await caches.open(n); await w.tell('install'); await w.tell('activate'); assert.deepEqual([...had.keys()].sort(), ['inflite-maps', 'inflite2-app-two', 'roof-weather-1']); assert.ok(!w.asked.includes('/chat.js'));
+  await w.push('not json'); assert.equal(w.shown[0]!.title, 'Weather');
+});
+test('with the older Weather open there it takes over by itself, as that page waits for: it never says when', async () => {
+  const w = worker((p) => new Response(p), WX, [{ id: 'theirs' }]); w.reg.active = {}; await caches.open('wx-3.2.1'); await w.tell('install'); assert.equal(w.skipped(), 1); await w.tell('activate');
+  // and from then on it's as InFlite is: a new version of its own waits to be asked, whatever's kept beside it
+  const next = worker((p) => new Response(p), WX, [{ id: 'ours' }], true); next.reg.active = {}; await caches.delete('inflite2-app-two'); await caches.open('inflite2-app-one'); await caches.open('wx-tint'); await next.tell('install'); assert.equal(next.skipped(), 0);
+  const home = worker((p) => new Response(p), HOME, [{ id: 'theirs' }]); home.reg.active = {}; await caches.open('inflite-shell-set-7.0.0'); await home.tell('install'); assert.equal(home.skipped(), 0, 'InFlite’s older one asks for it');
+});
+test('a notice opens the right place in it, from this InFlite or from the older Weather', async () => {
+  const w = worker((p) => new Response(p), WX), to = async (m: object) => { w.shown.length = w.opened.length = 0; await w.push({ title: 'T', ...m }); await w.tap(w.shown[0]!); return w.opened[0]; };
+  for (const [app, url, here] of [[undefined, '/weather/map?lat=51.5&lon=-0.1', '/weather/map?lat=51.5&lon=-0.1'], ['weather', './#warnings', '/weather/#warnings'], ['weather', `${WX}/#warnings`, '/#warnings'], ['weather', `${WX}/weather/day/2026-12-26`, '/weather/day/2026-12-26'], [undefined, undefined, '/']]) assert.equal(await to({ app, url }), here, url);
+});
+test('given back to the older Weather, it lets go of itself', async () => { const w = await settled(back, WX, [{ id: 'a' }]); await w.open('/'); assert.equal(await w.open('/'), THEIRS); assert.equal(w.reg.on, false); assert.deepEqual(files(), []); });
+const bytes = (s: string) => Uint8Array.from(Buffer.from(s, 'base64url')).buffer, OWN = 'BAAA', OTHER = 'BBBB';
+/** What this browser's told things by, made with that key. */
+const told = (w: Awaited<ReturnType<typeof settled>>, key: string) => { const of = (endpoint: string, k: ArrayBuffer) => ({ endpoint, options: { applicationServerKey: k }, toJSON: () => ({ endpoint }), unsubscribe: async () => { is.sub = null; return true; } }), is = { sub: of('https://push.example/was', bytes(key)) as ReturnType<typeof of> | null }; Object.assign(w.reg, { pushManager: { getSubscription: async () => is.sub, subscribe: async (o: { applicationServerKey: ArrayBuffer }) => is.sub = of('https://push.example/now', o.applicationServerKey) } }); return is; };
+test('given back, an address of InFlite’s for notices ends with it, as the older page would take it for its own; one of the older one’s stays', async () => {
+  for (const [key, ends] of [[OWN, true], [OTHER, false]] as const) for (const page of [[{ id: 'a' }], []]) { const w = await settled(back, WX, page), is = told(w, key); await (await caches.open('inflite2-device')).put('/key', new Response(OWN)); await w.open('/'); if (!page.length) await w.open('/'); assert.equal(is.sub === null, ends, `${key} ${page.length}`); }
+});
+test('the browser changes the address the older Weather had: that one’s given the new one, and InFlite isn’t', async () => {
+  const w = await settled((p) => p === '/v2/push/key' ? Response.json({ key: OWN }) : Response.json({ ok: true }), WX), is = told(w, OTHER), was = is.sub; is.sub = null; await w.tell('pushsubscriptionchange', { oldSubscription: was }); assert.deepEqual(w.sent, [['/api/weather/move', { was: 'https://push.example/was', sub: { endpoint: 'https://push.example/now' } }]]); assert.equal(Buffer.from(is.sub!.options.applicationServerKey).toString('base64url'), OTHER);
 });

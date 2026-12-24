@@ -21,8 +21,8 @@ export const imports = {
   'packages/astra': ['@inflite/fit', '@inflite/fit/'],
   'connectors': ['@inflite/contract', '@inflite/server/smtp.ts'],
   // (old.ts alone is run there as well: a plain table, with nothing imported, fetched only for an old address)
-  'app': ['type @inflite/contract', '@inflite/contract/old.ts', '@inflite/client', '@inflite/client/', '@inflite/crypto', '@inflite/crypto/', '@inflite/ui', '@inflite/ui/', '@inflite/fit', '@inflite/fit/', 'type @inflite/astra', '@inflite/astra/rules/', 'preact', 'preact/', '@preact/signals'],
-  'services/web': [...all, 'zod', '@cloudflare/workers-oauth-provider'],
+  'app': ['type @inflite/contract', '@inflite/contract/old.ts', '@inflite/contract/alone.ts', '@inflite/client', '@inflite/client/', '@inflite/crypto', '@inflite/crypto/', '@inflite/ui', '@inflite/ui/', '@inflite/fit', '@inflite/fit/', 'type @inflite/astra', '@inflite/astra/rules/', 'preact', 'preact/', '@preact/signals'],
+  'services/web': [...all, '@inflite/contract/alone.ts', 'zod', '@cloudflare/workers-oauth-provider'],
   'services/identity': [...all, '@inflite/server/webauthn.ts', '@inflite/crypto', '@inflite/crypto/', 'type zod'],
   // (takes a message apart, and knows nothing of who it's for or where it's kept)
   'services/mail/reader': ['postal-mime'],

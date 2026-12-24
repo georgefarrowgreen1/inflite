@@ -26,6 +26,10 @@ test('what isn’t a part is never a pill, and is always in one menu or the othe
     const phone = onPhone(() => text(h(Title, { title: 'Ask', sections }))); assert.equal(phone.includes('aria-label="More for Ask"'), false, 'on a phone the title’s menu has them all'); assert.equal(phone.includes('i-menu-title'), sections.length > 0);
   }
 });
+test('a place that keeps its parts in a row has them on a phone too, and its menu has only the rest', () => {
+  const phone = onPhone(() => text(h(Title, { title: 'Fitness', row: true, sections: [...place, { label: 'Bin', href: '/bin', aside: true }] }))), nav = phone.match(/<nav.*<\/nav>/s)![0]; assert.deepEqual(every(nav, /<a href="([^"]+)"/), ['/library', '/library/notes', '/library/files']); assert.match(nav, /data-row/); assert.match(phone, /i-menu-title/); assert.doesNotMatch(phone, /More for Fitness/);
+  const bare = onPhone(() => text(h(Title, { title: 'Fitness', row: true, sections: place }))); assert.doesNotMatch(bare, /aria-haspopup/, 'and there’s no menu with nothing in it'); assert.equal(every(bare, /<h1/).length, 1);
+});
 test('an open thing has its name and its menu on one line, then what’s most likely to be wanted', () => {
   const d = text(h(Detail, { title: 'Dentist', lead: 'Monday at 09:30', main: h(Button, { kind: 'go', children: 'Open it' }), more: [{ label: 'Change', onPick: none }, { label: 'Remove', onPick: none }], children: h('p', {}, 'The rest') }));
   assert.match(d, /aria-label="More for Dentist"/); assert.ok(d.indexOf('More for Dentist') < d.indexOf('Open it') && d.indexOf('Open it') < d.indexOf('The rest')); assert.doesNotMatch(d, /Remove/, 'which is in the menu, and only there');

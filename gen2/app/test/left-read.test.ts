@@ -1,7 +1,7 @@
 // What the first generation kept on a device, read back from what its own code wrote.
 import { beforeEach, test } from 'node:test'; import assert from 'node:assert/strict';
-import { LeftThing, NewItem } from '@inflite/contract';
-import { looks } from '../src/left/find.ts'; import { chatting, countOf, fits, goal, inWords, markOf, workOf, type Work } from '../src/left/read.ts'; import { handed, offer, notMine, add, spots, spotsIn } from '../src/left/places.ts'; import { notesIn } from '../src/left/state.ts';
+import { LeftThing, NewItem, type Item } from '@inflite/contract';
+import { looks } from '../src/left/find.ts'; import { chatting, countOf, fits, goal, inWords, markOf, workOf, type Work } from '../src/left/read.ts'; import { add, handed, idOf, left, letGo, offer, settle, spots, spotsIn, theirs, type Account, type Spot } from '../src/left/places.ts'; import { notesIn } from '../src/left/state.ts';
 import { MAYA, TOM, WHO, caught, change, device, file, half, hex, its, letter, posted, reminder, type World } from './left-world.ts';
 
 let w: World; beforeEach(() => { w = device(); });
@@ -55,15 +55,65 @@ test('Chat, Fitness and Money are only said to have something when they do', asy
 
 const LEEDS = { name: 'Leeds', lat: 53.7996, lon: -1.5491 }, code = (v: unknown) => `#places=${Buffer.from(JSON.stringify(v)).toString('base64url')}`;
 test('places kept without signing in: what isn’t one is left out, and so is where someone was', () => {
-  assert.deepEqual(spotsIn([LEEDS, { ...LEEDS, name: 'Leeds again' }, { name: 'Here', lat: 1, lon: 2, gps: true }, { name: '', lat: 1, lon: 1 }, { name: 'Off', lat: 91, lon: 1 }, null, 7]), [{ name: 'Leeds', lat: 53.8, lon: -1.55 }]); assert.deepEqual(spotsIn('no'), []);
-  assert.deepEqual(handed(code([{ ...LEEDS, name: 'Málaga' }])), [{ name: 'Málaga', lat: 53.8, lon: -1.55 }]); for (const bad of ['#places=', '#places=!!', '#places=e30', `#places=${'a'.repeat(5000)}`, '#x']) assert.deepEqual(handed(bad), []); assert.equal(handed(code(Array.from({ length: 40 }, (_, i) => ({ name: `P${i}`, lat: i, lon: i })))).length, 20);
+  assert.deepEqual(spotsIn([LEEDS, { ...LEEDS, name: ' Leeds ', lat: 53.8 }, { ...LEEDS, name: 'Headingley' }, { name: 'Here', lat: 1, lon: 2, gps: true }, { name: '', lat: 1, lon: 1 }, { name: 'Off', lat: 91, lon: 1 }, null, 7]), [{ name: 'Leeds', lat: 53.8, lon: -1.55 }, { name: 'Headingley', lat: 53.8, lon: -1.55 }]); assert.deepEqual(spotsIn('no'), []);
+  assert.deepEqual(handed(code([{ ...LEEDS, name: 'Málaga' }])), [{ name: 'Málaga', lat: 53.8, lon: -1.55 }]); for (const bad of ['#places=', '#places=!!', '#places=e30', `#places=${'a'.repeat(5000)}`, '#x']) assert.deepEqual(handed(bad), []); assert.equal(handed(code(Array.from({ length: 40 }, (_, i) => ({ name: `P${i}`, lat: i, lon: i })))).length, 40);
 });
 test('places an account was keeping are that person’s, and come with their Weather: they’re never offered to whoever’s signed in', async () => {
   Object.assign(globalThis, { location: new URL('https://in.example/weather') }); w.small.setItem('wx:places', JSON.stringify([LEEDS])); w.small.setItem('wx:acct', JSON.stringify({ id: TOM, ver: 3 })); await offer(notesIn('theirs')); assert.deepEqual(spots.value, []);
+  // (they’re known, to be shown at Weather’s own address with nobody signed in, as they were there)
+  assert.deepEqual(theirs(), [{ name: 'Leeds', lat: 53.8, lon: -1.55 }]); assert.ok(w.small.getItem('wx:places') && w.small.getItem('wx:acct'), 'and stay as they were'); w.small.removeItem('wx:acct'); assert.deepEqual(theirs(), []);
 });
-test('they’re offered once, whatever’s said, and adding them twice is once', async () => {
-  const notes = notesIn(); Object.assign(globalThis, { location: Object.assign(new URL(`https://in.example/weather?a=1${code([{ name: 'Lisbon', lat: 38.72, lon: -9.14 }])}`)), history: { state: null, replaceState(_: unknown, __: string, to: string) { location.href = `https://in.example${to}`; } } }); w.small.setItem('wx:places', JSON.stringify([LEEDS]));
-  await offer(notes); assert.equal(location.href, 'https://in.example/weather?a=1', 'it’s taken out of the address'); assert.deepEqual(spots.value.map((s) => s.name), ['Lisbon', 'Leeds']); await offer(notes); assert.equal(spots.value.length, 2);
-  const made: { id: string }[] = [], ids = await add(WHO, (p) => { NewItem.parse(p); made.push(p); }, notes); assert.deepEqual(made.map((m) => m.id), ids); assert.equal(spots.value.length, 0); await offer(notes); assert.equal(spots.value.length, 0);
-  const again = notesIn('fresh'); await offer(again); assert.deepEqual(await add(WHO, () => {}, again), [ids[1]]); await offer(again); await notMine(again); assert.deepEqual(spots.value, []);
+test('fifty kept here are all offered, and a second address adds to what a first handed over', async () => {
+  Object.assign(globalThis, { location: new URL('https://in.example/weather'), history: { state: null, replaceState() {} } }); w.small.setItem('wx:places', JSON.stringify(Array.from({ length: 50 }, (_, i) => ({ name: `P${i}`, lat: i, lon: 1 })))); await offer(notesIn('fifty')); assert.equal(spots.value.length, 50);
+  w.small.removeItem('wx:places'); const n = notesIn('two'); for (const p of [LEEDS, { name: 'Lisbon', lat: 38.72, lon: -9.14 }]) { Object.assign(globalThis, { location: new URL(`https://in.example/weather${code([p])}`) }); await offer(n); } assert.deepEqual(spots.value.map((x) => x.name), ['Leeds', 'Lisbon']); spots.value = [];
 });
+test('with twenty handed over and twenty kept here, all forty are offered', async () => {
+  const some = (n: number) => Array.from({ length: 20 }, (_, i) => ({ name: `P${n + i}`, lat: n + i, lon: 1 })); w.small.removeItem('wx:acct'); Object.assign(globalThis, { location: new URL(`https://in.example/weather${code(some(0))}`), history: { state: null, replaceState() {} } }); w.small.setItem('wx:places', JSON.stringify(some(30))); await offer(notesIn('forty')); assert.equal(spots.value.length, 40); spots.value = [];
+});
+test('they’re offered until each is somewhere else, and only that one goes', async () => {
+  const notes = notesIn(); Object.assign(globalThis, { location: Object.assign(new URL(`https://in.example/weather?a=1${code([{ name: 'Lisbon', lat: 38.72, lon: -9.14 }])}`)), history: { state: null, replaceState(_: unknown, __: string, to: string) { location.href = `https://in.example${to}`; } } }); w.small.setItem('wx:places', JSON.stringify([LEEDS, { ...LEEDS, name: 'Headingley' }]));
+  const now = () => spots.value.map((s) => s.name), again = async () => { spots.value = []; await offer(notes); return now(); }; await offer(notes); assert.equal(location.href, 'https://in.example/weather?a=1', 'it’s taken out of the address'); assert.deepEqual(now(), ['Lisbon', 'Leeds', 'Headingley']); assert.deepEqual(await again(), ['Lisbon', 'Leeds', 'Headingley']);
+  await letGo([{ name: 'Leeds', lat: 53.8, lon: -1.55 }], notes); assert.deepEqual(now(), ['Lisbon', 'Headingley']); assert.deepEqual(await again(), ['Lisbon', 'Headingley']); assert.equal((await left(notes)).length, 1, 'so it isn’t cleared away either'); await letGo([{ name: 'Lisbon', lat: 38.72, lon: -9.14 }], notes); assert.deepEqual(await again(), ['Headingley']);
+  // (one kept there since is news, but for whoever answered for all of them before)
+  await letGo(spots.value, notes); assert.deepEqual(await again(), []); w.small.setItem('wx:places', JSON.stringify([LEEDS, { name: 'Girona', lat: 41.98, lon: 2.82 }])); assert.deepEqual(await again(), ['Girona']); await notes.set('places said', true); assert.deepEqual(await again(), []); assert.deepEqual(await left(notes), []);
+});
+/** An account as InFlite keeps it: what's removed for good leaves an empty row, and an old request makes nothing of it. */
+function account(who = WHO) {
+  const rows = new Map<string, Item>(), queue: (() => void)[] = []; let asked: Record<string, number> = {}, n = 0; const all = () => [...rows.values()].filter((i) => !i.deleted), stamp = () => new Date(Date.now() + ++n).toISOString();
+  const put = (id: string, x: object) => { rows.set(id, { ...rows.get(id)!, ...x, updated: stamp() } as Item); }, make = (p: { id?: string; title: string; data: object }) => { NewItem.parse(p); if (!rows.has(p.id!)) rows.set(p.id!, { ...p, owner: who, space: 'me', version: 1, updated: stamp() } as unknown as Item); return rows.get(p.id!)!; };
+  const x = { on: true, no: '', made: 0, home: null as Spot | null }; return Object.assign(x, { rows, queue, names: () => all().flatMap((i) => i.type === 'place' && i.data.saved ? [i.title] : []).sort(), online() { x.on = true; for (const go of queue.splice(0)) go(); }, bin: (id: string) => { put(id, { deleted: stamp() }); }, purge: (id: string) => { put(id, { title: '', data: { lat: 0, lon: 0, saved: false }, deleted: stamp() }); }, put,
+    a: { who, there: async () => x.on && !queue.length ? { places: all(), home: x.home } : null, here: async () => ({ places: all(), home: x.home }), make: async (p) => { x.made++; if (p.title === x.no) throw new Error('refused'); if (x.on) return make(p as never); queue.push(() => { make(p as never); }); return null; },
+      save: async (id) => { put(id, { data: { ...rows.get(id)!.data, saved: true } }); }, restore: async (id) => { const i = rows.get(id)!; if (!i.title) return false; put(id, { deleted: undefined }); return true; }, asked: async () => asked, ask: async (to) => { asked = to; } } as Account });
+}
+const HERE = { name: 'Leeds', lat: 53.8, lon: -1.55 }, ALSO = { ...HERE, name: 'Headingley' }, LISBON = { name: 'Lisbon', lat: 38.72, lon: -9.14 };
+/** What's offered of what's on a device, and what's left there after. */
+async function seenTo(w: ReturnType<typeof account>, all: Spot[], not: string[] = []) { let here = all; const offered = await settle(all, not, w.a, (some) => { here = here.filter((s) => !some.includes(s)); }); return [offered.map((s) => s.name), here.map((s) => s.name)]; }
+test('one goes from the device only when the account has it, by the same square and name, or as the one made from it', async () => {
+  const x = account(), id = await idOf(WHO, HERE); assert.deepEqual(await seenTo(x, [HERE, ALSO]), [['Leeds', 'Headingley'], ['Leeds', 'Headingley']]); await add([HERE], x.a); await add([HERE], x.a); assert.equal(x.rows.size, 1); assert.deepEqual(await seenTo(x, [HERE, ALSO]), [['Headingley'], ['Headingley']]);
+  x.put(id, { title: 'Leeds, where Nan lives' }); assert.deepEqual(await seenTo(x, [HERE]), [[], []], 'renamed since'); x.put(id, { title: 'Leeds', data: { lat: 53.9, lon: -1.6, saved: true } }); assert.deepEqual(await seenTo(x, [HERE]), [[], []], 'moved since');
+  // (moved and renamed, it's somewhere else)
+  x.put(id, { title: 'York' }); assert.deepEqual(await seenTo(x, [HERE]), [['Leeds'], ['Leeds']]); await add([HERE], x.a); assert.deepEqual(x.names(), ['Leeds', 'York']); assert.deepEqual(await seenTo(x, [HERE]), [[], []]);
+  // (somebody else's in a space they share isn't theirs to count on; their home is)
+  const y = account(), o = await idOf('acc_other', HERE); await y.a.make({ id: o, type: 'place', title: 'Leeds', data: { lat: 53.8, lon: -1.55, saved: true } }); y.put(o, { owner: 'acc_other' }); assert.deepEqual(await seenTo(y, [HERE]), [['Leeds'], ['Leeds']]); y.home = HERE; assert.deepEqual(await seenTo(y, [HERE, ALSO]), [['Headingley'], ['Headingley']]);
+  // (and while it can't be known they're only not offered)
+  y.on = false; assert.deepEqual(await seenTo(y, [HERE]), [[], ['Leeds']]);
+});
+test('one they said isn’t theirs stays, whatever they have, and isn’t offered to them; it is to the next', async () => {
+  const x = account(), y = account('acc_other'), not = [await idOf(WHO, HERE)]; await x.a.make({ id: 'plc_0', type: 'place', title: 'Leeds', data: { lat: 53.8, lon: -1.55, saved: true } }); assert.deepEqual(await seenTo(x, [HERE, LISBON], not), [['Lisbon'], ['Leeds', 'Lisbon']]); assert.deepEqual(await seenTo(y, [HERE], not), [['Leeds'], ['Leeds']]);
+});
+test('one they’ve undone adding stays, though the account still has it, is offered once it hasn’t, and isn’t added by itself', async () => {
+  const x = account(), id = await idOf(WHO, HERE), gone: string[] = [], go = (some: Spot[]) => { gone.push(...some.map((s) => s.name)); }, names = async () => (await settle([HERE, LISBON], [], x.a, go, () => [id])).map((s) => s.name); await add([HERE, LISBON], x.a); assert.deepEqual(await names(), []); assert.deepEqual(gone, ['Lisbon']);
+  x.put(id, { data: { lat: 53.8, lon: -1.55, saved: false } }); assert.deepEqual(await names(), ['Leeds']); await x.a.ask({ [id]: Date.now() + 6e4 }); assert.deepEqual(await names(), ['Leeds']); assert.deepEqual(x.names(), ['Lisbon']);
+});
+test('one they’d taken off, binned or removed for good is theirs again: once, however often it’s asked, and with no connection too', async () => {
+  for (const offline of [false, true]) for (const how of ['off', 'bin', 'purge', 'purge twice'] as const) {
+    const said = `${how}${offline ? ', offline' : ''}`, x = account(), id = await idOf(WHO, HERE); await add([HERE], x.a); if (how === 'off') x.put(id, { data: { lat: 53.8, lon: -1.55, saved: false } }); else if (how === 'bin') x.bin(id); else x.purge(id); if (how === 'purge twice') { await add([HERE], x.a); x.purge(await idOf(WHO, HERE, id)); } assert.deepEqual(x.names(), []); await new Promise((ok) => setTimeout(ok, 15));
+    x.on = !offline; await Promise.all([add([HERE], x.a), offline ? null : add([HERE], x.a)]); if (offline) { assert.deepEqual(await seenTo(x, [HERE]), [['Leeds'], ['Leeds']], said); x.online(); } assert.deepEqual(await seenTo(x, [HERE]), [[], []], said); assert.deepEqual(x.names(), ['Leeds'], said);
+    // (the same old request again makes nothing of it)
+    const rows = x.rows.size; await x.a.make({ id, type: 'place', title: 'Leeds', data: { lat: 53.8, lon: -1.55, saved: true } }); assert.deepEqual([x.names(), x.rows.size], [['Leeds'], rows], said);
+  }
+});
+test('added with no connection, then removed on another device before this one looked: it stays removed, and stays here', async () => {
+  for (const how of ['bin', 'purge', 'off'] as const) { const x = account(), id = await idOf(WHO, HERE); x.on = false; await add([HERE], x.a); await new Promise((ok) => setTimeout(ok, 5)); x.online(); if (how === 'off') x.put(id, { data: { lat: 53.8, lon: -1.55, saved: false } }); else x[how](id); assert.deepEqual(await seenTo(x, [HERE]), [['Leeds'], ['Leeds']], how); assert.deepEqual(x.names(), [], how); const { made } = x; await seenTo(x, [HERE]); assert.equal(x.made, made, 'and it’s asked once'); }
+});
+test('one that’s refused is the only one that stays, and it’s said', async () => { const x = account(); x.no = 'Headingley'; await assert.rejects(add([HERE, ALSO, LISBON], x.a), /refused/); const made = x.made; assert.deepEqual(await seenTo(x, [HERE, ALSO, LISBON]), [['Headingley'], ['Headingley']]); assert.equal(x.made, made, 'it isn’t asked again by itself'); x.no = ''; await add([ALSO], x.a); assert.deepEqual(await seenTo(x, [ALSO]), [[], []]); });

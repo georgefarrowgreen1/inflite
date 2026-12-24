@@ -22,10 +22,11 @@ import { settingViews } from './settings.ts';
 import { shareViews } from './shares.ts';
 import { sourceViews } from './sources.ts';
 import { tickViews } from './tick.ts';
+import { totalViews } from './totals.ts';
 import { weekViews } from './week.ts';
 import { workoutViews } from './workouts.ts';
 
 export const fitnessViews = {
-  ...onceHere({ ...arriveViews, ...sameViews, ...byteViews, ...activityViews, ...recordViews, ...sendViews, ...sourceViews, ...numberViews, ...nightViews, ...progressViews, ...goalViews, ...gearViews, ...raceViews, ...settingViews, ...planViews, ...sessionViews, ...workoutViews, ...tickViews, ...shareViews }, notYet, newHere),
+  ...onceHere({ ...arriveViews, ...sameViews, ...byteViews, ...activityViews, ...recordViews, ...totalViews, ...sendViews, ...sourceViews, ...numberViews, ...nightViews, ...progressViews, ...goalViews, ...gearViews, ...raceViews, ...settingViews, ...planViews, ...sessionViews, ...workoutViews, ...tickViews, ...shareViews }, notYet, newHere),
   ...nowViews, ...weekViews,
 };

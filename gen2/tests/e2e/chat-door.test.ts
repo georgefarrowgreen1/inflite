@@ -38,7 +38,7 @@ const ENTRY = `import { at, go } from './app/src/router.ts'; import { home, home
 let b: Browser, files: Map<string, Uint8Array>, html = ''; const out = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), 'door-'));
 before(async () => {
   const [js, css] = await Promise.all([
-    build({ absWorkingDir: root, stdin: { contents: ENTRY, resolveDir: root, loader: 'ts' }, bundle: true, splitting: true, format: 'esm', target: 'es2022', jsx: 'automatic', jsxImportSource: 'preact', define: { INFLITE_VERSION: '"0"' }, outdir: '/a', chunkNames: '[name]-[hash]', write: false, plugins: [facts, pretend], external: ['/hive/*', '/chats/*', '/gen1/*'], logLevel: 'error' }),
+    build({ absWorkingDir: root, stdin: { contents: ENTRY, resolveDir: root, loader: 'ts' }, bundle: true, splitting: true, format: 'esm', target: 'es2022', jsx: 'automatic', jsxImportSource: 'preact', define: { INFLITE_ALONE: '""', INFLITE_VERSION: '"0"' }, outdir: '/a', chunkNames: '[name]-[hash]', write: false, plugins: [facts, pretend], external: ['/hive/*', '/chats/*', '/gen1/*'], logLevel: 'error' }),
     build({ stdin: styles(), bundle: true, write: false, logLevel: 'error' })]);
   files = new Map(js.outputFiles.map((f) => [f.path, f.contents])); html = `<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>InFlite</title><style>${css.outputFiles[0]!.text}</style></head><body><div id="app"></div><script type="module" src="/a/stdin.js"></script></body></html>`;
   b = await launch();

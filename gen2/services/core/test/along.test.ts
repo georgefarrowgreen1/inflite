@@ -32,6 +32,10 @@ test('places in one square of the forecast ask once, and so does anyone who asks
 test('where they ride is only ever told to within a few kilometres', async () => {
   await online(sky(), async (asked) => { await along(envWith(), { day: TODAY, spots: [{ lat: 50.81234, lon: -.12345 }] }); assert.doesNotMatch(asked.join(' '), /81234|12345/); });
 });
+test('all of a way is put right by what’s usually wrong where it starts, or none of it is', async () => {
+  await online(sky(undefined, Z, { temp: () => 10 }), async () => { const by = (n: number) => JSON.stringify({ by: { temp: Array(8).fill(n), wind: 1 } }), temps = async (kept: [lat: string, n: number][], from = spots(3)) => { const env = envWith(); for (const [lat, n] of kept) await env.DB.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3)').bind(`record:${lat},-0.10`, by(n), Date.parse(NOW) + 864e5).run(); return (await along(env, { day: '2026-12-25', spots: from })).spots.map((s) => s.hours[9]!.temp); };
+    assert.deepEqual(await temps([['50.80', 2], ['50.90', -3]]), [8, 8, 8]); assert.deepEqual(await temps([['50.90', -3]]), [10, 10, 10], 'the start has none'); });
+});
 test('today is the whole day, and tells the same story for this hour as the weather screen', async () => {
   await online(sky(undefined, Z, { temp: (h: number) => h }), async () => { const { hours } = (await along(envWith(), { day: TODAY, spots: spots(1) })).spots[0]!; assert.equal(hours.length, 24); assert.deepEqual(['07:00', '08:00', '09:00'].map((t) => hours.find((h) => h.time === t)!.temp), [7, 12, 9], 'what’s measured now, for the hour it is'); });
 });

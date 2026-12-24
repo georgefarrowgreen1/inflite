@@ -72,7 +72,7 @@ test('what’s become of a part is told by its own file and every one it can’t
 
 /** sw.js as a browser runs it, with a network of our own. */
 function worker(net: (url: string) => Promise<Response>, online = true) {
-  const on: Record<string, (e: unknown) => void> = {}, src = readFileSync(join(import.meta.dirname, '../public/sw.js'), 'utf8').replace('__FILES__', '[]'), asked: string[] = [];
+  const on: Record<string, (e: unknown) => void> = {}, src = readFileSync(join(import.meta.dirname, '../public/sw.js'), 'utf8').replace("'__APP__'", '"InFlite"').replace('__FILES__', '[]'), asked: string[] = [];
   const self = { addEventListener: (t: string, f: (e: unknown) => void) => { on[t] = f; }, navigator: { onLine: online }, registration: { waiting: null } }, caches = { match: async () => undefined }, fetch = (r: { url: string }) => { asked.push(r.url); return net(r.url); };
   new Function('self', 'caches', 'fetch', 'location', 'setTimeout', src)(self, caches, fetch, { origin: 'https://in.example' }, (go: () => void) => { setImmediate(go); });
   return { asked, get: (path: string) => new Promise<Response>((ok, no) => { on.fetch!({ request: { method: 'GET', mode: 'cors', url: `https://in.example${path}` }, respondWith: (p: Promise<Response>) => { p.then(ok, no); } }); }) };
@@ -87,7 +87,7 @@ test('the service worker asks once more before it says that a file can’t be ha
 
 /** sw.js being installed, with these files, a network of our own and what other versions kept. */
 function installs(files: string[], net: (path: string) => Response, { before = {}, part = () => {} }: { before?: Record<string, Record<string, string>>; part?: () => void } = {}) {
-  const all = new Map(Object.entries(before).map(([k, v]) => [k, new Map(Object.entries(v))])), src = readFileSync(join(import.meta.dirname, '../public/sw.js'), 'utf8').replace('__FILES__', JSON.stringify(files)).replace('__VERSION__', 'new'), waited: number[] = [], did: string[] = [], on: Record<string, (e: unknown) => void> = {};
+  const all = new Map(Object.entries(before).map(([k, v]) => [k, new Map(Object.entries(v))])), src = readFileSync(join(import.meta.dirname, '../public/sw.js'), 'utf8').replace("'__APP__'", '"InFlite"').replace('__FILES__', JSON.stringify(files)).replace('__VERSION__', 'new'), waited: number[] = [], did: string[] = [], on: Record<string, (e: unknown) => void> = {};
   const caches = { has: async (k: string) => all.has(k), delete: async (k: string) => all.delete(k), keys: async () => [...all.keys()], match: async (f: string) => { for (const c of all.values()) if (c.has(f)) return new Response(c.get(f)); return undefined; }, open: async (k: string) => { const c = all.get(k) ?? new Map<string, string>(); all.set(k, c); return { put: async (f: string, r: Response) => { c.set(f, await r.text()); } }; } };
   const self = { addEventListener: (t: string, f: (e: unknown) => void) => { on[t] = f; }, navigator: { onLine: true }, registration: { active: null }, skipWaiting: async () => { did.push('taken over'); } };
   new Function('self', 'caches', 'fetch', 'location', 'setTimeout', 'importScripts', src)(self, caches, async (f: string) => net(f), { origin: 'https://in.example' }, (go: () => void, ms: number) => { waited.push(ms); setImmediate(go); }, part);

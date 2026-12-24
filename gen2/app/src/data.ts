@@ -47,6 +47,7 @@ import { signal } from '@preact/signals';
 import type { AnswerOf, Item, RouteName } from '@inflite/contract';
 import { CallFailed, addressOf, caller, failed, keyOf, live, openDb, store, type Args, type Ask, type Change, type Extra, type RouteOptions, type Store, type TabNote } from '@inflite/client';
 import { say, typedHere, unsay } from '@inflite/ui'; import type {} from '@inflite/ui/opening.ts';
+import { ALONE } from './alone.ts';
 import { load, loadWith, look } from './load.ts';
 import type { Far, To } from './parts/files-going.ts';
 export { addressOf, CallFailed, failed, messages, newId, patched, type Change, type Patch, type Problem, type Me } from '@inflite/client';
@@ -69,7 +70,7 @@ shop = store({
   out(whose, how) { state.value = 'out'; stream.stop(); void emptied(); if (whose && how) void filesLeft(whose, how); },
 });
 /** This browser's own address for notifications is ended, as it was for whoever's gone, and what was said to them is taken down (public/sw.js). */
-const hushed = () => void navigator.serviceWorker?.getRegistration().then(async (r) => { r?.active?.postMessage?.({ t: 'out' }); await (await r?.pushManager?.getSubscription())?.unsubscribe(); }).catch(() => {});
+const hushed = () => void navigator.serviceWorker?.getRegistration().then(async (r) => { r?.active?.postMessage?.({ t: 'out' }); if (ALONE) return (await load.quietly(() => import('./notices.ts'))).hush(); await (await r?.pushManager?.getSubscription())?.unsubscribe(); }).catch(() => {});
 /** What the first generation's modules and Hive keep on this device for whoever is signed in, and its way of being told things.
  *  (Hive's model and settings are the device's own.) */
 async function emptied() {
@@ -180,8 +181,9 @@ export async function open(): Promise<void> {
 
 /* ---- reading ---- */
 export interface Read<T> { data: T | undefined; error: CallFailed | null; waiting: boolean; stale: boolean; at: number; refresh(): Promise<void> }
+// (what was asked for before it was known who's here is forgotten with whoever it might have been for, so it's asked for again)
 export function useRoute<N extends RouteName>(name: N, ask: Ask<N> | null, o: RouteOptions & { hold?: boolean } = {}): Read<AnswerOf<N>> {
-  const key = ask && keyOf(name, ask), at = useMemo(() => ask && shop.route(name, ask as Ask<N> & Extra, o), [key]), last = useRef<AnswerOf<N> | undefined>(undefined);
+  const key = ask && keyOf(name, ask), at = useMemo(() => ask && shop.route(name, ask as Ask<N> & Extra, o), [key, me.value?.account]), last = useRef<AnswerOf<N> | undefined>(undefined);
   useEffect(() => at?.use(), [at]);
   const data = at?.data.value; if (data !== undefined) last.current = data;
   const held = data === undefined && o.hold ? last.current : data;

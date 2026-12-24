@@ -8,7 +8,7 @@
 // It won't put a site back, by hand or by itself, to a version that would spoil what's kept there now (tools/floor.mjs). --anyway is for the owner alone: it does, and says what will go wrong.
 // Databases come first: a migration only ever adds, so the version that's running keeps working (tools/test/release.test.ts holds them to it).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, join, resolve } from 'node:path'; import { setTimeout as wait } from 'node:timers/promises';
-import { ALONE, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { below, exact, FIRST, FLOORS, order, reasons, says } from './floor.mjs'; import { list, look, lookAlone, migrations } from './ready.mjs'; import { root } from './source.mjs'; import { changed, placeOf, tooFar, zone } from './zone.mjs';
+import { ALONE, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { below, exact, FIRST, FLOORS, order, reasons, says } from './floor.mjs'; import { list, look, lookAlone, migrations } from './ready.mjs'; import { root } from './source.mjs'; import { NEWEST, changed, placeOf, tooFar, zone } from './zone.mjs';
 
 export const stored = (site, which = SERVICES) => which.filter((s) => site.services[s].d1_databases?.length && migrations(s).length);
 /** This release's own number. */
@@ -89,7 +89,7 @@ export async function goBack(site, kept, { run = wrangler, say = console.log, ch
     if (!anyway) { say(`It can’t go back to ${to}. The oldest it can go back to is ${stops[0].version}:\n${reasons(stops)}\nNothing was changed. Put it right with a new release instead.`); return false; }
     say(`Going back to ${to} all the same, as you asked. This is what goes wrong:\n${reasons(stops)}`);
   }
-  const far = await tooFar(site, kept, laid); if (far) { say(anyway ? `Going back all the same, as you asked. ${far}` : `${far}\nNothing was changed.`); if (!anyway) return false; }
+  const far = await tooFar(site, kept, laid, { fetch: get, say }); if (far) { say(anyway ? `Going back all the same, as you asked. ${far}` : `${far}\nNothing was changed.`); if (!anyway) return false; }
   const here = await placeOf(site, get); elsewhere(site, here, say);
   const left = await back(site, was, { run, say }); if (left.length) { say(`Couldn’t put back ${list(left)}. Do it by hand in each one’s folder: npx wrangler rollback`); return false; }
   const w = await check(here, { release: kept.services ? exact(kept.release) : null }); await note(site, run, say, !w, to, `Went back${seen.length ? ` from ${seen.at(-1)}` : ''}. ${w ?? ''}`.trim()); say(w ? `Every part was put back, and it’s still not right. ${w}` : `${here.origin} answers, and is ${to} again.`); return !w;
@@ -98,7 +98,7 @@ export async function goBack(site, kept, { run = wrangler, say = console.log, ch
 const laidNow = (site) => zone(site).routes().catch(() => null);
 /** A whole release. Returns whether it's out; if it isn't, what was running before is running again, unless that would spoil what's kept there now. Either way, it says if any route changed meanwhile. */
 export async function release(site, { laid = laidNow, say = console.log, ...o } = {}) {
-  const had = await laid(site); if (!had) say('What’s laid over the older addresses couldn’t be read, so --back would refuse to go to anything from before 2.5. This sign-in to Cloudflare needs Workers Routes: Edit and Zone: Read on inflite.ai.');
+  const had = await laid(site); if (!had) say(`What’s laid over the older addresses couldn’t be read, so --back may refuse to go to anything from before ${NEWEST}. This sign-in to Cloudflare needs Workers Routes: Edit and Zone: Read on inflite.ai.`);
   const out = await send(site, { ...o, say }), odd = out || had ? changed(had, await laid(site)) : null; if (odd) say(odd); return out;
 }
 async function send(site, { run = wrangler, say, ready = look, check = settled, version = built, keep = () => {}, note: why, number = NUMBER, fetch: get = fetch, floors = FLOORS, anyway = false } = {}) {

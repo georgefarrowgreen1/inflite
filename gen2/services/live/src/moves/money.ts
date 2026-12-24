@@ -164,7 +164,7 @@ export const money: Mover = {
       await h.halt(MARKETS); const homes = async () => (await asking(h.env.CORE, actor, 'source.homes')).body.homes;
       if ((await homes()).some((x) => x.part === MARKETS)) { if (!was(r).closed) await lastRead(h, actor); const written = writtenOf(await homes()) ?? null; return await wakeOlder(h.env, h.d, actor, 'money') ? { step: 'give', was: { written }, again: 0 } : { again: MIN }; }
     } else { const { body, touched } = await asking(h.env.CORE, actor, 'source.back', { body: { connector: MARKETS, limit: 200 } }); await h.spread(touched); if (body.left) return { again: 0 }; }
-    await allAgain(h); h.ring(`sync:${MARKETS}`, h.d.now()); return { state: 'back', step: 'send', note: null, needs: null, was: { ask: null }, again: null };
+    await allAgain(h); h.ring(`sync:${MARKETS}`, h.d.now()); return { state: 'back', step: 'send', note: null, needs: null, was: { ask: null, left: null }, again: null };
   },
   /** Either what to do with those the older one says have gone; or whether their own buys are right ('keep'), or the older one's number. */
   async answer(h, actor, r, gone) {

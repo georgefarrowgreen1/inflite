@@ -4,7 +4,7 @@
 //
 //   join({ invite, name })        → { me, recovery? }    recovery: this device's passkey can't hold the key, so this code is the only way
 //                                                         back in. Show it, and don't go on until it's been written down
-//   signIn()                      → { me, key }          with a passkey
+//   signIn(told)                  → { me, key }          with a passkey. `told` hears as soon as they're in
 //   carryOn(as?)                  → { me, key, first }   with the InFlite account this browser is already signed in to. `as`: only if it's this person's
 //   askPhone(told)                → { url, number, expires, done, stop }     shows a QR code here; `done` settles once the phone agrees
 //   lookQr(id, key) / answerQr()  the phone's side
@@ -157,10 +157,10 @@ export async function join({ invite, name }: { invite: string; name: string }): 
   const { me: who } = await anew(() => call('join.finish', { body: { ceremony: start.ceremony, credential: p.credential, wraps: [wrap], keys: k.keys, sealed: k.sealed, zone: zone(), device: deviceName() } }));
   return { ...await entered(who, k.sealed, { ak, epoch: 1, sealed: k.sealed }), ...(code ? { recovery: code } : {}) };
 }
-export async function signIn(): Promise<Entered> {
+export async function signIn(/** they're in: their key may still take a moment */ told?: (r: Entered) => void): Promise<Entered> {
   const start = await call('signin.start', { body: { purpose: 'signin' } }), p = await use(options(start.options));
   const r = await anew(() => call('signin.finish', { body: { ceremony: start.ceremony, credential: p.credential, device: deviceName(), zone: zone() } }));
-  const e = { ...await entered(r.me, r.sealed, await withPasskey(p, r.wraps, r.sealed)), first: r.first }; remember(p);
+  const e = { ...await entered(r.me, r.sealed, await withPasskey(p, r.wraps, r.sealed)), first: r.first }; remember(p); told?.(e);
   // (a passkey from the first generation: the one tap is enough to set the account key up too)
   return e.key === 'none' && p.prf ? { ...e, key: (await setUpKey().catch(() => null)) ? 'open' : 'none' } : e;
 }

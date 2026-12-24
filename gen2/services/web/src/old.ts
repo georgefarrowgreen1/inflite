@@ -1,5 +1,6 @@
 // What the first generation's own pages and workers ask of inflite.ai once this InFlite answers there, and which address
 // someone is at when there's more than one.
+import type { Alone } from '@inflite/contract/alone.ts';
 import type { Env, World } from './env.ts';
 import { RELEASE } from './openapi.ts';
 
@@ -15,6 +16,10 @@ export async function movedTo(env: Pick<Env, 'ORIGIN' | 'SEND_ON'>): Promise<str
 const HOME = new Set(['inflite.ai', '1.2-next.inflite.ai', 'home.localhost']);
 /** Whether that's where they are. (`own` is only ever one of ours, so until that address is, nobody's there) */
 export const atHome = (own: string) => HOME.has(new URL(own).hostname);
+/** Which app that address is, when it's one by itself, or null: all of InFlite's there. */
+export function aloneAt(env: Pick<Env, 'ALONE'>, own: string): Alone | null { return (env.ALONE ?? '').split(',').some((x) => x.trim() === `${own}=weather`) ? 'weather' : null; }
+/** Whether the first generation answered there once, and may again: nothing said there may outlast that. */
+export const mayGoBack = (env: Pick<Env, 'ALONE'>, own: string) => atHome(own) || aloneAt(env, own) !== null;
 
 /** Each of its apps had a worker of its own once, over its own folder, and one of those is asked before ours is. What each called what it kept. */
 const KEPT: Record<string, string> = { weather: 'wx-', fitness: 'fitness-app-', markets: 'markets-app-', chats: 'inflight-shell', mail: 'mail-app-', status: '' };
@@ -33,15 +38,15 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 })()));
 `;
 const answer = (body: string, type: string, status = 200, more: Record<string, string> = {}) => new Response(body, { status, headers: { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store', ...more } });
-/** What the first generation's pages and workers go on asking for on devices that still have them, at inflite.ai alone. Null for all the rest, which is a page's.
+/** What the first generation's pages and workers go on asking for on devices that still have them, at an address that was its own. Null for all the rest, which is a page's.
  *  Nothing's kept by a browser or for good, as the address may be given back. */
 export function old(w: World, r: Request): Response | null {
-  if (!atHome(w.own)) return null; const p = new URL(r.url).pathname, read = r.method === 'GET' || r.method === 'HEAD';
+  if (!mayGoBack(w.env, w.own)) return null; const p = new URL(r.url).pathname, read = r.method === 'GET' || r.method === 'HEAD';
   // (a page of its own that's open keeps what it couldn't send while it's told to wait. Told anything else, it would call that a failure, or empty itself.
   // Nobody's asked who they are, and nothing's counted, so that this is all it's ever told)
   // (Chat's client, which this InFlite still runs for anyone whose chats have gone back, asks by the same names: a sign-in that's no sign-in of anybody's, which only
   // app/src/chat-gen1.ts gives it, says it's that one. It's then asked who they are like everything else that goes through)
-  if (p.startsWith('/api/pigeon/') && r.headers.get('authorization') === 'Bearer the-front-door-has-it') return null;
+  if (atHome(w.own) && p.startsWith('/api/pigeon/') && r.headers.get('authorization') === 'Bearer the-front-door-has-it') return null;
   if (p === '/api' || p.startsWith('/api/')) { r.body?.cancel().catch(() => {}); return answer('{"error":"InFlite has changed. Close it and open it again."}', 'application/json', 503, { 'retry-after': '3600' }); }
   if (!read) return null;
   // (what that page looks at to see whether there's a newer one, before it asks our worker to take over: app/public/sw.js)

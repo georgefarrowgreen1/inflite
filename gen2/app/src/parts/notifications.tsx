@@ -6,7 +6,7 @@ import type { AnswerOf } from '@inflite/contract';
 import { call, load, me, online, refresh, useRoute, type Read } from '../data.ts';
 import { AmountsRow } from './amounts-row.tsx';
 import { Trouble, useDoing, useLatest } from './doing.tsx';
-import { KINDS, deviceSaid, groupsOf, hoursOf, testSaid, wentSaid, type Missed, type Mutable, type Notices } from './notified.ts';
+import { KINDS, deviceCalled, deviceSaid, groupsOf, hoursOf, testSaid, wentSaid, type Missed, type Mutable, type Notices } from './notified.ts';
 import { useMayMail } from './may-mail.tsx';
 import { useNow } from './now.ts';
 import { NeedsConnection, Ready } from './state.tsx';
@@ -44,7 +44,7 @@ function Devices({ of }: { of: Read<Notices> }) {
   const send = () => { asked.current = true; arrived(false); set(null); void test.run(async () => { set((await call('push.test')).devices); await again(); }); }, some = of.data?.devices.some((d) => d.state !== 'lost');
   return <div><Label end={some && <Button kind="plain" disabled={!!test.busy || !online.value} onClick={send}>{test.busy ? 'Sending' : 'Send a test'}</Button>}>Your devices</Label>
     <Ready of={of} what="The list of your devices" lines={2} empty={(d) => !d.devices.length} none={<Empty title="No device gets notifications yet">Turn notifications on here, and on the phone you keep with you.</Empty>}>{({ devices }) => <Stack gap={2}>
-      <Rows>{devices.map((d) => { const t = went?.find((x) => x.id === d.id), here = d.here; return <Row key={d.id} wrap title={d.name} detail={t ? `${here ? 'This device. ' : ''}${wentSaid(t.went, here, came)}` : deviceSaid(d, clock)} end={!here && d.state !== 'ok' ? <Button kind="plain" label={`Remove ${d.name}`} disabled={!!off.busy || !online.value} onClick={() => { void off.run(async () => { await call('push.off', { body: { endpoint: d.id } }); await again(); }, d.id); }}>{off.busy === d.id ? 'Removing' : 'Remove'}</Button> : undefined} />; })}</Rows>
+      <Rows>{devices.map((d) => { const t = went?.find((x) => x.id === d.id), here = d.here; return <Row key={d.id} wrap title={deviceCalled(d)} detail={t ? `${here ? 'This device. ' : ''}${wentSaid(t.went, here, came)}` : deviceSaid(d, clock)} end={d.weather && d.state === 'ok' ? <Button kind="plain" label={d.weather === 'left' ? `Tell ${d.name} of rain and warnings too` : `Leave rain and warnings to Weather on ${d.name}`} disabled={!!off.busy || !online.value} onClick={() => { void off.run(async () => { await call('push.also', { body: { id: d.id, also: d.weather === 'left' } }); await again(); }, d.id); }}>{d.weather === 'left' ? 'Tell it too' : 'Leave it to Weather'}</Button> : !here && d.state !== 'ok' ? <Button kind="plain" label={`Remove ${deviceCalled(d)}`} disabled={!!off.busy || !online.value} onClick={() => { void off.run(async () => { await call('push.off', { body: { endpoint: d.id } }); await again(); }, d.id); }}>{off.busy === d.id ? 'Removing' : 'Remove'}</Button> : undefined} />; })}</Rows>
       <Text size={2} tone="mut" live>{went ? testSaid(went, came && went.some((x) => devices.some((d) => d.here && d.id === x.id))) : ''}</Text>{some && <NeedsConnection>Sending a test needs a connection.</NeedsConnection>}</Stack>}</Ready><Trouble of={test.error ?? off.error} /></div>;
 }
 

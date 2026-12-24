@@ -29,7 +29,7 @@ const unsureOf = (actor: Actor, had: Kept | null, places: Place[]) => !!actor.ge
 /** What they've chosen, of the places that are still theirs. With nothing chosen, only the places come back. */
 export async function chosenBy(env: Env, actor: Actor, now: number): Promise<{ choices: Choices; places: Place[]; unsure: boolean; left: boolean }> {
   const [had, places] = await Promise.all([keptOf(env.DB, actor.account), theirPlaces(env, actor, now)]), unsure = unsureOf(actor, had, places), still = (keys: string[] = []) => keys.filter((k) => places.some((p) => p.key === k) || unsure && k === 'home');
-  return { places, unsure, left: !!had?.left, choices: { rain: still(had?.rain), warn: still(had?.warn), outings: had?.outings ?? USUAL, also: had?.also ?? [], roofs: had?.roofs ?? [], sun: !!had?.sun && !!had.roofs?.length } };
+  return { places, unsure, left: !!had?.left, choices: { rain: still(had?.rain), warn: still(had?.warn), outings: had?.outings ?? USUAL, also: had?.also ?? [], roofs: had?.roofs ?? [], sun: !!had?.sun && !!had.roofs?.length, commute: had?.commute ?? null, page: had?.page ?? null } };
 }
 /** Whether they've ever chosen to be told of anything, which is all that has to be read for someone who hasn't. */
 export const choseAny = async (db: D1Database, account: string) => { const had = await keptOf(db, account); return !!(had?.rain?.length || had?.warn?.length || had?.sun && had.roofs?.length); };
@@ -84,12 +84,12 @@ const NOT_YET = 'Your places haven’t come across yet. Once they have, you can 
 export const choiceViews: Pick<Handlers<'core', Env>, 'weather.choices' | 'weather.choose' | 'weather.bring'> = {
   'weather.choices': (c) => answer(c.env, c.actor, +c.now),
   async 'weather.choose'(c) {
-    const { rain, warn, outings, also, roofs, sun } = c.body, now = +c.now, [had, places] = await Promise.all([keptOf(c.env.DB, c.actor.account), theirPlaces(c.env, c.actor, now)]), unsure = unsureOf(c.actor, had, places);
+    const { rain, warn, outings, also, roofs, sun, commute, page } = c.body, now = +c.now, [had, places] = await Promise.all([keptOf(c.env.DB, c.actor.account), theirPlaces(c.env, c.actor, now)]), unsure = unsureOf(c.actor, had, places);
     // (one that was theirs and has gone is let go of. One that never was isn't here, as far as they're told)
     const theirs = (keys: string[], before: string[] = []) => once(keys).filter((k) => { if (places.some((p) => p.key === k)) return true; if (before.includes(k)) return unsure && k === 'home'; throw k === 'home' ? new Refused('cannot', 'Set your home first, then choose what to be told about it.') : new Refused('not_found', 'That place isn’t here any more.'); });
     // (or it would stop there, with nothing here to tell them of)
     if (sun && !(roofs ?? had?.roofs)?.length) throw new Refused('cannot', 'Add your solar panels first, then choose to be told about them.');
-    await put(c.env.DB, c.actor.account, now, { ...rain && { rain: theirs(rain, had?.rain) }, ...warn && { warn: theirs(warn, had?.warn) }, ...outings && { outings: once(outings) }, ...also && { also: once(also) },
+    await put(c.env.DB, c.actor.account, now, { ...rain && { rain: theirs(rain, had?.rain) }, ...warn && { warn: theirs(warn, had?.warn) }, ...outings && { outings: once(outings) }, ...also && { also: once(also) }, ...commute !== undefined && { commute }, ...page !== undefined && { page: page && { order: once(page.order), off: once(page.off) } },
       // (with no panels left there's nothing to be told of, and those they add another day are theirs to say so about)
       ...roofs && { roofs: [...new Map(roofs.map((r) => [r.id, toKm(r)])).values()] }, ...(roofs && !roofs.length ? { sun: false } : sun !== undefined ? { sun } : {}) });
     if (sun) await sunFromHere(c.env, c.actor, now);

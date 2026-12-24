@@ -30,6 +30,9 @@ export type There = AnswerOf<'signin.gen1.look'>;
 export const olderSite = (host: string, app: boolean): string | null => app || host === 'inflite.ai' || host.startsWith('2-next.') ? null : 'https://inflite.ai/auth';
 /** In a tab of its own, so that what they were doing is still here. */
 export const openThere = (site: string) => { window.open(site, '_blank', 'noopener'); };
+/** Weather's own address beside each of InFlite's. Somebody sent from there to carry on here goes back to it: the link has a word, and this is all it can mean. */
+const WEATHER = new Map([...['inflite.ai', '2.inflite.ai'].map((h) => [h, 'https://weather.inflite.ai'] as const), ...['1.2-next.inflite.ai', '2-next.inflite.ai'].map((h) => [h, 'https://1-weather.2-next.inflite.ai'] as const)]);
+export const FROM_WEATHER = '?for=weather', backTo = (host: string, search: string): string | null => new URLSearchParams(search).get('for') === 'weather' ? WEATHER.get(host) ?? null : null;
 const RECENT = 10 * 60e3;
 export const NOT_LATELY = 'You’re signed in there, but not recently enough. Sign out there, then sign in again.', NOBODY = 'InFlite can’t see that you’re signed in there. Sign in with this browser, then come back.';
 /** What to do about whoever's signed in there, for the person who's in here: carry on, say why not, or nothing at all when nobody is.

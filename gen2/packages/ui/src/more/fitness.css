@@ -42,6 +42,9 @@
   .i-fitness-grip { display: grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: 50%; color: var(--mut); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; pointer-events: auto; } .i-fitness-grip[aria-pressed="true"] { background: var(--ink); color: var(--ground); cursor: grabbing; }
 }
 
+.i-fitness-who { display: flex; align-items: center; gap: var(--s4); } .i-fitness-who > div { min-width: 0; display: grid; gap: var(--s1); }
+.i-fitness-who h2 { margin: 0; font-size: var(--t5); line-height: 1.2; letter-spacing: -.02em; font-weight: var(--bold); overflow-wrap: anywhere; }
+
 /* (as tall as what's left of the screen: what's in it scrolls by itself, as a page does) */
 .i-fitness-page { display: block; border: 0; width: 100%; height: calc(100dvh - 110px); margin-bottom: calc(-104px - env(safe-area-inset-bottom)); background: transparent; color-scheme: inherit; }
 .i-fitness-page:not([data-shown]) { position: absolute; visibility: hidden; }

@@ -7,7 +7,7 @@
 //   await give(siteOf('next'), 'home', { ...a.cloudflare, … })    or the command itself, one route after another
 //   await device(a.browser, a.at(a.home))                         someone there, with a browser of their own
 import assert from 'node:assert/strict'; import { execFileSync } from 'node:child_process'; import { mkdtempSync, readFileSync, rmSync } from 'node:fs'; import { request, type IncomingMessage, type OutgoingHttpHeaders } from 'node:http'; import { createServer, request as secure } from 'node:https'; import { connect, type AddressInfo, type Socket } from 'node:net'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import type { Run } from '../../tools/cloud.mjs'; import { HOMES, routesOf, whose, type Laid } from '../../tools/doors.mjs'; import type { Ask, Route } from '../../tools/zone.mjs';
+import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import type { Run } from '../../tools/cloud.mjs'; import { HOMES, routesOf, THEIRS, whose, type Laid } from '../../tools/doors.mjs'; import type { Ask, Route } from '../../tools/zone.mjs';
 import type { Gen1, ServiceName, Stack } from './stack.ts';
 
 /** `who` answered: a Worker of InFlite 2's, or the first InFlite. */
@@ -40,7 +40,8 @@ export const firstAs = (g: Gen1) => async (r: Request): Promise<Response> => {
 };
 
 export async function addresses(s: Stack, site: 'live' | 'next', first: (r: Request) => Promise<Response>): Promise<Addresses> {
-  const dir = mkdtempSync(join(tmpdir(), 'names-')), home = `https://${HOMES[site]}`, own = site === 'live' ? 'https://2.inflite.ai' : 'https://2-next.inflite.ai', port = Number(new URL(s.url).port); let laid: Route[] = [], n = 0;
+  const dir = mkdtempSync(join(tmpdir(), 'names-')), home = `https://${HOMES[site]}`, own = site === 'live' ? 'https://2.inflite.ai' : 'https://2-next.inflite.ai', port = Number(new URL(s.url).port); // (the first InFlite's own Worker has routes over some of its addresses already)
+  const theirs = Object.entries(THEIRS[site]).map(([pattern, script], i): Route => ({ id: `t${i}`, pattern, script })); let laid = theirs, n = 0;
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'k'), '-out', join(dir, 'c'), '-days', '2', '-subj', '/CN=practice.example'], { stdio: 'ignore' });
   const who = (url: string): Asked['who'] => { if (url.startsWith(`${own}/`)) return 'web'; const w = whose(site, url, laid)?.replace(/^inflite2-(next-)?/, ''); return w === 'web' || w === 'doors' ? w : 'first'; };
   // (Miniflare's own way of being told which address it was, and which Worker has it)
@@ -67,6 +68,7 @@ export async function addresses(s: Stack, site: 'live' | 'next', first: (r: Requ
   const zone = (async (to: string, init: RequestInit = {}) => {
     const u = new URL(to), id = u.pathname.split('/').at(-1), body = init.body ? JSON.parse(String(init.body)) as { pattern: string; script?: string } : null; if (u.pathname.endsWith('/zones')) return said([{ id: 'z' }]);
     if (init.method === 'POST') { if (laid.some((r) => r.pattern === body!.pattern)) return said(null, 409); laid = [...laid, { id: `r${++n}`, pattern: body!.pattern, script: body!.script ?? null }]; return said({ id: `r${n}` }); }
+    if (init.method === 'PUT') { laid = laid.map((r) => r.id === id ? { id: r.id!, pattern: body!.pattern, script: body!.script ?? null } : r); return said({ id }); }
     if (init.method === 'DELETE') { laid = laid.filter((r) => r.id !== id); return said({ id }); } return said(laid);
   }) as typeof fetch;
   const run: Run = async (_, service, args) => { try { const db = await s.db(service as ServiceName), { results } = await db.prepare(args.at(-1)!).all(); return { ok: true, out: JSON.stringify([{ results }]), err: '' }; } catch (e) { return { ok: false, out: '', err: (e as Error).message }; } };
@@ -75,7 +77,7 @@ export async function addresses(s: Stack, site: 'live' | 'next', first: (r: Requ
   const browser = await launch({ proxy: undefined, args: ['--no-proxy-server', `--host-resolver-rules=MAP * 127.0.0.1:${at()}`, '--ignore-certificate-errors'] });
   const a: Addresses = {
     home, own, browser, sendsOn: false, asked: [], odd: null, at: (url) => ({ ...s, url }), laid: () => laid as Laid[],
-    lay(step, most) { for (const r of routesOf(site, step).slice(0, most)) if (!laid.some((x) => x.pattern === r.pattern)) laid = [...laid, { id: `r${++n}`, ...r }]; }, back(step) { const off = routesOf(site, step).filter((r) => r.part !== 'stay'); laid = laid.filter((x) => !off.some((r) => r.pattern === x.pattern)); },
+    lay(step, most) { for (const r of routesOf(site, step).slice(0, most)) laid = [...laid.filter((x) => x.pattern !== r.pattern), { id: `r${++n}`, ...r }]; }, back(step) { const off = routesOf(site, step).filter((r) => r.part !== 'stay'); laid = [...laid.filter((x) => !off.some((r) => r.pattern === x.pattern)), ...theirs.filter((t) => off.some((r) => r.pattern === t.pattern))]; },
     cloudflare: { run, fetch: zone, ask, env: { CLOUDFLARE_API_TOKEN: 'nothing-opens-with-this' }, pause: 10 },
     async stop() { await browser.close(); for (const x of held) x.destroy(); server.closeAllConnections(); await new Promise((ok) => server.close(ok)); rmSync(dir, { recursive: true, force: true }); },
   };

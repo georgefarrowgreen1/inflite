@@ -128,7 +128,7 @@ test('when it can’t, it says why and what to do', async () => {
 });
 test('it says when an area can’t be moved on staging yet', () => {
   const said: Said = { area: 'files', did: 'fill', words: null, holds: null, first: null, people: { maya: true, tom: true, ada: true }, noted: {} }, at = (MOVES?: string) => words({ ...site, services: { ...site.services, live: { ...site.services.live!, vars: MOVES === undefined ? {} : { MOVES } } } }, said, { area: 'files', do: 'fill' });
-  assert.match(at(), /Add files:all to MOVES/); assert.match(at('diary:all'), /Add files:all/); assert.doesNotMatch(at('diary:all, files:all'), /MOVES/); assert.match(at(), /Maya, Tom and Ada have joined\.\n/);
+  assert.match(at(), /Add files:ask to MOVES/); assert.match(at('diary:ask'), /Add files:ask/); assert.doesNotMatch(at('diary:ask, files:ask'), /MOVES/); assert.match(at(), /Maya, Tom and Ada have joined\.\n/);
   assert.match(words(site, { ...said, area: 'photo' }, { area: 'photo', do: 'fill' }), /^Filled photo, with files, which it’s part of\./);
 });
 test('sending it says what it would do, stops for what’s missing, and changes nothing until it can be built', async () => {

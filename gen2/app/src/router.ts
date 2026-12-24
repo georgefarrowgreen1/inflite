@@ -10,6 +10,7 @@ import { createContext } from 'preact';
 import { signal } from '@preact/signals';
 import { useContext, useEffect } from 'preact/hooks';
 import type { Place } from '@inflite/ui';
+import { ALONE, NAME, elsewhere } from './alone.ts';
 import { load } from './load.ts';
 
 export type ScreenName = 'welcome' | 'day' | 'week' | 'month' | 'item' | 'people' | 'person' | 'chat' | 'chat-gen1' | 'ask-link' | 'library' | 'bin' | 'note' | 'trip' | 'space' | 'ask' | 'weather' | 'fitness' | 'record' | 'astra' | 'money' | 'mail' | 'settings' | 'connections' | 'access' | 'allow' | 'about' | 'contact' | 'stayed' | 'leaving' | 'not-found';
@@ -46,7 +47,7 @@ export const ways: Way[] = [
   { at: '/weather', screen: 'weather', title: 'Weather', wide: true, open: true }, { at: '/weather/day/:day', screen: 'weather', title: 'Day', beside: '/weather', own: true, open: true }, { at: '/weather/map', screen: 'weather', title: 'Rain map', beside: '/weather', own: true, open: true, params: { map: 'yes' } }, { at: '/weather/*rest', screen: 'weather', title: 'Weather', wide: true, open: true },
   { at: '/fitness', screen: 'fitness', title: 'Fitness', wide: true }, { at: '/fitness/record', screen: 'record', title: 'Record', whole: true },
   // (`is`: which of Fitness's own screens, by the name screens/fitness.tsx has for it. An address never says where anyone is: it stays in the browser's history)
-  ...([['plan', 'Your plan'], ['activities', 'Activities'], ['workouts', 'Workouts'], ['progress', 'Progress'], ['races', 'Races'], ['gear', 'Bikes and shoes'], ['friends', 'Friends'], ['numbers', 'Your numbers'], ['sources', 'Where it comes from'], ['routes', 'Routes']] as const).map(([is, title]) => ofFitness(`/${is}`, is, title)),
+  ...([['plan', 'Your plan'], ['activities', 'Activities'], ['workouts', 'Workouts'], ['progress', 'Progress'], ['races', 'Races'], ['gear', 'Bikes and shoes'], ['friends', 'Friends'], ['numbers', 'Your numbers'], ['sources', 'Where it comes from'], ['routes', 'Routes'], ['ride', 'Ride'], ['you', 'You']] as const).map(([is, title]) => ofFitness(`/${is}`, is, title)),
   ofFitness('/plan/new', 'make-plan', 'Make a plan'), ofFitness('/session/:id', 'session', 'Session', 'plan'), ofFitness('/workouts/new', 'write-workout', 'Write a workout', 'workouts'), ofFitness('/workouts/:id', 'workout', 'Workout', 'workouts'),
   ofFitness('/activities/:id', 'activity', 'Activity', 'activities'), ofFitness('/activities/:id/review', 'review', 'Each effort', 'activities'), ofFitness('/progress/year/:year', 'year', 'The year', 'progress'), ofFitness('/progress/:part', 'part', 'Progress', 'progress'),
   ofFitness('/races/:id', 'race', 'Race', 'races'), ofFitness('/gear/:id', 'one-gear', 'Bikes and shoes', 'gear'), ofFitness('/friends/:space', 'space', 'Friends'), ofFitness('/routes/new', 'route-new', 'Plan a route'), ofFitness('/routes/:id', 'route', 'Route'),
@@ -63,11 +64,11 @@ export const ways: Way[] = [
   ...['about', 'privacy', 'terms', 'status'].map((x): Way => ({ at: `/${x}`, screen: 'about', title: x === 'terms' ? 'Terms' : x === 'privacy' ? 'Privacy' : x === 'status' ? 'Status' : 'About', bare: true, open: true, params: { page: x } })),
 ];
 /** Addresses that are written down elsewhere, or that people guess. */
-export const MOVED: Record<string, string> = { '/trips': '/library?kind=trip', '/notes': '/library?kind=note', '/lists': '/library?kind=list', '/files': '/library?kind=file', '/library/bin': '/bin', '/trash': '/bin', '/mail/box/bin': '/bin?kind=mail', '/storage': '/settings/storage', '/spaces': '/settings/spaces', '/connections': '/settings/connections', '/changes': '/settings/changes', '/chat': '/people', '/chats': '/people', '/markets': '/money', '/fitness/astra': '/astra', '/alerts': '/', '/add': '/new', '/items': '/library', '/settings/account': '/settings', '/mail/standalone': '/mail' };
-/** The first generation named its screens after the #. (Mail had a page of two parts, and so had Chat's way in.) Of ours with one part, only two have anything there; and two things it may carry are read by what they open. (Its Weather called a place's name something else.) */
+export const MOVED: Record<string, string> = { '/trips': '/library?kind=trip', '/notes': '/library?kind=note', '/lists': '/library?kind=list', '/files': '/library?kind=file', '/library/bin': '/bin', '/trash': '/bin', '/mail/box/bin': '/bin?kind=mail', '/storage': '/settings/storage', '/spaces': '/settings/spaces', '/connections': '/settings/connections', '/changes': '/settings/changes', '/chat': '/people', '/chats': '/people', '/markets': '/money', '/fitness/astra': '/astra', '/alerts': '/', '/add': '/new', '/items': '/library', '/settings/account': '/settings', '/mail/standalone': '/mail', ...(ALONE ? { '/': `/${ALONE}` } : {}) };
+/** The first generation named its screens after the #. (Mail had a page of two parts, and so had Chat's way in.) Of ours with one part, only two have anything there; and two things it may carry are read by what they open. (Its Weather called a place's name something else, and by itself had its places at the front of its address.) */
 const NAMED = /^\/(?!join|undo)(\w*|chats\/in|mail\/standalone)\/?(\?[^#]*)?#(?!places=|notify=)|^\/weather\/?\?.*\bname=/;
 /** Whether an address may be one of the first generation's: named like one, or nothing of ours. Where each of those is now is a table (old.ts), fetched only then. */
-export const isOld = (url: string) => NAMED.test(url) || !MOVED[plain(url.split(/[?#]/)[0]!)] && look(url).list.screen === 'not-found';
+export const isOld = (url: string) => NAMED.test(url) || ALONE && url.startsWith('/?') || !MOVED[plain(url.split(/[?#]/)[0]!)] && look(url).list.screen === 'not-found';
 /** What it is now. When that can't be found out, it's the place it was in. */
 const nowAt = (url: string, wanted?: () => boolean) => load.quietly(() => import('./old.ts')).then((m) => m.nowAt(url, wanted)).catch(() => /^\/\w*/.exec(url)![0]);
 // (two slashes at the front would be another site)
@@ -130,7 +131,7 @@ function show(next: Where, back?: Scroll, still?: boolean) {
 }
 /** Goes up each time someone asks for the place they're already in: Day goes back to today. */
 export const again = signal(0);
-const titled = (t: string) => `${t} · InFlite`;
+const titled = (t: string) => ALONE && t === NAME ? t : `${t} · ${NAME}`;
 /** Names the browser's tab after what's on the screen, once it's known. */
 export function useTitle(title: string | null | undefined) { const still = useContext(OnlyShown); useEffect(() => { if (title && !still) document.title = titled(title); }, [title, still]); }
 
@@ -177,6 +178,7 @@ export function go(to: string, o: { replace?: boolean; still?: boolean } = {}): 
 }
 function open(to: string, o: { replace?: boolean; still?: boolean }): void {
   const u = new URL(to, location.href); if (u.origin !== location.origin || !isPlace(u.pathname)) { location.assign(u.href); return; }
+  if (ALONE) { const out = elsewhere(u.pathname); if (out) { location.assign(out + u.pathname + u.search + u.hash); return; } }
   const moved = MOVED[plain(u.pathname)]; if (moved) return open(moved, o);
   const url = plain(u.pathname) + u.search, now = trail(), was = at.peek(), next = look(url, was.under); mark();
   // (the same place again is a way back to the top of it. Days are drawn again there, which would stop a slow scroll short)
@@ -203,6 +205,7 @@ export function linkOf(e: MouseEvent): string | null {
 export async function start(): Promise<void> {
   history.scrollRestoration = 'manual'; const { pathname, hash } = location, was = here() + hash, old = isOld(was), to = old ? await nowAt(was) : plain(pathname) + location.search + hash, path = plain(to.split(/[?#]/)[0]!), s = trail();
   // (one that's still a page of the first generation's: this one is on its way out, so nothing's drawn. When it's where this already is, there's nobody else to ask)
+  if (ALONE) { const out = elsewhere(path); if (out) { location.replace(out + to); await new Promise(() => {}); } }
   if (old && !isPlace(path) && path !== plain(pathname)) { location.replace(to); await new Promise(() => {}); } const moved = MOVED[path] ?? to;
   if (moved !== was || history.state === null) history.replaceState({ n: s.n, under: s.under } satisfies Trail, '', moved);
   at.value = look(here(), trail().under); document.title = titled((at.peek().pane ?? at.peek().list).title);

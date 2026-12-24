@@ -2,7 +2,7 @@
 // It only reads, and only numbers: no name, address or word of anyone's passes through here. tools/ready.mjs shows it and
 // tools/switch.mjs stops for it. What can't be read counts as not being so, since somebody could be cut off by a guess.
 import { existsSync, readFileSync } from 'node:fs'; import { join } from 'node:path';
-import { jsonIn, wrangler } from './cloud.mjs'; import { HOMES, routesOf } from './doors.mjs'; import { jsonc, root } from './source.mjs'; import { atLeast, KNOWS, ownOf } from './zone.mjs';
+import { jsonIn, wrangler } from './cloud.mjs'; import { BY_ITSELF, HOMES, routesOf } from './doors.mjs'; import { jsonc, root } from './source.mjs'; import { atLeast, knowsOf, losesAt, ownOf } from './zone.mjs';
 
 const MIN = 60_000, DAY = 86_400_000, WEEK = 7 * DAY, some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`, ago = (ms) => ms < DAY ? 'today' : ms < 2 * DAY ? 'yesterday' : `${Math.floor(ms / DAY)} days ago`, lasting = (ms) => ms < DAY ? 'less than a day' : some(Math.floor(ms / DAY), 'day');
 export const STATE = join(root, '.state');
@@ -10,12 +10,14 @@ export const STATE = join(root, '.state');
 const PART = { money: 'markets', weather: 'weather', mail: 'mail', chat: 'chat', fitness: 'fitness', astra: 'astra' };
 const kept = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch { return null; } };
 
-/** One question of a database: its rows, [] when nothing's ever been kept there, or null when it couldn't be asked. */
-export const askOf = (site, run) => async (service, sql, db = site.services[service]?.d1_databases[0].database_name) => {
-  const r = await run(site, service, ['d1', 'execute', db, '--remote', '--json', '--command', sql]); return r.ok ? jsonIn(r.out)?.[0]?.results ?? null : /no such table/i.test(r.out + r.err) ? [] : null;
+/** One question of a database: its rows, or null when it couldn't be asked. `none`: what it is when there's no such table, [] unless that would pass for nobody. */
+export const askOf = (site, run) => async (service, sql, db = site.services[service]?.d1_databases[0].database_name, none = []) => {
+  const r = await run(site, service, ['d1', 'execute', db, '--remote', '--json', '--command', sql]); return r.ok ? jsonIn(r.out)?.[0]?.results ?? null : /no such table/i.test(r.out + r.err) ? none : null;
 };
 /** The first InFlite's own accounts: ids alone. Those made there for someone who joined here aren't among them. */
 export const THEIRS = "SELECT id FROM pg_users WHERE delete_at IS NULL AND email NOT LIKE '%@gen2.invalid'";
+/** Whoever has something of their own in its Weather: places and settings, or a device it tells. */
+const OWN_WEATHER = 'SELECT user_id AS id FROM wx_accts UNION SELECT user_id FROM wx_devs WHERE user_id IS NOT NULL', /** Whose has moved, in core's own words (services/core/src/older-left.ts). */ MOVED_WEATHER = "SELECT account AS id FROM crossings WHERE area = 'weather' AND state = 'on'", /** The devices it tells with nobody signed in, who can't be asked for by account. */ NOBODYS = 'SELECT count(*) AS n FROM wx_devs WHERE user_id IS NULL';
 /** Those found there who aren't here. waits: still to be brought. went: they were here and chose to go, so aren't to be brought back, and whether their account there goes on is theirs to say. */
 const FOUND = "SELECT f.gen1, f.done IS NULL AS waits, f.done IS NOT NULL AND f.why = 'left' AS went FROM found f WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.gen1 = f.gen1)";
 /** Whose passkeys work at a site. */
@@ -42,19 +44,23 @@ export async function calls(site, run, enough = 0) {
 /** Where the status page keeps what's broken, once there is one. */
 function statusOf(site, at = join(root, 'services/status/wrangler.jsonc')) { if (!existsSync(at)) return null; const all = jsonc(readFileSync(at, 'utf8')); return (site.env ? all.env[site.env] : all).d1_databases[0].database_name; }
 
-/** Everything that has to be so before a step, as { kind: 'switch' | 'done', what, how? }. 'switch' stops it.
- *  `returns`: the owner has said the return addresses are changed. `mac`: that Astra for Mac signs in here. `state`: where the backup and the practice are noted. */
-export async function before(site, step, { run = wrangler, fetch: get = fetch, now = Date.now(), state = STATE, returns = false, mac = false, status = statusOf(site) } = {}) {
+/** What the owner has let by, by a step, each until when. week: it needn't have been here for a week. without: some may be left with it only in the older one.
+ *  Each is a word of its own, and neither stands for the other. It's written here only once they've said it, knowing what it does. How many people that is never is, as anybody
+ *  can read this: it's typed on the day (--without N), and what's counted is held to it. */
+export const OWNER_SAID = { weather: { week: Date.parse('2026-12-31T09:25:00Z'), without: Date.parse('2026-12-31T09:25:00Z') } };
+/** Everything that has to be so before a step, as { kind: 'switch' | 'note' | 'done', what, how? }. 'switch' stops it, and 'note' only informs.
+ *  `returns`: the owner has said the return addresses are changed. `mac`: that Astra for Mac signs in here. `without`: how many people they've said may be left with it only there. `state`: where the backup and the practice are noted. */
+export async function before(site, step, { run = wrangler, fetch: get = fetch, now = Date.now(), state = STATE, returns = false, mac = false, without = 0, status = statusOf(site), said: word = OWNER_SAID } = {}) {
   const found = [], say = (ok, what, how) => { found.push(ok ? { kind: 'done', what } : { kind: 'switch', what, how }); }, ask = askOf(site, run), live = site.name === 'live', { PARTS, stillThere } = await import('../packages/contract/src/older.ts');
   if (step !== 'settle') routesOf(site, step);
   const moved = async () => { const r = await ask('identity', "SELECT at FROM settings WHERE k = 'moved_at'"); return r && (r[0]?.at ?? 0); };
-  /** Whether nobody still has these parts only there, by what the front door last found (services/web/src/older.ts). A minute's answer, never an old one. */
-  const parts = async (names) => {
+  /** (`may`: how many the owner has said may be left) Whether nobody still has these parts only there, by what the front door last found (services/web/src/older.ts). A minute's answer, never an old one. */
+  const parts = async (names, may = 0) => {
     const rows = await ask('live', 'SELECT part, n, say, at FROM older_seen'); if (!rows) return say(false, 'What’s still only in the older InFlite couldn’t be read.', 'Try again. If it goes on, npm run ready says what’s wrong.');
-    const had = new Map(rows.filter((r) => now - r.at <= 15 * MIN).map((r) => [r.part, r])), silent = names.filter((p) => !had.has(p)), left = names.map((p) => had.get(p)).filter((r) => r && r.n > 0);
+    const had = new Map(rows.filter((r) => now - r.at <= 15 * MIN && r.at - now <= MIN).map((r) => [r.part, r])), silent = names.filter((p) => !had.has(p)), left = names.map((p) => had.get(p)).filter((r) => r && r.n > 0);
     // (nobody's told of a part by its id: its name is the contract's)
     if (silent.length) say(false, `Whether anyone’s ${silent.length === names.length && names.length > 1 ? 'things are' : `${silent.map((p) => stillThere([], []).find((x) => x.part === p)?.say.split(':')[0] ?? p).join(', ')} is`} still only in the older InFlite isn’t known: nothing has said so in the last quarter of an hour.`, 'It’s looked at every ten minutes. Wait for the next, and try again.');
-    for (const r of left) say(false, r.say, 'Settings, People, on the owner’s page says whose, and can move them.'); if (!silent.length && !left.length) say(true, names.length > 1 ? 'Everyone’s things are here.' : 'Everyone’s is here.');
+    const n = left.reduce((sum, r) => sum + r.n, 0), ok = n > 0 && n <= may; for (const r of left) say(ok, `${r.say}${ok ? ' The owner has said to go on all the same.' : ''}`, `Settings, People, on the owner’s page says whose, and can move them.${may ? ` That’s more than the ${may} they said may be left.` : ''}`); if (!silent.length && !left.length) say(true, names.length > 1 ? 'Everyone’s things are here.' : 'Everyone’s is here.');
   };
   const everyone = async () => {
     const away = await ask('identity', FOUND), wait = away?.filter((x) => x.waits), n = wait?.length; if (!away) say(false, 'Whether everyone has been brought here couldn’t be read.', 'Try again.'); else if (n > 0) say(false, `${some(n, 'person', 'people')} in the older InFlite ${n === 1 ? 'hasn’t' : 'haven’t'} been brought here.`, 'Bring everyone on the owner’s page, and move their things.');
@@ -66,10 +72,27 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
       const at = (await ask('identity', "SELECT at FROM settings WHERE k = 'found_at'"))?.[0]?.at; say(at > now - DAY, at > now - DAY ? 'Everyone the stand-in has is here.' : 'Nobody has looked today who’s in the stand-in for the older InFlite.', 'node tools/older/accounts.mjs next looks for who’s there. Then bring them.');
     }
   };
+  /** Who's left with their weather only in the older one: everybody who has any there, less those whose account here has moved it. It's judged here alone, against the owner's one number, whether or not they're here: `parts` knows only of those who are, and not whether they had any. (Ids alone, and only counted. Whoever has left here, or is being removed, has it there too) */
+  const onlyThere = async () => {
+    const [theirs, ours, on] = [await ask('web', OWN_WEATHER, 'bio-db', null), await ask('identity', 'SELECT id, gen1 FROM accounts WHERE gen1 IS NOT NULL AND gone IS NULL', undefined, null), await ask('core', MOVED_WEATHER, undefined, null)]; if (!theirs || !ours || !on) return say(false, 'Who has their weather only in the older InFlite couldn’t be read.', 'This sign-in to Cloudflare has to be able to read bio-db, and InFlite’s own databases. Then try again.');
+    const moved = new Set(on.map((x) => x.id)), here = new Map(ours.map((x) => [x.gen1, x.id])), left = theirs.filter((x) => !moved.has(here.get(x.id))), n = left.length, h = left.filter((x) => here.has(x.id)).length, until = word[step]?.without ?? 0;
+    if (!n) return say(true, 'Nobody has their weather only in the older InFlite.');
+    const what = `${some(n, 'person has', 'people have')} places or notices only in the older Weather, and ${n === 1 ? h ? 'an account here' : 'no account here' : `${h || 'none'} of them ${h > 1 ? 'have' : 'has'} an account here`}.`; if (now < until && n <= without) return found.push({ kind: 'note', what: `${what} The owner has said to go on all the same.` });
+    say(false, what, `${h ? 'For whoever’s here, Settings, People, on the owner’s page can move them. ' : ''}${n > h ? 'Anyone without one has to be brought here first, with their places. ' : ''}Or it’s the owner’s to say, knowing how many. ${now < until ? without ? `That’s more than the ${without} they said.` : 'They’ve said they may be left: add --without N, with how many.' : until ? `Their word on that ended on ${new Date(until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Europe/London' })}.` : ''}`.trim());
+  };
+  const signedOut = async () => {
+    const n = (await ask('web', NOBODYS, 'bio-db'))?.[0]?.n; if (n !== 0) found.push({ kind: 'note', what: n ? `The older Weather also tells ${some(n, 'device')} with nobody signed in. ${n === 1 ? 'It’s' : 'They’re'} not in that count, which is of accounts. ${n === 1 ? 'It goes' : 'They go'} on being told until somebody presses “Turn them off” there.` : 'How many devices the older Weather tells with nobody signed in couldn’t be read. They’re not in that count, which is of accounts.' });
+  };
   const quiet = async () => {
     const [mid, open, down] = [await ask('live', "SELECT count(*) AS n FROM moves WHERE state IN ('moving', 'returning')"), await ask('live', "SELECT count(*) AS n FROM troubles WHERE state = 'open'"), status ? await ask('status', 'SELECT count(*) AS n FROM incidents WHERE ended IS NULL AND real = 1', status) : [{ n: 0 }]];
     say(mid?.[0]?.n === 0, mid?.length ? mid[0].n ? `${some(mid[0].n, 'thing is', 'things are')} being moved, or going back, just now.` : 'Nothing’s in the middle of being moved.' : 'Whether anything’s being moved just now couldn’t be read.', 'Wait until it’s done. The owner’s page says how it’s going.');
     const n = (open?.[0]?.n ?? 0) + (down?.[0]?.n ?? 0); say(open?.length && down?.length && !n, open?.length && down?.length ? n ? 'Something’s wrong with InFlite just now.' : 'Nothing’s known to be wrong with InFlite.' : 'Whether anything’s wrong with InFlite just now couldn’t be read.', 'The owner’s page, or the status page, says what. Put it right first.');
+  };
+
+  /** Whether what's out answers at this step's address, as itself. */
+  const released = async () => {
+    const h = step === 'home' ? HOMES[site.name] : new URL(`https://${routesOf(site, step)[0].pattern}`).host, vars = site.services.web.vars, has = (k) => (vars[k] ?? '').split(',').map((x) => x.trim()), least = knowsOf(step), v = await versionAt(site.origin, get), ok = atLeast(v, least) && has('ALSO').concat(site.origin).includes(`https://${h}`) && (step === 'home' || has('ALONE').includes(`https://${h}=${BY_ITSELF[step]}`));
+    say(ok, !v ? `${site.origin} didn’t say which release it is.` : ok ? `InFlite ${v} is out, and knows ${step === 'home' ? 'both addresses' : h}.` : losesAt(step, v) ? `InFlite ${v} is out. It answers at ${h}, but can lose a place kept only on a device.` : `InFlite ${v} is out, and doesn’t know it’s to answer at ${h}.`, `Release ${least} or later first: node tools/release.mjs ${site.name} --go`);
   };
 
   if (step === 'home') {
@@ -78,9 +101,7 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
       const p = kept(join(state, 'practice.json'))?.home; say(p && now - p < 2 * WEEK, !p ? 'The switch hasn’t been practised on staging.' : now - p < 2 * WEEK ? `It was practised on staging ${ago(now - p)}.` : `It was last practised on staging ${ago(now - p)}.`, 'node tools/practice.mjs home --env next lists what to do. It has to be less than a fortnight old.');
       say(returns, returns ? 'The return addresses have been changed.' : 'Nobody has said that the return addresses are changed.', `At Google, Microsoft and Wahoo, add https://${HOMES.live}/v2/connections/{google,microsoft,wahoo}/back beside the ones there, and set Strava’s callback domain to ${HOMES.live}. Then add --returns-done.`);
     }
-    const v = await versionAt(site.origin, get), both = (site.services.web.vars.ALSO ?? '').split(',').map((x) => x.trim()).concat(site.origin).includes(`https://${HOMES[site.name]}`);
-    say(both && atLeast(v, KNOWS), !v ? `${site.origin} didn’t say which release it is.` : both && atLeast(v, KNOWS) ? `InFlite ${v} is out, and knows both addresses.` : `InFlite ${v} is out, and doesn’t know it’s to answer at ${HOMES[site.name]}.`, `Release ${KNOWS} or later first: node tools/release.mjs ${site.name} --go`);
-    await everyone(); await parts(Object.keys(PARTS)); await quiet();
+    await released(); await everyone(); await parts(Object.keys(PARTS)); await quiet();
   } else if (step === 'status') {
     const day = status ? (await ask('status', 'SELECT min(day) AS day FROM days', status))?.[0]?.day : null, for2 = day && now - Date.parse(day) >= 2 * WEEK; if (live) say(for2, for2 ? 'The new status page has run for a fortnight.' : day ? 'The new status page hasn’t run for a fortnight yet.' : 'Whether the new status page has run for a fortnight couldn’t be read.', 'Leave it running at its own address until it has.');
     // (asked of the one that's out, at the address it has already)
@@ -92,12 +113,15 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
     // (one that hasn't been heard from for sixty days may never be, and it's the same to live: services/live/src/older-left.ts)
     say(waits?.[0]?.n === 0, waits?.length ? waits[0].n ? `${some(waits[0].n, 'device')} still ${waits[0].n === 1 ? 'has' : 'have'} things to send.` : asleep ? `No device has anything left to send, but ${asleep === 1 ? 'one that hasn’t' : `${asleep} that haven’t`} been heard from for 60 days.` : 'No device has anything left to send.' : 'Whether devices still have things to send couldn’t be read.', 'node tools/switch.mjs live --look says how many. They send them when they’re next opened with a connection.');
   } else if (PART[step]) {
-    await parts([PART[step]]);
+    const until = word[step]?.without ?? 0, may = now < until ? without : 0;
+    // (staging's stand-in can't be asked who's in it from here, so there it's by who's here and hasn't moved)
+    if (step in BY_ITSELF) await released(); if (live && step === 'weather') { await onlyThere(); await signedOut(); } else await parts([PART[step]], may);
     // (staging is practised in an afternoon)
     if (live) {
       const r = await ask('live', `SELECT max(done) AS at FROM moves WHERE area = '${step}' AND state = 'moved'`), last = r?.[0]?.at ?? 0, long = step === 'chat' ? 35 * DAY : WEEK, said = step === 'chat' ? '35 days' : 'a week';
       // (what's said in the older Chat still comes here for 35 days, services/chat/src/move/bring.ts: until then somebody may be saying it there)
-      say(r && now - last >= long, !r ? 'When the last of it was moved couldn’t be read.' : now - last >= long ? `It’s been here for ${said} without trouble.` : `The last of it was moved ${ago(now - last)}.`, `Leave it ${said}.`);
+      const been = r && now - last >= long, told = r && !been && now < (word[step]?.week ?? 0);
+      say(been || told, !r ? 'When the last of it was moved couldn’t be read.' : been ? `It’s been here for ${said} without trouble.` : `The last of it was moved ${ago(now - last)}.${told ? ` That’s not ${said}, and the owner has said it needn’t be.` : ''}`, `Leave it ${said}.`);
       if (step === 'chat' || step === 'fitness') { const at = await moved(), { is, since } = at ? await calls(site, run, now - WEEK) : {}, named = is === `https://${HOMES.live}`, ok = at && now - at >= 2 * WEEK && named && since && now - since >= WEEK; say(ok, ok ? `InFlite has called itself ${HOMES.live} for a week.` : !at ? `${HOMES.live} isn’t this InFlite’s yet, or that couldn’t be read.` : !is || !since ? 'What the release that’s out calls itself, and since when, couldn’t be read.' : !named ? `InFlite still calls itself ${new URL(is).host}.` : now - at < 2 * WEEK ? `${HOMES.live} has only been this InFlite’s for ${lasting(now - at)}.` : `InFlite has only called itself ${HOMES.live} for ${lasting(now - since)}.`, `First ${HOMES.live}, a week, a release that calls itself that, and another week (docs/going-live.md).`); }
       // (its door leads to inflite.ai/astra, which only this InFlite has)
       if (step === 'astra') { const at = await moved(); say(at, at ? `${HOMES.live} is this InFlite’s, where the old Astra address leads.` : `${HOMES.live} isn’t this InFlite’s, or that couldn’t be read, and the older one has nothing where the old Astra address leads.`, `First ${HOMES.live} (docs/going-live.md).`); }

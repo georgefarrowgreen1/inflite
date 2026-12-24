@@ -55,3 +55,11 @@ const rainy = (wet: number) => { const n = Math.round(wet * 10); return n < 1 ? 
 export const usualSays = (n: Normal, u: Units) => `The high’s usually ${warmth(n.usual.low, u)} to ${warmth(n.usual.high, u)}. ${rainy(n.wet)}${n.record ? ` Warmest ${warmth(n.record.high.temp, u)} in ${n.record.high.year}, coldest ${warmth(n.record.low.temp, u)} in ${n.record.low.year}.` : ''} From ${count(n.to - n.from + 1, 'year')}, ${n.from} to ${n.to}.`;
 /** What the bar runs between: as far again on either side of what's usual. */
 export const aroundUsual = ({ usual: { low, high } }: Normal) => { const by = Math.max(high - low, 3); return { from: low - by, to: high + by }; };
+
+/* ---- how close it's been ---- */
+/** "1.2°": a difference, so in Fahrenheit it's only made bigger. */
+const apart = (c: number, u: Units) => `${(u.temp === 'f' ? c * 1.8 : c).toFixed(1).replace(/\.0$/, '')}°`;
+export function recordSays(r: NonNullable<AnswerOf<'weather.record'>['record']>, u: Units): { title: string; text: string } {
+  const by = Math.max(r.high, r.low), near = by < 1 ? 'Very close lately' : by < 2 ? 'Close lately' : by < 3 ? 'A little out lately' : 'Some way out lately', far = u.distance === 'mi' ? count(Math.max(1, Math.round(r.km / 1.609)), 'mile') : `${Math.max(1, r.km)} km`;
+  return { title: near, text: `Over ${count(r.days, 'day')}, the day before’s forecast was out by ${apart(r.high, u)} for the high and ${apart(r.low, u)} for the low on average, going by the reports from ${r.station}, ${far} away.` };
+}

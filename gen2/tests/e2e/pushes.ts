@@ -16,7 +16,7 @@ const SERVICE = 'https://fcm.googleapis.com/fcm/send/';
 const standIn = () => {
   const KEY = 'test:push', un = (s: string) => Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0)), en = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
   interface Had { endpoint: string; keys: { p256dh: string; auth: string }; key: string } const had = () => JSON.parse(localStorage.getItem(KEY) ?? 'null') as Had | null, ask = (globalThis as unknown as { subscribed(): Promise<Omit<Had, 'key'>> });
-  const of = (h: Had) => ({ endpoint: h.endpoint, options: { applicationServerKey: un(h.key).buffer }, getKey: (k: 'p256dh' | 'auth') => un(h.keys[k]).buffer, unsubscribe: () => { if (had()?.endpoint === h.endpoint) localStorage.removeItem(KEY); return Promise.resolve(true); } });
+  const of = (h: Had) => ({ endpoint: h.endpoint, options: { applicationServerKey: un(h.key).buffer }, getKey: (k: 'p256dh' | 'auth') => un(h.keys[k]).buffer, toJSON: () => ({ endpoint: h.endpoint, keys: h.keys }), unsubscribe: () => { if (had()?.endpoint === h.endpoint) localStorage.removeItem(KEY); return Promise.resolve(true); } });
   Object.assign(PushManager.prototype, {
     getSubscription() { const h = had(); return Promise.resolve(h && of(h)); },
     async subscribe(o: { applicationServerKey: Uint8Array }) { const h: Had = { ...await ask.subscribed(), key: en(o.applicationServerKey) }; localStorage.setItem(KEY, JSON.stringify(h)); return of(h); },

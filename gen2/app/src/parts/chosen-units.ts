@@ -5,13 +5,21 @@ import type { Me } from '@inflite/client';
 import { METRIC, units, unitsFrom, type Units } from './units-kept.ts';
 
 // (called this since only Weather had them)
-const KEPT = 'weather-units';
+const KEPT = 'weather-units', TAKEN = 'weather-units-taken';
 const kept = () => { try { return localStorage.getItem(KEPT); } catch { return null; } }, drop = () => { try { localStorage.removeItem(KEPT); } catch { /* storage is off, so there was none */ } };
 const same = (a: Units, b: Units) => (Object.keys(METRIC) as (keyof Units)[]).every((k) => a[k] === b[k]);
 /** Shows them everywhere. The same again changes nothing, but having chosen the usual ones isn't the same as never having chosen. */
 const show = (u: Units) => { const was = units.peek(); if (!same(was, u) || (was === METRIC) !== (u === METRIC)) units.value = u; };
 /** Signed out: they're this device's. */
 export function keepHere(u: Units) { show(u); try { localStorage.setItem(KEPT, JSON.stringify(u)); } catch { /* storage is off: they last until it's closed */ } }
+
+/** What the older Weather had here becomes this device's, once: chosen again since, or given to an account, it's not looked at any more. It's left as it was, in case the address goes back. */
+export function fromOlder() {
+  try {
+    const theirs = localStorage.getItem('wx:settings'); if (!theirs || localStorage.getItem(TAKEN)) return; localStorage.setItem(TAKEN, '1'); if (kept()) return;
+    const o = JSON.parse(theirs) as Record<string, unknown> | null; if (o?.temp || o?.wind) localStorage.setItem(KEPT, JSON.stringify(unitsFrom(JSON.stringify({ temp: o.temp, speed: o.wind, rain: o.precip, pressure: o.pressure }))));
+  } catch { /* storage is off, or that's not anything */ }
+}
 
 export interface Follows { me: ReadonlySignal<Me | null>; online: ReadonlySignal<boolean>; ask(): Promise<Me>; put(u: Units): Promise<Me>; /** what InFlite says of them now */ keep(who: Me): Promise<unknown>; /** what InFlite wrote was in the units from before */ again(): void }
 /** Follows the account's from here on. A choice made on this device before there was an account to keep it is given to the account once, unless it has one of its own by then. */

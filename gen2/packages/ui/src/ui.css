@@ -59,6 +59,16 @@ ul, ol { list-style: none; }
 @media (pointer: coarse) { .i-side a { min-height: var(--tap); } }
 
 @media (min-width: 700px) { .i-frame > .i-dock { display: none; } }
+/* an app by itself: its parts beside it, and the way to InFlite at the end */
+.i-frame[data-alone] .i-list { padding-bottom: calc(var(--s7) + env(safe-area-inset-bottom)); }
+.i-alone-out { display: flex; justify-content: center; margin-top: var(--s5); font-size: var(--t2); }
+.i-alone-out a { display: flex; align-items: center; min-height: var(--tap); padding-inline: var(--s4); color: var(--mut); }
+.i-frame[data-alone] .i-side a { gap: var(--s3); }
+.i-frame[data-alone] .i-side span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.i-frame[data-alone] .i-side b { font-variant-numeric: tabular-nums; }
+.i-frame[data-alone] .i-side svg { flex: none; width: 20px; height: 20px; color: var(--mut); }
+@media (min-width: 700px) { .i-frame[data-alone] { grid-template-columns: 220px minmax(0, 1fr); } .i-frame[data-alone] .i-alone-out { display: none; } }
+@media (min-width: 1080px) { .i-frame[data-alone] { grid-template-columns: 240px minmax(0, 1fr); } }
 
 /* (lines up with what's under it, whose edge is the glyph's) */
 .i-back { margin-inline-start: calc(-1 * var(--s3)); }
@@ -97,6 +107,11 @@ ul, ol { list-style: none; }
 .i-parts a:hover { background: var(--sunk); color: var(--ink); }
 .i-parts a[aria-current] { background: var(--surface); color: var(--ink); }
 @media (pointer: coarse) { .i-parts a { min-height: var(--tap); } }
+/* (on a phone, for a place that keeps them in sight: one line, from edge to edge, that goes along sideways when it has to) */
+.i-parts[data-row] { position: relative; flex-wrap: nowrap; justify-content: space-between; gap: 0; margin-inline: calc(-1 * var(--s4)); padding-inline: var(--s3); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.i-parts[data-row]::-webkit-scrollbar { display: none; }
+.i-parts[data-row] a { flex: none; justify-content: center; min-width: var(--tap); min-height: var(--tap); padding-inline: 10px; outline-offset: -3px; }
+.i-title:has(+ .i-parts[data-row]) { min-height: 0; } .i-title:has(+ .i-parts[data-row]) > :is(:has(h1), .i-title-end) { align-self: center; }
 /* (where the second column opens the list is at its narrowest, and one by itself on a second line looks like a mistake) */
 @media (min-width: 1080px) and (max-width: 1279.98px) { .i-parts { gap: 2px; } .i-parts a { padding-inline: 10px; } }
 

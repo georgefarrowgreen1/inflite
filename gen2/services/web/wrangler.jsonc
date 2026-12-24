@@ -30,8 +30,8 @@
     { "name": "RATE_30", "namespace_id": "4203", "simple": { "limit": 30, "period": 60 } }, { "name": "RATE_120", "namespace_id": "4204", "simple": { "limit": 120, "period": 60 } }
   ],
   // STATUS_ORIGIN: the status page's own address. APPLE_APP: the iPhone app, once there is one. The owner's Apple team id, a dot, and its bundle id
-  // ALSO: the other addresses it answers at, comma separated, whether or not they're laid yet. SEND_ON: "1" once those that aren't ORIGIN only send people on
-  "vars": { "ORIGIN": "https://2.inflite.ai", "ALSO": "https://inflite.ai", "SEND_ON": "", "STATUS_ORIGIN": "https://status2.inflite.ai", "APPLE_APP": "" },
+  // ALSO: the other addresses it answers at, comma separated, whether or not they're laid yet. ALONE: those of them that are one app by itself. SEND_ON: "1" once those that aren't ORIGIN only send people on
+  "vars": { "ORIGIN": "https://2.inflite.ai", "ALSO": "https://inflite.ai,https://weather.inflite.ai", "ALONE": "https://weather.inflite.ai=weather", "SEND_ON": "", "STATUS_ORIGIN": "https://status2.inflite.ai", "APPLE_APP": "" },
   // (HUB_KEY is optional: the first generation believes where a request came from only while its own Workers hold the same one, and today they hold none)
   "secrets": { "required": ["GEN2_KEY"] },
   "triggers": { "crons": ["41 3 * * *", "*/10 * * * *"] },
@@ -46,7 +46,7 @@
       { "name": "RATE", "namespace_id": "4300", "simple": { "limit": 1200, "period": 60 } }, { "name": "RATE_5", "namespace_id": "4301", "simple": { "limit": 5, "period": 60 } }, { "name": "RATE_10", "namespace_id": "4302", "simple": { "limit": 10, "period": 60 } },
       { "name": "RATE_30", "namespace_id": "4303", "simple": { "limit": 30, "period": 60 } }, { "name": "RATE_120", "namespace_id": "4304", "simple": { "limit": 120, "period": 60 } }
     ],
-    "vars": { "ORIGIN": "https://2-next.inflite.ai", "ALSO": "https://1.2-next.inflite.ai", "SEND_ON": "", "STATUS_ORIGIN": "https://status.2-next.inflite.ai", "STRICT": "1", "APPLE_APP": "" },
+    "vars": { "ORIGIN": "https://2-next.inflite.ai", "ALSO": "https://1.2-next.inflite.ai,https://1-weather.2-next.inflite.ai", "ALONE": "https://1-weather.2-next.inflite.ai=weather", "SEND_ON": "", "STATUS_ORIGIN": "https://status.2-next.inflite.ai", "STRICT": "1", "APPLE_APP": "" },
     "secrets": { "required": ["GEN2_KEY"] },
     "triggers": { "crons": ["41 3 * * *", "*/10 * * * *"] }
   } }

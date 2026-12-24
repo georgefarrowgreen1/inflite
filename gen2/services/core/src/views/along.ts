@@ -20,7 +20,8 @@ async function warningsAt(c: C, { lat, lon }: Spot): Promise<Warning[]> {
 export const alongViews: Pick<Handlers<'core', Env>, 'routes.along'> = {
   async 'routes.along'(c) {
     const now = +c.now, { day, spots } = c.body, asking = new Map<string, Promise<Forecast | null>>();
-    const at = (s: Spot) => { const k = squareOf(s); let p = asking.get(k); if (!p) asking.set(k, p = forecast(c.env, s, now, 'in').then((f) => atNow(f, now)).catch((e) => { if (!(e instanceof Refused)) broke('along', e); return null; })); return p; };
+    // (put right by one record, the start's, all along it: a step where another airport takes over would look like weather)
+    const at = (s: Spot) => { const k = squareOf(s); let p = asking.get(k); if (!p) asking.set(k, p = forecast(c.env, s, now, 'in', spots[0]!).then((f) => atNow(f, now)).catch((e) => { if (!(e instanceof Refused)) broke('along', e); return null; })); return p; };
     // (there and back ends where it began, and the furthest place is the one that may have other weather)
     const start = spots[0]!, far = spots.reduce((a, b) => apart([start.lat, start.lon], [b.lat, b.lon]) > apart([start.lat, start.lon], [a.lat, a.lon]) ? b : a), places = [...new Map([start, far, spots.at(-1)!].map((s) => [`${s.lat.toFixed(2)},${s.lon.toFixed(2)}`, s])).values()];
     const [all, warned] = await Promise.all([Promise.all(spots.map(at)), Promise.all(places.map((s) => warningsAt(c, s)))]), had = all.filter((f): f is Forecast => !!f?.days.length), zone = had[0]?.zone, until = had[0]?.days.at(-1)?.date;

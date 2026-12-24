@@ -6,7 +6,7 @@ import { jsonc } from '../../../tools/source.mjs';
 // @ts-expect-error (the older Mail itself, which has no types)
 import gen1Mail from '../../../../email/src/index.js';
 
-const HOSTS = (jsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8')) as { vars: { HOSTS: string } }).vars.HOSTS, HOME = 'https://inflite.ai', KEY = 'k'.repeat(43), ID = '0b9f2c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
+const HOSTS = (jsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8')) as { vars: { HOSTS: string } }).vars.HOSTS + ',weather.inflite.ai=weather' /* (Weather's address is Weather itself now, and not a door: tools/doors.mjs. A door can still lead to it, as it does from the others) */, HOME = 'https://inflite.ai', KEY = 'k'.repeat(43), ID = '0b9f2c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const migrations = new URL('../migrations/', import.meta.url), DAY = new Date().toISOString().slice(0, 10);
 /** `down`: the first generation has gone. `full`: nothing can be counted. */
 function world(o: { down?: boolean; full?: boolean } = {}) {

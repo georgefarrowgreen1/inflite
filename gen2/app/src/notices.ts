@@ -8,13 +8,16 @@
 //   letGoHere()       signing out, after it: whatever's being done here for whoever has gone stops, and the address is ended, now or by the next page
 //   keepNotified()    in the iPhone app, which goes through the app: iOS changes the address now and then
 //   stayOn()          each time InFlite opens, and after signing in: what was on here stays on
+//   olderTells()      at Weather's own address: whether the older Weather has the one address a browser can be told things at. olderStops() ends it. Nothing else here
+//                     does, but for notify(), which begins with what that one told them of
 // Everything here throws CallFailed, whose message can be shown as it is.
 import { CallFailed, answer, call, kept, load, me, online, refresh } from './data.ts';
+import { ALONE } from './alone.ts';
 import { deviceName, en, un } from './parts/browser.ts';
 import { inApp } from './parts/in-app.ts';
 
 const no = (message: string) => new CallFailed('cannot', message);
-export type Notifying = 'on' | 'off' | /** it was on here, and the browser ended it by itself */ 'lost' | /** turned down before: only the browser's own settings can change it */ 'blocked' | /** an iPhone or iPad: InFlite has to be on the Home Screen first */ 'install' | 'cannot' | /** the iPhone app: only iPhone Settings can change it */ 'refused' | /** the iPhone app: InFlite can't send there yet */ 'soon';
+export type Notifying = 'on' | 'off' | /** it was on here, and the browser ended it by itself */ 'lost' | /** turned down before: only the browser's own settings can change it */ 'blocked' | /** an iPhone or iPad: InFlite has to be on the Home Screen first */ 'install' | 'cannot' | /** the iPhone app: only iPhone Settings can change it */ 'refused' | /** the iPhone app: InFlite can't send there yet */ 'soon' | /** at Weather's own address: the older Weather tells this browser, and only one of them can */ 'older';
 const able = () => 'Notification' in globalThis && 'PushManager' in globalThis, may = () => Notification.permission, worker = async () => { const r = await navigator.serviceWorker?.getRegistration(); return r?.active ? r : null; };
 
 /* ---- what was asked for here ---- */
@@ -33,36 +36,45 @@ const alone = <T>(go: () => Promise<T>): Promise<T> => navigator.locks ? navigat
 export async function notifying(): Promise<Notifying> {
   if (inApp()) { const h = await (await load.quietly(() => import('./native.ts'))).latest(), can = await call('push.key').then((k) => !!k.apple, () => true); return !can ? 'soon' : h?.notices === 'blocked' ? 'refused' : h?.notices === 'on' ? 'on' : 'off'; }
   if (!able()) return /iPhone|iPad/.test(deviceName()) && !matchMedia('(display-mode: standalone)').matches ? 'install' : 'cannot';
-  if (may() === 'denied') return 'blocked'; const has = async () => may() === 'granted' ? await (await worker())?.pushManager.getSubscription() : null, on = (s: Awaited<ReturnType<typeof has>>) => !!s && mine()?.at === s.endpoint;
+  if (may() === 'denied') return 'blocked'; if (await olders()) return 'older'; const has = async () => may() === 'granted' ? await (await worker())?.pushManager.getSubscription() : null, on = (s: Awaited<ReturnType<typeof has>>) => !!s && mine()?.at === s.endpoint;
   let s = await has(); if (on(s)) return 'on'; if (!wanted() && (!s || await theirs(s))) return 'off';
   // (it may only be waiting to be put right, as when they've just signed in. The browser having an address isn't enough: InFlite has to have been given it, unless that can't be asked now)
   await stayOn().catch(() => {}); s = await has(); return on(s) || (s && !online.peek()) ? 'on' : mine()?.at ? 'lost' : 'off';
 }
 /** Whether the first generation made it, which was told things at this address too. Nothing from here comes to one made with its key, and it's ./left/go.ts that asks for one of ours instead, and says so. */
 const theirs = async (s: PushSubscription) => { const its = en(s.options.applicationServerKey), key = its && await call('push.key').then((k) => k.key, () => null); return !!key && its !== key; };
+/** The key InFlite's are made with, known here so that one can be told from the older Weather's with nobody signed in. It's in what sw.js can read as well. */
+const KEY = 'inflite:notices-key', keyHere = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
+/** At Weather's own address, the one the older Weather was given, if that's what this browser has. Nobody's asked for InFlite's here until its key is known, so then it can only be that. */
+const olders = async (): Promise<PushSubscription | null> => { if (!ALONE || !able() || may() !== 'granted') return null; const s = await (await worker())?.pushManager.getSubscription(); return s && s.endpoint !== wanted()?.at && en(s.options.applicationServerKey) !== keyHere() ? s : null; };
+export const olderTells = async (): Promise<boolean> => !!await olders();
+/** Ends the address it was given, and leaves word of that for its own page. It's told so the next time it sends to it, and forgets it. */
+export const olderStops = (): Promise<void> => alone(async () => { const s = await olders(); if (!s) return; if (!await s.unsubscribe()) throw no('This browser wouldn’t turn them off. Check its settings.'); (await load(() => import('./left/weather.ts'))).turnedOff(); });
 /** Subscribes this browser and says so to InFlite, for `who` asked for it. `afresh`: the one it has isn't working. */
 async function subscribe(r: ServiceWorkerRegistration, who: string | undefined, afresh = false): Promise<void> {
   const still = async (s?: PushSubscription) => { if (!over(who)) return; await s?.unsubscribe(); throw no('You’ve been signed out here.'); };
-  await still(); const { key: pub } = await call('push.key'); if (!who || !pub) throw no('Notifications can’t be turned on just now. Try again in a minute.');
+  await still(); const { key: pub } = await call('push.key'); if (!who || !pub) throw no('Notifications can’t be turned on just now. Try again in a minute.'); if (ALONE) try { localStorage.setItem(KEY, pub); } catch { /* storage is off, and nothing's known here for long */ }
   // (one made for an older key is no use, and stands in the way of a new one)
   let s = await r.pushManager.getSubscription(); const before = [s?.endpoint, mine()?.at]; if (s && (afresh || en(s.options.applicationServerKey) !== pub)) { await s.unsubscribe(); s = null; }
   s ??= await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: un(pub) }).catch(() => { throw no('This browser wouldn’t turn notifications on. Check its settings.'); }); await still(s);
-  const { id } = await call('push.on', { body: { endpoint: s.endpoint, keys: { p256dh: en(s.getKey('p256dh'))!, auth: en(s.getKey('auth'))! }, device: deviceName() } }); await still(s); want({ who, at: s.endpoint, id });
+  const { id } = await call('push.on', { body: { endpoint: s.endpoint, keys: { p256dh: en(s.getKey('p256dh'))!, auth: en(s.getKey('auth'))! }, device: deviceName(), ...ALONE === 'weather' && { only: 'weather' as const } } }); await still(s); want({ who, at: s.endpoint, id });
   // (or an address it had would go on being tried, and then be said to have stopped)
   for (const was of new Set(before)) if (was && was !== s.endpoint) await call('push.off', { body: { endpoint: was } }).catch(() => {});
-  // (for the service worker, which has to say it when a browser changes the address with nothing open)
-  await globalThis.caches?.open('inflite2-device').then((c) => c.put('/device', new Response(deviceName()))).catch(() => {});
+  // (for the service worker, which has to say the one when a browser changes the address with nothing open, and tell which are InFlite's by the other)
+  await globalThis.caches?.open('inflite2-device').then((c) => Promise.all([c.put('/device', new Response(deviceName())), c.put('/key', new Response(pub))])).catch(() => {});
 }
 /** Asks the browser, then InFlite. Call it from a tap: a browser won't ask otherwise. `afresh`: it's on, and nothing comes. */
 export async function notify(afresh = false): Promise<Notifying> {
   const who = me.peek()?.account; if (wanted()?.who === '') await alone(ended); if (inApp()) return notifyApp(who);
   if (!able() || may() === 'denied') return notifying(); if (await Notification.requestPermission() !== 'granted') return may() === 'denied' ? 'blocked' : mine() ? 'lost' : 'off';
-  const r = await worker(); if (!r) throw no('Notifications can’t be turned on just now. Try again in a minute.'); await alone(() => subscribe(r, who, afresh)); return 'on';
+  const r = await worker(); if (!r) throw no('Notifications can’t be turned on just now. Try again in a minute.');
+  // (what the older one told them of is asked for here first: refused, that one goes on)
+  if (await olders()) await (await load(() => import('./left/weather.ts'))).bringAlong(); await alone(() => subscribe(r, who, afresh)); return 'on';
 }
 export async function stopNotifying(): Promise<void> {
   if (inApp()) { const { endpoint } = await native('notices.off'); await kept.set(PLACE, null).catch(() => {}); if (endpoint) await call('push.off', { body: { endpoint } }); return; }
   // (both addresses, if the browser has changed it since InFlite was told: one that's left would be said to have stopped)
-  await alone(async () => { const s = await (await worker())?.pushManager.getSubscription(); for (const at of new Set([s?.endpoint, mine()?.at])) if (at) await call('push.off', { body: { endpoint: at } }); want(null); await s?.unsubscribe(); });
+  await alone(async () => { const s = await (await worker())?.pushManager.getSubscription(); for (const at of new Set([s?.endpoint, mine()?.at])) if (at) await call('push.off', { body: { endpoint: at } }); if (!await olders()) await s?.unsubscribe(); want(null); });
 }
 
 /* ---- signing out ---- */
@@ -76,7 +88,10 @@ export async function forgotten(): Promise<void> {
 /** Said in every tab at once, so whatever has its turn gives up; then the address is ended. */
 export function letGoHere(): Promise<void> { want({ who: '' }); return alone(ended); }
 /** The last person's address is ended, and nobody here is taken to have asked for it. */
-async function ended(): Promise<void> { if (wanted()?.who !== '') return; if (inApp()) await native('notices.off'); else await (await (await worker())?.pushManager.getSubscription())?.unsubscribe(); want(null); }
+async function ended(): Promise<void> { if (wanted()?.who !== '') return; if (inApp()) await native('notices.off'); else if (!await olders()) await (await (await worker())?.pushManager.getSubscription())?.unsubscribe(); want(null); }
+
+/** At Weather's own address, as somebody's sign-in goes, by whatever way: this browser's address ends unless it's the older Weather's. What they'd asked for stays known, for when they're back. */
+export async function hush(): Promise<void> { if (!await olders()) await (await (await worker())?.pushManager.getSubscription())?.unsubscribe(); }
 
 /* ---- staying on ---- */
 let going: Promise<void> | null = null;
@@ -84,6 +99,8 @@ let going: Promise<void> | null = null;
 export function stayOn(): Promise<void> { return going ??= (inApp() ? stayInApp() : alone(stay)).finally(() => { going = null; }); }
 async function stay(): Promise<void> {
   if (!able()) return; const who = me.peek()?.account, r = await worker(); if (!who || !r) return; const s = await r.pushManager.getSubscription(), w = wanted();
+  // (nobody's asked for the older Weather's to stop. What the last person here had of InFlite's has gone)
+  if (await olders()) { if (w && w.who !== who) want(null); return; }
   // (whoever was here before goes on being told nothing here, and whoever's here now hasn't asked. It's known for theirs until it has gone, or it'd be taken for one from before this was remembered)
   if (w && w.who !== who) { await s?.unsubscribe(); want(null); return; }
   // (one from before this was remembered counts as asked for)

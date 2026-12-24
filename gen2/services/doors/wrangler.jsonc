@@ -14,7 +14,7 @@
   // HOSTS: each old address, and the app it was for (packages/contract/src/old.ts). The same ones as in tools/doors.mjs: a test holds them to it
   "vars": {
     "HOME": "https://inflite.ai",
-    "HOSTS": "os.inflite.ai=today,next.inflite.ai=today,finance.inflite.ai=money,weather.inflite.ai=weather,email.inflite.ai=mail,chat.inflite.ai=chat,fitness.inflite.ai=fitness,astra.inflite.ai=astra"
+    "HOSTS": "os.inflite.ai=today,next.inflite.ai=today,finance.inflite.ai=money,email.inflite.ai=mail,chat.inflite.ai=chat,fitness.inflite.ai=fitness,astra.inflite.ai=astra"
   },
 
   // Staging: what stands in for the first generation is one Worker, which looks at the address to know which of them it's being.
@@ -22,6 +22,6 @@
     "name": "inflite2-next-doors", "workers_dev": false, "preview_urls": false,
     "services": [{ "binding": "APPS", "service": "inflite2-next-gen1" }, { "binding": "EMAIL", "service": "inflite2-next-gen1" }, { "binding": "TODAY", "service": "inflite2-next-gen1" }, { "binding": "NEXT", "service": "inflite2-next-gen1" }],
     "d1_databases": [{ "binding": "DB", "database_name": "inflite2-next-doors", "migrations_dir": "migrations" }],
-    "vars": { "HOME": "https://1.2-next.inflite.ai", "HOSTS": "1-weather.2-next.inflite.ai=weather,1-mail.2-next.inflite.ai=mail,1-chat.2-next.inflite.ai=chat,1-fitness.2-next.inflite.ai=fitness" }
+    "vars": { "HOME": "https://1.2-next.inflite.ai", "HOSTS": "1-mail.2-next.inflite.ai=mail,1-chat.2-next.inflite.ai=chat,1-fitness.2-next.inflite.ai=fitness" }
   } }
 }

@@ -1,7 +1,7 @@
 // Saved places, home, and what someone chose in Weather. Each place there becomes one here, unless it's here already or is
 // home. They can be told apart there only by where they are, to two decimals, so that's what a row goes by. What it still
 // tells them of is moved by their own press (../weather/older.ts), and goes back with this.
-import { Outing, Refused, UnitsKept, type AnswerOf } from '@inflite/contract';
+import { Commute, Outing, Refused, UnitsKept, type AnswerOf, type PagePart } from '@inflite/contract';
 import { newId, type Context } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { said, type Together } from '../journal.ts';
@@ -35,10 +35,18 @@ const pick = <T extends string>(v: unknown, of: readonly T[], or: T): T => of.in
 function unitsOf(s: Record<string, unknown>): UnitsKept { const speed = pick(s.wind, UnitsKept.shape.speed.options, 'mph'); return { temp: pick(s.temp, ['c', 'f'], 'c'), speed, rain: pick(s.precip, ['mm', 'in'], 'mm'), distance: speed === 'mph' ? 'mi' : 'km', pressure: pick(s.pressure, UnitsKept.shape.pressure.options, 'hpa') }; }
 interface Activity { id?: unknown; name?: unknown; on?: unknown }
 const activities = (s: Record<string, unknown> | null): Activity[] => Array.isArray(s?.activities) ? s.activities.filter((a): a is Activity => !!a && typeof a === 'object' && (a as Activity).on !== false) : [], ours = (a: Activity) => Outing.safeParse(a.id === 'cycle' ? 'ride' : a.id).data;
-/** The outings and extras they had on there; neither, where they never had any to turn off. And their solar panels. */
-function chosen(s: Record<string, unknown> | null): Record<string, unknown[]> {
-  const roofs = roofsFrom(s), extras = s?.extras as Record<string, unknown> | undefined, on = (k: string) => extras![k] !== false;
-  return { ...s && Array.isArray(s.activities) ? { outings: [...new Set(activities(s).flatMap((a) => ours(a) ?? []))] } : {}, ...extras && typeof extras === 'object' ? { also: [...on('laundry') ? ['washing'] : [], ...on('stars') ? ['stars'] : [], ...on('sunset') ? ['sunset'] : []] } : {}, ...roofs.length ? { roofs } : {} };
+/** Its cards as parts of Weather's page here. One that's always at the top here has none. */
+const CARDS: Record<string, PagePart[]> = { solar: ['panels'], hourly: ['strip', 'hours'], 'right-now': ['detail'], daily: ['days'], radar: ['map'], 'insights-card': ['tips'], windows: ['good'], climate: ['usual'] };
+/** What came with a later version than places did: their solar panels, when they travel, and how they've arranged the page. Only what they'd set there. */
+function later(s: Record<string, unknown> | null): Record<string, unknown> {
+  const roofs = roofsFrom(s), way = Commute.safeParse(s?.commute).data, l = s?.layout as { order?: unknown; off?: unknown } | undefined, parts = (v: unknown) => Array.isArray(v) ? [...new Set(v.flatMap((x) => typeof x === 'string' && Object.hasOwn(CARDS, x) ? CARDS[x]! : []))] : [], page = { order: parts(l?.order), off: parts(l?.off) }, usual = Array.isArray(l?.order) && String(l.order) === USUALLY;
+  return { ...roofs.length ? { roofs } : {}, ...way?.on ? { commute: way } : {}, ...page.off.length || page.order.length && !usual ? { page: usual ? { order: [], off: page.off } : page } : {} };
+}
+const USUALLY = 'nowcast,solar,hourly,right-now,daily,radar,insights-card,windows,climate';
+/** The outings and extras they had on there; neither, where they never had any to turn off. And what's come since. */
+function chosen(s: Record<string, unknown> | null): Record<string, unknown> {
+  const extras = s?.extras as Record<string, unknown> | undefined, on = (k: string) => extras![k] !== false;
+  return { ...s && Array.isArray(s.activities) ? { outings: [...new Set(activities(s).flatMap((a) => ours(a) ?? []))] } : {}, ...extras && typeof extras === 'object' ? { also: [...on('laundry') ? ['washing'] : [], ...on('stars') ? ['stars'] : [], ...on('sunset') ? ['sunset'] : []] } : {}, ...later(s) };
 }
 
 /* ---- what stays behind, in words ---- */
@@ -98,8 +106,8 @@ export const weather: Mover = async (c) => {
   if (to === 'copy') return answer('on', counted(isHere), null);
 
   const fresh = rows.filter((r) => r.state === 'copied'); if (fresh.length || !on) await bring(c, fresh, all, on ? null : settings, on);
-  // (panels came with a later version than places did, so for someone who moved before it they come now. Once they've any here, or have taken them off, theirs here are what count)
-  const roofs = on ? roofsFrom(settings) : []; if (roofs.length && (await db.prepare("INSERT INTO weather_choices (account, data, updated) VALUES (?1, json_set('{}', '$.roofs', json(?2)), ?3) ON CONFLICT (account) DO UPDATE SET data = json_set(data, '$.roofs', json(?2)), updated = ?3 WHERE json_type(data, '$.roofs') IS NULL").bind(me, JSON.stringify(roofs), now).run()).meta.changes) c.touch(me, 'account');
+  // (panels, their commute and how the page is arranged came with later versions than places did, so for someone who moved before them they come now. Once they've any here, or have taken them off, theirs here are what count)
+  if (on) for (const [k, v] of Object.entries(later(settings))) if ((await db.prepare(`INSERT INTO weather_choices (account, data, updated) VALUES (?1, json_set('{}', '$.${k}', json(?2)), ?3) ON CONFLICT (account) DO UPDATE SET data = json_set(data, '$.${k}', json(?2)), updated = ?3 WHERE json_type(data, '$.${k}') IS NULL`).bind(me, JSON.stringify(v), now).run()).meta.changes) c.touch(me, 'account');
   rows = await rowsOf(db, me); const n = counted(isHere), done = n.there === n.here;
   await keep(done || on ? 'on' : 'checked', { ...n, error: done ? null : 'short', tries: done ? 0 : (had?.tries ?? 0) + 1 }).run(); return answer(done || on ? 'on' : 'checked', n, done ? null : 60);
 };
