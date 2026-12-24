@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { clean, outside } from '../src/clean.ts';
+import { clean, laidOut, outside } from '../src/clean.ts';
 const DOT = 'data:image/png;base64,iVBORw0KGgo=';
 const look = (images = false) => ({ images, picture: (id: string) => id === 'logo@shop.example' ? DOT : null });
 const safe = (h: string, images = false) => clean(h, look(images)).html;
@@ -58,4 +58,9 @@ test('styles full of brackets take no longer than their length', () => {
 test('one of its own pictures shown again and again stops somewhere, and so does the page', () => {
   const big = `data:image/png;base64,${'A'.repeat(1_000_000)}`, r = clean('<img src="cid:a">'.repeat(5000), { images: false, picture: () => big }); assert.ok(r.html.length < 10_000_000, `${r.html.length}`); assert.equal(r.html.match(/src="data/g)!.length, 7); assert.ok(r.used.has('a'));
   assert.ok(safe(`<p title='${'"'.repeat(100)}'>`.repeat(30_000)).length < 15_000_000);
+});
+test('plain words: a link ends where its writer ended it, whatever stands straight after', () => {
+  const link = (href: string) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${href}</a>`;
+  assert.equal(laidOut('Go <https://lane.example/a?b=1&c=2> now'), `Go &lt;${link('https://lane.example/a?b=1&amp;c=2')}&gt; now`); assert.equal(laidOut('"https://lane.example/a"\r\n& <b>'), `&quot;${link('https://lane.example/a')}&quot;<br>&amp; &lt;b&gt;`);
+  assert.equal(laidOut('Maya <maya@lane.example>'), 'Maya &lt;<a href="mailto:maya@lane.example">maya@lane.example</a>&gt;');
 });

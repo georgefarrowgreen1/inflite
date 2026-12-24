@@ -19,8 +19,11 @@ const ours = await all(here), theirs = skip ? ours : await all(there);
 
 /** What's been made better here and not there, and why: 'parcels.js RETURNS' for a function or a list, 'mail-read/src/read.rs' for
  *  a file of the reader in Rust. `asks` is for one that's answered otherwise now, and says to which questions, by how they're
- *  asked below: /^parcels: /, say. Nothing else may differ, and one that no longer does is taken out. None do. */
-type Differs = Record<string, { why: string; asks?: RegExp }>; const DIFFERS: Differs = {};
+ *  asked below: /^parcels: /, say. Nothing else may differ, and one that no longer does is taken out. */
+type Differs = Record<string, { why: string; asks?: RegExp }>; const DIFFERS: Differs = {
+  'quote.js linkify': { why: 'a link in plain words took in the > or the quote straight after it, so what was sent led nowhere', asks: /^(?:linked|sent): / },
+  'quote.js textToHtml': { why: 'linkify is given the words as they were typed, and escapes them itself' },
+};
 /** What's differed so far, of what's named. */
 const met = new Set<string>();
 /** Of these, by name, the ones that aren't the same there and aren't named as different. */
