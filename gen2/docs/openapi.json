@@ -23699,6 +23699,25 @@
               },
               "peak": {
                "type": "number"
+              },
+              "held": {
+               "type": "object",
+               "properties": {
+                "watts": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                },
+                "seconds": {
+                 "type": "integer",
+                 "minimum": -9007199254740991,
+                 "maximum": 9007199254740991
+                }
+               },
+               "required": [
+                "watts",
+                "seconds"
+               ]
               }
              },
              "required": [
@@ -23710,6 +23729,21 @@
             {
              "type": "null"
             }
+           ]
+          },
+          "was": {
+           "type": "object",
+           "properties": {
+            "critical": {
+             "type": "number"
+            },
+            "reserve": {
+             "type": "number"
+            }
+           },
+           "required": [
+            "critical",
+            "reserve"
            ]
           },
           "efficiency": {
@@ -24756,6 +24790,327 @@
           "year",
           "sofar",
           "lastYear"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "rides:read"
+      ]
+     }
+    ]
+   }
+  },
+  "/v2/fitness/totals": {
+   "get": {
+    "operationId": "fitness.totals",
+    "summary": "What you’ve done this week, this month and this year",
+    "tags": [
+     "fitness"
+    ],
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "on": {
+           "type": "string",
+           "format": "date",
+           "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "sport": {
+           "anyOf": [
+            {
+             "type": "string",
+             "enum": [
+              "ride",
+              "run",
+              "swim",
+              "walk",
+              "row",
+              "strength",
+              "other"
+             ]
+            },
+            {
+             "type": "null"
+            }
+           ]
+          },
+          "week": {
+           "type": "object",
+           "properties": {
+            "count": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "minutes": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "distance": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "climb": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            }
+           },
+           "required": [
+            "count",
+            "minutes",
+            "distance",
+            "climb"
+           ]
+          },
+          "month": {
+           "type": "object",
+           "properties": {
+            "count": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "minutes": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "distance": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "climb": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            }
+           },
+           "required": [
+            "count",
+            "minutes",
+            "distance",
+            "climb"
+           ]
+          },
+          "year": {
+           "type": "object",
+           "properties": {
+            "count": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "minutes": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "distance": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            },
+            "climb": {
+             "type": "integer",
+             "minimum": -9007199254740991,
+             "maximum": 9007199254740991
+            }
+           },
+           "required": [
+            "count",
+            "minutes",
+            "distance",
+            "climb"
+           ]
+          },
+          "row": {
+           "type": "integer",
+           "minimum": -9007199254740991,
+           "maximum": 9007199254740991
+          }
+         },
+         "required": [
+          "on",
+          "sport",
+          "week",
+          "month",
+          "year",
+          "row"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "rides:read"
+      ]
+     }
+    ]
+   }
+  },
+  "/v2/fitness/figures": {
+   "get": {
+    "operationId": "fitness.figures",
+    "summary": "Each activity’s figures, over up to a year and a month",
+    "tags": [
+     "fitness"
+    ],
+    "parameters": [
+     {
+      "name": "sport",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "ride",
+        "run",
+        "swim",
+        "walk",
+        "row",
+        "strength",
+        "other"
+       ]
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "date",
+       "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "activities": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+             },
+             "day": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+             },
+             "title": {
+              "type": "string"
+             },
+             "minutes": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "load": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "distance": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "climb": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "work": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "power": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "share": {
+              "type": "number"
+             },
+             "heart": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             },
+             "cadence": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+             }
+            },
+            "required": [
+             "id",
+             "day",
+             "title",
+             "minutes",
+             "load"
+            ]
+           }
+          }
+         },
+         "required": [
+          "activities"
          ]
         }
        }
