@@ -30,7 +30,7 @@ export interface Row {
 }
 export type By = 'you' | 'member' | 'rule' | 'ask' | 'connector' | 'token';
 /** Why something changed. A person's own change needs none of it. */
-export interface Why { title?: string; text?: string; by?: By; who?: string; say?: string; plan?: string }
+export interface Why { title?: string; text?: string; by?: By; who?: string; say?: string; plan?: string; /** one of several things done together, whose title may say what the others are: in a shared space it's told by its own words */ among?: true }
 export interface Extra extends Why { /** made by InFlite itself, so it may name a stored file */ file?: boolean; /** it has to be a new one: an id something already has is refused, not answered with what has it */ fresh?: boolean; /** several made as one thing: the history tells only of the first */ one?: boolean; source?: string; ref?: string; chip?: string; links?: string[] }
 type Told = NonNullable<Item['because']> & { who?: string; /** the version it explains: a later one can't be undone by it */ v: number; /** it was `who`'s own until then, and only they can have it back as it was */ own?: true };
 
@@ -186,8 +186,9 @@ export function explain(c: Ctx, did: 'made' | 'changed' | 'removed', was: Row | 
   const by = why.by ?? byOf(c.actor), who = why.who ?? c.actor.name, id = newId('jrn');
   // (an item leaving a shared space is news to the people in it, so that's where it's told)
   const e: Entry = { id, at: +c.now, account: c.actor.account, space: was && isShared(was.space) && !isShared(now.space) ? was.space : now.space, item: now.id, by, who, why: why.text ?? why.title ?? null, say: why.say ?? say, did, before: was ? JSON.stringify(was) : null, after: null, version: now.version, plan: why.plan ?? null, undoes };
-  const own = !!was && !isShared(was.space) && isShared(now.space), title = why.title ?? (by === 'you' ? isShared(now.space) ? `${who} ${VERB[did]} this` : null : by === 'token' ? `One of your apps ${VERB[did]} this` : null);
-  now.because = title && !undoes ? JSON.stringify({ title: clean(title).slice(0, 200), ...(why.text ? { text: clean(why.text).slice(0, 500) } : {}), by: by === 'you' ? 'member' : by, at: iso(+c.now), journal: id, undo: true, v: now.version, ...(by === 'you' || own ? { who: c.actor.account } : {}), ...(own ? { own } : {}) } satisfies Told) : null;
+  const own = !!was && !isShared(was.space) && isShared(now.space), title = why.title ?? (by === 'you' ? isShared(now.space) ? `${who} ${VERB[did]} this` : null : by === 'token' ? `One of your apps ${VERB[did]} this` : null),
+    alone = why.among && isShared(now.space) ? why.text : undefined;
+  now.because = title && !undoes ? JSON.stringify({ title: clean(alone ?? title).slice(0, 200), ...(why.text && !alone ? { text: clean(why.text).slice(0, 500) } : {}), by: by === 'you' ? 'member' : by, at: iso(+c.now), journal: id, undo: true, v: now.version, ...(by === 'you' || own ? { who: c.actor.account } : {}), ...(own ? { own } : {}) } satisfies Told) : null;
   return e;
 }
 /** Where a new private item belongs while both generations run. What Gen 1 has no idea of lives only here. */
@@ -294,9 +295,9 @@ const lastEntry = (db: D1Database, item: string) => db.prepare('SELECT id FROM j
 type Poll = NonNullable<ItemData['event']['poll']>;
 /** People answer for themselves (items.vote), so an edit to a poll can change its times and never its answers. */
 const votesOnly = (p: Poll, was: Poll | null | undefined): Poll => ({ ...p, options: Array.isArray(p.options) ? p.options.map((o) => ({ ...o, yes: was?.options.find((x) => x.id === o.id && x.starts === o.starts)?.yes ?? [] })) : p.options });
-/** A repeating task that's finished is due again: next time after today, on the same clock. */
 /** How far a task's reminder moves with the day it's for. A whole day's counts back from nine that morning, so it stays at the same time when the clocks change. */
 export const shift = (zone: string, from: string, to: string) => { if (from.length > 10 && to.length > 10) return ms(to) - ms(from); const at = (d: string) => instantOn(zone, d.length > 10 ? dayAt(zone, ms(d)) : d, '09:00'); return at(to) - at(from); };
+/** A repeating task that's finished is due again: next time after today, on the same clock. */
 function rolled(d: ItemData['task'], c: Ctx): boolean {
   if (!d.done || !d.repeat || !d.due) return false;
   const zone = zoneOr(c.actor.zone), timed = d.due.length > 10, first = timed ? dayAt(zone, ms(d.due)) : d.due, today = dayAt(zone, +c.now);
