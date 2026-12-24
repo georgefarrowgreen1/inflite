@@ -113,7 +113,9 @@ test('all four at once: moved, added to there afterwards, gone back and moved ag
 });
 
 test('two at once, both stopped half way, and something changed on either side while each waits, there and back', { timeout: 420_000 }, async (t) => {
-  const two = ['diary', 'files'] as const, w = await world(t, 'ask', two), { g } = w, there = pretend(g.state('diary'), 'tom'), d = await comes(t, w, 'Tom'); assert.deepEqual([...(await moves(d)).values()].map((m) => m.state), ['offered', 'offered'], 'nothing has begun by itself'); await until('his diary shows, from there', async () => (await here(d, 'task')).length === there.actions().length, 90);
+  const two = ['diary', 'files'] as const, w = await world(t, 'ask', two), { g } = w, there = pretend(g.state('diary'), 'tom'), d = await comes(t, w, 'Tom');
+  // (whoever's just joined is told nothing until the older one has said that there's something of theirs)
+  await until('he’s offered them', async () => (await moves(d)).size, 60); assert.deepEqual([...(await moves(d)).values()].map((m) => m.state), ['offered', 'offered'], 'nothing has begun by itself'); await until('his diary shows, from there', async () => (await here(d, 'task')).length === there.actions().length, 90);
   const halted = await Promise.all([w.stop('diary', '503', 3), w.stop('files', '503', 3)]); await begin(d, two); await until('both have stopped', async () => halted.every((x) => x()), 60); const half = await moves(d); assert.ok(two.every((a) => half.get(a)!.state !== 'moved' && half.get(a)!.canGoBack), JSON.stringify([...half.values()])); assert.deepEqual(await papers(d), [], 'no file shows until all of them can');
   // (its reminders are the last to move, so this one hasn't)
   await change(d, (await named(d, 'task', 'Buy inner tubes'))!, { title: 'Buy two inner tubes' }); await make(d, { type: 'document', title: 'Written while it moved', data: { kind: 'note', body: '<p>Once on each side.</p>' } }); const song = await add(d, 'Song.mp3', 'His own, with the same name.\n');
