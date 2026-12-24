@@ -7,6 +7,7 @@
 import { Refused, type Actor, type AnswerOf, type NoticeKind } from '@inflite/contract';
 import { gen1Json, hashText, iso, keep, ms, reveal, type Handlers } from '@inflite/server';
 import { nextAt } from './clock.ts';
+import { over } from './still.ts';
 import { FOR, leaves, notify, stands, type Went } from './push.ts';
 import { trouble } from './running.ts';
 import { enqueue, tellAll } from './tell.ts';
@@ -147,8 +148,10 @@ export async function release(env: Env, d: Deps, account: string): Promise<numbe
   // (two with one tag that came at once: the newer. And one that has waited for more than a day is only shown to them)
   const twice = new Set(all.filter((k, i) => k.note.tag && all.slice(i + 1).some((o) => o.note.tag === k.note.tag)).map((k) => k.id)), old = all.filter((k) => !twice.has(k.id) && now - k.at > DAY), left = all.filter((k) => !twice.has(k.id) && now - k.at <= DAY);
   const them = left.length ? await themOf(env, account, left.some((k) => k.note.kind === 'mail')).catch((e) => { if (e instanceof Refused) return undefined; throw e; }) : null; if (them === undefined) return now + RIDE;
-  const gone = [...twice], go: Kept[] = []; let next = Infinity;
-  for (const k of left) { const v = judge(k.note, them!, now); if (v === 'go') go.push(k); else if (v === 'drop') gone.push(k.id); else next = Math.min(next, lookAt(v, now)); }
+  const gone = [...twice], may: Kept[] = []; let next = Infinity;
+  for (const k of left) { const v = judge(k.note, them!, now); if (v === 'go') may.push(k); else if (v === 'drop') gone.push(k.id); else next = Math.min(next, lookAt(v, now)); }
+  // (read since, or somewhere they aren't any more)
+  const past = await over(env, account, may), go = may.filter((k) => !past.includes(k)); gone.push(...past.map((k) => k.id));
   // (the queue has it before they're marked: stopped between the two it comes again and takes the first one's place, and is never lost)
   // (Weather by itself says what waited of the weather, and InFlite the rest)
   const apart = go.some((k) => k.note.kind === 'weather') && !!await env.DB.prepare('SELECT 1 x FROM devices WHERE account = ?1 AND only IS NOT NULL LIMIT 1').bind(account).first(), sets = apart ? [go.filter((k) => k.note.kind === 'weather'), go.filter((k) => k.note.kind !== 'weather')].filter((s) => s.length) : go.length ? [go] : [];

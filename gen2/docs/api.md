@@ -2882,6 +2882,7 @@ Never served by the front door: only services bound to each other can call these
 | `mail.export` | mail | Everything mail holds about an account, as JSON that’s written as it’s read. A very large mailbox comes in parts: `next`, at its end, is null on the last |
 | `mail.remove` | mail | Delete it all |
 | `mail.notice` | mail | An email from InFlite itself, in words of its own |
+| `mail.still` | mail | Of the notices that have waited to be told, which aren’t so any more: read, in the Bin or gone since |
 | `mail.health` | mail | How mail is |
 | `mail.stands` | mail | Whose mail is still only in the older InFlite |
 | `mail.box` | mail | A connected mailbox, and how to send from it |
@@ -2907,6 +2908,7 @@ Never served by the front door: only services bound to each other can call these
 | `chat.pair` | chat | These two can chat: one invited the other |
 | `chat.knows` | chat | Whether this person may see that one’s photo |
 | `chat.known` | chat | Everyone whose photo this person may see |
+| `chat.still` | chat | Of the notices that have waited to be told, which aren’t so any more: read, taken back, left, quiet or blocked since |
 | `chat.ties` | chat | Friendships and blocks that core hasn’t heard of yet |
 | `chat.ties.told` | chat | Core has heard of these |
 | `chat.moving` | chat | How bringing someone’s chats across is going: counts, and nothing said |
