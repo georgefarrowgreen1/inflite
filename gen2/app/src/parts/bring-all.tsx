@@ -15,7 +15,7 @@ import { KEEPS, comes, plainly, wordsOf, type Move } from './moved.ts';
 import { needOf } from './must.ts';
 import { Page } from './page.tsx';
 import { Older, Ready } from './state.tsx';
-import { notifyingSaid, useNotifying } from './you.tsx';
+import { notifyingSaid, useKept, useNotifying } from './you.tsx';
 
 const look = () => refresh((n) => n === 'moves.list'), SLOW = 4000, NOT = 'not-now';
 /** "Not now", kept for every device. It's written down on this one first and stays there until InFlite has it, so with no connection it's still what they said (OnDay sends it), and it's never waited for long. It fails only if it can be kept nowhere. */
@@ -100,11 +100,13 @@ function Behind({ label, of }: { label: string; of: { id: string; title: string;
 /** What there is to bring, until they've begun it or said "Not now"; or that some of it has stopped, until that's put right. Never both: the page has it all. `said`: Day has said already that something from there needs them. */
 export function OnDay({ of, said }: { of: List; said: boolean }) {
   const l = plainly(of, canSignIn(), me.value?.has.older === 'here'), rides = l.must && l.moves.some((m) => m.id === 'fitness' && m.state === 'moved'), need = needOf(l, linksOf(useRoute('connections.list', rides ? {} : null, { fresh: 60e3 }).data?.connections));
-  const offer = offerOf(l), doing = useDoing(), [gone, leave] = useState(false), [not, had] = useState<MoveId[] | null>(), c = cardOf(offer);
+  const offer = offerOf(l), doing = useDoing(), [gone, leave] = useState(false), [not, had] = useState<MoveId[] | null>(), c = cardOf(offer), [seen, see] = useKept<MoveId[]>('late.seen'), late = need?.late;
   // (they've said it on this device already, and it couldn't be sent then)
   useEffect(() => { let here = true; void kept.get<MoveId[]>(NOT).catch(() => null).then((x) => { if (here) had(x ?? null); }); return () => { here = false; }; }, []);
   useEffect(() => { if (not && online.value) void later(not).catch(() => {}); }, [not, online.value]);
-  if (need) return <Banner action={<Button href={need.href}>Look</Button>}>{need.title}</Banner>; if (stopped(l).length) return said ? null : <Banner action={<Button href="/settings/bring">Look</Button>}>Something from the older InFlite needs you</Banner>; if (gone || !l.offer?.show || !offer.length || not === undefined || not && offer.every((m) => not.includes(m.id))) return null;
+  // (what InFlite is trying again by itself can be put away here, until something else is late as well)
+  if (need && !(late && (seen === undefined || seen && late.every((id) => seen.includes(id))))) return <Banner action={<Line><Button href={need.href}>Look</Button>{late && <Button kind="plain" onClick={() => see(late)}>Not now</Button>}</Line>}>{need.title}</Banner>;
+  if (stopped(l).some((m) => !late?.includes(m.id))) return said ? null : <Banner action={<Button href="/settings/bring">Look</Button>}>Something from the older InFlite needs you</Banner>; if (gone || !l.offer?.show || !offer.length || not === undefined || not && offer.every((m) => not.includes(m.id))) return null;
   const notNow = () => void doing.run(() => later(offer.map((m) => m.id))).then((r) => { if (r.ok) { leave(true); say(LATER_SAID); } });
   return <Card title={c.title} actions={<><Button href="/settings/bring">{SEE}</Button><Button kind="plain" disabled={!!doing.busy} onClick={notNow}>Not now</Button></>}><Text size={2}>{c.says}</Text><Trouble of={doing.error} /></Card>;
 }

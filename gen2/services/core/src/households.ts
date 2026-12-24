@@ -66,8 +66,9 @@ export async function depart(c: Ctx, space: string, account: string, gone = fals
     db.prepare('UPDATE spaces SET version = version + 1 WHERE id = ?1').bind(space),
     ...journalled(db, [said(c, space, account === c.actor.account ? `${who.name} left` : `${who.name} was removed`, 'you', c.actor.name)]),
   ]);
-  c.touch(space); c.touch(account); const any = (r: D1Result[]) => r.some((x) => x.meta.changes);
-  if (any(did.slice(0, shown.length))) c.touch(space, 'fitness'); if (any(did.slice(shown.length, shown.length + ridden.length))) { c.touch(space, 'astra'); c.touch(account, 'astra'); }
+  // (whoever they're riding with in Astra may have been with them only by this space, whatever was arranged there)
+  c.touch(space); c.touch(account); c.touch(account, 'astra'); const any = (r: D1Result[]) => r.some((x) => x.meta.changes);
+  if (any(did.slice(0, shown.length))) c.touch(space, 'fitness'); if (any(did.slice(shown.length, shown.length + ridden.length))) c.touch(space, 'astra');
 }
 /** Closes it. Everything goes back to whoever added it, so nothing anyone made is lost. */
 async function close(c: Ctx, space: string): Promise<void> {
@@ -85,7 +86,7 @@ async function close(c: Ctx, space: string): Promise<void> {
     // (what was removed here is in its owner's Bin. Emptied, it stays known by its ref, so that its source can't bring it back, and a ride for what's known of it)
     ...await astraShut(c, space), db.prepare(`UPDATE items SET space = owner, seq = 0 WHERE space = ?1 AND (ref IS NOT NULL OR title <> '' OR links <> '[]' OR data <> json_extract(?2, '$.' || type) OR ${training()})`).bind(space, blanks()), db.prepare('DELETE FROM items WHERE space = ?1').bind(space),
     db.prepare('DELETE FROM moved WHERE space = ?1').bind(space), db.prepare('DELETE FROM members WHERE space = ?1').bind(space), db.prepare('DELETE FROM spaces WHERE id = ?1').bind(space), db.prepare('DELETE FROM spaces_seq WHERE space = ?1').bind(space), ...journalled(db, entries)]);
-  for (const m of all) c.touch(m.account);
+  for (const m of all) { c.touch(m.account); c.touch(m.account, 'astra'); }
 }
 
 export const households: Pick<Core, 'spaces.list' | 'spaces.make' | 'spaces.change' | 'spaces.member' | 'spaces.leave' | 'spaces.remove' | 'spaces.accounts' | 'spaces.enter'> = {

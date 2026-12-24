@@ -6,6 +6,7 @@ import { iso, newId, together, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { roleIn } from '../spaces.ts';
 import { Stale, commit } from '../store.ts';
+import { instantAt, wallAt, zoneOr } from '../views/when.ts';
 import { daysOf, inDay, outOfDays } from './diary.ts';
 import { known } from './times.ts';
 import { ANOTHER, circle, riding, type Near } from './together.ts';
@@ -92,7 +93,8 @@ export const eventViews: Pick<Handlers<'core', Env>, 'astra.events' | 'astra.eve
     if (space) { const role = await roleIn(db, c.actor, space); if (!role) throw new Refused('not_found', 'That space isn’t here any more.', { field: 'space' }); if (role === 'view') throw new Refused('not_allowed', 'You can look at this space, but not change it.', { field: 'space' }); }
     if (people.length) { const may = new Set(riding(await circle(db, me))); if (people.some((a) => !may.has(a))) throw new Refused('cannot', 'You can ask anyone who shares a space with you or is your friend in Chat, once their Astra is here too.', { field: 'people' }); }
     if ((await db.prepare('SELECT count(*) AS n FROM astra_events WHERE host = ?1 AND starts > ?2 AND coalesce(round, 0) = 0').bind(me, now).first<number>('n'))! >= ARRANGED) throw new Refused('cannot', `You’ve arranged ${ARRANGED} already. Cancel one first.`);
-    const id = newId('ast'), rounds = (kind === 'series' ? championship : [{ kind, course }]).map((r, i) => ({ id: i ? newId('ast') : id, kind: r.kind, course: r.course, starts: starts + i * DAY, title, ...(kind === 'series' ? { series: id, round: i } : {}) })), list = JSON.stringify(rounds);
+    // (a day apart as their clocks have it, which is an hour more or less where those change)
+    const zone = zoneOr(c.actor.zone), id = newId('ast'), rounds = (kind === 'series' ? championship : [{ kind, course }]).map((r, i) => ({ id: i ? newId('ast') : id, kind: r.kind, course: r.course, starts: i ? instantAt(zone, wallAt(zone, starts) + i * DAY) : starts, title, ...(kind === 'series' ? { series: id, round: i } : {}) })), list = JSON.stringify(rounds);
     try {
       const seqs = await commit(db, await inDay(c, rounds), [
         db.prepare('INSERT INTO guard (ok) SELECT ?1 IS NULL OR EXISTS (SELECT 1 FROM members WHERE space = ?1 AND account = ?2)').bind(space, me),
