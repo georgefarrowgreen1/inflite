@@ -8,7 +8,7 @@ import { apply, type Applied } from '../apply.ts';
 import { baseOf, going, live, rowOf, rowsOf, type Row } from '../connections.ts';
 import { afresh, type Hands, type MoveRow, type Mover, type Was, type Went } from '../moving.ts';
 import { asking, broke, system, type Bell, type Env } from '../types.ts';
-import { diaryBare, diaryThere } from './look.ts';
+import { calendarsThere, diaryBare, diaryThere } from './look.ts';
 
 /** What the diary keeps in `was`, beside what the machine does. */
 interface Diary extends Was {
@@ -214,8 +214,7 @@ interface Cal { id: string; name: string; url?: string | null }
 async function subscribed(h: Hands, actor: Actor, api: Api): Promise<Cal[]> {
   const given = actor.gen1 ? await gen1Keyed<{ calendars: Cal[] }>(h.env, 'calendars', { id: actor.gen1.id }) : null; if (Array.isArray(given?.calendars)) return given.calendars.filter((c) => c.url);
   // (not taught to say: by name then, for them to connect by hand)
-  const r = await api.gen1('/api/account/today/organise/calendars'); if (r.status === 401) throw new Refused('source_signed_out'); const b = r.ok ? await r.json().catch(() => null) as { calendars?: { id: string; name: string; provider?: string }[] } | null : null;
-  if (!Array.isArray(b?.calendars)) throw new Refused('source_down'); return b.calendars.filter((c) => c.provider !== 'Imported calendar').map(({ id, name }) => ({ id, name }));
+  return (await calendarsThere(api)).filter((c) => c.provider !== 'Imported calendar').map(({ id, name }) => ({ id, name }));
 }
 /** What's in a calendar that's connected by its address: nothing, if it can't be read now. */
 async function held(h: Hands, actor: Actor, id: string) { const { c, api } = await h.open(id, actor), p = await c.pull!({ since: null, api }).catch(() => null); h.signal.throwIfAborted(); return new Set((p?.items ?? []).map(known)); }

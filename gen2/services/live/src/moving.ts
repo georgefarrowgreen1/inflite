@@ -17,7 +17,7 @@ import { files } from './moves/files.ts';
 import { fitness } from './moves/fitness.ts';
 import { mail } from './moves/mail.ts';
 import { money } from './moves/money.ts';
-import { idle, nothing, seek, wondering } from './moves/nothing.ts';
+import { nothing, seek, theirs, unsaid, wondering } from './moves/nothing.ts';
 import { photo } from './moves/photo.ts';
 import { weather } from './moves/weather.ts';
 import { tell } from './notices.ts';
@@ -35,6 +35,7 @@ export interface Was {
   /** begun for someone who hasn't been here (`moves.run`), so nothing there may be made quiet until they have */ run?: true;
   /** nobody pressed for it: it began by itself, or for them */ self?: true;
   /** it stopped because `MOVES` no longer lets it, not because they went back */ off?: true;
+  /** the older one held nothing of the whole area, as it says itself, or did: for one whose counts can't say (on any of its parts) */ bare?: boolean;
   needs?: Needs; /** what stays behind, in words */ left?: string[]; /** stuck, or waiting for an answer, since; and they've been told */ since?: number; told?: true; /** the item they've been asked about, where the question isn't what has gone */ ask?: string | null;
   /** what the first generation told them of, before any of it was turned off (./hush.ts) */ older?: unknown;
   [own: string]: unknown;
@@ -126,15 +127,14 @@ function viewOf(id: MoveId, m: Mover, rows: MoveRow[], actor: Pick<Actor, 'gen1'
   return { id, state, ...ends.length ? { at: iso(Math.max(...ends)) } : {}, canGoBack: !!actor.gen1 && rows.some((r) => r.state !== 'back' && r.state !== 'returning'), parts, left: [...left] };
 }
 export async function seen(env: Env, d: Deps, account: string, actor: Actor, area: MoveId): Promise<Move> { const m = moverOf(d, area)!, rows = await rowsIn(env, account, area); return viewOf(area, m, rows, actor, await m.before?.(env, account)); }
-/** Areas in the order they're shown: those they may move, and those they have. And, for somebody with things there that may move, what one press would bring (./moves/all.ts). Nobody's offered a move of nothing; and somebody whose account there was only made for them isn't told of one that was made by itself, unless it's `every` one that's asked for. */
-async function listed(env: Env, d: Deps, actor: Actor, every = false): Promise<{ moves: Move[]; offer?: Offer }> {
-  const all = await rowsIn(env, actor.account), moves: Move[] = [], stopped = new Set<MoveId>(), may = (area: MoveId) => !!moverOf(d, area) && mayMove(env, area, actor), none = nothing(actor, all, may); let quiet = none;
+/** Areas in the order they're shown: those they may move, and those they have. And, for somebody with things there that may move, what one press would bring (./moves/all.ts). Nobody's offered a move of nothing; and somebody whose account there was only made for them isn't told of what was made by itself, unless it's `every` one that's asked for. It's all of it or none: with any of it theirs, they see what anybody does. */
+async function listed(env: Env, d: Deps, actor: Actor, every = false): Promise<{ moves: Move[]; offer?: Offer; unsaid?: true }> {
+  const all = await rowsIn(env, actor.account), moves: Move[] = [], stopped = new Set<MoveId>(), may = (area: MoveId) => !!moverOf(d, area) && mayMove(env, area, actor), none = nothing(actor, all, may), hush = !every && !!actor.gen1made && !theirs(all);
   for (const area of MoveId.options) {
-    const m = moverOf(d, area), rows = all.filter((r) => r.area === area), begun = rows.some((r) => r.state !== 'back'); if (!m || !(begun || actor.gen1 && may(area) && !none)) continue;
-    if (begun && !every && actor.gen1made && rows.every(idle)) { quiet = true; continue; }
+    const m = moverOf(d, area), rows = all.filter((r) => r.area === area), begun = rows.some((r) => r.state !== 'back'); if (!m || !(begun || actor.gen1 && may(area) && !none) || begun && hush) continue;
     const before = await m.before?.(env, actor.account) ?? {}; moves.push(viewOf(area, m, rows, actor, before)); if (m.parts.every((p) => before[p.id]?.note && !before[p.id]!.fine || rows.some((r) => r.part === p.id && r.state !== 'back'))) stopped.add(area);
   }
-  const offer = quiet && !moves.length ? undefined : offerOf(actor, all, moves, stopped, may); return { moves, ...offer ? { offer: none ? { ...offer, areas: [], show: false } : offer } : {} };
+  const offer = (none || hush) && !moves.length ? undefined : offerOf(actor, all, moves, stopped, may); return { moves, ...offer ? { offer: none ? { ...offer, areas: [], show: false } : offer } : {}, ...!moves.length && unsaid(actor, all, may) ? { unsaid: true as const } : {} };
 }
 
 /* ---- in the account's object ---- */
@@ -159,7 +159,7 @@ export async function anew(h: Hands, area: string, stuck = false): Promise<void>
 
 /** An area's rows as it's begun. `over`: what may be begun again. One that was waiting goes on from where it was. */
 function begun(h: Hands, area: MoveId, m: Mover, was: Pick<Was, 'asked' | 'run' | 'self'>, over: readonly MoveRow['state'][] = ['back', 'waiting', 'stuck']): D1PreparedStatement[] {
-  const on = { run: null, self: null, ...was, needs: null, since: null, told: null, off: null }, fresh = JSON.stringify({ ...on, closed: null, keep: null, brake: null }); ready(h, area, m.parts);
+  const on = { run: null, self: null, ...was, bare: null, needs: null, since: null, told: null, off: null }, fresh = JSON.stringify({ ...on, closed: null, keep: null, brake: null }); ready(h, area, m.parts);
   return m.parts.map((p) => h.env.DB.prepare(`INSERT INTO moves (account, area, part, state, step, was, started) VALUES (?1, ?2, ?3, 'moving', 'send', json_patch('{}', ?4), ?5)
     ON CONFLICT (account, area, part) DO UPDATE SET state = 'moving', step = CASE WHEN moves.state = 'waiting' THEN step ELSE 'send' END, note = NULL, was = json_patch(json_remove(was, '$.asked'), CASE WHEN moves.state = 'waiting' THEN ?6 ELSE ?4 END), there = NULL, here = NULL, held = 0, done = NULL, late = CASE WHEN moves.state = 'back' THEN 0 ELSE late END, left = CASE WHEN moves.state = 'back' THEN 0 ELSE left END, started = CASE WHEN moves.state = 'back' THEN ?5 ELSE started END
     WHERE moves.state IN (SELECT value FROM json_each(?7))`).bind(h.account, area, p.id, fresh, h.d.now(), JSON.stringify(on), JSON.stringify(over)));

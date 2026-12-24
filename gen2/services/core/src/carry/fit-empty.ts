@@ -3,7 +3,7 @@
 import { Refused } from '@inflite/contract';
 import { broke, type Ctx } from '../env.ts';
 import { DAY, MIN } from './fit-rows.ts';
-import { askedThere, meThere, socialThere, trialsThere, type C, type Me, type OldState } from './fit-there.ts';
+import { askedThere, joinedThere, meThere, socialThere, trialsThere, type C, type Me, type OldState } from './fit-there.ts';
 import { hands } from './hands.ts';
 
 /** How long opening Fitness waits for it, all told. */
@@ -19,11 +19,14 @@ function chosen(ver: number, d: OldState | null): boolean {
 }
 /** (one that's connected may be about to bring something) */
 const holds = (me: Me) => me.acts.length > 0 || !!me.more || chosen(me.ver, me.data) || [me.garmin, me.health, me.strava].some((x) => x?.on || (x as Me['garmin'])?.well?.length) || !!me.offers?.length || !!me.times?.length;
-/** All of it that copying reads. Throws when any of it didn't answer. */
+/** All of it that copying reads. One thing in any of it is enough, whatever else didn't answer; with nothing in the rest, it throws when any of it didn't. */
 export async function holdsFitness(c: C): Promise<boolean> {
-  const [me, asked, trials, social, route] = await Promise.all([meThere(c), askedThere(c), trialsThere(c), socialThere(c), hands.route.readRoute(c as unknown as Ctx)]);
-  // (it says so when it read what's been offered them, and leaves it out when it couldn't)
-  if (!me.offersToday) throw new Refused('source_down'); return holds(me) || asked.length > 0 || trials.length > 0 || !!social.me || !!route;
+  const each = await Promise.allSettled([
+    // (it says so when it read what's been offered them, and leaves it out when it couldn't. A set time for a ride that it couldn't read is the one thing it leaves out without a word)
+    meThere(c).then((me) => { if (holds(me)) return true; if (!me.offersToday) throw new Refused('source_down'); return joinedThere(c); }),
+    askedThere(c).then((all) => all.length > 0), trialsThere(c).then((all) => all.length > 0), socialThere(c).then((s) => !!s.me), hands.route.readRoute(c as unknown as Ctx).then((r) => !!r),
+  ]);
+  if (each.some((r) => r.status === 'fulfilled' && r.value)) return true; const wrong = each.find((r) => r.status === 'rejected'); if (wrong) throw wrong.reason; return false;
 }
 /** True only when it has said there's nothing. Once it's known to hold something it's left alone for a day, and for a minute when it couldn't say. */
 export async function nothingThere(c: Ctx): Promise<boolean> {

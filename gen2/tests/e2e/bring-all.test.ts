@@ -79,6 +79,19 @@ test('somebody new, with nothing in the older InFlite, never hears of it: not as
   // (and by its own address, where only a link that somebody sent them would bring them)
   await q.goto(`${HOME}/settings/bring`); await title(q, 'Nothing to bring'); await says(q, 'Everything you have is here.'); await unsaid(q, 'its own page'); await seen(q, 'new-nothing'); await q.goto(`${HOME}/settings/moved`); await says(q, 'Everything you have is here.'); await unsaid(q, 'what has moved'); await seen(q, 'new-moved');
 });
+test('somebody new, while it isn’t known whether they’ve anything there: it isn’t said that everything’s here, and once it’s known it is', { timeout: 60_000 }, async (t) => {
+  const w = world({ moves: [], unsaid: true }, { who: NEW }), p = await at(t, w, '/settings/bring'), JUST = 'If InFlite finds anything of yours to bring, it shows here.', HERE = 'Everything you have is here.'; await title(p, 'Nothing to bring just now'); await says(p, JUST); assert.equal(await p.getByText(HERE).count(), 0); await unsaid(p, 'its own page'); await seen(p, 'new-unsaid');
+  await p.goto(`${HOME}/settings/moved`); await says(p, JUST); assert.equal(await p.getByText(HERE).count(), 0); await unsaid(p, 'what has moved'); tell(w, { moves: [] }); await says(p, HERE);
+});
+test('nor is somebody new told of it by what has always lived here, by notifications while it isn’t answering, by deleting their account, or by where their chats are', { timeout: 100_000 }, async (t) => {
+  const w = world({ moves: [] }, { who: NEW, does: { 'GET /v2/push/older': () => [503, 'source_down', 'That isn’t answering. Try again in a minute.'], 'GET /v2/weather/choices': () => ({ choices: { rain: [], warn: [] }, places: [], older: null }) } }), p = await at(t, w, '/settings/connections/gen1-notes'); await title(p, 'Notes'); await says(p, 'It’s kept here now'); await unsaid(p, 'a connection that isn’t one'); await seen(p, 'new-kept-here');
+  for (const [path, words] of [['/settings/notifications', /morning summary/i], ['/settings/delete', 'What stays'], ['/settings/chats', 'Your chats aren’t here yet']] as const) { await p.goto(HOME + path); await says(p, words); await p.waitForLoadState('networkidle'); await unsaid(p, path); } assert.ok(p.asked.includes('GET /v2/push/older'));
+  // (somebody who came from there is told, as before; and so is somebody new with something in it)
+  for (const x of [{}, { who: NEW, list: { moves: [move('files', 'moved')] } }]) { const q = await at(t, world({ moves: [] }, { ...x, does: w.does }), '/settings/notifications'); await says(q, 'The older InFlite didn’t answer. If it sends you a morning summary as well, that can’t be shown just now.'); }
+  const q = await at(t, world({ moves: [] }), '/settings/delete'); await says(q, 'If you had an account there before this one'); await q.goto(`${HOME}/settings/chats`); await says(q, 'Your chats are in the older InFlite'); await q.goto(`${HOME}/settings/connections/gen1-notes`); await says(q, 'That connection isn’t here');
+  // (nor is anything said to be kept here while it isn’t known)
+  const u = await at(t, world({ moves: [], unsaid: true }, { who: NEW }), '/settings/connections/gen1-notes'); await says(u, 'That connection isn’t here');
+});
 test('somebody new who turns out to have something there: the card comes to Day by itself, once it’s been found', { timeout: 60_000 }, async (t) => {
   const w = world({ moves: [] }, { who: NEW }), p = await at(t, w, '/'); await p.locator('.i-title').first().waitFor(); await p.waitForLoadState('networkidle'); assert.equal(await p.getByText(CARD).count(), 0); tell(w, { moves: offered(), offer: offer() }); await says(p, CARD); await open(p, 'See what comes'); await title(p, 'Bring everything here'); assert.ok(await p.getByRole('button', { name: 'Bring it all' }).isEnabled());
 });

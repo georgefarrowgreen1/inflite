@@ -47,6 +47,8 @@ export async function olderThere(c: C, from: { start: number; id: string }): Pro
 export async function fileThere(c: C, id: string): Promise<Uint8Array> { const r = await ask(c, 'fitness', `/api/fitness/acts/${encodeURIComponent(id)}`, {}, LONG); try { return new Uint8Array(await r.arrayBuffer()); } catch { throw new Refused('source_down'); } }
 /** What they said of one, or null. */
 export async function reviewThere(c: C, id: string): Promise<OldReview | null> { try { return (await asked<{ review: OldReview | null }>(c, 'fitness', `/api/fitness/acts/${encodeURIComponent(id)}/review`)).review ?? null; } catch (e) { if (e instanceof Refused && e.code === 'not_found') return null; throw e; } }
+/** Whether anything brings their rides or nights there. In `Me`, one that couldn't be read is said as not connected; asked by itself, it says so. */
+export const joinedThere = async (c: C): Promise<boolean> => (await Promise.all(['garmin', 'health', 'strava'].map((id) => asked<{ on?: boolean }>(c, 'fitness', `/api/fitness/${id}`)))).some((x) => { if (typeof x.on !== 'boolean') throw new Refused('source_down'); return x.on; });
 export const askedThere = async (c: C): Promise<Asked1[]> => { const r = await asked<{ records?: Asked1[] }>(c, 'fitness', '/api/fitness/rhythm2'); if (!Array.isArray(r.records)) throw new Refused('source_down'); return r.records; };
 const post = <T>(c: C, path: string, body: object) => asked<T>(c, 'fitness', path, { method: 'POST', body: JSON.stringify(body) });
 

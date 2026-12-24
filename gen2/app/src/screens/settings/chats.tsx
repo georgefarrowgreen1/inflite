@@ -26,8 +26,9 @@ export const useChats = (on: boolean): Told => { if (!on || home.value !== 'here
 
 export const Chats: Section | null = () => home.value === 'here' ? <Here /> : home.value === null ? <Waiting label="Opening your chats’ settings" /> : <There />;
 function There() {
-  const on = useRoute('moves.list', {}, { fresh: 60e3 }).data?.moves.some((m) => m.id === 'chat' && m.state !== 'offered');
-  return <Empty title={on ? 'Your messages are being brought across' : 'Your chats are in the older InFlite'} action={<Button href={on ? '/settings/moved' : '/people'}>{on ? 'See how it’s going' : 'Go to People'}</Button>}>{on ? 'You go on talking in the older Chat until everyone’s move here. What there is to choose about them will be on this page then.' : 'What there is to choose about them will be on this page once they’re here.'}</Empty>;
+  // (where they are is nothing to somebody new, who's never heard of the older one)
+  const moves = useRoute('moves.list', {}, { fresh: 60e3 }).data?.moves, on = moves?.some((m) => m.id === 'chat' && m.state !== 'offered');
+  return <Empty title={on ? 'Your messages are being brought across' : me.value?.has.older || moves?.length ? 'Your chats are in the older InFlite' : 'Your chats aren’t here yet'} action={<Button href={on ? '/settings/moved' : '/people'}>{on ? 'See how it’s going' : 'Go to People'}</Button>}>{on ? 'You go on talking in the older Chat until everyone’s move here. What there is to choose about them will be on this page then.' : 'What there is to choose about them will be on this page once they’re here.'}</Empty>;
 }
 function Here() {
   const m = you(), [chat, set] = useState<Chat | null>(null); useEffect(() => { let on = true; if (m && !chat) load.quietly(() => import('../../chat/index.ts')).then((c) => { if (on) set(c); }, () => {}); return () => { on = false; }; }, [!!m]);

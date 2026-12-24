@@ -120,6 +120,8 @@ test('a check that failed says so, and never makes the next one fail', async () 
 test('how many are still told by the older one of what lives here', async () => {
   const x = await ready(), put = (area: string, account: string, was: object, state = 'moved', step = 'done') => x.w.env.DB.prepare('INSERT INTO moves (account, area, part, state, step, was, started) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1)').bind(account, area, `${area}1`, state, step, JSON.stringify(was)).run(), telling = async () => (await x.w.t.ok(sys(x.w.tom), 'live.health')).telling;
   await put('files', 'acc_ada', {}); await put('money', 'acc_ada', { hushed: true }); await put('chat', 'acc_ada', {}, 'moving'); assert.equal(await telling(), 0); await put('money', 'acc_tom', {}); await put('diary', 'acc_tom', {}, 'moved', 'hush'); assert.equal(await telling(), 2);
+  // (of somebody with none of it there it has nothing to tell, so they never keep it going)
+  await put('money', 'acc_leo', { bare: true }, 'moved', 'hush'); await put('chat', 'acc_leo', { bare: true }, 'moved', 'hush'); await put('fitness', 'acc_leo', { bare: true }); assert.equal(await telling(), 2); await put('fitness', 'acc_ada', { bare: false }); assert.equal(await telling(), 3);
 });
 
 /* ---- leaving, and staying after all ---- */

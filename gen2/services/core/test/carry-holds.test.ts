@@ -22,6 +22,16 @@ test('one thing of any kind is something, and it’s only of its own area', asyn
   ];
   for (const [area, what, put] of one) { const x = await stage(); await put(x); for (const a of AREAS) assert.equal(await x.holds(a), a === area, `${what}: ${a}`); }
 });
+test('one part of their training that can’t be read hides nothing that another says', async () => {
+  const down = (path: string) => (p: string) => p.endsWith(path) ? new Response('', { status: 503 }) : null, ride = (x: Awaited<ReturnType<typeof stage>>) => training.add(x.old.state('fitness') as Parameters<typeof training.add>[0], 'ada', { id: 'r1', start: Date.now() - 2 * 864e5, sport: 'ride', secs: 600, watts: 180, beats: 140, name: 'Ride', every: 10 } as never);
+  for (const path of ['/rhythm2', '/time-trial/library', '/fitness/social', '/fitness/garmin', '/fitness/health', '/fitness/strava']) { const x = await stage(); x.says(down(path)); assert.equal(await x.no('fitness'), 'source_down', path); await ride(x); assert.equal(await x.holds('fitness'), true, path); }
+  const x = await stage(); x.old.state('fitness').put('rhythm/ada', [{ id: 'a1', day: '2026-12-20', workout: { id: 'w1' }, feedback: null }]); x.says(down('/fitness/me')); assert.equal(await x.holds('fitness'), true, 'what they were asked, though the rest of it can’t be read');
+  // (it may not have been able to read what's been offered them, and then leaves that word out)
+  const y = await stage(); await ride(y); const real = y.old.fetch; y.old.fetch = async (r, i) => { const a = await real(r, i); if (!new URL(String(r)).pathname.endsWith('/fitness/me')) return a; const { offersToday: _, ...me } = await a.json() as { offersToday: true }; return Response.json(me); }; assert.equal(await y.holds('fitness'), true); const z = await stage(); z.old.fetch = y.old.fetch; assert.equal(typeof await z.no('fitness'), 'string');
+});
+test('Garmin, Apple Health or Strava not read is said there as not connected, so each is asked by itself before it’s nothing', async () => {
+  for (const at of ['garmin', 'health', 'strava']) { const x = await stage(); x.says((p) => p.endsWith(`/fitness/${at}`) ? Response.json({ on: true, well: [] }) : null); assert.equal(await x.holds('fitness'), true, at); }
+});
 test('it can’t be asked, or doesn’t say all of it: a refusal, and never nothing', async () => {
   for (const [answer, code] of [[() => new Response('<h1>Back soon</h1>', { status: 503 }), 'source_down'], [() => new Response('<h1>Hello</h1>'), 'source_down'], [() => Response.json({ error: 'Sign in' }, { status: 401 }), 'source_signed_out'], [() => Response.json({ error: 'That changed.' }, { status: 409 }), 'changed_elsewhere'], [() => Response.json({ error: 'Wait' }, { status: 429 }), 'slow_down']] as const) {
     const x = await stage(); x.says(answer); for (const a of AREAS) assert.equal(await x.no(a), code, a);

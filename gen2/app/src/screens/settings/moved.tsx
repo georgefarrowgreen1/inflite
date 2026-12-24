@@ -8,7 +8,7 @@ import { call, confirmThen, me, online, refresh, useRoute } from '../../data.ts'
 import OnThisDevice, { useHere } from '../../left/here.tsx';
 import { early, found } from '../../left/names.ts';
 import { how, shutOut } from '../../left/state.ts';
-import { blockOf, type List } from '../../parts/bring-all.ts';
+import { JUST_NOW, blockOf, type List } from '../../parts/bring-all.ts';
 import { Connect } from '../../parts/connect.tsx';
 import { Trouble, useDoing, type Doing } from '../../parts/doing.tsx';
 import { connected, kindOf } from '../../parts/getting-in.ts';
@@ -41,7 +41,7 @@ export const Moved: Section | null = () => {
   // (somebody new here who has nothing there may never have heard of it)
   const title = came || here || !of.data || of.data.moves.length ? 'From the older InFlite' : 'Moving here'; useTitle(title);
   const none = here ? null : unknown ? online.value ? <Waiting label="Looking at what’s on this device" /> : <Empty title="You’re offline">What the older InFlite left on this device is shown once you’re back online.</Empty>
-    : <Empty title="Nothing to move" action={<Button href="/settings">All settings</Button>}>{!came ? 'Everything you have is here.' : me.value?.has.gen1 ? 'What you keep in the older InFlite shows here when it’s ready to move.' : 'Everything you have is here. If you use the older InFlite, what you keep there shows here when it’s ready to move.'}</Empty>;
+    : <Empty title="Nothing to move" action={<Button href="/settings">All settings</Button>}>{!came ? of.data?.unsaid ? JUST_NOW : 'Everything you have is here.' : me.value?.has.gen1 ? 'What you keep in the older InFlite shows here when it’s ready to move.' : 'Everything you have is here. If you use the older InFlite, what you keep there shows here when it’s ready to move.'}</Empty>;
   const moves = <Ready of={of} what="What’s moving" lines={4} empty={({ moves }) => !moves.length} none={none}>{(list) => <All of={list} />}</Ready>; return <Detail title={title}><Stack gap={7}>{here && <OnThisDevice />}<NotSent />{moves}</Stack></Detail>;
 };
 function All({ of: list }: { of: List }) {

@@ -78,6 +78,8 @@ const START = 'It’s copied, counted on both sides, and only then used here. No
 export const offerOf = (l: List): Move[] => (l.offer?.areas ?? []).flatMap((id) => { const m = l.moves.find((x) => x.id === id); return m && (m.state === 'offered' || restThere(m).length) && !waitsFirst(m) ? [m] : []; });
 /** Something began and has stopped for them. For the top of Day, which says nothing of what's here already: that's in Settings. */
 export const stopped = (l: List) => l.moves.filter((m) => m.state !== 'moved' && ['needs', 'sign'].includes(isOf(m)));
+/** Nothing's there to bring as far as anybody has looked, and nobody can say yet that there's nothing (`unsaid`). */
+export const JUST_NOW = 'If InFlite finds anything of yours to bring, it shows here.';
 const thingsNeed = (k: number) => k === 1 ? 'One thing needs you' : `${k} things need you`;
 /** `links`: what's connected here, or undefined while that isn't known. `older`: they came from the older InFlite, so an empty list only means that nothing can come just now. */
 export function standsOf(l: List, links?: { id: string; name: string; on: boolean }[], older = true): Stands {
@@ -91,7 +93,7 @@ export function standsOf(l: List, links?: { id: string; name: string; on: boolea
   if (offer.length) return { ...it, at: 'offer', ...startOf(offer) };
   if (is('back').length) return { ...it, at: 'back', title: 'Taking some of it back', says: [GOES] };
   if (first.length) return { ...it, at: 'put', title: thingsNeed(first.length), says: ['Put this right first, and it can come.'], lines: [...lines, ...first.filter((x) => !lines.some((y) => y.id === x.id))] };
-  if (!begun.length) return { ...it, at: 'none', title: older ? 'Nothing can come just now' : 'Nothing to bring', says: [notYet.length ? stayingSaid(notYet, l.moves) : older ? 'Anything you have in the older InFlite is still there. It shows here when it can come.' : 'Everything you have is here.'] };
+  if (!begun.length) return { ...it, at: 'none', title: older ? 'Nothing can come just now' : l.unsaid ? 'Nothing to bring just now' : 'Nothing to bring', says: [notYet.length ? stayingSaid(notYet, l.moves) : older ? 'Anything you have in the older InFlite is still there. It shows here when it can come.' : l.unsaid ? JUST_NOW : 'Everything you have is here.'] };
   // (over, as far as it goes: "Everything’s here" is said only when there's nothing at all it isn't true of)
   const hand = begun.flatMap((m) => handOf(m, links)), stayed = begun.flatMap((m) => m.left.length ? [{ id: m.id, title: nameOf(m.id), says: m.left }] : []), chats = is('ready'), done = { ...it, hand, stayed }, unsure = l.moves.some((m) => m.parts.some((p) => p.state === 'offered')) || !links && begun.some((m) => m.id === 'fitness');
   const ready = !chats.length ? [] : [`They’re ready. ${chats.some((m) => m.parts.some((p) => p.needs === 'switch')) ? 'You can move everyone’s at the same moment, when you’re ready. Until then, go on talking in the older one.' : TOGETHER}`];

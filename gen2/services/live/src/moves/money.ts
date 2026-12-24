@@ -82,7 +82,7 @@ async function counted(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
   const p = recalled(h); if (!p?.whole) return { step: 'send', again: 0 }; const { there: t, here } = await tallied(h, actor, was(r).keep), refs = Object.keys(p.refs), new_ = t.refs.filter((ref) => !(ref in p.refs)), n = new Set([...t.refs, ...refs.filter((ref) => ref.startsWith('isa:'))]).size;
   // (there's nothing to say what it's worth, and nobody has ever known: it isn't here yet, and is in a day whether it has a price or not)
   const priceless = new_.find((ref) => ref.startsWith('holding:') && t.units[ref.slice(8)] && !t.quotes[ref.slice(8)]?.price); if (priceless) { forget(h, MARKETS); return { state: 'waiting', step: 'send', there: n, note: `The older InFlite has no price for ${t.names[priceless.slice(8)]} just now, so it can’t be counted. This tries again in an hour.`, again: HOUR }; }
-  const out = differs(t, here); if (!out.length && !new_.length && n === refs.length) return { step: 'switch', there: n, here: n, again: 0 };
+  const out = differs(t, here); if (!out.length && !new_.length && n === refs.length) return { step: 'switch', there: n, here: n, was: { bare: !n }, again: 0 };
   if (!p.differed) { Object.assign(p, { differed: true, done: true }); kept(h, p); return { step: 'read', again: 0 }; }
   forget(h, MARKETS); return { state: 'stuck', there: n, here: refs.length, note: `${out[0] ?? `The older InFlite has ${n}, and ${refs.length} could be read.`} ${STAY}`, again: null };
 }
@@ -113,7 +113,8 @@ async function after(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
 /** Not until something here can tell them instead; and not for someone who hasn't been here yet. A question waiting for them holds none of it up. */
 async function hushed(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
   const w = was(r), asked = w.needs === 'answer'; if (w.run) return { again: null };
-  if (!actor.gen1gone && !await canTell(h.env, h.account)) return { ...asked || w.asked?.quiet ? {} : { needs: 'notify', note: LOUD }, again: null };
+  // (nor is somebody new told that it goes on telling them of what they haven't got there)
+  if (!actor.gen1gone && !await canTell(h.env, h.account)) return { ...asked || w.asked?.quiet || actor.gen1made && w.bare ? {} : { needs: 'notify', note: LOUD }, again: null };
   return await quietOlder(h.env, h.d, actor, 'money') ? { step: 'done', ...asked ? {} : { needs: null, note: null }, again: null } : { again: 10 * MIN };
 }
 const buys = (n: number, sales: boolean) => `${n} ${sales ? n === 1 ? 'buy or sale' : 'buys and sales' : n === 1 ? 'buy' : 'buys'}`;

@@ -42,9 +42,11 @@ export async function answers(request, s) {
   if (owner && owner !== p.id) return no(409, 'Another account is signed in now.', { field: 'owner' });
   const rides = () => mine(s, who), page = (all, most) => ({ acts: all.slice(0, most).map(row), more: all.length > most });
 
+  const brings = (id) => { const { [id]: well } = s.get(`well/${who}`) ?? {}; return well ? { on: true, ...(id === 'garmin' ? { ok: true, waiting: [] } : {}), well } : { on: false, ...(id === 'strava' ? { ready: true } : {}) }; };
+  if (method === 'GET' && ['garmin', 'health', 'strava'].includes(at)) return json(brings(at));
   if (is('GET', 'me')) {
-    const since = Number(q.get('since')), all = rides(), me = s.get(`me/${who}`) ?? { ver: 0, data: null }, z = s.get(`well/${who}`) ?? {}, listed = since ? { acts: all.filter((a) => a.at > since).map(row), ids: all.map((a) => a.id), since } : page(all, FIRST); if (!listed.more) delete listed.more;
-    return json({ signedIn: true, id: s.wrong('someone') ? '99999999-0000-4000-8000-000000000000' : p.id, name: p.name, handle: p.handle, ver: me.ver, data: me.data, ...listed, at: now - 2000, garmin: z.garmin ? { on: true, ok: true, waiting: [], well: z.garmin } : { on: false }, health: z.health ? { on: true, well: z.health } : { on: false }, strava: { on: false },
+    const since = Number(q.get('since')), all = rides(), me = s.get(`me/${who}`) ?? { ver: 0, data: null }, listed = since ? { acts: all.filter((a) => a.at > since).map(row), ids: all.map((a) => a.id), since } : page(all, FIRST); if (!listed.more) delete listed.more;
+    return json({ signedIn: true, id: s.wrong('someone') ? '99999999-0000-4000-8000-000000000000' : p.id, name: p.name, handle: p.handle, ver: me.ver, data: me.data, ...listed, at: now - 2000, garmin: brings('garmin'), health: brings('health'), strava: brings('strava'),
       offers: s.get(`offers/${who}`) ?? [], ...(q.get('today') === '1' ? { offersToday: true } : {}), times: s.get(`times/${who}`) ?? [] });
   }
   if (is('GET', 'me/older')) {
