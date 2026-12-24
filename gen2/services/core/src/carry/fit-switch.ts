@@ -213,8 +213,9 @@ export async function switchOver(g: Go): Promise<Answer> {
   if (!g.kept.step) { await db.prepare('DELETE FROM came WHERE account = ?1 AND settled = 1 AND source IN (SELECT value FROM json_each(?2)) AND item IN (SELECT item FROM fit_sources WHERE account = ?1)').bind(me, j([...CONNECTED, 'older'])).run(); await to('acts'); }
   const r = await restOf(g), m = await made(r, { id: g.kept.id, zone: g.zone, now: g.now, first: await db.prepare('SELECT min(day) AS day FROM fit_activities WHERE account = ?1').bind(me).first<string>('day'), ...await chosenHere(g) }), left = staying(r), account = m.units ? { account: { units: m.units } } : {};
   const does: Record<string, [() => Promise<boolean>, string]> = { acts: [() => activities(g), 'others'], others: [() => others(g), 'nights'], nights: [() => nights(g), 'plan'], plan: [() => plan(g, r, m), 'extra'], extra: [async () => !g.c.actor.gen1 || extra(g, await restOf(g)), 'last'], last: [() => last(g), ''] };
-  const wait = await ready(g); if (wait) return { state: 'checked', parts, stuck: 0, left: [wait, ...left], next: 60, ...account };
-  let lots = 0; while (g.kept.step) { if (late(g) || lots >= LOTS) return { state: 'checked', parts, stuck: 0, left, next: 1, ...account }; const at = g.kept.step, [go, next] = does[at]!; if (!await go()) { if (at === 'acts' || at === 'others') lots++; } else if (next) await to(next); }
+  // (what they should see was said before it was begun: from here on there's only getting to the end of it)
+  const wait = await ready(g); if (wait) return { state: 'checked', parts, stuck: 0, left: [wait, ...left], differs: [], next: 60, ...account };
+  let lots = 0; while (g.kept.step) { if (late(g) || lots >= LOTS) return { state: 'checked', parts, stuck: 0, left, differs: [], next: 1, ...account }; const at = g.kept.step, [go, next] = does[at]!; if (!await go()) { if (at === 'acts' || at === 'others') lots++; } else if (next) await to(next); }
   const next = await chores(g); return { state: 'on', parts, stuck: 0, left: (await restOf(g)).outings.flatMap((x) => x.error ? [x.error] : []).concat(left), next, ...account };
 }
 

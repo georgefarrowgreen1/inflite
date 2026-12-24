@@ -35,18 +35,20 @@ async function counted(g: Go, s: Sides, r: Rest, m: Made): Promise<Counted> {
 /** Names for a few of them, as they'd know them: "Ditchling loop". */
 async function called(g: Go, refs: string[]): Promise<string> { const { results } = await g.db.prepare(`SELECT coalesce(nullif(json_extract(raw, '$.name'), ''), ref) AS name FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind = 'activity' AND ref IN (SELECT value FROM json_each(?2)) ORDER BY there DESC`).bind(g.me, JSON.stringify(refs)).all<{ name: string }>(); return several(results.map((r) => r.name.slice(0, 40))); }
 const goneSaid = async (g: Go, refs: string[]) => `${count(refs.length, 'activity isn’t', 'activities aren’t')} in the older InFlite’s list any more: ${await called(g, refs)}`;
-/** What isn't there on the other side, or isn't the same, or stays: a sentence each. */
-async function leftOf(g: Go, s: Sides, r: Rest, m: Made): Promise<string[]> {
-  const out: string[] = [], of = (error: string) => s.stuck.filter((x) => x.error === error), gone = of(GONE), differ = of(DIFFERS).length, other = s.stuck.filter((x) => x.error !== GONE && x.error !== DIFFERS); if (gone.length) out.push(`${await goneSaid(g, gone.map((x) => x.name))}.`);
-  if (differ) out.push(`${count(differ, 'file')} came across differently each time.`); if (other.length) out.push(`${count(other.length, 'activity', 'activities')} couldn’t be brought: ${await called(g, other.map((x) => x.name))}.`);
-  for (const x of r.route) if (x.state === 'stuck' && x.error) out.push(x.error);
-  if (s.unread.length) out.push(`${count(s.unread.length, 'file')} couldn’t be read in the older InFlite either. ${s.unread.length === 1 ? 'Its figures' : 'Their figures'} came across.`);
-  if (s.off.length) out.push(`${count(s.off.length, 'activity', 'activities')} come out a little differently when they’re worked out again: ${await called(g, s.off)}. The older InFlite’s figures are the ones shown.`);
-  out.push(...await formSaid(g), ...await weekSaid(g, r, m));
-  if (s.removed) out.push(`${s.removed} you removed here ${s.removed === 1 ? 'stays' : 'stay'} removed.`); if (s.left) out.push(`${count(s.left, 'activity', 'activities')} stayed behind in the older InFlite.`);
-  for (const x of r.outings) if (x.error) out.push(x.error); return [...out, ...m.lost, ...staying(r)].map((x) => x.slice(0, 300));
+/** What isn't there on the other side, or isn't the same, or stays: a sentence each. `differs`: those of them that they should see before it's used here. (Not what's no different for them: files that can't be read there either, figures that stay as they were, what they took out themselves, and what was never going to come) */
+async function leftOf(g: Go, s: Sides, r: Rest, m: Made): Promise<{ left: string[]; differs: string[] }> {
+  const all: [string, boolean][] = [], say = (x: string) => { all.push([x.slice(0, 300), true]); }, stays = (x: string) => { all.push([x.slice(0, 300), false]); };
+  const of = (error: string) => s.stuck.filter((x) => x.error === error), gone = of(GONE), differ = of(DIFFERS).length, other = s.stuck.filter((x) => x.error !== GONE && x.error !== DIFFERS); if (gone.length) say(`${await goneSaid(g, gone.map((x) => x.name))}.`);
+  if (differ) say(`${count(differ, 'file')} came across differently each time.`); if (other.length) say(`${count(other.length, 'activity', 'activities')} couldn’t be brought: ${await called(g, other.map((x) => x.name))}.`);
+  for (const x of r.route) if (x.state === 'stuck' && x.error) say(x.error);
+  if (s.unread.length) stays(`${count(s.unread.length, 'file')} couldn’t be read in the older InFlite either. ${s.unread.length === 1 ? 'Its figures' : 'Their figures'} came across.`);
+  if (s.off.length) stays(`${count(s.off.length, 'activity', 'activities')} come out a little differently when they’re worked out again: ${await called(g, s.off)}. The older InFlite’s figures are the ones shown.`);
+  for (const x of [...await formSaid(g), ...await weekSaid(g, r, m)]) say(x);
+  if (s.removed) stays(`${s.removed} you removed here ${s.removed === 1 ? 'stays' : 'stay'} removed.`); if (s.left) stays(`${count(s.left, 'activity', 'activities')} stayed behind in the older InFlite.`);
+  for (const x of r.outings) if (x.error) say(x.error); for (const x of m.lost) say(x); for (const x of staying(r)) stays(x);
+  return { left: all.map(([x]) => x), differs: all.flatMap(([x, yes]) => yes ? [x] : []) };
 }
-const answer = (state: Answer['state'], parts: Counted['parts'], o: { stuck?: number; left?: string[]; next: number | null; account?: Answer['account'] }): Answer => ({ state, parts, stuck: o.stuck ?? 0, left: o.left ?? [], next: o.next, ...(o.account ? { account: o.account } : {}) });
+const answer = (state: Answer['state'], parts: Counted['parts'], o: { stuck?: number; left?: string[]; differs?: string[]; next: number | null; account?: Answer['account'] }): Answer => ({ state, parts, stuck: o.stuck ?? 0, left: o.left ?? [], ...(state === 'checked' ? { differs: o.differs ?? [] } : {}), next: o.next, ...(o.account ? { account: o.account } : {}) });
 
 /** Reads, copies and counts, as far as there's time for. */
 async function copy(g: Go, without: boolean): Promise<{ answer: Answer; ready: boolean; s?: Sides; r?: Rest; m?: Made }> {
@@ -62,12 +64,12 @@ async function copy(g: Go, without: boolean): Promise<{ answer: Answer; ready: b
   if (until) return going(Math.max(SOON, Math.ceil((until - g.now) / 1000)), [`${await goneSaid(g, missing.map((x) => x.ref))}. It’s asked again in an hour, to be sure.`]);
   const s = await sides(g), r = await restOf(g); if (s.wrong.length) { await doAgain(g, s.wrong); return going(60); }
   const m = await made(r, { id: g.c.actor.gen1!.id, zone: g.zone, now: g.now, first: await firstDay(g), ...await chosenHere(g) }), n = await counted(g, s, r, m), stuck = s.stuck.length + r.route.filter((x) => x.state === 'stuck').length; await mark(db, me, { state: 'checked', error: null, tries: 0, looked: g.now }).run();
-  return { answer: answer('checked', n.parts, { stuck, left: await leftOf(g, s, r, m), next: 3600, ...(m.units ? { account: { units: m.units } } : {}) }), ready: !stuck, s, r, m };
+  return { answer: answer('checked', n.parts, { stuck, ...await leftOf(g, s, r, m), next: 3600, ...(m.units ? { account: { units: m.units } } : {}) }), ready: !stuck, s, r, m };
 }
 export const firstDay = (g: Pick<Go, 'db' | 'me'>) => g.db.prepare(`SELECT min(a.day) AS day FROM carried k JOIN fit_activities a ON a.item = k.item WHERE k.account = ?1 AND k.area = '${AREA}' AND k.kind = 'activity'`).bind(g.me).first<string>('day');
 
 export const fitness: Mover = async (c: C) => {
-  const db = c.env.DB, me = c.actor.account, now = +c.now, { to, without } = c.body, older = c.actor.gen1; let x = await crossing(db, me);
+  const db = c.env.DB, me = c.actor.account, now = +c.now, { to, without, agreed } = c.body, older = c.actor.gen1; let x = await crossing(db, me);
   // (Fitness began here, with nothing there: signed in to an older one since, what's in it can come, and until then there's nothing to go back to)
   const none = x?.state === 'on' && !(JSON.parse(x.kept) as Partial<Kept>).id; if (none && to === 'back') throw new Refused('cannot', 'Your Fitness began here, so there’s nothing in the older InFlite to go back to.');
   if (to === 'back') { if (!x || x.state === 'back') return answer('back', partsOf(x), { next: null }); if (!older && x.state === 'on') throw new Refused('source_signed_out'); }
@@ -78,7 +80,8 @@ export const fitness: Mover = async (c: C) => {
       // (what stayed behind the last time may come this time)
       await db.prepare(`UPDATE carried SET state = CASE kind WHEN 'activity' THEN 'found' ELSE 'copied' END, tries = 0, at = ?2 WHERE account = ?1 AND area = '${AREA}' AND kind IN ('activity', 'route') AND state IN ('left', 'stuck') AND error IS NOT NULL AND json_extract(more, '$.removed') IS NULL`).bind(me, now).run(); }
   }
-  const lock = await held(db, me); if (!lock) return answer(x!.state, partsOf(x), { next: 30 });
+  // (another of these is at it, and may be counting again: what was checked before isn't known to be so still)
+  const lock = await held(db, me); if (!lock) return answer(x!.state === 'checked' ? 'copying' : x!.state, partsOf(x), { next: 30 });
   try {
     x = (await crossing(db, me))!; const kept = JSON.parse(x.kept) as Kept, g: Go = { c, db, me, x, kept, now, zone: zoneOr(c.actor.zone), began: Date.now() };
     // (they've another account there now than the one this was begun with: nothing of one may land in the other)
@@ -89,6 +92,8 @@ export const fitness: Mover = async (c: C) => {
     // (their connections are stopped only when it's asked to switch, so that's when a switch that had begun goes on)
     if (kept.step) return to === 'copy' ? answer('checked', partsOf(x), { next: SOON }) : await switchOver(g);
     const done = await copy(g, without); if (to === 'copy' || !done.ready) return done.answer;
+    // (they said yes before anybody had looked, and there's something to see. Counted just now, so nothing can come between this and the switch)
+    if (agreed && (done.answer.differs?.length || done.answer.parts.some((p) => p.there !== p.here))) return done.answer;
     const say = await ready(g); if (say) { await mark(db, me, { error: say }).run(); return { ...done.answer, left: [say, ...done.answer.left], next: MIN / 1000 }; }
     return await switchOver(g);
   } catch (e) { if (e instanceof Refused) await mark(db, me, { error: e.message.slice(0, 300) }).run().catch(() => {}); throw e; } finally { await freed(db, me, lock).catch(() => {}); }

@@ -6,6 +6,7 @@ import { quietOlder, wakeOlder } from '../hush.ts';
 import { allows, rowIn, rowsIn, wasOf, type Hands, type MoveRow, type Mover, type Went } from '../moving.ts';
 import { asking, broke, system, type Deps, type Env } from '../types.ts';
 import { canTell } from './diary.ts';
+import { trainingThere } from './look.ts';
 
 type Told = AnswerOf<'carry.run'>; type Part = Omit<Went, 'again' | 'also'>;
 const OLDER = 'gen1-fitness', MIN = 60, HOUR = 60 * MIN;
@@ -18,6 +19,10 @@ const LOUD = 'Nothing here can tell you about today’s session yet, so the olde
 /** Between the switch beginning and its end, or on the way back: `id` neither reads nor writes meanwhile. (For the connections' own machine, ../account.ts, before it starts one.) */
 export async function stopped(env: Env, account: string, id: string): Promise<boolean> { if (!(STOPS as readonly string[]).includes(id)) return false; const r = await rowIn(env, account, 'fitness', PARTS[0].id); return !!r && (r.state === 'returning' || r.state === 'moving' && r.step === 'switch'); }
 
+const APART = 'Some of it comes out differently here. Look, then use it here.';
+/** Every count's the same, and core says there's nothing they should see first. (An answer that doesn't say is one from a core that can't: they're asked) */
+const agrees = (a: Told) => a.state === 'checked' && !a.stuck && !!a.differs && !a.differs.length && a.parts.every((p) => p.there === p.here);
+
 export interface Older { quiet(env: Env, d: Deps, actor: Actor, area: 'fitness'): Promise<boolean>; wake(env: Env, d: Deps, actor: Actor, area: 'fitness'): Promise<boolean> }
 /** Every part is at the same step. Each has its own numbers; the words are the first's. */
 function all(a: Told | null, w: Went): Went {
@@ -28,7 +33,7 @@ function all(a: Told | null, w: Went): Went {
 export const fitnessWith = (older: Older): Mover => {
   // (one that can't be done now is tried again, and holds nothing up)
   const surely = (did: Promise<boolean>) => did.catch((e: unknown) => { if (!(e instanceof Refused)) broke('hush', e, { area: 'fitness' }); return false; });
-  const carry = async (h: Hands, actor: Actor, to: BodyOf<'carry.run'>['to'], without = false): Promise<Told> => { const { body, touched } = await asking(h.env.CORE, { ...actor, via: 'system' }, 'carry.run', { body: { area: 'fitness', to, without } }); await h.spread(touched); return body; };
+  const carry = async (h: Hands, actor: Actor, to: BodyOf<'carry.run'>['to'], without = false, agreed = false): Promise<Told> => { const { body, touched } = await asking(h.env.CORE, { ...actor, via: 'system' }, 'carry.run', { body: { area: 'fitness', to, without, ...agreed ? { agreed } : {} } }); await h.spread(touched); return body; };
   const left = (a: Told) => ({ left: a.left.length ? a.left : null });
   /** Changes made here go there first. How many can't yet. */
   const sent = async (h: Hands, actor: Actor): Promise<number> => { const r = await h.env.DB.prepare("SELECT 1 AS x FROM connections WHERE account = ?1 AND id = ?2 AND state <> 'off'").bind(h.account, OLDER).first(); if (!r) return 0; const { c, api } = await h.open(OLDER, actor); return h.push(c, actor, api); };
@@ -39,10 +44,12 @@ export const fitnessWith = (older: Older): Mover => {
     const quiet = !wasOf(r).run && !!actor.gen1 && await surely(older.quiet(h.env, h.d, actor, 'fitness')), loud = !quiet && !wasOf(r).run && !!actor.gen1 && !await canTell(h.env, h.account);
     return all(a, { state: 'moved', step: 'look', note: loud ? LOUD : null, needs: loud ? 'notify' : null, was: { ...left(a), asked: null }, again: Math.min(Math.max(a.next ?? HOUR, 1), HOUR) });
   };
+  /** Copied, and a yes is wanted: whoever pressed one button for everything hadn't seen how it came out. */
+  const asks = (a: Told, agreed: boolean): Went => { const n = a.parts.find((p) => p.id === PARTS[0].id)?.there ?? 0; return all(a, { state: 'waiting', step: 'copy', note: agreed && (a.differs?.length || !a.parts.every((p) => p.there === p.here)) ? APART : n ? n === 1 ? 'It’s here, and matches.' : `All ${num(n)} are here, and match.` : 'All of it is here, and matches.', needs: 'switch', was: left(a), again: Math.min(Math.max(a.next ?? HOUR, MIN), HOUR) }); };
   return {
-    parts: PARTS, whole: true, name: 'training',
+    parts: PARTS, whole: true, name: 'training', look: trainingThere,
     async go(h, actor, r) {
-      const w = wasOf(r), may = allows(h.env, 'fitness') === 'all' || w.asked?.step === 'switch', without = !!w.asked?.without;
+      const w = wasOf(r), agreed = !!w.asked?.all, without = !!w.asked?.without, may = (a: Told) => agreed ? agrees(a) && !without : allows(h.env, 'fitness') === 'all' || w.asked?.step === 'switch';
       if (r.state === 'moved') return actor.gen1 ? here(h, actor, r, await carry(h, actor, 'here')) : { step: 'look', again: HOUR };
       if (!actor.gen1) return all(null, { state: 'stuck', note: 'The older InFlite account has gone, so there’s nothing more to bring from it. What had come is yours when you open Fitness.', again: null });
       // (written down before it's begun, so that nothing else brings a ride from the first moment of it)
@@ -50,11 +57,13 @@ export const fitnessWith = (older: Older): Mover => {
         const a = await carry(h, actor, 'copy', without);
         if (a.stuck && a.state === 'checked') return all(a, { state: 'stuck', step: 'copy', note: `${a.left.slice(0, 2).join(' ')} Nothing has changed here yet.`, was: left(a), again: null });
         if (a.state === 'on') return here(h, actor, r, a); if (a.state !== 'checked') return all(a, { state: 'moving', step: 'copy', note: a.left[0] ?? ((a.next ?? 0) >= 5 * MIN ? 'Something there couldn’t be read. It’s tried again by itself, and nothing changes here until all of it has come.' : null), needs: null, was: left(a), again: Math.max(a.next ?? MIN, 1) });
-        const n = a.parts.find((p) => p.id === PARTS[0].id)?.there ?? 0; if (!may) return all(a, { state: 'waiting', step: 'copy', note: n ? n === 1 ? 'It’s here, and matches.' : `All ${num(n)} are here, and match.` : 'All of it is here, and matches.', needs: 'switch', was: left(a), again: Math.min(Math.max(a.next ?? HOUR, MIN), HOUR) });
+        if (!may(a)) return asks(a, agreed);
         return all(a, { state: 'moving', step: 'switch', note: null, needs: null, was: left(a), again: 0 });
       }
-      for (const id of STOPS) await h.halt(id); const waits = await sent(h, actor), a = await carry(h, actor, 'here', without); await units(h, actor, a);
+      for (const id of STOPS) await h.halt(id); const waits = await sent(h, actor), a = await carry(h, actor, 'here', without, agreed); await units(h, actor, a);
       if (a.state === 'on') return here(h, actor, r, a); if (a.state === 'checked' && a.stuck) return all(a, { state: 'stuck', step: 'copy', note: `${a.left.slice(0, 2).join(' ')} Nothing has changed here yet.`, was: left(a), again: null });
+      // (it was as they'd agreed when it was counted, and isn't now. Nothing has changed here, so it's theirs to say)
+      if (agreed && a.state === 'checked' && !agrees(a)) return asks(a, agreed);
       // (something made here hasn't reached the older one: said, and nothing's stopped while it waits)
       const slow = (a.next ?? MIN) >= MIN; return all(a, slow ? { state: 'waiting', step: 'copy', note: a.left[0] ?? null, late: waits, was: left(a), again: MIN } : { state: 'moving', step: 'switch', note: null, late: waits, was: left(a), again: Math.max(a.next ?? 1, 1) });
     },

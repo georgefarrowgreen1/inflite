@@ -20,7 +20,7 @@ const OFF = /come out a little differently/, SAID = '3 activities come out a lit
 describe('a time that can’t be right', () => {
   test('is ours, and only that is, and nobody’s told that the ride differs for it', async () => {
     const s = await stage(), a = await rides(s); for (const x of [a.plain, a.power, a.run, a.other]) assert.ok(sums(x).moving! <= 1, `${x.name} hardly moved there`); const c = await s.until('copy', 'checked');
-    assert.deepEqual(c.parts.slice(0, 2).map((p) => [p.there, p.here]), [[7, 7], [7, 7]]); assert.equal(c.stuck, 0); assert.deepEqual(c.left.filter((x) => OFF.test(x)), [SAID]);
+    assert.deepEqual(c.parts.slice(0, 2).map((p) => [p.there, p.here]), [[7, 7], [7, 7]]); assert.equal(c.stuck, 0); assert.deepEqual(c.left.filter((x) => OFF.test(x)), [SAID]); assert.deepEqual(c.differs, [], 'the figures shown are the ones they had, so nobody’s asked about it');
     const f = await fits(s); for (const [x, secs] of [[a.plain, 4501], [a.power, 5401], [a.run, 2701], [a.other, 3001]] as const) {
       const n = f.get(x.id)!, was = sums(x); assert.equal(n.seconds, secs); assert.equal(n.of.moving, secs); assert.ok(Math.abs(n.of.avgSpd! - was.dist! / secs) < .01, `${n.of.avgSpd}`); assert.equal(n.metres, was.dist); assert.equal(n.load, Math.round(was.tss!)); assert.equal(n.of.tss, was.tss); assert.equal(n.of.np, was.np); assert.equal(n.of.avgHr, was.avgHr); assert.equal(n.of.secs, was.secs);
       // (kept beside it as it was there)

@@ -1,0 +1,29 @@
+// How much there is in the older InFlite before anything's begun, for the page that offers to bring it (`moves.look`). Each is
+// asked once, of what the older one says anyway, and only where one answer has the whole of it. An answer that isn't whole, or
+// isn't theirs, is no number at all: nought is only ever said when it's so.
+import { Refused, type Actor } from '@inflite/contract';
+import { gen1Json } from '@inflite/server';
+import { going } from '../connections.ts';
+import type { Hands, Looked } from '../moving.ts';
+
+const down = () => new Refused('source_down'), whole = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+const theirs = (actor: Actor, a: { signedIn?: unknown; id?: unknown } | null) => { if (a?.signedIn === false || a?.id !== undefined && a.id !== actor.gen1!.id) throw new Refused('source_signed_out'); if (a?.signedIn !== true) throw down(); };
+
+/** Only what they take up: how many it says it has counts folders, and what's in its Trash. */
+export async function filesThere(h: Hands, actor: Actor): Promise<Looked> {
+  const { usage } = await gen1Json<{ usage?: { used?: unknown } }>(h.env, actor, 'account', '/api/account/today/files/list?view=search&sort=name', { headers: { 'x-inflite-files-owner': actor.gen1!.id } });
+  if (!whole(usage?.used)) throw down(); return { parts: [], size: usage.used };
+}
+/** (as they'll be counted when they come: each once, by where it is) */
+export async function placesThere(h: Hands, actor: Actor): Promise<Looked> {
+  const a = await gen1Json<{ signedIn?: unknown; id?: unknown; data?: { places?: unknown } | null }>(h.env, actor, 'weather', '/api/weather/me'); theirs(actor, a); const all = a.data?.places; if (!Array.isArray(all)) throw down();
+  return { parts: [{ id: 'places', there: new Set((all as ({ lat?: number; lon?: number } | null)[]).flatMap((p) => typeof p?.lat === 'number' && typeof p.lon === 'number' ? [`${p.lat.toFixed(2)},${p.lon.toFixed(2)}`] : [])).size }] };
+}
+export async function trainingThere(h: Hands, actor: Actor): Promise<Looked> {
+  const a = await gen1Json<{ signedIn?: unknown; id?: unknown; acts?: unknown; more?: unknown }>(h.env, actor, 'fitness', `/api/fitness/me?today=1&tz=${encodeURIComponent(actor.zone)}`); theirs(actor, a); if (!Array.isArray(a.acts)) throw down();
+  return { parts: a.more ? [] : [{ id: 'activities', there: a.acts.length }] };
+}
+/** Whichever of its four one ask can count. What they've disconnected won't be brought, so it isn't said. */
+export async function diaryThere(h: Hands, actor: Actor, parts: readonly { id: string }[]): Promise<Looked> {
+  const each = await Promise.all(parts.map(async ({ id }) => { const { row, api } = await h.open(id, actor), n = row && !going(row) ? null : await h.d.older!.few(api, id); return n === null ? [] : [{ id, there: n }]; })); return { parts: each.flat() };
+}

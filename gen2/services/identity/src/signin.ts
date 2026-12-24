@@ -148,12 +148,12 @@ export const signin = {
   },
   async 'signin.finish'(c: C<'signin.finish'>) {
     const db = c.env.DB, now = c.now.getTime(), { kind, account: whose, expected } = await take(c, c.body.ceremony, ['signin', 'confirm'], { account: c.actor?.account, session: c.actor?.via === 'session' ? c.actor.access : undefined });
-    const id = idOf(c.body.credential), zone = c.body.zone ? zoned(c.body.zone) : null; let key = await db.prepare('SELECT * FROM passkeys WHERE id = ?').bind(id).first<PasskeyRow>(), from: Adopted | null = null;
+    const id = idOf(c.body.credential), zone = c.body.zone ? zoned(c.body.zone) : null; let key = await db.prepare('SELECT * FROM passkeys WHERE id = ?').bind(id).first<PasskeyRow>(), from: Adopted | null = null, made = false;
     if (kind === 'confirm' && key?.account !== whose) throw new Refused('cannot', 'That passkey isn’t one of yours. Use one from this account.', { field: 'passkey' });
     if (!key) ({ from, key } = await fromGen1(c, id));
     if (kind === 'signin' && key.rp !== expected.rp) throw unknown();
     const { count, user } = await checkUsed(key, c.body.credential, expected);
-    if (from) { if (user && user !== said(from.id)) throw unknown(); const { id: account } = await carry(c.env, from, zone ?? 'Europe/London', c.place); key = await db.prepare('SELECT * FROM passkeys WHERE id = ? AND account = ?').bind(id, account).first<PasskeyRow>(); if (!key) throw unknown(); }
+    if (from) { if (user && user !== said(from.id)) throw unknown(); const { id: account, first } = await carry(c.env, from, zone ?? 'Europe/London', c.place); made = first; key = await db.prepare('SELECT * FROM passkeys WHERE id = ? AND account = ?').bind(id, account).first<PasskeyRow>(); if (!key) throw unknown(); }
     const a = await accountOf(db, key.account); if (user && user !== said(a.id) && (!a.gen1 || user !== said(a.gen1))) throw unknown();
     // (still theirs, and its count not moved on by another use of it since)
     const used = [must(db, 'SELECT 1 FROM passkeys WHERE id = ?1 AND account = ?2 AND count = ?3', key.id, a.id, key.count), db.prepare('UPDATE passkeys SET count = ?, used = ? WHERE id = ?').bind(count, now, key.id)];
@@ -162,8 +162,8 @@ export const signin = {
       if (connected(c.env) && a.gen1) c.later(checkGen1(c.env, a.id, { proved: true, now: true }));
       return { me: await meOf(c.env, a, true), ...await lockedOf(db, a.id) };
     }
-    await readyGen1(c, a, { proved: true });
-    return enter(c, a, { device: c.body.device, proved: true, passkey: key.id, say: 'Signed in with a passkey' }, [...used, zone !== null && db.prepare('UPDATE accounts SET zone = ?2 WHERE id = ?1 AND waiting IS NOT NULL').bind(a.id, zone)]);
+    await readyGen1(c, a, { proved: true }); const first = made || !!a.waiting; // (read before `enter`, which is what says they've come)
+    return { ...await enter(c, a, { device: c.body.device, proved: true, passkey: key.id, say: 'Signed in with a passkey' }, [...used, zone !== null && db.prepare('UPDATE accounts SET zone = ?2 WHERE id = ?1 AND waiting IS NOT NULL').bind(a.id, zone)]), ...first ? { first } : {} };
   },
   /** Whose that cookie is, for a page to say before anything's done with it. It signs nobody in, writes nothing, and never fails: nobody is an answer. */
   async 'signin.gen1.look'(c: C<'signin.gen1.look'>) {
@@ -181,7 +181,7 @@ export const signin = {
     // (a sign-in handed on there from one of the two sites to the other is a new one, but says it was them no later than the first did)
     if (await c.env.DB.prepare('SELECT 1 FROM accounts WHERE gen1 = ? AND gen1_since > 0 AND gen1_since >= ?').bind(from.id, from.authAt).first()) throw new Refused('signed_out', 'A device was signed out since you last signed in to the older InFlite here. Sign in there again, then come back.');
     const { id, first } = await carry(c.env, from, zoned(c.body.zone), c.place), a = await accountOf(c.env.DB, id); await readyGen1(c, a, { now: true });
-    return { ...await enter(c, a, { device: c.body.device, at: from.authAt, lone: true, say: 'Carried on from InFlite' }, []), first };
+    return { ...await enter(c, a, { device: c.body.device, at: from.authAt, lone: true, say: 'Carried on from InFlite' }, []), first: first || !!a.waiting };
   },
   async 'signout'(c: C<'signout'>) { await c.env.DB.batch(endSessions(c.env.DB, c.actor.account, 'id = ?2', c.actor.access)); c.cookie(dropCookie); c.touch(c.actor.account, 'account'); return { ok: true as const }; },
   /** The older InFlite's own sign-ins go too, since each is a way in here. */

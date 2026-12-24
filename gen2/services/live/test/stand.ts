@@ -13,7 +13,7 @@ export function stub(answers: Answers, calls: Call[] = []): ServiceBinding {
   return {
     async call(c) {
       const r = routes[c.route] as { body?: { parse(x: unknown): unknown }; output: { parse(x: unknown): unknown } }; if (c.body !== undefined) c.body = r.body!.parse(JSON.parse(JSON.stringify(c.body))) as never; calls.push(c);
-      try { const f = answers[c.route]; if (!f) throw new Refused('not_found', `nobody answers ${c.route}`); const v = await f(c) as Reply | object; return v && 'ok' in v && 'body' in v ? v as Reply : { ok: true, body: r.output.parse(v) }; } catch (e) { return { ok: false, error: { code: e instanceof Refused ? e.code : 'broken', message: (e as Error).message } }; }
+      try { const f = answers[c.route]; if (!f) throw new Refused('not_found', `nobody answers ${c.route}`); const v = await f(c) as Reply | object; return v && 'ok' in v && 'body' in v ? v as Reply : { ok: true, body: r.output.parse(v) }; } catch (e) { return { ok: false, error: { code: e instanceof Refused ? e.code : 'broken', message: (e as Error).message, ...e instanceof Refused ? e.extra : {} } }; }
     },
     async fetch(r) {
       const c = JSON.parse(decodeURIComponent(r.headers.get('x-inflite-call')!)) as Call; c.raw = null; calls.push(c); (c as { bytes?: Uint8Array }).bytes = new Uint8Array(await r.arrayBuffer());

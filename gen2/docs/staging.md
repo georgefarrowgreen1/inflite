@@ -84,7 +84,7 @@ The iPhone app for staging is InFlite Next. It can be on a phone beside the live
 
 Before anything of anyone’s moves on the live site, it’s moved here first, by hand, against the stand-in. `tests/e2e/practice.test.ts` does the same with every change, so what’s left to look for is how it reads, how long it takes, and what a phone does.
 
-`MOVES` in `services/live/wrangler.jsonc`, under `next`, says what may move on staging. It has to name an area before that one can be practised: `diary:all,files:all,photo:all,weather:all,fitness:ask`. Send the stand-in again whenever `tools/older` has changed, before the release:
+`MOVES` in `services/live/wrangler.jsonc`, under `next`, says what may move on staging. It has to name an area before that one can be practised: `diary:ask,files:ask,photo:ask,weather:ask,fitness:ask`. Send the stand-in again whenever `tools/older` has changed, before the release:
 
 ```sh
 node tools/practice.mjs send --env next --go
@@ -97,7 +97,14 @@ Whoever accepts an invitation as a member (nothing of a guest’s moves) with th
 await (await fetch('/v2/me', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sure: 'delete my account', now: true }) })).json()
 ```
 
-Someone who has gone back isn’t moved again by `all`. They press Move.
+Where it says `ask`, nothing begins until they press: for everything at once (“Everything at once”, below), or Move beside one area in Settings, From the older InFlite. With `all` it begins by itself as InFlite’s opened, except for someone who has gone back.
+
+### Everything at once
+
+1. Fill `diary`, `files`, `photo`, `weather` and `fitness` for Tom, as each says below, and come in as him for the first time.
+2. It’s offered as he comes in. Say “Not now”: it isn’t offered again on any device, and it’s still in Settings, From the older InFlite. Then press for all of it there, and close InFlite.
+3. Files wait until training has come, and say so. What agrees is used with no second press. Training that comes out differently, and reminders while no device can ring, wait for him, and the rest carries on.
+4. Open it on another device: it says the same. Compare both sides of each area, as below, then have one go back in Settings: it isn’t offered as he opens InFlite any more, and can be brought again.
 
 ### The diary
 
@@ -107,7 +114,7 @@ Someone who has gone back isn’t moved again by `all`. They press Move.
    node tools/practice.mjs diary --env next
    ```
 
-2. Join as Maya, on a computer and a phone. With `diary:all` it begins as soon as InFlite’s open, and Settings, From the older InFlite says how it’s going. It takes about five minutes, as 1.0 only answers someone 240 times in a minute. People come first, and reminders last.
+2. Join as Maya, on a computer and a phone. Press Move for the diary in Settings, From the older InFlite, which says how it’s going. It takes about five minutes, as 1.0 only answers someone 240 times in a minute. People come first, and reminders last.
 3. It stops before the reminders, as nothing here can ring yet. Turn notifications on, on the phone.
 4. Compare. People, events, notes and reminders are as many here as there. The one called “New reminder” isn’t counted: it’s only just been begun.
 5. Look at the calendars. The two of bank holidays are read from their own address. One “Club fixtures” can’t be, and it says so: that one still arrives through the stand-in. The other, and “The old job”, came from files, and are Maya’s own now.

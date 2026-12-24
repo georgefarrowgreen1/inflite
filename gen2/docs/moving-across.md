@@ -23,7 +23,7 @@ Each part is moved by itself, for one person at a time, on a page of its own: it
 
 ## What moves its home here
 
-Reading and writing back needs the first generation for ever. So, one area at a time, InFlite 2 becomes where things are kept. Each is offered in Settings, From the older InFlite, or begins by itself, as `MOVES` says ([going live](going-live.md), section 8). Everything’s counted on both sides first, nothing in the first generation is deleted, and it can be undone.
+Reading and writing back needs the first generation for ever. So, one area at a time, InFlite 2 becomes where things are kept. Each is offered in Settings, From the older InFlite, and all of them together in one press (“All of it at once”, below), or begins by itself, as `MOVES` says ([going live](going-live.md), section 8). Everything’s counted on both sides first, nothing in the first generation is deleted, and it can be undone.
 
 | Area | What comes | What stays there | To go back |
 | --- | --- | --- | --- |
@@ -43,6 +43,21 @@ Reading and writing back needs the first generation for ever. So, one area at a 
 - The sun on their panels: in Weather, under Solar panels.
 
 Somebody who has disconnected one of the first generation’s apps here doesn’t have it moved, and one that’s paused waits until it’s started again.
+
+### All of it at once
+
+Somebody who comes in with the passkey they have in the older InFlite, and has never been here, is offered everything that may move for them, and so is anybody else who has something there. One press brings it. Signing in alone never does.
+
+- **What’s asked for is what they were shown.** Areas that may move for them, haven’t yet, and wouldn’t stop at once. An area opened since is offered, and never begun by an earlier press. Before they press, it says how much there is where the older one can say in an ask or two, and nothing where it can’t.
+- **It’s the same move.** Every area’s begun in one write, so stopping there leaves all of them begun or none, and pressing twice, or on two devices, is one move. The server carries on by itself with InFlite closed. Each area’s counted by itself, and one that stops holds up none of the others.
+- **One press stands for the second only where everything agrees.** Training’s used here once every number is the same on both sides and nothing they’d want to see comes out differently. It’s counted again in the very step that switches it. The mailbox is, once its counts are the same and nothing’s stuck or still to come. Otherwise it waits, says why, and nothing has changed. Chats are copied, and wait for everyone’s as ever, whoever pressed.
+- **Files wait while training’s coming**, as both read a great deal through the older one. They start as soon as training is here, or has stopped for anything.
+- **“Not now”** is kept with the account, so it’s so on every device. It’s offered again only when another area may move, and it’s always in Settings. An area somebody has sent back isn’t put in front of them again either.
+- **Trying again** what stopped is still that one press. A button beside an area in Settings means only what it says.
+
+Some of it is theirs to do by hand: connect Garmin, Strava and any calendar that has no address of its own, and turn notifications on, so that reminders can come. What isn’t open to them yet is said to stay in the older InFlite.
+
+A passkey made at the older InFlite’s first address, before `inflite.ai`, can’t sign anybody in here. They carry on from the older InFlite, and make a new one.
 
 ## How Chat moves
 
@@ -95,7 +110,7 @@ Each person’s training moves when they say so, in Settings, From the older InF
 
 1. **Copied.** Every activity with its file, figures and note, and the plan, numbers, workouts, goal, races, prescriptions and checks, the last 60 nights, the route they have planned, and outings still to come. It goes a little at a time, can stop anywhere and carry on, and doing it twice changes nothing. Each file is read twice there and once here, and all three have to be the same. A ride that’s already in InFlite 2 keeps its place, its links and its notes. The figures shown are the ones it had there. The one exception is a moving time that can’t be right: faster on average than anyone goes at that sport (90 km/h riding, 28.8 running or walking, 9 swimming, 25.2 rowing), or under a hundredth of a recording of ten minutes or more. The older one has that for a recording with a reading only every half a minute, and there ours is used, if ours can be right.
 2. **Counted.** Activities by sport and year, files and their sizes, distance, time, climbing and load, and everything else, on both sides. It isn’t switched unless they agree. What can’t be brought is named, and the person can choose to go on without it. If their form today, or the plan for any of the next seven days, comes out differently here, it says so, and that doesn’t stop the switch.
-3. **Switched.** Theirs to press, unless `MOVES` says `all`. What’s been changed here and hasn’t reached the older one goes first. One ride that came from several places becomes one, the usual ride is added from here, and the older morning notice goes quiet once a device here can ring.
+3. **Switched.** Theirs to press, unless `MOVES` says `all`, or they’ve asked for everything at once and nothing comes out differently. What’s been changed here and hasn’t reached the older one goes first. One ride that came from several places becomes one, the usual ride is added from here, and the older morning notice goes quiet once a device here can ring.
 4. **Afterwards**, it looks there every hour. A ride an old phone was still holding comes, and so does a name changed there, unless it’s been changed here too. A ride removed there stays here, and one removed here stays removed. A plan changed there isn’t used, and it says so. Nothing goes from here to there.
 
 **Begun here first.** Someone with nothing in the older InFlite has Fitness here from the first time they, or an app of theirs, use it, and has nothing to go back to. Joining InFlite 2 by a link makes an account in the older one too, for Chat, so the older Fitness is asked whether that one holds anything. If it does, or it doesn’t answer, they see its pages as before, and it’s asked again later: the next day if it held something, and after a minute if it didn’t answer. If they sign in to an older account later, its training can still be brought. What they’ve chosen here stands: a plan chosen here goes on, and they’re told that the older one isn’t used.

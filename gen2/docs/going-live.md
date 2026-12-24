@@ -401,6 +401,8 @@ From 2.1, what people have in the first generation can move its home here, one a
 | `diary:ask` | It’s offered to everyone, and moves when they press Move |
 | `diary:all` | It begins by itself, the next time each person opens InFlite |
 
+Whoever has something that may move is offered all of it in one press: as they come in for the first time, or at the top of their Day ([moving across](moving-across.md), “All of it at once”). That goes with `ask`. With `all`, it begins before they’ve said anything. While `MOVES` is empty nobody’s offered anything, and an area added later is offered to people who said “Not now” to the others.
+
 Each step below is a release of its own, one minor number up, with a yes of its own. Put a week between them.
 
 **First, the calendars people follow.**
@@ -417,7 +419,7 @@ Without it, each person pastes each calendar’s address once, and until then th
 3. **Builder.** Release with `diary:owner`, and count before and after as in section 3.
 4. **Owner.** In Settings, From the older InFlite, press Move. A full diary takes about five minutes, and files take as long as they’re big. It goes on if InFlite’s closed.
 5. **Owner.** Look at both numbers of each part, and at what’s under “Still in the older InFlite”. Then live with it for a week, and look for what’s in the table below.
-6. **Owner.** Say yes to everyone. **Builder.** Release with `diary:all`, or with `diary:ask` if people should choose.
+6. **Owner.** Say yes to everyone. **Builder.** Release with `diary:ask`, so that it’s theirs to say. `diary:all` begins it without asking.
 7. **Builder.** Look at `live`’s errors for a day, and at How InFlite is running. Anyone whose move has stopped is told in their own Settings, with what to do.
 
 | Area | During the week |

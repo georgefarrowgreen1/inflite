@@ -172,10 +172,10 @@ export const money: Mover = {
     // (and then whether there's another)
     if (ask) { const { touched } = await asking(h.env.CORE, { ...actor, via: 'connector' }, 'source.move', { body: { connector: MARKETS, refs: [[ask, gone === 'keep' ? 'here' : 'there']], hurt: 0, own: [], keep: false, closed: false } }); await h.spread(touched); } return { note: null, step: 'after', was: { ask: null } };
   },
-  async before(env, account): Promise<Record<string, { note?: string; needs?: 'resume'; leaves?: string }>> {
+  async before(env, account): Promise<Record<string, { note?: string; fine?: true; needs?: 'resume'; leaves?: string }>> {
     const [con, r] = await Promise.all([rowOf(env, account, MARKETS), rowIn(env, account, 'money', MARKETS)]);
     if (r?.state === 'moved') { if (was(r).closed) return {}; const homes = await asking(env.CORE, system(account), 'source.homes').then((x) => x.body.homes, (e) => { broke('move:before', e); return []; }), w = writtenOf(homes), left = w && leaves(w); return left ? { [MARKETS]: { leaves: left } } : {}; }
     if (con?.state === 'off' || con?.state === 'ending') return { [MARKETS]: { note: 'Disconnected, so nothing will be brought.' } }; if (con?.paused) return { [MARKETS]: { note: 'Paused. Carry on with Investments first.', needs: 'resume' } };
-    const note = r?.state === 'back' && was(r).written ? keeps(was(r).written!) : undefined; return note ? { [MARKETS]: { note } } : {};
+    const note = r?.state === 'back' && was(r).written ? keeps(was(r).written!) : undefined; return note ? { [MARKETS]: { note, fine: true } } : {};
   },
 };

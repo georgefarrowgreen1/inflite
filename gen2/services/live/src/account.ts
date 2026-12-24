@@ -17,6 +17,7 @@ import * as moving from './moving.ts';
 import { arrived, feed, isPart, livesHere, movingNow, settled } from './moves/diary.ts';
 import { stopped as heldByFitness } from './moves/fitness.ts';
 import { MARKETS } from './moves/money.ts';
+import { later } from './moves/all.ts';
 import { bring, giveBack } from './moves/morning.ts';
 import { bringChoices, drop, release, reword, tell } from './notices.ts';
 import { exchange, goTo, renew, revoke, type OAuth, type Tokens } from './oauth.ts';
@@ -27,7 +28,7 @@ import { enqueue, tellAll } from './tell.ts';
 import { actorOf, asking, backoff, broke, system, type Deps, type Env, type Op, type Said, type Tell } from './types.ts';
 import { weatherTime } from './weather.ts';
 
-const OPS: Op[] = ['tell', 'end', 'look', 'start', 'back', 'set', 'stop', 'receive', 'devices', 'mailOut', 'mailMark', 'quiet', 'wake', 'nudge', 'held', 'move', 'moveAll', 'answer', 'goBack', 'stir', 'mornings', 'depart', 'remove'];
+const OPS: Op[] = ['tell', 'end', 'look', 'start', 'back', 'set', 'stop', 'receive', 'devices', 'mailOut', 'mailMark', 'quiet', 'wake', 'nudge', 'held', 'move', 'moveAll', 'startAll', 'notNow', 'peek', 'answer', 'goBack', 'stir', 'mornings', 'depart', 'remove'];
 const MIN = 60e3, HOUR = 60 * MIN, DAY = 24 * HOUR;
 /** syncs at once; how long the clock waits on them before looking up; how long and how many pages one sync may take; how many streams one account may have, and for how long */
 const AT_ONCE = 4, LOOK_UP = 20e3, LONG = 3 * MIN, PAGES = 60, STREAMS = 40, STREAM = 12 * HOUR;
@@ -131,6 +132,9 @@ export class Account {
   }
   move(actor: Actor, area: MoveId, asked: moving.Asked) { return moving.start(this.hands(), actor, area, asked); }
   moveAll() { return moving.moveAll(this.hands()); }
+  startAll(actor: Actor, areas: MoveId[]) { return moving.startAll(this.hands(), actor, areas); }
+  notNow(areas: MoveId[]) { return later(this.hands(), areas); }
+  peek(actor: Actor, area: MoveId) { return moving.peek(this.hands(), actor, area); }
   answer(actor: Actor, area: MoveId, part: string, gone: 'keep' | 'remove', about?: string) { return moving.answer(this.hands(), actor, area, part, gone, about); }
   goBack(actor: Actor, area: MoveId) { return moving.goBack(this.hands(), actor, area); }
   stir(area: MoveId) { return moving.anew(this.hands(), area, true); }

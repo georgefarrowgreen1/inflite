@@ -29,6 +29,7 @@ export interface Rung { did: 'done' | 'changed' | 'gone' | 'past'; /** as it is 
 export interface Older {
   /** every record there with its mark, in one pass; how many it says it has itself; and how many of its links lead to what isn't coming */
   there(api: Api, part: string): Promise<{ refs: [ref: string, updated: string][]; count: number; left?: number; bells?: Bell[] }>;
+  /** how many there are, if it can say in one ask. Null: it can't */ few(api: Api, part: string): Promise<number | null>;
   /** stops one ringing there, or starts it again. Each asks once: `changed` means someone else was first */
   hush(api: Api, bell: Pick<Bell, 'ref' | 'v'>): Promise<Rung>; speak(api: Api, bell: Bell): Promise<Rung>;
   /** of all there, those that would still ring, and those that were stopped and are to ring again: the soonest first */
@@ -53,7 +54,7 @@ export interface Deps {
 export const setting = (env: Env, name: string) => { const v = (env as unknown as Record<string, unknown>)[name]; return typeof v === 'string' && v ? v : undefined; };
 
 /* ---- an account's object ---- */
-export type Op = 'tell' | 'end' | 'look' | 'start' | 'back' | 'set' | 'stop' | 'receive' | 'devices' | 'mailOut' | 'mailMark' | 'quiet' | 'wake' | 'nudge' | 'held' | 'move' | 'moveAll' | 'answer' | 'goBack' | 'stir' | 'mornings' | 'depart' | 'remove';
+export type Op = 'tell' | 'end' | 'look' | 'start' | 'back' | 'set' | 'stop' | 'receive' | 'devices' | 'mailOut' | 'mailMark' | 'quiet' | 'wake' | 'nudge' | 'held' | 'move' | 'moveAll' | 'startAll' | 'notNow' | 'peek' | 'answer' | 'goBack' | 'stir' | 'mornings' | 'depart' | 'remove';
 export type Said = { ok: true; v: unknown } | { ok: false; code: Refused['code']; message: string; extra: Refused['extra'] };
 export interface AccountStub { run(account: string, op: Op, args: unknown[]): Promise<Said>; fetch(r: Request): Promise<Response> }
 /** Asks an account's object to do something. (A refusal crosses as plain data: an error's own fields may not.) */
