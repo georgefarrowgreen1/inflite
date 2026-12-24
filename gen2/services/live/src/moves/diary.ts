@@ -9,6 +9,7 @@ import { baseOf, going, live, rowOf, rowsOf, type Row } from '../connections.ts'
 import { afresh, type Hands, type MoveRow, type Mover, type Was, type Went } from '../moving.ts';
 import { asking, broke, system, type Bell, type Env } from '../types.ts';
 import { calendarsThere, diaryBare, diaryThere } from './look.ts';
+import { goes } from './must.ts';
 import { FOR } from '../push.ts';
 
 /** What the diary keeps in `was`, beside what the machine does. */
@@ -69,6 +70,8 @@ export async function send(h: Hands, actor: Actor, r: MoveRow, part: Any): Promi
     await h.put(r, { was: { closed: true } }); const { body } = await asking(h.env.CORE, actor, 'source.move', { body: { connector: part, refs: [], hurt: 0, own: [], keep: false, closed: true } }); if (!body.moved) return { again: MIN };
     return shut(actor, part);
   }
+  // (one they'd paused goes on, where it has to come)
+  if (con?.paused && goes(h.env, r)) { await h.env.DB.prepare('UPDATE connections SET paused = 0, fails = 0 WHERE account = ?1 AND id = ?2').bind(h.account, part).run(); con = await rowOf(h.env, h.account, part); }
   if (con?.paused) return { state: 'waiting', note: `Paused. Carry on with ${CALLED[part]} first.`, needs: 'resume', again: null };
   if (!con) await h.env.DB.prepare("INSERT INTO connections (account, id, state, made) VALUES (?1, ?2, 'on', ?3) ON CONFLICT DO NOTHING").bind(h.account, part, h.d.now()).run();
   // (the older one stops ringing once they're here, so something here has to be able to)

@@ -7,6 +7,7 @@ import { allows, rowIn, rowsIn, wasOf, type Hands, type MoveRow, type Mover, typ
 import { asking, broke, system, type Deps, type Env } from '../types.ts';
 import { canTell } from './diary.ts';
 import { bareOf, trainingThere } from './look.ts';
+import { goes } from './must.ts';
 
 type Told = AnswerOf<'carry.run'>; type Part = Omit<Went, 'again' | 'also'>;
 const OLDER = 'gen1-fitness', MIN = 60, HOUR = 60 * MIN;
@@ -41,7 +42,7 @@ export const fitnessWith = (older: Older): Mover => {
   const units = async (h: Hands, actor: Actor, a: Told) => { const u = a.account?.units; if (!u || (await asking(h.env.IDENTITY, system(h.account), 'me.get')).body.units) return; const { touched } = await asking(h.env.IDENTITY, { ...actor, via: 'system' }, 'me.change', { body: { units: u } }); await h.spread(touched); };
   const bare = bareOf('fitness'), empty = (a: Told) => a.parts.every((p) => p.id === 'plan' || !p.there), known = (none: boolean | undefined) => none === undefined ? {} : { bare: none };
   /** Whether there's nothing of somebody new there, where it began by itself. The counts can't say: a plan and numbers are always one, whether or not they've ever chosen any. Undefined: it couldn't be told, and it's asked again at the next step. */
-  const nothing = async (h: Hands, actor: Actor, w: Was, a?: Told): Promise<boolean | undefined> => a && !empty(a) ? false : w.bare ?? (w.self && actor.gen1 && actor.gen1made ? await bare(h, actor).catch((e: unknown) => { h.signal.throwIfAborted(); if (!(e instanceof Refused)) broke('move', e, { area: 'fitness' }); return undefined; }) : undefined);
+  const nothing = async (h: Hands, actor: Actor, w: Was, a?: Told): Promise<boolean | undefined> => a && !empty(a) ? false : w.bare ?? (w.self && actor.gen1 && (actor.gen1made || w.must) ? await bare(h, actor).catch((e: unknown) => { h.signal.throwIfAborted(); if (!(e instanceof Refused)) broke('move', e, { area: 'fitness' }); return undefined; }) : undefined);
   /** Here, and looked at again each hour and whenever they open InFlite (../carry.ts). The older one's morning notice goes quiet once something here would tell them. */
   const here = async (h: Hands, actor: Actor, r: MoveRow, a: Told): Promise<Went> => {
     const w = wasOf(r), none = await nothing(h, actor, w, a), quiet = !w.run && !!actor.gen1 && await surely(older.quiet(h.env, h.d, actor, 'fitness')), loud = !quiet && !w.run && !none && !!actor.gen1 && !await canTell(h.env, h.account); if (none !== w.bare) h.news();
@@ -52,7 +53,7 @@ export const fitnessWith = (older: Older): Mover => {
   return {
     parts: PARTS, whole: true, name: 'training', look: trainingThere, bare,
     async go(h, actor, r) {
-      const w = wasOf(r), agreed = !!w.asked?.all, without = !!w.asked?.without, may = (a: Told) => agreed ? agrees(a) && !without : allows(h.env, 'fitness') === 'all' || w.asked?.step === 'switch';
+      const w = wasOf(r), must = goes(h.env, r), agreed = !must && !!w.asked?.all, without = !!w.asked?.without, may = (a: Told) => must || (agreed ? agrees(a) && !without : allows(h.env, 'fitness') === 'all' || w.asked?.step === 'switch');
       if (r.state === 'moved') return actor.gen1 ? here(h, actor, r, await carry(h, actor, 'here')) : { step: 'look', again: HOUR };
       if (!actor.gen1) return all(null, { state: 'stuck', note: 'The older InFlite account has gone, so there’s nothing more to bring from it. What had come is yours when you open Fitness.', again: null });
       // (written down before it's begun, so that nothing else brings a ride from the first moment of it)
@@ -62,7 +63,8 @@ export const fitnessWith = (older: Older): Mover => {
         if (a.state === 'on') return here(h, actor, r, a); if (a.state !== 'checked') return all(a, { state: 'moving', step: 'copy', note: a.left[0] ?? ((a.next ?? 0) >= 5 * MIN ? 'Something there couldn’t be read. It’s tried again by itself, and nothing changes here until all of it has come.' : null), needs: null, was: so, again: Math.max(a.next ?? MIN, 1) });
         // (brought for somebody who has nothing there, there's nothing to ask them about)
         if (!may(a) && !(w.self && agrees(a) && empty(a) && await bare(h, actor))) return asks(a, agreed);
-        return all(a, { state: 'moving', step: 'switch', note: null, needs: null, was: so, again: 0 });
+        // (what comes out differently and is used here all the same is said from now on, as nothing says it once it's here)
+        return all(a, { state: 'moving', step: 'switch', note: null, needs: null, was: { ...so, apart: must && a.differs?.length ? a.differs : null }, again: 0 });
       }
       for (const id of STOPS) await h.halt(id); const waits = await sent(h, actor), a = await carry(h, actor, 'here', without, agreed); await units(h, actor, a);
       if (a.state === 'on') return here(h, actor, r, a); if (a.state === 'checked' && a.stuck) return all(a, { state: 'stuck', step: 'copy', note: `${a.left.slice(0, 2).join(' ')} Nothing has changed here yet.`, was: left(a), again: null });

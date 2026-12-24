@@ -114,7 +114,7 @@ async function after(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
 async function hushed(h: Hands, actor: Actor, r: MoveRow): Promise<Went> {
   const w = was(r), asked = w.needs === 'answer'; if (w.run) return { again: null };
   // (nor is somebody new told that it goes on telling them of what they haven't got there)
-  if (!actor.gen1gone && !await canTell(h.env, h.account)) return { ...asked || w.asked?.quiet || actor.gen1made && w.bare ? {} : { needs: 'notify', note: LOUD }, again: null };
+  if (!actor.gen1gone && !await canTell(h.env, h.account)) return { ...asked || w.asked?.quiet || (actor.gen1made || w.must) && w.bare ? {} : { needs: 'notify', note: LOUD }, again: null };
   return await quietOlder(h.env, h.d, actor, 'money') ? { step: 'done', ...asked ? {} : { needs: null, note: null }, again: null } : { again: 10 * MIN };
 }
 const buys = (n: number, sales: boolean) => `${n} ${sales ? n === 1 ? 'buy or sale' : 'buys and sales' : n === 1 ? 'buy' : 'buys'}`;
