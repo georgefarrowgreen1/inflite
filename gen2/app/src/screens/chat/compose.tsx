@@ -14,7 +14,7 @@ import { PickWhen, Waiting } from './later.tsx';
 import { FromLibrary } from './library.tsx';
 import { Going, UNREAD, UNREAD_ONCE, putsOf } from './photos.tsx';
 import { Recording } from './voice.tsx';
-import { FILES, LETTERS, atSaid, couldBe, first, moved, naming, type Named } from './words.ts';
+import { FILES, LETTERS, atSaid, couldBe, first, moved, naming, notYetSaid, type Named } from './words.ts';
 
 /** Something that's been said, or will be, being put another way. `due`: when it goes. */
 export interface Changing { id: string; t: string; at?: Named[]; due?: number }
@@ -125,7 +125,7 @@ export function Compose({ chat, draft, waiting, answering, changing, fill, onFil
   if (instead) return <>{instead}{sheets}</>;
   return <>
     {!changing && <Waiting all={waiting} onChange={onChangeLater} />}
-    {!group && chat.people[0]?.came === false && <Text size={2} tone="mut">{`${first(chat.name)} hasn’t opened the new InFlite yet. What you send will be there when they do.`}</Text>}
+    {!group && chat.people[0]?.came === false && <Text size={2} tone="mut">{notYetSaid(chat.name)}</Text>}
     {changing ? <Line spread><Text size={2} strong live>{changing.due === undefined ? 'Changing what you said' : 'Changing what goes later'}</Text><Button onClick={onDone}>Leave it as it was</Button></Line> : answering && <ChatReply who={answering.who} text={answering.text} onClose={() => { answer(undefined); goTo(); }} />}
     {!changing && files.length > 0 && <Going all={files} onChange={setFiles} />}{over > 0 && <Text size={2} tone="bad" live>{`${count(over, 'letter')} too many. Send it in two.`}</Text>}
     {more && !changing && <Line><FileButton glyph="image" accept="image/*,video/*" multiple onPick={(f) => { void add(f); }}>Photos and videos</FileButton>{matchMedia('(pointer: coarse)').matches && <FileButton glyph="image" accept="image/*" capture="environment" onPick={(f) => { void add(f); }}>Camera</FileButton>}<FileButton glyph="eye" accept="image/*" onPick={(f) => { void add(f.slice(0, 1), 'once'); }}>Photo, seen once</FileButton><FileButton glyph="file" multiple onPick={(f) => { void add(f, 'file'); }}>File</FileButton><Button glyph="library" onClick={offer(() => look(true))}>From your Library</Button>{canRecord() && <Button glyph="mic" onClick={offer(() => record(true))}>Recording</Button>}{kinds.map(([is, label, glyph]) => <Button key={is} glyph={glyph} onClick={offer(() => make(is))}>{label}</Button>)}</Line>}

@@ -130,7 +130,7 @@ async function chats() {
   const list = async (a: Actor) => (await w.t.ok(a, 'moves.list')).moves.find((m) => m.id === 'chat')!, visit = (a: Actor) => w.t.ok({ ...a, via: 'system' }, 'live.sync'); return { w, chat, maya, ada, gus, list, visit };
 }
 test('chats are copied as each comes in, and everyone’s move by themselves once nobody’s missing, and not before', async () => {
-  const x = await chats(); for (const a of [x.ada, x.gus, x.maya]) await x.visit(a); await x.w.pass(DAY); assert.deepEqual([x.chat.homes, (await x.list(x.ada)).state, (await x.list(x.maya)).parts[0]!.note], [[], 'waiting', '2 of 3 are ready. Still to come: Tom.']); assert.match((await x.list(x.ada)).parts[0]!.note!, /once everyone’s are here/); assert.equal((await x.w.t.ok(x.gus, 'moves.list')).must!.show, true, 'a guest has chats too');
+  const x = await chats(); for (const a of [x.ada, x.gus, x.maya]) await x.visit(a); await x.w.pass(DAY); assert.deepEqual([x.chat.homes, (await x.list(x.ada)).state, (await x.list(x.maya)).parts[0]!.note], [[], 'waiting', '2 of 3 are ready. Still to come: Tom. Everyone’s move by themselves once nobody’s missing, or as soon as you say so.']); assert.match((await x.list(x.ada)).parts[0]!.note!, /once everyone’s are here/); assert.equal((await x.w.t.ok(x.gus, 'moves.list')).must!.show, true, 'a guest has chats too');
   x.chat.missing = []; await x.w.pass(DAY); assert.deepEqual(x.chat.homes, [{ home: 'here', may: 'all' }]); for (const a of [x.ada, x.gus, x.maya]) assert.equal((await x.list(a)).state, 'moved'); await x.w.pass(3 * DAY); assert.equal(x.chat.homes.length, 1); movers.chat = real.chat;
 });
 test('the owner may still move everyone’s without whoever’s missing, and nobody sends them back', async () => {

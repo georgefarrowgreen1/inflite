@@ -20,7 +20,7 @@ import { Block, Report } from './report.tsx';
 import { Safety } from './safety.tsx';
 import { Leaving } from './sure.tsx';
 import { Member, NotMatching, People, aboutThem, firstName, useHue } from './who.tsx';
-import { known, whoSaid } from './words.ts';
+import { known, notYetSaid, whoSaid } from './words.ts';
 
 const About: ComponentType<ScreenProps> = ({ params }) => {
   const { chat, who, lines } = useTalk(params.id!); useTitle(chat && `About ${chat.name}`); if (chat) return <Whole key={chat.id} chat={chat} who={who} said={lines.map((l) => l.not === 'back' ? '' : `${l.id}${l.edited ?? ''}${l.going ? '~' : ''}`).join()} />;
@@ -41,7 +41,7 @@ function Whole({ chat, who, said }: { chat: Chat; who: WhoIsHere; said: string }
   return <Detail title={<Line gap={3}><Avatar size="large" id={them ? hue(them.account) : chat.id} name={chat.name} src={chat.avatar ?? undefined} group={group} /><span>{chat.name}</span></Line>} lead={group ? whoSaid(chat, who) : them && on ? aboutThem(them, clock) || undefined : undefined} more={items}
     main={them && <Button glyph={LOOKS.check} onClick={() => set('check')}>Check it’s them</Button>}>
     {them?.keyChanged ? <Banner tone="bad">{`${first}’s key has changed. Check it’s them before you go on.`}</Banner> : them?.checked && <Text size={2} tone="mut">{`You’ve checked that it’s ${first}.`}</Text>}
-    {them && on && !them.came && <Text size={2}>{`${first} hasn’t opened the new InFlite yet. What you send will be there when they do.`}</Text>}
+    {them && on && !them.came && <Text size={2}>{notYetSaid(chat.name)}</Text>}
     {stopped ? <><Banner action={<Button disabled={!!does.busy || !online.value} onClick={() => { void does.run(() => unblock(them!.account, chat.name)); }}>Unblock</Button>}>{`You’ve blocked ${first}. They aren’t told.`}</Banner><Trouble of={does.error} /></> : chat.over === 'left' ? <Banner>{`You aren’t in this group any more. You can read what you had until it’s ${chatDays} days old.`}</Banner> : chat.over && <Banner action={them && <Button disabled={!online.value} onClick={() => { void askThem(them.account, first); }}>Ask to chat again</Button>}>{`This chat has ended. You can read what was said until it’s ${chatDays} days old.`}</Banner>}
     {group && on && who.state !== 'right' && <NotMatching chat={chat} who={who} onReport={(a) => set({ report: a })} />}
     {group && on && <div><Label end={<Button onClick={() => set('add')}>Add people</Button>}>Who’s here</Label><Stack gap={2}><People chat={chat} who={who} most={all ? undefined : SOME} onPick={(member) => set({ member })} />{!all && others > SOME && <Button wide onClick={() => more(true)}>{`Show all ${others + 1}`}</Button>}</Stack></div>}

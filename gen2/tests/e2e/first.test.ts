@@ -9,7 +9,7 @@ import { everyone, found, moved, next, wrangler, type Everybody } from './older.
 const DAY = 864e5, nothing = mkdtempSync(path(tmpdir(), 'first-')), idOf = (who: string) => invented(who).id, who: Record<string, string> = {}, on: Record<string, Device> = {};
 let s: Stack, b: Browser, g: Everybody, p: Page;
 before(async () => {
-  g = await everyone(); [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: g.folder }), launch()]);
+  g = await everyone(); [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: g.folder, vars: { live: { MOVES: '' } } }), launch()]);
   on.maya = await fresh('/', false); on.bea = await fresh(); p = on.maya.page; p.on('request', (q) => { asks.push([`${q.method()} ${new URL(q.url()).pathname}`, Date.now()]); });
   who.maya = (await join(on.maya, await s.invite(), 'Maya')).account; who.bea = (await join(on.bea, await s.invite({ email: 'bea@post.example' }), 'Bea')).account; await run("UPDATE accounts SET role = 'owner' WHERE id = ?", who.maya); await p.reload(); await p.waitForFunction(() => globalThis.hands?.data.me.value?.role === 'owner');
   await (await s.db('live')).prepare("INSERT INTO lost (account, hash, name, at) VALUES (?, 'x', 'An old phone', ?)").bind(who.maya, Date.now()).run(); await moved(s, who.maya, [], true); await moved(s, who.bea, ['files']);
@@ -60,7 +60,7 @@ test('brought: the older one stops half-way, and nobody’s half here; then ever
 test('somebody nobody had heard of stops both, and once she’s brought it’s her things, by name; then one person’s one thing that nobody ever started', { timeout: 150_000 }, async () => {
   await g.order({ area: 'accounts', do: 'late' }); assert.match(await found(s, g), /1 new/); await page(); await says(pane(), /^1 person is only in the older InFlite\./); await cannot(); assert.match(await refused(), /still needed/); assert.ok((await stops()).some((x) => /^1 person in the older InFlite hasn’t been brought here/.test(x)));
   assert.equal(await bring(), 1); await accountOf('noor'); assert.deepEqual(await here(), ['tom', 'ada', 'kit', 'noor']);
-  // (MOVES here is the live site's own, with nothing in it for anybody but the owner, so it says who and doesn't offer to bring theirs. What it's like once something may be moved is owner-people.test.ts's)
+  // (MOVES is empty here, so that nothing goes before it's looked at: it says who, and doesn't offer to bring theirs. What it's like once something may be moved is owner-people.test.ts's)
   const whose = async (part: string) => { await press(pane(), new RegExp(`^${part}`)); await says(sheet(), 'Moving things across hasn’t been opened yet'); assert.equal(await sheet().getByRole('button', { name: /^Bring theirs across/ }).count(), 0); const all = await sheet().locator('.i-li .i-li-b > :first-child').allInnerTexts(); await press(sheet(), 'Done'); await sheet().waitFor({ state: 'detached' }); return all; };
   await page(); await cannot(); assert.deepEqual(await whose('Notes'), ['Noor']); assert.deepEqual(await whose('Files'), ['Bea', 'Noor']); assert.match(await refused(), /still needed/); const no = await stops(); assert.ok(no.includes('Notes: one person’s is still only in the older InFlite.'), no.join('\n')); assert.ok(no.includes('Files: 2 people’s are still only in the older InFlite.'));
   await moved(s, who.noor!); await page(); const now = await left(); assert.ok(now.some((x) => /^Files \| One person’s is still only/.test(x)), now.join('\n')); assert.ok(!now.some((x) => /^Notes/.test(x))); assert.deepEqual(await whose('Files'), ['Bea']); await cannot(); assert.match(await refused(), /^The older InFlite is still needed\. Files: one person’s is still only/); assert.deepEqual(await stops(), ['Files: one person’s is still only in the older InFlite.']);
@@ -84,6 +84,8 @@ test('Ada, whose address nobody proved, comes back by a link: not before its tim
   await p.goto(`/settings/people?person=${who.bea}`); await press(pane(), 'Help them back in'); await press(sheet(), 'Make a link'); await says(sheet(), /stopped/); assert.equal(await sheet().locator('code').count(), 0); for (const o of [d, early, after, x]) { assert.deepEqual(o.errors, []); await o.close(); }
 });
 test('Bea starts again with a new key: stopped from her other phone, then done, and her earlier key is put back from there', { timeout: 150_000 }, async () => {
+  // (Maya isn't left on her list of people, which asks again at every change to one of them: that's as often in a minute as it may, before the next test has looked at it)
+  await p.goto('/');
   const phone = on.bea!.page, note = (q: Page) => q.evaluate(async () => { const [i] = (await hands.data.call('items.list', { query: { type: 'document' } })).items; return hands.session.openSealed(i!).then((n) => n.title, () => 'shut'); }), end = (q: Page) => q.waitForFunction(() => hands.data.state.value === 'out');
   await phone.evaluate(async () => { const id = hands.data.newId('document'); await hands.data.items.make({ id, type: 'document', title: '', sealed: true, data: { kind: 'note', sealed: await hands.session.sealNote({ id, title: 'Present ideas', body: '<p>A kite</p>' }) } }).saved; });
   // (let in by Maya, days after she stopped the last one)
@@ -95,11 +97,9 @@ test('Bea starts again with a new key: stopped from her other phone, then done, 
   const two = await enter(), q = two.page; await run("UPDATE backs SET ready = 1 WHERE by = 'key' AND used IS NULL AND stopped IS NULL"); await q.evaluate(() => hands.session.startAgain()); assert.equal(await note(q), 'shut');
   await until('her phone has its earlier key', () => phone.evaluate(async () => !!(await hands.session.earlierKey())?.open)); await phone.evaluate(async () => (await hands.session.overEarlier()).save()); assert.equal(await note(phone), 'Present ideas'); await end(q); await two.close(); assert.deepEqual(on.bea!.errors, []);
 });
-test('a hundred letters at once: each is answered the same, fifty are kept, and Maya’s told once', { timeout: 150_000 }, async () => {
+test('a hundred letters at once: each is answered the same, fifty are kept, and Maya’s told once', { timeout: 90_000 }, async () => {
   const send = (i: number) => s.mf.dispatchFetch(`${s.url}/v2/contact`, { method: 'POST', headers: { 'content-type': 'application/json', origin: s.url, 'cf-connecting-ip': `192.0.2.${i}` }, body: JSON.stringify({ name: 'Sam', email: 'sam@post.example', words: `Is anyone there? ${i}` }) }).then(async (r) => `${r.status} ${await r.text()}`);
   assert.deepEqual([...new Set(await Promise.all(Array.from({ length: 100 }, (_, i) => send(i + 1))))], ['200 {"ok":true}']); assert.equal((await rows('SELECT id FROM letters')).length, 50); await until('Maya’s told', () => told(/^The contact form is being flooded/)); assert.equal(await told(/^The contact form is being flooded/), 1);
-  // (Maya's page was open on this list through the last two, and asked for it as often in a minute as anybody may)
-  await until('it may be asked for again', async () => asks.filter(([w, t]) => w === 'GET /v2/owner/people' && t > Date.now() - 61_000).length < 15, 65_000);
   await p.goto('/settings/people'); await says(p, '50 messages'); await says(p, /^More came .* than could be kept\./);
 });
 

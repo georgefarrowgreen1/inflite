@@ -2,7 +2,7 @@
 // links, and names in what's being written. Nobody in it is real.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Chat, Line, Them, WhoIsHere } from '../src/chat/index.ts';
-import { atSaid, bareLink, copied, couldBe, happenedSaid, headSaid, insteadSaid, itemIn, lineSaid, moved, naming, newOf, parted, pieces, standsSaid, whoSaid } from '../src/screens/chat/words.ts';
+import { atSaid, bareLink, copied, couldBe, happenedSaid, headSaid, insteadSaid, itemIn, lineSaid, moved, naming, newOf, notYetSaid, parted, pieces, standsSaid, whoSaid } from '../src/screens/chat/words.ts';
 
 const T = Date.parse('2026-12-23T14:00:00Z'), MIN = 60e3, clock = { zone: 'Europe/London', now: T }, them = (name: string): Them => ({ account: `acc_${name.split(' ')[0]!.toLowerCase()}`, name, avatar: null, online: false, lastSeen: null, came: true, keyChanged: false, checked: false }), [maya, tom, ada, sam] = ['Maya Okafor', 'Tom Reyes', 'Ada Lind', 'Sam Hill'].map(them) as [Them, Them, Them, Them];
 let n = 0; const line = (by: Them, at: number, o: Partial<Line> = {}): Line => ({ id: `msg_${++n}`, at, mine: by === maya, by: by.account, name: by.name, avatar: null, body: { v: 1, t: `line ${n}` }, files: [], marks: [], can: { edit: false, back: false, forward: true, mark: true }, ...o });
@@ -54,4 +54,7 @@ test('a name after an @ is found, stays with its words as they change, and goes 
 });
 test('where the new ones begin is counted from the newest of theirs', () => {
   const [a, b, c, d, e] = [line(tom, T), line(tom, T, { happened: { is: 'left', who: [ada] }, body: undefined }), line(maya, T), line(tom, T, { not: 'back', body: undefined }), line(tom, T)], all = [a, b, c, d, e]; assert.deepEqual([newOf(all, 1), newOf(all, 2), newOf(all, 0), newOf(all, 3), newOf([], 1)], [e.id, a.id, undefined, undefined, undefined]);
+});
+test('whoever writes to somebody who hasn’t come yet is told how long it’s kept for them, and is promised no more', () => {
+  assert.equal(notYetSaid('Tom Reed'), 'Tom hasn’t opened the new InFlite yet. What you send will be there if they come within 30 days.');
 });

@@ -2,7 +2,7 @@
 // It only reads, and only numbers: no name, address or word of anyone's passes through here. tools/ready.mjs shows it and
 // tools/switch.mjs stops for it. What can't be read counts as not being so, since somebody could be cut off by a guess.
 import { existsSync, readFileSync } from 'node:fs'; import { join } from 'node:path';
-import { jsonIn, wrangler } from './cloud.mjs'; import { BY_ITSELF, HOMES, routesOf } from './doors.mjs'; import { jsonc, root } from './source.mjs'; import { atLeast, knowsOf, losesAt, ownOf } from './zone.mjs';
+import { jsonIn, siteOf, wrangler } from './cloud.mjs'; import { BY_ITSELF, HOMES, routesOf } from './doors.mjs'; import { judged, readOf, sentAs } from './practised.mjs'; import { jsonc, root } from './source.mjs'; import { atLeast, knowsOf, losesAt, ownOf } from './zone.mjs';
 
 const MIN = 60_000, DAY = 86_400_000, WEEK = 7 * DAY, some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`, ago = (ms) => ms < DAY ? 'today' : ms < 2 * DAY ? 'yesterday' : `${Math.floor(ms / DAY)} days ago`, lasting = (ms) => ms < DAY ? 'less than a day' : some(Math.floor(ms / DAY), 'day');
 export const STATE = join(root, '.state'), /** Under this, beside the parts: how many people have any of them there (services/web/src/older.ts) */ ANYONE = 'anyone';
@@ -63,7 +63,7 @@ function statusOf(site, at = join(root, 'services/status/wrangler.jsonc')) { if 
  *  home, said on 24 December 2026: everyone who signs in there has to move, so not everyone need have beforehand; and there needn't be a backup. When each of those ends wasn't said, so it's no later than it need be. */
 export const OWNER_SAID = { weather: { week: Date.parse('2026-12-31T09:25:00Z'), without: Date.parse('2026-12-31T09:25:00Z') }, home: { without: Date.parse('2027-01-31T23:59:00Z'), backup: Date.parse('2027-01-31T23:59:00Z') } };
 /** Everything that has to be so before a step, as { kind: 'switch' | 'note' | 'done', what, how? }. 'switch' stops it, and 'note' only informs.
- *  `returns`: the owner has said the return addresses are changed. `mac`: that Astra for Mac signs in here. `without`: how many people they've said may be left with it only there. `bare`: that it goes on without a backup. `state`: where the backup and the practice are noted. */
+ *  `returns`: the owner has said the return addresses are changed. `mac`: that Astra for Mac signs in here. `without`: how many people they've said may be left with it only there. `bare`: that it goes on without a backup. `state`: where the backup is noted, and the practice too, though that's staging's to say. */
 export async function before(site, step, { run = wrangler, fetch: get = fetch, now = Date.now(), state = STATE, returns = false, mac = false, without = 0, bare = false, status = statusOf(site), said: word = OWNER_SAID } = {}) {
   const found = [], say = (ok, what, how) => { found.push(ok ? { kind: 'done', what } : { kind: 'switch', what, how }); }, ask = askOf(site, run), live = site.name === 'live', { PARTS, stillThere } = await import('../packages/contract/src/older.ts');
   if (step !== 'settle') routesOf(site, step);
@@ -138,7 +138,8 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
   if (step === 'home') {
     if (live) {
       backup(true);
-      const p = kept(join(state, 'practice.json'))?.home; say(p && now - p < 2 * WEEK, !p ? 'The switch hasn’t been practised on staging.' : now - p < 2 * WEEK ? `It was practised on staging ${ago(now - p)}.` : `It was last practised on staging ${ago(now - p)}.`, 'node tools/practice.mjs home --env next lists what to do. It has to be less than a fortnight old.');
+      // (only staging says, whichever computer asks: while it can't be read, the answer's no)
+      const was = await readOf(siteOf('next'), run), p = judged(was, was ? await sentAs(site, run) : null, now); say(p.ok, p.what, p.how);
       await returning();
     }
     await released(); await everyone(); await parts(Object.keys(PARTS), 0, leaving); await quiet();

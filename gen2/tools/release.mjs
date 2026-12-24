@@ -8,18 +8,18 @@
 // It won't put a site back, by hand or by itself, to a version that would spoil what's kept there now (tools/floor.mjs). --anyway is for the owner alone: it does, and says what will go wrong.
 // Databases come first: a migration only ever adds, so the version that's running keeps working (tools/test/release.test.ts holds them to it).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, join, resolve } from 'node:path'; import { setTimeout as wait } from 'node:timers/promises';
-import { ALONE, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { below, exact, FIRST, FLOORS, order, reasons, says } from './floor.mjs'; import { list, look, lookAlone, migrations } from './ready.mjs'; import { root } from './source.mjs'; import { NEWEST, changed, placeOf, tooFar, zone } from './zone.mjs';
+import { ALONE, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { below, exact, FIRST, FLOORS, order, reasons, says } from './floor.mjs'; import { list, look, lookAlone, migrations } from './ready.mjs'; import { here as hereNow, noteOf } from './practised.mjs'; import { root } from './source.mjs'; import { NEWEST, changed, placeOf, tooFar, zone } from './zone.mjs';
 
 export const stored = (site, which = SERVICES) => which.filter((s) => site.services[s].d1_databases?.length && migrations(s).length);
 /** This release's own number. */
 export const NUMBER = exact(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version);
 /** Writes down what came of it, for the owner's page: a row of live's `checks`, as [what it is, the service, what wrangler's asked]. */
 export const noted = (site, ok, number, say = null) => ['Note it for the owner’s page', 'live', ['d1', 'execute', site.services.live.d1_databases[0].database_name, '--remote', '--json', '--command', `INSERT INTO checks (at, by, ok, version, say) VALUES (unixepoch() * 1000, 'release', ${ok ? 1 : 0}, '${number}', ${say ? `'${say.slice(0, 300).replaceAll('\'', '\'\'')}'` : 'NULL'})`]];
-/** Each step, as [what it is, the service, what wrangler's asked]. Each version carries its release's number, as its tag, so that it can be told later which it is. */
-export const steps = (site, note = 'By hand', number = NUMBER, which = SERVICES) => ({
+/** Each step, as [what it is, the service, what wrangler's asked]. Each version carries its release's number, as its tag, so that it can be told later which it is; and in its message which commit it's `from` (tools/practised.mjs). */
+export const steps = (site, note = 'By hand', number = NUMBER, which = SERVICES, from = hereNow()) => ({
   build: which.map((s) => [`Build ${s}, without sending it`, s, ['deploy', '--dry-run']]),
   add: stored(site, which).map((s) => [`Give ${s}’s database what’s new`, s, ['d1', 'migrations', 'apply', site.services[s].d1_databases[0].database_name, '--remote']]),
-  send: which.map((s) => [`Send ${s}`, s, ['deploy', '--message', note, '--tag', number]]),
+  send: which.map((s) => [`Send ${s}`, s, ['deploy', '--message', noteOf(note, from), '--tag', number]]),
 });
 const last = (r) => `${r.err}\n${r.out}`.trim().split('\n').filter(Boolean).slice(-12).join('\n');
 
@@ -101,9 +101,9 @@ export async function release(site, { laid = laidNow, say = console.log, ...o } 
   const had = await laid(site); if (!had) say(`What’s laid over the older addresses couldn’t be read, so --back may refuse to go to anything from before ${NEWEST}. This sign-in to Cloudflare needs Workers Routes: Edit and Zone: Read on inflite.ai.`);
   const out = await send(site, { ...o, say }), odd = out || had ? changed(had, await laid(site)) : null; if (odd) say(odd); return out;
 }
-async function send(site, { run = wrangler, say, ready = look, check = settled, version = built, keep = () => {}, note: why, number = NUMBER, fetch: get = fetch, floors = FLOORS, anyway = false } = {}) {
-  const todo = steps(site, why, number), found = await ready(site), plan = found.find((f) => f.plan); if (stopped(found, say)) return false;
-  if (plan) say(`${plan.what} ${plan.how}`);
+async function send(site, { run = wrangler, say, ready = look, check = settled, version = built, keep = () => {}, note: why, number = NUMBER, fetch: get = fetch, floors = FLOORS, anyway = false, made = hereNow() } = {}) {
+  const todo = steps(site, why, number, SERVICES, made), found = await ready(site), plan = found.find((f) => f.plan); if (stopped(found, say)) return false;
+  if (plan) say(`${plan.what} ${plan.how}`); if (!made) say(`Which commit this is can’t be told, or something in it isn’t committed. It can go out, but ${site.first ? 'inflite.ai can’t be given while it’s what’s out' : 'giving the address with it won’t count as practised'}.`);
   const here = await placeOf(site, get); elsewhere(site, here, say, ` What it sends people still links to ${host(site)}: until that’s given again, release it with ORIGIN at ${here.origin}, in web, live and the rest.`);
   const was = await running(site, run), worked = !await check(here, { least: true }, { tries: 3 }), { seen, unsure } = await numbers(site, was, { run, fetch: get }), from = seen[0] ?? FIRST;
   // (sending an older one is going back by another way)
