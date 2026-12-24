@@ -21,11 +21,10 @@ export const turned = (on: Key[], key: Key, to: boolean, places: Place[]): Key[]
 export const quietSays = (quiet: string | null | undefined) => quiet ? `${quiet.replace('-', ' to ')}, for everything` : quiet === '' ? 'None' : '22:00 to 07:00, for rain and yellow warnings only';
 /** "rain at Home; warnings at Home and Lewes" */
 export const both = (o: Pick<Older, 'rain' | 'warn'>) => [o.rain.length && `rain at ${listOf(o.rain)}`, o.warn.length && `warnings at ${listOf(o.warn)}`].filter(Boolean).join('; ');
-/** What the older InFlite does, for the offer to do it from here. `sun`: it tells them of the sun on their panels as well, which comes with the rest. `alone`: at Weather's own address, where
- *  this may have been the one device it told: so only what it's set to do is said. */
-export const olderSays = (o: Older, sun = false, alone = false) => `${still(o, alone)}${sun ? ' It tells you when the sun’s coming out on your solar panels too, and that would come from here as well.' : ''}`;
-const still = (o: Older, alone: boolean) => both(o) ? `The older InFlite ${alone ? 'is still set to tell' : 'still tells'} you about the weather: ${both(o)}.${o.emails ? ' The emails would stop. InFlite sends notifications only.' : ''}` : 'The older InFlite still emails you official warnings. That would stop, as InFlite sends notifications only.';
-/** The same while their places are still there, so that nobody turns on a second set without knowing. */
+/** What the older InFlite does, for the offer to do it from here. `sun`: it tells them of the sun on their panels as well, which comes with the rest. */
+export const olderSays = (o: Older, sun = false) => `${still(o)}${sun ? ' It tells you when the sun’s coming out on your solar panels too, and that would come from here as well.' : ''}`;
+const still = (o: Older) => both(o) ? `The older InFlite still tells you about the weather: ${both(o)}.${o.emails ? ' The emails would stop. InFlite sends notifications only.' : ''}` : 'The older InFlite still emails you official warnings. That would stop, as InFlite sends notifications only.';
+/** The same while their places are still there, so that nobody turns on a second set without knowing. `alone`: at Weather's own address, where this may have been the one device it told, so only what it's set to do is said. */
 export const olderToo = (o: Older, alone = false) => both(o) ? alone ? `The older InFlite is still set to tell any other device of yours: ${both(o)}.` : `The older InFlite tells you about these places too: ${both(o)}.` : 'The older InFlite emails you official warnings too.';
 
 /* ---- a notice that's been opened ---- */
