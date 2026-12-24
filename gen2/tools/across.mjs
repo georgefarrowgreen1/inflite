@@ -2,7 +2,7 @@
 // It only reads, and only numbers: no name, address or word of anyone's passes through here. tools/ready.mjs shows it and
 // tools/switch.mjs stops for it. What can't be read counts as not being so, since somebody could be cut off by a guess.
 import { existsSync, readFileSync } from 'node:fs'; import { join } from 'node:path';
-import { jsonIn, wrangler } from './cloud.mjs'; import { HOMES, routesOf } from './doors.mjs'; import { jsonc, root } from './source.mjs'; import { atLeast, KNOWS, ownOf } from './zone.mjs';
+import { jsonIn, wrangler } from './cloud.mjs'; import { BY_ITSELF, HOMES, routesOf } from './doors.mjs'; import { jsonc, root } from './source.mjs'; import { atLeast, knowsOf, ownOf } from './zone.mjs';
 
 const MIN = 60_000, DAY = 86_400_000, WEEK = 7 * DAY, some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`, ago = (ms) => ms < DAY ? 'today' : ms < 2 * DAY ? 'yesterday' : `${Math.floor(ms / DAY)} days ago`, lasting = (ms) => ms < DAY ? 'less than a day' : some(Math.floor(ms / DAY), 'day');
 export const STATE = join(root, '.state');
@@ -72,15 +72,19 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
     const n = (open?.[0]?.n ?? 0) + (down?.[0]?.n ?? 0); say(open?.length && down?.length && !n, open?.length && down?.length ? n ? 'Something’s wrong with InFlite just now.' : 'Nothing’s known to be wrong with InFlite.' : 'Whether anything’s wrong with InFlite just now couldn’t be read.', 'The owner’s page, or the status page, says what. Put it right first.');
   };
 
+  /** Whether what's out answers at this step's address, as itself. */
+  const released = async () => {
+    const h = step === 'home' ? HOMES[site.name] : new URL(`https://${routesOf(site, step)[0].pattern}`).host, vars = site.services.web.vars, has = (k) => (vars[k] ?? '').split(',').map((x) => x.trim()), least = knowsOf(step), v = await versionAt(site.origin, get), ok = atLeast(v, least) && has('ALSO').concat(site.origin).includes(`https://${h}`) && (step === 'home' || has('ALONE').includes(`https://${h}=${BY_ITSELF[step]}`));
+    say(ok, !v ? `${site.origin} didn’t say which release it is.` : ok ? `InFlite ${v} is out, and knows ${step === 'home' ? 'both addresses' : h}.` : `InFlite ${v} is out, and doesn’t know it’s to answer at ${h}.`, `Release ${least} or later first: node tools/release.mjs ${site.name} --go`);
+  };
+
   if (step === 'home') {
     if (live) {
       const b = kept(join(state, 'backup.json')); say(b?.hash && b.proved && now - b.at < WEEK, !b ? 'There’s no backup of the older InFlite noted here.' : !b.hash || !b.proved ? 'The last backup wasn’t finished.' : now - b.at < WEEK ? `The older InFlite was backed up ${ago(now - b.at)}.` : `The last backup is from ${ago(now - b.at)}.`, 'node tools/backup.mjs live --to FOLDER, on this machine. It has to be less than a week old.');
       const p = kept(join(state, 'practice.json'))?.home; say(p && now - p < 2 * WEEK, !p ? 'The switch hasn’t been practised on staging.' : now - p < 2 * WEEK ? `It was practised on staging ${ago(now - p)}.` : `It was last practised on staging ${ago(now - p)}.`, 'node tools/practice.mjs home --env next lists what to do. It has to be less than a fortnight old.');
       say(returns, returns ? 'The return addresses have been changed.' : 'Nobody has said that the return addresses are changed.', `At Google, Microsoft and Wahoo, add https://${HOMES.live}/v2/connections/{google,microsoft,wahoo}/back beside the ones there, and set Strava’s callback domain to ${HOMES.live}. Then add --returns-done.`);
     }
-    const v = await versionAt(site.origin, get), both = (site.services.web.vars.ALSO ?? '').split(',').map((x) => x.trim()).concat(site.origin).includes(`https://${HOMES[site.name]}`);
-    say(both && atLeast(v, KNOWS), !v ? `${site.origin} didn’t say which release it is.` : both && atLeast(v, KNOWS) ? `InFlite ${v} is out, and knows both addresses.` : `InFlite ${v} is out, and doesn’t know it’s to answer at ${HOMES[site.name]}.`, `Release ${KNOWS} or later first: node tools/release.mjs ${site.name} --go`);
-    await everyone(); await parts(Object.keys(PARTS)); await quiet();
+    await released(); await everyone(); await parts(Object.keys(PARTS)); await quiet();
   } else if (step === 'status') {
     const day = status ? (await ask('status', 'SELECT min(day) AS day FROM days', status))?.[0]?.day : null, for2 = day && now - Date.parse(day) >= 2 * WEEK; if (live) say(for2, for2 ? 'The new status page has run for a fortnight.' : day ? 'The new status page hasn’t run for a fortnight yet.' : 'Whether the new status page has run for a fortnight couldn’t be read.', 'Leave it running at its own address until it has.');
     // (asked of the one that's out, at the address it has already)
@@ -92,7 +96,7 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
     // (one that hasn't been heard from for sixty days may never be, and it's the same to live: services/live/src/older-left.ts)
     say(waits?.[0]?.n === 0, waits?.length ? waits[0].n ? `${some(waits[0].n, 'device')} still ${waits[0].n === 1 ? 'has' : 'have'} things to send.` : asleep ? `No device has anything left to send, but ${asleep === 1 ? 'one that hasn’t' : `${asleep} that haven’t`} been heard from for 60 days.` : 'No device has anything left to send.' : 'Whether devices still have things to send couldn’t be read.', 'node tools/switch.mjs live --look says how many. They send them when they’re next opened with a connection.');
   } else if (PART[step]) {
-    await parts([PART[step]]);
+    if (step in BY_ITSELF) await released(); await parts([PART[step]]);
     // (staging is practised in an afternoon)
     if (live) {
       const r = await ask('live', `SELECT max(done) AS at FROM moves WHERE area = '${step}' AND state = 'moved'`), last = r?.[0]?.at ?? 0, long = step === 'chat' ? 35 * DAY : WEEK, said = step === 'chat' ? '35 days' : 'a week';

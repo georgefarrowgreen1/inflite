@@ -23,8 +23,8 @@
 
 ## Approaches
 
-1. **One build, and the front door says which address it is (chosen).** The front door answers at Weather's address with Weather's page, manifest, icons and worker, under the usual names. The app reads one marker in the page. One codebase, one release, one design.
-2. *A build of its own.* A smaller download, but two releases to keep in step, and every shared screen tested twice.
+1. **One codebase and one release, and the front door says which address it is (chosen).** The front door answers at Weather's address with Weather's page, manifest, icons and worker, under the usual names. The app is built twice in the same release, once as InFlite and once as Weather with what it has no use for left out, so that neither carries the other's weight: InFlite's first load is already at its limit.
+2. *A project of its own.* Two releases to keep in step, and every shared screen tested twice.
 3. *weather.inflite.ai only sends people to inflite.ai/weather.* Nothing to build, but it isn't a Weather app any more: no icon, no offline copy, and InFlite round it. The owner chose against it.
 
 ## How it works

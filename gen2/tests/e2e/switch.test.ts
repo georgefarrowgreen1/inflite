@@ -113,3 +113,19 @@ test('shut after every step of it, and opened again: the same as straight throug
   // (the first InFlite may be told twice when the answer never got here, and has it once: it knows a save by its own number)
   const q = await c.newPage(), once = () => { for (const x of saves.values()) x.times = 1; }; await q.goto(a.home); await isIn(q); once(); await arrives(was, OWN(1), DIARY(1)); assert.equal((await stands())!.found, (await stands())!.sent);
 });
+
+/* ---- Weather by itself ---- */
+test('Weather’s address given: the older one’s page becomes the new Weather with the places it had, and is itself again when it’s given back', { timeout: 180_000 }, async () => {
+  const at = 'https://1-weather.2-next.inflite.ai', c = await a.browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-GB', timezoneId: 'Europe/London' }), p = await c.newPage(), older = (q: Page) => q.getByRole('heading', { name: 'The older Weather, for practice' }).waitFor(), kept = (q: Page) => q.evaluate(() => (JSON.parse(localStorage.getItem('wx:places') ?? '[]') as unknown[]).length); c.setDefaultTimeout(30_000); open.push({ context: c, page: p, errors: [], close: () => c.close() } as unknown as Device);
+  await p.goto(at); await older(p); await press(p, 'Leave something here'); await p.getByText('Kept here: three Weather places.').waitFor(); await p.waitForFunction(() => !!navigator.serviceWorker.controller); await p.reload(); await older(p); const had = await kept(p); assert.ok(had >= 3);
+  said.length = 0; assert.ok(await give(site, 'weather', { ...a.cloudflare, ...how }), said.join('\n')); assert.equal(await who('/'), 'theirs', 'and InFlite’s own address is as it was');
+  // (its worker opens the older page from the device for a while, until the new one has taken its place)
+  const alone = p.locator('meta[name="inflite-alone"][content="weather"]'); await until('it’s the new Weather', async () => { await p.goto(at).catch(() => {}); return await alone.count() === 1; }); await p.getByText('Saved on this device').waitFor(); assert.equal(new URL(p.url()).origin, at); assert.equal(await p.title(), 'Weather');
+  const mine = p.locator('#main').getByRole('button', { name: /^Take .* off your places$/ }); await mine.first().waitFor(); assert.equal(await mine.count(), Math.min(had, 3)); await until('its own worker is here', () => p.evaluate(async () => (await caches.keys()).some((k) => k.startsWith('inflite2-app-')) && !!navigator.serviceWorker.controller));
+  // with no connection it opens, as itself, from what's kept here
+  await c.setOffline(true); await p.reload(); await p.getByText('Saved on this device').waitFor(); await c.setOffline(false);
+  // given back: the older one opens there again, with nothing of its own gone
+  assert.ok(await giveBack(site, 'weather', { ...a.cloudflare, ...how }), said.join('\n')); assert.match(said.at(-1)!, /older InFlite’s again/); await until('it’s the older one again', async () => { await p.goto(at).catch(() => {}); return await p.getByRole('heading', { name: 'The older Weather, for practice' }).isVisible(); });
+  // and wrong from the first word of it: nobody's page changes
+  a.odd = (u, w) => w === 'web' && u.origin === at && u.pathname === '/v2/signin/start' ? new Response('', { status: 403 }) : null; said.length = 0; assert.equal(await give(site, 'weather', { ...a.cloudflare, ...how }), false); assert.match(said.join('\n'), /Nobody could sign in at 1-weather/); await p.reload(); await older(p);
+});

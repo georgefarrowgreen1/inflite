@@ -1,7 +1,7 @@
 // The routes Cloudflare has for inflite.ai: read, laid and taken off, and nothing more. tools/switch.mjs changes them by what's in
 // tools/doors.mjs; tools/release.mjs only reads them, and tools/backup.mjs what else is there. It speaks to Cloudflare itself, as wrangler lays a route only with a Worker's release.
 import { request } from 'node:https'; import { setTimeout as wait } from 'node:timers/promises';
-import { jsonIn, wrangler } from './cloud.mjs'; import { HOMES, routesOf, stepsOf, ZONE } from './doors.mjs';
+import { jsonIn, wrangler } from './cloud.mjs'; import { BY_ITSELF, HOMES, routesOf, stepsOf, ZONE } from './doors.mjs';
 
 const API = 'https://api.cloudflare.com/client/v4', NEEDS = `It needs Workers Routes: Edit and Zone: Read on ${ZONE}.`;
 export const list = (all, and = 'and') => all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} ${and} ${all.at(-1)}`;
@@ -76,11 +76,13 @@ export async function placeOf(site, get = fetch) {
 
 /** The first release that knows both addresses. An older one answers inflite.ai as nowhere at all. */
 export const KNOWS = '2.5.0';
+/** The first that knows a step's address: Weather by itself came later. */
+export const knowsOf = (step) => step in BY_ITSELF ? '2.6.1' : KNOWS;
 export const atLeast = (v, least) => { const [a, b] = [v, least].map((x) => /^\d+(\.\d+){0,2}$/.test(x ?? '') ? [...x.split('.').map(Number), 0, 0] : null); return !!a && (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) >= 0; };
 /** Why a site can't go back to what a release noted: it's from before both addresses were known, and one of them is this InFlite's now. Null when it can. (Only a release from before says nothing of doors. Newer notes have its number too) */
 export async function tooFar(site, kept, routes = () => zone(site).routes()) {
-  if (kept.release ? atLeast(kept.release, KNOWS) : (kept.services ?? kept).doors) return null; let now; try { now = await routes(); } catch (e) { return `That release is from before InFlite knew its other addresses, and whether one of them is laid couldn’t be read, so it counts as being. ${e.message}`; }
-  const steps = stepsOf(site).filter((s) => routesOf(site, s).some((r) => now.some((x) => same(r, x)))); return steps.length ? `That release is from before InFlite knew its other addresses, and would answer nobody at ${list([...new Set(steps.flatMap((s) => hostsOf(site, s)))])}. Give ${steps.length > 1 ? 'them' : 'it'} back first:\n${steps.map((s) => `  node tools/switch.mjs ${site.name} ${s} --back${s === 'home' ? ' --all' : ''}`).join('\n')}` : null;
+  const has = (step) => kept.release ? atLeast(kept.release, knowsOf(step)) : !(step in BY_ITSELF) && !!(kept.services ?? kept).doors; if (stepsOf(site).every(has)) return null; let now; try { now = await routes(); } catch (e) { return `That release is from before InFlite knew its other addresses, and whether one of them is laid couldn’t be read, so it counts as being. ${e.message}`; }
+  const steps = stepsOf(site).filter((s) => !has(s) && routesOf(site, s).some((r) => now.some((x) => same(r, x)))); return steps.length ? `That release is from before InFlite knew its other addresses, and would answer nobody at ${list([...new Set(steps.flatMap((s) => hostsOf(site, s)))])}. Give ${steps.length > 1 ? 'them' : 'it'} back first:\n${steps.map((s) => `  node tools/switch.mjs ${site.name} ${s} --back${s === 'home' || s in BY_ITSELF ? ' --all' : ''}`).join('\n')}` : null;
 }
 /** What changed in the zone while something else was done, in words. A release has no business there. */
 export function changed(before, after) {

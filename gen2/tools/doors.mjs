@@ -21,6 +21,8 @@ export const DOORS = {
 };
 /** The same on staging, for the addresses that are practised with. */
 export const PRACTICE = { weather: alone(`1-weather.2-next.${ZONE}`), mail: pages(`1-mail.2-next.${ZONE}`), chat: pages(`1-chat.2-next.${ZONE}`), fitness: pages(`1-fitness.2-next.${ZONE}`), home: home(HOMES.next) };
+/** The steps that give an address to one app by itself, and which (packages/contract/src/alone.ts). Everyone's page changes at once there, as at home, so it's tried and watched the same way. */
+export const BY_ITSELF = { weather: 'weather' };
 /** One at a time, in this order. */
 export const ORDER = ['spare', 'status', 'money', 'weather', 'mail', 'home', 'chat', 'fitness', 'astra'];
 

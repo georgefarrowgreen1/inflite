@@ -135,9 +135,12 @@ export async function look(site, { run = wrangler, fetch: get = fetch, mx = reso
     const b = await ask(`https://account.${ZONE}/api/account/gen2/adopt`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     b?.status === 401 ? say('done', 'The first generation answers InFlite 2.') : b?.status === 404 ? say('open', 'The first generation doesn’t answer InFlite 2 yet, so nobody can carry on with the account they have.', 'Put functions/_gen2.js live in the accounts repository, and give its Worker the same GEN2_KEY.') : say('unsure', 'Whether the first generation answers InFlite 2.');
     // (passkeys made at the older address are used here only if that address says so, which is the list browsers read. Two Workers there have one each)
-    const r = await ask(`https://${OLDER}/.well-known/webauthn`), said = r?.ok ? (await quiet(r.json()))?.origins : null, lists = HUBS.map((f) => [f, listed(join(repo, f))]), lacks = lists.filter(([, l]) => l && !l.includes(site.origin)).map(([f]) => f);
-    if (lacks.length || Array.isArray(said) && !said.includes(site.origin)) say('open', `Passkeys made at ${OLDER} can’t be used at ${site.origin} yet, to confirm it’s someone or to open their key.`, `In the accounts repository, add ${site.origin} to HUB_ORIGINS in ${list(lacks.length ? lacks : HUBS)}, and put that live.`);
-    else if (Array.isArray(said) || lists.every(([, l]) => l)) say('done', `Passkeys made at ${OLDER} can be used at ${site.origin}.`); else say('unsure', `Whether passkeys made at ${OLDER} can be used at ${site.origin}.`);
+    const r = await ask(`https://${OLDER}/.well-known/webauthn`), said = r?.ok ? (await quiet(r.json()))?.origins : null, lists = HUBS.map((f) => [f, listed(join(repo, f))]);
+    for (const at of [site.origin, ...(S.web.vars.ALONE ?? '').split(',').map((x) => x.split('=')[0].trim()).filter(Boolean)]) {
+      const lacks = lists.filter(([, l]) => l && !l.includes(at)).map(([f]) => f);
+      if (lacks.length || Array.isArray(said) && !said.includes(at)) say('open', `Passkeys made at ${OLDER} can’t be used at ${at} yet, to confirm it’s someone or to open their key.`, `In the accounts repository, add ${at} to HUB_ORIGINS in ${list(lacks.length ? lacks : HUBS)}, and put that live.`);
+      else if (Array.isArray(said) || lists.every(([, l]) => l)) say('done', `Passkeys made at ${OLDER} can be used at ${at}.`); else say('unsure', `Whether passkeys made at ${OLDER} can be used at ${at}.`);
+    }
   }
   return found;
 }

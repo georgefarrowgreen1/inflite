@@ -1,9 +1,9 @@
 // The first InFlite's old addresses once they're opened here, all the way through: from an address someone still has, by the doors' real Worker, to the right
 // screen of the real InFlite, and past it to the first InFlite when that's what's wanted. Its stand-in has both ends of that (tools/older), at staging's names.
-// (Every state of the page there, at every width, is in doors-device.test.ts.)
+// (Every state of the page there, at every width, is in doors-device.test.ts. Weather's address isn't a door: it's Weather by itself, alone.test.ts.)
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { createRequire } from 'node:module';
 import type { BrowserContext, BrowserContextOptions, Page } from 'playwright'; import { areas } from '../../tools/older/gather.mjs'; import { older, type Older } from '../../tools/older/index.mjs'; import { addresses, until, type Addresses } from './addresses.ts'; import { device, join, mailed, type Device } from './people.ts'; import { stack, type Stack } from './stack.ts';
-const KEY = 'the-key-that-the-two-of-them-have-here', APPS = { weather: 'Weather', mail: 'Mail', chat: 'Chat', fitness: 'Fitness' } as const, at = (app: keyof typeof APPS, path = '/') => `https://1-${app}.2-next.inflite.ai${path}`; let g: Older, s: Stack, a: Addresses, wayIn: string, d: Device;
+const KEY = 'the-key-that-the-two-of-them-have-here', APPS = { mail: 'Mail', chat: 'Chat', fitness: 'Fitness' } as const, at = (app: keyof typeof APPS, path = '/') => `https://1-${app}.2-next.inflite.ai${path}`; let g: Older, s: Stack, a: Addresses, wayIn: string, d: Device;
 before(async () => {
   g = older(await areas(), { key: KEY }); wayIn = /#(\w+)$/.exec((await g.order({ area: 'pages', do: 'fill' })).words!)![1]!; s = await stack({ as: 'next', entry: 'tests/e2e/hands.ts', gen1: { key: KEY, fetch: (r) => g.fetch(r) } }); a = await addresses(s, 'next', (r) => g.fetch(r)); for (const step of ['home', ...Object.keys(APPS)]) a.lay(step);
   // someone who's at home in InFlite, on this browser
@@ -26,7 +26,7 @@ const leave = async (p: Page, app: keyof typeof APPS) => { a.back(app); try { aw
 test('with nothing left there, each goes straight to the screen that was asked for', { timeout: 180_000 }, async () => {
   const p = d.page;
   for (const [from, to] of [
-    [at('weather'), '/weather'], [at('weather', '/#radar'), '/weather/map'], [at('weather', '/?lat=53.8&lon=-1.55&name=Leeds#day=2027-01-04'), '/weather/day/2027-01-04?lat=53.8&lon=-1.55&label=Leeds'], [at('fitness', '/#progress'), '/fitness/progress'], [at('mail', '/#later'), '/mail/box/later'], [at('mail', '/#settings'), '/settings/mail'],
+    [at('fitness', '/#progress'), '/fitness/progress'], [at('mail', '/#later'), '/mail/box/later'], [at('mail', '/#settings'), '/settings/mail'],
     // (what an email about a message had in it)
     [at('chat', '/#open=5f1c0a'), '/people/chat/5f1c0a'], [at('chat', '/#friends'), '/people'],
   ] as const) { await open(p, from); await comes(p, to).catch(() => assert.fail(`${from} came to ${p.url()}`)); }
@@ -47,11 +47,8 @@ test('something it hadn’t sent: they’re told, it opens and is quiet, and onc
     await open(p, at(app, '/~/stop')); await p.waitForURL((u) => u.origin === a.home);
   });
 });
-test('Weather’s places go with them, though they’re only on this device', { timeout: 60_000 }, () => another(async (p) => {
-  await leave(p, 'weather'); await open(p, at('weather')); await p.waitForURL((u) => u.origin === a.home); assert.match(a.asked.filter((x) => x.who === 'web').map((x) => x.path).join(' '), /^\/weather/);
-}));
 test('opened from an icon of its own, it says where the new one’s to be had, and stays', { timeout: 60_000 }, () => another(async (p, c) => {
-  await c.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); }); await open(p, at('weather', '/#radar')); await p.getByRole('heading', { name: 'Weather is part of InFlite now' }).waitFor(); assert.ok(await p.getByText(/^To have it on your Home Screen, open 1\.2-next\.inflite\.ai in Safari/).isVisible()); assert.equal(p.url(), at('weather', '/#radar')); assert.equal(await link(p, 'Open InFlite').getAttribute('href'), `${a.home}/weather/#radar`);
+  await c.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); }); await open(p, at('fitness', '/#plan')); await p.getByRole('heading', { name: 'Fitness is part of InFlite now' }).waitFor(); assert.ok(await p.getByText(/^To have it on your Home Screen, open 1\.2-next\.inflite\.ai in Safari/).isVisible()); assert.equal(p.url(), at('fitness', '/#plan')); assert.equal(await link(p, 'Open InFlite').getAttribute('href'), `${a.home}/fitness/#plan`);
 }, { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X)' }));
 test('without scripts there’s still one way on, and it leads there', { timeout: 60_000 }, () => another(async (p) => { await p.goto(at('chat')); const on = p.locator('a:visible'); assert.equal(await on.count(), 1); await on.click(); await p.waitForURL((u) => u.origin === a.home); }, { javaScriptEnabled: false }));
 test('the page there is right to look at and to use, on a phone, a tablet and a computer, light and dark', { timeout: 120_000 }, async () => {

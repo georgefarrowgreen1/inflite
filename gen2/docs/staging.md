@@ -294,6 +294,17 @@ The last command notes that it was practised, once it has gone there, back and t
 
 If staging’s passkeys don’t work at `1.2-next.inflite.ai`, look at `RP_ID` in `services/identity/wrangler.jsonc`: that name has to be under it.
 
+### Weather, by itself
+
+`1-weather.2-next.inflite.ai` is Weather alone once it’s given: `node tools/switch.mjs next weather --go`. Before that, open it in a browser, be Tom, and press **Leave something here**. Then:
+
+1. It opens as Weather, with the three places that were left, and nobody signed in. The forecast, a day and the rain map all open. Add a place, make one home, and arrange the page. Close it and open it again: it’s as it was left.
+2. **Open InFlite** goes to staging’s own address, and so does a link to anything that isn’t the weather.
+3. Sign in. It offers to put the device’s places in the account, once. They’re in InFlite too.
+4. Add it to a phone’s Home Screen: it’s called Weather, and has its own icon. With no connection it opens with the last forecast.
+5. Turn notifications on there and in InFlite, on one phone, and send a test from Settings: both arrive. When rain’s coming, only Weather says so. A message or a reminder comes only from InFlite.
+6. `node tools/switch.mjs next weather --back`: the older one’s page opens there again.
+
 ## Practise bringing people across
 
 The stand-in has people of its own to bring, each a different kind: one with a password, one with a passkey for the older address alone, one made from here, one who’s being deleted, and one who joins once you’ve looked.

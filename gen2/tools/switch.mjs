@@ -8,9 +8,9 @@
 // An address is given by laying routes over it (tools/doors.mjs has them all). The first InFlite's Workers and domains aren't touched,
 // so taking the routes off again is all there is to going back. What has to be so first is tools/across.mjs.
 import { mkdirSync, writeFileSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { setTimeout as sleep } from 'node:timers/promises';
-import { siteOf, wrangler } from './cloud.mjs'; import { askOf, before, rpOf, STATE, telling, tells, versionAt } from './across.mjs'; import { HOMES, routesOf, stepsOf, ZONE } from './doors.mjs'; import { hostsOf, laidOf, list, outside, ownOf, same, strange, zone } from './zone.mjs';
+import { siteOf, wrangler } from './cloud.mjs'; import { askOf, before, rpOf, STATE, telling, tells, versionAt } from './across.mjs'; import { BY_ITSELF, HOMES, routesOf, stepsOf, ZONE } from './doors.mjs'; import { hostsOf, laidOf, list, outside, ownOf, same, strange, zone } from './zone.mjs';
 
-const some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`, line = (r) => `${r.pattern}  ${r.script ?? 'stays with the older InFlite'}`, SETTLED = 'settle';
+const some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`, line = (r) => `${r.pattern}  ${r.script ?? 'stays with the older InFlite'}`, SETTLED = 'settle', isApp = (step) => step === 'home' || step in BY_ITSELF;
 /** The way back, whole, so that it can be copied. */
 export const wayBack = (site, step) => `node tools/switch.mjs ${site.name} ${step} --back`;
 const text = async (r) => { try { return await r.text(); } catch { return ''; } }, kind = (r) => (r.headers.get('content-type') ?? '').split(';')[0];
@@ -36,6 +36,8 @@ async function answers(urls, ask) { return Promise.all(urls.map(async (u) => { c
 
 /** What's wrong with something that has to be as it was, or null. */
 const stayed = (x) => async (r) => { const other = isOther(x.url); return entry(await text(r)) ? `is this InFlite’s page, and has to stay ${other ? 'its own' : 'the older one’s'}.` : r.status !== x.status || kind(r) !== x.kind ? `answered ${r.status}, and was ${x.status}: it has to stay ${other ? 'as it was' : 'the older InFlite’s'}.` : null; };
+/** What the first InFlite's own open pages ask, to see that there's something newer. */
+const says = (is) => async (r) => { let v; try { v = JSON.parse(await text(r)); } catch { /* it isn't */ } return r.status === 200 && typeof v?.build === 'string' && v.build === is.version ? null : `doesn’t say it’s ${is.version}.`; };
 /** Everything that's wrong at an address that's been given, in words; [] when it's all as it should be. */
 export async function wrongAt(site, step, is, was, { ask = outside } = {}) {
   const wrong = [], add = (w) => { wrong.push(w); }, get = async (u, o) => { try { return await ask(u, o); } catch { return null; } };
@@ -43,13 +45,18 @@ export async function wrongAt(site, step, is, was, { ask = outside } = {}) {
   const stays = was.map((x) => look(x.url, asking(x.url), stayed(x)));
   const mine = hostsOf(site, step).flatMap((h) => { const at = `https://${h}`; return step === 'home' ? [
     look(`${at}/`, { headers: PAGE }, async (r) => { const e = entry(await text(r)); return r.status !== 200 || !e ? 'isn’t this InFlite’s page.' : e !== is.entry ? 'is an older page of this InFlite’s.' : null; }),
-    // (what the first InFlite's own open pages ask, to see that there's something newer)
-    look(`${at}/version`, {}, async (r) => { let v; try { v = JSON.parse(await text(r)); } catch { /* it isn't */ } return r.status === 200 && typeof v?.build === 'string' && v.build === is.version ? null : `doesn’t say it’s ${is.version}.`; }),
+    look(`${at}/version`, {}, says(is)),
     look(`${at}/sw.js`, {}, async (r) => buildOf(await text(r)) === is.build ? null : 'isn’t this InFlite’s service worker.'),
     // (anything but "not now" and an open page of the first InFlite's would let go of what it hasn't sent)
     look(`${at}/api/session`, {}, (r) => r.status === 503 ? null : `answered ${r.status}, and has to be 503.`),
     look(`${at}/weather/`, { headers: PAGE }, (r) => r.status === 302 ? null : `answered ${r.status}, and has to be 302: a browser keeps anything more lasting.`),
     look(at + APPLE, {}, async (r) => r.status === is.apple[0] && await text(r) === is.apple[1] ? null : 'isn’t what iPhones are told.'),
+    look(`${at}/v2/signin/start`, sending(at), async (r) => await passkeys(r) === rpOf(site) ? null : `answered ${r.status}, so nobody could sign in.`),
+  ] : step in BY_ITSELF ? [
+    look(`${at}/`, { headers: PAGE }, async (r) => { const t = await text(r); return r.status !== 200 || !entry(t) || !t.includes(`<meta name="inflite-alone" content="${BY_ITSELF[step]}"`) ? 'isn’t this InFlite’s page for it.' : null; }),
+    look(`${at}/version`, {}, says(is)),
+    look(`${at}/sw.js`, {}, async (r) => { const js = await text(r); return buildOf(js) && /APP = "(?!InFlite")/.test(js) ? null : 'isn’t its service worker.'; }),
+    look(`${at}/people`, { headers: PAGE }, (r) => r.status === 302 ? null : `answered ${r.status}, and has to be 302, on to InFlite.`),
     look(`${at}/v2/signin/start`, sending(at), async (r) => await passkeys(r) === rpOf(site) ? null : `answered ${r.status}, so nobody could sign in.`),
   ] : step === 'status' ? [
     look(`${at}/now.json`, {}, async (r) => { try { return r.status === 200 && Array.isArray(JSON.parse(await text(r)).parts) ? null : 'isn’t the new status page’s.'; } catch { return 'isn’t the new status page’s.'; } }),
@@ -94,7 +101,7 @@ export async function give(site, step, { run = wrangler, fetch: get = fetch, ask
   const stops = (await ready(site, step, { run, fetch: ask, now: at, state, returns, mac })).filter((f) => f.kind === 'switch'); if (stops.length) { say(`Not yet:\n${stops.map((f) => `  - ${f.what}${f.how ? `\n    ${f.how}` : ''}`).join('\n')}\nNothing was changed.`); return false; }
   if (step === SETTLED) return settle(site, z, holes, there, { ask, say, now, wait, times });
 
-  let is, was; try { is = step === 'home' ? await runningNow(site, ask) : null; was = await answers(staysOf(site, step), ask); } catch (e) { say(`${/^https/.test(e.message) ? e.message : 'What answers there now couldn’t be seen.'}\nNothing was changed.`); return false; }
+  let is, was; try { is = isApp(step) ? await runningNow(site, ask) : null; was = await answers(staysOf(site, step), ask); } catch (e) { say(`${/^https/.test(e.message) ? e.message : 'What answers there now couldn’t be seen.'}\nNothing was changed.`); return false; }
   const lost = was.find((x) => x.status >= 500 || x.ours || step === 'home' && x.status !== 200 && !isOther(x.url)); if (lost) { say(`${lost.url.slice(8)} answered ${lost.status}${lost.ours ? ' with this InFlite’s page' : ''}, and it has to be ${isOther(lost.url) ? 'working' : 'the older InFlite’s'} before and after. Nothing was changed.`); return false; }
   const note = { site: site.name, step, at, had: there.filter((r) => want.some((w) => w.pattern === r.pattern)).map(({ pattern, script }) => ({ pattern, script })), was, is: is && { version: is.version, build: is.build } }, put = keep ?? keepIn(site, step, at, state); try { put(note); } catch { say('What was there couldn’t be written down on this machine. Going back doesn’t need it.'); }
   say(`If this is stopped at any point, the way back is:\n  ${wayBack(site, step)}`);
@@ -109,11 +116,11 @@ export async function give(site, step, { run = wrangler, fetch: get = fetch, ask
   try {
     // One path first, which the first InFlite has nothing at: it proves the route, the Worker and passkeys at the real address before anybody's page changes.
     for (const r of want.filter((x) => x.part === 'stay')) await lay(r);
-    if (step === 'home') {
-      say('Trying /v2 there, before anybody’s page changes'); const h = `https://${HOMES[site.name]}`, until = now() + times.try; let bad; do { bad = await tried(site, h, is, ask); if (bad) await wait(times.every); } while (bad && now() < until);
+    if (isApp(step)) {
+      say('Trying /v2 there, before anybody’s page changes'); const h = `https://${hostsOf(site, step)[0]}`, until = now() + times.try; let bad; do { bad = await tried(site, h, is, ask); if (bad) await wait(times.every); } while (bad && now() < until);
       if (bad) return await undo(bad, !already);
       // (if it was given back by hand, when it moved is still noted from the time before: it's counted from this time. Taken off before the address changes, so that being stopped just after can't keep it)
-      if (!wideAt(site, there) && !await written(site, null, { run, wait })) return await undo('When it last moved is still written down, and couldn’t be taken off, so the days would be counted from then. So it’s going back.', !already);
+      if (step === 'home' && !wideAt(site, there) && !await written(site, null, { run, wait })) return await undo('When it last moved is still written down, and couldn’t be taken off, so the days would be counted from then. So it’s going back.', !already);
     }
     for (const r of want.filter((x) => x.part !== 'stay')) await lay(r);
   } catch (e) { return await undo(`${e.message} So it’s going back.`); }
@@ -168,7 +175,7 @@ export const TWICE = 'Before going back: a message that waited in the older Mail
 export async function plan(site, step, { run = wrangler, fetch: get = fetch, ask = outside, now = Date.now(), returns, mac, ready = before, state = STATE, env, pause } = {}) {
   const home = step === 'home', want = step === SETTLED ? routesOf(site, 'home').filter((r) => r.part === 'holes') : routesOf(site, step), found = (await ready(site, step, { run, fetch: ask, now, state, returns, mac })).filter((f) => f.kind === 'switch'); let there = null, why; try { there = await zone(site, { run, fetch: get, env, pause }).routes(); } catch (e) { why = e.message; }
   const odd = there ? strange(site, step === SETTLED ? 'home' : step, there) : [], had = (r) => there?.some((x) => same(x, r)), n = (all) => all.map((t, i) => `${i + 1}. ${t}`).join('\n');
-  const does = step === SETTLED ? [...want].reverse().map((r) => `Take off ${r.pattern}, so that it’s this InFlite’s${there && !had(r) ? ' (it’s off)' : ''}`) : want.flatMap((r) => [`Lay ${line(r)}${had(r) ? ' (it’s there)' : ''}`, ...home && r.part === 'stay' ? ['Try /v2 there, and stop if it isn’t this release or nobody could sign in'] : []]);
+  const does = step === SETTLED ? [...want].reverse().map((r) => `Take off ${r.pattern}, so that it’s this InFlite’s${there && !had(r) ? ' (it’s off)' : ''}`) : want.flatMap((r) => [`Lay ${line(r)}${had(r) ? ' (it’s there)' : ''}`, ...isApp(step) && r.part === 'stay' ? ['Try /v2 there, and stop if it isn’t this release or nobody could sign in'] : []]);
   return `${site.called.replace(/^t/, 'T').replace(/^s/, 'S')}, ${step}, in this order:\n${n([...does, ...home ? ['Write down when it moved'] : [], 'Watch it from outside for two minutes, and go back if anything’s wrong for 20 seconds'])}\n${why ? `\n${why} So what’s there now isn’t known.\n` : odd.length ? `\nIt would stop: there’s a route here that isn’t one of InFlite’s.\n${odd.map((r) => `  - ${r.pattern}`).join('\n')}\n` : ''}${found.length ? `\nIt would stop, until:\n${found.map((f) => `  - ${f.what}${f.how ? `\n    ${f.how}` : ''}`).join('\n')}\n` : '\nNothing stands in the way.\n'}${home ? `\n${TWICE}\n` : ''}\nNothing was changed. Add --go to do it. The way back is:\n  ${wayBack(site, step)}`;
 }
 /** What's laid, and who has come across. */

@@ -104,7 +104,8 @@ function home(r, path, state) {
   }
 }
 function door(r, path, app) {
-  if (path.startsWith('/api/')) return null; if (r.method !== 'GET' && r.method !== 'HEAD') return GONE();
+  // (what the switch asks of an address before it's given, and while it is: the older one goes on answering there)
+  if (path === '/api/version' && r.method === 'GET') return json({ app, build }); if (path.startsWith('/api/')) return null; if (r.method !== 'GET' && r.method !== 'HEAD') return GONE();
   switch (path) { case '/sw.js': return file(DOORWORKER); case '/app.js': return file(DOOR(app)); case '/version': return json({ app, build }); case '/manifest.webmanifest': return file(JSON.stringify({ name: NAMES[app], start_url: '/', display: 'standalone' }), 'application/manifest+json'); }
   return html(`The older ${NAMES[app]}, for practice`, `${WHO}<div id="ready" hidden><button id="fill">Leave something here</button><button id="count">Count what’s here</button><button id="send">Send what’s waiting</button></div>${OUT}`, '/app.js');
 }
