@@ -1,7 +1,7 @@
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path';
 import { build } from 'esbuild'; import { Miniflare, convertV4MiniflareOptions } from 'miniflare'; import type { Actor } from '@inflite/contract'; import { gen1Fetch, gen1Json } from '@inflite/server'; import { testActor } from '@inflite/server/testing.ts';
 import { adoptable, aliveOf } from '../../services/identity/src/gen1.ts'; import type { Env as Identity } from '../../services/identity/src/env.ts'; import { join as joins, who, world } from '../../services/identity/test/support/people.ts';
-import { GEN2_KEY } from '../../services/identity/test/support/gen1.ts'; import { siteOf, type Run } from '../cloud.mjs'; import { PRACTICE } from '../doors.mjs'; import { areas, listed } from '../older/gather.mjs'; import { json, memory, older, signedOut, TABLE, WAYS, type Area, type Said } from '../older/index.mjs'; import { asked, practise, run, RUN, seen, send, unseen, words } from '../practice.mjs'; import { jsonc } from '../source.mjs';
+import { GEN2_KEY } from '../../services/identity/test/support/gen1.ts'; import { siteOf, type Run } from '../cloud.mjs'; import { PRACTICE } from '../doors.mjs'; import { areas, listed, mark } from '../older/gather.mjs'; import { json, memory, older, signedOut, TABLE, WAYS, type Area, type Said } from '../older/index.mjs'; import { asked, practise, run, RUN, seen, send, unseen, words } from '../practice.mjs'; import { jsonc } from '../source.mjs';
 
 const KEY = 'a-key-for-tests-only-0123456789abcdef', PUB = { kty: 'EC', crv: 'P-256', x: 'x', y: 'y' }, folder = resolve(import.meta.dirname, '../older');
 /** An area as they're written: notes with numbered versions, and a way of its own to go wrong. */
@@ -158,4 +158,8 @@ test('on a real Worker: what’s left in its database is done once, whoever look
   const say = async (path: string, body: object) => await (await get(`/api/account/gen2/${path}`, { method: 'POST', headers: { 'x-gen2-key': KEY }, body: JSON.stringify(body) })).json() as { cookie: string }, id = crypto.randomUUID(); await say('create', { id, name: 'Maya', pub: PUB }); const { cookie } = await say('session', { id }), count = async () => await (await get('/api/count', { headers: { cookie: `__Secure-account=${cookie}` } })).json();
   assert.deepEqual(await count(), { n: 1, of: 1500 }); const late = await leave({ area: 'notes', do: 'late' }), wrong = await leave({ area: 'toys', do: 'fill' }), all = (await Promise.all(Array.from({ length: 12 }, count))) as { n: number }[]; assert.deepEqual(all.map((x) => x.n).sort((a, b) => a - b), Array.from({ length: 12 }, (_, i) => 102 + i), 'done once, before the next answer'); assert.equal((await came(late)).did, 'late'); assert.match((await came(wrong)).cannot!, /part for toys/);
   await mf.dispose(); mf = await start(); assert.deepEqual(await count(), { n: 114, of: 1500 });
+});
+
+test('its mark is the same whichever folder it’s read from, so what’s just been sent is known for what’s here', () => {
+  const from = process.cwd(), one = mark(); try { process.chdir(tmpdir()); assert.equal(mark(), one); } finally { process.chdir(from); }
 });
