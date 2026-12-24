@@ -4,9 +4,9 @@ import { Banner, Button, Card, Choice, Detail, Facts, Fold, Glyph, Label, Range,
 import { online, useRoute } from '../../data.ts';
 import { closePane, go, useTitle, type ScreenProps } from '../../router.ts';
 import { useNow } from '../../parts/now.ts';
-import { chartOf, glyphFor, modelsSay, moonOn, speed, spotHref, sureWord, tableOf, uvWord, warmth, wayOf, wet, type ChartOf, type Day, type Fcast, type Spot, type What } from '../../parts/sky.ts';
+import { chartOf, glyphFor, hoursOn, modelsSay, moonOn, reaches, speed, spotHref, sureWord, tableOf, uvWord, warmth, wayOf, wet, type ChartOf, type Day, type Fcast, type Spot, type What } from '../../parts/sky.ts';
 import { Failed, Gone } from '../../parts/state.tsx';
-import { addDays, cap, dayAt, dayName, dayShort, isDay, lengthName, timeAt } from '../../parts/words.ts';
+import { HOUR, addDays, cap, dayAt, dayName, dayShort, isDay, lengthName, timeAt } from '../../parts/words.ts';
 import { asking, useKept, useSpot } from './places.tsx';
 import { units } from './units.tsx';
 
@@ -30,8 +30,9 @@ export function OneDay({ params, query }: ScreenProps) {
   const turn = (n: number) => { const to = addDays(day, n), there = f.days.some((x) => x.date === to); return there ? () => go(spotHref(spot ?? {}, to), { replace: true }) : null; }, before = turn(-1), after = turn(1), sun = daylight(d, f.zone), moon = moonOn(day);
   const facts: [string, string][] = [['Temperature', `${warmth(d.low, u)} to ${warmth(d.high, u)}`], ['Rain', `${d.mm > 0 ? wet(d.mm, u) : 'None'}${d.chance === undefined ? '' : `, ${d.chance}% chance`}`], ['Wind', `Up to ${speed(d.wind, u)}${d.dir === undefined ? '' : `, mostly from ${wayOf(d.dir)}`}${d.gust === undefined ? '' : `. Gusts of ${speed(d.gust, u)}`}`],
     ...(d.uv === undefined ? [] : [['UV', `Up to ${Math.round(d.uv)}, ${uvWord(d.uv)}`] as [string, string]]), ...(d.sun === undefined ? [] : [['Sunshine', d.sun < 10 ? 'Hardly any' : `About ${lengthName(Math.round(d.sun / 15) * 15 || 15)}`] as [string, string]]), ...(sun ? [['Sun', sun] as [string, string]] : []), ['Moon', `${moon.name}, ${moon.lit}% lit`]];
-  const hours = its.data?.hours ?? f.hours.filter((h) => dayAt(f.zone, h.at) === day);
+  // (until its own come, or when they can't, the day's hours are what the next two days' have of it)
+  const hours = its.data?.hours ?? hoursOn(f, day), some = hours.length > 1, part = !its.data && !reaches(f, day);
   return <Detail title={dayName(day, today)} lead={`${f.place}. ${d.say}`} actions={<>{before && <Button glyph="back" onClick={before}>{dayShort(addDays(day, -1), today) === 'today' ? 'Today' : cap(dayShort(addDays(day, -1), today))}</Button>}{after && <Button onClick={after}>{cap(dayShort(addDays(day, 1), today))}</Button>}</>} from={f.credit}>
-    <Stack>{hours.length > 1 ? <Hours hours={hours} today={today} zone={f.zone} label="By the hour" /> : its.waiting ? <Waiting lines={2} /> : its.error && <Banner action={<Button onClick={() => { void its.refresh(); }}>Try again</Button>}>{online.value ? its.error.message : 'The hours of this day aren’t on this device yet.'}</Banner>}
+    <Stack>{some && <Hours hours={hours} today={today} zone={f.zone} label="By the hour" />}{some && !part ? null : its.waiting ? !some && <Waiting lines={2} /> : its.error && <Banner action={<Button onClick={() => { void its.refresh(); }}>Try again</Button>}>{online.value ? its.error.message : some ? `The hours after ${timeAt(f.zone, Date.parse(hours[hours.length - 1]!.at) + HOUR)} aren’t on this device yet.` : 'The hours of this day aren’t on this device yet.'}</Banner>}
       <Facts items={facts} />{d.sure && <Card title={sureWord(d.sure)}>{modelsSay(d.sure, u)}</Card>}</Stack></Detail>;
 }

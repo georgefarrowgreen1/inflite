@@ -77,9 +77,9 @@ export const toFive = (time: string) => { const m = /^(\d\d):(\d\d)$/.exec(time)
 export const badStart = (day: string, time: string, zone: string, now: number) => !/^\d\d:\d\d$/.test(time) ? 'Choose a time.' : Date.parse(instantOn(zone, day, time)) < now - 5 * 6e4 ? 'That time has passed. Choose a later one.' : null;
 const hoursIn = (hours: Hour[], from: number, minutes: number) => hours.filter((h) => { const t = Date.parse(h.at); return t + 36e5 > from && t < from + Math.max(30, minutes) * 6e4; });
 export interface Out { say: string; wet: boolean; cost: number }
-/** What it would be like out then: "Dry, 7 to 9°, wind up to 24 km/h". Null when the forecast doesn't reach. */
+/** What it would be like out then: "Dry, 7 to 9°, wind up to 24 km/h". Null when the hours don't reach from its start to its end. */
 export function outThen(hours: Hour[], from: number, minutes: number): Out | null {
-  const all = hoursIn(hours, from, minutes); if (!all.length || Date.parse(all[0]!.at) > from) return null; const mm = all.reduce((n, h) => n + h.mm, 0), wet = all.filter((h) => h.rain), lo = degrees(Math.min(...all.map((h) => h.temp))), hi = degrees(Math.max(...all.map((h) => h.temp))), wind = Math.max(...all.map((h) => h.wind)), gust = Math.max(...all.map((h) => h.gust ?? 0));
+  const all = hoursIn(hours, from, minutes); if (!all.length || Date.parse(all[0]!.at) > from || Date.parse(all[all.length - 1]!.at) + 36e5 < from + minutes * 6e4) return null; const mm = all.reduce((n, h) => n + h.mm, 0), wet = all.filter((h) => h.rain), lo = degrees(Math.min(...all.map((h) => h.temp))), hi = degrees(Math.max(...all.map((h) => h.temp))), wind = Math.max(...all.map((h) => h.wind)), gust = Math.max(...all.map((h) => h.gust ?? 0));
   return { wet: wet.length > 0, cost: mm * 4 + wet.length * 2 + all.reduce((n, h) => n + Math.max(0, h.wind - 18) / 6 + Math.max(0, 3 - h.temp), 0), say: `${!wet.length ? 'Dry' : wet.length === all.length ? 'Rain throughout' : `Rain from ${wet[0]!.time}`}, ${lo === hi ? lo : `${lo.slice(0, -1)} to ${hi}`}, wind up to ${speed(wind)}${gust > wind * 1.3 ? `, gusts of ${Math.round(inSpeed(gust))}` : ''}` };
 }
 /** A clearly better time that day, between seven and eight, or null when there isn't one. */

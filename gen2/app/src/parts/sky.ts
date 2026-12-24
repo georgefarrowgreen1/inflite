@@ -2,7 +2,7 @@
 // is read from. Every number that comes in is metric (°C, km/h, mm, metres, hPa). Pure, but that it knows where a place that was found really is.
 import type { AnswerOf, Item } from '@inflite/contract';
 import type { GlyphName, ReadPoint } from '@inflite/ui';
-import { DAY, HOUR, LOCALE, METRIC, MIN, cap, count, dayAt, dayName, dayShort, daysFrom, degrees, inHeight, inSpeed, inTemp, lengthName, listOf, speed, timeAt, type Units } from './words.ts';
+import { DAY, HOUR, LOCALE, METRIC, MIN, cap, count, dayAt, dayName, dayShort, daysFrom, degrees, inHeight, inSpeed, inTemp, instantOn, lengthName, listOf, speed, timeAt, type Units } from './words.ts';
 export { METRIC, distance as far, inSpeed, inTemp, speed, units, unitsFrom, degrees as warmth, type Units } from './words.ts';
 
 export type Fcast = AnswerOf<'weather.get'>; export type Hour = Fcast['hours'][number]; export type Day = Fcast['days'][number]; type Sure = NonNullable<Day['sure']>;
@@ -143,6 +143,11 @@ export function whileOn(x: Item, f: Fcast, u: Units, today: string): string {
 function spread(what: string, said: string[], n: number[]) { const lo = said[n.indexOf(Math.min(...n))]!, hi = said[n.indexOf(Math.max(...n))]!; return `${what} of ${lo === hi ? lo : `${lo} to ${hi}`}`; }
 /** When a day comes within the fifteen days that are forecast: "in 3 days" */
 const lengthTo = (day: string, today: string) => { const n = daysFrom(today, day) - 15; return n < 1 ? 'tomorrow' : `in ${count(n, 'day')}`; };
+
+/** A day's hours that are there. weather.get gives the next two days' unless it's asked for one, so they can stop part of the way
+ *  through a day, and a copy that was kept stops sooner still: `reaches` says whether they go on to a time that day ("17:00"), or to its end. */
+export const hoursOn = (f: Pick<Fcast, 'hours' | 'zone'>, day: string): Hour[] => f.hours.filter((h) => dayAt(f.zone, h.at) === day);
+export const reaches = (f: Pick<Fcast, 'hours' | 'zone'>, day: string, until = '24:00'): boolean => { const end = f.hours[f.hours.length - 1]; return !!end && Date.parse(end.at) + HOUR >= Date.parse(instantOn(f.zone, day, until)); };
 
 /* ---- as time passes ---- */
 /** A forecast as it is by now, for a page that's been left open: what's passed is gone, and once the clock is in a later hour than

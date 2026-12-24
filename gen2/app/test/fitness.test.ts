@@ -48,6 +48,7 @@ test('where a session can go: the first generation’s plan has one a day, and n
 test('the weather then, and a better time only when it’s clearly better', () => {
   const hours = Array.from({ length: 24 }, (_, h) => ({ at: `2026-12-17T${String(h).padStart(2, '0')}:00:00.000Z`, time: `${String(h).padStart(2, '0')}:00`, temp: h < 10 ? -2 : 8, feels: 5, rain: h >= 14 && h < 19, mm: h >= 14 && h < 19 ? 1.5 : 0, chance: 0, wind: 12, gust: 14, words: '', light: true })) as unknown as Parameters<typeof outThen>[0];
   assert.equal(outThen(hours, Date.parse('2026-12-17T11:00:00Z'), 60)!.say, 'Dry, 8°, wind up to 12 km/h'); assert.match(outThen(hours, Date.parse('2026-12-17T09:30:00Z'), 60)!.say, /−2 to 8°/); assert.match(outThen(hours, Date.parse('2026-12-17T13:00:00Z'), 120)!.say, /^Rain from 14:00/); assert.equal(outThen(hours, Date.parse('2026-12-19T09:00:00Z'), 60), null);
+  assert.match(outThen(hours, Date.parse('2026-12-17T23:00:00Z'), 60)!.say, /^Dry/); assert.equal(outThen(hours, Date.parse('2026-12-17T23:00:00Z'), 90), null, 'it ends after the hours of that day do, so nothing’s said of it');
   assert.equal(betterTime(hours, '2026-12-17', '17:00', 60, ZONE, NOW)!.time, '19:00', 'the nearest dry hour'); assert.equal(betterTime(hours, '2026-12-17', '11:00', 60, ZONE, NOW), null);
 });
 test('what brings it in, and what’s wrong with it', () => {
