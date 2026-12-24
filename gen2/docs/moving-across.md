@@ -20,7 +20,7 @@ Each part is moved by itself, for one person at a time, on a page of its own: it
 | Mail | The owner’s mailbox (“How Mail moves”, below) |
 | Chat | The same conversations with the same people, once their key is here. A passkey used with the old Chat brings it, or the old password. From 2.2 they can be brought to live here (“How Chat moves”, below) |
 | Fitness | Rides, runs, plans, progress and routes (“How Fitness moves”, below) |
-| Astra | The garage, their own road and their best times, once `MOVES` names it. It doesn’t yet, so they stay there (“How Astra moves”, below) |
+| Astra | The garage, their own road and their best times, by itself once their training is here (“How Astra moves”, below) |
 
 ## What moves its home here
 
@@ -91,7 +91,7 @@ With `must`, what somebody has in the older InFlite comes here whether or not th
 | Training | Yes, once every ride and file agrees. A form or plan that comes out differently is said, and used | Nothing. Rides go on coming through the older one |
 | Mail | Yes, for the owner, once everything matches. What stops the switch for a while, such as a message still being sent there, only holds it up: it’s asked for again within ten minutes | The rule at Cloudflare is the owner’s. So is switching where something couldn’t be brought, which is named. It’s looked at again each hour, and goes by itself if that has come after all |
 | Chat | Copied by itself. Everyone’s move at one moment, soon after the last person’s are here | While somebody’s missing, only the owner can go on without them, in Settings, which says who. Somebody quiet for a month who still shares a chat with someone who isn’t is waited for as well |
-| Astra | It isn’t asked to: `MOVES` doesn’t name it, so the garage, their own road and their best times stay in the older InFlite, where Astra goes on using them. With `astra:must` it would come by itself, once their training has (“How Astra moves”, below) | InFlite’s owner’s, to open it ([going live](going-live.md), “Astra, when its turn comes”) |
+| Astra | Yes, once their training has: the garage, their own road and their best times (“How Astra moves”, below) | It doesn’t have to stay: `MOVES` has `astra:all`, so each of them can take it back, in Settings |
 
 **The morning summary, rain, warnings and the sun come by themselves too.** The first goes with `diary`, and the rest with `weather`, once its places are here. (`services/live/src/moves/notices.ts`)
 

@@ -295,6 +295,8 @@ Then `npm run docs`, and `npm run check`.
 
 ### Astra, when its turn comes
 
+> On 24 December 2026 the owner said to open it for everyone at once: 3.1.1 had the rooms and Astra’s pages, and 3.1.2 `astra:all`. What’s below is how it was planned.
+
 Four releases, each quiet before the next. **None of them is sent without the owner’s yes.**
 
 1. **The new Fitness**, moved and settled. Astra waits for it, person by person.
@@ -461,7 +463,7 @@ From 2.1, what people have in the first generation can move its home here, one a
 | `diary:owner` | It’s offered to the owner, and to nobody else |
 | `diary:ask` | It’s offered to everyone who has something there, and moves when they press Move |
 | `diary:all` | It begins by itself, the next time each person opens InFlite |
-| `diary:must` | The same, and it goes on to the end by itself. They’re told on one page, with nothing to refuse, and nobody can take it back, the owner included ([moving across](moving-across.md), “When it has to come”). `astra:must` may be said, but Astra is opened a step at a time (section 3, “Astra, when its turn comes”), so it isn’t |
+| `diary:must` | The same, and it goes on to the end by itself. They’re told on one page, with nothing to refuse, and nobody can take it back, the owner included ([moving across](moving-across.md), “When it has to come”). `astra:must` may be said, but Astra is opened a step at a time (section 3, “Astra, when its turn comes”), so it isn’t: it’s `astra:all` |
 
 Whoever has something that may move is offered all of it in one press: as they come in for the first time, or at the top of their Day ([moving across](moving-across.md), “All of it at once”). That goes with `ask`. With `all` or `must`, it begins before they’ve said anything. While `MOVES` is empty nobody’s offered anything, and an area added later is offered to people who said “Not now” to the others.
 
@@ -620,7 +622,7 @@ From 3.0.0 InFlite 2 is at `inflite.ai`, and whoever signs in there has their th
 | 2 | Builder, once the owner says yes | 3.0.0 on live (section 3), with `must` in live’s `MOVES` too, as it’s kept: `diary:must,files:must,photo:must,weather:must,fitness:must,money:must,mail:must,chat:must`. The older Mail is joined in it (section 5, “Once, before step 4”), its database by its id: a release stops without it. Whoever signs in at `2.inflite.ai` is moved from now | Until the next release | `node tools/release.mjs live --back FILE`. If a build trigger did it, FILE is the line kept from its log (section 3) |
 | 3 | Builder | Look for who’s in the older InFlite: `node tools/older/accounts.mjs live`. Run the command it prints, which tells InFlite of them. It reads ids alone | A day, so do it on the day | Look again |
 | 4 | **Owner** | Settings, People, the page about the older InFlite: press **Bring people across** until nobody’s left. It asks for a passkey. No release can do this | For good. Somebody who joins the older one later needs 3 and 4 again | Whoever couldn’t be brought is shown there. Press again |
-| 5 | Builder | Ten minutes later, look without changing anything: `node tools/switch.mjs live home`. It says everything still in the way, and how many people have things only in the older InFlite. Astra’s are named by themselves: nothing moves them yet, and they aren’t waited for | A quarter of an hour | It names what to do for each |
+| 5 | Builder | Ten minutes later, look without changing anything: `node tools/switch.mjs live home`. It says everything still in the way, and how many people have things only in the older InFlite. Astra’s are named by themselves: they come by themselves but may be taken back, so they aren’t waited for | A quarter of an hour | It names what to do for each |
 | 6 | **Owner** | Say yes to that number of people being moved as they sign in, and to there being no backup | Both until the end of 31 January 2027 (`OWNER_SAID`, in `tools/across.mjs`) | |
 | 7 | Builder | `node tools/switch.mjs live home --go --no-backup --without N`, with that number, from any computer or by a build trigger | It watches for two minutes, and takes the address off again by itself if InFlite 2 doesn’t answer there | “If something’s wrong”, below |
 | 8 | **Owner** | Open `inflite.ai` on a computer and a phone, and sign in. Open georgefarrowgreen.com, Fit Studio and Kitchen Diary, and sign in to each | | The same |

@@ -349,11 +349,11 @@ const leaving = (o: { site?: Site; moves?: string; joins?: Record<string, string
 test('inflite.ai goes on with people’s things still there where what’s out makes each of them move, the owner has said so, and the older one can still be read', async () => {
   const x = leaving(), all = await x.found(); assert.deepEqual(await x.stop(), []); assert.match(all.find((f) => f.kind === 'note')!.what, /^3 people have things only in the older InFlite \(Notes, Files\)\. Each of them moves as they sign in\. The owner has said to go on all the same\. The older one has to go on running until nobody’s left\.$/); assert.deepEqual(await leaving({ without: 9 }).stop(), []); assert.deepEqual(await leaving({ site: next, rows: { "'found_at'": [{ at: NOW - 60_000 }] } }).stop(), [], 'practised as it’s done');
 });
-test('Astra’s things, which nothing moves yet, stay where Astra goes on using them: that’s said, and not waited for', async () => {
+test('Astra’s things come by themselves and may be taken back: that’s said, and not waited for', async () => {
   const files = leaving({ rows: { older_seen: [...seen({ notes: 2, files: 2, astra: 3 }), { part: 'anyone', n: 3, say: '', at: NOW - 60_000 }] } }); assert.deepEqual(await files.stop(), []); const notes = (await files.found()).filter((f) => f.kind === 'note').map((f) => f.what).join('\n');
-  assert.match(notes, /3 people have things only in the older InFlite \(Notes, Files\)\./, 'Astra isn’t said to move'); assert.match(notes, /Astra: 3’s Nothing moves it yet/);
+  assert.match(notes, /3 people have things only in the older InFlite \(Notes, Files\)\./, 'Astra’s are apart'); assert.match(notes, /Astra: 3’s It moves by itself/);
   // (with nothing else left there's nobody to be left behind, so no number's wanted)
-  const only = leaving({ without: undefined, rows: { older_seen: [...seen({ astra: 3 }), { part: 'anyone', n: 3, say: '', at: NOW - 60_000 }] } }); assert.deepEqual(await only.stop(), []); assert.match((await only.found()).map((f) => f.what).join('\n'), /Nothing moves it yet/);
+  const only = leaving({ without: undefined, rows: { older_seen: [...seen({ astra: 3 }), { part: 'anyone', n: 3, say: '', at: NOW - 60_000 }] } }); assert.deepEqual(await only.stop(), []); assert.match((await only.found()).map((f) => f.what).join('\n'), /It moves by itself/);
   assert.match((await leaving({ moves: 'diary:must', rows: { older_seen: [...seen({ files: 1, astra: 3 }), { part: 'anyone', n: 3, say: '', at: NOW - 60_000 }] } }).stop()).join(), /move their Files as they sign in/, 'and nothing else gets by with it');
 });
 test('and not without the owner’s word, past its day, or for more people than they said', async () => {

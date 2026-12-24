@@ -8,7 +8,7 @@ const MIN = 60_000, DAY = 86_400_000, WEEK = 7 * DAY, some = (n, one, many = `${
 export const STATE = join(root, '.state'), /** Under this, beside the parts: how many people have any of them there (services/web/src/older.ts) */ ANYONE = 'anyone';
 /** What the first InFlite calls each part that has an address of its own (packages/contract/src/older.ts), and what this one's moves call it. */
 const PART = { money: 'markets', weather: 'weather', mail: 'mail', chat: 'chat', fitness: 'fitness', astra: 'astra' };
-/** Nothing moves these yet: they stay in the older InFlite, at an address that isn't given with this one, and what's here goes on using them from there (docs/moving-across.md). */
+/** Nobody's held up for these: they come by themselves but may be taken back, to an address that isn't given with this one (docs/moving-across.md). */
 const STAYS = new Set(['astra']);
 /** Which area of `MOVES` brings each part of what somebody has there (services/live/src/moves). */
 export const AREA = { people: 'diary', calendar: 'diary', notes: 'diary', reminders: 'diary', rules: 'diary', weather: 'weather', files: 'files', photo: 'photo', markets: 'money', fitness: 'fitness', routes: 'fitness', astra: 'astra', chat: 'chat', mail: 'mail' };
@@ -82,7 +82,7 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
   };
   /** inflite.ai, while somebody has things only there. It goes on for no more people than the owner has said, and only where nobody's cut off from them by it: what's out makes each of them move as they sign in, and can go on reading the older one from behind the new address for as long as anybody's left. */
   const leaving = async (all, people) => {
-    const left = all.filter((r) => !STAYS.has(r.part)); for (const r of all) if (STAYS.has(r.part)) found.push({ kind: 'note', what: `${r.say} Nothing moves it yet, so it stays there, where InFlite 2 goes on using it. The older one has to go on running for it.` });
+    const left = all.filter((r) => !STAYS.has(r.part)); for (const r of all) if (STAYS.has(r.part)) found.push({ kind: 'note', what: `${r.say} It moves by itself as each of them opens InFlite, unless they’ve taken it back, so it isn’t waited for. The older one has to go on running for it.` });
     if (!left.length) return say(true, 'Everyone’s other things are here.');
     const until = word.home?.without ?? 0, called = (r) => stillThere([], []).find((x) => x.part === r.part)?.say.split(':')[0] ?? r.part, names = left.map(called).join(', '), how = now >= until ? until ? ` The owner’s word that some may be left ended on ${dayOf(until)}.` : '' : people === null ? ' How many people that is isn’t known: the release that’s out is from before it was said.' : !without ? ` Or go on, as each of them moves when they sign in: the owner has said they may be left. Add --without ${people}, which is how many people that is now.` : people > without ? ` That’s ${some(people, 'person', 'people')}, more than the ${without} they said may be left.` : null;
     if (how !== null) for (const r of left) say(false, r.say, `Settings, People, on the owner’s page says whose, and can move them.${how}`);
