@@ -19,9 +19,10 @@ interface Page<T> { value?: T[]; '@odata.nextLink'?: string; '@odata.deltaLink'?
 interface Cursor { from?: number; list?: string; links?: Record<string, string>; masters?: Record<string, string>; kids?: Record<string, string[]>; people?: Record<string, string>; madeAt?: number; todo?: string[] }
 
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'], SHORT = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'], INDEX: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, last: -1 };
-async function pages<T>(api: Api, url: string): Promise<{ all: T[]; link?: string } | null> {
+/** `may`: what's asked for may not be there, though it's listed. That's nothing to do with the rest, so there's nothing in it, and it's asked for again next time; but if this was a place it had got to, that place is lost. */
+async function pages<T>(api: Api, url: string, may?: 'new' | 'known'): Promise<{ all: T[]; link?: string } | null> {
   const all: T[] = []; let next: string | undefined = url, link: string | undefined;
-  while (next) { const r: { status: number; body: Page<T> } = await json<Page<T>>(api, next, { headers, take: [410] }); if (r.status === 410) return null; all.push(...r.body.value ?? []); link = r.body['@odata.deltaLink']; next = r.body['@odata.nextLink']; }
+  while (next) { const r: { status: number; body: Page<T> } = await json<Page<T>>(api, next, { headers, take: may ? [404, 410] : [410] }); if (r.status === 404 && may === 'new') return { all: [], link: url }; if (r.status !== 200) return null; all.push(...r.body.value ?? []); link = r.body['@odata.deltaLink']; next = r.body['@odata.nextLink']; }
   return { all, link };
 }
 const calendars = async (api: Api) => (await pages<MCalendar>(api, `${GRAPH}/me/calendars?$top=100&$select=id,name,canEdit`))?.all ?? [];
@@ -56,10 +57,11 @@ async function whole(api: Api, id: string, c: MCalendar): Promise<Ev[]> {
 }
 interface News { items: Found[]; gone: string[]; link?: string }
 async function news(api: Api, c: MCalendar, link: string, w: Window, masters: Record<string, string>, kids: Record<string, string[]>): Promise<News | null> {
-  const r = await pages<MEvent>(api, link); if (!r) return null;
+  const r = await pages<MEvent>(api, link, link.includes('startDateTime=') ? 'new' : 'known'); if (!r) return null;
   const again = new Set<string>(), plain: Ev[] = [], gone: string[] = []; let lost = false;
   for (const e of r.all) {
-    if (e['@removed']) { if (masters[e.id]) again.add(e.id); else { gone.push(e.id); lost = true; } } else if (e.type === 'seriesMaster') again.add(e.id); else if (e.seriesMasterId) again.add(e.seriesMasterId); else plain.push(event(e, c, zoneNamed(api.zone) ?? 'UTC'));
+    // (one that's only gone to another calendar, which has been read already, is there)
+    if (e['@removed']) { if (masters[e.id] && masters[e.id] !== c.id) lost = true; else if (masters[e.id]) again.add(e.id); else { gone.push(e.id); lost = true; } } else if (e.type === 'seriesMaster') again.add(e.id); else if (e.seriesMasterId) again.add(e.seriesMasterId); else plain.push(event(e, c, zoneNamed(api.zone) ?? 'UTC'));
   }
   // (one time taken out of a repeat comes as an id nobody has seen, so every repeat in this calendar is looked at again)
   if (lost) for (const [id, cal] of Object.entries(masters)) if (cal === c.id) again.add(id);
@@ -86,7 +88,7 @@ async function folders(api: Api): Promise<string[]> {
 async function people(api: Api, had: Record<string, string>): Promise<{ items: Found[]; gone: string[]; links: Record<string, string> } | null> {
   const items: Found[] = [], gone: string[] = [], links: Record<string, string> = {};
   for (const f of new Set([...Object.keys(had), ...await folders(api)])) {
-    const r = await pages<MContact>(api, had[f] ?? `${GRAPH}/me/contactFolders/${encodeURIComponent(f)}/contacts/delta`); if (!r) return null; if (r.link) links[f] = r.link;
+    const r = await pages<MContact>(api, had[f] ?? `${GRAPH}/me/contactFolders/${encodeURIComponent(f)}/contacts/delta`, had[f]?.includes('token=') ? 'known' : 'new'); if (!r) return null; if (r.link) links[f] = r.link;
     for (const c of r.all) if (c['@removed']) gone.push(`person:${c.id}`); else items.push(contact(c));
   }
   // (one that only moved to another folder is gone from the first and new in the second)
@@ -96,7 +98,7 @@ async function people(api: Api, had: Record<string, string>): Promise<{ items: F
 async function first(api: Api, c: Cursor, cals: MCalendar[]): Promise<Pull> {
   const w = windowAt(api.now, c.from), [next, ...rest] = c.todo ?? [...cals.map((x) => x.id), 'people'], cal = cals.find((x) => x.id === next), masters = { ...c.masters }, kids = { ...c.kids }, out: Cursor = { ...c, from: w.from, list: listed(cals), madeAt: c.madeAt ?? +api.now, todo: rest, masters, kids };
   let items: Found[] = [];
-  if (next === 'people') { const p = await people(api, {}); items = p?.items ?? []; out.people = p?.links ?? {}; } else if (cal) { const r = await news(api, cal, start(cal, w), w, masters, kids); if (!r) throw new TryLater(300, 'it lost its place'); items = r.items; out.links = { ...c.links, ...(r.link ? { [cal.id]: r.link } : {}) }; }
+  if (next === 'people') { const p = await people(api, {}); if (!p) throw new TryLater(300, 'it lost its place'); items = p.items; out.people = p.links; } else if (cal) { const r = await news(api, cal, start(cal, w), w, masters, kids); if (!r) throw new TryLater(300, 'it lost its place'); items = r.items; out.links = { ...c.links, ...(r.link ? { [cal.id]: r.link } : {}) }; }
   if (!rest.length) delete out.todo; return { items, cursor: JSON.stringify(out), whole: true, ...(rest.length ? { more: true } : {}) };
 }
 
