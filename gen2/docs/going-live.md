@@ -391,7 +391,7 @@ Go back if people can’t sign in, if anything’s missing that was there before
 
 ## 8. Moving people across
 
-From 2.1, what people have in the first generation can move its home here, one area at a time ([moving across](moving-across.md) says what comes and what stays). Nothing there is deleted, and it can be undone.
+From 2.1, what people have in the first generation can move its home here, one area at a time ([moving across](moving-across.md) says what comes and what stays). Nothing there is deleted, and it can be undone, but not what has moved with `must`.
 
 `MOVES`, in `services/live/wrangler.jsonc`, is the one switch. On the live site it says only what the owner has said yes to: from 2.6.1, the diary, files, a photo, places and training, for the owner alone. Each part is an area and who it’s for:
 
@@ -400,10 +400,11 @@ From 2.1, what people have in the first generation can move its home here, one a
 | `diary:owner` | It’s offered to the owner, and to nobody else |
 | `diary:ask` | It’s offered to everyone who has something there, and moves when they press Move |
 | `diary:all` | It begins by itself, the next time each person opens InFlite |
+| `diary:must` | The same, and it goes on to the end by itself. They’re told on one page, with nothing to refuse, and nobody can take it back, the owner included ([moving across](moving-across.md), “When it has to come”) |
 
-Whoever has something that may move is offered all of it in one press: as they come in for the first time, or at the top of their Day ([moving across](moving-across.md), “All of it at once”). That goes with `ask`. With `all`, it begins before they’ve said anything. While `MOVES` is empty nobody’s offered anything, and an area added later is offered to people who said “Not now” to the others.
+Whoever has something that may move is offered all of it in one press: as they come in for the first time, or at the top of their Day ([moving across](moving-across.md), “All of it at once”). That goes with `ask`. With `all` or `must`, it begins before they’ve said anything. While `MOVES` is empty nobody’s offered anything, and an area added later is offered to people who said “Not now” to the others.
 
-Somebody who joined here, and has nothing in the older InFlite, is offered nothing with `ask`, so nothing of theirs has moved, and they’re counted among those who haven’t come across. Before the older one can be stopped, press “Bring theirs across” beside each of them in Settings, People, or have a release that says `all`. It moves nothing, and from then on their things are kept here.
+Somebody who joined here, and has nothing in the older InFlite, is offered nothing with `ask`, so nothing of theirs has moved, and they’re counted among those who haven’t come across. Before the older one can be stopped, press “Bring theirs across” beside each of them in Settings, People, or have a release that says `all` or `must`. It moves nothing, and from then on their things are kept here.
 
 Each step below is a release of its own, one minor number up, with a yes of its own. Put a week between them.
 
@@ -438,8 +439,9 @@ Files that come count towards the room each person has here, which is 1 GB (`ROO
 | Who | Do |
 | --- | --- |
 | One person | They press “Go back to the older InFlite” in Settings, From the older InFlite. What they’ve changed in their diary here is sent there first. Files and places they’ve added or changed here stay here |
+| Somebody’s that moved with `must` | There’s no going back: while `MOVES` says `must`, it’s refused, and there’s no button |
 | Nobody new | Take the area out of `MOVES` and release. What hadn’t finished moving goes back by itself, and what had moved stays moved. Changes made in the older InFlite still come to a diary, but no longer to files, places or a photo |
-| The release itself | Section 3. First take everything out of `MOVES` and release, or somebody could begin as it goes back. What had moved stays moved. It never goes back past 2.1.1, even once everyone has gone back. Going back to 2.5.2 is done with 2.5.2’s own `MOVES`, which is empty: don’t fill it in. With training in it, 2.5.2 could switch somebody’s without looking again at what comes out differently |
+| The release itself | Section 3. First take everything out of `MOVES` and release, or somebody could begin as it goes back. What had moved stays moved. It never goes back past 2.1.1, even once everyone has gone back. 2.9.0 and before don’t know `must`, and take it for nobody: the same, so what had moved stays, and what hadn’t goes back by itself. Going back to 2.5.2 is done with 2.5.2’s own `MOVES`, which is empty: don’t fill it in. With training in it, 2.5.2 could switch somebody’s without looking again at what comes out differently |
 
 ## Money, from 2.3
 
@@ -516,7 +518,7 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 
 **Then the owner’s own**, with `fitness:owner`:
 
-1. **Owner.** Connect Strava and Garmin in InFlite 2, if they aren’t: their sign-ins can’t be brought. Turn notifications on, on every device that should ring.
+1. **Owner.** Nothing has to be connected first: rides go on coming through the older InFlite. If Garmin or Strava has been set up for InFlite 2, connect it here before the older one is ever stopped, as their sign-ins can’t be brought. Turn notifications on, on every device that should ring.
 2. **Owner.** In Settings, From the older InFlite, press “Bring it here” for your training. Six years of rides may take up to an hour. It goes on if InFlite’s closed.
 3. **Owner.** Look at both numbers of each part, at anything it names, and at a few old rides beside the older app. It may say that your form or your plan comes out differently here: that doesn’t stop the switch, but have the builder find out why first. Then press “Use Fitness here”, which is the switch.
 4. **Owner.** Live with it, and with the plan, for a fortnight. See a ride arrive once, the usual ride appear once, one morning notice and not two, and the planned route on its day.

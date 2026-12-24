@@ -21,7 +21,7 @@
     ]
   },
   "services": [{ "binding": "CORE", "service": "inflite2-core" }, { "binding": "IDENTITY", "service": "inflite2-identity" }, { "binding": "MAIL", "service": "inflite2-mail" }, { "binding": "CHAT", "service": "inflite2-chat" }, { "binding": "GEN1", "service": "inflite-apps" }],
-  // MOVES: what may move here from the first generation, and for whom: "diary:owner,files:ask,weather:all" (src/moving.ts). Empty: nothing is offered.
+  // MOVES: what may move here from the first generation, and for whom: "diary:owner,files:ask,weather:all", or "photo:must", which nobody can refuse or take back (src/moving.ts). Empty: nothing is offered.
   // ORIGINS: every address of ours. Someone signing in to another service is sent back to the one they left from.
   "vars": { "ORIGIN": "https://2.inflite.ai", "ORIGINS": "https://2.inflite.ai,https://inflite.ai,https://weather.inflite.ai", "APPLE_APP": "", "MOVES": "diary:owner,files:owner,photo:owner,weather:owner,fitness:owner" },
   // KEEP_KEY locks people's sign-ins to other services at rest: never change it. A service people sign in to is there to connect once

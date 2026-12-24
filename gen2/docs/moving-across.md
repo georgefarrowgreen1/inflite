@@ -23,7 +23,7 @@ Each part is moved by itself, for one person at a time, on a page of its own: it
 
 ## What moves its home here
 
-Reading and writing back needs the first generation for ever. So, one area at a time, InFlite 2 becomes where things are kept. Each is offered in Settings, From the older InFlite, and all of them together in one press (“All of it at once”, below), or begins by itself, as `MOVES` says ([going live](going-live.md), section 8). Everything’s counted on both sides first, nothing in the first generation is deleted, and it can be undone.
+Reading and writing back needs the first generation for ever. So, one area at a time, InFlite 2 becomes where things are kept. Each is offered in Settings, From the older InFlite, and all of them together in one press (“All of it at once”, below), or begins by itself, as `MOVES` says ([going live](going-live.md), section 8). Everything’s counted on both sides first, nothing in the first generation is deleted, and it can be undone, but not where `MOVES` says `must` (“When it has to come”, below).
 
 | Area | What comes | What stays there | To go back |
 | --- | --- | --- | --- |
@@ -63,9 +63,31 @@ Somebody who comes in with the passkey they have in the older InFlite, and has n
 - **“Not now”** is kept with the account, so it’s so on every device. It’s offered again only when another area may move, and it’s always in Settings. An area somebody has sent back isn’t put in front of them again either. One that went back by itself, all of it or a part, because `MOVES` was taken away, is offered again once it may move.
 - **Trying again** what stopped is still that one press. A button beside an area in Settings means only what it says.
 
-Some of it is theirs to do by hand: connect Garmin, Strava and any calendar that has no address of its own, and turn notifications on, so that reminders can come. What isn’t open to them yet is said to stay in the older InFlite, and so is whatever went back if `MOVES` is emptied.
+Some of it is theirs to do by hand: connect any calendar that has no address of its own, and turn notifications on, so that reminders can come. Garmin and Strava can be connected here too, where InFlite has been set up with them. One that hasn’t been is never asked for: rides from it go on coming through the older one. What isn’t open to them yet is said to stay in the older InFlite, and so is whatever went back if `MOVES` is emptied.
 
 A passkey made at the older InFlite’s first address, before `inflite.ai`, can’t sign anybody in here. They carry on from the older InFlite, and make a new one.
+
+### When it has to come
+
+With `must`, what somebody has in the older InFlite comes here whether or not they’d have asked for it. It’s `all`, and then to the end (`services/live/src/moves/must.ts`):
+
+- **One page says so**, before anything else, the first time they open InFlite or sign in: what’s coming, and one button, “Go on”. There’s no “Not now”, and nowhere that takes any of it back, for the owner either. It’s kept with the account, so no other device says it again. Somebody new, with nothing there, never sees it.
+- **It locks nobody out.** It has begun by the time they read it, and is written down, so it carries on with InFlite closed. The page isn’t waited for longer than four seconds, and isn’t shown with no connection: they’re in, and meet it the next time.
+- **What waited for a yes doesn’t.** Whoever said “Not now”, had begun, had stopped or had sent something back is taken through what’s left. Something that has gone from the older one while it moves is kept here, and they’re told how many. What can’t be read there is left there, by name, and the rest comes.
+- **Nothing’s used here that doesn’t count the same.** It says so, stays where it was, and is tried again every six hours by itself.
+- **Until it’s here, a place with nothing in it says it’s on its way.** What only they can do is at the top of Day, by name, until it’s done.
+
+| Area | By itself, to the end | What may be left, and whose it is |
+| --- | --- | --- |
+| Diary | Yes | Reminders wait for a device that can ring, or for “Move without them”. A calendar with no address of its own is connected again by them, and arrives through the older one until then. One of the four they had disconnected here stays there |
+| Files, photo, places | Yes | Nothing |
+| Money | Yes, once every number agrees | A difference is tried again, and said. Two numbers that can’t both be right are theirs to choose between |
+| Training | Yes, once every ride and file agrees. A form or plan that comes out differently is said, and used | Nothing. Rides go on coming through the older one |
+| Mail | Yes, for the owner, once everything matches | The rule at Cloudflare is the owner’s. So is switching where something couldn’t be brought |
+| Chat | Copied by itself. Everyone’s move at one moment, soon after the last person’s are here | While somebody’s missing, only the owner can go on without them, in Settings |
+| Astra | Isn’t moved by InFlite. What a device has is brought by that device | Nothing |
+
+The morning summary, and notices of rain, warnings and the sun, still come only when they’re asked for. The older one goes on sending them until then.
 
 ## How Chat moves
 
@@ -73,7 +95,7 @@ A conversation has two ends, so Chat moves for everyone at once. Until it does, 
 
 1. **Copied.** Each person’s chats are brought here as them, by the sign-in they already have there, a little at a time. It can stop anywhere and carry on, and doing it twice changes nothing. Messages stay locked as they were: only people’s own devices open them. Each keeps its own time, so it goes 30 days after it was sent, here as there, and one that’s past that is never brought or counted. A photo to be seen once is never asked for, since asking opens it, and nobody’s marked as having seen anything. What each has chosen to show there (when they’ve read something, when they were last there, that they’re typing) is what’s shown here until everyone moves. For someone who comes later, whatever they’d turned off there starts off here.
 2. **Counted.** Friends, groups, messages, marks, files and what’s unread are counted on both sides. Each person’s says *all here* only when every number agrees, or there’s a name for why it doesn’t: still on its way, a photo that had gone, one to be seen once, faded or deleted here, more than the older Chat gives at once (its newest 300 in a chat), or from someone who isn’t in the group here. If something here and there has the same number and different words, it stops, and both are kept. `node services/chat/tools/move.mjs --next` or `--live` prints the numbers, and no names.
-3. **Switched.** The owner moves everyone, in Settings. It’s refused while anyone who’s used the older Chat in the last month, or shares a chat with someone who has, isn’t all here, and it says who. The owner can go on anyway: what’s sent to someone who hasn’t come waits for them.
+3. **Switched.** The owner moves everyone, in Settings; with `chat:must` it’s done by itself once nobody’s missing. It’s refused while anyone who’s used the older Chat in the last month, or shares a chat with someone who has, isn’t all here, and it says who. The owner can go on anyway: what’s sent to someone who hasn’t come waits for them.
 4. **In step for 35 days.** What’s said in the older Chat afterwards still comes, every ten minutes, and tells whoever it’s for once. What’s said here doesn’t go back to it. Blocking someone or ending a chat here does the same there, and what’s been read there is read here. What someone’s deleted here isn’t brought back.
 
 *To go back*, the owner says so in the same place, or, if the app itself is the trouble, `node services/chat/tools/move.mjs back --live`. The older Chat has everything up to the switch, untouched. What was said since can be read here until it’s 30 days old, and each person’s own device puts it back there. Go back before putting an older version of InFlite 2 out.
@@ -118,7 +140,7 @@ Each person’s training moves when they say so, in Settings, From the older InF
 
 1. **Copied.** Every activity with its file, figures and note, and the plan, numbers, workouts, goal, races, prescriptions and checks, the last 60 nights, the route they have planned, and outings still to come. It goes a little at a time, can stop anywhere and carry on, and doing it twice changes nothing. Each file is read twice there and once here, and all three have to be the same. A ride that’s already in InFlite 2 keeps its place, its links and its notes. The figures shown are the ones it had there. The one exception is a moving time that can’t be right: faster on average than anyone goes at that sport (90 km/h riding, 28.8 running or walking, 9 swimming, 25.2 rowing), or under a hundredth of a recording of ten minutes or more. The older one has that for a recording with a reading only every half a minute, and there ours is used, if ours can be right.
 2. **Counted.** Activities by sport and year, files and their sizes, distance, time, climbing and load, and everything else, on both sides. It isn’t switched unless they agree. What can’t be brought is named, and the person can choose to go on without it. If their form today, or the plan for any of the next seven days, comes out differently here, it says so, and that doesn’t stop the switch.
-3. **Switched.** Theirs to press, unless `MOVES` says `all`, or they’ve asked for everything at once and nothing comes out differently. What’s been changed here and hasn’t reached the older one goes first. One ride that came from several places becomes one, the usual ride is added from here, and the older morning notice goes quiet once a device here can ring.
+3. **Switched.** Theirs to press, unless `MOVES` says `all` or `must`, or they’ve asked for everything at once and nothing comes out differently. What’s been changed here and hasn’t reached the older one goes first. One ride that came from several places becomes one, the usual ride is added from here, and the older morning notice goes quiet once a device here can ring.
 4. **Afterwards**, it looks there every hour. A ride an old phone was still holding comes, and so does a name changed there, unless it’s been changed here too. A ride removed there stays here, and one removed here stays removed. A plan changed there isn’t used, and it says so. Nothing made here goes there.
 
 **Rides still come through the older one**, for as long as Garmin, Strava or Apple Health is connected only there. It fetches each ride’s file by itself, but only a page of its own reads them, so InFlite 2 reads what’s waiting there when it looks, with the last fortnight’s nights, and nobody has to open the older one again. What’s waiting stays there as it is. The older one names only fifty from each service at a time, so when there are fifty, those that are here already are put in its own list, as its page would have done, and the next are named. A service connected here as well brings each ride once. (`services/core/src/carry/fit-wait.ts`)
