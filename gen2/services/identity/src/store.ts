@@ -92,6 +92,8 @@ export const endSessions = (db: D1Database, account: string, which: string, ...v
   db.prepare(`DELETE FROM wraps WHERE account = ?1 AND kind = 'device' AND whose IN (SELECT id FROM sessions WHERE account = ?1 AND ${which})`).bind(account, ...v),
   db.prepare(`DELETE FROM sessions WHERE account = ?1 AND ${which} RETURNING id`).bind(account, ...v),
 ];
+/** A device a phone has said yes to, that hasn't come for its sign-in yet, isn't let in after the others have been ended. */
+export const endAsked = (db: D1Database, account: string) => db.prepare("DELETE FROM qr WHERE account = ? AND state <> 'done'").bind(account);
 /** Whether anyone's been signed in as them since then. */
 export const usedSince = async (db: D1Database, a: Account, at: number) => a.used > at || !!await db.prepare('SELECT 1 FROM sessions WHERE account = ? AND seen > ?').bind(a.id, at).first();
 

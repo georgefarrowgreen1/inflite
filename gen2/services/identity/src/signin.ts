@@ -5,7 +5,7 @@ import { begin, checkBox, checkKeys, checkSealed, checkWrap, saveSealed, saveWra
 import { DAY, MIN, homeOf, type Any, type C } from './env.ts';
 import { adoptable, carry, checkGen1, connected, owe, payOwed, type Adopted } from './gen1.ts';
 import { firstIsNext } from './keys.ts';
-import { accountOf, dropCookie, endSessions, knownAs, lockedOf, meOf, must, newSession, noted, parsed, plain, PROVED, sure, taken, warn, whereabouts, type Account, type NewSession, type PasskeyRow, type Post, type SealedOut, type WrapOut } from './store.ts';
+import { accountOf, dropCookie, endAsked, endSessions, knownAs, lockedOf, meOf, must, newSession, noted, parsed, plain, PROVED, sure, taken, warn, whereabouts, type Account, type NewSession, type PasskeyRow, type Post, type SealedOut, type WrapOut } from './store.ts';
 import { checkMade, checkUsed, idOf, toMake, toUse } from './webauthn.ts';
 
 const AGAIN = 'Someone else got there first. Try again.';
@@ -27,8 +27,8 @@ async function readyGen1(c: Any, a: Account, o: { proved?: boolean; now?: boolea
 /* ---- invitations ---- */
 interface InviteRow { id: string; by: string | null; name: string | null; email: string | null; role: 'member' | 'guest'; space: string | null; space_name: string | null; space_kind: string | null; space_role: 'edit' | 'view' | null; friend: number; expires: number; used: number | null }
 const NO_INVITE = 'That invitation has been used, taken back or run out. Ask for a new one.', OPEN = 'used IS NULL AND expires > ?2';
-/** Nor one from somebody who's leaving, or has left. (It works again if they stay) */
-const HERE = 'NOT EXISTS (SELECT 1 FROM accounts f WHERE f.id = invites.by AND (f.leaves IS NOT NULL OR f.gone IS NOT NULL))';
+/** Nor one from somebody who's leaving, or has left, or is a guest now, who may ask nobody in. (It works again if they stay, or are a member again) */
+const HERE = "NOT EXISTS (SELECT 1 FROM accounts f WHERE f.id = invites.by AND (f.leaves IS NOT NULL OR f.gone IS NOT NULL OR f.role = 'guest'))";
 async function openInvite(c: Any, code: string) {
   const i = await c.env.DB.prepare(`SELECT *, (SELECT name FROM accounts a WHERE a.id = invites.by) AS from_name FROM invites WHERE hash = ?1 AND ${OPEN} AND ${HERE}`).bind(await hashText(code), c.now.getTime()).first<InviteRow & { from_name: string | null }>();
   if (!i) throw new Refused('not_found', NO_INVITE); return i;
@@ -186,7 +186,7 @@ export const signin = {
   async 'signout'(c: C<'signout'>) { await c.env.DB.batch(endSessions(c.env.DB, c.actor.account, 'id = ?2', c.actor.access)); c.cookie(dropCookie); c.touch(c.actor.account, 'account'); return { ok: true as const }; },
   /** The older InFlite's own sign-ins go too, since each is a way in here. */
   async 'signout.others'(c: C<'signout.others'>) {
-    const db = c.env.DB, a = await accountOf(db, c.actor.account), r = await db.batch<{ id: string }>([...endSessions(db, a.id, 'id <> ?2', c.actor.access), ...(a.gen1_made ? [] : endOlder(db, a, c.now.getTime()))]);
+    const db = c.env.DB, a = await accountOf(db, c.actor.account), r = await db.batch<{ id: string }>([...endSessions(db, a.id, 'id <> ?2', c.actor.access), endAsked(db, a.id), ...(a.gen1_made ? [] : endOlder(db, a, c.now.getTime()))]);
     await afterEnding(c, a); c.touch(a.id, 'account'); return { ended: r[ENDED]!.results.length };
   },
 };

@@ -5,7 +5,7 @@ import { hashText, iso, secret } from '@inflite/server';
 import { DAY, MIN, type C } from './env.ts';
 import { toRenew } from './keys.ts';
 import { afterEnding, endOlder } from './signin.ts';
-import { accountOf, endSessions, meOf, must, noted, OPENS, parsed, PROVED, provedOf, sure, warn, type Account, type MeOut, type Post } from './store.ts';
+import { accountOf, endAsked, endSessions, meOf, must, noted, OPENS, parsed, PROVED, provedOf, sure, warn, type Account, type MeOut, type Post } from './store.ts';
 
 const TRIES = 5, SENT = 5, LASTS = 30 * MIN, BACK = 7 * DAY;
 const OVER = 'That code can’t be used any more. Send another.', no = (message: string) => new Refused('cannot', message, { field: 'code' });
@@ -61,7 +61,7 @@ export const email = {
       db.prepare('UPDATE accounts SET email = ?2, email_own = 1 WHERE id = ?1').bind(a.id, u.email), db.prepare('UPDATE accounts SET leaves = NULL, leaves_told = NULL WHERE id = ? AND leaves_by IS NULL').bind(a.id), db.prepare("DELETE FROM notices WHERE account = ? AND tag = 'leaving' AND account IN (SELECT id FROM accounts WHERE leaves IS NULL)").bind(a.id), db.prepare(CLEAR).bind(a.id),
       // (and the way back from any change after this one, or whoever made it could undo this. One from before it is somebody else's to use)
       since('DELETE FROM email_undos WHERE account = ?1 AND at >= ?2'),
-      ...endSessions(db, a.id, '1 = 1'), db.prepare('DELETE FROM tokens WHERE account = ?').bind(a.id), db.prepare('DELETE FROM apps WHERE account = ?').bind(a.id), db.prepare("DELETE FROM qr WHERE account = ? AND state <> 'done'").bind(a.id), ...(a.gen1_made ? [] : endOlder(db, a, now)), toRenew(db, a.id),
+      ...endSessions(db, a.id, '1 = 1'), db.prepare('DELETE FROM tokens WHERE account = ?').bind(a.id), db.prepare('DELETE FROM apps WHERE account = ?').bind(a.id), endAsked(db, a.id), ...(a.gen1_made ? [] : endOlder(db, a, now)), toRenew(db, a.id),
       ...(before ? [
         since("UPDATE recoveries SET state = 'refused', wrap = NULL WHERE account = ?1 AND state IN ('answered', 'ready') AND via IN (SELECT id FROM wraps WHERE account = ?1 AND kind IN ('recovery', 'trusted') AND created >= ?2)"),
         // (a copy goes too if something from before opens the account key. If not it stays, or what's sealed is lost for good. A recovery key's own still opens it, but lets nobody in)
