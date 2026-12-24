@@ -49,11 +49,11 @@ export function caller(d: CallDeps): Call {
     const bytes = f.raw === 'in'; if (a.body !== undefined && !bytes) headers['content-type'] = 'application/json';
     if (bytes) headers['content-type'] = (a.body instanceof Blob && a.body.type) || 'application/octet-stream';
     const init = { method: f.method, headers, credentials: 'same-origin' as const, body: a.body === undefined ? undefined : bytes ? a.body as Blob : JSON.stringify(a.body) }, url = addressOf(name, ...([ask] as Args<N>));
-    let r: Response;
-    // (a dropped connection is tried once more: the key makes sure a write is done once. So is a read that went wrong there, as one does while a new version's arriving, after a second or two so that not everybody asks at once; but not one whose answer is settled, or says how long to wait)
+    let r: Response; const from = Date.now();
+    // (a dropped connection is tried once more: the key makes sure a write is done once. So is a read that went wrong there, as one does while a new version's arriving, after a second or two so that not everybody asks at once; but not one whose answer is settled, or took long to come, or says to wait longer than a moment)
     for (let i = 0; ; i++) try {
       const late = AbortSignal.timeout(slow[name] ?? 30e3); r = await d.fetch(url, { ...init, signal: a.signal ? AbortSignal.any([a.signal, late]) : late }); if (i || write || ![500, 502, 503].includes(r.status)) break;
-      const no = ((await r.clone().json().catch(() => null)) as { error?: { code?: string; retry?: number } } | null)?.error; if (no?.retry || no?.code?.startsWith('source_')) break; await pause(1e3 + Math.random() * 1e3);
+      const no = ((await r.clone().json().catch(() => null)) as { error?: { code?: string; retry?: number } } | null)?.error; if ((no?.retry ?? 0) > 5 || no?.code?.startsWith('source_') || Date.now() - from > 5e3) break; await pause(1e3 + Math.random() * 1e3);
     } catch (e) {
       if (a.signal?.aborted) throw e;
       if (i || (write && f.open) || bytes || (e as Error).name === 'TimeoutError') { d.reached?.(false); throw new CallFailed('offline'); }

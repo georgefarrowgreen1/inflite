@@ -42,9 +42,9 @@ function Then({ a, riding: r, now, mine, own, onPlan, onDay, onMoved }: { a: Alo
   const move = () => void doing.run(async () => {
     const said = `“${mine!.title}” is ${/^t/.test(dayShort(day, here)) ? '' : 'on '}${dayShort(day, here)} at ${at}`;
     // (the connection can have gone without anything having noticed yet: then it's kept and goes later, as it does when that's known)
-    const there = online.value && await call('fitness.move', { params: { id: mine!.id }, body: { starts } }).catch((e: unknown) => { if (e instanceof CallFailed && e.code === 'offline') return null; throw e; });
+    const tried = online.value, there = tried && await call('fitness.move', { params: { id: mine!.id }, body: { starts } }).catch((e: unknown) => { if (e instanceof CallFailed && e.code === 'offline') return null; throw e; });
     if (there) { void refresh((_, service) => service === 'core'); say(said, () => { void putBack(there.journal); }); }
-    else { const long = mine!.ends ? Date.parse(mine!.ends) - Date.parse(mine!.starts!) : r.minutes * MIN; did(said, items.change(mine!.id, { starts, ends: new Date(Date.parse(starts) + long).toISOString() })); } set(null); onMoved();
+    else { const long = mine!.ends ? Date.parse(mine!.ends) - Date.parse(mine!.starts!) : r.minutes * MIN; did(said, items.change(mine!.id, { starts, ends: new Date(Date.parse(starts) + long).toISOString() }, tried ? mine! : undefined, tried)); } set(null); onMoved();
   });
   return <><Text live strong>{saidOf(r, l, u)}</Text>
     <StartSlider label="Leave at" value={at} first={range.first} last={range.last} onChange={set} {...own ? { mark: { at: own, label: 'The ride’s time' } } : {}} />{l.parts.length > 0 && <WindStrip parts={l.parts} summary={windSaid(l.parts, u)} />}

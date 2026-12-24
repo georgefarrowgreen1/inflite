@@ -25,6 +25,11 @@ test('a read that went wrong there is asked once more by itself, a second or two
   const twice = answers(no(503), no(503), json({})), got = codeOf(twice.call('me.get')); await wait(2000); assert.equal(await got, 'busy'); await wait(9000); assert.equal(twice.sent.length, 2, 'once');
   for (const [status, name] of [[500, 'journal.undo'], [503, 'journal.undo'], [404, 'me.get'], [409, 'me.get'], [429, 'me.get']] as const) { const a = answers(json({ error: { code: status === 429 ? 'slow_down' : 'broken' } }, status), json({})), got = codeOf(name === 'me.get' ? a.call(name) : a.call(name, { params: { id: 'jrn_1' } })); await wait(9000); assert.notEqual(await got, 'fine', `${status} ${name}`); assert.equal(a.sent.length, 1, `${status} ${name}`); }
 });
+test('but not one that was long in coming, and a service that couldn’t be reached for a moment is', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] }); const settle = async () => { for (let i = 0; i < 9; i++) await new Promise((r) => setImmediate(r)); }, busy = () => json({ error: { code: 'busy', retry: 5 } }, 503);
+  const a = answers(busy(), json({ me: 1 })), got = a.call('me.get'); await settle(); t.mock.timers.tick(2100); await got; assert.equal(a.sent.length, 2);
+  let n = 0; const slow = caller({ fetch: async () => { n++; t.mock.timers.tick(20e3); return busy(); } }); await assert.rejects(slow('me.get'), { code: 'busy' }); assert.equal(n, 1);
+});
 test('and nor is a read whose answer is settled, or says how long to wait', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] }); const settle = async () => { for (let i = 0; i < 9; i++) await new Promise((r) => setImmediate(r)); };
   for (const [status, error] of [[502, { code: 'source_signed_out' }], [502, { code: 'source_down' }], [503, { code: 'busy', retry: 30 }]] as const) { const a = answers(json({ error }, status), json({})); let got: CallFailed | undefined; a.call('me.get').catch((e: CallFailed) => { got = e; }); await settle(); assert.deepEqual([got?.code, a.sent.length], [error.code, 1]); }
