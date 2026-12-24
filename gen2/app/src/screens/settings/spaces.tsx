@@ -19,7 +19,7 @@ export function Spaces() {
   const all = useRoute('spaces.list', {}), guest = me.value?.role === 'guest', [making, make] = useState(false);
   return <Ready of={all} what="Your spaces">{({ spaces }) => {
     const shared = spaces.filter((s) => s.kind !== 'private');
-    return <Stack>{shared.length ? <Rows>{shared.map((s) => <Row key={s.id} title={s.name} detail={whoIsIn(s, me.value!.account)} href={`/settings/spaces?space=${s.id}`} end={ROLE[s.role]} />)}</Rows> : <Empty title="You don’t share anything yet">{guest ? 'When someone adds you to a space, it shows here.' : 'Make a space for your household, or for a group like a club or a trip.'}</Empty>}
+    return <Stack>{shared.length ? <Rows>{shared.map((s) => <Row key={s.id} title={s.name} detail={whoIsIn(s, me.value!.account)} href={`/settings/spaces?space=${s.id}`} end={s.role === 'owner' ? 'You run it' : ROLE[s.role]} />)}</Rows> : <Empty title="You don’t share anything yet">{guest ? 'When someone adds you to a space, it shows here.' : 'Make a space for your household, or for a group like a club or a trip.'}</Empty>}
       <NeedsConnection>Changing a space needs a connection.</NeedsConnection>{!guest && <Button kind={shared.length ? undefined : 'go'} wide disabled={!online.value} onClick={() => make(true)}>Make a space</Button>}{making && <Make onClose={() => make(false)} />}</Stack>;
   }}</Ready>;
 }
