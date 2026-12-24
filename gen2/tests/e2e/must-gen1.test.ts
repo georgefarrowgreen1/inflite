@@ -104,9 +104,10 @@ describe('with every area having to come', { skip }, () => {
     await opens(max); assert.equal(await sameMoney(max), 3); await opens(nia); assert.equal(await sameMoney(nia), 0); await ends(nia.account, 'diary'); assert.deepEqual(await nia.p.evaluate(async () => (await hands.data.call('items.list', { query: { type: 'document', limit: 100 } })).items.map((i) => i.title)), ['The one note']);
     for (const x of [max, nia]) assert.deepEqual((await rows(x.account)).filter((r) => r.state === 'stuck'), []);
   });
-  test('Astra moves nothing, stops nothing, and is said by nobody to have moved; what’s seen there is the older one’s', { timeout: 60_000 }, async () => {
-    for (const x of [ada, max, nia]) { const l = await x.p.evaluate(() => hands.data.call('moves.list')); assert.equal(l.moves.some((m) => m.id === 'astra' && m.state !== 'offered'), false, JSON.stringify(l.moves.find((m) => m.id === 'astra'))); assert.deepEqual((await of(x.account, 'astra')).filter((r) => r.state === 'moved' || r.state === 'stuck'), []); }
-    assert.equal(await ada.p.evaluate(async () => (await hands.data.call('astra.home')).home), 'older');
+  test('Astra comes by itself as well, once their training has: the same is counted on both sides, and from then on it’s here', { timeout: 400_000 }, async () => {
+    // (it looks again within a few minutes of their training coming: its clock's only brought round)
+    for (const x of [ada, max, nia]) { await ends(x.account, 'fitness'); await round(x.account, 'astra'); const all = await ends(x.account, 'astra'); assert.equal(all.length, 3); assert.deepEqual(all.filter((r) => r.there !== r.here), []); }
+    for (const x of [ada, max, nia]) { const m = (await x.p.evaluate(() => hands.data.call('moves.list'))).moves.find((m) => m.id === 'astra')!; assert.deepEqual([m.state, m.canGoBack], ['moved', false]); assert.equal(await x.p.evaluate(async () => (await hands.data.call('astra.home')).home), 'here'); }
   });
 
   test('chats wait for whoever hasn’t opened InFlite 2; till then everybody writes to everybody, whichever each has', { timeout: 240_000 }, async () => {
