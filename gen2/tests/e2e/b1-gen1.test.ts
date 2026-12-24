@@ -8,6 +8,14 @@ let s: Stack, b: Browser; const pushes = service();
 before(async () => { if (g) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder, outside: async (u, r) => await pushes.answer(u, r) ?? outside(u), vars: { identity: { OWNER_GEN1: g.admin.id } } }), launch()]); }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); });
 
+// (while their diary's still there. Once it's here its rules are too, and that's rules-gen1.test.ts's)
+test('a rule turned on here before anything has moved turns the same one off in the older InFlite, and says so', { skip, timeout: 110_000 }, async () => {
+  const s = await stack({ entry: 'tests/e2e/hands.ts', gen1: folder, vars: { identity: { OWNER_GEN1: g!.admin.id }, live: { MOVES: '' } } }); try {
+    const d = await device(b, s, { ...PHONE, path: '/signin' }), p = d.page, fine = async (name: string) => assert.deepEqual(await look(p, name, out), []); d.context.setDefaultTimeout(15_000); await d.context.addCookies([{ name: 'account', value: await signInThere(g!), url: s.url }]); await p.evaluate(() => hands.session.carryOn());
+    await p.goto('/settings/rules'); await p.getByText(/If you turn this one on, that one’s turned off/).waitFor(); await fine('gen1-rules'); await p.getByRole('radiogroup', { name: 'Keep rides dry and clear of your day' }).getByRole('radio', { name: 'Suggest' }).click(); await p.getByText(/The same rule in the older InFlite has been turned off/).waitFor(); assert.deepEqual(d.errors, []); await d.close();
+  } finally { await s.stop(); }
+});
+
 // (their account there has a passkey, made at the old address, as everyone's does)
 test('someone from the first generation carries on, swaps their old passkey, and brings their old chats', { skip, timeout: 110_000 }, async () => {
   const cookie = [{ name: 'account', value: await signInThere(g!), url: s.url }];
@@ -24,7 +32,7 @@ test('someone from the first generation carries on, swaps their old passkey, and
   // (everything else is on its way by itself, as live's own settings have it, and they're told so. What it does is in must-gen1.test.ts)
   await title('Your things are moving here'); await fine('gen1-moving'); await press('Go on'); await title('Choose a way back in');
   const { keys, key } = await p.evaluate(async () => ({ keys: (await hands.data.call('access.list')).access.filter((x) => x.detail?.startsWith('Passkey')).map((x) => x.detail), key: hands.session.keyState.value })); assert.deepEqual(keys, ['Passkey'], 'the old one’s gone'); assert.equal(key, 'open'); assert.ok(await p.evaluate(async () => (await hands.data.call('keys.get')).sealed.some((x) => x.name === 'chat')), 'and the chats came with it');
-  await p.goto('/settings/rules'); await p.getByText(/If you turn this one on, that one’s turned off/).waitFor(); await fine('gen1-rules'); await p.getByRole('radiogroup', { name: 'Keep rides dry and clear of your day' }).getByRole('radio', { name: 'Suggest' }).click(); await p.getByText(/The same rule in the older InFlite has been turned off/).waitFor(); assert.deepEqual(d.errors, []);
+  assert.deepEqual(d.errors, []);
 });
 test('an invitation, signed in to the older InFlite: everything comes with them, and there’s one account', { skip, timeout: 110_000 }, async () => {
   const d = await device(b, s, { path: '/signin' }), p = d.page; d.context.setDefaultTimeout(15_000); await d.context.addCookies([{ name: 'account', value: await signInThere(g!), url: s.url }]); await p.evaluate(() => hands.session.carryOn());

@@ -5,7 +5,7 @@ import type { Browser } from 'playwright'; import { launch } from '../../tools/b
 import type {} from './hands.ts';
 const folder = process.env.GEN1_STATE, skip = folder ? false : 'GEN1_STATE isn’t set', g = folder ? gen1Of(folder) : null;
 let s: Stack, b: Browser, d: Device;
-before(async () => { if (g) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder, vars: { identity: { OWNER_GEN1: g.admin.id } } }), launch()]); }, { timeout: 120_000 });
+before(async () => { if (g) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder, vars: { identity: { OWNER_GEN1: g.admin.id }, /* (what a browser still had, sent there while their diary's there and read from there) */ live: { MOVES: '' } } }), launch()]); }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); });
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)), hex = () => crypto.randomUUID().replaceAll('-', '');
 const until = async <T>(what: string, f: () => Promise<T | null | undefined | false>): Promise<T> => { for (let i = 0; i < 120; i++) { const x = await f(); if (x) return x; await wait(250); } throw new Error(`never happened: ${what}`); };

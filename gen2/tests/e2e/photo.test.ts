@@ -129,7 +129,8 @@ describe('your photo', () => {
 
 describe('beside a chat, with a real first generation there too', { skip: folder ? false : 'GEN1_STATE isn’t set' }, () => {
   let s: Stack, c: Scene, m: Page, t: Page;
-  before(async () => { s = await stack({ entry: 'tests/e2e/chat-hands.ts', outside, gen1: folder }); c = await scene(s, b); [m, t] = [c.maya, c.tom].map((x) => { x.device.context.setDefaultTimeout(10_000); return x.device.page; }) as [Page, Page]; }, { timeout: 150_000 }); after(async () => { await s?.stop(); });
+  // (beside a chat as it is until everybody's have moved: nothing moves here)
+  before(async () => { s = await stack({ entry: 'tests/e2e/chat-hands.ts', outside, gen1: folder, vars: { live: { MOVES: '' } } }); c = await scene(s, b); [m, t] = [c.maya, c.tom].map((x) => { x.device.context.setDefaultTimeout(10_000); return x.device.page; }) as [Page, Page]; }, { timeout: 150_000 }); after(async () => { await s?.stop(); });
   test('it’s who you’re chatting with, whoever wants to, and everyone in a group', { timeout: 120_000 }, async () => {
     const picture = await squares(400, 400); await Promise.all([c.maya, c.tom, c.ada].map((x) => give(s, x, picture))); await Promise.all([m, t].map(ready));
     await m.evaluate((x) => chats.befriendAccount(x), c.tom.account); await open(t, '/people'); await until('Tom hears of it', async () => { await sync(t); return t.getByText('Someone wants to chat').isVisible(); }); 
