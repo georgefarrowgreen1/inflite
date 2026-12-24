@@ -15,7 +15,8 @@ export function ownerless(): Spot[] { try { return JSON.parse(localStorage.getIt
 /** Looks, here and in the address, which it's taken out of at once. */
 export async function offer(n: Notes = notes): Promise<void> {
   const by = handed(location.hash); if (location.hash.startsWith('#places=')) history.replaceState(history.state, '', location.pathname + location.search); if (by.length) await n.set('places', by);
-  spots.value = spotsIn([...await n.get<Spot[]>('places') ?? [], ...await n.get('places said') ? [] : ownerless()]);
+  // (twenty of each, at the most)
+  spots.value = spotsIn([...await n.get<Spot[]>('places') ?? [], ...await n.get('places said') ? [] : ownerless()], 40);
 }
 /** Whether or not they were wanted, they aren't offered again. */
 export async function notMine(n: Notes = notes): Promise<void> { spots.value = []; await n.set('places', []); await n.set('places said', true); }

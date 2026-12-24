@@ -61,6 +61,9 @@ test('places kept without signing in: what isn’t one is left out, and so is wh
 test('places an account was keeping are that person’s, and come with their Weather: they’re never offered to whoever’s signed in', async () => {
   Object.assign(globalThis, { location: new URL('https://in.example/weather') }); w.small.setItem('wx:places', JSON.stringify([LEEDS])); w.small.setItem('wx:acct', JSON.stringify({ id: TOM, ver: 3 })); await offer(notesIn('theirs')); assert.deepEqual(spots.value, []);
 });
+test('with twenty handed over and twenty kept here, all forty are offered', async () => {
+  const some = (n: number) => Array.from({ length: 20 }, (_, i) => ({ name: `P${n + i}`, lat: n + i, lon: 1 })); w.small.removeItem('wx:acct'); Object.assign(globalThis, { location: new URL(`https://in.example/weather${code(some(0))}`), history: { state: null, replaceState() {} } }); w.small.setItem('wx:places', JSON.stringify(some(30))); await offer(notesIn('forty')); assert.equal(spots.value.length, 40); spots.value = [];
+});
 test('they’re offered once, whatever’s said, and adding them twice is once', async () => {
   const notes = notesIn(); Object.assign(globalThis, { location: Object.assign(new URL(`https://in.example/weather?a=1${code([{ name: 'Lisbon', lat: 38.72, lon: -9.14 }])}`)), history: { state: null, replaceState(_: unknown, __: string, to: string) { location.href = `https://in.example${to}`; } } }); w.small.setItem('wx:places', JSON.stringify([LEEDS]));
   await offer(notes); assert.equal(location.href, 'https://in.example/weather?a=1', 'it’s taken out of the address'); assert.deepEqual(spots.value.map((s) => s.name), ['Lisbon', 'Leeds']); await offer(notes); assert.equal(spots.value.length, 2);

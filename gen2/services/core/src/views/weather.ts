@@ -5,7 +5,7 @@ import { iso, type Context } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { visible } from '../spaces.ts';
 import { purseFor } from '../weather/budget.ts';
-import { CREDIT, around, atNow, forecast, why, type Spot } from '../weather/forecast.ts';
+import { CREDIT, around, atNow, forecast, sureOf, why, type Spot } from '../weather/forecast.ts';
 import { find, homeOf, placesOf } from '../weather/places.ts';
 import { METRIC, QUARTER, sayHours } from '../weather/say.ts';
 import { onClocks, warningViews, warningsFor } from '../weather/warnings.ts';
@@ -33,7 +33,7 @@ export const weatherViews = {
     const purse = purseFor(c.actor, theirs), [f, w, { sure, ...rest }] = await Promise.all([forecast(c.env, spot, now, purse).then((x) => atNow(x, now)), warningsFor(c.env, spot, now, purse, c.later), around(c, spot, now, purse)]); c.later(recordFor(c.env, spot, now, purse));
     const today = dayAt(f.zone, now), ahead = f.hours.filter((h) => Date.parse(h.at) + HOUR > now), left = ahead.filter((h, i) => dayAt(f.zone, Date.parse(h.at)) === today || i < 6);
     return { place: spot.label, lat: spot.lat, lon: spot.lon, zone: f.zone, say: sayHours(left, false, { temp: q.temp ?? c.actor?.units?.temp ?? METRIC.temp, speed: q.speed ?? c.actor?.units?.speed ?? METRIC.speed }, f.soon), why: why(f, c.actor?.units), now: f.now, hours: q.day ? f.hours.filter((h) => dayAt(f.zone, Date.parse(h.at)) === q.day) : ahead.slice(0, 48), soon: f.soon.filter((x) => Date.parse(x.at) + QUARTER > now).slice(0, 16),
-      days: f.days.filter((d) => d.date >= today).map((d) => sure?.[d.date] ? { ...d, sure: sure[d.date] } : d), ...rest, ...onClocks(w, f.zone), updated: iso(f.updated), ...f.corrected ? { corrected: true as const } : {}, credit: CREDIT };
+      days: f.days.filter((d) => d.date >= today).map((d) => sureOf(f, d, sure)), ...rest, ...onClocks(w, f.zone), updated: iso(f.updated), ...f.corrected ? { corrected: true as const } : {}, credit: CREDIT };
   },
   'weather.places': placesOf,
   'weather.find': async (c: Context<'weather.find', Env>) => ({ places: await find(c.env, c.query.q, +c.now, purseFor(c.actor)) }),

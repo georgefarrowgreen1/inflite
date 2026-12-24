@@ -11,7 +11,7 @@ import type { OlderSheet } from './parts/older.tsx';
 import type { ReportSheet } from './parts/report.tsx';
 import { useFaces } from './parts/faces.ts';
 import { holding, whenFree } from './parts/hold.ts';
-import { useMayMail } from './parts/may-mail.tsx';
+import { useMayMail } from './parts/mail-access.ts';
 import { loadWaits } from './parts/waits.ts';
 import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roomy, upPane, type ScreenName, type ScreenProps, type Shown, type Where } from './router.ts';
 

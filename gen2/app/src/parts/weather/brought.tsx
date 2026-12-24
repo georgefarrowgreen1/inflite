@@ -2,14 +2,14 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Button, Card, Glyph, Label, RoundButton, Row, Rows, Stack, Text, say } from '@inflite/ui';
 import { early } from '../../left/names.ts';
-import { spotsIn, type Spot } from '../../left/spots.ts';
+import type { Spot } from '../../left/spots.ts';
 import { items, load, me, refresh, state, useRoute } from '../../data.ts';
 import { Trouble, useDoing } from '../doing.tsx';
 import { near, spotHref } from '../sky.ts';
 import { count } from '../words.ts';
 import { changeYou } from '../you.tsx';
-import { newTo, placesSaid } from './brought.ts';
-import { dropPlace, here, isKept, keepPlace, letGo, makeHome, setHere } from './device.ts';
+import { allOf, newTo, placesSaid } from './brought.ts';
+import { dropPlace, here, isKept, letGoOf, makeHome, setHere, takeIn } from './device.ts';
 
 type Places = typeof import('../../left/places.ts');
 /** Whether there may be any, without making a store to look in: handed over in the address, kept here by the older Weather, or handed over before and not yet answered. */
@@ -21,8 +21,8 @@ interface Found { spots: Spot[]; /** whoever's signed in */ who?: string; /** wh
 export function useBrought(): Found | null {
   const [of, got] = useState<Places | null>(null); useEffect(() => { void some().then(async (yes) => { if (!yes) return; const p = await load.quietly(() => import('../../left/places.ts')); await p.offer(); got(p); }).catch(() => {}); }, []);
   // (a full store wouldn't keep them, and then what the older Weather kept is still all there is)
-  const old = of?.spots.value, now = state.value, { places, home } = here.value; useEffect(() => { if (now === 'out' && of && old?.length && old.every(keepPlace) && isKept()) void of.notMine().catch(() => {}); }, [now, of, old]);
-  const spots = useMemo(() => spotsIn([home, ...places, ...old ?? []]), [home, places, old]); return !spots.length || now === 'opening' ? null : { of, spots, who: me.value?.account };
+  const old = of?.spots.value, now = state.value, { places, home } = here.value; useEffect(() => { if (now === 'out' && of && old?.length) { takeIn(old); if (isKept()) void of.notMine().catch(() => {}); } }, [now, of, old]);
+  const spots = useMemo(() => allOf({ home, places }, old), [home, places, old]); return !spots.length || now === 'opening' ? null : { of, spots, who: me.value?.account };
 }
 export const Brought = ({ from: { of, spots, who } }: { from: Found }) => who ? <Offer of={of} spots={spots} who={who} /> : <Here spots={spots} />;
 /** What an account adds, for someone who isn't signed in. */
@@ -30,11 +30,12 @@ export const KeepPlaces = ({ these }: { these?: boolean }) => <Card title="Your 
 /** Signed in: once, whether or not they're theirs. */
 function Offer({ of, spots, who }: { of: Places | null; spots: Spot[]; who: string }) {
   const doing = useDoing(), { data, error } = useRoute('items.list', { query: { type: 'place', limit: 100 } }, { fresh: 60e3 }), home = me.value?.home, news = useMemo(() => newTo(spots, [...home ? [home] : [], ...(data?.items ?? []).flatMap((i) => i.type === 'place' && i.data.saved ? [i.data] : [])]), [spots, data, home]);
-  const gone = async () => { await of?.notMine(); letGo('places', 'home'); };
+  // (only what's here on the card, all of which is written down for the account by then: one kept in another tab since stays)
+  const gone = async () => { await of?.notMine(); letGoOf(spots); };
   // (they have all of them, so there's nothing to ask)
   useEffect(() => { if (data && !news.length) void gone().catch(() => {}); }, [data, news.length]); if (!data && !error || !news.length) return null;
   // (undone, they're offered as they were. One taken off their places again is still an item of theirs, with the same id)
-  const was = here.peek(), back = () => setHere({ places: spotsIn([...was.places, ...news].filter((s) => s !== was.home)), home: was.home });
+  const was = here.peek(), back = () => setHere({ places: allOf({ home: null, places: was.places }, news.filter((s) => !was.home || !near(s, was.home))), home: was.home });
   // (what was home on this device is theirs too, if they've never said where home is)
   const add = () => void doing.run(async () => {
     const first = was.home && !me.peek()?.home ? was.home : null, all = first ? news.filter((s) => !near(s, first)) : news; if (first) { await changeYou({ home: { label: first.name, lat: first.lat, lon: first.lon } }); void refresh((n) => n.startsWith('weather.')); }

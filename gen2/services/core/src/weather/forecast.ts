@@ -47,7 +47,7 @@ function skyOf(code: number, wet: boolean, day: boolean, cloud?: number, temp = 
 }
 
 /* ---- the forecast ---- */
-export interface Forecast { zone: string; updated: number; now: Fcast['now']; hours: Hour[]; soon: Fcast['soon']; days: Fcast['days']; signs: { pressure: number | null; wind: number | null; later: number | null; cape: number }; /** it's been put right by what's usually wrong here (record.ts), and this was each day's high before */ corrected?: true; plain?: Record<string, number> }
+export interface Forecast { zone: string; updated: number; now: Fcast['now']; hours: Hour[]; soon: Fcast['soon']; days: Fcast['days']; signs: { pressure: number | null; wind: number | null; later: number | null; cape: number }; /** how high the ground is there, in metres */ height?: number; /** it's been put right by what's usually wrong here (record.ts), and this was each day's high before */ corrected?: true; plain?: Record<string, number> }
 /** What's usually wrong here a day ahead: °C too warm in each three hours of the day, and how strong the wind really is beside what's said. */
 export interface By { temp: number[]; wind: number }
 const FIELDS = { current: 'temperature_2m,apparent_temperature,wind_speed_10m,wind_gusts_10m,wind_direction_10m,relative_humidity_2m,dew_point_2m,pressure_msl,visibility,uv_index,weather_code,is_day,precipitation,cloud_cover', soon: 'precipitation,weather_code', hourly: 'temperature_2m,apparent_temperature,uv_index,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day,cloud_cover,pressure_msl,cape', daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,uv_index_max,sunshine_duration' };
@@ -82,7 +82,7 @@ export function shape(j: Record<string, unknown>, now: number): Forecast {
   const i = Math.max(0, hours.findIndex((x) => Date.parse(x.at) + HOUR > now)), base = hours[i]!, temp = at({ v: [c?.temperature_2m] }, 'v', 0), mm = num(c?.precipitation) ?? 0, [sky, label] = skyOf(num(c?.weather_code) ?? 3, mm > 0, num(c?.is_day) !== 0, num(c?.cloud_cover) ?? undefined);
   const raw = times.findIndex((s) => (num(s) ?? 0) * 1000 + HOUR > now), p0 = at(h, 'pressure_msl', raw), p1 = at(h, 'pressure_msl', raw + 12), was = at(h, 'pressure_msl', raw - 3);
   const more = { ...opt('gust', num(c?.wind_gusts_10m) ?? base.gust ?? null), ...opt('dir', num(c?.wind_direction_10m) ?? base.dir ?? null), ...opt('humidity', num(c?.relative_humidity_2m)), ...opt('dew', num(c?.dew_point_2m), tenth), ...opt('pressure', num(c?.pressure_msl) ?? p0), ...opt('trend', p0 === null || was === null ? null : p0 - was, tenth), ...opt('visibility', num(c?.visibility)), ...opt('uv', num(c?.uv_index) ?? base.uv ?? null, tenth) };
-  return { zone, updated: now, hours, soon, days, now: temp === null ? { temp: base.temp, feels: base.feels ?? base.temp, wind: base.wind, sky: base.sky, label: base.label, ...more } : { temp: tenth(temp), feels: tenth(num(c?.apparent_temperature) ?? temp), wind: Math.round(num(c?.wind_speed_10m) ?? 0), sky, label, ...more },
+  return { zone, updated: now, ...opt('height', num(j.elevation)), hours, soon, days, now: temp === null ? { temp: base.temp, feels: base.feels ?? base.temp, wind: base.wind, sky: base.sky, label: base.label, ...more } : { temp: tenth(temp), feels: tenth(num(c?.apparent_temperature) ?? temp), wind: Math.round(num(c?.wind_speed_10m) ?? 0), sky, label, ...more },
     signs: { pressure: p0 === null || p1 === null ? null : Math.round(p1 - p0), wind: at(h, 'wind_direction_10m', raw), later: at(h, 'wind_direction_10m', raw + 12), cape: Math.max(0, ...Array.from({ length: 12 }, (_, k) => at(h, 'cape', raw + k) ?? 0)) } };
 }
 /** Where something is, to a few kilometres: all that's ever said outside. */
@@ -101,20 +101,25 @@ function byQuarter(f: Forecast, now: number): Forecast {
 }
 /* ---- putting it right, by how it's been (record.ts) ---- */
 export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), recordKey = (spot: { lat: number; lon: number }) => { const { lat, lon } = cellOf(spot); return `record:${lat},${lon}`; };
-export const needed = (by: By) => by.wind !== 1 || by.temp.some((x) => x !== 0);
+/** Whether any of it would show. */
+export const needed = (by: By) => Math.abs(by.wind - 1) >= .01 || by.temp.some((x) => Math.abs(x) >= .05);
 /** How long the record there stands before it's worked out afresh, and how long after that it still does, if nobody has looked. */
 export const RECORD = { fresh: 12 * HOUR, stale: 7 * DAY };
 /** What it usually gets wrong here, from what's kept: a forecast never waits for it to be worked out. */
 async function usuallyWrong(db: D1Database, spot: { lat: number; lon: number }, now: number): Promise<By | null> {
   try { const v = await db.prepare('SELECT value FROM cache WHERE key = ?1 AND until > ?2').bind(recordKey(spot), now).first<string>('value'); return v ? (JSON.parse(v) as { by?: By } | null)?.by ?? null : null; } catch (e) { broke('weather:record', e); return null; }
 }
-/** Each hour from now on, by what's usually wrong at that time of day, eased in over three hours from how it is now; and the days as their warmest and coldest hours went. Pure. */
+/** Now, every hour of today and after, by what's usually wrong at that time of day; and the days as their warmest and coldest hours went. What the source gives for now is its forecast's too, so it's
+ *  as wrong. Gusts are left as they're forecast, as nothing's known of how wrong those are, but never under the wind. Pure. */
 export function corrected(f: Forecast, by: By, now: number): Forecast {
-  if (!needed(by)) return f; const much = (t: number) => clamp((t - now) / (3 * HOUR), 0, 1), blow = (v: number, e: number) => Math.round(v * (1 + (by.wind - 1) * e));
-  const hours = f.hours.map((h) => { const e = much(Date.parse(h.at)); if (!e) return h; const off = by.temp[Math.floor(Number(h.time.slice(0, 2)) / 3)]! * e; return { ...h, temp: tenth(h.temp - off), wind: blow(h.wind, e), ...h.feels === undefined ? {} : { feels: tenth(h.feels - off) }, ...h.gust === undefined ? {} : { gust: blow(h.gust, e) } }; });
-  const days = new Map<string, [was: number[], is: number[], most: number]>(); f.hours.forEach((h, i) => { const d = dayAt(f.zone, Date.parse(h.at)), x = days.get(d) ?? [[], [], 0]; x[0].push(h.temp); x[1].push(hours[i]!.temp); x[2] = Math.max(x[2], much(Date.parse(h.at))); days.set(d, x); });
-  return { ...f, corrected: true, plain: Object.fromEntries(f.days.map((d) => [d.date, d.high])), hours, days: f.days.map((d) => { const [was, is, e] = days.get(d.date) ?? [[], [], 0]; return !e ? d : { ...d, high: tenth(d.high + Math.max(...is) - Math.max(...was)), low: tenth(d.low + Math.min(...is) - Math.min(...was)), wind: blow(d.wind, e), ...d.gust === undefined ? {} : { gust: blow(d.gust, e) } }; }) };
+  if (!needed(by)) return f; const today = dayAt(f.zone, now), less = (time: string) => by.temp[Math.floor(Number(time.slice(0, 2)) / 3)]!, gusty = (x: { wind: number; gust?: number }) => { const wind = Math.round(x.wind * by.wind); return { wind, ...x.gust === undefined ? {} : { gust: Math.max(x.gust, wind) } }; };
+  const hours = f.hours.map((h) => { if (dayAt(f.zone, Date.parse(h.at)) < today) return h; const off = less(h.time); return { ...h, temp: tenth(h.temp - off), ...gusty(h), ...h.feels === undefined ? {} : { feels: tenth(h.feels - off) } }; });
+  const days = new Map<string, [was: number[], is: number[]]>(); f.hours.forEach((h, i) => { const d = dayAt(f.zone, Date.parse(h.at)), x = days.get(d) ?? [[], []]; x[0].push(h.temp); x[1].push(hours[i]!.temp); days.set(d, x); });
+  const off = less(timeAt(f.zone, now)), temp = tenth(f.now.temp - off), its = { ...f.now, temp, feels: tenth(f.now.feels - off), ...gusty(f.now), ...f.now.dew === undefined ? {} : { dew: Math.min(f.now.dew, temp) } };
+  return { ...f, corrected: true, plain: Object.fromEntries(f.days.map((d) => [d.date, d.high])), now: its, hours, days: f.days.map((d) => { const x = days.get(d.date); if (!x || d.date < today) return d; const [was, is] = x; return { ...d, high: tenth(d.high + Math.max(...is) - Math.max(...was)), low: tenth(d.low + Math.min(...is) - Math.min(...was)), ...gusty(d) }; }) };
 }
+/** What the models say of each day, put right by as much as its high was. */
+export const sureOf = (f: Forecast, d: Fcast['days'][number], sure?: Record<string, Sure>): Fcast['days'][number] => { const s = sure?.[d.date], by = d.high - (f.plain?.[d.date] ?? d.high); return s ? { ...d, sure: { ...s, high: s.high.map((x) => tenth(x + by)) as Sure['high'] } } : d; };
 /** What a day looked like when a forecast was fetched, for saying what's changed since. */
 export interface Then { at: number; days: Pick<Forecast['days'][number], 'date' | 'high' | 'mm' | 'chance'>[] }
 /** The first forecast of each half day is kept as it was, for three days. Past a week off it changes every time, so that much isn't. */
@@ -128,9 +133,9 @@ export async function asItWas(db: D1Database, spot: { lat: number; lon: number }
   const cell = cellOf(spot), keys = [12, 24, 36].map((h) => halfDay(cell, now - h * HOUR)), { results } = await db.prepare('SELECT value FROM cache WHERE key IN (SELECT value FROM json_each(?1)) AND until > ?2').bind(JSON.stringify(keys), now).all<{ value: string }>();
   const off = (t: Then) => Math.abs(now - t.at - DAY); return results.map((r) => JSON.parse(r.value) as Then).filter((t) => off(t) <= 12 * HOUR).sort((a, b) => off(a) - off(b))[0] ?? null;
 }
-/** Everything known about a spot's weather: yesterday, today and the next fifteen days. `purse`: whose allowance it's asked from. */
-export async function forecast(env: Env, spot: { lat: number; lon: number }, now: number, purse: Purse): Promise<Forecast> {
-  const cell = cellOf(spot), { lat, lon } = cell, [f, wrong] = await Promise.all([kept(env.DB, `wx2:${lat},${lon}`, now, 30 * MIN, 6 * HOUR, async () => { const f = shape(await ask(env.DB, `${(env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&current=${FIELDS.current}&hourly=${FIELDS.hourly}&daily=${FIELDS.daily}&minutely_15=${FIELDS.soon}&forecast_minutely_15=20&past_days=1&forecast_days=16&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh`, purse, { cost: 5 }), now); await keepAsWas(env.DB, cell, f); return f; }), usuallyWrong(env.DB, spot, now)]);
+/** Everything known about a spot's weather: yesterday, today and the next fifteen days. `purse`: whose allowance it's asked from. `like`: where what's usually wrong is taken from, when it isn't there. */
+export async function forecast(env: Env, spot: { lat: number; lon: number }, now: number, purse: Purse, like = spot): Promise<Forecast> {
+  const cell = cellOf(spot), { lat, lon } = cell, [f, wrong] = await Promise.all([kept(env.DB, `wx2:${lat},${lon}`, now, 30 * MIN, 6 * HOUR, async () => { const f = shape(await ask(env.DB, `${(env as WeatherEnv).FORECAST_URL ?? 'https://api.open-meteo.com'}/v1/forecast?latitude=${lat}&longitude=${lon}&current=${FIELDS.current}&hourly=${FIELDS.hourly}&daily=${FIELDS.daily}&minutely_15=${FIELDS.soon}&forecast_minutely_15=20&past_days=1&forecast_days=16&timezone=auto&timeformat=unixtime&wind_speed_unit=kmh`, purse, { cost: 5 }), now); await keepAsWas(env.DB, cell, f); return f; }), usuallyWrong(env.DB, like, now)]);
   return byQuarter(wrong ? corrected(f, wrong, now) : f, now);
 }
 /** The forecast as it is at this moment, with one story for now and for the hour it's in. What was measured stands until the
