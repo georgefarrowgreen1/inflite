@@ -71,11 +71,24 @@ test('signing out isn’t taken for that: what another tab was putting away as i
   const server = core(), db = memoryDb(), b = browser(server, db), t = b.tab(), u = b.tab(); await t.signedIn(person()); const { id } = await t.items.make(post).saved; await u.start(); b.quiet = true; const { write } = db; let at: Promise<unknown> | null = null;
   // (as soon as it's emptied)
   db.write = async (...x) => { await write(...x); if (x[1]?.includes('queue')) at ??= (async () => { await write([{ in: 'items', key: id, put: { title: 'Ada’s' } }], [], 'acc_ada'); await u.kept.set('draft:note', 'Ada’s'); assert.deepEqual([await db.all('items'), await db.all('keys')], [[], []]); await u.signedIn(person()); assert.equal(u.me.value, null); })(); };
-  const out = t.signedOut(); await until(() => at !== null); await at; await out; assert.equal(await words(db), '[[],[],[],[]]');
+  const out = t.signedOut(); await until(() => at !== null); await at; await out; assert.equal(await words(db), '[[],[],[["account",""]],[]]');
 });
 test('and a tab that hears nothing of it goes out as soon as it asks, with nothing of theirs left for whoever’s next', async () => {
   const server = core(), db = memoryDb(), b = browser(server, db), t = b.tab(), u = b.tab(); await t.signedIn(person()); await t.items.make(post).saved; await u.start(); b.quiet = true; await t.signedOut(); server.who = null; u.items.make({ ...post, title: 'Ada’s' }).saved.catch(() => {}); await until(() => !u.me.value); await rest(); assert.deepEqual(await db.all('items'), []);
   server.items.clear(); server.who = tom(); const v = b.tab(); await v.signedIn(tom()); await rest(40); assert.ok(!(await words(db)).includes('Ada')); assert.deepEqual(await v.items.all(), []);
+});
+for (const net of ['up', 'down'] as const) test(`a tab that missed the sign-out writes nothing of theirs back, and finds out as soon as it tries${net === 'up' ? '' : ', with no connection too'}`, async () => {
+  for (const how of ['words', 'a change', 'an answer']) {
+    const server = core(), db = memoryDb(), b = browser(server, db), t = b.tab(), u = b.tab(); await t.signedIn(person()); const { id } = await t.items.make(post).saved; await u.start(); await rest(); b.quiet = true; await t.signedOut(); server.who = null; server.net = net; assert.ok(u.me.value);
+    // (well after it's all been emptied, for the second time too)
+    if (how === 'words') await u.kept.set('draft:note', 'Ada’s'); else if (how === 'a change') u.items.change(id, { title: 'Ada’s' }).saved.catch(() => {}); else await db.write([{ in: 'items', key: id, put: { title: 'Ada’s' } }], [], 'acc_ada');
+    if (how !== 'an answer') await until(() => !u.me.value); await rest(); assert.deepEqual([await words(db), await db.all('keys'), u.outs()], ['[[],[],[["account",""]],[]]', [], how === 'an answer' ? 0 : 1], how);
+  }
+});
+test('someone who signs in here in the moment it’s emptied for the second time stays signed in', async () => {
+  const server = core(), db = memoryDb(), b = browser(server, db), t = b.tab(), g = gate(); await t.signedIn(person()); const { get } = db; let on = false;
+  const out = t.signedOut(); await until(async () => await get('meta', 'account') === ''); db.write = ((write) => async (...x: Parameters<Db['write']>) => { if (!on && x[1]?.includes('queue')) { on = true; await g.held; } return write(...x); })(db.write);
+  await until(() => on); await db.write([{ in: 'meta', key: 'account', put: 'acc_tom' }]); g.free(); await out; assert.equal(await db.get('meta', 'account'), 'acc_tom');
 });
 for (const other of [false, true]) test(`what InFlite says of someone, being put away as they sign out${other ? ' in another tab' : ''}, doesn’t sign them in again`, async () => {
   const server = core(), base = memoryDb(), g = gate(); let slow = false, on = false; const db: Db = { ...base, get: async <T,>(x: 'meta', k: string) => { const had = await base.get<T>(x, k); if (slow && k === 'account') { slow = false; on = true; await g.held; } return had; } } as Db, b = browser(server, db), t = b.tab(), u = other ? b.tab() : t;
