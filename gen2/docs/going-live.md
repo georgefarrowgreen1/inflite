@@ -483,6 +483,7 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 | 2.4.2 | Nothing | As 2.4.1, with what’s below the table |
 | 2.5.1 | Nothing | As 2.4.2: nobody’s training moves with it (section 3, “2.5.1”) |
 | 2.5.2 | Nothing | As 2.5.1. A page whose live connection hangs as it opens gives up on it after ten seconds, looks for what it missed, and tries again. No database changes, so it can go back to 2.5.1 |
+| 2.5.3 | Nothing | As 2.5.2, and only the app changes: the orb that means Ask is alive, and still where there’s no graphics chip or somebody would rather nothing moved. No database changes, so it can go back to 2.5.2 |
 | The next | `fitness:owner` | The owner’s is copied, counted and looked at beside the older one, then switched |
 | A fortnight later | `fitness:ask` | Everyone else is offered it, and it moves when they say so |
 | Later in 2.4 | | Astra’s own pages |
