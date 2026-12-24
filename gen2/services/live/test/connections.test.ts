@@ -174,7 +174,9 @@ test('a message leaves through its mailbox once, and mail hears how it went', as
 });
 test('deleting an account leaves nothing, and signs out of what it was connected to', async () => {
   const w = await world(); w.does.pull = async () => ({ items: [event('a')], cursor: '1' }); await w.cloud(); await w.pass(1000); const s = w.socket('acc_ada', 'ses_1'), sys = { ...w.ada, via: 'system' as const }; const dump = JSON.stringify(await w.t.ok(sys, 'live.export')); assert.match(dump, /"id":"cloud"/); assert.ok(!/a1|r1|k1\./.test(dump));
-  await w.t.ok(sys, 'live.remove'); assert.equal(s.closed, 4001); assert.ok(w.out.some((o) => o.url.endsWith('/revoke'))); for (const t of ['connections', 'log', 'devices', 'hooks', 'oauth']) assert.equal((await w.env.DB.prepare(`SELECT count(*) n FROM ${t}`).first<{ n: number }>())!.n, 0, t); assert.equal(w.object('acc_ada').alarm, null);
+  await w.t.ok(sys, 'live.remove'); assert.ok(w.out.some((o) => o.url.endsWith('/revoke'))); for (const t of ['connections', 'log', 'devices', 'hooks', 'oauth']) assert.equal((await w.env.DB.prepare(`SELECT count(*) n FROM ${t}`).first<{ n: number }>())!.n, 0, t); assert.equal(w.object('acc_ada').alarm, null);
+  // (they're signed in until identity has forgotten them, so they're told once it has, and not before)
+  assert.deepEqual([s.closed, s.said.filter((n) => n.t === 'signed-out').length], [null, 0]); await w.t.ok(sys, 'live.end', { body: {} }); assert.equal(s.closed, 4001); assert.deepEqual(s.said.at(-1), { t: 'signed-out' }); assert.equal(w.object('acc_ada').alarm, null);
 });
 
 /* ---- a reading that’s stopped part way ---- */

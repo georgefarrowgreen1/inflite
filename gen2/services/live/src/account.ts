@@ -418,7 +418,7 @@ export class Account {
     await Promise.all([...new Set([...this.runs].map((r) => r.id))].map((id) => this.halt(id)));
     await Promise.all(rows.map(async (r) => { const c = connectorFor(this.d, r.id); if (c?.signIn.how !== 'oauth' || !r.secret) return; const k = await this.open(r).catch(() => null); if (k?.tokens) await revoke(this.env, this.d, c.signIn, k.tokens); }));
     await this.env.DB.batch(['connections', 'oauth', 'log', 'hooks', 'devices', 'once', 'moves', 'lost', 'missed', 'given_up', 'left_devices'].map((t) => this.env.DB.prepare(`DELETE FROM ${t} WHERE account = ?1`).bind(this.account)));
-    for (const s of this.ctx.getWebSockets()) { try { s.send(JSON.stringify({ t: 'signed-out' } satisfies LiveNote)); } catch { /* already gone */ } shut(s, 4001, 'signed out'); }
+    // (their streams stay open: they're still signed in until identity has forgotten them, which comes last, and `end` after it. Told any sooner, a page asks who it is, hears that it's still them, and goes on as if nothing had happened)
     await endRiding(this.env, this.account).catch((e) => broke('end:riding', e)); this.tokens.clear(); this.account = ''; await this.ctx.storage.deleteAll(); this.tables();
   }
 
