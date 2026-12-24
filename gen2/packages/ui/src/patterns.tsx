@@ -128,7 +128,7 @@ export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClose
     <div class="i-list" inert={covered}><main id="main" tabIndex={-1}>{children}</main></div>
     {pane && <section class="i-pane" id={paneOpen ? 'pane' : 'beside'} tabIndex={-1} data-open={paneOpen || undefined} aria-label={paneTitle ?? 'Details'} ref={side}
       onPointerDownCapture={(e) => { if (e.button === 0 && e.pointerType === 'mouse') use?.(); }} onClickCapture={() => use?.()} onKeyDownCapture={(e) => { if (/^(Page|Arrow|Home|End)/.test(e.key)) onScrollPane?.(); else if (!/^(Tab|Shift|Control|Alt|Meta|Escape)/.test(e.key)) use?.(); }} onWheel={onScrollPane} onTouchMove={onScrollPane} onFocusCapture={onScrollPane}>{paneOpen && onClosePane && <div class="i-back"><RoundButton glyph="back" label="Back" onClick={onClosePane} kind="plain" /></div>}{pane}</section>}
-    <nav class="i-dock" aria-label="Places" inert={covered}>{places.map((p) => <a key={p.id} href={p.href} aria-current={p.id === place ? 'page' : undefined}>{p.id === 'ask' ? <Orb /> : <Glyph name={p.id} />}{p.label}</a>)}</nav><Toasts /></div>;
+    <nav class="i-dock" aria-label="Places" inert={covered}>{places.map((p) => <a key={p.id} href={p.href} aria-current={p.id === place ? 'page' : undefined}>{p.id === 'ask' ? <Orb awake={p.id === place} /> : <Glyph name={p.id} />}{p.label}</a>)}</nav><Toasts /></div>;
 }
 /** An app by itself, at an address of its own: no places and no dock. What it has is beside it where there's room, and at the end of everything is the way to
  *  the rest of InFlite. `parts` are its other pages, and `kept` what's theirs in it, under `keptAs`. */
