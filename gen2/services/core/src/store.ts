@@ -324,6 +324,10 @@ export function patched(r: Row, p: Omit<ItemPatch, 'version'>, c: Ctx): Row {
     if (r.type === 'money' && p.data.trades !== undefined && !(d.trades as unknown[] | undefined)?.length && dataOf<'money'>(r).trades?.length) { if (p.data.units === undefined) d.units = 0; if (p.data.each === undefined) delete d.each; }
     n.data = JSON.stringify(d);
   }
+  // (a day it's left out is named by a time, or all day by its midnight anywhere: made one from the other, it's the same day)
+  if (r.type === 'event' && (r.starts === null) !== (n.starts === null) && p.data?.except === undefined) {
+    const d = dataOf<'event'>(n), zone = zoneOr(d.zone, c.actor.zone), to = n.starts; if (d.except?.length) n.data = JSON.stringify({ ...d, except: d.except.map((x) => r.starts === null ? to === null ? x : iso(instantOn(zone, x.slice(0, 10), timeAt(zone, to))) : `${dayAt(zone, ms(x))}T00:00:00.000Z`) });
+  }
   // (when to set off moves with it)
   if (r.type === 'event' && n.starts !== r.starts && r.starts !== null && p.data?.leave === undefined) { const d = dataOf<'event'>(n); if (d.leave) { if (n.starts === null) delete d.leave; else d.leave = iso(ms(d.leave) + n.starts - r.starts); n.data = JSON.stringify(d); } }
   return n;

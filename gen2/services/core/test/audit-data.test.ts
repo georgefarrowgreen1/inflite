@@ -48,3 +48,11 @@ test('once an account has gone, nothing another person did here can put back who
     const { item } = await core.ok(maya, 'journal.undo', { params: { id: journal } }); assert.ok(item?.type === 'event'); assert.equal(item.title, 'Dinner'); assert.deepEqual(item.data.poll!.options.map((o) => o.yes), [[maya.account], []]);
   });
 });
+test('a day a repeat is left out stays left out when it’s given a time, or made all day, wherever its clocks are', async () => {
+  const { core, make } = await stage(), zone = 'America/New_York', me = { ...ada, zone };
+  const seen = async (id: string) => (await core.ok(me, 'day.get', { query: { from: '2027-01-04', to: '2027-01-25' } })).days.filter((x) => x.moments.some((m) => m.item === id)).map((x) => x.date);
+  const all = await make(me, { type: 'event', title: 'Clinic', allDay: '2027-01-05', data: { zone, repeat: { every: 'week' }, except: ['2027-01-12T00:00:00.000Z'] } }); assert.deepEqual(await seen(all.id), ['2027-01-05', '2027-01-19']);
+  const { item: timed } = await core.ok(me, 'items.change', { params: { id: all.id }, body: { version: 1, starts: at('2027-01-05', '19:00', zone), ends: at('2027-01-05', '20:00', zone) } }); assert.deepEqual(await seen(all.id), ['2027-01-05', '2027-01-19']);
+  // (seven in the evening there is midnight in Greenwich)
+  await core.ok(me, 'items.change', { params: { id: all.id }, body: { version: timed.version, allDay: '2027-01-05' } }); assert.deepEqual(await seen(all.id), ['2027-01-05', '2027-01-19']);
+});
