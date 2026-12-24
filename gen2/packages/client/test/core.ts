@@ -36,11 +36,12 @@ export function core() {
 export function browser(server: { call: Call }, db: Db = memoryDb()) {
   const locks = new Map<string, Promise<unknown>>(), tabs: { hear: ((m: TabNote) => void)[]; at: number }[] = []; let n = 0;
   const lock = <T>(name: string, go: () => Promise<T>): Promise<T> => { const p = (locks.get(name) ?? Promise.resolve()).then(go, go); locks.set(name, p.catch(() => {})); return p; };
-  return { db, tab(o: Partial<StoreDeps> & { reachable?: () => boolean } = {}) {
+  const it = { db, /** nothing one tab says reaches another */ quiet: false, tab(o: Partial<StoreDeps> & { reachable?: () => boolean } = {}) {
     const me = { hear: [] as ((m: TabNote) => void)[], at: n++ }, said: string[] = []; let outs = 0; tabs.push(me);
-    const s = store({ db, call: server.call, lock, tabs: { post: (m) => { const c = structuredClone(m); for (const t of tabs) if (t !== me) for (const f of t.hear) queueMicrotask(() => f(c)); }, hear: (f) => { me.hear.push(f); } }, say: (t) => { said.push(t); }, out: () => { outs++; }, later: (go, ms) => { setTimeout(go, Math.min(ms, 5)); }, ...o });
+    const s = store({ db, call: server.call, lock, tabs: { post: (m) => { if (it.quiet) return; const c = structuredClone(m); for (const t of tabs) if (t !== me) for (const f of t.hear) queueMicrotask(() => f(c)); }, hear: (f) => { me.hear.push(f); } }, say: (t) => { said.push(t); }, out: () => { outs++; }, later: (go, ms) => { setTimeout(go, Math.min(ms, 5)); }, ...o });
     return Object.assign(s, { said, outs: () => outs });
   } };
+  return it;
 }
 export const until = async (what: () => unknown, ms = 1500) => { const end = Date.now() + ms; for (;;) { let v; try { v = await what(); } catch { v = false; } if (v) return v; if (Date.now() > end) throw new Error(`never: ${what}`); await new Promise((r) => setTimeout(r, 3)); } };
 export const rest = (ms = 20) => new Promise((r) => setTimeout(r, ms));
