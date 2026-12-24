@@ -88,6 +88,10 @@ test('the older Chat not answering, asking for a minute, or not knowing them any
   // Once it's all here, a bad day there doesn't make it unsure of what it has.
   await w.g.order({ area: 'chat', do: 'stop', after: 0 }); w.clock.at += 10 * MIN; const r = await w.once('maya'); assert.equal(r.state, 'checked'); assert.match((await w.moved('maya')).trouble!, /isn’t answering/);
 });
+test('the older Chat away for hours: it’s asked every ten minutes at most, and what hasn’t arrived just after is given its own few tries. Signed out, it’s an hour', async () => {
+  const w = await moving(), waits = async (n: number) => { const all: number[] = []; for (let i = 0; i < n; i++) { const r = await w.once('maya'); all.push(r.next! - w.clock.at); w.clock.at = r.next!; } return all; }; await w.g.order({ area: 'chat', do: 'stop', after: 0 }); assert.deepEqual(await waits(8), [1, 2, 4, 8, 10, 10, 10, 10].map((m) => m * MIN)); await w.g.order({ area: 'chat', do: 'stop', after: 0, as: '401' }); assert.equal((await waits(1))[0], HOUR);
+  await w.g.order({ area: 'chat', do: 'back' }); const r = await w.run('maya'); assert.equal(r.state, 'checked');
+});
 test('someone with nothing in the older Chat has nothing to bring, and that’s all of it', async () => {
   const w = await moving(), r = await bring(w.env, testActor({ account: 'acc_sam' }), () => w.clock.at), m = await w.api.ok(testActor({ account: 'acc_sam', via: 'system' }), 'chat.moving'); assert.deepEqual([r.state, r.next], ['checked', w.clock.at + DAY]); assert.deepEqual(m.there, m.here);
   assert.deepEqual(await bring({ ...w.env, GEN1: undefined } as unknown as Env, testActor({ account: 'acc_ivy' }), () => w.clock.at), { home: 'gen1', state: 'new', next: null, heard: [] });

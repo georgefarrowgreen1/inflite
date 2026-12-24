@@ -65,8 +65,8 @@ const SAID = {
   twice: 'You’ve talked here already with someone you also talked with in the older Chat, and the two can’t be made into one. Both are kept. Ask whoever runs InFlite to look at it.',
   short: 'Something from the older Chat hasn’t arrived yet. It tries again by itself.', stuck: 'Something from the older Chat hasn’t arrived, and trying again didn’t help. Ask whoever runs InFlite to look at it.',
 };
-/** How long to leave it, the longer it's been no use. */
-const pause = (tries: number) => Math.min(HOUR, MIN * 2 ** Math.min(6, Math.max(0, tries - 1)));
+/** How long to leave it, the longer it's been no use: no more than ten minutes while the older one's only away, as that passes by itself. */
+const pause = (tries: number, most = HOUR) => Math.min(most, MIN * 2 ** Math.min(6, Math.max(0, tries - 1)));
 
 /** Nobody they've a chat with is still to come, and might be writing to them there. */
 const allCome = async (db: D1Database, me: string) => !await db.prepare(`SELECT 1 AS x FROM members m JOIN chats c ON c.id = m.chat AND c.ended IS NULL JOIN members o ON o.chat = c.id AND o.left IS NULL AND o.account <> ?1 JOIN people p ON p.account = o.account WHERE m.account = ?1 AND m.left IS NULL AND ${NOT_COME} LIMIT 1`).bind(me).first();
@@ -103,12 +103,12 @@ export async function bring(env: Env, actor: Actor, now: () => number = Date.now
       if (!t) { await keep(db, m); return done(m, now(), f.home === 'here' ? told : []); } p.chats[keyFor(c)] = t; await keep(db, m);
     }
     const all = await count(db, me, s, p, f); Object.assign(m, { there: all.there, here: all.here, apart: all.apart }); p.open = false;
-    if (all.missing) { m.tries++; p.full = 0; return stop(m.tries < 4 ? 'short' : 'stuck', m.tries < 4 ? pause(m.tries) : f.been ? DAY : null, m.tries < 4 ? 'copying' : 'failed'); }
+    if (all.missing) { m.tries = m.trouble === SAID.down || m.trouble === SAID.signed || m.trouble === SAID.slow ? 1 : m.tries + 1; p.full = 0; return stop(m.tries < 4 ? 'short' : 'stuck', m.tries < 4 ? pause(m.tries) : f.been ? DAY : null, m.tries < 4 ? 'copying' : 'failed'); }
     if (p.whole === p.run) p.full = began;
     Object.assign(m, { state: 'checked', tries: 0, trouble: null, at: now() }); await keep(db, m); return done(m, now() + (late ? HOUR : EVERY), f.home === 'here' ? told : []);
   } catch (e) {
     m.tries++;
-    if (e instanceof Refused) { if (e.code === 'source_signed_out') return stop('signed', pause(m.tries)); if (e.code === 'slow_down') return stop('slow', Math.max(MIN, (e.extra.retry ?? 60) * 1000)); return stop('down', pause(m.tries)); }
+    if (e instanceof Refused) { if (e.code === 'source_signed_out') return stop('signed', pause(m.tries)); if (e.code === 'slow_down') return stop('slow', Math.max(MIN, (e.extra.retry ?? 60) * 1000)); return stop('down', pause(m.tries, 10 * MIN)); }
     // What isn't right won't be by itself. Until everyone's moved it waits for someone to look. After that it looks again each day, since people may still be writing there.
     if (e instanceof Odd || e instanceof Differs || e instanceof Twice) { broke('move.bring', e); return stop(e instanceof Odd ? 'odd' : e instanceof Twice ? 'twice' : 'differs', f.been ? DAY : null, 'failed'); }
     if (e instanceof Again) return stop('short', MIN); await keep(db, m).catch(() => {}); throw e;
