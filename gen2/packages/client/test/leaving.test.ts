@@ -31,3 +31,7 @@ test('a new report from a chat shows on the owner’s page while it’s open', a
   const server = core(), t = browser(server, memoryDb()).tab(); await t.signedIn(person()); let n = 0; server.refuse = (name) => { if (name !== 'chat.reports') return undefined; n++; return new CallFailed('broken'); };
   const off = t.route('chat.reports').use(); await until(() => n === 1); t.heard({ t: 'changed', kind: 'account' }); await until(() => n === 2); off();
 });
+test('what the older InFlite sends each morning is asked for again when it changes hands, and not at every turn of a connection', async () => {
+  const server = core(), t = browser(server, memoryDb()).tab(); await t.signedIn(person()); let n = 0, devices = 0; server.refuse = (name) => { if (name === 'push.list') devices++; else if (name === 'notices.older') n++; else return undefined; return new CallFailed('broken'); };
+  const offs = [t.route('notices.older').use(), t.route('push.list').use()]; await until(() => n === 1 && devices === 1); t.heard({ t: 'changed', kind: 'connections' }); await until(() => devices === 2); assert.equal(n, 1); t.heard({ t: 'changed', kind: 'account' }); await until(() => n === 2); for (const off of offs) off();
+});
