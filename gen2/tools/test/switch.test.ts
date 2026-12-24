@@ -340,11 +340,20 @@ const leaving = (o: { site?: Site; moves?: string; joins?: Record<string, string
 test('inflite.ai goes on with people’s things still there where what’s out makes each of them move, the owner has said so, and the older one can still be read', async () => {
   const x = leaving(), all = await x.found(); assert.deepEqual(await x.stop(), []); assert.match(all.find((f) => f.kind === 'note')!.what, /^3 people have things only in the older InFlite \(Notes, Files\)\. Each of them moves as they sign in\. The owner has said to go on all the same\. The older one has to go on running until nobody’s left\.$/); assert.deepEqual(await leaving({ without: 9 }).stop(), []); assert.deepEqual(await leaving({ site: next, rows: { "'found_at'": [{ at: NOW - 60_000 }] } }).stop(), [], 'practised as it’s done');
 });
+test('Astra’s things, which nothing moves yet, stay where Astra goes on using them: that’s said, and not waited for', async () => {
+  const files = leaving({ rows: { older_seen: [...seen({ notes: 2, files: 2, astra: 3 }), { part: 'anyone', n: 3, say: '', at: NOW - 60_000 }] } }); assert.deepEqual(await files.stop(), []); const notes = (await files.found()).filter((f) => f.kind === 'note').map((f) => f.what).join('\n');
+  assert.match(notes, /3 people have things only in the older InFlite \(Notes, Files\)\./, 'Astra isn’t said to move'); assert.match(notes, /Astra: 3’s Nothing moves it yet/);
+  // (with nothing else left there's nobody to be left behind, so no number's wanted)
+  const only = leaving({ without: undefined, rows: { older_seen: [...seen({ astra: 3 }), { part: 'anyone', n: 3, say: '', at: NOW - 60_000 }] } }); assert.deepEqual(await only.stop(), []); assert.match((await only.found()).map((f) => f.what).join('\n'), /Nothing moves it yet/);
+  assert.match((await leaving({ moves: 'diary:must', rows: { older_seen: [...seen({ files: 1, astra: 3 }), { part: 'anyone', n: 3, say: '', at: NOW - 60_000 }] } }).stop()).join(), /move their Files as they sign in/, 'and nothing else gets by with it');
+});
 test('and not without the owner’s word, past its day, or for more people than they said', async () => {
   const none = await leaving({ without: undefined }).stop(); assert.equal(none.length, 2); assert.match(none.join(), /Notes: 2’s[^]*Files: 2’s[^]*--without 3/, 'it says how many'); assert.match((await leaving({ without: 2 }).stop()).join(), /That’s 3 people, more than the 2 they said/);
   assert.match((await leaving({ until: NOW }).stop()).join(), /ended on 4 May/); assert.equal((await leaving({ until: NOW }).stop()).length, 2); assert.match((await leaving({ rows: { older_seen: seen({ files: 1 }) } }).stop()).join(), /How many people that is isn’t known/, 'a front door from before this can’t say');
 });
 test('nor where somebody’s part wouldn’t move as they sign in, or that can’t be read', async () => {
+  // (and it's said when only looking, with no number given, rather than first on the day)
+  assert.match((await leaving({ without: undefined, moves: 'diary:must' }).stop()).join(), /doesn’t make everyone move their Files as they sign in/);
   for (const [moves, says] of [[EACH.map((a) => `${a}:${a === 'files' ? 'all' : 'must'}`).join(), /doesn’t make everyone move their Files as they sign in/], [EACH.map((a) => `${a}:owner`).join(), /move their Notes and Files as they sign in/], ['', /Notes and Files/]] as const) { const no = await leaving({ moves }).stop(); assert.equal(no.length, 1); assert.match(no[0]!, says); }
   for (const moves of ['diary:must,files:owner,files:must', 'diary:must,files: must']) assert.match((await leaving({ moves }).stop()).join(), /move their Files/, `${moves}: as live itself reads it, which takes the first`);
   assert.deepEqual(await leaving({ moves: 'diary:must, files:must' }).stop(), [], 'only what somebody has left has to'); assert.match((await leaving({ given: false }).stop()).join(), /Whether what’s out makes everyone move couldn’t be read/);
