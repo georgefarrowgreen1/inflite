@@ -63,7 +63,7 @@ export function browserDb(name = 'inflite2', idb: IDBFactory = indexedDB): Db {
       const names = [...new Set([...clear, ...w.map((x) => x.in)])]; if (!names.length) return ok(); if (whose && !names.includes('meta')) names.push('meta');
       const tx = d.transaction(names, 'readwrite'); tx.oncomplete = () => ok(); tx.onabort = tx.onerror = () => no(tx.error ?? new Error('not kept'));
       const go = () => { for (const t of clear) tx.objectStore(t).clear(); into(tx, w); tx.commit?.(); }; if (!whose) return go();
-      const r = tx.objectStore('meta').get('account'); r.onsuccess = () => { if ((r.result ?? whose) !== whose) return; tx.objectStore('meta').put(whose, 'account'); go(); };
+      const r = tx.objectStore('meta').get('account'); r.onsuccess = () => { if ((r.result ?? whose) !== whose) return; try { tx.objectStore('meta').put(whose, 'account'); go(); } catch (e) { /* (thrown in here, nobody would hear of it) */ no(e as Error); tx.abort(); } };
     })),
   };
 }
