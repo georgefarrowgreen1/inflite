@@ -29,9 +29,9 @@ const clock = (s: number) => { const n = Math.round(s); return `${Math.floor(n /
 export const typedOf = (what: NumberName, v: number): string => what === 'run' ? clock(v * far()) : what === 'swim' ? clock(v) : String(Math.round(v * 10) / 10);
 /** "245 W", "168", "4:20 a km" */
 export const valueSaid = (what: NumberName, v: number): string => typedOf(what, v) + { ftp: ' W', heart: '', max: '', rest: '', weight: ' kg', height: ' cm', run: ` a ${longWay().one}`, swim: ' for 100 m' }[what];
-/** What they typed, as it's kept. Null when it isn't one. */
+/** What they typed, as it's kept: a run's to a tenth of a second, or a pace for a mile wouldn't come back as it was typed. Null when it isn't one. */
 export function readNumber(what: NumberName, said: string): number | null {
-  const t = said.trim().replace(',', '.'); if (paced(what)) { const m = /^(\d{1,2})(?:[:.](\d\d))?$/.exec(t); return !m || Number(m[2] ?? 0) > 59 ? null : Math.round((Number(m[1]) * 60 + Number(m[2] ?? 0)) / (what === 'run' ? far() : 1)); }
+  const t = said.trim().replace(',', '.'); if (paced(what)) { const m = /^(\d{1,2})(?:[:.](\d\d))?$/.exec(t); return !m || Number(m[2] ?? 0) > 59 ? null : Math.round((Number(m[1]) * 60 + Number(m[2] ?? 0)) / (what === 'run' ? far() : 1) * 10) / 10; }
   if (!/^\d+(\.\d+)?$/.test(t)) return null; return what === 'weight' ? Math.round(Number(t) * 10) / 10 : Math.round(Number(t));
 }
 /** Why it can't be kept, or null. */
