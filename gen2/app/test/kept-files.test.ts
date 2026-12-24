@@ -62,6 +62,14 @@ test('a full disk, and they go from here as room’s being made: it’s never ke
   const db = memoryFiles({ left: 10 }), a = doc('itm_a', { size: 5 }), b = doc('itm_b', { size: 8 }), x = world([a, b], db), h = await started(x); await h.wasOpened(a); assert.deepEqual(x.bytes(), ['itm_a']);
   const write = db.write; db.write = async (all) => { await write(all); if (all.every((p) => p.put === undefined)) { h.forget(); x.w.who = 'acc_tom'; } }; await h.wasOpened(b); await rest(); assert.deepEqual([...db.shelves.kept.keys(), ...db.shelves.bytes.keys()], []);
 });
+for (const how of ['as what’s here is first read', 'as it’s written down']) test(`a file being kept as they go, ${how}: nobody’s told of it, and it’s never on the next person’s shelf`, async () => {
+  const a = doc('itm_a'), db = memoryFiles(), x = world([a], db), { all, write } = db; let go = () => {}, on = false; const gate = new Promise<void>((ok) => { go = ok; }), h = x.open(); if (how.includes('written')) { await h.begin(); await rest(); db.write = async (w) => { await write(w); on = true; await gate; }; } else db.all = (async (s: never, w: never) => { const had = await all(s, w); if (!on) { on = true; await gate; } return had; }) as typeof all;
+  const going = h.keep(a); await rest(); assert.ok(on); x.w.who = 'acc_tom'; h.forget(); const his = h.begin(); go(); await going; await his; await rest(); assert.deepEqual(x.w.said, []); assert.equal(x.w.persisted, 0); assert.deepEqual([...db.shelves.kept.keys()].filter((k) => k.startsWith('acc_tom')), []);
+});
+test('and taking one off as they go is said to nobody', async () => {
+  const a = doc('itm_a'), db = memoryFiles(), x = world([a], db), h = await started(x); await h.keep(a); await rest(); x.w.said.length = 0; const { write } = db; let go = () => {}; const gate = new Promise<void>((ok) => { go = ok; }); db.write = async (w) => { await write(w); await gate; };
+  const going = h.takeOff(a); await rest(); x.w.who = 'acc_tom'; h.forget(); go(); await going; await rest(); assert.deepEqual(x.w.said, []); assert.deepEqual(x.kept(), []);
+});
 test('a full disk: what was only opened makes way; then the change before stays, and they’re told once', async () => {
   const room = { left: 10 }, a = doc('itm_a'), x = world([a, doc('itm_b', { size: 5 })], memoryFiles(room)), h = await started(x); await h.keep(a); await h.wasOpened(x.w.lib[1]!); await rest(); assert.deepEqual(x.bytes(), ['itm_a', 'itm_b']); assert.equal(room.left, 2);
   const a2 = doc('itm_a', { file: 'files/itm_a-2', size: 8 }); x.w.lib = [a2, x.w.lib[1]!]; await h.right(); await rest(); assert.deepEqual([x.bytes(), h.hereOf('itm_a')?.state], [['itm_a'], 'here']); assert.equal(room.left, 2);

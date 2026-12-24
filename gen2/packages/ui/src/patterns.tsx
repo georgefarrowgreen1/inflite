@@ -30,6 +30,8 @@ const toast = signal<Toast | null>(null); let toastTimer: ReturnType<typeof setT
 const used = (e: Event) => { const at = (e.target as Element | null)?.closest?.('.i-pane, .i-list, .i-side'); if (at) inPane = at.classList.contains('i-pane'); };
 /** A receipt that passes: one line, with Undo when there's a way back. It stays while focus or a pointer is on it. */
 export function say(text: string, undo?: () => void, undoLabel = 'Undo') { clearTimeout(toastTimer); toast.value = { id: ++toastId, text, undo, undoLabel, pane: inPane }; toastTimer = setTimeout(() => { toast.value = null; }, undo ? 9000 : 5000); }
+/** Takes down what's been said, as whoever it was said to has gone. */
+export const unsay = () => { toast.value = null; };
 /** (nothing behind an open sheet can be seen well or touched, so the last one opened says what's happened since) */
 const over = signal<object[]>([]);
 export function Toasts({ sheet }: { sheet?: boolean }) {

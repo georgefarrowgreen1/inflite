@@ -105,7 +105,10 @@ const C = 'cht_1', same = async (m: Sent) => m;
 test('reading a chat takes its notices away: a message’s, a mark’s and an answer’s go; one that didn’t go stays, and so does another chat’s', async () => {
   const s = worker(same), put = async () => { for (const [tag, url] of [[C, `/people/chat/${C}`], ['msg_mark', `/people/chat/${C}?at=msg_mark`], ['msg_answer', `/people/group/${C}?at=msg_answer`], [`later ${C}`, `/people/chat/${C}`], ['cht_12', '/people/chat/cht_12'], ['day', '/day'], ['ask acc_tom', '/people']]) await s.push({ title: 'Tom', body: 'x', tag, url }); };
   await put(); assert.equal(s.up.length, 7); await s.told({ t: 'read', chats: [C] }); assert.deepEqual(s.up, ['ask acc_tom', 'cht_12', 'day', `later ${C}`]);
-  await put(); await s.told({ t: 'out' }); assert.deepEqual(s.up, ['day', `later ${C}`], 'with nobody here, nothing of what was said to them is'); await s.told({ t: 'read' }); await s.told(null); assert.equal(s.up.length, 2);
+  await put(); await s.told({ t: 'out' }); assert.deepEqual(s.up, [`later ${C}`], 'with nobody here, nothing of what was said to them is'); await put(); await s.told({ t: 'read' }); await s.told(null); assert.equal(s.up.length, 7);
+});
+test('signed out, nothing said to them is left up, whatever it was about', async () => {
+  const s = worker(same); for (const [tag, url] of [[C, `/people/chat/${C}`], ['rem_1', '/item/evt_1'], ['mail_1', '/mail/t_1'], ['', '/day']]) await s.push({ title: 'Lunch, 13:00', body: 'x', tag, url } as never); assert.equal(s.up.length, 4); await s.told({ t: 'out' }); assert.deepEqual(s.up, []);
 });
 test('they’re shown in the order they came, though the first one’s words took longer', async () => {
   const s = worker(async (m) => { await nap(m.body === '1' ? 60 : 0); return m; }), of = (body: string, tag = C) => s.push({ title: 'Tom', body, tag, url: `/people/chat/${tag}` }); await Promise.all([of('1'), of('2'), of('3', 'cht_2')]); assert.deepEqual(s.all, ['Tom: 3', 'Tom: 1', 'Tom: 2']); assert.deepEqual(s.up, [C, 'cht_2']); assert.equal(new Set(s.ran).size, 1);

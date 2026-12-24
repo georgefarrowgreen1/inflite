@@ -12,6 +12,7 @@ import { drawnOf, hardSaid, levelsFor, readOf, sizeOf, usedOf, type Kept, type U
 import { isOpen } from '../../parts/item.tsx';
 import { useNow } from '../../parts/now.ts';
 import { Failed, Gone, NeedsConnection, NoMatch, Older, Ready } from '../../parts/state.tsx';
+import { staying } from '../../parts/still-you.ts';
 import { addDays, cap, dayShort, instantOn, isDay } from '../../parts/words.ts';
 import { Top } from './top.tsx';
 import { KINDS, draftFrom, foundSaid, isKind, shownOf, whichOf } from './workout-draft.ts';
@@ -39,7 +40,7 @@ const Group = ({ name, all, used }: { name: string; all: Kept[]; used: Used }) =
 /** A file becomes one that's being written, so that it's looked at before it's kept. */
 function BringIn() {
   const doing = useDoing();
-  const bring = ([file]: File[]) => { if (file) void doing.run(async () => { const { workout } = await call('workouts.read', { query: { name: file.name.slice(-255) }, body: file }); const now = Date.now(); await kept.set(whichOf({ file: 'yes' }), draftFrom(workout, 'file', now)); go(`/fitness/workouts/new?file=${now}`); }); };
+  const bring = ([file]: File[]) => { if (file) void doing.run(async () => { const still = staying(), { workout } = await call('workouts.read', { query: { name: file.name.slice(-255) }, body: file }); if (!still()) return; const now = Date.now(); await kept.set(whichOf({ file: 'yes' }), draftFrom(workout, 'file', now)); go(`/fitness/workouts/new?file=${now}`); }); };
   return <><FileButton accept=".zwo,.erg,.mrc,.fit" glyph="file" disabled={!!doing.busy || !online.value} onPick={bring}>{doing.busy ? 'Reading it' : 'Bring one in'}</FileButton><NeedsConnection>Bringing a file in needs a connection.</NeedsConnection><Trouble of={doing.error} /></>;
 }
 

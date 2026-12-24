@@ -46,7 +46,7 @@ import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import type { AnswerOf, Item, RouteName } from '@inflite/contract';
 import { CallFailed, addressOf, caller, failed, keyOf, live, openDb, store, type Args, type Ask, type Change, type Extra, type RouteOptions, type Store, type TabNote } from '@inflite/client';
-import { say, typedHere } from '@inflite/ui'; import type {} from '@inflite/ui/opening.ts';
+import { say, typedHere, unsay } from '@inflite/ui'; import type {} from '@inflite/ui/opening.ts';
 import { load, loadWith, look } from './load.ts';
 import type { Far, To } from './parts/files-going.ts';
 export { addressOf, CallFailed, failed, messages, newId, patched, type Change, type Patch, type Problem, type Me } from '@inflite/client';
@@ -68,8 +68,8 @@ shop = store({
   tabs: { post: (m) => channel?.postMessage(m), hear: (f) => channel?.addEventListener('message', (e: MessageEvent<TabNote>) => f(e.data)) },
   out(whose, how) { state.value = 'out'; stream.stop(); void emptied(); if (whose && how) void filesLeft(whose, how); },
 });
-/** This browser's own address for notifications is ended, as it was for whoever's gone. */
-const hushed = () => void navigator.serviceWorker?.getRegistration().then(async (r) => { await (await r?.pushManager?.getSubscription())?.unsubscribe(); }).catch(() => {});
+/** This browser's own address for notifications is ended, as it was for whoever's gone, and what was said to them is taken down (public/sw.js). */
+const hushed = () => void navigator.serviceWorker?.getRegistration().then(async (r) => { r?.active?.postMessage?.({ t: 'out' }); await (await r?.pushManager?.getSubscription())?.unsubscribe(); }).catch(() => {});
 /** What the first generation's modules and Hive keep on this device for whoever is signed in, and its way of being told things.
  *  (Hive's model and settings are the device's own.) */
 async function emptied() {
@@ -163,7 +163,9 @@ addEventListener('online', () => { shop.reached(true); void shop.flush(); stream
 addEventListener('offline', () => { shop.reached(false); stream.stop(); });
 /** Signed in, here or in another tab: `me` says who. */
 me.subscribe((who) => {
-  if (!who || state.peek() === 'in') return; state.value = 'in'; stream.start();
+  // (gone, if only to make way for somebody else who's found to be here. What was said to them, and its Undo, go too)
+  if (!who) { unsay(); if (state.peek() === 'in') { state.value = 'out'; stream.stop(); } return; }
+  if (state.peek() === 'in') return; state.value = 'in'; stream.start();
   // (what was on its way up goes on, and what's kept here is put right)
   if (filed.has('going')) void load.later(() => import('./parts/uploads.ts')).catch(() => {}); if (anyFiled()) void load.later(() => import('./parts/kept-files.ts')).catch(() => {});
 });
