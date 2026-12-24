@@ -1,7 +1,7 @@
 // The page's end of the iPhone app's bridge: what it sends is what the app's own tests take (ios/Fixtures/bridge.json), what it
 // does with what comes back, and that an ordinary browser never notices.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { join } from 'node:path';
-import { HELLO, app, at, bridge, fresh, me, online, plug, settle, signIn, state } from './native-world.ts';
+import { CallFailed, HELLO, app, at, bridge, fresh, me, online, plug, settle, signIn, state } from './native-world.ts';
 import { NewItem } from '@inflite/contract';
 import type { Asks, FromApp, Hello, ToSeal } from '../src/native.ts';
 // (after the world is in place)
@@ -57,6 +57,16 @@ test('a ride that was shared goes the way every ride does: all of it, once, and 
   files.push({ id: id(1), name: 'a.fit', bytes: bytes(9, 1) }); at.full = true; await begin(); assert.equal(app.asked('files.done').length, 0); at.full = false; app.says({ t: 'shares' }); await settle(); await settle(); assert.equal(at.sent.length, 1); assert.equal(files.length, 0); await fresh();
   // (an older app isn't asked, nor is anybody else's phone)
   files.push({ id: id(1), name: 'a.fit', bytes: bytes(9, 1) }); app.hello.waiting = 1; await signIn(); assert.equal(app.asked('files.take').length, 0); await fresh(); files.push({ id: id(1), name: 'a.fit', bytes: bytes(9, 1) }); app.hello.can = { ...app.hello.can, ride: true }; app.hello.waiting = 1; await signIn({ fresh: false }); assert.equal(app.asked('files.take').length, 0, 'no pass, so whoever shared it isn’t known to be here'); await fresh();
+});
+test('a ride shared while their Fitness is in the older InFlite stays with the app, which is said once, and goes in when it’s here', async () => {
+  const id = (n: number) => share(n).id, file = (n: number) => ({ id: id(n), name: `${n}.fit`, bytes: Uint8Array.from([1, 2, n]) }), begin = async () => { app.hello.can = { ...app.hello.can, ride: true }; app.hello.waiting = app.waiting(); await signIn(); await settle(); }, again = async () => { app.says({ t: 'shares' }); await settle(); await settle(); };
+  for (const home of ['older', 'moving']) {
+    at.answers['fitness.get'] = () => ({ home }); app.files.push(file(1)); if (home === 'moving') app.files.push(file(2)); await begin(); await again(); const n = app.files.length;
+    assert.equal(at.sent.length, 0); assert.equal(app.asked('files.read').length, 0); assert.equal(app.asked('files.done').length, 0); assert.equal(await native.stillHere(), n, 'signing out says it would go'); assert.deepEqual(at.said.filter((x) => /kept in the app/.test(x)), [`${n === 1 ? '“1.fit” is' : '2 training files are'} kept in the app until your Fitness has moved here from the older InFlite`]);
+    at.answers['fitness.get'] = () => ({ home: 'here' }); await again(); assert.equal(at.sent.length, n); assert.equal(app.files.length, 0); assert.equal(app.asked('files.done').length, n); await fresh();
+  }
+  // (nobody can be reached, so it isn't known: this device takes it, as it does any ride)
+  at.answers['fitness.get'] = () => { throw new CallFailed('offline'); }; app.files.push(file(1)); await begin(); assert.equal(at.sent.length, 1); await fresh();
 });
 test('the app may send someone to a screen, and nowhere else', async () => {
   await signIn(); const go = F.events.find((e) => e.t === 'go')!; app.says(go); assert.deepEqual(at.went, [go.url]); at.went = [];

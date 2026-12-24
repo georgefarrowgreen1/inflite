@@ -5,7 +5,9 @@ import { isHalf } from '@inflite/client'; import { lostBy, lostTitle } from '../
 const src = resolve(import.meta.dirname, '../src'), all = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)).map((f) => [f.replaceAll('\\', '/'), readFileSync(join(src, f), 'utf8')] as const), waits = readFileSync(join(src, 'parts/waits.ts'), 'utf8');
 test('everything a device keeps as a draft is either sent by itself, wherever InFlite is opened, or is something they’re told only they can finish', () => {
   // (Chat's own are in a store of its own, and go from every device)
-  const names = new Set(all.flatMap(([f, text]) => /^(chat|left)\//.test(f) ? [] : [...text.matchAll(/['`](draft:[\w:-]*|route\.draft)/g)].map((m) => m[1]!))); names.delete('draft:'); assert.ok(names.has('draft:pacing') && names.has('route.draft'), [...names].join());
+  const names = new Set(all.flatMap(([f, text]) => /^(chat|left)\//.test(f) ? [] : [...text.matchAll(/['`](draft:[\w:-]*|route\.draft)/g)].map((m) => m[1]!))); names.delete('draft:');
+  // (and what's counted before signing out by a name of its own: UNSENT, in packages/client/src/store.ts)
+  const unsent = /UNSENT = \/\^\((.*)\)\/;/.exec(readFileSync(resolve(src, '../../packages/client/src/store.ts'), 'utf8'))![1]!; for (const [, n] of unsent.matchAll(/([a-z\\.]+)\$/g)) names.add(n!.replaceAll('\\', '')); assert.ok(names.has('money.plan') && names.has('mail.post'), unsent); assert.ok(names.has('draft:pacing') && names.has('route.draft'), [...names].join());
   for (const n of names) { if (isHalf(n) || isHalf(`${n}x`)) continue; assert.ok(waits.includes(`'${n}'`), `${n} is kept on the device: it’s sent by something in parts/waits.ts, or it’s half written (HALF in packages/client/src/store.ts, and parts/half.ts)`); }
   // (and what sends each is asked to before anyone signs out)
   for (const [, path] of waits.matchAll(/import\('(?:\.\.\/|\.\/)([^']+)'\)/g)) { const f = all.find(([name]) => name.endsWith(path!))!; assert.ok(/onFlush\(/.test(f[1]) || path === 'post.ts', path); }

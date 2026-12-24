@@ -17,6 +17,7 @@ const cloud = (site: Site, over: Record<string, ReturnType<typeof said>> = {}) =
     if (line.startsWith('secret list')) return json([...site.services[service]!.secrets?.required ?? [], ...['GOOGLE', 'MICROSOFT', 'STRAVA', 'WAHOO'].flatMap((k) => [`${k}_ID`, `${k}_SECRET`]), 'APNS_KEY_ID', 'APNS_KEY'].map((name) => ({ name, type: 'secret_text' })));
     if (line === 'versions list --json --config wrangler-router.jsonc' && service === '../tools/older') return json([{ id: 'a', annotations: { 'workers/message': ROUTER } }]);
     if (line === 'versions list --json' && service === '../tools/older') return json([{ id: 'a', annotations: { 'workers/message': STAND } }, { id: 'b', annotations: {} }]);
+    if (/^deployments status --name \S+ --json$/.test(line)) return json({ versions: [{ version_id: 'v', percentage: 100 }] });
     if (line.startsWith('email routing')) return said(`${site.services.mail!.vars.MAIL_DOMAIN !== 'inflite.ai' ? rule(site) : 'No custom routing rules found.\n'}\nCatch-all rule: enabled, action: worker:inflite-email`);
     if (line.startsWith('email sending')) return said(sending(...[...new Set([site.services.mail!.vars.MAIL_DOMAIN!, site.services.mail!.vars.HOME_DOMAIN!])].map((d): [string, 'yes'] => [d, 'yes'])));
     throw new Error(`Nothing should ask for: ${line}`);
@@ -40,7 +41,7 @@ test('with everything in place, nothing is missing', async () => {
   for (const name of ['live', 'next']) { const site = named(name), { found } = await seen(site); assert.deepEqual([...of(found, 'release'), ...of(found, 'open'), ...of(found, 'later')], [], name); assert.match(words(site, found), /Nothing’s missing/); }
 });
 test('it only ever reads', async () => {
-  for (const name of ['live', 'next']) for (const a of (await seen(named(name))).asked) assert.match(a, /^(whoami|versions list --json|queues info|d1 list|secret list|email routing rules list|email sending list|d1 execute \S+ --remote --json --command SELECT )/, a);
+  for (const name of ['live', 'next']) for (const a of (await seen(named(name))).asked) assert.match(a, /^(whoami|versions list --json|deployments status --name \S+ --json$|queues info|d1 list|secret list|email routing rules list|email sending list|d1 execute \S+ --remote --json --command SELECT )/, a);
 });
 test('a first look says what to make, and how, before a release can go out', async () => {
   const site = siteOf('next'), { found } = await seen(site, { over: { 'queues info': said('Queue "x" does not exist.', false), 'd1 list': json([]), 'secret list': gone } }), stops = found.filter((f) => f.kind === 'release');
@@ -56,6 +57,11 @@ test('staging says when what stands in for the first generation isn’t there, a
   let how = ''; await send(siteOf('next'), { say: (l) => { how += l; } }); assert.ok(how.includes(`deploy --message "${STAND}"`), 'and that’s what it’s sent as');
   const alone = await seen(named('next'), { over: { [`${at} --config`]: gone } }); assert.deepEqual(of(alone.found, 'release'), ['The practice router isn’t on staging, and the route planner there is joined to it.']); assert.ok(how.includes(`--message "${ROUTER}"`));
   const live = await seen(named()); assert.ok(!live.asked.some((a) => a.includes('tools/older'))); assert.ok(!live.found.some((f) => /stand-in/.test(f.what)));
+});
+test('a Worker of the first generation’s that something here is joined to, and that isn’t there, stops a release before anything’s changed', async () => {
+  const at = 'web deployments status --name inflite-next --json', { found, asked } = await seen(named(), { over: { [at]: gone } }), stops = found.filter((f) => f.kind === 'release'); assert.deepEqual(stops.map((f) => f.what), ['The Worker inflite-next isn’t there, and doors is joined to it.']); assert.match(stops[0]!.how!, /don’t make one/);
+  assert.deepEqual(asked.filter((a) => a.startsWith('deployments')).map((a) => a.split(' ')[3]).sort(), ['inflite', 'inflite-apps', 'inflite-email', 'inflite-next', 'inflite-routing'], 'each once, and none of InFlite 2’s own: those are what’s being sent');
+  assert.deepEqual(of((await seen(named(), { over: { [at]: said('fetch failed', false) } })).found, 'unsure'), ['Whether the Worker inflite-next is there.']); assert.ok(!(await seen(named('next'))).asked.some((a) => a.startsWith('deployments')), 'staging’s stand-in is looked for by itself');
 });
 test('one secret missing is named, with where it goes', async () => {
   const { found } = await seen(named(), { over: { 'web secret list': json([]) } }); assert.deepEqual(found.filter((f) => f.kind === 'release'), [{ kind: 'release', what: 'GEN2_KEY isn’t set for web.', how: 'In services/web: npx wrangler secret put GEN2_KEY --env=""' }]);

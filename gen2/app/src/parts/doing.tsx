@@ -2,7 +2,7 @@
 // passing receipt would be missed.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button } from '@inflite/ui';
-import { failed, load, refresh, type CallFailed } from '../data.ts';
+import { failed, load, online, refresh, type CallFailed } from '../data.ts';
 
 export interface Doing { /** what's being done, by the name it was given */ busy: string; error: CallFailed | null; run<T>(go: () => Promise<T>, name?: string): Promise<{ ok: true; got: T } | { ok: false }>; clear(): void }
 /** `run` does nothing while something else is being done, and never throws. */
@@ -21,6 +21,8 @@ export function useLatest<T>(save: (v: T) => Promise<unknown>): { shown: T | nul
   const run = async () => { if (going.current) return; going.current = true; try { while (next.current) { const { v } = next.current; next.current = null; await save(v); } } catch (e) { next.current = null; fail(failed(e)); } finally { going.current = false; show(null); } };
   return { shown: shown && shown.v, error, put(v) { next.current = { v }; show({ v }); fail(null); void run(); } };
 }
+/** Whether this device has no connection. One call that's lost says there's none, and signed out nothing else asks and finds there is: so if the device thinks it has one, they can try. */
+export const cut = (): boolean => !online.value && !navigator.onLine;
 /** What went wrong, unless it's about a field that says so itself. */
 export const Trouble = ({ of, but = [] }: { of: CallFailed | null; but?: string[] }) => !of || (of.field && but.includes(of.field)) ? null : of.field === 'first' ? <AddFirst said={of.message} /> : <Banner tone="bad">{of.message}</Banner>;
 /** They've nothing to confirm with, now that the older account they came from has gone. Their first passkey can be added here, and then what they asked for can be done. */

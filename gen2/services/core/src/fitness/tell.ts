@@ -4,7 +4,8 @@ import type { Session } from '@inflite/contract';
 import type { Ctx } from '../env.ts';
 import { cap, clip, count, distanceOf, lengthOf, listOf, sentence } from '../views/say.ts';
 import { DAY, HOUR, dayAt, instantOn, startOf, addDays, zoneOr } from '../views/when.ts';
-import { ALIVE, bestName } from './activities.ts';
+import { bestName } from './activities.ts';
+import { unbinned } from './alone.ts';
 import type { Told } from './plan.ts';
 import { bestTime } from './sessions.ts';
 
@@ -24,8 +25,8 @@ interface Came { id: string; title: string; start: number; seconds: number; metr
 const WORTH = "CASE WHEN b.kind = 'power' THEN CASE b.at WHEN 1200 THEN 0 WHEN 3600 THEN 1 WHEN 300 THEN 2 WHEN 600 THEN 3 WHEN 60 THEN 4 WHEN 1800 THEN 5 ELSE 9 END ELSE CASE b.at WHEN 42195 THEN 0 WHEN 21097 THEN 1 WHEN 10000 THEN 2 WHEN 5000 THEN 3 WHEN 1609 THEN 4 ELSE 9 END END", SOME = 5;
 /** "Your best 20 minutes this year", when there are enough others this year for it to mean something. */
 async function bestOf(db: D1Database, me: string, a: Came): Promise<string | null> {
-  const r = await db.prepare(`SELECT b.kind, b.at, ${WORTH} AS worth FROM fit_bests b WHERE b.item = ?1 AND b.kind IN ('power', 'distance') AND ${WORTH} < 9 AND (SELECT count(*) FROM fit_bests o WHERE o.account = ?2 AND o.sport = b.sport AND o.kind = b.kind AND o.at = b.at AND o.day >= ?3 AND o.item <> b.item AND ${ALIVE('o')}) >= ?4
-    AND NOT EXISTS (SELECT 1 FROM fit_bests o WHERE o.account = ?2 AND o.sport = b.sport AND o.kind = b.kind AND o.at = b.at AND o.day >= ?3 AND o.item <> b.item AND (b.kind = 'power' AND o.value >= b.value OR b.kind = 'distance' AND o.value <= b.value) AND ${ALIVE('o')}) ORDER BY worth LIMIT 1`).bind(a.id, me, `${a.day.slice(0, 4)}-01-01`, SOME).first<{ kind: string; at: number }>(), name = r && bestName(r.kind, r.at);
+  const r = await db.prepare(`SELECT b.kind, b.at, ${WORTH} AS worth FROM fit_bests b WHERE b.item = ?1 AND b.kind IN ('power', 'distance') AND ${WORTH} < 9 AND (SELECT count(*) FROM fit_bests o WHERE o.account = ?2 AND o.sport = b.sport AND o.kind = b.kind AND o.at = b.at AND o.day >= ?3 AND o.item <> b.item AND ${unbinned('o.item')}) >= ?4
+    AND NOT EXISTS (SELECT 1 FROM fit_bests o WHERE o.account = ?2 AND o.sport = b.sport AND o.kind = b.kind AND o.at = b.at AND o.day >= ?3 AND o.item <> b.item AND (b.kind = 'power' AND o.value >= b.value OR b.kind = 'distance' AND o.value <= b.value) AND ${unbinned('o.item')}) ORDER BY worth LIMIT 1`).bind(a.id, me, `${a.day.slice(0, 4)}-01-01`, SOME).first<{ kind: string; at: number }>(), name = r && bestName(r.kind, r.at);
   return name ? `Your ${r.kind === 'power' ? 'best' : 'fastest'} ${name.replace(/^1 min$/, 'minute').replace(/ min$/, ' minutes').replace(/^1 h$/, 'hour')} this year` : null;
 }
 /** Something they did has come in and been worked out. Said once, for what ended in the last day, and not to someone who has just put it in themselves. */

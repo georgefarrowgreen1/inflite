@@ -12,7 +12,7 @@ From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: 
    (cd .. && npm ci) && npm ci
    ```
 
-2. Two queues and five databases (a sixth, for practising with, is step 8):
+2. Two queues and six databases (one more, for practising with, is step 8):
 
    ```sh
    npx wrangler queues create inflite2-next-jobs
@@ -20,7 +20,7 @@ From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: 
    for d in identity core mail chat live doors; do npx wrangler d1 create inflite2-next-$d; done
    ```
 
-   They’re found by name, so nothing it offers to add to a file is needed. The file stores and the key store make themselves. Where staging was made before 2.2, only `chat` is new: make that one before 2.2 is sent.
+   They’re found by name, so nothing it offers to add to a file is needed. The file stores and the key store make themselves. Where staging was made earlier, only these are new: `chat`, made before 2.2 is sent, and `doors`, made before 2.5 is (`npx wrangler d1 create inflite2-next-doors`).
 
    The status page has a database and secrets of its own, and is sent by itself. From 2.2.1 the front door is joined to it, so send it before step 5: [the status page](status.md).
 
@@ -245,6 +245,27 @@ The real router is slower, sleeps, and does two things at once. Send the practic
 ```
 
 `--var TURNS:0` is the real one before its own change ([going live](going-live.md), section 9): the ways are the same, and nothing says a turn. Send it again with none of these to put it back.
+
+## Practise 2.5
+
+2.5.1 goes live while `inflite.ai` is still the older InFlite’s ([going live](going-live.md), section 3, “2.5.1”), so it’s practised like that: no address is given, and nobody’s brought. From 2.4.2 on staging, in this order:
+
+```sh
+npx wrangler d1 create inflite2-next-doors     # once
+node tools/practice.mjs send --env next --go   # the stand-in and the practice router: 2.5’s are different
+npm run release -- next --go
+```
+
+The stand-in has addresses of its own from 2.5, and their certificates can take ten minutes. Nothing in this practice waits for them.
+
+1. **Before**, on 2.4.2, as somebody with something of every kind, on a computer and a phone: write down how many there are of each. Change a few things with no connection, and leave them waiting. Leave a tab open on Day, one on a note, and one with something half typed.
+2. **Up to 2.5.1.** Everything’s there, and as many. Each open tab goes over by itself or asks, and what was half typed isn’t lost. What waited arrives, once.
+3. As somebody new: accept an invitation, and make a passkey. Then sign out, and in with it. Sign in on another device by its code and number.
+4. As somebody with an address that’s been shown to be theirs, and no other way in, come in with a code by email. Nobody can take away their own last way in, so it’s taken from an invented person in staging’s database, `inflite2-next-identity`: their rows in `passkeys` and `wraps`. Before that, have whoever runs staging make a way in for them, and stop it from the email that says so.
+5. Each page that’s new: `/contact`, signed in and out; `/privacy`; `/status`; “I can’t get in” and all it offers; Settings, Assistants and tools, once a token has been used; and, as whoever runs staging, Settings, People, a person there, a message from the contact page, and the page about the older InFlite. “Stop using it” can’t be pressed.
+6. **Back to 2.4.2.** `node tools/release.mjs next --back FILE`, from the copy of 2.5.1. Everything from step 1 is there, a change can be made, and the pages of step 5 are gone without anything breaking. A tab that was open on one of them says there’s no such page.
+7. **Up again.** What was changed in between is there, once, and what the contact page brought is there to read.
+8. **Last, as it can hold staging at 2.5.1 for 30 days:** as whoever runs staging, make a link for somebody with a sealed note and a recovery key, and use it a day later on a device that’s never been theirs. Say you’ve neither, and start with a new key: there’s another day’s wait, as they’ve been here lately. See that the note is still locked, and that `--back` says no and why. Then use the earlier key with the recovery key: the note opens, and `--back` would go again.
 
 ## Practise giving it the older addresses
 

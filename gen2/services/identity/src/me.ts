@@ -118,11 +118,12 @@ export const me = {
    *  keep an account that's half gone, and named each day until they have. (One marked by the version before 2.1, for an older account that had
    *  gone, isn't named, and the next sweep lets them back in) */
   async 'identity.gone'(c: C<'identity.gone'>) {
-    const now = c.now.getTime(), [, r] = await c.env.DB.batch<{ id: string }>([
+    const now = c.now.getTime(), [, r] = await c.env.DB.batch<{ id: string; never: number }>([
       c.env.DB.prepare("UPDATE accounts SET gone = ?1 WHERE leaves <= ?1 AND leaves_told <= ?1 - ?2 AND gone IS NULL AND EXISTS (SELECT 1 FROM ran WHERE what = 'sweep' AND at >= ?1 - ?3)").bind(now, TOLD, MISSED),
-      c.env.DB.prepare(`SELECT id FROM accounts WHERE gone IS NOT NULL AND ${GOES} ORDER BY gone LIMIT 500`),
+      c.env.DB.prepare(`SELECT id, waiting IS NOT NULL AS never FROM accounts WHERE gone IS NOT NULL AND ${GOES} ORDER BY gone LIMIT 500`),
     ]);
-    return { accounts: r!.results.map((a) => a.id) };
+    // (said of each every night until they've gone, so that however far removing them had come, it's finished the way it began)
+    return { accounts: r!.results.map((a) => a.id), never: r!.results.filter((a) => a.never).map((a) => a.id) };
   },
 };
 export const actors = {

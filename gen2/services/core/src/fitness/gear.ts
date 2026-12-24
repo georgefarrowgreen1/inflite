@@ -3,14 +3,14 @@ import { Refused, type Gear, type Sport } from '@inflite/contract';
 import { together, type Handlers } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { dayAt, zoneOr } from '../views/when.ts';
-import { unsaid } from './alone.ts';
+import { unbinned, unsaid } from './alone.ts';
 import type { Asking } from './form.ts';
 
 type Data = Pick<Gear, 'weight' | 'cda' | 'crr'> & Partial<Pick<Gear, 'usual' | 'began' | 'look'>>; interface Kept { id: string; account: string; kind: Gear['kind']; name: string; data: string; since: string | null; retired: string | null }
 const MOST = 100, GONE = 'That isn’t here any more.';
 /** All of it, or one: what's in use first, by name, then what's been retired. */
 export async function gearOf(c: Asking, id?: string): Promise<Gear[]> {
-  const { results } = await c.env.DB.prepare(`SELECT g.*, u.count, u.metres, u.last FROM fit_gear g LEFT JOIN (SELECT a.gear, count(*) AS count, sum(a.metres) AS metres, max(a.day) AS last FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND a.gear IS NOT NULL AND i.deleted IS NULL${unsaid(c.actor, 'a.item')} GROUP BY a.gear) u ON u.gear = g.id WHERE g.account = ?1 AND (?2 IS NULL OR g.id = ?2) ORDER BY g.retired IS NOT NULL, g.name COLLATE NOCASE, g.id`).bind(c.actor.account, id ?? null).all<Kept & { count: number | null; metres: number | null; last: string | null }>();
+  const { results } = await c.env.DB.prepare(`SELECT g.*, u.count, u.metres, u.last FROM fit_gear g LEFT JOIN (SELECT a.gear, count(*) AS count, sum(a.metres) AS metres, max(a.day) AS last FROM fit_activities a WHERE a.account = ?1 AND a.gear IS NOT NULL AND ${unbinned('a.item')}${unsaid(c.actor, 'a.item')} GROUP BY a.gear) u ON u.gear = g.id WHERE g.account = ?1 AND (?2 IS NULL OR g.id = ?2) ORDER BY g.retired IS NOT NULL, g.name COLLATE NOCASE, g.id`).bind(c.actor.account, id ?? null).all<Kept & { count: number | null; metres: number | null; last: string | null }>();
   return results.map((g) => { const { usual = [], began = 0, look = [], ...d } = JSON.parse(g.data) as Data, distance = Math.round(began + (g.metres ?? 0)); return { id: g.id, kind: g.kind, name: g.name, ...d, usual, began, look, retired: g.retired, distance, count: g.count ?? 0, last: g.last, due: g.retired ? [] : look.filter((l) => l.every > 0 && distance - l.done >= l.every).map((l) => l.name) }; });
 }
 export const gearViews: Pick<Handlers<'core', Env>, 'gear.list' | 'gear.set' | 'gear.remove'> = {
