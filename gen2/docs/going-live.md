@@ -186,7 +186,7 @@ A Worker that isn’t there yet, as `inflite2-doors` isn’t, is made as it’s 
 
 1. **Builder.** On staging: make the database, then send the stand-in again, since it has changed ([staging](staging.md)), and only then the release. The first lines of the release say whether the sign-in it uses can read what’s laid over the older addresses. If they say it can’t, give that sign-in **Zone: Read** and **Workers Routes: Edit** for `inflite.ai`, for live too, before going on. Without them a release that fails still puts itself back, but `--back` to 2.4.2 refuses.
 2. **Builder.** Practise it there: 2.4.2 to 2.5.1, back to 2.4.2, and up again ([staging](staging.md), “Practise 2.5”).
-3. **Builder.** See that `MOVES` in `services/live/wrangler.jsonc` is empty for live, and `SEND_ON` in `services/web/wrangler.jsonc` too.
+3. **Builder.** See that `MOVES` in `services/live/wrangler.jsonc` is empty for live at the first release, and `SEND_ON` in `services/web/wrangler.jsonc` too.
 4. **Owner.** Say yes, if that hasn’t been said.
 5. **Builder.** Make live’s database. `npm run ready -- live` then has nothing left that stops a release. Count: `npm run ready -- live --count`.
 6. **Builder.** Release (above), outside 03:00 to 04:00 UTC. **Keep the first file it names**, as going back needs it. In a build trigger the file goes when the build ends, so copy the line of the log under it, which is all that’s in it.
@@ -393,7 +393,7 @@ Go back if people can’t sign in, if anything’s missing that was there before
 
 From 2.1, what people have in the first generation can move its home here, one area at a time ([moving across](moving-across.md) says what comes and what stays). Nothing there is deleted, and it can be undone.
 
-`MOVES`, in `services/live/wrangler.jsonc`, is the one switch. It’s empty on the live site until the owner says otherwise. Each part is an area and who it’s for:
+`MOVES`, in `services/live/wrangler.jsonc`, is the one switch. On the live site it says only what the owner has said yes to: from 2.6.1, the diary, files, a photo, places and training, for the owner alone. Each part is an area and who it’s for:
 
 | Say | And |
 | --- | --- |
@@ -485,7 +485,7 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 | 2.4.2 | Nothing | As 2.4.1, with what’s below the table |
 | 2.5.1 | Nothing | As 2.4.2: nobody’s training moves with it (section 3, “2.5.1”) |
 | 2.5.2 | Nothing | As 2.5.1. A page whose live connection hangs as it opens gives up on it after ten seconds, looks for what it missed, and tries again. No database changes, so it can go back to 2.5.1 |
-| The next | `fitness:owner` | The owner’s is copied, counted and looked at beside the older one, then switched |
+| 2.6.1 | `fitness:owner`, and with it `diary`, `files`, `photo` and `weather` for the owner | The owner is offered everything from the older InFlite in one press. Training is copied, counted, and used here with no second press only if it all agrees. Nobody else is offered anything. No database changes, so it can go back to 2.5.2, whose own `MOVES` is empty: what was still on its way goes back by itself, and what had moved stays moved |
 | A fortnight later | `fitness:ask` | Everyone else is offered it, and it moves when they say so |
 | Later in 2.4 | | Astra’s own pages |
 | The last of 2.4 | | The older pages come out. Only once everyone has switched, nobody has gone back for a fortnight, and Astra has been open to all for a month |
