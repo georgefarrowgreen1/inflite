@@ -46,7 +46,7 @@ function statusOf(site, at = join(root, 'services/status/wrangler.jsonc')) { if 
 
 /** What the owner has let by, by a step: { week: until when it needn't have been here for a week, without: { n: how many people may be left with it only in the older one, until } }.
  *  Each is a word of its own, and neither stands for the other. It's written here only once they've said it, knowing what it does, with a day it ends.
- *  Weather's: asked on 24 December 2026 whether to switch it once 2.8.2 is live and practised, "without waiting the week or for the other three people to be moved", and they said yes. */
+ *  Weather's: asked on 24 December 2026 whether to switch it once 2.8.2 is live and practised, without waiting the week, or for those whose weather is only in the older one, and they said yes. */
 export const OWNER_SAID = { weather: { week: Date.parse('2026-12-31T09:25:00Z'), without: { n: 3, until: Date.parse('2026-12-31T09:25:00Z') } } };
 /** Everything that has to be so before a step, as { kind: 'switch' | 'done', what, how? }. 'switch' stops it.
  *  `returns`: the owner has said the return addresses are changed. `mac`: that Astra for Mac signs in here. `state`: where the backup and the practice are noted. */

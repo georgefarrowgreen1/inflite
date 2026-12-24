@@ -1,7 +1,7 @@
 // The routes Cloudflare has for inflite.ai: read, laid and taken off, and nothing more. tools/switch.mjs changes them by what's in
 // tools/doors.mjs; tools/release.mjs only reads them, and tools/backup.mjs what else is there. It speaks to Cloudflare itself, as wrangler lays a route only with a Worker's release.
 import { request } from 'node:https'; import { setTimeout as wait } from 'node:timers/promises';
-import { jsonIn, wrangler } from './cloud.mjs'; import { BY_ITSELF, HOMES, routesOf, stepsOf, ZONE } from './doors.mjs';
+import { jsonIn, wrangler } from './cloud.mjs'; import { BY_ITSELF, HOMES, routesOf, stepsOf, theirsAt, ZONE } from './doors.mjs';
 
 const API = 'https://api.cloudflare.com/client/v4', NEEDS = `It needs Workers Routes: Edit and Zone: Read on ${ZONE}.`;
 export const list = (all, and = 'and') => all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} ${and} ${all.at(-1)}`;
@@ -13,8 +13,8 @@ const covers = (pattern, host) => new RegExp(`^${hostOf(pattern).split('*').map(
 export const hostsOf = (site, step) => [...new Set(routesOf(site, step).map((r) => hostOf(r.pattern)))];
 /** Every route the table has for a site, whichever step it's in. */
 export const known = (site) => stepsOf(site).flatMap((s) => routesOf(site, s));
-/** What's laid at one of a step's addresses that the table doesn't have: somebody else's work, which nothing here may guess about. */
-export const strange = (site, step, now) => { const ours = known(site), hosts = hostsOf(site, step); return now.filter((r) => hosts.some((h) => covers(r.pattern, h)) && !ours.some((o) => same(o, r))); };
+/** What's laid at one of a step's addresses that the table doesn't have: somebody else's work, which nothing here may guess about. (What the first InFlite has had there all along is known: doors.mjs, THEIRS) */
+export const strange = (site, step, now) => { const ours = known(site), hosts = hostsOf(site, step); return now.filter((r) => hosts.some((h) => covers(r.pattern, h)) && !ours.some((o) => same(o, r)) && !(r.script && theirsAt(site, r.pattern) === r.script)); };
 /** The steps that are laid: `all` of one's routes, or only `some`. What stays after going back doesn't count. */
 export function laidOf(site, now) {
   const all = [], some = []; for (const s of stepsOf(site)) { const want = routesOf(site, s).filter((r) => r.part !== 'stay'), n = want.filter((w) => now.some((r) => same(w, r))).length; if (n === want.length) all.push(s); else if (n) some.push(s); }
@@ -59,9 +59,12 @@ export function zone(site, { pause = 1_500, ...o } = {}) {
   return {
     routes,
     /** Whether it had to be laid: false when it was there. */
-    lay: ({ pattern, script }) => until((now) => now.some((r) => same(r, { pattern, script })), async () => { await ask(await at(), 'POST', script ? { pattern, script } : { pattern }); }),
-    /** Whether it had to be taken off: false when it wasn't there. Another Worker's on the same address is left. */
-    take: ({ pattern, script }) => until((now) => !now.some((r) => same(r, { pattern, script })), async (now) => { await ask(`${await at()}/${now.find((r) => same(r, { pattern, script })).id}`, 'DELETE'); }),
+    lay: ({ pattern, script }) => until((now) => now.some((r) => same(r, { pattern, script })), async (now) => {
+      // (the first InFlite's own over the same pattern is changed and never taken off first, so there's no moment when neither has it)
+      const had = script && now.find((r) => r.pattern === pattern && r.script && r.script === theirsAt(site, pattern)); if (had) await ask(`${await at()}/${had.id}`, 'PUT', { pattern, script }); else await ask(await at(), 'POST', script ? { pattern, script } : { pattern });
+    }),
+    /** Whether it had to be taken off: false when it wasn't there. Another Worker's on the same address is left. One that was the first InFlite's is made theirs again. */
+    take: ({ pattern, script }) => until((now) => !now.some((r) => same(r, { pattern, script })), async (now) => { const it = `${await at()}/${now.find((r) => same(r, { pattern, script })).id}`, theirs = script && theirsAt(site, pattern); if (theirs) await ask(it, 'PUT', { pattern, script: theirs }); else await ask(it, 'DELETE'); }),
   };
 }
 

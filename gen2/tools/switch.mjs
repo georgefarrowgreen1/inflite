@@ -6,9 +6,9 @@
 //   node tools/switch.mjs live --look             what's laid, and which devices have come across
 //   For live's home, --returns-done says the return addresses are changed; for astra, --mac-done that Astra for Mac signs in here.
 // An address is given by laying routes over it (tools/doors.mjs has them all). The first InFlite's Workers and domains aren't touched,
-// so taking the routes off again is all there is to going back. What has to be so first is tools/across.mjs.
+// so taking the routes off again is all there is to going back. (One of its own that's there already is changed, and made its own again: doors.mjs, THEIRS.) What has to be so first is tools/across.mjs.
 import { mkdirSync, writeFileSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { setTimeout as sleep } from 'node:timers/promises';
-import { siteOf, wrangler } from './cloud.mjs'; import { askOf, before, rpOf, STATE, telling, tells, versionAt } from './across.mjs'; import { BY_ITSELF, HOMES, routesOf, stepsOf, ZONE } from './doors.mjs'; import { hostsOf, laidOf, list, outside, ownOf, same, strange, zone } from './zone.mjs';
+import { siteOf, wrangler } from './cloud.mjs'; import { askOf, before, rpOf, STATE, telling, tells, versionAt } from './across.mjs'; import { BY_ITSELF, HOMES, routesOf, stepsOf, theirsAt, ZONE } from './doors.mjs'; import { hostsOf, laidOf, list, outside, ownOf, same, strange, zone } from './zone.mjs';
 
 const some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`, line = (r) => `${r.pattern}  ${r.script ?? 'stays with the older InFlite'}`, SETTLED = 'settle', isApp = (step) => step === 'home' || step in BY_ITSELF;
 /** The way back, whole, so that it can be copied. */
@@ -108,7 +108,7 @@ export async function give(site, step, { run = wrangler, fetch: get = fetch, ask
   const mine = [], already = laidOf(site, there).all.includes(step), lay = async (r) => { say(`Laying ${line(r)}`); mine.push(r); if (!await z.lay(r)) mine.pop(); };
   /** `all`: with what stays, when nobody can have used it yet. */
   const undo = async (why, all) => {
-    say(why); const left = await off(z, all ? mine : want.filter((r) => r.part !== 'stay'), say), noted = step !== 'home' || await written(site, null, { run, wait });
+    say(why); const left = await off(z, all ? mine : want.filter((r) => r.part !== 'stay'), say, site), noted = step !== 'home' || await written(site, null, { run, wait });
     say(left.length ? `This couldn’t be taken off:\n${left.map((r) => `  - ${r.pattern}`).join('\n')}\nDo it by hand now: Cloudflare, ${ZONE}, Workers Routes. Then: ${wayBack(site, step)}` : `It’s as it was: ${list(hostsOf(site, step))} ${hostsOf(site, step).length > 1 ? 'are' : 'is'} the older InFlite’s.`);
     if (!noted) say(`${UNNOTED} To write it down: ${wayBack(site, step)}`); return false;
   };
@@ -135,7 +135,7 @@ async function tried(site, h, is, ask) {
   let r; try { r = await ask(`${h}/v2/signin/start`, sending(h)); } catch { return `Nobody could sign in at ${h.slice(8)}: it didn’t answer.`; } const rp = await passkeys(r.clone()); return rp === rpOf(site) ? null : `Nobody could sign in at ${h.slice(8)}: it answered ${r.status}${rp ? `, for passkeys of ${rp}` : ''}.`;
 }
 /** Takes routes off, the last laid first, so that what's in a hole is never anyone else's. Which couldn't be. */
-async function off(z, routes, say) { const left = []; for (const r of [...routes].reverse()) { try { if (await z.take(r)) say(`Took off ${r.pattern}`); } catch (e) { say(e.message); left.push(r); if (r.part === 'wide') { left.push(...routes.filter((x) => x !== r && x.part === 'holes')); break; } } } return left; }
+async function off(z, routes, say, site) { const left = []; for (const r of [...routes].reverse()) { try { if (await z.take(r)) { const theirs = r.script && theirsAt(site, r.pattern); say(theirs ? `Gave ${r.pattern} back to ${theirs}` : `Took off ${r.pattern}`); } } catch (e) { say(e.message); left.push(r); if (r.part === 'wide') { left.push(...routes.filter((x) => x !== r && x.part === 'holes')); break; } } } return left; }
 
 /** Whether a site's home is this InFlite's, whatever's left of the holes in it: once it's settled, or half settled, there aren't all of them. */
 const wideAt = (site, there) => routesOf(site, 'home').some((r) => r.part === 'wide' && there.some((x) => same(x, r)));
@@ -143,7 +143,7 @@ const wideAt = (site, there) => routesOf(site, 'home').some((r) => r.part === 'w
 async function settle(site, z, holes, there, { ask, say, now, wait, times }) {
   if (!wideAt(site, there)) { say(`${HOMES[site.name]} isn’t this InFlite’s yet. Nothing was changed.`); return false; }
   let was; try { was = await answers(othersOf(site), ask); } catch { say('What only shares things with the older InFlite couldn’t be seen. Nothing was changed.'); return false; } const lost = was.find((x) => x.status >= 500); if (lost) { say(`${lost.url.slice(8)} answered ${lost.status}, and it has to be working before and after. Nothing was changed.`); return false; }
-  say(`If this is stopped at any point, the way back is:\n  ${wayBack(site, SETTLED)}`); const left = await off(z, holes, say), undo = async (why) => { say(why); const not = []; for (const r of holes) await z.lay(r).catch((e) => { say(e.message); not.push(r); }); say(not.length ? `This couldn’t be put back:\n${not.map((r) => `  - ${r.pattern}`).join('\n')}\nTry again:\n  ${wayBack(site, SETTLED)}` : 'They’re the older InFlite’s again.'); return false; }; if (left.length) return undo('Some couldn’t be taken off, so they’re all being put back.');
+  say(`If this is stopped at any point, the way back is:\n  ${wayBack(site, SETTLED)}`); const left = await off(z, holes, say, site), undo = async (why) => { say(why); const not = []; for (const r of holes) await z.lay(r).catch((e) => { say(e.message); not.push(r); }); say(not.length ? `This couldn’t be put back:\n${not.map((r) => `  - ${r.pattern}`).join('\n')}\nTry again:\n  ${wayBack(site, SETTLED)}` : 'They’re the older InFlite’s again.'); return false; }; if (left.length) return undo('Some couldn’t be taken off, so they’re all being put back.');
   const at = `https://${HOMES[site.name]}`, bad = await watched(async () => { const all = []; for (const p of ['/auth/', '/account/']) try { const r = await ask(at + p, { headers: PAGE }), to = r.headers.get('location'); if (!(r.status === 200 && entry(await text(r)) || r.status >= 300 && r.status < 400 && to && new URL(to, at).origin === at)) all.push(`${HOMES[site.name]}${p} answered ${r.status}.`); } catch { all.push(`${HOMES[site.name]}${p} didn’t answer.`); } for (const x of was) try { const w = await stayed(x)(await ask(x.url, asking(x.url))); if (w) all.push(`${x.url.slice(8)} ${w}`); } catch { all.push(`${x.url.slice(8)} didn’t answer.`); } return all; }, { now, wait, times, say }); if (bad) return undo(`${bad.join('\n')}\nSo they’re being put back.`);
   say(`Everything at ${HOMES[site.name]} is this InFlite’s now.\nTo go back, while the older InFlite’s Workers are still there:\n  ${wayBack(site, SETTLED)}`); return true;
 }
@@ -152,7 +152,7 @@ async function settle(site, z, holes, there, { ask, say, now, wait, times }) {
 export async function giveBack(site, step, { run = wrangler, fetch: get = fetch, ask = outside, say = console.log, now = Date.now, wait = sleep, all = false, state = STATE, keep, times = TIMES, env, pause } = {}) {
   const z = zone(site, { run, fetch: get, env, pause }), hosts = step === SETTLED ? [HOMES[site.name]] : hostsOf(site, step), by = `Do it by hand: Cloudflare, ${ZONE}, Workers Routes, and delete`;
   if (step === SETTLED) { try { for (const r of routesOf(site, 'home').filter((x) => x.part === 'holes')) if (await z.lay(r)) say(`Laid ${line(r)}`); } catch (e) { say(`${e.message} It isn’t finished: run it again.`); return false; } say('Its sign-in and accounts pages are the older InFlite’s again.'); return true; }
-  const want = routesOf(site, step).filter((r) => all || r.part !== 'stay'), left = await off(z, want, say); if (left.length) { say(`It isn’t done. ${by} ${left.map((r) => r.pattern).join(', then ')}`); return false; }
+  const want = routesOf(site, step).filter((r) => all || r.part !== 'stay'), left = await off(z, want, say, site); if (left.length) { say(`It isn’t done. ${by} ${left.map((r) => r.pattern).join(', then ')}`); return false; }
   const until = now() + times.try; let bad; do { bad = await backWrong(site, step, { ask }); if (bad) await wait(times.every); } while (bad && now() < until);
   const noted = step !== 'home' || await written(site, null, { run, wait }); try { (keep ?? keepIn(site, `${step}-back`, now(), state))({ site: site.name, step, at: now(), back: true, done: bad ? null : now() }); } catch { /* it's only a note */ }
   say(bad ? `The routes are off, and ${bad} It can take a few minutes to reach everywhere. Look at it yourself, and if it goes on: the older InFlite’s own Workers, in Cloudflare.` : `${list(hosts)} ${hosts.length > 1 ? 'are' : 'is'} the older InFlite’s again. Devices go back the next time they’re opened with a connection.`); if (step === 'home') say('A message that waited in the older Mail on one device, and was sent from this InFlite on another, may go again from the first: look in Sent. One sent from the device it waited on won’t.');
