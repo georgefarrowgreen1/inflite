@@ -2,6 +2,7 @@
 // last thing before signing out. What the screens show of it is in state.ts.
 import { effect } from '@preact/signals';
 import { say } from '@inflite/ui';
+import { ALONE } from '../alone.ts';
 import { home } from '../chat/home.ts';
 import { call, items, load, me, online, state, upload } from '../data.ts';
 import { attach } from '../parts/post.ts';
@@ -65,6 +66,8 @@ export async function lastGo(had = false): Promise<() => void> {
 /** The permission someone gave the first generation is this address's, so it's InFlite's too, but what it was told by was made with another key, and nothing
  *  would come. So where they had notifications, here or at the address InFlite 2 had first, they have them here, and it's said once. */
 async function told(): Promise<void> {
+  // (at Weather's own address what tells them is the older Weather, and it's only that person's, whole, that may move by itself)
+  if (ALONE) return (await load.quietly(() => import('./weather.ts'))).moveOver();
   const was = await notes.get<boolean>('notify'); if (was === false) return; const s = await (await navigator.serviceWorker?.getRegistration())?.pushManager?.getSubscription(); if (!was && !s || !('Notification' in globalThis) || Notification.permission !== 'granted') return;
   if (!(await call('push.key')).key) return; const { notify, notifying } = await load.quietly(() => import('../notices.ts')); const on = await notifying() === 'on'; if (!was && on) { await notes.set('notify', false); return; }
   // (what it was told by goes before there's another, so it's written down in case this stops between them. The shell may have finished it by now: then it's only said)

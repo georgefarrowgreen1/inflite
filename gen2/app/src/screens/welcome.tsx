@@ -10,7 +10,7 @@ import type { First } from '../parts/bring-all.tsx';
 import { bringing, type Bringing } from '../parts/bringing.tsx';
 import { setCame } from '../parts/came-back.ts';
 import type { Coming, ComingBack } from '../parts/come-back.tsx';
-import { keptInvite, olderSite, openThere, useBack } from '../parts/coming-in.ts';
+import { FROM_WEATHER, backTo, keptInvite, olderSite, openThere, useBack } from '../parts/coming-in.ts';
 import { Connect } from '../parts/connect.tsx';
 import { Trouble, cut, useDoing } from '../parts/doing.tsx';
 import { Elsewhere } from '../parts/locked.tsx';
@@ -33,20 +33,20 @@ type Entered = Awaited<ReturnType<typeof session.signIn>>;
 interface Way { /** they're in, by whichever way: said before anything else is done about it */ came(r: Entered): void; to(step: Step | Back): void; /** in, and on to wherever they were going */ leave(): void; /** what the last button opens */ next: string; entered(r: Entered): void }
 
 export default function Join({ params }: ScreenProps) {
-  const who = me.value, [step, set] = useState<Step | Back | null>(null), [code, write] = useState(''), wanted = useRef('/'), mine = useRef(false), first = useRef(true);
+  const who = me.value, [step, set] = useState<Step | Back | null>(null), [code, write] = useState(''), wanted = useRef('/'), mine = useRef(false), first = useRef(true), weather = useRef(ALONE ? null : backTo(location.host, location.search));
   // (one of these pages may lead to another address before they're in: that's then where they were going)
   if (!params.step && location.pathname !== '/welcome') wanted.current = location.pathname + location.search + location.hash;
   /** Moves the address without starting again. */
   const move = (to: string) => { if (location.pathname === to) return; mine.current = true; go(to, { replace: true }); };
   useEffect(() => { if (first.current) { first.current = false; return; } if (mine.current) mine.current = false; else set(null); }, [params.step]);
-  const at: Step | Back = step ?? (params.step === 'come-back' || params.step === 'stop' ? params.step : params.step === 'join' ? 'invite' : params.step === 'undo' ? 'undo' : params.step === 'recover' ? 'recover' : who ? 'day' : 'signin');
+  const at: Step | Back = step ?? (params.step === 'come-back' || params.step === 'stop' ? params.step : params.step === 'join' ? 'invite' : params.step === 'undo' ? 'undo' : params.step === 'recover' ? 'recover' : who ? weather.current && !who.has.passkeys ? 'passkey' : 'day' : 'signin');
   // (an invitation that hasn't been used yet comes before their day, and what one of them led to before anything)
-  const landing = useRef<Landing | null>(null), invited = wanted.current === '/' && params.step !== 'join' && !!keptInvite();
+  const landing = useRef<Landing | null>(null), invited = wanted.current === '/' && params.step !== 'join' && !!keptInvite(), /** somebody Weather sent here to carry on, once they've a passkey: it takes nothing else there */ there = !invited && who?.has.passkeys ? weather.current : null;
   // (what they've come from the older InFlite with is brought next, once: after their key's made, and before whatever comes then. It's asked about while they're making it. Not where Weather's by itself: it's InFlite's to offer)
   const offered = useRef<Promise<boolean> | null>(null), then = useRef<First>({ next: '', onDone() {} }), after = (next: string, go: () => void) => { if (!offered.current) return go(); then.current = { next, onDone() { offered.current = null; go(); } }; set('bring'); }, to = (s: Step | Back) => s === 'back' ? after('Go on', () => set('back')) : set(s);
   // (the address this leads to starts again from what it says, whatever page they were on: an invitation still kept is one of these)
-  const out = () => { const to = landing.current; landing.current = null; mine.current = false; go(to?.to ?? (invited ? '/join' : wanted.current), { replace: true }); if (to) say(to.said); }, leave = () => after(way.next, out);
-  const way: Way = { came: (r) => { if (!ALONE && r.first) offered.current ??= answer('moves.list', {}).then(({ data }) => !!data.offer?.show, () => false); }, to, leave, next: landing.current ? `Open ${landing.current.name}` : invited ? 'Go on to your invitation' : ALONE ? 'See the weather' : 'Open Day', entered: (r) => { way.came(r); if (r.key === 'open') leave(); else set(r.key === 'none' ? 'keys' : 'locked'); } };
+  const out = () => { if (there && !landing.current) return location.assign(`${there}/signin`); const to = landing.current; landing.current = null; mine.current = false; go(to?.to ?? (invited ? '/join' : wanted.current), { replace: true }); if (to) say(to.said); }, leave = () => after(way.next, out);
+  const way: Way = { came: (r) => { if (!ALONE && r.first) offered.current ??= answer('moves.list', {}).then(({ data }) => !!data.offer?.show, () => false); }, to, leave, next: landing.current ? `Open ${landing.current.name}` : invited ? 'Go on to your invitation' : there ? 'Back to Weather' : ALONE ? 'See the weather' : 'Open Day', entered: (r) => { way.came(r); if (r.key === 'open') leave(); else set(r.key === 'none' ? 'keys' : 'locked'); } };
   /** Before anything that signs them in: away from an address that would show itself the moment they are. */
   const here = () => move('/signin');
   if (state.value === 'opening') return <Opening />;
@@ -103,7 +103,8 @@ function SignIn({ way, onStart, wanted, invited, signedIn }: { way: Way; onStart
     let on = true; void call('signin.gen1.look').then((l) => { if (on) look(l); }, () => {});
     // (what the older InFlite left here is looked for before anything's said, so that no words or buttons change under someone. Too slow, and it's the ordinary page)
     const is = (page: RebuiltPage | null) => { if (wayIn === undefined) wayIn = page; if (on) got(() => wayIn); }, slow = setTimeout(() => is(null), LOOKS);
-    if (early()) is(null); else void (async () => { await (await load.quietly(() => import('../left/find.ts'))).begin(); is(found.peek() ? (await load.quietly(() => import('../parts/rebuilt.tsx'))).default : null); })().catch(() => is(null));
+    // (Weather by itself has only its own way in: what the older InFlite left there is Weather's alone, and most people's hasn't come here)
+    if (ALONE || early()) is(null); else void (async () => { await (await load.quietly(() => import('../left/find.ts'))).begin(); is(found.peek() ? (await load.quietly(() => import('../parts/rebuilt.tsx'))).default : null); })().catch(() => is(null));
     return () => { on = false; clearTimeout(slow); };
   }, []);
   const enter = () => { onStart(); void doing.run(async () => { way.entered(await session.signIn(way.came)); }); };
@@ -111,14 +112,14 @@ function SignIn({ way, onStart, wanted, invited, signedIn }: { way: Way; onStart
   // (they've been to sign in there and come back. If nobody has, nothing's said)
   useBack(() => { if (went && !doing.busy && !signedIn) void call('signin.gen1.look').then((l) => { if (l.name && !me.peek()) carryOn(); }, () => {}); });
   const passkey = (words: string) => can && <Button kind="go" wide disabled={!!doing.busy} onClick={enter}>{doing.busy === 'yes' ? 'Signing in' : words}</Button>, phone = <Button kind={can ? undefined : 'go'} wide disabled={!!doing.busy} onClick={() => way.to('phone')}>Use another device</Button>, // (the older sign-in is only ever read at InFlite's own address: they carry on there, make a passkey, and it's good here)
-    carry = ALONE ? <Button wide href={`${HOME}/signin`}>Carry on from the older InFlite</Button> : !there?.shut && <Button wide disabled={!!doing.busy} onClick={carryOn}>{doing.busy === 'older' ? 'Looking for your account' : 'Carry on from the older InFlite'}</Button>, stuck = <Button kind="plain" wide href="/recover">I can’t get in</Button>;
+    carry = ALONE ? <Button wide href={`${HOME}/signin${FROM_WEATHER}`}>Carry on from the older InFlite</Button> : !there?.shut && <Button wide disabled={!!doing.busy} onClick={carryOn}>{doing.busy === 'older' ? 'Looking for your account' : 'Carry on from the older InFlite'}</Button>, stuck = <Button kind="plain" wide href="/recover">I can’t get in</Button>;
   // (cancelled, or not one InFlite knows. Another refusal says what to do itself, and carrying on may be refused for the same reason)
   const bad = doing.error, other = bad?.field === 'passkey' && (bad.code === 'not_found' || bad.code === 'cannot' && !bad.request);
   const wrong = <>{!can && <Banner>This browser can’t use passkeys. Use a device that’s signed in, or open InFlite in Safari, Chrome, Edge or Firefox.</Banner>}
     <Trouble of={bad} />{other && site && (Rebuilt && found.value ? !!there?.name : !there?.shut) && <Text>If your passkey was made at georgefarrowgreen.com, it can’t sign you in here. Use Carry on from the older InFlite, and you’ll make a new one.</Text>}{(older || went) && site && !there?.shut && <Stack gap={3}><Text>Sign in to the older InFlite once, then come back, and you’ll carry on here.</Text><Button wide disabled={!!doing.busy} onClick={() => { openThere(site); set(true); }}>Sign in to the older InFlite</Button></Stack>}{!online.value && <Text tone="mut" live>Signing in needs a connection.</Text>}</>;
   if (Rebuilt === undefined) return <Opening />; if (Rebuilt && found.value) return <Rebuilt actions={<>{can ? passkey('Continue with a passkey') : phone}{there?.name && carry}{stuck}</>}>{wrong}</Rebuilt>;
   return <Page orb title="Sign in to InFlite" lead={wanted.startsWith('/qr/') ? 'Sign in here first. Then you can let the other device in.' : wanted.startsWith('/apps/') ? 'Sign in first. Then you can choose what the app may do.' : invited ? 'Sign in first. Then you can use your invitation.' : 'Your face, your fingerprint or your device’s PIN signs you in.'}
-    actions={<>{passkey('Sign in with a passkey')}{phone}{carry}{stuck}<Button kind="plain" wide href="/join">{invited ? 'Back to your invitation' : 'I have an invitation'}</Button></>}>{wrong}</Page>;
+    actions={<>{passkey('Sign in with a passkey')}{phone}{carry}{stuck}<Button kind="plain" wide href="/join">{invited ? 'Back to your invitation' : 'I have an invitation'}</Button></>}>{ALONE && <Text size={2} tone="mut">Only used the older InFlite? Carry on from it: you’ll make a passkey at InFlite, then come back here and sign in with it.</Text>}{wrong}</Page>;
 }
 /** A code for a device that's signed in, and the number that shows both people mean the same one. */
 function WithDevice({ way, onStart }: { way: Way; onStart: () => void }) {

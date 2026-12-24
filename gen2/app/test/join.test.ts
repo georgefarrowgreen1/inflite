@@ -1,6 +1,6 @@
 // What several screens say, said once: which things are news, where a thing opens from its name alone, and an answer's words.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import type { Item } from '@inflite/contract'; import { NOT_LATELY, cameInto, foundThere, forThem, forgetInvite, joinSaid, keepInvite, keptInvite, olderSite, type There } from '../src/parts/coming-in.ts'; import { hrefOf, kindName, kindOf } from '../src/parts/kinds.ts'; import { worthSaying } from '../src/parts/said.ts'; import { askedHere, backParts, didSaid, earlierDays, latelySaid, movedSaid, newKeyUntil, openedBy, sixIn, toOpen } from '../src/parts/coming-back.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
+import type { Item } from '@inflite/contract'; import { FROM_WEATHER, NOT_LATELY, backTo, cameInto, foundThere, forThem, forgetInvite, joinSaid, keepInvite, keptInvite, olderSite, type There } from '../src/parts/coming-in.ts'; import { hrefOf, kindName, kindOf } from '../src/parts/kinds.ts'; import { worthSaying } from '../src/parts/said.ts'; import { askedHere, backParts, didSaid, earlierDays, latelySaid, movedSaid, newKeyUntil, openedBy, sixIn, toOpen } from '../src/parts/coming-back.ts'; import { linked } from '../../packages/ui/src/more/linked.ts';
 
 type Because = NonNullable<Item['because']>; const because = (by: Because['by'], title: string): Because => ({ by, title, at: '2026-12-21T09:00:00Z' }) as Because;
 test('a card says why only when it’s news', () => {
@@ -100,4 +100,8 @@ test('an earlier key’s days are counted from the one it runs out on', () => {
   assert.deepEqual(earlierDays('2027-04-21T09:00:00Z', SPRING, LONDON), { until: '21 April', began: '22 March' }); assert.equal(newKeyUntil(SPRING, LONDON), '21 April');
   // (the clocks go forward between the two: just after midnight on one, and not yet midnight on the other)
   assert.deepEqual(earlierDays('2027-04-20T23:30:00Z', SPRING, LONDON), { until: '21 April', began: '21 March' });
+});
+test('somebody Weather sent here goes back to its own address, by a word that can only mean that', () => {
+  assert.deepEqual(['inflite.ai', '2.inflite.ai', '2-next.inflite.ai', '1.2-next.inflite.ai'].map((h) => backTo(h, FROM_WEATHER)), ['https://weather.inflite.ai', 'https://weather.inflite.ai', 'https://1-weather.2-next.inflite.ai', 'https://1-weather.2-next.inflite.ai']);
+  for (const odd of ['', '?for=', '?for=mail', '?for=Weather', '?for=//elsewhere.example', '?for=https://elsewhere.example', '?to=weather']) assert.equal(backTo('inflite.ai', odd), null, odd); assert.equal(backTo('localhost', FROM_WEATHER), null);
 });
