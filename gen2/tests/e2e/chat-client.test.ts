@@ -68,6 +68,21 @@ run('a group: a picture for it, the number that shows who’s who, and a photo t
 run('once the account key’s been changed on another device, the one that’s here isn’t called the newest', async (_, on) => {
   const m = await on('acc_maya'); await m.ready(); const is = (anew: boolean) => m.evaluate((anew) => talker.session.account(anew).then((k) => k.epoch, (e: { field?: string }) => e.field ?? String(e)), anew); assert.deepEqual([await is(true), await is(false)], [1, 1]); m.changed(); assert.deepEqual([await is(true), await is(false)], ['key', 1]);
 });
+run('the older Chat’s way in, being put away as somebody else is found to be here, isn’t left for them', async (_, on) => {
+  const M = '11111111-0000-4000-8000-000000000000'; let pub = {}; const m = await on('acc_maya', true, { id: M, says: (path) => path === 'sync' ? { me: { id: M, pub }, friends: [], groups: [] } : {} }); await m.ready(); const b = Buffer.from(await m.evaluate(async () => (await talker.session.account()).keys.box), 'base64url'); pub = { x: b.subarray(1, 33).toString('base64url'), y: b.subarray(33).toString('base64url') };
+  // (where chats are still in the older InFlite)
+  await m.context().route('**/v2/chats/**', (r) => r.request().url().endsWith('/chats/me') ? r.fulfill({ json: { home: 'gen1', me: null } }) : r.fulfill({ status: 503, json: { error: { code: 'busy', message: 'Try again in a minute.' } } })); await m.evaluate(() => talker.data.kept.set('chat.home', 'gen1')); const way = () => m.evaluate(() => talker.bring.oldHere().get('session').then((s) => (s as { me?: { id: string } } | undefined)?.me?.id ?? null)); await m.again(); await m.waitForFunction(() => talker.door.rows.value === null);
+  // (put away as it is for whoever stays)
+  await m.evaluate(() => { void talker.door.again(); }); for (let i = 0; i < 100 && await way().catch(() => null) !== M; i++) await m.waitForTimeout(30); assert.equal(await way(), M); await m.evaluate(() => new Promise<void>((ok) => { const r = indexedDB.deleteDatabase('inflight'); r.onsuccess = () => ok(); r.onblocked = () => ok(); }));
+  // (its store opens slowly, and Tom’s here by the time it has)
+  await m.evaluate(() => {
+    const real = indexedDB.open.bind(indexedDB); indexedDB.open = ((name: string, v?: number) => {
+      if (name !== 'inflight') return real(name, v); indexedDB.open = real as typeof indexedDB.open; const q = {} as { result: unknown; onsuccess(): void; onupgradeneeded(): void };
+      void talker.data.signedIn({ ...talker.data.me.peek()!, account: 'acc_tom', name: 'Tom' }).then(() => { const r = real(name, v); r.onupgradeneeded = () => { q.result = r.result; q.onupgradeneeded(); }; r.onsuccess = () => { q.result = r.result; q.onsuccess(); Object.assign(globalThis, { put: true }); }; }); return q as unknown as IDBOpenDBRequest;
+    }) as typeof indexedDB.open; void talker.door.again();
+  });
+  await m.waitForFunction(() => !!(globalThis as { put?: boolean }).put); await m.waitForTimeout(300); assert.equal(await m.evaluate(() => talker.data.me.value?.account), 'acc_tom'); assert.equal(await way().catch(() => null), null);
+});
 run('what the older Chat left in a browser comes here, and what’s said here goes back there from it', async (w, on) => {
   const M = '11111111-0000-4000-8000-000000000000', T = '22222222-0000-4000-8000-000000000000', late = '33333333-0000-4000-8000-000000000000', posts: { id: string; to: string }[] = [], pub = new Map<string, object>(), says: Older['says'] = (path, sent) => path === 'sync' ? { me: { id: M, pub: pub.get(M) }, friends: [{ id: T, pub: pub.get(T), vanish: null }], groups: [] } : sent ? (posts.push(JSON.parse(sent)), {}) : { messages: [], pins: null };
   const [m, t] = await Promise.all([on('acc_maya', true, { id: M, says }), on('acc_tom', true, { id: T, says })]), id = await w.pair('acc_maya', 'acc_tom'), jwk = (k: string) => { const b = Buffer.from(k, 'base64url'); return { x: b.subarray(1, 33).toString('base64url'), y: b.subarray(33).toString('base64url') }; }, keyOf = (p: Person) => p.evaluate(async () => (await talker.session.account()).keys.box), key = await keyOf(t); pub.set(M, jwk(await keyOf(m))); pub.set(T, jwk(key)); await Promise.all([m.ready(), t.ready()]);

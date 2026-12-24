@@ -64,7 +64,7 @@ export interface QueueDeps {
   /** loads what isn't here yet, for someone who's waiting for it. `later`: before anyone is, so not until there's a connection */ part?: { <T>(from: () => Promise<T>): Promise<T>; later<T>(from: () => Promise<T>): Promise<T> };
 }
 const iso = (t: number) => new Date(t).toISOString();
-const isFolder = (i?: Item | null) => i?.type === 'document' && i.data.kind === 'folder', folderOf = (i: Item) => i.type === 'document' ? i.data.folder : undefined;
+export const isFolder = (i?: Item | null) => i?.type === 'document' && i.data.kind === 'folder', folderOf = (i: Item) => i.type === 'document' ? i.data.folder : undefined;
 /** What's in a folder, however far down, each folder before what's in it. (One that's somehow inside itself is met once.) Only what's in the folder's own space, as core has it:
     a sealed note, or someone else's thing, stays where it was when a folder is shared, and goes on naming it. */
 function within(top: string, space: string | undefined, all: Item[]): Item[] {
@@ -74,8 +74,8 @@ function within(top: string, space: string | undefined, all: Item[]): Item[] {
 /** Enough to tell one request from another, without keeping it twice. */
 export function hashOf(s: string) { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return `${s.length.toString(36)}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`; }
 /** Whether taking this back would touch words that aren't only theirs. */
-const touches = (p: Patch | undefined, mixed?: string[]) => !!p && !!mixed?.some((k) => k in p || k in (p.data ?? {}));
-const nameOf = (i?: Item | null) => i?.sealed ? 'A sealed note' : i?.title ? `“${[...i.title].slice(0, 60).join('')}”` : 'Something without a title';
+export const touches = (p: Patch | undefined, mixed?: string[]) => !!p && !!mixed?.some((k) => k in p || k in (p.data ?? {}));
+export const nameOf = (i?: Item | null) => i?.sealed ? 'A sealed note' : i?.title ? `“${[...i.title].slice(0, 60).join('')}”` : 'Something without a title';
 /** Everything written here for an item from this change on, as one: what was typed after it is in it too. */
 export const whole = (o: Op, all: Op[]): Item | undefined => o.from && all.reduce((i, y) => y.id === o.id && y.n >= o.n && y.did === 'change' ? patched(i, y.patch!, iso(y.at)) : i, o.from);
 /** What's only needed when two changes meet: fetched when there's a moment, so that opening InFlite doesn't wait for it. */
@@ -86,10 +86,18 @@ const ASIDE = 'aside ', PUT_BACK = 30 * 864e5;
 const CAME = 'came', LAST = 100;
 /** Not now, but it may well work later. */
 const LATER = new Set(['offline', 'busy', 'slow_down', 'source_down', 'source_signed_out', 'broken']);
-const byPlace = (a: Op, b: Op) => a.n < b.n ? -1 : 1, SINCE = 'It’s been changed since.', REMOVED = 'It’s been removed since.', UNHEARD = 'Look in its history, or in the Bin.', SHUT = 'You can’t get to that space any more.';
+const byPlace = (a: Op, b: Op) => a.n < b.n ? -1 : 1;
+export const SINCE = 'It’s been changed since.', REMOVED = 'It’s been removed since.', UNHEARD = 'Look in its history, or in the Bin.', SHUT = 'You can’t get to that space any more.';
 
 interface Added { o: Op; kept: Promise<void>; landed: Promise<string> }
 
+/** What clash.ts takes a change back with. */
+export interface Kit {
+  d: QueueDeps; over: Map<string, { done?: Done; merged: number; error?: CallFailed }>; changes: ReadonlySignal<Changes>;
+  add(x: Omit<Op, 'n' | 'merged' | 'tries' | 'state'>): Added; edit<T>(go: (all: Op[], write: (...w: Write[]) => void) => T | Promise<T>): Promise<T>; load(): Promise<Op[]>; flush(): Promise<void>;
+  known(n: string): Promise<(Came & { error?: CallFailed }) | undefined>; latest(i: Item): Promise<Item>; asKept(id: string, disk?: Item): void; asked(id: string, x: Aside, all: Op[]): Op; finished(n: string, done: Done | undefined, merged: number): void;
+  put(o: Op): Write; gone(o: Op): Write; back(id: string, all: Op[]): Promise<Write[]>; /** whether they're still here, from when this is called on */ still(): () => boolean;
+}
 export function queue(d: QueueDeps) {
   const kept = signal<Op[]>([]), fresh = signal<Op[]>([]), ops = computed(() => { const here = new Set(kept.value.map((o) => o.n)), more = fresh.value.filter((o) => !here.has(o.n)); return more.length ? [...kept.value, ...more].sort(byPlace) : kept.value; });
   /** How many things aren't on this device's disk yet: leaving now would lose them. */
@@ -166,43 +174,21 @@ export function queue(d: QueueDeps) {
   /** What one that's left the queue came to: by what's written down, or else by what's been said. (A tab with an earlier release open only says it, and its word may be on the way.) Undefined: it can't be known. */
   const known = async (n: string) => await came(n) ?? (await Promise.race([outcome(n).catch(() => {}), new Promise<void>((ok) => { d.later(ok, 2000); })]), came(n));
   const came = async (n: string): Promise<(Came & { error?: CallFailed }) | undefined> => { const o = over.get(n); return (await d.db.get<Came[]>('meta', CAME))?.find((x) => x.n === n) ?? (o && { n, merged: o.merged, version: (o.done?.item && o.done.at) ?? o.done?.item?.version ?? null, journal: o.done?.journal, error: o.error }); };
+  /** (for someone who's waiting for it) */
+  const wanted = () => d.part ? d.part(() => import('./clash.ts')) : clever();
   let undoing: Promise<unknown> = Promise.resolve();
   function given({ o, kept, landed }: Added): Change {
     const saved = landed.then((n) => n ? outcome(n) : { id: o.id, item: null }); saved.catch(() => {});
     // (pressed twice, it's undone once; and they're worked out in the order they were pressed, as each goes by what the last one left)
-    let undone: Promise<void> | undefined; return { id: o.id, saved, kept, undo: () => { if (!undone) { undone = undoing.then(async () => { await takeBack(await landed, o); void flush(); }); undoing = undone.catch(() => { undone = undefined; }); } return undone; } };
+    let undone: Promise<void> | undefined; return { id: o.id, saved, kept, undo: () => { if (!undone) { undone = undoing.then(async () => { const n = await landed; await (await wanted()).takeBack(kit, n, o); void flush(); }); undoing = undone.catch(() => { undone = undefined; }); } return undone; } };
   }
   /** What was written just before a removal, once it's been put back: a change like any other, so they're asked. */
   const asked = (id: string, x: Aside, all: Op[]): Op => ({ n: place(placeOf(all.at(-1))), id, did: 'change', at: d.now(), by: d.account(), from: x.from, patch: x.patch, merged: 1, tries: 0, state: 'waiting' });
   const back = async (id: string, all: Op[]): Promise<Write[]> => { const x = await d.db.get<Aside>('meta', ASIDE + id); return x ? [{ in: 'meta', key: ASIDE + id }, put(asked(id, x, all))] : []; };
   /** Shows an item as it's kept here, when the tab that put it there hasn't said so. */
   const asKept = (id: string, disk?: Item) => { const at = d.held(id); if (disk && d.account() && disk.version > (at.peek()?.version ?? 0)) at.value = disk; };
-  /** Undoes one of this device's own changes: out of the queue if it's still here, otherwise with core's journal. */
-  async function takeBack(n: string, o: Op) {
-    const left = n && !over.has(n) ? (await load()).find((x) => x.n === n) : undefined, done = n && !left ? await known(n) : undefined, only = { id: o.id, at: d.now() };
-    // (another tab may have sent it and not said so yet: how it is now goes by the disk)
-    const disk = await d.db.get<Item>('items', o.id); if (o.by !== d.account()) throw new CallFailed('signed_out');
-    const c = changes.value.get(o.id), held = d.held(o.id).value, ahead = !!disk && disk.version > (held?.version ?? 0), now = c ? c.item && ahead ? { ...c.item, version: disk.version } : c.item : ahead ? disk : held;
-    const opposite = async () => { if (!now) { if (o.did === 'make') return; throw new CallFailed('cannot', REMOVED); } await add(o.did === 'make' ? { ...only, did: 'remove', from: now, undoes: n } : { ...only, did: 'change', from: now, patch: inverse(o.from!, o.patch!), undoes: n }).landed; };
-    // (made and removed before it ever left: the making goes back where it was, with all that was put in it from any tab)
-    if (!n) { if (o.did === 'change') await opposite(); else if (o.took) { const x = o.took; over.delete(x.n); await edit((_, write) => { write(put(x)); }); } return; }
-    if (done?.error) return;
-    // (nobody's said what it came to, so it can't be known what undoing it would take with it: nothing is, and they're told where it can be)
-    if (!left && !done) { asKept(o.id, disk); throw new CallFailed('cannot', `${nameOf(disk ?? o.from)} couldn’t be put back. ${UNHEARD}`); }
-    if (left && !left.sent) {
-      if (o.did === 'remove') {
-        // (it may have begun to go as this was being worked out: then it's put back once it has gone)
-        const kept = await edit((all, write) => { const x = all.find((y) => y.n === n); if (!x || x.sent) return false; write(gone(x), ...x.aside ? [put(asked(x.id, x.aside, all))] : []); return true; }); if (!kept) return takeBack(n, o);
-        finished(n, { id: o.id, item: o.from ?? null }, 1); return;
-      }
-      return opposite();
-    }
-    // (several changes went as one, or its entry isn't known: the opposite change, not the whole of it, and only to what this one left)
-    if (o.did !== 'remove' && ((done?.merged ?? left?.merged ?? 1) > 1 || (done && !done.journal))) {
-      if (done && now && (done.version !== null && now.version > done.version || touches(o.patch, done.mixed))) throw new CallFailed('cannot', SINCE); return opposite();
-    }
-    await add({ ...only, did: 'undo', of: n, journal: done?.journal, to: o.did === 'make' ? null : o.from, patch: o.did === 'change' ? inverse(o.from!, o.patch!) : undefined }).landed;
-  }
+
+  const kit: Kit = { d, add, edit, over, load, known, changes, asKept, asked, finished, put, gone, back, latest: (i: Item) => latest(i), flush: () => flush(), still: () => { const mine = life; return () => mine === life; } };
 
   /* ---- sending ---- */
   let going: Promise<void> | null = null, again = false, fails = 0, full = false;
@@ -302,20 +288,21 @@ export function queue(d: QueueDeps) {
         if (told.length) d.say((await clever()).overSaid(told, nameOf(now)));
         if (moved) d.say(moved);
         // (asked before, the answer is the one it was given then; and an item that's left this device since may be gone: either way, how it is now is asked for)
-        const id = o.id || r.item?.id || '', is = r.item && id && (maybe || o.did === 'change' && !await d.db.get('items', id)) ? await fetched(id) : r.item ?? null; return finish(o, is, mine, o.did === 'make' ? 1 : r.item?.version ?? now?.version, o.did === 'undo' ? undefined : r.journal);
+        const id = o.id || r.item?.id || '', is = r.item && id && (maybe || o.did === 'change' && !await d.db.get('items', id)) ? await fetched(id) : r.item ?? null; return finish(o, is, mine, o.did === 'make' ? 1 : r.item?.version ?? now?.version, o.did === 'undo' ? undefined : r.journal, now);
       } catch (e) {
         if (mine !== life) return; const f = failed(e);
         if (f.code === 'changed_elsewhere') { at = await newest(o.id, now?.version); if (o.did === 'remove' && at && !o.undoes) d.say(`${nameOf(at)} had been changed on another device. It was removed all the same.`); continue; }
         if (f.code === 'not_found' && o.did === 'change') { at = null; continue; }
-        if ((f.code === 'not_found' && o.did !== 'make') || f.code === 'already_done') return finish(o, o.did === 'remove' ? null : await fetched(o.id), mine);
+        // (one from the history, whose item isn't known here, was done the first time it was asked)
+        if ((f.code === 'not_found' && o.did !== 'make' && o.id) || f.code === 'already_done') return finish(o, o.did === 'remove' || !o.id ? null : await fetched(o.id), mine);
         throw f;
       }
     }
     throw new CallFailed('busy');
   }
   /** Core has it: it leaves the queue, and what comes after it is moved on to what core made of it. `mine`: whose it was as it was sent. If they've gone since, nothing's written or shown.
-      `at`: the version this left itself (or removed), when it's known that anything was done. */
-  async function finish(o: Op, item: Item | null, mine: number, at = o.from?.version, journal?: string) {
+      `at`: the version this left itself (or removed), when it's known that anything was done. `over`: the item as this was sent to change it, when core has answered. */
+  async function finish(o: Op, item: Item | null, mine: number, at = o.from?.version, journal?: string, over?: Item | null) {
     const made = o.did === 'make', done: Done = { id: o.id, item, journal, at };
     const merged = await d.lock('inflite:queue', async () => {
       if (item) done.item = item = await latest(item);
@@ -329,6 +316,8 @@ export function queue(d: QueueDeps) {
           else if (made) Object.assign(x, { did: 'remove', from: { ...item, version: at }, undoes: o.n, of: undefined, to: undefined });
         // (only when nobody else's change is in it. One that is stays apart from it, so that the two are put together, or it's asked, or an undo's refused; but an undo may pass one that left alone what it puts back)
         } else if (item && x.from && !x.sent && (x.did === 'change' || x.undoes) && (made || o.did === 'change') && (alone && item.version <= x.from.version + (made ? 0 : 1) || x.undoes && x.patch && !apart(x.from, item, x.patch).length)) x.from = rebased(x.from, o.patch ?? {}, o.from!, item);
+        // (what nobody else had touched moves on to what core made of this all the same, or one's own words would be taken for theirs)
+        else if (item && over && alone && x.from && !x.sent && x.did === 'change' && !x.undoes && o.did === 'change') x.from = (await clever()).movedOn(x.from, o, over, item);
         w.push(put(x));
       }
       const kids = o.all && !item ? within(o.id, o.from?.space, (await d.db.all<Item>('items')).map(([, i]) => i)) : []; if (kids.length) done.with = kids.map((i) => i.id);
@@ -344,7 +333,7 @@ export function queue(d: QueueDeps) {
     });
     if (!merged) return; finished(o.n, done, merged); d.tell({ t: 'done', n: o.n, done, merged });
     // (what went with a folder has come back with it)
-    if (o.did === 'undo' && isFolder(item)) d.pull?.();
+    if (o.did === 'undo' && (!o.id || isFolder(item))) d.pull?.();
   }
 
   /* ---- what only the person can settle ---- */
@@ -356,7 +345,7 @@ export function queue(d: QueueDeps) {
       message: o.state === 'refused' ? `${name} couldn’t be ${o.did === 'remove' ? 'removed' : o.did === 'undo' || o.undoes ? 'put back' : 'saved'}. ${o.message ?? ''}`.trim() : lost ? file ? `You can’t get to that space any more. The file is still in it, but your changes to ${name} couldn’t be saved.` : `You can’t get to that space any more, so what you wrote in ${name} couldn’t be saved there.` : o.why === 'gone' ? `${file ? 'The file ' : ''}${name} was removed on another device after you changed it here.` : `${name} was changed on another device as well as this one.` };
   }));
   async function settle(o: Op, how: Parameters<Problem['answer']>[0]) {
-    const { written } = await (d.part ? d.part(() => import('./clash.ts')) : clever()); await edit(async (all, write) => {
+    const { written } = await wanted(); await edit(async (all, write) => {
       const x = all.find((y) => y.n === o.n); if (!x) return; const { w, go, done } = await written(x, all, how, d, () => place(placeOf(all.at(-1)))); write(...w);
       for (const y of go) if (y.state !== 'refused') finished(y.n, done, y.merged, done ? undefined : new CallFailed('cannot', 'It was let go.'));
     });
@@ -381,12 +370,9 @@ export function queue(d: QueueDeps) {
     return given(a);
   }
   /** Takes back a removal made here that core hasn't had yet, or whose answer hasn't come. False: there's none, so it's core's to put back. */
-  async function unremove(id: string): Promise<boolean> { const o = (await load()).filter((x) => x.id === id && x.did === 'remove' && x.state === 'waiting').at(-1); if (!o) return false; await takeBack(o.n, o); void flush(); return true; }
+  async function unremove(id: string): Promise<boolean> { const o = (await load()).filter((x) => x.id === id && x.did === 'remove' && x.state === 'waiting').at(-1); if (!o) return false; await (await wanted()).takeBack(kit, o.n, o); void flush(); return true; }
   /** By its journal entry: a change made by a rule, another person or another device. */
-  async function undoEntry(journal: string): Promise<Done> {
-    const mine = life; try { const r = await d.call('journal.undo', { params: { id: journal } }), id = r.entry.item ?? ''; if (mine !== life) throw new CallFailed('signed_out'); if (id) { const was = d.held(id).peek() ?? undefined; await edit(async (all, write) => { if (r.item) r.item = await latest(r.item); write({ in: 'items', key: id, put: r.item ?? undefined }, ...r.item ? await back(id, all) : []); }); batch(() => { d.held(id).value = r.item; d.settled(new Map([[id, { item: r.item, made: false, was }]])); }); if (isFolder(r.item)) d.pull?.(); void flush(); } return { id, item: r.item, ...(r.left?.length ? { left: r.left } : {}) }; }
-    catch (e) { const f = failed(e); if (f.code !== 'offline' || mine !== life) throw f; await add({ id: '', did: 'undo', at: d.now(), journal }).landed; void flush(); return { id: '', item: null }; }
-  }
+  const undoEntry = async (journal: string): Promise<Done> => { const still = kit.still(), { undoEntry: go } = await wanted(); if (!still()) throw new CallFailed('signed_out'); return go(kit, journal); };
 
   return {
     ops, changes, waiting, ready: () => { (d.part ? d.part.later(() => import('./clash.ts')) : clever()).catch(() => {}); }, unwritten, writing, problems, show, flush, make, change, remove, unremove, undoEntry,

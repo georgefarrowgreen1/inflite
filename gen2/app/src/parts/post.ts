@@ -112,7 +112,7 @@ export function decide(body: Decision, said: string): void { doing([{ key: newId
 /** Something found in a message isn't right: it goes, and isn't looked for again from them. `said`: "InFlite won’t look for bookings from Zara again". */
 export function notRight(thread: string, ref: string, said: string): void { doing([{ key: newId('key'), at: Date.now(), do: 'wrong', thread, body: { ref } }], said); }
 function doing(jobs: Job[], said: string | null): void {
-  const was = new Map<string, Before | null>(); if (said) for (const j of jobs) settling.set(j.key, (b) => was.set(j.key, b)); void add(jobs); if (said) say(said, () => { void undo(jobs, was); });
+  const was = new Map<string, Before | null>(); if (said) for (const j of jobs) settling.set(j.key, (b) => was.set(j.key, b)); void add(jobs); const mine = who; if (said) say(said, () => { if (mine === who) void undo(jobs, was); });
 }
 async function undo(jobs: Job[], was: Map<string, Before | null>): Promise<void> {
   // (one that was never asked for needn't be. One that was may have been done, though no answer came: it's asked again with the key it had, and then put back)

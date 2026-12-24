@@ -4,7 +4,7 @@ import { Button, Field, Line, Row, Rows, Sheet, Stack, Text } from '@inflite/ui'
 import { call, confirmThen, failed, kept, me, online } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import { NeedsConnection } from './state.tsx';
-import { stillYou } from './still-you.ts';
+import { stillYou, staying } from './still-you.ts';
 
 /** A code that's been sent and not used. It's kept, because reading the letter may mean leaving InFlite, and a phone may not have it when they're back. */
 interface Sent { to: string; expires: string }
@@ -23,12 +23,12 @@ function Change({ from, onClose }: { from: Sent | null; onClose: () => void }) {
   const send = async (email: string, more = false) => {
     if (!LOOKS.test(email)) return say('That isn’t an email address. Check it, and try again.'); say('');
     // (letting go of the last one mustn't get there after this)
-    const r = await doing.run(async () => { await dropped.current; return confirmThen(() => call('email.change', { body: { email } })); }, 'send'); if (!r.ok) return;
+    const still = staying(), r = await doing.run(async () => { await dropped.current; return confirmThen(() => call('email.change', { body: { email } })); }, 'send'); if (!r.ok || !still()) return;
     const now = { to: r.got.to, expires: r.got.expires }; void keepSent(now); digits(''); set(now); once(more ? again + 1 : 0);
   };
   /** (one that's refused may have been taken before, when only the answer was lost) */
   const taken = async (e: unknown) => { if (failed(e).field !== 'code') throw e; digits(''); const now = await call('me.get').catch(() => null); if (now?.emailProved && now.email === sent!.to) return now; throw e; };
-  const confirm = async () => { if (code.length !== 6) return; const r = await doing.run(() => call('email.confirm', { body: { code } }).catch(taken), 'confirm'); if (!r.ok) return; await keepSent(null); await stillYou(r.got); end(r.got.email ?? sent!.to); };
+  const confirm = async () => { if (code.length !== 6) return; const still = staying(), r = await doing.run(() => call('email.confirm', { body: { code } }).catch(taken), 'confirm'); if (!r.ok || !still()) return; await keepSent(null); await stillYou(r.got); end(r.got.email ?? sent!.to); };
   const other = () => { doing.clear(); void keepSent(null); dropped.current = call('email.cancel').catch(() => {}); type(sent!.to); set(null); digits(''); once(0); };
   if (step === 'done') return <Sheet title="Your email" onClose={onClose} footer={<Button kind="go" onClick={onClose}>Done</Button>}><Text live>{`Your email is ${done}.`}</Text>{had?.email && had.emailProved && had.email !== done && <Text tone="mut">If someone else did this, there’s a way back in an email to your old address.</Text>}</Sheet>;
   if (step === 'code') return <Sheet title="Check your email" onClose={onClose} footer={<Button kind="go" disabled={code.length !== 6 || !!doing.busy || away} onClick={() => { void confirm(); }}>{doing.busy === 'confirm' ? 'Checking' : 'Confirm'}</Button>}>

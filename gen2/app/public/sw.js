@@ -131,10 +131,10 @@ const chatAt = (url) => { try { return decodeURIComponent(/^\/people\/(?:chat|gr
 /** How many times chats have been read since this began, and which of those was each one's. `turns`: the last notice under each tag, while it's on its way. */
 let reads = 0; const readIn = new Map(), turns = new Map();
 /** These chats have been read, here or on another device: what was said of them goes, but for a message that didn't go, which still hasn't. With none named, whoever was here has signed
- *  out, and so does everything there is about chats. (The page says which: app/src/chat/notice.ts) */
+ *  out, and so does everything that was said to them, whatever it's about. (The page says which: app/src/chat/notice.ts, app/src/data.ts) */
 async function seen(chats) {
   reads++; for (const c of chats ?? ['']) readIn.set(c, reads);
-  for (const n of await self.registration.getNotifications()) { const c = chatAt(n.data?.url), tag = n.tag ?? ''; if (!tag.startsWith('later ') && (chats ? chats.includes(c) : c || tag.startsWith('ask '))) n.close(); }
+  for (const n of await self.registration.getNotifications()) { const c = chatAt(n.data?.url), tag = n.tag ?? ''; if (!tag.startsWith('later ') && (!chats || chats.includes(c))) n.close(); }
 }
 /** One that's about a chat, as this device is to show it: with its words, or not even a name. They're shown in the order they came, however long each one's words took. */
 async function ofChat(m, show) {

@@ -1,13 +1,13 @@
 // What a real browser keeps when the page goes: at once, on a slow phone, while another tab has the queue, in the middle of
 // sending a message, and from one version's way of keeping things to the next. Only the browser: InFlite is played here.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { build } from 'esbuild'; import { resolve } from 'node:path';
-import type { Browser, BrowserContext, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs';
-import type { person } from '../../packages/client/test/core.ts';
+import type { Browser, BrowserContext, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { untilIn } from './until.ts';
+import { person as someone, type person } from '../../packages/client/test/core.ts';
 
 type Data = typeof import('../../app/src/data.ts'); type Post = typeof import('../../app/src/parts/post.ts'); type Client = typeof import('@inflite/client');
-declare global { var it: { data: Data; post: Post; session: typeof import('../../app/src/session.ts'); client: Client; person: typeof person } }
-const AT = 'http://localhost:9/', SOURCE = `import * as data from './app/src/data.ts'; import * as post from './app/src/parts/post.ts'; import * as session from './app/src/session.ts'; import * as client from '@inflite/client'; import { person } from './packages/client/test/core.ts'; globalThis.it = { data, post, session, client, person };`;
-let b: Browser, js = '';
+declare global { var it: { data: Data; post: Post; session: typeof import('../../app/src/session.ts'); client: Client; person: typeof person; ui: typeof import('@inflite/ui'); search: typeof import('../../app/src/screens/library/lately.ts'); toasts(): void } }
+const AT = 'http://localhost:9/', SOURCE = `import * as data from './app/src/data.ts'; import * as post from './app/src/parts/post.ts'; import * as session from './app/src/session.ts'; import * as client from '@inflite/client'; import { person } from './packages/client/test/core.ts'; import * as ui from '@inflite/ui'; import * as search from './app/src/screens/library/lately.ts'; import { h, render } from 'preact'; globalThis.it = { data, post, session, client, person, ui, search, toasts: () => render(h(ui.Toasts, {}), document.body) };`;
+const ADA = someone(); let b: Browser, js = '';
 before(async () => { [b, js] = await Promise.all([launch(), build({ stdin: { contents: SOURCE, resolveDir: resolve(import.meta.dirname, '../..'), loader: 'ts' }, bundle: true, format: 'esm', write: false, target: 'es2024', jsx: 'automatic', jsxImportSource: 'preact', logLevel: 'error' }).then((r) => r.outputFiles[0]!.text)]); }, { timeout: 60_000 });
 after(async () => { await b?.close(); });
 /** A browser whose InFlite answers `says` for a path, or nothing at all when it gives null. */
@@ -37,6 +37,25 @@ test('what’s kept as the page goes is there when it’s opened again, on a pho
     await p.waitForURL(`**/${to}`); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); await ready(p); await p.evaluate(() => it.data.open()); assert.equal(await p.evaluate(() => it.data.kept.get('draft:one')), to);
   }
   await c.close();
+});
+test('a tab that finds out by asking that somebody else is here has nothing of the last person’s up: what they looked for, what they were told, or its Undo', { timeout: 60_000 }, async () => {
+  let who = 'acc_ada'; const c = await open((path) => path === 'GET /v2/me' ? { ...ADA, account: who, name: who } : { ok: true, spaces: [], items: [] }), p = await page(c), q = await page(c); await signIn(p);
+  await p.evaluate(() => { it.toasts(); it.search.last.value = 'blood test'; it.search.putLately(['blood test']); it.ui.say('Mail from Clinic is spam', () => {}); }); await p.getByRole('button', { name: 'Undo' }).waitFor(); assert.equal(await p.evaluate(() => it.data.state.value), 'in');
+  // (he signs in where nothing can be heard of it from there)
+  await q.evaluate(async () => { BroadcastChannel.prototype.postMessage = () => {}; await it.data.signedIn({ ...it.person(), account: 'acc_tom', name: 'acc_tom' }); }); who = 'acc_tom'; await p.evaluate(() => it.data.check());
+  assert.deepEqual(await p.evaluate(async () => [it.data.me.value?.account, it.data.state.value, it.search.last.value, await it.search.latelyKept()]), ['acc_tom', 'in', '', []]); await p.waitForTimeout(50); assert.equal(await p.locator('.i-toast').count(), 0); await c.close();
+});
+test('signed out here, what was said is taken down, and the notices that are up are too', { timeout: 60_000 }, async () => {
+  const c = await open(() => ({ ok: true, spaces: [], devices: [], missed: [] })); await c.addInitScript(() => { const told: unknown[] = []; Object.assign(globalThis, { told }); Object.defineProperty(navigator, 'serviceWorker', { value: { getRegistration: async () => ({ active: { postMessage: (m: unknown) => { told.push(m); } }, pushManager: { getSubscription: async () => null } }), addEventListener() {} } }); });
+  const p = await page(c); await signIn(p); await p.evaluate(() => { it.toasts(); it.ui.say('“Biopsy, 10:00” is off your day', () => {}); }); await p.locator('.i-toast').waitFor(); await p.evaluate(() => it.data.signedOut()); assert.equal(await p.locator('.i-toast').count(), 0); await p.waitForFunction(() => (globalThis as unknown as { told: { t: string }[] }).told.some((m) => m.t === 'out')); await c.close();
+});
+test('a browser that clears what it keeps under an open page: what’s written there next is kept, and is there when it’s opened again', { timeout: 60_000 }, async () => {
+  const c = await open(() => 'gone'), p = await page(c); await signIn(p); const id = await p.evaluate(async () => {
+    await new Promise<void>((ok, no) => { const r = indexedDB.deleteDatabase('inflite2'); r.onsuccess = () => ok(); r.onerror = () => no(r.error); }); await it.data.kept.set('draft:one', 'An hour of writing'); const made = it.data.items.make({ type: 'task', title: 'Written after', data: {} }); await made.kept; await it.data.written(); return made.id;
+  });
+  await untilIn(p, async () => (await (await it.client.openDb()).all<{ loose?: boolean }>('queue')).every(([, o]) => !o.loose)); assert.deepEqual((await kept(p)).map((o) => o.id), [id]);
+  // (InFlite says who it is once there's a connection, and it's still theirs)
+  await p.evaluate(() => it.data.signedIn(it.person())); assert.deepEqual((await kept(p)).map((o) => o.id), [id]); await p.goto(`${AT}again`); await ready(p); await p.evaluate(() => it.data.open()); assert.deepEqual(await p.evaluate(async () => [it.data.me.value?.account, it.data.waiting.value, await it.data.kept.get('draft:one')]), ['acc_ada', 1, 'An hour of writing']); await c.close();
 });
 test('something written for one person is written only while the browser’s theirs, all of it or none', { timeout: 30_000 }, async () => {
   const c = await open(() => 'gone'), p = await page(c); await signIn(p); const got = await p.evaluate(async () => {

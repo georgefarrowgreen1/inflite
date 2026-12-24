@@ -1,6 +1,6 @@
 // An answer that comes once they've signed out, or once somebody else has signed in here, is put nowhere: not on the disk, not on the screen, and nothing's said of it.
 import test from 'node:test'; import assert from 'node:assert/strict'; import type { Item } from '@inflite/contract';
-import { memoryDb, type Db } from '../src/db.ts'; import type { TabNote } from '../src/store.ts'; import { browser, core, person, rest, until } from './core.ts';
+import { memoryDb, tables, type Db } from '../src/db.ts'; import type { TabNote } from '../src/store.ts'; import { browser, core, person, rest, until } from './core.ts';
 const post = { type: 'task' as const, title: 'Post the parcel', data: {} }, tom = () => person('acc_tom', 'Tom');
 const gate = () => { let free = () => {}; const held = new Promise<void>((r) => { free = r; }); return { held, free }; };
 /** Everything on the disk that has words in it. */
@@ -40,4 +40,41 @@ test('what’s kept under their name is handed over at once, as the page may be 
   const { db, b, t } = await ada(), asked: string[] = [], { write, get } = db; db.write = (...a) => { asked.push('write'); return write(...a); }; db.get = ((...a: Parameters<typeof get>) => { asked.push('get'); return get(...a); }) as typeof get;
   const kept = t.kept.set('draft:one', 'Post the parcel'); assert.deepEqual(asked, ['write']); await kept; assert.equal(await t.kept.get('draft:one'), 'Post the parcel');
   b.quiet = true; await b.tab({ call: core().call }).signedIn(tom()); await t.kept.set('draft:one', 'Post the parcel').catch(() => {}); assert.deepEqual((await db.all('keys')).filter(([k]) => k.startsWith('acc_ada')), []);
+});
+
+/* ---- a sign-in that ends, storage that's cleared, and what was under way as it was ---- */
+test('words half written in one tab in the moment another finds the sign-in has ended are there when they’re back', async () => {
+  const server = core(), db = memoryDb(), b = browser(server, db), t = b.tab(), u = b.tab(); await t.signedIn(person()); await u.start(); const { all } = db; let n = 0;
+  // (kept just after what's here has been looked at)
+  db.all = async (x) => { const had = await all(x); if (x === 'keys' && !n++) await u.kept.set('draft:note', 'An hour of writing'); return had as never; };
+  server.who = null; await t.check(); await rest(); db.all = all; assert.ok(n); server.who = person(); await t.signedIn(person()); assert.equal(await t.kept.get('draft:note'), 'An hour of writing');
+});
+test('a page of changes on its way to one tab as another finds the sign-in has ended leaves nothing out once they’re back', async () => {
+  const server = core(), b = browser(server), t = b.tab(), g = gate(); let on = false; await t.signedIn(person()); for (const title of ['One', 'Two', 'Three']) await t.items.make({ ...post, title }).saved; await t.pull(); await rest();
+  const u = b.tab({ call: (async (name: string, a: object) => { const r = await server.call(name as never, a as never); if (name === 'sync.pull') { on = true; await g.held; } return r; }) as unknown as typeof server.call }); await u.start(); server.there([...server.items.keys()][0]!, { data: { notes: 'New' } }); void u.pull(); await until(() => on);
+  server.who = null; b.quiet = true; await t.check(); g.free(); await rest(); b.quiet = false; server.who = person(); await t.signedIn(person()); await t.pull(); await t.pull(); await rest(50); assert.equal((await t.items.all()).length, 3);
+});
+test('a browser that clears its storage under an open tab: what’s written there next is kept, and goes', async () => {
+  const server = core(), db = memoryDb(), t = browser(server, db).tab(); await t.signedIn(person()); await t.items.make(post).saved; await rest(); await db.write([], tables);
+  await t.kept.set('draft:note', 'An hour of writing'); await t.items.make({ ...post, title: 'Written after' }).kept; await until(() => [...server.items.values()].some((i) => i.title === 'Written after')); await until(() => !t.waiting.value);
+  await t.catchUp(); await rest(60); assert.equal(await t.kept.get('draft:note'), 'An hour of writing'); assert.equal((await t.items.all()).length, 2); assert.equal(await db.get('meta', 'account'), 'acc_ada'); assert.deepEqual(t.said, []);
+});
+test('and with no connection it waits, and goes once there is one', async () => {
+  const server = core(), db = memoryDb(), t = browser(server, db).tab(); await t.signedIn(person()); await rest(); server.net = 'down'; await db.write([], tables); await t.items.make({ ...post, title: 'Written after' }).kept; await rest(); assert.equal(t.waiting.value, 1);
+  server.net = 'up'; await t.catchUp(); await until(() => !t.waiting.value); assert.deepEqual([...server.items.values()].map((i) => i.title), ['Written after']);
+});
+test('signing out isn’t taken for that: what another tab was putting away as it went isn’t there after', async () => {
+  const server = core(), db = memoryDb(), b = browser(server, db), t = b.tab(), u = b.tab(); await t.signedIn(person()); const { id } = await t.items.make(post).saved; await u.start(); b.quiet = true; const { write } = db; let at: Promise<unknown> | null = null;
+  // (as soon as it's emptied)
+  db.write = async (...x) => { await write(...x); if (x[1]?.includes('queue')) at ??= (async () => { await write([{ in: 'items', key: id, put: { title: 'Ada’s' } }], [], 'acc_ada'); await u.kept.set('draft:note', 'Ada’s'); assert.deepEqual([await db.all('items'), await db.all('keys')], [[], []]); await u.signedIn(person()); assert.equal(u.me.value, null); })(); };
+  const out = t.signedOut(); await until(() => at !== null); await at; await out; assert.equal(await words(db), '[[],[],[],[]]');
+});
+test('and a tab that hears nothing of it goes out as soon as it asks, with nothing of theirs left for whoever’s next', async () => {
+  const server = core(), db = memoryDb(), b = browser(server, db), t = b.tab(), u = b.tab(); await t.signedIn(person()); await t.items.make(post).saved; await u.start(); b.quiet = true; await t.signedOut(); server.who = null; u.items.make({ ...post, title: 'Ada’s' }).saved.catch(() => {}); await until(() => !u.me.value); await rest(); assert.deepEqual(await db.all('items'), []);
+  server.items.clear(); server.who = tom(); const v = b.tab(); await v.signedIn(tom()); await rest(40); assert.ok(!(await words(db)).includes('Ada')); assert.deepEqual(await v.items.all(), []);
+});
+for (const other of [false, true]) test(`what InFlite says of someone, being put away as they sign out${other ? ' in another tab' : ''}, doesn’t sign them in again`, async () => {
+  const server = core(), base = memoryDb(), g = gate(); let slow = false, on = false; const db: Db = { ...base, get: async <T,>(x: 'meta', k: string) => { const had = await base.get<T>(x, k); if (slow && k === 'account') { slow = false; on = true; await g.held; } return had; } } as Db, b = browser(server, db), t = b.tab(), u = other ? b.tab() : t;
+  await t.signedIn(person()); await t.items.make(post).saved; await rest(); if (other) await u.start(); slow = true; const p = t.signedIn({ ...person(), name: 'Ada B' }); await until(() => on); const out = u.signedOut(); server.who = null; server.net = 'down'; await rest(); g.free(); await p; await out; await rest();
+  assert.equal(t.me.value, null); assert.equal(await base.get('meta', 'me'), undefined); assert.ok(!await base.get('meta', 'account'));
 });

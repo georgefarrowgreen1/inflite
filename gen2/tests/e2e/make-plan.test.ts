@@ -2,7 +2,7 @@
 // asks and sends, what's kept on the device, and each screen in every state it has. The screens either side of them are stand-ins.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
 import { build, type Plugin } from 'esbuild'; import type { Browser, Page, Route } from 'playwright';
-import { lines } from '../../packages/client/src/facts.ts'; import { launch } from '../../tools/browser.mjs'; import { look, lookAt } from '../../tools/shots.mjs'; import { styles } from '../../tools/styles.mjs';
+import { lines } from '../../packages/client/src/facts.ts'; import { launch } from '../../tools/browser.mjs'; import { held, keptAs, nextOne } from './next-one.ts'; import { look, lookAt } from '../../tools/shots.mjs'; import { styles } from '../../tools/styles.mjs';
 import { TODAY, answers, fitness, fresh, race, session, tomorrow, workout } from '../../app/test/fit-answers.ts';
 import { WORKOUTS } from '@inflite/fit';
 
@@ -106,6 +106,10 @@ test('workouts: found, opened, done today or another day, sent, and one of their
   await p.goto(`${HOME}/fitness/workouts/nothing`); await s.says('That workout isn’t here'); for (const id of ['run-easy-40', 'swim-css', 'strength-heavy', 'free-ride']) { await p.goto(`${HOME}/fitness/workouts/${id}`); await p.locator('#pane h2').first().waitFor(); if (id === 'strength-heavy') await p.locator('#pane').getByText('Strength, 1 h', { exact: true }).waitFor(); assert.deepEqual((await lookAt(p, 'phone', `workout-${id}`, out, all)).wrong, []); }
   // (seen before, so it's here with no connection; what changes something can't be pressed)
   await s.link(false); await s.says('Putting it in your plan needs a connection.'); assert.equal(await p.getByRole('button', { name: 'Do it today' }).isDisabled(), true); assert.deepEqual(await look(p, 'workout-offline', out), []); assert.deepEqual(s.errors, []); await s.c.close();
+});
+test('a file being read as somebody else signs in here isn’t kept as theirs', { timeout: 60_000 }, async () => {
+  const s = await at('/fitness/workouts', { 'workouts.read': { workout: { ...workout, id: 'own-file', name: 'From a file' } } }), { p } = s, bring = async () => { const [f] = await Promise.all([p.waitForEvent('filechooser'), s.press('Bring one in')]); await f.setFiles({ name: 'hills.zwo', mimeType: 'application/xml', buffer: Buffer.from('<workout_file/>') }); };
+  await bring(); await s.is(/new\?file=/); assert.match(await keptAs(p, 'acc_maya'), /From a file/); await p.goto(`${HOME}/fitness/workouts`); const h = await held(p, /\/workouts\/(read|file)/); await bring(); await h.on; await nextOne(p); h.go(); await p.waitForTimeout(400); assert.doesNotMatch(await keptAs(p), /From a file/); assert.equal(new URL(p.url()).pathname, '/fitness/workouts'); assert.deepEqual(s.errors, []); await s.c.close();
 });
 test('one is written, says what it lacks beside the step, and a file is looked at before it’s kept', { timeout: 180_000 }, async () => {
   const s = await at('/fitness/workouts/new', { 'workouts.set': (a: Asked) => { const w = { ...a.body, is: library[0]!.is, mine: true }; library.push(w); return { workout: w }; }, 'workouts.read': { workout: { ...workout, id: 'own-file', name: 'From a file' } } }), { p } = s; await s.says('No steps yet. Most start with a gentle warm-up.'); assert.deepEqual(await look(p, 'write-new', out, all), []);

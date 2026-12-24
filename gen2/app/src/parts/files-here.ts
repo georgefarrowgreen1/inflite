@@ -128,21 +128,21 @@ export function filesHere(d: HereDeps) {
   /* ---- asked for ---- */
   async function keep(item: Doc): Promise<void> {
     if (item.data.kind === 'file' && !item.data.file) { d.say(`“${item.title}” is kept somewhere else, so it can’t be kept on this device.`); return; }
-    if (!rows.peek()) await begin(); const was = row(item.id), folder = item.data.kind === 'folder', first = ![...rows.peek()?.values() ?? []].some((r) => r.want === 'yes'); full.value = false; bad.clear();
-    try { await save([[{ ...was, by: d.account(), id: item.id, title: item.title, used: d.now(), size: was?.size ?? 0, want: 'yes', gone: undefined, ...folder ? { folder } : {} }]]); } catch (e) { if (!isFull(e)) able.value = false; d.say(isFull(e) ? 'There isn’t room on this device to keep anything more.' : NO_KEEPING); return; }
+    const mine = life; if (!rows.peek()) await begin(); if (mine !== life) return; const was = row(item.id), folder = item.data.kind === 'folder', first = ![...rows.peek()?.values() ?? []].some((r) => r.want === 'yes'); full.value = false; bad.clear();
+    try { await save([[{ ...was, by: d.account(), id: item.id, title: item.title, used: d.now(), size: was?.size ?? 0, want: 'yes', gone: undefined, ...folder ? { folder } : {} }]]); } catch (e) { if (mine !== life) return; if (!isFull(e)) able.value = false; d.say(isFull(e) ? 'There isn’t room on this device to keep anything more.' : NO_KEEPING); return; }
     // (asked once, the first time there's something they'd miss)
-    if (first) d.persist(); await compare().catch(() => {}); const there = hereOf(item.id)?.state === 'here';
+    if (mine !== life) return; if (first) d.persist(); await compare().catch(() => {}); if (mine !== life) return; const there = hereOf(item.id)?.state === 'here';
     d.say(!there && !d.online.peek() ? `“${item.title}” will be kept on this device once you’re connected` : folder ? `Everything in “${item.title}” is ${there ? 'kept on' : 'on its way to'} this device, and what’s added to it later will be too` : `“${item.title}” is ${there ? 'kept on' : 'on its way to'} this device`); void right();
   }
   async function takeOff(item: { id: string; title: string }): Promise<void> {
-    const w = wanted.peek().get(item.id), r = row(item.id); if (!r && !w) return; const all = docs.peek(), has = rows.peek() ?? new Map<string, Kept>();
+    const mine = life, w = wanted.peek().get(item.id), r = row(item.id); if (!r && !w) return; const all = docs.peek(), has = rows.peek() ?? new Map<string, Kept>();
     if (r?.folder) {
       // (what's in it goes too, unless it was asked for by itself or another folder it's in was)
       const only = [...wanted.peek()].flatMap(([id, x]) => x.via.includes(item.id) && x.via.length === 1 && has.get(id)?.want !== 'yes' ? [id] : []); await save([], [item.id, ...only]);
     } else { const doc = all.get(item.id) ?? w?.item, still = doc && viaAny(doc, all, has); if (still) await save([[{ by: d.account(), id: item.id, title: item.title, used: d.now(), size: 0, want: 'no' }, null]]); else await save([], [item.id]); }
-    isFullNow(false); d.say(`“${item.title}” is off this device. It stays in your Library.`); await compare(); void right();
+    if (mine !== life) return; isFullNow(false); d.say(`“${item.title}” is off this device. It stays in your Library.`); await compare(); void right();
   }
-  async function takeAllOff(): Promise<void> { await save([], [...rows.peek()?.keys() ?? []]); wanted.value = new Map(); isFullNow(false); d.say('They’re off this device. They stay in your Library.'); }
+  async function takeAllOff(): Promise<void> { const mine = life; await save([], [...rows.peek()?.keys() ?? []]); if (mine !== life) return; wanted.value = new Map(); isFullNow(false); d.say('They’re off this device. They stay in your Library.'); }
   /** Something of theirs was opened here: it stays for a while, so that it opens again with no connection. */
   async function wasOpened(item: Doc, blob?: Blob): Promise<void> {
     const file = item.data.file, mine = life; if (!file || !rows.peek()) return; const r = row(item.id);

@@ -7,7 +7,7 @@ import type { Me } from '@inflite/client'; import type { Item } from '@inflite/c
 const names = 'CallFailed call confirmThen failed flush half items kept load lock me newId online refresh signedIn signedOut state unsent waiting writing answer hushed same onFlush'.split(' ');
 registerHooks({
   resolve: (s, c, next) => !/\/app\/src\//.test(c.parentURL ?? '') ? next(s, c) : /\/data\.ts$/.test(s) ? { url: 'pretend:data', shortCircuit: true } : s === '@inflite/ui' ? { url: 'pretend:ui', shortCircuit: true } : /\/router\.ts$/.test(s) ? { url: 'pretend:router', shortCircuit: true } : next(s, c),
-  load: (u, c, next) => u === 'pretend:data' ? { format: 'module', shortCircuit: true, source: `const p = globalThis.pretend; export const { ${names.join(', ')} } = p;` } : u === 'pretend:ui' ? { format: 'module', shortCircuit: true, source: 'export const say = (t) => { globalThis.pretend.said.push(t); };' } : u === 'pretend:router' ? { format: 'module', shortCircuit: true, source: 'export const at = { peek: () => ({ path: "/" }), value: { path: "/" } }, go = () => {};' } : next(u, c),
+  load: (u, c, next) => u === 'pretend:data' ? { format: 'module', shortCircuit: true, source: `const p = globalThis.pretend; export const { ${names.join(', ')} } = p;` } : u === 'pretend:ui' ? { format: 'module', shortCircuit: true, source: 'export const say = (t, undo) => { globalThis.pretend.said.push(t); globalThis.pretend.undo = undo; };' } : u === 'pretend:router' ? { format: 'module', shortCircuit: true, source: 'export const at = { peek: () => ({ path: "/" }), value: { path: "/" } }, go = () => {};' } : next(u, c),
 });
 class CallFailed extends Error { code: string; constructor(code: string) { super(code); this.code = code; } }
 const person = (account: string) => ({ account, name: account, role: 'member', epoch: 1, has: {} }) as unknown as Me, ADA = person('acc_ada'), TOM = person('acc_tom');
@@ -17,7 +17,7 @@ let held: { what: string; go: () => void; at: Promise<void>; came: Promise<void>
 const hold = (what: string) => { let go = () => {}; const at = new Promise<void>((ok) => { go = ok; }); held = { what, go, at, came: new Promise<void>((ok) => { came = ok; }) }; return held; }, passes = async (what: string) => { if (held?.what === what) { const { at } = held; came(); await at; } };
 let answers: Record<string, unknown> = {}, things: Item[] = [], theirs = true;
 const pretend = {
-  said, CallFailed, me, state, online: signal(true), waiting: signal(0), newId: (() => { let n = 0; return (p: string) => `${p}_${++n}`; })(), failed: (e: unknown) => e, flush: async () => {}, unsent: async () => 0, half: async () => [], refresh: async () => {}, signedOut: async () => {}, hushed() {}, /** whether this browser is still theirs, when a tab may not have heard that it isn't */ same: async () => theirs, onFlush() {},
+  said, /** what the last thing said takes back */ undo: undefined as (() => void) | undefined, CallFailed, me, state, online: signal(true), waiting: signal(0), newId: (() => { let n = 0; return (p: string) => `${p}_${++n}`; })(), failed: (e: unknown) => e, flush: async () => {}, unsent: async () => 0, half: async () => [], refresh: async () => {}, signedOut: async () => {}, hushed() {}, /** whether this browser is still theirs, when a tab may not have heard that it isn't */ same: async () => theirs, onFlush() {},
   call: async (name: string) => { calls.push(name); await passes(name); if (!(name in answers)) throw new CallFailed('offline'); return answers[name]; }, confirmThen: (go: () => unknown) => go(), answer: async () => { throw new CallFailed('offline'); },
   items: { all: async (want: (i: Item) => boolean) => { const had = things.filter(want); await passes('items'); return had; }, fetch: async () => {} },
   // (it goes under whoever's here when it's put there, as the store does it)
@@ -27,7 +27,7 @@ const pretend = {
 Object.assign(globalThis, { pretend, location: { hash: '', pathname: '/' }, document: { visibilityState: 'visible', addEventListener() {}, documentElement: { dataset: {} } }, addEventListener() {}, removeEventListener() {} });
 const enters = (who: Me | null) => { me.value = who; state.value = who ? 'in' : 'out'; }, soon = () => new Promise((ok) => setTimeout(ok, 15));
 const NEXT: [string, () => void][] = [['they’ve signed out', () => enters(null)], ['somebody else is here', () => { enters(null); enters(TOM); }]];
-const session = await import('../src/session.ts'), sealed = await import('../src/parts/sealed.ts'), post = await import('../src/parts/post.ts'), outings = await import('../src/parts/fit/said.ts'), { stillYou } = await import('../src/parts/still-you.ts'), search = await import('../src/screens/library/lately.ts');
+const session = await import('../src/session.ts'), sealed = await import('../src/parts/sealed.ts'), post = await import('../src/parts/post.ts'), outings = await import('../src/parts/fit/said.ts'), { stillYou, staying } = await import('../src/parts/still-you.ts'), search = await import('../src/screens/library/lately.ts');
 /** Their account key, kept on this device as session.ts keeps it. */
 const ready = async (who: Me) => { const ak = newAccountKey(), k = await newKeys(ak, 1), pair = await oneTimePair(); shelf.set(`${who.account} device`, { wrap: await wrapTo(ak, 1, 'device', 'dev_1', pair.key), privateKey: pair.privateKey, sealed: k.sealed }); answers = { ...answers, 'keys.get': { epoch: 1, sealed: k.sealed } }; return { ak, k }; };
 /** A letter that was waiting for a connection when InFlite was last open here. */
@@ -43,6 +43,11 @@ beforeEach(async () => { held?.go(); held = null; await soon(); enters(null); sh
 for (const [then, next] of NEXT) {
   test(`what InFlite says of someone doesn’t bring them back once ${then}`, async () => {
     enters(ADA); await stillYou({ ...ADA, name: 'Ada B' }); assert.equal(me.peek()!.name, 'Ada B'); next(); const now = me.peek(); await stillYou({ ...ADA, name: 'Ada C' }); assert.equal(me.peek(), now);
+  });
+  test(`what’s put away after a wait asks first whether they’re still here, and they aren’t once ${then}`, () => { enters(ADA); const still = staying(); enters({ ...ADA, name: 'Ada B' }); assert.ok(still()); next(); assert.equal(still(), false); });
+  test(`what was done to their mail is only taken back by them, not once ${then}`, async () => {
+    const asked = () => calls.filter((c) => c === 'mail.sender').length; enters(ADA); answers = { 'mail.sender': { before: { sort: 'people', pictures: true, unwanted: false } } }; post.decide({ address: 'clinic@example.com', unwanted: true } as never, 'Mail from Clinic is spam'); await soon(); assert.equal(asked(), 1);
+    const undo = pretend.undo!; next(); await soon(); undo(); await soon(); assert.equal(asked(), 1); assert.equal(shelf.has('acc_tom mail.post'), false);
   });
   test(`an account key being opened isn’t left open once ${then}`, async () => {
     await ready(ADA); enters(ADA); assert.equal(await session.lookForKey(), 'open'); enters(null); enters(ADA);
@@ -65,6 +70,7 @@ for (const [then, next] of NEXT) {
     await slowly('decrypt', async (came, on) => { const going = sealed.openAll(); await came; next(); on(); await going; }); assert.equal(sealed.opened.peek().size, 0);
   });
 }
+test('and by them it is', async () => { enters(ADA); answers = { 'mail.sender': { before: { sort: 'people', pictures: true, unwanted: false } } }; post.decide({ address: 'clinic@example.com', unwanted: true } as never, 'Mail from Clinic is spam'); await soon(); pretend.undo!(); await soon(); assert.equal(calls.filter((c) => c === 'mail.sender').length, 2); });
 test('a letter that goes while they’re still here is told of', async () => { enters(ADA); answers = { 'mail.send': { id: 'mail_1' } }; await wrote('Results'); await soon(); assert.equal(said.length, 1); assert.match(said[0]!, /Results/); });
 
 test('what waits in a tab that hasn’t heard that somebody else is here isn’t sent as them, and goes once it’s theirs again', async () => {
