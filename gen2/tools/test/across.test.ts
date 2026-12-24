@@ -9,7 +9,8 @@ const made = (service: string, /** tables an earlier release brings, as it has t
 };
 /** The first InFlite's three databases, as far as they're asked (its own migrations have the rest). */
 const first = () => { const all = new DatabaseSync(':memory:'); all.exec(`CREATE TABLE pg_users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, delete_at INTEGER); CREATE TABLE pg_passkeys (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, alg INTEGER NOT NULL); ${['pg', 'td', 'mk', 'fx'].map((p) => `CREATE TABLE ${p}_push (endpoint TEXT PRIMARY KEY, user_id TEXT NOT NULL);`).join(' ')}
-  CREATE TABLE hive_routines (user_id TEXT NOT NULL, kind TEXT NOT NULL, expires INTEGER NOT NULL); CREATE TABLE atlas_ride_watch (user_id TEXT PRIMARY KEY, data TEXT NOT NULL);
+  CREATE TABLE hive_routines (user_id TEXT NOT NULL, kind TEXT NOT NULL, expires INTEGER NOT NULL); CREATE TABLE atlas_ride_watch (user_id TEXT PRIMARY KEY, data TEXT NOT NULL); CREATE TABLE wx_accts (user_id TEXT PRIMARY KEY, data TEXT NOT NULL, ver INTEGER NOT NULL); CREATE TABLE wx_devs (dev TEXT PRIMARY KEY, user_id TEXT);
+  INSERT INTO wx_accts VALUES ('g-maya', '{}', 1); INSERT INTO wx_devs VALUES ('d1', 'g-tom'), ('d2', NULL);
   INSERT INTO pg_users VALUES ('g-maya', 'maya@home.example', NULL), ('g-tom', 'tom@home.example', NULL), ('g-going', 'going@home.example', 5), ('g-here', 'x@gen2.invalid', NULL); INSERT INTO pg_passkeys VALUES ('k1', 'g-maya', -7), ('k2', 'g-maya', -8), ('k3', 'g-tom', -257), ('k4', 'g-going', -7);`); return all; };
 /** Everyone brought, everything moved, and nobody told twice. */
 function world(site: Site) {
