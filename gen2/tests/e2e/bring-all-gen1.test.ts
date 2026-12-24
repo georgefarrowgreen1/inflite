@@ -28,7 +28,7 @@ before(async () => {
 // (she's who fitness-gen1.test.ts is about too, and has no diary there)
 after(async () => { await b?.close(); await s?.stop(); if (q) { for (const t of DIARY) q.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(g!.maya.id); q.prepare('DELETE FROM pg_passkeys WHERE id = ?').run(pass); q.close(); } });
 
-test('in with a passkey made there, one press for everything, and InFlite closed: everything comes, once, and is the same on both sides', { skip, timeout: 900_000 }, async () => {
+test('in with a passkey made there, one press for everything, and InFlite closed: everything comes, once, and is the same on both sides, but for training that comes out differently, which asks first', { skip, timeout: 900_000 }, async () => {
   const had = await there(), older1 = real(q, g!.maya.id), records = older1.records('notes').length + older1.records('people').length + older1.records('calendar').length, rang = older1.actions().filter((a) => a.status === 'open' && a.notify).length; assert.ok(had.files.length > 5 && had.rides.length > 15 && records > 20 && rang);
   // (the passkey's made at this address, and is written down there as one of hers, as if it had been made there)
   d = await device(b, s, { path: '/signin' }); const p = d.page, k = await p.evaluate(async (id) => {
@@ -46,11 +46,11 @@ test('in with a passkey made there, one press for everything, and InFlite closed
   await notified(d); const both = await p.evaluate((areas) => Promise.all([1, 2].map(() => hands.data.call('moves.begin', { body: { areas: [...areas] } }))), EVERY); for (const { moves } of both) assert.ok(moves.length === EVERY.length && moves.every((m) => ['moving', 'moved', 'waiting'].includes(m.state)), JSON.stringify(moves)); await p.goto('about:blank');
   // (nobody's here now. It's the server that carries on)
   const till = async (done: (all: Awaited<ReturnType<typeof rows>>) => boolean) => { let now = await rows(); for (const end = Date.now() + 500_000; !done(now); now = await rows()) { assert.ok(!now.some((r) => r.state === 'stuck') && Date.now() < end, JSON.stringify(now.filter((r) => r.state !== 'moved'))); await wait(1000); } };
-  await till((all) => all.every((r) => r.state === 'moved' || r.area === 'fitness' && r.state === 'waiting' && r.step === 'copy')); const core = await s.db('core'), home = () => core.prepare('SELECT count(*) AS n FROM homes WHERE account = ?1').bind(me.account).first<number>('n');
+  await till((all) => all.every((r) => r.state === 'moved' || r.area === 'fitness' && r.state === 'waiting' && r.step === 'copy')); const core = await s.db('core'), home = () => core.prepare('SELECT count(*) AS n FROM homes WHERE account = ?1 AND part = \'fitness\' AND back IS NULL').bind(me.account).first<number>('n');
   await p.goto('/'); await p.waitForFunction(() => !!globalThis.hands?.data.me.value);
 
   // (her training has something in it that comes out differently here, so for that alone she's asked. All of it's copied, and none of it's used)
-  const training = (await d.page.evaluate(() => hands.data.call('moves.list'))).moves.find((m) => m.id === 'fitness')!; assert.deepEqual([training.state, training.parts[0]!.needs, training.parts[0]!.note, training.parts[0]!.here, await home()], ['waiting', 'switch', 'Some of it comes out differently here. Look, then use it here.', had.rides.length, 0], JSON.stringify(training)); console.log(training.left);
+  const training = (await d.page.evaluate(() => hands.data.call('moves.list'))).moves.find((m) => m.id === 'fitness')!; assert.deepEqual([training.state, training.parts[0]!.needs, training.parts[0]!.note, training.parts[0]!.here, await home()], ['waiting', 'switch', 'Some of it comes out differently here. Look, then use it here.', had.rides.length, 0], JSON.stringify(training)); assert.ok(training.left.some((x) => /^Your plan comes out differently here/.test(x)));
   await start(d, { step: 'switch' } as never, 'fitness'); await till((all) => all.every((r) => r.state === 'moved')); assert.equal(await home(), 1);
 
   const all = (await d.page.evaluate(() => hands.data.call('moves.list'))); assert.deepEqual(all.moves.map((m) => [m.id, m.state]), EVERY.map((a) => [a, 'moved'])); assert.deepEqual([all.offer?.areas, all.offer?.show], [[], false]); for (const m of all.moves) for (const x of m.parts) assert.equal(x.here, x.there, `${m.id} ${x.id}`);
