@@ -55,7 +55,8 @@ test(`${name}: the page people have open becomes this InFlite, once it’s the o
   // it opens with no connection, and what a page of the first one's asks is answered so that it waits
   await offline(c, true); await p.goto(`${HOME}/hive`); await ours(p); await offline(c, false); assert.deepEqual(await p.evaluate(async () => { const r = await fetch('/api/session'); return [r.status, r.headers.get('retry-after')]; }), [503, '3600']);
   // given back: what's opened next is InFlite 2 for as long as it takes to look, and then it isn't
-  two = false; await p.goto(HOME); await theirs(p).waitFor({ timeout: 60_000 }); await until('nothing’s left to open InFlite 2 from', async () => !(await kept(p)).some((x) => x.startsWith('inflite2-app-')));
+  // (its page may find that out for itself in the same moment, now there's a connection, and open the first one's: then it's asked for once more)
+  two = false; await p.goto(HOME).catch(async (e: Error) => { if (!/interrupted by another navigation/.test(e.message)) throw e; await p.waitForLoadState(); await p.goto(HOME); }); await theirs(p).waitFor({ timeout: 60_000 }); await until('nothing’s left to open InFlite 2 from', async () => !(await kept(p)).some((x) => x.startsWith('inflite2-app-')));
   await p.getByText('Signed in as Tom.').waitFor(); await press(p, 'Count what’s here'); await p.getByText('8 kept to send').waitFor(); assert.equal(await p.evaluate(() => localStorage.getItem('mine')), '1'); await theirsAgain(c, p);
   // and to this one again, as it may be a second time. (In a window of its own: the first one's page won't try the same version twice in ten minutes in one)
   const again = await c.newPage(); await again.goto(HOME); await theirs(again).waitFor(); await p.close(); two = true; await press(again, 'Look for a new version'); await ours(again, { timeout: 90_000 }); await c.close();
