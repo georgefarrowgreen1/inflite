@@ -111,6 +111,15 @@ test('somebody else coming in part way loses nobody anything; and who says they 
   await p.reload(); await seen(p); await still(p); await p.waitForTimeout(500); assert.equal(await p.getByText(OFFER).count(), 0); assert.deepEqual(await own(p), ['Mum’s', 'The lock']); assert.deepEqual(await theirs(p), []);
   await out(); await p.locator('#main').getByRole('link', { name: 'Mum’s', exact: true }).waitFor(); await asMaya(d, one); await p.goto('/weather'); await p.getByText('This device had 2 places saved').waitFor(); await add(p).click(); await empty(p); assert.deepEqual(await theirs(p), ['Mum’s', 'The lock']);
 }, WIDE));
+// (who it is has to be asked, and until that's answered the page is still the first one's, with what they haven't sent: here the answer waits until it's tried to send it)
+test('what one person hasn’t sent is never sent as another whose sign-in the browser has by then, however late the page hears of it', { timeout: 120_000 }, () => someone(async (p, d) => {
+  const [one, two] = [await newcomer('Xan Ash'), await newcomer('Yara Ash')]; let hold = true, late = false, go = () => {}; const told = new Promise<void>((ok) => { go = ok; });
+  await p.route(/\/v2\/items$/, async (r) => { if (hold && r.request().method() === 'POST') return; await r.continue(); }); await p.route(/\/v2\/me$/, async (r) => { if (late) await told; await r.continue(); });
+  await asMaya(d, one); await p.goto('/weather'); await still(p); await lay(p, [MUMS, LOCK]); await add(p).click(); await p.waitForFunction(() => hands.data.waiting.value === 2); hold = false; late = true;
+  await asMaya(d, two); const tried = p.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/v2/items'); await p.goto('/weather'); assert.equal((await tried).status(), 401); go();
+  await p.getByText('This device had 2 places saved').waitFor(); assert.deepEqual(await theirs(p), [], 'nothing they didn’t add'); assert.deepEqual(await own(p), ['Mum’s', 'The lock']);
+  await asMaya(d, one); await p.goto('/weather'); await p.waitForFunction(() => 'hands' in globalThis && hands.data.me.value?.name === 'Xan Ash'); await p.getByText('This device had 2 places saved').waitFor(); await add(p).click(); await empty(p); assert.deepEqual(await theirs(p), ['Mum’s', 'The lock']);
+}, WIDE));
 test('signing out with some still to be sent leaves them on the device, and they’re offered again, not added by themselves', { timeout: 120_000 }, () => someone(async (p, d) => {
   await asMaya(d, await newcomer('Uma Ash')); await p.goto('/weather'); await still(p); let hold = true; await p.route(/\/v2\/items$/, async (r) => { if (hold && r.request().method() === 'POST') return; await r.continue(); }); await lay(p, [MUMS, LOCK]); await add(p).click(); await p.waitForFunction(() => hands.data.waiting.value === 2);
   const here = p.locator('#main').getByRole('link', { name: 'Mum’s', exact: true }); assert.equal(await p.evaluate(() => hands.data.unsent()), 2); await p.evaluate(() => hands.session.signOut(true)); hold = false; await p.goto('/weather'); await here.waitFor(); assert.deepEqual(await own(p), ['Mum’s', 'The lock']);
