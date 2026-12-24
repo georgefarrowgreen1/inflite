@@ -33,9 +33,11 @@ export const later = (tries: number, first: number, most: number) => Math.min(mo
 export const WAITS = [0, 5 * 60e3, 3600e3, 5 * 3600e3, 18 * 3600e3], TRIES = WAITS.length;
 
 const HOUR = 3600;
-/** The older InFlite was away, busy or signed out. That's written down, and it's for whoever asked to try again: after longer each time, to six hours. */
+/** The older one is only away, busy or changing: that passes by itself, so nobody waits longer than this for it, in seconds. */
+export const AWAY = 600, isAway = (e: Refused) => ['source_down', 'busy', 'slow_down', 'changed_elsewhere'].includes(e.code);
+/** The older InFlite was away, busy or signed out. That's written down, and it's for whoever asked to try again: after longer each time, to ten minutes, or to six hours for what needs them. */
 export async function refused(db: D1Database, x: Crossing, area: Area, e: Refused, first = 60, most = 6 * HOUR): Promise<Refused> {
-  const tries = x.tries += 1; await crossed(db, x.account, area, { tries, error: e.message }).run(); return new Refused(e.code, e.message, { ...e.extra, retry: Math.max(e.extra.retry ?? 0, later(tries, first, most)) });
+  const tries = x.tries += 1; await crossed(db, x.account, area, { tries, error: e.message }).run(); return new Refused(e.code, e.message, { ...e.extra, retry: Math.max(e.extra.retry ?? 0, later(tries, first, isAway(e) ? Math.min(most, AWAY) : most)) });
 }
 
 /** One thing couldn't be had, as goes after what it's called: “Lease.pdf” didn’t arrive whole. `then`: the rest wouldn't come now either. */

@@ -74,7 +74,16 @@ test('busy, changing or away: tried again, and after longer each time', async ()
     // (and once it's come right, it starts from the beginning)
     await t.wrong({ as, times: null }); assert.equal((await t.refused(code)).extra.retry, 60); await t.stop();
   }
-  const t = await crossing(); t.signed.up = false; for (let i = 0; i < 12; i++) await t.refused('source_down'); assert.equal((await t.refused('source_down')).extra.retry, 6 * 3600, 'never longer than six hours');
+  const t = await crossing(); t.signed.up = false; for (let i = 0; i < 12; i++) await t.refused('source_down'); assert.equal((await t.refused('source_down')).extra.retry, 600, 'never longer than ten minutes');
+  // (signed out needs them, so it's asked less and less often)
+  t.signed.up = true; t.signed.on = false; assert.equal((await t.refused('source_signed_out')).extra.retry, 6 * 3600);
+});
+test('gone in the middle of a file, however often: it’s the older one that’s away, and none of the file’s own tries are used', async () => {
+  for (const how of ['away', 'breaks'] as const) {
+    const t = await crossing(), fetch = t.env.GEN1!.fetch; let off = true; t.env.GEN1!.fetch = async (r, i) => { if (!off || !String(r).includes('content?id=')) return fetch(r, i); const a = await fetch(r, i); t.signed.up = false; if (how === 'away') throw new Error('away'); const b = new Uint8Array(await a.arrayBuffer()); return new Response(b.slice(0, b.length >> 1)); };
+    for (let i = 0; i < 12; i++) { assert.ok((await t.refused('source_down')).extra.retry! <= 600, how); assert.deepEqual((await t.rows()).filter((r) => r.tries || r.error).map((r) => r.ref), [], how); t.signed.up = true; t.pass(10 * MIN); }
+    off = false; assert.equal((await t.all()).state, 'on', how); await t.same(); await t.tidied();
+  }
 });
 test('away for the bytes and not for the list, the file is tried again, and the others aren’t held up by it for ever', async () => {
   const t = await crossing(), fetch = t.env.GEN1!.fetch, bad = t.id('budget'); let off = true; t.env.GEN1!.fetch = async (r, i) => String(r).includes(`content?id=${bad}`) && off ? new Response('no', { status: 503 }) : fetch(r, i);

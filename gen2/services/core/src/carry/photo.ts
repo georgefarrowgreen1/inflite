@@ -6,11 +6,13 @@ import { gen1Fetch, gen1Json, together, type Context } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { keep, photoFrom } from '../photos.ts';
 import { letGo } from '../stored.ts';
-import { Off, TRIES, WAITS, alone, askable, begun, bytesOf, crossed, crossingOf, hashed, later, refused, type Crossing } from './ledger.ts';
+import { AWAY, Off, TRIES, WAITS, alone, askable, begun, bytesOf, crossed, crossingOf, hashed, later, refused, type Crossing } from './ledger.ts';
 import type { Mover } from './run.ts';
 
 type C = Context<'carry.run', Env>; type Answer = AnswerOf<'carry.run'>;
 const AREA = 'photo', MOST = 5e6, FIRST = 300, DAY = 86400;
+/** Why the last try came to nothing, where that wasn't the photo: they couldn't be asked who's there at all, or it couldn't take one just then. */
+const NOBODY = 'nobody', FULL = 'away';
 interface Ours { key: string | null; v: string; sha: string | null; at: number; gen1: number | null; owed: number }
 const oursOf = (c: C) => c.env.DB.prepare('SELECT * FROM photos WHERE account = ?1').bind(c.actor.account).first<Ours>();
 const answer = (x: Crossing | null, there: number | null, ours: Ours | null, next: number | null = null, left: string[] = []): Answer => ({ state: x?.state ?? 'back', parts: [{ id: 'photo', name: 'Your photo', there: there === null ? 0 : 1, here: ours?.key ? 1 : 0 }], stuck: 0, left, next });
@@ -56,21 +58,23 @@ async function bring(c: C, x: Crossing, at: number, ours: Ours | null, only: boo
 }
 /** Unlike all else there, who someone is is only changed for the account's own page. */
 const PAGE = { origin: 'https://account.inflite.ai' };
-/** Puts the one here there, or takes it away there. False: it wouldn't, or couldn't be asked. */
-async function send(c: C, ours: Ours): Promise<boolean> {
+/** Puts the one here there, or takes it away there. False: it wouldn't. Null: it couldn't just then. */
+async function send(c: C, ours: Ours): Promise<boolean | null> {
   const held = ours.key ? await c.env.FILES.get(ours.key).catch(() => null) : null, now = held && await new Response((held as R2ObjectBody).body).arrayBuffer().catch(() => null); if (ours.key && !now) return (await oursOf(c))?.v !== ours.v;
   try {
     const r = await gen1Fetch(c.env, c.actor, 'account', '/api/account/me/photo', now ? { method: 'PUT', body: now, headers: { ...PAGE, 'content-type': 'image/jpeg' } } : { method: 'DELETE', headers: PAGE }, 60e3), m = r.ok ? await r.json().catch(() => null) as { photoAt?: number | null } | null : null;
-    if (!m || (now ? typeof m.photoAt !== 'number' : m.photoAt !== null)) return false; await noted(c, ours, m.photoAt!); return true;
-  } catch (e) { if (e instanceof Refused) return false; throw e; }
+    if (r.status >= 500) return null; if (!m || (now ? typeof m.photoAt !== 'number' : m.photoAt !== null)) return false; await noted(c, ours, m.photoAt!); return true;
+  } catch (e) { if (e instanceof Refused) return null; throw e; }
 }
 
 async function across(c: C, own: boolean): Promise<Answer> {
-  const db = c.env.DB, me = c.actor.account, now = +c.now, x = own ? (await crossingOf(db, me, AREA))! : (await begun(db, me, AREA, now)).x; let tried = false;
+  const db = c.env.DB, me = c.actor.account, now = +c.now, x = own ? (await crossingOf(db, me, AREA))! : (await begun(db, me, AREA, now)).x; let tried = false, there = false;
   const LATE = 'Your photo as it was. What you changed here hasn’t got there yet, and is tried again by itself.', lost = (at: number | null) => { const l = lostOf(x); return l && l.at === at ? l : null; }, left = (at: number | null, late = false) => [...lost(at) ? [lost(at)!.say] : [], ...late ? [LATE] : []], due = (at: number | null) => { const next = lost(at)?.next; return next ? Math.max(1, Math.ceil((next - now) / 1000)) : null; };
   try {
     for (let turn = 0; ; turn++) {
-      const m = await them(c), ours = await oursOf(c), on = x.state === 'on', was = lost(m.at), bad = !!was && (was.next === null || was.next > now);
+      const m = await them(c); there = true;
+      // (it's back, or they've signed in: how long that took says nothing of the photo, and there's nothing more to wait for)
+      if (x.error === NOBODY) Object.assign(x, { tries: 0, error: null }); const ours = await oursOf(c), on = x.state === 'on', was = lost(m.at), bad = !!was && (was.next === null || was.next > now);
       // (an account that's going takes nothing with it from here, and nothing's sent after it)
       if (m.closing) { if (!on) throw new Refused('cannot', 'The older InFlite account is being closed, so your photo there stays there.'); return answer(x, m.at, ours, null, left(m.at)); }
       if (!on) {
@@ -88,17 +92,17 @@ async function across(c: C, own: boolean): Promise<Answer> {
         if (!same && !bad && m.at !== null) { await bring(c, x, m.at, ours, m.at <= ours.at); const is = await oursOf(c); if (!is?.owed || lost(m.at)) continue; }
         // (the later one is there: whether or not it may yet come whole, it isn't written over by an earlier one)
         if (!same && bad && m.at! > ours.at) return answer(x, m.at, ours, due(m.at), left(m.at));
-        if (turn >= 4) return answer(x, m.at, ours, 60, left(m.at, true)); const wait = x.tries && !(own && !tried) ? x.looked + later(x.tries, FIRST, DAY) * 1000 - now : 0; if (wait > 0) return answer(x, m.at, ours, Math.ceil(wait / 1000), left(m.at, true));
-        tried = true; if (!ours.key && m.at === null) { await noted(c, ours, null); continue; } if (await send(c, ours)) { x.tries = 0; await crossed(db, me, AREA, { tries: 0, looked: now }).run(); continue; }
-        x.tries++; x.looked = now; await crossed(db, me, AREA, { tries: x.tries, looked: now }).run(); return answer(x, m.at, ours, later(x.tries, FIRST, DAY), left(m.at, true));
+        if (turn >= 4) return answer(x, m.at, ours, 60, left(m.at, true)); const wait = x.tries && !(own && !tried) ? x.looked + later(x.tries, FIRST, x.error === FULL ? AWAY : DAY) * 1000 - now : 0; if (wait > 0) return answer(x, m.at, ours, Math.ceil(wait / 1000), left(m.at, true));
+        tried = true; if (!ours.key && m.at === null) { await noted(c, ours, null); continue; } const sent = await send(c, ours); if (sent) { x.tries = 0; await crossed(db, me, AREA, { tries: 0, looked: now }).run(); continue; }
+        const error = sent === null ? FULL : null; x.tries = x.error === FULL && !error ? 1 : x.tries + 1; Object.assign(x, { looked: now, error }); await crossed(db, me, AREA, { tries: x.tries, looked: now, error }).run(); return answer(x, m.at, ours, later(x.tries, FIRST, error ? AWAY : DAY), left(m.at, true));
       }
       if (same || bad) { if (x.tries) await crossed(db, me, AREA, { tries: 0 }).run(); return answer(x, m.at, ours, due(m.at), left(m.at)); } if (turn >= 4) return answer(x, m.at, ours, 60);
       if (m.at === null) { if (!await keep(c, null, { gen1: null, over: ours!.v })) await db.prepare('UPDATE photos SET gen1 = NULL WHERE account = ?1 AND v = ?2').bind(me, ours!.v).run(); } else await bring(c, x, m.at, ours, false);
     }
   } catch (e) {
-    if (!(e instanceof Refused || e instanceof Off)) throw e; const why = e instanceof Refused ? e : e.then ?? new Refused('source_down'); if (!own && !(await oursOf(c))?.owed) throw await refused(db, x, AREA, why);
+    if (!(e instanceof Refused || e instanceof Off)) throw e; const why = e instanceof Refused ? e : e.then ?? new Refused('source_down'); if (!own && !(await oursOf(c))?.owed) { const no = await refused(db, x, AREA, why); if (!there) await crossed(db, me, AREA, { error: NOBODY }).run(); throw no; }
     // (one from here that's still to go: it's tried less and less often, but for a new one)
-    const no = await refused(db, x, AREA, why, FIRST, DAY); await crossed(db, me, AREA, { looked: now }).run(); if (own) return answer(x, null, await oursOf(c), no.extra.retry!); throw no;
+    const no = await refused(db, x, AREA, why, FIRST, DAY); await crossed(db, me, AREA, { looked: now, ...there ? {} : { error: NOBODY } }).run(); if (own) return answer(x, null, await oursOf(c), no.extra.retry!); throw no;
   }
 }
 /** Nothing more goes either way, and each side keeps the one it has. */

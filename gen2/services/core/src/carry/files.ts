@@ -186,7 +186,10 @@ async function copy(g: Go): Promise<number | null> {
     // (one they've removed here isn't coming back, so there's nothing to copy it for)
     const main = g.all.get(at(t.ref))!, r = g.items.get(main.item); if (r?.owner === g.me && r.deleted !== null && r.version !== main.out) { const key = t.key; Object.assign(t, { state: 'here', key: null, out: null, error: null, tries: 0 }); t.here ??= 0; await keep(g, t); if (key) await letGo(g.c.env, [key], g.now); continue; }
     try { if (t.kind === 'file' && t.there > 1 && t.more.history !== t.there) for (const p of await history(g, t)) if (!now.includes(p)) now.push(p); await copyOne(g, t); } catch (e) {
-      if (!(e instanceof Off)) throw e; Object.assign(t, { tries: t.tries + 1, error: e.say, at: g.now }); let by: Thing[] = [], keys: string[] = [];
+      if (!(e instanceof Off)) throw e;
+      // (it may be the older one that has gone, and not this file that's wrong: it's asked, and if it doesn't answer none of the file's own tries is used)
+      if (e.then?.code === 'source_down' || e.say === SHORT) await page(g, null).catch((x: unknown) => { if (!(x instanceof Moved)) throw x; });
+      Object.assign(t, { tries: t.tries + 1, error: e.say, at: g.now }); let by: Thing[] = [], keys: string[] = [];
       // (one they went on without stays behind as it was, and so do its earlier versions, which are nothing without it)
       if (t.tries >= TRIES) if (!t.more.behind) t.state = 'stuck'; else { by = t.part ? [] : partsOf(g, t.ref).filter((p) => p.more.behind); keys = by.flatMap((p) => p.key ?? []); for (const p of [t, ...by]) { Object.assign(p, { state: 'left', key: null }); delete p.more.behind; } }
       await keep(g, t, ...by); await letGo(g.c.env, keys, g.now); if (e.then) throw e.then;

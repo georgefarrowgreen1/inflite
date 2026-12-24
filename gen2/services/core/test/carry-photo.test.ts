@@ -28,9 +28,20 @@ test('it doesn’t go round for ever', async () => {
   // (one that says more inside it there isn't the same bytes as what's kept of it here, and is still the same photo)
   const long = new Uint8Array([...photoOf('moss').subarray(0, 2), 0xff, 0xe1, 0, 8, 80, 108, 97, 99, 101, 0, ...photoOf('moss').subarray(2)]); t.hands.photo(long); await t.look(); assert.equal(await t.here(), 'moss'); const m = t.asked.length; await t.look(); await t.look(); assert.deepEqual(t.asked.slice(m), ['GET me', 'GET me']); assert.equal(t.puts(), 1);
 });
-test('set here while the older one is down, it gets there in the end: in five minutes, then twice as long each time, to a day', async () => {
+test('set here while the older one is down, it gets there in the end: in five minutes, and then every ten', async () => {
   const t = await stage({ theirs: 'plum', moved: true }); t.pass(MIN); t.signed.up = false; await t.set('sea'); assert.equal((await t.row())!.owed, 1); assert.equal(await t.here(), 'sea');
-  const waits: number[] = []; for (let i = 0; i < 11; i++) { const e = await t.refused('source_down', 'photo'); waits.push(e.extra.retry! / 60); t.pass(e.extra.retry! * 1000); } assert.deepEqual(waits.slice(0, 4), [10, 20, 40, 80]); assert.equal(waits.at(-1), 1440); t.signed.up = true; const a = await t.look(); assert.equal(a.next, null); await both(t, 'sea');
+  const waits: number[] = []; for (let i = 0; i < 11; i++) { const e = await t.refused('source_down', 'photo'); waits.push(e.extra.retry! / 60); t.pass(e.extra.retry! * 1000); } assert.deepEqual(waits, Array(11).fill(10)); t.signed.up = true; const a = await t.look(); assert.equal(a.next, null); await both(t, 'sea');
+});
+test('answering, and only unable to take it: every ten minutes at most, and a day only when it says no', async () => {
+  const t = await stage({ theirs: 'plum', moved: true }), fetch = t.env.GEN1!.fetch; let no = 503; t.env.GEN1!.fetch = async (r, i) => i?.method === 'PUT' && no ? Response.json({ error: 'No.' }, { status: no }) : fetch(r, i); t.pass(MIN); await t.set('sea');
+  const waits = async (n: number) => { const all: number[] = []; for (let i = 0; i < n; i++) { const a = await t.look(); t.pass(a.next! * 1000); const b = await t.look(); all.push(b.next!); t.pass(b.next! * 1000); } return all; }; assert.ok((await waits(6)).every((w) => w <= 600)); no = 429; assert.equal((await waits(8)).at(-1), 86400); no = 0; t.pass(DAY); await t.look(); await both(t, 'sea');
+});
+test('signed out there for days with one still to go: it goes the moment they’ve signed in', async () => {
+  const t = await stage({ theirs: 'plum', moved: true }); t.pass(MIN); t.signed.on = false; await t.set('sea'); for (let i = 0; i < 12; i++) await t.refused('source_signed_out', 'photo'); t.signed.on = true; const a = await t.look(); assert.equal(a.next, null); await both(t, 'sea');
+});
+test('the older one being away uses up none of the goes a photo has', async () => {
+  const t = await stage({}), fetch = t.env.GEN1!.fetch; t.pass(MIN); t.hands.photo('plum'); t.signed.up = false; for (let i = 0; i < 12; i++) { assert.ok((await t.refused('source_down', 'photo')).extra.retry! <= 600); t.pass(10 * MIN); }
+  t.signed.up = true; let bad = true; t.env.GEN1!.fetch = async (r, i) => bad && String(r).endsWith('me/photo') ? new Response('no', { status: 500 }) : fetch(r, i); await t.refused('source_down', 'photo'); bad = false; assert.deepEqual((await t.look()).left, []); await both(t, 'plum');
 });
 test('refused there, as for too many in a day: it’s here all the same, and tried again only when it’s time', async () => {
   const t = await stage({ theirs: 'plum', moved: true }), fetch = t.env.GEN1!.fetch; let n = 0, no = 429; t.env.GEN1!.fetch = async (r, i) => { if (i?.method !== 'PUT' || !no) return fetch(r, i); n++; return Response.json({ error: 'Too many tries. Try again tomorrow.' }, { status: no }); };
