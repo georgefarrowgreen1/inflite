@@ -2,7 +2,7 @@
 import type { Env, World } from './env.ts';
 import { b64std } from './hash.ts';
 import { staysAlone } from '@inflite/contract/alone.ts';
-import { aloneAt, mayGoBack } from './old.ts';
+import { aloneAt, homeNow, mayGoBack } from './old.ts';
 import { fitnessFrame, mailFrame, pagePolicy, policyOf } from './headers.ts';
 import { resourceInfo, resourcesOf } from './apps.ts';
 
@@ -43,7 +43,7 @@ const kept = new Map<string, { html: string; scripts: string[]; styles: string[]
 async function shell(w: World, status: number): Promise<Response> {
   const at = fileAt(w, '/index.html'); let a = await asset(w.env, w.own, at); if (a.status >= 300 && a.status < 400) a = await asset(w.env, w.own, '/');
   if (a.status !== 200) return new Response('InFlite is being updated. Try again in a moment.', { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '10' } });
-  const html = (await a.text()).replace('__HOME__', () => w.env.ORIGIN ?? w.own);
+  let html = await a.text(); if (html.includes('__HOME__')) { const home = w.env.ORIGIN ? await homeNow(w.env) : w.own; html = html.replace('__HOME__', () => home); }
   // (anything written into the page itself is allowed by its hash, never by allowing all of it)
   let is = kept.get(at); if (is?.html !== html) { const inside = (tag: string) => Promise.all([...html.matchAll(new RegExp(`<${tag}(?![^>]*\\ssrc=)[^>]*>([\\s\\S]*?)</${tag}>`, 'g'))].map((m) => m[1]!).filter(Boolean).map(b64std)); const [scripts, styles] = await Promise.all([inside('script'), inside('style')]); kept.set(at, is = { html, scripts, styles }); }
   // (sent as it is: otherwise Cloudflare writes a script of its own into it, to count visits, which the policy then stops)
@@ -67,6 +67,6 @@ export async function page(w: World, r: Request): Promise<Response> {
   if (path === '/index.html') return tidy(w, '/');
   if (path.startsWith('/.well-known/') || /\.\w{1,12}$/.test(path)) return await file(w, r, path) ?? new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
   if (path.length > 1 && path.endsWith('/')) return tidy(w, (path.replace(/\/+$/, '').replace(/^\/{2,}/, '/') || '/') + u.search);
-  const app = aloneAt(w.env, w.own), ours = PLACES.has(path.split('/')[1]!); if (app && ours && w.env.ORIGIN && !staysAlone(app, path)) return forNow(w.env.ORIGIN + path + u.search);
+  const app = aloneAt(w.env, w.own), ours = PLACES.has(path.split('/')[1]!); if (app && ours && w.env.ORIGIN && !staysAlone(app, path)) return forNow(await homeNow(w.env) + path + u.search);
   return shell(w, ours ? 200 : 404);
 }

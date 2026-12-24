@@ -173,7 +173,8 @@ export async function giveBack(site, step, { run = wrangler, fetch: get = fetch,
 /** What else to do once inflite.ai has gone back: what goes on by itself, and what doesn't. */
 async function rest(site, z, say) {
   const h = HOMES[site.name], own = ownOf(site).slice(8);
-  if (site.services.web.vars.SEND_ON === '1') say(`${own} was sending people on to ${h}. It sees that ${h} has gone back, and stops by itself within a minute, so InFlite 2 can be used at ${own} at once.`);
+  say(`What InFlite sends people leads to ${own} again by itself, within ten minutes. It needs no release. A link it sent meanwhile opens there too, with ${own} in the place of ${h}.`);
+  if (/^[1-9]/.test(site.services.web.vars.SEND_ON ?? '')) say(`If ${own} had begun sending people on, it stops within a minute: it sees that ${h} has gone back. InFlite 2 can be used there at once.`);
   if (site.origin === `https://${h}`) say(`Until ${h} is given again, the next release has to have ORIGIN at https://${own}, in web, live and the rest, and SEND_ON empty: what InFlite sends people links there.`);
   // (what's laid may not be known, and it has gone back all the same)
   if (stepsOf(site).includes('astra')) { let on = null; try { on = laidOf(site, await z.routes()); } catch { /* said below */ } if (!on || [...on.all, ...on.some].includes('astra')) say(`${on ? 'The old Astra address sends' : 'If the old Astra address has been given, it sends'} people to ${h}/astra, which the older InFlite doesn’t have. Give that back too:\n  ${wayBack(site, 'astra')}`); }

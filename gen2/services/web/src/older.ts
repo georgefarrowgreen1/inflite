@@ -3,6 +3,7 @@
 import { PARTS, Part, Refused, stillThere, whoseThere, type AnswerOf, type Rest, type Standing } from '@inflite/contract';
 import { itself, say, send } from './calls.ts';
 import type { World } from './env.ts';
+import { homeNow } from './old.ts';
 
 export type Older = ReturnType<typeof stillThere>;
 type First = NonNullable<AnswerOf<'identity.older'>['first']>;
@@ -33,5 +34,5 @@ export async function leansOn(w: World): Promise<{ parts: Older; whose: ReturnTy
 async function countedOlder(w: World): Promise<{ part: string; n: number; chose: number; say: string }[]> {
   const { accounts, owner = null, guests } = await everyone(w), { rows } = await standings(w, accounts, owner, guests), n = new Set(Object.values(whoseThere(accounts, rows)).flat()).size; return [...stillThere(accounts, rows), { part: 'anyone', n, chose: 0, say: `${n === 1 ? '1 person has' : `${n} people have`} something only in the older InFlite.` }];
 }
-/** What it said is kept by live, where the tools can read it. Nothing's kept when it couldn't be asked, so the last answer grows old, and they stop at an old one. */
-export async function keepOlder(w: World, ask: (w: World) => ReturnType<typeof countedOlder> = countedOlder): Promise<void> { await send(w, 'older.keep', itself('acc_inflite'), { body: { parts: await ask(w) } }); }
+/** What it said is kept by live, where the tools can read it, and after it where InFlite is just now, for the emails live sends by itself (services/live/src/notices.ts). Nothing's kept when it couldn't be asked, so the last answer grows old, and they stop at an old one. */
+export async function keepOlder(w: World, ask: (w: World) => ReturnType<typeof countedOlder> = countedOlder): Promise<void> { await send(w, 'older.keep', itself('acc_inflite'), { body: { parts: [...await ask(w), { part: 'home', n: 0, chose: 0, say: await homeNow(w.env) }] } }); }

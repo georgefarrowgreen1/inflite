@@ -57,6 +57,10 @@ test('an address in somebody’s words isn’t one a mail app would make a link 
 test('a link in one leads to InFlite, wherever this InFlite is, and to nowhere else', () => {
   assert.equal(linkTo({ ORIGIN: HOME }, '/undo#a'), `${HOME}/undo#a`); assert.equal(linkTo({}, '/'), 'https://2.inflite.ai/'); for (const p of ['//bad.example/x', '/\\bad.example', 'https://bad.example/', 'javascript:alert(1)']) assert.equal(linkTo({ ORIGIN: HOME }, p), `${HOME}/`, p);
 });
+test('it leads to the address InFlite is at when it’s sent, when that’s one of InFlite’s own', async () => {
+  const both = { ORIGIN: 'https://2.inflite.ai', ORIGINS: 'https://2.inflite.ai,https://inflite.ai' }; for (const [origin, is] of [['https://inflite.ai', 'https://inflite.ai'], ['https://2.inflite.ai', 'https://2.inflite.ai'], ['', 'https://2.inflite.ai'], ['https://weather.inflite.ai', 'https://2.inflite.ai'], ['https://bad.example', 'https://2.inflite.ai'], ['https://inflite.ai.bad.example', 'https://2.inflite.ai']] as const) {
+    const w = world({ ...both, MAIL_DOMAIN: 'inflite.ai' }); await w.t.ok(itself, 'mail.notice', { body: { to: 'ada@home.example', kind: 'leaving', values: { leaves: '2027-02-01T09:00:00Z' } }, origin }); const all = JSON.stringify(w.sent); assert.ok(all.includes(`${is}/`), origin); for (const x of [...all.matchAll(/https:\/\/[\w.]+/g)]) assert.equal(x[0], is, origin); }
+});
 test('it goes to one address, and only InFlite itself may ask', async () => {
   const s = stage(); for (const to of ['', 'ada', 'ada@home.example, tom@home.example', 'ada@home.example\r\nBcc: tom@home.example', 'Ada <ada@home.example>', 'ada@home', '@home.example']) assert.equal((await no(posted(s.env, { to, kind: 'left', values: {} }))).code, 'bad_request', to); assert.equal(s.sent.length, 0);
   for (const a of [s.ada, null]) { const r = await s.t.call(a, 'mail.notice', { body: { to: 'ada@home.example', kind: 'left' } }); assert.ok(!r.ok); } assert.equal(s.sent.length, 0);

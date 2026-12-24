@@ -135,6 +135,10 @@ test('by itself, it’s Weather’s: what the older Weather kept goes, and nothi
   const w = worker((p) => new Response(p), WX); for (const n of ['wx-3.2.1', 'wx-tiles', 'roof-weather-1', 'inflite-maps']) await caches.open(n); await w.tell('install'); await w.tell('activate'); assert.deepEqual([...had.keys()].sort(), ['inflite-maps', 'inflite2-app-two', 'roof-weather-1']); assert.ok(!w.asked.includes('/chat.js'));
   await w.push('not json'); assert.equal(w.shown[0]!.title, 'Weather');
 });
+test('by itself, the page kept there learns that InFlite is at another address now, with no new version', async () => {
+  let home = 'https://2.inflite.ai', more = ''; const page = () => `<!doctype html><html><head><meta name="inflite" content="2"><meta name="inflite-alone" content="weather" data-home="${home}">${more}</head></html>`, w = worker((p) => new Response(p === '/' ? page() : 'x', { headers: { 'content-type': 'text/html' } }), WX), first = page();
+  await w.tell('install'); await w.tell('activate'); assert.equal(await w.open('/'), first); home = 'https://inflite.ai'; assert.equal(await w.open('/'), first, 'this once'); assert.equal(await w.open('/'), page(), 'and it’s right from the next'); const known = page(); more = '<b>another version</b>'; await w.open('/'); assert.equal(await w.open('/'), known, 'a different page still waits for its own version');
+});
 test('with the older Weather open there it takes over by itself, as that page waits for: it never says when', async () => {
   const w = worker((p) => new Response(p), WX, [{ id: 'theirs' }]); w.reg.active = {}; await caches.open('wx-3.2.1'); await w.tell('install'); assert.equal(w.skipped(), 1); await w.tell('activate');
   // and from then on it's as InFlite is: a new version of its own waits to be asked, whatever's kept beside it

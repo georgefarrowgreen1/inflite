@@ -64,8 +64,8 @@ export async function inside<K extends Op>(env: Env, account: string, op: K, ...
   return r.v as Awaited<ReturnType<Account[K]>>;
 }
 /** Asks another service, and keeps what it wants others told. */
-export async function asking<N extends RouteName>(to: ServiceBinding, actor: Actor, name: N, a: { params?: ParamsOf<N>; query?: QueryOf<N>; body?: BodyOf<N> } = {}): Promise<{ body: AnswerOf<N>; touched: Touched[]; tell: Tell[] }> {
-  const r = await to.call({ route: name, actor, params: a.params ?? {}, query: a.query ?? {}, body: a.body, request: newId('req'), origin: '' } as unknown as Parameters<ServiceBinding['call']>[0]);
+export async function asking<N extends RouteName>(to: ServiceBinding, actor: Actor, name: N, a: { params?: ParamsOf<N>; query?: QueryOf<N>; body?: BodyOf<N>; origin?: string } = {}): Promise<{ body: AnswerOf<N>; touched: Touched[]; tell: Tell[] }> {
+  const r = await to.call({ route: name, actor, params: a.params ?? {}, query: a.query ?? {}, body: a.body, request: newId('req'), origin: a.origin ?? '' } as unknown as Parameters<ServiceBinding['call']>[0]);
   if (!r.ok) throw new Refused(r.error.code, r.error.message, r.error);
   return { body: r.body as AnswerOf<N>, touched: r.touched ?? [], tell: r.tell ?? [] };
 }

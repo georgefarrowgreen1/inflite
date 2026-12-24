@@ -13,7 +13,7 @@ const looked = (x: { asked: RouteName[]; wrote: string[] }) => x.asked.includes(
 
 test('live is given every part, as it was said', async () => {
   const s = stage(), parts: Older = [{ part: 'files', n: 2, chose: 1, say: 'Files: 2.' }, { part: 'mail', n: 0, chose: 0, say: 'Mail: 0.' }]; await keepOlder(world(s.env, { waitUntil() {} }, OWN, null) as World, async () => parts);
-  assert.deepEqual(s.asked.map((a) => [a.service, a.name, a.call.body]), [['live', 'older.keep', { parts }]]);
+  assert.deepEqual(s.asked.map((a) => [a.service, a.name, a.call.body]), [['live', 'older.keep', { parts: [...parts, { part: 'home', n: 0, chose: 0, say: OWN }] }]]);
 });
 test('an answer nobody had isn’t kept', async () => { const s = stage(); await assert.rejects(keepOlder(world(s.env, { waitUntil() {} }, OWN, null), async () => { throw new Error('no'); })); assert.deepEqual(s.names(), []); });
 test('every ten minutes, both are done, and one that can’t be doesn’t stop the other', async () => {
@@ -61,7 +61,10 @@ test('when identity can’t say who there is, there’s no answer at all, and no
 });
 test('nobody there at all: nobody’s asked after, and nothing’s left', async () => { const x = asks([]); assert.ok([...(await x.older()).values()].every((p) => p.n === 0)); assert.equal(x.mail().length, 0); });
 test('every ten minutes the real answer is what’s kept', async () => {
-  const x = asks(['acc_ada']); await x.quietly(() => keepOlder(x.w)); const kept = x.s.asked.find((a) => a.name === 'older.keep')!.call.body as unknown as { parts: Older }; assert.deepEqual(kept.parts.map((p) => p.part), [...Object.keys(PARTS), 'anyone']); assert.equal(kept.parts.find((p) => p.part === 'mail')!.n, 0); assert.ok(!JSON.stringify(kept).includes('acc_'), 'how many, and never whose');
+  const x = asks(['acc_ada']); await x.quietly(() => keepOlder(x.w)); const kept = x.s.asked.find((a) => a.name === 'older.keep')!.call.body as unknown as { parts: Older }; assert.deepEqual(kept.parts.map((p) => p.part), [...Object.keys(PARTS), 'anyone', 'home']); assert.equal(kept.parts.find((p) => p.part === 'mail')!.n, 0); assert.ok(!JSON.stringify(kept).includes('acc_'), 'how many, and never whose');
+});
+test('live is told where InFlite is, for what it writes to people by itself', async (t) => {
+  const x = asks([]); x.s.env.HOME = 'https://inflite.ai'; t.mock.method(globalThis, 'fetch', async () => Response.json({ app: '3.0.1', build: '3.0.1', min: null })); await x.quietly(() => keepOlder(x.w)); assert.deepEqual((x.s.asked.find((a) => a.name === 'older.keep')!.call.body as unknown as { parts: { part: string }[] }).parts.at(-1), { part: 'home', n: 0, chose: 0, say: 'https://inflite.ai' });
 });
 test('beside the parts is how many people that is, each once however many parts they’ve left', async () => {
   const x = asks(['acc_ada', 'acc_tom', 'acc_maya']), mail = (...left: string[]) => { x.s.answers['mail.stands'] = (c) => ({ rows: its(c).filter((a) => !left.includes(a)).flatMap((a) => HERE([a], MAIL)), rest: [] }); }; for (const s of ['core', 'chat'] as const) x.s.answers[`${s}.stands`] = (c) => ({ rows: HERE(its(c), Part.options.filter((p) => PARTS[p] === s && !(p === 'files' || p === 'notes'))).concat(HERE(its(c).filter((a) => a !== 'acc_tom'), s === 'core' ? ['files', 'notes'] : [])) });
