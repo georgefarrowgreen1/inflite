@@ -17,11 +17,11 @@ export interface Made { css?: string; js?: string; light?: string; dark?: string
 export interface Owner { subs: { parts: StatusPart[]; works: boolean; n: number }[]; own: number; late: { title: string; tries: number }[] }
 /** What the script needs to draw its sheets: put in the page, as anything else in it is. */
 export interface Given { parts: { id: StatusPart; name: string }[]; on: Pick<Incident, 'id' | 'kind' | 'title' | 'parts' | 'started' | 'ended' | 'real'>[]; works: Pick<Work, 'id' | 'title' | 'parts' | 'starts' | 'ends'>[]; owner?: Pick<Owner, 'subs' | 'own'> }
-export interface Seen { env: Pick<Env, 'RP_ID'>; made: Made; owner: Owner | null }
+export interface Seen { env: Pick<Env, 'WATCHES'>; made: Made; owner: Owner | null }
 
 /* ---- what they all stand in ---- */
 const iso = (t: number) => new Date(t).toISOString(), html = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-const Foot = ({ env, owner }: Seen) => <><Line spread><WithScript><Button id="do-tell" popup="dialog" glyph="bell">Tell me when something breaks</Button></WithScript><Links apart items={[{ label: 'Feed', href: '/feed.xml' }, { label: 'About InFlite', href: `https://${env.RP_ID}/about/` }]} /></Line>
+const Foot = ({ env, owner }: Seen) => <><Line spread><WithScript><Button id="do-tell" popup="dialog" glyph="bell">Tell me when something breaks</Button></WithScript><Links apart items={[{ label: 'Feed', href: '/feed.xml' }, { label: 'About InFlite', href: `${env.WATCHES}/about` }]} /></Line>
   <noscript><Text size={2} tone="mut">To be told when something breaks, follow the feed.</Text></noscript>{!owner && <WithScript><Line gap={3}><Text size={2} tone="mut" as="span">Is this yours?</Text><Button id="do-in" kind="plain">Sign in with your passkey</Button></Line></WithScript>}</>;
 /** `given`: what its sheets need. Every page is its own, whole: `at` is when it was drawn, for one that's read again with no connection. */
 export function whole(o: Seen & { title: string; now: number; home?: boolean; given?: Given }, children: ComponentChildren): string {
