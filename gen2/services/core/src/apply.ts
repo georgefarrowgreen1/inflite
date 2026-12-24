@@ -7,6 +7,7 @@ import type { Ctx, Env } from './env.ts';
 import { arrive, type Listed } from './fitness/arrive.ts';
 import { FITNESS, olderSpoke } from './fitness/home.ts';
 import { serviceGone } from './fitness/leave.ts';
+import { keepNights, nightIn } from './fitness/nights.ts';
 import { handedBack } from './fitness/same.ts';
 import { partsHere, remember, type Came } from './homes.ts';
 import { KEPT, broughtIn, reading, said } from './journal.ts';
@@ -70,14 +71,17 @@ const NOTHING = { added: 0, changed: 0, removed: 0, held: 0, late: [] as [string
 async function apply(c: Ctx, b: { connector: string; items: Record<string, unknown>[]; gone: string[]; whole: boolean; batch?: string; last: boolean; links: boolean; careful: boolean }): Promise<{ added: number; changed: number; removed: number; held: number; late: [string, string][] }> {
   // (once Fitness lives here, what a service says was done goes in by Fitness's own door, and the older one is only a reason to look there)
   if (RIDES.has(b.connector) && (await partsHere(c.env.DB, c.actor.account)).has(FITNESS)) {
-    const done = b.items.map(checked).filter((f): f is Listed => f.type === 'activity'), rest = b.items.filter((f) => f.type !== 'activity');
+    // (a night on its way to the diary as their Fitness came is a night, and no ride)
+    const all = b.items.map(checked), isNight = (f: Found) => b.connector === 'apple-health' && f.ref.startsWith('night:'), slept = all.filter(isNight).map((f) => nightIn({ title: f.title, ref: f.ref, data: JSON.stringify(f.data) })), done = all.filter((f): f is Listed => f.type === 'activity' && !isNight(f)), rest = b.items.filter((f) => f.type !== 'activity');
     if (b.connector === FITNESS) { if (b.items.length || b.gone.length) await olderSpoke(c); return NOTHING; }
     const r = done.length || b.gone.length ? await arrive(c, done.map((f) => ({ source: b.connector, ref: f.ref, listed: { ...f, detail: Detail.safeParse(f.detail).data } })), { gone: b.gone.map((ref) => ({ source: b.connector, ref })) }) : NOTHING, o = rest.length ? await stored(c, { ...b, items: rest, gone: [] }) : NOTHING;
-    return { ...o, added: r.added + o.added, changed: r.changed + o.changed, removed: r.removed + o.removed };
+    const n = slept.length ? await keepNights(c, b.connector, slept.map(({ day, hrv, rest, minutes }) => ({ day, source: b.connector, hrv: hrv ?? undefined, rest: rest ?? undefined, minutes: minutes ?? undefined }))) : NOTHING;
+    return { ...o, added: r.added + o.added + n.added, changed: r.changed + o.changed + n.changed, removed: r.removed + o.removed };
   }
-  return stored(c, b);
+  return stored(c, b, RIDES.has(b.connector));
 }
-async function stored(c: Ctx, b: Parameters<typeof apply>[1]): ReturnType<typeof apply> {
+/** `older`: it's of a service whose rides go to Fitness once that's here, which it wasn't a moment ago, and mustn't be as this is written. */
+async function stored(c: Ctx, b: Parameters<typeof apply>[1], older = false): ReturnType<typeof apply> {
   const db = c.env.DB, me = c.actor.account, now = +c.now, all = [...new Map(b.items.map((x) => named(checked(x), me)).map((f) => [f.ref, f])).values()], who = nameOf(b.connector), [plain = '', one] = b.connector.split('~');
   const list = (v: unknown) => JSON.stringify(v), own = (r: Row): Row => r.type === 'money' ? { ...r, data: list(onlyOwn(dataOf(r), me)) } : r, marks = new Map<string, string>(await Promise.all(all.map(async (f) => [f.ref, await hashText(list(sorted(f)))] as const)));
   const modes = b.connector === 'mail' ? new Map(await Promise.all((['bookings', 'bills'] as const).map(async (r) => [r, await modeOf(db, c.actor, r)] as const))) : null;
@@ -152,8 +156,8 @@ async function stored(c: Ctx, b: Parameters<typeof apply>[1]): ReturnType<typeof
     if (b.whole && b.last) also.push(db.prepare('DELETE FROM wholes WHERE account = ?1 AND connector = ?2').bind(me, b.connector));
     // (whatever way it came, a money item of theirs that others can see keeps everyone else's alerts)
     for (const w of writes) if (w.now.type === 'money') await keepAlerts(db, me, w.was, w.now);
-    also.push(...noted(a), ...journalled(db, entries));
-    try { await commit(db, writes, also); } catch (e) { if (!(e instanceof Stale)) throw e; if (turn < 4) continue; throw new Refused('busy'); }
+    also.push(...noted(a), ...journalled(db, entries)); if (older) also.push(db.prepare('INSERT INTO guard (ok) SELECT NOT EXISTS (SELECT 1 FROM homes WHERE account = ?1 AND part = ?2 AND back IS NULL)').bind(me, FITNESS));
+    try { await commit(db, writes, also); } catch (e) { if (!(e instanceof Stale)) throw e; if (older && (await partsHere(db, me)).has(FITNESS)) return apply(c, b); if (turn < 4) continue; throw new Refused('busy'); }
     for (const w of writes) c.touch(w.now.space, 'items', w.now.seq); if (here) sum.held = await held(db, me, b.connector);
     for (const f of plans) { const { type, title, starts, ends, allDay, allDayUntil } = f; await suggest(c, `mail:${f.ref}`, type === 'money' ? `Put “${title}” in your day?` : `Add “${title}” to your day?`, [{ id: 's1', do: 'create', say: sayMade({ type, title, sealed: false } as Parameters<typeof sayMade>[0]).replace('Added', 'Add'), item: { type, title, starts, ends, allDay, allDayUntil, data: f.data } as never, args: { ref: f.ref } }]); }
     return sum;

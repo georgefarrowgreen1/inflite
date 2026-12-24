@@ -1,9 +1,10 @@
 // Signing in, confirming it's you, carrying on from the first generation, and with a phone.
-import assert from 'node:assert/strict'; import { mock, test } from 'node:test';
+import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { mock, test } from 'node:test';
 import { oneTimePair, openTo, wrapTo, type NewWrap } from '@inflite/crypto';
 import type { Actor } from '@inflite/contract'; import { handle } from '@inflite/server'; import { handlers } from '../src/handlers.ts';
 import { Authenticator, b64 } from './support/authenticator.ts';
-import { carryOn, confirm, cookieOf, did, join, refused, resolved, signIn, who, world, type Person, type World } from './support/people.ts';
+import { jsonc } from '../../../tools/source.mjs';
+import { carryOn, confirm, cookieOf, did, join, joining, refused, resolved, signIn, who, world, type Person, type World } from './support/people.ts';
 const later = async (w: World, ms: number) => { await w.db.batch(['sessions SET proved = proved - ?1, seen = seen - ?1, created = created - ?1', 'accounts SET gen1_checked = gen1_checked - ?1', 'qr SET expires = expires - ?1'].map((s) => w.db.prepare(`UPDATE ${s}`).bind(ms))); };
 const MIN = 60e3, DAY = 864e5, code = (r: Awaited<ReturnType<World['t']['call']>>) => r.ok ? 'fine' : r.error.code;
 
@@ -31,6 +32,16 @@ test('wrong origin, wrong RP, nobody verified, a copied passkey, someone else’
 test('two uses of a counting passkey at the same count: only one goes on', async () => {
   const w = world(), p = await join(w, 'Maya', { on: new Authenticator({ counts: true }) }), all = await Promise.all([1, 2].map(async () => { const s = await w.t.ok(null, 'signin.start', { body: {} }); return { ceremony: s.ceremony, credential: await p.on.use(s.options, { count: 5 }), device: 'x' }; }));
   assert.deepEqual((await Promise.all(all.map((body) => w.t.call(null, 'signin.finish', { body })))).map(code).sort(), ['cannot', 'fine']); assert.equal((await w.row<{ n: number }>('SELECT COUNT(*) n FROM sessions'))!.n, 2);
+});
+test('a passkey is good only at the address it’s being finished at, and not at another of ours: inflite.ai may still be the older InFlite’s', async () => {
+  const w = world(), HERE = 'https://2.inflite.ai', HOME = 'https://inflite.ai', p = await join(w); w.env.ORIGINS = (jsonc(readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8')) as { vars: { ORIGINS: string } }).vars.ORIGINS; assert.ok(w.env.ORIGINS.split(',').includes(HOME));
+  // (begun anywhere: whoever asks for a challenge from a program of their own says what they like of where that was)
+  const signed = async (used: string, at: string, from = at) => { const s = await w.t.ok(null, 'signin.start', { body: {}, origin: from }); return code(await w.t.call(null, 'signin.finish', { body: { ceremony: s.ceremony, credential: await p.on.use(s.options, { origin: used }), device: 'x' }, origin: at })); };
+  assert.equal(await signed(HOME, HERE), 'bad_request'); assert.equal(await signed(HOME, HERE, HOME), 'bad_request'); assert.equal(await signed(HERE, HOME), 'bad_request'); assert.equal((await w.row<{ n: number }>('SELECT COUNT(*) n FROM sessions'))!.n, 1, 'nobody’s in by it');
+  assert.equal(await signed(HERE, HERE), 'fine'); assert.equal(await signed(HOME, HOME), 'fine', 'and once that address is InFlite’s own, there');
+  // (nor confirming, nor adding one, nor joining)
+  const a = await who(w, p), s = await w.t.ok(a, 'signin.start', { body: { purpose: 'confirm' } }), more = await w.t.ok(a, 'passkey.start'), j = await joining(w, 'Tom', { on: new Authenticator({ origin: HOME }) });
+  assert.equal(await refused(w.t.call(a, 'signin.finish', { body: { ceremony: s.ceremony, credential: await p.on.use(s.options, { origin: HOME }), device: 'x' } })), 'bad_request'); assert.equal(await refused(w.t.call(a, 'passkey.finish', { body: { ceremony: more.ceremony, credential: await new Authenticator({ origin: HOME }).make(more.options) } })), 'bad_request'); assert.equal(await refused(w.t.call(null, 'join.finish', { body: j.body })), 'bad_request');
 });
 test('asking to sign in says nothing about who’s here, and an unknown passkey nothing about why', async () => {
   const w = world(), p = await join(w), a = await who(w, p), s = await w.t.ok(null, 'signin.start', { body: {} }); assert.deepEqual(s.options.allowCredentials, []); assert.equal(s.options.userVerification, 'required');

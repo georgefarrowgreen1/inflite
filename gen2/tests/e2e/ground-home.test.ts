@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test'; import assert from 'node:assert
 import { build, type Plugin } from 'esbuild'; import type { Browser, Page } from 'playwright';
 import { facts } from '../../tools/build.mjs'; import { launch } from '../../tools/browser.mjs'; import { lookAt } from '../../tools/shots.mjs'; import { styles } from '../../tools/styles.mjs'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os';
 
-type Home = { go(to: string): void; who(): string | undefined; come(): Promise<void>; keep(k: string, v: unknown): Promise<void>; kept(k: string): Promise<unknown>; seen: string[]; looked: number; elsewhere(): void };
+type Home = { go(to: string): void; who(): string | undefined; come(): Promise<void>; keep(k: string, v: unknown): Promise<void>; kept(k: string): Promise<unknown>; seen: string[]; looked: number; hold(why: string | null): void; elsewhere(): void };
 declare global { var home: Home }
 const root = resolve(import.meta.dirname, '../..'), src = join(root, 'app/src'), HOME = 'https://in.example', EARLY = 'https://2.in.example', LIST = '/library?kind=note';
 /** What each file to come gives, once `made` names it. */
@@ -24,8 +24,8 @@ const pretend: Plugin = { name: 'pretend', setup(b) {
   b.onLoad({ filter: /app[\\/]src[\\/].*\.tsx$/ }, ({ path }) => { const p = PRETEND[path.slice(src.length + 1).replaceAll('\\', '/')]; return p ? { loader: 'tsx', resolveDir: join(path, '..'), contents: `import { useEffect, useState } from 'preact/hooks'; import { Banner, Sheet, Text, Title } from '@inflite/ui'; const made = (n) => globalThis.made?.includes(n) ? true : null;\n${p}` } : null; });
 } };
 /** `seen` is every title there's been: what was drawn before the right one. (A screen that's on its way has a name of its own.) */
-const ENTRY = `import { go } from './app/src/router.ts'; import { kept, me, signedIn, state } from './app/src/data.ts';
-  globalThis.home = { go, seen: [], looked: 0, who: () => state.value === 'opening' ? undefined : me.value?.name ?? 'nobody', come: async () => { await signedIn(await (await fetch('/v2/me?in')).json()); }, keep: (k, v) => kept.set(k, v), kept: (k) => kept.get(k), elsewhere() { navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { t: 'elsewhere' } })); } };
+const ENTRY = `import { go } from './app/src/router.ts'; import { kept, me, signedIn, state } from './app/src/data.ts'; import { holding } from './app/src/parts/hold.ts';
+  globalThis.home = { go, seen: [], looked: 0, who: () => state.value === 'opening' ? undefined : me.value?.name ?? 'nobody', come: async () => { await signedIn(await (await fetch('/v2/me?in')).json()); }, keep: (k, v) => kept.set(k, v), kept: (k) => kept.get(k), hold: (why) => { holding.value = why; }, elsewhere() { navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { t: 'elsewhere' } })); } };
   new MutationObserver(() => { const t = document.querySelector('h1')?.textContent; if (t && t !== home.seen.at(-1)) home.seen.push(t); }).observe(document, { subtree: true, childList: true, characterData: true }); await import('./app/src/main.tsx');`;
 
 let b: Browser, files: Map<string, Uint8Array>, html = ''; const out = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), 'ground-home-'));
@@ -125,4 +125,9 @@ test('an address that’s been given back opens what’s there now, but not unde
   // (what's still to be sent can't be from here any more. It stays on this device, and doesn't hold anyone in an InFlite nothing answers)
   await Promise.all([p.waitForEvent('load'), p.evaluate(() => { (document.activeElement as HTMLElement).blur(); })]); assert.equal(p.loads(), 2); await p.ready(); assert.deepEqual(await p.evaluate(() => home.kept('draft:itm_1')), [1]);
   await p.ready(); await Promise.all([p.waitForEvent('load'), p.evaluate(() => home.elsewhere())]); assert.equal(p.loads(), 3, 'at once, when there’s nothing to wait for'); assert.deepEqual(p.errors, []);
+});
+test('an address that’s been given back waits for a ride that’s being recorded, whatever’s on the screen', { timeout: 60_000 }, async () => {
+  // (the browser would ask them whether to leave, and a ride isn't to hang on what they answer)
+  const p = await at('/library'), asked: string[] = []; p.on('dialog', (d) => { asked.push(d.type()); void d.accept(); }); await p.ready(); await heading(p, 'Library'); await p.locator('#main').click(); await p.evaluate(() => { home.hold('Your ride is being recorded.'); home.elsewhere(); }); await wait(p, 2600); assert.deepEqual([p.loads(), asked], [1, []]);
+  await Promise.all([p.waitForEvent('load'), p.evaluate(() => { home.hold(null); })]); assert.deepEqual([p.loads(), asked], [2, []], 'and goes once it’s done'); assert.deepEqual(p.errors, []);
 });

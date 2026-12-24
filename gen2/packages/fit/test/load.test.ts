@@ -47,3 +47,26 @@ test('the guess from an average and the whole recording agree within 15%, on fif
     for (const [used, sum] of [[{ heart: 168 }, fit.summarise({ sport: 'ride', s }, { lthr: 168 })], [{ ftp: 230 }, fit.summarise({ sport: 'ride', s: { ...s, hr: null, pwr: watts } }, { ftp: 230 })]] as const) { const whole = loadOf(sum, 'ride', used), guess = loadOf({ moving: sum.moving, avgHr: sum.avgHr, np: sum.np }, 'ride', used); assert.equal(whole.how, guess.how); assert.ok(Math.abs(whole.load - guess.load) <= whole.load * .15, `${i}: ${whole.load}, ${guess.load}`); }
   }
 });
+
+/** A ride with a reading only each so many seconds, at so many metres a second. */
+const { summarise } = fit, sparse = (every: number, mps: number, n = 120, sport = 'ride') => { const t = Array.from({ length: n + 1 }, (_, i) => i * every), dist = t.map((x) => x * mps), no = null; return { sport, indoor: false, s: { t, dist, spd: t.map((_, i) => i ? mps : null), lat: no, lon: no, ele: no, hr: no, cad: no, pwr: no } } as unknown as fit.Recording; };
+test('a reading only every half a minute is still a ride: it’s all moving, at the speed it went', () => {
+  for (const [every, mps, sport] of [[11, 7, 'ride'], [30, 7, 'ride'], [60, 3, 'run'], [30, 1, 'swim']] as const) { const sum = summarise(sparse(every, mps, 120, sport)); assert.ok(Math.abs(sum.moving - 120 * every) <= every, `${every}: ${sum.moving}`); assert.ok(Math.abs(sum.avgSpd! - mps) < mps * .02, `${every}: ${sum.avgSpd}`); assert.equal(sum.maxSpd, mps); }
+});
+test('a stop is still a stop, however far a satellite wandered in it, and so is one that ends further off than anyone goes', () => {
+  const at = (jump: number, gap: number) => { const a = sparse(1, 8, 1200), { t, dist } = a.s as { t: number[]; dist: number[] }; for (let i = 601; i < t.length; i++) { t[i]! += gap; dist[i]! += jump; } return summarise(a); };
+  for (const [jump, gap] of [[0, 1200], [30, 1200], [5, 30], [9000, 60]] as const) assert.ok(Math.abs(at(jump, gap).moving - 1200) <= 2, `${jump} m in ${gap} s: ${at(jump, gap).moving}`);
+  assert.ok(Math.abs(at(200, 25).moving - 1225) <= 2, 'and a tunnel isn’t one');
+});
+test('a speed that can’t be is left out, and the rest stays', () => {
+  const a = sparse(1, 8, 600); (a.s.spd as number[])[300] = 250; const sum = summarise(a); assert.equal(sum.maxSpd, null); assert.ok(Math.abs(sum.avgSpd! - 8) < .1); assert.equal(sum.dist, 4800);
+  const far = sparse(1, 8, 600); (far.s.dist as number[]).splice(600, 1, 90000); const odd = summarise(far); assert.equal(odd.avgSpd, null); assert.ok(odd.moving >= 600);
+});
+test('where nothing was read, no power is made up', () => { const a = sparse(30, 7); a.s.pwr = a.s.t.map(() => 200); const sum = summarise(a); assert.equal(sum.maxPwr, 200); assert.ok(sum.zones!.reduce((x, y) => x + y, 0) <= 121, 'only the seconds it was read'); });
+test('a moving time can’t be right only past what anyone could do, or at next to nothing', () => {
+  const { timeCant, timeOurs } = fit, at = (kmh: number, sport: string, secs = 3600) => timeCant({ moving: 1000, secs, dist: kmh / 3.6 * 1000 }, sport);
+  for (const [sport, most] of [['ride', 90], ['run', 28.8], ['walk', 28.8], ['swim', 9], ['row', 25.2], ['hike', 90], ['other', 90]] as const) { assert.equal(at(most - .1, sport), false, `${sport} at ${most - .1}`); assert.equal(at(most + .1, sport), true, `${sport} at ${most + .1}`); }
+  // (36 km in a second; none at all; and with no distance to go by, only what's next to nothing of ten minutes or more)
+  assert.ok(timeCant({ moving: 1, secs: 5580, dist: 36270 }, 'ride')); assert.ok(timeCant({ moving: 0, secs: 300, dist: 2000 }, 'ride')); assert.ok(timeCant({ moving: 35, secs: 3600 }, 'ride')); assert.ok(!timeCant({ moving: 36, secs: 3600 }, 'ride')); assert.ok(!timeCant({ moving: 1, secs: 599 }, 'ride')); assert.ok(!timeCant({ secs: 3600, dist: 36000 }, 'ride'), 'one that wasn’t said isn’t wrong');
+  const bad = { moving: 1, secs: 5580, dist: 36270 }; assert.ok(timeOurs(bad, 'ride', 5581)); for (const ours of [undefined, null, 0, 2, 1400]) assert.ok(!timeOurs(bad, 'ride', ours), `${ours}`); assert.ok(!timeOurs({ ...bad, moving: 1500 }, 'ride', 5581), 'only unlikely');
+});

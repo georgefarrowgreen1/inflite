@@ -61,8 +61,10 @@ export function groups(d: GroupsDeps): Groups {
   const isNew = (account: string) => { const key = keyOf.value.get(account); return !!key && trust.met(keys.value, { account, key }).is === 'changed'; };
 
   /* ---- who's in a group ---- */
-  /** People by what they're called now: a list from before a friend came across has them as they were, and mine from before I did has me. */
-  function named(l: GroupList, m: Mine[]): GroupList {
+  /** People by what they're called now: a list from before a friend came across has them as they were, and mine from before I did has me.
+   *  Somebody nobody's heard of any more was here under an account that's been taken away again: whoever has the key they had is them. */
+  function named(had: GroupList, m: Mine[]): GroupList {
+    const lost = (p: InIt) => p.account !== at && !p.account.startsWith('old_') && !people.has(p.account) ? [...people.values()].find((x) => x.key === p.key && x.account !== at && !had.all.some((q) => q.account === x.account)) : undefined, l = had.all.some(lost) ? { n: had.n, all: had.all.map((p) => ({ ...p, account: lost(p)?.account ?? p.account })) } : had;
     let h = { keys: keys.peek(), lists: { l } }; for (const p of l.all) if (p.account.startsWith('old_')) { const now = [...people.values()].find((x) => x.gen1 && `old_${x.gen1}` === p.account && x.account !== p.account); if (now) h = { keys: h.keys, lists: shown(h, now).held.lists as { l: GroupList } }; }
     const mineToo = h.lists.l.all.some((p) => p.account === at); return mineToo ? h.lists.l : { n: l.n, all: h.lists.l.all.map((p) => p.account.startsWith('old_') && m.some((x) => x.key === p.key) ? { account: at, key: p.key } : p) };
   }

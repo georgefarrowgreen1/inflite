@@ -2,7 +2,7 @@
 // can be put back. In a real browser; InFlite is played here.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { build } from 'esbuild'; import { resolve } from 'node:path';
 import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs';
-import { person } from '../../packages/client/test/core.ts';
+import { person } from '../../packages/client/test/core.ts'; import { untilIn } from './until.ts';
 
 type Of = { data: typeof import('../../app/src/data.ts'); post: typeof import('../../app/src/parts/post.ts'); person: typeof person };
 const AT = 'http://localhost:9/', SOURCE = `import { render, h } from 'preact'; import { Toasts } from '@inflite/ui'; import * as data from './app/src/data.ts'; import * as post from './app/src/parts/post.ts'; import { person } from './packages/client/test/core.ts'; render(h(Toasts, {}), document.body); globalThis.it = { data, post, person };`;
@@ -78,6 +78,6 @@ test('what InFlite can’t do yet is said once and let go, and what’s behind i
 });
 test('when the owner has turned Mail off, what was to go comes back as a draft, they’re told, and nothing they wrote is lost', { timeout: 30_000 }, async () => {
   let off = true; const { c, p, asked } = await open(({ path }) => path.endsWith('/access') ? { on: !off } : off ? { error: { code: 'not_allowed', message: 'You don’t have Mail here. The owner of this InFlite can turn it on for you.' } } : { id: 'd1' }), letter = { id: 'd1', to: [{ name: 'Tom', address: 'tom@reyes.example' }], cc: [], bcc: [], subject: 'The gate', html: '<p>Is it shut?</p>', text: 'Is it shut?', files: [], from: 'maya@lane.example' };
-  await p.evaluate((d) => { void (globalThis.it as unknown as Of).post.send(d as never).catch(() => {}); }, letter); await p.waitForFunction(async () => (await (globalThis.it as unknown as Of).data.kept.get<{ do: string }[]>('mail.post'))?.[0]?.do === 'draft'); await been(asked, 2); assert.deepEqual(await left(p), ['draft']);
+  await p.evaluate((d) => { void (globalThis.it as unknown as Of).post.send(d as never).catch(() => {}); }, letter); await untilIn(p, async () => (await (globalThis.it as unknown as Of).data.kept.get<{ do: string }[]>('mail.post'))?.[0]?.do === 'draft'); await been(asked, 2); assert.deepEqual(await left(p), ['draft']);
   off = false; await p.evaluate(() => (globalThis.it as unknown as Of).post.flush()); await none(p); assert.equal(asked.at(-1)!.path, 'PUT /v2/mail/drafts/d1'); assert.equal(asked.filter((a) => a.path === 'POST /v2/mail/send').length, 1, 'it isn’t sent by itself'); await c.close();
 });

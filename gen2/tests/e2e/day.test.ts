@@ -93,6 +93,14 @@ test('something they’ve done is shared by what others will see of it, shown fi
   await field('Say something').fill('Mud to the knees'); assert.deepEqual(await look(p, 'share', out), []); await press('Share it'); await gone(); const seen = () => c.tom.ok('share.list', '/v2/fitness/outings').then((x) => x.outings.filter((o) => o.id === run.id)), [it] = await until(seen, (x) => x.length === 1); assert.equal(it!.words, 'Mud to the knees'); assert.equal((await get(run.id)).space, 'me', 'it’s hers still');
   await share(); await button('Stop sharing with Home').click(); await until(seen, (x) => !x.length); await p.keyboard.press('Escape'); await gone(); await db.prepare('DELETE FROM homes').run(); await db.prepare('DELETE FROM came').run(); await c.maya.ok('items.remove', `/v2/items/${run.id}?version=${(await get(run.id)).version}`, { method: 'DELETE' });
 });
+test('a trip that’s just been added is there to look at, on a phone and on a wide screen', { timeout: 60_000 }, async () => {
+  for (const [title, size] of [['Weekend in Bath', { width: 390, height: 844 }], ['A week in Fife', WIDE.viewport]] as const) {
+    await p.setViewportSize(size); await open('/'); await p.getByRole('button', { name: /^Add/ }).first().click(); await sheet().getByText('Trip', { exact: true }).click(); await field('Where to?').fill(title); await field('First day').fill('2027-03-05'); await field('Last day').fill('2027-03-07'); await press('Add'); await sheet().waitFor({ state: 'detached' });
+    await p.waitForURL('**/trip/*'); await still(p); assert.equal(await p.getByText('This screen stopped working').count(), 0, title); await pane().getByRole('heading', { name: title }).waitFor(); await pane().getByRole('button', { name: 'Add to the trip' }).waitFor();
+    for (const x of await named('trip', title)) await c.maya.ok('items.remove', `/v2/items/${x.id}?version=${x.version}`, { method: 'DELETE' });
+  }
+  await p.setViewportSize(WIDE.viewport);
+});
 test('a file is shown, opened and kept', { timeout: 40_000 }, async () => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAEklEQVR4nGP4z8CAB+GTG8HSALfKY52fTcuYAAAAAElFTkSuQmCC', 'base64'), pic = await c.maya.file('The red gate.png', 'image/png', png);
   await open(`/file/${pic.id}`); assert.ok(await pane().getByRole('img', { name: 'The red gate' }).evaluate((e) => (e as HTMLImageElement).naturalWidth) > 0); assert.deepEqual(await look(p, 'picture', out), []); await p.setViewportSize(WIDE.viewport); const [kept] = await Promise.all([p.waitForEvent('download'), pane().getByRole('link', { name: 'Download' }).click()]); assert.match(kept.suggestedFilename(), /^The red gate/);

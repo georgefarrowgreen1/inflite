@@ -64,7 +64,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
   async 'core.remove'(c) {
     const db = c.env.DB, me = c.actor.account; await unseen(db, me).run();
     // (each space first, while they're still in it: it finds itself someone else to run it, or closes)
-    const { results: spaces } = await db.prepare('SELECT space FROM members WHERE account = ?1').bind(me).all<{ space: string }>(); for (const s of spaces) await depart(c, s.space, me);
+    const { results: spaces } = await db.prepare('SELECT space FROM members WHERE account = ?1').bind(me).all<{ space: string }>(); for (const s of spaces) await depart(c, s.space, me, true);
     const { results: uploads } = await db.prepare('SELECT key, upload FROM uploads WHERE account = ?1').bind(me).all<{ key: string; upload: string }>();
     for (const u of uploads) if (u.upload) await c.env.FILES.resumeMultipartUpload(u.key, u.upload).abort().catch(() => { /* its parts were joined, or have gone already */ });
     // (someone may have a copy of a file of theirs, or run a space it's in now, so what's under each key goes only if it's nobody's)

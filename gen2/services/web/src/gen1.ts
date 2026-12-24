@@ -3,6 +3,7 @@
 // the session identity keeps for them: neither its cookie nor this site's ever crosses, in either direction.
 import { Refused, type Actor } from '@inflite/contract';
 import { b64u, gen1Fetch, type Gen1Host } from '@inflite/server';
+import { itself, send, within } from './calls.ts';
 import type { World } from './env.ts';
 import { limitTo, readUpTo } from './guard.ts';
 import { policyOf } from './headers.ts';
@@ -62,7 +63,16 @@ const drop = (r: Response) => { r.body?.cancel().catch(() => {}); };
 /** Gen 1's screens read Gen 1's shape of error. */
 const said = (status: number, error: string, field?: string) => Response.json({ error, ...(field ? { field } : {}) }, { status });
 
+/** Whether whoever runs InFlite has stopped using the older one, and until when that's believed. A page asks for many files at once, so it's asked for once a minute. */
+const KEPT = 60e3, stopped = new WeakMap<World['env'], { till: number; is: boolean }>();
+async function shut(w: World): Promise<boolean> {
+  const had = stopped.get(w.env); if (had && Date.now() < had.till) return had.is;
+  // (while identity can't say, it's as it last was, or in use, as it is until somebody says otherwise)
+  const is = await within(send(w, 'identity.older', itself('acc_inflite')), 3000).then((r) => r.first?.join === 'shut', () => had?.is ?? false); stopped.set(w.env, { till: Date.now() + KEPT, is }); return is;
+}
+
 async function file(w: World, r: Request, path: string, search: string): Promise<Response> {
+  if (await shut(w)) return said(404, 'Not found.');
   const v = VERSION.exec(path), m = v ?? FILE.exec(path)!, app = APPS[m[1]!]!, name = v ? 'version' : `${m[2] ?? ''}${m[3]}`, type = v ? TYPES.json! : TYPES[m[4]!]!;
   const headers: Record<string, string> = { accept: '*/*', 'sec-fetch-site': 'same-origin', ...hub(w, undefined) }; const had = r.headers.get('if-none-match'); if (had && had.length < 300) headers['if-none-match'] = had;
   const a = await gen1Fetch(w.env, null, app.host, `${app.under}${name}${/^\?[\w.=&-]{1,100}$/.test(search) ? search : ''}`, { headers }, 20000);

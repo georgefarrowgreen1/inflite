@@ -28,6 +28,10 @@ on:
         type: choice
         options: ['-', spare, status, money, weather, mail, home, chat, fitness, astra]
         default: '-'
+      mac:
+        description: To switch astra, tick once a release of Astra for Mac signs in to InFlite 2
+        type: boolean
+        default: false
 permissions:
   contents: read
 # (an address is given back at once, whatever else is under way. Stop a switch that's still running first)
@@ -58,7 +62,8 @@ jobs:
       WHAT: ${{ inputs.what }}
       UNDO: ${{ inputs.run }}
       STEP: ${{ inputs.step }}
-      # (two words, or none)
+      MAC: ${{ inputs.mac && inputs.step == 'astra' && '--mac-done' || '' }}
+      # (this is two words or none, and MAC one or none, so neither's in quotes where it's used)
       ONLY: ${{ inputs.what == 'release the status page' && '--only status' || '' }}
     steps:
       - name: Is there a token?
@@ -142,7 +147,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.INFLITE2_CLOUDFLARE_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.INFLITE2_CLOUDFLARE_ACCOUNT }}
-        run: node tools/switch.mjs "$SITE" "$STEP" --go
+        run: node tools/switch.mjs "$SITE" "$STEP" --go $MAC
       - name: Switch back
         if: steps.token.outputs.there && inputs.what == 'switch back'
         working-directory: gen2

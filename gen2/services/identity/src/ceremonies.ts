@@ -2,7 +2,7 @@
 import { Refused, type BodyOf } from '@inflite/contract';
 import { ECDH, ECDSA, importPublic } from '@inflite/crypto/pairs.ts';
 import { hashText, newId, secret } from '@inflite/server';
-import { MIN, origins, type Any } from './env.ts';
+import { homeOf, MIN, type Any } from './env.ts';
 import { OPENS, parsed, type WrapOut } from './store.ts';
 import type { Expected } from './webauthn.ts';
 
@@ -19,7 +19,8 @@ export async function begin(c: Any, kind: Kind, data: About, whose: Whose = {}) 
 export async function take<D extends About>(c: Any, id: string, kinds: Kind[], whose: Whose = {}): Promise<{ kind: Kind; account: string | null; data: D; expected: Expected }> {
   const r = await c.env.DB.prepare('DELETE FROM ceremonies WHERE id = ?1 AND kind IN (SELECT value FROM json_each(?2)) AND expires > ?3 RETURNING *').bind(id, JSON.stringify(kinds), c.now.getTime()).first<{ kind: Kind; challenge: string; account: string | null; session: string | null; data: string }>();
   if (!r || (r.account !== null && r.account !== whose.account) || (r.session !== null && r.session !== whose.session)) throw new Refused('cannot', 'That took too long, or was already used. Start again.', { field: 'ceremony' });
-  const data = parsed<D>(r.data)!; return { kind: r.kind, account: r.account, data, expected: { challenge: r.challenge, rp: data.rp, origins: origins(c.env) } };
+  // (used at the address it's being finished at, and no other of ours: until inflite.ai is given to this InFlite its pages are the older one's, which the same passkeys work on)
+  const data = parsed<D>(r.data)!; return { kind: r.kind, account: r.account, data, expected: { challenge: r.challenge, rp: data.rp, origins: [homeOf(c.env, c.origin)] } };
 }
 
 /* ---- what devices lock ---- */

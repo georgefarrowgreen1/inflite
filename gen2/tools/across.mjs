@@ -2,7 +2,7 @@
 // It only reads, and only numbers: no name, address or word of anyone's passes through here. tools/ready.mjs shows it and
 // tools/switch.mjs stops for it. What can't be read counts as not being so, since somebody could be cut off by a guess.
 import { existsSync, readFileSync } from 'node:fs'; import { join } from 'node:path';
-import { jsonIn, wrangler } from './cloud.mjs'; import { HOMES, routesOf } from './doors.mjs'; import { jsonc, root } from './source.mjs'; import { atLeast, KNOWS } from './zone.mjs';
+import { jsonIn, wrangler } from './cloud.mjs'; import { HOMES, routesOf } from './doors.mjs'; import { jsonc, root } from './source.mjs'; import { atLeast, KNOWS, ownOf } from './zone.mjs';
 
 const MIN = 60_000, DAY = 86_400_000, WEEK = 7 * DAY, some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`, ago = (ms) => ms < DAY ? 'today' : ms < 2 * DAY ? 'yesterday' : `${Math.floor(ms / DAY)} days ago`, lasting = (ms) => ms < DAY ? 'less than a day' : some(Math.floor(ms / DAY), 'day');
 export const STATE = join(root, '.state');
@@ -24,6 +24,20 @@ export const rpOf = (site) => site.services.identity.vars.RP_ID;
 export async function versionAt(at, get = fetch) {
   for (const [path, of] of [['/v2/health', (b) => b.version], ['/v2/openapi.json', (b) => b.info?.version]]) try { const r = await get(at + path, { redirect: 'manual', signal: AbortSignal.timeout(10_000) }), v = r.ok ? of(await r.json()) : null; if (typeof v === 'string') return v; } catch { /* the next, then */ }
   return null;
+}
+/** How the status page is asked whether it takes an address for one of its own: a browser's ask to be told, with nothing in it, so that nobody's ever added. One it doesn't know is refused before that's looked at (services/status/src/routes.ts), and the owner's sign-in goes by the same list. */
+export const telling = (origin) => ({ method: 'PUT', headers: { 'content-type': 'application/json', origin }, body: '{}' });
+/** Whether that's the answer of one that does: "that's not right", or "that's a lot of times". */
+export const tells = (status) => [400, 422, 429].includes(status);
+/** What the release that's out calls itself, and since when: { is, since }, as Cloudflare has web's releases. `since` is no earlier than `enough` has to be, and null for what couldn't be read. A copy of the code can say one thing and what's out another. */
+export async function calls(site, run, enough = 0) {
+  const said = async (args) => { const r = await run(site, 'web', [...args, '--json']); return r.ok ? jsonIn(r.out) : null; }, all = await said(['deployments', 'list']), had = new Map(); if (!Array.isArray(all) || !all.length) return { is: null, since: null };
+  const of = async (id) => { if (!had.has(id)) had.set(id, (await said(['versions', 'view', id]))?.resources?.bindings?.find((b) => b.name === 'ORIGIN')?.text ?? null); return had.get(id); };
+  let is = null, since = null; for (const d of [...all].sort((a, b) => Date.parse(b.created_on) - Date.parse(a.created_on))) {
+    const each = []; for (const v of d.versions ?? []) if (v.percentage !== 0) each.push(await of(v.version_id)); const one = each.length && each.every((x) => x && x === each[0]) ? each[0] : null;
+    if (!one || is && one !== is) break; is = one; since = Date.parse(d.created_on) || null; if (!since || since <= enough) break;
+  }
+  return { is, since };
 }
 /** Where the status page keeps what's broken, once there is one. */
 function statusOf(site, at = join(root, 'services/status/wrangler.jsonc')) { if (!existsSync(at)) return null; const all = jsonc(readFileSync(at, 'utf8')); return (site.env ? all.env[site.env] : all).d1_databases[0].database_name; }
@@ -69,6 +83,8 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
     await everyone(); await parts(Object.keys(PARTS)); await quiet();
   } else if (step === 'status') {
     const day = status ? (await ask('status', 'SELECT min(day) AS day FROM days', status))?.[0]?.day : null, for2 = day && now - Date.parse(day) >= 2 * WEEK; if (live) say(for2, for2 ? 'The new status page has run for a fortnight.' : day ? 'The new status page hasn’t run for a fortnight yet.' : 'Whether the new status page has run for a fortnight couldn’t be read.', 'Leave it running at its own address until it has.');
+    // (asked of the one that's out, at the address it has already)
+    for (const { pattern } of routesOf(site, step)) { const h = pattern.split('/')[0], at = ownOf(site, 'status'); let r = null; try { r = await get(`${at}/sub`, telling(`https://${h}`)); } catch { /* it couldn't be asked */ } const ok = !!r && tells(r.status); say(ok, ok ? `The new status page knows ${h} as its own.` : r?.status === 403 ? `The new status page that’s out doesn’t know ${h}, so nobody could ask to be told there, nor could its owner sign in.` : `Whether the new status page knows ${h} couldn’t be seen${r ? `: it answered ${r.status}` : ''}.`, `Release it by itself first, with https://${h} in its ORIGINS: node tools/release.mjs ${site.name} --only status --go`); }
   } else if (step === 'settle') {
     const at = await moved(), [first, waits] = [await ask('identity', "SELECT v FROM settings WHERE k = 'first'"), await ask('live', `SELECT count(CASE WHEN at > ${now - 60 * DAY} THEN 1 END) AS n, count(CASE WHEN at <= ${now - 60 * DAY} THEN 1 END) AS asleep FROM left_devices WHERE waiting > 0`)], asleep = waits?.[0]?.asleep ?? 0, tied = (site.services.web.services ?? []).some((s) => s.binding === 'GEN1');
     say(at && (!live || now - at >= 30 * DAY), at ? `${HOMES[site.name]} has been this InFlite’s for ${lasting(now - at)}.` : `${HOMES[site.name]} isn’t this InFlite’s, or that couldn’t be read.`, 'It has to have been for 30 days.');
@@ -82,7 +98,9 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
       const r = await ask('live', `SELECT max(done) AS at FROM moves WHERE area = '${step}' AND state = 'moved'`), last = r?.[0]?.at ?? 0, long = step === 'chat' ? 35 * DAY : WEEK, said = step === 'chat' ? '35 days' : 'a week';
       // (what's said in the older Chat still comes here for 35 days, services/chat/src/move/bring.ts: until then somebody may be saying it there)
       say(r && now - last >= long, !r ? 'When the last of it was moved couldn’t be read.' : now - last >= long ? `It’s been here for ${said} without trouble.` : `The last of it was moved ${ago(now - last)}.`, `Leave it ${said}.`);
-      if (step === 'chat' || step === 'fitness') { const at = await moved(), ok = at && now - at >= 2 * WEEK && site.origin === `https://${HOMES.live}`; say(ok, ok ? `InFlite has called itself ${HOMES.live} for a week.` : !at ? `${HOMES.live} isn’t this InFlite’s yet, or that couldn’t be read.` : site.origin !== `https://${HOMES.live}` ? `InFlite still calls itself ${new URL(site.origin).host}.` : `${HOMES.live} has only been this InFlite’s for ${lasting(now - at)}.`, `First ${HOMES.live}, a week, a release that calls itself that, and another week (docs/going-live.md).`); }
+      if (step === 'chat' || step === 'fitness') { const at = await moved(), { is, since } = at ? await calls(site, run, now - WEEK) : {}, named = is === `https://${HOMES.live}`, ok = at && now - at >= 2 * WEEK && named && since && now - since >= WEEK; say(ok, ok ? `InFlite has called itself ${HOMES.live} for a week.` : !at ? `${HOMES.live} isn’t this InFlite’s yet, or that couldn’t be read.` : !is || !since ? 'What the release that’s out calls itself, and since when, couldn’t be read.' : !named ? `InFlite still calls itself ${new URL(is).host}.` : now - at < 2 * WEEK ? `${HOMES.live} has only been this InFlite’s for ${lasting(now - at)}.` : `InFlite has only called itself ${HOMES.live} for ${lasting(now - since)}.`, `First ${HOMES.live}, a week, a release that calls itself that, and another week (docs/going-live.md).`); }
+      // (its door leads to inflite.ai/astra, which only this InFlite has)
+      if (step === 'astra') { const at = await moved(); say(at, at ? `${HOMES.live} is this InFlite’s, where the old Astra address leads.` : `${HOMES.live} isn’t this InFlite’s, or that couldn’t be read, and the older one has nothing where the old Astra address leads.`, `First ${HOMES.live} (docs/going-live.md).`); }
       if (step === 'astra') say(mac, mac ? 'Astra for Mac signs in here.' : 'Nobody has said that Astra for Mac signs in here.', 'It needs a release of its own first. Then add --mac-done.');
     }
   }

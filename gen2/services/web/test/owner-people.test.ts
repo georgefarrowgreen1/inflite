@@ -35,8 +35,11 @@ test('whose things are left is said by name, for a part and for nothing else, an
 test('what someone still has only there can be brought by whoever runs InFlite, who sees how far it’s got and nothing of it', async () => {
   const x = owner(); x.s.answers['identity.older'] = () => ({ accounts: ['acc_ada'], rest: [] }); x.s.answers['moves.run'] = () => ({ moves: [{ id: 'diary', state: 'moving', canGoBack: false, note: 'Ada’s own', counts: [] }] });
   assert.deepEqual(await x.ask('people.move'), { moves: [{ id: 'diary', state: 'moving' }] }); const [c] = x.sent('moves.run'); assert.deepEqual([c!.actor!.account, c!.actor!.via, c!.body], ['acc_maya', 'system', { account: 'acc_ada' }]);
-  x.s.answers['moves.run'] = () => ({ moves: [] }); await assert.rejects(x.ask('people.move'), refuses('cannot', /just now/)); x.s.asked.length = 0; x.s.answers['identity.older'] = () => ({ accounts: ['acc_tom'], rest: [] }); await assert.rejects(x.ask('people.move'), refuses('cannot', /nothing in the older/)); assert.deepEqual(x.sent('moves.run'), []);
+  x.s.answers['moves.run'] = () => ({ moves: [] }); await assert.rejects(x.ask('people.move'), refuses('cannot', /^Moving things across hasn’t been opened yet\.$/)); x.s.asked.length = 0; x.s.answers['identity.older'] = () => ({ accounts: ['acc_tom'], rest: [] }); await assert.rejects(x.ask('people.move'), refuses('cannot', /nothing in the older/)); assert.deepEqual(x.sent('moves.run'), []);
   for (const [z, code] of [[owner(leaning(), {}, { actor: { fresh: false } }), 'confirm'], [owner(leaning(), {}, { env: { GEN1: undefined } }), 'cannot']] as const) { await assert.rejects(z.ask('people.move'), refuses(code)); assert.deepEqual(z.s.names(), []); }
+});
+test('while nothing may be moved for anyone, that’s said, so that nobody’s offered it', async () => {
+  for (const moves of [true, false]) assert.equal((await look({ moves }) as { moves?: boolean }).moves, moves); assert.equal('moves' in await look({}), false, 'nor made up when nobody said');
 });
 test('identity not saying how it stands is something left', async () => { const l = await look({ first: null }); assert.deepEqual([l.join, l.can, l.move, l.left.length], ['on', false, false, 1]); assert.match(l.left[0]!.say, /couldn’t check/); });
 test('stopped, or gone altogether, there’s nothing left to say', async () => {
@@ -95,9 +98,10 @@ test('what’s done to someone reaches what they had open, and nothing of whoeve
   assert.deepEqual(await did('people.end'), [['live.end', who]]); assert.deepEqual(await did('people.keep'), [['live.sync', who]]); assert.deepEqual(await did('people.role', { role: 'guest' }), []);
   s.answers['people.remove'] = () => ({ leaves: ago(-14) }); assert.deepEqual(await did('people.remove', { sure: true }), [], 'they’re still here until then');
   s.answers['people.remove'] = () => ({ leaves: null }); assert.deepEqual(await did('people.remove', { sure: true, now: true }), ['live.remove', 'mail.remove', 'chat.remove', 'chat.ties', 'core.remove', 'identity.remove', 'live.end'].map((n) => [n, who]));
+  assert.deepEqual(s.asked.find((a) => a.name === 'chat.remove')!.call.body, { never: true }, 'and their friends keep what they’d said to them in the older Chat');
 });
-test('a guest, or someone who’s going, has no apps let in', async () => {
-  for (const [n, body, answer] of [['people.role', { role: 'guest' }, { ok: true }], ['people.remove', { sure: true }, { leaves: ago(-14) }]] as [RouteName, object, object][]) {
+test('a guest, or someone who’s going or is signed out everywhere, has no apps let in', async () => {
+  for (const [n, body, answer] of [['people.role', { role: 'guest' }, { ok: true }], ['people.remove', { sure: true }, { leaves: ago(-14) }], ['people.end', undefined, { ended: 1 }]] as [RouteName, object | undefined, object][]) {
     const s = runs(), who = decodeURIComponent(new URL(requestFor(n).url).pathname.split('/')[4]!); s.answers[n] = () => answer; const kept = s.env.OAUTH_KV!; for (const a of [who, 'acc_tom']) await kept.put(`grant:${a}:g1`, JSON.stringify({ id: 'g1', clientId: 'c', userId: a, scope: [], metadata: { access: 'app_1' }, encryptedProps: '', createdAt: 1 }), { metadata: {} });
     assert.equal((await go(s, n, body)).status, 200); assert.deepEqual((await kept.list({ prefix: 'grant:' })).keys.map((k) => k.name), ['grant:acc_tom:g1'], n);
   }

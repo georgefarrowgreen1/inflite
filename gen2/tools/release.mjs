@@ -8,7 +8,7 @@
 // It won't put a site back, by hand or by itself, to a version that would spoil what's kept there now (tools/floor.mjs). --anyway is for the owner alone: it does, and says what will go wrong.
 // Databases come first: a migration only ever adds, so the version that's running keeps working (tools/test/release.test.ts holds them to it).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, join, resolve } from 'node:path'; import { setTimeout as wait } from 'node:timers/promises';
-import { ALONE, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { below, exact, FIRST, FLOORS, order, reasons, says } from './floor.mjs'; import { list, look, lookAlone, migrations } from './ready.mjs'; import { root } from './source.mjs'; import { changed, tooFar, zone } from './zone.mjs';
+import { ALONE, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { below, exact, FIRST, FLOORS, order, reasons, says } from './floor.mjs'; import { list, look, lookAlone, migrations } from './ready.mjs'; import { root } from './source.mjs'; import { changed, placeOf, tooFar, zone } from './zone.mjs';
 
 export const stored = (site, which = SERVICES) => which.filter((s) => site.services[s].d1_databases?.length && migrations(s).length);
 /** This release's own number. */
@@ -30,14 +30,15 @@ export async function running(site, run = wrangler, which = SERVICES) {
 }
 /** The releases that are on the site, the oldest first (`seen`: usually one), and whether there may be others (`unsure`). What each version was sent as says it even when the site doesn't answer, or when a release stopped halfway. One made by setting a secret has no number of its own, and the rest speak for it. `was`: what's running, or null if that couldn't be asked. */
 export async function numbers(site, was, { run = wrangler, fetch: get = fetch } = {}) {
-  const all = [await says(site, { fetch: get })]; let unsure = !was; for (const s of SERVICES) if (was?.[s]) { const r = await run(site, s, ['versions', 'view', was[s], '--json']), v = r.ok ? jsonIn(r.out) : null; if (v) all.push(exact(v.annotations?.['workers/tag'])); else unsure = true; }
+  const all = [await says(await placeOf(site, get), { fetch: get })]; let unsure = !was; for (const s of SERVICES) if (was?.[s]) { const r = await run(site, s, ['versions', 'view', was[s], '--json']), v = r.ok ? jsonIn(r.out) : null; if (v) all.push(exact(v.annotations?.['workers/tag'])); else unsure = true; }
   const seen = [...new Set(all.filter(Boolean))].sort(order); return { seen, unsure: unsure || !seen.length };
 }
 /** Asks an address, and reads the whole answer: one cut off halfway is no answer, and mustn't stop a release from putting itself back. */
 const asker = (at, get) => async (path, o) => { try { const r = await get(at + path, { redirect: 'manual', signal: AbortSignal.timeout(10_000), ...o }); return { status: r.status, ok: r.ok, headers: r.headers, text: await r.text() }; } catch { return null; } };
 const said = (r) => r?.status ?? 'nothing', read = (r) => { try { return JSON.parse(r.text); } catch { return null; } };
 /** What's wrong with the site, or null. `version`: the build it should be sending. `release`: the number it should say it is. `least`: only whether there's a site at all, which people can get into. It signs nobody in, and all it leaves is a question for a passkey, which ends by itself. */
-export async function wrong(site, { version = null, release: number = null, least = false, fetch: get = fetch } = {}) {
+export async function wrong(whole, { version = null, release: number = null, least = false, fetch: get = fetch } = {}) {
+  const site = await placeOf(whole, get);
   const at = site.origin, ask = asker(at, get), page = await ask('/'); if (page?.status !== 200 || !/<script type="module"/.test(page.text)) return `${at} doesn’t send the app.`;
   const sw = await ask('/sw.js', { cache: 'no-store' }), is = sw?.ok ? /VERSION = "([0-9a-f]+)"/.exec(sw.text)?.[1] : null; if (!is || version && is !== version) return is ? `${at} is still sending an older build.` : `${at} doesn’t send its service worker.`;
   // (this goes through the front door to identity and its database)
@@ -64,6 +65,12 @@ export async function back(site, was, { run = wrangler, say = console.log, only 
 }
 const note = async (site, run, say, ...what) => { const [, s, args] = noted(site, ...what), r = await run(site, s, args); if (!r.ok) say('This couldn’t be noted for the owner’s page. Nothing else is different for that.'); };
 
+const host = (site) => new URL(site.origin).host;
+/** Said when what InFlite calls itself isn't its own just now, so that nobody takes the other's answers for a fault of this one's. */
+const elsewhere = (site, here, say, more = '') => { if (here.origin !== site.origin) say(`${host(site)} is the older InFlite’s just now, so this is checked at ${host(here)}.${more}`); };
+
+/** What's said of what was running, and the file it's in. What's in it too: a build trigger's machine goes once it's done, and the file with it. */
+export const noteSaid = (name, file, was) => `To go back to what’s running now: node tools/release.mjs ${name} --back ${file}\nIf that file’s gone, make it again with this in it:\n${JSON.stringify(was)}`;
 /** Whether anything stops this from going out, said if so. */
 const stopped = (found, say) => { const missing = found.filter((f) => f.kind === 'release'); if (missing.length) say(`Not yet:\n${missing.map((f) => `  - ${f.what}${f.how ? `\n    ${f.how}` : ''}`).join('\n')}\nNothing was changed.`); return missing.length > 0; };
 /** Builds them all before anything's touched, so that one that can't be stops it here; then the databases. Whether they can be sent now. */
@@ -83,17 +90,22 @@ export async function goBack(site, kept, { run = wrangler, say = console.log, ch
     say(`Going back to ${to} all the same, as you asked. This is what goes wrong:\n${reasons(stops)}`);
   }
   const far = await tooFar(site, kept, laid); if (far) { say(anyway ? `Going back all the same, as you asked. ${far}` : `${far}\nNothing was changed.`); if (!anyway) return false; }
+  const here = await placeOf(site, get); elsewhere(site, here, say);
   const left = await back(site, was, { run, say }); if (left.length) { say(`Couldn’t put back ${list(left)}. Do it by hand in each one’s folder: npx wrangler rollback`); return false; }
-  const w = await check(site, { release: kept.services ? exact(kept.release) : null }); await note(site, run, say, !w, to, `Went back${seen.length ? ` from ${seen.at(-1)}` : ''}. ${w ?? ''}`.trim()); say(w ? `Every part was put back, and it’s still not right. ${w}` : `${site.origin} answers, and is ${to} again.`); return !w;
+  const w = await check(here, { release: kept.services ? exact(kept.release) : null }); await note(site, run, say, !w, to, `Went back${seen.length ? ` from ${seen.at(-1)}` : ''}. ${w ?? ''}`.trim()); say(w ? `Every part was put back, and it’s still not right. ${w}` : `${here.origin} answers, and is ${to} again.`); return !w;
 }
 /** The routes laid just now, or null when they couldn't be read. */
 const laidNow = (site) => zone(site).routes().catch(() => null);
 /** A whole release. Returns whether it's out; if it isn't, what was running before is running again, unless that would spoil what's kept there now. Either way, it says if any route changed meanwhile. */
-export async function release(site, { laid = laidNow, say = console.log, ...o } = {}) { const had = await laid(site), out = await send(site, { ...o, say }), odd = out || had ? changed(had, await laid(site)) : null; if (odd) say(odd); return out; }
+export async function release(site, { laid = laidNow, say = console.log, ...o } = {}) {
+  const had = await laid(site); if (!had) say('What’s laid over the older addresses couldn’t be read, so --back would refuse to go to anything from before 2.5. This sign-in to Cloudflare needs Workers Routes: Edit and Zone: Read on inflite.ai.');
+  const out = await send(site, { ...o, say }), odd = out || had ? changed(had, await laid(site)) : null; if (odd) say(odd); return out;
+}
 async function send(site, { run = wrangler, say, ready = look, check = settled, version = built, keep = () => {}, note: why, number = NUMBER, fetch: get = fetch, floors = FLOORS, anyway = false } = {}) {
   const todo = steps(site, why, number), found = await ready(site), plan = found.find((f) => f.plan); if (stopped(found, say)) return false;
   if (plan) say(`${plan.what} ${plan.how}`);
-  const was = await running(site, run), worked = !await check(site, { least: true }, { tries: 3 }), { seen, unsure } = await numbers(site, was, { run, fetch: get }), from = seen[0] ?? FIRST;
+  const here = await placeOf(site, get); elsewhere(site, here, say, ` What it sends people still links to ${host(site)}: until that’s given again, release it with ORIGIN at ${here.origin}, in web, live and the rest.`);
+  const was = await running(site, run), worked = !await check(here, { least: true }, { tries: 3 }), { seen, unsure } = await numbers(site, was, { run, fetch: get }), from = seen[0] ?? FIRST;
   // (sending an older one is going back by another way)
   const old = await below(site, number, { seen, unsure, mine: number, run, floors }); if (old.length && !anyway) { say(`${number} can’t be sent here. The oldest that can is ${old[0].version}:\n${reasons(old)}\nNothing was changed.`); return false; }
   if (old.length) say(`Sending ${number} all the same, as you asked. This is what goes wrong:\n${reasons(old)}`);
@@ -109,8 +121,8 @@ async function send(site, { run = wrangler, say, ready = look, check = settled, 
   }, undo = async (what) => { say(what); const then = await put(); say(then); await note(site, run, say, false, number, `${what} ${then.split('\n')[0]}`); return false; };
   // (one that fails may still have changed something, so it's put back too)
   for (const [what, s, args] of todo.send) { say(what); sent.push(s); const r = await run(site, s, args, { show: true }); if (!r.ok) return undo(`${s} couldn’t be sent.`); }
-  say(worked ? 'Checking that the site answers' : 'Checking that the site answers. The first time, its address and certificate can take ten minutes'); const w = await check(site, { version: version(), release: number }, worked ? {} : { tries: 120 }); if (w) return undo(w);
-  await note(site, run, say, true, number); say(`InFlite ${number} is out on ${site.called}: ${site.origin}`); return true;
+  say(worked ? 'Checking that the site answers' : 'Checking that the site answers. The first time, its address and certificate can take ten minutes'); const w = await check(here, { version: version(), release: number }, worked ? {} : { tries: 120 }); if (w) return undo(w);
+  await note(site, run, say, true, number); say(`InFlite ${number} is out on ${site.called}: ${here.origin}`); return true;
 }
 
 /* ---- the status page, which goes out alone ---- */
@@ -173,13 +185,13 @@ if (import.meta.main) {
   let o, site; try { o = asked(process.argv.slice(2)); site = siteOf(o.name); } catch (e) { console.error(e.message); process.exit(2); }
   const { name, what, anyway, only } = o, fail = (e) => { console.error(e.message ?? e); process.exitCode = 1; };
   if (what === 'go') {
-    const file = join(root, '.state/releases', `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}${only ? `-${only}` : ''}.json`), keep = (was) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, `${JSON.stringify(was, null, 2)}\n`); console.log(`To go back to what’s running now: node tools/release.mjs ${name} --back ${file}`); };
+    const file = join(root, '.state/releases', `${name}-${new Date().toISOString().replace(/[:.]/g, '-')}${only ? `-${only}` : ''}.json`), keep = (was) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, `${JSON.stringify(was, null, 2)}\n`); console.log(noteSaid(name, file, was)); };
     await (only ? releaseAlone(site, { keep, note: o.note }) : release(site, { keep, anyway, note: o.note })).then((ok) => { if (!ok) process.exitCode = 1; }, fail);
   // (the file says which it's of, so going back asks for no more than the file)
   } else if (what === 'back') await (async () => { const kept = JSON.parse(readFileSync(resolve(o.file), 'utf8')); if (!await (only || kept.services?.status ? goBackAlone(site, kept) : goBack(site, kept, { anyway }))) process.exitCode = 1; })().catch(fail);
   // (3: there isn't one yet, which only the watch from outside lets pass)
   else if (what === 'check' && only) { const w = await watchAlone(site); console.log(w.say); process.exitCode = w.yet ? 3 : w.wrong ? 1 : 0; }
-  else if (what === 'check') { const w = await wrong(site); console.log(w ?? `${site.origin} answers.`); process.exitCode = w ? 1 : 0; }
+  else if (what === 'check') { const w = await wrong(site); console.log(w ?? `${(await placeOf(site)).origin} answers.`); process.exitCode = w ? 1 : 0; }
   else {
     const t = steps(site, undefined, NUMBER, only ? ALONE : SERVICES), all = [...t.build, ...t.add, ...t.send], line = ([w, s, a], i) => `${i + 1}. ${w}\n   services/${s}: npx wrangler ${a.map((x) => /\s/.test(x) ? `"${x}"` : x).join(' ')} --env ${site.env || '""'}`;
     console.log(`${only ? 'The status page' : 'InFlite'} ${NUMBER}, for ${site.called}, in this order:\n${all.map(line).join('\n')}\n${all.length + 1}. ${only ? `Check that ${site.status} answers and has looked at InFlite since, and go back if it doesn’t` : `Check that ${site.origin} answers, and go back if it doesn’t\n${line(noted(site, true, NUMBER), all.length + 1)}`}\n\nAdd --go to do it.`);

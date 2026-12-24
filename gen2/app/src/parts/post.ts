@@ -5,7 +5,7 @@ import { computed, signal } from '@preact/signals';
 import type { AnswerOf, BodyOf } from '@inflite/contract';
 import { caller } from '@inflite/client';
 import { say } from '@inflite/ui';
-import { call, failed, kept, me, newId, online, refresh, writing } from '../data.ts';
+import { call, failed, kept, me, newId, online, refresh, same, writing } from '../data.ts';
 import { begin as finding, early, found } from '../left/find.ts';
 import { load } from '../load.ts';
 import { at, go } from '../router.ts';
@@ -46,11 +46,12 @@ const about = (j: Job) => j.do === 'change' || j.do === 'wrong' ? j.thread : j.d
 let soon: ReturnType<typeof setTimeout> | undefined;
 /** False: there's no connection, or nobody's signed in, or their account's on its way out, and the rest wait too. `later`: InFlite can't do this one just now (their mail may be moving), so it's kept, and asked again. */
 async function run(j: Job): Promise<boolean | 'later'> {
-  flying = j.key; let before: Before | null = null; const watcher = watching.get(j.key), mine = who;
+  // (another tab may have signed in as somebody else, and this one not heard: nothing's sent as them)
+  if (!await same()) return false; flying = j.key; let before: Before | null = null; const watcher = watching.get(j.key), mine = who;
   try {
     if (backed(j) && !j.sent) await edit((all) => all.map((x) => x.key === j.key ? { ...x, sent: true } : x));
     if (j.do === 'change') before = (await call('mail.change', { params: { id: j.thread }, body: j.body, key: j.key })).before; else if (j.do === 'read') before = await readThem(j); else if (j.do === 'sender') before = (await call('mail.sender', { body: j.body, key: j.key })).before; else if (j.do === 'wrong') { await call('mail.wrong', { params: { id: j.thread }, body: j.body, key: j.key }); before = []; } else if (j.do === 'draft') { const { id: _, ...body } = bodyOf(j.draft); await call('mail.draft', { params: { id: j.draft.id }, body, key: j.key }); } else if (j.do === 'bin') await call('mail.draft.remove', { params: { id: j.id }, key: j.key });
-    else { const id = await sendOne(j); if (watcher) watcher.ok(id); else say(`${titled(j.draft)} has gone`); }
+    else { const id = await sendOne(j); if (watcher) watcher.ok(id); else if (mine === who) say(`${titled(j.draft)} has gone`); }
   } catch (e) {
     const f = failed(e); if (mine !== who || f.code === 'offline' || f.code === 'signed_out' || f.field === 'leaving') { flying = ''; return false; }
     // (someone who's watching it go is told instead, and has it back as a draft)
@@ -72,6 +73,8 @@ async function run(j: Job): Promise<boolean | 'later'> {
 }
 /** One that waited in the older Mail on this device goes from only one of the two (left/letters.ts). For nearly everyone there's nothing here to ask. */
 const olders = async () => { if (early()) return null; await finding(); return found.peek() ? load.quietly(() => import('../left/go.ts')) : null; };
+/** Whether the older Mail has sent one that waited there, by its name for it. A device that never had it asks this; one that did knows already. */
+export const wentThere = async (key: string) => !!(await call('mail.left', { query: { keys: key } })).there?.includes(key);
 async function sendOne(j: Job & { do: 'send' }): Promise<string> {
   const back = await (await olders())?.sending(j.draft.id);
   // (with no answer it may have gone, so it stays marked)
@@ -91,7 +94,7 @@ function backOf(j: Job, was: Before): Job[] {
 }
 /** All of it, however many asks that takes. Each has a key of its own, so a try that's cut short does nothing twice, and how far it's got is kept, to go on from or to put back. */
 async function readThem({ key, body, had = [], asks = 0 }: Job & { do: 'read' }): Promise<string[]> {
-  for (;;) { const r = await call('mail.read', { body, key: asks ? `${key}.${asks}` : key }); had = [...new Set([...had, ...r.threads])]; asks++; if (!r.more || asks === 100) return had; await edit((all) => all.map((j) => j.key === key ? { ...j, had, asks } : j)); if (isBack(key)) return had; }
+  const mine = who; for (;;) { const r = await call('mail.read', { body, key: asks ? `${key}.${asks}` : key }); if (mine !== who) return had; had = [...new Set([...had, ...r.threads])]; asks++; if (!r.more || asks === 100) return had; await edit((all) => all.map((j) => j.key === key ? { ...j, had, asks } : j)); if (isBack(key)) return had; }
 }
 /** What a job had done by the time it stopped. */
 const partOf = (j: Job | undefined): string[] | null => j?.do === 'read' && j.had?.length ? j.had : null;

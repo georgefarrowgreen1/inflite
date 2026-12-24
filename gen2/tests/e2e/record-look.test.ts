@@ -78,7 +78,7 @@ test('before a start, when it isn’t all well: a weak signal, none yet, locatio
 });
 
 test('on a phone, nothing that’s said before a start is cut off, whatever’s followed and whatever isn’t here yet', { timeout: 90_000 }, async () => {
-  const cut = (p: Page) => p.locator('.i-li :is(p, b)').evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)), had = [planned.workout.name, WAY.title];
+  const cut = async (p: Page) => { const all: unknown[] = []; for (const width of [320, 390]) { await p.setViewportSize({ width, height: 844 }); all.push(...await p.locator('.i-li :is(p, b)').evaluateAll((all, width) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => `${width}: ${e.textContent}`), width)); } return all; }, had = [planned.workout.name, WAY.title];
   try { planned.workout = { ...planned.workout, name: 'Threshold, 3 by 10' }; WAY.title = 'Round the moor by Fenwick';
     const { tab, w, done } = await open({ ready: [knows, bluetooth] }), p = await tab('/fitness/record?route=itm_way'); await says(p, 'Today’s is Threshold, 3 by 10'); await says(p, WAY.title); assert.deepEqual(await cut(p), []);
     await press(p, 'Connect heart rate'); await says(p, /Red strap, 14\d/); await p.evaluate(async () => { const all = (await rl.here()).recorder.sensors.all as { value: { state: string }[] }; all.value = all.value.map((s) => ({ ...s, state: 'away' })); }); await says(p, 'Red strap, not heard. It’s joined again by itself'); assert.deepEqual(await cut(p), []); await p.close();
@@ -93,7 +93,14 @@ test('a lap that’s said covers nothing: not what’s pressed, the figures or t
     assert.deepEqual(await said.evaluate((e) => { const a = (e.closest('.i-toast') ?? e).getBoundingClientRect(); return [...document.querySelectorAll('.i-ride-now, .i-ride-cells li, .i-ride-side, .i-ride-foot > *, .i-ride-top button')].filter((x) => { const r = x.getBoundingClientRect(); return r.left < a.right - 1 && r.right > a.left + 1 && r.top < a.bottom - 1 && r.bottom > a.top + 1; }).map((x) => x.className || x.tagName); }), [], `${width} by ${height}, ${size}`);
   }
   // (and what it's instead of is back in a few seconds)
-  await says(p, /^GPS good/); assert.equal(await p.locator('.i-ride-top').getByText(/^Lap /).count(), 0); await done();
+  await says(p, /^GPS good/); assert.equal(await p.locator('.i-ride-top').getByText(/^Lap /).count(), 0);
+  // (saving power there's no top to say it in, and one's made by itself every so far: it's under the largest figure, for as long)
+  await press(p, 'Sensors and more'); await p.getByRole('dialog').getByText('Save power').click(); await p.getByRole('button', { name: 'Show everything again' }).waitFor(); const under = p.locator('.i-ride-now .i-ride-read > span:not(.i-sr)'), was = await under.innerText();
+  for (const [width, size] of [[390, '100%'], [320, '200%']] as const) {
+    await p.setViewportSize({ width, height: 844 }); await p.evaluate((x) => { document.documentElement.style.fontSize = x; }, size); await go(2); await p.evaluate(async () => (await rl.here()).recorder.lap()); await under.getByText(new RegExp(`^Lap ${++n}: `)).waitFor(); if (process.env.SHOTS) await p.screenshot({ path: join(out, `lap-dim-${width}.png`) });
+    assert.deepEqual(await under.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left >= 0 && r.right <= innerWidth, [...document.querySelectorAll('.i-ride-cells li')].every((x) => x.getBoundingClientRect().top >= r.bottom - 1)]; }), [true, true], `${width} wide, ${size}`);
+  }
+  await under.getByText(was, { exact: true }).waitFor(); await done();
 });
 
 /* ---- all the way through ---- */

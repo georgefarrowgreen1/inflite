@@ -48,10 +48,15 @@ export function inverse(was: Item, p: Patch): Patch {
   for (const k of ['title', 'space', 'links'] as const) if (p[k] !== undefined) back[k] = w[k];
   if (WHEN.some((k) => p[k] !== undefined)) for (const k of WHEN) back[k] = w[k] ?? null;
   // (a repeating to-do that's ticked moves on to its next day there: taking back the tick is putting it back on this one)
-  if (p.data) back.data = Object.fromEntries([...Object.keys(p.data), ...p.data.done && dataOf(was).repeat ? ['due', 'repeat', 'alert'] : []].map((k) => [k, dataOf(was)[k] ?? null]));
+  // (sealing takes the words out, whether or not the change said so)
+  if (p.data) back.data = Object.fromEntries([...Object.keys(p.data), ...p.data.sealed && !was.sealed ? ['body', 'checks'] : [], ...p.data.done && dataOf(was).repeat ? ['due', 'repeat', 'alert'] : []].map((k) => [k, dataOf(was)[k] ?? null]));
   return back as Patch;
 }
 export const nothing = (p: Patch) => !Object.keys(p).some((k) => k !== 'data') && !Object.keys(p.data ?? {}).length;
+
+const part = (i: Item, k: string) => dataOf(i)[k] ?? (i as unknown as Data)[k];
+/** Which of the fields `p` changes aren't the same in both. */
+export const apart = (a: Item, b: Item, p: Patch) => [...Object.keys(p), ...Object.keys(p.data ?? {})].filter((k) => k !== 'data' && !same(part(a, k), part(b, k)));
 
 export interface Clash { field: string; mine: unknown; theirs: unknown }
 /** `was`, with what an earlier change of ours came to at the server. So a tidied-up body isn't taken for someone else's edit. */

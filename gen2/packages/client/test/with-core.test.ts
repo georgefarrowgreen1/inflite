@@ -128,3 +128,43 @@ for (const how of ['mine', 'both'] as const) test(`written in a sealed note as i
   await a.items.change(id, { data: { sealed: await seal(next, 2, id, 'one') } }).saved; b.net.up = true; await b.flush(); await until(() => b.problems.value.length); await assert.rejects(b.problems.value[0]!.answer(how), /isn’t open/); assert.equal(b.problems.value.length, 1); shut = false; await b.problems.value[0]!.answer(how); await until(() => !b.waiting.value); assert.deepEqual(b.problems.value, []); assert.equal(asked, 2);
   const all = await Promise.all((await w.list(ada, 'me')).map(async (i) => (await openNote(next, (i.data as { sealed: string }).sealed, i.id)).body)); assert.deepEqual(all.sort(), how === 'mine' ? [long] : ['one', long]);
 });
+
+/* ---- a route's one thing ---- */
+const up = (from: number, n = 30) => Array.from({ length: n }, (_, i) => from + i), wayIn = (line: string, distance: number, from: number, n = 30) => ({ line, distance, heights: up(from, n), climb: 29, busy: [[from, from + 50]] as [number, number][], turns: [[from, 'left']] as [number, 'left'][] }), cafe = { lat: 54.4, lon: -.9, kind: 'cafe' as const, label: 'Ford Cafe', at: 4000 };
+const road = { type: 'document' as const, title: 'By the ford', space: 'spc_home', data: { kind: 'route' as const, ...wayIn('old', 9000, 100) } }, THEIRS = wayIn('theirs', 9200, 700), MINE = wayIn('mine', 8800, 300), wayOf = (i: { data: object }) => { const { kind: _, ...d } = i.data as Record<string, unknown>; return d; };
+/** Ada's gone another way, and Maya, who hasn't heard, does `mine`. */
+async function twoWays(mine: object, theirs: object = THEIRS, title?: string) { const h = await home(), id = await h.both(road as never); h.m.net.up = false; const c = h.m.items.change(id, { ...title ? { title } : {}, ...Object.keys(mine).length ? { data: mine } : {} } as never); await rest(); await h.a.items.change(id, { data: theirs } as never).saved; h.m.net.up = true; await h.m.flush(); await rest(); return { ...h, id, c, there: () => h.w.get(ada, id) }; }
+// (a stop by itself, with everything as the planner sends it, another way, and one with more heights than two of them joined could have)
+for (const [what, mine, theirs] of [['a stop added', { stops: [cafe] }, THEIRS], ['a stop added, with all the rest as it was', { ...wayIn('old', 9000, 100), ground: null, stops: [cafe] }, THEIRS], ['another way', { ...MINE, stops: null }, THEIRS], ['another way, with 400 heights', wayIn('mine', 8800, 300, 400), wayIn('theirs', 9200, 700, 400)]] as const) for (const how of ['mine', 'theirs', 'both'] as const)
+  test(`a route changed on two devices, ${what}: it’s asked about, and what’s kept is all one device’s (${how})`, async () => {
+    const { w, m, there } = await twoWays(mine, theirs); await until(() => m.problems.value.length); assert.deepEqual(wayOf(await there()), theirs, 'nothing’s joined, or written over, until they say'); const [p] = m.problems.value; assert.equal(p!.kind, 'both-edited');
+    const whole = Object.fromEntries(Object.entries({ ...wayOf(road), ...mine }).filter(([, v]) => v !== null)); assert.deepEqual(wayOf(p!.mine!), whole);
+    await p!.answer(how); await until(() => !m.waiting.value && !m.problems.value.length); assert.deepEqual(wayOf(await there()), how === 'mine' ? whole : theirs); const copies = (await w.list(ada, 'spc_home')).filter((i) => i.title === 'By the ford (from this device)'); assert.deepEqual(copies.map(wayOf), how === 'both' ? [whole] : []); assert.deepEqual(m.said, []);
+  });
+test('a route given another name here goes on being the way another device made it, and one that’s only gone another way here is sent', async () => {
+  const x = await twoWays({}, THEIRS, 'Over the ford'), i = await x.there(); assert.deepEqual([i.title, wayOf(i), x.m.problems.value], ['Over the ford', THEIRS, []]);
+  const y = await twoWays({ ...MINE, stops: [cafe] }, { folder: null }); assert.deepEqual([wayOf(await y.there()), y.m.problems.value], [{ ...MINE, stops: [cafe] }, []]);
+  const z = await twoWays(THEIRS); assert.deepEqual([wayOf(await z.there()), z.m.problems.value], [THEIRS, []], 'both went the same way');
+});
+// (two that went as one are taken back from here, not by core)
+test('a route’s change that’s undone once another device has gone another way is left, and says so', async () => {
+  const { w, a, m, both } = await home(), id = await both(road as never); m.net.up = false; m.items.change(id, { title: 'By the mill' }); const c = m.items.change(id, { data: { stops: [cafe] } } as never); await rest(); m.net.up = true; await m.flush(); await c.saved; await a.pull(); await a.items.change(id, { data: { ...THEIRS, stops: null } } as never).saved;
+  const said = await c.undo().then(() => '', (e: Error) => e.message); await until(() => !m.waiting.value); await rest(); assert.deepEqual([wayOf(await w.get(ada, id)), m.problems.value], [THEIRS, []]); assert.match(said + m.said.join(), /changed since/);
+});
+for (const how of ['mine', 'theirs'] as const) test(`a way that was changed again here before they’d said: the whole of it goes, or none (${how})`, async () => {
+  const { m, id, there } = await twoWays(MINE), more = { stops: [cafe], ground: [[0, 'gravel']] }; await until(() => m.problems.value.length); await m.items.change(id, { data: more } as never).kept; await rest(); await m.problems.value[0]!.answer(how); await until(() => !m.waiting.value && !m.problems.value.length); assert.deepEqual(wayOf(await there()), how === 'mine' ? { ...MINE, ...more } : THEIRS);
+});
+
+/** InFlite's database is put back to how it was on Sunday (docs/going-live.md), and `n` other things have been written in it since. */
+async function putBack(n = 0) {
+  const w = world(), D = w.env.DB, t = await w.device(ada), TABLES = ['items', 'spaces_seq'], { id } = await t.items.make({ type: 'task', title: 'Sunday', data: {} }).saved, all = (x: string) => D.prepare(`SELECT * FROM ${x}`).all<Record<string, string>>().then((r) => r.results); await t.pull();
+  const was = await Promise.all(TABLES.map(all)); for (const title of ['Monday', 'Tuesday', 'Wednesday']) await t.items.change(id, { title }).saved; await t.pull(); t.item(id);
+  for (const [i, x] of TABLES.entries()) { await D.prepare(`DELETE FROM ${x}`).run(); for (const r of was[i]!) await D.prepare(`INSERT INTO ${x} (${Object.keys(r).join()}) VALUES (${Object.keys(r).map(() => '?').join()})`).bind(...Object.values(r)).run(); }
+  const other = await w.device(ada); for (let i = 0; i < n; i++) await other.items.make({ type: 'task', title: 'Since', data: {} }).saved; return { w, t, id };
+}
+test('InFlite put back to an earlier day: a device that was here later shows what InFlite has', async () => { const { w, t, id } = await putBack(); await t.pull(); assert.equal(t.item(id).item.value!.title, 'Sunday'); assert.equal((await w.get(ada, id)).title, 'Sunday'); });
+test('and what’s written there next still goes, and holds nothing else up, whether or not it’s heard of it first', async () => {
+  for (const [n, heard] of [[0, true], [0, false], [9, true]] as const) {
+    const { w, t, id } = await putBack(n); if (heard) await t.pull(); t.items.change(id, { data: { notes: 'Written after' } }); const next = t.items.make({ type: 'task', title: 'Something else', data: {} }); await until(() => !t.waiting.value); assert.equal(((await w.get(ada, id)).data as { notes?: string }).notes, 'Written after', `${n} ${heard}`); assert.equal((await w.get(ada, next.id)).title, 'Something else');
+  }
+});

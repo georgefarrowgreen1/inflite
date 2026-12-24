@@ -27,7 +27,9 @@ export const FLOORS = [
   { version: '2.4.1', why: 'Someone’s training lives here now, and an older version would look for it in the older InFlite, and add their rides to neither.', when: { db: 'core', sql: "SELECT count(*) AS n FROM homes WHERE part = 'gen1-fitness' AND back IS NULL" } },
   // (someone new begins here with nothing in the older one, so for them there's no going back that would lift it. 2.4.1 already goes by the same row)
   { version: '2.4.1', why: 'Someone’s Astra lives here now, and an older version would show them the older one, without the garage, the best times or the career they have here.', when: { db: 'core', sql: "SELECT count(*) AS n FROM crossings WHERE area = 'astra' AND state = 'on'" } },
-  { version: '2.5.1', why: 'Someone has an earlier key put aside, and an older version wouldn’t know of it. This ends by itself when the last one’s time is up.', when: { db: 'identity', sql: 'SELECT count(*) AS n FROM old_keys' } },
+  // (what two services said of one ride has been made one of by then, and only 2.4.1 finishes that, or undoes it. `step`: services/core/src/carry/fit-switch.ts, fit-new.ts and fit-back.ts)
+  { version: '2.4.1', why: 'Someone’s training is part of the way here, or back, and an older version would leave it like that, with some rides missing or there twice. It’s soon over: they open Fitness again, and it finishes.', when: { db: 'core', sql: "SELECT count(*) AS n FROM crossings WHERE area = 'fitness' AND state <> 'back' AND json_extract(kept, '$.step') IS NOT NULL" } },
+  { version: '2.5.1', why: 'Someone has an earlier key put aside, or what others locked to it, and an older version wouldn’t know of either. This ends by itself the night after the last one’s time is up.', when: { db: 'identity', sql: 'SELECT count(*) AS n FROM (SELECT 1 FROM old_keys UNION ALL SELECT 1 FROM wraps WHERE shut IS NOT NULL)' } },
   ...ROOMS ? [roomsFloor(ROOMS)] : [],
 ];
 

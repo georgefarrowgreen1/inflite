@@ -11,17 +11,15 @@ const broken = () => says({ mail: 'down', live: 'slow', 'x-strava': 'down' }, { 
 
 let s: Stack, b: Browser, maya: Device, p: Page, asked = 0; const world = { up: true, status: says() as object | null, fail: '', slow: 0 };
 before(async () => {
-  [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', vars: { web: { ORIGIN: HOME, ALSO: '' }, identity: { RP_ID: 'inflite.ai', ORIGINS: HOME }, live: { ORIGIN: HOME } } }), launch()]);
+  [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', vars: { web: { ORIGIN: HOME, ALSO: '', STATUS_ORIGIN: STATUS }, identity: { RP_ID: 'inflite.ai', ORIGINS: HOME }, live: { ORIGIN: HOME } } }), launch()]);
   const at = { ...s, url: HOME } as Stack, browser = { newContext: async (o: object) => {
     const x = await b.newContext({ ...o, serviceWorkers: 'block' });
     await x.route(`${HOME}/**`, async (r) => {
       const q = r.request(), u = new URL(q.url());
       // (the app's own files are on a device that's been here, kept by its service worker, which a page that's answered from here can't have)
       if (!world.up && !u.pathname.startsWith('/assets/')) return r.abort('connectionrefused'); if (world.fail && u.pathname.startsWith(world.fail)) return r.fulfill({ status: 503, json: { error: { code: 'busy', message: 'InFlite is busy. Try again in a moment.', request: 'x' } } });
-      const got = await r.fetch({ url: s.url + u.pathname + u.search, headers: { ...await q.allHeaders(), host: new URL(s.url).host }, maxRedirects: 0 }), headers = got.headers();
-      // (that the front door's own policy lets the status page be asked is services/web/src/headers.ts's, and it isn't in this line yet)
-      if (headers['content-security-policy'] && !headers['content-security-policy'].includes(STATUS)) headers['content-security-policy'] = headers['content-security-policy'].replace('connect-src ', `connect-src ${STATUS} `);
-      await r.fulfill({ response: got, headers });
+      const got = await r.fetch({ url: s.url + u.pathname + u.search, headers: { ...await q.allHeaders(), host: new URL(s.url).host }, maxRedirects: 0 });
+      await r.fulfill({ response: got });
     });
     await x.route(`${STATUS}/**`, async (r) => { asked++; if (world.slow) await new Promise((ok) => setTimeout(ok, world.slow)); const h = r.request().headers(); assert.equal(h.cookie, undefined); assert.equal(h.referer, undefined); return world.status ? r.fulfill({ json: world.status, headers: { 'access-control-allow-origin': '*' } }) : r.abort('connectionrefused'); });
     // (nothing's streamed here: one that's made up opens before it can be refused, and InFlite would seem to be back)

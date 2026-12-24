@@ -115,7 +115,7 @@ export type Recording = z.infer<typeof Recording>;
 
 /* ---- answers more than one route gives ---- */
 const best = O({ from: Instant, to: Instant, say: S() }).nullable(), Ready = O({ score: z.int(), word: S(), say: S() }).nullable(), suggest = O({ what: NumberName, value: z.number(), say: S() }).nullable();
-const Fitness = O({ home: z.enum(['here', 'moving', 'older']), settings: FitSettings, version: z.int(), numbers: Numbers, zones: Zones, form: Form.nullable(),
+const Fitness = O({ home: z.enum(['here', 'moving', 'older']).describe('where your training is. Unless it’s here, it’s in the older InFlite, and the rest of this is empty for that reason'), note: S().optional().describe('why this is empty, when your training isn’t here'), settings: FitSettings, version: z.int(), numbers: Numbers, zones: Zones, form: Form.nullable(),
   today: O({ day: Day, session: Session.nullable(), done: z.array(Id), night: Night.nullable(), check: Check.nullable(), ready: Ready, best }), goals: z.array(Goal), next: Session.nullable(), race: O({ id: Id, name: S(), day: Day, days: z.int() }).nullable(),
   stopped: z.array(O({ connection: S(), name: S() })).describe('connections that have stopped'), waiting: z.int().describe('recordings still to read'), pace: O({ road: z.number(), offroad: z.number() }).partial().describe('km/h, the middle of the last 90 days’ outdoor rides over 10 km'),
   suggest, count: z.int(), first: Day.nullable(), room: O({ used: z.number(), limit: z.number() }).describe('bytes of recordings') });
@@ -127,7 +127,7 @@ const Asked = Day.refine((d) => d >= '1900-01-01' && d < '9900-01-01', 'That day
 const outing = O({ id: SpaceId, item: Id }), Said = O({ words: z.array(O({ id: Id, account: Id, who: S(), mine: z.boolean(), text: S(), at: Instant })) });
 
 export const fitnessRoutes = {
-  'fitness.get': route({ method: 'GET', path: '/v2/fitness', ...core, scope: by.rides, tool: 'read_fitness', summary: 'Your training today: how you are, what’s planned, and your numbers', output: Fitness }),
+  'fitness.get': route({ method: 'GET', path: '/v2/fitness', ...core, scope: by.rides, tool: 'read_fitness', summary: 'Your training today: how you are, what’s planned, and your numbers. If `home` isn’t `here`, your training is in the older InFlite and this is empty for that reason, not because nothing’s been done: read_training_week has it', query: O({ look: z.literal('1').optional().describe('only look: Fitness isn’t opened by this for someone who’s never opened it') }), output: Fitness }),
   'fitness.set': route({ method: 'PATCH', path: '/v2/fitness', ...core, summary: 'Change what the plan works from', body: O({ version: z.int(), settings: FitSettings.partial() }), output: Fitness }),
   'fitness.week': route({ method: 'GET', path: '/v2/fitness/week', ...core, scope: by.rides, tool: 'read_training_week', summary: 'The training week: planned and done', query: O({ from: Asked }), output: O({ from: Day, plan: O({ name: S(), week: z.int().optional(), of: z.int().optional() }).nullable(), days: z.array(O({ date: Day, planned: z.array(Item), done: z.array(Item), sessions: z.array(Session).default([]) })), totals: O({ minutes: z.number(), distance: z.number(), climb: z.number(), load: z.number() }),
     weeks: z.array(O({ from: Day, minutes: z.number(), distance: z.number(), climb: z.number(), load: z.number(), count: z.int() })).default([]).describe('what was done in this week and the eleven before it, oldest first'),

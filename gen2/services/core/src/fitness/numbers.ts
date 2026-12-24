@@ -8,7 +8,7 @@ import { said } from '../journal.ts';
 import { Stale, byOf, commit, dataOf, journalled, settled as checkedRow, type Entry } from '../store.ts';
 import { count, dateName } from '../views/say.ts';
 import { DAY, addDays, dayAt, zoneOr } from '../views/when.ts';
-import { outside, unsaid } from './alone.ts';
+import { outside, unbinned, unsaid } from './alone.ts';
 import { again, numbersSaid, planDue, type Asking } from './form.ts';
 import { known, numbersFor, save, settle, steadily, workOut, wroteOf, type Known, type Nums, type Settled } from './work.ts';
 
@@ -29,7 +29,7 @@ export function zonesOf(on: Numbers): Zones {
 }
 /** The best of each of their rides' lengths that say what they can hold, for the engines that ask. */
 export async function ridden(c: Asking, from: string, to: string, lengths = [120, 300, 600, 1200]): Promise<Act[]> {
-  const { results } = await c.env.DB.prepare(`SELECT b.item, b.at, b.value, b.day FROM fit_bests b JOIN items i ON i.id = b.item WHERE b.account = ?1 AND b.sport = 'ride' AND b.kind = 'power' AND b.at IN (SELECT value FROM json_each(?4)) AND b.day >= ?2 AND b.day < ?3 AND i.deleted IS NULL${unsaid(c.actor, 'b.item')}`).bind(c.actor.account, from, to, JSON.stringify(lengths)).all<{ item: string; at: number; value: number; day: string }>(), by = new Map<string, Act & { sum: { curve: Record<number, number> } }>();
+  const { results } = await c.env.DB.prepare(`SELECT b.item, b.at, b.value, b.day FROM fit_bests b WHERE b.account = ?1 AND b.sport = 'ride' AND b.kind = 'power' AND b.at IN (SELECT value FROM json_each(?4)) AND b.day >= ?2 AND b.day < ?3 AND ${unbinned('b.item')}${unsaid(c.actor, 'b.item')} ORDER BY b.at, b.value, b.item`).bind(c.actor.account, from, to, JSON.stringify(lengths)).all<{ item: string; at: number; value: number; day: string }>(), by = new Map<string, Act & { sum: { curve: Record<number, number> } }>();
   for (const r of results) { let a = by.get(r.item); if (!a) by.set(r.item, a = { id: r.item, start: wallOf(r.day), sport: 'ride', sum: { curve: {} } }); a.sum.curve[r.at] = r.value; } return [...by.values()];
 }
 /** An FTP that their rides say and they haven't: 3% or more from the one that counts today, or any when they've given none. */

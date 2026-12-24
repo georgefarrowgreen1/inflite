@@ -1,13 +1,20 @@
 // What people tell whoever runs InFlite: a problem, a screen that broke, or a person. It goes to them and nowhere else.
 import { Refused } from '@inflite/contract';
+import { readRecovery } from '@inflite/crypto/recovery.ts';
 import { iso, issueCode, LETTER, newId, scrub } from '@inflite/server';
 import { DAY, type C } from './env.ts';
 import { accountOf, plain } from './store.ts';
 
 /** How many one person can send in a day. */
 const MOST = 30;
+/** A recovery key in fours, wherever it begins: it has a character that checks it, so it's known for one whatever letters it happens to have. In capitals it goes even if it's mistyped. */
+const FOURS = /(?<![0-9A-Z])(?=((?:[0-9A-Z]{4}[\s\p{Pd}]{1,3}){6}[0-9A-Z]{2})(?![0-9A-Z]))/giu;
+const isKey = (x: string) => { if (x === x.toUpperCase()) return true; try { readRecovery(x); return true; } catch { return false; } };
+function unkeyed(s: string): string {
+  let out = '', from = 0; for (const m of s.matchAll(FOURS)) if (m.index >= from && isKey(m[1]!)) { out += `${s.slice(from, m.index)}<long>`; from = m.index + m[1]!.length; } return out + s.slice(from);
+}
 /** What was sent, without what could be anybody's: addresses, keys (one written down is in fours) and long numbers, a phone's or a card's. A date is let be. */
-export const bare = (s: string, most: number) => scrub(s, most + 60).replace(/\b(?:[0-9A-Z]{4}[ -]){5,}[0-9A-Z]{2,4}\b/gi, (x) => x.split(/[ -]/).filter((four) => /\d/.test(four) && /[A-Z]/i.test(four)).length > 1 ? '<long>' : x)
+export const bare = (s: string, most: number) => unkeyed(scrub(s, most + 60)).replace(/\b(?:[0-9A-Z]{4}[ -]){5,}[0-9A-Z]{2,4}\b/gi, (x) => x.split(/[ -]/).filter((four) => /\d/.test(four) && /[A-Z]/i.test(four)).length > 1 ? '<long>' : x)
   .replace(/(\d{4}-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?Z?)?(?!\d))|\+?\(?\d(?:[ \u00a0().\-/]{0,3}\d){6,}/g, (_, date?: string) => date ?? '<number>').slice(0, most).trim();
 /** The path only: what follows ? or # may be a code, or what somebody searched for. */
 const pathOf = (page: string) => bare(page.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#]*/i, '').replace(/[?#].*$/s, '').replace(/%40/g, '@'), 200);

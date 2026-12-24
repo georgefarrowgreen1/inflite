@@ -116,10 +116,10 @@ async function exported(w: World, a: Actor): Promise<Response> {
   return new Response(readable, { headers: { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="inflite-${at.slice(0, 10)}.json"`, 'cache-control': 'no-store' } });
 }
 /** The account itself goes last: if a service can't do its part, the person is still signed in and can try again. */
-async function removeFrom(w: World, a: Actor) {
+async function removeFrom(w: World, a: Actor, never = false) {
   for (const n of ['live.remove', 'mail.remove'] as const) await send(w, n, asSystem(a), {});
-  // (years of chats may be more than one go can delete. Each goes on from where the last stopped)
-  for (let i = 0; ; i++) try { await send(w, 'chat.remove', asSystem(a), {}); break; } catch (e) { if (i === 3 || !(e instanceof Refused) || e.code !== 'busy' && e.code !== 'broken') throw e; }
+  // (years of chats may be more than one go can delete. Each goes on from where the last stopped. What someone who never came had said to friends in the older Chat stays with those friends)
+  for (let i = 0; ; i++) try { await send(w, 'chat.remove', asSystem(a), never ? { body: { never: true } } : {}); break; } catch (e) { if (i === 3 || !(e instanceof Refused) || e.code !== 'busy' && e.code !== 'broken') throw e; }
   given.delete(a.account);
   // (core hears who they've parted from first, and then forgets them. Told any later it would keep somebody who's gone, so nothing's left to be tried after)
   const parted = () => ties(w, asSystem(a)); await parted().catch(parted).catch(() => {}); await send(w, 'core.remove', asSystem(a), {});
@@ -271,13 +271,13 @@ export const across: Special = {
     const r = await send(w, 'people.all', a), room = await Promise.all(r.people.map((p) => within(send(w, 'files.room', itself(p.account)), 3e3).then((x) => ({ bytes: x.used }), () => ({}))));
     return { ...r, people: r.people.map((p, i) => ({ ...p, ...room[i] })) };
   },
-  // (a guest may have no apps, and someone who's going may let none in. Identity has forgotten them; the sign-ins they hold are the library's)
+  // (a guest may have no apps, someone who's going may let none in, and signed out everywhere is out of those too. Identity has forgotten them; the sign-ins they hold are the library's)
   'people.role': async (w, a, i) => { const r = await send(w, 'people.role', a, { params: i.params, body: i.body, key: w.key }); if (i.body.role === 'guest') await appsOf(w, i.params.id); return r; },
-  'people.end': async (w, a, i) => { const r = await send(w, 'people.end', a, { params: i.params, key: w.key }); await endStreams(w, itself(i.params.id)); return r; },
+  'people.end': async (w, a, i) => { const r = await send(w, 'people.end', a, { params: i.params, key: w.key }); await appsOf(w, i.params.id); await endStreams(w, itself(i.params.id)); return r; },
   'people.remove': async (w, a, i) => {
     const r = await send(w, 'people.remove', a, { params: i.params, body: i.body, key: w.key }), { id } = i.params;
     // (no date: they'd never come, and go now. The nightly sweep finishes one that can't be finished here)
-    if (r.leaves) await appsOf(w, id); else await surely(w, 'someone who’s gone wasn’t removed everywhere', async () => { await removeFrom(w, itself(id)); await send(w, 'identity.remove', itself(id)); await endStreams(w, itself(id)); }); return r;
+    if (r.leaves) await appsOf(w, id); else await surely(w, 'someone who’s gone wasn’t removed everywhere', async () => { await removeFrom(w, itself(id), true); await send(w, 'identity.remove', itself(id)); await endStreams(w, itself(id)); }); return r;
   },
   'people.keep': async (w, a, i) => { const r = await send(w, 'people.keep', a, { params: i.params, key: w.key }); await surely(w, 'what stopped hasn’t started again', () => send(w, 'live.sync', itself(i.params.id))); return r; },
 };
@@ -294,11 +294,11 @@ export const acrossBytes: SpecialBytes = {
 
 /** Once a day: those who asked to leave, and whose time is up, are removed. One that stops halfway is finished the next day, since identity goes last and goes on naming them until then. */
 export async function sweep(w: World): Promise<{ removed: number; failed: number }> {
-  let removed = 0, failed = 0; const { accounts } = await send(w, 'identity.gone', itself('acc_inflite'));
+  let removed = 0, failed = 0; const { accounts, never = [] } = await send(w, 'identity.gone', itself('acc_inflite'));
   for (const id of accounts) try {
     // (their address goes with the rest, so it's asked for first. One that can't be read just now doesn't keep them here)
     const to = await send(w, 'identity.reach', itself(id)).then((x) => x.email, () => null);
-    await removeFrom(w, itself(id)); await send(w, 'identity.remove', itself(id)); await endStreams(w, itself(id)); removed++; if (to) post(w, { to, kind: 'left', values: {} });
+    await removeFrom(w, itself(id), never.includes(id)); await send(w, 'identity.remove', itself(id)); await endStreams(w, itself(id)); removed++; if (to) post(w, { to, kind: 'left', values: {} });
   } catch (e) { failed++; say('an account wasn’t removed', { code: (e as Refused).code }); troubled(w, 'web', 'leaving', 'Someone whose time was up couldn’t be removed everywhere. It’s tried again tomorrow.'); }
   return { removed, failed };
 }

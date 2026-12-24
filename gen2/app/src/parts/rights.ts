@@ -27,7 +27,7 @@ const TIES = new Set(['list', 'from', 'folder', 'series', 'poll', 'same', 'split
 /** The same thing again, for somewhere else: what it says, without what ties it to where it was. Null for what can't be made here, as a file can't. */
 export function copyOf(i: Item, space: string): NewItem | null {
   if (i.sealed || i.type === 'message' || (i.type === 'document' && (i.data.kind === 'file' || i.data.kind === 'folder'))) return null;
-  if (i.type === 'event' && !i.starts && !i.allDay) return null; const data = Object.fromEntries(Object.entries(i.data).filter(([k]) => !TIES.has(k))); if (i.type === 'trip') data.parts = i.data.parts.map(({ ticket: _, ...p }) => p);
+  if (i.type === 'event' && !i.starts && !i.allDay) return null; const data = Object.fromEntries(Object.entries(i.data).filter(([k]) => !TIES.has(k))); if (i.type === 'trip') data.parts = (i.data.parts ?? []).map(({ ticket: _, ...p }) => p);
   return { type: i.type, title: i.title, space, ...(i.starts ? { starts: i.starts } : {}), ...(i.ends ? { ends: i.ends } : {}), ...(i.allDay ? { allDay: i.allDay } : {}), ...(i.allDayUntil ? { allDayUntil: i.allDayUntil } : {}), data } as NewItem;
 }
 /** The spaces someone can put something in: their own first. */

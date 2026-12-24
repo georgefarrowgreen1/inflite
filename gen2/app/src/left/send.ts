@@ -8,7 +8,7 @@ import { countOf, idFor, inWords, markOf, noteOf, workOf, type Stands, type Work
 import { needing, numbers, type How, type Notes, type Numbers, type Outcome, type Thing } from './state.ts';
 
 export type Part = SendQuery<'left.find'>['part'];
-export interface Letter { to: string[]; cc: string[]; bcc: string[]; subject: string; text: string; files: string[] }
+export interface Letter { to: string[]; cc: string[]; bcc: string[]; subject: string; text: string; files: string[]; /** what the older Mail calls it, when it was waiting to be sent there */ older?: string }
 /** Whatever goes by a module of its own, which does its own "once". True when all of it's across. */
 export type Way = () => Promise<boolean>;
 /** What `left.look` says: which account it was there, and whether the first generation can still be sent things. */
@@ -31,6 +31,8 @@ export const MOST = 25, BYTES = 900_000;
 /** As the contract has it: one it wouldn't have would stop the whole message. */
 export const EMAIL = /^(?:[\w'+-]+\.)*[\w'+-]*[\w+-]@(?:[A-Za-z0-9][A-Za-z0-9-]*\.)+[A-Za-z]{2,}$/;
 const DAY = 864e5;
+/** The older Mail's own name for a message that waits there, as it can be asked about. */
+export const KEY = /^[\w-]{8,64}$/;
 /** `left.find` gives an address: what's there is the last part of it. */
 const idIn = (to: string | null) => to && decodeURIComponent(to.split('/').at(-1)!);
 /** What was done, once there was nothing more to do. `at` is when: what it was kept in goes 30 days after. */
@@ -104,7 +106,7 @@ export async function run({ ways, notes, left, who, now, tell, all }: Run): Prom
     if (w.sort === 'half') { await ways.make(w.item); return { is: 'sent', to: w.item.type === 'task' ? `/item/${w.item.id}` : `/note/${w.item.id}` }; }
     if (w.sort === 'message') return w.went ? { is: 'sent' } : letter(w);
     // (not all of it is across yet: it goes on by itself, and is asked again the next time)
-    const way = ways[w.sort]; if (!way) return null; if (await way()) { if (w.sort === 'chat') await notes.set('chats', [...new Set([...await notes.get<string[]>('chats') ?? [], account!])]); return { is: 'sent' }; } later = true; return null;
+    const way = ways[w.sort]; if (!way) return null; if (await way()) { if (w.sort === 'chat') await notes.set('chats', [...new Set([...await notes.get<string[]>('chats') ?? [], ...w.ids])]); return { is: 'sent' }; } later = true; return null;
   }
   /** A draft, with its files. It may have been written months ago, so it's never sent from here. */
   async function letter(w: Extract<Work, { sort: 'message' }>): Promise<Outcome> {
@@ -123,10 +125,10 @@ export async function run({ ways, notes, left, who, now, tell, all }: Run): Prom
       const f = files[i]; if (f && 'id' in f) size += p.size;
     }
     files.forEach((f, i) => { if (!f) none.push(mail.files[i]!.name); else if ('to' in f) library++; });
-    const id = await idFor('msg', who, w.id);
-    // (only one that was to be sent there can go twice, not one that was still being written)
-    if (!w.id.startsWith('message unsent ')) { const l = await notes.get<Record<string, string>>(k.letters) ?? {}; if (!l[id]) await notes.set(k.letters, { ...l, [id]: w.id, ...(w.twin ? { [`g1_${w.twin}`]: w.id } : {}) }); }
-    try { await ways.draft(id, { to: good(mail.to), cc: good(mail.cc), bcc: good(mail.bcc), subject: mail.subject, text: mail.text, files: files.flatMap((f) => f && 'id' in f ? [f.id] : []) }); } catch (e) { if (codeOf(e) !== 'already_done') throw e; }
+    // (only one that was to be sent there can go twice, not one that was still being written. That Mail saves its own draft of it by the queue's name for it, so there may be one though nothing here was told)
+    const id = await idFor('msg', who, w.id), key = w.id.startsWith('message unsent ') ? null : w.id.slice('message '.length);
+    if (key) { const l = await notes.get<Record<string, string>>(k.letters) ?? {}; if (!l[id]) await notes.set(k.letters, { ...l, [id]: w.id, [`g1_${w.twin ?? key}`]: w.id }); }
+    try { await ways.draft(id, { to: good(mail.to), cc: good(mail.cc), bcc: good(mail.bcc), subject: mail.subject, text: mail.text, files: files.flatMap((f) => f && 'id' in f ? [f.id] : []), ...(key && KEY.test(key) ? { older: key } : {}) }); } catch (e) { if (codeOf(e) !== 'already_done') throw e; }
     const say = [library ? library === 1 ? 'One of its files was too big for Mail, so it’s in Files.' : `${library} of its files were too big for Mail, so they’re in Files.` : '', none.length ? `${none.slice(0, 5).join(', ')} couldn’t come with it, as ${none.length === 1 ? 'it wasn’t' : 'they weren’t'} on this device.` : '', odd.length ? `This wasn’t an email address, so it was left out: ${odd.slice(0, 3).join(', ')}.` : ''].filter(Boolean).join(' ');
     return { is: 'draft', to: `/mail/${id}`, ...(files.some(Boolean) ? { files } : {}), ...(say ? { say } : {}) };
   }

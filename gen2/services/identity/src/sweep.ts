@@ -6,7 +6,7 @@ import { chunks, iso, together } from '@inflite/server';
 import { DAY, HOUR, type Env } from './env.ts';
 import { goneSince } from './first.ts';
 import { aliveOf, connected, ownWay, payOwed } from './gen1.ts';
-import { dayIn, goingOf } from './store.ts';
+import { dayIn, goingOf, haveCome } from './store.ts';
 
 export interface Swept { tidied: number; back: number; owed: number; asked: number; missing: number; marked: number; held: boolean; /** those whose going was put off, as a night was missed */ late: number }
 /** Longer than this since the last one, and a night was missed. */
@@ -15,15 +15,19 @@ export const MISSED = 30 * HOUR;
 export const TOLD = 2 * DAY;
 /** Of someone marked as going: they asked to, and were told in time. Anything else is the version before's mark. */
 export const GOES = `(leaves IS NOT NULL AND leaves_told <= gone - ${TOLD})`;
+/** A copy, `w`, for someone who started again with a new key, once the one it needs isn't kept any more. */
+const LOST = "w.kind = 'trusted' AND w.shut IS NOT NULL AND NOT EXISTS (SELECT 1 FROM old_keys o WHERE o.account = w.whose AND o.epoch = w.shut)";
 export async function sweep(env: Env, now = Date.now()): Promise<Swept> {
   const db = env.DB, day = (t: number) => iso(t).slice(0, 10), r = await together(db, [
-    db.prepare('DELETE FROM ceremonies WHERE expires < ?').bind(now), db.prepare('DELETE FROM qr WHERE expires < ?').bind(now), db.prepare('DELETE FROM recoveries WHERE expires < ?').bind(now),
+    haveCome(db), db.prepare('DELETE FROM ceremonies WHERE expires < ?').bind(now), db.prepare('DELETE FROM qr WHERE expires < ?').bind(now), db.prepare('DELETE FROM recoveries WHERE expires < ?').bind(now),
     db.prepare("DELETE FROM wraps WHERE kind = 'device' AND whose IN (SELECT id FROM sessions WHERE seen < ?1 OR created < ?2)").bind(now - 180 * DAY, now - 365 * DAY), db.prepare('DELETE FROM sessions WHERE seen < ? OR created < ?').bind(now - 180 * DAY, now - 365 * DAY), db.prepare('DELETE FROM tokens WHERE expires < ?').bind(now),
     db.prepare('DELETE FROM invites WHERE COALESCE(used, expires) < ?').bind(now - 30 * DAY), db.prepare('DELETE FROM events WHERE at < ?').bind(now - 365 * DAY), db.prepare('DELETE FROM once WHERE at < ?').bind(now - DAY),
     db.prepare('DELETE FROM notices WHERE at < ?').bind(now - 2 * DAY), db.prepare('DELETE FROM names WHERE until < ?').bind(now),
     db.prepare('DELETE FROM email_undos WHERE expires < ?').bind(now), db.prepare('DELETE FROM email_changes WHERE expires < ?1 AND day < ?1 - ?2').bind(now, DAY), db.prepare("DELETE FROM reports WHERE state = 'closed' AND closed < ?").bind(now - 365 * DAY),
     // (a way back in stays with the sign-in it made: that's what lets its first passkey be added)
-    db.prepare('DELETE FROM backs WHERE expires < ? AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.id = backs.session)').bind(now - DAY), db.prepare('DELETE FROM old_keys WHERE until < ?').bind(now), db.prepare('DELETE FROM uses WHERE day < ?').bind(day(now - 30 * DAY)),
+    db.prepare('DELETE FROM backs WHERE expires < ? AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.id = backs.session)').bind(now - DAY), db.prepare('DELETE FROM old_keys WHERE until < ?').bind(now),
+    // (what somebody locked to an earlier key goes with it, as nothing can open it now, and the version before 2.5 would take it for a way in. `shut`: which key)
+    db.prepare(`INSERT INTO events (account, at, say) SELECT w.account, ?1, h.name || ' can’t help you back in any more' FROM wraps w JOIN accounts h ON h.id = w.whose WHERE ${LOST}`).bind(now), db.prepare(`DELETE FROM wraps AS w WHERE ${LOST}`), db.prepare('DELETE FROM uses WHERE day < ?').bind(day(now - 30 * DAY)),
     db.prepare('DELETE FROM letters WHERE at < ?').bind(now - 365 * DAY), db.prepare('DELETE FROM owner_log WHERE at < ?').bind(now - 365 * DAY),
     db.prepare('DELETE FROM senders WHERE day < ?').bind(day(now)), db.prepare("DELETE FROM settings WHERE k = 'salt' AND at < ?").bind(Date.parse(day(now))),
   ]);

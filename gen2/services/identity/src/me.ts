@@ -82,10 +82,10 @@ export const me = {
   async 'me.delete'(c: C<'me.delete'>) {
     const db = c.env.DB, now = c.now.getTime(), a = await accountOf(db, c.actor.account), to = provedOf(a), post = (kind: 'leaving' | 'left', values = {}): { post?: Post } => to ? { post: { to, kind, values } } : {};
     if (c.body.now) { const r = await remove(c); c.cookie(dropCookie); return { ...r, leaves: null, ...post('left') }; }
-    // (asked twice, it's still the first date)
+    // (asked twice, it's still the first date. And it's they who ask: the version before 2.5 keeps an account the owner had removed, and leaves it said that it was)
     if (!await sure(db, [
       must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND gone IS NULL', a.id), must(db, 'SELECT 1 FROM sessions WHERE id = ?1 AND account = ?2', c.actor.access, a.id),
-      a.leaves === null && noted(db, a.id, 'Asked for your account to be deleted', c.place, now), db.prepare('UPDATE accounts SET leaves = ?2, leaves_told = NULL WHERE id = ?1 AND leaves IS NULL').bind(a.id, now + STAYS),
+      a.leaves === null && noted(db, a.id, 'Asked for your account to be deleted', c.place, now), db.prepare('UPDATE accounts SET leaves = ?2, leaves_told = NULL, leaves_by = NULL WHERE id = ?1 AND leaves IS NULL').bind(a.id, now + STAYS),
       ...endSessions(db, a.id, 'id <> ?2', c.actor.access), db.prepare('DELETE FROM tokens WHERE account = ?').bind(a.id), db.prepare('DELETE FROM apps WHERE account = ?').bind(a.id),
     ])) throw new Refused('signed_out');
     const leaves = (await accountOf(db, a.id)).leaves ?? now + STAYS; c.touch(a.id, 'account'); if (a.leaves !== null) return { ok: true as const, leaves: iso(leaves) };
@@ -118,11 +118,12 @@ export const me = {
    *  keep an account that's half gone, and named each day until they have. (One marked by the version before 2.1, for an older account that had
    *  gone, isn't named, and the next sweep lets them back in) */
   async 'identity.gone'(c: C<'identity.gone'>) {
-    const now = c.now.getTime(), [, r] = await c.env.DB.batch<{ id: string }>([
+    const now = c.now.getTime(), [, r] = await c.env.DB.batch<{ id: string; never: number }>([
       c.env.DB.prepare("UPDATE accounts SET gone = ?1 WHERE leaves <= ?1 AND leaves_told <= ?1 - ?2 AND gone IS NULL AND EXISTS (SELECT 1 FROM ran WHERE what = 'sweep' AND at >= ?1 - ?3)").bind(now, TOLD, MISSED),
-      c.env.DB.prepare(`SELECT id FROM accounts WHERE gone IS NOT NULL AND ${GOES} ORDER BY gone LIMIT 500`),
+      c.env.DB.prepare(`SELECT id, waiting IS NOT NULL AS never FROM accounts WHERE gone IS NOT NULL AND ${GOES} ORDER BY gone LIMIT 500`),
     ]);
-    return { accounts: r!.results.map((a) => a.id) };
+    // (said of each every night until they've gone, so that however far removing them had come, it's finished the way it began)
+    return { accounts: r!.results.map((a) => a.id), never: r!.results.filter((a) => a.never).map((a) => a.id) };
   },
 };
 export const actors = {

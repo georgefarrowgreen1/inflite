@@ -152,6 +152,16 @@ describe('after the switch, while both run', () => {
   test('when it doesn’t answer, nothing here changes', async () => { const s = await on(), was = await shown(s); await s.wrong('503', { after: 0, times: 1 }); await assert.rejects(s.carry('here'), /source_down/); assert.deepEqual(await shown(s), was); assert.equal((await s.carry('here')).state, 'on'); });
 });
 
+describe('what an assistant is told of it', () => {
+  test('while it’s in the older InFlite, that it’s empty for that reason and where to look, and the week there has it; once it’s here, only what’s so', async () => {
+    const s = await stage(); await five(s); const app = { ...s.me, via: 'token', scopes: ['rides:read'] } as typeof s.me, get = (query = {}) => s.core.ok(app, 'fitness.get', { query }); await s.apply('gen1-fitness', [s.plan(day(1), 'Threshold')]);
+    const was = await get(); assert.deepEqual([was.home, was.count], ['older', 0]); assert.match(was.note!, /older InFlite, and not because they’ve done nothing.*read_training_week/); assert.match((await get({ look: '1' })).note!, /or because they’ve never opened Fitness.*read_training_week/);
+    const days = (await Promise.all([day(1), day(-6)].map((d) => s.core.ok(app, 'fitness.week', { query: { from: d } })))).flatMap((w) => w.days); assert.ok(days.some((d) => d.planned.some((i) => i.title === 'Threshold')));
+    await s.until('copy', 'checked'); const half = await get(); assert.equal(half.home, 'moving'); assert.match(half.note!, /older InFlite/); await s.until('here', 'on'); const now = await get(); assert.deepEqual([now.home, now.count > 0, now.note], ['here', true, undefined]);
+    const ada = await stage('ada'), fresh = { ...ada.me, gen1: undefined } as typeof ada.me, f = await ada.core.ok(fresh, 'fitness.get', {}); assert.deepEqual([f.home, f.count, f.note], ['here', 0, undefined], 'who’s new has done nothing, and that’s all it says');
+  });
+});
+
 describe('someone with nothing there', () => {
   test('Fitness is here the first time they open it, with what their services had given them joined up', async () => {
     const s = await stage('ada'), me = { ...s.me, gen1: undefined } as typeof s.me, c = ctx(s.env, me, Date.now()); await s.apply('strava', [s.says('1', at(-1, 8), { title: 'Morning Ride' })]); await s.apply('garmin', [s.says('2', at(-1, 8) + 20e3, { title: 'Lewes Road Cycling' }), s.says('3', at(-3, 8))]); await s.apply('apple-health', [s.night(day(-1), 'Slept 7 h', 'Resting heart rate 48')]);

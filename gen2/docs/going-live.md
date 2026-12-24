@@ -2,7 +2,9 @@
 
 > **To give `inflite.ai` back to the older InFlite, now:** from `gen2`, `node tools/switch.mjs live home --back`. It takes seconds, and needs no build and no checks. The same is on GitHub, as “switch back” with the step `home`. If there’s time, open InFlite on each of your devices first, and close any page of the older one: a message that waited in the older Mail on one device and was sent from InFlite 2 on another could go twice otherwise ([moving across](moving-across.md)).
 >
-> **If that can’t run at all:** in the Cloudflare dashboard, open `inflite.ai`, then Workers Routes, and delete `inflite.ai/*`. That one is enough. Leave `inflite.ai/v2/*`, and leave everything under Domains & Routes in each Worker.
+> If `2.inflite.ai` was already sending people on (row 8 of section 10), it sees within a minute that `inflite.ai` has gone back, and stops. So InFlite 2 can be used there, with no release.
+>
+> **If that can’t run at all:** in the Cloudflare dashboard, open `inflite.ai`, then Workers Routes, and delete `inflite.ai/*`. That one is enough. Leave `inflite.ai/v2/*`, and leave everything under Domains & Routes in each Worker. Once the command works again, run it all the same: it takes off what’s left and writes down that the address went back. Until then InFlite 2 goes on counting its days there.
 
 What to do, in order, to put InFlite 2 at `2.inflite.ai` beside the first generation. Nothing here replaces or removes anything of the first generation’s: people can use either, on the same data, until the owner decides otherwise.
 
@@ -44,7 +46,7 @@ npx wrangler queues create inflite2-jobs-dead
 for d in identity core mail chat live doors; do npx wrangler d1 create inflite2-$d; done
 ```
 
-Where InFlite 2 was put live before 2.2, only `chat` is new: `npx wrangler d1 create inflite2-chat`, before 2.2 is sent.
+Where InFlite 2 was put live earlier, only these are new: `chat`, made before 2.2 is sent, and `doors`, made before 2.5 is (`npx wrangler d1 create inflite2-doors`).
 
 Before 2.2 is sent, [the status page](status.md) has to be there too. It goes out by itself, on a yes of its own, and the earlier the better.
 
@@ -136,7 +138,10 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 | 2.3.1 | Someone’s investments live here. It lifts once they’ve gone back, in the same place |
 | 2.3.1 | The first InFlite’s mail lives here, or has gone back while its domain is still answered for here |
 | 2.4.1 | Anyone’s training lives here. It lifts once they’ve gone back to the older Fitness, in Settings. Someone whose training began here has nowhere to go back to, so with them it’s for good |
+| 2.4.1 | Anyone’s training is part of the way here, or part of the way back. It’s soon over: when they next open Fitness, it finishes |
 | 2.4.1 | Anyone’s Astra lives here. It lifts once they’ve gone back, in Settings, but someone whose Astra began here has nowhere to go back to. Astra’s rooms are there by then, and the next line holds further |
+| 2.5.1 | Anyone has started with a new key and their earlier one is put aside. It lifts when it’s been opened, or the night after the last one’s 30 days are up, when what others locked to it to help them back in goes too |
+| 2.5.1 | Any of the older InFlite’s addresses is given to InFlite 2 (section 10). It lifts once they’re given back |
 | The release that makes Astra’s rooms | For good, from that release on: `live` has them, and Cloudflare itself won’t put back a version from before ([below](#the-release-that-makes-astras-rooms)) |
 
 - **What can’t be checked counts.** If Cloudflare doesn’t answer the question, try again before anything else.
@@ -144,6 +149,105 @@ Going back changes code only. It doesn’t undo a migration, a secret or an addr
 - **For one service alone,** `npx wrangler rollback` in its folder asks none of this. Don’t, unless this has said that release is safe.
 - **`--anyway`** goes back all the same, and first says what will go wrong. It’s the **owner’s** decision, by hand, and there’s no way to it from GitHub.
 - **A release that brings such a thing** adds its line to that file in the same change. So does one with a new kind of object (a new `tag` under `migrations` in `live`’s `wrangler.jsonc`), since Cloudflare itself won’t go back past that. The tests hold it to both.
+
+### 2.5.1, while `inflite.ai` is still the older InFlite’s
+
+It goes out after 2.4.2, to `2.inflite.ai` alone, and has to be right there for months. It gives no address to anyone, moves nobody’s things and changes nothing of the older InFlite’s. Those are section 8 and section 10, each on a yes of its own.
+
+**What’s in it**, for the people who use it:
+
+- **If you can’t get in.** With neither a passkey nor a recovery key, and nobody you’ve chosen to help, you can have a code sent to your email address, if it’s one you’ve shown is yours. Whoever runs InFlite can also give you a link. If that doesn’t work straight away, it says when it will. You make a passkey as you come in. If you didn’t ask for it, a notification says so on your devices, with a way to stop it, and so does the email about a link.
+- **If nothing opens your locked things.** Once you’re back in, you can start with a new key, after a day’s wait if the account’s been used in the last month. The earlier one is put aside for 30 days, so if you find your recovery key or an old device in that time, what it locked can be opened again.
+- **Get in touch.** There’s a page to write to whoever runs InFlite, whether you’re signed in or not. The answer comes to your email.
+- **Privacy** says more plainly what whoever runs InFlite can see, and what they can’t.
+- **How InFlite is.** It’s a page in InFlite now, which still has an answer when InFlite itself is what’s wrong.
+- **Assistants and tools**, in Settings, says what each one you’ve let in has done lately, and when.
+- **For whoever runs InFlite:** People, in Settings, says who’s here and how each would get back in, and is where to help someone back, change what they are, remove them, and read what the contact page brings.
+
+**What has to be there first**
+
+| What | Staging | Live | If it isn’t |
+| --- | --- | --- | --- |
+| The database for `doors`, which 2.5.1 is the first to send | `npx wrangler d1 create inflite2-next-doors` | `npx wrangler d1 create inflite2-doors` | The release stops before anything’s changed, and says so |
+| The older InFlite’s Workers that `doors` is joined to | The stand-in, as it is in 2.5 | `inflite-apps`, `inflite-email`, `inflite` and `inflite-next`, which are all the older InFlite’s | The same. Don’t make one |
+| 2.4.2, running | Yes | Yes | There’s nothing known to be good to go back to |
+
+**By hand, that’s one command for each site**, from `gen2`, signed in to Cloudflare. It offers to add the database to a file: say no. Its id goes nowhere, as every database of InFlite 2’s own is found by its name. There are no new secrets, queues, file stores or addresses.
+
+The release does the rest itself, every database before any Worker: `0009_people` and `0010_back_again` for `identity`, `0010_light` for `core`, `0004_older_key` for `mail`, and `0001_doors` for `doors`. They only add, so 2.4.2 works with all of them. The order matters for `core`: what 2.5.1 asks about training names an index that `0010_light` makes, and fails without it. Any that joined 2.5.1 since this was written only add too: `ls services/*/migrations` beside 2.4.2’s says which.
+
+**Where a build trigger in Cloudflare does the release**, it’s the trigger of one Worker, `inflite2-web`, and it has to run the whole release as its command, not that Worker’s own deploy. Cloudflare gives a build the name of the trigger’s Worker, and wrangler would send all nine under it. So the command takes that name away first:
+
+```sh
+cd gen2 && env -u WRANGLER_CI_OVERRIDE_NAME -u WRANGLER_CI_MATCH_TAG node tools/release.mjs live --go
+```
+
+A Worker that isn’t there yet, as `inflite2-doors` isn’t, is made as it’s sent, under its own name. It needs no trigger of its own, and none should be made. It has no address, so wrangler says that nothing leads to it, which is right. The database has to be made first all the same: nothing in the release makes one.
+
+**In this order**
+
+1. **Builder.** On staging: make the database, then send the stand-in again, since it has changed ([staging](staging.md)), and only then the release. The first lines of the release say whether the sign-in it uses can read what’s laid over the older addresses. If they say it can’t, give that sign-in **Zone: Read** and **Workers Routes: Edit** for `inflite.ai`, for live too, before going on. Without them a release that fails still puts itself back, but `--back` to 2.4.2 refuses.
+2. **Builder.** Practise it there: 2.4.2 to 2.5.1, back to 2.4.2, and up again ([staging](staging.md), “Practise 2.5”).
+3. **Builder.** See that `MOVES` in `services/live/wrangler.jsonc` is empty for live, and `SEND_ON` in `services/web/wrangler.jsonc` too.
+4. **Owner.** Say yes, if that hasn’t been said.
+5. **Builder.** Make live’s database. `npm run ready -- live` then has nothing left that stops a release. Count: `npm run ready -- live --count`.
+6. **Builder.** Release (above), outside 03:00 to 04:00 UTC. **Keep the first file it names**, as going back needs it. In a build trigger the file goes when the build ends, so copy the line of the log under it, which is all that’s in it.
+7. **Builder.** Check it (below), and count again: the numbers are the same.
+
+**The status page isn’t part of it.** The one that’s out goes on working with 2.5.1, so leave it alone that night. 2.5’s has to be out before `status.inflite.ai` can be given (section 10, row 3). Send it on any later day, staging first, by itself: `node tools/release.mjs live --only status --go`.
+
+**How it’s checked.** The release does its own looking (above). Then, by hand:
+
+- `https://2.inflite.ai/v2/health` says it’s well, and `https://2.inflite.ai/v2/openapi.json` says 2.5.1.
+- `node tools/switch.mjs live --look` says no address is given.
+- `inflite.ai`, and the older Weather, Mail, Chat and Fitness, open as they did.
+- Signed out, in a private window: `/contact`, `/privacy` and `/status` open, and “I can’t get in” offers a code by email. Don’t send yourself one: it’s a real way in.
+- Signed in, on a phone that was open through the release: it becomes 2.5.1 by itself or when asked, and what waited with no connection has gone.
+- **Owner.** Settings, People has everyone in it, with the same number as before.
+- `inflite2-identity`, `inflite2-web` and `inflite2-mail` have no new errors an hour later.
+
+**Until `inflite.ai` moves**, leave these alone:
+
+- Looking for people with `tools/older/accounts.mjs live`, “Bring people across” and “Bring theirs across”. The first makes accounts for people who haven’t come. The last isn’t offered while `MOVES` is empty, and the page says that moving things across hasn’t been opened yet.
+- `tools/switch.mjs` with `--go`, for any step.
+- “Stop using it”, on the page about the older InFlite. It can’t be pressed before then.
+- The return addresses at Google and the rest. People who use `2.inflite.ai` are sent back there, as now.
+
+**Going back to 2.4.2**
+
+If the release fails, or its own check does, it puts back everything it sent, by itself. `doors` has nothing before it, so it stays: nobody can reach it, and nothing asks it. By hand, **from the copy of 2.5.1** (one of 2.4.2 refuses, as it’s older than the site):
+
+```sh
+node tools/release.mjs live --back .state/releases/live-….json
+```
+
+If a build trigger did the release, put the line kept from its log in a file, and name that. Where nobody’s signed in to Cloudflare on a computer, the trigger can go back too. Its command, for that one time, with that line between the quotes:
+
+```sh
+cd gen2 && printf '%s' '{…}' > was.json && env -u WRANGLER_CI_OVERRIDE_NAME -u WRANGLER_CI_MATCH_TAG node tools/release.mjs live --back was.json
+```
+
+Put the trigger’s own command back afterwards. Going back with Cloudflare’s dashboard or `npx wrangler rollback` asks none of what follows, so don’t.
+
+It refuses, and changes nothing, in two cases:
+
+- Somebody has started with a new key. 2.4.2 doesn’t know of the earlier one, so couldn’t open it for them, or put it away when its time is up. It lifts by itself (the table above). To know beforehand: `npx wrangler d1 execute inflite2-identity --remote --env="" --command "SELECT count(*) AS n FROM (SELECT 1 FROM old_keys UNION ALL SELECT 1 FROM wraps WHERE shut IS NOT NULL)"` in `services/identity`.
+- An older address is given to InFlite 2, or that can’t be read.
+
+What holds it at an earlier release (the table above) never stops it going back to 2.4.2.
+
+**Decide on the first day.** Whoever has come back by a code or a link can start with a new key, and from then it’s 30 days. If their account was used in the last month they wait a day for it. Anyone else can at once.
+
+**What can’t be gone back from**
+
+- The new tables and columns stay. 2.4.2 doesn’t look at them, and 2.5.1 finds them as they were.
+- A code or a link that was sent stops working in 2.4.2, and it has no page for either. Someone who was in the middle of getting back in has to wait, or use a recovery key.
+- Someone who came back by a code or a link and hasn’t made a passkey yet stays signed in, but can’t make one in 2.4.2, which asks for a passkey first. So look before going back, in `services/identity`, and ask whoever it is to make one: `npx wrangler d1 execute inflite2-identity --remote --env="" --command "SELECT count(*) AS n FROM accounts a WHERE EXISTS (SELECT 1 FROM backs b JOIN sessions s ON s.id = b.session WHERE b.account = a.id) AND NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = a.id)"`. Settings, People says how each person would get back in.
+- An email that says somebody has asked to start with a new key goes up to ten minutes after they ask. One that hasn’t gone by then never does: 2.4.2 tells their devices again instead.
+- What was written on the contact page is kept, but nobody can read it until 2.5.1 is back.
+- Someone whoever runs InFlite has removed still goes when their fourteen days are up. 2.4.2 doesn’t know who asked, and takes it as their own doing, so it lets them keep their account. If they do, remove them again in 2.5.1.
+- Someone who was brought and first signs in while it’s 2.4.2 isn’t noted as having come. 2.5.1 sees that they have the next time they open it, or that night.
+- An email that has gone out has gone.
 
 **One address of the first generation’s.** The iPhone app needs `inflite.ai/.well-known/apple-app-site-association` to come from `web`: iPhones read it to let the app use passkeys that belong to `inflite.ai`. The web app doesn’t need it. It comes with the rest of `inflite.ai`, when that address is given to InFlite 2 (the step called `home` in `tools/doors.mjs`), and until then the iPhone app can’t use anyone’s passkeys.
 
@@ -431,10 +535,14 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 | Release | `MOVES` gains | Then |
 | --- | --- | --- |
 | 2.4.1 | Nothing | Nobody has moved. People with training in the older Fitness see its pages, as now. Anyone without has the new one |
+| 2.4.2 | Nothing | As 2.4.1, with what’s below the table |
+| 2.5.1 | Nothing | As 2.4.2: nobody’s training moves with it (section 3, “2.5.1”) |
 | The next | `fitness:owner` | The owner’s is copied, counted and looked at beside the older one, then switched |
 | A fortnight later | `fitness:ask` | Everyone else is offered it, and it moves when they say so |
 | Later in 2.4 | | Astra’s own pages |
 | The last of 2.4 | | The older pages come out. Only once everyone has switched, nobody has gone back for a fortnight, and Astra has been open to all for a month |
+
+**What’s in 2.4.2.** In Fitness, a recording with a reading only now and then has its moving time, and a speed nobody goes at isn’t shown. Whoever’s Fitness is still in the older InFlite has its own menu on Routes. A recovery key is taken out of what’s sent in a report, however it’s written. A page opened in the first minute after a release waits for its files, and opens by itself. In Chat, a message that hasn’t gone after 30 days stops, and is kept until it’s sent again or deleted. Company news is looked for by the company’s name too. *Known:* a recording with power only now and then has a low average, because InFlite doesn’t make up what wasn’t read.
 
 **Before 2.4.1**
 
@@ -465,7 +573,7 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 | Nobody new | Take `fitness` out of `MOVES` and release. What hadn’t switched is undone by itself, and what had stays |
 | The release itself | Section 3. It can’t go back past 2.4.1 while anyone’s training lives here |
 
-**Decide in the first minutes.** Once somebody new has opened the new Fitness, InFlite can’t go back past 2.4.1 at all: their training began here, so they’ve nothing to go back to, and the release refuses. A route planned in 2.4.1 and then changed on 2.3.1 loses its turns and the places on its way, even once 2.4.1 is back; one that isn’t changed there keeps them.
+**Decide in the first minutes.** From the moment somebody new opens Fitness, InFlite can’t be put back past 2.4.1, and since they’ve nothing to go back to in the older Fitness, that doesn’t lift. Only opening Fitness does it: Settings and pages with a map don’t. A route planned in 2.4.1 and then changed on 2.3.1 loses its turns and the places on its way, even once 2.4.1 is back; one that isn’t changed there keeps them. After going back to 2.3.1, a rowing activity from Garmin, Strava or Apple Health may not open there. It’s kept, and opens again on 2.4.1. If a Garmin was still bringing its first years of activities, the rest wait until 2.4.1 is back.
 
 ## 10. Give InFlite 2 the older addresses
 
@@ -480,6 +588,8 @@ node tools/switch.mjs live --look        # what’s given now, and who has come 
 
 With `--go` it looks at what has to be so first, tries one path nobody uses, lays the rest, and watches from outside for two minutes. Anything wrong for twenty seconds, and it puts back what was there by itself. Stopped halfway, it can be run again.
 
+No step is about georgefarrowgreen.com, Fit Studio or Kitchen Diary, but they share things with the older InFlite. On the live site it looks at the first two before and after every step: their front pages, and what they say to somebody who isn’t signed in. **Owner.** Before each step and after it, open all three and sign in to each. It can’t do that part, and it doesn’t look at Kitchen Diary at all.
+
 ### The order
 
 Each is a yes of its own from the **owner**.
@@ -487,18 +597,18 @@ Each is a yes of its own from the **owner**.
 | | What | How | Before it can |
 | --- | --- | --- | --- |
 | 1 | Everyone brought, and their things moved, a part at a time | `node tools/older/accounts.mjs live` looks for who’s there, and prints how to tell InFlite. Then Settings, People, the page about the older InFlite: “Bring people across”. Then each part’s own page ([moving across](moving-across.md)) | Each part’s own yes |
-| 2 | InFlite 2 answers at both addresses | An ordinary release | Both addresses are given to Google, Microsoft, Strava and Wahoo as somewhere people may come back to |
-| 3 | The spare names, then the status page | `spare`, then `status` | The new status page has run for a fortnight |
+| 2 | InFlite 2 answers at both addresses | 2.5.1, an ordinary release (section 3). It can go out before 1 | Nothing. But before 5, both addresses are given to Google, Microsoft, Strava and Wahoo as somewhere people may come back to |
+| 3 | The spare names, then the status page | `spare`, then `status`, then a release of the status page that calls itself `status.inflite.ai` ([the status page](status.md), “At `status.inflite.ai`”) | The new status page has run for a fortnight, and the one that’s out has both addresses in its `ORIGINS`, as it does from 2.5 |
 | 4 | Money, Weather and Mail’s own addresses | `money`, `weather`, `mail`, one at a time | Nobody’s things of that part are only in the older one, and it’s been quiet for a week |
 | 5 | **`inflite.ai`** | `home` | Everything below |
 | 6 | A week on, InFlite 2 calls itself `inflite.ai` | A release with `ORIGIN` and `ALSO` the other way round in `web`, `live` and the rest | Nobody wants to go back |
-| 7 | Chat and Fitness’s own addresses | `chat`, `fitness` | A week after 6. For Chat, everyone’s chats have also lived here for the 35 days it’s kept in step with the older one, and everyone who uses it can open their old messages here |
+| 7 | Chat and Fitness’s own addresses | `chat`, `fitness` | `inflite.ai` has been here a fortnight, and what’s out has called itself that for a week, by the dates Cloudflare has of its releases. For Chat, everyone’s chats have also lived here for the 35 days it’s kept in step with the older one, and everyone who uses it can open their old messages here |
 | 8 | `2.inflite.ai` sends people on | A release with `SEND_ON` set to `1` in `web` | A week after 6 |
 | 9 | After 30 quiet days, “Stop using it” | The owner’s page in Settings | `node tools/ready.mjs live --older` agrees on every line |
 | 10 | 30 days after that, InFlite 2 without its ways to the older one | A release | Nobody has wanted it back |
 | 11 | The older InFlite closed, a piece at a time | Below, “Turning the first generation off” | 10 |
 
-`astra` waits for a release of Astra for Mac that doesn’t name the old address, and holds nothing else up. When it’s out: `node tools/switch.mjs live astra --go --mac-done`.
+`astra` waits for a release of Astra for Mac that doesn’t name the old address, and for `inflite.ai` (5), as it leads to `inflite.ai/astra`, which the older InFlite doesn’t have. It holds nothing else up. When both are so: `node tools/switch.mjs live astra --go --mac-done`. On GitHub, tick the box about Astra for Mac.
 
 ### Before `inflite.ai`
 
@@ -520,6 +630,8 @@ It’s refused until all of this is so, and says which isn’t. To look without 
 
 The backup and the practice are noted on the computer they were done on, so `inflite.ai` is given from that computer, and not from GitHub. It can be given back from either.
 
+A page of the older InFlite that’s open on the day, with a reminder it couldn’t send, doesn’t become InFlite 2 by itself. It has to be closed and opened again ([moving across](moving-across.md), “What a device may still be holding”). A small change to the older InFlite would mend that. It’s live, so it’s a yes of the **owner’s**, before this.
+
 Stop the check on GitHub called `signin-check` the same day: it starts at `inflite.ai`, and would say sign-in is broken.
 
 ### Telling the others
@@ -535,9 +647,12 @@ Whether to, and when, is the owner’s to decide. Words that will do:
 | From | How | Afterwards |
 | --- | --- | --- |
 | One of the apps’ own addresses | `--back` with its step | The older app opens there again. What it kept on each device was never touched |
+| The status page’s | If it’s been released as `status.inflite.ai`, release it with `OWN` at `status2.inflite.ai` again. Then `--back` with `status` | The older status page is there again. Whoever asked the new one to tell them, at that address, has to ask again at `status2.inflite.ai` |
 | `inflite.ai`, in the first week | `--back` | The older InFlite opens on each device the next time it’s opened with a connection. What was changed in InFlite 2 stays there, at `2.inflite.ai`, so the older one can show older things. To use it in earnest, use “Go back” on each part’s own page as well |
-| After 6 | `--back`, then the release before | Links already sent to `inflite.ai` for joining don’t open, but do at `2.inflite.ai` |
-| After 8 | A release without `SEND_ON` | `2.inflite.ai` can be used again at once |
+| After 6 | `--back`, then the release before | Links already sent to `inflite.ai` for joining don’t open, but do at `2.inflite.ai`. Until the address is given again, any release has to have `ORIGIN` at `2.inflite.ai`, in `web`, `live` and the rest, and says so if it hasn’t. While `inflite.ai` is away, a release is checked at `2.inflite.ai` |
+| After 7 | The same as after 6. If `astra` was given, `--back` with that too, which it reminds you of | The doors of Chat, Fitness and the rest lead to the older InFlite’s own pages. Astra’s would lead nowhere |
+| After 8, only `2.inflite.ai` | A release without `SEND_ON` | `2.inflite.ai` can be used again at once |
+| After 8, `inflite.ai` as well | `--back`, then the release before 6 | `2.inflite.ai` stops sending people on by itself within a minute, so it can be used before there’s any release |
 | After 9 | “Use it again”, on the owner’s page | Everyone can, at once |
 | After 10 | The release before | The same. Its secrets were left where they were |
 | After 11 | The backup | This is the only slow one, which is why it’s last |
@@ -560,7 +675,7 @@ Staging is separate in its data, but not in what its token can do. Cloudflare’
 
 It never sets InFlite’s own secrets: those are put in by hand, once. Each release keeps a note of what was running before it for 90 days. To go back, start it again, choose “go back”, and give it the number of the run to undo. It’s held to how far back it can go, as it is by hand (section 3).
 
-“Switch” and “switch back” are there too, with the step to choose (section 10). They don’t run the checks first, and “switch back” waits for nothing that’s already running, so going back is quick. If a switch is still running, cancel it first.
+“Switch” and “switch back” are there too, with the step to choose, and a box to tick for `astra` (section 10). They don’t run the checks first, and “switch back” waits for nothing that’s already running, so going back is quick. If a switch is still running, cancel it first.
 
 *To take it away:* delete both tokens in Cloudflare.
 
@@ -590,5 +705,6 @@ Then, in this order, a week apart, each a yes from the owner. Make a new backup 
 3. **Its addresses become InFlite 2’s own.** A release of `web` with `inflite.ai` as its own custom domain, then one of `doors` with the others. This comes before any Worker is deleted: the record that makes `inflite.ai` an address at all belongs to the Worker `inflite`, and would go with it.
 4. **The Workers** `inflite`, `inflite-next`, then `inflite-email`. Leave the databases a month longer.
 5. **`inflite-apps`, last, and perhaps not at all.** Emails already sent show pictures from it, georgefarrowgreen.com signs in with it, and so does Astra for Mac until its next release. When `/auth` and `/account` aren’t wanted either: `node tools/switch.mjs live settle --go`.
+6. **The last release: every device lets go of what the older InFlite left on it.** In `services/web/src/health.ts`, have `/v2/health` say `home: 'settled'` as well, with `home` added to its answer in `packages/contract/src/routes.ts`. From then on, when InFlite is opened on a device, it clears what the older one kept there once all of it was brought or answered 30 days before, and whatever’s left after a year (`app/src/left/aside.ts`). Without this release it stays for good. What’s cleared can’t be had back, so this comes after everything above, when `inflite.ai` will never be given back.
 
 **These stay for good**: `gfg`, with georgefarrowgreen.com, Fit Studio and Kitchen Diary, and what they share with the older InFlite: the database `bio-db`, the store `BIO_KV` and the files `bio-media`. So `bio-db` is never deleted. `inflite-routing` stays too: it’s InFlite 2’s router now.

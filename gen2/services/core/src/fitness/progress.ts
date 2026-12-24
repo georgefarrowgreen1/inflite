@@ -4,8 +4,9 @@ import { dayOf, forecast, loadSignals, modelEfficiency, modelIntensity, powerMod
 import type { Handlers } from '@inflite/server';
 import type { Env } from '../env.ts';
 import { addDays, dayAt, daysFrom, weekday, zoneOr } from '../views/when.ts';
-import { NAMED, SAID, bestName } from './activities.ts';
-import { unsaid } from './alone.ts';
+import { SAID, bestName } from './activities.ts';
+import { unbinned, unsaid } from './alone.ts';
+import { eitherSide, topsOf } from './bests.ts';
 import { daysOf, formOf, numbersSaid, seriesOf, type Asking, type DayDone } from './form.ts';
 import { sessionsOf } from './sessions.ts';
 
@@ -16,11 +17,11 @@ interface Done { item: string; day: string; seconds: number; metres: number | nu
 
 /** The best for each length in some days: the most watts, or the least time over a distance. */
 async function curveOf(c: Asking, sport: Sport, by: 'power' | 'distance', from: string, to: string): Promise<Progress['curve']> {
-  const { results } = await c.env.DB.prepare(`SELECT b.at, ${by === 'power' ? 'max' : 'min'}(b.value) AS value, b.item AS id, b.day FROM fit_bests b JOIN items i ON i.id = b.item WHERE b.account = ?1 AND b.sport = ?2 AND b.kind = ?3 AND b.day >= ?4 AND b.day < ?5 AND i.deleted IS NULL${unsaid(c.actor, 'b.item')} GROUP BY b.at ORDER BY b.at`).bind(c.actor.account, sport, by, from, to).all<Progress['curve'][number]>(); return results;
+  return (await topsOf(c, sport, [by], from, to)).map(({ at, value, id, day }) => ({ at, value, id, day }));
 }
 /** Bests of the last four weeks that beat all there were before them. A first one of its length beats nothing. */
 async function beaten(c: Asking, sport: Sport, by: 'power' | 'distance', since: string): Promise<{ at: number; now: number; was: number }[]> {
-  const best = by === 'power' ? 'max' : 'min', { results } = await c.env.DB.prepare(`SELECT b.at, ${best}(CASE WHEN b.day >= ?4 THEN b.value END) AS now, ${best}(CASE WHEN b.day < ?4 THEN b.value END) AS was FROM fit_bests b JOIN items i ON i.id = b.item WHERE b.account = ?1 AND b.sport = ?2 AND b.kind = ?3 AND ${NAMED('b', 5)} AND i.deleted IS NULL${unsaid(c.actor, 'b.item')} GROUP BY b.at`).bind(c.actor.account, sport, by, since, SAID).all<{ at: number; now: number | null; was: number | null }>();
+  const results = await eitherSide(c, sport, by, since, SAID);
   return results.filter((r): r is { at: number; now: number; was: number } => r.now !== null && r.was !== null && (by === 'power' ? Math.round(r.now) > Math.round(r.was) : Math.round(r.now) < Math.round(r.was))).sort((a, b) => Math.abs(b.now / b.was - 1) - Math.abs(a.now / a.was - 1));
 }
 const clock = (s: number) => { const n = Math.round(s), h = Math.floor(n / 3600), m = Math.floor(n % 3600 / 60), two = (x: number) => String(x).padStart(2, '0'); return h ? `${h}:${two(m)}:${two(n % 60)}` : `${m}:${two(n % 60)}`; };
@@ -52,7 +53,7 @@ export const progressViews: Pick<Handlers<'core', Env>, 'fitness.progress'> = {
     const db = c.env.DB, me = c.actor.account, { sport, to } = c.query, today = dayAt(zoneOr(c.actor.zone), +c.now), from = c.query.from < addDays(to, -LONGEST) ? addDays(to, -LONGEST) : c.query.from, only = sport === 'all' ? null : sport, best: Sport = only ?? 'ride', by = best === 'run' || best === 'swim' ? 'distance' : 'power', live = from <= today && to > today;
     if (from >= to) return { days: [], ahead: [], weeks: [], curve: [], before: [], model: null, efficiency: [], numbers: await numbersSaid(c), says: [] };
     const numbers: NumberEntry[] = await numbersSaid(c), long = daysFrom(from, to), [days, { results: all }, curve, before, sessions, news] = await Promise.all([
-      daysOf(c, only ?? undefined), db.prepare(`SELECT a.item, a.day, a.seconds, a.metres, a.climb, a.load, a.sport, json_extract(a.sums, '$.zones') AS zones, json_extract(a.sums, '$.hrZones') AS hr, json_extract(a.sums, '$.np') AS np, json_extract(a.sums, '$.avgHr') AS beats, json_extract(a.sums, '$.iF') AS share, json_extract(a.sums, '$.drift') AS drift, json_extract(a.sums, '$.moving') AS moving FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND a.day >= ?2 AND a.day < ?3 AND (?4 IS NULL OR a.sport = ?4) AND i.deleted IS NULL${unsaid(c.actor, 'a.item')} ORDER BY a.start`).bind(me, from, to, only).all<Done>(),
+      daysOf(c, only ?? undefined), db.prepare(`SELECT a.item, a.day, a.seconds, a.metres, a.climb, a.load, a.sport, json_extract(a.sums, '$.zones') AS zones, json_extract(a.sums, '$.hrZones') AS hr, json_extract(a.sums, '$.np') AS np, json_extract(a.sums, '$.avgHr') AS beats, json_extract(a.sums, '$.iF') AS share, json_extract(a.sums, '$.drift') AS drift, json_extract(a.sums, '$.moving') AS moving FROM fit_activities a WHERE a.account = ?1 AND a.day >= ?2 AND a.day < ?3 AND (?4 IS NULL OR a.sport = ?4) AND ${unbinned('a.item')}${unsaid(c.actor, 'a.item')} ORDER BY +a.start, a.sport, a.item`).bind(me, from, to, only).all<Done>(),
       curveOf(c, best, by, from, to), curveOf(c, best, by, addDays(from, -long), from), live ? sessionsOf(c, today, addDays(today, AHEAD + 1)) : [], live ? beaten(c, best, by, addDays(today, 1 - WEEKS4)) : []]);
     const last = to > today ? today : addDays(to, -1), series = seriesOf(days, today), first = days[0]?.day, start = first && first > from ? first : from, acts: Act[] = all.map((a) => ({ id: a.item, start: wallOf(a.day), sport: a.sport, sum: { moving: a.moving ?? a.seconds, ...(a.np ? { np: a.np } : {}), ...(a.beats ? { avgHr: a.beats } : {}), ...(a.share ? { iF: a.share } : {}), ...(a.drift === null ? {} : { drift: a.drift }), zones: a.zones ? JSON.parse(a.zones) as number[] : null, hrZones: a.hr ? JSON.parse(a.hr) as number[] : null } satisfies Partial<Sum> }));
     const engine = modelEfficiency(acts, wallOf(last), long), model = by === 'power' ? powerModel(Object.fromEntries(curve.map((p) => [p.at, p.value]))) : null;

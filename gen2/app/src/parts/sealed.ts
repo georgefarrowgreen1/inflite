@@ -25,10 +25,11 @@ export function openAll(): Promise<void> {
   if (going) { again = true; return going; }
   return going = (async () => {
     do {
-      again = false; const all = (await items.all(isSealed)) as Doc[]; if (!all.length && !from.size) return; const s = await load.quietly(() => import('../session.ts')); key.value = s.keyState.peek() ?? await s.lookForKey(); if (key.value !== 'open') return;
+      again = false; const who = me.peek()?.account, all = (await items.all(isSealed)) as Doc[]; if (!all.length && !from.size) return; const s = await load.quietly(() => import('../session.ts')); key.value = s.keyState.peek() ?? await s.lookForKey(); if (key.value !== 'open') return;
       const next = new Map(opened.peek()), here = new Set(all.map((i) => i.id)); for (const id of next.keys()) if (!here.has(id)) { next.delete(id); from.delete(id); }
       for (const i of all) if (from.get(i.id) !== i.data.sealed) try { next.set(i.id, await openWords(i)); from.set(i.id, i.data.sealed!); } catch { next.delete(i.id); from.set(i.id, i.data.sealed!); }
-      if (me.peek()) opened.value = next;
+      // (they may have signed out as these were opened)
+      if (who && me.peek()?.account === who) opened.value = next; else from.clear();
     } while (again);
   })().catch(() => {}).finally(() => { going = null; });
 }

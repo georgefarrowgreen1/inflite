@@ -15,13 +15,19 @@ import { ZONES, HR_ZONES, zoneOf, DAY, startOfDay } from "./workouts.js";
 
 export const CURVE = [5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600];
 
+// The most metres a second anyone goes, at the fastest and on average: past it, a satellite jumped or a clock was wrong
+const FASTEST = { ride: [45, 25], run: [12.5, 8], walk: [12.5, 8], swim: [3, 2.5], row: [10, 7] };
+export const couldBe = (mps, sport, average = false) => mps >= 0 && mps <= (FASTEST[sport] ?? FASTEST.ride)[average ? 1 : 0];
 // (moving at a sample: the wheels turning, or the pedals, or the feet; where nothing says how fast (an indoor trainer
-// with no speed, a pool swim), whenever it's recording)
+// with no speed, a pool swim), whenever it's recording. Some write a reading only every so often: over 10 s with none is
+// a stop, unless it's further on at the end of it, and by no more than it could be. With `stops`, it's always a stop:
+// that's how 1.0 has it, and its figures can only be checked its own way)
 function mover(a) {
   const s = a.s, fast = s.spd && s.spd.some((v) => v > 0.5), thr = a.sport === "ride" ? 1 : 0.5;
   // The ride recorder includes a final endpoint. Its timestamp ends the last moving second.
   const end = a.raw?.type === "recording" ? s.t.length - 1 : s.t.length;
-  return (i, gap) => i < end && gap <= 10 && (!fast || a.sport === "swim" || (s.spd[i] ?? 0) > thr || (s.pwr?.[i] || 0) > 0 || (s.cad?.[i] || 0) > 0);
+  const across = (i, gap) => { const from = s.dist?.[i], to = s.dist?.[i + 1]; return from != null && to != null && (to - from) / gap > (a.sport === "swim" ? 0.2 : thr) && couldBe((to - from) / gap, a.sport); };
+  return (i, gap) => i < end && (gap > 10 ? !a.stops && across(i, gap) : !fast || a.sport === "swim" || (s.spd[i] ?? 0) > thr || (s.pwr?.[i] || 0) > 0 || (s.cad?.[i] || 0) > 0);
 }
 // (as many seconds as about 24 MB holds, the more sensors the fewer: nearly six days with all six, so a ride of days is
 // held whole, and a file dated years on by a fault doesn't fill the phone)
@@ -32,6 +38,8 @@ export function perSecond(a) {
   const end = Math.min(Math.floor(CELLS / Math.max(1, keys.length)), Math.floor(s.t[n - 1])), moves = mover(a);
   const out = Object.fromEntries(keys.map((k) => [k, new Float64Array(end + 1).fill(NaN)]));
   out.moving = new Uint8Array(end + 1);
+  // (where it moved on with nothing read: that's time moving, and says nothing of the power)
+  out.unread = new Uint8Array(end + 1);
   for (let i = 0; i < n; i++) {
     const from = Math.ceil(s.t[i]), to = i + 1 < n ? Math.ceil(s.t[i + 1]) : from + 1, gap = i + 1 < n ? s.t[i + 1] - s.t[i] : 1;
     for (const k of keys) {
@@ -42,7 +50,7 @@ export function perSecond(a) {
       for (let x = from; x < Math.min(to, end + 1); x++) out[k][x] = x === from ? v : hold;
     }
     const moved = moves(i, gap);
-    for (let x = from; x < Math.min(to, end + 1); x++) out.moving[x] = moved ? 1 : 0;
+    for (let x = from; x < Math.min(to, end + 1); x++) { out.moving[x] = moved ? 1 : 0; if (moved && gap > 10 && x > from) out.unread[x] = 1; }
   }
   return out;
 }
@@ -111,7 +119,7 @@ export function summarise(a, { ftp = 250, lthr = 165, maxHr = 190, runPace = 260
     out.tss = Math.round(((secs * more * out.np * out.iF) / (ftp * 3600)) * 100);
     out.curve = bestEfforts(p);
     out.zones = ZONES.map(() => 0);
-    for (let i = 0; i < p.length; i++) if (ps.moving[i] || p[i] > 0) out.zones[zoneOf(p[i] / ftp).n - 1]++;
+    for (let i = 0; i < p.length; i++) if (ps.moving[i] && !ps.unread[i] || p[i] > 0) out.zones[zoneOf(p[i] / ftp).n - 1]++;
   }
   if (ps.hr) {
     out.avgHr = Math.round(avg(ps.hr, true) ?? avg(ps.hr)); out.maxHr = Math.round(max(ps.hr));
@@ -132,8 +140,9 @@ export function summarise(a, { ftp = 250, lthr = 165, maxHr = 190, runPace = 260
   // (nothing to go by, no power, heart rate or pace: from its time, as an easy one of its sport: tssOf)
   if (out.tss == null && moving > 0) { out.tss = tssOf({ moving }, a.sport); out.kind = "time"; }
   if (ps.cad) out.avgCad = Math.round(avg(ps.cad.map((v) => (v > 0 ? v : NaN))));
-  if (ps.spd) out.maxSpd = max(ps.spd);
-  out.avgSpd = moving ? dist / moving : null;
+  // (one that can't be is left out, not said)
+  if (ps.spd) { const top = max(ps.spd); out.maxSpd = couldBe(top ?? 0, a.sport) ? top : null; }
+  out.avgSpd = moving && couldBe(dist / moving, a.sport, true) ? dist / moving : null;
   out.kcal = out.kj != null ? out.kj : Math.round((moving / 3600) * 600);   // (a kilojoule of work is near enough a kilocalorie burned)
   return out;
 }

@@ -23,7 +23,7 @@ test('the first generation’s Fitness has a page only this app may frame, with 
   assert.match(r.headers.get('permissions-policy')!, /bluetooth=\(self\)/, 'a trainer is found over Bluetooth'); assert.equal((await s.go('/fitness')).headers.get('x-frame-options'), 'DENY');
 });
 test('what other programs look for', async () => {
-  const s = stage(), t = await (await s.go('/.well-known/security.txt')).text(); assert.match(t, /^Contact: https:/m); assert.ok(Date.parse(/^Expires: (.+)$/m.exec(t)![1]!) > Date.now()); assert.equal((await s.go('/.well-known/change-password')).headers.get('location'), `${OWN}/settings`); assert.equal((await s.go('/.well-known/nothing')).status, 404); assert.equal((await s.go('/.well-known/apple-app-site-association')).status, 404);
+  const s = stage(), t = await (await s.go('/.well-known/security.txt')).text(); assert.ok(t.startsWith(`Contact: ${OWN}/contact\n`), t); assert.ok(Date.parse(/^Expires: (.+)$/m.exec(t)![1]!) > Date.now()); assert.equal((await s.go('/.well-known/change-password')).headers.get('location'), `${OWN}/settings`); assert.equal((await s.go('/.well-known/nothing')).status, 404); assert.equal((await s.go('/.well-known/apple-app-site-association')).status, 404);
   const a = stage({ env: { APPLE_APP: 'TEAM.example' } }); assert.match(await (await a.go('/.well-known/apple-app-site-association')).text(), /TEAM\.example/);
 });
 test('iPhones are told which app is InFlite’s, and which addresses stay out of it', async () => {

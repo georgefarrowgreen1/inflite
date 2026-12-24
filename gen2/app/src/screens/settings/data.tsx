@@ -1,16 +1,18 @@
 // What's yours: every change and the way back, a copy of it all, and leaving. And the keys that work on a keyboard.
 import { useEffect, useState } from 'preact/hooks';
 import { Banner, Button, Empty, Field, KeyNames, Label, Row, Rows, Select, Stack, Text } from '@inflite/ui';
-import { call, confirmThen, load, me, signedIn, useRoute, waiting } from '../../data.ts';
+import { call, confirmThen, load, me, useRoute, waiting } from '../../data.ts';
 import { home } from '../../chat/home.ts';
 import { go } from '../../router.ts';
 import { useCopy } from '../../parts/copy.ts';
 import { Trouble, useDoing } from '../../parts/doing.tsx';
+import { unfinished, type Lost } from '../../parts/half.ts';
 import type { Entry } from '../../parts/kinds.ts';
 import { useMayMail } from '../../parts/may-mail.tsx';
 import { More, NeedsConnection, Ready } from '../../parts/state.tsx';
 import { useSpaces } from '../../parts/where.tsx';
 import { History } from '../../parts/why.tsx';
+import { stillYou } from '../../parts/still-you.ts';
 import { count } from '../../parts/words.ts';
 
 export function Changes() {
@@ -26,20 +28,20 @@ export function Export() {
     <Button kind="go" wide disabled={copy.busy} onClick={copy.get}>{copy.label}</Button><Trouble of={copy.error} /><Text live>{copy.said}</Text><NeedsConnection>Making a copy needs a connection.</NeedsConnection></Stack>;
 }
 
-const SURE = 'delete my account', leaving = async () => (await load(() => import('../../session.ts'))).leaving();
+const SURE = 'delete my account', session = () => load(() => import('../../session.ts')), leaving = async () => (await session()).leaving();
 /** What Settings says about it, here because it has to be as true as what the button does. `detail` is for its row. */
 export const deleting: { lead: string; detail?: string } = { lead: 'Your account and everything in it will be deleted in fourteen days. Until then you can change your mind.', detail: 'You have fourteen days to change your mind' };
 export function Delete() {
-  const [text, set] = useState(''), doing = useDoing(), sure = text.trim().toLowerCase() === SURE, [left, setLeft] = useState(0), changes = waiting.value; useEffect(() => { void leaving().then((a) => a.left()).then(setLeft, () => {}); }, [changes]);
+  const [text, set] = useState(''), doing = useDoing(), sure = text.trim().toLowerCase() === SURE, [left, setLeft] = useState<Lost>({ n: 0, half: [] }), changes = waiting.value; useEffect(() => { void session().then((s) => s.stillHere()).then(setLeft, () => {}); }, [changes]);
   const others = useRoute('access.list', {}, { keep: false }).data?.access.some((a) => a.kind === 'device' && !a.here);
   const end = async () => {
-    if (!sure) return; const r = await doing.run(async () => { const here = await leaving(); return { here, ...await confirmThen(() => call('me.delete', { body: { sure: SURE } })) }; }), who = me.peek(); if (!r.ok) return;
+    if (!sure) return; const who = me.peek(), r = await doing.run(async () => { const here = await leaving(); return { here, ...await confirmThen(() => call('me.delete', { body: { sure: SURE } })) }; }); if (!r.ok) return;
     // (from here it's the page about that, in place of everything, on this device and in its other tabs)
-    if (r.got.leaves && who) await signedIn({ ...who, leaves: r.got.leaves }); else await r.got.here.empty(); go(r.got.leaves ? '/' : '/welcome', { replace: true });
+    if (r.got.leaves && who) await stillYou({ ...who, leaves: r.got.leaves }); else await r.got.here.empty(); go(r.got.leaves ? '/' : '/welcome', { replace: true });
   };
   return <Stack><Rows><Row wrap title="What stops today" detail="Reminders, rules and connections. Everything else that can get in, such as another device or an app, is signed out." /><Row wrap title="What’s deleted in fourteen days" detail="Your days, notes, files, people and mail kept here, your connections, and everything that can get in." /><Row wrap title="What stays" detail="What’s been added to spaces you share, by you or by anyone else. A space you run passes to someone else in it, or closes if there’s nobody." />{me.value?.has.gen1 && <Row wrap title="The older InFlite" detail="If you had an account there before this one, that account stays. Delete it there too if you want it gone." />}</Rows>
     <Button wide href="/settings/export">Take a copy first</Button>
-    {left > 0 && <Banner>{`${count(left, 'thing')} from this device ${left === 1 ? 'hasn’t' : 'haven’t'} been sent. ${left === 1 ? 'It waits' : 'They wait'} here, and ${left === 1 ? 'is' : 'are'} sent only if you keep your account.`}</Banner>}{others && <Banner>You’re signed in on another device too. Anything on it that hasn’t been sent is lost, unless you keep your account and sign in there again.</Banner>}
+    {left.n > 0 && <Banner>{`${count(left.n, 'thing')} from this device ${left.n === 1 ? 'hasn’t' : 'haven’t'} been sent. ${left.n === 1 ? 'It waits' : 'They wait'} here, and ${left.n === 1 ? 'is' : 'are'} sent only if you keep your account.`}</Banner>}{left.half.length > 0 && <Banner>{`${unfinished(left.half)}. ${left.half.length === 1 ? 'It stays' : 'They stay'} on this device, and can be finished only if you keep your account.`}</Banner>}{others && <Banner>You’re signed in on another device too. Anything on it that hasn’t been sent is lost, unless you keep your account and sign in there again.</Banner>}
     <Field label={`Type “${SURE}”`} value={text} onInput={set} autoComplete="off" onEnter={() => { void end(); }} /><Trouble of={doing.error} /><NeedsConnection>Deleting your account needs a connection.</NeedsConnection><Button kind="bad" wide disabled={!sure || !!doing.busy} onClick={() => { void end(); }}>{doing.busy ? 'Asking for it' : 'Delete my account'}</Button></Stack>;
 }
 

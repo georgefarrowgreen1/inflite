@@ -1,6 +1,6 @@
 // Astra with no connection: opened once, it opens again with nothing there to ask, rides, and keeps the ride until there's somebody to give it to, who's given it once.
 import { after, afterEach, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import { look } from '../../tools/shots.mjs'; import { astra, clear, go, heading, kept, press, ridden, rides, until, type Astra, type Maya } from './astra-hands.ts';
+import { look } from '../../tools/shots.mjs'; import { astra, clear, go, heading, kept, press, ridden, rides, until, type Astra, type Maya } from './astra-hands.ts'; import { untilIn } from './until.ts';
 
 let a: Astra, m: Maya; const out = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), 'astra-offline-')), RIDE = '/astra/ride?route=lake&dir=1';
 before(async () => { a = await astra(); }, { timeout: 240_000 }); after(async () => { await a?.stop(); if (!process.env.SHOTS) rmSync(out, { recursive: true, force: true }); }); afterEach(async () => { const wrong = m.errors.splice(0); await m.close(); assert.deepEqual(wrong, []); });
@@ -20,5 +20,5 @@ test('opened once, then ridden and saved with no connection from its first byte;
 });
 test('a new version of InFlite waits for the ride', { timeout: 300_000 }, async () => {
   m = await a.maya(); await opened(); const p = m.page, sw = join(a.app, 'sw.js'), was = readFileSync(sw, 'utf8'); await go(p, RIDE); await heading(p, 'Set up ride'); await press(p, 'Ride'); await ridden(p, 2);
-  try { writeFileSync(sw, `${was}\n// a newer one`); await p.evaluate(async () => { const r = (await navigator.serviceWorker.getRegistration())!; await r.update(); }); await p.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistration())!.waiting); await p.waitForTimeout(1500); assert.equal(await p.getByText('There’s a new version of InFlite.').count(), 0); assert.equal(await p.locator('dialog').getByRole('button', { name: 'Pause', exact: true }).last().isVisible(), true); await save(); await p.getByText('Saved to Fitness').waitFor(); assert.equal((await rides(m)).length, 1); } finally { writeFileSync(sw, was); }
+  try { writeFileSync(sw, `${was}\n// a newer one`); await (await m.context.newCDPSession(p)).send('Network.clearBrowserCache'); await p.evaluate(async () => { const r = (await navigator.serviceWorker.getRegistration())!; await r.update(); }); await untilIn(p, async () => !!(await navigator.serviceWorker.getRegistration())!.waiting); await p.waitForTimeout(1500); assert.equal(await p.getByText('There’s a new version of InFlite.').count(), 0); assert.equal(await p.locator('dialog').getByRole('button', { name: 'Pause', exact: true }).last().isVisible(), true); await save(); await p.getByText('Saved to Fitness').waitFor(); assert.equal((await rides(m)).length, 1); } finally { writeFileSync(sw, was); }
 });

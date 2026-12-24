@@ -15,7 +15,7 @@ const tidy = (own: string, path: string) => atHome(own) ? new Response(null, { s
 
 function wellKnown(w: World, path: string): Response | null {
   switch (path) {
-    case '/.well-known/security.txt': case '/security.txt': return text(`Contact: https://inflite.ai/contact/\nExpires: ${new Date(Math.floor(Date.now() / 864e5) * 864e5 + 180 * 864e5).toISOString()}\nPreferred-Languages: en\nCanonical: ${w.own}/.well-known/security.txt\n`);
+    case '/.well-known/security.txt': case '/security.txt': return text(`Contact: ${w.own}/contact\nExpires: ${new Date(Math.floor(Date.now() / 864e5) * 864e5 + 180 * 864e5).toISOString()}\nPreferred-Languages: en\nCanonical: ${w.own}/.well-known/security.txt\n`);
     case '/robots.txt': return text('User-agent: *\nDisallow: /v2/\nDisallow: /api/\nDisallow: /gen1/\nDisallow: /join/\nAllow: /\n');
     case '/.well-known/change-password': return go(`${w.own}/settings`);
     case '/.well-known/passkey-endpoints': return json({ enroll: `${w.own}/settings`, manage: `${w.own}/settings` });

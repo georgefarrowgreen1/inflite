@@ -3,7 +3,7 @@
 import { signal } from '@preact/signals';
 import type { Shared } from '@inflite/contract';
 import { say } from '@inflite/ui';
-import { call, failed, kept, lock, me, newId, onFlush, online, refresh, writing } from '../../data.ts';
+import { call, failed, kept, lock, me, newId, onFlush, online, refresh, same, writing } from '../../data.ts';
 import { doneWith, isOf, refusedSaid, sending, withJob, type Done, type Job } from './outings.ts';
 
 /** What's yet to go, oldest first. */
@@ -39,7 +39,8 @@ const again = (ms: number) => { clearTimeout(timer); timer = setTimeout(() => vo
 const there = (j: Job) => waiting.peek().some((x) => x.key === j.key && !x.done), about = (j: Job) => `${j.space} ${j.item}`;
 /** False: nothing can be done now, and what's after it waits too. `later`: only this can't, so the rest of what's been done to that outing waits behind it. */
 async function run(j: Job): Promise<boolean | 'later'> {
-  const mine = who, at = { id: j.space, item: j.item };
+  // (another tab may have signed in as somebody else, and this one not heard: nothing's sent as them)
+  const mine = who, at = { id: j.space, item: j.item }; if (!await same()) return false;
   try {
     if (j.do === 'say' && !j.sent) { await mark(j.key, { sent: true }); if (!there(j)) return true; }
     const got = j.do === 'kudos' ? await call('share.kudos', { params: at, body: { on: j.on }, key: j.key }) : j.do === 'say' ? await call('share.say', { params: at, body: { id: j.id, text: j.text }, key: j.key }) : await call('share.unsay', { params: { ...at, word: j.word }, key: j.key });

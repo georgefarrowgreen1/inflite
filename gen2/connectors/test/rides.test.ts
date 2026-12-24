@@ -1,4 +1,4 @@
-import test, { mock } from 'node:test'; import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs'; import test, { mock } from 'node:test'; import assert from 'node:assert/strict';
 import { connector, Detail, Night, SignedOut, Streams, TryLater, type Connector, type Found, type ItemOf } from '@inflite/contract';
 import { byId, connectors } from '../index.ts';
 import appleHealth, { secondsOf } from '../apple-health.ts'; import calendarLink from '../calendar-link.ts'; import garmin from '../garmin.ts'; import strava from '../strava.ts'; import wahoo from '../wahoo.ts';
@@ -109,6 +109,28 @@ test('half a year of nights to begin with, the last few every three hours, and t
   ok = false; const off = at('2026-12-21T09:00:00Z'), e = await sync(garmin, off); assert.equal(e.items.size, 1); ok = true; const back = at('2026-12-21T09:15:00Z'); await sync(garmin, back, e); assert.equal(slept(back).length, 7, 'and what didn’t come is asked for again');
 });
 
+test('until their Fitness is here Garmin’s nights are left where they are, and all come once it is', async () => {
+  const at = (now: string, fitness: boolean) => fake({ now, fitness, fields: KEY, web: (a) => a.method === 'POST' ? 'tok' : a.path.startsWith('/activitylist') ? [{ activityId: 1, beginTimestamp: NOW }] : a.path.startsWith('/usersummary') ? [{ calendarDate: new URL(a.url).searchParams.get('endDate'), restingHeartRate: 50 }] : 404 }), slept = (api: ReturnType<typeof fake>) => api.asked.filter((a) => a.path.startsWith('/usersummary')).length;
+  const one = at('2026-12-21T09:00:00Z', false), a = await sync(garmin, one), two = at('2026-12-28T09:00:00Z', false), b = await sync(garmin, two, a); assert.deepEqual([slept(one), slept(two), a.items.size], [0, 0, 1]); assert.equal((JSON.parse(b.cursor!) as { nights?: unknown }).nights, undefined); const here = at('2026-12-28T09:15:00Z', true); await sync(garmin, here, b); assert.equal(slept(here), 7, 'half a year of them, as for somebody who’s just connected it');
+});
+test('until their Fitness is here two years are read, once; the rest is, once, when it is; and nobody who has the two years reads them again meanwhile', async () => {
+  const rides = [30, 400, 700, 1500, 5000].map((n, i) => ({ id: i + 1, start: NOW - n * DAY })), days = (s: string) => Date.parse(`${s}T00:00:00Z`), listed = (api: ReturnType<typeof fake>) => api.asked.filter((a) => /activities/.test(a.path)).length;
+  const web = (a: { url: string; method: string }) => { const u = new URL(a.url), q = u.searchParams; if (a.method === 'POST') return 'tok'; if (u.hostname === 'www.strava.com') return q.get('page') === '1' ? rides.filter((r) => r.start / 1000 > Number(q.get('after'))).map((r) => ({ id: r.id, sport_type: 'Ride', start_date: new Date(r.start).toISOString(), moving_time: 60 })) : []; return u.pathname.startsWith('/activitylist') ? rides.filter((r) => q.get('start') === '0' && r.start >= days(q.get('startDate')!) && r.start < days(q.get('endDate')!) + DAY).map((r) => ({ activityId: r.id, beginTimestamp: r.start, duration: 60 })) : 404; };
+  for (const [c, most] of [[strava, 1], [garmin, 1]] as const) {
+    const at = (fitness: boolean) => fake({ fitness, fields: KEY, web }), one = at(false), a = await sync(c, one), names = (x: { items: Map<string, unknown> }) => [...x.items.keys()].sort(); assert.deepEqual(names(a), ['1', '2', '3'], c.id);
+    // (as 2.3.1 left it, too: its own place in it is kept to)
+    for (const had of [a, { ...a, cursor: '{"marks":{}}' }]) { const two = at(false), b = await sync(c, two, had); assert.equal(listed(two), most, `${c.id}: only the last fortnight`); const three = at(true), d3 = await sync(c, three, b); assert.deepEqual(names(d3), ['1', '2', '3', '4', '5'], c.id); const four = at(true); await sync(c, four, d3); assert.equal(listed(four), most, `${c.id}: and that was once`); }
+  }
+  // (stopped on the way by 2.3.1, or by Fitness coming here, it goes on)
+  for (const [c, cursor] of [[strava, `{"from":${NOW - 730 * DAY},"page":1}`], [garmin, `{"to":${NOW - 180 * DAY}}`]] as const) for (const [fitness, want] of [[false, ['2', '3']], [true, ['2', '3', '4', '5']]] as const) { const got = [...(await sync(c, fake({ fitness, fields: KEY, web }), { items: new Map(), cursor } as never)).items.keys()].sort(); for (const w of want) assert.ok(got.includes(w), `${c.id} ${w}`); if (!fitness) assert.ok(!got.includes('4')); }
+  assert.equal(strava.every, 30, 'its limits are everybody’s together');
+});
+test('Apple Health gives each night as 2.3.1 kept it too, and names a workout as that did', async () => {
+  // (what 2.3.1's own connector made of these, core's tests go by as well)
+  const was = (JSON.parse(readFileSync(new URL('../../services/core/test/from-2.3.1.json', import.meta.url), 'utf8')) as { 'apple-health': Found[] })['apple-health'], api = fake({ now: '2026-12-16T10:00:00Z' }), send = (body: unknown) => appleHealth.receive!({ body, api });
+  const sent = [{ sleep: ['3 hr', '4 hr 12 min'], rhr: '51 count/min\n49 count/min\n60 count/min', hrv: ['48 ms', '52 ms', '55 ms'], day: '2026-12-15' }, { rhr: 50, day: '2026-12-14' }, { hrv: 61, day: '2026-12-13' }, { sleep: '46 min', day: '2026-12-12' }]; for (const [i, body] of sent.entries()) { const p = await send(body); assert.deepEqual(p.diary, [was[i]]); sound(p.diary![0]!, appleHealth); assert.equal(p.nights!.length, 1); }
+  const { items, diary } = await send({ workouts: [{ name: 'Outdoor Cycling', start: '2026-12-14 08:00:10 +0000', end: '2026-12-14 09:00:10 +0000', distance: { qty: 28, units: 'km' }, avgHeartRate: { qty: 141.2 } }, { name: 'Rowing', start: '2026-12-06T07:00:00Z', end: '2026-12-06T07:30:00Z' }, { name: 'Outdoor Walk', start: '2026-12-05T12:00:00Z', duration: '30 min' }] }); assert.deepEqual(items.map((f) => f.ref), was.slice(4).map((f) => f.ref)); assert.equal(d(items[1]).sport, 'row'); assert.equal(diary, undefined);
+});
 test('Apple Health: sleep and hearts however a Shortcut writes them', async () => {
   const send = async (body: unknown, now = '2026-12-21T07:30:00Z') => (await appleHealth.receive!({ body, api: fake({ now }) })).items.map((f) => sound(f, appleHealth));
   for (const [v, s] of [['7 hr 12 min', 25920], ['7:12:00', 25920], [25920, 25920], ['7.2', 25920], [432, 25920], ['7h 12m', 25920], ['1 hour\n30 minutes', 5400], ['none', undefined], ['', undefined]] as const) assert.equal(secondsOf(String(v).split('\n')), s, String(v));

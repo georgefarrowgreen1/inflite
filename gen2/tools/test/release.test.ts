@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { dirname, resolve } from 'node:path'; import { DatabaseSync } from 'node:sqlite';
 import { openapi } from '../../services/web/src/openapi.ts';
-import { SERVICES, siteOf, type Run } from '../cloud.mjs'; import { below, exact, FIRST, FLOORS, order, ROOMS, roomsFloor, unset, type Floor } from '../floor.mjs'; import { migrations } from '../ready.mjs'; import { asked, back, goBack, noted, NUMBER, numbers, release, running, settled, steps, wrong, type Kept } from '../release.mjs'; import { routesOf } from '../doors.mjs'; import { tooFar } from '../zone.mjs';
+import { SERVICES, siteOf, type Run } from '../cloud.mjs'; import { below, exact, FIRST, FLOORS, order, ROOMS, roomsFloor, unset, type Floor } from '../floor.mjs'; import { migrations } from '../ready.mjs'; import { asked, back, goBack, noted, noteSaid, NUMBER, numbers, release, running, settled, steps, wrong, type Kept } from '../release.mjs'; import { routesOf } from '../doors.mjs'; import { tooFar } from '../zone.mjs';
 
 const site = siteOf('next'), ok = { ok: true, out: '', err: '' }, no = { ok: false, out: '', err: 'It broke.' };
 /** A Cloudflare that notes what it's asked to change. `fails`: the start of what goes wrong. `tags`: which release each service is. `asked`: what a question of a database comes to, or null if it can't be asked. */
@@ -47,6 +47,12 @@ test('won’t go back past the version that knows inflite.ai while it’s there'
 test('says when routes changed under it', async () => {
   const home = routesOf('live', 'home'); let n = 0; const seen = (...each: (typeof home | null)[]) => { n = 0; return async () => each[n++]!; }; assert.match((await go(cloud(), { laid: seen(home, home.slice(0, 4)) })).said, /inflite\.ai\/\* went.*Look into it now/); assert.match((await go(cloud(), { laid: seen([], home.slice(0, 1)) })).said, /inflite\.ai\/v2\/\* came/);
   assert.doesNotMatch((await go(cloud(), { laid: seen(home, [...home].reverse()) })).said, /changed while/); assert.match((await go(cloud(), { laid: seen(null, null) })).said, /couldn’t be read/); const bad = await go(cloud('mail deploy --message'), { laid: seen(home, []) }); assert.ok(!bad.out); assert.match(bad.said, /changed while this was done/, 'and when it didn’t go out');
+});
+test('what to go back with is said whole, as the file goes with the machine it’s made on', () => {
+  const was = kept('2.4.2'), said = noteSaid('live', '/x/live-1.json', was), line = said.split('\n').at(-1)!; assert.match(said, /node tools\/release\.mjs live --back \/x\/live-1\.json/); assert.deepEqual(JSON.parse(line), was);
+});
+test('when what’s laid can’t be read, it says before anything’s done that going back by hand would be refused', async () => {
+  const said = (await go(cloud(), { laid: async () => null })).said, first = said.split('\n')[0]!; assert.match(first, /--back would refuse to go to anything from before 2\.5/); assert.match(first, /Zone: Read/); assert.doesNotMatch((await go(cloud())).said, /--back would refuse/);
 });
 test('won’t go back by itself past what inflite.ai needs, unless the owner says so', async () => {
   const laid = async () => routesOf(site, 'home'), c = cloud(), r = await undo(c, kept('2.2.4'), { laid }); assert.ok(!r.out); assert.deepEqual(c.did, []); assert.match(r.said, /nobody at .*inflite\.ai[^]*Nothing was changed/); const d = cloud(), e = await undo(d, kept('2.2.4'), { laid, anyway: true }); assert.ok(e.out); assert.deepEqual(d.did, BACK); assert.match(e.said, /as you asked\. That release is from before/);
@@ -107,6 +113,8 @@ test('the floors are asked of the real tables, and a site from before them has n
 test('while an earlier key is put aside nothing older than 2.5.1 can be there, and once the last one’s over it can', async () => {
   const db = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false }), keys = FLOORS.filter((f) => f.version === '2.5.1'), run: Run = async (_s, service, args) => { assert.equal(service, 'identity'); return { ...ok, out: JSON.stringify([{ results: db.prepare(args.at(-1)!).all() }]) }; }; assert.equal(keys.length, 1); for (const f of migrations('identity')) db.exec(readFileSync(resolve(import.meta.dirname, '../../services/identity/migrations', f), 'utf8'));
   const under = async (to: string) => (await below(site, to, { run, floors: keys, seen: ['2.5.1'] })).map((f) => f.version); assert.deepEqual(await under('2.4.9'), []); db.exec("INSERT INTO old_keys (account, epoch, body, until) VALUES ('maya', 1, '{}', 9)"); assert.deepEqual(await under('2.4.9'), ['2.5.1']); assert.deepEqual(await under('2.5.1'), []); db.exec('DELETE FROM old_keys'); assert.deepEqual(await under('2.4.9'), []);
+  // (and what somebody locked to it before counts for as long as it's there: an older version would take it for a way back in)
+  db.exec("INSERT INTO wraps (id, account, kind, whose, alg, box, epoch, created, shut) VALUES ('w', 'tom', 'trusted', 'maya', 'x', 'b', 1, 1, 1)"); assert.deepEqual(await under('2.4.9'), ['2.5.1']); db.exec('UPDATE wraps SET shut = NULL'); assert.deepEqual(await under('2.4.9'), []);
 });
 test('nothing older than 2.2.1 can be there once Money has what came with 2.3', async () => {
   const db = new DatabaseSync(':memory:'), money = FLOORS.filter((f) => f.version === '2.2.1' && f.when?.db === 'core'), run: Run = async (_s, _service, args) => ({ ...ok, out: JSON.stringify([{ results: db.prepare(args.at(-1)!).all() }]) }), ask = async (to = '2.1.9') => (await below(site, to, { run, floors: money, seen: ['2.3.1'] })).length; assert.equal(money.length, 1);
@@ -134,11 +142,12 @@ test('while chats live here nothing older than 2.2.1 can be there, sent or put b
     const half = cloud('web deploy --message'), e = await go({ ...half, run: real(half) }, { fetch: called('2.1.4'), number: '2.2.2', floors: chats }); assert.ok(!e.out); assert.equal(half.did.some((d) => d.includes('back')), may, `a failed release, with home ${home}`);
   }
 });
-test('once someone’s training lives here nothing older than 2.4.1 can be, until they’ve all gone back; and what else has moved is no reason', async () => {
-  const db = new DatabaseSync(':memory:'), rides = FLOORS.filter((f) => f.version === '2.4.1' && f.why.startsWith('Someone’s training')), real = (c: ReturnType<typeof cloud>): Run => async (s, service, args, o) => args[1] === 'execute' && args.at(-1)!.startsWith('SELECT') ? (assert.equal(service, 'core'), { ...ok, out: JSON.stringify([{ results: db.prepare(args.at(-1)!).all() }]) }) : c.run(s, service, args, o); assert.equal(rides.length, 1);
+test('once someone’s training lives here nothing older than 2.4.1 can be, until they’ve all gone back; or while it’s part of the way; and what else has moved is no reason', async () => {
+  const db = new DatabaseSync(':memory:'), rides = FLOORS.filter((f) => f.version === '2.4.1' && f.why.startsWith('Someone’s training')), real = (c: ReturnType<typeof cloud>): Run => async (s, service, args, o) => args[1] === 'execute' && args.at(-1)!.startsWith('SELECT') ? (assert.equal(service, 'core'), { ...ok, out: JSON.stringify([{ results: db.prepare(args.at(-1)!).all() }]) }) : c.run(s, service, args, o); assert.equal(rides.length, 2);
   for (const f of migrations('core')) db.exec(readFileSync(resolve(import.meta.dirname, '../../services/core/migrations', f), 'utf8')); const to = { floors: rides, fetch: called('2.4.2'), number: '2.4.2' };
-  for (const [sql, may] of [["INSERT INTO homes (account, part, at) VALUES ('maya', 'gen1-notes', 1), ('maya', 'gen1-astra', 1)", true], ["INSERT INTO homes (account, part, at) VALUES ('maya', 'gen1-fitness', 1), ('tom', 'gen1-fitness', 1)", false], ["UPDATE homes SET back = 2 WHERE account = 'maya'", false], ['UPDATE homes SET back = 2', true]] as const) {
-    db.exec(sql); const by = cloud(), r = await undo({ ...by, run: real(by) }, kept('2.3.1'), to); assert.equal(r.out, may, sql); assert.equal(by.did.length > 0, may); if (!may) assert.match(r.said, /Someone’s training lives here now/); const same = cloud(); assert.ok((await undo({ ...same, run: real(same) }, kept('2.4.1'), to)).out, '2.4.1 itself knows better');
+  for (const [sql, may] of [["INSERT INTO homes (account, part, at) VALUES ('maya', 'gen1-notes', 1), ('maya', 'gen1-astra', 1)", true], ["INSERT INTO homes (account, part, at) VALUES ('maya', 'gen1-fitness', 1), ('tom', 'gen1-fitness', 1)", false], ["UPDATE homes SET back = 2 WHERE account = 'maya'", false], ['UPDATE homes SET back = 2', true],
+    ["INSERT INTO crossings (account, area, state, started) VALUES ('ada', 'fitness', 'copying', 1), ('ada', 'files', 'copying', 1)", true], [`UPDATE crossings SET kept = '{"step":"others"}' WHERE area = 'files'`, true], [`UPDATE crossings SET kept = '{"step":"others"}'`, false], [`UPDATE crossings SET state = 'on', kept = '{"step":"days"}'`, false], ["UPDATE crossings SET state = 'back'", true]] as const) {
+    db.exec(sql); const by = cloud(), r = await undo({ ...by, run: real(by) }, kept('2.3.1'), to); assert.equal(r.out, may, sql); assert.equal(by.did.length > 0, may); if (!may) assert.match(r.said, sql.includes('crossings') ? /Someone’s training is part of the way here/ : /Someone’s training lives here now/); const same = cloud(); assert.ok((await undo({ ...same, run: real(same) }, kept('2.4.1'), to)).out, '2.4.1 itself knows better');
   }
 });
 test('from the release that makes Astra’s rooms nothing older can be there, by hand or by itself, and nobody’s moving lifts it', async () => {
@@ -188,13 +197,13 @@ test('the site says which release it is', () => assert.equal((openapi('https://2
 
 /* ---- whether it answers ---- */
 /** A site with everything in place. Each address answers only as `wrong` ought to ask it, so that asking another way isn't taken for working. `over`: what's different. */
-const web = (over: Record<string, Response | Response[]> = {}) => {
+const web = (over: Record<string, Response | Response[]> = {}, at = site.origin) => {
   const has = (o: RequestInit | undefined, k: string) => new Headers(o?.headers).get(k) ?? '', usual: Record<string, (o?: RequestInit) => Response> = {
     '/': () => new Response('<script type="module" src="/assets/app.js"></script>', { headers: { 'content-security-policy': "default-src 'none'; script-src 'self'" } }), '/sw.js': () => new Response('const VERSION = "abc123", FILES = [];'),
     '/manifest.webmanifest': () => Response.json({ icons: [{ src: '/icon-192.png' }] }), '/icon-192.png': () => new Response('…', { headers: { 'content-type': 'image/png' } }), '/v2/openapi.json': () => Response.json({ info: { version: '2.1.1' } }),
-    '/v2/signin/start': (o) => new Response('{}', { status: o?.method === 'POST' && has(o, 'origin') === site.origin ? 200 : 403 }), '/v2/in/watch': (o) => new Response('{}', { status: o?.method === 'POST' && /^Bearer ifk_[\w-]{20,100}$/.test(has(o, 'authorization')) ? 401 : 200 }), '/v2/weather/places': () => Response.json({ places: [] }),
+    '/v2/signin/start': (o) => new Response('{}', { status: o?.method === 'POST' && has(o, 'origin') === at ? 200 : 403 }), '/v2/in/watch': (o) => new Response('{}', { status: o?.method === 'POST' && /^Bearer ifk_[\w-]{20,100}$/.test(has(o, 'authorization')) ? 401 : 200 }), '/v2/weather/places': () => Response.json({ places: [] }),
   };
-  return (async (u: string, o?: RequestInit) => { assert.ok(u.startsWith(site.origin + '/'), u); const p = new URL(u).pathname, x = over[p]; return (Array.isArray(x) ? x.shift() : x)?.clone() ?? usual[p]!(o); }) as unknown as typeof fetch;
+  return (async (u: string, o?: RequestInit) => { assert.ok(u.startsWith(at + '/'), u); const p = new URL(u).pathname, x = over[p]; return (Array.isArray(x) ? x.shift() : x)?.clone() ?? usual[p]!(o); }) as unknown as typeof fetch;
 };
 const status = (n: number, code?: string) => Response.json({ error: { code } }, { status: n }), look = (over: Parameters<typeof web>[0], o: Parameters<typeof wrong>[1] = {}) => wrong(site, { fetch: web(over), ...o });
 
@@ -220,6 +229,15 @@ test('a site with one part broken is still one to go back to', async () => {
 test('a site that stops halfway through an answer is one that doesn’t answer, and is put back', async () => {
   const cut = (type = 'text/html') => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('<script')); }, pull(c) { c.error(new Error('cut off')); } }), { headers: { 'content-type': type } }); // (each is read once, so it's not cloned)
   for (const p of ['/', '/sw.js', '/manifest.webmanifest']) { const usual = web(), get = (async (u: string, o?: RequestInit) => new URL(u).pathname === p ? cut() : usual(u, o)) as unknown as typeof fetch; assert.match((await wrong(site, { fetch: get }))!, /doesn’t send|Home Screen/, p); }
+});
+/** The live site once it calls itself inflite.ai, with that address given back: the first InFlite answers there as it does. */
+const moved = { ...siteOf('live'), origin: 'https://inflite.ai' }, given = (back: boolean, at = moved.origin) => { const hosts: string[] = [], get = (async (u: string, o?: RequestInit) => { const { host, pathname } = new URL(u); hosts.push(`${host}${pathname}`); if (`https://${host}` === at && back) return pathname === '/version' ? Response.json({ build: 'f00d', min: null }) : pathname === '/sw.js' ? new Response('self.x = 1;') : new Response('<script type="module" src="/app.js"></script>'); return pathname === '/version' ? Response.json({ app: '2.5.1', build: '2.5.1', min: null }) : web({}, `https://${host}`)(u, o); }) as unknown as typeof fetch; return { hosts, get }; };
+test('while inflite.ai is the older InFlite’s again, a release is looked at where it can be', async () => {
+  const back = given(true), here = given(false); assert.equal(await wrong(moved, { fetch: back.get }), null); assert.ok(back.hosts.includes('2.inflite.ai/v2/signin/start')); assert.equal(await wrong(moved, { fetch: here.get }), null); assert.ok(here.hosts.every((h) => h.startsWith('inflite.ai/')), 'and only then');
+  const c = cloud(), lines: string[] = [], o = { run: c.run, say: (l: string) => { lines.push(l); }, fetch: given(true).get, floors: [], laid: async () => [], check: async (s: typeof site) => s.origin === 'https://2.inflite.ai' ? null : `${s.origin} doesn’t send its service worker.` }; assert.ok(await release(moved, { ...o, ready: async () => [], version: () => 'abc', number: '2.5.2' }), lines.join('\n')); assert.match(lines.join('\n'), /inflite\.ai is the older InFlite’s just now, so this is checked at 2\.inflite\.ai\.[^]*release it with ORIGIN at https:\/\/2\.inflite\.ai/);
+  lines.length = 0; assert.ok(await goBack(moved, { release: '2.5.1', services: Object.fromEntries(SERVICES.map((s) => [s, 'v'])) }, { ...o, number: '2.5.2' }), lines.join('\n')); assert.match(lines.at(-1)!, /^https:\/\/2\.inflite\.ai answers, and is 2\.5\.1 again/);
+  // (an address that doesn't answer at all is this one's to put right)
+  assert.match((await wrong(moved, { fetch: (async (u: string) => { if (u.startsWith('https://inflite.ai/')) throw new Error('reset'); return Response.json({}); }) as unknown as typeof fetch }))!, /^https:\/\/inflite\.ai doesn’t send the app/);
 });
 test('a check that fails once is tried again', async () => {
   assert.equal(await settled(site, { fetch: web({ '/': [status(502)] }) }, { every: 1 }), null); let n = 0; const never = (async () => { n++; return status(502); }) as unknown as typeof fetch; assert.match((await settled(site, { fetch: never }, { tries: 3, every: 1 }))!, /doesn’t send the app/); assert.equal(n, 3);

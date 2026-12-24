@@ -66,8 +66,8 @@ export type Act = 'go' | 'again' | 'answer' | 'notify' | 'switch';
 export function actOf(m: Move): Act | null { return m.parts.some((p) => p.needs === 'answer') ? 'answer' : m.parts.some((p) => p.needs === 'notify') ? 'notify' : (m.id === 'chat' || !!wordsOf(m.id).use) && m.parts.some((p) => p.needs === 'switch') ? 'switch' : m.state === 'stuck' ? 'again' : m.state === 'offered' || m.parts.some((p) => p.needs === 'switch') ? 'go' : null; }
 /** Nothing of it would be brought until something else is put right first: that's the thing to press, and there's no starting without it. */
 export const waitsFirst = (m: Move) => m.state === 'offered' && m.parts.length > 0 && m.parts.every((p) => p.note && !keptFor(p.note));
-/** Whose button is the page's one lime one, given them as they're on the page. */
-export const mainOf = (all: Move[]): MoveId | undefined => all.find(actOf)?.id;
+/** Whose button is the page's one lime one, given them as they're on the page. `taken`: something above them has it. */
+export const mainOf = (all: Move[], taken = false): MoveId | undefined => taken ? undefined : all.find(actOf)?.id;
 
 export function titleOf(m: Move): string {
   if (m.id === 'chat') return chatTitle(m); const w = wordsOf(m.id); return m.state === 'offered' ? w.title : m.state === 'moved' ? apartOf(m) ?? w.here : m.state === 'returning' ? w.undoing ?? `Taking ${w.name} back` : held(m) ? w.during ? `${w.name.charAt(0).toUpperCase()}${w.name.slice(1)} needs a look` : `Moving ${w.name} needs a look` : actOf(m) === 'switch' && w.ready ? w.ready : w.during ?? `Moving ${w.name} here`;

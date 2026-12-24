@@ -8,10 +8,10 @@ const ROOF = join(import.meta.dirname, '../../../email/public/roof'), KEY = 'ifl
 interface Its { pending(): { key: string }[]; destroy(): void }
 let w: World, notes: Notes, last: How | null, there: string[] | null, here: Map<string, 'draft' | 'going' | 'sent'>, down: string | null, drafts: number; beforeEach(() => { w = device(); notes = notesIn(); last = null; there = []; here = new Map(); down = null; drafts = 0; sentThere.value = {}; });
 /** The older Mail's page opened on this device, with a connection, and what it sent. */
-async function opens(): Promise<string[]> {
+async function opens(/** its answers are lost once it's saved a draft */ lost?: (id: string) => void): Promise<string[]> {
   const { createOutbox } = await import(join(ROOF, 'outbox.js')) as { createOutbox(c: object): Its }, { createStore } = await import(join(ROOF, 'store.js')) as { createStore(o: object): object }, sent: string[] = [];
-  const o = createOutbox({ store: createStore({ access: 'ok' }), api: { sent: async () => ({ sent: there ?? [] }), saveDraft: async (b: { id: string }) => ({ id: b.id, revision: 'r1' }), sendDraft: async (_: string, key: string) => { sent.push(key); there = [...there ?? [], key]; } }, fw: { session: { user: { id: MAYA } }, toast: () => null } });
-  await new Promise((r) => setTimeout(r, 60)); assert.deepEqual(o.pending(), []); o.destroy(); return sent;
+  const o = createOutbox({ store: createStore({ access: 'ok' }), api: { sent: async () => ({ sent: there ?? [] }), saveDraft: async (b: { id: string }) => { if (lost) { lost(b.id); throw new Error('no answer'); } return { id: b.id, revision: 'r1' }; }, sendDraft: async (_: string, key: string) => { sent.push(key); there = [...there ?? [], key]; } }, fw: { session: { user: { id: MAYA } }, toast: () => null } });
+  await new Promise((r) => setTimeout(r, 60)); if (!lost) assert.deepEqual(o.pending(), []); o.destroy(); return sent;
 }
 const ask: Ask = async ({ ids, keys }): Promise<AnswerOf<'mail.left'>> => { if (down) throw new CallFailed(down as 'offline'); return { here: ids.flatMap((id) => here.has(id) ? [{ id, state: here.get(id)! }] : []), there: there && keys.filter((k) => there!.includes(k)) }; };
 const no = async () => { throw new Error('not asked for'); }, ways: Ways = { look: async () => ({ account: MAYA, on: true }), send: no, seen: async () => {}, find: async () => null, make: no, file: no, attach: no, draft: async (id) => { drafts++; here.set(id, 'draft'); }, chat: null, fitness: null, goal: null };
@@ -37,6 +37,10 @@ test('the older Mail had saved a draft of it too: whichever of the two is sent, 
   const twin = 'g1_d1234567'; queue({ draftId: 'd1234567' }); await comes(); const [id] = [...here.keys()]; await leaving(twin, WHO, notes, ask); assert.equal(await look(MAYA, notes, ask), false, 'the one here is still a draft'); assert.equal(await stands(), 'draft');
   await assert.rejects(leaving(id!, WHO, notes, ask), { code: 'cannot', message: TWIN }); assert.ok(await leaving(twin, WHO, notes, ask), 'asked for again, it’s the same one'); assert.deepEqual(await opens(), []);
   queue({ draftId: 'd1234567' }); await back(twin, WHO, notes); assert.ok(await leaving(id!, WHO, notes, ask)); await assert.rejects(leaving(twin, WHO, notes, ask), { message: TWIN });
+});
+test('the older Mail had saved one and never heard so: it’s known by the queue’s own name, and only one of the two is sent', async () => {
+  let saved = ''; queue(); await opens((id) => { saved = id; }); assert.equal(saved, KEY); assert.doesNotMatch(w.small.getItem(Q)!, /draftId/); await comes(); const [id] = [...here.keys()];
+  assert.ok(await leaving(`g1_${saved}`, WHO, notes, ask)); await assert.rejects(leaving(id!, WHO, notes, ask), { code: 'cannot', message: TWIN }); assert.deepEqual(await opens(), []);
 });
 test('one that didn’t go after all, or was taken back, waits there as it did', async () => {
   const id = await begun(), was = JSON.parse(w.small.getItem(Q)!) as object; await (await leaving(id, WHO, notes, ask))!(); assert.deepEqual(JSON.parse(w.small.getItem(Q)!), was); await leaving(id, WHO, notes, ask); await back(id, WHO, notes); assert.deepEqual(JSON.parse(w.small.getItem(Q)!), was); assert.deepEqual(await opens(), [KEY]);

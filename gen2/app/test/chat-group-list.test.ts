@@ -42,6 +42,12 @@ test('a friend who comes across with the same key is the same person, with anoth
   w.keys.set(TOM, [tom]); w.gen1.set(TOM, 'tom9'); await w.enter(TOM); await maya.look(); await maya.look(); assert.equal(state(maya, id), 'right'); assert.deepEqual(await who(maya, id), [ADA, MAYA, TOM]); assert.deepEqual(maya.groups.warned.value, []); assert.ok('to' in await maya.groups.toward(id));
   const them = await device(w, TOM); assert.equal(state(them, id), 'right'); assert.deepEqual(await who(them, id), [ADA, MAYA, TOM]); maya.stop(); them.stop();
 }));
+test('one who’s taken out again before they came is still that friend, and so they are if they come after all', () => run([MAYA, ADA], async (w) => {
+  const tom = await newKey(), old = 'old_tom9'; w.keys.set(TOM, [tom]); w.gen1.set(TOM, 'tom9'); await w.enter(TOM); const id = newId('cht'); await w.pair(MAYA, TOM); await w.pair(MAYA, ADA); await w.DB.batch([w.DB.prepare("INSERT INTO chats (id, kind, name, runs, list, made, last, was) VALUES (?1, 'group', 'Cousins', ?2, 0, 1, 1, 'g9')").bind(id, MAYA), ...[MAYA, TOM, ADA].map((a) => w.DB.prepare('INSERT INTO members (chat, account, joined, "read") VALUES (?1, ?2, 1, 1)').bind(id, a))]);
+  const maya = await device(w, MAYA), right = async (as: string) => { await maya.look(); await maya.look(); assert.equal(state(maya, id), 'right', as); assert.deepEqual(await who(maya, id), [ADA, MAYA, as].sort()); assert.deepEqual(maya.groups.warned.value, []); assert.ok('to' in await maya.groups.toward(id), as); }; await right(TOM);
+  assert.ok((await w.t.call(w.system(TOM), 'chat.remove', { body: { never: true } })).ok); await right(old);
+  w.keys.set('acc_tom2', [tom]); w.gen1.set('acc_tom2', 'tom9'); await w.enter('acc_tom2'); await right('acc_tom2'); maya.stop();
+}));
 test('with another key it’s asked about, and nothing’s sent until it’s been said yes to', () => run([MAYA], async (w) => {
   const tom = await newKey(), old = 'old_tom9'; await w.DB.prepare('INSERT INTO people (account, name, "key", gen1, made) VALUES (?1, ?2, ?3, ?4, 1)').bind(old, 'Tom', tom.key, 'tom9').run(); const pair = await w.pair(MAYA, old), maya = await device(w, MAYA); assert.ok('to' in await maya.groups.toward(pair)); w.gen1.set(TOM, 'tom9'); await w.enter(TOM, await newKey());
   await maya.look(); assert.deepEqual(maya.groups.warned.value, [TOM]); assert.deepEqual(await maya.groups.toward(pair), { why: 'key' }); await maya.groups.agree(TOM); assert.deepEqual(maya.groups.warned.value, []); assert.ok('to' in await maya.groups.toward(pair)); maya.stop();

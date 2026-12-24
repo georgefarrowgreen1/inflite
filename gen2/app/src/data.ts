@@ -110,6 +110,8 @@ export const flush = async (): Promise<void> => { await Promise.all([shop.flush(
 const CHATS = 'inflite2-chat-', chatStore = async () => (await load.quietly(() => import('./chat/store.ts'))).chatsHere; let was: string | undefined, leaving = false;
 /** How many things signing out would lose, whatever they're waiting for. */
 export const unsent = async (): Promise<number> => { const who = me.peek()?.account, n = await shop.unsent() + await (uploading ?? (filed.has('going') ? async () => (await load.quietly(() => import('./parts/uploads.ts'))).left() : async () => 0))().catch(() => 1); return who ? n + await chatStore().then((c) => c.unsent(who)).catch(() => 1) : n; };
+/** Which of those are only half written, by name: nothing sends them (parts/half.ts). */
+export const { half } = shop;
 /** (parts/uploads.ts says how many are still to go up, once it's loaded) */
 let uploading: (() => Promise<number>) | null = null; export const countUploads = (left: () => Promise<number>) => { uploading = left; };
 /** Signs this device out for good, once the server has. */
@@ -183,6 +185,8 @@ export function useRoute<N extends RouteName>(name: N, ask: Ask<N> | null, o: Ro
   const held = data === undefined && o.hold ? last.current : data;
   return { data: held, error: at?.error.value ?? null, waiting: !!at && held === undefined && at.waiting.value, stale: at ? at.stale.value || held !== data : false, at: at?.at.value ?? 0, refresh: at ? at.refresh : async () => {} };
 }
+/** What this device has of an answer, however it came by it. It's never asked for by this. */
+export function useHad<N extends RouteName>(name: N, ask: Ask<N> | null): { data: AnswerOf<N> | undefined; at: number } { const key = ask && keyOf(name, ask), had = useMemo(() => ask && shop.route(name, ask as Ask<N> & Extra), [key]); return { data: had?.data.value, at: had?.at.value ?? 0 }; }
 /** One answer now, for something that isn't drawing it: checked with InFlite, or this device's own copy when there's no connection. */
 export async function answer<N extends RouteName>(name: N, ask: Ask<N>): Promise<{ data: AnswerOf<N>; old: boolean }> {
   const at = shop.route(name, ask as Ask<N> & Extra); await at.refresh(); const data = at.data.peek(); if (data === undefined) throw at.error.peek() ?? new CallFailed('broken'); return { data, old: at.stale.peek() };

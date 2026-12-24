@@ -15,7 +15,7 @@ export interface Activity { id: string; sport: string; /** the file didn't say w
 /** What a file is written from: one that was read, or `asActivity`'s. */
 export type Finished = Omit<Activity, 'id' | 'guessed' | 'file'>;
 /** What the sums need of a recording. */
-export type Recording = Pick<Activity, 'sport' | 's'> & { indoor?: boolean; raw?: { type: string } };
+export type Recording = Pick<Activity, 'sport' | 's'> & { indoor?: boolean; raw?: { type: string }; /** over ten seconds with nothing read is always a stop, as 1.0 has it, however far on it was at the end */ stops?: boolean };
 export type SumKind = 'power' | 'hr' | 'pace' | 'time';
 /** An activity's figures, worked out with these numbers of theirs. */
 export interface Sum { secs: number; moving: number; dist: number; ascent: number; ftp: number; lthr: number; runPace: number; css: number; /** what its stress was found from; null when there was nothing */ kind: SumKind | null;
@@ -105,8 +105,10 @@ export function mondayOf(t: number): number;
 export const CURVE: number[];
 export const EASY_IF: { [sport: string]: number | undefined };
 /** The samples as one a second, NaN where nothing was read. */
-export function perSecond(a: Recording): { moving: Uint8Array } & { [K in 'pwr' | 'hr' | 'cad' | 'spd' | 'ele' | 'dist']?: Float64Array };
+export function perSecond(a: Recording): { moving: Uint8Array; /** where it moved on with nothing read */ unread: Uint8Array } & { [K in 'pwr' | 'hr' | 'cad' | 'spd' | 'ele' | 'dist']?: Float64Array };
 export function movingOf(a: Recording): number;
+/** Whether anyone goes at that many metres a second, or, for `average`, goes at it from start to finish. */
+export function couldBe(mps: number, sport: string | null | undefined, average?: boolean): boolean;
 export function summarise(a: Recording, numbers?: Thresholds): Sum;
 /** The same figures for new numbers, without the file. */
 export function rescale<S extends Partial<Sum> | null | undefined>(sum: S, numbers: Required<Pick<Thresholds, 'ftp' | 'lthr' | 'runPace' | 'css'>>, sport: string): S;

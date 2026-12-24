@@ -41,7 +41,7 @@ test('when this device is full, what’s waiting goes by itself once there’s r
 test('what signing out would lose counts what’s waiting for an answer, mail and drafts too', async () => {
   const { server, t } = await signed(); assert.equal(await t.unsent(), 0); server.refuse = (n) => n === 'items.make' ? new CallFailed('not_allowed', 'You can look at this space, but not change it.') : undefined;
   t.items.make(note('<p>Two hours</p>')); await until(() => t.problems.value.length); assert.equal(t.waiting.value, 0); assert.equal(await t.unsent(), 1);
-  await t.kept.set('mail.post', [{ key: 'a', do: 'send' }, { key: 'b', do: 'draft' }]); await t.kept.set('draft:doc_x', { now: { body: 'x' } }); await t.kept.set('mail.keys', false); assert.equal(await t.unsent(), 4); await t.kept.set('route.draft', { at: 1 }); assert.equal(await t.unsent(), 5, 'a route being planned is one'); await t.kept.set('route.draft', undefined);
+  await t.kept.set('mail.post', [{ key: 'a', do: 'send' }, { key: 'b', do: 'draft' }]); await t.kept.set('draft:doc_x', { now: { body: 'x' } }); await t.kept.set('mail.keys', false); assert.equal(await t.unsent(), 4); await t.kept.set('route.draft', { at: 1 }); assert.equal(await t.unsent(), 5, 'a route being planned is one'); await t.kept.set('draft:pacing', { rac_a: {} }); assert.equal(await t.unsent(), 6); assert.deepEqual((await t.half()).sort(), ['draft:doc_x', 'route.draft'], 'nothing sends those two: they’re only half written'); await t.kept.set('draft:pacing', undefined); await t.kept.set('route.draft', undefined);
 });
 test('a sign-in ended elsewhere: unsent mail and drafts wait for the same person, and are never anyone else’s', async () => {
   const server = core(), db = memoryDb(), { t } = await signed(server, db), mail = [{ key: 'k', at: 1, do: 'send', draft: { id: 'msg_1', text: 'All of my words' } }], draft = { was: {}, now: { body: 'x' } };
@@ -74,6 +74,49 @@ test('what an older version kept is carried into this one’s shape, unsent chan
   const w = reshaped(1, was); await db.write(w); assert.ok(SHAPE >= 2); const server = core(), t = browser(server, db).tab(); await t.signedIn(person()); assert.deepEqual([await t.kept.get('mail.post'), await t.kept.get('device'), (await db.all('keys')).length], [[{ key: 'k' }], 1, 2]); await t.flush(); assert.equal(server.items.get(op.id)?.title, 'Post the parcel');
   assert.deepEqual(reshaped(SHAPE, was), [], 'nothing to do for what’s in this shape already');
 });
+/** Changed here with no connection, then sent; and stopped just as it has left the queue, before anyone's been told what it came to. `t` is where it was changed, `s` where it's sent from.
+ *  `old`: that one is an earlier release, which writes down nothing about it. `deaf`: neither hears the other from then on. */
+async function leaving(o: { two?: boolean; made?: boolean; old?: boolean; deaf?: boolean; removed?: boolean } = {}) {
+  const server = core(), base = memoryDb(), g = gate(), said: string[] = [], waits: (() => void)[] = []; let armed = false, shut = false, passed = false;
+  const db: Db = { ...base, write: async (w, c) => { await base.write(o.old ? w.filter((x) => x.key !== 'came') : w, c); if (armed && w.some((x) => x.in === 'items')) { armed = false; shut = true; } }, all: async (x) => { if (shut && x === 'queue') { shut = false; await g.held; } return base.all(x); } };
+  // (the two seconds an undo waits for word are over when `pass` says so, and no sooner)
+  const more = { say: (x: string) => { said.push(x); }, later: (go: () => void, ms: number) => { if (ms === 2000 && !passed) waits.push(go); else setTimeout(go, Math.min(ms, 5)); } }, pass = () => { passed = true; for (const go of waits.splice(0)) go(); };
+  const b = browser(server, db), t = b.tab(more), s = o.two ? b.tab(more) : t; for (const x of new Set([t, s])) await x.signedIn(person());
+  let id: string; if (o.made) { server.net = 'down'; id = t.items.make(post).id; } else { id = (await t.items.make(post).saved).id; await rest(); server.net = 'down'; if (!o.removed) await t.items.change(id, { data: { due: '2026-12-24' } }).kept; }
+  const c = o.removed ? t.items.remove(id) : t.items.change(id, { title: 'Post both' }), one = async () => { const [x, ...more] = await queued(base); return !!x && !more.length && !x.loose && x.merged === (o.removed ? 1 : 2); }; await c.kept; await until(one); await rest();
+  b.quiet = !!o.deaf; server.net = 'up'; armed = true; void s.flush(); await until(async () => !(await queued(base)).length);
+  /** everything's sent, from whichever tab or a new one */ const end = async (x = t) => { pass(); await until(async () => { await x.flush(); return !(await queued(base)).length; }); await rest(); };
+  return { server, base, b, t, id, c, said, free: g.free, waits, pass, end, more, is: () => { const i = server.items.get(id); return i && [i.title, (i.data as { due?: string }).due]; } };
+}
+for (const two of [false, true]) for (const made of [true, false]) {
+  const how = `${made ? 'made and changed' : 'changed twice'}, and sent from ${two ? 'another tab' : 'here'}`, was = ['Post the parcel', made ? undefined : '2026-12-24'];
+  test(`undo as it’s being sent takes back that change alone: ${how}`, async () => {
+    const w = await leaving({ two, made }), u = w.c.undo(); await until(async () => (await queued(w.base)).length); w.free(); await u; await w.end(); assert.deepEqual(w.is(), was); assert.equal(w.t.item(w.id).item.value?.title, 'Post the parcel'); assert.deepEqual(w.said, []);
+  });
+  test(`and when this closes before anything’s said, whoever opens it next does it: ${how}`, async () => {
+    const w = await leaving({ two, made }); void w.c.undo().catch(() => {}); await until(async () => (await queued(w.base)).length); const next = browser(w.server, w.base).tab(w.more); await next.start(); await w.end(next); assert.deepEqual(w.is(), was); assert.equal(next.item(w.id).item.value?.title, 'Post the parcel'); assert.deepEqual(w.said, []); w.free();
+  });
+}
+test('sent from a tab with an earlier release: undo waits for its word, and takes back that change alone', async () => {
+  for (const made of [true, false]) { const w = await leaving({ two: true, made, old: true }), u = w.c.undo(); await until(() => w.waits.length); w.free(); await u; await w.end(); assert.deepEqual(w.is(), ['Post the parcel', made ? undefined : '2026-12-24']); assert.deepEqual(w.said, []); }
+});
+test('and when its word never comes: everything stays as it was sent, here too, and it’s said', async () => {
+  for (const made of [true, false]) { const w = await leaving({ two: true, made, old: true, deaf: true }), u = w.c.undo(); w.free(); await until(() => w.waits.length); w.pass(); await assert.rejects(u, { message: '“Post both” couldn’t be put back. Look in its history, or in the Bin.' }); await w.end(); assert.deepEqual(w.is(), ['Post both', made ? undefined : '2026-12-24']); assert.equal(w.t.item(w.id).item.value?.title, 'Post both'); assert.equal(w.server.log.at(-1)!.name, made ? 'items.make' : 'items.change'); }
+});
+test('an undo that an earlier release left in the queue never takes back more than was asked', async () => {
+  for (const [merged, title, words] of [[1, 'Post the parcel', 0], [2, 'Post both', 1], [0, 'Post both', 1]] as const) {
+    const server = core(), db = memoryDb(), said: string[] = [], { t } = await signed(server, db), { id } = await t.items.make(post).saved, { journal, item } = await t.items.change(id, { title: 'Post both' }).saved, from = { ...item!, title: 'Post the parcel' }; await rest();
+    await db.write([{ in: 'meta', key: 'came', put: merged ? [{ n: '000001797000000.abcdef', merged, version: item!.version, journal }] : [] }, { in: 'queue', key: '000009797000000.abcdef', put: { n: '000009797000000.abcdef', id, did: 'undo', at: 1, by: 'acc_ada', of: '000001797000000.abcdef', to: from, merged: 1, tries: 0, state: 'waiting' } }]);
+    const next = browser(server, db).tab({ say: (x) => { said.push(x); } }); await next.start(); await next.flush(); await until(() => !next.waiting.value); assert.equal(server.items.get(id)?.title, title); assert.equal(next.item(id).item.value?.title, title); assert.equal(said.length, words);
+  }
+});
+test('something removed as it’s being sent comes back, from another tab too, and with its answer lost', async () => {
+  for (const two of [false, true]) for (const lost of [false, true]) { const w = await leaving({ two, removed: true }), u = w.c.undo(); await until(async () => (await queued(w.base)).length); if (lost) w.server.net = 'lost'; w.free(); await u; await rest(); w.server.net = 'up'; await w.end(); assert.deepEqual(w.is(), ['Post the parcel', undefined], `${two} ${lost}`); assert.equal(w.t.item(w.id).item.value?.title, 'Post the parcel'); assert.deepEqual(w.said, []); }
+});
+test('undo whose own answer is lost, with this closed since, is done once; and pressed twice it’s one undo', async () => {
+  const w = await leaving({ made: true }); w.server.net = 'lost'; void w.c.undo().catch(() => {}); void w.c.undo().catch(() => {}); await until(async () => (await queued(w.base)).length === 1); w.free(); await until(async () => (await queued(w.base)).some((o) => o.sent)); await until(() => w.server.items.get(w.id)?.title === 'Post the parcel');
+  const next = browser(w.server, w.base).tab(w.more); await next.start(); w.server.net = 'up'; await w.end(next); assert.deepEqual(w.is(), ['Post the parcel', undefined]); assert.equal(w.server.log.length, 2); assert.deepEqual(w.said, []);
+});
 test('two tabs, a line that comes and goes, and a slow disk: everything ends as it was last left, and nobody’s asked anything', async () => {
   for (let round = 1; round <= 12; round++) {
     let seed = round * 7919, n = 0; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647, pick = <T>(a: T[]) => a[Math.floor(rnd() * a.length)]!, slow = () => rnd() < .3 ? rest(rnd() * 3) : undefined, server = core(), base = memoryDb(), want = new Map<string, string | null>();
@@ -84,7 +127,7 @@ test('two tabs, a line that comes and goes, and a slow disk: everything ends as 
       const id = pick(there); await until(() => t.item(id).item.value?.title === want.get(id)); if (r < .3) { t.items.remove(id); want.set(id, null); continue; }
       const c = t.items.change(id, { title }); if (r < .7) want.set(id, title); else { if (rnd() < .5) await rest(rnd() * 8); await c.undo(); }
     }
-    server.net = 'up'; await until(async () => { await tabs[0]!.flush(); return !(await base.all('queue')).length; }); await rest(); assert.deepEqual([...want.keys()].map((id) => server.items.get(id)?.title ?? null), [...want.values()], `round ${round}`); for (const t of tabs) assert.deepEqual([t.unwritten.value, t.waiting.value, t.problems.value.length], [0, 0, 0], `round ${round}`);
+    server.net = 'up'; await until(async () => { await tabs[0]!.flush(); return !(await base.all('queue')).length; }); await until(() => tabs.every((t) => !t.unwritten.value && !t.waiting.value)); await rest(); assert.deepEqual([...want.keys()].map((id) => server.items.get(id)?.title ?? null), [...want.values()], `round ${round}`); for (const t of tabs) assert.deepEqual([t.unwritten.value, t.waiting.value, t.problems.value.length], [0, 0, 0], `round ${round}`);
   }
 });
 

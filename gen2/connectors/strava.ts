@@ -10,7 +10,7 @@ import { clip, cursorOf, textOf } from './lib/text.ts';
 import { DAY, dayOf, iso } from './lib/time.ts';
 
 interface Activity { id: number; name?: string; sport_type?: string; type?: string; start_date: string; moving_time?: number; elapsed_time?: number; distance?: number; total_elevation_gain?: number; average_watts?: number; weighted_average_watts?: number; max_watts?: number; /** false: Strava worked the watts out for itself */ device_watts?: boolean; average_heartrate?: number; max_heartrate?: number; average_cadence?: number; device_name?: string; trainer?: boolean; external_id?: string | null }
-interface Cursor { /** the first reading, of everything: the next page of it */ at?: number; /** it's been done. (Before 2.4 it went back two years, so one without this is read again, once) */ all?: 1; marks?: Marks }
+interface Cursor { /** the first reading, of everything: the next page of it */ at?: number; /** the same until their Fitness is here, which is of two years: since when, and how far it's got */ from?: number; page?: number; /** all of it's been read, and not only two years, which happens once, when their Fitness is here */ all?: 1; marks?: Marks }
 const API = 'https://www.strava.com/api/v3', PAGE = 200, FIRST = Date.UTC(2000, 0, 1), QUARTER = 15 * 60e3;
 const sport = (a: Activity): Sport => { const t = a.sport_type ?? a.type ?? ''; return /Ride|Handcycle|Velomobile/.test(t) ? 'ride' : /Run/.test(t) ? 'run' : /Swim/.test(t) ? 'swim' : /^(Walk|Hike)$/.test(t) ? 'walk' : /Row/.test(t) ? 'row' : /WeightTraining|Workout|Crossfit/.test(t) ? 'strength' : 'other'; };
 /** One InFlite sent carries its item's id, so it's known when it comes back. (The first generation marked its own the same way, with ids that aren't items'.) */
@@ -59,15 +59,16 @@ export default connector({
   id: 'strava', name: 'Strava', kind: 'rides', gives: 'Rides, runs and swims you’ve recorded',
   // (Strava wants its scopes in one piece, with commas; and `force`, or someone who left a box unticked is never shown it again)
   signIn: oauth({ authorize: 'https://www.strava.com/oauth/authorize', token: 'https://www.strava.com/oauth/token', revoke: 'https://www.strava.com/oauth/revoke', scopes: ['read,activity:read_all,activity:write'], id: 'STRAVA_ID', secret: 'STRAVA_SECRET', extra: { approval_prompt: 'force' }, pkce: false }),
-  reads: ['activity'], hosts: ['www.strava.com'], every: 15,
+  reads: ['activity'], hosts: ['www.strava.com'], every: 30, asks: true,
   async who({ api }) { const { body: a } = await json<{ firstname?: string; lastname?: string }>(api, `${API}/athlete`); return [a.firstname, a.lastname].filter(Boolean).join(' ') || 'Strava'; },
   async pull({ since, api }) {
     const c = cursorOf<Cursor>(since), list = async (after: number, page: number) => (await json<Activity[]>(api, `${API}/athlete/activities?after=${Math.floor(after / 1000)}&page=${page}&per_page=${PAGE}`)).body;
     // (a page may come short with more behind it, so only an empty one is the end)
-    if (!c.all) { const at = c.at ?? 1, marks = c.marks ?? {}, all = await list(FIRST, at), more = all.length > 0; return { items: found(all), cursor: JSON.stringify(more ? { at: at + 1, marks } : { all: 1, marks }), ...(more ? { more: true } : {}) }; }
+    if (!api.fitness && !c.marks) { const from = c.from ?? +api.now - 730 * DAY, page = c.page ?? 1, all = await list(from, page), more = all.length > 0; return { items: found(all), cursor: JSON.stringify(more ? { from, page: page + 1 } : { marks: {} }), ...(more ? { more: true } : {}) }; }
+    if (api.fitness && !c.all) { const at = c.at ?? 1, marks = c.marks ?? {}, all = await list(FIRST, at), more = all.length > 0; return { items: found(all), cursor: JSON.stringify(more ? { at: at + 1, marks } : { all: 1, marks }), ...(more ? { more: true } : {}) }; }
     const from = Math.floor(+api.now / DAY) * DAY - 14 * DAY, all: Activity[] = []; for (let page = 1; page < 10; page++) { const some = await list(from, page); all.push(...some); if (some.length < PAGE) break; }
     // (one that started on the first day looked at may have ended the day before in UTC, so that day says nothing about what has gone)
-    const d = await differing(c.marks, found(all), dayOf(from + DAY)); return { items: d.items, gone: d.gone, cursor: JSON.stringify({ all: 1, marks: d.marks }) };
+    const d = await differing(c.marks, found(all), dayOf(from + DAY)); return { items: d.items, gone: d.gone, cursor: JSON.stringify({ ...(c.all ? { all: 1 } : {}), marks: d.marks }) };
   },
   /** Strava gives no files, only each activity's samples. `starts` is when its list said it began, which saves asking. */
   async record({ ref, starts, api }: { ref: string; starts?: string; api: Api }) {

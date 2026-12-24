@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "InFlite",
-  "version": "2.4.2",
+  "version": "2.5.1",
   "description": "Everything InFlite’s own app does, it does through this. A write may carry an Idempotency-Key, so that sending it twice does it once. An edit carries the version it was looking at; one that’s out of date gets `changed_elsewhere` and the current version."
  },
  "servers": [
@@ -6904,6 +6904,9 @@
             ]
            }
           },
+          "moves": {
+           "type": "boolean"
+          },
           "waiting": {
            "type": "object",
            "properties": {
@@ -7103,6 +7106,9 @@
              "n"
             ]
            }
+          },
+          "moves": {
+           "type": "boolean"
           },
           "waiting": {
            "type": "object",
@@ -7516,6 +7522,14 @@
     "security": [
      {
       "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "rides:read"
+      ]
      }
     ],
     "x-guests": false
@@ -14466,11 +14480,21 @@
   "/v2/fitness": {
    "get": {
     "operationId": "fitness.get",
-    "summary": "Your training today: how you are, what’s planned, and your numbers",
+    "summary": "Your training today: how you are, what’s planned, and your numbers. If `home` isn’t `here`, your training is in the older InFlite and this is empty for that reason, not because nothing’s been done: read_training_week has it",
     "tags": [
      "fitness"
     ],
-    "parameters": [],
+    "parameters": [
+     {
+      "name": "look",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "const": "1"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "description": "Done",
@@ -14486,6 +14510,9 @@
             "moving",
             "older"
            ]
+          },
+          "note": {
+           "type": "string"
           },
           "settings": {
            "type": "object",
@@ -16508,6 +16535,9 @@
             "moving",
             "older"
            ]
+          },
+          "note": {
+           "type": "string"
           },
           "settings": {
            "type": "object",
@@ -41870,6 +41900,10 @@
          },
          "sign": {
           "type": "boolean"
+         },
+         "older": {
+          "type": "string",
+          "pattern": "^[\\w-]{8,64}$"
          }
         }
        }
@@ -57419,6 +57453,9 @@
      },
      "sign": {
       "type": "boolean"
+     },
+     "older": {
+      "type": "string"
      },
      "came": {
       "type": "string"

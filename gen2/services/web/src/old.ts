@@ -5,8 +5,12 @@ import { RELEASE } from './openapi.ts';
 
 /** Every address this answers at: `ORIGIN`, then those in `ALSO`. */
 export const oursOf = (env: Pick<Env, 'ORIGIN' | 'ALSO'>) => [env.ORIGIN ?? 'https://2.inflite.ai', ...(env.ALSO ?? '').split(',').map((s) => s.trim()).filter(Boolean)];
-/** The address people should be at, once the one they're used to only sends them on: null while it doesn't. */
-export const movedTo = (env: Pick<Env, 'ORIGIN' | 'SEND_ON'>): string | null => env.SEND_ON === '1' ? env.ORIGIN ?? null : null;
+/** The address people should be at, once the one they're used to only sends them on: null while it doesn't, and while that address isn't this InFlite's.
+ *  It can be given back in seconds, when no release could stop this in time, and whoever was sent there then would find the first InFlite. So it's asked: here `/version` gives its build as its `app` too (`old`, below), and there it doesn't. */
+export async function movedTo(env: Pick<Env, 'ORIGIN' | 'SEND_ON'>): Promise<string | null> {
+  if (env.SEND_ON !== '1' || !env.ORIGIN) return null;
+  try { const r = await fetch(`${env.ORIGIN}/version`, { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(2500) }), is = r.ok ? await r.json() as { app?: unknown; build?: unknown } | null : null; return typeof is?.app === 'string' && is.app === is.build ? env.ORIGIN : null; } catch { return null; }
+}
 /** inflite.ai, where the first generation was: staging's, then the one a test gives itself. */
 const HOME = new Set(['inflite.ai', '1.2-next.inflite.ai', 'home.localhost']);
 /** Whether that's where they are. (`own` is only ever one of ours, so until that address is, nobody's there) */

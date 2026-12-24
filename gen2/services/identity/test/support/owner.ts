@@ -16,8 +16,8 @@ export const logged = async (w: World) => (await w.db.prepare('SELECT say FROM o
 export const told = (r: Reply, account: string) => r.ok ? (r.tell ?? []).filter((t) => t.account === account) : [];
 export const letterOf = (r: Reply) => r.ok ? (r.body as { post?: BodyOf<'mail.notice'> }).post : undefined;
 export const help = async (w: World, sys: Actor, account: string, bare = false) => { const r = await w.t.call(sys, 'identity.help', { body: { account, bare } }), b = await did<{ sent: string | null; url?: string; ready: string; expires: string; told: number }>(Promise.resolve(r)); return { r, ...b, post: letterOf(r) }; };
-/** Uses a way in, as a browser with nobody signed in would. */
-export const use = (w: World, id: string, code: string) => w.t.call(null, 'signin.back', { params: { id }, body: { code, device: 'A new phone', zone: 'Europe/London' } });
+/** Uses a way in, as a browser with nobody signed in would. `key`: what that page calls its asking. `as`: a browser that has a sign-in. */
+export const use = (w: World, id: string, code: string, key?: string, as: Actor | null = null) => w.t.call(as, 'signin.back', { params: { id }, body: { code, device: 'A new phone', zone: 'Europe/London' }, key });
 export const parts = (s: string) => { const at = s.slice(s.indexOf('#') + 1), dot = at.indexOf('.'); return [at.slice(0, dot), at.slice(dot + 1)] as [string, string]; };
 export const nowOn = (w: World, id: string) => w.db.prepare('UPDATE backs SET ready = ? WHERE id = ?').bind(Date.now() - 1, id).run();
 export { resolved };

@@ -1,7 +1,7 @@
 // What whoever runs InFlite reads about the people here, and about the older one: apart from how it looks.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { FirstLook, Move, PARTS, PersonRow, stillThere, type Part } from '@inflite/contract';
-import * as l from '../src/parts/looking-after.ts';
+import { addressSaid } from '../src/parts/coming-back.ts'; import * as l from '../src/parts/looking-after.ts';
 
 const now = Date.parse('2027-03-04T14:02:00Z'), c = { now, zone: 'Europe/London' }, days = (n: number) => new Date(now + n * 864e5).toISOString();
 const person = (x: Partial<PersonRow> = {}): PersonRow => PersonRow.parse({ account: 'acc_tom', name: 'Tom', role: 'member', email: 'tom@post.example', state: 'here', made: '2026-12-01T09:00:00Z', used: days(0), devices: 2, apps: 0, back: { passkeys: 1, recovery: true, trusted: 2, email: true }, ...x }), none = { passkeys: 0, recovery: false, trusted: 0, email: false };
@@ -49,10 +49,11 @@ test('and what did happen is what InFlite answered: when it works, and how far w
 });
 test('signing someone out says how they’d get in again, and never promises a passkey they haven’t got', () => {
   assert.equal(l.endSaid(person()), 'On 2 devices. They can sign in again with their passkey.'); assert.match(l.endSaid(person({ devices: 1, back: { ...none, recovery: true, trusted: 1 } })), /^On 1 device\. They have no passkey, so to get in again they’d use a recovery key or 1 person they trust\.$/); assert.match(l.endSaid(person({ back: none })), /they’d need a link from you/);
+  assert.equal(l.endSaid(person({ apps: 1 })), 'On 2 devices and 1 app. They can sign in again with their passkey.'); assert.equal(l.onSaid(person({ devices: 0, apps: 2 })), 'On 2 apps', 'an app can get in with no device there'); assert.equal(l.onSaid(person({ devices: 0 })), '');
 });
 test('removing someone says the day, what goes and who’s told, and someone who never came goes at once', () => {
   assert.deepEqual(l.removeSaid(person(), c), ['Tom’s account will be deleted on 18 March, with everything in it. Things they shared stay with the people they shared them with.', 'They’ll be emailed, and you can change your mind until then.']);
-  assert.match(l.removeSaid(person({ back: { ...none, passkeys: 1 } }), c)[1]!, /^They’re told on their devices/); assert.match(l.removeSaid(person({ devices: 0, back: none }), c)[1]!, /tell them yourself\. You can change your mind until then\.$/); assert.match(l.removeSaid(person({ state: 'waiting' }), c)[0]!, /has never come here, so this goes at once/);
+  assert.match(l.removeSaid(person({ back: { ...none, passkeys: 1 } }), c)[1]!, /^They’re told on their devices/); assert.match(l.removeSaid(person({ devices: 0, back: none }), c)[1]!, /tell them yourself\. You can change your mind until then\.$/); assert.match(l.removeSaid(person({ state: 'waiting' }), c)[0]!, /has never come here, so this goes at once/); assert.match(l.removeSaid(person({ state: 'waiting' }), c)[1]!, /^What they’d said to friends there stays in those friends’ chats\./);
 });
 test('keeping someone says they’re told, but for one who never came and doesn’t know', () => {
   assert.match(l.keepSaid(person({ state: 'leaving', leaves: days(3) }))[0]!, /and they’re told\.$/); assert.match(l.keepSaid(person({ state: 'leaving', leaves: days(3), used: null, devices: 0 })).join(' '), /never come here, so they aren’t told\. .*deleted theirs in the older InFlite/);
@@ -73,7 +74,7 @@ test('what’s done is what isn’t left, and nothing is when it couldn’t be a
   for (const { say } of stillThere([], [])) assert.ok(l.doneOf(first()).includes(say.split(':')[0]!), say);
 });
 test('bringing people: how many, what it means, and why someone couldn’t be', () => {
-  assert.equal(l.bringSaid(first()), null); assert.match(l.bringSaid(first({ waiting: { found: 3, brought: 1, stuck: [] } }))!, /^3 people are only in the older InFlite\. This makes them all ready here\. They aren’t told, and nothing there changes\.$/); assert.match(l.bringSaid(first({ waiting: { found: 1, brought: 1, stuck: [] } }))!, /^1 person is .* makes them ready/);
+  assert.equal(l.bringSaid(first()), null); assert.match(l.bringSaid(first({ waiting: { found: 3, brought: 1, stuck: [] } }))!, /^3 people are only in the older InFlite\. This makes them all ready here\. They aren’t sent anything, but the older InFlite will show each of them a sign-in by InFlite 2\.$/); assert.match(l.bringSaid(first({ waiting: { found: 1, brought: 1, stuck: [] } }))!, /^1 person is .* makes them ready .* will show them a sign-in by InFlite 2\.$/);
   const older = { part: 'older', n: 2, say: '2 people’s names and old Chat keys are only in the older InFlite.' }; assert.equal(l.bringSaid(first({ left: [older] })), `${older.say} This copies them here, still locked. Nothing there changes.`);
   assert.equal(l.broughtSaid(3), '3 brought. They can come in whenever they like, even after the older InFlite has gone.'); assert.deepEqual(l.stuckSaid([{ why: 'going', n: 1 }, { why: 'busy', n: 0 }, { why: 'toString', n: 2 }]), ['1 couldn’t be: they’re deleting their account there.', '2 couldn’t be.']); for (const why of ['going', 'busy', 'refused', 'gone']) assert.match(l.stuckSaid([{ why, n: 2 }])[0]!, /^2 couldn’t be: .+\.$/);
 });
@@ -102,4 +103,8 @@ test('bringing everyone goes on until there’s nobody left to try, waits when i
 });
 test('an answer goes to the address that was typed, and to nowhere else', () => {
   assert.equal(l.answerTo(letter()), 'mailto:sam@post.example?subject=Your%20message%20to%20InFlite'); assert.equal(l.answerTo(letter({ email: 'sam@post.example?bcc=all@post.example' })), null); assert.equal(l.answerTo(letter({ email: 'sam@post.example?bcc=x' })), 'mailto:sam@post.example%3Fbcc%3Dx?subject=Your%20message%20to%20InFlite'); for (const email of ['ring me', '', 'a@b,c@d', 'a b@c']) assert.equal(l.answerTo(letter({ email })), null, email);
+});
+test('an address that isn’t whole is said to be, once they’ve gone on from it, and not while they’re typing or when there’s nothing', () => {
+  for (const half of ['maya', 'maya@', 'maya@home', '@home.example', 'maya home@home.example']) { assert.equal(addressSaid(half, true), 'That doesn’t look like a whole email address.', half); assert.equal(addressSaid(half, false), undefined, half); }
+  for (const x of ['', '  ', 'maya@home.example', ' maya@home.example ']) assert.equal(addressSaid(x, true), undefined, x);
 });

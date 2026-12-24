@@ -18,8 +18,10 @@ export const how = signal<How | null>(null);
 export const seen = signal(true);
 /** (what Fitness has is asked about there, as only they know which side is right) */
 const wants = (t: Thing) => t.is === 'refused' || t.is === 'clash' || t.is === 'draft' || t.is === 'waiting' && t.sort === 'fitness';
+/** What was for the first generation itself and can't be sent now that it's closed. Keeping them is the first thing to do on the page that says so, and has its lime button. */
+export const shutOut = computed((): Thing[] => { const h = how.value; return !h || h.on ? [] : h.things?.filter((t) => t.is === 'waiting' && DIARY.has(t.sort)) ?? []; });
 /** How many need a person: for Day, which says "Something from the older InFlite needs you" while it isn't 0. */
-export const needsYou = computed(() => { const h = how.value; return !h || seen.value ? 0 : h.needs.length + (!h.on && h.things?.some((t) => t.is === 'waiting' && DIARY.has(t.sort)) ? 1 : 0); });
+export const needsYou = computed(() => { const h = how.value; return !h || seen.value ? 0 : h.needs.length + (shutOut.value.length ? 1 : 0); });
 /** Drafts whose message the older Mail has sent, or may have, by their ids: writing says so (letters.ts). */
 export const sentThere = signal<Record<string, 'sent' | 'maybe'>>({});
 /** These go to the first generation itself, so they can't once it's closed. */
