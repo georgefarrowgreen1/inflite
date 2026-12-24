@@ -315,7 +315,8 @@ node tools/practice.mjs astra page --env next     # prints what a device keeps f
 4. Go back, see the older pages, and move again: nothing is there twice.
 5. As Ada, see it say that her garage couldn’t be read, and bring the rest without it.
 6. Have it stop halfway: `node tools/practice.mjs astra stop --as 503 --after 9 --env next`, move, see it wait, then `astra back`. Besides the usual ways there’s `someone` (answers as somebody else), `torn` (a time with its end missing), `crowded` (fifty faster on every board) and `roadless` (nowhere to keep a road).
-7. Join by a link with a name the stand-in doesn’t know, and open Astra: the new one’s there at once, and Settings doesn’t offer to move it. With `astra` taken out of `MOVES` it’s the older one.
+7. Join by a link with a name the stand-in doesn’t know, and open Astra: the new one’s there at once, and Settings doesn’t offer to move it, or say that it moved, with `astra:all` either. With `astra` taken out of `MOVES` it’s the older one.
+8. As Maya, with Astra moved, try to take Fitness back: it says to take Astra back first. Then ride in the older Astra for two minutes with InFlite 2 open, turn the connection off and on, and see that the ride goes on.
 
 ## Go back
 

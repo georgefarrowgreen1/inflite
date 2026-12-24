@@ -65,18 +65,24 @@ Astra moves by itself, after Fitness, since a ride is saved in Fitness. Until th
 
 1. **Read.** The garage, a private road and best times are read from the older InFlite as the person, by the sign-in they already have there. It answers only the person it’s asked about. It can stop anywhere and carry on, and nothing shows until all of it is here. It takes a minute or two, as the older InFlite lets each person ask only so much a minute, and there are more courses than that.
 2. **Counted.** Each is compared with the one there: the garage and the road by their contents, the times one by one. The page says how many there are on each side, and gives the reason for any difference: a time that’s faster here, or one that was taken away here.
-3. **Switched.** All of it at one moment, in the same write as the last count. A time that anyone could see there is only the person’s own here, until they share it.
+3. **Switched.** All of it at one moment, in the same write as the last count. Each time is only the person’s own here, whoever could see it there, until they share it: their friends in InFlite 2 aren’t only the people they rode with there.
 4. **Each device brings its own part**, when Astra is next opened on it: the career, the kit and settings, and a ride that’s paused. They were never on a server, so no server can count them, and Astra’s own page says what it found.
 
 What’s there already isn’t written over. Where both sides have changed, the one here stands, and it says so. While both run, the garage is kept the same in each, as Astra for Mac uses the older one’s, and a faster time made there comes here within a day.
 
 If something there can’t be read, it’s asked for a few times, then the page says which it is. The rest can be brought without it.
 
-**Somebody new**, who joined by a link or whose older account has gone, has nothing to move. The first time they open Astra it’s here, and Fitness with it, once `MOVES` has opened Astra for them. If the older InFlite holds a garage or a road of theirs, or they’re in Groups there, or it doesn’t answer, they see its pages as before and are offered the move.
+**Somebody new**, who joined by a link or whose older account has gone, has nothing to move. The first time they open Astra it’s here, and Fitness with it, once `MOVES` has opened Astra for them. If the older InFlite holds a garage or a road of theirs, or they’re in Groups there, or it doesn’t answer, they see its pages as before and are offered the move. Settings may offer it before they’ve opened Astra, too, as nothing has been asked yet. It’s never begun for them, not even with `astra:all`: opening Astra is what settles it.
+
+**Somebody with an older account of their own** has the older pages until they move, whether or not they’re signed in to it. If Astra did begin here before InFlite knew of that account, moving is still offered. The road and the times come, and each garage stays as it is until it’s next changed here: one there is never written over without having been looked at.
+
+**If the older account goes while Astra is on its way,** what had come by then is put in place the next time they open Astra, and Settings says that it’s here. A road that hadn’t all arrived is named there.
 
 **What stays behind:** events, which are nearly always over: whoever holds one still to come makes it again here. The cafés that clubs chose are chosen again for a space. A career or a paused ride kept at `fitness.`, `astra.inflite.ai` or `inflite.ai/fitness` can’t be read from InFlite 2’s address: finish a paused ride there first.
 
 *To go back*, in Settings, From the older InFlite. The older pages open again at the next look, with the garage as it is now. Nothing here is removed, and nothing there was. What a career has gained here isn’t written into the older one. It’s kept, and is there on coming again. Finish or save a ride paused here before going back.
+
+**Astra goes back before Fitness does**, as its rides are saved there: Settings says so, and doesn’t let Fitness go first. Somebody whose Astra began here has nowhere to take it back to, so their Fitness can go. Settings tells them first that a ride in Astra is then only on the device it was ridden on, and Astra’s front page lists those until Fitness is here again.
 
 To practise it on staging, with invented people: [staging](staging.md), “Practising Astra”.
 

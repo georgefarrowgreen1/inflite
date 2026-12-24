@@ -15,7 +15,7 @@ export interface SaveRide { by: 'recorder' | 'astra'; start: number; name: strin
 /** One that was chosen or dropped. */
 export interface SendFile { name: string; file: ArrayBuffer; title?: string; sport?: string; gear?: string; told?: Told }
 /** What isn't up yet: for lists to show. `id` is for `again`, `letGo` and `copyOf`; `item` is the ride's own, and null for a file, whose `start` is when it was chosen. `say`: why it stopped, when it has. */
-export interface Saving { id: string; item: string | null; name: string; start: number; minutes: number; say: string | null }
+export interface Saving { id: string; item: string | null; name: string; start: number; minutes: number; say: string | null; /** it was ridden in Astra */ astra?: true }
 export const saving: Signal<Saving[]> = signal([]);
 
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''), sha = async (of: ArrayBuffer | string) => hex(await crypto.subtle.digest('SHA-256', typeof of === 'string' ? new TextEncoder().encode(of) : of));
@@ -47,7 +47,7 @@ export function rideQueue(d: QueueDeps) {
   const shown = d.saving ?? signal<Saving[]>([]), list = new Map<string, Waiting>(), puts = new Map<string, Put>(), hearers = new Map<string, Set<Told>>(), fresh = new Set<string>();
   // `life` goes up with each person, so that nothing begun for one is finished for another
   let who: string | undefined, known: string | undefined, life = 0, stop = new AbortController(), begun = Promise.resolve(), all: Put = NEVER, slow = false, older = false, leaves = false, timer = () => {};
-  const show = () => { shown.value = [...list.values()].sort((a, b) => a.at - b.at).map((j) => ({ id: j.id, item: j.item ?? null, name: j.title ?? j.name, start: j.start ?? j.at, minutes: j.minutes ?? 0, say: j.state === 'stopped' ? j.said ?? messages.broken : null })); };
+  const show = () => { shown.value = [...list.values()].sort((a, b) => a.at - b.at).map((j) => ({ id: j.id, item: j.item ?? null, name: j.title ?? j.name, start: j.start ?? j.at, minutes: j.minutes ?? 0, say: j.state === 'stopped' ? j.said ?? messages.broken : null, ...j.by === 'astra' ? { astra: true as const } : {} })); };
   const put = (j: Waiting) => { list.set(j.id, j); show(); }, off = (id: string) => { puts.delete(id); if (list.delete(id)) show(); };
   const lightly = ({ file: _, ...j }: Sending): Waiting => j;
 

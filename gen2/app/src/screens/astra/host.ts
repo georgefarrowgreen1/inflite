@@ -15,6 +15,7 @@ import { onChanged } from './db.ts';
 import { files, keepFiles, type AstraFiles } from './files.ts';
 import { aboutRide, filesHere, freshen, own, theirs } from './here.ts';
 import { GARAGE, RIDE, type GarageRow } from './kept.ts';
+import { waitsSaid } from './waits.ts';
 import { shareRide } from './pair-ride.ts';
 import { worldOf } from './world.ts';
 
@@ -150,5 +151,5 @@ async function sent(s: Saved, id: string): Promise<void> {
   if (online.peek() && !s.came) await new Promise<void>((ok) => { s.hear = ok; setTimeout(ok, SENT); });
   const c = s.came; if (c?.say) return say(`It’s still only on this device. ${c.say}`, () => go('/fitness/activities'), 'Look'); if (c) return say('Saved to Fitness', look(c.added[0] ?? c.already[0] ?? id), 'Open');
   // (whoever handed it over hears what became of it, and nobody else does)
-  s.hear = () => { if (s.came?.say) say(`Your ride’s still only on this device. ${s.came.say}`, () => go('/fitness/activities'), 'Look'); }; say(online.peek() ? 'Saved on this device. It’s on its way to Fitness.' : 'Saved on this device. It’ll go to Fitness when you’re connected.');
+  s.hear = () => { if (s.came?.say) say(`Your ride’s still only on this device. ${s.came.say}`, () => go('/fitness/activities'), 'Look'); }; const now = await waitsSaid(); if (!s.came) say(now); else if (!s.came.say) say('Saved to Fitness', look(s.came.added[0] ?? s.came.already[0] ?? id), 'Open');
 }
