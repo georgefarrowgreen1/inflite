@@ -1,5 +1,5 @@
 // The older Fitness, asked as this person, and only ever read, but for the one setting that has two of the same rule running
-// (fit-switch.ts). Whatever's wrong there is said as what it is, so that a bad hour of its is never taken for a ride that's lost.
+// (fit-switch.ts), and rides put in its own list that were waiting there for its page to do it (fit-wait.ts). Whatever's wrong there is said as what it is, so that a bad hour of its is never taken for a ride that's lost.
 import { Refused } from '@inflite/contract';
 import { gen1Fetch, type Context, type Gen1Host } from '@inflite/server';
 import type { Env } from '../env.ts';
@@ -20,7 +20,9 @@ export interface OldState {
   swaps?: Record<string, string | null>; feel?: Record<string, { sleep?: number; legs?: number; mood?: number }>; workouts?: OldWorkout[];
   prefs?: { units?: 'metric' | 'imperial'; examples?: boolean; ask?: boolean; nights?: 'apple' | 'garmin'; maps?: string; goal?: { kind: 'ftp' | 'wkg'; value: number; by?: number } };
 }
-export interface Me { signedIn: boolean; id: string; ver: number; data: OldState | null; acts: Act[]; more?: boolean; ids?: string[]; at: number; garmin?: { on?: boolean; well?: OldNight[] } | null; health?: { on?: boolean; well?: OldNight[] } | null; strava?: { on?: boolean } | null; offers?: OldOffer[]; offersToday?: boolean; times?: OldTime[] }
+export interface Me { signedIn: boolean; id: string; ver: number; data: OldState | null; acts: Act[]; more?: boolean; ids?: string[]; at: number; garmin?: { on?: boolean; well?: OldNight[]; waiting?: Waits[] } | null; health?: { on?: boolean; well?: OldNight[] } | null; strava?: { on?: boolean; waiting?: Waits[] } | null; offers?: OldOffer[]; offersToday?: boolean; times?: OldTime[] }
+/** One a service has given it, whose file nobody has read yet: `id` is the service's own number. (Garmin's says nothing of what it was) */
+export interface Waits { id: string; start: number | null; name?: string | null; sport?: string; indoor?: boolean; device?: string | null }
 export interface OldReview { workoutId: string | null; effort: number | null; notes: string }
 export interface Asked1 { id: string; day: string; workout: OldWorkout; feedback: { completion: 'completed' | 'reduced' | 'skipped'; reason?: string; effort?: number; activityId?: string } | null; created?: number }
 
@@ -28,7 +30,7 @@ const WAIT = 20e3, LONG = 60e3;
 async function ask(c: C, host: Gen1Host, path: string, init: RequestInit = {}, wait = WAIT): Promise<Response> {
   const me = c.actor.gen1; if (!me) throw new Refused('source_signed_out');
   // (with whose it's meant to be on every call, whatever it's for: it refuses when the sign-in turns out to be somebody else's)
-  const r = await gen1Fetch(c.env, c.actor, host, path, { ...init, headers: { 'x-inflite-route-owner': me.id } }, wait); if (r.ok) return r;
+  const r = await gen1Fetch(c.env, c.actor, host, path, { ...init, headers: { ...init.headers as Record<string, string> | undefined, 'x-inflite-route-owner': me.id } }, wait); if (r.ok) return r;
   const said = await r.json().catch(() => null) as { error?: string } | null; if (r.status === 401) throw new Refused('source_signed_out'); if (r.status === 404 && said?.error) throw new Refused('not_found'); if (r.status === 409) throw new Refused('changed_elsewhere', said?.error); if (r.status === 429) throw new Refused('slow_down', said?.error, { retry: 60 });
   if (r.status === 403 && said?.error) throw new Refused('cannot', said.error); throw new Refused('source_down');
 }
@@ -45,6 +47,12 @@ export async function meThere(c: C, since?: number): Promise<Me> {
 export async function olderThere(c: C, from: { start: number; id: string }): Promise<{ acts: Act[]; more: boolean }> { const r = await asked<{ acts: Act[]; more?: boolean }>(c, 'fitness', `/api/fitness/me/older?start=${from.start}&id=${encodeURIComponent(from.id)}`); return { acts: listed(r.acts), more: !!r.more }; }
 /** A file, as it's kept there. */
 export async function fileThere(c: C, id: string): Promise<Uint8Array> { const r = await ask(c, 'fitness', `/api/fitness/acts/${encodeURIComponent(id)}`, {}, LONG); try { return new Uint8Array(await r.arrayBuffer()); } catch { throw new Refused('source_down'); } }
+/** The file of one that's waiting there: a zip from Garmin, and Strava's packed. */
+export async function waitingThere(c: C, by: 'garmin' | 'strava', id: string): Promise<Uint8Array> { const r = await ask(c, 'fitness', `/api/fitness/${by}/new/${encodeURIComponent(id)}`, {}, LONG); try { return new Uint8Array(await r.arrayBuffer()); } catch { throw new Refused('source_down'); } }
+/** Puts one that was waiting in its own list, with its file, as its page would. (Its size has to be said, so it's made whole first) */
+export async function handThere(c: C, act: Omit<Act, 'size'> & { sum: object }, file: Uint8Array): Promise<void> {
+  const f = new FormData(); f.set('meta', JSON.stringify(act)); f.set('file', new Blob([file as Uint8Array<ArrayBuffer>]), act.file ?? 'file'); const whole = new Response(f), body = new Uint8Array(await whole.arrayBuffer()); await ask(c, 'fitness', '/api/fitness/acts', { method: 'POST', body, headers: { 'content-type': whole.headers.get('content-type')!, 'content-length': String(body.length) } }, LONG);
+}
 /** What they said of one, or null. */
 export async function reviewThere(c: C, id: string): Promise<OldReview | null> { try { return (await asked<{ review: OldReview | null }>(c, 'fitness', `/api/fitness/acts/${encodeURIComponent(id)}/review`)).review ?? null; } catch (e) { if (e instanceof Refused && e.code === 'not_found') return null; throw e; } }
 /** Whether anything brings their rides or nights there. In `Me`, one that couldn't be read is said as not connected; asked by itself, it says so. */
