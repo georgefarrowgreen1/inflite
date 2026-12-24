@@ -63,3 +63,10 @@ test('a speed that can’t be is left out, and the rest stays', () => {
   const far = sparse(1, 8, 600); (far.s.dist as number[]).splice(600, 1, 90000); const odd = summarise(far); assert.equal(odd.avgSpd, null); assert.ok(odd.moving >= 600);
 });
 test('where nothing was read, no power is made up', () => { const a = sparse(30, 7); a.s.pwr = a.s.t.map(() => 200); const sum = summarise(a); assert.equal(sum.maxPwr, 200); assert.ok(sum.zones!.reduce((x, y) => x + y, 0) <= 121, 'only the seconds it was read'); });
+test('a moving time can’t be right only past what anyone could do, or at next to nothing', () => {
+  const { timeCant, timeOurs } = fit, at = (kmh: number, sport: string, secs = 3600) => timeCant({ moving: 1000, secs, dist: kmh / 3.6 * 1000 }, sport);
+  for (const [sport, most] of [['ride', 90], ['run', 28.8], ['walk', 28.8], ['swim', 9], ['row', 25.2], ['hike', 90], ['other', 90]] as const) { assert.equal(at(most - .1, sport), false, `${sport} at ${most - .1}`); assert.equal(at(most + .1, sport), true, `${sport} at ${most + .1}`); }
+  // (36 km in a second; none at all; and with no distance to go by, only what's next to nothing of ten minutes or more)
+  assert.ok(timeCant({ moving: 1, secs: 5580, dist: 36270 }, 'ride')); assert.ok(timeCant({ moving: 0, secs: 300, dist: 2000 }, 'ride')); assert.ok(timeCant({ moving: 35, secs: 3600 }, 'ride')); assert.ok(!timeCant({ moving: 36, secs: 3600 }, 'ride')); assert.ok(!timeCant({ moving: 1, secs: 599 }, 'ride')); assert.ok(!timeCant({ secs: 3600, dist: 36000 }, 'ride'), 'one that wasn’t said isn’t wrong');
+  const bad = { moving: 1, secs: 5580, dist: 36270 }; assert.ok(timeOurs(bad, 'ride', 5581)); for (const ours of [undefined, null, 0, 2, 1400]) assert.ok(!timeOurs(bad, 'ride', ours), `${ours}`); assert.ok(!timeOurs({ ...bad, moving: 1500 }, 'ride', 5581), 'only unlikely');
+});
