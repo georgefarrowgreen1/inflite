@@ -1,6 +1,6 @@
 // Somebody new, who joins InFlite 2 by a link and has never used the older one: an account's made for them there all the same, for Chat,
 // and Fitness is InFlite 2's own from the first time they open it. Somebody with training there sees the older one's pages, as before.
-// It's as the live site is: nothing in MOVES.
+// It’s as the live site is: MOVES has nothing in it for anybody but the owner.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import type { Browser } from 'playwright';
 import { launch } from '../../tools/browser.mjs'; import { still } from '../../tools/shots.mjs'; import * as diary from '../../tools/older/diary.mjs'; import * as fitness from '../../tools/older/fitness.mjs'; import type { Area } from '../../tools/older/index.mjs';
 import { standIn, type StandIn } from './older.ts'; import { device, join, type Device } from './people.ts'; import { stack, type Stack } from './stack.ts'; import type {} from './hands.ts';
