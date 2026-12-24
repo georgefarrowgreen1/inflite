@@ -10,6 +10,11 @@ import assert from 'node:assert/strict'; import { execFileSync } from 'node:chil
 import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import type { Run } from '../../tools/cloud.mjs'; import { HOMES, routesOf, THEIRS, whose, type Laid } from '../../tools/doors.mjs'; import type { Ask, Route } from '../../tools/zone.mjs';
 import type { Gen1, ServiceName, Stack } from './stack.ts';
 
+/** What each of the live site's Workers was told while 2.inflite.ai was an address of its own, until 3.0.3 took it away: for the tests of people going from there to inflite.ai. */
+export const asItWas = (vars: { [S in ServiceName]?: Record<string, string> } = {}): typeof vars => {
+  const ORIGIN = 'https://2.inflite.ai', both = `${ORIGIN},https://inflite.ai`, all = `${both},https://weather.inflite.ai`;
+  return { ...vars, web: { ORIGIN, ALSO: 'https://inflite.ai,https://weather.inflite.ai', SEND_ON: '7', ...vars.web }, identity: { ORIGINS: all, ...vars.identity }, live: { ORIGIN, ORIGINS: all, ...vars.live }, mail: { ORIGIN, ORIGINS: both, ...vars.mail } };
+};
 /** `who` answered: a Worker of InFlite 2's, or the first InFlite. */
 export interface Asked { who: 'web' | 'doors' | 'first'; status: number; method: string; host: string; path: string }
 export interface Addresses {

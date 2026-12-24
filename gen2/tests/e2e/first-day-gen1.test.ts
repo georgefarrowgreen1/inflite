@@ -3,14 +3,14 @@
 // hadn't sent: switch-gen1.test.ts. A passkey made at 2., and what's at the first address: switch.test.ts)
 //   GEN1_STATE=/tmp/gen1 node tools/gen1.mjs     and then     GEN1_STATE=/tmp/gen1 node --test tests/e2e/first-day-gen1.test.ts
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { generateKeyPairSync } from 'node:crypto';
-import { Response as Said } from 'miniflare'; import type { BrowserContext, BrowserContextOptions, Page } from 'playwright'; import { siteOf } from '../../tools/cloud.mjs'; import { addresses, firstAs, until, type Addresses } from './addresses.ts'; import { PHONE, device, join } from './people.ts'; import { gen1Of, signInThere, stack, type Gen1Person, type Stack } from './stack.ts';
+import { Response as Said } from 'miniflare'; import type { BrowserContext, BrowserContextOptions, Page } from 'playwright'; import { siteOf } from '../../tools/cloud.mjs'; import { addresses, asItWas, firstAs, until, type Addresses } from './addresses.ts'; import { PHONE, device, join } from './people.ts'; import { gen1Of, signInThere, stack, type Gen1Person, type Stack } from './stack.ts';
 const folder = process.env.GEN1_STATE, skip = folder ? false : 'GEN1_STATE isn’t set', g = folder ? gen1Of(folder) as ReturnType<typeof gen1Of> & { maya: Gen1Person } : null; let s: Stack, a: Addresses;
 before(async () => {
   if (!g) return; s = await stack({ as: 'live', entry: 'tests/e2e/hands.ts', gen1: folder,
     // (its front door asks inflite.ai itself whose it is, as it does live)
     outside: async (u) => { if (!a || u.origin !== a.home) return new Said('', { status: 404 }); const r = await a.cloudflare.ask(u.href); return new Said(await r.text(), { status: r.status, headers: { 'content-type': r.headers.get('content-type') ?? 'text/plain' } }); },
     // (everything has to come, as it does live. But training is kept back, so that its pages can be seen as they are until it's here: it comes within a minute otherwise)
-    vars: { identity: { OWNER_GEN1: g.admin.id }, live: { MOVES: siteOf('live').services.live!.vars.MOVES!.split(',').filter((m) => !m.startsWith('fitness:')).join() } } }); a = await addresses(s, 'live', firstAs(g));
+    vars: asItWas({ identity: { OWNER_GEN1: g.admin.id }, live: { MOVES: siteOf('live').services.live!.vars.MOVES!.split(',').filter((m) => !m.startsWith('fitness:')).join() } }) }); a = await addresses(s, 'live', firstAs(g));
   // everyone's account is here beforehand, as it's done on the day: found by the tool, and brought by the owner
   const o = await device(a.browser, a.at(a.own), { ignoreHTTPSErrors: true }); try {
     await o.context.addCookies([jar(await signInThere(g))]); await o.page.evaluate(async () => { await hands.session.carryOn(); await hands.session.addPasskey(); });
