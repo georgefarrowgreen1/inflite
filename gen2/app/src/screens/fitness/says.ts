@@ -121,10 +121,10 @@ export function pictureOf(y: YearReview, sofar: boolean, today: string, zone: st
 /* ---- the ways on ---- */
 export interface Way { title: string; detail: string; href: string }
 export function doorsOf({ got, records, today, sports }: { got: Got | undefined; records: Records | undefined; today: string; sports: Ridden[] }): Way[] {
-  const rides = !sports.length || sports.includes('ride'), feet = sports.some((s) => s !== 'ride'), newest = records?.bests.filter((b) => b.day <= today).reduce<Records['bests'][number] | null>((a, b) => !a || b.day > a.day ? b : a, null), ftp = got && inForce(got.numbers, 'ftp', today), pace = got && (inForce(got.numbers, 'run', today) ?? inForce(got.numbers, 'swim', today)), row = records?.weeks ?? 0;
-  return [{ title: rides ? feet ? 'Power and pace' : 'Power' : 'Pace', href: '/fitness/progress/power', detail: rides && got?.model ? `About ${hourOf(got.model)} W for an hour` : rides ? 'What you can hold, and for how long' : 'How fast you go, by how far' },
+  const rides = !sports.length || sports.includes('ride'), feet = sports.some((s) => s !== 'ride'), newest = records?.bests.filter((b) => b.day <= today).reduce<Records['bests'][number] | null>((a, b) => !a || b.day > a.day ? b : a, null), ftp = got && inForce(got.numbers, 'ftp', today), pace = got && (inForce(got.numbers, 'run', today) ?? inForce(got.numbers, 'swim', today)), row = records?.weeks ?? 0, model = got?.model ? { model: got.model, curve: got.curve } : null, hour = model && hourOf(model);
+  return [{ title: rides ? feet ? 'Power and pace' : 'Power' : 'Pace', href: '/fitness/progress/power', detail: rides ? model && (hour ? `About ${hour} W for an hour` : doneOf(model)) || 'What you can hold, and for how long' : 'How fast you go, by how far' },
     { title: 'Records', href: '/fitness/progress/power?show=records', detail: newest ? `${newest.kind === 'power' ? `${bestSaid(newest)} for ${forOne(newest.at)}` : `${atLength(newest.at, 'run')} in ${bestSaid(newest)}`}, ${dayShort(newest.day, today)}` : 'Your bests, and when they were' },
-    { title: 'Training', href: '/fitness/progress/training', detail: row > 1 ? `${cap(few(row))} weeks in a row` : 'How much, how hard, and how much of your plan' },
+    { title: 'Training', href: '/fitness/progress/training', detail: row > 1 ? `${cap(few(row))} weeks in a row with two or more in each` : 'How much, how hard, and how much of your plan' },
     { title: 'Engine', href: '/fitness/progress/engine', detail: ftp ? `FTP ${whole(ftp.value)} W, and what’s behind it` : pace ? `${cap(paceName(pace.value, pace.what === 'swim' ? 'swim' : 'run'))} for an hour, and what’s behind it` : 'What’s changing underneath' }, { title: 'Explore', href: '/fitness/progress/explore', detail: 'Any figure by week or month, and how two go together' }, { title: 'Year in review', href: `/fitness/progress/year/${today.slice(0, 4)}`, detail: `${today.slice(0, 4)} so far, and a picture of it to share` }];
 }
 
@@ -143,8 +143,15 @@ export const bestSaid = (b: { kind: string; at: number; value: number }) => b.ki
 /** From seconds a kilometre, or for 100 m of swimming. */
 export const paceName = (secs: number, sport: 'run' | 'swim') => sport === 'swim' ? `${clock(secs)} for 100 m` : `${clock(secs * longWay().metres / 1000)} a ${longWay().one}`;
 export const wherePace = (secs: number, metres: number, sport: 'run' | 'swim') => paceName(secs / metres * (sport === 'swim' ? 100 : 1000), sport);
-const hourOf = (m: NonNullable<Got['model']>) => Math.round((m.critical + m.reserve / 3600) / 5) * 5;
-export const holdSaid = (m: NonNullable<Got['model']>) => `You could hold ${hourOf(m)} W for about an hour`;
+/** About how hard they could go for an hour: their best hour, where it was about as hard as their shorter bests say they could, or else what those come to, with the usual fall past half an hour (packages/fit/src/model.js).
+ *  When those weren't hard enough to tell, it's null, and there's only what they've done. */
+function hourOf({ model: m, curve }: Pick<Got, 'curve'> & { model: NonNullable<Got['model']> }): number | null {
+  const usual = m.critical * (1 - .036 * Math.LN2) + (told(m.reserve) ? m.reserve / (1800 + m.reserve / Math.max(1, m.peak - m.critical)) : 0), hour = curve.find((b) => b.at === 3600)?.value ?? 0, near = hour >= usual * .9 ? hour : told(m.reserve) ? usual : null; return near === null ? null : Math.round(near / 5) * 5;
+}
+/** The longest they've gone at about their critical power. */
+const doneOf = ({ model: m, curve }: Parameters<typeof hourOf>[0]): string => { const b = curve.findLast((x) => x.value >= m.critical * .9) ?? curve.at(-1); return b ? `${whole(b.value)} W for ${forOne(b.at)}` : ''; };
+/** Nothing, where nothing's known. */
+export function holdSaid(got: Parameters<typeof hourOf>[0]): string { const hour = hourOf(got), done = doneOf(got); return hour ? `You could hold ${hour} W for about an hour` : done && `You’ve held ${done}`; }
 /** The least and the most the sums let W′ be (packages/fit/src/model.js). At either, their best rides weren't hard enough to tell, and it's no figure of theirs. */
 const told = (j: number) => j > 2000 && j < 45_000;
 /** What's under the curve, by the names people look them up by: how much is that against the time before, when there was one. */

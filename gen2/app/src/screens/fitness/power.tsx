@@ -29,7 +29,7 @@ function Held({ sport, records }: { sport: Ridden; records: Records | undefined 
 }
 /** `at`: which length is being read. It's the same one when they look further back, whatever else has a best there. */
 function Curve({ got, sport, today, at: [want, choose] }: { got: Got; sport: Ridden; today: string; at: [number, (at: number) => void] }) {
-  const c = curveOf(got.curve, got.before, sport, today), i = Math.max(0, c.rows.findIndex((x) => x.at === want)), r = c.rows[i]!, over = LENGTHS.find((l) => l.value === length.value)!, both = got.before.length > 0 && c.points.some((p) => typeof p.second === 'number'), said = sport === 'ride' && got.model ? `${holdSaid(got.model)}.` : c.said || `${r.name} in ${r.value}.`;
+  const c = curveOf(got.curve, got.before, sport, today), i = Math.max(0, c.rows.findIndex((x) => x.at === want)), r = c.rows[i]!, over = LENGTHS.find((l) => l.value === length.value)!, both = got.before.length > 0 && c.points.some((p) => typeof p.second === 'number'), hold = sport === 'ride' && got.model ? holdSaid({ model: got.model, curve: got.curve }) : '', said = hold ? `${hold}.` : c.said || `${r.name} in ${r.value}.`;
   return <><Text size={5} strong>{said}</Text>
     <Card><ReadChart label={sport === 'ride' ? 'The most you’ve held, by how long' : 'The fastest you’ve been, by how far'} points={c.points} summary={[said, c.said].filter((x, k, a) => x && a.indexOf(x) === k).join(' ')} format={c.format} zero={sport === 'ride'} names={both ? [`The last ${over.label.toLowerCase().replace(/^a /, '')}`, over.before] : undefined} at={i} onAt={(k) => choose(c.rows[k]!.at)} table={{ head: [sport === 'ride' ? 'How long' : 'How far', sport === 'ride' ? 'Power' : 'Time'] }} /></Card>
     {c.said && said !== c.said && <Text>{c.said}</Text>}
