@@ -4,7 +4,7 @@ import type { Form, NumberEntry, Sport } from '@inflite/contract';
 import { loadSeries, wallOf, type Load } from '@inflite/fit';
 import type { Ctx } from '../env.ts';
 import { addDays } from '../views/when.ts';
-import { unsaid } from './alone.ts';
+import { unbinned, unsaid } from './alone.ts';
 
 /** What a question about someone's own training needs of a call. */
 export type Asking = Pick<Ctx, 'env' | 'actor' | 'now'>;
@@ -13,7 +13,7 @@ export interface DayDone { day: string; load: number; count: number; guessed: nu
 const WEEKS = 42, FEW = 6;
 /** Every day anything was done on, oldest first. */
 export async function daysOf(c: Asking, sport?: Sport): Promise<DayDone[]> {
-  return (await c.env.DB.prepare(`SELECT a.day, sum(a.load) AS load, count(*) AS count, sum(a.how = 'time') AS guessed FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND i.deleted IS NULL AND (?2 IS NULL OR a.sport = ?2)${unsaid(c.actor, 'a.item')} GROUP BY a.day ORDER BY a.day`).bind(c.actor.account, sport ?? null).all<DayDone>()).results;
+  return (await c.env.DB.prepare(`SELECT a.day, sum(a.load) AS load, count(*) AS count, sum(a.how = 'time') AS guessed FROM fit_activities a WHERE a.account = ?1 AND ${unbinned('a.item')} AND (?2 IS NULL OR a.sport = ?2)${unsaid(c.actor, 'a.item')} GROUP BY a.day ORDER BY a.day`).bind(c.actor.account, sport ?? null).all<DayDone>()).results;
 }
 /** Each day from the first to `on`, rest days too. Form is what the day began with, before what was done on it. */
 export const seriesOf = (days: Pick<DayDone, 'day' | 'load'>[], on: string): Load[] => days.length && days[0]!.day <= on ? loadSeries(Object.fromEntries(days.map((d) => [wallOf(d.day), d.load])), wallOf(days[0]!.day), wallOf(on)) : [];
