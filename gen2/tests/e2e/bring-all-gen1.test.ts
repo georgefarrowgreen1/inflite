@@ -49,7 +49,8 @@ test('in with a passkey made there, one press for everything, and InFlite closed
   await till((all) => all.every((r) => r.state === 'moved' || r.area === 'fitness' && r.state === 'waiting' && r.step === 'copy')); const core = await s.db('core'), home = () => core.prepare('SELECT count(*) AS n FROM homes WHERE account = ?1 AND part = \'gen1-fitness\' AND back IS NULL').bind(me.account).first<number>('n');
   await p.goto('/'); await p.waitForFunction(() => !!globalThis.hands?.data.me.value);
 
-  await same(d, older1); await once(d, older1, rang);
+  // (files are documents too, and those are compared one by one at the end)
+  await same(d, older1, had.files.map(([, name]) => name as string)); await once(d, older1, rang);
   // (her training has something in it that comes out differently here, so for that alone she's asked. All of it's copied, and none of it's used)
   const training = (await d.page.evaluate(() => hands.data.call('moves.list'))).moves.find((m) => m.id === 'fitness')!; assert.deepEqual([training.state, training.parts[0]!.needs, training.parts[0]!.note, training.parts[0]!.here, await home()], ['waiting', 'switch', 'Some of it comes out differently here. Look, then use it here.', had.rides.length, 0], JSON.stringify(training)); assert.ok(training.left.some((x) => /^Your plan comes out differently here/.test(x)));
   await start(d, { step: 'switch' } as never, 'fitness'); await till((all) => all.every((r) => r.state === 'moved')); assert.equal(await home(), 1);
