@@ -31,7 +31,7 @@ export function secondsFrom(typed: string): number | null {
   const w = /^(?:(\d{1,2})\s*h(?:ours?|rs?)?)?\s*(?:(\d{1,3})\s*m(?:in(?:ute)?s?)?)?\s*(?:(\d{1,2})\s*s(?:ec(?:ond)?s?)?)?$/.exec(t); return w && (w[1] || w[2] || w[3]) ? Number(w[1] ?? 0) * 3600 + Number(w[2] ?? 0) * 60 + Number(w[3] ?? 0) || null : null;
 }
 /** How far apart two are: "38 seconds", "2 min 5 s". */
-export function gapSaid(seconds: number): string { const s = Math.abs(Math.round(seconds)); return s < 60 ? count(s, 'second') : s < 3600 ? [`${Math.floor(s / 60)} min`, s % 60 && `${s % 60} s`].filter(Boolean).join(' ') : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`; }
+export function gapSaid(seconds: number): string { const s = Math.abs(Math.round(seconds)); return s < 60 ? count(s, 'second') : s < 3600 ? [`${Math.floor(s / 60)} min`, s % 60 && `${s % 60} s`].filter(Boolean).join(' ') : `${Math.floor(Math.round(s / 60) / 60)} h ${Math.round(s / 60) % 60} min`; }
 /** `now` beside `was`, both in seconds. */
 export const quickerSaid = (now: number, was: number): string => Math.round(now) === Math.round(was) ? 'The same' : `${gapSaid(now - was)} ${now < was ? 'quicker' : 'slower'}`;
 /** How far in, to a tenth, in what they read. */

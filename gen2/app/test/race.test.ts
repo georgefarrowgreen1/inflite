@@ -32,7 +32,7 @@ test('how many days there are to go is by the days where they are, right up to m
 });
 test('a time is read however it’s typed, and said one way', () => {
   for (const [typed, s] of [['24:31', 1471], ['1:05:00', 3900], [' 6:00:00 ', 21600], ['1h 5m', 3900], ['1 hour 5 min', 3900], ['90 min', 5400], ['24 min 31 s', 1471], ['75:00', 4500], ['1.05.00', 3900]] as const) assert.equal(secondsFrom(typed), s, typed);
-  for (const bad of ['', '24', 'soon', '24:61', '1:75:00', '0:00', '1:2:3', '-5:00']) assert.equal(secondsFrom(bad), null, bad); assert.deepEqual([1471, 3900, 59, 21600.4].map(timeSaid), ['24:31', '1:05:00', '0:59', '6:00:00']); assert.deepEqual([38, 1, 125, -120, 3900].map(gapSaid), ['38 seconds', '1 second', '2 min 5 s', '2 min', '1 h 5 min']);
+  for (const bad of ['', '24', 'soon', '24:61', '1:75:00', '0:00', '1:2:3', '-5:00']) assert.equal(secondsFrom(bad), null, bad); assert.deepEqual([1471, 3900, 59, 21600.4].map(timeSaid), ['24:31', '1:05:00', '0:59', '6:00:00']); assert.deepEqual([38, 1, 125, -120, 3900, 7195].map(gapSaid), ['38 seconds', '1 second', '2 min 5 s', '2 min', '1 h 5 min', '2 h 0 min']);
   assert.deepEqual([quickerSaid(100, 138), quickerSaid(140, 100), quickerSaid(100.2, 100.3)], ['38 seconds quicker', '40 seconds slower', 'The same']); assert.equal(eachSaid(2990, 10_000), '4:59 a km'); assert.equal(inSaid(2140), '2.1 km');
 });
 test('a course is kept by itself, with its heights, and one that’s too long says so', () => {
