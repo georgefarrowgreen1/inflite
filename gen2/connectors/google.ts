@@ -16,7 +16,7 @@ interface GCalendar { id: string; summary?: string; summaryOverride?: string; pr
 interface GPerson { resourceName: string; etag?: string; metadata?: { deleted?: boolean; sources?: { type?: string; updateTime?: string }[] }; names?: { displayName?: string; unstructuredName?: string }[]; emailAddresses?: { value?: string; [k: string]: unknown }[]; phoneNumbers?: { value?: string; [k: string]: unknown }[]; birthdays?: { date?: { year?: number; month?: number; day?: number } }[]; addresses?: { formattedValue?: string }[]; biographies?: { value?: string }[]; organizations?: { name?: string }[]; clientData?: { key?: string; value?: string }[] }
 interface Page<T> { items?: T[]; nextPageToken?: string; nextSyncToken?: string }
 interface Calendar { key: string; id: string; name: string; readonly: boolean; zone: string; alerts: number[] }
-interface Cursor { from?: number; /** the calendars it was made for */ list?: string; tokens?: Record<string, string>; kids?: Record<string, string[]>; people?: string; peopleAt?: number; /** a first reading, a calendar at a time: those still to come */ todo?: string[] }
+interface Cursor { from?: number; /** when everything was last read */ at?: number; /** the calendars it was made for */ list?: string; tokens?: Record<string, string>; kids?: Record<string, string[]>; people?: string; peopleAt?: number; /** a first reading, a calendar at a time: those still to come */ todo?: string[] }
 
 const q = (o: Record<string, string | number | boolean | undefined>) => new URLSearchParams(Object.entries(o).flatMap(([k, v]) => v === undefined ? [] : [[k, String(v)]])).toString();
 async function calendars(api: Api): Promise<Calendar[]> {
@@ -42,14 +42,20 @@ function event(e: GEvent, c: Calendar): Ev {
 }
 /** Items from a calendar's events. One time of a repeat is known here as Google knows it, `id_20261221T090000Z`. */
 function items(all: GEvent[], c: Calendar, w: Window) {
-  const s = series(all.map((e) => event(e, c)), w), as = (r: string) => r.replace(/#(?=[^#]*$)/, '_');
+  const evs = all.map((e) => event(e, c)), no = new Set(evs.filter((e) => !e.of && e.cancelled).map((e) => e.id)), yes = new Map<string, string>();
+  // (a repeat they've said no to, but for a time or two: each of those is an event of its own)
+  for (const e of evs) if (e.of && !e.cancelled && no.has(e.of)) { yes.set(e.id, e.of); delete e.of; delete e.was; }
+  const s = series(evs, w), as = (r: string) => r.replace(/#(?=[^#]*$)/, '_');
+  for (const { ref } of s.items) { const of = yes.get(ref); if (of) (s.kids[of] ??= []).push(ref); }
   return { items: s.items.filter((f) => f.ref.length <= 400).map((f) => ({ ...f, ref: as(f.ref) })) as Found[], kids: Object.fromEntries(Object.entries(s.kids).map(([k, v]) => [k, v.map(as)])) };
 }
+/** Google lists some calendars that aren't there when they're asked for ("Week numbers", one that's been taken away). It's nothing to do with the rest of them, so it has nothing in it until it answers. */
+const NONE = 'none', missing = async (api: Api, c: Calendar) => (await json(api, at(c, '?maxResults=1'), { take: [404] })).status === 404;
 async function list(api: Api, c: Calendar, ask: Record<string, string | undefined>): Promise<{ all: GEvent[]; token?: string } | null> {
   const all: GEvent[] = []; let pageToken: string | undefined, token: string | undefined;
   do {
     // (410: the token is too old to know what changed)
-    const r = await json<Page<GEvent>>(api, at(c, `?${q({ maxResults: 2500, ...ask, pageToken })}`), { take: [410] }); if (r.status === 410) return null;
+    const r = await json<Page<GEvent>>(api, at(c, `?${q({ maxResults: 2500, ...ask, pageToken })}`), { take: c.key === 'primary' ? [410] : [404, 410] }); if (r.status === 404 && !ask.syncToken) return { all: [], token: NONE }; if (r.status !== 200) return null;
     all.push(...r.body.items ?? []); pageToken = r.body.nextPageToken; token = r.body.nextSyncToken;
   } while (pageToken);
   return { all, token };
@@ -91,10 +97,10 @@ const everyone = async (api: Api) => (await connections(api, { requestSyncToken:
 
 /* ---- the first reading, a calendar at a time, then only what's new ---- */
 async function first(api: Api, c: Cursor, cals: Calendar[]): Promise<Pull> {
-  const w = windowAt(api.now, c.from), todo = c.todo ?? [...cals.map((x) => x.key), 'people'], [next, ...rest] = todo, cal = cals.find((x) => x.key === next), out: Cursor = { ...c, from: w.from, list: listed(cals), todo: rest };
+  const w = windowAt(api.now, c.from), todo = c.todo ?? [...cals.map((x) => x.key), 'people'], [next, ...rest] = todo, cal = cals.find((x) => x.key === next), out: Cursor = { ...c, from: w.from, at: c.at ?? +api.now, list: listed(cals), todo: rest };
   let found: Found[] = [];
   if (next === 'people') { const p = await everyone(api); found = p.all.filter((x) => !x.metadata?.deleted).map(contact); Object.assign(out, { people: p.token, peopleAt: +api.now }); }
-  else if (cal) { const r = await list(api, cal, { timeMin: iso(w.from) }); if (r) { const x = items(r.all, cal, w); found = x.items; out.kids = { ...c.kids, ...x.kids }; out.tokens = { ...c.tokens, ...(r.token ? { [cal.key]: r.token } : {}) }; } }
+  else if (cal) { const r = await list(api, cal, { timeMin: iso(w.from) }); if (!r) throw new TryLater(300, 'it lost its place'); const x = items(r.all, cal, w); found = x.items; out.kids = { ...c.kids, ...x.kids }; out.tokens = { ...c.tokens, ...(r.token ? { [cal.key]: r.token } : {}) }; }
   if (!rest.length) delete out.todo; return { items: found, cursor: JSON.stringify(out), whole: true, ...(rest.length ? { more: true } : {}) };
 }
 const listed = (cals: Calendar[]) => cals.map((c) => `${c.key}${c.readonly ? '-' : ''}`).sort().join(' ');
@@ -164,9 +170,11 @@ export default connector({
   async pull({ since, api }) {
     const c = cursorOf<Cursor>(since), cals = await calendars(api);
     // (a calendar shown or hidden there changes what there is to have, so it's all read again)
-    if (!c.tokens || c.todo || c.list !== listed(cals)) return first(api, c.list === listed(cals) ? c : afresh(c.from, api), cals);
+    if (c.todo && c.list === listed(cals)) return first(api, c, cals);
+    // (and once a month, for what was too far off to be read last time and has come nearer without anyone changing it)
+    if (!c.tokens || c.todo || c.list !== listed(cals) || +api.now - (c.at ?? 0) > 30 * DAY) return first(api, afresh(c.from, api), cals);
     const w = windowAt(api.now, c.from), kids = { ...c.kids }, tokens: Record<string, string> = {}, out: Found[] = [], gone: string[] = [];
-    for (const cal of cals) { const token = c.tokens[cal.key], r = token ? await news(api, cal, token, kids, w) : null; if (!r) return first(api, afresh(c.from, api), cals); out.push(...r.items); gone.push(...r.gone); tokens[cal.key] = r.token; }
+    for (const cal of cals) { const token = c.tokens[cal.key]; if (token === NONE && await missing(api, cal)) { tokens[cal.key] = NONE; continue; } const r = token && token !== NONE ? await news(api, cal, token, kids, w) : null; if (!r) return first(api, afresh(c.from, api), cals); out.push(...r.items); gone.push(...r.gone); tokens[cal.key] = r.token; }
     let { people, peopleAt } = c; const p = people ? await connections(api, { syncToken: people, requestSyncToken: 'true' }) : null; if (!p) return first(api, afresh(c.from, api), cals);
     for (const x of p.all) if (x.metadata?.deleted) gone.push(x.resourceName); else out.push(contact(x)); people = p.token ?? people;
     // (a contacts token only lasts a week from the last time everyone was read)
