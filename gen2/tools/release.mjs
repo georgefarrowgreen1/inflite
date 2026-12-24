@@ -16,7 +16,7 @@ export const NUMBER = exact(JSON.parse(readFileSync(join(root, 'package.json'), 
 /** Writes down what came of it, for the owner's page: a row of live's `checks`, as [what it is, the service, what wrangler's asked]. */
 export const noted = (site, ok, number, say = null) => ['Note it for the owner’s page', 'live', ['d1', 'execute', site.services.live.d1_databases[0].database_name, '--remote', '--json', '--command', `INSERT INTO checks (at, by, ok, version, say) VALUES (unixepoch() * 1000, 'release', ${ok ? 1 : 0}, '${number}', ${say ? `'${say.slice(0, 300).replaceAll('\'', '\'\'')}'` : 'NULL'})`]];
 /** Each step, as [what it is, the service, what wrangler's asked]. Each version carries its release's number, as its tag, so that it can be told later which it is; and in its message which commit it's `from` (tools/practised.mjs). */
-export const steps = (site, note = 'By hand', number = NUMBER, which = SERVICES, from = hereNow()) => ({
+export const steps = (site, note = 'By hand', number = NUMBER, which = SERVICES, from = which === ALONE ? null : hereNow()) => ({
   build: which.map((s) => [`Build ${s}, without sending it`, s, ['deploy', '--dry-run']]),
   add: stored(site, which).map((s) => [`Give ${s}’s database what’s new`, s, ['d1', 'migrations', 'apply', site.services[s].d1_databases[0].database_name, '--remote']]),
   send: which.map((s) => [`Send ${s}`, s, ['deploy', '--message', noteOf(note, from), '--tag', number]]),
