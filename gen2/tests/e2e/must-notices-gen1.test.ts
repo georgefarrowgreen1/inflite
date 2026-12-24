@@ -31,7 +31,7 @@ async function person(p: Gen1['admin'], at: number) {
 const until = async (what: string, f: () => Promise<boolean>, most: number) => { for (const end = Date.now() + most; Date.now() < end; await wait(1000)) if (await f()) return; assert.fail(`never: ${what}`); };
 
 test('changed over before its time, and after it: exactly one that morning, and one the next, from here', { skip, timeout: 28 * MIN }, async () => {
-  const now = Date.now(), soon = mins(now) + 12, gone = mins(now) - 15, [early, late] = await Promise.all([person(g!.member, soon), person(g!.admin, gone)]);
+  const now = Date.now(), soon = Math.ceil((mins(now) + 9) / 5) * 5, gone = Math.floor(mins(now) / 5) * 5 - 15, [early, late] = await Promise.all([person(g!.member, soon), person(g!.admin, gone)]);
   assert.deepEqual([await early.older(), await late.older()], [soon, gone].map((at) => ({ at: clock(at), from: 'today', email: false, brought: false, self: true })));
   // and one of them is told of rain and warnings there as well, at a place of theirs and at one that isn't
   const LEEDS = { name: 'Leeds', region: 'England', lat: 53.8, lon: -1.55 }, SHED = { name: 'The shed', lat: 55, lon: -3 }, its = `http://weather.${new URL(g!.hub).host}`; interface Kept { ver: number; data: { places: object[]; notify: Notify['weather'] } } const sky = (put?: object) => early.ask<Kept>('/api/weather/me', put ? 'PUT' : 'GET', put, g!.ports.weather, its), had = await sky();
@@ -43,7 +43,7 @@ test('changed over before its time, and after it: exactly one that morning, and 
   await until('rain and warnings come over by themselves', async () => (await chosen()).rain.length === 2, 2 * MIN); assert.deepEqual([await told(), (await sky()).data.notify.email.warn, await chosen()], [[], false, { rain: ['Leeds', 'The shed'], warn: ['Leeds'] }]);
   assert.ok(mins(Date.now()) < soon, 'it came over before its time, or this shows nothing'); assert.match(await early.d.page.evaluate(() => hands.data.call('morning.leave').then(() => 'gone back', (e: Error) => e.message)), /^This is kept here now/);
   await until('this morning’s, from here', async () => (await early.sent()).here > 0, 14 * MIN); await wait(30_000); assert.deepEqual([await early.sent(), await late.sent()], [{ there: 0, here: 1 }, { there: 1, here: 0 }], 'one each, that morning');
-  // the next morning, which is now where they've gone to: a day further round, by both sides' clocks
-  const next = mins(Date.now(), true) + 2; for (const x of [early, late]) { await x.ask('/api/account/today/morning', 'PUT', { at: next, tz: TOMORROW }); await x.d.page.evaluate(async (body) => { await hands.data.call('me.change', { body }); }, { zone: TOMORROW, morning: clock(next) }); }
+  // the next morning, which is now where they've gone to: a day further round, by both sides' clocks (so by the older one's it's just past its time)
+  const next = mins(Date.now(), true) + 2; for (const x of [early, late]) { await x.ask('/api/account/today/morning', 'PUT', { tz: TOMORROW }); await x.d.page.evaluate(async (body) => { await hands.data.call('me.change', { body }); }, { zone: TOMORROW, morning: clock(next) }); }
   for (const x of [early, late]) await until('the next morning’s', async () => (await x.sent()).here > (x === early ? 1 : 0), 5 * MIN); await wait(30_000); clearInterval(turns); assert.deepEqual([await early.sent(), await late.sent()], [{ there: 0, here: 2 }, { there: 1, here: 1 }], 'and one each, the next'); assert.ifError(wrong); for (const x of [early, late]) assert.deepEqual(x.d.errors, []);
 });
