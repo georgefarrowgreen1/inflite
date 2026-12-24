@@ -11,7 +11,7 @@ const root = resolve(import.meta.dirname, '../..'), WORK = '/assets/fit-work.js'
 let s: Stack | undefined, c: Scene;
 before(async () => {
   const how = { absWorkingDir: root, bundle: true, format: 'esm' as const, target: 'es2022', plugins: [facts], outdir: '/a', write: false as const, logLevel: 'error' as const };
-  const [js, work, css, br] = await Promise.all([build({ ...how, entryPoints: { app: 'tests/e2e/hands.ts' }, splitting: true, jsx: 'automatic', jsxImportSource: 'preact', define: { INFLITE_VERSION: '"0"', INFLITE_FIT_WORK: JSON.stringify(WORK) }, external: ['/hive/*', '/chats/*', '/gen1/*'] }), build({ ...how, entryPoints: ['app/src/parts/fit/work.ts'] }), build({ stdin: styles(), bundle: true, write: false, logLevel: 'error' }), launch()]);
+  const [js, work, css, br] = await Promise.all([build({ ...how, entryPoints: { app: 'tests/e2e/hands.ts' }, splitting: true, jsx: 'automatic', jsxImportSource: 'preact', define: { INFLITE_ALONE: '""', INFLITE_VERSION: '"0"', INFLITE_FIT_WORK: JSON.stringify(WORK) }, external: ['/hive/*', '/chats/*', '/gen1/*'] }), build({ ...how, entryPoints: ['app/src/parts/fit/work.ts'] }), build({ stdin: styles(), bundle: true, write: false, logLevel: 'error' }), launch()]);
   b = br; const files = new Map(js.outputFiles.map((f) => [f.path, f.contents])); files.set(WORK, work.outputFiles[0]!.contents);
   m = { files, html: `<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>InFlite</title><style>${css.outputFiles[0]!.text}</style></head><body><div id="app"></div><script type="module" src="/a/app.js"></script></body></html>` };
 }, { timeout: 120_000 });

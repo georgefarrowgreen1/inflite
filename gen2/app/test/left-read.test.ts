@@ -64,6 +64,6 @@ test('places an account was keeping are that person’s, and come with their Wea
 test('they’re offered once, whatever’s said, and adding them twice is once', async () => {
   const notes = notesIn(); Object.assign(globalThis, { location: Object.assign(new URL(`https://in.example/weather?a=1${code([{ name: 'Lisbon', lat: 38.72, lon: -9.14 }])}`)), history: { state: null, replaceState(_: unknown, __: string, to: string) { location.href = `https://in.example${to}`; } } }); w.small.setItem('wx:places', JSON.stringify([LEEDS]));
   await offer(notes); assert.equal(location.href, 'https://in.example/weather?a=1', 'it’s taken out of the address'); assert.deepEqual(spots.value.map((s) => s.name), ['Lisbon', 'Leeds']); await offer(notes); assert.equal(spots.value.length, 2);
-  const made: { id: string }[] = [], ids = await add(WHO, (p) => { NewItem.parse(p); made.push(p); }, notes); assert.deepEqual(made.map((m) => m.id), ids); assert.equal(spots.value.length, 0); await offer(notes); assert.equal(spots.value.length, 0);
-  const again = notesIn('fresh'); await offer(again); assert.deepEqual(await add(WHO, () => {}, again), [ids[1]]); await offer(again); await notMine(again); assert.deepEqual(spots.value, []);
+  const made: { id: string }[] = [], ids = await add(WHO, spots.value, (p) => { NewItem.parse(p); made.push(p); }); await notMine(notes); assert.deepEqual(made.map((m) => m.id), ids); assert.equal(spots.value.length, 0); await offer(notes); assert.equal(spots.value.length, 0);
+  const again = notesIn('fresh'); await offer(again); assert.deepEqual(await add(WHO, spots.value, () => {}), [ids[1]]); await offer(again); await notMine(again); assert.deepEqual(spots.value, []);
 });
