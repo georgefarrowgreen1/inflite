@@ -31,17 +31,18 @@ const NAMES = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'], mon
 export const spanFor = (today: string) => ({ from: monthBack(today, MONTHS - 1), to: addDays(today, 1) });
 
 export interface OverTime { points: ReadPoint[]; kind: 'bar' | 'line'; first: number; said: string }
-/** A figure, a week or a month at a time. A week with nothing in it is nought of what's added up, and a gap in what's averaged. */
-export function overTime(all: Line[], f: FigureOf, by: By, today: string): OverTime {
-  const n = by === 'week' ? WEEKS : MONTHS, starts = Array.from({ length: n }, (_, i) => by === 'week' ? addDays(mondayOf(today), (i - n + 1) * 7) : monthBack(today, n - 1 - i)), began = all.reduce((a, b) => b.day < a ? b.day : a, '9999'), key = (day: string) => by === 'week' ? mondayOf(day) : `${day.slice(0, 7)}-01`;
+/** A figure, a week or a month at a time. A week with nothing done in it is nought of what's added up, and a gap in what's averaged. One with something done that hasn't the figure
+ *  is a gap in both. `known` is the last day the answer covers: with no connection that's before today, and it ends there. */
+export function overTime(all: Line[], f: FigureOf, by: By, today: string, known = today): OverTime {
+  const n = by === 'week' ? WEEKS : MONTHS, starts = Array.from({ length: n }, (_, i) => by === 'week' ? addDays(mondayOf(known), (i - n + 1) * 7) : monthBack(known, n - 1 - i)), began = all.reduce((a, b) => b.day < a ? b.day : a, '9999'), key = (day: string) => by === 'week' ? mondayOf(day) : `${day.slice(0, 7)}-01`, out = new Set(all.map((a) => key(a.day))), far = key(known) === key(today) ? ' so far' : ` up to ${dateName(known, today)}`;
   const had = new Map<string, number[]>(); for (const a of all) { const v = f.of(a); if (v !== undefined) had.set(key(a.day), [...had.get(key(a.day)) ?? [], v]); }
-  const values = starts.map((s) => { const its = had.get(s), sum = its?.reduce((a, b) => a + b, 0) ?? 0; return all.length && s >= key(began) ? f.adds ? sum : its ? sum / its.length : null : null; });
-  const points = starts.map((s, i): ReadPoint => { const v = values[i]!, last = i === n - 1; return { at: by === 'week' ? weekName(s, today) : monthName(s), value: v, said: !all.length || s < key(began) ? 'Nothing before this' : v ? `${cap(f.say(v))}${last ? ' so far' : ''}` : 'Nothing recorded', tick: by === 'month' ? monthName(s).slice(0, 3) : (i ? s.slice(0, 7) !== starts[i - 1]!.slice(0, 7) : /* (with room before the next) */ s.slice(0, 7) === starts[3]!.slice(0, 7)) ? monthName(s).slice(0, 3) : undefined }; });
-  return { points, kind: f.adds ? 'bar' : 'line', first: n - 1, said: saidOf(values, f, by) };
+  const values = starts.map((s) => { const its = had.get(s), sum = its?.reduce((a, b) => a + b, 0) ?? 0; return !all.length || s < key(began) ? null : its ? f.adds ? sum : sum / its.length : f.adds && !out.has(s) ? 0 : null; });
+  const points = starts.map((s, i): ReadPoint => { const v = values[i]!, last = i === n - 1; return { at: by === 'week' ? weekName(s, today) : monthName(s), value: v, said: v !== null && had.has(s) ? `${cap(f.say(v))}${last ? far : ''}` : 'Nothing recorded', tick: by === 'month' ? monthName(s).slice(0, 3) : (i ? s.slice(0, 7) !== starts[i - 1]!.slice(0, 7) : /* (with room before the next) */ s.slice(0, 7) === starts[3]!.slice(0, 7)) ? monthName(s).slice(0, 3) : undefined }; });
+  return { points, kind: f.adds ? 'bar' : 'line', first: n - 1, said: saidOf(values, f, by, far) };
 }
 /** Of the whole ones: the last isn't over yet. */
-function saidOf(values: (number | null)[], f: FigureOf, by: By): string {
-  const now = values.at(-1), done = values.slice(0, -1).flatMap((v, i) => v === null ? [] : [[i, v] as const]), mean = done.reduce((a, [, v]) => a + v, 0) / done.length; if (!done.length) return now ? `${cap(f.say(now))} so far this ${by}.` : ''; if (done.length === 1) return `${cap(f.say(mean))} in the one ${by} there is so far.`;
+function saidOf(values: (number | null)[], f: FigureOf, by: By, far: string): string {
+  const now = values.at(-1), done = values.slice(0, -1).flatMap((v, i) => v === null ? [] : [[i, v] as const]), mean = done.reduce((a, [, v]) => a + v, 0) / done.length; if (!done.length) return now ? `${cap(f.say(now))}${far}${far === ' so far' ? ` this ${by}` : ''}.` : ''; if (done.length === 1) return `${cap(f.say(mean))} in the one ${by} there is so far.`;
   const fit = linear(done.map(([i]) => i), done.map(([, v]) => v)), by_ = fit ? fit.b * (done.at(-1)![0] - done[0]![0]) : 0, least = f.adds ? mean * .15 : mean * .03;
   return `${cap(f.say(mean))} ${f.adds ? `in a usual ${by}` : 'on average'}${done.length < 4 ? '' : `, and ${by_ > least ? 'rising' : by_ < -least ? 'falling' : 'holding steady'}`}.`;
 }

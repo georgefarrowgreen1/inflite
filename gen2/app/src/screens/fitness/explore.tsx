@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { Button, Card, Choice, Detail, Dots, Empty, Label, ReadChart, Row, Rows, Select, Stack, Text, Waiting } from '@inflite/ui';
 import { go, useTitle, type ScreenProps } from '../../router.ts';
-import { useNow } from '../../parts/now.ts'; import { Failed, Ready } from '../../parts/state.tsx';
+import { useNow } from '../../parts/now.ts'; import { addDays } from '../../parts/words.ts'; import { Failed, Ready } from '../../parts/state.tsx';
 import { useDated, useSports } from './going.tsx'; import { figuresKnown, overTime, spanFor, together, type By, type FigureOf, type Line } from './explore-said.ts'; import type { Ridden } from './says.ts';
 
 const SPORTS: { value: Ridden; label: string }[] = [{ value: 'ride', label: 'Rides' }, { value: 'run', label: 'Runs' }, { value: 'swim', label: 'Swims' }], ONE = { ride: 'ride', run: 'run', swim: 'swim' };
@@ -16,12 +16,12 @@ export default function Explore({ query }: ScreenProps) {
   if (!sport) return <Detail title="Explore"><Waiting lines={6} label="Opening Explore" /></Detail>;
   if (!sports.length && all.error && !of.data) return <Detail title="Explore"><Failed error={all.error} what="Explore" onRetry={all.refresh} /></Detail>;
   return <Detail title="Explore"><Stack>{sports.length > 1 && <Choice label="Which sport" value={sport} onChange={(s) => to(query, { sport: s })} options={SPORTS.filter((s) => sports.includes(s.value))} />}
-    <Ready of={of} what="What you’ve done" lines={6} empty={(g) => !figuresKnown(g.activities, sport).length} none={<Empty title="Nothing to look at yet" action={<Button href="/fitness/sources">Where it comes from</Button>}>{`One ${ONE[sport]} in the last 12 months, and its figures are here.`}</Empty>}>{(g) => <Looked key={sport} all={g.activities} sport={sport} query={query} today={today} />}</Ready></Stack></Detail>;
+    <Ready of={of} what="What you’ve done" lines={6} empty={(g) => !figuresKnown(g.activities, sport).length} none={<Empty title="Nothing to look at yet" action={<Button href="/fitness/sources">Where it comes from</Button>}>{`One ${ONE[sport]} in the last 12 months, and its figures are here.`}</Empty>}>{(g) => <Looked key={sport} all={g.activities} sport={sport} query={query} today={today} known={of.of?.query ? addDays(of.of.query.to, -1) : today} />}</Ready></Stack></Detail>;
 }
-function Looked({ all, sport, query, today }: { all: Line[]; sport: Ridden; query: Asked; today: string }) {
+function Looked({ all, sport, query, today, known: until }: { all: Line[]; sport: Ridden; query: Asked; today: string; /** the last day `all` covers */ known: string }) {
   // (what's asked for may be something this sport hasn't, once they've turned from another)
   const known = useMemo(() => figuresKnown(all, sport), [all, sport]), named = (key: string | undefined, ...or: string[]) => [key, ...or].map((k) => known.find((f) => f.key === k)).find((f) => f) ?? known[0]!, show = named(query.show, 'load'), by: By = query.by === 'month' ? 'month' : 'week', across = named(query.across, 'time'), rest = known.filter((f) => f !== across), up = rest.find((f) => f.key === query.up) ?? rest.find((f) => f.key === 'load') ?? rest[0];
-  const o = useMemo(() => overTime(all, show, by, today), [all, show, by, today]), any = o.points.some((p) => p.value), options = (of: FigureOf[]) => of.map((f) => ({ value: f.key, label: f.name }));
+  const o = useMemo(() => overTime(all, show, by, today, until), [all, show, by, today, until]), any = o.points.some((p) => p.value), options = (of: FigureOf[]) => of.map((f) => ({ value: f.key, label: f.name }));
   return <Stack gap={5}>
     <section><Label>Over time</Label><Stack gap={3}><Select label="Figure" value={show.key} onChange={(v) => to(query, { show: v })} options={options(known)} /><Choice label="By week or month" value={by} onChange={(v) => to(query, { by: v })} options={[{ value: 'week', label: 'By week' }, { value: 'month', label: 'By month' }]} />
       {any ? <><Text strong live>{o.said}</Text><Card><ReadChart key={`${show.key} ${by}`} kind={o.kind} label={`${show.name}, by ${by}`} points={o.points} summary={o.said} format={show.side} least={show.least} first={o.first} table={{ head: [by === 'week' ? 'Week' : 'Month', show.name] }} /></Card></> : <Text tone="mut" live>Nothing in the last 26 weeks. By month goes back further.</Text>}</Stack></section>
