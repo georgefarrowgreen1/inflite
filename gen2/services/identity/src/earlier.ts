@@ -9,7 +9,7 @@ import { iso, reveal, secret, type Handlers } from '@inflite/server';
 import { GOING, letterOf, makeBack, soonOf, tagOf, whenFor, type Back } from './back.ts';
 import { fits, LATE, saveSealed } from './ceremonies.ts';
 import { DAY, HOUR, type C, type Env } from './env.ts';
-import { accountOf, dayIn, must, noted, notice, parsed, sure, warn, wrapOut, type Account, type Post, type SealedOut, type WrapRow } from './store.ts';
+import { accountOf, dayIn, endAsked, must, noted, notice, parsed, sure, warn, wrapOut, type Account, type Post, type SealedOut, type WrapRow } from './store.ts';
 
 const ok = { ok: true as const }, KEPT = 30 * DAY, HOLD = DAY, GONE = 'Your earlier key isn’t here any more.';
 
@@ -27,7 +27,7 @@ export const putAside = (db: D1Database, account: string, now: number, over = fa
   'wraps', json((SELECT json_group_array(json_object('id', id, 'kind', kind, 'whose', whose, 'alg', alg, 'salt', salt, 'iv', iv, 'box', box, 'epoch', epoch, 'proof', CASE WHEN ?3 = 0 THEN proof END, 'pub', pub, 'created', created)) FROM wraps WHERE account = ?1)),
   'sealed', json((SELECT json_group_array(json_object('name', name, 'iv', iv, 'box', box, 'epoch', epoch, 'pub', pub)) FROM sealed WHERE account = ?1))), ?2 FROM accounts a WHERE a.id = ?1`).bind(account, now + KEPT, Number(over));
 /** …and then what was there goes, with whatever was begun with it. */
-export const cleared = (db: D1Database, account: string) => [...['wraps', 'sealed', 'recoveries', 'ceremonies'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?`).bind(account)), db.prepare("DELETE FROM qr WHERE account = ? AND state <> 'done'").bind(account)];
+export const cleared = (db: D1Database, account: string) => [...['wraps', 'sealed', 'recoveries', 'ceremonies'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?`).bind(account)), endAsked(db, account)];
 /** Everyone whose own copy this account can open, or could with one of its earlier keys. */
 export const helpedBy = async (db: D1Database, account: string) => (await db.prepare("SELECT account, shut FROM wraps WHERE kind = 'trusted' AND whose = ?").bind(account).all<{ account: string; shut: number | null }>()).results;
 const HELPS = "kind = 'trusted' AND whose = ?1";

@@ -5,7 +5,7 @@ import { iso, type Handlers } from '@inflite/server';
 import { DAY, type C, type Env } from './env.ts';
 import { connected, payOwed } from './gen1.ts';
 import { ENDED, endOlder } from './signin.ts';
-import { accountOf, dayIn, endSessions, haveCome, must, noted, OPENS, PROVED, provedOf, sure, type Account } from './store.ts';
+import { accountOf, dayIn, endAsked, endSessions, haveCome, must, noted, OPENS, PROVED, provedOf, sure, type Account } from './store.ts';
 import { TOLD } from './sweep.ts';
 
 const ok = { ok: true as const }, LEAVING = 14 * DAY;
@@ -53,7 +53,7 @@ export const people: Pick<Handlers<'identity', Env>, 'people.all' | 'people.role
   },
   /** Every device, app and token, and every sign-in with the first generation, since each of those is a way in here. For someone who's never come that's the only InFlite they use, so it's left alone. */
   async 'people.end'(c: C<'people.end'>) {
-    const db = c.env.DB, a = await about(c) as Row, now = c.now.getTime(), r = await db.batch<{ id: string }>([...endSessions(db, a.id, '1 = 1'), ...(a.gen1_made || a.waiting ? [] : endOlder(db, a, now)), ...['tokens', 'apps'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?`).bind(a.id)), ...acted(db, now, a, `Signed ${a.name} out everywhere`, `${c.actor.name} signed you out everywhere`)]);
+    const db = c.env.DB, a = await about(c) as Row, now = c.now.getTime(), r = await db.batch<{ id: string }>([...endSessions(db, a.id, '1 = 1'), endAsked(db, a.id), ...(a.gen1_made || a.waiting ? [] : endOlder(db, a, now)), ...['tokens', 'apps'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account = ?`).bind(a.id)), ...acted(db, now, a, `Signed ${a.name} out everywhere`, `${c.actor.name} signed you out everywhere`)]);
     if (a.gen1 && connected(c.env)) c.later(payOwed(c.env, a.gen1)); c.touch(a.id, 'account'); c.touch(c.actor.account, 'account'); return { ended: r[ENDED]!.results.length };
   },
   /** In fourteen days, as when they ask for it themselves: they can still sign in and take a copy, but only the owner can keep it. */

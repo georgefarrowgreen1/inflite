@@ -39,6 +39,13 @@ test('a sign-in that ran out by itself stops being notified within a day or so',
   const w = await world({ identity: { 'access.list': () => signedIn('ses_2') } }), a = await browser(), b = await browser('https://web.push.apple.com/xyz');
   await w.t.ok(sys(w), 'live.sync'); await w.t.ok(w.ada, 'push.on', { body: a.sub }); await w.t.ok({ ...w.ada, access: 'ses_2' }, 'push.on', { body: b.sub }); await w.pass(27 * HOUR); assert.deepEqual((await w.env.DB.prepare('SELECT access FROM devices').all<{ access: string }>()).results.map((r) => r.access), ['ses_2']);
 });
+test('a sign-in identity ended without saying which loses its stream and its notifications as soon as the account’s known to have changed', async () => {
+  let there = ['ses_1', 'ses_2']; const w = await world({ identity: { 'access.list': () => signedIn(...there) } }), one = w.socket('acc_ada', 'ses_1'), two = w.socket('acc_ada', 'ses_2'), a = await browser(), b = await browser('https://web.push.apple.com/xyz');
+  await w.t.ok(w.ada, 'push.on', { body: a.sub }); await w.t.ok({ ...w.ada, access: 'ses_2' }, 'push.on', { body: b.sub }); const n = async () => (await w.env.DB.prepare('SELECT access FROM devices ORDER BY access').all<{ access: string }>()).results.map((r) => r.access), changed = async () => { await tell(w, [{ space: 'acc_ada', kind: 'account' }]); await w.pass(1000); };
+  await changed(); assert.deepEqual([one.closed, two.closed, await n()], [null, null, ['ses_1', 'ses_2']], 'nobody who’s still in');
+  there = ['ses_1']; await changed(); assert.deepEqual([one.closed, two.closed, await n()], [null, 4001, ['ses_1']]); assert.deepEqual(two.said.at(-1), { t: 'signed-out' });
+  await quiet(async () => { w.identity['access.list'] = () => { throw new Refused('busy'); }; await changed(); }); assert.deepEqual([one.closed, await n()], [null, ['ses_1']], 'not knowing ends nothing');
+});
 test('a stream open half a day is closed, so who’s behind it is asked again', async () => { const w = await world(), s = w.socket('acc_ada', 'ses_1'); await w.pass(13 * HOUR); await tell(w, [{ space: 'acc_ada' }]); assert.equal(s.closed, 4000); assert.equal(s.said.length, 0); });
 test('the stream is a WebSocket, for a session', async () => { const w = await world(); assert.equal((await w.t.raw(w.ada, 'live')).status, 400); assert.equal((await w.t.raw({ ...w.ada, via: 'token', scopes: ['day:read'] }, 'live')).status, 403); assert.equal((await w.t.raw(null, 'live')).status, 401); });
 
