@@ -252,10 +252,10 @@ export function queue(d: QueueDeps) {
   const fetched = async (id: string): Promise<Item | null> => { try { return (await d.call('items.get', { params: { id } })).item; } catch (e) { refused(e, 'not_found'); return null; } };
   /** Whether this space is one they can't get to any more. */
   const shutOut = async (space: string) => space !== 'me' && !(await d.call('spaces.list')).spaces.some((s) => s.id === space);
-  /** The item as it is there now, kept here too: what's asked about it, and what's sent next, start from that. */
-  const newest = async (id: string) => { const mine = life; let i = await fetched(id); if (i) await d.lock('inflite:queue', async () => { i = await latest(i!); if (mine !== life) return; await d.db.write([{ in: 'items', key: id, put: i }], [], d.account()); if (mine === life) d.held(id).value = i; }); return i; };
-  /** An answer, or what's kept here when that's newer: word of someone's later change may have come in first. */
-  const latest = async (i: Item): Promise<Item> => { const had = await d.db.get<Item>('items', i.id); return had && had.version > i.version ? had : i; };
+  /** The item as it is there now, kept here too: what's asked about it, and what's sent next, start from that. `not`: the version core has just said it isn't. */
+  const newest = async (id: string, not?: number) => { const mine = life; let i = await fetched(id); if (i) await d.lock('inflite:queue', async () => { i = await latest(i!, not); if (mine !== life) return; await d.db.write([{ in: 'items', key: id, put: i }], [], d.account()); if (mine === life) d.held(id).value = i; }); return i; };
+  /** An answer, or what's kept here when that's newer: word of someone's later change may have come in first. (Newer, and not what core has: InFlite was put back to an earlier day) */
+  const latest = async (i: Item, not?: number): Promise<Item> => { const had = await d.db.get<Item>('items', i.id); return had && had.version > i.version && had.version !== not ? had : i; };
   /** Whether the person has removed it since: these words are kept with the removal then, when there are any. */
   const leaving = (o: Op, aside?: Aside) => edit((all, write) => { const x = all.find((y) => y.id === o.id && y.n > o.n && y.did === 'remove'); if (x && aside) write(put({ ...x, aside: x.aside ? { from: x.aside.from, patch: together(x.aside.patch, aside.patch) } : aside })); return !!x; });
   /** Nothing to send, and nothing to ask. */
@@ -305,7 +305,7 @@ export function queue(d: QueueDeps) {
         const id = o.id || r.item?.id || '', is = r.item && id && (maybe || o.did === 'change' && !await d.db.get('items', id)) ? await fetched(id) : r.item ?? null; return finish(o, is, mine, o.did === 'make' ? 1 : r.item?.version ?? now?.version, o.did === 'undo' ? undefined : r.journal);
       } catch (e) {
         if (mine !== life) return; const f = failed(e);
-        if (f.code === 'changed_elsewhere') { at = await newest(o.id); if (o.did === 'remove' && at && !o.undoes) d.say(`${nameOf(at)} had been changed on another device. It was removed all the same.`); continue; }
+        if (f.code === 'changed_elsewhere') { at = await newest(o.id, now?.version); if (o.did === 'remove' && at && !o.undoes) d.say(`${nameOf(at)} had been changed on another device. It was removed all the same.`); continue; }
         if (f.code === 'not_found' && o.did === 'change') { at = null; continue; }
         if ((f.code === 'not_found' && o.did !== 'make') || f.code === 'already_done') return finish(o, o.did === 'remove' ? null : await fetched(o.id), mine);
         throw f;
