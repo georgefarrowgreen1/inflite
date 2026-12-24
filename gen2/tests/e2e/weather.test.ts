@@ -44,7 +44,7 @@ const official = { up: true, warnings: [alert('wind', Date.now(), { onset: Date.
 let s: Stack, b: Browser, c: Scene, p: Page, out: string, tmp: string; const shots = process.env.SHOTS;
 before(async () => {
   tmp = mkdtempSync(join(tmpdir(), 'weather-')); out = shots ?? join(tmp, 'shots');
-  s = await stack({ entry: 'tests/e2e/hands.ts', outside: weather }); b = await launch(); c = await scene(s, b, { open: ['maya'] }); p = c.maya.device.page; c.maya.device.context.setDefaultTimeout(8000); await plainly();
+  s = await stack({ entry: 'tests/e2e/hands.ts', outside: weather, /* (it doesn't have to come, but where a test says so) */ vars: { live: { MOVES: '' } } }); b = await launch(); c = await scene(s, b, { open: ['maya'] }); p = c.maya.device.page; c.maya.device.context.setDefaultTimeout(8000); await plainly();
   c.maya.device.context.on('response', (r) => { if (r.headers()['x-frame-options']) asks[new URL(r.url()).pathname as keyof typeof asks]?.at.push(Date.now()); });
 }, { timeout: 120_000 });
 /** When she last had these from InFlite, and how many in a minute leave room for a test's own: nobody may ask for 60 of the one, or 30 of the other. These open a page every second or two, so now and then one waits for its turn. */
