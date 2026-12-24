@@ -1,0 +1,6 @@
+import type { Run, Site } from './cloud.mjs';
+/** the commit a release was sent from, and a mark of what its services were made of */ export interface From { commit: string; mark: string } export interface Sent extends From { version: string }
+export interface Practised extends Sent { /** when it was given on staging, and held */ held: number; /** when it had all been seen */ done?: number } interface How { run: Run; wait: (ms: number) => Promise<unknown> }
+export function here(at?: string): From | null; export function noteOf(why: string, from: From | null): string; export function sentAs(site: Site, run: Run): Promise<Sent | null>;
+export function whole(x: unknown): Practised | undefined; export function readOf(site: Site, run: Run): Promise<Practised | null | undefined>; export function held(site: Site, sent: Sent, at: number, how: How): Promise<boolean>; export function finished(site: Site, was: Practised, at: number, how: How): Promise<boolean>; export function forget(site: Site, how: How): Promise<boolean>;
+export function lately(at: number, now: number): boolean; export function judged(was: Practised | null | undefined, out: Sent | null, now: number): { ok: boolean; what: string; how?: string };

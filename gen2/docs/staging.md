@@ -294,7 +294,7 @@ The way in is a link. Open it in each browser and choose who to be: Maya, Tom or
 
 Practise what’s done if something’s wrong too: with the address given, put the release before back out (`node tools/release.mjs next --back FILE`), sign in there, and send this one again.
 
-The last command notes that it was practised, once it has gone there and is there still. The live address isn’t given without that, or a fortnight after it.
+The last command writes down on staging that it was practised, once the address was given there and held, is there still and answers as it should, and staging’s release is the one it was given with. It can be run on another computer, or by a build. The live address isn’t given without that, a fortnight after staging’s was given, or while another release than that one is out ([going live](going-live.md), “The practice”).
 
 If staging’s passkeys don’t work at `1.2-next.inflite.ai`, look at `RP_ID` in `services/identity/wrangler.jsonc`: that name has to be under it.
 
