@@ -1,6 +1,6 @@
 // Bringing someone's Fitness here: every ride with its recording, counted on both sides, and nothing shown until it's switched.
 import assert from 'node:assert/strict'; import { beforeEach, describe, test } from 'node:test';
-import type { Act } from '../../../tools/older/fitness.d.mts'; import { newHere } from '../src/carry/fit-new.ts'; import { replan } from '../src/fitness/plan.ts'; import type { Fit, Src } from '../src/fitness/work.ts'; import { ctx } from './scene.ts';
+import type { Act } from '../../../tools/older/fitness.d.mts'; import { newHere } from '../src/carry/fit-new.ts'; import { replan } from '../src/fitness/plan.ts'; import type { Fit, Src } from '../src/fitness/work.ts'; import { ctx, shared, tom } from './scene.ts';
 import { HOUR, MIN, NOW, at, day, iso, pretend, shown, stage, trip, type Stage } from './carry-fit.ts'; import { five, whole } from './carry-whole.ts';
 
 beforeEach(() => pretend());
@@ -179,6 +179,11 @@ describe('after the switch, while both run', () => {
   test('a plan changed there is only said, and saying how they feel isn’t that', async () => {
     const s = await on(), me = s.state.get<{ ver: number; data: { rhythm: object; feel: object } }>('me/maya')!; s.state.put('me/maya', { ver: 8, data: { ...me.data, feel: { ...me.data.feel, 1: { sleep: 2 } } } }); const was = await shown(s); assert.ok((await s.carry('here')).left.every((x) => !/plan/.test(x)));
     s.wait(HOUR); s.state.put('me/maya', { ver: 9, data: { ...me.data, rhythm: { ...me.data.rhythm, mode: 'hold' } } }); assert.equal((await s.carry('here')).left[0], 'You changed your plan in the older InFlite today. It isn’t used any more.'); s.wait(3 * 24 * HOUR); assert.equal((await s.carry('here')).left[0], 'You changed your plan in the older InFlite on Wednesday. It isn’t used any more.'); assert.deepEqual(await shown(s), was);
+  });
+  test('an outing in the diary of a space they may only look at stays as it is there', async () => {
+    const s = await whole(), had = (await s.core.ok(s.me, 'items.make', { body: { type: 'event', title: 'Beacon and back', starts: iso(at(6, 9)), ends: iso(at(6, 12)), data: {} } as never })).item, db = s.env.DB; s.state.put('outings', (s.state.get<{ id: string }[]>('outings') ?? []).map((e) => e.id === 'ev1' ? { ...e, coords: s.state.get<{ coords?: unknown }[]>('outings')!.find((x) => x.coords)!.coords } : e));
+    await shared(s.env, 'spc_club', 'Club', [[tom, 'owner'], [s.me, 'view']]); await db.prepare("UPDATE items SET space = 'spc_club' WHERE id = ?1").bind(had.id).run(); await s.until('here', 'on');
+    const now = (await s.item(had.id))!; assert.deepEqual([now.version, now.links], [had.version, '[]']); assert.equal((await s.alive('event')).filter((e) => e.title === 'Beacon and back').length, 1); assert.ok((await s.alive('document')).length, 'its way round is here all the same');
   });
   test('an outing said yes to there comes, and one called off is said and stays', async () => {
     const s = await on(), all = s.state.get<{ id: string; on: Record<string, string> }[]>('outings')!; s.state.put('outings', all.filter((e) => e.id !== 'ev2').map((e) => e.id === 'ev3' ? { ...e, on: { ...e.on, maya: 'yes' } } : e)); const a = await s.carry('here'); assert.deepEqual((await s.alive('event')).map((e) => e.title), ['Beacon and back', 'Sunday’s long one', 'Not for her']);
