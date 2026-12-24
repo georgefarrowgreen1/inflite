@@ -44,6 +44,14 @@ test('won’t go back past the version that knows inflite.ai while it’s there'
   // (a note with its release's number in it says so better)
   assert.equal(await tooFar(live, { release: '2.5.1', services: was }, at('home')), null); assert.ok(await tooFar(live, { release: '2.4.9', services: { ...was, doors: 'v' } }, at('home')));
 });
+test('with the routes unreadable, going back past Weather alone is let through only where its address answers as the older one’s, whole', async () => {
+  const live = siteOf('live'), was = Object.fromEntries(SERVICES.map((s) => [s, 'v'])), blind = async () => { throw new Error('Cloudflare couldn’t be reached.'); }, kept = (release: string) => ({ release, services: was });
+  const at = (page: unknown, v2: number | null, h = 'weather.inflite.ai') => async (u: string) => { const { host, pathname } = new URL(u); assert.equal(host, h); if (pathname === '/version') { if (page instanceof Error) throw page; return Response.json(page as object); } assert.equal(pathname, '/v2/health'); if (v2 === null) throw new Error('no answer'); return v2 === 200 ? Response.json({ version: '2.8.1' }) : new Response('Not found', { status: v2 }); };
+  const go = async (release: string, get: unknown) => { const said: string[] = []; return { no: await tooFar(live, kept(release), blind, { fetch: get as typeof fetch, say: (m: string) => said.push(m) }), said: said.join(' ') }; }, older = { app: 'weather', build: '3.2.1' };
+  const ok = await go('2.7.1', at(older, 404)); assert.equal(ok.no, null); assert.match(ok.said, /couldn’t be read.*weather\.inflite\.ai answers as the older InFlite’s/);
+  for (const [why, get] of [['given', at({ app: '2.8.1', build: '2.8.1' }, 200)], ['its pages have gone back, and /v2 there hasn’t', at(older, 200)], ['/v2 didn’t answer', at(older, null)], ['/v2 is broken', at(older, 503)], ['nothing answered', at(new Error('no answer'), 404)], ['something else is there', at({}, 404)]] as const) { const r = await go('2.7.1', get); assert.match(r.no ?? '', /counts as being/, why); assert.equal(r.said, '', why); }
+  assert.match((await go('2.4.9', at(older, 404))).no!, /counts as being/, 'from before inflite.ai was known, which this says nothing of'); assert.equal((await go('2.8.1', blind)).no, null, 'one that knows them all asks nothing');
+});
 test('says when routes changed under it', async () => {
   const home = routesOf('live', 'home'); let n = 0; const seen = (...each: (typeof home | null)[]) => { n = 0; return async () => each[n++]!; }; assert.match((await go(cloud(), { laid: seen(home, home.slice(0, 4)) })).said, /inflite\.ai\/\* went.*Look into it now/); assert.match((await go(cloud(), { laid: seen([], home.slice(0, 1)) })).said, /inflite\.ai\/v2\/\* came/);
   assert.doesNotMatch((await go(cloud(), { laid: seen(home, [...home].reverse()) })).said, /changed while/); assert.match((await go(cloud(), { laid: seen(null, null) })).said, /couldn’t be read/); const bad = await go(cloud('mail deploy --message'), { laid: seen(home, []) }); assert.ok(!bad.out); assert.match(bad.said, /changed while this was done/, 'and when it didn’t go out');
@@ -51,8 +59,8 @@ test('says when routes changed under it', async () => {
 test('what to go back with is said whole, as the file goes with the machine it’s made on', () => {
   const was = kept('2.4.2'), said = noteSaid('live', '/x/live-1.json', was), line = said.split('\n').at(-1)!; assert.match(said, /node tools\/release\.mjs live --back \/x\/live-1\.json/); assert.deepEqual(JSON.parse(line), was);
 });
-test('when what’s laid can’t be read, it says before anything’s done that going back by hand would be refused', async () => {
-  const said = (await go(cloud(), { laid: async () => null })).said, first = said.split('\n')[0]!; assert.match(first, /--back would refuse to go to anything from before 2\.5/); assert.match(first, /Zone: Read/); assert.doesNotMatch((await go(cloud())).said, /--back would refuse/);
+test('when what’s laid can’t be read, it says before anything’s done that going back by hand may be refused', async () => {
+  const said = (await go(cloud(), { laid: async () => null })).said, first = said.split('\n')[0]!; assert.match(first, /--back may refuse to go to anything from before 2\.8\.1/); assert.match(first, /Zone: Read/); assert.doesNotMatch((await go(cloud())).said, /--back may refuse/);
 });
 test('won’t go back by itself past what inflite.ai needs, unless the owner says so', async () => {
   const laid = async () => routesOf(site, 'home'), c = cloud(), r = await undo(c, kept('2.2.4'), { laid }); assert.ok(!r.out); assert.deepEqual(c.did, []); assert.match(r.said, /nobody at .*inflite\.ai[^]*Nothing was changed/); const d = cloud(), e = await undo(d, kept('2.2.4'), { laid, anyway: true }); assert.ok(e.out); assert.deepEqual(d.did, BACK); assert.match(e.said, /as you asked\. That release is from before/);

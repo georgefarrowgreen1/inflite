@@ -573,6 +573,8 @@ What the older Weather’s own `/api` answered there goes on being answered by i
 
 *To go back:* `node tools/switch.mjs live weather --back`. The older Weather opens there again with what it had. Places added since stay in InFlite 2. A device that had notifications from the new one is in InFlite’s Settings, Notifications, as “Weather on” and its name: remove it there, and InFlite tells them of the rain itself.
 
+*If what’s laid can’t be read,* going back to a release from before 2.8.1 is refused, unless `weather.inflite.ai` answers as the older InFlite’s at both `/version` and `/v2/health`. **That’s unproven:** nobody has yet seen what the older one answers there, only its code. Before relying on it, look from a machine that can reach it: `/version` should say `"app":"weather"` with a build, and `/v2/health` anything but InFlite 2’s own version. Otherwise make the routes readable, or give the address back first.
+
 ### Before `inflite.ai`
 
 It’s refused until all of this is so, and says which isn’t. To look without trying: `node tools/ready.mjs live --switch home`.

@@ -296,6 +296,8 @@ If staging’s passkeys don’t work at `1.2-next.inflite.ai`, look at `RP_ID` i
 
 ### Weather, by itself
 
+**Before 2.8.1 is sent to staging**, with the release that’s there now: `node tools/switch.mjs next --look`. If `1-weather.2-next.inflite.ai` has been given, it’s sent on by `doors`, which 2.8.1 doesn’t do for Weather and so wouldn’t know as its own. Give it back first: `node tools/switch.mjs next weather --back`.
+
 `1-weather.2-next.inflite.ai` is Weather alone once it’s given: `node tools/switch.mjs next weather --go`. Before that, open it in a browser, be Tom, and press **Leave something here**. Then:
 
 1. It opens as Weather, with the three places that were left, and nobody signed in. The forecast, a day and the rain map all open. Add a place, make one home, and arrange the page. Close it and open it again: it’s as it was left.

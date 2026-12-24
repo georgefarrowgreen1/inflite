@@ -77,11 +77,24 @@ export async function placeOf(site, get = fetch) {
 /** The first release that knows both addresses. An older one answers inflite.ai as nowhere at all. */
 export const KNOWS = '2.5.0';
 /** The first that knows a step's address: Weather by itself came later. */
-export const knowsOf = (step) => step in BY_ITSELF ? '2.8.1' : KNOWS;
+export const NEWEST = '2.8.1', knowsOf = (step) => step in BY_ITSELF ? NEWEST : KNOWS;
 export const atLeast = (v, least) => { const [a, b] = [v, least].map((x) => /^\d+(\.\d+){0,2}$/.test(x ?? '') ? [...x.split('.').map(Number), 0, 0] : null); return !!a && (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) >= 0; };
+/** Whether an address one app has by itself is all the first InFlite's just now, as someone outside sees it: its page's version is that one's, and /v2 there isn't answered by this one. Anything that can't be told counts as not. */
+async function olderAt(h, get) {
+  const ask = (path) => get(`https://${h}${path}`, { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(10_000) });
+  try {
+    const r = await ask('/version'), is = r.ok ? await r.json() : null; if (typeof is?.build !== 'string' || is.app === is.build) return false;
+    // (/v2 stays this one's after the pages have gone back, until --all)
+    const v = await ask('/v2/health'); if (v.status >= 500) return false; const said = await v.json().catch(() => null); return typeof said?.version !== 'string';
+  } catch { return false; }
+}
 /** Why a site can't go back to what a release noted: it's from before both addresses were known, and one of them is this InFlite's now. Null when it can. (Only a release from before says nothing of doors. Newer notes have its number too) */
-export async function tooFar(site, kept, routes = () => zone(site).routes()) {
-  const has = (step) => kept.release ? atLeast(kept.release, knowsOf(step)) : !(step in BY_ITSELF) && !!(kept.services ?? kept).doors; if (stepsOf(site).every(has)) return null; let now; try { now = await routes(); } catch (e) { return `That release is from before InFlite knew its other addresses, and whether one of them is laid couldn’t be read, so it counts as being. ${e.message}`; }
+export async function tooFar(site, kept, routes = () => zone(site).routes(), { fetch: get = fetch, say = () => {} } = {}) {
+  const has = (step) => kept.release ? atLeast(kept.release, knowsOf(step)) : !(step in BY_ITSELF) && !!(kept.services ?? kept).doors; if (stepsOf(site).every(has)) return null; let now; try { now = await routes(); } catch (e) {
+    const lacks = stepsOf(site).filter((s) => !has(s)), hosts = [...new Set(lacks.flatMap((s) => hostsOf(site, s)))]; let older = lacks.every((s) => s in BY_ITSELF); for (const h of hosts) older &&= await olderAt(h, get);
+    if (older) { say(`What’s laid couldn’t be read. ${e.message} But ${list(hosts)} answers as the older InFlite’s, so going back is safe for it.`); return null; }
+    return `That release is from before InFlite knew its other addresses, and whether one of them is laid couldn’t be read, so it counts as being. ${e.message}`;
+  }
   const steps = stepsOf(site).filter((s) => !has(s) && routesOf(site, s).some((r) => now.some((x) => same(r, x)))); return steps.length ? `That release is from before InFlite knew its other addresses, and would answer nobody at ${list([...new Set(steps.flatMap((s) => hostsOf(site, s)))])}. Give ${steps.length > 1 ? 'them' : 'it'} back first:\n${steps.map((s) => `  node tools/switch.mjs ${site.name} ${s} --back${s === 'home' || s in BY_ITSELF ? ' --all' : ''}`).join('\n')}` : null;
 }
 /** What changed in the zone while something else was done, in words. A release has no business there. */
