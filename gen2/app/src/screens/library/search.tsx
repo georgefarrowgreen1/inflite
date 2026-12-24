@@ -1,10 +1,9 @@
 // Search: what InFlite can read is found by InFlite as it's typed; what it can't, sealed notes and chats, is looked through
 // here and never sent. With no connection it's whatever this device has.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { effect, signal } from '@preact/signals';
 import { Arrows, Button, Field, Hidden, Label, Line, Person, Rows, Shelf, Stack, Text, Title, Waiting, say } from '@inflite/ui';
 import type { Brief, Item } from '@inflite/contract';
-import { items, kept, load, me, online, state, useRoute } from '../../data.ts';
+import { items, load, me, online, useRoute } from '../../data.ts';
 import { faceOf } from '../../parts/faces.ts';
 import { useMayMail } from '../../parts/may-mail.tsx';
 import { Me } from '../../parts/me.tsx';
@@ -21,15 +20,8 @@ import { chatHref, type SearchHit } from '../../parts/talk.ts';
 import { useWhose } from '../../parts/whose.ts';
 import { ago, count } from '../../parts/words.ts';
 import { useTitle, type ScreenProps } from '../../router.ts';
+import { last, lately, latelyKept, putLately } from './lately.ts';
 
-/** What was last looked for, so that coming back to it from what was found finds it again. It's never in the address. */
-const last = signal(''), NAME = 'searches';
-/** What's been looked for lately, as every search here has it: null until it's been read. */
-const lately = signal<string[] | null>(null);
-// (nor is it for whoever signs in here next)
-effect(() => { if (state.value === 'out') { last.value = ''; lately.value = null; } });
-const latelyKept = async (): Promise<string[]> => { if (!lately.peek()) { const x = await kept.get<string[]>(NAME).catch(() => undefined); lately.value ??= x ?? []; } return lately.peek()!; };
-const putLately = (to: string[]) => { lately.value = to; void kept.set(NAME, to.length ? to : undefined); };
 /** The line of it that matches, when it isn't its name that does. */
 const lineIn = (i: Item | undefined, q: string) => i ? snippetOf(saidBy(i).split('\n').slice(1).join('\n'), q) : '';
 type Chats = typeof import('../../chat.ts');

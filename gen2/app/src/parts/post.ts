@@ -50,7 +50,7 @@ async function run(j: Job): Promise<boolean | 'later'> {
   try {
     if (backed(j) && !j.sent) await edit((all) => all.map((x) => x.key === j.key ? { ...x, sent: true } : x));
     if (j.do === 'change') before = (await call('mail.change', { params: { id: j.thread }, body: j.body, key: j.key })).before; else if (j.do === 'read') before = await readThem(j); else if (j.do === 'sender') before = (await call('mail.sender', { body: j.body, key: j.key })).before; else if (j.do === 'wrong') { await call('mail.wrong', { params: { id: j.thread }, body: j.body, key: j.key }); before = []; } else if (j.do === 'draft') { const { id: _, ...body } = bodyOf(j.draft); await call('mail.draft', { params: { id: j.draft.id }, body, key: j.key }); } else if (j.do === 'bin') await call('mail.draft.remove', { params: { id: j.id }, key: j.key });
-    else { const id = await sendOne(j); if (watcher) watcher.ok(id); else say(`${titled(j.draft)} has gone`); }
+    else { const id = await sendOne(j); if (watcher) watcher.ok(id); else if (mine === who) say(`${titled(j.draft)} has gone`); }
   } catch (e) {
     const f = failed(e); if (mine !== who || f.code === 'offline' || f.code === 'signed_out' || f.field === 'leaving') { flying = ''; return false; }
     // (someone who's watching it go is told instead, and has it back as a draft)
@@ -93,7 +93,7 @@ function backOf(j: Job, was: Before): Job[] {
 }
 /** All of it, however many asks that takes. Each has a key of its own, so a try that's cut short does nothing twice, and how far it's got is kept, to go on from or to put back. */
 async function readThem({ key, body, had = [], asks = 0 }: Job & { do: 'read' }): Promise<string[]> {
-  for (;;) { const r = await call('mail.read', { body, key: asks ? `${key}.${asks}` : key }); had = [...new Set([...had, ...r.threads])]; asks++; if (!r.more || asks === 100) return had; await edit((all) => all.map((j) => j.key === key ? { ...j, had, asks } : j)); if (isBack(key)) return had; }
+  const mine = who; for (;;) { const r = await call('mail.read', { body, key: asks ? `${key}.${asks}` : key }); if (mine !== who) return had; had = [...new Set([...had, ...r.threads])]; asks++; if (!r.more || asks === 100) return had; await edit((all) => all.map((j) => j.key === key ? { ...j, had, asks } : j)); if (isBack(key)) return had; }
 }
 /** What a job had done by the time it stopped. */
 const partOf = (j: Job | undefined): string[] | null => j?.do === 'read' && j.had?.length ? j.had : null;

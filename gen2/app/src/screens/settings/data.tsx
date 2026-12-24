@@ -1,7 +1,7 @@
 // What's yours: every change and the way back, a copy of it all, and leaving. And the keys that work on a keyboard.
 import { useEffect, useState } from 'preact/hooks';
 import { Banner, Button, Empty, Field, KeyNames, Label, Row, Rows, Select, Stack, Text } from '@inflite/ui';
-import { call, confirmThen, load, me, signedIn, useRoute, waiting } from '../../data.ts';
+import { call, confirmThen, load, me, useRoute, waiting } from '../../data.ts';
 import { home } from '../../chat/home.ts';
 import { go } from '../../router.ts';
 import { useCopy } from '../../parts/copy.ts';
@@ -12,6 +12,7 @@ import { useMayMail } from '../../parts/may-mail.tsx';
 import { More, NeedsConnection, Ready } from '../../parts/state.tsx';
 import { useSpaces } from '../../parts/where.tsx';
 import { History } from '../../parts/why.tsx';
+import { stillYou } from '../../parts/still-you.ts';
 import { count } from '../../parts/words.ts';
 
 export function Changes() {
@@ -34,9 +35,9 @@ export function Delete() {
   const [text, set] = useState(''), doing = useDoing(), sure = text.trim().toLowerCase() === SURE, [left, setLeft] = useState<Lost>({ n: 0, half: [] }), changes = waiting.value; useEffect(() => { void session().then((s) => s.stillHere()).then(setLeft, () => {}); }, [changes]);
   const others = useRoute('access.list', {}, { keep: false }).data?.access.some((a) => a.kind === 'device' && !a.here);
   const end = async () => {
-    if (!sure) return; const r = await doing.run(async () => { const here = await leaving(); return { here, ...await confirmThen(() => call('me.delete', { body: { sure: SURE } })) }; }), who = me.peek(); if (!r.ok) return;
+    if (!sure) return; const who = me.peek(), r = await doing.run(async () => { const here = await leaving(); return { here, ...await confirmThen(() => call('me.delete', { body: { sure: SURE } })) }; }); if (!r.ok) return;
     // (from here it's the page about that, in place of everything, on this device and in its other tabs)
-    if (r.got.leaves && who) await signedIn({ ...who, leaves: r.got.leaves }); else await r.got.here.empty(); go(r.got.leaves ? '/' : '/welcome', { replace: true });
+    if (r.got.leaves && who) await stillYou({ ...who, leaves: r.got.leaves }); else await r.got.here.empty(); go(r.got.leaves ? '/' : '/welcome', { replace: true });
   };
   return <Stack><Rows><Row wrap title="What stops today" detail="Reminders, rules and connections. Everything else that can get in, such as another device or an app, is signed out." /><Row wrap title="What’s deleted in fourteen days" detail="Your days, notes, files, people and mail kept here, your connections, and everything that can get in." /><Row wrap title="What stays" detail="What’s been added to spaces you share, by you or by anyone else. A space you run passes to someone else in it, or closes if there’s nobody." />{me.value?.has.gen1 && <Row wrap title="The older InFlite" detail="If you had an account there before this one, that account stays. Delete it there too if you want it gone." />}</Rows>
     <Button wide href="/settings/export">Take a copy first</Button>

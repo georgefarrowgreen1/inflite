@@ -1,0 +1,43 @@
+// An answer that comes once they've signed out, or once somebody else has signed in here, is put nowhere: not on the disk, not on the screen, and nothing's said of it.
+import test from 'node:test'; import assert from 'node:assert/strict'; import type { Item } from '@inflite/contract';
+import { memoryDb, type Db } from '../src/db.ts'; import type { TabNote } from '../src/store.ts'; import { browser, core, person, rest, until } from './core.ts';
+const post = { type: 'task' as const, title: 'Post the parcel', data: {} }, tom = () => person('acc_tom', 'Tom');
+const gate = () => { let free = () => {}; const held = new Promise<void>((r) => { free = r; }); return { held, free }; };
+/** Everything on the disk that has words in it. */
+const words = async (db: Db) => JSON.stringify([await db.all('items'), await db.all('answers'), await db.all('meta'), await db.all('queue')]);
+/** Ada's tab, with one thing in it. What's asked from here on is done there, and its answer waits for `free`. */
+async function ada(o: { quiet?: boolean } = {}) {
+  const server = core(), db = memoryDb(), b = browser(server, db); let g: ReturnType<typeof gate> | null = null, on = 0; const slow = (async (name: string, a: object) => { const r = await server.call(name as never, a as never); if (g && name !== 'me.get') { on++; await g.held; } return r; }) as unknown as typeof server.call, t = b.tab({ call: slow });
+  await t.signedIn(person()); const { id } = await t.items.make(post).saved; await t.pull(); await rest(); b.quiet = !!o.quiet; const now = g = gate();
+  /** Tom signs in here, the way `how` says, and then Ada's answer comes. (What's there for him is nothing: he has a core of his own) */
+  const next = async (how: 'signedOut' | 'ended' | 'tab', from = t, free = now.free) => { await until(() => on); if (how !== 'tab') await from[how](); const his = core(); his.who = tom(); const u = b.tab({ call: his.call }); await u.signedIn(tom()); u.item(id); await rest(); free(); await rest(40); return u; };
+  return { server, db, b, t, id, next, free: now.free, on: () => on };
+}
+const WAYS = ['signedOut', 'ended', 'tab'] as const;
+for (const quiet of [false, true]) for (const how of WAYS) if (!quiet || how === 'tab') {
+  const says = `${how === 'signedOut' ? 'signed out' : how === 'ended' ? 'a sign-in ended' : 'someone else in another tab'}${quiet ? ' that hasn’t been heard' : ''}`, none = async (w: Awaited<ReturnType<typeof ada>>, u: ReturnType<ReturnType<typeof browser>['tab']>) => {
+    assert.doesNotMatch(await words(w.db), /parcel|Ada|acc_ada/); assert.deepEqual([(await u.items.all()).length, u.item(w.id).item.value ?? null, u.waiting.value, u.problems.value.length], [0, null, 0, 0]); assert.deepEqual([...u.said, ...w.t.said], []);
+  };
+  test(`a change on its way: ${says}`, async () => { const w = await ada({ quiet }); w.t.items.change(w.id, { title: 'Ada’s parcel' }).saved.catch(() => {}); const u = await w.next(how); if (quiet) await w.db.write((await w.db.all<{ by?: string }>('queue')).flatMap(([key, o]) => o.by === 'acc_ada' ? [{ in: 'queue' as const, key }] : [])); await none(w, u); });
+  test(`what’s changed there on its way: ${says}`, async () => { const w = await ada({ quiet }); w.server.there(w.id, { title: 'Ada’s parcel' }); void w.t.pull(); await none(w, await w.next(how)); });
+  test(`an answer on its way: ${says}`, async () => { const w = await ada({ quiet }); const off = w.t.route('items.list').use(); await none(w, await w.next(how)); off(); });
+  test(`something looked for on its way: ${says}`, async () => { const w = await ada({ quiet }); await w.db.write([{ in: 'items', key: w.id }]); w.t.item(w.id).look(); await none(w, await w.next(how)); });
+  test(`an undo from the history on its way: ${says}`, async () => { const w = await ada({ quiet }), { journal } = await (async () => { w.free(); return w.t.items.change(w.id, { title: 'Ada’s parcel' }).saved; })(); await rest(); const g = gate(), t = w.b.tab({ call: (async (n: string, a: object) => { const r = await w.server.call(n as never, a as never); if (n === 'journal.undo') await g.held; return r; }) as never }); await t.start(); void t.items.undoEntry(journal!).catch(() => {}); await rest(); await none(w, await w.next(how, t, g.free)); });
+}
+test('an undo still being worked out as they sign out is never the next person’s', async () => {
+  const w = await ada(), { get } = w.db, g = gate(); w.free(); const c = w.t.items.change(w.id, { title: 'Ada’s parcel' }); await c.saved; await rest(); let on = false; w.db.get = async (t, k) => { const v = await get(t, k); if (t === 'items' && k === w.id && !on) { on = true; await g.held; } return v as never; };
+  const u = c.undo(); u.catch(() => {}); await until(() => on); await w.t.signedOut(); w.server.items.clear(); await w.t.signedIn(tom()); g.free(); await assert.rejects(u); await rest(); assert.equal(w.t.waiting.value, 0); assert.equal(w.t.item(w.id).item.value ?? null, null); assert.doesNotMatch(await words(w.db), /parcel/);
+});
+test('another tab’s late word of what someone did isn’t shown to whoever’s here now, and their own still is', async () => {
+  let hear = (_: TabNote) => {}; const server = core(), t = browser(server).tab({ tabs: { post: () => {}, hear: (f) => { hear = f; } } }), item = { ...post, id: 'tsk_00000000000000000001', title: 'Ada’s parcel', space: 'me', links: [], sealed: false, version: 2 } as unknown as Item; await t.signedIn(tom()); const off = t.route('items.list').use(), list = t.route('items.list'); await until(() => list.data.value);
+  const done = (by: string): TabNote => ({ t: 'done', n: '1', merged: 1, by, done: { id: item.id, item } }); hear(done('acc_ada')); await rest(); assert.equal(t.item(item.id).item.value ?? null, null); assert.deepEqual(list.data.value!.items, []); hear(done('acc_tom')); assert.equal(t.item(item.id).item.value?.title, 'Ada’s parcel'); off();
+});
+test('a tab that never heard somebody else sign in shows nothing of the last person’s once it finds out', async () => {
+  const w = await ada({ quiet: true }); w.free(); assert.equal(w.t.item(w.id).item.value?.title, 'Post the parcel'); const u = w.b.tab(); await u.signedIn(tom()); w.server.items.clear(); w.server.who = tom(); const seen = w.t.item(w.id).item; await w.t.check(); assert.equal(w.t.me.value?.account, 'acc_tom'); assert.equal(seen.value ?? null, null); assert.equal(w.t.item(w.id).item.value ?? null, null);
+});
+
+test('what’s kept under their name is handed over at once, as the page may be going, and doesn’t stay once this browser is somebody else’s', async () => {
+  const { db, b, t } = await ada(), asked: string[] = [], { write, get } = db; db.write = (...a) => { asked.push('write'); return write(...a); }; db.get = ((...a: Parameters<typeof get>) => { asked.push('get'); return get(...a); }) as typeof get;
+  const kept = t.kept.set('draft:one', 'Post the parcel'); assert.deepEqual(asked, ['write']); await kept; assert.equal(await t.kept.get('draft:one'), 'Post the parcel');
+  b.quiet = true; await b.tab({ call: core().call }).signedIn(tom()); await t.kept.set('draft:one', 'Post the parcel').catch(() => {}); assert.deepEqual((await db.all('keys')).filter(([k]) => k.startsWith('acc_ada')), []);
+});

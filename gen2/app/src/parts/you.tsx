@@ -3,14 +3,15 @@ import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { Button, Card, Field, Line, Row, Rows, Stack, Switch, Text, say } from '@inflite/ui';
 import type { BodyOf } from '@inflite/contract';
-import { call, kept, load, me, online, refresh, signedIn, useRoute } from '../data.ts';
+import { call, kept, load, me, online, refresh, useRoute } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import type { Notifying } from '../notices.ts';
 import { inApp, usePhone } from './in-app.ts';
 import { NeedsConnection } from './state.tsx';
+import { stillYou } from './still-you.ts';
 
 /** Saves a change to the account, and shows it everywhere at once. */
-export async function changeYou(body: BodyOf<'me.change'>): Promise<void> { await signedIn(await call('me.change', { body })); }
+export async function changeYou(body: BodyOf<'me.change'>): Promise<void> { await stillYou(await call('me.change', { body })); }
 
 const notices = () => load(() => import('../notices.ts'));
 // (one for every screen: Settings' list is still there, under the page where they're turned on)
@@ -59,7 +60,7 @@ const THEIRS = { today: 'a morning summary', weather: 'its weather briefing', fi
 function OlderMorning({ on, notifying }: { on: boolean; notifying: ReturnType<typeof useNotifying> }) {
   const who = me.value, has = !!who?.has.gen1 && who.role !== 'guest' && who.has.older !== 'gone', { data, error } = useRoute('notices.older', has ? {} : null, { fresh: 60e3 }), doing = useDoing(), [both, keepBoth] = useKept<boolean>('notices.both'), it = data?.morning;
   // (looked at again even when it couldn't be done: ours may be on by then, with theirs not known to be off)
-  const change = (bring: boolean) => void doing.run(async () => { if (bring) await wanting(notifying); try { await call(bring ? 'morning.bring' : 'morning.leave'); keepBoth(null); } finally { await call('me.get').then(signedIn).catch(() => {}); await refresh((n) => n === 'notices.older'); } }).then((r) => { if (r.ok) say(bring ? 'Your morning summary comes from here now' : 'Your morning summary comes from the older InFlite again'); });
+  const change = (bring: boolean) => void doing.run(async () => { if (bring) await wanting(notifying); try { await call(bring ? 'morning.bring' : 'morning.leave'); keepBoth(null); } finally { await call('me.get').then(stillYou).catch(() => {}); await refresh((n) => n === 'notices.older'); } }).then((r) => { if (r.ok) say(bring ? 'Your morning summary comes from here now' : 'Your morning summary comes from the older InFlite again'); });
   if (!has || both === undefined) return null; if (!it) return error && error.code !== 'offline' ? <Text size={2} tone="mut">The older InFlite didn’t answer. If it sends you a morning summary as well, that can’t be shown just now.</Text> : null;
   const shut = !!doing.busy || !online.value, trouble = <Trouble of={doing.error} />;
   if (it.brought) return <Stack gap={2}><Text size={2} tone="mut">{on ? 'Your morning summary comes from here now, and not from the older InFlite.' : 'The older InFlite’s is off too, so you have no morning summary.'}</Text><Line><Button kind="plain" disabled={shut} onClick={() => change(false)}>{doing.busy ? 'Going back' : 'Go back to the older one'}</Button></Line>{trouble}</Stack>;

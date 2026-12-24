@@ -60,11 +60,11 @@ export function filesHere(d: HereDeps) {
 
   /** Puts a file's bytes here. When there isn't room, what was only opened goes first, then it's refused, and whatever was here stays. */
   async function keepBytes(item: Doc, blob: Blob, why: 'asked' | 'opened'): Promise<void> {
-    const size = item.data.size; if (size !== undefined && blob.size !== size) throw new CallFailed('offline');
+    const mine = life, size = item.data.size; if (size !== undefined && blob.size !== size) throw new CallFailed('offline');
     const b = blob.slice(0, blob.size, safeType(item.data.mime)); for (;;) {
       const was = row(item.id), r: Kept = { ...was, by: d.account(), id: item.id, title: item.title, used: why === 'opened' || !was ? d.now() : was.used, file: item.data.file, size: blob.size, gone: undefined };
       try { await save([[r, b]]); if (why === 'asked') isFullNow(false); return; }
-      catch (e) { const old = isFull(e) ? opened().filter((x) => x.id !== item.id)[0] : undefined; if (!old) throw e; await save([], [old.id]); }
+      catch (e) { const old = isFull(e) ? opened().filter((x) => x.id !== item.id)[0] : undefined; if (!old) throw e; await save([], [old.id]); if (mine !== life) throw e; }
     }
   }
   /** What's only here because it was opened, the least lately first. */

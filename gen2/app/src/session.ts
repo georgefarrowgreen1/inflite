@@ -34,6 +34,7 @@ import { earlierCopy, joined, letGo as letEarlierGo, openCopy, putBy, tidy, type
 import { inApp } from './parts/in-app.ts';
 import { loadWaits } from './parts/waits.ts';
 import { openWithKey, renewNotes, renewal, type Key } from './parts/renew.ts';
+import { stillYou } from './parts/still-you.ts';
 import { forgotten, letGoHere, stayOn } from './notices.ts';
 import { askOlder } from './older.ts';
 export { keepNotified, notify, notifying, stopNotifying, type Notifying } from './notices.ts';
@@ -84,6 +85,7 @@ const options = (o: Record<string, unknown>) => o as unknown as OptionsJson;
 export type KeyState = 'open' | 'locked' | 'none';
 /** `then`: an earlier one, once it's been opened here. */
 let key: Key | null = null, then: Key | null = null, waits = false;
+let begun: { k: Key; box: string; code: string | null } | null = null;
 /** How the account key stands here; null until it's been looked for. */
 export const keyState = signal<KeyState | null>(null);
 /** Another device has put a new one in this one's place: nothing more is sealed with it. */
@@ -98,16 +100,18 @@ effect(() => {
 const copyOf = async (k: Key): Promise<Here> => { const { key: pub, privateKey } = await oneTimePair(); return { wrap: await wrapTo(k.ak, k.epoch, 'device', newId('key'), pub), privateKey, sealed: k.sealed }; };
 /** Kept for as long as someone's signed in here, locked to a private key that can't be taken out of this browser. */
 async function keep(k: Key) {
-  await kept.set('device', await copyOf(k)); key = k; keyState.value = 'open'; renewSoon();
+  const who = me.peek()?.account, here = await copyOf(k);
+  // (they've gone meanwhile: it's never the next person's)
+  if (me.peek()?.account !== who) return; await kept.set('device', here); key = k; keyState.value = 'open'; renewSoon();
 }
 /** Opens nothing it can't check: the account's own sealed keys have to open with it too. */
 const checked = async (ak: Uint8Array, epoch: number, sealed: Sealed[]): Promise<Key> => { await openKeys(ak, sealed); return { ak, epoch, sealed }; };
 /** The account key if this device has it open, without asking for anything. */
 async function held(): Promise<Key | null> {
-  if (key && !replaced(key.epoch)) return key; if (!me.peek()) return null;
-  const here = await kept.get<Here>('device'); if (here && replaced(here.wrap.epoch)) { await tidy(kept, me.peek()!); return null; }
+  if (key && !replaced(key.epoch)) return key; const who = me.peek()?.account; if (!who) return null;
+  const here = await kept.get<Here>('device'); if (me.peek()?.account !== who) return null; if (here && replaced(here.wrap.epoch)) { await tidy(kept, me.peek()!); return null; }
   // (one that won't open: the passkey will do it)
-  const k = here && await openCopy(here); if (k) { key = k; keyState.value = 'open'; renewSoon(); return k; }
+  const k = here && await openCopy(here); if (me.peek()?.account !== who) return null; if (k) { key = k; keyState.value = 'open'; renewSoon(); return k; }
   // (another tab may have the new one by now)
   if (here && (await kept.get<Here>('device'))?.wrap.id === here.wrap.id) await kept.set('device', undefined); return null;
 }
@@ -413,7 +417,7 @@ export async function newKey(others: boolean): Promise<{ code: string; save(): P
       // (the passkey used here a moment ago has been taken off the account since: another one, then)
       if (failed(e).field !== 'wraps') throw e; last = null; await confirm(); return sendRenewal(k, code, others);
     }));
-    await keep(next); await signedIn(await call('me.get'));
+    await keep(next); await stillYou(await call('me.get'));
   })()) };
 }
 async function sendRenewal(k: Key, code: string, others: boolean, over?: number): Promise<Key> {
@@ -427,9 +431,8 @@ async function sendRenewal(k: Key, code: string, others: boolean, over?: number)
 /* ---- starting again, and the earlier key ---- */
 /** A new key when nothing opens the one there is, for a sign-in a code or a link has just made. The earlier one's put aside for thirty days. If anybody else has
  *  been about it takes a day, and this throws `busy` (field 'ready') with when: press again then. `recovery`: as when joining. */
-let begun: { k: Key; box: string; code: string | null } | null = null;
 export const startAgain = (): Promise<{ recovery?: string }> => plainly(confirmThen(async () => {
-  const done = async (k: Key, code: string | null) => { await keep(k); await signedIn(await call('me.get')); begun = null; return code ? { recovery: code } : {}; };
+  const done = async (k: Key, code: string | null) => { await keep(k); await stillYou(await call('me.get')); begun = null; return code ? { recovery: code } : {}; };
   // (pressed again when the last answer never came, and it had been done: a second new key would put that one aside as well)
   const p = last ?? (await confirm(), last!), is = await call('keys.get'); if (begun && is.keys?.box === begun.box) return done(begun.k, begun.code); const epoch = is.epoch + 1, ak = newAccountKey(), k = await newKeys(ak, epoch), code = p.prf ? null : (await newRecoveryKey()).code;
   const body = { again: true as const, keys: k.keys, wraps: [p.prf ? await wrapPasskey(ak, epoch, p.id, p.prf) : await wrapRecovery(ak, epoch, code!)], sealed: k.sealed };
@@ -473,14 +476,14 @@ export const joinEarlier = (): Promise<void> => plainly(confirmThen(async () => 
       // (it may have been done though the answer never came; or another device changed something as this was being made, so it's made again)
       const f = failed(x), is = ['offline', 'busy', 'broken', 'not_found', 'already_done'].includes(f.code) ? await call('keys.get').catch(() => null) : null; if (!is?.sealed.some((s) => s.name === 'was' && s.box === body.was.box)) { if (!tries && (f.code === 'changed_elsewhere' || f.field === 'proofs')) continue; throw x; }
     }
-    await kept.set('renewed', undefined); await keep(next); await letEarlierGo(kept, e.epoch); then = null; await signedIn(await call('me.get')); return;
+    await kept.set('renewed', undefined); await keep(next); await letEarlierGo(kept, e.epoch); then = null; await stillYou(await call('me.get')); return;
   }
 }));
 /** It wasn't me: a new key made from the earlier one takes the place of the one somebody else made. Show `code`, its recovery key, first. `save()` asks for the
  *  passkey, ends every other sign-in, and then puts it there; until then nothing has changed. */
 export async function overEarlier(): Promise<{ code: string; save(): Promise<void> }> {
   const { code } = await newRecoveryKey(), hint = await recoveryHint(code); let sent = 0;
-  const done = async (k: Key) => { await kept.set('renewed', undefined); await keep(k); await letEarlierGo(kept, sent); then = null; await signedIn(await call('me.get')); };
+  const done = async (k: Key) => { await kept.set('renewed', undefined); await keep(k); await letEarlierGo(kept, sent); then = null; await stillYou(await call('me.get')); };
   return { code, save: () => plainly((async () => {
     // (pressed again when the last answer never came, and it had been done: the recovery key that's on the screen opens it)
     if (sent) { const is = await call('keys.get'), w = is.wraps.find((x) => x.kind === 'recovery' && x.for === hint); if (w) return done(await checked(await openRecovery(w, code), w.epoch, is.sealed)); }
