@@ -18,6 +18,7 @@ export interface Op {
   /** make: the item itself. change, remove: the item as this device was looking at it */
   from?: Item;
   /** remove: a folder and everything in it. `with` is what this device knew was there, folders before what's in them, so that it all goes from every screen at once */ all?: boolean; with?: string[];
+  /** change: what's changed. undo of a change: the opposite of that change alone, for when it went to core together with others */
   patch?: Patch; /** how many of the person's changes are in this one */ merged: number;
   /** undo: the change it takes back, by its journal entry or its place here, and what that leaves if it's known */
   journal?: string; of?: string; to?: Item | null;
@@ -27,6 +28,8 @@ export interface Op {
   state: 'waiting' | 'asks' | 'refused'; why?: 'gone' | 'space' | 'both'; clashes?: Clash[]; theirs?: Item; message?: string; code?: string;
 }
 interface Aside { from: Item; patch: Patch }
+/** What a request came to, written down as it leaves the queue: whoever undoes one of its changes, in whichever tab and whenever, goes by this. `merged`: how many changes went in it. `version`: what it left, null when that's nothing */
+interface Came { n: string; merged: number; version: number | null; journal?: string }
 export interface Done { id: string; item: Item | null; /** an undo of several things: those that stay as they are, as they've been changed since */ left?: string[]; /** the way back, when core gave one */ journal?: string; /** what went with a folder */ with?: string[] }
 /** What a change gives back straight away. `saved` settles once core has it, however long that is. */
 export interface Change { id: string; saved: Promise<Done>; /** settles once it's written on this device: closing now loses nothing */ kept: Promise<void>; undo(): Promise<void> }
@@ -76,10 +79,12 @@ export const whole = (o: Op, all: Op[]): Item | undefined => o.from && all.reduc
 const clever = () => import('./clash.ts').catch(() => { throw new CallFailed('offline'); });
 /** Where words are kept that were written just before their item was removed, until it's put back. After that long it can't be. */
 const ASIDE = 'aside ', PUT_BACK = 30 * 864e5;
+/** Where it's kept what the last of them came to, and how many. */
+const CAME = 'came', LAST = 100;
 /** Not now, but it may well work later. */
 const LATER = new Set(['offline', 'busy', 'slow_down', 'source_down', 'source_signed_out', 'broken']);
 const dayName = (due: string) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: due.length > 10 ? undefined : 'UTC' }).format(new Date(due));
-const byPlace = (a: Op, b: Op) => a.n < b.n ? -1 : 1, SINCE = 'It’s been changed since.';
+const byPlace = (a: Op, b: Op) => a.n < b.n ? -1 : 1, SINCE = 'It’s been changed since.', REMOVED = 'It’s been removed since.', UNHEARD = 'Look in its history, or in the Bin.';
 const FIELD: Record<string, string> = { title: 'title', when: 'time', space: 'space', location: 'place', due: 'date', done: 'tick', amount: 'amount', owed: 'line for who owes what', split: 'list of who shares it', paid: 'payment', leave: 'time to leave', alert: 'reminder', lat: 'spot on the map', lon: 'spot on the map' };
 
 interface Added { o: Op; kept: Promise<void>; landed: Promise<string> }
@@ -157,22 +162,30 @@ export function queue(d: QueueDeps) {
     for (const w of waiters.get(n) ?? []) if (error) w.no(error); else w.ok(done!); waiters.delete(n);
   }
   const outcome = (n: string) => new Promise<Done>((ok, no) => { const o = over.get(n); if (o) return o.error ? no(o.error) : ok(o.done!); waiters.set(n, [...waiters.get(n) ?? [], { ok, no }]); });
-  /** What one that's left the queue came to. Another tab may have sent it, and its word be on the way. */
-  const known = async (n: string) => { if (!over.has(n)) await Promise.race([outcome(n).catch(() => {}), new Promise<void>((ok) => { d.later(ok, 2000); })]); return over.get(n); };
+  /** What one that's left the queue came to: by what's written down, or else by what's been said. (A tab with an earlier release open only says it, and its word may be on the way.) Undefined: it can't be known. */
+  const known = async (n: string) => await came(n) ?? (await Promise.race([outcome(n).catch(() => {}), new Promise<void>((ok) => { d.later(ok, 2000); })]), came(n));
+  const came = async (n: string): Promise<(Came & { error?: CallFailed }) | undefined> => { const o = over.get(n); return (await d.db.get<Came[]>('meta', CAME))?.find((x) => x.n === n) ?? (o && { n, merged: o.merged, version: o.done?.item?.version ?? null, journal: o.done?.journal, error: o.error }); };
   function given({ o, kept, landed }: Added): Change {
     const saved = landed.then((n) => n ? outcome(n) : { id: o.id, item: null }); saved.catch(() => {});
-    return { id: o.id, saved, kept, undo: async () => { await takeBack(await landed, o); void flush(); } };
+    // (pressed twice, it's undone once)
+    let undone: Promise<void> | undefined; return { id: o.id, saved, kept, undo: () => undone ??= (async () => { await takeBack(await landed, o); void flush(); })().catch((e) => { undone = undefined; throw e; }) };
   }
   /** What was written just before a removal, once it's been put back: a change like any other, so they're asked. */
   const asked = (id: string, x: Aside, all: Op[]): Op => ({ n: place(placeOf(all.at(-1))), id, did: 'change', at: d.now(), by: d.account(), from: x.from, patch: x.patch, merged: 1, tries: 0, state: 'waiting' });
   const back = async (id: string, all: Op[]): Promise<Write[]> => { const x = await d.db.get<Aside>('meta', ASIDE + id); return x ? [{ in: 'meta', key: ASIDE + id }, put(asked(id, x, all))] : []; };
+  /** Shows an item as it's kept here, when the tab that put it there hasn't said so. */
+  const asKept = (id: string, disk?: Item) => { const at = d.held(id); if (disk && d.account() && disk.version > (at.peek()?.version ?? 0)) at.value = disk; };
   /** Undoes one of this device's own changes: out of the queue if it's still here, otherwise with core's journal. */
   async function takeBack(n: string, o: Op) {
-    const left = n && !over.has(n) ? (await load()).find((x) => x.n === n) : undefined, done = n && !left ? await known(n) : undefined, now = changes.value.get(o.id)?.item ?? d.held(o.id).value, only = { id: o.id, at: d.now() };
-    const opposite = async () => { if (now) await add(o.did === 'make' ? { ...only, did: 'remove', from: now, undoes: n } : { ...only, did: 'change', from: now, patch: inverse(o.from!, o.patch!), undoes: n }).landed; };
+    const left = n && !over.has(n) ? (await load()).find((x) => x.n === n) : undefined, done = n && !left ? await known(n) : undefined, only = { id: o.id, at: d.now() };
+    // (another tab may have sent it and not said so yet: how it is now goes by the disk)
+    const disk = await d.db.get<Item>('items', o.id), c = changes.value.get(o.id), held = d.held(o.id).value, ahead = !!disk && disk.version > (held?.version ?? 0), now = c ? c.item && ahead ? { ...c.item, version: disk.version } : c.item : ahead ? disk : held;
+    const opposite = async () => { if (!now) { if (o.did === 'make') return; throw new CallFailed('cannot', REMOVED); } await add(o.did === 'make' ? { ...only, did: 'remove', from: now, undoes: n } : { ...only, did: 'change', from: now, patch: inverse(o.from!, o.patch!), undoes: n }).landed; };
     // (made and removed before it ever left: it's made again, as it was)
     if (!n) { if (o.did === 'change') await opposite(); else if (o.did === 'remove') await add({ ...only, did: 'make', from: o.from }).landed; return; }
     if (done?.error) return;
+    // (nobody's said what it came to, so it can't be known what undoing it would take with it: nothing is, and they're told where it can be)
+    if (!left && !done) { asKept(o.id, disk); throw new CallFailed('cannot', `${nameOf(disk ?? o.from)} couldn’t be put back. ${UNHEARD}`); }
     if (left && !left.sent) {
       if (o.did === 'remove') {
         // (it may have begun to go as this was being worked out: then it's put back once it has gone)
@@ -182,10 +195,10 @@ export function queue(d: QueueDeps) {
       return opposite();
     }
     // (several changes went as one, or its entry isn't known: the opposite change, not the whole of it, and only to what this one left)
-    if (o.did !== 'remove' && ((done?.merged ?? left?.merged ?? 1) > 1 || (done && !done.done?.journal))) {
-      if (done?.done?.item && now && now.version > done.done.item.version) throw new CallFailed('cannot', SINCE); return opposite();
+    if (o.did !== 'remove' && ((done?.merged ?? left?.merged ?? 1) > 1 || (done && !done.journal))) {
+      if (done && done.version !== null && now && now.version > done.version) throw new CallFailed('cannot', SINCE); return opposite();
     }
-    await add({ ...only, did: 'undo', of: n, journal: done?.done?.journal, to: o.did === 'make' ? null : o.from }).landed;
+    await add({ ...only, did: 'undo', of: n, journal: done?.journal, to: o.did === 'make' ? null : o.from, patch: o.did === 'change' ? inverse(o.from!, o.patch!) : undefined }).landed;
   }
 
   /* ---- sending ---- */
@@ -249,8 +262,20 @@ export function queue(d: QueueDeps) {
     for (let i = 0; i < 6; i++) {
       const now = at; let ask: { name: RouteName; a: Record<string, unknown> } | null = null, clashes: Clash[] = [];
       if (o.did === 'make') { const { id, type, title, space, sealed, starts, ends, allDay, allDayUntil, links, data } = o.from!; ask = { name: 'items.make', a: { body: { id, type, title, space, sealed, starts, ends, allDay, allDayUntil, links, data } } }; }
-      else if (o.did === 'undo') { const id = o.journal ?? (o.of && (await known(o.of))?.done?.journal); if (!id) return finish(o, d.held(o.id).value ?? null); ask = { name: 'journal.undo', a: { params: { id } } }; }
+      else if (o.did === 'undo') {
+        const it = !o.journal && o.of ? await known(o.of) : undefined, id = o.journal ?? (it?.merged === 1 ? it.journal : undefined);
+        if (id) ask = { name: 'journal.undo', a: { params: { id } } };
+        else {
+          // (core's entry is for all that went together. This was one of them, or it can't be known that it wasn't: only its own opposite, on what they left, or else it's said that it can't be)
+          const there = await d.db.get<Item>('items', o.id), left = it && it.version !== null ? there ?? await fetched(o.id) : null;
+          if (it?.error || (it && !left && o.to === null)) return finish(o, there ?? null);
+          if (!left || !it || !(o.to === null || o.patch)) { asKept(o.id, there); throw new CallFailed('cannot', it && !left ? REMOVED : UNHEARD); }
+          const x = await mark(o, (y) => { Object.assign(y, { did: y.patch ? 'change' : 'remove', from: { ...left, version: it.version }, undoes: y.of, of: undefined, to: undefined, sent: undefined }); }); if (!x) return; o = x; at = left; continue;
+        }
+      }
       else if (!now) { if (o.did === 'remove' || await leaving(o)) return finish(o, null); const lost = await shutOut(o.from!.space), x = await mark(o, (y) => { y.state = 'asks'; y.why = lost ? 'space' : 'gone'; }); if (x) d.tell({ t: 'queue' }); return; }
+      // (what it takes back was still on its way when this was written, and is all that's changed it since: this stands on what that left)
+      else if (o.undoes && now.version !== o.from!.version && (await came(o.undoes))?.version === now.version) { const x = await mark(o, (y) => { y.from = now; }); if (!x) return; o = x; continue; }
       else if (o.undoes && now.version !== o.from!.version && !(o.did === 'change' && settled((await clever()).merge(o.from!, o.patch!, now)))) throw new CallFailed('cannot', SINCE);
       else if (o.did === 'remove') ask = { name: 'items.remove', a: { params: { id: o.id }, query: { version: now.version, ...o.all ? { all: '1' } : {} } } };
       else {
@@ -286,12 +311,13 @@ export function queue(d: QueueDeps) {
     const made = o.did === 'make', done: Done = { id: o.id, item, journal };
     const merged = await d.lock('inflite:queue', async () => {
       // (someone's later change may have come in before this one's answer did)
-      const had = item && await d.db.get<Item>('items', item.id); if (item && had && had.version > item.version) done.item = item = had;
+      const version = item?.version ?? null, had = item && await d.db.get<Item>('items', item.id); if (item && had && had.version > item.version) done.item = item = had;
       const mine = life, all = await load(), now = all.find((x) => x.n === o.n) ?? o, w: Write[] = [gone(o)];
       for (const x of all) if (x.id === o.id && x.n > o.n) {
-        if (x.did === 'undo' && x.of === o.n && !x.journal) {
-          if (journal && now.merged === 1) x.journal = journal;
-          else if (!item) { w.push(gone(x)); continue; }
+        // (one that went with others is settled when the undo's sent, by what's written down here)
+        if (x.did === 'undo' && x.of === o.n && !x.journal && now.merged === 1) {
+          if (journal) x.journal = journal;
+          else if (!item) { w.push(gone(x)); if (!made) d.say(`${nameOf(x.to)} couldn’t be put back. ${REMOVED}`); continue; }
           else if (o.did === 'change') Object.assign(x, { did: 'change', from: item, patch: inverse(o.from!, o.patch!), undoes: o.n, of: undefined, to: undefined });
           else if (made) Object.assign(x, { did: 'remove', from: item, undoes: o.n, of: undefined, to: undefined });
         } else if (item && x.from && !x.sent) x.from = (x.did === 'change' || x.undoes) && (made || o.did === 'change') ? rebased(x.from, o.patch ?? {}, o.from!, item) : x.from;
@@ -300,6 +326,7 @@ export function queue(d: QueueDeps) {
       const kids = o.all && !item ? within(o.id, o.from?.space, (await d.db.all<Item>('items')).map(([, i]) => i)) : []; if (kids.length) done.with = kids.map((i) => i.id);
       const aside = o.did === 'remove' ? now.aside : undefined; if (aside) { const old = (await d.db.all<{ at?: number }>('meta')).filter(([k, v]) => k.startsWith(ASIDE) && (v.at ?? 0) < d.now() - PUT_BACK); w.push(...old.map(([key]): Write => ({ in: 'meta', key })), { in: 'meta', key: ASIDE + o.id, put: { ...aside, at: d.now() } }); }
       if (o.did === 'undo' && item) w.push(...await back(item.id, all));
+      if (o.did !== 'undo') w.push({ in: 'meta', key: CAME, put: [...(await d.db.get<Came[]>('meta', CAME) ?? []).filter((x) => x.n !== o.n).slice(1 - LAST), { n: o.n, merged: now.merged, version, journal }] });
       if (o.id) w.push({ in: 'items', key: o.id, put: item ?? undefined }, ...kids.map((i): Write => ({ in: 'items', key: i.id }))); if (mine !== life) return 0;
       await d.db.write(w); const left = await load(); if (mine !== life) return 0;
       batch(() => {
