@@ -58,6 +58,8 @@ type Open = Awaited<ReturnType<typeof open>>;
 const names = (p: Page) => p.evaluate(() => [...[...document.querySelectorAll('dialog[open]')].at(-1)!.querySelectorAll<HTMLElement>(':is(h1,h2,h3,button,select,input,summary,a[href],[role=img])')].filter((e) => e.checkVisibility({ visibilityProperty: true })).flatMap((e) => {
   const text = (x: Element | null | undefined): string => { if (!x) return ''; const c = x.cloneNode(true) as HTMLElement; c.querySelectorAll('select, svg, input, [aria-hidden=true]').forEach((y) => y.remove()); return c.textContent!.replace(/\s+/g, ' ').trim(); }, f = e as unknown as HTMLSelectElement, name = `${e.matches('h1,h2,h3') ? 'heading' : e.matches('[role=img]') ? 'picture' : e.tagName.toLowerCase()} ${e.getAttribute('aria-label') || text(f.labels?.[0]) || text(e) || f.type || ''}`;
   return [name, ...(e.tagName === 'SELECT' ? [...f.options].map((o) => `${name}: ${o.text}`) : [])]; }));
+/** The browser has laid the page out again. Its own clock is held here, so that isn't told by it, and with its graphics busy (the other engine's, beside it) it can be seconds. The garage's picture is only begun once it's been laid out. */
+const laidOut = (p: Page) => p.evaluate(() => new Promise<void>((ok) => { const o = new ResizeObserver(() => { o.disconnect(); ok(); }); o.observe(document.body); }));
 const pressIn = (p: Page) => (n: string | RegExp) => p.locator('dialog[open]').last().getByRole('button', { name: n, exact: typeof n === 'string' }).last().click();
 const openAll = (p: Page) => p.evaluate(() => document.querySelectorAll('dialog[open] details').forEach((d) => { (d as HTMLDetailsElement).open = true; }));
 /** (while it's drawing the road a slow machine has few pictures a second, and waiting for a button to stand still would be most of the test) */
@@ -117,9 +119,9 @@ test('each screen has what the older one has, or it’s known why not', { skip, 
     const x = await open(which, { route: { id: 'riviera', dir: 1 } }), { p } = x, press = pressIn(p), all: Record<string, string[]> = {}; let riding = false;
     // (all by the page's own clock, as above: by the machine's, a slow one's trainer was taken for lost partway, and the ride was put up again with its controls out)
     await p.clock.pauseAt(new Date('2026-06-10T10:01:00Z')); const tick = async (ms: number) => { for (let i = 0; i < ms; i += 100) await p.clock.runFor(100); };
-    // (read once it's the same for a second. While they're riding no time goes by for it, so both have ridden as long. How far they've got, and who's near by then, aren't compared here. What's fading out counts as gone: that's by the machine's time)
+    // (read once it's the same for a second, and has been laid out each time. While they're riding no time goes by for it, so both have ridden as long. How far they've got, and who's near by then, aren't compared here. What's fading out counts as gone: that's by the machine's time)
     const see = async (n: string, f?: () => Promise<unknown>, back = false) => {
-      await f?.(); await tick(600); let is: string[] = []; for (let i = 0, same = 0; i < 100 && same < 8; i++) { await p.evaluate(() => document.getAnimations().forEach((a) => { if (a instanceof CSSTransition) a.finish(); })); const now = (await names(p)).map((y) => y.replace(/\d+(\.\d+)? k?m\b/g, 'so far').replace(/^(select Nearby cyclist: ).*/, '$1whoever is')); same = String(now) === String(is) ? same + 1 : 0; is = now; if (!riding) await tick(100); await p.waitForTimeout(120); }
+      await f?.(); await tick(600); let is: string[] = []; for (let i = 0, same = 0; i < 100 && same < 8; i++) { await laidOut(p); await p.evaluate(() => document.getAnimations().forEach((a) => { if (a instanceof CSSTransition) a.finish(); })); const now = (await names(p)).map((y) => y.replace(/\d+(\.\d+)? k?m\b/g, 'so far').replace(/^(select Nearby cyclist: ).*/, '$1whoever is')); same = String(now) === String(is) ? same + 1 : 0; is = now; if (!riding) await tick(100); await p.waitForTimeout(120); }
       all[n] = is; if (back) { await p.keyboard.press('Escape'); await tick(300); } };
     // (put as it's wanted, not only pressed: each button says whether what it opens is out)
     const out = async (n: string | RegExp, want: boolean) => { const at = p.locator('dialog[open]').last().getByRole('button', { name: n, exact: typeof n === 'string' }).last(); if (await at.getAttribute('aria-expanded') !== String(want)) await tapIn(p)(n); await tick(200); assert.equal(await at.getAttribute('aria-expanded'), String(want), `${which}: ${n}`); };
@@ -139,6 +141,18 @@ test('each screen has what the older one has, or it’s known why not', { skip, 
   const gone = new Set<string>(), more = new Set<string>(); for (const k of Object.keys(older)) { for (const y of older[k]!) if (!ours[k]!.includes(y)) gone.add(y); for (const y of ours[k]!) if (!older[k]!.includes(y)) more.add(y); }
   // (the ride's own button has the name of a part that was there already, so it's looked for by itself)
   const [was, is] = [0, 1].map((n) => CHANGED.flatMap((c) => c[n as 0 | 1]).sort()); assert.deepEqual([...gone].sort(), was, `nothing else has gone: ${where(older, ours, gone)}`); assert.deepEqual([...more].sort(), is!.filter((y) => y !== 'button Ride'), `nor come: ${where(ours, older, more)}`); assert.equal(ours.Ride!.filter((y) => y === 'button Ride').length, 2);
+});
+
+/** (by the machine's own clock, as it is for somebody) */
+test('the rider and bike in the garage are tried again when they couldn’t be drawn at first', { timeout: 120_000 }, async () => {
+  // (the browser says no to the first tries, as it may while its graphics are starting again. One with WebGPU makes two before anything's said; another makes one)
+  for (const [gpu, no] of [[false, 1], [true, 2]] as const) {
+    const x = await open('new'), { p } = x; await p.evaluate(([gpu, no]) => {
+      if (!gpu) Object.defineProperty(navigator, 'gpu', { value: undefined }); const C = HTMLCanvasElement.prototype, was = C.getContext as (kind: string, how?: object) => unknown; let left = no;
+      C.getContext = function (this: HTMLCanvasElement, kind: string, how?: object) { return kind === 'webgl2' && this.getAttribute('aria-label') === 'Your rider and bike' && left-- > 0 ? null : was.call(this, kind, how); } as typeof C.getContext;
+    }, [gpu, no] as const);
+    await pressIn(p)('Garage'); const at = p.locator('dialog[open]').last(); await at.getByRole('img', { name: 'Your rider and bike' }).waitFor({ timeout: 15_000 }); await at.getByRole('slider', { name: 'Rotate rider' }).waitFor(); await at.getByRole('button', { name: 'Full', exact: true }).waitFor(); await x.close();
+  }
 });
 
 test('nothing in it is faint, cut off or too small to press, on a computer or a phone, light or dark', { skip, timeout: 400_000 }, async () => {

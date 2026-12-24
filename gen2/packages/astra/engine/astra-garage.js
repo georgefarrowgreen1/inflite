@@ -139,12 +139,21 @@ export function fittingRoom({kit,style,view,label,select,btn,update,book,setting
   for(const [part,name,degrees] of shots)views.append(btn(name,()=>inspect(part,degrees)));
   inspect(view.focus,view.angle);
   slider.oninput=()=>turn(slider.valueAsNumber);
-  let failures=0;
+  let failures=0,again=0;
   const reset=()=>{
     watcher.disconnect();
     drag=null;model?.destroy();model=null;
     canvas?.remove();canvas=null;
     camera.hidden=true;flat.hidden=false;
+  };
+  // A start that fails, as one can while the browser's graphics are restarting, is made once more a second later.
+  // Otherwise it would wait for the layout to change, which it may never do.
+  const retry=()=>{
+    again||=setTimeout(()=>{
+      if(disposed)return;
+      failures=Math.min(failures,1);
+      activate(hero.clientWidth>0);
+    },1000);
   };
   const steer=target=>{
     target.onpointerdown=e=>{
@@ -164,18 +173,18 @@ export function fittingRoom({kit,style,view,label,select,btn,update,book,setting
   const watcher=new MutationObserver(()=>{
     if(!model)return;
     const live=display.querySelector("canvas[role=img]");
-    if(!live||live.hidden){failures++;reset();}
+    if(!live||live.hidden){failures++;reset();retry();}
     else if(live!==canvas){canvas=live;steer(live);}
   });
   // Only allocate a GL context when the Garage tab is actually visible.
   function activate(show){
-    if(!show){failures=0;reset();return;}
+    if(!show){failures=0;clearTimeout(again);again=0;reset();return;}
     // (a renderer that keeps failing isn't retried on every layout change)
     if(disposed||model||failures>1||!hero.isConnected)return;
     canvas=h("canvas",{width:920,height:510,role:"img","aria-label":"Your rider and bike"});
     display.append(canvas);
     try{model=garageView(canvas,kit,preview(),view.angle,view.focus);}catch{model=null;}
-    if(!model){reset();return;}
+    if(!model){reset();retry();return;}
     steer(canvas);
     watcher.observe(display,{childList:true,attributes:true,subtree:true,attributeFilter:["hidden"]});
     flat.hidden=true;camera.hidden=false;
@@ -270,7 +279,7 @@ export function fittingRoom({kit,style,view,label,select,btn,update,book,setting
       inputs.helmetPaint.value=style.helmetPaint||["#eef7ff","#172432",inputs.primary.value][kit[6]];
       turn(view.angle);
     },
-    destroy(){disposed=true;resize.disconnect();cancelAnimationFrame(layout);reset();}
+    destroy(){disposed=true;resize.disconnect();cancelAnimationFrame(layout);clearTimeout(again);reset();}
   };
 }
 

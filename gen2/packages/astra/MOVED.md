@@ -26,7 +26,7 @@ The first generation’s Astra, brought over whole by `tools/bring-astra.mjs` fr
 | `engine/astra-earth.js` | `fitness/astra-earth.js` | `5c337269` | Nothing. |
 | `engine/astra-earth-data.js` | `fitness/astra-earth-data.js` | `5c337269` | Nothing. |
 | `engine/astra-expeditions.js` | `fitness/astra-expeditions.js` | `5c337269` | Nothing. |
-| `engine/astra-garage.js` | `fitness/astra-garage.js` | `cee74641` | Without `fitnessSetup`, `setupRequest`, `setupWords`, `sameSetup`, `cloudGarage`, `roadRequest`, `cloudRoad`. No copy to ask a server for: what’s in the host’s store is kept in step for it. |
+| `engine/astra-garage.js` | `fitness/astra-garage.js` | `cee74641` | Without `fitnessSetup`, `setupRequest`, `setupWords`, `sameSetup`, `cloudGarage`, `roadRequest`, `cloudRoad`. No copy to ask a server for: what’s in the host’s store is kept in step for it. A rider and bike that couldn’t be drawn at first are tried once more, a second later. |
 | `engine/astra-journeys.js` | `fitness/astra-journeys.js` | `5c337269` | Nothing. |
 | `engine/astra-peloton.js` | `fitness/astra-peloton.js` | `5c337269` | Nothing. |
 | `engine/astra-planner.js` | `fitness/astra-planner.js` | `cef05aa6` | Nothing. |

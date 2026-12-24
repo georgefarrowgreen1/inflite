@@ -1,4 +1,4 @@
-# No copy to ask a server for: what’s in the host’s store is kept in step for it.
+# No copy to ask a server for: what’s in the host’s store is kept in step for it. A rider and bike that couldn’t be drawn at first are tried once more, a second later.
 diff --git a/engine/astra-garage.js b/engine/astra-garage.js
 --- a/engine/astra-garage.js
 +++ b/engine/astra-garage.js
@@ -9,14 +9,60 @@ diff --git a/engine/astra-garage.js b/engine/astra-garage.js
 +import {visibleStyle,pressures,validPreferences} from "./astra-identity.js";
  import {garageView,kitColour} from "./alpine-scene.js";
  import {paintKit,slidingPill} from "./astra-deck.js";
-@@ -275,5 +275,5 @@ export function fittingRoom({kit,style,view,label,select,btn,update,book,setting
+@@ -140,5 +140,5 @@ export function fittingRoom({kit,style,view,label,select,btn,update,book,setting
+   inspect(view.focus,view.angle);
+   slider.oninput=()=>turn(slider.valueAsNumber);
+-  let failures=0;
++  let failures=0,again=0;
+   const reset=()=>{
+     watcher.disconnect();
+@@ -147,4 +147,13 @@ export function fittingRoom({kit,style,view,label,select,btn,update,book,setting
+     camera.hidden=true;flat.hidden=false;
+   };
++  // A start that fails, as one can while the browser's graphics are restarting, is made once more a second later.
++  // Otherwise it would wait for the layout to change, which it may never do.
++  const retry=()=>{
++    again||=setTimeout(()=>{
++      if(disposed)return;
++      failures=Math.min(failures,1);
++      activate(hero.clientWidth>0);
++    },1000);
++  };
+   const steer=target=>{
+     target.onpointerdown=e=>{
+@@ -165,10 +174,10 @@ export function fittingRoom({kit,style,view,label,select,btn,update,book,setting
+     if(!model)return;
+     const live=display.querySelector("canvas[role=img]");
+-    if(!live||live.hidden){failures++;reset();}
++    if(!live||live.hidden){failures++;reset();retry();}
+     else if(live!==canvas){canvas=live;steer(live);}
+   });
+   // Only allocate a GL context when the Garage tab is actually visible.
+   function activate(show){
+-    if(!show){failures=0;reset();return;}
++    if(!show){failures=0;clearTimeout(again);again=0;reset();return;}
+     // (a renderer that keeps failing isn't retried on every layout change)
+     if(disposed||model||failures>1||!hero.isConnected)return;
+@@ -176,5 +185,5 @@ export function fittingRoom({kit,style,view,label,select,btn,update,book,setting
+     display.append(canvas);
+     try{model=garageView(canvas,kit,preview(),view.angle,view.focus);}catch{model=null;}
+-    if(!model){reset();return;}
++    if(!model){reset();retry();return;}
+     steer(canvas);
+     watcher.observe(display,{childList:true,attributes:true,subtree:true,attributeFilter:["hidden"]});
+@@ -271,9 +280,9 @@ export function fittingRoom({kit,style,view,label,select,btn,update,book,setting
+       turn(view.angle);
+     },
+-    destroy(){disposed=true;resize.disconnect();cancelAnimationFrame(layout);reset();}
++    destroy(){disposed=true;resize.disconnect();cancelAnimationFrame(layout);clearTimeout(again);reset();}
+   };
  }
  
 -export function locker({data,kit,style,settings,store,wear,btn,notice,astraAccount,view}){
 +export function locker({data,kit,style,settings,store,wear,btn,notice,view}){
    const list=h("div.ag-locker");
    const slotRow=(slot,i)=>{
-@@ -313,7 +313,6 @@ export function locker({data,kit,style,settings,store,wear,btn,notice,astraAccou
+@@ -313,7 +322,6 @@ export function locker({data,kit,style,settings,store,wear,btn,notice,astraAccou
    return h("details.ag-tailor",{open:view.kitsOpen,
      ontoggle:e=>{if(e.currentTarget.isConnected)view.kitsOpen=e.currentTarget.open;}},
 -    h("summary",{},icon("bookmark",16),"Saved kits",
