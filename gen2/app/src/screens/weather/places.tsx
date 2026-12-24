@@ -9,7 +9,7 @@ import { useSpaces } from '../../parts/where.tsx';
 import { LOCALE } from '../../parts/words.ts';
 import { units } from './units.tsx';
 
-interface Kept { id?: string; label: string; lat: number; lon: number; home?: boolean; mine?: boolean; now?: { temp: number; label: string; high: number; low: number } | null }
+export interface Kept { id?: string; label: string; lat: number; lon: number; home?: boolean; mine?: boolean; now?: { temp: number; label: string; high: number; low: number } | null }
 /** Home first, then what's saved: from this device, so that they're there with no connection, and how it is at each from InFlite. */
 export function useKept(): { all: Kept[]; known: boolean } {
   const who = me.value, own = useRoute('items.list', who ? { query: { type: 'place', limit: 100 } } : null, { fresh: 60e3 }), far = useRoute('weather.places', who ? {} : null, { fresh: 10 * 60e3 }), { may } = useSpaces(); if (!who) return { all: [], known: true };
@@ -17,7 +17,7 @@ export function useKept(): { all: Kept[]; known: boolean } {
   const home: Kept[] = first ? [{ label: first.label, lat: first.lat, lon: first.lon, home: true, now: far.data?.places.find((p) => p.home && near(p, first))?.now }] : [], other = (far.data?.places ?? []).filter((p) => !p.id && !p.home && !saved.some((s) => near(s, p)));
   return { all: [...home, ...saved.sort((a, b) => a.label.localeCompare(b.label, LOCALE)), ...other], known: !!far.data || !!who.home || !!far.error };
 }
-const toKept = (p: Kept) => p.home ? '/weather' : spotHref(p.id ? { place: p.id } : { ...foundAt({ lat: p.lat, lon: p.lon }), label: p.label });
+export const toKept = (p: Kept) => p.home ? '/weather' : spotHref(p.id ? { place: p.id } : { ...foundAt({ lat: p.lat, lon: p.lon }), label: p.label });
 export const forget = (p: Kept) => did(`${p.label} isn’t saved any more`, items.change(p.id!, { data: { saved: false } }));
 export function Places({ all, here, onOpen }: { all: Kept[]; here?: { lat: number; lon: number }; onOpen?: (to: string) => void }) {
   const u = units.value; return <Rows>{all.map((p) => <Row key={p.id ?? `${p.lat},${p.lon}`} wrap on={!!here && near(p, here)} lead={<Glyph name={p.home ? 'home' : 'pin'} />} title={p.label} detail={`${p.home ? 'Home. ' : ''}${p.now ? `${p.now.label}, ${warmth(p.now.low, u)} to ${warmth(p.now.high, u)}.` : ''}`.trim() || undefined}

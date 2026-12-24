@@ -180,8 +180,9 @@ export async function open(): Promise<void> {
 
 /* ---- reading ---- */
 export interface Read<T> { data: T | undefined; error: CallFailed | null; waiting: boolean; stale: boolean; at: number; refresh(): Promise<void> }
+// (what was asked for before it was known who's here is forgotten with whoever it might have been for, so it's asked for again)
 export function useRoute<N extends RouteName>(name: N, ask: Ask<N> | null, o: RouteOptions & { hold?: boolean } = {}): Read<AnswerOf<N>> {
-  const key = ask && keyOf(name, ask), at = useMemo(() => ask && shop.route(name, ask as Ask<N> & Extra, o), [key]), last = useRef<AnswerOf<N> | undefined>(undefined);
+  const key = ask && keyOf(name, ask), at = useMemo(() => ask && shop.route(name, ask as Ask<N> & Extra, o), [key, me.value?.account]), last = useRef<AnswerOf<N> | undefined>(undefined);
   useEffect(() => at?.use(), [at]);
   const data = at?.data.value; if (data !== undefined) last.current = data;
   const held = data === undefined && o.hold ? last.current : data;

@@ -3,6 +3,7 @@ import { Component, type ComponentChildren, type ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { computed, effect, signal } from '@preact/signals';
 import { Banner, Button, Empty, Frame, Line, Stack, Text, Title, Toasts, Waiting, say, useNarrow, whenWide, type SideLink } from '@inflite/ui';
+import { NAME } from './alone.ts';
 import { follow, held, home } from './chat/home.ts';
 import { afresh, call, failed, kept, load, me, onLive, online, problems, refresh, state, useRoute, waiting, written } from './data.ts';
 import { older } from './older.ts';
@@ -17,15 +18,15 @@ import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roo
 /* ---- screens, each fetched when it's first wanted ---- */
 /** One whose file gives null hasn't been made yet: its address is here for what will use it, and says there's nothing at it. */
 type Screen = ComponentType<ScreenProps>;
-const screens: Record<ScreenName, () => Promise<{ default: Screen | null }>> = {
+const screens: Record<ScreenName, () => Promise<{ default: Screen | null }>> = INFLITE_ALONE ? { welcome: () => import('./screens/welcome.tsx'), weather: () => import('./screens/weather.tsx'), 'not-found': () => import('./screens/not-found.tsx') } as unknown as typeof screens : {
   welcome: () => import('./screens/welcome.tsx'), day: () => import('./screens/day.tsx'), week: () => import('./screens/week.tsx'), month: () => import('./screens/month.tsx'), item: () => import('./screens/item.tsx'), people: () => import('./screens/people.tsx'), person: () => import('./screens/person.tsx'), chat: () => import('./screens/chat.tsx'),
   'chat-gen1': () => import('./screens/chat-gen1.tsx'), 'ask-link': () => import('./screens/ask-link.tsx'),
   library: () => import('./screens/library.tsx'), bin: () => import('./screens/library/bin.tsx'), note: () => import('./screens/note.tsx'), trip: () => import('./screens/trip.tsx'), space: () => import('./screens/space.tsx'), ask: () => import('./screens/ask.tsx'), weather: () => import('./screens/weather.tsx'), fitness: () => import('./screens/fitness.tsx'), record: () => import('./screens/record.tsx'), astra: () => import('./screens/astra.tsx'), money: () => import('./screens/money.tsx'), mail: () => import('./screens/mail.tsx'),
   settings: () => import('./screens/settings.tsx'), connections: () => import('./screens/connections.tsx'), access: () => import('./screens/access.tsx'), allow: () => import('./screens/allow.tsx'), about: () => import('./screens/about.tsx'), contact: () => import('./screens/contact.tsx'), stayed: () => import('./screens/stayed.tsx'), leaving: () => import('./screens/leaving.tsx'), 'not-found': () => import('./screens/not-found.tsx'),
 };
-follow({ who: computed(() => me.value?.account ?? null), ask: async () => (await call('chat.start')).home, heard: onLive, kept, pause: (ms) => new Promise((ok) => setTimeout(ok, ms)), now: Date.now });
+if (!INFLITE_ALONE) follow({ who: computed(() => me.value?.account ?? null), ask: async () => (await call('chat.start')).home, heard: onLive, kept, pause: (ms) => new Promise((ok) => setTimeout(ok, ms)), now: Date.now });
 /** A chat is drawn by the older InFlite's screen until chats live here, and changes over where it is, once that has nothing in hand (`stays`). Null while it's being found out. */
-const drawnBy = (name: ScreenName, stays = held.value): ScreenName | null => name === 'chat' ? home.value && (home.value === 'here' && !stays ? 'chat' : 'chat-gen1') : name;
+const drawnBy = (name: ScreenName, stays = held.value): ScreenName | null => !INFLITE_ALONE && name === 'chat' ? home.value && (home.value === 'here' && !stays ? 'chat' : 'chat-gen1') : name;
 const here = new Map<ScreenName, Screen | null>(), arrived = signal(0), missing = signal<ReadonlySet<ScreenName>>(new Set());
 const isMissing = (name: ScreenName, is: boolean) => { const now = new Set(missing.peek()); if (now.has(name) !== is) { now[is ? 'add' : 'delete'](name); missing.value = now; } };
 /** What's here or on its way, fetched once however many ask for it; and what someone's looking at the place of, as only for that may the page be opened again. */
@@ -38,9 +39,9 @@ function fetchScreen(name: ScreenName): Promise<void> {
 /** When there's nothing better to do. */
 export const idle = (go: () => void) => { if ('requestIdleCallback' in globalThis) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 1500); };
 // (a chat's comes after those, whenever it's known which it is, and the other if that changes)
-const quiet = signal(false); effect(() => { const by = quiet.value ? drawnBy('chat', false) : null; if (by) void fetchScreen(by); });
+const quiet = signal(false); if (!INFLITE_ALONE) effect(() => { const by = quiet.value ? drawnBy('chat', false) : null; if (by) void fetchScreen(by); });
 /** The four places and an item, once the first screen is up, so that opening them is instant. Then what this device was told goes on being told to it. */
-export const getReady = () => idle(() => { void (async () => { for (const n of ['day', 'people', 'library', 'ask', 'item', 'person', 'note'] as ScreenName[]) { await load.able(); await fetchScreen(n); if (missing.peek().has(n)) break; } quiet.value = true; await (await load.later(() => import('./notices.ts'))).stayOn(); })().catch(() => {}); });
+export const getReady = () => idle(() => { void (async () => { if (!INFLITE_ALONE) for (const n of ['day', 'people', 'library', 'ask', 'item', 'person', 'note'] as ScreenName[]) { await load.able(); await fetchScreen(n); if (missing.peek().has(n)) break; } quiet.value = true; await (await load.later(() => import('./notices.ts'))).stayOn(); })().catch(() => {}); });
 
 /** What's there in place of a screen, under its name. An open item's column has none of its own. */
 const Instead = ({ title, children }: { title?: string; children?: ComponentChildren }) => title ? <Stack><Title title={title} />{children}</Stack> : <>{children}</>;
@@ -58,7 +59,7 @@ function Broken({ title, what, onAgain }: { title?: string; what: string; onAgai
   const [Report, got] = useState<ReportSheet | null>(null), [open, set] = useState(false); useEffect(() => { void load.later(() => import('./parts/report.tsx')).then((m) => got(() => m.default), () => {}); }, []);
   return <Instead title={title}><Empty title="This screen stopped working" action={<Line><Button onClick={onAgain}>Open it again</Button>{Report && <Button kind="plain" onClick={() => set(true)}>Report it</Button>}<WayOut /></Line>}>Nothing you’ve saved is lost.</Empty>{Report && open && <Safe of="report" or={<Text live>The report couldn’t be opened.</Text>}><Report of={{ kind: 'problem', broke: what }} onClose={() => set(false)} /></Safe>}</Instead>;
 }
-function Show({ of, pane = false }: { of: Shown; pane?: boolean }) {
+export function Show({ of, pane = false }: { of: Shown; pane?: boolean }) {
   arrived.value; const by = drawnBy(of.screen), Inner = by ? here.get(by) : undefined, lost = !!by && missing.value.has(by);
   // (one that didn't come when it was fetched ahead is on its way again, until it's known that it won't)
   useEffect(() => { if (!by) return; looking.add(by); isMissing(by, false); void fetchScreen(by); return () => { looking.delete(by); }; }, [by]);
@@ -76,7 +77,7 @@ function Later<P extends object>({ from, give, children }: { from: () => Promise
   const [Of, got] = useState<ComponentType<P> | null>(null), or = <>{children}</>; useEffect(() => { void from().then((m) => got(() => m.default), () => {}); }, []); return Of ? <Safe of="" or={or}><Of {...give}>{children}</Of></Safe> : or;
 }
 const many = (n: number) => n === 1 ? '1 change' : `${n} changes`;
-function Notices() {
+export function Notices() {
   const [open, set] = useState(false), [slow, setSlow] = useState(false), n = waiting.value, all = problems.value;
   // (a change that goes in a moment isn't news)
   useEffect(() => { setSlow(false); if (!n || !online.value) return; const t = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(t); }, [n > 0, online.value]);
@@ -101,7 +102,7 @@ const loadSettle = async () => { try { Settle = (await load(() => import('./sett
 /* ---- signing in to the older InFlite, when that's where their passkey is from ---- */
 let Older: OlderSheet | null = null;
 /** Over whatever page it was asked from, and still there if that page changes underneath. */
-function AskOlder() {
+export function AskOlder() {
   const ask = older.value, [, draw] = useState(0);
   useEffect(() => { if (ask && !Older) void load(() => import('./parts/older.tsx')).then((m) => { Older = m.default; if (Older) draw((n) => n + 1); else ask.no(); }, (e) => { say(failed(e).message); ask.no(); }); }, [ask]);
   return ask && Older ? <Older onDone={ask.done} onClose={ask.no} /> : null;
@@ -168,8 +169,8 @@ export async function offline(): Promise<void> {
   sw.addEventListener('message', (e: MessageEvent<{ t?: string; url?: string }>) => { if (e.data?.t === 'go' && e.data.url) { void refresh(() => true); go(e.data.url); } if (e.data?.t === 'elsewhere' && !given) { given = true; giveBack(); } });
   sw.addEventListener('controllerchange', () => { if (mine) reload(); });
   try {
-    const r = await sw.register('/sw.js', { updateViaCache: 'none' }), take = () => { if (!r.waiting) return; if (holding.peek()) { say(`${holding.peek()} InFlite updates once that’s done.`); return; } mine = true; r.waiting.postMessage({ t: 'now' }); };
-    const offer = () => { if (r.waiting && sw.controller && !holding.peek()) say('There’s a new version of InFlite.', take, 'Update'); };
+    const r = await sw.register('/sw.js', { updateViaCache: 'none' }), take = () => { if (!r.waiting) return; if (holding.peek()) { say(INFLITE_ALONE ? `${holding.peek()} ${NAME} updates once that’s done.` : `${holding.peek()} InFlite updates once that’s done.`); return; } mine = true; r.waiting.postMessage({ t: 'now' }); };
+    const offer = () => { if (r.waiting && sw.controller && !holding.peek()) say(INFLITE_ALONE ? `There’s a new version of ${NAME}.` : 'There’s a new version of InFlite.', take, 'Update'); };
     // (whatever's just been done is said first, and only one thing's said at a time)
     offer(); whenFree(() => { setTimeout(offer, 6000); }); r.addEventListener('updatefound', () => { const next = r.installing; next?.addEventListener('statechange', () => { if (next.state === 'installed') offer(); }); });
     document.addEventListener('visibilitychange', () => {

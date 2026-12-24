@@ -1,0 +1,53 @@
+// Weather by itself, in a real browser: at an address of its own beside InFlite's, from the same six Workers. Its page is the build for that address, so what's
+// in it, what isn't, where its links go and who it lets in are as they'll be. (What the forecast itself shows is weather.test.ts's.)
+//
+//   SHOTS=<folder> node --no-warnings --test tests/e2e/alone.test.ts     leaves the photographs there
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdirSync, readFileSync } from 'node:fs'; import { createRequire } from 'node:module'; import { join as path } from 'node:path';
+import type { BrowserContextOptions, Page } from 'playwright'; import { still } from '../../tools/shots.mjs';
+import { addresses, type Addresses } from './addresses.ts'; import { PHONE, WIDE, device, join, type Device } from './people.ts'; import { outside } from './scene.ts'; import { stack, type Stack } from './stack.ts'; import type {} from './hands.ts';
+
+const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8'), SHOTS = process.env.SHOTS;
+let s: Stack, a: Addresses, maya: string, its: string, n = 0;
+before(async () => {
+  if (SHOTS) mkdirSync(SHOTS, { recursive: true }); s = await stack({ as: 'next', entry: 'tests/e2e/hands.ts', outside }); a = await addresses(s, 'next', async () => new Response('The older one.')); a.lay('home'); a.lay('weather'); its = 'https://1-weather.2-next.inflite.ai'; // (Maya, who's from Reading and goes to Lisbon)
+  const d = await device(a.browser, a.at(a.home), { ignoreHTTPSErrors: true }); await join(d, await s.invite(), 'Maya Okafor'); await d.page.evaluate(async () => {
+    await hands.data.call('me.change', { body: { home: { label: 'Reading', lat: 51.45, lon: -.97 } } }); await hands.data.call('items.make', { body: { type: 'place', title: 'Lisbon', data: { lat: 38.72, lon: -9.14, saved: true } } });
+  }); maya = (await d.context.cookies(a.home)).find((x) => x.name === '__Host-inflite')!.value; await d.close();
+}, { timeout: 180_000 });
+after(async () => { await a?.stop(); await s?.stop(); });
+
+const link = (p: Page, name: string | RegExp) => p.getByRole('link', { name, exact: typeof name === 'string' }), seen = (p: Page) => p.getByText('The days ahead').first().waitFor();
+/** Somebody at Weather's address, who hasn't been there before. */
+const someone = async (run: (p: Page, d: Device) => Promise<void>, o: BrowserContextOptions & { path?: string } = {}) => { const d = await device(a.browser, a.at(its), { ignoreHTTPSErrors: true, extraHTTPHeaders: { 'cf-connecting-ip': `203.0.113.${++n}` }, ...o }); d.context.setDefaultTimeout(15_000); await d.context.route((u) => !u.hostname.endsWith('inflite.ai'), (r) => r.abort()); try { await run(d.page, d); assert.deepEqual(d.errors, []); } finally { await d.close(); } };
+const shot = async (p: Page, name: string) => { if (SHOTS) for (const colorScheme of ['light', 'dark'] as const) { await p.emulateMedia({ colorScheme }); await still(p); await p.screenshot({ path: path(SHOTS, `${name}-${colorScheme}.png`) }); } };
+/** Maya, signed in here: with the session she has at InFlite, which signing in here gives her one like. */
+const asMaya = (d: Device) => d.context.addCookies([{ name: '__Host-inflite', value: maya, url: its, secure: true, httpOnly: true, sameSite: 'Lax' }]);
+
+test('its address is the weather, signed out, and nothing of the rest of InFlite is there', { timeout: 60_000 }, () => someone(async (p, d) => {
+  const asked: string[] = []; d.context.on('request', (r) => asked.push(new URL(r.url()).pathname)); await p.goto('/'); await p.getByText('Where do you want the weather for?').waitFor();
+  assert.equal(new URL(p.url()).pathname, '/weather'); assert.equal(await p.title(), 'Weather'); await p.goto('/weather?lat=51.45&lon=-0.97&label=Reading'); await seen(p); assert.equal(await p.title(), 'Weather in Reading · Weather'); assert.equal(await p.locator('.i-dock').count(), 0); assert.ok(await link(p, 'Open InFlite').first().isVisible());
+  assert.equal(await link(p, 'Open InFlite').first().getAttribute('href'), `${a.own}/`); for (const x of ['Day', 'People', 'Library', 'Ask']) assert.equal(await link(p, x).count(), 0, x);
+  assert.deepEqual(asked.filter((x) => /^\/v2\/(chat|mail|spaces|day|items)/.test(x)), []); await shot(p, 'out-phone');
+}, PHONE));
+test('an address people had for the older Weather still means what it did', { timeout: 60_000 }, () => someone(async (p) => {
+  for (const [from, to] of [['/#radar', '/weather/map'], ['/?lat=38.72&lon=-9.14&name=Lisbon', '/weather?lat=38.72&lon=-9.14&label=Lisbon'], ['/index.html', '/weather']] as const) { await p.goto(from); await p.waitForURL((u) => u.pathname + u.search === to).catch(() => assert.fail(`${from} came to ${p.url()}`)); }
+}));
+test('what isn’t weather opens InFlite, asked for or pressed', { timeout: 60_000 }, () => someone(async (p) => {
+  await p.goto('/item/some-note?x=1').catch(() => {}); await p.waitForURL(`${a.own}/item/some-note?x=1`); await p.goto(`${its}/weather`); await still(p); await p.evaluate(() => hands.router.go('/settings/notifications')).catch(() => {}); await p.waitForURL((u) => u.origin === a.own);
+}));
+test('on a computer its parts and their places are beside it, and a day opens there', { timeout: 90_000 }, () => someone(async (p, d) => {
+  await asMaya(d); await p.goto('/'); await still(p); await seen(p); const side = p.getByRole('navigation', { name: 'Weather' }); await side.getByText('Your places').waitFor(); assert.ok(await side.getByRole('link', { name: 'Rain map' }).isVisible()); const reading = side.getByRole('link', { name: /Reading/ }); await reading.waitFor(); assert.match(await reading.innerText(), /-?\d+°/); assert.equal(await reading.getAttribute('aria-current'), 'page'); assert.ok(await side.getByRole('link', { name: 'Open InFlite' }).isVisible());
+  await shot(p, 'in-wide'); await p.getByRole('link', { name: /Tomorrow/ }).first().click(); await p.locator('#pane').waitFor(); assert.ok(await p.getByText('The days ahead').first().isVisible()); await shot(p, 'in-wide-day'); await p.keyboard.press('Escape'); await p.locator('#pane').waitFor({ state: 'detached' }); assert.equal(new URL(p.url()).pathname, '/weather');
+}, WIDE));
+test('they sign in there with the passkey they have, and see the weather when they have', { timeout: 90_000 }, async () => {
+  const d = await device(a.browser, a.at(a.home), { ignoreHTTPSErrors: true, ...PHONE, extraHTTPHeaders: { 'cf-connecting-ip': '203.0.113.200' } }), p = d.page; try {
+    await join(d, await s.invite(), 'Wren'); await p.goto(its); await still(p); assert.equal(await p.evaluate(() => hands.data.state.value), 'out'); await p.goto(`${its}/signin`); const go = p.getByRole('button', { name: 'Sign in with a passkey', exact: true }); await go.waitFor(); assert.match(await p.title(), /Weather$/); await shot(p, 'signin-phone');
+    await go.click(); await p.waitForFunction(() => hands.data.state.value === 'in'); await p.waitForURL((u) => u.origin === its && u.pathname === '/weather'); await still(p); await shot(p, 'in-phone'); assert.deepEqual(d.errors, []);
+  } finally { await d.close(); }
+});
+test('it’s right to look at and to use at every width, light and dark', { timeout: 120_000 }, () => someone(async (p, d) => {
+  await asMaya(d); for (const [width, height] of [[320, 640], [390, 844], [820, 1180], [1366, 900]] as const) for (const colorScheme of ['light', 'dark'] as const) for (const path of ['/weather', '/weather/map']) {
+    await p.setViewportSize({ width, height }); await p.emulateMedia({ colorScheme }); await p.goto(path); await still(p); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} ${width} sticks out`); await p.evaluate(AXE);
+    const wrong = await p.evaluate(async () => (await (globalThis as unknown as { axe: { run(): Promise<{ violations: { id: string; nodes: { html: string }[] }[] }> } }).axe.run()).violations.map((v) => `${v.id}: ${v.nodes[0]!.html.slice(0, 200)}`)); assert.deepEqual(wrong, [], `${path} ${width} ${colorScheme}`);
+  }
+}));

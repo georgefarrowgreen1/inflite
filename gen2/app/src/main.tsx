@@ -13,7 +13,9 @@ me.subscribe((who) => {
   try { if (who.theme === 'auto') localStorage.removeItem('theme'); else localStorage.setItem('theme', who.theme); } catch { /* storage is off */ }
 });
 followUnits({ me, online, ask: () => call('me.get'), put: (units) => call('me.change', { body: { units } }), keep: signedIn, again: () => { void refresh((_, service) => service === 'core'); } });
-render(<Shell />, document.querySelector('#app')!);
+// (an app that's by itself has a frame of its own round the same screens)
+const Its = INFLITE_ALONE ? (await load(() => import('./alone-page.tsx'))).default : Shell;
+render(<Its />, document.querySelector('#app')!);
 void open(); void offline();
 // (the first generation kept things on people's devices, at the address this now shares with it)
 if (!early) idle(() => { void load.later(() => import('./left/find.ts')).then((m) => m.begin(), () => {}); });

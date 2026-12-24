@@ -2,6 +2,7 @@
 // was going is kept until they're in. There are no receipts here (they belong to the frame): what goes wrong is said in place.
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Field, Loud, Option, Options, QrCode, Row, Rows, Sheet, Stack, Text, Waiting, Welcome, say } from '@inflite/ui';
+import { ALONE } from '../alone.ts';
 import { CallFailed, call, failed, load, me, online, refresh, signedIn, state, useRoute } from '../data.ts';
 import { go, type ScreenProps } from '../router.ts';
 import { early, found } from '../left/names.ts';
@@ -40,7 +41,7 @@ export default function Join({ params }: ScreenProps) {
   // (an invitation that hasn't been used yet comes before their day, and what one of them led to before anything)
   const landing = useRef<Landing | null>(null), invited = wanted.current === '/' && params.step !== 'join' && !!keptInvite();
   const leave = () => { const to = landing.current; landing.current = null; go(to?.to ?? (invited ? '/join' : wanted.current), { replace: true }); if (to) say(to.said); };
-  const way: Way = { to: set, leave, next: landing.current ? `Open ${landing.current.name}` : invited ? 'Go on to your invitation' : 'Open Day', entered: (r) => { if (r.key === 'open') leave(); else set(r.key === 'none' ? 'keys' : 'locked'); } };
+  const way: Way = { to: set, leave, next: landing.current ? `Open ${landing.current.name}` : invited ? 'Go on to your invitation' : ALONE ? 'See the weather' : 'Open Day', entered: (r) => { if (r.key === 'open') leave(); else set(r.key === 'none' ? 'keys' : 'locked'); } };
   /** Before anything that signs them in: away from an address that would show itself the moment they are. */
   const here = () => move('/signin');
   if (state.value === 'opening') return <Opening />;
@@ -55,7 +56,7 @@ export default function Join({ params }: ScreenProps) {
     case 'recover': return <GetBackIn way={way} />;
     case 'recovery-key': return <WithRecoveryKey way={way} onStart={here} />;
     case 'ask': return <WithHelp way={way} onStart={here} />;
-    case 'in-again': return <Page title="You’re back in" lead="Your days, notes and messages are here. If a device was lost or stolen, end its access now." actions={<><Button kind="go" wide href="/settings/access">See what can get in</Button>{invited ? <Button wide onClick={leave}>{way.next}</Button> : <Button wide href="/">Open Day</Button>}</>} />;
+    case 'in-again': return <Page title="You’re back in" lead="Your days, notes and messages are here. If a device was lost or stolen, end its access now." actions={<><Button kind="go" wide href="/settings/access">See what can get in</Button>{invited ? <Button wide onClick={leave}>{way.next}</Button> : <Button wide href="/">{ALONE ? 'See the weather' : 'Open Day'}</Button>}</>} />;
     case 'passkey': return <NewAddress way={way} onCode={(c) => { write(c); set('write'); }} />;
     case 'keys': return <SetUpKeys way={way} onCode={(c) => { write(c); set('write'); }} />;
     case 'chats': return <OldChats onDone={() => set('back')} />;

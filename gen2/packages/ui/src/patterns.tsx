@@ -94,7 +94,16 @@ export function Menu({ label, glyph = 'more', items, title }: { label: string; g
 /* the frame */
 export type Place = 'day' | 'people' | 'library' | 'ask';
 export const places: { id: Place; label: string; href: string }[] = [{ id: 'day', label: 'Day', href: '/' }, { id: 'people', label: 'People', href: '/people' }, { id: 'library', label: 'Library', href: '/library' }, { id: 'ask', label: 'Ask', href: '/ask' }];
-export interface SideLink { label: string; href: string; on?: boolean }
+export interface SideLink { label: string; href: string; on?: boolean; /** for an app by itself: what it's marked with, and what's at its end */ glyph?: GlyphName; end?: string }
+/** Closes the open item by key: from anywhere inside it but words being written, or when nothing has the focus, as when it was the first thing opened. A sheet
+ *  over it has Escape to itself, though what had the focus in there may have gone. */
+function useEscape(open: boolean, onClose?: () => void): void {
+  const close = useRef(onClose); close.current = onClose;
+  useEffect(() => {
+    if (!open) return; const key = (e: KeyboardEvent) => { const on = e.target as Element; if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]') && (on === document.body || on.closest('#pane')) && !on.closest('dialog, input:not([type="range"]), textarea, select, [contenteditable]')) close.current?.(); };
+    document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
+  }, [open]);
+}
 /** `pane` is the open item: the third column on a wide screen, over the list on a narrow one. When it isn't `paneOpen` it's only
  *  something worth seeing beside the list, on a wide screen: `onUsePane` hears the first time someone does anything with it, and
  *  `onScrollPane` when they only look further down it, or come to it by key. `wide` gives a deep app both columns. `whole` gives the screen all of it: no places, dock or anything beside it.
@@ -103,12 +112,7 @@ export interface SideLink { label: string; href: string; on?: boolean }
 export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClosePane, onUsePane, onScrollPane, settings, wide, whole, children, paneTitle }: Kids & { place?: Place; pinned?: SideLink[]; spaces?: SideLink[]; pane?: ComponentChildren; paneOpen?: boolean; onClosePane?: () => void; onUsePane?: () => void; onScrollPane?: () => void; /** it's Settings that's open */ settings?: boolean; wide?: boolean; whole?: boolean; paneTitle?: string }) {
   // (on a phone the open item covers everything else: nothing under it can be reached until it's closed)
   const covered = useNarrow() && !!pane && !!paneOpen;
-  // (Escape closes it from anywhere inside it but words being written, or when nothing has the focus, as when it was the first thing opened. A sheet over it has Escape to itself, though what had the focus in there may have gone)
-  const close = useRef(onClosePane); close.current = onClosePane;
-  useEffect(() => {
-    if (!pane || !paneOpen) return; const key = (e: KeyboardEvent) => { const on = e.target as Element; if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]') && (on === document.body || on.closest('#pane')) && !on.closest('dialog, input:not([type="range"]), textarea, select, [contenteditable]')) close.current?.(); };
-    document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key);
-  }, [!!pane, paneOpen]);
+  useEscape(!!pane && !!paneOpen, onClosePane);
   // (a finger may only be scrolling it, so for one it's the tap that counts. A letter with a look of its own is a page of its own:
   //  all that's heard of a press in there is that the focus has gone to it, as it also does when it's reached with Tab)
   const use = paneOpen ? undefined : onUsePane, side = useRef<HTMLElement>(null), used = useRef(use), tabbed = useRef(0); used.current = use;
@@ -125,6 +129,15 @@ export function Frame({ place, pinned = [], spaces = [], pane, paneOpen, onClose
     {pane && <section class="i-pane" id={paneOpen ? 'pane' : 'beside'} tabIndex={-1} data-open={paneOpen || undefined} aria-label={paneTitle ?? 'Details'} ref={side}
       onPointerDownCapture={(e) => { if (e.button === 0 && e.pointerType === 'mouse') use?.(); }} onClickCapture={() => use?.()} onKeyDownCapture={(e) => { if (/^(Page|Arrow|Home|End)/.test(e.key)) onScrollPane?.(); else if (!/^(Tab|Shift|Control|Alt|Meta|Escape)/.test(e.key)) use?.(); }} onWheel={onScrollPane} onTouchMove={onScrollPane} onFocusCapture={onScrollPane}>{paneOpen && onClosePane && <div class="i-back"><RoundButton glyph="back" label="Back" onClick={onClosePane} kind="plain" /></div>}{pane}</section>}
     <nav class="i-dock" aria-label="Places" inert={covered}>{places.map((p) => <a key={p.id} href={p.href} aria-current={p.id === place ? 'page' : undefined}>{p.id === 'ask' ? <Orb /> : <Glyph name={p.id} />}{p.label}</a>)}</nav><Toasts /></div>;
+}
+/** An app by itself, at an address of its own: no places and no dock. What it has is beside it where there's room, and at the end of everything is the way to
+ *  the rest of InFlite. `parts` are its other pages, and `kept` what's theirs in it, under `keptAs`. */
+export function FrameAlone({ name, parts, kept, keptAs, home, pane, onClosePane, paneTitle, children }: Kids & { name: string; parts: SideLink[]; kept: SideLink[]; keptAs: string; home: string; pane?: ComponentChildren; onClosePane?: () => void; paneTitle?: string }) {
+  const covered = useNarrow() && !!pane; useEscape(!!pane, onClosePane);
+  const line = (l: SideLink) => <a key={l.href} href={l.href} aria-current={l.on ? 'page' : undefined}>{l.glyph && <Glyph name={l.glyph} />}<span>{l.label}</span>{l.end && <b>{l.end}</b>}</a>;
+  return <div class="i-frame" data-alone data-wide><nav class="i-side" aria-label={name}>{parts.map(line)}{kept.length > 0 && <><small>{keptAs}</small>{kept.map(line)}</>}<div class="i-side-end"><a href={home}>Open InFlite</a></div></nav>
+    <div class="i-list" inert={covered}><main id="main" tabIndex={-1}>{children}</main><footer class="i-alone-out"><a href={home}>Open InFlite</a></footer></div>
+    {pane && <section class="i-pane" id="pane" tabIndex={-1} data-open aria-label={paneTitle ?? 'Details'}>{onClosePane && <div class="i-back"><RoundButton glyph="back" label="Back" onClick={onClosePane} kind="plain" /></div>}{pane}</section>}<Toasts /></div>;
 }
 const PHONE = '(max-width: 699.98px)', WIDE = '(min-width: 1080px)';
 /** Hears whether there's room for the open item beside its list, now and whenever that changes. */

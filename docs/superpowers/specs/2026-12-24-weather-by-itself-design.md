@@ -31,7 +31,7 @@
 
 - **`ALONE`**, a setting of web, names the addresses that are one app: `https://weather.inflite.ai=weather`. They're also in `ALSO`, and in identity's and live's `ORIGINS`.
 - **The build** writes `/alone/weather/`: page, manifest, icons and worker. The page has `<meta name="inflite-alone" content="weather" data-home="…">`; the front door fills in the home.
-- **What stays at the address** is one short list in the contract (`packages/contract/src/alone.ts`): weather, signing in and getting back in, and the pages about InFlite. The front door and the app both use it. Everything else goes to the same path at InFlite.
+- **What stays at the address** is one short list in the contract (`packages/contract/src/alone.ts`): weather, and signing in and getting back in. The front door and the app both use it. Everything else goes to the same path at InFlite.
 - **Kept on the device:** `inflite:weather` in the browser's small store, `{ v: 1, places, home, page, commute }`. The older Weather's own `wx:places` are taken in once.
 - **Tips** are worked out on the device from the forecast already there, in the reader's units.
 - **How close it's been:** core reads the nearest airport's reports (aviationweather.gov, at most 40 km off) and what the forecast had said a day ahead (Open-Meteo), and keeps up to 45 days. From five days on it says the usual error. The forecast is then corrected by the part of it that's always the same way: temperature by time of day, at most 3°; wind ×0.75 to ×1.35; gusts ×0.8 to ×1.3; eased in over three hours. It is part of the forecast itself, so every screen tells one story, and the page says that it is done.

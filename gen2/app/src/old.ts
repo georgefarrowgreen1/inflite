@@ -3,13 +3,14 @@
 import { effect } from '@preact/signals';
 import { oldPlace, type Old } from '@inflite/contract/old.ts';
 import { say } from '@inflite/ui';
+import { ALONE } from './alone.ts';
 import { call, failed, me, state } from './data.ts';
 import { at, go, plain } from './router.ts';
 
 type Find = Extract<Old, { find: unknown }>['find'];
 /** Where to go instead. One thing among many has an id of its own here, which only InFlite can say: its list opens straight away, and it opens beside that when it's found. `wanted`: false once they've opened something else. */
 export async function nowAt(url: string, wanted = () => true): Promise<string> {
-  const u = new URL(url, location.origin), o = oldPlace('today', u.pathname, u.hash, u.search), ours = plain(u.pathname) + u.search; if (!o) return ours;
+  const u = new URL(url, location.origin), o = oldPlace(ALONE || 'today', u.pathname, u.hash, u.search), ours = plain(u.pathname) + u.search; if (!o) return ours;
   // (an address of this InFlite's that something put a # after: what it asks for is kept. The first one's Weather said `name`, which the table has read)
   if ('to' in o && u.search && o.to.split('?')[0] === plain(u.pathname) && !(o.to.startsWith('/weather') && u.searchParams.has('name'))) return ours;
   if ('find' in o && wanted()) void openWhenFound(o.find, o.else); return 'to' in o ? o.to : 'left' in o ? `/stayed/${o.left}` : 'away' in o ? o.away : o.else;
