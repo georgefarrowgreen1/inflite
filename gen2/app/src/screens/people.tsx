@@ -18,7 +18,7 @@ import { useNow } from '../parts/now.ts';
 import { OnItsWay } from '../parts/on-its-way.tsx';
 import { useSettled } from '../parts/pick.tsx';
 import { Failed, MissingSources, More, NoMatch, Older } from '../parts/state.tsx';
-import { birthdays, chatHref, chatsNamed, conversations, inBits, isNew, lookingBackSaid, proved, waitingSaid, wholeLine, type Conversation, type Listed, type SearchHit } from '../parts/talk.ts';
+import { birthdays, chatHref, chatsNamed, conversations, inBits, isNew, letterSaid, lookingBackSaid, proved, waitingSaid, wholeLine, type Conversation, type Listed, type SearchHit } from '../parts/talk.ts';
 import { useWhose, type Whose } from '../parts/whose.ts';
 import { ago, count } from '../parts/words.ts';
 import { go, useBeside, type ScreenProps } from '../router.ts';
@@ -66,7 +66,7 @@ function Find({ q, onInput, mails, talks, everyone, whose, face }: { everyone: L
       {hits.length > 0 && <div><Label>In your chats</Label><Rows>{hits.map((h) => { const t = rows.value?.find((r) => r.id === h.chatId); const line = talks.find((x) => x.chat?.id === h.chatId), name = line?.name ?? t?.name ?? h.title, src = face(line) ?? pictureOf(t?.avatar), when = ago(h.at, clock.now, clock.zone), href = chatHref(h.chatId, t?.kind === 'group', h.msg);
         if (here) return <ChatLine key={h.token} id={line?.key ?? h.chatId} name={name} group={t?.kind === 'group'} src={src} label={[name, h.sub, when].join(', ')} said={<Matched bits={inBits(h.sub, h.marks)} />} end={when} dateTime={new Date(h.at).toISOString()} href={href} on={isOpen(href)} />;
         return <Person key={h.token} id={h.chatId} name={t?.name ?? h.title} group={t?.kind === 'group'} src={face(talks.find((x) => x.via === 'chat' && x.id === h.chatId)) ?? pictureOf(t?.avatar)} detail={h.sub} end={ago(h.at, clock.now, clock.zone)} href={chatHref(h.chatId, t?.kind === 'group')} />; })}</Rows></div>}
-      {threads.length > 0 && <div><Label>In your mail</Label><Rows>{threads.map((t) => <Person key={t.id} id={whose.of(t.address)?.id ?? (t.address || t.id)} src={whose.face(t)} group={whose.of(t.address)?.kind === 'business'} name={t.from || t.address} detail={t.subject || t.preview} end={ago(t.at, clock.now, clock.zone)} href={`/people/mail/${encodeURIComponent(t.id)}`} />)}</Rows></div>}
+      {threads.length > 0 && <div><Label>In your mail</Label><Rows>{threads.map((t) => <Person key={t.id} id={whose.of(t.address)?.id ?? (t.address || t.id)} src={whose.face(t)} group={whose.of(t.address)?.kind === 'business'} name={t.from || t.address} detail={letterSaid(t)} end={ago(t.at, clock.now, clock.zone)} href={`/people/mail/${encodeURIComponent(t.id)}`} />)}</Rows></div>}
       {mails && mail.error && !mail.data && <Text tone="mut" size={2}>{`Your mail couldn’t be looked through. ${mail.error.message}`}</Text>}
       {here && back && <Text tone="mut" size={2}>{lookingBackSaid(back)}</Text>}<Hidden live>{!busy && hits.length ? `${count(hits.length, 'message')} found` : ''}</Hidden>
       {busy && !found.length && !groups.length && !hits.length && !threads.length ? <Waiting lines={2} label="Looking" /> : !found.length && !groups.length && !hits.length && !threads.length && <NoMatch words={s} />}</>}</>;
