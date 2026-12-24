@@ -46,7 +46,8 @@ describe('people, with no first generation beside them', () => {
 describe('chats, with a real first generation beside it', { skip: folder ? false : 'GEN1_STATE isn’t set' }, () => {
   let s: Stack, c: Scene, m: Page, t: Page, a: Page, tom = '', maya = '', ada = ''; const pane = (p: Page) => p.locator('#pane');
   before(async () => {
-    s = await stack({ entry: 'tests/e2e/chat-hands.ts', outside, gen1: folder }); c = await scene(s, b, { context: { permissions: ['microphone', 'clipboard-read', 'clipboard-write'] } }); [m, t, a] = [c.maya, c.tom, c.ada].map((x) => { x.device.context.setDefaultTimeout(10_000); return x.device.page; }) as [Page, Page, Page];
+    // (chats as they are until everybody's have moved: nothing moves here)
+    s = await stack({ entry: 'tests/e2e/chat-hands.ts', outside, gen1: folder, vars: { live: { MOVES: '' } } }); c = await scene(s, b, { context: { permissions: ['microphone', 'clipboard-read', 'clipboard-write'] } }); [m, t, a] = [c.maya, c.tom, c.ada].map((x) => { x.device.context.setDefaultTimeout(10_000); return x.device.page; }) as [Page, Page, Page];
   }, { timeout: 150_000 }); after(async () => { await s?.stop(); });
 
   test('asking someone from their page, and their yes', { timeout: 60_000 }, async () => {
@@ -127,7 +128,7 @@ describe('chats, with a real first generation beside it', { skip: folder ? false
 
 describe('someone who’s chatted in the first generation for years', { skip: folder ? false : 'GEN1_STATE isn’t set' }, () => {
   const g = folder ? gen1Of(folder) : null!; let s: Stack, d: Device, p: Page; const main = () => p.locator('#main');
-  before(async () => { s = await stack({ entry: 'tests/e2e/chat-hands.ts', gen1: folder, vars: { identity: { OWNER_GEN1: g.admin.id } } }); d = await device(b, s); d.context.setDefaultTimeout(10_000); p = d.page; await d.context.addCookies([{ name: 'account', value: await signInThere(g), url: s.url }]); await p.evaluate(() => hands.session.carryOn()); await p.evaluate(() => hands.session.addPasskey()); }, { timeout: 120_000 }); after(async () => { await d?.context.close(); await s?.stop(); });
+  before(async () => { s = await stack({ entry: 'tests/e2e/chat-hands.ts', gen1: folder, vars: { identity: { OWNER_GEN1: g.admin.id }, live: { MOVES: '' } } }); d = await device(b, s); d.context.setDefaultTimeout(10_000); p = d.page; await d.context.addCookies([{ name: 'account', value: await signInThere(g), url: s.url }]); await p.evaluate(() => hands.session.carryOn()); await p.evaluate(() => hands.session.addPasskey()); }, { timeout: 120_000 }); after(async () => { await d?.context.close(); await s?.stop(); });
   test('a key is made, then the old password brings what they’d said', { timeout: 60_000 }, async () => {
     await at(p, '/people'); await main().getByText('Chats need your account key').waitFor(); assert.deepEqual(await look(p, 'people-unset', out), []); await press(p, 'Make my key'); const code = p.getByRole('dialog', { name: 'Write this down' }); await Promise.race([code.waitFor(), main().getByText('Bring your old messages').waitFor()]); if (await code.isVisible()) { await code.getByLabel('I’ve kept it somewhere safe').check(); await press(p, 'Done'); }
     await main().getByText('Bring your old messages').waitFor(); await main().getByRole('button', { name: 'Bring them' }).click(); const box = p.getByRole('dialog').getByLabel('Your old password'); await box.fill('not-the-password-at-all'); await box.press('Enter'); await p.getByRole('dialog').getByText('isn’t the password', { exact: false }).waitFor(); await box.fill(g.admin.password); await box.press('Enter');

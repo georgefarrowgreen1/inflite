@@ -64,7 +64,8 @@ test('the first generation’s Fitness and Astra say plainly that they aren’t 
 /* ---- with a real first generation beside it ---- */
 const folder = process.env.GEN1_STATE, skip = folder ? false : 'GEN1_STATE isn’t set';
 test('the first generation’s Fitness opens in our frame, goes where it’s sent, comes back, and leaves our own styles alone', { skip, timeout: 150_000 }, async () => {
-  const g = gen1Of(folder!), s1 = await stack({ entry: 'tests/e2e/hands.ts', gen1: folder, vars: { identity: { OWNER_GEN1: g.admin.id } } }), d = await device(b, s1), q = d.page; d.context.setDefaultTimeout(20_000);
+  // (its pages as they are until training has moved: nothing moves here)
+  const g = gen1Of(folder!), s1 = await stack({ entry: 'tests/e2e/hands.ts', gen1: folder, vars: { identity: { OWNER_GEN1: g.admin.id }, live: { MOVES: '' } } }), d = await device(b, s1), q = d.page; d.context.setDefaultTimeout(20_000);
   try {
     await d.context.addCookies([{ name: 'account', value: g.admin.cookie.replace(/^\w+=/, ''), url: s1.url }]); await q.evaluate(async () => { await hands.session.carryOn(); }); await q.waitForFunction(() => hands.data.me.value?.has.gen1); const asked: string[] = []; q.on('request', (r) => { if (/^\/(fitness|frame|api|assets\/gen1)\//.test(new URL(r.url()).pathname) && !/pigeon/.test(r.url())) asked.push(new URL(r.url()).pathname); });
     // (what's kept there comes here once their day is opened)

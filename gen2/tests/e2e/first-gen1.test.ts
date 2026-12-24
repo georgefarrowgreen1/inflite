@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test'; import assert from 'node:assert
 import { launch } from '../../tools/browser.mjs'; import { everyone, moved, type Everybody } from './older.ts'; import { PHONE, device, join } from './people.ts'; import { gen1Of, stack, type Stack } from './stack.ts'; import type {} from './hands.ts';
 
 const folder = process.env.GEN1_STATE, skip = folder ? false : 'GEN1_STATE isn’t set', real = folder ? gen1Of(folder) : undefined; let s: Stack, b: Browser, g: Everybody;
-before(async () => { if (real) { g = await everyone(real); [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: g.folder, /* (what has come is written down by the test, so nothing goes by itself) */ vars: { live: { MOVES: '' } } }), launch()]); } }, { timeout: 120_000 });
+before(async () => { if (real) { g = await everyone(real); [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: g.folder, vars: { /* (what moved is written down by hand below) */ live: { MOVES: '' } } }), launch()]); } }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); await g?.stop(); });
 
 test('brought, and here for the first time when the older one’s gone: a code lets them in, and the password they had opens their old key', { skip, timeout: 150_000 }, async () => {

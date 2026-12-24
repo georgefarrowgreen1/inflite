@@ -7,7 +7,7 @@ const folder = process.env.GEN1_STATE, skip = folder ? false : 'GEN1_STATE isnâ€
 type Cash = ItemOf<'money'>; interface There { holdings: { symbol: string; name: string; qty: number; cost: number | null; buys: number }[]; cash: { id: string; amount: number; rate: number }[]; isa: { year: string } }
 
 let s: Stack, b: Browser, d: Device;
-before(async () => { if (g) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder, /* (nothing has to come, or these would move from under it) */ vars: { identity: { OWNER_GEN1: g.admin.id }, live: { MOVES: '' } } }), launch()]); }, { timeout: 120_000 });
+before(async () => { if (g) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder, vars: { identity: { OWNER_GEN1: g.admin.id }, /* (investments while they still live there, and go both ways) */ live: { MOVES: '' } } }), launch()]); }, { timeout: 120_000 });
 /** Its Markets as it was found, for a second go and for whoever's next (all but the ISA, which can't be unsaid). */
 const tidy = async () => { for (const x of ['holding?s=AAPL', 'holding?s=TSCO.L', `cash?id=${JAR}`]) await there(x, 'DELETE'); await there('holding', 'PUT', SHARES); await there('alert', 'PUT', { symbol: 'RR.L', on: false }); await there('holding', 'PUT', { symbol: 'RR.L', qty: 120, cost: 5.12 }); };
 after(async () => { await b?.close(); await s?.stop(); if (g) await tidy(); });
