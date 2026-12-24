@@ -781,9 +781,9 @@ export function speedTrace(points,peak){
   }
   bins.forEach(([a,b],x)=>{p.lineTo(x,b);p.lineTo(x,a);});
   c.lineJoin="round";
-  path(c,p,"#79f3d1",4);
+  path(c,p,"#5a8bff",4);
   p.lineTo(width-6,height);p.lineTo(6,height);p.closePath();
-  path(c,p,gradient(c,0,0,0,height,"#64efcc66","#64efcc00"));
+  path(c,p,gradient(c,0,0,0,height,"#5a8bff40","#5a8bff00"));
   disc(c,peak[0]/Math.max(1,last)*(width-12)+6,height-10-peak[4]/Math.max(1,peak[4])*(height-30),7,"#ffae78");
   return canvas;
 }

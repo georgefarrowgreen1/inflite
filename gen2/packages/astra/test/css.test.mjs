@@ -24,9 +24,9 @@ test('there’s no rule for what the engine no longer draws', () => {
   const gone = new Set(); for (const { head } of styles) for (const [, c] of head.replace(/:is\((?:[^()]|\([^()]*\))*\)|:not\((?:[^()]|\([^()]*\))*\)/g, '').matchAll(/\.(-?[a-z_][\w-]*)/gi)) if (!words.has(c)) gone.add(c); assert.deepEqual([...gone], []);
   assert.doesNotMatch(brought, /:root\[data-(glass|theme|midnight)/, 'nor for a setting there isn’t');
 });
-test('ours has no colour of its own, and is always dark', () => {
+test('ours has no colour of its own; what’s over the road is always dark, and what’s either side of a ride is as the rest of InFlite is', () => {
   assert.deepEqual([...new Set(bridge.match(/#[0-9a-f]{3,8}\b/gi))].filter((c) => !['#0000', '#fff'].includes(c)), []); assert.doesNotMatch(bridge, /\b(rgba?|hsla?|oklch)\(/); assert.deepEqual([...bridge.matchAll(/font-size:\s*([^;}!]+)/g)].map((m) => m[1].trim()).filter((v) => !/^(var\(--t[1-7]\)|max\(16px, var\(--t3\)\))$/.test(v)), [], 'and only the seven sizes');
-  const all = ['dialog.rr', 'dialog.al-theatre', 'dialog.aj-scout', 'dialog.as-route-browser', 'dialog.as-friend-countdown'], dark = styles.find((r) => /^\s*color-scheme:\s*dark;\s*$/.test(r.body)); for (const d of all) assert.ok(dark.head.includes(d), d);
+  const dark = ['dialog.rr:not(.as-studio)', 'dialog.al-theatre', 'dialog.aj-scout', 'dialog.as-friend-countdown'], light = ['dialog.rr.as-studio', 'dialog.as-route-browser'], all = ['dialog.rr', ...dark.slice(1), light[1]], says = (what) => flat(bridge).findLast((r) => new RegExp(`^\\s*color-scheme:\\s*${what};\\s*$`).test(r.body)).head; for (const d of dark) assert.ok(says('dark').includes(d), d); assert.deepEqual(says('inherit').split(/,\s*/), light);
   // (every dialog the engine makes is one of them, or inside one)
   assert.deepEqual([...new Set([...engine.matchAll(/["'`]dialog\.([\w-]+)/g)].map((m) => `dialog.${m[1]}`))].filter((d) => !all.includes(d)), ['dialog.ax-board']);
 });

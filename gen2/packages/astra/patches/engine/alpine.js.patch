@@ -594,6 +594,13 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +        return true;
        },notice):()=>{};
      stopDraw=()=>{sheet.stop();pause?.cancel();clearTimeout(wakeTimer);settling=null;unbutton();wheel?.release();wheel=null;meetup=null;sound.close();if(mac)window.astraTelemetry?.({});unlink();mic?.close();rain.destroy();resize.disconnect();chipWatch.disconnect();desktop.stop();clearTimeout(tipTimer);idle.stop();insight.clear();};
+@@ -3350,5 +3283,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+       }
+       // Ride insights: each fires on a change, never on every refresh.
+-      if(values.gear&&seen.gear&&values.gear!==seen.gear)bar.glow("cad","#8ef5cf");
++      if(values.gear&&seen.gear&&values.gear!==seen.gear)bar.glow("cad","#b0e52f");
+       seen.gear=values.gear||seen.gear;
+       const linkState=link?.state||"";
 @@ -3634,19 +3567,35 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
    return {
      setup,summary,start,friendStart,step,mount,stop,decorate,saveMeasurements,

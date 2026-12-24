@@ -22,7 +22,7 @@ The first generation’s Astra, brought over whole by `tools/bring-astra.mjs` fr
 | `engine/astra-club.js` | `fitness/astra-club.js` | `abf84365` | Without `teamName`, `num`, `astraAPI`, `rideTransport`, `eventBrowser`, `shareScreen`, `defaultTiles`, `defaultBar`, `tileTypes`, `phonePreferences`, `metricIcons`, `companionStandby`, `openCompanion`, `openPhone`, `canLockAlerts`, `lockAlerts`, `handoffStyles`, `openHandoff`. A ride’s socket is handed to it; it no longer works out where one is. The best times are only read: sharing one is on the times page. The second screen’s own parts can be had by name (`phone.js`). |
 | `engine/astra-continent.js` | `fitness/astra-continent.js` | `5c337269` | Nothing. |
 | `engine/astra-contract.js` | `fitness/astra-contract.js` | `5c337269` | Nothing. |
-| `engine/astra-deck.js` | `fitness/astra-deck.js` | `75f8963d` | Events are found and joined on a page of their own, so they aren’t a part of the deck. |
+| `engine/astra-deck.js` | `fitness/astra-deck.js` | `75f8963d` | Events are found and joined on a page of their own, so they aren’t a part of the deck. The line of speed is blue, so that it’s seen on white too. |
 | `engine/astra-earth.js` | `fitness/astra-earth.js` | `5c337269` | Nothing. |
 | `engine/astra-earth-data.js` | `fitness/astra-earth-data.js` | `5c337269` | Nothing. |
 | `engine/astra-expeditions.js` | `fitness/astra-expeditions.js` | `5c337269` | Nothing. |
@@ -40,7 +40,7 @@ The first generation’s Astra, brought over whole by `tools/bring-astra.mjs` fr
 | `engine/astra-tv.js` | `fitness/astra-tv.js` | `eba098f7` | Nothing. |
 | `engine/astra-twin.js` | `fitness/astra-twin.js` | `5c337269` | Nothing. |
 | `engine/ride-recorder.js` | `fitness/ride-recorder.js` | `66e67951` | Without `checkCompanion`, `recordWithLibrary`. Always Astra, for one person: no accounts or licences of its own, no other kinds of ride, and no server asked by name (the check before a ride asks the host’s `pair.ready`). A ride that’s open elsewhere is an error with a code. It says which phase it’s in, and can be opened at an event or to watch a friend. Suspended, nothing of it starts by itself, and a copy that failed is tried again. If it can’t open, nothing’s left of it. Its logo is in it. InFlite 2’s words. |
-| `engine/ride-hud.js` | `fitness/ride-hud.js` | `287ddb94` | Nothing. |
+| `engine/ride-hud.js` | `fitness/ride-hud.js` | `287ddb94` | The lime InFlite’s Ride button is, where it was mint. |
 | `engine/routes-geometry.js` | `fitness/routes-geometry.js` | `5c337269` | Nothing. |
 | `engine/reader.js` | `fitness/reader.js` | `5c337269` | Nothing. |
 | `engine/roof/route-files.js` | `fitness/roof/route-files.js` | `5c337269` | Its reader is found at the address the host gives (`files.js`). |

@@ -5,7 +5,7 @@
 import { h, svg } from "./ui.js";
 
 const TONES = {
-  amber: ["#ffc56b33", "#ffc56b"], mint: ["#8ef5cf2e", "#8ef5cf"],
+  amber: ["#ffc56b33", "#ffc56b"], mint: ["#b0e52f2e", "#b0e52f"],
   sky: ["#8cc8ff33", "#8cc8ff"], rose: ["#ff8fa333", "#ff8fa3"],
 };
 const GLYPHS = {
@@ -42,7 +42,7 @@ export const HUD_CSS = `
 .rh-pulse b{display:block;font-size:15px;font-weight:720;letter-spacing:-.01em}.rh-pulse span{display:block;font-size:13px;color:#c6d3ea;margin-top:2px}
 .rh-pulse button{margin-left:auto;flex:none;border:0;padding:8px 14px;border-radius:999px;font:700 13px/1 inherit;color:inherit;background:#ffffff1f;box-shadow:inset 0 1px 0 #ffffff40,inset 0 0 0 .5px #ffffff26;cursor:pointer}
 .rh-pulse button{transition:scale var(--ifl-dur-press,.16s) var(--ifl-ease-spring,ease-out),background-color .2s}.rh-pulse button:hover{background:#ffffff2e}.rh-pulse button:active{scale:var(--ifl-press-scale,.96)}
-.rh-pulse button:focus-visible{outline:2px solid #8ef5cf;outline-offset:2px}
+.rh-pulse button:focus-visible{outline:2px solid #b0e52f;outline-offset:2px}
 .rh-pulse i.rh-t{position:absolute;left:0;right:0;bottom:0;height:3px;transform-origin:0 50%}
 .rh-bar{position:absolute;left:0;right:0;margin-inline:auto;width:fit-content;bottom:var(--rh-base,18px);scale:var(--rh-k,1);transform-origin:50% 100%;z-index:4;display:flex;align-items:stretch;padding:0 8px;border-radius:26px;color:#f2f6ff;max-width:calc(100% - 20px);
  background:var(--rh-lg-fill);-webkit-backdrop-filter:var(--rh-lg-blur);backdrop-filter:var(--rh-lg-blur);border:1px solid var(--rh-lg-rim);box-shadow:var(--rh-lg-shadow);font-variant-numeric:tabular-nums}
@@ -60,7 +60,7 @@ export const HUD_CSS = `
 .rh-meter{position:relative;width:92px;height:4px;border-radius:4px;margin-top:9px;background:#ffffff24;overflow-x:clip;overflow-clip-margin:4px}
 .rh-main .rh-meter{width:170px;height:5px}
 .rh-meter.rh-zones{background:linear-gradient(90deg,#5fb2ff 0 20%,#6fe3c0 20% 40%,#ffd36b 40% 62%,#ff9d5c 62% 82%,#ff6b7d 82%)}
-.rh-meter .rh-band{position:absolute;top:0;bottom:0;border-radius:4px;background:#8ef5cf}
+.rh-meter .rh-band{position:absolute;top:0;bottom:0;border-radius:4px;background:#b0e52f}
 .rh-meter .rh-at{position:absolute;inset:-4px 0;transform:translateX(var(--at,50%));transition:transform .5s var(--ifl-ease-spring,cubic-bezier(.2,.9,.3,1));pointer-events:none}
 .rh-meter .rh-at:before{content:"";position:absolute;top:0;left:-1.5px;width:3px;height:12px;border-radius:2px;background:#fff;box-shadow:0 0 6px #0006}
 .rh-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -405,10 +405,10 @@ export function hudBar(cells) {
       const cut = Math.max(0, Math.min(1, done || 0)) * 1000, line = "M" + pts.join("L"), fill = line + "V100H0Z";
       const here = pts[Math.round(Math.max(0, Math.min(1, done || 0)) * n)].split(" ")[1];
       prof.replaceChildren(svg(`<svg viewBox="0 0 1000 100" preserveAspectRatio="none"><defs><clipPath id="rh-done"><rect width="${cut.toFixed(1)}" height="100"/></clipPath><clipPath id="rh-todo"><rect x="${cut.toFixed(1)}" width="1000" height="100"/></clipPath>
-<linearGradient id="rh-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#8ef5cf" stop-opacity=".5"/><stop offset="1" stop-color="#8ef5cf" stop-opacity=".04"/></linearGradient>
+<linearGradient id="rh-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#b0e52f" stop-opacity=".5"/><stop offset="1" stop-color="#b0e52f" stop-opacity=".04"/></linearGradient>
 <linearGradient id="rh-ahead" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity=".03"/></linearGradient></defs>
 <g clip-path="url(#rh-todo)"><path d="${fill}" fill="url(#rh-ahead)"/><path d="${line}" fill="none" stroke="#ffffffb0" stroke-width="1.6" vector-effect="non-scaling-stroke"/></g>
-<g clip-path="url(#rh-done)"><path d="${fill}" fill="url(#rh-fill)"/><path d="${line}" fill="none" stroke="#8ef5cf" stroke-width="2" vector-effect="non-scaling-stroke"/></g>
+<g clip-path="url(#rh-done)"><path d="${fill}" fill="url(#rh-fill)"/><path d="${line}" fill="none" stroke="#b0e52f" stroke-width="2" vector-effect="non-scaling-stroke"/></g>
 <line x1="${cut.toFixed(1)}" x2="${cut.toFixed(1)}" y1="${here}" y2="100" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`),
         h("span.rh-past", { text: past }), h("span.rh-next", { text: next }));
     },

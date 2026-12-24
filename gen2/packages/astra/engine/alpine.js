@@ -3282,7 +3282,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
         bar.profile([...behind,...ahead],40/160,{past:metric?"Last 1 km":"Last 0.6 mi",next:climbText});
       }
       // Ride insights: each fires on a change, never on every refresh.
-      if(values.gear&&seen.gear&&values.gear!==seen.gear)bar.glow("cad","#8ef5cf");
+      if(values.gear&&seen.gear&&values.gear!==seen.gear)bar.glow("cad","#b0e52f");
       seen.gear=values.gear||seen.gear;
       const linkState=link?.state||"";
       if(linkState!==seen.link){

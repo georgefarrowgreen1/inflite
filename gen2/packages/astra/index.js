@@ -48,7 +48,9 @@ export function coordsOf({ line, heights }) {
 
 /** The engine's sheet, once for as long as the page is open, and before anything's drawn. */
 let sheet;
-function dressed(href) {
+function dressed(href, coast) {
+  // (a stylesheet can't know what the picture's called)
+  if (coast) document.documentElement.style.setProperty('--astra-coast', `url("${new URL(coast, location.href)}")`);
   if (!href || sheet?.href === href) return sheet?.ready;
   const link = document.createElement('link'), was = sheet?.link; Object.assign(link, { rel: 'stylesheet', href }); link.dataset.astra = '';
   const ready = new Promise((yes, no) => { link.onload = yes; link.onerror = no; }).then(() => { was?.remove(); }, () => { link.remove(); sheet = undefined; throw failed('engine', 'Couldn’t load all of Astra. Check your connection and try again.'); });
@@ -59,7 +61,7 @@ function download(name, bytes) { const url = URL.createObjectURL(new Blob([bytes
 export async function openAstra(host, { route, area, quick = false, event, watch, join, against, tour } = {}) {
   const gone = () => failed('gone', 'You’ve signed out, or someone else has signed in.'); if (!host.current()) throw gone();
   Object.assign(files, host.files);
-  const [history, routes] = await Promise.all([here(() => host.rides()), here(() => host.routes()), dressed(host.files.css)]); if (!host.current()) throw gone();
+  const [history, routes] = await Promise.all([here(() => host.rides()), here(() => host.routes()), dressed(host.files.css, host.files.coast)]); if (!host.current()) throw gone();
   const { ftp, lthr, best5, weight, heightCm } = host.profile, summary = (a) => summarise(a, { ...(ftp && { ftp }), ...(lthr && { lthr }) }), fit = (a) => fitFromActivity(a, summary(a));
   const known = event && (venueOf(event.kind) || eligibleCourse(event.kind, event.course)); if (event && !known) host.toast('That one’s road isn’t in the Astra you have open. Reload InFlite and try again.');
   let open = false, shut = false;
