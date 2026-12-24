@@ -1,13 +1,13 @@
 // An answer this device kept is drawn before InFlite's own comes, so after an update a screen is given what the release before
 // kept. If a screen counts on something that release never said, it stops. This finds every such answer, from the contract.
-// tools/test/cases/answers-by-2.2.json is what 2.2.1's said, and answers-by-2.3.json what 2.3.1's did: a device that wasn't opened in between goes
+// tools/test/cases/answers-by-2.2.json is what 2.2.1's said, answers-by-2.3.json what 2.3.1's did and answers-by-2.4.json what 2.4.2's did: a device that wasn't opened in between goes
 // past a release. With each release, add one from a copy of the one that's live, and name it below:
-//   node packages/client/test/answers.test.ts made 2.3
+//   node packages/client/test/answers.test.ts made 2.4
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, writeFileSync } from 'node:fs';
 import { routes, type RouteSpec } from '@inflite/contract'; import { CallFailed, type Call } from '../src/call.ts'; import { memoryDb } from '../src/db.ts'; import { GREW, NEVER } from '../src/store.ts'; import { browser, core, person, until } from './core.ts'; import { z } from 'zod';
 
 interface Js { $ref?: string; properties?: Record<string, Js>; required?: string[]; items?: Js; additionalProperties?: Js | boolean; anyOf?: Js[]; oneOf?: Js[]; allOf?: Js[]; $defs?: Record<string, Js> }
-const BY = ['2.2', '2.3'], file = (by: string) => new URL(`../../../tools/test/cases/answers-by-${by}.json`, import.meta.url);
+const BY = ['2.2', '2.3', '2.4'], file = (by: string) => new URL(`../../../tools/test/cases/answers-by-${by}.json`, import.meta.url);
 /** Everything an answer can say, by its path. One it needn't say ends in "?". */
 function says(s: Js, defs: Record<string, Js>, at = '', seen: string[] = []): string[] {
   if (s.$ref) return seen.includes(s.$ref) ? [] : says(defs[s.$ref.split('/').pop()!] ?? {}, defs, at, [...seen, s.$ref]);
