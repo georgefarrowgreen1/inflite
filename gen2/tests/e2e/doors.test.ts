@@ -73,7 +73,8 @@ test('until its front page is made there’s nowhere new to go, and routes are e
 });
 test('when it can’t be found out, it says so with another go, and the week’s still there', { timeout: 60_000 }, async () => {
   const { p, go, says, world, errors } = await at('/fitness', { fitness: 'busy', astra: 'busy' }); await says(older); await go('/fitness/plan'); await says('Fitness couldn’t be opened'); assert.deepEqual((await lookAt(p, 'wide', 'failed', out)).wrong, []); world.fitness = 'here'; await p.getByRole('button', { name: 'Try again' }).first().click(); await says('fitness/plan {"is":"plan"}');
-  await go('/astra'); await says('Astra couldn’t be opened'); world.astra = 'here'; await p.getByRole('button', { name: 'Try again' }).first().click(); await says('astra/home {}'); assert.deepEqual(errors, []);
+  // (the older Fitness has asked where Astra is too, so it's asked again here straight away. If that were answered well it'd open by itself, with nothing to press)
+  const asked = p.waitForResponse((r) => r.url().endsWith('/v2/astra')); await go('/astra'); await asked; await says('Astra couldn’t be opened'); world.astra = 'here'; await p.getByRole('button', { name: 'Try again' }).first().click(); await says('astra/home {}'); assert.deepEqual(errors, []);
 });
 test('it changes the moment InFlite says so, but never while something’s being recorded', { timeout: 60_000 }, async () => {
   const { p, says, world, errors } = await at('/fitness', { fitness: 'older' }), again = () => p.evaluate(() => doors.data.refresh((n) => (n as string) === 'fitness.get')); await says(older); await p.evaluate(() => { doors.hold.holding.value = 'Your ride is being recorded.'; }); world.fitness = 'here'; await again(); await p.waitForTimeout(200); await says(older);

@@ -485,6 +485,13 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +    let on=true,feed,raf,view,selectedId=who,angle=reel?"auto":"chase",prior=0,lastUi=-Infinity,lastVoice=-Infinity;
      let cursor=from,playing=true,index=0,focus,others=[],oldList="",wasLive=false;
      const moments=recording?rideMoments(recording):[],cuts=reel?highlights(recording,moments):[];
+@@ -2065,5 +1998,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+     if(!recording)top.append(tvButton);
+     top.append(exit);
+-    const message=h("h2",{role:"status"},"Looking for live rides…");
++    const message=h("h2",{"aria-live":"polite"},"Looking for live rides…");
+     const hint=h("p");
+     function connect(){
 @@ -2072,5 +2005,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
          lastUi=-Infinity;
          if(on&&!raf)raf=requestAnimationFrame(animate);
@@ -514,14 +521,32 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +      group=liveGroup(owner,()=>current() && active,()=>state,()=>refresh(),{course:track?.code,room:event?.id,meet:()=>meetup?.point,sampledAt:()=>clock,world:net.world});
      }
      const same=ride.mode===mode;
-@@ -2685,5 +2618,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -2557,7 +2490,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+     const panel=h("div.al-hud");
+     let rain=weatherLayer(canvas);
+-    const map=h("canvas",{width:382,height:254,role:"img","aria-label":"Your position"});
++    const map=h("canvas",{width:382,height:254,"aria-hidden":"true"});
+     const art=h("canvas.al-profile",{width:660,height:82,role:"img","aria-label":"Elevation over the next kilometre"});
+-    const gradient=h("b.al-grade");
++    const gradient=h("b.al-grade",{"aria-hidden":"true"});
+     const {zoom,tools,cart,mapView,reset}=mapControls(state,()=>nearby(clock,true));
+     cart.metric=metric;
+@@ -2584,6 +2517,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+       }catch{panel.classList.remove("al-morph");flipMap();}
+     };
+-    const mapBtn=btn([map,gradient],toggleMap,".al-map");
+-    mapBtn.setAttribute("aria-label","Toggle route map");
++    const mapBtn=btn([map,gradient,h("span.rh-sr",{},"Toggle route map")],toggleMap,".al-map");
+     mapBtn.setAttribute("aria-expanded","false");
+     // One glass instrument bar: power centred, cadence and speed to its
+@@ -2685,5 +2617,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      const announced=new Map();
      if(mode==="friends")racing.append(h("div.al-react",{role:"group","aria-label":"Signal to group"},Object.entries(reactions).map(([kind,name])=>btn(name,()=>react(kind)))));
 -    if(mic)racing.append(h("div",{},mic.toggle,h("span",{},"Direct audio with nearby mutual friends")));
 +    if(mic)racing.append(h("div",{},mic.toggle,h("span",{},"Talk straight to friends riding near you")));
      if(event){reverse.disabled=true;racing.append(h("b",{},event.title));}
      const race=btn(traffic?"Riders":"Race",()=>{
-@@ -2913,6 +2846,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -2913,6 +2845,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      }
      // Lock-screen alerts (astra-club.js rideAlerts): a climb in about 500 m,
 -    // a junction in about 250 m. To the rider's phone by push, through the
@@ -530,21 +555,21 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +    // screen; or here, while this page is out of sight (a phone riding
      // with its screen off). At most one every 45 s, each said once.
      const gate=alertGate();
-@@ -2928,5 +2861,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -2928,5 +2860,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
          if(globalThis.Notification?.permission!=="granted")return;
          const reg=await navigator.serviceWorker?.getRegistration?.();
 -        const options={body:a.body,tag:"astra-ride",renotify:true,icon:"./icon-192.png",data:{url:"./"}};
 +        const options={body:a.body,tag:"astra-ride",renotify:true,icon:"/icon-192.png",data:{url:"/astra/ride"}};
          if(reg?.showNotification)await reg.showNotification(a.title,options);
          else new Notification(a.title,options);
-@@ -2936,5 +2869,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -2936,5 +2868,5 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
        if(now-alertCheck<1000)return;
        alertCheck=now;
 -      const here=document.hidden&&localAlerts(),phone=!!(companion&&linked);
 +      const here=document.hidden&&localAlerts(),phone=companion;
        if(!here&&!phone)return;
        const turnsOn=!track&&!event&&state.stage==null&&state.edge!==IMPORTED;
-@@ -3078,14 +3011,13 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -3078,14 +3010,13 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
      forkBox.addEventListener("transitionend",e=>{if(e.target===forkBox)place();});
      const shifting=false; // gears are automatic
 -    const unlink=companion&&linked?shareScreen(accountLink||api,()=>active&&current()&&panel.isConnected,
@@ -562,14 +587,14 @@ diff --git a/engine/alpine.js b/engine/alpine.js
 +        }else if(cmd.kind==="earth"){
            if(!track?.earth||event||state.stage!=null||!applyEarthChoice(state,cmd.junction,cmd.pick))return false;
            refresh();return true;
-@@ -3094,4 +3026,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -3094,4 +3025,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
          else if(cmd.kind==="lap")lap();
          else if(mode==="friends"&&Object.hasOwn(reactions,cmd.kind))react(cmd.kind);
 +        else return false;
 +        return true;
        },notice):()=>{};
      stopDraw=()=>{sheet.stop();pause?.cancel();clearTimeout(wakeTimer);settling=null;unbutton();wheel?.release();wheel=null;meetup=null;sound.close();if(mac)window.astraTelemetry?.({});unlink();mic?.close();rain.destroy();resize.disconnect();chipWatch.disconnect();desktop.stop();clearTimeout(tipTimer);idle.stop();insight.clear();};
-@@ -3634,19 +3568,35 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
+@@ -3634,19 +3567,35 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
    return {
      setup,summary,start,friendStart,step,mount,stop,decorate,saveMeasurements,
 -    checkCloud:signal=>setupRequest(owner,undefined,{accountSetup,astraAccount,mac,signal}),

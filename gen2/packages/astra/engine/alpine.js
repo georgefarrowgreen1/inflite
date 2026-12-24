@@ -1997,7 +1997,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
     if(recording&&globalThis.MediaRecorder&&video.captureStream)top.append(record,save);
     if(!recording)top.append(tvButton);
     top.append(exit);
-    const message=h("h2",{role:"status"},"Looking for live rides…");
+    const message=h("h2",{"aria-live":"polite"},"Looking for live rides…");
     const hint=h("p");
     function connect(){
       feed?.close();buffer?.clear();
@@ -2489,9 +2489,9 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
     let canvas=h("canvas.al-road",{"aria-label":"Third-person ride through Astra"});
     const panel=h("div.al-hud");
     let rain=weatherLayer(canvas);
-    const map=h("canvas",{width:382,height:254,role:"img","aria-label":"Your position"});
+    const map=h("canvas",{width:382,height:254,"aria-hidden":"true"});
     const art=h("canvas.al-profile",{width:660,height:82,role:"img","aria-label":"Elevation over the next kilometre"});
-    const gradient=h("b.al-grade");
+    const gradient=h("b.al-grade",{"aria-hidden":"true"});
     const {zoom,tools,cart,mapView,reset}=mapControls(state,()=>nearby(clock,true));
     cart.metric=metric;
     const flipMap=()=>{
@@ -2516,8 +2516,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
         t.finished.finally(()=>panel.classList.remove("al-morph"));
       }catch{panel.classList.remove("al-morph");flipMap();}
     };
-    const mapBtn=btn([map,gradient],toggleMap,".al-map");
-    mapBtn.setAttribute("aria-label","Toggle route map");
+    const mapBtn=btn([map,gradient,h("span.rh-sr",{},"Toggle route map")],toggleMap,".al-map");
     mapBtn.setAttribute("aria-expanded","false");
     // One glass instrument bar: power centred, cadence and speed to its
     // left, heart and time to its right; the two chosen centre metrics
