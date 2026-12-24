@@ -32,12 +32,12 @@ async function read(c: C): Promise<Uint8Array | null> {
 /** The same picture's in both: only when it was set there has to be noted. */
 const noted = (c: C, ours: Ours, at: number | null) => c.env.DB.prepare('UPDATE photos SET gen1 = ?3, owed = CASE WHEN v = ?2 THEN 0 ELSE owed END WHERE account = ?1').bind(c.actor.account, ours.v, at).run();
 
-/** Brings the one there, unless it's already the one here. One that doesn't come whole is tried again as a file is. What can't be anyone's photo here isn't asked for again until it's another. */
+/** Brings the one there, unless it's already the one here. One that doesn't come whole is tried again as a file is: five times over a day, and then once a day. What can't be anyone's photo here isn't asked for again until it's another. */
 async function bring(c: C, x: Crossing, at: number, ours: Ours | null, only: boolean): Promise<void> {
   const db = c.env.DB, me = c.actor.account, note = async (o: Lost | null) => { x.counted = o && JSON.stringify(o); await crossed(db, me, AREA, { counted: x.counted }).run(); };
   const lost = async (why: string | null) => {
-    const was = lostOf(x), tries = (was?.at === at ? was.tries : 0) + 1, next = why === null && tries < TRIES ? +c.now + WAITS[tries]! : null;
-    await note({ at, tries, next, say: next !== null ? 'Your photo there didn’t arrive whole. It’s tried again by itself.' : `Your photo there couldn’t be brought: ${why ?? 'it was tried five times, and never arrived whole'}. Choose one here, or another there, and that’s the one in both.` });
+    const was = lostOf(x), tries = (was?.at === at ? was.tries : 0) + 1, next = why === null ? +c.now + (tries < TRIES ? WAITS[tries]! : DAY * 1000) : null;
+    await note({ at, tries, next, say: why === null && tries < TRIES ? 'Your photo there didn’t arrive whole. It’s tried again by itself.' : `Your photo there couldn’t be brought: ${why ?? 'it has never arrived whole, and is tried again once a day'}. Choose one here, or another there, and that’s the one in both.` });
   };
   let b: Uint8Array | null, sha: string; try { b = await read(c); } catch (e) { if (x.state !== 'on' || !(e instanceof Off) || e.then) throw e; return lost(null); }
   // (it has been taken away or changed since it was looked at. If it hasn't, it's one that can't be found there)
