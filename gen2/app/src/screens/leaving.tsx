@@ -1,12 +1,13 @@
 // Your account will be deleted on a day, and until then you can keep it. The shell shows this in place of everything when `me.leaves` says so.
 import { useEffect, useState } from 'preact/hooks';
 import { Button, Sheet, Stack, Text, say } from '@inflite/ui';
-import { call, confirmThen, load, me, online, signedIn, waiting } from '../data.ts';
+import { call, confirmThen, load, me, online, waiting } from '../data.ts';
 import { useCopy } from '../parts/copy.ts';
 import { Trouble, useDoing } from '../parts/doing.tsx';
 import { lostBy } from '../parts/getting-in.ts';
 import { useNow } from '../parts/now.ts';
 import { Page } from '../parts/page.tsx';
+import { stillYou } from '../parts/still-you.ts';
 import { count, dateName, dayAt } from '../parts/words.ts';
 import { go, useTitle } from '../router.ts';
 
@@ -15,7 +16,7 @@ export default function Leaving() {
   const who = me.value, { now, zone, today } = useNow(), doing = useDoing(), copy = useCopy('Take a copy'), [left, setLeft] = useState(0), [sheet, set] = useState<'' | 'out' | 'now'>(''), changes = waiting.value; useTitle('Your account'); useEffect(() => { void here().then((a) => a.left()).then(setLeft, () => {}); }, [changes]);
   if (!who?.leaves) return null; const day = dayAt(zone, who.leaves), on = dateName(day, today).replaceAll(' ', '\u00a0'), over = Date.parse(who.leaves) <= now, busy = !!doing.busy || copy.busy, shut = () => { set(''); doing.clear(); };
   // (what was waiting on this device goes by itself from here, Mail's own with it)
-  const keep = () => doing.run(async () => { await signedIn(await call('me.keep')); go('/', { replace: true }); say('Your account’s staying'); }, 'keep');
+  const keep = () => doing.run(async () => { await stillYou(await call('me.keep')); go('/', { replace: true }); say('Your account’s staying'); }, 'keep');
   const out = (anyway = false) => doing.run(async () => { const n = await (await load(() => import('../session.ts'))).signOut(anyway); if (n) { setLeft(n); set('out'); } }, 'out');
   const end = () => doing.run(async () => { const all = await here(); await confirmThen(() => call('me.delete', { body: { sure: 'delete my account', now: true } })); await all.empty(); go('/welcome', { replace: true }); }, 'now');
   return <><Page title={over ? 'Your account is about to be deleted' : `Your account will be deleted ${day === today ? 'today' : `on ${on}`}`} lead="Nothing’s been deleted yet. Reminders, rules and connections have stopped."

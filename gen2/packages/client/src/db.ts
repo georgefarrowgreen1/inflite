@@ -6,8 +6,8 @@ export interface Write { in: Table; key: string; put?: unknown }
 export interface Db {
   get<T>(t: Table, key: string): Promise<T | undefined>;
   all<T>(t: Table): Promise<[string, T][]>;
-  /** all of them or none; `clear` empties whole tables first */
-  write(all: Write[], clear?: Table[]): Promise<void>;
+  /** all of them or none; `clear` empties whole tables first. `whose`: none of it, unless this browser is still theirs as it's written */
+  write(all: Write[], clear?: Table[], whose?: string): Promise<void>;
   /** false: it goes when the page does */
   lasting: boolean;
   /** takes away what's here that this version couldn't open */ erase?(): void;
@@ -35,7 +35,7 @@ export function memoryDb(): Db {
   return {
     lasting: false, get: async (t, k) => copy(all.get(t)!.get(k)) as never,
     all: async (t) => [...all.get(t)!].sort(([a], [b]) => a < b ? -1 : 1).map(([k, v]) => [k, copy(v)] as never),
-    write: async (w, clear = []) => { const put = w.map((x) => copy(x)); for (const t of clear) all.get(t)!.clear(); for (const x of put) if (x.put === undefined) all.get(x.in)!.delete(x.key); else all.get(x.in)!.set(x.key, x.put); },
+    write: async (w, clear = [], whose) => { if (whose && all.get('meta')!.get('account') !== whose) return; const put = w.map((x) => copy(x)); for (const t of clear) all.get(t)!.clear(); for (const x of put) if (x.put === undefined) all.get(x.in)!.delete(x.key); else all.get(x.in)!.set(x.key, x.put); },
   };
 }
 const asked = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -58,10 +58,11 @@ export function browserDb(name = 'inflite2', idb: IDBFactory = indexedDB): Db {
   return {
     lasting: true, get: (t, k) => using((d) => asked(d.transaction(t).objectStore(t).get(k))),
     all: (t) => using(async (d) => { const s = d.transaction(t).objectStore(t), [k, v] = await Promise.all([asked(s.getAllKeys()), asked(s.getAll())]); return k.map((x, i) => [String(x), v[i]]); }),
-    write: (w, clear = []) => using((d) => new Promise<void>((ok, no) => {
-      const names = [...new Set([...clear, ...w.map((x) => x.in)])]; if (!names.length) return ok();
+    write: (w, clear = [], whose) => using((d) => new Promise<void>((ok, no) => {
+      const names = [...new Set([...clear, ...w.map((x) => x.in)])]; if (!names.length) return ok(); if (whose && !names.includes('meta')) names.push('meta');
       const tx = d.transaction(names, 'readwrite'); tx.oncomplete = () => ok(); tx.onabort = tx.onerror = () => no(tx.error ?? new Error('not kept'));
-      for (const t of clear) tx.objectStore(t).clear(); into(tx, w); tx.commit?.();
+      const go = () => { for (const t of clear) tx.objectStore(t).clear(); into(tx, w); tx.commit?.(); }; if (!whose) return go();
+      const r = tx.objectStore('meta').get('account'); r.onsuccess = () => { if (r.result === whose) go(); };
     })),
   };
 }

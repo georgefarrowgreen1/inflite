@@ -105,7 +105,7 @@ async function start(anew = false): Promise<void> {
     if (key !== 'open') { settle(key === 'none' ? 'unset' : 'locked'); const off = session.keyState.subscribe((k) => { if (!still()) queueMicrotask(() => off()); else if (k === 'open') { queueMicrotask(() => off()); void start(true); } }); return; }
     const { chat, chatJwk: { kty, crv, x, y } } = await session.account(), theirs = point(found.me.pub); if (!still()) return; if (theirs.x !== x || theirs.y !== y) return settle('other');
     // (the front door puts the real sign-in on every request and drops this one, which says only that there is one)
-    await stored((s) => s.put({ token: 'the-front-door-has-it', me: found.me, priv: chat.privateKey, pub: { kty, crv, x, y } } as Session, 'session')); await kept.set('chat', { id: found.me.id }); looked = true; if (still()) await begin(still);
+    await stored((s) => s.put({ token: 'the-front-door-has-it', me: found.me, priv: chat.privateKey, pub: { kty, crv, x, y } } as Session, 'session')); if (me.peek()?.account !== who.account) return; await kept.set('chat', { id: found.me.id }); looked = true; if (still()) await begin(still);
   } catch { if (still()) settle(online.peek() ? 'away' : 'offline'); }
 }
 async function begin(still: () => boolean) {

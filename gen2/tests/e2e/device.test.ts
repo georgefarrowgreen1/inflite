@@ -30,6 +30,20 @@ test('two changes made as the page goes are both kept, on a phone six times slow
   }
   await c.close();
 });
+test('what’s kept as the page goes is there when it’s opened again, on a phone six times slower too', { timeout: 60_000 }, async () => {
+  const c = await open(() => 'gone'), p = await page(c); await signIn(p); const cdp = await c.newCDPSession(p);
+  for (const rate of [1, 6]) for (let i = 0; i < 4; i++) {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate }); await p.evaluate(() => it.data.open()); const to = `left${rate}-${i}`; await p.evaluate((to) => { void it.data.kept.set('draft:one', to); location.href = to; }, to);
+    await p.waitForURL(`**/${to}`); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); await ready(p); await p.evaluate(() => it.data.open()); assert.equal(await p.evaluate(() => it.data.kept.get('draft:one')), to);
+  }
+  await c.close();
+});
+test('something written for one person is written only while the browser’s theirs, all of it or none', { timeout: 30_000 }, async () => {
+  const c = await open(() => 'gone'), p = await page(c); await signIn(p); const got = await p.evaluate(async () => {
+    const db = await it.client.openDb(), who = await db.get<string>('meta', 'account'), put = (key: string) => [{ in: 'items' as const, key, put: { id: key } }, { in: 'answers' as const, key, put: key }], has = async (k: string) => [!!await db.get('items', k), !!await db.get('answers', k)];
+    await db.write(put('itm_one'), [], who); await db.write(put('itm_two'), ['answers'], 'acc_other'); return [await has('itm_one'), await has('itm_two')];
+  }); assert.deepEqual(got, [[true, true], [false, false]]); await c.close();
+});
 test('with the queue in another tab’s hands a change is written all the same, and nobody’s asked to stay for nothing', { timeout: 30_000 }, async () => {
   const c = await open(() => 'gone'), p = await page(c), other = await page(c); await signIn(p); await p.mouse.click(5, 5); let asked = 0; p.on('dialog', (d) => { asked++; void d.accept(); });
   await other.evaluate(() => { void navigator.locks.request('inflite:queue', () => new Promise(() => {})); }); await p.waitForTimeout(100);

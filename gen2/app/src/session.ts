@@ -29,6 +29,7 @@ import { deviceName, en, un, type Bytes } from './parts/browser.ts';
 import { holding } from './parts/hold.ts';
 import { inApp } from './parts/in-app.ts';
 import { openWithKey, renewNotes, renewal, type Key } from './parts/renew.ts';
+import { stillYou } from './parts/still-you.ts';
 import { forgotten, letGoHere, stayOn } from './notices.ts';
 import { askOlder } from './older.ts';
 export { keepNotified, notify, notifying, stopNotifying, type Notifying } from './notices.ts';
@@ -87,15 +88,16 @@ const forgetKey = () => { key?.ak.fill(0); key = null; };
 effect(() => { if (!me.value) { forgetKey(); keyState.value = null; } else if (key && replaced(key.epoch)) { forgetKey(); void held().then((k) => { if (!k && me.peek()) keyState.value = 'locked'; }); } });
 /** Kept for as long as someone's signed in here, locked to a private key that can't be taken out of this browser. */
 async function keep(k: Key) {
-  const { key: pub, privateKey } = await oneTimePair(), wrap = await wrapTo(k.ak, k.epoch, 'device', newId('key'), pub);
-  await kept.set('device', { wrap, privateKey, sealed: k.sealed } satisfies Here); key = k; keyState.value = 'open'; renewSoon();
+  const who = me.peek()?.account, { key: pub, privateKey } = await oneTimePair(), wrap = await wrapTo(k.ak, k.epoch, 'device', newId('key'), pub);
+  // (they've gone meanwhile: it's never the next person's)
+  if (me.peek()?.account !== who) return; await kept.set('device', { wrap, privateKey, sealed: k.sealed } satisfies Here); key = k; keyState.value = 'open'; renewSoon();
 }
 /** Opens nothing it can't check: the account's own sealed keys have to open with it too. */
 const checked = async (ak: Uint8Array, epoch: number, sealed: Sealed[]): Promise<Key> => { await openKeys(ak, sealed); return { ak, epoch, sealed }; };
 /** The account key if this device has it open, without asking for anything. */
 async function held(): Promise<Key | null> {
-  if (key && !replaced(key.epoch)) return key; if (!me.peek()) return null;
-  const here = await kept.get<Here>('device'); if (here && !replaced(here.wrap.epoch)) try { const k = await checked(await openTo(here.wrap, here.privateKey), here.wrap.epoch, here.sealed); key = k; keyState.value = 'open'; renewSoon(); return k; } catch { /* it won't open: the passkey will do it */ }
+  if (key && !replaced(key.epoch)) return key; const who = me.peek()?.account; if (!who) return null;
+  const here = await kept.get<Here>('device'); if (here && !replaced(here.wrap.epoch)) try { const k = await checked(await openTo(here.wrap, here.privateKey), here.wrap.epoch, here.sealed); if (me.peek()?.account !== who) return null; key = k; keyState.value = 'open'; renewSoon(); return k; } catch { /* it won't open: the passkey will do it */ }
   // (another tab may have the new one by now)
   if (here && (await kept.get<Here>('device'))?.wrap.id === here.wrap.id) await kept.set('device', undefined); return null;
 }
@@ -383,7 +385,7 @@ export async function newKey(others: boolean): Promise<{ code: string; save(): P
       // (the passkey used here a moment ago has been taken off the account since: another one, then)
       if (failed(e).field !== 'wraps') throw e; last = null; await confirm(); return sendRenewal(k, code, others);
     }));
-    await keep(next); await signedIn(await call('me.get'));
+    await keep(next); await stillYou(await call('me.get'));
   })()) };
 }
 async function sendRenewal(k: Key, code: string, others: boolean): Promise<Key> {
