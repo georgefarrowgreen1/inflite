@@ -34,6 +34,8 @@
      level always has its number or its name beside it. Five grades take 1, 2, 3, 5 and 7 */
   --effort-1: light-dark(#eb9b8c, #77463f); --effort-2: light-dark(#e87a67, #9f4a41); --effort-3: light-dark(#de5a46, #c54e43); --effort-4: light-dark(#cc3f2c, #e25c50);
   --effort-5: light-dark(#ad301f, #ec7c6f); --effort-6: light-dark(#8d2618, #f19f94); --effort-7: light-dark(#6b1f15, #f6beb6);
+  /* the orb's, in order round it (written in six figures: orb-live.ts reads them) */
+  --orb-1: #6fb3c6; --orb-2: #f19ab4; --orb-3: #ee5b62; --orb-4: #f3a13b; --orb-5: #fbdc55; --orb-6: #f8efc4;
   --scrim: #0a0c1899;
   --shade: 0 8px 24px -12px #00000055;
   --lift: 0 24px 60px -24px #00000080;

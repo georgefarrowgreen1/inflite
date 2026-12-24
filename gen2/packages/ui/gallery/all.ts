@@ -18,6 +18,7 @@ import { views as follow } from './follow.tsx';
 import { views as status } from './status.tsx';
 import { views as invest } from './invest.tsx';
 import { views as outing } from './outing.tsx';
+import { views as orb } from './orb.tsx';
 
 export type Views = Record<string, ComponentType>;
-export const all: Record<string, Views> = { ground, chart, view, week, talk, mail, money, map, routes, training, effort, ride, ways, follow, status, invest, outing };
+export const all: Record<string, Views> = { ground, chart, view, week, talk, mail, money, map, routes, training, effort, ride, ways, follow, status, invest, outing, orb };
