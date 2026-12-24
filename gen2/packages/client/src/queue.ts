@@ -197,9 +197,9 @@ export function queue(d: QueueDeps) {
       }
       return opposite();
     }
-    // (several changes went as one, or its entry isn't known: the opposite change, not the whole of it, and only to what this one left)
+    // (several changes went as one, or its entry isn't known: the opposite change, not the whole of it, and only to what this one left. What's been changed since that this one didn't touch is no matter)
     if (o.did !== 'remove' && ((done?.merged ?? left?.merged ?? 1) > 1 || (done && !done.journal))) {
-      if (done && now && (done.version !== null && now.version > done.version || touches(o.patch, done.mixed))) throw new CallFailed('cannot', SINCE); return opposite();
+      if (done && now && (done.version !== null && now.version > done.version && !(o.patch && !apart(patched(o.from!, o.patch), now, inverse(o.from!, o.patch)).length) || touches(o.patch, done.mixed))) throw new CallFailed('cannot', SINCE); return opposite();
     }
     await add({ ...only, did: 'undo', of: n, journal: done?.journal, to: o.did === 'make' ? null : o.from, patch: o.did === 'change' ? inverse(o.from!, o.patch!) : undefined }).landed;
   }
@@ -302,20 +302,21 @@ export function queue(d: QueueDeps) {
         if (told.length) d.say((await clever()).overSaid(told, nameOf(now)));
         if (moved) d.say(moved);
         // (asked before, the answer is the one it was given then; and an item that's left this device since may be gone: either way, how it is now is asked for)
-        const id = o.id || r.item?.id || '', is = r.item && id && (maybe || o.did === 'change' && !await d.db.get('items', id)) ? await fetched(id) : r.item ?? null; return finish(o, is, mine, o.did === 'make' ? 1 : r.item?.version ?? now?.version, o.did === 'undo' ? undefined : r.journal);
+        const id = o.id || r.item?.id || '', is = r.item && id && (maybe || o.did === 'change' && !await d.db.get('items', id)) ? await fetched(id) : r.item ?? null; return finish(o, is, mine, o.did === 'make' ? 1 : r.item?.version ?? now?.version, o.did === 'undo' ? undefined : r.journal, now);
       } catch (e) {
         if (mine !== life) return; const f = failed(e);
         if (f.code === 'changed_elsewhere') { at = await newest(o.id); if (o.did === 'remove' && at && !o.undoes) d.say(`${nameOf(at)} had been changed on another device. It was removed all the same.`); continue; }
         if (f.code === 'not_found' && o.did === 'change') { at = null; continue; }
-        if ((f.code === 'not_found' && o.did !== 'make') || f.code === 'already_done') return finish(o, o.did === 'remove' ? null : await fetched(o.id), mine);
+        // (one from the history, whose item isn't known here, was done the first time it was asked)
+        if ((f.code === 'not_found' && o.did !== 'make' && o.id) || f.code === 'already_done') return finish(o, o.did === 'remove' || !o.id ? null : await fetched(o.id), mine);
         throw f;
       }
     }
     throw new CallFailed('busy');
   }
   /** Core has it: it leaves the queue, and what comes after it is moved on to what core made of it. `mine`: whose it was as it was sent. If they've gone since, nothing's written or shown.
-      `at`: the version this left itself (or removed), when it's known that anything was done. */
-  async function finish(o: Op, item: Item | null, mine: number, at = o.from?.version, journal?: string) {
+      `at`: the version this left itself (or removed), when it's known that anything was done. `over`: the item as this was sent to change it, when core has answered. */
+  async function finish(o: Op, item: Item | null, mine: number, at = o.from?.version, journal?: string, over?: Item | null) {
     const made = o.did === 'make', done: Done = { id: o.id, item, journal, at };
     const merged = await d.lock('inflite:queue', async () => {
       if (item) done.item = item = await latest(item);
@@ -329,6 +330,8 @@ export function queue(d: QueueDeps) {
           else if (made) Object.assign(x, { did: 'remove', from: { ...item, version: at }, undoes: o.n, of: undefined, to: undefined });
         // (only when nobody else's change is in it. One that is stays apart from it, so that the two are put together, or it's asked, or an undo's refused; but an undo may pass one that left alone what it puts back)
         } else if (item && x.from && !x.sent && (x.did === 'change' || x.undoes) && (made || o.did === 'change') && (alone && item.version <= x.from.version + (made ? 0 : 1) || x.undoes && x.patch && !apart(x.from, item, x.patch).length)) x.from = rebased(x.from, o.patch ?? {}, o.from!, item);
+        // (what nobody else had touched moves on to what core made of this all the same, or one's own words would be taken for theirs)
+        else if (item && over && alone && x.from && !x.sent && x.did === 'change' && !x.undoes && o.did === 'change') x.from = (await clever()).movedOn(x.from, o, over, item);
         w.push(put(x));
       }
       const kids = o.all && !item ? within(o.id, o.from?.space, (await d.db.all<Item>('items')).map(([, i]) => i)) : []; if (kids.length) done.with = kids.map((i) => i.id);
@@ -344,7 +347,7 @@ export function queue(d: QueueDeps) {
     });
     if (!merged) return; finished(o.n, done, merged); d.tell({ t: 'done', n: o.n, done, merged });
     // (what went with a folder has come back with it)
-    if (o.did === 'undo' && isFolder(item)) d.pull?.();
+    if (o.did === 'undo' && (!o.id || isFolder(item))) d.pull?.();
   }
 
   /* ---- what only the person can settle ---- */

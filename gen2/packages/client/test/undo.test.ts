@@ -1,6 +1,6 @@
 // An undo takes back one change of this person's own: never anyone else's words, and never without saying so when it can't. And what's shown and kept is never older than what this device has had.
 import test from 'node:test'; import assert from 'node:assert/strict'; import type { Item } from '@inflite/contract';
-import { memoryDb, type Db } from '../src/db.ts'; import type { Op } from '../src/queue.ts'; import type { TabNote } from '../src/store.ts'; import { ada, maya, shared, world } from './both.ts'; import { browser, core, person, rest, until } from './core.ts';
+import { memoryDb, type Db } from '../src/db.ts'; import type { Op } from '../src/queue.ts'; import type { TabNote } from '../src/store.ts'; import { ada, day, maya, shared, world } from './both.ts'; import { browser, core, person, rest, until } from './core.ts';
 const post = { type: 'task' as const, title: 'Post the parcel', data: {} }, note = (body = '<p>Milk</p>') => ({ type: 'document' as const, title: 'Shopping', space: 'spc_home', data: { kind: 'note' as const, body } });
 async function home() { const w = world(); await shared(w.env, 'spc_home', 'Home', [[ada, 'owner'], [maya, 'edit']]); const a = await w.device(ada), m = await w.device(maya); return { w, a, m, is: async (id: string) => { const i = await w.get(ada, id); return [i.title, i.data.body]; } }; }
 type Home = Awaited<ReturnType<typeof home>>;
@@ -82,4 +82,43 @@ test('made, removed and put back before any of it was sent: it’s all there, fr
     assert.equal(t.item(c.id).item.value?.title, 'Mine'); if (what === 'make') await c.undo(); if (what === 'change') await k.undo(); await rest(); on = true; await until(async () => { await t.flush(); return !t.waiting.value; }); await rest(); const i = server.items.get(c.id);
     assert.deepEqual(i && [i.title, (i.data as { due?: string }).due], what === 'make' ? undefined : [what === 'change' ? 'Post the parcel' : 'Mine', '2026-12-24'], what); assert.deepEqual([...t.said], []); assert.equal(t.problems.value.length, 0);
   }
+});
+
+/* ---- one's own changes, with nobody else's in them ---- */
+for (const real of [false, true]) {
+  const on = real ? 'on the real core' : 'on a small one';
+  /** One device with one thing on it, and the thing as InFlite has it. */
+  const one = async () => {
+    if (real) { const w = world(), t = await w.device(ada), { id } = await t.items.make(post).saved; await rest(); return { t, id, up: (x: boolean) => { t.net.up = x; }, lose: () => { t.net.lose = 1; }, is: async () => { const i = await w.get(ada, id); return [i.title, i.data.due, i.data.notes]; } }; }
+    const s = core(), t = browser(s).tab(); await t.signedIn(person()); const { id } = await t.items.make(post).saved; await rest(); return { t, id, up: (x: boolean) => { s.net = x ? 'up' : 'down'; }, lose: () => { s.net = 'lost'; }, is: async () => { const i = s.items.get(id)!, d = i.data as { due?: string; notes?: string }; return [i.title, d.due, d.notes]; } };
+  };
+  type One = Awaited<ReturnType<typeof one>>; const sent = async ({ t, up }: One) => { up(true); await until(async () => { await t.flush(); return !t.waiting.value; }, 8000); await rest(); };
+  /** The title and the date, changed with no connection, so that they went as one. */
+  const both = async (w: One) => { w.up(false); const a = w.t.items.change(w.id, { title: 'Mine' }); await a.kept; const b = w.t.items.change(w.id, { data: { due: '2026-12-24' } }); await b.kept; await rest(); await sent(w); return { a, b }; };
+  test(`one of two that went as one is undone after a later change of something else, ${on}`, async () => { const w = await one(), { a } = await both(w); await w.t.items.change(w.id, { data: { notes: 'later' } }).saved; await rest(); assert.equal(await undone(a), ''); await sent(w); assert.deepEqual(await w.is(), ['Post the parcel', '2026-12-24', 'later']); assert.deepEqual(w.t.said, []); });
+  test(`and both are, one after the other, the later one first, ${on}`, async () => { const w = await one(), { a, b } = await both(w); assert.equal(await undone(b), ''); await sent(w); assert.equal(await undone(a), ''); await sent(w); assert.deepEqual(await w.is(), ['Post the parcel', undefined, undefined]); assert.deepEqual(w.t.said, []); });
+  test(`but not once what it wrote has been written over since, ${on}`, async () => { const w = await one(), { a } = await both(w); await w.t.items.change(w.id, { title: 'Later' }).saved; await rest(); assert.match(await undone(a), /changed since/); await sent(w); assert.deepEqual(await w.is(), ['Later', '2026-12-24', undefined]); });
+  test(`an undo from the history whose answer was lost is done once, with nothing to settle, ${on}`, async () => { const w = await one(), { journal } = await w.t.items.change(w.id, { title: 'Mine' }).saved; await rest(); w.lose(); await w.t.items.undoEntry(journal!).catch(() => {}); await rest(); await sent(w); assert.equal((await w.is())[0], 'Post the parcel'); assert.deepEqual([w.t.said, w.t.problems.value], [[], []]); await until(() => w.t.item(w.id).item.value?.title === 'Post the parcel'); });
+  test(`and so is one pressed twice with no connection, ${on}`, async () => { const w = await one(), { journal } = await w.t.items.change(w.id, { title: 'Mine' }).saved; await rest(); w.up(false); await w.t.items.undoEntry(journal!); await w.t.items.undoEntry(journal!); await rest(); await sent(w); assert.equal((await w.is())[0], 'Post the parcel'); assert.deepEqual([w.t.said, w.t.problems.value], [[], []]); await until(() => w.t.item(w.id).item.value?.title === 'Post the parcel'); });
+}
+
+/* ---- one's own words, written on with as the last of them were on their way ---- */
+const OWN: Record<string, [Record<string, unknown>, Record<string, unknown>, Record<string, unknown>, Record<string, unknown>]> = {
+  'a title with a space at its end': [{ type: 'task', title: 'Shopping' }, { title: 'Buy ' }, { title: 'Buy milk' }, { data: { notes: 'Hers' } }],
+  'a to-do that repeats, ticked and then put off': [{ type: 'task', title: 'Rent', data: { due: day(0), repeat: { every: 'day' } } }, { data: { done: new Date().toISOString() } }, { data: { due: day(3) } }, { title: 'List' }],
+  'a note put right as it’s kept': [note(), { data: { body: '<p style="x">Milk, eggs</p>' } }, { data: { body: '<p style="x">Milk, eggs, tea</p>' } }, { title: 'List' }],
+};
+for (const [says, [thing, b, c, theirs]] of Object.entries(OWN)) test(`${says}, with something else changed there by someone else: nobody’s told or asked about their own words`, async () => {
+  const { w, a, m } = await home(), { id } = await a.items.make({ data: {}, ...thing, space: 'spc_home' } as never).saved; await a.pull(); await rest(); await hers(m, id, theirs as never);
+  a.net.up = false; await a.items.change(id, b as never).kept; await rest(); a.net.lose = 1; a.net.up = true; void a.flush(); await until(() => !a.net.lose); a.net.up = false; await rest(); await a.items.change(id, c as never).kept; await rest(); await all(a);
+  assert.deepEqual([a.said, a.problems.value.map((p) => p.message)], [[], []]); const i = await w.get(ada, id); if (theirs.title) assert.equal(i.title, 'List'); else assert.equal(i.data.notes, 'Hers'); if (c.title) assert.equal(i.title, c.title); if (says.includes('put off')) assert.equal(i.data.due, day(3)); if (says.includes('note')) assert.match(i.data.body, /tea/);
+});
+test('and words both of them wrote there are still put together, or asked about', async () => {
+  const { a, m } = await home(), { id } = await a.items.make({ ...post, space: 'spc_home', data: { notes: 'Milk' } }).saved; await a.pull(); await rest(); await hers(m, id, { data: { notes: 'Maya’s notes' } });
+  a.net.up = false; await a.items.change(id, { title: 'Buy ' }).kept; await rest(); a.net.lose = 1; a.net.up = true; void a.flush(); await until(() => !a.net.lose); a.net.up = false; await rest(); await a.items.change(id, { title: 'Buy milk', data: { notes: 'Ada’s notes' } }).kept; await rest(); a.net.up = true; await until(async () => { await a.flush(); return a.problems.value.length; }); assert.deepEqual(a.said, []); assert.equal(a.problems.value.length, 1);
+});
+test('undoing when something ends never moves when someone else has since had it start', async () => {
+  const { w, a, m } = await home(), at = (h: number) => `${day(1)}T${String(h).padStart(2, '0')}:00:00.000Z`, { id } = await a.items.make({ type: 'event', title: 'Lunch', space: 'spc_home', starts: at(12), ends: at(13), data: {} }).saved; await a.pull(); await rest();
+  a.net.up = false; const c = a.items.change(id, { ends: at(15) }); await c.kept; await a.items.change(id, { data: { notes: 'Late' } }).kept; await rest(); await all(a); await hers(m, id, { starts: at(11), ends: at(15) }); await a.pull(); await rest();
+  assert.match(await undone(c), /changed since/); await all(a); const i = await w.get(ada, id) as unknown as { starts: string; ends: string }; assert.deepEqual([i.starts, i.ends].map((x) => new Date(x).toISOString()), [at(11), at(15)]);
 });

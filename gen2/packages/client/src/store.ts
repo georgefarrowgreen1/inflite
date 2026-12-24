@@ -2,7 +2,7 @@
 // Screens read signals from here and never wait for the network to show what's already known. Signing out empties it.
 import { batch, computed, signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import type { AnswerOf, Item, LiveNote, RouteName, Service } from '@inflite/contract';
-import type { Patch } from './apply.ts';
+import { same as alike, type Patch } from './apply.ts';
 import { CallFailed, factOf, failed, type Ask, type Call, type Extra } from './call.ts';
 import type { Db, Table, Write } from './db.ts';
 import { overlay, speaks, type Changes, type Now } from './overlay.ts';
@@ -158,7 +158,7 @@ export function store(d: StoreDeps) {
     const mine = life; if (!account()) return Promise.resolve();
     return d.lock('inflite:pull', async () => {
       for (let more = true; more && mine === life;) {
-        const seqs = await d.db.get<Record<string, number>>('meta', 'seq') ?? {}, seen = commits;
+        const reached = async () => await d.db.get<Record<string, number>>('meta', 'seq') ?? {}, seqs = await reached(), seen = commits;
         const r = await d.call('sync.pull', { query: { since: Object.entries(seqs).map(([s, n]) => `${s}:${n}`).join(',') } }); if (mine !== life) return;
         const w: Write[] = [], news = new Map<string, Item | null>(), left: string[] = [], next = { ...seqs }; let whole: [string, Item][] | null = null;
         for (const s of r.spaces) {
@@ -168,12 +168,14 @@ export function store(d: StoreDeps) {
         for (const s of r.spaces) for (const i of s.items) news.set(i.id, i);
         // (nothing else is put away meanwhile, and what's here already isn't written over if it's newer: this device or another tab may have settled a change while the page was on its way)
         await d.lock('inflite:queue', async () => {
+          // (all of it may have gone from here since that was asked, as another tab found the sign-in had ended: then this isn't the whole of what's missing, and it's asked for from there)
+          if (!alike(await reached(), seqs)) return;
           if (seen !== commits || Object.keys(seqs).length) await Promise.all([...news].map(async ([id, i]) => { const had = i && await d.db.get<Item>('items', id); if (had && had.version > i.version) news.delete(id); }));
           for (const [id, i] of news) w.push({ in: 'items', key: id, put: i ?? undefined });
           w.push(...await righted(news, left)); await write([...w, { in: 'meta', key: 'seq', put: next }], mine); if (mine !== life) return;
           batch(() => { for (const [id, i] of news) { const s = items.get(id); if (s) s.value = i; } }); if (news.size) { moved(); d.tabs.post({ t: 'items', ids: [...news.keys()] }); }
+          more = r.more;
         }); if (mine !== life) return;
-        more = r.more;
       }
     }).catch((e) => { const f = failed(e); if (mine === life && f.code === 'signed_out') void check(); });
   }
@@ -183,9 +185,11 @@ export function store(d: StoreDeps) {
   /** Someone is signed in: `me` is them. What a different person left on this device goes first. */
   let told = 0;
   async function signedIn(who: Me): Promise<void> {
-    told++; const had = await d.db.get<string>('meta', 'account');
-    if (had !== who.account) { await wipe(); if (had) d.tabs.post({ t: 'out' }); } else if (account() && account() !== who.account) forget();
-    await d.db.write([{ in: 'meta', key: 'account', put: who.account }, { in: 'meta', key: 'me', put: who }]);
+    told++; let mine = life; const again = account() === who.account, had = await d.db.get<string>('meta', 'account') ?? (again ? who.account : undefined);
+    // (what's said of someone who's here already doesn't sign them in again, if they've gone since it was asked)
+    if (again && mine !== life) return; if (again && !had) { forget(); return d.out(); }
+    if (had !== who.account) { await wipe(''); if (had) d.tabs.post({ t: 'out' }); } else if (account() && !again) forget();
+    mine = life; await d.db.write([{ in: 'meta', key: 'account', put: who.account }, { in: 'meta', key: 'me', put: who }], [], again && had === who.account ? had : undefined); if (again && mine !== life) return;
     me.value = who; d.tabs.post({ t: 'me', me: who }); await q.show(); ready.value = true; void q.flush(); void pull(); later(q.ready, 5000);
   }
   /** Opens what's kept, before anything is asked: the person who was here last, or null. */
@@ -207,28 +211,29 @@ export function store(d: StoreDeps) {
     }).finally(() => { checking = null; });
   }
   function forget() { life++; noMore(); commits++; toDisk = null; batch(() => { me.value = null; for (const e of entries.values()) { e.raw.value = undefined; e.error.value = null; } for (const s of items.values()) s.value = null; }); entries.clear(); items.clear(); q.forget(); }
-  /** Everything of theirs, off this device. */
   /** One of their own things. It's handed over before anything's looked at, as the page may be going; then it goes again if this browser isn't theirs any more. */
-  async function putOwn(who: string, key: string, put: unknown): Promise<void> { await d.db.write([{ in: 'keys', key, put }]); if (await d.db.get('meta', 'account').catch(() => who) !== who) await d.db.write([{ in: 'keys', key }]); }
-  async function wipe() { forget(); await d.lock('inflite:queue', () => d.db.write([], ['items', 'answers', 'queue', 'meta', 'keys'])); }
+  async function putOwn(who: string, key: string, put: unknown): Promise<void> { await d.db.write([{ in: 'keys', key, put }]); if ((await d.db.get('meta', 'account').catch(() => who) ?? who) !== who) await d.db.write([{ in: 'keys', key }]); }
+  /** Everything of theirs, off this device. `whose`: '' says it's nobody's, for a tab that hasn't heard yet, as storage the browser has cleared doesn't name anyone. */
+  async function wipe(whose?: '') { forget(); await d.lock('inflite:queue', () => d.db.write([{ in: 'meta', key: 'account', put: whose }], ['items', 'answers', 'queue', 'meta', 'keys'])); }
   /** This account's own things in the `keys` table, by their names. Each is kept under whose it is, so that nobody else can read it. */
-  const own = async (who = account()) => (await d.db.all('keys')).flatMap(([k, v]): [string, unknown][] => who && k.startsWith(`${who} `) ? [[k.slice(who.length + 1), v]] : []);
+  const own = async () => { const who = account(); return (await d.db.all('keys')).flatMap(([k, v]): [string, unknown][] => who && k.startsWith(`${who} `) ? [[k.slice(who.length + 1), v]] : []); };
   /** How many things signing out would lose: changes not sent or waiting for an answer, mail, and words not yet kept in their note. */
   const unsent = async () => { await q.show(); return q.ops.peek().length + (await own()).reduce((n, [k, v]) => n + (UNSENT.test(k) ? Array.isArray(v) ? v.length : 1 : 0), 0); };
   /** Which of those are only half written, by the names they're kept under: they're never sent, so there's no trying again. */
   const half = async (): Promise<string[]> => (await own()).flatMap(([k]) => isHalf(k) ? [k] : []);
   /** The sign-in was ended from somewhere else, or ran out. Nothing of theirs stays to be read, but what they hadn't sent waits for them to come back. */
   async function ended() {
-    let who: string | undefined; forget(); await d.lock('inflite:queue', async () => {
-      who = await d.db.get<string>('meta', 'account'); const left = new Set((await own(who)).flatMap(([k]) => UNSENT.test(k) ? [`${who} ${k}`] : []));
-      await d.db.write([...who ? [{ in: 'meta', key: 'account', put: who } as Write] : [], ...(await d.db.all('keys')).flatMap(([key]): Write[] => left.has(key) ? [] : [{ in: 'keys', key }])], ['items', 'answers', 'meta']);
+    let who = account(); forget(); await d.lock('inflite:queue', async () => {
+      // (looked at once: what another tab keeps after that is left alone)
+      who = await d.db.get<string>('meta', 'account') ?? who; const all = await d.db.all('keys');
+      await d.db.write([{ in: 'meta', key: 'account', put: who }, ...all.flatMap(([key]): Write[] => who && key.startsWith(`${who} `) && UNSENT.test(key.slice(who.length + 1)) ? [] : [{ in: 'keys', key }])], ['items', 'answers', 'meta']);
     }); d.tabs.post({ t: 'out' }); d.out(who, 'ended');
   }
   /** Signs this device out for good, once the server has: unsent changes go too, so ask first. */
   async function signedOut() {
     const who = account() || await d.db.get<string>('meta', 'account'); forget();
     // (said before the wait as well: a tab that's asking who this is, and gets no answer, has the lock until it hears)
-    d.tabs.post({ t: 'leaving' }); await d.lock('inflite:who', wipe); d.db.erase?.(); d.tabs.post({ t: 'out' }); d.out(who, 'on purpose');
+    d.tabs.post({ t: 'leaving' }); await d.lock('inflite:who', () => wipe('')); d.db.erase?.(); d.tabs.post({ t: 'out' }); d.out(who, 'on purpose');
     // (another tab may have been writing as it was told)
     await new Promise<void>((ok) => { later(ok, 300); }); if (!account() && !await d.db.get('meta', 'account')) await wipe();
   }

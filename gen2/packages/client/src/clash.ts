@@ -1,7 +1,7 @@
 // Two changes to one item: putting them together field by field, and what a person's answer comes to when only they can say.
 // Pure: no storage, no network. It's fetched apart from the rest, as most changes never meet another.
 import type { Item, NewItem } from '@inflite/contract';
-import { WHEN, dataOf, drafted, nothing, patched, same, sameWhen, type Clash, type Data, type Patch } from './apply.ts';
+import { WHEN, dataOf, drafted, nothing, patched, rebased, same, sameWhen, type Clash, type Data, type Patch } from './apply.ts';
 import { newId } from './call.ts';
 import type { Write } from './db.ts';
 import { whole, type Done, type Op, type Problem, type QueueDeps } from './queue.ts';
@@ -67,6 +67,16 @@ export function merge(was: Item, p: Patch, now: Item): Merged {
   }
   if (Object.keys(data).length) out.data = data;
   return { patch: out, clashes, over, moved };
+}
+
+/** `was`, which a later change of ours started from, once `o` has been sent over someone else's: what they hadn't touched is as core has it now, and the rest is as it was, still to be put together with theirs.
+ *  `over`: the item as it was sent to change it, `now`: what core made of that. */
+export function movedOn(was: Item, o: Pick<Op, 'from' | 'patch'>, over: Item, now: Item): Item {
+  const left = patched(o.from!, o.patch!), to = { ...now, version: was.version, updated: was.updated } as Item & Data, d = { ...dataOf(now) }, had = o.from as Item & Data, sent = over as Item & Data, l = left as Item & Data; if (over.sealed !== o.from!.sealed || now.sealed !== was.sealed) return was;
+  const keep = (into: Data, from: Data, k: string) => { if (from[k] === undefined) delete into[k]; else into[k] = from[k]; }, when = !sameWhen(o.from!, over), way = isRoute(over) && strayed(o.from!, over).length > 0;
+  for (const k of ['title', 'space', 'links', ...WHEN]) if ((WHEN as readonly string[]).includes(k) ? when : !same(had[k], sent[k])) keep(to, l, k);
+  for (const k of new Set([...Object.keys(d), ...Object.keys(dataOf(left)), ...Object.keys(dataOf(over)), ...WAY])) if (isWay(k) && way || !same(dataOf(o.from!)[k], dataOf(over)[k])) keep(d, dataOf(left), k);
+  return rebased(was, o.patch!, o.from!, { ...to, data: d } as unknown as Item);
 }
 
 /* ---- what the person said ---- */
