@@ -1,7 +1,7 @@
 // Working an activity out: what everyone who knows of it says, put together into its item, and its figures, laps, bests and
 // load beside it. What a person said stands; then its recording; then each service. And the one way any of it is written.
 import { Refused, Sum, type Detail } from '@inflite/contract';
-import { FIGURES, bestsOf, criticalPower, defaultName, dayOf, ftpSeen, loadOf, madeUp, toWall, usedOn, wallOf, work, type BestAt, type How, type NumberEntry, type Sport, type Streams, type Used, type Worked } from '@inflite/fit';
+import { FIGURES, bestsOf, criticalPower, defaultName, dayOf, ftpSeen, loadOf, madeUp, timeOurs, toWall, usedOn, wallOf, work, type BestAt, type How, type NumberEntry, type Sport, type Streams, type Used, type Worked } from '@inflite/fit';
 import { together } from '@inflite/server';
 import { broke, type Ctx } from '../env.ts';
 import { Stale, bytes, commit, contentOf, dataOf, findAll, settled, type Entry, type Row, type Write } from '../store.ts';
@@ -99,10 +99,10 @@ function putTogether(sources: Src[], zone: string): Together {
 }
 
 /** The first generation's figures, as far as they're figures: `was` is whatever it had, whole. */
-function olderSums(was: string | null): { sums: Sum; load?: number; how?: How } | null {
+function olderSums(was: string | null): { sums: Sum; sport?: string; load?: number; how?: How } | null {
   if (!was) return null; const w = JSON.parse(was) as Record<string, unknown> | null, from = (w && typeof w.sum === 'object' && w.sum ? w.sum : w) as Record<string, unknown> | null; if (!from || typeof from !== 'object') return null;
   const shape = Sum.shape as Record<string, { safeParse(v: unknown): { success: boolean; data?: unknown } }>, sums = Object.fromEntries(Object.entries(shape).flatMap(([k, s]) => { if (from[k] === undefined || from[k] === null) return []; const p = s.safeParse(from[k]); return p.success ? [[k, p.data]] : []; })) as Sum;
-  if (!Object.keys(sums).length) return null; return { sums, ...(sums.tss === undefined ? {} : { load: sums.tss, how: from.kind === 'power' ? 'power' : from.kind === 'hr' ? 'heart' : from.kind === 'pace' ? 'pace' : 'time' }) };
+  if (!Object.keys(sums).length) return null; return { sums, ...(typeof w!.sport === 'string' ? { sport: w!.sport } : {}), ...(sums.tss === undefined ? {} : { load: sums.tss, how: from.kind === 'power' ? 'power' : from.kind === 'hr' ? 'heart' : from.kind === 'pace' ? 'pace' : 'time' }) };
 }
 
 export interface Change {
@@ -138,8 +138,8 @@ export async function settle(c: Ctx, account: string, nums: Nums, o: Change): Pr
     const sums = { ...(kind ? { kind } : {}), secs, moving, dist: at.distance, ascent: at.climb, avgPwr: at.power, maxPwr: d.maxPower, np: d.np, tss: l.load, avgHr: at.heart, maxHr: d.maxHeart, avgCad: d.cadence, kcal: d.kcal, avgSpd: at.distance && moving ? at.distance / moving : undefined, by: used, ...garmin, ...astra };
     Object.assign(n, { seconds: Math.round(moving), metres: at.distance ?? null, climb: at.climb ?? null, load: l.load, how: l.how, sums: JSON.stringify(sums), laps: null, line: null, shape: null, device: all.device ?? d.device ?? n.device, worked: FIGURES }); if (fit?.laps || fit?.worked === 0 || o.file) bests = [];
   } else { if (o.again) n.worked = FIGURES; if (Object.keys({ ...garmin, ...astra }).length) n.sums = JSON.stringify({ ...JSON.parse(n.sums) as object, ...garmin, ...astra }); }
-  // (their history doesn't change because it moved: ours fills only what the first generation hadn't)
-  if (old && (set.was || !worked && !recorded)) { n.sums = JSON.stringify({ ...JSON.parse(n.sums) as object, ...old.sums }); if (old.load !== undefined && !theirs('sport')) Object.assign(n, { load: old.load, how: old.how }); const s = old.sums, long = s.moving ?? s.secs; if (long !== undefined) n.seconds = Math.round(long); if (s.dist !== undefined) n.metres = s.dist; if (s.ascent !== undefined) n.climb = s.ascent; }
+  // (their history doesn't change because it moved: ours fills only what the first generation hadn't, and a moving time it had that can't be right, with the average speed that's from it)
+  if (old && (set.was || !worked && !recorded)) { const ours = JSON.parse(n.sums) as Sum, moving = ours.moving ?? n.seconds, s = timeOurs(old.sums, old.sport, moving) ? { ...old.sums, moving, avgSpd: ours.avgSpd } : old.sums, long = s.moving ?? s.secs; n.sums = JSON.stringify({ ...ours, ...s }); if (old.load !== undefined && !theirs('sport')) Object.assign(n, { load: old.load, how: old.how }); if (long !== undefined) n.seconds = Math.round(long); if (s.dist !== undefined) n.metres = s.dist; if (s.ascent !== undefined) n.climb = s.ascent; }
   // what the item then says, and what they've said over it
   if (theirs('minutes') && at.minutes !== undefined) n.seconds = Math.round(at.minutes * 60); if (theirs('distance') && at.distance !== undefined) n.metres = at.distance; if (theirs('climb') && at.climb !== undefined) n.climb = at.climb;
   if (theirs('load') && at.load !== undefined) Object.assign(n, { load: at.load, how: 'given' });

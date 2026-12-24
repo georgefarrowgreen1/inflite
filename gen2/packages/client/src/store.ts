@@ -166,11 +166,12 @@ export function store(d: StoreDeps) {
           for (const id of s.gone) news.set(id, null); if (s.reset && !s.seq && !s.items.length) { delete next[s.space]; left.push(s.space); } else next[s.space] = s.seq;
         }
         for (const s of r.spaces) for (const i of s.items) news.set(i.id, i);
-        // (nothing else is put away meanwhile, and what's here already isn't written over if it's newer: this device or another tab may have settled a change while the page was on its way)
+        // (nothing else is put away meanwhile, and what's here already isn't written over if it's newer: this device or another tab may have settled a change while the page was on its way. A space that begins again has been put back to an earlier day, and what it has now is how things are)
+        const again = new Set(r.spaces.flatMap((s) => s.reset ? [s.space] : []));
         await d.lock('inflite:queue', async () => {
           // (all of it may have gone from here since that was asked, as another tab found the sign-in had ended: then this isn't the whole of what's missing, and it's asked for from there)
           if (!alike(await reached(), seqs)) return;
-          if (seen !== commits || Object.keys(seqs).length) await Promise.all([...news].map(async ([id, i]) => { const had = i && await d.db.get<Item>('items', id); if (had && had.version > i.version) news.delete(id); }));
+          if (seen !== commits || Object.keys(seqs).length) await Promise.all([...news].map(async ([id, i]) => { const had = i && !again.has(i.space) && await d.db.get<Item>('items', id); if (had && had.version > i.version) news.delete(id); }));
           for (const [id, i] of news) w.push({ in: 'items', key: id, put: i ?? undefined });
           w.push(...await righted(news, left)); await write([...w, { in: 'meta', key: 'seq', put: next }], mine); if (mine !== life) return;
           batch(() => { for (const [id, i] of news) { const s = items.get(id); if (s) s.value = i; } }); if (news.size) { moved(); d.tabs.post({ t: 'items', ids: [...news.keys()] }); }

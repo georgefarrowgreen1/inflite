@@ -23,8 +23,9 @@ type Col = (number | null)[]; type Read = Pick<Activity, 'sport' | 'guessed' | '
 const to = (v: number, places: number) => Math.round(v * 10 ** places) / 10 ** places, some = <T extends object>(x: T): T => Object.fromEntries(Object.entries(x).filter(([, v]) => v != null && (typeof v !== 'number' || Number.isFinite(v)))) as T;
 
 /** One for each activity in it: a triathlon's file has several. `sport` when it's known already, and `numbers` those in force when it began. Throws an Error in words for the person when it can't be read.
- *  Everything's worked out from the streams that are kept, so that doing it again from those alone gives the same. They don't say its laps, its name, its device, or that it was indoors with a place: whoever kept those keeps them. */
-export function work(file: RideFile, sport: Sport | null, numbers: (start: number) => Used): Worked[] {
+ *  Everything's worked out from the streams that are kept, so that doing it again from those alone gives the same. They don't say its laps, its name, its device, or that it was indoors with a place: whoever kept those keeps them.
+ *  `stops`: as 1.0 works it out, with a stop wherever there's nothing read for over ten seconds. Only for seeing why its figures are what they are. */
+export function work(file: RideFile, sport: Sport | null, numbers: (start: number) => Used, stops = false): Worked[] {
   // (before any of 1.0's readers, always: they've no limits of their own, and this is where anyone's file comes in)
   if (file.kind === 'fit') soundFit(file.bytes); else if (file.kind !== 'streams') soundText(file.text); else soundStreams(file.streams);
   let parts: (Read & { streams: Streams })[];
@@ -32,7 +33,7 @@ export function work(file: RideFile, sport: Sport | null, numbers: (start: numbe
   // (what 1.0 says for itself is in words. The rest is what happens to code that's given something it never expected)
   catch (e) { if (e instanceof TypeError || e instanceof RangeError) throw new Error('This is damaged, or part of it is missing.'); throw e; }
   // (somebody who says it was a run means the one there is; of three, each knows what it was)
-  return parts.map((a) => { const own = a.sport as Sport, is = parts.length > 1 && !a.guessed ? own : sport ?? own; return workedOut({ ...a, sport: is, guessed: a.guessed && !sport }, is, numbers(a.start)); });
+  return parts.map((a) => { const own = a.sport as Sport, is = parts.length > 1 && !a.guessed ? own : sport ?? own; return workedOut({ ...a, sport: is, guessed: a.guessed && !sport }, is, numbers(a.start), stops); });
 }
 function readOf(file: RideFile): Read[] {
   if (file.kind === 'streams') return [tidied(fromStreams(file.streams))]; if (file.kind !== 'fit') return file.kind === 'gpx' ? [activityFromGpx(file.text, file.name)] : tcx(file.text, file.name);
@@ -57,8 +58,8 @@ function tidied({ start, s: { t, ...raw }, temp }: ReturnType<typeof fromStreams
   if (!s.spd && s.dist) { const d = s.dist; s.spd = d.map((v, i) => !i || v === null || d[i - 1] === null ? null : (v - d[i - 1]!) / (s.t[i]! - s.t[i - 1]!)); }
   return { sport: guessSport(s), guessed: true, indoor: !s.lat, start, device: null, laps: [], s, ...(temp ? { temp: keep.map((i) => temp[i]!) } : {}), ...(cut ? { cut } : {}) };
 }
-function workedOut(a: Read & { streams: Streams }, sport: Sport, used: Used): Worked {
-  const { start, s } = fromStreams(a.streams), rec: Recording = { sport, indoor: a.indoor, s }, by = some({ ftp: used.ftp, heart: used.heart, max: used.max, run: used.run, swim: used.swim }) as Used;
+function workedOut(a: Read & { streams: Streams }, sport: Sport, used: Used, stops: boolean): Worked {
+  const { start, s } = fromStreams(a.streams), rec: Recording = { sport, indoor: a.indoor, s, ...(stops ? { stops } : {}) }, by = some({ ftp: used.ftp, heart: used.heart, max: used.max, run: used.run, swim: used.swim }) as Used;
   // 1.0 has a number of its own for any that's missing. What comes of those is dropped below: a rider's FTP that nobody knows isn't 250
   const n: Thresholds = some({ ftp: by.ftp, lthr: by.heart, maxHr: by.max, runPace: by.run, css: by.swim }), sum = summarise(rec, n), bike = sport === 'ride' || sport === 'row', power = !!s.pwr && bike && !!by.ftp;
   // (its stress can't be from its power, so what would it have been without?)

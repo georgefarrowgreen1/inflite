@@ -67,7 +67,7 @@ test('signing out isn’t taken for that: what another tab was putting away as i
   const server = core(), db = memoryDb(), b = browser(server, db), t = b.tab(), u = b.tab(); await t.signedIn(person()); const { id } = await t.items.make(post).saved; await u.start(); b.quiet = true; const { write } = db; let at: Promise<unknown> | null = null;
   // (as soon as it's emptied)
   db.write = async (...x) => { await write(...x); if (x[1]?.includes('queue')) at ??= (async () => { await write([{ in: 'items', key: id, put: { title: 'Ada’s' } }], [], 'acc_ada'); await u.kept.set('draft:note', 'Ada’s'); assert.deepEqual([await db.all('items'), await db.all('keys')], [[], []]); await u.signedIn(person()); assert.equal(u.me.value, null); })(); };
-  const out = t.signedOut(); await until(() => at); await at; await out; assert.equal(await words(db), '[[],[],[],[]]');
+  const out = t.signedOut(); await until(() => at !== null); await at; await out; assert.equal(await words(db), '[[],[],[],[]]');
 });
 test('and a tab that hears nothing of it goes out as soon as it asks, with nothing of theirs left for whoever’s next', async () => {
   const server = core(), db = memoryDb(), b = browser(server, db), t = b.tab(), u = b.tab(); await t.signedIn(person()); await t.items.make(post).saved; await u.start(); b.quiet = true; await t.signedOut(); server.who = null; u.items.make({ ...post, title: 'Ada’s' }).saved.catch(() => {}); await until(() => !u.me.value); await rest(); assert.deepEqual(await db.all('items'), []);

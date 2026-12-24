@@ -1,5 +1,5 @@
 // What an activity took out of them, on one scale for every sport: an hour as hard as they can hold is 100. (1.0's sums for it are in load.js.)
-import { HR_ZONES, tssOf, type Sum } from './gen1.js';
+import { HR_ZONES, couldBe, tssOf, type Sum } from './gen1.js';
 import type { Used } from './numbers.ts';
 
 export type Sport = 'ride' | 'run' | 'swim' | 'walk' | 'row' | 'strength' | 'other';
@@ -26,3 +26,13 @@ export function loadOf(known: Known, sport: Sport, numbers: Used): { load: numbe
   if (real(known.given)) return { load: Math.round(known.given!), how: 'given' };
   return { load: tssOf({ moving: secs }, sport), how: 'time' };
 }
+
+/** What there is to judge a moving time by: seconds, seconds from start to finish, and metres. */
+type Timed = Partial<Pick<Sum, 'moving' | 'secs' | 'dist'>>;
+/** Whether a moving time can't be right, for a recording that far and that long. It can't when it makes the average faster than anyone goes from start to finish (`couldBe`: 90 km/h for a ride, and for anything that isn't named there; 28.8 for a run or a walk, 9 for a swim, 25.2 for a row), or when it's next to nothing: under a hundredth of ten minutes or more. One that's only unlikely can be. */
+export function timeCant({ moving, secs, dist }: Timed, sport: string | null | undefined): boolean {
+  if (moving == null || !Number.isFinite(moving)) return false;
+  return real(dist) > 0 && !couldBe(real(dist) / Math.max(0, moving), sport, true) || real(secs) >= 600 && moving < real(secs) / 100;
+}
+/** Whether `ours` is to be used in place of the moving time 1.0 had for it: only where that one can't be right, and ours can. (1.0 has a stop wherever there's nothing read for over ten seconds, so a recording with a reading every half a minute hardly moved.) */
+export const timeOurs = (older: Timed, sport: string | null | undefined, ours: number | null | undefined): boolean => ours != null && timeCant(older, sport) && !timeCant({ ...older, moving: ours }, sport);

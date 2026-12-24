@@ -154,3 +154,17 @@ test('a route’s change that’s undone once another device has gone another wa
 for (const how of ['mine', 'theirs'] as const) test(`a way that was changed again here before they’d said: the whole of it goes, or none (${how})`, async () => {
   const { m, id, there } = await twoWays(MINE), more = { stops: [cafe], ground: [[0, 'gravel']] }; await until(() => m.problems.value.length); await m.items.change(id, { data: more } as never).kept; await rest(); await m.problems.value[0]!.answer(how); await until(() => !m.waiting.value && !m.problems.value.length); assert.deepEqual(wayOf(await there()), how === 'mine' ? { ...MINE, ...more } : THEIRS);
 });
+
+/** InFlite's database is put back to how it was on Sunday (docs/going-live.md), and `n` other things have been written in it since. */
+async function putBack(n = 0) {
+  const w = world(), D = w.env.DB, t = await w.device(ada), TABLES = ['items', 'spaces_seq'], { id } = await t.items.make({ type: 'task', title: 'Sunday', data: {} }).saved, all = (x: string) => D.prepare(`SELECT * FROM ${x}`).all<Record<string, string>>().then((r) => r.results); await t.pull();
+  const was = await Promise.all(TABLES.map(all)); for (const title of ['Monday', 'Tuesday', 'Wednesday']) await t.items.change(id, { title }).saved; await t.pull(); t.item(id);
+  for (const [i, x] of TABLES.entries()) { await D.prepare(`DELETE FROM ${x}`).run(); for (const r of was[i]!) await D.prepare(`INSERT INTO ${x} (${Object.keys(r).join()}) VALUES (${Object.keys(r).map(() => '?').join()})`).bind(...Object.values(r)).run(); }
+  const other = await w.device(ada); for (let i = 0; i < n; i++) await other.items.make({ type: 'task', title: 'Since', data: {} }).saved; return { w, t, id };
+}
+test('InFlite put back to an earlier day: a device that was here later shows what InFlite has', async () => { const { w, t, id } = await putBack(); await t.pull(); assert.equal(t.item(id).item.value!.title, 'Sunday'); assert.equal((await w.get(ada, id)).title, 'Sunday'); });
+test('and what’s written there next still goes, and holds nothing else up, whether or not it’s heard of it first', async () => {
+  for (const [n, heard] of [[0, true], [0, false], [9, true]] as const) {
+    const { w, t, id } = await putBack(n); if (heard) await t.pull(); t.items.change(id, { data: { notes: 'Written after' } }); const next = t.items.make({ type: 'task', title: 'Something else', data: {} }); await until(() => !t.waiting.value); assert.equal(((await w.get(ada, id)).data as { notes?: string }).notes, 'Written after', `${n} ${heard}`); assert.equal((await w.get(ada, next.id)).title, 'Something else');
+  }
+});

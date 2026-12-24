@@ -15,7 +15,7 @@ export interface Activity { id: string; sport: string; /** the file didn't say w
 /** What a file is written from: one that was read, or `asActivity`'s. */
 export type Finished = Omit<Activity, 'id' | 'guessed' | 'file'>;
 /** What the sums need of a recording. */
-export type Recording = Pick<Activity, 'sport' | 's'> & { indoor?: boolean; raw?: { type: string } };
+export type Recording = Pick<Activity, 'sport' | 's'> & { indoor?: boolean; raw?: { type: string }; /** over ten seconds with nothing read is always a stop, as 1.0 has it, however far on it was at the end */ stops?: boolean };
 export type SumKind = 'power' | 'hr' | 'pace' | 'time';
 /** An activity's figures, worked out with these numbers of theirs. */
 export interface Sum { secs: number; moving: number; dist: number; ascent: number; ftp: number; lthr: number; runPace: number; css: number; /** what its stress was found from; null when there was nothing */ kind: SumKind | null;
