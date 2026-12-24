@@ -146,7 +146,7 @@ export function queue(d: QueueDeps) {
       try {
         await kept; if (mine !== life) throw new CallFailed('signed_out');
         // (signed out in another tab, and not heard of here: it doesn't stay)
-        if (await d.db.get('meta', 'account') === '') { await d.db.write([gone(o)]); d.signedOut(); throw new CallFailed('signed_out'); }
+        let whose; try { whose = await d.db.get('meta', 'account'); } catch { /* it's written down, so it goes on */ } if (whose === '') { await d.db.write([gone(o)]); d.signedOut(); throw new CallFailed('signed_out'); }
         // (if it can't be put with the others it's still there, and goes after them)
         return await fold(o).catch(async (e) => { if (mine !== life) throw failed(e); await show().catch(() => { kept1(o); }); return o.n; });
       } finally { if (mine === life) fresh.value = fresh.value.filter((y) => y.n !== o.n); }
@@ -359,7 +359,8 @@ export function queue(d: QueueDeps) {
   function put1(x: Parameters<typeof add>[0]): Change { const a = add(x); a.landed.then(() => flush(), () => {}); return given(a); }
   function make(x: NewItem): Change { const id = x.id ?? newId(x.type), at = d.now(); d.held(id); return put1({ id, did: 'make', at, from: drafted({ ...x, id }, d.account(), iso(at)) }); }
   /** `from`: the item as the person was looking at it, when what's here now has moved on from that. Two people's words are then never written over. */
-  const change = (id: string, patch: Patch, from?: Item): Change => put1({ id, did: 'change', at: d.now(), from: from ?? base(id), patch });
+  /** `tried`: the same has been asked for already, and may have been done with only its answer lost */
+  const change = (id: string, patch: Patch, from?: Item, tried?: boolean): Change => put1({ id, did: 'change', at: d.now(), from: from ?? base(id), patch, ...tried && { sent: { key: '', hash: '' } } });
   /** `all`: a folder, and everything in it. Without it, one with anything in it is refused there. */
   function remove(id: string, { all }: { all?: boolean } = {}): Change {
     const from = base(id), a = add({ id, did: 'remove', at: d.now(), from, ...all && isFolder(from) ? { all } : {} }), mine = life; a.landed.then(() => flush(), () => {});

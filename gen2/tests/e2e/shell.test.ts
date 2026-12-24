@@ -23,7 +23,7 @@ test('joining by a link makes a passkey, opens the account key, and says nothing
   const sent: string[] = []; maya.page.on('request', (r) => { if (r.url().includes('/v2/')) sent.push(r.postData() ?? ''); });
   const link = await s.invite({ role: 'member' }); ({ account } = await join(maya, link, 'Maya')); await maya.page.getByRole('link', { name: 'Library' }).first().waitFor();
   assert.ok(sent.some((x) => x.includes('attestationObject'))); assert.ok(!sent.some((x) => /"prf"/.test(x)), 'what opens the key never leaves');
-  await maya.page.reload(); await maya.page.waitForFunction(() => hands.data.state.value === 'in'); assert.equal(await maya.page.evaluate(() => hands.session.lookForKey()), 'open', 'still open after a reload, with nothing asked');
+  await maya.page.reload(); await maya.page.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); assert.equal(await maya.page.evaluate(() => hands.session.lookForKey()), 'open', 'still open after a reload, with nothing asked');
   await assert.rejects(maya.page.evaluate((i) => hands.data.call('invite.look', { params: { code: i } }), link.split('#')[1]!), /has been used/);
 });
 test('a change is on the server and in another tab at once, and can be undone', { timeout: 60_000 }, async () => {
@@ -96,7 +96,7 @@ test('signing out empties this device, in every tab', { timeout: 90_000 }, async
   // (only that the browser's nobody's)
   assert.deepEqual(left, ['inflite2 meta ""']); assert.equal((await tom.page.evaluate(() => fetch('/v2/me').then((r) => r.status))), 401);
   // and back in with the passkey, which opens the key again
-  assert.equal(await tom.page.evaluate(async () => (await hands.session.signIn()).key), 'open'); await two.waitForFunction(() => hands.data.state.value === 'in'); assert.deepEqual(await titles(two), ['Oil the chain']); assert.deepEqual(tom.errors, []); await tom.close();
+  assert.equal(await tom.page.evaluate(async () => (await hands.session.signIn()).key), 'open'); await two.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); assert.deepEqual(await titles(two), ['Oil the chain']); assert.deepEqual(tom.errors, []); await tom.close();
 });
 test('a device that’s been signed out from elsewhere is told nothing more, and what’s still to be sent is counted before an account goes', { timeout: 60_000 }, async () => {
   const uma = await device(b, s), p = uma.page; await join(uma, await s.invite(), 'Uma'); await p.goto('/settings/delete'); await ready(p); await p.evaluate(async () => { await hands.data.kept.set('mail.post', [{ key: 'key_1', do: 'change', ids: ['msg_1'], body: { unread: false }, at: Date.now() + 9e6 }]); }); await uma.context.setOffline(true); await p.waitForFunction(() => !hands.data.online.value);
@@ -110,7 +110,7 @@ test('on a phone, an item covers its list, and Back is always the way back to it
   await p.goBack(); await p.waitForFunction(() => !document.querySelector('#pane') && document.activeElement?.id === 'main'); assert.equal(await where(), '/library'); await p.getByRole('heading', { name: 'Library' }).waitFor();
   await p.evaluate(() => { hands.router.go('/item/itm_1'); hands.router.go('/item/itm_2'); }); await opened(); await p.keyboard.press('Escape'); await p.waitForFunction(() => location.pathname === '/library'); await p.goForward(); await p.waitForFunction(() => location.pathname === '/item/itm_1');
   // opened from outside, it's beside where it belongs, and closing it goes there rather than out of the app
-  await p.goto(`${s.url}/settings/access`); await p.waitForFunction(() => hands.data.state.value === 'in'); await p.locator('#pane').waitFor(); await p.keyboard.press('Escape'); await p.waitForFunction(() => location.pathname === '/settings');
+  await p.goto(`${s.url}/settings/access`); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); await p.locator('#pane').waitFor(); await p.keyboard.press('Escape'); await p.waitForFunction(() => location.pathname === '/settings');
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(phone.errors, []); await phone.close();
 });
 test('nothing here that a screen reader or a keyboard would trip over', { timeout: 60_000 }, async () => {

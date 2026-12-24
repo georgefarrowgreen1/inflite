@@ -59,7 +59,7 @@ test('what’s left to set up is done from Day, one thing after another, and whe
 test('signing in again on this browser, notifications carry on, through the next day’s tidy as well', { timeout: 120_000 }, async () => {
   const maya = await someone('Maya'), p = maya.page, rows = async () => (await (await db('live')).prepare('SELECT access, name FROM devices WHERE account = ? ORDER BY made').bind(maya.account).all<{ access: string; name: string }>()).results; await turnOn(maya); const was = (await rows())[0]!.access;
   // (it runs out by itself, which tells nobody: live still has this browser under a sign-in that isn't there)
-  await set('DELETE FROM sessions WHERE account = ?', maya.account); await p.goto('/'); await signedOut(p); await title(p, 'Sign in to InFlite'); await press(p, 'Sign in with a passkey'); await p.waitForFunction(() => hands.data.state.value === 'in'); const now = (await until('this browser’s known under the new sign-in', rows, (l) => l.some((x) => x.access !== was))).find((x) => x.access !== was)!.access;
+  await set('DELETE FROM sessions WHERE account = ?', maya.account); await p.goto('/'); await signedOut(p); await title(p, 'Sign in to InFlite'); await press(p, 'Sign in with a passkey'); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); const now = (await until('this browser’s known under the new sign-in', rows, (l) => l.some((x) => x.access !== was))).find((x) => x.access !== was)!.access;
   await (await db('live')).prepare("INSERT INTO devices (hash, account, access, name, sub, made) SELECT 'long-gone', account, ?2, 'An old tablet', sub, made - ?3 FROM devices WHERE account = ?1 LIMIT 1").bind(maya.account, was, DAY).run(); await clock(maya, 'nudge', 'tidy');
   assert.deepEqual(await until('what isn’t signed in any more is tidied', rows, (l) => l.length === 1).then((l) => l.map((x) => x.access)), [now]); await open(p, NOTICES); await says(p, /^On\. Reminders/); await makeToken(p); await tapped(maya, await reaches(maya, MADE)); await says(p, 'What can get in'); quiet(maya); await maya.close();
 });
@@ -104,7 +104,7 @@ test('somebody else changes their address: the letter to the old one puts it bac
   assert.equal((await reaches(tom, 'Your email address was changed')).url, '/settings/access'); const link = /https?:\S+\/undo#[\w-]+/.exec((await letter(old, /was changed/)).text!)![0];
   // (he opens it wherever his mail is, where he isn't signed in. The browser it was done in is out as soon as that's done)
   const elsewhere = await browserOf(), q = elsewhere.page; await q.goto(new URL(link).pathname + new URL(link).hash); await title(q, 'Put your old email address back?'); await press(q, 'Put it back'); await title(q, 'Your address is back'); await fine(q, 'address-back'); await signedOut(p); assert.deepEqual(await first('identity', 'SELECT email FROM accounts WHERE id = ?', tom.account), { email: old });
-  await title(p, 'Sign in to InFlite'); await press(p, 'Sign in with a passkey'); await p.waitForFunction(() => hands.data.state.value === 'in'); await open(p, '/settings/you'); await says(p, old); quiet(tom, elsewhere); await tom.close(); await elsewhere.close();
+  await title(p, 'Sign in to InFlite'); await press(p, 'Sign in with a passkey'); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); await open(p, '/settings/you'); await says(p, old); quiet(tom, elsewhere); await tom.close(); await elsewhere.close();
 });
 
 /* ---- leaving ---- */
