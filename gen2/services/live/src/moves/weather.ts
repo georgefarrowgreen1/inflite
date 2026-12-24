@@ -1,12 +1,15 @@
 // Weather's places, copied by core (services/core/src/carry/weather.ts), with home, units and what they like to be outside
-// for. What the older one tells them of rain and warnings comes by their own press (weather.bring), and goes back with this.
+// for. What the older one tells them of rain and warnings comes by their own press (weather.bring), and goes back with this;
+// or by itself, where Weather has to come (./notices.ts).
 import type { Actor } from '@inflite/contract';
 import { copied } from '../carry.ts';
 import type { Hands, Mover } from '../moving.ts';
 import { asking } from '../types.ts';
 import { bareOf, placesThere } from './look.ts';
+import { ringNotices } from './notices.ts';
 
-export const weather: Mover = { ...copied('weather', [{ id: 'places', name: 'Places' }], { name: 'places', whole: true }), look: placesThere, bare: bareOf('weather') };
+const steps = copied('weather', [{ id: 'places', name: 'Places' }], { name: 'places', whole: true });
+export const weather: Mover = { ...steps, look: placesThere, bare: bareOf('weather'), async go(h, actor, r) { const w = await steps.go(h, actor, r); /* (once it's written down) */ if (w.state === 'moved' && r.state !== 'moved') ringNotices(h, undefined, 2000); return w; } };
 
 /* ---- someone who's leaving ---- */
 const ask = async (h: Hands, actor: Actor, to: 'here' | 'back') => { const { body, touched } = await asking(h.env.CORE, { ...actor, via: 'connector' }, 'carry.run', { body: { area: 'weather', to, without: false } }); await h.spread(touched); return body; };
