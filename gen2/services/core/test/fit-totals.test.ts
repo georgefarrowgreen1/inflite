@@ -1,6 +1,6 @@
 // What they've done this week, this month and this year, and each activity's figures for Explore.
 import test from 'node:test'; import assert from 'node:assert/strict'; import type { Actor, AnswerOf } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
-import { inRow, spansOf } from '../src/fitness/totals.ts'; import { addDays, dayAt, startOf } from '../src/views/when.ts'; import { ada, tom } from './scene.ts'; import { HOUR, NOW, asFit, says, stage } from './fit-rides.ts';
+import { inRow, spansOf, whichOf } from '../src/fitness/totals.ts'; import { addDays, dayAt, startOf } from '../src/views/when.ts'; import { ada, tom } from './scene.ts'; import { HOUR, NOW, asFit, says, stage } from './fit-rides.ts';
 
 type S = Awaited<ReturnType<typeof stage>>; const Z = 'Europe/London', today = dayAt(Z, NOW), day = (n: number) => addDays(today, n), at = (n: number, hour = 8) => startOf(Z, day(n)) + hour * HOUR, key = testActor({ account: 'acc_ada', name: 'Ada', via: 'token', scopes: ['rides:read'] as Actor['scopes'] });
 const totals = (s: S, who: Actor = ada): Promise<AnswerOf<'fitness.totals'>> => s.core.ok(who, 'fitness.totals', {}), figures = async (s: S, q: object = {}, who: Actor = ada): Promise<AnswerOf<'fitness.figures'>['activities']> => (await s.core.ok(who, 'fitness.figures', { query: { from: day(-60), to: day(1), ...q } } as never)).activities;
@@ -21,6 +21,10 @@ test('each ride is in the spans it’s in, and nothing older or anybody else’s
 test('rides come first, and with none of them it’s what they’ve done most of', async () => {
   const s = await stage(); await s.list('garmin', [done(0, 8000, { sport: 'run' }), done(-1, 2000, { sport: 'swim' }, 900)]); let t = await totals(s); if (t.year.count) assert.equal(t.sport, 'run'); assert.equal(t.week.distance, 8000); assert.equal(t.row, 2, 'and days in a row are of anything');
   await s.list('garmin', [done(0, 8000, { sport: 'run' }), done(-1, 2000, { sport: 'swim' }, 900), done(0, 5000, {}, 600)]); t = await totals(s); assert.deepEqual([t.sport, t.week.distance], ['ride', 5000]);
+});
+test('a ride in the last days of the old year doesn’t make the new one all rides', () => {
+  const of = (sport: 'ride' | 'run' | 'swim', year: number, week: number) => ({ sport, year_count: year ? 1 : 0, year_minutes: year || null, week_count: week ? 1 : 0, week_minutes: week || null }); assert.equal(whichOf([of('ride', 0, 90), of('run', 30, 30)])?.sport, 'run'); assert.equal(whichOf([of('ride', 0, 90), of('swim', 20, 20), of('run', 30, 30)])?.sport, 'run', 'the most of this year');
+  assert.equal(whichOf([of('run', 0, 200), of('ride', 0, 90)])?.sport, 'ride', 'with nothing this year, the week'); assert.equal(whichOf([of('run', 300, 30), of('ride', 10, 0)])?.sport, 'ride'); assert.equal(whichOf([of('run', 0, 40), of('swim', 0, 60)])?.sport, 'swim'); assert.equal(whichOf([]), null);
 });
 test('what’s in the Bin is in neither, and a key gets neither what only Strava knows of', async () => {
   const s = await stage(); await s.list('strava', [done(0, 50_000)]); await s.list('garmin', [done(-1, 20_000)]); assert.deepEqual([(await totals(s)).row, (await totals(s, key)).row], [2, 1]); assert.equal((await figures(s)).length, 2); assert.deepEqual((await figures(s, {}, key)).map((a) => a.distance), [20_000]); await assert.rejects(totals(s, testActor({ account: 'acc_ada', name: 'Ada', via: 'token', scopes: ['items:read'] as Actor['scopes'] })), /not_allowed/);
