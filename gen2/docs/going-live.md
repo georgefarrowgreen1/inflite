@@ -565,7 +565,7 @@ From 3.0.0 InFlite 2 is at `inflite.ai`, and whoever signs in there has their th
 
 Not on the list, as there’s nothing to do: return addresses, while InFlite isn’t set up at Google, Microsoft, Strava or Wahoo (the switch looks, and asks if it is); telling the others, who know; and a second release. A week after 7, `2.inflite.ai` begins to send people on to `inflite.ai` by itself.
 
-**If something’s wrong.** The address stays InFlite 2’s. Put the release before back out, `node tools/release.mjs live --back FILE` with the file 3.0.0’s release wrote: 2.9.0 answers at `inflite.ai` too, whoever was signed in still is, and everyone else gets in with the same passkey, or as they did. What 3.0.0 has moved stays moved, and what it was in the middle of waits until it’s out again. Or mend it, and release that.
+**If something’s wrong.** The address stays InFlite 2’s. Put the release before back out, `node tools/release.mjs live --back FILE` with the file 3.0.0’s release wrote: 2.9.0 answers at `inflite.ai` too, whoever was signed in still is, and everyone else gets in with the same passkey, or as they did. What 3.0.0 has moved stays moved. What it was in the middle of waits or is undone, for everyone whose move 2.9.0’s own `MOVES` doesn’t allow, and begins again by itself once 3.0.0 is out again. Or mend it, and release that.
 
 **The older InFlite isn’t touched.** It goes on running behind the address until everybody’s things are here, and nothing of it is closed, emptied or deleted before there’s a backup, less than a week old: without one it’s the only other copy.
 
