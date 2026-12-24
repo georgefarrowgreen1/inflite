@@ -248,6 +248,11 @@ test('with no connection, a good time put in my day waits its turn', { timeout: 
     await menu(p, 'Tell me about rain and warnings'); await p.getByRole('dialog').getByText('Changing these needs a connection.').waitFor(); await p.keyboard.press('Escape'); await p.context().setOffline(false); await p.waitForFunction(() => hands.data.online.value && !hands.data.waiting.value); const l = await (await s.db('core')).prepare("SELECT count(*) n FROM items WHERE type = 'event' AND title = 'Walk' AND deleted IS NULL").first<{ n: number }>(); assert.equal(l!.n, 1);
   } finally { await p.context().setOffline(false); fine = false; await plainly(); await forget(); }
 });
+test('someone signed out with it open: home and what was open there go with them, whether or not anything comes in its place', { timeout: 60_000 }, async () => {
+  await open(p, '/weather'); assert.equal(await title(p), 'Reading'); await p.locator('#main .i-title').getByRole('button', { name: 'More' }).click(); await p.getByRole('menuitem', { name: 'Units' }).click(); await p.getByRole('dialog').waitFor();
+  down = true; await forget(); try { await p.evaluate(() => hands.data.signedOut()); await p.waitForFunction(() => hands.data.state.value === 'out'); await p.waitForTimeout(400); assert.equal(await p.getByText('Reading').count(), 0); assert.equal(await p.getByRole('dialog').count(), 0); assert.doesNotMatch(await p.title(), /Reading/); }
+  finally { down = false; await open(p, '/weather'); assert.equal(await title(p), 'Reading'); }
+});
 test('signed out, good times are there to read, and nothing about them needs an account', { timeout: 60_000 }, async () => {
   fine = true; await forget(); const d = await device(b, s, { path: '/weather?lat=51.23&lon=-0.33&label=Dorking' }), q = d.page; try { d.context.setDefaultTimeout(8000); await q.getByRole('button', { name: 'Run', exact: true }).click(); await q.getByRole('dialog').getByText('It looks for').waitFor(); assert.equal(await q.getByRole('button', { name: /Put it in my day|Choose what to look for/ }).count(), 0); assert.equal(await q.getByText('What’s usual here').count(), 0); assert.deepEqual(await look(q, 'out-time', out), []); } finally { await d.close(); fine = false; await forget(); }
 });

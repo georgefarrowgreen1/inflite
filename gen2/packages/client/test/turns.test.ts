@@ -21,3 +21,8 @@ test('someone signing out takes what’s theirs, and only that', async () => {
   const w = await left(); w.server.net = 'down'; const { his, x } = await isTom(w); his.net = 'down'; await x.items.make({ ...post, title: 'His' }).kept; await x.kept.set('draft:doc_y', half); await x.signedOut(); assert.deepEqual([(await theirs(w.db, 'acc_tom')).length, (await theirs(w.db, 'acc_ada')).length, await w.db.get('meta', 'account')], [0, 3, '']); w.server.net = 'up'; await asSheLeft(w);
   await w.b.tab().signedIn(person()); const again = w.b.tab(); await again.signedIn(person()); await again.signedOut(); assert.deepEqual(await theirs(w.db, 'acc_ada'), [], 'she meant to go, so all of it does');
 });
+for (const how of ['signedOut', 'ended', 'next'] as const) test(`what a page asks for as ${how === 'next' ? 'somebody else signs in' : how === 'ended' ? 'a sign-in ends' : 'they sign out'} isn’t answered with what was kept here for them`, async () => {
+  const server = core(), t = browser(server, memoryDb()).tab(); await t.signedIn(person()); const { id } = await t.items.make(post).saved, off = t.route('items.list').use(); await until(() => t.route('items.list').data.value); await rest(); off(); server.net = 'down';
+  // (as a page that's anybody's to see does, in the moment it's drawn again)
+  const going = how === 'next' ? t.signedIn(tom()) : t[how](), again = t.route('items.list'), leave = again.use(), i = t.item(id).item; await going; await rest(); assert.equal(again.data.value, undefined); assert.equal(i.value ?? null, null); leave();
+});

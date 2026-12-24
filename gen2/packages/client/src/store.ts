@@ -62,6 +62,8 @@ export function store(d: StoreDeps) {
   const now = d.now ?? Date.now, later = d.later ?? ((go: () => void, ms: number) => { setTimeout(go, ms); }), reachable = d.reachable ?? (() => true);
   const me = signal<Me | null>(null), online = signal(true), ready = signal(false);
   let life = 0, commits = 0;
+  /** While what was kept for whoever's just gone is being taken away, nothing's read from this device: a page that's drawn again meanwhile would be shown it. */
+  let going: Promise<unknown> | undefined; const goes = <T>(x: Promise<T>) => { going = x; return x; }, read = <T>(t: Table, k: string) => Promise.resolve(going).then(() => d.db.get<T>(t, k));
   /** Goes up whenever an item here may have changed, for what follows them all: files kept on this device. */
   const stirred = signal(0), moved = () => { stirred.value++; };
   const items = new Map<string, Signal<Item | null | undefined>>(), entries = new Map<string, Entry>(), hearers = new Set<(n: LiveNote) => void>();
@@ -70,7 +72,7 @@ export function store(d: StoreDeps) {
   /** The item as core last had it: undefined until this device has looked, null when it isn't there. */
   function held(id: string): Signal<Item | null | undefined> {
     let s = items.get(id); if (s) return s; items.set(id, s = signal(undefined)); const at = s, mine = life;
-    d.db.get<Item>('items', id).then((i) => { if (mine === life && at.peek() === undefined) at.value = i ?? null; }, () => { if (mine === life && at.peek() === undefined) at.value = null; }); return s;
+    read<Item>('items', id).then((i) => { if (mine === life && at.peek() === undefined) at.value = i ?? null; }, () => { if (mine === life && at.peek() === undefined) at.value = null; }); return s;
   }
 
   /** Brings what an answer names into reach, so that a line can be acted on the moment it's shown, with no connection too. */
@@ -91,7 +93,7 @@ export function store(d: StoreDeps) {
     const e: Entry = { key, name, ask, raw, data, error, busy, at, old, users: 0, keep: o.keep !== false && !NEVER.has(name) && factOf(name).raw === undefined, again: false, used: now(),
       pub: { data, error, at, stale: old, waiting: computed(() => raw.value === undefined && (busy.value || !error.value)), refresh: () => load(e, true) } };
     entries.set(key, e);
-    if (e.keep) e.disk = d.db.get<Kept>('answers', key).then((had) => { const k = had && (had.grew ?? 0) >= (GREW[name] ?? 0) ? had : undefined; if (k && raw.peek() === undefined && entries.get(key) === e) batch(() => { raw.value = k.raw; at.value = k.at; old.value = true; }); if (k && CORE.includes(factOf(name).service)) warm(k.raw); }, () => {});
+    if (e.keep) e.disk = read<Kept>('answers', key).then((had) => { const k = had && (had.grew ?? 0) >= (GREW[name] ?? 0) ? had : undefined; if (k && raw.peek() === undefined && entries.get(key) === e) batch(() => { raw.value = k.raw; at.value = k.at; old.value = true; }); if (k && CORE.includes(factOf(name).service)) warm(k.raw); }, () => {});
     return e;
   }
   function load(e: Entry, force = false): Promise<void> {
@@ -192,7 +194,7 @@ export function store(d: StoreDeps) {
     told++; let mine = life; const again = account() === who.account, had = await d.db.get<string>('meta', 'account') ?? (again ? who.account : undefined);
     // (what's said of someone who's here already doesn't sign them in again, if they've gone since it was asked)
     if (again && mine !== life) return; if (again && !had) { forget(); return d.out(); }
-    if (had !== who.account) { forget(); await empty(); if ((await d.db.all('keys')).length + (await d.db.all('queue')).length) d.left?.(); if (had) d.tabs.post({ t: 'out' }); } else if (account() && !again) forget();
+    if (had !== who.account) { forget(); await goes(empty()); if ((await d.db.all('keys')).length + (await d.db.all('queue')).length) d.left?.(); if (had) d.tabs.post({ t: 'out' }); } else if (account() && !again) forget();
     mine = life; await d.db.write([{ in: 'meta', key: 'account', put: who.account }, { in: 'meta', key: 'me', put: who }], [], again && had === who.account ? had : undefined); if (again && mine !== life) return;
     me.value = who; d.tabs.post({ t: 'me', me: who }); await q.show(); ready.value = true; void q.flush(); void pull(); later(q.ready, 5000);
   }
@@ -238,13 +240,13 @@ export function store(d: StoreDeps) {
   const half = async (): Promise<string[]> => (await own()).flatMap(([k]) => isHalf(k) ? [k] : []);
   /** The sign-in was ended from somewhere else, or ran out. Nothing of theirs stays to be read, but what they hadn't sent waits for them to come back. */
   async function ended() {
-    const was = account(); forget(); const who = await empty(was); d.tabs.post({ t: 'out' }); d.out(who, 'ended');
+    const was = account(); forget(); const who = await goes(empty(was)); d.tabs.post({ t: 'out' }); d.out(who, 'ended');
   }
   /** Signs this device out for good, once the server has: unsent changes go too, so ask first. */
   async function signedOut() {
     const who = account() || await d.db.get<string>('meta', 'account'); forget();
     // (said before the wait as well: a tab that's asking who this is, and gets no answer, has the lock until it hears)
-    d.tabs.post({ t: 'leaving' }); await d.lock('inflite:who', () => { forget(); return empty('', who); }); d.db.erase?.(); d.tabs.post({ t: 'out' }); d.out(who, 'on purpose');
+    d.tabs.post({ t: 'leaving' }); await goes(d.lock('inflite:who', () => { forget(); return empty('', who); })); d.db.erase?.(); d.tabs.post({ t: 'out' }); d.out(who, 'on purpose');
     // (another tab may have been writing as it was told)
     await new Promise<void>((ok) => { later(ok, 300); }); if (!account()) await empty('', who, '');
   }
