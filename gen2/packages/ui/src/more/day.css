@@ -20,7 +20,8 @@
 .i-day-before:not(:focus-visible) { width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .i-day-note { color: var(--mut); font-size: var(--t2); padding: 0 var(--s1) var(--s2); }
-div:has(> .i-moment) + div > .i-day-note:first-child { padding-block: var(--s4) 0; }
+/* (one day after another: apart from the last, whatever that ended with, and as near its own) */
+div:has(> :is(.i-moment, .i-day-note)) + div > .i-day-note:first-child { padding-block-start: var(--s4); } div:has(> :is(.i-moment, .i-day-note)) + div > .i-day-note:first-child:has(+ .i-moment) { padding-block-end: 0; }
 .i-day-links[data-apart] { display: flex; flex-wrap: wrap; gap: 0 var(--s4); } .i-day-links[data-apart] a { display: inline-flex; align-items: center; min-width: var(--tap); min-height: var(--tap); }
 .i-day-links a, .i-day-said a { color: inherit; text-decoration-color: var(--mut); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .i-day-said { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 68ch; }
