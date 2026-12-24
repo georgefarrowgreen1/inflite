@@ -121,6 +121,25 @@ test('waiting and deleted there: goes, and nobody else does', async () => {
   // (one who has come keeps what they have, and it's them who's told)
   assert.equal((await sweep(w.env, now + 2 * DAY)).marked, 1); assert.equal((await w.of(ada.g))!.leaves, null); assert.deepEqual(await said(), [[(await w.of(ada.g))!.id, 'Your older InFlite account was deleted']]); assert.ok(await resolved(w, { cookie })); assert.equal((await w.of(sam.g))!.leaves, null); assert.equal((await w.of(tom.g))!.leaves, now + 31 * DAY, 'and it’s said once');
 });
+/** The site goes back to a version that doesn't know of `waiting`, and they sign in there: they've a sign-in, and nothing says that they've come. */
+const cameBefore = async (w: World, g: Theirs, on: Authenticator) => { const was = (await w.of(g))!.waiting; assert.ok(was); const r = await signIn(w, on); assert.ok(r.ok); await w.run('UPDATE accounts SET waiting = ? WHERE gen1 = ?', was, g.id); return { cookie: r.cookieValue }; };
+test('somebody who first came while the site was a version that didn’t know they were waited for has come: seen the next time they’re here', async () => {
+  const w = await world(), tom = await w.there('Tom'); await w.bring(); const c = await cameBefore(w, tom.g, tom.on); assert.equal((await who(w, c)).account, (await w.of(tom.g))!.id); assert.equal((await w.of(tom.g))!.waiting, null);
+});
+test('and seen by the night: their older account goes, and theirs here stays, as anyone’s does who has come', async () => {
+  const w = await world(), tom = await w.there('Tom'), now = Date.now(); for (const n of ['Ada', 'Sam', 'Zoe']) await w.there(n); await w.bring(); await cameBefore(w, tom.g, tom.on); w.gen1.all.delete(tom.g.id); await w.run('DELETE FROM notices'); await sweep(w.env, now); await sweep(w.env, now + DAY);
+  const a = (await w.of(tom.g))!, titles = (await w.db.prepare('SELECT account, title FROM notices').all<{ account: string; title: string }>()).results; assert.deepEqual([a.waiting, a.leaves, a.leaves_told, !!a.gen1_gone], [null, null, null, true]); assert.deepEqual(titles.map((n) => [n.account, n.title]), [[a.id, 'Your older InFlite account was deleted']]);
+  // (one who's had their sign-in ended since has still been here)
+  const zoe = (await w.db.prepare("SELECT * FROM accounts WHERE name = 'Zoe'").first<Account>())!; assert.ok(zoe.waiting); await w.run('UPDATE accounts SET used = 5 WHERE id = ?', zoe.id); await sweep(w.env, now + DAY); assert.equal(await count(w, "accounts WHERE name = 'Zoe' AND waiting IS NULL"), 1); assert.equal(await count(w, 'accounts WHERE waiting IS NOT NULL'), 2, 'and nobody else has');
+});
+test('one who was taken for never having come, and is going for it, hears that it is and can keep it', async () => {
+  const w = await world(), tom = await w.there('Tom'), now = Date.now(); await w.bring(); const c = await cameBefore(w, tom.g, tom.on); await w.run('UPDATE accounts SET leaves = ?1 + ?2, leaves_told = ?1 WHERE gen1 = ?3', now, 9 * DAY, tom.g.id); await sweep(w.env, now); const a = (await w.of(tom.g))!; assert.deepEqual([a.waiting, a.leaves_told], [null, null]); await w.t.ok(await who(w, c), 'me.keep'); assert.equal((await w.of(tom.g))!.leaves, null);
+});
+test('whoever runs InFlite can’t remove them at once, sees that they’re here, and bringing them again renames nobody', async () => {
+  const w = await world(), tom = await w.there('Tom'); await w.bring(); await cameBefore(w, tom.g, tom.on); const id = (await w.of(tom.g))!.id, boss = await w.boss(); assert.equal((await w.t.ok(boss, 'people.all')).people.find((p) => p.account === id)!.state, 'here');
+  assert.equal(await refused(w.t.call(boss, 'people.remove', { params: { id }, body: { sure: true, now: true } })), 'cannot'); assert.equal(await count(w, 'sessions WHERE account <> (SELECT id FROM accounts WHERE role = \'owner\')'), 1, 'and nobody’s signed out');
+  await w.run('UPDATE accounts SET waiting = 1 WHERE id = ?', id); tom.g.name = 'Thomas'; await w.run('UPDATE older SET at = 0'); await w.bring(); const a = (await w.of(tom.g))!; assert.deepEqual([a.name, a.waiting], ['Tom', null]);
+});
 test('somebody waiting whose account there is being deleted hears nothing of it here', async () => { const w = await world(), tom = await w.there('Tom'); await w.bring(); tom.g.deleting = true; await sweep(w.env); assert.equal(await count(w, 'notices'), 0); assert.equal((await w.of(tom.g))!.leaves, null); });
 
 /* ---- the switch ---- */

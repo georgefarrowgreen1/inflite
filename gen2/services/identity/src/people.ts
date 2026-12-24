@@ -5,7 +5,7 @@ import { iso, type Handlers } from '@inflite/server';
 import { DAY, type C, type Env } from './env.ts';
 import { connected, payOwed } from './gen1.ts';
 import { ENDED, endOlder } from './signin.ts';
-import { accountOf, dayIn, endSessions, must, noted, OPENS, PROVED, provedOf, sure, type Account } from './store.ts';
+import { accountOf, dayIn, endSessions, haveCome, must, noted, OPENS, PROVED, provedOf, sure, type Account } from './store.ts';
 import { TOLD } from './sweep.ts';
 
 const ok = { ok: true as const }, LEAVING = 14 * DAY;
@@ -18,7 +18,7 @@ export async function other(db: D1Database, id: string): Promise<Account> {
 export const acted = (db: D1Database, now: number, a: Pick<Account, 'id'>, log: string, say: string) => [db.prepare('INSERT INTO owner_log (at, say, about) VALUES (?, ?, ?)').bind(now, log, a.id), noted(db, a.id, say, null, now)];
 export const NOT_NOW = () => new Refused('changed_elsewhere', 'Something about them changed at the same moment. Look again, then try once more.');
 /** Each change is for an owner who's just shown it's them. */
-const about = (c: { env: Env; actor: { fresh: boolean }; params: { id: string } }) => { if (!c.actor.fresh) throw new Refused('confirm'); return other(c.env.DB, c.params.id); };
+const about = async (c: { env: Env; actor: { fresh: boolean }; params: { id: string } }) => { if (!c.actor.fresh) throw new Refused('confirm'); await haveCome(c.env.DB).run(); return other(c.env.DB, c.params.id); };
 /** The middle of the day `at` was on, where whoever's looking is, and never later than now: a day is all that's said of when anybody was last here. */
 export function onDay(at: number, zone: string, now: number): number {
   const p = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23' }).formatToParts(at), n = (type: string) => Number(p.find((x) => x.type === type)!.value);
@@ -38,7 +38,7 @@ export const people: Pick<Handlers<'identity', Env>, 'people.all' | 'people.role
     ])).map((r) => r.results) as unknown as [Row[], { id: string; name: string | null; role: 'member' | 'guest'; created: number; expires: number; account: string | null; who: string | null }[], { at: number; say: string }[]];
     return {
       people: all.map((a): PersonRow => { const used = Math.max(a.used, a.seen ?? 0); return {
-        account: a.id, name: a.name, role: a.role, email: a.email, state: a.leaves ? 'leaving' : a.waiting ? 'waiting' : 'here', made: iso(a.created), used: used ? iso(onDay(used, c.actor.zone, now)) : null, devices: a.devices, apps: a.apps,
+        account: a.id, name: a.name, role: a.role, email: a.email, state: a.leaves ? 'leaving' : a.waiting && !used ? 'waiting' : 'here', made: iso(a.created), used: used ? iso(onDay(used, c.actor.zone, now)) : null, devices: a.devices, apps: a.apps,
         back: { passkeys: a.keys, recovery: a.recovery > 0, trusted: a.trusted, email: !!a.proved }, ...(a.leaves ? { leaves: iso(a.leaves) } : {}),
       }; }),
       invites: invites.map((i) => ({ id: i.id, by: { account: i.account ?? c.actor.account, name: i.who ?? c.actor.name }, name: i.name, role: i.role, made: iso(i.created), expires: iso(i.expires) })), log: log.map((l) => ({ at: iso(l.at), say: l.say })),

@@ -82,10 +82,10 @@ export const me = {
   async 'me.delete'(c: C<'me.delete'>) {
     const db = c.env.DB, now = c.now.getTime(), a = await accountOf(db, c.actor.account), to = provedOf(a), post = (kind: 'leaving' | 'left', values = {}): { post?: Post } => to ? { post: { to, kind, values } } : {};
     if (c.body.now) { const r = await remove(c); c.cookie(dropCookie); return { ...r, leaves: null, ...post('left') }; }
-    // (asked twice, it's still the first date)
+    // (asked twice, it's still the first date. And it's they who ask: the version before 2.5 keeps an account the owner had removed, and leaves it said that it was)
     if (!await sure(db, [
       must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND gone IS NULL', a.id), must(db, 'SELECT 1 FROM sessions WHERE id = ?1 AND account = ?2', c.actor.access, a.id),
-      a.leaves === null && noted(db, a.id, 'Asked for your account to be deleted', c.place, now), db.prepare('UPDATE accounts SET leaves = ?2, leaves_told = NULL WHERE id = ?1 AND leaves IS NULL').bind(a.id, now + STAYS),
+      a.leaves === null && noted(db, a.id, 'Asked for your account to be deleted', c.place, now), db.prepare('UPDATE accounts SET leaves = ?2, leaves_told = NULL, leaves_by = NULL WHERE id = ?1 AND leaves IS NULL').bind(a.id, now + STAYS),
       ...endSessions(db, a.id, 'id <> ?2', c.actor.access), db.prepare('DELETE FROM tokens WHERE account = ?').bind(a.id), db.prepare('DELETE FROM apps WHERE account = ?').bind(a.id),
     ])) throw new Refused('signed_out');
     const leaves = (await accountOf(db, a.id)).leaves ?? now + STAYS; c.touch(a.id, 'account'); if (a.leaves !== null) return { ok: true as const, leaves: iso(leaves) };

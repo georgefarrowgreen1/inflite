@@ -4,7 +4,7 @@ import type { Handlers } from '@inflite/server';
 import { HOUR, MIN, type C, type Env } from './env.ts';
 import { aliveOf, bringOne, connected, endThere, payOwed, type Alive } from './gen1.ts';
 import { olderLeft } from './older-left.ts';
-import { accountOf, IDLE, LONGEST, must, sure, type Account } from './store.ts';
+import { accountOf, haveCome, IDLE, LONGEST, must, sure, type Account } from './store.ts';
 
 /** How long the answer is believed: opening or stopping it is felt everywhere within this. */
 const KEPT = 10e3;
@@ -66,7 +66,7 @@ export const first: Pick<Handlers<'identity', Env>, 'first.bring' | 'identity.jo
   async 'first.bring'(c: C<'first.bring'>) {
     if (!c.actor.fresh) throw new Refused('confirm'); if (!connected(c.env)) throw new Refused('cannot', 'InFlite isn’t using the older InFlite, so there’s nobody to bring.');
     const db = c.env.DB, now = c.now.getTime(), stale = now - STALE, some = async (sql: string, ...v: unknown[]) => (await db.prepare(sql).bind(...v).all<{ gen1: string }>()).results.map((r) => r.gen1);
-    let ids = await some(`${DUE} ORDER BY 2, 3, 1 LIMIT ${TEN}`, stale, now - AGAIN);
+    await haveCome(db).run(); let ids = await some(`${DUE} ORDER BY 2, 3, 1 LIMIT ${TEN}`, stale, now - AGAIN);
     // (only those it's just failed for are left, and they're being asked for again)
     if (!ids.length) ids = await some(`SELECT gen1 FROM found WHERE done IS NULL ORDER BY at, gen1 LIMIT ${TEN}`);
     let brought = 0;

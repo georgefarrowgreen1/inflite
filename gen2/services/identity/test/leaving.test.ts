@@ -59,6 +59,11 @@ test('nobody goes until 48 hours after being told', async (t) => {
 test('the day is the one it is where they are', async (t) => {
   clock(t, Date.parse('2026-12-22T22:30:00Z')); const w = world(), p = await join(w); await w.db.prepare("UPDATE accounts SET zone = 'Pacific/Auckland'").run(); assert.equal(toldBy(await w.t.call(await who(w, p), 'me.delete', { body: SURE }))[0]![1], 'Your account will be deleted on 6 January');
 });
+test('removed by whoever runs InFlite, then kept while the site was a version that didn’t know of that: their own asking is theirs to take back', async (t) => {
+  clock(t); const w = world(), p = await join(w), a = await who(w, p); await w.db.prepare("UPDATE accounts SET leaves_by = 'owner' WHERE id = ?").bind(p.id).run(); await asks(w, p); assert.ok((await w.t.ok(a, 'me.keep')).name); assert.deepEqual(await rowOf(w, p.id), { leaves: null, leaves_told: null, gone: null });
+  // (but not one who's removed now, who asks for it as well)
+  await w.db.prepare("UPDATE accounts SET leaves = 9e12, leaves_by = 'owner' WHERE id = ?").bind(p.id).run(); await w.t.ok(a, 'me.delete', { body: SURE }); assert.equal(await refused(w.t.call(a, 'me.keep')), 'not_allowed');
+});
 test('kept on the last day', async (t) => {
   const c = clock(t), w = world(), p = await join(w), leaves = await asks(w, p); await nights(w, leaves - MIN, c); assert.ok((await rowOf(w, p.id)).leaves_told); await w.t.ok(await who(w, p), 'me.keep'); assert.deepEqual(await nights(w, leaves + 20 * DAY, c), { gone: [], told: [] }); assert.ok(await resolved(w, p));
 });
