@@ -7,12 +7,12 @@ import type { AnswerOf, MoveId } from '@inflite/contract';
 import { Banner, Button, Card, Checklist, Detail, Fold, Hidden, Label, Line, Row, Rows, Stack, Text, say, type Step } from '@inflite/ui';
 import { call, confirmThen, kept, me, online, refresh, useRoute } from '../data.ts';
 import { go, useTitle } from '../router.ts';
-import { LATER_SAID, RULE, SEE, STAYS_THERE, behindOf, cardOf, goOf, justChats, offerOf, roomSaid, rowOf, standsOf, stopped, toldOf, type Apart, type Is, type Line as One, type List, type Look } from './bring-all.ts';
-import { olderSite, openThere, useBack } from './coming-in.ts';
+import { LATER_SAID, RULE, SEE, STAYS_THERE, behindOf, cardOf, goOf, justChats, linksOf, offerOf, roomSaid, rowOf, standsOf, stopped, toldOf, type Apart, type Is, type Line as One, type List, type Look } from './bring-all.ts';
+import { canSignIn, olderSite, openThere, useBack } from './coming-in.ts';
 import { Trouble, useDoing } from './doing.tsx';
-import { connected } from './getting-in.ts';
 import { inApp } from './in-app.ts';
-import { comes, wordsOf, type Move } from './moved.ts';
+import { KEEPS, comes, plainly, wordsOf, type Move } from './moved.ts';
+import { needOf } from './must.ts';
 import { Page } from './page.tsx';
 import { Older, Ready } from './state.tsx';
 import { notifyingSaid, useNotifying } from './you.tsx';
@@ -29,8 +29,8 @@ export interface First { next: string; onDone(): void }
 export default function BringAll({ first }: { first?: First }) {
   const has = !!me.value?.has.gen1, came = has && me.value!.has.older === 'here', list = useRoute('moves.list', has ? {} : null), [got, set] = useState<{ moves: Move[]; at: number } | null>(null), data = has ? list.data : NOTHING;
   // (what was answered to the press is newer than the list until that's been read again: what's begun is never shown as if it weren't)
-  const l = data && (got && list.at < got.at ? { ...data, moves: data.moves.map((m) => got.moves.find((x) => x.id === m.id) ?? m) } : data);
-  return l ? <Whole of={l} older={came} first={first} onBegun={(moves) => set({ moves, at: Date.now() })} top={list.error && list.error.code !== 'offline' && <Older of={list} />} /> : <Frame first={first} title={came ? 'From the older InFlite' : 'Bring everything here'} says={[]} acts={first && <Button wide onClick={first.onDone}>{first.next}</Button>}><Ready of={list} what="What can come" lines={4}>{() => null}</Ready></Frame>;
+  const l = data && plainly(got && list.at < got.at ? { ...data, moves: data.moves.map((m) => got.moves.find((x) => x.id === m.id) ?? m) } : data, canSignIn(), came);
+  return l ? <Whole of={l} older={came} away={came && !!data?.must?.sign && !canSignIn()} first={first} onBegun={(moves) => set({ moves, at: Date.now() })} top={list.error && list.error.code !== 'offline' && <Older of={list} />} /> : <Frame first={first} title={came ? 'From the older InFlite' : 'Bring everything here'} says={[]} acts={first && <Button wide onClick={first.onDone}>{first.next}</Button>}><Ready of={list} what="What can come" lines={4}>{() => null}</Ready></Frame>;
 }
 const NOTHING: List = { moves: [] };
 
@@ -41,8 +41,8 @@ function Frame({ first, title, says, acts, children }: { first?: First; title: s
   return first ? <Page title={title} lead={says.join(' ') || undefined} actions={acts}>{children}</Page> : <Detail title={<span ref={at} tabIndex={-1}>{title}</span>} lead={says.join(' ') || undefined}><Stack gap={5}>{children}{acts && <Line gap={2}>{acts}</Line>}</Stack></Detail>;
 }
 
-function Whole({ of: l, older, first, onBegun, top }: { of: List; older: boolean; first?: First; onBegun: (moves: Move[]) => void; top: ComponentChildren }) {
-  const post = useRoute('connections.list', l.moves.some((m) => m.id === 'fitness' && m.state === 'moved') ? {} : null, { fresh: 60e3 }).data?.connections, s = standsOf(l, post?.map((c) => ({ id: c.id, name: c.name, on: connected(c) })), older), doing = useDoing(), off = !!doing.busy || !online.value, wide = !!first, offered = s.at === 'offer', going = s.at === 'going' || s.at === 'needs', areas = s.offer.map((m) => m.id);
+function Whole({ of: l, older, away, first, onBegun, top }: { of: List; older: boolean; /** nobody could sign them in there from here, and InFlite keeps trying */ away: boolean; first?: First; onBegun: (moves: Move[]) => void; top: ComponentChildren }) {
+  const post = useRoute('connections.list', l.moves.some((m) => m.id === 'fitness' && m.state === 'moved') ? {} : null, { fresh: 60e3 }).data?.connections, s = standsOf(l, linksOf(post), older), doing = useDoing(), off = !!doing.busy || !online.value, wide = !!first, offered = s.at === 'offer', going = s.at === 'going' || s.at === 'needs', areas = s.offer.map((m) => m.id);
   const was = useRef(new Map<string, Is>()), [told, tell] = useState(''); useEffect(() => { const t = toldOf(was.current, s.lines); was.current = new Map(s.lines.map((x) => [x.id, x.is])); if (t) tell(t); }, [s.lines.map((x) => `${x.id} ${x.is}`).join()]);
   // (those on the page, and no others. When it can't be told whether it was begun, the list says)
   const begin = (these: MoveId[], name: string) => void doing.run(async () => { try { onBegun((await confirmThen(() => call('moves.begin', { body: { areas: these } }))).moves); void kept.set(NOT, null).catch(() => {}); } finally { await look(); } }, name);
@@ -52,12 +52,12 @@ function Whole({ of: l, older, first, onBegun, top }: { of: List; older: boolean
   const acts = offered ? <>{start}<Button wide={wide} disabled={!!doing.busy} onClick={notNow}>Not now</Button></> : first ? <Button kind={on} wide onClick={first.onDone}>{first.next}</Button> : s.at === 'none' ? <Button href="/settings">All settings</Button> : <Button kind={on} href="/">Go to Day</Button>;
   return <Frame first={first} title={s.title} says={s.says} acts={acts}><Stack gap={5}>{top}
     {offered ? <Before of={s.offer} put={s.first} apart={s.apart} /> : <>
-      {s.sign && <SignIn />}
+      {(s.sign || away && !s.says.includes(KEEPS)) && <SignIn />}
       <Lines title={going || s.at === 'back' || s.at === 'put' ? 'How it’s going' : 'What came'} of={s.lines} lime={lime === 'needs' && !s.sign} busy={doing.busy} off={off} onAgain={(id) => begin([id], id)} />
       {going && !online.value && <Text tone="mut" live>You’re offline. It carries on without you, and this catches up when you’re back.</Text>}
       {s.offer.length > 0 && <Stack gap={3}><Before of={s.offer} put={s.first} apart={s.apart} more /><Line>{start}</Line></Stack>}
       {s.hand.some((h) => !h.done) && <Checklist title="Still to do" items={s.hand.map((h): Step => ({ id: h.id, title: h.title, ...h.done ? { state: 'done' } : { href: h.href } }))} />}
-      <Behind label="What stayed in the older InFlite" of={s.stayed} /></>}
+      {s.know.map((x) => <Text key={x} tone="mut">{x}</Text>)}<Behind label="What stayed in the older InFlite" of={s.stayed} /></>}
     {offered && first && <Text size={2} tone="mut">You can leave this for later. {LATER_SAID}</Text>}
     {s.offer.length > 0 && !online.value && <Text tone="mut" live>Connect to start this.</Text>}<Trouble of={doing.error} /><Hidden live>{told}</Hidden></Stack></Frame>;
 }
@@ -67,9 +67,9 @@ function Lines({ title, of, lime, busy, off, onAgain }: { title: string; of: One
   return <Checklist title={title} items={of.map(({ id, title, state, detail, act }): Step => { const kind = id === main ? 'go' as const : undefined; return { id, title, /* (what's beside it to press says that it needs them, and on a phone the words need the room) */ ...act ? {} : { state }, detail, end: act === 'again' ? <Button kind={kind} disabled={off} label={`Try again: ${title}`} onClick={() => onAgain(id)}>{busy === id ? 'Starting' : 'Try again'}</Button> : act && <Button kind={kind} href="/settings/moved" label={`Look: ${title}`}>Look</Button> }; })} />;
 }
 /** Their sign-in there has ended. It's the one thing, however many wait for it, and they go on by themselves once they're back. */
-function SignIn() {
-  const site = olderSite(location.host, inApp()), [went, set] = useState(false); useBack(() => { if (went) void look(); });
-  return <Banner action={site && <Button kind="go" onClick={() => { openThere(site); set(true); }}>Sign in to the older InFlite</Button>}>Sign in to the older InFlite once to carry on.</Banner>;
+export function SignIn() {
+  const site = olderSite(location.host, inApp()), [went, set] = useState(false); useBack(() => { if (went) void look(); }); if (!site) return <Banner>{KEEPS}</Banner>;
+  return <Banner action={<Button kind="go" onClick={() => { openThere(site); set(true); }}>Sign in to the older InFlite</Button>}>Sign in to the older InFlite once to carry on.</Banner>;
 }
 
 /* ---- before it's begun ---- */
@@ -88,7 +88,7 @@ function useMuch(ids: MoveId[]): Partial<Record<MoveId, Look>> {
   return had;
 }
 /** Reminders wait until a device of theirs can be told, and then come by themselves. So it's asked for here, and leaving it is fine. */
-function Notified() {
+export function Notified() {
   const { data } = useRoute('push.list', {}, { fresh: 60e3 }), { state, turn } = useNotifying(), doing = useDoing(); if (!data || data.devices.some((d) => d.state === 'ok')) return null; const can = state === 'on' || state === 'off' || state === 'lost';
   return <Stack gap={2}><Rows><Row wrap title="Turn on notifications" detail={STAYS_THERE} end={can && <Button disabled={!!doing.busy || !online.value} label="Turn on notifications here" onClick={() => { void doing.run(() => turn(true)); }}>{doing.busy ? 'Turning on' : 'Turn on'}</Button>} /></Rows>{state && !can && <Text size={2} tone="mut">{notifyingSaid(state)}</Text>}<Trouble of={doing.error} /></Stack>;
 }
@@ -98,12 +98,13 @@ function Behind({ label, of }: { label: string; of: { id: string; title: string;
 
 /* ---- Day ---- */
 /** What there is to bring, until they've begun it or said "Not now"; or that some of it has stopped, until that's put right. Never both: the page has it all. `said`: Day has said already that something from there needs them. */
-export function OnDay({ of: l, said }: { of: List; said: boolean }) {
+export function OnDay({ of, said }: { of: List; said: boolean }) {
+  const l = plainly(of, canSignIn(), me.value?.has.older === 'here'), rides = l.must && l.moves.some((m) => m.id === 'fitness' && m.state === 'moved'), need = needOf(l, linksOf(useRoute('connections.list', rides ? {} : null, { fresh: 60e3 }).data?.connections));
   const offer = offerOf(l), doing = useDoing(), [gone, leave] = useState(false), [not, had] = useState<MoveId[] | null>(), c = cardOf(offer);
   // (they've said it on this device already, and it couldn't be sent then)
   useEffect(() => { let here = true; void kept.get<MoveId[]>(NOT).catch(() => null).then((x) => { if (here) had(x ?? null); }); return () => { here = false; }; }, []);
   useEffect(() => { if (not && online.value) void later(not).catch(() => {}); }, [not, online.value]);
-  if (stopped(l).length) return said ? null : <Banner action={<Button href="/settings/bring">Look</Button>}>Something from the older InFlite needs you</Banner>; if (gone || !l.offer?.show || !offer.length || not === undefined || not && offer.every((m) => not.includes(m.id))) return null;
+  if (need) return <Banner action={<Button href={need.href}>Look</Button>}>{need.title}</Banner>; if (stopped(l).length) return said ? null : <Banner action={<Button href="/settings/bring">Look</Button>}>Something from the older InFlite needs you</Banner>; if (gone || !l.offer?.show || !offer.length || not === undefined || not && offer.every((m) => not.includes(m.id))) return null;
   const notNow = () => void doing.run(() => later(offer.map((m) => m.id))).then((r) => { if (r.ok) { leave(true); say(LATER_SAID); } });
   return <Card title={c.title} actions={<><Button href="/settings/bring">{SEE}</Button><Button kind="plain" disabled={!!doing.busy} onClick={notNow}>Not now</Button></>}><Text size={2}>{c.says}</Text><Trouble of={doing.error} /></Card>;
 }

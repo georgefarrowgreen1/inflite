@@ -12,7 +12,7 @@ import { needsYou } from './state.ts';
 export default function LeftNeedsYou() {
   const who = me.value, has = !!who?.has.earlier, came = useCame();
   // (what can come from there, all at once. Its page is fetched only if there's any of it, or some of it has stopped: what that means is for its own words)
-  const all = useRoute('moves.list', who?.has.gen1 ? {} : null, { fresh: 60e3 }).data, some = !!all && (!!all.offer?.show || !!all.moves?.some((m) => m.state === 'stuck' || m.state === 'waiting')), Bring = useBringing(some).it?.OnDay;
+  const all = useRoute('moves.list', who?.has.gen1 ? {} : null, { fresh: 60e3 }).data, some = !!all && (!!all.offer?.show || !!all.moves?.some((m) => m.state === 'stuck' || m.state === 'waiting' || !!all.must && m.parts.some((p) => p.needs)) || !!all.must?.sign), Bring = useBringing(some).it?.OnDay;
   return <>{needsYou.value > 0 && <Banner action={<Button href="/settings/moved">Look</Button>}>Something from the older InFlite needs you</Banner>}{Bring && some && <Bring of={all} said={needsYou.value > 0} />}{has && <Earlier key={who.account} />}
     {came && !came.made && !who?.has.passkeys && <Banner action={<Button href="/welcome/back">Make one</Button>}>You don’t have a passkey yet, so you couldn’t get back in here</Banner>}</>;
 }

@@ -7,6 +7,7 @@ import { NAME } from './alone.ts';
 import { follow, held, home } from './chat/home.ts';
 import { afresh, call, failed, kept, load, me, onLive, online, problems, refresh, state, useRoute, waiting, written } from './data.ts';
 import { older } from './older.ts';
+import type { Met } from './parts/must.tsx';
 import type { OlderSheet } from './parts/older.tsx';
 import type { ReportSheet } from './parts/report.tsx';
 import { useFaces } from './parts/faces.ts';
@@ -125,11 +126,11 @@ const APPS: Record<string, string> = { weather: 'Weather', fitness: 'Fitness', m
 const LEAVING: Shown = { screen: 'leaving', params: {}, query: {}, title: 'Your account' }, anyones = (w: Where) => /^(about|contact)$/.test(w.list.screen) || /^(undo|stop)$/.test(w.list.params.step ?? '');
 /** At the address InFlite 2 had before it had inflite.ai's, or staging's, it goes there when it's time. Anywhere else is where the first generation was. */
 export const early = /^2(-next)?\./.test(location.hostname);
-/** What's on this device beside its own store of things, each only fetched when there's some of it. */
-async function lookRound(account: string) {
-  // (neither waits for the other: a browser that won't say what's in its caches still sends a ride)
-  if ('caches' in globalThis) void caches.has('inflite-maps').then(async (some) => { if (some) await (await load.later(() => import('./parts/map/kept.ts'))).mapsFor(account); }).catch(() => {});
-  if (!indexedDB.databases || (await indexedDB.databases()).some((d) => d.name === 'inflite2-ride')) await load.later(() => import('./parts/rides.ts'));
+/** Somebody whose things have to come from the older InFlite is told so once, before anything else (./parts/must.tsx). `who`: they may have some there, and it's the moment. What there is to show, null for nothing, and undefined until it's known, which is never for long. */
+function useMet(who: string | null) {
+  const [is, set] = useState<{ who?: string | null; it?: Met | null }>({}), give = (it: Met | null) => set({ who, it });
+  useEffect(() => { if (!INFLITE_ALONE && who && is.who !== who) void load.quietly(() => import('./parts/must.tsx')).then((m) => m.meet(who, give)).catch(() => give(null)); }, [who]);
+  return { Must: who ? is.who === who ? is.it : undefined : null, met: () => give(null) };
 }
 export const Shell = () => <><Page /><AskOlder />{early && <Later from={() => load.quietly(() => import('./parts/moved-on.tsx'))} give={{}} />}</>;
 function Page() {
@@ -139,12 +140,13 @@ function Page() {
   useEffect(() => { if (now === 'in') void loadWaits(); }, [now]);
   arrived.value; const leaving = inside && !!who.leaves; useEffect(() => { if (leaving) void fetchScreen('leaving'); }, [leaving]); useFaces(inside);
   // (so do rides. And maps that were kept here are only for whoever kept them)
-  const mine = inside ? who.account : null; useEffect(() => { if (mine) void lookRound(mine).catch(() => {}); }, [mine]);
-  if (now === 'opening' && !w.open) return <Frame place={w.place} wide={w.wide} whole={w.whole} pane={sideOf(w) !== null && <></>}><Instead title={w.list.title}><Waiting lines={4} /></Instead></Frame>;
+  const mine = inside ? who.account : null; useEffect(() => { if (mine) void load.later(() => import('./parts/round.ts')).then((m) => m.lookRound(mine)).catch(() => {}); }, [mine]);
+  const { Must, met } = useMet(!INFLITE_ALONE && inside && who.has.gen1 && !leaving && !w.bare && !w.whole && !rideOpen() ? who.account : null);
+  if ((now === 'opening' || Must === undefined) && !w.open) return <Frame place={w.place} wide={w.wide} whole={w.whole} pane={sideOf(w) !== null && <></>}><Instead title={w.list.title}><Waiting lines={4} /></Instead></Frame>;
   // (a ride in Astra outlasts a sign-in, and what's said when it's saved has to be seen)
   if (!inside && !w.open) return <><Show of={{ screen: 'welcome', params: {}, query: {}, title: 'Welcome' }} /><Toasts /></>;
   if (leaving && !anyones(w) && here.get('leaving') !== null) return <OnlyShown.Provider value={w.pane && false}><Show of={LEAVING} /></OnlyShown.Provider>;
-  if (w.bare) return <Show of={screen} />;
+  if (w.bare) return <Show of={screen} />; if (Must) return <Must onDone={met} />;
   const on = (path: string) => w.under === path || w.under.startsWith(`${path}/`) || w.under.startsWith(`${path}?`);
   const pinned = (who?.pinned.length ? who.pinned : ['weather', 'fitness', 'money', 'mail']).flatMap((id): SideLink[] => APPS[id] && (id !== 'mail' || mail) ? [{ label: APPS[id], href: `/${id}`, on: on(`/${id}`) }] : []);
   const spaces = (data?.spaces ?? []).flatMap((s): SideLink[] => s.kind === 'private' ? [] : [{ label: s.name, href: `/space/${s.id}`, on: on(`/space/${s.id}`) }]);

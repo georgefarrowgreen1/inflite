@@ -7,6 +7,7 @@ import { CallFailed, answer, call, failed, load, me, online, refresh, signedIn, 
 import { go, type ScreenProps } from '../router.ts';
 import { early, found } from '../left/names.ts';
 import type { First } from '../parts/bring-all.tsx';
+import type { Met } from '../parts/must.tsx';
 import { bringing, type Bringing } from '../parts/bringing.tsx';
 import { setCame } from '../parts/came-back.ts';
 import type { Coming, ComingBack } from '../parts/come-back.tsx';
@@ -43,10 +44,10 @@ export default function Join({ params }: ScreenProps) {
   // (an invitation that hasn't been used yet comes before their day, and what one of them led to before anything)
   const landing = useRef<Landing | null>(null), invited = wanted.current === '/' && params.step !== 'join' && !!keptInvite(), /** somebody Weather sent here to carry on, once they've a passkey: it takes nothing else there */ there = !invited && who?.has.passkeys ? weather.current : null;
   // (what they've come from the older InFlite with is brought next, once: after their key's made, and before whatever comes then. It's asked about while they're making it. Not where Weather's by itself: it's InFlite's to offer)
-  const offered = useRef<Promise<boolean> | null>(null), then = useRef<First>({ next: '', onDone() {} }), after = (next: string, go: () => void) => { if (!offered.current) return go(); then.current = { next, onDone() { offered.current = null; go(); } }; set('bring'); }, to = (s: Step | Back) => s === 'back' ? after('Go on', () => set('back')) : set(s);
+  const offered = useRef<Promise<Brings> | null>(null), then = useRef<First>({ next: '', onDone() {} }), after = (next: string, go: () => void) => { if (!offered.current) return go(); then.current = { next, onDone() { offered.current = null; go(); } }; set('bring'); }, to = (s: Step | Back) => s === 'back' ? after('Go on', () => set('back')) : set(s);
   // (the address this leads to starts again from what it says, whatever page they were on: an invitation still kept is one of these)
   const out = () => { if (there && !landing.current) return location.assign(`${there}/signin`); const to = landing.current; landing.current = null; mine.current = false; go(to?.to ?? (invited ? '/join' : wanted.current), { replace: true }); if (to) say(to.said); }, leave = () => after(way.next, out);
-  const way: Way = { came: (r) => { if (!ALONE && r.first) offered.current ??= answer('moves.list', {}).then(({ data }) => !!data.offer?.show, () => false); }, to, leave, next: landing.current ? `Open ${landing.current.name}` : invited ? 'Go on to your invitation' : there ? 'Back to Weather' : ALONE ? 'See the weather' : 'Open Day', entered: (r) => { way.came(r); if (r.key === 'open') leave(); else set(r.key === 'none' ? 'keys' : 'locked'); } };
+  const way: Way = { came: (r) => { if (!ALONE && r.first) offered.current ??= Promise.all([answer('moves.list', {}), load.quietly(() => import('../parts/must.ts'))]).then(([{ data }, { toMeet }]): Brings => toMeet(data, r.me.has, []) ? 'must' : data.offer?.show ? 'offer' : null, () => null); }, to, leave, next: landing.current ? `Open ${landing.current.name}` : invited ? 'Go on to your invitation' : there ? 'Back to Weather' : ALONE ? 'See the weather' : 'Open Day', entered: (r) => { way.came(r); if (r.key === 'open') leave(); else set(r.key === 'none' ? 'keys' : 'locked'); } };
   /** Before anything that signs them in: away from an address that would show itself the moment they are. */
   const here = () => move('/signin');
   if (state.value === 'opening') return <Opening />;
@@ -84,10 +85,12 @@ function ComeBack(p: Coming) {
 }
 
 /** What they can bring here from the older InFlite, as they first come from it. With nothing to offer, or when that can't be told in a moment, they go straight on: Day has it later. */
-function BringFirst({ offered, ...on }: { offered: Promise<boolean> | null } & First) {
-  const [it, got] = useState<Bringing | null>(null);
-  useEffect(() => { let here = true; const pass = () => { if (here) { here = false; on.onDone(); } }, slow = setTimeout(pass, 4000); void (async () => { const m = await offered ? await bringing() : null; if (!here) return; clearTimeout(slow); if (m) got(m); else pass(); })().catch(pass); return () => { here = false; clearTimeout(slow); }; }, []);
-  return it ? <it.default first={on} /> : <Page title="InFlite"><Waiting lines={2} label="Looking at what you can bring" /></Page>;
+/** What has to come, which is told; or what they may bring, which is offered. */
+type Brings = 'must' | 'offer' | null;
+function BringFirst({ offered, ...on }: { offered: Promise<Brings> | null } & First) {
+  const [it, got] = useState<Bringing | null>(null), [Must, tell] = useState<Met | null>(null);
+  useEffect(() => { let here = true; const pass = () => { if (here) { here = false; on.onDone(); } }, slow = setTimeout(pass, 4000); void (async () => { const is = await offered, m = is === 'offer' ? await bringing() : null, must = is === 'must' ? (await load.quietly(() => import('../parts/must.tsx'))).default : null; if (!here) return; clearTimeout(slow); if (must) tell(() => must); else if (m) got(m); else pass(); })().catch(pass); return () => { here = false; clearTimeout(slow); }; }, []);
+  return Must ? <Must onDone={on.onDone} /> : it ? <it.default first={on} /> : <Page title="InFlite"><Waiting lines={2} label="Looking at what you can bring" /></Page>;
 }
 
 /* ---- signing in ---- */

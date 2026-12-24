@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { AnswerOf } from '@inflite/contract';
 import { inviteSaid, type Invite } from './getting-in.ts';
+import { inApp } from './in-app.ts';
 
 /* ---- an invitation, from when it's opened until it's used ---- */
 /** In this tab alone, so that signing in, or as somebody else, doesn't lose it. A browser that keeps nothing still has it while the page is open. */
@@ -28,6 +29,7 @@ export function cameInto(space: { name: string; kind: string }, before: Spaces, 
 export type There = AnswerOf<'signin.gen1.look'>;
 /** Where it signs people in; null where this can't see that they have. Staging's stand-in has no pages, at inflite.ai itself its pages have gone, and the iPhone app doesn't share Safari's sign-ins. */
 export const olderSite = (host: string, app: boolean): string | null => app || host === 'inflite.ai' || host.startsWith('2-next.') ? null : 'https://inflite.ai/auth';
+export const canSignIn = () => !!olderSite(location.host, inApp());
 /** In a tab of its own, so that what they were doing is still here. */
 export const openThere = (site: string) => { window.open(site, '_blank', 'noopener'); };
 /** Weather's own address beside each of InFlite's. Somebody sent from there to carry on here goes back to it: the link has a word, and this is all it can mean. */
