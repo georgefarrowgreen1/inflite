@@ -10,6 +10,7 @@ import { LIMITS, inTurn, kindOf, letGo, packed, put, putStreams, read, readBack,
 import { FITNESS } from '../fitness/home.ts';
 import { known, save, settle, steadily, usedOf, type Known, type Nums, type Rec, type Said, type Src } from '../fitness/work.ts';
 import { Stale, type Row } from '../store.ts';
+import { count, listOf } from '../views/say.ts';
 import { zoneOr } from '../views/when.ts';
 import { AREA, DAY, HIDDEN, HOUR, MIN, blank, drop, hidden, keep, mark, moreOf, rawOf, rowsOf, type ActMore, type Counted, type Crossing, type Kept } from './fit-rows.ts';
 import { fileThere, meThere, olderThere, reviewThere, type Act, type C, type Me, type OldReview } from './fit-there.ts';
@@ -43,14 +44,18 @@ export async function look(g: Go): Promise<boolean> {
  *  That one's gone is believed when it's been said twice, an hour apart (`wait`: when to ask again), and never by itself of all of them, or of more than three and a fifth: `asks` are those. `unread`: how many it has that weren't on any page of its list. */
 export async function lookAgain(g: Go): Promise<{ me: Me; wait: number | null; asks: Carried[]; missing: Carried[]; unread: number }> {
   const { c, db, me, kept } = g, m = await meThere(c, kept.at! - MIN), rows = await noted(g, m.acts); kept.at = m.at; await together(db, [...keep(db, me, rows), mark(db, me, { kept })]);
-  const ids = new Set(m.ids), all = await rowsOf(db, me, ['activity']), had = new Set(all.map((r) => r.ref)), turned: Carried[] = [], gone: { r: Carried; since: number }[] = [], own: Carried[] = [], as = (r: Carried, missing?: number) => { const { missing: _, ...more } = moreOf(r); const n = { ...r, more: JSON.stringify({ ...more, ...(missing === undefined ? {} : { missing }) }) }; turned.push(n); return n; };
+  const ids = new Set(m.ids), all = await rowsOf(db, me, ['activity']), had = new Set(all.map((r) => r.ref)), turned: Carried[] = [], gone: { r: Carried; since: number }[] = [], own: Carried[] = [], as = (r: Carried, missing?: number) => { const { missing: _, kept: __, ...more } = moreOf(r); const n = { ...r, more: JSON.stringify({ ...more, ...(missing === undefined ? {} : { missing }) }) }; turned.push(n); return n; };
   // (one that had gone from there before they last went back is theirs already, and has nothing to wait for)
-  for (const r of all) { const { missing, away } = moreOf<ActMore & { away?: 1 }>(r); if (ids.has(r.ref)) { if (missing !== undefined) as(r); } else if (away) own.push(r); else gone.push({ r: missing === undefined ? as(r, g.now) : r, since: missing ?? g.now }); }
+  for (const r of all) { const { missing, away, kept: stays } = moreOf<ActMore & { away?: 1 }>(r); if (ids.has(r.ref)) { if (missing !== undefined || stays) as(r); } else if (away) own.push(r); else if (!stays) gone.push({ r: missing === undefined ? as(r, g.now) : r, since: missing ?? g.now }); }
   if (turned.length) await together(db, keep(db, me, turned)); const missing = gone.filter((x) => x.r.state !== 'left'), of = all.filter((r) => r.state !== 'left').length - own.length, few = missing.length < of && missing.length <= Math.max(3, of / 5), sureOf = gone.filter((x) => x.since <= g.now - HOUR), left = missing.filter((x) => x.since > g.now - HOUR);
   const out = [...own, ...sureOf.filter((x) => few || x.r.state === 'left').map((x) => x.r)]; if (out.length) await uncopy(g, out);
   // (those nobody sees yet count as removed, and whatever's been that for a month is emptied)
   await db.prepare(`UPDATE items SET deleted = ?2, gone = ?2 WHERE deleted IS NOT NULL AND gone IS NOT NULL AND id IN (SELECT item FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind = 'activity' AND item IS NOT NULL)`).bind(me, g.now).run();
   return { me: m, wait: left.length ? Math.min(...left.map((x) => x.since)) + HOUR : null, asks: few ? [] : sureOf.filter((x) => x.r.state !== 'left').map((x) => x.r), missing: left.map((x) => x.r), unread: m.ids!.filter((id) => !had.has(id)).length };
+}
+/** Those it says have gone, and more of them than is believed: whatever's been copied is kept, as here as all the rest, and there's nothing to keep of any other. */
+export async function keepGone(g: Go, rows: Carried[]): Promise<void> {
+  const have = rows.filter((r) => r.state === 'copied'); await together(g.db, keep(g.db, g.me, have.map((r) => { const { missing: _, ...more } = moreOf(r); return { ...r, more: JSON.stringify({ ...more, kept: true } satisfies ActMore) }; }))); await uncopy(g, rows.filter((r) => r.state !== 'copied'));
 }
 /** What they've thrown away here since it was copied stays thrown away, and isn't counted. And one they've put back again is to come after all, while there's still copying to do (`more`). */
 export async function thrownAway(g: Pick<Go, 'db' | 'me' | 'now'>, more = false): Promise<void> {
@@ -123,9 +128,9 @@ export async function copies(g: Go): Promise<number> {
   await Promise.all(Array.from({ length: LANES }, async () => { for (let r = small.shift(); r && !stop && !late(g); r = small.shift()) await one(r).catch((e) => { stop ??= e; }); })); if (stop) throw stop; for (const r of large) { if (late(g)) break; await one(r); }
   return await db.prepare(`SELECT count(*) AS n FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind = 'activity' AND state = 'found' AND at <= ?2`).bind(me, g.now).first<number>('n') ?? 0;
 }
-/** What they've said of a ride isn't a change to it there, so those of the last sixty days are asked for again. */
+/** What they've said of a ride isn't a change to it there, so those of the last sixty days are asked for again. (Of one that isn't there any more it could only say that there's nothing) */
 export async function reviewsAgain(g: Go): Promise<void> {
-  const { c, db, me } = g, all = await rowsOf(db, me, ['activity'], "AND state = 'copied' AND there > ?3", g.now - 60 * DAY), changed: Carried[] = [], left = [...all];
+  const { c, db, me } = g, all = await rowsOf(db, me, ['activity'], "AND state = 'copied' AND there > ?3 AND json_extract(more, '$.missing') IS NULL AND json_extract(more, '$.kept') IS NULL", g.now - 60 * DAY), changed: Carried[] = [], left = [...all];
   await Promise.all(Array.from({ length: 4 }, async () => { for (let r = left.shift(); r; r = left.shift()) { const now = await reviewThere(c, r.ref), more = moreOf(r); if (JSON.stringify(now) !== JSON.stringify(more.review ?? null)) changed.push({ ...r, more: JSON.stringify({ ...more, review: now }) }); } })); if (changed.length) await together(db, keep(db, me, changed));
 }
 
@@ -140,16 +145,24 @@ const close = (there: number | null, here: number | null, by: number) => there =
 const timed = (b: Beside) => { const can = (ours: number | null) => timeOurs({ moving: b.moved, secs: b.whole, dist: b.dist } as Parameters<typeof timeOurs>[0], b.sport, ours); return can(b.seconds) || !can(b.ours) && close(b.time, b.seconds, 2); };
 /** Whether one here says what the older one does. Two there may be one here, when it was put together from both before; and what somebody has changed here since is theirs. */
 const agrees = (b: Beside) => !!b.source && !!b.file && b.now !== null && b.sha !== null && b.held === b.size && (!b.own || !!b.theirs || b.now === b.start && b.is === sportOf(b.sport) && timed(b) && close(b.dist, b.metres, Math.max(1, (b.dist ?? 0) * .005)) && close(b.climb, b.up, 1) && close(b.load, b.load2, 1));
-export interface Sides { activities: [there: number, here: number]; files: [there: number, here: number]; bytes: [there: number, here: number]; by: Counted['by']; /** what's kept but doesn't say the same */ wrong: string[]; stuck: { name: string; error: string | null }[]; removed: number; left: number; unread: string[]; off: string[] }
+export interface Sides { activities: [there: number, here: number]; files: [there: number, here: number]; bytes: [there: number, here: number]; by: Counted['by']; /** what's kept but doesn't say the same */ wrong: string[]; stuck: { name: string; error: string | null }[]; removed: number; unread: string[]; off: string[] }
 /** Both sides, ride by ride, from what it last said and what the tables here hold. */
 export async function sides(g: Pick<Go, 'db' | 'me' | 'zone'>): Promise<Sides> {
-  const { results } = await g.db.prepare(SIDES).bind(g.me).all<Beside>(), out: Sides = { activities: [0, 0], files: [0, 0], bytes: [0, 0], by: {}, wrong: [], stuck: [], removed: 0, left: 0, unread: [], off: [] };
+  const { results } = await g.db.prepare(SIDES).bind(g.me).all<Beside>(), out: Sides = { activities: [0, 0], files: [0, 0], bytes: [0, 0], by: {}, wrong: [], stuck: [], removed: 0, unread: [], off: [] };
   for (const b of results) {
-    const more = JSON.parse(b.more) as ActMore; if (b.state === 'left') { if (more.removed) out.removed++; else out.left++; continue; }
+    const more = JSON.parse(b.more) as ActMore; if (b.state === 'left') { if (more.removed) out.removed++; continue; }
     const ok = (b.state === 'copied' || b.state === 'here') && agrees(b), of = out.by[`${sportOf(b.sport)} ${new Date(b.start).getUTCFullYear()}`] ??= [0, 0]; out.activities[0]++; out.files[0]++; out.bytes[0] += b.size; of[0]++; if (ok) { out.activities[1]++; out.files[1]++; out.bytes[1] += b.held; of[1]++; } else if (b.state === 'copied') out.wrong.push(b.ref);
     if (b.state === 'stuck' || more.missing !== undefined) out.stuck.push({ name: b.ref, error: more.missing === undefined ? b.error : GONE }); if (more.unread) out.unread.push(b.ref); if (more.off?.length) out.off.push(b.ref);
   }
   return out;
+}
+const NAMED = 5, several = (names: string[]) => names.length > NAMED ? `${listOf([...names.slice(0, NAMED - 1), `${names.length - NAMED + 1} more`])}` : listOf(names);
+/** Names for a few of them, as they'd know them: "Ditchling loop". */
+export async function called(g: Pick<Go, 'db' | 'me'>, refs: string[]): Promise<string> { const { results } = await g.db.prepare(`SELECT coalesce(nullif(json_extract(raw, '$.name'), ''), ref) AS name FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind = 'activity' AND ref IN (SELECT value FROM json_each(?2)) ORDER BY there DESC`).bind(g.me, JSON.stringify(refs)).all<{ name: string }>(); return several(results.map((r) => r.name.slice(0, 40))); }
+/** What it went on without, and what it kept that's gone from there: a sentence each, for as long as it's here, as nothing else says where they are. (Of planned routes only the last: any before it isn't there now either) */
+export async function behindSaid(g: Pick<Go, 'db' | 'me'>): Promise<string[]> {
+  const acts = async (where: string) => (await rowsOf(g.db, g.me, ['activity'], where)).map((r) => r.ref), left = await acts("AND state = 'left' AND error IS NOT NULL AND json_extract(more, '$.removed') IS NULL"), kept = await acts("AND state IN ('copied', 'here') AND json_extract(more, '$.kept') IS NOT NULL"), [route] = await rowsOf(g.db, g.me, ['route'], 'ORDER BY at DESC, part DESC LIMIT 1');
+  return [...left.length ? [`${count(left.length, 'activity', 'activities')} couldn’t be brought, and stayed behind in the older InFlite: ${await called(g, left)}.`] : [], ...kept.length ? [`${count(kept.length, 'activity', 'activities')} the older InFlite no longer has ${kept.length === 1 ? 'has' : 'have'} been kept here: ${await called(g, kept)}.`] : [], ...route && (route.state === 'left' || route.state === 'stuck') && route.error ? [route.error] : []];
 }
 /** One that was copied and doesn't agree after all is done again, as one that failed. */
 export async function doAgain(g: Go, refs: string[]): Promise<void> { if (refs.length) await g.db.prepare(`UPDATE carried SET state = CASE WHEN tries >= ${WAITS.length} THEN 'stuck' ELSE 'found' END, tries = tries + 1, sha = NULL, error = ?3, at = ?4 WHERE account = ?1 AND area = '${AREA}' AND kind = 'activity' AND ref IN (SELECT value FROM json_each(?2))`).bind(g.me, JSON.stringify(refs), 'came out differently here', g.now + MIN).run(); }

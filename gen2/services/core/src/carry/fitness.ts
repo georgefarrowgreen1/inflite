@@ -7,11 +7,11 @@
 // Each call goes as far as it can in some twenty seconds, and starts from what's written down (fit-rows.ts), never from memory.
 import { Refused, type AnswerOf } from '@inflite/contract';
 import { fitnessHome } from '../fitness/home.ts';
-import { count, listOf } from '../views/say.ts';
+import { count } from '../views/say.ts';
 import { zoneOr } from '../views/when.ts';
 import { goBack } from './fit-back.ts';
 import { formSaid, weekSaid } from './fit-beside.ts';
-import { DIFFERS, GONE, copies, doAgain, look, lookAgain, reviewsAgain, sides, thrownAway, uncopy, type Go, type Sides } from './fit-copy.ts';
+import { DIFFERS, GONE, behindSaid, called, copies, doAgain, keepGone, look, lookAgain, reviewsAgain, sides, thrownAway, type Go, type Sides } from './fit-copy.ts';
 import { lookLate } from './fit-late.ts';
 import { made, readRest, restOf, staying, type Made, type Rest } from './fit-rest.ts';
 import { AREA, HOUR, MIN, crossing, freed, held, mark, type Counted, type Crossing, type Kept } from './fit-rows.ts';
@@ -20,10 +20,9 @@ import type { C } from './fit-there.ts';
 import type { Mover } from './run.ts';
 
 type Answer = AnswerOf<'carry.run'>;
-const SOON = 1, NAMED = 5;
+const SOON = 1;
 const NAMES = { activities: 'Activities', files: 'Files', plan: 'Plan and numbers', route: 'Planned route', outings: 'Outings' } as const;
 const partsOf = (x: Crossing | null): Counted['parts'] => (x?.counted ? JSON.parse(x.counted) as Counted : null)?.parts ?? [{ id: 'activities', name: NAMES.activities, there: 0, here: 0 }, { id: 'files', name: NAMES.files, there: 0, here: 0 }];
-const several = (names: string[]) => names.length > NAMED ? `${listOf([...names.slice(0, NAMED - 1), `${names.length - NAMED + 1} more`])}` : listOf(names);
 
 /** Both sides beside each other, written down with the crossing. */
 async function counted(g: Go, s: Sides, r: Rest, m: Made): Promise<Counted> {
@@ -32,8 +31,6 @@ async function counted(g: Go, s: Sides, r: Rest, m: Made): Promise<Counted> {
     ...routes.length ? [{ id: 'route', name: NAMES.route, there: 1, here: routes.some((x) => x.state === 'stuck') ? 0 : 1 }] : [], ...r.outings.length ? [{ id: 'outings', name: NAMES.outings, there: r.outings.length, here: r.outings.filter((x) => x.state !== 'stuck').length }] : [],
   ], by: s.by, bytes: s.bytes, at: g.now } satisfies Counted; g.x.counted = JSON.stringify(there); await mark(g.db, g.me, { counted: g.x.counted, kept: g.kept }).run(); return there;
 }
-/** Names for a few of them, as they'd know them: "Ditchling loop". */
-async function called(g: Go, refs: string[]): Promise<string> { const { results } = await g.db.prepare(`SELECT coalesce(nullif(json_extract(raw, '$.name'), ''), ref) AS name FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind = 'activity' AND ref IN (SELECT value FROM json_each(?2)) ORDER BY there DESC`).bind(g.me, JSON.stringify(refs)).all<{ name: string }>(); return several(results.map((r) => r.name.slice(0, 40))); }
 const goneSaid = async (g: Go, refs: string[]) => `${count(refs.length, 'activity isn’t', 'activities aren’t')} in the older InFlite’s list any more: ${await called(g, refs)}`;
 /** What isn't there on the other side, or isn't the same, or stays: a sentence each. `differs`: those of them that they should see before it's used here. (Not what's no different for them: files that can't be read there either, figures that stay as they were, what they took out themselves, and what was never going to come) */
 async function leftOf(g: Go, s: Sides, r: Rest, m: Made): Promise<{ left: string[]; differs: string[] }> {
@@ -44,7 +41,7 @@ async function leftOf(g: Go, s: Sides, r: Rest, m: Made): Promise<{ left: string
   if (s.unread.length) stays(`${count(s.unread.length, 'file')} couldn’t be read in the older InFlite either. ${s.unread.length === 1 ? 'Its figures' : 'Their figures'} came across.`);
   if (s.off.length) stays(`${count(s.off.length, 'activity', 'activities')} come out a little differently when they’re worked out again: ${await called(g, s.off)}. The older InFlite’s figures are the ones shown.`);
   for (const x of [...await formSaid(g), ...await weekSaid(g, r, m)]) say(x);
-  if (s.removed) stays(`${s.removed} you removed here ${s.removed === 1 ? 'stays' : 'stay'} removed.`); if (s.left) stays(`${count(s.left, 'activity', 'activities')} stayed behind in the older InFlite.`);
+  if (s.removed) stays(`${s.removed} you removed here ${s.removed === 1 ? 'stays' : 'stay'} removed.`); for (const x of await behindSaid(g)) if (!all.some(([y]) => y === x.slice(0, 300))) stays(x);
   for (const x of r.outings) if (x.error) say(x.error); for (const x of m.lost) say(x); for (const x of staying(r)) stays(x);
   return { left: all.map(([x]) => x), differs: all.flatMap(([x, yes]) => yes ? [x] : []) };
 }
@@ -59,7 +56,7 @@ async function copy(g: Go, without: boolean): Promise<{ answer: Answer; ready: b
   if (!await look(g)) return going(SOON); if (await copies(g)) return going(SOON);
   // (at least once more before it's counted, however little there was to copy: it may have taken an hour)
   const { me: they, wait: until, asks, missing, unread } = await lookAgain(g); if (unread) { const soon = g.now - (kept.whole ?? 0) >= HOUR; Object.assign(kept, { page: undefined, whole: g.now }); await mark(db, me, { kept }).run(); return going(soon ? SOON : 10 * MIN / 1000); }
-  if (without && asks.length) await uncopy(g, asks); await thrownAway(g, true); await readRest(g, they); if (await copies(g)) return going(SOON); await reviewsAgain(g);
+  if (without && asks.length) await keepGone(g, asks); await thrownAway(g, true); await readRest(g, they); if (await copies(g)) return going(SOON); await reviewsAgain(g);
   const wait = await db.prepare(`SELECT min(at) AS at FROM carried WHERE account = ?1 AND area = '${AREA}' AND kind = 'activity' AND state = 'found'`).bind(me).first<number>('at'); if (wait) return going(Math.max(SOON, Math.ceil((wait - g.now) / 1000)));
   if (until) return going(Math.max(SOON, Math.ceil((until - g.now) / 1000)), [`${await goneSaid(g, missing.map((x) => x.ref))}. It’s asked again in an hour, to be sure.`]);
   const s = await sides(g), r = await restOf(g); if (s.wrong.length) { await doAgain(g, s.wrong); return going(60); }
