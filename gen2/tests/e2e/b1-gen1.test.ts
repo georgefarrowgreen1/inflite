@@ -5,7 +5,7 @@ import type { Browser } from 'playwright'; import { browser } from '../../servic
 const folder = process.env.GEN1_STATE, skip = folder ? false : 'GEN1_STATE isn’t set', g = folder ? gen1Of(folder) : null, out = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), 'b1-'));
 
 let s: Stack, b: Browser; const pushes = service();
-before(async () => { if (g) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder, outside: async (u, r) => await pushes.answer(u, r) ?? outside(u), vars: { identity: { OWNER_GEN1: g.admin.id } } }), launch()]); }, { timeout: 120_000 });
+before(async () => { if (g) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder, outside: async (u, r) => await pushes.answer(u, r) ?? outside(u), vars: { identity: { OWNER_GEN1: g.admin.id }, live: { MOVES: 'diary:owner,files:owner,photo:owner,weather:owner,fitness:owner' } } }), launch()]); }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); });
 
 // (their account there has a passkey, made at the old address, as everyone's does)
@@ -21,7 +21,7 @@ test('someone from the first generation carries on, swaps their old passkey, and
   await there('Sign in to the older InFlite'); await box.getByText('The older InFlite is signed in as Max Member in this browser. Sign in there as Ada Admin.').waitFor(); assert.equal(await p.evaluate(() => hands.data.me.value?.name), 'Ada Admin');
   await d.context.unroute('https://inflite.ai/auth'); await d.context.route('https://inflite.ai/auth', async (r) => { await d.context.addCookies([{ name: 'account', value: await signInThere(g!), url: s.url }]); await r.fulfill({ contentType: 'text/html', body: '<title>Sign in</title>Sign in' }); }); await there('Open the older InFlite again'); await box.waitFor({ state: 'detached' });
   await title('Bring your old messages'); await fine('gen1-chats'); await p.getByLabel('Your old password').fill('not-the-password-at-all'); await press('Bring them'); await p.locator('[aria-invalid=true]').waitFor(); await p.getByLabel('Your old password').fill(g!.admin.password); await press('Bring them');
-  // (whoever runs this InFlite is offered everything else next, as live's own settings have it. What it does is in bring-all-gen1.test.ts)
+  // (whoever runs this InFlite is offered everything else next, as nothing here has to come. What it does is in bring-all-gen1.test.ts, and where it does have to, in must-gen1.test.ts)
   await title('Bring everything here'); await press('Not now'); await title('Choose a way back in');
   const { keys, key } = await p.evaluate(async () => ({ keys: (await hands.data.call('access.list')).access.filter((x) => x.detail?.startsWith('Passkey')).map((x) => x.detail), key: hands.session.keyState.value })); assert.deepEqual(keys, ['Passkey'], 'the old one’s gone'); assert.equal(key, 'open'); assert.ok(await p.evaluate(async () => (await hands.data.call('keys.get')).sealed.some((x) => x.name === 'chat')), 'and the chats came with it');
   await p.goto('/settings/rules'); await p.getByText(/If you turn this one on, that one’s turned off/).waitFor(); await fine('gen1-rules'); await p.getByRole('radiogroup', { name: 'Keep rides dry and clear of your day' }).getByRole('radio', { name: 'Suggest' }).click(); await p.getByText(/The same rule in the older InFlite has been turned off/).waitFor(); assert.deepEqual(d.errors, []);
