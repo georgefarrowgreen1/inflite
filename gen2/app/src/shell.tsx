@@ -79,14 +79,13 @@ function Later<P extends object>({ from, give, children }: { from: () => Promise
 }
 const many = (n: number) => n === 1 ? '1 change' : `${n} changes`;
 export function Notices() {
-  const [open, set] = useState(false), [slow, setSlow] = useState(false), n = waiting.value, all = problems.value;
+  const [slow, setSlow] = useState(false), n = waiting.value, all = problems.value;
+  // (once there's been one it stays, so that what they're settling it in can say when all of it is)
+  const been = useRef(false), had = been.current ||= all.length > 0;
   // (a change that goes in a moment isn't news)
   useEffect(() => { setSlow(false); if (!n || !online.value) return; const t = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(t); }, [n > 0, online.value]);
-  // (InFlite can't put two versions of a sealed note together, because it can't read either: this device can)
-  useEffect(() => { const sealed = all.filter((p) => p.kind === 'both-edited' && p.clashes.some((c) => c.field === 'sealed')); if (sealed.length) void load.later(() => import('./parts/sealed.ts')).then(async (s) => { for (const p of sealed) await s.settleSealed(p); }, () => {}); }, [all]);
   return <>{!online.value ? <Later from={() => load.quietly(() => import('./parts/known.tsx'))} give={{ unsent: n }}><Banner>{n ? `You’re offline. ${many(n)} will be sent when you’re back.` : 'You’re offline. This is what InFlite knew last.'}</Banner></Later> : slow && n > 0 && <Banner>{`${many(n)} still to send. InFlite keeps trying.`}</Banner>}
-    {all.length > 0 && <Banner action={<Button onClick={() => { void loadSettle().then(set); }}>{all.length === 1 ? 'Look' : 'Look at them'}</Button>}>{all.length === 1 ? all[0]!.message : `${many(all.length)} need you to decide.`}</Banner>}
-    {open && Settle && <Settle onClose={() => set(false)} />}</>;
+    {had && <Later from={() => load.quietly(() => import('./parts/problems.tsx'))} give={{}}>{all[0] && <Banner>{all[0].message}</Banner>}</Later>}</>;
 }
 /** A ride of theirs that's being recorded, here or in another tab. What draws it, and says whose it is, is only fetched when there is one. (What sets
  *  this does it with the whole screen, so this is drawn again by the time that's left.) */
@@ -97,8 +96,6 @@ function RideOn({ who }: { who: string }) {
   useEffect(() => { let on = true; if (id) void Promise.all([load.later(() => import('./parts/ride/bar.tsx')), load.later(() => import('./parts/rides.ts')).then((r) => r.isRideOf(id, who))]).then(([m, theirs]) => { if (on) draw({ Bar: theirs ? m.default : null }); }, () => {}); return () => { on = false; draw({ Bar: null }); }; }, [id, who]);
   return Bar && <Bar />;
 }
-let Settle: ComponentType<{ onClose: () => void }> | null = null;
-const loadSettle = async () => { try { Settle = (await load(() => import('./settle.tsx'))).default; return true; } catch (e) { say(failed(e).message); return false; } };
 
 /* ---- signing in to the older InFlite, when that's where their passkey is from ---- */
 let Older: OlderSheet | null = null;
