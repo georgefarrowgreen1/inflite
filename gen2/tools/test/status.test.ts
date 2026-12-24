@@ -77,6 +77,9 @@ test('the watch looks at both, each by itself, and at the status page as an addr
 test('the deploy workflow can say what astra needs to be given, and says it of nothing else', () => {
   const file = readFileSync(join(import.meta.dirname, '../../../.github/workflows/gen2-deploy.yml'), 'utf8'); assert.match(file, /\n {6}mac:\n[^]*?type: boolean\n {8}default: false/); assert.match(file, /MAC: \$\{\{ inputs\.mac && inputs\.step == 'astra' && '--mac-done' \|\| '' \}\}/); assert.match(file, /node tools\/switch\.mjs "\$SITE" "\$STEP" --go \$MAC\n/); assert.match(file, /node tools\/switch\.mjs "\$SITE" "\$STEP" --back\n/);
 });
+test('the deploy workflow never gives live’s Weather, whose count of people would be in a public log, and can give it back', () => {
+  const file = readFileSync(join(import.meta.dirname, '../../../.github/workflows/gen2-deploy.yml'), 'utf8'), no = file.indexOf('if [ "$SITE $WHAT $STEP" = "live switch weather" ]'); assert.ok(no > 0 && no < file.indexOf('echo "there=yes"')); assert.match(file.slice(no), /^[^\n]*exit 1; fi\n/); assert.doesNotMatch(file, /--without/);
+});
 test('the deploy workflow can send it, and only it', () => {
   const file = readFileSync(join(import.meta.dirname, '../../../.github/workflows/gen2-deploy.yml'), 'utf8'); assert.match(file, /options: \[.*release the status page.*\]/); assert.match(file, /ONLY: \$\{\{ inputs\.what == 'release the status page' && '--only status' \|\| '' \}\}/); assert.match(file, /node tools\/release\.mjs "\$SITE" \$ONLY --go/); assert.match(file, /node tools\/ready\.mjs "\$SITE" \$ONLY/);
 });

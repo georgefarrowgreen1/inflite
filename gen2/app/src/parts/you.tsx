@@ -1,21 +1,18 @@
 // Changing what InFlite knows about the person themselves, and whether this device is notified. For joining and settings.
-import { signal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
-import { Button, Card, Field, Line, Row, Rows, Stack, Switch, Text, say } from '@inflite/ui';
+import { Banner, Button, Card, Field, Line, Row, Rows, Stack, Switch, Text, say } from '@inflite/ui';
 import type { BodyOf } from '@inflite/contract';
 import { call, kept, load, me, online, refresh, useRoute } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import type { Notifying } from '../notices.ts';
 import { inApp, usePhone } from './in-app.ts';
 import { NeedsConnection } from './state.tsx';
-import { stillYou } from './still-you.ts';
+import { stands, stillYou } from './still-you.ts';
 
 /** Saves a change to the account, and shows it everywhere at once. */
 export async function changeYou(body: BodyOf<'me.change'>): Promise<void> { await stillYou(await call('me.change', { body })); }
 
 const notices = () => load(() => import('../notices.ts'));
-// (one for every screen: Settings' list is still there, under the page where they're turned on)
-const stands = signal<Notifying | null>(null);
 /** How notifications stand on this device; null until that's known. `turn` gives how they stand then; turned on where they're on already, it begins again. */
 export function useNotifying(): { state: Notifying | null; turn(on: boolean): Promise<Notifying> } {
   const state = stands.value, set = (now: Notifying) => { stands.value = now; }, look = async () => { const now = await (await load.quietly(() => import('../notices.ts'))).notifying(); set(now); return now; };
@@ -26,13 +23,18 @@ export function useNotifying(): { state: Notifying | null; turn(on: boolean): Pr
 const NOTIFYING: Record<Notifying, string> = {
   on: 'On. Reminders, the morning summary and anything waiting for you come here.', off: 'Off. Your browser will ask you to allow it.', lost: 'Off. This browser stopped them by itself. Turn them on again.',
   blocked: 'Turned off in this browser’s settings. Allow notifications for this address there, then come back.', install: 'On an iPhone or iPad, add InFlite to your Home Screen first: choose Share, then Add to Home Screen, and open it from there.', cannot: 'This browser can’t show notifications. Try your phone.',
-  refused: 'Turned off for InFlite in this iPhone’s Settings. Allow them there, then come back.', soon: 'Notifications in the app aren’t set up yet. Your other devices can still have them.',
+  refused: 'Turned off for InFlite in this iPhone’s Settings. Allow them there, then come back.', soon: 'Notifications in the app aren’t set up yet. Your other devices can still have them.', older: 'The older Weather may still tell this device.',
 };
 export const notifyingSaid = (state: Notifying): string => state === 'off' && inApp() ? 'Off. This iPhone will ask you to allow it.' : NOTIFYING[state];
 const HERE = 'Notifications on this device';
 export function ThisDevice({ of }: { of: ReturnType<typeof useNotifying> }) {
-  const { state, turn } = of, doing = useDoing(), phone = usePhone(); if (!state) return <Rows><Row title={HERE} detail="Looking at this device" /></Rows>;
+  const { state, turn } = of, doing = useDoing(), phone = usePhone(); if (state === 'older') return <ByOlder turn={turn} />; if (!state) return <Rows><Row title={HERE} detail="Looking at this device" /></Rows>;
   return <Stack gap={2}><Rows><Row wrap title={HERE} detail={notifyingSaid(state)} end={state === 'on' || state === 'off' || state === 'lost' ? <Switch label={HERE} on={doing.busy ? doing.busy === 'on' : state === 'on'} onChange={(on) => { void doing.run(() => turn(on), on ? 'on' : 'off'); }} /> : undefined} /></Rows>{state === 'refused' && phone && <phone.PhoneSettings />}<Trouble of={doing.error} /></Stack>;
+}
+/** At Weather's own address, while the older Weather has the one address this browser can be told things at. What would stop is said first, and until that's known it can't be asked for. */
+function ByOlder({ turn }: Pick<ReturnType<typeof useNotifying>, 'turn'>) {
+  const [said, set] = useState(''), doing = useDoing(), yes = online.value; useEffect(() => { let on = true; if (yes) void load.quietly(() => import('../left/weather.ts')).then((w) => w.saysHere()).then((x) => { if (on) set(x); }, () => {}); return () => { on = false; }; }, [yes]);
+  return <Stack gap={2}><Banner action={<Button disabled={!said || !!doing.busy} onClick={() => { void doing.run(() => turn(true)); }}>Tell me here instead</Button>}>{said || notifyingSaid('older')}</Banner><Trouble of={doing.error} /></Stack>;
 }
 /** One of this device's own small things (`kept`), and changing it. Undefined until it's known. */
 export function useKept<T>(name: string): [T | null | undefined, (v: T | null) => void] {

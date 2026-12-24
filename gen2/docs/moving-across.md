@@ -150,7 +150,7 @@ A browser keeps these for one address only, and another address can’t see them
 | Something half written, or captured | A note that says where it’s from, or a reminder |
 | Messages that never went | Drafts in Mail, with their files. They’re never sent by themselves: they may be months old. Each goes once, whichever InFlite sends it: see below |
 | Chat’s and Fitness’s own unsent things | Chat and Fitness bring them |
-| Weather’s places, for someone who never signed in there | Offered. At Weather’s own address, with nobody signed in, they and the units are that device’s, and offered once somebody does |
+| Weather’s places, for someone who never signed in there | Offered. At Weather’s own address, with nobody signed in, they and the units are that device’s, and offered once somebody does. Each stays on the device until the account has it, and all of them if they say they aren’t theirs |
 | Hive’s conversations | Put aside |
 | Somebody else’s things, on a shared device | Left locked, and said, until that person signs in there |
 

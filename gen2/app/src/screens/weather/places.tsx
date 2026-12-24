@@ -1,7 +1,8 @@
 // The places someone keeps, finding another, and which one an address means.
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
+import type { Item } from '@inflite/contract';
 import { Banner, Button, Field, Glyph, Label, Line, RoundButton, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
-import { did, items, me, state, useItem, useRoute } from '../../data.ts';
+import { did, items, me, state, stirred, useItem, useRoute } from '../../data.ts';
 import type { Spot as Place } from '../../left/spots.ts';
 import { go } from '../../router.ts';
 import { PlacePick } from '../../parts/pick.tsx';
@@ -14,14 +15,17 @@ import { units } from './units.tsx';
 export interface Kept { id?: string; label: string; lat: number; lon: number; home?: boolean; mine?: boolean; /** it's kept on this device, as nobody's signed in */ here?: boolean; now?: { temp: number; label: string; high: number; low: number } | null }
 /** Home first, then what's saved: from this device, so that they're there with no connection, and how it is at each from InFlite. Signed out they're whatever's kept here, and how it is there is only asked when one's opened. */
 export function useKept(): { all: Kept[]; known: boolean } {
-  const who = me.value, own = useRoute('items.list', who ? { query: { type: 'place', limit: 100 } } : null, { fresh: 60e3 }), far = useRoute('weather.places', who ? {} : null, { fresh: 10 * 60e3 }), { may } = useSpaces(); if (!who) return { all: state.value === 'out' ? onDevice() : [], known: true };
-  const first = who.home ?? far.data?.places.find((p) => p.home), saved = (own.data?.items ?? []).flatMap((i): Kept[] => i.type === 'place' && i.data.saved ? [{ id: i.id, label: i.title, lat: i.data.lat, lon: i.data.lon, mine: may(i.space), now: far.data?.places.find((p) => p.id === i.id)?.now }] : []);
+  const who = me.value, own = useRoute('items.list', who ? { query: { type: 'place', limit: 100 } } : null, { fresh: 60e3 }), far = useRoute('weather.places', who ? {} : null, { fresh: 10 * 60e3 }), { may } = useSpaces();
+  // (InFlite gives a hundred at once. Any after those are from this device's own copy, which has them all)
+  const [rest, set] = useState<Item[]>([]), more = !!own.data?.next, turn = more ? stirred.value : 0; useEffect(() => { let mine = true; if (more) void items.all((i) => i.type === 'place').then((all) => { if (mine) set(all); }, () => {}); else set([]); return () => { mine = false; }; }, [who?.account, more, turn]);
+  if (!who) return { all: state.value === 'out' ? onDevice() : [], known: true };
+  const first = who.home ?? far.data?.places.find((p) => p.home), had = own.data?.items ?? [], saved = [...had, ...rest.filter((i) => !had.some((x) => x.id === i.id))].flatMap((i): Kept[] => i.type === 'place' && i.data.saved ? [{ id: i.id, label: i.title, lat: i.data.lat, lon: i.data.lon, mine: may(i.space), now: far.data?.places.find((p) => p.id === i.id)?.now }] : []);
   const home: Kept[] = first ? [{ label: first.label, lat: first.lat, lon: first.lon, home: true, now: far.data?.places.find((p) => p.home && near(p, first))?.now }] : [], other = (far.data?.places ?? []).filter((p) => !p.id && !p.home && !saved.some((s) => near(s, p)));
   return { all: [...home, ...saved.sort((a, b) => a.label.localeCompare(b.label, LOCALE)), ...other], known: !!far.data || !!who.home || !!far.error };
 }
 const onDevice = (): Kept[] => { const { home, places } = here.value, of = (s: Place): Kept => ({ label: s.name, lat: s.lat, lon: s.lon, mine: true, here: true }); return [...home ? [{ ...of(home), home: true }] : [], ...places.filter((p) => !home || !near(p, home)).map(of)]; };
 export const toKept = (p: Kept) => p.home ? '/weather' : spotHref(p.id ? { place: p.id } : { ...foundAt({ lat: p.lat, lon: p.lon }), label: p.label });
-export const forget = (p: Kept) => { if (p.here) { const { places } = here.peek(); dropPlace(p); say(`${p.label} isn’t saved any more`, () => setHere({ places })); } else did(`${p.label} isn’t saved any more`, items.change(p.id!, { data: { saved: false } })); };
+export const forget = (p: Kept) => { if (p.here) { const { places } = here.peek(); dropPlace({ ...p, name: p.label }); say(`${p.label} isn’t saved any more`, () => setHere({ places })); } else did(`${p.label} isn’t saved any more`, items.change(p.id!, { data: { saved: false } })); };
 export function Places({ all, here, onOpen }: { all: Kept[]; here?: { lat: number; lon: number }; onOpen?: (to: string) => void }) {
   const u = units.value; return <Rows>{all.map((p) => <Row key={p.id ?? `${p.lat},${p.lon}`} wrap on={!!here && near(p, here)} lead={<Glyph name={p.home ? 'home' : 'pin'} />} title={p.label} detail={`${p.home ? 'Home. ' : ''}${p.now ? `${p.now.label}, ${warmth(p.now.low, u)} to ${warmth(p.now.high, u)}.` : ''}`.trim() || undefined}
     href={onOpen ? undefined : toKept(p)} onOpen={onOpen && (() => onOpen(toKept(p)))} end={<>{p.now && <Text as="span" size={4} strong num>{warmth(p.now.temp, u)}</Text>}{(p.id || p.here && !p.home) && p.mine && <RoundButton glyph="close" label={`Take ${p.label} off your places`} onClick={() => forget(p)} />}</>} />)}</Rows>;

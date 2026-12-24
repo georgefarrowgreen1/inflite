@@ -32,7 +32,9 @@ test('the older Chat goes through for this InFlite alone: by its own name for it
 });
 test('no screen asks the first generation by a name that’s only its own pages’', () => {
   const root = new URL('../../../app/src/', import.meta.url), files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f)); assert.ok(files.length > 100);
-  assert.deepEqual(files.filter((f) => /['"`(]\/api\//.test(readFileSync(new URL(f, root), 'utf8'))), []);
+  const its = (f: string) => readFileSync(new URL(f, root), 'utf8'), ITS = 'left/weather.ts'; assert.deepEqual(files.filter((f) => f !== ITS && /['"`(]\/api\//.test(its(f))), []);
+  // (but for the one thing asked at Weather's own address and nowhere else, where that name stays the older one's and /gen1 isn't there: tools/switch.mjs, ../src/router.ts)
+  assert.deepEqual(its(ITS).match(/['"`(]\/api\/[^'"`)]*/g), ["'/api/weather/me"]); assert.match(its(ITS), /if \(!ALONE\) return null;\n  const r = await fetch\('\/api\/weather\/me'/);
 });
 test('none of it at 2.inflite.ai', async () => {
   const s = two(); assert.equal((await s.go('/version')).status, 404); assert.equal((await s.go('/weather/sw.js')).status, 404); assert.notEqual((await s.go('/api/session')).status, 503);

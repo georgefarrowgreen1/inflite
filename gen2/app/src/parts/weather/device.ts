@@ -2,7 +2,7 @@
 // anywhere but as the place a forecast's asked for. Once they sign in it's offered to the account, and goes from here as the account has it (brought.tsx).
 import { signal } from '@preact/signals';
 import { near } from '../sky.ts';
-import { same, spotsIn, type Spot } from '../../left/spots.ts';
+import { alike, spotsIn, without, type Spot } from '../../left/spots.ts';
 import { MAIN, SIDE, type Page, type PartId } from './page.ts';
 import type { Commute } from './tips.ts';
 
@@ -28,10 +28,18 @@ function put(x: Here): void {
 export function keepPlace(s: Spot): boolean { const { places } = here.peek(); if (places.some((p) => near(p, s))) return true; if (places.length >= MOST) return false; put({ ...here.peek(), places: spotsIn([...places, s]) }); return true; }
 /** The older Weather's, all of them, however many there are here. */
 export const takeIn = (all: Spot[]) => put({ ...here.peek(), places: spotsIn([...here.peek().places, ...all]) });
-export const dropPlace = (s: Pick<Spot, 'lat' | 'lon'>) => put({ ...here.peek(), places: here.peek().places.filter((p) => !same(p, s)) });
+export const dropPlace = (s: Spot) => put({ ...here.peek(), places: without(here.peek().places, [s]) });
 export const makeHome = (s: Spot | null) => put({ ...here.peek(), home: s && spotsIn([s])[0]! });
 export const setHere = (x: Partial<Here>) => put({ ...here.peek(), ...x });
 /** The account has these places now. One kept here since stays. */
-export const letGoOf = (all: Spot[]) => { const has = (s: Spot) => all.some((x) => same(x, s)), { places, home } = here.peek(); put({ ...here.peek(), places: places.filter((s) => !has(s)), home: home && has(home) ? null : home }); };
+export const letGoOf = (all: Spot[]) => { const { places, home } = here.peek(); put({ ...here.peek(), places: without(places, all), home: home && all.some((s) => alike(s, home)) ? null : home }); };
 /** And these parts. */
 export const letGo = (...parts: (keyof Here)[]) => put({ ...here.peek(), ...Object.fromEntries(parts.map((k) => [k, NONE[k]])) });
+const NOT = 'inflite:weather:not', BACK = 'inflite:weather:back', idsIn = (key: string): string[] => { try { const x = JSON.parse(localStorage.getItem(key) ?? '[]') as unknown; return Array.isArray(x) ? x.filter((y) => typeof y === 'string') : []; } catch { return []; } };
+/** Which of them aren't whose: by the ids each would have as that person's, which say nothing of who. They stay here, for whoever's they are. */
+export const notTheirs = signal<string[]>(idsIn(NOT));
+addEventListener('storage', (e) => { if (e.key === NOT || e.key === null) notTheirs.value = idsIn(NOT); });
+export function sayNot(ids: string[], yes = true): void { notTheirs.value = [...idsIn(NOT).filter((x) => !ids.includes(x)), ...yes ? ids : []]; try { localStorage.setItem(NOT, JSON.stringify(notTheirs.value)); } catch { /* storage is off or full: they're asked again */ } }
+/** Which were added and then undone, by the same ids: they're kept here until they're added again, whatever an account is still said to have. Read as it's asked for, as another tab may just have said so. */
+export const saidBack = () => idsIn(BACK);
+export function sayBack(ids: string[], yes = true): void { const all = [...idsIn(BACK).filter((x) => !ids.includes(x)), ...yes ? ids : []]; try { if (all.length) localStorage.setItem(BACK, JSON.stringify(all)); else localStorage.removeItem(BACK); } catch { /* storage is off or full, and then so is what's kept here */ } }

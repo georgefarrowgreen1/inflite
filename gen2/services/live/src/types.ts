@@ -9,7 +9,7 @@ export type Job = FoundJob | SendJob | MarkJob | StopJob | CrossJob
   /** something of this account's changed: work out what, and tell its webhooks */
   | { do: 'hooks'; account: string; received?: string[] }
   | { do: 'deliver'; hook: string; id: string; body: string; tries: number }
-  | { do: 'push'; account: string; note: Note; at: number; tries?: number; /** one device, on a second try */ only?: string };
+  | { do: 'push'; account: string; note: Note; at: number; tries?: number; /** one device, on a second try */ only?: string; /** and those that wait on it (./push.ts) */ held?: string[] };
 /** Objects of ours that are only ever asked by fetch: one for each name. */
 export interface Rooms { idFromName(name: string): DurableObjectId; get(id: DurableObjectId): { fetch(r: Request): Promise<Response> } }
 export interface Env extends Gen1Env {
