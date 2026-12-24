@@ -3,10 +3,12 @@
 // hadn't sent: switch-gen1.test.ts. A passkey made at 2., and what's at the first address: switch.test.ts)
 //   GEN1_STATE=/tmp/gen1 node tools/gen1.mjs     and then     GEN1_STATE=/tmp/gen1 node --test tests/e2e/first-day-gen1.test.ts
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { generateKeyPairSync } from 'node:crypto';
-import type { BrowserContext, BrowserContextOptions, Page } from 'playwright'; import { addresses, firstAs, until, type Addresses } from './addresses.ts'; import { PHONE, device, join } from './people.ts'; import { gen1Of, signInThere, stack, type Gen1Person, type Stack } from './stack.ts';
+import { Response as Said } from 'miniflare'; import type { BrowserContext, BrowserContextOptions, Page } from 'playwright'; import { addresses, firstAs, until, type Addresses } from './addresses.ts'; import { PHONE, device, join } from './people.ts'; import { gen1Of, signInThere, stack, type Gen1Person, type Stack } from './stack.ts';
 const folder = process.env.GEN1_STATE, skip = folder ? false : 'GEN1_STATE isn’t set', g = folder ? gen1Of(folder) as ReturnType<typeof gen1Of> & { maya: Gen1Person } : null; let s: Stack, a: Addresses;
 before(async () => {
-  if (!g) return; s = await stack({ as: 'live', entry: 'tests/e2e/hands.ts', gen1: folder, vars: { identity: { OWNER_GEN1: g.admin.id } } }); a = await addresses(s, 'live', firstAs(g));
+  if (!g) return; s = await stack({ as: 'live', entry: 'tests/e2e/hands.ts', gen1: folder,
+    // (its front door asks inflite.ai itself whose it is, as it does live)
+    outside: async (u) => { if (!a || u.origin !== a.home) return new Said('', { status: 404 }); const r = await a.cloudflare.ask(u.href); return new Said(await r.text(), { status: r.status, headers: { 'content-type': r.headers.get('content-type') ?? 'text/plain' } }); }, vars: { identity: { OWNER_GEN1: g.admin.id } } }); a = await addresses(s, 'live', firstAs(g));
   // everyone's account is here beforehand, as it's done on the day: found by the tool, and brought by the owner
   const o = await device(a.browser, a.at(a.own), { ignoreHTTPSErrors: true }); try {
     await o.context.addCookies([jar(await signInThere(g))]); await o.page.evaluate(async () => { await hands.session.carryOn(); await hands.session.addPasskey(); });
@@ -58,6 +60,14 @@ test('sent on from 2. with no passkey: they carry on at inflite.ai as they did t
     await c.addCookies([jar(await signInThere(g!, g!.maya))]); const p = await c.newPage(); await key(p); await p.goto(a.own); await p.waitForFunction(() => !!globalThis.hands && hands.data.state.value !== 'opening'); await p.evaluate(() => hands.session.carryOn()); await p.waitForFunction(() => hands.data.state.value === 'in'); const n = await db.prepare('SELECT count(*) AS n FROM accounts').first('n');
     a.sendsOn = true; await p.goto(a.own); await until('they’re sent on', async () => p.url().startsWith(a.home)); await button(p, 'Carry on from the older InFlite').click(); await p.waitForFunction(() => globalThis.hands?.data.me.value?.name === 'Maya Rider'); assert.equal(await db.prepare('SELECT count(*) AS n FROM accounts').first('n'), n);
   } finally { a.sendsOn = false; a.back('home'); await c.close(); }
+});
+test('one release, before and after: what it sends people leads to inflite.ai from when it’s this one’s, and a week later 2. sends people there by itself', { skip, timeout: 170_000 }, async () => {
+  const o = await device(a.browser, a.at(a.own), { ignoreHTTPSErrors: true }), { page: p } = o; try {
+    await o.context.addCookies([jar(await signInThere(g!))]); await p.evaluate(async () => { await hands.session.carryOn(); await hands.session.addPasskey(); }); const link = () => p.evaluate(async () => new URL((await hands.data.confirmThen(() => hands.data.call('invite.make', { body: { role: 'member' } }))).url).origin), lives = async () => (await (await a.cloudflare.ask(`${a.own}/v2/health`)).json() as { lives: string | null }).lives, db = await s.db('identity'), moved = (days: number) => db.prepare("INSERT INTO settings (k, v, at) VALUES ('moved_at', '', ?1) ON CONFLICT (k) DO UPDATE SET at = ?1").bind(Date.now() - days * 864e5).run();
+    // (it believes what it heard for a minute, and the test before this one may have had the address given)
+    a.back('home'); await until('it leads to 2. while inflite.ai is the older one’s', async () => await link() === a.own, 80_000); assert.equal(await lives(), null);
+    a.lay('home'); await moved(1); await until('and to inflite.ai once it’s this one’s', async () => { await new Promise((ok) => setTimeout(ok, 5000)); return await link() === a.home; }, 80_000); assert.equal(await lives(), null, 'nobody’s sent on in the first week'); await moved(8); await until('they are after it', async () => await lives() === a.home, 80_000);
+  } finally { a.back('home'); await (await s.db('identity')).prepare("DELETE FROM settings WHERE k = 'moved_at'").run(); await o.close(); }
 });
 test('what else is at those addresses goes on: Weather’s, the older sign-in and account, its own names, and links from before', { skip, timeout: 110_000 }, async () => {
   a.lay('weather'); a.lay('home'); const get = async (url: string, o: { method?: string; headers?: Record<string, string>; body?: string } = {}) => { const r = await a.cloudflare.ask(url, { ...o, headers: { accept: 'text/html', ...o.headers } }); return { status: r.status, text: await r.text() }; }, two = /<meta name="inflite" content="2">/;
