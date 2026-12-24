@@ -563,6 +563,8 @@ From 3.0.0 InFlite 2 is at `inflite.ai`, and whoever signs in there has their th
 | 8 | **Owner** | Open `inflite.ai` on a computer and a phone, and sign in. Open georgefarrowgreen.com, Fit Studio and Kitchen Diary, and sign in to each | | The same |
 | 9 | Builder | Stop the check on GitHub called `signin-check`: it starts at `inflite.ai`, and would say that sign-in is broken | For good | Start it again |
 
+**Before 7, while `status.inflite.ai` is still the older one’s.** Its check called “Today API” asks `inflite.ai` for something only the older InFlite answers. Once the address is InFlite 2’s it would say, for good, that Today needs attention, and tell the owner and whoever asked to be told. **Owner.** Say yes to that line being taken out of `functions/_monitorlist.js` in the accounts repository, and put that live. Its other checks have addresses of their own, or go on working.
+
 Not on the list, as there’s nothing to do: return addresses, while InFlite isn’t set up at Google, Microsoft, Strava or Wahoo (the switch looks, and asks if it is); telling the others, who know; and a second release. A week after 7, `2.inflite.ai` begins to send people on to `inflite.ai` by itself.
 
 **If something’s wrong.** The address stays InFlite 2’s. Put the release before back out, `node tools/release.mjs live --back FILE` with the file 3.0.0’s release wrote: 2.9.0 answers at `inflite.ai` too, whoever was signed in still is, and everyone else gets in with the same passkey, or as they did. What 3.0.0 has moved stays moved. What it was in the middle of waits or is undone, for everyone whose move 2.9.0’s own `MOVES` doesn’t allow, and begins again by itself once 3.0.0 is out again. Or mend it, and release that.
