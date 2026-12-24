@@ -24,8 +24,8 @@ export const trace = async (db: D1Database, me: string, made: boolean) => {
 /** Opens it for someone new. True once Fitness is here, whoever they are; false for someone whose training has still to come. Safe to ask each time Fitness is opened, and once it's here it's one read. */
 export async function newHere(c: Ctx): Promise<boolean> {
   const db = c.env.DB, me = c.actor.account, now = +c.now, home = await fitnessHome(db, me); if (home === 'here') return true; const gone = !!c.actor.gen1gone, made = !!c.actor.gen1made && !gone;
-  // (an account there that was theirs before has whatever's in it. One that was made for them has to say that it's empty, and until it does they stay with it)
-  if (c.actor.gen1 && !made || !gone && await trace(db, me, made)) return false;
+  // (an account there that was theirs before has whatever's in it, signed in to it now or not. One that was made for them has to say that it's empty, and until it does they stay with it)
+  if (c.actor.gen1own || c.actor.gen1 && !made || !gone && await trace(db, me, made)) return false;
   // (another device may have opened it while this one was being told nothing)
   if (made && !await nothingThere(c)) return await fitnessHome(db, me) === 'here';
   // (`step`: what it does is part of a switch, to be undone if they sign in to an older one before it's finished)

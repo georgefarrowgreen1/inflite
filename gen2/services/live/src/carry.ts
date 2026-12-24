@@ -39,13 +39,13 @@ async function settle(h: Hands, actor: Actor, { home, units }: NonNullable<Told[
   if (Object.keys(set).length) ({ touched } = await asking(h.env.IDENTITY, { ...actor, via: 'system' }, 'me.change', { body: set })); await h.spread(touched);
 }
 
-/** The steps of an area that core copies. `both`: it goes both ways, so when it may no longer move, core is told to stop; what only comes from there just stops coming. `whole`: core reads all of it each time, and so remembers nothing of what went wrong, which is the machine's to say; and with the older account gone since, what was read is still all there was. */
-export function copied(area: Area, parts: Mover['parts'], o: { name: string; both?: true; whole?: true }): Mover {
+/** The steps of an area that core copies. `both`: it goes both ways, so when it may no longer move, core is told to stop; what only comes from there just stops coming. `whole`: core reads all of it each time, and so remembers nothing of what went wrong, which is the machine's to say; and with the older account gone since, what was read is still all there was. `ends`: with that gone, core may have put in place what had come (Astra's own door does), and it's core that says. */
+export function copied(area: Area, parts: Mover['parts'], o: { name: string; both?: true; whole?: true; ends?: true }): Mover {
   return {
     parts, whole: true, name: o.name, quiet: true,
     async go(h, actor, r) {
       const past = r.state === 'moved';
-      if (actor.gen1gone && (past || !o.whole)) { if (!past) return couldnt(parts, new Refused('cannot', 'The older InFlite account has gone, so there’s nothing there to bring.'))!; if (o.both) await h.spread((await ask(h.env, actor, area, 'back')).touched); return { step: 'done', was: { due: null }, again: null }; }
+      if (actor.gen1gone && (past || !o.whole && !o.ends)) { if (!past) return couldnt(parts, new Refused('cannot', 'The older InFlite account has gone, so there’s nothing there to bring.'))!; if (o.both) await h.spread((await ask(h.env, actor, area, 'back')).touched); return { step: 'done', was: { due: null }, again: null }; }
       if (past && !mayMove(h.env, area, actor)) return o.both ? { state: 'returning', step: 'back', was: { off: true, due: null }, again: 0 } : { was: { due: null }, again: 3600 };
       let a: Awaited<ReturnType<typeof ask>>; try {
         // (only Weather has anything of the account's, and it's asked as they are now: a step before this one may have given them a home)

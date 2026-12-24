@@ -33,13 +33,14 @@ const known = async (db: D1Database, me: string) => !!await db.prepare("SELECT 1
 /** Opens it for someone new, and says where it is for anybody else. Safe to ask twice, and from two devices at once. */
 export async function newAstra(c: Ctx): Promise<'here' | 'moving' | 'older'> {
   const db = c.env.DB, me = c.actor.account, now = +c.now, { home } = await astraHome(db, me); if (home === 'here') return home; const gone = !!c.actor.gen1gone, made = !!c.actor.gen1made && !gone;
-  if (c.actor.gen1 && !made || !gone && (await known(db, me) || !made && await trace(db, me, false))) return home;
+  // (one of their own there may hold a garage, a road and times that nothing here has seen: it's theirs to bring, and they needn't be signed in to it to have it)
+  if (c.actor.gen1own || c.actor.gen1 && !made || !gone && (await known(db, me) || !made && await trace(db, me, false))) return home;
   if (made && !await nothingThere(c)) return (await astraHome(db, me)).home;
   // (a ride is saved in Fitness, so that has to be here as well. Whoever has training there brings that first, and Astra after it)
   if (!await newHere(c)) return home;
   // (their account there went while it was being copied: what had come is all there is of it now, and is theirs)
   if (home === 'moving') { if (!await settled(c as unknown as C)) throw new Refused('busy', undefined, { retry: 5 }); return 'here'; }
-  // (`looked`: never, so that if they ask for what's been kept there since, it's looked for then and not a day later. It has nobody's `id`, which is how it's known that it began here)
+  // (`looked`: never, so that if they ask for what's been kept there since, it's looked for then and not a day later. It has nobody's `id`, and says `none`: that it began here, until what's there has been brought, if it ever is)
   const did = await db.prepare("INSERT INTO crossings (account, area, state, kept, started, switched, looked) VALUES (?1, 'astra', 'on', '{\"none\":true}', ?2, ?2, 0) ON CONFLICT (account, area) DO UPDATE SET state = 'on', switched = ?2, tries = 0, error = NULL WHERE crossings.state = 'back' AND ?3 RETURNING state").bind(me, now, Number(gone)).first();
   if (did) c.touch(me, 'astra'); return (await astraHome(db, me)).home;
 }

@@ -22,10 +22,13 @@ test('a first-generation account is made too, with the same key, so Chat works b
   assert.equal(Buffer.from((theirs.pub as { x: string }).x, 'base64url').toString('hex'), Buffer.from(p.keys.keys.box, 'base64url').subarray(1, 33).toString('hex')); assert.ok(!('d' in (theirs.pub as object)));
 });
 test('the others are told it was only made for them: not while it’s still to be made, once it’s gone, or of one that was theirs before', async () => {
-  const w = world(), p = await join(w, 'Tom'), a = await who(w, p); assert.deepEqual([a.gen1made, !!a.gen1], [true, true]); const now = async (set: string) => { await w.db.prepare(`UPDATE accounts SET ${set}`).run(); const b = await who(w, p); return [b.gen1made, !!b.gen1, b.gen1gone]; };
+  const w = world(), p = await join(w, 'Tom'), a = await who(w, p); assert.deepEqual([a.gen1made, !!a.gen1], [true, true]); const own: unknown[] = [], now = async (set: string) => { await w.db.prepare(`UPDATE accounts SET ${set}`).run(); const b = await who(w, p); own.push(b.gen1own); return [b.gen1made, !!b.gen1, b.gen1gone]; };
   // (signed out of it there: it's still so)
   assert.deepEqual(await now('gen1_kept = NULL'), [true, false, undefined]); assert.deepEqual(await now('gen1_wanted = 1'), [undefined, false, undefined]); assert.deepEqual(await now('gen1_wanted = 0, gen1_gone = 1'), [undefined, false, true]); assert.deepEqual(await now('gen1_gone = NULL, gen1_made = 0'), [undefined, false, undefined]);
-  const g = w.gen1.add({ name: 'Ada' }), { cookie } = await carryOn(w, g), b = await who(w, { cookie }); assert.deepEqual([b.gen1made, b.gen1!.id], [undefined, g.id]); const alone = world({ gen1: false }); assert.equal((await who(alone, await join(alone))).gen1made, undefined);
+  const g = w.gen1.add({ name: 'Ada' }), { cookie } = await carryOn(w, g), b = await who(w, { cookie }); assert.deepEqual([b.gen1made, b.gen1!.id], [undefined, g.id]);
+  // (one of their own is said to be that, signed in to it or not, for as long as it's there)
+  assert.deepEqual([a.gen1own, ...own, b.gen1own], [undefined, undefined, undefined, undefined, true, true]); await w.db.prepare('UPDATE accounts SET gen1_kept = NULL WHERE id = ?1').bind(b.account).run(); const out = await who(w, { cookie }); assert.deepEqual([out.gen1, out.gen1own], [undefined, true]); await w.db.prepare('UPDATE accounts SET gen1_gone = 1 WHERE id = ?1').bind(b.account).run(); assert.equal((await who(w, { cookie })).gen1own, undefined);
+  const alone = world({ gen1: false }); assert.equal((await who(alone, await join(alone))).gen1made, undefined);
 });
 test('without the first generation, joining works just the same', async () => {
   const w = world({ gen1: false }), a = await who(w, await join(w)); assert.equal(a.gen1, undefined); assert.equal((await w.t.ok(a, 'me.get')).has.gen1, false);

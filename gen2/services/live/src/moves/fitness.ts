@@ -5,7 +5,7 @@ import { Refused, type Actor, type AnswerOf, type BodyOf } from '@inflite/contra
 import { quietOlder, wakeOlder } from '../hush.ts';
 import { allows, rowIn, rowsIn, wasOf, type Hands, type MoveRow, type Mover, type Went } from '../moving.ts';
 import { asking, broke, system, type Deps, type Env } from '../types.ts';
-import { canTell } from './diary.ts';
+import { stands } from './astra.ts'; import { canTell } from './diary.ts';
 
 type Told = AnswerOf<'carry.run'>; type Part = Omit<Went, 'again' | 'also'>;
 const OLDER = 'gen1-fitness', MIN = 60, HOUR = 60 * MIN;
@@ -18,6 +18,11 @@ const LOUD = 'Nothing here can tell you about today’s session yet, so the olde
 /** Between the switch beginning and its end, or on the way back: `id` neither reads nor writes meanwhile. (For the connections' own machine, ../account.ts, before it starts one.) */
 export async function stopped(env: Env, account: string, id: string): Promise<boolean> { if (!(STOPS as readonly string[]).includes(id)) return false; const r = await rowIn(env, account, 'fitness', PARTS[0].id); return !!r && (r.state === 'returning' || r.state === 'moving' && r.step === 'switch'); }
 
+/** Astra saves its rides here, so it goes back first. One that began here can't, and then what's ridden in it waits on its device: that's said, and it's for them to choose. (While nobody may have Astra, core isn't asked) */
+async function under(env: Env, account: string): Promise<{ stays?: string; leaves?: string }> {
+  const r = await rowIn(env, account, 'astra', 'garage'), on = !!r && r.state !== 'back'; if (!on && allows(env, 'astra') === null || (await stands(env, account)).astra === 'older') return {}; if (r?.state === 'returning') return { stays: 'Astra is on its way back, and its rides are saved in Fitness. Take this back once it’s there.' };
+  return on ? { stays: 'Astra’s rides are saved in Fitness, so take Astra back first.' } : { leaves: 'Astra stays here. Until Fitness is here again, a ride in it is only kept on the device you rode it on.' };
+}
 export interface Older { quiet(env: Env, d: Deps, actor: Actor, area: 'fitness'): Promise<boolean>; wake(env: Env, d: Deps, actor: Actor, area: 'fitness'): Promise<boolean> }
 /** Every part is at the same step. Each has its own numbers; the words are the first's. */
 function all(a: Told | null, w: Went): Went {
@@ -41,6 +46,10 @@ export const fitnessWith = (older: Older): Mover => {
   };
   return {
     parts: PARTS, whole: true, name: 'training',
+    stays: async (env, account) => (await under(env, account)).stays ?? null,
+    async before(env, account): Promise<Record<string, { leaves: string }>> {
+      if ((await rowIn(env, account, 'fitness', PARTS[0].id))?.state !== 'moved') return {}; const { stays, leaves = stays } = await under(env, account).catch((e: unknown): Awaited<ReturnType<typeof under>> => { broke('move:before', e); return {}; }); return leaves ? { [PARTS[0].id]: { leaves } } : {};
+    },
     async go(h, actor, r) {
       const w = wasOf(r), may = allows(h.env, 'fitness') === 'all' || w.asked?.step === 'switch', without = !!w.asked?.without;
       if (r.state === 'moved') return actor.gen1 ? here(h, actor, r, await carry(h, actor, 'here')) : { step: 'look', again: HOUR };

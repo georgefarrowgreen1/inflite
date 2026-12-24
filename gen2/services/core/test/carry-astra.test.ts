@@ -1,7 +1,7 @@
 // Astra coming across: a garage, a road and best times, each counted, and nothing of it seen until all of it's here. Against the stand-in for the older InFlite.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { Refused, routes, type Actor, type AnswerOf, type ErrorCode } from '@inflite/contract'; import { background } from '@inflite/server';
 import { astraCourses } from '@inflite/astra/rules/courses.js'; import { older } from '../../../tools/older/index.mjs'; import * as area from '../../../tools/older/astra.mjs'; import * as training from '../../../tools/older/fitness.mjs';
-import type { Env } from '../src/env.ts'; import { astra } from '../src/carry/astra.ts'; import { shaOf } from '../src/fitness/bytes.ts'; import { ada, maya, ran, stage, tom } from './astra-scene.ts'; import { ctx } from './scene.ts';
+import type { Env } from '../src/env.ts'; import { astra, settled } from '../src/carry/astra.ts'; import { tidyAstra } from '../src/astra/leave.ts'; import { shaOf } from '../src/fitness/bytes.ts'; import { ada, maya, ran, stage, tom } from './astra-scene.ts'; import { ctx } from './scene.ts';
 
 type Answer = AnswerOf<'carry.run'>; type To = 'copy' | 'here' | 'back'; const people = { maya, tom, ada }, MIN = 60e3, DAY = 864e5, COURSES = Object.keys(astraCourses).length;
 async function crossing(who: keyof typeof people = 'maya', o: { empty?: boolean; fitness?: boolean } = {}) {
@@ -18,7 +18,7 @@ async function crossing(who: keyof typeof people = 'maya', o: { empty?: boolean;
 }
 /** The files kept, by key. */
 const keys = (t: { store: Map<string, unknown> }) => [...t.store.keys()];
-const counts = (a: Answer) => Object.fromEntries(a.parts.map((p) => [p.id, `${p.here} of ${p.there}`])), WHOLE = { garage: '1 of 1', road: '1 of 1', times: '4 of 4' }, TIMES = { lake: [2412.6, 'friends'], moor: [4020.3, 'friends'], riviera: [2480, 'me'], summit4: [2951, 'friends'] };
+const counts = (a: Answer) => Object.fromEntries(a.parts.map((p) => [p.id, `${p.here} of ${p.there}`])), WHOLE = { garage: '1 of 1', road: '1 of 1', times: '4 of 4' }, TIMES = { lake: [2412.6, 'me'], moor: [4020.3, 'me'], riviera: [2480, 'me'], summit4: [2951, 'me'] };
 /** Everything Maya has there is here, as it was. */
 async function same(t: Awaited<ReturnType<typeof crossing>>) {
   const w = await t.what(), r = t.state.get<{ road: unknown }>('road/maya')!.road, raw = new TextEncoder().encode(JSON.stringify(r)); assert.deepEqual(w.garage.at(-1)![1], t.garage().setup); assert.deepEqual(w.times, TIMES); assert.equal(w.roads[0]!.hash, await shaOf(raw));
@@ -31,7 +31,7 @@ test('all of it comes, counted, and nothing shows until all of it’s here', asy
   assert.ok(t.asked.filter((x) => x === 'POST astra board').length === COURSES, 'each board once'); assert.equal(t.asked.filter((x) => x === 'POST astra ghost').length, 4);
 });
 
-test('a time anyone could see there is theirs alone here, and when they made each is kept', async () => { const t = await crossing(); await t.all(); const made = await t.rows<{ made: number }>("SELECT made FROM astra_times WHERE account = 'acc_maya' AND course = 'riviera'"); assert.equal(made[0]!.made, Date.parse('2027-02-01T10:00:00Z') - 3 * DAY); assert.equal((await t.what()).times.riviera![1], 'me'); });
+test('a time is theirs alone here, whoever could see it there, as their friends here aren’t the same people; and when they made each is kept', async () => { const t = await crossing(); await t.all(); assert.deepEqual([...new Set(Object.values((await t.what()).times).map((x) => x[1]))], ['me']); const made = await t.rows<{ made: number }>("SELECT made FROM astra_times WHERE account = 'acc_maya' AND course = 'riviera'"); assert.equal(made[0]!.made, Date.parse('2027-02-01T10:00:00Z') - 3 * DAY); assert.equal((await t.what()).times.riviera![1], 'me'); });
 test('stopped at any answer and begun again, it’s the same as going straight through', async () => {
   const straight = await crossing(); await straight.all(); const want = await straight.what(), n = straight.asked.length;
   for (let at = 0; at < n; at += at < 3 || at > n - 4 ? 1 : 7) for (const as of ['503', 'half', 'lost', '429']) {
@@ -99,4 +99,12 @@ test('what came already isn’t said to be missing because it can’t be read th
 test('someone who leaves Groups there once it’s here has every time still, and it’s said so', async () => { const t = await crossing(); await t.all(); t.state.delete('joined/maya'); t.clock.now += DAY; const a = await t.all(); assert.deepEqual([counts(a), a.left], [WHOLE, []]); assert.deepEqual((await t.what()).times, TIMES); });
 test('days of looks that failed don’t use up the tries a changed garage has on the way back', async () => {
   const t = await crossing(); await t.all(); t.net.up = false; for (let i = 0; i < 3; i++) { t.clock.now += DAY; await t.refused('source_down'); } await t.core.ok(t.me, 'astra.keep', { params: { what: 'garage' }, body: { version: 1, body: area.garage(5.5) } }); assert.equal((await t.go('back')).state, 'on'); t.net.up = true; assert.equal((await t.go('back')).state, 'back'); assert.equal(t.garage().setup!.bike, 5.5);
+});
+test('a road that’s waiting for the switch isn’t tidied away, however long the rest takes', async () => {
+  const t = await crossing(); let a = await t.go(); while (a.next === 0) a = await t.go(); const [was] = keys(t); assert.ok(was); const old = new Map([...t.store.keys()].map((k) => [k, new Date(t.clock.now - 3 * DAY)])), list = t.env.FILES.list.bind(t.env.FILES); t.env.FILES.list = (async (o: R2ListOptions) => { const l = await list(o); return { ...l, objects: l.objects.map((x) => ({ key: x.key, uploaded: old.get(x.key) ?? x.uploaded })) }; }) as never;
+  await tidyAstra(t.env, t.me.account, t.clock.now); assert.deepEqual(keys(t), [was]); const spare = 'astra/acc_maya/road/spare'; await t.env.FILES.put(spare, 'x'); old.set(spare, new Date(t.clock.now - 3 * DAY)); await tidyAstra(t.env, t.me.account, t.clock.now); assert.deepEqual(keys(t), [was], 'and one nothing names is'); assert.deepEqual(counts(await t.all()), WHOLE);
+});
+test('their account there gone, and the road’s bytes with it: it’s said, and not left out without a word; while the store’s only away, it waits', async () => {
+  const t = await crossing(); await t.all('copy'); const gone = { ...ctx(t.env, background({ ...t.me, gen1: undefined, gen1gone: true }, 'connector'), t.clock.now), body: { area: 'astra', to: 'here', without: false } } as never, get = t.env.FILES.get; t.env.FILES.get = (async () => { throw new Error('away'); }) as never; assert.notEqual(await settled(gone).catch(() => false), true); assert.equal((await t.row())!.state, 'checked'); t.env.FILES.get = get;
+  t.store.clear(); assert.equal(await settled(gone), true); const a = await astra(gone); assert.deepEqual([a.state, counts(a), a.left], ['on', { ...WHOLE, road: '0 of 1' }, ['Your road there couldn’t be read, so it wasn’t brought.']]);
 });

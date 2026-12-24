@@ -5,6 +5,8 @@
 //   so        { asked, me }: the courses asked for since this look began, and who they are on a board there
 //   pace      how many questions its boards have been asked lately. It outlasts going back and coming again, as their count of them does
 //   garage    step.ts's: how the garages stand, from the switch on          road   the same for the road: { revision, version }
+//   none      Astra began here (astra-new.ts), and what's there hasn't been brought. If they ask for it, it's brought as at any switch, with Astra here all the while
+//   apart     step.ts's too: when the two garages were last found to be different, with neither known to be the later
 // Going back takes nothing away here, so coming again finds it. What's been changed here since stands, and what hasn't is brought up to date.
 import { maxRoadBytes, valid } from '@inflite/astra/rules/road.js';
 import { astraCourses } from '@inflite/astra/rules/courses.js';
@@ -21,7 +23,7 @@ import { alone, askable, begun, crossed, crossingOf, later, refused, type Crossi
 import type { Carried, Mover } from './run.ts';
 
 type C = Context<'carry.run', Env>; type Answer = AnswerOf<'carry.run'>; type Parts = Answer['parts'];
-interface Kept { id?: string; so?: { asked?: string[]; me?: string | null } | null; pace?: { n: number; last: number }; garage?: Stands; road?: Stands }
+interface Kept { id?: string; so?: { asked?: string[]; me?: string | null } | null; pace?: { n: number; last: number }; garage?: Stands; road?: Stands; none?: boolean | null; apart?: number | null }
 interface Stands { revision: number; version: number; looked?: number }
 interface Listed { id: string; seconds: number; made: number; scope: 'friends' | 'public'; mine: number | boolean }
 const AREA = 'astra', COURSES = Object.keys(astraCourses), HOUR = 3600, DAY = 86400e3;
@@ -64,9 +66,11 @@ async function garage(c: C, was: Carried | undefined, counts: boolean): Promise<
 
 const packed = async (b: Uint8Array<ArrayBuffer>) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 /** The road's hash as it's kept, read back and unpacked: that is what says that all of it came. */
-async function heldAs(env: Env, key: string | null): Promise<string | null> {
-  const o = key ? await env.FILES.get(key).catch(() => null) : null; if (!o || !('body' in o)) return null;
-  try { return await shaOf(new Uint8Array(await new Response(new Blob([await new Response(o.body as ReadableStream).arrayBuffer()]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())); } catch { return null; }
+async function heldAs(env: Env, key: string | null): Promise<string | null> { try { return await holding(env, key); } catch { return null; } }
+/** (the same, but that the store couldn't say is no answer: for when what it says is the end of it) */
+async function holding(env: Env, key: string | null): Promise<string | null> {
+  const o = key ? await env.FILES.get(key) : null; if (!o || !('body' in o)) return null; const z = await new Response(o.body as ReadableStream).arrayBuffer();
+  try { return await shaOf(new Uint8Array(await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())); } catch { return null; }
 }
 /** (a road can be too big for a row, so its bytes go where a road's bytes are kept. One that never gets its place is tidied like any other that nothing names) */
 async function road(c: C, was: Carried | undefined, counts: boolean): Promise<void> {
@@ -123,13 +127,15 @@ async function put(c: C, x: Crossing, rows: Map<string, Carried>, first: boolean
   run("INSERT INTO guard (ok) SELECT EXISTS (SELECT 1 FROM crossings WHERE account = ?1 AND area = 'astra' AND state = ?2 AND kept = ?3)", me, x.state, x.kept);
   run("INSERT INTO guard (ok) SELECT coalesce((SELECT version FROM astra_kept WHERE account = ?1 AND what = 'garage'), 0) = ?2 AND coalesce((SELECT version FROM astra_roads WHERE account = ?1), 0) = ?3", me, ours.garage?.version ?? 0, ours.road?.version ?? 0);
 
+  // (bytes that have gone, of a road there's nowhere left to read again, are the end of it: that's said, and the rest comes)
+  const lone = said('road'); if (lone?.state === 'copied' && lone.sha && !(c.env.GEN1 && c.actor.gen1) && await holding(c.env, lone.key).catch(() => { throw new Refused('busy', undefined, { retry: 30 }); }) !== lone.sha) { const error = 'couldn’t be read there'; rows.set('road', { ...lone, state: 'left', key: null, error }); run("UPDATE carried SET state = 'left', key = NULL, error = ?2 WHERE account = ?1 AND area = 'astra' AND ref = 'road'", me, error); }
   const g = said('garage'), v = ours.garage?.version ?? 0, r = said('road'), w = ours.road?.version ?? 0; let garageHere = ours.garage?.body ? 1 : 0, roadHere = ours.road?.key ? 1 : 0;
   // (once it's on, the garage is step.ts's to keep the same)
   if (first && g) {
-    const setup = (JSON.parse(g.raw) as { setup: Setup | null }).setup ?? null, body = setup && JSON.stringify(setup), same = (ours.garage?.body ?? null) === null ? !setup : !!setup && await hash(JSON.parse(ours.garage!.body!)) === g.sha, take = !same && theirs(v, kept.garage, g.there);
+    const setup = (JSON.parse(g.raw) as { setup: Setup | null }).setup ?? null, body = setup && JSON.stringify(setup), same = (ours.garage?.body ?? null) === null ? !setup : !!setup && await hash(JSON.parse(ours.garage!.body!)) === g.sha, take = !same && theirs(v, kept.garage, g.there), met = !!kept.garage || !kept.none;
     if (take) { run("INSERT INTO astra_kept (account, what, version, body, at) VALUES (?1, 'garage', ?2, ?3, ?4) ON CONFLICT (account, what) DO UPDATE SET version = excluded.version, body = excluded.body, at = excluded.at", me, v + 1, body, now); garageHere = setup ? 1 : 0; }
-    // (a version past the one it's the same as is owed to them: that's how one changed here gets there)
-    stands.garage = { revision: g.there, version: take ? v + 1 : same ? v : kept.garage && kept.garage.version < v ? kept.garage.version : v - 1, looked: now }; if (!take && !same) left.push('You’ve changed your garage here, so this is the one that’s kept.');
+    // (a version past the one it's the same as is owed to them: that's how one changed here gets there. One from before anybody knew of theirs isn't: each stays where it is until it's next changed)
+    stands.garage = { revision: g.there, version: take ? v + 1 : same || !met ? v : kept.garage && kept.garage.version < v ? kept.garage.version : v - 1, looked: now }; if (!take && !same) left.push(met ? 'You’ve changed your garage here, so this is the one that’s kept.' : 'You have a garage here already, so this is the one that’s kept.');
   } else if (first) stands.garage = { revision: 0, version: 0, looked: now };
   if (r) {
     const same = r.sha === (ours.road?.key ? ours.road.hash : null), take = !same && theirs(w, kept.road, r.there); if (take && r.sha && await heldAs(c.env, r.key) !== r.sha) { await drop(c, 'road').run(); return null; }
@@ -143,8 +149,8 @@ async function put(c: C, x: Crossing, rows: Map<string, Carried>, first: boolean
     if (had === undefined && t.here !== null && t.here <= t.there) { away++; continue; }
     // (it's written down as dealt with, so that if they take theirs away the slower one doesn't come in its place)
     if (had !== undefined && had < seconds) { faster++; run("UPDATE carried SET state = 'here', here = min(coalesce(here, there), there) WHERE account = ?1 AND area = 'astra' AND ref = ?2", me, t.ref); continue; }
-    // (nobody rides here among people they don't know, so one that anyone could see is theirs alone until they say)
-    run("INSERT INTO astra_times (account, course, seconds, trace, scope, made) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (account, course) DO UPDATE SET seconds = excluded.seconds, trace = excluded.trace, made = excluded.made WHERE excluded.seconds < astra_times.seconds", me, course, seconds, JSON.stringify(ghost.trace), listed.scope === 'friends' ? 'friends' : 'me', Math.round(listed.made));
+    // (whoever could see it there, those aren't the people who'd see it here: friends are a wider circle, and one that anyone could see has none. So each is theirs alone until they say)
+    run("INSERT INTO astra_times (account, course, seconds, trace, scope, made) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (account, course) DO UPDATE SET seconds = excluded.seconds, trace = excluded.trace, made = excluded.made WHERE excluded.seconds < astra_times.seconds", me, course, seconds, JSON.stringify(ghost.trace), 'me', Math.round(listed.made));
     run("UPDATE carried SET state = 'here', here = ?3 WHERE account = ?1 AND area = 'astra' AND ref = ?2", me, t.ref, t.there);
   }
   if (faster) left.push(faster === 1 ? 'One of your times is faster here, so that’s the one that’s kept.' : `${num(faster)} of your times are faster here, so those are kept.`); if (away) left.push(away === 1 ? 'One time you took away here stays away.' : `${num(away)} times you took away here stay away.`);
@@ -153,7 +159,7 @@ async function put(c: C, x: Crossing, rows: Map<string, Carried>, first: boolean
   run("INSERT INTO guard (ok) SELECT (SELECT count(*) FROM carried r JOIN astra_times t ON t.account = r.account AND t.course = substr(r.ref, 6) AND CAST(round(t.seconds * 10) AS INTEGER) <= r.there WHERE r.account = ?1 AND r.area = 'astra' AND r.kind = 'time' AND r.state IN ('copied', 'here')) = ?2", me, mine.length - away);
   const parts: Parts = [{ id: 'garage', name: NAMES.garage, there: g?.size || rows.get('garage')?.state === 'left' ? 1 : 0, here: garageHere }, { id: 'road', name: NAMES.road, there: r?.sha || rows.get('road')?.state === 'left' ? 1 : 0, here: roadHere }, { id: 'times', name: NAMES.times, there: mine.length + lost, here: mine.length - away }];
   const now0 = first ? parts : [(JSON.parse(x.counted ?? 'null') as { parts: Parts } | null)?.parts[0] ?? parts[0]!, ...parts.slice(1)];
-  run("UPDATE crossings SET state = 'on', switched = coalesce(CASE state WHEN 'on' THEN switched END, ?2), looked = ?2, tries = 0, error = NULL, counted = ?3, kept = json_patch(kept, ?4) WHERE account = ?1 AND area = 'astra'", me, now, JSON.stringify({ parts: now0, left }), JSON.stringify({ ...stands, so: null }));
+  run("UPDATE crossings SET state = 'on', switched = coalesce(CASE state WHEN 'on' THEN switched END, ?2), looked = ?2, tries = 0, error = NULL, counted = ?3, kept = json_patch(kept, ?4) WHERE account = ?1 AND area = 'astra'", me, now, JSON.stringify({ parts: now0, left }), JSON.stringify({ ...stands, so: null, ...first && kept.none ? { none: null, apart: null } : {} }));
   try { await commit(db, [], all); } catch (e) { if (e instanceof Stale) return null; throw e; }
   c.touch(me, 'astra'); if (gone.length) await letGo(c.env, gone, now); if (first) c.later(sendOn(c)); return { state: 'on', parts: now0, stuck: 0, left, next: HOUR };
 }
@@ -167,7 +173,7 @@ function answer(x: Crossing | null, rows: Map<string, Carried>, next: number | n
 }
 
 async function across(c: C): Promise<Answer> {
-  const db = c.env.DB, me = c.actor.account, now = +c.now, mine = c.actor.gen1!.id; let { x } = await begun(db, me, AREA, now); const on = x.state === 'on', k = keptOf(x);
+  const db = c.env.DB, me = c.actor.account, now = +c.now, mine = c.actor.gen1!.id; let { x } = await begun(db, me, AREA, now); const k = keptOf(x), began = x.state === 'on' && !!k.none, on = x.state === 'on' && !began, says = (x: Crossing): Crossing => began ? { ...x, state: 'copying', counted: null } : x;
   if (k.id && k.id !== mine) throw new Refused('cannot', 'This was begun from another account in the older InFlite, so nothing of this one’s has been brought.');
   if (!k.id) await db.prepare("UPDATE crossings SET kept = json_set(kept, '$.id', ?2) WHERE account = ?1 AND area = 'astra'").bind(me, mine).run();
   // (once it's here, only what Astra for Mac or the old page has put there since is looked for, and once a day's enough)
@@ -177,20 +183,24 @@ async function across(c: C): Promise<Answer> {
     if (!on || all) { if (!on) await garage(c, rows.get('garage'), done); await road(c, rows.get('road'), done); }
     const is = await crossingOf(db, me, AREA); if (!is) throw new Refused('not_found'); x = is; rows = await rowsOf(c);
     if (x.tries) { await crossed(db, me, AREA, { tries: 0, error: null }).run(); x = { ...x, tries: 0, error: null }; }
-    if (!all) return answer(x, rows, wait);
-    const bad = [...rows.values()].filter((r) => r.state === 'stuck'), tries = Math.min(...bad.map((r) => r.tries)); if (bad.length && !on) return answer(x, rows, tries < TRIES ? later(tries + 1, 30, HOUR) : null);
-    if (c.body.to === 'copy' && !on) { if (x.state !== 'checked') await crossed(db, me, AREA, { state: 'checked' }).run(); return answer({ ...x, state: 'checked' }, rows, null); }
-    return await put(c, x, rows, !on) ?? answer(x, rows, 1);
+    if (!all) return answer(says(x), rows, wait);
+    const bad = [...rows.values()].filter((r) => r.state === 'stuck'), tries = Math.min(...bad.map((r) => r.tries)); if (bad.length && !on) return answer(says(x), rows, tries < TRIES ? later(tries + 1, 30, HOUR) : null);
+    if (c.body.to === 'copy' && !on) { if (x.state !== 'checked' && !began) await crossed(db, me, AREA, { state: 'checked' }).run(); return answer({ ...x, state: 'checked' }, rows, null); }
+    return await put(c, x, rows, !on) ?? answer(says(x), rows, 1);
   } catch (e) { if (e instanceof Refused && ['source_down', 'source_signed_out', 'slow_down', 'changed_elsewhere', 'busy'].includes(e.code)) throw await refused(db, x, AREA, e); throw e; }
 }
 
 /** Their account there went before it was all here: puts what had come in its place, and that's all there'll be. False: it couldn't just now. */
 export async function settled(c: C): Promise<boolean> {
-  const db = c.env.DB, me = c.actor.account; return await alone(c.env, me, AREA, +c.now, async () => { const x = await crossingOf(db, me, AREA); return x?.state === 'on' || !!x && x.state !== 'back' && !!await put(c, x, await rowsOf(c), true); }) ?? false;
+  const db = c.env.DB, me = c.actor.account; return await alone(c.env, me, AREA, +c.now, async () => { const x = await crossingOf(db, me, AREA); if (!x || x.state === 'back') return false; if (x.state !== 'on') return !!await put(c, x, await rowsOf(c), true); const rows = keptOf(x).none ? await rowsOf(c) : null; return !rows?.size || !!await put(c, x, rows, true); }) ?? false;
 }
 /** Back to how it was. The garage there is made the same as this one first, as far as it lets us; everything else there never changed. */
 async function back(c: C): Promise<Answer> {
   const db = c.env.DB, me = c.actor.account, x = await crossingOf(db, me, AREA); if (!x || x.state === 'back') return answer(x, new Map(), null);
+  // (it began here and what's there hadn't all come: that's stopped, and this is where Astra is still)
+  if (x.state === 'on' && keptOf(x).none) {
+    const { results } = await db.prepare("DELETE FROM carried WHERE account = ?1 AND area = 'astra' RETURNING key").bind(me).all<{ key: string | null }>(); await crossed(db, me, AREA, { tries: 0, error: null, kept: JSON.stringify({ ...keptOf(x), so: null }) }).run(); for (const { key } of results) if (key) await c.env.FILES.delete(key).catch((e: unknown) => broke('carry:astra', e)); return answer({ ...x, state: 'back' }, new Map(), null);
+  }
   if (x.state === 'on' && c.env.GEN1 && c.actor.gen1) {
     await sendOn(c); const owed = await db.prepare("SELECT 1 FROM crossings x JOIN astra_kept k ON k.account = x.account AND k.what = 'garage' WHERE x.account = ?1 AND x.area = 'astra' AND k.version <> coalesce(json_extract(x.kept, '$.garage.version'), 0)").bind(me).first();
     // (it stays owed, and goes when they come again, if the older InFlite won't have it for a few minutes on end)
@@ -203,6 +213,9 @@ async function back(c: C): Promise<Answer> {
 }
 
 export const astra: Mover = async (c) => {
-  const db = c.env.DB, me = c.actor.account, home = c.body.to === 'back'; if (!home) askable(c.env, c.actor);
+  const db = c.env.DB, me = c.actor.account, home = c.body.to === 'back';
+  // (theirs there has gone, and Astra is here: that's the end of it, with whatever had come)
+  if (!home && c.actor.gen1gone && (await crossingOf(db, me, AREA))?.state === 'on') { if (!await settled(c)) return answer(await crossingOf(db, me, AREA), new Map(), 5); return answer(await crossingOf(db, me, AREA), new Map(), null); }
+  if (!home) askable(c.env, c.actor);
   return await alone(c.env, me, AREA, +c.now, () => home ? back(c) : across(c)) ?? answer(await crossingOf(db, me, AREA), await rowsOf(c), 5);
 };

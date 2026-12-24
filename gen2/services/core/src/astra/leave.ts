@@ -31,6 +31,7 @@ export async function astraOut(all: <T>(sql: string) => Promise<T[]>) {
 }
 /** Roads that were put in the store and never named, or whose taking away failed: a day old, so that one arriving now is let be. */
 export async function tidyAstra(env: Env, account: string, now: number): Promise<void> {
-  const key = await env.DB.prepare('SELECT key FROM astra_roads WHERE account = ?1').bind(account).first<string | null>('key');
-  const old = (await roadsOf(env, account)).filter((o) => o.key !== key && +o.uploaded < now - 864e5).map((o) => o.key); for (let i = 0; i < old.length; i += 1000) await env.FILES.delete(old.slice(i, i + 1000));
+  // (and one that has come from the older InFlite is named by what was copied, until the rest has come: ../carry/astra.ts)
+  const { results } = await env.DB.prepare("SELECT key FROM astra_roads WHERE account = ?1 AND key IS NOT NULL UNION SELECT key FROM carried WHERE account = ?1 AND area = 'astra' AND key IS NOT NULL").bind(account).all<{ key: string }>(), named = new Set(results.map((r) => r.key));
+  const old = (await roadsOf(env, account)).filter((o) => !named.has(o.key) && +o.uploaded < now - 864e5).map((o) => o.key); for (let i = 0; i < old.length; i += 1000) await env.FILES.delete(old.slice(i, i + 1000));
 }

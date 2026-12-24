@@ -64,6 +64,11 @@ describe('an account there that was only made for them', () => {
 });
 
 describe('everybody else', () => {
+  test('an account there of their own that they aren’t signed in to just now: that’s known, so they stay with it, and Fitness with it, though nothing here ever came from it', async () => {
+    const x = await joined('maya', { fill: true }), out = x.as({ gen1: undefined, gen1made: undefined, gen1own: true }); assert.equal(await x.open(out), 'older'); assert.equal((await x.core.ok(out, 'fitness.get')).home, 'older'); assert.deepEqual([await x.homes(), await x.crossings(), x.asked], [0, [], []]);
+    // (their Fitness is here already: it's still theirs to bring)
+    await x.run("INSERT INTO homes (account, part, at, was) VALUES (?1, 'gen1-fitness', 1, '{}')", x.me.account); assert.equal((await x.core.ok(out, 'fitness.get')).home, 'here'); assert.equal(await x.open(out), 'older'); assert.equal(await x.row(), undefined);
+  });
   test('an account there from before, empty or not, or one nobody has said was made for them: it isn’t asked, and they stay with it', async () => { const x = await joined(); assert.equal(await x.open(x.as({ gen1made: undefined })), 'older'); assert.deepEqual(x.asked, []); assert.equal(await x.homes(), 0); });
   test('one who never had an account there: it’s here, and stays so with all they do here', async () => {
     const x = await joined(), who = x.as({ gen1: undefined, gen1made: undefined }); assert.equal((await x.core.ok(who, 'fitness.get')).home, 'here'); await x.core.ok(who, 'items.make', { body: { type: 'document', title: 'Shopping', data: { kind: 'note', body: 'Milk' } } as never }); assert.equal(await x.open(who), 'here'); assert.equal((await x.core.ok(who, 'fitness.get')).home, 'here'); assert.deepEqual(x.asked, []);
@@ -78,5 +83,38 @@ describe('everybody else', () => {
   test('one that went while Astra was coming across: what had come is theirs', async () => {
     const x = await joined('maya', { fill: true }), all = x.as({ gen1made: undefined }); await x.run("INSERT INTO homes (account, part, at, was) VALUES (?1, 'gen1-fitness', 1, '{}')", x.me.account); assert.notEqual((await x.core.ok(background(all, 'connector'), 'carry.run', { body: { area: 'astra', to: 'here', without: false } })).state, 'on'); assert.equal(await x.home(), 'moving');
     const gone = x.as({ gen1: undefined, gen1made: undefined, gen1gone: true }); assert.equal(await x.open(gone), 'here'); assert.equal((await x.core.ok(gone, 'astra.home')).times.some((t) => t.course === 'lake'), (await x.rows("SELECT 1 FROM carried WHERE area = 'astra' AND ref = 'time:lake'")).length > 0); assert.equal((await x.core.ok(gone, 'astra.home')).times.length, (await x.rows("SELECT 1 FROM carried WHERE area = 'astra' AND kind = 'time' AND state = 'here'")).length); assert.ok((await x.core.ok(gone, 'astra.home')).times.length);
+  });
+});
+
+/** Astra began here, for somebody nobody knew had one there; and then they're signed in to it, and it has Maya's garage, road and times. */
+async function late(bike: number | null = 5.5) {
+  const x = await joined('maya', { fill: true }), them = x.as({ gen1made: undefined, gen1own: true }); await x.run("INSERT INTO homes (account, part, at, was) VALUES (?1, 'gen1-fitness', 1, '{}')", x.me.account); await x.run("INSERT INTO crossings (account, area, state, kept, started, switched, looked) VALUES (?1, 'astra', 'on', '{\"none\":true}', 1, 1, 0)", x.me.account);
+  // (what's done behind an answer is over: nothing more has been asked for a while)
+  const over = async <T>(did: Promise<T>): Promise<T> => { const r = await did; for (let n = -1, still = 0; still < 4; still = n === x.asked.length ? still + 1 : 0, n = x.asked.length) await new Promise((ok) => setTimeout(ok, 10)); return r; };
+  const keep = (version: number, bike: number | null, who = them) => over(x.core.ok(who, 'astra.keep', { params: { what: 'garage' }, body: { version, body: bike === null ? null : area.garage(bike) as never } })), look = () => over(x.core.ok(them, 'astra.home')), there = () => x.state.get<{ revision: number; setup: { bike: number } | null }>('garage/maya')!, here = async () => (await x.rows<{ body: string | null }>("SELECT body FROM astra_kept WHERE account = ?1 AND what = 'garage'", x.me.account)).map((r) => (JSON.parse(r.body ?? 'null') as { bike: number } | null)?.bike ?? null)[0];
+  if (bike !== null) await keep(0, bike, x.as({ gen1: undefined, gen1made: undefined })); const carry = (to: 'here' | 'back', who = them) => x.core.ok(background(who, 'connector'), 'carry.run', { body: { area: 'astra', to, without: false } });
+  const all = async () => { for (let i = 0; i < 12; i++) { const a = await carry('here'); if (a.next === null || a.next > 61) return a; assert.equal(a.state, 'copying', 'and until then it isn’t said to be done'); assert.equal(await x.home(them), 'here', 'Astra’s here all the while'); await x.run("UPDATE crossings SET kept = json_remove(kept, '$.pace') WHERE area = 'astra'"); x.clock.on += 61e3; } throw new Error('it never ends'); };
+  return { ...x, files: () => x.all.keys(), them, keep, look, garageThere: there, garageHere: here, carry, all };
+}
+describe('Astra began here, and they turn out to have one there', () => {
+  test('their garage there is never written over unseen, by opening Astra or by changing the one here; nor is it asked for each time', async () => {
+    const x = await late(), was = structuredClone(x.garageThere()), looks = () => x.asked.filter((y) => y === 'GET astra-setup').length; assert.equal(was.setup!.bike, 7.4); for (let i = 0; i < 3; i++) await x.look(); assert.deepEqual(x.garageThere(), was); assert.equal(looks(), 1);
+    await x.keep(1, 5.1); await x.look(); assert.deepEqual(x.garageThere(), was); assert.equal(await x.garageHere(), 5.1); assert.ok(!x.asked.includes('POST astra-setup')); await x.keep(2, null); await x.look(); assert.deepEqual(x.garageThere(), was, 'nor by taking theirs away here');
+  });
+  test('with none there, the one here goes there; the same one is the same; and with none here, theirs comes', async () => {
+    const x = await late(); area.setGarage(x.state, 'maya', null); await x.look(); assert.equal(x.garageThere().setup!.bike, 5.5); await x.keep(1, 5.1); assert.equal(x.garageThere().setup!.bike, 5.1, 'and it’s kept the same from then on');
+    const y = await late(7.4), rev = y.garageThere().revision; await y.look(); assert.equal(y.garageThere().revision, rev); await y.keep(1, 5.1); assert.equal(y.garageThere().setup!.bike, 5.1); const z = await late(null); await z.look(); assert.equal(await z.garageHere(), 7.4);
+  });
+  test('brought when they ask: the road and the times come, each garage stays as it is, and it’s said', async () => {
+    const x = await late(), was = structuredClone(x.garageThere()), a = await x.all(); assert.deepEqual([a.state, a.parts.map((p) => [p.id, p.here, p.there]), a.left], ['on', [['garage', 1, 1], ['road', 1, 1], ['times', 4, 4]], ['You have a garage here already, so this is the one that’s kept.']]); const h = await x.look(); assert.deepEqual([h.times.length, !!h.road, await x.garageHere()], [4, true, 5.5]); assert.deepEqual(x.garageThere(), was);
+    // (from here on it's as it is for anybody whose Astra came: what they change goes there, and it can go back)
+    await x.keep(1, 5.1); assert.equal(x.garageThere().setup!.bike, 5.1); assert.equal((await x.carry('back')).state, 'back'); assert.equal(await x.home(x.them), 'older'); assert.equal(JSON.parse((await x.row())!.kept).none, undefined);
+  });
+  test('stopped before it’s all come, Astra stays here, as it did begin here, and nothing’s left beside it', async () => {
+    const x = await late(); await x.carry('here'); const a = await x.carry('back'); assert.equal(a.state, 'back'); assert.equal(await x.home(x.them), 'here'); assert.deepEqual(await x.rows("SELECT ref FROM carried WHERE area = 'astra'"), []); assert.deepEqual([...x.files()], []); assert.equal((await x.all()).state, 'on', 'and it can be asked for again');
+  });
+  test('and nobody says that nothing’s left there until it’s all been brought', async () => { const x = await late(), says = async () => (await standsOf(x.db, [x.me.account])).some((r) => r.part === 'astra'); assert.equal(await says(), false); await x.carry('here'); assert.equal(await says(), false); await x.all(); assert.equal(await says(), true); });
+  test('their account there goes before it has: what had come is put in its place, and it’s said to be done', async () => {
+    const x = await late(); await x.carry('here'); await x.carry('here'); const n = (await x.rows("SELECT ref FROM carried WHERE kind = 'time'")).length, a = await x.carry('here', x.as({ gen1: undefined, gen1made: undefined, gen1gone: true })); assert.equal(a.state, 'on'); assert.ok(n); assert.equal((await x.core.ok(x.them, 'astra.home')).times.length, n);
   });
 });
