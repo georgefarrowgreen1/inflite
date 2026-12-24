@@ -13,10 +13,11 @@ const NOBODY = { me: { id: 'g1' }, friends: [], groups: [], incoming: [], outgoi
 
 /** Ada, who joined by a link and has nothing in the older one. `came`: she came from there. `holds`: what core finds there; `down`: what doesn't answer, and with what. */
 async function stage({ came = false, ...o }: Parameters<typeof moving>[0] & { came?: boolean } = {}) {
-  const x = await moving({ moves: ASK, empty: true, ...o }), { w } = x, holds = new Set<string>(), down = new Map<string, () => Error>(), asks: string[] = [], runs: Asked[] = [], here = new Set<string>(), chats: Record<string, unknown> = { ...NOBODY }, refs: string[] = [], gone = (what: string) => { const e = down.get(what) ?? down.get('all'); if (e) throw e(); };
+  const x = await moving({ moves: ASK, empty: true, ...o }), { w } = x, holds = new Set<string>(), down = new Map<string, () => Error>(), asks: string[] = [], runs: Asked[] = [], here = new Set<string>(), chats: Record<string, unknown> = { ...NOBODY }, refs: string[] = [], ours: Record<string, string[]> = {}, gone = (what: string) => { const e = down.get(what) ?? down.get('all'); if (e) throw e(); };
   if (!came) w.actors.acc_ada = { ...x.ada(), gen1made: true };
   Object.assign(w.core, {
     'carry.holds': (c: { query: unknown }) => { const { area } = c.query as { area: string }; asks.push(area); gone(area); return { holds: holds.has(area) }; },
+    'source.made': (c: { query: unknown }) => { const { connector } = c.query as { connector: string }; gone('made'); return { refs: ours[connector] ?? [] }; },
     'carry.run': (c: { body: unknown }): AnswerOf<'carry.run'> => { const b = c.body as Asked, n = holds.has(b.area) ? 3 : 0; runs.push(b); gone(b.area); if (b.to === 'here') here.add(b.area); if (b.to === 'back') here.delete(b.area); return { state: b.to === 'back' ? 'back' : b.to === 'here' ? 'on' : 'checked', parts: movers[b.area as Id]!.parts.map((p, i) => { const k = i ? p.id === 'plan' ? 1 : 0 : n; return { id: p.id, name: p.name, there: k, here: k }; }), stuck: 0, left: [], next: b.to === 'back' ? null : 3600, ...b.to === 'copy' ? { differs: [] } : {} } as AnswerOf<'carry.run'>; },
   });
   // (and a plan with numbers is always one there, whether or not they've chosen any: services/core/src/carry/fit-rest.ts)
@@ -24,7 +25,7 @@ async function stage({ came = false, ...o }: Parameters<typeof moving>[0] & { ca
   const fetch = w.env.GEN1!.fetch; w.env.GEN1 = { fetch: async (r, i) => { const u = new URL(typeof r === 'string' ? r : r.url); if (!u.pathname.endsWith('/pigeon/sync')) return fetch(r, i); asks.push('chat'); assert.equal(u.searchParams.get('quiet'), '1', 'it isn’t them, looking'); gone('chat'); return Response.json(chats); } };
   w.deps.connectors.push(connector({ id: 'gen1-markets', name: 'InFlite Money', kind: 'inflite', gives: 'Money', hosts: [], reads: ['money'], signIn: { how: 'none' }, pull: async () => ({ items: [], cursor: null }), tally: (async (_: { api: Api }) => { asks.push('money'); gone('money'); return { refs: [...refs] }; }) as never }));
   const list = () => w.t.ok(x.ada(), 'moves.list'), offered = async () => { const { moves, offer } = await list(); return { areas: moves.map((m) => m.id), ...offer ? { offer: offer.areas, show: offer.show } : {} }; };
-  return { ...x, holds, down, asks, runs, here, chats, refs, list, offered, rows: async (account = 'acc_ada') => rowsIn(w.env, account), real: async () => (await rowsIn(w.env, 'acc_ada')).filter((r) => r.area !== 'offer'),
+  return { ...x, holds, down, asks, runs, here, chats, refs, /** what they made here, by its name in the older one, which was given it */ ours, list, offered, rows: async (account = 'acc_ada') => rowsIn(w.env, account), real: async () => (await rowsIn(w.env, 'acc_ada')).filter((r) => r.area !== 'offer'),
     /** they open InFlite, and a moment goes by */ open: async (ms = MIN) => { await x.visit(); await x.pass(ms); }, begin: (areas: readonly Id[]) => w.t.ok(x.ada(), 'moves.begin', { body: { areas: [...areas] } }), later: (areas: Id[]) => w.t.ok(x.ada(), 'moves.later', { body: { areas } }) };
 }
 type Stage = Awaited<ReturnType<typeof stage>>;
@@ -55,6 +56,16 @@ test('somebody new, with one thing of any kind there: they’re offered all of i
 test('nothing now, and something later: it’s offered the next day they’re here, and gone from there again, it isn’t', async () => {
   const x = await stage(); await x.open(); assert.deepEqual(await x.offered(), NONE); x.old.put('gen1-calendar', 'dentist'); await x.open(HOUR); assert.deepEqual(await x.offered(), NONE); await x.pass(DAY); await x.open(); assert.deepEqual(await x.offered(), WHOLE);
   x.old.drop('gen1-calendar', 'dentist'); await x.pass(8 * DAY); await x.open(); assert.deepEqual(await x.offered(), NONE);
+});
+test('what somebody new makes here is given to the older one as well, and that’s nothing of theirs to bring', async () => {
+  const MOVES = as('ask', ALL), all = MoveId.options.filter((a) => (ALL as readonly string[]).includes(a)), x = await stage({ moves: MOVES }); await x.open(); const make = (part: typeof KINDS[number], ref: string) => { x.old.put(part, ref); (x.ours[part] ??= []).push(ref); };
+  for (const part of KINDS) make(part, `${part} made here`); x.refs.push('holding:RR.L'); x.ours['gen1-markets'] = ['holding:RR.L']; await x.pass(DAY); await x.open(); assert.deepEqual(await x.offered(), NONE); assert.deepEqual((await x.list()).unsaid, undefined, 'and that’s known');
+  // (one of theirs there beside it is, however many of ours there are)
+  x.old.put('gen1-notes', 'theirs'); await x.pass(DAY); await x.open(); assert.deepEqual(await x.offered(), { areas: all, offer: all, show: true });
+  const m = await stage({ moves: MOVES }); m.refs.push('holding:RR.L', 'cash:1'); m.ours['gen1-markets'] = ['holding:RR.L']; await m.open(); assert.deepEqual((await m.offered()).areas, all);
+  // (whoever came from there is offered it, whoever made it; and when it can't be told which is whose, nothing's decided)
+  const y = await stage({ moves: MOVES, came: true }); y.old.put('gen1-notes', 'one'); y.ours['gen1-notes'] = ['one']; await y.open(); assert.deepEqual((await y.offered()).areas, all);
+  const z = await stage({ moves: MOVES }); z.old.put('gen1-notes', 'one'); z.ours['gen1-notes'] = ['one']; z.down.set('made', () => new Refused('source_down')); await z.open(); assert.deepEqual([await z.offered().then((o) => o.areas), (await z.list()).unsaid], [[], true]);
 });
 test('an area that may move later is asked about then, whatever’s known of the others', async () => {
   const x = await stage({ moves: 'diary:ask' }); await x.open(); assert.deepEqual([await x.offered(), x.asks], [NONE, [...KINDS, 'calendars']]); x.w.env.MOVES = 'diary:ask,files:ask'; x.holds.add('files'); assert.deepEqual(await x.offered(), NONE); await x.open(); assert.deepEqual(await x.offered(), { areas: ['diary', 'files'], offer: ['diary', 'files'], show: true });

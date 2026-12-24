@@ -7,7 +7,7 @@ import { ALONE, NAME } from '../alone.ts';
 import { CallFailed, call, load, me, refresh } from '../data.ts';
 import { stands, stillYou } from '../parts/still-you.ts';
 import { listOf } from '../parts/words.ts';
-import { MOST, both } from '../screens/weather/telling.ts';
+import { MOST, TWICE, both, calledAt } from '../screens/weather/telling.ts';
 
 export interface Told { name: string; lat: number; lon: number; rain: boolean; warn: boolean }
 /** `mine`: whoever's signed in here was signed in there. `own`: nobody was, so it's this device's. Somebody else's, and those nobody can tell of, are given without where. */
@@ -34,26 +34,32 @@ export const olderHere = (): Promise<OlderHere> => look().catch(() => ({ whose: 
 /** It's known to have nothing to tell them of any more, here or anywhere: it was moved on another device of theirs, or they turned it all off. */
 export const noneLeft = (o: OlderHere): boolean => o.whose === 'mine' && !o.old && !o.places.length && !o.brief && !o.sun;
 interface Ours { id?: string; label: string; lat: number; lon: number; home?: boolean }
-const km = (a: Told, b: Ours) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180)) * 111.2;
+const km = (a: Told, b: Ours) => Math.hypot(a.lat - b.lat, (a.lon - b.lon) * Math.cos(a.lat * Math.PI / 180)) * 111.2, keyOf = (o: Ours) => o.home ? 'home' : o.id;
 /** Which place here each of those is, told as the server does (keyAt, services/core/src/weather/places.ts). `rest`: those that aren't one, which can't be told of from here. */
 export function along(there: Told[], ours: Ours[]): { rain: string[]; warn: string[]; rest: string[] } {
-  const all = there.map((p) => { const by = ours.filter((o) => (o.home || o.id) && km(p, o) <= 2).sort((a, b) => km(p, a) - km(p, b)), it = by.find((o) => o.label.trim().toLowerCase() === p.name.trim().toLowerCase()) ?? by.find((o) => o.home) ?? by[0]; return { p, key: it && (it.home ? 'home' : it.id!) }; }), of = (k: 'rain' | 'warn') => [...new Set(all.flatMap(({ p, key }) => key && p[k] ? [key] : []))];
+  const all = there.map((p) => { const by = ours.filter((o) => (o.home || o.id) && km(p, o) <= 2).sort((a, b) => km(p, a) - km(p, b)), it = by.find((o) => o.label.trim().toLowerCase() === p.name.trim().toLowerCase()) ?? by.find((o) => o.home) ?? by[0]; return { p, key: it && keyOf(it)! }; }), of = (k: 'rain' | 'warn') => [...new Set(all.flatMap(({ p, key }) => key && p[k] ? [key] : []))];
   return { rain: of('rain'), warn: of('warn'), rest: all.flatMap(({ p, key }) => key ? [] : [p.name]) };
+}
+/** What's chosen here that it doesn't list: rain and warnings each by itself, as it tells of either alone. Nothing, unless what it has is known, and where each place here is. (InFlite may tell this device of them at its own address, which can't be seen from here) */
+async function lacking(o: OlderHere, ours: Ours[]): Promise<string> {
+  if (o.whose !== 'mine' || o.old || noneLeft(o)) return ''; const { choices, places } = await call('weather.choices'), known = places.flatMap((p) => { const at = ours.find((x) => keyOf(x) === p.key); return at || !o.places.length ? [{ p, at }] : []; });
+  const of = (k: 'rain' | 'warn') => known.filter(({ p, at }) => choices[k].includes(p.key) && !o.places.some((t) => t[k] && km(t, at!) <= 2)).map(({ p }) => calledAt(p)); return both({ rain: of('rain'), warn: of('warn') });
 }
 const placesHere = async () => (await call('weather.places')).places, namesOf = (o: OlderHere) => ({ rain: o.places.filter((p) => p.rain).map((p) => p.name), warn: o.places.filter((p) => p.warn).map((p) => p.name) });
 
-/** What to say before they're told from here in its place. `gone`: rain or warnings are chosen here, and it's known to tell of neither any more. */
-export function hereSays(o: OlderHere, rest: string[], gone = false): string {
-  if (noneLeft(o)) return 'The older Weather has nothing to tell this device any more.'; const told = both(namesOf(o)), stops = [o.brief && 'its briefing', o.sun && 'its word of sun on your panels'].filter((x) => x !== false), many = rest.length > 1;
-  return [o.whose === 'another' ? 'The older Weather may still tell this device about the weather, for an account that isn’t linked to yours here. You can turn that off here.' : gone ? `The older Weather doesn’t tell this device about rain or warnings any more. It still sends only ${listOf(stops)}.` : told ? `${o.old ? 'As far as this device knows, the older Weather tells it' : 'The older Weather tells this device'} about the weather: ${told}.` : 'The older Weather may still tell this device.', 'A browser can only be told by one of them, so that stops here when you’re told from here instead.',
-    rest.length ? `Nothing would tell you about ${listOf(rest)}, as ${many ? 'those aren’t among' : 'that isn’t one of'} your places here. Save ${many ? 'them' : 'it'} first to keep that.` : told && 'You’ll be told about the same places.', !gone && stops.length > 0 && `${listOf(stops).replace('its', 'Its')} ${stops.length > 1 ? 'stop' : 'stops'} here too.`].filter(Boolean).join(' ');
+/** What to say before they're told from here in its place. `lacks`: what's chosen here that it's known not to tell of. With none of its own to tell of either, that was moved, and only what's left of it is still sent. */
+export function hereSays(o: OlderHere, rest: string[], lacks = ''): string {
+  if (noneLeft(o)) return 'The older Weather has nothing to tell this device any more.'; const told = both(namesOf(o)), stops = [o.brief && 'its briefing', o.sun && 'its word of sun on your panels'].filter((x) => x !== false), many = rest.length > 1, gone = !!lacks && !told;
+  return [o.whose === 'another' ? 'The older Weather may still tell this device about the weather, for an account that isn’t linked to yours here. You can turn that off here.' : gone ? `The older Weather doesn’t tell this device about rain or warnings any more. It still sends only ${listOf(stops)}.` : told ? `${o.old ? 'As far as this device knows, the older Weather tells it' : 'The older Weather tells this device'} about the weather: ${told}.` : 'The older Weather may still tell this device.', lacks && `It doesn’t tell this device about these, though you’ve chosen them here: ${lacks}. They’d come once you’re told from here.`,
+    'When you’re told from here instead, the older Weather stops telling this device.', (o.whose === 'mine' || o.whose === 'unsure') && TWICE,
+    rest.length ? `Nothing here would tell you about ${listOf(rest)}, as ${many ? 'those aren’t among' : 'that isn’t one of'} your places here. Save ${many ? 'them' : 'it'} first to keep that.` : told && 'You’ll be told about the same places.', !gone && stops.length > 0 && `${listOf(stops).replace('its', 'Its')} ${stops.length > 1 ? 'stop' : 'stops'} with it.`].filter(Boolean).join(' ');
 }
 /** Everything that would stop here and not come from here, in one word to be told by; '' when that's nothing. */
 const losing = (o: OlderHere, rest: string[]) => rest.length || o.brief || o.sun ? JSON.stringify([me.peek()?.account, rest, o.brief, o.sun]) : '';
 /** That, with what it says would be lost, for `agree`; and whether it's somebody else's, which can be turned off there and then. */
 export async function saysHere(): Promise<{ said: string; lost: string; another: boolean }> {
-  const o = await olderHere(), rest = o.places.length ? along(o.places, await placesHere()).rest : [], gone = o.whose === 'mine' && !o.old && !o.places.length && (o.brief || o.sun) && await call('weather.choices').then(({ choices: { rain, warn } }) => rain.length + warn.length > 0, () => false);
-  return { said: hereSays(o, rest, gone), lost: losing(o, rest), another: o.whose === 'another' };
+  const o = await olderHere(), ours = o.places.length ? await placesHere() : [], { rest } = along(o.places, ours), lacks = await lacking(o, ours).catch(() => '');
+  return { said: hereSays(o, rest, lacks), lost: losing(o, rest), another: o.whose === 'another' };
 }
 let agreed = '';
 /** They've pressed, having been told that this much would be lost: the next `bringAlong` ends nothing more than that. */

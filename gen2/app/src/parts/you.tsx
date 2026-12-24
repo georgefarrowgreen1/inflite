@@ -1,5 +1,5 @@
 // Changing what InFlite knows about the person themselves, and whether this device is notified. For joining and settings.
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Card, Field, Line, Row, Rows, Stack, Switch, Text, say } from '@inflite/ui';
 import type { BodyOf } from '@inflite/contract';
 import { call, kept, load, me, online, refresh, useRoute } from '../data.ts';
@@ -34,7 +34,9 @@ export function ThisDevice({ of }: { of: ReturnType<typeof useNotifying> }) {
 }
 /** At Weather's own address, while the older Weather has the one address this browser can be told things at. What would stop is said first, and until that's known it can't be asked for. `doing` is ThisDevice's, which has what went wrong to say once this has gone. */
 function ByOlder({ turn, doing }: Pick<ReturnType<typeof useNotifying>, 'turn'> & { doing: Doing }) {
-  const [is, set] = useState<{ said: string; lost: string; another: boolean } | null>(null), yes = online.value, older = () => load.quietly(() => import('../left/weather.ts')), look = () => { void older().then((w) => w.saysHere()).then(set, () => {}); }; useEffect(() => { if (yes) look(); }, [yes]);
+  const [is, set] = useState<{ said: string; lost: string; another: boolean } | null>(null), yes = online.value, nth = useRef(0), older = () => load.quietly(() => import('../left/weather.ts')), look = () => { const n = ++nth.current; void older().then((w) => w.saysHere()).then((x) => { if (n === nth.current) set(x); }, () => {}); };
+  // (what's chosen here and not told of is said too, and the switches for that are in the same sheet)
+  const on = useRoute('weather.choices', {}, { fresh: 60e3 }).data?.choices, chosen = on && JSON.stringify([on.rain, on.warn]); useEffect(() => { if (yes) look(); }, [yes, chosen]);
   // (what they've been told would be lost is all that is: anything more is said first, and asked again)
   const here = () => void doing.run(async () => { (await older()).agree(is!.lost); await turn(true); }).then((r) => { if (!r.ok) look(); }), off = () => void doing.run(async () => { const n = await notices(); await n.olderStops(); stands.value = await n.notifying(); say('This device won’t be told any more'); });
   return <Stack gap={2}><Banner action={<Line gap={2}><Button disabled={!is || !!doing.busy} onClick={here}>Tell me here instead</Button>{is?.another && <Button kind="plain" disabled={!!doing.busy} onClick={off}>Turn them off</Button>}</Line>}>{is?.said ?? notifyingSaid('older')}</Banner><Trouble of={doing.error} /></Stack>;

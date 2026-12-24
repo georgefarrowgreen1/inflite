@@ -177,13 +177,14 @@ function likeness(o: Row, news: Row[], own: string): Row | undefined {
   return all.find((n) => n.starts === o.starts && n.all_day === o.all_day) ?? repeats.findLast((n) => at(n) <= at(o)) ?? repeats[0];
 }
 
-export const homeViews: Pick<Handlers<'core', Env>, 'source.move' | 'source.back' | 'source.homes' | 'source.mark' | 'source.missing' | 'source.carry' | 'moves.aside'> = {
+export const homeViews: Pick<Handlers<'core', Env>, 'source.move' | 'source.back' | 'source.homes' | 'source.made' | 'source.mark' | 'source.missing' | 'source.carry' | 'moves.aside'> = {
   'source.move': move, 'source.back': back, 'source.carry': carry,
   'moves.aside': async (c) => ({ items: c.params.id === 'money' ? await asideOf(c) : [] }),
   async 'source.homes'(c) { const { results } = await c.env.DB.prepare('SELECT part, at, back, was FROM homes WHERE account = ?1 AND back IS NULL ORDER BY part').bind(c.actor.account).all<Home & { part: string }>(), was = new Map(results.map((h) => [h.part, JSON.parse(h.was) as Record<string, unknown>])), money = results.find((h) => h.part === MARKETS);
     // (and of investments, how much going back now would set aside, to be said before they press it)
     if (money) { const { aside, ...rest } = was.get(MARKETS)!, made = (await c.env.DB.prepare(`SELECT i.* ${MADE}`).bind(c.actor.account, 'money', money.at, +c.now, 0).all<Row>()).results.filter((r) => gen1For(r) === MARKETS); was.set(MARKETS, { ...rest, written: await writtenHere(c.env.DB, c.actor.account, aside as Asides | undefined, made) }); }
     return { homes: results.map((h) => ({ part: h.part, at: new Date(h.at).toISOString(), was: was.get(h.part)! })) }; },
+  async 'source.made'(c) { const { results } = await c.env.DB.prepare("SELECT i.ref FROM items i WHERE i.owner = ?1 AND i.source = ?2 AND i.ref IS NOT NULL AND EXISTS (SELECT 1 FROM journal j WHERE j.item = i.id AND j.did = 'made' AND j.by <> 'connector')").bind(c.actor.account, c.query.connector).all<{ ref: string }>(); return { refs: results.map((r) => r.ref) }; },
   async 'source.mark'(c) {
     const { connector, marks } = c.body, db = c.env.DB, list = JSON.stringify(marks), set = (table: string, owner: string) => db.prepare(`UPDATE ${table} SET mark = json_set(${table}.mark, '$.u', json_extract(m.value, '$[2]')) FROM json_each(?3) m WHERE ${table}.${owner} = ?1 AND ${table}.source = ?2 AND ${table}.ref = json_extract(m.value, '$[0]') AND json_extract(${table}.mark, '$.u') = json_extract(m.value, '$[1]')`).bind(c.actor.account, connector, list);
     // (wherever it lives by now: an item that's gone back is known by its own mark again)

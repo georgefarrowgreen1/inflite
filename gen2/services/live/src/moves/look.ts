@@ -37,9 +37,13 @@ export const signedOut = (e: unknown) => e instanceof SignedOut || e instanceof 
 export async function calendarsThere(api: Api): Promise<{ id: string; name: string; provider?: string }[]> {
   const r = await api.gen1('/api/account/today/organise/calendars'); if (r.status === 401) throw new Refused('source_signed_out'); const b = r.ok ? await r.json().catch(() => null) as { calendars?: { id: string; name: string; provider?: string }[] } | null : null; if (!Array.isArray(b?.calendars)) throw down(); return b.calendars;
 }
+/** For somebody whose account there was only made for them: all that's there of this was made here, and given to it since (gen1For, in core's store.ts), so there's nothing to bring. */
+export async function onlyOurs(h: Hands, actor: Actor, connector: string, there: () => Promise<string[]>): Promise<boolean> {
+  if (!actor.gen1made) return false; const ours = new Set((await asking(h.env.CORE, { ...actor, via: 'connector' }, 'source.made', { query: { connector } })).body.refs); return ours.size > 0 && (await there()).every((ref) => ours.has(ref));
+}
 /** What they've disconnected is there all the same. More than one ask can count isn't nothing; and what one part can't say hides nothing that another does. */
 export async function diaryBare(h: Hands, actor: Actor, parts: readonly { id: string }[]): Promise<boolean> {
-  const few = parts.map(({ id }) => async () => await h.d.older!.few((await h.open(id, actor)).api, id) === 0), wrong: unknown[] = [];
+  const few = parts.map(({ id }) => async () => { const { api } = await h.open(id, actor); return await h.d.older!.few(api, id) === 0 || await onlyOurs(h, actor, id, async () => (await h.d.older!.there(api, id)).refs.map(([ref]) => ref)); }), wrong: unknown[] = [];
   for (const none of [...few, async () => !(await calendarsThere((await h.open('gen1-calendar', actor)).api)).length]) try { if (!await none()) return false; } catch (e) { h.signal.throwIfAborted(); if (signedOut(e)) throw e; wrong.push(e); }
   if (wrong.length) throw wrong[0]; return true;
 }
