@@ -1,14 +1,14 @@
 // Everything of someone's Fitness but the activities: numbers, nights, what they've chosen, their own workouts, goals, races and
 // what was asked of them. It's read and kept whole before the switch, and `made` says what it becomes here, writing nothing,
 // so that both sides can be counted while there's still time to say what wouldn't come.
-import { FitSettings, Workout, Went, type Goal, type NumberEntry, type NumberName, type Race, type UnitsKept } from '@inflite/contract';
+import { FitSettings, Refused, Workout, Went, type Goal, type NumberEntry, type NumberName, type Race, type UnitsKept } from '@inflite/contract';
 import { oldDay, session, workoutById, workoutFromId } from '@inflite/fit';
 import { hashText, together } from '@inflite/server';
 import { FRESH } from '../fitness/settings.ts';
 import { bytes } from '../store.ts';
 import { clip, count } from '../views/say.ts';
 import { addDays, dayAt } from '../views/when.ts';
-import type { Go } from './fit-copy.ts';
+import { onlyThis, type Go } from './fit-copy.ts';
 import { blank, keep, moreOf, rawOf, rowsOf, type Counted } from './fit-rows.ts';
 import { askedThere, savedThere, socialThere, trialThere, trialsThere, type Asked1, type Me, type OldNight, type OldOffer, type OldState, type OldTime, type OldWorkout, type Trial } from './fit-there.ts';
 import { hands } from './hands.ts';
@@ -21,6 +21,19 @@ export interface Rest { set: Kept1; nights: { garmin: OldNight[]; health: OldNig
 export const KINDS = ['settings', 'nights', 'times', 'prescriptions', 'trial', 'social', 'route', 'outing'];
 const byDay = (was: OldNight[], now: OldNight[]) => [...new Map([...was, ...now].map((n) => [n.day, n])).values()].sort((a, b) => a.day < b.day ? -1 : 1);
 
+/** The row that stands for a planned route it can't be asked about, though it answers for everything else. */
+export const UNSAID = 'unsaid', NOT_SAID = 'The older InFlite didn’t say whether there’s a planned route. It’s asked again by itself.', ASKS = 5;
+/** The route they have planned there. A few goes at asking, and then nothing else waits to hear: it's one that can't be brought, and says so until it can be asked again. */
+async function routeThere(g: Go, had: Carried[]): Promise<Carried[]> {
+  const { c, db } = g; let route: Awaited<ReturnType<typeof hands.route.readRoute>>; try { route = await hands.route.readRoute(c); } catch (e) {
+    if (!(e instanceof Refused && e.code === 'not_found') && !await onlyThis(c, e, g.now)) throw e; const was = had.find((x) => x.ref === UNSAID), row = { ...(was ?? blank(c, 'route', UNSAID, {})), tries: (was?.tries ?? 0) + 1, at: g.now };
+    if (row.tries < ASKS) { await together(db, keep(db, g.me, [{ ...row, state: 'found', error: null }])); throw new Refused('source_down'); }
+    // (what it said of it before still stands)
+    const said = had.filter((x) => x.ref !== UNSAID); return said.length ? said : [{ ...row, state: was?.state === 'left' ? 'left' : 'stuck', error: NOT_SAID }];
+  }
+  if (!route) return []; const r = had.find((x) => x.ref === route.ref && x.part === route.version), to = hands.route.checkRoute(route.raw); return [{ ...(r ?? blank(c, 'route', route.ref, route.raw, { part: route.version })), ...('say' in to ? { state: r?.state === 'left' ? 'left' as const : 'stuck' as const, error: to.say } : { state: 'copied' as const, error: null }) }];
+}
+
 /** All of it, asked for afresh, and kept in place of what was. What it only has for sixty days is added to what it had when it was last asked. */
 export async function readRest(g: Go, me: Me): Promise<void> {
   const { c, db } = g, had = await rowsOf(db, g.me, KINDS), one = <T>(kind: string) => { const r = had.find((x) => x.kind === kind); return r ? rawOf<T>(r) : undefined; }, rows: Carried[] = [];
@@ -31,7 +44,7 @@ export async function readRest(g: Go, me: Me): Promise<void> {
     const ref = `trial:${t.key.join(':')}`, was = had.find((r) => r.ref === ref), more = JSON.stringify({ revision: t.revision }); if (was && was.more === more) { rows.push(was); continue; }
     let value = await trialThere(c, t.key) as Record<string, unknown> | null; if (value && bytes(JSON.stringify(value)) > 1_500_000) value = { ...value, coords: [] }; rows.push(blank(c, 'trial', ref, { key: t.key, value: value ?? {} } satisfies Trial1, { more }));
   }
-  const route = await hands.route.readRoute(c); if (route) { const r = had.find((x) => x.kind === 'route' && x.ref === route.ref && x.part === route.version); const to = hands.route.checkRoute(route.raw); rows.push({ ...(r ?? blank(c, 'route', route.ref, route.raw, { part: route.version })), ...('say' in to ? { state: r?.state === 'left' ? 'left' as const : 'stuck' as const, error: to.say } : { state: 'copied' as const, error: null }) }); }
+  rows.push(...await routeThere(g, had.filter((x) => x.kind === 'route')));
   // (one that was brought before, and that they've no longer said yes to there, isn't brought again)
   const outs = await hands.outings.readOutings(c), were = had.filter((x) => x.kind === 'outing'); rows.push(...outs.map((r) => onto(r, were.find((x) => x.ref === r.ref))), ...were.filter((x) => (x.item ?? x.out) !== null && !outs.some((r) => r.ref === x.ref)).map((x) => ({ ...x, state: 'left' as const })));
   const now = new Set(rows.map((r) => `${r.ref}\n${r.part}`)), over = had.filter((r) => !now.has(`${r.ref}\n${r.part}`) && r.out === null && r.item === null);

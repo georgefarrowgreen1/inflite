@@ -116,12 +116,16 @@ async function bring(g: Go, r: Carried): Promise<void> {
 }
 /** The older one isn't well, or isn't answering: that's no fault of the ride's, and everything waits for it. */
 export const itsFault = (e: unknown) => e instanceof Refused && ['source_down', 'source_signed_out', 'slow_down', 'changed_elsewhere', 'busy'].includes(e.code);
+/** Or it's well, and it's only this that it can't give: it still says who they are. Then nothing else waits for it, and it's tried again by itself. */
+export const onlyThis = async (c: C, e: unknown, since: number): Promise<boolean> => e instanceof Refused && e.code === 'source_down' && await meThere(c, since).then(() => true, () => false);
 /** As many as there's time for. Gives how many are still to do now. */
 export async function copies(g: Go): Promise<number> {
   const { db, me } = g, due = `AND state = 'found' AND at <= ?3`, all = await rowsOf(db, me, ['activity'], `${due} ORDER BY there DESC LIMIT ${MANY}`, g.now), one = async (r: Carried) => {
     try { await bring(g, r); } catch (e) {
-      if (itsFault(e)) throw e; if (!(e instanceof Differs) && !(e instanceof Refused)) broke('carry.fitness', e); const wait = WAITS[r.tries];
-      await together(db, keep(db, me, [{ ...r, tries: r.tries + 1, state: wait === undefined ? 'stuck' : 'found', error: e instanceof Differs ? DIFFERS : e instanceof Refused && e.code === 'not_found' ? 'isn’t there any more' : 'couldn’t be kept here', at: g.now + (wait ?? 0) }]));
+      const only = itsFault(e) && await onlyThis(g.c, e, g.now); if (itsFault(e) && !only) throw e; if (!(e instanceof Differs) && !(e instanceof Refused)) broke('carry.fitness', e); const wait = WAITS[r.tries];
+      await together(db, keep(db, me, [{ ...r, tries: r.tries + 1, state: wait === undefined ? 'stuck' : 'found', error: e instanceof Differs ? DIFFERS : e instanceof Refused && e.code === 'not_found' ? 'isn’t there any more' : only ? 'couldn’t be opened there' : 'couldn’t be kept here', at: g.now + (wait ?? 0) }]));
+      // (the first time, it may be stumbling over more than this one, so it's left alone for a moment)
+      if (only && !r.tries) throw e;
     }
   };
   const small = all.filter((r) => rawOf<Act>(r).size <= SMALL), large = all.filter((r) => rawOf<Act>(r).size > SMALL); let stop: unknown;

@@ -33,3 +33,28 @@ test('one that was left behind for a stretch missing is looked at again once a d
     s.wait(24 * HOUR); assert.ok(!gap(await s.carry('here'))); for (let i = 0; i < 3; i++) { s.wait(24 * HOUR); await s.carry('here'); } assert.deepEqual((await s.saved()).map((r) => r.title), [own ? 'My own' : 'Café <b>ride</b>, 48 km']); assert.equal((await s.alive()).length, rides, 'and nothing’s put in their diary for it');
   }
 });
+
+/** What's asked for by an address that ends so can't be had, though the rest can. `as`: what's said in its place, or that it breaks off. */
+const only = (s: Stage, end: string, as: number | 'breaks') => { const fetch = s.env.GEN1!.fetch; let bad = true; s.env.GEN1!.fetch = async (r, i) => { if (!bad || !new URL(String(r)).pathname.endsWith(end)) return fetch(r, i); return as === 'breaks' ? new Response(new ReadableStream({ start(c) { c.enqueue(new Uint8Array(40)); }, pull(c) { c.error(new Error('Network connection lost.')); } })) : Response.json({ error: 'No.' }, { status: as }); }; return () => { bad = false; }; };
+/** As live asks: one that says it's down is asked again a little later. `n`: how often it was. */
+const patient = async (s: Stage, want: string, without = false) => { let n = 0; for (let i = 0; i < 400; i++) try { const a = await s.carry('here', { without }); if (a.state === want && (a.state === 'on' || a.stuck)) return { a, n }; s.wait(Math.max(1, a.next ?? 60) * 1000); } catch (e) { if (!/source_down/.test((e as Error).message)) throw e; n++; s.wait(HOUR / 20); } return assert.fail('it never got there'); };
+test('one the older one can’t say anything of, though it answers for the rest, is asked for five times, and then holds nothing up: it’s said, and comes once it can', async () => {
+  for (const as of [500, 404, 'breaks'] as const) {
+    const s = await whose('maya'), well = only(s, '/routes/plan', as), SAYS = /didn’t say whether there’s a planned route/, { a, n } = await patient(s, 'checked'); assert.equal(n, 4, String(as)); assert.equal(a.stuck, 1); assert.match(a.left.join(' '), SAYS); assert.deepEqual(a.parts.find((p) => p.id === 'route'), { id: 'route', name: 'Planned route', there: 1, here: 0 });
+    const { a: b } = await patient(s, 'on', true); assert.match(b.left.join(' '), SAYS); assert.equal((await s.saved()).length, 0);
+    // (nor does it keep back what's new there)
+    s.wait(HOUR); await s.add(s.state, 'maya', { id: 'g777', start: s.now() - 2 * HOUR, secs: 1800, watts: 150, beats: 130, sport: 'ride', kind: 'fit', name: 'Since then' }); const c = await s.carry('here'); assert.match(c.left.join(' '), SAYS); assert.ok((await s.alive()).some((r) => r.title === 'Since then'), String(as));
+    well(); s.wait(HOUR); assert.doesNotMatch((await s.carry('here')).left.join(' '), SAYS); assert.equal((await s.saved()).length, 1); s.wait(24 * HOUR); await s.carry('here'); assert.equal((await s.saved()).length, 1);
+  }
+});
+test('a stumble over it is only that: it comes with the rest, and with its ride', async () => { const s = await whose('maya'), well = only(s, '/routes/plan', 500); await assert.rejects(s.until('copy', 'checked'), /source_down/); well(); await s.until('here', 'on'); assert.equal((await s.saved()).length, 1); });
+test('a ride whose file the older one can’t give, though it answers for the rest, holds up no other: it’s tried again as any is, then said, and it comes once it can', async () => {
+  for (const as of [500, 'breaks'] as const) {
+    const s = await whose('maya'), acts = s.state.list<{ id: string; name: string }>('act/maya/').map(([, a]) => a), bad = acts[0]!, well = only(s, `/acts/${bad.id}`, as), tries = () => s.one<number>(`SELECT tries FROM carried WHERE ref = '${bad.id}'`); let { a, n } = await patient(s, 'checked'); assert.equal(n, 1, 'the rest is stopped for it only once'); assert.equal(a.stuck, 1); assert.ok(await tries() >= 6); assert.match(a.left.join(' '), /1 activity couldn’t be brought/); assert.equal((await s.alive()).length, 0);
+    ({ a } = await patient(s, 'on', true)); assert.match(a.left.join(' '), /1 activity couldn’t be brought, and stayed behind/); const had = (await s.alive()).length;
+    // (one that's new there, and can't be had either, keeps none back that's newer)
+    for (const [id, h] of [['g771', 5], ['g772', 3]] as const) await s.add(s.state, 'maya', { id, start: s.now() - h * HOUR, secs: 1800, watts: 150, beats: 130, sport: 'ride', kind: 'fit', name: id }); const also = only(s, '/acts/g771', as); s.wait(HOUR); await s.carry('here'); assert.equal((await s.alive()).length, had + 1, String(as));
+    well(); also(); for (let i = 0; i < 3; i++) { s.wait(24 * HOUR); a = await s.carry('here'); } assert.doesNotMatch(a.left.join(' '), /couldn’t be brought/); assert.equal((await s.alive()).length, had + 3);
+  }
+});
+test('while the older one is away altogether, that’s no ride’s fault: none is counted as tried', async () => { const s = await whose('maya'), fetch = s.env.GEN1!.fetch; let off = false; s.env.GEN1!.fetch = async (r, i) => { if (String(r).includes('/acts/')) off = true; return off ? new Response('no', { status: 503 }) : fetch(r, i); }; for (let i = 0; i < 8; i++) { await assert.rejects(s.carry('copy'), /source_down/); s.wait(HOUR); } assert.equal(await s.one('SELECT max(tries) FROM carried'), 0); });

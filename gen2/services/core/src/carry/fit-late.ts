@@ -13,9 +13,9 @@ import { sayChanged } from '../words.ts';
 import { count, dayName, weekdayName } from '../views/say.ts';
 import { dayAt, daysFrom } from '../views/when.ts';
 import { onlyHere } from './fit-back.ts';
-import { behindSaid, inside, itsFault, late, nameOf, numbersOf, uncopy, type Go } from './fit-copy.ts';
+import { behindSaid, inside, itsFault, late, nameOf, numbersOf, onlyThis, uncopy, type Go } from './fit-copy.ts';
 import { AREA, DAY, HOUR, MIN, blank, drop, hidden, keep, mark, rawOf, rowsOf, type ActMore } from './fit-rows.ts';
-import { rowsSaid, staying, restOf, unitsOf, type Kept1 } from './fit-rest.ts';
+import { UNSAID, rowsSaid, staying, restOf, unitsOf, type Kept1 } from './fit-rest.ts';
 import { chores } from './fit-switch.ts';
 import { fileThere, meThere, reviewThere, type Act, type OldOuting, type OldState } from './fit-there.ts';
 import { makeRoom, nightsSince, noteWaiting, takeWaiting } from './fit-wait.ts';
@@ -61,7 +61,7 @@ export async function lookLate(g: Go): Promise<Answer> {
   // (one began before another out of the same file, so that a file with several in it is read by the first of them)
   const left = await rowsOf(db, me, ['activity', 'waiting'], "AND state = 'found' AND at <= ?3 ORDER BY length(ref), there", g.now); for (const r of left) {
     if (late(g)) { short = true; break; } try { await together(db, keep(db, me, [await (r.kind === 'waiting' ? takeWaiting : late1)(g, r)])); } catch (e) {
-      if (e instanceof Refused && e.code !== 'not_found' && e.code !== 'cannot') throw e; if (!(e instanceof Refused) && (e as Error).message !== 'differs') broke('carry.fitness.late', e); const wait = WAITS[r.tries]; await together(db, keep(db, me, [{ ...r, tries: r.tries + 1, state: wait === undefined ? 'stuck' : 'found', error: (e as Error).message.slice(0, 200), at: g.now + (wait ?? 0) }])); }
+      if (e instanceof Refused && e.code !== 'not_found' && e.code !== 'cannot' && !await onlyThis(c, e, g.now)) throw e; if (!(e instanceof Refused) && (e as Error).message !== 'differs') broke('carry.fitness.late', e); const wait = WAITS[r.tries]; await together(db, keep(db, me, [{ ...r, tries: r.tries + 1, state: wait === undefined ? 'stuck' : 'found', error: (e as Error).message.slice(0, 200), at: g.now + (wait ?? 0) }])); }
   }
   if (!short) await behindAgain(g, there); if (!short) await mark(db, me, { looked: g.now, error: null, tries: 0 }).run(); next = Math.min(next, await chores(g)); return { ...await saidLate(g), next: short ? 1 : next };
 }
@@ -79,7 +79,9 @@ async function behindAgain(g: Go, there: ReadonlySet<string> | null): Promise<vo
 const AWAY = 'isn’t there any more';
 /** Another route planned there, and outings said yes to there since. */
 async function others(g: Go): Promise<void> {
-  const { c, db, me, kept } = g, write = async (b: { writes: Write[]; rows: Carried[] }) => { await commit(db, b.writes, [...unmade(db, b.writes), ...keep(db, me, b.rows)]); for (const w of b.writes) c.touch(w.now.space, 'items', w.now.seq); }; await steadily(async () => { const b = await hands.route.laterRoute(c, await rowsOf(db, me, ['route'])); if (b) await write({ writes: b.writes, rows: [b.row] }); }, busy);
+  const { c, db, me, kept } = g, write = async (b: { writes: Write[]; rows: Carried[] }) => { await commit(db, b.writes, [...unmade(db, b.writes), ...keep(db, me, b.rows)]); for (const w of b.writes) c.touch(w.now.space, 'items', w.now.seq); };
+  // (if only this can't be asked, everything else comes all the same)
+  try { await steadily(async () => { const had = await rowsOf(db, me, ['route']), b = await hands.route.laterRoute(c, had.filter((r) => r.ref !== UNSAID)); if (b) await write({ writes: b.writes, rows: [b.row] }); if (had.some((r) => r.ref === UNSAID)) await together(db, drop(db, had.filter((r) => r.ref === UNSAID))); }, busy); } catch (e) { if (!(e instanceof Refused && e.code === 'not_found') && !await onlyThis(c, e, g.now)) throw e; }
   const now = await hands.outings.readOutings(c), had = await rowsOf(db, me, ['outing']), fresh = now.flatMap((r) => { const was = had.find((x) => x.ref === r.ref); return was && was.state !== 'left' ? [] : [onto(r, was)]; }); if (fresh.length) await steadily(async () => write(await hands.outings.bringOutings(c, fresh)), busy);
   const off = had.filter((r) => r.state === 'here' && r.there > g.now && !now.some((x) => x.ref === r.ref)).map((r) => r.ref); if (j(off) !== j(kept.off ?? [])) { if (off.length) kept.off = off; else delete kept.off; await mark(db, me, { kept }).run(); }
 }

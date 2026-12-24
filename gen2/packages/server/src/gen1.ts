@@ -16,7 +16,7 @@ export async function gen1Fetch(env: Gen1Env, actor: Actor | null, host: Gen1Hos
   catch { throw new Refused('source_down'); }
 }
 export async function gen1Json<T>(env: Gen1Env, actor: Actor | null, host: Gen1Host, path: string, init?: RequestInit): Promise<T> {
-  const r = await gen1Fetch(env, actor, host, path, init), text = await r.text(); let b: { error?: string; field?: string } | null = null; try { b = JSON.parse(text); } catch { /* not JSON: an outage page */ }
+  const r = await gen1Fetch(env, actor, host, path, init), text = await r.text().catch((): never => { throw new Refused('source_down'); }); let b: { error?: string; field?: string } | null = null; try { b = JSON.parse(text); } catch { /* not JSON: an outage page */ }
   if (r.ok && b !== null) return b as T;
   if (r.status === 401) throw new Refused('source_signed_out'); if (r.status === 404) throw new Refused('not_found'); if (r.status === 409) throw new Refused('changed_elsewhere', b?.error); if (r.status === 429) throw new Refused('slow_down', b?.error, { retry: 60 });
   if (r.status >= 400 && r.status < 500 && b?.error) throw new Refused('cannot', b.error, { field: b.field });
