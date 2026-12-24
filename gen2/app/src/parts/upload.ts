@@ -1,6 +1,6 @@
 // A file of any size on its way into the Library. It's here and not in ../data.ts, as nothing that's drawn first sends one.
 import type { Item } from '@inflite/contract';
-import { CallFailed, call, changes, failed, flushItems, items, online, pause } from '../data.ts';
+import { CallFailed, call, changes, failed, flushItems, items, me, online, pause } from '../data.ts';
 import type { Far, To } from './files-going.ts';
 
 /** Until there's a connection again, or a moment has passed in case nobody noticed there is. */
@@ -11,9 +11,10 @@ const reconnected = (signal?: AbortSignal) => new Promise<void>((ok) => {
  *  waiting for a connection: it stays where it was, and carries on by itself. `far`: where it had got to before InFlite was closed,
  *  whose `note` is told each step as it's done. */
 export async function upload(file: File, to: To = {}, told: (done: number, paused: boolean) => void = () => {}, signal?: AbortSignal, far?: Far & { note(p: Partial<Far>): Promise<void> }): Promise<Item> {
-  let sent = 0, paused = false; const say = (p = paused) => { paused = p; told(file.size ? sent / file.size : 1, p); };
+  const whose = me.peek()?.account; let sent = 0, paused = false; const say = (p = paused) => { paused = p; told(file.size ? sent / file.size : 1, p); };
   const send = async <T>(go: () => Promise<T>): Promise<T> => {
-    for (let tries = 0, lost = 0, on = online.peek(); ; on = online.peek()) try { const r = await go(); if (paused) say(false); return r; }
+    // (it may have waited a while, and whoever's here by then isn't who chose it)
+    for (let tries = 0, lost = 0, on = online.peek(); ; on = online.peek()) if (me.peek()?.account !== whose) throw new CallFailed('signed_out'); else try { const r = await go(); if (paused) say(false); return r; }
     catch (e) {
       const f = failed(e); if (signal?.aborted) throw e;
       // (lost again though everything else gets through, as on a connection that drops whatever's large: it's left longer each time, or it'd be sent over and over)
