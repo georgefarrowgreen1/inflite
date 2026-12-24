@@ -115,22 +115,30 @@ const CHANGED: [string[], string[], string][] = [
 test('each screen has what the older one has, or it’s known why not', { skip, timeout: 400_000 }, async () => {
   const { older, ours } = await both(async (which) => {
     const x = await open(which, { route: { id: 'riviera', dir: 1 } }), { p } = x, press = pressIn(p), all: Record<string, string[]> = {}; let riding = false;
-    // (how far they've got by then is the browser's own time, so a distance isn't compared here)
-    const see = async (n: string, f?: () => Promise<unknown>, back = false) => { await f?.(); await p.waitForTimeout(600); /* (on a slow machine the ride's controls can be asleep again by now) */ if (riding) for (let i = 0; i < 20 && !(await names(p)).includes('button Pause'); i++) { await wake(p); await p.waitForTimeout(100); } all[n] = (await names(p)).map((y) => y.replace(/\d+(\.\d+)? k?m\b/g, 'so far')); if (back) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); } };
+    // (all by the page's own clock, as above: by the machine's, a slow one's trainer was taken for lost partway, and the ride was put up again with its controls out)
+    await p.clock.pauseAt(new Date('2026-06-10T10:01:00Z')); const tick = async (ms: number) => { for (let i = 0; i < ms; i += 100) await p.clock.runFor(100); };
+    // (read once it's the same for a second. While they're riding no time goes by for it, so both have ridden as long. How far they've got, and who's near by then, aren't compared here. What's fading out counts as gone: that's by the machine's time)
+    const see = async (n: string, f?: () => Promise<unknown>, back = false) => {
+      await f?.(); await tick(600); let is: string[] = []; for (let i = 0, same = 0; i < 100 && same < 8; i++) { await p.evaluate(() => document.getAnimations().forEach((a) => { if (a instanceof CSSTransition) a.finish(); })); const now = (await names(p)).map((y) => y.replace(/\d+(\.\d+)? k?m\b/g, 'so far').replace(/^(select Nearby cyclist: ).*/, '$1whoever is')); same = String(now) === String(is) ? same + 1 : 0; is = now; if (!riding) await tick(100); await p.waitForTimeout(120); }
+      all[n] = is; if (back) { await p.keyboard.press('Escape'); await tick(300); } };
+    // (put as it's wanted, not only pressed: each button says whether what it opens is out)
+    const out = async (n: string | RegExp, want: boolean) => { const at = p.locator('dialog[open]').last().getByRole('button', { name: n, exact: typeof n === 'string' }).last(); if (await at.getAttribute('aria-expanded') !== String(want)) await tapIn(p)(n); await tick(200); assert.equal(await at.getAttribute('aria-expanded'), String(want), `${which}: ${n}`); };
     await see('Ride'); await see('Choose a route', () => press('Change route'), true); await see('3D preview', () => press(/^3D preview/)); await press('Done'); await see('Guided setup', () => press(/^Guided setup/)); await press('Skip guide');
     await see('Routes', () => press(/^Routes & GPX/)); await see('Challenges', () => press(/^Challenges/)); for (const n of ['Grand Tour', 'Climbs', 'Tours', 'Passport']) await see(n, () => press(n));
     const ways = p.locator('dialog[open] label').filter({ hasText: /^Ride with/ }).locator('select').first(); for (const v of (await ways.locator('option').evaluateAll((o) => o.map((e) => (e as HTMLOptionElement).value))).sort()) await see(`Ride with: ${v}`, () => ways.selectOption(v)); await ways.selectOption('solo');
     await see('Watch live', () => press(/^Watch live/)); await press('Back to ride');
     await see('Garage', async () => { await press('Garage'); await openAll(p); }); await see('Rider setup', async () => { await press('Rider setup'); await openAll(p); }); await see('Devices', async () => { await press('Devices'); await openAll(p); });
     await see('A trainer', async () => { await press(/^Smart trainer/); await p.getByText(/^Pretend trainer/).first().waitFor(); await openAll(p); }); await see('Display', async () => { await press('Display'); await openAll(p); });
-    await see('Riding', async () => { await press(which === 'new' ? 'Ride' : 'Start ride'); await p.locator('dialog.rr-world').waitFor(); await p.waitForTimeout(9000); await wake(p); riding = true; });
-    for (const n of ['Ride controls', 'Riders', 'Keyboard shortcuts', 'Toggle route map']) { await wake(p); await see(n, () => tapIn(p)(n)); await wake(p); await tapIn(p)(n === 'Toggle route map' ? /^(Toggle route|Close) map$/ : n); }
+    await see('Riding', async () => { await press(which === 'new' ? 'Ride' : 'Start ride'); await p.locator('dialog.rr-world').waitFor(); await tick(9000); await out('Ride controls', true); riding = true; }); assert.ok(all.Riding!.includes('button Pause'));
+    await see('Ride controls', () => out('Ride controls', false)); await out('Ride controls', true);
+    for (const [n, by] of [['Riders', 'Riders'], ['Keyboard shortcuts', 'Keyboard shortcuts'], ['Toggle route map', /^(Toggle route|Close) map$/]] as const) { await see(n, () => out(by, true)); await out(by, false); }
     riding = false; await see('Paused', () => stop(x)); await see('Finish', async () => { await press('Finish'); await openAll(p); }); await see('Discard', () => press('Discard ride')); await x.close(); return all;
   });
   assert.deepEqual(Object.keys(ours), Object.keys(older), 'the same screens, and the same ways to ride'); assert.ok(older.Ride!.length > 50 && older.Devices!.length > 100 && older.Finish!.length > 20);
+  const where = (one: typeof ours, other: typeof ours, what: Set<string>) => Object.keys(one).flatMap((k) => one[k]!.filter((y) => what.has(y) && !other[k]!.includes(y) && !CHANGED.some((c) => c[0].includes(y) || c[1].includes(y))).map((y) => `${k}, ${y}`)).join('; ');
   const gone = new Set<string>(), more = new Set<string>(); for (const k of Object.keys(older)) { for (const y of older[k]!) if (!ours[k]!.includes(y)) gone.add(y); for (const y of ours[k]!) if (!older[k]!.includes(y)) more.add(y); }
   // (the ride's own button has the name of a part that was there already, so it's looked for by itself)
-  const [was, is] = [0, 1].map((n) => CHANGED.flatMap((c) => c[n as 0 | 1]).sort()); assert.deepEqual([...gone].sort(), was, 'nothing else has gone'); assert.deepEqual([...more].sort(), is!.filter((y) => y !== 'button Ride'), 'nor come'); assert.equal(ours.Ride!.filter((y) => y === 'button Ride').length, 2);
+  const [was, is] = [0, 1].map((n) => CHANGED.flatMap((c) => c[n as 0 | 1]).sort()); assert.deepEqual([...gone].sort(), was, `nothing else has gone: ${where(older, ours, gone)}`); assert.deepEqual([...more].sort(), is!.filter((y) => y !== 'button Ride'), `nor come: ${where(ours, older, more)}`); assert.equal(ours.Ride!.filter((y) => y === 'button Ride').length, 2);
 });
 
 test('nothing in it is faint, cut off or too small to press, on a computer or a phone, light or dark', { skip, timeout: 400_000 }, async () => {
