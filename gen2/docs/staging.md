@@ -282,15 +282,19 @@ Staging has names that stand in for the older InFlite’s: `1.2-next.inflite.ai`
 node tools/practice.mjs home --env next    # the whole of it, as a list to tick
 node tools/practice.mjs pages --env next   # a way in to those pages, good for a day
 node tools/older/accounts.mjs next         # who’s in the stand-in, and how to tell InFlite, good for a day
-node tools/switch.mjs next home --go       # gives inflite.ai’s stand-in to staging
-node tools/switch.mjs next home --back     # and back
+node tools/switch.mjs next home            # says what’s in the way, and how many have things only in the stand-in
+node tools/switch.mjs next home --go --without N   # gives inflite.ai’s stand-in to staging, with that number
 node tools/switch.mjs next --look          # what’s given now
 node tools/practice.mjs home done --env next
 ```
 
 The way in is a link. Open it in each browser and choose who to be: Maya, Tom or Ada, who are all invented. **Fill this browser** puts in it what people’s have, unsent notes and files among it, kept by the first InFlite’s own code. Then switch, and see where each thing goes. Use a browser that isn’t signed in to the real InFlite, or sign out there first: its sign-in is sent to every name under `inflite.ai`, and with two InFlite takes neither. The page says so if that’s what has happened.
 
-The last command notes that it was practised, once it has gone there, back and there again. The live address isn’t given without that, or a fortnight after it.
+`--without` is only taken where staging’s `MOVES` says `must` for whatever’s left, as live’s has to.
+
+Practise what’s done if something’s wrong too: with the address given, put the release before back out (`node tools/release.mjs next --back FILE`), sign in there, and send this one again.
+
+The last command notes that it was practised, once it has gone there and is there still. The live address isn’t given without that, or a fortnight after it.
 
 If staging’s passkeys don’t work at `1.2-next.inflite.ai`, look at `RP_ID` in `services/identity/wrangler.jsonc`: that name has to be under it.
 

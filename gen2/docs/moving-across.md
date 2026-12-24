@@ -4,7 +4,7 @@ How people and their things come from the first InFlite to this one, what each d
 
 InFlite 2 only brings people it’s been told of. `node tools/older/accounts.mjs live` looks for who has an account in the older one, by their ids and nothing else, and prints how to tell it. Do that first, and again on the day an address moves.
 
-**Nothing in the first InFlite is deleted by any of it**, so each step can be gone back on.
+**Nothing in the first InFlite is deleted by any of it.** `inflite.ai` may be given with no backup of it, so it’s then the only other copy, and it goes on running until everybody’s things are here.
 
 ## What comes, and how
 
@@ -176,18 +176,18 @@ A browser keeps these for one address only, and another address can’t see them
 - **`inflite.ai/auth` and `inflite.ai/account` stay with it too**, for georgefarrowgreen.com’s sign-in, links in emails already sent, and Astra for Mac.
 - **Links in emails, and old bookmarks**, open the right place in InFlite 2. The table is `packages/contract/src/old.ts`.
 - **Icons on Home Screens** open the old address for as long as they’re there. `inflite.ai`’s becomes InFlite 2 by itself. The others’ say where to go, and to remove the icon.
-- **Google, Microsoft, Strava and Wahoo** have to be told both addresses beforehand.
+- **Google, Microsoft, Strava and Wahoo**, where InFlite is set up at them, have to be told both addresses beforehand.
 
 ## How it’s known that nobody’s left behind
 
 - `node tools/ready.mjs live --older` counts both sides: accounts, passkeys, and who the older InFlite would still be telling things. It gives numbers, and an account by its id if it has no way back in.
 - `node tools/switch.mjs live --look` says how many devices have come across, and whether any still has something waiting.
-- InFlite 2 looks every ten minutes for anything that’s only in the older one. `inflite.ai` isn’t given while there’s any, nor when that hasn’t been looked at in the last quarter of an hour.
+- InFlite 2 looks every ten minutes for anything that’s only in the older one. `inflite.ai` isn’t given while there’s any, unless the owner has said how many people may be left and what’s out moves them as they sign in (`must` in `MOVES`). Nor is it given when that hasn’t been looked at in the last quarter of an hour.
 
 A device that was in a drawer still has its things. That’s why the older InFlite goes on running behind the new address, and why the 30 quiet days begin again with each late one.
 
 ## What each person does
 
-Nothing. InFlite is at the address it always was. Those who like to be sure can open the older app on each device first, with a connection, and leave it open until nothing says it’s waiting.
+They sign in once, at the address it always was, and their things move. With a passkey made at `inflite.ai` that’s all. Whoever has only a password, or a passkey from `georgefarrowgreen.com`, presses “Carry on from the older InFlite” there, signs in as they did before, and is brought back to make one. Those who like to be sure can open the older app on each device first, with a connection, and leave it open until nothing says it’s waiting.
 
 If they use an iPhone, or had notifications on, InFlite asks for anything it needs the first time it’s opened.
