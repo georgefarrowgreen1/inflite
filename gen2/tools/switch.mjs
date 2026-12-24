@@ -10,7 +10,7 @@
 // An address is given by laying routes over it (tools/doors.mjs has them all). The first InFlite's Workers and domains aren't touched,
 // so taking the routes off again is all there is to going back. (One of its own that's there already is changed, and made its own again: doors.mjs, THEIRS.) What has to be so first is tools/across.mjs.
 import { mkdirSync, writeFileSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { setTimeout as sleep } from 'node:timers/promises';
-import { siteOf, wrangler } from './cloud.mjs'; import { askOf, before, OWNER_SAID, rpOf, STATE, telling, tells, versionAt } from './across.mjs'; import { BY_ITSELF, HOMES, routesOf, stepsOf, theirsAt, ZONE } from './doors.mjs'; import { hostsOf, laidOf, list, outside, ownOf, same, strange, zone } from './zone.mjs';
+import { siteOf, wrangler } from './cloud.mjs'; import { askOf, before, OWNER_SAID, rpOf, STATE, telling, tells, versionAt } from './across.mjs'; import { BY_ITSELF, HOMES, routesOf, stepsOf, theirsAt, ZONE } from './doors.mjs'; import { forget, held, sentAs } from './practised.mjs'; import { hostsOf, laidOf, list, outside, ownOf, same, strange, zone } from './zone.mjs';
 
 const some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`, line = (r) => `${r.pattern}  ${r.script ?? 'stays with the older InFlite'}`, SETTLED = 'settle', isApp = (step) => step === 'home' || step in BY_ITSELF;
 /** The way back, whole, so that it can be copied. */
@@ -73,6 +73,8 @@ export async function wrongAt(site, step, is, was, { ask = outside } = {}) {
   ]; });
   await Promise.all([...mine, ...stays]); return wrong.sort();
 }
+/** What's wrong just now at an address that's been given, by what's out: [] when it's all as it should be. */
+export async function wrongNow(site, step, { ask = outside } = {}) { try { return await wrongAt(site, step, await runningNow(site, ask), [], { ask }); } catch (e) { return [/^https/.test(e.message) ? e.message : 'What answers there now couldn’t be seen.']; } }
 /** Whose passkeys may be used, as an address that begins a sign-in says it. */
 async function passkeys(r) { try { return r.status === 200 ? (await r.json()).options?.rpId ?? null : null; } catch { return null; } }
 /** Whether the first InFlite has its addresses again: null, or what's wrong. */
@@ -90,6 +92,8 @@ const UNNOTED = 'That it went back couldn’t be written down in identity’s da
 const file = (site, step, at, state = STATE) => join(state, 'doors', `${site.name}-${step}-${new Date(at).toISOString().replace(/[:.]/g, '-')}.json`);
 /** What was there, on this machine: for whoever looks into it afterwards. Going back never needs it. */
 const keepIn = (site, step, at, state) => (note) => { const f = file(site, step, at, state); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, `${JSON.stringify(note, null, 2)}\n`); };
+/** Whether this is the practice of giving the live site its home: what comes of it is written down on staging, for the live one to be let go ahead (tools/practised.mjs). */
+const practises = (site, step) => site.name === 'next' && step === 'home';
 const TIMES = { try: 120_000, watch: 120_000, bad: 20_000, every: 4_000 };
 
 /** Watches until it has been right for long enough, or wrong for too long. Null, or what was wrong. */
@@ -109,6 +113,9 @@ export async function give(site, step, { run = wrangler, fetch: get = fetch, ask
 
   let is, was; try { is = isApp(step) ? await runningNow(site, ask) : null; was = await answers(staysOf(site, step), ask); } catch (e) { say(`${/^https/.test(e.message) ? e.message : 'What answers there now couldn’t be seen.'}\nNothing was changed.`); return false; }
   const lost = was.find((x) => x.status >= 500 || x.ours || step === 'home' && x.status !== 200 && !isOther(x.url)); if (lost) { say(`${lost.url.slice(8)} answered ${lost.status}${lost.ours ? ' with this InFlite’s page' : ''}, and it has to be ${isOther(lost.url) ? 'working' : 'the older InFlite’s'} before and after. Nothing was changed.`); return false; }
+  // (what was noted of the last time goes first, so that being stopped halfway can't leave it standing)
+  const sent = practises(site, step) ? await sentAs(site, run) : null; if (practises(site, step) && !await forget(site, { run, wait })) { say('What’s written down on staging of the last practice couldn’t be taken off. Nothing was changed.'); return false; }
+  if (practises(site, step) && !sent) say('What staging’s release was sent from couldn’t be read, so this won’t count as practised. For it to, release it there again first.');
   const note = { site: site.name, step, at, had: there.filter((r) => want.some((w) => w.pattern === r.pattern)).map(({ pattern, script }) => ({ pattern, script })), was, is: is && { version: is.version, build: is.build } }, put = keep ?? keepIn(site, step, at, state); try { put(note); } catch { say('What was there couldn’t be written down on this machine. Going back doesn’t need it.'); }
   say(`If this is stopped at any point, the way back is:\n  ${wayBack(site, step)}`);
   const mine = [], already = laidOf(site, there).all.includes(step), lay = async (r) => { say(`Laying ${line(r)}`); mine.push(r); if (!await z.lay(r)) mine.pop(); };
@@ -134,6 +141,7 @@ export async function give(site, step, { run = wrangler, fetch: get = fetch, ask
   if (step === 'home' && !await written(site, now(), { run, wait })) return undo('When it moved couldn’t be written down, and the older InFlite can’t be closed without it. So it’s going back.');
   say('Watching it from outside for two minutes'); const bad = await watched(() => wrongAt(site, step, is, was, { ask }), { now, wait, times, say }); if (bad) return undo(`${bad.join('\n')}\nSo it’s going back.`);
   try { put({ ...note, done: now() }); } catch { /* said already */ }
+  if (sent) say(await held(site, sent, now(), { run, wait }) ? 'That it was given here and held is written down on staging. Once it’s all been seen: node tools/practice.mjs home done --env next' : 'That it was given here and held couldn’t be written down on staging, so it doesn’t count as practised yet. Run it again for that.');
   say(`${list(hostsOf(site, step))} ${hostsOf(site, step).length > 1 ? 'are' : 'is'} this InFlite’s now.${step === 'home' ? ' Open it on each of your devices, and see them counted: node tools/switch.mjs ' + site.name + ' --look' : ''}\nTo go back, at any time:\n  ${wayBack(site, step)}`); return true;
 }
 /** Whether the one path tried first answers as this release, and lets people begin to sign in with their passkeys. */
@@ -164,7 +172,7 @@ export async function giveBack(site, step, { run = wrangler, fetch: get = fetch,
   const want = routesOf(site, step).filter((r) => all || r.part !== 'stay'), left = await off(z, want, say, site); if (left.length) { say(`It isn’t done. ${by} ${left.map((r) => r.pattern).join(', then ')}`); return false; }
   const odd = await strangers(z, site, step); if (odd.length) say(`This InFlite’s are off. ${others(odd)}`);
   const until = now() + times.try; let bad; do { bad = await backWrong(site, step, { ask }); if (bad) await wait(times.every); } while (bad && now() < until);
-  const noted = step !== 'home' || await written(site, null, { run, wait }); try { (keep ?? keepIn(site, `${step}-back`, now(), state))({ site: site.name, step, at: now(), back: true, done: bad ? null : now() }); } catch { /* it's only a note */ }
+  const noted = (step !== 'home' || await written(site, null, { run, wait })) && (!practises(site, step) || await forget(site, { run, wait })); try { (keep ?? keepIn(site, `${step}-back`, now(), state))({ site: site.name, step, at: now(), back: true, done: bad ? null : now() }); } catch { /* it's only a note */ }
   if (!odd.length) say(bad ? `The routes are off, and ${bad} It can take a few minutes to reach everywhere. Look at it yourself, and if it goes on: the older InFlite’s own Workers, in Cloudflare.` : `${list(hosts)} ${hosts.length > 1 ? 'are' : 'is'} the older InFlite’s again. Devices go back the next time they’re opened with a connection.`); if (step === 'home') say('A message that waited in the older Mail on one device, and was sent from this InFlite on another, may go again from the first: look in Sent. One sent from the device it waited on won’t.');
   if (step === 'home') await rest(site, z, say); if (step === 'status' && hosts.some((h) => site.status === `https://${h}`)) say(`The new status page still sends people to ${site.status}. Release it by itself with OWN at ${ownOf(site, 'status')} (docs/status.md).`);
   if (!noted) say(`${UNNOTED} Run this again to write it down.`); return !bad && noted && !odd.length;
@@ -187,7 +195,7 @@ export async function plan(site, step, { run = wrangler, fetch: get = fetch, ask
   const home = step === 'home', want = step === SETTLED ? routesOf(site, 'home').filter((r) => r.part === 'holes') : routesOf(site, step), found = await ready(site, step, { run, fetch: ask, now, state, returns, mac, without, bare }), stops = told(found, 'switch', 'It would stop, until'), know = told(found, 'note', 'To know'); let there = null, why; try { there = await zone(site, { run, fetch: get, env, pause }).routes(); } catch (e) { why = e.message; }
   const odd = there ? strange(site, step === SETTLED ? 'home' : step, there) : [], had = (r) => there?.some((x) => same(x, r)), theirs = (r) => r.script && there?.some((x) => x.pattern === r.pattern && x.script === theirsAt(site, r.pattern)), n = (all) => all.map((t, i) => `${i + 1}. ${t}`).join('\n');
   const does = step === SETTLED ? [...want].reverse().map((r) => `Take off ${r.pattern}, so that it’s this InFlite’s${there && !had(r) ? ' (it’s off)' : ''}`) : want.flatMap((r) => [`Lay ${line(r)}${had(r) ? ' (it’s there)' : theirs(r) ? ` (it’s ${theirsAt(site, r.pattern)}’s now, and is changed in one go)` : ''}`, ...isApp(step) && r.part === 'stay' ? ['Try /v2 there, and stop if it isn’t this release or nobody could sign in'] : []]);
-  return `${site.called.replace(/^t/, 'T').replace(/^s/, 'S')}, ${step}, in this order:\n${n([...does, ...home ? ['Write down when it moved'] : [], 'Watch it from outside for two minutes, and go back if anything’s wrong for 20 seconds'])}\n${why ? `\n${why} So what’s there now isn’t known.\n` : odd.length ? `\nIt would stop: there’s a route here that isn’t one of InFlite’s.\n${odd.map((r) => `  - ${r.pattern}`).join('\n')}\n` : ''}\n${stops || 'Nothing stands in the way.\n'}${know && `\n${know}`}${home ? `\n${TWICE}\n` : ''}\nNothing was changed. Add --go to do it. The way back is:\n  ${wayBack(site, step)}`;
+  return `${site.called.replace(/^t/, 'T').replace(/^s/, 'S')}, ${step}, in this order:\n${n([...does, ...home ? ['Write down when it moved'] : [], 'Watch it from outside for two minutes, and go back if anything’s wrong for 20 seconds', ...practises(site, step) ? ['Write down on staging that it held, for the live site’s to be given'] : []])}\n${why ? `\n${why} So what’s there now isn’t known.\n` : odd.length ? `\nIt would stop: there’s a route here that isn’t one of InFlite’s.\n${odd.map((r) => `  - ${r.pattern}`).join('\n')}\n` : ''}\n${stops || 'Nothing stands in the way.\n'}${know && `\n${know}`}${home ? `\n${TWICE}\n` : ''}\nNothing was changed. Add --go to do it. The way back is:\n  ${wayBack(site, step)}`;
 }
 /** What's laid, and who has come across. */
 export async function looked(site, { run = wrangler, fetch: get = fetch, now = Date.now(), env, pause } = {}) {

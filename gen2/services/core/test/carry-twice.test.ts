@@ -45,6 +45,17 @@ describe('gone', () => {
       well(); await s.until('here', 'on'); assert.deepEqual(await titles(s), RIDES); }
   });
   test('or it’s so, and they go on without them', async () => { const s = await whole(); await s.until('copy', 'checked'); for (const a of s.acts.slice(0, 4)) s.remove(a.id); for (let i = 0; i < 3; i++) { await s.carry('copy'); s.wait(HOUR); } assert.equal((await s.carry('here')).stuck, 4); await s.until('here', 'on', { without: true }); assert.ok((await titles(s)).includes('Ride 5')); assert.deepEqual(await s.loose(), { unnamed: [], missing: [], rows: 0 }); });
+  test('gone on without them, as what has to come does by itself: what’s been copied is kept here all the same, and said', async () => {
+    for (const some of [0, 1]) {
+      const s = await whole(); await s.until('copy', 'checked'); const reviews = await s.rows("SELECT ref, json_extract(more, '$.review') AS r FROM carried WHERE kind = 'activity' ORDER BY ref"); saying(s, (m) => { if (m.ids) m.ids = m.ids.slice(0, some); }); for (let i = 0; i < 3; i++) { await s.carry('copy'); s.wait(HOUR); }
+      const a = await s.until('here', 'on', { without: true }), said = (x: { left: string[] }) => x.left.filter((l) => /kept here/.test(l)); assert.deepEqual(await titles(s), RIDES); assert.deepEqual(await s.rows("SELECT ref, json_extract(more, '$.review') AS r FROM carried WHERE kind = 'activity' ORDER BY ref"), reviews);
+      assert.match(said(a).join(), some ? /^4 activities the older InFlite no longer has have been kept here: / : /^5 activities the older/); s.wait(HOUR); const b = await s.carry('here'); assert.deepEqual(said(b), said(a)); assert.equal(b.stuck, 0); assert.deepEqual(await titles(s), RIDES); assert.deepEqual(await s.loose(), { unnamed: [], missing: [], rows: 0 });
+    }
+  });
+  test('what couldn’t be brought is still said, by name, once the rest is here', async () => {
+    const s = await stage(); await five(s); await s.wrong('second', { times: null, after: 0 }); await s.until('copy', 'checked', { turns: 300 }); const said = (x: { left: string[] }) => x.left.filter((l) => /couldn’t be brought/.test(l));
+    const a = await s.until('here', 'on', { without: true, turns: 300 }); assert.deepEqual(said(a), ['5 activities couldn’t be brought, and stayed behind in the older InFlite: Ride 1, Ride 2, Ride 3, Ride 4 and Ride 5.']); s.wait(HOUR); assert.deepEqual(said(await s.carry('here')), said(a));
+  });
   test('one that isn’t in the list is waited for, for an hour', async () => {
     const s = await whole(); await s.until('copy', 'checked'); const well = saying(s, (m) => { if (m.ids) m.ids = m.ids.filter((x) => x !== 'g104'); }); const a = await s.carry('here'); assert.equal(a.state, 'copying'); assert.ok(a.next! > 3000, `${a.next}`); assert.match(a.left[0]!, /^1 activity isn’t in the older InFlite’s list any more/); well(); await s.until('here', 'on'); assert.deepEqual(await titles(s), RIDES);
     const t = await whole(); await t.until('copy', 'checked'); t.remove('g104'); await t.apply('gen1-fitness', [], { gone: ['g104'] }); await t.until('here', 'on'); assert.deepEqual(await titles(t), RIDES.filter((x) => x !== 'Ride 4'));

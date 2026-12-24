@@ -13,7 +13,7 @@ import { sayChanged } from '../words.ts';
 import { count, dayName, weekdayName } from '../views/say.ts';
 import { dayAt, daysFrom } from '../views/when.ts';
 import { onlyHere } from './fit-back.ts';
-import { inside, late, nameOf, numbersOf, type Go } from './fit-copy.ts';
+import { behindSaid, inside, late, nameOf, numbersOf, type Go } from './fit-copy.ts';
 import { AREA, HOUR, MIN, blank, keep, mark, rawOf, rowsOf, type ActMore } from './fit-rows.ts';
 import { rowsSaid, staying, restOf, unitsOf, type Kept1 } from './fit-rest.ts';
 import { chores } from './fit-switch.ts';
@@ -77,5 +77,5 @@ async function saidLate(g: Go): Promise<Omit<Answer, 'next'>> {
   if (n.stuck) out.push(`${count(n.stuck, 'activity', 'activities')} added to the older InFlite since couldn’t be brought.`);
   for (const x of r.outings) { const o = rawOf<OldOuting>(x); if (x.state !== 'here' || o.start < g.now) continue; out.push(kept.off?.includes(x.ref) ? outingSaid(g.c, o, 'isn’t on your list in the older InFlite any more. It’s still in your diary here.') : outingSaid(g.c, o)); }
   // (their units are told each time, since whoever asked may not have heard the first)
-  const units = unitsOf(r.set.data); return { state: 'on', ...(units ? { account: { units } } : {}), parts: rowsSaid(g.x.counted, n), stuck: n.stuck, left: [...out, ...await onlyHere(g), ...staying(r)].map((x) => x.slice(0, 300)) };
+  const units = unitsOf(r.set.data); return { state: 'on', ...(units ? { account: { units } } : {}), parts: rowsSaid(g.x.counted, n), stuck: n.stuck, left: [...out, ...await behindSaid(g), ...await onlyHere(g), ...staying(r)].map((x) => x.slice(0, 300)) };
 }
