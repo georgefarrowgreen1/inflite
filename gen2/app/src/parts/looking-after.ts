@@ -123,7 +123,7 @@ export const stuckSaid = (stuck: FirstLook['waiting']['stuck']): string[] => stu
 /** What there is to bring, and what bringing it means. Null when there's nobody. */
 export function bringSaid(l: FirstLook): string | null {
   const n = l.waiting.found, older = l.left.find((x) => x.part === 'older'); if (!n && !older) return null;
-  const also = older ? ended(older.say) : ''; return n ? `${n === 1 ? '1 person is' : `${n} people are`} only in the older InFlite. This makes ${n === 1 ? 'them' : 'them all'} ready here. They aren’t told, and nothing there changes.${also ? ` ${also}` : ''}` : `${also} This copies them here, still locked. Nothing there changes.`;
+  const also = older ? ended(older.say) : ''; return n ? `${n === 1 ? '1 person is' : `${n} people are`} only in the older InFlite. This makes ${n === 1 ? 'them' : 'them all'} ready here. They aren’t sent anything, but the older InFlite will show ${n === 1 ? 'them' : 'each of them'} a sign-in by InFlite 2.${also ? ` ${also}` : ''}` : `${also} This copies them here, still locked. Nothing there changes.`;
 }
 export const broughtSaid = (n: number): string => n ? `${n} brought. They can come in whenever they like, even after the older InFlite has gone.` : 'Nobody new was brought.';
 

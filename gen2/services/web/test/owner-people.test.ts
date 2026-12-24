@@ -35,8 +35,11 @@ test('whose things are left is said by name, for a part and for nothing else, an
 test('what someone still has only there can be brought by whoever runs InFlite, who sees how far it’s got and nothing of it', async () => {
   const x = owner(); x.s.answers['identity.older'] = () => ({ accounts: ['acc_ada'], rest: [] }); x.s.answers['moves.run'] = () => ({ moves: [{ id: 'diary', state: 'moving', canGoBack: false, note: 'Ada’s own', counts: [] }] });
   assert.deepEqual(await x.ask('people.move'), { moves: [{ id: 'diary', state: 'moving' }] }); const [c] = x.sent('moves.run'); assert.deepEqual([c!.actor!.account, c!.actor!.via, c!.body], ['acc_maya', 'system', { account: 'acc_ada' }]);
-  x.s.answers['moves.run'] = () => ({ moves: [] }); await assert.rejects(x.ask('people.move'), refuses('cannot', /just now/)); x.s.asked.length = 0; x.s.answers['identity.older'] = () => ({ accounts: ['acc_tom'], rest: [] }); await assert.rejects(x.ask('people.move'), refuses('cannot', /nothing in the older/)); assert.deepEqual(x.sent('moves.run'), []);
+  x.s.answers['moves.run'] = () => ({ moves: [] }); await assert.rejects(x.ask('people.move'), refuses('cannot', /^Moving things across hasn’t been opened yet\.$/)); x.s.asked.length = 0; x.s.answers['identity.older'] = () => ({ accounts: ['acc_tom'], rest: [] }); await assert.rejects(x.ask('people.move'), refuses('cannot', /nothing in the older/)); assert.deepEqual(x.sent('moves.run'), []);
   for (const [z, code] of [[owner(leaning(), {}, { actor: { fresh: false } }), 'confirm'], [owner(leaning(), {}, { env: { GEN1: undefined } }), 'cannot']] as const) { await assert.rejects(z.ask('people.move'), refuses(code)); assert.deepEqual(z.s.names(), []); }
+});
+test('while nothing may be moved for anyone, that’s said, so that nobody’s offered it', async () => {
+  for (const moves of [true, false]) assert.equal((await look({ moves }) as { moves?: boolean }).moves, moves); assert.equal('moves' in await look({}), false, 'nor made up when nobody said');
 });
 test('identity not saying how it stands is something left', async () => { const l = await look({ first: null }); assert.deepEqual([l.join, l.can, l.move, l.left.length], ['on', false, false, 1]); assert.match(l.left[0]!.say, /couldn’t check/); });
 test('stopped, or gone altogether, there’s nothing left to say', async () => {

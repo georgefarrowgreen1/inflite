@@ -6904,6 +6904,9 @@
             ]
            }
           },
+          "moves": {
+           "type": "boolean"
+          },
           "waiting": {
            "type": "object",
            "properties": {
@@ -7103,6 +7106,9 @@
              "n"
             ]
            }
+          },
+          "moves": {
+           "type": "boolean"
           },
           "waiting": {
            "type": "object",

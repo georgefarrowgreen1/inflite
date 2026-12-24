@@ -24,9 +24,9 @@ export async function standings(w: World, accounts: string[], owner: string | nu
 /** Asks identity for the accounts, then each service about them. Afresh every time: nothing here is remembered. If identity can't say who there is, there's no answer. */
 export async function stillOlder(w: World): Promise<Older> { const { accounts, owner = null, guests } = await everyone(w); return stillThere(accounts, (await standings(w, accounts, owner, guests)).rows); }
 /** All that still leans on the first one, for whoever decides whether its address may move or it may be stopped. One that couldn't say is itself something left. `quiet`: thirty days after the address moved or the last late thing came, whichever's later; null until it has moved, and while live can't say. */
-export async function leansOn(w: World): Promise<{ parts: Older; whose: ReturnType<typeof whoseThere>; rest: Rest[]; asleep: number; quiet: string | null; first: First | null }> {
+export async function leansOn(w: World): Promise<{ parts: Older; whose: ReturnType<typeof whoseThere>; rest: Rest[]; asleep: number; quiet: string | null; first: First | null; moves?: boolean }> {
   const { accounts, rest, owner = null, first = null, guests } = await everyone(w), [s, live] = await Promise.all([standings(w, accounts, owner, guests), heard(w, 'live', send(w, 'live.older', US))]), silent = [...s.silent, ...live ? [] : ['live' as const]];
-  return { parts: stillThere(accounts, s.rows), whose: whoseThere(accounts, s.rows), first, asleep: live?.asleep ?? 0, quiet: live && first?.moved ? new Date(Math.max(Date.parse(first.moved) + MONTH, live.quiet ? Date.parse(live.quiet) : 0)).toISOString() : null,
+  return { parts: stillThere(accounts, s.rows), whose: whoseThere(accounts, s.rows), first, asleep: live?.asleep ?? 0, ...(live?.moves === undefined ? {} : { moves: live.moves }), quiet: live && first?.moved ? new Date(Math.max(Date.parse(first.moved) + MONTH, live.quiet ? Date.parse(live.quiet) : 0)).toISOString() : null,
     rest: [...rest, ...live?.rest ?? [], ...s.rest, ...silent.map((x): Rest => ({ what: `silent-${x}`, n: 1, stops: 'both', say: `${NAMED[x]} couldn’t say what’s left just now. Try again in a minute.` }))] };
 }
 /** What it said is kept by live, where the tools can read it. Nothing's kept when it couldn't be asked, so the last answer grows old, and they stop at an old one. */

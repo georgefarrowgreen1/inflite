@@ -30,7 +30,7 @@ function Joined({ of: l, at, onLook }: { of: FirstLook; at: number; onLook: () =
       {done.length > 0 && <Fold label={`${count(done.length, 'part')} done`} open={folded} onToggle={fold}><Rows>{done.map((name) => <Row key={name} title={name} end={<Glyph name="check" label="Done" />} />)}</Rows></Fold>}</Stack></div>
     <div><Label>The address</Label><Rows><Row wrap title={address.title} detail={address.detail} /></Rows></div>
     <div><Label>Stop using it</Label><Stack gap={3}><Text size={2} tone="mut">{not ?? 'Nothing’s left, and nothing has arrived from there for a month.'}</Text><Button wide disabled={!!not || !online.value} onClick={() => stop(true)}>Stop using it</Button></Stack></div>
-    {one && <Whose of={one} onClose={() => set(null)} />}{stopping && <Turn to="shut" onClose={() => stop(false)} />}</>;
+    {one && <Whose of={one} shutYet={l.moves === false} onClose={() => set(null)} />}{stopping && <Turn to="shut" onClose={() => stop(false)} />}</>;
 }
 
 /* ---- bringing people ---- */
@@ -44,12 +44,12 @@ function Bringing({ of: l }: { of: FirstLook }) {
     {did !== null && <Text live>{broughtSaid(did)}</Text>}<Trouble of={doing.error} />{says && !so && <Line><Button kind="go" disabled={!!doing.busy || !online.value} onClick={() => { void bring(); }}>Bring them</Button></Line>}</Stack></div>;
 }
 /** Whose something is, and bringing it for someone who never comes. */
-function Whose({ of, onClose }: { of: Leaning; onClose: () => void }) {
+function Whose({ of, shutYet: not, onClose }: { of: Leaning; /** nothing may be moved for anyone yet, so nothing's offered */ shutYet: boolean; onClose: () => void }) {
   const doing = useDoing(), [said, tell] = useState<Record<string, string>>({}), who = useRef(of.who ?? []).current, clock = useNow(), all = useRoute('people.all', {}, { keep: false, fresh: 60e3 }).data?.people ?? [], alike = alikeOf(all), which = (id: string) => { const p = alike.has(id) && all.find((x) => x.account === id); return p ? whichSaid(p, clock) : undefined; };
   // (what's left is asked afresh once this is shut: each time asks every part of InFlite, and there may be several here to bring)
   const shut = () => { onClose(); if (Object.keys(said).length) void again(); }, bring = async (id: string) => { const r = await doing.run(() => confirmThen(() => call('people.move', { params: { id } })), id); if (r.ok) tell((was) => ({ ...was, [id]: movesSaid(r.got.moves, of.key) })); };
-  return <Sheet title={of.title} onClose={shut} footer={<Button onClick={shut}>Done</Button>}><Text>{`${of.detail}.`}</Text><Text size={2} tone="mut">Each of them can bring their own when they come. For someone who doesn’t, you can: it brings everything of theirs that’s still there, and not only this. You won’t see any of it, and nothing there is deleted.</Text>
-    <Rows>{who.map((p) => <Row key={p.account} wrap lead={<Avatar id={p.account} name={p.name} src={faceOf(p.account)} />} title={p.name} detail={<>{which(p.account)}{which(p.account) && said[p.account] && '. '}<Text as="span" size={2} tone="mut" live>{said[p.account]}</Text></>} end={!said[p.account] && <Button disabled={!!doing.busy || !online.value} label={`Bring theirs across: ${p.name}${which(p.account) ? `, ${which(p.account)}` : ''}`} onClick={() => { void bring(p.account); }}>{doing.busy === p.account ? 'Asking' : 'Bring theirs across'}</Button>} />)}</Rows><Trouble of={doing.error} /><NeedsConnection /></Sheet>;
+  return <Sheet title={of.title} onClose={shut} footer={<Button onClick={shut}>Done</Button>}><Text>{`${of.detail}.`}</Text><Text size={2} tone="mut">{not ? 'Moving things across hasn’t been opened yet, so they stay where they are, and go on working.' : 'Each of them can bring their own when they come. For someone who doesn’t, you can: it brings everything of theirs that’s still there, and not only this. You won’t see any of it, and nothing there is deleted.'}</Text>
+    <Rows>{who.map((p) => <Row key={p.account} wrap lead={<Avatar id={p.account} name={p.name} src={faceOf(p.account)} />} title={p.name} detail={<>{which(p.account)}{which(p.account) && said[p.account] && '. '}<Text as="span" size={2} tone="mut" live>{said[p.account]}</Text></>} end={!not && !said[p.account] && <Button disabled={!!doing.busy || !online.value} label={`Bring theirs across: ${p.name}${which(p.account) ? `, ${which(p.account)}` : ''}`} onClick={() => { void bring(p.account); }}>{doing.busy === p.account ? 'Asking' : 'Bring theirs across'}</Button>} />)}</Rows><Trouble of={doing.error} /><NeedsConnection /></Sheet>;
 }
 
 /* ---- stopping, and starting again ---- */
