@@ -153,8 +153,11 @@ export async function movable(env: Env, a: Actor, id: string) {
   const d = await full(env, a, id); if (d.folder !== 'drafts') throw new Refused('already_done', 'That’s already been sent.');
   if (d.compose?.quote?.forward || d.compose?.attachments?.length) throw new Refused('cannot', 'This draft has files or a forwarded message with it. Finish it in the older InFlite.');
 }
+/** Why one that waited there hasn't gone from here, when it can't be asked. Whoever pressed Send reads this, and it's the only thing that tells them. */
+const UNSURE: Partial<Record<string, [how: string, then: string]>> = { source_down: ['which isn’t answering and may have sent it already', 'Try again in a few minutes.'], source_signed_out: ['which may have sent it already and needs you to sign in', 'Sign in there, then send it.'] };
+const unsure = (e: unknown) => { const w = e instanceof Refused && UNSURE[e.code]; return w ? new Refused(e.code, `This waited in the older InFlite, ${w[0]}. So that it can’t go twice, it’s still a draft here. ${w[1]}`) : e; };
 /** Which messages its pages had waiting on a device have gone since, by the pages' own names for them. */
-export const went = async (env: Env, a: Actor, keys: string[]): Promise<string[]> => { const { sent = [] } = await json<{ sent?: string[] }>(env, a, `/api/sends?keys=${keys.join(',')}`); return keys.filter((k) => sent.includes(k)); };
+export const went = async (env: Env, a: Actor, keys: string[]): Promise<string[]> => { const { sent = [] } = await json<{ sent?: string[] }>(env, a, `/api/sends?keys=${keys.join(',')}`).catch((e: unknown) => { throw unsure(e); }); return keys.filter((k) => sent.includes(k)); };
 export interface Quote { header: string; html: string; text: string; forward: boolean }
 export interface Out { key: string; from: string; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; text: string; html?: string; reply: string | null; refs: string[]; quote: Quote | { of: string; mode: 'reply' } | null; /** when to say nobody has answered, which it keeps itself */ chase: number | null; files: { row: FileRow; bytes: Uint8Array }[] }
 export type Sent = { ok: true } | { ok: false; say: string };
