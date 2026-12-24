@@ -2,7 +2,7 @@
 // It only reads, and only numbers: no name, address or word of anyone's passes through here. tools/ready.mjs shows it and
 // tools/switch.mjs stops for it. What can't be read counts as not being so, since somebody could be cut off by a guess.
 import { existsSync, readFileSync } from 'node:fs'; import { join } from 'node:path';
-import { jsonIn, siteOf, wrangler } from './cloud.mjs'; import { BY_ITSELF, HOMES, routesOf } from './doors.mjs'; import { judged, readOf, sentAs, whole } from './practised.mjs'; import { jsonc, root } from './source.mjs'; import { atLeast, knowsOf, losesAt, ownOf } from './zone.mjs';
+import { jsonIn, siteOf, wrangler } from './cloud.mjs'; import { BY_ITSELF, HOMES, routesOf } from './doors.mjs'; import { judged, readOf, sentAs } from './practised.mjs'; import { jsonc, root } from './source.mjs'; import { atLeast, knowsOf, losesAt, ownOf } from './zone.mjs';
 
 const MIN = 60_000, DAY = 86_400_000, WEEK = 7 * DAY, some = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`, ago = (ms) => ms < DAY ? 'today' : ms < 2 * DAY ? 'yesterday' : `${Math.floor(ms / DAY)} days ago`, lasting = (ms) => ms < DAY ? 'less than a day' : some(Math.floor(ms / DAY), 'day');
 export const STATE = join(root, '.state'), /** Under this, beside the parts: how many people have any of them there (services/web/src/older.ts) */ ANYONE = 'anyone';
@@ -138,8 +138,8 @@ export async function before(site, step, { run = wrangler, fetch: get = fetch, n
   if (step === 'home') {
     if (live) {
       backup(true);
-// (what staging says is what counts, whichever computer asks. This one's own note speaks only while that can't be read)
-      const there = await readOf(siteOf('next'), run), was = there === undefined ? whole(kept(join(state, 'practice.json'))) : there, p = judged(was, was ? await sentAs(site, run) : null, now); say(p.ok, p.what, p.how);
+      // (only staging says, whichever computer asks: while it can't be read, the answer's no)
+      const was = await readOf(siteOf('next'), run), p = judged(was, was ? await sentAs(site, run) : null, now); say(p.ok, p.what, p.how);
       await returning();
     }
     await released(); await everyone(); await parts(Object.keys(PARTS), 0, leaving); await quiet();
