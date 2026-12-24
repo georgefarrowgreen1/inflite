@@ -63,13 +63,13 @@ export async function add(all: Spot[], a: Account): Promise<string[]> {
   const got = await Promise.allSettled(all.map((s) => arrive(s, a))), later = ids.filter((_, i) => { const x = got[i]!; return x.status === 'fulfilled' && !x.value.there; }); await a.ask(Object.fromEntries(Object.entries(await a.asked()).filter(([id]) => !ids.includes(id) || later.includes(id))));
   return got.map((x) => { if (x.status === 'rejected') throw x.reason; return x.value.id; });
 }
-/** What of this device's places to offer them: those they haven't got, and haven't said aren't theirs. One is let go of here only when it's in what InFlite has just said they have; and what was asked for with no connection, and couldn't simply be made, is seen to. */
-export async function settle(all: Spot[], not: string[], a: Account, go: (some: Spot[]) => unknown): Promise<Spot[]> {
+/** What of this device's places to offer them: those they haven't got, and haven't said aren't theirs. One is let go of here only when it's in what InFlite has just said they have, and isn't one of `back`: those they've added and undone, which InFlite may not have heard yet; and what was asked for with no connection, and couldn't simply be made, is seen to. */
+export async function settle(all: Spot[], not: string[], a: Account, go: (some: Spot[]) => unknown, back: () => string[] = () => []): Promise<Spot[]> {
   const id = new Map(await Promise.all(all.map(async (s) => [s, await idOf(a.who, s)] as const))), some = all.filter((s) => !not.includes(id.get(s)!)); if (!some.length) return [];
   const has = (t: { places: Item[]; home: Spot | null }) => (s: Spot) => !!t.home && alike(t.home, s) || t.places.some((i) => i.owner === a.who && !i.deleted && isIt(i, s, id.get(s)!) && !!i.data.saved);
-  const asked = await a.asked(), any = !!Object.keys(asked).length; let t = await a.there(); const due = t ? some.filter((s) => asked[id.get(s)!] && !has(t!)(s)) : [];
+  const asked = await a.asked(), any = !!Object.keys(asked).length; let t = await a.there(); const due = t ? some.filter((s) => asked[id.get(s)!] && !back().includes(id.get(s)!) && !has(t!)(s)) : [];
   // (once: what goes wrong with one leaves it here, to be offered)
   if (due.length) { await a.ask({}); await Promise.all(due.map((s) => arrive(s, a, asked[id.get(s)!]).catch(() => {}))); t = await a.there(); }
   // (with nothing waited for since it was said, or they might have undone it)
-  if (t) { const there = some.filter(has(t)); if (there.length) await go(there); if (any && !due.length) await a.ask({}); } const had = has(t ?? await a.here()); return some.filter((s) => !had(s));
+  if (t) { const undone = back(), there = some.filter(has(t)).filter((s) => !undone.includes(id.get(s)!)); if (there.length) await go(there); if (any && !due.length) await a.ask({}); } const had = has(t ?? await a.here()); return some.filter((s) => !had(s));
 }

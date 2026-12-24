@@ -14,7 +14,7 @@ import { spotHref } from '../sky.ts';
 import { count } from '../words.ts';
 import { changeYou, useNotifying } from '../you.tsx';
 import { allOf, placesSaid } from './brought.ts';
-import { dropPlace, here, isKept, letGoOf, makeHome, notTheirs, sayNot, setHere, takeIn } from './device.ts';
+import { dropPlace, here, isKept, letGoOf, makeHome, notTheirs, saidBack, sayBack, sayNot, setHere, takeIn } from './device.ts';
 
 type Places = typeof import('../../left/places.ts');
 /** Whether there may be any, without making a store to look in: handed over in the address, kept here by the older Weather, or handed over before and not yet answered. */
@@ -52,17 +52,20 @@ const accountOf = (who: string): Account => ({
 });
 /** Signed in: whether they're theirs, until each is one of their places or they've said. */
 function Offer({ of, spots, who }: { of: Places | null; spots: Spot[]; who: string }) {
-  const doing = useDoing(), [news, set] = useState<Spot[] | null>(null), not = notTheirs.value, on = online.value, wait = !!doing.busy || unsent(changes.value), turn = wait ? -1 : stirred.value;
+  const doing = useDoing(), [news, set] = useState<Spot[] | null>(null), not = notTheirs.value, on = online.value, wait = !!doing.busy || unsent(changes.value), turn = wait ? -1 : stirred.value, at = me.value?.home, home = at && `${at.lat},${at.lon},${at.label}`;
   // (one tab at a time, and only for the latest that's so)
-  useEffect(() => { if (doing.busy) return; let mine = true; void left().then((p) => lock('inflite:places', async () => { if (!mine) return; const now = await p.settle(spots, not, accountOf(who), (some) => { if (!mine) return; letGoOf(some); return of?.letGo(some); }); if (mine) set(now); })).catch(() => {}); return () => { mine = false; }; }, [of, spots, who, not, on, doing.busy, turn]);
+  useEffect(() => { if (doing.busy) return; let mine = true; void left().then((p) => lock('inflite:places', async () => { if (!mine) return; const now = await p.settle(spots, not, accountOf(who), (some) => { if (!mine) return; letGoOf(some); return of?.letGo(some); }, saidBack); if (mine) set(now); })).catch(() => {}); return () => { mine = false; }; }, [of, spots, who, not, on, doing.busy, turn, home]);
   if (!news?.length || doing.busy) return null;
   // (undone, they're offered as they were: any that had gone from here are back. One taken off their places again is still an item of theirs, with the same id)
   const was = here.peek(), back = () => { const now = here.peek(); setHere({ places: allOf({ home: null, places: now.places }, was.home ? without(news, [was.home]) : news), home: now.home ?? was.home }); };
   // (what was home on this device is theirs too, if they've never said where home is)
   const add = () => void doing.run(async () => {
     set(null); const first = was.home && !me.peek()?.home && news.some((s) => alike(s, was.home!)) ? was.home : null; if (first) { await changeYou({ home: { label: first.name, lat: first.lat, lon: first.lon } }); void refresh((n) => n.startsWith('weather.')); }
-    const ids = await (await left()).add(first ? without(news, [first]) : news, accountOf(who));
-    say(news.length === 1 ? `${news[0]!.name} is ${first ? 'home now' : 'one of your places'}` : `${count(news.length, 'place')} are yours now`, () => void (async () => { if (first) await changeYou({ home: null }).catch(() => {}); back(); for (const id of ids) items.change(id, { data: { saved: false } }); await accountOf(who).ask({}); })());
+    const p = await left(), all = await Promise.all(news.map((s) => p.idOf(who, s))); sayBack(all, false); const ids = await p.add(first ? without(news, [first]) : news, accountOf(who));
+    say(news.length === 1 ? `${news[0]!.name} is ${first ? 'home now' : 'one of your places'}` : `${count(news.length, 'place')} are yours now`, () => {
+      // (all at once, as the page may be shut; and again after whatever another tab was in the middle of, which may have let go of them)
+      sayBack(all); back(); for (const id of ids) items.change(id, { data: { saved: false } }); void lock('inflite:places', async () => back()); void accountOf(who).ask({}); if (first) void changeYou({ home: null }).catch((e: unknown) => say(failed(e).message));
+    });
   }, 'add');
   const no = () => void doing.run(async () => { set(null); const { idOf } = await left(), ids = await Promise.all(news.map((s) => idOf(who, s))); sayNot(ids); say(news.length === 1 ? 'You won’t be offered it again. It stays on this device.' : 'You won’t be offered them again. They stay on this device.', () => sayNot(ids, false)); }, 'no');
   return <Card title={`This device had ${count(news.length, 'place')} saved`} actions={<><Button disabled={!!doing.busy} onClick={add}>{news.length === 1 ? 'Add it' : 'Add them'}</Button><Button kind="plain" disabled={!!doing.busy} onClick={no}>Not mine</Button></>}>{placesSaid(news.map((s) => s.name))}<Trouble of={doing.error} /></Card>;

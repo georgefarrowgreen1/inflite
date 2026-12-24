@@ -35,8 +35,11 @@ export const setHere = (x: Partial<Here>) => put({ ...here.peek(), ...x });
 export const letGoOf = (all: Spot[]) => { const { places, home } = here.peek(); put({ ...here.peek(), places: without(places, all), home: home && all.some((s) => alike(s, home)) ? null : home }); };
 /** And these parts. */
 export const letGo = (...parts: (keyof Here)[]) => put({ ...here.peek(), ...Object.fromEntries(parts.map((k) => [k, NONE[k]])) });
-const NOT = 'inflite:weather:not', readNot = (): string[] => { try { const x = JSON.parse(localStorage.getItem(NOT) ?? '[]') as unknown; return Array.isArray(x) ? x.filter((y) => typeof y === 'string') : []; } catch { return []; } };
+const NOT = 'inflite:weather:not', BACK = 'inflite:weather:back', idsIn = (key: string): string[] => { try { const x = JSON.parse(localStorage.getItem(key) ?? '[]') as unknown; return Array.isArray(x) ? x.filter((y) => typeof y === 'string') : []; } catch { return []; } };
 /** Which of them aren't whose: by the ids each would have as that person's, which say nothing of who. They stay here, for whoever's they are. */
-export const notTheirs = signal<string[]>(readNot());
-addEventListener('storage', (e) => { if (e.key === NOT || e.key === null) notTheirs.value = readNot(); });
-export function sayNot(ids: string[], yes = true): void { notTheirs.value = [...readNot().filter((x) => !ids.includes(x)), ...yes ? ids : []]; try { localStorage.setItem(NOT, JSON.stringify(notTheirs.value)); } catch { /* storage is off or full: they're asked again */ } }
+export const notTheirs = signal<string[]>(idsIn(NOT));
+addEventListener('storage', (e) => { if (e.key === NOT || e.key === null) notTheirs.value = idsIn(NOT); });
+export function sayNot(ids: string[], yes = true): void { notTheirs.value = [...idsIn(NOT).filter((x) => !ids.includes(x)), ...yes ? ids : []]; try { localStorage.setItem(NOT, JSON.stringify(notTheirs.value)); } catch { /* storage is off or full: they're asked again */ } }
+/** Which were added and then undone, by the same ids: they're kept here until they're added again, whatever an account is still said to have. Read as it's asked for, as another tab may just have said so. */
+export const saidBack = () => idsIn(BACK);
+export function sayBack(ids: string[], yes = true): void { const all = [...idsIn(BACK).filter((x) => !ids.includes(x)), ...yes ? ids : []]; try { if (all.length) localStorage.setItem(BACK, JSON.stringify(all)); else localStorage.removeItem(BACK); } catch { /* storage is off or full, and then so is what's kept here */ } }

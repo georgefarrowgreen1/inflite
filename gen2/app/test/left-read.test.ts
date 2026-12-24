@@ -101,6 +101,10 @@ test('one goes from the device only when the account has it, by the same square 
 test('one they said isn’t theirs stays, whatever they have, and isn’t offered to them; it is to the next', async () => {
   const x = account(), y = account('acc_other'), not = [await idOf(WHO, HERE)]; await x.a.make({ id: 'plc_0', type: 'place', title: 'Leeds', data: { lat: 53.8, lon: -1.55, saved: true } }); assert.deepEqual(await seenTo(x, [HERE, LISBON], not), [['Lisbon'], ['Leeds', 'Lisbon']]); assert.deepEqual(await seenTo(y, [HERE], not), [['Leeds'], ['Leeds']]);
 });
+test('one they’ve undone adding stays, though the account still has it, is offered once it hasn’t, and isn’t added by itself', async () => {
+  const x = account(), id = await idOf(WHO, HERE), gone: string[] = [], go = (some: Spot[]) => { gone.push(...some.map((s) => s.name)); }, names = async () => (await settle([HERE, LISBON], [], x.a, go, () => [id])).map((s) => s.name); await add([HERE, LISBON], x.a); assert.deepEqual(await names(), []); assert.deepEqual(gone, ['Lisbon']);
+  x.put(id, { data: { lat: 53.8, lon: -1.55, saved: false } }); assert.deepEqual(await names(), ['Leeds']); await x.a.ask({ [id]: Date.now() + 6e4 }); assert.deepEqual(await names(), ['Leeds']); assert.deepEqual(x.names(), ['Lisbon']);
+});
 test('one they’d taken off, binned or removed for good is theirs again: once, however often it’s asked, and with no connection too', async () => {
   for (const offline of [false, true]) for (const how of ['off', 'bin', 'purge', 'purge twice'] as const) {
     const said = `${how}${offline ? ', offline' : ''}`, x = account(), id = await idOf(WHO, HERE); await add([HERE], x.a); if (how === 'off') x.put(id, { data: { lat: 53.8, lon: -1.55, saved: false } }); else if (how === 'bin') x.bin(id); else x.purge(id); if (how === 'purge twice') { await add([HERE], x.a); x.purge(await idOf(WHO, HERE, id)); } assert.deepEqual(x.names(), []); await new Promise((ok) => setTimeout(ok, 15));
