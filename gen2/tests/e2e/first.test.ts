@@ -84,6 +84,8 @@ test('Ada, whose address nobody proved, comes back by a link: not before its tim
   await p.goto(`/settings/people?person=${who.bea}`); await press(pane(), 'Help them back in'); await press(sheet(), 'Make a link'); await says(sheet(), /stopped/); assert.equal(await sheet().locator('code').count(), 0); for (const o of [d, early, after, x]) { assert.deepEqual(o.errors, []); await o.close(); }
 });
 test('Bea starts again with a new key: stopped from her other phone, then done, and her earlier key is put back from there', { timeout: 150_000 }, async () => {
+  // (Maya isn't left on her list of people, which asks again at every change to one of them: that's as often in a minute as it may, before the next test has looked at it)
+  await p.goto('/');
   const phone = on.bea!.page, note = (q: Page) => q.evaluate(async () => { const [i] = (await hands.data.call('items.list', { query: { type: 'document' } })).items; return hands.session.openSealed(i!).then((n) => n.title, () => 'shut'); }), end = (q: Page) => q.waitForFunction(() => hands.data.state.value === 'out');
   await phone.evaluate(async () => { const id = hands.data.newId('document'); await hands.data.items.make({ id, type: 'document', title: '', sealed: true, data: { kind: 'note', sealed: await hands.session.sealNote({ id, title: 'Present ideas', body: '<p>A kite</p>' }) } }).saved; });
   // (let in by Maya, days after she stopped the last one)
@@ -95,11 +97,9 @@ test('Bea starts again with a new key: stopped from her other phone, then done, 
   const two = await enter(), q = two.page; await run("UPDATE backs SET ready = 1 WHERE by = 'key' AND used IS NULL AND stopped IS NULL"); await q.evaluate(() => hands.session.startAgain()); assert.equal(await note(q), 'shut');
   await until('her phone has its earlier key', () => phone.evaluate(async () => !!(await hands.session.earlierKey())?.open)); await phone.evaluate(async () => (await hands.session.overEarlier()).save()); assert.equal(await note(phone), 'Present ideas'); await end(q); await two.close(); assert.deepEqual(on.bea!.errors, []);
 });
-test('a hundred letters at once: each is answered the same, fifty are kept, and Maya’s told once', { timeout: 150_000 }, async () => {
+test('a hundred letters at once: each is answered the same, fifty are kept, and Maya’s told once', { timeout: 90_000 }, async () => {
   const send = (i: number) => s.mf.dispatchFetch(`${s.url}/v2/contact`, { method: 'POST', headers: { 'content-type': 'application/json', origin: s.url, 'cf-connecting-ip': `192.0.2.${i}` }, body: JSON.stringify({ name: 'Sam', email: 'sam@post.example', words: `Is anyone there? ${i}` }) }).then(async (r) => `${r.status} ${await r.text()}`);
   assert.deepEqual([...new Set(await Promise.all(Array.from({ length: 100 }, (_, i) => send(i + 1))))], ['200 {"ok":true}']); assert.equal((await rows('SELECT id FROM letters')).length, 50); await until('Maya’s told', () => told(/^The contact form is being flooded/)); assert.equal(await told(/^The contact form is being flooded/), 1);
-  // (Maya's page was open on this list through the last two, and asked for it as often in a minute as anybody may)
-  await until('it may be asked for again', async () => asks.filter(([w, t]) => w === 'GET /v2/owner/people' && t > Date.now() - 61_000).length < 15, 65_000);
   await p.goto('/settings/people'); await says(p, '50 messages'); await says(p, /^More came .* than could be kept\./);
 });
 
