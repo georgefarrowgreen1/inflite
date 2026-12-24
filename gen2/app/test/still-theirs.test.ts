@@ -66,3 +66,24 @@ for (const [then, next] of NEXT) {
   });
 }
 test('a letter that goes while they’re still here is told of', async () => { enters(ADA); answers = { 'mail.send': { id: 'mail_1' } }; await wrote('Results'); await soon(); assert.equal(said.length, 1); assert.match(said[0]!, /Results/); });
+
+/* ---- a key that's still being made, or written down, as somebody else signs in ---- */
+const prf = crypto.getRandomValues(new Uint8Array(32)), some = () => new Uint8Array([1, 2, 3]).buffer; class Used {}
+Object.assign(globalThis, { PublicKeyCredential: Used, matchMedia: () => ({ matches: false, addEventListener() {} }) }); Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'x', platform: 'x', credentials: { get: async () => ({ id: 'pk_1', rawId: some(), type: 'public-key', response: { clientDataJSON: some(), authenticatorData: some(), signature: some(), userHandle: null }, getClientExtensionResults: () => ({ prf: { results: { first: prf.slice().buffer } } }) }) } } });
+// (a passkey that's just been used is remembered for five minutes, which nothing here waits for)
+const timer = globalThis.setTimeout; globalThis.setTimeout = ((go: () => void, ms?: number) => { const t = timer(go, ms); if ((ms ?? 0) > 6e4) t.unref(); return t; }) as typeof setTimeout;
+const swaps = () => { enters(null); enters(TOM); }, sealsHis = () => session.sealNote({ id: 'itm_tom', title: 'Tom', body: 'Tom’s own words' }).then(() => 'sealed', () => 'not yet');
+/** Nothing of hers is kept as his, open in his page, or used for his notes. */
+const nothingOfHers = async (how: string) => { assert.equal(shelf.get('acc_tom device'), undefined, how); assert.notEqual(session.keyState.peek(), 'open', how); assert.equal(await sealsHis(), 'not yet', how); };
+test('an account key is only ever kept for whoever it was asked for, however far it had got as somebody else signed in', async () => {
+  // (Ask's key, put beside it)
+  let { k } = await ready(ADA); enters(ADA); await session.lookForKey(); answers['keys.seal'] = {}; let h = hold('keys.seal'), going: Promise<unknown> = session.askKey().catch(() => {}); await h.came; swaps(); h.go(); await going; await soon(); await nothingOfHers('sealing');
+  // (her first one)
+  held = null; enters(null); shelf.clear(); enters(ADA); answers = { 'keys.get': { epoch: 0, sealed: [], wraps: [], old: null }, 'signin.start': { ceremony: 'c', options: { challenge: 'AAAA', extensions: { prf: { eval: { first: 'AAAA' } } } } }, 'signin.finish': { me: ADA, wraps: [], sealed: [] }, 'keys.start': {} };
+  h = hold('keys.start'); going = session.setUpKey().catch(() => {}); await h.came; swaps(); h.go(); await going; await soon(); await nothingOfHers('setting up');
+  // (as it's written down)
+  held = null; enters(null); shelf.clear(); ({ k } = await ready(ADA)); enters(ADA); await session.lookForKey(); answers['keys.get'] = { epoch: 1, sealed: k.sealed }; const { set } = pretend.kept; let on = () => {}, there = () => {}; const at = new Promise<void>((ok) => { on = ok; }), came = new Promise<void>((ok) => { there = ok; });
+  pretend.kept.set = async (n, v) => { await set(n, v); if (n === 'device') { there(); await at; } }; try { going = session.account(true).catch(() => {}); await came; swaps(); on(); await going; await soon(); } finally { pretend.kept.set = set; } await nothingOfHers('writing');
+  // (and one's own is, all the same)
+  held = null; enters(null); enters(ADA); assert.equal(await session.lookForKey(), 'open'); await session.account(true); assert.ok(shelf.get('acc_ada device'));
+});
