@@ -14,7 +14,7 @@ export type All = Record<string, Held>;
 const NAME = 'draft:pacing', REFUSED = ['bad_request', 'too_big', 'cannot', 'not_allowed'], /** it may well go in a minute */ LATER = ['busy', 'slow_down', 'source_down', 'broken'];
 /** What's waiting on this device, by the race it's for, and whose it is. Null until it's been looked for. */
 export const waiting = signal<{ of: string; all: All } | null>(null);
-const going = new Map<string, Promise<void>>(), who = () => me.peek()?.account ?? '';
+const going = new Map<string, Promise<void>>(), /** asked for again while they were on their way */ more = new Set<string>(), who = () => me.peek()?.account ?? '';
 /** One at a time, whichever tab it's in. */
 export const held = (change?: (all: All) => void) => lock('inflite:pacing', async () => { const of = who(), all = { ...await kept.get<All>(NAME) }; if (of !== who()) return; if (change) { change(all); await kept.set(NAME, Object.keys(all).length ? all : undefined); } waiting.value = { of, all }; });
 /** …but not one that was kept since. */
@@ -39,10 +39,17 @@ async function sendOne(of: string, id: string, h: Held): Promise<void> {
   }
   await drop(id, h.at);
 }
+/** One at a time for each race. One that's on its way is looked at again after, if it's asked for meanwhile: InFlite may have been too busy for it, or another kept since. */
+function sendIt(of: string, id: string, h: Held): Promise<void> {
+  const k = `${of} ${id}`; let on = going.get(k); if (on) { more.add(k); return on; }
+  going.set(k, on = sendOne(of, id, h).catch(() => {}).then(async () => {
+    going.delete(k); if (!more.delete(k) || !online.peek()) return; await held(); const now = waiting.peek(), left = now?.of === of ? now.all[id] : undefined; if (left) return sendIt(of, id, left);
+  }).catch(() => {})); return on;
+}
 /** Everything that's waiting. It's done once each has gone, or won't for now. */
 export async function sendAll(): Promise<void> {
   if (!who() || !online.peek()) return; await held(); const now = waiting.peek(); if (!now || now.of !== who()) return;
-  await Promise.all(Object.entries(now.all).map(([id, h]) => { const k = `${now.of} ${id}`; let on = going.get(k); if (!on) going.set(k, on = sendOne(now.of, id, h).catch(() => {}).finally(() => { going.delete(k); })); return on; }));
+  await Promise.all(Object.entries(now.all).map(([id, h]) => sendIt(now.of, id, h)));
 }
 /** It's to be looked for again: somebody else may be here now. Nothing's there when it can't be read. */
 const open = () => { const of = who(); return held().catch(() => { if (of === who()) waiting.value = { of, all: {} }; }); };
