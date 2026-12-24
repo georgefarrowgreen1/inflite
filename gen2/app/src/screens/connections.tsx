@@ -27,9 +27,12 @@ export default function Connections({ params, query }: ScreenProps) {
     {group('Connected', on)}{!on.length && <Text>Nothing’s connected yet. A calendar’s a good one to start with.</Text>}
     {group(on.length ? 'You could add' : 'Choose one', off)}{group('Waiting on someone else', soon)}<BringFile /></Stack>; }}</Ready></Detail>;
 }
+/** What may have moved here with nothing to be said of it: somebody new had none of it there, and hears nothing of a move. */
+const HERE: Partial<Record<string, string>> = { 'gen1-people': 'People', 'gen1-calendar': 'Calendar', 'gen1-notes': 'Notes', 'gen1-reminders': 'Reminders', 'gen1-markets': 'Investments' };
 /** One that isn't in the list. What has moved here from the older InFlite isn't something it's connected to any more, and it says so. */
 function Elsewhere({ id }: { id: string }) {
   const { data, waiting } = useRoute('moves.list', id.startsWith('gen1-') ? {} : null), part = data?.moves.flatMap((m) => m.parts).find((p) => p.id === id); if (waiting) return <Waiting label="Opening that connection" />;
+  if (data && !data.moves.length && !data.unsaid && me.value?.has.gen1 && !me.value.has.older && HERE[id]) return <Detail title={HERE[id]}><Empty title="It’s kept here now" action={<Button href="/settings/connections">See them all</Button>}>There’s nothing to connect for it.</Empty></Detail>;
   return part?.state === 'moved' ? <Detail title={part.name}><Empty title="It’s kept here now" action={<Button href="/settings/moved">See how it moved</Button>}>This came from the older InFlite, and has moved here. There’s nothing to connect any more.</Empty></Detail> : <Gone what="That connection" href="/settings/connections" back="See them all" />;
 }
 const DID = { read: 'Read', changed: 'Changed', connected: 'Connected', paused: 'Paused', failed: 'Failed', removed: 'Removed' };

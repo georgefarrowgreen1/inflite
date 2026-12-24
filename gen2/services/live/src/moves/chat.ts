@@ -8,6 +8,7 @@ import { allows, clipped, mayMove, rowsIn, seen, wasOf, type Hands, type Move, t
 import { tellAll } from '../tell.ts';
 import { asking, broke, inside, type Deps, type Env } from '../types.ts';
 import { canTell } from './diary.ts';
+import { chatsBare } from './look.ts';
 
 type Home = BodyOf<'chat.home'>['home']; type Moving = AnswerOf<'chat.moving'>;
 /** All that may be asked of Chat from here (its binding is for this file, and tools/lint-walls.mjs keeps it so). */
@@ -37,7 +38,7 @@ export const chatWith = (older: Older): Mover => {
   const surely = (did: Promise<boolean>) => did.catch((e: unknown) => { if (!(e instanceof Refused)) broke('hush', e, { area: 'chat' }); return false; });
   const hushed = (r: MoveRow) => { const w = wasOf(r); return r.state === 'moved' || w.hushed !== undefined || w.older !== undefined; };
   return {
-    parts: [{ id: 'chats', name: 'Chats' }], name: 'chats', fresh: true,
+    parts: [{ id: 'chats', name: 'Chats' }], name: 'chats', fresh: true, bare: chatsBare,
     async go(h, actor, row): Promise<Went> {
       const owner = actor.role === 'owner', stays = row.state === 'moved'; let said: AnswerOf<'chat.bring'>, m: Moving;
       try {
@@ -47,7 +48,8 @@ export const chatWith = (older: Older): Mover => {
         m = (await ask(h.env, actor, 'chat.moving')).body;
       } catch (e) { if (h.signal.aborted) throw e; if (!(e instanceof Refused)) broke('move', e, { area: 'chat' }); return { ...(stays ? {} : { state: 'waiting', step: 'copy' }), note: AWAY, again: 5 * MIN }; }
       const { home, state, next } = said, wait = next === null ? null : Math.max(0, Math.ceil((Date.parse(next) - h.d.now()) / 1000)), again = wait === null || state === 'copying' ? wait : Math.max(wait, pace(h));
-      const counts = { needs: null, ...(m.there ? { there: m.there.messages } : {}), ...(m.here ? { here: m.here.messages } : {}) }, note = m.trouble ?? null;
+      // (somebody with nobody there, and nothing said, isn't told of what's to become of it. Friends with nothing said yet are something)
+      const bare = m.there && !(m.there.friends || m.there.asks || m.there.blocked || m.there.groups || m.there.messages), counts = { needs: null, ...(m.there ? { was: { bare } } : {}), ...(m.there ? { there: m.there.messages } : {}), ...(m.here ? { here: m.here.messages } : {}) }, note = m.trouble ?? null;
       if (home === 'gen1') {
         // Everyone's gone back. What the older Chat told them of is on again before anything else, or nobody would tell them.
         if (hushed(row) && !await surely(older.wake(h.env, h.d, actor, 'chat'))) return { ...counts, note, again: 5 * MIN };
@@ -59,7 +61,7 @@ export const chatWith = (older: Older): Mover => {
       const quiet = !wasOf(row).run && await surely(older.quiet(h.env, h.d, actor, 'chat'));
       if (!stays && state !== 'checked') return { ...counts, state: state === 'failed' ? 'waiting' : 'moving', step: 'copy', note: note ?? (state === 'failed' ? AWAY : null), again: again ?? (state === 'failed' ? 1440 : 10) * MIN };
       // (`hush` is looked at again as soon as they've a device: `perhaps`, in ../moving.ts. Until then they're told why the older one goes on)
-      const loud = !quiet && !wasOf(row).run && !await canTell(h.env, h.account);
+      const loud = !quiet && !wasOf(row).run && !(bare && actor.gen1made) && !await canTell(h.env, h.account);
       return { ...counts, state: 'moved', step: !quiet ? 'hush' : next === null ? 'done' : 'keep', note: note ?? (loud ? LOUD : null), needs: loud ? 'notify' : null, again };
     },
     /** Only when chats may no longer move for them: everyone else's stay as they are, and nothing more is asked of Chat. */

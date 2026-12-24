@@ -60,7 +60,7 @@ async function healthy(env: Env, d: Deps): Promise<Health> {
   const now = d.now(), db = env.DB; await quietened(env, d);
   const [counts, troubles, gave, checks] = await db.batch<Record<string, never>>([
     db.prepare(`SELECT (SELECT count(*) FROM devices) devices, (SELECT count(*) FROM devices WHERE failing IS NOT NULL) failing, (SELECT count(*) FROM lost WHERE at > ?1) lost, (SELECT count(*) FROM missed WHERE waits = 1) waits, (SELECT count(*) FROM connections WHERE state NOT IN ('off', 'ending')) links, (SELECT count(*) FROM connections WHERE state IN ('failing', 'signed-out')) down, (SELECT count(*) FROM hooks WHERE state <> 'off') hooks,
-      (SELECT count(*) FROM (SELECT 1 FROM moves WHERE state = 'moved' AND area IN ('money', 'mail', 'chat', 'fitness') GROUP BY account, area HAVING max(coalesce(json_extract(was, '$.hushed'), 0)) = 0)) + (SELECT count(*) FROM moves WHERE state = 'moved' AND step = 'hush') telling`).bind(now - 30 * DAY),
+      (SELECT count(*) FROM (SELECT 1 FROM moves WHERE state = 'moved' AND area IN ('money', 'mail', 'chat', 'fitness') GROUP BY account, area HAVING max(coalesce(json_extract(was, '$.hushed'), json_extract(was, '$.bare'), 0)) = 0)) + (SELECT count(*) FROM moves WHERE state = 'moved' AND step = 'hush' AND coalesce(json_extract(was, '$.bare'), 0) = 0) telling`).bind(now - 30 * DAY),
     db.prepare("SELECT code, what, service, first, last, times, state FROM troubles WHERE state <> 'over' OR last > ?1 ORDER BY CASE state WHEN 'open' THEN 0 WHEN 'watching' THEN 1 ELSE 2 END, last DESC LIMIT 50").bind(now - 7 * DAY),
     db.prepare('SELECT id, what, why, at FROM given_up WHERE at > ?1 ORDER BY at DESC LIMIT 50').bind(now - 30 * DAY),
     // (the last day's, and the last release's however long ago)

@@ -398,10 +398,12 @@ From 2.1, what people have in the first generation can move its home here, one a
 | Say | And |
 | --- | --- |
 | `diary:owner` | It’s offered to the owner, and to nobody else |
-| `diary:ask` | It’s offered to everyone, and moves when they press Move |
+| `diary:ask` | It’s offered to everyone who has something there, and moves when they press Move |
 | `diary:all` | It begins by itself, the next time each person opens InFlite |
 
 Whoever has something that may move is offered all of it in one press: as they come in for the first time, or at the top of their Day ([moving across](moving-across.md), “All of it at once”). That goes with `ask`. With `all`, it begins before they’ve said anything. While `MOVES` is empty nobody’s offered anything, and an area added later is offered to people who said “Not now” to the others.
+
+Somebody who joined here, and has nothing in the older InFlite, is offered nothing with `ask`, so nothing of theirs has moved, and they’re counted among those who haven’t come across. Before the older one can be stopped, press “Bring theirs across” beside each of them in Settings, People, or have a release that says `all`. It moves nothing, and from then on their things are kept here.
 
 Each step below is a release of its own, one minor number up, with a yes of its own. Put a week between them.
 

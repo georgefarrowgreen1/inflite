@@ -49,6 +49,12 @@ function chosen(s: Record<string, unknown> | null): Record<string, unknown> {
   return { ...s && Array.isArray(s.activities) ? { outings: [...new Set(activities(s).flatMap((a) => ours(a) ?? []))] } : {}, ...extras && typeof extras === 'object' ? { also: [...on('laundry') ? ['washing'] : [], ...on('stars') ? ['stars'] : [], ...on('sunset') ? ['sunset'] : []] } : {}, ...later(s) };
 }
 
+/** Whether they've ever kept anything in Weather there. One that can't be read isn't nothing, so it counts. */
+export async function holdsWeather(c: C): Promise<boolean> {
+  let t: Theirs; try { t = await theirs(c.env, c.actor); } catch (e) { if (e instanceof Refused && e.code === 'cannot') return true; throw e; }
+  const { places, settings, notify: n } = t.data; return places.length > 0 || Object.keys(settings ?? {}).length > 0 || n.places.length > 0 || !!n.brief || n.email.warn || n.email.brief;
+}
+
 /* ---- what stays behind, in words ---- */
 const names = (all: string[]) => listOf([...all.slice(0, 4).map((n) => `“${n.length > 40 ? `${n.slice(0, 39).trimEnd()}…` : n}”`), ...all.length > 4 ? [`${all.length - 4} more`] : []]);
 function leftOf(rows: Row[], there: Theirs | null): string[] {

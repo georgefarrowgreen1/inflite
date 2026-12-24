@@ -76,6 +76,9 @@ test('until something here can tell them, the older one goes on doing it; and th
   const x = await moving({ device: false }); await x.visit(); await x.pass(HOUR); const p = await x.part(); assert.deepEqual([p.state, p.needs, p.note], ['moved', 'notify', OFF]); assert.ok((await x.items()).every((i) => i.source === 'inflite')); assert.deepEqual(await x.told(), { on: 1, off: false, wrap: true }); assert.equal(await x.evening(), false);
   await x.on(); await x.pass(MIN); assert.deepEqual([(await x.part()).needs, (await x.part()).note], [undefined, undefined]); assert.deepEqual(await x.told(), { on: 1, off: true, wrap: false }); assert.equal(await x.evening(), true);
 });
+test('somebody new with none there isn’t told that the older one goes on telling them; somebody who came from there is, as before', async () => {
+  for (const made of [true, false]) { const x = await moving({ device: false }); x.s.put('maya', null); if (made) x.w.actors.acc_ada = { ...x.ada, gen1made: true }; await x.visit(); await x.pass(HOUR); assert.deepEqual([x.items.length, await x.was().then((w) => w.bare), (await x.part())?.needs], [0, true, made ? undefined : 'notify']); if (made) assert.deepEqual((await x.w.t.ok(x.now(), 'moves.list')).moves, []); }
+});
 test('an answer that’s only the usual one is never believed', async () => {
   const x = await moving(); await x.g.order({ area: 'money', do: 'stop', as: 'usual', after: 0, times: 3 }); await x.visit(); await x.pass(MIN); assert.equal((await x.part()).state, 'moved'); assert.deepEqual([(await x.was()).older, x.calls.includes('PATCH notify')], [undefined, false]); await x.pass(HOUR); assert.deepEqual(await x.told(), { on: 1, off: true, wrap: false }); assert.deepEqual((await x.was()).older, { alerts: true, wrap: true, on: 1 });
 });

@@ -102,7 +102,7 @@ Where it says `ask`, nothing begins until they press: for everything at once (�
 ### Everything at once
 
 1. Fill `diary`, `files`, `photo`, `weather` and `fitness` for Tom, as each says below, and come in as him for the first time.
-2. It’s offered as he comes in. Say “Not now”: it isn’t offered again on any device, and it’s still in Settings, From the older InFlite. Then press for all of it there, and close InFlite.
+2. His account there was made as he joined, so it’s offered a moment later, at the top of his Day, once it’s been found that there’s something in it. Somebody who joins with any other name has nothing there, and hears nothing of it. Say “Not now”: it isn’t offered again on any device, and it’s still in Settings, From the older InFlite. Then press for all of it there, and close InFlite.
 3. Files wait until training has come, and say so. What agrees is used with no second press. Training that comes out differently, and reminders while no device can ring, wait for him, and the rest carries on.
 4. Open it on another device: it says the same. Compare both sides of each area, as below, then have one go back in Settings: it isn’t offered as he opens InFlite any more, and can be brought again.
 

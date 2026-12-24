@@ -4,9 +4,9 @@ import type { Actor } from '@inflite/contract';
 import { copied } from '../carry.ts';
 import type { Hands, Mover } from '../moving.ts';
 import { asking } from '../types.ts';
-import { placesThere } from './look.ts';
+import { bareOf, placesThere } from './look.ts';
 
-export const weather: Mover = { ...copied('weather', [{ id: 'places', name: 'Places' }], { name: 'places', whole: true }), look: placesThere };
+export const weather: Mover = { ...copied('weather', [{ id: 'places', name: 'Places' }], { name: 'places', whole: true }), look: placesThere, bare: bareOf('weather') };
 
 /* ---- someone who's leaving ---- */
 const ask = async (h: Hands, actor: Actor, to: 'here' | 'back') => { const { body, touched } = await asking(h.env.CORE, { ...actor, via: 'connector' }, 'carry.run', { body: { area: 'weather', to, without: false } }); await h.spread(touched); return body; };

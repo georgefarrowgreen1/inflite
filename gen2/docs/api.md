@@ -2611,7 +2611,7 @@ Have it from the older InFlite again. `morning.leave`
 What can move here from the older InFlite, and what has. Empty for anyone with nothing to move. `moves.list`
 
 - Who: signed in
-- Answer: `{ moves: ({ id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat", state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", at?: string, canGoBack: boolean, parts: ({ id: string, name: string, state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", there?: whole number, here?: whole number, late: whole number, at?: string, note?: string, held: whole number, needs?: "notify" | "calendars" | "resume" | "answer" | "switch" | "rule" | "quiet", about?: string, leaves?: string })[], left: string[] })[], offer?: { areas: ("diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat")[], show: boolean, notYet: ("diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat")[] } }`
+- Answer: `{ moves: ({ id: "diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat", state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", at?: string, canGoBack: boolean, parts: ({ id: string, name: string, state: "offered" | "moving" | "waiting" | "moved" | "returning" | "stuck", there?: whole number, here?: whole number, late: whole number, at?: string, note?: string, held: whole number, needs?: "notify" | "calendars" | "resume" | "answer" | "switch" | "rule" | "quiet", about?: string, leaves?: string })[], left: string[] })[], offer?: { areas: ("diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat")[], show: boolean, notYet: ("diary" | "files" | "photo" | "weather" | "money" | "mail" | "fitness" | "astra" | "chat")[] }, unsaid?: true }`
 
 ### POST /v2/moves
 
@@ -2845,6 +2845,7 @@ Never served by the front door: only services bound to each other can call these
 | `source.missing` | core | What to do with those the source says have gone |
 | `source.carry` | core | A calendar comes by another way now: what they’d put on its events goes with it |
 | `carry.run` | core | Copy an area across from the first InFlite, as far as `to` |
+| `carry.holds` | core | Whether the first InFlite holds anything of this area for them. It copies nothing, and refuses when any of it couldn’t be told |
 | `rules.move` | core | Which InFlite moves rides: this one, or the older one again |
 | `rules.run` | core | Look at the next two days and do, or suggest, what the rules allow |
 | `day.morning` | core | The morning summary, in a sentence or two |

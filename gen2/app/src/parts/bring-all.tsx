@@ -27,10 +27,10 @@ const later = async (areas: MoveId[]) => {
 /** As they first come in: what its last button says, and going on. */
 export interface First { next: string; onDone(): void }
 export default function BringAll({ first }: { first?: First }) {
-  const has = !!me.value?.has.gen1, list = useRoute('moves.list', has ? {} : null), [got, set] = useState<{ moves: Move[]; at: number } | null>(null), data = has ? list.data : NOTHING;
+  const has = !!me.value?.has.gen1, came = has && me.value!.has.older === 'here', list = useRoute('moves.list', has ? {} : null), [got, set] = useState<{ moves: Move[]; at: number } | null>(null), data = has ? list.data : NOTHING;
   // (what was answered to the press is newer than the list until that's been read again: what's begun is never shown as if it weren't)
   const l = data && (got && list.at < got.at ? { ...data, moves: data.moves.map((m) => got.moves.find((x) => x.id === m.id) ?? m) } : data);
-  return l ? <Whole of={l} older={has} first={first} onBegun={(moves) => set({ moves, at: Date.now() })} top={list.error && list.error.code !== 'offline' && <Older of={list} />} /> : <Frame first={first} title="From the older InFlite" says={[]} acts={first && <Button wide onClick={first.onDone}>{first.next}</Button>}><Ready of={list} what="What can come" lines={4}>{() => null}</Ready></Frame>;
+  return l ? <Whole of={l} older={came} first={first} onBegun={(moves) => set({ moves, at: Date.now() })} top={list.error && list.error.code !== 'offline' && <Older of={list} />} /> : <Frame first={first} title={came ? 'From the older InFlite' : 'Bring everything here'} says={[]} acts={first && <Button wide onClick={first.onDone}>{first.next}</Button>}><Ready of={list} what="What can come" lines={4}>{() => null}</Ready></Frame>;
 }
 const NOTHING: List = { moves: [] };
 

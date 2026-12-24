@@ -30,6 +30,8 @@ test('only what may come is offered, and never what has begun, whichever of the 
 });
 test('with nothing to show, everything’s said to be here only to somebody who never had the older one', () => {
   const none = (l: w.List, older?: boolean) => { const s = w.standsOf(l, [], older); return [s.at, s.title, ...s.says]; }; assert.deepEqual(none(list([]), false), ['none', 'Nothing to bring', 'Everything you have is here.']);
+  // (or, while nobody can say yet that there's nothing, what may still be found)
+  assert.deepEqual(none({ moves: [], unsaid: true }, false), ['none', 'Nothing to bring just now', 'If InFlite finds anything of yours to bring, it shows here.']);
   // (nothing may move for them, or InFlite has no sign-in there just now: it's all still there)
   for (const l of [list([]), list([move('diary', 'offered')])]) assert.deepEqual(none(l, true), ['none', 'Nothing can come just now', 'Anything you have in the older InFlite is still there. It shows here when it can come.']); assert.deepEqual(none(list([])), none(list([]), true), 'nor when it isn’t said which');
   assert.deepEqual(none(list([], { notYet: ['files'] }), true), ['none', 'Nothing can come just now', 'Anything you have in Files there stays there for now. You’ll be told here when it can come.']);
