@@ -1,10 +1,12 @@
 // Astra moving from the first generation's own: a garage, a road and best times brought and counted, back to the older pages, a faster
 // time ridden there, and here again. tools/older/astra.mjs pretends the same answers. It needs a running first generation (see gen1.test.ts).
-import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import type { Browser } from 'playwright';
+import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { statSync } from 'node:fs'; import { join } from 'node:path'; import type { Browser } from 'playwright';
 import { launch } from '../../tools/browser.mjs'; import { garage, road, run } from '../../tools/older/astra.mjs'; import { shaOf } from '../../services/core/src/fitness/bytes.ts'; import { device, type Device } from './people.ts'; import { gen1Of, signInThere, stack, type Gen1Person, type Stack } from './stack.ts'; import type {} from './hands.ts';
 
 const folder = process.env.GEN1_STATE, skip = !folder ? 'GEN1_STATE isn’t set' : false, g = folder ? gen1Of(folder) as ReturnType<typeof gen1Of> & { maya: Gen1Person } : null; let s: Stack, b: Browser, d: Device;
-before(async () => { if (!skip) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder, vars: { live: { MOVES: 'astra:ask' } } }), launch()]); }, { timeout: 120_000 });
+// (it lets her ask its boards forty things a minute, and her times were shared there, four of the forty, just before it said it was up. So a run with nothing before this one waits that minute out)
+const settled = async () => { const left = statSync(join(folder!, 'up')).mtimeMs + 61e3 - Date.now(); if (left > 0) await new Promise((ok) => setTimeout(ok, left)); };
+before(async () => { if (!skip) [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', gen1: folder, vars: { live: { MOVES: 'astra:ask' } } }), launch(), settled()]); }, { timeout: 180_000 });
 after(async () => { await b?.close(); await s?.stop(); });
 
 /** Asked there as its own page asks. */
