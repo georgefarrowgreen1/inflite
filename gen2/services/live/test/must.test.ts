@@ -1,5 +1,5 @@
-// What has to come (`must`, in MOVES): it begins as they come in, goes by itself to the end, loses nothing on the way and says what stays; nobody but
-// the owner has a way to say no; they're told of it once, on whichever device; and somebody with nothing there never hears of it.
+// What has to come (`must`, in MOVES): it begins as they come in, goes by itself to the end, loses nothing on the way and says what stays; nobody
+// has a way to say no; they're told of it once, on whichever device; and somebody with nothing there never hears of it.
 import { after, test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Actor, AnswerOf, MoveId } from '@inflite/contract';
 import { movers } from '../src/moving.ts'; import { chatWith } from '../src/moves/chat.ts';
@@ -10,7 +10,7 @@ const MUST = EVERY.map((a) => `${a}:must`).join(), HERE = Object.fromEntries(EVE
 const no = async (x: Pick<Stage, 'w' | 'ada'>, id: MoveId, a: Actor = x.ada()) => { const r = await x.w.t.call(a, 'moves.back', { params: { id } }); return r.ok ? 'done' : r.error.message; };
 
 /* ---- going by itself ---- */
-test('it begins as they come in, and goes to the end with nothing pressed; and nobody but the owner can send it back', async () => {
+test('it begins as they come in, and goes to the end with nothing pressed; and nobody can send it back', async () => {
   const x = await stage({ moves: MUST }); assert.deepEqual((await x.list()).must, { areas: [...EVERY], show: true }); await x.visit(); await x.pass(30 * MIN); assert.deepEqual(await x.states(), HERE);
   const l = await x.list(); assert.ok(l.moves.every((m) => !m.canGoBack)); assert.deepEqual([l.offer?.areas ?? [], l.offer?.show ?? false], [[], false]); assert.match(await no(x, 'files'), /kept here now/); await x.pass(HOUR); assert.deepEqual(await x.states(), HERE);
 });
@@ -56,6 +56,10 @@ test('what comes out differently is used here all the same, and is said; what ca
   const off = 'Your form today comes out at 3 here and 9 in the older one.', x = await stage({ moves: MUST }); x.core.says.fitness = () => ({ differs: [off], left: [off] }); x.core.says.files = (b) => ({ stuck: 1, left: ['“Old.mov” couldn’t be read there.'], next: null, ...b.without ? { state: 'on' } : {} }); await x.visit(); await x.pass(30 * MIN);
   assert.deepEqual(await x.states(), HERE); assert.deepEqual([(await x.one('fitness')).left, (await x.one('files')).left], [[`As it came across: ${off}`], ['“Old.mov” couldn’t be read there.']]); const f = x.asks.filter((b) => b.area === 'files').map((b) => !!b.without); assert.equal(f.indexOf(true) > 0, true, 'only once it’s known that some of it won’t come'); assert.ok(x.asks.every((b) => !b.agreed));
 });
+test('training whose counts don’t agree isn’t used here: it says so, and is tried again by itself until they do', async () => {
+  const x = await stage({ moves: 'fitness:must' }); x.core.says.fitness = () => ({ parts: [{ id: 'activities', name: 'activities', there: 6, here: 5 }] }); await x.visit(); await x.pass(DAY); const m = await x.one('fitness'); assert.deepEqual([m.state, m.parts[0]!.note, x.of('fitness').used], ['stuck', 'The numbers here and in the older InFlite don’t agree yet, so your training is still kept there.', 0]); assert.ok(x.asks.length > 4);
+  x.core.says.fitness = undefined; await x.pass(7 * HOUR); assert.deepEqual([(await x.one('fitness')).state, x.of('fitness').used], ['moved', 1]);
+});
 test('what the older one says has gone is kept, however much of it, and they’re told how many', async () => {
   const x = await stage({ moves: '' }); await x.visit(); await x.pass(MIN); for (const p of ['maya', 'tom']) x.old.drop('gen1-people', p); x.w.env.MOVES = 'diary:must'; await x.visit(); await x.pass(HOUR); const p = (await x.one('diary')).parts.find((y) => y.id === 'gen1-people')!; assert.deepEqual([p.state, p.needs, p.note, x.here('person')], ['moved', undefined, '2 people the older InFlite no longer has have been kept here.', ['maya', 'tom']]);
 });
@@ -87,9 +91,8 @@ test('nor somebody who came from there and never kept anything in it, once that�
 });
 
 /* ---- the owner ---- */
-test('the owner can send one back, to put something right, and it stays back until they say', async () => {
-  const x = await stage({ moves: MUST, role: 'owner' }); await x.visit(); await go(x); await x.pass(30 * MIN); assert.ok((await x.list()).moves.every((m) => m.canGoBack)); assert.equal(await no(x, 'photo'), 'done'); await x.pass(MIN); await x.visit(); await x.pass(HOUR); assert.equal((await x.one('photo')).state, 'offered'); const l = await x.list(); assert.deepEqual([l.offer!.areas, l.offer!.show, l.must!.show], [['photo'], false, false]);
-  await x.press('photo'); await x.pass(MIN); assert.deepEqual(await x.states(), HERE); assert.equal(await no(x, 'photo'), 'done');
+test('the owner’s goes as anybody’s does, and there’s no going back for them either', async () => {
+  const x = await stage({ moves: MUST, role: 'owner' }); await x.visit(); await go(x); await x.pass(30 * MIN); const l = await x.list(); assert.deepEqual(await x.states(), HERE); assert.ok(l.moves.every((m) => !m.canGoBack)); assert.match(await no(x, 'photo'), /kept here now/); await x.pass(HOUR); assert.deepEqual([await x.states(), l.must!.show], [HERE, false]);
 });
 type Crossing = AnswerOf<'mail.crossing'>;
 async function mailbox(o: Partial<Crossing> = {}, role: Actor['role'] = 'owner') {
@@ -114,9 +117,9 @@ test('chats are copied as each comes in, and everyone’s move by themselves onc
   const x = await chats(); for (const a of [x.ada, x.gus, x.maya]) await x.visit(a); await x.w.pass(DAY); assert.deepEqual([x.chat.homes, (await x.list(x.ada)).state, (await x.list(x.maya)).parts[0]!.note], [[], 'waiting', '2 of 3 are ready. Still to come: Tom.']); assert.match((await x.list(x.ada)).parts[0]!.note!, /once everyone’s are here/); assert.equal((await x.w.t.ok(x.gus, 'moves.list')).must!.show, true, 'a guest has chats too');
   x.chat.missing = []; await x.w.pass(DAY); assert.deepEqual(x.chat.homes, [{ home: 'here', may: 'all' }]); for (const a of [x.ada, x.gus, x.maya]) assert.equal((await x.list(a)).state, 'moved'); await x.w.pass(3 * DAY); assert.equal(x.chat.homes.length, 1); movers.chat = real.chat;
 });
-test('sent back by the owner, everyone’s stay back until they say so; and they may still go without whoever’s missing', async () => {
-  const x = await chats(); x.chat.missing = []; for (const a of [x.maya, x.ada]) await x.visit(a); await x.w.pass(HOUR); assert.equal(x.chat.home, 'here'); await x.w.t.ok(x.maya, 'moves.back', { params: { id: 'chat' } }); await x.visit(x.maya); await x.w.pass(2 * DAY); assert.equal(x.chat.home, 'gen1'); const m = await x.list(x.maya); assert.deepEqual([m.parts[0]!.needs, m.parts[0]!.note], ['switch', 'Everyone’s chats are here and ready. They all move at the same moment, when you say so.']);
-  x.chat.missing = ['Tom']; await x.w.t.ok(x.maya, 'moves.start', { params: { id: 'chat' }, body: { step: 'switch', anyway: true } }); await x.w.pass(HOUR); assert.equal(x.chat.home, 'here'); movers.chat = real.chat;
+test('the owner may still move everyone’s without whoever’s missing, and nobody sends them back', async () => {
+  const x = await chats(); for (const a of [x.maya, x.ada]) await x.visit(a); await x.w.pass(HOUR); const m = await x.list(x.maya); assert.deepEqual([x.chat.home, m.parts[0]!.needs], ['gen1', 'switch']); await x.w.t.ok(x.maya, 'moves.start', { params: { id: 'chat' }, body: { step: 'switch', anyway: true } }); await x.w.pass(HOUR); assert.equal(x.chat.home, 'here');
+  assert.equal((await x.list(x.maya)).canGoBack, false); const r = await x.w.t.call(x.maya, 'moves.back', { params: { id: 'chat' } }); assert.match(r.ok ? '' : r.error.message, /kept here now/); assert.equal(x.chat.home, 'here'); movers.chat = real.chat;
 });
 
 /* ---- afterwards ---- */

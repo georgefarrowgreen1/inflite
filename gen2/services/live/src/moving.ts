@@ -19,7 +19,7 @@ import { fitness } from './moves/fitness.ts';
 import { mail } from './moves/mail.ts';
 import { money } from './moves/money.ts';
 import { nothing, seek, theirs, unsaid, wondering } from './moves/nothing.ts';
-import { aside, enlist, goes, isMust, keptSaid, mustOf, onward, retried, revive, toldOf, type Must } from './moves/must.ts';
+import { enlist, goes, isMust, keptSaid, mustOf, onward, retried, revive, toldOf, type Must } from './moves/must.ts';
 import { photo } from './moves/photo.ts';
 import { weather } from './moves/weather.ts';
 import { tell } from './notices.ts';
@@ -36,7 +36,7 @@ export interface Was {
   /** what they chose when they pressed the button */ asked?: Asked;
   /** begun for someone who hasn't been here (`moves.run`), so nothing there may be made quiet until they have */ run?: true;
   /** nobody pressed for it: it began by itself, or for them */ self?: true;
-  /** it had to come (`must`), so it goes on by itself; and `aside`: the owner has sent it back since */ must?: true; aside?: true;
+  /** it had to come (`must`), so it goes on by itself */ must?: true;
   /** it stopped because `MOVES` no longer lets it, not because they went back */ off?: true;
   /** the older one held nothing of the whole area, as it says itself, or did: for one whose counts can't say (on any of its parts) */ bare?: boolean;
   needs?: Needs; /** what stays behind, in words */ left?: string[]; /** what came out differently here as it had to come */ apart?: string[] | null; /** stuck, or waiting for an answer, since; and they've been told */ since?: number; told?: true; /** the item they've been asked about, where the question isn't what has gone */ ask?: string | null;
@@ -127,7 +127,7 @@ function viewOf(id: MoveId, m: Mover, rows: MoveRow[], actor: Pick<Actor, 'gen1'
     return { id: part, name, state: asSeen(r.state), ...r.there === null ? {} : { there: r.there }, ...r.here === null ? {} : { here: r.here }, late: r.late, ...r.done === null || r.state !== 'moved' ? {} : { at: iso(r.done) }, ...r.note || keptSaid(r, name.toLowerCase()) ? { note: r.note ?? keptSaid(r, name.toLowerCase())! } : {}, held: r.held, ...w.needs ? { needs: w.needs } : {}, ...askedOf(r), ...r.state === 'moved' && before[part]?.leaves ? { leaves: clipped(before[part].leaves, 600) } : {} };
   });
   const has = (s: Move['state']) => parts.some((p) => p.state === s), state = (['returning', 'moving', 'stuck', 'waiting', 'moved'] as const).find(has) ?? 'offered', ends = rows.flatMap((r) => r.state === 'moved' && r.done !== null ? [r.done] : []);
-  return { id, state, ...ends.length ? { at: iso(Math.max(...ends)) } : {}, canGoBack: !!actor.gen1 && (!must || actor.role === 'owner') && rows.some((r) => r.state !== 'back' && r.state !== 'returning'), parts, left: [...left] };
+  return { id, state, ...ends.length ? { at: iso(Math.max(...ends)) } : {}, canGoBack: !!actor.gen1 && !must && rows.some((r) => r.state !== 'back' && r.state !== 'returning'), parts, left: [...left] };
 }
 export async function seen(env: Env, d: Deps, account: string, actor: Actor, area: MoveId): Promise<Move> { const m = moverOf(d, area)!, rows = await rowsIn(env, account, area); return viewOf(area, m, rows, actor, await m.before?.(env, account), isMust(env, area)); }
 /** Areas in the order they're shown: those they may move, and those they have. And, for somebody with things there that may move, what one press would bring (./moves/all.ts). Nobody's offered a move of nothing; and somebody whose account there was only made for them isn't told of what was made by itself, unless it's `every` one that's asked for. It's all of it or none: with any of it theirs, they see what anybody does. */
@@ -137,7 +137,7 @@ async function listed(env: Env, d: Deps, actor: Actor, every = false): Promise<{
     const m = moverOf(d, area), rows = all.filter((r) => r.area === area), begun = rows.some((r) => r.state !== 'back'); if (!m || !(begun || actor.gen1 && may(area) && !none) || begun && hush) continue;
     const before = await m.before?.(env, actor.account) ?? {}; moves.push(viewOf(area, m, rows, actor, before, isMust(env, area))); if (m.parts.every((p) => before[p.id]?.note && !before[p.id]!.fine || rows.some((r) => r.part === p.id && r.state !== 'back'))) stopped.add(area);
   }
-  const offer = (none || hush) && !moves.length ? undefined : offerOf(actor, all, moves, stopped, may, (a) => isMust(env, a) && !aside(all.filter((r) => r.area === a))), must = mustOf(actor, all, MoveId.options.filter((a) => isMust(env, a) && may(a))); return { moves, ...must ? { must } : {}, ...offer ? { offer: none ? { ...offer, areas: [], show: false } : offer } : {}, ...!moves.length && unsaid(actor, all, may) ? { unsaid: true as const } : {} };
+  const offer = (none || hush) && !moves.length ? undefined : offerOf(actor, all, moves, stopped, may, (a) => isMust(env, a)), must = mustOf(actor, all, MoveId.options.filter((a) => isMust(env, a) && may(a))); return { moves, ...must ? { must } : {}, ...offer ? { offer: none ? { ...offer, areas: [], show: false } : offer } : {}, ...!moves.length && unsaid(actor, all, may) ? { unsaid: true as const } : {} };
 }
 
 /* ---- in the account's object ---- */
@@ -162,7 +162,7 @@ export async function anew(h: Hands, area: string, stuck = false): Promise<void>
 
 /** An area's rows as it's begun. `over`: what may be begun again. One that was waiting goes on from where it was. */
 function begun(h: Hands, area: MoveId, m: Mover, was: Pick<Was, 'asked' | 'run' | 'self'>, over: readonly MoveRow['state'][] = ['back', 'waiting', 'stuck']): D1PreparedStatement[] {
-  const must = isMust(h.env, area), on = { run: null, self: null, ...was, ...must ? { asked: { ...was.asked, all: true as const } } : {}, must: must || null, aside: null, kept: null, bare: null, needs: null, since: null, told: null, off: null }, fresh = JSON.stringify({ ...on, closed: null, keep: null, brake: null }); ready(h, area, m.parts);
+  const must = isMust(h.env, area), on = { run: null, self: null, ...was, ...must ? { asked: { ...was.asked, all: true as const } } : {}, must: must || null, kept: null, bare: null, needs: null, since: null, told: null, off: null }, fresh = JSON.stringify({ ...on, closed: null, keep: null, brake: null }); ready(h, area, m.parts);
   return m.parts.map((p) => h.env.DB.prepare(`INSERT INTO moves (account, area, part, state, step, was, started) VALUES (?1, ?2, ?3, 'moving', 'send', json_patch('{}', ?4), ?5)
     ON CONFLICT (account, area, part) DO UPDATE SET state = 'moving', step = CASE WHEN moves.state = 'waiting' THEN step ELSE 'send' END, note = NULL, was = json_patch(json_remove(was, '$.asked'), CASE WHEN moves.state = 'waiting' THEN ?6 ELSE ?4 END), there = NULL, here = NULL, held = 0, done = NULL, late = CASE WHEN moves.state = 'back' THEN 0 ELSE late END, left = CASE WHEN moves.state = 'back' THEN 0 ELSE left END, started = CASE WHEN moves.state = 'back' THEN ?5 ELSE started END
     WHERE moves.state IN (SELECT value FROM json_each(?7))`).bind(h.account, area, p.id, fresh, h.d.now(), JSON.stringify(on), JSON.stringify(over)));
@@ -214,11 +214,11 @@ export async function answer(h: Hands, actor: Actor, area: MoveId, part: string,
   return seen(h.env, h.d, h.account, actor, area);
 }
 export async function goBack(h: Hands, actor: Actor, area: MoveId): Promise<Move> {
-  const m = moverOf(h.d, area), rows = m ? await rowsIn(h.env, h.account, area) : [], must = isMust(h.env, area); if (!m || !rows.length) throw new Refused('cannot', 'That hasn’t been moved here.');
-  if (must && actor.role !== 'owner') throw new Refused('cannot', 'This is kept here now, so it can’t go back to the older InFlite.');
+  const m = moverOf(h.d, area), rows = m ? await rowsIn(h.env, h.account, area) : []; if (!m || !rows.length) throw new Refused('cannot', 'That hasn’t been moved here.');
+  if (isMust(h.env, area)) throw new Refused('cannot', 'This is kept here now, so it can’t go back to the older InFlite.');
   if (rows.some((r) => r.state !== 'back' && r.state !== 'returning')) {
     if (!actor.gen1) throw new Refused('cannot', actor.gen1gone ? 'The older InFlite account has gone, so this can’t go back to it.' : 'Sign in to the older InFlite first, so that this can go back to it.'); ready(h, area, m.parts);
-    await h.env.DB.prepare("UPDATE moves SET state = 'returning', step = 'back', note = NULL, held = 0, was = json_patch(was, ?3) WHERE account = ?1 AND area = ?2 AND state NOT IN ('back', 'returning')").bind(h.account, area, JSON.stringify({ asked: null, self: null, needs: null, since: null, told: null, must: null, ...must ? { aside: true } : {} })).run(); h.news();
+    await h.env.DB.prepare("UPDATE moves SET state = 'returning', step = 'back', note = NULL, held = 0, was = json_patch(was, ?3) WHERE account = ?1 AND area = ?2 AND state NOT IN ('back', 'returning')").bind(h.account, area, JSON.stringify({ asked: null, self: null, needs: null, since: null, told: null })).run(); h.news();
   }
   // (some of it may be on its way back already, only because it may no longer move: from now on it's because they said)
   if (rows.some((r) => wasOf(r).off)) await h.env.DB.batch(rows.map((r) => lay(h.env, r, { off: null })));
@@ -234,7 +234,7 @@ export async function visit(h: Hands, actor: Actor): Promise<void> {
     if (ran.length || actor.gen1 && rows.some(signedOut) || actor.gen1gone && rows.some((r) => r.step === 'hush')) stir(h, area, m.parts); else if (m.fresh && rows.some((r) => wanting(r) || r.state === 'moved')) await anew(h, area); else if (rows.some((r) => wanting(r) || r.state === 'stuck' && !mayMove(h.env, area, actor))) h.ring(`move:${area}`, h.d.now() + 5000);
     // (or what of it was only stopped when it might no longer move)
     const back = rows.filter((r) => r.state === 'back'), must = isMust(h.env, area); if (must && actor.gen1 && mayMove(h.env, area, actor) && await enlist(h, area, rows, () => stir(h, area, m.parts))) any = true;
-    if (actor.gen1 && (must || allows(h.env, area) === 'all') && mayMove(h.env, area, actor) && (!rows.length || back.length && back.every((r) => must ? !wasOf(r).aside : wasOf(r).off))) { await begin(h, area, m, { asked: {}, self: true }); any = true; }
+    if (actor.gen1 && (must || allows(h.env, area) === 'all') && mayMove(h.env, area, actor) && (!rows.length || back.length && back.every((r) => must || wasOf(r).off))) { await begin(h, area, m, { asked: {}, self: true }); any = true; }
   }
   // (whether there's anything there to offer them is asked afterwards, so that nothing they're doing waits for it)
   if (wondering(actor, any ? await rowsIn(h.env, h.account) : all, (a) => !!moverOf(h.d, a) && mayMove(h.env, a, actor), h.d.now())) h.ring(`move:${AREA}`, h.d.now());

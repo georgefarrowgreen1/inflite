@@ -23,6 +23,9 @@ export async function stopped(env: Env, account: string, id: string): Promise<bo
 const APART = 'Some of it comes out differently here. Look, then use it here.';
 /** Every count's the same, and core says there's nothing they should see first. (An answer that doesn't say is one from a core that can't: they're asked) */
 const agrees = (a: Told) => a.state === 'checked' && !a.stuck && !!a.differs && !a.differs.length && a.parts.every((p) => p.there === p.here);
+/** Enough to go on with where it has to come: every activity and file is the same in both, and whatever else is missing here has been named, as it stays there. */
+const squares = (a: Told) => a.parts.every((p, i) => i > 1 || p.there === p.here) && a.parts.reduce((n, p) => n + Math.abs(p.there - p.here), 0) <= (a.differs?.length ?? 0);
+const UNEVEN = 'The numbers here and in the older InFlite don’t agree yet, so your training is still kept there.';
 
 export interface Older { quiet(env: Env, d: Deps, actor: Actor, area: 'fitness'): Promise<boolean>; wake(env: Env, d: Deps, actor: Actor, area: 'fitness'): Promise<boolean> }
 /** Every part is at the same step. Each has its own numbers; the words are the first's. */
@@ -61,6 +64,7 @@ export const fitnessWith = (older: Older): Mover => {
         const a = await carry(h, actor, 'copy', without), so = { ...left(a), ...known(await nothing(h, actor, w, a)) };
         if (a.stuck && a.state === 'checked') return all(a, { state: 'stuck', step: 'copy', note: `${a.left.slice(0, 2).join(' ')} Nothing has changed here yet.`, was: so, again: null });
         if (a.state === 'on') return here(h, actor, r, a); if (a.state !== 'checked') return all(a, { state: 'moving', step: 'copy', note: a.left[0] ?? ((a.next ?? 0) >= 5 * MIN ? 'Something there couldn’t be read. It’s tried again by itself, and nothing changes here until all of it has come.' : null), needs: null, was: so, again: Math.max(a.next ?? MIN, 1) });
+        if (must && !squares(a)) return all(a, { state: 'stuck', step: 'copy', note: UNEVEN, was: { asked: { ...w.asked, without: true } }, again: null });
         // (brought for somebody who has nothing there, there's nothing to ask them about)
         if (!may(a) && !(w.self && agrees(a) && empty(a) && await bare(h, actor))) return asks(a, agreed);
         // (what comes out differently and is used here all the same is said from now on, as nothing says it once it's here)

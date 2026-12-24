@@ -5,7 +5,7 @@
 import { Refused, type Actor, type AnswerOf, type BodyOf, type RouteName } from '@inflite/contract';
 import { background, chunks, type Context, type Handlers } from '@inflite/server';
 import { quietOlder, wakeOlder } from '../hush.ts';
-import { allows, clipped, lay, mayMove, rowsIn, seen, wasOf, type Hands, type Move, type Mover, type MoveRow, type Went } from '../moving.ts';
+import { allows, clipped, mayMove, rowsIn, seen, wasOf, type Hands, type Move, type Mover, type MoveRow, type Went } from '../moving.ts';
 import { tellAll } from '../tell.ts';
 import { asking, broke, inside, type Deps, type Env } from '../types.ts';
 import { canTell } from './diary.ts';
@@ -46,7 +46,7 @@ export const chatWith = (older: Older): Mover => {
   return {
     parts: [{ id: 'chats', name: 'Chats' }], name: 'chats', fresh: true, bare: chatsBare,
     async go(h, actor, row): Promise<Went> {
-      const owner = actor.role === 'owner', stays = row.state === 'moved', must = goes(h.env, row) && !wasOf(row).aside; let said: AnswerOf<'chat.bring'>, m: Moving;
+      const owner = actor.role === 'owner', stays = row.state === 'moved', must = goes(h.env, row); let said: AnswerOf<'chat.bring'>, m: Moving;
       try {
         const r = await ask(h.env, actor, 'chat.bring'); said = r.body;
         // (told before anything else is asked: it has been brought, and Chat won't say so twice)
@@ -84,16 +84,14 @@ const open = (env: Env) => allows(env, 'chat') === 'all' || isMust(env, 'chat');
 type C = Pick<Context<'moves.list', Env>, 'env' | 'actor' | 'mine' | 'touch' | 'tell' | 'later'>;
 /** Chats' own row, with what Chat says now: it's the same for everyone at once, so a row written a few minutes ago may be behind. */
 async function now(c: C, v: Move): Promise<Move> {
-  const row = isMust(c.env, 'chat') ? (await rowsIn(c.env, c.mine, 'chat'))[0] : undefined, by = !!row && !wasOf(row).aside;
-  let m: Moving; const owner = c.actor.role === 'owner', all = { ...v, canGoBack: owner && v.state === 'moved' }, { at: _at, ...bare } = all; try { m = (await ask(c.env, c.actor, 'chat.moving')).body; } catch (e) { if (!(e instanceof Refused)) broke('move', e, { area: 'chat' }); return all; }
+  const by = isMust(c.env, 'chat');
+  let m: Moving; const owner = c.actor.role === 'owner', all = { ...v, canGoBack: owner && !by && v.state === 'moved' }, { at: _at, ...bare } = all; try { m = (await ask(c.env, c.actor, 'chat.moving')).body; } catch (e) { if (!(e instanceof Refused)) broke('move', e, { area: 'chat' }); return all; }
   const part = v.parts[0]!, here = m.home === 'here', state = part.state === 'waiting' && here && m.state === 'checked' ? 'moved' : part.state === 'moved' && !here ? 'waiting' : part.state, on = state !== 'offered';
   // (only the owner hears who isn't ready, and only where everyone's may move does the button do anything)
   const may = owner && !here && m.state === 'checked' && on && open(c.env), loud = here && state === 'moved' && part.needs === 'notify', note = !on || !c.actor.gen1 && !c.actor.gen1gone ? part.note : m.trouble ?? (here ? loud ? LOUD : undefined : may && m.everyone ? everyone(m.everyone, by) : m.state === 'checked' ? ready(owner, by) : part.note), { at: own, note: _n, needs: _w, there: _t, here: _h, ...rest } = part, at = m.since ?? own;
   // (it's when everyone's did, whenever theirs came: what's still said in the older one is brought for so long after that)
-  return { ...(state === 'moved' ? all : bare), ...(state === 'moved' && at ? { at } : {}), canGoBack: owner && here, state, parts: [{ ...rest, state, ...(on && m.there ? { there: m.there.messages } : {}), ...(on && m.here ? { here: m.here.messages } : {}), ...(state === 'moved' && at ? { at } : {}), ...(note ? { note: clipped(note) } : {}), ...(may ? { needs: 'switch' as const } : loud ? { needs: 'notify' as const } : {}) }], left: on ? apart(m) : [] };
+  return { ...(state === 'moved' ? all : bare), ...(state === 'moved' && at ? { at } : {}), canGoBack: owner && !by && here, state, parts: [{ ...rest, state, ...(on && m.there ? { there: m.there.messages } : {}), ...(on && m.here ? { here: m.here.messages } : {}), ...(state === 'moved' && at ? { at } : {}), ...(note ? { note: clipped(note) } : {}), ...(may ? { needs: 'switch' as const } : loud ? { needs: 'notify' as const } : {}) }], left: on ? apart(m) : [] };
 }
-/** Whether they've been sent back by hand, so that they stay until it's said again. */
-const put = async (c: C, aside: true | null) => { await c.env.DB.batch((await rowsIn(c.env, c.mine, 'chat')).map((r) => lay(c.env, r, { aside }))); };
 /** The one switch, for everyone. Each person's next step is taken now, and not in ten minutes: their older Chat goes quiet, or tells them again.
  *  Everyone whose chats were ever brought, and not only whom Chat says it changed for: pressed again after an answer that was lost, it changes nobody, and a clock that had stopped would never hear. */
 async function move(c: C, home: Home, anyway?: true): Promise<void> {
@@ -112,12 +110,11 @@ export const withChats = (d: Deps, v: Views): Views => ({
   'moves.start': async (c) => {
     if (c.params.id !== 'chat') return v['moves.start'](c); if (c.body.step !== 'switch') return { move: await now(c, (await v['moves.start'](c)).move as Move) };
     if (c.actor.role !== 'owner') throw new Refused('cannot', TOGETHER); if (!mayMove(c.env, 'chat', c.actor)) throw new Refused('cannot', 'That can’t be moved here yet.');
-    await put(c, null); await move(c, 'here', c.body.anyway); return { move: await now(c, await seen(c.env, d, c.mine, c.actor, 'chat')) };
+    await move(c, 'here', c.body.anyway); return { move: await now(c, await seen(c.env, d, c.mine, c.actor, 'chat')) };
   },
   'moves.back': async (c) => {
     if (c.params.id !== 'chat') return v['moves.back'](c); if (c.actor.role !== 'owner') throw new Refused('cannot', TOGETHER);
     if (!allows(c.env, 'chat') && !(await rowsIn(c.env, c.mine, 'chat')).length) throw new Refused('cannot', 'That hasn’t been moved here.');
-    // (first, as what follows would have them move again by themselves)
-    if (isMust(c.env, 'chat')) await put(c, true); await move(c, 'gen1'); return { move: await now(c, await seen(c.env, d, c.mine, c.actor, 'chat')) };
+    if (isMust(c.env, 'chat')) throw new Refused('cannot', 'Chats are kept here now, so they can’t go back to the older InFlite.'); await move(c, 'gen1'); return { move: await now(c, await seen(c.env, d, c.mine, c.actor, 'chat')) };
   },
 });

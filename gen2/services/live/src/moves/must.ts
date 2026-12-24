@@ -1,6 +1,6 @@
 // What has to come here, whoever they are: `must`, in MOVES. It begins as `all` does, by itself, and goes on to the end by itself: what would have
 // waited for a yes is a yes, what was only stopped is tried again, and what won't come is left there and said. It's told once, by a page of the
-// app's own (`moves.list` says when, `moves.go` that it's been seen), and only the owner can send any of it back. The steps are the same machine's.
+// app's own (`moves.list` says when, `moves.go` that it's been seen), and nobody sends any of it back, the owner included. The steps are the same machine's.
 import { MoveId, type Actor, type AnswerOf } from '@inflite/contract';
 import { allows, wasOf, type Hands, type MoveRow, type Was, type Went } from '../moving.ts';
 import { inside, type Env } from '../types.ts';
@@ -12,8 +12,6 @@ const HOUR = 3600, AGAIN = 6 * HOUR;
 export const isMust = (env: Pick<Env, 'MOVES'>, area: string) => allows(env, area as MoveId) === 'must';
 /** One of theirs that has begun this way. (Whoever hasn't been in since it had to come is as they were) */
 export const goes = (env: Pick<Env, 'MOVES'>, r: Pick<MoveRow, 'area' | 'was'>) => isMust(env, r.area) && !!wasOf(r).must;
-/** The owner has sent it back, so it's theirs to begin again. */
-export const aside = (rows: readonly MoveRow[]) => rows.some((r) => !!wasOf(r).aside);
 
 /* ---- going on by itself ---- */
 /** What a step that stopped comes to. What the older one says has gone is kept, and counted; what can't be read there is left there, and the rest comes; and anything else is tried again in a few hours. */
@@ -51,9 +49,9 @@ function any(rows: readonly MoveRow[]): boolean {
 /** What has to come for them, and whether they're still to be told of any of it: not of what had moved before it had to, nor of nothing. `areas`: those that this version knows how to move, and that may for them. */
 export function mustOf(actor: Pick<Actor, 'gen1' | 'gen1gone' | 'gen1made'>, all: readonly MoveRow[], areas: MoveId[]): Must | undefined {
   if (!areas.length || actor.gen1gone) return undefined; const seen = told(all), of = (a: MoveId) => all.filter((r) => r.area === a);
-  const news = areas.filter((a) => { const rows = of(a); return !seen.has(a) && !aside(rows) && !(rows.length && rows.every((r) => r.state === 'moved' && !wasOf(r).must)); });
+  const news = areas.filter((a) => { const rows = of(a); return !seen.has(a) && !(rows.length && rows.every((r) => r.state === 'moved' && !wasOf(r).must)); });
   // (somebody who came from there is told until it's known that there's nothing; somebody whose account there was only made for them, only once there's something)
-  const none = holds(thereOf(all), areas) === false || areas.every((a) => { const rows = of(a); return rows.length > 0 && rows.every((r) => r.state === 'moved'); });
+  const none = holds(thereOf(all), areas) === false || areas.every((a) => { const rows = of(a); return rows.length > 0 && (rows.every((r) => r.state === 'moved') || rows.some((r) => wasOf(r).bare === true)); });
   return { areas, show: news.length > 0 && (news.some((a) => any(of(a))) || !actor.gen1made && !none), ...actor.gen1 ? {} : { sign: true as const } };
 }
 /** Everyone else's next step, now, once chats have moved. (Not their own, whose turn this is) */
