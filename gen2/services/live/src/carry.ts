@@ -4,6 +4,7 @@
 //
 // (The areas are made from `copied` as this file and moving.ts load each other, so nothing here is kept outside a function.)
 import { Refused, routes, type Actor, type AnswerOf, type BodyOf, type MoveId, type Touched } from '@inflite/contract';
+import { isMust } from './moves/must.ts';
 import { mayMove, moverOf, put, rowsIn, wasOf, type Hands, type Mover, type Was, type Went } from './moving.ts';
 import { tellAll } from './tell.ts';
 import { actorOf, asking, broke, system, type Deps, type Env } from './types.ts';
@@ -11,7 +12,7 @@ import { actorOf, asking, broke, system, type Deps, type Env } from './types.ts'
 type Area = BodyOf<'carry.run'>['area']; type Told = AnswerOf<'carry.run'>;
 /** `looked`: when core was last asked what's new there. `due`: it hasn't finished with that, and it's this timer's to ask again. */
 type Looks = Was & { looked?: number; due?: number };
-const ask = (env: Env, actor: Actor, area: Area, to: BodyOf<'carry.run'>['to'], without = false) => asking(env.CORE, actor, 'carry.run', { body: { area, to, without } });
+const ask = (env: Env, actor: Actor, area: Area, to: BodyOf<'carry.run'>['to'], without = false) => asking(env.CORE, actor, 'carry.run', { body: { area, to, without, ...isMust(env, area) && { must: true as const } } });
 
 /** What core said, as rows: one for each part, and all of them at the same step, since they're copied and switched together. */
 function written(parts: Mover['parts'], a: Told, w: Omit<Went, 'there' | 'here' | 'also'>): Went {
