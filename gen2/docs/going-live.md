@@ -486,6 +486,7 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 | 2.5.1 | Nothing | As 2.4.2: nobody’s training moves with it (section 3, “2.5.1”) |
 | 2.5.2 | Nothing | As 2.5.1. A page whose live connection hangs as it opens gives up on it after ten seconds, looks for what it missed, and tries again. No database changes, so it can go back to 2.5.1 |
 | 2.6.1 | `fitness:owner`, and with it `diary`, `files`, `photo` and `weather` for the owner | The owner is offered everything from the older InFlite in one press. Training is copied, counted, and used here with no second press only if it all agrees. Nobody else is offered anything. No database changes, so it can go back to 2.5.2, whose own `MOVES` is empty: what was still on its way goes back by itself, and what had moved stays moved |
+| 2.7.1 | Nothing | Fitness’s pages are laid out again: a row of six on a phone, with Ride, You and Explore, how ready somebody is, and their limits against the time before. It only reads. No database changes, so it can go back to 2.6.1. Do that for all of it at once: a page left open on 2.7.1 can’t show You’s totals or Explore from an older core, and says so |
 | A fortnight later | `fitness:ask` | Everyone else is offered it, and it moves when they say so |
 | Later in 2.4 | | Astra’s own pages |
 | The last of 2.4 | | The older pages come out. Only once everyone has switched, nobody has gone back for a fortnight, and Astra has been open to all for a month |
