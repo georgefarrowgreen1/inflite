@@ -1,6 +1,6 @@
 // Whose things are whose, where two parts meet: a key that may change things but not see money, what stops a folder or a rule, and what a plan says of itself where others read it.
 import test, { mock } from 'node:test'; import assert from 'node:assert/strict'; import type { NewItem } from '@inflite/contract'; import { background } from '@inflite/server'; import { testActor, tester } from '@inflite/server/testing.ts';
-import { handlers } from '../src/handlers.ts'; import { ada, at, envWith, home, maya, meteo, online, shared } from './scene.ts';
+import { handlers } from '../src/handlers.ts'; import { ada, add, at, envWith, gen1, home, maya, meteo, online, shared } from './scene.ts';
 
 const stage = async (role: 'edit' | 'view' = 'edit') => { const env = envWith(), core = tester('core', handlers, env); await shared(env, 'spc_home', 'Home', [[maya, 'owner'], [ada, role]]); return { env, core, make: async (who: typeof ada, i: unknown) => (await core.ok(who, 'items.make', { body: i as NewItem })).item }; };
 const refused = async (p: Promise<{ ok: boolean }>) => { const r = await p as { ok: boolean; error?: { code: string } }; return r.ok ? 'ok' : r.error!.code; };
@@ -61,4 +61,9 @@ test('what a thing is called where it came from is for whoever brought it, not f
   await core.ok(background(ada, 'connector'), 'item.apply', { body: { connector: 'google', items: [{ type: 'event', ref, title: 'Dentist', starts: '2026-12-23T09:00:00Z', data: {}, updated: 'v1' }] } }); const { id, version } = (await core.ok(ada, 'items.list', { query: { limit: 100 } })).items[0]!;
   await core.ok(ada, 'items.change', { params: { id }, body: { version, space: 'spc_home' } }); assert.deepEqual(await got(maya, id), [undefined, undefined]); assert.deepEqual(await got(ada, id), [ref, ref]);
   const seen = JSON.stringify([await core.ok(maya, 'journal.list'), await core.ok(maya, 'day.get', { query: { from: '2026-12-23' } }), await core.ok(maya, 'sync.pull', { query: {} as never })]); assert.ok(seen.includes('Dentist')); assert.ok(!seen.includes('example.com'));
+});
+test('an investment shared from somebody else’s older InFlite is in the answer by its own id, beside one’s own from there', async () => {
+  const GEN1 = gen1({ '/api/markets/me': { signedIn: true, holdings: [{ symbol: 'VOD.L', name: 'Vodafone', qty: 100 }], quotes: { 'VOD.L': { price: .72, cur: 'GBP' }, 'AAPL': { price: 200, cur: 'USD' } }, rates: { GBP: 1, USD: .8 } } }), env = envWith({ GEN1: GEN1 as never }), core = tester('core', handlers, env); await shared(env, 'spc_home', 'Home', [[maya, 'owner'], [ada, 'edit']]);
+  const hold = (symbol: string, units: number, space: string): NewItem => ({ type: 'money', title: symbol, space, data: { kind: 'holding', amount: 0, currency: 'GBP', symbol, units } }), own = await add(env, maya, hold('VOD.L', 100, 'me'), { source: 'gen1-markets', ref: 'holding:VOD.L' }), theirs = await add(env, ada, hold('AAPL', 2, 'spc_home'), { source: 'gen1-markets', ref: 'holding:AAPL' });
+  const m = await core.ok({ ...maya, gen1: { id: 'g', cookie: 'c' } }, 'money.get'); assert.deepEqual(m.investments!.holdings.map((h) => [h.symbol, h.id]).sort(), [['AAPL', theirs.id], ['VOD.L', undefined]]); assert.deepEqual(new Map(m.kept.map((i) => [i.id, i.ref])), new Map([[theirs.id, undefined], [own.id, 'holding:VOD.L']]));
 });
