@@ -16995,6 +16995,10 @@
             "type": "boolean"
            }
           }
+         },
+         "clear": {
+          "type": "boolean",
+          "const": true
          }
         },
         "required": [
@@ -26581,6 +26585,10 @@
            "type": "integer",
            "minimum": -9007199254740991,
            "maximum": 9007199254740991
+          },
+          "journal": {
+           "type": "string",
+           "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
           }
          },
          "required": [
@@ -42508,6 +42516,67 @@
     "security": [
      {
       "session": []
+     }
+    ],
+    "x-guests": false
+   }
+  },
+  "/v2/mail/letter": {
+   "get": {
+    "operationId": "mail.letter",
+    "summary": "Which conversation something in their day was found in",
+    "tags": [
+     "mail"
+    ],
+    "parameters": [
+     {
+      "name": "ref",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "minLength": 3,
+       "maxLength": 400
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "thread": {
+           "type": [
+            "string",
+            "null"
+           ]
+          }
+         },
+         "required": [
+          "thread"
+         ]
+        }
+       }
+      }
+     },
+     "default": {
+      "$ref": "#/components/responses/Error"
+     }
+    },
+    "security": [
+     {
+      "session": []
+     },
+     {
+      "token": []
+     },
+     {
+      "app": [
+       "mail:read"
+      ]
      }
     ],
     "x-guests": false

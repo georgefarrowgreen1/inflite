@@ -70,14 +70,14 @@ interface Moved { what: NumberName; day: string; was: Pick<NumberEntry, 'value' 
 export const movedIn = (e: Pick<Entry, 'did' | 'before'>): Moved | null => e.did === 'said' && e.before ? (JSON.parse(e.before) as { number?: Moved }).number ?? null : null;
 const SINCE = 'It’s been changed since.';
 /** One number on one day, and all that goes with it: what was done since worked out again, the plan told, and a line in the history. Answers how many were done again. `was`: what it has to be now for `undoes` to be undone. */
-async function setTo(c: Ctx, { what, day, was, now: to }: { what: NumberName; day: string; was?: number | null; now: number | null }, how: NumberEntry['how'], undoes: string | null = null): Promise<number> {
+async function setTo(c: Ctx, { what, day, was, now: to }: { what: NumberName; day: string; was?: number | null; now: number | null }, how: NumberEntry['how'], undoes: string | null = null): Promise<{ redone: number; journal?: string }> {
   const db = c.env.DB, me = c.actor.account, n = NUMBERS[what], today = dayAt(zoneOr(c.actor.zone), +c.now);
   for (let turn = 0; ; turn++) {
     const entries = await numbersSaid(c), had = entries.find((e) => e.what === what && e.day === day) ?? null, until = entries.findLast((e) => e.what === what && e.day > day)?.day ?? null, same = (had?.value ?? null) === to; if (undoes && (had?.value ?? null) !== was) throw new Refused('cannot', SINCE);
     // (one in the Bin is done again if it's put back)
     const { results: all } = n.of ? await db.prepare(`SELECT a.item, a.streams IS NOT NULL AS sampled, i.deleted IS NOT NULL AS binned, a.worked FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND a.day >= ?2 AND (?3 IS NULL OR a.day < ?3) AND ${n.of} ORDER BY a.start DESC`).bind(me, day, until).all<{ item: string; sampled: number; binned: number; worked: number }>() : { results: [] }, results = all.filter((r) => !r.binned), items = results.map((r) => r.item);
     // (the same number, sent again or now said by themselves: nothing's any different, but for what was left if it stopped half way)
-    if (same && (to === null || had!.how === how)) { const left = results.filter((r) => !r.worked && !r.sampled).map((r) => r.item); if (left.length) await redo(c, me, left); return left.length; }
+    if (same && (to === null || had!.how === how)) { const left = results.filter((r) => !r.worked && !r.sampled).map((r) => r.item); if (left.length) await redo(c, me, left); return { redone: left.length }; }
     const say = `${undoes ? `Put your ${n.name} back` : to === null ? `Took out your ${n.name}` : `${had || entries.some((e) => e.what === what) ? 'Changed' : 'Set'} your ${n.name}`} from ${day === today ? 'today' : dateName(day, today)}${items.length ? `: ${many(items.length, n.what!)} worked out again` : ''}`, line: Entry = { ...said(c, me, say, byOf(c.actor), c.actor.name), before: JSON.stringify({ type: 'activity', number: { what, day, was: had && { value: had.value, how: had.how }, now: to } }), undoes };
     try {
       await commit(db, [], [
@@ -87,7 +87,7 @@ async function setTo(c: Ctx, { what, day, was, now: to }: { what: NumberName; da
         ...(n.of && !same ? [db.prepare(`UPDATE fit_activities AS a SET worked = 0, updated = updated + 1 WHERE a.account = ?1 AND a.day >= ?2 AND (?3 IS NULL OR a.day < ?3) AND ${n.of}`).bind(me, day, until)] : []),
         planDue(db, me, +c.now), ...(undoes ? [db.prepare('UPDATE journal SET undone = ?2 WHERE id = ?1').bind(undoes, +c.now)] : []), ...journalled(db, same ? [] : [line])]);
     } catch (e) { if (!(e instanceof Stale) || turn > 3) throw e instanceof Stale ? BUSY() : e; continue; }
-    c.touch(me, 'fitness'); if (same) return 0; await redo(c, me, items); await again(c, today); const first = results.filter((r) => r.sampled).slice(0, SOON).map((r) => r.item); if (first.length) c.later(workOut(c, first).catch((e) => broke('work out', e))); return items.length;
+    c.touch(me, 'fitness'); if (same) return { redone: 0 }; await redo(c, me, items); await again(c, today); const first = results.filter((r) => r.sampled).slice(0, SOON).map((r) => r.item); if (first.length) c.later(workOut(c, first).catch((e) => broke('work out', e))); return { redone: items.length, journal: line.id };
   }
 }
 /** Puts a number back to what it was before a line of the history, when nobody has changed it since. It marks that line undone and writes its own. */
@@ -102,6 +102,6 @@ export const numberViews: Pick<Handlers<'core', Env>, 'fitness.numbers' | 'fitne
     const { what, day } = c.params, n = NUMBERS[what], v = c.body.value, value = v === null ? null : what === 'weight' || what === 'run' ? Math.round(v * 10) / 10 : Math.round(v);
     if (value !== null && (value < n.from || value > n.to)) throw new Refused('bad_request', `${n.name.charAt(0).toUpperCase()}${n.name.slice(1)} is usually between ${n.say(n.from)} and ${n.say(n.to)}${UNIT[what]}.`, { field: 'value' });
     if (day > dayAt(zoneOr(c.actor.zone), +c.now)) throw new Refused('cannot', 'That day hasn’t come yet. Choose today, or one before it.', { field: 'day' });
-    const redone = await setTo(c, { what, day, now: value }, 'you'); return { ...await answer(c), redone };
+    const put = await setTo(c, { what, day, now: value }, 'you'); return { ...await answer(c), ...put };
   },
 };
