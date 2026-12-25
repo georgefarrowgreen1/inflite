@@ -7,7 +7,7 @@ import { Refused, type AnswerOf } from '@inflite/contract';
 import { hashText, iso, newId, secret } from '@inflite/server';
 import { DAY, type C, type Views } from './env.ts';
 import { drop, spread } from './feed.ts';
-import { MOST, again, asksFor, befriend, canChat, chatFor, counted, heard, here, homeOf, must, noBlock, peopleAround, personOf, sure, whyFull } from './store.ts';
+import { MOST, again, asksFor, befriend, canChat, chatFor, counted, heard, here, homeOf, must, noBlock, pairKey, peopleAround, personOf, sure, whyFull } from './store.ts';
 import { tellOf, type Notice } from './tell.ts';
 
 type Row = { id: string; no: number | null };
@@ -105,7 +105,10 @@ export const askViews: Views<'chat.find' | 'chat.ask' | 'chat.answer' | 'chat.un
   async 'chat.link.read'(c: C<'chat.link.read'>) { const l = await linkOf(c.env.DB, await hashText(c.body.code), c.actor.account, c.now.getTime()); return { account: l.by, name: l.name }; },
   // (someone who came by another's invitation. It may be before chats live here, so nobody's told until they do)
   async 'chat.pair'(c: C<'chat.pair'>) {
-    const db = c.env.DB, me = c.actor.account, chat = await befriend(db, me, c.body.other, c.now.getTime()); if (!chat) throw new Refused('cannot', 'They can’t chat.');
+    const db = c.env.DB, me = c.actor.account, now = c.now.getTime();
+    // (asked again, as the first time may have stopped before this. One of them has ended it since)
+    if (c.body.again && await db.prepare('SELECT 1 FROM chats WHERE pair = ?1 AND ended > ?2').bind(pairKey(me, c.body.other), now - 36e5).first()) throw new Refused('cannot', 'They can’t chat.');
+    const chat = await befriend(db, me, c.body.other, now); if (!chat) throw new Refused('cannot', 'They can’t chat.');
     heard(c, [me, c.body.other]); if ((await homeOf(db)).home === 'here') say(c, await tellOf(db, c.body.other, { is: 'yes', by: me, chat })); return { chat };
   },
 };

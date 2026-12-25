@@ -86,6 +86,10 @@ test('someone who comes by a friend’s invitation can chat with them at once, a
   const w = await chat(), p = w.system(TOM), { chat: id } = await w.ok(p, 'chat.pair', { body: { other: MAYA } }); assert.deepEqual(w.told, [`${MAYA}: Tom: You can chat now`]); assert.equal((await w.ok(p, 'chat.pair', { body: { other: MAYA } })).chat, id); assert.match(await w.no(p, 'chat.pair', { body: { other: 'acc_nobody' } }), /^cannot/); assert.match(await w.no(TOM, 'chat.pair', { body: { other: ADA } }), /^not_found/, 'only the front door may');
   const x = await chat({ home: 'gen1' }); await x.ok(x.system(TOM), 'chat.pair', { body: { other: MAYA } }); assert.deepEqual(x.told, []); assert.deepEqual(x.touched, [MAYA, TOM]);
 });
+test('an invitation taken again doesn’t bring back a friendship that’s ended since, though a new one does', async () => {
+  const w = await chat(), p = w.system(TOM), { chat: id } = await w.ok(p, 'chat.pair', { body: { other: MAYA, again: true } }), on = async () => (await w.DB.prepare('SELECT ended FROM chats WHERE id = ?').bind(id).first<{ ended: number | null }>())!.ended === null; assert.ok(await on(), 'the first time never got this far');
+  await w.ok(p, 'chat.pair', { body: { other: MAYA, again: true } }); assert.ok(await on()); await w.ok(MAYA, 'chat.end', { params: { id } }); assert.match(await w.no(p, 'chat.pair', { body: { other: MAYA, again: true } }), /^cannot/); assert.equal(await on(), false); await w.ok(p, 'chat.pair', { body: { other: MAYA } }); assert.ok(await on());
+});
 test('someone who hasn’t come across can be asked, and isn’t sent anything', async () => {
   const w = await chat(); await person(w.DB, 'old_7', { gen1: '7' }); assert.equal((await w.ok(MAYA, 'chat.ask', { body: { account: 'old_7' } })).state, 'asked'); assert.deepEqual([w.told, w.touched], [[], [MAYA]]); assert.ok((await asksFor(w.DB, MAYA)).every((a) => isOld(a.who.account) && !a.who.came));
 });

@@ -216,6 +216,7 @@ test('invited by a friend who’s gone since, or whom Chat won’t have them cha
 test('an invitation used with the account they have lets them in to the space, and to chat, just the same', async () => {
   const s = stage(); pretend(s); people(s, { [ME]: { key: K, name: 'Ada' }, [TOM]: { key: K, name: 'Tom' } }); s.answers['invite.accept'] = () => ({ space: { name: 'Home', kind: 'household' }, already: false, enter: { space: 'spc_home', role: 'edit', by: TOM }, pal: TOM }); s.answers['spaces.list'] = () => ({ spaces: [space({})] }); s.answers['actor.of'] = () => ({ actor: testActor({ account: TOM, name: 'Tom' }) });
   const r = await go(s, 'invite.accept'); assert.deepEqual(await r.json(), { space: { name: 'Home', kind: 'household' }, already: false }); assert.deepEqual(said(s, 'spaces.enter')[0]!.body, { account: ME, name: 'Ada', role: 'edit' }); assert.deepEqual(said(s, 'chat.pair')[0]!.body, { other: TOM });
+  s.asked.length = 0; s.answers['invite.accept'] = () => ({ space: null, already: true, pal: TOM }); await go(s, 'invite.accept'); assert.deepEqual(said(s, 'chat.pair')[0]!.body, { other: TOM, again: true }, 'chat knows if they’ve parted since');
   s.asked.length = 0; s.answers['invite.accept'] = () => ({ space: null, already: true }); await go(s, 'invite.accept'); assert.deepEqual(s.names(), ['invite.accept']);
 });
 

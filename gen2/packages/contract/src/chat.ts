@@ -127,7 +127,7 @@ export const chatRoutes = {
 
   // …and what only the front door and live ask of it
   'chat.enter': route({ method: 'PUT', path: '/internal/chat/enter', service: chat, access: 'internal', summary: 'Someone’s name and Chat key, as identity has them', body: O({ name: S(), key: ChatKey.nullable(), handle: S().optional(), gen1: S().optional() }), output: O({ changed: z.boolean() }) }),
-  'chat.pair': route({ method: 'POST', path: '/internal/chat/pair', service: chat, access: 'internal', summary: 'These two can chat: one invited the other', body: O({ other: Id }), output: O({ chat: ChatId }) }),
+  'chat.pair': route({ method: 'POST', path: '/internal/chat/pair', service: chat, access: 'internal', summary: 'These two can chat: one invited the other', body: O({ other: Id, again: z.boolean().optional().describe('it was accepted before: if they’ve parted since, they stay parted') }), output: O({ chat: ChatId }) }),
   'chat.knows': route({ method: 'GET', path: '/internal/chat/knows/{account}', service: chat, access: 'internal', summary: 'Whether this person may see that one’s photo', params: O({ account: Id }), output: O({ yes: z.boolean() }) }),
   'chat.known': route({ method: 'GET', path: '/internal/chat/known', service: chat, access: 'internal', summary: 'Everyone whose photo this person may see', output: O({ accounts: z.array(Id) }) }),
   'chat.still': route({ method: 'POST', path: '/internal/chat/still', service: chat, access: 'internal', summary: 'Of the notices that have waited to be told, which aren’t so any more: read, taken back, left, quiet or blocked since', body: O({ told: z.array(O({ tag: S().max(80), at: Instant, chat: ChatId.optional() })).max(200) }), output: O({ over: z.array(S()) }) }),

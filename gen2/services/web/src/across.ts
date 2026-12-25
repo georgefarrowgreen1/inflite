@@ -66,10 +66,10 @@ const tying = <N extends 'chat.answer' | 'chat.ask' | 'chat.end' | 'chat.block' 
   const r = await send(w, n, a, { params: i.params, body: i.body, key: w.key } as Parameters<typeof send<N>>[3]); if (did(r)) await telling(w, a); return r;
 };
 /** Someone new, or their new key or name. `pal`: who asked them here as a friend, so the two can chat at once, though neither has opened Chat. */
-const inChat = (w: World, account: string, pal?: string) => surely(w, pal ? 'two friends can’t chat yet' : 'chat hasn’t heard who someone is', async () => {
+const inChat = (w: World, account: string, pal?: string, again = false) => surely(w, pal ? 'two friends can’t chat yet' : 'chat hasn’t heard who someone is', async () => {
   await known(w, account); if (!pal) return;
   // (whoever asked them may have left since, or be someone they can't chat with)
-  try { await known(w, pal); await send(w, 'chat.pair', itself(account), { body: { other: pal } }); } catch (e) { if (e instanceof Refused && (e.code === 'not_found' || e.code === 'cannot')) return; throw e; }
+  try { await known(w, pal); await send(w, 'chat.pair', itself(account), { body: { other: pal, ...(again ? { again } : {}) } }); } catch (e) { if (e instanceof Refused && (e.code === 'not_found' || e.code === 'cannot')) return; throw e; }
   await telling(w, itself(account));
 }, PATIENCE);
 /** Everyone whose photo someone may see because of Chat. Only for the person themselves: Chat has no permission a key or an app could be given. */
@@ -202,7 +202,7 @@ export const across: Special = {
   },
   'invite.accept': async (w, a, i) => {
     const { enter: to, pal, ...r } = await send(w, 'invite.accept', a, { body: i.body, key: w.key });
-    await Promise.all([to && surely(w, 'someone who accepted an invitation isn’t in its space', () => enter(w, a, to, r.already)), pal && inChat(w, a.account, pal)]);
+    await Promise.all([to && surely(w, 'someone who accepted an invitation isn’t in its space', () => enter(w, a, to, r.already)), pal && inChat(w, a.account, pal, r.already)]);
     return r;
   },
   // (someone locked out checks whose account it is before they go on, and its spaces say that best)
