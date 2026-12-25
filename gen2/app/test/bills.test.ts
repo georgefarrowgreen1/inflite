@@ -2,7 +2,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import cases from '../../tools/test/cases/shares.json' with { type: 'json' };
 import * as core from '../../services/core/src/views/shares.ts'; import { paidPatch as corePatch } from '../../services/core/src/views/day.ts';
-import { offSaid, paidSaid, placedSaid, sharesFrom, splitName } from '../src/screens/money/before.ts'; import { offOf, owedAfter, paidPatch, sharesOf } from '../src/screens/money/shares.ts'; import type { Cash } from '../src/screens/money/sums.ts'; import { factsOf } from '../src/parts/facts.ts';
+import { offSaid, paidSaid, placedSaid, sharesFrom, splitName } from '../src/screens/money/before.ts'; import { offOf, owedAfter, paidPatch, sharesOf } from '../src/screens/money/shares.ts'; import { newSaid, type Cash } from '../src/screens/money/sums.ts'; import { factsOf } from '../src/parts/facts.ts';
 const cash = (data: object) => ({ id: 'itm_1', type: 'money', title: 'Water', data: { kind: 'bill', amount: -6000, currency: 'GBP', ...data } }) as unknown as Cash;
 
 for (const c of cases) test(`who pays what: ${c.it}`, () => { assert.deepEqual(sharesOf(c.amount, c.who, c.shares).map((s) => s.amount), c.is); assert.equal(offOf(c.amount, c.who, c.shares), c.off); });
@@ -20,6 +20,13 @@ test('how it’s split is said in a few words', () => {
 test('a bill’s own page says how it’s split, and never that everyone pays the same when they don’t', () => {
   const said = (o: object) => factsOf({ ...cash({ amount: -6000, split: ['a', 'b'], ...o }), links: [] } as never, { zone: 'Europe/London', now: Date.parse('2026-12-21T10:00:00Z') }).find((f) => f.name === 'Shared by')?.text;
   assert.equal(said({}), '£30 each'); assert.equal(said({ shares: [{ id: 'a', parts: 2 }] }), 'split 2 to 1'); assert.equal(said({ shares: [{ id: 'a', amount: 4500 }] }), 'split by amount'); assert.equal(said({ shares: [{ id: 'a', amount: 4500 }, { id: 'b', amount: 1000 }] }), 'check who pays what'); assert.equal(said({ split: [] }), undefined);
+});
+test('money that comes in is from somebody, and what goes out is to them', () => {
+  const said = (o: object) => factsOf({ ...cash({ payee: 'Acme', ...o }), links: [] } as never, { zone: 'Europe/London', now: Date.parse('2026-12-21T10:00:00Z') }).find((f) => f.text === 'Acme')?.name;
+  assert.equal(said({}), 'To'); assert.equal(said({ amount: 6000 }), 'Comes from');
+});
+test('what’s new in a statement is said of one as of many', () => {
+  assert.equal(newSaid(1, 2), 'One is new. 2 are here already and won’t be added again.'); assert.equal(newSaid(1200, 1), '1,200 are new. One is here already and won’t be added again.'); assert.equal(newSaid(3, 0), 'None of them are here yet.'); assert.equal(newSaid(1, 0), 'It isn’t here yet.');
 });
 test('while amounts are typed it says what’s still to place, and what’s too much', () => {
   const say = (...a: (number | undefined)[]) => placedSaid(-6000, 'GBP', a.map((amount, i) => ({ id: 'abc'[i]!, ...(amount === undefined ? {} : { amount }) })), (id) => ({ a: 'you', b: 'Tom', c: 'Ada' })[id]!);

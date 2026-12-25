@@ -82,7 +82,7 @@ export function factsOf(item: Item, a: Around, o: { on?: string; linked?: Brief[
     }
     case 'money': {
       const d = item.data, each = d.split?.length ? Math.round(Math.abs(d.amount) / d.split.length) : 0, how = splitName(d);
-      return [...text('To', d.payee && d.payee !== item.title ? d.payee : undefined), ...text('Repeats', d.repeat && repeatName(d.repeat, d.due ?? today, today)), ...(each ? [{ name: 'Shared by', accounts: d.split!, text: how === 'Split evenly' ? `${money(each, d.currency)} each` : how.replace(/^./, (x) => x.toLowerCase()) }] : []), ...text('Account', d.account), ...text('Category', d.category), ...text('Units', d.units !== undefined && `${d.units.toLocaleString('en-GB')}${d.symbol ? ` of ${d.symbol}` : ''}`), ...way('From', named(d.from))];
+      return [...text(d.amount > 0 ? 'Comes from' : 'To', d.payee && d.payee !== item.title ? d.payee : undefined), ...text('Repeats', d.repeat && repeatName(d.repeat, d.due ?? today, today)), ...(each ? [{ name: 'Shared by', accounts: d.split!, text: how === 'Split evenly' ? `${money(each, d.currency)} each` : how.replace(/^./, (x) => x.toLowerCase()) }] : []), ...text('Account', d.account), ...text('Category', d.category), ...text('Units', d.units !== undefined && `${d.units.toLocaleString('en-GB')}${d.symbol ? ` of ${d.symbol}` : ''}`), ...way('From', named(d.from))];
     }
     case 'trip': return [...text('Place', item.data.place), ...words(item.data.notes)];
   }
