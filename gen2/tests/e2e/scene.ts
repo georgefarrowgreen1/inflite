@@ -48,6 +48,8 @@ export function outside(u: URL): Said {
 let homes = 0;
 async function someone(b: Browser, s: Stack, link: string, name: string, o: Parameters<typeof device>[2]): Promise<Someone> {
   const d = await device(b, s, o), at = ++homes; await d.context.setExtraHTTPHeaders({ 'cf-connecting-ip': `192.0.2.${at}` }); const { account } = await join(d, link, name), c = (await d.context.cookies()).find((x) => x.name === '__Host-inflite')!, cookie = `${c.name}=${c.value}`;
+  // (they've been here a while, so nothing's told them as if they were new. tips.test.ts has somebody who is)
+  await (await s.db('identity')).prepare("DELETE FROM settings WHERE k = 'tips:' || ?1").bind(account).run(); await d.page.evaluate(() => hands.data.call('me.get').then((m) => hands.data.signedIn(m)));
   const send = async (path: string, { method = 'GET', body }: { method?: string; body?: unknown } = {}) => { const raw = body instanceof Uint8Array; const r = await fetch(s.url + path, { method, headers: { cookie, 'cf-connecting-ip': `198.51.100.${at}`, ...(method === 'GET' ? {} : { origin: s.url }), ...(body === undefined ? {} : { 'content-type': raw ? 'application/octet-stream' : 'application/json' }) }, body: body === undefined ? undefined : raw ? body as Uint8Array<ArrayBuffer> : JSON.stringify(body) }), text = await r.text(); if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${text.slice(0, 300)}`); return JSON.parse(text) as unknown; };
   const ok: Someone['ok'] = async (_, path, o2) => await send(path, o2) as never;
   return { name, account, cookie, device: d, ok, make: async (x) => (await ok('items.make', '/v2/items', { method: 'POST', body: x })).item,

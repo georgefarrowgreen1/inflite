@@ -9,7 +9,7 @@ import { checkGen1, due, owe, payOwed } from './gen1.ts';
 import { GOING_ON } from './recover.ts';
 import { nameFor, zoned } from './signin.ts';
 import { GOES, MISSED, TOLD } from './sweep.ts';
-import { accountOf, actorFrom, bySession, byToken, dayIn, dropCookie, endAsked, endSessions, GOING, goingOf, knownAs, lockedOf, meOf, must, noted, parsed, plain, provedOf, sure, unitsOf, type Account, type Post } from './store.ts';
+import { accountOf, actorFrom, bySession, byToken, dayIn, dropCookie, endAsked, endSessions, GOING, goingOf, isoDay, knownAs, lockedOf, meOf, must, noted, parsed, plain, provedOf, sure, TIPS, unitsOf, type Account, type Post } from './store.ts';
 
 const bad = (message: string, field: string) => new Refused('bad_request', message, { field });
 type Rows = Record<string, unknown>[];
@@ -38,7 +38,7 @@ async function remove(c: C<'me.delete'> | C<'identity.remove'>) {
   await db.batch([
     ...(a.gen1 && !a.gen1_made ? [leftHere(db, a, c.now.getTime())] : []),
     ...(a.gen1 ? [owe(db, a.gen1, a.gen1_made ? 'remove' : 'end')] : []), db.prepare("DELETE FROM wraps WHERE kind = 'trusted' AND whose = ?").bind(id),
-    db.prepare('UPDATE invites SET used_by = NULL WHERE used_by = ?').bind(id), db.prepare('DELETE FROM ceremonies WHERE account = ?').bind(id), db.prepare('DELETE FROM once WHERE account = ?').bind(id), db.prepare('DELETE FROM accounts WHERE id = ?').bind(id),
+    db.prepare('UPDATE invites SET used_by = NULL WHERE used_by = ?').bind(id), db.prepare('DELETE FROM ceremonies WHERE account = ?').bind(id), db.prepare('DELETE FROM once WHERE account = ?').bind(id), db.prepare(`DELETE FROM settings WHERE k = ${TIPS}`).bind(id), db.prepare('DELETE FROM accounts WHERE id = ?').bind(id),
   ]);
   for (const x of results) { c.tell({ account: x.account, title: `${a.name} can’t help you back in any more`, body: 'They’ve left InFlite. Choose someone else you trust.', url: '/settings/access', tag: 'trusted', kind: 'account' }); c.touch(x.account, 'account'); }
   if (a.gen1) c.later(payOwed(c.env, a.gen1)); return { ok: true as const };
@@ -55,6 +55,8 @@ export const me = {
     if (b.pinned !== undefined) { if (b.pinned.some((p) => !/^[\w:./-]{1,80}$/.test(p))) throw bad('One of those can’t be pinned.', 'pinned'); set.pinned = JSON.stringify([...new Set(b.pinned)]); }
     if (b.units !== undefined) set.units = b.units && JSON.stringify(b.units); if (b.quiet !== undefined) set.quiet = b.quiet; if (b.off !== undefined) set.off = JSON.stringify([...new Set(b.off)]); if (b.ride !== undefined) set.ride = b.ride;
     if (b.setup !== undefined) set.setup_shut = b.setup.shut ? c.now.getTime() : null;
+    // (the day a place was first opened is kept, so its tip goes with that day. Put away, it's gone from every device)
+    if (b.tip) { const { of, is } = b.tip, at = `$.${of}`; await (is === 'away' ? db.prepare(`UPDATE settings SET v = json_remove(v, ?2) WHERE k = ${TIPS}`).bind(a.id, at) : db.prepare(`UPDATE settings SET v = json_set(v, ?2, ?3) WHERE k = ${TIPS} AND json_extract(v, ?2) = ''`).bind(a.id, at, isoDay(a.zone, c.now.getTime()))).run(); if (is === 'away') c.touch(a.id, 'account'); }
     const names = Object.keys(set), now = c.now.getTime(), other = set.name !== undefined && set.name !== a.name, renamed = other && !!a.gen1, had = other && set.known !== a.known;
     // (whoever's locked out may only know the name it had, and none of those is pushed out by another. Any of them can always be gone back to)
     if (had && !await db.prepare('SELECT 1 FROM names WHERE account = ? AND known = ? AND until > ?').bind(a.id, set.known, now).first() && (await db.prepare('SELECT COUNT(*) AS n FROM names WHERE account = ? AND until > ?').bind(a.id, now).first<number>('n'))! >= NAMES) throw new Refused('cannot', 'You’ve changed your name a lot lately. Try again in a few weeks.', { field: 'name' });

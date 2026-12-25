@@ -1934,6 +1934,30 @@
           "required": [
            "shut"
           ]
+         },
+         "tip": {
+          "type": "object",
+          "properties": {
+           "of": {
+            "type": "string",
+            "enum": [
+             "mail",
+             "money",
+             "astra"
+            ]
+           },
+           "is": {
+            "type": "string",
+            "enum": [
+             "opened",
+             "away"
+            ]
+           }
+          },
+          "required": [
+           "of",
+           "is"
+          ]
          }
         }
        }
@@ -2521,6 +2545,17 @@
            "required": [
             "shut"
            ]
+          },
+          "tips": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "enum": [
+             "mail",
+             "money",
+             "astra"
+            ]
+           }
           },
           "emailProved": {
            "default": false,
@@ -52181,6 +52216,17 @@
       "required": [
        "shut"
       ]
+     },
+     "tips": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "mail",
+        "money",
+        "astra"
+       ]
+      }
      },
      "emailProved": {
       "default": false,
