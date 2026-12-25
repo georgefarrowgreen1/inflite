@@ -1,6 +1,6 @@
 // You, how it looks, and what tells you things.
 import { useState } from 'preact/hooks';
-import { Button, Choice, Facts, Field, Label, Line, Rows, Select, Stack, Text, say } from '@inflite/ui';
+import { Button, Choice, Facts, Field, Label, Line, Row, Rows, Select, Stack, Text, say } from '@inflite/ui';
 import { home } from '../../chat/home.ts';
 import { failed, me } from '../../data.ts';
 import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx';
@@ -10,6 +10,8 @@ import { useNow } from '../../parts/now.ts';
 import { YourPhoto } from '../../parts/photo.tsx';
 import { PlacePick, TickRow } from '../../parts/pick.tsx';
 import { NeedsConnection } from '../../parts/state.tsx';
+import { NONE, hidden } from '../../parts/shows.ts';
+import ShowsSheet from '../../parts/shows.tsx';
 import { Units } from '../../parts/units.tsx';
 import { changeYou } from '../../parts/you.tsx';
 import { dateName, dayAt, timeAt } from '../../parts/words.ts';
@@ -30,10 +32,11 @@ export function You() {
 
 const APPS = [['weather', 'Weather'], ['fitness', 'Fitness'], ['money', 'Money'], ['mail', 'Mail'], ['astra', 'Astra']] as const, USUAL = ['weather', 'fitness', 'money', 'mail'];
 export function Look() {
-  const who = me.value, mail = useMayMail(), theme = useLatest((theme: 'auto' | 'light' | 'dark') => changeYou({ theme })), pins = useLatest((pinned: string[]) => changeYou({ pinned })); if (!who) return null; const pinned = pins.shown ?? (who.pinned.length ? who.pinned : USUAL);
+  const [choosing, choose] = useState(false), who = me.value, mail = useMayMail(), theme = useLatest((theme: 'auto' | 'light' | 'dark') => changeYou({ theme })), pins = useLatest((pinned: string[]) => changeYou({ pinned })); if (!who) return null; const pinned = pins.shown ?? (who.pinned.length ? who.pinned : USUAL);
   const pin = (id: string, on: boolean) => { const next = on ? [...pinned, id] : pinned.filter((p) => p !== id); if (next.some((p) => p !== 'mail' || mail)) pins.put(next); else { pins.put(pinned); say('Keep at least one, or the usual ones come back.'); } };
   return <Stack><div><Label>Theme</Label><Choice label="Theme" value={theme.shown ?? who.theme} onChange={theme.put} options={[{ value: 'auto', label: 'Automatic' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} /></div>
     <Text tone="mut" size={2}>Automatic follows this device. Text follows the size you’ve chosen in your device’s or browser’s settings.</Text><Units />
+    <Rows><Row wrap title="What Day shows" detail={hidden(who.day ?? NONE) || 'Everything'} onOpen={() => choose(true)} /></Rows>{choosing && <ShowsSheet onClose={() => choose(false)} />}
     <div><Label>Beside the places</Label><Rows>{APPS.filter(([id]) => id !== 'mail' || mail).map(([id, label]) => <TickRow key={id} label={label} on={pinned.includes(id)} onChange={(on) => pin(id, on)} />)}</Rows></div><Text tone="mut" size={2}>On a wide screen, these are in the bar on the left. {mail ? 'Weather, Fitness, Money and Mail' : 'Weather, Fitness and Money'} are always in Library.</Text>
     <Trouble of={theme.error ?? pins.error} /><NeedsConnection>Changing these needs a connection.</NeedsConnection></Stack>;
 }
