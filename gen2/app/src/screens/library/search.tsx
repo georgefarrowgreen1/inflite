@@ -19,9 +19,9 @@ import { useTitle, type ScreenProps } from '../../router.ts';
 import { last, lately, latelyKept, putLately, remember } from './lately.ts';
 
 export default function Search({ query, pane }: ScreenProps) {
-  const [q, set] = useState(query.q ?? last.peek()), { s, on, mails, net, away, all, own, lineFor, sealed, threads, hits, chat, whose, mail, total, busy } = useSearch(q), groups = grouped(all), { now, zone } = useNow(), lock = useUnlock(); useTitle('Search'); useEffect(() => { last.value = q; }, [q]);
+  const [q, set] = useState(query.q ?? last.peek()), { s, on, mails, net, away, all, own, lineFor, sealed, threads, hits, chat, whose, mail, total, busy } = useSearch(q), groups = grouped(all), { now, zone } = useNow(), lock = useUnlock(); useTitle('Search'); const mine = useRef(q); useEffect(() => { last.value = mine.current = q; }, [q]);
   // (it may be looked for from what Ctrl+K opens, with this already here)
-  useEffect(() => { set(last.peek()); }, [last.value]);
+  useEffect(() => { if (last.peek() !== mine.current) set(last.peek()); }, [last.value]);
   const recent = lately.value ?? [], asked = useRef(false); useEffect(() => { void latelyKept(); }, []);
   // (the button goes with them, so the cursor goes to the column it was in)
   const forget = () => { const at = document.activeElement?.closest<HTMLElement>('#pane, #main'); void latelyKept().then((was) => {

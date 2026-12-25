@@ -30,7 +30,7 @@ export default function Palette({ early, onClose }: Found) {
   const all = useMemo(() => offers({ mail: found.mails, guest: who?.role === 'guest', owner: who?.role === 'owner', apps: who?.pinned.length ? who.pinned : ['weather', 'fitness', 'money', 'mail'], spaces: spaces.filter((s) => s.kind !== 'private') }), [found.mails, who, spaces]);
   if (!who) return null; if (add) return <AddSheet key="add" kind={add.kind} over={add.title ? { title: add.title } : undefined} onClose={onClose} />;
 
-  const does = (o: Offer): Pick => ({ key: o.key, title: o.title, lead: tile(o.glyph), ...(o.group === 'Settings' && { end: 'Settings' }), ...(o.add ? { stay: true as const, pick: () => adds({ kind: o.add!, title: '' }) } : { pick: () => go(o.href!) }) });
+  const does = (o: Offer): Pick => ({ key: o.key, title: o.title, lead: tile(o.glyph), ...(o.add ? { stay: true as const, pick: () => adds({ kind: o.add!, title: '' }) } : { pick: () => go(o.href!) }) });
   const to = (key: string, href: string, line: Omit<FindLine, 'key'>): Pick => ({ ...line, key, pick: () => { remember(q); go(href); } });
   const makes = (kind: AddKind, title: string): Pick => ({ key: `make ${kind}`, title: `Add ${nameOf(kind)}: “${cut(title)}”`, lead: tile(glyphOfAdd(kind)), stay: true, pick: () => adds({ kind, title }) });
   const words = askOf(q), asks: Pick = { key: 'ask', title: `Ask “${cut(words)}”`, lead: tile('chat'), pick: () => { void load(() => import('../screens/ask/talk.ts')).then((t) => t.ask(words), () => {}); go('/ask'); } };

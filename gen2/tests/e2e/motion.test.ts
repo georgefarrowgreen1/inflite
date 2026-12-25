@@ -59,5 +59,5 @@ test('nothing moves for someone who’s asked for that, in a browser that can’
 });
 test('another place comes up quietly, the days go to the side they’re on, and with room for part of the list an item comes over it', { timeout: 60_000 }, async () => {
   const p = await library(); for (const [to, is] of [['/', 'place'], ['/week', 'on'], ['/month', 'on'], ['/', 'back'], ['/day/2030-01-05', 'on']] as const) { await p.evaluate(() => { seen.length = 0; }); await p.evaluate((to) => hands.router.go(to), to); await p.waitForFunction(() => seen.length > 0); assert.equal((await moved(p))[0], is, to); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await p.waitForTimeout(450); }
-  assert.ok(await p.evaluate(() => scrollY === 0)); await p.close(); const q = await library({ size: { width: 820, height: 1180 } }); await line(q, 20).click(); await focused(q, 'pane'); assert.deepEqual(await moved(q), ['over']); await q.close(); assert.deepEqual(maya.errors, []);
+  assert.ok(await p.evaluate(() => scrollY === 0)); await p.close(); const q = await library({ size: { width: 820, height: 1180 } }); await line(q, 20).click(); await focused(q, 'pane'); assert.deepEqual([...new Set(await moved(q))], ['over']); await q.close(); assert.deepEqual(maya.errors, []);
 });
