@@ -143,7 +143,8 @@ test('stopped: half-way it’s still in use; then nothing asks it for anything, 
 test('used again: it’s as it was; and stopped and used again once more, it’s the same', { timeout: 300_000 }, async () => {
   const people = () => rows('SELECT id, name, role, email, epoch, gen1, gen1_made, gen1_shut, waiting FROM accounts ORDER BY id'), was = await people(); g.shut = false;
   for (let i = 0; i < 2; i++) { if (i) { g.asked.length = 0; await turn('shut'); } await turn('on'); await says(pane(), /^Looked at/); assert.deepEqual(await left(), []); assert.deepEqual(await people(), was); assert.match((await adasWay())!, /^Shut\./); const d = await carryOn('tom'); assert.deepEqual(d.errors, []); await d.close(); }
-  assert.ok(g.asked.length); assert.deepEqual(g.noted(), {});
+  // (InFlite looks by itself for what they could still bring, whenever it's their turn, and this one has nothing to answer that with)
+  assert.ok(g.asked.length); assert.deepEqual(Object.keys(g.noted()).filter((x) => !x.startsWith('Nothing here answers')), []);
 });
 test('Kit’s account there goes: his copy here goes a month after the second night he’s missed, and nobody else’s does', { timeout: 150_000 }, async () => {
   const night = async () => { await s.tick('identity'); await s.tick('web', '41 3 * * *'); await s.tick('web', '*/10 * * * *'); await run('UPDATE accounts SET gone_seen = gone_seen - ?1 WHERE gone_seen IS NOT NULL', DAY); }, all = await here(); await moved(s, await accountOf('kit')); await night(); assert.deepEqual(await here(), all, 'while he’s being deleted there, nothing’s gone'); assert.match(await g.order({ area: 'accounts', do: 'late' }).then((x) => x.words!), /Kit.*gone/);

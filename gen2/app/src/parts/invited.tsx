@@ -71,7 +71,8 @@ export function Invited({ joined, landed, carried }: To) {
       <Field label="Your name" hideLabel value={named} onInput={name} autoComplete="name" maxLength={80} onEnter={join} error={wrong?.field === 'name' ? wrong.message : undefined} /><Text>Face ID, Touch ID or your device PIN signs you in. There’s no password to make.</Text><Trouble of={wrong} but={['name']} /><Text size={2} tone="mut">Already have InFlite? Sign in, and this invitation still works.</Text></Page>; }
 
   const fresh = () => { doing.clear(); steps.open('name'); }, no = !can && <><Banner tone="bad">This browser can’t make passkeys. Open your invitation in Safari, Chrome, Edge or Firefox.</Banner><CopyBox label="Your invitation" value={`${location.origin}/join#${code}`} /></>;
-  if (there?.name && there.name !== notThem.current) {
+  // (somebody with a passkey for here signs in with it, and the invitation's there when they have)
+  if (there?.name && !there.passkey && there.name !== notThem.current) {
     const carry = () => void doing.run(async () => {
       // (looked at again, as it may be somebody else by now, and nobody's carried on as whoever isn't named on the button)
       const l = await call('signin.gen1.look'); if (l.name !== there.name) { saw(l); throw new CallFailed('cannot', l.name ? `The older InFlite is signed in as ${l.name} in this browser now.` : 'You’re not signed in to the older InFlite in this browser any more.'); }

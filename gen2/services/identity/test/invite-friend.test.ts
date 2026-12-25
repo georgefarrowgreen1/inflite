@@ -27,7 +27,7 @@ test('someone’s Chat key is the one conversations use: an older one once it’
   await w.t.ok(a, 'me.change', { body: { name: 'Maya Okafor' } }); assert.equal((await chat(w, p.id)).name, 'Maya Okafor');
 });
 test('someone from the older InFlite who hasn’t a key here yet has none to give, and is still told apart', async () => {
-  const w = world(), theirs = w.gen1.add({ name: 'Ada' }); await w.gen1.passkey(theirs, (await joining(w, 'Ada')).on); const { cookie } = await carryOn(w, theirs), a = await who(w, { cookie }); assert.deepEqual(await chat(w, a.account), { key: null, name: 'Ada', handle: 'maya', gen1: theirs.id });
+  const w = world(), theirs = w.gen1.add({ name: 'Ada', authAt: Date.now() }); await w.gen1.passkey(theirs, (await joining(w, 'Ada')).on); const { cookie } = await carryOn(w, theirs), a = await who(w, { cookie }); assert.deepEqual(await chat(w, a.account), { key: null, name: 'Ada', handle: 'maya', gen1: theirs.id });
 });
 test('the older InFlite not answering, or taking its time, keeps nobody out of Chat', async () => {
   const w = world(), p = await join(w); w.gen1.down = true; const down = await chat(w, p.id); assert.equal(down.key, p.keys.keys.box); assert.equal('handle' in down, false);

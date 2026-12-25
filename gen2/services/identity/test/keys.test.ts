@@ -292,7 +292,7 @@ test('a passkey from the old address is no way in here, and keeps its place when
 });
 test('with another way in, what rested on the older account ends with it, and everything else stays', async () => {
   for (const way of ['passkey', 'recovery'] as const) {
-    const w = world(), on = new Authenticator(), g = w.gen1.add(); if (way === 'passkey') await w.gen1.passkey(g, on); const { cookie } = await carryOn(w, g), id = (await who(w, { cookie })).account, strong = way === 'passkey' ? (await signIn(w, on)).cookieValue : ''; if (way === 'recovery') await w.db.prepare("INSERT INTO wraps (id, account, kind, whose, alg, box, epoch, proof, created) VALUES ('wrp_1', ?, 'recovery', 'ABCD', 'x', 'x', 1, 'a-proof', 1)").bind(id).run();
+    const w = world(), on = new Authenticator(), g = w.gen1.add({ authAt: Date.now() }); if (way === 'passkey') await w.gen1.passkey(g, on); const { cookie } = await carryOn(w, g), id = (await who(w, { cookie })).account, strong = way === 'passkey' ? (await signIn(w, on)).cookieValue : ''; if (way === 'recovery') await w.db.prepare("INSERT INTO wraps (id, account, kind, whose, alg, box, epoch, proof, created) VALUES ('wrp_1', ?, 'recovery', 'ABCD', 'x', 'x', 1, 'a-proof', 1)").bind(id).run();
     await goes(w, { g, id }); assert.equal(await resolved(w, { cookie }), null, way); if (strong) { assert.ok(await resolved(w, { cookie: strong })); assert.ok((await signIn(w, on)).ok); }
   }
 });

@@ -5,7 +5,7 @@ import { begin, checkBox, checkKeys, checkSealed, checkWrap, saveSealed, saveWra
 import { DAY, MIN, homeOf, type Any, type C } from './env.ts';
 import { adoptable, carry, checkGen1, connected, owe, payOwed, type Adopted } from './gen1.ts';
 import { firstIsNext, toRenew } from './keys.ts';
-import { accountOf, dropCookie, endAsked, endSessions, knownAs, lockedOf, meOf, must, newSession, newTips, noted, parsed, plain, PROVED, sure, taken, warn, whereabouts, type Account, type NewSession, type PasskeyRow, type Post, type SealedOut, type WrapOut } from './store.ts';
+import { FRESH, accountOf, dropCookie, endAsked, endSessions, knownAs, lockedOf, meOf, must, newSession, newTips, noted, parsed, plain, PROVED, sure, taken, warn, whereabouts, type Account, type NewSession, type PasskeyRow, type Post, type SealedOut, type WrapOut } from './store.ts';
 import { checkMade, checkUsed, idOf, toMake, toUse } from './webauthn.ts';
 
 const AGAIN = 'Someone else got there first. Try again.';
@@ -17,6 +17,13 @@ export async function enter(c: Any & { actor: C<'signin.finish'>['actor'] }, a: 
   if (!await sure(db, [...also, ...made.statements])) throw new Refused('cannot', AGAIN);
   c.cookie(made.cookie); warn(c, a.id, 'New sign-in', `${whereabouts(plain(s.device) || 'A device', c.place)}. If it wasn’t you, open this and choose This wasn’t me.`);
   return { me: await meOf(c.env, await accountOf(db, a.id), made.fresh), ...await lockedOf(db, a.id) };
+}
+/** Whether a sign-in there isn't enough to come in with: they've a passkey for this address, and haven't shown who they are there in the last few minutes. Whoever has the phone in their hand
+ *  would be in otherwise, past a passkey they couldn't give. (Not here yet, it's the ones they have there that say) */
+async function onlyByPasskey(c: Any, from: Pick<Adopted, 'id' | 'authAt' | 'passkeys'>): Promise<boolean> {
+  if (c.now.getTime() - from.authAt < FRESH) return false;
+  const here = await c.env.DB.prepare('SELECT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = a.id AND p.rp = ?2) AS has FROM accounts a WHERE a.gen1 = ?1 AND a.gone IS NULL').bind(from.id, c.env.RP_ID).first<{ has: number }>();
+  return here ? !!here.has : from.passkeys.some((p) => p.rp === c.env.RP_ID);
 }
 /** The first-generation sign-in services will need, ready before the first screen asks for anything. One we have is looked at after. */
 async function readyGen1(c: Any, a: Account, o: { proved?: boolean; now?: boolean }) {
@@ -171,10 +178,8 @@ export const signin = {
     const cookie = c.headers.gen1 ?? '', from = HANDED.test(cookie) ? await adoptable(c.env, { cookie }).catch((e: unknown) => { if (!(e instanceof Refused)) console.error(JSON.stringify({ where: 'identity:look', ...faultOf(e) })); return null; }) : null;
     // (one that was made for them from here is no sign-in of their own)
     if (!from || from.made) return { name: null, known: false, same: false, at: null };
-    const here = await c.env.DB.prepare('SELECT a.id, EXISTS (SELECT 1 FROM passkeys p WHERE p.account = a.id AND p.rp = ?2) AS passkey FROM accounts a WHERE a.gen1 = ?1 AND a.gone IS NULL').bind(from.id, c.env.RP_ID).first<{ id: string; passkey: number }>();
-    // (not here yet, one of theirs from there that was made for this address brings them in as well)
-    const passkey = here ? !!here.passkey : from.passkeys.some((p) => p.rp === c.env.RP_ID);
-    return { name: plain(from.name) || null, known: !!here, same: !!here && here.id === c.actor?.account, at: from.authAt ? iso(from.authAt) : null, ...passkey ? { passkey } : {} };
+    const here = await c.env.DB.prepare('SELECT id FROM accounts WHERE gen1 = ? AND gone IS NULL').bind(from.id).first<string>('id'), passkey = await onlyByPasskey(c, from);
+    return { name: plain(from.name) || null, known: !!here, same: !!here && here === c.actor?.account, at: from.authAt ? iso(from.authAt) : null, ...passkey ? { passkey } : {} };
   },
   /** The front door reads the first generation's cookie and hands it over as `gen1`: it's used once, here, and not kept. */
   async 'signin.gen1'(c: C<'signin.gen1'>) {
@@ -182,6 +187,7 @@ export const signin = {
     const from = HANDED.test(cookie) ? await adoptable(c.env, { cookie }) : null; if (!from) throw not();
     // (a sign-in handed on there from one of the two sites to the other is a new one, but says it was them no later than the first did)
     if (await c.env.DB.prepare('SELECT 1 FROM accounts WHERE gen1 = ? AND gen1_since > 0 AND gen1_since >= ?').bind(from.id, from.authAt).first()) throw new Refused('signed_out', 'A device was signed out since you last signed in to the older InFlite here. Sign in there again, then come back.');
+    if (await onlyByPasskey(c, from)) throw new Refused('signed_out', 'You have a passkey for InFlite, so sign in with that. If you can’t, sign in to the older InFlite again, then come back.');
     const { id, first } = await carry(c.env, from, zoned(c.body.zone), c.place), a = await accountOf(c.env.DB, id); await readyGen1(c, a, { now: true });
     return { ...await enter(c, a, { device: c.body.device, at: from.authAt, lone: true, say: 'Carried on from InFlite' }, []), first: first || !!a.waiting };
   },

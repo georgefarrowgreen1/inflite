@@ -7,10 +7,10 @@ import { Authenticator } from './support/authenticator.ts'; import type { Theirs
 type World = Awaited<ReturnType<typeof world>>;
 /** An InFlite with somebody running it, who came from the first one themselves, and nobody else yet. */
 async function world() {
-  const stand = empty(), on = new Authenticator(), g = stand.gen1.add({ name: 'Maya', handle: 'maya' }); stand.env.OWNER_GEN1 = g.id; await stand.gen1.passkey(g, on); const { cookie } = await carryOn(stand, g), run = (sql: string, ...v: unknown[]) => stand.db.prepare(sql).bind(...v).run();
+  const stand = empty(), on = new Authenticator(), g = stand.gen1.add({ name: 'Maya', handle: 'maya', authAt: Date.now() }); stand.env.OWNER_GEN1 = g.id; await stand.gen1.passkey(g, on); const { cookie } = await carryOn(stand, g), run = (sql: string, ...v: unknown[]) => stand.db.prepare(sql).bind(...v).run();
   const w = { ...stand, run, on, cookie, g, boss: async (): Promise<Actor> => ({ ...await who(w, { cookie }), fresh: true }),
     /** somebody there, found by whoever looks for them */
-    async there(name: string, o: Partial<Theirs> = {}) { const on = new Authenticator(), g = w.gen1.add({ name, handle: name.toLowerCase(), email: `${name.toLowerCase()}@home.example`, ...o }), passkey = await w.gen1.passkey(g, on); await run('INSERT INTO found (gen1, at) VALUES (?, 1)', g.id); return { g, on, passkey, cookie: [...g.cookies][0]! }; },
+    async there(name: string, o: Partial<Theirs> = {}) { const on = new Authenticator(), g = w.gen1.add({ name, handle: name.toLowerCase(), email: `${name.toLowerCase()}@home.example`, authAt: Date.now(), ...o }), passkey = await w.gen1.passkey(g, on); await run('INSERT INTO found (gen1, at) VALUES (?, 1)', g.id); return { g, on, passkey, cookie: [...g.cookies][0]! }; },
     bring: async () => { const r = await w.t.ok(await w.boss(), 'first.bring', {}); await w.t.settled(); return r; }, of: (g: Theirs) => w.row<Account>('SELECT * FROM accounts WHERE gen1 = ?', g.id), why: async (g: Theirs) => { const f = await w.row<{ done: number | null; why: string | null }>('SELECT done, why FROM found WHERE gen1 = ?', g.id); return f && [!!f.done, f.why]; },
     looked: () => run("INSERT INTO settings (k, v, at) VALUES ('found_at', '', ?1) ON CONFLICT (k) DO UPDATE SET at = ?1", Date.now()), log: async () => (await w.db.prepare('SELECT say FROM owner_log ORDER BY id').all<{ say: string }>()).results.map((r) => r.say),
     /** what the front door asks, for whoever runs InFlite; and everything here from then on is asked as it is after it */

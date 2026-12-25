@@ -73,8 +73,8 @@ test('signing out ends this one, and everywhere else ends the others', async () 
 });
 
 test('carries on from the first generation: the account, its passkeys, and services’ own way in', async () => {
-  const w = world({ owner: 'x' }), on = new Authenticator(), g = w.gen1.add(); w.env.OWNER_GEN1 = g.id; const pk = await w.gen1.passkey(g, on), { r, cookie } = await carryOn(w, g), out = await did<{ me: { account: string; name: string; email: string; role: string; zone: string; fresh: boolean; has: object }; first: boolean; wraps: unknown[] }>(Promise.resolve(r));
-  assert.equal(out.first, true); assert.deepEqual([out.me.name, out.me.email, out.me.role, out.me.zone, out.me.fresh], ['Maya', 'maya@home.example', 'owner', 'Europe/Paris', false]); assert.deepEqual(out.me.has, { password: true, passkeys: 1, recovery: false, trusted: 0, gen1: true, older: 'here', renew: false }); assert.deepEqual(out.wraps, []);
+  const w = world({ owner: 'x' }), on = new Authenticator(), g = w.gen1.add({ authAt: Date.now() }); w.env.OWNER_GEN1 = g.id; const pk = await w.gen1.passkey(g, on), { r, cookie } = await carryOn(w, g), out = await did<{ me: { account: string; name: string; email: string; role: string; zone: string; fresh: boolean; has: object }; first: boolean; wraps: unknown[] }>(Promise.resolve(r));
+  assert.equal(out.first, true); assert.deepEqual([out.me.name, out.me.email, out.me.role, out.me.zone, out.me.fresh], ['Maya', 'maya@home.example', 'owner', 'Europe/Paris', true]); assert.deepEqual(out.me.has, { password: true, passkeys: 1, recovery: false, trusted: 0, gen1: true, older: 'here', renew: false }); assert.deepEqual(out.wraps, []);
   const a = await who(w, { cookie }); assert.equal(a.gen1!.id, g.id); assert.notEqual(a.gen1!.cookie, [...g.cookies][0], 'its own, not the browser’s');
   const again = await carryOn(w, g); assert.equal((await did<{ first: boolean }>(Promise.resolve(again.r))).first, false); assert.equal((await w.row<{ n: number }>('SELECT COUNT(*) n FROM accounts'))!.n, 1);
   assert.equal((await did<{ me: { account: string } }>(Promise.resolve(await signIn(w, on, { pick: pk })))).me.account, out.me.account, 'and its passkey works here now');
@@ -115,9 +115,9 @@ test('signed out of from the first generation: whoever rested on it alone is out
   const w2 = world(), h = w2.gen1.add(); await carryOn(w2, h); w2.gen1.end(h); await later(w2, MIN); const back = await carryOn(w2, h); assert.ok(await resolved(w2, back)); assert.ok((await who(w2, back)).gen1);
 });
 test('a passkey taken off there stops working here; one taken off here stays off', async () => {
-  const w = world(), on = new Authenticator(), g = w.gen1.add(), one = await w.gen1.passkey(g, on), two = await w.gen1.passkey(g, on), { cookie } = await carryOn(w, g); g.passkeys = g.passkeys.filter((p) => p.id !== one); await later(w, 11 * MIN); await resolved(w, { cookie }); assert.equal(code(await signIn(w, on, { pick: one })), 'not_found');
+  const w = world(), on = new Authenticator(), g = w.gen1.add({ authAt: Date.now() }), one = await w.gen1.passkey(g, on), two = await w.gen1.passkey(g, on), { cookie } = await carryOn(w, g); g.passkeys = g.passkeys.filter((p) => p.id !== one); await later(w, 11 * MIN); await resolved(w, { cookie }); assert.equal(code(await signIn(w, on, { pick: one })), 'not_found');
   await confirm(w, { cookie, on: Object.assign(new Authenticator(), { held: on.held.filter((h) => h.id === two) }) }); const a = await who(w, { cookie }), s = await w.t.ok(a, 'passkey.start'), n = new Authenticator(); await w.t.ok(a, 'passkey.finish', { body: { ceremony: s.ceremony, credential: await n.make(s.options), replaces: two } });
-  await carryOn(w, g); assert.equal(code(await signIn(w, on, { pick: two })), 'not_found', 'though the first generation still has it'); assert.ok((await signIn(w, n)).ok);
+  g.authAt = Date.now(); await carryOn(w, g); assert.equal(code(await signIn(w, on, { pick: two })), 'not_found', 'though the first generation still has it'); assert.ok((await signIn(w, n)).ok);
 });
 
 /* ---- with a phone ---- */
@@ -158,9 +158,15 @@ test('whoever’s cookie it is, looking signs nobody in and sets nothing', async
   const r = await looks(w, g.cookie); assert.deepEqual(r, { ok: true, status: 200, body: { name: 'Maya', known: false, same: false, at: new Date(at).toISOString() }, touched: [], cookie: [], tell: [] }); assert.equal(await all(), before); assert.deepEqual(w.gen1.asked.map((x) => x.path), ['adopt'], 'and nothing’s done there'); assert.ok(!JSON.stringify(r).includes(g.email!));
   const mine = await who(w, await carryOn(w, g)), tom = await who(w, await join(w, 'Tom')), had = await all(), say = async (as: Actor | null) => { const x = await looks(w, g.cookie, as) as { body: { known: boolean; same: boolean } }; return [x.body.known, x.body.same]; }; assert.deepEqual([await say(null), await say(mine), await say(tom)], [[true, false], [true, true], [true, false]]); assert.equal(await all(), had);
 });
-test('looking says whether a passkey of theirs works here, before they’ve come and after, and not of one from the first address', async () => {
-  const w = world(), said = async (g: { cookie: string }) => (await looks(w, g.cookie) as { body: { known: boolean; passkey?: boolean } }).body, g = w.gen1.add({ authAt: Date.now() }), tom = w.gen1.add({ name: 'Tom', authAt: Date.now() }), ada = w.gen1.add({ name: 'Ada', authAt: Date.now() }); await w.gen1.passkey(g, new Authenticator()); await w.gen1.passkey(tom, new Authenticator()); for (const p of tom.passkeys) p.rp = 'georgefarrowgreen.com';
-  for (const known of [false, true]) { for (const [x, passkey] of [[g, true], [tom, undefined], [ada, undefined]] as const) { const b = await said(x); assert.deepEqual([b.known, b.passkey], [known, passkey], `${x.name}, ${known}`); if (!known) await carryOn(w, x); } }
+test('with a passkey for here, a sign-in there isn’t enough to come in with, before they’ve come or after, unless it’s just been made', async () => {
+  const w = world(), long = Date.now() - 11 * MIN, said = async (g: { cookie: string }) => (await looks(w, g.cookie) as { body: { known: boolean; passkey?: boolean } }).body, g = w.gen1.add({ authAt: long }), tom = w.gen1.add({ name: 'Tom', authAt: long }), ada = w.gen1.add({ name: 'Ada', authAt: long }); await w.gen1.passkey(g, new Authenticator()); await w.gen1.passkey(tom, new Authenticator(), 'georgefarrowgreen.com');
+  const count = async () => (await w.db.prepare('SELECT count(*) AS n FROM sessions').first<{ n: number }>())!.n;
+  // (one from the first address is no way in here, so it doesn't stand in anybody's)
+  for (const x of [tom, ada]) for (const known of [false, true]) { assert.deepEqual([(await said(x)).known, (await said(x)).passkey], [known, undefined], x.name); assert.ok((await carryOn(w, x)).r.ok, x.name); }
+  for (const known of [false, true]) {
+    Object.assign(g, { authAt: long }); const n = await count(); assert.deepEqual([(await said(g)).known, (await said(g)).passkey], [known, true]); const { r } = await carryOn(w, g); assert.equal(code(r), 'signed_out'); assert.match(r.ok ? '' : r.error.message, /^You have a passkey for InFlite, so sign in with that\./); assert.equal(await count(), n, 'nobody’s in');
+    Object.assign(g, { authAt: Date.now() - 9 * MIN }); assert.equal((await said(g)).passkey, undefined); assert.ok((await carryOn(w, g)).r.ok);
+  }
 });
 test('looking never fails: with no older InFlite, no cookie, one that’s no good, or no answer, it’s nobody', async () => {
   const w = world(), g = w.gen1.add(), said = async (x: World, cookie?: string) => { const r = await looks(x, cookie); assert.ok(r.ok); return r.body; }; for (const cookie of [undefined, 'short', 'x'.repeat(200), 'a-cookie-nobody-was-ever-given', `${g.cookie}; other=1`]) assert.deepEqual(await said(w, cookie), NOBODY);
