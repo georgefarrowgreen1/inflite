@@ -3,7 +3,7 @@
 // its own queue (packages/client); mail isn't an item, so what it does waits here.
 import { computed, signal } from '@preact/signals';
 import type { AnswerOf, BodyOf } from '@inflite/contract';
-import { caller } from '@inflite/client';
+import { CallFailed, caller } from '@inflite/client';
 import { say } from '@inflite/ui';
 import { call, failed, kept, me, newId, online, refresh, same, writing } from '../data.ts';
 import { begin as finding, early, found } from '../left/find.ts';
@@ -11,26 +11,41 @@ import { load } from '../load.ts';
 import { at, go } from '../router.ts';
 import { backTo, bodyOf, doneSaid, plain, type Changes, type Draft, type Piece, type Reading, type Row } from './mail.ts';
 
-export type Job = { key: string; at: number; /** it's been asked for: InFlite may have done it, whether or not an answer came */ sent?: true; /** they've taken it back since: it's found out what was done, and that's put back */ back?: true } & ({ do: 'change'; thread: string; body: Changes } | { do: 'draft'; draft: Draft } | { do: 'send'; draft: Draft; /** someone's watching it go */ now?: boolean } | { do: 'bin'; id: string } | { do: 'read'; body: Reading; /** what's been marked so far, when one ask isn't enough, and in how many */ had?: string[]; asks?: number } | { do: 'sender'; body: Decision } | { do: 'wrong'; thread: string; body: BodyOf<'mail.wrong'> });
+export type Job = { key: string; at: number; /** it's been asked for: InFlite may have done it, whether or not an answer came */ sent?: true; /** they've taken it back since: it's found out what was done, and that's put back */ back?: true } & ({ do: 'change'; thread: string; body: Changes } | { do: 'draft'; draft: Draft } | { do: 'send'; draft: Draft; /** someone's watching it go */ now?: boolean } | ({ do: 'bin'; id: string } & Version) | { do: 'read'; body: Reading; /** what's been marked so far, when one ask isn't enough, and in how many */ had?: string[]; asks?: number } | { do: 'sender'; body: Decision } | { do: 'wrong'; thread: string; body: BodyOf<'mail.wrong'> });
 /** What was found in a conversation, but for what's just been said not to be right. */
 export const foundNow = (r: Pick<Row, 'id' | 'found'>): Row['found'] => r.found.filter((f) => !under.value.some((j) => j.do === 'wrong' && j.thread === r.id && j.body.ref === f.ref && !j.body.undo));
 /** What's been decided about a sender: where their mail goes, whether their pictures show, or that it's all spam. */
 export type Decision = BodyOf<'mail.sender'>;
 /** What each job says of how it was, for putting it back. */
 type Before = AnswerOf<'mail.change'>['before'] | AnswerOf<'mail.sender'>['before'] | string[];
-const NAME = 'mail.post';
+/** Which piece of writing a draft is, and what it was begun from. */
+type Version = Pick<Draft, 'was' | 'line'>;
+const NAME = 'mail.post', LINES = 'mail.lines';
 /** What's still to go, oldest first. */
 export const post = signal<Job[]>([]);
 /** The same, as a screen shows it: what's been taken back isn't happening. */
 export const under = computed(() => post.value.filter((j) => !j.back));
 const settling = new Map<string, (b: Before | null) => void>(), again = () => refresh((_, service) => service === 'mail');
 /** Those watching a message go, by its key: its id once it's gone, or null while it waits for a connection. */
-const watching = new Map<string, { id: string; ok(id: string | null): void; no(e: unknown): void }>();
+const watching = new Map<string, { id: string; ok(id: string | null, /** what another device wrote is still in Drafts */ apart?: boolean): void; no(e: unknown): void }>();
 const locked = <T>(name: string, go: () => Promise<T>): Promise<T> => navigator.locks ? navigator.locks.request(name, go) as Promise<T> : go();
 const unwatched = (j: Job): Job => { if (j.do !== 'send' || !j.now || watching.has(j.key)) return j; const { now: _, ...rest } = j; return rest; };
 /** (another tab may have some of its own to send) */
 const edit = (change: (all: Job[]) => Job[]) => writing(locked('inflite:post', async () => { const mine = who, had = await kept.get<Job[]>(NAME).catch(() => undefined) ?? post.peek(); if (mine !== who) return; const all = change(had).map(unwatched); post.value = all; await kept.set(NAME, all).catch(() => {}); }));
 const isOf = (j: Job, id: string) => (j.do === 'draft' || j.do === 'send') && j.draft.id === id;
+/** Without what's still to go of a draft, as something later says it all. One that's been asked for stays, to find out which version InFlite made of it: what comes after is written over that. */
+const but = (all: Job[], id: string) => all.filter((j) => !isOf(j, id) || (j.do === 'draft' && j.sent));
+
+/* ---- which version ---- */
+/** Where a piece of writing here has got to: the draft InFlite keeps it in, and which version of that it is. It's read as each thing goes, so that every tab goes on from the last. */
+interface Got { line: string; id: string; was: string }
+const lines = async () => await kept.get<Got[]>(LINES).catch(() => undefined) ?? [], gotOf = async (line: string | undefined) => line ? (await lines()).find((g) => g.line === line) : undefined;
+const now = async (d: Draft): Promise<Draft> => { const g = await gotOf(d.line); return g ? { ...d, id: g.id, was: g.was || undefined } : d; };
+const follow = async (line: string | undefined, id: string, was: string) => { if (!line) return; const all = await lines(); await kept.set(LINES, [...all.filter((g) => g.line !== line), { line, id, was }].slice(-50)).catch(() => {}); };
+/** Keeps a draft over the version it was written from. If another device has changed that one since, or sent it, InFlite puts this beside it, and it goes on from there. */
+async function saves(d: Draft, key: string) {
+  const mine = who, { id: at, ...body } = bodyOf(await now(d)), r = await call('mail.draft', { params: { id: at! }, body, key }); if (mine === who) await follow(d.line, r.id, r.saved); return r;
+}
 
 let more = false, going: Promise<void> | null = null, flying = '', begun = Promise.resolve();
 /** Sends what's waiting, one after another in the order it was done, from one tab at a time. */
@@ -49,9 +64,10 @@ async function run(j: Job): Promise<boolean | 'later'> {
   // (another tab may have signed in as somebody else, and this one not heard: nothing's sent as them)
   if (!await same()) return false; flying = j.key; let before: Before | null = null; const watcher = watching.get(j.key), mine = who;
   try {
-    if (backed(j) && !j.sent) await edit((all) => all.map((x) => x.key === j.key ? { ...x, sent: true } : x));
-    if (j.do === 'change') before = (await call('mail.change', { params: { id: j.thread }, body: j.body, key: j.key })).before; else if (j.do === 'read') before = await readThem(j); else if (j.do === 'sender') before = (await call('mail.sender', { body: j.body, key: j.key })).before; else if (j.do === 'wrong') { await call('mail.wrong', { params: { id: j.thread }, body: j.body, key: j.key }); before = []; } else if (j.do === 'draft') { const { id: _, ...body } = bodyOf(j.draft); await call('mail.draft', { params: { id: j.draft.id }, body, key: j.key }); } else if (j.do === 'bin') await call('mail.draft.remove', { params: { id: j.id }, key: j.key });
-    else { const id = await sendOne(j); if (watcher) watcher.ok(id); else if (mine === who) say(`${titled(j.draft)} has gone`); }
+    if ((backed(j) || (j.do === 'draft' && j.draft.line)) && !j.sent) await edit((all) => all.map((x) => x.key === j.key ? { ...x, sent: true } : x));
+    if (j.do === 'change') before = (await call('mail.change', { params: { id: j.thread }, body: j.body, key: j.key })).before; else if (j.do === 'read') before = await readThem(j); else if (j.do === 'sender') before = (await call('mail.sender', { body: j.body, key: j.key })).before; else if (j.do === 'wrong') { await call('mail.wrong', { params: { id: j.thread }, body: j.body, key: j.key }); before = []; } else if (j.do === 'draft') { const { beside } = await saves(j.draft, j.key); if (beside && mine === who) say(beside === 'sent' ? `${titled(j.draft)} had already gone from another device. What you wrote here is in Drafts.` : `${titled(j.draft)} was changed on another device too. Both are in Drafts.`, () => go('/mail/box/drafts'), 'Open Drafts'); }
+    else if (j.do === 'bin') { const { id, was } = await gotOf(j.line) ?? j; await call('mail.draft.remove', { params: { id }, query: was ? { was } : {}, key: j.key }); }
+    else { const { id, beside } = await sendOne(j); if (watcher) watcher.ok(id, !!beside); else if (mine === who) say(beside ? `${titled(j.draft)} has gone. What you wrote on another device is in Drafts.` : `${titled(j.draft)} has gone`); }
   } catch (e) {
     const f = failed(e); if (mine !== who || f.code === 'offline' || f.code === 'signed_out' || f.field === 'leaving') { flying = ''; return false; }
     // (someone who's watching it go is told instead, and has it back as a draft)
@@ -64,7 +80,7 @@ async function run(j: Job): Promise<boolean | 'later'> {
     else if (!(f.code === 'already_done' && j.do !== 'change') && !(f.code === 'not_found' && j.do === 'bin')) {
       if (j.do !== 'send') { if (!isBack(j.key)) say(f.message); }
       // (it's a draft again in the same moment as it stops being sent, and whoever's writing it is told there, once)
-      else { await edit((all) => [...all.filter((x) => !isOf(x, j.draft.id)), { key: newId('key'), at: Date.now(), do: 'draft', draft: j.draft }]); more = true; if (watcher) watcher.no(e); else say(`${titled(j.draft)} wasn’t sent. ${f.message}`, () => go(`/mail/${j.draft.id}`), 'Open it'); }
+      else { await edit((all) => [...all.filter((x) => !isOf(x, j.draft.id)), { key: newId('key'), at: Date.now(), do: 'draft', draft: j.draft }]); more = true; if (watcher) watcher.no(e); else { const { id } = await now(j.draft); say(`${titled(j.draft)} wasn’t sent. ${f.message}`, () => go(`/mail/${id}`), 'Open it'); } }
     }
   }
   if (mine !== who) { flying = ''; return false; } if (!isBack(j.key)) await again(); settling.get(j.key)?.(before); settling.delete(j.key);
@@ -75,10 +91,14 @@ async function run(j: Job): Promise<boolean | 'later'> {
 const olders = async () => { if (early()) return null; await finding(); return found.peek() ? load.quietly(() => import('../left/go.ts')) : null; };
 /** Whether the older Mail has sent one that waited there, by its name for it. A device that never had it asks this; one that did knows already. */
 export const wentThere = async (key: string) => !!(await call('mail.left', { query: { keys: key } })).there?.includes(key);
-async function sendOne(j: Job & { do: 'send' }): Promise<string> {
+async function sendOne(j: Job & { do: 'send' }): Promise<AnswerOf<'mail.send'>> {
   const back = await (await olders())?.sending(j.draft.id);
   // (with no answer it may have gone, so it stays marked)
-  try { return (await call('mail.send', { body: bodyOf(j.draft), key: j.key })).id; } catch (e) { if (!['offline', 'broken', 'already_done'].includes(failed(e).code)) await back?.(); throw e; }
+  const mine = who, d = await now(j.draft); try { const r = await call('mail.send', { body: bodyOf(d), key: j.key }); if (mine === who) await follow(d.line, r.id, d.was ?? ''); return r; } catch (e) {
+    const { code } = failed(e); if (!['offline', 'broken', 'already_done'].includes(code)) await back?.(); if (code !== 'already_done' || !d.was) throw e;
+    // (by an earlier try of this one, which is what was wanted; or by another device, and then what's here may say something else. InFlite can tell, and keeps that)
+    let r: AnswerOf<'mail.draft'>; try { r = await saves(j.draft, `${j.key}.kept`); } catch (x) { throw failed(x).code === 'already_done' ? e : x; } if (!r.beside) throw e; throw new CallFailed('cannot', 'It had already gone from another device. What you wrote here is in Drafts.');
+  }
 }
 const unmark = (id: string) => olders().then((o) => o?.unsent(id)).catch(() => {});
 const isBack = (key: string) => !!post.peek().find((x) => x.key === key)?.back;
@@ -122,21 +142,24 @@ async function undo(jobs: Job[], was: Map<string, Before | null>): Promise<void>
 
 /* ---- drafts ---- */
 /** Keeps what's been written so far. Only the latest is worth keeping. */
-export const keepDraft = (draft: Draft): Promise<void> => edit((all) => [...all.filter((j) => !(j.do === 'draft' && j.draft.id === draft.id)), { key: newId('key'), at: Date.now(), do: 'draft', draft }]);
+export const keepDraft = (draft: Draft): Promise<void> => edit((all) => [...all.filter((j) => !(j.do === 'draft' && j.draft.id === draft.id && !j.sent)), { key: newId('key'), at: Date.now(), do: 'draft', draft }]);
 /** This device's own copy of one that InFlite hasn't got yet. */
-export const draftHere = (id: string): Draft | null => { for (const j of post.value) if ((j.do === 'draft' || j.do === 'send') && j.draft.id === id) return j.draft; return null; };
-export async function binDraft(id: string): Promise<void> { await edit((all) => [...all.filter((j) => !isOf(j, id)), { key: newId('key'), at: Date.now(), do: 'bin', id }]); void flush(); }
+export const draftHere = (id: string): Draft | null => { const j = post.value.findLast((j) => isOf(j, id) || (j.do === 'bin' && j.id === id)); return j && (j.do === 'draft' || j.do === 'send') ? j.draft : null; };
+/** Deletes it. `of`: which version they mean, so that one another device has changed since isn't lost with it. */
+export async function binDraft(id: string, { was, line }: Version = {}): Promise<void> { await edit((all) => [...but(all, id), { key: newId('key'), at: Date.now(), do: 'bin', id, ...(was && { was }), ...(line && { line }) }]); void flush(); }
+/** Drafts that are still to go, each once, as it was last written. */
+export const drafting = (jobs: Job[]): (Job & { do: 'draft' })[] => jobs.flatMap((j, i) => j.do === 'draft' && !jobs.some((k, n) => n > i && about(k) === j.draft.id) ? [j] : []);
 /** The lines of Drafts that only this device has. */
-export const draftRows = (jobs: Job[]): Row[] => jobs.flatMap((j) => j.do === 'draft' ? [{ id: j.draft.id, subject: j.draft.subject || 'No subject', from: j.draft.to.length ? `To ${plain(j.draft.to[0]!.name) || j.draft.to[0]!.address}` : 'To nobody yet', address: j.draft.to[0]?.address ?? '', preview: j.draft.text.slice(0, 200), at: new Date(j.at).toISOString(), unread: false, count: 1, labels: ['Draft'], files: j.draft.files.length, found: [] }] : []);
+export const draftRows = (jobs: Job[]): Row[] => drafting(jobs).map((j) => ({ id: j.draft.id, subject: j.draft.subject || 'No subject', from: j.draft.to.length ? `To ${plain(j.draft.to[0]!.name) || j.draft.to[0]!.address}` : 'To nobody yet', address: j.draft.to[0]?.address ?? '', preview: j.draft.text.slice(0, 200), at: new Date(j.at).toISOString(), unread: false, count: 1, labels: ['Draft'], files: j.draft.files.length, found: [] }));
 
 /* ---- sending ---- */
 /** Sends it. It can be taken back until it leaves; with no connection it's kept, and goes by itself. Throws when it can't go as it is.
  *  Until InFlite says it has it, it's in what's waiting: if the page goes first it's sent next time, with the same key and id, so only once. */
 export async function send(draft: Draft): Promise<void> {
-  const key = newId('key'), d = { ...draft }; let watch = () => {}; const gone = new Promise<string | null>((ok, no) => { watch = () => { watching.set(key, { id: d.id, ok, no }); }; }); gone.catch(() => {});
+  const key = newId('key'), d = { ...draft }; let watch = () => {}, apart = false; const gone = new Promise<string | null>((ok, no) => { watch = () => { watching.set(key, { id: d.id, ok: (id, beside) => { apart ||= !!beside; ok(id); }, no }); }; }); gone.catch(() => {});
   try {
-    await edit((all) => { watch(); return [...all.filter((j) => !isOf(j, d.id)), { key, at: Date.now(), do: 'send', draft: d, now: true }]; }); void flush(); const id = await gone;
-    if (id) say('Sent', () => { void takeBack(id); }); else { watching.delete(key); void edit((all) => all); say('It’ll go when you’re back online', () => { void hold(d); }, 'Take it back'); }
+    await edit((all) => { watch(); return [...but(all, d.id), { key, at: Date.now(), do: 'send', draft: d, now: true }]; }); void flush(); const id = await gone;
+    if (id) say(apart ? 'Sent. What you wrote on another device is in Drafts.' : 'Sent', () => { void takeBack(id); }); else { watching.delete(key); void edit((all) => all); say('It’ll go when you’re back online', () => { void hold(d); }, 'Take it back'); }
   } finally { watching.delete(key); }
 }
 /** Takes back one that's only waiting for a connection. */
@@ -146,7 +169,7 @@ export async function hold(d: Draft): Promise<void> {
   if (!here) return takeBack(d.id); void unmark(d.id); go(`/mail/${d.id}`); void flush();
 }
 /** Takes back one that hasn't left yet, or that couldn't be sent, and opens it, unless they've gone somewhere else meanwhile. */
-export async function takeBack(id: string): Promise<void> { const from = at.peek().path; try { await call('mail.unsend', { params: { id } }); void unmark(id); await again(); if (at.peek().path === from) go(`/mail/${id}`); } catch (e) { say(failed(e).message); } }
+export async function takeBack(id: string): Promise<void> { const from = at.peek().path; try { const { draft } = await call('mail.unsend', { params: { id } }); /* (as it was sent is the version it goes on from) */ for (const g of await lines()) if (g.id === id) await follow(g.line, id, draft.at); void unmark(id); await again(); if (at.peek().path === from) go(`/mail/${id}`); } catch (e) { say(failed(e).message); } }
 
 /* ---- files ---- */
 /** A `fetch` that says how much has gone up, which the browser's own can't. */

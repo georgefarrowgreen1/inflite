@@ -1922,7 +1922,7 @@ Send, after a few seconds in which you can take it back. `mail.send`
 
 - Who: signed in, not a guest, or `mail:send`. At most 20 a minute
 - Sent in the body: `Compose`
-- Answer: `{ id: string, leaves: string }`
+- Answer: `{ id: string, leaves: string, beside?: "changed" | "sent" }`
 
 ### POST /v2/mail/messages/{id}/unsend
 
@@ -1938,8 +1938,8 @@ Keep a draft. `mail.draft`
 
 - Who: signed in, not a guest. At most 120 a minute
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ id?: string, from?: string, to?: string[], cc?: string[], bcc?: string[], subject?: string, text?: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[], chase?: string, sign?: boolean, older?: string }`
-- Answer: `{ id: string, saved: string }`
+- Sent in the body: `{ id?: string, from?: string, to?: string[], cc?: string[], bcc?: string[], subject?: string, text?: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[], chase?: string, sign?: boolean, was?: string, older?: string }`
+- Answer: `{ id: string, saved: string, beside?: "changed" | "sent" }`
 
 ### DELETE /v2/mail/drafts/{id}
 
@@ -1947,6 +1947,7 @@ Delete a draft. `mail.draft.remove`
 
 - Who: signed in, not a guest
 - Sent in the address: `{ id: string }`
+- Sent in the query: `{ was?: string }`
 - Answer: `{ ok: true }`
 
 ### GET /v2/mail/left
