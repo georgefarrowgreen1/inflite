@@ -68,6 +68,11 @@ test('bests over a distance: a run’s and a swim’s, between readings, and nev
   // a pool's distance comes a length at a time, and a hundred isn't quicker for where the lengths fall
   const swim = one(fitFile(ride(1500, { dist: secs(1500).map((i) => Math.floor(i / 30) * 25), spd: null, pwr: null, cad: null, lat: null, lon: null }, { sport: 'swim', indoor: true }))); assert.equal(swim.sums.fast![100], 120); assert.equal(swim.sums.fast![400], 480); assert.equal(swim.how, 'heart');
 });
+test('a distance nobody could have gone in the time is left out, and the rest of it kept', () => {
+  const far = (sport: fit.Sport, n: number, mps: number) => { const t = secs(n); return one({ kind: 'streams', streams: work(fitFile(ride(n, { spd: null, dist: t.map((s) => s * mps), pwr: null, hr: null }, { sport, laps: [{ start: 0, secs: n, dist: n * mps }] as fit.Finished['laps'] })), sport, all)[0]!.streams }, sport); };
+  for (const [sport, mps] of [['run', 400], ['run', 8.5], ['ride', 26], ['swim', 4], ['other', 400]] as const) { const w = far(sport, 3600, mps); assert.deepEqual([w.metres, w.sums.dist, w.sums.avgSpd, w.how, w.laps[0]?.metres], [null, undefined, undefined, 'time', undefined], `${sport} at ${mps}`); assert.ok(w.load < 100 && w.seconds > 0); clean(w); }
+  for (const [sport, n, mps] of [['run', 3600, 5.5], ['ride', 3600, 15], ['ride', 60, 28], ['run', 20, 10], ['other', 3600, 60]] as const) assert.ok(Math.abs(far(sport, n, mps).metres! - n * mps) < n * mps * .01 + 1, `${sport} at ${mps}`);
+});
 test('a file cut anywhere gives what can be read of it, or says it can’t, and never hangs', () => {
   const a = ride(1500), bytes = fit.fitFromActivity(a), gpx = fit.gpxFromActivity(a)!, tcx = fit.tcxFromActivity(a), ms = spent(); let read = 0;
   for (let i = 0; i <= 60; i++) for (const file of [{ kind: 'fit', bytes: bytes.subarray(0, Math.floor(bytes.length * i / 60)) }, { kind: 'gpx', text: gpx.slice(0, Math.floor(gpx.length * i / 60)) }, { kind: 'tcx', text: tcx.slice(0, Math.floor(tcx.length * i / 60)) }] as RideFile[]) try { const w = one(file); clean(w); read++; } catch (e) { assert.ok(e instanceof Error && e.constructor === Error && /^[A-Z].*[.)]$/.test(e.message), `${file.kind} ${i}: ${e as Error}`); }

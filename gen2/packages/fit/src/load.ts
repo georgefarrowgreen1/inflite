@@ -34,5 +34,7 @@ export function timeCant({ moving, secs, dist }: Timed, sport: string | null | u
   if (moving == null || !Number.isFinite(moving)) return false;
   return real(dist) > 0 && !couldBe(real(dist) / Math.max(0, moving), sport, true) || real(secs) >= 600 && moving < real(secs) / 100;
 }
+/** Whether it can't have gone so far in the time from start to finish: a satellite jumped, or a clock or a wheel was wrong. Under ten minutes it may all have been at the most anyone goes. (What's none of the sports may be a train, or a flight) */
+export function farCant({ secs, dist }: Timed, sport: Sport): boolean { const s = real(secs), mps = s ? real(dist) / s : 0; return sport === 'other' ? mps > 300 : !couldBe(mps, sport, s >= 600); }
 /** Whether `ours` is to be used in place of the moving time 1.0 had for it: only where that one can't be right, and ours can. (1.0 has a stop wherever there's nothing read for over ten seconds, so a recording with a reading every half a minute hardly moved.) */
 export const timeOurs = (older: Timed, sport: string | null | undefined, ours: number | null | undefined): boolean => ours != null && timeCant(older, sport) && !timeCant({ ...older, moving: ours }, sport);

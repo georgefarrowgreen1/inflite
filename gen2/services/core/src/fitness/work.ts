@@ -1,7 +1,7 @@
 // Working an activity out: what everyone who knows of it says, put together into its item, and its figures, laps, bests and
 // load beside it. What a person said stands; then its recording; then each service. And the one way any of it is written.
 import { Refused, Sum, type Detail } from '@inflite/contract';
-import { FIGURES, bestsOf, criticalPower, defaultName, dayOf, ftpSeen, loadOf, madeUp, timeOurs, toWall, usedOn, wallOf, work, type BestAt, type How, type NumberEntry, type Sport, type Streams, type Used, type Worked } from '@inflite/fit';
+import { FIGURES, bestsOf, criticalPower, defaultName, dayOf, ftpSeen, farCant, loadOf, madeUp, timeOurs, toWall, usedOn, wallOf, work, type BestAt, type How, type NumberEntry, type Sport, type Streams, type Used, type Worked } from '@inflite/fit';
 import { together } from '@inflite/server';
 import { broke, type Ctx } from '../env.ts';
 import { Stale, bytes, commit, contentOf, dataOf, findAll, settled, type Entry, type Row, type Write } from '../store.ts';
@@ -122,6 +122,8 @@ export async function settle(c: Ctx, account: string, nums: Nums, o: Change): Pr
   const f = { ...cur } as Record<string, unknown>; if (!o.still) for (const k of KEYS) if (!(k === 'starts' || k === 'ends' ? timed : theirs(k))) f[k] = all.fields[k]; const at = f as Fields;
   at.title ??= cur.title; at.sport ??= cur.sport ?? 'other'; at.starts ??= cur.starts; at.ends ??= cur.ends; if (set.notes && !at.notes?.includes(set.notes)) at.notes = at.notes ? `${at.notes}\n\n${set.notes}`.slice(0, 5000) : set.notes; if (at.ends !== undefined && at.starts !== undefined && at.ends < at.starts) delete at.ends;
   const begun = at.starts ?? (was?.all_day ? instantOn(zone, was.all_day, '12:00') : was?.created ?? now), start = all.start ?? begun, day = at.starts === undefined && was?.all_day ? was.all_day : fit && fit.start === start && !timed ? fit.day : dayAt(zone, begun), sport = at.sport, indoor = !!at.indoor;
+  // (as a recording's own is: a distance that can't be is left out. What the first generation had stays as it had it)
+  if (!old && !theirs('distance') && farCant({ secs: all.secs, dist: at.distance }, sport)) delete at.distance;
   let worked = o.worked ?? null; const recorded = !!o.file?.streams || !o.file && !!fit?.streams, streams = o.file ? o.file.streams : fit?.streams ?? null;
   const redo = async (s: Streams) => (await workedWith(c, nums, { kind: 'streams', streams: s }, sport, day))[0]!;
   if (worked) { if (worked.sport !== sport || dayOf(toWall(worked.start, zone)) !== day) worked = { ...worked, ...await redo(worked.streams), laps: worked.laps, device: worked.device, streams: worked.streams }; }
