@@ -4,6 +4,11 @@
 .i-lake-sky img { position: absolute; inset: 0 0 auto; width: 100%; height: 70vh; height: 70lvh; object-fit: cover; object-position: 30% 50%; opacity: 0; scale: 1.05; transform-origin: 50% 60%; mask-image: linear-gradient(var(--navy) 74%, transparent); transition: opacity .7s, scale 1.8s var(--ease); }
 .i-lake-sky img[data-on] { opacity: 1; scale: 1; } .i-lake-sky[data-light="night"] img { object-position: 60% 50%; } .i-lake-sky[data-light="sunset"] img { object-position: 22% 50%; }
 
+/* what's round the page on a phone or a tablet, behind its clock and its browser's own buttons: the sky's colour over it and the lake's foot under it, so that there's no band of another. (Safari looks four pixels in from the edge, and at nothing that's less than eleven tall: most of this is above the screen) */
+body:has(.i-lake) { background: var(--navy); } @media not (min-width: 700px) { body:has(.i-lake > .i-welcome:not([data-front])) { background: var(--ground); } }
+.i-lake-edge { display: none; } @media (pointer: coarse) { .i-lake-edge { display: block; position: fixed; z-index: 1; inset: -7px 0 auto; height: 12px; background: var(--sky); pointer-events: none; } .i-lake-sky::after { content: ""; position: absolute; inset: 0 0 auto; height: 96px; background: linear-gradient(var(--sky) 5px, transparent); opacity: 0; transition: opacity .7s; } .i-lake-sky:has(img[data-on])::after { opacity: 1; } }
+[data-light="dawn"] { --sky: var(--sky-dawn); } [data-light="day"] { --sky: var(--sky-day); } [data-light="cloud"] { --sky: var(--sky-cloud); } [data-light="rain"] { --sky: var(--sky-rain); } [data-light="sunset"] { --sky: var(--sky-sunset); } [data-light="night"] { --sky: var(--sky-night); } [data-light="snow"] { --sky: var(--sky-snow); } [data-light="fog"] { --sky: var(--sky-fog); }
+
 /* the first page: dark in either theme, as the lake's foot is */
 .i-lake > [data-front] { --lead: color-mix(in srgb, var(--on-navy) 88%, var(--navy)); color-scheme: dark; color: var(--on-navy); padding: 0; place-items: end stretch; }
 .i-lake > [data-front] > div { max-width: none; min-height: 0; padding: 104px var(--s5) calc(var(--s4) + env(safe-area-inset-bottom)); background: linear-gradient(transparent, color-mix(in srgb, var(--navy) 62%, transparent) 72px, color-mix(in srgb, var(--navy) 80%, transparent) 124px, var(--navy) 260px); }

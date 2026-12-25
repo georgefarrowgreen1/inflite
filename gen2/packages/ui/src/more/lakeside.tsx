@@ -5,12 +5,12 @@ import { Scene } from './today.tsx';
 
 /** `light` is one of the lake's (tokens.css has a sky for each). The picture's only to look at, so it isn't read out. What's inside is a Welcome: `front`, or a step. */
 export function Lakeside({ src, light, children }: { src?: string; light: string; children: ComponentChildren }) {
-  // (round the page is the sky's colour while this is here, and what it was after)
+  // (round the page is the sky's colour while this is here, and what it was after. Safari since iOS 26 doesn't read this: it takes what's at the page's edges, which is `i-lake-edge` over it and the page itself under it)
   useLayoutEffect(() => {
     const sky = getComputedStyle(document.documentElement).getPropertyValue(`--sky-${light}`).trim(), all = [...document.querySelectorAll<HTMLMetaElement>('meta[name=theme-color]')], were = all.map((m) => m.content); if (sky) for (const m of all) m.content = sky;
     return () => all.forEach((m, i) => { m.content = were[i]!; });
   }, [light]);
-  return <div class="i-lake"><div class="i-lake-sky" data-light={light}><Scene src={src} alt="" /></div>{children}</div>;
+  return <div class="i-lake"><div class="i-lake-sky" data-light={light}><Scene src={src} alt="" /></div><i class="i-lake-edge" key={light} data-light={light} aria-hidden="true" />{children}</div>;
 }
 
 /** Each of `lines` typed out, left a while and taken away again, for as long as they're only looking: whatever they press, it stops with the whole of one there. With less motion there's just the first.
