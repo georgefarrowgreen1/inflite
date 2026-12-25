@@ -94,7 +94,9 @@ const replaced = (epoch: number) => (me.peek()?.epoch ?? 0) > epoch;
 const forgetKey = () => { key?.ak.fill(0); key = null; }, forgetThen = () => { then?.ak.fill(0); then = null; };
 /** Goes up as they go. A key that was asked for before then isn't for whoever's here now: `keep` is told which it was. */
 let stay = 0;
-effect(() => { if (!me.value) { stay++; forgetKey(); forgetThen(); begun = null; waits = false; keyState.value = null; } else if (key && replaced(key.epoch)) { forgetKey(); void held().then((k) => { if (!k && me.peek()) keyState.value = 'locked'; }); } });
+/** The last passkey used here, for the moment it takes to set up a key with it: it goes with whoever used it. */
+let last: Proof | null = null, forgetting: ReturnType<typeof setTimeout> | undefined; const forgetProof = () => { clearTimeout(forgetting); last?.prf?.fill(0); last = null; };
+effect(() => { if (!me.value) { stay++; forgetProof(); forgetKey(); forgetThen(); begun = null; waits = false; keyState.value = null; } else if (key && replaced(key.epoch)) { forgetKey(); void held().then((k) => { if (!k && me.peek()) keyState.value = 'locked'; }); } });
 // (its own copy of an earlier key is put by for as long as there's one to bring back. Once there isn't, another device may have brought it back: what it opens is in the present key's own)
 effect(() => {
   const who = me.value; if (!who) return; const had = waits; waits = !!who.has.earlier; void tidy(kept, who).catch(() => {});
@@ -172,9 +174,7 @@ export async function carryOn(as?: string): Promise<Entered & { first: boolean }
   const r = await anew(() => call('signin.gen1', { body: { device: deviceName(), zone: zone() } })); if (as && r.me.account !== as) { await call('signout').catch(() => {}); void refresh(() => true); throw no('Somebody else is signed in to the older InFlite in this browser now, so you’ve been signed out here.', 'account'); }
   return { ...await entered(r.me, r.sealed, null), first: r.first };
 }
-/** The last passkey used here, for the moment it takes to set up a key with it. */
-let last: Proof | null = null, forgetting: ReturnType<typeof setTimeout> | undefined;
-const remember = (p: Proof) => { last = p; clearTimeout(forgetting); forgetting = setTimeout(() => { last?.prf?.fill(0); last = null; }, 5 * 60e3); };
+const remember = (p: Proof) => { last = p; clearTimeout(forgetting); forgetting = setTimeout(forgetProof, 5 * 60e3); };
 let confirming: Promise<void> | null = null;
 /** Asks for a passkey, and opens the account key with it if it's locked here. Two askers share one ask. One that this browser can't use, or
  *  that they haven't got, is put right in a sheet of its own, and whatever asked carries on once that's done. */

@@ -140,8 +140,9 @@ export async function chatsFor(db: D1Database, me: string, only: string[] | null
 /** One of them, which they're in or were in. */
 export async function chatFor(db: D1Database, me: string, id: string): Promise<ChatRow> { const [c] = await chatsFor(db, me, [id]); if (!c) throw gone(); return c; }
 
-const filesOf = async (db: D1Database, msgs: string[]) => {
-  const { results } = await db.prepare(`SELECT f.*, (SELECT json_group_array(o.account) FROM opened o WHERE o.file = f.id) AS seen FROM files f WHERE f.msg IN (SELECT value FROM json_each(?1)) ORDER BY f."at", f.id`).bind(JSON.stringify(msgs)).all<FileRow & { seen: string }>();
+/** Who's opened one that's to be seen once is told to whoever sent it. Anyone else hears only that they have themselves. */
+const filesOf = async (db: D1Database, me: string, msgs: string[]) => {
+  const { results } = await db.prepare(`SELECT f.*, (SELECT json_group_array(o.account) FROM opened o WHERE o.file = f.id AND ?2 IN (f."by", o.account)) AS seen FROM files f WHERE f.msg IN (SELECT value FROM json_each(?1)) ORDER BY f."at", f.id`).bind(JSON.stringify(msgs), me).all<FileRow & { seen: string }>();
   const out = new Map<string, Said['files']>(); for (const f of results) (out.get(f.msg!) ?? out.set(f.msg!, []).get(f.msg!)!).push({ id: f.id, size: f.size, once: !!f.once, opened: parsed<string[]>(f.seen, []), gone: f.gone !== null }); return out;
 };
 /** What's been said that they may see and `where` is true of (`s` is the row; its values from ?2), in the order given. Everything
@@ -150,7 +151,7 @@ const filesOf = async (db: D1Database, msgs: string[]) => {
 export async function saidFor(db: D1Database, me: string, where: string, v: unknown[], order = 's."at"', limit = 500): Promise<Said[]> {
   const { results } = await db.prepare(`SELECT s.*, w.box, CASE WHEN s."by" <> ?1 THEN w.read_on ELSE (SELECT CASE WHEN count(*) = count(o.read_on) AND min(p.receipts) = 1 AND min(NOT EXISTS (SELECT 1 FROM blocks b WHERE b."at" < o.read_on AND ((b."by" = ?1 AND b.who = o.account) OR (b."by" = o.account AND b.who = ?1)))) AND max(o.read_on) <= coalesce((SELECT i.left FROM members i WHERE i.chat = s.chat AND i.account = ?1), 9e15) THEN max(o.read_on) END FROM wraps o JOIN people p ON p.account IN (o.account, ?1) WHERE o.msg = s.id AND o.account <> ?1) END AS read_on
     FROM said s LEFT JOIN wraps w ON w.msg = s.id AND w.account = ?1 WHERE ${sees('?1')} AND (${where}) ORDER BY ${order} LIMIT ${Math.floor(limit)}`).bind(me, ...v).all<SaidRow & { box: string | null; read_on: number | null }>();
-  const files = results.length ? await filesOf(db, results.map((s) => s.id)) : new Map<string, Said['files']>();
+  const files = results.length ? await filesOf(db, me, results.map((s) => s.id)) : new Map<string, Said['files']>();
   return results.map((s) => ({
     id: s.id, chat: s.chat, by: s.by, at: iso(s.at), form: s.form, ...(s.key ? { key: s.key } : {}), n: s.n, ...(s.body === null ? {} : { body: s.body }), ...(s.box ? { wrap: s.box } : {}), ...(s.edited ? { edited: iso(s.edited) } : {}), ...(s.back === null ? {} : { back: true as const }),
     ...(s.fade ? { fade: s.fade } : {}), ...(s.read_on ? { readOn: iso(s.read_on) } : {}), ...(s.named ? { named: parsed<string[]>(s.named, []) } : {}), ...(s.was ? { was: parsed<Said['was']>(s.was, undefined) } : {}), ...(s.note ? { note: parsed<ChatNote | undefined>(s.note, undefined) } : {}), files: files.get(s.id) ?? [],
