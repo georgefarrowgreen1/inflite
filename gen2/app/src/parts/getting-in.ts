@@ -1,5 +1,6 @@
 // Words and small workings for joining, signing in, connecting and what can get in. Pure.
 import type { AnswerOf } from '@inflite/contract';
+import { callThere } from '@inflite/contract/whence.ts';
 import { halfSaid, unfinished, type Lost } from './half.ts';
 import { ago, count, dateName, dayAt, dayShort, listOf, sameName, timeAt } from './words.ts';
 
@@ -83,7 +84,7 @@ export const connected = (c: Pick<Connection, 'state'>) => c.state !== 'off' && 
 /** What there is to connect, for whoever it is: a guest can't, so nothing's offered to them. */
 export const offeredTo = <C extends Pick<Connection, 'state'>>(all: C[], role: string | undefined): C[] => role === 'guest' ? all.filter(connected) : all;
 /** What's wrong with one of them, for Settings' own list: one that needs its owner first, and one that's only not answering isn't said to. */
-export const hurtSaid = (all: Pick<Connection, 'state' | 'name'>[]): string => { const by = (s: Connection['state']) => all.find((c) => c.state === s)?.name, out = by('signed-out'), down = by('failing'); return out ? `${out} needs you` : down ? `${down} isn’t answering` : ''; };
+export const hurtSaid = (all: Pick<Connection, 'state' | 'name' | 'account'>[]): string => { const by = (s: Connection['state']) => { const c = all.find((x) => x.state === s); return c && callThere(c); }, out = by('signed-out'), down = by('failing'); return out ? `${out} needs you` : down ? `${down} isn’t answering` : ''; };
 /** What each is, where there can be several and every one goes by its own name. */
 const BY: Record<string, string> = { 'calendar-link': 'Calendar by link' };
 const baseOf = (id: string) => id.split('~')[0]!;

@@ -1,6 +1,6 @@
 // What's been read and put away here, done in the mailbox it came from too. What there is to do waits in mail until it's
 // been done, so a job that's lost, or run twice, does no harm. (./account.ts says whether the mailbox may be told at all.)
-import { Refused, SignedOut, TryLater, type Api, type Connector } from '@inflite/contract';
+import { Refused, SignedOut, TryLater, callIt, type Api, type Connector } from '@inflite/contract';
 import { Stopped } from './runtime.ts';
 import { asking, system, type Env } from './types.ts';
 
@@ -22,12 +22,12 @@ async function tell(env: Env, account: string, c: Connector, api: Api, last: boo
       const wish = new Map(marks.map((m) => [m.uid, m.n])), { done } = await c.mark!({ changes: marks.map(({ n: _, ...m }) => m), api }), took = done.filter((x) => wish.has(x.uid));
       if (took.length) await say(took.map((x) => ({ uid: x.uid, n: wish.get(x.uid)!, ...(x.now ? { now: x.now } : {}) })));
       // (some it couldn't do just now: asked again a little later, rather than at once and for ever)
-      if (took.length < marks.length) throw new TryLater(300, `${c.name} didn’t take all of it`);
+      if (took.length < marks.length) throw new TryLater(300, `${callIt(c.name, true)} didn’t take all of it`);
     } catch (e) {
       if (e instanceof Refused && !['source_signed_out', 'source_down', 'busy', 'slow_down', 'broken'].includes(e.code)) { await say([], e.message); return; }
-      if (e instanceof TryLater && last) { await say([], `${c.name} isn’t answering.`); return; }
+      if (e instanceof TryLater && last) { await say([], `${callIt(c.name, true)} isn’t answering.`); return; }
       // (something else went wrong, every time: mail is told as much, and it's in the log as any fault is)
-      if (last && !(e instanceof Refused || e instanceof TryLater || e instanceof SignedOut || e instanceof Stopped)) await say([], `${c.name} sent something InFlite couldn’t read.`); throw e;
+      if (last && !(e instanceof Refused || e instanceof TryLater || e instanceof SignedOut || e instanceof Stopped)) await say([], `${callIt(c.name, true)} sent something InFlite couldn’t read.`); throw e;
     }
   }
   throw new TryLater(60, 'there’s more to tell it');

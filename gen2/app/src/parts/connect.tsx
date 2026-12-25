@@ -1,6 +1,7 @@
 // Connecting a service, by whichever way it signs in. For joining and settings.
 import { useState } from 'preact/hooks';
 import { Button, CopyBox, Field, Label, Stack, Steps, Text } from '@inflite/ui';
+import { callIt } from '@inflite/contract/whence.ts';
 import { call, confirmThen, load, refresh } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import type { Connection } from './getting-in.ts';
@@ -22,9 +23,9 @@ export function Connect({ of: c, again, called, onDone, main = true }: { of: Con
   };
   if (key) return <KeyShown id={c.id} name={c.name} value={key} onDone={() => onDone()} />;
   return <Stack>{here && <here.HealthHere of={c} onDone={onDone} />}{here && <Label>Or with a Shortcut</Label>}{c.signIn === 'oauth' && <Text tone="mut">{`You’ll go to ${c.name} to agree to it, then come back here.`}</Text>}{c.signIn === 'key' && <Text tone="mut">{`${c.name} sends things to InFlite itself, with a key that only works for that.${again ? ' A new key stops the old one working.' : ''}`}</Text>}
-    {fields.map((f, i) => <Field key={f.id} label={f.optional ? `${f.label}, if it’s needed` : f.label} type={f.type} hint={f.hint} value={given[f.id] ?? ''} onInput={(v) => { set((x) => ({ ...x, [f.id]: v })); tell((x) => x.filter((y) => y !== f.id)); }} error={short.includes(f.id) ? 'This is needed.' : bad?.field === f.id ? bad.message : undefined} autoComplete="off" onEnter={i === fields.length - 1 ? () => { void start(); } : undefined} />)}
+    {fields.map((f, i) => <Field key={f.id} label={f.optional ? `${f.label}, if it’s needed` : f.label} type={f.type} hint={f.hint} value={given[f.id] ?? ''} onInput={(v) => { set((x) => ({ ...x, [f.id]: v })); tell((x) => x.filter((y) => y !== f.id)); }} error={short.includes(f.id) ? `Put in the ${f.label.charAt(0).toLowerCase()}${f.label.slice(1)}.` : bad?.field === f.id ? bad.message : undefined} autoComplete="off" onEnter={i === fields.length - 1 ? () => { void start(); } : undefined} />)}
     <Trouble of={bad} but={fields.map((f) => f.id)} /><NeedsConnection>You need to be online to connect something.</NeedsConnection>
-    <Button kind={main && !here ? 'go' : undefined} wide disabled={!!doing.busy} onClick={() => { void start(); }}>{doing.busy ? 'Connecting' : c.signIn === 'key' ? again ? 'Make a new key' : 'Make a key' : again ? 'Sign in again' : `Connect ${called ?? c.name}`}</Button></Stack>;
+    <Button kind={main && !here ? 'go' : undefined} wide disabled={!!doing.busy} onClick={() => { void start(); }}>{doing.busy ? 'Connecting' : c.signIn === 'key' ? again ? 'Make a new key' : 'Make a key' : again ? 'Sign in again' : `Connect ${called ?? callIt(c.name)}`}</Button></Stack>;
 }
 /** The key a service sends with: shown once, with where it goes. */
 function KeyShown({ id, name, value, onDone }: { id: string; name: string; value: string; onDone: () => void }) {

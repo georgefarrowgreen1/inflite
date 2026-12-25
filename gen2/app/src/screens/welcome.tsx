@@ -38,11 +38,11 @@ interface Way { /** they're in, by whichever way: said before anything else is d
 export default function Join({ params }: ScreenProps) {
   const who = me.value, [code, write] = useState(''), wanted = useRef(''), onwards = useRef(() => {}), weather = useRef(ALONE ? null : backTo(location.host, location.search));
   // (one of these pages may lead to another address before they're in: that's then where they were going)
-  wanted.current ||= wantedBefore(); if (!params.step && location.pathname !== '/welcome') wanted.current = location.pathname + location.search + location.hash;
+  wanted.current ||= wantedBefore(); const poor = !params.step && location.pathname.startsWith('/join/'); if (!params.step && location.pathname !== '/welcome') wanted.current = poor ? '/' : location.pathname + location.search + location.hash;
   const steps = useSteps(state.value === 'opening' ? null : { who: !!who, passkeys: !!who?.has.passkeys, epoch: !!who?.epoch, open: session.keyState.value === 'open' }, wanted.current, () => onwards.current()), { move } = steps;
   // (a key that's on the screen is nowhere else: opened again without it, the next step says it hasn't been kept)
   useHeld(!!code); useEffect(() => { if (who) forgetTyped(); }, [!!who]);
-  const at: Step | Back = steps.step as Step | Back | undefined ?? (params.step === 'come-back' || params.step === 'stop' ? params.step : params.step === 'join' ? 'invite' : params.step === 'undo' ? 'undo' : params.step === 'recover' ? 'recover' : who ? weather.current && !who.has.passkeys ? 'passkey' : 'day' : 'signin');
+  const at: Step | Back = steps.step as Step | Back | undefined ?? (params.step === 'come-back' || params.step === 'stop' ? params.step : params.step === 'join' || poor && !who ? 'invite' : params.step === 'undo' ? 'undo' : params.step === 'recover' ? 'recover' : who ? weather.current && !who.has.passkeys ? 'passkey' : 'day' : 'signin');
   // (an invitation that hasn't been used yet comes before their day, and what one of them led to before anything)
   const set = (s: Step | Back) => steps.to(s, at), landing = useRef<Landing | null>(null), invited = wanted.current === '/' && params.step !== 'join' && !!keptInvite(), /** somebody Weather sent here to carry on, once they've a passkey: it takes nothing else there */ there = !invited && who?.has.passkeys ? weather.current : null;
   // (what they've come from the older InFlite with is brought next, once: after their key's made, and before whatever comes then. It's asked about while they're making it. Not where Weather's by itself: it's InFlite's to offer)

@@ -1,7 +1,7 @@
 // One of these for each account: its open streams, its connections, and one clock for whatever is due next. All that
 // happens to a connection happens here, in one place at a time, so a sync, a pause and a new sign-in can't cross.
 // (src/index.ts wraps it as a Durable Object. Nothing here is Cloudflare's own, so tests can run it as it is.)
-import { Refused, SignedOut, TryLater, type Actor, type Api, type Connector, type LiveNote, type Mark, type MoveId, type Pull, type Touched } from '@inflite/contract';
+import { Refused, SignedOut, TryLater, callIt, type Actor, type Api, type Connector, type LiveNote, type Mark, type MoveId, type Pull, type Touched } from '@inflite/contract';
 import { background, hashText, iso, keep, ms, newId, reveal, secret, tidyOnce } from '@inflite/server';
 import { apply, applyNights, fitnessHere, type Applied } from './apply.ts';
 import { endRiding, heedRiding } from './astra.ts';
@@ -344,7 +344,7 @@ export class Account {
   /** Back from the service, with the code it gave. */
   async back(actor: Actor, id: string, code: string, verifier: string, redirect: string) {
     const c = connectorOf(this.d, id), s = c.signIn as OAuth; let tokens: Tokens;
-    try { tokens = await exchange(this.env, this.d, s, code, verifier, redirect); } catch (e) { throw e instanceof SignedOut ? new Refused('source_signed_out', `${c.name} didn’t let InFlite in. Try again.`) : e; }
+    try { tokens = await exchange(this.env, this.d, s, code, verifier, redirect); } catch (e) { throw e instanceof SignedOut ? new Refused('source_signed_out', `${callIt(c.name, true)} didn’t let InFlite in. Try again.`) : e; }
     try { await this.connect(c, actor, { tokens }); } catch (e) { await this.letGo(c, tokens); throw e; }
   }
   /** A mailbox is only for someone who has Mail. (Asked again on the way back from its own sign-in: that can take as long as they like) */
@@ -354,8 +354,8 @@ export class Account {
     const now = this.d.now(), stop = new AbortController(), h = haul(); let who: string | null = null;
     if (c.who) try { const w = await within(c.who({ api: this.door(c, { ...actor, via: 'connector' }, kept, stop.signal, h, async (bad) => { if (bad) throw new SignedOut(); return kept.tokens!.access; }) }), 45e3); if (w === undefined) throw new TryLater(); who = (called?.trim() || w).slice(0, 320) || null; } catch (e) {
       if (e instanceof Refused && e.code !== 'source_signed_out') throw e;
-      if (e instanceof SignedOut || e instanceof Refused) throw new Refused('cannot', c.signIn.how === 'fields' ? `${c.name} didn’t accept that. Check it and try again.` : `${c.name} didn’t let InFlite in. Try again.`);
-      if (!(e instanceof TryLater)) broke('who', e, { connector: c.id }); throw new Refused('source_down', `${c.name} isn’t answering. Try again in a few minutes.`);
+      if (e instanceof SignedOut || e instanceof Refused) throw new Refused('cannot', c.signIn.how === 'fields' ? `${callIt(c.name, true)} didn’t accept that. Check it and try again.` : `${callIt(c.name, true)} didn’t let InFlite in. Try again.`);
+      if (!(e instanceof TryLater)) broke('who', e, { connector: c.id }); throw new Refused('source_down', `${callIt(c.name, true)} isn’t answering. Try again in a few minutes.`);
     } finally { stop.abort(); }
     await this.halt(c.id); const had = await rowOf(this.env, this.account, c.id);
     const same = !going(had) || c.many || (who ? had.who === who : c.signIn.how !== 'fields' || JSON.stringify((await this.open(had).catch(() => ({} as Kept))).fields) === JSON.stringify(kept.fields));
@@ -371,7 +371,7 @@ export class Account {
   }
   /** Stops one of the first generation's apps being read, now that something here gives the same things. What it gave stays exactly as it is: nothing is ended, and `look` won't start it again. */
   async quiet(id: string) {
-    const c = connectorOf(this.d, id), r = await rowOf(this.env, this.account, id), memo = `quiet:${id}`, now = this.d.now(); if (c.kind !== 'inflite') throw new Refused('cannot', `${c.name} isn’t one of InFlite’s own.`);
+    const c = connectorOf(this.d, id), r = await rowOf(this.env, this.account, id), memo = `quiet:${id}`, now = this.d.now(); if (c.kind !== 'inflite') throw new Refused('cannot', `${callIt(c.name, true)} isn’t one of InFlite’s own.`);
     if (r?.state === 'ending') throw new Refused('busy', undefined, { retry: 60 });
     if (going(r)) this.remember(memo, r.paused ? 'paused' : 'on'); else if (!r) this.remember(memo, 'none');
     await this.env.DB.prepare("INSERT INTO connections (account, id, state, made) VALUES (?1, ?2, 'off', ?3) ON CONFLICT (account, id) DO UPDATE SET state = 'off', paused = 0, cursor = NULL, note = NULL, fails = 0, next = NULL").bind(this.account, id, now).run();
@@ -387,11 +387,11 @@ export class Account {
     this.forget(`quiet:${id}`);
   }
   async set(id: string, o: { paused?: boolean; sync?: boolean }) {
-    const c = connectorOf(this.d, id), r = await rowOf(this.env, this.account, id), now = this.d.now(); if (!going(r)) throw new Refused('cannot', `${c.name} isn’t connected.`); await this.still(id);
+    const c = connectorOf(this.d, id), r = await rowOf(this.env, this.account, id), now = this.d.now(); if (!going(r)) throw new Refused('cannot', `${callIt(c.name, true)} isn’t connected.`); await this.still(id);
     if (o.paused === true && !r.paused) { await this.env.DB.prepare('UPDATE connections SET paused = 1, next = NULL WHERE account = ?1 AND id = ?2').bind(this.account, id).run(); this.timer(`sync:${id}`, null); await this.halt(id); await this.log(id, 'paused', 'Paused'); }
     if (o.paused === false && r.paused) { await this.env.DB.prepare("UPDATE connections SET paused = 0, fails = 0, note = CASE WHEN state = 'signed-out' THEN note END, state = CASE WHEN state = 'failing' THEN 'on' ELSE state END WHERE account = ?1 AND id = ?2").bind(this.account, id).run(); await this.log(id, 'connected', 'Started again'); await moving.perhaps(this.hands(), 'resume'); }
     if ((o.sync || o.paused === false) && (c.pull || c.push)) {
-      if (r.state === 'signed-out') { if (o.sync) throw new Refused('source_signed_out', `Sign in to ${c.name} again first.`); } else if (r.paused && o.paused !== false || o.paused) { if (o.sync) throw new Refused('cannot', `${c.name} is paused. Start it again first.`); } else this.timer(`sync:${id}`, now);
+      if (r.state === 'signed-out') { if (o.sync) throw new Refused('source_signed_out', `Sign in to ${callIt(c.name)} again first.`); } else if (r.paused && o.paused !== false || o.paused) { if (o.sync) throw new Refused('cannot', `${callIt(c.name, true)} is paused. Start it again first.`); } else this.timer(`sync:${id}`, now);
     }
     this.noteConnections();
   }
@@ -484,7 +484,7 @@ export class Account {
     for (let i = 0; i < changes.length; i += 500) try { h.touched.push(...(await asking(this.env.MAIL!, actor, 'mail.seen', { params: { id: c.id }, body: { changes: changes.slice(i, i + 500) } })).touched); } catch (e) { throw e instanceof Refused && e.code !== 'bad_request' ? new TryLater(e.extra.retry ?? 120, 'mail isn’t answering') : e; }
   }
   private async mailIn(c: Connector, actor: Actor, h: Haul, raw: Uint8Array, at: { uid: string; seen: boolean; sent?: boolean }) {
-    const mail = this.env.MAIL; if (!mail || c.kind !== 'mail') throw new Refused('cannot', `${c.name} isn’t a mailbox.`);
+    const mail = this.env.MAIL; if (!mail || c.kind !== 'mail') throw new Refused('cannot', `${callIt(c.name, true)} isn’t a mailbox.`);
     const k = `hurt:${c.id}:${at.uid}`;
     try {
       const { r, touched, tell } = await bytes(mail, actor, 'mail.ingest', { query: { mailbox: c.id, uid: at.uid, seen: at.seen, sent: at.sent } }, raw), b = await r.json() as { id: string; fresh: boolean };
@@ -562,7 +562,7 @@ export class Account {
           if (e instanceof Refused && !['broken', 'source_down', 'busy', 'slow_down'].includes(e.code)) { if (e.code === 'source_signed_out') { await say({ ok: false, again: 30 }); throw e; } await say({ ok: false, message: e.message.slice(0, 300) }); continue; }
           // (one that breaks each time is given up on, and says so; the ones behind it aren't kept waiting)
           if (!(e instanceof Refused)) broke('push:item', e, { connector: c.id });
-          if (tries < 6) await again(backoff(tries + 1, this.d.random())); else await say({ ok: false, message: `${c.name} wouldn’t take this change.` });
+          if (tries < 6) await again(backoff(tries + 1, this.d.random())); else await say({ ok: false, message: `${callIt(c.name, true)} wouldn’t take this change.` });
         }
       }
     }
@@ -597,8 +597,8 @@ export class Account {
     const now = this.d.now(), out = e instanceof SignedOut || (e instanceof Refused && e.code === 'source_signed_out');
     // (a first-generation app has no sign-in of its own to ask for: the account's own session is renewed by itself)
     if (out && c.signIn.how !== 'none') {
-      await this.env.DB.prepare("UPDATE connections SET state = 'signed-out', note = ?3, next = NULL WHERE account = ?1 AND id = ?2 AND state IN ('on', 'failing')").bind(this.account, c.id, `Sign in to ${c.name} again to carry on.`).run();
-      this.timer(`sync:${c.id}`, null); this.tokens.delete(c.id); await this.log(c.id, 'failed', `${c.name} needs you to sign in again`);
+      await this.env.DB.prepare("UPDATE connections SET state = 'signed-out', note = ?3, next = NULL WHERE account = ?1 AND id = ?2 AND state IN ('on', 'failing')").bind(this.account, c.id, `Sign in to ${callIt(c.name)} again to carry on.`).run();
+      this.timer(`sync:${c.id}`, null); this.tokens.delete(c.id); await this.log(c.id, 'failed', `${callIt(c.name, true)} needs you to sign in again`);
       if (c.kind === 'mail' && this.env.MAIL) await asking(this.env.MAIL, system(this.account), 'mail.box', { params: { id: c.id }, body: { address: row.who ?? '', state: 'signed-out' } }).catch((x) => broke('mail.box', x));
       this.noteConnections(); return;
     }
@@ -607,7 +607,7 @@ export class Account {
     if (old && out) this.remember(`out:${c.id}`, '1'); else if (old) this.forget(`out:${c.id}`);
     if (!quiet) broke('sync', e, { connector: c.id });
     if (!full) { this.sooner('out', now + Math.max(wait, backoff(fails, this.d.random(), 60, most)) * 1000); return; }
-    const next = now + Math.max(wait * (1 + this.d.random() / 10), backoff(fails, this.d.random(), 60, most)) * 1000, said = e instanceof Refused && e.code === 'cannot' ? e.message : quiet ? `${c.name} isn’t answering. InFlite will keep trying.` : `${c.name} sent something InFlite couldn’t read. It will keep trying.`;
+    const next = now + Math.max(wait * (1 + this.d.random() / 10), backoff(fails, this.d.random(), 60, most)) * 1000, said = e instanceof Refused && e.code === 'cannot' ? e.message : quiet ? `${callIt(c.name, true)} isn’t answering. InFlite will keep trying.` : `${callIt(c.name, true)} sent something InFlite couldn’t read. It will keep trying.`;
     // (failing again and again from the same place: perhaps the place is what's wrong, so once, begin again from the start)
     const afresh = !quiet && fails === 5; if (afresh) this.forget(`whole:${c.id}`);
     await this.env.DB.prepare(`UPDATE connections SET fails = ?3, state = CASE WHEN ?3 >= 3 THEN 'failing' ELSE state END, note = CASE WHEN ?3 >= 3 THEN ?4 ELSE note END, next = ?5${afresh ? ', cursor = NULL' : ''} WHERE account = ?1 AND id = ?2 AND paused = 0 AND state IN ('on', 'failing')`).bind(this.account, c.id, fails, said, Math.round(next)).run();
@@ -630,7 +630,7 @@ export class Account {
   /** Something a service sent. */
   async receive(id: string, body: unknown) {
     const c = connectorOf(this.d, id), row = await rowOf(this.env, this.account, id); if (!c.receive || !going(row)) throw new Refused('not_found');
-    if (!live(row)) throw new Refused('cannot', `${c.name} is paused.`);
+    if (!live(row)) throw new Refused('cannot', `${callIt(c.name, true)} is paused.`);
     if (await heldByFitness(this.env, this.account, id)) throw new Refused('busy', undefined, { retry: 60 });
     const actor = await actorOf(this.env, this.account, 'connector'); if (!actor) throw new Refused('not_found');
     const h = haul(), stop = new AbortController(), stopped = () => { if (stop.signal.aborted) throw new Stopped(); }; let done!: () => void; const r: Run = { id, full: false, stop, done: new Promise((f) => { done = f; }) }; this.runs.add(r);
@@ -648,7 +648,7 @@ export class Account {
       await this.env.DB.prepare("UPDATE connections SET last = ?3, read = read + ?4, fails = 0, note = NULL, state = CASE WHEN state = 'failing' THEN 'on' ELSE state END WHERE account = ?1 AND id = ?2").bind(this.account, id, this.d.now(), count).run();
       if (count) { await this.log(id, 'read', counted(a), count); this.sooner('rules', this.d.now() + 10e3); this.noteConnections(); }
     } catch (e) {
-      if (e instanceof Stopped) throw new Refused('cannot', `${c.name} is paused.`); if (e instanceof Refused || e instanceof TryLater || e instanceof SignedOut) throw e;
+      if (e instanceof Stopped) throw new Refused('cannot', `${callIt(c.name, true)} is paused.`); if (e instanceof Refused || e instanceof TryLater || e instanceof SignedOut) throw e;
       broke('receive', e, { connector: id }); throw new Refused('bad_request', 'InFlite couldn’t read that.');
     } finally { this.runs.delete(r); done(); await this.flush(h); }
   }
@@ -667,15 +667,15 @@ export class Account {
     const how = async (ok: boolean, say?: string) => { const { touched, tell } = await asking(mail, system(this.account), 'mail.sent', { params: { id: message }, body: { ok, message: say } }); await this.spread(touched, tell); };
     if (this.wasDone(key)) return how(true);
     if (!c?.send || !going(row)) return how(false, 'That mailbox isn’t connected any more.');
-    if (row.state === 'signed-out') return how(false, `Sign in to ${c.name} again, then send it.`); if (row.paused) return how(false, `${c.name} is paused. Start it again, then send it.`);
+    if (row.state === 'signed-out') return how(false, `Sign in to ${callIt(c.name)} again, then send it.`); if (row.paused) return how(false, `${callIt(c.name, true)} is paused. Start it again, then send it.`);
     const actor = await actorOf(this.env, this.account, 'connector'); if (!actor) return;
     let raw: Uint8Array; try { raw = new Uint8Array(await (await bytes(mail, actor, 'mail.out', { params: { id: message } })).r.arrayBuffer()); } catch (e) { if (e instanceof Refused && e.code === 'not_found') return; throw e; }
     const stop = new AbortController(); let done!: () => void; const r: Run = { id: mailbox, full: false, stop, done: new Promise((f) => { done = f; }) }; this.runs.add(r);
     try { await c.send({ raw, api: this.door(c, actor, await this.open(row), stop.signal, haul()) }); this.markDone(key); } catch (e) {
-      if (e instanceof SignedOut) { await this.failed(c, row, e, true); return how(false, `Sign in to ${c.name} again, then send it.`); }
+      if (e instanceof SignedOut) { await this.failed(c, row, e, true); return how(false, `Sign in to ${callIt(c.name)} again, then send it.`); }
       if (e instanceof TryLater && !last) throw e;
       if (!(e instanceof Refused) && !(e instanceof TryLater) && !(e instanceof Stopped)) broke('send', e, { connector: c.id });
-      return how(false, e instanceof Refused ? e.message.slice(0, 300) : e instanceof TryLater ? `${c.name} isn’t answering. Try sending it again later.` : 'It may not have been sent. Look in your Sent folder before trying again.');
+      return how(false, e instanceof Refused ? e.message.slice(0, 300) : e instanceof TryLater ? `${callIt(c.name, true)} isn’t answering. Try sending it again later.` : 'It may not have been sent. Look in your Sent folder before trying again.');
     } finally { this.runs.delete(r); done(); }
     await how(true);
   }

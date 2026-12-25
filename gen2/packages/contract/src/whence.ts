@@ -17,6 +17,10 @@ export function whyFixed(x: Whence): string {
   // (somebody else's isn't theirs to go and change)
   return x.mine === false || is === 'gen1-day' ? what : is === 'mail' ? `${what} If it isn’t right, say so on the letter.` : `${what} Change it ${is.endsWith('calendar') || is === 'calendar-link' ? 'in that calendar' : 'there'}.`;
 }
+/** What a connection's called in a sentence. Two of them are named for what they are, which reads as a slip anywhere but in a list. `first`: it begins the sentence. */
+export const callIt = (name: string, first = false): string => { const is = name === 'Another mailbox' ? 'this mailbox' : name === 'Calendar link' ? 'this calendar' : name; return first && is !== name ? `T${is.slice(1)}` : is; };
+/** And away from its own page, where “this” would be nothing in particular. */
+export const callThere = ({ name, account }: { name: string; account?: string }): string => name === 'Another mailbox' ? account ?? 'A mailbox you connected' : name === 'Calendar link' ? 'A calendar you follow' : name;
 /** The letter it was found in, by what mail calls it (services/mail/src/found.ts). A date of a repeat is from the letter all of it came in, and a trip from its first booking's. Null: it isn't from one. */
 export function letterOf(x: { source: string; ref?: string; type: ItemType; data?: unknown }): string | null {
   if (x.source !== 'mail' || !x.ref) return null; const first = x.type === 'trip' ? (x.data as { parts?: { id: string }[] } | undefined)?.parts?.[0]?.id : undefined;

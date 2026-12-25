@@ -1,6 +1,6 @@
 // What a connector is given: its own hosts, its own sign-in, one first-generation door and the way to the mail
 // service. It never sees a token, a database or anyone else's data, and everything stops the moment it's paused.
-import { Refused, SignedOut, TryLater, type Actor, type Api, type Call, type Connector, type Mark, type ServiceBinding } from '@inflite/contract';
+import { Refused, SignedOut, TryLater, callIt, type Actor, type Api, type Call, type Connector, type Mark, type ServiceBinding } from '@inflite/contract';
 import { gen1Fetch, newId, rawCall, type Gen1Host } from '@inflite/server';
 import { TooBig, after, checkHost, listed, publicHost, reach } from './safe.ts';
 import type { Deps, Env, Tell } from './types.ts';
@@ -24,11 +24,11 @@ const PORTS = [993, 465, 587], GEN1 = /^(?:(account|chat|weather|fitness|markets
 
 export function apiFor(o: Door): Api {
   const { env, deps, connector: c, signal } = o, any = c.hosts.includes('*'), alive = () => { if (signal.aborted) throw new Stopped(); };
-  const check = async (host: string) => { if (listed(host, c.hosts)) return; if (!any) throw new Refused('cannot', `${c.name} tried to reach somewhere it isn’t allowed to.`); await checkHost(deps, host); };
+  const check = async (host: string) => { if (listed(host, c.hosts)) return; if (!any) throw new Refused('cannot', `${callIt(c.name, true)} tried to reach somewhere it isn’t allowed to.`); await checkHost(deps, host); };
   const go = async (url: string, init: RequestInit, token?: string): Promise<Response> => {
     try {
       return await reach(deps, url, init, { check: (u) => check(u.hostname), together: (a, b) => listed(a.hostname, c.hosts) && listed(b.hostname, c.hosts), signal, sign: token ? (u, h) => { if (listed(u.hostname, c.hosts)) h.set('authorization', `Bearer ${token}`); } : undefined });
-    } catch (e) { alive(); if (e instanceof Refused || e instanceof TryLater || e instanceof TooBig) throw e; throw new TryLater(300, `${c.name} isn’t answering`); }
+    } catch (e) { alive(); if (e instanceof Refused || e instanceof TryLater || e instanceof TooBig) throw e; throw new TryLater(300, `${callIt(c.name, true)} isn’t answering`); }
   };
   const api: Api = {
     fields: o.fields, zone: o.actor.zone, now: new Date(deps.now()), mirror: !!o.mirror, fitness: !!o.fitness,
@@ -38,17 +38,17 @@ export function apiFor(o: Door): Api {
         r.body?.cancel().catch(() => {}); if (init.body instanceof ReadableStream) throw new TryLater(10, 'signed in again while sending');
         token = await o.token(token); r = await go(url, init, token); alive(); if (r.status === 401) throw new SignedOut();
       }
-      if (r.status === 429 || r.status === 503) { r.body?.cancel().catch(() => {}); throw new TryLater(after(r, deps.now()), `${c.name} asked InFlite to wait`); }
+      if (r.status === 429 || r.status === 503) { r.body?.cancel().catch(() => {}); throw new TryLater(after(r, deps.now()), `${callIt(c.name, true)} asked InFlite to wait`); }
       return r;
     },
     async get<T>(url: string, init: RequestInit = {}) {
       const headers = new Headers(init.headers); if (!headers.has('accept')) headers.set('accept', 'application/json');
       const r = await api.fetch(url, { ...init, headers });
-      if (!r.ok) { r.body?.cancel().catch(() => {}); if (r.status >= 500) throw new TryLater(300, `${c.name} isn’t answering`); throw Object.assign(new Error(`answered ${r.status}`), { status: r.status }); }
+      if (!r.ok) { r.body?.cancel().catch(() => {}); if (r.status >= 500) throw new TryLater(300, `${callIt(c.name, true)} isn’t answering`); throw Object.assign(new Error(`answered ${r.status}`), { status: r.status }); }
       return await r.json() as T;
     },
     async gen1(path, init) {
-      alive(); const m = GEN1.exec(path); if (c.kind !== 'inflite' || !m) throw new Refused('cannot', `${c.name} tried to reach somewhere it isn’t allowed to.`);
+      alive(); const m = GEN1.exec(path); if (c.kind !== 'inflite' || !m) throw new Refused('cannot', `${callIt(c.name, true)} tried to reach somewhere it isn’t allowed to.`);
       if (!o.actor.gen1) throw new SignedOut();
       const r = await gen1Fetch(env, o.actor, (m[1] ?? 'account') as Gen1Host, m[2]!, init); alive(); return r;
     },
@@ -56,7 +56,7 @@ export function apiFor(o: Door): Api {
       alive(); let h: string; try { h = new URL(`https://${host}`).hostname; } catch { throw new Refused('cannot', 'That isn’t a server’s name.'); }
       if (!PORTS.includes(port)) throw new Refused('cannot', 'InFlite only reaches mail servers on ports 993, 465 and 587.');
       await check(publicHost(h)); alive();
-      let s: Awaited<ReturnType<Deps['connect']>>; try { s = await deps.connect(h, port); } catch { throw new TryLater(300, `${c.name} isn’t answering`); }
+      let s: Awaited<ReturnType<Deps['connect']>>; try { s = await deps.connect(h, port); } catch { throw new TryLater(300, `${callIt(c.name, true)} isn’t answering`); }
       if (port === 993) o.reads(h);
       const close = () => { s.close().catch(() => {}); }; if (signal.aborted) { close(); throw new Stopped(); }
       signal.addEventListener('abort', close, { once: true });

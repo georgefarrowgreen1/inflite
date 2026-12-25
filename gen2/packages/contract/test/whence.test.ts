@@ -1,5 +1,5 @@
 // Where something's from, in words, and which letter it was found in.
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { letterOf, placeOf, whyFixed } from '../src/whence.ts';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { callIt, callThere, letterOf, placeOf, whyFixed } from '../src/whence.ts';
 
 test('what can’t be changed here says where it’s from, and what to do', () => {
   assert.equal(whyFixed({ source: 'mail', type: 'money' }), 'This comes from your mail, so what it says can’t be changed here. If it isn’t right, say so on the letter.');
@@ -11,4 +11,8 @@ test('what can’t be changed here says where it’s from, and what to do', () =
 test('the letter something was found in, whichever part of it this is', () => {
   const of = (ref: string | undefined, type: 'event' | 'trip' | 'task' = 'event', data: unknown = {}, source = 'mail') => letterOf({ source, ref, type, data });
   assert.equal(of('booking:b1~2026-12-26'), 'booking:b1'); assert.equal(of('return:p1', 'task'), 'parcel:p1'); assert.equal(of('trip:t', 'trip', { parts: [{ id: 'b7' }] }), 'booking:b7'); assert.equal(of('trip:t', 'trip', { parts: [] }), null); assert.equal(of(undefined), null, 'it’s somebody else’s'); assert.equal(of('bill:1', 'event', {}, 'google'), null);
+});
+test('a connection that’s named for what it is reads as part of a sentence', () => {
+  assert.deepEqual(['Another mailbox', 'Calendar link', 'Google', 'School terms'].map((n) => callIt(n)), ['this mailbox', 'this calendar', 'Google', 'School terms']); assert.deepEqual(['Another mailbox', 'Calendar link', 'iCloud'].map((n) => callIt(n, true)), ['This mailbox', 'This calendar', 'iCloud']);
+  assert.deepEqual([callThere({ name: 'Another mailbox', account: 'maya@home.example' }), callThere({ name: 'Another mailbox' }), callThere({ name: 'Calendar link' }), callThere({ name: 'Garmin' })], ['maya@home.example', 'A mailbox you connected', 'A calendar you follow', 'Garmin']);
 });

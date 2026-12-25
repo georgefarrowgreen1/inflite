@@ -53,3 +53,9 @@ test('signed in on the way to a page: they’re there, and Back is what they had
   const d = await someone(), p = d.page; await join(d, await s.invite(), 'Yan'); await d.context.clearCookies(); await p.goto('/about'); await p.goto('/library'); await title(p, 'Sign in to InFlite'); await press(p, 'Use another device'); await title(p, 'Use another device'); await back(p); await title(p, 'Sign in to InFlite');
   await press(p, 'Sign in with a passkey'); await path(p, '/library'); await p.getByRole('heading', { name: 'Library', exact: true }).waitFor(); await forward(p); await p.waitForFunction(() => hands.data.state.value === 'in'); await still(p); assert.equal(await p.getByText('Sign in to InFlite').count(), 0); assert.deepEqual(d.errors, []); await d.close();
 });
+test('a link with no invitation in it says so, and the right one can be pasted there', { timeout: 60_000 }, async () => {
+  const d = await someone(), p = d.page, poor = p.getByText('That link isn’t right, so there’s no invitation to open.', { exact: false }); for (const to of ['/join/nope', '/join#nope']) { await p.goto('/about'); await p.goto(to); await title(p, 'Open your invitation'); await poor.waitFor(); }
+  const link = await s.invite(); await p.getByLabel('Invitation link').fill(link); await press(p, 'Continue'); await title(p, /invited you to InFlite$/);
+  // (somebody who only came to paste one isn't told that anything's wrong)
+  const e = await someone(); await e.page.goto('/join'); await title(e.page, 'Open your invitation'); await e.page.getByText('Paste the link you were sent.', { exact: false }).waitFor(); assert.equal(await e.page.getByText('That link isn’t right', { exact: false }).count(), 0); await e.close(); assert.deepEqual(d.errors, []); await d.close();
+});

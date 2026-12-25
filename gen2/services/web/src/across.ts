@@ -1,5 +1,5 @@
 // Work that spans services. A service never calls another, so what needs several is done here.
-import { Refused, type Access, type Actor, type AnswerOf, type BodyOf, type Connection, type Missing, type RouteName, type Space } from '@inflite/contract';
+import { Refused, callThere, type Access, type Actor, type AnswerOf, type BodyOf, type Connection, type Missing, type RouteName, type Space } from '@inflite/contract';
 import type { z } from 'zod';
 import { endApp, endApps } from './apps.ts';
 import { asSystem, callOf, itself, letter, post, say, send, serviceOf, sendRaw, trouble as troubled, within } from './calls.ts';
@@ -147,7 +147,7 @@ async function outside(w: World, a: Actor): Promise<Way[]> {
 async function trouble(w: World, a: Actor): Promise<Gone[]> {
   try {
     const r = await within(serviceOf(w.env, 'live').call(callOf(w, 'connections.list', a, {})), 800); if (!r.ok) return [];
-    return (r.body as { connections: Conn[] }).connections.filter((c) => c.state === 'signed-out' || c.state === 'failing').map((c) => ({ source: c.id, label: c.name, since: c.lastSync, message: c.state === 'signed-out' ? `${c.name} needs you to sign in again.` : c.note ?? `${c.name} isn’t answering.` }));
+    return (r.body as { connections: Conn[] }).connections.filter((c) => c.state === 'signed-out' || c.state === 'failing').map((c) => { const label = callThere(c); return { source: c.id, label, since: c.lastSync, message: c.state === 'signed-out' ? `${label} needs you to sign in again.` : c.note?.replace(/^This (mailbox|calendar)\b/, () => label) ?? `${label} isn’t answering.` }; });
   } catch { return []; }
 }
 
