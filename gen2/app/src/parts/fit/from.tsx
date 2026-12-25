@@ -18,7 +18,7 @@ function Missed({ of: c, told, onClose }: { of: Connection; told: Told; onClose:
 }
 function Sends({ of: c, on }: { of: Connection; on: boolean }) {
   const it = useLatest((strava: boolean) => choose({ strava })), now = it.shown ?? on, [asking, ask] = useState(false);
-  return <div><Label>What goes there</Label><Stack gap={2}><Rows><Row wrap title="Send what I record here to Strava" detail={now ? 'Each one goes once it’s saved. What comes from anywhere else doesn’t.' : 'Only what’s recorded or added in InFlite would go.'} end={<Switch label="Send what I record here to Strava" on={now} disabled={!online.value} onChange={it.put} />} /></Rows><Trouble of={it.error} />
+  return <div><Label>What goes there</Label><Stack gap={2}><Rows><Row wrap title="Send what I record here to Strava" detail={now ? 'Each one goes once it’s saved, with its name and your notes on it. What comes from anywhere else doesn’t.' : 'Only what’s recorded or added in InFlite would go, with its name and your notes on it.'} end={<Switch label="Send what I record here to Strava" on={now} disabled={!online.value} onChange={it.put} />} /></Rows><Trouble of={it.error} />
     {/* (someone who connected it before this was there hasn't agreed to it, and only Strava knows) */}
     {now && c.state !== 'signed-out' && <><Text size={2} tone="mut">Strava has to have agreed. If one doesn’t arrive, sign in to Strava again and leave “Upload your activities” ticked.</Text><Line><Button disabled={!online.value} onClick={() => ask(true)}>Sign in to Strava again</Button></Line></>}
     {asking && <Sheet title="Sign in to Strava again" onClose={() => ask(false)}><Connect of={c} again onDone={() => ask(false)} /></Sheet>}</Stack></div>;
