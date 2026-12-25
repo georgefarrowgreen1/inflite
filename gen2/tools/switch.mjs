@@ -189,6 +189,8 @@ async function rest(site, z, say) {
   if (stepsOf(site).includes('astra')) { let on = null; try { on = laidOf(site, await z.routes()); } catch { /* said below */ } if (!on || [...on.all, ...on.some].includes('astra')) say(`${on ? 'The old Astra address sends' : 'If the old Astra address has been given, it sends'} people to ${h}/astra, which the older InFlite doesn’t have. Give that back too:\n  ${wayBack(site, 'astra')}`); }
 }
 
+/** What a public log may have of it: that there are some, and not how many. (GitHub's is anyone's to read) */
+export const forLog = (text) => text.replace(/\b(?:one|\d+) (person|people|device)s?\b/g, (_, of) => of === 'device' ? 'some devices' : 'some people').replace(/(some (?:people|devices)(?:’s)?) (is|has)\b/g, (_, who, was) => `${who} ${was === 'is' ? 'are' : 'have'}`);
 /** The one thing going back can't be sure of: docs/moving-across.md, “What a device may still be holding”. */
 export const TWICE = 'Before going back: a message that waited in the older Mail on one device, and was sent from this InFlite on another, can go again from the first if InFlite hasn’t been opened there since. So open it on each device first, and close any page of the older InFlite that’s still open.';
 /** What it would do, in words. */
@@ -221,6 +223,7 @@ export function asked(args) {
   const steps = [...stepsOf(site), SETTLED]; if (more.length || !steps.includes(step)) throw new Error(`Say which step: ${list(steps, 'or')}.`); return { site, step, ...o };
 }
 if (import.meta.main) {
+  if (process.env.GITHUB_ACTIONS) for (const to of ['log', 'error']) { const as = console[to]; console[to] = (x) => as(forLog(String(x))); }
   let o, site; try { o = asked(process.argv.slice(2)); site = siteOf(o.site); } catch (e) { console.error(e.message); process.exit(2); }
   try { const ok = o.look ? (console.log(await looked(site)), true) : o.back ? await giveBack(site, o.step, o) : o.go ? await give(site, o.step, o) : (console.log(await plan(site, o.step, o)), true); if (!ok) process.exitCode = 1; } catch (e) { console.error(`${e.message}\n${o.go || o.back ? `It may be half done. The way back: ${wayBack(site, o.step)}` : ''}`); process.exitCode = 1; }
 }

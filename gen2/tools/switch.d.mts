@@ -6,3 +6,4 @@ export function give(site: Site, step: string, o?: How): Promise<boolean>; expor
 export function plan(site: Site, step: string, o?: Omit<How, 'now'> & { now?: number }): Promise<string>; export function looked(site: Site, o?: Way & { now?: number }): Promise<string>;
 /** by what's out now */ export function wrongNow(site: Site, step: string, o?: { ask?: Ask }): Promise<string[]>; export function wrongAt(site: Site, step: string, is: object | null, was: object[], o?: { ask?: Ask }): Promise<string[]>; export function backWrong(site: Site, step: string, o?: { ask?: Ask }): Promise<string | null>;
 export function asked(args: string[]): { site: 'live' | 'next'; step?: string; go?: true; back?: true; look?: true; all?: true; returns?: true; mac?: true; bare?: true; without?: number };
+export function forLog(text: string): string;
