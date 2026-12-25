@@ -36,7 +36,7 @@ export function Look() {
   const pin = (id: string, on: boolean) => { const next = on ? [...pinned, id] : pinned.filter((p) => p !== id); if (next.some((p) => p !== 'mail' || mail)) pins.put(next); else { pins.put(pinned); say('Keep at least one, or the usual ones come back.'); } };
   return <Stack><div><Label>Theme</Label><Choice label="Theme" value={theme.shown ?? who.theme} onChange={theme.put} options={[{ value: 'auto', label: 'Automatic' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} /></div>
     <Text tone="mut" size={2}>Automatic follows this device. Text follows the size you’ve chosen in your device’s or browser’s settings.</Text><Units />
-    <Rows><Row wrap title="What Day shows" detail={hidden(who.day ?? NONE) || 'Everything'} onOpen={() => choose(true)} /></Rows>{choosing && <ShowsSheet onClose={() => choose(false)} />}
+    <Rows><Row wrap title="What Today shows" detail={hidden(who.day ?? NONE) || 'Everything'} onOpen={() => choose(true)} /></Rows>{choosing && <ShowsSheet onClose={() => choose(false)} />}
     <div><Label>Beside the places</Label><Rows>{APPS.filter(([id]) => id !== 'mail' || mail).map(([id, label]) => <TickRow key={id} label={label} on={pinned.includes(id)} onChange={(on) => pin(id, on)} />)}</Rows></div><Text tone="mut" size={2}>On a wide screen, these are in the bar on the left. {mail ? 'Weather, Fitness, Money and Mail' : 'Weather, Fitness and Money'} are always in Library.</Text>
     <Trouble of={theme.error ?? pins.error} /><NeedsConnection>Changing these needs a connection.</NeedsConnection></Stack>;
 }

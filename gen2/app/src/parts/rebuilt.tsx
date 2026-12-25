@@ -12,7 +12,7 @@ import { count } from './words.ts';
  *  that isn't the way they had, and `last` what there is when none of them works; and `children` is what went wrong with one: all as that page has them. */
 export type RebuiltPage = ComponentType<{ actions: ComponentChildren; next?: ComponentChildren; last?: ComponentChildren; /** this browser can use a passkey */ can?: boolean; children?: ComponentChildren }>;
 /** Where what they knew is now. What's called the same as it was isn't here, as nobody needs telling. */
-const NOW: [glyph: GlyphName | null, place: string, was: string][] = [['day', 'Day', 'Your calendar and reminders'], ['library', 'Library', 'Your notes and files'], ['people', 'People', 'Your chats, beside the people they’re with'], [null, 'Ask', 'In place of Hive'], ['money', 'Money', 'In place of Markets']];
+const NOW: [glyph: GlyphName | null, place: string, was: string][] = [['day', 'Today', 'Your calendar and reminders'], ['library', 'Library', 'Your notes and files'], ['people', 'People', 'Your chats, beside the people they’re with'], [null, 'Ask', 'In place of Hive'], ['money', 'Money', 'In place of Markets']];
 const Rebuilt: RebuiltPage = ({ actions, next, last, can, children }) => {
   const [open, set] = useState(false), n = still.value, site = olderSite(location.host, inApp());
   return <><Page orb title="InFlite has been rebuilt" lead="What you kept in the older one comes with you, and nothing there is deleted. Sign in once on this device to carry on."

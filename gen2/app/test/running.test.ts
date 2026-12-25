@@ -21,7 +21,7 @@ test('what keeps going wrong is one line each, with how often and since when', (
 });
 test('a part that’s down is one thing, however many ways it was noticed', () => {
   const l = { parts: down('core'), troubles: [trouble('core.failing', { what: PEOPLE }), trouble('check.failed', { service: 'web', what: `The part that keeps people’s things: ${SILENT}`, times: 1 })] };
-  assert.deepEqual(said(l), [['Day and Library aren’t answering', 'Days, notes and files can’t be opened. 14 times since 09:12.']]); assert.deepEqual(latelyOf(look(l), t), [], 'nor is it said again further down');
+  assert.deepEqual(said(l), [['Today and Library aren’t answering', 'Days, notes and files can’t be opened. 14 times since 09:12.']]); assert.deepEqual(latelyOf(look(l), t), [], 'nor is it said again further down');
   assert.deepEqual(said({ parts: down('mail') }), [['Mail isn’t answering', 'Mail can’t be read or sent.']]); assert.deepEqual(said({ parts: down('live', 'It can’t say how it is.') }), [['Notifications and connections can’t say how they are', 'They may still be working.']]);
   assert.deepEqual(said({ parts: down('web', 'Nobody can sign in: it answered 503.') }), [['Nobody can sign in: it answered 503', 'The app']]); assert.deepEqual(said({ parts: down('later').concat({ service: 'later', ok: false, ms: 9, say: SILENT }) }), [['Later isn’t answering', 'What it does will have to wait.']], 'one this page has never heard of'); assert.deepEqual(said({ parts: [{ service: 'chat', ok: false, ms: 9, say: SILENT }] }), [['Chats aren’t answering', 'Messages can’t be sent, or new ones read.']]);
 });
@@ -59,7 +59,7 @@ test('whatever the server calls trouble is something on the page', () => {
 });
 test('how each part is: a word, how long when it’s slow, and never that something’s down when it’s only full', () => {
   const l = look({ parts: [{ service: 'web', ok: true, ms: 60 }, { service: 'mail', ok: true, ms: 2140 }, { service: 'core', ok: false, ms: 10_000, say: SILENT }, { service: 'live', ok: false, ms: 5, say: 'It can’t say how it is.' }, { service: 'chat', ok: true, ms: 5 }] });
-  assert.deepEqual(partsOf(l), [{ name: 'The app', state: 'fine' }, { name: 'Mail', state: 'slow', word: '2.1 s' }, { name: 'Day and Library', state: 'down' }, { name: 'Notifications and connections', state: 'unknown' }, { name: 'Chats', state: 'fine' }]);
+  assert.deepEqual(partsOf(l), [{ name: 'The app', state: 'fine' }, { name: 'Mail', state: 'slow', word: '2.1 s' }, { name: 'Today and Library', state: 'down' }, { name: 'Notifications and connections', state: 'unknown' }, { name: 'Chats', state: 'fine' }]);
   assert.deepEqual(partsOf(look({ parts: down('web', 'Nobody can sign in: it answered 503.') }))[0], { name: 'The app', state: 'down', detail: 'Nobody can sign in: it answered 503.' });
 });
 test('jobs and checks say when, and what was wrong', () => {

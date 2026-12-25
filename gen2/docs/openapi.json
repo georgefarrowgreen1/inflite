@@ -1755,7 +1755,7 @@
    },
    "patch": {
     "operationId": "me.change",
-    "summary": "Change your name, home, look, units, what Day shows or what you’re told",
+    "summary": "Change your name, home, look, units, what Today shows or what you’re told",
     "tags": [
      "me"
     ],
@@ -52606,6 +52606,45 @@
          "say": {
           "type": "string",
           "maxLength": 300
+         },
+         "day": {
+          "type": "object",
+          "properties": {
+           "sky": {
+            "type": "string",
+            "enum": [
+             "sun",
+             "moon",
+             "cloud",
+             "part",
+             "rain",
+             "snow",
+             "storm",
+             "fog"
+            ]
+           },
+           "high": {
+            "type": "number"
+           },
+           "low": {
+            "type": "number"
+           },
+           "sunrise": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+           },
+           "sunset": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+           }
+          },
+          "required": [
+           "sky",
+           "high",
+           "low"
+          ]
          }
         },
         "required": [
@@ -52786,6 +52825,65 @@
      },
      "because": {
       "$ref": "#/components/schemas/Because"
+     },
+     "leave": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+     },
+     "where": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "with": {
+      "maxItems": 8,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string",
+         "pattern": "^[a-z][a-z0-9]{1,11}_[A-Za-z0-9_-]{1,80}$"
+        },
+        "name": {
+         "type": "string",
+         "maxLength": 200
+        }
+       },
+       "required": [
+        "id",
+        "name"
+       ]
+      }
+     },
+     "session": {
+      "type": "object",
+      "properties": {
+       "sport": {
+        "type": "string",
+        "enum": [
+         "ride",
+         "run",
+         "swim",
+         "walk",
+         "row",
+         "strength",
+         "other"
+        ]
+       },
+       "indoor": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "sport",
+       "indoor"
+      ]
+     },
+     "yours": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
      },
      "actions": {
       "default": [],

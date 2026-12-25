@@ -125,6 +125,17 @@ test('a key that may see the day sees no money, messages or rides without being 
   const env = envWith(); await addAll(env, ada, [event('Dentist', T, '09:30'), { type: 'money', title: 'Gas', data: { kind: 'bill', amount: -1, currency: 'GBP', due: T } }, { type: 'activity', title: 'Ride', starts: at(T, '12:00'), data: { sport: 'ride', planned: true } }, { type: 'message', title: 'x', data: { kind: 'pigeon', thread: 't', from: 'Tom', lands: at(T, '14:00') } }]);
   const key = (...scopes: ('day:read' | 'money:read')[]): Actor => ({ ...plain, via: 'token', scopes }); assert.deepEqual((await lines(env, key('day:read'))).length, 1); assert.deepEqual((await lines(env, key('day:read', 'money:read'))).length, 2);
 });
+test('a line says what can be done about it: when to go, where, who with, and whether its times are this person’s to change', async () => {
+  const env = envWith(); await shared(env, 'spc_home', 'Home', [[ada, 'owner'], [maya, 'edit']]); const reed = await add(env, ada, { type: 'person', title: 'Tom Reed', data: {} });
+  const dinner = await add(env, ada, event('Dinner', T, '19:00', '22:00', { leave: at(T, '18:35'), location: ' 12 Mill Lane ', people: [reed.id, 'itm_gone'] })); await add(env, ada, { type: 'activity', title: 'Spin', starts: at(T, '17:30'), data: { sport: 'ride', planned: true, indoor: true, minutes: 40 } });
+  await add(env, ada, event('Choir', '2026-12-10', '20:00', '21:00', { repeat: { every: 'week', interval: 1 } })); await add(env, ada, { ...event('Dentist', T, '09:30', '10:00'), space: 'spc_home' }); await add(env, ada, { type: 'task', title: 'Pills', data: { due: at(T, '12:00') } });
+  const on = Object.fromEntries((await days(env, plain)).days[0]!.moments.map((m) => [m.title, m])), some = (m?: Moment) => ({ leave: m?.leave, where: m?.where, with: m?.with, session: m?.session, yours: m?.yours }), none = { leave: undefined, where: undefined, with: undefined, session: undefined, yours: undefined };
+  assert.deepEqual(some(on.Dinner), { ...none, leave: at(T, '18:35'), where: '12 Mill Lane', with: [{ id: reed.id, name: 'Tom' }], yours: dinner.version }); assert.deepEqual(some(on['Spin, 40 min']), { ...none, session: { sport: 'ride', indoor: true }, yours: 1 });
+  assert.deepEqual(some(on.Choir), none, 'one of many isn’t changed from here'); assert.deepEqual(some(on.Dentist), none, 'nor is what’s shared'); assert.equal(on.Pills?.yours, 1);
+});
+test('the whole day’s weather comes with it', async () => {
+  const env = envWith(); await add(env, ada, event('Dentist', T, '09:30')); await online((u) => u.pathname === '/v1/forecast' ? meteo('Europe/London', '2026-12-16', 5, { wet: [41, 42, 43] }) : undefined, async () => { const d = (await days(env, ada)).days[0]!.weather!.day!; assert.ok(d.high >= d.low); assert.ok(d.sky); if (d.sunrise && d.sunset) assert.ok(Date.parse(d.sunrise) < Date.parse(d.sunset)); });
+});
 test('hostile words stay words', async () => {
   const env = envWith(); await add(env, ada, event('<img src=x onerror=alert(1)>', T, '09:00', '10:00', { notes: '<script>steal()</script><p>Bring <b>shoes</b></p>' }), { source: 'google', ref: 'g', chip: '"><script>' });
   const m = (await days(env, plain)).days[0]!.moments[0]!; assert.equal(m.title, '<img src=x onerror=alert(1)>'); assert.equal(m.detail, 'Bring shoes');

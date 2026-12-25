@@ -1,7 +1,7 @@
 // How days are laid out: which to ask for, where now falls in one, what's worth saying about a week or a month. Pure.
 import type { AnswerOf, Item } from '@inflite/contract';
 import type { Moment } from './kinds.ts';
-import { asks, comes, nameIn } from './shows.ts';
+import { asks, nameIn } from './shows.ts';
 import { addDays, count, dayName, dateName, daysFrom, inTemp, listOf, monthName, timeAt, weekday, weekdayName, within } from './words.ts';
 
 export type View = AnswerOf<'day.get'>['days'][number];
@@ -58,20 +58,6 @@ export const isToDo = (m: Pick<Moment, 'slot' | 'past'>) => m.slot === 'to-do' &
 const pressing = (m: Pick<Moment, 'type' | 'detail'>) => /\bWas due\b/.test(m.detail ?? '') ? 0 : m.type !== 'task' || /\bDue\b/.test(m.detail ?? '') ? 1 : 2;
 /** A day's lines, and then all of its to-dos together: they're for no time of it, so a card among its hours would look as if it were. */
 export function gathered(all: Moment[]): (Moment | Moment[])[] { const todo = all.filter(isToDo).sort((a, b) => pressing(a) - pressing(b)); return [...all.filter((m) => !isToDo(m)), ...todo.length ? [todo] : []]; }
-/** Today, apart: what's over; what it has at no time of it; what's on now, with what's about to be; what's to be dealt with today; what has a time later than that; and what there is to do that isn't for today
- *  more than for any other day. What needs somebody (`needs`) is what's late, due or to be answered, and what they've to do that has begun is `on` until it's done. None of those is ever in a fold. */
-export interface Apart { early: Moment[]; also: Moment[]; on: Moment[]; needs: Moment[]; later: Moment[]; any: Moment[] }
-/** What starts within the hour is about to be: a few of them at most, as what's to be dealt with is under them, and the rest come first in what's later. */
-const HOUR = 60 * 60e3, ABOUT = 4;
-export function apart(all: Moment[], now: number, today: string): Apart {
-  const ended = (m: Moment) => over(m, now) || (m.slot === 'all-day' && !!m.at && !!m.until && Date.parse(m.until) <= now), left = all.filter((m) => !ended(m)), rank = (m: Moment) => m.due ? m.due < today ? 0 : m.due === today ? 1 : 1.5 : asks(m) ? 1 : pressing(m), begun = (m: Moment) => m.slot === 'all-day' ? !!m.at : m.slot === 'timed' && !!m.at && Date.parse(m.at) <= now;
-  const todo = left.filter((m) => (m.slot === 'to-do' && !comes(m, today)) || (m.slot === 'all-day' && asks(m))), needs = todo.filter((m) => rank(m) < 2).sort((a, b) => rank(a) - rank(b)), timed = left.filter((m) => m.slot === 'timed' || (m.slot === 'all-day' && m.at)), on = timed.filter(begun), later = timed.filter((m) => !begun(m));
-  // (with nothing within the hour, it's only what's next. With nothing to deal with, there's no reason to part any of them)
-  if (needs.length) { const about = later.filter((m) => Date.parse(m.at!) <= now + HOUR).length; on.push(...later.splice(0, about ? Math.min(about, ABOUT) : 1)); }
-  return { early: all.filter(ended), also: left.filter((m) => !todo.includes(m) && !timed.includes(m)), on, needs, later, any: todo.filter((m) => rank(m) >= 2) };
-}
-/** How many of a day's to-dos show: all that need them, and if that's hardly any, one or two that could be done any day. */
-export const someOf = (needs: number, any: number) => { const n = Math.max(needs, Math.min(3, needs + any)); return needs + any - n === 1 ? n + 1 : n; };
 /** A day that's still to come, in a line: what has a time first, as that's what it's planned round. "09:00 Long ride, 15:30 Call Nan and 2 more". Times that are being voted on are one thing: "08:00 or 09:00 Sunday ride". */
 export function aheadSaid(d: View): string {
   const votes = new Map<string, string[]>(), all: string[] = [], of = (m: Moment) => m.type === 'event' && m.slot === 'timed' && m.item && m.id.includes('#') ? m.item : null;

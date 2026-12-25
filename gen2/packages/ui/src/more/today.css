@@ -1,0 +1,63 @@
+/* Today. Its words stand on navy whatever's behind them, and however large they are */
+.i-today-hero { position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: end; min-height: 340px; border-radius: var(--r-sheet); background: var(--navy); color: var(--on-navy); }
+.i-today-hero[data-wait] { background: var(--sunk); animation: i-wait 1.4s ease-in-out infinite alternate; }
+.i-today-hero > img { position: absolute; z-index: -2; inset-inline: 0; top: -13%; width: 100%; height: 113%; object-fit: cover; object-position: 50% 40%; opacity: 0; transition: opacity .7s; }
+.i-today-hero > img[data-on] { opacity: 1; } .i-today-hero > img[data-at] { top: 0; height: 100%; object-position: 100% 40%; } .i-today-hero > img[data-at="ride"] { object-position: 62% 50%; }
+.i-today-rain { position: absolute; z-index: -1; inset: 0; background: var(--falling); animation: i-today-falls .7s linear infinite; }
+@keyframes i-today-falls { to { background-position: -36px 220px; } }
+.i-today-now { padding: 76px var(--s5) var(--s5); background: linear-gradient(transparent, color-mix(in srgb, var(--navy) 56%, transparent) 64px, color-mix(in srgb, var(--navy) 77%, transparent) 112px, color-mix(in srgb, var(--navy) 94%, transparent)); }
+.i-today-now h2 { font-size: var(--t6); font-weight: 700; letter-spacing: -.02em; line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; } .i-today-now h2 a { position: relative; display: block; color: inherit; text-decoration: none; } .i-today-now h2 a::after { content: ""; position: absolute; inset: -6px 0; }
+.i-today-now p { margin-block-start: 6px; max-width: 56ch; color: color-mix(in srgb, var(--on-navy) 88%, var(--navy)); }
+.i-today-now progress { appearance: none; display: block; width: 100%; height: 4px; margin-block-start: 14px; border: 0; border-radius: var(--r-pill); overflow: hidden; background: color-mix(in srgb, var(--on-navy) 20%, transparent); }
+.i-today-now progress::-webkit-progress-bar { background: none; } .i-today-now progress::-webkit-progress-value { background: var(--on-navy); border-radius: var(--r-pill); } .i-today-now progress::-moz-progress-bar { background: var(--on-navy); border-radius: var(--r-pill); }
+.i-today-now .i-acts { margin-block-start: var(--s4); } .i-today-now .i-acts:empty { display: none; } .i-today-now .i-btn:not([data-kind]) { background: color-mix(in srgb, var(--on-navy) 20%, transparent); color: var(--on-navy); }
+.i-today-chip { position: absolute; inset-block-start: 14px; inset-inline-end: 14px; display: flex; align-items: center; gap: var(--s2); min-height: var(--tap); padding: 0 14px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--navy) 78%, transparent); color: var(--on-navy); font-weight: var(--bold); text-decoration: none; font-variant-numeric: tabular-nums; }
+.i-today-chip .i-glyph { width: 20px; height: 20px; }
+
+/* one column, or two */
+.i-today-cols { display: grid; gap: var(--s4); grid-template-columns: minmax(0, 1fr); align-items: start; } .i-today-cols > div { display: grid; gap: var(--s4); grid-template-columns: minmax(0, 1fr); align-content: start; } .i-today-cols > div:empty { display: none; }
+@media (min-width: 1080px) {
+  .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols { grid-template: "hero side" auto "rest side" 1fr / minmax(0, 3fr) minmax(0, 2fr); gap: var(--s5) var(--s6); }
+  .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > div { gap: 18px; } .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > [data-part="hero"] { grid-area: hero; }
+  .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > [data-part="side"] { grid-area: side; } .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > [data-part="rest"] { grid-area: rest; }
+  .i-frame[data-wide] .i-today-hero { min-height: 364px; } .i-frame[data-wide] .i-today-hero > img:not([data-at]) { top: 0; height: 100%; object-position: 50% 62%; }
+}
+/* the ways to look at it, beside the title where there's room for both, however large the words are */
+@media (min-width: 1080px) { .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-day-from:has(> .i-today-cols) { container: today / inline-size; } }
+@container today (min-width: 50rem) {
+  .i-day-from > .i-title:has(+ .i-parts) { min-height: 0; } .i-day-from > .i-title:has(+ .i-parts) > :is(:has(h1), .i-title-end) { align-self: center; }
+  .i-day-from > .i-parts { position: absolute; inset-block-start: 7px; inset-inline-end: calc(3 * var(--tap) + var(--s4)); margin: 0; padding: 0; min-height: var(--tap); align-items: center; }
+}
+
+/* a part, under its name */
+.i-today-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 32px; margin-block-end: var(--s1); padding-inline: var(--s1); } .i-today-head h2 { font-size: var(--t3); font-weight: var(--bold); }
+.i-today-head .i-btn { min-height: 32px; margin-inline-end: calc(-1 * var(--s2)); padding-block: 0; position: relative; z-index: 1; } .i-today-head .i-btn::after { content: ""; position: absolute; inset: -6px 0; }
+.i-today-card { border-radius: var(--r-card); background: var(--surface); padding-inline: 14px; } .i-today-card > ul[data-early]:not([hidden]) + ul { border-block-start: 1px solid var(--hair); }
+.i-today-row { position: relative; } .i-today-row + .i-today-row { border-block-start: 1px solid var(--hair); }
+.i-today-row > div:first-child { display: flex; align-items: center; gap: var(--s3); min-height: 66px; padding-block: 11px; } .i-today-row > div:has(> .i-check) { gap: 14px; min-height: 62px; }
+.i-today-row :is(.i-tile, .i-av) { width: 40px; height: 40px; } .i-today-b { flex: 1 1 6rem; min-width: 0; overflow-wrap: anywhere; } .i-today-b > :is(b, .i-open) { display: block; font-weight: var(--bold); color: var(--ink); text-decoration: none; }
+.i-today-b > small { display: block; margin-block-start: 1px; font-size: var(--t2); color: var(--mut); } .i-today-b > small[data-late] { color: var(--late); }
+.i-today-row .i-open::after, .i-today-tile .i-open::after { content: ""; position: absolute; inset: 0 calc(-1 * var(--s2)); border-radius: var(--s3); } .i-today-tile .i-open::after { inset: 0; border-radius: var(--r-card); }
+:is(.i-today-row, .i-today-tile) .i-open:focus-visible { outline: none; } :is(.i-today-row, .i-today-tile) .i-open:focus-visible::after { outline: 3px solid var(--focus); outline-offset: -2px; }
+.i-today-row[data-on] { isolation: isolate; } .i-today-row[data-on]::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(-1 * var(--s2)); border-radius: var(--s3); background: var(--lime-tint); }
+.i-today-row .i-check { z-index: 1; } .i-today-row .i-check:checked { background: var(--lime); border-color: var(--lime); } .i-today-row .i-check:checked::after { border-color: var(--on-lime); }
+.i-today-row:is([data-done], [data-past]) .i-today-b > :is(b, .i-open) { color: var(--mut); font-weight: 600; } .i-today-row[data-done] .i-today-b > :is(b, .i-open) { text-decoration: line-through; }
+.i-today-end { flex: none; max-width: 45%; text-align: end; font-weight: var(--bold); font-variant-numeric: tabular-nums; } .i-today-end small { display: block; font-size: var(--t1); font-weight: 400; color: var(--mut); overflow-wrap: anywhere; } .i-today-row[data-past] .i-today-end { color: var(--mut); font-weight: 600; }
+.i-today-row > .i-acts { position: relative; z-index: 1; margin: 0; padding-block-end: 14px; padding-inline-start: 52px; } .i-today-row:has(.i-check) > .i-acts { padding-inline-start: 38px; } .i-today-card .i-btn:not([data-kind]) { background: var(--quiet); }
+.i-today-date { flex: none; display: grid; place-content: center; text-align: center; min-width: 40px; min-height: 44px; border-radius: 13px; background: var(--quiet); line-height: 1.15; } .i-today-date small { font-size: var(--t1); color: var(--mut); } .i-today-date b { font-weight: var(--bold); }
+.i-today-sky { flex: none; display: flex; align-items: center; gap: 6px; color: var(--mut); font-variant-numeric: tabular-nums; } .i-today-sky .i-glyph { width: 20px; height: 20px; }
+
+/* tiles */
+.i-today-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: var(--s3); }
+.i-today-tile { position: relative; display: flex; flex-direction: column; min-height: 144px; padding: 14px; border-radius: var(--r-card); background: var(--surface); } .i-today-tile h2 { font-size: var(--t3); font-weight: var(--bold); } .i-today-tile h2 .i-open { color: var(--ink); text-decoration: none; }
+.i-today-tile > p { margin-block-start: 2px; font-size: var(--t2); color: var(--mut); } .i-today-tile > div { margin-block-start: auto; padding-block-start: var(--s3); }
+.i-today-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; } .i-today-bars span { display: grid; grid-template-rows: 44px 1.2rem; align-items: end; } .i-today-bars i { height: calc(4px + 40px * var(--tall)); border-radius: 2px; background: var(--btn); }
+.i-today-bars [data-rain] i { background: var(--rain); border-radius: 4px; } .i-today-bars small { font-size: var(--t1); color: var(--mut); width: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.i-today-hours { display: flex; justify-content: space-between; gap: var(--s2); text-align: center; } .i-today-hours span { display: grid; justify-items: center; gap: var(--s1); } .i-today-hours small { font-size: var(--t1); color: var(--mut); } .i-today-hours .i-glyph { width: 22px; height: 22px; } .i-today-hours b { font-size: var(--t2); font-weight: var(--bold); font-variant-numeric: tabular-nums; }
+.i-today-face { display: flex; align-items: center; gap: var(--s2); } .i-today-face .i-btn { position: relative; z-index: 1; text-align: start; margin-block: calc(-1 * var(--s1)); }
+
+/* what's behind the places at the foot fades into the page */
+@media not (min-width: 700px) { .i-today-cols::after { content: ""; position: fixed; z-index: 6; inset: auto 0 0; height: calc(120px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--ground) 62%); pointer-events: none; } }
+@media (prefers-reduced-motion: reduce) { .i-today-rain, .i-today-hero[data-wait] { animation: none; } .i-today-hero > img { transition: none; } }
+@media (forced-colors: active) { .i-today-row[data-on]::before { outline: 2px solid Highlight; } .i-today-now progress { appearance: auto; } }
+@media print { .i-today-card > ul[hidden] { display: block; content-visibility: visible; } .i-today-cols::after { display: none; } }

@@ -35,7 +35,7 @@ function Cut({ v }: { v: Now }) {
 /** It's this tab's to show and that one's to steer. When that one's closed, it's found here by itself. */
 function Elsewhere({ of }: { of: Other }) {
   const [, tick] = useState(0); useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, []); const v = otherNow(of, Date.now()), over = v.state === 'finished';
-  return <RidePage title={over ? 'Your last ride isn’t saved yet' : 'It’s recording in another tab'} back={<RoundButton glyph="close" label="Close" onClick={back} />} foot={<Button href="/">Go to Day</Button>}>
+  return <RidePage title={over ? 'Your last ride isn’t saved yet' : 'It’s recording in another tab'} back={<RoundButton glyph="close" label="Close" onClick={back} />} foot={<Button href="/">Go to Today</Button>}>
     <Card><Figures>{went(v.metres) && <Figure main value={farName(v.metres)}>distance</Figure>}<Figure main={!went(v.metres)} value={clock(v.ms)}>{v.state === 'paused' ? 'time, paused' : 'time'}</Figure></Figures></Card><Text tone="mut">{over ? 'It’s open in another tab. Save it there, then start another.' : 'Pause it, mark a lap or finish it there. If that tab’s been closed, it’s carried on here in a few seconds.'}</Text></RidePage>;
 }
 /** How long someone's kept waiting to see it before they're told it can go by itself. */

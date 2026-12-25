@@ -30,6 +30,10 @@
   --bad-tint: light-dark(#fbe9e7, #4a1f22);
   --good: light-dark(#1f7a3a, #8fdc9f);
   --warn: light-dark(#8a5a00, #f3c969);
+  /* what should have been done by now: said quietly, as it's nobody's fault */
+  --late: light-dark(#a4380f, #ffb199);
+  /* rain over a picture, which repeats every way */
+  --falling: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='220' fill='none' stroke='white' stroke-width='.9'%3E%3Cpath opacity='.18' d='M82 38l-2.4 15M149 14l-2.4 17M61 23l-2.4 17M160 149l-2.4 9M142 219l-2.4 11M78 143l-2.4 19M95 24l-2.4 17M174 136l-2.4 15M63 203l-2.4 11M134 126l-2.4 14M107 42l-2.4 14M142 146l-2.4 14M116 17l-2.4 10M165 147l-2.4 19M118 90l-2.4 11M33 189l-2.4 12'/%3E%3Cpath opacity='.32' d='M166 12l-2.4 10M54 9l-2.4 10M108 15l-2.4 18M147 149l-2.4 15M74 107l-2.4 11M46 26l-2.4 18M16 144l-2.4 9M80 119l-2.4 18M178 199l-2.4 12M114 73l-2.4 18M38 125l-2.4 15M87 177l-2.4 14M69 121l-2.4 19M114 72l-2.4 15M156 29l-2.4 16'/%3E%3Cpath opacity='.48' d='M137 24l-2.4 14M111 107l-2.4 10M31 57l-2.4 19M12 56l-2.4 9M138 30l-2.4 18M146 163l-2.4 12M158 52l-2.4 16M116 92l-2.4 13M20 147l-2.4 13M18 30l-2.4 17M10 171l-2.4 10M152 127l-2.4 18M16 15l-2.4 13M171 88l-2.4 9M15 55l-2.4 13'/%3E%3C/svg%3E");
   /* how hard: training zones, the shape of a session, a climb on a map. Harder stands out more in either theme. The first two are quiet, so a
      level always has its number or its name beside it. Five grades take 1, 2, 3, 5 and 7 */
   --effort-1: light-dark(#eb9b8c, #77463f); --effort-2: light-dark(#e87a67, #9f4a41); --effort-3: light-dark(#de5a46, #c54e43); --effort-4: light-dark(#cc3f2c, #e25c50);

@@ -49,7 +49,7 @@ function Whole({ of: l, older, away, first, onBegun, top }: { of: List; older: b
   const notNow = () => void doing.run(() => later(areas), 'later').then((r) => { /* (there are no receipts as they come in, so it's said on the page before it's pressed) */ if (first) return first.onDone(); if (!r.ok) return; say(LATER_SAID); go(l.offer?.show ? '/' : '/settings/moved'); });
   // (one lime button: what needs them, or else what can be begun, or else the way on)
   const lime = s.at === 'needs' || s.at === 'put' ? 'needs' : s.offer.length ? 'go' : 'on', start = <Button kind={lime === 'go' ? 'go' : undefined} wide={wide && offered} disabled={off} onClick={() => begin(areas, 'go')}>{doing.busy === 'go' ? 'Starting' : goOf(s.offer, going)}</Button>, on = lime === 'on' ? 'go' : undefined;
-  const acts = offered ? <>{start}<Button wide={wide} disabled={!!doing.busy} onClick={notNow}>Not now</Button></> : first ? <Button kind={on} wide onClick={first.onDone}>{first.next}</Button> : s.at === 'none' ? <Button href="/settings">All settings</Button> : <Button kind={on} href="/">Go to Day</Button>;
+  const acts = offered ? <>{start}<Button wide={wide} disabled={!!doing.busy} onClick={notNow}>Not now</Button></> : first ? <Button kind={on} wide onClick={first.onDone}>{first.next}</Button> : s.at === 'none' ? <Button href="/settings">All settings</Button> : <Button kind={on} href="/">Go to Today</Button>;
   return <Frame first={first} title={s.title} says={s.says} acts={acts}><Stack gap={5}>{top}
     {offered ? <Before of={s.offer} put={s.first} apart={s.apart} /> : <>
       {(s.sign || away && !s.says.includes(KEEPS)) && <SignIn />}

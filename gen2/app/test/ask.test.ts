@@ -399,7 +399,7 @@ test('a plan is changed in words, or by hand', async () => {
   const moved = edited(table, { title: 'Book the Oak', day: '2026-12-23', time: '09:00' }, clock); assert.ok(moved.item?.type === 'task'); assert.deepEqual([moved.item.title, moved.item.data.due, moved.when], ['Book the Oak', '2026-12-23T09:00:00.000Z', 'Wednesday']);
 });
 test('what’s said once it’s done, and who asked', async () => {
-  const p = await plan('Plan Saturday around a long ride and dinner at seven'), r = receiptOf(p.steps, clock, 'pln_1', p.day); assert.deepEqual(r, { title: 'Done. Three things changed.', text: 'Long ride and the reminder are in Day. Tom’s message is a draft until you send it.', go: { label: 'See Day', href: '/day/2026-12-26' } });
+  const p = await plan('Plan Saturday around a long ride and dinner at seven'), r = receiptOf(p.steps, clock, 'pln_1', p.day); assert.deepEqual(r, { title: 'Done. Three things changed.', text: 'Long ride and the reminder are in your calendar. Tom’s message is a draft until you send it.', go: { label: 'See the day', href: '/day/2026-12-26' } });
   assert.deepEqual(receiptOf(p.steps.slice(2), clock, 'pln_1', undefined), { title: 'Done. One thing changed.', text: 'Tom’s message is a draft until you send it.', go: { label: 'Read the draft', href: '/mail/pln_1_' + p.steps[2]!.id } });
   assert.equal(proposedBy({ by: 'rule' }), 'Suggested by one of your rules.'); assert.match(proposedBy({ by: 'app', asked: 'Tidy up' }), /an app you’ve let in: “Tidy up”/); assert.equal(TODAY, clock.today);
 });

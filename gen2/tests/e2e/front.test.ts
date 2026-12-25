@@ -52,7 +52,7 @@ test('what’s left to set up is done from Day, one thing after another, and whe
   await card.getByRole('link', { name: 'Connect a calendar' }).click(); await path(p, '/settings/connections'); await open(p, '/settings/connections/calendar-link'); await p.locator('#pane').getByRole('textbox').fill('https://club.example/fixtures.ics'); await press(p, 'Connect this calendar'); await p.waitForURL('**/settings/connections/calendar-link~*'); await open(p, '/'); await left('2 things');
   // (both are done by hand in b1.test.ts)
   await p.evaluate(async (home) => { await hands.data.signedIn(await hands.data.call('me.change', { body: { home } })); }, HOME); await left('1 thing'); await card.getByRole('link', { name: 'Choose a way back in' }).waitFor(); await p.evaluate(async () => { await hands.session.newRecovery().then((r) => r.save()); await hands.data.signedIn(await hands.data.call('me.get')); }); await setup(p).waitFor({ state: 'detached' });
-  await open(p, '/'); await p.locator('[data-day]').first().waitFor(); assert.equal(await setup(p).count(), 0); await open(p, '/settings'); await says(p, 'On, on this device'); assert.equal(await p.getByText('Finish setting up').count(), 0); quiet(maya); await maya.close();
+  await open(p, '/'); await p.locator('.i-today-cols').first().waitFor(); assert.equal(await setup(p).count(), 0); await open(p, '/settings'); await says(p, 'On, on this device'); assert.equal(await p.getByText('Finish setting up').count(), 0); quiet(maya); await maya.close();
 });
 
 /* ---- being told ---- */

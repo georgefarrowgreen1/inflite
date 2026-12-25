@@ -8,7 +8,7 @@ let s: Stack, b: Browser, homes = 0; const out = process.env.SHOTS ?? mkdtempSyn
 before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts' }), launch()]); const o = await device(b, s), { account } = await join(o, await s.invite(), 'Olwen'); await mailed(s, account); await o.close(); }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); if (!process.env.SHOTS) rmSync(out, { recursive: true, force: true }); });
 
-const MAIL = 'Bookings and bills in your mail go into Day and Money by themselves. If one’s wrong, say so on its letter.', MONEY = 'Open a bill to split it with anyone you share a space with. Money keeps count of who owes whom.';
+const MAIL = 'Bookings and bills in your mail go into your calendar and Money by themselves. If one’s wrong, say so on its letter.', MONEY = 'Open a bill to split it with anyone you share a space with. Money keeps count of who owes whom.';
 async function someone(name: string): Promise<{ d: Device; p: Page; account: string }> { const d = await device(b, s, { ...PHONE, extraHTTPHeaders: { 'cf-connecting-ip': `192.0.2.${++homes}` } }); d.context.setDefaultTimeout(10_000); const { account } = await join(d, await s.invite(), name); await allowed(s, account); return { d, p: d.page, account }; }
 const go = (p: Page, to: string) => p.evaluate((x) => hands.router.go(x), to), tip = (p: Page, words: string) => p.getByText(words, { exact: true }), tips = (p: Page) => p.evaluate(async () => (await hands.data.call('me.get')).tips ?? []);
 const until = async (what: string, f: () => Promise<boolean>) => { for (let i = 0; i < 100; i++) { if (await f()) return; await new Promise((r) => setTimeout(r, 50)); } assert.fail(what); };

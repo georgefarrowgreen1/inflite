@@ -88,6 +88,8 @@ export async function run({ out = PUBLIC, quick = false, alone = false, entry: s
   try {
     // (not in `files`, below: the service worker would fetch all of a map on the first visit, and it's no use with no connection)
     const map = radarFiles(tmp);
+    // (nor are these: each is asked for only when it's what the lake looks like. As one string, as below)
+    const lakes = join(root, 'app/pictures'), lake = Object.fromEntries(readdirSync(lakes).map((f) => { const b = readFileSync(join(lakes, f)), to = `/assets/${f.replace('.', `-${eight(b)}.`)}`; writeFileSync(join(tmp, to), b); return [f.replace(/^lake-|\.webp$/g, ''), to]; }));
     const made = await astra({ out: tmp, quick, say });
     const how = { absWorkingDir: root, bundle: true, format: 'esm', platform: 'browser', target: ['es2022', 'chrome111', 'safari16.4', 'firefox114'], minify: !quick, metafile: true, outdir: assets, entryNames: '[name]-[hash]', legalComments: 'none', plugins: [facts], logLevel: 'error' }, node = { 'process.env.NODE_ENV': quick ? '"development"' : '"production"' };
     // (a worker is a file of its own, made first so that the app knows its name)
@@ -95,7 +97,7 @@ export async function run({ out = PUBLIC, quick = false, alone = false, entry: s
     // (Astra's addresses go in as one string: esbuild gives anything larger a file of its own, which a first visit then loads)
     const scripts = (only) => build({
       ...how, entryPoints: { app: start }, splitting: true, jsx: 'automatic', jsxImportSource: 'preact', chunkNames: '[name]-[hash]', external: ['/hive/*', '/chats/*', '/gen1/*', '/assets/radar-*'],
-      define: { ...node, INFLITE_ALONE: JSON.stringify(only), INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), INFLITE_RADAR: JSON.stringify(map), INFLITE_FIT_WORK: JSON.stringify(`/${relative(tmp, join(root, worker))}`), ASTRA_FILES: JSON.stringify(JSON.stringify(made)) },
+      define: { ...node, INFLITE_ALONE: JSON.stringify(only), INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), INFLITE_RADAR: JSON.stringify(map), INFLITE_FIT_WORK: JSON.stringify(`/${relative(tmp, join(root, worker))}`), ASTRA_FILES: JSON.stringify(JSON.stringify(made)), LAKE_FILES: JSON.stringify(JSON.stringify(lake)) },
     });
     const js = await scripts(''), by = Object.fromEntries(await Promise.all(Object.keys(ALONE).map(async (id) => [id, await scripts(id)])));
     for (const x of [js, ...Object.values(by)]) noEmpty(x.metafile.outputs);

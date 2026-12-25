@@ -61,8 +61,8 @@ export function DayFold({ title, label, open, onToggle, children }: Kids & { tit
 
 /* ---- leading out ---- */
 /** A button that opens something outside InFlite, or a file, beside it. `save` keeps a copy instead. */
-export const Out = ({ href, children, glyph, save, label }: Kids & { href: string; glyph?: GlyphName; save?: string; label?: string }) =>
-  <a class="i-btn" href={href} aria-label={label} {...(save === undefined ? { target: '_blank', rel: 'noopener noreferrer' } : { download: save })}>{glyph && <Glyph name={glyph} />}{children}</a>;
+export const Out = ({ href, children, glyph, save, label, kind }: Kids & { href: string; kind?: 'go'; glyph?: GlyphName; save?: string; label?: string }) =>
+  <a class="i-btn" href={href} data-kind={kind} aria-label={label} {...(save === undefined ? { target: '_blank', rel: 'noopener noreferrer' } : { download: save })}>{glyph && <Glyph name={glyph} />}{children}</a>;
 /** Names that open something, one after another in a sentence's place. `apart`: they stand by themselves, each large enough to press. */
 export const Links = ({ items, apart }: { items: { label: string; href: string; out?: boolean }[]; apart?: boolean }) => <p class="i-day-links" data-apart={apart || undefined}>{items.map((x, i) => <span key={x.href}><a href={x.href} {...(x.out ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{x.label}</a>{!apart && i < items.length - 1 ? ', ' : ''}</span>)}</p>;
 type Linked = { text: string; /** where an email address in it leads; without this it's left as words */ mailTo?: (address: string) => string };

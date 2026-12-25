@@ -12,7 +12,7 @@ import { NeedsConnection } from '../parts/state.tsx';
 import * as session from '../session.ts';
 
 export default function Allow({ params }: ScreenProps) { return params.qr ? <Device key={params.qr} id={params.qr} /> : <App />; }
-const done = <Button kind="go" wide href="/">Open Day</Button>;
+const done = <Button kind="go" wide href="/">Open Today</Button>;
 
 /* ---- a device of yours ---- */
 function Device({ id }: { id: string }) {

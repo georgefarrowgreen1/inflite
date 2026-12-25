@@ -30,7 +30,7 @@ test('from an invitation to a useful day, in the mock-up’s four steps', { time
   await title(q, 'Start your day'); await press(q, 'Say where home is'); await sheet(q).getByLabel('Find it').fill('Read'); await sheet(q).getByRole('button', { name: /^Reading/ }).click(); await q.getByRole('button', { name: /^Home: Reading/ }).waitFor();
   await press(q, 'Connect a calendar'); await fine(q, 'welcome-4-calendars'); await sheet(q).getByText('Calendar link').click(); await sheet(q).getByRole('textbox').first().fill('https://club.example/fixtures.ics'); await press(q, 'Connect this calendar'); await q.getByRole('button', { name: /^Calendar: Club fixtures/ }).waitFor();
   await press(q, 'Morning summary'); await sheet(q).getByRole('switch', { name: /Morning summary/ }).check(); await fine(q, 'welcome-4-morning'); await press(q, 'Done'); await q.getByRole('button', { name: /^Morning summary at 07:15/ }).waitFor(); await fine(q, 'welcome-4');
-  await press(q, 'Open Day'); await q.waitForFunction(() => location.pathname === '/' && !!document.querySelector('nav')); await still(q); assert.ok(Date.now() - t < 180_000, 'in under three minutes');
+  await press(q, 'Open Today'); await q.waitForFunction(() => location.pathname === '/' && !!document.querySelector('nav')); await still(q); assert.ok(Date.now() - t < 180_000, 'in under three minutes');
   const me = await q.evaluate(() => hands.data.me.value), spaces = await q.evaluate(async () => (await hands.data.call('spaces.list')).spaces.map((x) => x.name)); assert.deepEqual([me!.name, me!.home?.label, me!.morning, me!.has.recovery, me!.has.trusted], ['Uma Lind', 'Reading', '07:15', true, 1]); assert.ok(spaces.includes('Home')); assert.deepEqual(d.errors, []);
 });
 
@@ -68,7 +68,7 @@ const codeOn = (page: Page) => page.waitForFunction(() => (globalThis as { code?
 const numberOn = async (page: Page) => (await page.locator('b').filter({ hasText: /^\d\d$/ }).textContent())!;
 
 test('signing in is one touch, and goes on to where they were going', { timeout: 60_000 }, async () => {
-  const d = await joins('Yves'), q = d.page; await press(q, 'Do this later'); await press(q, 'Open Day'); await q.waitForFunction(() => !!document.querySelector('nav')); await q.goto('/settings'); await press(q, 'Sign out'); await title(q, 'Sign in to InFlite'); await fine(q, 'signin');
+  const d = await joins('Yves'), q = d.page; await press(q, 'Do this later'); await press(q, 'Open Today'); await q.waitForFunction(() => !!document.querySelector('nav')); await q.goto('/settings'); await press(q, 'Sign out'); await title(q, 'Sign in to InFlite'); await fine(q, 'signin');
   await q.goto('/settings/you'); await title(q, 'Sign in to InFlite'); await press(q, 'Sign in with a passkey'); await q.waitForFunction(() => location.pathname === '/settings/you'); await q.getByLabel('Your name').waitFor(); assert.equal(await q.evaluate(() => hands.session.keyState.value), 'open'); assert.deepEqual(d.errors, []);
   // (the older InFlite isn't here, so nobody's offered it; and when it can't be told whether it is, pressing that says so)
   const older = q.getByRole('button', { name: 'Carry on from the older InFlite' }); await q.goto('/settings'); await press(q, 'Sign out'); await title(q, 'Sign in to InFlite'); await older.waitFor({ state: 'detached' });
@@ -196,5 +196,5 @@ test('a copy of everything, and “This wasn’t me”', { timeout: 60_000 }, as
   const left = (await c.maya.ok('access.list', '/v2/access')).access; assert.deepEqual(left.filter((x) => x.kind === 'device').map((x) => x.here), [true]); assert.equal(left.filter((x) => x.kind === 'token' || x.kind === 'app').length, 0);
 });
 test('an account is asked to be deleted, once it’s been typed, and it’s said when', { timeout: 60_000 }, async () => {
-  const d = await joins('Quin'), q = d.page; await press(q, 'Do this later'); await press(q, 'Open Day'); await q.waitForFunction(() => !!document.querySelector('nav')); await open(q, '/settings/delete'); assert.ok(await q.getByRole('button', { name: 'Delete my account' }).isDisabled()); await q.getByRole('textbox').last().fill('Delete my account'); await press(q, 'Delete my account'); await title(q, /^Your account will be deleted on \d+ [A-Z][a-z]+( \d{4})?$/); assert.equal((await q.evaluate(() => fetch('/v2/me').then((r) => r.status))), 200, 'nothing’s gone yet');
+  const d = await joins('Quin'), q = d.page; await press(q, 'Do this later'); await press(q, 'Open Today'); await q.waitForFunction(() => !!document.querySelector('nav')); await open(q, '/settings/delete'); assert.ok(await q.getByRole('button', { name: 'Delete my account' }).isDisabled()); await q.getByRole('textbox').last().fill('Delete my account'); await press(q, 'Delete my account'); await title(q, /^Your account will be deleted on \d+ [A-Z][a-z]+( \d{4})?$/); assert.equal((await q.evaluate(() => fetch('/v2/me').then((r) => r.status))), 200, 'nothing’s gone yet');
 });

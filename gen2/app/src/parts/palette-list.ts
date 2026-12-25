@@ -23,7 +23,7 @@ export function offers({ mail, guest, owner, apps, spaces }: Can): Offer[] {
     ...ADD.map(([add, a, glyph, also, first]): Offer => ({ key: `add ${add}`, group: 'Do', title: `Add ${a}`, glyph, also: `${also} new make create`, add, ...(first && { first }) })),
     ...(mail ? [{ key: 'write', group: 'Do', title: 'Write a mail', glyph: 'mail', also: 'letter email message new send', first: true, href: '/mail/new' } as const] : []),
     // (not `/`, which is whichever of the three was used last)
-    to('Day', '/day', 'day', 'today home', true), to('Week', '/week', 'day', 'calendar'), to('Month', '/month', 'day', 'calendar'), to('People', '/people', 'people', 'chats messages contacts', true), to('Library', '/library', 'library', 'everything', true), to('Ask', '/ask', 'chat', 'hive question', true),
+    to('Today', '/day', 'day', 'day home', true), to('Week', '/week', 'day', 'calendar'), to('Month', '/month', 'day', 'calendar'), to('People', '/people', 'people', 'chats messages contacts', true), to('Library', '/library', 'library', 'everything', true), to('Ask', '/ask', 'chat', 'hive question', true),
     ...every.map((id) => to(APPS[id]![0], `/${id}`, APPS[id]![1], APPS[id]![2], apps.includes(id) || undefined)), ...spaces.map((s) => to(s.name, `/space/${encodeURIComponent(s.id)}`, 'people', 'space shared', true)),
     to('Notes', '/library?kind=note', 'note'), to('Lists', '/library?kind=list', 'list'), to('Files', '/library?kind=file', 'file', 'photos documents'), to('Trips', '/library?kind=trip', 'trip'), to('Routes', '/library?kind=route', 'route'), to('Rain map', '/weather/map', 'rain', 'weather radar'),
     to('Bin', '/bin', 'bin', 'removed deleted'), to('Settings', '/settings', 'gear', 'preferences', true),

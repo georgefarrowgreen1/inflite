@@ -13,8 +13,8 @@ test('beside a day is what’s on now, or else what’s next', () => {
   assert.equal(nextOf(days, W, T, at_('07:00'), all)?.id, 'walk', 'another day begins with its own'); assert.equal(nextOf(days, T, W, at_('12:00', W), all)?.id, 'dentist', 'and so does one that’s over'); assert.equal(nextOf([], T, T, at_('07:00'), all), undefined);
 });
 test('what’s beside a list isn’t an address: only a wide screen has it, and an open item takes its place', () => {
-  at.value = look('/'); beside.value = { of: '/', href: '/item/itm_1' }; roomy.value = false; assert.equal(besideNow(), null); roomy.value = true; assert.equal(besideNow(), '/item/itm_1');
-  at.value = look('/item/itm_2', '/'); assert.equal(besideNow(), null); at.value = look('/people'); assert.equal(besideNow(), null, 'it was another list’s'); at.value = look('/weather'); beside.value = { of: '/weather', href: '/weather/map' }; assert.equal(besideNow(), null, 'an app has both columns');
+  at.value = look('/library'); beside.value = { of: '/library', href: '/item/itm_1' }; roomy.value = false; assert.equal(besideNow(), null); roomy.value = true; assert.equal(besideNow(), '/item/itm_1');
+  at.value = look('/item/itm_2', '/library'); assert.equal(besideNow(), null); at.value = look('/people'); assert.equal(besideNow(), null, 'it was another list’s'); at.value = look('/weather'); beside.value = { of: '/weather', href: '/weather/map' }; assert.equal(besideNow(), null, 'an app has both columns'); at.value = look('/'); beside.value = { of: '/', href: '/item/itm_1' }; assert.equal(besideNow(), null, 'and so has today');
   assert.deepEqual(['/item/x', '/people/x', '/people/chat/x', '/note/x', '/mail/x', '/library/folder/x', '/ask/plan/x', '/space/x'].map(opensBeside), [true, true, true, true, true, false, false, false]);
 });
 test('what someone’s looking through stays, and an hour after they stop it follows the clock again', () => {

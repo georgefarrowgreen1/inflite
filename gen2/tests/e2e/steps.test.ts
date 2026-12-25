@@ -23,7 +23,7 @@ test('an invitation: Back from the name is the invitation, what was typed is kep
   // (opened again half way, it goes on from there)
   await p.reload(); await title(p, 'What should people call you?'); await p.getByLabel('Your name').fill('Una'); await press(p, 'Create account'); await title(p, 'Choose a way back in'); assert.equal((await addresses(p)).filter((u) => u.includes(code)).length, 0, 'the invitation has gone from the history');
   await back(p); await path(p, '/'); await p.waitForFunction(() => hands.data.state.value === 'in'); await still(p); assert.equal(new URL(p.url()).pathname, '/'); assert.equal(await accounts(), n + 1);
-  await forward(p); await title(p, 'Choose a way back in'); await press(p, 'Do this later'); await title(p, 'Start your day'); await back(p); await title(p, 'Choose a way back in'); await press(p, 'Do this later'); await press(p, 'Open Day'); await path(p, '/'); await still(p);
+  await forward(p); await title(p, 'Choose a way back in'); await press(p, 'Do this later'); await title(p, 'Start your day'); await back(p); await title(p, 'Choose a way back in'); await press(p, 'Do this later'); await press(p, 'Open Today'); await path(p, '/'); await still(p);
   await back(p); await path(p, '/about'); assert.equal(await accounts(), n + 1); assert.deepEqual(d.errors, []); await d.close();
 });
 test('a recovery key that’s on the screen stays there whatever’s pressed, and is never shown again after', { timeout: 90_000 }, async () => {

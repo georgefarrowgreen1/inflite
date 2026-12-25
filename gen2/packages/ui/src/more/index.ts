@@ -3,7 +3,7 @@
 // tools/lint-design.mjs reads these files too. The second group is here ahead of what goes in it, so that this file stays as it is
 // while each is filled. Every part is shown in every state in ../../gallery/, in a file of the same name.
 export * from './parts.tsx';
-export * from './day.tsx';
+export * from './day.tsx'; export * from './today.tsx';
 export * from './b1.tsx';
 export * from './weather.tsx'; export * from './weather-map.tsx';
 export * from './chat.tsx';

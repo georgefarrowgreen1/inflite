@@ -95,7 +95,7 @@ export function Menu({ label, glyph = 'more', items, title }: { label: string; g
 
 /* the frame */
 export type Place = 'day' | 'people' | 'library' | 'ask';
-export const places: { id: Place; label: string; href: string }[] = [{ id: 'day', label: 'Day', href: '/' }, { id: 'people', label: 'People', href: '/people' }, { id: 'library', label: 'Library', href: '/library' }, { id: 'ask', label: 'Ask', href: '/ask' }];
+export const places: { id: Place; label: string; href: string }[] = [{ id: 'day', label: 'Today', href: '/' }, { id: 'people', label: 'People', href: '/people' }, { id: 'library', label: 'Library', href: '/library' }, { id: 'ask', label: 'Ask', href: '/ask' }];
 export interface SideLink { label: string; href: string; on?: boolean; /** for an app by itself: what it's marked with, and what's at its end */ glyph?: GlyphName; end?: string }
 /** Closes the open item by key: from anywhere inside it but words being written, or when nothing has the focus, as when it was the first thing opened. A sheet
  *  over it has Escape to itself, though what had the focus in there may have gone. */

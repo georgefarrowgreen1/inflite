@@ -51,14 +51,14 @@ export function wordsOf(s: Stage, c: Crossing, zone: string, now: number): { tit
     case 'differs': return { title: 'These don’t match yet', says: ['So it can’t be switched. Nothing has changed there or here.', ...c.waiting ? ['InFlite is trying again by itself.'] : []] };
     case 'switching': return { title: 'Switching', says: ['It takes a moment.'] };
     case 'here': return finished(c) ? { title: `Moved on ${day(c.switched ?? c.direct!, zone, now)}`, says: ['The older InFlite keeps its copy as it was.'] } : !c.direct ? { title: 'New mail still arrives at the older InFlite', says: [c.old ? 'This InFlite has your mail, and fetches what comes there, a minute or so later.' : 'This InFlite has your mail, and fetches what comes there, a minute or so later. Nothing has come either way since the switch.'] }
-      : c.loud ? { title: loudSaid(c.loud), says: ['Your mail is here, and comes straight here.'] } : { title: 'Your Day is still catching up', says: ['Your mail is here, and comes straight here.'] };
+      : c.loud ? { title: loudSaid(c.loud), says: ['Your mail is here, and comes straight here.'] } : { title: 'Your calendar is still catching up', says: ['Your mail is here, and comes straight here.'] };
     case 'returning': return { title: 'Going back to the older InFlite', says: [`Taking what’s new back to the older InFlite${all?.here ? `: ${n(all.there)} of ${n(all.here)}` : ''}.`, 'You can close this page. It carries on by itself.'] };
     case 'returned': return { title: 'The older InFlite has your mail again', says: all?.here ? [!all.there ? 'It hasn’t read in what came since yet.' : `It has ${all.there < all.here ? `${n(all.there)} of the ${n(all.here)}` : all.here === 1 ? 'the one' : `all ${n(all.here)}`} that came or went since.`] : [] };
   }
 }
 /** The same in a word or two, for a row in Settings. */
 export function crossingShort(c: Crossing, m: Move | undefined, zone: string, now: number): string {
-  const s = stageOf(c, m); return s === 'here' ? c.direct && !c.loud && !c.told ? 'Your Day is still catching up' : wordsOf(s, c, zone, now).title : { offered: 'Ready to move', copying: 'Copying your mail', stopped: 'Needs a look', looking: 'Copying your mail', ready: 'Ready to switch', differs: 'Needs a look', switching: 'Switching', returning: 'Going back', returned: 'Kept in the older InFlite' }[s];
+  const s = stageOf(c, m); return s === 'here' ? c.direct && !c.loud && !c.told ? 'Your calendar is still catching up' : wordsOf(s, c, zone, now).title : { offered: 'Ready to move', copying: 'Copying your mail', stopped: 'Needs a look', looking: 'Copying your mail', ready: 'Ready to switch', differs: 'Needs a look', switching: 'Switching', returning: 'Going back', returned: 'Kept in the older InFlite' }[s];
 }
 
 /** All there is to do, and how each part of it stands. None once it's finished with, or on its way back. */
@@ -71,7 +71,7 @@ export function stepsOf(s: Stage, c: Crossing, m?: Move): Step[] {
     { id: 'switch', title: 'Switch to this InFlite', state: state(2, s === 'ready' ? undefined : 'now') },
     { id: 'rule', title: 'Have new mail come straight here', state: s === 'here' ? c.direct ? 'done' : 'stuck' : undefined },
     { id: 'quiet', title: 'Be told once, not twice', state: s === 'here' ? c.loud ? 'stuck' : 'done' : undefined },
-    { id: 'day', title: 'Bring your Day into line', state: s === 'here' ? c.told ? 'done' : 'now' : undefined }];
+    { id: 'day', title: 'Bring your calendar into line', state: s === 'here' ? c.told ? 'done' : 'now' : undefined }];
 }
 /** The numbers, those that differ apart from the rest. (What's in bytes is easier read as a size, unless that would hide what's different.) */
 export function numbersOf(c: Crossing): { differ: [string, string][]; alike: [string, string][] } {

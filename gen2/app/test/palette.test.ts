@@ -10,7 +10,7 @@ test('nobody’s offered what isn’t theirs', () => {
   const none = offers({ ...member, mail: false }); assert.ok(!none.some((o) => /mail/i.test(`${o.title} ${o.href}`)), 'nothing of Mail for someone who hasn’t got it'); assert.deepEqual(titles('letter', { ...member, mail: false }), []);
 });
 test('before anything’s typed there’s a little of each, with what’s pinned in its own order', () => {
-  const first = offers(owner).filter((o) => o.first).map((o) => o.title); assert.deepEqual(first, ['Add an event', 'Add a to-do', 'Add a note', 'Add a bill', 'Write a mail', 'Day', 'People', 'Library', 'Ask', 'Money', 'Weather', 'Ride club', 'Settings']);
+  const first = offers(owner).filter((o) => o.first).map((o) => o.title); assert.deepEqual(first, ['Add an event', 'Add a to-do', 'Add a note', 'Add a bill', 'Write a mail', 'Today', 'People', 'Library', 'Ask', 'Money', 'Weather', 'Ride club', 'Settings']);
   assert.ok(titles('fitness').includes('Fitness'), 'and what isn’t pinned can be found');
 });
 test('it’s found by its name first, and by other words for it', () => {

@@ -59,7 +59,7 @@ async function gather(db: D1Database, actor: Actor, spaces: string[], w: Window,
 /* ---- lines ---- */
 /** What a rule would like to do, waiting for a yes. */
 interface Offer { plan: string; title: string; step: { do: string; say?: string; target?: string; item?: Record<string, unknown>; patch?: { starts?: string | null }; args?: { starts?: unknown } } }
-export interface Look { actor: Actor; zone: string; now: number; today: string; spaces: Map<string, SpaceInfo>; people: Map<string, string>; hours: Hours; offers: Offer[] }
+export interface Look { actor: Actor; zone: string; now: number; today: string; spaces: Map<string, SpaceInfo>; /** first names */ people: Map<string, string>; hours: Hours; offers: Offer[] }
 const at = (s: string) => Date.parse(s);
 /** One sentence stands without its full stop; two or more have theirs. */
 const lines = (all: (string | undefined | null | false)[]) => { const s = all.filter((x): x is string => !!x && !!x.trim()); return s.length > 1 ? clip(s.map(sentence).join(' '), 200) : s[0] ? clip(/[.!?…] /.test(s[0]) ? s[0] : s[0].replace(/(?<![.…])\.$/, ''), 200) : undefined; };
@@ -97,6 +97,8 @@ function place(once: Once, day: string, w: Window, look: Look): Pick<Moment, 'sl
   return { slot: 'all-day', at: iso(once.starts), ...till, past, span: ends! < w.to ? `Until ${timeAt(look.zone, ends!)}` : `Until ${dayName(dayAt(look.zone, ends! - 1), day)}` };
 }
 const withPeople = (ids: string[] | undefined, look: Look) => { const n = (ids ?? []).flatMap((id) => look.people.get(id) ?? []); return n.length ? `with ${listOf(n.length > 3 ? [...n.slice(0, 2), count(n.length - 2, 'other')] : n)}` : ''; };
+/** What can be done about it from the day itself: who to tell, where to go, and whether its times are this person's to change. */
+const doing = (r: Row, look: Look): Pick<Moment, 'yours'> => r.owner === look.actor.account && r.space === look.actor.account && !r.repeats && canChange(r, look) ? { yours: r.version } : {};
 function offerFor(i: Item, look: Look): Action[] {
   const o = look.offers.find((x) => x.step.target === i.id); if (!o) return []; const to = o.step.patch?.starts ?? (typeof o.step.args?.starts === 'string' ? o.step.args.starts : null), t = to ? at(to) : NaN;
   if (Number.isNaN(t)) return [{ kind: 'approve', label: clip(o.title, 60), route: 'plans.approve', params: { id: o.plan } }];
@@ -109,7 +111,8 @@ function eventLine(r: Row, i: ItemOf<'event'>, once: Once, day: string, w: Windo
   const leave = i.data.leave && i.starts && once.starts !== undefined && !span ? once.starts - (at(i.starts) - at(i.data.leave)) : undefined, going = leave !== undefined && leave < once.starts! && !where.past && !why.strong?.includes(timeAt(look.zone, leave)) ? `Leave at ${timeAt(look.zone, leave)}` : undefined;
   const spot = i.data.location ? clip(i.data.location, 80) : '', who = withPeople(i.data.people, look), at2 = spot && who ? `${spot}, ${who}` : spot || cap(who);
   const main = [span, why.strong, going].filter(Boolean), detail = lines(main.length ? main : [at2 || firstLine(i.data.notes && textOf(i.data.notes)) || why.weak]);
-  return { ...b, ...where, title: i.title, ...(detail ? { detail } : {}), actions: [...b.actions, ...(canChange(r, look) && !where.past ? offerFor(i, look) : [])] };
+  const who2 = (i.data.people ?? []).flatMap((id) => { const name = look.people.get(id); return name ? [{ id, name }] : []; }).slice(0, 8);
+  return { ...b, ...where, title: i.title, ...(detail ? { detail } : {}), ...(leave !== undefined && leave < once.starts! ? { leave: iso(leave) } : {}), ...(i.data.location?.trim() ? { where: clip(i.data.location.trim(), 200) } : {}), ...(who2.length ? { with: who2 } : {}), ...doing(r, look), actions: [...b.actions, ...(canChange(r, look) && !where.past ? offerFor(i, look) : [])] };
 }
 const OUTSIDE = new Set(['ride', 'run', 'walk', 'other']);
 function activityLine(r: Row, i: ItemOf<'activity'>, once: Once, day: string, w: Window, look: Look): Moment {
@@ -118,7 +121,7 @@ function activityLine(r: Row, i: ItemOf<'activity'>, once: Once, day: string, w:
   const long = d.minutes ? lengthOf(d.minutes) : '', told = /\d\s?(min|h|hours?)\b/i.test(i.title), hours = d.indoor || !OUTSIDE.has(d.sport) || where.past ? [] : look.hours;
   const wx = why.strong ? null : once.starts !== undefined ? outdoors(hours, once.starts, ends ?? once.starts + HOUR, look.actor.units) : dryPart(hours, day, look);
   const detail = lines([span, why.strong, wx?.say, !why.strong && !wx && (d.effort && !i.title.toLowerCase().includes(d.effort.toLowerCase()) ? d.effort : why.weak)]);
-  return { ...b, ...where, title: long && !told ? `${i.title}, ${long}` : i.title, ...(detail ? { detail } : {}), actions: [...b.actions, ...(canChange(r, look) && !where.past ? offerFor(i, look) : [])] };
+  return { ...b, ...where, title: long && !told ? `${i.title}, ${long}` : i.title, ...(detail ? { detail } : {}), session: { sport: d.sport, indoor: !!d.indoor }, ...doing(r, look), actions: [...b.actions, ...(canChange(r, look) && !where.past ? offerFor(i, look) : [])] };
 }
 /** For a session with no time yet: how much of the day is dry. */
 function dryPart(hours: Hours, day: string, look: Look) { const from = Math.max(look.now, instantOn(look.zone, day, '07:00')), to = instantOn(look.zone, day, '20:00'); return from < to ? outdoors(hours, from, from + HOUR, look.actor.units) : null; }
@@ -139,7 +142,7 @@ function taskLine(r: Row, i: ItemOf<'task'>, day: string, look: Look): Moment | 
   // what's late, and what has no date, belongs to today
   if (on !== undefined && on >= look.today ? on !== day : day !== look.today) return null;
   const late = on !== undefined && on < day, detail = lines([why.strong, late ? dueSay(on, day, look) : note || (on && !timed ? onTheDay('Due', day, look) : why.weak)]), actions = [...b.actions, ...(canChange(r, look) ? [patch(i, 'done', 'Done', { done: iso(look.now) })] : [])];
-  return { ...b, ...(on !== undefined ? { due: on } : {}), ...(timed !== null && !late ? { slot: 'timed', at: iso(timed) } : { slot: 'to-do' }), title: i.title, ...(detail ? { detail } : {}), past: false, actions };
+  return { ...b, ...(on !== undefined ? { due: on } : {}), ...(timed !== null && !late ? { slot: 'timed', at: iso(timed) } : { slot: 'to-do' }), title: i.title, ...(detail ? { detail } : {}), ...(timed !== null && !late ? doing(r, look) : {}), past: false, actions };
 }
 /** What marking it paid does: a bill that comes again moves on to its next day, and one that doesn't is done with. Either way,
  *  what the others owe `by` for a shared one is put down. */
@@ -207,7 +210,7 @@ function offerLines(day: string, look: Look): Moment[] {
   return look.offers.flatMap((o): Moment[] => {
     const n = o.step.item as { type?: Moment['type']; title?: string; starts?: string; ends?: string; allDay?: string; data?: { due?: string } } | undefined; if (o.step.do !== 'create' || !n?.type || !n.title) return [];
     const t = n.starts ? at(n.starts) : null, on = t !== null ? dayAt(look.zone, t) : n.allDay ?? n.data?.due?.slice(0, 10); if (on !== day || (t !== null && t <= look.now)) return [];
-    return [{ id: o.plan, type: n.type, slot: t !== null ? 'timed' : n.type === 'task' || n.type === 'money' ? 'to-do' : 'all-day', ...(t !== null ? { at: iso(t) } : {}), ...(n.ends ? { until: iso(at(n.ends)) } : {}), title: clip(n.title, 500), detail: clip(o.title, 200), source: 'inflite', from: 'Suggested', space: 'me', past: false, actions: [{ kind: 'approve', label: 'Add to Day', route: 'plans.approve', params: { id: o.plan } }, { kind: 'dismiss', label: 'Not now', route: 'plans.dismiss', params: { id: o.plan } }] }];
+    return [{ id: o.plan, type: n.type, slot: t !== null ? 'timed' : n.type === 'task' || n.type === 'money' ? 'to-do' : 'all-day', ...(t !== null ? { at: iso(t) } : {}), ...(n.ends ? { until: iso(at(n.ends)) } : {}), title: clip(n.title, 500), detail: clip(o.title, 200), source: 'inflite', from: 'Suggested', space: 'me', past: false, actions: [{ kind: 'approve', label: 'Add to today', route: 'plans.approve', params: { id: o.plan } }, { kind: 'dismiss', label: 'Not now', route: 'plans.dismiss', params: { id: o.plan } }] }];
   });
 }
 
@@ -249,8 +252,8 @@ export async function makeDays(env: Env, actor: Actor, from: string, to: string,
     for (const r of rows.trips) add(r, (i) => i.type === 'trip' ? tripLines(r, i, day, d, look) : null);
     for (const r of rows.people) add(r, (i) => i.type === 'person' ? birthdayLine(r, i, day, look) : null);
     for (const r of rows.polls) add(r, (i) => i.type === 'event' && i.data.poll ? pollLines(r, i, day, d, look) : null);
-    const strip1 = wx && strip(wx.forecast, d.from, d.to, now, actor.units);
-    days.push({ date: day, zone, weather: wx && strip1 ? { place: wx.label, ...strip1 } : null, moments: order([...once(found), ...offerLines(day, look)], day, zone) });
+    const strip1 = wx && strip(wx.forecast, d.from, d.to, now, actor.units), whole = wx?.forecast.days.find((x) => x.date === day);
+    days.push({ date: day, zone, weather: wx && strip1 ? { place: wx.label, ...strip1, ...(whole ? { day: { sky: whole.sky, high: whole.high, low: whole.low, ...(whole.sunrise ? { sunrise: whole.sunrise } : {}), ...(whole.sunset ? { sunset: whole.sunset } : {}) } } : {}) } : null, moments: order([...once(found), ...offerLines(day, look)], day, zone) });
   }
   for (const source of bad) missing.push({ source, label: sourceName(source), message: 'Something from here couldn’t be read, so it isn’t shown.' });
   return { days, missing, look };

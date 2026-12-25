@@ -8,7 +8,7 @@ export function saidOf(a: Action, title: string): string {
   const it = `“${title}”`;
   switch (a.kind) {
     case 'done': return `${it} is done`; case 'pay': return `${it} is paid`; case 'undo': return a.route === 'items.change' ? `${it} is still to do` : 'Put back'; case 'move': return a.label.replace(/^Move\b/, 'Moved');
-    case 'vote': return a.label === 'I can' ? `You’ve said you can: ${title}` : `You’ve said you can’t: ${title}`; case 'dismiss': return 'Left as it is'; case 'approve': return a.route === 'items.settle' ? `${it} is settled` : a.label === 'Add to Day' ? `${it} is in your day` : 'Done'; default: return 'Done';
+    case 'vote': return a.label === 'I can' ? `You’ve said you can: ${title}` : `You’ve said you can’t: ${title}`; case 'dismiss': return 'Left as it is'; case 'approve': return a.route === 'items.settle' ? `${it} is settled` : /^Add to (Day|today)$/.test(a.label) ? `${it} is in your day` : 'Done'; default: return 'Done';
   }
 }
 const ended = (s: string) => { const t = s.trim(); return !t || /[.!?…”]$/.test(t) ? t : `${t}.`; };

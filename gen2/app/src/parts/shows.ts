@@ -1,4 +1,4 @@
-// What Day shows: which kinds of thing somebody has hidden from it, the order they've put them in, and what's said about both. It's Day's alone: Week,
+// What Today shows: which kinds of thing somebody has hidden from it, the order they've put them in, and what's said about both. It's Day's alone: Week,
 // Month, a space's calendar, search, Ask, the morning summary and notifications have everything. Pure.
 import type { DayKind, DayShows } from '@inflite/contract';
 import type { View } from './days.ts';
@@ -39,9 +39,3 @@ export const hidden = (c: DayShows): string => { const all = KINDS.filter((k) =>
 /* ---- what a fold says it has in it ---- */
 /** Its name in a list: one with a comma in it would read as two. */
 export const nameIn = (m: Pick<Moment, 'type' | 'title'>) => m.type === 'money' ? m.title.replace(/, (?=[^\d,]{0,5}[\d,.]+$)/, ' ') : m.type === 'activity' ? m.title.replace(/, [^,]*\d[^,]*$/, '') : m.title;
-/** What today has that's at no time of it, in their order: "Rain from 17:00. Tom away, Nan’s birthday and 2 more" */
-export function alsoSaid(say: string | undefined, all: Moment[], c: DayShows): string {
-  const by = placed(c), at = by.indexOf('weather'), few = all.length > 3 ? 2 : all.length, says: string[][] = [[], []]; all.slice(0, few).forEach((m) => { says[by.indexOf(kindOfLine(m) ?? 'whole') < at ? 0 : 1]!.push(nameIn(m)); });
-  if (all.length > few) (says[1]!.length ? says[1]! : says[0]!).push(`${all.length - few} more`); const [was, then] = says.map((x) => listOf(x)) as [string, string]; if (!say?.trim()) return listOf(says.flat());
-  return [was && `${was}.`, say.trim(), then].filter(Boolean).join(' ');
-}

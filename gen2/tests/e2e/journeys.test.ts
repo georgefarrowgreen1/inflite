@@ -14,8 +14,8 @@ after(async () => { await b?.close(); await s?.stop(); if (!process.env.SHOTS) r
 /* ---- hands ---- */
 const go = async (p: Page, to: string) => { await p.goto(to); await still(p); }, size = (p: Page, to: Size) => p.setViewportSize(SIZES[to]), button = (p: Page, name: string | RegExp) => p.getByRole('button', { name, exact: true }), press = (p: Page, name: string | RegExp) => button(p, name).last().click();
 const sheet = (p: Page) => p.getByRole('dialog'), pane = (p: Page) => p.locator('#pane'), title = (p: Page, name: string | RegExp) => p.getByRole('heading', { level: 1, name }).waitFor(), line = (p: Page, day: string, name: string) => p.locator(`[data-day="${day}"] .i-moment`, { hasText: name });
-/** A day that's still to come is a line until it's opened. */
-const unfold = async (p: Page, day: string) => { const x = p.locator(`[data-day="${day}"] .i-day-fold-h button`); await x.waitFor(); if (await x.getAttribute('aria-expanded') === 'false') await x.click(); };
+/** A day that's still to come, by itself, with all of it showing. */
+const unfold = async (p: Page, day: string) => { await go(p, `/day/${day}`); await p.locator(`[data-day="${day}"]`).waitFor(); const x = p.locator(`[data-day="${day}"] .i-day-fold-h button[aria-expanded="false"]`); if (await x.count()) await x.first().click(); };
 /** Photographed in both themes, with nothing wrong with it, and with no more than a sixth of a phone's height spent on getting about. */
 async function fine(p: Page, at: Size, name: string) { const { wrong, note } = await lookAt(p, at, name, out) as { wrong: string[]; note: { navigation?: number } }; assert.deepEqual(wrong, [], name); assert.ok((note.navigation ?? 0) <= 16, `${name}: navigation is ${note.navigation}% of a phone`); }
 async function until<T>(f: () => Promise<T>, good: (x: T) => boolean): Promise<T> { let x = await f(); for (let i = 0; i < 160 && !good(x); i++) { await new Promise((r) => setTimeout(r, 50)); x = await f(); } assert.ok(good(x), `it stayed as ${JSON.stringify(x)?.slice(0, 300)}`); return x; }
@@ -34,9 +34,9 @@ for (const [where, at] of BOTH) test(`an invitation becomes a useful Day in four
   await title(p, 'What should people call you?'); await p.getByLabel('Your name').fill(`Uma ${where}`); await press(p, 'Create account');
   await title(p, 'Choose a way back in'); await fine(p, at, 'join-3'); await press(p, 'Do this later');
   await title(p, 'Start your day'); await press(p, 'Say where home is'); await sheet(p).getByLabel('Find it').fill('Read'); await sheet(p).getByRole('button', { name: /^Reading/ }).click(); await button(p, /^Home: Reading/).waitFor();
-  await press(p, 'Connect a calendar'); await sheet(p).getByText('Calendar link').click(); await sheet(p).getByRole('textbox').first().fill('https://club.example/fixtures.ics'); await press(p, 'Connect this calendar'); await button(p, /^Calendar: Club fixtures/).waitFor(); await fine(p, at, 'join-4'); await press(p, 'Open Day'); await inside(p);
+  await press(p, 'Connect a calendar'); await sheet(p).getByText('Calendar link').click(); await sheet(p).getByRole('textbox').first().fill('https://club.example/fixtures.ics'); await press(p, 'Connect this calendar'); await button(p, /^Calendar: Club fixtures/).waitFor(); await fine(p, at, 'join-4'); await press(p, 'Open Today'); await inside(p);
   // (useful: the weather where they live, what the household has on, and their own calendar)
-  await p.locator('#main .i-day-fold-h button').first().click(); await p.locator('.i-wx').first().waitFor(); await unfold(p, addDays(today(), 1)); await line(p, addDays(today(), 1), 'Tom away').waitFor(); await unfold(p, addDays(today(), 3)); await line(p, addDays(today(), 3), 'Quiz night').waitFor(); await fine(p, at, 'join-day'); assert.deepEqual(d.errors, []);
+  await p.getByRole('region', { name: 'Now', exact: true }).getByRole('link', { name: /^Weather, / }).waitFor(); await fine(p, at, 'join-day'); await unfold(p, addDays(today(), 1)); await line(p, addDays(today(), 1), 'Tom away').waitFor(); await unfold(p, addDays(today(), 3)); await line(p, addDays(today(), 3), 'Quiz night').waitFor(); assert.deepEqual(d.errors, []);
   // (so that who's in the household is as it was for what comes next)
   await c.maya.ok('spaces.leave', `/v2/spaces/${c.ids.home}/members/${await p.evaluate(() => hands.data.me.value!.account)}`, { method: 'DELETE' });
 });
@@ -50,7 +50,7 @@ for (const [where, at, other] of [['a phone', 'phone', 'wide'], ['a wide screen'
 for (const [where, at] of BOTH) test(`the phone’s lost: the recovery key brings back even a sealed note, on ${where}`, { timeout: 60_000 }, async () => {
   const p = c.maya.device.page; await size(p, at); await go(p, '/settings/recovery'); await button(p, /^Make (one|a new one)$/).last().click(); await button(p, /^Make a (new|recovery) key$/).click(); const code = (await sheet(p).locator('code').textContent())!.trim(); await p.getByLabel('I’ve kept it somewhere safe').check(); await fine(p, at, 'lost-key'); await press(p, 'Use this key');
   const d = await fresh(at, '/signin'), q = d.page; await q.getByRole('link', { name: 'I can’t get in' }).click(); await press(q, /^A recovery key/); await q.getByLabel('Recovery key').fill(code); await press(q, 'Get back in'); await title(q, 'You’re back in'); await fine(q, at, 'lost-back');
-  await q.getByRole('link', { name: 'Open Day' }).click(); await inside(q); await go(q, `/note/${c.ids.sealed}`); await pane(q).getByText('the blue lamp from the market', { exact: false }).waitFor(); await fine(q, at, 'lost-sealed'); assert.deepEqual(d.errors, []);
+  await q.getByRole('link', { name: 'Open Today' }).click(); await inside(q); await go(q, `/note/${c.ids.sealed}`); await pane(q).getByText('the blue lamp from the market', { exact: false }).waitFor(); await fine(q, at, 'lost-sealed'); assert.deepEqual(d.errors, []);
 });
 
 /* ---- a day ---- */
@@ -63,7 +63,7 @@ for (const [where, at] of BOTH) test(`an event is made, moved, and put back, on 
 for (const [where, at] of BOTH) test(`a rule moves a ride out of the rain, Day says why, and Undo puts it back, on ${where}`, { timeout: 60_000 }, async () => {
   // (half an hour, so that there's room for it on her busy Saturday too, when that's tomorrow)
   const p = c.maya.device.page, day = addDays(today(), 1), starts = instantOn(ZONE, day, '17:00'), ride = await c.maya.make({ type: 'activity', title: `Gravel ride on ${where}`, starts, data: { sport: 'ride', planned: true, minutes: 30 } } as NewItem); await rules(c.maya); const moved = await get(ride.id); assert.notEqual(moved.starts, starts);
-  await size(p, at); await go(p, '/'); await unfold(p, day); const on = line(p, day, ride.title); await on.getByText('Moved from 17:00.', { exact: false }).waitFor(); assert.match(await on.innerText(), /Rain/); await on.scrollIntoViewIfNeeded(); await fine(p, at, 'rule-day'); await on.getByRole('link').first().click(); await pane(p).locator('.i-changed').getByRole('button', { name: 'Undo', exact: true }).click();
+  await size(p, at); await unfold(p, day); const on = line(p, day, ride.title); await on.getByText('Moved from 17:00.', { exact: false }).waitFor(); assert.match(await on.innerText(), /Rain/); await on.scrollIntoViewIfNeeded(); await fine(p, at, 'rule-day'); await on.getByRole('link').first().click(); await pane(p).locator('.i-changed').getByRole('button', { name: 'Undo', exact: true }).click();
   await until(() => get(ride.id), (x) => x.starts === starts); await rules(c.maya); assert.equal((await get(ride.id)).starts, starts, 'and it isn’t moved again'); await remove(c.maya, ride.id);
 });
 test('a list two people share keeps up in under a second, one on a phone and one on a wide screen', { timeout: 60_000 }, async () => {

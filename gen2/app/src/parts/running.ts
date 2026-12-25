@@ -13,7 +13,7 @@ export interface Clock { now: number; zone: string }
 /* ---- each part ---- */
 /** What each part is called to whoever uses it, and what they're without while it's down. */
 const PARTS: Record<string, { name: string; glyph: GlyphName; many?: true; without: string }> = {
-  web: { name: 'The app', glyph: 'bird', without: 'InFlite may not open.' }, identity: { name: 'Accounts', glyph: 'people', many: true, without: 'Nobody can sign in.' }, core: { name: 'Day and Library', glyph: 'library', many: true, without: 'Days, notes and files can’t be opened.' },
+  web: { name: 'The app', glyph: 'bird', without: 'InFlite may not open.' }, identity: { name: 'Accounts', glyph: 'people', many: true, without: 'Nobody can sign in.' }, core: { name: 'Today and Library', glyph: 'library', many: true, without: 'Days, notes and files can’t be opened.' },
   mail: { name: 'Mail', glyph: 'mail', without: 'Mail can’t be read or sent.' }, live: { name: 'Notifications and connections', glyph: 'bell', many: true, without: 'Nothing’s being sent to devices, or read from what’s connected.' }, routes: { name: 'The route planner', glyph: 'route', without: 'Rides can’t be planned.' }, chat: { name: 'Chats', glyph: 'chat', many: true, without: 'Messages can’t be sent, or new ones read.' },
 };
 const partOf = (service: string) => Object.hasOwn(PARTS, service) ? PARTS[service]! : { name: cap(service), glyph: 'status' as const, many: undefined, without: 'What it does will have to wait.' };

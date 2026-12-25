@@ -15,7 +15,7 @@ test('where it is: what mail says, and what’s been asked for and not begun', (
 test('after the switch, the first thing that’s wanted of them is said first, and it isn’t finished until nothing is', () => {
   const said = (x: Crossing) => wordsOf('here', x, Z, NOW).title, direct = '2027-03-09T14:32:00Z';
   assert.equal(said(on({ loud: 1 })), 'New mail still arrives at the older InFlite'); assert.match(wordsOf('here', on(), Z, NOW).says[0]!, /Nothing has come either way since the switch\.$/); assert.doesNotMatch(wordsOf('here', on({ old: direct }), Z, NOW).says[0]!, /either way/);
-  assert.equal(said(on({ direct, loud: 1 })), 'The older InFlite still notifies 1 device'); assert.equal(said(on({ direct, loud: 2, told: true })), 'The older InFlite still notifies 2 devices'); assert.equal(said(on({ direct })), 'Your Day is still catching up'); assert.equal(said(on({ direct, told: true })), 'Moved on 3 March');
+  assert.equal(said(on({ direct, loud: 1 })), 'The older InFlite still notifies 1 device'); assert.equal(said(on({ direct, loud: 2, told: true })), 'The older InFlite still notifies 2 devices'); assert.equal(said(on({ direct })), 'Your calendar is still catching up'); assert.equal(said(on({ direct, told: true })), 'Moved on 3 March');
   assert.deepEqual([on({ told: true }), on({ direct }), on({ direct, told: true, loud: 1 }), on({ direct, told: true })].map(finished), [false, false, false, true]);
 });
 test('since when, and how long ago the last came by the old way', () => {

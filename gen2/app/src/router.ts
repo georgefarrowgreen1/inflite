@@ -33,7 +33,8 @@ interface Way {
 const ofFitness = (at: string, is: string, title: string, list?: string): Way => ({ at: `/fitness${at}`, screen: 'fitness', title, params: { is }, ...(list ? { beside: `/fitness/${list}`, own: true } : { wide: true }) });
 /** `:name` is one part, `*name` is the rest. The first that fits. */
 export const ways: Way[] = [
-  { at: '/', screen: 'day', title: 'Day', place: 'day' }, { at: '/day', screen: 'day', title: 'Day', place: 'day' }, { at: '/day/:date', screen: 'day', title: 'Day', place: 'day' }, { at: '/new', screen: 'day', title: 'Day', place: 'day', params: { new: 'yes' } }, { at: '/new/:type', screen: 'day', title: 'Day', place: 'day', params: { new: 'yes' } },
+  // (today is a page as wide as there's room for; any other day is a list, with what's opened beside it)
+  ...['/', '/day'].map((at): Way => ({ at, screen: 'day', title: 'Today', place: 'day', wide: true })), { at: '/day/:date', screen: 'day', title: 'Today', place: 'day' }, ...['/new', '/new/:type'].map((at): Way => ({ at, screen: 'day', title: 'Today', place: 'day', wide: true, params: { new: 'yes' } })),
   ...(['week', 'month'] as const).flatMap((x): Way[] => ['', '/:date'].map((on) => ({ at: `/${x}${on}`, screen: x, title: x === 'week' ? 'Week' : 'Month', place: 'day', wide: true }))),
   { at: '/item/:id', screen: 'item', title: 'Item', beside: '/' },
   { at: '/people', screen: 'people', title: 'People', place: 'people' }, { at: '/people/mail/:thread', screen: 'mail', title: 'Mail', beside: '/people' },

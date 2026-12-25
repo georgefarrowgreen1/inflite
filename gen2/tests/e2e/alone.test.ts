@@ -31,7 +31,7 @@ const asMaya = (d: Device, who = maya) => d.context.addCookies([{ name: '__Host-
 test('its address is the weather, signed out, and nothing of the rest of InFlite is there', { timeout: 60_000 }, () => someone(async (p, d) => {
   const asked: string[] = []; d.context.on('request', (r) => asked.push(new URL(r.url()).pathname)); await p.goto('/'); await p.getByText('Where do you want the weather for?').waitFor();
   assert.equal(new URL(p.url()).pathname, '/weather'); assert.equal(await p.title(), 'Weather'); await p.goto('/weather?lat=51.45&lon=-0.97&label=Reading'); await seen(p); assert.equal(await p.title(), 'Weather in Reading · Weather'); assert.equal(await p.locator('.i-dock').count(), 0); assert.ok(await link(p, 'Open InFlite').first().isVisible());
-  assert.equal(await link(p, 'Open InFlite').first().getAttribute('href'), `${a.own}/`); for (const x of ['Day', 'People', 'Library', 'Ask']) assert.equal(await link(p, x).count(), 0, x);
+  assert.equal(await link(p, 'Open InFlite').first().getAttribute('href'), `${a.own}/`); for (const x of ['Today', 'People', 'Library', 'Ask']) assert.equal(await link(p, x).count(), 0, x);
   assert.deepEqual(asked.filter((x) => /^\/v2\/(chat|mail|spaces|day|items)/.test(x)), []); await shot(p, 'out-phone');
 }, PHONE));
 test('an address people had for the older Weather still means what it did', { timeout: 60_000 }, () => someone(async (p) => {
@@ -229,7 +229,7 @@ test('whoever has only an older sign-in is sent to InFlite to carry on, as it ca
 }, PHONE));
 test('whoever Weather sent to InFlite to carry on ends with a way back to it, and nobody’s ever sent anywhere else', { timeout: 90_000 }, async () => {
   const d = await device(a.browser, a.at(a.home), { ignoreHTTPSErrors: true, ...PHONE, extraHTTPHeaders: { 'cf-connecting-ip': '203.0.113.201' } }), p = d.page; try {
-    await join(d, await s.invite(), 'Moss'); for (const odd of ['https://elsewhere.example', '//elsewhere.example', 'mail']) { await p.goto(`${a.home}/signin?for=${encodeURIComponent(odd)}`); await p.getByRole('button', { name: 'Open Day' }).waitFor(); }
+    await join(d, await s.invite(), 'Moss'); for (const odd of ['https://elsewhere.example', '//elsewhere.example', 'mail']) { await p.goto(`${a.home}/signin?for=${encodeURIComponent(odd)}`); await p.getByRole('button', { name: 'Open Today' }).waitFor(); }
     await p.goto(`${a.home}/signin?for=weather`); await p.getByRole('button', { name: 'Back to Weather' }).click(); await p.waitForURL(`${its}/signin`); await p.getByRole('button', { name: 'Sign in with a passkey', exact: true }).click(); await p.waitForURL((u) => u.origin === its && u.pathname === '/weather'); assert.deepEqual(d.errors, []);
   } finally { await d.close(); }
 });

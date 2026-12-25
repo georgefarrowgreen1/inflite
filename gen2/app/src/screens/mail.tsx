@@ -17,7 +17,7 @@ export default function Mail({ params, query, pane }: ScreenProps) {
   const { may, of } = useMailAccess(); useOpened('mail', !!params.thread);
   // (the first InFlite's Mail names a conversation after a #, where no server ever sees it)
   useEffect(() => { const old = pane ? null : /^#thread=([\w-]{1,64})$/.exec(location.hash)?.[1]; if (old) go(`/mail/${old.startsWith('g1_') ? old : `g1_${old}`}`, { replace: true }); }, []);
-  if (me.value?.role === 'guest') return <Stack>{!pane && <Title title="Mail" end={<Me />} />}<Empty title="Mail is for members">You’re a guest here, so there’s no inbox to show. What’s shared with you is in your Day and your spaces.</Empty></Stack>;
+  if (me.value?.role === 'guest') return <Stack>{!pane && <Title title="Mail" end={<Me />} />}<Empty title="Mail is for members">You’re a guest here, so there’s no inbox to show. What’s shared with you is in Today and your spaces.</Empty></Stack>;
   if (!may) return <Stack>{!pane && <Title title="Mail" end={<Me />} />}{may === false ? <NoMail /> : <Ready of={of} what="Mail" lines={6}>{() => null}</Ready>}</Stack>;
   if (params.new) return <New query={query} />;
   if (params.thread) return <Conversation id={params.thread} />;

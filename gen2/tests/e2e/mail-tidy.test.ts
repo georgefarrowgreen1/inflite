@@ -99,7 +99,7 @@ test('what was found says it’s been added, however late this device hears of i
     const x = await r.fetch(), got = await x.json() as { spaces: { items: { title: string; ref?: string; source?: string }[] }[] }; const one = got.spaces.flatMap((q) => q.items).find((i) => i.title === 'Service'); if (one) { held++; Object.assign(one, { source: 'mail', ref: 'booking:b1' }); await slow; } await r.fulfill({ response: x, json: got });
   });
   await p.evaluate(async (at) => { await hands.data.call('items.make', { body: { type: 'event', title: 'Service', starts: at, data: {} } as never }); }, t); await until(() => held, (x) => x > 0);
-  await go('/mail/t_booking'); await pane().getByText('Service, 9 January at 09:30').waitFor(); await p.waitForTimeout(1500); assert.equal(await pane().getByText('Added to Day from this message').count(), 0); arrive(); await pane().getByText('Added to Day from this message').waitFor();
+  await go('/mail/t_booking'); await pane().getByText('Service, 9 January at 09:30').waitFor(); await p.waitForTimeout(1500); assert.equal(await pane().getByText('Added to your calendar from this message').count(), 0); arrive(); await pane().getByText('Added to your calendar from this message').waitFor();
 });
 test('nobody’s answered: asked for, said while it waits, and let go', { timeout: 60_000 }, async () => {
   await go('/mail/t_quote'); await button('More', pane()).tap(); await item('Tell me if nobody answers').tap(); await sheet().getByText('In 3 days').waitFor(); await shot('chase'); await sheet().getByText('In 3 days').tap(); await pane().getByText(/^You’ll be told on \w+ if nobody answers\.$/).waitFor(); await until(() => m.of('t_quote').row.waits, (x) => !!x); await shot('waiting');

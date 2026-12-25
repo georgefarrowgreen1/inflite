@@ -22,7 +22,7 @@ test('only what’s next has buttons, and a to-do with a time keeps Done', () =>
 });
 test('a to-do is ticked, a bill is ticked when it’s paid, and what’s only somewhere to go isn’t', () => {
   assert.equal(d.tickOf(line('Call Nan'))?.kind, 'done'); assert.equal(d.tickOf(line('Water bill', undefined, { actions: [undo, pay] }))?.kind, 'pay');
-  for (const actions of [[], [undo], [{ kind: 'approve', label: 'Add to Day', route: 'plans.approve' }, { kind: 'dismiss', label: 'Not now', route: 'plans.dismiss' }]]) assert.equal(d.tickOf(line('Vote: Sunday ride', undefined, { actions })), undefined);
+  for (const actions of [[], [undo], [{ kind: 'approve', label: 'Add to today', route: 'plans.approve' }, { kind: 'dismiss', label: 'Not now', route: 'plans.dismiss' }]]) assert.equal(d.tickOf(line('Vote: Sunday ride', undefined, { actions })), undefined);
 });
 test('what this device has ticked stays ticked for as long as its line’s still there', () => {
   const at = '2026-12-21T13:05:00.000Z', tick = { ...done, body: { version: 3, data: { done: at } } }, paid = { ...pay, body: { version: 3, data: { paid: at } } }, moved = { ...pay, body: { version: 3, data: { due: '2027-01-21', paid: null } } }, has = (a: object, data?: object) => d.tickedHere(a as Moment['actions'][number], data && { data } as never);
