@@ -74,7 +74,7 @@ test('a list two people share keeps up in under a second, one on a phone and one
 });
 for (const [where, at] of BOTH) test(`a bill is paid from Day, on ${where}`, { timeout: 60_000 }, async () => {
   const p = c.maya.device.page; await size(p, at); await go(p, '/'); await p.getByRole('checkbox', { name: /^Water bill/ }).first().click(); await p.getByText(/^“Water bill.*” is paid$/).waitFor(); await fine(p, at, 'bill-paid'); await until(() => get(c.ids.water), (x) => x.type === 'money' && !!x.data.paid);
-  await go(p, '/money'); await p.getByText('Subscriptions', { exact: true }).first().waitFor(); assert.equal(await button(p, /^Mark paid: Water bill/).count(), 0); await fine(p, at, 'bill-money'); await c.maya.ok('items.change', `/v2/items/${c.ids.water}`, { method: 'PATCH', body: { version: (await get(c.ids.water)).version, data: { paid: null } } });
+  await go(p, '/money'); await p.getByText('Altogether', { exact: true }).first().waitFor(); assert.equal(await button(p, /^Mark paid: Water bill/).count(), 0); await fine(p, at, 'bill-money'); await c.maya.ok('items.change', `/v2/items/${c.ids.water}`, { method: 'PATCH', body: { version: (await get(c.ids.water)).version, data: { paid: null } } });
 });
 
 /* ---- one request, and post ---- */
