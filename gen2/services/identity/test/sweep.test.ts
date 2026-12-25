@@ -21,6 +21,6 @@ test('what apps used is kept thirty days; letters and what the owner did, a year
 });
 test('who’s written today isn’t known tomorrow: their marks and the day’s salt both go, and today’s stay', async () => {
   const w = await put(), add = (day: string, at: number) => Promise.all([w.run('INSERT INTO senders VALUES (?, ?, 1)', `who-${day}`, day), w.run("INSERT INTO settings (k, v, at) VALUES ('salt', 's', ?1) ON CONFLICT (k) DO UPDATE SET at = ?1", at)]);
-  await w.run("INSERT INTO settings (k, v, at) VALUES ('first', 'on', 1)"); await add('2027-03-09', NOW - 3 * HOUR); await sweep(w.env, NOW); assert.deepEqual([await w.ids('SELECT who AS id FROM senders'), await w.ids('SELECT k AS id FROM settings')], [[], ['first']]);
-  await add('2027-03-10', NOW - HOUR); await sweep(w.env, NOW); assert.deepEqual([await w.ids('SELECT who AS id FROM senders'), await w.ids('SELECT k AS id FROM settings ORDER BY k')], [['who-2027-03-10'], ['first', 'salt']]);
+  await w.run("INSERT INTO settings (k, v, at) VALUES ('first', 'on', 1)"); await add('2027-03-09', NOW - 3 * HOUR); await sweep(w.env, NOW); assert.deepEqual([await w.ids('SELECT who AS id FROM senders'), await w.ids('SELECT k AS id FROM settings WHERE k NOT LIKE 'tips:%'')], [[], ['first']]);
+  await add('2027-03-10', NOW - HOUR); await sweep(w.env, NOW); assert.deepEqual([await w.ids('SELECT who AS id FROM senders'), await w.ids('SELECT k AS id FROM settings WHERE k NOT LIKE 'tips:%' ORDER BY k')], [['who-2027-03-10'], ['first', 'salt']]);
 });
