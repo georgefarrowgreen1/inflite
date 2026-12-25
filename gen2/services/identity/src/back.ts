@@ -42,6 +42,10 @@ const unsaid = (ids: string) => `DELETE FROM notices WHERE account = ?1 AND tag 
 export const endBacks = (db: D1Database, account: string, now: number) => [
   db.prepare(unsaid('SELECT id FROM backs WHERE account = ?1')).bind(account), db.prepare(`UPDATE backs AS b SET stopped = ?2 WHERE account = ?1 AND ${GOING('b', '?2')}`).bind(account, now),
 ];
+/** Those made for account ?1 since `since` let nobody in: they were sent to an address that wasn't theirs. (Not said to be stopped, or whoever runs InFlite couldn't send another) */
+export const missent = (db: D1Database, account: string, since: number) => [
+  db.prepare(unsaid("SELECT id FROM backs WHERE account = ?1 AND by <> 'key' AND created >= ?2")).bind(account, since), db.prepare("UPDATE backs SET hash = '' WHERE account = ?1 AND by <> 'key' AND created >= ?2 AND used IS NULL").bind(account, since),
+];
 /** A time as it's said to someone: “Friday at 14:02”, where they are. */
 export function whenFor(at: number, zone: string): string { const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { ...o, timeZone: zone }).format(at); return `${f({ weekday: 'long' })} at ${f({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}`; }
 
