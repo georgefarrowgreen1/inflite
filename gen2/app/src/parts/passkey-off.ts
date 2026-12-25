@@ -12,7 +12,8 @@ export function usersOf(all: Way[], passkey: string): Users {
 /** Which of those go with it. */
 export interface Going { used: boolean; rest: boolean }
 const goingOf = (u: Users, g: Going) => [...g.used ? u.used : [], ...g.rest ? u.rest : []];
-export const actSaid = (act: string, u: Users, g: Going): string => { const all = goingOf(u, g); return !all.length ? act : `${act} and sign out ${all.length === 1 ? 'a device' : count(all.length, 'device')}`; };
+/** What its button does, in few enough words for a small phone with large ones. */
+export const actSaid = (act: string, u: Users, g: Going): string => { const n = goingOf(u, g).length; return n ? `Remove and sign out ${n}` : act; };
 /** One's called by its name, unless there are several or two go by the same one. */
 export const named = (all: Way[]) => all.length > 3 || new Set(all.map((w) => w.name)).size < all.length ? count(all.length, 'device') : listOf(all.map((w) => w.name));
 
