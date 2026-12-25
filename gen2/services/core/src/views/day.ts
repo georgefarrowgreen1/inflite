@@ -121,7 +121,9 @@ function activityLine(r: Row, i: ItemOf<'activity'>, once: Once, day: string, w:
 }
 /** For a session with no time yet: how much of the day is dry. */
 function dryPart(hours: Hours, day: string, look: Look) { const from = Math.max(look.now, instantOn(look.zone, day, '07:00')), to = instantOn(look.zone, day, '20:00'); return from < to ? outdoors(hours, from, from + HOUR, look.actor.units) : null; }
-const dueSay = (due: string, day: string) => due === day ? 'Due today' : due < day ? `Was due ${/^\d/.test(dayName(due, day)) ? 'on ' : ''}${dayName(due, day)}` : `Due ${dayName(due, day)}`;
+/** On the day itself. (A day that's looked at before it comes, or after, isn't today) */
+const onTheDay = (word: 'Due' | 'Renews', day: string, look: Look) => day === look.today ? `${word} today` : word;
+const dueSay = (due: string, day: string, look: Look) => due === day ? onTheDay('Due', day, look) : due < day ? `Was due ${/^\d/.test(dayName(due, day)) ? 'on ' : ''}${dayName(due, day)}` : `Due ${dayName(due, day)}`;
 /** The occurrence someone still has to do or pay: for a repeat, the first not yet covered by the last time it was. */
 export function current(due: string, repeat: Repeat | undefined, settled: string | undefined, how: Short): string | null {
   if (!settled) return due; if (!repeat) return null; let last = due; if (settled <= due) return nextDay(repeat, due, due, how);
@@ -134,7 +136,7 @@ function taskLine(r: Row, i: ItemOf<'task'>, day: string, look: Look): Moment | 
   if (on !== undefined && i.data.repeat && day > on && day > look.today && nextDay(i.data.repeat, on, addDays(day, -1), shortOf(r)) === day) return { ...b, id: `${i.id}@${day}`, ...(timed === null ? { slot: 'to-do' } : { slot: 'timed', at: iso(instantOn(look.zone, day, timeAt(look.zone, timed))) }), title: i.title, ...(note ? { detail: note } : {}), past: false, actions: [] };
   // what's late, and what has no date, belongs to today
   if (on !== undefined && on >= look.today ? on !== day : day !== look.today) return null;
-  const late = on !== undefined && on < day, detail = lines([why.strong, late ? dueSay(on, day) : note || (on && !timed ? 'Due today' : why.weak)]), actions = [...b.actions, ...(canChange(r, look) ? [patch(i, 'done', 'Done', { done: iso(look.now) })] : [])];
+  const late = on !== undefined && on < day, detail = lines([why.strong, late ? dueSay(on, day, look) : note || (on && !timed ? onTheDay('Due', day, look) : why.weak)]), actions = [...b.actions, ...(canChange(r, look) ? [patch(i, 'done', 'Done', { done: iso(look.now) })] : [])];
   return { ...b, ...(timed !== null && !late ? { slot: 'timed', at: iso(timed) } : { slot: 'to-do' }), title: i.title, ...(detail ? { detail } : {}), past: false, actions };
 }
 /** What marking it paid does: a bill that comes again moves on to its next day, and one that doesn't is done with. Either way,
@@ -155,12 +157,12 @@ function moneyLine(r: Row, i: ItemOf<'money'>, day: string, look: Look): Moment 
   if (paidOn === day && d.kind === 'bill') return { ...b, slot: 'all-day', title, detail: 'Paid', past: true };
   if (!d.due) return null; const due = current(d.due, d.repeat, paidOn, shortOf(r)); if (!due) return null;
   if (d.kind === 'subscription') {
-    for (let x: string | null = due; x && x <= day; x = d.repeat ? nextDay(d.repeat, d.due, x < addDays(day, -1) ? addDays(day, -1) : x, shortOf(r)) : null) if (x === day) return { ...b, slot: 'all-day', title, detail: 'Renews today', past: day < look.today };
+    for (let x: string | null = due; x && x <= day; x = d.repeat ? nextDay(d.repeat, d.due, x < addDays(day, -1) ? addDays(day, -1) : x, shortOf(r)) : null) if (x === day) return { ...b, slot: 'all-day', title, detail: onTheDay('Renews', day, look), past: day < look.today };
     return null;
   }
   // On its day; and today, if it's due tomorrow or up to a fortnight late. (Past that it was paid some other way, or never will be.)
-  const now = day === look.today, late = due < day; if (day < look.today || !(due === day || (now && due === addDays(day, 1)) || (now && late && daysFrom(due, day) <= 14))) return repeatsOn(i, due, day, r) ? { ...b, slot: 'all-day', title, detail: 'Due today', past: day < look.today } : null;
-  return { ...b, slot: 'to-do', title, detail: lines([reason(r, i).strong, dueSay(due, day)])!, past: false, actions: [...b.actions, ...(payable(r, i) && look.spaces.get(r.space)?.edit ? [payAction(i, due, look.now, shortOf(r), { who: look.actor.account, on: look.today })] : [])] };
+  const now = day === look.today, late = due < day; if (day < look.today || !(due === day || (now && due === addDays(day, 1)) || (now && late && daysFrom(due, day) <= 14))) return repeatsOn(i, due, day, r) ? { ...b, slot: 'all-day', title, detail: onTheDay('Due', day, look), past: day < look.today } : null;
+  return { ...b, slot: 'to-do', title, detail: lines([reason(r, i).strong, dueSay(due, day, look)])!, past: false, actions: [...b.actions, ...(payable(r, i) && look.spaces.get(r.space)?.edit ? [payAction(i, due, look.now, shortOf(r), { who: look.actor.account, on: look.today })] : [])] };
 }
 /** Further on, a repeating bill is still worth seeing on its days. */
 const repeatsOn = (i: ItemOf<'money'>, due: string, day: string, r: Row) => !!i.data.repeat && day > due && nextDay(i.data.repeat, i.data.due!, addDays(day, -1), shortOf(r)) === day;

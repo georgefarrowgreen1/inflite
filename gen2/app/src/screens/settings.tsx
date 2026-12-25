@@ -8,7 +8,7 @@ import { at, useBeside, useTitle, type ScreenProps } from '../router.ts';
 import { isOpen } from '../parts/item.tsx';
 import { Trouble, useDoing } from '../parts/doing.tsx';
 import { faceOf, faceless } from '../parts/faces.ts';
-import { connected, hurtSaid, lostBy, lostTitle } from '../parts/getting-in.ts';
+import { connected, hurtSaid, linksOf, lostBy, lostTitle } from '../parts/getting-in.ts';
 import type { Lost } from '../parts/half.ts';
 import { inApp, usePhone } from '../parts/in-app.ts';
 import { useMayMail } from '../parts/may-mail.tsx';
@@ -56,15 +56,15 @@ const SECTIONS: Record<string, { title: string; of: Section | null; lead?: strin
 };
 export default function Settings({ params, query, pane }: ScreenProps) { return pane ? <Part name={params.section ?? ''} query={query} /> : <List />; }
 function Part({ name, query }: { name: string; query: Record<string, string> }) {
-  const who = me.value, found = Object.hasOwn(SECTIONS, name) ? SECTIONS[name] : undefined, s = found && (!found.only || who && found.only(who)) ? found : undefined; useTitle(s?.own ? null : s?.of ? s.title : 'Settings'); if (!s?.of) return <Gone what="That setting" href="/settings" back="Go to Settings" />;
+  const who = me.value, found = Object.hasOwn(SECTIONS, name) ? SECTIONS[name] : undefined, s = found && (!found.only || who && found.only(who)) ? found : undefined; useTitle(s?.own ? null : s?.of ? s.title : 'Settings'); if (!s?.of) return <Gone what="That setting" href="/settings" back="Go to Settings" why="They’re all in the list." />;
   if (name === 'spaces' && query.space) return <OneSpace key={query.space} id={query.space} />; const Of = s.of; return s.own ? <Of key={name} query={query} /> : <Detail title={s.title} lead={s.lead}><Of key={name} query={query} /></Detail>;
 }
 
 const LOOKS = { auto: 'Follows your device', light: 'Light', dark: 'Dark' };
 function List() {
   // (with more room Settings is in the list of places, and so is the way out of it)
-  useBeside('/settings/you'); const narrow = useNarrow(), who = me.value, here = at.value.path.split('?')[0]!, guest = who?.role === 'guest', mails = useMayMail(), live = useRoute('connections.list', who && !guest ? {} : null, { fresh: 60e3 }).data?.connections, [leaving, leave] = useState<Lost | null>(null), [reporting, report] = useState(false), doing = useDoing(), moved = useMoved(!!who), mail = useMail(mails), room = useStorage(!!who), running = useRunning(who?.role === 'owner'), people = usePeople(who?.role === 'owner'), chats = useChats(!!who), fitness = useFitness(!!who && !guest), { state } = useNotifying(), unwritten = useUnwritten(); if (!who) return null;
-  const out = (anyway = false) => void doing.run(async () => { const left = await (await load(() => import('../session.ts'))).leave(anyway); if (left) leave(left); }), hurt = hurtSaid(live ?? []), on = live?.filter(connected) ?? [], ways = [who.has.recovery && 'a recovery key', who.has.trusted > 0 && `${count(who.has.trusted, 'person', 'people')} you trust`].filter(Boolean);
+  useBeside('/settings/you'); const narrow = useNarrow(), who = me.value, here = at.value.path.split('?')[0]!, guest = who?.role === 'guest', mails = useMayMail(), live = linksOf(useRoute('connections.list', who && !guest ? {} : null, { fresh: 60e3 }).data?.connections ?? [], who?.has.older), [leaving, leave] = useState<Lost | null>(null), [reporting, report] = useState(false), doing = useDoing(), moved = useMoved(!!who), mail = useMail(mails), room = useStorage(!!who), running = useRunning(who?.role === 'owner'), people = usePeople(who?.role === 'owner'), chats = useChats(!!who), fitness = useFitness(!!who && !guest), { state } = useNotifying(), unwritten = useUnwritten(); if (!who) return null;
+  const out = (anyway = false) => void doing.run(async () => { const left = await (await load(() => import('../session.ts'))).leave(anyway); if (left) leave(left); }), hurt = hurtSaid(live), on = live.filter(connected), ways = [who.has.recovery && 'a recovery key', who.has.trusted > 0 && `${count(who.has.trusted, 'person', 'people')} you trust`].filter(Boolean);
   return <><Title title="Settings" back={narrow ? { label: 'Back to Day', href: '/' } : undefined} /><Stack gap={2}><MovedLine /><Setup on="settings" />
     <Rows><Row lead={<Avatar id={who.account} name={who.name} src={faceOf(who.account)} hue="navy" />} title={who.name} detail={faceless(who.account) ? 'Add a photo' : [who.email, who.home?.label].filter(Boolean).join(', ') || 'Your name, home and time zone'} href="/settings/you" on={isOpen('/settings/you')} /></Rows>
     {inApp() && <Rows><To here={here} to="iphone" glyph="gear" title="This iPhone" detail={guest ? 'Notifications' : 'Widgets, sharing, notifications and Health'} /></Rows>}

@@ -7,7 +7,7 @@
 .i-fitness-route [data-part="end"] { fill: var(--ink); }
 
 /* (as large as a tile, among tiles) */
-.i-fitness-mark { flex: none; width: 38px; height: 38px; padding: 5px; border-radius: var(--s3); background: var(--quiet); display: block; } .i-pane .i-ls .i-fitness-mark, .i-li[data-on] .i-fitness-mark { background: var(--surface); }
+.i-fitness-mark { flex: none; width: 38px; height: 38px; padding: 5px; border-radius: var(--s3); background: var(--quiet); display: block; } :is(.i-pane, .i-sheet) .i-ls .i-fitness-mark, .i-li[data-on] .i-fitness-mark { background: var(--surface); }
 .i-fitness-mark svg { display: block; width: 100%; height: 100%; overflow: visible; } .i-fitness-mark path { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 
 .i-fitness-day { padding: var(--s3) 0; border-top: 1px solid var(--line); }

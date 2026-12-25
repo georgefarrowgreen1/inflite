@@ -73,8 +73,12 @@ const named = (all: string[]) => listOf(all.map((t) => NAMES[t] ?? t));
 export function mayDo(c: Pick<Connection, 'reads' | 'writes' | 'name' | 'signIn' | 'kind'>): string[] {
   // (a mailbox is never changed by an item, but by what's read and archived: ../../../connectors/imap.ts, `mark`)
   if (c.kind === 'mail') return ['Reads mail, and sends what you write from it.', 'While it’s kept in step, what you read and archive here is read and archived there, and the other way round.', 'Never deletes anything there. Later, Spam and the Bin stay in InFlite.'];
-  return [c.reads.length ? `${c.signIn === 'key' ? 'Sends' : 'Reads'} ${named(c.reads)}.` : '', c.writes.length ? `Changes ${named(c.writes)} there when you change them here.` : `Never changes anything in ${c.name}.`].filter(Boolean);
+  return [c.reads.length ? `${c.signIn === 'key' ? 'Sends' : 'Reads'} ${named(c.reads)}.` : '', c.writes.length ? `Changes ${named(c.writes)} there when you change them here.` : 'Never changes anything there.'].filter(Boolean);
 }
+/** What's read from the older InFlite is only a connection to somebody who had things there. Somebody new has nothing in it, and never heard of it. */
+export const linksOf = <C extends Pick<Connection, 'kind'>>(all: C[], older: unknown): C[] => older ? all : all.filter((c) => c.kind !== 'inflite');
+/** The same, of what can get in. */
+export const waysOf = <W extends Pick<Way, 'id'>>(all: W[], older: unknown): W[] => older ? all : all.filter((w) => !w.id.startsWith('connection:gen1-'));
 export const connected = (c: Pick<Connection, 'state'>) => c.state !== 'off' && c.state !== 'soon';
 /** What's wrong with one of them, for Settings' own list: one that needs its owner first, and one that's only not answering isn't said to. */
 export const hurtSaid = (all: Pick<Connection, 'state' | 'name'>[]): string => { const by = (s: Connection['state']) => all.find((c) => c.state === s)?.name, out = by('signed-out'), down = by('failing'); return out ? `${out} needs you` : down ? `${down} isn’t answering` : ''; };

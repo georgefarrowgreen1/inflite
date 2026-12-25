@@ -4,7 +4,7 @@ import { useState } from 'preact/hooks';
 import { Banner, Beside, Button, Card, Checklist, Choice, Figure, Figures, Fold, Label, Line, Progress, ReadChart, Row, Rows, Scale, Stack, Text, Waiting, WeekStrip, minutesSaid, say, type Step } from '@inflite/ui';
 import type { AnswerOf, Check, FitBrief, Fitness, Session } from '@inflite/contract';
 import { changes, me, online } from '../../data.ts'; import type { ScreenProps } from '../../router.ts';
-import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx'; import { FELT_ENDS, usedOf } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { Failed, NeedsConnection, Older } from '../../parts/state.tsx';
+import { linksOf } from '../../parts/getting-in.ts'; import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx'; import { FELT_ENDS, usedOf } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { Failed, NeedsConnection, Older } from '../../parts/state.tsx';
 import { addDays, cap, count, dateName, dayName, daysFrom, distance, listOf, timeAt, weekdayName } from '../../parts/words.ts';
 import { DoneRow, Large, OlderAstra, Start, whenSize } from './bits.tsx'; import { Asked, type Ask } from './change.tsx'; import { felt, move, tell, useBests, useFitness, useForm, useLately, useSources, useTraining, waits } from './reads.ts'; import { Left } from './left.tsx'; import { Offered } from './offered.tsx'; import { Top } from './top.tsx';
 import { asNow, bestSaid, comingSaid, formSaid, lateOf, linesOf, load, matchSaid, mondayOf, nextSaid, nightSaid, sendSaid, signed, sinceSaid, stateSaid, stoppedOf, stripOf, todayOf, trainers, weekSums } from './week.ts';
@@ -16,7 +16,7 @@ const Overview: ComponentType<ScreenProps> = () => {
   if (!d) return <Stack gap={4}><Top on="today" />{f.error && !f.waiting ? <Failed error={f.error} what="Your training" onRetry={() => { void f.refresh(); }} /> : <Beside side={<><Waiting lines={4} label="Loading your form" /><Waiting lines={3} label="Loading what you did lately" /></>}><Waiting lines={5} label="Loading today" /><Waiting lines={4} label="Loading your week" /></Beside>}</Stack>;
   // (nothing connected, planned or recorded: the ways to begin are the whole of the page. They stay until something's come in, each ticked once it's done)
   const on = all ? trainers(all).on.length > 0 : false, week = w.data ? linesOf(w.data, zone, today, changes.value) : [], done = lately.data && lateOf(lately.data.activities, week, zone, Infinity), late = done?.slice(0, 3), began = d.count > 0 || !!late?.length, plain = d.settings.plan.is === 'none', nothing = !began && plain && !on && !d.next && !d.today.session, coming = all && comingSaid(all, d.count, d.waiting), stopped = all ? stoppedOf(all) : [];
-  const begin = !began && <Begin on={on} plan={!plain} ready={(!!all || !!sources.error) && !lately.waiting && !w.waiting} />;
+  const begin = !began && <Begin from={all} on={on} plan={!plain} ready={(!!all || !!sources.error) && !lately.waiting && !w.waiting} />;
   return <Stack gap={4}><Top on="today" detail={detail} /><Older of={f} /><Left /><Offered />
     {stopped.map((s) => <Banner key={s.id} action={<Button href={`/settings/connections/${s.id}`}>{s.todo}</Button>}>{s.say}</Banner>)}{coming && <Banner>{coming}</Banner>}
     {nothing ? begin : <Beside side={<><Form f={d} today={today} /><NextRace race={d.race} today={today} /><Lately of={lately} all={late} /><Sources of={all} /></>}>
@@ -27,9 +27,11 @@ const Overview: ComponentType<ScreenProps> = () => {
 export default Overview;
 
 /* ---- the first time ---- */
-function Begin({ on, plan, ready }: { on: boolean; plan: boolean; ready: boolean }) {
+function Begin({ from, on, plan, ready }: { from?: Connections; on: boolean; plan: boolean; ready: boolean }) {
   if (!ready) return <Waiting lines={4} />; const step = (id: string, title: string, detail: string, href: string, done?: boolean): Step => ({ id, title, detail, href, state: done ? 'done' : undefined });
-  return <Checklist title="Your training, in one place" detail="Any of these is enough to begin with." items={[step('bring', 'Bring in what you’ve done', 'From Garmin, Strava, Apple Health on an iPhone, or files you have', '/fitness/sources', on), step('plan', 'Say when you can train', 'InFlite makes a plan that fits your week, and changes it as you go', '/fitness/plan/new', plan), step('record', 'Record one now', 'With this phone or computer, and any sensors you have', '/fitness/record')]} />;
+  // (one that can't be connected here yet isn't offered)
+  const names = from ? Object.values(trainers(linksOf(from, false))).flat().map((c) => c.name) : [];
+  return <Checklist title="Your training, in one place" detail="Any of these is enough to begin with." items={[step('bring', 'Bring in what you’ve done', `From ${names.length ? names.join(', ') : 'a watch or an app you use'}, or files you have`, '/fitness/sources', on), step('plan', 'Say when you can train', 'InFlite makes a plan that fits your week, and changes it as you go', '/fitness/plan/new', plan), step('record', 'Record one now', 'With this phone or computer, and any sensors you have', '/fitness/record')]} />;
 }
 
 /* ---- today ---- */

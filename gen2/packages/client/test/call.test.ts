@@ -23,6 +23,11 @@ test('an error keeps what came with it, and one that isn’t ours never shows it
   await assert.rejects(answers(...[1, 2].map(() => new Response('<h1>Bad gateway</h1>', { status: 502 }))).call('me.get'), (e: CallFailed) => e.code === 'busy' && !/gateway/i.test(e.message));
   await assert.rejects(answers(new Response('<h1>Sign in to the wifi</h1>')).call('me.get'), (e: CallFailed) => e.code === 'offline');
 });
+test('an address that can’t be anything’s is of something that isn’t here, and only that is', async () => {
+  const no = (code: string, field?: string) => answers(json({ error: { code, message: 'That request isn’t right.', field } }, 400)), codeOf = (p: Promise<unknown>) => p.then(() => 'fine', (e: CallFailed) => e.code), id = { params: { id: 'nope' } };
+  assert.equal(await codeOf(no('bad_request', 'id').call('people.get', id)), 'not_found'); assert.equal(await codeOf(no('bad_request', 'on').call('people.get', id)), 'bad_request'); assert.equal(await codeOf(no('bad_request').call('people.get', id)), 'bad_request');
+  assert.equal(await codeOf(no('cannot', 'id').call('people.get', id)), 'cannot'); assert.equal(await codeOf(no('bad_request', 'id').call('journal.undo', id)), 'bad_request', 'nor a change that was sent');
+});
 test('a read that went wrong there is asked once more by itself, a second or two later; a write never is', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] }); const settle = async () => { for (let i = 0; i < 9; i++) await new Promise((r) => setImmediate(r)); }, wait = async (ms: number) => { await settle(); t.mock.timers.tick(ms); await settle(); }, no = (status: number) => status === 502 ? new Response('<h1>Bad gateway</h1>', { status }) : json({ error: { code: status === 500 ? 'broken' : 'busy' } }, status), codeOf = (p: Promise<unknown>) => p.then(() => 'fine', (e: CallFailed) => e.code);
   for (const status of [500, 502, 503]) { const a = answers(no(status), json({ name: 'Maya' })), got = codeOf(a.call('me.get')); await wait(999); assert.equal(a.sent.length, 1, `${status}: not at once`); await wait(1001); assert.equal(a.sent.length, 2); assert.equal(await got, 'fine'); assert.deepEqual(a.reached, [true]); }

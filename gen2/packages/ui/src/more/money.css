@@ -8,7 +8,7 @@
 .i-li .i-step { justify-items: end; }
 .i-step-in { display: flex; align-items: center; max-width: 100%; background: var(--btn); border-radius: var(--r-pill); }
 :is(.i-card, .i-li, .i-sheet) .i-step-in { background: var(--quiet); }
-.i-pane :is(.i-card, .i-ls) .i-step-in { background: var(--surface); }
+:is(.i-pane, .i-sheet) :is(.i-card, .i-ls) .i-step-in { background: var(--surface); }
 .i-step .i-round { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .i-step [aria-disabled="true"] { opacity: .4; cursor: default; }
 .i-step-n { min-width: 0; padding-inline: var(--s1); display: grid; align-items: center; justify-items: center; min-height: var(--tap); font-size: var(--t4); font-weight: var(--bold); font-variant-numeric: tabular-nums; color: var(--ink); text-align: center; cursor: text; border-radius: var(--s3); }

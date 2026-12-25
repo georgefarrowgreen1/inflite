@@ -2,11 +2,11 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { AnswerOf } from '@inflite/contract';
 import { Button, Detail, Label, Row, Rows, Sheet, Stack, Text, say } from '@inflite/ui';
-import { call, confirmThen, load, refresh, useRoute } from '../data.ts';
+import { call, confirmThen, load, me, refresh, useRoute } from '../data.ts';
 import { useTitle, type ScreenProps } from '../router.ts';
 import { Trouble, useDoing } from '../parts/doing.tsx';
 import { Ender } from '../parts/ender.tsx';
-import { groupsOf, usedSaid, type Way } from '../parts/getting-in.ts';
+import { groupsOf, usedSaid, waysOf, type Way } from '../parts/getting-in.ts';
 import { HelpAsked, LettingIn } from '../parts/help-asked.tsx';
 import { useNow } from '../parts/now.ts';
 import { whenSaid } from '../parts/said.ts';
@@ -22,7 +22,7 @@ export default function Access(_: ScreenProps) {
   const others = async () => { const r = await doing.run(() => confirmThen(() => call('signout.others'))); if (r.ok) { await again(); say(`${count(r.got.ended, 'device')} signed out`); } };
   return <Detail title="What can get in" lead="Everything that can reach your account. If you don’t know what something is, end it.">
     <HelpAsked /><LiveOnly of={all} what="This list" lines={5}>{({ access, recent, held }) => <Stack><LettingIn of={held} />
-      {groupsOf(access).map((g) => <div key={g.label}><Label end={g.label === 'Devices' && g.ways.length > 1 && <Button kind="plain" disabled={!!doing.busy} onClick={() => { void others(); }}>Sign out the others</Button>}>{g.label}</Label><Rows>{g.ways.map((w) => <Row key={w.id} wrap title={w.name} detail={[which(w).replace(/\. $/, ''), w.detail !== 'Passkey' && w.detail, w.id !== 'gen1' && usedSaid(w, now, zone)].filter(Boolean).join('. ')} onOpen={() => set(w)} />)}</Rows></div>)}
+      {groupsOf(waysOf(access, me.value?.has.older)).map((g) => <div key={g.label}><Label end={g.label === 'Devices' && g.ways.length > 1 && <Button kind="plain" disabled={!!doing.busy} onClick={() => { void others(); }}>Sign out the others</Button>}>{g.label}</Label><Rows>{g.ways.map((w) => <Row key={w.id} wrap title={w.name} detail={[which(w).replace(/\. $/, ''), w.detail !== 'Passkey' && w.detail, w.id !== 'gen1' && usedSaid(w, now, zone)].filter(Boolean).join('. ')} onOpen={() => set(w)} />)}</Rows></div>)}
       <Trouble of={doing.error} /><NeedsConnection>Ending something needs a connection.</NeedsConnection>
       <div><Label>Something you don’t recognise?</Label><Stack gap={3}><Text tone="mut" size={2}>End everything but this device in one go, then replace your account key.</Text><Button kind="bad" wide onClick={() => notMe(true)}>This wasn’t me</Button></Stack></div>
       {recent.length > 0 && <div><Label>Lately</Label><Rows>{(few ? recent.slice(0, 6) : recent).map((e, i) => <Row key={`${e.at}${i}`} wrap title={e.say} detail={cap(`${whenSaid(e.at, zone, now)}${e.where ? `, near ${e.where}` : ''}`)} />)}</Rows>{few && recent.length > 6 && <Button kind="plain" onClick={() => less(false)}>{`Show all ${recent.length}`}</Button>}</div>}</Stack>}</LiveOnly>

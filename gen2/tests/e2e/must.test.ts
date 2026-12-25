@@ -97,6 +97,19 @@ test('what hasn’t come says it’s on its way and never that there’s none, a
   await p.goto(`${HOME}/fitness`); await says(p, 'Your training is on its way'); await p.waitForLoadState('networkidle'); assert.equal(await p.getByText(/Nothing planned or done|can be brought here/).count(), 0); await seen(p, 'must-fitness');
   await p.goto(`${HOME}/`); await says(p, 'Your diary is on its way'); await p.goto(`${HOME}/people`); await says(p, 'The people you know are on their way'); await p.goto(`${HOME}/settings/moved`); await says(p, 'Moving your files here'); await back(p, 'each of them');
 });
+test('files on their way are said to be over what’s in the Library already, once, and never where they aren’t looked for', { timeout: 60_000 }, async (t) => {
+  const note = { id: 'itm_a', type: 'document', title: 'Boiler', kind: 'note', space: 'me', updated: AT }, w = world(must(undefined, { show: false }), { does: { 'GET /v2/library': () => ({ items: [note], next: null, pinned: [] }), 'GET /v2/items/itm_a': () => [404, 'not_found', 'That isn’t here.'] } }), p = await at(t, w, '/library'), over = p.locator('.i-banner', { hasText: 'Your files are on their way.' });
+  await over.waitFor(); await says(p, 'Boiler'); assert.equal(await over.count(), 1); assert.equal(await over.getByRole('link', { name: 'See how it’s going' }).getAttribute('href'), '/settings/bring'); await seen(p, 'must-library-some');
+  await p.goto(`${HOME}/library?kind=file`); await over.waitFor(); await p.goto(`${HOME}/library?kind=note`); await says(p, 'Boiler'); assert.equal(await over.count(), 0);
+  // (stopped for want of them, that's what's said: never both)
+  tell(w, must([move('files', 'stuck', [{ needs: 'switch', note: 'Two files couldn’t be read there.' }])], { show: false })); await p.goto(`${HOME}/library`); await says(p, 'Some of your files couldn’t be brought from the older InFlite.'); assert.equal(await over.count(), 0);
+  tell(w, must([move('files', 'moved')], { show: false })); await p.goto(`${HOME}/library`); await says(p, 'Boiler'); await p.waitForLoadState('networkidle'); assert.equal(await p.locator('.i-banner').count(), 0);
+});
+test('somebody new isn’t told they’re connected to the older InFlite’s apps, and somebody who came from it is', { timeout: 60_000 }, async (t) => {
+  const links = [{ id: 'gen1-notes', name: 'InFlite Notes', kind: 'inflite', state: 'failing' }, { id: 'garmin', name: 'Garmin', kind: 'rides', state: 'on' }], access = [{ id: 'connection:gen1-notes', kind: 'connection', name: 'InFlite Notes', created: AT }, { id: 'connection:garmin', kind: 'connection', name: 'Garmin', created: AT }], does = { 'GET /v2/access': () => ({ access, recent: [] }) };
+  for (const [who, told] of [[NEW, 0], [{}, 1]] as const) { const p = await at(t, world({ moves: [] }, { who, links, does }), '/settings'), named = p.getByText('InFlite Notes'); await says(p, told ? 'InFlite Notes isn’t answering' : 'Garmin'); assert.equal(await named.count(), told);
+    for (const path of ['connections', 'access']) { await p.goto(`${HOME}/settings/${path}`); await pane(p).getByText('Garmin').first().waitFor(); assert.equal(await pane(p).getByText('InFlite Notes').count(), told, path); } }
+});
 test('Strava can’t be connected here yet, so nobody’s asked to: their rides are said to go on coming', { timeout: 60_000 }, async (t) => {
   const links = [{ id: 'garmin', name: 'Garmin', kind: 'rides', state: 'off' }, { id: 'strava', name: 'Strava', kind: 'rides', state: 'soon' }], p = await at(t, world(must(ALL.map((id) => move(id, 'moved')), { show: false }), { links }), '/settings/bring'); await says(p, 'Connect Garmin, if you use it'); await says(p, 'If you have Strava in the older InFlite, your rides from it go on coming here through that.'); assert.equal(await p.getByText('Connect Strava').count(), 0); await seen(p, 'must-rides');
 });

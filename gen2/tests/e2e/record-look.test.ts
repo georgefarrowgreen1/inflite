@@ -77,6 +77,11 @@ test('before a start, when it isn’t all well: a weak signal, none yet, locatio
   const lost = await open({ ready: [knows, () => { const real = navigator.geolocation; Object.defineProperty(navigator, 'geolocation', { value: { watchPosition: () => 1, clearWatch: () => real }, configurable: true }); indexedDB.open = () => { throw new DOMException('no', 'SecurityError'); }; }], missing: ['/v2/items/itm_way', '/v2/fitness/sessions/ses_gone'] }), r = await lost.tab('/fitness/record?route=itm_way&session=ses_gone'); await says(r, 'Finding you'); await says(r, 'You can start now. Distance starts when InFlite finds you.'); await says(r, /This window forgets everything when it’s closed/); assert.equal(await r.getByText('That one’s gone').count(), 2); assert.deepEqual((await lookAt(r, 'phone', 'before-lost', out)).wrong, []); await lost.done();
 });
 
+test('with words twice the size on the smallest phone, what’s before a start can still be reached over Start', { timeout: 60_000 }, async () => {
+  const { tab, done } = await open({ ready: [bluetooth] }), p = await tab('/fitness/record'); await says(p, /^Keep this screen on/); await p.setViewportSize({ width: 320, height: 640 }); await p.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  const foot = (await p.locator('.i-ride-foot').boundingBox())!; assert.ok(foot.height < 640 / 4, `the foot takes ${Math.round(foot.height)} of 640`); await done();
+});
+
 test('on a phone, nothing that’s said before a start is cut off, whatever’s followed and whatever isn’t here yet', { timeout: 90_000 }, async () => {
   const cut = async (p: Page) => { const all: unknown[] = []; for (const width of [320, 390]) { await p.setViewportSize({ width, height: 844 }); all.push(...await p.locator('.i-li :is(p, b)').evaluateAll((all, width) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => `${width}: ${e.textContent}`), width)); } return all; }, had = [planned.workout.name, WAY.title];
   try { planned.workout = { ...planned.workout, name: 'Threshold, 3 by 10' }; WAY.title = 'Round the moor by Fenwick';

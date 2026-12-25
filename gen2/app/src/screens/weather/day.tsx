@@ -1,6 +1,6 @@
 // The hours and the days, and one day by itself beside the rest.
 import { useState } from 'preact/hooks';
-import { Banner, Button, Card, Choice, Detail, Facts, Fold, Glyph, Label, Range, ReadChart, ReadTable, Row, Rows, Stack, Text, Waiting } from '@inflite/ui';
+import { Banner, Button, Card, Choice, Detail, Empty, Facts, Fold, Glyph, Label, Range, ReadChart, ReadTable, Row, Rows, Stack, Text, Waiting } from '@inflite/ui';
 import { online, useRoute } from '../../data.ts';
 import { closePane, go, useTitle, type ScreenProps } from '../../router.ts';
 import { useNow } from '../../parts/now.ts';
@@ -25,7 +25,7 @@ export const daylight = (d: Pick<Day, 'sunrise' | 'sunset'>, zone: string) => d.
 /* ---- one day ---- */
 export function OneDay({ params, query }: ScreenProps) {
   const u = units.value, { now } = useNow(), day = params.day!, good = isDay(day), kept = useKept(), { spot } = useSpot(query, kept.all), all = useRoute('weather.get', good ? asking(spot, u) : null), its = useRoute('weather.get', good ? asking(spot, u, day) : null), f = its.data ?? all.data, today = f ? dayAt(f.zone, now) : '', d = f?.days.find((x) => x.date === day); useTitle(f && good ? `${dayName(day, today)} in ${f.place}` : null);
-  if (!good) return <Gone what="That day" href="/weather" back="See the weather" />; if (!f) return its.error && !its.waiting ? <Failed error={its.error} what="This day" onRetry={() => { void its.refresh(); }} /> : <Waiting lines={5} label="Opening the day" />;
+  if (!good) return <Gone what="That day" href="/weather" back="See the weather" why="Choose one of the days ahead." />; if (!f) return its.error?.code === 'cannot' && !its.waiting ? <Empty title="Where do you want the weather for?" action={<Button href="/weather">Choose a place</Button>}>Once there’s a place, the days ahead are here.</Empty> : its.error && !its.waiting ? <Failed error={its.error} what="This day" onRetry={() => { void its.refresh(); }} /> : <Waiting lines={5} label="Opening the day" />;
   if (!d) return <Detail title={dayName(day, today)} actions={<Button onClick={closePane}>See the days there are</Button>}><Text>{day < today ? 'That day has passed.' : 'That’s further off than a forecast goes. It covers about two weeks.'}</Text></Detail>;
   const turn = (n: number) => { const to = addDays(day, n), there = f.days.some((x) => x.date === to); return there ? () => go(spotHref(spot ?? {}, to), { replace: true }) : null; }, before = turn(-1), after = turn(1), sun = daylight(d, f.zone), moon = moonOn(day);
   const facts: [string, string][] = [['Temperature', `${warmth(d.low, u)} to ${warmth(d.high, u)}`], ['Rain', `${d.mm > 0 ? wet(d.mm, u) : 'None'}${d.chance === undefined ? '' : `, ${d.chance}% chance`}`], ['Wind', `Up to ${speed(d.wind, u)}${d.dir === undefined ? '' : `, mostly from ${wayOf(d.dir)}`}${d.gust === undefined ? '' : `. Gusts of ${speed(d.gust, u)}`}`],
