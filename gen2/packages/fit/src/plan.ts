@@ -3,6 +3,7 @@
 import { DAY, PLANS, compose, dailyStress, fitness, flatten, ftpSeen, layOut, measure, nightOf, readinessOf, rhythm2Plan, rhythmPlan, session, workoutById, workoutOf, type Act, type AnyWorkout, type By, type Feel, type Level, type Night, type NightRead, type Objective, type PlanDay, type Prescription, type Rhythm2Input, type Step, type StepKind, type Workout } from './gen1.js';
 import type { Sport } from './load.ts';
 import type { Used } from './numbers.ts';
+import { speedOf, timed } from './timed.ts';
 import { dayOf, wallOf } from './wall.ts';
 
 export interface SessionStep { kind: StepKind; secs?: number; metres?: number; from: number; to?: number; cad?: [number, number]; name?: string; note?: string }
@@ -38,12 +39,10 @@ const MEANS: [string, string][] = [['A conservative first session; tell Rhythm h
 const plainly = (say: string) => MEANS.reduce((t, [theirs, ours]) => t.replace(theirs, ours), say.replaceAll("'", '’'));
 
 /* ---- workouts ---- */
-/** Metres or seconds, as the engines want paces: metres a second at threshold. (Their own numbers, for someone who hasn't said.) */
-const pace = (sport: string, n: Used) => sport === 'run' ? 1000 / (n.run || 260) : sport === 'swim' ? 100 / (n.swim || 108) : 4;
 const HARD: { [kind: string]: boolean | undefined } = { 'Sweet spot': true, Threshold: true, 'VO₂ max': true, Anaerobic: true, Sprint: true, Durability: true, Event: true, Test: true, Endurance: false, Recovery: false, Tempo: false, Openers: false, Strength: false };
 /** For any workout: the library's, the plan's or their own. One of theirs is hard when it's near threshold all told, or for eight minutes of it. */
 export function measured(w: Pick<SessionWorkout, 'sport' | 'kind' | 'steps'>, numbers: Used): Measured {
-  const { secs, iF, tss, steps } = measure(w, pace(w.sport, numbers)); return { minutes: Math.round(secs / 60), load: Math.round(tss), intensity: round(iF, 2), hard: HARD[w.kind] ?? (iF >= .84 || steps.reduce((n, s) => n + (s.kind !== 'free' && (s.from + s.to) / 2 >= .9 ? s.secs : 0), 0) >= 480) };
+  const { secs, iF, tss, steps } = measure(timed(w, numbers)); return { minutes: Math.round(secs / 60), load: Math.round(tss), intensity: round(iF, 2), hard: HARD[w.kind] ?? (iF >= .84 || steps.reduce((n, s) => n + (s.kind !== 'free' && (s.from + s.to) / 2 >= .9 ? s.secs : 0), 0) >= 480) };
 }
 const stepOf = (s: Step): SessionStep => ({ kind: s.kind, ...(s.secs != null ? { secs: Math.max(1, Math.round(s.secs)) } : s.metres != null ? { metres: s.metres } : { secs: 60 }), from: round(s.from, 3), ...(s.to != null ? { to: round(s.to, 3) } : {}), ...(s.cad ? { cad: s.cad } : {}), ...(s.name ? { name: s.name } : {}), ...(s.note ? { note: s.note } : {}) });
 /** An engine's workout, as it's kept. One that was recorded goes by its own id again. */
@@ -85,7 +84,7 @@ function tidy(ask: PlanAsk): Tidy {
 }
 const FAMILY: { [kind: string]: AnyWorkout['family'] } = { 'VO₂ max': 'vo2', Anaerobic: 'sprint', Sprint: 'sprint', Durability: 'durable', Recovery: 'recovery' };
 /** All of a day of theirs as one, for the newer engine, which takes any workout. */
-const asOne = (ws: SessionWorkout[], n: Used, day: string): AnyWorkout => { const hard = ws.find((w) => measured(w, n).hard); return { id: `held:${day}`, sport: ws[0]!.sport, kind: '', name: '', family: hard ? FAMILY[hard.kind] ?? 'threshold' : ws.length === 1 && ws[0]!.kind === 'Recovery' ? 'recovery' : 'endurance', steps: ws.flatMap((w) => flatten(w, pace(w.sport, n)).map((s) => ({ kind: s.kind, secs: s.secs, from: s.from, to: s.to }))) }; };
+const asOne = (ws: SessionWorkout[], n: Used, day: string): AnyWorkout => { const hard = ws.find((w) => measured(w, n).hard); return { id: `held:${day}`, sport: ws[0]!.sport, kind: '', name: '', family: hard ? FAMILY[hard.kind] ?? 'threshold' : ws.length === 1 && ws[0]!.kind === 'Recovery' ? 'recovery' : 'endurance', steps: ws.flatMap((w) => flatten(timed(w, n)).map((s) => ({ kind: s.kind, secs: s.secs, from: s.from, to: s.to }))) }; };
 /** The older one knows its own and the library's, by name, and no others: so the nearest to it, by what it takes out of them. And of the library's hard ones it takes all but two for easy. */
 function nearest(ws: SessionWorkout[], n: Used): string {
   const [w] = ws, is = ws.map((x) => measured(x, n)), hard = is.some((m) => m.hard); if (ws.length === 1) { const known = workoutOf(w!.id); if (known && (!hard || /^(rh:|run-tempo$|swim-css$)/.test(w!.id)) && Math.abs(measured(keep(known), n).load - is[0]!.load) <= 5) return w!.id; if (w!.sport === 'run') return hard ? 'run-tempo' : is[0]!.minutes >= 60 ? 'run-long' : 'run-easy-40'; if (w!.sport === 'swim') return hard ? 'swim-css' : 'swim-endurance'; }
@@ -100,7 +99,7 @@ function rhythm(a: Tidy, held: Held): Run {
   const ridden = a.acts.some((x) => dayAt(x.start) === today); for (const [day, ws] of held) { if (ridden && day === today) continue; const one = ws.length ? older ? nearest(ws, n) : `held:${day}` : null; swaps[key(day)] = one; if (one && !older) ones.set(one, asOne(ws, n, day)); }
   // (the older one makes up for a ride missed on a day there's no time, and warms up for a race on one. There's no time. And it begins with its first Monday, whatever day they said)
   if (older) for (let i = 0; i < 15; i++) { const day = later(today, i), free = s.days[weekday(day)]!; if (!held.has(day) && (day < since || day !== a.race?.day && (free ? a.race && day === later(a.race.day, -1) && free < 35 : true))) swaps[key(day)] = null; }
-  const input: Rhythm2Input = { today: key(today), ftp, paces: { run: pace('run', n), swim: pace('swim', n) }, acts: a.acts, records: a.records, well: a.well, feel: Object.fromEntries(Object.entries(a.checks).map(([d, f]) => [key(d), f])), wet: Object.fromEntries(a.wet.map((d) => [key(d), true])), swaps, resolveWorkout: (id) => ones.get(id ?? '') ?? null,
+  const input: Rhythm2Input = { today: key(today), ftp, paces: { run: speedOf('run', n), swim: speedOf('swim', n) }, acts: a.acts, records: a.records, well: a.well, feel: Object.fromEntries(Object.entries(a.checks).map(([d, f]) => [key(d), f])), wet: Object.fromEntries(a.wet.map((d) => [key(d), true])), swaps, resolveWorkout: (id) => ones.get(id ?? '') ?? null,
     prefs: { days: s.days, run: s.run, swim: s.swim, mode: s.mode, level: s.level, objective: s.aim, lean: s.aim === 'endurance' ? 'endurance' : s.aim === 'topend' ? 'punch' : 'balanced', start: key(monday(since)), at: key(since), ...(a.race ? { event: { date: key(a.race.day), kind: a.race.kind, name: a.race.name } } : {}) } };
   const first = rhythm2Plan(input), days = new Map<string, Made>(), take = (d: PlanDay, w: AnyWorkout | null | undefined) => { const day = dayAt(d.date), free = s.days[weekday(day)]!; let workout = w && !d.done ? keep(w) : null; if (workout && d.event) workout = { ...workout, name: a.race!.name.slice(0, 60) }; else if (workout) workout = fitted(workout, free, n);
     // (neither engine looks ahead: it keeps the day after a hard one of theirs easy, and not the day before)
