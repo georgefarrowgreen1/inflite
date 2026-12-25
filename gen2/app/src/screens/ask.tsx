@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { AskBox, AskHead, AskThread, AskTurn, Banner, Button, Label, Line, Message, Orb, RoundButton, Row, Rows, Say, Stack, Text, Title, Waiting, say, type MenuItem } from '@inflite/ui';
 import { call, failed, me, online, refresh, useRoute } from '../data.ts';
 import { besideNow, go, useBeside, useTitle, type ScreenProps } from '../router.ts';
+import { KeyHint } from '../parts/key-hint.tsx';
 import { Me } from '../parts/me.tsx';
 import { approve, undoPlan } from '../parts/acts.tsx';
 import { Failed, Gone } from '../parts/state.tsx';
@@ -43,7 +44,7 @@ function Start({ onAsk }: { onAsk: (words: string) => void }) {
   return <Stack gap={4}><AskHead><Text>Find something, ask about your day, or say what you’d like done. Nothing changes until you approve it.</Text></AskHead>
     {plans.length > 0 && <div><Label>Waiting for you</Label><Rows>{plans.slice(0, every ? 50 : 4).map((p) => <Row key={p.id} title={p.title} detail={`${count(p.steps.length, 'step')}. ${proposedBy(p)}`} href={`/ask/plan/${p.id}`} />)}{!every && plans.length > 4 && <Row title={`All ${plans.length} plans`} onOpen={() => show(true)} />}</Rows></div>}
     <div><Label>Try</Label><Rows>{TRY.map((x) => <Row key={x} wrap title={x} onOpen={() => onAsk(x)} />)}</Rows></div>
-    {e?.state === 'off' && <Rows><Row wrap title="Answers in a sentence" detail={`A model for this device can put what’s found into words. ${e.size}, and it stays here.`} href="/ask/device" /></Rows>}</Stack>;
+    {e?.state === 'off' && <Rows><Row wrap title="Answers in a sentence" detail={`A model for this device can put what’s found into words. ${e.size}, and it stays here.`} href="/ask/device" /></Rows>}<KeyHint /></Stack>;
 }
 function OneTurn({ of: t, front, onFront, onAsk }: { of: Turn; front: boolean; onFront: () => void; onAsk: (words: string) => void }) {
   const a = t.answer, o = t.offer, none = !a && !o && !t.busy && !t.wrong && !t.before;

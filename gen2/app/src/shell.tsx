@@ -155,7 +155,7 @@ function Page() {
   // (on a phone what's open covers the rest, so the ride is said over that)
   const ride = mine && !w.whole ? <RideOn who={mine} /> : null, over = narrow && !!w.pane;
   return <Frame place={w.place} wide={w.wide} whole={w.whole} pinned={inside ? pinned : []} spaces={spaces} settings={on('/settings')} pane={pane ? <OnlyShown.Provider value={!w.pane}>{over && ride}<Show key={`${name} ${times.shut} ${times.gone}`} of={pane} pane /></OnlyShown.Provider> : side !== null && <></>} paneOpen={!!w.pane} onClosePane={narrow ? upPane : closePane} onUsePane={openBeside} onScrollPane={holdBeside} paneTitle={pane?.title}>
-    {!over && ride}{!w.whole && <Notices />}<Show key={`${w.list.screen} ${times.gone}`} of={w.list} /></Frame>;
+    {!over && ride}{!w.whole && <><Notices />{!INFLITE_ALONE && inside && <Later from={() => load.later(() => import('./parts/finding.tsx'))} give={{}} />}</>}<Show key={`${w.list.screen} ${times.gone}`} of={w.list} /></Frame>;
 }
 
 /* ---- working with no connection, and new versions ---- */

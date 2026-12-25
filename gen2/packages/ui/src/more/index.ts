@@ -13,7 +13,7 @@ export * from './fitness.tsx';
 export * from './ask.tsx';
 
 export * from './chart.tsx'; export * from './view.tsx';
-export * from './week.tsx';
+export * from './week.tsx'; export * from './find.tsx';
 export * from './talk.tsx';
 export * from './money.tsx';
 export * from './map.tsx'; export * from './routes.tsx';
