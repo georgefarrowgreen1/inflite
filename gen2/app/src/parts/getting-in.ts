@@ -73,7 +73,7 @@ const named = (all: string[]) => listOf(all.map((t) => NAMES[t] ?? t));
 export function mayDo(c: Pick<Connection, 'reads' | 'writes' | 'name' | 'signIn' | 'kind'>): string[] {
   // (a mailbox is never changed by an item, but by what's read and archived: ../../../connectors/imap.ts, `mark`)
   if (c.kind === 'mail') return ['Reads mail, and sends what you write from it.', 'While it’s kept in step, what you read and archive here is read and archived there, and the other way round.', 'Never deletes anything there. Later, Spam and the Bin stay in InFlite.'];
-  return [c.reads.length ? `${c.signIn === 'key' ? 'Sends' : 'Reads'} ${named(c.reads)}.` : '', c.writes.length ? `Changes ${named(c.writes)} there when you change them here.` : `Never changes anything in ${c.name}.`].filter(Boolean);
+  return [c.reads.length ? `${c.signIn === 'key' ? 'Sends' : 'Reads'} ${named(c.reads)}.` : '', c.writes.length ? `Changes ${named(c.writes)} there when you change them here.` : 'Never changes anything there.'].filter(Boolean);
 }
 /** What's read from the older InFlite is only a connection to somebody who had things there. Somebody new has nothing in it, and never heard of it. */
 export const linksOf = <C extends Pick<Connection, 'kind'>>(all: C[], older: unknown): C[] => older ? all : all.filter((c) => c.kind !== 'inflite');
