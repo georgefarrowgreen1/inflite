@@ -1,5 +1,5 @@
 // You: what screens know about you, changing it, taking it with you and leaving. And who's asking, for the front door.
-import { Refused } from '@inflite/contract';
+import { may, Refused } from '@inflite/contract';
 import { iso } from '@inflite/server';
 import { aboutBack, COMING, LETTER, stopFor } from './back.ts';
 import { asideOf } from './earlier.ts';
@@ -9,7 +9,7 @@ import { checkGen1, due, owe, payOwed } from './gen1.ts';
 import { GOING_ON } from './recover.ts';
 import { nameFor, zoned } from './signin.ts';
 import { GOES, MISSED, TOLD } from './sweep.ts';
-import { accountOf, actorFrom, bySession, byToken, dayIn, dropCookie, endAsked, endSessions, GOING, goingOf, isoDay, knownAs, lockedOf, meOf, must, noted, parsed, plain, provedOf, sure, TIPS, unitsOf, dayOf, type Account, type Post } from './store.ts';
+import { accountOf, actorFrom, bySession, byToken, dayIn, dropCookie, endAsked, endSessions, GOING, goingOf, isoDay, knownAs, lockedOf, meOf, must, noted, parsed, plain, provedOf, sure, TIPS, unitsOf, dayOf, type Account, type MeOut, type Post } from './store.ts';
 
 const bad = (message: string, field: string) => new Refused('bad_request', message, { field });
 type Rows = Record<string, unknown>[];
@@ -44,7 +44,11 @@ async function remove(c: C<'me.delete'> | C<'identity.remove'>) {
   if (a.gen1) c.later(payOwed(c.env, a.gen1)); return { ok: true as const };
 }
 export const me = {
-  'me.get': async (c: C<'me.get'>) => meOf(c.env, await accountOf(c.env.DB, c.actor.account), c.actor.fresh),
+  /** An app or a token was let see their day: it hears who they are and how to show it. Their address, how their account's kept and what they've chosen for themselves aren't its to know, and home is for one that may see their places. */
+  async 'me.get'(c: C<'me.get'>): Promise<MeOut> {
+    const a = await accountOf(c.env.DB, c.actor.account), all = await meOf(c.env, a, c.actor.fresh); if (c.actor.via !== 'token' && c.actor.via !== 'app') return all;
+    const { account, name, role, zone, theme, created, units, day } = all; return { account, name, role, email: null, zone, home: may(c.actor, 'weather:read') ? all.home : null, theme, morning: null, pinned: [], has: { password: false, passkeys: 0, recovery: false, trusted: 0, gen1: false }, fresh: false, created, units, quiet: null, off: [], ride: null, day, setup: { shut: false }, emailProved: false };
+  },
   async 'me.change'(c: C<'me.change'>) {
     const b = c.body, db = c.env.DB, a = await accountOf(db, c.actor.account), set: Record<string, string | number | null> = {};
     if (b.name !== undefined) { const n = nameFor(b.name); set.name = n; set.known = knownAs(n); }

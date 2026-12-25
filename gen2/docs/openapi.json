@@ -1719,7 +1719,7 @@
   "/v2/me": {
    "get": {
     "operationId": "me.get",
-    "summary": "You",
+    "summary": "You. An app or a token hears your name, clock and units, and your home only if it may see the weather at your places",
     "tags": [
      "me"
     ],

@@ -208,7 +208,7 @@ Sign out here. `signout`
 
 ### GET /v2/me
 
-You. `me.get`
+You. An app or a token hears your name, clock and units, and your home only if it may see the weather at your places. `me.get`
 
 - Who: signed in, or `day:read`
 - Answer: `Me`
