@@ -151,3 +151,9 @@ test('day.get: its answer, and what it won’t do', async () => {
   await assert.rejects(c.ok(plain, 'day.get', { query: { from: today, to: today } }), /bad_request/); await assert.rejects(c.ok(plain, 'day.get', { query: { from: '2026-01-01', to: '2027-01-01' } }), /62 days or fewer/);
   void home;
 });
+test('a key that sees the day is shown no suggestion of a kind it wasn’t allowed', async () => {
+  const env = envWith(), plan = (id: string, item: object) => env.DB.prepare("INSERT INTO plans (id, account, title, steps, state, by, created, updated) VALUES (?1, ?2, 'Found in your mail', ?3, 'proposed', 'rule', ?4, ?4)").bind(id, ada.account, JSON.stringify([{ id: 's1', do: 'create', say: 'x', item }]), Date.parse(at(T, '07:00'))).run();
+  await plan('pln_1', { type: 'money', title: 'Water', data: { kind: 'bill', amount: 4200, currency: 'GBP', due: T } }); await plan('pln_2', { type: 'task', title: 'Ring the plumber', data: { due: T } });
+  const seen = async (scopes: Actor['scopes']) => (await days(env, { ...plain, via: 'token', scopes })).days[0]!.moments.map((m) => m.title).sort();
+  assert.deepEqual(await seen(['day:read']), ['Ring the plumber']); assert.deepEqual(await seen(['day:read', 'money:read']), ['Ring the plumber', 'Water']);
+});

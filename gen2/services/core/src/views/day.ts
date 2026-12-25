@@ -36,9 +36,10 @@ const PART = {
   events: 'Events', repeats: 'Things that repeat', tasks: 'To-dos', money: 'Bills', messages: 'Pigeons', trips: 'Trips', people: 'Birthdays', polls: 'Votes', plans: 'Suggestions',
 } as const;
 type Part = keyof typeof PART;
+/** A key that sees your day sees your events, to-dos and trips; money, messages and rides are each their own permission. */
+const daily = (actor: Actor) => new Set<string>([...typesFor(actor), 'event', 'task', 'trip', 'person']);
 async function gather(db: D1Database, actor: Actor, spaces: string[], w: Window, now: number, missing: Missing[]): Promise<Record<Exclude<Part, 'plans'>, Row[]>> {
-  // (a key that sees your day sees your events, to-dos and trips; money, messages and rides are each their own permission)
-  const may = new Set<string>([...typesFor(actor), 'event', 'task', 'trip', 'person']), only = (type: string, get: () => Promise<Row[]>) => may.has(type) ? get() : Promise.resolve([]), timed = may.has('activity') ? "('event', 'activity')" : "('event')";
+  const may = daily(actor), only = (type: string, get: () => Promise<Row[]>) => may.has(type) ? get() : Promise.resolve([]), timed = may.has('activity') ? "('event', 'activity')" : "('event')";
   const early = iso(Math.min(w.from, now) - 2 * DAY).slice(0, 10), late = addDays(w.toDay, 2), ask = (where: string, ...v: (string | number)[]) => among(db, spaces, where, ...v), told = unsaid(actor, 'items.id');
   const parts: Record<Exclude<Part, 'plans'>, () => Promise<Row[]>> = {
     events: async () => (await Promise.all([ask(`type IN ${timed} AND repeats = 0 AND starts >= ?1 AND starts < ?2 AND (starts >= ?3 OR ends > ?3)${told}`, w.from - OLDEST, w.to, w.from), ask(`type IN ${timed} AND repeats = 0 AND all_day >= ?1 AND all_day < ?2 AND (all_day >= ?3 OR all_day_until >= ?3)${told}`, addDays(w.fromDay, -400), w.toDay, w.fromDay)])).flat(),
@@ -257,7 +258,7 @@ export async function makeDays(env: Env, actor: Actor, from: string, to: string,
 async function offersFor(db: D1Database, actor: Actor, now: number, missing: Missing[]): Promise<Offer[]> {
   try {
     const { results } = await db.prepare("SELECT id, title, steps, created FROM plans WHERE account = ?1 AND state = 'proposed' AND by = 'rule' AND created > ?2 ORDER BY created DESC LIMIT 40").bind(actor.account, now - 7 * DAY).all<{ id: string; title: string; steps: string; created: number }>();
-    return results.flatMap((p) => { const steps = JSON.parse(p.steps) as Offer['step'][]; return steps.length === 1 && !gone(steps[0] as unknown as Step, p.created, now, actor.zone) ? [{ plan: p.id, title: p.title, step: steps[0]! }] : []; });
+    const may = daily(actor); return results.flatMap((p) => { const steps = JSON.parse(p.steps) as Offer['step'][], type = steps[0]?.item?.type; return steps.length === 1 && (type === undefined || may.has(type as string)) && !gone(steps[0] as unknown as Step, p.created, now, actor.zone) ? [{ plan: p.id, title: p.title, step: steps[0]! }] : []; });
   } catch (e) { broke('day:plans', e); missing.push({ source: 'plans', label: PART.plans, message: 'Suggestions couldn’t be read just now.' }); return []; }
 }
 /** The weather at home, when home and the days are ones a forecast covers. */
