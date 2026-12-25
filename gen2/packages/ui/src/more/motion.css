@@ -1,0 +1,12 @@
+/* one screen giving way to the next (motion.ts). Nothing's a picture of itself but a page that's going back into its line, so that everything else can be pressed all the while.
+   What comes over something else is solid from the start, and only what's in it comes up: two pages of words are never seen through each other */
+:root { view-transition-name: none; }
+::view-transition { pointer-events: none; }
+.i-pane[data-leaving] { view-transition-name: i-page; }
+::view-transition-group(i-page), ::view-transition-old(i-page) { animation: none; } ::view-transition-group(i-page) { background: var(--surface); }
+:root:is([data-turn="place"], [data-turn="on"], [data-turn="back"]) :is(#main, .i-pane > *), :root:is([data-turn="item"], [data-turn="over"]) .i-pane > * { animation: i-turn var(--quick) var(--ease); }
+:root[data-turn="on"] #main { overflow-x: clip; animation-name: i-turn-on; }
+:root[data-turn="back"] #main { overflow-x: clip; animation-name: i-turn-back; }
+@keyframes i-turn { from { opacity: .3; } }
+@keyframes i-turn-on { from { opacity: .3; translate: var(--s3); } }
+@keyframes i-turn-back { from { opacity: .3; translate: calc(-1 * var(--s3)); } }

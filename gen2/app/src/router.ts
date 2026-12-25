@@ -113,21 +113,23 @@ function scrollBack(to: Scroll, n: number, tries = 60) {
   const b = boxes(); if (Math.abs(scrollY - to.page) > 1) scrollTo(0, to.page); if (b.list && b.list.scrollTop !== to.list) b.list.scrollTop = to.list; if (b.pane && b.pane.scrollTop !== to.pane) b.pane.scrollTop = to.pane;
   const there = Math.abs(scrollY - to.page) <= 1 && (!b.list || Math.abs(b.list.scrollTop - to.list) <= 1); if (!there && tries && trail().n === n) requestAnimationFrame(() => scrollBack(to, n, tries - 1));
 }
+/** What moves one screen into the next, once it's here (motion.ts), and whether it has seen to `set` and `after` by itself. `after(true)` only puts things where they go. `by`: the browser went there. */
+export const way: { move?: (was: Where, next: Where, set: () => void, after: (first?: boolean) => void, by?: PopStateEvent) => boolean } = {};
 /** Shows an address, and puts focus and scrolling where someone would expect them. `still`: the cursor is left in the list. */
-function show(next: Where, back?: Scroll, still?: boolean) {
-  const was = at.peek(); at.value = next; name(); const n = trail().n;
+function show(next: Where, back?: Scroll, still?: boolean, by?: PopStateEvent) {
+  const was = at.peek(), set = () => { at.value = next; name(); }, n = trail().n;
   const list = was.under !== next.under, pane = was.pane && was.path !== next.path && !next.pane ? 'shut' : next.pane && (was.path !== next.path) ? 'new' : '';
   // (before the new item is drawn: a chat then puts itself at its newest, and is left there)
-  const old = boxes().pane; if (pane && !back && old) old.scrollTop = 0;
-  soon(() => {
+  const old = boxes().pane; if (pane === 'new' && !back && old) old.scrollTop = 0;
+  const after = (first?: boolean) => {
     if (trail().n !== n) return; const b = boxes();
-    if (back) scrollBack(back, n); else { if (list) { scrollTo(0, 0); if (b.list) b.list.scrollTop = 0; } }
+    if (back) scrollBack(back, n, first ? 0 : 60); else { if (list) { scrollTo(0, 0); if (b.list) b.list.scrollTop = 0; } } if (first) return;
     // (a screen that has put the cursor somewhere itself knows best)
     const on = document.activeElement; if (still || on && on !== document.body && on.matches('input, textarea, select, [contenteditable], dialog *')) return;
     if (pane === 'new') b.pane?.focus({ preventScroll: true });
     else if (pane === 'shut') (document.querySelector<HTMLElement>(`#main a[href="${CSS.escape(was.path)}"]`) ?? document.querySelector<HTMLElement>('#main'))?.focus({ preventScroll: true });
     else if (list) document.querySelector<HTMLElement>('#main')?.focus({ preventScroll: true });
-  });
+  }; if (!way.move?.(was, next, set, after, by)) { set(); soon(() => after()); }
 }
 /** Goes up each time someone asks for the place they're already in: Day goes back to today. */
 export const again = signal(0);
@@ -220,7 +222,7 @@ export async function start(): Promise<void> {
   at.value = look(here(), trail().under); name();
   document.addEventListener('click', (e) => { const to = linkOf(e); if (to !== null) { e.preventDefault(); go(to); } });
   // (someone who opens one from a bookmark while InFlite is open only changes what's after the #)
-  addEventListener('popstate', () => { const t = trail(), now = here() + location.hash; if (isOld(now)) go(now, { replace: true }); else { latest++; show(look(here(), t.under), scrolls.get(t.n) ?? TOP); } });
+  addEventListener('popstate', (e) => { const t = trail(), now = here() + location.hash; if (isOld(now)) go(now, { replace: true }); else { latest++; show(look(here(), t.under), scrolls.get(t.n) ?? TOP, false, e); } });
   addEventListener('scroll', mark, { capture: true, passive: true });
   // (reloaded, or put away by a phone and opened again)
   addEventListener('pagehide', () => { mark(); try { sessionStorage.setItem('scroll', JSON.stringify([here(), scrolls.get(trail().n)])); } catch { /* storage is off */ } });

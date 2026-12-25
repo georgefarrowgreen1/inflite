@@ -1,0 +1,11 @@
+/* finding or doing anything: the box stays put, and what it comes to goes by under it */
+.i-sheet:has(> div > .i-find) { height: min(620px, 100dvh - 40px); }
+.i-sheet > div:has(> .i-find) { flex: 1; min-height: 0; overflow: hidden; padding-bottom: 0; grid-template-rows: minmax(0, 1fr); }
+.i-find { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
+.i-find-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--s5); }
+.i-find-list .i-lb:first-child { padding-top: var(--s3); }
+.i-find .i-li { min-height: 52px; padding-block: 7px; cursor: pointer; scroll-margin-block: var(--s6) var(--s4); }
+.i-find .i-li b, .i-find .i-li p { overflow-wrap: anywhere; }
+.i-find .i-li[aria-selected="true"] { box-shadow: inset 0 0 0 2px var(--ink); }
+@media (forced-colors: active) { .i-find .i-li[aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }
+.i-find > .i-text { flex: none; padding-bottom: var(--s3); }

@@ -12,6 +12,7 @@ import { useMayMail } from '../../parts/may-mail.tsx';
 import { More, NeedsConnection, Ready } from '../../parts/state.tsx';
 import { useSpaces } from '../../parts/where.tsx';
 import { History } from '../../parts/why.tsx';
+import { MAC } from '../../parts/find-key.ts';
 import { stillYou } from '../../parts/still-you.ts';
 import { count } from '../../parts/words.ts';
 
@@ -46,9 +47,9 @@ export function Delete() {
 }
 
 /* (only what works: a key that's listed and does nothing is worse than one that's not listed) */
-const HOLD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+const HOLD = MAC ? '⌘' : 'Ctrl';
 const KEYS: { label: string; /** only for who has Mail */ mail?: true; /** only while chats live here: the older Chat hasn’t these */ here?: true; keys: [string, string[], string?][] }[] = [
-  { label: 'Anywhere', keys: [['Go to the next thing', ['Tab']], ['Go back one', ['Shift', 'Tab']], ['Open it, or press it', ['Enter']], ['Close what’s open', ['Esc'], 'A sheet, a menu, or the item beside the list']] },
+  { label: 'Anywhere', keys: [['Find or do anything', [HOLD, 'K'], 'Something of yours, a place, a page of Settings, or something to add'], ['Go to the next thing', ['Tab']], ['Go back one', ['Shift', 'Tab']], ['Open it, or press it', ['Enter']], ['Close what’s open', ['Esc'], 'A sheet, a menu, or the item beside the list']] },
   { label: 'In a menu or a few choices', keys: [['Move along', ['↑', '↓']]] },
   { label: 'Writing to Ask or in a chat', keys: [['Send it', ['Enter']], ['Start a new line', ['Shift', 'Enter']]] },
   { label: 'In a chat', here: true, keys: [['Search it', ['/'], 'Or ' + HOLD + ' and F, from what’s been said'], ['Go to the next chat', ['Alt', '↓']], ['Go to the one before', ['Alt', '↑']], ['Change the last thing you said', ['↑'], 'When the box is empty'], ['Send it, whatever Enter does', [HOLD, 'Enter']], ['Leave what you’re doing', ['Esc'], 'Answering, changing, picking or searching']] },
