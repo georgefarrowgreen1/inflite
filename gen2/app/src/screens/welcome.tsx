@@ -23,6 +23,7 @@ import { fromSaid } from '../parts/help-asked.tsx';
 import { PlacePick } from '../parts/pick.tsx';
 import { Page } from '../parts/page.tsx';
 import type { RebuiltPage } from '../parts/rebuilt.tsx';
+import { setUnwritten, useUnwritten } from '../parts/unwritten.ts';
 import { AnotherDevice, ChooseTrusted, MakeRecovery, WriteDown } from '../parts/ways-back.tsx';
 import { Morning, ThisDevice, changeYou, useNotifying } from '../parts/you.tsx';
 import * as session from '../session.ts';
@@ -57,7 +58,7 @@ export default function Join({ params }: ScreenProps) {
     case 'come-passkey': return <NewAddress back way={way} onCode={(c) => { write(c); set('write'); }} />;
     case 'invite': return <Invited joined={(recovery) => { move('/welcome'); if (recovery) { write(recovery); set('write'); } else to('back'); }} landed={(to) => { landing.current = to; leave(); }} carried={(r, to) => { landing.current = to; here(); way.came(r); if (r.me.has.passkeys) way.entered(r); else set('passkey'); }} />;
     case 'undo': return <PutBack />;
-    case 'write': return <Page title="Write this down" lead="This device’s passkey can sign you in, but it can’t open your sealed notes and messages anywhere else. This key can, so you need it before you go on."><WriteDown code={code} onDone={() => { write(''); to('back'); }} /></Page>;
+    case 'write': return <Page title="Write this down" lead="This device’s passkey can sign you in, but it can’t open your sealed notes and messages anywhere else. This key can, so you need it before you go on."><WriteDown code={code} onDone={() => { write(''); void setUnwritten(); to('back'); }} /></Page>;
     case 'phone': return <WithDevice way={way} onStart={here} />;
     case 'recover': return <GetBackIn way={way} />;
     case 'recovery-key': return <WithRecoveryKey way={way} onStart={here} />;
@@ -206,9 +207,9 @@ function OpenHere({ onDone }: { onDone: () => void }) {
 
 /* ---- the last two steps ---- */
 function WaysBack({ to }: { to: (s: Step) => void }) {
-  const has = me.value?.has, { data } = useRoute('access.list', {}, { keep: false }), other = (data?.access.filter((a) => a.kind === 'device').length ?? 0) > 1, some = other || !!has?.recovery || !!has?.trusted;
+  const has = me.value?.has, unwritten = useUnwritten(), { data } = useRoute('access.list', {}, { keep: false }), other = (data?.access.filter((a) => a.kind === 'device').length ?? 0) > 1, spare = !!has?.recovery && !unwritten, some = other || spare || !!has?.trusted;
   return <Page title="Choose a way back in" lead="If you lose this device, any of these restores everything, including old messages." actions={some ? <Button kind="go" wide onClick={() => to('day')}>Continue</Button> : <Button wide onClick={() => to('day')}>Do this later</Button>}>
-    <Options><Option title="Another device" done={other} onOpen={() => to('back-device')} /><Option title="A recovery key" done={!!has?.recovery} onOpen={() => to('back-key')} /><Option title="Someone you trust" done={!!has?.trusted} onOpen={() => to('back-trust')} /></Options></Page>;
+    <Options><Option title="Another device" done={other} onOpen={() => to('back-device')} /><Option title="A recovery key" done={spare} onOpen={() => to('back-key')} /><Option title="Someone you trust" done={!!has?.trusted} onOpen={() => to('back-trust')} /></Options></Page>;
 }
 function StartYourDay({ onOpen, next }: { onOpen: () => void; next: string }) {
   const who = me.value!, may = who?.role !== 'guest', [open, set] = useState<'home' | 'calendar' | 'morning' | null>(null), [picked, pick] = useState(''), notifying = useNotifying(), doing = useDoing(), { data } = useRoute('connections.list', may ? {} : null), calendars = data?.connections.filter((c) => c.kind === 'calendar' && c.state !== 'soon') ?? [], on = calendars.filter(connected), one = calendars.find((c) => c.id === picked), shut = () => { set(null); pick(''); };

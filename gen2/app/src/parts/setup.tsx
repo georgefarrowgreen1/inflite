@@ -8,6 +8,7 @@ import { at, go } from '../router.ts';
 import { connected } from './getting-in.ts';
 import { useNow } from './now.ts';
 import { FEW, WEEK, leftOf, onDay, type Left } from './setup.ts';
+import { useUnwritten } from './unwritten.ts';
 import { count } from './words.ts';
 import { changeYou } from './you.tsx';
 
@@ -17,11 +18,11 @@ const learn = (whose: string, more: { notices?: string | null; until?: number })
 const UNTIL = 'setup.until';
 /** What's left, or null while it isn't known. */
 function useLeft(): Left[] | null {
-  const who = me.value, whose = who?.account, path = at.value.path, guest = who?.role === 'guest', is = here.value.whose === whose ? here.value : {}, live = useRoute('connections.list', who && !guest ? {} : null, { fresh: 60e3 });
+  const who = me.value, whose = who?.account, path = at.value.path, guest = who?.role === 'guest', unwritten = useUnwritten(), is = here.value.whose === whose ? here.value : {}, live = useRoute('connections.list', who && !guest ? {} : null, { fresh: 60e3 });
   // (asked again whenever they've been somewhere, which may have been to turn them on)
   useEffect(() => { if (!whose) return; void load.quietly(() => import('../notices.ts')).then((n) => n.notifying()).catch(() => null).then((notices) => learn(whose, { notices })); }, [whose, path]);
   useEffect(() => { if (whose) void kept.get<number>(UNTIL).catch(() => 0).then((until) => learn(whose, { until: Math.max(until ?? 0, here.peek().whose === whose ? here.peek().until ?? 0 : 0) })); }, [whose]);
-  return !who || is.until === undefined ? null : leftOf(who, live.data ? live.data.connections.some((c) => c.kind === 'calendar' && connected(c)) : live.error && !live.waiting ? null : undefined, is.notices);
+  return !who || is.until === undefined || unwritten === undefined ? null : leftOf(who, live.data ? live.data.connections.some((c) => c.kind === 'calendar' && connected(c)) : live.error && !live.waiting ? null : undefined, is.notices, unwritten);
 }
 const stepOf = ({ id, title, detail, href }: Left): Step => ({ id, title, detail, href });
 
