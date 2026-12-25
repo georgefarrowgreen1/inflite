@@ -50,7 +50,9 @@ export async function reopen(id: string): Promise<boolean> {
 
 /* ---- understanding, then doing ---- */
 const say = (text: string, more: Partial<Answer> = {}): Pick<Turn, 'answer'> => ({ answer: { say: text, used: [], ...more } });
-export const HELP: Answer = { say: 'Ask finds things, answers from your own records, and turns a request into a plan you approve. Try “what’s on tomorrow”, “when does the boiler warranty run out”, or “remind me to call Nan at four”.', detail: 'It works on this device. What you type stays here, except the words it searches for and a plan’s own steps.', used: [] };
+/** The one thing said to Ask that's kept anywhere else, said wherever it says that the rest isn't. */
+export const PLANS_KEPT = 'A plan is kept by InFlite as well, with what you asked for.';
+export const HELP: Answer = { say: 'Ask finds things, answers from your own records, and turns a request into a plan you approve. Try “what’s on tomorrow”, “when does the boiler warranty run out”, or “remind me to call Nan at four”.', detail: `It works on this device. What you type stays here, except the words it searches for. ${PLANS_KEPT}`, used: [] };
 export async function ask(text: string): Promise<void> {
   const asked = text.trim().slice(0, 2000); if (!asked) return; const id = newId('key'), at = Date.now(), before = talk.peek().turns; talk.value = { ...talk.peek(), turns: [...before, { id, asked, at, busy: 'looking' }] };
   try { patch(id, { busy: undefined, ...await reply(id, asked, before) }); } catch (e) { patch(id, { busy: undefined, wrong: failed(e).message }); } void save();

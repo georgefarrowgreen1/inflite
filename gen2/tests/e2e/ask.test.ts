@@ -88,6 +88,13 @@ test('conversations are kept here, and an old answer from someone’s records is
   await press(p, 'Ask again'); await p.getByText(/Tomorrow:/).waitFor(); await open(p, '/ask/earlier'); const n = await p.getByRole('button', { name: /^Remove: / }).count(); await p.getByRole('button', { name: /^Remove: / }).first().click(); await p.getByText('Removed', { exact: true }).waitFor(); assert.equal(await p.getByRole('button', { name: /^Remove: / }).count(), n - 1); await press(p, 'Undo'); await p.waitForFunction((x) => document.querySelectorAll('button[aria-label^="Remove: "]').length === x, n);
 });
 
+test('what Ask says about where things are kept is so: a plan goes to InFlite, with what was asked for', { timeout: 60_000 }, async () => {
+  const sent: string[] = [], hear = (r: import('playwright').Request) => { if (r.method() === 'POST' && r.url().endsWith('/v2/plans')) sent.push((r.postDataJSON() as { asked: string }).asked); }; await open(p); p.on('request', hear); await ask(p, 'remind me to wind the clock tomorrow at 9'); p.off('request', hear); assert.deepEqual(sent, ['remind me to wind the clock tomorrow at 9']);
+  const SAYS = /A plan is kept by InFlite as well, with what you asked for\./; assert.match(await ask(p, 'help'), /What you type stays here, except the words it searches for\. A plan is kept by InFlite as well, with what you asked for\./);
+  await open(p, '/ask/earlier'); await p.locator('main').getByText(SAYS).first().waitFor(); await open(p, '/ask/device'); await p.getByText(/nothing it reads leaves the device/).waitFor(); assert.equal(await p.getByText(/nothing you type/).count(), 0);
+  for (const x of (await c.maya.ok('plans.list', '/v2/plans')).plans.filter((x) => /clock/.test(x.title))) await c.maya.ok('plans.dismiss', `/v2/plans/${x.id}/dismiss`, { method: 'POST' });
+});
+
 test('a model on this device: fetched, stopped, used, and taken off', { timeout: 90_000 }, async () => {
   const DOWN = 'import { packFor } from "/hive/roof/local-model.js"; import { cacheName, touch } from "/hive/roof/local-storage.js"; self.onmessage = async ({ data }) => { const p = packFor(data); for (let i = 0; i <= 100; i += 5) { postMessage({ type: "progress", percent: i }); await new Promise((r) => setTimeout(r, 60)); } await touch(p, await caches.open(cacheName(p))); postMessage({ type: "installed" }); };';
   const RUN = 'self.onmessage = ({ data }) => postMessage(data.load ? { type: "ready", gpu: false } : { type: "result", text: /sky|gnome/.test(data.text) ? "The warranty covers a trip to the moon for 9 people." : "The pressure drops because of the expansion vessel.", pace: 9 });';
