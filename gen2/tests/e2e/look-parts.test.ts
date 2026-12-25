@@ -59,11 +59,11 @@ test('a row’s menu lies over the rows under it, buttons and all', { timeout: 3
 });
 test('a sheet looks the same whatever it was opened from', { timeout: 30_000 }, async () => {
   const p = await open('asides', PHONE), at = (host: string) => p.evaluate((host) => {
-    const d = document.createElement('dialog'), box = document.createElement('div'); d.className = 'i-sheet'; d.innerHTML = '<header><h2>New bill</h2><button class="i-round">x</button></header><div><p class="i-text">Words</p><div class="i-field"><label>Who</label><p class="i-err">Say who</p><p class="i-hint">Hint</p></div><b>Bold</b></div><footer><button class="i-btn">Add</button></footer>';
-    box.className = host; (host === 'i-title-end' ? document.querySelector('.i-title')! : document.body).append(box); box.append(d); d.showModal();
-    const all = [d, ...d.querySelectorAll('*')].map((e) => { const c = getComputedStyle(e); return [e.tagName, e.className, c.color, c.fontSize, c.fontWeight, c.lineHeight, c.textAlign, c.whiteSpace, e === d ? '' : c.marginTop, c.marginLeft, c.backgroundColor].join(' '); }); box.remove(); return all;
+    const d = document.createElement('dialog'), box = document.createElement('div'); d.className = 'i-sheet'; d.innerHTML = '<header><h2>New bill</h2><button class="i-round">x</button></header><div><p class="i-text">Words</p><div class="i-field"><label>Who</label><p class="i-err">Say who</p><p class="i-hint">Hint</p></div><b>Bold</b><div class="i-ls"><div class="i-li"><span class="i-tile"></span><b>Row</b><button class="i-btn">Do</button></div></div><div class="i-card"><button class="i-btn">Do</button></div></div><footer><button class="i-btn">Add</button></footer>';
+    box.className = host; if (host === 'i-pane') box.dataset.open = ''; (host === 'i-title-end' ? document.querySelector('.i-title')! : document.body).append(box); box.append(d); d.showModal();
+    const all = [d, ...d.querySelectorAll('*')].map((e) => { const c = getComputedStyle(e); return [e.tagName, e.className, c.color, c.fontSize, c.fontWeight, c.lineHeight, c.textAlign, c.whiteSpace, e === d ? '' : c.marginTop, c.marginLeft, c.backgroundColor, c.borderBottomColor].join(' '); }); box.remove(); return all;
   }, host); const alone = await at('');
-  for (const host of ['i-title-end', 'i-empty', 'i-banner']) assert.deepEqual(await at(host), alone, host); await end(p);
+  for (const host of ['i-title-end', 'i-empty', 'i-banner', 'i-pane']) assert.deepEqual(await at(host), alone, host); await end(p);
 });
 test('Remove isn’t beside the main button', { timeout: 30_000 }, async () => {
   const p = await open('screen-open'); assert.equal(await p.getByRole('button', { name: 'Remove' }).count(), 0); await p.getByRole('button', { name: 'More for Dentist' }).click(); assert.deepEqual(await p.getByRole('menuitem').allInnerTexts(), ['Change', 'Share', 'Remove']);

@@ -77,12 +77,12 @@
 :is(.i-chart-bars, .i-chart-key, .i-chart-steps, .i-chart-mix) [data-level="7"] { --hard: var(--effort-7); }
 
 .i-chart-table { max-height: 420px; overflow: auto; border-radius: var(--r-field); background: var(--surface); }
-.i-pane .i-card .i-chart-table { background: none; }
+:is(.i-pane, .i-sheet) .i-card .i-chart-table { background: none; }
 .i-chart-table table { border-collapse: collapse; width: 100%; font-size: var(--t2); font-variant-numeric: tabular-nums; }
 .i-chart-table :is(th, td) { text-align: start; font-weight: 400; padding: var(--s2) var(--s2); border-bottom: 1px solid var(--hair); }
 .i-chart-table tbody th { font-weight: var(--bold); white-space: nowrap; }
 .i-chart-table thead th { position: sticky; top: 0; background: var(--surface); color: var(--mut); font-size: var(--t1); }
-.i-pane .i-card .i-chart-table thead th { background: var(--ground); }
+:is(.i-pane, .i-sheet) .i-card .i-chart-table thead th { background: var(--ground); }
 
 /* several on one clock: what each is, the ends of its own scale, and its line */
 .i-chart-whole:has(> .i-chart-traces) .i-chart-read { min-height: 1.4em; }
