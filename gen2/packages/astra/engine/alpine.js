@@ -3690,6 +3690,14 @@ export function rideSheet(panel,[controls,riders],{close,opener,place,lifted=()=
   let placed=false,shown=false,snap="half",back=null,ridersOpen=false,drag=null,dragged=false;
   const isOpen=()=>controls.classList.contains("al-open")||!riders.hidden;
   const later=()=>requestAnimationFrame(()=>place());
+  // Half height is the most it opens at: with less in it than that, it's only
+  // as tall as what it holds, and the rider stays in view above it.
+  const need=()=>{
+    const from=body.getBoundingClientRect(),low=Math.max(from.top,...[...body.children].filter(x=>x.offsetHeight).map(x=>x.getBoundingClientRect().bottom));
+    return Math.ceil(from.top-el.getBoundingClientRect().top+low-from.top+body.scrollTop+(parseFloat(getComputedStyle(body).paddingBottom)||0));
+  };
+  const halfOf=()=>Math.min(panel.clientHeight/2,need());
+  const fit=()=>{if(shown&&!drag)panel.style.setProperty("--al-sheet-half",halfOf()+"px");};
   // What floats above the sheet keeps to its top edge while it moves (a drag,
   // a snap, opening, closing): each frame its --base is the sheet's height as
   // drawn, never lower than the ride bar's. Once the sheet rests, the
@@ -3729,7 +3737,7 @@ export function rideSheet(panel,[controls,riders],{close,opener,place,lifted=()=
       shown=want;
       if(want){
         // Each time it opens at half height, wherever the last one was dragged.
-        el.classList.add("al-sheet-drag");el.style.removeProperty("height");setSnap("half");
+        el.classList.add("al-sheet-drag");el.style.removeProperty("height");setSnap("half");fit();
         void el.offsetHeight;el.classList.remove("al-sheet-drag");
         el.classList.add("al-sheet-open");panel.classList.add("al-sheeted");
         if(focus&&!el.contains(document.activeElement)){back=document.activeElement;el.focus({preventScroll:true});}
@@ -3749,7 +3757,7 @@ export function rideSheet(panel,[controls,riders],{close,opener,place,lifted=()=
     }
     // Riders is a long drawer: the sheet grows to full height if it doesn't fit.
     const now=!riders.hidden;
-    if(shown&&now&&!ridersOpen)requestAnimationFrame(()=>{if(shown&&snap==="half"&&body.scrollHeight>body.clientHeight+1)setSnap("full");});
+    if(shown&&now&&!ridersOpen)requestAnimationFrame(()=>{if(shown&&snap==="half"&&need()>panel.clientHeight/2+1)setSnap("full");});
     ridersOpen=now;
   }
   handle.addEventListener("click",()=>{
@@ -3764,7 +3772,7 @@ export function rideSheet(panel,[controls,riders],{close,opener,place,lifted=()=
     el.style.setProperty("height","100000px");
     const full=el.offsetHeight;
     el.style.setProperty("height",start+"px");
-    drag={id:e.pointerId,y:e.clientY,start,full,half:panel.clientHeight/2,h:start,v:0,at:e.timeStamp,last:e.clientY};
+    drag={id:e.pointerId,y:e.clientY,start,full,half:halfOf(),h:start,v:0,at:e.timeStamp,last:e.clientY};
     try{handle.setPointerCapture(e.pointerId);}catch{}
     follow();
   });
@@ -3814,6 +3822,8 @@ export function rideSheet(panel,[controls,riders],{close,opener,place,lifted=()=
   watch.observe(riders,{attributes:true,attributeFilter:["hidden"]});
   const change=()=>sync(false);
   narrow.addEventListener("change",change);
+  const sized=new ResizeObserver(()=>{fit();if(shown){later();follow();}});
+  for(const node of [panel,controls,riders])sized.observe(node);
   return {el,scrim,sync,get open(){return shown;},
-    stop(){watch.disconnect();narrow.removeEventListener("change",change);panel.removeEventListener("keydown",escape);document.removeEventListener("keydown",escape);cancelAnimationFrame(following);settle();}};
+    stop(){watch.disconnect();sized.disconnect();narrow.removeEventListener("change",change);panel.removeEventListener("keydown",escape);document.removeEventListener("keydown",escape);cancelAnimationFrame(following);settle();}};
 }

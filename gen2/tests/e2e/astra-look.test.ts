@@ -168,6 +168,13 @@ test('nothing in it is faint, cut off or too small to press, on a computer or a 
   assert.ok(over! <= 0 && right! <= 320 && foot! >= 0, `cut off by ${over}px, as far as ${right}, and ${foot}px over the map’s button`); await p.setViewportSize({ width: 1366, height: 860 });
   await wake(p); await tapIn(p)(/^(Toggle route|Close) map$/); await see('paused', () => stop(x)); await see('finish', async () => { await press('Finish'); await openAll(p); }); await see('discard', () => press('Discard ride')); await x.close(); assert.deepEqual(wrong, []);
 });
+test('on a phone the sheet of ride controls is as tall as what’s in it, and leaves the rider in view: it still opens out, and Riders has the room it needs', { timeout: 120_000 }, async () => {
+  const x = await open('new', { route: { id: 'riviera', dir: 1 } }), { p } = x; await p.setViewportSize({ width: 390, height: 800 }); await setOff(x); const sheet = p.locator('.al-sheet.al-sheet-open'); if (!await sheet.count()) await tapIn(p)('Ride controls'); await sheet.waitFor();
+  const is = () => p.evaluate(async () => { const e = document.querySelector('.al-sheet')!, b = e.querySelector('.al-sheet-body')!; await new Promise((ok) => setTimeout(ok, 700)); await Promise.all(e.getAnimations().map((y) => y.finished.catch(() => {}))); return { of: e.getBoundingClientRect().height / 800, foot: Math.round(e.getBoundingClientRect().bottom), hid: b.scrollHeight - b.clientHeight, snap: (e as HTMLElement).dataset.snap }; });
+  const small = await is(); assert.ok(small.of > .12 && small.of < .35 && small.hid <= 1 && small.foot === 800, JSON.stringify(small));
+  await tapIn(p)('Expand panel'); const full = await is(); assert.ok(full.snap === 'full' && full.of > .75, JSON.stringify(full)); await tapIn(p)('Shrink panel'); assert.ok(Math.abs((await is()).of - small.of) < .01);
+  await tapIn(p)('Riders'); const riders = await is(); assert.ok(riders.of > small.of && (riders.hid <= 1 || riders.snap === 'full'), JSON.stringify(riders)); await tapIn(p)('Close panel'); await sheet.waitFor({ state: 'detached' }); await x.close();
+});
 
 /* ---- the way to it from Fitness ---- */
 test('Astra’s only among the parts of Fitness while theirs is the older one', { timeout: 240_000 }, async () => {
