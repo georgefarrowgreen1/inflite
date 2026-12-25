@@ -15,6 +15,10 @@ describe('copying', () => {
   test('a byte spoilt on either read is caught, and it’s read again until it’s right', async () => {
     for (const as of ['first', 'second']) { const s = await stage(), acts = await five(s); await s.wrong(as, { times: 3 }); const a = await s.until('copy', 'checked'); assert.deepEqual(a.parts[1], { id: 'files', name: 'Files', there: 5, here: 5 }); for (const r of await s.rows<{ ref: string; size: number }>("SELECT ref, size FROM carried WHERE kind = 'activity'")) assert.equal(r.size, acts.find((x) => x.id === r.ref)!.size); assert.deepEqual(await s.loose(), { unnamed: [], missing: [], rows: 0 }); }
   });
+  test('a workout they’d put on a day, that goes by how far, is as long in the diary as it takes', async () => {
+    const s = await stage(); await five(s); s.state.put('me/maya', { ver: 1, data: { swaps: { [Date.parse(`${day(30)}T00:00:00Z`)]: 'run-800s' } } }); await s.until('here', 'on');
+    const [r] = await s.rows<{ minutes: number; id: string }>("SELECT i.id, json_extract(i.data, '$.minutes') AS minutes FROM fit_sessions f JOIN items i ON i.id = f.id WHERE i.title = '6 × 800 m'"), x = (await s.core.ok(s.me, 'session.get', { params: { id: r!.id } }) as { session: { is: { minutes: number } } }).session; assert.ok(x.is.minutes > 40, String(x.is.minutes)); assert.equal(r!.minutes, x.is.minutes);
+  });
   test('one that never comes the same twice is said, holds up the switch, and can be left behind', async () => {
     const s = await stage(); await five(s); await s.wrong('second', { times: null }); const a = await s.until('copy', 'checked', { turns: 300 }); assert.equal(a.stuck, 5); assert.deepEqual(a.left, ['5 files came across differently each time.']); assert.equal((await s.carry('here')).state, 'checked');
     await s.well(); const b = await s.until('here', 'on', { without: true }); assert.ok(b.left.every((x) => !/differently/.test(x))); assert.equal((await s.list()).activities.length, 0);

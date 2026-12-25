@@ -1,7 +1,7 @@
 // The only way in for something that was done. A service's list, a file someone adds, a recording live fetched and a copy
 // from the first generation all end here, so that one outing is one activity however many places say it.
 import { Refused, type Detail, type FitSettings, type Found, type Recording, type Sport } from '@inflite/contract';
-import { better, dayOf, sameAs, thrownAway, toWall, unpack, type Outing, type Unpacked, type Worked } from '@inflite/fit';
+import { better, dayOf, measured, sameAs, thrownAway, toWall, unpack, type Outing, type Unpacked, type Worked } from '@inflite/fit';
 import { chunks, hashText, iso, ms, newId, together, type Handlers } from '@inflite/server';
 import { nameOf } from '../apply.ts';
 import { broke, type Ctx, type Env } from '../env.ts';
@@ -12,6 +12,7 @@ import { dayAt, instantOn, zoneOr } from '../views/when.ts';
 import { quoted, sayChanged, sayMade, sayRemoved } from '../words.ts';
 import { LIMITS, NOT_ONE, bodyOf, inTurn, kindOf, letGo, packed, put, putStreams, read, readBack, roomUsed, shaOf, unnamed, type Held, type Kind } from './bytes.ts';
 import { fitnessHome } from './home.ts';
+import { workoutIn } from './kept.ts';
 import { ROOM } from './now.ts';
 import { recast } from './same.ts';
 import { reshown, shareNew } from './shares.ts';
@@ -91,8 +92,8 @@ async function usualGear(db: D1Database, me: string): Promise<(sport: string, da
 
 /* ---- sessions ---- */
 interface Session { id: string; day: string; sport: string; workout: string; placed: number | null; state: string; given: string | null; activity: string | null; revision: number }
-/** How long a session is meant to take, in minutes. */
-function minutesOf(workout: string): number { type Step = { secs?: number; repeat?: number; steps?: Step[] }; const sum = (all: Step[]): number => all.reduce((n, s) => n + (s.repeat ? s.repeat * sum(s.steps ?? []) : s.secs ?? 60), 0); try { return sum((JSON.parse(workout) as { steps?: Step[] }).steps ?? []) / 60; } catch { return 0; } }
+/** How long a session is meant to take, in minutes: near enough to tell one from another. */
+function minutesOf(s: Pick<Session, 'workout' | 'sport'>): number { try { return measured(workoutIn(s.workout, s.sport as Sport), {}).minutes; } catch { return 0; } }
 /** Each of these to the session it was: of its sport, on its day, the nearest in length. `asked` is a session named by hand. What was asked of them is kept as it stood, for good. */
 export async function toSessions(c: Ctx, me: string, steps: Settled[], asked?: string): Promise<{ writes: Write[]; also: D1PreparedStatement[] }> {
   const db = c.env.DB, now = +c.now, writes: Write[] = [], also: D1PreparedStatement[] = [], again = new Map<string, string>(), had = steps.filter((s) => s.fit.session);
@@ -103,7 +104,7 @@ export async function toSessions(c: Ctx, me: string, steps: Settled[], asked?: s
   }
   const open = steps.filter((s) => asked || !s.fit.session && !wroteOf(s.fit).apart); if (!open.length) return { writes, also };
   const { results } = await db.prepare(`SELECT id, day, sport, workout, placed, state, given, activity, revision FROM fit_sessions f WHERE account = ?1 AND ${asked ? 'id = ?2' : "(day IN (SELECT value FROM json_each(?2)) OR id IN (SELECT value FROM json_each(?3))) AND state IN ('planned', 'missed', 'done') AND (activity IS NULL OR NOT EXISTS (SELECT 1 FROM items i WHERE i.id = f.activity AND i.deleted IS NULL))"}`).bind(me, ...asked ? [asked] : [JSON.stringify([...new Set(open.map((s) => s.fit.day))]), JSON.stringify([...again.values()])]).all<Session>(); if (!results.length) return { writes, also };
-  const items = await findAll(db, results.map((s) => s.id)), left = [...results], far = (s: Session, f: Fit) => Math.abs((minutesOf(s.workout) || (items.has(s.id) ? dataOf<'activity'>(items.get(s.id)!).minutes ?? 0 : 0)) - f.seconds / 60);
+  const items = await findAll(db, results.map((s) => s.id)), left = [...results], far = (s: Session, f: Fit) => Math.abs((minutesOf(s) || (items.has(s.id) ? dataOf<'activity'>(items.get(s.id)!).minutes ?? 0 : 0)) - f.seconds / 60);
   for (const { fit: f } of open) {
     const own = left.find((s) => s.id === again.get(f.item)), mine = asked ? left : own ? [own] : left.filter((s) => s.day === f.day && s.sport === f.sport && ![...again.values()].includes(s.id)), s = mine.sort((a, b) => far(a, f) - far(b, f))[0]; if (!s) continue; left.splice(left.indexOf(s), 1); if (f.session === s.id) continue;
     if (f.session) { const off = await fromSession(c, f.session, f.item); writes.push(...off.writes); also.push(...off.also); } f.session = s.id;
