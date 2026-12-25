@@ -123,8 +123,8 @@ test('sealing the older Chat’s way is only for putting back what was said', ()
 
 /** Every route of Chat's named in a folder's code. */
 const asked = (folder: string) => [...new Set(Object.values(files([folder], /\.tsx?$/)).flatMap((t) => [...uncommented(t).matchAll(/['"`](chat\.[a-z.]+)['"`]/g)].map((m) => m[1]!)))].filter((n) => Object.hasOwn(routes, n)).sort();
-test('live asks Chat how a move’s going and nothing else, so nothing said, even locked, ever reaches it', () => {
-  const may = ['chat.bring', 'chat.home', 'chat.moving'], did = asked('services/live/src'); assert.ok(did.length, 'it’s looking in the right place'); assert.deepEqual(did.filter((n) => !may.includes(n)), []);
+test('live asks Chat how a move’s going and which notices are over, and nothing else, so nothing said, even locked, ever reaches it', () => {
+  const may = ['chat.bring', 'chat.home', 'chat.moving', 'chat.still'], did = asked('services/live/src'); assert.ok(did.length, 'it’s looking in the right place'); assert.deepEqual(did.filter((n) => !may.includes(n)), []);
   for (const n of may) assert.doesNotMatch(JSON.stringify(z.toJSONSchema(routes[n as 'chat.bring'].output, { unrepresentable: 'any' })), /"(body|wrap|wraps|box|said)"/, n);
 });
 test('nothing but the front door and live names a route of Chat’s, on the services’ side', () => { for (const s of ['core', 'identity', 'mail', 'routes', 'status']) assert.deepEqual(asked(`services/${s}/src`), [], s); });
