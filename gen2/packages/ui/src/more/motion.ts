@@ -1,0 +1,50 @@
+// How one screen gives way to the next. Which way it goes is for the app to say (app/src/motion.ts): this is only how it looks, with motion.css. What's there
+// already is the next screen, live from its first moment, but for `shrink`, where the browser keeps a picture of what's gone for as long as it takes.
+import { options } from 'preact';
+
+/** A turn of the list or of what's open: `place` for another place, `on` and `back` for a little to one side, `item` for another item where one was, `over` for one that comes up over its list. */
+export type Turn = 'place' | 'on' | 'back' | 'item' | 'over';
+const root = () => document.documentElement, token = (name: string) => getComputedStyle(root()).getPropertyValue(name).trim();
+/** None at all for someone who's asked for less motion: the tokens are nothing then. */
+const long = () => parseFloat(token('--move')) * 1000 || 0;
+/** Whether what's open covers its list, comes up over part of it, or is beside it. */
+export const room = () => matchMedia('(max-width: 699.98px)').matches ? 'phone' : matchMedia('(min-width: 1080px)').matches ? 'wide' : 'middle';
+let ending: ReturnType<typeof setTimeout> | undefined;
+export function turn(way: Turn): void {
+  const { dataset } = root(); stop(); if (!long()) return; void root().offsetWidth; dataset.turn = way; ending = setTimeout(stop, 400);
+}
+let growing: Animation[] = [];
+const stop = () => { clearTimeout(ending); delete root().dataset.turn; for (const a of growing) a.cancel(); growing = []; };
+
+/** Where the line something was opened from is on the screen: all of its row or its card. Null when it can't be seen. */
+export function lineOf(from: Element | null | undefined): DOMRect | null {
+  const r = (from?.matches('.i-open') && from.closest('.i-li, .i-card') || from)?.getBoundingClientRect(); return r && r.width > 0 && r.bottom > 20 && r.top < innerHeight - 20 ? r : null;
+}
+/** All of a page but what's outside one line of it. */
+const only = (line: DOMRect, page: DOMRect) => `inset(${[line.top - page.top, page.right - line.right, page.bottom - line.bottom, line.left - page.left].map((x) => `${Math.max(0, x)}px`).join(' ')} round ${token('--r-tile')})`;
+const ALL = 'inset(0px 0px 0px 0px round 0px)';
+/** What's just been opened over its list grows out of the line it was opened from, which is the same colour, and what's in it comes as it does. */
+export function grow(page: HTMLElement, line: DOMRect): void {
+  stop(); const duration = long(); if (!duration) return; const easing = token('--ease');
+  growing = [page.animate({ clipPath: [only(line, page.getBoundingClientRect()), ALL] }, { duration, easing }), ...[...page.children].map((x) => x.animate({ opacity: [0, 1] }, { duration }))];
+}
+
+/** Whether something's still to be drawn, and what draws it now; and the page that's on its way out. */
+let held: (() => void) | null = null, going: ViewTransition | undefined;
+/** Draws what was being held, if anything was: something else is about to happen. */
+export const settle = (): void => { held?.(); going?.skipTransition(); stop(); };
+/** What was open goes back into its line. `set` says what's there now, and nothing's drawn from it until the browser has its picture of what was, a frame or
+ *  two later. Then it's drawn at once, whatever of it has come; `drawn` hears, and `line` finds where it goes. Whether the browser can. */
+export function shrink(page: HTMLElement, set: () => void, drawn: () => void, line: () => DOMRect | null): boolean {
+  const duration = long(), before = options.debounceRendering; if (!duration || !document.startViewTransition || !page.checkVisibility()) return false; stop();
+  const size = page.getBoundingClientRect(); let render: (() => void) | undefined, to: DOMRect | null = null; page.dataset.leaving = '';
+  options.debounceRendering = (go) => { if (held) render = go; else queueMicrotask(go); };
+  const draw = held = () => { if (held !== draw) return; held = null; clearTimeout(late); options.debounceRendering = before; render?.(); delete page.dataset.leaving; drawn(); to = line(); };
+  // (a browser that's busy, or that isn't drawing this page, mustn't keep anyone waiting)
+  const late = setTimeout(() => { draw(); t.skipTransition(); }, 250); set(); const t = going = document.startViewTransition(draw), over = () => {};
+  t.ready.then(() => {
+    // (what's in it goes first. Then what's left is a line with nothing on it, which makes way for the one that's there)
+    const of = (part: string, frames: PropertyIndexedKeyframes, how: KeyframeAnimationOptions = {}) => root().animate(frames, { duration, fill: 'both', pseudoElement: `::view-transition-${part}(i-page)`, ...how }), half = duration / 2, mine = [of('old', { opacity: [1, 0] }, { duration: half }), of('group', { opacity: [1, 0] }, { duration: half, delay: to ? half : 0 })];
+    if (to) mine.push(of('group', { clipPath: [ALL, only(to, size)] }, { easing: token('--ease') })); const done = () => { for (const a of mine) a.cancel(); }; t.finished.then(done, done);
+  }).catch(over); return true;
+}

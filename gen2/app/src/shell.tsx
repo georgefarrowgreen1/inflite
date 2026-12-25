@@ -42,7 +42,7 @@ export const idle = (go: () => void) => { if ('requestIdleCallback' in globalThi
 // (a chat's comes after those, whenever it's known which it is, and the other if that changes)
 const quiet = signal(false); if (!INFLITE_ALONE) effect(() => { const by = quiet.value ? drawnBy('chat', false) : null; if (by) void fetchScreen(by); });
 /** The four places and an item, once the first screen is up, so that opening them is instant. Then what this device was told goes on being told to it. */
-export const getReady = () => idle(() => { void (async () => { if (!INFLITE_ALONE) for (const n of ['day', 'people', 'library', 'ask', 'item', 'person', 'note'] as ScreenName[]) { await load.able(); await fetchScreen(n); if (missing.peek().has(n)) break; } quiet.value = true; await (await load.later(() => import('./notices.ts'))).stayOn(); })().catch(() => {}); });
+export const getReady = () => idle(() => { void load.later(() => import('./motion.ts')).catch(() => {}); void (async () => { if (!INFLITE_ALONE) for (const n of ['day', 'people', 'library', 'ask', 'item', 'person', 'note'] as ScreenName[]) { await load.able(); await fetchScreen(n); if (missing.peek().has(n)) break; } quiet.value = true; await (await load.later(() => import('./notices.ts'))).stayOn(); })().catch(() => {}); });
 
 /** What's there in place of a screen, under its name. An open item's column has none of its own. */
 const Instead = ({ title, children }: { title?: string; children?: ComponentChildren }) => title ? <Stack><Title title={title} />{children}</Stack> : <>{children}</>;
