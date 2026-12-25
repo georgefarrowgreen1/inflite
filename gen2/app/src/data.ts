@@ -74,12 +74,12 @@ shop = store({
 /** This browser's own address for notifications is ended, as it was for whoever's gone, and what was said to them is taken down (public/sw.js). */
 const hushed = () => void navigator.serviceWorker?.getRegistration().then(async (r) => { r?.active?.postMessage?.({ t: 'out' }); if (ALONE) return (await load.quietly(() => import('./notices.ts'))).hush(); await (await r?.pushManager?.getSubscription())?.unsubscribe(); }).catch(() => {});
 /** What the first generation's modules and Hive keep on this device for whoever is signed in, and its way of being told things.
- *  (Hive's model and settings are the device's own.) */
+ *  (Hive's model and settings are the device's own. What the rain map keeps is named by where it was looked at, which is mostly home.) */
 async function emptied() {
   hushed();
   // (the first generation was at this address, and what it hadn't sent isn't InFlite's to empty. When that can't be looked at, nothing it might have is)
   const held = await load.quietly(() => import('./left/aside.ts')).then((m) => m.held()).catch(() => (n: string) => !/^2(-next)?\./.test(location.hostname) && !!n);
-  try { for (const k of Object.keys(localStorage)) if ((k.startsWith('ifl:hive:') || k === 'inflight-lock') && !held(k)) localStorage.removeItem(k); } catch { /* storage is off */ }
+  try { for (const k of Object.keys(localStorage)) if (/^(ifl:hive:|radar\w*:|inflight-lock$)/.test(k) && !held(k)) localStorage.removeItem(k); } catch { /* storage is off */ }
   const named = ['inflight', ...['resume', 'history', 'index', 'prompt', 'sync'].map((x) => `ifl:hive:${x}:v1`)]; let all = named;
   try { all = (await indexedDB.databases()).flatMap(({ name }) => name && (name === 'inflight' || name.startsWith('ifl:hive:')) ? [name] : []); } catch { /* not every browser can say what there is */ }
   for (const n of all) if (!held(n)) try { indexedDB.deleteDatabase(n); } catch { /* none, or not allowed one */ }
