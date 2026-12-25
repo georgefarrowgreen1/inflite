@@ -1,6 +1,6 @@
 // Finding or doing anything, from wherever someone is, without leaving the keyboard: what Ctrl+K opens (./finding.tsx). What it finds is what Search
 // does (./search.ts), what it adds is added in its own sheet (./add.tsx), and what it asks is asked in Ask: nothing here is a second way of doing any of them.
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { Avatar, FindSheet, Text, Tile, type FindGroup, type FindLine, type GlyphName } from '@inflite/ui';
 import { load, me, online, useRoute } from '../data.ts';
 import { go } from '../router.ts';
@@ -25,8 +25,9 @@ const cut = (s: string) => s.length > 60 ? `${s.slice(0, 59).trimEnd()}…` : s,
 export default function Palette({ early, onClose }: Found) {
   const [q, set] = useState(''), [add, adds] = useState<{ kind: AddKind; title: string } | null>(null), typed = q.trim(), make = adding(q), found = useSearch(make || typed.endsWith('?') ? '' : q), { now, zone } = useNow(), { spaces } = useSpaces(), who = me.value, { data: known } = useRoute('people.list', {}, { fresh: 60e3 }), recent = lately.value ?? [];
   useEffect(() => { void latelyKept(); const was = early(); if (was) set((q) => was + q); }, []);
-  // (the same key again shuts it. While something's being added it's that sheet's to be shut, which asks first)
-  useEffect(() => { if (add) return; const key = (e: KeyboardEvent) => { if (finds(e)) { e.preventDefault(); onClose(); } }; addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true); }, [add]);
+  // (the same key again shuts it. While something's being added it's that sheet's to be shut, which asks first. It hears nothing
+  // more from the moment it goes, or the next press of the key would be taken as one for this)
+  useLayoutEffect(() => { if (add) return; const key = (e: KeyboardEvent) => { if (finds(e)) { e.preventDefault(); onClose(); } }; addEventListener('keydown', key, true); return () => removeEventListener('keydown', key, true); }, [add]);
   const all = useMemo(() => offers({ mail: found.mails, guest: who?.role === 'guest', owner: who?.role === 'owner', apps: who?.pinned.length ? who.pinned : ['weather', 'fitness', 'money', 'mail'], spaces: spaces.filter((s) => s.kind !== 'private') }), [found.mails, who, spaces]);
   if (!who) return null; if (add) return <AddSheet key="add" kind={add.kind} over={add.title ? { title: add.title } : undefined} onClose={onClose} />;
 

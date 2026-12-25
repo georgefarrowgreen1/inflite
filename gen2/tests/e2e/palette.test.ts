@@ -20,7 +20,9 @@ const chosen = (p: Page, name: string) => p.waitForFunction((name) => { const x 
 
 test('Ctrl+K opens it over whatever’s there, and Escape, or the same again, shuts it with the cursor where it was', { timeout: 60_000 }, async () => {
   const p = await at('/library'); await p.waitForLoadState('networkidle'); await p.getByRole('link', { name: 'Boiler engineer' }).focus(); await open(p); assert.equal(await on(p).count(), 1); await chosen(p, 'Add an event'); assert.deepEqual(await sheet(p).getByRole('group').evaluateAll((all) => all.map((g) => document.getElementById(g.getAttribute('aria-labelledby')!)!.textContent).filter((x) => x !== 'Looked for lately')), ['Do', 'Go to']);
-  for (const shut of ['Escape', 'Control+k']) { await p.keyboard.press(shut); await sheet(p).waitFor({ state: 'detached' }); assert.equal(await p.evaluate(() => document.activeElement?.textContent), 'Boiler engineer'); assert.equal(await path(p), '/library'); await open(p); }
+  for (const shut of ['Escape', 'Control+k']) { await p.keyboard.press(shut); await sheet(p).waitFor({ state: 'detached' }); await p.waitForFunction(() => document.activeElement?.textContent === 'Boiler engineer'); assert.equal(await path(p), '/library'); await open(p); }
+  // (and the key again, however soon after: it's never taken for one that shuts what's already gone)
+  for (let i = 0; i < 5; i++) { await p.keyboard.press('Escape'); await sheet(p).waitFor({ state: 'detached' }); await open(p); }
   // (the arrows go round, and what's chosen is always in sight)
   await p.keyboard.press('ArrowUp'); await chosen(p, 'Settings'); assert.ok(await on(p).evaluate((x) => { const a = x.getBoundingClientRect(), l = x.closest('[role=listbox]')!.getBoundingClientRect(); return a.top >= l.top - 1 && a.bottom <= l.bottom + 1; })); await p.keyboard.press('Enter'); await p.waitForFunction(() => location.pathname === '/settings'); await p.locator('#main').getByRole('heading', { name: 'Settings' }).waitFor(); await sheet(p).waitFor({ state: 'detached' }); await p.close();
 });
