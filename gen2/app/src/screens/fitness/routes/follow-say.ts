@@ -16,7 +16,7 @@ export function away(metres: number): string {
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 /** Which way something is: by the way they're facing, or by the compass until they've moved enough for that to be known. */
 export function sideOf(bearing: number, facing: number | null): string { if (facing === null) return COMPASS[Math.round(bearing / 45) % 8]!; const by = wrap(bearing - facing), far = Math.abs(by); return far <= 30 ? 'straight ahead' : far >= 150 ? 'behind you' : by < 0 ? 'to your left' : 'to your right'; }
-/** (a roundabout's exit is never said: the router can be wrong about it, and nothing says when) */
+/** (a roundabout's exit is never said: a planner can be wrong about it, and nothing says when) */
 const TURN: { [way in Way]: string } = { left: 'Left', right: 'Right', 'slight-left': 'Bear left', 'slight-right': 'Bear right', 'sharp-left': 'Sharp left', 'sharp-right': 'Sharp right', back: 'Turn round', roundabout: 'Roundabout' };
 /** Metres: a turn that's this near is told of on a climb as well, one that's nearer is here, and an end that's further isn't worth saying. */
 const SOON = 300, HERE = 15, END = 1000;

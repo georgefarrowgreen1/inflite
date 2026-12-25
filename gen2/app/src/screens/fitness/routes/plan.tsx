@@ -33,7 +33,7 @@ export default function PlanRoute({ query }: ScreenProps) {
 const FULL = 'That’s as many places as a route can have.', saidOf = ({ draft: d, found: f }: Left) => d.title || called(d, f?.ways[f.pick]?.distance ?? d.metres ?? 0).replace(/, 0 \w+$/, '');
 
 interface Now { draft: Draft; found: Found | null }
-/** Whose number is in `retry` is the router's: it's waking up, and it's worth asking again by itself. Anything else is theirs to try. */
+/** One with a number in `retry` is the planner's: it's busy, and it's worth asking again by itself. Anything else is theirs to try. */
 const waking = (e: CallFailed) => e.code === 'source_down' && (e.retry ?? 99) <= 10;
 const pause = (ms: number, s: AbortSignal) => new Promise<void>((ok) => { const t = setTimeout(done, ms); function done() { clearTimeout(t); s.removeEventListener('abort', done); ok(); } s.addEventListener('abort', done); });
 

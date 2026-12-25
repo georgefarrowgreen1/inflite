@@ -1,4 +1,4 @@
-// Points as the router has them, longitude first, and the sums on them. The loops are found by 1.0's own rules, moved here as they were, and those
+// Points as the map has them, longitude first, and the sums on them. Loops are chosen between by 1.0's own rules, moved here as they were, and those
 // were made and measured this way round. What leaves this service is [lat, lon], as everywhere in InFlite 2.
 export type LonLat = [lon: number, lat: number, height?: number | null];
 const rad = Math.PI / 180;
@@ -32,7 +32,7 @@ export function measured(coords: LonLat[]): Pick<Track, 'metres' | 'ascent'> {
   }
   return { metres: Math.round(metres), ascent: known ? Math.round(ascent) : null };
 }
-/** A loop that goes from `start` and comes back, or null when what the router drew isn't one. `least`: the shortest it can be, in metres. */
+/** A loop that goes from `start` and comes back, or null when what was drawn isn't one. `least`: the shortest it can be, in metres. */
 export function loopOf(start: LonLat, coords: LonLat[], least = 1000): Track | null {
   if (coords.length < (least < 1000 ? 4 : 10) || coords.some((p) => p.length > 3 || typeof p[2] === 'number' && !(p[2] >= -500 && p[2] <= 1e4))) return null;
   for (let i = 1; i < coords.length; i++) if (metresBetween(coords[i - 1]!, coords[i]!) > 2500) return null; const { metres, ascent } = measured(coords);

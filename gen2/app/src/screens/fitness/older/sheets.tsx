@@ -54,13 +54,11 @@ function Mover({ item, taken, onClose }: { item: Session; taken: string[]; onClo
 }
 
 /* ---- routes ---- */
-const CREDIT = '© OpenStreetMap contributors';
 /** The line, its length and climb, and the ground under it. */
-export function RouteDrawn({ line, metres, climb, minutes, heights, credit = CREDIT }: { line: Line; metres: number; climb: number; minutes?: number; heights?: number[]; credit?: string }) {
+export function RouteDrawn({ line, metres, climb, minutes, heights }: { line: Line; metres: number; climb: number; minutes?: number; heights?: number[] }) {
   const box = drawn(line), top = heights?.length ? Math.max(...heights) : 0; return <Stack gap={3}>{box && <RouteLine d={box.d} w={box.w} h={box.h} from={box.from} to={box.to} label={lineSaid(line, metres, climb)} />}
     <Figures><Figure value={distance(metres)}>distance</Figure><Figure value={height(climb)}>climbing</Figure><Figure value={lengthName(minutes ?? minutesOf(metres, climb))}>roughly</Figure></Figures>
-    {heights && heights.length > 2 && top - Math.min(...heights) >= 5 && <Chart points={heights} height={72} format={height} labels={['Start', distance(metres / 2), distance(metres)]} summary={`Between ${height(Math.min(...heights))} and ${height(top)} above the sea`} />}
-    {box && <Text size={1} tone="mut">{credit}</Text>}</Stack>;
+    {heights && heights.length > 2 && top - Math.min(...heights) >= 5 && <Chart points={heights} height={72} format={height} labels={['Start', distance(metres / 2), distance(metres)]} summary={`Between ${height(Math.min(...heights))} and ${height(top)} above the sea`} />}</Stack>;
 }
 function RoutePart({ id }: { id: string }) { const { item } = useItem(id); return item?.type === 'document' && !item.sealed ? <div><Label>{item.title}</Label><Kept1 item={item} /></div> : null; }
 function Kept1({ item }: { item: Item }) {
@@ -91,7 +89,7 @@ export function PlanSheet({ session, onClose }: { session?: string; onClose: () 
       if (ride) { const u = items.change(ride.id, { data: { route: c.id }, links: [...new Set([...ride.links, c.id])] }); say(`“${title}” is kept, for “${ride.title}”`, () => { void items.undo(u).then(() => items.undo(c)); }); } else did(`“${title}” is kept in your routes`, c); onClose(); } catch (e) { setError(failed(e).message); }
   };
   return <Sheet title={ride ? `A route for “${ride.title}”` : 'Plan a route'} onClose={onClose} footer={plan ? <><Button disabled={busy} onClick={() => setPlan(null)}>Change it</Button><Button kind="go" onClick={keep}>{ride ? 'Use it' : 'Keep it'}</Button></> : <Button kind="go" disabled={busy || !online.value} onClick={() => { void go(); }}>{busy ? 'Working it out' : 'Plan it'}</Button>}><Stack>
-    {plan ? <div ref={result}><Stack><RouteDrawn line={plan.line as Line} metres={plan.distance} climb={plan.climb} minutes={plan.minutes} heights={evenly(plan.line as Line, plan.heights)} credit={plan.credit} /><Field label="Call it" value={name} onInput={setName} maxLength={200} /></Stack></div> : <>
+    {plan ? <div ref={result}><Stack><RouteDrawn line={plan.line as Line} metres={plan.distance} climb={plan.climb} minutes={plan.minutes} heights={evenly(plan.line as Line, plan.heights)} /><Field label="Call it" value={name} onInput={setName} maxLength={200} /></Stack></div> : <>
       {moving ? <PlacePick label="Start from" chosen={from?.label} onPick={(p) => { change(setFrom)(p); setMoving(false); }} error={tried ? wrong.from : undefined} /> : <Text>{`Starting from ${from?.label}. `}<Button kind="plain" onClick={() => setMoving(true)}>Start somewhere else</Button></Text>}
       <Choice label="What sort" value={shape} onChange={change(setShape)} options={[{ value: 'loop', label: 'A loop' }, { value: 'there', label: 'To a place' }]} />
       {shape === 'loop' ? <Field label={`How far, in ${longWay().many}`} value={typed} onInput={change(setKm)} inputMode="decimal" error={tried ? wrong.km : undefined} hint={ride?.data.minutes && !ride.data.distance && !km ? `About what ${lengthName(ride.data.minutes)} comes to.` : undefined} /> : <><PlacePick label="Go to" chosen={to?.label} onPick={change(setTo)} error={tried ? wrong.to : undefined} /><Choice label="One way or both" value={back ? 'both' : 'one'} onChange={(v) => change(setBack)(v === 'both')} options={[{ value: 'both', label: 'There and back' }, { value: 'one', label: 'One way' }]} /></>}

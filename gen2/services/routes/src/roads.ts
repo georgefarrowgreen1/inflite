@@ -64,7 +64,7 @@ export function rideable(roads: Roads | null, r: Riding): boolean {
 /** …and has enough of what's asked for. Most bridleways and tracks have nothing said of what they're made of, but they're off the road all the same: all of one is what a mountain bike's for, and it's as likely as not that it suits a gravel bike. */
 export const suits = (roads: Roads | null, metres: number, r: Riding): boolean => rideable(roads, r) && (!offRoad(r.by) || !!roads && (r.by === 'gravel' ? roads.gravel + roads.untold / 2 : roads.trail + roads.untold) >= Math.max(metres, roads.total) * LEAST[r.by]);
 
-/** What it's on, from `from` metres along, for a stretch that's really `metres` long: the router counts its roads a little differently from its line. */
+/** What it's on, from `from` metres along, for a stretch that's really `metres` long: the map's own length for a road is a little different from its line's. */
 export const groundOf = (roads: Roads | null, metres: number, from = 0): Ground => roads ? roads.each.map((x) => [from + x.from * metres / roads.total, x.on]) : [[from, 'unknown']];
 /** Where it's on main roads, however short, in the same way. */
 export const busyOf = (roads: Roads | null, metres: number, from = 0): Busy => (roads?.each ?? []).flatMap((x, i, all) => x.busy ? [[from + x.from * metres / roads!.total, from + (all[i + 1]?.from ?? roads!.total) * metres / roads!.total]] : []);

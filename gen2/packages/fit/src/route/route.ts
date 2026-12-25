@@ -12,7 +12,7 @@ export type Ground = [from: number, on: 'paved' | 'gravel' | 'rough' | 'unknown'
 /** Stretches on main roads, in metres along. */
 export type Busy = [from: number, to: number][];
 export type Way = 'left' | 'right' | 'slight-left' | 'slight-right' | 'sharp-left' | 'sharp-right' | 'back' | 'roundabout';
-/** Metres along, and which way. A roundabout's exit is never given: the router's count of them can be short, and nothing says when. */
+/** Metres along, and which way. A roundabout's exit is never given: a planner's count of them can be short, and nothing says when. */
 export type Turns = [at: number, way: Way][];
 export interface Through { lat: number; lon: number; label?: string; /** metres along */ at?: number }
 export interface Stop { lat: number; lon: number; kind: 'cafe' | 'pub' | 'shop' | 'water' | 'toilet' | 'bike' | 'station' | 'other'; label?: string; at: number }

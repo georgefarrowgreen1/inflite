@@ -35,7 +35,7 @@ type Props = MapProps & { /** brings what draws it, once */ engine: () => Promis
 export function LandMap(given: Props) { const was = useRef(given.use), p = { ...given, lines: useSame(given.lines), points: useSame(given.points), dots: useSame(given.dots) }; return p.use === 'still' ? <Still {...p} /> : <Open {...p} pressed={p.pressed || was.current === 'still'} />; }
 
 /* ---- what both are made of ---- */
-const MOST = 60, CREDIT = '© OpenStreetMap contributors, OpenFreeMap';
+const MOST = 60;
 const same = (a: unknown, b: unknown): boolean => a === b || !!a && !!b && typeof a === 'object' && typeof b === 'object' && (Array.isArray(a) ? Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i])) : Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => same(v, (b as Record<string, unknown>)[k])));
 /** What was given last time, when this is only the same again: a screen makes its list anew each time it's drawn, and a map mustn't. */
 function useSame<T>(x: T): T { const was = useRef(x); return was.current = same(was.current, x) ? was.current : x; }
@@ -58,7 +58,14 @@ const put = (el: HTMLElement | null | undefined, s: Spot) => { if (el) el.style.
 const PIN = 24, onStart = (points: MapPoint[], where: (a: At) => Spot): string => { const one = (kind: MapPoint['kind']) => points.find((x) => x.kind === kind && !x.moves && !x.picked && !x.wrong), a = one('start'), z = one('end'); if (!a || !z) return ''; const s = where(a.at), e = where(z.at); return Math.hypot(s[0] - e[0], s[1] - e[1]) < PIN ? z.id : ''; };
 /** Then one's drawn, and says it's both. */
 const asOne = (points: MapPoint[], end: string) => end ? points.filter((x) => x.id !== end).map((x) => x.kind === 'start' ? { ...x, label: 'Start and finish' } : x) : points;
-const Credit = ({ more, links }: { more?: string; links?: boolean }) => <p class="i-map-credit">{links ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>, <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a></> : CREDIT}{more && `. ${more}`}</p>;
+/** Whose map it is. OpenStreetMap's terms are that it's said, and that on a small map it may be a press away. On a larger one it's there for five seconds first, and then the same. `w`: how wide the map is. */
+const ROOMY = 500, SHOWN = 5000;
+function Credit({ more, w }: { more?: string; w?: number }) {
+  const [open, set] = useState<'' | 'once' | 'on'>(''), seen = useRef(false), box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!w || seen.current) return; seen.current = true; if (w >= ROOMY) set('once'); }, [w]);
+  useEffect(() => { if (open !== 'once') return; const t = setTimeout(() => { if (!box.current?.contains(document.activeElement)) set((was) => was === 'once' ? '' : was); }, SHOWN); return () => clearTimeout(t); }, [open]);
+  return <div class="i-map-credit" ref={box}>{open && <p><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>, <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a>{more && `. ${more}`}</p>}<button type="button" aria-label="Whose map this is" aria-expanded={!!open} onClick={() => set(open ? '' : 'on')}><span aria-hidden="true">i</span></button></div>;
+}
 /** Tries again when the connection's back. */
 const useBack = (when: boolean, f: () => void) => { const now = useRef(f); now.current = f; useEffect(() => { if (!when) return; const go = () => now.current(); addEventListener('online', go); return () => removeEventListener('online', go); }, [when]); };
 
@@ -73,7 +80,7 @@ function Still(p: Props) {
   if (!can || is === 'none') return p.size === 'row' ? <>{p.instead}</> : <MapLost take={take.current} onAgain={can ? () => { take.current = true; retry(); } : undefined}>{p.instead}</MapLost>;
   const where = camera && box ? placer(camera, box) : null, pins = where && p.size !== 'row' ? asOne(points, onStart(points, where)) : [], spot = where && p.cursor && good(p.cursor) ? where(p.cursor) : null, over = <>{src && <img src={src} alt="" class="i-map-shot" onError={() => { set(null); now('none'); }} />}{camera && box && is !== 'here' && !src && <Shape lines={p.lines} camera={camera} box={box} />}</>;
   return <div class="i-map" data-size={p.size} data-is={is} data-still ref={host}>{p.onOpen ? <button type="button" class="i-map-open" onClick={p.onOpen} aria-label={`${p.label}. Open the map`}>{over}</button> : <div class="i-map-open" role="img" aria-label={p.label} tabIndex={-1}>{over}</div>}
-    {/* (beside the button and not in it, or what it's called would have to say every letter on them) */}{where && <div class="i-map-spots" aria-hidden="true">{pins.map((x) => { const [a, b] = where(x.at); return <span key={x.id} class="i-map-spot" data-of={x.kind} data-wrong={x.wrong || undefined} style={{ transform: `translate(${a.toFixed(1)}px, ${b.toFixed(1)}px)` }}><span class="i-map-pin"><Mark of={x} /></span></span>; })}{spot && <span class="i-map-spot" data-of="cursor" style={{ transform: `translate(${spot[0].toFixed(1)}px, ${spot[1].toFixed(1)}px)` }}><i /></span>}</div>}{p.chip && <div class="i-map-top"><p class="i-map-chip">{p.chip}</p></div>}{is === 'coming' && p.size !== 'row' && <span role="status" aria-label="Opening the map" class="i-sr" />}{p.size === 'row' && !p.foot ? <Credit more={p.credit} /> : <div class="i-map-foot">{p.foot && <div class="i-map-card">{p.foot}</div>}<Credit more={p.credit} /></div>}</div>;
+    {/* (beside the button and not in it, or what it's called would have to say every letter on them) */}{where && <div class="i-map-spots" aria-hidden="true">{pins.map((x) => { const [a, b] = where(x.at); return <span key={x.id} class="i-map-spot" data-of={x.kind} data-wrong={x.wrong || undefined} style={{ transform: `translate(${a.toFixed(1)}px, ${b.toFixed(1)}px)` }}><span class="i-map-pin"><Mark of={x} /></span></span>; })}{spot && <span class="i-map-spot" data-of="cursor" style={{ transform: `translate(${spot[0].toFixed(1)}px, ${spot[1].toFixed(1)}px)` }}><i /></span>}</div>}{p.chip && <div class="i-map-top"><p class="i-map-chip">{p.chip}</p></div>}{is === 'coming' && p.size !== 'row' && <span role="status" aria-label="Opening the map" class="i-sr" />}{/* (one that's a row's is a small picture, and what the row opens has the map it's of) */}{(p.size !== 'row' || p.foot) && <div class="i-map-foot">{p.foot && <div class="i-map-card">{p.foot}</div>}<Credit more={p.credit} w={box?.w} /></div>}</div>;
 }
 
 /* ---- one that's moved ---- */
@@ -205,6 +212,6 @@ function Open(p: Props & { /** a button they pressed made way for it */ pressed:
     </div>
     <div class="i-map-top">{p.chip && <p class="i-map-chip">{p.chip}</p>}<div class="i-map-tools" role="group" aria-label="Move the map"><RoundButton glyph="plus" label="Closer" onClick={() => closer(1)} /><RoundButton glyph="minus" label="Farther away" onClick={() => closer(-1)} />
       {me && <RoundButton glyph="locate" label="Where I am" onClick={() => { wake(); const f = p.view.is === 'follow'; hand.current = !f; zoomed.current = undefined; const c = f ? want() : cam.current && want({ is: 'at', at: me.at, zoom: Math.max(14, cam.current.zoom) }); if (c) look(c, 'ease'); }} />}{some && <RoundButton glyph="larger" label="Show it all" onClick={() => { wake(); hand.current = p.view.is === 'follow'; const c = want({ is: 'fit' }); if (c) look(c, 'ease'); }} />}{p.actions}</div></div>
-    <div class="i-map-foot">{p.foot && <div class="i-map-card">{p.foot}</div>}<Credit more={p.credit} links /></div>
+    <div class="i-map-foot">{p.foot && <div class="i-map-card">{p.foot}</div>}<Credit more={p.credit} w={box?.w} /></div>
     {waiting && <span role="status" aria-label="Opening the map" class="i-sr" />}<Hidden live>{told}</Hidden></section>;
 }

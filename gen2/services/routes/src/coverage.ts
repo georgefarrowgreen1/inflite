@@ -1,5 +1,4 @@
-// Where the router's map reaches: the edge of Geofabrik's United Kingdom, got on 7 November 2026. The router has the same, and would refuse the same places; asked here,
-// a place outside it costs nobody a call. © OpenStreetMap contributors, ODbL. https://download.geofabrik.de/europe/united-kingdom.poly
+// Where the road map reaches: the edge of Geofabrik's United Kingdom, got on 7 November 2026, which it's made from. A place outside it is refused before any of it's read. © OpenStreetMap contributors, ODbL. https://download.geofabrik.de/europe/united-kingdom.poly
 import type { LonLat } from './lonlat.ts';
 
 const UK: [lon: number, lat: number][] = [

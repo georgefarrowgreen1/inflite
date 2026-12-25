@@ -7,7 +7,7 @@ import { spotIn } from '../src/parts/given.ts';
 
 const HOME = { lat: 51.46, lon: -.3, label: 'Richmond' }, DORKING = { lat: 51.2328, lon: -.3306, label: 'Dorking' }, BOX = { lat: 51.2536, lon: -.3108, label: 'Box Hill' }, SEA = { lat: 50.5, lon: -.3 };
 const names = (d: Draft) => d.places.map((p) => p.label ?? '-'), to = (...all: { lat: number; lon: number; label?: string }[]): Draft => all.reduce<Draft>((d, p) => add(d, p), begin({ sort: 'to' }));
-/** Straight between them, with a point every so often, as the router might answer. */
+/** Straight between them, with a point every so often, as the planner might answer. */
 const way = (points: { lat: number; lon: number }[], x: Partial<Way> = {}): Way => {
   const line: Line = [], at: number[] = []; for (const [i, p] of points.entries()) { const from = points[i - 1]; if (from) for (let k = 1; k <= 20; k++) line.push([from.lat + (p.lat - from.lat) * k / 20, from.lon + (p.lon - from.lon) * k / 20]); else line.push([p.lat, p.lon]); at.push(Math.round(lengthOf(line))); }
   const distance = Math.round(lengthOf(line)); return { distance, climb: 310, line: encode(line), heights: Array.from({ length: 200 }, (_, i) => 40 + 30 * Math.sin(i / 12)), through: at, off: points.map(() => 4), ground: [[0, 'paved'], [Math.round(distance * .8), 'gravel']], busy: [[1000, 2100], [3000, 5100]], ...x };
