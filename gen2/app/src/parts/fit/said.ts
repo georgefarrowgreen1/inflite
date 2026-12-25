@@ -66,7 +66,7 @@ export function unsay(o: Its, word: string): void {
 }
 
 /* ---- keeping at it ---- */
-function begin() { const mine = who; begun = kept.get<Job[]>(NAME).then((all) => { if (mine !== who || !all) return; base = all; waiting.value = since.reduce((now, x) => x(now), all); }, () => {}); void flush(); }
+export function begin() { const mine = who; begun = kept.get<Job[]>(NAME).then((all) => { if (mine !== who || !all) return; base = all; waiting.value = since.reduce((now, x) => x(now), all); }, () => {}); void flush(); }
 let who = me.peek()?.account, leaves = me.peek()?.leaves;
 me.subscribe((m) => { const stays = !!leaves && !m?.leaves; leaves = m?.leaves; if (m?.account !== who) { who = m?.account; waiting.value = base = []; since = []; unkept = false; typed.clear(); if (m) begin(); } else if (stays) void flush(); }); if (who) begin();
 online.subscribe((yes) => { if (yes) void flush(); }); onFlush(() => flush(true));

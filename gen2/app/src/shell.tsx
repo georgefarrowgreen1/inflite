@@ -132,7 +132,7 @@ function useMet(who: string | null | false) {
 }
 export const Shell = () => <><Page /><AskOlder />{early && <Later from={() => load.quietly(() => import('./parts/moved-on.tsx'))} give={{}} />}</>;
 function Page() {
-  const w = at.value, times = useRef({ shut: 0, open: false }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, mail = useMayMail(), screen = w.pane ?? w.list, narrow = useNarrow();
+  const w = at.value, times = useRef({ shut: 0, open: false, gone: 0, who: '' }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, mail = useMayMail(), screen = w.pane ?? w.list, narrow = useNarrow();
   const { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
   useEffect(() => { if (now === 'in') { getReady(); void loadWaits(); } }, [now]);
   arrived.value; const leaving = inside && !!who.leaves; useEffect(() => { if (leaving) void fetchScreen('leaving'); }, [leaving]); useFaces(inside);
@@ -147,13 +147,15 @@ function Page() {
   const on = (path: string) => w.under === path || w.under.startsWith(`${path}/`) || w.under.startsWith(`${path}?`);
   const pinned = (who?.pinned.length ? who.pinned : ['weather', 'fitness', 'money', 'mail']).flatMap((id): SideLink[] => APPS[id] && (id !== 'mail' || mail) ? [{ label: APPS[id], href: `/${id}`, on: on(`/${id}`) }] : []);
   const spaces = (data?.spaces ?? []).flatMap((s): SideLink[] => s.kind === 'private' ? [] : [{ label: s.name, href: `/space/${s.id}`, on: on(`/space/${s.id}`) }]);
+  // (a screen that's anyone's to see stays up as someone signs out. It begins again, so that nothing they had open there, or were shown, is left)
+  if (times.who && times.who !== who?.account) times.gone++; times.who = who?.account ?? '';
   // (what's shown beside a list goes on as it is when it's opened, but once it's been shut it begins again)
   if (times.open && !w.pane) times.shut++; times.open = !!w.pane;
   const side = inside ? sideOf(w) : null, pane = w.pane ?? side, name = (w.pane ? w.path : beside.value.href ?? '').split('?')[0];
   // (on a phone what's open covers the rest, so the ride is said over that)
   const ride = mine && !w.whole ? <RideOn who={mine} /> : null, over = narrow && !!w.pane;
-  return <Frame place={w.place} wide={w.wide} whole={w.whole} pinned={inside ? pinned : []} spaces={spaces} settings={on('/settings')} pane={pane ? <OnlyShown.Provider value={!w.pane}>{over && ride}<Show key={`${name} ${times.shut}`} of={pane} pane /></OnlyShown.Provider> : side !== null && <></>} paneOpen={!!w.pane} onClosePane={narrow ? upPane : closePane} onUsePane={openBeside} onScrollPane={holdBeside} paneTitle={pane?.title}>
-    {!over && ride}{!w.whole && <Notices />}<Show key={w.list.screen} of={w.list} /></Frame>;
+  return <Frame place={w.place} wide={w.wide} whole={w.whole} pinned={inside ? pinned : []} spaces={spaces} settings={on('/settings')} pane={pane ? <OnlyShown.Provider value={!w.pane}>{over && ride}<Show key={`${name} ${times.shut} ${times.gone}`} of={pane} pane /></OnlyShown.Provider> : side !== null && <></>} paneOpen={!!w.pane} onClosePane={narrow ? upPane : closePane} onUsePane={openBeside} onScrollPane={holdBeside} paneTitle={pane?.title}>
+    {!over && ride}{!w.whole && <Notices />}<Show key={`${w.list.screen} ${times.gone}`} of={w.list} /></Frame>;
 }
 
 /* ---- working with no connection, and new versions ---- */

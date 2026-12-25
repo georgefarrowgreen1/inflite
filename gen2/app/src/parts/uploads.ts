@@ -5,7 +5,8 @@
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
 import { say } from '@inflite/ui';
 import type { Item } from '@inflite/contract';
-import { countUploads, failed, filed, lasting, lock, me, online, same, upload, writing } from '../data.ts';
+import { countUploads, failed, filed, lasting, lock, me, online, same, writing } from '../data.ts';
+import { upload } from './upload.ts';
 import { cameIn, files as disk } from './files-db.ts';
 import { filesGoing, type GoNote, type To } from './files-going.ts';
 import type { Putting } from './pick.tsx';

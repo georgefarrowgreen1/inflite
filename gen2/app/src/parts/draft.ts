@@ -51,9 +51,11 @@ export function repeatOf(o: Often, was: Repeat | null): Repeat | null {
 }
 
 /* ---- money as it's typed ---- */
+/** "10k", "42p" and "12 or 30": the figures by themselves would be another amount. A space is only between thousands. */
+const UNSURE = /\d\s*(?:[kmpc]|bn|thousand|million|billion|pence|cents?)\b|\d\s*[^\d\s.,]+\s*\d|\d\s+(?!\d{3}(?!\d))\d/i;
 /** "42.10", "1,250", "£42" as a currency's small units; null when it isn't an amount. */
 export function amountOf(typed: string, currency: string): number | null {
-  const s = typed.replace(/[^\d.,]/g, ''), units = unitsOf(currency), m = /^(\d{1,3}(?:,\d{3})+|\d+)?(?:\.(\d*))?$/.exec(s); if (!m || !/\d/.test(s) || /[-−]/.test(typed)) return null;
+  const s = typed.replace(/[^\d.,]/g, ''), units = unitsOf(currency), m = /^(\d{1,3}(?:,\d{3})+|\d+)?(?:\.(\d*))?$/.exec(s); if (!m || !/\d/.test(s) || /[-−]/.test(typed) || UNSURE.test(typed)) return null;
   const more = m[2] ?? '', places = Math.log10(units); if (more.length > places) return null; const n = Number((m[1] ?? '0').replaceAll(',', '')) * units + Number(more.padEnd(places, '0') || 0); return Number.isSafeInteger(n) ? n : null;
 }
 const typedOf = (minor: number, currency: string) => { const units = unitsOf(currency), v = Math.abs(minor) / units; return !minor ? '' : v.toFixed(Number.isInteger(v) ? 0 : Math.log10(units)); };

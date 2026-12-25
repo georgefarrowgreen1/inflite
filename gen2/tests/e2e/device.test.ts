@@ -5,8 +5,8 @@ import type { Browser, BrowserContext, Page } from 'playwright'; import { launch
 import { person as someone, type person } from '../../packages/client/test/core.ts';
 
 type Data = typeof import('../../app/src/data.ts'); type Post = typeof import('../../app/src/parts/post.ts'); type Client = typeof import('@inflite/client');
-declare global { var it: { data: Data; post: Post; session: typeof import('../../app/src/session.ts'); client: Client; person: typeof person; ui: typeof import('@inflite/ui'); search: typeof import('../../app/src/screens/library/lately.ts'); toasts(): void } }
-const AT = 'http://localhost:9/', SOURCE = `import * as data from './app/src/data.ts'; import * as post from './app/src/parts/post.ts'; import * as session from './app/src/session.ts'; import * as client from '@inflite/client'; import { person } from './packages/client/test/core.ts'; import * as ui from '@inflite/ui'; import * as search from './app/src/screens/library/lately.ts'; import { h, render } from 'preact'; globalThis.it = { data, post, session, client, person, ui, search, toasts: () => render(h(ui.Toasts, {}), document.body) };`;
+declare global { var it: { data: Data; post: Post; session: typeof import('../../app/src/session.ts'); client: Client; person: typeof person; ui: typeof import('@inflite/ui'); keys: typeof import('@inflite/crypto'); search: typeof import('../../app/src/screens/library/lately.ts'); toasts(): void } }
+const AT = 'http://localhost:9/', SOURCE = `import * as data from './app/src/data.ts'; import * as post from './app/src/parts/post.ts'; import * as session from './app/src/session.ts'; import * as client from '@inflite/client'; import { person } from './packages/client/test/core.ts'; import * as ui from '@inflite/ui'; import * as keys from '@inflite/crypto'; import * as search from './app/src/screens/library/lately.ts'; import { h, render } from 'preact'; globalThis.it = { data, post, session, client, person, ui, keys, search, toasts: () => render(h(ui.Toasts, {}), document.body) };`;
 const ADA = someone(); let b: Browser, js = '';
 before(async () => { [b, js] = await Promise.all([launch(), build({ stdin: { contents: SOURCE, resolveDir: resolve(import.meta.dirname, '../..'), loader: 'ts' }, bundle: true, format: 'esm', write: false, target: 'es2024', jsx: 'automatic', jsxImportSource: 'preact', logLevel: 'error' }).then((r) => r.outputFiles[0]!.text)]); }, { timeout: 60_000 });
 after(async () => { await b?.close(); });
@@ -160,4 +160,20 @@ test('signing out that didn’t work leaves them told things here, however late 
   const p = await page(c); await p.route(`${AT}v2/push`, async (r) => { if (r.request().method() !== 'DELETE') return r.fallback(); await new Promise((ok) => { setTimeout(ok, 1500); }); known = false; asked.push('forgotten'); await r.fulfill({ json: { ok: true } }); });
   await signIn(p); await p.evaluate(() => { localStorage.setItem('inflite:notices', JSON.stringify({ who: it.data.me.value!.account, at: 'https://push.example/1', id: 'one' })); }); assert.equal(await p.evaluate(() => it.session.signOut().catch((e) => (e as { code: string }).code)), 'busy'); assert.equal(await p.evaluate(() => it.data.me.value?.name), 'Ada');
   for (let i = 0; i < 100 && !(asked.includes('forgotten') && known); i++) await p.waitForTimeout(50); assert.ok(asked.indexOf('PUT /v2/push') > asked.indexOf('forgotten') && known, asked.join(', ')); await c.close();
+});
+
+/* ---- one browser, two people ---- */
+test('what someone hadn’t sent when somebody else signed in is locked here, seen by nobody, and goes once their key’s open here again', { timeout: 60_000 }, async () => {
+  let there = false; const got: string[] = [], c = await open((path, body) => { if (!there || path === 'GET /v2/me') return 'gone'; if (path === 'POST /v2/items') { got.push(JSON.parse(body!).title); return { item: { ...JSON.parse(body!), links: [], sealed: false, space: 'me', owner: 'acc_ada', source: 'inflite', version: 1, created: '2026-12-21T09:00:00.000Z', updated: '2026-12-21T09:00:00.000Z' }, journal: 'jrn_1' }; } return path === 'PUT /v2/mail/drafts/msg_abcdefgh1' ? { id: 'msg_abcdefgh1' } : { ok: true, spaces: [], more: false }; }), p = await page(c);
+  const disk = () => p.evaluate(async () => { const db = await it.client.openDb(); return JSON.stringify([await db.all('queue'), await db.all('keys')], (_, v) => v instanceof CryptoKey ? 'key' : v); });
+  /** She's here, and her key's open: what a passkey does, without one. */
+  const ada = () => p.evaluate(async () => {
+    const w = window as unknown as { hers?: { ak: Uint8Array; k: Awaited<ReturnType<typeof it.keys.newKeys>> } }, ak = w.hers?.ak ?? it.keys.newAccountKey(); w.hers ??= { ak, k: await it.keys.newKeys(ak, 1) }; const pair = await it.keys.oneTimePair();
+    await it.data.signedIn({ ...it.person(), epoch: 1 }); await it.data.kept.set('device', { wrap: await it.keys.wrapTo(ak, 1, 'device', 'key_1', pair.key), privateKey: pair.privateKey, sealed: w.hers.k.sealed }); return it.session.lookForKey();
+  });
+  assert.equal(await ada(), 'open'); await untilIn(p, async () => !!await it.data.kept.get('lock')); await p.evaluate(async (d) => { await it.data.items.make({ type: 'task', title: 'Post the parcel', data: {} }).kept; await it.post.keepDraft(d as never); await it.data.kept.set('draft:doc_x', { now: 'An hour of writing' }); }, letter);
+  await p.evaluate(() => it.data.signedIn(it.person('acc_tom', 'Tom'))); await untilIn(p, async () => (await (await it.client.openDb()).all('queue')).length === 0); const now = await disk(); assert.doesNotMatch(now, /parcel|All of my words|An hour of writing/); assert.match(now, /acc_ada draft:locked/);
+  assert.deepEqual(await p.evaluate(async () => [it.data.waiting.value, it.post.post.value.length, await it.data.unsent(), await it.data.items.all()]), [0, 0, 0, []]);
+  // (his going takes nothing of hers with it)
+  await p.evaluate(() => it.data.signedOut()); there = true; assert.equal(await ada(), 'open'); for (let i = 0; i < 300 && !got.length; i++) await p.waitForTimeout(20); assert.deepEqual(got, ['Post the parcel']); await untilIn(p, async () => JSON.stringify(await it.data.kept.get('draft:doc_x')) === '{"now":"An hour of writing"}' && it.post.post.value.length === 0 && !await it.data.kept.get('draft:locked')); await c.close();
 });

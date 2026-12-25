@@ -100,11 +100,13 @@ effect(() => {
   if (had && !waits) { forgetThen(); if (key && !replaced(key.epoch)) void fresher(key, true).catch(() => {}); }
 });
 const copyOf = async (k: Key): Promise<Here> => { const { key: pub, privateKey } = await oneTimePair(); return { wrap: await wrapTo(k.ak, k.epoch, 'device', newId('key'), pub), privateKey, sealed: k.sealed }; };
+/** It's open. What they'd left here, if somebody else has been in since, opens with it (parts/left-unsent-here.ts). */
+const isOpen = (k: Key) => { key = k; keyState.value = 'open'; renewSoon(); const who = me.peek()?.account; if (who) void load.quietly(() => import('./parts/left-unsent-here.ts')).then((m) => m.keyOpen(who, k)).catch(() => {}); };
 /** Kept for as long as someone's signed in here, locked to a private key that can't be taken out of this browser. */
 async function keep(k: Key, mine: number) {
   const here = await copyOf(k);
   // (they've gone meanwhile: it's never the next person's)
-  if (mine !== stay) return; await kept.set('device', here); if (mine !== stay) return; key = k; keyState.value = 'open'; renewSoon();
+  if (mine !== stay) return; await kept.set('device', here); if (mine !== stay) return; isOpen(k);
 }
 /** Opens nothing it can't check: the account's own sealed keys have to open with it too. */
 const checked = async (ak: Uint8Array, epoch: number, sealed: Sealed[]): Promise<Key> => { await openKeys(ak, sealed); return { ak, epoch, sealed }; };
@@ -113,7 +115,7 @@ async function held(): Promise<Key | null> {
   if (key && !replaced(key.epoch)) return key; const who = me.peek()?.account; if (!who) return null;
   const here = await kept.get<Here>('device'); if (me.peek()?.account !== who) return null; if (here && replaced(here.wrap.epoch)) { await tidy(kept, me.peek()!); return null; }
   // (one that won't open: the passkey will do it)
-  const k = here && await openCopy(here); if (me.peek()?.account !== who) return null; if (k) { key = k; keyState.value = 'open'; renewSoon(); return k; }
+  const k = here && await openCopy(here); if (me.peek()?.account !== who) return null; if (k) { isOpen(k); return k; }
   // (another tab may have the new one by now)
   if (here && (await kept.get<Here>('device'))?.wrap.id === here.wrap.id) await kept.set('device', undefined); return null;
 }
