@@ -32,7 +32,7 @@ export interface Options {
   /** a running first generation's folder (GEN1_STATE), or what answers for it */ gen1?: string | { key: string; fetch(r: Request): Promise<Response> };
   /** its addresses, as that site's wrangler.jsonc has them, in place of this machine's */ as?: 'live' | 'next';
   /** the internet: true for the real one, or what answers for it. Without either, nothing outside answers. */ outside?: true | ((url: URL, r: Asked) => Said | Promise<Said>);
-  /** what the route planner has for a map: made-up lanes for twenty miles round the villages in land.ts, or a folder with one. Without it, planning a route says it can't. */ roads?: boolean | string;
+  /** what the route planner has for a map: made-up lanes for twenty miles round the villages in land.ts (true) or round somewhere else (its longitude and latitude), or a folder with one. Without it, planning a route says it can't. */ roads?: true | [lon: number, lat: number] | string;
   /** the status page too, at a port of its own (this one, if it's a number) */ status?: boolean | number;
   /** more variables, for one service */ vars?: Partial<Record<ServiceName, Record<string, string>>>;
   /** a built app to serve; it's built, quickly, when there's none */ app?: string; /** another way into it: see tests/e2e/hands.ts */ entry?: string;
@@ -132,7 +132,7 @@ async function started(o: Options): Promise<Stack> {
   const ours = new Map(which.map((s) => [config[s].name, s as string])), first: V4ServiceDesignator | null = player ? played(player) : gen1 && (gen1.ports.wire ? { external: { address: `127.0.0.1:${gen1.ports.wire}`, http: {} } } : throughTo(gen1));
   // (`wire`: one port for all its addresses, asked by the Workers themselves. An answer that breaks off half way is only seen to so: passed on from here, it's never heard of again)
   const bound = (s: ServiceName): Record<string, V4ServiceDesignator> => Object.fromEntries((config[s].services ?? []).flatMap((b): [string, V4ServiceDesignator][] => { const to = ours.get(b.service); return to ? [[b.binding, b.entrypoint ? { name: to, entrypoint: b.entrypoint } : to]] : first && b.binding !== 'STATUS' ? [[b.binding, first]] : []; }));
-  const roads = o.roads === true ? save(net([-.9, 54.4], .6, .4), join(kept, 'roads')) : o.roads || null;
+  const roads = typeof o.roads === 'string' ? o.roads : o.roads ? save(net(o.roads === true ? [-.9, 54.4] : o.roads, .6, .4), join(kept, 'roads')) : null;
   const mf = new Miniflare(convertV4MiniflareOptions({
     host: '127.0.0.1', port, cf: false, telemetry: { enabled: false }, log: new Log(o.log ? LogLevel.WARN : LogLevel.ERROR), handleStructuredLogs: ({ level, message }) => { if (o.log || process.env.STACK_LOG) console.log(`[${level}] ${message}`); }, resourcePersistencePath: join(kept, 'data'),
     workers: [...which.map((s, i) => { const c = config[s]; return {

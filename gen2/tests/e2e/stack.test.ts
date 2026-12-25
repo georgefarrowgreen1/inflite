@@ -4,7 +4,7 @@ import type { Browser } from 'playwright'; import { launch } from '../../tools/b
 import type {} from './hands.ts';
 
 let s: Stack, b: Browser, maya: Device, tom: Device;
-before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', roads: true }), launch()]); }, { timeout: 120_000 });
+before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', roads: [-.1, 51.5] }), launch()]); }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); });
 const until = async <T>(what: string, f: () => Promise<T | null | undefined | false>): Promise<T> => { for (let i = 0; i < 100; i++) { const x = await f(); if (x) return x; await new Promise((r) => setTimeout(r, 100)); } throw new Error(`never happened: ${what}`); };
 
@@ -37,7 +37,7 @@ test('a message is read by the quick reader, as the live site reads it', { timeo
   assert.deepEqual(await maya.page.evaluate(async (id) => (await hands.data.call('mail.thread', { params: { id }, query: {} })).messages[0]!.files.map((f) => f.name), row.id), ['Book about ☕ tables.gif']);
 });
 test('a route is planned through its own service', { timeout: 60_000 }, async () => {
-  const r = await maya.page.evaluate(() => hands.data.call('routes.plan', { body: { points: [{ lat: 51.5, lon: -0.1 }, { lat: 51.52, lon: -0.12 }] } })); assert.ok(r.distance > 2000 && r.distance < 3500, `${r.distance}`);
+  const r = await maya.page.evaluate(() => hands.data.call('routes.plan', { body: { points: [{ lat: 51.5, lon: -0.1 }, { lat: 51.52, lon: -0.12 }] } })); assert.ok(r.distance > 2600 && r.distance < 4500, `${r.distance}`);
 });
 test('Chat’s asked through the front door, and until chats have moved here it says so', { timeout: 30_000 }, async () => {
   const say = await maya.page.evaluate(() => hands.data.call('chat.room').then(() => '', (e: Error) => e.message)); assert.equal(say, 'Chats haven’t moved here yet.'); assert.equal(await (await s.db('chat')).prepare("SELECT v FROM facts WHERE k = 'home'").first('v'), 'gen1');

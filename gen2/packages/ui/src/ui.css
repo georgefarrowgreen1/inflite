@@ -396,7 +396,7 @@ textarea.i-in { min-height: 110px; resize: vertical; field-sizing: content; }
 .i-figs .i-fig[data-main] b { font-size: min(var(--t7), 15vw); }
 .i-chart { display: grid; gap: 3px; }
 .i-chart svg { display: block; width: 100%; height: var(--h, 120px); overflow: visible; }
-.i-chart figcaption { display: flex; justify-content: space-between; font-size: var(--t1); color: var(--mut); font-variant-numeric: tabular-nums; }
+.i-chart [data-part="says"] { display: flex; justify-content: space-between; font-size: var(--t1); color: var(--mut); font-variant-numeric: tabular-nums; }
 .i-chart path { fill: none; vector-effect: non-scaling-stroke; }
 .i-chart [data-part="line"] { stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .i-chart [data-part="grid"] { stroke: var(--line); }

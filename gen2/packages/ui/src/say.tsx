@@ -27,9 +27,9 @@ export function Chart({ kind = 'line', points, labels, summary, height = 120, to
   const W = 600, H = 100, hi = Math.max(...points), lo = Math.min(min ?? (kind === 'bar' ? 0 : Math.min(...points)), hi), span = hi - lo || 1, step = W / points.length;
   const x = (i: number) => points.length === 1 ? W / 2 : i * W / (points.length - 1), y = (v: number) => H - (v - lo) / span * H;
   const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p).toFixed(1)}`).join('');
-  return <figure class="i-chart" role="img" aria-label={summary} style={{ '--h': `${height}px` }}><figcaption aria-hidden="true"><span>{format(hi)}</span></figcaption>
+  return <div class="i-chart" role="img" aria-label={summary} style={{ '--h': `${height}px` }}><div data-part="says" aria-hidden="true"><span>{format(hi)}</span></div>
     <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true"><path data-part="grid" d={`M0 ${H}H${W}`} />{kind === 'bar' ? points.map((p, i) => <rect key={i} data-part="bar" data-tone={tone} x={(i + .18) * step} width={step * .64} y={y(p)} height={Math.max(0, H - y(p))} />) : <><path data-part="area" d={`${line}L${x(points.length - 1)} ${H}L${x(0)} ${H}Z`} /><path data-part="line" d={line} /></>}</svg>
-    {labels && <figcaption aria-hidden="true">{labels.map((l, i) => <span key={i}>{l}</span>)}</figcaption>}</figure>;
+    {labels && <div data-part="says" aria-hidden="true">{labels.map((l, i) => <span key={i}>{l}</span>)}</div>}</div>;
 }
 /** Where a first-generation app is mounted while it moves across. */
 export const Host = ({ inner }: { inner: (el: HTMLElement) => void | (() => void) }) => { const ref = useRef<HTMLDivElement>(null); useEffect(() => inner(ref.current!), []); return <div class="i-host" ref={ref} />; };
