@@ -385,8 +385,11 @@ export async function write(c: Ctx, was: Row, now: Row, because: Why = {}, say?:
   if (away) { const d = detach(c, was, now); writes.push(d.stub); also.push(...d.also); }
   if (sealing) { const s = await sealedAway(c, was); writes.push(...s.writes); also.push(...s.also); if (s.say) still = `. ${s.say}`; }
   if (was.type === 'document') { const a = dataOf<'document'>(was), b = dataOf<'document'>(now); if (b.file && b.file !== a.file) { also.push(...await swapped(c, was, now), ...forgotten(c.env.DB, now)); other = true; } if (b.kind === 'folder' && b.folder && b.folder !== a.folder) also.push(...await fits(c, was, now)); }
-  const names = now.space === was.space ? null : { from: await spaceName(c, was.space), to: await spaceName(c, now.space) };
+  // (told where it's gone to, and those there may not know of the place it came from)
+  const names = now.space === was.space ? null : { from: isShared(was.space) && isShared(now.space) ? 'another space' : await spaceName(c, was.space), to: await spaceName(c, now.space) };
   const entry = explain(c, 'changed', was, now, '', because, undoes); entry.say = because.say ?? say ?? sayChanged(toItem(was, c.actor), toItem(now, c.actor), c.actor.zone, names); entry.say += still;
+  // (told to the people it's leaving: by the name they knew, and nothing of what it is from now on)
+  if (names && entry.space !== now.space) { entry.why = null; if (!sealing) entry.say = `Moved ${quoted(toItem(was, c.actor))} from ${names.from} to ${names.to}`; }
   // (and it's no reason the thing is as it is: what was says so still)
   if (onlyAlerts(was, now)) { const b = was.because && JSON.parse(was.because) as Told; Object.assign(entry, { why: null }, undoes === null ? { say: ALERT_SAID } : {}); now.because = b ? JSON.stringify({ ...b, v: b.v === was.version ? now.version : b.v }) : null; }
   if (sealing || newer > 0) { Object.assign(entry, { before: null, why: null }, newer > 0 ? { say: 'Sealed a note with your new key' } : {}); also.push(...forget(c.env.DB, now)); }

@@ -34,6 +34,14 @@ test('what’s in the space goes on being its maker’s in every way: their week
   const scan = await add(env, ada, { type: 'document', title: 'Scan', space: 'spc_home', data: { kind: 'file', file: 'files/scan', mime: 'text/plain', size: 3 } }, { file: true }); assert.equal(code(await move(tom, scan, 'me')), 'cannot');
   assert.ok(JSON.stringify(await core.ok(ada, 'fitness.week', { query: { from: '2026-12-21' } })).includes('Ride')); await move(ada, scan, 'me'); await core.ok(inside(ada), 'core.remove'); assert.deepEqual(cleared, ['files/scan']); assert.deepEqual(await lost(db), []);
 });
+test('taken out of a space, it’s told there by the name it had, and a space’s name is told to nobody outside it', async () => {
+  const { core, make, move } = await stage(), told = async (who: Actor) => JSON.stringify((await core.ok(who, 'journal.list')).entries), change = (id: string, body: object) => core.ok(ada, 'items.change', { params: { id }, body });
+  const party = await make(ada, 'Party'); await change(party.id, { version: 1, title: 'Surprise for Maya', space: 'me' }); assert.match(await told(maya), /Moved “Party” from Home to your own/); assert.doesNotMatch(await told(maya), /Surprise/);
+  const own = await make(ada, 'Quiet word', 'me'), { journal } = await change(own.id, { version: 1, title: 'Tea', space: 'spc_home' }); await core.ok(ada, 'journal.undo', { params: { id: journal } }); assert.match(await told(maya), /Moved “Tea” from Home to your own/); assert.doesNotMatch(await told(maya), /Quiet word/);
+  const plan = async (steps: object[]) => { const { plan: p } = await core.ok(ada, 'plans.make', { body: { title: 'Tidy up', steps }, key: 'k-1' }); return core.ok(ada, 'plans.approve', { params: { id: p.id } }); }, cake = await make(ada, 'Cake');
+  await plan([{ id: 'a', do: 'change', say: 'x', target: cake.id, patch: { version: 1, title: 'Marzipan', space: 'me' } }]); assert.match(await told(maya), /Moved “Cake” from Home/); assert.doesNotMatch(await told(maya), /Marzipan/); assert.equal((await core.ok(ada, 'items.get', { params: { id: cake.id } })).item.title, 'Marzipan');
+  const bins = await make(ada, 'Bins'); assert.equal(code(await move(ada, bins, 'spc_club')), 'ok'); assert.match(await told(tom), /Moved “Bins” from another space to Club/);
+});
 test('undo and putting back leave whose it is alone', async () => {
   const { core, db, make, gone } = await stage(), x = await make(tom, 'Boiler'), y = await make(tom, 'Bins');
   const e = await core.ok(ada, 'items.change', { params: { id: x.id }, body: { version: 1, title: 'Boiler!' } }), d = await core.ok(ada, 'items.remove', { params: { id: y.id }, query: { version: 1 } }); await gone(tom, 'spc_home', ada);
