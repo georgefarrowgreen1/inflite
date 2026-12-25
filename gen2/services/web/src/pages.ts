@@ -66,6 +66,8 @@ export async function page(w: World, r: Request): Promise<Response> {
   const known = wellKnown(w, path); if (known) return known;
   if (path === '/frame/mail') return mailFrame(u.searchParams.get('images') === '1');
   if (path === '/frame/fitness') return fitnessFrame(w.own);
+  // (asked for by the app as somebody goes from this browser: files and pictures of theirs that it has kept by itself go too. Never at another site's asking)
+  if (path === '/signed-out') return new Response(null, { status: 204, headers: { 'cache-control': 'no-store', ...(['same-origin', null].includes(r.headers.get('sec-fetch-site')) ? { 'clear-site-data': '"cache"' } : {}) } });
   if (path === '/index.html') return tidy(w, '/');
   if (path.startsWith('/.well-known/') || /\.\w{1,12}$/.test(path)) return await file(w, r, path) ?? new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
   if (path.length > 1 && path.endsWith('/')) return tidy(w, (path.replace(/\/+$/, '').replace(/^\/{2,}/, '/') || '/') + u.search);

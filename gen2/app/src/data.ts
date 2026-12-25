@@ -76,7 +76,8 @@ const hushed = () => void navigator.serviceWorker?.getRegistration().then(async 
 /** What the first generation's modules and Hive keep on this device for whoever is signed in, and its way of being told things.
  *  (Hive's model and settings are the device's own. What the rain map keeps is named by where it was looked at, which is mostly home.) */
 async function emptied() {
-  hushed();
+  // (what the browser itself keeps of files and pictures is InFlite's to end, and nobody waits for it: services/web/src/pages.ts)
+  hushed(); void fetch('/signed-out').catch(() => {});
   // (the first generation was at this address, and what it hadn't sent isn't InFlite's to empty. When that can't be looked at, nothing it might have is)
   const held = await load.quietly(() => import('./left/aside.ts')).then((m) => m.held()).catch(() => (n: string) => !/^2(-next)?\./.test(location.hostname) && !!n);
   try { for (const k of Object.keys(localStorage)) if (/^(ifl:hive:|radar\w*:|inflight-lock$)/.test(k) && !held(k)) localStorage.removeItem(k); } catch { /* storage is off */ }

@@ -22,6 +22,10 @@ test('files: named by their content are kept for good, others are asked about; o
 test('the mail frame has no origin, runs one script, and shows pictures only when asked', async () => {
   const s = stage(), r = await s.go('/frame/mail'), p = r.headers.get('content-security-policy')!, script = /<script>([\s\S]*)<\/script>/.exec(await r.text())![1]!; assert.match(p, /^sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox;/); assert.ok(p.includes(`script-src ${hash(script)}`)); assert.match(p, /img-src data:;/); assert.match(p, /frame-ancestors 'self'/); assert.equal(r.headers.get('x-frame-options'), 'SAMEORIGIN'); assert.match((await s.go('/frame/mail?images=1')).headers.get('content-security-policy')!, /img-src data: https:;/);
 });
+test('somebody gone from a browser, what it kept of theirs by itself is let go of, though never because another site asked', async () => {
+  const s = stage(), of = async (from?: string) => { const r = await s.go('/signed-out', { headers: from ? { 'sec-fetch-site': from } : {} }); return [r.status, r.headers.get('clear-site-data'), r.headers.get('cache-control')]; };
+  for (const from of ['same-origin', undefined]) assert.deepEqual(await of(from), [204, '"cache"', 'no-store'], from); for (const from of ['cross-site', 'same-site', 'none']) assert.deepEqual(await of(from), [204, null, 'no-store'], from);
+});
 test('the first generation’s Fitness has a page only this app may frame, with nothing loose in it', async () => {
   const s = stage(), r = await s.go('/frame/fitness'), p = r.headers.get('content-security-policy')!, html = await r.text(); assert.equal(r.status, 200); assert.equal(r.headers.get('x-frame-options'), 'SAMEORIGIN'); assert.match(p, /frame-ancestors 'self'/); assert.match(p, /script-src 'self';/); assert.doesNotMatch(p, /unsafe|\*/); assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)|<style|\sstyle=/);
   assert.match(r.headers.get('permissions-policy')!, /bluetooth=\(self\)/, 'a trainer is found over Bluetooth'); assert.equal((await s.go('/fitness')).headers.get('x-frame-options'), 'DENY');
