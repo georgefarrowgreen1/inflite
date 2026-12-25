@@ -1,5 +1,5 @@
 // Choosing what Day shows: a sheet, from Day's own menu and from Settings. It goes with them to every device.
-import type { DayKind } from '@inflite/contract';
+import type { DayKind, DayShows } from '@inflite/contract';
 import { Button, Line, Ordered, Row, Rows, Sheet, Stack, Switch, Text } from '@inflite/ui';
 import { me, useRoute } from '../data.ts';
 import { ahead } from './days.ts';
@@ -11,7 +11,7 @@ import { NeedsConnection } from './state.tsx';
 import { changeYou } from './you.tsx';
 
 export default function ShowsSheet({ onClose }: { onClose: () => void }) {
-  const who = me.value, { today } = useNow(), saves = useLatest((day: NonNullable<typeof who>['day']) => changeYou({ day })), c = saves.shown ?? who?.day ?? NONE, rules = useRoute('rules.list', {}, { fresh: 60e3 }).data?.rules, week = useDays(ahead(today, 0)[0]!).data?.days ?? [];
+  const who = me.value, { today } = useNow(), saves = useLatest((day: DayShows) => changeYou({ day })), c = saves.shown ?? who?.day ?? NONE, rules = useRoute('rules.list', {}, { fresh: 60e3 }).data?.rules, week = useDays(ahead(today, 0)[0]!).data?.days ?? [];
   // (the rule that puts them there may be off, and then there are none to show or hide from here. Pigeons are only for whoever has any)
   const none = (k: DayKind) => k === 'birthdays' && rules?.find((r) => r.id === 'birthdays')?.mode === 'quiet', on = (k: DayKind) => !(c.off as DayKind[]).includes(k), birds = !on('pigeons') || week.some((d) => d.moments.some((m) => m.type === 'message'));
   const row = (k: DayKind) => <Row key={k} wrap title={NAME[k]} detail={none(k) ? '“Remember birthdays” is off, in Rules' : SAID[k]} end={k === 'whole' ? undefined : none(k) ? <Button kind="plain" href="/settings/rules" onClick={onClose}>Change that</Button> : <Switch label={NAME[k]} on={on(k)} onChange={(x) => saves.put(turned(c, k, x))} />} />;

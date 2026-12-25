@@ -1755,7 +1755,7 @@
    },
    "patch": {
     "operationId": "me.change",
-    "summary": "Change your name, home, look, units or what you’re told",
+    "summary": "Change your name, home, look, units, what Day shows or what you’re told",
     "tags": [
      "me"
     ],
@@ -2549,10 +2549,6 @@
            "const": true
           },
           "day": {
-           "default": {
-            "off": [],
-            "order": []
-           },
            "type": "object",
            "properties": {
             "off": {
@@ -2628,7 +2624,6 @@
           "quiet",
           "off",
           "ride",
-          "day",
           "setup",
           "emailProved"
          ]
@@ -52185,10 +52180,6 @@
       "const": true
      },
      "day": {
-      "default": {
-       "off": [],
-       "order": []
-      },
       "type": "object",
       "properties": {
        "off": {
@@ -52264,7 +52255,6 @@
      "quiet",
      "off",
      "ride",
-     "day",
      "setup",
      "emailProved"
     ]
