@@ -80,6 +80,8 @@ export const linksOf = <C extends Pick<Connection, 'kind'>>(all: C[], older: unk
 /** The same, of what can get in. */
 export const waysOf = <W extends Pick<Way, 'id'>>(all: W[], older: unknown): W[] => older ? all : all.filter((w) => !w.id.startsWith('connection:gen1-'));
 export const connected = (c: Pick<Connection, 'state'>) => c.state !== 'off' && c.state !== 'soon';
+/** What there is to connect, for whoever it is: a guest can't, so nothing's offered to them. */
+export const offeredTo = <C extends Pick<Connection, 'state'>>(all: C[], role: string | undefined): C[] => role === 'guest' ? all.filter(connected) : all;
 /** What's wrong with one of them, for Settings' own list: one that needs its owner first, and one that's only not answering isn't said to. */
 export const hurtSaid = (all: Pick<Connection, 'state' | 'name'>[]): string => { const by = (s: Connection['state']) => all.find((c) => c.state === s)?.name, out = by('signed-out'), down = by('failing'); return out ? `${out} needs you` : down ? `${down} isn’t answering` : ''; };
 /** What each is, where there can be several and every one goes by its own name. */

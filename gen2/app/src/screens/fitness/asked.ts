@@ -2,7 +2,7 @@
 import { useMemo } from 'preact/hooks';
 import type { FitBrief, Item, Sport } from '@inflite/contract';
 import { changes, items, me, refresh, useRoute } from '../../data.ts';
-import { trainers } from './week.ts';
+import { offeredTo } from '../../parts/getting-in.ts'; import { trainers } from './week.ts';
 
 /** The first of them, and each page after that. */
 export const PAGE = 100;
@@ -13,7 +13,7 @@ export const useSettings = () => useRoute('fitness.get', {}, { fresh: 60e3 });
 /** Those of theirs that a space can see. */
 export function useShared(): Set<string> { const r = useRoute('share.list', { query: { limit: 100 } }, { fresh: 60e3 }); return useMemo(() => new Set(r.data?.outings.filter((o) => o.mine).map((o) => o.id)), [r.data]); }
 /** The services that training comes from: what's on, and what could be. Null until it's known. */
-export function useServices(want: boolean) { const r = useRoute('connections.list', want ? {} : null, { fresh: 60e3 }); return r.data ? trainers(r.data.connections) : null; }
+export function useServices(want: boolean) { const r = useRoute('connections.list', want ? {} : null, { fresh: 60e3 }); return r.data ? trainers(offeredTo(r.data.connections, me.value?.role)) : null; }
 /** What's changed with one is changed in every list, week and total. */
 export const again = () => refresh((n, service) => service === 'core' && /^(fitness|plan|session|gear|share)\./.test(n));
 
