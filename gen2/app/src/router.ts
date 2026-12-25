@@ -208,6 +208,8 @@ export function linkOf(e: MouseEvent): string | null {
   const a = (e.target as Element | null)?.closest?.('a'); if (!a || !a.href || a.hasAttribute('download') || (a.target && a.target !== '_self')) return null;
   const u = new URL(a.href, location.href); return u.origin === location.origin && isPlace(u.pathname) && !(a.getAttribute('href') ?? '').startsWith('#') ? u.pathname + u.search + u.hash : null;
 }
+/** For a page whose steps can't all be gone back to (parts/steps.ts): asked first when the browser goes back or forward. True: it has seen to it. */
+export const heed: { pop?: () => boolean } = {};
 /** Starts from the address the page was opened at. Once, and before anything's drawn: an old address is never seen as something it isn't. */
 export async function start(): Promise<void> {
   history.scrollRestoration = 'manual'; const { pathname, hash } = location, was = here() + hash, old = isOld(was), to = old ? await nowAt(was) : plain(pathname) + location.search + hash, path = plain(to.split(/[?#]/)[0]!), s = trail();
@@ -218,7 +220,7 @@ export async function start(): Promise<void> {
   at.value = look(here(), trail().under); name();
   document.addEventListener('click', (e) => { const to = linkOf(e); if (to !== null) { e.preventDefault(); go(to); } });
   // (someone who opens one from a bookmark while InFlite is open only changes what's after the #)
-  addEventListener('popstate', () => { const t = trail(), now = here() + location.hash; if (isOld(now)) go(now, { replace: true }); else { latest++; show(look(here(), t.under), scrolls.get(t.n) ?? TOP); } });
+  addEventListener('popstate', () => { if (heed.pop?.()) return; const t = trail(), now = here() + location.hash; if (isOld(now)) go(now, { replace: true }); else { latest++; show(look(here(), t.under), scrolls.get(t.n) ?? TOP); } });
   addEventListener('scroll', mark, { capture: true, passive: true });
   // (reloaded, or put away by a phone and opened again)
   addEventListener('pagehide', () => { mark(); try { sessionStorage.setItem('scroll', JSON.stringify([here(), scrolls.get(trail().n)])); } catch { /* storage is off */ } });
