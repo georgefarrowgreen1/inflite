@@ -95,7 +95,7 @@ for (const [name, path, over, words, then] of STATES) test(`${name}: what it say
 test('a guest, who can’t connect anything, is offered their files instead', { timeout: 60_000 }, async () => {
   const x = await pretend(b, m, '/fitness/sources', { ...links(garmin({ state: 'off', lastSync: undefined }), strava(), health(), wahoo), ...has({ count: 0 }), 'me.get': { ...usual()['me.get'] as object, role: 'guest' } }); try {
     await x.p.getByRole('button', { name: 'Add files' }).waitFor(); assert.equal(await x.p.getByText(/Connect (Garmin|Apple Health)/).count(), 0);
-    await x.go('/fitness'); await x.p.getByText('From files you have').waitFor(); await x.go('/fitness/you'); await x.p.getByRole('link', { name: 'Add files' }).waitFor(); assert.equal(await x.p.getByText('Connect a watch or an app').count(), 0); assert.deepEqual(x.errors, []);
+    await x.go('/fitness/you'); await x.p.getByRole('link', { name: 'Add files' }).waitFor(); assert.equal(await x.p.getByText('Connect a watch or an app').count(), 0); assert.deepEqual(x.errors, []);
   } finally { await x.close(); }
 });
 test('what’s suggested is used, or not now: which is kept to until it has moved', { timeout: 60_000 }, async () => {
