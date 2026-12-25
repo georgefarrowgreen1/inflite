@@ -160,7 +160,7 @@ export const LetterRow = O({ id: S(), name: S(), email: S(), words: S(), at: Ins
 export const Still = O({ part: S().max(40), n: z.int().min(0), chose: z.int().min(0).default(0).describe('left some of it behind by choice'), say: S().max(300) });
 export type Still = z.infer<typeof Still>;
 /** Anything else that still leans on the older InFlite. `both`: its address can't move either; `shut`: only that it can't be stopped. What each is called: `looked`, `to-bring`, `older` (names and old Chat keys),
- *  `owed`, `ways` and `signed-in` from identity; `moves`, `connections` and `devices` from live; `new-mail` from mail; `silent-` and its name for a service that couldn't say; and `first` when identity couldn't. */
+ *  `owed`, `ways` and `signed-in` from identity; `moves`, `connections` and `devices` from live; `new-mail` and `mail-aside` from mail; `silent-` and its name for a service that couldn't say; and `first` when identity couldn't. */
 export const Rest = O({ what: S().max(40).refine((s) => !Object.hasOwn(PARTS, s), 'That’s the name of a part of what someone has.'), say: S().max(300), n: z.int().min(0), stops: z.enum(['both', 'shut']) });
 export type Rest = z.infer<typeof Rest>;
 /** How InFlite stands with the first one. `move`: inflite.ai may come here. `can`: the first one may be stopped. */

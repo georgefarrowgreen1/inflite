@@ -29,6 +29,9 @@ test('an answer goes in its conversation, says what it answers, and only its aut
   await w.deliver(eml({ From: 'Someone Else <pa@lane.example>', 'In-Reply-To': '<out-1@inflite.ai>', Subject: 'Re: Dinner' }), 'ada@inflite.ai'); assert.equal((await list(w, 'inbox')).length, 1); assert.equal((await list(w, 'inbox'))[0]!.count, 3);
 });
 test('answering something from a bad place carries none of it: no script, no tracking picture', async () => { const w = await start(); await w.deliver(eml({ 'Content-Type': 'text/html', body: '<p>Offer<script>x()</script><img src="https://track.example/1.gif"></p>' }), 'ada@inflite.ai'); const q = (await open(w, (await list(w, 'inbox'))[0]!.id)).messages[0]!; await send(w, { reply: q.id }); await tick(w.env, soon()); assert.match(w.sent[0]!.html, /Offer/); assert.ok(!/<script|track\.example/.test(w.sent[0]!.html)); });
+test('a link in plain words goes as it was typed, whatever stands straight after it', async () => {
+  const w = await start(); await send(w, { text: 'It’s at <https://lane.example/a?b=1&c=2>, or "https://lane.example/b"' }); await tick(w.env, soon()); for (const x of ['lane.example/a?b=1&amp;c=2" target', 'lane.example/b" target']) assert.ok(w.sent[0]!.html.includes(`<a href="https://${x}`), x);
+});
 test('answering a long message with no spaces in it takes no time, laid out as it came', async () => {
   for (const [body, html] of [['_'.repeat(150_000), undefined], ['a.'.repeat(75_000), undefined], ['Hi', '<p>Hello <b>you</b></p>']]) {
     const w = await start(); await w.deliver(eml({ body: `See https://lane.example/a_(b)?x=1&y=2, or ask maya.lane+post@mail.lane.example.\n<b>Not bold</b>\n${body}` }), 'ada@inflite.ai'); const q = (await open(w, (await list(w, 'inbox'))[0]!.id)).messages[0]!, t = process.cpuUsage(); await send(w, { reply: q.id, ...(html ? { html, quote: 'reply' } : {}) }); assert.ok(process.cpuUsage(t).user < 1_500_000, `${Math.round(process.cpuUsage(t).user / 1000)} ms`);

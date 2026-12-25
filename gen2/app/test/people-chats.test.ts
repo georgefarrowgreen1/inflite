@@ -7,7 +7,7 @@ const tom = { account: 'acc_tom', name: 'Tom Reyes', keyChanged: false }, ada = 
 const row = (x: Partial<t.TalkRow> = {}): t.TalkRow => ({ id: 'cht_1', kind: 'friend', name: 'Tom Reyes', avatar: null, unread: 0, flying: 0, pinned: false, at: at('13:04'), keyChanged: false, line: 'On my way', people: [tom], typing: [], draft: false, again: false, who: 'right', ...x });
 const group = (x: Partial<t.TalkRow> = {}) => row({ id: 'cht_2', kind: 'group', name: 'Sunday riders', people: [tom, ada], line: 'Ada: Eight', ...x });
 const known = (x: Partial<t.Listed>): t.Listed => ({ id: 'per_1', name: 'Tom R', kind: 'person', ...x }) as t.Listed;
-const mail = (x: Partial<t.MailRow>): t.MailRow => ({ id: 'thr_1', address: 'tom@reyes.example', from: 'Tom', subject: 'The boat', preview: '', at: '2026-12-21T12:00:00Z', unread: false, ...x }) as t.MailRow;
+const mail = (x: Partial<t.MailRow>): t.MailRow => ({ id: 'thr_1', address: 'tom@reyes.example', from: 'Tom', subject: 'The boat', preview: '', at: '2026-12-21T12:00:00Z', unread: false, labels: [], ...x }) as t.MailRow;
 const all = (rows: t.TalkRow[], people: t.Listed[] = [], threads: t.MailRow[] = [], blocked: string[] = []) => t.conversations(rows, threads, people, new Map([['tom@reyes.example', 'per_1']]), c, new Set(blocked));
 
 test('a chat is with someone you know by their account, and by who they were while they’re only in the older InFlite', () => {

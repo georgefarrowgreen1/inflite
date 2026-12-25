@@ -18,6 +18,9 @@ async function comes(q: string, r: Records = records()): Promise<string> {
 
 test('a day in an answer keeps its capital, whenever it was', async () => {
   const [post] = await records().mail({ person: 'tom@reyes.example' }), on = (at: string): Records => ({ ...records(), mail: async () => [{ ...post!, at }] });
+  // (what isn't proved to be from them is never said to be, and says what to do about it)
+  const forged = { ...post!, labels: ['Unverified'] }, said = async (q: string) => { const i = understand(q, clock, { hive }); assert.equal(i.kind, 'ask'); return answer(i as never, { ...records(), mail: async () => [forged], unread: async () => ({ threads: [forged], people: 1, updates: 0 }) }, told(q)); };
+  for (const q of ['emails from Tom', 'any new mail?']) { const a = await said(q); assert.match(a.detail ?? '', /couldn’t prove who sent/, q); assert.equal(a.used[0]!.title, 'Unverified: Dinner'); assert.match(a.say, /says it’s from Tom Reyes/); }
   assert.equal(await comes('emails from Tom', on('2026-12-12T09:00:00Z')), 'The latest from Tom Reyes is “Dinner”, 12 December.'); assert.equal(await comes('emails from Tom', on('2026-12-20T09:00:00Z')), 'The latest from Tom Reyes is “Dinner”, yesterday.');
   assert.equal(await comes('when is the boiler warranty'), 'Boiler warranty: expires on 14 March.');
 });

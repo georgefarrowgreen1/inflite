@@ -35,6 +35,10 @@ export function sinceSaid(at: string, zone: string, now: number): string { const
 export function oldSaid(c: Pick<Crossing, 'old'>, zone: string, now: number): string { if (!c.old) return 'Nothing has come by the old way since the switch.'; const days = daysFrom(dayAt(zone, c.old), dayAt(zone, now)); return days < 1 ? `One came by the old way at ${timeAt(zone, c.old)}, and InFlite fetched it.` : `Nothing has come by the old way for ${count(days, 'day')}.`; }
 export const loudSaid = (loud: number) => `The older InFlite still notifies ${count(loud, 'device')}`;
 
+/** Of what couldn't be brought, when all the rest could. */
+const ASIDE = (n: number) => `${n === 1 ? 'It couldn’t be brought here, so it stays' : 'They couldn’t be brought here, so they stay'} in the older InFlite. InFlite goes on trying.`;
+/** The same once it has moved, over a list of them. */
+export const asideSaid = (c: Pick<Crossing, 'state' | 'stuck'>) => c.state === 'on' && c.stuck.length ? ASIDE(c.stuck.length) : null;
 /** What's said first, and under it. */
 export function wordsOf(s: Stage, c: Crossing, zone: string, now: number): { title: string; says: string[] } {
   const all = c.counts[0];
@@ -43,7 +47,7 @@ export function wordsOf(s: Stage, c: Crossing, zone: string, now: number): { tit
     case 'copying': return { title: 'Copying your mail', says: ['You can close this page. It carries on by itself.'] };
     case 'stopped': return { title: 'Copying has stopped', says: ['Nothing has changed there or here.'] };
     case 'looking': return { title: 'Looking at both sides again', says: ['It takes a moment.'] };
-    case 'ready': return { title: 'Everything matches', says: ['Switch when you’re ready: this InFlite will show its own copy.'] };
+    case 'ready': return { title: c.stuck.length ? `Everything matches but ${count(c.stuck.length, 'message')}` : 'Everything matches', says: [...c.stuck.length ? [ASIDE(c.stuck.length)] : [], 'Switch when you’re ready: this InFlite will show its own copy.'] };
     case 'differs': return { title: 'These don’t match yet', says: ['So it can’t be switched. Nothing has changed there or here.', ...c.waiting ? ['InFlite is trying again by itself.'] : []] };
     case 'switching': return { title: 'Switching', says: ['It takes a moment.'] };
     case 'here': return finished(c) ? { title: `Moved on ${day(c.switched ?? c.direct!, zone, now)}`, says: ['The older InFlite keeps its copy as it was.'] } : !c.direct ? { title: 'New mail still arrives at the older InFlite', says: [c.old ? 'This InFlite has your mail, and fetches what comes there, a minute or so later.' : 'This InFlite has your mail, and fetches what comes there, a minute or so later. Nothing has come either way since the switch.'] }

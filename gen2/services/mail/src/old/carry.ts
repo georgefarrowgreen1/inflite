@@ -15,6 +15,8 @@ export const room = (): Room => ({ until: Date.now() + 20_000, asks: 900, bytes:
 export const hasMoved = (c: Pick<Crossed, 'state'>) => c.state === 'on' || c.state === 'going back';
 /** When one that failed is tried again: five times, over a day. Then it's said to be stuck, and is still tried now and then, as nobody may be there to press Try again. */
 const AGAIN = [0, 10 * MIN, HOUR, 6 * HOUR, 16 * HOUR], STUCK = 6 * HOUR;
+/** So many that are stuck are set aside, so that one message can't hold up all the rest: they're said, stay in the older InFlite, and come when they can be read. More than this is something else gone wrong, and nothing's switched. */
+export const ASIDE = 20;
 
 /* ---- looking ---- */
 /** Marks what's new or different there since it was last read, and before the switch lets go of what's gone. How many were new. */
@@ -95,9 +97,9 @@ export async function copyAll(env: Env, c: Crossed, o: Older, now: number, r: Ro
   }
 }
 async function one(env: Env, c: Crossed, o: Older, w: Row, got: { m: OldMessage; files: OldFile[] } | null, r: Room, now: number): Promise<void> {
-  const { account } = c, moved = hasMoved(c), had = parsed<Partial<Copied>>(w.raw, {}), before = had.row && had.place ? had as Copied : null, at = [account, w.kind, w.ref] as const, stays = () => env.DB.prepare("UPDATE carried SET state = 'here' WHERE account = ?1 AND kind = ?2 AND ref = ?3 AND state IN ('found', 'stuck')").bind(...at).run();
+  const { account } = c, moved = hasMoved(c), had = parsed<Partial<Copied> & { aside?: true }>(w.raw, {}), before = had.row && had.place && !(moved && had.aside) ? had as Copied : null, at = [account, w.kind, w.ref] as const, stays = () => env.DB.prepare("UPDATE carried SET state = 'here' WHERE account = ?1 AND kind = ?2 AND ref = ?3 AND state IN ('found', 'stuck')").bind(...at).run();
   // (gone between being seen and being fetched, or now one of the other kind: the next look says)
-  if (!got || (got.m.folder === 'drafts') !== (w.kind === 'draft')) { if (moved && before) await stays(); else if (!moved) await forgotten(env, account, w.kind, [w.ref]); else await env.DB.prepare('DELETE FROM carried WHERE account = ?1 AND kind = ?2 AND ref = ?3').bind(...at).run(); return; }
+  if (!got || (got.m.folder === 'drafts') !== (w.kind === 'draft')) { if (moved && before) await stays(); else if (!moved || had.aside) await forgotten(env, account, w.kind, [w.ref]); else await env.DB.prepare('DELETE FROM carried WHERE account = ?1 AND kind = ?2 AND ref = ?3').bind(...at).run(); return; }
   try {
     const { m, files } = got, is = await saysOf(m, files); let done: Copied;
     if (moved && w.kind === 'draft') { const d = await env.DB.prepare('SELECT state, body FROM messages WHERE account = ?1 AND id = ?2').bind(account, here(m.id)).first<{ state: string; body: string }>(); if (before ? d?.state !== 'draft' || d.body !== before.row.body : !!d) return void await stays(); }
@@ -109,15 +111,17 @@ async function one(env: Env, c: Crossed, o: Older, w: Row, got: { m: OldMessage;
     }
     if (before?.as) done.as = before.as; if (moved && before) { done.was = { place: before.place, news: before.row.news as number | null }; done.place = sinceThen(done.place, before.place); }
     const size = done.parts.reduce((n, p) => n + p.size, 0); await env.DB.prepare("UPDATE carried SET raw = ?4, size = ?5, files = ?6, state = 'copied', error = NULL, tries = 0, at = ?7 WHERE account = ?1 AND kind = ?2 AND ref = ?3 AND hash = ?8").bind(...at, JSON.stringify(done), size, done.parts.length, now, w.hash).run();
-    if (!moved && before) await binned(env, before.keys.filter((k) => !done.keys.includes(k)));
+    if (!moved || had.aside) await binned(env, (had.keys ?? []).filter((k) => !done.keys.includes(k)));
   } catch (e) {
     if (!(e instanceof Spoilt)) broke('older:copy', e); const tries = w.tries + 1, why = e instanceof Spoilt ? `${e.message.startsWith('Its ') ? e.message : `“${e.message}”`} wasn’t the same when it was checked.` : 'It couldn’t be copied.', stuck = tries >= AGAIN.length;
-    await env.DB.prepare('UPDATE carried SET state = ?4, tries = ?5, error = ?6, at = ?7, raw = ?8 WHERE account = ?1 AND kind = ?2 AND ref = ?3').bind(...at, stuck ? 'stuck' : 'found', tries, why, now + (AGAIN[tries] ?? 0), JSON.stringify({ ...had, what: about({ subject: got.m.subject ?? '', from: got.m.from_name || got.m.from_email || '' }) })).run();
+    await env.DB.prepare('UPDATE carried SET state = ?4, tries = ?5, error = ?6, at = ?7, raw = ?8 WHERE account = ?1 AND kind = ?2 AND ref = ?3').bind(...at, stuck ? 'stuck' : 'found', tries, why, now + (AGAIN[tries] ?? 0), JSON.stringify({ ...had, ...moved ? {} : { aside: true }, what: about({ subject: got.m.subject ?? '', from: got.m.from_name || got.m.from_email || '' }) })).run();
   }
 }
 
 /* ---- counting ---- */
 export async function leftOf(env: Env, account: string): Promise<{ found: number; fresh: number; stuck: number }> { return (await env.DB.prepare("SELECT coalesce(sum(state = 'found'), 0) AS found, coalesce(sum(state = 'found' AND tries = 0), 0) AS fresh, coalesce(sum(state = 'stuck'), 0) AS stuck FROM carried WHERE account = ?1 AND state IN ('found', 'stuck')").bind(account).first())!; }
+/** What's stuck and few enough to be set aside, by its name there. */
+const asideOf = async (env: Env, account: string): Promise<string[]> => { const { results } = await env.DB.prepare("SELECT ref FROM carried WHERE account = ?1 AND kind IN ('message', 'draft') AND state = 'stuck' LIMIT ?2").bind(account, ASIDE + 1).all<{ ref: string }>(); return results.length > ASIDE ? [] : results.map((r) => r.ref); };
 /** What's been copied, counted from the notes of it and from what's really in storage here. */
 async function tallyHere(env: Env, account: string): Promise<Tally & { missing: number }> {
   const db = env.DB, [filed, raws, { results: kinds }] = await Promise.all([stored(env.MAIL, keyOf.file(account, 'g1_')), stored(env.MAIL, keyOf.raw(account, 'g1_')), db.prepare("SELECT kind, count(*) AS n FROM carried WHERE account = ?1 AND state IN ('copied', 'here') GROUP BY kind").bind(account).all<{ kind: Kind; n: number }>()]), of = (k: Kind) => kinds.find((x) => x.kind === k)?.n ?? 0;
@@ -132,9 +136,9 @@ async function tallyHere(env: Env, account: string): Promise<Tally & { missing: 
   t.conversations = all.size; return t;
 }
 const WHAT: [keyof Tally, string][] = [['conversations', 'Conversations'], ['inbox', 'Messages in the Inbox'], ['archive', 'Messages in the Archive'], ['bin', 'Messages in the Bin'], ['sent', 'Messages sent'], ['drafts', 'Drafts'], ['files', 'Files'], ['filed', 'Size of the files, in bytes'], ['originals', 'Originals'], ['originally', 'Size of the originals, in bytes'], ['addresses', 'Addresses'], ['people', 'People'], ['rules', 'Rules'], ['chases', 'Follow-ups'], ['bookings', 'Bookings'], ['parcels', 'Parcels'], ['bills', 'Bills']];
-/** Both, side by side. What's the same on both sides because it's on neither is only said when there's any. */
+/** Both, side by side, but for what's set aside: that's said by itself. What's the same on both sides because it's on neither is only said when there's any. */
 export async function counted(env: Env, account: string, o: Older): Promise<Crossing['counts']> {
-  const [there, here] = await Promise.all([tallyThere(o), tallyHere(env, account)]), apart = [...there.missing || here.missing ? [{ what: 'Missing there too', there: there.missing, here: here.missing }] : [], ...there.hidden ? [{ what: 'Hidden there', there: there.hidden, here: there.hidden }] : []];
+  const [there, here] = await Promise.all([tallyThere(o, await asideOf(env, account)), tallyHere(env, account)]), apart = [...there.missing || here.missing ? [{ what: 'Missing there too', there: there.missing, here: here.missing }] : [], ...there.hidden ? [{ what: 'Hidden there', there: there.hidden, here: there.hidden }] : []];
   return [...WHAT.map(([k, what]) => ({ what, there: there[k], here: here[k] })), ...apart];
 }
 const soFar = async (env: Env, account: string, o: Older): Promise<Crossing['counts']> => [{ what: 'Conversations', there: (await o.db.prepare("SELECT count(DISTINCT coalesce(thread_id, id)) AS n FROM messages WHERE folder <> 'drafts'").first<number>('n')) ?? 0, here: (await env.DB.prepare("SELECT count(DISTINCT json_extract(raw, '$.place.t')) AS n FROM carried WHERE account = ?1 AND kind = 'message' AND state IN ('copied', 'here')").bind(account).first<number>('n')) ?? 0 }];

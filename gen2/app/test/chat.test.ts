@@ -38,6 +38,8 @@ test('new mail isn’t hidden behind a chat that’s been read, nor a chat behin
   const from = mail({ id: 't9', address: 'Maya@okafor.example', from: 'M Okafor', subject: 'Photos', at: '2026-12-21T08:00:00.000Z', unread: true });
   const [a] = t.conversations([row({})], [from], people, emails, c); assert.deepEqual([a!.name, a!.via, a!.detail, a!.end, a!.unread], ['Maya Okafor', 'mail', 'Photos', 'Mail', 1]); assert.equal(a!.letter?.id, 't9');
   const [b] = t.conversations([row({ unread: 2 })], [{ ...from, at: '2026-12-21T13:03:00.000Z' }], people, emails, c); assert.deepEqual([b!.via, b!.detail, b!.unread], ['chat', 'Shall I bring dessert?', 3]); assert.equal(b!.letter, undefined);
+  // (who it's from isn't proved, and the line has their name on it: it says so first)
+  assert.deepEqual([[], ['Updates', 'Unverified']].map((labels) => t.conversations([], [{ ...from, labels }], people, emails, c)[0]!.detail), ['Photos', 'Unverified: Photos']); assert.deepEqual([t.letterSaid({ subject: '', preview: 'See you', labels: ['Unverified'] }), t.letterSaid({ subject: '', preview: '', labels: [] }, 'No subject')], ['Unverified: See you', 'No subject']);
   // (whose face may go by it)
   assert.deepEqual([from, { ...from, labels: ['Updates', 'Unverified'] }, { ...from, id: 'g1_t9' }].map(t.proved), [true, false, false]);
   const said = (x: Partial<t.TalkRow>) => t.conversations([row(x)], [], people, emails, c)[0]!.detail; assert.deepEqual([said({ line: undefined }), said({ line: '', flying: 1 }), said({ line: '', at: 0 }), said({ keyChanged: true })], ['A sealed message', 'A pigeon is on its way', 'Say hello', 'Their key has changed']);

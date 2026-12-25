@@ -1,6 +1,6 @@
 // What the page about moving someone's mail says, at every point it can be at.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { crossingShort, finished, numbersOf, oldSaid, sinceSaid, stageOf, stepsOf, troubleOf, underWay, unread, wordsOf, type Crossing, type Move } from '../src/parts/crossing.ts';
+import { asideSaid, crossingShort, finished, numbersOf, oldSaid, sinceSaid, stageOf, stepsOf, troubleOf, underWay, unread, wordsOf, type Crossing, type Move } from '../src/parts/crossing.ts';
 
 const Z = 'Europe/London', NOW = Date.parse('2027-03-12T12:00:00Z');
 const c = (o: Partial<Crossing> = {}): Crossing => ({ state: 'none', counts: [], same: false, stuck: [], waiting: 0, switched: null, direct: null, old: null, loud: 0, told: false, left: [], problem: null, ...o });
@@ -34,6 +34,10 @@ test('the steps: what’s done, what’s happening, and what needs them', () => 
 test('the numbers that differ are apart, and what’s stuck isn’t said twice', () => {
   const x = c({ state: 'copied', counts: [{ what: 'Conversations', there: 1204, here: 1204 }, { what: 'Files', there: 310, here: 308 }], stuck: [{ what: 'plan.pdf', why: 'It couldn’t be read there.' }] });
   assert.deepEqual(numbersOf(x), { differ: [['Files', '310 there, 308 here']], alike: [['Conversations', '1,204 there, 1,204 here']] }); assert.equal(troubleOf(x, m('stuck', 'plan.pdf: It couldn’t be read there.')), null); assert.equal(troubleOf(x, m('waiting', 'Sign in to the older InFlite once to carry on.')), 'Sign in to the older InFlite once to carry on.'); assert.equal(troubleOf(c({ problem: 'One message is still being sent by the older InFlite. Try again in a minute.' })), 'One message is still being sent by the older InFlite. Try again in a minute.');
+});
+test('a few that couldn’t be brought are said with everything that could, and again once it has moved', () => {
+  const one = [{ what: 'plan.pdf', why: 'It couldn’t be copied.' }], x = c({ state: 'copied', same: true, stuck: one }), said = wordsOf(stageOf(x, m('waiting')), x, Z, NOW); assert.equal(said.title, 'Everything matches but 1 message'); assert.match(said.says.join(' '), /^It couldn’t be brought here, so it stays in the older InFlite\. InFlite goes on trying\. Switch/);
+  assert.match(wordsOf('ready', { ...x, stuck: [...one, ...one] }, Z, NOW).says[0]!, /^They couldn’t/); assert.equal(wordsOf('ready', c({ state: 'copied', same: true }), Z, NOW).title, 'Everything matches'); assert.match(asideSaid(on({ stuck: one }))!, /goes on trying/); assert.deepEqual([asideSaid(on()), asideSaid(x)], [null, null]);
 });
 test('one that won’t match says when it’s being tried again by itself, and one that never does has only the button', () => {
   const says = (waiting: number) => wordsOf('differs', c({ state: 'copied', waiting }), Z, NOW).says.join(' '); assert.match(says(2), /InFlite is trying again by itself\.$/); assert.doesNotMatch(says(0), /by itself/);

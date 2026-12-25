@@ -15,6 +15,9 @@ export const olderViews: Pick<Handlers<'mail', Env>, 'mail.stands'> = {
     // (until its address is pointed here, which is done by hand, new mail goes there first. One that did a while ago may have been the last)
     const late = results.filter((r) => r.state === 'on' && (r.direct === null || (r.old ?? 0) > +c.now - 30 * DAY)), first = late[0];
     if (first) rest.push({ what: 'new-mail', n: late.length, stops: 'shut', say: first.direct === null ? 'New mail still arrives at the older InFlite.' : `New mail still arrived at the older InFlite on ${on(first.old!)}.` });
+    // (a few that can't be read there are set aside as the rest comes, and are nowhere else)
+    const aside = (await c.env.DB.prepare("SELECT count(*) AS n FROM carried c JOIN crossings x ON x.account = c.account AND x.area = 'mail' AND x.state = 'on' WHERE c.kind IN ('message', 'draft') AND c.state = 'stuck' AND c.account IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(c.body.accounts)).first<number>('n')) ?? 0;
+    if (aside) rest.push({ what: 'mail-aside', n: aside, stops: 'shut', say: `${aside === 1 ? 'A message is' : `${aside} messages are`} only in the older InFlite, as ${aside === 1 ? 'it' : 'they'} couldn’t be brought across.` });
     return { rows, rest };
   },
 };

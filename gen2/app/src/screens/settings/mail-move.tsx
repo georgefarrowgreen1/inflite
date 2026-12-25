@@ -4,7 +4,7 @@ import type { FunctionComponent } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Banner, Button, Checklist, CopyBox, Facts, Label, Line, Progress, Row, Rows, Sheet, Stack, Steps, Text, WholeTick, say } from '@inflite/ui';
 import { call, confirmThen, me, online, refresh, useRoute } from '../../data.ts';
-import { finished, loudSaid, numbersOf, oldSaid, sinceSaid, stageOf, stepsOf, troubleOf, underWay, unread, wordsOf, type Crossing, type Move, type Press, type Stage } from '../../parts/crossing.ts';
+import { asideSaid, finished, loudSaid, numbersOf, oldSaid, sinceSaid, stageOf, stepsOf, troubleOf, underWay, unread, wordsOf, type Crossing, type Move, type Press, type Stage } from '../../parts/crossing.ts';
 import { Trouble, useDoing, type Doing } from '../../parts/doing.tsx';
 import { useNow } from '../../parts/now.ts';
 import { NeedsConnection, Ready } from '../../parts/state.tsx';
@@ -33,6 +33,7 @@ function Block({ c, m, at, main }: { c: Crossing; m?: Move; at: number; main: bo
     {(stage === 'ready' || stage === 'differs' || stage === 'stopped') && <Numbers of={c} />}
     {stage === 'here' && m?.parts[0]?.needs === 'notify' && <Stack gap={3}><Banner>{m.parts[0].note ?? 'Nothing here can tell you about new mail yet.'}</Banner><Line><Button kind={main ? 'go' : undefined} href="/settings/notifications">Turn on notifications</Button></Line></Stack>}
     {stage === 'here' && <Here c={c} now={now} zone={zone} doing={doing} go={(step, said) => { void go(step, said); }} />}
+    {stage === 'here' && c.stuck.length > 0 && <div><Label>Not here yet</Label><Text tone="mut">{asideSaid(c)}</Text><Stuck of={c} /></div>}
     {stage === 'returned' && <>{waits.length > 0 && <div><Label>It hasn’t read these, so they’re kept here</Label><Rows>{waits.map((x, i) => <Row key={`${x.what}${i}`} wrap title={x.what} detail={x.why} />)}</Rows></div>}{c.left.map((s) => <Text key={s} tone="mut">{s}</Text>)}</>}
     {!by && <Acts stage={stage} m={m} lime={main ? 'go' : undefined} doing={doing} go={(step) => { void go(step); }} onBack={() => { doing.clear(); leave(true); }} />}
     {!leaving && <Trouble of={doing.error} />}
@@ -46,9 +47,10 @@ function Acts({ stage, m, lime, doing, go, onBack }: { stage: Stage; m?: Move; l
   const off = !!doing.busy || !online.value, trying = m?.state === 'moving', copy = (label: string, kind?: 'go') => <Button kind={kind} disabled={off} onClick={() => go('copy')}>{doing.busy === 'copy' ? 'Starting' : label}</Button>;
   return <Line gap={2}>{stage === 'offered' && copy('Copy my mail', lime)}{stage === 'stopped' && copy('Try again', lime)}{/* (what it had given up on is only tried afresh when it's asked for again) */}{stage === 'differs' && !trying && <Button kind={lime} disabled={off} onClick={() => go('again')}>{doing.busy === 'again' ? 'Starting' : 'Try again'}</Button>}{stage === 'ready' && <><Button kind={lime} disabled={off} onClick={() => go('switch')}>{doing.busy === 'switch' ? 'Switching' : 'Switch to this InFlite'}</Button>{copy('Copy again')}</>}{stage === 'returned' && copy('Copy again')}{stage === 'here' && m?.canGoBack !== false && <Button kind="plain" disabled={!!doing.busy} label="Go back to the older InFlite with your mail" onClick={onBack}>Go back to the older InFlite</Button>}</Line>;
 }
+const Stuck = ({ of: c }: { of: Crossing }) => <Rows>{c.stuck.map((x, i) => <Row key={`${x.what}${i}`} wrap title={x.what} detail={x.why} />)}</Rows>;
 /** Both sides, counted. Those that differ first, with what couldn't be brought and why. */
 function Numbers({ of: c }: { of: Crossing }) {
-  const { differ, alike } = numbersOf(c); return <>{differ.length > 0 && <div><Label>These differ</Label><Facts items={differ} /></div>}{c.stuck.length > 0 && <div><Label>What’s stuck</Label><Rows>{c.stuck.map((x, i) => <Row key={`${x.what}${i}`} wrap title={x.what} detail={x.why} />)}</Rows></div>}{alike.length > 0 && <div><Label>{differ.length ? 'These match' : 'There and here'}</Label><Facts items={alike} /></div>}</>;
+  const { differ, alike } = numbersOf(c); return <>{differ.length > 0 && <div><Label>These differ</Label><Facts items={differ} /></div>}{c.stuck.length > 0 && <div><Label>What’s stuck</Label><Stuck of={c} /></div>}{alike.length > 0 && <div><Label>{differ.length ? 'These match' : 'There and here'}</Label><Facts items={alike} /></div>}</>;
 }
 /** After the switch: new mail's way here, the device that's told twice, and Day. */
 function Here({ c, now, zone, doing, go }: { c: Crossing; now: number; zone: string; doing: Doing; go: (step: 'again' | 'spare', said?: string) => void }) {

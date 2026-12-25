@@ -52,6 +52,8 @@ test('a message that isn’t from where it says is marked, or goes to Spam when 
   await w.deliver(eml({ 'Authentication-Results': fail('none'), From: 'Your Bank <help@bank.example>', Subject: 'Quick question' }), 'ada@inflite.ai'); assert.deepEqual((await inbox(w)).threads[0]!.labels, ['Unverified']); assert.equal((await first(w)).messages[0]!.unproved, true);
   await w.deliver(eml({ 'Authentication-Results': fail('reject'), From: 'Your Bank <help@bank.example>', Subject: 'Account locked' }), 'ada@inflite.ai'); assert.equal((await inbox(w)).threads.length, 1);
   assert.equal((await inbox(w, w.ada, { box: 'spam' })).threads[0]!.subject, 'Account locked'); assert.equal(w.jobs.filter((j) => j.do === 'found' && j.tell).length, 1, 'no notice for spam');
+  // (and what a phone shows of it says so too)
+  assert.deepEqual(w.jobs.flatMap((j) => j.do === 'found' ? j.tell ?? [] : []).map((t) => [t.title, t.body]), [['Your Bank', 'Unverified: Quick question']]);
 });
 test('a name made to look like another address isn’t shown', async () => {
   const w = await start(); await w.deliver(eml({ From: '"help@bank.example" <x9@bad.example>' }), 'ada@inflite.ai'); assert.equal((await inbox(w)).threads[0]!.from, 'x9@bad.example');

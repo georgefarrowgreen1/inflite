@@ -47,13 +47,14 @@ export function withQuote(words, quote, authoredHtml, renderQuote = legacyQuote)
 
 // (without a DOM: a Worker has none)
 const escapeHtml = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-// (an address is looked for only where one can begin, and is no longer than one can be: a long run of letters is read once)
-export function linkify(escaped) {
-  return escaped.replace(/\b(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])|(?<![\w.+-])([\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8})/g, (all, url, mail) =>
-    url ? `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>` : `<a href="mailto:${mail}">${mail}</a>`
+// (a link is found in the words as they were typed, before they're escaped, so the ">" or the quote straight after one is no
+// part of it. An address is looked for only where one can begin, and is no longer than one can be: a long run of letters is read once)
+export function linkify(text) {
+  return text.replace(/\b(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])|(?<![\w.+-])([\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8})|[&<>"']/g, (all, url, mail) =>
+    url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(url)}</a>` : mail ? `<a href="mailto:${mail}">${mail}</a>` : escapeHtml(all)
   );
 }
-export const textToHtml = (text) => linkify(escapeHtml(text || "")).replace(/\r?\n/g, "<br>");
+export const textToHtml = (text) => linkify(String(text || "")).replace(/\r?\n/g, "<br>");
 
 function messageHtml(words) {
   return LEGACY_MESSAGE + textToHtml(words) + "</div>";
