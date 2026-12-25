@@ -39,7 +39,7 @@ export const access = {
       q(`SELECT r.id, 'trusted' AS how, r.place, r.helped AS at, r.ready, h.name FROM recoveries r JOIN accounts h ON h.id = r.helper WHERE r.account = ? AND r.state = 'ready' AND r.expires > ? AND ${VIA}`, now), q(HELD_BACKS, now), q('SELECT access, route, SUM(n) AS n FROM uses WHERE account = ? AND day > ? GROUP BY access, route', iso(now - 30 * DAY).slice(0, 10)),
     ])).map((r) => r.results) as unknown as [Session[], Kept[], Kept[], PasskeyRow[], Lock[], { at: number; say: string; place: string | null }[], Held[], Held[], { access: string; route: string; n: number }[]];
     const all: Way[] = [
-      ...devices.map((s) => ({ id: s.id, kind: 'device' as const, name: s.device, ...(s.place ? { detail: `Near ${s.place}` } : {}), created: iso(s.created), used: iso(s.seen), here: s.id === c.actor.access })),
+      ...devices.map((s) => ({ id: s.id, kind: 'device' as const, name: s.device, ...(s.place ? { detail: `Near ${s.place}` } : {}), created: iso(s.created), used: iso(s.seen), here: s.id === c.actor.access, ...(s.passkey ? { passkey: s.passkey } : {}) })),
       ...apps.map((s) => ({ id: s.id, kind: 'app' as const, name: s.name, scopes: parsed<Scope[]>(s.scopes) ?? [], ...(s.site ? { site: s.site } : {}), ...latelyOf(uses, s.id), created: iso(s.created), ...usedAt(s.used), here: s.id === c.actor.access })),
       ...tokens.map((s) => ({ id: s.id, kind: 'token' as const, name: s.name, detail: `Runs out on ${new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: c.actor.zone }).format(s.expires)}`, scopes: parsed<Scope[]>(s.scopes) ?? [], ...latelyOf(uses, s.id), created: iso(s.created), ...usedAt(s.used), here: s.id === c.actor.access })),
       ...own.map((p) => ({ id: p.id, kind: 'key' as const, name: p.label ?? 'Passkey', detail: p.rp === LEGACY_RP ? 'Passkey from InFlite’s old address. It can confirm it’s you, but not sign you in here' : 'Passkey', created: iso(p.created), ...usedAt(p.used), here: false })),
@@ -50,9 +50,9 @@ export const access = {
   },
   async 'access.end'(c: C<'access.end'>) {
     const db = c.env.DB, a = c.actor.account, id = c.params.id; if (id === OLDER) return shutOlder(c, true);
-    const r = await db.batch<{ id: string; name?: string }>([...endSessions(db, a, 'id = ?2', id), db.prepare('DELETE FROM apps WHERE account = ? AND id = ? RETURNING id, name').bind(a, id), db.prepare('DELETE FROM tokens WHERE account = ? AND id = ? RETURNING id, name').bind(a, id)]);
+    const was = await db.prepare('SELECT device FROM sessions WHERE account = ? AND id = ?').bind(a, id).first<string>('device'), r = await db.batch<{ id: string; name?: string }>([...endSessions(db, a, 'id = ?2', id), db.prepare('DELETE FROM apps WHERE account = ? AND id = ? RETURNING id, name').bind(a, id), db.prepare('DELETE FROM tokens WHERE account = ? AND id = ? RETURNING id, name').bind(a, id)]);
     // (nor can it carry on from the older InFlite, until someone signs in there again)
-    if (r[ENDED]!.results.length) { if (id === c.actor.access) c.cookie(dropCookie); else await db.batch([toRenew(db, a), endAsked(db, a), db.prepare('UPDATE accounts SET gen1_since = ? WHERE id = ?').bind(c.now.getTime(), a)]); c.touch(a, 'account'); return ok; }
+    if (r[ENDED]!.results.length) { if (id === c.actor.access) c.cookie(dropCookie); else await db.batch([toRenew(db, a), endAsked(db, a), db.prepare('UPDATE accounts SET gen1_since = ? WHERE id = ?').bind(c.now.getTime(), a), noted(db, a, `Signed out ${was ?? 'a device'}`, c.place, c.now.getTime())]); c.touch(a, 'account'); return ok; }
     const gone = r[ENDED + 1]!.results[0] ?? r[ENDED + 2]!.results[0]; if (gone) { await noted(db, a, `Ended access for ${gone.name}`, c.place, c.now.getTime()).run(); c.touch(a, 'account'); return ok; }
     // (a key is a way back in, so taking one away is for someone who's just shown it's them)
     if (!c.actor.fresh) throw new Refused(c.actor.via === 'session' ? 'confirm' : 'not_found');

@@ -42,6 +42,16 @@ test('ending: a device at once, a key only after confirming, and never anybody e
   for (const id of [a.access, extra.id]) assert.equal(codeOf(await end(b, id)), 'not_found'); assert.equal(codeOf(await end({ ...a, fresh: false }, extra.id)), 'confirm'); assert.equal(codeOf(await end(a, extra.id)), 'fine'); assert.equal(codeOf(await end({ ...a, fresh: false }, o.access)), 'fine'); assert.equal(await resolved(w, { cookie: other.cookieValue }), null);
   const r = await end(a, a.access); assert.match(r.ok ? r.cookie![0]! : '', /Max-Age=0/); assert.equal(await resolved(w, p), null);
 });
+test('the list says which passkey each device last used, so that taking one off can say who it let in; and signing one of those out is in what’s happened', async () => {
+  const w = world(), p = await join(w), a = await who(w, p), work = await signIn(w, p.on, { device: 'Office computer' }), n = await add(w, a, p), tablet = await signIn(w, n.on, { device: 'Tablet' }), older = await w.t.ok(system(p.id), 'access.list'); assert.equal(older.access.filter((x) => x.kind === 'device').length, 3);
+  const by = async () => Object.fromEntries((await w.t.ok(await who(w, p), 'access.list')).access.filter((x) => x.kind === 'device').map((x) => [x.name, x.passkey])); assert.deepEqual(await by(), { 'Maya’s phone': p.passkey, 'Office computer': p.passkey, Tablet: n.id });
+  // (one that got in with no passkey, as with a phone, says nothing)
+  await w.db.prepare("UPDATE sessions SET passkey = NULL WHERE device = 'Tablet'").run(); assert.deepEqual(await by(), { 'Maya’s phone': p.passkey, 'Office computer': p.passkey, Tablet: undefined }); assert.ok((await w.t.ok(a, 'access.list')).access.every((x) => x.kind === 'device' || !('passkey' in x)));
+  // (off, it still says which devices it let in, for as long as they are)
+  const t = await who(w, { cookie: tablet.cookieValue }); await w.t.ok({ ...t, fresh: true }, 'access.end', { params: { id: p.passkey } }); assert.ok(await resolved(w, { cookie: work.cookieValue }), 'removing it signs nobody out by itself'); assert.equal((await by())['Office computer'], p.passkey);
+  const id = (await who(w, { cookie: work.cookieValue })).access; await w.t.ok({ ...t, fresh: true }, 'access.end', { params: { id } }); assert.equal(await resolved(w, { cookie: work.cookieValue }), null); const { recent } = await w.t.ok(t, 'access.list'); assert.ok(recent.some((e) => e.say === 'Signed out Office computer')); assert.ok(recent.some((e) => e.say === 'Removed a passkey'));
+  assert.ok(['not_found', 'confirm'].includes(codeOf(await w.t.call(t, 'access.end', { params: { id } }))), 'and one that’s gone is said to be');
+});
 test('a device’s own copy of the key goes with its sign-in', async () => {
   const w = world(), p = await join(w), a = await who(w, p), pair = await oneTimePair(), x = await wrapTo(p.ak, 1, 'device', a.access, pair.key); await w.t.ok(a, 'keys.wrap', { params: { id: x.id }, body: x }); await confirm(w, p); assert.equal((await w.t.ok(a, 'keys.get')).wraps.length, 3); const o = await who(w, { cookie: (await signIn(w, p.on)).cookieValue }); await w.t.ok(o, 'access.end', { params: { id: a.access } }); assert.equal((await w.t.ok(o, 'keys.get')).wraps.length, 2);
 });

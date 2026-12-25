@@ -52300,6 +52300,9 @@
       "default": false,
       "type": "boolean"
      },
+     "passkey": {
+      "type": "string"
+     },
      "off": {
       "type": "boolean"
      },
