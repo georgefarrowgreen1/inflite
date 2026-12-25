@@ -32,7 +32,7 @@ import { AnotherDevice, ChooseTrusted, MakeRecovery, WriteDown } from '../parts/
 import { Morning, ThisDevice, changeYou, useNotifying } from '../parts/you.tsx';
 import * as session from '../session.ts';
 
-type Step = 'signin' | 'phone' | 'recover' | 'recovery-key' | 'ask' | 'in-again' | 'invite' | 'undo' | 'write' | 'passkey' | 'keys' | 'chats' | 'locked' | 'bring' | 'back' | 'back-device' | 'back-key' | 'back-trust' | 'day';
+type Step = 'signin' | 'phone' | 'recover' | 'recovery-key' | 'ask' | 'in-again' | 'invite' | 'undo' | 'write' | 'passkey' | 'keys' | 'chats' | 'locked' | 'bring' | 'back' | 'back-device' | 'back-key' | 'back-trust' | 'day' | 'notices';
 /** Someone who has just come back in: with a code or a link, stopping one, their first passkey, and when nothing opens their key. */
 type Back = 'come-back' | 'email' | 'stop' | 'come-passkey' | 'no-key';
 type Entered = Awaited<ReturnType<typeof session.signIn>>;
@@ -50,14 +50,17 @@ function Steps({ params }: ScreenProps) {
   const steps = useSteps(state.value === 'opening' ? null : { who: !!who, passkeys: !!who?.has.passkeys, epoch: !!who?.epoch, open: session.keyState.value === 'open' }, wanted.current, () => onwards.current()), { move } = steps;
   // (a key that's on the screen is nowhere else: opened again without it, the next step says it hasn't been kept)
   useHeld(!!code); useEffect(() => { if (who) forgetTyped(); }, [!!who]);
-  const at: Step | Back = steps.step as Step | Back | undefined ?? (params.step === 'come-back' || params.step === 'stop' ? params.step : params.step === 'join' || poor && !who ? 'invite' : params.step === 'undo' ? 'undo' : params.step === 'recover' ? 'recover' : who ? weather.current && !who.has.passkeys ? 'passkey' : 'day' : 'signin');
+  // (signing in, they're in a moment before that's finished: the page they pressed it on stays until it has, and then leaves by itself)
+  const shown = useRef<Step | Back | null>(null), at: Step | Back = steps.step as Step | Back | undefined ?? (params.step === 'come-back' || params.step === 'stop' ? params.step : params.step === 'join' || poor && !who ? 'invite' : params.step === 'undo' ? 'undo' : params.step === 'recover' ? 'recover' : who ? weather.current && !who.has.passkeys ? 'passkey' : shown.current === 'signin' ? 'signin' : 'day' : 'signin'); shown.current = at;
   // (an invitation that hasn't been used yet comes before their day, and what one of them led to before anything)
   const set = (s: Step | Back) => steps.to(s, at), landing = useRef<Landing | null>(null), invited = wanted.current === '/' && params.step !== 'join' && !!keptInvite(), /** somebody Weather sent here to carry on, once they've a passkey: it takes nothing else there */ there = !invited && who?.has.passkeys ? weather.current : null;
   // (what they've come from the older InFlite with is brought next, once: after their key's made, and before whatever comes then. It's asked about while they're making it. Not where Weather's by itself: it's InFlite's to offer)
   const offered = useRef<Promise<Brings> | null>(null), then = useRef<First>({ next: '', onDone() {} }), after = (next: string, go: () => void) => { if (!offered.current) return go(); then.current = { next, onDone() { offered.current = null; go(); } }; set('bring'); }, to = (s: Step | Back) => s === 'back' ? after('Go on', () => set('back')) : set(s);
   // (the address this leads to starts again from what it says, whatever page they were on: an invitation still kept is one of these)
-  const out = () => { if (there && !landing.current) return location.assign(`${there}/signin`); const to = landing.current; landing.current = null; steps.settle(() => { go(to?.to ?? (invited ? '/join' : wanted.current), { replace: true }); if (to) say(to.said); }); }, leave = () => after(way.next, out); onwards.current = out;
-  const way: Way = { came: (r) => { if (!ALONE && r.first) offered.current ??= Promise.all([answer('moves.list', {}), load.quietly(() => import('../parts/must.ts'))]).then(([{ data }, { toMeet }]): Brings => toMeet(data, r.me.has, []) ? 'must' : data.offer?.show ? 'offer' : null, () => null); }, to, back: steps.back, leave, next: landing.current ? `Open ${landing.current.name}` : invited ? 'Go on to your invitation' : there ? 'Back to Weather' : ALONE ? 'See the weather' : 'Open Today', entered: (r) => { way.came(r); if (r.key === 'open') leave(); else set(r.key === 'none' ? 'keys' : 'locked'); } };
+  const out = () => { if (there && !landing.current) return location.assign(`${there}/signin`); const to = landing.current; landing.current = null; steps.settle(() => { go(to?.to ?? (invited ? '/join' : wanted.current), { replace: true }); if (to) say(to.said); }); }; onwards.current = out;
+  // (last of all, whether this device may tell them things, where it could and doesn't: a browser only asks from a press. Not on the way to an invitation, which leads here again, or back to Weather)
+  const asks = () => !ALONE && !there && !invited && couldTell(), leave = () => after(way.next, () => { if (asks()) set('notices'); else out(); });
+  const way: Way = { came: (r) => { if (!ALONE && r.first) offered.current ??= Promise.all([answer('moves.list', {}), load.quietly(() => import('../parts/must.ts'))]).then(([{ data }, { toMeet }]): Brings => toMeet(data, r.me.has, []) ? 'must' : data.offer?.show ? 'offer' : null, () => null); }, to, back: steps.back, leave, next: asks() ? 'Go on' : landing.current ? `Open ${landing.current.name}` : invited ? 'Go on to your invitation' : there ? 'Back to Weather' : ALONE ? 'See the weather' : 'Open Today', entered: (r) => { way.came(r); if (r.key === 'open') leave(); else set(r.key === 'none' ? 'keys' : 'locked'); } };
   /** Before anything that signs them in: away from an address that would show itself the moment they are. */
   const here = () => move('/signin');
   if (state.value === 'opening') return <Opening />;
@@ -82,6 +85,7 @@ function Steps({ params }: ScreenProps) {
     case 'back-device': return <Page title="Another device"><AnotherDevice onDone={() => set('back')} onBack={() => set('back')} /></Page>;
     case 'back-key': return <Page title="A recovery key"><MakeRecovery onDone={() => set('back')} onBack={() => set('back')} /></Page>;
     case 'back-trust': return <Page title="Someone you trust"><ChooseTrusted onDone={() => set('back')} onBack={() => set('back')} /></Page>;
+    case 'notices': return <TellMe onDone={out} />;
     case 'day': return <StartYourDay onOpen={leave} next={way.next} />;
     default: return <SignIn way={way} onStart={here} wanted={wanted.current} invited={invited} signedIn={!!who} />;
   }
@@ -232,6 +236,16 @@ function StartYourDay({ onOpen, next }: { onOpen: () => void; next: string }) {
     {open === 'home' && <Sheet title="Where’s home?" onClose={shut}><Text tone="mut">For the weather in your day, and when to set off. Only you can see it.</Text><PlacePick chosen={who.home?.label} onPick={(p) => { void doing.run(async () => { await changeYou({ home: { label: p.label, lat: p.lat, lon: p.lon } }); shut(); }); }} /><Trouble of={doing.error} /></Sheet>}
     {open === 'calendar' && <Sheet title={one ? one.name : 'Connect a calendar'} onClose={shut}>{one ? <><Text>{one.gives}</Text><Connect key={one.id} of={one} again={connected(one)} onDone={() => shut()} /></> : !data ? <Waiting lines={3} /> : <Rows>{calendars.map((c) => <Row key={c.id} wrap title={c.name} detail={c.gives} onOpen={() => pick(c.id)} end={connected(c) ? 'Connected' : undefined} />)}</Rows>}</Sheet>}
     {open === 'morning' && <Sheet title="Morning summary" onClose={shut} footer={<Button kind="go" onClick={shut}>Done</Button>}><Morning notifying={notifying} />{who.morning && <ThisDevice of={notifying} />}</Sheet>}</Page>;
+}
+
+/** Whether this device could tell them things and doesn't, as can be said at once: what was on here for them is theirs still (notices.ts), and turned down, only the browser's own settings can change it. */
+const couldTell = () => { if (inApp() || !('Notification' in globalThis && 'PushManager' in globalThis) || Notification.permission === 'denied') return false; try { return (JSON.parse(localStorage.getItem('inflite:notices') ?? 'null') as { who?: string } | null)?.who !== me.peek()?.account; } catch { return true; } };
+/** Asked as the last thing before they're in. Whatever they answer, they go on. */
+function TellMe({ onDone }: { onDone: () => void }) {
+  const { turn } = useNotifying(), doing = useDoing(), left = useRef(false), on = () => { if (!left.current) { left.current = true; onDone(); } };
+  // (opened again, or come back to, with nothing left to ask)
+  useEffect(() => { if (!couldTell()) on(); }, []);
+  return <Page title="Turn on notifications?" lead="For reminders, your morning summary and anything waiting for you. Your device may ask you to allow it." actions={<><Button kind="go" wide disabled={!!doing.busy} onClick={() => { void doing.run(() => turn(true)).then((r) => { if (r.ok) on(); }); }}>{doing.busy ? 'Turning them on' : 'Turn on'}</Button><Button wide disabled={!!doing.busy} onClick={on}>Not now</Button></>}><Stack><Text size={2} tone="mut">You can change this later, in Settings.</Text><Trouble of={doing.error} /></Stack></Page>;
 }
 
 /* ---- an email address that was changed by somebody else ---- */

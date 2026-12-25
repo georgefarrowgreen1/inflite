@@ -7,8 +7,10 @@ export const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, is
 const SCALE = Number(process.env.SHOTS_SCALE) || undefined;
 /** `prf`: whether its passkeys can hold a key. */
 export interface Device { context: BrowserContext; page: Page; errors: string[]; tab(path?: string): Promise<Page>; /** where each page keeps its passkeys */ keys: Map<Page, { cdp: CDPSession; id: string }>; passkeys(page: Page, prf?: boolean): Promise<{ cdp: CDPSession; id: string }>; close(): Promise<void> }
-export async function device(b: Browser, s: Stack, o: { prf?: boolean; path?: string } & Parameters<Browser['newContext']>[0] = {}): Promise<Device> {
-  const { prf = true, path = '/', ...rest } = o, context = await b.newContext({ ...WIDE, deviceScaleFactor: SCALE, locale: 'en-GB', timezoneId: 'Europe/London', ...rest, baseURL: s.url }), errors: string[] = [], keys: Device['keys'] = new Map();
+/** `asks`: it hasn't been asked whether it may show notifications, so signing in ends with that (front.test.ts). Any other has been told no, unless it's been let. */
+export async function device(b: Browser, s: Stack, o: { prf?: boolean; path?: string; asks?: boolean } & Parameters<Browser['newContext']>[0] = {}): Promise<Device> {
+  const { prf = true, path = '/', asks = false, ...rest } = o, context = await b.newContext({ ...WIDE, deviceScaleFactor: SCALE, locale: 'en-GB', timezoneId: 'Europe/London', ...rest, baseURL: s.url }), errors: string[] = [], keys: Device['keys'] = new Map();
+  if (!asks) await context.addInitScript(() => { const p = Object.getOwnPropertyDescriptor(globalThis.Notification ?? {}, 'permission'); if (p?.get) Object.defineProperty(Notification, 'permission', { ...p, get: () => { const is = p.get!.call(Notification) as string; return is === 'default' ? 'denied' : is; } }); });
   const passkeys = async (page: Page, can = prf) => {
     const cdp = await context.newCDPSession(page); await cdp.send('WebAuthn.enable'); const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true, hasPrf: can } }); return { cdp, id: authenticatorId };
   };

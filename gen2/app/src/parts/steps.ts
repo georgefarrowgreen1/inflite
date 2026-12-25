@@ -10,7 +10,7 @@ import { useInHand } from './in-hand.ts';
 /** What an entry says of it. `b`: where joining began, and `f`: before what nothing's shown again, both by the router's own count; `p`: the step beneath; `w`: where they were going. */
 export interface Mark { step?: string; sub?: string; p?: string; b: number; f?: number; w?: string }
 /** Those that only come once something's been done. */
-const DONE = new Set(['in-again', 'write', 'passkey', 'come-passkey', 'keys', 'chats', 'locked', 'no-key', 'bring', 'back']), INSIDE = new Set([...DONE, 'back-device', 'back-key', 'back-trust', 'day']);
+const DONE = new Set(['in-again', 'write', 'passkey', 'come-passkey', 'keys', 'chats', 'locked', 'no-key', 'bring', 'back', 'notices']), INSIDE = new Set([...DONE, 'back-device', 'back-key', 'back-trust', 'day']);
 export interface Standing { /** they're in */ who: boolean; passkeys: boolean; /** they have an account key */ epoch: boolean; /** and it's open here */ open: boolean }
 /** Whether a step that's come back to, or opened again, is still one to show. */
 export function stillThere(step: string, { who, passkeys, epoch, open }: Standing): boolean {
