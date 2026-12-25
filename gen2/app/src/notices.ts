@@ -120,8 +120,9 @@ async function stay(): Promise<void> {
   // (one from before this was remembered counts as asked for)
   if (!w && (!s || await theirs(s))) return; if (!w) want({ who }); if (may() !== 'granted') return;
   // (it's told again only when InFlite has lost it, has it under a sign-in that will end, or knows it by another address)
-  const { data, old } = await answer('push.list', {}); if (old) return; const row = data.devices.find((d) => d.id === w?.id); if (s && s.endpoint === w?.at && row?.here && row.state !== 'lost') return;
-  await subscribe(r, who, !!s && s.endpoint === w?.at && row?.state === 'lost'); await refresh((n) => n === 'push.list');
+  // (one InFlite was never given, as when this closed before it could be, is in no list: nothing about that is waited for)
+  let lost = false; if (s && s.endpoint === w?.at) { const { data, old } = await answer('push.list', {}); if (old) return; const row = data.devices.find((d) => d.id === w.id); if (row?.here && row.state !== 'lost') return; lost = row?.state === 'lost'; }
+  await subscribe(r, who, lost); await refresh((n) => n === 'push.list');
 }
 
 /** In the iPhone app a web page can't be notified, so the app is: iOS asks, and gives an address and keys that go to InFlite as a browser's would. */
