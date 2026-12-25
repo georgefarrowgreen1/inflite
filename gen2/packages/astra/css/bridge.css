@@ -75,6 +75,11 @@ dialog.rr.as-studio::backdrop { background: var(--scrim); -webkit-backdrop-filte
 .rr.as-studio .al-tour .as-place small { letter-spacing: 0; text-transform: none; }
 .rr.as-studio .al-tour .as-place h3 { color: var(--on-navy); font-weight: 700; letter-spacing: -.03em; }
 .rr.as-studio .al-tour button:nth-child(n) { z-index: 1; background: color-mix(in srgb, var(--on-navy) 18%, transparent); color: var(--on-navy); }
+/* (in one column the road and its map are the Ride part's alone: the garage, the devices and the display open at what they're for. The map takes no more than a third of the screen, for whoever opens it) */
+@media (max-width: 739.98px), (max-width: 879.98px) and (min-height: 550.02px) {
+  .rr.as-studio .rr-body[data-phase] .al-options:not([data-area="Ride"]) > .rr-panel.al-course { display: none; }
+  .rr.as-studio .rr-body .al-route-atlas.al-atlas.al-atlas { height: clamp(196px, 32dvh, 280px); }
+}
 /* (over the garage, the devices and the display it's a line of where they are, not the thing to look at) */
 .rr.as-studio :is([data-area="Garage"], [data-area="Devices"], [data-area="Display"]) .al-course > .al-tour { min-height: 0; padding-block: var(--s4); background-position: 50% 46%; }
 /* the one lime button. What it does changes (Ride, Next, Resume, Save ride); that it's the way on doesn't */

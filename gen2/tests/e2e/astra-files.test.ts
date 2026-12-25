@@ -42,6 +42,18 @@ test('setup is InFlite’s: its font, its sizes, solid, light or dark as the dev
   await tab(p, 'Garage'); await fine(p, 'garage'); await tab(p, 'Devices'); await fine(p, 'devices'); await tab(p, 'Display'); await fine(p, 'display'); await tab(p, 'Ride'); await press(p, /^Challenges & tours/); await press(p, 'Career'); await fine(p, 'career');
   await press(p, 'Change route'); await fine(p, 'routes'); await press(p, 'Plan by time'); await fine(p, 'by-time'); await p.evaluate(() => here.ride.leave()); assert.deepEqual(wrong.splice(0), []); await p.context().close();
 });
+test('on a phone the map’s closed until it’s opened, and is the Ride part’s alone: each of the others opens at what it’s for', { timeout: 120_000 }, async () => {
+  const p = await page(); await ready(p); await open(p, { route: { id: 'lake', dir: 1 } }); const road = p.locator('.al-course'), map = p.locator('.al-atlas'), under = () => p.evaluate(() => { const nav = document.querySelector('.as-nav')!.getBoundingClientRect().bottom, first = [...document.querySelectorAll('.al-course, .al-equipment > :not([hidden])')].find((e) => e.checkVisibility())!; return Math.round(first.getBoundingClientRect().top - nav); });
+  const seen = async (width: number, name: string) => { if (width === 390 && process.env.SHOTS) await p.screenshot({ path: join(out, `tab-${name}.png`) }); };
+  for (const [width, height] of [[390, 844], [320, 568], [768, 1024]] as const) {
+    await p.setViewportSize({ width, height }); await tab(p, 'Ride'); const at = `${width} by ${height}`; assert.equal(await road.isVisible(), true, at); assert.equal(await map.isVisible(), false, `${at}: closed to begin with`); await seen(width, 'Ride'); await press(p, 'Explore route map'); await map.waitFor(); const tall = (await map.boundingBox())!.height; assert.ok(tall <= Math.max(200, height * .34), `${at}: the map is ${tall}px tall`); await seen(width, 'Map');
+    for (const name of ['Garage', 'Devices', 'Display']) { await tab(p, name); assert.equal(await road.isVisible(), false, `${name}, ${at}`); const far = await under(); assert.ok(far >= 0 && far < 40, `${name}, ${at}: it begins ${far}px down`); await seen(width, name); }
+    // (open or closed as they left it)
+    await tab(p, 'Ride'); assert.equal(await map.isVisible(), true, at); await press(p, 'Hide map');
+  }
+  // (with room for two columns it's beside them)
+  await p.setViewportSize({ width: 1366, height: 860 }); await tab(p, 'Ride'); assert.equal(await map.isVisible(), true); assert.deepEqual(wrong.splice(0), []); await p.context().close();
+});
 test('with words twice the size, setting up on a phone has them all twice the size and whole, and the road’s name is over the dark of its picture', { timeout: 120_000 }, async () => {
   const p = await page(); await ready(p); await open(p); await p.setViewportSize({ width: 320, height: 640 }); const said: string[] = [];
   const sizes = () => p.evaluate(() => [...document.querySelectorAll('dialog.rr *')].filter((e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('[aria-hidden="true"], option') && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())).map((e) => parseFloat(getComputedStyle(e).fontSize))), letters = (size: string) => p.evaluate((x) => { document.documentElement.style.fontSize = x; }, size);

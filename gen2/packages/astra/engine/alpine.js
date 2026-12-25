@@ -842,7 +842,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
       settings.equal=true;settings.rivals=book.tourStrength||0;
     }
     if(opponent)ghost=opponent;
-    explore=!entry;redraw();
+    redraw();
   }
   const api=net.ask;
   let eventReady=false,refreshEvent=()=>{},stopEvent=()=>{};
@@ -982,7 +982,7 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
   let peers=restored?.ride?.bunch||[],wheel,meetup,pack,input={},rollout=0,clock=0,tag=0,stopDraw=()=>{},refresh=()=>{},rebuild=()=>{};
   // Measurements remain local unless the rider asks to update their private profile.
   const settings=restored?.ride?.physics ? {...restored.ride.physics} : {weight:known.weight,heightCm:known.heightCm,position:wardrobe.position,psi:wardrobe.psi,parts:wardrobe.parts,bike:wardrobe.bike};
-  let remember=false,fields=[],rider,explore=!!picked&&picked!=="free",showFPS=false;
+  let remember=false,fields=[],rider,explore=false,showFPS=false;
   const displayPrefs=()=>({quality,rate,season,lighting:lightingMode,sky:sky==="forecast"?"live":sky,density,fps:showFPS,
     distance:chase.distance,height:chase.height,comfort:chase.comfort,hud:[...hud]});
   function applyDisplay(d){
@@ -1483,7 +1483,6 @@ export function createWorld({owner,current,metric,profile:known,saveNumbers,redr
         if(id!=="imported")setTrack(climb>=0?summitCourse(climb):continent?continentCourse(id):null);
         startPoint(track?"imported":id,dir??(track?1:state.dir));
         if(choice)state.homePlan=choice;
-        explore=true;
         redraw();
       }
       const picker=label("Route",select([...Object.entries(circuits).filter(([k])=>!track?.key||k!=="imported").map(([k,r])=>[k,k===state.name?r.name:(k.startsWith("region")?region(24+r.start)+" · ":"")+r.name+" · "+r.kind]),...summits.map(s=>[s.key,s.name+" · "+s.peak+" m"])],track?.key||state.name,k=>pickRoute(k)));
