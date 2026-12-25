@@ -131,6 +131,8 @@ export function rideQueue(d: QueueDeps) {
       if (mine !== life) return false; const f = failed(e); if (AWAY.has(f.code) || f.field === 'leaving') { slow = f.code === 'slow_down'; return away(f.retry); } all = NEVER; slow = false;
       // (a refusal of everything, while their training's still in the older one, isn't about this ride)
       if (f.code === 'cannot' && !older) { older = !await isHere().catch(() => false); if (mine !== life) return false; } if (older) return away();
+      // (it's come in the moment since that was refused, so the refusal's out of date: once more, in a second)
+      if (f.field === 'older') { back(1); return true; }
       // (nor does it say it's only here once it's there, and just its notes can't be put with it yet)
       if (!STOPS.has(f.code) || !j || there) { back(f.retry); return true; }
       const why = f.code === 'too_big' && f.message === messages.too_big ? 'It’s too big: 25 MB is the most InFlite takes.' : f.message; if (await edit(id, (x) => ({ ...x, state: 'stopped', said: why, tried: d.now() })).catch(() => { back(); return null; })) tell(j, { added: [], already: [], unread: [], say: why }, round, waited); return true;

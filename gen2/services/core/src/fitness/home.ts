@@ -17,7 +17,7 @@ const ASKED = new Set<Actor['via']>(['session', 'token', 'app', 'ask']);
 /** Every one of these answers only once their Fitness is here, so that no file of it has to remember to ask. One nobody has built yet (`not`) is left as it is. `open`: opens it for someone new, whichever they ask for first; false when it isn't theirs to open.
  *  All but what's been shared with one space, which that space's own page asks for: only looking at who's in it isn't opening Fitness. */
 export function onceHere<V extends Views>(views: V, not: unknown, open: (c: Ctx) => Promise<boolean> = () => Promise.resolve(false)): V {
-  return Object.fromEntries(Object.entries(views).map(([n, f]) => [n, f === not ? f : async (c: Parameters<Any>[0]) => { if (await fitnessHome(c.env.DB, c.actor.account) !== 'here' && !(ASKED.has(c.actor.via) && !(n === 'share.list' && c.query?.space) && await open(c as unknown as Ctx))) throw new Refused('cannot', OLDER); return (f as unknown as Any)(c); }])) as V;
+  return Object.fromEntries(Object.entries(views).map(([n, f]) => [n, f === not ? f : async (c: Parameters<Any>[0]) => { if (await fitnessHome(c.env.DB, c.actor.account) !== 'here' && !(ASKED.has(c.actor.via) && !(n === 'share.list' && c.query?.space) && await open(c as unknown as Ctx))) throw new Refused('cannot', OLDER, { field: 'older' }); return (f as unknown as Any)(c); }])) as V;
 }
 /** The older one said something, after Fitness came here: nothing's written, and the next look there is made now and not within the hour. */
 export async function olderSpoke(c: Ctx): Promise<void> { await c.env.DB.prepare("UPDATE crossings SET looked = 0 WHERE account = ?1 AND area = 'fitness' AND state = 'on'").bind(c.actor.account).run(); }
