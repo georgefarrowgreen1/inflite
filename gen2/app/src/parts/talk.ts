@@ -1,6 +1,7 @@
 // Conversations in words: what Chat's client gives (../chat.ts), how a message, a pigeon and a missing chat are said, and
 // chats and mail put into one list of people. Pure: each is told the zone and the time.
 import type { AnswerOf } from '@inflite/contract';
+import { chatWaits } from './icon-count.ts';
 import { HOUR, addDays, ago, cap, count, dayAt, dayName, dayShort, instantOn, listOf, monthName, timeAt } from './words.ts';
 
 /** What stands for each of these wherever it's offered, so that it's known by it. (A lock only ever says that something's sealed.) */
@@ -129,7 +130,8 @@ export function conversations(rows: TalkRow[], threads: MailRow[], people: Liste
 export const isNew = (x: Conversation) => x.unread > 0 || !!x.chat?.again;
 /** A whole line, for someone who can't see it: "Tom Reyes, chat, 2 new, On my way, 14:05" */
 export const wholeLine = (x: Conversation): string => [x.name, x.via === 'mail' ? 'mail' : x.group ? 'group' : 'chat', x.pinned && 'pinned', x.chat?.quiet && 'quiet', x.unread ? `${x.unread} new` : isNew(x) && 'marked as unread', x.draft ? `draft: ${x.detail}` : x.detail, x.via === 'chat' && x.end].filter(Boolean).join(', ');
-export const waitingSaid = (all: Conversation[]) => { const n = all.filter((x) => isNew(x) && !(x.via === 'chat' && (x.chat?.quiet || x.chat?.only))).length; return n ? `${n} waiting for you` : ''; };
+/** What's under the title, and on InFlite's icon: ./icon-count.ts. `letters`: how many from people haven't been read, as Mail says it, since only the newest of them are lines here. */
+export const waitingSaid = (all: Conversation[], letters = all.filter((x) => x.letter?.unread).length) => { const n = all.filter((x) => x.chat && chatWaits(x.chat)).length + letters; return n ? `${n} waiting for you` : ''; };
 
 /** The chats a name finds, by what they're called here or in Chat, but for those with someone who's been found already. */
 export const chatsNamed = (all: Conversation[], word: string, found: { id: string }[]) => all.filter((x) => x.chat && [x.name, x.chat.name].some((n) => n.toLowerCase().includes(word)) && !found.some((p) => p.id === x.key));

@@ -6,6 +6,7 @@ import { ChatLine, Matched } from '@inflite/ui/more/people.tsx';
 import { live, pictureOf, requests, rows, searchChats, standing } from '../chat.ts';
 import { home } from '../chat/home.ts';
 import { load, me, useRoute } from '../data.ts';
+import { lettersLeft } from '../parts/letters-left.ts';
 import { useMayMail } from '../parts/may-mail.tsx';
 import { Me } from '../parts/me.tsx';
 import { AddSheet } from '../parts/add.tsx';
@@ -32,7 +33,7 @@ export default function People({ pane }: ScreenProps) {
   // (what was said last is shown beside it, still marked as new until it's opened; or someone, when nobody's written)
   const newest = talks.filter((t) => !t.blocked).toSorted((a, b) => b.at - a.at)[0], someone = shared[0] ? hrefOf(shared[0]) : everyone[0] ? `/people/${encodeURIComponent(everyone[0].id)}` : null;
   useBeside(newest ? newest.href : opening || known.waiting ? undefined : someone, (was) => talks.some((t) => t.href === was), mail.stale || standing.value === 'opening');
-  const title = !pane && <Title title="People" detail={waitingSaid(talks) || undefined} sections={[{ label: 'Bin', glyph: 'bin', href: '/bin?kind=person', aside: true }]} end={<><RoundButton glyph={q === null ? 'search' : 'close'} kind="plain" label={q === null ? 'Find someone or something said' : 'Stop looking'} expanded={q !== null} onClick={() => find(q === null ? '' : null)} />
+  const title = !pane && <Title title="People" detail={waitingSaid(talks, lettersLeft(mail.data, clock.now)) || undefined} sections={[{ label: 'Bin', glyph: 'bin', href: '/bin?kind=person', aside: true }]} end={<><RoundButton glyph={q === null ? 'search' : 'close'} kind="plain" label={q === null ? 'Find someone or something said' : 'Stop looking'} expanded={q !== null} onClick={() => find(q === null ? '' : null)} />
     <Menu label="Start something" glyph="plus" items={[...(standing.value === 'none' ? [] : [{ label: 'A chat', glyph: 'chat' as const, onPick: () => add('chat') }, { label: 'A group', glyph: 'people' as const, onPick: () => add('group') }]), ...(!mails ? [] : [{ label: 'A mail', glyph: 'mail' as const, href: '/mail/new' }]), { label: 'Someone new', glyph: 'plus', onPick: () => add('person') }]} /><Me /></>} />;
   return <Stack>{title}{q !== null ? <Find q={q} onInput={find} mails={mails} talks={talks} everyone={everyone} whose={whose} face={face} /> : <>
     <ChatsAway />{mails && mail.error && !mail.data && mail.error.code !== 'offline' && <Failed error={mail.error} what="Your mail" part="mail" onRetry={() => { void mail.refresh(); }} />}{mail.data && <Older of={mail} part="mail" />}<MissingSources all={mail.data?.missing} />{asking && <Requests />}

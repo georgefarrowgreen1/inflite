@@ -5,6 +5,7 @@ import { Button, Choice, Empty, Field, Label, Line, Row, Rows, Stack, Switch, Te
 import type { AnswerOf } from '@inflite/contract';
 import { call, load, me, online, refresh, useRoute, type Read } from '../data.ts';
 import { AmountsRow } from './amounts-row.tsx';
+import { IconRow, canCount } from './icon.tsx';
 import { Trouble, useDoing, useLatest } from './doing.tsx';
 import { KINDS, deviceCalled, deviceSaid, groupsOf, hoursOf, testSaid, wentSaid, type Missed, type Mutable, type Notices } from './notified.ts';
 import { useMayMail } from './may-mail.tsx';
@@ -19,7 +20,7 @@ export function Notifications() {
   // (it's on in this browser and InFlite has lost it, as a test may have just found: it's put right, or the switch would say what isn't so)
   useEffect(() => { if (gone) void load.quietly(() => import('../notices.ts')).then((n) => n.stayOn()).catch(() => {}); }, [gone]);
   if (!me.value) return null;
-  return <Stack><ThisDevice of={notifying} />{list.data && <All missed={list.data.missed} />}<Devices of={list} />
+  return <Stack><ThisDevice of={notifying} />{canCount() && <Rows><IconRow state={notifying.state} /></Rows>}{list.data && <All missed={list.data.missed} />}<Devices of={list} />
     <Morning notifying={notifying} /><Kinds guest={guest} /><Quiet /><Out /><NeedsConnection>Changing these needs a connection.</NeedsConnection></Stack>;
 }
 

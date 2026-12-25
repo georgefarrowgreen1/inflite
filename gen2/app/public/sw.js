@@ -41,7 +41,7 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 self.addEventListener('message', (e) => {
   const m = e.data, say = (x) => e.ports?.[0]?.postMessage(x);
   if (m?.t === 'now') self.skipWaiting(); else if (m?.t === 'astra' && Array.isArray(m.files)) e.waitUntil(keepAstra(m.files).catch(() => { /* the next time it's opened */ }));
-  else if (m?.t === 'read' && Array.isArray(m.chats)) e.waitUntil(seen(m.chats)); else if (m?.t === 'out') e.waitUntil(seen());
+  else if (m?.t === 'read' && Array.isArray(m.chats)) e.waitUntil(seen(m.chats)); else if (m?.t === 'out') e.waitUntil(Promise.all([seen(), offIcon()]));
   // The first generation's page, open here from before, takes a new version once nothing's being typed. It asks the one that's waiting to take over, which it
   // may while no other window is open, and then that it has, by the number that page had from /version. Then it opens again, as this InFlite.
   else if (m?.ifl === 'activate-shell') e.waitUntil((async () => {
@@ -71,7 +71,7 @@ const unheard = async () => { try { const s = await self.registration.pushManage
  *  when it's free (src/shell.tsx). Until then it may want a file it hasn't opened yet, so what's kept is only marked, and goes as it does (`opened`). */
 const BACK = '/given-back'; let leaving = false, gone = false; const back = new Set(), mine = async (cache) => leaving || await cache.match(BACK) ? undefined : cache.match('/');
 async function leave() {
-  leaving = true; const cache = await caches.open(NAME); await cache.put(BACK, new Response('')).catch(() => cache.delete('/') /* the device is full */); await unheard();
+  void offIcon().catch(() => {}); leaving = true; const cache = await caches.open(NAME); await cache.put(BACK, new Response('')).catch(() => cache.delete('/') /* the device is full */); await unheard();
   // (one that's still opening isn't there yet to be told, or doesn't hear the first time. It's said less and less often, as each time a page that's on its way starts again)
   for (let ms = 1000; !gone && ms < 10e3; ms *= 2) { for (const page of await self.clients.matchAll({ type: 'window' })) if (!back.has(page.id)) page.postMessage({ t: 'elsewhere' }); await pause(ms); }
 }
@@ -156,6 +156,19 @@ async function ofChat(m, show) {
   })();
   turns.set(tag, mine); try { await mine; } finally { if (turns.get(tag) === mine) turns.delete(tag); }
 }
+/* ---- the number on the icon ---- */
+/** Whoever was here has gone, and so does how much was waiting for them, with the note that let it be counted (app/src/parts/icon.tsx). */
+const offIcon = async () => { try { if (await caches.has('inflite2-device')) await (await caches.open('inflite2-device')).delete('/icon'); } catch { /* storage is off, so it isn't there */ } await self.navigator?.clearAppBadge?.(); };
+/** Counts what's waiting and puts it there (app/src/sw-icon.ts), while no page of InFlite's is being looked at: one that is does it itself. `message`: what came was one. Nothing's asked, or run, where there's no
+ *  number to be put right. */
+async function icon(message) {
+  if (!CHAT || !self.navigator?.setAppBadge) return;
+  try {
+    if (!await caches.match('/icon', { cacheName: 'inflite2-device' }) || (await self.clients.matchAll({ type: 'window' })).some((w) => w.visibilityState === 'visible')) return;
+    if (!self.iconNow) importScripts(CHAT); await self.iconNow(message);
+  } catch { /* it's put right when InFlite's next opened */ }
+}
+self.addEventListener('periodicsync', (e) => { if (e.tag === 'icon') e.waitUntil(icon(false)); });
 self.addEventListener('push', (e) => {
   let m = {}; try { m = e.data?.json() ?? {}; } catch { /* not one of ours */ }
   // (a browser wants something shown for every push. One that takes another's place is heard as well, or news about the same thing would come without a sound)
@@ -165,6 +178,7 @@ self.addEventListener('push', (e) => {
     const tag = String(m.tag ?? ''); await (CHAT && (tag.startsWith('ask ') || !tag.startsWith('later ') && chatAt(inside(m.url, m.app))) ? ofChat(m, show) : show(m));
     // (whoever sent a test is looking at the page: it can say that it got this far, and whatever hides it is this device's own)
     if (m.tag === 'test') for (const page of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) page.postMessage({ t: 'came' });
+    await icon(/^\/people\/(chat|group|mail)\//.test(inside(m.url, m.app)));
   })());
 });
 self.addEventListener('notificationclick', (e) => {
