@@ -978,6 +978,9 @@
             }
            ]
           },
+          "passkey": {
+           "type": "boolean"
+          },
           "shut": {
            "type": "boolean"
           }

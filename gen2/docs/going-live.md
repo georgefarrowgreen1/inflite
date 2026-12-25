@@ -640,7 +640,7 @@ Not on the list, as there’s nothing to do: return addresses, while InFlite isn
 | Who | What they do at `inflite.ai` |
 | --- | --- |
 | Has a passkey made at `inflite.ai`, in either InFlite | Signs in with it |
-| Is signed in to the older InFlite in that browser | Presses “Carry on from the older InFlite”. It knows them, and they make a passkey if they’ve none that works |
+| Is signed in to the older InFlite in that browser | Presses “Continue”, the only button there is. With a passkey that works here, it’s asked for. With none, it knows them all the same, and they make one |
 | Has only a password, or a passkey for `georgefarrowgreen.com` | Presses “Carry on from the older InFlite”, or “Sign in as I did before”. That opens the older sign-in at `inflite.ai/auth`, which takes either, and brings them back. Then they make a passkey |
 | Was signed in at `2.inflite.ai` | Signs in once more, as a browser keeps each address apart. The same passkey works |
 | Has an icon, an open tab or something unsent from the older one | It becomes InFlite 2 the next time it’s opened with a connection, and sends what was waiting ([moving across](moving-across.md), “What a device may still be holding”) |

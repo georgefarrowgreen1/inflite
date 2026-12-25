@@ -130,7 +130,7 @@ Carry on with the InFlite account you’re already signed in to. `signin.gen1`
 Whose InFlite account this browser is already signed in to. Nobody is signed in by it. `signin.gen1.look`
 
 - Who: anyone. At most 30 a minute
-- Answer: `{ name: string | null, known: boolean, same: boolean, at: string | null, shut?: boolean }`
+- Answer: `{ name: string | null, known: boolean, same: boolean, at: string | null, passkey?: boolean, shut?: boolean }`
 
 ### POST /v2/signin/qr
 

@@ -35,32 +35,34 @@ async function settles(p: Page, was: Gen1Person) {
   await title(p, new RegExp(`^Welcome( back)?, ${was.name}`)); assert.equal(new URL(p.url()).origin, a.home); await button(p, /^(Make a passkey|Replace my passkey)$/).click();
   await until('they’re past it', async () => !!await p.evaluate(() => hands.data.me.value?.has.passkeys)); const me = await p.evaluate(() => hands.data.me.value!.account); assert.equal(await (await s.db('identity')).prepare('SELECT gen1 FROM accounts WHERE id = ?').bind(me).first('gen1'), was.id, 'and it’s the account that was theirs'); return me;
 }
-const again = async (p: Page) => { await p.evaluate(() => hands.session.signOut()); await p.goto(`${a.home}/signin`); await button(p, /^(Sign in|Continue) with a passkey$/).click(); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); };
+/** Which it says rests on whether InFlite's been used in that browser before. */
+const ON = /^(Continue|Carry on from the older InFlite)$/;
+const again = async (p: Page) => { await p.evaluate(() => hands.session.signOut()); await p.goto(`${a.home}/signin`); await button(p, /^(Continue|(Sign in|Continue) with a passkey)$/).click(); await p.waitForFunction(() => globalThis.hands?.data.state.value === 'in'); };
 
 test('a password and nothing else, on a phone that’s never had InFlite: to the older sign-in, back by itself, and in', { skip, timeout: 170_000 }, async () => {
   a.lay('home'); const c = await someone(); try {
     const p = await c.newPage(); await key(p); await p.goto(a.home); await title(p, 'Sign in to InFlite'); await button(p, 'Carry on from the older InFlite').click(); await says(p, 'Sign in to the older InFlite once, then come back, and you’ll carry on here.');
     const other = c.waitForEvent('page'); await button(p, 'Sign in to the older InFlite').click(); const q = await other; await signs(q, g!.maya);
     // it brings them back to this one, and not to a page of the older one's that they'd have to leave
-    await until('it brought them back', async () => new URL(q.url()).pathname === '/signin'); await ours(q); await button(q, 'Carry on from the older InFlite').waitFor();
+    await until('it brought them back', async () => new URL(q.url()).pathname === '/signin'); await ours(q); await button(q, ON).waitFor();
     // and the page they set out from has noticed, as they come back to it
     await p.bringToFront(); await p.evaluate(() => { dispatchEvent(new Event('focus')); }); await settles(p, g!.maya); await again(p);
   } finally { a.back('home'); await c.close(); }
 });
 test('where the older InFlite was, and signed out of it since, with a passkey from its first address or only a password', { skip, timeout: 170_000 }, async () => {
   const c = await someone(); try {
-    // (it's been used there, so this one says that it's been rebuilt)
+    // (it's been used there, so this one offers the way in they had)
     await c.addCookies([jar(await signInThere(g!, g!.member))]); const p = await c.newPage(); await p.goto(a.home); await theirs(p); await p.waitForFunction(() => !!navigator.serviceWorker.controller); await p.goto(`${a.home}/notes/`); await theirs(p); await p.waitForLoadState('networkidle'); await c.clearCookies(); await p.close(); a.lay('home');
     const q = await c.newPage(), { cdp, authenticatorId } = await key(q); await cdp.send('WebAuthn.addCredential', { authenticatorId, credential: { credentialId: Buffer.from('made-at-the-first-address').toString('base64'), isResidentCredential: true, rpId: 'georgefarrowgreen.com', privateKey: generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'), userHandle: Buffer.from(g!.member.id).toString('base64'), signCount: 1 } });
-    await until('it’s this one', async () => { await q.goto(a.home); await ours(q); return true; }); await title(q, 'InFlite has been rebuilt');
+    await until('it’s this one', async () => { await q.goto(a.home); await ours(q); return true; }); await title(q, 'Sign in to InFlite');
     // the passkey they have isn't one that signs anybody in here, and there's a way on
-    await q.getByRole('link', { name: 'Sign in as I did before' }).click(); await signs(q, g!.member); await until('it brought them back', async () => new URL(q.url()).pathname === '/signin'); await ours(q); await button(q, 'Carry on from the older InFlite').click(); await settles(q, g!.member); await again(q);
+    await q.getByRole('link', { name: 'Sign in as I did before' }).click(); await signs(q, g!.member); await until('it brought them back', async () => new URL(q.url()).pathname === '/signin'); await ours(q); await button(q, ON).click(); await settles(q, g!.member); await again(q);
   } finally { a.back('home'); await c.close(); }
 });
 test('sent on from 2. with no passkey: they carry on at inflite.ai as they did there, and it’s the same account', { skip, timeout: 170_000 }, async () => {
   a.lay('home'); const c = await someone(), db = await s.db('identity'); try {
     await c.addCookies([jar(await signInThere(g!, g!.maya))]); const p = await c.newPage(); await key(p); await p.goto(a.own); await p.waitForFunction(() => !!globalThis.hands && hands.data.state.value !== 'opening'); await p.evaluate(() => hands.session.carryOn()); await p.waitForFunction(() => hands.data.state.value === 'in'); const n = await db.prepare('SELECT count(*) AS n FROM accounts').first('n');
-    a.sendsOn = true; await p.goto(a.own); await until('they’re sent on', async () => p.url().startsWith(a.home)); await button(p, 'Carry on from the older InFlite').click(); await p.waitForFunction(() => globalThis.hands?.data.me.value?.name === 'Maya Rider'); assert.equal(await db.prepare('SELECT count(*) AS n FROM accounts').first('n'), n);
+    a.sendsOn = true; await p.goto(a.own); await until('they’re sent on', async () => p.url().startsWith(a.home)); await button(p, ON).click(); await p.waitForFunction(() => globalThis.hands?.data.me.value?.name === 'Maya Rider'); assert.equal(await db.prepare('SELECT count(*) AS n FROM accounts').first('n'), n);
   } finally { a.sendsOn = false; a.back('home'); await c.close(); }
 });
 test('while their training is still in the older one, its pages open at inflite.ai as they did at 2.', { skip, timeout: 170_000 }, async () => {

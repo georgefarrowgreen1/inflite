@@ -90,7 +90,7 @@ const DIARY = (n: number) => ['Books to read', 'Choir, taken away', 'Kitchen', '
 const arrives = async (was: string[], own: string[], diary: string[]) => { let is: string[][] = []; await until('it’s all there', async () => { is = [await since(was), sent()]; return JSON.stringify(is) === JSON.stringify([own, diary]); }, 20_000).catch(() => {}); assert.deepEqual(is, [own, diary]); };
 test('given with things waiting there, and given back with something waiting here: each arrives, once, whichever has the address', { timeout: 420_000 }, async () => {
   saves.clear(); said.length = 0; const was = await there(), { c, p } = await toms(); assert.ok(await give(site, 'home', { ...a.cloudflare, ...how }), said.join('\n')); await becomes(p);
-  await p.getByRole('heading', { name: 'InFlite has been rebuilt' }).waitFor(); await press(p, 'Carry on from the older InFlite'); await isIn(p); await until('all of it has gone', all(1));
+  await p.getByRole('heading', { name: 'Welcome back, Tom' }).waitFor(); await press(p, 'Continue'); await isIn(p); await until('all of it has gone', all(1));
   // (but for his message, as nobody's given him Mail yet: it stays whole, says so, and goes once they have)
   await arrives(was, OWN(1).filter((x) => !x.startsWith('Draft: ')), DIARY(1)); await mailed(s, 'acc_owner', [await p.evaluate(() => hands.data.me.value!.account)], 'away', 'home-next.inflite.ai'); await p.goto(`${a.home}/settings/moved`);
   // (he's told once that his things are moving, wherever he comes in, and goes on to where he was going)
@@ -105,11 +105,11 @@ test('given with things waiting there, and given back with something waiting her
   await until('and what’s new has gone too', all(2)); await arrives(was, [...OWN(2), 'Made here, on the train'], DIARY(2)); assert.equal((await titles(again)).filter((x) => x === 'Drawings.bin').length, 2, 'and they’re his');
 });
 test('shut after every step of it, and opened again: the same as straight through', { timeout: 420_000 }, async () => {
-  saves.clear(); const was = await there(), { c, p } = await toms(); a.lay('home'); await becomes(p); await p.getByRole('heading', { name: 'InFlite has been rebuilt' }).waitFor(); await (await s.db('live')).prepare('DELETE FROM left_devices').run(); let shut = 0;
+  saves.clear(); const was = await there(), { c, p } = await toms(); a.lay('home'); await becomes(p); await p.getByRole('heading', { name: 'Welcome back, Tom' }).waitFor(); await (await s.db('live')).prepare('DELETE FROM left_devices').run(); let shut = 0;
   for (let n = 0, q = p; ; n++, q = await c.newPage()) {
     // (after a different one each time: the first few, then further on, so that it always gets somewhere)
     let left = 1 + n % 5; const over = new Promise<void>((ok) => { q.on('close', () => ok()); q.on('response', (r) => { if (r.request().method() !== 'GET' && /\/v2\/(?!signin|push|live)/.test(r.url()) && !--left) { shut++; void q.close(); } }); });
-    if (n) await q.goto(a.home).catch(() => { /* shut already */ }); else await press(q, 'Carry on from the older InFlite'); await Promise.race([over, until('it’s done', all(1))]); if (await all(1)()) { if (!q.isClosed()) await q.close(); break; } assert.ok(n < 60, 'it never ended');
+    if (n) await q.goto(a.home).catch(() => { /* shut already */ }); else await press(q, 'Continue'); await Promise.race([over, until('it’s done', all(1))]); if (await all(1)()) { if (!q.isClosed()) await q.close(); break; } assert.ok(n < 60, 'it never ended');
   }
   assert.ok(shut > 3, `it was only shut ${shut} times`);
   // (the first InFlite may be told twice when the answer never got here, and has it once: it knows a save by its own number)

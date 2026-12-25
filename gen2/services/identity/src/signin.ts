@@ -171,8 +171,10 @@ export const signin = {
     const cookie = c.headers.gen1 ?? '', from = HANDED.test(cookie) ? await adoptable(c.env, { cookie }).catch((e: unknown) => { if (!(e instanceof Refused)) console.error(JSON.stringify({ where: 'identity:look', ...faultOf(e) })); return null; }) : null;
     // (one that was made for them from here is no sign-in of their own)
     if (!from || from.made) return { name: null, known: false, same: false, at: null };
-    const here = await c.env.DB.prepare('SELECT id FROM accounts WHERE gen1 = ? AND gone IS NULL').bind(from.id).first<string>('id');
-    return { name: plain(from.name) || null, known: !!here, same: !!here && here === c.actor?.account, at: from.authAt ? iso(from.authAt) : null };
+    const here = await c.env.DB.prepare('SELECT a.id, EXISTS (SELECT 1 FROM passkeys p WHERE p.account = a.id AND p.rp = ?2) AS passkey FROM accounts a WHERE a.gen1 = ?1 AND a.gone IS NULL').bind(from.id, c.env.RP_ID).first<{ id: string; passkey: number }>();
+    // (not here yet, one of theirs from there that was made for this address brings them in as well)
+    const passkey = here ? !!here.passkey : from.passkeys.some((p) => p.rp === c.env.RP_ID);
+    return { name: plain(from.name) || null, known: !!here, same: !!here && here.id === c.actor?.account, at: from.authAt ? iso(from.authAt) : null, ...passkey ? { passkey } : {} };
   },
   /** The front door reads the first generation's cookie and hands it over as `gen1`: it's used once, here, and not kept. */
   async 'signin.gen1'(c: C<'signin.gen1'>) {
