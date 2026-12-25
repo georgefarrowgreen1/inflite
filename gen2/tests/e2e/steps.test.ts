@@ -17,7 +17,7 @@ const addresses = async (p: Page) => (await (await p.context().newCDPSession(p))
 
 test('an invitation: Back from the name is the invitation, what was typed is kept, and once there’s an account Back is Day', { timeout: 90_000 }, async () => {
   const d = await someone(), p = d.page, n = await accounts(), link = await s.invite(), code = link.split('#')[1]!; await p.goto(link); await title(p, /invited you to InFlite$/);
-  await press(p, /^I’m new here/); await title(p, 'What should people call you?'); await p.getByLabel('Your name').fill('Una'); await back(p); await title(p, /invited you to InFlite$/); assert.ok(p.url().endsWith(`#${code}`), 'still there to be opened somewhere else');
+  await press(p, /^I’m new here/); await title(p, 'What should people call you?'); await p.getByLabel('Your name').fill('Una'); await back(p); await title(p, /invited you to InFlite$/); await p.waitForURL((u) => u.hash === `#${code}`); /* (still there to be opened somewhere else) */
   await forward(p); await title(p, 'What should people call you?'); assert.equal(await p.getByLabel('Your name').inputValue(), 'Una'); await press(p, 'Back'); await title(p, /invited you to InFlite$/);
   await follow(p, /^I already use InFlite/); await title(p, 'Sign in to InFlite'); await back(p); await title(p, /invited you to InFlite$/); await press(p, /^I’m new here/); assert.equal(await p.getByLabel('Your name').inputValue(), 'Una');
   // (opened again half way, it goes on from there)

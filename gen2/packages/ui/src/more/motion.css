@@ -4,9 +4,11 @@
 ::view-transition { pointer-events: none; }
 .i-pane[data-leaving] { view-transition-name: i-page; }
 ::view-transition-group(i-page), ::view-transition-old(i-page) { animation: none; } ::view-transition-group(i-page) { background: var(--surface); }
-:root:is([data-turn="place"], [data-turn="on"], [data-turn="back"]) :is(#main, .i-pane > *), :root:is([data-turn="item"], [data-turn="over"]) .i-pane > * { animation: i-turn var(--quick) var(--ease); }
-:root[data-turn="on"] #main { overflow-x: clip; animation-name: i-turn-on; }
-:root[data-turn="back"] #main { overflow-x: clip; animation-name: i-turn-back; }
+:root[data-turn="place"] #main, :root:is([data-turn="on"], [data-turn="back"]) :is(#main:not(:has(> .i-week-page)), .i-week-page > :not(.i-week-head)), :root:is([data-turn="place"], [data-turn="on"], [data-turn="back"]) .i-pane > *, :root:is([data-turn="item"], [data-turn="over"]) .i-pane > * { animation: i-turn var(--quick) var(--ease); }
+/* (the arrows that turn a week or a month stay where they are, for the next press) */
+:root:is([data-turn="on"], [data-turn="back"]) #main { overflow-x: clip; }
+:root[data-turn="on"] :is(#main, .i-week-page > :not(.i-week-head)) { animation-name: i-turn-on; }
+:root[data-turn="back"] :is(#main, .i-week-page > :not(.i-week-head)) { animation-name: i-turn-back; }
 @keyframes i-turn { from { opacity: .3; } }
 @keyframes i-turn-on { from { opacity: .3; translate: var(--s3); } }
 @keyframes i-turn-back { from { opacity: .3; translate: calc(-1 * var(--s3)); } }

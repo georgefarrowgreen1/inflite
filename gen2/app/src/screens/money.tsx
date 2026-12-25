@@ -38,7 +38,7 @@ function Body({ m, of, at: { part, own, rest }, open, see, statement }: { m: Ans
   if (part === 'subscriptions') return <Subscriptions all={subs} open={open} />; if (part === 'payments') return <><Months m={m} statement={statement} /><Payments m={m} open={open} statement={statement} /></>; if (part === 'held') return <Everything m={m} of={of} open={open} />;
   return <Beside side={<><Accounts m={m} open={open} statement={statement} /><Investments m={m} open={open} /></>}>
     <Stack gap={3}><Figures><Figure main value={sumsSaid(bills, '£0')}>{`to pay by ${dateName(end, today)}`}</Figure></Figures><Figures><Figure value={sumsSaid(cost.month, '£0')}>{`a month in subscriptions${cost.about ? ', about' : ''}`}</Figure>{cash.length > 0 && <Figure value={sumsSaid(cash, '£0', true)}>in your accounts</Figure>}</Figures></Stack>
-    <Due m={m} open={open} /><Between m={m} open={open} /><Subscriptions all={subs} open={open} /><Months m={m} statement={statement} /><Payments m={m} open={open} few statement={statement} /><Coming see={see} /></Beside>;
+    <Due m={m} open={open} /><Between m={m} open={open} /><Subscriptions all={subs} open={open} /><Months m={m} statement={statement} /><Payments m={m} open={open} few statement={statement} /><Coming had={[...m.due, ...m.subscriptions].filter(isCash)} see={see} /></Beside>;
 }
 
 /* ---- due ---- */
