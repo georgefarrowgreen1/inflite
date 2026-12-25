@@ -17,5 +17,11 @@
     { "name": "Add something", "url": "/new" },
     { "name": "Ask", "url": "/ask" },
     { "name": "People", "url": "/people" }
-  ]
+  ],
+  "share_target": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "title": "title", "text": "text", "url": "url", "files": [{ "name": "files", "accept": ["*/*"] }] }
+  }
 }

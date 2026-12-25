@@ -1,7 +1,7 @@
 // A notice about a chat, as this device has been told to show it. What's sent holds a name and never a word of what was said, since InFlite can't read it. When this device's
 // choice is "Names and words", the words are fetched and opened here, with the keys it keeps; when it's "Neither", not even the name is shown. The choice is made in Settings, Chats.
 //
-// It's the service worker's (public/sw.js, which runs it for these notices and nothing else), so there may be no page open. It only reads: nothing's written down, and no word leaves
+// It's the service worker's (public/sw.js, which runs it for these notices, with ./sw-icon.ts for the number on the icon, and with ./sw-share.ts for what's shared from another app), so there may be no page open. It only reads: nothing's written down, and no word leaves
 // this file but in the notice itself. Anything it can't be sure of in time (whose words they are, who's in the group, what InFlite has) leaves the notice as it was sent.
 import { listAgrees, mineOf, openKept, openKeys, openTo, openWas, type InIt, type List, type Mine, type NewWrap, type Sealed } from '@inflite/crypto';
 import type { AnswerOf, ChatPerson, ChatRow, Said } from '@inflite/contract';
@@ -11,6 +11,10 @@ import type { ChatDb, Kept } from './chat/store.ts';
 import { inShort } from './chat/body.ts';
 import { aboutOf, opener } from './chat/open.ts';
 import { NO_KEYS, type Keys, type ListSaid } from './chat/trust.ts';
+import { ICON, ICONS, type IconNote } from './parts/icon-count.ts';
+import { tidied } from './parts/shared-here.ts';
+import { iconOf, type IconDeps } from './sw-icon.ts';
+import { takeIn } from './sw-share.ts';
 
 /** What's sent, as services/live/src/push.ts packs it. `chat`: which one it's from, and only on something that was said there. */
 export interface Sent { title?: string; body?: string; url?: string; tag?: string; chat?: string }
@@ -84,9 +88,10 @@ export const noticeOf = (d: NoticeDeps) => async (m: Sent): Promise<Sent> => {
 
 /* ---- in the worker ---- */
 /** A store that's here, only to be read. It's let go of at once if it's being taken away, as when somebody signs out. */
-const reads = (name: string): Promise<Reads | null> => new Promise((ok) => {
+const reads = (name: string): Promise<Reads & { all(table: string): Promise<unknown[]> } | null> => new Promise((ok) => {
   const r = indexedDB.open(name); r.onupgradeneeded = () => { r.transaction!.abort(); }; r.onerror = (e) => { e.preventDefault(); ok(null); };
-  r.onsuccess = () => { const db = r.result; db.onversionchange = () => db.close(); ok({ end: () => db.close(), get: (t, k) => new Promise((yes, no) => { const q = db.transaction(t).objectStore(t).get(k); q.onsuccess = () => yes(q.result); q.onerror = () => no(q.error); }) }); };
+  r.onsuccess = () => { const db = r.result; db.onversionchange = () => db.close(); const one = <T>(t: string, ask: (s: IDBObjectStore) => IDBRequest<T>) => new Promise<T>((yes, no) => { const q = ask(db.transaction(t).objectStore(t)); q.onsuccess = () => yes(q.result); q.onerror = () => no(q.error); });
+    ok({ end: () => db.close(), get: (t, k) => one(t, (s) => s.get(k)), all: (t) => one(t, (s) => s.getAll()) }); };
 });
 /** `chat.older`'s address, written out: the list of them all is longer than the rest of this. (A test holds the two together) */
 export const newestAt = (chat: string, limit: number) => `/v2/chats/${encodeURIComponent(chat)}/said?limit=${limit}`;
@@ -94,3 +99,18 @@ export const newestAt = (chat: string, limit: number) => `/v2/chats/${encodeURIC
   app: () => reads('inflite2'), chats: (account) => reads(`inflite2-chat-${account}`), pause: (ms) => new Promise((ok) => { setTimeout(ok, ms); }),
   async newest(chat, limit, signal) { const r = await fetch(newestAt(chat, limit), { credentials: 'same-origin', headers: { accept: 'application/json' }, signal }); if (!r.ok) throw new Error(String(r.status)); return r.json(); },
 });
+/** Whoever this device has as signed in. */
+const whose = async (): Promise<string | undefined> => { const db = await reads('inflite2'); try { return await db?.get('meta', 'account') as string | undefined; } finally { db?.end(); } };
+(globalThis as { iconNow?: ReturnType<typeof iconOf> }).iconNow = iconOf({
+  async note() { const r = await caches.match(ICON, { cacheName: ICONS }); return r ? await r.json() as IconNote : null; },
+  async keep(n) { const c = await caches.open(ICONS); if (n) await c.put(ICON, new Response(JSON.stringify(n))); else await c.delete(ICON); },
+  async held(account) {
+    const db = await reads(`inflite2-chat-${account}`); if (!db) return null;
+    try { const [seq, chats, out] = await Promise.all([db.get('meta', 'seq') as Promise<{ v: number } | undefined>, db.all('chats'), db.all('out')]); return seq ? { seq: seq.v, chats, out } as Awaited<ReturnType<IconDeps['held']>> : null; } finally { db.end(); }
+  },
+  async ask(path, who, signal) { const r = await fetch(path, { credentials: 'same-origin', headers: { accept: 'application/json', 'x-account': who }, signal }); if (r.status === 401) return null; if (!r.ok) throw new Error(String(r.status)); return r.json(); },
+  async put(n) { const { setAppBadge, clearAppBadge } = navigator; if (n === 0) await clearAppBadge?.call(navigator); else await (n === null ? setAppBadge?.call(navigator) : setAppBadge?.call(navigator, n)); },
+  whose, now: Date.now, pause: (ms) => new Promise((ok) => { setTimeout(ok, ms); }),
+});
+const worker = globalThis as { takeShare?: ReturnType<typeof takeIn>; tidyShare?: () => Promise<void> };
+worker.takeShare = takeIn({ whose, now: Date.now, own: globalThis.location?.origin, async room() { const e = await navigator.storage?.estimate?.().catch(() => undefined); return e?.quota ? e.quota - (e.usage ?? 0) : Infinity; } }); worker.tidyShare = () => tidied(Date.now());

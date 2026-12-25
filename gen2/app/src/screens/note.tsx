@@ -3,6 +3,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Detail, Empty, Label, Line, Menu, NameField, NotePage, Prose, RoundButton, Rows, Stack, Text, Ticks, TicksRead, Tools, Waiting, WriteArea, say, type Marks, type MenuItem, type TickFocus, type Tool, type Writer } from '@inflite/ui';
 import { CallFailed, did, items, kept, load, newId, online, problems, useItem, useRoute, writing } from '../data.ts';
 import { FolderSheet } from '../parts/folders.tsx';
+import { handed } from '../parts/handed.ts';
 import { ItemRow, useSendChat } from '../parts/item.tsx';
 import { keeper, type KeepDeps } from '../parts/keeping.ts';
 import { hrefOf } from '../parts/kinds.ts';
@@ -91,6 +92,8 @@ function Write({ item, begun }: { item: Doc; begun: Words }) {
     if (went && writer.current) say(went === 1 ? 'The picture’s in' : `${went} pictures are in`, () => ask({ t: 'picture', n, alt: '' }), 'Say what’s in it');
   }
   function files(all: File[]) { const some = all.filter(isPicture), rest = all.filter((f) => !isPicture(f)); if (some.length) void pictures(some); if (rest.length) void putUp(rest, { space: keep.item.space }, true).then((up) => { const ids = up.flatMap((f) => f ? [f.id] : []); if (ids.length) { attach(...ids); say(ids.length === 1 ? `The file’s with this ${what}` : `${ids.length} files are with this ${what}`); } }); }
+  // (what it was made with, when it's something that was shared from another app)
+  useEffect(() => { const h = ready && handed(id); if (h) files(h.files); }, [ready]);
   function pasted({ html, text }: { html: string; text: string }): string {
     if (!html) return linkTo(text) ? `<p><a href="${escaped(linkTo(text)!)}">${escaped(text.trim())}</a></p>` : fromText(text);
     const clean = tidy(html), from = insideIn(clean); if (!sealed && from.length) void pictures(from.slice(0, 20).map((d, i) => fileFrom(d, `Picture ${i + 1}`))); if (/[<]img\b/i.test(html) && !altsIn(clean).length) say('The words are in, but not the pictures. Save those, then add them here.'); return bodyFor(clean, sealed);

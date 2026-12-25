@@ -14,6 +14,8 @@ function worker(net: (path: string) => Response | Promise<Response>, at = 'https
   const self: Record<string, unknown> = { addEventListener: (t: string, f: (e: object) => void) => { hear[t] = f; }, skipWaiting: async () => { skipped++; }, registration: reg, clients: { claim: async () => {}, matchAll: async () => wins.map(page), openWindow: async (u: string) => { opened.push(u); } }, navigator: { onLine: true, clearAppBadge: async () => { badge = 0; } } };
   // (what reads a chat's notice has its own test, sw-chat.test.ts: here it's shown as it came)
   runInContext(at === WX ? itself : src, createContext({ self, importScripts: () => { self.chatNotice = async (m: unknown) => m; }, caches, fetch, URL, Set, Error, Array, Promise, Date, Object, String, Response, location: new URL(at), crypto, btoa, setTimeout: (f: () => void) => setTimeout(f, 0) }));
+  // (what counts them has its own test as well, icon.test.ts)
+  const counted: boolean[] = [], count = () => { self.iconNow = async (message: boolean) => { counted.push(message); }; Object.assign(self.navigator as object, { setAppBadge: async () => {} }); };
   const tell = async (t: string, e: object = {}) => { const all: Promise<unknown>[] = []; hear[t]!({ waitUntil: (p: Promise<unknown>) => { all.push(p); }, ...e }); for (const p of all) await p; };
   const ask = async (path: string, mode: string, isReloadNavigation = false) => {
     let a: Promise<Response> | null = null; const all: Promise<unknown>[] = []; hear.fetch!({ request: { method: 'GET', mode, url: at + path, isReloadNavigation }, resultingClientId: `new ${path}`, respondWith: (p: Promise<Response>) => { a = p; }, waitUntil: (p: Promise<unknown>) => { all.push(p); } });
@@ -21,7 +23,9 @@ function worker(net: (path: string) => Response | Promise<Response>, at = 'https
     // (sent on to the same address, a page is the network's once this has let go of it)
     let r = await (a as Promise<Response> | null); if (r?.status === 302) { assert.equal(r.headers.get('location'), at + path); assert.equal(reg.on, false); r = await net(path); } const said = r && await r.text(); for (const p of all) await p; return said;
   };
-  return { asked, sent, tell, heard, shown, opened, reg, wins, badge: () => badge, skipped: () => skipped, say: (data: unknown) => tell('message', { data }), get: (path: string) => ask(path, 'cors'), open: (path: string, again = false) => ask(path, 'navigate', again),
+  /** Something shared from another app, or a form some page posted. `takes`: what the part that takes it in would say. */
+  const share = async (path: string, { takes, mode = 'navigate' }: { takes?: () => Promise<string>; mode?: string } = {}) => { if (takes) self.takeShare = takes; let a: Promise<Response> | null = null; hear.fetch!({ request: { method: 'POST', mode, url: at + path }, respondWith: (p: Promise<Response>) => { a = p; }, waitUntil() {} }); const r = await (a as Promise<Response> | null); return r && [r.status, r.headers.get('location')?.replace(at, '')]; };
+  return { share, self, counted, count, asked, sent, tell, heard, shown, opened, reg, wins, badge: () => badge, skipped: () => skipped, say: (data: unknown) => tell('message', { data }), get: (path: string) => ask(path, 'cors'), open: (path: string, again = false) => ask(path, 'navigate', again),
     /** Something said to it by one of the pages, and what it said back. */
     async from(id: string, data: object) { const said: unknown[] = []; await tell('message', { data, source: { id }, ports: [{ postMessage: (d: unknown) => { said.push(structuredClone(d)); } }] }); return said; },
     push: (m: unknown) => tell('push', { data: { json: () => { if (typeof m === 'string') throw new SyntaxError('no'); return m; } } }), async tap(n: { data?: unknown; title?: string; tag?: string }, action = '') { let shut = false; await tell('notificationclick', { action, notification: { ...n, close: () => { shut = true; } } }); assert.ok(shut); } };
@@ -158,4 +162,32 @@ test('given back, an address of InFlite’s for notices ends with it, as the old
 });
 test('the browser changes the address the older Weather had: that one’s given the new one, and InFlite isn’t', async () => {
   const w = await settled((p) => p === '/v2/push/key' ? Response.json({ key: OWN }) : Response.json({ ok: true }), WX), is = told(w, OTHER), was = is.sub; is.sub = null; await w.tell('pushsubscriptionchange', { oldSubscription: was }); assert.deepEqual(w.sent, [['/api/weather/move', { was: 'https://push.example/was', sub: { endpoint: 'https://push.example/now' } }]]); assert.equal(Buffer.from(is.sub!.options.applicationServerKey).toString('base64url'), OTHER);
+});
+
+/* ---- the number on the icon ---- */
+const noted = async () => { await (await caches.open('inflite2-device')).put('/icon', new Response('{}')); await (await caches.open('inflite2-device')).put('/key', new Response('theirs')); };
+test('the icon’s counted once what came has been shown, whatever it was, and only a message is said to be one', async () => {
+  const w = worker(() => new Response('')); w.count(); await noted(); for (const url of ['/people/chat/cht_1', '/people/mail/thr_1', '/weather', 'https://elsewhere.example/people/chat/1']) await w.push({ title: 'A', url }); assert.deepEqual(w.counted, [true, true, false, false]); assert.equal(w.shown.length, 4);
+  await w.tell('periodicsync', { tag: 'icon' }); await w.tell('periodicsync', { tag: 'another' }); assert.deepEqual(w.counted.slice(4), [false]);
+});
+test('not while a page is being looked at, which does it itself, and not where nobody’s asked for one', async () => {
+  const w = worker(() => new Response(''), HOME, [{ id: 'a' }]); w.count(); await w.push({ title: 'A' }); assert.deepEqual(w.counted, [], 'there’s no note'); await noted(); await w.push({ title: 'A' }); assert.deepEqual(w.counted, []); w.wins[0] = { id: 'a', visibilityState: 'hidden' }; await w.push({ title: 'A' }); assert.deepEqual(w.counted, [false]);
+  const no = worker(() => new Response('')); await noted(); await no.push({ title: 'A' }); assert.equal(no.shown.length, 1, 'a browser with no such thing'); const wx = worker(() => new Response(''), WX); wx.count(); await noted(); await wx.push({ title: 'Rain' }); assert.deepEqual(wx.counted, [], 'nor Weather by itself');
+});
+test('signed out, the number goes, with the note it was counted by', async () => {
+  const w = worker(() => new Response('')); await noted(); w.reg.active = {}; Object.assign(w.reg, { getNotifications: async () => [] }); await w.say({ t: 'read', chats: ['a'] }); assert.equal(w.badge(), 3); await w.say({ t: 'out' }); assert.equal(w.badge(), 0); assert.deepEqual([...had.get('inflite2-device')!.keys()].map((u) => new URL(u).pathname), ['/key']);
+  const none = worker(() => new Response('')); Object.assign(none.reg, { getNotifications: async () => [] }); await none.say({ t: 'out' }); assert.deepEqual([...had.keys()], [], 'and nothing’s made for it');
+});
+test('the address given back to the first InFlite, whose number is its own', async () => { const w = await settled(back, HOME, [{ id: 'a' }]); await w.open('/'); assert.equal(w.badge(), 0); });
+
+/* ---- shared from another app (what takes it in has its own test, share.test.ts) ---- */
+test('what’s shared from another app is answered here, never sent on, and the address says what became of it', async () => {
+  const w = worker(() => new Response('')); for (const is of ['here', 'out', 'full']) assert.deepEqual(await w.share('/share', { takes: async () => is }), [303, `/?share=${is}`]); assert.deepEqual(await w.share('/share?x=1', { takes: async () => { throw new Error('no'); } }), [303, '/?share=lost']); assert.deepEqual(w.asked, []);
+  assert.equal(await w.share('/v2/files'), null, 'anything else that’s posted is the browser’s to send'); assert.equal(await w.share('/share', { mode: 'cors' }), null); assert.equal(await w.share('/share/x'), null);
+  assert.equal(await worker(() => new Response(''), WX).share('/share', { takes: async () => 'here' }), null, 'Weather by itself has none of it');
+});
+test('the address given back to the first InFlite, what was shared goes too', async () => { const w = await settled(back, HOME, [{ id: 'a' }]); await caches.open('inflite2-shared'); await w.open('/'); assert.ok(!had.has('inflite2-shared')); });
+test('what was shared stays through a new version, goes when they sign out, and is looked at whenever this wakes', async () => {
+  const w = worker((p) => new Response(p)); let tidied = 0; w.self.tidyShare = async () => { tidied++; }; await w.push({ title: 'A' }); assert.equal(tidied, 0, 'there’s nothing'); await caches.open('inflite2-shared'); await w.push({ title: 'A' }); await w.tell('periodicsync', { tag: 'icon' }); assert.equal(tidied, 2);
+  await w.tell('install'); await w.tell('activate'); assert.ok(had.has('inflite2-shared')); Object.assign(w.reg, { getNotifications: async () => [] }); await w.say({ t: 'out' }); assert.ok(!had.has('inflite2-shared'));
 });

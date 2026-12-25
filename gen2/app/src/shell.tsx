@@ -14,7 +14,7 @@ import { useFaces } from './parts/faces.ts';
 import { holding, whenFree } from './parts/hold.ts';
 import { useMayMail } from './parts/mail-access.ts';
 import { loadWaits } from './parts/waits.ts';
-import { OnlyShown, at, beside, closePane, go, holdBeside, look, openBeside, roomy, upPane, type ScreenName, type ScreenProps, type Shown, type Where } from './router.ts';
+import { OnlyShown, asks, at, beside, closePane, go, holdBeside, look, openBeside, roomy, upPane, type ScreenName, type ScreenProps, type Shown, type Where } from './router.ts';
 
 /* ---- screens, each fetched when it's first wanted ---- */
 /** One whose file gives null hasn't been made yet: its address is here for what will use it, and says there's nothing at it. */
@@ -130,7 +130,7 @@ function useMet(who: string | null | false) {
   useEffect(() => { if (!INFLITE_ALONE && who && !(who in is)) void Promise.race([load.quietly(() => import('./parts/must.tsx')), pause(4000)]).then((m) => m!.meet(who, give)).catch(() => give(null)); }, [who]);
   return { Must: who && is[who], met: () => give(null) };
 }
-export const Shell = () => <><Page /><AskOlder />{early && <Later from={() => load.quietly(() => import('./parts/moved-on.tsx'))} give={{}} />}</>;
+export const Shell = () => <><Page /><AskOlder /><Safe of="" or={<></>}>{asks.value}</Safe>{early && <Later from={() => load.quietly(() => import('./parts/moved-on.tsx'))} give={{}} />}</>;
 function Page() {
   const w = at.value, times = useRef({ shut: 0, open: false, gone: 0, who: '' }).current, who = me.value, now = state.value, inside = now === 'in' && !!who, mail = useMayMail(), screen = w.pane ?? w.list, narrow = useNarrow();
   const { data } = useRoute('spaces.list', inside ? {} : null, { fresh: 60e3 });
