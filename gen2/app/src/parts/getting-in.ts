@@ -109,8 +109,8 @@ export function saidOnce(all: Connection[], now: number, zone: string): { over?:
 }
 /** What came of signing in to a service, from the address it sent them back to. */
 export function returned(q: Record<string, string>, all: Pick<Connection, 'id' | 'name'>[]): { ok: boolean; say: string; id: string } | null {
-  const id = q.on ?? q.not; if (!id) return null; const name = all.find((c) => c.id === id)?.name ?? 'That service';
-  if (q.on) return { ok: true, id, say: `${name} is connected. What it has will be here in a minute or two.` };
+  const id = q.on ?? q.not; if (!id) return null; const c = all.find((c) => c.id === id), name = c?.name ?? 'That service';
+  if (q.on) return { ok: true, id, say: `${c ? callThere(c) : name} is connected. What it has will be here in a minute or two.` };
   return { ok: false, id, say: q.why === 'no' ? `${name} wasn’t connected, because access wasn’t given. Connect it again if you meant to.` : q.why === 'late' ? `That took too long, so ${name} wasn’t connected. Start again.` : q.why === 'down' ? `${name} isn’t answering just now, so it wasn’t connected. Try again in a few minutes.` : `${name} didn’t agree to that, so it wasn’t connected. Try again.` };
 }
 
