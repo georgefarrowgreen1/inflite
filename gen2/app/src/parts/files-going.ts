@@ -12,8 +12,8 @@ import { keyFor, type FilesDb, type Put } from './files-db.ts';
 export interface To { space?: string; folder?: string; /** a file it takes the place of */ replaces?: string; /** the first generation's id for it: one sent twice is one file */ from?: string }
 /** How far a file has got, enough to carry on from. */
 export interface Far { key: string; up?: { upload: string; part: number; parts: number }; etags?: (string | null)[] }
-export interface Going extends Far { by: string; id: string; name: string; mime: string; size: number; to: To; at: number }
-export interface Sending { id: string; name: string; /** the file it takes the place of */ replaces?: string; done: number; paused?: boolean; error?: CallFailed }
+export interface Going extends Far { by: string; id: string; name: string; mime: string; size: number; to: To; at: number; /** it waited longer than it could here while somebody else had the browser: only word of it is left */ lost?: true }
+export interface Sending { id: string; name: string; /** the file it takes the place of */ replaces?: string; done: number; paused?: boolean; error?: CallFailed; /** it isn't here any more, so it can't be tried again */ lost?: true }
 export type GoNote = { by: string; id: string } & ({ t: 'at'; now: Sending } | { t: 'add' | 'stop' | 'again' } | { t: 'done'; item: Item | null });
 export interface GoingDeps {
   db: FilesDb; account(): string; /** whether this browser is still theirs */ same(): Promise<boolean>; now(): number;
@@ -22,7 +22,7 @@ export interface GoingDeps {
   upload(file: File, to: To, told: (done: number, paused: boolean) => void, signal: AbortSignal, far: Far & { note(p: Partial<Far>): Promise<void> }): Promise<Item>;
   /** told before anything's written and after, so that the next opening knows to look */ marked(): void;
   /** one's in their Library: told in the tab it was added in, or in whichever sent it when that's closed since. `over`: the file it was to take the place of */ landed(id: string, name: string, item: Item, over?: string): void;
-  say(text: string): void;
+  say(text: string): void; /** the day something was added, as it's said */ day(at: number): string;
 }
 
 export function filesGoing(d: GoingDeps) {
@@ -31,7 +31,7 @@ export function filesGoing(d: GoingDeps) {
   const drop = (id: string) => { list.value = list.peek().filter((s) => s.id !== id); }, answer = (id: string, i: Item | null) => { asked.get(id)?.(i); asked.delete(id); }, tell = (id: string) => { const now = at(id); if (now) d.tabs.post({ t: 'at', by: d.account(), id, now }); };
   const all = async () => (await d.db.all<Going>('going', d.account())).map(([, g]) => g).sort((a, b) => a.at - b.at), away = (id: string): Put[] => [{ in: 'going', key: key(id) }, { in: 'bytes', key: key(id) }];
   /** Shows what's written down that isn't shown yet. */
-  function show(rows: Going[]) { const new_ = rows.filter((g) => !at(g.id)); if (new_.length) list.value = [...list.peek(), ...new_.map((g) => ({ id: g.id, name: g.name, replaces: g.to.replaces, done: farOf(g) }))]; }
+  function show(rows: Going[]) { const new_ = rows.filter((g) => !at(g.id)); if (new_.length) list.value = [...list.peek(), ...new_.map((g) => g.lost ? { id: g.id, name: `A file from ${d.day(g.at)}`, done: 0, lost: g.lost, error: new CallFailed('cannot', 'It wasn’t sent in the month it could wait here, so it’s gone from this device. Add it again.') } : { id: g.id, name: g.name, replaces: g.to.replaces, done: farOf(g) })]; }
   const farOf = (g: Going) => !g.up || !g.size ? 0 : Math.min(1, (g.etags ?? []).reduce((n, e, i) => n + (e ? Math.min(g.up!.part, g.size - i * g.up!.part) : 0), 0) / g.size);
 
   d.tabs.hear((n) => {
@@ -87,8 +87,8 @@ export function filesGoing(d: GoingDeps) {
     again(id: string): void { patch(id, { error: undefined, done: 0 }); d.tabs.post({ t: 'again', by: d.account(), id }); wake(); void drain(); },
     /** The account was to be deleted, and isn't now: what was refused only for that goes on. */
     stays(): void { for (const s of list.peek()) if (s.error?.field === 'leaving') this.again(s.id); },
-    /** How many InFlite hasn't got yet. */
-    left: async (): Promise<number> => (await all()).length,
+    /** How many InFlite hasn't got yet, and could still have. */
+    left: async (): Promise<number> => (await all()).filter((g) => !g.lost).length,
     /** Somebody's here: what they left is shown at once, and goes when it can. */
     async begin(): Promise<void> { const mine = life, rows = d.account() ? await all().catch(() => []) : []; if (mine === life && rows.length) { show(rows); void drain(); } },
     /** Nobody's here any more. What's written down stays as it is: whoever ended the sign-in sees to that. */

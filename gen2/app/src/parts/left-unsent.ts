@@ -3,11 +3,11 @@
 // It's given the store it works on, so it can be tested without a browser; ./left-unsent-here.ts joins it to this page.
 import { lockUnsent, openUnsent, type Unsent } from '@inflite/crypto';
 import type { Db, Write } from '@inflite/client';
+import { LOCK } from './files-db.ts';
 
 /** Where it's kept, under whose it is. (`draft:`, so that it's counted before signing out, and stays when a sign-in runs out: packages/client/src/store.ts) */
 export const LOCKED = 'draft:locked';
-/** The public half of what opens it, put here while they're in. */
-export const LOCK = 'lock';
+export { LOCK };
 interface Inside { queue: [string, object][]; keys: [string, unknown][] }
 const of = (k: string) => k.split(' ', 1)[0]!, name = (k: string) => k.slice(of(k).length + 1);
 

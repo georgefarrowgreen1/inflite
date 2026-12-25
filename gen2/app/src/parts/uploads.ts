@@ -5,12 +5,15 @@
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals';
 import { say } from '@inflite/ui';
 import type { Item } from '@inflite/contract';
-import { countUploads, failed, filed, lasting, lock, me, online, same, writing } from '../data.ts';
+import { countUploads, failed, filed, lasting, load, lock, me, online, same, writing } from '../data.ts';
 import { upload } from './upload.ts';
 import { cameIn, files as disk } from './files-db.ts';
+import { lockable, lockedHere, tidy } from './left-files-look.ts';
 import { filesGoing, type GoNote, type To } from './files-going.ts';
+import { go } from '../router.ts';
+import { nowHere } from './now.ts';
 import type { Putting } from './pick.tsx';
-import { count } from './words.ts';
+import { count, dateName, dayAt } from './words.ts';
 
 /** The biggest that's written down. */
 const MOST = 200 * 1024 ** 2;
@@ -19,14 +22,14 @@ const channel = 'BroadcastChannel' in globalThis ? new BroadcastChannel('inflite
 export type Up = Putting & { replaces?: string };
 const held = signal<Up[]>([]), queue: (() => Promise<void>)[] = [], hush = new Set<string>(), ids = new Map<string, number>(); let n = 0, sending = 0, landed: { all: number; last: string } = { all: 0, last: '' };
 const going = filesGoing({
-  db: disk, account: () => me.peek()?.account ?? '', same, now: Date.now, lock, upload, say, marked: () => filed.set('going', true),
+  db: disk, account: () => me.peek()?.account ?? '', day: (at) => { const { zone, today } = nowHere(); return dateName(dayAt(zone, at), today); }, same, now: Date.now, lock, upload, say, marked: () => filed.set('going', true),
   tabs: { post: (m: GoNote) => channel?.postMessage(m), hear: (f) => channel?.addEventListener('message', (e: MessageEvent<GoNote>) => f(e.data)) },
   // (one that took another's place while the page that asked has gone is said here, by the name it has: it isn't one more)
   landed: (id, name, item, over) => { if (hush.delete(id)) return; if (over === item.id) { say(`The new “${item.title}” is in place. The old one is under Earlier versions.`); return; } landed = { all: landed.all + 1, last: name }; setTimeout(told, 0); },
 });
 const numberOf = (id: string) => { let x = ids.get(id); if (!x) ids.set(id, x = ++n); return x; };
 /** Everything on its way up, whichever tab it was added in, and before InFlite was last closed too. */
-export const uploads: ReadonlySignal<Up[]> = computed(() => [...going.list.value.map((s): Up => ({ id: numberOf(s.id), name: s.name, replaces: s.replaces, done: s.done, paused: s.paused, error: s.error && failed(s.error), again: s.error && (() => going.again(s.id)), stop: () => { void going.stop(s.id); } })), ...held.value]);
+export const uploads: ReadonlySignal<Up[]> = computed(() => [...going.list.value.map((s): Up => ({ id: numberOf(s.id), name: s.name, replaces: s.replaces, done: s.done, paused: s.paused, error: s.error && failed(s.error), again: s.error && !s.lost ? (() => going.again(s.id)) : undefined, stop: () => { void going.stop(s.id); } })), ...held.value]);
 const busy = () => uploads.peek().some((u) => !u.error);
 /** Once the last of them is in, they're said together. */
 function told() { if (!landed.all || busy()) return; const { all, last } = landed; landed = { all: 0, last: '' }; say(all === 1 ? `“${last}” is in your Library` : `${count(all, 'file')} are in your Library`); }
@@ -63,15 +66,23 @@ export async function putUp(files: File[], to: To = {}, quiet = false): Promise<
   return Promise.all(begun.map((g) => g.item));
 }
 /** How many InFlite hasn't got yet, which signing out would lose. */
-export const left = async (): Promise<number> => held.peek().length + (filed.has('going') ? await going.left() : 0);
+export const left = async (): Promise<number> => held.peek().length + (filed.has('going') ? await going.left() : 0) + await lockedHere();
 countUploads(left);
+/** Goes on with what's written down: more of it was put back just now. */
+export const begin = () => going.begin();
 
 let leaves = false;
 effect(() => { const now = !!me.value?.leaves; if (leaves && !now) going.stays(); leaves = now; });
 let who = '';
+/** Somebody's here. Theirs goes on; anybody else's is locked away for them, which may take a while, and nothing waits for it. */
+async function cameBack(now: string) {
+  if (filed.has('locked')) await tidy(now).catch(() => {}); await cameIn(disk, now, Date.now(), lockable).catch(() => {}); if (who !== now) return;
+  await begin(); if (who !== now) return; if (going.list.peek().some((s) => s.lost)) say('A file you hadn’t sent waited too long on this device, and is gone from it', () => go('/library'), 'Which');
+  if ((await disk.keys('going')).some((k) => !k.startsWith(`${now} `)) && who === now) await (await load.quietly(() => import('./left-files-here.ts'))).lockAway();
+}
 effect(() => {
   const now = me.value?.account ?? ''; if (now === who) return; who = now; queue.length = 0; for (const u of held.peek()) u.stop(); going.forget(); hush.clear(); landed = { all: 0, last: '' };
-  if (now) { disk.open(); if (filed.has('going')) void cameIn(disk, now, Date.now()).catch(() => {}).then(() => { if (who === now) void going.begin(); }); }
+  if (now) { disk.open(); if (filed.has('going')) void cameBack(now).catch(() => {}); }
 });
 // (closing the page is the one thing that does stop those that aren't written down)
 const warn = (e: BeforeUnloadEvent) => e.preventDefault(); let warns = false;

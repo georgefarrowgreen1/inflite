@@ -89,12 +89,12 @@ async function emptied() {
 
 /* ---- files on this device, in a database of their own (parts/files-db.ts) ---- */
 /** Whether anything's in it, so that nothing of it is loaded, or the database made, before there is. */
-type Filed = 'kept' | 'going' | /** what somebody else hadn't sent, in the main one */ 'left';
+type Filed = 'kept' | 'going' | /** what somebody else hadn't sent, in the main one */ 'left' | /** files of theirs, locked away (parts/left-files.ts) */ 'locked';
 export const filed = { has: (what: Filed) => { try { return localStorage.getItem(`ifl2:${what}`) === '1'; } catch { return false; } }, set: (what: Filed, on: boolean) => { if (on) localStorage.setItem(`ifl2:${what}`, '1'); else try { localStorage.removeItem(`ifl2:${what}`); } catch { /* storage is off, so it wasn't there */ } } };
-const anyFiled = () => filed.has('kept') || filed.has('going'), unfiled = () => { filed.set('kept', false); filed.set('going', false); };
+const anyFiled = () => filed.has('kept') || filed.has('going') || filed.has('locked'), unfiled = () => { filed.set('kept', false); filed.set('going', false); };
 /** (one tab at a time: another may take the same signing out for a sign-in that ran out, and would write back what's to stay after that) */
 const filesLeft = (whose: string, how: 'on purpose' | 'ended') => lock('inflite:files-left', async () => {
-  if (!anyFiled()) return; try { const f = await load.quietly(() => import('./parts/files-db.ts')); f.files.open(); if (!await f.left(f.files, whose, how)) unfiled(); }
+  if (!anyFiled()) return; try { const f = await load.quietly(() => import('./parts/files-db.ts')); if (!await f.gone(whose, how)) unfiled(); }
   // (what can't be sorted through goes, rather than stay to be read)
   catch { unfiled(); try { indexedDB.deleteDatabase('inflite2-files'); } catch { /* none, or not allowed one */ } }
 });
@@ -113,7 +113,7 @@ export const flush = async (): Promise<void> => { await Promise.all([shop.flush(
 /* ---- Chat's own store: a database for each account ---- */
 const CHATS = 'inflite2-chat-', chatStore = async () => (await load.quietly(() => import('./chat/store.ts'))).chatsHere; let was: string | undefined, leaving = false;
 /** How many things signing out would lose, whatever they're waiting for. */
-export const unsent = async (): Promise<number> => { const who = me.peek()?.account, n = await shop.unsent() + await (uploading ?? (filed.has('going') ? async () => (await load.quietly(() => import('./parts/uploads.ts'))).left() : async () => 0))().catch(() => 1); return who ? n + await chatStore().then((c) => c.unsent(who)).catch(() => 1) : n; };
+export const unsent = async (): Promise<number> => { const who = me.peek()?.account, n = await shop.unsent() + await (uploading ?? (anyFiled() ? async () => (await load.quietly(() => import('./parts/uploads.ts'))).left() : async () => 0))().catch(() => 1); return who ? n + await chatStore().then((c) => c.unsent(who)).catch(() => 1) : n; };
 /** Which of those are only half written, by name: nothing sends them (parts/half.ts). */
 export const { half } = shop;
 /** (parts/uploads.ts says how many are still to go up, once it's loaded) */

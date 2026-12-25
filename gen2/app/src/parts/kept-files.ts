@@ -4,6 +4,7 @@ import { computed, effect } from '@preact/signals';
 import { say } from '@inflite/ui';
 import { CallFailed, addressOf, call, changes, failed, filed, items, lasting, lock, me, online, same, stirred } from '../data.ts';
 import { cameIn, files, marks } from './files-db.ts';
+import { lockable } from './left-files-look.ts';
 import { NO_KEEPING, filesHere, type Doc, type Here, type HereNote } from './files-here.ts';
 
 export type FileItem = Doc; export type { Here };
@@ -39,6 +40,6 @@ export const canKeep = computed(() => lasting && here.able.value); export { NO_K
 export const onDevice = () => here.ready.value ? here.sum() : undefined;
 
 let who = '';
-effect(() => { const now = me.value?.account ?? ''; if (now === who) return; who = now; here.forget(); if (!now) return; files.open(); void (filed.has('kept') || filed.has('going') ? cameIn(files, now, Date.now()).then(() => marks(files, filed)) : Promise.resolve()).catch(() => {}).then(() => { if (who === now) void here.begin(); }); });
+effect(() => { const now = me.value?.account ?? ''; if (now === who) return; who = now; here.forget(); if (!now) return; files.open(); void (filed.has('kept') || filed.has('going') ? cameIn(files, now, Date.now(), lockable).then(() => marks(files, filed)) : Promise.resolve()).catch(() => {}).then(() => { if (who === now) void here.begin(); }); });
 let soon: ReturnType<typeof setTimeout> | undefined; effect(() => { void stirred.value; clearTimeout(soon); soon = setTimeout(() => { void here.right(); }, 800); });
 effect(() => { if (online.value) void here.again(); });

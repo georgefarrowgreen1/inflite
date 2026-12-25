@@ -28,7 +28,7 @@ async function behind(): Promise<{ n: number; half: string[] }> {
   const db = await openDb(), who = await db.get<string>('meta', 'account'); if (!who) return { n: 0, half: [] }; const [queue, keys] = await Promise.all([db.all<{ by?: string }>('queue'), db.all('keys')]), { hasDb, ridesHere, unsaved } = await load.quietly(() => import('./ride/db.ts')), astra = await hasDb('inflite2-astra') ? await load.quietly(() => import('../screens/astra/left.ts')) : null;
   // (one that can't be read may have something in it)
   const rides = await Promise.all([load.quietly(() => import('../chat/store.ts')).then((c) => c.chatsHere.unsent(who)), ...(await ridesHere()).map((r) => unsaved(r, who)), ...astra ? [astra.left(who)] : []].map((n) => n.catch(() => 1)));
-  const files = filed.has('going') ? await load.quietly(() => import('./files-db.ts')).then(async ({ files }) => { files.open(); return (await files.all('going', who)).length; }).catch(() => 1) : 0;
+  const files = filed.has('going') || filed.has('locked') ? await load.quietly(() => import('./files-db.ts')).then(async ({ files, lockedAway, lockedFor }) => { files.open(); lockedAway.open(); return (await files.keys('going', who)).length + await lockedFor(lockedAway, who); }).catch(() => 1) : 0;
   const mine = keys.flatMap(([k, v]): [string, unknown][] => k.startsWith(`${who} `) ? [[k.slice(who.length + 1), v]] : []);
   return { n: files + queue.filter(([, o]) => o.by === who).length + mine.reduce((n, [k, v]) => n + (isHalf(k) ? 0 : Array.isArray(v) ? v.length : 1), 0) + rides.reduce((a, n) => a + n, 0), half: mine.flatMap(([k]) => isHalf(k) ? [k] : []) };
 }

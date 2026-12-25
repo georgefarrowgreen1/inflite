@@ -28,3 +28,34 @@ test('a passkey that’s on several devices is taken off: they’re named, and g
   await t.goto('/settings/access'); await t.setViewportSize({ width: 1366, height: 860 }); const own = (await list(t)).find((w) => w.kind === 'key')!; await t.getByRole('button', { name: new RegExp(`^${own.name}`) }).last().click(); await sheet(t).getByText(/InFlite doesn’t know of another device that uses it/).waitFor(); assert.equal(await sheet(t).getByRole('checkbox').first().isChecked(), false); await fine(t, 'passkey-off-wide');
   assert.deepEqual([phone, ...others].flatMap((d) => d.errors), []);
 });
+
+/** What's in each of the databases files are in here: the rows, and the keys of the bytes. Null when there isn't one. */
+const inside = (p: Page) => p.evaluate(async () => {
+  const has = (await indexedDB.databases()).map((d) => d.name), read = async (name: string) => {
+    if (!has.includes(name)) return null; const db = await new Promise<IDBDatabase>((ok, no) => { const r = indexedDB.open(name); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }), keys = (t: string) => new Promise<string[]>((ok) => { const r = db.transaction(t).objectStore(t).getAllKeys(); r.onsuccess = () => ok(r.result.map(String)); });
+    const all = { kept: await keys('kept'), bytes: await keys('bytes'), going: await keys('going') }; db.close(); return all;
+  }; return { plain: await read('inflite2-files'), locked: await read('inflite2-files-locked') };
+});
+async function until<T>(f: () => Promise<T>, good: (x: T) => boolean, ms = 15_000): Promise<T> { let x = await f(); for (const end = Date.now() + ms; Date.now() < end && !good(x);) { await new Promise((r) => setTimeout(r, 80)); x = await f(); } assert.ok(good(x), `it stayed as ${JSON.stringify(x)?.slice(0, 400)}`); return x; }
+const up = (q: Page) => q.waitForFunction(() => !!globalThis.hands && hands.data.state.value !== 'opening' && !!globalThis.files), account = (q: Page) => q.evaluate(() => hands.data.me.value!.account);
+
+test('a file somebody was still adding is locked for them once another person signs in, and goes on by itself when they’re back', { timeout: 110_000 }, async () => {
+  // (a passkey that's carried by the browser's stand-in signs in, but opens nothing: hers is made here, and it's her phone that has the copy)
+  const shared = await fresh(), p = shared.page, z = shared.keys.get(p)!; await join(shared, await s.invite(), 'Maya Okafor'); const own = await fresh(PHONE), o = own.page; await carried(shared, p, own, o, 100); await o.evaluate(() => hands.session.signIn()); await up(p); const maya = await account(p);
+  // (one that's kept for reading here, too: that's another thing, and goes with her)
+  await p.evaluate(async () => { const [i] = await files.up.putUp([new File(['Café on Saturday'], 'Rota.txt', { type: 'text/plain' })], {}, true); await files.kept.keep(i as never); }); await until(() => inside(p), (x) => x.plain?.kept.length === 1 && x.plain.bytes.length === 1);
+  let block = true; const parts: string[] = [], starts: string[] = []; shared.context.on('request', (r) => { const { pathname } = new URL(r.url()); if (r.method() === 'PUT' && /\/parts\//.test(pathname)) parts.push(pathname.split('/').at(-1)!); if (r.method() === 'POST' && pathname === '/v2/files') starts.push(pathname); });
+  await shared.context.route(/\/parts\/[34]$/, (r) => block ? undefined : r.fallback()); await p.waitForFunction(() => hands.session.keyState.value === 'open');
+  await p.evaluate(() => { void files.up.putUp([new File([new Uint8Array(30 * 1024 ** 2).fill(7)], 'Film.bin')]); }); await until(() => p.evaluate(() => files.up.uploads.value[0]?.done ?? 0), (d) => d > .5, 30_000); await p.waitForTimeout(300);
+  // her sign-in here is ended from her phone, and Tom joins in the same browser
+  const id = (await list(p)).find((w) => w.here)!.id; await o.evaluate((id) => hands.data.confirmThen(() => hands.data.call('access.end', { params: { id } })), id); await p.waitForFunction(() => hands.data.state.value === 'out'); assert.deepEqual((await until(() => inside(p), (x) => x.plain?.bytes.length === 1)).plain!.going.length, 1);
+  const passkeys = async () => (await z.cdp.send('WebAuthn.getCredentials', { authenticatorId: z.id })).credentials.map((c) => c.credentialId), hers = await passkeys(); await join(shared, await s.invite(), 'Tom Reyes'); const toms = (await passkeys()).find((c) => !hers.includes(c))!; await up(p); assert.notEqual(await account(p), maya); const there = await until(() => inside(p), (x) => !x.plain?.going.length && x.locked?.going.length === 1); assert.deepEqual([there.plain?.bytes ?? [], there.plain?.kept ?? [], there.locked!.bytes.length], [[], [], 8]);
+  assert.ok(there.locked!.going[0]!.startsWith(`${maya} `)); assert.equal(await p.evaluate(() => files.up.uploads.value.length), 0); assert.equal(await p.evaluate(() => hands.data.unsent()), 0, 'none of it’s Tom’s to lose'); await p.reload(); await up(p); await p.waitForTimeout(500); assert.equal((await inside(p)).locked?.bytes.length, 8);
+  // he signs out, and it's still hers
+  await p.evaluate(() => hands.session.signOut()); await p.waitForFunction(() => hands.data.state.value === 'out'); await p.waitForTimeout(300); assert.equal((await inside(p)).locked?.going.length, 1);
+  // she's back, with her passkey: it goes on from the parts that are up, as the same one
+  block = false; parts.length = starts.length = 0; await z.cdp.send('WebAuthn.removeCredential', { authenticatorId: z.id, credentialId: toms }); await (await s.db('identity')).prepare('UPDATE passkeys SET count = 0 WHERE account = ?').bind(maya).run(); await p.goto('/signin'); await up(p); await p.evaluate(() => hands.session.signIn()); assert.equal(await account(p), maya);
+  await until(() => p.evaluate(async () => (await hands.data.call('items.list', { query: { type: 'document', limit: 100 } })).items.filter((i) => i.title === 'Film.bin').length), (n) => n === 1, 30_000); assert.deepEqual([[...parts].sort(), starts.length], [['3', '4'], 0]);
+  assert.equal(await p.evaluate(async () => { const i = (await hands.data.call('items.list', { query: { type: 'document', limit: 100 } })).items.find((x) => x.title === 'Film.bin')!, b = new Uint8Array(await (await files.kept.bytesOf(i as never)).arrayBuffer()); return b.length === 30 * 1024 ** 2 && b.every((x) => x === 7); }), true);
+  await until(() => inside(p), (x) => !x.plain?.going.length && !x.locked?.going.length && !x.locked?.bytes.length); assert.equal(await p.evaluate(() => localStorage.getItem('ifl2:locked')), null); assert.equal(await p.evaluate(() => hands.data.unsent()), 0); assert.deepEqual([...own.errors, ...shared.errors], []);
+});

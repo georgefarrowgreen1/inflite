@@ -107,7 +107,7 @@ function up(db = memoryFiles()) {
     const etags = far.etags?.slice() ?? Array.from({ length: u.parts }, () => null); for (let n = 0; n < u.parts; n++) if (!etags[n]) { await at(`part ${n}`); if (!w.ups.has(u.upload)) throw new CallFailed('not_found'); w.parts.push(`${file.name} ${n}`); etags[n] = 'e'; void far.note({ etags: etags.slice() }); told((n + 1) / u.parts, false); }
     if (!w.ups.has(u.upload)) throw new CallFailed('not_found', undefined, w.made.includes(`${u.upload} ${file.name}`) ? { field: 'landed' } : {}); if (!w.made.includes(`${u.upload} ${file.name}`)) w.made.push(`${u.upload} ${file.name}`); await at('finish'); return { id: `itm_${u.upload}`, title: file.name } as never;
   };
-  const open = (o: Partial<GoingDeps> = {}) => filesGoing({ db, account: () => w.who, same: async () => true, now: () => w.now++, lock, tabs: tab(), upload, marked: () => {}, landed: (_id, name) => { w.landed.push(name); }, say: (t) => { w.said.push(t); }, ...o });
+  const open = (o: Partial<GoingDeps> = {}) => filesGoing({ db, account: () => w.who, same: async () => true, now: () => w.now++, lock, tabs: tab(), upload, marked: () => {}, landed: (_id, name) => { w.landed.push(name); }, say: (t) => { w.said.push(t); }, day: (at) => new Date(at).toISOString().slice(0, 10), ...o });
   return { w, db, open, upload, rows: () => [...db.shelves.going.values()] as Going[] };
 }
 const file = (name = 'Rota.txt', text = 'milk, oil, tea') => new File([text], name, { type: 'text/plain' }), hang = () => new Promise<void>(() => {}), /** a page that'll be closed: nobody hears it, or waits for it */ shut = () => ({ lock: locks(), tabs: { post() {}, hear() {} } });
@@ -163,7 +163,7 @@ test('a sign-in that ran out keeps what InFlite hasn’t got and what was asked 
   const { db, x, u, has } = await both(); assert.equal(await left(db, 'acc_maya', 'ended'), true); assert.deepEqual(has(), [1, 1, 1]); const [k] = db.shelves.kept.values() as unknown as Kept[]; assert.deepEqual([k!.title, k!.file, k!.want], ['', undefined, 'yes']);
   x.w.fetched.length = 0; const h = await started(x); await rest(); assert.deepEqual([x.w.fetched, h.sum().asked.map((r) => r.title)], [['itm_a'], ['itm_a']]); u.w.stop = null; const g = u.open({ lock: locks() }); await g.begin(); await rest(); assert.deepEqual([u.w.made.length, has()], [1, [1, 1, 0]]);
 });
-test('somebody else signs in: nothing of the last person’s but what they hadn’t sent, never shown, and for a month', async () => {
+test('somebody else signs in: nothing of the last person’s but what they hadn’t sent, never shown, and for a month; then only that there was one', async () => {
   const { db, u, x, has } = await both(); await cameIn(db, 'acc_tom', u.w.now); assert.deepEqual(has(), [0, 1, 1]); x.w.who = u.w.who = 'acc_tom'; const g = u.open({ lock: locks() }); await g.begin(); await rest(); assert.deepEqual([g.list.value, await g.left(), u.w.made], [[], 0, []]);
-  assert.equal(await left(db, 'acc_tom', 'on purpose'), true); assert.ok(db.shelves.going.has([...db.shelves.going.keys()][0]!)); await cameIn(db, 'acc_tom', u.w.now + 31 * 864e5); assert.deepEqual(has(), [0, 0, 0]); assert.equal(keyFor('acc_tom', 'x'), 'acc_tom x');
+  assert.equal(await left(db, 'acc_tom', 'on purpose'), true); assert.ok(db.shelves.going.has([...db.shelves.going.keys()][0]!)); await cameIn(db, 'acc_tom', u.w.now + 31 * 864e5); assert.deepEqual(has(), [0, 0, 1]); assert.ok((await db.all<Going>('going'))[0]![1].lost); assert.equal(keyFor('acc_tom', 'x'), 'acc_tom x');
 });

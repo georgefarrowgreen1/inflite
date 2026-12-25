@@ -53,6 +53,7 @@ public halves. It never gets the AK, a PRF result, a recovery key, a password or
 | `inflite2/renew/1` | what's signed when the AK is replaced |
 | `inflite2/join/1` | what's signed when an earlier AK is brought back beside the one in use |
 | `inflite2/unsent/1` | what someone hadn't sent from a browser somebody else has signed in to since |
+| `inflite2/unsent-file/1` | a piece of a file they hadn't sent from there |
 | `inflite2/chat/1` | everything said in Chat, its files, and what's kept there for oneself |
 | `inflite2/chat-list/1` | what a message in a group says of the list it was sealed for |
 | `inflite2/chat-safety/1` | the sixty digits |
@@ -136,6 +137,12 @@ When somebody else signs in to a browser, what the person before hadn't sent sta
 `{ at, wrap, iv, box }`: `k` is 32 random bytes, `wrap` is a `device` wrap of `k` to that account's own public `box`, with the
 account's id as `for` and epoch 1, and `c = ctx("inflite2/unsent/1", account)`, `(iv, box) = LOCK(k, zero32, c, plain)`. `plain` is
 `utf8` of `{"queue": [[key, change], …], "keys": [[name, value], …]}`. It opens with `box`, or with an older one from `was`.
+
+A file that was waiting to go up is locked in pieces of 4 MB, each by itself, so that it never has to be in memory whole. For each piece there's a
+new one-time P-256 pair: `epub` is its public half (65 bytes), `Z` = ECDH(one-time private, `box`),
+`c = ctx("inflite2/unsent-file/1", account, file id, n, of)`, with `n` counted from 0, `(iv, sealed) = LOCK(Z, epub, c, piece)`, and what's kept is
+`epub ‖ iv ‖ sealed`. Its name, its kind and where it was going are locked as above, with `plain` being `utf8` of that as JSON. What can still be seen
+on the device is whose it is, by the account's id, when it was locked, and about how big it is.
 
 ## Showing the AK was opened
 
