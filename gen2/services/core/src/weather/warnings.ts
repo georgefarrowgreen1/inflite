@@ -30,7 +30,7 @@ export interface Official {
   url: string | null; area: string | null;
 }
 /** One as its source has it: with its outlines as they're drawn, or already made light. */
-type Listed = Official & { polys: Ring[]; areas?: number[][]; floodArea?: string };
+type Listed = Official & { polys: Ring[]; areas?: number[][]; floodArea?: string; /** the middle of that */ mid?: [number, number] };
 
 const inBox = (lat: number, lon: number, b: Box) => lat >= b[0] && lat <= b[2] && lon >= b[1] && lon <= b[3];
 /** The feeds that draw their areas, the clocks their country's on, and boxes round it. */
@@ -44,6 +44,9 @@ const NWS_BOXES: Box[] = [[24.3, -125, 49.5, -66.8], [51, -180, 71.6, -129.9], [
 const NWS_ZONES = /^(US\/.+|America\/(New_York|Detroit|Kentucky\/.+|Louisville|Indiana\/.+|Indianapolis|Chicago|Menominee|North_Dakota\/.+|Denver|Boise|Phoenix|Los_Angeles|Anchorage|Juneau|Sitka|Metlakatla|Yakutat|Nome|Adak|Puerto_Rico|St_Thomas)|Pacific\/(Honolulu|Guam|Saipan|Pago_Pago))$/;
 /** A box round England: the flood areas in it are England's alone. */
 const EA_BOX: Box = [49.8, -6.5, 55.9, 1.9], NEAR_KM = 3;
+/** How far from the middle of a flood area anybody's looked for in it, and how far one's taken to reach when its outline can't be read. */
+const LOOK_KM = 100, REACH_KM = 50;
+const eaOf = (env: WarnEnv) => `${env.EA_URL ?? 'https://environment.data.gov.uk'}/flood-monitoring/id`;
 
 /* ---- their words ---- */
 type Raw = Record<string, unknown>;
@@ -153,6 +156,10 @@ export const shapeEa = (j: unknown): (Listed & { floodArea: string })[] => all(r
 const WAIT = 10e3, TTL = 5 * MIN, DOWN = MIN, WEEK = 7 * DAY;
 /** How long what a source said last still stands while it isn't answering. */
 const LAST = 12 * HOUR;
+/** And how long that's as good as checked: a slow minute isn't worth a word to anyone. */
+const GOOD = 30 * MIN;
+/** How many ms anyone waits for where a flood's drawn, once it's known there is one. */
+const OUTLINES = 2500;
 /** A row can't be over 2 MB. */
 const MOST = 1.5e6;
 /** How many new places a day someone signed out may have a service asked about that answers place by place, all of them together, so that they can't wear out our welcome there for everybody. */
@@ -161,7 +168,7 @@ const SPOTS = 300;
 const AREAS = 40;
 /** What a source said. `part`: not all of it could be read. `elsewhere`: it's not for it to say. */
 interface Heard { list: Listed[]; part?: true; elsewhere?: true }
-type Got<T> = { v: T; /** what it said last: it isn't answering now */ late?: true };
+type Got<T> = { v: T; /** what it said last, a while ago: it isn't answering now */ late?: true };
 /** For someone who can't wait long: how many ms, and who sees to it that what comes after that is still kept for whoever asks next. */
 export interface Soon { ms: number; later: (p: Promise<unknown>) => void }
 
@@ -171,7 +178,7 @@ async function keep<T>(env: WarnEnv, key: string, now: number, fresh: (v: T) => 
   const { results } = await env.DB.prepare('SELECT key, value, until FROM cache WHERE key IN (?1, ?2) AND until > ?3').bind(key, `down:${key}`, now).all<{ key: string; value: string; until: number }>(), had = results.find((r) => r.key === key);
   if (had && had.until - LAST > now) return { v: JSON.parse(had.value) as T };
   const put = async (k: string, value: string, until: number) => { try { await env.DB.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = ?2, until = ?3').bind(k, value, until).run(); } catch (e) { broke('warnings:keep', e); } };
-  const without = (e: unknown): Got<T> => { if (had) return { v: JSON.parse(had.value) as T, late: true }; throw e; };
+  const without = (e: unknown): Got<T> => { if (had) return { v: JSON.parse(had.value) as T, ...(now - (had.until - LAST) > GOOD ? { late: true as const } : {}) }; throw e; };
   if (results.some((r) => r !== had)) return without(new Error('down a moment ago')); if (may && !await may()) return without(new Error('enough new places for a day'));
   // (which source it was is written down, and never the place)
   const who = key.split(':', 2).join(':'), going = async (): Promise<Got<T>> => {
@@ -191,12 +198,27 @@ async function read(url: string, by: AbortSignal, not = false): Promise<unknown>
 }
 /** (an answer without its list is a page saying sorry, not one with nothing in it) */
 const listed = (j: unknown, k: string) => { if (!Array.isArray(rec(j)[k])) throw new TypeError('not the list that was asked for'); return j; };
-/** The floods listed within 15 km, and then only those whose area it's in or within 3 km of. */
-async function floods(env: WarnEnv, lat: number, lon: number, now: number): Promise<Heard> {
-  const base = `${env.EA_URL ?? 'https://environment.data.gov.uk'}/flood-monitoring/id`, by = AbortSignal.timeout(WAIT), near = shapeEa(listed(await read(`${base}/floods?lat=${lat.toFixed(2)}&long=${lon.toFixed(2)}&dist=15`, by), 'items')).sort((a, b) => b.level - a.level);
+/** All the floods in England, which its service answers for at once far sooner than for one place (that can take longer than anyone waits), and so that it's never
+ *  told where anybody is. Each has the middle of its area, from a list that's asked for once a week. Without that list, they're all looked at. */
+async function floods(env: WarnEnv, now: number): Promise<Heard> {
+  const base = eaOf(env), by = AbortSignal.timeout(WAIT), [j, mid] = await Promise.all([read(`${base}/floods`, by), keep(env, 'floodareas', now, () => WEEK, async () => {
+    const found = all(rec(listed(await read(`${base}/floodAreas?_limit=10000`, by), 'items')).items).map(rec).flatMap((x) => typeof x.lat === 'number' && typeof x.long === 'number' && x.notation ? [[str(x.notation), [Math.round(x.lat * 100) / 100, Math.round(x.long * 100) / 100]] as const] : []); if (!found.length) throw new TypeError('no areas'); return Object.fromEntries(found) as Record<string, readonly [number, number]>;
+  }).then((g) => g.v, () => null)]);
+  return { list: shapeEa(listed(j, 'items')).map((w) => { const c = mid?.[w.floodArea]; return c ? { ...w, mid: [c[0], c[1]] } : w; }) };
+}
+/** Those of them whose area a place is in or within 3 km of, by its outline. An area reaches a long way from its middle, so that only says which to look at. */
+async function floodsNear(env: WarnEnv, { list }: Heard, lat: number, lon: number, now: number, soon?: Soon): Promise<Heard> {
+  const far = (w: Listed) => w.mid ? Math.hypot((w.mid[0] - lat) * KM, (w.mid[1] - lon) * KM * Math.cos(lat * Math.PI / 180)) : 0, close = list.filter((w) => far(w) <= LOOK_KM); if (!close.length) return { list: [] };
+  // (the box round each one whose outline's been read, so that what's nowhere near isn't read again)
+  const had = env.WARN_TTL === '0' ? [] : (await env.DB.prepare("SELECT key, value FROM cache WHERE key IN (SELECT 'floodbox:' || value FROM json_each(?1)) AND until > ?2").bind(JSON.stringify(close.map((w) => w.floodArea)), now).all<{ key: string; value: string }>()).results, boxes = new Map(had.map((r) => [r.key.slice(9), JSON.parse(r.value) as Box])), y = NEAR_KM / KM, x = y / Math.cos(lat * Math.PI / 180);
+  const near = close.filter((w) => { const b = boxes.get(w.floodArea!); return !b || inBox(lat, lon, [b[0] - y, b[1] - x, b[2] + y, b[3] + x]); }).sort((a, b) => b.level - a.level || far(a) - far(b)), by = AbortSignal.timeout(WAIT), learnt: [string, Box][] = [];
   const got = await Promise.all(near.slice(0, AREAS).map(async (w): Promise<Listed | null | undefined> => {
-    try { const { v } = await keep(env, `flood:${w.floodArea}`, now, () => WEEK, async () => { const rings = outlineOf(await read(`${base}/floodAreas/${encodeURIComponent(w.floodArea)}/polygon`, by)); if (!rings.length) throw new TypeError('no outline'); return rings; }); return kmFrom(lat, lon, v) <= NEAR_KM ? { ...w, areas: light(v) } : null; } catch { return undefined; }
+    try {
+      const { v } = await keep(env, `flood:${w.floodArea}`, now, () => WEEK, async () => { const rings = outlineOf(await read(`${eaOf(env)}/floodAreas/${encodeURIComponent(w.floodArea!)}/polygon`, by)); if (!rings.length) throw new TypeError('no outline'); return rings; }, { soon: soon && { ...soon, ms: Math.min(soon.ms, OUTLINES) } });
+      if (!boxes.has(w.floodArea!)) learnt.push([w.floodArea!, v.reduce<Box>((a, { b }) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])], [90, 180, -90, -180])]); return kmFrom(lat, lon, v) <= NEAR_KM ? { ...w, areas: light(v) } : null;
+    } catch { return far(w) <= REACH_KM ? undefined : null; }
   }));
+  if (learnt.length && env.WARN_TTL !== '0') { const p = env.DB.prepare("INSERT INTO cache (key, value, until) SELECT 'floodbox:' || json_extract(value, '$[0]'), json_extract(value, '$[1]'), ?2 FROM json_each(?1) WHERE true ON CONFLICT (key) DO UPDATE SET value = excluded.value, until = excluded.until").bind(JSON.stringify(learnt), now + WEEK).run().catch((e) => { broke('warnings:keep', e); }); if (soon) soon.later(p); else await p; }
   return { list: got.flatMap((w) => w ?? []), ...(near.length > AREAS || got.includes(undefined) ? { part: true } : {}) };
 }
 
@@ -214,11 +236,11 @@ export async function warningsAt(env: WarnEnv, spot: { lat: number; lon: number 
   const by = (name: string, get: () => Promise<Heard>) => hear(`feed:${name}:${at}`, get, stranger ? () => room(env.DB, name, at, now) : undefined), asks: [src: string, Promise<Got<Heard>>][] = [];
   for (const [slug, , ...boxes] of FEEDS) if (boxes.some((b) => inBox(lat, lon, b))) asks.push([`meteoalarm:${slug}`, hear(`feed:${slug}`, async () => ({ list: shapeMeteoalarm(listed(await read(`${env.METEOALARM_URL ?? 'https://feeds.meteoalarm.org'}/api/v1/warnings/feeds-${slug}`, AbortSignal.timeout(WAIT)), 'warnings'), now) }))]);
   if (NWS_BOXES.some((b) => inBox(lat, lon, b))) asks.push(['nws', by('nws', async () => { const j = await read(`${env.NWS_URL ?? 'https://api.weather.gov'}/alerts/active?point=${at}`, AbortSignal.timeout(WAIT), true); return j === null ? { list: [], elsewhere: true } : { list: shapeNws(listed(j, 'features'), lat, lon, now) }; })]);
-  if (inBox(lat, lon, EA_BOX)) asks.push(['floods', by('floods', () => floods(env, lat, lon, now))]);
+  if (inBox(lat, lon, EA_BOX)) asks.push(['floods', hear('feed:floods', () => floods(env, now)).then(async (g) => ({ ...g, v: await floodsNear(env, g.v, lat, lon, now, soon) }))]);
   const got = await Promise.all(asks.map(async ([src, p]) => { try { const { v, late } = await p; return { src, v, late }; } catch { return { src, v: null, late: undefined }; } }));
   if (got.every((g) => g.v?.elsewhere)) return { warnings: [], missing: [], uncovered: true };
   if (got.every((g) => !g.v)) throw new Refused('source_down', 'Official warnings couldn’t be checked just now. Try again in a few minutes.');
-  const seen = new Set<string>(), warnings = got.flatMap(({ src, v }) => (v?.list ?? []).flatMap(({ polys, areas, floodArea: _, ...w }): Warning[] => {
+  const seen = new Set<string>(), warnings = got.flatMap(({ src, v }) => (v?.list ?? []).flatMap(({ polys, areas, floodArea: _, mid: __, ...w }): Warning[] => {
     // (some are given out twice over, under two names)
     const same = `${w.issuer}|${w.event}|${w.level}|${w.onset}|${w.expires}|${w.area}`; if ((w.expires && Date.parse(w.expires) <= now) || (src.startsWith('meteoalarm') && !polys.some((r) => inside(spot.lat, spot.lon, r))) || (w.id && seen.has(w.id)) || seen.has(same)) return [];
     seen.add(w.id); seen.add(same); return [{ ...w, areas: areas ?? light(polys), src }];
@@ -233,14 +255,14 @@ export const titleOf = (w: Pick<Official, 'event' | 'via'>) => cap(w.via ? w.eve
 /** For a sentence, or a notice: "Amber wind warning", "Flood alert". */
 export const nameOf = (w: Pick<Official, 'event' | 'via' | 'level'>) => { const name = titleOf(w).toLowerCase(); return cap(w.via ? `${COLOURS[w.level]} ${name}` : name); };
 
-type Told = Pick<AnswerOf<'weather.get'>, 'warnings' | 'checked' | 'covered'>;
+type Told = Pick<AnswerOf<'weather.get'>, 'warnings' | 'checked' | 'covered' | 'unread'>;
 /** At most this many to anyone, the worst first, and how many ms anyone waits for a slow service to say. */
 const SHOWN = 12, PATIENCE = 4000;
 /** Those at a place, each with what `more` says of it. When they can't be read it says so, and is never refused. */
 async function shown<T extends object>(env: Env, spot: { lat: number; lon: number }, now: number, stranger: boolean, later: Soon['later'] | undefined, more: (w: Warning) => T) {
   try {
     const { warnings, missing, uncovered } = await warningsAt(env, spot, now, { stranger, soon: later && { ms: PATIENCE, later } });
-    return { checked: !uncovered && !missing.length, covered: !uncovered, warnings: warnings.slice(0, SHOWN).map((w) => ({ id: w.id, title: titleOf(w), level: COLOURS[w.level], from: iso(w.onset ? Date.parse(w.onset) : now), ...(w.expires ? { to: iso(Date.parse(w.expires)) } : {}), ...(w.issuer ? { issuer: w.issuer } : {}), ...(w.url?.startsWith('https:') && URL.canParse(w.url) ? { url: w.url } : {}), ...more(w) })) };
+    return { checked: !uncovered && !missing.length, covered: !uncovered, ...(missing.length === 1 && missing[0] === 'floods' ? { unread: 'floods' as const } : {}), warnings: warnings.slice(0, SHOWN).map((w) => ({ id: w.id, title: titleOf(w), level: COLOURS[w.level], from: iso(w.onset ? Date.parse(w.onset) : now), ...(w.expires ? { to: iso(Date.parse(w.expires)) } : {}), ...(w.issuer ? { issuer: w.issuer } : {}), ...(w.url?.startsWith('https:') && URL.canParse(w.url) ? { url: w.url } : {}), ...more(w) })) };
   } catch (e) { if (!(e instanceof Refused)) broke('warnings', e); return { warnings: [], checked: false, covered: true }; }
 }
 /** As the weather screen shows them: they never take the forecast with them, or keep it waiting long. */

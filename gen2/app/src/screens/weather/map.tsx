@@ -9,6 +9,7 @@ import { Failed } from '../../parts/state.tsx';
 import { allFound, heard, hereSays, hereSoFar, LATELY, rainMap, stillOn, tell, whole, type Found, type OnMap } from '../../parts/rain-map.ts';
 import { WarningsHere, WhoMadeIt } from './on-map.tsx';
 import { asking, useKept, useSpot } from './places.tsx';
+import { uncheckedSaid } from './telling.ts';
 import { units } from './units.tsx';
 
 const to2 = (n: number) => Math.round(n * 100) / 100;
@@ -27,6 +28,6 @@ export function TheMap({ query }: ScreenProps) {
   // (what's falling now is the radar's to say, and the page this came from says so when the forecast thinks otherwise. The map's drawn for one set of units)
   return <Detail title="Rain map" lead={`Around ${f.place}.`} from="Radar from RainViewer, then Open-Meteo’s forecast. Map © OpenStreetMap contributors.">
     <RainMap key={`${u.temp}${u.speed}${u.distance}`} start={(card, light) => rainMap(card, on, light, { moved, credits: () => show('made') })} over={here[0] && <WarningChip of={here[0].level} onClick={() => show('warnings')}>{hereSays(here, f.zone, now)}</WarningChip>} />
-    {about && !about.covered ? <Text size={2} tone="mut">InFlite doesn’t read official warnings for this part of the map.</Text> : (lost || own?.checked === false) && <Text size={2} tone="mut">{here.length ? 'Some official warnings couldn’t be checked just now, so there may be others.' : 'Official warnings couldn’t be checked just now, so there may be some in force.'}</Text>}
+    {about && !about.covered ? <Text size={2} tone="mut">InFlite doesn’t read official warnings for this part of the map.</Text> : (lost || own?.checked === false) && <Text size={2} tone="mut">{uncheckedSaid(lost ? undefined : own?.unread, here.length > 0)}</Text>}
     {open === 'warnings' && here.length > 0 && <WarningsHere all={here} f={f} now={now} onClose={() => show(null)} />}{open === 'made' && <WhoMadeIt onClose={() => show(null)} />}</Detail>;
 }

@@ -41,3 +41,5 @@ export const LEFT = 'InFlite on this device leaves these to Weather.';
 /* ---- a notice that's been opened ---- */
 /** What's become of the warning a notice was about. `wait`: what's here is from before, and what's newer is on its way. `unsure`: they couldn't all be read, so it can't be called over. */
 export function whatOf(f: Pick<Fcast, 'warnings' | 'checked'>, id: string, { stale, asking }: { stale: boolean; asking: boolean }): 'here' | 'wait' | 'unsure' | 'over' { return f.warnings.some((w) => w.id === id) ? 'here' : stale && asking ? 'wait' : stale || !f.checked ? 'unsure' : 'over'; }
+/** What couldn't be checked, by its name when it's only some of them. `some`: there are others here to see. */
+export const uncheckedSaid = (only: 'floods' | undefined, some: boolean): string => `${only ? 'Flood warnings' : some ? 'Some official warnings' : 'Official warnings'} couldn’t be checked just now, so there may be ${some ? 'others' : 'some in force'}.`;

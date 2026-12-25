@@ -27,17 +27,18 @@ export const nwsAlerts = (now: number) => {
 };
 /** Each flood area's outline: one that takes Bacton in, one 10 km off, and one that Bacton isn't in but is within 3 km of. */
 const ring = (s: number, w: number, n: number, e: number) => [[w, s], [e, s], [e, n], [w, n], [w, s]], AREAS: Record<string, number[][]> = { '054FWCBACTN': ring(52.84, 1.43, 52.88, 1.51), '054WAFARAWY': ring(52.93, 1.6, 52.97, 1.7), '054WAFNEARX': ring(52.88, 1.43, 52.9, 1.51) };
+/** The middle of each, as their list of every area has it. */
+const MIDDLES: Record<string, [number, number]> = { '054FWCBACTN': [52.86, 1.47], '054WAFARAWY': [52.95, 1.65], '054WAFNEARX': [52.89, 1.47] };
 export const flood = (id: string, severityLevel: number, now: number, o: object = {}) => ({ description: 'North Norfolk coast at Bacton', floodArea: { notation: id, label: 'The coast' }, floodAreaID: id, message: 'High tides and strong winds are expected.\n\nAvoid the sea front.', severityLevel, timeRaised: new Date(now - 3 * HOUR).toISOString().slice(0, 19), timeSeverityChanged: new Date(now - 2 * HOUR).toISOString().slice(0, 19), ...o });
 export const eaFloods = (now: number) => ({ items: [flood('054WAFARAWY', 3, now, { description: 'Sea Palling to Winterton' }), flood('054FWCBACTN', 2, now), flood('054FWCOLD01', 4, now)] });
 export const eaOutline = (id: string) => ({ type: 'FeatureCollection', features: AREAS[id] ? [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [AREAS[id]] } }] : [] });
 
 /** What answers for all three at a moment, or for some of them otherwise. What it's not asked for is undefined, as online() has it. */
-export function feeds(now: number, o: { uk?: unknown; nws?: unknown; floods?: unknown; outline?: (id: string) => unknown } = {}): (u: URL) => unknown {
-  const near = (u: URL, s: { lat: number; lon: number }) => Math.abs(Number(u.searchParams.get('lat')) - s.lat) < .1 && Math.abs(Number(u.searchParams.get('long')) - s.lon) < .1;
+export function feeds(now: number, o: { uk?: unknown; nws?: unknown; floods?: unknown; areas?: unknown; outline?: (id: string) => unknown } = {}): (u: URL) => unknown {
   return (u) => {
     if (u.hostname === 'feeds.meteoalarm.org') return u.pathname.endsWith('feeds-united-kingdom') ? 'uk' in o ? o.uk : ukFeed(now) : { warnings: [] };
     if (u.hostname === 'api.weather.gov') return 'nws' in o ? o.nws : u.searchParams.get('point') === `${NEW_YORK.lat},${NEW_YORK.lon}` ? nwsAlerts(now) : new Response('{}', { status: 400 });
-    if (u.hostname !== 'environment.data.gov.uk') return undefined; const id = /floodAreas\/([^/]+)\/polygon$/.exec(u.pathname)?.[1];
-    return id ? (o.outline ?? eaOutline)(id) : 'floods' in o ? o.floods : near(u, BACTON) ? eaFloods(now) : { items: [] };
+    if (u.hostname !== 'environment.data.gov.uk') return undefined; if (u.pathname.endsWith('/floodAreas')) return 'areas' in o ? o.areas : { items: Object.entries(MIDDLES).map(([notation, [lat, long]]) => ({ notation, lat, long })) }; const id = /floodAreas\/([^/]+)\/polygon$/.exec(u.pathname)?.[1];
+    return id ? (o.outline ?? eaOutline)(id) : 'floods' in o ? o.floods : eaFloods(now);
   };
 }

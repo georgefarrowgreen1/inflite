@@ -12490,6 +12490,12 @@
            "default": true,
            "type": "boolean"
           },
+          "unread": {
+           "type": "string",
+           "enum": [
+            "floods"
+           ]
+          },
           "updated": {
            "type": "string",
            "format": "date-time",
@@ -12828,6 +12834,12 @@
           },
           "covered": {
            "type": "boolean"
+          },
+          "unread": {
+           "type": "string",
+           "enum": [
+            "floods"
+           ]
           }
          },
          "required": [

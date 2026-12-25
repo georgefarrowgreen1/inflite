@@ -61,6 +61,20 @@ test('the worst floods close by are looked at first, and an area that can’t be
   });
   await online(feeds(NOW, { outline: () => ({ features: [] }) }), async () => { assert.deepEqual((await warningsAt(envWith(), BACTON, NOW)).missing, ['floods'], 'nothing drawn isn’t nowhere'); });
 }));
+test('England’s floods are asked for once, whoever’s looking, and an area’s found however far it reaches from its middle', () => quiet(async () => {
+  const env = envWith(), wide = (id: string) => id === 'LONG' ? { type: 'Polygon', coordinates: [[[.5, 52.8], [1.5, 52.8], [1.5, 52.9], [.5, 52.9], [.5, 52.8]]] } : { type: 'Polygon', coordinates: [[[-3, 50], [-2.9, 50], [-2.9, 50.1], [-3, 50]]] }, items = [flood('LONG', 3, NOW), flood('DEVON', 1, NOW), flood('NEW', 2, NOW)], areas = { items: [{ notation: 'LONG', lat: 52.85, long: .6 }, { notation: 'DEVON', lat: 50.05, long: -2.95 }] };
+  await online(feeds(NOW, { floods: { items }, areas, outline: wide }), async (asked) => {
+    const r = await warningsAt(env, BACTON, NOW); assert.deepEqual([ids(r), r.missing], [['ea-LONG-3'], []], 'its middle’s 59 km off'); assert.equal(only(asked, 'DEVON'), 0, 'one that’s nowhere near isn’t read'); assert.equal(only(asked, 'NEW'), 1, 'one that isn’t on the list of areas is');
+    await warningsAt(env, { lat: 52.6, lon: 1.3 }, NOW + MIN); await warningsAt(env, LONDON, NOW + MIN); assert.equal(asked.filter((u) => u.endsWith('/floods')).length, 1); assert.equal(only(asked, '/polygon'), 2, 'nor are those read again'); assert.equal(only(asked, '/floodAreas?'), 1);
+    asked.length = 0; await warningsAt(env, BACTON, NOW + 6 * MIN); assert.equal(only(asked, 'environment.data'), 1, 'and only what’s in force is asked for again');
+  });
+  // (one with nothing drawn is only missing from what’s known where it might reach)
+  await online(feeds(NOW, { floods: { items: [flood('BLANK', 3, NOW)] }, areas: { items: [{ notation: 'BLANK', lat: 52.86, long: 1.4 }] }, outline: () => ({ features: [] }) }), async () => { const e = envWith(); assert.deepEqual((await warningsAt(e, BACTON, NOW)).missing, ['floods']); assert.deepEqual((await warningsAt(e, { lat: 52.2, lon: .9 }, NOW)).missing, []); });
+}));
+test('which of them couldn’t be checked is said', () => quiet(async () => {
+  const said = async (o: Parameters<typeof feeds>[1]) => { let r: unknown; await online(feeds(NOW, o), async () => { const { checked, unread } = await warningsFor(envWith(), LONDON, NOW, 'in'); r = [checked, unread]; }); return r; };
+  assert.deepEqual([await said({}), await said({ floods: undefined }), await said({ uk: undefined })], [[true, undefined], [false, 'floods'], [false, undefined]]);
+}));
 test('one source failing leaves the others, and says so', () => quiet(async () => {
   for (const floods of [undefined, new Response('<p>Sorry</p>'), { error: 'Busy' }, new Response('', { status: 404 })]) await online(feeds(NOW, { floods }), async () => { const r = await warningsAt(envWith(), LONDON, NOW); assert.deepEqual(ids(r), ['ldn-storm', 'ldn-rain']); assert.deepEqual(r.missing, ['floods']); assert.equal(r.uncovered, false); });
   await online(feeds(NOW, { uk: undefined }), async () => { const r = await warningsAt(envWith(), BACTON, NOW); assert.deepEqual(ids(r), ['ea-054FWCBACTN-2']); assert.deepEqual(r.missing, ['meteoalarm:united-kingdom']); });
@@ -72,15 +86,15 @@ test('all failing isn’t none in force', () => quiet(async () => {
 }));
 test('what was in force stands while its source is down, and isn’t asked about again for a minute', () => quiet(async () => {
   const env = envWith(); let up = true; await online((u) => up ? feeds(NOW)(u) : undefined, async (asked) => {
-    await warningsAt(env, LONDON, NOW); up = false; asked.length = 0; const r = await warningsAt(env, LONDON, NOW + 6 * MIN); assert.deepEqual(ids(r), ['ldn-storm', 'ldn-rain']); assert.deepEqual(r.missing, ['meteoalarm:united-kingdom', 'floods'], 'there may be more by now'); assert.equal(asked.length, 2);
-    assert.deepEqual(ids(await warningsAt(env, LONDON, NOW + 6.5 * MIN)), ['ldn-storm', 'ldn-rain']); assert.equal(asked.length, 2); await warningsAt(env, LONDON, NOW + 8 * MIN); assert.equal(asked.length, 4);
+    await warningsAt(env, LONDON, NOW); up = false; asked.length = 0; const r = await warningsAt(env, LONDON, NOW + 6 * MIN); assert.deepEqual(ids(r), ['ldn-storm', 'ldn-rain']); assert.deepEqual(r.missing, [], 'minutes ago is as good as checked'); assert.equal(asked.length, 2);
+    assert.deepEqual(ids(await warningsAt(env, LONDON, NOW + 6.5 * MIN)), ['ldn-storm', 'ldn-rain']); assert.equal(asked.length, 2); await warningsAt(env, LONDON, NOW + 8 * MIN); assert.equal(asked.length, 4); assert.deepEqual((await warningsAt(env, LONDON, NOW + 36 * MIN)).missing, ['meteoalarm:united-kingdom', 'floods'], 'half an hour on, there may be more by now');
     assert.deepEqual(ids(await warningsAt(env, LONDON, NOW + 7 * HOUR)), ['ldn-storm'], 'the one that ran out meanwhile isn’t said'); await assert.rejects(warningsAt(env, LONDON, NOW + 13 * HOUR), /couldn’t be checked/); up = true; assert.deepEqual((await warningsAt(env, LONDON, NOW + 14 * HOUR)).missing, []);
   });
 }));
 test('a source that’s slow doesn’t keep anyone waiting: what it said last will do, and what it says late is kept', () => quiet(async () => {
   let go = () => {}; const env = envWith(), kept: Promise<unknown>[] = [], soon = { ms: 40, later: (p: Promise<unknown>) => { kept.push(p); } }, till = new Promise<void>((ok) => { go = ok; }); await online(feeds(NOW), async (asked) => {
-    await warningsAt(env, BRISTOL, NOW); const quick = globalThis.fetch; globalThis.fetch = (async (u: string) => { if (u.includes('meteoalarm') || u.includes('51.51')) await till; return quick(u); }) as typeof fetch;
-    const r = await warningsAt(env, BRISTOL, NOW + 6 * MIN, { soon }); assert.deepEqual(ids(r), ['brs-wind']); assert.deepEqual(r.missing, ['meteoalarm:united-kingdom'], 'there may be more by now'); await assert.rejects(warningsAt(envWith(), LONDON, NOW, { soon }), /couldn’t be checked/, 'and with nothing from before, that isn’t none');
+    await warningsAt(env, BRISTOL, NOW); const quick = globalThis.fetch; globalThis.fetch = (async (u: string) => { if (u.includes('meteoalarm') || u.endsWith('/floods')) await till; return quick(u); }) as typeof fetch;
+    const r = await warningsAt(env, BRISTOL, NOW + 6 * MIN, { soon }); assert.deepEqual(ids(r), ['brs-wind']); assert.deepEqual(r.missing, [], 'what it said six minutes ago will do'); await assert.rejects(warningsAt(envWith(), LONDON, NOW, { soon }), /couldn’t be checked/, 'and with nothing from before, that isn’t none');
     go(); await Promise.all(kept); asked.length = 0; const after = await warningsAt(env, BRISTOL, NOW + 7 * MIN); assert.deepEqual([ids(after), after.missing, asked], [['brs-wind'], [], []], 'slow isn’t down, so nobody after them is held off');
   });
 }));
@@ -103,7 +117,7 @@ test('a place that no source speaks for is said to be uncovered, and nobody’s 
 });
 test('the same feed is asked once for two places, and only to a kilometre', async () => {
   const env = envWith(); await online(feeds(NOW), async (asked) => {
-    await warningsAt(env, { lat: 51.51234, lon: -.12987 }, NOW); await warningsAt(env, BRISTOL, NOW + MIN); assert.equal(only(asked, 'meteoalarm'), 1); assert.ok(asked.some((u) => u.includes('lat=51.51&long=-0.13&')), asked.join(' ')); assert.ok(asked.every((u) => !/\d\.\d{3}/.test(u)));
+    await warningsAt(env, { lat: 51.51234, lon: -.12987 }, NOW); await warningsAt(env, BRISTOL, NOW + MIN); assert.equal(only(asked, 'meteoalarm'), 1); assert.ok(asked.every((u) => !/51\.|0\.1|-2\.5/.test(u)), 'and neither’s told where anyone is'); assert.ok(asked.every((u) => !/\d\.\d{3}/.test(u)));
     await warningsAt(env, { lat: 51.5149, lon: -.1349 }, NOW + 2 * MIN); assert.equal(asked.length, 3, 'nothing for the same kilometre'); await warningsAt(env, LONDON, NOW + 6 * MIN); assert.equal(only(asked, 'meteoalarm'), 2, 'five minutes on, it is'); assert.deepEqual((await kept(env)).filter((k) => /51\.51\d/.test(k)), []);
   });
   await online(feeds(NOW), async (asked) => { const asking = new Map(), env2 = envWith(); await Promise.all([LONDON, BRISTOL, BACTON].map((s) => warningsAt(env2, s, NOW, { asking }))); assert.equal(only(asked, 'meteoalarm'), 1, 'nor at the same moment, for someone with several'); });
@@ -125,7 +139,7 @@ test('a feed of 5 MB on a stormy day is read in time, and one too big to keep is
 }));
 test('what’s written down when one fails names the source, and never the place', async () => {
   const said: string[] = [], m = mock.method(console, 'error', (s: string) => { said.push(s); }); try { await online(() => undefined, async () => { await assert.rejects(warningsAt(envWith(), BACTON, NOW)); await assert.rejects(warningsAt(envWith(), NEW_YORK, NOW)); }); } finally { m.mock.restore(); }
-  assert.deepEqual(said.map((s) => (JSON.parse(s) as { where: string; status: number }).where).sort(), ['warnings:feed:floods', 'warnings:feed:nws', 'warnings:feed:united-kingdom']); assert.ok(said.every((s) => /"status":503/.test(s) && !/52\.86|40\.71/.test(s)));
+  assert.deepEqual(said.map((s) => (JSON.parse(s) as { where: string; status: number }).where).sort(), ['warnings:feed:floods', 'warnings:feed:nws', 'warnings:feed:united-kingdom', 'warnings:floodareas']); assert.ok(said.every((s) => /"status":503/.test(s) && !/52\.86|40\.71/.test(s)));
 });
 test('weather.warnings: signed out too, with where each covers', async () => {
   await online(feeds(Date.now()), async () => {
