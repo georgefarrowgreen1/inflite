@@ -32,6 +32,11 @@ test('an assistant finds its own way in: 401, the resource, the server, register
   const list = await (await rpc(s, t.access_token, call('tools/list'))).json() as { result: { tools: { name: string }[] } }; assert.deepEqual(list.result.tools.map((x) => x.name), ['read_day']);
   assert.equal((await swap(client, again)).status, 400, 'a code works once');
 });
+test('an app’s name is asked about as it’ll be listed: one line, with nothing unseen in it, and inside its quotes', async () => {
+  const { s, register, request, allow } = app(), client = await register({ client_name: ' Notes\u202e\u200b\n for “Maya” \u2066' }), q = request(client), name = 'Notes for ‘Maya’';
+  assert.equal((await (await s.go(`/v2/apps/ask?request=${encodeURIComponent(q)}`, { headers: s.as('good') })).json() as { name: string }).name, name); await allow(q, ['day:read']); assert.equal((s.asked.find((a) => a.name === 'app.grant')!.call.body as unknown as { name: string }).name, name);
+  const none = await register({ client_name: '\u200b\u2060' }); assert.equal((await (await s.go(`/v2/apps/ask?request=${encodeURIComponent(request(none))}`, { headers: s.as('good') })).json() as { name: string }).name, 'An app');
+});
 test('what’s asked for is checked again when it’s allowed', async () => {
   const { s, register, request, allow } = app(), client = await register(), q = request(client);
   assert.equal(await codeOf(await allow(q, ['money:read'])), 'bad_request'); assert.equal(await codeOf(await allow(q, [])), 'bad_request');

@@ -58,6 +58,8 @@ export function used(w: World, a: Actor | null, route: RouteName) {
   if (a?.via === 'app' || a?.via === 'token') w.wait(send(w, 'access.used', asSystem(a), { body: { access: a.access, route } }).catch((e) => say('a use wasn’t counted', { request: w.request, code: (e as Refused).code })));
 }
 
+/** What an app calls itself, on one line, with nothing in it that can't be seen or that ends the quotes it's shown in: the same where it's asked about as in the list after. */
+const called = (name: string) => name.normalize('NFC').replace(/[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]+/gu, ' ').replace(/[“”"]/g, (q) => q === '“' ? '‘' : '’').replace(/\s+/g, ' ').trim().slice(0, 80) || 'An app';
 /** The request as the library sees it, checked again each time: it's never taken on trust from the page. */
 async function asked(w: World, a: Actor, request: string) {
   const api = need(w).api(w.env); let r: Library.AuthRequest, about: Library.ConsentDescription;
@@ -73,7 +75,7 @@ async function asked(w: World, a: Actor, request: string) {
 export const allow: Special = {
   'app.ask': async (w, a, i) => {
     const { about, wants } = await asked(w, a, i.query.request);
-    return { name: about.clientName.trim().slice(0, 100) || 'An app', site: about.clientDomain ? `https://${about.clientDomain}` : null, scopes: wants, to: about.redirectHost, local: about.redirectIsLoopback, known: !!about.clientDomain };
+    return { name: called(about.clientName), site: about.clientDomain ? `https://${about.clientDomain}` : null, scopes: wants, to: about.redirectHost, local: about.redirectIsLoopback, known: !!about.clientDomain };
   },
   'app.allow': async (w, a, i) => {
     const { api, r, about, wants } = await asked(w, a, i.body.request);
@@ -81,7 +83,7 @@ export const allow: Special = {
     const agreed = [...new Set(i.body.scopes)]; if (!agreed.length) throw new Refused('bad_request', 'Choose at least one thing it may do.', { field: 'scopes' });
     if (agreed.some((s) => !wants.includes(s))) throw new Refused('bad_request', 'That’s more than the app asked for.', { field: 'scopes' });
     const before = (await grants(w, a.account)).filter((g) => g.clientId === r.clientId && g.resource === r.resource);
-    const grant = `if2g_${secret()}`, { access } = await send(w, 'app.grant', { ...a, via: 'system' }, { body: { grant, name: about.clientName.trim().slice(0, 100) || 'An app', scopes: agreed, site: w.own } });
+    const grant = `if2g_${secret()}`, { access } = await send(w, 'app.grant', { ...a, via: 'system' }, { body: { grant, name: called(about.clientName), scopes: agreed, site: w.own } });
     let url: string;
     try { url = (await api.completeAuthorization({ request: r, userId: a.account, metadata: { access } satisfies Kept, scope: agreed, props: { grant } satisfies Props, revokeExistingGrants: false })).redirectTo; }
     catch (e) { await send(w, 'access.end', a, { params: { id: access } }).catch(() => {}); throw e; }
