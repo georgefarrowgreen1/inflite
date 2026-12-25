@@ -2,7 +2,7 @@
 .i-today-hero { position: relative; isolation: isolate; overflow: hidden; display: grid; align-content: end; min-height: 340px; border-radius: var(--r-sheet); background: var(--navy); color: var(--on-navy); }
 .i-today-hero[data-wait] { background: var(--sunk); animation: i-wait 1.4s ease-in-out infinite alternate; }
 .i-today-hero > img { position: absolute; z-index: -2; inset-inline: 0; top: -13%; width: 100%; height: 113%; object-fit: cover; object-position: 50% 40%; opacity: 0; transition: opacity .7s; }
-.i-today-hero > img[data-on] { opacity: 1; } .i-today-hero > img[data-at] { top: 0; height: 100%; object-position: 100% 40%; } .i-today-hero > img[data-at="ride"] { object-position: 62% 50%; }
+.i-today-hero > img[data-on] { opacity: 1; } .i-today-hero > img[data-at] { top: 0; height: 100%; object-position: 66% 20%; } .i-today-hero > img[data-at="ride"] { object-position: 62% 50%; }
 .i-today-rain { position: absolute; z-index: -1; inset: 0; background: var(--falling); animation: i-today-falls .7s linear infinite; }
 @keyframes i-today-falls { to { background-position: -36px 220px; } }
 .i-today-now { padding: 76px var(--s5) var(--s5); background: linear-gradient(transparent, color-mix(in srgb, var(--navy) 56%, transparent) 64px, color-mix(in srgb, var(--navy) 77%, transparent) 112px, color-mix(in srgb, var(--navy) 94%, transparent)); }
