@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
 import { Banner, Button, Field, Preview, Sheet, Stack, Strip, TalkCard, TalkPhotos, Text, Viewer, say, type MenuItem, type StripItem, type ViewItem } from '@inflite/ui';
-import { allOf, chats, drawnOnce, fileOf, openOnce, usePhoto, type Had, type Line, type Put } from '../../chat/index.ts';
+import { allOf, chats, drawnOnce, fileOf, mine, openOnce, usePhoto, type Had, type Line, type Put } from '../../chat/index.ts';
 import { failed, online } from '../../data.ts';
 import { sortOf } from '../../parts/facts.ts';
 import { useNow } from '../../parts/now.ts';
@@ -41,8 +41,9 @@ export function Files({ of, onOpen }: { of: Line; onOpen(file: string): void }) 
 }
 function ToSeeOnce({ of, file: f, onOpen }: { of: Line; file: Had; onOpen: () => void }) {
   const what = nameOf(f.kind), shows = f.kind === 'photo' || f.kind === 'video', left = !f.seen && !f.gone;
+  // (whoever sent it is told it's been seen, whatever's chosen about read receipts: somebody who's turned theirs off is told so before they open it)
   // (one that's gone and was never seen has waited a fortnight, which is as long as InFlite keeps it. One said in the older Chat never came: asking for it there would have been opening it)
-  const detail = f.seen ? undefined : f.gone && of.was ? 'It stayed in the older Chat' : f.gone ? of.mine ? 'Nobody opened it in time, so it’s gone' : 'It wasn’t opened in time, so it’s gone' : of.mine ? 'It goes when they close it' : !shows ? 'It can’t be opened here' : !online.value ? 'It needs a connection to open' : 'It goes when you close it';
+  const detail = f.seen ? undefined : f.gone && of.was ? 'It stayed in the older Chat' : f.gone ? of.mine ? 'Nobody opened it in time, so it’s gone' : 'It wasn’t opened in time, so it’s gone' : of.mine ? 'It goes when they close it' : !shows ? 'It can’t be opened here' : !online.value ? 'It needs a connection to open' : `It goes when you close it${mine.value?.receipts === false ? ', and they’ll see you’ve opened it' : ''}`;
   return <TalkCard glyph={f.kind === 'video' ? 'video' : 'image'} title={f.seen ? `${what}, seen` : `${what}, to see once`} detail={detail} actions={left && !of.mine && shows && <Button disabled={!online.value} onClick={onOpen}>See it</Button>} />;
 }
 /** (it's only had when it's asked for: it may be large, and nothing of it is shown) */
