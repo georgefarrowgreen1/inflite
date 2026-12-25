@@ -316,6 +316,14 @@ export function leaving(was: Row, now: Row): Row {
   if (now.starts === null || (d.location && d.location !== a.location) || (before.length && String(before) !== String(after))) return { ...now, data: JSON.stringify(d) };
   return was.starts === null || was.starts === now.starts ? now : { ...now, data: JSON.stringify({ ...d, leave: iso(ms(leave) + now.starts - was.starts) }) };
 }
+type Dated = Pick<ItemData['task'], 'due' | 'repeat'>;
+/** One put off is for its own day of the month again the next time. Brought forward, or moved to another month of the year, that day would come round while it's
+ *  still the same one, so it's on its new day from now on. */
+function ownDay(d: Dated, was: Dated, zone: string): void {
+  const r = d.repeat, dayOf = (v: string) => v.length > 10 ? dayAt(zone, ms(v)) : v; if (!r?.day || r.day !== was.repeat?.day || !d.due || !was.due) return;
+  const to = dayOf(d.due), from = dayOf(was.due), next = nextDay({ ...r, count: undefined, until: undefined }, to, to);
+  if (r.every === 'year' && to.slice(5, 7) !== from.slice(5, 7) || to < from && next !== null && next <= from) { const { day: _, ...rest } = r; d.repeat = rest; }
+}
 /** The row a patch would leave. Moving only the start keeps the length. */
 export function patched(r: Row, p: Omit<ItemPatch, 'version'>, c: Ctx): Row {
   const n = { ...r }, at = (v: string | null) => v === null ? null : ms(v);
@@ -330,6 +338,7 @@ export function patched(r: Row, p: Omit<ItemPatch, 'version'>, c: Ctx): Row {
     if (r.type === 'document' && p.data.sealed) { if (p.data.body == null) delete d.body; if (p.data.checks == null) delete d.checks; }
     // (the last buy or sale taken off leaves none, unless they say how many there are: that number was only ever what the list came to)
     if (r.type === 'money' && p.data.trades !== undefined && !(d.trades as unknown[] | undefined)?.length && dataOf<'money'>(r).trades?.length) { if (p.data.units === undefined) d.units = 0; if (p.data.each === undefined) delete d.each; }
+    if ((r.type === 'money' || r.type === 'task') && typeof p.data.due === 'string') ownDay(d as Dated, dataOf<'task'>(r), zoneOr(c.actor.zone));
     n.data = JSON.stringify(d);
   }
   // (a day it's left out is named by a time, or all day by its midnight anywhere: made one from the other, it's the same day)

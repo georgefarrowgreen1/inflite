@@ -4,12 +4,12 @@ import { useEffect, useState } from 'preact/hooks';
 import { Button, Field, FileButton, Line, Progress, Select, Sheet, Stack, Text, say } from '@inflite/ui';
 import type { Item } from '@inflite/contract';
 import { did, failed, items, load, me, useRoute, type Change } from '../../data.ts';
-import { take, undoAll, useFolders } from '../../parts/folders.tsx';
+import { allIn, take, undoAll, useFolders } from '../../parts/folders.tsx';
 import type { Doc } from '../../parts/note.ts';
 import { putUp, waitSaid } from '../../parts/uploads.ts';
 import { removedSaid } from '../../parts/removed.ts';
 import { staysWith } from '../../parts/rights.ts';
-import { above, folderOf, isFolder, under, whyStays } from '../../parts/tree.ts';
+import { above, folderOf, isFolder, startsSaid, under, whyStays } from '../../parts/tree.ts';
 import { SpacePick, useSpaces } from '../../parts/where.tsx';
 import { count, listOf, sizeName } from '../../parts/words.ts';
 import { go } from '../../router.ts';
@@ -43,8 +43,10 @@ export function FilesSheet({ files, space: at = 'me', folder: into, onClose }: {
     {!into && <SpacePick value={space} onChange={(s) => { setSpace(s); setFolder(''); }} />}{!into && folders.length > 0 && <Select label="Folder" value={folder} onChange={setFolder} options={[{ value: '', label: 'No folder' }, ...folders.map((f) => ({ value: f.id, label: above(every, f.id).map((x) => x.title).join(' / ') }))]} />}</Stack></Sheet>;
 }
 /** Moves things to a space, and what's in them: a folder's contents, a note's pictures. What someone else added stays where they are. */
-export function ShareSheet({ of, note, onClose, onDone }: { of: Item[]; /** what to know before it's shared */ note?: string; onClose: () => void; onDone?: () => void }) {
+export function ShareSheet({ of, onClose, onDone }: { of: Item[]; onClose: () => void; onDone?: () => void }) {
   const { nameOf, spaces } = useSpaces(), who = me.value?.account ?? '', stays = (i: Item, to: string) => !!staysWith(i, to, spaces, who), sealed = of.filter((i) => i.sealed), can = of.filter((i) => !i.sealed), [space, set] = useState<string>(can.length && can.every((i) => i.space === can[0]!.space) ? can[0]!.space : 'me'), asked = can.filter((i) => i.space !== space), moving = asked.filter((i) => !stays(i, space)), left = asked.filter((i) => stays(i, space)), one = of.length === 1 ? of[0]! : null, folders = can.filter(isFolder).length;
+  const [inside, had] = useState<Item[]>([]); useEffect(() => { let on = true; void Promise.all(of.filter(isFolder).map(allIn)).then((all) => { if (on) had(all.flat()); }, () => {}); return () => { on = false; }; }, [of.map((i) => i.id).join()]);
+  const deep = moving.some(isFolder) ? inside.filter((i) => !stays(i, space) && !moving.some((m) => m.id === i.id)) : [], note = startsSaid([...moving, ...deep]);
   async function move() {
     onClose(); try { const { all, stays } = await take(moving, { space }, spaces); say(`${space === 'me' ? 'Only yours now' : `Shared with ${nameOf(space)}`}${stays}`, all.length ? undoAll(all) : undefined); } catch (e) { say(failed(e).message); } onDone?.();
   }

@@ -10,7 +10,7 @@ import { hrefOf, type Space } from './kinds.ts';
 import { picturesIn, type Doc } from './note.ts';
 import { staysWith } from './rights.ts';
 import { NeedsConnection } from './state.tsx';
-import { above, folderOf, isFolder, placesFor, under } from './tree.ts';
+import { above, folderOf, isFolder, placesFor, startsSaid, under } from './tree.ts';
 import { SpacePick, useSpaces } from './where.tsx';
 import { count } from './words.ts';
 
@@ -55,9 +55,10 @@ export function FolderSheet({ of, onClose, onDone }: { of: Item[]; onClose: () =
     onClose(); try { const { all, stays } = await take(own.filter((i) => (i.data.folder ?? null) !== folder), { folder, ...(space ? { space } : {}) }, spaces); say(`${folder ? `${own.length === 1 && !own[0]!.sealed ? `“${own[0]!.title || 'Untitled'}” is` : own.length === 1 ? 'It’s' : `${count(own.length, 'thing')} are`} in ${name}` : 'Out of the folder'}${stays}`, all.length ? undoAll(all) : undefined); } catch (e) { say(failed(e).message); } onDone?.();
   };
   const about = (f: Doc) => { const up = above(folders, f.data.folder).at(-1), shared = f.space !== 'me', moves = own.some((i) => i.space !== f.space); return [up && `In ${up.title}`, moves ? shared ? `Shared with ${nameOf(f.space)}, so they’ll see it too` : 'Yours alone, so nobody else will see it' : shared && nameOf(f.space)].filter(Boolean).join('. ') || undefined; };
+  const starts = seen.some((f) => f.space !== 'me' && own.some((i) => i.space !== f.space)) ? startsSaid(own.filter((i) => i.space === 'me'), 'Whoever a folder’s shared with') : '';
   if (making) return <FolderNew space={own[0]?.space} onClose={() => make(false)} onDone={(id, space) => { void put(id, space, 'the new folder'); }} />;
   return <Sheet title={`Move ${own.length === 1 ? own[0]!.sealed ? 'it' : `“${own[0]!.title || 'Untitled'}”` : count(own.length, 'thing')} to`} onClose={onClose}><Stack>
-    {sealed && folders.some((f) => f.space !== 'me') && <Banner>Sealed things can only go in a folder that’s yours alone.</Banner>}{!seen.length && <Text tone="mut">{folders.length && own.some(isFolder) ? 'There’s no other folder it can go in. Make one, and it goes straight in.' : 'There are no folders yet. Make one, and it goes straight in.'}</Text>}
+    {sealed && folders.some((f) => f.space !== 'me') && <Banner>Sealed things can only go in a folder that’s yours alone.</Banner>}{starts && <Text>{starts}</Text>}{!seen.length && <Text tone="mut">{folders.length && own.some(isFolder) ? 'There’s no other folder it can go in. Make one, and it goes straight in.' : 'There are no folders yet. Make one, and it goes straight in.'}</Text>}
     {seen.length > MANY && <Field label="Find a folder" type="search" value={q} onInput={find} />}{words && !some.length && <Text size={2} tone="mut" live>No folder has that in its name.</Text>}
     <Rows>{some.map((f) => { const here = now.size === 1 && now.has(f.id); return <Row key={f.id} lead={<Glyph name="folder" />} title={f.title} on={here} detail={about(f)} end={here ? 'It’s here' : undefined} onOpen={() => { void put(f.id, f.space, `“${f.title}”`); }} />; })}
       <Row lead={<Glyph name="plus" />} title="A new folder" onOpen={() => make(true)} />{[...now].some(Boolean) && <Row lead={<Glyph name="library" />} title="No folder" detail="Straight in the Library" onOpen={() => { void put(null); }} />}</Rows></Stack></Sheet>;

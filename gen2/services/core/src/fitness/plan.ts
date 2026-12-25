@@ -8,7 +8,8 @@ import { journalled, commit, contentOf, dataOf, detachQuietly, explain, findAll,
 import { said as line } from '../journal.ts';
 import { cap, count, dateName, dayName, lengthOf, listOf } from '../views/say.ts';
 import { forecast, homeOf, type Forecast } from '../views/weather.ts';
-import { DAY, HOUR, addDays, dayAt, daysFrom, eachDay, offsetAt, startOf, weekday, zoneOr } from '../views/when.ts';
+import { DAY, HOUR, MIN, addDays, dayAt, daysFrom, eachDay, instantOn, offsetAt, startOf, weekday, zoneOr } from '../views/when.ts';
+import { light, type Point } from '../weather/sun.ts';
 import { fitnessHome } from './home.ts';
 import { CHOSEN, added, byHand, dayOfItem, itemOf, keepWas, live, outingOf, placesFor, planId, putRows, rowFor, shapeOf, usualStart, workoutIn, workoutNow, type Kept, type Was } from './kept.ts';
 import { nightsOf } from './nights.ts';
@@ -37,11 +38,15 @@ export const numbersOn = async (nums: Nums, day: string): Promise<Used> => { con
 async function nightsFor(c: Ctx, today: string, from: FitSettings['nights']): Promise<PlanAsk['nights'][number][]> {
   const first = addDays(today, -BACK), all = await nightsOf(c, first, today, from); return [...eachDay(first, addDays(today, 1))].flatMap((d) => { const n = all.on(d); if (!n) return []; const { source, hrv, ...r } = n; return [hrv === undefined || source !== all.source && r.low === undefined ? r : { ...r, hrv }]; });
 }
-/** The forecast as 1.0's sums read one, with which hours are light. */
-export function hoursOf(f: Forecast): { offset: number; hours: { t: number; day: boolean; temp: number; feels?: number; wind: number; gust?: number; dir?: number; pop?: number; rain: number }[] } {
-  const sun = new Map(f.days.map((d) => [d.date, d])); return { offset: f.hours[0] ? offsetAt(f.zone, Date.parse(f.hours[0].at)) / 1000 : 0, hours: f.hours.map((h) => { const t = Date.parse(h.at), d = sun.get(dayAt(f.zone, t)), up = d?.sunrise ? Date.parse(d.sunrise) : 0, down = d?.sunset ? Date.parse(d.sunset) : Infinity; return { t, day: t >= up && t < down, temp: h.temp, ...(h.feels === undefined ? {} : { feels: h.feels }), wind: h.wind, ...(h.gust === undefined ? {} : { gust: h.gust }), ...(h.dir === undefined ? {} : { dir: h.dir }), ...(h.chance === undefined ? {} : { pop: h.chance }), rain: h.rain ? Math.max(.2, h.mm) : 0 }; }) };
+/** The forecast as 1.0's sums read one, with which hours are light there. They take one offset for all of it, so it's the one on the day that's asked about: the clocks may change before then. */
+export function hoursOf(f: Forecast, spot: Point, day: string): { offset: number; hours: { t: number; day: boolean; temp: number; feels?: number; wind: number; gust?: number; dir?: number; pop?: number; rain: number }[] } {
+  const sun = new Map(f.days.map((d) => [d.date, d])); return { offset: offsetAt(f.zone, instantOn(f.zone, day, '12:00')) / 1000, hours: f.hours.map((h) => {
+    // (a day with no sunrise or no sunset is light all day or not at all, so the sun itself is asked)
+    const t = Date.parse(h.at), d = sun.get(dayAt(f.zone, t)), lit = d?.sunrise && d.sunset ? t >= Date.parse(d.sunrise) && t < Date.parse(d.sunset) : light(t + 30 * MIN, spot); return { t, day: lit, temp: h.temp, ...(h.feels === undefined ? {} : { feels: h.feels }), wind: h.wind, ...(h.gust === undefined ? {} : { gust: h.gust }), ...(h.dir === undefined ? {} : { dir: h.dir }), ...(h.chance === undefined ? {} : { pop: h.chance }), rain: h.rain ? Math.max(.2, h.mm) : 0 };
+  }) };
 }
-export const wetOf = async (c: Ctx): Promise<string[]> => { try { const home = await homeOf(c.env, c.actor, +c.now); return home ? Object.keys(wetDays(hoursOf(await forecast(c.env, home, +c.now, 'held')))) : []; } catch { return []; } };
+/** The wet days ahead at home, each by its own clock. */
+export const wetOf = async (c: Ctx): Promise<string[]> => { try { const home = await homeOf(c.env, c.actor, +c.now); if (!home) return []; const f = await forecast(c.env, home, +c.now, 'held'); const days = new Map<string, Forecast['hours']>(); for (const h of f.hours) { const d = dayAt(f.zone, Date.parse(h.at)); days.set(d, [...days.get(d) ?? [], h]); } return [...days].filter(([d, hours]) => wetDays(hoursOf({ ...f, hours }, home, d))[d]).map(([d]) => d); } catch { return []; } };
 /** What they've done, each on the day it was for them, with the load it has here. `of`: which of it, for what isn't to be seen yet. */
 export async function doneOf(db: D1Database, me: string, zone: string, today: string, of = 'i.deleted IS NULL'): Promise<Act[]> {
   const { results } = await db.prepare(`SELECT a.item AS id, i.title AS name, a.start, a.day, a.sport, a.indoor, a.load, a.seconds, a.sums FROM fit_activities a JOIN items i ON i.id = a.item WHERE a.account = ?1 AND a.day BETWEEN ?2 AND ?3 AND ${of}`).bind(me, addDays(today, -BACK), today).all<{ id: string; name: string; start: number; day: string; sport: Sport; indoor: number; load: number; seconds: number; sums: string }>();

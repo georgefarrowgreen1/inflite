@@ -1,7 +1,7 @@
 // What Ask makes of what's typed, against a small life with the clock held still (./ask-world.ts): what it answers, what it
 // proposes, and what it leaves alone. Each line of SAID is one thing typed and everything that comes of it, in words.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { join } from 'node:path';
-import { NewItem } from '@inflite/contract';
+import { NewItem, type Item } from '@inflite/contract'; import { addDays } from '../src/parts/words.ts';
 import { answer, find } from '../src/screens/ask/answers.ts'; import { evidence } from '../src/screens/ask/engine.ts'; import { helpersOf } from '../src/screens/ask/hive.ts';
 import { editable, edited, propose, proposedBy, receiptOf, revise, revised, shown, type Planned } from '../src/screens/ask/planner.ts'; import { understand, type Intent } from '../src/screens/ask/read.ts'; import type { Answer, Records, Step } from '../src/screens/ask/records.ts'; import { readWhen, type Clock } from '../src/screens/ask/when.ts';
 import { HOSTILE, TODAY, ZONE, clock, hostile, made, records, things } from './ask-world.ts';
@@ -372,6 +372,17 @@ test('new mail is what people have written, with the newest of theirs, however m
 test('a question goes nowhere it needn’t', async () => {
   const log: string[] = [], q = async (s: string) => { log.length = 0; await comes(s, records({ log })); return [...log]; };
   assert.deepEqual(await q('what’s on tomorrow?'), ['days']); assert.ok(!(await q('what’s Tom’s phone number')).some((x) => x.startsWith('search'))); assert.deepEqual((await q('boiler warranty')), ['search:boiler warranty']); assert.deepEqual(await q('what’s 12 x 14'), []); assert.deepEqual(await q('remember that I ride on Sundays'), []);
+});
+const on = (n: number) => addDays(TODAY, n);
+test('what subscriptions come to is what Money says they do, and what’s to come in isn’t a bill', async () => {
+  const cash = (id: string, data: object): Item => ({ ...made.music!, id, title: id, data: { currency: 'GBP', ...data } }) as Item, sub = (id: string, amount: number, repeat?: object) => cash(id, { kind: 'subscription', amount, due: on(4), ...(repeat ? { repeat: { interval: 1, ...repeat } } : {}) }), says = (...all: Item[]) => comes('how much are my subscriptions', records({ things: all }));
+  assert.equal(await says(sub('Veg box', -1200, { every: 'week', on: [2, 5] })), '1 subscription, about £104.36 a month.', 'twice a week is taken twice'); assert.equal(await says(sub('Music', -1099, { every: 'month' }), sub('Papers', -500)), '2 subscriptions, £10.99 a month. One doesn’t say how often, so it isn’t in that.'); assert.equal(await says(sub('Papers', -500)), '1 subscription. One doesn’t say how often.');
+  const r = records({ things: [cash('Water', { kind: 'bill', amount: -4210, due: on(2) }), cash('Rent from Tom', { kind: 'bill', amount: 50000, due: on(1) })] }); assert.match(await comes('bills', r), /^1 bill due, £42\.10\. It’s Water, /);
+});
+test('a session that’s only for a day is planned, until its day has gone or it’s done', async () => {
+  const at = (id: string, n: number, data: object = {}): Item => ({ ...made.long!, id, title: id, starts: undefined, ends: undefined, allDay: on(n), data: { sport: 'ride', planned: true, minutes: 60, ...data } }) as Item, week = (planned: Item[], done: Item[] = []): Records => ({ ...records(), week: async (from) => ({ days: Array.from({ length: 7 }, (_, i) => { const date = addDays(from, i), of = (all: Item[]) => all.filter((x) => x.allDay === date); return { date, planned: of(planned), done: of(done), sessions: [] }; }) }) as unknown as Awaited<ReturnType<Records['week']>> });
+  assert.match(await comes('how far have I ridden this week', week([at('Tempo', 1)])), /^No rides this week yet\. Tempo is planned tomorrow\.$/); const gone = at('Easy', -1), did = at('Hills', 0, { done: true }); assert.match(await comes('how is my training this week', week([gone, did, at('Tempo', 1)], [did])), /1 more is planned\.$/);
+  const plans = (n: number) => comes('Plan Saturday around a long ride', records({ things: [at('Long ride', n, { minutes: 180 })] })); assert.equal(await plans(5), 'move-session 09:00: Long ride, 3 hours. Dry until 14:00.', 'a day planned round a ride uses the one the week has, and gives it a time'); assert.equal(await plans(6), 'move-session 09:00: Long ride, 3 hours, moved from Sunday 27 December. Dry until 14:00.');
 });
 test('with no connection, from what the device has', async () => {
   const r = records({ offline: true }); assert.equal(await comes('what’s on on Thursday', r), 'Thursday 24 December: Dentist at 09:30.'); assert.match(await comes('boiler', r), /on this device match/); assert.match(await comes('zebra', r), /when you’re online/); assert.equal((await plan('remind me to call Nan at four', r)).steps.length, 1);
