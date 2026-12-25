@@ -74,6 +74,15 @@ export function radarFiles(out, { from = join(root, 'packages/radar/src') } = {}
 }
 
 /** `entry`: another way in, for tests that need to reach what the app is made of. */
+/** esbuild leaves a file with nothing in it where all that two others shared was left out, and has both ask for it. It isn't kept or asked for: a site may not serve an empty one, and what asks for it wouldn't start. */
+function noEmpty(outputs) {
+  const none = Object.keys(outputs).filter((f) => f.endsWith('.js') && !outputs[f].bytes); if (!none.length) return;
+  for (const [f, o] of Object.entries(outputs)) if (f.endsWith('.js') && o.imports.some((i) => none.includes(i.path))) {
+    let text = readFileSync(join(root, f), 'utf8'); for (const e of none) text = text.replace(new RegExp(`import\\s*"\\./${e.split('/').pop().replaceAll('.', '\\.')}";?\\n?`, 'g'), '');
+    for (const e of none) if (text.includes(e.split('/').pop())) throw new Error(`${f} still asks for ${e}, which is empty`); writeFileSync(join(root, f), text); o.imports = o.imports.filter((i) => !none.includes(i.path));
+  }
+  for (const e of none) { rmSync(join(root, e), { force: true }); delete outputs[e]; }
+}
 export async function run({ out = PUBLIC, quick = false, alone = false, entry: start = 'app/src/main.tsx', say = console.log } = {}) {
   mkdirSync(dirname(out), { recursive: true }); const tmp = mkdtempSync(join(dirname(out), '.public-')), assets = join(tmp, 'assets'); mkdirSync(assets);
   try {
@@ -89,6 +98,7 @@ export async function run({ out = PUBLIC, quick = false, alone = false, entry: s
       define: { ...node, INFLITE_ALONE: JSON.stringify(only), INFLITE_VERSION: JSON.stringify(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version), INFLITE_RADAR: JSON.stringify(map), INFLITE_FIT_WORK: JSON.stringify(`/${relative(tmp, join(root, worker))}`), ASTRA_FILES: JSON.stringify(JSON.stringify(made)) },
     });
     const js = await scripts(''), by = Object.fromEntries(await Promise.all(Object.keys(ALONE).map(async (id) => [id, await scripts(id)])));
+    for (const x of [js, ...Object.values(by)]) noEmpty(x.metafile.outputs);
     const css = await build({ stdin: styles(), bundle: true, minify: !quick, outfile: join(assets, 'ui.css'), entryNames: '[name]-[hash]', write: false, logLevel: 'error' });
     const named = (name, ext, text) => { const f = `/assets/${name}-${eight(text)}.${ext}`; writeFileSync(join(tmp, f), text); return f; };
     const style = named('ui', 'css', css.outputFiles[0].text), src = join(root, 'app/public'), read = (f) => readFileSync(join(src, f), 'utf8');

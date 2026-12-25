@@ -4,6 +4,7 @@ import { after, before, test } from 'node:test'; import assert from 'node:assert
 import type { Browser, Page } from 'playwright'; import { launch } from '../../tools/browser.mjs'; import { offers } from '../../app/src/parts/palette-list.ts';
 import { WIDE, device, join } from './people.ts'; import { outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts';
 import type {} from './hands.ts';
+import { untilIn } from './until.ts';
 
 let s: Stack, b: Browser, c: Scene; const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
 before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', outside }), launch()]); c = await scene(s, b, { open: ['maya'] }); c.maya.device.context.setDefaultTimeout(15_000); }, { timeout: 180_000 });
@@ -40,7 +41,7 @@ test('something’s added where they are, with its name filled in, and asked in 
   const p = await at('/people'); await open(p); await p.keyboard.type('add a to-do oil the gate'); await chosen(p, 'Add a to-do: “oil the gate”'); await p.keyboard.press('Enter'); const adds = p.getByRole('dialog', { name: 'New to-do' }); await adds.waitFor(); assert.equal(await adds.getByLabel('What is there to do?').inputValue(), 'oil the gate');
   // (one sheet at a time: the key does nothing over this one, which has something in it)
   await p.keyboard.press('Control+k'); await p.waitForTimeout(150); assert.equal(await p.getByRole('dialog').count(), 1); await adds.getByRole('button', { name: 'Add', exact: true }).click(); await p.getByText('“oil the gate” is added').waitFor(); assert.equal(await path(p), '/people');
-  await p.waitForFunction(async () => (await hands.data.items.all((i) => i.title === 'oil the gate')).length === 1); await open(p); await p.keyboard.type('what’s on tomorrow?'); await chosen(p, 'Ask “what’s on tomorrow?”'); await p.keyboard.press('Enter'); await p.waitForFunction(() => location.pathname === '/ask'); await p.locator('#main').getByText('what’s on tomorrow?').first().waitFor({ timeout: 20_000 }); await p.locator('#main').getByRole('group', { name: 'Answer' }).waitFor({ timeout: 20_000 }); await p.close();
+  await untilIn(p, async () => (await hands.data.items.all((i) => i.title === 'oil the gate')).length === 1); await open(p); await p.keyboard.type('what’s on tomorrow?'); await chosen(p, 'Ask “what’s on tomorrow?”'); await p.keyboard.press('Enter'); await p.waitForFunction(() => location.pathname === '/ask'); await p.locator('#main').getByText('what’s on tomorrow?').first().waitFor({ timeout: 20_000 }); await p.locator('#main').getByRole('group', { name: 'Answer' }).waitFor({ timeout: 20_000 }); await p.close();
 });
 test('what’s typed before it’s come is kept for it, and isn’t taken for one of the page’s own keys', { timeout: 60_000 }, async () => {
   const p = await at('/mail'); await p.locator('#main a[href^="/mail/"]').first().waitFor(); await p.route(/\/assets\/palette-/, async (r) => { await new Promise((ok) => setTimeout(ok, 600)); await r.continue(); }); await c.maya.device.context.route(/\/assets\/palette-/, async (r) => { await new Promise((ok) => setTimeout(ok, 600)); await r.continue(); });
