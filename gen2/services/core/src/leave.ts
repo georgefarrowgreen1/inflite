@@ -85,7 +85,7 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
       ...rides.also, ...roads.also, db.prepare('DELETE FROM found WHERE rowid IN (SELECT n FROM items WHERE space = ?1)').bind(me), db.prepare('DELETE FROM items WHERE space = ?1').bind(me),
       db.prepare('DELETE FROM ties WHERE account = ?1 OR other = ?1').bind(me),
       // (what others in a space see of what they did stays, without their name)
-      db.prepare('DELETE FROM journal WHERE space = ?1').bind(me), db.prepare("UPDATE journal SET who = 'Someone who has left', account = '', before = NULL, after = NULL, say = 'Changed something' WHERE account = ?1").bind(me),
+      db.prepare('DELETE FROM journal WHERE space = ?1').bind(me), db.prepare("UPDATE journal SET who = 'Someone who has left', account = '', before = NULL, after = NULL, why = NULL, say = 'Changed something' WHERE account = ?1").bind(me),
       ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_remove(${k}, '$.because') WHERE instr(${k}, ?1)`).bind(me)),
       db.prepare("UPDATE items SET because = NULL WHERE json_extract(because, '$.who') = ?1").bind(me),
       db.prepare(`UPDATE items SET data = ${unvoted('data')} WHERE type = 'event' AND json_extract(data, '$.poll') IS NOT NULL AND instr(data, ?1)`).bind(me),

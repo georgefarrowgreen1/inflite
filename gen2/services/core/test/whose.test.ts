@@ -42,6 +42,10 @@ test('taken out of a space, it’s told there by the name it had, and a space’
   await plan([{ id: 'a', do: 'change', say: 'x', target: cake.id, patch: { version: 1, title: 'Marzipan', space: 'me' } }]); assert.match(await told(maya), /Moved “Cake” from Home/); assert.doesNotMatch(await told(maya), /Marzipan/); assert.equal((await core.ok(ada, 'items.get', { params: { id: cake.id } })).item.title, 'Marzipan');
   const bins = await make(ada, 'Bins'); assert.equal(code(await move(ada, bins, 'spc_club')), 'ok'); assert.match(await told(tom), /Moved “Bins” from another space to Club/);
 });
+test('once someone’s account goes, the reasons for what they did go with their name', async () => {
+  const { core, db } = await stage(), { plan } = await core.ok(tom, 'plans.make', { body: { title: 'Ring the clinic', steps: [{ id: 'a', do: 'create', say: 'Add the clinic, about my knee', item: { type: 'task', title: 'Clinic', space: 'spc_home', data: {} } }] }, key: 'k-1' }); await core.ok(tom, 'plans.approve', { params: { id: plan.id } });
+  const told = async () => JSON.stringify((await db.prepare("SELECT who, why, say FROM journal WHERE did <> 'said'").all()).results); assert.match(await told(), /knee/); await core.ok(inside(tom), 'core.remove'); assert.deepEqual(JSON.parse(await told()), [{ who: 'Someone who has left', why: null, say: 'Changed something' }]);
+});
 test('undo and putting back leave whose it is alone', async () => {
   const { core, db, make, gone } = await stage(), x = await make(tom, 'Boiler'), y = await make(tom, 'Bins');
   const e = await core.ok(ada, 'items.change', { params: { id: x.id }, body: { version: 1, title: 'Boiler!' } }), d = await core.ok(ada, 'items.remove', { params: { id: y.id }, query: { version: 1 } }); await gone(tom, 'spc_home', ada);
