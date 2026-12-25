@@ -6,8 +6,10 @@
 .i-ask-turn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .i-ask-foot { scroll-margin-block-end: calc(172px + env(safe-area-inset-bottom)); }
 @media (min-width: 700px) { .i-ask-foot { scroll-margin-block-end: 96px; } }
-.i-ask-head { display: grid; justify-items: center; text-align: center; gap: var(--s2); }
-.i-ask-head p { max-width: 42ch; color: var(--mut); text-wrap: balance; }
+.i-ask-head { display: grid; justify-items: center; align-content: center; text-align: center; gap: var(--s5); }
+#main:has(> .i-ask-room[data-open]) { --round: calc(116px + env(safe-area-inset-top) + env(safe-area-inset-bottom)); display: flex; flex-direction: column; min-height: calc(100dvh - var(--round)); } @media (min-width: 700px) { #main:has(> .i-ask-room[data-open]) { --round: 60px; } }
+.i-ask-room[data-open] { flex: 1; display: flex; flex-direction: column; } .i-ask-room[data-open] > .i-ask-head { flex: 1; } .i-ask-room[data-open] > .i-ask-box { margin-block-start: 0; }
+.i-ask-try { max-width: 22ch; min-height: var(--tap); padding: var(--s2); border: 0; border-radius: var(--r-card); background: none; color: var(--ink); font: inherit; font-size: var(--t5); font-weight: 650; letter-spacing: -.02em; line-height: 1.25; cursor: pointer; } .i-ask-try .i-typed > span { align-self: start; text-align: center; text-wrap: balance; } .i-ask-try:focus-visible { outline: 3px solid var(--focus); }
 .i-ask-box { position: sticky; z-index: 6; bottom: 0; margin-top: var(--s4); padding-block: var(--s4) calc(92px + env(safe-area-inset-bottom)); margin-block-end: calc(-92px - env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--ground) var(--s4)); }
 @media (min-width: 700px) { .i-ask-box { padding-block-end: var(--s6); margin-block-end: calc(-1 * var(--s7)); } }
 /* (there the list scrolls by itself, and what sticks stops at its padding) */

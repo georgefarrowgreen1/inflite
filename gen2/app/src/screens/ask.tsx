@@ -1,17 +1,19 @@
 // Ask: one box for finding, asking and planning. What's typed is understood on this device (./ask/read.ts) and comes to one
 // of: a place to go, an answer from someone's own records (./ask/answers.ts), a plan that waits for a yes
 // (./ask/planner.ts), or what was found. Nothing here sends what was typed anywhere but Search and the plan itself.
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { AskBox, AskHead, AskThread, AskTurn, Banner, Button, Label, Line, Message, Orb, RoundButton, Row, Rows, Say, Stack, Text, Title, Waiting, say, type MenuItem } from '@inflite/ui';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { AskBox, AskHead, AskRoom, AskThread, AskTry, AskTurn, Banner, Button, Line, Message, Orb, RoundButton, Row, Rows, Say, Stack, Text, Title, Waiting, say, type MenuItem } from '@inflite/ui';
 import { call, failed, me, online, refresh, useRoute } from '../data.ts';
 import { besideNow, go, useBeside, useTitle, type ScreenProps } from '../router.ts';
+import { asks } from '../parts/asks.ts';
+import { hourAt } from '../parts/hellos.ts';
 import { KeyHint } from '../parts/key-hint.tsx';
+import { nowHere } from '../parts/now.ts';
 import { Me } from '../parts/me.tsx';
 import { approve, undoPlan } from '../parts/acts.tsx';
 import { Failed, Gone } from '../parts/state.tsx';
-import { count } from '../parts/words.ts';
 import { canHear, hive } from './ask/hive.ts';
-import { engine, look } from './ask/engine.ts';
+import { look } from './ask/engine.ts';
 import { OfferCard, OfferWaiting } from './ask/offer.tsx';
 import { Behind, DevicePage, EarlierPage, MemoryPage, Unlock } from './ask/pages.tsx';
 import { again, ask, doOffer, drop, keepFact, lookBack, past, patch, patchOffer, reopen, replace, startAfresh, stop, talk, undoOffer, without, type Offer, type Turn } from './ask/talk.ts';
@@ -19,7 +21,7 @@ import { followed } from './ask/leave-out.ts';
 import { proposedBy } from './ask/planner.ts';
 import type { Plan, Step } from './ask/records.ts';
 
-const PAGES = { earlier: ['Earlier', EarlierPage], memory: ['What Ask remembers', MemoryPage], device: ['On this device', DevicePage] } as const, onDevice = () => `Hive, on this ${/iPhone|Android.+Mobile/.test(navigator.userAgent) ? 'phone' : 'device'}`;
+const PAGES = { earlier: ['Earlier', EarlierPage], memory: ['What Ask remembers', MemoryPage], device: ['On this device', DevicePage] } as const;
 export default function Ask(p: ScreenProps) { return p.pane ? <Behind plans={useWaiting() ?? []} /> : <Asking {...p} />; }
 const useWaiting = () => { const r = useRoute('plans.list', {}); return r.data ? r.data.plans.filter((p) => p.state === 'proposed') : r.waiting ? undefined : []; };
 function Asking({ params }: ScreenProps) {
@@ -28,23 +30,20 @@ function Asking({ params }: ScreenProps) {
   const waits = useWaiting(), was = past.value, own = new Set([params.plan, ...talk.value.turns.map((t) => t.offer?.id)]), some = !!waits?.some((p) => !own.has(p.id)) || (Array.isArray(was) && was.some((p) => p.id !== talk.value.id)); useEffect(() => { void lookBack(); }, []); useBeside(params.id === 'earlier' ? null : some ? '/ask/earlier' : !waits || was === null ? undefined : null);
   const who = me.value, id = params.id ?? '', page = id in PAGES ? id as keyof typeof PAGES : '', name = page ? PAGES[page][0] : 'Ask'; useTitle(name); if (!who) return null; const Of = page && PAGES[page][1];
   const sections: MenuItem[] = [{ label: 'Ask', href: '/ask', on: !page }, ...(talk.value.turns.length ? [{ label: 'New conversation', onPick: () => { startAfresh(); go('/ask'); } }] : []), ...(Object.keys(PAGES) as (keyof typeof PAGES)[]).map((p) => ({ label: PAGES[p][0], href: `/ask/${p}`, on: p === page }))];
-  return <><Title title={name} detail={page ? undefined : onDevice()} sections={sections} end={<Me />} />{Of ? <Of /> : params.plan ? <OnePlan key={params.plan} id={params.plan} /> : <Talking id={id} />}</>;
+  return <><Title title={name} sections={sections} end={<Me />} />{Of ? <Of /> : params.plan ? <OnePlan key={params.plan} id={params.plan} /> : <Talking id={id} />}</>;
 }
 
 /* ---- a conversation ---- */
-const TRY = ['What’s on tomorrow?', 'When am I free this week?', 'Will it be dry on Saturday?', 'Plan Saturday around a long ride and dinner at seven'];
 function Talking({ id }: { id: string }) {
-  const t = talk.value, [text, write] = useState(''), [gone, lost] = useState(false), [front, bring] = useState(''), busy = t.turns.some((x) => x.busy), last = t.turns.at(-1); useEffect(() => { lost(false); if (id) void reopen(id).then((ok) => lost(!ok)); }, [id]);
+  const t = talk.value, [text, write] = useState(''), [gone, lost] = useState(false), [front, bring] = useState(''), busy = t.turns.some((x) => x.busy), last = t.turns.at(-1), tries = useMemo(() => { const { now, zone } = nowHere(); return asks(hourAt(now, zone)); }, [t.id]); useEffect(() => { void look(); }, []); useEffect(() => { lost(false); if (id) void reopen(id).then((ok) => lost(!ok)); }, [id]);
   const send = (words: string) => { write(''); void ask(words); }, open = t.turns.filter((x) => x.offer?.state === 'open' || x.offer?.state === 'busy'), now = open.find((x) => x.id === front) ?? open.at(-1) ?? (last?.offer?.state === 'done' ? last : undefined); if (gone) return <Gone what="That conversation" href="/ask" back="Go to Ask" />; if (id && t.id !== id) return <Waiting />;
-  return <><Orb size="large" busy={busy} />{!t.turns.length ? <Start onAsk={send} /> : <AskThread label="Your conversation with Ask" last={`${last?.id} ${last?.busy ?? 'done'} ${last?.offer?.state ?? ''}`}>{t.turns.map((x) => <OneTurn key={x.id} of={x} front={x === now} onFront={() => bring(x.id)} onAsk={send} />)}</AskThread>}
-    <AskBox><Say label="Ask Hive" placeholder="Ask, find or plan" value={text} onInput={write} onSend={() => send(text)} busy={busy} quiet={!!now} end={<Voice onHeard={(w) => write(text ? `${text} ${w}` : w)} />} /></AskBox></>;
+  return <AskRoom open={!t.turns.length}><AskHead><Orb size="large" busy={busy} />{!t.turns.length && <><AskTry lines={tries} onAsk={send} /><KeyHint /></>}</AskHead>{!t.turns.length ? <Waits /> : <AskThread label="Your conversation with Ask" last={`${last?.id} ${last?.busy ?? 'done'} ${last?.offer?.state ?? ''}`}>{t.turns.map((x) => <OneTurn key={x.id} of={x} front={x === now} onFront={() => bring(x.id)} onAsk={send} />)}</AskThread>}
+    <AskBox><Say label="Ask Hive" placeholder="Ask anything" value={text} onInput={write} onSend={() => send(text)} busy={busy} quiet={!!now || !text.trim()} end={<Voice onHeard={(w) => write(text ? `${text} ${w}` : w)} />} /></AskBox></AskRoom>;
 }
-function Start({ onAsk }: { onAsk: (words: string) => void }) {
-  const waits = useWaiting(), plans = besideNow() ? [] : waits ?? [], [every, show] = useState(false), e = engine.value; useEffect(() => { void look(); }, []);
-  return <Stack gap={4}><AskHead><Text>Find something, ask about your day, or say what you’d like done. Nothing changes until you approve it.</Text></AskHead>
-    {plans.length > 0 && <div><Label>Waiting for you</Label><Rows>{plans.slice(0, every ? 50 : 4).map((p) => <Row key={p.id} title={p.title} detail={`${count(p.steps.length, 'step')}. ${proposedBy(p)}`} href={`/ask/plan/${p.id}`} />)}{!every && plans.length > 4 && <Row title={`All ${plans.length} plans`} onOpen={() => show(true)} />}</Rows></div>}
-    <div><Label>Try</Label><Rows>{TRY.map((x) => <Row key={x} wrap title={x} onOpen={() => onAsk(x)} />)}</Rows></div>
-    {e?.state === 'off' && <Rows><Row wrap title="Answers in a sentence" detail={`A model for this device can put what’s found into words. ${e.size}, and it stays here.`} href="/ask/device" /></Rows>}<KeyHint /></Stack>;
+/** What's waiting for a yes, in a line over the box. Where there's room it's beside this. */
+function Waits() {
+  const plans = useWaiting(), [every, show] = useState(false); if (besideNow() || !plans?.length) return null; const all = every || plans.length === 1;
+  return <Rows>{all ? plans.map((p) => <Row key={p.id} title={p.title} detail="Waiting for you" href={`/ask/plan/${p.id}`} />) : <Row title={`${plans.length} plans`} detail="Waiting for you" onOpen={() => show(true)} />}</Rows>;
 }
 function OneTurn({ of: t, front, onFront, onAsk }: { of: Turn; front: boolean; onFront: () => void; onAsk: (words: string) => void }) {
   const a = t.answer, o = t.offer, none = !a && !o && !t.busy && !t.wrong && !t.before;

@@ -1,6 +1,7 @@
 // Ask: a conversation that follows what's new, and a place that takes the cursor when what was in it has changed.
 import type { ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { Typed } from './lakeside.tsx';
 
 type Kids = { children?: ComponentChildren };
 /** What's been asked and what came of it. `last` changes when there's something new to see, which is then brought above the box. */
@@ -15,7 +16,11 @@ export function AskTurn({ now = '', label, children }: Kids & { now?: string; la
   useLayoutEffect(() => { if (was.current === now) return; was.current = now; const at = document.activeElement; if (!at || at === document.body || box.current?.contains(at)) box.current?.focus({ preventScroll: true }); }, [now]);
   return <div class="i-ask-turn" ref={box} tabIndex={-1} role="group" aria-label={label}>{children}</div>;
 }
-/** The orb over it, with what it's for. */
+/** All of it. `open`: nothing's been asked yet, so it fills the screen, with the orb in the middle and the box at the foot. */
+export const AskRoom = ({ open, children }: Kids & { open?: boolean }) => <div class="i-ask-room" data-open={open || undefined}>{children}</div>;
+/** The orb over it. */
 export const AskHead = ({ children }: Kids) => <div class="i-ask-head">{children}</div>;
+/** What could be asked, typed out one after another. Pressed, it's that one that's asked. */
+export function AskTry({ lines, onAsk }: { lines: string[]; onAsk: (line: string) => void }) { const [line, set] = useState(lines[0] ?? ''); return <button type="button" class="i-ask-try" onClick={() => onAsk(line)}><span class="i-sr">Ask: {line}</span><Typed lines={lines} onLine={set} /></button>; }
 /** Holds the box at the foot, with what scrolls behind it hidden rather than showing through beside the dock. */
 export const AskBox = ({ children }: Kids) => <div class="i-ask-box">{children}</div>;

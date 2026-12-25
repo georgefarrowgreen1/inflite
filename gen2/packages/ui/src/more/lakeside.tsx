@@ -15,7 +15,7 @@ export function Lakeside({ src, light, children }: { src?: string; light: string
 
 /** Each of `lines` typed out, left a while and taken away again, for as long as they're only looking: whatever they press, it stops with the whole of one there. With less motion there's just the first.
  *  It's only to look at, so what's read out is said beside it. As much room as the longest needs is kept from the start, and each word is where it will be, so nothing moves. The cursor's the end of what's typed, and not something put over it, which Safari leaves behind. */
-export function Typed({ lines }: { lines: string[] }) {
+export function Typed({ lines, onLine }: { lines: string[]; /** hears which it's come to */ onLine?: (line: string) => void }) {
   const [at, set] = useState({ i: 0, n: 0, on: true }), line = lines[at.i] ?? lines[0] ?? '', all = [...line], most = lines.reduce((a, b) => b.length > a.length ? b : a, '');
   useEffect(() => {
     let i = 0, n = 0, away = false, t: ReturnType<typeof setTimeout> | undefined; const long = () => [...lines[i] ?? ''].length;
@@ -28,5 +28,6 @@ export function Typed({ lines }: { lines: string[] }) {
     };
     set({ i, n, on: true }); t = setTimeout(next, 500); addEventListener('pointerdown', stop, true); addEventListener('keydown', stop, true); return over;
   }, [lines.join('\n')]);
+  useEffect(() => { onLine?.(line); }, [line]);
   return <span class="i-typed" aria-hidden="true"><span>{most}</span><span><b data-on={at.on || undefined} data-wait={at.n === 0 || at.n === all.length || undefined}>{all.slice(0, at.n).join('')}</b><span>{all.slice(at.n).join('')}</span></span></span>;
 }

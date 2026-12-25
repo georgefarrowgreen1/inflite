@@ -3,7 +3,7 @@
 // remembers, a model on this device (stood in for by two small workers), and no connection.
 import { after, before, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, rmSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 import type { Browser, Page } from 'playwright'; import type { Item } from '@inflite/contract'; import { launch } from '../../tools/browser.mjs'; import { look, still } from '../../tools/shots.mjs';
-import { addDays, instantOn } from '../../app/src/parts/words.ts'; import { SATURDAY, ZONE, outside, scene, type Scene, type Someone } from './scene.ts'; import { stack, type Stack } from './stack.ts';
+import { addDays, instantOn } from '../../app/src/parts/words.ts'; import { ASKS } from '../../app/src/parts/asks.ts'; import { SATURDAY, ZONE, outside, scene, type Scene, type Someone } from './scene.ts'; import { stack, type Stack } from './stack.ts';
 
 let s: Stack, b: Browser, c: Scene, p: Page, t: Page; const out = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), 'ask-'));
 before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', outside }), launch()]); c = await scene(s, b); p = c.maya.device.page; t = c.tom.device.page; for (const x of [c.maya, c.tom, c.ada]) x.device.context.setDefaultTimeout(10_000); });
@@ -25,6 +25,14 @@ test('one request, three apps, and one tap puts it all back', { timeout: 90_000 
   const ride = (await all(tom, 'activity')).find((i) => i.title === 'Long ride'); assert.equal(ride?.starts, instantOn(ZONE, SATURDAY, '09:00')); assert.ok(ride.because, 'the ride says why it’s there'); const [letter] = await until(drafts, (x) => x.length === 1); assert.equal(letter!.subject.length > 0, true);
   await t.evaluate((id) => hands.router.go(`/mail/${id}`), letter!.id); await t.getByText('Dinner at seven on Saturday?').first().waitFor(); await t.goBack(); await press(t, 'Undo all'); await t.getByText('Everything it did has been put back.').waitFor();
   assert.deepEqual({ ride: (await all(tom, 'activity')).length, task: (await all(tom, 'task')).length }, before); await until(drafts, (x) => !x.length);
+});
+
+test('nothing asked yet: things it could be asked are typed out, and pressing one asks it; what’s waiting is one line', { timeout: 60_000 }, async () => {
+  await open(p); const one = p.locator('.i-ask-try'), said = await one.locator('.i-sr').textContent(); assert.match(said!, /^Ask: \S/); assert.deepEqual(await look(p, 'start', out), []); assert.ok(await p.evaluate(() => { const list = document.querySelector('.i-list')!; return Math.max(document.documentElement.scrollHeight - innerHeight, getComputedStyle(list).overflowY === 'auto' ? list.scrollHeight - list.clientHeight : 0) <= 1; }), 'it all fits, with nothing to scroll');
+  await one.click(); await p.locator('.i-msg[data-me]').waitFor(); assert.equal(await one.count(), 0); const asked = await p.locator('.i-msg[data-me]').innerText(); assert.ok(ASKS.some((x) => asked.includes(x[0])), asked);
+  const size = p.viewportSize()!, made = await Promise.all(['Water the ferns', 'Sweep the yard'].map((title) => c.maya.ok('plans.make', '/v2/plans', { method: 'POST', body: { title, steps: [{ id: 's1', do: 'create', say: title, app: 'core', item: { type: 'task', title, data: {} } }] } })));
+  const n = (await c.maya.ok('plans.list', '/v2/plans')).plans.filter((x) => x.state === 'proposed').length; await p.setViewportSize({ width: 390, height: 844 }); await open(p); await p.getByRole('button', { name: new RegExp(`^${n} plans`) }).click(); await p.getByRole('link', { name: /^Water the ferns/ }).waitFor(); await p.getByRole('link', { name: /^Sweep the yard/ }).waitFor(); assert.deepEqual(await look(p, 'start-waiting', out), []);
+  for (const m of made) await c.maya.ok('plans.dismiss', `/v2/plans/${m.plan.id}/dismiss`, { method: 'POST' }); await p.setViewportSize(size);
 });
 
 test('a plan is put right before it’s approved, and part of it can be left out', { timeout: 60_000 }, async () => {
@@ -73,7 +81,7 @@ test('a plan that something else put forward says who, and is approved from its 
   const note = (await c.maya.ok('items.get', `/v2/items/${c.ids.note}`)).item, other = await propose({ title: 'Buy milk', steps: [{ id: 'a', do: 'change', say: 'Add milk to your list', target: note.id, patch: { version: note.version, space: c.ids.home } }] }); await open(p, `/ask/plan/${other.id}`);
   await p.getByText(`Change “${note.title}”: move it from your own things to Home, where everyone in it can see it.`).waitFor(); await p.getByText('In its own words: “Buy milk”, “Add milk to your list”').waitFor(); assert.deepEqual(await look(p, 'from-an-app', out), []); await press(p, 'Change'); await press(p, 'Throw it away'); await p.getByText('It’s been thrown away.').waitFor();
   const plan = await propose({ title: 'Tidy the week', asked: 'Tidy my week', steps: [{ id: 'a', do: 'create', say: 'Remind you to sort the shed.', item: { type: 'task', title: 'Sort the shed', data: {} } }] });
-  await open(p); await p.getByRole('link', { name: 'Add “Sort the shed”' }).click(); await p.getByText('Asked for by an app you’ve let in: “Tidy my week”.').waitFor(); await press(p, 'Approve'); await p.getByText('Done. One thing changed.').waitFor(); assert.ok((await all(c.maya, 'task')).some((i) => i.title === 'Sort the shed')); await press(p, 'Undo'); await p.getByText('Everything it did has been put back.').waitFor();
+  await open(p); await p.getByRole('button', { name: /^\d plans/ }).click(); await p.getByRole('link', { name: 'Add “Sort the shed”' }).click(); await p.getByText('Asked for by an app you’ve let in: “Tidy my week”.').waitFor(); await press(p, 'Approve'); await p.getByText('Done. One thing changed.').waitFor(); assert.ok((await all(c.maya, 'task')).some((i) => i.title === 'Sort the shed')); await press(p, 'Undo'); await p.getByText('Everything it did has been put back.').waitFor();
   await open(p, `/ask/plan/${plan.id}`); await p.getByText('Everything it did has been put back.').waitFor(); await open(p, `/ask/plan/${c.ids.plan}`); await p.getByText(`You asked: “${EXAMPLE}”`).waitFor(); assert.deepEqual(await look(p, 'waiting', out), []); await open(p, '/ask/plan/pln_nothing'); await p.getByText('That plan isn’t here').waitFor();
 });
 
