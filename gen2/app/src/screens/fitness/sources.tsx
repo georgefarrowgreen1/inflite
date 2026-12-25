@@ -4,13 +4,13 @@ import type { ComponentType } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Fitness, FitSettings } from '@inflite/contract';
 import { Banner, Beside, Button, Card, Empty, Label, Progress, Row, Rows, Select, Stack, Text, Waiting } from '@inflite/ui';
-import { load, online, useRoute } from '../../data.ts'; import { useTitle, type ScreenProps } from '../../router.ts';
-import { Trouble, useLatest } from '../../parts/doing.tsx'; import { useNow } from '../../parts/now.ts'; import { Failed, NeedsConnection, Older } from '../../parts/state.tsx';
+import { load, me, online, useRoute } from '../../data.ts'; import { useTitle, type ScreenProps } from '../../router.ts';
+import { offeredTo } from '../../parts/getting-in.ts'; import { Trouble, useLatest } from '../../parts/doing.tsx'; import { useNow } from '../../parts/now.ts'; import { Failed, NeedsConnection, Older } from '../../parts/state.tsx';
 import { choose, useTold } from './source-reads.ts'; import { NIGHTS, historyOf, placeSaid, placesOf, wrongSaid, type Connection, type Told } from './sources-said.ts'; import { Top } from './top.tsx';
 
 type Adds = ComponentType<{ onClose: () => void }>;
 const Sources: ComponentType<ScreenProps> = () => {
-  useTitle('Where it comes from'); const of = useRoute('connections.list', {}, { fresh: 60e3 }), fit = useRoute('fitness.get', {}).data, told = useTold(true), { now, zone } = useNow(), [Add, set] = useState<Adds | null>(null), all = of.data && placesOf(of.data.connections);
+  useTitle('Where it comes from'); const of = useRoute('connections.list', {}, { fresh: 60e3 }), fit = useRoute('fitness.get', {}).data, told = useTold(true), { now, zone } = useNow(), [Add, set] = useState<Adds | null>(null), all = of.data && placesOf(offeredTo(of.data.connections, me.value?.role));
   const add = () => { void load(() => import('./add.tsx')).then((m) => { if (m.AddFiles) set(() => m.AddFiles as Adds); }, () => {}); };
   return <Stack gap={4}><Top />{!all ? of.error && !of.waiting ? <Failed error={of.error} what="Where it comes from" onRetry={() => { void of.refresh(); }} /> : <Waiting lines={5} label="Loading where it comes from" />
     : <><Older of={of} />{!all.on.length ? <None of={all.off} soon={all.soon} add={add} count={fit?.count ?? 0} /> : <>
@@ -25,7 +25,7 @@ const Places = ({ label, of, say }: { label: string; of: Connection[]; say: (c: 
 const Files = ({ add }: { add: () => void }) => <div><Label>Files</Label><Rows><Row wrap title="Add files" detail="FIT, GPX or TCX, from a watch, a bike computer or another app" onOpen={add} /></Rows></div>;
 /** Nothing's connected. What's in it already came from files, or was recorded here. */
 function None({ of, soon, add, count: n }: { of: Connection[]; soon: Connection[]; add: () => void; count: number }) {
-  return <><Empty title="Bring your training in" action={<Stack gap={2}>{of.map((c, i) => <Button key={c.id} wide kind={i ? undefined : 'go'} href={`/settings/connections/${c.id}`}>{`Connect ${c.name}`}</Button>)}<Button wide kind={of.length ? undefined : 'go'} onClick={add}>Add files</Button></Stack>}>{of[0]?.id === 'garmin' ? 'Garmin has your recordings and your sleep, so it’s a good one to start with. What you’ve done before comes too, and nothing’s changed there.' : 'What you’ve done before comes too, and nothing’s changed there.'}</Empty>
+  return <><Empty title="Bring your training in" action={<Stack gap={2}>{of.map((c, i) => <Button key={c.id} wide kind={i ? undefined : 'go'} href={`/settings/connections/${c.id}`}>{`Connect ${c.name}`}</Button>)}<Button wide kind={of.length ? undefined : 'go'} onClick={add}>Add files</Button></Stack>}>{of[0]?.id === 'garmin' ? 'Garmin has your recordings and your sleep, so it’s a good one to start with. What you’ve done before comes too, and nothing’s changed there.' : of.length ? 'What you’ve done before comes too, and nothing’s changed there.' : 'From a watch, a bike computer or another app, as FIT, GPX or TCX files.'}</Empty>
     {n > 0 && <Text size={2} tone="mut">What’s here already came from files, or was recorded here.</Text>}<Places label="Waiting on someone else" of={soon} say={(c) => c.note ?? c.gives} /></>;
 }
 function History({ on, fit }: { on: Connection[]; fit: Fitness }) {

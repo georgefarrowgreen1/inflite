@@ -92,6 +92,12 @@ const STATES: State[] = [
 for (const [name, path, over, words, then] of STATES) test(`${name}: what it says, and how it looks`, { timeout: 60_000 }, async () => {
   const x = await pretend(b, m, path, over); try { await then?.(x.p); for (const w of words) await x.p.getByText(w).filter({ visible: true }).first().waitFor(); if (!words.length) await x.p.waitForTimeout(400); assert.deepEqual((await look(x.p, `state-${name}`, out, { big: true, long: true })).filter((w) => words.length || !/still loading/.test(w)), []); assert.deepEqual(x.errors, []); } finally { await x.close(); }
 });
+test('a guest, who can’t connect anything, is offered their files instead', { timeout: 60_000 }, async () => {
+  const x = await pretend(b, m, '/fitness/sources', { ...links(garmin({ state: 'off', lastSync: undefined }), strava(), health(), wahoo), ...has({ count: 0 }), 'me.get': { ...usual()['me.get'] as object, role: 'guest' } }); try {
+    await x.p.getByRole('button', { name: 'Add files' }).waitFor(); assert.equal(await x.p.getByText(/Connect (Garmin|Apple Health)/).count(), 0);
+    await x.go('/fitness/you'); await x.p.getByRole('link', { name: 'Add files' }).waitFor(); assert.equal(await x.p.getByText('Connect a watch or an app').count(), 0); assert.deepEqual(x.errors, []);
+  } finally { await x.close(); }
+});
 test('what’s suggested is used, or not now: which is kept to until it has moved', { timeout: 60_000 }, async () => {
   let value = 255; const x = await pretend(b, m, '/fitness/numbers', { 'fitness.numbers': () => ({ ...known, suggest: { what: 'ftp', value, say: `About ${value} W.` } }), 'fitness.number.set': { ...known, redone: 14 } }); try {
     await x.p.getByRole('button', { name: 'Not now' }).click(); await x.p.getByText('About 255 W.').waitFor({ state: 'detached' }); const again = async (v: number) => { value = v; await x.p.reload(); await x.p.getByText('Since 4 October').waitFor(); await x.p.waitForTimeout(300); return x.p.getByText(/^About/).count(); }; assert.equal(await again(255), 0); assert.equal(await again(258), 0); assert.equal(await again(262), 1);

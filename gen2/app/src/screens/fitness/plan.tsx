@@ -8,7 +8,7 @@ import type { FitBrief, Fitness } from '@inflite/contract';
 import { changes } from '../../data.ts'; import { at as where, go, type ScreenProps } from '../../router.ts';
 import { sizeOf, usedOf } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { Failed, More, Older } from '../../parts/state.tsx'; import { Turning, useStay } from '../../parts/weeks.tsx';
 import { addDays, cap, count, dateName, dayAt, dayName, daysFrom, dayShort, monthName, timeAt, weekdayName } from '../../parts/words.ts';
-import { DoneRow, Small, Start } from './bits.tsx'; import { Asked, carry, menuOf, useSpots, type Ask, type Of } from './change.tsx'; import { bothOf, useDone, useFitness, useForm, usePlan, useTraining, waits } from './reads.ts'; import { Top } from './top.tsx';
+import { DoneRow, Small, Start, ofLine } from './bits.tsx'; import { Asked, carry, menuOf, useSpots, type Ask } from './change.tsx'; import { bothOf, useDone, useFitness, useForm, usePlan, useTraining, waits } from './reads.ts'; import { Top } from './top.tsx';
 import { askedDay, fitsSaid, headSaid, lightSaid, linesOf, loadOf, matchSaid, minutesOf, mondayOf, monthLoad, planWeeks, spotsOf, weekDetail, weekName, weeksChart, type FullDay, type Line as Entry, type Spot, type Week } from './week.ts';
 
 const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], VIEWS = [{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }] as const;
@@ -38,7 +38,6 @@ function TheWeek({ w, f, day, open, zone }: { w: Week; f: Fitness; day?: string;
     <WeekDays onMove={(id, to) => { const l = find(id); if (l) carry(ofLine(l), to, spots, open, today); }}>{days.map((d) => <ADay key={d.date} d={d} f={f} open={open} race={f.race?.day === d.date ? f.race.name : null} />)}</WeekDays></Stack></div>;
 }
 /** A session as it is on this device now: where its item says, not where InFlite last did. */
-const ofLine = ({ item: i, it }: Entry): Of => ({ id: i.id, day: i.allDay ?? it?.day ?? (i.starts ?? '').slice(0, 10), starts: i.starts ?? null, sport: i.data.sport as Of['sport'], workout: it?.workout ?? { id: i.id, sport: i.data.sport as Of['sport'], kind: '', name: i.title, about: '', steps: [] }, is: it?.is ?? { minutes: i.data.minutes ?? 60, load: i.data.load ?? 0, intensity: 0, hard: false } });
 function ADay({ d, f, open, race }: { d: FullDay; f: Fitness; open: (a: Ask) => void; race: string | null }) {
   const { today, zone } = useNow(), first = d.date === today && d.lines.find((l) => l.state === 'ahead')?.id;
   return <WeekDay name={d.date === today ? 'Today' : weekdayName(d.date)} date={dateName(d.date, today)} day={d.date} on={d.date === today}>{race && <Text strong>{race}</Text>}{d.lines.map((l) => <AnEntry key={l.id} l={l} day={d.date} f={f} open={open} zone={zone} today={today} start={l.id === first} />)}{!d.lines.length && !race && <Text size={2} tone="mut">{d.date < today ? 'Nothing recorded' : f.settings.plan.is === 'none' ? 'Nothing planned' : 'Rest'}</Text>}</WeekDay>;

@@ -9,7 +9,7 @@ import { DoneRow } from './bits.tsx'; import { Part } from './going.tsx'; import
 const You: ComponentType<ScreenProps> = () => {
   useTitle('You'); const who = me.value, { today } = useNow(), f = useFitness(), t = useRoute('fitness.totals', {}), row = rowSaid(t.data, today), none = f.data?.count === 0;
   return <Stack><Top on="you" />{who && <WhoHead id={who.account} name={who.name} src={faceOf(who.account)}>{f.data && <Text size={2} tone="mut">{sinceSaid(f.data.count, f.data.first, today)}</Text>}{row && <Text size={2} strong>{row}</Text>}</WhoHead>}
-    <Beside side={<Numbers today={today} />}>{none ? <Empty title="What you do adds up here" action={<Line><Button kind="go" href="/fitness/sources">Connect a watch or an app</Button><Button href="/fitness/record">Record one now</Button></Line>}>Your distance, climbing and time, by week, month and year.</Empty> : <><Totals of={t} today={today} /><Newest /></>}</Beside></Stack>;
+    <Beside side={<Numbers today={today} />}>{none ? <Empty title="What you do adds up here" action={<Line><Button kind="go" href="/fitness/sources">{me.value?.role === 'guest' ? 'Add files' : 'Connect a watch or an app'}</Button><Button href="/fitness/record">Record one now</Button></Line>}>Your distance, climbing and time, by week, month and year.</Empty> : <><Totals of={t} today={today} /><Newest /></>}</Beside></Stack>;
 };
 export default You;
 

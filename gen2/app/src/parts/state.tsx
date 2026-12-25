@@ -36,7 +36,7 @@ export function Ready<T>({ of, what, part, lines, empty, none, children }: { of:
 /** Over an answer from before, when the last try at a newer one failed. (With no connection the shell has said so already.) */
 export function Older({ of, part }: { of: Read<unknown>; part?: string }) {
   const { now, zone } = useNow(), is = useWrong(of.error, part), again = <Button onClick={() => { void of.refresh(); }}>Try again</Button>;
-  return !of.error ? null : <Banner action={is?.down ? <Line>{again}<Button kind="plain" href="/status">See what’s happening</Button></Line> : again}>{`${of.error.message}${of.at ? ` This is from ${inWords(ago(of.at, now, zone))}.` : ''}${is?.down ? ' InFlite knows about this.' : ''}`}</Banner>;
+  return !of.error || of.error.code === 'offline' && !online.value ? null : <Banner action={is?.down ? <Line>{again}<Button kind="plain" href="/status">See what’s happening</Button></Line> : again}>{`${of.error.message}${of.at ? ` This is from ${inWords(ago(of.at, now, zone))}.` : ''}${is?.down ? ' InFlite knows about this.' : ''}`}</Banner>;
 }
 const inWords = (s: string) => /^\d\d:\d\d$/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1);
 /** Sources that couldn't be read, so that a short day never looks like an empty one. */

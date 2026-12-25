@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Arrows, Button, Empty, Field, Figure, Figures, Grid, Hidden, Label, Menu, Row, Rows, Select, Sheet, Stack, Text, Tile, Waiting, say } from '@inflite/ui';
 import { ListBeside } from '@inflite/ui/more/effort.tsx'; import type { AnswerOf, FitBrief } from '@inflite/contract';
-import { failed, load, online } from '../../data.ts'; import { go, useTitle, type ScreenProps } from '../../router.ts';
+import { failed, load, me, online } from '../../data.ts'; import { go, useTitle, type ScreenProps } from '../../router.ts';
 import { isOpen } from '../../parts/item.tsx'; import { useNow } from '../../parts/now.ts'; import { useSettled } from '../../parts/pick.tsx';
 import { again as tryAgain, copyOf, letGo, saving, type Saving } from '../../parts/rides.ts'; import { Failed, More, NoMatch, Older } from '../../parts/state.tsx'; import { dayAt } from '../../parts/words.ts';
 import { AddByHand, AddFiles } from './add.tsx'; import { asNow, byHandHere, remember, useDone, useServices, useSettings, useShared, type Filter } from './asked.ts';
@@ -52,7 +52,7 @@ function Bringing({ n }: { n: number }) { const on = useServices(true)?.on.filte
 /** The first thing anyone sees here. */
 function Nothing({ onFile }: { onFile: () => void }) {
   const s = useServices(true), on = s?.on ?? [], off = s?.off.slice(0, 2) ?? [];
-  return <Empty title="Nothing here yet" action={<Stack gap={2}>{off.map((c, i) => <Button key={c.id} wide kind={!i && !on.length ? 'go' : undefined} href="/fitness/sources">{`Connect ${c.name}`}</Button>)}<Button wide glyph="file" onClick={onFile}>Add a file</Button><Button wide glyph="record" href="/fitness/record">Record one</Button></Stack>}>{on.length ? `What you do comes here from ${on.map((c) => c.name).join(' and ')}, soon after you’ve finished.` : 'What you ride, run and swim comes here by itself from a watch or a bike computer.'}</Empty>;
+  return <Empty title="Nothing here yet" action={<Stack gap={2}>{off.map((c, i) => <Button key={c.id} wide kind={!i && !on.length ? 'go' : undefined} href="/fitness/sources">{`Connect ${c.name}`}</Button>)}<Button wide glyph="file" onClick={onFile}>Add a file</Button><Button wide glyph="record" href="/fitness/record">Record one</Button></Stack>}>{on.length ? `What you do comes here from ${on.map((c) => c.name).join(' and ')}, soon after you’ve finished.` : me.value?.role === 'guest' ? 'What you ride, run and swim is kept here.' : 'What you ride, run and swim comes here by itself from a watch or a bike computer.'}</Empty>;
 }
 /** Finished here, and not in InFlite. It opens as any other does; a file isn't known for what it is until InFlite has read it. */
 function Sending({ of: s, zone, today }: { of: Saving; zone: string; today: string }) {

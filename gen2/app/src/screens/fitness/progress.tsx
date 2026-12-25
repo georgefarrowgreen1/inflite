@@ -3,7 +3,7 @@
 import { useState } from 'preact/hooks';
 import type { AnswerOf, YearReview } from '@inflite/contract';
 import { Beside, Button, Card, Choice, Empty, Figure, Figures, HeatDays, Label, Line, ReadChart, Row, Rows, Stack, Text, Thing, useNarrow, type GlyphName } from '@inflite/ui';
-import { useRoute } from '../../data.ts'; import { at } from '../../router.ts';
+import { me, useRoute } from '../../data.ts'; import { at } from '../../router.ts';
 import { useNow } from '../../parts/now.ts'; import { Ready } from '../../parts/state.tsx'; import { addDays } from '../../parts/words.ts';
 import { HowFar, Part, length, useDated, useGoing, useSports } from './going.tsx';
 import { againstSaid, chartOf, doorsOf, heatOf, heatSaid, inForce, monthsAgainst, nightPoints, nightSaid, nightsKnown, raceSaid, spanOf, storyOf, tilesOf, type Got, type Length, type Measured } from './says.ts';
@@ -13,7 +13,7 @@ export default function Progress() {
   const { today } = useNow(), over = length.value, fit = useRoute('fitness.get', {}), got = useGoing('all', over, true), year = useGoing('all', '12m'), sports = useSports();
   // (what's shown may still be the length before this one, for as long as this one takes)
   const shown = got.of && 'query' in got.of ? (['6w', '3m', '6m', '12m'] as const).find((l) => spanOf(l, addDays(got.of!.query.to, -1)).from === got.of!.query.from) ?? over : over, doors = doorsOf({ got: got.data, records: sports.by[sports.sports[0] ?? 'ride'].data, today, sports: sports.sports });
-  if (fit.data && !fit.data.count && !got.data?.days.length) return <Stack><Top on="progress" /><Empty title="Nothing to go on yet" action={<Line><Button kind="go" href="/fitness/sources">Connect a watch or an app</Button><Button href="/fitness/numbers">Your numbers</Button></Line>}>After a ride or a run or two, this says how your fitness is changing and what’s helping. Bring in what you’ve done already, and it can say so today.</Empty></Stack>;
+  if (fit.data && !fit.data.count && !got.data?.days.length) return <Stack><Top on="progress" /><Empty title="Nothing to go on yet" action={<Line><Button kind="go" href="/fitness/sources">{me.value?.role === 'guest' ? 'Add files' : 'Connect a watch or an app'}</Button><Button href="/fitness/numbers">Your numbers</Button></Line>}>After a ride or a run or two, this says how your fitness is changing and what’s helping. Bring in what you’ve done already, and it can say so today.</Empty></Stack>;
   return <Stack><Top on="progress" /><Beside side={<>
     <div><Label>Look closer</Label><Rows>{doors.map((d) => <Row key={d.href} wrap title={d.title} detail={d.detail} href={d.href} on={isAt(d.href)} />)}</Rows></div>
     <Nights today={today} /><Against today={today} /></>}>

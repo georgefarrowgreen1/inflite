@@ -3,9 +3,11 @@ import { Button, Line, RouteLine, Row, Shape, Text, Tile } from '@inflite/ui';
 import type { FitBrief, Session } from '@inflite/contract';
 import { me } from '../../data.ts'; import { useNow } from '../../parts/now.ts'; import { drawnOf, hardSaid, levelsFor, sizeOf, type Used } from '../../parts/fit/workout.ts';
 import { timeAt } from '../../parts/words.ts';
-import { useAstra } from './reads.ts'; import { briefSaid, markOf } from './week.ts';
+import { useAstra } from './reads.ts'; import { briefSaid, markOf, type Line as Entry } from './week.ts';
 
 type Of = Pick<Session, 'id' | 'day' | 'starts' | 'sport' | 'workout' | 'is'>;
+/** What's in the diary, as a session is. One they put there themselves has no workout, so it's only a name and a length. */
+export const ofLine = ({ item: i, it }: Entry): Of => ({ id: i.id, day: i.allDay ?? it?.day ?? (i.starts ?? '').slice(0, 10), starts: i.starts ?? null, sport: i.data.sport as Of['sport'], workout: it?.workout ?? { id: i.id, sport: i.data.sport as Of['sport'], kind: '', name: i.title, about: '', steps: [] }, is: it?.is ?? { minutes: i.data.minutes ?? 60, load: i.data.load ?? 0, intensity: 0, hard: false } });
 /** "18:00, 1 h 5 min, load 74" */
 export const whenSize = (s: Of, zone: string) => [s.starts && timeAt(zone, s.starts), sizeOf(s.is, s.sport)].filter(Boolean).join(', ');
 export const Small = ({ of, n }: { of: Pick<Session, 'workout'>; n: Used }) => of.workout.sport === 'strength' ? null : <Shape small label={`The shape of ${of.workout.name}`} steps={drawnOf(of.workout, n)} />;

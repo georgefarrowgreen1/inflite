@@ -25,8 +25,8 @@ import { go, type ScreenProps } from '../router.ts';
 
 type Them = Extract<Item, { type: 'person' }>;
 export default function Person({ params }: ScreenProps) {
-  const of = useRoute('people.get', { params: { id: params.id! } }), { data } = of; if (of.error?.code === 'not_found' && !data) return <Gone what="This person" href="/people" back="Go to People" />;
-  return <Ready of={of} what="Their page" lines={5}>{(d) => d.person.type !== 'person' ? <Gone what="This person" href="/people" back="Go to People" /> : <Whole them={d.person} plans={d.plans} shared={d.shared} before={d.activity} birthday={d.birthday} elsewhere={d.elsewhere} like={d.like} gen1={d.gen1} />}</Ready>;
+  const of = useRoute('people.get', { params: { id: params.id! } }), { data } = of; if (of.error?.code === 'not_found' && !data) return <Gone what="This person" href="/people" back="Go to People" why="They may have been removed, or they aren’t shared with you any more." />;
+  return <Ready of={of} what="Their page" lines={5}>{(d) => d.person.type !== 'person' ? <Gone what="This person" href="/people" back="Go to People" why="They may have been removed, or they aren’t shared with you any more." /> : <Whole them={d.person} plans={d.plans} shared={d.shared} before={d.activity} birthday={d.birthday} elsewhere={d.elsewhere} like={d.like} gen1={d.gen1} />}</Ready>;
 }
 type Got = { them: Them; plans: Parameters<typeof ItemRow>[0]['of'][]; shared: Parameters<typeof ItemRow>[0]['of'][]; before: Parameters<typeof ItemRow>[0]['of'][]; birthday: { date: string; turns?: number } | null; elsewhere?: { space: string; emails: string[]; phones: string[]; address?: string }[]; like?: { id: string; name: string; goesBy: string; shares: string[] }; gen1?: string };
 function Whole({ them, plans, shared, before, birthday, elsewhere = [], like, gen1 }: Got) {

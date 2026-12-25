@@ -4,10 +4,10 @@ import { useState } from 'preact/hooks';
 import { Banner, Beside, Button, Card, Checklist, Choice, Figure, Figures, Fold, Label, Line, Progress, ReadChart, Row, Rows, Scale, Stack, Text, Waiting, WeekStrip, minutesSaid, say, type Step } from '@inflite/ui';
 import type { AnswerOf, Check, FitBrief, Fitness, Session } from '@inflite/contract';
 import { changes, me, online } from '../../data.ts'; import type { ScreenProps } from '../../router.ts';
-import { linksOf } from '../../parts/getting-in.ts'; import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx'; import { FELT_ENDS, usedOf } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { Failed, NeedsConnection, Older } from '../../parts/state.tsx';
+import { linksOf, offeredTo } from '../../parts/getting-in.ts'; import { Trouble, useDoing, useLatest } from '../../parts/doing.tsx'; import { FELT_ENDS, usedOf } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { Failed, NeedsConnection, Older } from '../../parts/state.tsx';
 import { addDays, cap, count, dateName, dayName, daysFrom, distance, listOf, timeAt, weekdayName } from '../../parts/words.ts';
-import { DoneRow, Large, OlderAstra, Start, whenSize } from './bits.tsx'; import { Asked, type Ask } from './change.tsx'; import { felt, move, tell, useBests, useFitness, useForm, useLately, useSources, useTraining, waits } from './reads.ts'; import { Left } from './left.tsx'; import { Offered } from './offered.tsx'; import { Top } from './top.tsx';
-import { asNow, bestSaid, comingSaid, formSaid, lateOf, linesOf, load, matchSaid, mondayOf, nextSaid, nightSaid, sendSaid, signed, sinceSaid, stateSaid, stoppedOf, stripOf, todayOf, trainers, weekSums } from './week.ts';
+import { DoneRow, Large, OlderAstra, Start, ofLine, whenSize } from './bits.tsx'; import { Asked, type Ask } from './change.tsx'; import { felt, move, tell, useBests, useFitness, useForm, useLately, useSources, useTraining, waits } from './reads.ts'; import { Left } from './left.tsx'; import { Offered } from './offered.tsx'; import { Top } from './top.tsx';
+import { asNow, bestSaid, comingSaid, formSaid, lateOf, linesOf, load, matchSaid, mondayOf, nextSaid, nightSaid, sendSaid, signed, sinceSaid, stateSaid, stoppedOf, stripOf, todayOf, trainers, weekSums, type Line as Entry } from './week.ts';
 
 type Connections = AnswerOf<'connections.list'>['connections'];
 const Overview: ComponentType<ScreenProps> = () => {
@@ -15,12 +15,12 @@ const Overview: ComponentType<ScreenProps> = () => {
   const plan = w.data?.plan, detail = plan ? `${plan.name}${plan.week && plan.of ? `, week ${plan.week} of ${plan.of}` : ''}` : undefined;
   if (!d) return <Stack gap={4}><Top on="today" />{f.error && !f.waiting ? <Failed error={f.error} what="Your training" onRetry={() => { void f.refresh(); }} /> : <Beside side={<><Waiting lines={4} label="Loading your form" /><Waiting lines={3} label="Loading what you did lately" /></>}><Waiting lines={5} label="Loading today" /><Waiting lines={4} label="Loading your week" /></Beside>}</Stack>;
   // (nothing connected, planned or recorded: the ways to begin are the whole of the page. They stay until something's come in, each ticked once it's done)
-  const on = all ? trainers(all).on.length > 0 : false, week = w.data ? linesOf(w.data, zone, today, changes.value) : [], done = lately.data && lateOf(lately.data.activities, week, zone, Infinity), late = done?.slice(0, 3), began = d.count > 0 || !!late?.length, plain = d.settings.plan.is === 'none', nothing = !began && plain && !on && !d.next && !d.today.session, coming = all && comingSaid(all, d.count, d.waiting), stopped = all ? stoppedOf(all) : [];
+  const on = all ? trainers(all).on.length > 0 : false, week = w.data ? linesOf(w.data, zone, today, changes.value) : [], done = lately.data && lateOf(lately.data.activities, week, zone, Infinity), late = done?.slice(0, 3), began = d.count > 0 || !!late?.length, plain = d.settings.plan.is === 'none', own = week.find((x) => x.date === today)?.lines.filter((l) => l.state === 'ahead' && !l.it) ?? [], nothing = !began && plain && !on && !d.next && !d.today.session && !own.length, coming = all && comingSaid(all, d.count, d.waiting), stopped = all ? stoppedOf(all) : [];
   const begin = !began && <Begin from={all} on={on} plan={!plain} ready={(!!all || !!sources.error) && !lately.waiting && !w.waiting} />;
   return <Stack gap={4}><Top on="today" detail={detail} /><Older of={f} /><Left /><Offered />
     {stopped.map((s) => <Banner key={s.id} action={<Button href={`/settings/connections/${s.id}`}>{s.todo}</Button>}>{s.say}</Banner>)}{coming && <Banner>{coming}</Banner>}
     {nothing ? begin : <Beside side={<><Form f={d} today={today} /><NextRace race={d.race} today={today} /><Lately of={lately} all={late} /><Sources of={all} /></>}>
-      <Stack gap={4}><Today f={d} done={done} sources={all} open={open} />{begin}{f.data!.today.day === today && <HowYouAre f={d} />}
+      <Stack gap={4}><Today f={d} own={own} done={done} sources={all} open={open} />{begin}{f.data!.today.day === today && <HowYouAre f={d} />}
         <TheWeek w={w} race={d.race} today={today} /></Stack></Beside>}
     <Asked ask={ask} onClose={() => open(null)} /></Stack>;
 };
@@ -30,12 +30,12 @@ export default Overview;
 function Begin({ from, on, plan, ready }: { from?: Connections; on: boolean; plan: boolean; ready: boolean }) {
   if (!ready) return <Waiting lines={4} />; const step = (id: string, title: string, detail: string, href: string, done?: boolean): Step => ({ id, title, detail, href, state: done ? 'done' : undefined });
   // (one that can't be connected here yet isn't offered)
-  const names = from ? Object.values(trainers(linksOf(from, false))).flat().map((c) => c.name) : [];
-  return <Checklist title="Your training, in one place" detail="Any of these is enough to begin with." items={[step('bring', 'Bring in what you’ve done', `From ${names.length ? names.join(', ') : 'a watch or an app you use'}, or files you have`, '/fitness/sources', on), step('plan', 'Say when you can train', 'InFlite makes a plan that fits your week, and changes it as you go', '/fitness/plan/new', plan), step('record', 'Record one now', 'With this phone or computer, and any sensors you have', '/fitness/record')]} />;
+  const names = from ? Object.values(trainers(offeredTo(linksOf(from, false), me.value?.role))).flat().map((c) => c.name) : [];
+  return <Checklist title="Your training, in one place" detail="Any of these is enough to begin with." items={[step('bring', 'Bring in what you’ve done', me.value?.role === 'guest' ? 'From files you have' : `From ${names.length ? names.join(', ') : 'a watch or an app you use'}, or files you have`, '/fitness/sources', on), step('plan', 'Say when you can train', 'InFlite makes a plan that fits your week, and changes it as you go', '/fitness/plan/new', plan), step('record', 'Record one now', 'With this phone or computer, and any sensors you have', '/fitness/record')]} />;
 }
 
 /* ---- today ---- */
-function Today({ f, done, sources, open }: { f: Fitness; done?: FitBrief[]; sources?: Connections; open: (a: Ask) => void }) {
+function Today({ f, own, done, sources, open }: { f: Fitness; /** what they put in today themselves, and haven't done */ own: Entry[]; done?: FitBrief[]; sources?: Connections; open: (a: Ask) => void }) {
   const { zone, today, now } = useNow(), t = todayOf(f), n = usedOf(f.numbers), said = nextSaid(f.next, today);
   if (t.is === 'session') {
     const s = t.session, best = f.today.best && Date.parse(f.today.best.to) > now ? f.today.best : null, at = best && timeAt(zone, best.from), late = !!at && Date.parse(best.from) < now - 5 * 6e4;
@@ -45,6 +45,7 @@ function Today({ f, done, sources, open }: { f: Fitness; done?: FitBrief[]; sour
   }
   if (t.is === 'done') { const a = done?.find((x) => x.id === t.at); return <section><Label>Today</Label>{a ? <Finished a={a} s={t.session} said={said} /> : <Card title={`${t.session?.workout.name ?? 'Today’s activity'}, done`}>{[t.session?.state === 'reduced' && 'You cut it short.', !t.at && 'Nothing was recorded for it.', said].filter(Boolean).join(' ')}</Card>}</section>; }
   if (t.is === 'skipped') return <section><Label>Today</Label><Card title={<Text as="span" size={5} strong>{`${t.session.workout.name}, skipped`}</Text>}>{said || 'What’s next is up to you.'}</Card></section>;
+  if (own.length) return <section><Label>Today</Label><Stack gap={2}>{own.map(ofLine).map((s, i) => <Card key={s.id} title={<Text as="span" size={5} strong>{s.workout.name}</Text>} href={`/fitness/session/${s.id}`} actions={<Start of={s} quiet={i > 0} />}><Text strong>{whenSize(s, zone)}</Text></Card>)}</Stack></section>;
   if (t.is === 'rest') return <section><Label>Today</Label><Card title={<Text as="span" size={5} strong>Rest today</Text>}><Stack gap={2}><Text>Fitness is built while you recover.</Text>{said && <Text strong>{said}</Text>}</Stack></Card></section>;
   return <section><Label>Today</Label><Card title={<Text as="span" size={5} strong>Nothing planned today</Text>} actions={<><Button kind="go" href="/fitness/plan/new">Make a plan</Button><Button href="/fitness/workouts">Choose a workout</Button></>}>{said || 'InFlite can make a plan that fits your week, and change it as you go.'}</Card></section>;
 }
@@ -91,6 +92,6 @@ function Lately({ of, all }: { of: ReturnType<typeof useLately>; all?: FitBrief[
   return <section><Label end={<Button kind="plain" href="/fitness/activities">All of them</Button>}>Lately</Label>{all ? <Rows>{all.map((a) => <DoneRow key={a.id} a={a} />)}</Rows> : of.error && !of.waiting ? <Failed error={of.error} what="What you did lately" onRetry={() => { void of.refresh(); }} /> : <Waiting lines={3} label="Loading what you did lately" />}</section>;
 }
 function Sources({ of }: { of?: Connections }) {
-  const { now, zone } = useNow(); if (!of) return null; const { on, off } = trainers(of); if (!on.length && !off.length) return null;
+  const { now, zone } = useNow(); if (!of) return null; const { on, off } = trainers(offeredTo(of, me.value?.role)); if (!on.length && !off.length) return null;
   return <section><Label end={<Button kind="plain" href="/fitness/sources">See all</Button>}>Where it comes from</Label><Rows>{on.map((c) => <Row key={c.id} wrap title={c.name} detail={stateSaid(c, now, zone).say} href={`/settings/connections/${c.id}`} />)}{!on.length && <Row wrap title="Connect a watch or a service" detail={cap(listOf(off.slice(0, 4).map((c) => c.name), off.length > 4 ? 'or' : 'and')) + (off.length > 4 ? ' and more' : '')} href="/fitness/sources" />}</Rows></section>;
 }

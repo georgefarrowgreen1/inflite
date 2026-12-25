@@ -28,7 +28,7 @@ export function RideWeather({ way, minutes, ride, onPlan }: { way: RouteWay; min
   const a = r.data; if (!a) return <Stack>{choose}{!r.error || r.waiting ? <Waiting lines={4} label="Looking at the weather" /> : !online.value || r.error.code === 'offline' ? <Text live>The weather needs a connection.</Text> : <Banner action={<Button onClick={() => { void r.refresh(); }}>Try again</Button>}>{r.error.message}</Banner>}</Stack>;
   if (!a.spots.some((s) => s.hours.length)) return <Stack>{choose}<Older of={r} /><Text live>{day > a.until ? `There’s no forecast for that day until ${dateName(comesInto(day, today, a.until), today)}.` : 'There’s no forecast for that day.'}</Text></Stack>;
   const from = ago(r.at, now, zone);
-  return <Stack>{choose}{r.error || online.value ? <Older of={r} /> : <Text size={2} tone="mut">{`This forecast is from ${/^\d/.test(from) ? from : from.charAt(0).toLowerCase() + from.slice(1)}.`}</Text>}<Then key={day} a={a} riding={{ line, distance: way.distance, minutes, asked, along: a, busy }} now={now} mine={mine} own={mine && own === day ? timeAt(a.zone, mine.starts!) : undefined} onPlan={onPlan} onDay={pick} onMoved={() => pick(null)} /></Stack>;
+  return <Stack>{choose}{online.value ? <Older of={r} /> : <Text size={2} tone="mut">{`This forecast is from ${/^\d/.test(from) ? from : from.charAt(0).toLowerCase() + from.slice(1)}.`}</Text>}<Then key={day} a={a} riding={{ line, distance: way.distance, minutes, asked, along: a, busy }} now={now} mine={mine} own={mine && own === day ? timeAt(a.zone, mine.starts!) : undefined} onPlan={onPlan} onDay={pick} onMoved={() => pick(null)} /></Stack>;
 }
 
 type Ride = NonNullable<ReturnType<typeof useItem>['item']>;
