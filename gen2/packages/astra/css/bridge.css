@@ -60,17 +60,18 @@ dialog.rr.as-studio::backdrop { background: var(--scrim); -webkit-backdrop-filte
 .rr.as-studio.as-studio .rr-body .al-options > .as-nav { box-shadow: 0 -6px 0 6px var(--ground); }
 /* (a button on the paper is a white one, as a card is) */
 .rr.as-studio .as-links > button { background: var(--surface); color: var(--ink); }
-/* the road, as Astra's home has it: its picture, with its name over the dark foot of it */
+/* the road, as Astra's home has it: its picture, with its name over the dark foot of it, which is as tall as the words are */
 .rr.as-studio .al-course > .al-tour, .rr.as-studio .as-report .al-tour, .rr.as-studio [data-phase] .al-course > .al-tour {
   isolation: isolate; overflow: hidden; align-items: flex-end; min-height: clamp(168px, 25dvh, 260px); padding: var(--s5) var(--s4) var(--s4) var(--s5); border-radius: var(--r-sheet);
   background: var(--navy) var(--astra-coast, none) 50% 38% / cover; color: var(--on-navy);
 }
-.rr.as-studio .al-tour::after, .rr.as-studio .rr-body[data-phase] .al-course > .al-tour::after { content: ""; display: block; inset: 0; width: auto; height: auto; background: linear-gradient(transparent 12%, color-mix(in srgb, var(--navy) 64%, transparent) 52%, var(--navy)); }
-.rr.as-studio .al-tour .as-place { text-shadow: none; }
+.rr.as-studio .al-tour::after, .rr.as-studio .rr-body[data-phase] .al-course > .al-tour::after { content: none; }
+.rr.as-studio .al-tour .as-place { position: relative; isolation: isolate; text-shadow: none; }
+.rr.as-studio .al-tour .as-place::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--s7)) -100vw calc(-1 * var(--s5)) calc(-1 * var(--s5)); background: linear-gradient(transparent, color-mix(in srgb, var(--navy) 64%, transparent) var(--s7), var(--navy)); pointer-events: none; }
 .rr.as-studio .al-tour .as-place :is(small, span), .rr.as-studio .as-report .as-place > span { color: var(--on-navy-mut); font-weight: 500; }
 .rr.as-studio .al-tour .as-place small { letter-spacing: 0; text-transform: none; }
 .rr.as-studio .al-tour .as-place h3 { color: var(--on-navy); font-weight: 700; letter-spacing: -.03em; }
-.rr.as-studio .al-tour button:nth-child(n) { background: color-mix(in srgb, var(--on-navy) 18%, transparent); color: var(--on-navy); }
+.rr.as-studio .al-tour button:nth-child(n) { z-index: 1; background: color-mix(in srgb, var(--on-navy) 18%, transparent); color: var(--on-navy); }
 /* (over the garage, the devices and the display it's a line of where they are, not the thing to look at) */
 .rr.as-studio :is([data-area="Garage"], [data-area="Devices"], [data-area="Display"]) .al-course > .al-tour { min-height: 0; padding-block: var(--s4); background-position: 50% 46%; }
 /* the one lime button. What it does changes (Ride, Next, Resume, Save ride); that it's the way on doesn't */
@@ -150,6 +151,10 @@ dialog.as-friend-countdown button { background: var(--btn); border-color: transp
 /* ---- the words either side of a ride: seven sizes, whatever the engine had ---- */
 /* (said over whatever it said, since its own are by width, by height and by how deep they are. A field is never under 16px: an iPhone would zoom in) */
 :is(.as-studio, .as-route-browser) :is(select, input:not([type="range"], [type="checkbox"])) { font-size: max(16px, var(--t3)) !important; }
+/* (the ones the engine has at these sizes already, but in pixels, which don't grow with someone's own letters. Said for nothing, so whatever's said below about one goes first) */
+:where(.as-studio) :where(.rr-field > span, .as-route-row small, .as-disclose small, .ag-rotate span, .ag-builds-title, .ag-tailor small, .ag-locker span, .as-ready dd, .as-devices small, .as-companion small, .al-lock-alerts small) { font-size: var(--t1) !important; }
+:where(.as-studio) :where(.ag-views button, .as-garage-tabs button, .ag-builds strong, .ag-tailor > summary, .al-rack button, .ag-tailor button, .ag-locker button, .ax-club > summary, .ax-club button, .al-remember, .al-volume, .al-volume > span, .as-ready button, .as-ready dt, .as-devices > p, .as-devices summary, .ax-graphics button) { font-size: var(--t2) !important; }
+:where(.as-studio) :where(.ag-locker strong) { font-size: var(--t3) !important; }
 .as-studio :is(.rr-eyebrow, .al-map-tools button, .as-place small, .aj-head small, .aj-days span, .aj-days b, .ax-poster small, .ax-row b, .ax-tour summary span, .al-key span, .al-distance-scale, .al-survey :is(b, span), .al-measures .rr-field span, .ae-credit, .al-lock-note, .as-ready summary small, .al-fit > small),
 .as-studio :is(.ag-data dt, .ag-builds small, .ag-hero h3 small, .as-status small, .ac-road :is(.ac-slope, .ac-length, .ac-slope *, .ac-length *), .as-stats dt, .as-speed > small, .as-speed > small button, figcaption span, .ax-links span, .as-nav button), .al-theatre.as-waiting > header :is(b, button), .as-pause-head b, .as-route-region, .as-route-filters button, .as-timed-option small, .as-route-stats { font-size: var(--t1) !important; }
 .as-studio :is(.as-place p, .as-place > span, .ag-data dd, .as-guide > p, .rr-foot button, .as-links button, .as-links button span), .as-friend-countdown :is(p, button) { font-size: var(--t2) !important; }
@@ -161,3 +166,7 @@ dialog.as-friend-countdown button { background: var(--btn); border-color: transp
 .as-studio :is(.al-distance-scale, .ax-tour, .ac-road, .ac-road *, .ac-turn, .ac-turn *) { font-family: var(--font) !important; }
 @media (max-width: 550px) { .as-studio :is(.rr-bar h2, .as-stats dd b) { font-size: var(--t5) !important; } }
 @media (min-width: 880px) { dialog.as-studio .as-place h3 { font-size: var(--t7) !important; } }
+/* (with big words the parts of setting up go on to a second row, not over one another; the way to change it goes under the road's name, and the name stays whole) */
+.rr.as-studio .rr-body .as-nav, .rr.as-studio .ag-views { display: flex; flex-wrap: wrap; } .rr.as-studio :is(.as-nav, .ag-views) button { flex: 1 1 0; min-width: min-content; }
+.rr.as-studio .al-volume { flex-wrap: wrap; } .rr.as-studio .al-volume input { min-width: 6rem; } @media (max-width: 550px) { .rr.as-studio .ag-builds { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); } }
+.rr.as-studio .as-route-row { flex-wrap: wrap; } .rr.as-studio .as-route-row > span { min-width: min-content; } .rr.as-studio .rr-body .as-route-row .as-route-change { margin-inline-start: auto; }
