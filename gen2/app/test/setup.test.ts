@@ -12,6 +12,9 @@ test('each is there for its own reason, what matters most first', () => {
   for (const [x, left] of [[{ recovery: false }, ['back']], [{ recovery: false, trusted: 1 }, []], [{ recovery: false, passkeys: 2 }, []], [{ passkeys: 0 }, ['passkey']]] as const) assert.deepEqual(ids(who({ has: { ...has, ...x } }), true, 'on'), left, JSON.stringify(x));
   for (const s of ['on', 'blocked', 'install', 'cannot', 'refused', 'soon']) assert.deepEqual(ids(who(), true, s), [], `${s}: this device couldn’t`);
 });
+test('a recovery key that was made here and never said to be kept isn’t a way back in, but anything else they have is', () => {
+  const of = (x: object) => leftOf(who({ has: { ...has, ...x } }), true, 'on', true)!.map((l) => l.id); assert.deepEqual(of({}), ['back']); assert.deepEqual(of({ trusted: 1 }), []); assert.deepEqual(of({ passkeys: 2 }), []);
+});
 test('a guest isn’t asked to connect anything, and isn’t kept waiting to be told so', () => { assert.deepEqual(ids(who({ role: 'guest', home: null }), undefined, 'on'), ['home']); });
 test('put away, only what a lost device would cost comes back, and not for a week', () => {
   const all = leftOf(who({ has: { ...has, recovery: false }, home: null }), false, 'off')!, now = 1e12, of = (shut: boolean, until: number) => onDay(all, shut, until, now).map((x) => x.id); assert.ok(all.length > FEW);

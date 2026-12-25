@@ -15,6 +15,7 @@ import { fromSaid } from './help-asked.tsx';
 import { Elsewhere } from './locked.tsx';
 import { useNow } from './now.ts';
 import { Page } from './page.tsx';
+import { setUnwritten } from './unwritten.ts';
 import { WriteDown } from './ways-back.tsx';
 
 /** `by`: 'back' is its own address, where a link opens and where someone who's been let in goes on from; 'email' asks which address; 'stop' ends one;
@@ -112,7 +113,7 @@ function ByRecovery({ onBack, onOpen }: { onBack: () => void; onOpen: () => void
 function StartAgain({ onBack, onDone, onLeave }: { onBack: () => void; onDone: () => void; onLeave: () => void }) {
   const doing = useDoing(), bad = doing.error, { now, zone } = useNow(), [code, show] = useState(''), of = useRoute('access.list', {}, { keep: false }), held = askedHere(useCame(), of.data?.held), asked = held && Date.parse(held.from) > now ? held : undefined, early = bad?.field === 'ready';
   const start = () => void doing.run(async () => { const { recovery } = await session.startAgain().catch(async (e: unknown) => { if (failed(e).field === 'ready') await setAsked(); throw e; }); await setCame(true); if (recovery) show(recovery); else onDone(); });
-  if (code) return <Page title="Write this down" lead="This device’s passkey can sign you in, but it can’t open your sealed notes and messages anywhere else. This key can, so you need it before you go on."><WriteDown code={code} onDone={onDone} /></Page>;
+  if (code) return <Page title="Write this down" lead="This device’s passkey can sign you in, but it can’t open your sealed notes and messages anywhere else. This key can, so you need it before you go on."><WriteDown code={code} onDone={() => { void setUnwritten(); onDone(); }} /></Page>;
   if (early || asked) return <Page title="There’s a day’s wait" lead={early ? bad.message : `Someone else has used this account lately, so you can start with a new key ${fromSaid(asked!.from, zone, now)}.`} actions={<><Button kind="go" wide onClick={onLeave}>Open Day</Button><Button wide onClick={() => { doing.clear(); onBack(); }}>Back</Button></>}>
     <Stack><Text>If that was you, find that device: it can open everything.</Text><Text size={2} tone="mut">Everything that isn’t sealed is here meanwhile. When it’s time, go to Settings, then Ways back in.</Text></Stack></Page>;
   return <Page title="Start with a new key?" lead="Your sealed notes, old messages and what Ask remembers stay locked unless you find something that opens them." actions={<><Button kind="go" wide disabled={!!doing.busy || cut()} onClick={start}>{doing.busy ? 'Making your key' : 'Start with a new key'}</Button><Button wide disabled={!!doing.busy} onClick={onBack}>Back</Button></>}>
