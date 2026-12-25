@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Banner, Button, Field, Lakeside, Loud, Option, Options, QrCode, Row, Rows, Sheet, Stack, Text, Typed, Waiting, Welcome, say } from '@inflite/ui';
 import { ALONE, HOME } from '../alone.ts';
 import { CallFailed, answer, call, failed, load, me, online, refresh, signedIn, state, useRoute } from '../data.ts';
-import { go, type ScreenProps } from '../router.ts';
+import { go, look as whatsAt, type ScreenProps } from '../router.ts';
 import { early, found } from '../left/names.ts';
 import type { First } from '../parts/bring-all.tsx';
 import type { Met } from '../parts/must.tsx';
@@ -46,7 +46,8 @@ export default function Join(p: ScreenProps) {
 function Steps({ params }: ScreenProps) {
   const who = me.value, [code, write] = useState(''), wanted = useRef(''), onwards = useRef(() => {}), weather = useRef(ALONE ? null : backTo(location.host, location.search));
   // (one of these pages may lead to another address before they're in: that's then where they were going)
-  wanted.current ||= wantedBefore(); const poor = !params.step && location.pathname.startsWith('/join/'); if (!params.step && location.pathname !== '/welcome') wanted.current = poor ? '/' : location.pathname + location.search + location.hash;
+  // (one of these pages is never that. The address is one already as the browser goes back, a moment before this is told of it)
+  wanted.current ||= wantedBefore(); const poor = !params.step && location.pathname.startsWith('/join/'); if (!params.step && (poor || whatsAt(location.pathname).list.screen !== 'welcome')) wanted.current = poor ? '/' : location.pathname + location.search + location.hash;
   const steps = useSteps(state.value === 'opening' ? null : { who: !!who, passkeys: !!who?.has.passkeys, epoch: !!who?.epoch, open: session.keyState.value === 'open' }, wanted.current, () => onwards.current()), { move } = steps;
   // (a key that's on the screen is nowhere else: opened again without it, the next step says it hasn't been kept)
   useHeld(!!code); useEffect(() => { if (who) forgetTyped(); }, [!!who]);
