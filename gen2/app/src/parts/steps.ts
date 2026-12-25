@@ -25,7 +25,8 @@ const bare = () => location.pathname + location.search;
 
 /** Something that's shown once and is on the screen now. Back and Forward leave it there, and the browser asks before the page goes. */
 // (as it's drawn, not after: a press can come between the two)
-let held = 0; export function useHeld(on: boolean) { useInHand(on); useLayoutEffect(() => { if (!on) return; held++; return () => { held--; }; }, [on]); }
+// `stood`: how far along it was shown, which is where the browser's to be put back to
+let held = 0, stood = 0; export function useHeld(on: boolean) { useInHand(on); useLayoutEffect(() => { if (!on) return; if (!held++) stood = count(); return () => { held--; }; }, [on]); }
 
 export interface Steps {
   step?: string; /** they've come to this by going back or forward, so it doesn't go on by itself */ came: boolean;
@@ -61,15 +62,14 @@ export function useSteps(now: Standing | null, wanted: string, out: () => void):
     const pop = (): boolean => {
       const l = last.current, { n, join } = read();
       if (then.current) { then.current(); return true; }
-      if (held) { if (n !== stood.current) history.go(n === undefined ? -1 : stood.current - n); return true; }
+      if (held) { if (n !== stood) history.go(n === undefined ? -1 : stood - n); return true; }
       if (of.current.now?.who && l?.f !== undefined && n !== undefined && n >= l.b && n < l.f) { if (!join) stamp({ ...l, step: undefined, sub: undefined }); steps.settle(of.current.out); return true; }
       came.current = true; check(); return false;
     };
     heed.pop = pop; return () => { if (heed.pop === pop) heed.pop = undefined; };
   }, []);
-  // (how far along what's on the screen is)
-  const stood = useRef(0); useLayoutEffect(() => { stood.current = count(); });
-  const { step } = mark(); return { ...steps, step: !now?.who && step && INSIDE.has(step) ? undefined : step, came: came.current };
+  // (something that's held stays though they've pressed Back, and until the browser's here again its entry says another step: drawn from that, a key would be gone)
+  const { step } = held && last.current && count() !== stood ? last.current : mark(); return { ...steps, step: !now?.who && step && INSIDE.has(step) ? undefined : step, came: came.current };
 }
 
 /** A step inside one of these: the name while they're on it. `open` goes to it, `shut` back from it, and so does the browser's Back. */

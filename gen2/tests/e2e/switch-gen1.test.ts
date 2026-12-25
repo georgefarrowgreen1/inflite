@@ -44,7 +44,7 @@ const stands = async () => (await rows<{ found: number; sent: number; kept: numb
 const sees = (p: Page) => until('it looks whether InFlite has changed', async () => { await p.evaluate(() => dispatchEvent(new Event('online'))); return a.asked.some((x) => x.who === 'web' && x.path === '/version'); });
 /** Goes on writing for longer than it leaves someone who's stopped. */
 const writes = async (p: Page, was: string) => { for (let n = 1; n <= 9; n++) { await box(p, 'Note').pressSequentially('.', { timeout: 3000 }); assert.equal(await box(p, 'Note').inputValue(), was + '.'.repeat(n)); await p.waitForTimeout(1000); } return `${was}.........`; };
-const carryOn = async (p: Page) => { await button(p, 'Carry on from the older InFlite').click(); await button(p, 'Not now').click(); };
+const carryOn = async (p: Page) => { await button(p, /^(Continue|Carry on from the older InFlite)$/).click(); await button(p, 'Not now').click(); };
 const NAMES = ['Worktop lead times', 'Collect the worktop', 'Measure the alcove', 'Alcove.txt', 'The oak worktop'], ONCE = NAMES.map((n) => [n, 1]), once = async (names = NAMES) => { const n = await here(); return names.map((x) => [x, n[x] ?? 0]); };
 const THERE = [['notes', 'Worktop lead times'], ['calendar', 'Collect the worktop'], ['actions', 'Measure the alcove'], ['files', 'Alcove.txt']] as const, inBoth = () => Promise.all(THERE.map(async ([k, n]) => [n, await there(k, n)]));
 
