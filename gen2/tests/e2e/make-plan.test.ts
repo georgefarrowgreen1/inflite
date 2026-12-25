@@ -127,7 +127,10 @@ test('one is written, says what it lacks beside the step, and a file is looked a
   library[0] = { ...library[0]!, name: 'My newer hour' }; await p.goto(`${HOME}/fitness/workouts/new?change=own-hour`); await p.waitForFunction(() => [...document.querySelectorAll('input')].some((x) => x.value === 'My newer hour'));
   await p.goto(`${HOME}/fitness/workouts/new?change=ftp-2x20`); await s.says('That workout isn’t here'); assert.deepEqual(s.errors, []); await s.c.close();
 });
-test('before anything has come, and when it can’t', { timeout: 60_000 }, async () => {
+test('before anything has come, and when it can’t', { timeout: 90_000 }, async () => {
   const a = await at('/fitness/workouts', { 'workouts.list': no(503, 'busy', 'Not just now.') }); await a.says('Your workouts couldn’t be opened'); assert.deepEqual(await look(a.p, 'workouts-failed', out), []); a.world.say['workouts.list'] = { workouts: [] }; await a.press('Try again'); await a.says('There’s nothing for that yet'); await a.c.close();
-  const r = await at('/fitness/plan/new', { 'races.list': no(503, 'busy', 'Not just now.') }); await r.says('Your plan couldn’t be opened'); r.world.say['races.list'] = { races: [race] }; await r.press('Try again'); await r.says('What to expect'); assert.deepEqual([...a.errors, ...r.errors], []); await r.c.close();
+  const r = await at('/fitness/plan/new', { 'races.list': no(503, 'busy', 'Not just now.') }); await r.says('Your plan couldn’t be opened');
+  // (what's just been opened is asked for once more by itself, which would find it before anybody's pressed anything)
+  for (let n = -1; n !== r.of('races.list').length;) { n = r.of('races.list').length; await r.p.waitForTimeout(3000); }
+  r.world.say['races.list'] = { races: [race] }; await r.press('Try again'); await r.says('What to expect'); assert.deepEqual([...a.errors, ...r.errors], []); await r.c.close();
 });
