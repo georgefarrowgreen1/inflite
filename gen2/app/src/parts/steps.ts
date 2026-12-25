@@ -3,7 +3,7 @@
 //
 // Once something's been done (an account made, a code used, a key opened), nothing before it is shown again. Back then leaves the first steps for
 // InFlite, as their own "Not now" does. A key that's on the screen stays there until they've said it's kept.
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { at, go, heed, linkOf } from '../router.ts';
 import { useInHand } from './in-hand.ts';
 
@@ -24,7 +24,8 @@ const stamp = (join: Mark, url = location.href) => history.replaceState({ ...rea
 const bare = () => location.pathname + location.search;
 
 /** Something that's shown once and is on the screen now. Back and Forward leave it there, and the browser asks before the page goes. */
-let held = 0; export function useHeld(on: boolean) { useInHand(on); useEffect(() => { if (!on) return; held++; return () => { held--; }; }, [on]); }
+// (as it's drawn, not after: a press can come between the two)
+let held = 0; export function useHeld(on: boolean) { useInHand(on); useLayoutEffect(() => { if (!on) return; held++; return () => { held--; }; }, [on]); }
 
 export interface Steps {
   step?: string; /** they've come to this by going back or forward, so it doesn't go on by itself */ came: boolean;
@@ -67,7 +68,7 @@ export function useSteps(now: Standing | null, wanted: string, out: () => void):
     heed.pop = pop; return () => { if (heed.pop === pop) heed.pop = undefined; };
   }, []);
   // (how far along what's on the screen is)
-  const stood = useRef(0); useEffect(() => { stood.current = count(); });
+  const stood = useRef(0); useLayoutEffect(() => { stood.current = count(); });
   const { step } = mark(); return { ...steps, step: !now?.who && step && INSIDE.has(step) ? undefined : step, came: came.current };
 }
 

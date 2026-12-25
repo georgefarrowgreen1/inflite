@@ -29,7 +29,9 @@ test('an invitation: Back from the name is the invitation, what was typed is kep
 test('a recovery key that’s on the screen stays there whatever’s pressed, and is never shown again after', { timeout: 90_000 }, async () => {
   const d = await someone({ prf: false }), p = d.page; await p.goto(await s.invite()); await press(p, /^I’m new here/); await p.getByLabel('Your name').fill('Vera'); await press(p, 'Create account'); await title(p, 'Write this down'); const code = (await p.locator('code').textContent())!;
   for (let i = 0; i < 3; i++) { await back(p); await still(p); await title(p, 'Write this down'); assert.equal(await p.locator('code').textContent(), code); }
-  await p.getByLabel('I’ve kept it somewhere safe').check(); await press(p, 'Continue'); await title(p, 'Choose a way back in'); await back(p); await path(p, '/'); await still(p); await forward(p); await title(p, 'Choose a way back in'); await still(p); assert.equal(await p.getByText(code).count(), 0);
+  await p.getByLabel('I’ve kept it somewhere safe').check();
+  // (Back the moment what's next is there, before it's even been seen)
+  await p.evaluate(() => { const o = new MutationObserver(() => { if (document.querySelector('h1')?.textContent === 'Choose a way back in') { o.disconnect(); history.back(); } }); o.observe(document.body, { childList: true, subtree: true, characterData: true }); }); await press(p, 'Continue'); await path(p, '/'); await still(p); await forward(p); await title(p, 'Choose a way back in'); await still(p); assert.equal(await p.getByText(code).count(), 0);
   // (making one: Back leaves it, as its own button does, and Forward doesn't bring it back)
   await press(p, /^A recovery key/); await press(p, 'Make a new key'); const made = (await p.locator('code').textContent())!; await back(p); await title(p, 'Choose a way back in'); await forward(p); await title(p, 'A recovery key'); assert.equal(await p.getByText(made).count(), 0); assert.deepEqual(d.errors, []); await d.close();
 });

@@ -27,7 +27,7 @@ export function useOpened(of: Of, on = true): boolean {
 export function Tip({ of, quiet, children }: { of: Of; quiet?: boolean; children: ComponentChildren }) {
   const say = useOpened(of); if (!say || quiet) return null;
   const put = () => {
-    const whose = me.peek()!.account, next = { whose, of: [...awayOf(whose), of] }; away.value = next; void kept.set(AWAY, next).catch(() => {}); void tell(of, 'away');
+    const whose = me.peek()!.account, next = { whose, of: [...awayOf(whose), of] }; away.value = next; void kept.set(AWAY, next).catch(() => {}); // (InFlite hears of it from useOpened)
     // (the button goes with it, so the cursor goes to what they were in)
     document.querySelector<HTMLElement>('#main')?.focus({ preventScroll: true });
   };
