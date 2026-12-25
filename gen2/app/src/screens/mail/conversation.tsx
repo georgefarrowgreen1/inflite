@@ -7,6 +7,7 @@ import { addressOf, call, failed, me, newId, online, refresh, useRoute } from '.
 import { AddSheet } from '../../parts/add.tsx';
 import { putBack } from '../../parts/acts.tsx';
 import { faceOf } from '../../parts/faces.ts';
+import { handed } from '../../parts/handed.ts';
 import { acts, answer, asked, changesOf, doings, doubt, inBox, itemOf, listingOf, manyIn, nameOf, nextAfter, plain, reopened, said, settled, shortName, toldSaid, type Act, type Box, type Draft, type Found, type Key, type Letter as Message, type Row as Thread } from '../../parts/mail.ts';
 import { useNow } from '../../parts/now.ts';
 import { change, decide, draftHere, drafting as toGo, foundNow, notRight, post, takeBack, under } from '../../parts/post.ts';
@@ -27,7 +28,8 @@ const letterId = () => `msg_${newId('key')}`;
 const keep = (href: string, name: string) => { const a = document.createElement('a'); a.href = href; a.download = name; a.click(); };
 
 export function NewMessage({ query }: { query: Record<string, string> }) {
-  const start = useMemo(() => asked(letterId(), query), []); return <Write start={start} title="New message" onClose={closePane} onGone={closePane} />;
+  // (or begun with something that was shared from another app)
+  const [start, bring] = useMemo(() => { const h = handed('letter'); return [asked(letterId(), { ...query, ...(h ? { subject: h.subject ?? '', body: h.body ?? '' } : {}) }), h?.files] as const; }, []); return <Write start={start} bring={bring} title="New message" onClose={closePane} onGone={closePane} />;
 }
 
 export function Conversation({ id }: { id: string }) {

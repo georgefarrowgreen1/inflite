@@ -43,7 +43,7 @@ async function inLibrary(id: string): Promise<FileItem> {
 }
 const NOT_HERE = 'That file isn’t on this device, so it needs a connection.';
 
-export function Write({ start, title, inline, onWrite, onClose, onGone }: { start: Draft; title: string; /** in the conversation it answers */ inline?: boolean; /** something's been written */ onWrite?: () => void; onClose: () => void; onGone: () => void }) {
+export function Write({ start, bring, title, inline, onWrite, onClose, onGone }: { start: Draft; /** files to begin with */ bring?: File[]; title: string; /** in the conversation it answers */ inline?: boolean; /** something's been written */ onWrite?: () => void; onClose: () => void; onGone: () => void }) {
   const [d, setD] = useState(start), now = useRef(d); now.current = d; const set = (p: Partial<Draft>) => { now.current = { ...now.current, ...p }; setD(now.current); onWrite?.(); };
   const { all: addresses, route: owned, choose } = useOwn(), known = useKnown(), { now: clock, zone } = useNow(), [typed, setTyped] = useState<Record<Kind, string>>({ to: '', cc: '', bcc: '' }), [copies, setCopies] = useState(start.cc.length + start.bcc.length > 0), [wrong, setWrong] = useState<Wrong>({}), [error, setError] = useState(''), [busy, setBusy] = useState(false), [going, draw] = useState<Going[]>([]), ways = useRef(going), [picking, pick] = useState(false), [note, setNote] = useState(''), [binning, setBinning] = useState(false), [chasing, setChasing] = useState(false), [forgot, setForgot] = useState(false), writer = useRef<Writer | null>(null), links = useLinkSheet(writer), over = useRef(false), begun = useRef(start);
   const setGoing = (f: (all: Going[]) => Going[]) => { ways.current = f(ways.current); draw(ways.current); };
@@ -83,6 +83,7 @@ export function Write({ start, title, inline, onWrite, onClose, onGone }: { star
   const files = (all: File[]) => { fine(); begin(fits(all).map((file) => ({ name: file.name || 'File', size: file.size, file }))); }, fromLibrary = (all: { id: string; title: string }[]) => { fine(); begin(all.map((x) => ({ name: x.title || 'File', size: 0, from: x.id }))); };
   // (“Send it by mail”, from a file's own page, comes with it)
   useEffect(() => { const file = at.peek().pane?.query.file; if (!inline && file) fromLibrary([{ id: file, title: 'Your file' }]); }, []);
+  useEffect(() => { if (bring?.length) files(bring); }, []);
   const total = d.files.reduce((n, f) => n + f.size, 0) + going.reduce((n, g) => n + g.size, 0);
 
   /* the cursor. A file's buttons go as they're pressed, or once it's up, and none of the rest can be pressed offline: then it's on what that file has now, or the next one's, or Add files */

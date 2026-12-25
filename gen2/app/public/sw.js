@@ -41,7 +41,7 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 self.addEventListener('message', (e) => {
   const m = e.data, say = (x) => e.ports?.[0]?.postMessage(x);
   if (m?.t === 'now') self.skipWaiting(); else if (m?.t === 'astra' && Array.isArray(m.files)) e.waitUntil(keepAstra(m.files).catch(() => { /* the next time it's opened */ }));
-  else if (m?.t === 'read' && Array.isArray(m.chats)) e.waitUntil(seen(m.chats)); else if (m?.t === 'out') e.waitUntil(Promise.all([seen(), offIcon()]));
+  else if (m?.t === 'read' && Array.isArray(m.chats)) e.waitUntil(seen(m.chats)); else if (m?.t === 'out') e.waitUntil(Promise.all([seen(), offIcon(), unshare()]));
   // The first generation's page, open here from before, takes a new version once nothing's being typed. It asks the one that's waiting to take over, which it
   // may while no other window is open, and then that it has, by the number that page had from /version. Then it opens again, as this InFlite.
   else if (m?.ifl === 'activate-shell') e.waitUntil((async () => {
@@ -71,7 +71,7 @@ const unheard = async () => { try { const s = await self.registration.pushManage
  *  when it's free (src/shell.tsx). Until then it may want a file it hasn't opened yet, so what's kept is only marked, and goes as it does (`opened`). */
 const BACK = '/given-back'; let leaving = false, gone = false; const back = new Set(), mine = async (cache) => leaving || await cache.match(BACK) ? undefined : cache.match('/');
 async function leave() {
-  void offIcon().catch(() => {}); leaving = true; const cache = await caches.open(NAME); await cache.put(BACK, new Response('')).catch(() => cache.delete('/') /* the device is full */); await unheard();
+  void offIcon().catch(() => {}); void unshare(); leaving = true; const cache = await caches.open(NAME); await cache.put(BACK, new Response('')).catch(() => cache.delete('/') /* the device is full */); await unheard();
   // (one that's still opening isn't there yet to be told, or doesn't hear the first time. It's said less and less often, as each time a page that's on its way starts again)
   for (let ms = 1000; !gone && ms < 10e3; ms *= 2) { for (const page of await self.clients.matchAll({ type: 'window' })) if (!back.has(page.id)) page.postMessage({ t: 'elsewhere' }); await pause(ms); }
 }
@@ -114,6 +114,7 @@ const from = async (cacheName, path, r) => await caches.match(path, { cacheName 
 self.addEventListener('fetch', (e) => {
   if (self.registration.waiting && Date.now() - looked > 60e3 && e.request.mode !== 'navigate') { looked = Date.now(); e.waitUntil(look()); }
   const r = e.request, u = new URL(r.url); if (r.method === 'GET' && u.origin === location.origin && HIVE.test(u.pathname) && r.mode !== 'navigate') { e.respondWith(hive(r)); return; }
+  if (CHAT && r.method === 'POST' && r.mode === 'navigate' && u.origin === location.origin && u.pathname === '/share') { e.respondWith(shared(r)); return; }
   if (r.method !== 'GET' || u.origin !== location.origin || ELSEWHERE.test(u.pathname)) return;
   if (r.mode === 'navigate') {
     if (/\.\w{1,12}$/.test(u.pathname)) return;
@@ -122,6 +123,13 @@ self.addEventListener('fetch', (e) => {
   if (ASTRA.test(u.pathname) || RADAR.test(u.pathname)) { e.respondWith(from(ASTRA.test(u.pathname) ? ASTRAS : 'inflite-maps', u.pathname, r)); return; }
   if (wanted.has(u.pathname) || /^\/assets\/[\w-]+-[A-Z2-7]{8}\.\w+$/.test(u.pathname)) e.respondWith((async () => await caches.match(u.pathname) ?? fetched(r))());
 });
+
+/** Something shared from another app (manifest.webmanifest): kept here, sent nowhere, and asked about once the page is open (app/src/sw-share.ts). Without this it would go to InFlite,
+ *  which has no use for it: it lets go of it unread (services/web/src/pages.ts). */
+async function shared(r) { let is = 'lost'; try { if (!self.takeShare) importScripts(CHAT); is = await self.takeShare(r); } catch { /* it's said that it didn't come */ } return Response.redirect(`${location.origin}/?share=${is}`, 303); }
+const unshare = async () => { try { await caches.delete('inflite2-shared'); } catch { /* storage is off, so it isn't there */ } };
+/** What nobody's dealt with in a day goes, whenever this is woken. */
+const tidy = async () => { try { if (!CHAT || !await caches.has('inflite2-shared')) return; if (!self.tidyShare) importScripts(CHAT); await self.tidyShare(); } catch { /* the page does it too */ } };
 
 /** Only ever somewhere in InFlite, whatever a notification says. The first generation's go on coming to a device until it asks for InFlite 2's, and say which
  *  app they're from and where in that: it's that app's folder here, and the app knows what's there now (packages/contract/src/old.ts). */
@@ -168,7 +176,7 @@ async function icon(message) {
     if (!self.iconNow) importScripts(CHAT); await self.iconNow(message);
   } catch { /* it's put right when InFlite's next opened */ }
 }
-self.addEventListener('periodicsync', (e) => { if (e.tag === 'icon') e.waitUntil(icon(false)); });
+self.addEventListener('periodicsync', (e) => { if (e.tag === 'icon') e.waitUntil(Promise.all([icon(false), tidy()])); });
 self.addEventListener('push', (e) => {
   let m = {}; try { m = e.data?.json() ?? {}; } catch { /* not one of ours */ }
   // (a browser wants something shown for every push. One that takes another's place is heard as well, or news about the same thing would come without a sound)
@@ -178,7 +186,7 @@ self.addEventListener('push', (e) => {
     const tag = String(m.tag ?? ''); await (CHAT && (tag.startsWith('ask ') || !tag.startsWith('later ') && chatAt(inside(m.url, m.app))) ? ofChat(m, show) : show(m));
     // (whoever sent a test is looking at the page: it can say that it got this far, and whatever hides it is this device's own)
     if (m.tag === 'test') for (const page of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) page.postMessage({ t: 'came' });
-    await icon(/^\/people\/(chat|group|mail)\//.test(inside(m.url, m.app)));
+    await icon(/^\/people\/(chat|group|mail)\//.test(inside(m.url, m.app))); await tidy();
   })());
 });
 self.addEventListener('notificationclick', (e) => {

@@ -26,15 +26,15 @@ function useRoutes(all: File[]): ReadonlyMap<File, string> {
   useEffect(() => { let on = true; const fresh = all.filter((f) => ROUTE.test(f.name) && f.size <= 5 * 1024 ** 2 && !found.has(f)); if (fresh.length) void load.quietly(() => import('../fitness/routes/bring.tsx')).then(async ({ lookIn }) => { const next = new Map(found); for (const f of fresh) { const { all: is } = await lookIn([f]); next.set(f, !is.length ? '' : is.length > 1 ? `“${f.name}” has ${is.length} routes in it.` : is[0]!.read.ridden ? `“${is[0]!.read.title}” is a ride you’ve done.` : `“${is[0]!.read.title}” is a route. Keep it as one?`); } if (on) set(next); }).catch(() => {}); return () => { on = false; }; }, [all]); return found;
 }
 /** Files, from the button, dropped or pasted: who sees them and which folder, then they're on their way. */
-export function FilesSheet({ files, space: at = 'me', folder: into, onClose }: { files: File[]; space?: string; folder?: Doc; onClose: () => void }) {
+export function FilesSheet({ files, space: at = 'me', folder: into, onAdded, onClose }: { files: File[]; space?: string; folder?: Doc; /** they're on their way, or kept as something else */ onAdded?: () => void; onClose: () => void }) {
   const [all, set] = useState(files), [space, setSpace] = useState(into?.space ?? at), [folder, setFolder] = useState(into?.id ?? ''), routes = useRoutes(all), [one, look] = useState<File | null>(null), every = useFolders(), folders = every.filter((f) => f.space === space);
   // (what there's no room for is said here, before it's sent and refused)
   const room = useRoute('files.room', {}, { fresh: 60e3 }).data, left = room ? Math.max(0, room.limit - room.used) : Infinity, ok: File[] = [], big: File[] = [];
   // (each in turn, as they'd go up: three that would each fit by themselves may not together)
   let rest = left; for (const f of all) if (f.size <= Math.min(MAX, rest)) { ok.push(f); rest -= f.size; } else big.push(f);
-  const start = () => { void putUp(ok, { space, ...(folder ? { folder } : {}) }); void waitSaid(ok).then((s) => say(s)); onClose(); };
+  const start = () => { void putUp(ok, { space, ...(folder ? { folder } : {}) }); void waitSaid(ok).then((s) => say(s)); onAdded?.(); onClose(); };
   // (kept as a route, it isn't kept as a file as well)
-  if (one) return <BringSheet files={[one]} onClose={() => look(null)} onKept={(id) => { const rest = all.filter((f) => f !== one); look(null); if (rest.length) set(rest); else { onClose(); opened(id); } }} />;
+  if (one) return <BringSheet files={[one]} onClose={() => look(null)} onKept={(id) => { const rest = all.filter((f) => f !== one); look(null); if (rest.length) set(rest); else { onAdded?.(); onClose(); opened(id); } }} />;
   return <Sheet title="Add files" onClose={onClose} footer={<Button kind="go" disabled={!ok.length} onClick={start}>{ok.length > 1 ? `Add ${ok.length} files` : 'Add'}</Button>}><Stack>
     <FileButton multiple wide onPick={(more) => set([...all, ...more])}>{all.length ? 'Choose more' : 'Choose files'}</FileButton>
     {ok.length > 0 ? <Text>{`${listOf(ok.slice(0, 3).map((f) => f.name))}${ok.length > 3 ? ` and ${count(ok.length - 3, 'more', 'more')}` : ''}, ${sizeName(ok.reduce((n, f) => n + f.size, 0))}`}</Text> : <Text tone="mut">You can also drop files anywhere in the Library, or paste them.</Text>}

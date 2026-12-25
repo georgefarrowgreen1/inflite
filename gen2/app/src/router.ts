@@ -6,7 +6,7 @@
 //   at.value                     { path, list, pane?, … }: what's on the screen now
 //   useTitle('Lisbon')           names the browser's tab, once the screen knows better than the table below
 //   useBeside('/item/itm_1')     for a list: what's worth showing beside it on a wide screen while nothing's open
-import { createContext } from 'preact';
+import { createContext, type ComponentChildren } from 'preact';
 import { signal } from '@preact/signals';
 import { useContext, useEffect, useLayoutEffect } from 'preact/hooks';
 import type { Place } from '@inflite/ui';
@@ -146,6 +146,8 @@ export function useTitle(title: string | null | undefined) {
  *  focus and what's been read stay as they were, until someone uses it. Then it's the open item, as if they'd pressed its line.
  *  True for that, false in an open item, and undefined in a list or a page. */
 export const OnlyShown = createContext<boolean | undefined>(undefined);
+/** A sheet that belongs to no page, from a file that's only fetched when there's something to ask (parts/shared.tsx). The shell draws it. */
+export const asks = signal<ComponentChildren>(null);
 /** Whether there's room for a third column: the shell says. */
 export const roomy = signal(false);
 interface Aside { of: string; href?: string | null; held?: boolean; used?: number }

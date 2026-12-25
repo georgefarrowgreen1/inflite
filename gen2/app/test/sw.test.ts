@@ -23,7 +23,9 @@ function worker(net: (path: string) => Response | Promise<Response>, at = 'https
     // (sent on to the same address, a page is the network's once this has let go of it)
     let r = await (a as Promise<Response> | null); if (r?.status === 302) { assert.equal(r.headers.get('location'), at + path); assert.equal(reg.on, false); r = await net(path); } const said = r && await r.text(); for (const p of all) await p; return said;
   };
-  return { counted, count, asked, sent, tell, heard, shown, opened, reg, wins, badge: () => badge, skipped: () => skipped, say: (data: unknown) => tell('message', { data }), get: (path: string) => ask(path, 'cors'), open: (path: string, again = false) => ask(path, 'navigate', again),
+  /** Something shared from another app, or a form some page posted. `takes`: what the part that takes it in would say. */
+  const share = async (path: string, { takes, mode = 'navigate' }: { takes?: () => Promise<string>; mode?: string } = {}) => { if (takes) self.takeShare = takes; let a: Promise<Response> | null = null; hear.fetch!({ request: { method: 'POST', mode, url: at + path }, respondWith: (p: Promise<Response>) => { a = p; }, waitUntil() {} }); const r = await (a as Promise<Response> | null); return r && [r.status, r.headers.get('location')?.replace(at, '')]; };
+  return { share, self, counted, count, asked, sent, tell, heard, shown, opened, reg, wins, badge: () => badge, skipped: () => skipped, say: (data: unknown) => tell('message', { data }), get: (path: string) => ask(path, 'cors'), open: (path: string, again = false) => ask(path, 'navigate', again),
     /** Something said to it by one of the pages, and what it said back. */
     async from(id: string, data: object) { const said: unknown[] = []; await tell('message', { data, source: { id }, ports: [{ postMessage: (d: unknown) => { said.push(structuredClone(d)); } }] }); return said; },
     push: (m: unknown) => tell('push', { data: { json: () => { if (typeof m === 'string') throw new SyntaxError('no'); return m; } } }), async tap(n: { data?: unknown; title?: string; tag?: string }, action = '') { let shut = false; await tell('notificationclick', { action, notification: { ...n, close: () => { shut = true; } } }); assert.ok(shut); } };
@@ -177,3 +179,15 @@ test('signed out, the number goes, with the note it was counted by', async () =>
   const none = worker(() => new Response('')); Object.assign(none.reg, { getNotifications: async () => [] }); await none.say({ t: 'out' }); assert.deepEqual([...had.keys()], [], 'and nothing’s made for it');
 });
 test('the address given back to the first InFlite, whose number is its own', async () => { const w = await settled(back, HOME, [{ id: 'a' }]); await w.open('/'); assert.equal(w.badge(), 0); });
+
+/* ---- shared from another app (what takes it in has its own test, share.test.ts) ---- */
+test('what’s shared from another app is answered here, never sent on, and the address says what became of it', async () => {
+  const w = worker(() => new Response('')); for (const is of ['here', 'out', 'full']) assert.deepEqual(await w.share('/share', { takes: async () => is }), [303, `/?share=${is}`]); assert.deepEqual(await w.share('/share?x=1', { takes: async () => { throw new Error('no'); } }), [303, '/?share=lost']); assert.deepEqual(w.asked, []);
+  assert.equal(await w.share('/v2/files'), null, 'anything else that’s posted is the browser’s to send'); assert.equal(await w.share('/share', { mode: 'cors' }), null); assert.equal(await w.share('/share/x'), null);
+  assert.equal(await worker(() => new Response(''), WX).share('/share', { takes: async () => 'here' }), null, 'Weather by itself has none of it');
+});
+test('the address given back to the first InFlite, what was shared goes too', async () => { const w = await settled(back, HOME, [{ id: 'a' }]); await caches.open('inflite2-shared'); await w.open('/'); assert.ok(!had.has('inflite2-shared')); });
+test('what was shared stays through a new version, goes when they sign out, and is looked at whenever this wakes', async () => {
+  const w = worker((p) => new Response(p)); let tidied = 0; w.self.tidyShare = async () => { tidied++; }; await w.push({ title: 'A' }); assert.equal(tidied, 0, 'there’s nothing'); await caches.open('inflite2-shared'); await w.push({ title: 'A' }); await w.tell('periodicsync', { tag: 'icon' }); assert.equal(tidied, 2);
+  await w.tell('install'); await w.tell('activate'); assert.ok(had.has('inflite2-shared')); Object.assign(w.reg, { getNotifications: async () => [] }); await w.say({ t: 'out' }); assert.ok(!had.has('inflite2-shared'));
+});

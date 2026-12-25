@@ -60,6 +60,8 @@ export async function file(w: World, r: Request, path: string): Promise<Response
 }
 export async function page(w: World, r: Request): Promise<Response> {
   const u = new URL(r.url), path = u.pathname;
+  // (what another app shares to InFlite is taken in by its service worker, on the device: app/public/sw.js. Sent here, there wasn't one yet. It's let go of unread, and the app says to share it again)
+  if (path === '/share' && !aloneAt(w.env, w.own)) { if (r.method === 'POST') { r.body?.cancel().catch(() => {}); return go('/?share=later', 303); } if (r.method === 'GET' || r.method === 'HEAD') return forNow(`${w.own}/`); }
   if (r.method !== 'GET' && r.method !== 'HEAD') return new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const known = wellKnown(w, path); if (known) return known;
   if (path === '/frame/mail') return mailFrame(u.searchParams.get('images') === '1');
