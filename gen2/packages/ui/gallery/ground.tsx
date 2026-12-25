@@ -1,7 +1,7 @@
 // What every screen stands on: the parts in base.tsx and patterns.tsx, and those in parts.tsx. A view whose name begins "screen" draws its own Frame, so it
 // has the page to itself.
 import { useState } from 'preact/hooks';
-import { Avatar, Button, Card, Changed, Checklist, Detail, Facts, Figure, Figures, FileButton, Fold, Frame, Glyph, Grid, Label, Line, Menu, Moment, Now, Person, Progress, RoundButton, Row, RowEnd, Rows, Say, Select, Stack, Text, Thing, Tile, Title, You, glyphNames, type MenuItem, type Step } from '../src/index.ts';
+import { Avatar, Button, Card, Changed, Checklist, DayFold, Detail, Facts, Figure, Figures, FileButton, Fold, Frame, Glyph, Grid, Label, Line, Menu, Moment, Now, Person, Progress, RoundButton, Row, RowEnd, Rows, Say, Select, Stack, Text, Thing, Tile, Title, You, glyphNames, type MenuItem, type Step } from '../src/index.ts';
 import type { Views } from './all.ts';
 
 const nothing = () => {}, PHOTO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#8fb8c9"/><circle cx="58" cy="22" r="9" fill="#fff"/><path d="M0 62l24-26 18 16 14-12 24 20v20H0z" fill="#2c6a57"/></svg>')}`, GONE = 'data:image/png;base64,not-a-picture';
@@ -22,6 +22,11 @@ function Lists() {
   return <Stack><Checklist title="Finish setting up" detail="In any order, whenever you like." items={setup} action={<Button kind="plain" onClick={nothing}>Not now</Button>} />
     <Checklist title="To do" items={[of('nan', 'Call Nan', { detail: 'Before six' }), of('milk', 'Milk'), of('bill', 'Water bill, £42.10', { href: '#bill', detail: 'Due tomorrow', end: 'Money' }), of('long', LONG)]} left={8} action={<Button kind="plain" onClick={nothing}>5 more</Button>} />
     <Checklist title="One thing" items={[{ id: 'x', title: 'Book a table for two', href: '#x' }]} /></Stack>;
+}
+function DayFolds() {
+  const [open, set] = useState<string[]>(['earlier']), at = (id: string) => ({ open: open.includes(id), onToggle: (on: boolean) => set(on ? [...open, id] : open.filter((x) => x !== id)) }), line = (title: string) => <Moment past time="09:30" title={title} href="#dentist" />;
+  return <Stack gap={0}><DayFold label="Rain from 17:00 to 23:00. High 12°. Nan’s birthday" {...at('also')}>{line('Nan’s birthday')}</DayFold><DayFold label="2 earlier today" {...at('earlier')}>{line('Dentist')}{line(LONG)}</DayFold><Now>Now, 13:05</Now>
+    <DayFold title="Tomorrow" label="09:00 Long ride, 13:00 Lunch and 5 more" {...at('tomorrow')}>{line('Long ride')}</DayFold><DayFold title="Wednesday 23 December" label={LONG} {...at('wed')}>{line('Long ride')}</DayFold></Stack>;
 }
 function Folds() { const [open, set] = useState<string>('History'); return <Stack>{['History', 'More options'].map((x) => <Fold key={x} label={x} open={open === x} onToggle={(on) => set(on ? x : '')}><Rows><Row wrap title="Moved from Sunday" detail="A rule of yours, yesterday at 06:30" /></Rows></Fold>)}</Stack>; }
 const KINDS = ['Cafés', 'Water', 'Toilets', 'Stations', 'Bike shops', 'Viewpoints'];
@@ -48,6 +53,7 @@ export const views: Views = {
   facts: () => <Stack><Card>{facts}</Card><Card><Facts items={[['Address', 'counciltax-and-everything-else@exampleton.example'], ['Phone', <Text>020 7946 0000</Text>], ['Born', '4 March']]} /></Card></Stack>,
   figures: () => <Stack><Card><Figures><Figure main value="£412.60">still to pay this month</Figure><Figure value="£1,038">gone out</Figure><Figure value="£2,250">come in</Figure><Figure value="£64">subscriptions</Figure></Figures></Card><Card><Figures><Figure value="62 km">this week</Figure><Figure value="3:10">hours</Figure></Figures></Card><Card><Figure value="£9,301">by itself</Figure></Card></Stack>,
   day: () => <Stack gap={0}><Moment past time="09:30" title="Dentist" detail="With Ada" source="Home calendar" href="#dentist" actions={<Button>Undo</Button>} /><Moment past on time="All day" title={LONG} onOpen={nothing} /><Moment past sealed time="11:00" title="Something only you can open" source="Sealed" href="#sealed" /><Now>Now, 13:05</Now><Moment time="12:00" title="Call the plumber" detail="It was for noon" href="#plumber" actions={<Button>Done</Button>} /><Moment time="19:00" title="Dinner at Tom’s" detail="Leave at 18:35" source="Home calendar" href="#dinner" /><Moment past time="22:00" title="Something past that doesn’t open" detail="It keeps what it says" /></Stack>,
+  'day-folds': () => <DayFolds />,
   rows: () => letters,
   lists: Lists, folds: Folds, pressed: Pressed, words: Words, choosing: Choosing,
   changed: () => <Stack><Changed onUndo={nothing}>Moved from Sunday. Sunday is windy all day. A rule of yours did this yesterday at 06:30.</Changed><Changed>Tom moved this at 06:30.</Changed>{facts}</Stack>,

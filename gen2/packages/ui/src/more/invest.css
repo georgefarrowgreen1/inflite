@@ -7,7 +7,8 @@
 .i-invest-end > b[data-quiet] { font-size: var(--t2); font-weight: 400; color: var(--mut); }
 
 /* a list put in order by hand: the handle's before its line, and the line that's held is over the others */
-.i-invest-line { position: relative; display: flex; align-items: center; background: var(--surface); border-radius: inherit; }
+.i-invest-line { position: relative; display: flex; align-items: center; background: var(--surface); }
+:is(.i-pane, .i-sheet) .i-invest-line { background: var(--ground); }
 .i-invest-line:first-child { border-start-start-radius: var(--r-card); border-start-end-radius: var(--r-card); }
 .i-invest-line:nth-last-child(2) { border-end-start-radius: var(--r-card); border-end-end-radius: var(--r-card); }
 .i-invest-line:nth-last-child(2) > .i-li { border-bottom: 0; }
