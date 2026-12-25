@@ -1,6 +1,6 @@
 // One activity, looked into: what the colours of its line are, and its laps. Fetched with the page that shows them ('@inflite/ui/more/effort.tsx').
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { Hidden, RoundButton } from '../base.tsx'; import { Glyph } from '../glyphs.tsx'; import { Toasts } from '../patterns.tsx';
 import type { Effort } from './training.tsx';
 
@@ -23,12 +23,14 @@ export const ListBeside = ({ top, side, children }: { /** what finds something i
 export const MapOpens = ({ children }: { children?: ComponentChildren }) => <div class="i-effort-map">{children}<span aria-hidden="true"><Glyph name="larger" /></span></div>;
 /** A map over the whole screen, with what's under it at its foot. `map` is one with `size="fill"`. */
 export function MapWhole({ title, map, children, onClose }: { title: string; map: ComponentChildren; children?: ComponentChildren; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null), ask = useRef(onClose), from = useRef(globalThis.document?.activeElement); ask.current = onClose;
+  const ref = useRef<HTMLDialogElement>(null), ask = useRef(onClose), from = useRef(globalThis.document?.activeElement), tidy = useRef<() => void>(undefined); ask.current = onClose;
   useEffect(() => {
     const d = ref.current, was = from.current; if (!d) return; if (!d.open) d.showModal(); d.querySelector<HTMLElement>('header .i-round')?.focus();
     // (a browser shuts it by itself at a second Escape: it's asked for as ever, as a Sheet is)
     const shut = () => { if (d.isConnected && !d.open) { d.showModal(); ask.current(); } }; d.addEventListener('close', shut);
-    return () => { d.removeEventListener('close', shut); if (d.open) d.close(); queueMicrotask(() => { const on = document.activeElement; if (was instanceof HTMLElement && was.isConnected && (!on || on === document.body)) was.focus(); }); };
+    tidy.current = () => { d.removeEventListener('close', shut); if (d.open) d.close(); queueMicrotask(() => { const on = document.activeElement; if (was instanceof HTMLElement && was.isConnected && (!on || on === document.body)) was.focus(); }); };
   }, []);
+  // (as it goes, as a Sheet's is)
+  useLayoutEffect(() => () => tidy.current?.(), []);
   return <dialog class="i-effort-whole" ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}><header><h2>{title}</h2><RoundButton glyph="close" label="Close the map" onClick={onClose} /></header><div>{map}</div>{children && <footer>{children}</footer>}<Toasts sheet /></dialog>;
 }
