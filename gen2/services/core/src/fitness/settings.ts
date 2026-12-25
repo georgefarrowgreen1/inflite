@@ -7,7 +7,7 @@ import { fitnessNow } from './now.ts';
 import { replanned } from './plan.ts';
 
 /** For someone who hasn't said anything yet: no plan, so nothing is put in their diary until they ask for one. */
-export const FRESH: FitSettings = { days: [0, 60, 0, 60, 0, 120, 90], at: [null, null, null, null, null, null, null], run: false, swim: false, aim: 'balanced', mode: 'build', level: 'some', plan: { is: 'none' }, nights: 'auto', strava: false, remind: null, examples: false, maps: 'ask', ask: true };
+export const FRESH: FitSettings = { days: [0, 60, 0, 60, 0, 120, 90], at: [null, null, null, null, null, null, null], run: false, swim: false, aim: 'balanced', mode: 'build', level: 'some', plan: { is: 'none' }, nights: 'auto', strava: false, stravaNotes: false, remind: null, examples: false, maps: 'ask', ask: true };
 /** What they've chosen, over what everyone starts with: a setting that came later than their row has its first answer. */
 export const chosenIn = (data: string | null): FitSettings => ({ ...FRESH, ...JSON.parse(data ?? '{}') as Partial<FitSettings> });
 export async function settingsOf(db: D1Database, account: string): Promise<{ settings: FitSettings; version: number }> {

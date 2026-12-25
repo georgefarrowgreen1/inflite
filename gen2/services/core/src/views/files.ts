@@ -8,6 +8,7 @@ import { readInside } from '../inside.ts';
 import { alikeAs, arrived, cameAs, forgotten, named, sentAs } from '../left.ts';
 import { begin, goOn, room, type Upload } from '../room.ts';
 import { canEdit, dataOf, find, make, toItem, write, type Done, type Row } from '../store.ts';
+import { blanking, placesIn, type Blank } from '../placeless.ts';
 import { going, known, letGo } from '../stored.ts';
 import { clip } from './say.ts';
 import { DAY } from './when.ts';
@@ -109,16 +110,25 @@ async function landed(c: Ctx, id: string, key: string): Promise<{ item: Done['it
 }
 /** Whether it did become a file, whatever's been done with that since: removed, replaced, or moved where they can't see it. Said, or whoever's sending it couldn't tell that from one that was refused and forgotten, and is still only on their device. */
 const became = async (db: D1Database, id: string) => !!await db.prepare("SELECT 1 AS x FROM items WHERE id = ?1 UNION ALL SELECT 1 FROM items WHERE type = 'document' AND json_extract(data, '$.file') = ?2 UNION ALL SELECT 1 FROM versions WHERE key = ?2 LIMIT 1").bind(itemId(id), keyOf(id)).first();
-/** The bytes under a key, or the piece of them that was asked for. */
-export async function handed(c: { env: Env; headers: Record<string, string> }, key: string, name: string, mime: string): Promise<Response> {
-  const gone = () => new Refused('not_found', GONE), head = await c.env.FILES.head(key); if (!head) throw gone(); const h = headersFor(name, mime, head.httpEtag), ask = c.headers;
-  if (matches(ask['if-none-match'], head.httpEtag)) return new Response(null, { status: 304, headers: h });
-  const range = ask['if-range'] && ask['if-range'].trim() !== head.httpEtag ? null : rangeOf(ask.range, head.size);
+/** Where in a file it says where it was taken: found once, and kept for a month. (Only where to look is kept, never what's there) */
+async function places(c: Pick<Ctx, 'env' | 'now'>, key: string, head: R2Object): Promise<Blank[]> {
+  const db = c.env.DB, name = `places1:${key}`, now = +c.now, had = await db.prepare('SELECT value FROM cache WHERE key = ?1 AND until > ?2').bind(name, now).first<string>('value'); if (had !== null) return JSON.parse(had) as Blank[];
+  const all = await placesIn(async (offset, length) => { const o = await c.env.FILES.get(key, { range: { offset, length }, onlyIf: { etagMatches: head.etag } }); if (!o || !('body' in o)) throw new Refused('not_found', GONE); return new Uint8Array(await new Response(o.body as ReadableStream<Uint8Array<ArrayBuffer>>).arrayBuffer()); }, head.size);
+  await db.prepare('INSERT INTO cache (key, value, until) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO UPDATE SET value = excluded.value, until = excluded.until').bind(name, JSON.stringify(all), now + 30 * DAY).run(); return all;
+}
+/** The bytes under a key, or the piece of them that was asked for. A photo or a film goes to anyone but whoever put it here without where it was taken: they were
+ *  shown a picture, not told where someone lives. `owner`: whose it is, for one from before that was kept. */
+export async function handed(c: Pick<Ctx, 'env' | 'actor' | 'now'> & { headers: Record<string, string> }, key: string, name: string, mime: string, owner: string): Promise<Response> {
+  const gone = () => new Refused('not_found', GONE), [head, who] = await Promise.all([c.env.FILES.head(key), c.env.DB.prepare('SELECT who FROM stored WHERE key = ?1').bind(key).first<string>('who')]); if (!head) throw gone();
+  const without = (who || owner) === c.actor.account ? [] : await places(c, key, head), etag = without.length ? head.httpEtag.replace(/"$/, '-p"') : head.httpEtag, h = headersFor(name, mime, etag), ask = c.headers;
+  if (matches(ask['if-none-match'], etag)) return new Response(null, { status: 304, headers: h });
+  const range = ask['if-range'] && ask['if-range'].trim() !== etag ? null : rangeOf(ask.range, head.size);
   if (range === 'none') { h.set('content-range', `bytes */${head.size}`); h.delete('content-disposition'); return new Response(null, { status: 416, headers: h }); }
   // (exactly what was looked at a moment ago, or nothing)
   const o = await c.env.FILES.get(key, { ...(range ? { range } : {}), onlyIf: { etagMatches: head.etag } }); if (!o || !('body' in o)) throw gone();
-  h.set('content-length', String(range ? range.length : head.size)); if (range) h.set('content-range', `bytes ${range.offset}-${range.offset + range.length - 1}/${head.size}`);
-  return new Response(o.body, { status: range ? 206 : 200, headers: h });
+  const from = range?.offset ?? 0, length = range ? range.length : head.size, here = without.filter(([at, n]) => at < from + length && at + n > from);
+  h.set('content-length', String(length)); if (range) h.set('content-range', `bytes ${range.offset}-${range.offset + range.length - 1}/${head.size}`);
+  return new Response(here.length ? o.body.pipeThrough(blanking(from, here)).pipeThrough(new FixedLengthStream(length)) : o.body, { status: range ? 206 : 200, headers: h });
 }
 
 export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' | 'file.finish' | 'file.get'> = {
@@ -180,5 +190,5 @@ export const fileViews: Pick<Handlers<'core', Env>, 'file.start' | 'file.part' |
     const { item, journal, row } = await make(c, { type: 'document', id, title: u.name, space: u.space === c.actor.account ? 'me' : u.space, data: { kind: 'file', file: u.key, mime: u.mime, size: u.size, ...(folder ? { folder } : {}) } }, { file: true });
     await forget(item); c.later(readInside(c.env, row)); return { item, journal };
   },
-  async 'file.get'(c) { const { row, d } = await opened(c, c.params.id); return handed(c, d.file, row.title, d.mime ?? ''); },
+  async 'file.get'(c) { const { row, d } = await opened(c, c.params.id); return handed(c, d.file, row.title, d.mime ?? '', row.owner); },
 };

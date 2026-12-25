@@ -2,7 +2,7 @@ import test, { mock } from 'node:test'; import assert from 'node:assert/strict';
 import type { Actor, Item, ItemOf, NewItem } from '@inflite/contract';
 import { background } from '@inflite/server'; import { tester } from '@inflite/server/testing.ts';
 import { handlers } from '../src/handlers.ts';
-import { drier, travel } from '../src/rules.ts';
+import { tidy } from '../src/leave.ts'; import { drier, travel } from '../src/rules.ts';
 import { shape } from '../src/views/weather.ts';
 import { ada, at, envWith, maya, meteo, online, shared, tom } from './scene.ts';
 
@@ -92,6 +92,15 @@ test('a plan waits for a yes, does each step as the person would, says why when 
   assert.equal(done.state, 'part-done'); assert.deepEqual(done.results.map((r) => r.ok), [true, true, false, true, true]); assert.equal(done.results[2]!.message, 'It’s been changed since this was suggested.'); assert.equal(done.journal.length, 3); const now = (await list(ada)); assert.equal(now.find((i) => i.id === a.id)!.because?.title, 'Lunch with Tom'); assert.equal(now.find((i) => i.id === a.id)!.because?.by, 'ask');
   const undone = (await core.ok(ada, 'plans.undo', { params: { id: plan.id } })).plan; assert.equal(undone.state, 'undone'); const after = await list(ada); assert.deepEqual(after.map((i) => i.title).sort(), ['Gym, legs', 'Lunch']); assert.equal(after.find((i) => i.id === a.id)!.starts, '2026-12-24T12:00:00.000Z');
   assert.equal(await code(core.ok(ada, 'plans.undo', { params: { id: plan.id } })), 'cannot');
+});
+test('what they typed goes once the plan’s done or turned down, from the kept answer too; one that couldn’t be done, or is still waiting, has it yet', async () => {
+  const { env, core, db } = stage(), said = 'Something private', left = async () => (await db.prepare("SELECT (SELECT count(*) FROM plans WHERE instr(coalesce(asked, ''), ?1)) AS plans, (SELECT count(*) FROM once WHERE instr(reply, ?1)) AS answers").bind(said).first<{ plans: number; answers: number }>())!;
+  const ask = async (key: string, step: object = { do: 'create', say: 'x', item: lunch }) => (await core.ok(ada, 'plans.make', { body: { title: 'Lunch', asked: said, steps: [{ id: '1', ...step }] }, key } as never)).plan, one = await ask('plan-one-123'), two = await ask('plan-two-123'); assert.deepEqual(await left(), { plans: 2, answers: 2 });
+  const { plan } = await core.ok(ada, 'plans.approve', { params: { id: one.id } }); assert.equal(plan.state, 'done'); assert.equal(plan.asked, undefined); assert.deepEqual(await left(), { plans: 1, answers: 1 }); assert.equal((await ask('plan-one-123')).id, one.id, 'and it’s still the same plan, asked for twice');
+  await core.ok(ada, 'plans.dismiss', { params: { id: two.id } }); assert.deepEqual(await left(), { plans: 0, answers: 0 });
+  const { item } = await core.ok(ada, 'items.make', { body: lunch }), three = await ask('plan-three-12', { do: 'remove', say: 'x', target: item.id }); await core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: 1, title: 'Late lunch' } }); const none = (await core.ok(ada, 'plans.approve', { params: { id: three.id } })).plan; assert.deepEqual([none.state, none.asked], ['proposed', said]);
+  // (and those from before this, and one nobody answered)
+  await db.prepare("UPDATE plans SET asked = ?1 WHERE state <> 'proposed'").bind(said).run(); await tidy(env, ada.account, Date.now()); assert.equal((await left()).plans, 1); await tidy(env, ada.account, Date.now() + 9 * 864e5); assert.equal((await left()).plans, 0);
 });
 test('undo all puts back what it still can, and says what it couldn’t', async () => {
   const { core, make, list } = stage(), a = await make(ada, lunch), b = await make(ada, { ...lunch, title: 'Gym' }), step = (id: string, i: Item, hour: string) => ({ id, do: 'change', say: 'x', target: i.id, patch: { version: 1, starts: `2026-12-24T${hour}:00:00Z` } }), { plan } = await core.ok(ada, 'plans.make', { body: { title: 'Later', steps: [step('1', a, '14'), step('2', b, '15')] } });

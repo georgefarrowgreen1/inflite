@@ -45,7 +45,7 @@ async function known(w: World, account: string) {
   // (someone with no key yet is looked at again each time: it's how others will write to them)
   if (given.size > 5000) given.clear(); if (who.key) given.set(account, Date.now()); return changed;
 }
-/** What core has still to hear of who's met and who's parted, in Chat: it's what decides whose photo, ride or outing someone may be in. Chat
+/** What core has still to hear of who's met and who's parted, in Chat: it's what decides whose photo, ride or outing someone may be in. And of a block identity hears too, as whoever's blocked could have let them back in. Chat
  *  keeps each until core has it, so what can't be told now is told at the next ten minutes, and `by` hears first what they've just done. */
 export async function ties(w: World, by: Actor = itself('acc_inflite')) {
   let failed: unknown;
@@ -53,7 +53,7 @@ export async function ties(w: World, by: Actor = itself('acc_inflite')) {
     const { ties: all } = await send(w, 'chat.ties', by), told: BodyOf<'chat.ties.told'>['told'] = [], busy = () => failed instanceof Refused && failed.code === 'busy'; failed = undefined;
     // (one that core won't have doesn't keep the rest from it, and a core that isn't answering isn't asked a hundred times)
     for (let i = 0; i < all.length && !busy(); i += 10) await Promise.all(all.slice(i, i + 10).map(async ({ account, other, name, friends, blocked, at }) => {
-      try { await (friends && !blocked ? send(w, 'people.met', itself(account), { body: { account, other, name, at } }) : send(w, 'people.parted', itself(account), { body: { account, other, blocked, at } })); told.push({ account, other, at }); } catch (e) { failed = e; }
+      try { await (friends && !blocked ? send(w, 'people.met', itself(account), { body: { account, other, name, at } }) : send(w, 'people.parted', itself(account), { body: { account, other, blocked, at } })); if (blocked) await send(w, 'keys.parted', itself(account), { body: { account, other } }); told.push({ account, other, at }); } catch (e) { failed = e; }
     }));
     if (told.length) await send(w, 'chat.ties.told', by, { body: { told } });
     if (all.length < 100 || !told.length || busy()) break;

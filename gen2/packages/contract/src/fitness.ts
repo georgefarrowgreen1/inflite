@@ -41,7 +41,7 @@ export const FitSettings = O({
   days: z.array(z.int().min(0).max(480)).length(7).describe('minutes you have, Monday first'), at: z.array(S().regex(HHMM).nullable()).length(7).describe('when you’d like to start, or any time'),
   run: z.boolean(), swim: z.boolean(), aim: z.enum(['balanced', 'endurance', 'threshold', 'topend']), mode: z.enum(['build', 'hold']), level: z.enum(['none', 'some', 'regular', 'lots']),
   plan: z.union([O({ is: z.literal('rhythm'), since: Day }), O({ is: z.literal('programme'), id: z.enum(['sportive', 'ftp', 'base', '10k', 'tri']), from: Day }), O({ is: z.literal('none') })]),
-  nights: z.enum(['auto', 'garmin', 'apple-health', 'you']), strava: z.boolean().describe('send what’s recorded or added here to Strava'),
+  nights: z.enum(['auto', 'garmin', 'apple-health', 'you']), strava: z.boolean().describe('send what’s recorded or added here to Strava'), stravaNotes: z.boolean().describe('with what they wrote about it'),
   remind: S().regex(HHMM).nullable().describe('when to say what today’s session is; no other notice has a setting here'), examples: z.boolean(), maps: z.enum(['now', 'ask']), ask: z.boolean().describe('ask how they feel') });
 export type FitSettings = z.infer<typeof FitSettings>;
 

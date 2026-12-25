@@ -88,9 +88,9 @@ test('conversations are kept here, and an old answer from someone’s records is
   await press(p, 'Ask again'); await p.getByText(/Tomorrow:/).waitFor(); await open(p, '/ask/earlier'); const n = await p.getByRole('button', { name: /^Remove: / }).count(); await p.getByRole('button', { name: /^Remove: / }).first().click(); await p.getByText('Removed', { exact: true }).waitFor(); assert.equal(await p.getByRole('button', { name: /^Remove: / }).count(), n - 1); await press(p, 'Undo'); await p.waitForFunction((x) => document.querySelectorAll('button[aria-label^="Remove: "]').length === x, n);
 });
 
-test('what Ask says about where things are kept is so: a plan goes to InFlite, with what was asked for', { timeout: 60_000 }, async () => {
+test('what Ask says about where things are kept is so: a plan goes to InFlite, with what was asked for until it’s done', { timeout: 60_000 }, async () => {
   const sent: string[] = [], hear = (r: import('playwright').Request) => { if (r.method() === 'POST' && r.url().endsWith('/v2/plans')) sent.push((r.postDataJSON() as { asked: string }).asked); }; await open(p); p.on('request', hear); await ask(p, 'remind me to wind the clock tomorrow at 9'); p.off('request', hear); assert.deepEqual(sent, ['remind me to wind the clock tomorrow at 9']);
-  const SAYS = /A plan is kept by InFlite as well, with what you asked for\./; assert.match(await ask(p, 'help'), /What you type stays here, except the words it searches for\. A plan is kept by InFlite as well, with what you asked for\./);
+  const SAYS = /A plan is kept by InFlite as well\. What you asked for goes from it once it’s done\./; assert.match(await ask(p, 'help'), /What you type stays here, except the words it searches for\. A plan is kept by InFlite as well\. What you asked for goes from it once it’s done\./);
   await open(p, '/ask/earlier'); await p.locator('main').getByText(SAYS).first().waitFor(); await open(p, '/ask/device'); await p.getByText(/nothing it reads leaves the device/).waitFor(); assert.equal(await p.getByText(/nothing you type/).count(), 0);
   for (const x of (await c.maya.ok('plans.list', '/v2/plans')).plans.filter((x) => /clock/.test(x.title))) await c.maya.ok('plans.dismiss', `/v2/plans/${x.id}/dismiss`, { method: 'POST' });
 });

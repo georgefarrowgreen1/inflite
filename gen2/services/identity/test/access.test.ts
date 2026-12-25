@@ -163,6 +163,13 @@ test('ending a device, someone trusted or a recovery key asks for the account ke
     assert.equal((await w.t.ok(a, 'me.get')).has.renew, false); await w.t.ok(a, 'access.end', { params: { id } }); assert.equal((await w.t.ok(a, 'me.get')).has.renew, true, what);
   }
 });
+test('blocking someone who could help them back in ends that, for them alone, and is told only to them', async () => {
+  const w = world(), p = await join(w), tom = await join(w, 'Tom'), a = await who(w, p), t = await who(w, tom), part = (account: string, other: string) => w.t.call(system(account), 'keys.parted', { body: { account, other } }); await trust(w, p, tom); await trust(w, tom, p);
+  const r = await part(p.id, tom.id); assert.ok(r.ok); assert.deepEqual(r.tell!.map((x) => [x.account, x.title]), [[p.id, 'Tom can’t help you back in any more']]); assert.deepEqual([(await w.t.ok(a, 'me.get')).has.trusted, (await w.t.ok(a, 'me.get')).has.renew, (await w.t.ok(t, 'me.get')).has.trusted], [0, true, 1]);
+  const again = await part(p.id, tom.id); assert.ok(again.ok); assert.equal(again.tell?.length ?? 0, 0); assert.equal(codeOf(await w.t.call(a, 'keys.parted', { body: { account: p.id, other: tom.id } })), 'not_found', 'nobody’s device can ask'); assert.equal(codeOf(await part(tom.id, 'acc_nobody')), 'fine');
+  // (the only thing that opens their key isn't taken from them)
+  await w.db.prepare("DELETE FROM wraps WHERE account = ? AND kind <> 'trusted'").bind(tom.id).run(); const kept = await part(tom.id, p.id); assert.ok(kept.ok); assert.deepEqual(kept.tell!.map((x) => x.title), ['Maya can still help you back in']); assert.equal((await w.t.ok(t, 'me.get')).has.trusted, 1);
+});
 test('so does ending all the others at once, whoever does it, and it’s kept in what’s happened', async () => {
   const w = world(), p = await join(w), a = await who(w, p), renew = async (by = a) => (await w.t.ok(by, 'me.get')).has.renew, last = async () => (await w.t.ok(a, 'access.list')).recent[0]!.say;
   assert.equal((await w.t.ok(a, 'signout.others')).ended, 0); assert.equal(await renew(), false, 'there were none'); assert.match(await last(), /^Joined/);

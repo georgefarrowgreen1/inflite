@@ -19,8 +19,9 @@ const canPair = () => 'bluetooth' in navigator;
 /** An iPad says it's a Mac. */
 const onApple = () => /iPhone|iPod/.test(navigator.userAgent) ? 'phone' : /iPad/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? 'iPad' : /Macintosh/.test(navigator.userAgent) ? 'Mac' : null;
 function Unpaired() {
-  const on = onApple(), hand = on === 'phone' || on === 'iPad';
-  return <Banner action={hand ? <Button href="/astra/phone">Use it as a second screen</Button> : on ? <Button href="/astra/mac">Astra for Mac</Button> : undefined}>{hand ? <><b>{`Your ${on} makes a good second screen.`}</b>{' Ride on a computer with Chrome or Edge, or on Android, and steer from here.'}</> : on ? 'This browser can’t talk to trainers. Use Chrome, or Astra for Mac.' : 'This browser can’t talk to trainers. Use Chrome or Edge.'}</Banner>;
+  // (on a phone or an iPad nothing's said: riding there with a trainer isn't what it's for, and using it as the second screen is in the list below)
+  const on = onApple(); if (on === 'phone' || on === 'iPad') return null;
+  return <Banner action={on ? <Button href="/astra/mac">Astra for Mac</Button> : undefined}>{on ? 'This browser can’t talk to trainers. Use Chrome, or Astra for Mac.' : 'This browser can’t talk to trainers. Use Chrome or Edge.'}</Banner>;
 }
 
 /* ---- the door ---- */

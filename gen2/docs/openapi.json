@@ -15264,6 +15264,9 @@
             "strava": {
              "type": "boolean"
             },
+            "stravaNotes": {
+             "type": "boolean"
+            },
             "remind": {
              "anyOf": [
               {
@@ -15300,6 +15303,7 @@
             "plan",
             "nights",
             "strava",
+            "stravaNotes",
             "remind",
             "examples",
             "maps",
@@ -17100,6 +17104,9 @@
            "strava": {
             "type": "boolean"
            },
+           "stravaNotes": {
+            "type": "boolean"
+           },
            "remind": {
             "anyOf": [
              {
@@ -17293,6 +17300,9 @@
             "strava": {
              "type": "boolean"
             },
+            "stravaNotes": {
+             "type": "boolean"
+            },
             "remind": {
              "anyOf": [
               {
@@ -17329,6 +17339,7 @@
             "plan",
             "nights",
             "strava",
+            "stravaNotes",
             "remind",
             "examples",
             "maps",
@@ -27440,6 +27451,9 @@
             ]
            },
            "strava": {
+            "type": "boolean"
+           },
+           "stravaNotes": {
             "type": "boolean"
            },
            "remind": {

@@ -25,6 +25,8 @@ async function described({ env: { DB: db }, actor: { zone }, now: at }: Ctx, row
   const over = (r: PlanRow) => r.created < now - WAITS || (r.by === 'rule' && (JSON.parse(r.steps) as Step[]).every((s) => gone(s, r.created, now, zone)));
   return rows.map((r) => ({ id: r.id, title: r.title, ...(r.asked ? { asked: r.asked } : {}), ...(r.said ? { said: r.said } : {}), steps: JSON.parse(r.steps) as Step[], state: r.state === 'proposed' && over(r) ? 'expired' : r.state, journal: results.flatMap((j) => j.plan === r.id ? [j.id] : []), results: JSON.parse(r.results) as Result[], created: iso(r.created), by: r.by }));
 }
+/** The same words in the answer that's kept for a day, in case it was asked for twice. */
+const forgotten = (db: D1Database, id: string) => db.prepare("UPDATE once SET reply = json_remove(reply, '$.body.plan.asked') WHERE account = (SELECT account FROM plans WHERE id = ?1) AND json_extract(reply, '$.body.plan.id') = ?1").bind(id);
 const one = async (c: Ctx, id: string) => { const r = await c.env.DB.prepare('SELECT * FROM plans WHERE id = ?1 AND account = ?2').bind(id, c.actor.account).first<PlanRow>(); if (!r) throw new Refused('not_found', 'That plan isn’t here any more.'); return r; };
 /** Checks a plan makes sense before anyone is asked to approve it, and notes which version of a thing it's about to remove. */
 async function checked(c: Ctx, steps: Step[]): Promise<Step[]> {
@@ -136,7 +138,9 @@ export const plans: Pick<Core, 'plans.make' | 'plans.list' | 'plans.approve' | '
       results.sort((a, b) => steps.findIndex((s) => s.id === a.step) - steps.findIndex((s) => s.id === b.step));
       // (if none of it could be done, it's still there to try again)
       const state = results.length && results.every((r) => r.ok) && chosen.length === steps.length ? 'done' : results.some((r) => r.ok) ? 'part-done' : 'proposed';
-      await db.prepare('UPDATE plans SET state = ?2, results = ?3, updated = ?4 WHERE id = ?1').bind(row.id, state, JSON.stringify(results), +c.now).run();
+      // (what they typed was for the plan to be read against. Once it's done, or turned down, it's done with)
+      await db.prepare("UPDATE plans SET state = ?2, results = ?3, updated = ?4, asked = CASE ?2 WHEN 'proposed' THEN asked END WHERE id = ?1").bind(row.id, state, JSON.stringify(results), +c.now).run();
+      if (state !== 'proposed') await forgotten(db, row.id).run();
     }
     c.touch(c.mine); return { plan: (await described(c, [await one(c, row.id)]))[0]! };
   },
@@ -150,5 +154,5 @@ export const plans: Pick<Core, 'plans.make' | 'plans.list' | 'plans.approve' | '
     await db.prepare('UPDATE plans SET state = ?2, results = ?3, updated = ?4 WHERE id = ?1').bind(row.id, left ? 'part-done' : 'undone', JSON.stringify(results), +c.now).run();
     c.touch(c.mine); return { plan: (await described(c, [await one(c, row.id)]))[0]! };
   },
-  async 'plans.dismiss'(c) { const row = await one(c, c.params.id); await c.env.DB.prepare("UPDATE plans SET state = 'dismissed', updated = ?2 WHERE id = ?1 AND state = 'proposed'").bind(row.id, +c.now).run(); c.touch(c.mine); return { ok: true }; },
+  async 'plans.dismiss'(c) { const row = await one(c, c.params.id); await c.env.DB.prepare("UPDATE plans SET state = 'dismissed', asked = NULL, updated = ?2 WHERE id = ?1 AND state = 'proposed'").bind(row.id, +c.now).run(); await forgotten(c.env.DB, row.id).run(); c.touch(c.mine); return { ok: true }; },
 };

@@ -236,6 +236,10 @@ test('with core down, a block is still there, and goes at the next ten minutes; 
   // (lifted while core was being told of it: what it's told of is only the block, so the rest is still owed)
   s.answers['people.parted'] = (x) => { const r = up(x); if (c.core.length === 1) c.tie(ME, TOM); return r; }; await clock(); assert.equal(c.owed.size, 1); await clock(); assert.deepEqual(c.core, ['parted acc_test1 acc_tom blocked', 'met acc_test1 acc_tom']); assert.equal(c.owed.size, 0);
 }));
+test('someone blocked can’t help them back in either, and it’s told again until that’s done', () => quiet(async () => {
+  const s = stage(), c = pretend(s), clock = () => ties(world(s.env, { waitUntil() {} }, OWN, s.oauth)); s.answers['chat.block'] = () => { c.tie(ME, TOM, { blocked: true }); c.tie(TOM, ME, { friends: false }); return { ok: true }; }; s.answers['keys.parted'] = no('busy');
+  assert.equal((await from(s, '/v2/chats/blocks/acc_tom', 'PUT')).status, 200); assert.equal([...c.owed.values()].filter((t) => t.blocked).length, 1); s.answers['keys.parted'] = () => ({ ok: true }); await clock(); assert.equal(c.owed.size, 0); assert.ok(said(s, 'keys.parted').length >= 2); assert.ok(said(s, 'keys.parted').every((x) => JSON.stringify(x.body) === JSON.stringify({ account: ME, other: TOM })), 'and nobody they only parted from');
+}));
 test('a great many go in one go, one core won’t have keeps none of the others, and a core that’s down isn’t asked for each', () => quiet(async () => {
   const s = stage(), c = pretend(s), clock = () => ties(world(s.env, { waitUntil() {} }, OWN, s.oauth)), met = s.answers['people.met']!; for (let i = 0; i < 250; i++) c.tie(ME, `acc_p${i}`); s.answers['people.met'] = (x) => (x.body as unknown as Tie).other === 'acc_p3' ? no('not_found')() : met(x);
   await assert.rejects(clock()); assert.equal(c.core.length, 249); assert.deepEqual([...c.owed.values()].map((t) => t.other), ['acc_p3']);

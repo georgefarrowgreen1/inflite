@@ -29,6 +29,8 @@ export async function tidy(env: Env, account: string, now: number): Promise<void
     db.prepare('UPDATE journal SET before = NULL, after = NULL WHERE rowid IN (SELECT rowid FROM journal WHERE account = ?1 AND at < ?2 AND (before IS NOT NULL OR after IS NOT NULL) LIMIT 1000)').bind(account, old),
     // (and what was emptied before the history was cleared with it)
     db.prepare(`UPDATE journal SET before = NULL, after = NULL, why = NULL, say = ${WENT} WHERE rowid IN (SELECT j.rowid FROM items i JOIN journal j ON j.item = i.id WHERE i.owner = ?1 AND i.deleted < ?2 AND i.title = '' AND i.links = '[]' AND i.data = json_extract(?3, '$.' || i.type) AND j.say NOT IN (${WENT}, 'Changed something from a service you’ve disconnected', 'Changed something') LIMIT 1000)`).bind(account, old, blanks()),
+    // (what was typed for a plan that's done or turned down, or that nobody answered in the week it had)
+    db.prepare("UPDATE plans SET asked = NULL WHERE account = ?1 AND asked IS NOT NULL AND (state <> 'proposed' OR created < ?2)").bind(account, now - 7 * DAY),
     db.prepare("DELETE FROM plans WHERE account = ?1 AND updated < ?2").bind(account, now - 90 * 864e5),
     db.prepare('DELETE FROM cache WHERE until < ?1').bind(now - 864e5), db.prepare('DELETE FROM wholes WHERE at < ?1').bind(now - 864e5),
     // (what was only looked at goes after a week, and what someone holds once nobody has wanted it for two months. Past the most that's kept, the oldest go sooner, but never one somebody holds)

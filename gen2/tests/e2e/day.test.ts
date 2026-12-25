@@ -142,7 +142,8 @@ test('someone new is told where to begin', { timeout: 40_000 }, async () => {
 });
 test('with no connection it’s all still there, and what’s ticked is sent later', { timeout: 40_000 }, async () => {
   await open('/'); const net = c.maya.device.context; await net.setOffline(true); await p.evaluate(() => dispatchEvent(new Event('offline'))); await todo('Renew the passport').click(); await p.getByText('“Renew the passport” is done').waitFor(); await todo('Renew the passport').waitFor({ state: 'detached' }); assert.ok((await get(c.ids.passport) as Item & { type: 'task' }).data.done === undefined);
-  await p.getByRole('link', { name: 'Dinner at Tom’s' }).click(); await pane().getByRole('heading', { name: 'Dinner at Tom’s' }).waitFor(); await net.setOffline(false); await p.evaluate(() => dispatchEvent(new Event('online'))); await until(() => get(c.ids.passport), (x) => x.type === 'task' && !!x.data.done);
+  // (late in the evening it's over, and is among what's been)
+  const dinner = p.getByRole('link', { name: 'Dinner at Tom’s' }), been = p.getByRole('button', { name: /[Ee]arlier/ }).first(); await dinner.or(been).first().waitFor(); if (!await dinner.isVisible()) await been.click(); await dinner.click(); await pane().getByRole('heading', { name: 'Dinner at Tom’s' }).waitFor(); await net.setOffline(false); await p.evaluate(() => dispatchEvent(new Event('online'))); await until(() => get(c.ids.passport), (x) => x.type === 'task' && !!x.data.done);
 });
 test('it all still fits with the text at twice its size', { timeout: 60_000 }, async () => {
   await p.setViewportSize({ width: 390, height: 844 }); for (const [name, to] of [['day', '/'], ['item', `/item/${c.ids.longRide}`], ['trip', `/trip/${c.ids.lisbon}`], ['space', `/space/${c.ids.home}`]] as const) {

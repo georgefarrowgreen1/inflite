@@ -142,6 +142,16 @@ export const keys = {
       throw new Refused('cannot', 'That’s the only way to open your account key. Add another one first.');
     warn(c, a, 'A way back in was taken away', 'If that wasn’t you, open this and choose This wasn’t me.'); return ok;
   },
+  /** They've blocked someone who could let them back in, and who would be asked to: that ends with it. Only `account` is told. If nothing else opens their key it's
+   *  left, as they'd lose everything it locks, and they're asked for another way first. */
+  async 'keys.parted'(c: C<'keys.parted'>) {
+    const db = c.env.DB, { account: a, other } = c.body; if (c.actor.via !== 'system' || c.actor.account !== a) throw new Refused('not_allowed');
+    const w = await db.prepare("SELECT w.id, h.name FROM wraps w LEFT JOIN accounts h ON h.id = w.whose WHERE w.account = ?1 AND w.kind = 'trusted' AND w.whose = ?2").bind(a, other).first<{ id: string; name: string | null }>(); if (!w) return ok; const who = w.name ?? 'Someone you blocked';
+    const went = await sure(db, [must(db, `${WAYS} AND id <> ?2 UNION ALL SELECT 1 FROM wraps WHERE account = ?1 AND id = ?2 AND shut IS NOT NULL`, a, w.id), db.prepare('DELETE FROM wraps WHERE account = ? AND id = ?').bind(a, w.id), toRenew(db, a), noted(db, a, 'Someone you blocked can’t help you back in any more', null, c.now.getTime())]);
+    if (went) c.tell({ account: a, title: `${who} can’t help you back in any more`, body: 'You blocked them. If you’d like someone else to be able to, choose them in Settings.', url: '/settings/recovery', tag: 'trusted', kind: 'account' });
+    else c.tell({ account: a, title: `${who} can still help you back in`, body: 'You blocked them, but they’re the only way back in you have. Add another way in Settings, then remove them.', url: '/settings/recovery', tag: 'trusted', kind: 'account' });
+    c.touch(a, 'account'); return ok;
+  },
   /** Every part changes together or none does. What's here is locked, so whether the new key opens it is for the device to know. `over`: made from an earlier one
    *  that somebody else started again without. The present one's put aside in its turn, and the number still goes on: a sealed note says which it takes. */
   async 'keys.replace'(c: C<'keys.replace'>) {

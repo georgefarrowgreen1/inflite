@@ -106,6 +106,12 @@ test('sent to Strava: waiting, on its way, and there; refused three times it say
   assert.equal((await go()).state, 'waiting'); await wanted(); await passed({ ok: true, to: '99' }); assert.equal(await sent(), 'sent'); await s.list('strava', [says('99', T0, { links: [`inflite:${id}`] })]); assert.equal((await s.alive()).length, 1); assert.equal((await s.one(id!)).title, 'Firle');
   await s.list('garmin', [says('g', T0 + DAY)]); const other = (await s.rows<{ item: string }>("SELECT item FROM fit_sources WHERE source = 'garmin'"))[0]!.item; await assert.rejects(s.core.ok(ada, 'fitness.send', { params: { id: other }, body: { to: 'strava' } }), /cannot/);
 });
+test('what they wrote about one stays here unless they’ve said it may go too', async () => {
+  const s = await stage(), { added: [id] } = await s.send(ada, asFit({ start: T0, watts: 200 }), { title: 'Firle' }), one = await s.one(id!); await s.run("UPDATE items SET data = json_set(data, '$.notes', 'Knee hurt') WHERE id = '" + one.id + "'");
+  const goes = async () => { await s.run('DELETE FROM fit_sends'); await s.core.ok(ada, 'fitness.send', { params: { id: id! }, body: { to: 'strava' } }); return (await s.core.ok(live, 'fitness.wanted', { body: { connector: 'strava' } })).send[0]; };
+  assert.equal('notes' in (await goes())!, false); await s.run("INSERT INTO fit_people (account, data, version, updated) VALUES ('acc_ada', '{\"strava\":true}', 1, 1)"); assert.equal('notes' in (await goes())!, false, 'nor for having sent them before this was asked');
+  await s.run("UPDATE fit_people SET data = '{\"strava\":true,\"stravaNotes\":true}'"); assert.equal((await goes())!.notes, 'Knee hurt');
+});
 test('sent by itself only when they’ve asked for that, and only what was made here', async () => {
   const s = await stage(); await s.send(ada, asFit({ start: T0, watts: 200 })); assert.equal((await s.rows('SELECT item FROM fit_sends')).length, 0); await s.run("INSERT INTO fit_people (account, data, version, updated) VALUES ('acc_ada', '{\"strava\":true}', 1, 1)"); const { added: [id] } = await s.send(ada, asFit({ start: T0 + DAY, watts: 200 })); await s.list('garmin', [says('g', T0 - DAY)]); await s.ingest('garmin', 'g', asFit({ start: T0 - DAY })); assert.deepEqual((await s.rows<{ item: string }>('SELECT item FROM fit_sends')).map((r) => r.item), [id]); assert.ok((await s.rows<{ plan_due: number }>('SELECT plan_due FROM fit_people'))[0]!.plan_due > 0, 'and the plan is looked at again');
 });

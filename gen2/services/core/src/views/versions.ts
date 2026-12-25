@@ -26,7 +26,7 @@ async function earlier(c: Pick<Ctx, 'env' | 'actor'>, row: Row, id?: string): Pr
 /** Someone's account goes: what only they could see of the files they leave to others goes too. Before those are passed on; its bytes go with the rest of theirs. */
 export const unseen = (db: D1Database, account: string): D1PreparedStatement => db.prepare(`DELETE FROM versions WHERE id IN (SELECT v.id FROM items i JOIN versions v ON v.item = i.id LEFT JOIN stored s ON s.key = v.key WHERE i.owner = ?1 AND i.space <> ?1 AND coalesce(s.who, '') IN (?1, '') AND NOT ${HERE})`).bind(account);
 const KEPT = 'That version isn’t kept any more.';
-async function version(c: Pick<Ctx, 'env' | 'actor'>, id: string, v: string) { const { row, d } = await opened(c, id), [was] = await earlier(c, row, v); if (!was) throw new Refused('not_found', KEPT); return { was, name: retitled(row.title, d.mime ?? '', was.mime) }; }
+async function version(c: Pick<Ctx, 'env' | 'actor'>, id: string, v: string) { const { row, d } = await opened(c, id), [was] = await earlier(c, row, v); if (!was) throw new Refused('not_found', KEPT); return { was, name: retitled(row.title, d.mime ?? '', was.mime), owner: row.owner }; }
 
 const MOST = 500, /** as text, all of it at once */ HEAVY = 8e6;
 /** A folder and all that's in it, itself first, each with how far down it is. */
@@ -67,7 +67,7 @@ export const versionViews: Pick<Handlers<'core', Env>, 'file.versions' | 'file.v
     const say = (id: string, v: Omit<Was, 'id' | 'key'>) => ({ id, name: retitled(row.title, d.mime ?? '', v.mime), size: v.size, mime: v.mime, made: iso(v.made), ...(names.has(v.who) ? { who: names.get(v.who)! } : {}) });
     return { now: say(row.id, { size: d.size ?? 0, mime: d.mime ?? 'application/octet-stream', made: now?.made ?? row.created, who: now?.who ?? '' }), versions: all.map((v) => say(v.id, v)) };
   },
-  async 'file.version'(c) { const { was, name } = await version(c, c.params.id, c.params.version); return handed(c, was.key, name, was.mime); },
+  async 'file.version'(c) { const { was, name, owner } = await version(c, c.params.id, c.params.version); return handed(c, was.key, name, was.mime, was.who || owner); },
   async 'file.back'(c) {
     const { id } = c.params; await theirs(c, id); const { was } = await version(c, id, c.params.version);
     const done = await given(c, id, was, (r, d) => retitled(r.title, d.mime ?? '', was.mime), (t) => `Put an earlier version of “${clip(t, 80)}” back`); if (!done) throw new Refused('not_found', 'That file isn’t here any more.'); return { item: done.item, journal: done.journal };

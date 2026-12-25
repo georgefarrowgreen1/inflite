@@ -8,6 +8,7 @@ import { mine } from './activities.ts';
 import { passOver } from './arrive.ts';
 import { LIMITS, roomUsed, toSend } from './bytes.ts';
 import { ROOM } from './now.ts';
+import { settingsOf } from './settings.ts';
 import { known } from './work.ts';
 
 type State = 'waiting' | 'sending' | 'sent' | 'had' | 'failed';
@@ -34,7 +35,8 @@ export const sendViews: Pick<Handlers<'core', Env>, 'fitness.send' | 'fitness.wa
       db.prepare("SELECT s.item FROM fit_sends s JOIN items i ON i.id = s.item JOIN fit_activities a ON a.item = s.item WHERE s.account = ?1 AND s.dest = ?2 AND s.state IN ('waiting', 'sending') AND s.due <= ?3 AND i.deleted IS NULL ORDER BY a.start DESC, s.item LIMIT ?4").bind(me, connector, now, most).all<{ item: string }>(), roomUsed(db, me)]);
     // (with next to no room left nothing's asked for: one that didn't fit would be passed over for good, and what there is is for what's recorded here)
     if (used > ROOM - LIMITS.each) fetch.results.length = 0;
-    const all = await known(db, send.results.slice(0, limit).map((s) => s.item)), going = [...all.values()].flatMap((k) => { const what = k.fit && toSend(k.fit, k.sources); if (!what) return []; const d = dataOf<'activity'>(k.row); return [{ item: k.row.id, title: k.row.title, sport: d.sport as Sport, indoor: !!d.indoor, ...(d.notes ? { notes: d.notes } : {}), kind: what.kind }]; }), none = [...all.keys()].filter((id) => !going.some((g) => g.item === id)), of = 'dest = ?1 AND item IN (SELECT value FROM json_each(?2))';
+    // (what they wrote about one is theirs, and goes only if they've said so)
+    const all = await known(db, send.results.slice(0, limit).map((s) => s.item)), noted = all.size > 0 && (await settingsOf(db, me)).settings.stravaNotes, going = [...all.values()].flatMap((k) => { const what = k.fit && toSend(k.fit, k.sources); if (!what) return []; const d = dataOf<'activity'>(k.row); return [{ item: k.row.id, title: k.row.title, sport: d.sport as Sport, indoor: !!d.indoor, ...(noted && d.notes ? { notes: d.notes } : {}), kind: what.kind }]; }), none = [...all.keys()].filter((id) => !going.some((g) => g.item === id)), of = 'dest = ?1 AND item IN (SELECT value FROM json_each(?2))';
     // (given out once: it's asked for again only if nothing's heard of it)
     await together(db, [going.length ? db.prepare(`UPDATE fit_sends SET state = 'sending', due = ?3 WHERE ${of}`).bind(connector, JSON.stringify(going.map((g) => g.item)), now + HELD) : null, none.length ? db.prepare(`UPDATE fit_sends SET state = 'failed', error = 'There’s no recording of this one any more.' WHERE ${of}`).bind(connector, JSON.stringify(none)) : null].filter((x) => x !== null));
     return { fetch: fetch.results.slice(0, limit).map((f) => ({ ref: f.ref, starts: iso(f.starts), tries: f.tries })), send: going, more: fetch.results.length > limit || send.results.length > limit };
