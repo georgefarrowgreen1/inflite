@@ -92,16 +92,14 @@ const taking = async (c: Ctx, ids: string[], everyones: boolean) => (await c.env
   SELECT i.id, i.type, i.version, i.owner, i.space, json_object('file', json_extract(i.data, '$.file')) AS data FROM w JOIN items i ON i.id = w.id`).bind(JSON.stringify(ids), c.actor.account, everyones ? 1 : 0).all<Light>()).results;
 /** Removes them for good: what they said, the files, and every word of them in the history, plans and answers kept. Gives the ids of those that went: one put back at the last moment stays. */
 async function forGood(c: Ctx, rows: Light[]): Promise<Set<string>> {
-  const db = c.env.DB, now = +c.now, went = new Set<string>(), spaces = [...new Set(rows.map((r) => r.space))], STILL = "json_each(?1) w JOIN items i ON i.id = json_extract(w.value, '$[0]') AND i.version = json_extract(w.value, '$[1]') AND i.deleted IS NOT NULL", FOLK = 'account IN (SELECT ?2 UNION SELECT account FROM members WHERE space IN (SELECT value FROM json_each(?3)))';
+  const db = c.env.DB, now = +c.now, went = new Set<string>(), spaces = [...new Set(rows.map((r) => r.space))], STILL = "json_each(?1) w JOIN items i ON i.id = json_extract(w.value, '$[0]') AND i.version = json_extract(w.value, '$[1]') AND i.deleted IS NOT NULL";
   // (a file from before there was a row for each: without one, its bytes would never go)
   for (const account of new Set(rows.filter((r) => (JSON.parse(r.data) as { file: string | null }).file).map((r) => r.owner))) await known(c.env, { account });
   for (let i = 0; i < rows.length; i += 500) {
-    const some = rows.slice(i, i + 500), ids = JSON.stringify(some.map((r) => [r.id, r.version])), gone = await emptying(db, some as Row[], now), names = (col: string) => `EXISTS (SELECT 1 FROM json_tree(${col}) t WHERE t.atom IN (SELECT i.id FROM ${STILL}))`;
+    const some = rows.slice(i, i + 500), ids = JSON.stringify(some.map((r) => [r.id, r.version])), gone = await emptying(db, some as Row[], now);
     const done = await together(db, [
       // (going back to the first InFlite may have put it here, to be brought in again by going forward. Not now: they've said it's to go. First, as its bytes are kept while it may be)
       db.prepare(`UPDATE carried SET out = NULL WHERE item IN (SELECT i.id FROM ${STILL})`).bind(ids), ...gone.all,
-      db.prepare(`UPDATE journal SET before = NULL, after = NULL, why = NULL, say = CASE did WHEN 'made' THEN 'Added something that’s been removed for good' WHEN 'removed' THEN 'Removed something for good' ELSE 'Changed something that’s been removed for good' END WHERE item IN (SELECT i.id FROM ${STILL})`).bind(ids),
-      db.prepare(`DELETE FROM plans WHERE ${FOLK} AND (${names('steps')} OR ${names('results')})`).bind(ids, c.actor.account, JSON.stringify(spaces)), db.prepare(`DELETE FROM once WHERE ${FOLK} AND ${names('reply')}`).bind(ids, c.actor.account, JSON.stringify(spaces)),
       db.prepare(`SELECT i.id FROM ${STILL}`).bind(ids),
     ]);
     for (const r of done.at(-1)!.results as { id: string }[]) went.add(r.id); await letGo(c.env, gone.keys, now);

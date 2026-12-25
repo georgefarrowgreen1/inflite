@@ -76,7 +76,17 @@ export async function letGo(env: Env, keys: string[], now = Date.now()): Promise
 /** What's left of each type of thing once it's been emptied, as JSON, to ask SQL for by type. */
 export const blanks = () => JSON.stringify(Object.fromEntries(itemTypes.map((t) => [t, emptied(t).data])));
 const RACE = 'EXISTS (SELECT 1 FROM fit_races r WHERE r.item = items.id AND r.gone IS NOT items.deleted)';
-/** Empties removed items for good: what they said, what was found inside them, how they were before, here and in what's still to be told to their source, and for a ride what Fitness has of it. `keys` are to be let go of once it's done: they're marked here, so if that never happens the next tidying does it. One that's been put back meanwhile is left as it is. */
+/** SQL: what a line of the history says of something that has gone for good. */
+export const WENT = "CASE did WHEN 'made' THEN 'Added something that’s been removed for good' WHEN 'removed' THEN 'Removed something for good' ELSE 'Changed something that’s been removed for good' END";
+/** And every word of them in the history, plans and answers kept, of whoever they were theirs or shared with. */
+function untold(db: D1Database, ids: string, still: string): D1PreparedStatement[] {
+  const folk = `account IN (SELECT owner FROM items WHERE id IN ${still} UNION SELECT account FROM members WHERE space IN (SELECT space FROM items WHERE id IN ${still}))`, names = (col: string) => `EXISTS (SELECT 1 FROM json_tree(${col}) t WHERE t.atom IN ${still})`;
+  return [
+    db.prepare(`UPDATE journal SET before = NULL, after = NULL, why = NULL, say = ${WENT} WHERE item IN ${still}`).bind(ids),
+    db.prepare(`DELETE FROM plans WHERE ${folk} AND (${names('steps')} OR ${names('results')})`).bind(ids), db.prepare(`DELETE FROM once WHERE ${folk} AND ${names('reply')}`).bind(ids),
+  ];
+}
+/** Empties removed items for good: what they said, what was found inside them, how they were before, every word of them in the history, here and in what's still to be told to their source, and for a ride what Fitness has of it. `keys` are to be let go of once it's done: they're marked here, so if that never happens the next tidying does it. One that's been put back meanwhile is left as it is. */
 export async function emptying(db: D1Database, rows: Row[], now = Date.now()): Promise<{ all: D1PreparedStatement[]; keys: string[] }> {
   if (!rows.length) return { all: [], keys: [] };
   const ids = JSON.stringify(rows.map((r) => [r.id, r.version])), still = "(SELECT i.id FROM json_each(?1) w JOIN items i ON i.id = json_extract(w.value, '$[0]') WHERE i.version = json_extract(w.value, '$[1]') AND i.deleted IS NOT NULL)";
@@ -89,7 +99,7 @@ export async function emptying(db: D1Database, rows: Row[], now = Date.now()): P
     db.prepare(`UPDATE items SET title = '', links = '[]', data = json_extract(?2, '$.' || type), because = NULL, chip = NULL, starts = CASE WHEN type = 'activity' AND (EXISTS (SELECT 1 FROM fit_sources f WHERE f.item = items.id) OR ${RACE}) THEN starts END, ends = NULL, all_day = CASE WHEN type = 'activity' AND ${RACE} THEN all_day END, all_day_until = NULL, repeats = 0 WHERE id IN ${still}`).bind(ids, blanks()),
     // (and without what it was, a source that won't let go of its copy can't bring it back: it's asked again)
     db.prepare(`UPDATE outbox SET before = NULL WHERE item IN ${still}`).bind(ids),
-    ...rides.also, ...going(db, keys, now),
+    ...rides.also, ...going(db, keys, now), ...untold(db, ids, still),
   ] };
 }
 /** Lets go of what nothing has named for a day, and finishes what was let go of a day ago, whoever's it was. The end of an account's tidying. */
