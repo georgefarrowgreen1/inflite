@@ -4,6 +4,7 @@
 import { BinKind, Refused, type AnswerOf, type ItemData } from '@inflite/contract';
 import { cursorOf, iso, ms, readCursor, together, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
+import { unsaid } from './fitness/alone.ts';
 import { notATwin } from './fitness/home.ts';
 import { ALONG, DEEP, andInside, fitsAgain, isFolder, within } from './folders.ts';
 import { KEPT } from './journal.ts';
@@ -109,10 +110,10 @@ async function forGood(c: Ctx, rows: Light[]): Promise<Set<string>> {
 
 export const binViews: Pick<Handlers<'core', Env>, 'bin.list' | 'bin.restore' | 'bin.remove' | 'bin.empty'> = {
   async 'bin.list'(c) {
-    const { kind, q, cursor, limit } = c.query, db = c.env.DB, at = readCursor(cursor), bin = await binOf(c), may = await theirs(c), asked = q?.trim(), words = asked ? [...new Set(plain(asked).match(/[\p{L}\p{N}]+/gu) ?? [])] : [];
-    const counts = cursor ? null : db.prepare(`SELECT ${SORT} AS kind, count(*) AS count, sum(i.owner = ?5 AND i.space IN (SELECT value FROM json_each(?6))) AS mine FROM items i WHERE ${IN_BIN} AND ${BY_ITSELF} GROUP BY 1`).bind(...bin, c.actor.account, JSON.stringify([...may.edits])).all<AnswerOf<'bin.list'>['kinds'][number]>();
+    const { kind, q, cursor, limit } = c.query, db = c.env.DB, at = readCursor(cursor), bin = await binOf(c), may = await theirs(c), told = unsaid(c.actor, 'i.id'), asked = q?.trim(), words = asked ? [...new Set(plain(asked).match(/[\p{L}\p{N}]+/gu) ?? [])] : [];
+    const counts = cursor ? null : db.prepare(`SELECT ${SORT} AS kind, count(*) AS count, sum(i.owner = ?5 AND i.space IN (SELECT value FROM json_each(?6))) AS mine FROM items i WHERE ${IN_BIN}${told} AND ${BY_ITSELF} GROUP BY 1`).bind(...bin, c.actor.account, JSON.stringify([...may.edits])).all<AnswerOf<'bin.list'>['kinds'][number]>();
     // (looked for by a word, what went with a folder is found by itself)
-    const from = `FROM items i WHERE ${IN_BIN} AND (?5 IS NULL OR ${SORT} = ?5) AND (?6 IS NULL OR i.deleted < ?6 OR (i.deleted = ?6 AND i.n < ?7))`, v = [...bin, kind ?? null, at?.[0] ?? null, at?.[1] ?? null], rows: (Row & { n: number })[] = [];
+    const from = `FROM items i WHERE ${IN_BIN}${told} AND (?5 IS NULL OR ${SORT} = ?5) AND (?6 IS NULL OR i.deleted < ?6 OR (i.deleted = ?6 AND i.n < ?7))`, v = [...bin, kind ?? null, at?.[0] ?? null, at?.[1] ?? null], rows: (Row & { n: number })[] = [];
     if (!asked) rows.push(...(await db.prepare(`SELECT i.* ${from} AND ${BY_ITSELF} ORDER BY i.deleted DESC, i.n DESC LIMIT ?8`).bind(...v, limit + 1).all<Row & { n: number }>()).results);
     else if (words.length) for await (const r of saying(db, words, (await db.prepare(`SELECT i.n, length(i.data) + coalesce((SELECT length(x.words) FROM inside x WHERE x.item = i.id), 0) AS size ${from} ORDER BY i.deleted DESC, i.n DESC`).bind(...v).all<{ n: number; size: number }>()).results)) { rows.push(r); if (rows.length > limit) break; }
     const page = rows.slice(0, limit), last = page.at(-1), kinds = (await counts)?.results ?? [];

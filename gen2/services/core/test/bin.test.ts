@@ -161,3 +161,8 @@ test('the main ones again on a real D1 and a real R2', async () => {
     } finally { await mf.dispose(); }
   }
 });
+test('a ride only Strava knows of is in nobody’s Bin but on their own screens', async () => {
+  const s = await stage(), ride = (title: string) => s.put({ type: 'activity', title, starts: soon(-3), data: { sport: 'ride', planned: false } }), [secret, own] = [await ride('Kestrel loop'), await ride('Lane loop')], app = { ...key, scopes: ['items:read', 'items:write', 'rides:read'] } as typeof key;
+  await s.db.prepare("INSERT INTO fit_sources (account, item, source, ref, said, at) VALUES ('acc_ada', ?1, 'strava', 'v', '{}', 1)").bind(secret).run(); await s.remove(secret); await s.remove(own);
+  const seen = await s.list({}, app); assert.deepEqual([seen.items.map((i) => i.title), seen.kinds], [['Lane loop'], [{ kind: 'activity', count: 1, mine: 1 }]]); assert.deepEqual(await s.names({ q: 'kestrel' }, app), []); assert.deepEqual((await s.names()).sort(), ['Kestrel loop', 'Lane loop']);
+});
