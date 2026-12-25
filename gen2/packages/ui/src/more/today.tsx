@@ -7,7 +7,7 @@ type Kids = { children?: ComponentChildren };
 
 /* ---- the picture ---- */
 /** One picture gives way to the next once that's here, and never to nothing. One that doesn't come leaves navy, which its words read on as well. */
-function Scene({ src, alt, at }: { src?: string; alt: string; at?: string }) {
+export function Scene({ src, alt, at }: { src?: string; alt: string; at?: string }) {
   const [is, set] = useState<{ src: string; at?: string; alt: string } | null>(null), [came, on] = useState(''), next = src ? { src, at, alt } : null, all = [is && is.src !== src ? is : null, next].filter((x) => !!x);
   useEffect(() => { if (!src || came !== src) return; const t = setTimeout(() => set({ src, at, alt }), 800); return () => clearTimeout(t); }, [came, src]);
   return <>{all.map((x) => <img key={x.src} src={x.src} alt={x.src === src ? x.alt : ''} data-at={x.at} data-on={x.src !== src || came === src || undefined} decoding="async" onLoad={() => on(x.src)} />)}</>;

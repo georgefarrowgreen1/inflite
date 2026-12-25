@@ -1,7 +1,7 @@
 // What Weather says and draws, worked out from a forecast: units, what a figure means, the next hours, sureness and warnings.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Item } from '@inflite/contract';
-import { METRIC, asOf, airWord, chartOf, far, modelsSay, moonOn, radarSays, rainSays, soonSays, spanOf, speed, spotFrom, spotHref, sureSays, tableOf, trendWord, unitsFrom, uvWord, warmth, wayOf, wet, whereIs, whileOn, windSays, type Day, type Fcast, type Hour, type Units } from '../src/parts/sky.ts';
+import { METRIC, asOf, airWord, chartOf, far, modelsSay, moonOn, radarSays, rainSays, soonSays, spanOf, speed, spotFrom, spotHref, sureSays, trendWord, unitsFrom, uvWord, warmth, wayOf, wet, whereIs, whileOn, windSays, type Day, type Fcast, type Hour, type Units } from '../src/parts/sky.ts';
 import { scaleOf } from '../../packages/ui/src/more/weather-scale.ts';
 const Z = 'Europe/London', T = '2026-12-21', at = (s: string) => Date.parse(`${s}:00Z`), iso = (t: number) => new Date(t).toISOString(), US: Units = { temp: 'f', speed: 'mph', rain: 'in', distance: 'mi', pressure: 'inhg' };
 const hour = (i: number, x: Partial<Hour> = {}): Hour => { const t = at(`${T}T10:00`) + i * 36e5; return { time: iso(t).slice(11, 16), at: iso(t), temp: 8 + i % 5, rain: false, mm: 0, chance: 10, wind: 14, gust: 26, dir: 225, feels: 6 + i % 5, sky: 'cloud', label: 'Overcast', ...x }; };
@@ -35,12 +35,12 @@ test('how sure it is, how far, and on what the models differ', () => {
   assert.deepEqual(sureSays(days('high', 'high', 'medium'), T, METRIC), { say: 'Quite sure as far as tomorrow, less so after that.', why: 'Wednesday: 3 of the 7 models have rain, and they put the high between 10° and 12°.' }); assert.equal(sureSays(days('low'), T, METRIC)!.say, 'Not sure yet about today.'); assert.equal(sureSays(days('high', 'high'), T, METRIC)!.say, 'Quite sure as far as tomorrow.'); assert.equal(sureSays([day(T)], T, METRIC), null);
   assert.equal(modelsSay({ ...sure('high'), high: [10.1, 10.4] }, METRIC), 'None of the 7 models has rain, and they put the high at 10°.');
 });
-test('a chart is read exactly, in words, and its table says the same', () => {
+test('a chart is read exactly, in words', () => {
   const hours = fcast().hours.map((h, i) => i === 7 ? { ...h, mm: 1.4, rain: true, chance: 85, label: 'Light rain' } : h), t = chartOf('temp', hours, METRIC, T, Z), r = chartOf('rain', hours, METRIC, T, Z), w = chartOf('wind', hours, US, T, Z);
   assert.deepEqual([t.points[0]!.at, t.points[0]!.said, t.points.length], ['Today, 10:00', '8°, feels like 6°. Overcast.', 48]); assert.equal(t.summary, 'Highest 12°, today at 14:00. Lowest 8°, today at 10:00.'); assert.deepEqual(t.points.filter((p) => p.start).map((p) => p.start), ['Tomorrow', 'Wednesday']); assert.deepEqual(t.points.flatMap((p) => p.tick ?? []), ['12:00', '00:00', '12:00', '00:00']);
   assert.equal(r.points[7]!.said, '1.4 mm, 85% chance of rain. Light rain.'); assert.equal(r.summary, '1.4 mm in all, most of it today at about 17:00.'); assert.equal(chartOf('rain', fcast().hours, METRIC, T, Z).summary, 'Dry throughout.'); assert.equal(rainSays({ rain: false, mm: 0 }, METRIC), 'Dry');
   assert.ok(Math.abs(w.points[0]!.second! - 16.2) < .1); assert.deepEqual(w.names, ['Wind', 'Gusts']); assert.equal(w.points[0]!.said, '9 mph from the south-west, gusts of 16 mph.');
-  const { rows } = tableOf(hours, METRIC, T, Z); assert.deepEqual(rows[7], ['17:00', 'Light rain', '10°', '1.4 mm, 85%', '14 km/h from the south-west, gusts of 26 km/h']); assert.equal(chartOf('temp', hours.slice(0, 24), METRIC, T, Z).summary, 'Highest 12° at 14:00. Lowest 8° at 10:00.'); assert.equal(rows[14]![0], 'Tomorrow 00:00'); assert.equal(chartOf('temp', hours.slice(0, 24), METRIC, T, Z).points[0]!.at, '10:00');
+  assert.equal(chartOf('temp', hours.slice(0, 24), METRIC, T, Z).summary, 'Highest 12° at 14:00. Lowest 8° at 10:00.'); assert.equal(chartOf('temp', hours.slice(0, 24), METRIC, T, Z).points[0]!.at, '10:00');
   assert.deepEqual(scaleOf([8, 12], { least: 6 }), [8, 10, 12, 14]); assert.deepEqual(scaleOf([0, 0], { zero: true, least: 2 }), [0, 1, 2]); assert.deepEqual(scaleOf([-3, 4], {}), [-5, 0, 5]); for (const v of [[.01, .06], [33, 91], [-40, 55]]) { const s = scaleOf(v); assert.ok(s[0]! <= v[0]! && s.at(-1)! >= v[1]! && s.length > 1 && s.length < 7, String(s)); }
 });
 test('when a warning is in force', () => {

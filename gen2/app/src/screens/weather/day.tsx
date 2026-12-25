@@ -1,20 +1,21 @@
 // The hours and the days, and one day by itself beside the rest.
 import { useState } from 'preact/hooks';
-import { Banner, Button, Card, Choice, Detail, Empty, Facts, Fold, Glyph, Label, Range, ReadChart, ReadTable, Row, Rows, Stack, Text, Waiting } from '@inflite/ui';
+import { Banner, Button, Card, Choice, Detail, Empty, Facts, Glyph, Label, Range, ReadChart, Row, Rows, Stack, Text, Waiting } from '@inflite/ui';
 import { online, useRoute } from '../../data.ts';
 import { closePane, go, useTitle, type ScreenProps } from '../../router.ts';
 import { useNow } from '../../parts/now.ts';
-import { chartOf, glyphFor, hoursOn, modelsSay, moonOn, reaches, speed, spotHref, sureWord, tableOf, uvWord, warmth, wayOf, wet, type ChartOf, type Day, type Fcast, type Spot, type What } from '../../parts/sky.ts';
+import { chartOf, glyphFor, hoursOn, modelsSay, moonOn, reaches, speed, spotHref, sureWord, uvWord, warmth, wayOf, wet, type ChartOf, type Day, type Fcast, type Spot, type What } from '../../parts/sky.ts';
 import { Failed, Gone } from '../../parts/state.tsx';
 import { HOUR, addDays, cap, dayAt, dayName, dayShort, isDay, lengthName, timeAt } from '../../parts/words.ts';
+import { WhoseWeather } from './credits.tsx';
 import { asking, useKept, useSpot } from './places.tsx';
 import { units } from './units.tsx';
 
 export const Reader = ({ of, short }: { of: ChartOf; short?: boolean }) => <ReadChart kind={of.kind} label={of.label} points={of.points} summary={of.summary} format={of.format} zero={of.zero} least={of.least} names={of.names} short={short} />;
-/** The hours as a chart of one thing at a time, and all of them as a table. */
+/** The hours as a chart of one thing at a time. (It's a slider as well, so each is read out in full by its keys.) */
 export function Hours({ hours, today, zone, label }: { hours: Fcast['hours']; today: string; zone: string; label: string }) {
-  const [what, set] = useState<What>('temp'), [open, show] = useState(false), u = units.value, c = chartOf(what, hours, u, today, zone), t = tableOf(hours, u, today, zone);
-  return <div><Label>{label}</Label><Card><Stack><Choice label="What to show" value={what} onChange={set} options={[{ value: 'temp', label: 'Temp' }, { value: 'rain', label: 'Rain' }, { value: 'wind', label: 'Wind' }]} /><Reader of={c} /><Text size={2} tone="mut">{c.summary}</Text><Fold label="All of it as a table" open={open} onToggle={show}><ReadTable caption={label} head={t.head} rows={t.rows} /></Fold></Stack></Card></div>;
+  const [what, set] = useState<What>('temp'), u = units.value, c = chartOf(what, hours, u, today, zone);
+  return <div><Label>{label}</Label><Card><Stack><Choice label="What to show" value={what} onChange={set} options={[{ value: 'temp', label: 'Temp' }, { value: 'rain', label: 'Rain' }, { value: 'wind', label: 'Wind' }]} /><Reader of={c} /><Text size={2} tone="mut">{c.summary}</Text></Stack></Card></div>;
 }
 export const Days = ({ days, spot, today, on }: { days: Day[]; spot: Spot | null; today: string; on?: string }) => {
   const u = units.value, [all, show] = useState(false), some = all ? days : days.slice(0, 10), from = Math.min(...days.map((d) => d.low)), to = Math.max(...days.map((d) => d.high));
@@ -32,7 +33,7 @@ export function OneDay({ params, query }: ScreenProps) {
     ...(d.uv === undefined ? [] : [['UV', `Up to ${Math.round(d.uv)}, ${uvWord(d.uv)}`] as [string, string]]), ...(d.sun === undefined ? [] : [['Sunshine', d.sun < 10 ? 'Hardly any' : `About ${lengthName(Math.round(d.sun / 15) * 15 || 15)}`] as [string, string]]), ...(sun ? [['Sun', sun] as [string, string]] : []), ['Moon', `${moon.name}, ${moon.lit}% lit`]];
   // (until its own come, or when they can't, the day's hours are what the next two days' have of it)
   const hours = its.data?.hours ?? hoursOn(f, day), some = hours.length > 1, part = !its.data && !reaches(f, day);
-  return <Detail title={dayName(day, today)} lead={`${f.place}. ${d.say}`} actions={<>{before && <Button glyph="back" onClick={before}>{dayShort(addDays(day, -1), today) === 'today' ? 'Today' : cap(dayShort(addDays(day, -1), today))}</Button>}{after && <Button onClick={after}>{cap(dayShort(addDays(day, 1), today))}</Button>}</>} from={f.credit}>
+  return <Detail title={dayName(day, today)} lead={`${f.place}. ${d.say}`} actions={<>{before && <Button glyph="back" onClick={before}>{dayShort(addDays(day, -1), today) === 'today' ? 'Today' : cap(dayShort(addDays(day, -1), today))}</Button>}{after && <Button onClick={after}>{cap(dayShort(addDays(day, 1), today))}</Button>}</>}>
     <Stack>{some && <Hours hours={hours} today={today} zone={f.zone} label="By the hour" />}{some && !part ? null : its.waiting ? !some && <Waiting lines={2} /> : its.error && <Banner action={<Button onClick={() => { void its.refresh(); }}>Try again</Button>}>{online.value ? its.error.message : some ? `The hours after ${timeAt(f.zone, Date.parse(hours[hours.length - 1]!.at) + HOUR)} aren’t on this device yet.` : 'The hours of this day aren’t on this device yet.'}</Banner>}
-      <Facts items={facts} />{d.sure && <Card title={sureWord(d.sure)}>{modelsSay(d.sure, u)}</Card>}</Stack></Detail>;
+      <Facts items={facts} />{d.sure && <Card title={sureWord(d.sure)}>{modelsSay(d.sure, u)}</Card>}<WhoseWeather f={f} now={now} /></Stack></Detail>;
 }

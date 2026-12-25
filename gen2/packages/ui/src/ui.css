@@ -167,7 +167,9 @@ ul, ol { list-style: none; }
 .i-card p, .i-card-p { color: var(--mut); font-size: var(--t2); margin-top: 2px; }
 .i-card p strong { color: var(--ink); font-weight: var(--bold); }
 /* one of a grid of them opens wherever it's pressed */
-.i-grid > .i-card > .i-open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.i-card[data-whole] { padding-inline-end: 44px; transition: scale var(--quick) var(--ease); } .i-card[data-whole]:active { scale: .985; } .i-card[data-whole] > .i-glyph { position: absolute; inset-inline-end: 14px; inset-block-start: calc(50% - 9px); width: 18px; height: 18px; color: var(--mut); }
+.i-card[data-whole] > .i-open:focus-visible { outline: none; }
+:is(.i-grid > .i-card, .i-card[data-whole]) > .i-open::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-card); }
 .i-grid > .i-card .i-acts { position: relative; z-index: 1; }
 .i-moment { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); gap: var(--s2); padding-top: var(--s3); }
 .i-moment > time, .i-moment > span { font-weight: var(--bold); font-size: var(--t2); padding-top: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -417,11 +419,13 @@ textarea.i-in { min-height: 110px; resize: vertical; field-sizing: content; }
 @media (prefers-reduced-motion: reduce) { .i-skel { animation: none; } }
 
 /* welcome: joining and signing in */
+.i-about { width: var(--tap); height: var(--tap); display: grid; place-items: center; margin: -6px calc((24px - var(--tap)) / 2); color: var(--mut); font-size: var(--t1); font-weight: var(--bold); } .i-about span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--btn); }
 .i-welcome { min-height: 100dvh; display: grid; place-items: center; padding: var(--s5) var(--s4) calc(var(--s5) + env(safe-area-inset-bottom)); }
 .i-welcome > div { width: 100%; max-width: 372px; min-height: min(620px, 80dvh); display: flex; flex-direction: column; gap: var(--s3); }
 .i-welcome h1 { font-size: var(--t6); letter-spacing: -.03em; line-height: 1.12; font-weight: 700; text-wrap: balance; }
 .i-welcome p { color: var(--mut); }
 .i-welcome .i-end { margin-top: auto; display: grid; gap: var(--s2); }
+.i-welcome-links { display: flex; flex-wrap: wrap; justify-content: center; column-gap: var(--s5); }
 
 /* layout: the only arrangement tools a screen has */
 .i-stack { display: grid; gap: var(--gap, var(--s4)); align-content: start; grid-template-columns: minmax(0, 1fr); }

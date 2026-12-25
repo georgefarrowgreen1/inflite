@@ -11,7 +11,7 @@ import { units } from './units.tsx';
 
 export function Tips({ f, now, commute }: { f: Fcast; now: number; commute: Commute | null }) {
   const u = units.value, all = useMemo(() => tipsOf(f, now, u, commute), [f, now, u, commute]); if (!all.length) return null;
-  return <div><Label>Worth knowing</Label><Rows>{all.map((t) => <Row key={t.id} wrap lead={<Glyph name={t.glyph} />} title={t.title} detail={t.text} />)}</Rows>{all[0]!.level === 'warn' && <Text size={1} tone="mut">InFlite works these out from the forecast. They aren’t official warnings.</Text>}</div>;
+  return <div><Label>Worth knowing</Label><Rows>{all.map((t) => <Row key={t.id} wrap lead={<Glyph name={t.glyph} />} title={t.title} detail={t.text} />)}</Rows></div>;
 }
 /** `read`: what the account has, which is waited for, so that nothing they chose is saved over by what's usual. None with nobody signed in. */
 export function CommuteSheet({ of, read, onClose }: { of: Commute | null; read?: Read<unknown>; onClose: () => void }) {

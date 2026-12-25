@@ -161,8 +161,10 @@ export function Title({ title, detail, part, end, sections, row, back, slim: sai
 /** You: opens settings, from every place. */
 export const You = ({ id, name, src }: { id: string; name: string; src?: string }) => <a class="i-open" href="/settings" aria-label="Settings"><Avatar id={id} name={name} src={src} hue="navy" /></a>;
 
-export const Card = ({ title, children, actions, href, onOpen, on }: Kids & { title?: ComponentChildren; actions?: ComponentChildren; href?: string; onOpen?: () => void; on?: boolean }) =>
-  <div class="i-card" data-on={on || undefined} style={{ position: 'relative' }}>{title && <Open href={href} onOpen={onOpen}>{title}</Open>}{children && <div class="i-card-p">{children}</div>}{actions && <div class="i-acts">{actions}</div>}</div>;
+/** `whole`: anywhere on it opens it, and it has a row's arrow to say so. For one with nothing else on it to press. */
+export const Card = ({ title, children, actions, href, onOpen, on, whole }: Kids & { whole?: boolean; title?: ComponentChildren; actions?: ComponentChildren; href?: string; onOpen?: () => void; on?: boolean }) =>
+  <div class="i-card" data-on={on || undefined} data-whole={whole || undefined} style={{ position: 'relative' }}>{title && <Open href={href} onOpen={onOpen}>{title}</Open>}{whole && <Glyph name="next" />}{children && <div class="i-card-p">{children}</div>}{actions && <div class="i-acts">{actions}</div>}</div>;
 
-/** Joining and signing in. `actions` sit at the foot. No title: which page it'll be isn't known yet. */
-export const Welcome = ({ title, orb, children, actions, lead }: Kids & { title?: string; orb?: boolean; lead?: ComponentChildren; actions?: ComponentChildren }) => <main class="i-welcome" id="main"><div>{orb && <Orb size="medium" />}{title && <h1 tabIndex={-1}>{title}</h1>}{lead && <p>{lead}</p>}{children}{actions && <div class="i-end">{actions}</div>}</div></main>;
+/** Joining and signing in. `actions` sit at the foot, and `links` under them: smaller, side by side. No title: which page it'll be isn't known yet. `front`: in a Lakeside, it stands on the
+ *  picture itself, where any other step is a sheet over it. */
+export const Welcome = ({ title, orb, children, actions, links, lead, front }: Kids & { title?: string; orb?: boolean; lead?: ComponentChildren; actions?: ComponentChildren; links?: ComponentChildren; front?: boolean }) => <main class="i-welcome" id="main" data-front={front || undefined}><div>{orb && <Orb size="medium" />}{title && <h1 tabIndex={-1}>{title}</h1>}{lead && <p>{lead}</p>}{children}{actions && <div class="i-end">{actions}{links && <div class="i-welcome-links">{links}</div>}</div>}</div></main>;

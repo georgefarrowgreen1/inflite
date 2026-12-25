@@ -105,9 +105,6 @@ export function chartOf(what: What, hours: Hour[], u: Units, today: string, zone
 /** The next few hours by the quarter, to be read the same way. */
 export const soonChart = (soon: Fcast['soon'], u: Units): ChartOf => ({ kind: 'bar', label: 'Rain by the quarter of an hour', zero: true, least: u.rain === 'in' ? .02 : .5, format: (n) => trim(n, u.rain === 'in' ? 2 : 1), summary: `${cap(wet(soon.reduce((n, s) => n + s.mm, 0), u))} in all.`,
   points: soon.map((s) => ({ at: s.time, value: inRain(s.mm, u), said: s.mm > 0 ? `${wet(s.mm, u)} in 15 minutes.` : 'Dry.', ...(s.time.endsWith(':00') ? { tick: s.time } : {}) })) });
-/** The same hours as rows. */
-export const tableOf = (hours: Hour[], u: Units, today: string, zone: string): { head: string[]; rows: string[][] } => ({ head: ['Time', 'Sky', 'Temperature', 'Rain', 'Wind'],
-  rows: hours.map((h, i) => { const d = dayAt(zone, h.at); return [`${hours.length > 30 && (!i || d !== dayAt(zone, hours[i - 1]!.at)) ? `${cap(dayShort(d, today))} ` : ''}${h.time}`, h.label, warmth(h.temp, u), rainSays(h, u).replace(' chance of rain', ''), windSays(h, u)]; }) });
 
 /* ---- where it's for ---- */
 export interface Spot { place?: string; lat?: number; lon?: number; label?: string }

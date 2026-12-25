@@ -40,6 +40,8 @@
   --effort-5: light-dark(#ad301f, #ec7c6f); --effort-6: light-dark(#8d2618, #f19f94); --effort-7: light-dark(#6b1f15, #f6beb6);
   /* the orb's, in order round it (written in six figures: orb-live.ts reads them) */
   --orb-1: #6fb3c6; --orb-2: #f19ab4; --orb-3: #ee5b62; --orb-4: #f3a13b; --orb-5: #fbdc55; --orb-6: #f8efc4;
+  /* the top of the lake's sky in each light: what's round the page (a phone's clock and signal) while it's behind it all */
+  --sky-dawn: #bea0b9; --sky-day: #98bfe0; --sky-cloud: #d1d6db; --sky-rain: #9797b2; --sky-sunset: #d69bb2; --sky-night: #334379; --sky-snow: #cfd5dc; --sky-fog: #d3d6da;
   --scrim: #0a0c1899;
   --shade: 0 8px 24px -12px #00000055;
   --lift: 0 24px 60px -24px #00000080;

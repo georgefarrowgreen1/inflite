@@ -57,6 +57,8 @@ export function Text({ children, size = 3, tone, strong, num, as: As = 'p', live
   return <As class="i-text" style={{ '--size': `var(--t${size})` }} data-tone={tone} data-strong={strong || undefined} data-num={num || undefined} aria-live={live ? 'polite' : undefined}>{children}</As>;
 }
 export const Hidden = ({ children, live }: Kids & { live?: boolean }) => <span class="i-sr" aria-live={live ? 'polite' : undefined}>{children}</span>;
+/** A small i, for where something comes from: what it opens is there for whoever wants it, and nobody else has to read past it. */
+export const AboutButton = ({ label, onClick }: { label: string; onClick: () => void }) => <button type="button" class="i-about" aria-label={label} title={label} aria-haspopup="dialog" onClick={onClick}><span aria-hidden="true">i</span></button>;
 /** The small heading over a group. Put a plain Button in `end` for "See all" and the like. */
 export const Label = ({ children, end }: Kids & { end?: ComponentChildren }) => <div class="i-lb">{children ? <h2 style={{ font: 'inherit' }}>{children}</h2> : <span />}{end}</div>;
 /** Long-form reading or a rendered note. Pass already-safe HTML, or children. */

@@ -15,9 +15,10 @@ import { dropPlace, here, keepPlace, letGo, makeHome } from '../../parts/weather
 import { arranged, type Page, type PartId } from '../../parts/weather/page.ts';
 import type { Commute } from '../../parts/weather/tips.ts';
 import { seen } from '../../parts/rain-map.ts';
-import { ago, dayAt, timeAt } from '../../parts/words.ts';
+import { dayAt, timeAt } from '../../parts/words.ts';
 import { changeYou } from '../../parts/you.tsx';
 import { ArrangeSheet } from './arrange.tsx';
+import { WhoseWeather } from './credits.tsx';
 import { Days, Hours, Reader } from './day.tsx';
 import { More } from './more.tsx';
 import type { More as Extra } from './outings.ts';
@@ -59,10 +60,9 @@ function Body({ f, place, of, more, chosen, none, choose, panels, about, shut, s
     strip: () => <WeatherStrip hours={warm.map((h) => ({ time: h.time.slice(0, 2), temp: Number(warmth(h.temp, u).replace('−', '-').replace('°', '')), rain: h.rain, label: h.label }))} />, panels: () => <Panels of={more} chosen={chosen} f={f} now={now} change={panels} />, good: () => <GoodTimes of={more} f={f} place={place} now={now} spot={spot} none={none} choose={choose} />,
     hours: () => <Hours hours={f.hours} today={today} zone={f.zone} label="The next two days" />, days: () => <Days days={f.days} spot={spot} today={today} />, usual: () => <TimeOfYear of={more} f={f} now={now} />, detail: () => <More f={f} today={today} />, sure: () => sure && <div><Label>How sure this is</Label><Card title={sure.say}>{sure.why}</Card></div>, record: () => <HowClose f={f} />,
   }, { main, side } = arranged(page), all = (ids: PartId[]) => ids.map((x) => <Fragment key={x}>{parts[x]()}</Fragment>);
-  return <Beside side={<>{all(side)}{foot}<Text size={1} tone="mut">{`${f.credit}. Worked out ${inside(ago(f.updated, now, f.zone))}.${f.covered && f.checked && !f.warnings.length ? ' No official warnings are in force here.' : ''}`}</Text></>}>
+  return <Beside side={<>{all(side)}{foot}<WhoseWeather f={f} now={now} /></>}>
     {of.error && of.error.code !== 'offline' && <Older of={of} />}{top}<Warnings f={f} of={of} spot={spot} now={now} about={about} shut={shut} />
     <Outlook glyph={glyphFor(radar?.sky ?? f.now.sky)} value={warmth(f.now.temp, u)} label={`${radar?.label ?? f.now.label}. Feels like ${warmth(f.now.feels, u)}. High ${warmth(d.high, u)}, low ${warmth(d.low, u)}.`} note={[radar && f.say && `The forecast: ${f.say}`, soon && !soon.falls && soon.say, f.why].filter(Boolean).join(' ')}>{radar?.say ?? f.say}</Outlook>{offer}
     {soon?.falls && <Card title={radar ? `The forecast: ${lower(soon.say)}` : soon.say}><Reader of={soonChart(f.soon, u)} short /></Card>}
     {all(main)}</Beside>;
 }
-const inside = (s: string) => s.replace(/^(Just|Yesterday)/, (c) => c.toLowerCase()).replace(/^(\d\d:\d\d)$/, 'at $1');

@@ -1,0 +1,32 @@
+/* The way in. The lake is at the top of the screen and navy under it, so that what's on it reads whichever light it's in, and before it has come */
+.i-lake { position: relative; isolation: isolate; }
+.i-lake-sky { position: fixed; z-index: -1; inset: 0; overflow: hidden; background: var(--navy); }
+.i-lake-sky img { position: absolute; inset: 0 0 auto; width: 100%; height: 70vh; height: 70lvh; object-fit: cover; object-position: 20% 50%; opacity: 0; scale: 1.05; transform-origin: 50% 60%; mask-image: linear-gradient(var(--navy) 74%, transparent); transition: opacity .7s, scale 1.8s var(--ease); }
+.i-lake-sky img[data-on] { opacity: 1; scale: 1; } .i-lake-sky[data-light="night"] img { object-position: 82% 50%; } .i-lake-sky[data-light="sunset"] img { object-position: 12% 50%; }
+
+/* the first page: dark in either theme, as the lake's foot is */
+.i-lake > [data-front] { --lead: color-mix(in srgb, var(--on-navy) 88%, var(--navy)); color-scheme: dark; color: var(--on-navy); padding: 0; place-items: end stretch; }
+.i-lake > [data-front] > div { max-width: none; min-height: 0; padding: 104px var(--s5) calc(var(--s4) + env(safe-area-inset-bottom)); background: linear-gradient(transparent, color-mix(in srgb, var(--navy) 62%, transparent) 72px, color-mix(in srgb, var(--navy) 80%, transparent) 124px, var(--navy) 260px); }
+.i-lake > [data-front] > div > * { width: 100%; max-width: 440px; margin-inline: auto; } .i-lake > [data-front] > div > .i-orb { width: var(--orb); margin-inline: max(0px, (100% - 440px) / 2) auto; }
+.i-lake > [data-front] h1 { font-size: calc((var(--t6) + var(--t7)) / 2); letter-spacing: -.035em; line-height: 1.08; } .i-lake > [data-front] > div > p, .i-lake > [data-front] .i-text { color: var(--lead); } .i-lake > [data-front] > div > p { font-size: var(--t4); line-height: 1.45; text-wrap: pretty; }
+.i-lake > [data-front] .i-end { margin-block-start: var(--s3); } .i-lake > [data-front] .i-end > .i-text { margin-block-end: var(--s2); }
+.i-lake > [data-front] .i-end > .i-btn { min-height: 52px; font-size: var(--t3); } .i-lake > [data-front] .i-btn:not([data-kind]) { background: color-mix(in srgb, var(--on-navy) 16%, transparent); color: var(--on-navy); } .i-lake > [data-front] .i-btn[data-kind="plain"] { color: var(--on-navy); }
+
+/* a step after it */
+.i-lake > .i-welcome:not([data-front]) { place-items: end center; padding: max(120px, 20dvh) 0 0; }
+.i-lake > .i-welcome:not([data-front]) > div { max-width: none; min-height: min(560px, 72dvh); padding: var(--s6) var(--s5) calc(var(--s5) + env(safe-area-inset-bottom)); border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--ground); box-shadow: var(--lift); animation: i-lake-up var(--calm) var(--ease); }
+@keyframes i-lake-up { from { translate: 0 28px; opacity: 0; } }
+@media (min-width: 700px) {
+  .i-lake > .i-welcome:not([data-front]) { place-items: center; padding: var(--s7) var(--s5); }
+  .i-lake > .i-welcome:not([data-front]) > div { max-width: 460px; min-height: min(520px, 72dvh); padding: var(--s6); border-radius: var(--r-sheet); }
+}
+/* with the room, it stands beside the lake and not on it */
+@media (min-width: 1080px) {
+  .i-lake-sky img { height: 100%; mask-image: none; } .i-lake-sky img, .i-lake-sky[data-light] img { object-position: 50% 60%; }
+  .i-lake > [data-front] { place-items: stretch start; } .i-lake > [data-front] > div { justify-content: center; box-sizing: border-box; width: max(64vw, 760px); padding: var(--s7) calc(max(64vw, 760px) - clamp(56px, 7vw, 120px) - 380px) var(--s7) clamp(56px, 7vw, 120px);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--navy) 94%, transparent), color-mix(in srgb, var(--navy) 86%, transparent) 45%, color-mix(in srgb, var(--navy) 64%, transparent) 60%, color-mix(in srgb, var(--navy) 32%, transparent) 76%, color-mix(in srgb, var(--navy) 9%, transparent) 90%, transparent); }
+  .i-lake > [data-front] h1 { font-size: var(--t7); } .i-lake > [data-front] > div > * { margin-inline: 0; } .i-lake > [data-front] > div > .i-orb { margin-inline: 0; } .i-lake > [data-front] .i-welcome-links { justify-content: flex-start; } .i-lake > [data-front] .i-end { margin-block-start: var(--s5); }
+}
+/* (little height: less of the lake, so that the ways in are all there) */
+@media (max-height: 640px) { .i-lake > [data-front] > div { padding-block-start: 64px; } .i-lake > [data-front] > div > .i-orb { --orb: 44px; } }
+@media (prefers-reduced-motion: reduce) { .i-lake-sky img { scale: 1; transition: none; } }
