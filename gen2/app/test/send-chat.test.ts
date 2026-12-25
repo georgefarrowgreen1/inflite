@@ -1,6 +1,6 @@
 // What goes when something's sent in a chat from its own menu: only what it says, never what's its owner's alone, and who could open it there.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import type { Item } from '@inflite/contract';
-import { cardOf } from '../src/chat/body.ts'; import { BIG, cardFor, putKind, shutOut, tooMuch, waysFor } from '../src/parts/send-chat.ts'; import type { Space } from '../src/parts/kinds.ts';
+import { cardOf } from '../src/chat/body.ts'; import { BIG, cardFor, copySaid, putKind, shutOut, tooMuch, waysFor } from '../src/parts/send-chat.ts'; import type { Space } from '../src/parts/kinds.ts';
 
 const a = { zone: 'Europe/London', now: Date.parse('2027-01-12T10:00:00Z') }, item = (type: Item['type'], title: string, data: object, x: object = {}) => ({ id: 'itm_1', type, title, space: 'me', owner: 'acc_maya', version: 1, links: [], created: '2027-01-01T09:00:00Z', updated: '2027-01-01T09:00:00Z', data, ...x }) as unknown as Item;
 const SPACE = { id: 'spc_fam', name: 'Family', kind: 'shared', role: 'owner', members: [{ account: 'acc_maya', name: 'Maya' }, { account: 'acc_tom', name: 'Tom' }] } as unknown as Space;
@@ -30,4 +30,7 @@ test('too much for a chat is said before anyone’s chosen one', () => {
 });
 test('a link goes only where everyone could open it', () => {
   const chat = (name: string, ...who: string[]) => ({ id: `cht_${name}`, name, people: who.map((account) => ({ account })) }) as never; assert.equal(shutOut([chat('Tom', 'acc_tom')], 'spc_fam', [SPACE]), null); assert.equal(shutOut([chat('Tom', 'acc_tom'), chat('Ride club', 'acc_tom', 'acc_sam')], 'spc_fam', [SPACE]), 'Not everyone in Ride club is in Family, so they couldn’t open it. Leave that chat out, or send a copy.'); assert.match(shutOut([chat('Tom', 'acc_tom')], 'spc_gone', [SPACE])!, /that space/);
+});
+test('a copy says what goes with it: a picture leaves behind where it was taken, and a film or a file is just as it was', () => {
+  const said = (mime: string) => copySaid({ is: 'file' }, item('document', 'It', { kind: 'file', file: 'f1', size: 1, mime })); assert.match(said('image/jpeg'), /without where it was taken/); assert.match(said('video/mp4'), /with where and when it was taken/); assert.match(said('application/pdf'), /with any hidden details/); assert.match(copySaid({ is: 'card' }, item('document', 'It', { kind: 'note' })), /doesn’t come back/);
 });
