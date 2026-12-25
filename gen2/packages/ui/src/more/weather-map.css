@@ -25,7 +25,7 @@
 .i-weather-map [class~="map-read"] { animation: i-weather-read .3s 7s forwards; }
 @keyframes i-weather-read { to { opacity: 0; visibility: hidden; } }
 /* (who made it is a © in the bar's corner, or above what's said in its place, and opens all of them. Their names are beside it at first, but not on a small map) */
-.i-weather-map[class] > [class~="wx-radar"] button[class~="radar-credit"] { z-index: 605; top: auto; bottom: calc(var(--foot, 0px) + 8px); right: max(20px, 50% - 270px); color: var(--mut); background: none; box-shadow: none; }
+.i-weather-map[class] > [class~="wx-radar"] button[class~="radar-credit"] { z-index: 605; top: auto; bottom: calc(var(--foot, 0px) + 12px); right: max(20px, 50% - 270px); color: var(--mut); background: none; box-shadow: none; }
 .i-weather-map[class] > [class~="wx-radar"][data-rain="here"] button[class~="radar-credit"] { bottom: calc(var(--foot, 0px) - 36px); }
 .i-weather-map[class] button[class~="radar-credit"] > [class~="rc-t"] { top: auto; bottom: 0; }
 @container (max-width: 32rem) { .i-weather-map[class] button[class~="radar-credit"] > [class~="rc-t"] { display: none; } }

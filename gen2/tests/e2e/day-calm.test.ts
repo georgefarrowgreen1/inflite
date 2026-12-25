@@ -51,7 +51,10 @@ test('when it’s time to go it says so, with the way there; and once the day’
 });
 test('as the clock moves what’s over goes, but never from under a finger, and it keeps the cursor', { timeout: 60_000 }, async () => {
   await open('/'); const cake = row('Pick up the cake').getByRole('link'), bank = row('Ring the bank'), letter = row('Post a letter'); await cake.focus(); await cake.evaluate((e) => { (globalThis as { same?: Element }).same = e; }); assert.ok(await letter.isVisible()); await p.mouse.move(500, 300); await p.mouse.down();
-  const place = () => cake.evaluate((e) => Math.round(e.getBoundingClientRect().top)), was = await place(); await p.clock.runFor(16 * 60e3); await p.waitForTimeout(100); assert.ok(await letter.isVisible(), 'it’s been and gone, and it’s still where it was while the page is pressed'); assert.equal(await place(), was); await cake.focus(); await p.mouse.up(); await p.clock.runFor(12e3); await until(() => letter.isVisible(), (x) => !x); assert.ok(await bank.isVisible());
+  const place = () => cake.evaluate((e) => Math.round(e.getBoundingClientRect().top)), was = await place();
+  // (the time's put on and then let run a little at a time: all at once, whatever's being asked for would seem to have waited minutes, and the page would say it's offline)
+  await time('14:26'); for (let i = 0; i < 4; i++) { await p.clock.runFor(20e3); await p.waitForTimeout(150); }
+  assert.ok(await letter.isVisible(), 'it’s been and gone, and it’s still where it was while the page is pressed'); assert.equal(await place(), was); await cake.focus(); await p.mouse.up(); await p.clock.runFor(12e3); await until(() => letter.isVisible(), (x) => !x); assert.ok(await bank.isVisible());
   assert.ok(await cake.evaluate((e) => e === document.activeElement && e === (globalThis as { same?: Element }).same), 'the same line, with the cursor still on it'); assert.equal(await cake.count(), 1); await time('14:10');
 });
 test('what’s folded opens with one press or a key, stays as it was left all day, and is as it was the next', { timeout: 60_000 }, async () => {
