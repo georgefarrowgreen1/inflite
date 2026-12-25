@@ -2,7 +2,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import type { Item } from '@inflite/contract'; import { ItemPatch, NewItem } from '@inflite/contract';
 import * as w from '../src/parts/words.ts'; import { detailOf, expiryName, glyphOf, hrefOf, kindOf, sourceOf, type Entry, type Space } from '../src/parts/kinds.ts'; import { copyOf, keptAs, mayEditIn, staysWith, whoIsIn, whoSees, whyNot, writable } from '../src/parts/rights.ts';
-import { becauseSaid, entrySaid, saidOf, whenSaid } from '../src/parts/said.ts'; import { amountOf, begins, blank, bodyOf, check, draftOf, endDay, newItemOf, oftenOf, onlyThis, ownItemOf, patchOf, repeatOf, type Draft } from '../src/parts/draft.ts';
+import { becauseSaid, entrySaid, saidOf, whenSaid } from '../src/parts/said.ts'; import { amountOf, begins, blank, bodyOf, check, draftOf, fromNowOn, endDay, newItemOf, oftenOf, onlyThis, ownItemOf, patchOf, repeatOf, type Draft } from '../src/parts/draft.ts';
 
 const L = 'Europe/London', today = '2026-12-21', now = Date.parse('2026-12-21T13:05:00Z'), a = { zone: L, now };
 const item = (x: object) => ({ id: 'itm_1', title: 'Dinner', space: 'me', owner: 'acc_m', source: 'inflite', sealed: false, links: [], version: 3, created: '2026-12-01T00:00:00Z', updated: '2026-12-01T00:00:00Z', data: {}, ...x }) as unknown as Item;
@@ -104,6 +104,11 @@ test('changing something sends only what changed', () => {
   const todo = draftOf(item({ type: 'task', data: { due: '2026-12-22T10:30:00Z', alert: '2026-12-22T09:30:00Z' } }), a); assert.deepEqual([todo.from, todo.alerts], ['10:30', [60]]); assert.deepEqual(patchOf(todo, { ...todo, day: '2026-12-23' })?.data, { due: '2026-12-23T10:30:00.000Z', alert: '2026-12-23T09:30:00.000Z' }, 'the reminder goes with it');
   const trip = draftOf(item({ type: 'trip', starts: '2027-02-12T07:00:00Z', ends: '2027-02-15T20:00:00Z', data: { parts: [] } }), a); assert.deepEqual([trip.day, trip.until], ['2027-02-12', '2027-02-15']); assert.throws(() => draftOf(item({ type: 'activity', data: { sport: 'ride' } }), a));
   const list = draftOf(item({ type: 'document', data: { kind: 'list', checks: [{ id: 'a', text: 'Milk', done: true }] } }), a); assert.deepEqual(patchOf(list, { ...list, title: 'Shop' }), { title: 'Shop' }, 'never what’s on it');
+});
+test('a bill put to another day is for its own again next time, or for the new one from now on, and it’s asked only when it could be either', () => {
+  const on = (repeat: object, due: string, to: string) => { const d = draftOf(item({ type: 'money', title: 'Rent', data: { kind: 'bill', amount: -90000, currency: 'GBP', due, repeat } }), a); return fromNowOn(d, { ...d, day: to }); }, first = { every: 'month', interval: 1, day: 1 };
+  assert.deepEqual(on(first, '2027-02-01', '2027-02-03'), { every: 'month', interval: 1 }); assert.deepEqual(on(first, '2027-02-03', '2027-02-02'), { every: 'month', interval: 1 }, 'put off, and not by as much'); assert.deepEqual(on({ ...first, day: 31 }, '2027-02-28', '2027-03-02'), { every: 'month', interval: 1 }); assert.deepEqual(on({ every: 'year', day: 25 }, '2026-12-25', '2026-12-28'), { every: 'year' });
+  for (const [r, due, to] of [[first, '2027-02-01', '2027-02-01'], [first, '2027-02-03', '2027-02-01'], [{ ...first, day: 31 }, '2027-02-20', '2027-02-28'], [{ ...first, day: 15 }, '2027-02-15', '2027-02-10'], [first, '2027-02-01', '2027-01-29'], [{ every: 'year', day: 25 }, '2026-12-25', '2027-06-10'], [{ every: 'week' }, '2027-02-01', '2027-02-03'], [{ every: 'month' }, '2027-02-01', '2027-02-03'], [first, '2027-02-01', '']] as const) assert.equal(on(r, due, to), null, `${due} to ${to}`);
 });
 test('repeats are chosen simply, and a cleverer one is kept', () => {
   assert.deepEqual([null, { every: 'day', interval: 1 }, { every: 'week', interval: 1, on: [6] }, { every: 'week', interval: 1, on: [1, 2, 3, 4, 5] }, { every: 'week', interval: 2 }, { every: 'week', interval: 1, on: [2, 4] }, { every: 'month', interval: 3 }, { every: 'day', interval: 1, count: 4 }].map((r) => oftenOf(r as never, '2026-12-26')), ['no', 'day', 'week', 'weekdays', 'fortnight', 'own', 'own', 'own']);
