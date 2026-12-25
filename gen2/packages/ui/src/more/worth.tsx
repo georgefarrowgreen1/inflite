@@ -11,7 +11,7 @@ type Kids = { children?: ComponentChildren }; const share = (n: number) => Math.
 const WIDE = 400, TALL = 200, END = 372, r = (n: number) => +n.toFixed(1); type At = [x: number, y: number];
 /** A line through all of them that never goes above or below what's there. */
 function through(p: At[]): string {
-  const m = p.map((_, i) => { const a = p[i - 1], b = p[i]!, c = p[i + 1]; if (!a || !c) return 0; const d = (b[1] - a[1]) / (b[0] - a[0]), e = (c[1] - b[1]) / (c[0] - b[0]); return d * e <= 0 ? 0 : 2 * d * e / (d + e); });
+  const m = p.map((_, i) => { const a = p[i - 1], b = p[i]!, c = p[i + 1]; if (!a || !c) { const [f, t] = a ? [a, b] : [b, c!]; return (t[1] - f[1]) / (t[0] - f[0]); } const d = (b[1] - a[1]) / (b[0] - a[0]), e = (c[1] - b[1]) / (c[0] - b[0]); return d * e <= 0 ? 0 : 2 * d * e / (d + e); });
   return p.map(([x, y], i) => { if (!i) return `M${r(x)} ${r(y)}`; const [a, b] = p[i - 1]!, w = (x - a) / 3; return `C${r(a + w)} ${r(b + m[i - 1]! * w)} ${r(x - w)} ${r(y - m[i]! * w)} ${r(x)} ${r(y)}`; }).join('');
 }
 /** At most `most` of them, evenly, and always the last. */
