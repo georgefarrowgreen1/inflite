@@ -125,6 +125,11 @@ describe('the switch', () => {
     // (an event is a race here, and its day is the race's and nobody else's)
     const [race] = await s.rows<{ item: string; name: string; kind: string }>('SELECT * FROM fit_races WHERE day = ?1', day(5)); assert.deepEqual([race!.name, race!.kind], ['Downland Hundred', 'sportive']); assert.equal((await s.item(race!.item))!.title, 'Downland Hundred');
   });
+  test('what they chose for a day is what they do on it, whatever had been asked of them there before', async () => {
+    const s = await whole(), me = s.state.get('me/maya') as { data: { swaps?: object } }, asked = (s.state.get('rhythm/maya') as { day: string; feedback: object | null }[]).find((x) => x.day === day(0))!; assert.equal(asked.feedback, null);
+    s.state.put('me/maya', { ...me, data: { ...me.data, swaps: { ...me.data.swaps, [Date.parse(`${day(0)}T00:00:00Z`)]: 'rh:endurance:45' } } }); await s.apply('gen1-fitness', [s.plan(day(0), 'Endurance 45 min', { data: { minutes: 45 } })]); await s.until('here', 'on');
+    const [r] = await s.rows<{ workout: string; given: string; held: number }>('SELECT workout, given, held FROM fit_sessions WHERE day = ?1', day(0)), w = JSON.parse(r!.workout) as { id: string; name: string }; assert.deepEqual([w.id, w.name, r!.held], ['rh:endurance:45', 'Endurance 45 min', 1]); assert.equal(r!.given, r!.workout);
+  });
   test('a day the diary had, that they’d since made a day off, is taken out quietly', async () => {
     const s = await whole(); await s.apply('gen1-fitness', [s.plan(day(1), 'Something once')]); const was = await s.by('gen1-fitness', `plan:${day(1)}`); await s.until('here', 'on'); const r = (await s.item(was.id))!; assert.ok(r.deleted && r.gone); assert.equal((await s.rows('SELECT 1 AS x FROM fit_sessions WHERE day = ?1', day(1))).length, 1);
     await s.until('back', 'back'); const now = (await s.item(was.id))!; assert.deepEqual([now.title, now.source, now.ref, now.deleted, now.all_day], [was.title, was.source, was.ref, null, day(1)]);
