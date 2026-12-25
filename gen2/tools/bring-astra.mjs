@@ -153,7 +153,7 @@ const elsewhere = (text) => pieces(text).filter((p) => !(/^import\b/m.test(p.tex
 /** Everything as it'd be here: { 'engine/alpine.js': text }, and what each came from, before any patch. (A picture is its bytes.) */
 export function bring({ from = OLDER, at = 'HEAD', here = HERE, engine = ENGINE, tests = TESTS, part = PART, mac = MAC, sheet = engine === ENGINE ? SHEET : {}, pictures = engine === ENGINE ? PICTURES : {} } = {}) {
   const commit = git(from, 'rev-parse', `${at}^{commit}`).trim(), older = (f) => { try { return git(from, 'show', `${commit}:${f}`); } catch { throw new Error(`${f} isn’t in the first generation at ${commit.slice(0, 8)}.`); } };
-  const last = (f) => git(from, 'log', '-1', '--format=%h', commit, '--', f).trim(), base = {}, says = {}, rows = [], misfits = [];
+  const /* (cut here: git's own short names are longer the more there is in a copy) */ last = (f) => git(from, 'log', '-1', '--format=%H', commit, '--', f).trim().slice(0, 8), base = {}, says = {}, rows = [], misfits = [];
   for (const [f, how] of Object.entries(engine)) if (how.says) says[f] = `// The first generation’s ${f.split('/').at(-1)}, kept in one place.\n${how.says}\n`; else if (how.ours) says[f] = `${how.ours}\n`; else base[f] = how.picture ? `export default ${JSON.stringify(`data:image/svg+xml,${encodeURIComponent(older(how.from).trim().replace(/>\s+</g, '><'))}`)};\n` : take(older(how.from), how);
   const patches = Object.fromEntries(Object.keys(base).map((f) => [f, readIf(join(here, patchOf(f)))]).filter(([, p]) => p));
   const patched = scratch((dir) => {
