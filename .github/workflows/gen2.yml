@@ -53,7 +53,8 @@ jobs:
              git ls-remote --exit-code --heads "$repo" "refs/heads/$PAIR" >/dev/null; then
             branch="$PAIR"
           fi
-          git clone --quiet --depth 1 --branch "$branch" "$repo" ../georgefarrowgreen
+          # (all of its history: packages/astra/MOVED.md says when each file last changed there)
+          git clone --quiet --single-branch --branch "$branch" "$repo" ../georgefarrowgreen
           echo "Using $branch"
       - &node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
