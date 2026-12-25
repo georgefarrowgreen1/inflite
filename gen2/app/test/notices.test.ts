@@ -126,7 +126,7 @@ test('what comes is shown, and heard again when it takes another’s place; only
 });
 
 /* ---- what's said ---- */
-const { KINDS, deviceSaid, groupsOf, hoursOf, testSaid, unreached, wentSaid } = await import('../src/parts/notified.ts'), NOW = Date.parse('2026-12-22T12:00:00Z'), CLOCK = { now: NOW, zone: 'Europe/London', today: '2026-12-22' };
+const { KINDS, deviceSaid, groupsOf, hasTwin, hoursOf, testSaid, unreached, wentSaid } = await import('../src/parts/notified.ts'), NOW = Date.parse('2026-12-22T12:00:00Z'), CLOCK = { now: NOW, zone: 'Europe/London', today: '2026-12-22' };
 const dev = (x: Partial<NoticeDevice> = {}): NoticeDevice => ({ id: 'd', name: 'Mac, Chrome', here: false, made: '2026-12-14T09:00:00Z', state: 'ok', ...x }), miss = (id: number, x: Partial<Missed> = {}): Missed => ({ id: String(id), at: `2026-12-2${id}T09:00:00Z`, title: `Tablets ${id}`, url: '/', why: 'lost', ...x });
 test('how each device is doing, in a line', () => {
   for (const [d, said] of [
@@ -134,6 +134,9 @@ test('how each device is doing, in a line', () => {
     [{ state: 'failing', sent: '2026-12-18T07:15:00Z' }, 'Nothing’s got through since Friday. Turn notifications off and on there.'], [{ state: 'failing', here: true }, 'This device. Nothing’s got through yet. Turn notifications off and on here.'], [{ state: 'lost' }, 'Stopped on 14 December'], [{ state: 'lost', made: '2026-12-21T09:00:00Z' }, 'Stopped yesterday'], [{ state: 'lost', made: '2026-12-22T09:00:00Z' }, 'Stopped at 09:00'],
     [{ sent: '2026-12-22T09:20:00Z', weather: 'left' }, 'The last one got through at 09:20. It leaves rain and warnings to Weather, on a device of the same name'], [{ here: true, sent: '2026-12-22T09:20:00Z', weather: 'also' }, 'This device. The last one got through at 09:20. Rain and warnings come here as well as to Weather'],
   ] as [Partial<NoticeDevice>, string][]) assert.equal(deviceSaid(dev(d), CLOCK), said);
+  // (two of the same name are told apart by when each was turned on)
+  const all = [dev({ id: 'a', sent: '2026-12-22T08:30:00Z' }), dev({ id: 'b', here: true, made: '2026-12-22T10:40:00Z' }), dev({ id: 'c', name: 'iPad, Safari' }), dev({ id: 'd', name: 'iPad, Safari', only: 'weather' })]; assert.deepEqual(all.map((d) => hasTwin(d, all)), [true, true, false, false]);
+  assert.deepEqual(all.slice(0, 2).map((d) => deviceSaid(d, CLOCK, true)), ['On since 14 December. The last one got through at 08:30', 'This device. On since 10:40. Nothing’s been sent to it yet']);
 });
 test('how a test went, on each, and what to do about it', () => {
   assert.deepEqual((['sent', 'refused', 'gone', 'later'] as const).map((w) => wentSaid(w, false, true)), ['Sent', 'It refused it. Turn notifications off and on there.', 'It has stopped them. Turn notifications on again there.', 'It couldn’t be reached just now. Try again in a few minutes.']); assert.equal(wentSaid('sent', true, true), 'It arrived here');

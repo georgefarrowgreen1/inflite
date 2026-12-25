@@ -13,11 +13,15 @@ const past = (at: string, { zone, today }: Clock) => { const day = dayAt(zone, a
 const at = (x: string) => /^\d\d:/.test(x) ? `at ${x}` : x === 'yesterday' ? x : `on ${x}`;
 /** What it's called in a list of them. */
 export const deviceCalled = (d: Pick<NoticeDevice, 'name' | 'only'>) => d.only ? `Weather on ${d.name}` : d.name;
-/** How a device is doing, for the line under its name. */
-export function deviceSaid(d: NoticeDevice, c: Clock): string {
+/** Whether another in the list has the same name. (An iPhone's Home Screen and an icon that's been taken off it both do.) */
+export const hasTwin = (d: NoticeDevice, all: NoticeDevice[]) => all.some((x) => x.id !== d.id && deviceCalled(x) === deviceCalled(d));
+/** "on since 10:40", "on since 14 December" */
+export const onSince = (d: NoticeDevice, c: Clock) => `on since ${past(d.made, c)}`;
+/** How a device is doing, for the line under its name. `twin`: how long it's been on is all there is to tell it from another by. */
+export function deviceSaid(d: NoticeDevice, c: Clock, twin = false): string {
   if (d.state === 'lost') { const on = dayShort(dayAt(c.zone, d.made), c.today); return `Stopped ${at(on === 'today' ? timeAt(c.zone, d.made) : on)}`; }
   const said = d.state === 'failing' ? `${d.sent ? `Nothing’s got through since ${past(d.sent, c)}` : 'Nothing’s got through yet'}. Turn notifications off and on ${d.here ? 'here' : 'there'}.` : d.sent ? `The last one got through ${at(past(d.sent, c))}` : 'Nothing’s been sent to it yet';
-  const wx = d.state !== 'ok' ? '' : d.weather === 'left' ? '. It leaves rain and warnings to Weather, on a device of the same name' : d.weather === 'also' ? '. Rain and warnings come here as well as to Weather' : ''; return `${d.here ? 'This device. ' : ''}${said}${wx}`;
+  const wx = d.state !== 'ok' ? '' : d.weather === 'left' ? '. It leaves rain and warnings to Weather, on a device of the same name' : d.weather === 'also' ? '. Rain and warnings come here as well as to Weather' : ''; return `${d.here ? 'This device. ' : ''}${twin ? `O${onSince(d, c).slice(1)}. ` : ''}${said}${wx}`;
 }
 /** How a test went with it. `came`: this device has it, whatever it has done with it since. */
 export const wentSaid = (went: Went, here: boolean, came = false): string => here && came ? 'It arrived here' : { sent: 'Sent', refused: `It refused it. Turn notifications off and on ${here ? 'here' : 'there'}.`, gone: `It has stopped them. Turn notifications on again ${here ? 'here' : 'there'}.`, later: 'It couldn’t be reached just now. Try again in a few minutes.' }[went];

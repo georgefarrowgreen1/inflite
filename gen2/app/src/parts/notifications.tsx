@@ -1,13 +1,13 @@
 // Notifications, in Settings: whether they come here, what didn't, how each device is doing, and what may come and when. It's
 // the only page with quiet hours or a switch for a kind; anywhere else leads here.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { Button, Choice, Empty, Field, Label, Line, Row, Rows, Stack, Switch, Text } from '@inflite/ui';
+import { Button, Choice, Empty, Field, Grid, Label, Line, Row, Rows, Stack, Switch, Text, say } from '@inflite/ui';
 import type { AnswerOf } from '@inflite/contract';
 import { call, load, me, online, refresh, useRoute, type Read } from '../data.ts';
 import { AmountsRow } from './amounts-row.tsx';
 import { IconRow, canCount } from './icon.tsx';
 import { Trouble, useDoing, useLatest } from './doing.tsx';
-import { KINDS, deviceCalled, deviceSaid, groupsOf, hoursOf, testSaid, wentSaid, type Missed, type Mutable, type Notices } from './notified.ts';
+import { KINDS, deviceCalled, deviceSaid, groupsOf, hasTwin, hoursOf, onSince, testSaid, wentSaid, type Missed, type Mutable, type Notices } from './notified.ts';
 import { useMayMail } from './may-mail.tsx';
 import { useNow } from './now.ts';
 import { NeedsConnection, Ready } from './state.tsx';
@@ -45,7 +45,7 @@ function Devices({ of }: { of: Read<Notices> }) {
   const send = () => { asked.current = true; arrived(false); set(null); void test.run(async () => { set((await call('push.test')).devices); await again(); }); }, some = of.data?.devices.some((d) => d.state !== 'lost');
   return <div><Label end={some && <Button kind="plain" disabled={!!test.busy || !online.value} onClick={send}>{test.busy ? 'Sending' : 'Send a test'}</Button>}>Your devices</Label>
     <Ready of={of} what="The list of your devices" lines={2} empty={(d) => !d.devices.length} none={<Empty title="No device gets notifications yet">Turn notifications on here, and on the phone you keep with you.</Empty>}>{({ devices }) => <Stack gap={2}>
-      <Rows>{devices.map((d) => { const t = went?.find((x) => x.id === d.id), here = d.here; return <Row key={d.id} wrap title={deviceCalled(d)} detail={t ? `${here ? 'This device. ' : ''}${wentSaid(t.went, here, came)}` : deviceSaid(d, clock)} end={d.weather && d.state === 'ok' ? <Button kind="plain" label={d.weather === 'left' ? `Tell ${d.name} of rain and warnings too` : `Leave rain and warnings to Weather on ${d.name}`} disabled={!!off.busy || !online.value} onClick={() => { void off.run(async () => { await call('push.also', { body: { id: d.id, also: d.weather === 'left' } }); await again(); }, d.id); }}>{d.weather === 'left' ? 'Tell it too' : 'Leave it to Weather'}</Button> : !here && d.state !== 'ok' ? <Button kind="plain" label={`Remove ${deviceCalled(d)}`} disabled={!!off.busy || !online.value} onClick={() => { void off.run(async () => { await call('push.off', { body: { endpoint: d.id } }); await again(); }, d.id); }}>{off.busy === d.id ? 'Removing' : 'Remove'}</Button> : undefined} />; })}</Rows>
+      <Rows>{devices.map((d) => { const t = went?.find((x) => x.id === d.id), here = d.here, twin = hasTwin(d, devices), works = d.state === 'ok'; return <Row key={d.id} wrap title={deviceCalled(d)} detail={t ? `${here ? 'This device. ' : ''}${wentSaid(t.went, here, came)}` : deviceSaid(d, clock, twin)} end={d.weather && d.state === 'ok' ? <Button kind="plain" label={d.weather === 'left' ? `Tell ${d.name} of rain and warnings too` : `Leave rain and warnings to Weather on ${d.name}`} disabled={!!off.busy || !online.value} onClick={() => { void off.run(async () => { await call('push.also', { body: { id: d.id, also: d.weather === 'left' } }); await again(); }, d.id); }}>{d.weather === 'left' ? 'Tell it too' : 'Leave it to Weather'}</Button> : !here && (twin || !works) ? <Button kind="plain" label={`Remove ${deviceCalled(d)}${twin ? `, ${onSince(d, clock)}` : ''}`} disabled={!!off.busy || !online.value} onClick={() => { void off.run(async () => { await call('push.off', { body: { endpoint: d.id } }); await again(); if (works) say('It’s gone. If InFlite’s opened on that device again, it’s back.'); }, d.id); }}>{off.busy === d.id ? 'Removing' : 'Remove'}</Button> : undefined} />; })}</Rows>
       <Text size={2} tone="mut" live>{went ? testSaid(went, came && went.some((x) => devices.some((d) => d.here && d.id === x.id))) : ''}</Text>{some && <NeedsConnection>Sending a test needs a connection.</NeedsConnection>}</Stack>}</Ready><Trouble of={test.error ?? off.error} /></div>;
 }
 
@@ -60,7 +60,7 @@ function Quiet() {
   const who = me.value, kept = hoursOf(who?.quiet), [from, setFrom] = useState(kept.from), [to, setTo] = useState(kept.to), doing = useDoing(), changed = from !== kept.from || to !== kept.to, same = !!from && from === to; useEffect(() => { setFrom(kept.from); setTo(kept.to); }, [who?.quiet]);
   const save = (quiet: string, what: string) => { void doing.run(() => changeYou({ quiet }), what); }, put = () => { if (from && to && !same && changed) save(`${from}-${to}`, 'hours'); };
   return <Stack gap={3}><Rows><Row wrap title="Quiet hours" detail="What comes between two times you choose waits, then comes as one." end={<Switch label="Quiet hours" on={doing.busy === 'on' || (doing.busy !== 'off' && kept.on)} onChange={(on) => save(on ? `${kept.from}-${kept.to}` : '', on ? 'on' : 'off')} />} /></Rows>
-    {kept.on && <Line><Field label="From" type="time" data-kept={from === kept.from || undefined} value={from} onInput={setFrom} onEnter={put} /><Field label="To" type="time" data-kept={to === kept.to || undefined} value={to} onInput={setTo} onEnter={put} error={same ? 'Choose two different times.' : undefined} /></Line>}
+    {kept.on && <Grid min="small"><Field label="From" type="time" data-kept={from === kept.from || undefined} value={from} onInput={setFrom} onEnter={put} /><Field label="To" type="time" data-kept={to === kept.to || undefined} value={to} onInput={setTo} onEnter={put} error={same ? 'Choose two different times.' : undefined} /></Grid>}
     {kept.on && changed && from && to && !same && <Line><Button disabled={!!doing.busy} onClick={put}>{`Change them to ${from} to ${to}`}</Button></Line>}
     <Text size={2} tone="mut">{kept.on ? who?.off?.includes('weather') ? 'Reminders you set and your morning summary still come.' : 'Reminders you set, your morning summary, and amber and red warnings still come.' : who?.quiet === null && !who.off?.includes('weather') ? 'Rain notices wait from 22:00 to 07:00 anyway.' : 'Nothing waits, whatever the hour.'}</Text><Trouble of={doing.error} /></Stack>;
 }

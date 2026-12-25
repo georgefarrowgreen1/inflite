@@ -311,6 +311,9 @@ ul, ol { list-style: none; }
 .i-sel { position: relative; display: block; }
 .i-sel select { appearance: none; padding-inline-end: 40px; text-overflow: ellipsis; }
 .i-sel .i-glyph { position: absolute; inset-inline-end: 13px; top: 50%; translate: 0 -50%; width: 18px; height: 18px; color: var(--mut); pointer-events: none; }
+/* (an iPhone gives its own date and time boxes a size of their own, and adds their padding to it, unless they've no look of its own) */
+.i-in:is([type="date"], [type="time"]) { appearance: none; -webkit-appearance: none; }
+.i-in::-webkit-date-and-time-value { text-align: start; }
 textarea.i-in { min-height: 110px; resize: vertical; field-sizing: content; }
 .i-in[aria-invalid="true"] { border-color: var(--bad); }
 .i-err { color: var(--bad); font-size: var(--t2); }
