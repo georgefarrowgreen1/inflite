@@ -35,12 +35,12 @@ test('with InFlite out of reach it’s shown as it was sent', { timeout: 60_000 
   await choose('words'); await worker.evaluate(() => { const w = globalThis as unknown as { fetch: typeof fetch; was?: typeof fetch }; w.was = w.fetch; w.fetch = (_, o) => new Promise((_ok, no) => { o?.signal?.addEventListener('abort', () => { no(new Error('late')); }); }); });
   const at = Date.now(); assert.equal(await shows(note()), 'Tom: Sent you a message'); assert.ok(Date.now() - at >= 2900, 'it’s given three seconds'); await worker.evaluate(() => { const w = globalThis as unknown as { fetch: typeof fetch; was: typeof fetch }; w.fetch = w.was; });
 });
-test('once the chat’s been read, its notices go, and one about a message that didn’t go stays; signed out, nothing said to her is left', { timeout: 90_000 }, async () => {
+test('once the chat’s been read, its notices go, and one about a message that didn’t go stays; signed out, none of them does', { timeout: 90_000 }, async () => {
   await says('Bring lights'); assert.equal(await shows(note()), 'Tom: Bring lights'); await shows(note({ chat: undefined, tag: 'msg_1', body: 'Reacted to your message', url: `/people/chat/${id}?at=msg_1` })); await shows({ title: 'A message didn’t go', body: 'Open it to send it again', url: `/people/chat/${id}`, tag: `later ${id}` }); await shows({ title: 'Ada', body: 'Reacted to your message', url: '/people/chat/cht_other?at=msg_2', tag: 'msg_2' });
   assert.deepEqual(await up(), [id, `later ${id}`, 'msg_1', 'msg_2'].sort()); await maya.page.evaluate(() => talks.caughtUp()); await maya.page.waitForFunction((id) => talks.chats.value!.find((c) => c.id === id)!.unread > 0, id);
   await maya.page.evaluate((id) => talks.read(id, talks.chats.value!.find((c) => c.id === id)!.at), id); await until('they go', async () => (await up()).length === 2); assert.deepEqual(await up(), [`later ${id}`, 'msg_2'].sort());
   // (looked at, though there was nothing more to read)
-  await shows(note()); await maya.page.bringToFront(); await maya.page.evaluate((id) => { talks.here(id, true); }, id); await until('it goes', async () => (await up()).length === 2); await maya.page.evaluate(() => hands.session.signOut()); await until('nothing’s left', async () => (await up()).join() === `later ${id}`);
+  await shows(note()); await maya.page.bringToFront(); await maya.page.evaluate((id) => { talks.here(id, true); }, id); await until('it goes', async () => (await up()).length === 2); await maya.page.evaluate(() => hands.session.signOut()); await until('nothing’s left', async () => (await up()).length === 0);
   // (one that was on its way as she signed out has no name in it, and goes when InFlite's next opened)
-  assert.equal(await shows(note()), 'InFlite: You have a new message'); await maya.page.goto(s.url); await until('that goes too', async () => (await up()).join() === `later ${id}`); assert.deepEqual(wrong, []);
+  assert.equal(await shows(note()), 'InFlite: You have a new message'); await maya.page.goto(s.url); await until('that goes too', async () => (await up()).length === 0); assert.deepEqual(wrong, []);
 });
