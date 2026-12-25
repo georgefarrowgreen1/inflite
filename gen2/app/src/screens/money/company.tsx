@@ -49,7 +49,7 @@ function Priced({ m, item, of, all, symbol }: { m: Answer; item?: Cash; of?: Hol
   const wrong = item && short(d?.trades ?? []), explained = c && EXPLAINED[c.kind];
   return <><Detail title={name} lead={c ? whatSaid({ ...c, symbol }) : symbol} more={more}>
     <Stack gap={4}>
-      <Stack gap={1}><Figures><Figure main value={price === null ? c || !online.value ? 'No price' : 'One moment' : priceSaid(price, quoted)}>{price === null ? !online.value ? 'Its price comes when you’re online' : c ? 'It has no price just now' : read.error ? read.error.message : 'Getting its price' : `${pricedSaid(at, old, now, zone, true)}${old ? '' : session === 'delayed' ? ', delayed 15 minutes' : session === 'shut' ? '. Its market is shut' : ''}`}</Figure></Figures>
+      <Stack gap={1}><Figures><Figure main value={price === null ? c || !online.value || read.error && !read.waiting ? 'No price' : 'One moment' : priceSaid(price, quoted)}>{price === null ? !online.value ? 'Its price comes when you’re online' : c ? 'It has no price just now' : read.error ? read.error.message : 'Getting its price' : `${pricedSaid(at, old, now, zone, true)}${old ? '' : session === 'delayed' ? ', delayed 15 minutes' : session === 'shut' ? '. Its market is shut' : ''}`}</Figure></Figures>
         {c && c.change !== null && price !== null && <Move by={c.change} said={moveSaid(c.change, c.percent, quoted, at, now, zone)} />}</Stack>
       {item && !fixed && !older && c && <SplitAsked item={item} splits={c.splits} made={made} quoted={boughtIn(item.data, quoted)} name={name} />}
       {wrong && <Banner tone="bad">{askew(wrong, today)}</Banner>}
