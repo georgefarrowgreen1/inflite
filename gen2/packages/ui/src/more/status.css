@@ -25,7 +25,7 @@
 @media (min-width: 700px) { .i-days:not([data-all]) i:nth-last-child(n+31), .i-days-ends > [data-more] { display: block; } .i-days-ends > [data-fewer] { display: none; } }
 .i-squares { --month: min(var(--t1), 5vw); /* (a square is only so wide, however large the letters) */ display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; font-size: var(--t2); font-variant-numeric: tabular-nums; }
 .i-squares [aria-hidden] { display: grid; }
-.i-squares small { font-size: var(--month); color: var(--mut); line-height: 1.2; }
+.i-squares small { font-size: var(--month); color: var(--mut); line-height: 1.2; } .i-squares > a small { color: inherit; } /* (what was wrong that day is behind it) */
 .i-squares > :is(a, span) { min-height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: var(--s2); color: var(--ink); text-decoration: none; overflow-wrap: normal; }
 .i-squares > a { background: color-mix(in oklab, var(--good) 14%, var(--surface)); }
 .i-squares > a[data-state="slow"] { background: color-mix(in oklab, var(--warn) 24%, var(--surface)); } .i-squares > a[data-state="down"] { background: var(--bad-tint); font-weight: var(--bold); }

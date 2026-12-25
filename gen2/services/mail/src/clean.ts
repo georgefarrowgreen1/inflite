@@ -32,8 +32,8 @@ const decode = (s: string) => s.replace(/&(?:#x([0-9a-f]{1,8})|#(\d{1,8})|([a-z]
 const quoted = (s: string) => s.replace(/\0/g, '').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const written = (s: string) => quoted(s.replace(/&/g, '&amp;'));
 /** Plain words as a page has them, with their links and addresses to press. (An address is only looked for where one can begin, and is
- *  no longer than one can be, so a long run of letters is gone over once.) */
-export const laidOut = (text: string) => written(text).replace(/\b(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])|(?<![\w.+-])([\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8})/g, (_, url?: string, mail?: string) => url ? `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>` : `<a href="mailto:${mail}">${mail}</a>`).replace(/\r?\n/g, '<br>');
+ *  no longer than one can be, so a long run of letters is gone over once. A link is found in the words as they were typed, so the > or the quote straight after one is no part of it.) */
+export const laidOut = (text: string) => text.replace(/\b(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])|(?<![\w.+-])([\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8})|[&<>"\0]/g, (all, url?: string, mail?: string) => url ? `<a href="${written(url)}" target="_blank" rel="noopener noreferrer">${written(url)}</a>` : mail ? `<a href="mailto:${mail}">${mail}</a>` : written(all)).replace(/\r?\n/g, '<br>');
 
 /** An address out on the web: never this device, this network, or a bare number. */
 export function outside(host: string) { const h = host.toLowerCase().replace(/\.$/, ''); return h.includes('.') && !h.startsWith('[') && !/^[\d.]+$/.test(h) && !/(^|\.)(localhost|local|internal|intranet|lan|home|corp|private|arpa|test|invalid|onion)$/.test(h); }
@@ -70,6 +70,8 @@ class Page {
       if (size('width') <= 1 || size('height') <= 1) return;
       const src = this.picture(decode(attrs.get('src') ?? '')), alt = attrs.get('alt'); if (src) s += ` src="${written(src)}"`; s += ` alt="${alt === undefined ? '' : quoted(alt)}"`;
     }
+    // (what shows as someone points at a link is the browser's to say, which says where it goes, and never its writer's)
+    if (name === 'a' || attrs.has('title') && this.open.includes('a')) attrs.delete('title');
     if (name === 'a') { const h = attrs.has('href') ? link(decode(attrs.get('href')!)) : null; if (h) s += ` href="${written(h)}"${h.startsWith('#') ? '' : ' target="_blank" rel="noopener noreferrer nofollow"'}`; if (attrs.has('name')) s += ` name="${quoted(attrs.get('name')!)}"`; }
     const back = attrs.get('background'); if (back) { const p = this.picture(decode(back)); if (p) css += `background-image:url("${p.replace(/["\\]/g, '')}");`; }
     for (const [k, v] of attrs) {

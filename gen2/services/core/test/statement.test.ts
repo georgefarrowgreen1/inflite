@@ -40,6 +40,11 @@ const banks: Record<string, [string, string[]]> = {
 };
 for (const [bank, [text, want]] of Object.entries(banks)) test(`csv: ${bank}`, () => { const s = read(text); assert.deepEqual(s.rows.map((r) => `${r.date} ${r.amount} ${r.payee}`), want); assert.equal(s.skipped, 0); assert.ok(s.rows.every((r) => r.currency === 'GBP')); assert.deepEqual(short(`\ufeff${text.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n')}`), want, 'with Windows line ends and a mark at the start'); });
 
+test('the balance is the newest one when it was all on one day, or when the newest day has several', () => {
+  const H = 'Date,Description,Amount,Balance\n', rows = ['20/12/2026,Wages,100.00,100.00', '20/12/2026,Shoes,-10.00,90.00', '20/12/2026,Lunch,-5.00,85.00'], of = (all: string[], out = H) => read(out + all.join('\n')).balance!.amount;
+  assert.deepEqual([of(rows), of(rows.toReversed()), of(rows.slice(0, 1)), of(['19/12/2026,Rent,-1.00,0.00', ...rows]), of(['19/12/2026,Rent,-1.00,0.00', ...rows].toReversed())], [8500, 8500, 10000, 8500, 8500]);
+  const text = (all: string[]) => all.map((r) => { const [d, n, a, b] = r.split(','); return `Date: ${d}\nDescription: ${n}\nAmount: ${a}\nBalance: ${b}\n`; }); assert.deepEqual([of(text(rows), ''), of(text(rows.toReversed()), ''), of(text(['19/12/2026,Rent,-1.00,0.00', ...rows]), '')], [8500, 8500, 8500]);
+});
 test('the balance is the newest one, whichever way the file runs', () => {
   assert.deepEqual(read(banks['Lloyds, Halifax']![0]).balance, { amount: 88750, currency: 'GBP', day: '2026-12-20' }); assert.deepEqual(read(banks.Starling![0]).balance, { amount: 88750, currency: 'GBP', day: '2026-12-20' }); assert.equal(read(banks.Monzo![0]).balance, undefined);
 });

@@ -8,6 +8,7 @@ import { alongs, decode, flat, lengthOf, type Line, type Point } from '@inflite/
 import { routeOf, words, type By, type NewRoute, type Through } from '@inflite/fit/route/route.ts';
 import { gen1Json, hashText, iso } from '@inflite/server';
 import type { Ctx } from '../env.ts';
+import { canEdit } from '../spaces.ts';
 import { dataOf, findAll, laid, visible, type Row, type Write } from '../store.ts';
 import { distanceOf } from '../views/say.ts';
 import { MIN, addDays, dayAt, instantOn, isDay, startOf, zoneOr } from '../views/when.ts';
@@ -98,12 +99,13 @@ async function rideFor(c: Ctx, row: Carried, route: string, b: Became, { gone, o
     if (others.some((o) => o.state === 'copied' ? o.here === null : o.state === 'here' && moreOf(o).ride)) return { more: {} };
     const r = had.ride ? (await findAll(c.env.DB, [had.ride])).get(had.ride) : undefined; if (!r || rideOut === undefined) return { more: had, ...holds(r) };
     if (had.madeRide) return r.deleted !== null && r.version === rideOut && ends > +c.now ? make(r.id, r) : { more: had, ...holds(r) };
-    return !gone && live(r) && rideOf(r).planned && !rideOf(r).route ? give(r) : { more: had, ...holds(r) };
+    return !gone && live(r) && rideOf(r).planned && !rideOf(r).route && await canEdit(c.env.DB, c.actor, r.space) ? give(r) : { more: had, ...holds(r) };
   }
   const id = await idFor(c, 'rr1', row.ref, row.part), made = (await findAll(c.env.DB, [id])).get(id); if (made) return live(made) ? { more: { ride: id, rideHere: 1, madeRide: true }, ...holds(made) } : { more: {} };
   if (b.day < dayAt(zone, +c.now)) return { more: {} }; const all = await plannedOn(c, zone, b.day), one = all.length === 1 ? all[0]! : null;
   // (a route they've chosen for it here is theirs to keep, and a second ride that day would only be the same one twice)
-  if (one) { const its = rideOf(one).route; return !its ? give(one) : its === route ? { more: { ride: one.id, rideHere: one.version, madeRide: false }, hold: one.id } : { more: {} }; }
+  // (nor is one given it where they may only look, as it would be changed for everyone there)
+  if (one) { const its = rideOf(one).route; return !its ? await canEdit(c.env.DB, c.actor, one.space) ? give(one) : { more: {} } : its === route ? { more: { ride: one.id, rideHere: one.version, madeRide: false }, hold: one.id } : { more: {} }; }
   return ends > +c.now ? make(id) : { more: {} };
 }
 /** At the switch: the route, and the ride it's for if that's still to come, for the caller's own commit. `hold`: the ride the plan must leave alone.
@@ -137,6 +139,6 @@ export async function laterRoute(c: Ctx, had: Carried[]): Promise<{ writes: Writ
  *  off, if it's still the same one. Anything they've changed is theirs, and stays. */
 export async function backRoute(c: Ctx, row: Carried): Promise<{ writes: Write[]; row: Carried }> {
   if (row.state !== 'here' || !row.item) return { writes: [], row }; const more = moreOf(row), now = await findAll(c.env.DB, [row.item, ...(more.ride ? [more.ride] : [])]), route = now.get(row.item), ride = more.ride ? now.get(more.ride) : undefined, bin = (r: Row) => next(c, r, { deleted: +c.now, gone: null, because: null });
-  const its = live(route) && route.version === row.here ? bin(route) : null, rides = !live(ride) ? null : more.madeRide ? ride.version === more.rideHere ? bin(ride) : null : rideOf(ride).route === row.item ? routed(c, ride, null) : null;
+  const its = live(route) && route.version === row.here ? bin(route) : null, rides = !live(ride) ? null : more.madeRide ? ride.version === more.rideHere ? bin(ride) : null : rideOf(ride).route === row.item && await canEdit(c.env.DB, c.actor, ride.space) ? routed(c, ride, null) : null;
   return { writes: [its, rides].filter((w) => !!w), row: { ...row, state: 'copied', out: its?.now.version ?? null, more: JSON.stringify({ ...more, ...(rides && { rideOut: rides.now.version }) }), at: +c.now } };
 }

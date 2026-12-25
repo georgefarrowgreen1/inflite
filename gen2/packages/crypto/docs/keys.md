@@ -52,6 +52,7 @@ public halves. It never gets the AK, a PRF result, a recovery key, a password or
 | `inflite2/key-words/1` | the six words for someone's public key |
 | `inflite2/renew/1` | what's signed when the AK is replaced |
 | `inflite2/join/1` | what's signed when an earlier AK is brought back beside the one in use |
+| `inflite2/unsent/1` | what someone hadn't sent from a browser somebody else has signed in to since |
 | `inflite2/chat/1` | everything said in Chat, its files, and what's kept there for oneself |
 | `inflite2/chat-list/1` | what a message in a group says of the list it was sealed for |
 | `inflite2/chat-safety/1` | the sixty digits |
@@ -128,6 +129,13 @@ The item's `data.sealed` is b64u of:
 `plain = u32(n) ‖ json ‖ zeros`, where `json` is n bytes of UTF-8: `{"title": …, "body": …, "checks"?: [{"id","text","done"}]}`.
 Zeros fill it to 1024 bytes, or to the next whole 4096 when `4 + n` is over 1024, so its size says little. The whole text
 is at most 600,000 characters.
+
+## What wasn't sent from a shared browser
+
+When somebody else signs in to a browser, what the person before hadn't sent stays there for them and never leaves it.
+`{ at, wrap, iv, box }`: `k` is 32 random bytes, `wrap` is a `device` wrap of `k` to that account's own public `box`, with the
+account's id as `for` and epoch 1, and `c = ctx("inflite2/unsent/1", account)`, `(iv, box) = LOCK(k, zero32, c, plain)`. `plain` is
+`utf8` of `{"queue": [[key, change], …], "keys": [[name, value], …]}`. It opens with `box`, or with an older one from `was`.
 
 ## Showing the AK was opened
 

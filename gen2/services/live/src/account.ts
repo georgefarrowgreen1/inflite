@@ -207,7 +207,7 @@ export class Account {
     if (of('items')) this.sooner('out', now + 1000);
     if (of('fitness')) this.sooner('fitness', now + 5000);
     if (of('astra')) void heedRiding(this.env, this.account).catch((e) => broke('heed:riding', e));
-    if (of('account')) { this.sooner('morning', now + 2000); if (this.recall('devices')) this.sooner('weather', now + 2000); }
+    if (of('account')) { void this.stillIn().catch((e) => broke('still:in', e)); this.sooner('morning', now + 2000); if (this.recall('devices')) this.sooner('weather', now + 2000); }
   }
   /** Sign-ins have ended: their streams close now, and their notifications stop. With no list it's all of them but `keep`,
    *  which has to be said: one that's marked as ended here never gets a stream again. */
@@ -217,6 +217,14 @@ export class Account {
     if (access) for (const a of access) await this.env.DB.prepare('DELETE FROM devices WHERE account = ?1 AND access = ?2').bind(this.account, a).run(); else await this.env.DB.prepare('DELETE FROM devices WHERE account = ?1 AND access IS NOT ?2').bind(this.account, keep ?? null).run();
     // (last, so that whatever becomes of it their streams and their notifications have ended)
     await endRiding(this.env, this.account, access, keep).catch((e) => broke('end:riding', e)); await this.devices();
+  }
+
+  /** Ends here whatever sign-ins identity has ended without saying which: one that another took the place of, or whose passkey was taken away. */
+  private async stillIn() {
+    // (who's here first, then who may be: one that's made meanwhile isn't looked for among those there were)
+    const { results } = await this.env.DB.prepare('SELECT DISTINCT access FROM devices WHERE account = ?1').bind(this.account).all<{ access: string | null }>(), here = new Set([...results.map((r) => r.access), ...this.ctx.getWebSockets().map((s) => seat(s).access)]); here.delete(null); here.delete(''); if (!here.size) return;
+    for (const x of (await asking(this.env.IDENTITY, system(this.account), 'access.list')).body.access) here.delete(x.id);
+    if (here.size) await this.end([...here] as string[]);
   }
 
   /* ---- reminders, the morning, prices, rules ---- */
@@ -276,11 +284,8 @@ export class Account {
     const now = this.d.now(); this.sql('DELETE FROM done WHERE at < ?', now - 3 * DAY);
     await this.env.DB.batch([this.env.DB.prepare('DELETE FROM oauth WHERE expires < ?1').bind(now), this.env.DB.prepare('DELETE FROM given_up WHERE at < ?1').bind(now - 30 * DAY),
       this.env.DB.prepare('DELETE FROM lost WHERE account = ?1 AND at < ?2').bind(this.account, now - 30 * DAY), this.env.DB.prepare('DELETE FROM missed WHERE account = ?1 AND at < ?2').bind(this.account, now - 7 * DAY)]); await tidyOnce(this.env.DB);
-    // (a sign-in that ran out by itself ends its notifications too: nobody is told when that happens. And one that was lost counts for only so long)
-    if (this.recall('devices')) {
-      const { access } = (await asking(this.env.IDENTITY, system(this.account), 'access.list')).body, still = JSON.stringify(access.map((x) => x.id));
-      await this.env.DB.prepare('DELETE FROM devices WHERE account = ?1 AND made < ?3 AND access NOT IN (SELECT value FROM json_each(?2))').bind(this.account, still, now).run(); await this.devices();
-    }
+    // (a sign-in that ran out by itself ends here too: nobody is told when that happens. And a device that was lost counts for only so long)
+    await this.stillIn(); if (this.recall('devices')) await this.devices();
     return now + DAY * (0.9 + this.d.random() / 5);
   }
   /** What's due in Fitness; and, while it's here, whatever recordings there are to fetch. Once it isn't, neither is asked for again until they next look. */

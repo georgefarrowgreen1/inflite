@@ -33,12 +33,12 @@ export function meetOf(l: List): Meet {
 }
 
 /* ---- the top of Day ---- */
-/** What only they can do about what has to come, until it's done; or, with nothing of that, that some of it is still being tried for, which is never counted as theirs to do. Named when it's one thing. Connecting Garmin or Strava isn't one, as what those give the older one comes all the same; nor is being told from here of what the older one goes on telling them. */
-export function needOf(l: List, links?: Link[]): { title: string; href: string } | null {
+/** What only they can do about what has to come, until it's done; or, with nothing of that, that some of it is still being tried for, which is never counted as theirs to do. Named when it's one thing. Connecting Garmin or Strava isn't one, as what those give the older one comes all the same; nor is being told from here of what the older one goes on telling them. `late`: it's only that, of these, so it can be put away. */
+export function needOf(l: List, links?: Link[]): { title: string; href: string; late?: MoveId[] } | null {
   const all = l.moves.filter((m) => l.must?.areas.includes(m.id)), bells = all.some((m) => m.state !== 'moved' && m.parts.some((p) => p.needs === 'notify')), quiet = all.filter((m) => keepsTrying(m, true));
   const needs = [...l.must?.sign || all.some(signedOut) ? [{ title: 'Sign in to the older InFlite once, so the rest of your things can come', href: '/settings/bring' }] : [], ...bells ? [{ title: 'Turn on notifications, so your reminders can come here', href: '/settings/moved' }] : [],
     ...stopped({ moves: all }).filter((m) => !signedOut(m) && !quiet.includes(m) && !m.parts.some((p) => p.needs === 'notify')).map((m) => ({ title: `${nameOf(m.id)} need${/s$/.test(wordsOf(m.id).name) ? '' : 's'} you`, href: '/settings/moved' })), ...all.flatMap((m) => handOf(m, links)).filter((h) => !h.done && !/^(garmin|strava|notify-.*)$/.test(h.id)).map(({ title, href }) => ({ title, href }))], late = quiet.length > 1 ? 'Some of your things haven’t' : quiet.map((m) => `${nameOf(m.id)} ${/s$/.test(wordsOf(m.id).name) ? 'haven’t' : 'hasn’t'}`)[0];
-  return needs.length > 1 ? { title: `${needs.length} things from the older InFlite need you`, href: '/settings/bring' } : needs[0] ?? (late ? { title: `${late} come across yet. InFlite keeps trying`, href: '/settings/bring' } : null);
+  return needs.length > 1 ? { title: `${needs.length} things from the older InFlite need you`, href: '/settings/bring' } : needs[0] ?? (late ? { title: `${late} come across yet. InFlite keeps trying`, href: '/settings/bring', late: quiet.map((m) => m.id) } : null);
 }
 
 /* ---- a place with nothing in it yet ---- */

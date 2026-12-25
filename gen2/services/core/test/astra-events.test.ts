@@ -1,5 +1,5 @@
 // Rides and races: who may see one, who gets the last place, how it stands, and what's in the Day because of it.
-import test from 'node:test'; import assert from 'node:assert/strict'; import type { Actor } from '@inflite/contract'; import { background } from '@inflite/server'; import { testActor } from '@inflite/server/testing.ts';
+import test, { mock } from 'node:test'; import assert from 'node:assert/strict'; import type { Actor } from '@inflite/contract'; import { background } from '@inflite/server'; import { testActor } from '@inflite/server/testing.ts';
 import { tidy } from '../src/leave.ts'; import { DAY, HOUR, ada, iso, maya, said, soon, stage, tom, zed } from './astra-scene.ts';
 
 const at = (id: string) => ({ params: { id } }), sys = (a: Actor): Actor => background(a, 'system');
@@ -24,6 +24,12 @@ test('what’s to come, what’s under way and what’s been', async () => {
 });
 
 /* ---- arranging one ---- */
+test('a championship’s rounds are at the same time each day, on the clocks of whoever arranged it, when those change part of the way through', async () => {
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-03-20T12:00:00Z') }); try {
+    const s = await stage(), when = async (zone: string, starts: string) => (await s.see(ada, await s.make({ ...ada, zone }, { kind: 'series', starts }))).rounds!.map((r) => r.starts.slice(5, 16));
+    assert.deepEqual(await when('Europe/London', '2027-03-26T18:00:00Z'), ['03-26T18:00', '03-27T18:00', '03-28T17:00', '03-29T17:00']); assert.deepEqual(await when('Asia/Tokyo', '2027-03-26T18:00:00Z'), ['03-26T18:00', '03-27T18:00', '03-28T18:00', '03-29T18:00']);
+  } finally { mock.timers.reset(); }
+});
 test('what can’t be ridden isn’t arranged', async () => {
   const s = await stage(); await s.club([[ada, 'view'], [maya, 'owner']]); const no = async (more: object) => { const r = await s.core.call(ada, 'astra.event.make', { body: { title: 'x', kind: 'race', course: 'lake', starts: soon(), ...more } as never }); return r.ok ? 'ok' : `${r.error.code} ${r.error.field ?? ''}`.trim(); };
   assert.equal(await no({ course: 'constructor' }), 'bad_request course'); assert.equal(await no({ kind: 'hill' }), 'bad_request course'); assert.equal(await no({ kind: 'hill', course: 'summit1' }), 'ok'); assert.equal(await no({ kind: 'track', course: 'pass1' }), 'bad_request course'); assert.equal(await no({ starts: iso(Date.now() - 3 * 60e3) }), 'bad_request starts'); assert.equal(await no({ starts: iso(Date.now() - 60e3) }), 'ok'); assert.equal(await no({ starts: iso(Date.now() + 61 * DAY) }), 'bad_request starts');

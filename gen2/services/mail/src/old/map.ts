@@ -129,6 +129,11 @@ export function namesOf(f: Findings, now: number, back = false): string[] {
   for (const p of f.parcels) { all.add(`parcel:${p.id}`); all.add(`return:${p.id}`); } for (const b of f.bills) all.add(`bill:${b.id}`);
   return [...all].filter((r) => r.length <= 400).sort();
 }
+/** A repeat that's one event here (`simple`, found.ts) would draw the dates that are over as well, beside those the older one had already given, which stay as they were handed over: its rule with those left out, or null when there's none of them. */
+export function leftOut(b: Old, stays: ReadonlySet<string>, now: number): string | null {
+  const k = parsed<Kept | null>(b.rule as string | null, null); if (!k?.w || !stays.size) return null; const zone = okZone(k.z) ? k.z : 'Europe/London'; let all: number[]; try { all = expand(k.r, { wall: k.w, zone: k.z, from: Math.max((b.starts as number) - DAY, now - 400 * DAY), to: now, ex: k.ex, rd: k.rd, max: 1000 }).map((d) => d.start); } catch { return null; }
+  const out = all.filter((t) => stays.has(`booking:${b.id}~${day(t, zone)}`)); return out.length ? JSON.stringify({ ...k, ex: [...k.ex, ...out] }) : null;
+}
 /** One of a repeat's dates as this one names it, that's still to come. */
 export const byDay = (ref: string, now: number) => { const m = /^booking:.*~(\d{4}-\d\d-\d\d)$/.exec(ref); return !!m && Date.parse(m[1]!) + DAY > now; };
 /** The name ours has for one of a repeat's dates, by the older one's. */

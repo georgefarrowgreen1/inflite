@@ -104,7 +104,7 @@ jobs:
     name: End to end, part ${{ matrix.part }} of 5
     runs-on: ubuntu-24.04
     container: *browser
-    timeout-minutes: 40
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:

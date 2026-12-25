@@ -52,8 +52,8 @@ export const mail: Mover = {
     const { asked, hushed: quiet } = wasOf(row), what = nextOf(row), c = await ask(h, actor, what), went = wentOf(c);
     // (one press for everything was a yes to this as well, but only with every bit of it here and the same. Written down before it's asked, and asked once: if mail won't after all, it's theirs to press)
     if (asked?.all && what !== 'switch' && c.state === 'copied' && c.same && !c.stuck.length && !c.waiting) return { ...went, state: 'moving', step: 'switch', needs: null, again: 0 };
-    // (and when it has to come nobody has to press it: what stopped it may pass, or a message that couldn't be copied may yet be, so it's asked again)
-    if (went.step === 'ready' && goes(h.env, row)) return { ...went, ...c.stuck.length || c.waiting ? { again: HOUR } : { state: 'moving', step: 'switch', needs: null, again: 10 * MIN }, ...asked?.step ? { was: { asked: { step: null } } } : {} };
+    // (and when it has to come nobody has to press it. The few that couldn't be copied are set aside, and mail goes on trying them)
+    if (went.step === 'ready' && goes(h.env, row)) return { ...went, ...c.waiting ? { again: HOUR } : { state: 'moving', step: 'switch', needs: null, again: 10 * MIN }, ...asked?.step ? { was: { asked: { step: null } } } : {} };
     return { ...went, ...c.state === 'on' && c.told && !quiet && !await hushed(h, actor) ? await loud(h, went) : {}, ...(asked?.all && c.state === 'on' ? { was: { asked: null } } : asked?.step ? { was: { asked: { step: null } } } : {}) };
   },
   back: async (h, actor, row) => wentOf(await ask(h, actor, row.step === 'returning' ? 'look' : 'back')),

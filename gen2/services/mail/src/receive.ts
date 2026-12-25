@@ -101,7 +101,7 @@ export async function arrive(env: Env, a: Arrival): Promise<In> {
 }
 /** Whether what comes to one of their addresses is worth telling them of. When, and whether at all, is live's to say. */
 const worth = (all: Held[], address: string | null, news: number) => { const n = all.find((o) => o.address === address)?.notify ?? 'people'; return n === 'all' || (n === 'people' && !news); };
-const telling = (account: string, thread: string, l: Letter): Tell => ({ account, title: l.from.name || l.from.address || 'New mail', body: subjectOf(l.subject).slice(0, 200), url: `/people/mail/${thread}`, tag: thread, kind: 'mail' });
+const telling = (account: string, thread: string, l: Letter): Tell => ({ account, title: l.from.name || l.from.address || 'New mail', body: `${l.proof.from === 'false' ? 'Unverified: ' : ''}${subjectOf(l.subject)}`.slice(0, 200), url: `/people/mail/${thread}`, tag: thread, kind: 'mail' });
 /** The same message, to another of their addresses: it's kept once, under both. It's a person's if it would be at either, and they're told once if either would have them told. */
 async function again(env: Env, a: Arrival, l: Letter, had: { id: string; thread: string }, came: string | null, all: Held[]): Promise<In> {
   const db = env.DB, { account } = a, same: In = { ...had, fresh: false, tell: null }, sort = (x: string) => all.find((o) => o.address === x)?.sort ?? null; if (!came) return same;

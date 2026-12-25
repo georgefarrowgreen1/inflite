@@ -45,6 +45,14 @@ async function keepHere(db: D1Database, space: string, account: string, all: boo
   const where = `space = ?1 AND owner = ?2 AND type <> 'activity' AND ${all ? "source NOT IN ('inflite', 'astra')" : "source LIKE 'gen1-%' AND readonly = 0 AND deleted IS NULL"}`, binds = [space, account]; if (!await db.prepare(`SELECT 1 FROM items WHERE ${where} LIMIT 1`).bind(...binds).first()) return;
   await sweep(db, { where, binds, keep: true, now, first: [db.prepare(`DELETE FROM outbox WHERE account = ?2 AND item IN (SELECT id FROM items WHERE ${where})`).bind(...binds)] });
 }
+/** Bills still to be paid that `account` is down for a part of here; without one, any that are shared. (What's owed already stays owed, and what's been paid stays as it was) */
+const SPLIT = "space = ?1 AND type = 'money' AND deleted IS NULL AND json_extract(data, '$.split') IS NOT NULL AND json_extract(data, '$.paid') IS NULL", IN = `${SPLIT} AND EXISTS (SELECT 1 FROM json_each(items.data, '$.split') WHERE value = ?2)`;
+/** They're the others' to pay from now on, by the parts each had. One that's left with a single person isn't shared. */
+const unsplit = (db: D1Database, space: string, account: string, now: number): D1PreparedStatement[] => { const n = `(SELECT count(*) FROM items WHERE ${IN})`, rest = "FROM json_each(items.data, '$.split') WHERE value <> ?2", parts = "FROM json_each(items.data, '$.shares') WHERE json_extract(value, '$.id') <> ?2"; return [
+  db.prepare(`INSERT INTO spaces_seq (space, seq) SELECT ?1, ${n} WHERE ?2 IS NOT NULL ON CONFLICT (space) DO UPDATE SET seq = seq + excluded.seq`).bind(space, account),
+  db.prepare(`UPDATE items SET version = version + 1, updated = ?3, seq = (SELECT seq FROM spaces_seq WHERE space = ?1) - ${n} + r.k, data = CASE WHEN (SELECT count(DISTINCT value) ${rest}) < 2 THEN json_remove(data, '$.split', '$.shares')
+    WHEN EXISTS (SELECT 1 ${parts}) THEN json_set(data, '$.split', json((SELECT json_group_array(value) ${rest})), '$.shares', json((SELECT json_group_array(json(value)) ${parts}))) ELSE json_remove(json_set(data, '$.split', json((SELECT json_group_array(value) ${rest}))), '$.shares') END
+    FROM (SELECT id, row_number() OVER (ORDER BY seq) AS k FROM items WHERE ${IN}) r WHERE items.id = r.id`).bind(space, account, now)]; };
 /** Someone goes. What came from their own calendar or address book goes with them, and so does their training, with what they'd shown of it here; what they made for everyone stays. `gone`: so does their account. */
 export async function depart(c: Ctx, space: string, account: string, gone = false): Promise<void> {
   const db = c.env.DB, { results: all } = await db.prepare('SELECT * FROM members WHERE space = ?1 ORDER BY joined, account').bind(space).all<MemberRow>(), who = all.find((m) => m.account === account); if (!who) throw new Refused('not_found', 'They’ve left already.');
@@ -59,15 +67,19 @@ export async function depart(c: Ctx, space: string, account: string, gone = fals
     // space's history, where a device that hasn't looked since still hears that it went)
     db.prepare(`INSERT INTO moved (space, item, seq) SELECT space, id, seq FROM items WHERE space = ?1 AND ${theirs} AND deleted IS NOT NULL ON CONFLICT (space, item) DO UPDATE SET seq = excluded.seq`).bind(space, account),
     db.prepare(`UPDATE items SET space = ?2, seq = 0 WHERE space = ?1 AND ${theirs} AND deleted IS NOT NULL`).bind(space, account),
+    ...unsplit(db, space, account, +c.now),
     // (whoever runs the space looks after what's left, so nothing in it belongs to someone who can't see it)
     db.prepare('UPDATE items SET owner = ?3 WHERE space = ?1 AND owner = ?2').bind(space, account, runs.account),
     db.prepare('DELETE FROM members WHERE space = ?1 AND account = ?2').bind(space, account),
     heir && db.prepare("UPDATE members SET role = 'owner' WHERE space = ?1 AND account = ?2").bind(space, heir.account),
+    // (that they were added stays, without their name, unless somebody else here has it too)
+    gone && !rest.some((m) => m.name === who.name) && db.prepare("UPDATE journal SET say = 'Added someone who has left' WHERE space = ?1 AND did = 'said' AND item IS NULL AND say = ?2").bind(space, `Added ${who.name}`),
     db.prepare('UPDATE spaces SET version = version + 1 WHERE id = ?1').bind(space),
     ...journalled(db, [said(c, space, account === c.actor.account ? `${who.name} left` : `${who.name} was removed`, 'you', c.actor.name)]),
   ]);
-  c.touch(space); c.touch(account); const any = (r: D1Result[]) => r.some((x) => x.meta.changes);
-  if (any(did.slice(0, shown.length))) c.touch(space, 'fitness'); if (any(did.slice(shown.length, shown.length + ridden.length))) { c.touch(space, 'astra'); c.touch(account, 'astra'); }
+  // (whoever they're riding with in Astra may have been with them only by this space, whatever was arranged there)
+  c.touch(space); c.touch(account); c.touch(account, 'astra'); const any = (r: D1Result[]) => r.some((x) => x.meta.changes);
+  if (any(did.slice(0, shown.length))) c.touch(space, 'fitness'); if (any(did.slice(shown.length, shown.length + ridden.length))) c.touch(space, 'astra');
 }
 /** Closes it. Everything goes back to whoever added it, so nothing anyone made is lost. */
 async function close(c: Ctx, space: string): Promise<void> {
@@ -76,6 +88,8 @@ async function close(c: Ctx, space: string): Promise<void> {
   if (boss) work.push(db.prepare('UPDATE items SET owner = ?2 WHERE space = ?1 AND deleted IS NULL AND owner NOT IN (SELECT account FROM members WHERE space = ?1)').bind(space, boss.account));
   // (what comes back to someone has only their own price alert on it)
   work.push(db.prepare(`UPDATE items SET data = ${sifted('data', 'a.id = items.owner')} WHERE space = ?1 AND ${ALERTED}`).bind(space));
+  // (nor is a bill shared with anyone, once it's only theirs)
+  work.push(db.prepare(`UPDATE items SET data = json_remove(data, '$.split', '$.shares') WHERE ${SPLIT}`).bind(space));
   const { results: counts } = await db.prepare('SELECT owner, count(*) AS n FROM items WHERE space = ?1 AND deleted IS NULL GROUP BY owner').bind(space).all<{ owner: string; n: number }>();
   for (const m of all) {
     work.push(...carry(db, space, m.account, 'owner = ?2', [], +c.now)); const n = counts.reduce((t, x) => t + (x.owner === m.account || (m === boss && !all.some((a) => a.account === x.owner)) ? x.n : 0), 0);
@@ -85,7 +99,7 @@ async function close(c: Ctx, space: string): Promise<void> {
     // (what was removed here is in its owner's Bin. Emptied, it stays known by its ref, so that its source can't bring it back, and a ride for what's known of it)
     ...await astraShut(c, space), db.prepare(`UPDATE items SET space = owner, seq = 0 WHERE space = ?1 AND (ref IS NOT NULL OR title <> '' OR links <> '[]' OR data <> json_extract(?2, '$.' || type) OR ${training()})`).bind(space, blanks()), db.prepare('DELETE FROM items WHERE space = ?1').bind(space),
     db.prepare('DELETE FROM moved WHERE space = ?1').bind(space), db.prepare('DELETE FROM members WHERE space = ?1').bind(space), db.prepare('DELETE FROM spaces WHERE id = ?1').bind(space), db.prepare('DELETE FROM spaces_seq WHERE space = ?1').bind(space), ...journalled(db, entries)]);
-  for (const m of all) c.touch(m.account);
+  for (const m of all) { c.touch(m.account); c.touch(m.account, 'astra'); }
 }
 
 export const households: Pick<Core, 'spaces.list' | 'spaces.make' | 'spaces.change' | 'spaces.member' | 'spaces.leave' | 'spaces.remove' | 'spaces.accounts' | 'spaces.enter'> = {

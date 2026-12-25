@@ -30,7 +30,7 @@ export interface Row {
 }
 export type By = 'you' | 'member' | 'rule' | 'ask' | 'connector' | 'token';
 /** Why something changed. A person's own change needs none of it. */
-export interface Why { title?: string; text?: string; by?: By; who?: string; say?: string; plan?: string }
+export interface Why { title?: string; text?: string; by?: By; who?: string; say?: string; plan?: string; /** one of several things done together, whose title may say what the others are: in a shared space it's told by its own words */ among?: true }
 export interface Extra extends Why { /** made by InFlite itself, so it may name a stored file */ file?: boolean; /** it has to be a new one: an id something already has is refused, not answered with what has it */ fresh?: boolean; /** several made as one thing: the history tells only of the first */ one?: boolean; source?: string; ref?: string; chip?: string; links?: string[] }
 type Told = NonNullable<Item['because']> & { who?: string; /** the version it explains: a later one can't be undone by it */ v: number; /** it was `who`'s own until then, and only they can have it back as it was */ own?: true };
 
@@ -43,8 +43,9 @@ export const linksOf = (r: Pick<Row, 'links'>) => JSON.parse(r.links) as string[
 export function toItem(r: Row, actor: Actor): Item {
   let because: Item['because'];
   if (r.because) { const { who, v, own, ...b } = JSON.parse(r.because) as Told; if (b.by !== 'member' || who !== actor.account) because = { ...b, undo: b.undo && v === r.version && !(own && who !== actor.account) && !cameIn(b.by, v === 1 ? 'made' : 'changed') }; }
+  // (its id at the source may name an account or somebody's address there, so it's only for whoever brought it)
   return {
-    id: r.id, type: r.type, title: r.title, space: spaceFor(actor, r.space), owner: r.owner, source: r.source, ...(r.ref === null ? {} : { ref: r.ref }), sealed: !!r.sealed, ...(r.readonly ? { readonly: true } : {}),
+    id: r.id, type: r.type, title: r.title, space: spaceFor(actor, r.space), owner: r.owner, source: r.source, ...(r.ref === null || r.owner !== actor.account ? {} : { ref: r.ref }), sealed: !!r.sealed, ...(r.readonly ? { readonly: true } : {}),
     ...(r.starts === null ? {} : { starts: iso(r.starts) }), ...(r.ends === null ? {} : { ends: iso(r.ends) }), ...(r.all_day === null ? {} : { allDay: r.all_day }), ...(r.all_day_until === null ? {} : { allDayUntil: r.all_day_until }),
     links: linksOf(r), data: r.type === 'money' ? onlyOwn(dataOf(r), actor.account) : dataOf(r), ...(because ? { because } : {}), version: r.version, created: iso(r.created), updated: iso(r.updated), ...(r.deleted === null ? {} : { deleted: isoOr(r.deleted) }),
   } as Item;
@@ -186,8 +187,9 @@ export function explain(c: Ctx, did: 'made' | 'changed' | 'removed', was: Row | 
   const by = why.by ?? byOf(c.actor), who = why.who ?? c.actor.name, id = newId('jrn');
   // (an item leaving a shared space is news to the people in it, so that's where it's told)
   const e: Entry = { id, at: +c.now, account: c.actor.account, space: was && isShared(was.space) && !isShared(now.space) ? was.space : now.space, item: now.id, by, who, why: why.text ?? why.title ?? null, say: why.say ?? say, did, before: was ? JSON.stringify(was) : null, after: null, version: now.version, plan: why.plan ?? null, undoes };
-  const own = !!was && !isShared(was.space) && isShared(now.space), title = why.title ?? (by === 'you' ? isShared(now.space) ? `${who} ${VERB[did]} this` : null : by === 'token' ? `One of your apps ${VERB[did]} this` : null);
-  now.because = title && !undoes ? JSON.stringify({ title: clean(title).slice(0, 200), ...(why.text ? { text: clean(why.text).slice(0, 500) } : {}), by: by === 'you' ? 'member' : by, at: iso(+c.now), journal: id, undo: true, v: now.version, ...(by === 'you' || own ? { who: c.actor.account } : {}), ...(own ? { own } : {}) } satisfies Told) : null;
+  const own = !!was && !isShared(was.space) && isShared(now.space), title = why.title ?? (by === 'you' ? isShared(now.space) ? `${who} ${VERB[did]} this` : null : by === 'token' ? `One of your apps ${VERB[did]} this` : null),
+    alone = why.among && isShared(now.space) ? why.text : undefined;
+  now.because = title && !undoes ? JSON.stringify({ title: clean(alone ?? title).slice(0, 200), ...(why.text && !alone ? { text: clean(why.text).slice(0, 500) } : {}), by: by === 'you' ? 'member' : by, at: iso(+c.now), journal: id, undo: true, v: now.version, ...(by === 'you' || own ? { who: c.actor.account } : {}), ...(own ? { own } : {}) } satisfies Told) : null;
   return e;
 }
 /** Where a new private item belongs while both generations run. What Gen 1 has no idea of lives only here. */
@@ -294,16 +296,33 @@ const lastEntry = (db: D1Database, item: string) => db.prepare('SELECT id FROM j
 type Poll = NonNullable<ItemData['event']['poll']>;
 /** People answer for themselves (items.vote), so an edit to a poll can change its times and never its answers. */
 const votesOnly = (p: Poll, was: Poll | null | undefined): Poll => ({ ...p, options: Array.isArray(p.options) ? p.options.map((o) => ({ ...o, yes: was?.options.find((x) => x.id === o.id && x.starts === o.starts)?.yes ?? [] })) : p.options });
+/** How far a task's reminder moves with the day it's for. A whole day's counts back from nine that morning, so it stays at the same time when the clocks change. */
+export const shift = (zone: string, from: string, to: string) => { if (from.length > 10 && to.length > 10) return ms(to) - ms(from); const at = (d: string) => instantOn(zone, d.length > 10 ? dayAt(zone, ms(d)) : d, '09:00'); return at(to) - at(from); };
 /** A repeating task that's finished is due again: next time after today, on the same clock. */
 function rolled(d: ItemData['task'], c: Ctx): boolean {
   if (!d.done || !d.repeat || !d.due) return false;
   const zone = zoneOr(c.actor.zone), timed = d.due.length > 10, first = timed ? dayAt(zone, ms(d.due)) : d.due, today = dayAt(zone, +c.now);
   if (d.repeat.count !== undefined && d.repeat.count <= 1) return false;
   const next = nextDay({ ...d.repeat, count: undefined }, first, first > today ? first : today); if (!next) return false;
-  const from = d.due; d.due = timed ? iso(instantOn(zone, next, timeAt(zone, ms(from)))) : next; if (d.alert) d.alert = iso(ms(d.alert) + (timed ? ms(d.due) - ms(from) : Date.parse(next) - Date.parse(first)));
+  const from = d.due; d.due = timed ? iso(instantOn(zone, next, timeAt(zone, ms(from)))) : next; if (d.alert) d.alert = iso(ms(d.alert) + shift(zone, from, d.due));
   // (one for the 31st still means the 31st after a short month)
   if (d.repeat.every === 'month' || d.repeat.every === 'year') d.repeat = { ...d.repeat, day: d.repeat.day ?? Number(first.slice(8)) };
   if (d.repeat.count !== undefined) d.repeat = { ...d.repeat, count: d.repeat.count - 1 }; delete d.done; return true;
+}
+const placesOf = (r: Row) => linksOf(r).filter((id) => id.startsWith(`${prefixOf('place')}_`));
+/** When to set off moves with an event. For another place it's no use, and is worked out again (rules.ts). */
+export function leaving(was: Row, now: Row): Row {
+  if (was.type !== 'event' || now.type !== 'event') return now; const a = dataOf<'event'>(was), { leave, ...d } = dataOf<'event'>(now); if (!leave || leave !== a.leave) return now; const before = placesOf(was), after = placesOf(now);
+  if (now.starts === null || (d.location && d.location !== a.location) || (before.length && String(before) !== String(after))) return { ...now, data: JSON.stringify(d) };
+  return was.starts === null || was.starts === now.starts ? now : { ...now, data: JSON.stringify({ ...d, leave: iso(ms(leave) + now.starts - was.starts) }) };
+}
+type Dated = Pick<ItemData['task'], 'due' | 'repeat'>;
+/** One put off is for its own day of the month again the next time. Brought forward, or moved to another month of the year, that day would come round while it's
+ *  still the same one, so it's on its new day from now on. */
+function ownDay(d: Dated, was: Dated, zone: string): void {
+  const r = d.repeat, dayOf = (v: string) => v.length > 10 ? dayAt(zone, ms(v)) : v; if (!r?.day || r.day !== was.repeat?.day || !d.due || !was.due) return;
+  const to = dayOf(d.due), from = dayOf(was.due), next = nextDay({ ...r, count: undefined, until: undefined }, to, to);
+  if (r.every === 'year' && to.slice(5, 7) !== from.slice(5, 7) || to < from && next !== null && next <= from) { const { day: _, ...rest } = r; d.repeat = rest; }
 }
 /** The row a patch would leave. Moving only the start keeps the length. */
 export function patched(r: Row, p: Omit<ItemPatch, 'version'>, c: Ctx): Row {
@@ -319,11 +338,20 @@ export function patched(r: Row, p: Omit<ItemPatch, 'version'>, c: Ctx): Row {
     if (r.type === 'document' && p.data.sealed) { if (p.data.body == null) delete d.body; if (p.data.checks == null) delete d.checks; }
     // (the last buy or sale taken off leaves none, unless they say how many there are: that number was only ever what the list came to)
     if (r.type === 'money' && p.data.trades !== undefined && !(d.trades as unknown[] | undefined)?.length && dataOf<'money'>(r).trades?.length) { if (p.data.units === undefined) d.units = 0; if (p.data.each === undefined) delete d.each; }
+    if ((r.type === 'money' || r.type === 'task') && typeof p.data.due === 'string') ownDay(d as Dated, dataOf<'task'>(r), zoneOr(c.actor.zone));
     n.data = JSON.stringify(d);
   }
-  // (when to set off moves with it)
-  if (r.type === 'event' && n.starts !== r.starts && r.starts !== null && p.data?.leave === undefined) { const d = dataOf<'event'>(n); if (d.leave) { if (n.starts === null) delete d.leave; else d.leave = iso(ms(d.leave) + n.starts - r.starts); n.data = JSON.stringify(d); } }
-  return n;
+  // (a day it's left out is named by a time, or all day by its midnight anywhere: made one from the other, it's the same day)
+  if (r.type === 'event' && (r.starts === null) !== (n.starts === null) && p.data?.except === undefined) {
+    const d = dataOf<'event'>(n), zone = zoneOr(d.zone, c.actor.zone), to = n.starts; if (d.except?.length) n.data = JSON.stringify({ ...d, except: d.except.map((x) => r.starts === null ? to === null ? x : iso(instantOn(zone, x.slice(0, 10), timeAt(zone, to))) : `${dayAt(zone, ms(x))}T00:00:00.000Z`) });
+  }
+  return p.data?.leave === undefined ? leaving(r, n) : n;
+}
+/** Said to be somewhere else, it isn't at the saved place it was at: one that was named where it's said to be, and isn't now. */
+async function elsewhere(c: Ctx, was: Row, now: Row, again: boolean): Promise<Row> {
+  const say = (r: Row) => (dataOf<'event'>(r).location ?? '').toLowerCase(), from = say(was), to = say(now), ids = from === to ? [] : placesOf(now); if (!ids.length) return now;
+  const rows = await findAll(c.env.DB, ids), left = ids.filter((id) => { const r = rows.get(id), name = r?.type === 'place' ? r.title.trim().toLowerCase() : ''; return name && from.includes(name) && !to.includes(name); });
+  if (!left.length) return now; const { leave, ...d } = dataOf<'event'>(now); return { ...now, links: JSON.stringify(linksOf(now).filter((id) => !left.includes(id))), data: JSON.stringify(again || !leave ? d : { ...d, leave }) };
 }
 const spaceName = async (c: Ctx, id: string) => id === c.actor.account ? 'your own' : await c.env.DB.prepare('SELECT name FROM spaces WHERE id = ?1').bind(id).first<string>('name') ?? 'someone’s own';
 export async function change(c: Ctx, id: string, patch: ItemPatch, because: Why = {}): Promise<Done> {
@@ -331,6 +359,7 @@ export async function change(c: Ctx, id: string, patch: ItemPatch, because: Why 
   if (was.type === 'document' && STORED.some((k) => patch.data && k in patch.data)) throw new Refused('cannot', 'Add a file by uploading it.', { field: 'data.file' });
   let next = patched(was, patch, c), again = false;
   if (was.type === 'task' && patch.data?.done && !dataOf<'task'>(was).done) { const d = dataOf<'task'>(next); again = rolled(d, c); if (again) next = { ...next, data: JSON.stringify(d) }; }
+  if (was.type === 'event' && patch.links === undefined && patch.data?.location !== undefined) next = await elsewhere(c, was, next, patch.data.leave === undefined);
   const now = sensible(c, was, settled(next));
   if (now.space !== was.space && !await canEdit(c.env.DB, c.actor, now.space)) throw new Refused('not_allowed', 'You can’t add things to that space.');
   await keepAlerts(c.env.DB, c.actor.account, was, now); if (contentOf(now) === contentOf(was) && sameAlerts(now, was)) return { item: toItem(was, c.actor), row: was, journal: newId('jrn') }; // (an id of its own: the last one's would take back something else)
@@ -375,7 +404,7 @@ const forget = (db: D1Database, r: Row) => [
 /** Removes one. `all`: a folder goes with everything in it, where otherwise it has to be empty. */
 export async function remove(c: Ctx, id: string, version: number, because: Why = {}, all = false): Promise<Done & { count?: number }> {
   const was = await editable(c, id, version); if (was.readonly) throw new Refused('cannot', READONLY);
-  if (was.type === 'document' && dataOf<'document'>(was).kind === 'folder' && await c.env.DB.prepare('SELECT 1 FROM links l JOIN items i ON i.id = l.item WHERE l.other = ?1 AND i.deleted IS NULL AND json_extract(i.data, \'$.folder\') = ?1 LIMIT 1').bind(id).first()) { if (all) return removeAll(c, was, because); throw new Refused('cannot', 'That folder isn’t empty. Move or remove what’s in it first.'); }
+  if (was.type === 'document' && dataOf<'document'>(was).kind === 'folder' && await c.env.DB.prepare('SELECT 1 FROM links l JOIN items i ON i.id = l.item WHERE l.other = ?1 AND i.space = ?2 AND i.deleted IS NULL AND json_extract(i.data, \'$.folder\') = ?1 LIMIT 1').bind(id, was.space).first()) { if (all) return removeAll(c, was, because); throw new Refused('cannot', 'That folder isn’t empty. Move or remove what’s in it first.'); }
   return erase(c, was, because);
 }
 export async function erase(c: Ctx, was: Row, because: Why = {}, undoes: string | null = null): Promise<Done> {

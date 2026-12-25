@@ -12,7 +12,7 @@ import { outside, unbinned, unsaid } from './alone.ts';
 import { again, numbersSaid, planDue, type Asking } from './form.ts';
 import { known, numbersFor, save, settle, steadily, workOut, wroteOf, type Known, type Nums, type Settled } from './work.ts';
 
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const clock = (s: number) => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 /** What each is called, what it usually lies between, and what's done again when it changes: which activities (none: no load goes by it), and what to call them. */
 const NUMBERS: Record<NumberName, { name: string; from: number; to: number; say: (v: number) => string; of?: string; what?: string }> = {
   ftp: { name: 'FTP', from: 50, to: 600, say: (v) => `${v}`, of: "a.sport IN ('ride', 'row') AND (a.how = 'power' OR json_extract(a.sums, '$.np') > 0 OR json_extract(a.sums, '$.avgPwr') > 0)", what: 'ride' },
@@ -99,7 +99,7 @@ export async function numberBack(c: Ctx, e: Pick<Entry, 'id' | 'account' | 'did'
 export const numberViews: Pick<Handlers<'core', Env>, 'fitness.numbers' | 'fitness.number.set'> = {
   async 'fitness.numbers'(c) { return answer(c); },
   async 'fitness.number.set'(c) {
-    const { what, day } = c.params, n = NUMBERS[what], v = c.body.value, value = v === null ? null : what === 'weight' ? Math.round(v * 10) / 10 : Math.round(v);
+    const { what, day } = c.params, n = NUMBERS[what], v = c.body.value, value = v === null ? null : what === 'weight' || what === 'run' ? Math.round(v * 10) / 10 : Math.round(v);
     if (value !== null && (value < n.from || value > n.to)) throw new Refused('bad_request', `${n.name.charAt(0).toUpperCase()}${n.name.slice(1)} is usually between ${n.say(n.from)} and ${n.say(n.to)}${UNIT[what]}.`, { field: 'value' });
     if (day > dayAt(zoneOr(c.actor.zone), +c.now)) throw new Refused('cannot', 'That day hasn’t come yet. Choose today, or one before it.', { field: 'day' });
     const redone = await setTo(c, { what, day, now: value }, 'you'); return { ...await answer(c), redone };

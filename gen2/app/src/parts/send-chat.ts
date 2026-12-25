@@ -14,6 +14,8 @@ export const BIG = 25 * 1024 * 1024;
 /** How a file goes, as one that's chosen in the chat itself does (../screens/chat/photos.tsx). A picture goes smaller and without where it was taken, and one this browser can't draw isn't sent as it is instead. */
 export const putKind = (mime: string | undefined): Put['kind'] => { const m = (mime ?? '').trim().toLowerCase(); return /^image\/(?!svg)/.test(m) ? 'photo' : m.startsWith('video/') ? 'video' : 'file'; };
 export interface Way { /** 'card': what it says, as a card. 'file': a copy of the file. 'link': the thing itself, for people who are in its space */ is: 'card' | 'file' | 'link'; card?: Card }
+/** What a copy is, on the line that sends it. Only a picture is made again as it goes: a film or a file has in it whatever it came with. */
+export const copySaid = (w: Way, i: Item) => { const kind = w.is === 'file' && i.type === 'document' ? putKind(i.data.mime) : null; return kind === 'photo' ? 'A smaller picture, without where it was taken.' : kind === 'video' ? 'The film as it is, with where and when it was taken if it says.' : kind ? 'The file as it is, with any hidden details in it.' : 'What’s done to it afterwards doesn’t come back.'; };
 type Around = { zone: string; now: number }; const line = (s: string | undefined, most: number) => (s ?? '').replace(/\s+/g, ' ').trim().slice(0, most);
 /** As a date that's still right whenever it's read: never 'tomorrow'. */
 const dated = (day: string, a: Around) => `${weekdayName(day)} ${dateName(day, dayAt(a.zone, a.now))}`;

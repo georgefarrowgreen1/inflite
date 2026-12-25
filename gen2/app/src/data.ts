@@ -30,7 +30,7 @@
 //                                                                  // whose message can be shown as it is; e.code is the contract's
 //   await confirmThen(() => call('invite.make', { body }));        // for routes marked `fresh`: asks for the passkey if it has to
 //   refresh((name) => name.startsWith('mail.'))                    // ask again for what's on the screen, after a call that changed it
-//   await upload(file, { space, folder }, (done, paused) => {})    // a file of any size; gives its item. Waits out a lost connection
+//   await upload(file, { space, folder }, (done, paused) => {})    // a file of any size, from parts/upload.ts; gives its item. Waits out a lost connection
 //   addressOf('file.get', { params: { id } })                      // the address of a file. To show one use srcOf in parts/kept-files.ts, which knows what's on this device
 //   onLive((note) => {})                                           // the stream's own notes, for chats; gives a function that stops
 //   For Chat's own client (./chat/), which keeps a store of its own: `lock` is one at a time across tabs; onMissed(f), when the stream may have missed
@@ -49,7 +49,6 @@ import { CallFailed, addressOf, caller, failed, keyOf, live, openDb, store, type
 import { say, typedHere, unsay } from '@inflite/ui'; import type {} from '@inflite/ui/opening.ts';
 import { ALONE } from './alone.ts';
 import { load, loadWith, look } from './load.ts';
-import type { Far, To } from './parts/files-going.ts';
 export { addressOf, CallFailed, failed, messages, newId, patched, type Change, type Patch, type Problem, type Me } from '@inflite/client';
 
 /* ---- one store, with this browser's own database, locks and tabs ---- */
@@ -64,9 +63,12 @@ let shop: Store;
 export const call = caller({ fetch: (u, i) => fetch(u, i), reached: (yes) => shop.reached(yes), who: () => shop.me.peek()?.account });
 /** 'opening' until this device's own copy has been read. 'out': nobody is signed in here. */
 export const state = signal<'opening' | 'in' | 'out'>('opening');
+/** The whole of what's kept here, whoever's it is: for what somebody left (parts/left-unsent-here.ts), and nothing else. */
+export const disk = await openDb();
 shop = store({
-  db: await openDb(), call, lock, say, reseal: async (sealed, from, to) => (await load.quietly(() => import('./session.ts'))).reseal(sealed, from, to), part: load, reachable: () => navigator.onLine !== false,
+  db: disk, call, lock, say, reseal: async (sealed, from, to) => (await load.quietly(() => import('./session.ts'))).reseal(sealed, from, to), part: load, reachable: () => navigator.onLine !== false,
   tabs: { post: (m) => channel?.postMessage(m), hear: (f) => channel?.addEventListener('message', (e: MessageEvent<TabNote>) => f(e.data)) },
+  left() { try { filed.set('left', true); } catch { /* storage is off: it stays as it is, and is shown to nobody */ } },
   out(whose, how) { state.value = 'out'; stream.stop(); void emptied(); if (whose && how) void filesLeft(whose, how); },
 });
 /** This browser's own address for notifications is ended, as it was for whoever's gone, and what was said to them is taken down (public/sw.js). */
@@ -87,7 +89,8 @@ async function emptied() {
 
 /* ---- files on this device, in a database of their own (parts/files-db.ts) ---- */
 /** Whether anything's in it, so that nothing of it is loaded, or the database made, before there is. */
-export const filed = { has: (what: 'kept' | 'going') => { try { return localStorage.getItem(`ifl2:${what}`) === '1'; } catch { return false; } }, set: (what: 'kept' | 'going', on: boolean) => { if (on) localStorage.setItem(`ifl2:${what}`, '1'); else try { localStorage.removeItem(`ifl2:${what}`); } catch { /* storage is off, so it wasn't there */ } } };
+type Filed = 'kept' | 'going' | /** what somebody else hadn't sent, in the main one */ 'left';
+export const filed = { has: (what: Filed) => { try { return localStorage.getItem(`ifl2:${what}`) === '1'; } catch { return false; } }, set: (what: Filed, on: boolean) => { if (on) localStorage.setItem(`ifl2:${what}`, '1'); else try { localStorage.removeItem(`ifl2:${what}`); } catch { /* storage is off, so it wasn't there */ } } };
 const anyFiled = () => filed.has('kept') || filed.has('going'), unfiled = () => { filed.set('kept', false); filed.set('going', false); };
 /** (one tab at a time: another may take the same signing out for a sign-in that ran out, and would write back what's to stay after that) */
 const filesLeft = (whose: string, how: 'on purpose' | 'ended') => lock('inflite:files-left', async () => {
@@ -98,7 +101,7 @@ const filesLeft = (whose: string, how: 'on purpose' | 'ended') => lock('inflite:
 
 export const { me, online, waiting, problems, onLive, refresh } = shop;
 /** Goes up whenever an item here may have changed, for what follows them all. And whether this browser is still this person's. */
-export const { stirred, same, changes } = shop;
+export const { stirred, same, changes, flush: flushItems } = shop;
 /** False in a private window that forgets everything when it's closed: say so before someone writes much offline. */
 export const { lasting } = shop;
 /** This device's own small table of keys, wiped on signing out. For ./session.ts. */
@@ -168,6 +171,7 @@ me.subscribe((who) => {
   if (!who) { unsay(); if (state.peek() === 'in') { state.value = 'out'; stream.stop(); } return; }
   if (state.peek() === 'in') return; state.value = 'in'; stream.start();
   // (what was on its way up goes on, and what's kept here is put right)
+  if (filed.has('left')) void load.later(() => import('./parts/left-unsent-here.ts')).then((m) => m.othersHere()).catch(() => {});
   if (filed.has('going')) void load.later(() => import('./parts/uploads.ts')).catch(() => {}); if (anyFiled()) void load.later(() => import('./parts/kept-files.ts')).catch(() => {});
 });
 
@@ -227,37 +231,5 @@ export async function confirmThen<T>(go: () => Promise<T>): Promise<T> {
   try { return await go(); } catch (e) { if (failed(e).code !== 'confirm') throw e; await (await load(() => import('./session.ts'))).confirm(); return go(); }
 }
 
-/** Until there's a connection again, or a moment has passed in case nobody noticed there is. */
-const reconnected = (signal?: AbortSignal) => new Promise<void>((ok) => {
-  const was = online.peek(), end = () => { clearTimeout(t); stop(); signal?.removeEventListener('abort', end); ok(); }, t = setTimeout(end, was ? 3000 : 15e3), stop = online.subscribe((on) => { if (on && !was) end(); }); signal?.addEventListener('abort', end);
-});
 export const pause = (ms: number, signal?: AbortSignal) => new Promise<void>((ok) => { const end = () => { clearTimeout(t); signal?.removeEventListener('abort', end); ok(); }, t = setTimeout(end, ms); signal?.addEventListener('abort', end); });
-/** Puts a file in the Library, a part at a time, four at once. `told` hears how much of it is up, 0 to 1, and whether it's
- *  waiting for a connection: it stays where it was, and carries on by itself. `far`: where it had got to before InFlite was closed,
- *  whose `note` is told each step as it's done. */
-export async function upload(file: File, to: To = {}, told: (done: number, paused: boolean) => void = () => {}, signal?: AbortSignal, far?: Far & { note(p: Partial<Far>): Promise<void> }): Promise<Item> {
-  let sent = 0, paused = false; const say = (p = paused) => { paused = p; told(file.size ? sent / file.size : 1, p); };
-  const send = async <T>(go: () => Promise<T>): Promise<T> => {
-    for (let tries = 0, lost = 0, on = online.peek(); ; on = online.peek()) try { const r = await go(); if (paused) say(false); return r; }
-    catch (e) {
-      const f = failed(e); if (signal?.aborted) throw e;
-      // (lost again though everything else gets through, as on a connection that drops whatever's large: it's left longer each time, or it'd be sent over and over)
-      if (f.code === 'offline') { say(true); lost = on ? lost + 1 : 0; if (lost > 1) await pause(Math.min(60, 2 ** lost) * 1000, signal); await reconnected(signal); if (signal?.aborted) throw e; continue; }
-      if (tries >= 4 || !['busy', 'slow_down', 'broken'].includes(f.code)) throw e; await pause((f.retry ?? 2 ** tries++) * 1000, signal);
-    }
-  };
-  const start = (t: To, key?: string) => send(async () => {
-    // (a folder made here goes first)
-    if (t.folder && shop.changes.peek().get(t.folder)?.made) { await shop.flush(); if (shop.changes.peek().get(t.folder)?.made) throw new CallFailed('offline'); }
-    return call('file.start', { body: { name: file.name.slice(0, 255) || 'File', size: file.size, mime: file.type || 'application/octet-stream', ...t }, signal, key });
-  });
-  // (its folder may have gone since, or the file it's to replace: it isn't lost for that)
-  const up = far?.up ?? await start(to, far?.key).catch((e: unknown) => { const f = failed(e); if (signal?.aborted || !(to.folder || to.replaces) || (f.code !== 'not_found' && f.field !== 'folder')) throw e; const { folder: _, replaces: __, ...t } = to; return start(t); }), etags: (string | null)[] = far?.etags?.slice() ?? new Array<null>(up.parts).fill(null), sizeOf = (n: number) => Math.min(up.part, file.size - n * up.part);
-  if (!far?.up) await far?.note({ up, etags }); sent = etags.reduce((n, e, i) => n + (e ? sizeOf(i) : 0), 0); if (sent) say(); const left = etags.flatMap((e, n) => e ? [] : [n]);
-  const one = async () => {
-    for (let n = left.shift(); n !== undefined; n = left.shift()) { const at = n, part = file.slice(at * up.part, (at + 1) * up.part); etags[at] = (await send(() => call('file.part', { params: { id: up.upload, n: at + 1 }, body: part, signal }))).etag; void far?.note({ etags: etags.slice() }); sent += part.size; say(); }
-  };
-  await Promise.all(Array.from({ length: Math.min(4, left.length) }, one));
-  const { item } = await send(() => call('file.finish', { params: { id: up.upload }, body: { etags: etags as string[] }, signal })); void shop.pull(); return item;
-}
 export type { Args };

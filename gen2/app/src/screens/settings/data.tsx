@@ -24,7 +24,7 @@ export function Changes() {
 
 export function Export() {
   const copy = useCopy();
-  return <Stack><Text tone="mut">Sealed notes stay sealed in it, because InFlite can’t read them. Files in your Library are listed, and you can save each one from there.</Text>
+  return <Stack><Text tone="mut">Sealed notes stay sealed in it, because InFlite can’t read them. What’s in your Bin is there too, kept apart. Files in your Library are listed, and you can save each one from there.</Text>
     <Button kind="go" wide disabled={copy.busy} onClick={copy.get}>{copy.label}</Button><Trouble of={copy.error} /><Text live>{copy.said}</Text><NeedsConnection>Making a copy needs a connection.</NeedsConnection></Stack>;
 }
 

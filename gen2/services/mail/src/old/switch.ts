@@ -8,7 +8,7 @@ import { conversation, type Tell } from '../receive.ts';
 import { filesOf, rethread, subjectOf } from '../store.ts';
 import { opened } from '../allowed.ts';
 import { DAY, HOUR, MIN, binned, bodyOf, broke, lower, parsed, type Chip, type Env, type Who } from '../env.ts';
-import { copyAll, leftOf, many, look, over, room, slice, twin, type Room } from './carry.ts';
+import { ASIDE, copyAll, leftOf, many, look, over, room, slice, twin, type Room } from './carry.ts';
 import { allOf, chipOf, conversationsOf, here, uidOf, type Conversation, type Copied, type Kind, type Place } from './map.ts';
 import { OTHER, stampOf, type Older } from './read.ts';
 import { follow, kept, keptOf, type Crossed, type Kept } from './row.ts';
@@ -102,8 +102,10 @@ const TABLES = { booking: ['bookings', ['id']], occasion: ['occasions', ['series
 /** Follow-ups, and all that was found in the mail, by the ids it has on both sides. Whether there was any. */
 async function found(env: Env, account: string, r: Room): Promise<{ done: boolean; any: boolean }> {
   const db = env.DB; let any = false; const zone = (await db.prepare('SELECT zone FROM accounts WHERE account = ?1').bind(account).first<string>('zone')) ?? 'Europe/London';
+  const late = new Set((await db.prepare("SELECT 'g1_' || ref AS id FROM carried WHERE account = ?1 AND kind = 'message' AND state IN ('found', 'stuck')").bind(account).all<{ id: string }>()).results.map((x) => x.id));
   for (const w of await waiting(env, account, 'chase', 500)) {
-    const m = parsed<Old>(w.raw, {}), mark = `${m.due}|${m.of}`, t = `(SELECT thread FROM messages WHERE account = ?1 AND id = ?2)`;
+    // (what it waits on isn't here yet: it's set once that is)
+    const m = parsed<Old>(w.raw, {}); if (late.has(m.of as string)) continue; const mark = `${m.due}|${m.of}`, t = `(SELECT thread FROM messages WHERE account = ?1 AND id = ?2)`;
     // (one the older one has said already is only shown; that it has now said one that's here is its own clock's doing)
     await together(db, [w.here !== mark && db.prepare(`UPDATE threads SET chase = ?3, chasing = ?2, quiet = ?4 WHERE account = ?1 AND id = ${t} AND (?5 IS NULL AND chase IS NULL AND chasing IS NULL OR coalesce(chase, quiet) || '|' || chasing = ?5)`).bind(account, m.of, m.said ? null : m.due, m.said ? m.due : null, w.here), isHere(db, account, 'chase', w.ref, mark)]);
   }
@@ -137,9 +139,9 @@ async function putIn(env: Env, c: Crossed, now: number, r: Room): Promise<boolea
   for (let i = 0; i < left.length; i += 40) { if (over(r)) return false; const some = left.slice(i, i + 40); await db.batch(some.flatMap((t) => [made(db, account, t), ...rethread(db, account, t.id), marked(db, account, t.of)])); }
   return (await found(env, account, r)).done;
 }
-/** Counted from what's shown, not from the notes: every message that was copied, in a conversation, with its files. */
+/** Counted from what's shown, not from the notes: every message that was copied (so not one that was set aside), in a conversation, with its files. */
 async function whole(env: Env, account: string): Promise<boolean> {
-  const mine = "c.account = ?1 AND c.kind = 'message' AND json_extract(c.raw, '$.as') IS NULL", n = (await env.DB.prepare(`SELECT (SELECT count(*) FROM carried c WHERE ${mine} AND NOT EXISTS (SELECT 1 FROM messages m JOIN threads t ON t.account = m.account AND t.id = m.thread WHERE m.account = ?1 AND m.id = 'g1_' || c.ref)) AS lost,
+  const mine = "c.account = ?1 AND c.kind = 'message' AND c.state NOT IN ('found', 'stuck') AND json_extract(c.raw, '$.as') IS NULL", n = (await env.DB.prepare(`SELECT (SELECT count(*) FROM carried c WHERE ${mine} AND NOT EXISTS (SELECT 1 FROM messages m JOIN threads t ON t.account = m.account AND t.id = m.thread WHERE m.account = ?1 AND m.id = 'g1_' || c.ref)) AS lost,
     (SELECT coalesce(sum(c.files), 0) FROM carried c WHERE ${mine}) AS files, (SELECT count(*) FROM files f WHERE f.account = ?1 AND f.message IN (SELECT 'g1_' || c.ref FROM carried c WHERE ${mine})) AS filed`).bind(account).first<{ lost: number; files: number; filed: number }>())!;
   return n.lost === 0 && n.files === n.filed;
 }
@@ -163,11 +165,11 @@ async function takenOut(env: Env, account: string, stored: boolean): Promise<voi
 export async function allOut(env: Env, account: string, stored: boolean): Promise<boolean> {
   for (let i = 0; i < 5; i++) { await ownNow(env, account); await takenOut(env, account, stored); if (!(await begun(env, account)).some((d) => d.state === 'draft' || d.state === 'failed')) return true; } return false;
 }
-/** One last look and copy, so that the counts are of now; then all of it is put in. */
+/** One last look and copy, so that the counts are of now; then all of it is put in, but for what's set aside: that's tried again now and then, and put in as what comes the old way is. */
 export async function switchOver(env: Env, c0: Crossed, o: Older, now: number): Promise<Crossed> {
   const r = room(); let c = c0;
   if (c.state === 'copying' || c.state === 'copied') {
-    c = await slice(env, c, o, now, r, true); const left = await leftOf(env, c.account); if (c.state !== 'copied' || c.error || left.found || left.stuck || !matches(keptOf(c))) return c;
+    c = await slice(env, c, o, now, r, true); const left = await leftOf(env, c.account); if (c.state !== 'copied' || c.error || left.found || left.stuck > ASIDE || !matches(keptOf(c))) return c;
     const going = (await env.DB.prepare("SELECT count(*) AS n FROM messages WHERE account = ?1 AND state = 'sending' AND mailbox = 'gen1'").bind(c.account).first<number>('n')) ?? 0; if (going) return kept(env, c, { error: `${many(going, 'One message is', 'messages are')} still being sent by the older InFlite. Try again in a minute.` });
     c = await kept(env, c, { state: 'switching', error: null, told: 0, switched: null, direct: null, old: null, quiet: null, spare: 0, asked: null }, ['copied']);
   }

@@ -20,6 +20,7 @@ import { readAllViews, splitOf } from './read-all.ts';
 import { TOO_BIG, arrive, known } from './receive.ts';
 import * as sending from './send.ts';
 import { aboutOf, senderViews } from './senders.ts';
+import { stillViews } from './still.ts';
 import { stopViews } from './stop.ts';
 import { filesOf, gone, listed, messageOf, oneRow, placeOf, shown, thread, threadOf, unreadOf, type Thread } from './store.ts';
 import { wrongViews } from './wrong.ts';
@@ -133,18 +134,18 @@ async function attach(c: Context<'mail.attach', Env>): Promise<AnswerOf<'mail.at
 const OFF = () => new Refused('busy', 'Mail is off for them, so nothing’s read in.', { retry: 3600 });
 /** (every one of them asks first whether they've Mail at all: ./allowed.ts) */
 export const handlers: Handlers<'mail', Env> = asked<Handlers<'mail', Env>>({
-  ...allowedViews, ...noticeViews, ...olderViews, ...healthViews, ...addressViews, ...senderViews, ...readAllViews, ...stopViews, ...markViews, ...originalViews, ...wrongViews, ...crossViews, 'mail.empty': (c) => empty(c, silent), 'mail.erase': erase,
+  ...allowedViews, ...noticeViews, ...olderViews, ...healthViews, ...addressViews, ...senderViews, ...readAllViews, ...stillViews, ...stopViews, ...markViews, ...originalViews, ...wrongViews, ...crossViews, 'mail.empty': (c) => empty(c, silent), 'mail.erase': erase,
   'mail.list': async (c) => { c.later(known(c.env, c.actor).catch((e) => broke('known', e))); return list(c); },
   'mail.thread': open, 'mail.change': change, 'mail.file': file, 'mail.attach': attach,
   'mail.send': async (c) => {
     await staying(c.env.DB, c.mine, [c.body.id]);
-    const { id, leaves } = await sending.send(c.env, c.actor, c.body, +c.now); c.touch(c.mine, 'mail');
+    const { id, leaves, beside } = await sending.send(c.env, c.actor, c.body, +c.now); c.touch(c.mine, 'mail');
     // (prompt, while this is still running; if it's stopped first, the timer sends it within the minute)
-    c.later(new Promise((f) => setTimeout(f, holdOf(c.env) + 50)).then(() => sending.leave(c.env, c.mine, id, Date.now())).catch((e) => broke('leave', e))); return { id, leaves: iso(leaves) };
+    c.later(new Promise((f) => setTimeout(f, holdOf(c.env) + 50)).then(() => sending.leave(c.env, c.mine, id, Date.now())).catch((e) => broke('leave', e))); return { id, leaves: iso(leaves), ...(beside && { beside }) };
   },
   'mail.unsend': async (c) => { const m = await sending.unsend(c.env, c.mine, c.params.id); c.touch(c.mine, 'mail'); return { draft: await shown(c.env, m, (await filesOf(c.env.DB, c.mine, [m.id])).get(m.id)!, true) }; },
   'mail.draft': async (c) => { await staying(c.env.DB, c.mine, [c.params.id]); const r = await sending.draft(c.env, c.actor, c.params.id, c.body, +c.now); c.touch(c.mine, 'mail'); return r; },
-  'mail.draft.remove': async (c) => { await sending.undraft(c.env, c.actor, c.params.id); c.touch(c.mine, 'mail'); return ok; },
+  'mail.draft.remove': async (c) => { await sending.undraft(c.env, c.actor, c.params.id, c.query.was); c.touch(c.mine, 'mail'); return ok; },
 
   'mail.left': async (c) => {
     const { env, mine } = c, [ids, keys] = [c.query.ids, c.query.keys].map((x) => x ? x.split(',') : []) as [string[], string[]];

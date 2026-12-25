@@ -50,10 +50,20 @@ export function repeatOf(o: Often, was: Repeat | null): Repeat | null {
   return o === 'weekdays' ? { every: 'week', interval: 1, on: [1, 2, 3, 4, 5], ...until } : o === 'fortnight' ? { every: 'week', interval: 2, ...until } : { every: o, interval: 1, ...until };
 }
 
+/** A bill or a to-do for a day of the month or the year, put to another: how it repeats if it's for that one from now on, rather than for its own again next time. Null when
+ *  there's nothing to ask, as when its own day would come round before the one it's moved from is over: core has it on its new day then anyway (`ownDay`, services/core/src/store.ts). */
+export function fromNowOn(was: Draft, d: Draft): Repeat | null {
+  const r = d.repeat; if (d.kind !== 'bill' && d.kind !== 'todo' || !r?.day || r.day !== was.repeat?.day || !isDay(d.day) || !isDay(was.day) || d.day === was.day) return null;
+  const n = Number(d.day.slice(8)), month = d.day.slice(0, 7), then = was.day.slice(0, 7), last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)).getUTCDate(), own = Math.min(r.day, last);
+  if (n === own || r.every === 'year' && month.slice(5) !== then.slice(5) || d.day < was.day && (own > n || month < then)) return null; const { day: _, ...on } = r; return on;
+}
+
 /* ---- money as it's typed ---- */
+/** "10k", "42p" and "12 or 30": the figures by themselves would be another amount. A space is only between thousands. */
+const UNSURE = /\d\s*(?:[kmpc]|bn|thousand|million|billion|pence|cents?)\b|\d\s*[^\d\s.,]+\s*\d|\d\s+(?!\d{3}(?!\d))\d/i;
 /** "42.10", "1,250", "£42" as a currency's small units; null when it isn't an amount. */
 export function amountOf(typed: string, currency: string): number | null {
-  const s = typed.replace(/[^\d.,]/g, ''), units = unitsOf(currency), m = /^(\d{1,3}(?:,\d{3})+|\d+)?(?:\.(\d*))?$/.exec(s); if (!m || !/\d/.test(s) || /[-−]/.test(typed)) return null;
+  const s = typed.replace(/[^\d.,]/g, ''), units = unitsOf(currency), m = /^(\d{1,3}(?:,\d{3})+|\d+)?(?:\.(\d*))?$/.exec(s); if (!m || !/\d/.test(s) || /[-−]/.test(typed) || UNSURE.test(typed)) return null;
   const more = m[2] ?? '', places = Math.log10(units); if (more.length > places) return null; const n = Number((m[1] ?? '0').replaceAll(',', '')) * units + Number(more.padEnd(places, '0') || 0); return Number.isSafeInteger(n) ? n : null;
 }
 const typedOf = (minor: number, currency: string) => { const units = unitsOf(currency), v = Math.abs(minor) / units; return !minor ? '' : v.toFixed(Number.isInteger(v) ? 0 : Math.log10(units)); };

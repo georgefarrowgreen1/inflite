@@ -10,7 +10,7 @@ import { BOXES, LISTINGS, SHOWS, acts, askOf, boxHref, changesOf, doings, inBox,
 import { Me } from '../../parts/me.tsx';
 import { useNow } from '../../parts/now.ts';
 import { useSettled } from '../../parts/pick.tsx';
-import { binDraft, change, draftRows, foundNow, hold, readAll, under } from '../../parts/post.ts';
+import { binDraft, change, draftHere, draftRows, foundNow, hold, readAll, under } from '../../parts/post.ts';
 import { Failed, MissingSources, More, NoMatch, Older } from '../../parts/state.tsx';
 import type { Listed } from '../../parts/talk.ts';
 import { useWhose } from '../../parts/whose.ts';
@@ -64,7 +64,7 @@ export function Letters({ list, at, find }: { list: Listing; at?: string; find?:
   }
   /** What's typed is the search now, whatever the address said. */
   const search = (words: string) => { setQ(words); if (find !== undefined && !open) go(boxHref(list, at), { replace: true }); };
-  function bin(on: Letter[]) { setSheet(null); for (const r of on) void binDraft(r.id); setChosen(null); focusOn(nextAfter(rows.map((r) => r.id), on.map((r) => r.id), on.at(-1)!.id)); if (open && on.some((r) => r.id === open)) closePane(); say(on.length === 1 ? 'Draft deleted' : `${on.length} drafts deleted`); }
+  function bin(on: Letter[]) { setSheet(null); for (const r of on) void binDraft(r.id, draftHere(r.id) ?? { was: r.at }); setChosen(null); focusOn(nextAfter(rows.map((r) => r.id), on.map((r) => r.id), on.at(-1)!.id)); if (open && on.some((r) => r.id === open)) closePane(); say(on.length === 1 ? 'Draft deleted' : `${on.length} drafts deleted`); }
   const unread = rows.filter((r) => r.unread).length, many = list === 'updates' || parted ? left?.[list === 'updates' ? 'updates' : 'people'] : first.data?.unread, whole = !asked && (!show || show === 'unread') && box === 'inbox';
   // (up to the newest that's shown, so what comes meanwhile stays unread. One address's own count isn't known)
   const mayRead = whole && rows.length > 0 && (at ? unread > 0 : (many ?? unread) > 0), markAll = () => readAll({ until: rows.reduce((a, r) => r.at > a ? r.at : a, ''), sort: list === 'updates' ? 'updates' : 'people', ...(at ? { mailbox: at } : {}) }, at ? next ? 0 : unread : Math.max(many ?? 0, unread));

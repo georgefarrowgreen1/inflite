@@ -13,7 +13,7 @@ import { did, failed, items, load, newId, useRoute, type Change } from '../data.
 import { go } from '../router.ts';
 import { allRead, clashSaid, clashesOf, freeNear, keptAs, sameAs, weeksFor, type Free, type How, type Near } from './clashes.ts';
 import type { View } from './days.ts';
-import { REMIND, addKindOf, begins, blank, bodyOf, check, checksOf, draftOf, endDay, newItemOf, oftenOf, onlyThis, ownItemOf, patchOf, repeatOf, type AddKind, type Draft, type Often, type Wrong } from './draft.ts';
+import { REMIND, addKindOf, begins, blank, bodyOf, check, checksOf, draftOf, endDay, fromNowOn, newItemOf, oftenOf, onlyThis, ownItemOf, patchOf, repeatOf, type AddKind, type Draft, type Often, type Wrong } from './draft.ts';
 import { glyphOf, hrefOf } from './kinds.ts';
 import { nowHere, useNow } from './now.ts';
 import { PeoplePick, PlacePick, useSettled } from './pick.tsx';
@@ -45,6 +45,7 @@ function Form({ kind, item, over, on, of, onClose, onDone }: Omit<AddProps, 'kin
   const { today } = useNow(), a = useRef(nowHere()).current, own = item?.type === 'event' && item.data.repeat && on ? onlyThis(item, on, a) : null, [one, setOne] = useState(!!own);
   const first = (alone: boolean) => item ? draftOf(alone && own ? own.item : item, a) : blank(kind, a, over), [was, setWas] = useState(() => first(!!own)), [d, setD] = useState(was), set = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   const [tried, setTried] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [leaving, setLeaving] = useState(false), [more, setMore] = useState(() => !!(item ?? of) && deeper(was)), [key, setKey] = useState<KeyState | 'lost' | null>(null), sealable = !!key && key !== 'none' && key !== 'lost', fixed = useWhyNot(item);
+  const [onward, setOnward] = useState(false), after = item ? fromNowOn(was, d) : null;
   const wrong: Wrong = tried ? check(d) : {}, words = KIND[kind], writes = kind === 'note' || kind === 'list', canSeal = writes && !item && d.space === 'me', dirty = JSON.stringify(d) !== JSON.stringify(was);
   // (a new note is sealed unless its writer says otherwise, once it's known that this device can. What seals it may not have come, which isn't the same as having no key)
   useEffect(() => { if (!writes || item) return; void load(() => import('../session.ts')).then((s) => s.lookForKey().catch(() => 'none' as const), () => 'lost' as const).then((k) => { setKey(k); if (kind === 'note' && k !== 'none' && k !== 'lost') { setD((x) => x.space === 'me' ? { ...x, sealed: true } : x); setWas((x) => x.space === 'me' ? { ...x, sealed: true } : x); } }); }, []);
@@ -58,7 +59,7 @@ function Form({ kind, item, over, on, of, onClose, onDone }: Omit<AddProps, 'kin
     try {
       const title = d.title.trim(); let c: Change;
       if (item) {
-        const patch = patchOf(was, d); if (!patch) return onClose();
+        const patch = patchOf(was, after && onward ? { ...d, repeat: after } : d); if (!patch) return onClose();
         if (one && own && item.type === 'event') { c = items.make(ownItemOf(own.item, was, d)); const rest = items.change(item.id, { data: { except: own.except } }); say(`“${title}” is changed, only this time`, () => { void items.undo(c).then(() => items.undo(rest)); }); }
         else { c = items.change(item.id, patch); did(`“${title}” is changed`, c); }
       } else {
@@ -92,6 +93,7 @@ function Form({ kind, item, over, on, of, onClose, onDone }: Omit<AddProps, 'kin
       {kind === 'list' && !item && <Field label="What’s on it" rows={6} hint="One on each line." value={d.lines} onInput={(v) => set({ lines: v })} />}
       {kind === 'person' && <><Field label="Email" type="text" inputMode="email" autoComplete="off" value={d.email} onInput={(v) => set({ email: v })} error={wrong.email} /><Field label="Phone" type="tel" autoComplete="off" value={d.phone} onInput={(v) => set({ phone: v })} /></>}
       {kind === 'bill' && <Grid min="small"><Field label={`How much (${d.currency})`} inputMode="decimal" value={d.amount} placeholder="42.10" onInput={(v) => set({ amount: v })} error={wrong.amount} />{day('Due')}</Grid>}
+      {after && <Stack gap={2}><Choice label="Which ones" value={onward ? 'all' : 'one'} onChange={(v) => setOnward(v === 'all')} options={[{ value: 'one', label: 'Only this one' }, { value: 'all', label: 'This and all after' }]} /><Text size={2} tone="mut" live>{`After this one, ${repeatName(onward ? after : d.repeat!, d.day, today).replace(/^E/, 'e')}.`}</Text></Stack>}
       {kind === 'trip' && <Grid min="small">{day('First day')}<Field label="Last day" type="date" value={d.until || d.day} min={d.day} onInput={(v) => set({ until: v === d.day ? '' : v })} error={wrong.until} /></Grid>}
       {space}{kind === 'note' && seal}
       {!writes || (kind === 'list' && !item) ? <Fold label={more ? 'Less' : 'More'} open={more} onToggle={setMore}><Deeper d={d} set={set} wrong={wrong} notes={notes} today={today} seal={kind === 'list' ? seal : null} /></Fold> : null}

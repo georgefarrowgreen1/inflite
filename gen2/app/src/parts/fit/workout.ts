@@ -2,7 +2,7 @@
 // list of workouts and in the recorder. Pure. How hard is a share of what they can hold for an hour, said in watts or as a pace when that's known.
 import type { AnswerOf, Fitness, Workout, WorkoutStep } from '@inflite/contract';
 import type { LevelNames, ReadStep, ShapeStep } from '@inflite/ui';
-import { flatten, type Used } from '@inflite/fit';
+import { flatten, timed, type Used } from '@inflite/fit';
 import { KINDS, ZONES, lengthSaid, minutesSaid, zoneOf, type Length, type Zone } from '@inflite/ui/more/written.ts';
 import { lengthName, longWay } from '../words.ts';
 export type { Used } from '@inflite/fit';
@@ -20,12 +20,10 @@ export const zonesFor = (sport: Workout['sport']): Zone[] => sport === 'run' || 
 /** The seven of a ride. */
 export const ZONE_NAMES: LevelNames = named(ZONES);
 const levelOf = (share: number, sport: Workout['sport']): Level => { const zones = zonesFor(sport); return levelAt(zoneOf(share, zones) - 1, zones); }, mid = (s: { from: number; to?: number }) => (s.from + (s.to ?? s.from)) / 2;
-/** Metres a second at threshold, for how long a distance takes. For someone who hasn't said, what the plan's engine takes (packages/fit/src/plan.ts). */
-const speedOf = (sport: Workout['sport'], n: Used) => sport === 'run' ? 1000 / (n.run || 260) : sport === 'swim' ? 100 / (n.swim || 108) : 9;
 
 /** What Shape draws: every repeat written out. */
 export function drawnOf(w: Pick<Workout, 'sport' | 'steps'>, n: Used = {}): ShapeStep[] {
-  return flatten(w, speedOf(w.sport, n)).map((s) => ({ minutes: s.secs / 60, from: s.from, to: s.to, level: levelOf((s.from + s.to) / 2, w.sport), ...(s.kind === 'free' ? { open: true } : {}) })).filter((s) => s.minutes > 0);
+  return flatten(timed(w, n)).map((s) => ({ minutes: s.secs / 60, from: s.from, to: s.to, level: levelOf((s.from + s.to) / 2, w.sport), ...(s.kind === 'free' ? { open: true } : {}) })).filter((s) => s.minutes > 0);
 }
 /* ---- how far, how hard, how long ---- */
 const clock = (secs: number) => { const s = Math.round(secs); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -45,7 +43,7 @@ const two = (a: string, b: string, unit: RegExp) => a === b ? a : `${a.replace(u
 export interface Phase { title: string; detail: string; steps: ReadStep[] }
 /** Its phases, for a StepList each: warm up, the main set and cool down, or all of it. A repeat's said once, and each cue the first time it's wanted. */
 export function readOf(w: Pick<Workout, 'sport' | 'steps'>, n: Used = {}): Phase[] {
-  const { sport } = w, speed = speedOf(sport, n), secs = (s: WorkoutStep) => s.secs ?? (s.metres ?? 0) / (speed * Math.max(.1, mid(s))), said = new Set<string>(), bare = sport === 'strength', known = sport === 'ride' ? n.ftp : sport === 'run' ? n.run : n.swim, lasts = (all: number) => lengthName(Math.max(1, all / 60));
+  const { sport } = w, secs = (s: WorkoutStep) => timed({ sport, steps: [s] }, n).steps[0]!.secs!, said = new Set<string>(), bare = sport === 'strength', known = sport === 'ride' ? n.ftp : sport === 'run' ? n.run : n.swim, lasts = (all: number) => lengthName(Math.max(1, all / 60));
   const cue = (s: WorkoutStep) => { const c = s.note ?? (sport !== 'ride' ? null : s.kind === 'free' ? null : s.kind === 'warmup' || s.kind === 'cooldown' || s.kind === 'rest' ? CUES[s.kind] : ZONE_CUES[zoneOf(mid(s)) - 1]); if (!c || said.has(c)) return null; said.add(c); return c; };
   const one = (s: WorkoutStep): ReadStep => {
     const to = s.to ?? s.from, names = levelsFor(sport), a = names[levelOf(s.from, sport)]!, b = names[levelOf(to, sport)]!, share = two(`${Math.round(s.from * 100)}%`, `${Math.round(to * 100)}%`, /%$/), named = s.name || KINDS[s.kind], free = s.kind === 'free', still = bare || free || !s.from && !to;

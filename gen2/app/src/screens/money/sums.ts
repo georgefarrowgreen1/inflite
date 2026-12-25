@@ -56,6 +56,8 @@ export const shared = (m: Answer): Cash[] => [...new Map([...m.owing, ...m.due, 
 /** What goes out by a day, each currency by itself: bills, and what's taken by itself. */
 export const outBy = (all: Cash[], day: string) => totals(all.filter((i) => i.data.amount < 0 && !!i.data.due && i.data.due <= day).map((i) => ({ currency: i.data.currency, amount: -i.data.amount })));
 
+/** Which of what's in a statement is new: "2 are new. One is here already and won’t be added again." */
+export const newSaid = (fresh: number, had: number): string => { const are = (n: number) => n === 1 ? 'One is' : `${n.toLocaleString(LOCALE)} are`; return had ? `${are(fresh)} new. ${are(had)} here already and won’t be added again.` : fresh === 1 ? 'It isn’t here yet.' : 'None of them are here yet.'; };
 /** The days a statement covers and has nothing for, said for each bill: the bill moves on past them. */
 export const passedSaid = (passed: { title: string; days: string[] }[], today: string): string => passed.map(({ title, days }) => `Nothing was found for “${title}” ${days.length > 3 ? `on ${days.length} of its days` : `on ${listOf(days.map((d) => dateName(d, today)))}`}, so ${days.length === 1 ? 'that day is' : 'those days are'} passed over.`).join(' ');
 

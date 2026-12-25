@@ -16,7 +16,7 @@ import { useNow } from '../parts/now.ts';
 import { removedSaid } from '../parts/removed.ts';
 import Report from '../parts/report.tsx';
 import { Gone, Ready } from '../parts/state.tsx';
-import { LOOKS, aboutNow, chatHref, dialled, isWith, joinable, lineSaid, type MailRow } from '../parts/talk.ts';
+import { LOOKS, aboutNow, chatHref, dialled, isWith, joinable, letterSaid, lineSaid, type MailRow } from '../parts/talk.ts';
 import { useSpaces, useWhyNot } from '../parts/where.tsx';
 import { Because, History } from '../parts/why.tsx';
 import { useMayMail } from '../parts/may-mail.tsx';
@@ -43,7 +43,7 @@ function Whole({ them, plans, shared, before, birthday, elsewhere = [], like, ge
     <Because item={them} onUndone={again} />
     {like && <Card title="Is this the same person?" actions={<Button disabled={joining} onClick={() => { void same(); }}>They’re the same person</Button>}><Text size={2}>{`${made ? `You already have a ${like.name} in your people.` : `Someone who goes by ${like.goesBy} is in ${listOf(like.shares.map(nameOf))} with you.`} Anyone can choose the name they go by, so say so only if you know it’s them. If not, leave this.`}</Text></Card>}
     {(row && (friend || here) || mails.length > 0) && <div><Label>What you’ve said</Label><Rows>{row && (friend || here) && <Thing title="Chat" glyph="chat" detail={lineSaid(row, blocked)} end={row.at ? ago(row.at, clock.now, clock.zone) : <Source sealed>Sealed</Source>} unread={row.unread} href={chatHref(row.id)} on={isOpen(chatHref(row.id))} />}
-      {mails.slice(0, 5).map((t) => <Thing key={t.id} title={t.subject || 'No subject'} glyph="mail" detail={t.preview} end={ago(t.at, clock.now, clock.zone)} unread={t.unread ? 1 : undefined} href={`/people/mail/${encodeURIComponent(t.id)}`} />)}</Rows></div>}
+      {mails.slice(0, 5).map((t) => <Thing key={t.id} title={letterSaid({ ...t, preview: '' }, 'No subject')} glyph="mail" detail={t.preview} end={ago(t.at, clock.now, clock.zone)} unread={t.unread ? 1 : undefined} href={`/people/mail/${encodeURIComponent(t.id)}`} />)}</Rows></div>}
     {plans.length > 0 && <div><Label>{`Coming up with ${first}`}</Label><Rows>{plans.map((x) => <ItemRow key={x.id} of={x} />)}</Rows></div>}
     {rides.length > 0 && <div><Label>Rides together</Label><Rows>{rides.map((x) => <ItemRow key={x.id} of={x} />)}</Rows></div>}
     {(both.length > 0 || shared.length > 0) && <div><Label>{`Shared with ${first}`}</Label><Rows>{both.map((s) => <PersonRow key={s.id} id={s.id} group name={s.name} detail={`${s.kind === 'household' ? 'Household' : 'Group'}, ${count(s.members.length, 'person', 'people')}`} href={`/space/${s.id}`} />)}{shared.map((x) => <ItemRow key={x.id} of={x} />)}</Rows></div>}

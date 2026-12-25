@@ -13,7 +13,7 @@ import { chatsBare } from './look.ts';
 import { goes, isMust, others } from './must.ts';
 
 type Home = BodyOf<'chat.home'>['home']; type Moving = AnswerOf<'chat.moving'>;
-/** All that may be asked of Chat from here (its binding is for this file, and tools/lint-walls.mjs keeps it so). */
+/** All that may be asked of Chat from here (what else live asks it is one question, in ../still.ts). */
 export const ASKS = ['chat.moving', 'chat.bring', 'chat.home'] as const;
 const ask = <N extends (typeof ASKS)[number] & RouteName>(env: Env, actor: Actor, name: N, body?: BodyOf<N>) => { if (!env.CHAT) throw new Refused('source_down'); return asking(env.CHAT, background(actor, 'system'), name, { ...(body === undefined ? {} : { body }) } as Parameters<typeof asking<N>>[3]); };
 const MIN = 60, DAY = 864e5;

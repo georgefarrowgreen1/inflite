@@ -9,7 +9,7 @@ import { putBack } from '../../parts/acts.tsx';
 import { faceOf } from '../../parts/faces.ts';
 import { acts, answer, asked, changesOf, doings, doubt, inBox, itemOf, listingOf, manyIn, nameOf, nextAfter, plain, reopened, said, settled, shortName, toldSaid, type Act, type Box, type Draft, type Found, type Key, type Letter as Message, type Row as Thread } from '../../parts/mail.ts';
 import { useNow } from '../../parts/now.ts';
-import { change, decide, draftHere, foundNow, notRight, post, takeBack, under } from '../../parts/post.ts';
+import { change, decide, draftHere, drafting as toGo, foundNow, notRight, post, takeBack, under } from '../../parts/post.ts';
 import { Failed, Gone, Older } from '../../parts/state.tsx';
 import { ago, count, dayAt, dayName, listOf, sizeName, timeAt } from '../../parts/words.ts';
 import type { Listed } from '../../parts/talk.ts';
@@ -33,11 +33,13 @@ export function NewMessage({ query }: { query: Record<string, string> }) {
 export function Conversation({ id }: { id: string }) {
   const [images, setImages] = useState(false), r = useRoute('mail.thread', { params: { id }, query: { images: images ? '1' : '0' } }, { hold: true }), { own } = useOwn(), here = draftHere(id);
   // (a draft goes on being written while its copy here is refreshed by its own saving)
-  const drafting = useRef<Draft | null>(null); if (!drafting.current) { const only = r.data?.messages.length === 1 ? r.data.messages[0]! : null; if (here) drafting.current = here; else if (only?.state === 'draft') drafting.current = reopened(only); }
+  // (one that's only just been opened, and was here from before, gives way to what another device has made of it since)
+  const drafting = useRef<Draft | null>(null), written = useRef(false), only = r.data?.messages.length === 1 ? r.data.messages[0]! : null, had = drafting.current;
+  if (!had && here) drafting.current = here; else if (only?.state === 'draft' && (!had || !had.line && !here && !written.current && had.was !== only.at)) drafting.current = reopened(only);
   useTitle(r.data ? plain(r.data.thread.subject) || 'Mail' : null);
   // (an old link to one the first InFlite no longer has: the list is more use than a page with nothing on it. Beside people, it's said where they are)
   const gone = !r.data && !r.waiting && r.error?.code === 'not_found', back = gone && id.startsWith('g1_') && at.value.under.startsWith('/mail'); useEffect(() => { if (back) { lost.value = true; go('/mail', { replace: true }); } }, [back]);
-  if (drafting.current) return <Write start={drafting.current} title="Draft" onClose={closePane} onGone={closePane} />;
+  if (drafting.current) return <Write key={drafting.current.was} start={drafting.current} title="Draft" onWrite={() => { written.current = true; }} onClose={closePane} onGone={closePane} />;
   if (!r.data) return back ? null : r.error && !r.waiting ? gone ? <Gone what="This message" href="/mail" back="Go to Mail" /> : <Failed error={r.error} what="This message" onRetry={() => { void r.refresh(); }} /> : <Waiting lines={4} label="Opening the message" />;
   return <>{r.error && r.error.code !== 'offline' && <Older of={r} />}<Reading key={id} id={id} thread={r.data.thread} messages={r.data.messages} older={r.data.older} own={own} about={r.data.about ?? null} images={images} onImages={() => setImages(true)} /></>;
 }
@@ -51,7 +53,7 @@ function Reading({ id, thread: row, messages: latest, older, own, about, images,
   // (beside the list it's only been shown: it's read once someone does something with it)
   const shown = useContext(OnlyShown), seen = useRef(false); useEffect(() => { if (!shown && !seen.current && row.unread) { seen.current = true; change([id], { unread: false }, { quiet: true }); } }, [row.unread, shown]);
   const [writing, setWriting] = useState<{ draft: Draft; how: 'reply' | 'all' | 'forward' } | null>(null), [sheet, setSheet] = useState<'later' | 'chase' | 'erase' | 'stop' | { from: Message } | null>(null), [words, setWords] = useState<Set<string>>(new Set());
-  const half = [...post.value.flatMap((j) => j.do === 'draft' && messages.some((m) => m.id === j.draft.reply) ? [j.draft] : []), ...latest.filter((m) => m.state === 'draft').map(reopened)][0];
+  const half = [...toGo(post.value).flatMap((j) => messages.some((m) => m.id === j.draft.reply) ? [j.draft] : []), ...latest.filter((m) => m.state === 'draft').map(reopened)][0];
   const begin = (m: Message, how: 'reply' | 'all' | 'forward') => setWriting({ draft: answer(letterId(), m, how, plain(row.subject), own), how }), many = !!last && manyIn(last, own);
 
   /** Does it, and goes on to what's next. */

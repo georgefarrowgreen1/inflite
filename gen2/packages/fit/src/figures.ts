@@ -1,6 +1,6 @@
 // A recording worked out, whole: everything kept of an activity but the file itself. Core's one way to 1.0's sums, and the same in a test.
 import { activityFromFit, activityFromGpx, activityFromTcx, guessSport, metresBetween, perSecond, readFit, routeShape, stayingOf, summarise, type Activity, type RecordedLap, type Recording, type Samples, type Sum, type Thresholds } from './gen1.js';
-import { loadOf, type How, type Sport } from './load.ts';
+import { farCant, loadOf, type How, type Sport } from './load.ts';
 import type { Used } from './numbers.ts';
 import { encode } from './route/line.ts';
 import { soundFit, soundStreams, soundText } from './sound.ts';
@@ -28,10 +28,10 @@ const to = (v: number, places: number) => Math.round(v * 10 ** places) / 10 ** p
 export function work(file: RideFile, sport: Sport | null, numbers: (start: number) => Used, stops = false): Worked[] {
   // (before any of 1.0's readers, always: they've no limits of their own, and this is where anyone's file comes in)
   if (file.kind === 'fit') soundFit(file.bytes); else if (file.kind !== 'streams') soundText(file.text); else soundStreams(file.streams);
-  let parts: (Read & { streams: Streams })[];
-  try { parts = readOf(file).map((a) => ({ ...a, streams: toStreams(a) })); }
+  let parts: (Read & { streams: Streams })[]; const damaged = () => new Error('This is damaged, or part of it is missing.');
+  try { parts = readOf(file).map((a) => { if (![a.start, ...a.s.t].every(Number.isFinite)) throw damaged(); return { ...a, streams: toStreams(a) }; }); }
   // (what 1.0 says for itself is in words. The rest is what happens to code that's given something it never expected)
-  catch (e) { if (e instanceof TypeError || e instanceof RangeError) throw new Error('This is damaged, or part of it is missing.'); throw e; }
+  catch (e) { if (e instanceof TypeError || e instanceof RangeError) throw damaged(); throw e; }
   // (somebody who says it was a run means the one there is; of three, each knows what it was)
   return parts.map((a) => { const own = a.sport as Sport, is = parts.length > 1 && !a.guessed ? own : sport ?? own; return workedOut({ ...a, sport: is, guessed: a.guessed && !sport }, is, numbers(a.start), stops); });
 }
@@ -64,10 +64,12 @@ function workedOut(a: Read & { streams: Streams }, sport: Sport, used: Used, sto
   const n: Thresholds = some({ ftp: by.ftp, lthr: by.heart, maxHr: by.max, runPace: by.run, css: by.swim }), sum = summarise(rec, n), bike = sport === 'ride' || sport === 'row', power = !!s.pwr && bike && !!by.ftp;
   // (its stress can't be from its power, so what would it have been without?)
   const plain = s.pwr && !power ? summarise({ ...rec, s: { ...s, pwr: null } }, n) : sum, heard = plain.kind === 'power' || plain.kind === 'hr';
-  const { load, how } = loadOf({ secs: plain.secs, moving: plain.moving, dist: plain.dist, np: sum.np, tss: plain.tss, kind: plain.kind, ...(heard ? { avgHr: plain.avgHr, hrZones: plain.hrZones } : {}) }, sport, by);
+  // (a distance that can't be isn't one: it's left out, and so is every lap's of it. The rest is as good as it was)
+  const far = farCant(sum, sport) ? 0 : sum.dist, laps = far || !sum.dist ? a.laps : a.laps.map((l) => ({ ...l, dist: null }));
+  const { load, how } = loadOf({ secs: plain.secs, moving: plain.moving, dist: far, np: sum.np, tss: plain.tss, kind: plain.kind, ...(heard ? { avgHr: plain.avgHr, hrZones: plain.hrZones } : {}) }, sport, by);
   const { kind: _kind, tss: _tss, curve: watts, ...rest } = sum, kind = ({ power: 'power', heart: 'hr', pace: 'pace', given: undefined, time: undefined } as const)[how], curve = Object.fromEntries(Object.entries(watts ?? {}).filter(([, w]) => w! > 0)) as { [secs: string]: number }, fast = fastest(s, sport), route = routeShape(s), found = <T>(is: unknown, x: T) => is ? x : undefined;
-  const sums: Sums = some({ ...rest, ftp: by.ftp, lthr: by.heart, runPace: by.run, css: by.swim, iF: found(power, sum.iF), zones: found(power, sum.zones), hrZones: found(by.heart, sum.hrZones), avgCad: sum.avgCad || undefined, avgSpd: found(sum.avgSpd, to(sum.avgSpd!, 3)), kind, tss: found(kind, load), ...stayingOf(rec), curve: found(Object.keys(curve).length, curve), fast: found(Object.keys(fast).length, fast), route, by }) as Sums;
-  return { start, sport, guessed: a.guessed, indoor: a.indoor, name: a.name && !madeUp(a.name) ? a.name.trim().slice(0, 200) : null, device: a.device?.trim().slice(0, 200) || null, seconds: sum.moving || Math.round(sum.secs), metres: sum.dist > 0 ? Math.round(sum.dist) : null, climb: s.ele ? sum.ascent : null, load, how, sums, laps: lapsOf(a.laps, rec), line: lineOf(s), shape: route ? route.map((v, i) => i % 2 ? v : `${i ? 'L' : 'M'}${v}`).join(' ').replaceAll(' L', 'L') : null,
+  const sums: Sums = some({ ...rest, dist: far || !sum.dist ? sum.dist : undefined, ftp: by.ftp, lthr: by.heart, runPace: by.run, css: by.swim, iF: found(power, sum.iF), zones: found(power, sum.zones), hrZones: found(by.heart, sum.hrZones), avgCad: sum.avgCad || undefined, avgSpd: found(sum.avgSpd, to(sum.avgSpd!, 3)), kind, tss: found(kind, load), ...stayingOf(rec), curve: found(Object.keys(curve).length, curve), fast: found(Object.keys(fast).length, fast), route, by }) as Sums;
+  return { start, sport, guessed: a.guessed, indoor: a.indoor, name: a.name && !madeUp(a.name) ? a.name.trim().slice(0, 200) : null, device: a.device?.trim().slice(0, 200) || null, seconds: sum.moving || Math.round(sum.secs), metres: far > 0 ? Math.round(far) : null, climb: s.ele ? sum.ascent : null, load, how, sums, laps: lapsOf(laps, far || !sum.dist ? rec : { ...rec, s: { ...s, dist: null } }), line: lineOf(s), shape: route ? route.map((v, i) => i % 2 ? v : `${i ? 'L' : 'M'}${v}`).join(' ').replaceAll(' L', 'L') : null,
     bests: [...bike ? Object.entries(curve).map(([at, value]) => ({ kind: 'power' as const, at: Number(at), value })) : [], ...Object.entries(fast).map(([at, value]) => ({ kind: 'distance' as const, at: Number(at), value }))], streams: a.streams, ...(a.cut ? { cut: a.cut } : {}) };
 }
 

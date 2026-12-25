@@ -12,7 +12,7 @@ async function world() {
 }
 test('with nothing of anyone’s there, nothing’s left, and nothing late has come', async () => { const w = await world(); await w.joined('acc_ada', 'cloud'); assert.deepEqual(await w.asked(), { rest: [], asleep: 0, quiet: null, moves: false }); });
 test('whether anything may be moved for anybody but whoever runs InFlite', async () => {
-  const w = await world(); for (const [moves, may] of [['', false], ['fitness:owner', false], ['nothing:all', false], ['fitness:owner, files:ask', true], ['weather:all', true]] as const) { w.env.MOVES = moves; assert.equal((await w.asked()).moves, may, moves); }
+  const w = await world(); for (const [moves, may] of [['', false], ['fitness:owner', false], ['nothing:all', false], ['fitness:owner, files:ask', true], ['weather:all', true], ['weather:must', true], ['mail:must', false]] as const) { w.env.MOVES = moves; assert.equal((await w.asked()).moves, may, moves); }
 });
 test('things on their way, either way, stop both: each person once, however many parts', async () => {
   const w = await world(); await w.moves('acc_ada', 'diary', 'gen1-notes', 'moving'); await w.moves('acc_ada', 'files', 'files', 'returning'); for (const [i, s] of ['waiting', 'moved', 'back', 'stuck'].entries()) await w.moves('acc_tom', 'files', `p${i}`, s);

@@ -13,6 +13,8 @@ import { unseen } from './views/versions.ts';
 type Core = Handlers<'core', Env>;
 
 const LOT = 200, DAY = 864e5;
+/** SQL for what they removed that can still be put back. ?4: since when, ?5: what an emptied one of each type holds. */
+const IN_BIN = "deleted > ?4 AND gone IS NULL AND type <> 'message' AND (title <> '' OR links <> '[]' OR data <> json_extract(?5, '$.' || type))";
 /** How many answers about prices are kept, at most: everyone's together, as nobody's name is in them. */
 const PRICES = 20_000;
 export async function tidy(env: Env, account: string, now: number): Promise<void> {
@@ -46,14 +48,20 @@ async function savings(all: <T>(sql: string) => Promise<T[]>) {
   const [plan, aside] = await Promise.all([all('SELECT goal, adding, reinvest, growth, evening, amounts, updated FROM money_plans WHERE account = ?1'), all<{ aside: string }>("SELECT json_extract(was, '$.aside') AS aside FROM homes WHERE account = ?1 AND json_extract(was, '$.aside') IS NOT NULL")]);
   return { plan: plan[0] ?? null, aside: Object.assign({}, ...aside.map((x) => JSON.parse(x.aside) as object)) as object };
 }
+/** SQL: an event's `data` without what ?1 said to its times. */
+const unvoted = (data: string) => `replace(replace(replace(${data}, '"' || ?1 || '",', ''), ',"' || ?1 || '"', ''), '"' || ?1 || '"', '')`;
 export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
   async 'core.export'(c) {
     const db = c.env.DB, a = c.actor, me = a.account, all = async <T>(sql: string) => (await db.prepare(sql).bind(me).all<T>()).results;
     // (what's theirs, in the places they're in: never anything they couldn't open)
-    const items: unknown[] = [], spaces = JSON.stringify(await visible(db, a)); let after = 0;
-    for (;;) { const { results } = await db.prepare('SELECT * FROM items WHERE n > ?2 AND deleted IS NULL AND (space = ?1 OR owner = ?1) AND space IN (SELECT value FROM json_each(?3)) ORDER BY n LIMIT 200').bind(me, after, spaces).all<Row & { n: number }>(); if (!results.length) break; items.push(...results.map((r) => toItem(r, a))); after = results.at(-1)!.n; }
+    const spaces = JSON.stringify(await visible(db, a)), each = async (which: string, ...more: unknown[]) => {
+      const out: unknown[] = []; let after = 0;
+      for (;;) { const { results } = await db.prepare(`SELECT * FROM items WHERE n > ?2 AND ${which} AND (space = ?1 OR owner = ?1) AND space IN (SELECT value FROM json_each(?3)) ORDER BY n LIMIT 200`).bind(me, after, spaces, ...more).all<Row & { n: number }>(); if (!results.length) return out; out.push(...results.map((r) => toItem(r, a))); after = results.at(-1)!.n; }
+    };
+    // (and what's in the Bin, by itself: it can still be put back)
+    const items = await each('deleted IS NULL'), bin = await each(IN_BIN, +c.now - KEPT, blanks());
     return {
-      items, spaces: await all('SELECT s.id, s.name, s.kind, m.role, m.joined FROM members m JOIN spaces s ON s.id = m.space WHERE m.account = ?1'),
+      items, bin, spaces: await all('SELECT s.id, s.name, s.kind, m.role, m.joined FROM members m JOIN spaces s ON s.id = m.space WHERE m.account = ?1'),
       history: await all('SELECT id, at, space, item, by, who, why, say FROM journal WHERE account = ?1 ORDER BY at'), rules: await all('SELECT id, mode, last FROM rules WHERE account = ?1'),
       plans: (await all<{ steps: string; results: string }>('SELECT id, title, asked, steps, state, results, by, created FROM plans WHERE account = ?1 ORDER BY created')).map((p) => ({ ...p, steps: JSON.parse(p.steps) as unknown, results: JSON.parse(p.results) as unknown })),
       // (whom they've blocked, and never who's blocked them)
@@ -78,7 +86,8 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
       db.prepare('DELETE FROM journal WHERE space = ?1').bind(me), db.prepare("UPDATE journal SET who = 'Someone who has left', account = '', before = NULL, after = NULL, say = 'Changed something' WHERE account = ?1").bind(me),
       ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_remove(${k}, '$.because') WHERE instr(${k}, ?1)`).bind(me)),
       db.prepare("UPDATE items SET because = NULL WHERE json_extract(because, '$.who') = ?1").bind(me),
-      db.prepare(`UPDATE items SET data = replace(replace(replace(data, '"' || ?1 || '",', ''), ',"' || ?1 || '"', ''), '"' || ?1 || '"', '') WHERE type = 'event' AND json_extract(data, '$.poll') IS NOT NULL AND instr(data, ?1)`).bind(me),
+      db.prepare(`UPDATE items SET data = ${unvoted('data')} WHERE type = 'event' AND json_extract(data, '$.poll') IS NOT NULL AND instr(data, ?1)`).bind(me),
+      ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_set(${k}, '$.data', ${unvoted(`json_extract(${k}, '$.data')`)}) WHERE instr(${k}, ?1) AND json_extract(${k}, '$.type') = 'event' AND json_extract(json_extract(${k}, '$.data'), '$.poll') IS NOT NULL`).bind(me)),
       // (and an alert of theirs that's still in anything, or in what a change can be put back from)
       db.prepare(`UPDATE items SET data = ${sifted('data', 'a.id <> ?1')} WHERE ${ALERTED} AND instr(data, ?1)`).bind(me),
       ...(['before', 'after'] as const).map((k) => db.prepare(`UPDATE journal SET ${k} = json_set(${k}, '$.data', ${sifted(`json_extract(${k}, '$.data')`, 'a.id <> ?1')} || '') WHERE instr(${k}, ?1) AND json_extract(${k}, '$.type') = 'money' AND json_extract(json_extract(${k}, '$.data'), '$.alerts') IS NOT NULL`).bind(me)),

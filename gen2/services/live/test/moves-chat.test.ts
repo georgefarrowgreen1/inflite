@@ -95,9 +95,9 @@ test('a guest’s chats are brought like anyone’s', async () => { const x = aw
 test('stopped where nobody can tell it began, once they may no longer move, and begun again when they may', async () => {
   const x = await stage(); await x.visit(ada); await x.w.pass(MIN); x.w.env.MOVES = ''; const n = x.asked(ada); await x.w.pass(HOUR); assert.equal((await x.row(ada))!.state, 'back'); assert.ok(x.asked(ada) <= n + 1); assert.equal(await x.list(ada), undefined); assert.deepEqual(x.older.asks, []); x.w.env.MOVES = 'chat:all'; await x.visit(ada); await x.w.pass(MIN); assert.equal((await x.list(ada))!.state, 'waiting');
 });
-test('live asks Chat for the move and nothing else, and only from one file', () => {
+test('live asks Chat for the move, from one file, and whether what waited is still so, from another, and nothing else', () => {
   const dir = new URL('../src/', import.meta.url), files = readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.ts')); assert.deepEqual([...ASKS].sort(), ['chat.bring', 'chat.home', 'chat.moving']);
-  for (const f of files) { const text = readFileSync(new URL(f.replaceAll('\\', '/'), dir), 'utf8'); if (!f.endsWith('chat.ts')) assert.doesNotMatch(text, /env\.CHAT|'chat\.\w/, f); else assert.deepEqual([...new Set([...text.matchAll(/'(chat\.\w+)'/g)].map((m) => m[1]!))].sort(), [...ASKS].sort()); }
+  for (const f of files) { const text = readFileSync(new URL(f.replaceAll('\\', '/'), dir), 'utf8'); if (f === 'still.ts') assert.deepEqual([...text.matchAll(/'(chat\.\w+)'/g)].map((m) => m[1]), ['chat.still']); else if (!f.endsWith('chat.ts')) assert.doesNotMatch(text, /env\.CHAT|'chat\.\w/, f); else assert.deepEqual([...new Set([...text.matchAll(/'(chat\.\w+)'/g)].map((m) => m[1]!))].sort(), [...ASKS].sort()); }
 });
 test('live starts whichever of its files is read first', () => { for (const f of ['handlers', 'account', 'jobs']) execFileSync(process.execPath, ['--input-type=module', '-e', `await import(${JSON.stringify(new URL(`../src/${f}.ts`, import.meta.url).href)})`], { stdio: 'pipe' }); });
 

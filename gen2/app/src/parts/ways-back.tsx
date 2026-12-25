@@ -7,6 +7,7 @@ import { Trouble, useDoing } from './doing.tsx';
 import { faceOf } from './faces.ts';
 import { TickRow } from './pick.tsx';
 import { NeedsConnection } from './state.tsx';
+import { setUnwritten } from './unwritten.ts';
 import { useSpaces } from './where.tsx';
 import { knownAccounts, type Known, type Way } from './getting-in.ts';
 import { useNow } from './now.ts';
@@ -25,7 +26,7 @@ export function WriteDown({ code, onDone, busy, done = 'Continue' }: { code: str
 export function MakeRecovery({ onDone, onBack }: { onDone: () => void; onBack: () => void }) {
   const [made, set] = useState<{ code: string; save(): Promise<void> } | null>(null), doing = useDoing(), had = me.value?.has.recovery;
   const make = async () => { const r = await doing.run(async () => { const s = await session(); await s.openKey(); return s.newRecovery(); }); if (r.ok) set(r.got); };
-  const save = async () => { if ((await doing.run(() => made!.save())).ok) { void again(); onDone(); } };
+  const save = async () => { if ((await doing.run(() => made!.save())).ok) { void setUnwritten(); void again(); onDone(); } };
   if (made) return <Stack><Trouble of={doing.error} /><WriteDown code={made.code} busy={!!doing.busy} onDone={() => { void save(); }} done="Use this key" /><Button wide onClick={onBack}>Leave it</Button></Stack>;
   return <Stack><Text tone="mut">{`A recovery key is a line of letters and numbers that opens everything if you’ve lost your devices. Anyone who has it can get in, so keep it as you would a passport.${had ? ' A new one takes the place of the one you have.' : ''}`}</Text><Trouble of={doing.error} /><NeedsConnection>Making a recovery key needs a connection.</NeedsConnection>
     <Button kind="go" wide disabled={!!doing.busy} onClick={() => { void make(); }}>{doing.busy ? 'Making it' : had ? 'Make a new key' : 'Make a recovery key'}</Button><Button wide onClick={onBack}>Back</Button></Stack>;

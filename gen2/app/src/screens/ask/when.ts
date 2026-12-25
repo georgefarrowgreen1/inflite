@@ -100,6 +100,8 @@ export function readWhen(text: string, c: Clock, o: { past?: boolean; asks?: boo
       || eat(`\\b(?:at |by |from |around |about |before |after )?(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve) ?${AP}`, (m) => { const t = clock(m[1]!, undefined, m[2]); if (!t) { w.wrong = `There’s no ${m[1]} ${m[2]!.toLowerCase()}.`; return; } w.time = t; })
       || eat(`\\b(?:at |by |from |around |about |before |after )?${H} o'?clock\\b`, (m) => { const t = clock(m[1]!, undefined, undefined); if (t) w.time = t; return !!t; })
       || eat(`\\b(?:at|by|from|around|about|before|after) ${H}\\b(?! ?(?:km|k\\b|miles?|people|%|percent|pounds?|quid|days?|weeks?|months?|nights?|of|\\w+ (?:road|street|lane|avenue|close|drive|way))\\b)`, (m) => { const t = clock(m[1]!, undefined, undefined); if (!t) { w.wrong = `${m[1]} isn’t an hour.`; return; } w.time = t; })
+      // ("Friday 3-4": with a day, two hours at the end are from one to the other)
+      || (!!w.day && !w.to && eat(`(?<![£$€\\d.])\\b${H} ?(?:-|–|to|until|till) ?${H}(?=\\s*$)`, (m) => range(clock(m[1]!, undefined, undefined), clock(m[2]!, undefined, undefined))))
       || (!!w.day && !w.to && eat(`(?<!\\bfor )\\b${H}(?=\\s*$)`, (m) => { const t = clock(m[1]!, undefined, undefined); if (t) w.time = t; return !!t; })));
   }
   if (w.time && w.until && w.minutes === undefined) { const at = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)); w.minutes = (at(w.until) - at(w.time) + 1440) % 1440; }

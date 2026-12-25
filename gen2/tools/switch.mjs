@@ -43,7 +43,7 @@ async function answers(urls, ask) { return Promise.all(urls.map(async (u) => { c
 /** What's wrong with something that has to be as it was, or null. */
 const stayed = (x) => async (r) => { const other = isOther(x.url); return entry(await text(r)) ? `is this InFlite’s page, and has to stay ${other ? 'its own' : 'the older one’s'}.` : r.status !== x.status || kind(r) !== x.kind ? `answered ${r.status}, and was ${x.status}: it has to stay ${other ? 'as it was' : 'the older InFlite’s'}.` : null; };
 /** What the first InFlite's own open pages ask, to see that there's something newer. */
-const says = (is) => async (r) => { let v; try { v = JSON.parse(await text(r)); } catch { /* it isn't */ } return r.status === 200 && typeof v?.build === 'string' && v.build === is.version ? null : `doesn’t say it’s ${is.version}.`; };
+const says = (is) => async (r) => { let v; try { v = JSON.parse(await text(r)); } catch { /* it isn't */ } return r.status === 200 && typeof v?.build === 'string' && v.build.replace(/^InFlite /, '') === is.version ? null : `doesn’t say it’s ${is.version}.`; };
 /** Everything that's wrong at an address that's been given, in words; [] when it's all as it should be. */
 export async function wrongAt(site, step, is, was, { ask = outside } = {}) {
   const wrong = [], add = (w) => { wrong.push(w); }, get = async (u, o) => { try { return await ask(u, o); } catch { return null; } };

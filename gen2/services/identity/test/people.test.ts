@@ -1,6 +1,6 @@
 // The owner's page of people: what it shows, what it can do, and what it never can.
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { newId, secret } from '@inflite/server';
-import { sweep } from '../src/sweep.ts'; import { onDay } from '../src/people.ts'; import { invited, join, refused, signIn, trust, who, world, type World } from './support/people.ts'; import { ago, DAY, letterOf, logged, lost, owner, says, told, use } from './support/owner.ts';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { oneTimePair } from '@inflite/crypto'; import { newId, secret } from '@inflite/server';
+import { sweep } from '../src/sweep.ts'; import { onDay } from '../src/people.ts'; import { invited, join, joining, refused, signIn, trust, who, world, type World } from './support/people.ts'; import { ago, DAY, letterOf, logged, lost, owner, says, told, use } from './support/owner.ts';
 
 const run = (w: World, sql: string, ...v: unknown[]) => w.db.prepare(sql).bind(...v).run();
 const every = (id: string) => [['people.all', {}], ['people.role', { params: { id }, body: { role: 'guest' } }], ['people.end', { params: { id } }], ['people.remove', { params: { id }, body: { sure: true } }], ['people.keep', { params: { id } }], ['people.uninvite', { params: { id: 'inv_1' } }], ['letter.list', {}], ['letter.read', { params: { id: 'let_1' } }], ['letter.remove', { params: { id: 'let_1' } }]] as const;
@@ -85,4 +85,18 @@ test('when somebody’s time is up, the front door hears whether they’d ever c
 test('an invitation taken back doesn’t work, whoever made it, and a used one can’t be', async () => {
   const w = world(), ada = await owner(w), code = await invited(w), id = (await w.row<{ id: string }>('SELECT id FROM invites WHERE used IS NULL'))!.id; await w.t.ok(ada.act, 'people.uninvite', { params: { id } }); await assert.rejects(join(w, 'Tom', { code })); assert.equal(await refused(w.t.call(ada.act, 'people.uninvite', { params: { id } })), 'not_found');
   await join(w, 'Bea'); const used = (await w.row<{ id: string }>('SELECT id FROM invites WHERE used IS NOT NULL LIMIT 1'))!.id; const n = (await logged(w)).length; assert.equal(await refused(w.t.call(ada.act, 'people.uninvite', { params: { id: used } })), 'not_found'); assert.equal((await logged(w)).length, n);
+});
+test('an invitation from someone who’s a guest now lets nobody in, until they’re a member again', async () => {
+  const w = world(), ada = await owner(w), p = await join(w), bea = { ...await who(w, await join(w, 'Bea')), fresh: true }, code = await invited(w, { by: p.id }), begun = await joining(w, 'Tom', { code }), to = (role: 'guest' | 'member') => w.t.ok(ada.act, 'people.role', { params: { id: p.id }, body: { role } });
+  await to('guest'); assert.equal(await refused(w.t.call(null, 'invite.look', { params: { code } })), 'not_found'); assert.equal(await refused(w.t.call(null, 'join.finish', { body: begun.body })), 'not_found', 'nor someone who’d begun'); assert.equal(await refused(w.t.call(bea, 'invite.accept', { body: { code } })), 'not_found');
+  await to('member'); assert.equal((await w.t.ok(null, 'invite.look', { params: { code } })).from, 'Maya');
+});
+test('signed out everywhere, by the owner or by themselves, is out of a code a phone said yes to as well', async () => {
+  const w = world(), ada = await owner(w), p = await join(w), yes = async () => {
+    const a = { ...await who(w, p), fresh: true }, q = await w.t.ok(null, 'signin.qr.start', { body: { device: 'A tablet', key: (await oneTimePair()).key } }); await w.t.ok(a, 'signin.qr.look', { params: { id: q.id } }); await w.t.ok(a, 'signin.qr.answer', { params: { id: q.id }, body: { yes: true, number: q.number } });
+    return { a, state: async () => (await w.t.ok(null, 'signin.qr.wait', { params: { id: q.id }, body: { secret: q.secret } })).state };
+  };
+  const others = await yes(); await w.t.ok(others.a, 'signout.others'); assert.equal(await others.state(), 'expired', 'their other devices');
+  const goes = await yes(); await w.t.ok(goes.a, 'me.delete', { body: { sure: 'delete my account' } }); assert.equal(await goes.state(), 'expired', 'asked to be deleted'); await w.t.ok(goes.a, 'me.keep');
+  const all = await yes(); await w.t.ok(ada.act, 'people.end', { params: { id: p.id } }); assert.equal(await all.state(), 'expired', 'every device');
 });

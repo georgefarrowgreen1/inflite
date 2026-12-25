@@ -1922,7 +1922,7 @@ Send, after a few seconds in which you can take it back. `mail.send`
 
 - Who: signed in, not a guest, or `mail:send`. At most 20 a minute
 - Sent in the body: `Compose`
-- Answer: `{ id: string, leaves: string }`
+- Answer: `{ id: string, leaves: string, beside?: "changed" | "sent" }`
 
 ### POST /v2/mail/messages/{id}/unsend
 
@@ -1938,8 +1938,8 @@ Keep a draft. `mail.draft`
 
 - Who: signed in, not a guest. At most 120 a minute
 - Sent in the address: `{ id: string }`
-- Sent in the body: `{ id?: string, from?: string, to?: string[], cc?: string[], bcc?: string[], subject?: string, text?: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[], chase?: string, sign?: boolean, older?: string }`
-- Answer: `{ id: string, saved: string }`
+- Sent in the body: `{ id?: string, from?: string, to?: string[], cc?: string[], bcc?: string[], subject?: string, text?: string, html?: string, reply?: string, quote?: "none" | "reply" | "forward", files?: string[], chase?: string, sign?: boolean, was?: string, older?: string }`
+- Answer: `{ id: string, saved: string, beside?: "changed" | "sent" }`
 
 ### DELETE /v2/mail/drafts/{id}
 
@@ -1947,6 +1947,7 @@ Delete a draft. `mail.draft.remove`
 
 - Who: signed in, not a guest
 - Sent in the address: `{ id: string }`
+- Sent in the query: `{ was?: string }`
 - Answer: `{ ok: true }`
 
 ### GET /v2/mail/left
@@ -2882,6 +2883,7 @@ Never served by the front door: only services bound to each other can call these
 | `mail.export` | mail | Everything mail holds about an account, as JSON that’s written as it’s read. A very large mailbox comes in parts: `next`, at its end, is null on the last |
 | `mail.remove` | mail | Delete it all |
 | `mail.notice` | mail | An email from InFlite itself, in words of its own |
+| `mail.still` | mail | Of the notices that have waited to be told, which aren’t so any more: read, in the Bin or gone since |
 | `mail.health` | mail | How mail is |
 | `mail.stands` | mail | Whose mail is still only in the older InFlite |
 | `mail.box` | mail | A connected mailbox, and how to send from it |
@@ -2907,6 +2909,7 @@ Never served by the front door: only services bound to each other can call these
 | `chat.pair` | chat | These two can chat: one invited the other |
 | `chat.knows` | chat | Whether this person may see that one’s photo |
 | `chat.known` | chat | Everyone whose photo this person may see |
+| `chat.still` | chat | Of the notices that have waited to be told, which aren’t so any more: read, taken back, left, quiet or blocked since |
 | `chat.ties` | chat | Friendships and blocks that core hasn’t heard of yet |
 | `chat.ties.told` | chat | Core has heard of these |
 | `chat.moving` | chat | How bringing someone’s chats across is going: counts, and nothing said |

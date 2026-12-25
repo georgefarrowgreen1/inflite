@@ -48,6 +48,8 @@ test('more than a hundred at once are all done, and the history has one line for
 });
 test('what a number can’t be is refused in words, and so is a day that hasn’t come', async () => {
   const s = await stage(); await assert.rejects(set(s, 'ftp', 0, 20), /FTP is usually between 50 and 600 W\./); await assert.rejects(set(s, 'run', 0, 60), /Threshold pace is usually between 2:00 and 15:00 a km\./); await assert.rejects(set(s, 'heart', 0, 20), /between 80 and 230\./); await assert.rejects(set(s, 'ftp', 1, 200), /hasn’t come yet/); await assert.rejects(set(s, 'ftp', 0, 200, key('rides:read', 'rides:write')), /not_allowed/); assert.deepEqual((await s.core.ok(ada, 'fitness.numbers', {})).entries, []);
+  // (a pace typed for a mile isn't a whole number of seconds for a kilometre)
+  const paces = (await set(s, 'run', 0, 259.7)).entries; assert.equal(paces.find((e) => e.what === 'run')!.value, 259.7);
 });
 test('a load they set themselves stands, whatever the numbers become', async () => {
   const s = await stage(); await set(s, 'ftp', -9, 200); const { item } = await s.core.ok(ada, 'items.make', { body: byHand(at(-3), 'Out with Tom', { power: 200 }) }); assert.deepEqual((await loads(s))[day(-3)], [100, 'power']); const { item: now } = await s.core.ok(ada, 'items.get', { params: { id: item.id } }); await s.core.ok(ada, 'items.change', { params: { id: item.id }, body: { version: now.version, data: { load: 77 } } } as never);

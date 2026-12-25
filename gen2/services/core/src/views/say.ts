@@ -18,7 +18,7 @@ export const count = (n: number, one: string, many = `${one}s`) => `${n.toLocale
 /** "75 min", "3 hours", "2 h 30 min" */
 export function lengthOf(minutes: number) {
   const m = Math.round(minutes), h = Math.floor(m / 60), over = m % 60;
-  return m === 60 ? '1 hour' : m < 120 && over ? `${m} min` : !over ? count(h, 'hour') : `${h} h ${over} min`;
+  return m === 60 ? '1 hour' : m < 120 && over || m === 0 ? `${m} min` : !over ? count(h, 'hour') : `${h} h ${over} min`;
 }
 type Far = Pick<UnitsKept, 'distance'> | null;
 /** "48 km", "9.5 km", or "30 miles" for someone who reads those. (The app says it the same way: app/src/parts/words.ts) */

@@ -6,6 +6,8 @@ import type { Doc } from './note.ts';
 /** As in core: how deep folders go, and the most that's removed at once. */
 export const DEEP = 16, MOST = 500;
 export const isFolder = (i: Item): i is Doc => i.type === 'document' && i.data.kind === 'folder';
+/** Said before a route goes where others can see it. Nothing, when none of them's a route. */
+export function startsSaid(of: Item[], there = 'Whoever’s there'): string { const all = of.filter((i) => i.type === 'document' && i.data.kind === 'route'); return !all.length ? '' : `${there} will see where ${of.length === 1 ? 'it starts' : all.length === 1 ? `“${all[0]!.title || 'Route'}” starts` : 'the routes start'}, which is often somebody’s home.`; }
 export const folderOf = (i: Item) => i.type === 'document' ? i.data.folder : undefined;
 /** Everything in a folder, however far down, each folder before what's in it. What's in another space isn't part of it, as it doesn't go where the folder does. */
 export function under(all: Item[], top: Pick<Item, 'id' | 'space'>): Item[] {

@@ -7,7 +7,7 @@ import { connected } from './gen1.ts';
 import { drop, keys, passkeys, toRenew } from './keys.ts';
 import { VIA } from './recover.ts';
 import { afterEnding, ENDED, endOlder, LEGACY_RP } from './signin.ts';
-import { accountOf, dropCookie, endSessions, must, noted, OPENS, parsed, plain, sure, surely, usedAt, warn, whereabouts, type PasskeyRow, type Session, type Way } from './store.ts';
+import { accountOf, dropCookie, endAsked, endSessions, must, noted, OPENS, parsed, plain, sure, surely, usedAt, warn, whereabouts, type PasskeyRow, type Session, type Way } from './store.ts';
 
 const ok = { ok: true as const };
 interface Kept { id: string; name: string; scopes: string; created: number; used: number | null; expires?: number; site?: string | null }
@@ -52,7 +52,7 @@ export const access = {
     const db = c.env.DB, a = c.actor.account, id = c.params.id; if (id === OLDER) return shutOlder(c, true);
     const r = await db.batch<{ id: string; name?: string }>([...endSessions(db, a, 'id = ?2', id), db.prepare('DELETE FROM apps WHERE account = ? AND id = ? RETURNING id, name').bind(a, id), db.prepare('DELETE FROM tokens WHERE account = ? AND id = ? RETURNING id, name').bind(a, id)]);
     // (nor can it carry on from the older InFlite, until someone signs in there again)
-    if (r[ENDED]!.results.length) { if (id === c.actor.access) c.cookie(dropCookie); else await db.batch([toRenew(db, a), db.prepare('UPDATE accounts SET gen1_since = ? WHERE id = ?').bind(c.now.getTime(), a)]); c.touch(a, 'account'); return ok; }
+    if (r[ENDED]!.results.length) { if (id === c.actor.access) c.cookie(dropCookie); else await db.batch([toRenew(db, a), endAsked(db, a), db.prepare('UPDATE accounts SET gen1_since = ? WHERE id = ?').bind(c.now.getTime(), a)]); c.touch(a, 'account'); return ok; }
     const gone = r[ENDED + 1]!.results[0] ?? r[ENDED + 2]!.results[0]; if (gone) { await noted(db, a, `Ended access for ${gone.name}`, c.place, c.now.getTime()).run(); c.touch(a, 'account'); return ok; }
     // (a key is a way back in, so taking one away is for someone who's just shown it's them)
     if (!c.actor.fresh) throw new Refused(c.actor.via === 'session' ? 'confirm' : 'not_found');
@@ -116,7 +116,7 @@ async function onlyThis(c: C<'access.notme'>) {
   const same = (what: string, ids: string[]) => must(db, `SELECT 1 WHERE (SELECT COUNT(*) FROM ${what}) = json_array_length(?2) AND NOT EXISTS (SELECT 1 FROM ${what} AND id NOT IN (SELECT value FROM json_each(?2)))`, a.id, JSON.stringify(ids));
   const as = [must(db, 'SELECT 1 FROM sessions WHERE id = ?1 AND account = ?2 AND passkey IS ?3', here.id, a.id, here.passkey), same('passkeys WHERE account = ?1', own.map((p) => p.id)), same("wraps WHERE account = ?1 AND kind <> 'device'", ways.map((w) => w.id))], r = await surely<{ id: string }>(db, [...as,
     ...endSessions(db, a.id, 'id <> ?2', here.id), db.prepare('DELETE FROM tokens WHERE account = ? RETURNING id').bind(a.id), db.prepare('DELETE FROM apps WHERE account = ? RETURNING id').bind(a.id),
-    db.prepare('DELETE FROM invites WHERE by = ? AND used IS NULL').bind(a.id), db.prepare("DELETE FROM ceremonies WHERE account = ? AND kind <> 'recover'").bind(a.id), db.prepare("DELETE FROM qr WHERE account = ? AND state <> 'done'").bind(a.id),
+    db.prepare('DELETE FROM invites WHERE by = ? AND used IS NULL').bind(a.id), db.prepare("DELETE FROM ceremonies WHERE account = ? AND kind <> 'recover'").bind(a.id), endAsked(db, a.id),
     ...(sure ? [...endBacks(db, a.id, now), db.prepare('DELETE FROM recoveries WHERE account = ?').bind(a.id), db.prepare("UPDATE recoveries SET no = json_insert(no, '$[#]', ?1) WHERE state = 'waiting' AND (who IN (?1, ?2, lower(?3)) OR who IN (SELECT known FROM names WHERE account = ?1))").bind(a.id, a.known, a.email ?? a.known)] : []),
     ...(copy ? [db.prepare("UPDATE wraps SET proof = NULL WHERE account = ? AND kind = 'recovery'").bind(a.id)] : []), ...off.map((w) => db.prepare('DELETE FROM wraps WHERE account = ? AND id = ?').bind(a.id, w.id)), ...bad.flatMap((p) => drop(db, a.id, p.id, false)), toRenew(db, a.id),
     noted(db, a.id, `Ended everything but ${here.device}`, c.place, now, 'ended'), ...(cancelled ? [noted(db, a.id, copy ? 'Your recovery key can’t let anyone in now. Keep it until you replace your account key' : 'Your recovery key was cancelled. Make a new one', null, now)] : []),

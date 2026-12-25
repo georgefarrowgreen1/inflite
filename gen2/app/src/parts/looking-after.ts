@@ -101,7 +101,7 @@ const NAMES: Record<Part, string> = { people: 'People', calendar: 'Calendar', no
 /** What's to be done about something that isn't anybody's part, by the name it has. One nobody here knows is still shown, in its own words. */
 const HOW: Record<string, string> = {
   looked: 'They’re looked for with a command, and not from here: node tools/older/accounts.mjs live. Going live, in InFlite’s own documents, says how.', owed: 'InFlite goes on sending them by itself.', ways: 'Open them in People, and help them back in.',
-  'signed-in': 'Ask them to make a passkey, in Settings, under Ways back in.', moves: 'That finishes by itself.', connections: 'Each ends as that part of theirs is brought across.', devices: 'They’re sent when InFlite’s next opened there.', 'new-mail': 'Its address has to come to this one first.', first: 'Look again in a minute.',
+  'signed-in': 'Ask them to make a passkey, in Settings, under Ways back in.', moves: 'That finishes by itself.', connections: 'Each ends as that part of theirs is brought across.', devices: 'They’re sent when InFlite’s next opened there.', 'new-mail': 'Its address has to come to this one first.', 'mail-aside': 'InFlite goes on trying. What isn’t wanted can be deleted there.', first: 'Look again in a minute.',
 };
 export interface Leaning { key: string; title: string; detail?: string; /** what to do about it, when it's nobody's part */ how?: string; /** whose part it is. Null: their names couldn't be had */ who?: { account: string; name: string }[] | null }
 const ended = (s: string) => /[.!?]$/.test(s) ? s : `${s}.`;

@@ -65,7 +65,8 @@ export function old(w: World, r: Request): Response | null {
   if (atHome(w.own) && p.startsWith('/api/fitness/') && FRAMED.test(within(w.own, r.headers.get('referer')))) return null;
   if (p === '/api' || p.startsWith('/api/')) { r.body?.cancel().catch(() => {}); return answer('{"error":"InFlite has changed. Close it and open it again."}', 'application/json', 503, { 'retry-after': '3600' }); }
   if (!read) return null;
-  // (what that page looks at to see whether there's a newer one, before it asks our worker to take over: app/public/sw.js)
-  if (p === '/version') return answer(JSON.stringify({ app: RELEASE, build: RELEASE, min: null }), 'application/json');
+  // (what that page looks at to see whether there's a newer one, before it asks our worker to take over: app/public/sw.js. It goes by whether this is the very
+  // one it is, and the older apps have numbers of the same kind: so it's said in a way none of theirs ever was)
+  if (p === '/version') { const said = `InFlite ${RELEASE}`; return answer(JSON.stringify({ app: said, build: said, min: null }), 'application/json'); }
   const app = /^\/(\w+)\/sw\.js$/.exec(p)?.[1]; return app && Object.hasOwn(KEPT, app) ? answer(retired(app), 'text/javascript') : null;
 }

@@ -4,6 +4,7 @@ import { NotARoute } from '@inflite/fit/route/check.ts';
 import { routeOf, type NewRoute } from '@inflite/fit/route/route.ts';
 import { hashText } from '@inflite/server';
 import type { Ctx } from '../env.ts';
+import { canEdit } from '../spaces.ts';
 import { findAll, laid, linksOf, type Row, type Write } from '../store.ts';
 import { cap, clip, dayName } from '../views/say.ts';
 import { dayAt, daysFrom, zoneOr } from '../views/when.ts';
@@ -41,7 +42,7 @@ export async function bringOutings(c: Ctx, rows: Carried[]): Promise<{ writes: W
     if (!own && was && was.deleted !== null && was.version !== r.out) { out.push({ ...r, item: id, state: 'here', here: 0, out: null }); continue; }
     const more = moreOf<OutingMore>(r), put = (n: Row, w: Row | undefined): Row => { if (w) Object.assign(n, { version: w.version + 1, created: w.created }); writes.push({ was: w ?? null, now: n }); return n; }; let route: Row | null = null, way: NewRoute | null = null;
     if (live(road)) route = road!; else if (!road || road.version === more.routeOut) { way = await wayRound(c, o); if (way) route = put(laid(c, way, rid, me), road); }
-    let event: Row; if (at && live(at)) { event = at; if (route && !linksOf(at).includes(route.id) && !at.sealed) event = put({ ...at, links: JSON.stringify([...linksOf(at), route.id].slice(0, 200)), updated: now }, at); }
+    let event: Row; if (at && live(at)) { event = at; if (route && !linksOf(at).includes(route.id) && !at.sealed && await canEdit(db, c.actor, at.space)) event = put({ ...at, links: JSON.stringify([...linksOf(at), route.id].slice(0, 200)), updated: now }, at); }
     else event = put(laid(c, { type: 'event', title: clip(o.title, 500) || 'Outing', starts: new Date(o.start).toISOString(), ends: new Date(Math.max(o.start, o.end ?? o.start)).toISOString(), ...(route ? { links: [route.id] } : {}), data: { ...(o.place ? { location: clip(o.place, 300) } : {}), notes: [clip(o.description ?? '', LONGEST), `${group(o) ? `With ${group(o)}. ` : ''}Arranged in the older InFlite.`].filter(Boolean).join('\n\n') } }, id, me), at);
     used.add(event.id); out.push({ ...r, item: event.id, state: 'here', here: event.version, out: null, error: outingSaid(c, o), at: now, more: JSON.stringify({ ...(at && live(at) ? {} : { made: true }), ...(route ? { route: route.id, ...(way ? { routeHere: route.version } : {}) } : {}) } satisfies OutingMore) });
   }

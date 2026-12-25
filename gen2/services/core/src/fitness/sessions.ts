@@ -47,9 +47,9 @@ export async function bestTime(c: Asking, s: Pick<Session, 'id' | 'day' | 'sport
     const [{ results: rows }, f] = await Promise.all([
       c.env.DB.prepare("SELECT * FROM items WHERE deleted IS NULL AND (id = ?4 OR space IN (SELECT value FROM json_each(?1)) AND type IN ('event', 'activity') AND (repeats = 1 OR starts >= ?2 AND starts < ?3))").bind(JSON.stringify(await visible(c.env.DB, c.actor)), from - 2 * DAY, to, s.id).all<Row>(),
       Promise.race([forecast(c.env, home, now, purseFor(c.actor, true)), new Promise<null>((ok) => { t = setTimeout(ok, PATIENCE, null); })])]); if (!f || rows.some((r) => r.id === s.id && dataOf<'activity'>(r).indoor)) return null;
-    // (an hour that's well under way isn't one to set off in, and in a day's last there's no other left)
-    const soonest = s.day === today ? now % HOUR > 15 * MIN ? Math.ceil(now / HOUR) * HOUR : now : startOf(f.zone, s.day); if (soonest >= to) return null;
-    const w = bestWindow(hoursOf(f), { secs: Math.max(1, s.is.minutes) * 60, sport: s.sport, now: soonest, avoid: busy({ rows, zone }, s.id, from, to) });
+    // (an hour that's well under way isn't one to set off in, and in a day's last there's no other left; another day is looked at from before anyone would)
+    const soonest = s.day === today ? now % HOUR > 15 * MIN ? Math.ceil(now / HOUR) * HOUR : now : instantOn(f.zone, s.day, '05:00'); if (soonest >= to) return null;
+    const w = bestWindow(hoursOf(f, home, s.day), { secs: Math.max(1, s.is.minutes) * 60, sport: s.sport, now: soonest, avoid: busy({ rows, zone }, s.id, from, to) });
     if (!w || !w.dry && w.rating === 'Poor') return null; return { from: iso(w.start), to: iso(w.end), say: `Best between ${timeAt(zone, w.start)} and ${timeAt(zone, w.end)}: ${w.dry ? 'dry' : 'some rain'}, ${windWords(w.wind, w.dir ?? null).replace(/^a /, '')}` };
   } catch { return null; } finally { clearTimeout(t); }
 }

@@ -1,7 +1,9 @@
 // Asking a service that speaks JSON, and telling its ways of saying no apart: wait, sign in again, or this can't be done.
 import { Refused, SignedOut, TryLater, type Api } from '@inflite/contract';
 export interface Said<T> { status: number; body: T }
-const slow = /rate.?limit|quota|too.?many|throttl/i, unsigned = /insufficient|scope|invalid_grant|authError/i;
+/** A service's own words for "not so fast", which some say with a 403. */
+export const slow = /rate.?limit|quota|too.?many|throttl/i;
+const unsigned = /insufficient|scope|invalid_grant|authError/i;
 /** `take`: statuses the caller knows what to do about. `no`: what to tell a person when it won't take a change; without it, an answer that isn't one is a fault. */
 export async function json<T>(api: Api, url: string, o: { method?: string; body?: unknown; headers?: Record<string, string>; take?: number[]; no?: string } = {}): Promise<Said<T>> {
   const r = await api.fetch(url, { method: o.method ?? 'GET', headers: { accept: 'application/json', ...(o.body === undefined ? {} : { 'content-type': 'application/json' }), ...o.headers }, ...(o.body === undefined ? {} : { body: JSON.stringify(o.body) }) });

@@ -1,6 +1,6 @@
 // Workouts: the library, their own, and files of them. One that's changed or removed changes no session that has it: a session keeps its own.
 import { Refused, type AnswerOf, type Workout } from '@inflite/contract';
-import { WORKOUTS, WORKOUT_FILE, ergFromWorkout, fitFromWorkout, measured, mrcFromWorkout, readWorkout, zwoFromWorkout, type Used } from '@inflite/fit';
+import { WORKOUTS, WORKOUT_FILE, ergFromWorkout, fitFromWorkout, measured, mrcFromWorkout, readWorkout, timed, zwoFromWorkout, type Used } from '@inflite/fit';
 import type { Handlers } from '@inflite/server';
 import type { Ctx, Env } from '../env.ts';
 import { KEPT } from '../journal.ts';
@@ -17,7 +17,7 @@ const GONE = 'That workout isn’t here any more.', MOST = 500, now = async (c: 
 /** One of their own, by its id. */
 export async function ownWorkout(db: D1Database, account: string, id: string): Promise<Workout | null> { const r = await db.prepare('SELECT sport, workout FROM fit_workouts WHERE id = ?1 AND account = ?2 AND gone IS NULL').bind(id, account).first<{ sport: Workout['sport']; workout: string }>(); return r && { ...workoutIn(r.workout, r.sport), id }; }
 /** As the files want one: each step by the time it takes, since a trainer knows nothing of distance. */
-const byTime = (w: Workout, n: Used): Workout => { const speed = w.sport === 'run' ? 1000 / (n.run || 260) : w.sport === 'swim' ? 100 / (n.swim || 108) : 9, step = <T extends { secs?: number; metres?: number; from: number }>({ metres, ...s }: T) => ({ ...s, secs: s.secs ?? Math.max(1, Math.round((metres ?? speed * 60) / (speed * Math.max(.4, s.from)))) }); return { ...w, steps: w.steps.map((s) => 'repeat' in s ? { ...s, steps: s.steps.map(step) } : step(s)) }; };
+const byTime = (w: Workout, n: Used): Workout => { const whole = <T extends { secs?: number | null; metres?: number | null }>({ metres: _, ...s }: T) => ({ ...s, secs: Math.max(1, Math.round(s.secs!)) }); return { ...w, steps: timed(w, n).steps.map((s) => 'repeat' in s ? { ...s, steps: s.steps.map(whole) } : whole(s)) as Workout['steps'] }; };
 const TYPE = { fit: 'application/vnd.ant.fit', zwo: 'application/xml', erg: 'text/plain; charset=utf-8', mrc: 'text/plain; charset=utf-8' } as const;
 
 export const workoutViews: Pick<Views, 'workouts.list' | 'workouts.get' | 'workouts.set' | 'workouts.remove' | 'workouts.read' | 'workouts.file'> = {

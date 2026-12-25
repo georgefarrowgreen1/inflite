@@ -9,7 +9,7 @@ import { partsHere } from './homes.ts';
 import { whereOf } from './items.ts';
 import { suggest } from './plans.ts';
 import { tidy } from './leave.ts';
-import { change, dataOf, findAll, linksOf, visible, type Row, type Why } from './store.ts';
+import { canEdit, change, dataOf, findAll, linksOf, visible, type Row, type Why } from './store.ts';
 import { busy, whatsOn, type On } from './views/busy.ts';
 import { cap, clip, dateName, lengthOf, possessive, weekdayName } from './views/say.ts';
 import { forecast, homeOf, outdoors, type Forecast } from './views/weather.ts';
@@ -77,6 +77,8 @@ async function rides(a: Around, mode: Mode): Promise<Ran> {
   const { c, now, zone } = a, out: Ran = { did: 0, suggested: 0 }, db = c.env.DB, home = await homeOf(c.env, c.actor), held: [number, number][] = [];
   const mine = a.rows.filter((r) => { if (r.type !== 'activity' || r.owner !== c.actor.account || r.readonly || r.repeats || r.starts === null || r.starts < now + NOTICE || r.starts >= now + 2 * DAY) return false; const d = dataOf<'activity'>(r); return d.planned && !d.done && !d.indoor && OUT.has(d.sport); });
   for (const r of mine) {
+    // (one in a space they may only look at now isn't theirs to move, nor to be asked about)
+    if (!await canEdit(db, c.actor, r.space)) continue;
     const at = whereOf(r, linked(a, r), c.actor) ?? home; if (!at) continue; const d = dataOf<'activity'>(r), starts = r.starts!, ends = r.ends ?? starts + (d.minutes ?? 60) * MIN, ride = { from: starts, to: ends };
     // (moved by a rule once, or put back by the person, is decided)
     if (await db.prepare("SELECT 1 FROM journal WHERE item = ?1 AND by = 'rule' AND at > ?2 LIMIT 1").bind(r.id, now - 3 * DAY).first()) continue;
@@ -112,7 +114,9 @@ async function setOff(a: Around, mode: Mode): Promise<Ran> {
     if (await c.env.DB.prepare("SELECT 1 FROM journal WHERE item = ?1 AND by = 'rule' AND undone IS NOT NULL LIMIT 1").bind(r.id).first()) continue;
     const why: Why = { by: 'rule', who: 'When to set off', title: `Set off at ${timeAt(zone, leave)}`, text: `It’s about ${lengthOf(minutes)} from home.`, say: `Worked out when to set off for “${r.title}”: ${timeAt(zone, leave)}` };
     if (mode === 'do') { await change(c, r.id, { version: r.version, data: { leave: iso(leave) } }, why); out.did++; }
-    else if (await suggest(c, `leave:${r.id}:${r.starts}`, `Set off at ${timeAt(zone, leave)} for “${r.title}”`.slice(0, 200), [{ id: 's1', do: 'change', say: why.text!, target: r.id, patch: { version: r.version, data: { leave: iso(leave) } } }])) out.suggested++;
+    // (offered once, unless it comes out different, as it does for another place)
+    const mark = `leave:${r.id}:${r.starts}`, title = `Set off at ${timeAt(zone, leave)} for “${r.title}”`.slice(0, 200), had = mode === 'suggest' ? await c.env.DB.prepare('SELECT title FROM plans WHERE account = ?1 AND mark = ?2').bind(c.actor.account, mark).first<string>('title') : null;
+    if (mode === 'suggest' && await suggest(c, had === null || had === title ? mark : `${mark}:${iso(leave)}`, title, [{ id: 's1', do: 'change', say: why.text!, target: r.id, patch: { version: r.version, data: { leave: iso(leave) } } }])) out.suggested++;
   }
   return out;
 }

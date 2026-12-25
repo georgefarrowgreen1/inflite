@@ -9,7 +9,7 @@ import { checkGen1, due, owe, payOwed } from './gen1.ts';
 import { GOING_ON } from './recover.ts';
 import { nameFor, zoned } from './signin.ts';
 import { GOES, MISSED, TOLD } from './sweep.ts';
-import { accountOf, actorFrom, bySession, byToken, dayIn, dropCookie, endSessions, GOING, goingOf, knownAs, lockedOf, meOf, must, noted, parsed, plain, provedOf, sure, unitsOf, type Account, type Post } from './store.ts';
+import { accountOf, actorFrom, bySession, byToken, dayIn, dropCookie, endAsked, endSessions, GOING, goingOf, knownAs, lockedOf, meOf, must, noted, parsed, plain, provedOf, sure, unitsOf, type Account, type Post } from './store.ts';
 
 const bad = (message: string, field: string) => new Refused('bad_request', message, { field });
 type Rows = Record<string, unknown>[];
@@ -86,7 +86,7 @@ export const me = {
     if (!await sure(db, [
       must(db, 'SELECT 1 FROM accounts WHERE id = ?1 AND gone IS NULL', a.id), must(db, 'SELECT 1 FROM sessions WHERE id = ?1 AND account = ?2', c.actor.access, a.id),
       a.leaves === null && noted(db, a.id, 'Asked for your account to be deleted', c.place, now), db.prepare('UPDATE accounts SET leaves = ?2, leaves_told = NULL, leaves_by = NULL WHERE id = ?1 AND leaves IS NULL').bind(a.id, now + STAYS),
-      ...endSessions(db, a.id, 'id <> ?2', c.actor.access), db.prepare('DELETE FROM tokens WHERE account = ?').bind(a.id), db.prepare('DELETE FROM apps WHERE account = ?').bind(a.id),
+      ...endSessions(db, a.id, 'id <> ?2', c.actor.access), endAsked(db, a.id), db.prepare('DELETE FROM tokens WHERE account = ?').bind(a.id), db.prepare('DELETE FROM apps WHERE account = ?').bind(a.id),
     ])) throw new Refused('signed_out');
     const leaves = (await accountOf(db, a.id)).leaves ?? now + STAYS; c.touch(a.id, 'account'); if (a.leaves !== null) return { ok: true as const, leaves: iso(leaves) };
     // (whoever asked may not be them, so an address of theirs hears of it. Without one, whatever still gets their notifications does)

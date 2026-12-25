@@ -45,8 +45,20 @@ test('an invitation that’s been used, or has run out, or isn’t one, has a wa
 test('a cancelled prompt, a passkey that can’t hold a key, and a browser without passkeys', { timeout: 60_000 }, async () => {
   const link = new URL(await invited()), d = await fresh('/welcome'), q = d.page; await q.goto(link.href); await press(q, /^I’m new here/); await q.getByLabel('Your name').fill('Wren');
   await q.evaluate(() => { const real = navigator.credentials.create.bind(navigator.credentials); let n = 0; navigator.credentials.create = (o) => n++ ? real(o) : Promise.reject(new DOMException('', 'NotAllowedError')); }); await press(q, 'Create account'); await says(q, 'That was cancelled, or took too long. Try again.'); assert.equal(await q.getByLabel('Your name').inputValue(), 'Wren'); await fine(q, 'welcome-cancelled'); await press(q, 'Create account'); await title(q, 'Choose a way back in');
-  const n = await joins('Xan', { prf: false }); await title(n.page, 'Write this down'); await fine(n.page, 'welcome-write'); assert.ok(await n.page.getByRole('button', { name: 'Continue' }).isDisabled()); await n.page.getByLabel('I’ve kept it somewhere safe').check(); await press(n.page, 'Continue'); await title(n.page, 'Choose a way back in');
+  const n = await joins('Xan', { prf: false }); await title(n.page, 'Write this down'); await fine(n.page, 'welcome-write'); assert.ok(await n.page.getByRole('button', { name: 'Continue' }).isDisabled()); await n.page.getByLabel('I’ve kept it somewhere safe').check(); await press(n.page, 'Continue'); await title(n.page, 'Choose a way back in'); await n.page.getByRole('img', { name: 'Done' }).waitFor();
   const o = await device(b, s, { ...PHONE, path: '/welcome' }); opened.push(o); await o.context.addInitScript(() => { delete (globalThis as { PublicKeyCredential?: unknown }).PublicKeyCredential; }); await o.page.goto((await invited())); await says(o.page, /This browser can’t make passkeys/); assert.equal(await o.page.getByRole('button', { name: /^I’m new here/ }).count(), 0); await fine(o.page, 'welcome-no-passkeys'); await o.page.goto('/signin'); await says(o.page, /This browser can’t use passkeys/); await fine(o.page, 'signin-no-passkeys');
+});
+
+test('a recovery key they left before saying they’d kept it isn’t counted as a way back in here, until they have', { timeout: 60_000 }, async () => {
+  const d = await joins('Xena', { prf: false }), q = d.page, card = q.getByText('You haven’t said you’ve kept your recovery key').first(); await title(q, 'Write this down');
+  // (gone from while it's being shown: it can't be shown again)
+  await q.goto('/'); await q.getByRole('link', { name: 'Choose a way back in' }).waitFor(); await q.goto('/settings'); await card.waitFor();
+  await q.goto('/settings/recovery'); await card.waitFor(); await fine(q, 'recovery-unwritten'); const was = await q.evaluate(async () => (await hands.data.call('keys.get')).wraps.find((w) => w.kind === 'recovery')!.for);
+  await press(q, 'Make another'); await press(q, 'Make a new key'); await q.getByLabel('I’ve kept it somewhere safe').check(); await press(q, 'Use this key'); await card.waitFor({ state: 'detached' }); assert.notEqual(await q.evaluate(async () => (await hands.data.call('keys.get')).wraps.find((w) => w.kind === 'recovery')!.for), was);
+  await q.goto('/settings'); await says(q, 'You have a recovery key'); assert.equal(await q.evaluate(() => hands.data.kept.get('unwritten')), undefined);
+  // (someone who did write it down only has to say so; and one replaced from another device is nothing to say here)
+  const e = await joins('Xiao', { prf: false }), r = e.page, says2 = r.getByText('You haven’t said you’ve kept your recovery key').first(); await r.goto('/settings/recovery'); await says2.waitFor(); await press(r, 'I have it'); await says2.waitFor({ state: 'detached' }); await r.reload(); await r.getByText('Recovery key', { exact: true }).first().waitFor(); assert.equal(await says2.count(), 0);
+  await r.evaluate(() => hands.data.kept.set('unwritten', 'AAAA AAAA')); await r.goto('/settings'); await says(r, 'You have a recovery key'); assert.deepEqual([d.errors, e.errors], [[], []]);
 });
 
 /* ---- getting back in ---- */

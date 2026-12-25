@@ -2,6 +2,7 @@
 import { Refused, type AnswerOf } from '@inflite/contract';
 import type { Handlers } from '@inflite/server';
 import type { Env } from '../env.ts';
+import { mayWrite } from '../spaces.ts';
 
 type Plan = AnswerOf<'money.plan'>; interface Kept { goal: number | null; adding: number; reinvest: number; growth: number | null; evening: number; amounts: number }
 const shown = (r: Kept | null): Plan => r ? { goal: r.goal, adding: r.adding, reinvest: !!r.reinvest, growth: r.growth, evening: !!r.evening, ...(r.amounts ? { amounts: true } : {}) } : { goal: null, adding: 0, reinvest: true, growth: null, evening: false };
@@ -10,7 +11,7 @@ export const planOf = async (db: D1Database, account: string): Promise<Plan> => 
 
 export const planViews: Pick<Handlers<'core', Env>, 'money.plan'> = {
   async 'money.plan'(c) {
-    const db = c.env.DB, me = c.actor.account; if (!Object.values(c.body).some((v) => v !== undefined)) return planOf(db, me);
+    const db = c.env.DB, me = c.actor.account; if (!mayWrite(c.actor, 'money')) throw new Refused('not_allowed', 'That key isn’t allowed to do this.'); if (!Object.values(c.body).some((v) => v !== undefined)) return planOf(db, me);
     // (it's what a locked phone may show: nothing they've let in, and nothing that runs by itself, says yes to that for them)
     if (c.body.amounts && c.actor.via !== 'session') throw new Refused('not_allowed', 'Only you can turn on amounts in notifications, in InFlite’s Settings.');
     // (only what's said is changed, in one go, so two devices that each change something keep both. Null clears it, and isn't the same as not said)

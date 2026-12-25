@@ -2,7 +2,7 @@
 // with something still to send. And what the front door last found of everyone's parts, kept where the tools can read it.
 import { MoveId, type Rest } from '@inflite/contract';
 import { iso, type Handlers } from '@inflite/server';
-import { allows, moverOf } from './moving.ts';
+import { mayMove, moverOf } from './moving.ts';
 import type { Deps, Env } from './types.ts';
 
 /** A device that hasn't been heard from for this long may never be: wiped, sold, or its store let go of by the browser. It's said, and stops nothing. */
@@ -22,7 +22,7 @@ export const olderViews = (d: Deps): Pick<Handlers<'live', Env>, 'live.older' | 
     if (going) rest.push({ what: 'moves', n: going, stops: 'both', say: `${people(going)} are on their way.` });
     if (still) rest.push({ what: 'connections', n: still, stops: 'shut', say: `${people(still)} still come from the older InFlite.` });
     if (n) rest.push({ what: 'devices', n, stops: 'shut', say: n === 1 ? `A device was still sending things there on ${on(at!)}.` : `${n} devices were still sending things there, the last on ${on(at!)}.` });
-    return { rest, asleep, quiet: last === null ? null : iso(last + 30 * DAY), moves: MoveId.options.some((area) => !!moverOf(d, area) && ['ask', 'all'].includes(allows(c.env, area) ?? '')) };
+    return { rest, asleep, quiet: last === null ? null : iso(last + 30 * DAY), moves: MoveId.options.some((area) => !!moverOf(d, area) && mayMove(c.env, area, { role: 'member' })) };
   },
   // (all of it every time, so that a part nobody says anything of any more is missing, and never an old answer beside new ones)
   'older.keep': async (c) => {

@@ -6,6 +6,7 @@ import { load } from '../data.ts';
 import { Trouble, useDoing } from './doing.tsx';
 import type { otherWays } from '../session.ts';
 import { unlock } from './sealed.ts';
+import { setUnwritten } from './unwritten.ts';
 import { WriteDown } from './ways-back.tsx';
 
 const session = () => load(() => import('../session.ts'));
@@ -41,4 +42,4 @@ export function OldMessages({ onClose, bring = async (password) => (await sessio
   return <Sheet title="Bring your old messages" onClose={onClose} footer={<Button kind="go" disabled={!password || !!doing.busy} onClick={() => { void go(); }}>{doing.busy ? 'Opening them' : 'Bring them'}</Button>}><Text tone="mut">They’re locked with the password you had for InFlite before. It’s used on this device to open them, and it isn’t sent anywhere.</Text><Field label="Your old password" type="password" autoComplete="current-password" value={password} onInput={set} onEnter={() => { void go(); }} error={doing.error?.field === 'password' ? doing.error.message : undefined} /><Trouble of={doing.error} but={['password']} /></Sheet>;
 }
 /** For a passkey that can't hold the account key: the recovery key that was made with it, shown once. */
-const FirstKey = ({ code, onClose }: { code: string; onClose: () => void }) => <Sheet title="Write this down" onClose={onClose}><Text tone="mut">This device’s passkey can’t open your sealed notes and messages anywhere else. This key can.</Text><WriteDown code={code} done="Done" onDone={onClose} /></Sheet>;
+const FirstKey = ({ code, onClose }: { code: string; onClose: () => void }) => <Sheet title="Write this down" onClose={onClose}><Text tone="mut">This device’s passkey can’t open your sealed notes and messages anywhere else. This key can.</Text><WriteDown code={code} done="Done" onDone={() => { void setUnwritten(); onClose(); }} /></Sheet>;

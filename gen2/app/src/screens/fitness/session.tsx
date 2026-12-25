@@ -3,7 +3,7 @@ import type { ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { Button, Changed, Detail, Figure, Figures, Label, Line, Mix, Row, Rows, Stack, StepList, Text, Waiting, minutesSaid } from '@inflite/ui';
 import { zoneOf } from '@inflite/ui/more/written.ts';
-import { flatten } from '@inflite/fit';
+import { flatten, timed } from '@inflite/fit';
 import type { Session as Planned } from '@inflite/contract';
 import { changes, load } from '../../data.ts'; import type { ScreenProps } from '../../router.ts';
 import { drawnOf, levelsFor, readOf, usedOf, zonesFor } from '../../parts/fit/workout.ts'; import { useNow } from '../../parts/now.ts'; import { Failed, Gone, Older } from '../../parts/state.tsx';
@@ -18,7 +18,7 @@ const Session: ComponentType<ScreenProps> = ({ params }) => {
   if (d && changes.value.get(id)?.item === null || of.error?.code === 'not_found' && !(d && changes.value.has(id))) return gone; if (!d) return of.error && !of.waiting ? <Failed error={of.error} what="This session" onRetry={() => { void of.refresh(); }} /> : <Stack gap={4}><Waiting lines={2} label="Opening the session" /><Waiting lines={6} label="Loading its steps" /></Stack>;
   // (moved on this device a moment ago, it's where its item says)
   const s = placed(d.session, changes.value, zone) ?? d.session, n = usedOf(f.data?.numbers), ahead = s.state === 'planned' && s.day >= today, missed = !ahead && (s.state === 'missed' || s.state === 'planned'), bare = s.sport === 'strength', drawn = drawnOf(s.workout, n);
-  const kj = s.sport === 'ride' && n.ftp ? kilojoules(flatten(s.workout), n.ftp) : 0, all = drawn.reduce((t, x) => t + x.minutes, 0), zones = bare ? [] : [...zoneMinutes(drawn, (x) => zoneOf(x, zonesFor(s.sport)))], free = drawn.reduce((t, x) => t + (x.open ? x.minutes : 0), 0), food = ahead ? eating(s.is, s.sport) : null, best = ahead && s.day === today ? d.best : null, at = best && Date.parse(best.from) > now ? timeAt(zone, best.from) : null;
+  const kj = s.sport === 'ride' && n.ftp ? kilojoules(flatten(timed(s.workout, n)), n.ftp) : 0, all = drawn.reduce((t, x) => t + x.minutes, 0), zones = bare ? [] : [...zoneMinutes(drawn, (x) => zoneOf(x, zonesFor(s.sport)))], free = drawn.reduce((t, x) => t + (x.open ? x.minutes : 0), 0), food = ahead ? eating(s.is, s.sport) : null, best = ahead && s.day === today ? d.best : null, at = best && Date.parse(best.from) > now ? timeAt(zone, best.from) : null;
   const lead = [cap(dayName(s.day, today)), s.starts && timeAt(zone, s.starts)].filter(Boolean).join(', '), state = missed ? STATES.missed : STATES[s.state];
   return <><Older of={of} /><Detail title={s.workout.name} lead={<>{lead}{state && `. ${state}.`}{ahead && s.light && '. Your plan may still change it.'}{waits(id) && ' Waiting for a connection.'}</>} main={ahead ? <><Start of={s} />{!bare && <Button onClick={() => open({ is: 'send', of: s })}>{sendSaid(sources.data?.connections ?? [])}</Button>}</> : s.activity ? <Button href={`/fitness/activities/${s.activity}`}>Look at what you did</Button> : undefined} more={ahead || missed ? menuOf(s, open, today, { whole: true, held: s.held, eased: !!s.eased, missed }) : undefined}>
     <Stack gap={5}><Figures><Figure main value={minutesSaid(s.is.minutes)}>time</Figure>{s.is.load > 0 && <Figure value={s.is.load}>load</Figure>}{!bare && s.is.intensity > 0 && <Figure value={s.is.intensity.toFixed(2)}>intensity</Figure>}{kj > 0 && <Figure value={`${kj.toLocaleString('en-GB')} kJ`}>of work</Figure>}</Figures>

@@ -7,7 +7,7 @@ import * as chat from '../chat/index.ts';
 import { ChatPick } from '../screens/chat/pick.tsx';
 import { bytesOf } from './kept-files.ts';
 import { useNow } from './now.ts';
-import { putKind, shutOut, tooMuch, waysFor, type Way } from './send-chat.ts';
+import { copySaid, putKind, shutOut, tooMuch, waysFor, type Way } from './send-chat.ts';
 import { useSpaces } from './where.tsx';
 import { count } from './words.ts';
 
@@ -18,7 +18,7 @@ export function SendChat({ item, on, onClose }: { item: Item; on?: string; onClo
   if (!known && !ways.length) return <Sheet title="Send in a chat" onClose={onClose}><Waiting label="Looking at how it can go" /></Sheet>;
   if (!ways.length || no) return <Sheet title="Send in a chat" onClose={onClose}><Empty title="This can’t go in a chat">{no ?? 'Put it in a space you share instead.'}</Empty></Sheet>;
   if (!way) return <Sheet title={`Send “${name}” in a chat`} onClose={onClose}><Rows>{ways.map((w) => w.is === 'link' ? <Row key="link" wrap lead={<Glyph name="link" />} title="Send a link to it" detail={`For people who are in ${space} too. They open the one that’s there.`} onOpen={() => choose(w.is)} />
-    : <Row key="copy" wrap lead={<Glyph name={w.is === 'file' ? 'file' : 'note'} />} title="Send a copy" detail={w.is === 'file' && item.type === 'document' && putKind(item.data.mime) === 'photo' ? 'A smaller picture, without where it was taken.' : 'What’s done to it afterwards doesn’t come back.'} onOpen={() => choose(w.is)} />)}</Rows></Sheet>;
+    : <Row key="copy" wrap lead={<Glyph name={w.is === 'file' ? 'file' : 'note'} />} title="Send a copy" detail={copySaid(w, item)} onOpen={() => choose(w.is)} />)}</Rows></Sheet>;
   return <ChatPick title={`Send “${name}”`} onClose={onClose} onSend={async (to, words) => {
     if (way.is === 'link') { const bad = shutOut((chat.chats.peek() ?? []).filter((c) => to.includes(c.id)), item.space, spaces); if (bad) throw new CallFailed('cannot', bad); }
     const file = way.is === 'file' && item.type === 'document' ? await bytesOf(item) : null;

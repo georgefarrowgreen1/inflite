@@ -20,9 +20,7 @@ export function astraLeft(db: D1Database, space: string, who: string, runs: stri
 }
 /** A space has closed, and what was arranged for it goes with everyone's places in it. Whoever had joined is told. */
 export async function astraShut(c: Ctx, space: string): Promise<D1PreparedStatement[]> {
-  const db = c.env.DB, { results: all } = await db.prepare('SELECT account FROM members WHERE space = ?1 AND EXISTS (SELECT 1 FROM astra_events WHERE space = ?1)').bind(space).all<{ account: string }>();
-  // (by name, as there'll be no space to tell)
-  for (const m of all) c.touch(m.account, 'astra'); await calledOff(c, 'e.space = ?1', space); return [...outOfDays(db, 'n.event IN (SELECT id FROM astra_events WHERE space = ?1)', [space], +c.now), db.prepare('DELETE FROM astra_events WHERE space = ?1').bind(space)];
+  const db = c.env.DB; await calledOff(c, 'e.space = ?1', space); return [...outOfDays(db, 'n.event IN (SELECT id FROM astra_events WHERE space = ?1)', [space], +c.now), db.prepare('DELETE FROM astra_events WHERE space = ?1').bind(space)];
 }
 export async function astraOut(all: <T>(sql: string) => Promise<T[]>) {
   const [kept, road, times, hosted, entries] = await Promise.all([all<{ what: string; body: string | null; at: number }>('SELECT what, body, at FROM astra_kept WHERE account = ?1'), all<{ size: number; at: number }>('SELECT size, at FROM astra_roads WHERE account = ?1 AND key IS NOT NULL'), all<{ trace: string }>('SELECT course, seconds, trace, scope, made FROM astra_times WHERE account = ?1'),

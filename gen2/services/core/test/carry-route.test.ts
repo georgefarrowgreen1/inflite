@@ -3,7 +3,7 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { NewItem as Checked, type Actor, type NewItem } from '@inflite/contract'; import { alongs, apart, decode, encode, type Line } from '@inflite/fit/route/line.ts'; import { background } from '@inflite/server';
 import { backRoute, bringRoute, checkRoute, compared, laterRoute, readRoute, rowOf } from '../src/carry/route.ts'; import type { Carried } from '../src/carry/run.ts'; import type { Env } from '../src/env.ts'; import { commit, findAll, dataOf, remove, type Row } from '../src/store.ts'; import { wayOf } from '../src/words.ts';
-import { ada as someone, add, alter, ctx, envWith } from './scene.ts';
+import { ada as someone, add, alter, ctx, envWith, maya, shared } from './scene.ts';
 
 type Coords = [number, number, number | null][];
 const ada: Actor = { ...someone, gen1: { id: 'g1', cookie: 'c' } }, live = background(ada, 'connector'), NOW = '2026-12-23T08:20:00Z', DAY = '2026-12-27';
@@ -99,6 +99,13 @@ test('one ride planned that day is given it, and held where it is', async () => 
   const { row, hold } = await s.across(), now = (await s.item(mine.id))!; assert.equal(hold, mine.id); assert.deepEqual(dataOf(now), { sport: 'ride', planned: true, minutes: 120, notes: 'Easy', route: row.item }); assert.deepEqual([now.version, now.title, now.starts], [mine.version + 1, 'Endurance', Date.parse(`${DAY}T10:00:00Z`)]); assert.deepEqual(JSON.parse(row.more), { ride: mine.id, rideHere: now.version, madeRide: false }); assert.equal((await s.live('activity')).length, 7, 'nothing made beside it');
 });
 test('one that’s only on the day, with no time, is that day’s ride too', async () => { const s = stage(), mine = await add(s.env, ada, ride({ starts: undefined, ends: undefined, allDay: DAY })); assert.equal((await s.across()).hold, mine.id); });
+test('one in a space they may only look at is left as it is there, and none is made beside it; where they may change it, it’s given it', async () => {
+  for (const [role, given] of [['view', false], ['edit', true]] as const) {
+    const s = stage(); await shared(s.env, 'spc_club', 'Club', [[maya, 'owner'], [ada, 'edit']]); const club = await add(s.env, ada, ride({ title: 'Club ride', space: 'spc_club' } as never)); await s.env.DB.prepare('UPDATE members SET role = ?2 WHERE account = ?1').bind(ada.account, role).run();
+    const { row } = await s.across(), now = (await s.item(club.id))!; assert.equal(dataOf<'activity'>(now).route, given ? row.item! : undefined); assert.equal(now.version, club.version + Number(given)); assert.equal((await s.live('activity')).length, 1); assert.ok(await s.item(row.item), 'the route itself is here');
+    await s.env.DB.prepare("UPDATE members SET role = 'view' WHERE account = ?1").bind(ada.account).run(); await s.back(); assert.equal((await s.item(club.id))!.version, now.version, 'nor is it changed on the way back');
+  }
+});
 test('with two rides that day it isn’t guessed which: one more is made', async () => { const s = stage(); await add(s.env, ada, ride()); await add(s.env, ada, ride({ title: 'Club', starts: `${DAY}T14:00:00Z`, ends: `${DAY}T15:00:00Z` })); const { row } = await s.across(); assert.equal(JSON.parse(row.more).madeRide, true); assert.equal((await s.live('activity')).filter((r) => dataOf<'activity'>(r).route).length, 1); });
 test('a ride that has a route they chose here keeps it, and isn’t doubled', async () => { const s = stage(), other = await add(s.env, ada, checkRouteItem('Mine')), mine = await add(s.env, ada, ride({}, { route: other.id })), { row, hold } = await s.across(); assert.equal(hold, undefined); assert.equal(dataOf<'activity'>((await s.item(mine.id))!).route, other.id); assert.deepEqual([JSON.parse(row.more), (await s.live('activity')).length, row.state], [{}, 1, 'here']); });
 const checkRouteItem = (name: string): NewItem => ({ ...good(plan({}, { name, coords: loop(20) })).item });
