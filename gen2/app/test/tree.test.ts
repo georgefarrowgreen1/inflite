@@ -15,7 +15,7 @@ test('a folder can go anywhere but in itself, in what’s in it, or too deep', (
 });
 test('why a folder can’t go with everything in it, before it’s tried', () => {
   assert.equal(whyStays([]), null); assert.equal(whyStays(Array.from({ length: 500 }, (_, i) => doc(`${i}`))), null); assert.equal(whyStays(Array.from({ length: 501 }, (_, i) => doc(`${i}`))), 'There are more than 500 things in it, which is too many to remove at once. Remove some of them first.');
-  assert.equal(whyStays([doc('Rota', undefined, { readonly: true })]), '“Rota” comes from somewhere that doesn’t take changes. Move it out of the folder first.');
+  assert.equal(whyStays([doc('Rota', undefined, { readonly: true, source: 'google-drive', ref: 'f1' })]), '“Rota” comes from Google Drive, and can’t be removed here. Move it out of the folder first.');
 });
 test('before a route is shared it’s said that where it starts is seen', () => {
   const doc = (title: string, kind: string) => ({ id: title, space: 'me', type: 'document', title, data: { kind } }) as unknown as Item, a = doc('Loop', 'route'), b = doc('Hills', 'route'), note = doc('Notes', 'note');

@@ -1,6 +1,6 @@
 // Every change, who made it and why, and the way back. Undo writes what was there before, as a change of its own, if
 // nothing has changed since; otherwise it says why it can't.
-import { Refused, type Actor, type Item, type ItemType } from '@inflite/contract';
+import { Refused, type Actor, type Item, type ItemType, placeOf } from '@inflite/contract';
 import { cursorOf, iso, readCursor, spaceFor, type Handlers } from '@inflite/server';
 import type { Ctx, Env } from './env.ts';
 import { movedIn, numberBack } from './fitness/numbers.ts';
@@ -11,7 +11,7 @@ import { quoted } from './words.ts';
 import { letGo, type Pay } from './pays.ts';
 import { putBack } from './bin.ts';
 import { unmade } from './views/versions.ts';
-import { Stale, byOf, cameIn, canEdit, commit, contentOf, erase, findAll, journalled, mayRead, mayWrite, onlyAlerts, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
+import { Stale, byOf, cameIn, canEdit, commit, contentOf, erase, findAll, journalled, matters, mayRead, mayWrite, onlyAlerts, sweep, toItem, visible, write, type Entry, type Row, type Why } from './store.ts';
 
 type Core = Handlers<'core', Env>;
 type Kept = Entry & { undone: number | null };
@@ -36,7 +36,7 @@ function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean
   if (!mine(row.space)) return 'You can’t change it where it is now.';
   if (e.before && !mine((JSON.parse(e.before) as Row).space)) return 'You can’t put it back where it was.';
   // (what a feed let go of isn’t ours to put back: it may well be here from its own address by now, and there’s nowhere to put it. The line says whether it was, as the row forgets once that’s disconnected. What was found in their mail is InFlite’s own reading, which can be wrong, and is nowhere else)
-  if (e.did === 'removed' && e.by === 'connector' && row.deleted !== null) { const was = JSON.parse(e.before!) as Row; if (was.readonly && !READ.has(was.source)) return 'It came from somewhere that doesn’t take changes.'; }
+  if (e.did === 'removed' && e.by === 'connector' && row.deleted !== null) { const was = JSON.parse(e.before!) as Row; if (was.readonly && !READ.has(was.source)) return `It came from ${placeOf({ source: was.source, type: was.type, mine: was.owner === me })}, and can’t be put back from here.`; }
   // (removed again after more was done to it: what was there the first time would lose that)
   if (e.did === 'removed') return row.deleted === null ? 'It’s been put back already.' : row.version === e.version || contentOf({ ...JSON.parse(e.before!) as Row, deleted: row.deleted }) === contentOf(row) ? null : 'It’s been put back and removed again since.';
   if (row.deleted !== null) return 'It’s been removed since.';
@@ -44,8 +44,8 @@ function stopped(e: Kept, row: Row | undefined, mine: (space: string) => boolean
   if (row.version !== e.version && !(e.after && contentOf(JSON.parse(e.after) as Row) === contentOf(row))) return 'It’s been changed since.';
   // (a price alert is put back by whoever's it is, and only while it's as this left it)
   if (row.type === 'money' && e.before && e.after) { const after = JSON.parse(e.after) as Row, own = (r: Row) => JSON.stringify(alertsOf(r).filter((a) => a.id === me)); if (onlyAlerts(JSON.parse(e.before) as Row, after)) { if (e.account !== me) return 'It’s someone else’s price alert.'; if (own(after) !== own(row)) return 'It’s been changed since.'; } }
-  // (what a rule put here from mail is InFlite’s own doing, and can be taken out again: nothing at the source changes)
-  if (row.readonly && !(e.did === 'made' && e.by === 'rule')) return 'It comes from somewhere that doesn’t take changes.';
+  // (what a rule put here from mail is InFlite’s own doing, and can be taken out again, and so is what they've said of it here, as that it's paid: nothing at the source changes)
+  if (row.readonly && !(e.did === 'made' && e.by === 'rule') && !(e.did === 'changed' && e.before && !matters(JSON.parse(e.before) as Row, row))) return `It comes from ${placeOf({ source: row.source, type: row.type, mine: row.owner === me })}, and can’t be changed here.`;
   return null;
 }
 async function shown(db: D1Database, actor: Actor, all: Kept[], now: number): Promise<Shown[]> {

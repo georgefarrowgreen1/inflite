@@ -1,10 +1,13 @@
 // Who can see something and who may change it, worked out before anyone's shown a button that would be refused. Pure.
 import type { Item, NewItem } from '@inflite/contract';
+import { whyFixed } from '@inflite/contract/whence.ts';
 import { tellApart, withName } from './apart.ts';
 import type { Space } from './kinds.ts';
 import { count, listOf } from './words.ts';
 
-type Placed = Pick<Item, 'space'> & { readonly?: boolean; sealed?: boolean };
+export type Placed = Pick<Item, 'space'> & Partial<Pick<Item, 'readonly' | 'sealed' | 'source' | 'ref' | 'type'>>;
+/** Whether it came by way of this person, and not somebody they share a space with: only they're told what it's called where it came from. */
+export const ofTheirs = (x: Placed) => x.space === 'me' || x.ref !== undefined;
 const of = (id: string, spaces: Space[]) => spaces.find((s) => s.id === id);
 /** What each person in a space is called there: by their first name, if that's theirs alone. */
 const named = (s: Space) => { const all = tellApart(s.members); return (account: string) => all.get(account) ?? 'Someone'; };
@@ -14,8 +17,10 @@ export const mayEditIn = (space: string, spaces: Space[]) => space === 'me' || [
 /** Null when they may change it, or why they can't, as a sentence. */
 export function whyNot(x: Placed, spaces: Space[]): string | null {
   if (!mayEditIn(x.space, spaces)) return `You can look at what’s in ${of(x.space, spaces)?.name ?? 'this space'}, but not change it.`;
-  return x.readonly ? 'This comes from somewhere that doesn’t take changes. Change it there.' : null;
+  return x.readonly ? whyFixed({ source: x.source ?? '', type: x.type, mine: ofTheirs(x) }) : null;
 }
+/** What a bill from somebody's mail says can't be changed here, but that it's paid is theirs to say, as Day and Money offer it (services/core/src/views/day.ts, `payable`). */
+export const paysHere = (x: Item, spaces: Space[]) => x.type === 'money' && x.data.kind === 'bill' && !x.data.repeat && mayEditIn(x.space, spaces);
 /** Null when something can go to `to`, or why it can't, as a sentence. It stays with whoever added it, so it goes only where they are:
  *  their own things, or a space they're in too. (Whoever runs a space has what was added by someone who's left.) */
 export function staysWith(x: Pick<Item, 'space' | 'owner'>, to: string, spaces: Space[], me: string): string | null {

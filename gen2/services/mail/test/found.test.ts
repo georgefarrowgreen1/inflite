@@ -151,6 +151,12 @@ test('one that isn’t right goes, from Day too, and isn’t found again from th
   await w.deliver(lunch({ uid: 'three@lane.example', from: 'maya@lane.example', title: 'Maya’s' }), 'ada@inflite.ai'); await owes(w, 30, 10); assert.equal(told(w).size, 2, 'from someone else, or another kind of thing, is found as before');
   await okay(wrong(w, t!.id, ref, true)); await w.deliver(lunch({ uid: 'four@reed.example', title: 'Once more' }), 'ada@inflite.ai'); assert.deepEqual(titles(w), ['Maya’s', 'Octopus Energy', 'Once more', 'Team lunch']);
 });
+test('the letter something came in is found by its name, only by whoever it’s to, and not once it’s been deleted', async () => {
+  const w = await start(); await w.deliver(lunch(), 'ada@inflite.ai'); await owes(w, 30, 10); const all = await first(w), refs = all.map((t) => [t.found[0]!.ref!, t.id] as const); assert.deepEqual(refs.map(([r]) => r.split(':')[0]).sort(), ['bill', 'booking']);
+  for (const [ref, id] of refs) { assert.deepEqual(await w.t.ok(w.ada, 'mail.letter', { query: { ref } }), { thread: id }); assert.deepEqual(await w.t.ok(w.tom, 'mail.letter', { query: { ref } }), { thread: null }); }
+  await w.env.DB.prepare('DELETE FROM messages WHERE account = ?1').bind('acc_ada').run(); assert.deepEqual(await w.t.ok(w.ada, 'mail.letter', { query: { ref: refs[0]![0] } }), { thread: null });
+  for (const ref of ['trip:1', 'toString:1', 'messages']) { const x = await w.t.call(w.ada, 'mail.letter', { query: { ref } }); assert.equal(!x.ok && x.error.code, 'not_found'); }
+});
 test('what isn’t right isn’t shown with its conversation: not in the answer, the list or the conversation itself, until it’s put back', async () => {
   const w = await start(); await w.deliver(lunch(), 'ada@inflite.ai'); const [t] = await first(w), ref = t!.found[0]!.ref!, all = async () => [(await first(w))[0]!.found, (await w.t.ok(w.ada, 'mail.thread', { params: { id: t!.id } })).thread.found];
   assert.deepEqual((await okay(wrong(w, t!.id, ref))).found, []); assert.deepEqual(await all(), [[], []]); assert.deepEqual((await okay(wrong(w, t!.id, ref, true))).found, t!.found); assert.deepEqual(await all(), [t!.found, t!.found]);

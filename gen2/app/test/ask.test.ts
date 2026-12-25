@@ -235,7 +235,7 @@ const SAID: [string, string][] = [
   ['cancel yoga', 'Yoga repeats. Take off just one, or all of them? ? Just today | All of them'],
   ['cancel all yoga', 'remove Monday 21 December: Remove Yoga at 18:00, every time it repeats.'],
   ['cancel yoga on 2026-12-28', 'change Monday 28 December: Take Yoga off, this time only.'],
-  ['move quiz night to friday', 'Quiz night can’t be changed here. This comes from somewhere that doesn’t take changes. Change it there.'],
+  ['move quiz night to friday', 'Quiz night can’t be changed here. This comes from a calendar you follow by its link, so what it says can’t be changed here. Change it in that calendar.'],
   ['move club ride to 10 January', 'Club ride can’t be changed here. You can look at what’s in Ride club, but not change it.'],
   ['cancel dinner', 'More than one thing could be “dinner”. Which did you mean? ? Dinner at Tom’s | Dinner with Uma'],
   ['remove Boiler warranty', 'remove Remove: Remove Boiler warranty.'],
