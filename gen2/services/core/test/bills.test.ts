@@ -130,7 +130,7 @@ test('one brought forward and paid isn’t due again a few days later, and one p
     const { id } = await add(env, ada, bill('Rent', was, { repeat })), now = async () => (await c.ok(ada, 'items.get', { params: { id } })).item as ItemOf<'money'>, change = async (data: object) => { await c.ok(ada, 'items.change', { params: { id }, body: { version: (await now()).version, data } }); };
     await change({ due: to, ...more }); await change(paidPatch(await now(), to, Date.now(), 'last', { who: ada.account, on: to })); return (await now()).data.due;
   };
-  assert.equal(await after({ every: 'month', day: 1 }, '2027-02-01', '2027-02-03'), '2027-03-01'); assert.equal(await after({ every: 'month', day: 31 }, '2027-02-28', '2027-03-02'), '2027-03-31');
+  assert.equal(await after({ every: 'month', day: 1 }, '2027-02-01', '2027-02-03'), '2027-03-01'); assert.equal(await after({ every: 'month', day: 31 }, '2027-02-28', '2027-03-02'), '2027-03-31'); assert.equal(await after({ every: 'month', day: 1 }, '2027-02-01', '2027-02-03', { repeat: { every: 'month' } }), '2027-03-03', 'or it’s for its new one from now on');
   assert.equal(await after({ every: 'month', day: 15 }, '2027-02-15', '2027-02-10'), '2027-03-10'); assert.equal(await after({ every: 'month', day: 1 }, '2027-02-01', '2027-01-29'), '2027-02-28'); assert.equal(await after({ every: 'month', day: 15 }, '2027-02-15', '2027-02-10', { repeat: { every: 'month', day: 12 } }), '2027-02-12', 'but what they say themselves stands');
   assert.equal(await after({ every: 'year', day: 25 }, '2026-12-25', '2027-06-10'), '2028-06-10', 'nor is one for another month due on the old day of it'); assert.equal(await after({ every: 'year', day: 25 }, '2026-12-25', '2026-12-28'), '2027-12-25');
 });

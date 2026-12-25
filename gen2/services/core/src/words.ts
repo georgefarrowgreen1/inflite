@@ -37,7 +37,7 @@ function detailOf(i: Item, units?: Units): string {
     case 'document': { const d = i.data; if (i.sealed) return 'Only your devices can open this'; if (d.checks?.length) return `${d.checks.filter((c) => c.done).length} of ${d.checks.length} done`; if (d.kind === 'file') return d.size === undefined ? '' : sizeOf(d.size); if (d.kind === 'route') return wayOf(d, units); return firstLine(d.body && textOf(d.body)); }
     case 'message': return i.data.preview ?? i.data.from ?? '';
     case 'activity': return dots(i.data.effort ?? SPORT[i.data.sport], i.data.distance !== undefined && distanceOf(i.data.distance, units), i.data.minutes !== undefined && lengthOf(i.data.minutes));
-    case 'money': return dots(i.data.payee !== i.title && i.data.payee, i.data.paid ? 'Paid' : i.data.account);
+    case 'money': return dots(i.data.payee !== i.title && i.data.payee, i.data.paid ? i.data.amount > 0 ? 'Came' : 'Paid' : i.data.account);
     case 'trip': return i.data.place ?? '';
   }
 }

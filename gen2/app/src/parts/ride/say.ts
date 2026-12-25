@@ -1,7 +1,7 @@
 // What the recorder says of a ride, in words and figures: before it, while it's on, and after. Pure, so every line of it is tested without a
 // ride. Each figure is said twice: as it's read at arm's length, and whole, for someone who's listening.
 import type { Workout } from '@inflite/contract';
-import { flatten } from '@inflite/fit';
+import { flatten, timed, type Used } from '@inflite/fit';
 import type { RideReading, ShapeStep } from '@inflite/ui'; import { zoneOf } from '@inflite/ui/more/written.ts';
 import type { RideStep } from '../../native.ts';
 import { zonesFor } from '../fit/workout.ts'; import { count, dayAt, dayShort, height, inHeight, lengthName, longWay, timeAt } from '../words.ts';
@@ -66,9 +66,9 @@ const low = (n: string): string => /^[A-Z][a-z]/.test(n) ? n.charAt(0).toLowerCa
 /** "30 sec", "90 sec", "12 min" */
 export const lasts = (seconds: number): string => seconds < 60 || seconds < 300 && seconds % 60 ? `${Math.round(seconds)} sec` : lengthName(seconds / 60);
 /** A workout as the recorder and the iPhone app go through it: each part by its time. `ftp` in watts, `run` in seconds a kilometre: without the one that's needed it's said by its zone. A part
- *  that's a distance is as long as it would take them, near enough: at the pace ../fit/workout.ts takes for someone who hasn't said, so that it's as long here as in the plan. */
-export function stepsOf(workout: Pick<Workout, 'steps' | 'sport'>, { ftp, run }: { ftp?: number; run?: number } = {}): RideStep[] {
-  const all = flatten(workout as Parameters<typeof flatten>[0], 1000 / (run ?? 260)), zones = zonesFor(workout.sport), pace = (share: number) => clock(run! * 1000 / Math.max(.3, share) * longWay().metres / 1000);
+ *  that's a distance is as long as it would take them, near enough, and as long here as in the plan. */
+export function stepsOf(workout: Pick<Workout, 'steps' | 'sport'>, { ftp, run, swim }: Pick<Used, 'ftp' | 'run' | 'swim'> = {}): RideStep[] {
+  const all = flatten(timed(workout, { ftp, run, swim })), zones = zonesFor(workout.sport), pace = (share: number) => clock(run! * 1000 / Math.max(.3, share) * longWay().metres / 1000);
   return all.filter((s) => s.secs >= 1).slice(0, 500).map((s) => {
     const free = s.kind === 'free', mid = (s.from + s.to) / 2, n = zoneOf(mid, zones), zone = zones[n - 1]!.name, name = `${s.name?.trim() || (s.kind === 'work' ? zone : NAMED[s.kind] ?? 'Steady')}${s.rep && s.rep[1] > 1 ? `, ${s.rep[0]} of ${s.rep[1]}` : ''}`, on = workout.sport === 'run' && run && !free ? s.from === s.to ? `${pace(s.from)} ${each()}` : `${pace(Math.max(s.from, s.to))} to ${pace(Math.min(s.from, s.to))} ${each()}` : null;
     return { name, seconds: Math.min(86_400, Math.round(s.secs)), ...(workout.sport === 'ride' && ftp && !free ? { watts: [Math.round(s.from * ftp), Math.round(s.to * ftp)] as [number, number] } : {}), cue: on ?? s.note?.trim() ?? (free ? 'As hard as you like' : `Zone ${n}, ${low(zone)}`) };

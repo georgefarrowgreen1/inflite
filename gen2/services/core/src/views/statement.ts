@@ -69,6 +69,15 @@ export function payeeOf(raw: string): string {
 /** What's the same about a payee however a bank writes it. */
 export const payeeKey = (s: string) => payeeOf(s).toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
 
+/* ---- the balance ---- */
+/** What was left after a payment, in the order the file has them. */
+interface Left { day: string; amount: number; /** the payment itself */ by: number }
+/** The last word on the balance, which is at the newest end. With one day at both ends the sums say which that is: each balance is the one before it and its own payment. When they don't, it's the last, or the first when `top`. */
+function latest(all: Left[], top = false): Left {
+  const first = all[0]!, last = all[all.length - 1]!; if (first.day !== last.day) return first.day > last.day ? first : last;
+  let up = 0, down = 0; for (let i = 1; i < all.length; i++) { const a = all[i - 1]!, b = all[i]!; if (a.amount + b.by === b.amount) down++; if (b.amount + a.by === a.amount) up++; } return up > down || (up === down && top) ? first : last;
+}
+
 /* ---- csv ---- */
 /** Rows of cells: quotes, doubled quotes, line breaks inside them, and any of the usual separators. */
 export function cells(text: string, by: string): string[][] {
@@ -108,7 +117,7 @@ function readCsv(text: string, o: Options): Statement {
   if (!cols) throw cannot('That doesn’t look like a bank statement. Export it from your bank as CSV, OFX or QIF.');
   const rows = all.slice(top + 1), get = (r: string[], k: Head) => { for (const i of cols.at[k] ?? []) { const v = r[i]?.trim(); if (v) return v; } return ''; };
   const order = orderOf(rows.map((r) => get(r, 'date')), o.today), comma = isComma(rows.flatMap((r) => [get(r, 'amount'), get(r, 'out'), get(r, 'in')])), own = cols.currency ?? o.currency.toUpperCase();
-  const out: Statement = { kind: 'csv', rows: [], skipped: 0 }; const balances: { day: string; amount: number }[] = [];
+  const out: Statement = { kind: 'csv', rows: [], skipped: 0 }; const balances: Left[] = [];
   for (const r of rows) {
     const when = get(r, 'date') || get(r, 'first'), date = dateOf(when, order), code = get(r, 'currency').toUpperCase(), named = /^[A-Z]{3}$/.test(code) ? code : cols.currency, said = [...new Set((['amount', 'out', 'in', 'fee'] as const).flatMap((k) => currencyOf(get(r, k), named ?? own) ?? []))], currency = named ?? said[0] ?? own, digits = digitsOf(currency), sum = (k: Head) => { const v = get(r, k); return v ? amountOf(v, digits, comma) : null; };
     if (/^(reverted|declined|failed|pending|cancelled|canceled)$/i.test(get(r, 'state'))) continue;
@@ -120,15 +129,14 @@ function readCsv(text: string, o: Options): Statement {
     if (!date || amount === null) { if (date || (when && amount !== null)) out.skipped++; continue; }
     // (an amount that names another currency than its column does could be either, so it's counted as one that couldn't be read)
     if (said.some((x) => x !== currency)) { out.skipped++; continue; }
-    const left = sum('balance'); if (left !== null && (currencyOf(get(r, 'balance'), currency) ?? currency) === own) balances.push({ day: date, amount: left });
+    const left = sum('balance'); if (left !== null && (currencyOf(get(r, 'balance'), currency) ?? currency) === own) balances.push({ day: date, amount: left, by: amount });
     const id = get(r, 'id'), category = clean(get(r, 'category')).slice(0, 60);
     out.rows.push({ date, amount, currency, payee: payeeOf(get(r, 'payee')) || 'Unknown', ...(id ? { id: clean(id).slice(0, 200) } : {}), ...(category ? { category: category.replaceAll('_', ' ') } : {}) });
   }
   // A card statement counts spending up: American Express marks what you spend with a plus, and what you pay off with a minus.
   const card = top >= 0 && all[top]!.some((h) => /^(card member|account #|appears on your statement as)$/i.test(clean(h))), paidOff = out.rows.filter((x) => /^payment received|thank you$/i.test(x.payee));
   if (cols.at.amount && !cols.at.way && (card || (paidOff.length > 0 && paidOff.every((x) => x.amount < 0) && out.rows.some((x) => x.amount > 0)))) for (const x of out.rows) x.amount = -x.amount || 0;
-  // (newest first or oldest first, the last word on the balance is at the newest end)
-  if (balances.length) { const first = balances[0]!, last = balances[balances.length - 1]!, b = first.day > last.day ? first : last; out.balance = { amount: b.amount, currency: own, day: b.day }; }
+  if (balances.length) { const b = latest(balances); out.balance = { amount: b.amount, currency: own, day: b.day }; }
   return out;
 }
 
@@ -149,9 +157,10 @@ function readOfx(text: string, o: Options): Statement {
 /* ---- qif, and Santander's text ---- */
 interface Loose { date: string; amount: string; payee: string; category?: string; balance?: string }
 function fromLoose(kind: Statement['kind'], all: Loose[], o: Options): Statement {
-  const own = o.currency.toUpperCase(), order = orderOf(all.map((x) => x.date), o.today), comma = isComma(all.map((x) => x.amount)), out: Statement = { kind, rows: [], skipped: 0 };
-  for (const x of all) { const currency = currencyOf(x.amount, own) ?? own, digits = digitsOf(currency), date = dateOf(x.date, order), amount = amountOf(x.amount, digits, comma); if (!date || amount === null) out.skipped++; else { out.rows.push({ date, amount, currency, payee: payeeOf(x.payee) || 'Unknown', ...(x.category ? { category: clean(x.category).slice(0, 60) } : {}) }); const left = x.balance && amountOf(x.balance, digits, comma); if (typeof left === 'number' && currency === own && (currencyOf(x.balance!, own) ?? own) === own && date > (out.balance?.day ?? '')) out.balance = { amount: left, currency, day: date }; } }
-  return out;
+  const own = o.currency.toUpperCase(), order = orderOf(all.map((x) => x.date), o.today), comma = isComma(all.map((x) => x.amount)), out: Statement = { kind, rows: [], skipped: 0 }, balances: Left[] = [];
+  for (const x of all) { const currency = currencyOf(x.amount, own) ?? own, digits = digitsOf(currency), date = dateOf(x.date, order), amount = amountOf(x.amount, digits, comma); if (!date || amount === null) out.skipped++; else { out.rows.push({ date, amount, currency, payee: payeeOf(x.payee) || 'Unknown', ...(x.category ? { category: clean(x.category).slice(0, 60) } : {}) }); const left = x.balance && amountOf(x.balance, digits, comma); if (typeof left === 'number' && currency === own && (currencyOf(x.balance!, own) ?? own) === own) balances.push({ day: date, amount: left, by: amount }); } }
+  // (the one bank that sends these has the newest first)
+  if (balances.length) { const b = latest(balances, true); out.balance = { amount: b.amount, currency: own, day: b.day }; } return out;
 }
 function readQif(text: string, o: Options): Statement {
   const all: Loose[] = []; let bank = false, now: Partial<Loose> & { memo?: string } = {};
