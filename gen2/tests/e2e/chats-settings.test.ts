@@ -139,6 +139,8 @@ test('a note that couldn’t be saved isn’t sent as it was, and one that’s o
 });
 test('what it can and can’t see is on the page about privacy', { timeout: 60_000 }, async () => {
   const p = await at('/privacy'); await p.getByRole('heading', { name: 'Your chats' }).waitFor(); await p.getByText('It can’t see the words, photos or recordings').waitFor(); await p.getByText('Each message goes 30 days after it’s sent, for everyone').waitFor(); await seen(p, 'privacy-chats');
+  // (maps, a letter's pictures and what Ask runs on are fetched by the device, not by InFlite: services/web/src/headers.ts lets a page ask for them)
+  await p.getByText('they see your device’s internet address').waitFor();
   // (the older Chat keeps things otherwise, so nothing's said of it as if it were this one)
   const there = await at('/privacy', { home: 'gen1' }); await there.getByRole('heading', { name: 'What leaves InFlite' }).waitFor(); await there.waitForTimeout(500); assert.equal(await there.getByRole('heading', { name: 'Your chats' }).count(), 0); assert.equal(await there.getByText('Each message goes').count(), 0);
   const q = await at('/settings/you'); await says(q, 'People you chat with see your photo'); const old = await at('/settings/you', { home: 'gen1' }); await pane(old).getByRole('textbox', { name: 'Your name' }).waitFor(); assert.equal(await pane(old).getByText('People you chat with').count(), 0);
