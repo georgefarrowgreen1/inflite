@@ -739,7 +739,7 @@ Staging is separate in its data, but not in what its token can do. Cloudflare’
 
 It never sets InFlite’s own secrets: those are put in by hand, once. Each release keeps a note of what was running before it for 90 days. To go back, start it again, choose “go back”, and give it the number of the run to undo. It’s held to how far back it can go, as it is by hand (section 3).
 
-“Switch” and “switch back” are there too, with the step to choose, and a box to tick for `astra` (section 10). `weather` can’t be given from there, only given back: what it says has a count of people in it, and the logs are public. They don’t run the checks first, and “switch back” waits for nothing that’s already running, so going back is quick. If a switch is still running, cancel it first.
+“Switch” and “switch back” are there too, with the step to choose, and a box to tick for `astra` (section 10). Live’s `weather` and `home` can’t be given from there, only given back: what’s said of them has counts of people in it, and the logs are public. They don’t run the checks first, and “switch back” waits for nothing that’s already running, so going back is quick. If a switch is still running, cancel it first.
 
 *To take it away:* delete both tokens in Cloudflare.
 
