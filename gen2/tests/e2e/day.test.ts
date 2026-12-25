@@ -41,7 +41,8 @@ test('a day is picked from a month, and a week says what’s on', { timeout: 60_
   // (from a space: Day has places of its own for both)
   const calendar = (day: string) => open(`/space/${c.ids.home}?show=calendar&day=${day}`); await calendar(SATURDAY); const menu = async (x: string) => { await button(x).click(); await sheet().waitFor(); };
   await menu('Week'); await sheet().getByText('19:00 Dinner at The Oak', { exact: false }).waitFor(); assert.deepEqual(await look(p, 'week', out), []); await p.setViewportSize(WIDE.viewport); await p.keyboard.press('Escape'); await gone();
-  await calendar(addDays(SATURDAY, 1)); await menu('Month'); await still(p); assert.deepEqual(await look(p, 'month', out), []); await p.setViewportSize(WIDE.viewport); await sheet().getByRole('link', { name: new RegExp(`^${dayName(SATURDAY, '2020-01-01').replace(/ \d{4}$/, '')}`) }).click(); await gone(); await p.waitForURL(`**day=${SATURDAY}`); await p.getByRole('link', { name: 'Dinner at The Oak' }).first().waitFor();
+  // (a day next to today says that first: "Tomorrow, Saturday 26 December")
+  await calendar(addDays(SATURDAY, 1)); await menu('Month'); await still(p); assert.deepEqual(await look(p, 'month', out), []); await p.setViewportSize(WIDE.viewport); await sheet().getByRole('link', { name: new RegExp(`^(?:(?:Yesterday|Today|Tomorrow), )?${dayName(SATURDAY, '2020-01-01').replace(/ \d{4}$/, '')}`) }).click(); await gone(); await p.waitForURL(`**day=${SATURDAY}`); await p.getByRole('link', { name: 'Dinner at The Oak' }).first().waitFor();
   await button('Add').click(); await sheet().getByText('Event', { exact: true }).click(); assert.equal(await field('Day').inputValue(), SATURDAY, 'and what’s added from there is on that day'); await p.keyboard.press('Escape'); await gone();
 });
 test('adding over something says so, and one tap finds a free time', { timeout: 90_000 }, async () => {
