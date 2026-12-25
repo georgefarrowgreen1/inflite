@@ -1,7 +1,4 @@
 /* what it's worth, over how it has moved */
-.i-invest-spark { display: none; margin-inline-end: var(--s3); }
-.i-invest-spark path { stroke: var(--mut); }
-@container (min-width: 26rem) { .i-invest-spark { display: flex; } .i-invest-spark + .i-invest-end { min-width: 5.5rem; } }
 .i-invest-end { display: grid; justify-items: end; text-align: end; }
 .i-invest-end > b { font-size: var(--t3); color: var(--ink); font-variant-numeric: tabular-nums; }
 .i-invest-end > b[data-quiet] { font-size: var(--t2); font-weight: 400; color: var(--mut); }

@@ -2,7 +2,7 @@
 // never changes a balance: when a day it's paid has come, it asks.
 import { useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
-import { Banner, Button, Choice, Field, Fold, Label, Row, Rows, Select, Stack, Switch, Text } from '@inflite/ui';
+import { Banner, Button, Choice, Empty, Field, Figure, Figures, Fold, Row, Rows, Select, Stack, Switch, Text, Valued, WorthMark } from '@inflite/ui';
 import { me } from '../../data.ts'; import { amountOf } from '../../parts/draft.ts'; import { sourceOf } from '../../parts/kinds.ts'; import { useNow } from '../../parts/now.ts'; import { whyNot } from '../../parts/rights.ts'; import { useSpaces } from '../../parts/where.tsx';
 import { dayAt, money } from '../../parts/words.ts';
 import { HELD, earning, hasItCome, interestSaid, pounds, rateSaid, taxYearOf } from './earn.ts';
@@ -12,11 +12,11 @@ import { ageSaid, isCash, signed, sumsSaid, totals, under, type Answer, type Cas
 export function Accounts({ m, open, statement }: { m: Answer; open: (o: Open) => void; statement: ComponentChildren }) {
   const { now, zone, today } = useNow(), { spaces } = useSpaces(), [changing, change] = useState(''), all = m.kept.filter(isCash).filter((i) => i.data.kind === 'account'), sums = totals(all.map((i) => ({ currency: i.data.currency, amount: i.data.amount }))), earned = earning(all), it = all.find((i) => i.id === changing);
   const asked = all.flatMap((i) => { const ask = whyNot(i, spaces) ? '' : hasItCome(i, i.allDay ?? dayAt(zone, i.updated), today); return ask ? [{ i, ask }] : []; }).slice(0, 3);
-  return <div><Label>Accounts</Label>{!all.length ? <Rows><Row wrap title="No accounts yet" detail={`Write down a balance${statement ? ', or read a statement that has one' : ''}.`} onOpen={() => open({ is: 'add', form: 'account' })} /></Rows> : <Stack gap={2}>
+  if (!all.length) return <><Empty title="No accounts yet" action={<Button onClick={() => open({ is: 'add', form: 'account' })}>Add an account</Button>}>{`Write down a balance${statement ? ', or read a statement that has one' : ''}.`}</Empty><IsaLine m={m} /></>;
+  return <Stack gap={3}><Figures><Figure main value={sumsSaid(sums, '£0', true)}>in your accounts</Figure>{earned.length > 0 && <Figure value={`About ${sumsSaid(earned.map((s) => ({ ...s, amount: s.amount >= 1000 ? Math.round(s.amount / 100) * 100 : s.amount })))}`}>interest a year</Figure>}</Figures>
     {asked.map(({ i, ask }) => <Banner key={i.id} action={<Button label={`Change the balance of ${i.title}`} onClick={() => change(i.id)}>Change the balance</Button>}>{`${i.title}. ${ask}`}</Banner>)}
-    <Rows>{all.map((i) => <Row key={i.id} wrap title={i.title} detail={under(ageSaid(i.allDay ? `${i.allDay}T12:00:00.000Z` : i.updated, now, zone), i.data.interest && i.data.amount >= 0 && ratesSaid(i.data), i.data.held && i.data.held !== 'gia' && HELD[i.data.held], sourceOf(i, spaces))} onOpen={() => open({ is: 'item', id: i.id })} end={<Text as="span" size={2} num strong>{signed(i.data.amount, i.data.currency)}</Text>} />)}</Rows>
-    {(all.length > 1 || earned.length > 0) && <Text size={2} tone="mut">{[all.length > 1 && `Together, ${sumsSaid(sums, '£0', true)}.`, earned.length > 0 && `About ${sumsSaid(earned.map((s) => ({ ...s, amount: s.amount >= 1000 ? Math.round(s.amount / 100) * 100 : s.amount })))} a year in interest, at today’s ${all.length > 1 ? 'balances' : 'balance'}.`].filter(Boolean).join(' ')}</Text>}</Stack>}
-    <IsaLine m={m} />{it && <AccountForm item={it} day={today} onClose={() => change('')} />}</div>;
+    <Rows>{all.map((i) => <Row key={i.id} wrap lead={<WorthMark of={i.data.amount < 0 ? 'owed' : 'water'} glyph="money" />} title={i.title} detail={under(ageSaid(i.allDay ? `${i.allDay}T12:00:00.000Z` : i.updated, now, zone), i.data.interest && i.data.amount >= 0 && ratesSaid(i.data), i.data.held && i.data.held !== 'gia' && HELD[i.data.held], sourceOf(i, spaces))} onOpen={() => open({ is: 'item', id: i.id })} end={<Valued value={signed(i.data.amount, i.data.currency)} />} />)}</Rows>
+    <IsaLine m={m} />{it && <AccountForm item={it} day={today} onClose={() => change('')} />}</Stack>;
 }
 /** A way to this year's ISA for someone with savings alone: with investments, it's among theirs. */
 function IsaLine({ m }: { m: Answer }) {

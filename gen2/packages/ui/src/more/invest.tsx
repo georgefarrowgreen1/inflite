@@ -3,10 +3,9 @@ import type { ComponentChildren, TargetedPointerEvent } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import { Glyph } from '../glyphs.tsx';
 import { Menu, type MenuItem } from '../patterns.tsx';
-import { Spark } from './chart.tsx';
 
 /** For the end of a line. */
-export const Valued = ({ value, quiet, line, children }: { value: ComponentChildren; /** it's in place of a value */ quiet?: boolean; /** what its price has done, drawn small where there's room beside its name */ line?: number[]; children?: ComponentChildren }) => <>{line && <span class="i-invest-spark"><Spark values={line} /></span>}<span class="i-invest-end"><b data-quiet={quiet || undefined}>{value}</b>{children}</span></>;
+export const Valued = ({ value, quiet, children }: { value: ComponentChildren; /** it's in place of a value */ quiet?: boolean; children?: ComponentChildren }) => <span class="i-invest-end"><b data-quiet={quiet || undefined}>{value}</b>{children}</span>;
 
 /** Up and down go from one line's link to the next, and `onAt` hears where they've come to: what's open beside a list can then follow. */
 export function Stepped({ children, onAt }: { children: ComponentChildren; onAt?: (href: string) => void }) {

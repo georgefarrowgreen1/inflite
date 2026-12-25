@@ -1,7 +1,7 @@
 // Investments: what they come to, how that's moved, each of them, what they're made of, what's followed and what's been sold. What's open is beside it.
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks'; import { signal } from '@preact/signals';
-import { Beside, Button, Card, Choice, Empty, Figure, Figures, Fold, Label, Line, Menu, Mix, Move, Ordered, ReadChart, RoundButton, Row, Rows, Sheet, Stack, Stepped, Text, Valued, Waiting, say, type MenuItem } from '@inflite/ui';
+import { Beside, Button, Card, Choice, Empty, Figure, Figures, Fold, Label, Line, Menu, Mix, Move, Ordered, ReadChart, RoundButton, Row, Rows, Sheet, Stack, Stepped, Text, Valued, Waiting, WorthMark, say, type MenuItem } from '@inflite/ui';
 import { call, failed, items, kept, me, online, refresh, useRoute, type Read } from '../../data.ts'; import { at, go } from '../../router.ts';
 import { isOpen } from '../../parts/item.tsx'; import { sourceOf } from '../../parts/kinds.ts'; import { useNow } from '../../parts/now.ts'; import { whyNot } from '../../parts/rights.ts'; import { useSpaces } from '../../parts/where.tsx'; import { cap, count, dateName, money } from '../../parts/words.ts';
 import { kinds, pathOf, useKinds } from './add.tsx'; import { AGAINST, ORDERS, accountOf, againstLine, drawnOf, inOrder, knowing, leftSaid, lineLeaves, manySaid, mixOf, percent, placed, pricedSaid, sinceSaid, standing, todaySaid, undrawn, worthLine, type Order, type Span } from './held.ts'; import { pooled, priceSaid } from './trades.ts';
@@ -14,27 +14,20 @@ export function useAgain(of: Pick<Read<unknown>, 'refresh'> | null, ms: number):
 /** How often prices are worth asking for: each minute while a market's open, sooner when some hadn't come, and otherwise not at all. */
 const often = (all: Holding[], stale: boolean) => stale ? 30e3 : all.some((h) => h.session === 'open' || h.session === 'delayed') ? 60e3 : 0;
 /** What they come to together: this device's own changes since, and what's only written down, are in it. */
-function useWorth(m: Answer) {
+export function useWorth(m: Answer) {
   const { now, zone } = useNow(), all = holdingsOf(m, !online.value), inv = m.investments, { sums } = heldTotals(all), alone = !!inv && sums.length === 1 && sums[0]!.currency === inv.currency, { old, late } = inv ? standing(inv, all, now) : { old: false, late: false }, told = alone && sums[0]!.amount === inv.value, priced = inv && all.some((h) => h.price !== null || h.live && h.value !== null) ? `${pricedSaid(inv.priced, old, now, zone)}${late ? '. Some are still on their way' : ''}` : null;
   // (with nobody to ask, that nothing has moved today isn't known)
-  return { all, inv, total: sumsSaid(sums, 'No prices yet'), move: told && priced && inv.priced && (inv.change || (!old && online.value)) ? { by: inv.change, said: todaySaid(inv.change, inv.value, inv.currency, inv.priced, now, zone) } : null, since: told ? sinceSaid(inv) : null, priced, none: !sums.length };
+  return { all, inv, sums, total: sumsSaid(sums, 'No prices yet'), move: told && priced && inv.priced && (inv.change || (!old && online.value)) ? { by: inv.change, said: todaySaid(inv.change, inv.value, inv.currency, inv.priced, now, zone) } : null, since: told ? sinceSaid(inv) : null, priced, none: !sums.length };
 }
 
 /* ---- one line ---- */
 /** What's at the end of one that's owned: what it's worth, and how it has moved. */
-function endOf(h: Holding) { return h.value === null ? <Valued quiet value={h.fresh ? online.value ? 'Getting its price' : 'No price yet' : 'No price just now'} /> : <Valued value={money(h.value, h.currency)} line={h.line}>{h.day !== null && (!!h.day || !h.stale) && <Move by={h.day} said={h.day ? percent(h.day) : undefined} />}</Valued>; }
+export function endOf(h: Holding) { return h.value === null ? <Valued quiet value={h.fresh ? online.value ? 'Getting its price' : 'No price yet' : 'No price just now'} /> : <Valued value={money(h.value, h.currency)} >{h.day !== null && (!!h.day || !h.stale) && <Move by={h.day} said={h.day ? percent(h.day) : undefined} />}</Valued>; }
 function useDetail(): (h: Holding) => string { const { spaces } = useSpaces(), away = !online.value; return (h) => under(manySaid(h.units, h.symbol), accountOf(h.item?.data), h.item && sourceOf(h.item, spaces), h.fresh && h.symbol && away && 'Its price comes when you’re online'); }
-const Held = ({ h, detail }: { h: Holding; detail: string }) => { const href = pathOf(h); return <Row wrap={h.fresh} title={h.name} detail={detail} href={href} on={isOpen(href)} end={endOf(h)} />; };
+const Held = ({ h, detail }: { h: Holding; detail: string }) => { const href = pathOf(h); return <Row wrap={h.fresh} lead={<WorthMark of="land" glyph="up" line={h.line} />} title={h.name} detail={detail} href={href} on={isOpen(href)} end={endOf(h)} />; };
 
 /** Whether they may change one, rather than only look at it. */
 function useCan(): (i: Cash) => boolean { const { spaces } = useSpaces(); return (i) => !whyNot(i, spaces); }
-
-/* ---- beside everything else in Money ---- */
-export function Investments({ m, open }: { m: Answer; open: (o: Open) => void }) {
-  const w = useWorth(m), detail = useDetail(); if (!w.all.length) return <div><Label>Investments</Label><Rows><Row wrap title={m.watching.length ? 'You’re only following' : 'No investments yet'} detail="Add what you hold, and see what it’s worth. Or follow something without owning it." href="/money/held" /></Rows></div>;
-  return <div><Label end={<RoundButton glyph="plus" kind="plain" label="Add an investment" onClick={() => open({ is: 'add', form: 'holding' })} />}>Investments</Label><Stack gap={3}><Stack gap={1}><Figures><Figure value={w.total}>{w.priced ? `${w.priced.charAt(0).toLowerCase()}${w.priced.slice(1)}` : w.none ? 'nothing here has a price' : 'as you wrote it down'}</Figure></Figures>{w.move && <Move by={w.move.by} said={w.move.said} />}</Stack>
-    <Rows>{w.all.slice(0, 3).map((h) => <Held key={h.key} h={h} detail={detail(h)} />)}</Rows><Button wide href="/money/held">{w.all.length > 3 ? `All ${w.all.length} of your investments` : 'All your investments'}</Button></Stack></div>;
-}
 
 /* ---- the whole of it ---- */
 /** What can be done from here, behind the title. */
