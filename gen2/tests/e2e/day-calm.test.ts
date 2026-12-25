@@ -14,10 +14,10 @@ before(async () => {
   for (const title of ['Oil the gate', 'Sweep the path', 'Call the school', 'Tidy the shed']) await make(title, { type: 'task', title, data: {} });
   await steady(c.maya.device.context); await p.clock.install({ time: new Date(at('14:10')) }); await p.setViewportSize(SIZES.wide);
 });
-/** What the day's answer has that goes by the real time is put as it would be by the browser's, so that this is the same whenever it's run: nothing's called past but by the page itself, and there's weather for all of today. */
+/** What the day's answer has that goes by the real time is put as it would be by the browser's, so that this is the same whenever it's run: nothing's called past but by the page itself, there's weather for all of today, and the reminder that scene.ts has for this very moment, whenever that is, isn't there. */
 const steady = (x: import('playwright').BrowserContext) => x.route(/\/v2\/day\?/, async (r) => {
   const a = await r.fetch().catch(() => null); if (!a) return r.abort(); if (!a.ok()) return r.fulfill({ response: a }); const j = await a.json() as { days: { date: string; weather: { say: string; hours: Record<string, unknown>[]; day?: object } | null; moments: { past: boolean; at?: string; title: string }[] }[] };
-  for (const d of j.days) { for (const m of d.moments) if (d.date === c.today && m.at) m.past = false; const w = d.weather, one = w?.hours[0]; if (d.date !== c.today || !w || !one) continue; w.say = 'Rain from 17:00 to 23:00. High 12°.'; w.hours = Array.from({ length: 24 }, (_, i) => { const time = `${String(i).padStart(2, '0')}:00`, rain = i >= 17 && i < 23; return { ...one, time, at: instantOn(ZONE, c.today, time), rain, mm: rain ? 1.2 : 0, sky: rain ? 'rain' : 'part' }; }); }
+  for (const d of j.days) { d.moments = d.moments.filter((m) => m.title !== 'Ring the engineer'); for (const m of d.moments) if (d.date === c.today && m.at) m.past = false; const w = d.weather, one = w?.hours[0]; if (d.date !== c.today || !w || !one) continue; w.say = 'Rain from 17:00 to 23:00. High 12°.'; w.hours = Array.from({ length: 24 }, (_, i) => { const time = `${String(i).padStart(2, '0')}:00`, rain = i >= 17 && i < 23; return { ...one, time, at: instantOn(ZONE, c.today, time), rain, mm: rain ? 1.2 : 0, sky: rain ? 'rain' : 'part' }; }); }
   return r.fulfill({ response: a, json: j });
 });
 beforeEach(async () => { await p.clock.setSystemTime(instantOn(ZONE, c.today, '14:10')); await p.emulateMedia({ media: 'screen', reducedMotion: 'no-preference' }); await p.setViewportSize(SIZES.wide); });
