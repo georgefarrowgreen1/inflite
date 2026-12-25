@@ -1,5 +1,5 @@
 // Accounts and sign-ins: what every handler here is made of.
-import { Refused, UnitsKept, type Access, type Actor, type AnswerOf, type Me, type Role, type Scope, type Sealed, type Wrap } from '@inflite/contract';
+import { DayShows, Refused, UnitsKept, type Access, type Actor, type AnswerOf, type Me, type Role, type Scope, type Sealed, type Wrap } from '@inflite/contract';
 import { hashText, iso, isoOr, newId, reveal, secret, together } from '@inflite/server';
 import type { z } from 'zod';
 import { DAY, HOUR, homeOf, MIN, type Any, type Env } from './env.ts';
@@ -108,6 +108,8 @@ async function gen1Of(env: Env, a: Account): Promise<Actor['gen1']> {
   catch { console.error(JSON.stringify({ where: 'identity', what: 'a kept first-generation sign-in wouldn’t open' })); return undefined; }
 }
 /** The units they've chosen. (Any kept before one was added count as not chosen, rather than half an answer) */
+/** What Day shows. (Kept in `units`, beside how things are measured, where the version before 3.3.1 neither minds it nor sees it: a column of its own would be one more to add) */
+export const dayOf = (a: Pick<Account, 'units'>) => DayShows.safeParse(parsed<{ day?: unknown }>(a.units)?.day).data ?? { off: [], order: [] };
 export const unitsOf = (a: Pick<Account, 'units'>) => UnitsKept.safeParse(parsed(a.units)).data ?? null;
 export async function actorFrom(env: Env, a: Account, o: Pick<Actor, 'via' | 'access' | 'scopes' | 'fresh'>): Promise<Actor> {
   const home = parsed<NonNullable<Actor['home']>>(a.home), gen1 = await gen1Of(env, a), units = unitsOf(a);
@@ -149,7 +151,7 @@ export async function meOf(env: Env, a: Account, fresh: boolean): Promise<MeOut>
     account: a.id, name: a.name, role: a.role, email: a.email, zone: a.zone, home: parsed<MeOut['home']>(a.home), theme: a.theme, morning: a.morning, pinned: parsed<string[]>(a.pinned) ?? [],
     has: { password: !!a.password, passkeys: n!.passkeys, recovery: n!.recovery > 0, trusted: n!.trusted, gen1: !!env.GEN1 && !!a.gen1 && !a.gen1_wanted && !a.gen1_gone, ...(a.gen1_gone ? { older: 'gone' as const } : a.gen1 && !a.gen1_made ? { older: 'here' as const } : {}), renew: !!a.renew,
       ...(n!.older && await oldLeft(env, a) ? { oldKey: true } : {}), ...(n!.earlier ? { earlier: true } : {}) }, epoch: a.epoch, fresh, created: iso(a.created),
-    units: unitsOf(a), quiet: a.quiet, off: parsed<MeOut['off']>(a.off) ?? [], ride: a.ride, ...(a.leaves ? { leaves: iso(a.leaves), ...(a.leaves_by ? { removed: true as const } : {}) } : {}), setup: { shut: !!a.setup_shut },
+    units: unitsOf(a), quiet: a.quiet, off: parsed<MeOut['off']>(a.off) ?? [], ride: a.ride, ...(a.leaves ? { leaves: iso(a.leaves), ...(a.leaves_by ? { removed: true as const } : {}) } : {}), day: dayOf(a), setup: { shut: !!a.setup_shut },
     emailProved: !!provedOf(a),
   };
 }

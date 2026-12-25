@@ -1,7 +1,7 @@
 // What the day, an item, a trip and a space needed: a month to pick from, days that join on above without the page
 // jumping, a file's own preview, and words and links that lead out of InFlite.
 import type { ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Tile } from '../base.tsx';
 import { Glyph, type GlyphName } from '../glyphs.tsx';
 import { linked } from './linked.ts';
@@ -47,6 +47,16 @@ export function Days({ before, onBefore, beforeLabel, onAfter, onReading, childr
     const soon = () => { due ||= requestAnimationFrame(look); }; el.addEventListener('scroll', soon, { passive: true }); return () => { el.removeEventListener('scroll', soon); cancelAnimationFrame(due); };
   }, [!onReading]);
   return <div class="i-day-all" ref={box}><div ref={above}>{before}</div><div class="i-day-from" data-held={on || undefined}>{onBefore && <button type="button" class="i-btn i-day-before" onClick={onBefore}>{beforeLabel}</button>}{children}<div ref={end} /></div></div>;
+}
+
+/** Part of a day that's folded away: a quiet line that says what's in it, and opens with one press. With a `title`, such as a day's own name, that's what's pressed,
+ *  and the line is under it only while it's shut. What's in it is always on the page, so that it's printed, and a browser that can look in it opens it when it finds something. */
+export function DayFold({ title, label, open, onToggle, children }: Kids & { title?: string; label: string; open: boolean; onToggle: (open: boolean) => void }) {
+  const id = useId(), box = useRef<HTMLDivElement>(null), told = useRef(onToggle); told.current = onToggle;
+  useLayoutEffect(() => { box.current!.toggleAttribute('hidden', !open); if (!open) box.current!.setAttribute('hidden', 'until-found'); }, [open]);
+  useEffect(() => { const e = box.current!, found = () => told.current(true); e.addEventListener('beforematch', found); return () => e.removeEventListener('beforematch', found); }, []);
+  const button = (words: string) => <button type="button" aria-expanded={open} aria-controls={id} aria-describedby={title && !open ? `${id}s` : undefined} onClick={() => onToggle(!open)}><span>{words}</span><Glyph name="down" /></button>;
+  return <div class="i-day-fold"><div class="i-day-fold-h" data-titled={!!title || undefined}>{title ? <h2>{button(title)}</h2> : button(label)}{title && !open && <p id={`${id}s`}>{label}</p>}</div><div class="i-day-fold-in" id={id} ref={box} hidden={!open}>{children}</div></div>;
 }
 
 /* ---- leading out ---- */

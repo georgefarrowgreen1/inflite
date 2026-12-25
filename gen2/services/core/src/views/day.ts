@@ -138,7 +138,7 @@ function taskLine(r: Row, i: ItemOf<'task'>, day: string, look: Look): Moment | 
   // what's late, and what has no date, belongs to today
   if (on !== undefined && on >= look.today ? on !== day : day !== look.today) return null;
   const late = on !== undefined && on < day, detail = lines([why.strong, late ? dueSay(on, day, look) : note || (on && !timed ? onTheDay('Due', day, look) : why.weak)]), actions = [...b.actions, ...(canChange(r, look) ? [patch(i, 'done', 'Done', { done: iso(look.now) })] : [])];
-  return { ...b, ...(timed !== null && !late ? { slot: 'timed', at: iso(timed) } : { slot: 'to-do' }), title: i.title, ...(detail ? { detail } : {}), past: false, actions };
+  return { ...b, ...(on !== undefined ? { due: on } : {}), ...(timed !== null && !late ? { slot: 'timed', at: iso(timed) } : { slot: 'to-do' }), title: i.title, ...(detail ? { detail } : {}), past: false, actions };
 }
 /** What marking it paid does: a bill that comes again moves on to its next day, and one that doesn't is done with. Either way,
  *  what the others owe `by` for a shared one is put down. */
@@ -163,7 +163,7 @@ function moneyLine(r: Row, i: ItemOf<'money'>, day: string, look: Look): Moment 
   }
   // On its day; and today, if it's due tomorrow or up to a fortnight late. (Past that it was paid some other way, or never will be.)
   const now = day === look.today, late = due < day; if (day < look.today || !(due === day || (now && due === addDays(day, 1)) || (now && late && daysFrom(due, day) <= 14))) return repeatsOn(i, due, day, r) ? { ...b, slot: 'all-day', title, detail: onTheDay(is, day, look), past: day < look.today } : null;
-  return { ...b, slot: 'to-do', title, detail: lines([reason(r, i).strong, dueSay(due, day, look, is)])!, past: false, actions: [...b.actions, ...(payable(r, i) && look.spaces.get(r.space)?.edit ? [payAction(i, due, look.now, shortOf(r), { who: look.actor.account, on: look.today })] : [])] };
+  return { ...b, slot: 'to-do', [d.amount > 0 ? 'comes' : 'due']: due, title, detail: lines([reason(r, i).strong, dueSay(due, day, look, is)])!, past: false, actions: [...b.actions, ...(payable(r, i) && look.spaces.get(r.space)?.edit ? [payAction(i, due, look.now, shortOf(r), { who: look.actor.account, on: look.today })] : [])] };
 }
 /** Further on, a repeating bill is still worth seeing on its days. */
 const repeatsOn = (i: ItemOf<'money'>, due: string, day: string, r: Row) => !!i.data.repeat && day > due && nextDay(i.data.repeat, i.data.due!, addDays(day, -1), shortOf(r)) === day;

@@ -11,12 +11,12 @@ import { NeedsConnection } from './state.tsx';
 import { notifyingSaid, useKept, useNotifying } from './you.tsx';
 
 const PAGE = '/settings/notifications';
-/** Its card, or what it's given when there's nothing to say, so that Day never has two at once: <Reaching><Setup on="day" /></Reaching>. Nothing at all until that's known. */
-export function Reaching({ children }: { children?: ComponentChildren }) {
+/** Its card, or what it's given when there's nothing to say, so that Day never has two at once: <Reaching><Setup on="day" /></Reaching>. Nothing at all until that's known. `only`: never its card, for what goes further down. */
+export function Reaching({ children, only }: { children?: ComponentChildren; only?: boolean }) {
   const { data, waiting } = useRoute('push.list', {}, { fresh: 60e3 }), { now } = useNow(), [shut, put] = useKept<Shut>('notices.shut'), [tried, set] = useState(false), it = data && shut !== undefined ? unreached(data, shut, now) : null, bad = !!it;
   // (this browser may have only just been given another sign-in, and puts itself right: that comes first, so that the card doesn't come and go)
-  useEffect(() => { if (!bad || tried) return; let on = true; void load.quietly(() => import('../notices.ts')).then((n) => n.stayOn()).catch(() => {}).then(() => refresh((n) => n === 'push.list')).then(() => { if (on) set(true); }); return () => { on = false; }; }, [bad]);
-  if (waiting || shut === undefined || (bad && !tried)) return null; return it ? <Unreached said={it.said} many={it.many} onShut={() => put(it.shut)} /> : <>{children}</>;
+  useEffect(() => { if (!bad || tried || only) return; let on = true; void load.quietly(() => import('../notices.ts')).then((n) => n.stayOn()).catch(() => {}).then(() => refresh((n) => n === 'push.list')).then(() => { if (on) set(true); }); return () => { on = false; }; }, [bad]);
+  if (waiting || shut === undefined || (bad && !tried)) return null; return it ? only ? null : <Unreached said={it.said} many={it.many} onShut={() => put(it.shut)} /> : <>{children}</>;
 }
 function Unreached({ said, many, onShut }: { said: string; many: boolean; onShut: () => void }) {
   const { state, turn } = useNotifying(), doing = useDoing(), can = state === 'on' || state === 'off' || state === 'lost';

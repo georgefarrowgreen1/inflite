@@ -9,7 +9,8 @@ a { color: var(--link); }
 h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-[hidden] { display: none !important; }
+/* (what a browser may look in and open, a fold of Day, is hidden by the browser itself) */
+[hidden]:not([hidden="until-found"]) { display: none !important; }
 .i-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* frame: places on the left, the list in the middle, the open item on the right; a phone uses the same parts in one column */
