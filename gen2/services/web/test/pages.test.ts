@@ -27,7 +27,7 @@ test('somebody gone from a browser, what it kept of theirs by itself is let go o
   for (const from of ['same-origin', undefined]) assert.deepEqual(await of(from), [204, '"cache"', 'no-store'], from); for (const from of ['cross-site', 'same-site', 'none']) assert.deepEqual(await of(from), [204, null, 'no-store'], from);
 });
 test('the first generation’s Fitness has a page only this app may frame, with nothing loose in it', async () => {
-  const s = stage(), r = await s.go('/frame/fitness'), p = r.headers.get('content-security-policy')!, html = await r.text(); assert.equal(r.status, 200); assert.equal(r.headers.get('x-frame-options'), 'SAMEORIGIN'); assert.match(p, /frame-ancestors 'self'/); assert.match(p, /script-src 'self';/); assert.doesNotMatch(p, /unsafe|\*/); assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)|<style|\sstyle=/);
+  const s = stage(), r = await s.go('/frame/fitness'), p = r.headers.get('content-security-policy')!, html = await r.text(); assert.equal(r.status, 200); assert.equal(r.headers.get('x-frame-options'), 'SAMEORIGIN'); assert.match(p, /frame-ancestors 'self'/); assert.match(p, /script-src 'self';/); assert.match(p, / wss:\/\/fitness\.inflite\.ai\/api\/fitness\/ride-stream[ ;]/, 'riding with others there'); assert.doesNotMatch((await s.go('/')).headers.get('content-security-policy')!, /ride-stream/); assert.doesNotMatch(p, /unsafe|\*/); assert.doesNotMatch(html, /<script(?![^>]*\ssrc=)|<style|\sstyle=/);
   assert.match(r.headers.get('permissions-policy')!, /bluetooth=\(self\)/, 'a trainer is found over Bluetooth'); assert.equal((await s.go('/fitness')).headers.get('x-frame-options'), 'DENY');
 });
 test('what other programs look for', async () => {

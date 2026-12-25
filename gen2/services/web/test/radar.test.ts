@@ -1,6 +1,6 @@
 // The rain map's own folder: how the build makes it, that its address is one the front door keeps for good, and what each file in it may do.
 import { after, test } from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, cpSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join, resolve } from 'node:path';
-import * as build from '../../../tools/build.mjs'; import { stage } from './fake.ts'; import { policyOf, workerPolicy } from '../src/headers.ts';
+import * as build from '../../../tools/build.mjs'; import { OWN, stage } from './fake.ts'; import { policyOf, workerPolicy } from '../src/headers.ts';
 const { radarFiles } = build as unknown as { radarFiles(out: string, o?: { from?: string }): string };
 
 const from = resolve(import.meta.dirname, '../../../packages/radar/src'), tmp = mkdtempSync(join(tmpdir(), 'radar-')); after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -28,5 +28,7 @@ test('the page may ask for all the map needs: its rain, its forecast, its tiles,
   for (const u of ['https://api.rainviewer.com', 'https://api.open-meteo.com', 'https://tiles.openfreemap.org']) { assert.ok(asked.has(u), `it doesn’t ask ${u}`); assert.ok(part('connect-src').includes(u), u); }
   for (const u of ['https://tilecache.rainviewer.com', 'https://tile.openstreetmap.org']) assert.ok(part('img-src').includes(u), u); assert.match(part('worker-src'), /'self'/); assert.doesNotMatch(part('script-src'), /https:/);
   for (const u of asked) if (!/w3\.org|creativecommons|openstreetmap\.org$|openmaptiles|github|leafletjs|maplibre\.org/.test(u)) assert.ok(p.includes(u.replace('{s}.', '')), `the page can’t reach ${u}`);
+  // (and nowhere that nothing asks)
+  for (const u of p.match(/(?:https|wss):\/\/[^\s;]+/g)!.filter((u) => u !== `wss://${new URL(OWN).host}`)) assert.ok(asked.has(u) || u === 'https://tilecache.rainviewer.com', `nothing asks ${u}`);
 });
 test('the first generation’s Fitness still has the map it was made with', () => { assert.equal(policyOf('/weather/vendor/maplibre-gl-worker.mjs'), workerPolicy.map); });

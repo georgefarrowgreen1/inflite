@@ -1,9 +1,9 @@
 // What every answer says about how a browser may use it.
 import { b64std } from './hash.ts';
 
-/** Where Gen 1's screens fetch from by themselves: route weather, maps and prices. Nothing else leaves this origin. */
+/** Where the maps fetch from by themselves: rain, the forecast over it, and the land. Nothing else leaves this origin. */
 const OUT = {
-  connect: ['https://api.open-meteo.com', 'https://air-quality-api.open-meteo.com', 'https://geocoding-api.open-meteo.com', 'https://nominatim.openstreetmap.org', 'https://tiles.openfreemap.org', 'https://api.rainviewer.com', 'wss://streamer.finance.yahoo.com', 'wss://fitness.inflite.ai/api/fitness/ride-stream'],
+  connect: ['https://api.open-meteo.com', 'https://air-quality-api.open-meteo.com', 'https://tiles.openfreemap.org', 'https://api.rainviewer.com'],
   // (the last draws the rain map where a browser has no WebGL)
   img: ['https://tilecache.rainviewer.com', 'https://tiles.openfreemap.org', 'https://tile.openstreetmap.org'],
 };
@@ -41,8 +41,9 @@ export function finish(res: Response, own: string, request: string, cookies: str
 /* ---- the first generation's Fitness ---- */
 // Its styles are for a whole page and its sheets go on that page's body, so it has a page: this one, which only our own app
 // may frame. What's in it is put beside the app by tools/build.mjs, and tools/gen1-frame/host.js says how the two talk.
+// (its own Astra rides with others by a stream at its own address, which nothing else here opens)
 export const fitnessFrame = (own: string) => new Response(`<!DOCTYPE html><html lang="en-GB" data-app="fitness"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Fitness</title><link rel="stylesheet" href="/assets/gen1/app.css"><link rel="stylesheet" href="/assets/gen1/roof/roof.css"><link rel="stylesheet" href="/assets/gen1/frame.css"><script type="module" src="/assets/gen1/host.js"></script></head><body><main id="stage"></main><p class="ifm-say" role="status" aria-live="polite"></p></body></html>`,
-  { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN', 'content-security-policy': pagePolicy(own, { scripts: [], styles: [] }).replace("frame-ancestors 'none'", "frame-ancestors 'self'") } });
+  { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-frame-options': 'SAMEORIGIN', 'content-security-policy': pagePolicy(own, { scripts: [], styles: [] }).replace("frame-ancestors 'none'", "frame-ancestors 'self'").replace("connect-src 'self'", "connect-src 'self' wss://fitness.inflite.ai/api/fitness/ride-stream") } });
 
 /* ---- the mail frame ---- */
 // A message is somebody else's HTML. Mail has already made it safe; here it's also shown in a document of its own with
