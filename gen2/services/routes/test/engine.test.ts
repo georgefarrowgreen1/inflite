@@ -1,7 +1,7 @@
 // The engine on a few roads drawn by hand, where what it ought to do can be seen: what may be ridden, which way, what's told of it, and the map's own format.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Atlas, WrongMap, join, prune, readCell } from '../src/engine/cells.ts'; import { costOf, tagsOf } from '../src/engine/costs.ts'; import { isLost, through, type Through } from '../src/engine/ways.ts'; import { measured, type LonLat } from '../src/lonlat.ts'; import type { Riding } from '../src/roads.ts';
-import { LANE, MAIN, STREET, TRACK, mapOf, net, type Road, type Spot } from './made.ts'; import { atlasFor } from './stand.ts';
+import { ACROSS, Atlas, HIGH, SOUTH, UP, WEST, WIDE, WrongMap, banned, join, prune, readCell } from '../src/engine/cells.ts'; import { TooMany, nearby, open } from '../src/engine/ground.ts'; import { costOf, tagsOf } from '../src/engine/costs.ts'; import { isLost, through, type Through } from '../src/engine/ways.ts'; import { measured, type LonLat } from '../src/lonlat.ts'; import type { Riding } from '../src/roads.ts';
+import { LANE, MAIN, SECOND, STREET, THIRD, TRACK, mapOf, net, type Road, type Spot } from './made.ts'; import { atlasFor } from './stand.ts';
 
 const road: Riding = { by: 'road', rough: false }, K = 111320, X = K * Math.cos(51.45 * Math.PI / 180);
 /** Metres east and north of a place near the corner of four squares, so that a way soon goes from one to another. */
@@ -57,3 +57,20 @@ test('cut down to what can be used, it’s the same map: dead ends go, and every
   assert.ok(cut.roads < all.roads); assert.ok(cut.roads > all.roads / 2); for (const r of [all, cut]) for (let i = 0; i < r.roads; i++) { const t = r.twin[i]!; if (t >= 0) { assert.equal(r.twin[t], i); assert.equal(r.metres[t], r.metres[i]); assert.equal(r.up[t], r.down[i]); } } for (let n = 0; n < cut.nodes; n++) { let ways = 0; for (let i = cut.first[n]!; i < cut.first[n + 1]!; i++) { assert.notEqual(kinds[cut.kind[i]!], TRACK); if (cut.to[i]! >= 0) ways++; } assert.ok(ways >= 1); }
 });
 test('squares used last are kept, and only as many as there’s room for', async () => { const files = net([-.25, 51.375], .3, .16), got: string[] = [], ids = [...files.keys()].filter((n) => n.endsWith('.bin')).map((n) => parseInt(n, 10)), size = files.get(`${ids[0]}.bin`)!.byteLength, a = new Atlas(async (n) => { got.push(n); return files.get(n)?.slice(0) ?? null; }, size * 2.5); await a.cells([ids[0]!]); await a.cells([ids[0]!]); assert.equal(got.length, 1); await a.cells(ids); got.length = 0; await a.cells([ids.at(-1)!]); assert.equal(got.length, 0); await a.cells([ids[0]!]); assert.equal(got.length, 1); a.forget(); await a.cells([ids.at(-1)!]); assert.equal(got.length, 2); });
+
+test('a map that’s too big goes without the streets it only passes, then without its lanes, and never without what’s near a place', async () => {
+  // (four crossings in a line, 24 km from the first to the last, and between each pair a B road, a lane and a street. Another B road goes back, so that no end of it's a dead one)
+  const far = spots([0, 0], [8000, 0], [16000, 0], [24000, 0]), between = (i: number): Road[] => [SECOND, LANE, STREET].map((is, n) => ({ a: i, b: i + 1, is, by: [at(8000 * i + 4000, 100 * n)] })), roads = [...[0, 1, 2].flatMap(between), { a: 3, b: 0, is: SECOND, by: [at(12000, -3000)] }];
+  const atlas = atlasFor(mapOf(far, roads)), places = [at(0, 0)], near = await nearby(atlas, places, road, 250), ids = [...Array(ACROSS * UP).keys()].filter((id) => { const x = id % ACROSS * WIDE + WEST, y = Math.floor(id / ACROSS) * HIGH + SOUTH; return x > -1 && x < .5 && y > 51 && y < 51.7; }), kinds = await atlas.kinds();
+  const has = async (less: 0 | 1 | 2) => { const { r } = await open(atlas, ids, road, near, undefined, false, { places, less }), at: Record<string, number[]> = {}; for (let i = 0; i < r.roads; i++) if (r.to[i]! >= 0 && r.twin[i]! > i) (at[kinds[r.kind[i]!]!] ??= []).push(Math.round(Math.min(r.lon[r.to[i]!]!, r.lon[r.to[r.twin[i]!]!]!) / 1e6 * 100)); return [SECOND, LANE, STREET].map((k) => at[k]?.length ?? 0); };
+  assert.deepEqual(await has(0), [4, 3, 3]); const one = await has(1), two = await has(2); assert.deepEqual(one.slice(0, 2), [4, 3]); assert.ok(one[2]! >= 1 && one[2]! < 3, `${one}`); assert.equal(two[0], 4); assert.ok(two[1]! >= 1 && two[1]! < 3, `${two}`); await assert.rejects(open(atlas, ids, road, near, undefined, false, undefined, 4), TooMany);
+});
+test('there’s no way straight over the water, so it’s round by the bridge, however far that is', async () => {
+  // (two towns 10 km apart, and the only road between them goes 60 km up one side, over, and back)
+  const N = 56, s = spots(...Array.from({ length: N }, (_, i): [number, number] => [0, i * 1000]), ...Array.from({ length: N }, (_, i): [number, number] => [10000, i * 1000])), up = [0, N].flatMap((from) => Array.from({ length: N - 1 }, (_, i): Road => ({ a: from + i, b: from + i + 1, is: THIRD })));
+  const got = await go(s, [...up, { a: N - 1, b: 2 * N - 1, is: MAIN }], [[0, 0], [10000, 0]]); assert.equal(by(s, got).length, 2 * N); assert.ok(Math.abs(measured(got.coords).metres - 120e3) < 400);
+});
+test('each turn that’s banned is, and no other, where there are several at one junction', () => {
+  const s = spots([0, 0], [0, 500], [500, 0], [0, -500], [-500, 0]), roads: Road[] = [1, 2, 3, 4].map((b) => ({ a: 0, b, is: LANE })), no: [number, number][] = [[3, 0], [0, 1], [0, 2], [2, 3]], files = mapOf(s, roads, no), r = join([...files].filter(([n]) => n.endsWith('.bin')).map(([, b]) => readCell(b.slice(0)))), outs = Array.from({ length: r.nodes }, (_, n) => n).find((n) => r.first[n + 1]! - r.first[n]! === 4)!, from = r.first[outs]!;
+  for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) assert.equal(banned(r, from + a, from + b), no.some(([x, y]) => x === a && y === b), `${a} on to ${b}`); assert.equal(banned(r, -1, from), false);
+});
