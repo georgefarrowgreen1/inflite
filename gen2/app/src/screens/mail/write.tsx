@@ -43,8 +43,8 @@ async function inLibrary(id: string): Promise<FileItem> {
 }
 const NOT_HERE = 'That file isn’t on this device, so it needs a connection.';
 
-export function Write({ start, title, inline, onClose, onGone }: { start: Draft; title: string; /** in the conversation it answers */ inline?: boolean; onClose: () => void; onGone: () => void }) {
-  const [d, setD] = useState(start), now = useRef(d); now.current = d; const set = (p: Partial<Draft>) => { now.current = { ...now.current, ...p }; setD(now.current); };
+export function Write({ start, title, inline, onWrite, onClose, onGone }: { start: Draft; title: string; /** in the conversation it answers */ inline?: boolean; /** something's been written */ onWrite?: () => void; onClose: () => void; onGone: () => void }) {
+  const [d, setD] = useState(start), now = useRef(d); now.current = d; const set = (p: Partial<Draft>) => { now.current = { ...now.current, ...p }; setD(now.current); onWrite?.(); };
   const { all: addresses, route: owned, choose } = useOwn(), known = useKnown(), { now: clock, zone } = useNow(), [typed, setTyped] = useState<Record<Kind, string>>({ to: '', cc: '', bcc: '' }), [copies, setCopies] = useState(start.cc.length + start.bcc.length > 0), [wrong, setWrong] = useState<Wrong>({}), [error, setError] = useState(''), [busy, setBusy] = useState(false), [going, draw] = useState<Going[]>([]), ways = useRef(going), [picking, pick] = useState(false), [note, setNote] = useState(''), [binning, setBinning] = useState(false), [chasing, setChasing] = useState(false), [forgot, setForgot] = useState(false), writer = useRef<Writer | null>(null), links = useLinkSheet(writer), over = useRef(false), begun = useRef(start);
   const setGoing = (f: (all: Going[]) => Going[]) => { ways.current = f(ways.current); draw(ways.current); };
   const answering = !!start.reply && start.quote !== 'forward';
@@ -52,7 +52,7 @@ export function Write({ start, title, inline, onClose, onGone }: { start: Draft;
   const mine = addresses.find((a) => sameAddress(a.address, d.from)) ?? addresses[0], signature = signatureOf(mine, owned.data?.signature ?? ''), told = d.chase && Date.parse(d.chase) > clock ? toldSaid(d.chase, clock, zone) : '';
   // (one that waited in the older Mail, on whichever device that was, may have been sent from there since)
   const [went, setWent] = useState(false), there = sentThere.value[d.id] ?? (went ? 'sent' : undefined); useEffect(() => { if (start.older && online.value) void wentThere(start.older).then(setWent, () => {}); }, [start.older, online.value]);
-  const whole = useRef((x: Draft) => x); whole.current = (x) => { const { chase, ...rest } = x; return { ...rest, ...(chase && Date.parse(chase) > Date.now() ? { chase } : {}), from: mine?.address ?? x.from }; };
+  const line = useRef(start.line ?? newId('key')).current, whole = useRef((x: Draft) => x); whole.current = (x) => { const { chase, ...rest } = x; return { ...rest, line, ...(chase && Date.parse(chase) > Date.now() ? { chase } : {}), from: mine?.address ?? x.from }; };
 
   /* kept as it's typed, and once more on leaving */
   const keep = () => { if (over.current || now.current === begun.current) return; begun.current = now.current; if (untouched(now.current) && !now.current.to.length && !now.current.subject.trim()) return; void keepDraft(whole.current(now.current)).then(() => flush()); };
@@ -61,7 +61,7 @@ export function Write({ start, title, inline, onClose, onGone }: { start: Draft;
   useEffect(() => { if (answering || start.to.length) writer.current?.focus(); }, []);
   const held = post.value.some((j) => j.do === 'draft' && j.draft.id === d.id), kept = d === start ? '' : d !== begun.current ? '' : held ? online.value ? 'Saving' : 'Kept on this device until you’re online' : 'Saved in Drafts';
 
-  useInHand(going.some((g) => !g.error));
+  useInHand(going.some((g) => !g.error)); const written = going.length > 0 || Object.values(typed).some(Boolean); useEffect(() => { if (written) onWrite?.(); }, [written]);
 
   /* people */
   const add = (k: Kind, s: string) => { set({ [k]: once([...now.current[k], ...people(s)]) }); setTyped((t) => ({ ...t, [k]: '' })); setWrong((w) => ({ ...w, to: undefined })); };
@@ -100,7 +100,7 @@ export function Write({ start, title, inline, onClose, onGone }: { start: Draft;
     setBusy(true); over.current = true;
     try { if (mine?.state === 'signed-out') throw new Error(`Sign in to ${mine.address} again, then send it.`); await send(whole.current(now.current)); onGone(); } catch (e) { over.current = false; const f = e instanceof Error && e.name === 'Error' ? null : failed(e); if (f?.field === 'to') setWrong({ to: f.message }); else if (f?.field === 'files') setWrong({ files: f.message }); else setError(f?.message ?? (e as Error).message); setBusy(false); }
   }
-  const bin = () => { if (untouched(d) && !going.length && !d.files.length) { over.current = true; if (d !== start || !inline) void binDraft(d.id); onClose(); } else setBinning(true); };
+  const bin = () => { if (untouched(d) && !going.length && !d.files.length) { over.current = true; if (d !== start || !inline) void binDraft(d.id, { was: d.was, line }); onClose(); } else setBinning(true); };
   const from = useMemo(() => addresses.map((a) => ({ value: a.address, label: fromName(a) })), [addresses.map(fromName).join()]);
 
   const state = note && going.length ? note : !online.value ? 'You’re offline. Send it now and it’ll go when you’re back.' : kept || undefined;
@@ -122,7 +122,7 @@ export function Write({ start, title, inline, onClose, onGone }: { start: Draft;
     <WriteFoot note={told ? <>{`You’ll be told ${told} if nobody answers.`}{state && <><br />{state}</>}</> : state}><Button kind="go" onClick={() => { void go(); }} disabled={busy}>{busy ? 'Sending' : 'Send'}</Button><FileButton multiple disabled={!online.value} onPick={files}>Add files</FileButton><Button glyph="library" label="From your Library" disabled={!online.value} onClick={() => pick(true)}>Library</Button></WriteFoot></Stack></div>
     {chasing && <ChaseSheet set={told ? d.chase : undefined} onClose={() => setChasing(false)} onPick={(at) => { set({ chase: at ?? undefined }); setChasing(false); }} />}
     {forgot && <Sheet title="Have you forgotten a file?" onClose={() => setForgot(false)} footer={<><Button onClick={() => { void go(true); }}>Send it anyway</Button><FileButton kind="go" multiple disabled={!online.value} onPick={(all) => { setForgot(false); files(all); }}>Add a file</FileButton></>}><Text>You mention a file, and there isn’t one.</Text>{!online.value && <Text size={2} tone="mut">Adding one needs a connection.</Text>}</Sheet>}
-    {binning && <DeleteSheet n={1} onClose={() => setBinning(false)} onDelete={() => { setBinning(false); over.current = true; for (const g of going) g.stop.abort(); void binDraft(d.id); onClose(); }} />}{picking && <FilePick title="From your Library" own={false} reads most={MOST - total} several={(all) => { pick(false); fromLibrary(all); }} onClose={() => pick(false)} />}{links.sheet}</Stack></DropArea>;
+    {binning && <DeleteSheet n={1} onClose={() => setBinning(false)} onDelete={() => { setBinning(false); over.current = true; for (const g of going) g.stop.abort(); void binDraft(d.id, { was: d.was, line }); onClose(); }} />}{picking && <FilePick title="From your Library" own={false} reads most={MOST - total} several={(all) => { pick(false); fromLibrary(all); }} onClose={() => pick(false)} />}{links.sheet}</Stack></DropArea>;
   const more: MenuItem[] = [{ label: 'Tell me if nobody answers', glyph: 'bell', onPick: () => setChasing(true) }, { label: 'Delete', glyph: 'bin', onPick: bin }];
   return inline ? <Stack gap={3}><Line spread><Text size={4} strong as="h3">{title}</Text><Menu label={`More for ${title}`} items={more} /></Line>{body}</Stack> : <Detail title={title} more={more}>{body}</Detail>;
 }

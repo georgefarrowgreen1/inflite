@@ -139,13 +139,13 @@ export const handlers: Handlers<'mail', Env> = asked<Handlers<'mail', Env>>({
   'mail.thread': open, 'mail.change': change, 'mail.file': file, 'mail.attach': attach,
   'mail.send': async (c) => {
     await staying(c.env.DB, c.mine, [c.body.id]);
-    const { id, leaves } = await sending.send(c.env, c.actor, c.body, +c.now); c.touch(c.mine, 'mail');
+    const { id, leaves, beside } = await sending.send(c.env, c.actor, c.body, +c.now); c.touch(c.mine, 'mail');
     // (prompt, while this is still running; if it's stopped first, the timer sends it within the minute)
-    c.later(new Promise((f) => setTimeout(f, holdOf(c.env) + 50)).then(() => sending.leave(c.env, c.mine, id, Date.now())).catch((e) => broke('leave', e))); return { id, leaves: iso(leaves) };
+    c.later(new Promise((f) => setTimeout(f, holdOf(c.env) + 50)).then(() => sending.leave(c.env, c.mine, id, Date.now())).catch((e) => broke('leave', e))); return { id, leaves: iso(leaves), ...(beside && { beside }) };
   },
   'mail.unsend': async (c) => { const m = await sending.unsend(c.env, c.mine, c.params.id); c.touch(c.mine, 'mail'); return { draft: await shown(c.env, m, (await filesOf(c.env.DB, c.mine, [m.id])).get(m.id)!, true) }; },
   'mail.draft': async (c) => { await staying(c.env.DB, c.mine, [c.params.id]); const r = await sending.draft(c.env, c.actor, c.params.id, c.body, +c.now); c.touch(c.mine, 'mail'); return r; },
-  'mail.draft.remove': async (c) => { await sending.undraft(c.env, c.actor, c.params.id); c.touch(c.mine, 'mail'); return ok; },
+  'mail.draft.remove': async (c) => { await sending.undraft(c.env, c.actor, c.params.id, c.query.was); c.touch(c.mine, 'mail'); return ok; },
 
   'mail.left': async (c) => {
     const { env, mine } = c, [ids, keys] = [c.query.ids, c.query.keys].map((x) => x ? x.split(',') : []) as [string[], string[]];

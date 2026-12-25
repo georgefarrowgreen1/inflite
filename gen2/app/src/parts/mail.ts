@@ -110,7 +110,7 @@ export const manyIn = (m: Letter, own: string[]) => { const a = answerTo(m, own,
 
 /* ---- what's being written ---- */
 export interface Piece { id: string; name: string; mime: string; size: number }
-export interface Draft { id: string; from: string; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; html: string; text: string; reply?: string; quote?: 'none' | 'reply' | 'forward'; files: Piece[]; /** when to say that nobody has answered it */ chase?: string; /** false: without the signature */ sign?: false; /** what the older Mail calls it, when it waited to be sent there. InFlite keeps that itself */ older?: string }
+export interface Draft { id: string; from: string; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; html: string; text: string; reply?: string; quote?: 'none' | 'reply' | 'forward'; files: Piece[]; /** when to say that nobody has answered it */ chase?: string; /** false: without the signature */ sign?: false; /** what the older Mail calls it, when it waited to be sent there. InFlite keeps that itself */ older?: string; /** which version InFlite had when this was written over it: when that was kept. None, for one it hasn't had */ was?: string; /** this piece of writing's own name on this device, which it's followed by (post.ts) */ line?: string }
 export const MOST = 18 * 1024 * 1024;
 export const blank = (id: string, over: Partial<Draft> = {}): Draft => ({ id, from: '', to: [], cc: [], bcc: [], subject: '', html: '', text: '', files: [], ...over });
 /** An answer to a message, or the message passed on: its files go with it then. */
@@ -121,7 +121,7 @@ export function answer(id: string, m: Letter, how: 'reply' | 'all' | 'forward', 
   return blank(id, { from, ...answerTo(m, own, how === 'all'), subject: reSubject(subject), reply: m.id, quote: 'reply' });
 }
 /** One that was kept, taken back, or begun on another device. */
-export const reopened = (m: Letter): Draft => ({ id: m.id, from: m.from.address, to: m.to, cc: m.cc, bcc: m.bcc ?? [], subject: m.subject ?? '', html: m.html ?? '', text: m.text, ...(m.reply ? { reply: m.reply, quote: m.quote ?? 'reply' } : {}), files: m.files, ...(m.chase ? { chase: m.chase } : {}), ...(m.sign === false ? { sign: false as const } : {}), ...(m.older ? { older: m.older } : {}) });
+export const reopened = (m: Letter): Draft => ({ id: m.id, was: m.at, from: m.from.address, to: m.to, cc: m.cc, bcc: m.bcc ?? [], subject: m.subject ?? '', html: m.html ?? '', text: m.text, ...(m.reply ? { reply: m.reply, quote: m.quote ?? 'reply' } : {}), files: m.files, ...(m.chase ? { chase: m.chase } : {}), ...(m.sign === false ? { sign: false as const } : {}), ...(m.older ? { older: m.older } : {}) });
 /** Something to write to, from an address: `mailto:` and a person's Email both come here. */
 export const asked = (id: string, q: Record<string, string>): Draft => blank(id, { to: once(people(q.to ?? '')), cc: once(people(q.cc ?? '')), bcc: once(people(q.bcc ?? '')), subject: plain(q.subject ?? '').slice(0, 500), text: (q.body ?? '').slice(0, 20_000), html: (q.body ?? '').slice(0, 20_000).split('\n').map((l) => `<p>${escaped(l) || '<br>'}</p>`).join('') });
 export const escaped = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -132,7 +132,7 @@ export const untouched = (d: Draft) => !d.text.trim() && !d.files.length && !for
 /** What's sent, or kept. A draft can have half an address in it; that's left on this device. */
 export function bodyOf(d: Draft): BodyOf<'mail.send'> {
   const list = (all: Who[]) => once(all).map((w) => w.address).filter(isAddress);
-  return { id: d.id, ...(d.from ? { from: d.from } : {}), to: list(d.to), cc: list(d.cc), bcc: list(d.bcc), subject: d.subject.slice(0, 500), text: d.text.slice(0, 400_000), ...(formatted(d.html) ? { html: d.html.slice(0, 800_000) } : {}), ...(d.reply ? { reply: d.reply, quote: d.quote ?? 'reply' } : {}), files: d.files.map((f) => f.id), ...(d.chase ? { chase: d.chase } : {}), ...(d.sign === false ? { sign: false } : {}) };
+  return { id: d.id, ...(d.from ? { from: d.from } : {}), to: list(d.to), cc: list(d.cc), bcc: list(d.bcc), subject: d.subject.slice(0, 500), text: d.text.slice(0, 400_000), ...(formatted(d.html) ? { html: d.html.slice(0, 800_000) } : {}), ...(d.reply ? { reply: d.reply, quote: d.quote ?? 'reply' } : {}), files: d.files.map((f) => f.id), ...(d.chase ? { chase: d.chase } : {}), ...(d.sign === false ? { sign: false } : {}), ...(d.was ? { was: d.was } : {}) };
 }
 export interface Wrong { to?: string; files?: string; words?: string }
 /** Why it can't be sent as it is, where it can be put right. Empty when it can. */

@@ -94,7 +94,7 @@ async function gathered(env: Env, a: Actor, message: string, ids: string[], olde
 
 /* ---- keeping it ---- */
 const listed = (l: string[] | undefined): Who[] => [...new Set((l ?? []).map(lower))].map((address) => ({ name: '', address }));
-interface Write { state: 'draft' | 'sending'; body: Body; from: { name: string; address: string; mailbox: string }; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; reply: string | null; refs: string[]; thread: string; messageId: string | null; leaves: number | null; pass: string | null; chase: number | null; sign: number | null; older?: string; files: FileRow[]; ops: Ops }
+interface Write { state: 'draft' | 'sending'; body: Body; from: { name: string; address: string; mailbox: string }; to: Who[]; cc: Who[]; bcc: Who[]; subject: string; reply: string | null; refs: string[]; thread: string; messageId: string | null; leaves: number | null; pass: string | null; chase: number | null; sign: number | null; older?: string; files: FileRow[]; ops: Ops; /** when the one it's written over was kept, if it matters that it's still that one */ over?: number }
 async function put(env: Env, account: string, id: string, w: Write, now: number): Promise<boolean> {
   const db = env.DB, body = keyOf.body(account, id), before = await db.prepare('SELECT body, thread FROM messages WHERE account = ?1 AND id = ?2').bind(account, id).first<{ body: string | null; thread: string }>(), words = w.body.written!, people = [...w.to, ...w.cc, ...w.bcc];
   await env.MAIL.put(body, JSON.stringify(w.body));
@@ -102,8 +102,8 @@ async function put(env: Env, account: string, id: string, w: Write, now: number)
     const [r] = await db.batch([
       db.prepare(`INSERT INTO messages (account, id, thread, mailbox, state, message_id, reply, refs, from_name, from_address, to_json, cc_json, bcc_json, people, subject, preview, at, files, size, body, leaves, pass, chase, sign, older)
         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25) ON CONFLICT (account, id) DO UPDATE SET thread = ?3, mailbox = ?4, state = ?5, message_id = ?6, reply = ?7, refs = ?8, from_name = ?9, from_address = ?10, to_json = ?11, cc_json = ?12, bcc_json = ?13,
-        people = ?14, subject = ?15, preview = ?16, at = ?17, files = ?18, size = ?19, body = ?20, leaves = ?21, pass = ?22, chase = ?23, sign = ?24, older = coalesce(?25, messages.older), claimed = NULL, fetched = NULL, tries = 0, problem = NULL WHERE messages.state IN ('draft', 'failed') RETURNING id`)
-        .bind(account, id, w.thread, w.from.mailbox, w.state, w.messageId, w.reply, w.refs.join(' ') || null, w.from.name, w.from.address, JSON.stringify(w.to), JSON.stringify(w.cc), JSON.stringify(w.bcc), peopleIn([w.from], people), w.subject, snippet(words.text, words.html), now, w.files.length, w.files.reduce((n, f) => n + f.size, words.text.length + (words.html?.length ?? 0)), body, w.leaves, w.pass, w.chase, w.sign, w.older ?? null),
+        people = ?14, subject = ?15, preview = ?16, at = ?17, files = ?18, size = ?19, body = ?20, leaves = ?21, pass = ?22, chase = ?23, sign = ?24, older = coalesce(?25, messages.older), claimed = NULL, fetched = NULL, tries = 0, problem = NULL WHERE messages.state IN ('draft', 'failed') AND (?26 IS NULL OR messages.at = ?26) RETURNING id`)
+        .bind(account, id, w.thread, w.from.mailbox, w.state, w.messageId, w.reply, w.refs.join(' ') || null, w.from.name, w.from.address, JSON.stringify(w.to), JSON.stringify(w.cc), JSON.stringify(w.bcc), peopleIn([w.from], people), w.subject, snippet(words.text, words.html), now, w.files.length, w.files.reduce((n, f) => n + f.size, words.text.length + (words.html?.length ?? 0)), body, w.leaves, w.pass, w.chase, w.sign, w.older ?? null, w.over ?? null),
       ...w.ops(body),
       ...(w.state === 'draft' ? unsaid(db, account, id) : [db.prepare("INSERT INTO threads (account, id, box, at) VALUES (?1, ?2, 'sent', ?3) ON CONFLICT DO NOTHING").bind(account, w.thread, now), ...indexed(db, { account, id, thread: w.thread, people: [w.from, ...people], files: w.files.map((f) => f.name), subject: w.subject, text: words.text || inWords(words.html ?? '') })]),
       ...rethread(db, account, w.thread), ...(before && before.thread !== w.thread ? rethread(db, account, before.thread) : []),
@@ -118,30 +118,52 @@ const gone = (m: Row | null) => m && (m.state === 'sent' || m.state === 'sending
 /** A draft begun in Gen 1's Mail, once it's kept here, goes from there. */
 async function moved(env: Env, a: Actor, id: string) { try { await gen1.removeDraft(env, a, id); } catch (e) { broke('gen1:draft', e); } }
 
+/* ---- two devices ---- */
+const typedIn = (text: string | undefined, html: string | undefined) => (text?.trim() ? text : inWords(html ?? '')).replace(/\r\n?/g, '\n').trim(), left = (m: Row) => m.state === 'sent' || m.state === 'sending';
+/** Whether what's kept is what's being kept again. Of one that's been sent only the words count: nobody would miss the rest. */
+async function alike(env: Env, m: Row, c: Compose): Promise<boolean> {
+  const w = (await bodyOf(env, m)).written; if (typedIn(w?.text, w?.html) !== typedIn(c.text, c.html) || m.subject !== flat(c.subject ?? '')) return false; if (left(m)) return true;
+  const had = (await filesOf(env.DB, m.account, [m.id])).get(m.id)!, ids = [...new Set(c.files)], to = (json: string) => parsed<Who[]>(json, []).map((p) => p.address).join(' '), said = (l: string[] | undefined) => listed(l).map((p) => p.address).join(' '), { chase, sign } = asked(c);
+  return (w?.html ?? '') === (c.html ?? '') && w?.reply === c.reply && w?.quote === c.quote && m.from_address === lower(c.from) && to(m.to_json) === said(c.to) && to(m.cc_json) === said(c.cc) && to(m.bcc_json) === said(c.bcc) && m.chase === chase && m.sign === sign && ids.length === had.length && ids.every((id) => had.some((f) => f.id === id || f.origin === id));
+}
+interface Placed { id: string; /** what's there now */ was: Row | null; beside?: 'changed' | 'sent'; /** the one it was meant to go over */ first: Row | null; same?: boolean }
+/** Where something goes: over the draft it was written from, or beside it if that's been changed since on another device, or sent. Neither's ever lost.
+ *  Its place beside it is named by what's in it, so that asking twice makes one, and what's been done to that one since is left alone too. */
+async function placed(env: Env, account: string, id: string, c: Compose, sends = false): Promise<Placed> {
+  const first = await messageOf(env.DB, account, id), at: Placed = { id, was: first, first }; if (!c.was) return at; const over = Date.parse(c.was);
+  for (;;) {
+    const m = at.was; if (!m || m.state === 'received' || (at.id === id && (left(m) ? sends : m.at === over))) return at; if (await alike(env, m, c)) return { ...at, same: true };
+    at.beside ??= left(m) ? 'sent' : 'changed'; at.id = `msg_${(await hashText(`${account} ${at.id} ${JSON.stringify({ ...c, id: undefined })}`)).slice(0, 32)}`; at.was = await messageOf(env.DB, account, at.id);
+  }
+}
+/** The files that are still here, for one whose other version may have had some taken out: its words are kept without them. */
+const stillHere = async (env: Env, account: string, ids: string[]) => { const { results } = ids.length ? await env.DB.prepare(`SELECT id FROM files WHERE account = ?1 AND id IN (${marks(ids.length, 2)})`).bind(account, ...ids).all<{ id: string }>() : { results: [] }; return ids.filter((id) => gen1.isGen1(id) || results.some((r) => r.id === id)); };
+
 /** When to say nobody's answered, and that there's no signature, as they're kept with it. */
 const asked = (c: Compose) => ({ chase: c.chase ? Date.parse(c.chase) : null, sign: c.sign === false ? 0 : null });
-export async function draft(env: Env, a: Actor, id: string, c: Compose & { older?: string }, now: number): Promise<{ id: string; saved: string }> {
-  good(id); const [was, older] = await Promise.all([messageOf(env.DB, a.account, id), usesGen1(env, a)]), no = gone(was); if (no) throw no; const from1 = gen1.isGen1(id) && !was; if (from1) { if (!older) throw new Refused('not_found'); await gen1.movable(env, a, id); }
-  const native = c.reply ? await messageOf(env.DB, a.account, c.reply) : null, own = await ownHere(env, a, older), address = lower(c.from), mine = own.find((o) => o.address === address), { files, ops } = await gathered(env, a, id, c.files ?? [], older, now);
+export async function draft(env: Env, a: Actor, wanted: string, c: Compose & { older?: string }, now: number, tries = 0): Promise<{ id: string; saved: string; beside?: 'changed' | 'sent' }> {
+  good(wanted); const [{ id, was, beside, first, same }, older] = await Promise.all([placed(env, a.account, wanted, c), usesGen1(env, a)]), no = gone(was); if (no) throw no; if (same) return { id, saved: iso(was!.at), ...(beside && { beside }) }; const from1 = gen1.isGen1(id) && !was; if (from1) { if (!older) throw new Refused('not_found'); await gen1.movable(env, a, id); }
+  const native = c.reply ? await messageOf(env.DB, a.account, c.reply) : null, own = await ownHere(env, a, older), address = lower(c.from), mine = own.find((o) => o.address === address), { files, ops } = await gathered(env, a, id, beside ? await stillHere(env, a.account, c.files ?? []) : c.files ?? [], older, now);
   const kept = await put(env, a.account, id, {
     state: 'draft', body: { text: '', html: '', written: { text: c.text ?? '', ...(c.html ? { html: c.html } : {}), ...(c.reply ? { reply: c.reply } : {}), ...(c.quote ? { quote: c.quote } : {}) } }, from: { name: mine?.name ?? a.name, address, mailbox: mine?.mailbox ?? '' }, to: listed(c.to), cc: listed(c.cc), bcc: listed(c.bcc), subject: flat(c.subject ?? ''),
-    reply: native?.message_id ?? null, refs: [], thread: native && native.state !== 'draft' && c.quote !== 'forward' ? native.thread : id, messageId: null, leaves: null, pass: null, ...asked(c), older: c.older, files, ops,
+    reply: native?.message_id ?? null, refs: [], thread: native && native.state !== 'draft' && c.quote !== 'forward' ? native.thread : id, messageId: null, leaves: null, pass: null, ...asked(c), older: c.older ?? (beside && first?.older || undefined), files, ops, ...(c.was && was ? { over: was.at } : {}),
   }, now);
-  if (!kept) throw new Refused('already_done', 'That’s already been sent.'); if (from1) await moved(env, a, id); return { id, saved: iso(now) };
+  // (changed, or sent, on another device in this same moment: it's looked at again)
+  if (!kept) { if (c.was && tries < 3) return draft(env, a, wanted, c, now, tries + 1); throw new Refused('already_done', 'That’s already been sent.'); } if (from1) await moved(env, a, id); return { id, saved: iso(now), ...(beside && { beside }) };
 }
-export async function undraft(env: Env, a: Actor, id: string): Promise<void> {
-  const db = env.DB, files = (await filesOf(db, a.account, [id])).get(id)!, r = await db.prepare("DELETE FROM messages WHERE account = ?1 AND id = ?2 AND state IN ('draft', 'failed') RETURNING body, thread, word").bind(a.account, id).first<{ body: string | null; thread: string; word: number | null }>();
+export async function undraft(env: Env, a: Actor, id: string, /** the one they meant, by when it was kept */ was?: string): Promise<void> {
+  const db = env.DB, files = (await filesOf(db, a.account, [id])).get(id)!, r = await db.prepare("DELETE FROM messages WHERE account = ?1 AND id = ?2 AND state IN ('draft', 'failed') AND (?3 IS NULL OR at = ?3) RETURNING body, thread, word").bind(a.account, id, was ? Date.parse(was) : null).first<{ body: string | null; thread: string; word: number | null }>();
   if (r) { await db.batch([db.prepare('DELETE FROM files WHERE account = ?1 AND message = ?2').bind(a.account, id), db.prepare('DELETE FROM words WHERE rowid = ?1').bind(r.word), ...rethread(db, a.account, r.thread)]); await binned(env, [r.body, ...files.map((f) => f.key)]); return; }
-  const no = gone(await messageOf(db, a.account, id)); if (no) throw no;
+  const m = await messageOf(db, a.account, id), no = gone(m); if (no) throw no; if (m) throw new Refused('changed_elsewhere', 'That draft was changed on another device, so it’s still in Drafts.');
   if (gen1.isGen1(id) && await usesGen1(env, a)) await gen1.removeDraft(env, a, id).catch((e) => { if (!(e instanceof Refused && e.code === 'not_found')) throw e; });
 }
 
 /* ---- sending it ---- */
 const SENT_THERE = 'The older InFlite has already sent this, so it hasn’t gone again. To send it again, copy it into a new message.';
-export async function send(env: Env, a: Actor, c: BodyOf<'mail.send'>, now: number, /** only the words: no name of ours, signature or layout */ bare = false): Promise<{ id: string; leaves: number }> {
-  const db = env.DB, id = good(c.id ?? newId('msg')), [was, older] = await Promise.all([messageOf(db, a.account, id), usesGen1(env, a)]), no = gone(was); if (no) throw no;
+export async function send(env: Env, a: Actor, c: BodyOf<'mail.send'>, now: number, /** only the words: no name of ours, signature or layout */ bare = false, tries = 0): Promise<{ id: string; leaves: number; beside?: 'changed' | 'sent' }> {
+  const db = env.DB, [{ id, was, beside, first }, older] = await Promise.all([placed(env, a.account, good(c.id ?? newId('msg')), c, true), usesGen1(env, a)]), no = gone(was); if (no) throw no;
   // (it waited in the older Mail too, which may have sent it since. Asked here, it's the same whichever device sends it. While that can't say, it doesn't go)
-  if (was?.older && gen1.hasGen1(env, a) && (await gen1.went(env, a, [was.older])).length) throw new Refused('cannot', SENT_THERE);
+  if (first?.older && gen1.hasGen1(env, a) && (await gen1.went(env, a, [first.older])).length) throw new Refused('cannot', SENT_THERE);
   const from1 = gen1.isGen1(id) && !was; if (from1) { if (!older) throw new Refused('not_found'); await gen1.movable(env, a, id); }
   const seen = new Set<string>(), once = (l: string[]) => listed(l).filter((p) => !seen.has(p.address) && seen.add(p.address)), to = once(c.to), cc = once(c.cc), bcc = once(c.bcc);
   if (!seen.size) throw new Refused('bad_request', 'Add someone to send it to.', { field: 'to' }); if (seen.size > 50) throw new Refused('cannot', 'A message can go to 50 people at most.', { field: 'to' });
@@ -158,9 +180,9 @@ export async function send(env: Env, a: Actor, c: BodyOf<'mail.send'>, now: numb
   const cooked = bare ? { text: typed, html: laidOut(typed) } : f.gen1 ? whole : rich ? { text: whole.text, html: personalMessage('', who, { richHtml: whole.html }).html } : personalMessage(text, who, { quote });
   const thread = reply?.thread ?? id, leaves = now + holdOf(env), kept = await put(env, a.account, id, {
     state: 'sending', body: { ...cooked, written: { text: c.text, ...(rich ? { html: rich } : {}), ...(c.reply ? { reply: c.reply } : {}), ...(c.quote ? { quote: c.quote } : {}) }, ...(f.gen1 && quote && !rich ? { quote: of!.of ? { of: of!.of, mode: under } : quote } : {}) }, from: { name, address: f.address, mailbox: f.mailbox }, to, cc, bcc, subject,
-    reply: reply?.reply ?? null, refs: reply?.refs ?? [], thread, messageId: f.mailbox === 'inflite' || f.gen1 ? null : letterId(f.address), leaves, files, ops, ...asked(c), pass: f.gen1 ? await keep(env.KEEP_KEY, 'gen1', `${a.account} ${id}`, JSON.stringify({ id: a.gen1!.id, cookie: a.gen1!.cookie })) : null,
+    reply: reply?.reply ?? null, refs: reply?.refs ?? [], thread, messageId: f.mailbox === 'inflite' || f.gen1 ? null : letterId(f.address), leaves, files, ops, ...asked(c), ...(beside && first?.older ? { older: first.older } : {}), ...(c.was && was ? { over: was.at } : {}), pass: f.gen1 ? await keep(env.KEEP_KEY, 'gen1', `${a.account} ${id}`, JSON.stringify({ id: a.gen1!.id, cookie: a.gen1!.cookie })) : null,
   }, now);
-  if (!kept) throw new Refused('already_done', 'That’s already been sent.'); if (from1) await moved(env, a, id); return { id, leaves };
+  if (!kept) { if (c.was && tries < 3) return send(env, a, c, now, bare, tries + 1); throw new Refused('already_done', 'That’s already been sent.'); } if (from1) await moved(env, a, id); return { id, leaves, ...(beside && { beside }) };
 }
 /** Takes one back, while it's still here; or one that couldn't be sent. It's a draft again. */
 export async function unsend(env: Env, account: string, id: string): Promise<Row> {
