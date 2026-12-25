@@ -3,13 +3,13 @@
 // the mailbox has moved, what's still arriving there is fetched from here whatever that says, or mail would be lost.
 import { Refused, type Actor } from '@inflite/contract';
 import { hashText, isoOr, type Context, type Handlers } from '@inflite/server';
-import { publish, wantedOf } from '../found.ts';
+import { publish, simple, wantedOf } from '../found.ts';
 import { hasGen1 } from '../gen1box.ts';
 import { known } from '../receive.ts';
 import { DAY, broke, lower, parsed, type Env } from '../env.ts';
 import { goneBack, leftHere, letGo, readBack, returning } from './back.ts';
 import { ASIDE, leftOf, slice } from './carry.ts';
-import { byDay, namesOf, oursFor, replaced, type Findings } from './map.ts';
+import { byDay, leftOut, namesOf, oursFor, replaced, type Findings } from './map.ts';
 import { findingsThere, loudThere } from './read.ts';
 import { crossedOf, follow, holding, kept, keptOf, olderOf, overtaken, type Crossed, type Crossing, type State } from './row.ts';
 import { behind, due, finished, matches, over30, switchOver } from './switch.ts';
@@ -89,9 +89,11 @@ async function crossed(c: Context<'mail.crossed', Env>) {
   // (going back, it's what the older one has that counts)
   const names = async () => namesOf(back ? await findingsThere(o) : await findingsHere(env, account), now, back);
   if (body.part === 'refs') { const all = await names(), from = body.after === undefined ? 0 : all.findIndex((r) => r > body.after!), some = from < 0 ? [] : all.slice(from, from + LOT); return { refs: some, next: from >= 0 && from + LOT < all.length ? some.at(-1)! : null }; }
+  const stays = new Set(back ? [] : body.refs.filter((r) => !replaced(r, now)).map(oursFor).filter((r) => r !== null));
+  if (stays.size) { const { results } = await env.DB.prepare('SELECT id, starts, rule FROM bookings WHERE account = ?1 AND rule IS NOT NULL').bind(account).all<{ id: string; starts: number; rule: string }>(), plain = results.flatMap((b) => { const k = parsed<Parameters<typeof simple>[0] | null>(b.rule, null), rule = k?.w && simple(k) ? leftOut(b, stays, now) : null; return rule ? [env.DB.prepare('UPDATE bookings SET rule = ?3 WHERE account = ?1 AND id = ?2 AND rule = ?4').bind(account, b.id, rule, b.rule)] : []; }); if (plain.length) await env.DB.batch(plain); }
   const zone = (await env.DB.prepare('SELECT zone FROM accounts WHERE account = ?1').bind(account).first<string>('zone')) ?? 'Europe/London', said = await wantedOf(env, account, zone, now), want = said.map((w) => w.item);
   if (!back) {
-    const asked = new Set(body.refs), gone = body.refs.filter((r) => replaced(r, now)), stays = new Set(body.refs.filter((r) => !replaced(r, now)).map(oursFor));
+    const asked = new Set(body.refs), gone = body.refs.filter((r) => replaced(r, now));
     // (a date that's over stays as it was handed over, with all they'd added to it: ours isn't said beside it)
     const over = said.filter((w) => stays.has(w.item.ref)); for (let i = 0; i < over.length; i += 100) await env.DB.batch(await Promise.all(over.slice(i, i + 100).map(async (w) => env.DB.prepare('INSERT INTO told (account, ref, hash, until) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (account, ref) DO UPDATE SET hash = ?3, until = ?4').bind(account, w.item.ref, await hashText(JSON.stringify(w.item)), w.until))));
     return { next: null, items: want.filter((i) => asked.has(i.ref) || byDay(i.ref, now)).slice(0, LOT) as unknown as Record<string, unknown>[], gone };

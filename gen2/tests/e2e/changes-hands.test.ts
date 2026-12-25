@@ -48,7 +48,7 @@ before(async () => { if (!skip) b = await open(); }); after(async () => { await 
 test(`${name}: the page people have open becomes this InFlite, once it’s the only one; and goes back when the address does`, { skip, timeout: 300_000 }, async () => {
   const [c, p] = await arrived(), other = await c.newPage(); await other.goto(HOME); await theirs(other).waitFor(); await p.evaluate(() => { localStorage.setItem('mine', '1'); }); two = true;
   // while another window has it open, nothing changes in either
-  await press(p, 'Look for a new version'); await p.getByText(/There’s another version, \d+\.\d+\.\d+\./).waitFor(); await p.waitForTimeout(5000); assert.ok(await theirs(p).isVisible()); assert.ok(await theirs(other).isVisible()); assert.ok((await kept(p)).includes('today-app-3'));
+  await press(p, 'Look for a new version'); await p.getByText(/There’s another version, InFlite \d+\.\d+\.\d+\./).waitFor(); await p.waitForTimeout(5000); assert.ok(await theirs(p).isVisible()); assert.ok(await theirs(other).isVisible()); assert.ok((await kept(p)).includes('today-app-3'));
   // (it looks again half a minute later)
   await other.close(); await ours(p, { timeout: 90_000 }); await p.getByRole('heading', { level: 1 }).first().waitFor(); assert.equal(new URL(p.url()).origin, HOME); await until('what the first one kept to open from has gone', async () => { const k = await kept(p); return k.some((x) => x.startsWith('inflite2-app-')) && !k.some((x) => /^(inflite-shell-set-|today-app-|roof-)/.test(x)); });
   assert.deepEqual(asked.filter((x) => /^(4\d\d|5\d\d) \/(?!v2\/|api\/)/.test(x)), [], 'everything it asked for was there');

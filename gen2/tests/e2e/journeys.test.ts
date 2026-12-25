@@ -59,7 +59,8 @@ for (const [where, at] of BOTH) test(`an event is made, moved, and put back, on 
   await p.locator('.i-toast').getByRole('button', { name: 'Undo' }).or(pane(p).getByRole('button', { name: 'Undo', exact: true })).first().click(); await until(() => get(it!.id), (x) => x.starts === instantOn(ZONE, day, '18:00')); await pane(p).getByText('18:00', { exact: false }).first().waitFor(); await remove(c.maya, it!.id);
 });
 for (const [where, at] of BOTH) test(`a rule moves a ride out of the rain, Day says why, and Undo puts it back, on ${where}`, { timeout: 60_000 }, async () => {
-  const p = c.maya.device.page, day = addDays(today(), 1), starts = instantOn(ZONE, day, '17:00'), ride = await c.maya.make({ type: 'activity', title: `Gravel ride on ${where}`, starts, data: { sport: 'ride', planned: true, minutes: 45 } } as NewItem); await rules(c.maya); const moved = await get(ride.id); assert.notEqual(moved.starts, starts);
+  // (half an hour, so that there's room for it on her busy Saturday too, when that's tomorrow)
+  const p = c.maya.device.page, day = addDays(today(), 1), starts = instantOn(ZONE, day, '17:00'), ride = await c.maya.make({ type: 'activity', title: `Gravel ride on ${where}`, starts, data: { sport: 'ride', planned: true, minutes: 30 } } as NewItem); await rules(c.maya); const moved = await get(ride.id); assert.notEqual(moved.starts, starts);
   await size(p, at); await go(p, '/'); const on = line(p, day, ride.title); await on.getByText('Moved from 17:00.', { exact: false }).waitFor(); assert.match(await on.innerText(), /Rain/); await on.scrollIntoViewIfNeeded(); await fine(p, at, 'rule-day'); await on.getByRole('link').first().click(); await pane(p).locator('.i-changed').getByRole('button', { name: 'Undo', exact: true }).click();
   await until(() => get(ride.id), (x) => x.starts === starts); await rules(c.maya); assert.equal((await get(ride.id)).starts, starts, 'and it isn’t moved again'); await remove(c.maya, ride.id);
 });

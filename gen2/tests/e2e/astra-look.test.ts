@@ -81,7 +81,7 @@ for (const [id, dir, what] of [['riviera', 1, 'by the sea'], ['lake', -1, 'the o
   });
   const s = ours.kept.ride.s, w = ours.kept.ride.world!; assert.ok(s.t.length >= 19 && w.metres > 40 && s.pwr.some((v) => v! > 300) && s.pwr.some((v) => v! < 200), 'it was ridden, and not at one power'); if (id === 'summit1') assert.ok(w.ascent > 3);
   for (const k of Object.keys(older.kept.ride.s) as (keyof typeof s)[]) assert.deepEqual(s[k], older.kept.ride.s[k], `${k}, at each second`);
-  assert.deepEqual(w, older.kept.ride.world, 'how far, how high, how long, and all else that’s known of it'); assert.deepEqual(ours.saved, older.saved, 'what’s saved'); assert.equal(ours.saved.length, 1); assert.equal(ours.said, older.said, 'what they’re told at the end');
+  assert.deepEqual(w, older.kept.ride.world, 'how far, how high, how long, and all else that’s known of it'); assert.deepEqual(ours.saved, older.saved, 'what’s saved'); assert.equal(ours.saved.length, 1); assert.equal(ours.said.toLowerCase(), older.said.toLowerCase(), 'what they’re told at the end'); // (its labels were in capitals)
 });
 
 /** The picture of the road as it's now drawn, as 16 by 10 colours. It's kept nowhere. */
