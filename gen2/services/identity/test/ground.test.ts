@@ -10,6 +10,13 @@ test('units, quiet hours, kinds turned off and rides: nothing until chosen, kept
   assert.deepEqual((await change({ quiet: '' })).quiet, '', 'none is a choice too'); const back = await change({ units: null, quiet: null, off: [], setup: { shut: false } }); assert.deepEqual([back.units, back.quiet, back.off, back.ride, back.setup], [null, null, [], 'apps', { shut: false }]);
   for (const bad of [{ quiet: '22-07' }, { quiet: '25:00-07:00' }, { off: ['reminder'] }, { off: ['account'] }, { ride: 'some' }, { units: { temp: 'k' } }]) await assert.rejects(change(bad), JSON.stringify(bad));
 });
+test('what Day shows goes with them, and neither it nor the units loses the other', async () => {
+  const w = world(), a = await who(w, await join(w)), change = (body: object) => w.t.ok(a, 'me.change', { body: body as never }), day = { off: ['weather', 'money'], order: ['money', 'whole'] }; assert.deepEqual((await w.t.ok(a, 'me.get')).day, { off: [], order: [] }, 'everything, as it comes');
+  let now = await change({ day }); assert.deepEqual([now.day, now.units], [day, null], 'and they’ve still chosen no units'); now = await change({ units: UNITS }); assert.deepEqual([now.day, now.units], [day, UNITS]);
+  now = await change({ day: { off: ['trips'], order: [] } }); assert.deepEqual([now.day, now.units], [{ off: ['trips'], order: [] }, UNITS]); now = await change({ units: null }); assert.deepEqual([now.day, now.units], [{ off: ['trips'], order: [] }, null]);
+  now = await change({ units: UNITS, day }); assert.deepEqual([now.day, now.units], [day, UNITS], 'both at once'); assert.ok(JSON.stringify(await w.t.ok(system(a.account), 'identity.export')).includes('"off":["weather","money"]'), 'and it’s in their copy');
+  now = await change({ day: { off: [], order: [] } }); assert.deepEqual([now.day, now.units], [{ off: [], order: [] }, UNITS]); for (const bad of [{ off: ['whole'], order: [] }, { off: ['post'], order: [] }, { off: [] }]) await assert.rejects(change({ day: bad }), JSON.stringify(bad));
+});
 test('an address counts as proved once it was proved here, or by the first generation; never for having come with an invitation', async () => {
   const w = world(), p = await join(w), a = await who(w, p), proved = async () => (await w.t.ok(a, 'me.get')).emailProved, set = (sql: string) => w.db.prepare(`UPDATE accounts SET ${sql} WHERE id = ?`).bind(p.id).run(); assert.equal(await proved(), false, 'there’s none');
   await set("email = 'maya@home.example', gen1_made = 1"); assert.equal(await proved(), false, 'only written down'); await set('gen1 = NULL'); assert.equal(await proved(), false); await set('email_own = 1'); assert.equal(await proved(), true); await set('email = NULL'); assert.equal(await proved(), false);

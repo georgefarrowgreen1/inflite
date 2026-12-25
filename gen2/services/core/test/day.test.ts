@@ -77,6 +77,10 @@ test('money that’s to come in comes, and isn’t due or paid', async () => {
   await addAll(env, ada, [comes('Refund', T), comes('Wages', FRI, { repeat: { every: 'month' } }), comes('Deposit', '2026-12-14'), comes('Prize', '2026-12-15', { paid: at(T, '07:00') })]);
   assert.deepEqual(await lines(env), ['all-day / Prize, £50 / Came', 'to-do / Deposit, £50 / Was due on 14 December / [It came]', 'to-do / Refund, £50 / Comes today / [It came]', 'to-do / Wages, £50 / Comes tomorrow / [It came]']); assert.deepEqual(await lines(env, plain, '2027-01-18'), ['all-day / Wages, £50 / Comes']);
 });
+test('a line that’s due, or coming in, has the day as well as the words, whatever its words are', async () => {
+  const env = envWith(); await addAll(env, ada, [{ type: 'task', title: 'Form', data: { due: T, notes: 'Both sides' } }, { type: 'task', title: 'Shelf', data: {} }, { type: 'money', title: 'Gas', data: { kind: 'bill', amount: -1200, currency: 'GBP', due: '2026-12-14' } }, { type: 'money', title: 'Wages', data: { kind: 'bill', amount: 5000, currency: 'GBP', due: FRI } }]);
+  assert.deepEqual((await days(env, plain)).days[0]!.moments.filter((m) => m.slot === 'to-do').map((m) => [m.title.split(',')[0], m.detail, m.due, m.comes]).sort((x, y) => String(x[0]).localeCompare(String(y[0]))), [['Form', 'Both sides', T, undefined], ['Gas', 'Was due on 14 December', '2026-12-14', undefined], ['Shelf', undefined, undefined, undefined], ['Wages', 'Comes tomorrow', undefined, FRI]]);
+});
 test('a bill for the 31st still means the 31st after February', async () => {
   const env = envWith(); let bill = await add(env, ada, { type: 'money', title: 'Rent', data: { kind: 'bill', amount: -90000, currency: 'GBP', due: '2027-01-31', repeat: { every: 'month' } } }) as Extract<Item, { type: 'money' }>; const due: string[] = [];
   for (let i = 0; i < 4; i++) { const on = bill.data.due!, a = (await days(env, plain, on, undefined, at(on, '08:00'))).days[0]!.moments[0]!.actions[0]!; bill = await alter(env, ada, bill.id, a.body as never) as typeof bill; due.push(bill.data.due!); }

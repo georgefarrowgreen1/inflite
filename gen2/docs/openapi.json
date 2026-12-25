@@ -1924,6 +1924,46 @@
            }
           ]
          },
+         "day": {
+          "type": "object",
+          "properties": {
+           "off": {
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "enum": [
+              "weather",
+              "birthdays",
+              "trips",
+              "training",
+              "money",
+              "pigeons"
+             ]
+            }
+           },
+           "order": {
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+             "type": "string",
+             "enum": [
+              "weather",
+              "whole",
+              "birthdays",
+              "trips",
+              "training",
+              "money",
+              "pigeons"
+             ]
+            }
+           }
+          },
+          "required": [
+           "off",
+           "order"
+          ]
+         },
          "setup": {
           "type": "object",
           "properties": {
@@ -2508,6 +2548,50 @@
            "type": "boolean",
            "const": true
           },
+          "day": {
+           "default": {
+            "off": [],
+            "order": []
+           },
+           "type": "object",
+           "properties": {
+            "off": {
+             "maxItems": 7,
+             "type": "array",
+             "items": {
+              "type": "string",
+              "enum": [
+               "weather",
+               "birthdays",
+               "trips",
+               "training",
+               "money",
+               "pigeons"
+              ]
+             }
+            },
+            "order": {
+             "maxItems": 7,
+             "type": "array",
+             "items": {
+              "type": "string",
+              "enum": [
+               "weather",
+               "whole",
+               "birthdays",
+               "trips",
+               "training",
+               "money",
+               "pigeons"
+              ]
+             }
+            }
+           },
+           "required": [
+            "off",
+            "order"
+           ]
+          },
           "setup": {
            "default": {
             "shut": false
@@ -2544,6 +2628,7 @@
           "quiet",
           "off",
           "ride",
+          "day",
           "setup",
           "emailProved"
          ]
@@ -52099,6 +52184,50 @@
       "type": "boolean",
       "const": true
      },
+     "day": {
+      "default": {
+       "off": [],
+       "order": []
+      },
+      "type": "object",
+      "properties": {
+       "off": {
+        "maxItems": 7,
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "weather",
+          "birthdays",
+          "trips",
+          "training",
+          "money",
+          "pigeons"
+         ]
+        }
+       },
+       "order": {
+        "maxItems": 7,
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "weather",
+          "whole",
+          "birthdays",
+          "trips",
+          "training",
+          "money",
+          "pigeons"
+         ]
+        }
+       }
+      },
+      "required": [
+       "off",
+       "order"
+      ]
+     },
      "setup": {
       "default": {
        "shut": false
@@ -52135,6 +52264,7 @@
      "quiet",
      "off",
      "ride",
+     "day",
      "setup",
      "emailProved"
     ]
@@ -52512,6 +52642,16 @@
      "detail": {
       "type": "string",
       "maxLength": 500
+     },
+     "due": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+     },
+     "comes": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
      },
      "source": {
       "type": "string",
