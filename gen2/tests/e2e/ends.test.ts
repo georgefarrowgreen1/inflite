@@ -64,6 +64,15 @@ test('everything still fits a phone with its words twice the size', { timeout: 1
     wrong.push(...(await p.evaluate(() => { const row = document.querySelector<HTMLElement>('.i-parts[data-row]'), w = document.documentElement.clientWidth; if (!row) return []; const fits = (e: Element) => { const r = e.getBoundingClientRect(); return r.left >= -1 && r.right <= w + 1; }, open = row.querySelector('[aria-current]'); return [...fits(row) ? [] : ['the row'], .../^(auto|scroll)$/.test(getComputedStyle(row).overflowX) ? [] : ['by a finger, the rest'], ...open && fits(open) ? [] : ['the open one'], ...[...row.children].filter((a) => { a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return !fits(a); }).map((a) => a.textContent!)]; })).map((x) => `${name}: ${x} can’t be reached`));
   } await p.setViewportSize(WIDE.viewport); assert.deepEqual(wrong, []);
 });
+test('an address with nothing at it says so, and has a way on', { timeout: 60_000 }, async () => {
+  for (const [to, title, why, way] of [
+    ['/people/nope', 'This person isn’t here', /^They may have been removed/, 'Go to People'], ['/list/nope', 'This list isn’t here', /^It may have been removed/, 'Go to Library'], ['/note/nope', 'This note isn’t here', /^It may have been removed/, 'Go to Library'],
+    ['/item/nope', 'This isn’t here', /^It may have been removed/, 'Go to Day'], ['/weather/2026-13-45', 'That day isn’t here', 'Choose one of the days ahead.', 'See the weather'], ['/settings/nope', 'That setting isn’t here', 'They’re all in the list.', 'Go to Settings'],
+  ] as const) { await open(to); await p.getByText(title, { exact: true }).waitFor(); await p.getByText(why).first().waitFor(); await p.getByRole('link', { name: way, exact: true }).first().waitFor(); }
+});
+test('Money with nothing in it offers what somebody could begin with', { timeout: 40_000 }, async () => {
+  const q = c.ada.device.page; await open('/money', q); await q.getByText('Nothing in Money yet').waitFor(); await q.getByRole('button', { name: 'Add a bill', exact: true }).click(); await q.getByRole('dialog').getByText('New bill').waitFor(); await q.keyboard.press('Escape'); await q.getByRole('dialog').waitFor({ state: 'detached' });
+});
 test('with colours the reader’s own, what’s chosen and what can be pressed can still be told', { timeout: 60_000 }, async () => {
   await p.emulateMedia({ forcedColors: 'active' }); for (const [name, to] of PLACES().filter(([n]) => ['day', 'library', 'note', 'list', 'plan', 'fitness', 'money', 'settings', 'rules'].includes(n))) {
     await open(to); if (process.env.SHOTS) await p.screenshot({ path: path(out, `forced-${name}.png`) });
