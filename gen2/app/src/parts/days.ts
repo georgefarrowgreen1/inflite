@@ -76,6 +76,8 @@ export function aheadSaid(d: View): string {
   for (const m of [...d.moments.filter((m) => m.slot === 'timed'), ...d.moments.filter((m) => m.slot !== 'timed')]) { const v = of(m); if (!v) all.push(`${timeOf(m, d.zone)}${nameIn(m)}`); else if (votes.has(v)) { all.push(`${listOf(votes.get(v)!, 'or')} ${m.title.replace(/\?$/, '')}`); votes.delete(v); } }
   const few = all.length > 3 ? 2 : all.length; return listOf([...all.slice(0, few), ...(all.length > few ? [`${all.length - few} more`] : [])]);
 }
+/** Whether a day that's still to come is open before anybody's touched it: when something on it waits for their answer, or it has what's next. */
+export const opensItself = (d: View, next?: string) => d.moments.some((m) => asks(m) || m.id === next);
 /** What a line's own buttons are: everything, for `next`, the one that's on now or next. Any other is opened for what can be done with it, but a to-do
  *  with a time keeps Done, late or not. */
 export const buttonsOf = (m: Pick<Moment, 'id' | 'type' | 'actions'>, next?: string): Moment['actions'] => m.id === next ? m.actions : m.type === 'task' ? m.actions.filter((a) => a.kind === 'done') : [];

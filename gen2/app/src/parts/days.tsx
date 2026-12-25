@@ -7,7 +7,7 @@ import { items, me, useRoute, type Read } from '../data.ts';
 import { at } from '../router.ts';
 import type { AnswerOf } from '@inflite/contract';
 import { act } from './acts.tsx';
-import { ahead, aheadSaid, apart, behind, buttonsOf, daySaid, fewOf, firstOf, freeOf, gathered, isToDo, mondayOf, monthBy, monthTitle, halves, nextOf, over, runName, runsOf, someOf, strip, sumUp, tickOf, tickedHere, weekName, weeksOf, type Free, type Span, type View } from './days.ts';
+import { ahead, aheadSaid, apart, behind, buttonsOf, daySaid, fewOf, firstOf, freeOf, gathered, isToDo, mondayOf, monthBy, monthTitle, halves, nextOf, opensItself, over, runName, runsOf, someOf, strip, sumUp, tickOf, tickedHere, weekName, weeksOf, type Free, type Span, type View } from './days.ts';
 import { useFolds } from './folds.ts';
 import { MomentLine, isOpen } from './item.tsx';
 import { hrefOf, type Moment } from './kinds.ts';
@@ -79,7 +79,7 @@ function ToDos({ of: all, within, title = 'To do', most = fewOf(all.length), id 
 function Runs({ of: s, days, focus, within, next, lead, tail, calm }: { of: Span; days: Shown[]; focus: string; within?: string; next?: string; lead?: boolean; tail?: string; calm?: boolean }) {
   const { today } = useNow(), coming = useComing('diary', 'gen1-calendar', !within), all = runsOf(days, s, focus).map((r) => 'day' in r || r.to !== s.last || !tail ? r : { ...r, to: tail }); if (lead && all[0] && !('day' in all[0])) all.shift();
   return <>{all.map((r) => 'day' in r
-    ? r.day.date === focus ? null : calm && r.day.date > focus && r.day.date !== today ? <DayPart key={r.day.date} day={r.day.date} label={dayName(r.day.date, today)}><Folded id={r.day.date} of={r.day.moments} usual={r.day.moments.some((m) => m.id === next || beside(m))} title={dayName(r.day.date, today)} label={aheadSaid(r.day)}><Moments of={r.day} next={next} /></Folded></DayPart>
+    ? r.day.date === focus ? null : calm && r.day.date > focus && r.day.date !== today ? <DayPart key={r.day.date} day={r.day.date} label={dayName(r.day.date, today)}><Folded id={r.day.date} of={r.day.moments} usual={opensItself(r.day, next) || r.day.moments.some(beside)} title={dayName(r.day.date, today)} label={aheadSaid(r.day)}><Moments of={r.day} next={next} /></Folded></DayPart>
     : <DayPart key={r.day.date} day={r.day.date} label={dayName(r.day.date, today)}><Label>{dayName(r.day.date, today)}</Label>{calm && r.day.date === today ? <Today of={r.day} next={next} /> : <Moments of={r.day} within={within} next={next} />}</DayPart>
     : <DayPart key={r.from} day={r.from} label={runName(r.from, r.to, today)}><Label>{runName(r.from, r.to, today)}</Label><DayNote>{coming ? 'Nothing here yet.' : days.some((d) => d.hid && d.date >= r.from && d.date <= r.to) ? 'Nothing else.' : r.to < today ? 'Nothing was planned.' : 'Nothing planned.'}</DayNote></DayPart>)}</>;
 }

@@ -58,6 +58,9 @@ test('a fold says what’s in it', () => {
   assert.equal(w.alsoSaid(undefined, [one], w.NONE), 'Last day of term'); assert.equal(w.alsoSaid('Dry.', [], w.NONE), 'Dry.'); assert.equal(w.alsoSaid('Dry.', [film, one], { off: [], order: ['money', 'weather'] }), 'Film club £8.99. Dry. Last day of term'); assert.equal(w.nameIn(rent), 'Rent, flat 2 £1,420'); assert.equal(w.nameIn(line('Long ride, 3 hours', '09:00', { type: 'activity' })), 'Long ride');
   const vote = (at: string) => line('Lunch?', at, { id: `itm_v#${at}`, item: 'itm_v' }); assert.equal(d.aheadSaid(view(today, nan, line('Call Nan', '15:30'))), '15:30 Call Nan and Nan’s birthday'); assert.equal(d.aheadSaid(view(today, vote('12:00'), vote('13:00'), film)), '12:00 or 13:00 Lunch and Film club £8.99'); assert.equal(d.aheadSaid(view(today, one, nan, film, line('Call Nan', '15:30'))), '15:30 Call Nan, Last day of term and 2 more');
 });
+test('a day that’s to come is folded, unless it has what’s next or something to answer', () => {
+  const day = view(addDays(today, 1), line('Lunch', '12:00'), line('Shelf')); assert.deepEqual([d.opensItself(day), d.opensItself(day, 'itm_Lunch'), d.opensItself(day, 'itm_else'), d.opensItself(view(today, line('Move the ride', '09:00', { id: 'pln_1' })))], [false, true, false, true]);
+});
 test('the weather in six hours, from now or for a whole day', () => {
   const hours = Array.from({ length: 24 }, (_, i) => ({ time: `${String(i).padStart(2, '0')}:00`, at: new Date(Date.parse(`${today}T00:00:00Z`) + i * 36e5).toISOString(), temp: i, rain: i > 16, label: 'Light rain' })) as never[];
   assert.deepEqual(d.strip(hours, now, true).map((h) => h.time), ['12', '14', '16', '18', '20', '22']); assert.deepEqual(d.strip(hours, now, false).map((h) => h.time), ['07', '10', '13', '16', '19', '22']); assert.deepEqual(d.strip(hours, now, true)[3], { time: '18', temp: 18, rain: true, label: 'light rain' });
