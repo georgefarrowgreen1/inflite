@@ -10,3 +10,4 @@ services/status/public/
 ios/Generated/
 ios/*.xcodeproj/
 ios/Config/Team.xcconfig
+services/routes/.roads*

@@ -8,13 +8,12 @@
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   // No address of its own: only the services bound to it can reach it.
   "workers_dev": false, "preview_urls": false,
-  // InFlite's own cycling router, in the accounts repository: workers/routing
-  "services": [{ "binding": "ROUTER", "service": "inflite-routing", "entrypoint": "RoutingService" }],
-  // Calls to it in a minute: by one account, and by everyone. It's shared with the older InFlite, which has the rest.
-  "ratelimits": [{ "name": "MINE", "namespace_id": "4220", "simple": { "limit": 30, "period": 60 } }, { "name": "CALLS", "namespace_id": "4221", "simple": { "limit": 60, "period": 60 } }],
+  // InFlite's own road map (roads.json says which): tools/roads.mjs puts it there before it's sent. Nobody's sent a file of it, as the Worker's asked first and has no address.
+  "assets": { "directory": ".roads", "binding": "ROADS", "run_worker_first": true, "html_handling": "none", "not_found_handling": "none" },
+  // Searches in a minute, for one account.
+  "ratelimits": [{ "name": "MINE", "namespace_id": "4220", "simple": { "limit": 30, "period": 60 } }],
 
-  // (staging has a practice one, over made-up roads: tools/older/router.mjs. It's sent first, by itself, and docs/staging.md says how)
   "env": { "next": { "name": "inflite2-next-routes", "workers_dev": false, "preview_urls": false,
-    "vars": { "CREDIT": "Made-up roads, for practice." }, "services": [{ "binding": "ROUTER", "service": "inflite2-next-router" }],
-    "ratelimits": [{ "name": "MINE", "namespace_id": "4320", "simple": { "limit": 30, "period": 60 } }, { "name": "CALLS", "namespace_id": "4321", "simple": { "limit": 60, "period": 60 } }] } }
+    "assets": { "directory": ".roads", "binding": "ROADS", "run_worker_first": true, "html_handling": "none", "not_found_handling": "none" },
+    "ratelimits": [{ "name": "MINE", "namespace_id": "4320", "simple": { "limit": 30, "period": 60 } }] } }
 }

@@ -1,15 +1,15 @@
-// 1.0's own checks of how loops are judged (fitroutechoices, fitroutequality), with nothing about them changed.
+// How loops are judged: 1.0's own checks of it (fitroutechoices, fitroutequality), and what's been added since.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { choose, qualityOf, scoreOf, sharedBy, type Loop } from '../src/choose.ts'; import { DEGREE, across, destination, type LonLat } from '../src/lonlat.ts'; import { groundOf, busyOf, roadsOf, rideable, suits, type By, type Feature } from '../src/roads.ts'; import { builtUp, density } from '../src/settlements.ts';
-import { NAMES, drawn, home, loop, type Rows } from './stand.ts';
+import { choose, qualityOf, scoreOf, sharedBy, type Loop } from '../src/choose.ts'; import { DEGREE, across, destination, type LonLat } from '../src/lonlat.ts'; import { groundOf, busyOf, roadsOf, rideable, suits, type By } from '../src/roads.ts'; import { builtUp, density } from '../src/settlements.ts';
+import { home, loop, type Rows } from './stand.ts';
 
-const roads = (rows: Rows, by: By = 'road') => roadsOf(drawn([], rows) as unknown as Feature, by)!, all = (tags: string, by: By = 'road') => roads([[loop.metres, tags]], by);
+const roads = (rows: Rows, by: By = 'road') => roadsOf(rows, by)!, all = (tags: string, by: By = 'road') => roads([[loop.metres, tags]], by);
 const start: LonLat = [.847, 52.682], point = (x: number, y: number): LonLat => [start[0] + x / across(start[1]), start[1] + y / DEGREE, 25], points = (...p: [number, number][]) => p.map(([x, y]) => point(x, y));
 const square = (x: number, y: number, ascent: number | null = 100): Loop => ({ start: [-.3, 51.4], coords: [[0, 0], [x, 0], [x, y], [0, y], [0, 0]].map(([dx, dy]): LonLat => [-.3 + dx! / 70000, 51.4 + dy! / DEGREE]), metres: 10000, ascent, roads: null });
 const corners: [number, number][] = [[0, 0], [10000, 0], [10000, 10000], [0, 10000], [0, 0]], box: LonLat[] = [];
 for (let i = 1; i < corners.length; i++) for (let n = 0; n < 20; n++) box.push(point(corners[i - 1]![0] + (corners[i]![0] - corners[i - 1]![0]) * n / 20, corners[i - 1]![1] + (corners[i]![1] - corners[i - 1]![1]) * n / 20)); box.push(point(0, 0));
 
-test('nothing said of its roads, and nothing that can be read, is not knowing', () => { for (const p of [{}, { messages: null }, { messages: [] }, { messages: ['x'] }, { messages: [['Distance']] }, { messages: [NAMES] }, { messages: [NAMES, null, ['x']] }, null]) assert.equal(roadsOf({ properties: p }, 'road'), null); assert.equal(roadsOf({}, 'road'), null); });
+test('nothing said of its roads is not knowing', () => { for (const rows of [[], [[0, 'highway=primary']], [[NaN, 'highway=primary']]] as Rows[]) assert.equal(roadsOf(rows, 'road'), null); });
 test('unpaved roads are known for what they are; one that doesn’t say stays unknown', () => {
   const x = all('highway=track surface=compacted tracktype=grade2'); assert.equal(x.unpaved, loop.metres); assert.equal(x.path, loop.metres); assert.equal(all('highway=secondary').unknown, loop.metres);
   assert.ok(!rideable(x, { by: 'road', rough: false })); assert.ok(rideable(x, { by: 'road', rough: true })); assert.ok(!rideable(x, { by: 'quiet', rough: false })); assert.ok(rideable(null, { by: 'road', rough: false })); assert.ok(!rideable(null, { by: 'gravel', rough: true }));
@@ -40,7 +40,7 @@ test('what’s offered is really different, and climbing is only named when it�
   const a = square(2500, 2500, 150), again = { ...a, coords: a.coords.toReversed() }, flat = square(-2500, 2500, 60), hill = square(-2500, -2500, 250), want = { metres: 10000, by: 'road' as const }, got = choose([a, again, flat, hill], want);
   assert.equal(got[0]!.name, 'Recommended'); assert.deepEqual(new Set(got.slice(1).map((x) => x.name)), new Set(['Flatter loop', 'More climbing'])); assert.ok(!got.includes(again)); for (const [i, x] of got.entries()) for (const y of got.slice(i + 1)) assert.ok(sharedBy(x, y) <= .65);
   assert.ok(choose([square(2500, 2500, null), square(-2500, 2500, null), square(-2500, -2500, null)], want).every((x) => !/Flatter|climbing/.test(x.name!))); assert.deepEqual(choose([], want), []);
-  const main = { ...a, roads: { ...all('highway=primary surface=asphalt'), total: 100, main: 90, traffic: 80, longestBusy: 0 } }, quiet = { ...a, roads: { ...all('highway=residential surface=asphalt'), total: 100, main: 10 } }; assert.ok(scoreOf(main, want) < scoreOf(quiet, want)); assert.ok(scoreOf(quiet, { ...want, by: 'quiet' }) < scoreOf(main, { ...want, by: 'quiet' }));
+  const main = { ...a, roads: { ...all('highway=primary surface=asphalt'), total: 100, main: 90, traffic: 0, longestBusy: 0 } }, quiet = { ...a, roads: { ...all('highway=residential surface=asphalt'), total: 100, main: 10 } }; const full = { ...main, roads: { ...main.roads, traffic: 80 } }; assert.ok(scoreOf(main, want) < scoreOf(quiet, want)); assert.ok(scoreOf(full, want) > scoreOf(quiet, want), 'not when it’s known to be full of cars'); assert.ok(scoreOf(quiet, { ...want, by: 'quiet' }) < scoreOf(full, { ...want, by: 'quiet' }));
 });
 test('off the road, one in the country comes before one through a city; on it, there’s nothing in it', () => {
   const from: LonLat = [1.18, 52.633], ring = (way: number): LonLat[] => [from, [from[0] + .13 * way, from[1]], [from[0] + .13 * way, 52.658], [from[0], 52.658], from], city = ring(1), country = ring(-1); assert.equal(density(from[0], from[1]), 0); assert.ok(builtUp(city) > 5000); assert.ok(builtUp(country) < 900);

@@ -3,7 +3,7 @@ import { metresBetween, type LonLat } from '../lonlat.ts';
 import type { Riding } from '../roads.ts';
 import { look, type Atlas } from './cells.ts';
 import { draw, type Drawn } from './drawn.ts';
-import { MOST, TooMany, around, nearby, open, put, type Here, type Near } from './ground.ts';
+import { MOST, TooMany, around, farFrom, nearby, open, put, type Here, type Near } from './ground.ts';
 import { Finder, ROUND, about, type On, type Start, type Way } from './search.ts';
 
 /** `road`: there's none near that place. `way`: there's none to it from the one before. */
@@ -52,7 +52,7 @@ export async function through(atlas: Atlas, places: LonLat[], r: Riding, near: n
   }
   return lost;
 }
-/** The map between some places, as wide as asked for or as wide as there's room for. */
+/** The map between some places, as wide as asked for or as wide as there's room for: through the middle of London, that's a few miles. */
 async function room(atlas: Atlas, places: LonLat[], by: Near[][], r: Riding, reach: number): Promise<Here> {
-  for (const part of [1, .5, .25]) { const cells = around(places, Math.max(3e3, reach * part)); if (cells.length > MOST && part > .25) continue; try { return await open(atlas, cells, r, by); } catch (e) { if (!(e instanceof TooMany) || part <= .25) throw e; } } throw new TooMany();
+  const far = farFrom(places); for (const part of [1, .5, .25, .12]) { const most = Math.max(2.5e3, reach * part), cells = around(places, most); if (cells.length > MOST && part > .12) continue; try { return await open(atlas, cells, r, by, part === 1 ? undefined : (lon, lat) => far(lon, lat) < most); } catch (e) { if (!(e instanceof TooMany)) throw e; } } throw new TooMany();
 }

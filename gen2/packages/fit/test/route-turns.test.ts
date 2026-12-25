@@ -1,22 +1,19 @@
-// The router's turns, and following a route: the ways it usually goes wrong.
+// The planner's turns, and following a route: the ways it usually goes wrong.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { begin, step, type Fix, type State } from '../src/route/follow.ts'; import { alongs, apart, at, decode, encode, lengthOf, type Line, type Point } from '../src/route/line.ts'; import { routeOf, wayOf, type RouteWay } from '../src/route/route.ts'; import { turnsOf } from '../src/route/turns.ts';
 
 /** A line from steps east and north, in metres. */
 const HOME: Point = [51.2, -.4], K = 111194.93, put = (e: number, n: number): Point => [HOME[0] + n / K, HOME[1] + e / (K * Math.cos(HOME[0] * Math.PI / 180))], path = (...p: [number, number][]): Line => p.map(([e, n]) => put(e, n));
 
-test('the router’s turns as they’re kept: how far along, which way, and never an exit', () => {
+test('the turns as they’re kept: how far along, and which way', () => {
   const line = path([0, 0], [100, 0], [200, 0], [200, 100], [300, 100], [300, 0], [400, 0]);
-  assert.deepEqual(turnsOf(line, [[0, 14, -3, 100, 99], [1, 1, 0, 100, 0], [2, 2, 0, 100, -90], [3, 5, 0, 100, 90], [4, 7, 0, 100, 90], [5, 4, 0, 100, -90]]), [[0, 'roundabout'], [200, 'left'], [300, 'right'], [400, 'sharp-right'], [500, 'sharp-left']]);
-  assert.deepEqual(turnsOf(line, [[2, 8, 0, 1, 0], [3, 9, 0, 1, 0], [6, 10, 0, 1, 180]], 5000), [[5200, 'slight-left'], [5300, 'slight-right'], [5600, 'back']], 'a leg that begins further on');
-  for (const [n, way] of [[13, 'roundabout'], [11, 'back'], [15, 'back']] as const) assert.deepEqual(turnsOf(line, [[1, n, 0, 0, 271]]), [[100, way]]); for (const n of [0, 12, 16, 19, 99]) assert.deepEqual(turnsOf(line, [[1, n, 0, 0, 0]]), []);
+  assert.deepEqual(turnsOf(line, [[5, 'sharp-left'], [1, 'roundabout'], [2, 'left'], [3, 'right'], [4, 'sharp-right']]), [[100, 'roundabout'], [200, 'left'], [300, 'right'], [400, 'sharp-right'], [500, 'sharp-left']]); assert.deepEqual(turnsOf(line, []), []); assert.deepEqual(turnsOf(line, [[-1, 'left'], [7, 'left'], [NaN, 'left']]), [], 'none that isn’t on it');
 });
 test('one the line turns against is left out, and one it hardly turns at isn’t', () => {
-  const left = path([0, 0], [100, 0], [100, 100]), straight = path([0, 0], [100, 0], [200, 5]); assert.deepEqual(turnsOf(left, [[1, 5, 0, 0, 90]]), [], 'right, where the road goes left'); assert.deepEqual(turnsOf(left, [[1, 9, 0, 0, 20]]), []); assert.equal(turnsOf(left, [[1, 3, 0, 0, -20]]).length, 1); assert.equal(turnsOf(straight, [[1, 5, 0, 0, 90]]).length, 1); assert.equal(turnsOf(left, [[0, 5, 0, 0, 90], [2, 5, 0, 0, 90]]).length, 2, 'at an end there’s nothing to hold it to');
+  const left = path([0, 0], [100, 0], [100, 100]), straight = path([0, 0], [100, 0], [200, 5]); assert.deepEqual(turnsOf(left, [[1, 'right']]), [], 'right, where the road goes left'); assert.deepEqual(turnsOf(left, [[1, 'slight-right']]), []); assert.equal(turnsOf(left, [[1, 'slight-left']]).length, 1); assert.equal(turnsOf(straight, [[1, 'right']]).length, 1); assert.equal(turnsOf(left, [[0, 'right'], [2, 'right']]).length, 2, 'at an end there’s nothing to hold it to'); assert.equal(turnsOf(left, [[1, 'back']]).length, 1);
   // two junctions 4 m apart: 12 m each way sees past the kink between them
-  const kink = path([0, 0], [100, 0], [102, -4], [104, 0], [200, 0]); assert.equal(turnsOf(kink, [[1, 2, 0, 0, -90]]).length, 1);
+  const kink = path([0, 0], [100, 0], [102, -4], [104, 0], [200, 0]); assert.equal(turnsOf(kink, [[1, 'left']]).length, 1);
 });
-test('no turns, or something that isn’t turns, is none', () => { const line = path([0, 0], [100, 0]); for (const x of [undefined, null, 'x', {}, [], [null], [[9, 2]], [[-1, 2]], [[.5, 2]], [['1', 2]], [[1, '2']], [[1]]]) assert.deepEqual(turnsOf(line, x), []); });
 
 /* ---- following ---- */
 const START = Date.parse('2026-07-12T08:00:00Z'); interface Ride { state: State; all: State[]; now: number }

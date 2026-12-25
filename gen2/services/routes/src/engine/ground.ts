@@ -10,19 +10,26 @@ export const MOST = 110;
 export interface Here extends Ground { kinds: string[] }
 /** How far from a line of places the middle of a square can be and still have a corner within `reach` metres of it. */
 const corner = (lat: number) => Math.hypot(WIDE * across(lat), HIGH * DEGREE) / 2;
+/** How far it is from a line through some places, in metres. */
+export function farFrom(line: LonLat[]): (lon: number, lat: number) => number {
+  const k = across(line.reduce((s, p) => s + p[1], 0) / line.length);
+  return (lon, y) => { let best = Infinity; for (let i = Math.min(1, line.length - 1); i < line.length; i++) { const a = line[Math.max(0, i - 1)]!, b = line[i]!, ax = (a[0] - lon) * k, ay = (a[1] - y) * DEGREE, ex = (b[0] - a[0]) * k, ey = (b[1] - a[1]) * DEGREE, q = ex * ex + ey * ey, t = q ? Math.max(0, Math.min(1, -(ax * ex + ay * ey) / q)) : 0; best = Math.min(best, Math.hypot(ax + ex * t, ay + ey * t)); } return best; };
+}
 /** The squares within `reach` metres of a line through some places. */
 export function around(line: LonLat[], reach: number): number[] {
   const lat = line.reduce((s, p) => s + p[1], 0) / line.length, k = across(lat), up = (reach + corner(lat)) / DEGREE, out = (reach + corner(lat)) / k, xs = line.map((p) => p[0]), ys = line.map((p) => p[1]), most = reach + corner(lat);
-  const far = (lon: number, y: number) => { let best = Infinity; for (let i = Math.min(1, line.length - 1); i < line.length; i++) { const a = line[Math.max(0, i - 1)]!, b = line[i]!, ax = (a[0] - lon) * k, ay = (a[1] - y) * DEGREE, ex = (b[0] - a[0]) * k, ey = (b[1] - a[1]) * DEGREE, q = ex * ex + ey * ey, t = q ? Math.max(0, Math.min(1, -(ax * ex + ay * ey) / q)) : 0; best = Math.min(best, Math.hypot(ax + ex * t, ay + ey * t)); } return best; };
+  const far = farFrom(line);
   return cellsIn({ west: Math.min(...xs) - out, east: Math.max(...xs) + out, south: Math.min(...ys) - up, north: Math.max(...ys) + up }, (lon, y) => far(lon, y) <= most);
 }
 /** The map of some squares, whole. For looking round a place. */
 export async function whole(atlas: Atlas, ids: number[], r: Riding): Promise<Here> { const [kinds, cells] = await Promise.all([atlas.kinds(), atlas.cells(ids)]), costs = costsFor(kinds, r); return { ...groundFor(join(cells), costs), kinds }; }
+/** The squares that a place is in or near the edge of. A road that leaves one is only known with the other, and the junction where it does can be this much further off. */
+const ACROSS_AN_EDGE = 1200, about = ([lon, lat]: LonLat, by: number) => { const x = by / across(lat), y = by / DEGREE; return cellsIn({ west: lon - x, east: lon + x, south: lat - y, north: lat + y }); };
 /** The roads near each place, by the numbers their squares have for them. */
 export interface Near extends Omit<On, 'road'> { id: number; road: number; ends: [id: number, node: number][] }
 export async function nearby(atlas: Atlas, places: LonLat[], r: Riding, within: number): Promise<Near[][]> {
   const out: Near[][] = []; for (const p of places) {
-    const g = await whole(atlas, around([p], within), r), { r: map } = g, node = (n: number): [number, number] => { let i = 0; while (map.nodeAt[i + 1]! <= n) i++; return [map.cells[i]!.id, n - map.nodeAt[i]!]; };
+    const g = await whole(atlas, about(p, within + ACROSS_AN_EDGE), r), { r: map } = g, node = (n: number): [number, number] => { let i = 0; while (map.nodeAt[i + 1]! <= n) i++; return [map.cells[i]!.id, n - map.nodeAt[i]!]; };
     out.push(nearest(g, p[0], p[1], within, within).slice(0, 24).map((o) => { const h = homeOf(map, o.road); return { ...o, id: h.id, road: h.road, ends: [node(map.to[o.road]!), node(fromOf(map, o.road))] }; }));
   } return out;
 }

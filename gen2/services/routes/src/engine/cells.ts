@@ -37,10 +37,11 @@ export function cellsIn(b: Box, near: (lon: number, lat: number) => boolean = ()
 
 /** The map, a square at a time, with those used last kept to hand. `load`: null where there's no such square, as in the sea. */
 export class Atlas {
-  #load: (name: string) => Promise<ArrayBuffer | null>; #most: number; #had = new Map<number, Cell | null>(); #bytes = 0; #kinds: Promise<string[]> | undefined;
+  #load: (name: string) => Promise<ArrayBuffer | null>; #most: number; #had = new Map<number, Cell | null>(); #bytes = 0; #kinds: string[] | undefined;
   constructor(load: (name: string) => Promise<ArrayBuffer | null>, most = 20e6) { this.#load = load; this.#most = most; }
   /** What each kind of road is, in the map's own words. */
-  kinds(): Promise<string[]> { return this.#kinds ??= this.#load('kinds.json').then((b) => { if (!b) throw new WrongMap('there’s no map here'); return JSON.parse(new TextDecoder().decode(b)) as string[]; }).catch((e) => { this.#kinds = undefined; throw e; }); }
+  // (what's kept is the answer and never the asking: another request's may end with that request, and then nobody would be told)
+  async kinds(): Promise<string[]> { if (this.#kinds) return this.#kinds; const b = await this.#load('kinds.json'); if (!b) throw new WrongMap('there’s no map here'); return this.#kinds = JSON.parse(new TextDecoder().decode(b)) as string[]; }
   async #cell(id: number): Promise<Cell | null> {
     const had = this.#had.get(id); if (had !== undefined) { this.#had.delete(id); this.#had.set(id, had); return had; } const b = await this.#load(`${id}.bin`), c = b && readCell(b); if (this.#had.has(id)) return c;
     this.#had.set(id, c); this.#bytes += c?.bytes ?? 0; for (const [old, x] of this.#had) { if (this.#bytes <= this.#most) break; this.#had.delete(old); this.#bytes -= x?.bytes ?? 0; } return c;
