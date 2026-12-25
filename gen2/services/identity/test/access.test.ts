@@ -157,6 +157,12 @@ test('ending a device, someone trusted or a recovery key asks for the account ke
     assert.equal((await w.t.ok(a, 'me.get')).has.renew, false); await w.t.ok(a, 'access.end', { params: { id } }); assert.equal((await w.t.ok(a, 'me.get')).has.renew, true, what);
   }
 });
+test('so does ending all the others at once, whoever does it, and it’s kept in what’s happened', async () => {
+  const w = world(), p = await join(w), a = await who(w, p), renew = async (by = a) => (await w.t.ok(by, 'me.get')).has.renew, last = async () => (await w.t.ok(a, 'access.list')).recent[0]!.say;
+  assert.equal((await w.t.ok(a, 'signout.others')).ended, 0); assert.equal(await renew(), false, 'there were none'); assert.match(await last(), /^Joined/);
+  await signIn(w, p.on); assert.equal((await w.t.ok(a, 'signout.others')).ended, 1); assert.equal(await renew(), true); assert.equal(await last(), 'Signed out your other device');
+  const t = await join(w, 'Tom'), ada = await join(w, 'Ada'); await w.db.prepare("UPDATE accounts SET role = 'owner' WHERE id = ?").bind(ada.id).run(); await w.t.ok(await who(w, ada), 'people.end', { params: { id: t.id } }); assert.equal(await renew(await who(w, { cookie: (await signIn(w, t.on)).cookieValue })), true, 'by whoever runs InFlite');
+});
 test('if the first generation can’t be told now, it’s told later', async () => {
   const w = world(), g = w.gen1.add({ authAt: Date.now() }), a = await who(w, await carryOn(w, g)); w.gen1.down = true; await w.t.ok(a, 'access.notme'); assert.equal(g.cookies.size, 1); assert.equal(await count(w, 'owed'), 1); w.gen1.down = false; assert.equal((await sweep(w.env)).owed, 0); assert.equal(g.cookies.size, 0); assert.equal(await count(w, 'owed'), 0);
 });

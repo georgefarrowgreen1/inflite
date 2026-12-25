@@ -4,7 +4,7 @@ import { b64u, faultOf, hashText, iso, newId, same, secret } from '@inflite/serv
 import { begin, checkBox, checkKeys, checkSealed, checkWrap, saveSealed, saveWrap, take } from './ceremonies.ts';
 import { DAY, MIN, homeOf, type Any, type C } from './env.ts';
 import { adoptable, carry, checkGen1, connected, owe, payOwed, type Adopted } from './gen1.ts';
-import { firstIsNext } from './keys.ts';
+import { firstIsNext, toRenew } from './keys.ts';
 import { accountOf, dropCookie, endAsked, endSessions, knownAs, lockedOf, meOf, must, newSession, newTips, noted, parsed, plain, PROVED, sure, taken, warn, whereabouts, type Account, type NewSession, type PasskeyRow, type Post, type SealedOut, type WrapOut } from './store.ts';
 import { checkMade, checkUsed, idOf, toMake, toUse } from './webauthn.ts';
 
@@ -187,7 +187,10 @@ export const signin = {
   /** The older InFlite's own sign-ins go too, since each is a way in here. */
   async 'signout.others'(c: C<'signout.others'>) {
     const db = c.env.DB, a = await accountOf(db, c.actor.account), r = await db.batch<{ id: string }>([...endSessions(db, a.id, 'id <> ?2', c.actor.access), endAsked(db, a.id), ...(a.gen1_made ? [] : endOlder(db, a, c.now.getTime()))]);
-    await afterEnding(c, a); c.touch(a.id, 'account'); return { ended: r[ENDED]!.results.length };
+    const ended = r[ENDED]!.results.length;
+    // (any of them may be the one that's lost, so it's as when one's ended by itself)
+    if (ended) await db.batch([toRenew(db, a.id), noted(db, a.id, `Signed out your other ${ended === 1 ? 'device' : 'devices'}`, c.place, c.now.getTime())]);
+    await afterEnding(c, a); c.touch(a.id, 'account'); return { ended };
   },
 };
 /** Ends every sign-in this account has with the first generation. */
