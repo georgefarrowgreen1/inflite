@@ -1,7 +1,7 @@
 // Days as one timeline: what has happened, what's on now and what's next, for a person's own day or for a space's
 // calendar. Yesterday joins on above when someone scrolls back; the weeks to come arrive as they're reached.
-import type { ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { createContext, type ComponentChildren } from 'preact';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button, Checklist, DayFold, DayNote, DayPart, Days, Field, Label, Line, Month, Now, RoundButton, Row, Rows, Sheet, Stack, Text, Waiting, WeatherStrip } from '@inflite/ui';
 import { items, me, useRoute, type Read } from '../data.ts';
 import { at } from '../router.ts';
@@ -15,6 +15,7 @@ import { useNow } from './now.ts';
 import { useComing } from './on-its-way.tsx';
 import { Failed, MissingSources, Older, Ready } from './state.tsx';
 import { alsoSaid, comes, hidden, kindOfLine, NONE, orderOf, shown, type Shown } from './shows.ts';
+import { useSteady } from './steady.ts';
 import { addDays, dayName, daysFrom, isDay, timeAt, weekdayName } from './words.ts';
 
 type Asked = Read<AnswerOf<'day.get'>>;
@@ -48,14 +49,16 @@ function Also({ of: d, next, now, onChoose }: { of: Shown; next?: string; now: n
     const all = also.filter((m) => (kindOfLine(m) ?? 'whole') === k), due = all.filter((m) => comes(m, today)); return all.length > 0 && <div key={k}>{all.filter((m) => !due.includes(m)).map((m) => <OneLine key={m.id} of={m} zone={d.zone} next={next} />)}{due.length > 0 && <ToDos title="Coming in" of={due} />}</div>;
   })}<Line>{off && <Text size={2} tone="mut">{off}</Text>}{onChoose && choose}</Line></Stack></Folded>;
 }
-const OneLine = ({ of: m, zone, next }: { of: Moment; zone: string; next?: string }) => { const { now } = useNow(); return <MomentLine of={{ ...m, actions: buttonsOf(m, next), past: over(m, now) }} zone={zone} />; };
-/** Today, on Day: what's on now or next, then what's to be dealt with, then the rest of it by the clock. What's over is folded away before it. */
+/** The time that today's set out by, where that's held for whoever's using it. */
+const Clock = createContext<number | undefined>(undefined), useClock = () => { const { now } = useNow(); return useContext(Clock) ?? now; };
+const OneLine = ({ of: m, zone, next }: { of: Moment; zone: string; next?: string }) => { const now = useClock(); return <MomentLine of={{ ...m, actions: buttonsOf(m, next), past: over(m, now) }} zone={zone} />; };
+/** Today, on Day: what's on now and what's about to be, then what's to be dealt with, then the rest of it by the clock. What's over is folded away before it. */
 function Today({ of: d, next }: { of: View; next?: string }) {
-  const { now, today } = useNow(), t = apart(d.moments, now, today), line = (m: Moment) => <OneLine key={m.id} of={m} zone={d.zone} next={next} />, todo = [...t.needs, ...t.any], list = todo.length > 0 && <ToDos key="to-do" id="to-do" of={todo} most={someOf(t.needs.length, t.any.length)} />;
+  const { now, today } = useNow(), t = apart(d.moments, useClock(), today), line = (m: Moment) => <OneLine key={m.id} of={m} zone={d.zone} next={next} />, todo = [...t.needs, ...t.any], list = todo.length > 0 && <ToDos key="to-do" id="to-do" of={todo} most={someOf(t.needs.length, t.any.length)} />;
   // (what's beside the list stays marked in it when it's over, and one by itself is as short as the line that would fold it)
-  const kept = t.early.filter(beside), early = t.early.filter((m) => !kept.includes(m)), one = early.length === 1;
-  return <>{one ? early.map(line) : early.length > 0 && <Folded id="early" of={early} label={`${early.length} earlier today`}>{early.map(line)}</Folded>}{kept.map(line)}<Now key="now">{`Now, ${timeAt(d.zone, now)}`}</Now>{t.on.map(line)}
-    {t.needs.length > 0 ? <>{list}{t.later.length > 0 && <Label>Later today</Label>}{t.later.map(line)}</> : <>{t.later.map(line)}{list}</>}</>;
+  const kept = t.early.filter(beside), early = t.early.filter((m) => !kept.includes(m)), one = early.length === 1, split = t.needs.length > 0;
+  // (all in one list, each by its key: a line that goes from later to now is the same one, in another place)
+  return <>{[!one && early.length > 0 && <Folded key="early" id="early" of={early} label={`${early.length} earlier today`}>{early.map(line)}</Folded>, ...(one ? early : []).map(line), ...kept.map(line), <Now key="now">{`Now, ${timeAt(d.zone, now)}`}</Now>, ...t.on.map(line), split && list, split && t.later.length > 0 && <Label key="later">Later today</Label>, ...t.later.map(line), !split && list].filter(Boolean)}</>;
 }
 /** What there is to do that day at no time in particular, each ticked where it is. A bill's ticked when it's paid, and anything else is opened. */
 function ToDos({ of: all, within, title = 'To do', most = fewOf(all.length), id }: { of: Moment[]; within?: string; title?: string; /** how many show before the rest are asked for */ most?: number; /** what it's kept by as opened, on Day */ id?: string }) {
@@ -94,17 +97,17 @@ export function useShown(on = true): (days: View[]) => Shown[] { const { today }
  *  Give it a `key` that changes with the day, and it starts again there. `calm` is Day's own way with it: what needs somebody first, the rest folded away, and only what they've
  *  chosen to see. `foot` goes after today, and `onChoose` is what changes that choice. */
 export function Timeline({ focus, space, within, head, foot, none, calm, onReading, onChoose }: { calm?: boolean; foot?: ComponentChildren; onChoose?: () => void; focus: string; space?: string; /** its name */ within?: string; head?: ComponentChildren; none: (week: Shown[]) => ComponentChildren; onReading?: (day: string | null) => void }) {
-  const [more, setMore] = useState(0), [back, setBack] = useState(0), [free, setFree] = useState<Record<string, Free>>({}), { now, today } = useNow(), next = ahead(focus, more), was = behind(focus, back), r = useDays(next[0]!, space), after = useDays(next[1]!, space), show = useShown(!!calm), days = r.data && show(r.data.days), folds = useFolds(today);
+  const [more, setMore] = useState(0), [back, setBack] = useState(0), [free, setFree] = useState<Record<string, Free>>({}), { now, today } = useNow(), next = ahead(focus, more), was = behind(focus, back), r = useDays(next[0]!, space), after = useDays(next[1]!, space), show = useShown(!!calm), days = r.data && show(r.data.days), folds = useFolds(today), clock = useSteady(now, !!calm);
   // (the one line with all its buttons, today's or not)
-  const soon = nextOf([...days ?? [], ...after.data ? show(after.data.days) : []], focus, today, now, (m) => !isToDo(m))?.id;
+  const soon = nextOf([...days ?? [], ...after.data ? show(after.data.days) : []], focus, today, clock, (m) => !isToDo(m))?.id;
   const day = days?.find((d) => d.date === focus), hours = !space && day?.weather ? strip(day.weather.hours, now, focus === today) : [], first = { ...next[0]!, first: addDays(focus, 1) }, known = next.map((s, i) => i ? free[s.from] : days && freeOf(days, first)), ready = known.at(-1) !== undefined, idle = more > 0 && known.slice(-2).every((f, i) => f?.to === next.slice(-2)[i]!.last);
   // (days with nothing on them are said once, however many stretches they run across)
   const tail = (i: number) => { let to: string | undefined; for (let n = i + 1; known[n - 1]?.end && known[n]?.to; n++) { to = known[n]!.to; if (to !== next[n]!.last) break; } return to; };
   const heard = (from: string, is: Free) => setFree((x) => ({ ...x, [from]: is })), on = () => setMore(more + 1);
-  return <Days beforeLabel="Show the days before" onBefore={() => setBack(back + 1)} onAfter={ready && !idle ? on : undefined} onReading={onReading} before={was.length ? was.map((s) => <Stretch key={`${s.from}-${s.last}`} of={s} focus={focus} space={space} within={within} calm={calm} />) : undefined}>
-    {head}<Ready of={r} what={focus === today ? 'Your day' : 'That day'} lines={5}>{(d) => calm && !folds.ready ? <Waiting lines={5} /> : <><Stack gap={3}>{calm && focus === today ? day && <Also of={day} next={soon} now={now} onChoose={onChoose} /> : hours.length > 0 && <WeatherStrip hours={hours} label={`${day!.weather!.place}, hour by hour. ${day!.weather!.say}`} />}{focus === today && <MissingSources all={d.missing} />}</Stack>
+  return <Clock.Provider value={calm ? clock : undefined}><Days beforeLabel="Show the days before" onBefore={() => setBack(back + 1)} onAfter={ready && !idle ? on : undefined} onReading={onReading} before={was.length ? was.map((s) => <Stretch key={`${s.from}-${s.last}`} of={s} focus={focus} space={space} within={within} calm={calm} />) : undefined}>
+    {head}<Ready of={r} what={focus === today ? 'Your day' : 'That day'} lines={5}>{(d) => calm && !folds.ready ? <Waiting lines={5} /> : <><Stack gap={3}>{calm && focus === today ? day && <Also of={day} next={soon} now={clock} onChoose={onChoose} /> : hours.length > 0 && <WeatherStrip hours={hours} label={`${day!.weather!.place}, hour by hour. ${day!.weather!.say}`} />}{focus === today && <MissingSources all={d.missing} />}</Stack>
       {day && (day.moments.length ? <DayPart day={focus} label={dayName(focus, today)}>{calm && focus === today ? <Today of={day} next={soon} /> : <Moments of={day} within={within} next={soon} />}</DayPart> : none(days!))}{foot}<Runs of={first} days={days!} focus={focus} within={within} next={soon} tail={tail(0)} calm={calm} />
-      {next.slice(1).map((s, i) => <Stretch key={s.from} of={s} focus={focus} space={space} within={within} next={soon} lead={known[i]?.end} tail={tail(i + 1)} calm={calm} onHeard={heard} />)}{idle && ready && <Line><Button onClick={on}>Show more</Button></Line>}</>}</Ready></Days>;
+      {next.slice(1).map((s, i) => <Stretch key={s.from} of={s} focus={focus} space={space} within={within} next={soon} lead={known[i]?.end} tail={tail(i + 1)} calm={calm} onHeard={heard} />)}{idle && ready && <Line><Button onClick={on}>Show more</Button></Line>}</>}</Ready></Days></Clock.Provider>;
 }
 
 /* ---- a week or a month at a glance, to plan from ---- */
