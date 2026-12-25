@@ -25,29 +25,33 @@ const Head = ({ f, detail }: { f: Fitness | undefined; detail?: string }) => <Ti
 
 const ASKS: Record<Step, string> = { for: 'What’s it for?', when: 'When can you train?', now: 'Where are you now?', numbers: 'What can you hold for an hour?', lean: 'What should it lean towards?', see: 'See it' };
 function Making({ f, races, had, again }: { f: Fitness; races: Race[]; had: PlanDraft | null; again: () => Promise<void> }) {
-  const { today, zone, now } = useNow(), [id, another] = useState(raceId), anew = () => newDraft(f, races, { today, now: Date.now(), id }), /* (until something's answered it goes by what InFlite says, which may still be on its way) */ [begun, put] = useState(had), mine = begun ?? anew(), lacks = mine.on === 'see' && lacking(mine, today), d = lacks ? { ...mine, on: lacks } : mine, [old, seen] = useState(!!had), [tried, trying] = useState(false), doing = useDoing(), done = useRef(false), was = useRef(d.on), raced = useRef<{ id: string; had: Race | undefined; revision: number } | null>(null);
+  const { today, zone, now } = useNow(), [id, another] = useState(raceId), anew = () => newDraft(f, races, { today, now: Date.now(), id }), /* (until something's answered it goes by what InFlite says, which may still be on its way) */ [begun, put] = useState(had), mine = begun ?? anew(), lacks = mine.on === 'see' && lacking(mine, today), d = lacks ? { ...mine, on: lacks } : mine, [old, seen] = useState(!!had), [tried, trying] = useState(false), doing = useDoing(), done = useRef(false), was = useRef(d.on), raced = useRef<{ id: string; had: Race | undefined; revision: number } | null>(null), gave = useRef<{ numbers: string[]; clear: boolean }>({ numbers: [], clear: false });
   const hold = (x: PlanDraft | null) => { void kept.set(KEPT, x ?? undefined); }, set = (p: Partial<PlanDraft>) => { const x = { ...d, ...p, at: Date.now() }; put(x); hold(x); }, to = (on: Step) => { trying(false); seen(false); doing.clear(); set({ on, been: d.been || on === 'see' }); };
   // (each question starts at its top, and when Next has gone the cursor goes to the page it was on)
   useLayoutEffect(() => { if (was.current === d.on) return; was.current = d.on; scrollTo(0, 0); const main = document.querySelector<HTMLElement>('#main'), on = document.activeElement; main?.parentElement?.scrollTo(0, 0); if (!on || on === document.body) main?.focus({ preventScroll: true }); }, [d.on]);
   const change = changing(f.settings, today), clash = !done.current && elsewhere(d, f.settings), seeing = d.on === 'see' && !clash, preview = usePreview(seeing ? settingsOf(d, today) : null), wrong = wrongIn(d, d.on, today), next = after(d, d.on), back = before(d, d.on), answers = answersOf(d, today);
   const onward = () => { if (Object.keys(wrong).length) { trying(true); return; } to(d.been ? 'see' : next ?? 'see'); }, afresh = () => { hold(null); put(null); another(raceId()); seen(false); trying(false); };
   const race = async (x: PlanDraft) => { const r = raceBody(x, races, zone); if (!r) return; const { race: is } = await call('races.set', { params: { id: r.id }, body: r.body }); raced.current = { id: r.id, had: raced.current?.id === r.id ? raced.current.had : races.find((o) => o.id === r.id), revision: is.revision }; };
-  /** The plan as it was, and the race with it: a plan goes by both. */
+  /** All of it as it was: their numbers, the plan, and the race it's for. Each is the same done twice, so one that's stopped half way can be pressed again. A first plan leaves nothing: what it put today goes too, unless today had something already. */
   const undo = async () => {
-    const { settings: s } = f, r = raced.current; if (r) await (r.had ? call('races.set', { params: { id: r.id }, body: raceAs(r.had, r.revision) }) : call('races.remove', { params: { id: r.id } }));
-    const { version } = await call('fitness.get', {}); await call('fitness.set', { body: { version, settings: { plan: s.plan, days: s.days, level: s.level, aim: s.aim, mode: s.mode, run: s.run, swim: s.swim } } }); void refresh((_, service) => service === 'core'); say('Your plan is as it was');
+    const { settings: s } = f, r = raced.current, gone = (...codes: string[]) => (e: unknown) => { if (!codes.includes(failed(e).code)) throw e; };
+    // (a number they've changed again since stays as they've put it)
+    for (const id of gave.current.numbers) await call('journal.undo', { params: { id } }).catch(gone('cannot', 'already_done', 'not_found'));
+    const { version } = await call('fitness.get', {}); await call('fitness.set', { body: { version, settings: { plan: s.plan, days: s.days, level: s.level, aim: s.aim, mode: s.mode, run: s.run, swim: s.swim }, ...(gave.current.clear ? { clear: true } : {}) } });
+    if (r) await (r.had ? call('races.set', { params: { id: r.id }, body: raceAs(r.had, r.revision) }).then(({ race }) => { r.revision = race.revision; }) : call('races.remove', { params: { id: r.id } }).catch(gone('not_found')));
+    void refresh((_, service) => service === 'core'); say(change ? 'Your plan is as it was' : 'Your plan’s been taken out');
   };
   const save = async () => {
     const got = await doing.run(async () => {
       // (looked at before anything's kept: if their plan is another by now they're asked first. Anything else of theirs may have changed)
-      let at = await call('fitness.get', {}); if (elsewhere(d, at.settings)) return false;
-      for (const { what, value } of numbersOf(d)) await call('fitness.number.set', { params: { what, day: today }, body: { value } });
+      let at = await call('fitness.get', {}); if (elsewhere(d, at.settings)) return false; gave.current.clear = !change && !at.today.session;
+      for (const { what, value } of numbersOf(d)) { const { journal } = await call('fitness.number.set', { params: { what, day: today }, body: { value } }); if (journal) gave.current.numbers.push(journal); }
       // (a race that has been taken out since goes in again as another, which its old id can't be)
       await race(d).catch((e: unknown) => { if (failed(e).code !== 'not_found') throw e; const x = { ...d, race: { ...d.race, id: raceId() } }; put(x); hold(x); return race(x); });
       const settings = settingsOf(d, today), keep = () => call('fitness.set', { body: { version: at.version, settings } }); try { await keep(); } catch (e) { if (failed(e).code !== 'changed_elsewhere') throw e; at = await call('fitness.get', {}); if (elsewhere(d, at.settings)) return false; await keep(); } return true;
     });
     if (!got.ok || !got.got) { await again(); return; } done.current = true; hold(null); void refresh((_, service) => service === 'core');
-    if (change) say('Your plan is changed', () => { void undo().catch((e: unknown) => say(failed(e).message)); }); else say(d.is === 'follow' && d.follow.from > today ? `Your plan starts on ${weekdayName(d.follow.from)} ${dateName(d.follow.from, today)}` : 'Your plan is ready'); go('/fitness/plan', { replace: true });
+    const takeBack = () => { void undo().catch((e: unknown) => say(failed(e).message, takeBack, 'Try again')); }; say(change ? 'Your plan is changed' : d.is === 'follow' && d.follow.from > today ? `Your plan starts on ${weekdayName(d.follow.from)} ${dateName(d.follow.from, today)}` : 'Your plan is ready', takeBack); go('/fitness/plan', { replace: true });
   };
   if (clash) return <Stack gap={4}><Head f={f} /><Clash f={f} races={races} mine={d} today={today} onKeep={afresh} onMine={() => { const x = anew(); set({ base: x.base, since: x.since, on: 'see', been: true }); }} /></Stack>;
   const p = { d, set, wrong: tried || lacks ? wrong : {}, today, races };

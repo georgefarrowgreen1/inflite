@@ -5,7 +5,7 @@ import { Button, Checklist, Door, Line, Stack, Text, Title } from '@inflite/ui';
 import { call, confirmThen, load, me, online, refresh, useRoute } from '../data.ts'; import type { ScreenProps } from '../router.ts';
 import { Me } from '../parts/me.tsx'; import { actOf, firstOf, needsYou, safeSaid, stepsOf, type Move } from '../parts/moved.ts';
 import { Opening, Sent, useFree, useHome, useRoom, type Fetch } from '../parts/rooms.tsx'; import { Failed, NeedsConnection } from '../parts/state.tsx'; import { Trouble, useDoing } from '../parts/doing.tsx';
-import { files } from './astra/files.ts';
+import { useOpened } from '../parts/tip.tsx'; import { files } from './astra/files.ts';
 
 const OLDER: Fetch = () => load.quietly(() => import('./fitness/older/fitness.tsx')), FRONT: Fetch = () => load.quietly(() => import('./astra/home.tsx')), ride: Fetch = () => load.quietly(() => import('./astra/ride.tsx'));
 /** By what the address says it `is` (router.ts). */
@@ -34,6 +34,7 @@ export default function Astra(p: ScreenProps) {
   const moves = useRoute('moves.list', old ? {} : null, { fresh: 60e3 }), of = moves.data?.moves.find((m) => m.id === 'astra'), wants = old && of && of.state !== 'returning' && !(later.value === who && of.state !== 'moved') ? of : null;
   // What's on this screen for them already, which nothing that's only being asked takes away: the older one may have a ride going in it, and so what there'd be in its place waits for that as well
   const shown = useRef<{ who: string; frame: boolean } | null>(null), was = shown.current?.who === who && old ? shown.current : null, asking = useOpening(old), wait = !was && (asking || old && moves.waiting), free = useFree(!!was?.frame && !!wants), move = was?.frame && !free ? null : wants, older = useRoom(old && !wait && !move ? OLDER : null);
+  useOpened('astra', here && !!is);
   // (with no connection there's nothing on it yet, so that whoever's new still has only the new one once there is)
   shown.current = old && !wait && (was || online.value) ? { who, frame: !move && !!older.room } : null;
   // (the move's own answer is what says it's here now, a moment before the rest of Astra's does)

@@ -1,6 +1,6 @@
 // What someone chooses about how InFlite reads and tells them things, kept with their account; and that all of it is in
 // their copy and goes when they do.
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { routes } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
+import { mock, test } from 'node:test'; import assert from 'node:assert/strict'; import { routes } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
 import { carryOn, join, who, world } from './support/people.ts';
 const UNITS = { temp: 'f', speed: 'mph', rain: 'mm', distance: 'mi', pressure: 'hpa' }, system = (account: string) => testActor({ account, via: 'system', access: '', fresh: false });
 
@@ -40,4 +40,15 @@ test('what they chose, told us and were known by is in their copy, and goes with
   for (const [id, by, about, words] of [['r1', maya.id, null, 'It stopped'], ['r2', tom.id, maya.id, 'About Maya']] as const) await run("INSERT INTO reports (id, code, kind, by, about, words, at) VALUES (?, 'IF-P-0001', 'person', ?, ?, ?, 1)", id, by, about, words);
   const copy = JSON.stringify(await w.t.ok(system(maya.id), 'identity.export')); for (const s of ['"temp":"f"', '22:00-07:00', '"off":["mail"]', '"ride":"apps"', 'maya.new@', 'maya.old@', 'It stopped']) assert.ok(copy.includes(s), s); for (const s of ['c0de', 'h45h', 'About Maya']) assert.ok(!copy.includes(s), s);
   await w.t.ok(system(maya.id), 'identity.remove'); for (const t of ['email_changes', 'email_undos']) assert.equal(await w.row(`SELECT * FROM ${t}`), null, t); assert.deepEqual((await w.db.prepare('SELECT id, by, about FROM reports ORDER BY id').all()).results, [{ id: 'r1', by: null, about: null }, { id: 'r2', by: tom.id, about: null }]);
+});
+test('a tip waits in each place for somebody new: for the first day they open it, until it’s put away, and never for anyone who was here before', async (t) => {
+  const DAY = 864e5; mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-26T22:30:00Z') }); t.after(() => mock.timers.reset());
+  const w = world(), p = await join(w), a = await who(w, p), tips = async () => (await w.t.ok(a, 'me.get')).tips, tip = async (of: string, is: string) => (await w.t.ok(a, 'me.change', { body: { tip: { of, is } } as never })).tips, row = () => w.db.prepare("SELECT COUNT(*) AS n FROM settings WHERE k LIKE 'tips:%'").first<number>('n');
+  assert.deepEqual(await tips(), ['mail', 'money', 'astra']); assert.deepEqual(await tip('mail', 'opened'), ['mail', 'money', 'astra'], 'it’s there all that day'); assert.deepEqual(await tip('money', 'away'), ['mail', 'astra']); assert.deepEqual(await tip('money', 'opened'), ['mail', 'astra'], 'put away is for good');
+  mock.timers.setTime(Date.now() + DAY); assert.deepEqual(await tips(), ['astra'], 'they’ve used Mail before today'); assert.deepEqual(await tip('mail', 'opened'), ['astra']); mock.timers.setTime(Date.now() + 40 * DAY); assert.deepEqual(await tip('astra', 'opened'), ['astra'], 'whenever that first day is');
+  assert.equal((await w.t.ok(a, 'me.change', { body: { name: 'Maya' } })).tips?.length, 1, 'and nothing else changes them'); await assert.rejects(tip('weather', 'opened'));
+  // (no telling what somebody had used before there were any)
+  await w.db.prepare("DELETE FROM settings WHERE k LIKE 'tips:%'").run(); assert.equal(await tips(), undefined); assert.equal(await tip('mail', 'opened'), undefined); assert.equal(await row(), 0);
+  const v = world(), older = await who(v, await carryOn(v, v.gen1.add({ authAt: Date.now() }))); assert.equal((await v.t.ok(older, 'me.get')).tips, undefined);
+  const q = await join(w, 'Tom'); assert.equal(await row(), 1); await w.t.ok(system(q.id), 'identity.remove'); assert.equal(await row(), 0, 'and they go with the account');
 });

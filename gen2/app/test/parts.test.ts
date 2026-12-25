@@ -59,7 +59,7 @@ const space = (id: string, role: Space['role'], names: string[], kind: Space['ki
 test('who can see it, and who may change it', () => {
   const all = [space('spc_h', 'owner', ['Maya Okafor', 'Tom Reyes']), space('spc_c', 'view', ['Maya', 'Ada', 'Tom', 'Uma', 'Vic'], 'group')];
   assert.equal(whoSees('spc_h', all, 'acc_m'), 'You and Tom'); assert.equal(whoSees('spc_c', all, 'acc_m'), 'You and 4 others in Ride club'); assert.equal(whoSees('me', all, 'acc_m'), 'Only you');
-  assert.equal(whyNot({ space: 'spc_h' }, all), null); assert.match(whyNot({ space: 'spc_c' }, all)!, /look at what’s in Ride club/); assert.match(whyNot({ space: 'me', readonly: true }, all)!, /doesn’t take changes/); assert.equal(mayEditIn('spc_new', all), false, 'not until it’s known'); assert.deepEqual(writable(all).map((s) => s.id), ['spc_h']);
+  assert.equal(whyNot({ space: 'spc_h' }, all), null); assert.match(whyNot({ space: 'spc_c' }, all)!, /look at what’s in Ride club/); assert.match(whyNot({ space: 'me', readonly: true }, all)!, /can’t be changed here/); assert.equal(mayEditIn('spc_new', all), false, 'not until it’s known'); assert.deepEqual(writable(all).map((s) => s.id), ['spc_h']);
   assert.match(keptAs({ space: 'me', sealed: true }, all, 'acc_m'), /^Sealed/); assert.equal(keptAs({ space: 'spc_h' }, all, 'acc_m'), 'Shared. You and Tom can see it.');
 });
 test('two with the same first name are told apart wherever a space names them', () => {

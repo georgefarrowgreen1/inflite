@@ -5,7 +5,7 @@ import { begin, checkBox, checkKeys, checkSealed, checkWrap, saveSealed, saveWra
 import { DAY, MIN, homeOf, type Any, type C } from './env.ts';
 import { adoptable, carry, checkGen1, connected, owe, payOwed, type Adopted } from './gen1.ts';
 import { firstIsNext } from './keys.ts';
-import { accountOf, dropCookie, endAsked, endSessions, knownAs, lockedOf, meOf, must, newSession, noted, parsed, plain, PROVED, sure, taken, warn, whereabouts, type Account, type NewSession, type PasskeyRow, type Post, type SealedOut, type WrapOut } from './store.ts';
+import { accountOf, dropCookie, endAsked, endSessions, knownAs, lockedOf, meOf, must, newSession, newTips, noted, parsed, plain, PROVED, sure, taken, warn, whereabouts, type Account, type NewSession, type PasskeyRow, type Post, type SealedOut, type WrapOut } from './store.ts';
 import { checkMade, checkUsed, idOf, toMake, toUse } from './webauthn.ts';
 
 const AGAIN = 'Someone else got there first. Try again.';
@@ -106,7 +106,7 @@ export const join = {
         db.prepare('INSERT INTO accounts (id, name, known, role, email, zone, epoch, box, sign, gen1, gen1_made, gen1_wanted, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7, ?8, ?9, ?10, ?10, ?11)').bind(a, d.name, knownAs(d.name), i.role, i.email, zone, b.keys.box, b.keys.sign, gen1, Number(!!gen1), now),
         db.prepare('INSERT INTO passkeys (id, account, key, alg, count, rp, label, created, used) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)').bind(p.id, a, p.key, p.alg, p.count, p.rp, plain(b.device) || null, now),
         ...(await Promise.all(b.wraps.map((w) => saveWrap(db, a, w, now)))).flat(), ...b.sealed.map((s) => saveSealed(db, a, s, s.name === 'box' ? b.keys.box : s.name === 'sign' ? b.keys.sign : null)),
-        db.prepare('UPDATE invites SET used = ?1, used_by = ?2 WHERE id = ?3').bind(now, a, i.id), ...made.statements,
+        db.prepare('UPDATE invites SET used = ?1, used_by = ?2 WHERE id = ?3').bind(now, a, i.id), newTips(db, a, now), ...made.statements,
       ]);
       if (!done) throw new Refused('not_found', NO_INVITE);
     } catch (e) {

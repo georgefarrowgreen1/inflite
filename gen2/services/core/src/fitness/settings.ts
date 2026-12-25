@@ -27,7 +27,7 @@ export const settingViews: Pick<Handlers<'core', Env>, 'fitness.set'> = {
     const next = withThese(was.settings, c.body.settings, today), differs = (k: keyof FitSettings) => JSON.stringify(next[k]) !== JSON.stringify(was.settings[k]), plans = PLANNED.some(differs);
     if (Object.keys(next).some((k) => differs(k as keyof FitSettings))) {
       const r = await db.prepare('INSERT INTO fit_people (account, data, version, plan_due, updated) SELECT ?1, ?2, 1, ?4, ?3 WHERE ?5 = 0 OR EXISTS (SELECT 1 FROM fit_people WHERE account = ?1) ON CONFLICT (account) DO UPDATE SET data = excluded.data, version = fit_people.version + 1, plan_due = coalesce(excluded.plan_due, fit_people.plan_due), updated = excluded.updated WHERE fit_people.version = ?5 RETURNING version').bind(me, JSON.stringify(next), now, plans ? now : null, was.version).first();
-      if (!r) throw await elsewhere(); c.touch(me, 'fitness'); if (plans) await replanned(c, today);
+      if (!r) throw await elsewhere(); c.touch(me, 'fitness'); if (plans) await replanned(c, today, c.body.clear);
     }
     return fitnessNow(c);
   },

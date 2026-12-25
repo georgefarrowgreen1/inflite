@@ -106,22 +106,22 @@ async function askOf(c: Ctx, today: string, s: FitSettings, p: Person | null): P
 
 /* ---- making it ---- */
 const busy = () => new Refused('busy', 'Your plan is being made again just now. Try again in a moment.', { retry: 5 });
-/** Makes the plan again from `today`, and writes only what's different. `changed` is what it did about it, in words, or null. */
-export async function replan(c: Ctx, today: string): Promise<{ changed: string | null }> {
+/** Makes the plan again from `today`, and writes only what's different. `changed` is what it did about it, in words, or null. `clear`: one that's only just been made is being taken back, and what it put today goes with it. */
+export async function replan(c: Ctx, today: string, clear?: true): Promise<{ changed: string | null }> {
   const db = c.env.DB, me = c.actor.account; if (await fitnessHome(db, me) !== 'here') return { changed: null };
   const made = (async () => {
     // (taken off before anything's read: whatever changes from here on asks for it again)
     await db.prepare('UPDATE fit_people SET plan_due = NULL WHERE account = ?1 AND plan_due IS NOT NULL').bind(me).run();
-    try { return await steadily(() => once(c, today), busy); } catch (e) { await db.prepare('UPDATE fit_people SET plan_due = coalesce(plan_due, ?2) WHERE account = ?1').bind(me, +c.now).run(); throw e; }
+    try { return await steadily(() => once(c, today, clear), busy); } catch (e) { await db.prepare('UPDATE fit_people SET plan_due = coalesce(plan_due, ?2) WHERE account = ?1').bind(me, +c.now).run(); throw e; }
   })();
   // (once it's been taken off it's seen through, even if the page that asked has gone)
   c.later(made.catch(() => {})); return made;
 }
 /** The same, for someone waiting on something else: if it can't be made now it's made in a while, and what they asked for is done all the same. */
-export async function replanned(c: Ctx, today: string): Promise<string | null> { try { return (await replan(c, today)).changed; } catch (e) { if (!(e instanceof Refused)) broke('replan', e); return null; } }
+export async function replanned(c: Ctx, today: string, clear?: true): Promise<string | null> { try { return (await replan(c, today, clear)).changed; } catch (e) { if (!(e instanceof Refused)) broke('replan', e); return null; } }
 
 const lead = (p: { say: string }[]) => `Your plan changed: ${p.length > 5 ? `${p.slice(0, 4).map((x) => x.say).join(', ')} and ${count(p.length - 4, 'more day')}` : p.map((x) => x.say).join(', ')}`;
-async function once(c: Ctx, today: string): Promise<{ changed: string | null }> {
+async function once(c: Ctx, today: string, clear?: true): Promise<{ changed: string | null }> {
   const db = c.env.DB, me = c.actor.account, now = +c.now, zone = zoneOr(c.actor.zone), p = await personOf(db, me), s = p?.settings ?? chosenIn(null), was = p?.told.was ?? {}, a = await askOf(c, today, s, p), made = planOf(a.ask), none = s.plan.is === 'none';
   // (made easier today, what it would have been is kept beside it, for "Do it anyway")
   const easier = made.sessions.find((x) => x.eased && !x.held);
@@ -150,7 +150,7 @@ async function once(c: Ctx, today: string): Promise<{ changed: string | null }> 
   }
   let out = 0; for (const f of left.values()) {
     const day = dayOfItem(f.item, zone) ?? f.row.day; // (once today's been ridden, what was asked of it stays to be seen. And a plan that's ended goes from tomorrow)
-    if (day === today && (none || !told.has(day))) continue; const to: Row = { ...f.item, because: null, version: f.item.version + 1, updated: now, deleted: now, gone: now }, e = entry('removed', f.item, to, day, null); to.because = null; if (to.source.startsWith('gen1-')) detachQuietly(to); if (e.entry) kept = added(kept, f.row.id, f.workout); writes.push({ was: f.item, now: to, ...e }); drop.push(f.row); out++;
+    if (day === today && !clear && (none || !told.has(day))) continue; const to: Row = { ...f.item, because: null, version: f.item.version + 1, updated: now, deleted: now, gone: now }, e = entry('removed', f.item, to, day, null); to.because = null; if (to.source.startsWith('gen1-')) detachQuietly(to); if (e.entry) kept = added(kept, f.row.id, f.workout); writes.push({ was: f.item, now: to, ...e }); drop.push(f.row); out++;
   }
   if (easier) { const i = want.indexOf(easier), id = pair[i]?.row.id ?? rows.find((r) => r.now.day === easier.day && r.now.sport === easier.sport && r.now.by === 'plan')?.now.id; if (id && !kept[id]?.some((w) => w.name === easier.eased!.was)) { const { [today]: _, ...checks } = a.ask.checks, full = planOf({ ...a.ask, checks, nights: a.ask.nights.filter((x) => x.day !== today) }).sessions.find((x) => x.day === today && !x.held && x.workout.name === easier.eased!.was); if (full) kept = added(kept, id, shapeOf(full.workout)); } }
   /* ---- all of it at once ---- */

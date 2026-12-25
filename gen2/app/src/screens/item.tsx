@@ -19,7 +19,7 @@ import { LinkSheet } from '../parts/link.tsx';
 import { useNames, withName } from '../parts/names.ts';
 import { useNow } from '../parts/now.ts';
 import { removedSaid } from '../parts/removed.ts';
-import { writable } from '../parts/rights.ts';
+import { paysHere, writable } from '../parts/rights.ts';
 import { Failed, Gone, NeedsConnection } from '../parts/state.tsx';
 import { LookOnly, MoveSheet, useSpaces, useWhyNot } from '../parts/where.tsx';
 import { Because, History } from '../parts/why.tsx';
@@ -43,7 +43,7 @@ function useLine(item: Item, on?: string): Moment | undefined {
 }
 function Whole({ item, linked, weather, history, on }: { item: Item; linked: Brief[]; weather: Asked['weather']; history: Asked['history']; on?: string }) {
   const { zone, now } = useNow(), { spaces } = useSpaces(), who = me.value?.account ?? '', fixed = useWhyNot(item), line = useLine(item, on), [open, set] = useState<Open>(''), [past, look] = useState(false), shut = () => set(''), a = { zone, now }, out = useEventOut(item, on), chat = useSendChat(item, { on });
-  const kind = addKindOf(item), file = item.type === 'document' && item.data.kind === 'file' ? item : null, folder = useItem(file?.data.folder ?? null).item, known = factsOf(item, a, { on, linked }), acts = fixed ? [] : actionsFor(item, line, now, (i) => ({ owed: owedAfter(i, who, dayAt(zone, now)) })), again = item.type === 'event' && item.data.repeat, told = item.type === 'activity' && line?.detail && /^(Dry|Rain|Wet|Wind|Snow)/.test(line.detail) ? line.detail : undefined;
+  const kind = addKindOf(item), file = item.type === 'document' && item.data.kind === 'file' ? item : null, folder = useItem(file?.data.folder ?? null).item, known = factsOf(item, a, { on, linked }), all = actionsFor(item, line, now, (i) => ({ owed: owedAfter(i, who, dayAt(zone, now)) })), acts = !fixed ? all : paysHere(item, spaces) ? all.filter((x) => x.kind === 'pay' || x.kind === 'undo') : [], again = item.type === 'event' && item.data.repeat, told = item.type === 'activity' && line?.detail && /^(Dry|Rain|Wet|Wind|Snow)/.test(line.detail) ? line.detail : undefined;
   // (a space that can only be looked at has said so itself, when this is only shown beside it)
   const saidSo = useContext(OnlyShown) && at.value.under.startsWith(`/space/${item.space}`);
   // (a file's own part of the page is given to it by ./item/file.tsx)

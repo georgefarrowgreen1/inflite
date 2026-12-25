@@ -1,5 +1,5 @@
 // Accounts and sign-ins: what every handler here is made of.
-import { DayShows, Refused, UnitsKept, type Access, type Actor, type AnswerOf, type Me, type Role, type Scope, type Sealed, type Wrap } from '@inflite/contract';
+import { DayShows, Refused, Tip, UnitsKept, type Access, type Actor, type AnswerOf, type Me, type Role, type Scope, type Sealed, type Wrap } from '@inflite/contract';
 import { hashText, iso, isoOr, newId, reveal, secret, together } from '@inflite/server';
 import type { z } from 'zod';
 import { DAY, HOUR, homeOf, MIN, type Any, type Env } from './env.ts';
@@ -143,15 +143,23 @@ export const OPENS = "((w.kind = 'trusted' AND w.shut IS NULL) OR (w.kind = 'rec
  *  added without: whoever the owner helped may still have the passkey of a phone they lost on the account, and can't show it's them with that. */
 export const CAME_BACK = `SELECT 1 FROM backs b JOIN sessions s ON s.id = b.session AND s.account = b.account WHERE b.account = ?1 AND s.id = ?2 AND b.by IN ('self', 'owner') AND b.used IS NOT NULL AND NOT EXISTS (SELECT 1 FROM passkeys p WHERE p.account = ?1 AND p.rp = ?3 AND (b.by = 'self' OR p.created >= b.used))`;
 
+/* ---- the one tip a place has for somebody who's new to it ---- */
+/** Where account ?1's are, in `settings`: each place that still has one, with the day it was first opened. Only an account made here since there were any has them, as
+ *  there's no telling what anyone else has used. */
+export const TIPS = "'tips:' || ?1";
+export const isoDay = (zone: string, at: number) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(at);
+const tipsOf = (v: string | null, zone: string, now: number): NonNullable<MeOut['tips']> => Tip.options.filter((t) => { const day = parsed<Record<string, string>>(v)?.[t]; return day === '' || day === isoDay(zone, now); });
+export const newTips = (db: D1Database, account: string, now: number) => db.prepare(`INSERT INTO settings (k, v, at) VALUES (${TIPS}, ?2, ?3)`).bind(account, JSON.stringify(Object.fromEntries(Tip.options.map((t) => [t, '']))), now);
+
 /* ---- what screens are told ---- */
 export async function meOf(env: Env, a: Account, fresh: boolean): Promise<MeOut> {
   const n = await env.DB.prepare(`SELECT (SELECT COUNT(*) FROM passkeys WHERE account = ?1 AND rp = ?2) AS passkeys, (SELECT COUNT(*) FROM wraps w WHERE account = ?1 AND kind = 'recovery' AND ${OPENS}) AS recovery, (SELECT COUNT(*) FROM wraps w WHERE account = ?1 AND kind = 'trusted' AND ${OPENS}) AS trusted,
-    (SELECT COUNT(*) FROM older WHERE account = ?1) AS older, (SELECT COUNT(*) FROM old_keys WHERE account = ?1 AND until > ?3) AS earlier`).bind(a.id, env.RP_ID, Date.now()).first<{ passkeys: number; recovery: number; trusted: number; older: number; earlier: number }>();
+    (SELECT COUNT(*) FROM older WHERE account = ?1) AS older, (SELECT COUNT(*) FROM old_keys WHERE account = ?1 AND until > ?3) AS earlier, (SELECT v FROM settings WHERE k = ${TIPS}) AS tips`).bind(a.id, env.RP_ID, Date.now()).first<{ passkeys: number; recovery: number; trusted: number; older: number; earlier: number; tips: string | null }>(), tips = tipsOf(n!.tips, a.zone, Date.now());
   return {
     account: a.id, name: a.name, role: a.role, email: a.email, zone: a.zone, home: parsed<MeOut['home']>(a.home), theme: a.theme, morning: a.morning, pinned: parsed<string[]>(a.pinned) ?? [],
     has: { password: !!a.password, passkeys: n!.passkeys, recovery: n!.recovery > 0, trusted: n!.trusted, gen1: !!env.GEN1 && !!a.gen1 && !a.gen1_wanted && !a.gen1_gone, ...(a.gen1_gone ? { older: 'gone' as const } : a.gen1 && !a.gen1_made ? { older: 'here' as const } : {}), renew: !!a.renew,
       ...(n!.older && await oldLeft(env, a) ? { oldKey: true } : {}), ...(n!.earlier ? { earlier: true } : {}) }, epoch: a.epoch, fresh, created: iso(a.created),
-    units: unitsOf(a), quiet: a.quiet, off: parsed<MeOut['off']>(a.off) ?? [], ride: a.ride, ...(a.leaves ? { leaves: iso(a.leaves), ...(a.leaves_by ? { removed: true as const } : {}) } : {}), day: dayOf(a), setup: { shut: !!a.setup_shut },
+    units: unitsOf(a), quiet: a.quiet, off: parsed<MeOut['off']>(a.off) ?? [], ride: a.ride, ...(a.leaves ? { leaves: iso(a.leaves), ...(a.leaves_by ? { removed: true as const } : {}) } : {}), day: dayOf(a), setup: { shut: !!a.setup_shut }, ...(tips.length ? { tips } : {}),
     emailProved: !!provedOf(a),
   };
 }

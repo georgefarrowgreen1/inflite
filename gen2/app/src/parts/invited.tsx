@@ -9,8 +9,10 @@ import { cameInto, forThem, forgetInvite, joinSaid, keepInvite, keptInvite, useB
 import { Trouble, useDoing } from './doing.tsx';
 import { inviteCode, inviteSaid, left, lostBy, lostTitle, type Invite } from './getting-in.ts';
 import type { Lost } from './half.ts';
+import { useInHand } from './in-hand.ts';
 import { useNow } from './now.ts';
 import { Page } from './page.tsx';
+import { leaveCode, useCodeHere, useSub, useTyped } from './steps.ts';
 
 /** Where they've come in to: what its last button is called, and what's said once they're there. */
 export interface Landing { to: string; name: string; said: string }
@@ -25,23 +27,23 @@ export function Invited({ joined, landed, carried }: To) {
   const [link, type] = useState(''), [code, set] = useState(() => inviteCode(location.hash) ?? keptInvite()), [found, show] = useState<Invite | null>(null), [bad, fail] = useState<CallFailed | null>(null), [there, saw] = useState<There | null>(null), [shut, close] = useState(''), [other, leave] = useState(false), [tries, again] = useState(0), doing = useDoing(), { now } = useNow(), can = session.canPasskey(), on = online.value;
   // (carrying on makes them somebody who's in, a moment before the invitation's used: the page stays as it was until it's all done)
   const held = useRef<Me | null>(null); if (!doing.busy) held.current = me.value; const who = held.current;
-  const [named, name] = useState<string | null>(null), wrong = doing.error;
-  useEffect(() => { if (code) keepInvite(code); }, [code]);
+  const [named, name] = useTyped('you'), steps = useSub(), naming = steps.sub === 'name', wrong = doing.error, /* (they came with a link, and there's no invitation in it) */ [poor] = useState(() => !inviteCode(location.hash) && (location.hash.length > 1 || location.pathname.startsWith('/join/')));
+  useEffect(() => { if (code) keepInvite(code); }, [code]); useCodeHere(code, steps.sub); /* (an account that's being made is made whether or not they wait, and only this page can then open it) */ useInHand(!!doing.busy);
   // (another link opened over this one changes only what's after the #)
-  useEffect(() => { const next = () => { const c = inviteCode(location.hash); if (c) { set(c); again((n) => n + 1); show(null); fail(null); name(null); close(''); doing.clear(); } }; addEventListener('hashchange', next); return () => removeEventListener('hashchange', next); }, []);
+  useEffect(() => { const next = () => { const c = inviteCode(location.hash); if (c) { set(c); again((n) => n + 1); show(null); fail(null); steps.shut(); close(''); doing.clear(); } }; addEventListener('hashchange', next); return () => removeEventListener('hashchange', next); }, []);
   useEffect(() => { if (!code) return; let here = true; fail(null); call('invite.look', { params: { code } }).then((r) => { if (here) show(r); }, (e) => { if (!here) return; const f = failed(e); fail(f); if (f.code === 'not_found') forgetInvite(); }); return () => { here = false; }; }, [code, tries]);
   // (used by somebody else, taken back or run out since it was opened)
-  useEffect(() => { if (wrong?.code === 'not_found') { forgetInvite(); show(null); name(null); fail(wrong); doing.clear(); } }, [wrong]);
+  useEffect(() => { if (wrong?.code === 'not_found') { forgetInvite(); show(null); steps.shut(); fail(wrong); doing.clear(); } }, [wrong]);
   useEffect(() => { if (on && bad && bad.code !== 'not_found') again(tries + 1); }, [on]);
   // (whether they're signed in to the older InFlite decides which buttons come first, so it's waited for, but not for long. After that the page stays as it is, whatever a later look can't find out)
   const out = !who, notThem = useRef(''), looks = useRef(0), look = () => { const n = ++looks.current; void Promise.race([call('signin.gen1.look').catch(() => null), new Promise<null>((ok) => { setTimeout(ok, PATIENCE, null); })]).then((l) => { if (n === looks.current) saw((had) => l ?? had ?? { name: null, known: false, same: false, at: null }); }); };
-  useEffect(() => { if (out) look(); return () => { looks.current++; }; }, [out]); useBack(() => { if (out && !doing.busy && named === null) look(); });
+  useEffect(() => { if (out) look(); return () => { looks.current++; }; }, [out]); useBack(() => { if (out && !doing.busy && !naming) look(); });
   // (what was said to whoever's signed out since wasn't said to them)
   useEffect(() => { if (out) doing.clear(); }, [out]);
-  useEffect(() => { if (named === '') document.querySelector<HTMLElement>('#main input')?.focus(); }, [named === null]);
+  useEffect(() => { if (naming) document.querySelector<HTMLElement>('#main input')?.focus(); }, [naming]);
 
   const mine = <Button wide href="/signin">I already use InFlite</Button>;
-  if (!code) { const next = inviteCode(link), open = () => { if (next) set(next); }; return <Page title="Open your invitation" lead="InFlite is joined by invitation. Paste the link you were sent." actions={<><Button kind="go" wide disabled={!next} onClick={open}>Continue</Button>{who ? <Button wide onClick={day}>Open Day</Button> : mine}</>}><Field label="Invitation link" type="url" value={link} onInput={type} onEnter={open} autoComplete="off" autoFocus error={link.trim().length > 7 && !next ? 'That doesn’t look like an invitation. Copy the whole link.' : undefined} /></Page>; }
+  if (!code) { const next = inviteCode(link), open = () => { if (next) set(next); }; return <Page title="Open your invitation" lead={poor ? 'That link isn’t right, so there’s no invitation to open. Copy the whole of the one you were sent and paste it here, or ask whoever sent it for another.' : 'InFlite is joined by invitation. Paste the link you were sent.'} actions={<><Button kind="go" wide disabled={!next} onClick={open}>Continue</Button>{who ? <Button wide onClick={day}>Open Day</Button> : mine}</>}><Field label="Invitation link" type="url" value={link} onInput={type} onEnter={open} autoComplete="off" autoFocus error={link.trim().length > 7 && !next ? 'That doesn’t look like an invitation. Copy the whole link.' : undefined} /></Page>; }
   if (shut) return <Page title={`You couldn’t be added to ${shut}`} lead={`The invitation has been used, but ${shut} isn’t open to you. Ask ${found?.from ?? 'whoever invited you'} to add you to it.`} actions={<Button kind="go" wide onClick={day}>Open Day</Button>} />;
   if (bad && !found) return bad.code === 'not_found' ? <Page title="This invitation can’t be used" lead={bad.message} actions={<>{who ? <Button kind="go" wide onClick={day}>Open Day</Button> : mine}<Button wide onClick={() => { set(null); fail(null); }}>Paste another link</Button></>} />
     : <Page title="Your invitation couldn’t be opened" lead={bad.code === 'offline' ? 'Opening an invitation needs a connection. It opens by itself once there’s one.' : bad.message} actions={<Button kind="go" wide onClick={() => again(tries + 1)}>Try again</Button>} />;
@@ -49,7 +51,7 @@ export function Invited({ joined, landed, carried }: To) {
 
   /** Uses it, for whoever's in now. Null: it couldn't let them in, which is said on a page of its own. */
   const accept = async (): Promise<Landing | null> => {
-    const { spaces: before } = await call('spaces.list'), r = await call('invite.accept', { body: { code } }), after = r.space && await call('spaces.list').then((x) => x.spaces, () => null); forgetInvite(); void refresh((n) => n === 'spaces.list' || n === 'me.get');
+    const { spaces: before } = await call('spaces.list'), r = await call('invite.accept', { body: { code } }), after = r.space && await call('spaces.list').then((x) => x.spaces, () => null); forgetInvite(); leaveCode(); void refresh((n) => n === 'spaces.list' || n === 'me.get');
     if (!r.space) return { to: '/', name: 'Day', said: r.already ? NOTHING : 'You have all of InFlite now' };
     const at = cameInto(r.space, before, after || null); if (!at) close(r.space.name); return at && { ...at, name: at.to === '/' ? 'Day' : r.space.name };
   };
@@ -64,11 +66,11 @@ export function Invited({ joined, landed, carried }: To) {
       {other && <SomeoneElse name={who.name} onClose={() => leave(false)} />}</>;
   }
 
-  if (named !== null) { const join = () => { if (named.trim()) void doing.run(async () => { const r = await session.join({ invite: code, name: named.trim() }); forgetInvite(); joined(r.recovery); }); };
-    return <Page title="What should people call you?" actions={<><Button kind="go" wide disabled={!named.trim() || !!doing.busy} onClick={join}>{doing.busy ? 'Creating your account' : 'Create account'}</Button><Button kind="plain" wide disabled={!!doing.busy} onClick={() => { name(null); doing.clear(); }}>Back</Button></>}>
+  if (naming) { const join = () => { if (named.trim()) void doing.run(async () => { const r = await session.join({ invite: code, name: named.trim() }); forgetInvite(); joined(r.recovery); }); };
+    return <Page title="What should people call you?" actions={<><Button kind="go" wide disabled={!named.trim() || !!doing.busy} onClick={join}>{doing.busy ? 'Creating your account' : 'Create account'}</Button><Button kind="plain" wide disabled={!!doing.busy} onClick={() => { steps.shut(); doing.clear(); }}>Back</Button></>}>
       <Field label="Your name" hideLabel value={named} onInput={name} autoComplete="name" maxLength={80} onEnter={join} error={wrong?.field === 'name' ? wrong.message : undefined} /><Text>Face ID, Touch ID or your device PIN signs you in. There’s no password to make.</Text><Trouble of={wrong} but={['name']} /><Text size={2} tone="mut">Already have InFlite? Sign in, and this invitation still works.</Text></Page>; }
 
-  const fresh = () => { doing.clear(); name(''); }, no = !can && <><Banner tone="bad">This browser can’t make passkeys. Open your invitation in Safari, Chrome, Edge or Firefox.</Banner><CopyBox label="Your invitation" value={`${location.origin}/join#${code}`} /></>;
+  const fresh = () => { doing.clear(); steps.open('name'); }, no = !can && <><Banner tone="bad">This browser can’t make passkeys. Open your invitation in Safari, Chrome, Edge or Firefox.</Banner><CopyBox label="Your invitation" value={`${location.origin}/join#${code}`} /></>;
   if (there?.name && there.name !== notThem.current) {
     const carry = () => void doing.run(async () => {
       // (looked at again, as it may be somebody else by now, and nobody's carried on as whoever isn't named on the button)

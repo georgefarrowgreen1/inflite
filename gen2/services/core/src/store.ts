@@ -2,7 +2,7 @@
 // batch with their place in the space's history, their links, their words, the journal and what a connector must be told,
 // so all of it happens or none does. If a row has moved on since it was read, or would belong to someone who isn't in its
 // space, none does.
-import { Refused, data as shapes, prefixOf, type Actor, type Item, type ItemData, type ItemPatch, type ItemType, type NewItem as SendItem } from '@inflite/contract';
+import { Refused, data as shapes, prefixOf, type Actor, type Item, type ItemData, type ItemPatch, type ItemType, type NewItem as SendItem, whyFixed } from '@inflite/contract';
 import { iso, isoOr, ms, newId, spaceFor, spaceOf, together } from '@inflite/server';
 import { broke, type Ctx } from './env.ts';
 import { STRAVA, alone, outside } from './fitness/alone.ts';
@@ -241,7 +241,7 @@ async function put(c: Ctx, writes: Write[], also: D1PreparedStatement[] = []): P
   }
   for (const w of writes) { c.touch(w.now.space, 'items', w.now.seq); if (w.was && w.was.space !== w.now.space) c.touch(w.was.space, 'items', seqs.get(w.was.space)); }
 }
-const READONLY = 'This comes from somewhere that doesn’t take changes. Change it there.';
+const fixed = (c: Ctx, r: Row) => new Refused('cannot', whyFixed({ source: r.source, type: r.type, mine: r.owner === c.actor.account }));
 
 /** What only someone themselves decides, on their own device: what a sealed note holds, and who a person is. It holds for an app or a
  *  key however it asks, by itself or in a plan they've said yes to. */
@@ -375,7 +375,7 @@ async function staysWith(c: Ctx, was: Row, now: Row, back: boolean): Promise<voi
 export async function write(c: Ctx, was: Row, now: Row, because: Why = {}, say?: string, undoes: string | null = null): Promise<Done> {
   // (undoing something from before an alert was last changed leaves the alert)
   const aside = contentOf(now) === contentOf(was); await keepAlerts(c.env.DB, undoes !== null && !aside && now.version + 1 !== was.version ? null : c.actor.account, was, now);
-  yours(c, was, now, because); const push = !HERE.has(was.source) && matters(was, now); if (push && was.readonly) throw new Refused('cannot', READONLY);
+  yours(c, was, now, because); const push = !HERE.has(was.source) && matters(was, now); if (push && was.readonly) throw fixed(c, was);
   if (now.space !== was.space) { await staysWith(c, was, now, undoes !== null); if (now.type === 'activity' && now.space !== now.owner && await onlyTheirs(c.env.DB, now.id)) throw new Refused('cannot', STRAVA, { field: 'space' }); }
   Object.assign(now, { version: was.version + 1, updated: +c.now }); const writes: Write[] = [], also: D1PreparedStatement[] = []; let still = '';
   let other = false; const sealing = !!now.sealed && !was.sealed, away = push && was.source.startsWith('gen1-') && was.source === gen1For({ ...was, sealed: 0, space: was.owner }) && gen1For({ ...now, space: now.owner }) === null && !noneLeft(now);
@@ -403,7 +403,7 @@ const forget = (db: D1Database, r: Row) => [
 ];
 /** Removes one. `all`: a folder goes with everything in it, where otherwise it has to be empty. */
 export async function remove(c: Ctx, id: string, version: number, because: Why = {}, all = false): Promise<Done & { count?: number }> {
-  const was = await editable(c, id, version); if (was.readonly) throw new Refused('cannot', READONLY);
+  const was = await editable(c, id, version); if (was.readonly) throw fixed(c, was);
   if (was.type === 'document' && dataOf<'document'>(was).kind === 'folder' && await c.env.DB.prepare('SELECT 1 FROM links l JOIN items i ON i.id = l.item WHERE l.other = ?1 AND i.space = ?2 AND i.deleted IS NULL AND json_extract(i.data, \'$.folder\') = ?1 LIMIT 1').bind(id, was.space).first()) { if (all) return removeAll(c, was, because); throw new Refused('cannot', 'That folder isn’t empty. Move or remove what’s in it first.'); }
   return erase(c, was, because);
 }

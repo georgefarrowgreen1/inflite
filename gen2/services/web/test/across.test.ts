@@ -129,6 +129,9 @@ test('signing out closes that device’s stream', async () => { const s = stage(
 test('the day says which sources couldn’t be read, and never waits long to find out', async () => {
   const s = stage(); s.answers['connections.list'] = () => ({ connections: [connection({ state: 'signed-out', lastSync: at }), connection({ id: 'x' })] }); const day = async () => (await (await go(s, 'day.get')).json() as { missing: { source: string; message: string }[] }).missing;
   assert.deepEqual((await day()).map((m) => [m.source, m.message]), [['google', 'Google needs you to sign in again.']]);
+  // (one that's named for what it is says which it was)
+  s.answers['connections.list'] = () => ({ connections: [connection({ id: 'imap', name: 'Another mailbox', account: 'maya@home.example', state: 'failing', note: 'This mailbox isn’t answering. InFlite will keep trying.' }), connection({ id: 'calendar-link', name: 'Calendar link', state: 'signed-out' })] });
+  assert.deepEqual((await day()).map((m) => m.message), ['maya@home.example isn’t answering. InFlite will keep trying.', 'A calendar you follow needs you to sign in again.']);
   s.answers['connections.list'] = () => new Promise(() => {}); const t = Date.now(); assert.deepEqual(await day(), []); assert.ok(Date.now() - t < 1500);
 });
 test('looking brings connections up to date once a minute, not on every request', async () => { const s = stage(); for (let i = 0; i < 3; i++) await go(s, 'day.get'); await s.settle(); assert.equal(s.names().filter((n) => n === 'live.sync').length, 1); });

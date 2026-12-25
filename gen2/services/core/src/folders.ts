@@ -1,5 +1,5 @@
 // Folders inside folders: never one inside itself, never too deep, and one removed with all that's in it.
-import { Refused } from '@inflite/contract';
+import { Refused, placeOf } from '@inflite/contract';
 import type { Ctx } from './env.ts';
 import { visible } from './spaces.ts';
 import { Stale, commit, dataOf, explain, findAll, toItem, type Done, type Row, type Why } from './store.ts';
@@ -52,7 +52,7 @@ export async function removeAll(c: Ctx, was: Row, because: Why, undoes: string |
   const db = c.env.DB, gone = (r: Row): Row => ({ ...r, version: r.version + 1, updated: +c.now, deleted: +c.now, gone: null, because: null });
   for (let turn = 0; ; turn++) {
     const kids = await within(db, was), now = gone(was), d = dataOf<'document'>(was), fixed = kids.find((k) => k.readonly);
-    if (fixed) throw new Refused('cannot', `${cap(quoted(toItem(fixed, c.actor)))} comes from somewhere that doesn’t take changes. Move it out of the folder first.`);
+    if (fixed) throw new Refused('cannot', `${cap(quoted(toItem(fixed, c.actor)))} comes from ${placeOf({ source: fixed.source, type: fixed.type, mine: fixed.owner === c.actor.account })}, and can’t be removed here. Move it out of the folder first.`);
     // (one that's somehow inside what's in it would be hidden in the Bin by itself)
     if (kids.some((k) => k.id === d.folder)) { delete d.folder; now.data = JSON.stringify(d); }
     const entry = explain(c, 'removed', was, now, `Removed ${quoted(toItem(was, c.actor))}${andInside(kids.length)}`, because, undoes); now.because = null;

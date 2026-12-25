@@ -7,13 +7,14 @@ import { listingOf } from '../parts/mail.ts';
 import { NoMail, useMailAccess } from '../parts/may-mail.tsx';
 import { Me } from '../parts/me.tsx';
 import { Ready } from '../parts/state.tsx';
+import { useOpened } from '../parts/tip.tsx';
 import { go, type ScreenProps } from '../router.ts';
 import { Conversation, NewMessage } from './mail/conversation.tsx';
 import { Letters } from './mail/list.tsx';
 import { useOwn } from './mail/shared.tsx';
 
 export default function Mail({ params, query, pane }: ScreenProps) {
-  const { may, of } = useMailAccess();
+  const { may, of } = useMailAccess(); useOpened('mail', !!params.thread);
   // (the first InFlite's Mail names a conversation after a #, where no server ever sees it)
   useEffect(() => { const old = pane ? null : /^#thread=([\w-]{1,64})$/.exec(location.hash)?.[1]; if (old) go(`/mail/${old.startsWith('g1_') ? old : `g1_${old}`}`, { replace: true }); }, []);
   if (me.value?.role === 'guest') return <Stack>{!pane && <Title title="Mail" end={<Me />} />}<Empty title="Mail is for members">You’re a guest here, so there’s no inbox to show. What’s shared with you is in your Day and your spaces.</Empty></Stack>;

@@ -23,6 +23,7 @@ import { fromSaid } from '../parts/help-asked.tsx';
 import { PlacePick } from '../parts/pick.tsx';
 import { Page } from '../parts/page.tsx';
 import type { RebuiltPage } from '../parts/rebuilt.tsx';
+import { forgetTyped, useHeld, useSteps, useTyped, wantedBefore } from '../parts/steps.ts';
 import { setUnwritten, useUnwritten } from '../parts/unwritten.ts';
 import { AnotherDevice, ChooseTrusted, MakeRecovery, WriteDown } from '../parts/ways-back.tsx';
 import { Morning, ThisDevice, changeYou, useNotifying } from '../parts/you.tsx';
@@ -32,23 +33,23 @@ type Step = 'signin' | 'phone' | 'recover' | 'recovery-key' | 'ask' | 'in-again'
 /** Someone who has just come back in: with a code or a link, stopping one, their first passkey, and when nothing opens their key. */
 type Back = 'come-back' | 'email' | 'stop' | 'come-passkey' | 'no-key';
 type Entered = Awaited<ReturnType<typeof session.signIn>>;
-interface Way { /** they're in, by whichever way: said before anything else is done about it */ came(r: Entered): void; to(step: Step | Back): void; /** in, and on to wherever they were going */ leave(): void; /** what the last button opens */ next: string; entered(r: Entered): void }
+interface Way { /** they're in, by whichever way: said before anything else is done about it */ came(r: Entered): void; to(step: Step | Back): void; /** to the step before, or this address when there's none */ back(or: string): void; /** in, and on to wherever they were going */ leave(): void; /** what the last button opens */ next: string; entered(r: Entered): void }
 
 export default function Join({ params }: ScreenProps) {
-  const who = me.value, [step, set] = useState<Step | Back | null>(null), [code, write] = useState(''), wanted = useRef('/'), mine = useRef(false), first = useRef(true), weather = useRef(ALONE ? null : backTo(location.host, location.search));
+  const who = me.value, [code, write] = useState(''), wanted = useRef(''), onwards = useRef(() => {}), weather = useRef(ALONE ? null : backTo(location.host, location.search));
   // (one of these pages may lead to another address before they're in: that's then where they were going)
-  if (!params.step && location.pathname !== '/welcome') wanted.current = location.pathname + location.search + location.hash;
-  /** Moves the address without starting again. */
-  const move = (to: string) => { if (location.pathname === to) return; mine.current = true; go(to, { replace: true }); };
-  useEffect(() => { if (first.current) { first.current = false; return; } if (mine.current) mine.current = false; else set(null); }, [params.step]);
-  const at: Step | Back = step ?? (params.step === 'come-back' || params.step === 'stop' ? params.step : params.step === 'join' ? 'invite' : params.step === 'undo' ? 'undo' : params.step === 'recover' ? 'recover' : who ? weather.current && !who.has.passkeys ? 'passkey' : 'day' : 'signin');
+  wanted.current ||= wantedBefore(); const poor = !params.step && location.pathname.startsWith('/join/'); if (!params.step && location.pathname !== '/welcome') wanted.current = poor ? '/' : location.pathname + location.search + location.hash;
+  const steps = useSteps(state.value === 'opening' ? null : { who: !!who, passkeys: !!who?.has.passkeys, epoch: !!who?.epoch, open: session.keyState.value === 'open' }, wanted.current, () => onwards.current()), { move } = steps;
+  // (a key that's on the screen is nowhere else: opened again without it, the next step says it hasn't been kept)
+  useHeld(!!code); useEffect(() => { if (who) forgetTyped(); }, [!!who]);
+  const at: Step | Back = steps.step as Step | Back | undefined ?? (params.step === 'come-back' || params.step === 'stop' ? params.step : params.step === 'join' || poor && !who ? 'invite' : params.step === 'undo' ? 'undo' : params.step === 'recover' ? 'recover' : who ? weather.current && !who.has.passkeys ? 'passkey' : 'day' : 'signin');
   // (an invitation that hasn't been used yet comes before their day, and what one of them led to before anything)
-  const landing = useRef<Landing | null>(null), invited = wanted.current === '/' && params.step !== 'join' && !!keptInvite(), /** somebody Weather sent here to carry on, once they've a passkey: it takes nothing else there */ there = !invited && who?.has.passkeys ? weather.current : null;
+  const set = (s: Step | Back) => steps.to(s, at), landing = useRef<Landing | null>(null), invited = wanted.current === '/' && params.step !== 'join' && !!keptInvite(), /** somebody Weather sent here to carry on, once they've a passkey: it takes nothing else there */ there = !invited && who?.has.passkeys ? weather.current : null;
   // (what they've come from the older InFlite with is brought next, once: after their key's made, and before whatever comes then. It's asked about while they're making it. Not where Weather's by itself: it's InFlite's to offer)
   const offered = useRef<Promise<Brings> | null>(null), then = useRef<First>({ next: '', onDone() {} }), after = (next: string, go: () => void) => { if (!offered.current) return go(); then.current = { next, onDone() { offered.current = null; go(); } }; set('bring'); }, to = (s: Step | Back) => s === 'back' ? after('Go on', () => set('back')) : set(s);
   // (the address this leads to starts again from what it says, whatever page they were on: an invitation still kept is one of these)
-  const out = () => { if (there && !landing.current) return location.assign(`${there}/signin`); const to = landing.current; landing.current = null; mine.current = false; go(to?.to ?? (invited ? '/join' : wanted.current), { replace: true }); if (to) say(to.said); }, leave = () => after(way.next, out);
-  const way: Way = { came: (r) => { if (!ALONE && r.first) offered.current ??= Promise.all([answer('moves.list', {}), load.quietly(() => import('../parts/must.ts'))]).then(([{ data }, { toMeet }]): Brings => toMeet(data, r.me.has, []) ? 'must' : data.offer?.show ? 'offer' : null, () => null); }, to, leave, next: landing.current ? `Open ${landing.current.name}` : invited ? 'Go on to your invitation' : there ? 'Back to Weather' : ALONE ? 'See the weather' : 'Open Day', entered: (r) => { way.came(r); if (r.key === 'open') leave(); else set(r.key === 'none' ? 'keys' : 'locked'); } };
+  const out = () => { if (there && !landing.current) return location.assign(`${there}/signin`); const to = landing.current; landing.current = null; steps.settle(() => { go(to?.to ?? (invited ? '/join' : wanted.current), { replace: true }); if (to) say(to.said); }); }, leave = () => after(way.next, out); onwards.current = out;
+  const way: Way = { came: (r) => { if (!ALONE && r.first) offered.current ??= Promise.all([answer('moves.list', {}), load.quietly(() => import('../parts/must.ts'))]).then(([{ data }, { toMeet }]): Brings => toMeet(data, r.me.has, []) ? 'must' : data.offer?.show ? 'offer' : null, () => null); }, to, back: steps.back, leave, next: landing.current ? `Open ${landing.current.name}` : invited ? 'Go on to your invitation' : there ? 'Back to Weather' : ALONE ? 'See the weather' : 'Open Day', entered: (r) => { way.came(r); if (r.key === 'open') leave(); else set(r.key === 'none' ? 'keys' : 'locked'); } };
   /** Before anything that signs them in: away from an address that would show itself the moment they are. */
   const here = () => move('/signin');
   if (state.value === 'opening') return <Opening />;
@@ -60,10 +61,10 @@ export default function Join({ params }: ScreenProps) {
     case 'undo': return <PutBack />;
     case 'write': return <Page title="Write this down" lead="This device’s passkey can sign you in, but it can’t open your sealed notes and messages anywhere else. This key can, so you need it before you go on."><WriteDown code={code} onDone={() => { write(''); void setUnwritten(); to('back'); }} /></Page>;
     case 'phone': return <WithDevice way={way} onStart={here} />;
-    case 'recover': return <GetBackIn way={way} />;
+    case 'recover': return <GetBackIn way={way} came={steps.came} />;
     case 'recovery-key': return <WithRecoveryKey way={way} onStart={here} />;
     case 'ask': return <WithHelp way={way} onStart={here} />;
-    case 'in-again': return <Page title="You’re back in" lead="Your days, notes and messages are here. If a device was lost or stolen, end its access now." actions={<><Button kind="go" wide href="/settings/access">See what can get in</Button>{invited ? <Button wide onClick={leave}>{way.next}</Button> : <Button wide href="/">{ALONE ? 'See the weather' : 'Open Day'}</Button>}</>} />;
+    case 'in-again': return <Page title="You’re back in" lead="Your days, notes and messages are here. If a device was lost or stolen, end its access now." actions={<><Button kind="go" wide href="/settings/access">See what can get in</Button>{invited ? <Button wide onClick={leave}>{way.next}</Button> : <Button wide href="/" onClick={(e) => { e.preventDefault(); out(); }}>{ALONE ? 'See the weather' : 'Open Day'}</Button>}</>} />;
     case 'passkey': return <NewAddress way={way} onCode={(c) => { write(c); set('write'); }} />;
     case 'keys': return <SetUpKeys way={way} onCode={(c) => { write(c); set('write'); }} />;
     case 'chats': return <OldChats onDone={() => to('back')} />;
@@ -134,34 +135,34 @@ function WithDevice({ way, onStart }: { way: Way; onStart: () => void }) {
     void (async () => { try { const q = await session.askPhone((s) => { if (on) tell(s); }); stop = q.stop; if (!on) return stop(); set(q); const r = await q.done; if (on) way.entered(r); } catch (e) { if (on) { set(null); fail(failed(e)); } } })();
     return () => { on = false; stop(); };
   }, [tries]);
-  return <Page title="Use another device" lead="On a phone that’s signed in to InFlite, open the camera and point it at this code." actions={<>{bad && <Button kind="go" wide onClick={() => again(tries + 1)}>Start again</Button>}<Button wide onClick={() => way.to('signin')}>Back</Button></>}>
+  return <Page title="Use another device" lead="On a phone that’s signed in to InFlite, open the camera and point it at this code." actions={<>{bad && <Button kind="go" wide onClick={() => again(tries + 1)}>Start again</Button>}<Button wide onClick={() => way.back('/signin')}>Back</Button></>}>
     {ask ? <Stack><QrCode value={ask.url} label="A code for your other device’s camera" /><Loud label="Then choose this number on it">{ask.number}</Loud><Text size={2} live>{told === 'seen' ? 'It’s been read. Choose the number on the other device.' : told === 'approved' ? 'That’s it. Signing you in.' : 'The code lasts three minutes.'}</Text></Stack> : bad ? <Trouble of={bad} /> : <Waiting lines={3} label="Making a code" />}</Page>;
 }
 
 /* ---- getting back in ---- */
-function GetBackIn({ way }: { way: Way }) {
+function GetBackIn({ way, came }: { way: Way; /** from a step after this one */ came: boolean }) {
   // (someone who's asked already, and has come back to see)
-  useEffect(() => { let on = true; void session.stillAsking().then((yes) => { if (yes && on) way.to('ask'); }, () => {}); return () => { on = false; }; }, []);
-  return <Page title="Get back in" lead="Use whichever of these you have. The first three bring back everything, including old messages." actions={<Button wide href="/signin">Back</Button>}>
+  useEffect(() => { if (came) return; let on = true; void session.stillAsking().then((yes) => { if (yes && on) way.to('ask'); }, () => {}); return () => { on = false; }; }, []);
+  return <Page title="Get back in" lead="Use whichever of these you have. The first three bring back everything, including old messages." actions={<Button wide onClick={() => way.back('/signin')}>Back</Button>}>
   <Options><Option title="A recovery key" detail="The line of letters and numbers you wrote down" onOpen={() => way.to('recovery-key')} /><Option title="Someone you trust" detail="Read them two words, and they let you in" onOpen={() => way.to('ask')} /><Option title="Another device" detail="One that’s still signed in" onOpen={() => way.to('phone')} /><Option title="An email to the address I used" detail="A code, if you have neither a passkey nor a recovery key" onOpen={() => way.to('email')} /></Options>
   <Text size={2}>If none of these works, <a href="/contact">get in touch</a>. Whoever runs InFlite can make you a way back in, though what’s sealed stays locked: nobody but you holds its key.</Text></Page>;
 }
 function WithRecoveryKey({ way, onStart }: { way: Way; onStart: () => void }) {
   const [code, set] = useState(''), doing = useDoing(), bad = doing.error, ours = !!bad && bad.field !== 'passkey' && bad.code !== 'offline';
   const enter = () => { if (!code.trim()) return; onStart(); void doing.run(async () => { const r = await session.recoverWith(code); way.to(r.key === 'locked' ? 'no-key' : 'in-again'); }); };
-  return <Page title="Your recovery key" lead="It’s seven groups of letters and numbers. You’ll make a new passkey for this device next." actions={<><Button kind="go" wide disabled={!code.trim() || !!doing.busy} onClick={enter}>{doing.busy ? 'Getting you back in' : 'Get back in'}</Button><Button wide disabled={!!doing.busy} onClick={() => way.to('recover')}>Back</Button></>}>
+  return <Page title="Your recovery key" lead="It’s seven groups of letters and numbers. You’ll make a new passkey for this device next." actions={<><Button kind="go" wide disabled={!code.trim() || !!doing.busy} onClick={enter}>{doing.busy ? 'Getting you back in' : 'Get back in'}</Button><Button wide disabled={!!doing.busy} onClick={() => way.back('/recover')}>Back</Button></>}>
     <Field label="Recovery key" value={code} onInput={set} autoFocus autoComplete="off" rows={2} error={ours ? bad.message : undefined} />{!ours && <Trouble of={bad} />}</Page>;
 }
 /** It can take a day, so what's asked is kept on this device, and coming back here goes on with it. */
 function WithHelp({ way, onStart }: { way: Way; onStart: () => void }) {
-  const [name, set] = useState(''), [helper, setHelper] = useState(''), enough = !!name.trim() && !!helper.trim(), [ask, show] = useState<session.AskingNow | null | undefined>(undefined), [bad, fail] = useState<CallFailed | null>(null), [yes, helped] = useState<session.LetIn | null>(null), doing = useDoing(), on = useRef(true), one = useRef<session.AskingNow | null>(null), { now, zone } = useNow(); useEffect(() => { on.current = true; return () => { on.current = false; }; }, []); useEffect(() => () => ask?.leave(), [ask]);
+  const [name, set] = useTyped('name'), [helper, setHelper] = useTyped('helper'), enough = !!name.trim() && !!helper.trim(), [ask, show] = useState<session.AskingNow | null | undefined>(undefined), [bad, fail] = useState<CallFailed | null>(null), [yes, helped] = useState<session.LetIn | null>(null), doing = useDoing(), on = useRef(true), one = useRef<session.AskingNow | null>(null), { now, zone } = useNow(); useEffect(() => { on.current = true; return () => { on.current = false; }; }, []); useEffect(() => () => ask?.leave(), [ask]);
   const follow = (a: session.AskingNow) => { if (!on.current) return a.leave(); one.current = a; show(a); helped(null); a.done.then((x) => { if (on.current && one.current === a) helped(x); }, (e) => { if (on.current && one.current === a) { fail(failed(e)); show(null); } }); };
   useEffect(() => { void session.askedBefore().then((a) => { if (a) follow(a); else if (on.current) show(null); }, () => { if (on.current) show(null); }); }, []);
   const start = () => { if (!enough) return; fail(null); void doing.run(async () => { follow(await session.askForHelp(name.trim(), helper.trim())); }); };
   // (the one it takes the place of is over as soon as it's asked, so nothing more is heard from that)
   const afresh = (a: session.AskingNow, wrong: boolean) => void doing.run(async () => { one.current = null; try { follow(await a.instead(wrong)); } catch (e) { one.current = a; throw e; } }, wrong ? 'wrong' : 'again');
   if (ask === undefined) return <Page title="Ask someone you trust"><Waiting lines={2} /></Page>;
-  if (!ask) return <Page title="Ask someone you trust" lead="It has to be someone you chose while you could still get in." actions={<><Button kind="go" wide disabled={!enough || !!doing.busy} onClick={start}>{doing.busy ? 'Asking' : 'Ask them'}</Button><Button wide onClick={() => way.to('recover')}>Back</Button></>}><Field label="Your own name or email address on InFlite" value={name} onInput={set} autoFocus autoComplete="name" onEnter={start} hint="If you joined with an invitation, use your name." error={doing.error?.field === 'account' ? doing.error.message : undefined} /><Field label="Who are you asking?" value={helper} onInput={setHelper} autoComplete="off" onEnter={start} hint="Their first name is enough." /><Trouble of={doing.error} but={['account']} /><Trouble of={bad} /></Page>;
+  if (!ask) return <Page title="Ask someone you trust" lead="It has to be someone you chose while you could still get in." actions={<><Button kind="go" wide disabled={!enough || !!doing.busy} onClick={start}>{doing.busy ? 'Asking' : 'Ask them'}</Button><Button wide onClick={() => way.back('/recover')}>Back</Button></>}><Field label="Your own name or email address on InFlite" value={name} onInput={set} autoFocus autoComplete="name" onEnter={start} hint="If you joined with an invitation, use your name." error={doing.error?.field === 'account' ? doing.error.message : undefined} /><Field label="Who are you asking?" value={helper} onInput={setHelper} autoComplete="off" onEnter={start} hint="Their first name is enough." /><Trouble of={doing.error} but={['account']} /><Trouble of={bad} /></Page>;
   const other = <Button wide disabled={!!doing.busy} onClick={() => afresh(ask, true)}>{doing.busy === 'wrong' ? 'Asking again' : 'Someone else answered'}</Button>;
   // (the address stays as it is until they're about to be in, so that it's the one to come back to)
   if (yes) return <Page title="They’ve let you in" lead={`${yes.by ? `${yes.by} has let you in. Is that who you spoke to?` : 'Is this your account?'} If it is, make a passkey for this device, and you’re back.`} actions={<><Button kind="go" wide disabled={!!doing.busy} onClick={() => { onStart(); void doing.run(async () => { await ask.enter(); way.to('in-again'); }, 'enter'); }}>{doing.busy === 'enter' ? 'Waiting for your passkey' : 'Make a passkey'}</Button>{other}</>}><Stack>{yes.whose && <Text>{whoseSaid(yes.whose, zone, now)}</Text>}<Text size={2} tone="mut">If that isn’t you, or isn’t who you spoke to, choose “Someone else answered”, and it asks again without them.</Text><Trouble of={doing.error} /></Stack></Page>;
@@ -207,7 +208,7 @@ function OpenHere({ onDone }: { onDone: () => void }) {
 
 /* ---- the last two steps ---- */
 function WaysBack({ to }: { to: (s: Step) => void }) {
-  const has = me.value?.has, unwritten = useUnwritten(), { data } = useRoute('access.list', {}, { keep: false }), other = (data?.access.filter((a) => a.kind === 'device').length ?? 0) > 1, spare = !!has?.recovery && !unwritten, some = other || spare || !!has?.trusted;
+  const has = me.value?.has, unwritten = useUnwritten(), { data } = useRoute('access.list', {}, { keep: false }), other = (data?.access.filter((a) => a.kind === 'device').length ?? 0) > 1, spare = !!has?.recovery && unwritten === false, some = other || spare || !!has?.trusted;
   return <Page title="Choose a way back in" lead="If you lose this device, any of these restores everything, including old messages." actions={some ? <Button kind="go" wide onClick={() => to('day')}>Continue</Button> : <Button wide onClick={() => to('day')}>Do this later</Button>}>
     <Options><Option title="Another device" done={other} onOpen={() => to('back-device')} /><Option title="A recovery key" done={spare} onOpen={() => to('back-key')} /><Option title="Someone you trust" done={!!has?.trusted} onOpen={() => to('back-trust')} /></Options></Page>;
 }

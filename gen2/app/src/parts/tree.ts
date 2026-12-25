@@ -1,7 +1,9 @@
 // Folders inside folders, without a browser: what's in one, what it's in, and where it can go. Core has the last word on each of
 // these (services/core/src/folders.ts); this is so that nobody's offered what it would refuse. The sheets are in ./folders.tsx.
 import type { Item } from '@inflite/contract';
+import { placeOf } from '@inflite/contract/whence.ts';
 import type { Doc } from './note.ts';
+import { ofTheirs } from './rights.ts';
 
 /** As in core: how deep folders go, and the most that's removed at once. */
 export const DEEP = 16, MOST = 500;
@@ -26,5 +28,5 @@ export function placesFor(folders: Doc[], of: Item[]): Doc[] {
 /** Why a folder can't go in the Bin with everything in it, or null. */
 export function whyStays(inside: Item[]): string | null {
   if (inside.length > MOST) return `There are more than ${MOST} things in it, which is too many to remove at once. Remove some of them first.`;
-  const fixed = inside.find((i) => i.readonly); return fixed ? `“${fixed.title || 'Untitled'}” comes from somewhere that doesn’t take changes. Move it out of the folder first.` : null;
+  const fixed = inside.find((i) => i.readonly); return fixed ? `“${fixed.title || 'Untitled'}” comes from ${placeOf({ ...fixed, mine: ofTheirs(fixed) })}, and can’t be removed here. Move it out of the folder first.` : null;
 }

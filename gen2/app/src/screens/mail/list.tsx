@@ -13,6 +13,7 @@ import { useSettled } from '../../parts/pick.tsx';
 import { binDraft, change, draftHere, draftRows, foundNow, hold, readAll, under } from '../../parts/post.ts';
 import { Failed, MissingSources, More, NoMatch, Older } from '../../parts/state.tsx';
 import type { Listed } from '../../parts/talk.ts';
+import { Tip } from '../../parts/tip.tsx';
 import { useWhose } from '../../parts/whose.ts';
 import { ago, count } from '../../parts/words.ts';
 import { at as place, besideNow, closePane, go, useBeside } from '../../router.ts';
@@ -87,14 +88,17 @@ export function Letters({ list, at, find }: { list: Listing; at?: string; find?:
   const doesHere: MenuItem[] = [...(mayRead ? [{ label: 'Mark all as read', glyph: 'mail' as const, onPick: markAll }] : []), ...(rows.length > 0 && !chosen ? [{ label: 'Choose several', glyph: 'check' as const, onPick: () => setChosen(new Set()) }] : []),
     ...((box === 'bin' || box === 'spam') && rows.length > 0 && !asked && !show && !at ? [{ label: box === 'bin' ? 'Empty the Bin' : 'Empty Spam', glyph: 'bin' as const, onPick: () => setSheet({ is: 'empty', n: next || !first.data ? null : rows.length, until: new Date(Math.max(first.at, ...rows.map((r) => Date.parse(r.binned ?? r.at)))).toISOString() }) }] : []), ...(keyed() ? [{ label: 'Keys', glyph: 'list' as const, onPick: () => setSheet('keys') }] : [])];
   const boxes: MenuItem[] = [...(Object.keys(BOXES) as Box[]).map((b): MenuItem => ({ label: BOXES[b].name, href: boxHref(b, at), on: b === box })), ...(addresses.length > 1 ? [{ label: 'Every address', glyph: 'mail' as const, href: boxHref(list), on: !at, aside: true as const }, ...addresses.map((a): MenuItem => ({ label: a.address, glyph: 'mail', href: boxHref(list, a.address), on: a.address === at, aside: true }))] : []), ...doesHere];
-  const detail = [box === 'inbox' && !parted && many && !at ? `${many.toLocaleString('en-GB')} unread` : '', at ?? (addresses.length === 1 ? addresses[0]!.address : '')].filter(Boolean).join(' · '), waits = jobs.flatMap((j) => j.do === 'send' && !j.now ? [j.draft] : []), shows = showsIn(box);
+  const detail = [box === 'inbox' && !parted && many && !at ? `${many.toLocaleString('en-GB')} unread` : '', at ?? (addresses.length === 1 ? addresses[0]!.address : '')].filter(Boolean).join(' · '), waits = jobs.flatMap((j) => j.do === 'send' && !j.now ? [j.draft] : []), shows = showsIn(box), asksStep = online.value && own.data && !own.data.asked ? addresses.filter((a) => a.kind === 'connected' && a.mirror === 'off' && a.state === 'on').map((a) => a.address) : [];
+  // (one thing at a time: what's asked of them, or has gone wrong, comes before anything that's only worth knowing)
+  const busy = box !== 'inbox' || !first.data || !!first.error || first.data.missing.length > 0 || missed || !!asked || !!show || !!chosen || waits.length > 0 || asksStep.length > 0 || !!choose && !later.value;
   return <Stack gap={3}><Title title={BOXES[box].name} detail={detail && <Address>{detail}</Address>} sections={boxes} end={<>{!none && <RoundButton glyph="edit" label="New message" href="/mail/new" kind={place.value.pane || besideNow() ? 'plain' : 'go'} />}<Me /></>} />
     {(!none || rows.length > 0 || !!q) && <Line gap={1}><Grow><Field label="Search mail" hideLabel type="search" placeholder="Search mail" value={q} onInput={search} hint={asked && box === 'inbox' ? 'Everywhere but Spam and Bin' : undefined} /></Grow>
       {shows.length > 0 && <Menu label="Show" glyph="list" items={[{ label: 'Everything', on: !show, onPick: () => setShow(null) }, ...shows.map((x) => ({ label: SHOWS[x].name, on: x === show, onPick: () => setShow(x) }))]} />}</Line>}
     {parted && !asked && <Halves on={list === 'updates' ? 'updates' : 'people'} at={at} left={at ? undefined : left} />}
     {missed && <Banner action={<Button onClick={() => { lost.value = false; }}>OK</Button>}>That conversation isn’t here any more.</Banner>}
-    {me.value?.role === 'owner' && <Coming />}{!online.value ? null : <MissingSources all={first.data?.missing} />}{online.value && own.data && !own.data.asked && <InStep all={addresses.filter((a) => a.kind === 'connected' && a.mirror === 'off' && a.state === 'on').map((a) => a.address)} />}
+    {me.value?.role === 'owner' && <Coming />}{!online.value ? null : <MissingSources all={first.data?.missing} />}{asksStep.length > 0 && <InStep all={asksStep} />}
     {choose && <Another domain={domain} />}
+    <Tip of="mail" quiet={busy}>Bookings and bills in your mail go into Day and Money by themselves. If one’s wrong, say so on its letter.</Tip>
     {waits.map((d) => <Banner key={d.id} action={<Button onClick={() => { void hold(d); }}>Take it back</Button>}>{`${d.subject.trim() ? `“${plain(d.subject)}”` : 'A message'} is waiting to go. It leaves when this device is online with InFlite open.`}</Banner>)}
     {show && <Line spread><Text size={2} tone="mut" live>{`${SHOWS[show].name} only`}</Text><Button kind="plain" onClick={() => setShow(null)}>Show everything</Button></Line>}
     {first.data && first.error && first.error.code !== 'offline' && <Older of={first} />}
@@ -129,7 +133,7 @@ const LATER = 'mail.choose', later = signal(true); void kept.get<boolean>(LATER)
 const Another = ({ domain }: { domain: string }) => later.value ? null : <Banner action={<Line gap={1}><Button href="/settings/mail">Choose it</Button><Button kind="plain" onClick={() => { later.value = true; void kept.set(LATER, true); say('It’s in Settings, under Mail, whenever you like'); }}>Not now</Button></Line>}>{`You can have an address at ${domain} too.`}</Banner>;
 /** Asked once: whether what's done here is done in a mailbox connected before InFlite could. Settings has it for ever after. */
 function InStep({ all }: { all: string[] }) {
-  const [busy, setBusy] = useState(false); if (!all.length) return null;
+  const [busy, setBusy] = useState(false);
   const answer = async (yes: boolean) => { setBusy(true); try { if (yes) for (const address of all) await call('mail.address.set', { body: { address, mirror: true } }); await call('mail.settings', { body: { asked: true } }); await refresh((_, s) => s === 'mail'); say(yes ? all.length === 1 ? `${all[0]} will be kept in step` : 'They’ll be kept in step' : 'Nothing there will change. You can turn it on in Settings'); } catch (e) { say(failed(e).message); } finally { setBusy(false); } };
   return <Banner action={<Line gap={1}><Button disabled={busy} onClick={() => { void answer(true); }}>Yes</Button><Button kind="plain" disabled={busy} onClick={() => { void answer(false); }}>Not now</Button></Line>}>{`Keep ${all.length === 1 ? all[0] : `your ${all.length} other mailboxes`} in step with what you read and archive here?`}</Banner>;
 }

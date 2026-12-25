@@ -44,7 +44,7 @@ test('what several connections would each say is said once over them, and a row 
   assert.deepEqual(said({ state: 'off', gives: 'Your events' }, { state: 'off', gives: 'Your rides' }), [undefined, 'Your events', 'Your rides'], 'what each gives is its own');
 });
 test('Settings says who’s needed only where someone is, and first', () => {
-  const of = (name: string, state: string) => ({ name, state }) as never; assert.equal(g.hurtSaid([of('Oura', 'failing'), of('Google', 'signed-out'), of('Strava', 'on')]), 'Google needs you'); assert.equal(g.hurtSaid([of('Strava', 'on'), of('Oura', 'failing')]), 'Oura isn’t answering'); assert.equal(g.hurtSaid([of('Strava', 'on'), of('Garmin', 'soon'), of('Wahoo', 'off')]), '');
+  const of = (name: string, state: string) => ({ name, state }) as never; assert.equal(g.hurtSaid([of('Oura', 'failing'), of('Google', 'signed-out'), of('Strava', 'on')]), 'Google needs you'); assert.equal(g.hurtSaid([of('Another mailbox', 'failing')]), 'A mailbox you connected isn’t answering'); assert.equal(g.hurtSaid([of('Strava', 'on'), of('Oura', 'failing')]), 'Oura isn’t answering'); assert.equal(g.hurtSaid([of('Strava', 'on'), of('Garmin', 'soon'), of('Wahoo', 'off')]), '');
 });
 test('who’s on their way in is said by how, and only somebody they trust is to be taken off those they trust', () => {
   const said = (how: g.Held['how'], by: string) => g.heldSaid({ how, by }), all = [said('trusted', 'Tom'), said('code', 'A code sent to your email'), said('owner', 'Ada'), said('key', 'Another device')]; assert.deepEqual(all.map((x) => x.title), ['Tom is letting someone in as you', 'Someone has asked for a code to get into your account', 'Ada made a way into your account', 'Someone wants to start your account with a new key']);
