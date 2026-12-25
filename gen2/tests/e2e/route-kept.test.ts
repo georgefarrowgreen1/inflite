@@ -51,7 +51,7 @@ test('with no connection they’re all still here, and open', { timeout: 60_000 
 });
 // (the page is the one that was opened with no connection just before, so the map has to come back by itself)
 test('one route: its map, its hills and its climbs go together', { timeout: 180_000, skip: files ? false : 'nothing here draws maps' }, async () => {
-  await open(p, `/fitness/routes/${moor}`); await says('Through Harlow Green and Fenwick'); await says(/\d+% tarmac, \d+% gravel, \d+% not known\. 1\.5 km on main roads, the longest 1\.1 km\./); await says('© OpenStreetMap contributors. Routes by BRouter.'); await mapped(); looks = true; assert.deepEqual(await look(p, 'route', out, { long: true }), []); await large(p, 'route');
+  await open(p, `/fitness/routes/${moor}`); await says('Through Harlow Green and Fenwick'); await says(/\d+% tarmac, \d+% gravel, \d+% not known\. 1\.5 km on main roads, the longest 1\.1 km\./); await mapped(); looks = true; assert.deepEqual(await look(p, 'route', out, { long: true }), []); await large(p, 'route');
   await p.setViewportSize({ width: 1366, height: 860 }); await main().getByRole('button', { name: /^\d+ climbs?$/ }).click(); const climb = main().getByRole('button', { name: /^Climb 1, [\d.]+ km at \d+%/ }); await climb.waitFor(); await climb.click(); await p.waitForTimeout(300);
   await main().getByRole('button', { name: /Open the map/ }).click(); await p.locator('section.i-map[data-is="here"]').waitFor({ timeout: 25_000 }); assert.equal(await main().getByRole('link', { name: 'Ride it' }).getAttribute('href'), `/fitness/record?route=${moor}`); await p.keyboard.press('Escape');
 });

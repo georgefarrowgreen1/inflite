@@ -6,7 +6,7 @@
 //   --diary --files with --gen1, one of its people has the whole invented diary, or the awkward files, as well (tools/gen1.mjs)
 //   --moves=…       what may move here from it, as MOVES says it (services/live/wrangler.jsonc): diary:ask,files:ask
 import { spawn } from 'node:child_process'; import { existsSync, readFileSync, rmSync, watch } from 'node:fs'; import { createServer } from 'node:http'; import { join, resolve } from 'node:path';
-import { gen1Of, stack } from '../tests/e2e/stack.ts';
+import { gen1Of, stack } from '../tests/e2e/stack.ts'; import { at as map, hereIs as whole } from './roads.mjs';
 const root = resolve(import.meta.dirname, '..'), arg = (n) => { const i = process.argv.findIndex((a) => a === `--${n}` || a.startsWith(`--${n}=`)); if (i < 0) return null; const a = process.argv[i]; return a.includes('=') ? a.slice(a.indexOf('=') + 1) : process.argv[i + 1]?.startsWith('--') === false ? process.argv[i + 1] : ''; };
 const port = Number(arg('port') || 4321), state = join(root, '.state/dev'), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!Number.isInteger(port) || port < 1024 || port > 65533) { console.error('--port is a number from 1024 to 65533.'); process.exit(1); }
@@ -28,7 +28,7 @@ if (folder === '') {
 let now = null, busy = null, again = false;
 async function start() {
   const t = Date.now(); if (now) { const was = now; now = null; await was.stop(); }
-  now = await stack({ port, state, log: true, ...(arg('status') === null ? {} : { status: port + 2 }), outside: arg('no-internet') === null ? true : undefined, ...(folder ? { gen1: folder } : {}), ...(arg('moves') ? { vars: { live: { MOVES: arg('moves') } } } : {}) }); return Date.now() - t;
+  now = await stack({ port, state, log: true, ...(arg('status') === null ? {} : { status: port + 2 }), outside: arg('no-internet') === null ? true : undefined, roads: whole() ? map : true, ...(folder ? { gen1: folder } : {}), ...(arg('moves') ? { vars: { live: { MOVES: arg('moves') } } } : {}) }); return Date.now() - t;
 }
 /** Made again after a change; one that doesn't build leaves nothing running until it's put right. */
 function remake(why) {

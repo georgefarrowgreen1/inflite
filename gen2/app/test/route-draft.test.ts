@@ -133,5 +133,5 @@ test('the other way round is the same places from the other end, and a loop’s 
   const loop = turned(add(begin({ metres: 40_000 }), HOME), w); assert.equal(loop.sort, 'to'); assert.equal(loop.back, true); assert.equal(loop.places[0]!.label, HOME.label); assert.ok(loop.places.length > 3 && bodyOf(loop));
 });
 test('the map says who found it in the answer’s own words, once', () => {
-  assert.equal(foundBy('© OpenStreetMap contributors. Routes by BRouter.'), 'Routes by BRouter'); assert.equal(foundBy('Made-up roads, for practice.'), 'Made-up roads, for practice'); assert.equal(foundBy(), 'Routes by BRouter');
+  assert.equal(foundBy('© OpenStreetMap contributors. Routes by BRouter.'), 'Routes by BRouter'); assert.equal(foundBy('Made-up roads, for practice.'), 'Made-up roads, for practice'); assert.equal(foundBy(), undefined); assert.equal(foundBy('© OpenStreetMap contributors'), undefined);
 });

@@ -9,7 +9,7 @@
 // It won't put a site back, by hand or by itself, to a version that would spoil what's kept there now (tools/floor.mjs). --anyway is for the owner alone: it does, and says what will go wrong.
 // Databases come first: a migration only ever adds, so the version that's running keeps working (tools/test/release.test.ts holds them to it).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, join, resolve } from 'node:path'; import { setTimeout as wait } from 'node:timers/promises';
-import { ALONE, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { below, exact, FIRST, FLOORS, order, reasons, says } from './floor.mjs'; import { list, look, lookAlone, migrations } from './ready.mjs'; import { here as hereNow, noteOf } from './practised.mjs'; import { root } from './source.mjs'; import { NEWEST, changed, placeOf, tooFar, zone } from './zone.mjs';
+import { ALONE, jsonIn, notThere, SERVICES, siteOf, wrangler } from './cloud.mjs'; import { below, exact, FIRST, FLOORS, order, reasons, says } from './floor.mjs'; import { list, look, lookAlone, migrations } from './ready.mjs'; import { here as hereNow, noteOf } from './practised.mjs'; import { fetchRoads } from './roads.mjs'; import { root } from './source.mjs'; import { NEWEST, changed, placeOf, tooFar, zone } from './zone.mjs';
 
 export const stored = (site, which = SERVICES) => which.filter((s) => site.services[s].d1_databases?.length && migrations(s).length);
 /** This release's own number. */
@@ -114,7 +114,7 @@ export async function release(site, { laid = laidNow, say = console.log, ...o } 
   const had = await laid(site); if (!had) say(`What’s laid over the older addresses couldn’t be read, so --back may refuse to go to anything from before ${NEWEST}. This sign-in to Cloudflare needs Workers Routes: Edit and Zone: Read on inflite.ai.`);
   const out = await send(site, { ...o, say }), odd = out || had ? changed(had, await laid(site)) : null; if (odd) say(odd); return out;
 }
-async function send(site, { run = wrangler, say, ready = look, check = settled, version = built, keep = () => {}, note: why, number = NUMBER, fetch: get = fetch, floors = FLOORS, anyway = false, made = hereNow() } = {}) {
+async function send(site, { run = wrangler, say, ready = look, check = settled, version = built, keep = () => {}, note: why, number = NUMBER, fetch: get = fetch, floors = FLOORS, anyway = false, made = hereNow(), roads = run === wrangler ? fetchRoads : async () => '' } = {}) {
   const todo = steps(site, why, number, SERVICES, made), found = await ready(site), plan = found.find((f) => f.plan); if (stopped(found, say)) return false;
   if (plan) say(`${plan.what} ${plan.how}`); if (!made) say(`Which commit this is can’t be told, or something in it isn’t committed. It can go out, but ${site.first ? 'inflite.ai can’t be given while it’s what’s out' : 'giving the address with it won’t count as practised'}.`);
   const here = await placeOf(site, get); elsewhere(site, here, say, ` What it sends people still links to ${host(site)}: until that’s given again, release it with ORIGIN at ${here.origin}, in web, live and the rest.`);
@@ -125,6 +125,8 @@ async function send(site, { run = wrangler, say, ready = look, check = settled, 
   keep({ release: seen[0] ?? null, services: was });
   // (asked again if it comes to it: someone may move while this runs)
   const stuck = () => below(site, from, { seen: [...seen, number], unsure, run, floors }), ahead = worked ? await stuck() : []; if (ahead.length) say(`If this doesn’t work, it won’t go back to ${from} by itself:\n${reasons(ahead)}`);
+  // (the route planner's map is too big for the repository, and goes with it)
+  try { await roads({ say }); } catch (e) { say(`${e.message}\nNothing was changed.`); return false; }
   if (!await prepared(site, todo, run, say)) return false;
   const sent = [], put = async () => {
     // (setting a secret makes an empty Worker, so having a version before doesn't mean there was a site)

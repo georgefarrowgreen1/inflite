@@ -1,18 +1,8 @@
-// The practice router: what staging's route planner is bound to, in place of InFlite's own (workers/routing in the accounts repository),
-// which is live and staging may not ask. It holds every request to the real one's rules, answers in its shape, and works on two at a
-// time, each on one of two machines. Its roads are made up: a net of lanes over the whole country, the same ones every time, with main
-// roads, tracks and hills in it. So a way has real junctions, a loop can be chosen between, and nothing here is anywhere.
-//
-//   practice({ slow: 6 })             in a test: its fetch answers as the real one's binding does, six seconds after it's asked
-//   npx wrangler deploy --config wrangler-router.jsonc --var SLOW:6 --var WAKE:45 --var TURNS:0      on staging, from this folder:
-//     SLOW    seconds for each calculation     WAKE    seconds to start again, after ten minutes with nothing to do
-//     TURNS   0 is the real one as it was before it was asked for turns, whose answers have none
+// Ways over made-up roads, for the rides that the stand-in's people had planned in the older Fitness (./routes.mjs): a net of lanes over the whole country, the same ones every time,
+// with main roads, tracks and hills in it. They're in the shape the older router answered in, and nothing here is anywhere.
 //
 // There's no road in Lough Neagh, Morecambe Bay or the Wash, and no way between Northern Ireland and the rest.
 import { inUK } from '../../services/routes/src/coverage.ts';
-
-const PROFILES = new Set(['road', 'road-quiet', 'road-paved', 'road-quiet-paved', 'gravel', 'gravel-rural', 'mtb', 'mtb-rural', 'mixed']), POINT = /^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/, NEAT = /^-?\d{1,3}(?:\.\d{1,6})?,-?\d{1,2}(?:\.\d{1,6})?$/;
-const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 
 /* ---- the net ---- */
 // A lane every 350 m or so each way, each a little crooked. A crossing is `x` along and `y` up, and an edge is named by the crossing it goes east (0) or north (1) from.
@@ -101,58 +91,3 @@ export function plan({ points, profile, pins }, { turns = true } = {}) {
   let steps = []; for (let i = 1; i < on.length; i++) { const some = over(points[i - 1]) === over(points[i]) ? way(on[i - 1], on[i], cost) : null; if (!some) return [{ error: 'no_route' }, 422]; steps.push(...some); }
   if (!pins) steps = unspurred(steps); return steps.length ? [drawn(steps, { profile, turns, cost }), 200] : [{ error: 'no_route' }, 422];
 }
-/** Lanes, tracks or trails near a start that a loop could go along: one in each of eight directions, where there is one. */
-function lanes(start, far, surface) {
-  const wanted = (t) => surface === 'road' ? t === LANE : t === (surface === 'gravel' ? TRACK : TRAIL), out = [];
-  for (let k = 0; k < 8; k++) {
-    const a = k * 45 * rad, reach = far * .28 / R / rad, x = Math.round((start[0] + Math.sin(a) * reach / Math.cos(start[1] * rad)) / LON), y = Math.round((start[1] + Math.cos(a) * reach) / LAT); let got = null;
-    for (let i = -6; i <= 6 && !got; i++) for (const up of [0, 1]) { const line = (up ? x : y) + i, n = Math.floor((up ? y : x) / 5) * 5, run = [0, 1, 2, 3, 4].map((d) => up ? [line, n + d, 1] : [n + d, line, 0]); if (run.every((e) => wanted(tagsOf(e)) && dry(e))) { got = run; break; } }
-    if (got) out.push({ points: [along(got[0], 0), along(got[2], .5), along(got[4], 1)].map((p) => p.map(six)), metres: Math.round(got.reduce((s, e) => s + long(e), 0)), directions: 3 });
-  }
-  return out.filter((l) => l.metres >= Math.max(surface === 'road' ? 400 : 180, far * .011) && l.metres <= far * .26);
-}
-
-/* ---- the way in ---- */
-const typed = (r) => r.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'), pair = (s) => s.split(',').map(Number);
-/** What was asked for, or null when the real one would say it isn't a question. */
-async function asked(r) {
-  const u = new URL(r.url); if (r.method !== 'POST' || u.pathname !== '/route' || u.search || !typed(r)) return null; const text = await r.text(); if (text.length > 4096) return null;
-  const f = new URLSearchParams(text), profile = f.get('profile'), pins = f.get('mode') === 'pins', raw = f.get('lonlats')?.split('|'); if (!PROFILES.has(profile) || [...f].length !== (pins ? 3 : 2) || !raw || raw.length < (pins ? 2 : 5) || raw.length > 10 || !raw.every((p) => POINT.test(p))) return null;
-  const points = raw.map(pair), equal = (a, b) => a[0] === b[0] && a[1] === b[1]; if (points.some(([lon, lat], i) => Math.abs(lon) > 180 || Math.abs(lat) > 90 || (pins ? i > 0 && equal(points[i - 1], [lon, lat]) : lon < -16 || lon > 4 || lat < 48 || lat > 63))) return null;
-  return pins || equal(points[0], points.at(-1)) ? { points, profile, pins } : null;
-}
-async function corridors(r) {
-  const bad = json({ error: 'invalid_corridor_query' }, 400); if (r.method !== 'POST' || new URL(r.url).search || !typed(r)) return bad; const raw = await r.text(); if (raw.length > 256) return bad;
-  const f = new URLSearchParams(raw), start = f.get('start') ?? '', far = Number(f.get('metres')), surface = f.get('surface'); if (!NEAT.test(start) || f.size !== 3 || !Number.isInteger(far) || far < 5000 || far > 120000 || !['road', 'gravel', 'mtb'].includes(surface)) return bad;
-  return inUK(pair(start)) ? json({ corridors: lanes(pair(start), far, surface) }) : json({ error: 'outside_coverage' }, 422);
-}
-/** Checks it, as the real one's gateway does, before a machine's asked. `machine`: one by its name. */
-async function front(r, machine) {
-  if (new URL(r.url).pathname === '/corridors') return corridors(r);
-  if (new URL(r.url).pathname === '/health' && r.method === 'GET') return json({ ready: true, pinRouting: true, engine: 'Made-up roads, for practice' });
-  const q = await asked(r).catch(() => null); if (!q) return json({ error: 'invalid_route' }, 400);
-  // (a loop's points are only for its shape, so only where it starts has to be somewhere)
-  const outside = (q.pins ? q.points : q.points.slice(0, 1)).findIndex((p) => !inUK(p)); if (outside >= 0) return json({ error: 'outside_coverage', message: 'Cycling routes currently cover the United Kingdom.', pointIndex: outside }, 422);
-  for (const name of ['uk-primary', 'uk-standby']) {
-    // (one that breaks is left for the other, as one that's busy is)
-    const got = await machine(name).fetch(new Request('https://router/route', { method: 'POST', body: JSON.stringify(q) })).catch(() => null); if (got && got.status < 500) return got; await got?.body?.cancel();
-  }
-  return json({ error: 'route_unavailable' }, 503);
-}
-
-const IDLE = 10 * 60e3, wait = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
-/** One of the two. It does one thing at a time, says it's busy to anything else, and goes to sleep after ten minutes with nothing to do. */
-export class Machine {
-  #kv; #o; #busy = false; #waking = null;
-  constructor(state, env, o) { this.#kv = state.storage.kv; this.#o = { slow: Number(env?.SLOW) || 0, wake: Number(env?.WAKE) || 0, turns: env?.TURNS !== '0', wait, now: Date.now, ...o }; }
-  async fetch(r) {
-    const { slow, wake, turns, wait: pause, now } = this.#o, q = await r.json();
-    if (wake && now() >= (this.#kv.get('until') ?? 0)) { await (this.#waking ??= pause(wake * 1000)); this.#waking = null; } this.#kv.put('until', now() + IDLE);
-    if (this.#busy) return json({ error: 'busy' }, 503); this.#busy = true;
-    // (it goes on to the end whether or not anyone's still waiting, as the real one does)
-    try { if (slow) await pause(slow * 1000); return json(...plan(q, { turns })); } finally { this.#busy = false; this.#kv.put('until', now() + IDLE); }
-  }
-}
-/** The whole of it in memory. `wait` and `now` are a test's own clock, if it has one. */
-export function practice(o = {}) { const all = new Map(), machine = (name) => { if (!all.has(name)) { const kept = new Map(); all.set(name, new Machine({ storage: { kv: { get: (k) => kept.get(k), put: (k, v) => { kept.set(k, v); } } } }, {}, o)); } return all.get(name); }; return { fetch: (r) => front(r, machine) }; }
-export default { fetch: (r, env) => front(r, (name) => env.MACHINES.getByName(name)) };

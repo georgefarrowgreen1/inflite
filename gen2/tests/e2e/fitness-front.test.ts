@@ -7,7 +7,7 @@ import { addDays, timeAt } from '../../app/src/parts/words.ts'; import { mondayO
 import { TODAY, all, fitness, garmin, made, never, no, one, open as pretend, ride, strength, today, usual, weekOf, type Made, type Says } from './fit-pretend.ts';
 
 let s: Stack, b: Browser, c: Scene, p: Page, m: Made; const out = process.env.SHOTS ?? mkdtempSync(join(tmpdir(), 'front-'));
-before(async () => { [s, b, m] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', outside, router: true }), launch(), made()]); c = await scene(s, b, { open: ['maya', 'ada'] }); p = c.maya.device.page; for (const x of [c.maya, c.ada]) x.device.context.setDefaultTimeout(8000); }, { timeout: 120_000 });
+before(async () => { [s, b, m] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', outside, roads: true }), launch(), made()]); c = await scene(s, b, { open: ['maya', 'ada'] }); p = c.maya.device.page; for (const x of [c.maya, c.ada]) x.device.context.setDefaultTimeout(8000); }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); if (!process.env.SHOTS) rmSync(out, { recursive: true, force: true }); });
 afterEach(async () => { for (const x of [c.maya, c.ada]) { await x.device.context.setOffline(false); await x.device.page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => (d as HTMLDialogElement).close())); } });
 

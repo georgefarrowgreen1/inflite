@@ -42,7 +42,7 @@ const OLD_SEAL = /\bsealGen1\w*/, PUTS_BACK = 'app/src/chat/back.ts', OLD_WAY = 
 /** The services each one may be bound to: ours by name, and the first generation's by the Worker's. */
 export const calls = {
   web: ['identity', 'core', 'mail', 'live', 'routes', 'chat', 'status', 'inflite-apps'], live: ['core', 'mail', 'identity', 'chat', 'inflite-apps'],
-  identity: ['inflite-apps'], core: ['inflite-apps'], mail: ['inflite-email'], routes: ['inflite-routing'], chat: ['inflite-apps'], status: [],
+  identity: ['inflite-apps'], core: ['inflite-apps'], mail: ['inflite-email'], routes: [], chat: ['inflite-apps'], status: [],
   doors: ['inflite-apps', 'inflite-email', 'inflite', 'inflite-next'],
 };
 /** The ones with an address: the front door, and the page that says how it is when it doesn't answer. */
@@ -51,8 +51,6 @@ const OPENS = ['web', 'status'];
 const INSIDE = { status: 'Inside' };
 /** On staging, one Worker of ours stands in for the first generation (tools/older), bound as what it stands in for. */
 const STANDIN = 'inflite2-next-gen1', AS = { GEN1: 'inflite-apps', GEN1MAIL: 'inflite-email', APPS: 'inflite-apps', EMAIL: 'inflite-email', TODAY: 'inflite', NEXT: 'inflite-next' };
-/** …and another for its router, which only `routes` may ask. */
-const PRACTICE = 'inflite2-next-router';
 /** Names a part must never use. The first generation's readers were made for one file of the person's own, in their browser: they've no limit on what comes out of a zip, or on how long a badly made file keeps them. A Worker is everyone's. */
 const NEVER = { 'services/core': [/\b(?:unzip|readAny|readFit|activityFrom(?:Fit|Gpx|Tcx)|workoutFrom(?:Fit|Zwo|Course))\b/, 'use unpack and then work from @inflite/fit, which stop in time, and never unzip, readAny or a reader of 1.0’s'] };
 /** The tests that run the first generation's Mail beside ours, for as long as it's there: one reads everything both ways, two ask it for its mailbox and its Trash, one asks it for its page from its own door, and one opens its queue on a device after ours has. No other test here reaches into it. */
@@ -126,7 +124,6 @@ export function lintBindings(services) {
       if (e.compatibility_date && e.compatibility_date !== parsed.web?.compatibility_date) say('has another compatibility date than web');
       for (const s of e.services ?? []) {
         if (where === 'staging' && s.service === STANDIN && calls[n].some((x) => Object.values(AS).includes(x))) { if (!calls[n].includes(AS[s.binding])) say(`${STANDIN} stands in for the first generation, so it’s bound as ${Object.keys(AS).find((k) => calls[n].includes(AS[k]))}`); continue; }
-        if (where === 'staging' && s.service === PRACTICE && n === 'routes' && s.binding === 'ROUTER') continue;
         const ours = s.service.startsWith(own) ? s.service.slice(own.length) : null;
         if (where === 'staging' && !ours) say(`staging may not call ${s.service}: it's live`);
         else if (!calls[n].includes(ours ?? s.service)) say(`${n} may not call ${s.service}`);

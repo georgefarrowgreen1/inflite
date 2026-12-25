@@ -23,7 +23,7 @@ export async function unpack(tar, to) {
       if (type === '5') continue; if (type !== '0' || !/^(?:\d{1,4}\.bin|kinds\.json|map\.json)$/.test(name)) throw new Error(`the road map has something else in it: ${JSON.stringify(name)}`); file = { name, left: size, pad: (512 - size % 512) % 512 };
     }
   }
-  if (file) throw new Error('the road map isn’t whole'); return n;
+  if (file || held.length) throw new Error('the road map isn’t whole'); return n;
 }
 
 export async function fetchRoads({ say = console.log, to = at, lock: l = lock, get = fetch } = {}) {

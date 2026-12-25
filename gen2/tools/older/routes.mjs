@@ -1,8 +1,8 @@
 // The one route each of them has planned in the older Fitness, as it keeps it. ./fitness.mjs answers with these: they're part of what
-// it is there, and come across with it. The ways themselves are over the practice router's made-up roads, so nobody has been along one.
+// it is there, and come across with it. The ways themselves are over made-up roads (./ways.mjs), so nobody has been along one.
 //   Maya: by eight places and home again, with a name that has an accent and what looks like a tag in it, for the day after tomorrow
 //   Tom:  a loop of about 48 km, on the next Saturday       Ada: none
-import { plan } from './router.mjs';
+import { plan } from './ways.mjs';
 import { clock, dayOf } from './rides.mjs';
 
 const json = (body) => Response.json(body, { headers: { 'cache-control': 'no-store' } }), START = [-2.359, 51.3811], rad = Math.PI / 180, R = 6371000;

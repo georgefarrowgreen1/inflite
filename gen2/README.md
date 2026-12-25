@@ -37,7 +37,7 @@ npm run dev -- --gen1       # with the first generation beside it, and two peopl
 | `services/mail` | Mail, for the owner and whoever they give it to. What takes a message apart and finds what's in it is in `services/mail/reader`. |
 | `services/chat` | Chats: who’s in each, and what’s said, locked so that it can’t read a word. |
 | `services/live` | Streams, connections, notifications and webhooks. |
-| `services/routes` | The route planner's front. |
+| `services/routes` | The route planner: InFlite's own map of the roads, and the engine that finds ways along it ([docs/roads.md](docs/roads.md)). |
 | `services/status` | The status page. It stands by itself: it has its own address, and an ordinary release [doesn’t send it](docs/status.md). |
 | `services/doors` | The first generation's old addresses, once each is opened here. |
 | `ios` | The iPhone app, which shows this one and adds what only an app can. [How it's made](ios/README.md). |

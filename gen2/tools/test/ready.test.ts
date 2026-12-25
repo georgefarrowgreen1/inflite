@@ -2,7 +2,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 import { ALONE, jsonIn, notThere, siteOf, SERVICES, type Run, type Site } from '../cloud.mjs'; import { send } from '../practice.mjs'; import { counts, look, lookAlone, migrations, table, words, type Found } from '../ready.mjs'; const TOOL = join(import.meta.dirname, '../ready.mjs');
 
 const said = (out = '', ok = true) => ({ ok, out: ok ? out : '', err: ok ? '' : out }), json = (v: unknown) => said(`Some words first\n${JSON.stringify(v)}\n`), gone = said('A request to the Cloudflare API failed. This Worker does not exist on your account. [code: 10007]', false);
-const STAND = 'The stand-in for InFlite 1.0', ROUTER = 'The practice router', APP = 'ABCDE12345.ai.example.app', OLDER = 'https://georgefarrowgreen.com/.well-known/webauthn';
+const STAND = 'The stand-in for InFlite 1.0', APP = 'ABCDE12345.ai.example.app', OLDER = 'https://georgefarrowgreen.com/.well-known/webauthn';
 const rule = (site: Site, to = `maya@${site.services.mail!.vars.MAIL_DOMAIN}`, on = true) => `Rule: 1\n  Name:     (none)\n  Enabled:  ${on}\n  Matchers: to:${to}\n  Actions:  worker:${site.services.mail!.name}\n  Priority: 0\n`, sending = (...all: [string, 'yes' | 'no'][]) => `┌─┬─┬─┐\n│ name │ enabled │ tag │\n├─┼─┼─┤\n${all.map(([name, on]) => `│ ${name} │ ${on} │ 0a1b │`).join('\n')}\n└─┴─┴─┘`;
 /** A Cloudflare with everything in place, and the first generation answering. `over`: what's different, by the start of the command. */
 const cloud = (site: Site, over: Record<string, ReturnType<typeof said>> = {}) => {
@@ -15,7 +15,6 @@ const cloud = (site: Site, over: Record<string, ReturnType<typeof said>> = {}) =
     if (/SELECT count\(\*\) AS n/.test(line)) return json([{ results: [{ n: /FROM addresses/.test(line) ? 0 : 1 }] }]);
     if (line.startsWith('d1 execute')) return json([{ results: migrations(service).map((name) => ({ name })) }]);
     if (line.startsWith('secret list')) return json([...site.services[service]!.secrets?.required ?? [], ...['GOOGLE', 'MICROSOFT', 'STRAVA', 'WAHOO'].flatMap((k) => [`${k}_ID`, `${k}_SECRET`]), 'APNS_KEY_ID', 'APNS_KEY'].map((name) => ({ name, type: 'secret_text' })));
-    if (line === 'versions list --json --config wrangler-router.jsonc' && service === '../tools/older') return json([{ id: 'a', annotations: { 'workers/message': ROUTER } }]);
     if (line === 'versions list --json' && service === '../tools/older') return json([{ id: 'a', annotations: { 'workers/message': STAND } }, { id: 'b', annotations: {} }]);
     if (/^deployments status --name \S+ --json$/.test(line)) return json({ versions: [{ version_id: 'v', percentage: 100 }] });
     if (line.startsWith('email routing')) return said(`${site.services.mail!.vars.MAIL_DOMAIN !== 'inflite.ai' ? rule(site) : 'No custom routing rules found.\n'}\nCatch-all rule: enabled, action: worker:inflite-email`);
@@ -62,15 +61,14 @@ test('a first look says what to make, and how, before a release can go out', asy
 });
 test('staging says when what stands in for the first generation isn’t there, and the live site never asks', async () => {
   const at = '../tools/older versions list --json', both = 'node tools/practice.mjs send --env next says how to put it there.', none = await seen(named('next'), { over: { [at]: gone } }), odd = await seen(named('next'), { over: { [at]: said('fetch failed', false) } });
-  assert.deepEqual(none.found.filter((f) => f.kind === 'release').map((f) => [f.what, f.how]), [['The stand-in for the first generation isn’t on staging, and InFlite 2 there is joined to it.', both], ['The practice router isn’t on staging, and the route planner there is joined to it.', both]]); assert.deepEqual(of(odd.found, 'unsure'), ['Whether the stand-in for the first generation is on staging.', 'Whether the practice router is on staging.']);
-  const key = await seen(named('next'), { over: { [at]: json([{ id: 'b', annotations: { 'workers/triggered_by': 'secret' } }]) } }); assert.equal(of(key.found, 'release').length, 2, 'its key makes an empty Worker of that name, and comes first');
+  assert.deepEqual(none.found.filter((f) => f.kind === 'release').map((f) => [f.what, f.how]), [['The stand-in for the first generation isn’t on staging, and InFlite 2 there is joined to it.', both]]); assert.deepEqual(of(odd.found, 'unsure'), ['Whether the stand-in for the first generation is on staging.']);
+  const key = await seen(named('next'), { over: { [at]: json([{ id: 'b', annotations: { 'workers/triggered_by': 'secret' } }]) } }); assert.equal(of(key.found, 'release').length, 1, 'its key makes an empty Worker of that name, and comes first');
   let how = ''; await send(siteOf('next'), { say: (l) => { how += l; } }); assert.ok(how.includes(`deploy --message "${STAND}"`), 'and that’s what it’s sent as');
-  const alone = await seen(named('next'), { over: { [`${at} --config`]: gone } }); assert.deepEqual(of(alone.found, 'release'), ['The practice router isn’t on staging, and the route planner there is joined to it.']); assert.ok(how.includes(`--message "${ROUTER}"`));
   const live = await seen(named()); assert.ok(!live.asked.some((a) => a.includes('tools/older'))); assert.ok(!live.found.some((f) => /stand-in/.test(f.what)));
 });
 test('a Worker of the first generation’s that something here is joined to, and that isn’t there, stops a release before anything’s changed', async () => {
   const at = 'web deployments status --name inflite-next --json', { found, asked } = await seen(named(), { over: { [at]: gone } }), stops = found.filter((f) => f.kind === 'release'); assert.deepEqual(stops.map((f) => f.what), ['The Worker inflite-next isn’t there, and doors is joined to it.']); assert.match(stops[0]!.how!, /don’t make one/);
-  assert.deepEqual(asked.filter((a) => a.startsWith('deployments')).map((a) => a.split(' ')[3]).sort(), ['inflite', 'inflite-apps', 'inflite-email', 'inflite-next', 'inflite-routing'], 'each once, and none of InFlite 2’s own: those are what’s being sent');
+  assert.deepEqual(asked.filter((a) => a.startsWith('deployments')).map((a) => a.split(' ')[3]).sort(), ['inflite', 'inflite-apps', 'inflite-email', 'inflite-next'], 'each once, and none of InFlite 2’s own: those are what’s being sent');
   assert.deepEqual(of((await seen(named(), { over: { [at]: said('fetch failed', false) } })).found, 'unsure'), ['Whether the Worker inflite-next is there.']); assert.ok(!(await seen(named('next'))).asked.some((a) => a.startsWith('deployments')), 'staging’s stand-in is looked for by itself');
 });
 test('one secret missing is named, with where it goes', async () => {

@@ -291,3 +291,7 @@ test('what’s asked for is told from the command line, and never guessed', () =
   assert.deepEqual(asked(['live', '--back', 'a.json', '--anyway']), { name: 'live', what: 'back', anyway: true, file: 'a.json' }); for (const a of [['--back'], ['--back', '--anyway']]) assert.throws(() => asked(['live', ...a]), /Say which release, or which file/);
   assert.throws(() => asked(['live', '--back', 'a.json', '--go']), /Only one of/, 'or it would release instead of going back'); assert.throws(() => asked(['live', '--go', '--anway']), /--anway isn’t something/);
 });
+test('the road map’s got before anything’s built, and without it nothing goes out', async () => {
+  const c = cloud(), order: string[] = [], run: typeof c.run = async (...a) => { order.push(a[2].join(' ').split(' --message')[0]!); return c.run(...a); }, lines: string[] = []; const o = { run, say: (l: string) => { lines.push(l); }, ready: async () => [], check: async () => null, version: () => 'abc', fetch: called('2.1.1'), number: '2.1.2', floors: [], laid: async () => [] };
+  assert.ok(await release(site, { ...o, roads: async () => { order.push('roads'); return ''; } })); assert.ok(order.indexOf('roads') >= 0 && order.indexOf('roads') < order.indexOf('deploy --dry-run')); order.length = 0; assert.equal(await release(site, { ...o, roads: async () => { throw new Error('Couldn’t get the road map: it broke'); } }), false); assert.ok(!order.some((x) => x.startsWith('deploy '))); assert.match(lines.join('\n'), /Couldn’t get the road map: it broke\nNothing was changed\./);
+});

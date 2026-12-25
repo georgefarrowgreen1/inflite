@@ -7,7 +7,7 @@ import { fit, ridden } from '../../app/test/fit-made.ts'; import { MAYA, outbox,
 import { land } from './land.ts'; import { device, type Device } from './people.ts'; import { outside, scene, type Scene, type Someone } from './scene.ts'; import { stack, type Stack } from './stack.ts';
 
 let s: Stack, b: Browser, c: Scene, p: Page, core: D1Database; const out = mkdtempSync(join(tmpdir(), 'fitness-whole-')), LARGE = { width: 1366, height: 1000 };
-before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', outside, router: true }), launch()]); c = await scene(s, b, { open: ['maya', 'tom', 'ada'] }); p = c.maya.device.page; core = await s.db('core'); for (const x of [c.maya, c.tom, c.ada]) { x.device.context.setDefaultTimeout(12_000); await x.device.page.setViewportSize(LARGE); await land(x.device.context); } }, { timeout: 150_000 });
+before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', outside, roads: true }), launch()]); c = await scene(s, b, { open: ['maya', 'tom', 'ada'] }); p = c.maya.device.page; core = await s.db('core'); for (const x of [c.maya, c.tom, c.ada]) { x.device.context.setDefaultTimeout(12_000); await x.device.page.setViewportSize(LARGE); await land(x.device.context); } }, { timeout: 150_000 });
 after(async () => { await b?.close(); await s?.stop(); rmSync(out, { recursive: true, force: true }); });
 afterEach(async () => { for (const x of [c.maya, c.tom, c.ada]) { await x.device.context.setOffline(false); await x.device.page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => (d as HTMLDialogElement).close())); } });
 

@@ -39,8 +39,6 @@ From `gen2`, signed in to Cloudflare (`npx wrangler login`). The order matters: 
    node tools/practice.mjs send --env next --go   # does it
    ```
 
-   From 2.4 it sends the practice router too, which the route planner is joined to.
-
 5. See what’s missing, then release:
 
    ```sh
@@ -206,7 +204,7 @@ With money in `MOVES` for staging, as it is from 3.0.0, fill what the stand-in h
 
 ## Practise Fitness and routes
 
-`MOVES` in `services/live/wrangler.jsonc`, under `next`, has `fitness:must`, as on the live site, so it’s used here by itself once every number agrees. Send the stand-in and the practice router again (step 4 above) whenever `tools/older` has changed.
+`MOVES` in `services/live/wrangler.jsonc`, under `next`, has `fitness:must`, as on the live site, so it’s used here by itself once every number agrees. Send the stand-in again (step 4 above) whenever `tools/older` has changed.
 
 ### Moving
 
@@ -238,20 +236,14 @@ node tools/practice.mjs fitness back --env next
 
 ### Planning a route
 
-The roads are made up. They’re the same each time, but they don’t match the map: what’s to be seen is how planning works, not where it goes. There are main roads, lanes, tracks, hills, roundabouts, and enough for a loop of any length anywhere in the United Kingdom.
+The roads are the real ones: staging has the same map as the live site ([the route planner and its map](roads.md)).
 
 - A loop from home, of each kind of riding. There are usually three to choose from. Keep one, and find it in the list, in search and in the Library.
 - A way by three places. Drag one, drag the line, undo and redo. Then do it with only the keyboard.
-- A place in Lough Neagh, Morecambe Bay or the Wash: that place says there’s no road near, and the rest stays as it was. One in France says that only the United Kingdom can be planned. There’s no way from Belfast to Bath.
+- A place in the middle of Lough Neagh, Morecambe Bay or the Wash: that place says there’s no road near, and the rest stays as it was. One in France says that only the United Kingdom can be planned. There’s no way from Belfast to Bath.
 - Send it to a cycling computer, bring the file back in, and use it for a planned ride.
 
-The real router is slower, sleeps, and does two things at once. Send the practice one as it really is, then look for a loop from two accounts together. Nobody should wait more than a minute and a half for an answer. Asleep, one of them may be told that it took too long, and to try again in a minute. Awake, both should have a loop:
-
-```sh
-(cd tools/older && npx wrangler deploy --config wrangler-router.jsonc --message "The practice router" --var SLOW:6 --var WAKE:45)
-```
-
-`--var TURNS:0` is the real one before its own change ([going live](going-live.md), section 9): the ways are the same, and nothing says a turn. Send it again with none of these to put it back.
+Then look for a loop of 120 km from two accounts together. Both should have one within ten seconds or so.
 
 ## Practise 2.5
 
@@ -259,7 +251,7 @@ The real router is slower, sleeps, and does two things at once. Send the practic
 
 ```sh
 npx wrangler d1 create inflite2-next-doors     # once
-node tools/practice.mjs send --env next --go   # the stand-in and the practice router: 2.5’s are different
+node tools/practice.mjs send --env next --go   # the stand-in: 2.5’s is different
 npm run release -- next --go
 ```
 
@@ -369,4 +361,4 @@ node tools/release.mjs next --back .state/releases/next-….json
 
 ## Start again
 
-Staging can be emptied whenever you like. In the Cloudflare dashboard, delete what’s named `inflite2-next-…`, **and only that**, once any address is given back (`node tools/switch.mjs next home --back --all`): the Workers, `web` first, then the stand-in and the practice router, then the databases, file stores (`inflite2-next-old-mail` is one of each), queues and key store. The stand-in’s route `1-weather.2-next.inflite.ai/*` is laid by hand (above, “Weather, by itself”), so it’s taken off by hand, and laid again afterwards. Then make it again from step 2. Passkeys made there stop working, and can be deleted from your devices.
+Staging can be emptied whenever you like. In the Cloudflare dashboard, delete what’s named `inflite2-next-…`, **and only that**, once any address is given back (`node tools/switch.mjs next home --back --all`): the Workers, `web` first, then the stand-in, then the databases, file stores (`inflite2-next-old-mail` is one of each), queues and key store. The stand-in’s route `1-weather.2-next.inflite.ai/*` is laid by hand (above, “Weather, by itself”), so it’s taken off by hand, and laid again afterwards. Then make it again from step 2. Passkeys made there stop working, and can be deleted from your devices.

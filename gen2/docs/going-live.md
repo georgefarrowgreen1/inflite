@@ -569,15 +569,14 @@ From 2.4.1, Fitness and planning a route are InFlite 2’s own. [Moving across](
 **Before 2.4.1**
 
 1. **Builder.** Practise it on staging, to the end ([staging](staging.md), “Practise Fitness and routes”).
-2. **Owner.** Say yes to one character in the accounts repository, so that ways say where to turn: `turnInstructionMode` from `1` to `3`, line 61 of `workers/routing/profiles/road.brf`. It’s ready, on a branch that hasn’t been sent anywhere. **It goes live by itself from `main`**, for the older Fitness as well, so it’s sent there on a quiet day and not before that yes. Without it everything works, but nothing says a turn.
-3. **Builder.** Before it’s sent, time one loop of 120 km in the older Fitness. Send it. Once “UK routing service” is green, time the same loop again: each calculation has 18 seconds, and turns are more to work out. Then plan a ride there, as the owner, and see that it still comes. *To go back:* put the `1` back, the same way.
+2. Ways say where to turn from 3.6.0, by InFlite’s own planner. Before that, one character in the older one had to be changed for it. Nothing needs that now.
 
 **Once 2.4.1 is live**
 
-1. **Builder.** Plan a loop and a way through three places at once, somewhere real. Staging’s roads are made up, so this is the first time the new planner has met the real router. The first of the day can take 45 seconds, while it wakes.
+1. **Builder.** Plan a loop and a way through three places at once, somewhere real.
 2. Look at both on a map. “Send to a bike computer” says when a way has no turns. If it has them, save it there as a TCX, and check three or four in the file against the map, one of them a roundabout.
 3. **Owner.** Send one to a cycling computer, and see that it opens there with its turns.
-4. Look at `inflite2-routes` and `inflite-routing` for errors for a day. They share two machines with the older Fitness: InFlite 2 asks them for at most 60 things a minute in all, and 30 for each person.
+4. Look at `inflite2-routes` for errors for a day.
 
 **Then the owner’s own**, with `fitness:owner`:
 
@@ -755,7 +754,7 @@ A later decision, and the owner’s alone. Nothing here does it. Two things come
 | --- | --- | --- |
 | The Worker `inflite-apps` | Carrying on with an account; calendar, notes, people and reminders, for anyone who hasn’t moved (section 8); Weather’s data; Fitness, routes and Astra; Markets; chats; Status | Each has a home of its own in `gen2`, and its data has been copied and checked |
 | The Worker `inflite-email` | The owner’s mailbox at `inflite.ai`, and the rule that sends mail there. Once both have moved (section 5): whatever still arrives the old way, and going back | Mail has come straight here, 30 days have passed with nothing by the old way, and 2.5 is live. `npm run ready -- live` counts the days |
-| The Worker `inflite-routing` | The route planner | It may stay: `services/routes` is only its front |
+| The Worker `inflite-routing` | The older Fitness’s route planner | Once nobody plans rides in the older Fitness. InFlite has its own from 3.6.0 ([roads](roads.md)) |
 | `today/public` in this repository | Fitness’s frame, at build time | Moved into `gen2` |
 | `email/src` | Reading mail, bookings, bills and parcels | Done: in `services/mail/reader`. Two tests still run the old one beside it (`same` and `gen1box`), and go with it |
 | `tools/hive-local-assets.mjs`, and Hive’s packages at the root | Nothing here: only the first generation’s own build | Done: in `gen2/packages/hive` |
@@ -771,4 +770,4 @@ Then, in this order, a week apart, each a yes from the owner. **Make a new backu
 5. **`inflite-apps`, last, and perhaps not at all.** Emails already sent show pictures from it, georgefarrowgreen.com signs in with it, and so does Astra for Mac until its next release. When `/auth` and `/account` aren’t wanted either: `node tools/switch.mjs live settle --go`.
 6. **The last release: every device lets go of what the older InFlite left on it.** In `services/web/src/health.ts`, have `/v2/health` say `home: 'settled'` as well, with `home` added to its answer in `packages/contract/src/routes.ts`. From then on, when InFlite is opened on a device, it clears what the older one kept there once all of it was brought or answered 30 days before, and whatever’s left after a year (`app/src/left/aside.ts`). Without this release it stays for good. What’s cleared can’t be had back, so this comes after everything above, when `inflite.ai` will never be given back.
 
-**These stay for good**: `gfg`, with georgefarrowgreen.com, Fit Studio and Kitchen Diary, and what they share with the older InFlite: the database `bio-db`, the store `BIO_KV` and the files `bio-media`. So `bio-db` is never deleted. `inflite-routing` stays too: it’s InFlite 2’s router now.
+**These stay for good**: `gfg`, with georgefarrowgreen.com, Fit Studio and Kitchen Diary, and what they share with the older InFlite: the database `bio-db`, the store `BIO_KV` and the files `bio-media`. So `bio-db` is never deleted. 

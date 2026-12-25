@@ -4,7 +4,7 @@ import type { Browser } from 'playwright'; import { launch } from '../../tools/b
 import type {} from './hands.ts';
 
 let s: Stack, b: Browser, maya: Device, tom: Device;
-before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', router: true }), launch()]); }, { timeout: 120_000 });
+before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', roads: true }), launch()]); }, { timeout: 120_000 });
 after(async () => { await b?.close(); await s?.stop(); });
 const until = async <T>(what: string, f: () => Promise<T | null | undefined | false>): Promise<T> => { for (let i = 0; i < 100; i++) { const x = await f(); if (x) return x; await new Promise((r) => setTimeout(r, 100)); } throw new Error(`never happened: ${what}`); };
 

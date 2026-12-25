@@ -15,7 +15,7 @@
 //   await s.stop()
 import { build } from 'esbuild'; import { convertV4MiniflareOptions, Log, LogLevel, Miniflare, Response as Said, fetch as ask, type Request as Asked, type V4ServiceDesignator } from 'miniflare';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'; import { request } from 'node:http'; import { createServer, type AddressInfo } from 'node:net'; import { tmpdir } from 'node:os'; import { basename, join, resolve } from 'node:path'; import { pathToFileURL } from 'node:url';
-import { build as buildStatus } from '../../tools/build-status.mjs'; import { run } from '../../tools/build.mjs'; import { invitation } from '../../tools/invite.mjs'; import { jsonc } from '../../tools/source.mjs';
+import { build as buildStatus } from '../../tools/build-status.mjs'; import { run } from '../../tools/build.mjs'; import { invitation } from '../../tools/invite.mjs'; import { jsonc } from '../../tools/source.mjs'; import { net, save } from '../../services/routes/test/made.ts';
 
 const root = resolve(import.meta.dirname, '../..');
 export const services = ['web', 'identity', 'core', 'mail', 'chat', 'live', 'routes', 'doors'] as const;
@@ -32,7 +32,7 @@ export interface Options {
   /** a running first generation's folder (GEN1_STATE), or what answers for it */ gen1?: string | { key: string; fetch(r: Request): Promise<Response> };
   /** its addresses, as that site's wrangler.jsonc has them, in place of this machine's */ as?: 'live' | 'next';
   /** the internet: true for the real one, or what answers for it. Without either, nothing outside answers. */ outside?: true | ((url: URL, r: Asked) => Said | Promise<Said>);
-  /** a stand-in for the route planner's router, which draws straight lines. Without it, planning a route says it can't. 'practice' is staging's own, with roads (tools/older/router.mjs). */ router?: boolean | 'practice';
+  /** what the route planner has for a map: made-up lanes for twenty miles round the villages in land.ts, or a folder with one. Without it, planning a route says it can't. */ roads?: boolean | string;
   /** the status page too, at a port of its own (this one, if it's a number) */ status?: boolean | number;
   /** more variables, for one service */ vars?: Partial<Record<ServiceName, Record<string, string>>>;
   /** a built app to serve; it's built, quickly, when there's none */ app?: string; /** another way into it: see tests/e2e/hands.ts */ entry?: string;
@@ -44,16 +44,13 @@ export interface Stack {
   deliver(from: string, to: string, message: string): Promise<{ refused?: string }>; sent(): Promise<Sent[]>; tick(s: ServiceName, cron?: string): Promise<void>; /** the status page's address, or '' without it */ status: string; away(on: boolean): void; stop(): Promise<void>;
 }
 
-/** Sending mail, receiving it, and the router: what Cloudflare or another Worker does for the live site. */
+/** Sending mail and receiving it: what Cloudflare or another Worker does for the live site. */
 const OUTSIDE = `import { WorkerEntrypoint } from 'cloudflare:workers'; const sent = [];
 export default class extends WorkerEntrypoint { sent() { return sent; }
   async fetch(r) { const u = new URL(r.url), raw = new Uint8Array(await r.arrayBuffer()), text = new TextDecoder().decode(raw), headers = new Headers(); let refused;
     for (const l of text.slice(0, text.search(/\\r?\\n\\r?\\n/)).replace(/\\r?\\n[ \\t]+/g, ' ').split(/\\r?\\n/)) { const i = l.indexOf(':'); if (i > 0) try { headers.append(l.slice(0, i), l.slice(i + 1).trim()); } catch {} }
     await this.env.MAIL.email({ from: u.searchParams.get('from'), to: u.searchParams.get('to'), raw: new Response(raw).body, rawSize: raw.length, headers, canBeForwarded: true, setReject(why) { refused = why; }, async forward() {}, async reply() {} }); await scheduler.wait(20); return Response.json({ refused }); } }
-export class Email extends WorkerEntrypoint { async send(m) { sent.push(JSON.parse(JSON.stringify(m, (k, v) => k === 'content' || k === 'raw' ? undefined : v))); return { messageId: '<' + crypto.randomUUID() + '@sent.example>' }; } }
-export class Router extends WorkerEntrypoint { async fetch(r) { const p = new URLSearchParams(await r.text()).get('lonlats').split('|').map((x) => x.split(',').map(Number)), coordinates = [[...p[0], 20]];
-  for (let i = 1; i < p.length; i++) for (let k = 1; k <= 20; k++) coordinates.push([p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k / 20, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k / 20, 20]);
-  return Response.json({ type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } }] }); } }`;
+export class Email extends WorkerEntrypoint { async send(m) { sent.push(JSON.parse(JSON.stringify(m, (k, v) => k === 'content' || k === 'raw' ? undefined : v))); return { messageId: '<' + crypto.randomUUID() + '@sent.example>' }; } }`;
 
 const freePort = () => new Promise<number>((done, fail) => { const s = createServer(); s.once('error', fail); s.listen(0, '127.0.0.1', () => { const { port } = s.address() as AddressInfo; s.close(() => done(port)); }); });
 /** A Worker's modules, as wrangler would make them: its script first, then any WebAssembly by itself, since a Worker may not compile that from bytes. */
@@ -134,7 +131,8 @@ async function started(o: Options): Promise<Stack> {
   };
   const ours = new Map(which.map((s) => [config[s].name, s as string])), first: V4ServiceDesignator | null = player ? played(player) : gen1 && (gen1.ports.wire ? { external: { address: `127.0.0.1:${gen1.ports.wire}`, http: {} } } : throughTo(gen1));
   // (`wire`: one port for all its addresses, asked by the Workers themselves. An answer that breaks off half way is only seen to so: passed on from here, it's never heard of again)
-  const bound = (s: ServiceName): Record<string, V4ServiceDesignator> => Object.fromEntries((config[s].services ?? []).flatMap((b): [string, V4ServiceDesignator][] => { const to = ours.get(b.service); return to ? [[b.binding, b.entrypoint ? { name: to, entrypoint: b.entrypoint } : to]] : b.binding === 'ROUTER' ? o.router === 'practice' ? [[b.binding, 'practice-router']] : o.router ? [[b.binding, { name: 'outside', entrypoint: 'Router' }]] : [] : first && b.binding !== 'STATUS' ? [[b.binding, first]] : []; }));
+  const bound = (s: ServiceName): Record<string, V4ServiceDesignator> => Object.fromEntries((config[s].services ?? []).flatMap((b): [string, V4ServiceDesignator][] => { const to = ours.get(b.service); return to ? [[b.binding, b.entrypoint ? { name: to, entrypoint: b.entrypoint } : to]] : first && b.binding !== 'STATUS' ? [[b.binding, first]] : []; }));
+  const roads = o.roads === true ? save(net([-.9, 54.4], .6, .4), join(kept, 'roads')) : o.roads || null;
   const mf = new Miniflare(convertV4MiniflareOptions({
     host: '127.0.0.1', port, cf: false, telemetry: { enabled: false }, log: new Log(o.log ? LogLevel.WARN : LogLevel.ERROR), handleStructuredLogs: ({ level, message }) => { if (o.log || process.env.STACK_LOG) console.log(`[${level}] ${message}`); }, resourcePersistencePath: join(kept, 'data'),
     workers: [...which.map((s, i) => { const c = config[s]; return {
@@ -143,10 +141,9 @@ async function started(o: Options): Promise<Stack> {
       d1Databases: Object.fromEntries((c.d1_databases ?? []).map((d) => [d.binding, d.database_name])), r2Buckets: Object.fromEntries((c.r2_buckets ?? []).map((b) => [b.binding, b.bucket_name])), kvNamespaces: Object.fromEntries((c.kv_namespaces ?? []).map((k) => [k.binding, `${s}-${k.binding}`])),
       ratelimits: Object.fromEntries((c.ratelimits ?? []).map((x) => [x.name, { namespace_id: x.namespace_id, simple: x.simple }])), durableObjects: Object.fromEntries((c.durable_objects?.bindings ?? []).map((d) => [d.name, { className: d.class_name, useSQLite: true }])),
       queueProducers: Object.fromEntries((c.queues?.producers ?? []).map((q) => [q.binding, q.queue])), queueConsumers: Object.fromEntries((c.queues?.consumers ?? []).map((q) => [q.queue, { maxBatchSize: q.max_batch_size, maxBatchTimeout: q.max_batch_timeout, maxRetries: q.max_retries, deadLetterQueue: q.dead_letter_queue }])),
-      ...(c.assets ? { assets: { directory: s === 'status' ? join(kept, 'status') : app, binding: c.assets.binding, routerConfig: { invoke_user_worker_ahead_of_assets: true, has_user_worker: true }, assetConfig: { html_handling: 'none' as const, not_found_handling: 'none' as const } } } : {}),
+      ...(c.assets && (s !== 'routes' || roads) ? { assets: { directory: s === 'routes' ? roads! : s === 'status' ? join(kept, 'status') : app, binding: c.assets.binding, routerConfig: { invoke_user_worker_ahead_of_assets: true, has_user_worker: true }, assetConfig: { html_handling: 'none' as const, not_found_handling: 'none' as const } } } : {}),
       ...(o.outside === true && s !== 'status' ? {} : { outboundService: s === 'status' ? asAnyone : nowhere }), ...(s === 'status' ? { unsafeDirectSockets: [{ host: '127.0.0.1', port: own }] } : {}),
-    }; }), { name: 'outside', modules: true, script: OUTSIDE, compatibilityDate: config.web.compatibility_date, serviceBindings: { MAIL: 'mail' } },
-    ...(o.router === 'practice' ? [{ name: 'practice-router', modules: await bundle(join(root, 'tools/older/router.mjs')), compatibilityDate: config.web.compatibility_date, durableObjects: { MACHINES: { className: 'Machine', useSQLite: true } }, outboundService: nowhere }] : [])],
+    }; }), { name: 'outside', modules: true, script: OUTSIDE, compatibilityDate: config.web.compatibility_date, serviceBindings: { MAIL: 'mail' } }],
   }));
   const stop = async () => { await mf.dispose(); tidy(); };
   const db = async (s: ServiceName) => holding(await mf.getD1Database('DB', s) as unknown as D1Database), around = async () => await mf.getWorker('outside') as unknown as { fetch(u: string, i: { method: string; body: string }): Promise<Response>; sent(): Promise<Sent[]> };

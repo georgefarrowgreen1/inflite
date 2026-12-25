@@ -9,7 +9,7 @@
 //   node tools/practice.mjs pages --env next         a way in to the stand-in's own pages, to fill browsers with what people's have
 //   node tools/practice.mjs home --env next          the whole of giving inflite.ai to InFlite 2, as a list to tick: tools/switch.mjs next home does it
 //   node tools/practice.mjs home done --env next     once it's all been seen: staging keeps it. The real switch won't start without it, and it's good for a fortnight, for that release
-//   node tools/practice.mjs send --env next [--go]   puts the stand-in on staging, with the practice router, or says what that would do
+//   node tools/practice.mjs send --env next [--go]   puts the stand-in on staging, or says what that would do
 // It's staging's alone, and nothing here can reach the live site. What's asked is left in the stand-in's database, and it answers there: its addresses (tools/older/pages.mjs) can't change anything.
 import { randomUUID } from 'node:crypto'; import { setTimeout as wait } from 'node:timers/promises';
 import { askOf } from './across.mjs'; import { jsonIn, notThere, siteOf, wrangler } from './cloud.mjs'; import { HOMES } from './doors.mjs'; import { areas, mark } from './older/gather.mjs'; import { TABLE, WAYS, WITH } from './older/index.mjs'; import { finished, lately, readOf, sentAs } from './practised.mjs'; import { wrongNow } from './switch.mjs';
@@ -99,7 +99,7 @@ export async function practise(site, o, { say = console.log, made = mark(), ...m
 const KEY = `K=$(openssl rand -base64 48); (cd tools/older && printf %s "$K" | npx wrangler secret put GEN2_KEY); for s in ${HOLD.join(' ')}; do (cd services/$s && printf %s "$K" | npx wrangler secret put GEN2_KEY --env next); done; unset K`;
 /** Puts the stand-in on staging. Its database and key come first, and are only looked for: they're made by hand, once. */
 export async function send(site, { run = wrangler, say = console.log, go = false } = {}) {
-  const router = ['--config', 'wrangler-router.jsonc'], todo = [['Build it, without sending it', ['deploy', '--dry-run']], ['Build the practice router', ['deploy', '--dry-run', ...router]], ['Send it', ['deploy', '--message', 'The stand-in for InFlite 1.0']], ['Send the practice router', ['deploy', ...router, '--message', 'The practice router']]];
+  const todo = [['Build it, without sending it', ['deploy', '--dry-run']], ['Send it', ['deploy', '--message', 'The stand-in for InFlite 1.0']]];
   if (!go) { say(`For staging, in this order:\n${todo.map(([w, a], i) => `${i + 1}. ${w}\n   tools/older: npx wrangler ${a.map((x) => /\s/.test(x) ? `"${x}"` : x).join(' ')}`).join('\n')}\n\nThe first time, before that, from this folder:\n   npx wrangler d1 create ${NAME}\n   ${KEY}\nThe second makes one key, gives it to the stand-in and to staging’s ${list(HOLD)}, and shows it to nobody.\n\nStaging’s own services can be bound to it only once it’s there, so it goes before they’re released. Add --go to do it.`); return true; }
   const missing = [], dbs = await run(HERE, AT, ['d1', 'list', '--json']), names = dbs.ok ? jsonIn(dbs.out)?.map((d) => d.name) : null; if (!names) { say(`${last(dbs)}\nCouldn’t ask Cloudflare what’s there. Nothing was changed.`); return false; }
   if (!names.includes(NAME)) missing.push(`The database ${NAME} isn’t there.\n    npx wrangler d1 create ${NAME}`);
@@ -107,7 +107,7 @@ export async function send(site, { run = wrangler, say = console.log, go = false
   if (lacks.length) missing.push(`GEN2_KEY isn’t set for ${list(lacks)}. It has to be the same in all five, so this makes a new one for them all:\n    ${KEY}`);
   if (missing.length) { say(`Not yet:\n${missing.map((m) => `  - ${m}`).join('\n')}\nNothing was changed.`); return false; }
   for (const [what, args] of todo) { say(what); const r = await run(HERE, AT, args, { show: !args.includes('--dry-run') }); if (!r.ok) { say(args.includes('--dry-run') ? `${last(r)}\nNothing was changed.` : 'It couldn’t be sent. What was there before is still running.'); return false; } }
-  say('The stand-in is on staging, with the practice router. To fill part of it: node tools/practice.mjs diary --env next, or another area.'); return true;
+  say('The stand-in is on staging. To fill part of it: node tools/practice.mjs diary --env next, or another area.'); return true;
 }
 
 if (import.meta.main) {

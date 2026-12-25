@@ -7,7 +7,7 @@ import { fit, ridden } from '../../app/test/fit-made.ts'; import { boardRows } f
 import { land } from './land.ts'; import { outside, scene, type Scene } from './scene.ts'; import { stack, type Stack } from './stack.ts'; import type {} from './hands.ts';
 
 let s: Stack, b: Browser, c: Scene, p: Page;
-before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', outside, router: true }), launch()]); c = await scene(s, b, { open: ['maya', 'tom'] }); p = c.maya.device.page; for (const x of [c.maya, c.tom]) { x.device.context.setDefaultTimeout(12_000); await x.device.page.setViewportSize({ width: 1366, height: 1000 }); await land(x.device.context); } }, { timeout: 150_000 });
+before(async () => { [s, b] = await Promise.all([stack({ entry: 'tests/e2e/hands.ts', outside, roads: true }), launch()]); c = await scene(s, b, { open: ['maya', 'tom'] }); p = c.maya.device.page; for (const x of [c.maya, c.tom]) { x.device.context.setDefaultTimeout(12_000); await x.device.page.setViewportSize({ width: 1366, height: 1000 }); await land(x.device.context); } }, { timeout: 150_000 });
 after(async () => { await b?.close(); await s?.stop(); });
 /** (emptied as it's read, so that what went wrong in one test isn't said again by the next) */
 afterEach(() => { const went = [c.maya, c.tom].map((x) => x.device.errors.splice(0)); assert.deepEqual(went, [[], []]); });
