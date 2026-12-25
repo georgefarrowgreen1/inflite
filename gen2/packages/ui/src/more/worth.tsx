@@ -21,7 +21,7 @@ function ridgeOf(values: number[]): At[] { const lo = Math.min(...values), hi = 
 /** Hills that are only there to be looked at: the land's shape as well, where there's nothing to say how it has gone. */
 const FAR = `M0 92C40 74 62 52 96 58S150 96 186 84S246 34 288 44S350 88 ${WIDE} 70V${TALL}H0Z`, NEARER = `M0 128C46 100 84 112 124 122S206 82 252 96S338 138 ${WIDE} 108V${TALL}H0Z`, SHORE = `M0 128C52 100 96 86 148 98S236 138 282 122S356 84 ${WIDE} 96V${TALL}H0Z`, FOLD = `M0 168C60 140 118 150 176 160S290 122 ${WIDE} 150V${TALL}H0Z`;
 /** A few pines on the shore, each its middle, how tall it is and how wide. */
-const PINES = ([[14, 26, 13], [27, 38, 17], [41, 30, 14], [66, 22, 11], [79, 44, 19], [95, 33, 15], [108, 24, 12], [119, 36, 16]] as const).map(([x, tall, wide]) => [0, 1, 2].map((k) => { const top = 48 - tall + k * tall * .27, half = wide / 2 * (.55 + k * .225); return `M${x} ${r(top)}L${r(x + half)} ${r(top + tall * .44)}H${r(x - half)}Z`; }).join('')).join('');
+const PINES = ([[14, 26, 13], [27, 38, 17], [41, 30, 14], [61, 22, 11], [79, 44, 19], [95, 33, 15], [108, 24, 12], [119, 36, 16]] as const).map(([x, tall, wide]) => [0, 1, 2].map((k) => { const top = 48 - tall + k * tall * .27, half = wide / 2 * (.55 + k * .225); return `M${x} ${r(top)}L${r(x + half)} ${r(top + tall * .44)}H${r(x - half)}Z`; }).join('')).join('');
 
 /* ---- the view ---- */
 export type ViewLight = 'dawn' | 'day' | 'dusk' | 'night';

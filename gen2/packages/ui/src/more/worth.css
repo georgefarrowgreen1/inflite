@@ -58,7 +58,7 @@
 .i-worth-month { position: relative; display: grid; gap: var(--s2); } .i-worth-month p { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s3); margin-block-end: var(--s1); } .i-worth-month .i-open { display: grid; align-content: center; min-height: var(--tap); margin-block: calc(-1 * var(--s3)); font-weight: var(--bold); color: var(--ink); text-decoration: none; } .i-worth-month p span { font-size: var(--t2); color: var(--mut); }
 .i-worth-month > div { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; align-items: center; gap: var(--s3); font-size: var(--t2); } .i-worth-month > div > span { color: var(--mut); } .i-worth-month > div > i { height: 10px; background: var(--btn); overflow: hidden; } .i-worth-month > div > i > i { display: block; height: 100%; width: calc(100% * var(--v)); border-radius: var(--r-pill); background: var(--ink); } .i-worth-month > [data-of="in"] > i > i { background: var(--good); } .i-worth-month > div > b { font-weight: var(--bold); font-variant-numeric: tabular-nums; }
 
-@media not (min-width: 700px) { .i-worth-pines { clip-path: inset(0 0 0 56%); } }
+@media not (min-width: 700px) { .i-worth-pines { clip-path: inset(0 0 0 52.5%); } }
 @media (min-width: 1080px) { .i-worth-land { min-height: 350px; } }
 @media (prefers-reduced-motion: reduce) { .i-worth[data-wait], .i-worth-ridge .i-worth-hills, .i-worth-now, .i-worth-ripples, .i-worth-ripples::after { animation: none; } }
 @media (forced-colors: active) { .i-worth, .i-worth-glance { border: 1px solid CanvasText; } }
