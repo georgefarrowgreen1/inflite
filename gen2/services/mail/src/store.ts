@@ -121,12 +121,13 @@ const PAGE = 40, HEAVY = 6_000_000, PICTURE = 1.5 * MB, PICTURES = 4 * MB, SHOWN
 const passed = (w: Awaited<ReturnType<typeof bodyOf>>['written']) => w?.quote === 'forward';
 /** One message as it's shown. `room` is what's left for pictures in this answer. */
 export async function shown(env: Env, m: Row, files: FileRow[], images: boolean, room = { left: PICTURES }): Promise<MailMessage> {
-  const b = await bodyOf(env, m), mine = m.state !== 'received', html = mine && !(m.state === 'sent' && passed(b.written)) ? b.written?.html ?? (b.written ? '' : b.html) : b.html, pictures = new Map<string, string>();
+  const b = await bodyOf(env, m), mine = m.state !== 'received', typed = mine && !!b.written && !(m.state === 'sent' && passed(b.written)), html = typed ? b.written!.html ?? '' : b.html, pictures = new Map<string, string>();
   if (/\bcid:/i.test(html)) for (const f of files) {
     if (!f.cid || !SHOWN.test(f.mime) || f.size > PICTURE || f.size > room.left) continue; const got = await env.MAIL.get(f.key); if (!got) continue;
     room.left -= f.size; pictures.set(f.cid, `data:${f.mime.replace('/jpg', '/jpeg')};base64,${plain64(new Uint8Array(await got.arrayBuffer()))}`);
   }
-  const safe = html.trim() ? clean(html, { images: images || mine, picture: (cid) => pictures.get(cid) ?? null }) : null, text = mine && b.written && m.state !== 'sent' ? b.written.text : b.text;
+  // (what was typed here is all theirs. One sent from another app holds what it answers, and that sender's pictures with it)
+  const safe = html.trim() ? clean(html, { images: images || typed, picture: (cid) => pictures.get(cid) ?? null }) : null, text = mine && b.written && m.state !== 'sent' ? b.written.text : b.text;
   const bcc = parsed<Who[]>(m.bcc_json, []);
   return {
     id: m.id, from: { name: m.from_name, address: m.from_address }, to: parsed<Who[]>(m.to_json, []), cc: parsed<Who[]>(m.cc_json, []), ...(bcc.length ? { bcc } : {}), ...(m.reply_to && m.reply_to !== m.from_address ? { replyTo: m.reply_to } : {}), subject: m.subject, at: iso(m.at),
