@@ -143,6 +143,11 @@ async function outside(w: World, a: Actor): Promise<Way[]> {
     ...hooks.map((h): Way => ({ id: `hook:${h.id}`, kind: 'connection', name: new URL(h.url).hostname, detail: 'Told when something changes', created: h.made ?? h.last ?? now, used: h.last, here: false })),
   ];
 }
+/** Ends whatever was connected since then: it may be somebody else's, and hears what's written here. What it brought stays. */
+async function endSince(w: World, a: Actor, since: string) {
+  const [{ connections }, { hooks }] = await Promise.all([send(w, 'connections.list', a), send(w, 'hooks.list', a)]), late = (at?: string) => !!at && Date.parse(at) >= Date.parse(since);
+  const bad = (await Promise.allSettled([...connections.filter((c) => held(c) && late(c.connected)).map((c) => send(w, 'connections.end', a, { params: { id: c.id }, query: { keep: true } })), ...hooks.filter((h) => late(h.made)).map((h) => send(w, 'hooks.remove', a, { params: { id: h.id } }))])).find((x) => x.status === 'rejected'); if (bad) throw bad.reason;
+}
 /** Sources that couldn't be read, for the day to say so. The day itself never waits long for this. */
 async function trouble(w: World, a: Actor): Promise<Gone[]> {
   try {
@@ -231,8 +236,8 @@ export const across: Special = {
   },
   // (whoever opens that link needn't be signed in, so only identity knows whose sign-ins it ended)
   'email.undo': async (w, _, i) => {
-    const r = await send(w, 'email.undo', null, { body: i.body, key: w.key }), { signedOut } = r as { signedOut?: string };
-    if (signedOut) await Promise.all([endStreams(w, itself(signedOut)), surely(w, 'apps’ sign-ins weren’t ended', () => endApps(w, signedOut))]); return r;
+    const r = await send(w, 'email.undo', null, { body: i.body, key: w.key }), { signedOut, since } = r as { signedOut?: string; since?: string };
+    if (signedOut) await Promise.all([endStreams(w, itself(signedOut)), surely(w, 'apps’ sign-ins weren’t ended', () => endApps(w, signedOut)), since && surely(w, 'what was connected since wasn’t ended', () => endSince(w, itself(signedOut), since))]); return r;
   },
   // (they're signed out by now, and aren't kept waiting for long to hear it: the rest goes on)
   'signout': async (w, a) => { const r = await send(w, 'signout', a, { key: w.key }), rest = endStreams(w, a, { access: [a.access] }); w.wait(rest); await Promise.race([rest, new Promise((ok) => setTimeout(ok, 1000))]); return r; },

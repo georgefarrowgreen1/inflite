@@ -7,7 +7,7 @@ import { mayMail } from './may-mail.ts';
 import { actorOf, asking, backoff, broke, type Deps, type Env, type Job } from './types.ts';
 import { enqueue } from './tell.ts';
 
-interface Row { id: string; account: string; box: string; events: string; state: 'on' | 'failing' | 'off'; since: string | null; plans: string; checked: number; bad: number | null; last: number | null }
+interface Row { id: string; account: string; box: string; events: string; state: 'on' | 'failing' | 'off'; since: string | null; plans: string; checked: number; bad: number | null; last: number | null; made: number }
 export interface Event { event: 'item.made' | 'item.changed' | 'item.removed' | 'mail.received' | 'plan.done'; id: string; type?: string; space?: string; version?: number }
 const MOST = 10, TRIES = 9, GIVE_UP = 3 * 864e5, boxOf = async (env: Env, r: Pick<Row, 'account' | 'box'>) => JSON.parse(await reveal(env.KEEP_KEY, 'hook', r.account, r.box)) as { url: string; secret: string };
 
@@ -22,7 +22,7 @@ export async function make(env: Env, d: Deps, account: string, url: string, even
 }
 export async function list(env: Env, account: string) {
   const { results } = await env.DB.prepare('SELECT * FROM hooks WHERE account = ?1 ORDER BY made').bind(account).all<Row>();
-  return Promise.all(results.map(async (r) => ({ id: r.id, url: (await boxOf(env, r)).url, events: JSON.parse(r.events) as string[], state: r.state, last: r.last === null ? undefined : iso(r.last) })));
+  return Promise.all(results.map(async (r) => ({ id: r.id, url: (await boxOf(env, r)).url, events: JSON.parse(r.events) as string[], state: r.state, made: iso(r.made), last: r.last === null ? undefined : iso(r.last) })));
 }
 
 /* ---- what changed ---- */

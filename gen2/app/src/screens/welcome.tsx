@@ -232,5 +232,5 @@ function PutBack() {
   if (done === 'late' || !code) return <Page title="This link can’t be used" lead={code ? 'This link has been used, or it’s more than seven days old.' : 'Part of it is missing. Open it from the email again, or copy the whole link.'} actions={<><Button kind="go" wide href="/settings/access">{who ? 'See what can get in' : 'Sign in'}</Button>{!who && <Button wide href="/recover">I can’t get in</Button>}</>}>
     <Text>If somebody else has been using your account, end their access as soon as you’re in.</Text></Page>;
   return <Page title="Put your old email address back?" lead="This also signs out every device." actions={<><Button kind="go" wide disabled={!!doing.busy || cut()} onClick={put}>{doing.busy ? 'Putting it back' : 'Put it back'}</Button><Button wide disabled={!!doing.busy} href="/">Not now</Button></>}>
-    <Stack><Text>Do this if it wasn’t you who changed it. Anything added since then to get in with is removed too.</Text>{cut() && <Text tone="mut" live>This needs a connection.</Text>}<Trouble of={doing.error} /></Stack></Page>;
+    <Stack><Text>Do this if it wasn’t you who changed it. Ways in, invitations and connections added since then are removed too.</Text>{cut() && <Text tone="mut" live>This needs a connection.</Text>}<Trouble of={doing.error} /></Stack></Page>;
 }

@@ -62,6 +62,8 @@ export const email = {
       db.prepare('UPDATE accounts SET email = ?2, email_own = 1 WHERE id = ?1').bind(a.id, u.email), db.prepare('UPDATE accounts SET leaves = NULL, leaves_told = NULL WHERE id = ? AND leaves_by IS NULL').bind(a.id), db.prepare("DELETE FROM notices WHERE account = ? AND tag = 'leaving' AND account IN (SELECT id FROM accounts WHERE leaves IS NULL)").bind(a.id), db.prepare(CLEAR).bind(a.id),
       // (and the way back from any change after this one, or whoever made it could undo this. One from before it is somebody else's to use)
       since('DELETE FROM email_undos WHERE account = ?1 AND at >= ?2'),
+      // (nor does anyone they'd have let in to what's shared here come in)
+      since('DELETE FROM invites WHERE by = ?1 AND used IS NULL AND created >= ?2'),
       ...endSessions(db, a.id, '1 = 1'), db.prepare('DELETE FROM tokens WHERE account = ?').bind(a.id), db.prepare('DELETE FROM apps WHERE account = ?').bind(a.id), endAsked(db, a.id), ...missent(db, a.id, u.at), ...(a.gen1_made ? [] : endOlder(db, a, now)), toRenew(db, a.id),
       ...(before ? [
         since("UPDATE recoveries SET state = 'refused', wrap = NULL WHERE account = ?1 AND state IN ('answered', 'ready') AND via IN (SELECT id FROM wraps WHERE account = ?1 AND kind IN ('recovery', 'trusted') AND created >= ?2)"),
@@ -73,8 +75,8 @@ export const email = {
       kept && noted(db, a.id, 'Kept your account', c.place, now), noted(db, a.id, 'Put your old email address back, and signed out everywhere', c.place, now),
     ])) { if (await elsewhere(db, u.email, a.id)) throw new Refused('cannot', 'That address is on another InFlite account now, so it can’t be put back.', { field: 'code' }); return { email: null }; }
     await afterEnding(c, a); warn(c, a.id, 'Your old email address was put back', `Everything was signed out${kept ? ', and your account won’t be deleted' : ''}. Sign in, then look at what can get in.`);
-    // (whose streams and apps the front door is to end, as nobody need be signed in to do this. It isn't shown)
-    return { email: u.email, ...{ signedOut: a.id } };
+    // (whose streams and apps the front door is to end, and since when what's been connected, as nobody need be signed in to do this. It isn't shown)
+    return { email: u.email, ...{ signedOut: a.id, since: iso(u.at) } };
   },
   /** One that's leaving too, and one that's being removed, since that's when they're told that it's gone. (Whoever has never come doesn't know there's an account here, so no letter about it is theirs to have) */
   async 'identity.reach'(c: C<'identity.reach'>) {
