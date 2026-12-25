@@ -54,7 +54,7 @@ function Mover({ item, taken, onClose }: { item: Session; taken: string[]; onClo
 }
 
 /* ---- routes ---- */
-const CREDIT = '© OpenStreetMap contributors. Routes by BRouter.';
+const CREDIT = '© OpenStreetMap contributors';
 /** The line, its length and climb, and the ground under it. */
 export function RouteDrawn({ line, metres, climb, minutes, heights, credit = CREDIT }: { line: Line; metres: number; climb: number; minutes?: number; heights?: number[]; credit?: string }) {
   const box = drawn(line), top = heights?.length ? Math.max(...heights) : 0; return <Stack gap={3}>{box && <RouteLine d={box.d} w={box.w} h={box.h} from={box.from} to={box.to} label={lineSaid(line, metres, climb)} />}

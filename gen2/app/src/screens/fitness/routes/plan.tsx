@@ -10,7 +10,7 @@ import { add, asked, atPlace, begin, bodyOf, called, dottedOf, drawnFrom, first,
 import { HowFar, Places } from './places.tsx'; import { WayClimbs, WayLand, useAlong } from './shown.tsx'; import { Stops, stopPoints } from './stops.tsx'; import * as undo from './undo.ts'; import { RideWeather } from './weather.tsx';
 
 type Route = Extract<Item, { type: 'document' }>; type Ride = Extract<Item, { type: 'activity' }>;
-const DRAFT = 'route.draft', HINT = 'route.hint', CREDIT = '© OpenStreetMap contributors. Routes by BRouter.', BRITAIN = { is: 'at' as const, at: [54.6, -3.2] as [number, number], zoom: 5 };
+const DRAFT = 'route.draft', HINT = 'route.hint', BRITAIN = { is: 'at' as const, at: [54.6, -3.2] as [number, number], zoom: 5 };
 const ROADS: Record<By, [name: string, said: string]> = { road: ['Main roads', 'The most direct, on tarmac'], quiet: ['Quiet lanes', 'Smaller roads, further from traffic'], gravel: ['Gravel', 'Tracks and byways, some tarmac between'], mtb: ['Trails', 'For a mountain bike'] };
 /** How far they get in an hour, for how long a loop to begin with. */
 const HOURLY: Partial<Record<Ride['data']['sport'], number>> = { ride: 24_000, run: 10_000, walk: 5000 };
@@ -144,6 +144,6 @@ function Planner({ head, from, query, change, copy, ride, place }: { head: (end?
           <Fold label="Places to stop" {...fold('stops')}><Stops way={kept1} onFound={setBeside} onThrough={by} onStops={(all, said) => { const had = draft.stops; to((d) => ({ ...d, stops: all })); say(said, () => to((d) => ({ ...d, stops: had }))); }} /></Fold></>}</Stack>
       <Field label="Call it" value={title} maxLength={200} onInput={(v) => to((d) => ({ ...d, title: v }), 'title')} />
       {newer && right && <><Banner>This route has been changed since you began. Keep yours as another, and you’ll have both.</Banner><Button kind="go" wide onClick={() => keep(true)}>Keep as another</Button></>}
-      <Button kind={right && !newer ? 'go' : undefined} wide disabled={!right} onClick={() => keep()}>{newer ? 'Replace it with yours' : change ? 'Keep the change' : ride ? ride.data.sport === 'ride' ? 'Use it for this ride' : 'Use it for this session' : 'Keep it'}</Button><Text size={1} tone="mut">{found!.credit ?? CREDIT}</Text>
+      <Button kind={right && !newer ? 'go' : undefined} wide disabled={!right} onClick={() => keep()}>{newer ? 'Replace it with yours' : change ? 'Keep the change' : ride ? ride.data.sport === 'ride' ? 'Use it for this ride' : 'Use it for this session' : 'Keep it'}</Button>
     </Stack>}<Hidden live>{told}</Hidden></MapPanel></>;
 }

@@ -21,7 +21,7 @@ function Plan({ size = 'card', bare }: { size?: MapProps['size']; bare?: boolean
   const [points, set] = useState(stops), [picked, pick] = useState(''), [lines, draw] = useState(three), n = points.length;
   return <Map size={size} chip={bare ? undefined : '24 km, 310 m up'} lines={lines} points={points.map((x) => ({ ...x, picked: x.id === picked }))} onTap={(to) => { say('tap', to); set([...points, { id: String(n), at: to, kind: 'number', n, label: `${n}: on the map`, moves: true }]); }} onPoint={(id) => { say('point', id); pick(id === picked ? '' : id); }}
     onMove={(id, to) => { say('move', id, to); if (id !== '2') set(points.map((x) => x.id === id ? { ...x, at: to } : x)); }} onLine={(id) => { say('line', id); draw(lines.map((l) => ({ ...l, tone: l.id === id ? 'way' as const : 'other' as const })).sort((a, b) => Number(a.id === id) - Number(b.id === id))); }} onHold={(l, i, to, done) => { if (done) { say('hold', l, i, to); set([...points, { id: String(n), at: to, kind: 'number', n, label: `${n}: on the way`, moves: true }]); } else say('holding', l, i); }}
-    credit="Routes by BRouter" actions={<RoundButton glyph="undo" label="Undo" onClick={() => set(stops)} />} />;
+    actions={<RoundButton glyph="undo" label="Undo" onClick={() => set(stops)} />} />;
 }
 function Panel({ first = 'half' }: { first?: 'least' | 'half' | 'all' }) {
   const [h, set] = useState(first), [sort, choose] = useState('loop');
@@ -35,7 +35,7 @@ function Follow() {
 function Joined() { const [i, set] = useState(20); return <Stack><Map cursor={at(i)} lines={[{ id: 'ride', line: loop, tone: 'ridden', pieces: pieces(['effort1', 'effort2', 'effort3', 'effort4', 'effort5', 'effort6', 'effort7', 'effort3']) }]} onHover={(l, k) => { say('hover', l, k); if (k !== null) set(k); }} dots={[30, 60, 90].map((k, n) => ({ id: `lap ${n + 1}`, at: at(k), tone: 'way' as const }))} onPoint={(id) => say('point', id)} /><Text>{`Point ${i} of 160`}</Text></Stack>; }
 function Opened() { const [open, set] = useState(false); return <Map use={open ? 'open' : 'still'} onOpen={() => set(true)} chip="24 km" points={stops} />; }
 /** As much as there can be on one, all of it long. */
-const Crowded = () => <Map points={stops} me={{ at: at(20), near: 40 }} chip="24.6 km, 310 m up and 310 m down, mostly on lanes" foot={<Stack gap={1}><Text strong>Left in 300 m, on to Harlow Green Old Road</Text><Text size={2} tone="mut">Then 2.4 km up through Long Wood, with the wind behind you</Text></Stack>} actions={<RoundButton glyph="undo" label="Undo" onClick={() => {}} />} credit="Routes by BRouter" />;
+const Crowded = () => <Map points={stops} me={{ at: at(20), near: 40 }} chip="24.6 km, 310 m up and 310 m down, mostly on lanes" foot={<Stack gap={1}><Text strong>Left in 300 m, on to Harlow Green Old Road</Text><Text size={2} tone="mut">Then 2.4 km up through Long Wood, with the wind behind you</Text></Stack>} actions={<RoundButton glyph="undo" label="Undo" onClick={() => {}} />} />;
 /** A ride that ends where it began, or just across the road from it. */
 const Home = ({ use }: { use: 'still' | 'open' }) => <Map use={use} label={`Home again, ${use}`} points={[{ id: 's', at: at(80), kind: 'start', label: 'Start' }, { id: 'e', at: [at(80)[0] + .0006, at(80)[1]], kind: 'end', label: 'Finish' }]} />;
 function Asked() { const [yes, set] = useState(false); return yes ? <Map pressed /> : <MapAsk onShow={() => set(true)}>{instead}</MapAsk>; }

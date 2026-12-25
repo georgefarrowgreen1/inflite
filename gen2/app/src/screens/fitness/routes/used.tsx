@@ -16,7 +16,7 @@ export const Used: ComponentType<{ by: string }> | null = ({ by }) => {
   return <div><Label end={route && <Button kind="plain" href={`/fitness/routes/${encodeURIComponent(route.id)}`}>Open it</Button>}>{route ? route.title : 'A route for it'}</Label><Stack gap={3}>{route ? <Shown item={route} /> : <Text size={2} tone="mut">{ride.data.route ? 'The route it had isn’t here any more.' : 'See where you’ll go, the hills and the wind before you set off.'}</Text>}{ways}</Stack>{choosing && <PickRoute now={route?.id} onPick={use} onClose={() => choose(false)} />}</div>;
 };
 function Shown({ item }: { item: RouteItem }) { const way = useMemo(() => wayOf(item), [item]); return way ? <><Only way={way} /><Text size={2} tone="mut">{routeSaid(way)}</Text></> : <Text size={2} tone="mut">{routeSaid(item.data) || 'Nothing’s known of where it goes.'}</Text>; }
-const Only = ({ way }: { way: NonNullable<ReturnType<typeof wayOf>> }) => <WayMap of={useAlong(way)} credit />;
+const Only = ({ way }: { way: NonNullable<ReturnType<typeof wayOf>> }) => <WayMap of={useAlong(way)} />;
 /** One of those they've kept. */
 function PickRoute({ now, onPick, onClose }: { now?: string; onPick: (r: RouteItem) => void; onClose: () => void }) {
   const kept = useKept(); return <Sheet title="Which route?" onClose={onClose}><RouteRows of={kept.all?.filter((i) => i.id !== now) ?? null} ready={kept.ready} onPick={onPick} none={<Text tone="mut">{now ? 'You haven’t kept any others yet.' : 'You haven’t kept any routes yet.'}</Text>} /></Sheet>;

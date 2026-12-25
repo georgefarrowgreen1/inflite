@@ -6,7 +6,7 @@ import type { Race } from '@inflite/contract'; import type { RouteWay } from '@i
 import { load, online } from '../../data.ts'; import { Trouble, useDoing } from '../../parts/doing.tsx'; import { useNow } from '../../parts/now.ts'; import { LEVELS } from '../../parts/sky.ts'; import { Failed, Gone, NeedsConnection, Older } from '../../parts/state.tsx'; import { addDays, cap, dateName, dayName, daysFrom, degrees, distance, height, speed } from '../../parts/words.ts';
 import { go, useTitle, type ScreenProps } from '../../router.ts';
 import { askedOf, bestBefore, eachSaid, forecastable, likeliest, quickerSaid, timeSaid, wentSaid, whenSaid, type Paced } from './race.ts'; import { mine, removeRace, useCourse, usePacing, useRace, useRaces, useThatDay, useTheDay } from './race-reads.ts'; import { RaceSheet, ResultSheet } from './race-sheets.tsx'; import { NotYet, kindName } from './races.tsx';
-import type { PacingProps } from './pacing.tsx'; import { comesInto, lightSaid, lookAt, windSaid } from './routes/start.ts'; import { WayClimbs, WayCredit, WayLand, WayMap, useAlong, type Along } from './routes/shown.tsx';
+import type { PacingProps } from './pacing.tsx'; import { comesInto, lightSaid, lookAt, windSaid } from './routes/start.ts'; import { WayClimbs, WayLand, WayMap, useAlong, type Along } from './routes/shown.tsx';
 
 const LIST = '/fitness/races', One: ComponentType<ScreenProps> | null = ({ params }) => {
   const id = params.id!, r = useRace(id); useTitle(r.data?.race.name); if (!mine()) return <NotYet />; if (r.error?.code === 'not_found') return <Gone what="That race" href={LIST} back="Your races" />;
@@ -36,7 +36,7 @@ function Whole({ race: r }: { race: Race }) {
 function Coursed({ race: r, way, past, over, title, href, gone, onChange }: { race: Race; way: RouteWay; past: boolean; over: boolean; title?: string; href?: string; gone: boolean; onChange: () => void }) {
   const of = useAlong(way), rides = r.kind !== 'run', [open, set] = useState(false), up = of.land?.climbs.length ?? 0, day = useLook(r, way), wind = !past && day.l?.known ? day.l.parts : [];
   return <>{past && rides && <Paced_ race={r} of={of} />}<section><Label end={href && <Button kind="plain" href={href}>Open it</Button>}>{title ?? 'Its course'}</Label><Stack gap={3}><WayMap of={of} />{gone && <Text size={2} tone="mut">The route it had has been removed. This is the course as it was when it was paced.</Text>}
-    <WayLand of={of} />{wind.length > 0 && <WindStrip parts={wind} summary={windSaid(wind)} />}{up > 0 && <Fold label={up === 1 ? 'Its climb' : `Its ${up} climbs`} open={open} onToggle={set}><WayClimbs of={of} /></Fold>}<WayCredit way={way} /></Stack></section>
+    <WayLand of={of} />{wind.length > 0 && <WindStrip parts={wind} summary={windSaid(wind)} />}{up > 0 && <Fold label={up === 1 ? 'Its climb' : `Its ${up} climbs`} open={open} onToggle={set}><WayClimbs of={of} /></Fold>}</Stack></section>
     {!past && <TheDay race={r} of={day} onSay={onChange} />}{!past && rides && <Paced_ race={r} of={of} over={over} />}</>;
 }
 /** The pacing comes when it's wanted: most of it is only for somebody with a course. */

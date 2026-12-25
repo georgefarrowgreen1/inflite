@@ -139,5 +139,5 @@ export function rowsOf(d: Draft, f: Found | null, no: Refused | null): { id: str
   const key = keyOf(d), w = f && matches(f, d) ? f.ways[f.pick] : undefined;
   return (d.sort === 'loop' ? d.places.slice(0, 1) : d.places).map((p, i) => { const off = w?.off[i] ?? 0, along = w?.through[i], detail = [i ? along === undefined ? '' : `${distance(along)} in` : 'Where it starts', off > 150 ? `${distance(off)} from the nearest road`.replace(/^0\.(\d) km/, () => `${Math.round(off / 10) * 10} m`) : ''].filter(Boolean).join(', '); return { id: p.id, name: labelOf(p), ...(detail ? { detail } : {}), ...(no?.place === p.id && no.of === key ? { wrong: no.say } : {}) }; });
 }
-/** Who found it, for the foot of the map, which says whose map it is for itself. It's the answer's to say: on staging they're made up for practice. */
-export const foundBy = (credit?: string) => (credit ?? '').replace(/^© OpenStreetMap contributors\.?\s*/, '').replace(/\.$/, '') || 'Routes by BRouter';
+/** What the foot of the map says of a way beyond whose map it is, which it says for itself. Only practice's, whose roads are made up, has anything to add. */
+export const foundBy = (credit?: string) => (credit ?? '').replace(/^© OpenStreetMap contributors\.?\s*/, '').replace(/\.$/, '') || undefined;

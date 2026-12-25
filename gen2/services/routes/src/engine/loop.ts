@@ -8,7 +8,7 @@ import type { Here } from './ground.ts';
 
 export interface Round { way: Way; metres: number; twice: number; score: number; bearing: number }
 /** How many ways out to try, how near the length asked for to look first, and how far off is the furthest that's any use. */
-const SIDES = 9, CLOSE = .03, FURTHEST = .095, /** a metre that's ridden twice costs this many more */ TWICE = 2.2;
+const SIDES = 9, CLOSE = .03, FURTHEST = .095, /** a metre that's ridden twice costs this many more */ TWICE = 3;
 void [ACROSS, HIGH, SOUTH, WEST, WIDE];
 const wander = (seed: number, x: number, y: number) => { let h = Math.imul(seed ^ 0x9e3779b1, 0x85ebca6b) ^ Math.imul(x, 0xc2b2ae35) ^ Math.imul(y, 0x27d4eb2f); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); return ((h ^ (h >>> 12)) >>> 0) / 2 ** 32; };
 
@@ -26,7 +26,7 @@ export function rounds(g: Here, at: On, target: number, seed: number): Round[] {
     const road = out.order[i]!, m = out.metres[road]!; if (m < target * .2 || m > target * .42) continue; const node = r.to[road]!, x = xs[node]!, y = ys[node]!, crow = Math.hypot(x, y); if (crow < m * .45) continue;
     const bearing = (Math.atan2(x, y) * 180 / Math.PI + 720 - twist) % 360, side = Math.floor(bearing / 360 * SIDES), score = out.cost[road]! / m + Math.abs(m / target - .32) * 1.2 - .35 * crow / m, had = picks[side]; if (!had || score < had.score) picks[side] = { road, score, bearing };
   }
-  const marks = new Int32Array(r.roads).fill(-1), shared = new Float32Array(r.roads), found: Round[] = [], finder = new Finder(g), whole = r.metres[at.road]!; let keep: Tree | undefined, stamp = 0;
+  const marks = new Uint8Array(r.roads), shared = new Float32Array(r.roads), found: Round[] = [], finder = new Finder(g), whole = r.metres[at.road]!; let keep: Tree | undefined, stamp = 0;
   for (const pick of picks) {
     if (!pick) continue; stamp++; const first = pathTo(r, out, pick.road), long = out.metres[pick.road]!, paid = out.cost[pick.road]!; for (const road of first) marks[same(road)] = stamp; const used = (road: number) => marks[same(road)] === stamp;
     const t: Tree = keep = treeFrom(g, [{ road: pick.road, along: 1, cost: 0 }], target * .56, { extra: (road) => (used(road) ? cost[road]! * TWICE : 0) + (luck ? luck[road]! : 0), ...(keep && { keep }) });
@@ -38,7 +38,7 @@ export function rounds(g: Here, at: On, target: number, seed: number): Round[] {
         const road = t.order[i]!, m = long + t.metres[road]!; if (m < target * .5) continue; const node = r.to[road]!, x = xs[node]!, y = ys[node]!, area = Math.abs(ax * y - ay * x) / 2 / (target * target);
         for (let on = r.first[node]!; on < r.first[node + 1]!; on++) {
           if (on === r.twin[road]) continue; const back = r.twin[on]!; if (back < 0) continue; const h = home.cost[back]!; if (h === Infinity) continue; const metres = m + home.metres[back]!, error = Math.abs(metres - target) / target; if (error > within) continue;
-          const score = (paid + t.cost[road]! + h + turnCost(g, road, r.twin[road]!, on, node)) / metres + 2.6 * shared[back]! / metres + 1.5 * error + .9 * Math.max(0, 1 - area / .025), key = Math.round(x / block) * 4096 + Math.round(y / block), had = tops.get(key); if (!had || score < had.score) tops.set(key, { score, road, on, metres });
+          const score = (paid + t.cost[road]! + h + turnCost(g, road, r.twin[road]!, on, node)) / metres + 4 * shared[back]! / metres + 1.5 * error + .9 * Math.max(0, 1 - area / .025), key = Math.round(x / block) * 4096 + Math.round(y / block), had = tops.get(key); if (!had || score < had.score) tops.set(key, { score, road, on, metres });
         }
       }
       if (tops.size >= 3) break;
@@ -59,6 +59,6 @@ export function rounds(g: Here, at: On, target: number, seed: number): Round[] {
     if (roads.length < 3) return null; const begin = roads[0] === at.road ? at.along : 1 - at.along, last = roads.at(-1)!, end = last === at.road ? at.along : 1 - at.along; if (same(last) !== same(at.road) || same(roads[0]!) !== same(at.road)) return null;
     let metres = 0, paid = 0, twice = 0; const seen = new Set<number>(); for (const [i, road] of roads.entries()) { if (i && road === r.twin[roads[i - 1]!]) return null; const part = i === 0 ? 1 - begin : i === roads.length - 1 ? end : 1, m = r.metres[road]! * part, id = same(road); metres += m; paid += cost[road]! * part; if (i && i < roads.length - 1 && seen.has(id)) twice += m; seen.add(id); }
     if (roads[0] === r.twin[last]) twice += Math.min(1 - begin, end) * whole; const error = Math.abs(metres - target) / target; if (error > FURTHEST || paid === Infinity) return null;
-    return { way: { roads, from: begin, to: end, cost: paid }, metres, twice, score: paid / metres + 3 * twice / metres + 1.5 * error, bearing };
+    return { way: { roads, from: begin, to: end, cost: paid }, metres, twice, score: paid / metres + 5 * twice / metres + 1.5 * error, bearing };
   }
 }

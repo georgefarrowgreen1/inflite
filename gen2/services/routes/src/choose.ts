@@ -1,6 +1,7 @@
 // Which of the loops that were found are worth offering, and what to call each: by its length, what's ridden twice, traffic, towns, and what it's on.
-// 1.0's own rules and numbers, which were settled on real loops: a change to one is a change to what people are sent.
+// Most of the numbers were settled on real loops, by 1.0: a change to one is a change to what people are sent.
 import { DEGREE, across, metresBetween, type LonLat, type Track } from './lonlat.ts';
+import type { Way } from '@inflite/fit/route/route.ts';
 import { offRoad, type By, type Riding, type Roads } from './roads.ts';
 import { builtUp } from './settlements.ts';
 
@@ -11,7 +12,7 @@ export interface Wanted extends Riding { start: LonLat; metres: number; /** anot
 export interface Excursion { from: number; to: number }
 /** `overlap`: how much of it is ridden twice, 0 to 1, and `inside` without what's at both ends. `back`: metres of the longest turn round. */
 export interface Quality { overlap: number; inside: number; back: number; excursion: Excursion | null }
-export interface Loop extends Track { name?: string; roads: Roads | null; quality?: Quality; hints?: unknown }
+export interface Loop extends Track { name?: string; roads: Roads | null; quality?: Quality; turns?: [point: number, way: Way][] }
 
 interface Vertex { point: LonLat; key: string; metres: number }
 function shortExcursion(vertices: Vertex[], total: number): Excursion | null {
@@ -74,9 +75,9 @@ export function scoreOf(loop: Loop, w: Pick<Wanted, 'metres' | 'by'>): number {
   const score = 100 * (Math.max(0, error - .03) + .55 * Math.min(error, .03)) + 12 * overlap + 36 * inside + 18 * Math.max(0, ends - .08); if (!roads) return score; const total = Math.max(loop.metres, roads.total);
   if (offRoad(w.by)) {
     const exposure = (60 * builtUp(loop.coords) + 8 * roads.longestBusy) / total, stretch = Math.min(3000, Math.max(1250, total * .075)), sustained = roads.runs.reduce((sum, r) => sum + r.metres * Math.min(1, r.metres / stretch), 0) / total, longest = Math.min(1, roads.longest / (total * .20));
-    return w.by === 'gravel' ? score + exposure - 7 * sustained - 3 * longest + 18 * (1 - roads.gravel / total) + (12 * roads.traffic + 3 * roads.unknown) / total : score + exposure - 9 * sustained - 3 * longest + 23 * (1 - roads.trail / total) + (16 * roads.traffic + 4 * roads.unknown) / total;
+    return w.by === 'gravel' ? score + exposure - 7 * sustained - 3 * longest + 18 * (1 - roads.gravel / total) + (12 * roads.traffic + 3 * roads.unknown) / total : score + exposure - 9 * sustained - 3 * longest + 23 * (1 - (roads.trail + .6 * roads.untold) / total) + (16 * roads.traffic + 4 * roads.unknown) / total;
   }
-  const quiet = w.by === 'quiet', kind = quiet ? (12 * roads.traffic + 6 * roads.longestBusy) / total : 2 * (1 - roads.main / total); return score + (35 * roads.unpaved + 8 * (quiet ? roads.path - roads.quietPath : roads.path)) / total + kind;
+  const quiet = w.by === 'quiet', kind = quiet ? (12 * roads.traffic + 6 * roads.longestBusy) / total : (10 * roads.traffic + 4 * roads.longestBusy + 2 * Math.max(0, total - roads.main)) / total; return score + (35 * roads.unpaved + 8 * (quiet ? roads.path - roads.quietPath : roads.path)) / total + kind;
 }
 
 /** What it has over the best one, only when that's been measured and is enough to notice, and how much it should count for. */

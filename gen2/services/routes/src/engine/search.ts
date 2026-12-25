@@ -3,7 +3,7 @@ import { fromOf, lineOf, SHUT, ROUNDABOUT, type Roads } from './cells.ts';
 import { hillOf, type Costs } from './costs.ts';
 
 /** Metres of riding that these are worth: turning right round (less for less of a turn), waiting at lights, crossing or joining a busy road to the right, and going back the way you came. */
-const TURN = 80, LIGHTS = 30, ACROSS = 45, BUSY = 5; export const ROUND = 400;
+const TURN = 120, LIGHTS = 30, ACROSS = 45, BUSY = 5; export const ROUND = 400;
 /** A least-first queue of numbers by cost. */
 export class Queue {
   #cost = new Float64Array(1024); #what = new Int32Array(1024); size = 0;

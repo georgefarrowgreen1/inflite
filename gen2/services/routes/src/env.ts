@@ -1,9 +1,9 @@
 export interface Limiter { limit(o: { key: string }): Promise<{ success: boolean }> }
 export interface Env {
-  /** InFlite's own cycling router, bound straight to it: `inflite-routing`, entrypoint RoutingService. It has no address of its own here. */
-  ROUTER?: { fetch(r: Request): Promise<Response> };
-  /** Whose roads they are, when they aren't the map's: staging's are made up, and say so. */
+  /** InFlite's own road map, a file for each square of it. */
+  ROADS?: { fetch(r: Request): Promise<Response> };
+  /** Whose roads they are, when they aren't the map's: practice's are made up, and say so. */
   CREDIT?: string;
-  /** How many times a minute the router may be called: by one account, and by everyone. Without them, as in a test, as often as it's wanted. */
-  MINE?: Limiter; CALLS?: Limiter;
+  /** How many searches one account may make in a minute. Without it, as in a test, as many as are wanted. */
+  MINE?: Limiter;
 }

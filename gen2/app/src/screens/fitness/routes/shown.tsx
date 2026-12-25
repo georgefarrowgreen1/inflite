@@ -15,11 +15,10 @@ export function useAlong(way: RouteWay): Along; export function useAlong(way: Ro
 export function useAlong(way: RouteWay | null): Along | null { const along = useMemo(() => way && metresAlong(way), [way]), land = useMemo(() => way && landOf(way), [way]), [at, to] = useState<number | null>(null); useEffect(() => to(null), [way?.line]); return way && along && { way, along, land, at, to }; }
 
 /** The map, which is a picture until it's opened. `points`: more to show on it than its own places. */
-export function WayMap({ of: { way, along, at, to }, points, kept, fixed, credit }: { of: Along; points?: MapPoint[]; kept?: MapProps['kept']; /** only ever a picture, as in a sheet */ fixed?: boolean; /** says who found the way, where WayCredit isn't under it */ credit?: boolean }) {
+export function WayMap({ of: { way, along, at, to }, points, kept, fixed }: { of: Along; points?: MapPoint[]; kept?: MapProps['kept']; /** only ever a picture, as in a sheet */ fixed?: boolean}) {
   const [open, set] = useState(false), lines = useMemo(() => [{ id: 'way', line: way.line, pieces: piecesOf(way, along) }], [way, along]), own = useMemo(() => pointsOf(way), [way]), box = useMemo(() => drawn(way.line), [way.line]), said = lineSaid(way.line, way.distance, way.climb);
-  return <MapView label={said} lines={lines} points={points?.length ? [...own, ...points] : own} view={{ is: 'fit' }} use={open ? 'open' : 'still'} onOpen={fixed ? undefined : () => set(true)} size="card" cursor={at === null ? undefined : spotOn(way, at, along)} onHover={(_, i) => { if (i !== null) to(along[i] ?? null); }} kept={kept} credit={credit && credited(way) ? 'Routes by BRouter' : undefined} instead={box && <RouteLine {...box} label={said} />} />;
+  return <MapView label={said} lines={lines} points={points?.length ? [...own, ...points] : own} view={{ is: 'fit' }} use={open ? 'open' : 'still'} onOpen={fixed ? undefined : () => set(true)} size="card" cursor={at === null ? undefined : spotOn(way, at, along)} onHover={(_, i) => { if (i !== null) to(along[i] ?? null); }} kept={kept} instead={box && <RouteLine {...box} label={said} />} />;
 }
-const credited = (way: RouteWay) => way.made === 'planned' || way.made === 'older';
 /** How far, how high, and about how long. */
 export function WayFigures({ way }: { way: RouteWay }) { const pace = usePace(); return <Figures><Figure value={distance(way.distance)} main>distance</Figure><Figure value={way.climb === null ? 'Not known' : height(way.climb)}>climbing</Figure><Figure value={lengthName(minutesOf(way.distance, way.climb, way.by, pace))}>{pace?.road || pace?.offroad ? 'at your usual pace' : 'roughly'}</Figure></Figures>; }
 /** Up and down, what it's on, and where it's on main roads. */
@@ -30,7 +29,5 @@ export function WayLand({ of: { way, land, at, to } }: { of: Along }) {
 }
 /** Its climbs in order. Pressing one goes to where it begins, on the chart and the map. */
 export const WayClimbs = ({ of: { land, to } }: { of: Along }) => !land?.climbs.length ? null : <Rows>{land.climbs.map((c, i) => <Row key={c.from} wrap title={`Climb ${i + 1}, ${climbName(c)}`} detail={climbSaid(c)} onOpen={() => to(c.from)} />)}</Rows>;
-/** Whose roads they are, and who found the way. */
-export const WayCredit = ({ way }: { way: RouteWay }) => credited(way) ? <Text size={1} tone="mut">© OpenStreetMap contributors. Routes by BRouter.</Text> : null;
 /** For one that only says how long it is. */
 export const NoLine = ({ metres, said }: { metres?: number; /** what is known */ said: string }) => <Stack gap={3}>{said && <Text strong>{said}</Text>}<Text>Only how long it is was kept, not where it goes, so there’s no line to draw.</Text>{!!metres && metres >= 1000 && metres <= 300_000 && <div><Button glyph="route" href={`/fitness/routes/new?km=${Math.round(metres / 1000)}`}>Plan one as long</Button></div>}</Stack>;

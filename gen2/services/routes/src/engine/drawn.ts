@@ -1,7 +1,7 @@
 // A way, as it's answered with: its line and heights, what each road along it is, and where to turn.
 import type { Way as Turning } from '@inflite/fit/route/route.ts';
 import type { LonLat } from '../lonlat.ts';
-import { ROUNDABOUT, lineOf, type Roads } from './cells.ts';
+import { ROUNDABOUT, homeOf, lineOf, type Roads } from './cells.ts';
 import type { Costs } from './costs.ts';
 import type { Way } from './search.ts';
 
@@ -14,7 +14,8 @@ const TURN = 40, SHARP = 125, BACK = 168, STRAIGHT = 18, LIKE = 32;
 /** What to be told at the junction between two roads, if anything: a bend isn't a turn, so there's something only where there's another road to take. */
 export function turnAt(r: Roads, c: Costs, came: number, onto: number): Turning | null {
   const node = r.to[came]!, by = r.twin[came]!; if (onto === by) return 'back'; const round = degrees(r.leave[onto]! - r.arrive[came]!), much = Math.abs(round), side = round < 0 ? 'left' : 'right', rank = c.rank[r.kind[onto]!]!, others: { round: number; rank: number }[] = [];
-  for (let on = r.first[node]!; on < r.first[node + 1]!; on++) if (on !== by && on !== onto) others.push({ round: degrees(r.leave[on]! - r.arrive[came]!), rank: c.rank[r.kind[on]!]! }); if (!others.length) return null;
+  const forks = r.drawn?.forks.get(node), not = forks ? [by, onto].map((x) => x < 0 ? -1 : homeOf(r, x).road) : []; if (forks) for (const f of forks) { if (!not.includes(f.road)) others.push({ round: degrees(f.leave - r.arrive[came]!), rank: c.rank[f.kind]! }); }
+  else for (let on = r.first[node]!; on < r.first[node + 1]!; on++) if (on !== by && on !== onto) others.push({ round: degrees(r.leave[on]! - r.arrive[came]!), rank: c.rank[r.kind[on]!]! }); if (!others.length) return null;
   if (much >= BACK) return 'back'; if (much >= SHARP) return `sharp-${side}`; if (much >= TURN) return side;
   // (nearly straight on: said when something else is as straight, or straighter, and isn't only a track off a road)
   const rival = others.filter((x) => Math.abs(x.round) < 75 && x.rank + 2 > rank && Math.abs(Math.abs(x.round) - much) < LIKE && (Math.abs(x.round) < much + 12 || x.rank > rank)); if (!rival.length) return null;

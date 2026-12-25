@@ -36,7 +36,7 @@ export function readGpx(text: string, name = ''): Read[] {
 }
 
 /** Said in the file, since it goes where InFlite's own words don't. */
-export const about = (way: RouteWay): string => way.made === 'planned' || way.made === 'older' ? 'Planned with InFlite. Roads © OpenStreetMap contributors, route by BRouter. Access and conditions can change: check before you go.' : 'From InFlite. Its roads haven’t been checked: look before you go.';
+export const about = (way: RouteWay): string => way.made === 'planned' || way.made === 'older' ? 'Planned with InFlite. Roads © OpenStreetMap contributors. Access and conditions can change: check before you go.' : 'From InFlite. Its roads haven’t been checked: look before you go.';
 export function writeGpx(way: RouteWay): string {
   const along = alongs(way.line), all = along.at(-1)!, at = (p: Point) => `lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}"`, wpt = (p: { lat: number; lon: number }, say: string, kind: string) => `<wpt ${at([p.lat, p.lon])}><name>${esc(say)}</name><type>${kind}</type></wpt>`;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="InFlite" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${esc(way.title)}</name><desc>${esc(about(way))}</desc></metadata>${(way.through ?? []).filter((t) => t.label).map((t) => wpt(t, t.label!, 'place')).join('')}${(way.stops ?? []).map((s) => wpt(s, stopSaid(s), s.kind)).join('')}<trk><name>${esc(way.title)}</name><type>cycling</type><trkseg>${
