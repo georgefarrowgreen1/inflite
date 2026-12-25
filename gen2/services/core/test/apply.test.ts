@@ -28,6 +28,15 @@ test('what the source doesn’t hold is kept, and what it clears is cleared', as
   assert.equal((await apply([dentist({ updated: 'v2', title: 'Dentist, Dr Lee', data: { location: '' } })])).changed, 1); const [n] = await list(), d = n!.data as { alerts?: number[]; leave?: string; location?: string; notes?: string }; assert.deepEqual([n!.title, d.alerts, d.leave, d.location, d.notes, n!.links], ['Dentist, Dr Lee', [30], '2026-12-23T08:30:00Z', '', '', ['plc_somewhere']]);
   await apply([dentist({ updated: 'v3', data: {}, clear: ['alerts'] })]); assert.equal(((await list())[0]!.data as { alerts?: number[] }).alerts, undefined);
 });
+test('when to set off moves with an event its source moves, and goes when its source says it’s somewhere else', async () => {
+  const { apply, list, edit } = stage(); await apply([dentist()]); await edit((await list())[0]!, { data: { leave: '2026-12-23T08:30:00Z' } }); const leave = async () => ((await list())[0]!.data as { leave?: string }).leave;
+  await apply([dentist({ updated: 'v2', starts: '2026-12-23T12:00:00Z', ends: '2026-12-23T12:30:00Z' })]); assert.equal(await leave(), '2026-12-23T11:30:00.000Z');
+  await apply([dentist({ updated: 'v3', starts: '2026-12-23T12:00:00Z', ends: '2026-12-23T12:30:00Z', data: { location: 'Station Road', notes: '' } })]); assert.equal(await leave(), undefined);
+});
+test('what someone has unlinked stays so when its source speaks before their change has got there', async () => {
+  const { apply, list, edit } = stage(); await apply([dentist()]); const i = await edit((await list())[0]!, { links: ['plc_somewhere'] }); await edit(i, { links: [], title: 'Dentist, 9 sharp' });
+  await apply([dentist({ updated: 'v2', data: { location: 'High Street', notes: 'Bring the form' } })]); const [n] = await list(); assert.deepEqual([n!.title, (n!.data as { notes?: string }).notes, n!.links], ['Dentist, 9 sharp', 'Bring the form', []]);
+});
 test('something removed here never comes back by itself; something its source removed may', async () => {
   const { apply, list, drop, take, done } = stage(); await apply([dentist(), dentist({ ref: 'e2', title: 'Lunch' })]); const all = await list(); await drop(all.find((i) => i.title === 'Dentist')!);
   assert.deepEqual(await apply([dentist({ updated: 'v9', title: 'Dentist again' })]), { added: 0, changed: 0, removed: 0 }); const [c] = await take('google'); assert.equal(c!.did, 'removed'); assert.equal(c!.item.ref, 'e1'); await done(c!.id, {}); assert.deepEqual(await take('google'), []);

@@ -13,6 +13,8 @@ import { unseen } from './views/versions.ts';
 type Core = Handlers<'core', Env>;
 
 const LOT = 200, DAY = 864e5;
+/** SQL for what they removed that can still be put back. ?4: since when, ?5: what an emptied one of each type holds. */
+const IN_BIN = "deleted > ?4 AND gone IS NULL AND type <> 'message' AND (title <> '' OR links <> '[]' OR data <> json_extract(?5, '$.' || type))";
 /** How many answers about prices are kept, at most: everyone's together, as nobody's name is in them. */
 const PRICES = 20_000;
 export async function tidy(env: Env, account: string, now: number): Promise<void> {
@@ -52,10 +54,14 @@ export const leave: Pick<Core, 'core.export' | 'core.remove'> = {
   async 'core.export'(c) {
     const db = c.env.DB, a = c.actor, me = a.account, all = async <T>(sql: string) => (await db.prepare(sql).bind(me).all<T>()).results;
     // (what's theirs, in the places they're in: never anything they couldn't open)
-    const items: unknown[] = [], spaces = JSON.stringify(await visible(db, a)); let after = 0;
-    for (;;) { const { results } = await db.prepare('SELECT * FROM items WHERE n > ?2 AND deleted IS NULL AND (space = ?1 OR owner = ?1) AND space IN (SELECT value FROM json_each(?3)) ORDER BY n LIMIT 200').bind(me, after, spaces).all<Row & { n: number }>(); if (!results.length) break; items.push(...results.map((r) => toItem(r, a))); after = results.at(-1)!.n; }
+    const spaces = JSON.stringify(await visible(db, a)), each = async (which: string, ...more: unknown[]) => {
+      const out: unknown[] = []; let after = 0;
+      for (;;) { const { results } = await db.prepare(`SELECT * FROM items WHERE n > ?2 AND ${which} AND (space = ?1 OR owner = ?1) AND space IN (SELECT value FROM json_each(?3)) ORDER BY n LIMIT 200`).bind(me, after, spaces, ...more).all<Row & { n: number }>(); if (!results.length) return out; out.push(...results.map((r) => toItem(r, a))); after = results.at(-1)!.n; }
+    };
+    // (and what's in the Bin, by itself: it can still be put back)
+    const items = await each('deleted IS NULL'), bin = await each(IN_BIN, +c.now - KEPT, blanks());
     return {
-      items, spaces: await all('SELECT s.id, s.name, s.kind, m.role, m.joined FROM members m JOIN spaces s ON s.id = m.space WHERE m.account = ?1'),
+      items, bin, spaces: await all('SELECT s.id, s.name, s.kind, m.role, m.joined FROM members m JOIN spaces s ON s.id = m.space WHERE m.account = ?1'),
       history: await all('SELECT id, at, space, item, by, who, why, say FROM journal WHERE account = ?1 ORDER BY at'), rules: await all('SELECT id, mode, last FROM rules WHERE account = ?1'),
       plans: (await all<{ steps: string; results: string }>('SELECT id, title, asked, steps, state, results, by, created FROM plans WHERE account = ?1 ORDER BY created')).map((p) => ({ ...p, steps: JSON.parse(p.steps) as unknown, results: JSON.parse(p.results) as unknown })),
       // (whom they've blocked, and never who's blocked them)
