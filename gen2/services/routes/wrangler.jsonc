@@ -10,6 +10,8 @@
   "workers_dev": false, "preview_urls": false,
   // InFlite's own road map (roads.json says which): tools/roads.mjs puts it there before it's sent. Nobody's sent a file of it, as the Worker's asked first and has no address.
   "assets": { "directory": ".roads", "binding": "ROADS", "run_worker_first": true, "html_handling": "none", "not_found_handling": "none" },
+  // Most plans take a second or so of this, and the longest round a big city ten.
+  "limits": { "cpu_ms": 60000 },
   // Searches in a minute, for one account.
   "ratelimits": [{ "name": "MINE", "namespace_id": "4220", "simple": { "limit": 30, "period": 60 } }],
 

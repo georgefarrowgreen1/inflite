@@ -24,8 +24,8 @@ export async function loops(atlas: Atlas, w: Wanted): Promise<Loops> {
   const by = await nearby(atlas, [w.start], w, NEAR); if (!by[0]!.length) throw noRoad(0); let nearest: number | undefined;
   // (off-road, again when there wasn't enough of it: this time well out of the way for it)
   for (const keen of offRoad(w.by) ? [false, true] : [false]) {
-    // (round a big city there's room only for what's nearer, and a loop there has to be a rounder one)
-    let g: Here | undefined; for (const part of [1, .8, .65]) { const reach = Math.max(3000, w.metres * .385 * part); try { g = await open(atlas, around([w.start], reach * .95), w, by, (lon, lat) => metresBetween(w.start, [lon, lat]) < reach, keen); break; } catch (e) { if (!(e instanceof TooMany)) throw e; } } if (!g) return long(atlas, w);
+    // (round a big city there's no room for every street of it, and then only for what's nearer, where a loop has to be a rounder one)
+    let g: Here | undefined; for (const [part, less] of [[1, 0], [1, 1], [.8, 1], [.65, 1]] as const) { const reach = Math.max(3000, w.metres * .385 * part); try { g = await open(atlas, around([w.start], reach * .95), w, by, (lon, lat) => metresBetween(w.start, [lon, lat]) < reach, keen, { places: [w.start], less }); break; } catch (e) { if (!(e instanceof TooMany)) throw e; } } if (!g) return long(atlas, w);
     let on = put(g, by)[0]!, all = rounds(g, on, w.metres, w.seed);
     // (the nearest road can be one that goes nowhere: somebody's drive, with a stile at the end)
     if (!all.length) { on = put(g, by, true)[0] ?? on; all = rounds(g, on, w.metres, w.seed); }

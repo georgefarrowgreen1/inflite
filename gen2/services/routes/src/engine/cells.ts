@@ -12,7 +12,7 @@
 //   the lines: how many points between the ends, then for each the step from the one before in lon, lat and height, as signed varints
 // A road in both directions is two roads out, one from each end, that share a line.
 export const WEST = -9, SOUTH = 49.5, WIDE = .25, HIGH = .125, ACROSS = 46, UP = 96, VERSION = 1;
-export const SHUT = 1, REVERSED = 2, ROUNDABOUT = 4, LINK = 8;
+export const SHUT = 1, REVERSED = 2, ROUNDABOUT = 4, LINK = 8, /** put on here, and not in the file */ BANS = 128;
 const HEAD = 32, MAGIC = 0x4d525249, NODE = 19, NODES = (1 << NODE) - 1;
 
 export interface Cell { id: number; nodes: number; roads: number; lon: Int32Array; lat: Int32Array; first: Uint32Array; to: Uint32Array; cm: Uint32Array; geo: Uint32Array; bans: Uint32Array; high: Int16Array; kind: Uint16Array; up: Uint16Array; down: Uint16Array; lights: Uint8Array; twin: Uint8Array; leave: Uint8Array; arrive: Uint8Array; flags: Uint8Array; lines: Uint8Array; bytes: number;
@@ -38,7 +38,7 @@ export function cellsIn(b: Box, near: (lon: number, lat: number) => boolean = ()
 /** The map, a square at a time, with those used last kept to hand. `load`: null where there's no such square, as in the sea. */
 export class Atlas {
   #load: (name: string) => Promise<ArrayBuffer | null>; #most: number; #had = new Map<number, Cell | null>(); #bytes = 0; #kinds: string[] | undefined;
-  constructor(load: (name: string) => Promise<ArrayBuffer | null>, most = 20e6) { this.#load = load; this.#most = most; }
+  constructor(load: (name: string) => Promise<ArrayBuffer | null>, most = 12e6) { this.#load = load; this.#most = most; }
   /** What each kind of road is, in the map's own words. */
   // (what's kept is the answer and never the asking: another request's may end with that request, and then nobody would be told)
   async kinds(): Promise<string[]> { if (this.#kinds) return this.#kinds; const b = await this.#load('kinds.json'); if (!b) throw new WrongMap('there’s no map here'); return this.#kinds = JSON.parse(new TextDecoder().decode(b)) as string[]; }
@@ -75,23 +75,30 @@ export interface Roads {
   cells: Cell[]; nodeAt: Int32Array; roadAt: Int32Array; nodes: number; roads: number;
   lon: Int32Array; lat: Int32Array; first: Int32Array; lights: Uint8Array;
   to: Int32Array; twin: Int32Array; metres: Float32Array; kind: Uint16Array; up: Uint16Array; down: Uint16Array; leave: Uint8Array; arrive: Uint8Array; flags: Uint8Array;
-  /** For a road, as the way back along it, those that may not be taken after it. */
-  bans: Map<number, number[]>; high: Int16Array;
+  /** Turns that aren't allowed, in order: the way back along the road that was come by (which has BANS among its flags) times 256, and how much further on in the list the one that can't be taken is, plus 128. (`banned`) */
+  bans: Int32Array; high: Int16Array;
   /** Of a map that's been cut down, what's been fetched since of the roads that are to be drawn (`look`): their lines, and every road there is at the junctions they go to. */
   drawn?: { lines: Map<number, Int32Array>; forks: Map<number, Fork[]> };
+}
+/** Whether `onto` can't be taken after a road, by the way back along it. */
+export function banned(r: Roads, by: number, onto: number): boolean {
+  if (by < 0 || !(r.flags[by]! & BANS)) return false; const want = by * 256 + (onto - by) + 128, { bans } = r; let lo = 0, hi = bans.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (bans[mid]! < want) lo = mid + 1; else hi = mid; } return bans[lo] === want;
 }
 export interface Fork { road: number; kind: number; leave: number }
 export function join(cells: Cell[]): Roads {
   const nodeAt = new Int32Array(cells.length + 1), roadAt = new Int32Array(cells.length + 1), where = new Map(cells.map((c, i) => [c.id, i])); for (const [i, c] of cells.entries()) { nodeAt[i + 1] = nodeAt[i]! + c.nodes; roadAt[i + 1] = roadAt[i]! + c.roads; }
-  const n = nodeAt[cells.length]!, m = roadAt[cells.length]!, r: Roads = { cells, nodeAt, roadAt, nodes: n, roads: m, lon: new Int32Array(n), lat: new Int32Array(n), first: new Int32Array(n + 1), lights: new Uint8Array(n), high: new Int16Array(n), to: new Int32Array(m), twin: new Int32Array(m), metres: new Float32Array(m), kind: new Uint16Array(m), up: new Uint16Array(m), down: new Uint16Array(m), leave: new Uint8Array(m), arrive: new Uint8Array(m), flags: new Uint8Array(m), bans: new Map() };
+  const n = nodeAt[cells.length]!, m = roadAt[cells.length]!;
+  // (one thing at a time, and a square that was cut down for this lets go of each as it's taken: both whole at once is more than there may be room for)
+  const all = <T extends Int32Array | Int16Array | Uint16Array | Uint8Array>(to: T, at: Int32Array, name: 'lon' | 'lat' | 'high' | 'lights' | 'kind' | 'up' | 'down' | 'leave' | 'arrive' | 'flags'): T => { for (const [i, c] of cells.entries()) { to.set(c[name], at[i]!); if (c.was) (c[name] as unknown) = NONE; } return to; };
+  const r: Roads = { cells, nodeAt, roadAt, nodes: n, roads: m, lon: all(new Int32Array(n), nodeAt, 'lon'), lat: all(new Int32Array(n), nodeAt, 'lat'), lights: all(new Uint8Array(n), nodeAt, 'lights'), high: all(new Int16Array(n), nodeAt, 'high'), kind: all(new Uint16Array(m), roadAt, 'kind'), up: all(new Uint16Array(m), roadAt, 'up'), down: all(new Uint16Array(m), roadAt, 'down'),
+    leave: all(new Uint8Array(m), roadAt, 'leave'), arrive: all(new Uint8Array(m), roadAt, 'arrive'), flags: all(new Uint8Array(m), roadAt, 'flags'), first: new Int32Array(n + 1), to: new Int32Array(m), twin: new Int32Array(m), metres: new Float32Array(m), bans: new Int32Array(cells.reduce((s, c) => s + c.bans.length / 2, 0)) }; let ban = 0;
   for (const [i, c] of cells.entries()) {
-    const a = nodeAt[i]!, b = roadAt[i]!; r.lon.set(c.lon, a); r.lat.set(c.lat, a); r.lights.set(c.lights, a); r.high.set(c.high, a); r.kind.set(c.kind, b); r.up.set(c.up, b); r.down.set(c.down, b); r.leave.set(c.leave, b); r.arrive.set(c.arrive, b); r.flags.set(c.flags, b);
-    for (let j = 0; j < c.nodes; j++) r.first[a + j] = b + c.first[j]!;
+    const a = nodeAt[i]!, b = roadAt[i]!; for (let j = 0; j < c.nodes; j++) r.first[a + j] = b + c.first[j]!;
     let id = -1, cell = -1; for (let j = 0; j < c.roads; j++) { const t = c.to[j]!, sq = t >>> NODE; if (sq !== id) { id = sq; cell = where.get(sq) ?? -1; } r.metres[b + j] = c.cm[j]! / 100; if (cell < 0) { r.to[b + j] = r.twin[b + j] = -1; continue; } const k = t & NODES, there = cells[cell]!, { now } = there;
       if (!now) { r.to[b + j] = nodeAt[cell]! + k; r.twin[b + j] = roadAt[cell]! + there.first[k]! + c.twin[j]!; continue; } const node = now.node[k]!, back = node < 0 ? -1 : now.road[now.first[k]! + c.twin[j]!]!; r.to[b + j] = back < 0 ? -1 : nodeAt[cell]! + node; r.twin[b + j] = back < 0 ? -1 : roadAt[cell]! + back; }
-    for (let j = 0; j < c.bans.length; j += 2) { const by = b + c.bans[j]!, had = r.bans.get(by); if (had) had.push(b + c.bans[j + 1]!); else r.bans.set(by, [b + c.bans[j + 1]!]); }
+    for (let j = 0; j < c.bans.length; j += 2) { const by = b + c.bans[j]!; r.flags[by]! |= BANS; r.bans[ban++] = by * 256 + (c.bans[j + 1]! - c.bans[j]!) + 128; } if (c.was) c.to = c.cm = c.bans = NONE;
   }
-  r.first[n] = m; if (cells.some((c) => c.was)) r.cells = cells.map((c) => ({ id: c.id, was: c.was }) as Cell); return r;
+  r.first[n] = m; r.bans.sort(); if (cells.some((c) => c.was)) r.cells = cells.map((c) => ({ id: c.id, was: c.was }) as Cell); return r;
 }
 /** Which road of which square one of a joined map's is, by the square's own number for it. */
 export function homeOf(r: Roads, road: number): { cell: number; id: number; road: number } { const cell = cellOf(r.roadAt, road), c = r.cells[cell]!, k = road - r.roadAt[cell]!; return { cell, id: c.id, road: c.was ? c.was[k]! : k }; }

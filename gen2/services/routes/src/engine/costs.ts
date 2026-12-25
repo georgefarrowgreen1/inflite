@@ -40,6 +40,16 @@ export interface Costs { by: Riding['by']; of: Float32Array; busy: Uint8Array; r
 const RANK: { [highway: string]: number } = { trunk: 7, primary: 6, secondary: 5, tertiary: 4, unclassified: 3, residential: 3, living_street: 2, road: 2, pedestrian: 1, cycleway: 1, service: 1, busway: 2 };
 /** `keen`: so much more for a road, off-road, that a way goes well out of its way for what isn't one. */
 export function costsFor(kinds: string[], r: Riding, keen = false): Costs {
-  const all = kinds.map(tagsOf); return { by: r.by, of: Float32Array.from(all, (t) => { const c = costOf(t, r); return keen && offRoad(r.by) && c > 1.45 ? c * 2.2 : c; }), busy: Uint8Array.from(all, (t) => Number(t.estimated_traffic_class) || 0), rank: Uint8Array.from(all, (t) => RANK[(t.highway ?? '').replace(/_link$/, '')] ?? 0), hill: HILL[r.by] };
+  const had = known(kinds).costs, key = `${r.by}${r.rough}${keen}`, one = had.get(key); if (one) return one;
+  const n = kinds.length, c: Costs = { by: r.by, of: new Float32Array(n), busy: new Uint8Array(n), rank: new Uint8Array(n), hill: HILL[r.by] };
+  for (const [i, kind] of kinds.entries()) { const t = tagsOf(kind), x = costOf(t, r); c.of[i] = keen && offRoad(r.by) && x > 1.45 ? x * 2.2 : x; c.busy[i] = Number(t.estimated_traffic_class) || 0; c.rank[i] = RANK[(t.highway ?? '').replace(/_link$/, '')] ?? 0; } had.set(key, c); return c;
+}
+/** What's been worked out about a map's kinds of road. There are thousands, and they're asked about for every search. */
+const KNOWN = new WeakMap<string[], { costs: Map<string, Costs>; less?: Record<1 | 2, Uint8Array> }>(), known = (kinds: string[]) => { let k = KNOWN.get(kinds); if (!k) KNOWN.set(kinds, k = { costs: new Map() }); return k; };
+const STREET = /^(residential|living_street|service|pedestrian)$/, MAIN = /^(trunk|primary|secondary|tertiary|cycleway)(_link)?$/;
+/** Which kinds a way does without where it's only passing (engine/ground.ts, `Passing`). A signed cycle route's always kept. */
+export function passingBy(kinds: string[]): Record<1 | 2, Uint8Array> {
+  const k = known(kinds); if (k.less) return k.less; const less = { 1: new Uint8Array(kinds.length), 2: new Uint8Array(kinds.length) };
+  for (const [i, kind] of kinds.entries()) { const t = tagsOf(kind), h = t.highway ?? ''; if (t.route_bicycle_ncn === 'yes') continue; if (STREET.test(h)) less[1][i] = 1; if (!MAIN.test(h)) less[2][i] = 1; } return k.less = less;
 }
 export const hillOf = (metres: number, up: number, down: number, hill: number) => { const flat = metres * FLAT, over = Math.max(0, up - flat) + Math.max(0, down - flat); return over * hill / 2; };

@@ -1,5 +1,5 @@
 // Finding the way. What's searched is roads, not junctions: a road is reached with the way it was come by known, so a banned turn, a sharp one and turning round can each be told.
-import { fromOf, lineOf, SHUT, ROUNDABOUT, type Roads } from './cells.ts';
+import { banned, fromOf, lineOf, SHUT, ROUNDABOUT, type Roads } from './cells.ts';
 import { hillOf, type Costs } from './costs.ts';
 
 /** Metres of riding that these are worth: turning right round (less for less of a turn), waiting at lights, crossing or joining a busy road to the right, and going back the way you came. */
@@ -29,7 +29,6 @@ export function turnCost(g: Ground, came: number, by: number, onto: number, node
   const { r, c } = g; let more = r.lights[node] ? LIGHTS : 0; if (r.first[node + 1]! - r.first[node]! <= 2) return more; const here = r.flags[onto]!, was = r.flags[came]!; if (here & ROUNDABOUT || was & ROUNDABOUT) return more;
   const round = (r.leave[onto]! - r.arrive[came]!) & 255; more += TURN * (1 - Math.cos(round * Math.PI / 128)) / 2; if (by >= 0 && round > 28 && round < 120 && Math.max(c.busy[r.kind[onto]!]!, c.busy[r.kind[came]!]!) >= BUSY) more += ACROSS; return more;
 }
-const banned = (r: Roads, by: number, onto: number) => { const no = r.bans.get(by); return !!no && no.includes(onto); };
 
 /** Somewhere on a road: `road` is the one drawn that way, and `along` is how far along it, 0 to 1. */
 export interface On { road: number; along: number; metres: number; at: [lon: number, lat: number]; off: number }
@@ -80,7 +79,7 @@ export class Finder {
     while (q.size) {
       const road = q.pop(); if (q.least >= enough()) break; const node = r.to[road]!, d = dist[road]!; if (q.least > d + least(node) + 1e-3) continue; this.looked++; const by = r.twin[road]!;
       for (let on = r.first[node]!, end = r.first[node + 1]!; on < end; on++) {
-        if (on === by || cost[on] === Infinity || r.bans.size && banned(r, by, on)) continue; const c = of(on), t = d + turnCost(this.g, road, by, on, node);
+        if (on === by || cost[on] === Infinity || banned(r, by, on)) continue; const c = of(on), t = d + turnCost(this.g, road, by, on, node);
         for (let i = 0; i < 2; i++) { const e = ends[i]!; if (e.road === on && t + c * e.along < got[i]!.cost) got[i] = { cost: t + c * e.along, last: road, from: 0 }; }
         const n = t + c; if (n >= dist[on]!) continue; const next = r.to[on]!; if (next < 0) continue; if (dist[on] === Infinity) this.#touched.push(on); dist[on] = n; before[on] = road; begun.delete(on); q.push(n + least(next), on);
       }
@@ -102,7 +101,7 @@ export function treeFrom(g: Ground, starts: Start[], most: number, o: { home?: b
   while (q.size) {
     const road = q.pop(); if (done[road]) continue; done[road] = 1; t.order[t.count++] = road; const node = r.to[road]!, d = t.cost[road]!, m = t.metres[road]!, by = r.twin[road]!;
     for (let on = r.first[node]!, end = r.first[node + 1]!; on < end; on++) {
-      if (on === by || done[on]) continue; const c = of(on); if (c === Infinity) continue; const back = r.twin[on]!; if (r.bans.size && (home ? banned(r, on, by) : banned(r, by, on))) continue; const metres = m + r.metres[on]!; if (metres > most || r.to[on]! < 0) continue;
+      if (on === by || done[on]) continue; const c = of(on); if (c === Infinity) continue; const back = r.twin[on]!; if (home ? banned(r, on, by) : banned(r, by, on)) continue; const metres = m + r.metres[on]!; if (metres > most || r.to[on]! < 0) continue;
       const next = d + c + (home ? turnCost(g, back, on, by, node) : turnCost(g, road, by, on, node)); if (next < t.cost[on]!) { t.cost[on] = next; t.metres[on] = metres; t.before[on] = road; q.push(next, on); }
     }
   }

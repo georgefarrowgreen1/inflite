@@ -1,8 +1,8 @@
 // The part of the map that a search needs, as the rider sees it, and the places on it that they gave.
 import type { Riding } from '../roads.ts';
-import { DEGREE, across, type LonLat } from '../lonlat.ts';
-import { HIGH, WIDE, cellsIn, fromOf, homeOf, join, prune, roadFrom, type Atlas, type Roads } from './cells.ts';
-import { costsFor } from './costs.ts';
+import { DEGREE, across, metresBetween, type LonLat } from '../lonlat.ts';
+import { ACROSS, HIGH, SOUTH, WEST, WIDE, cellsIn, fromOf, homeOf, join, prune, roadFrom, type Atlas, type Roads } from './cells.ts';
+import { costsFor, passingBy } from './costs.ts';
 import { groundFor, nearest, type Ground, type On } from './search.ts';
 
 /** The most squares to search at once, by what fits in a Worker's memory. */
@@ -33,14 +33,19 @@ export async function nearby(atlas: Atlas, places: LonLat[], r: Riding, within: 
     out.push(nearest(g, p[0], p[1], within, within).slice(0, 24).map((o) => { const h = homeOf(map, o.road); return { ...o, id: h.id, road: h.road, ends: [node(map.to[o.road]!), node(fromOf(map, o.road))] }; }));
   } return out;
 }
-/** Too many roads for a Worker's memory: each takes about 100 bytes of the 128 MB while loops are being made. */
+/** Too many roads for a Worker's memory. Of the 128 MB, each takes about 100 bytes while loops are being made, and half of that while a way's looked for. */
 export class TooMany extends Error { constructor() { super('too many roads'); this.name = 'TooMany'; } }
-export const ROADS = 700e3, MANY = 250e3;
+export const LOOPS = 620e3, WAYS = 850e3, MANY = 100e3;
+/** Squares with any of them this near one of the places keep every road, whatever. */
+const HOME = { 1: 7e3, 2: 2.5e3 };
+/** For a map that's too big to have every road in it: away from all of `places`, it's without `less` of them. 1: streets that go nowhere much. 2: all but the main roads, B roads and cycle routes. */
+export interface Passing { places: LonLat[]; less: 0 | 1 | 2 }
 /** The map of some squares, less what can't be part of a way between these places (engine/cells.ts, `prune`). */
-export async function open(atlas: Atlas, ids: number[], r: Riding, places: Near[][], near: (lon: number, lat: number) => boolean = () => true, keen = false): Promise<Here> {
+export async function open(atlas: Atlas, ids: number[], r: Riding, places: Near[][], near: (lon: number, lat: number) => boolean = () => true, keen = false, passing?: Passing, most = LOOPS): Promise<Here> {
   const kinds = await atlas.kinds(), costs = costsFor(kinds, r, keen), all = new Set([...ids, ...places.flat().flatMap((p) => p.ends.map((e) => e[0]))]), keep = new Map<number, Set<number>>(); let roads = 0;
   for (const p of places.flat()) for (const [id, node] of p.ends) { let k = keep.get(id); if (!k) keep.set(id, k = new Set()); k.add(node); }
-  const cells = await atlas.each([...all].sort((a, b) => a - b), (c) => { if (roads > ROADS) throw new TooMany(); const x = prune(c, (k) => costs.of[k] === Infinity, all, keep.get(c.id), near); roads += x.roads; return x; }); if (roads > ROADS) throw new TooMany(); if (roads > MANY) atlas.forget(); return { ...groundFor(join(cells), costs), kinds };
+  const without = passing?.less ? passingBy(kinds)[passing.less] : null, only = (id: number) => { if (!without) return false; const west = WEST + id % ACROSS * WIDE, south = SOUTH + Math.floor(id / ACROSS) * HIGH; return passing!.places.every((p) => metresBetween(p, [Math.max(west, Math.min(west + WIDE, p[0])), Math.max(south, Math.min(south + HIGH, p[1]))]) > HOME[passing!.less as 1 | 2]); };
+  const cells = await atlas.each([...all].sort((a, b) => a - b), (c) => { if (roads > most) throw new TooMany(); const less = only(c.id), x = prune(c, (k) => costs.of[k] === Infinity || less && without![k] === 1, all, keep.get(c.id), near); roads += x.roads; return x; }); if (roads > most) throw new TooMany(); if (roads > MANY) atlas.forget(); return { ...groundFor(join(cells), costs), kinds };
 }
 /** Which piece of the map each junction is on, where a piece is all that joins up. */
 function pieces(r: Roads, cost: Float32Array): Int32Array {

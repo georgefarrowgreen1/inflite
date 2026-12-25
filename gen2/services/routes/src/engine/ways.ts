@@ -3,7 +3,7 @@ import { metresBetween, type LonLat } from '../lonlat.ts';
 import type { Riding } from '../roads.ts';
 import { look, type Atlas } from './cells.ts';
 import { draw, type Drawn } from './drawn.ts';
-import { MOST, TooMany, around, farFrom, nearby, open, put, type Here, type Near } from './ground.ts';
+import { LOOPS, MOST, TooMany, WAYS, around, farFrom, nearby, open, put, type Here, type Near } from './ground.ts';
 import { Finder, ROUND, about, type On, type Start, type Way } from './search.ts';
 
 /** `road`: there's none near that place. `way`: there's none to it from the one before. */
@@ -34,8 +34,8 @@ export async function drawThrough(atlas: Atlas, g: Here, ways: Way[], on: On[]):
 /** `near`: how far a place may be from a road. */
 export async function through(atlas: Atlas, places: LonLat[], r: Riding, near: number): Promise<Through | Lost> {
   const by = await nearby(atlas, places, r, near), none = by.findIndex((x) => !x.length); if (none >= 0) return { lost: 'road', place: none }; let lost: Lost = { lost: 'way', place: places.length - 1 }, before = 0;
-  // Wide enough for a way round most things; then, when there's none, wide enough for a way round an estuary.
-  for (const wide of [1, 3]) {
+  // Wide enough for a way round most things; then, when there's none, wide enough for a way round an estuary, and then a long one.
+  for (const wide of [1, 3, 10]) {
     // (as many places at once as there's room for the map of)
     const groups: { from: number; to: number; reach: number }[] = []; let size = 0;
     for (let from = 0; from < places.length - 1;) {
@@ -43,16 +43,21 @@ export async function through(atlas: Atlas, places: LonLat[], r: Riding, near: n
     }
     if (size === before) break; before = size; const out: Through = { coords: [], rows: [], turns: [], stops: [], off: [] }; let failed = false;
     for (const { from, to, reach } of groups) {
-      const some = by.slice(from, to + 1), g = await room(atlas, places.slice(from, to + 1), some, r, reach); let on = put(g, some) as On[], ways = best(g, on);
-      if ('none' in ways) { const again = put(g, some, true); if (again.every((x) => x)) { const other = best(g, again as On[]); if (!('none' in other)) { on = again as On[]; ways = other; } } } if ('none' in ways) { lost = { lost: 'way', place: from + ways.none }; failed = true; break; }
-      const d = await drawThrough(atlas, g, ways, on), same = out.coords.length > 0 && metresBetween(out.coords.at(-1)!, d.coords[0]!) < 1, base = out.coords.length - (same ? 1 : 0);
+      const d = await stretch(atlas, places.slice(from, to + 1), by.slice(from, to + 1), r, reach, wide > 1 ? ROUND_IT : THROUGH); if ('none' in d) { lost = { lost: 'way', place: from + d.none }; failed = true; break; }
+      const same = out.coords.length > 0 && metresBetween(out.coords.at(-1)!, d.coords[0]!) < 1, base = out.coords.length - (same ? 1 : 0);
       out.coords.push(...d.coords.slice(same ? 1 : 0)); out.rows.push(...d.rows); out.turns.push(...d.turns.map(([i, way]): Drawn['turns'][number] => [i + base, way])); out.stops.push(...d.stops.slice(from ? 1 : 0).map((i) => i + base)); out.off.push(...d.off.slice(from ? 1 : 0));
     }
     if (!failed) return out;
   }
   return lost;
 }
-/** The map between some places, as wide as asked for or as wide as there's room for: through the middle of London, that's a few miles. */
-async function room(atlas: Atlas, places: LonLat[], by: Near[][], r: Riding, reach: number): Promise<Here> {
-  const far = farFrom(places); for (const part of [1, .5, .25, .12]) { const most = Math.max(2.5e3, reach * part), cells = around(places, most); if (cells.length > MOST && part > .12) continue; try { return await open(atlas, cells, r, by, part === 1 ? undefined : (lon, lat) => far(lon, lat) < most); } catch (e) { if (!(e instanceof TooMany)) throw e; } } throw new TooMany();
+/** One of those groups. (by itself, so that its map's let go of before the next one's opened) */
+async function stretch(atlas: Atlas, places: LonLat[], by: Near[][], r: Riding, reach: number, steps: typeof THROUGH): Promise<Through | { none: number }> {
+  const g = await room(atlas, places, by, r, reach, steps), on = put(g, by) as On[], ways = best(g, on); if (!('none' in ways)) return drawThrough(atlas, g, ways, on);
+  const again = put(g, by, true); if (!again.every((x) => x)) return ways; const other = best(g, again as On[]); return 'none' in other ? ways : drawThrough(atlas, g, other, again as On[]);
+}
+/** The map between some places, as wide as asked for, or as wide as there's room for. The first to go is the streets of the towns on the way, then what's furthest off, and then the lanes. */
+const THROUGH: (readonly [part: number, less: 0 | 1 | 2])[] = [[1, 0], [1, 1], [.5, 1], [1, 2], [.5, 2], [.12, 1]], /** …when there was no way: an estuary to go round matters more than the lanes */ ROUND_IT: typeof THROUGH = [[1, 0], [1, 1], [1, 2], [.5, 2], [1 / 3, 2], [.2, 2], [.12, 1]];
+async function room(atlas: Atlas, places: LonLat[], by: Near[][], r: Riding, reach: number, steps: typeof THROUGH): Promise<Here> {
+  const far = farFrom(places); for (const [part, less] of steps) { const most = Math.max(2.5e3, reach * part), cells = around(places, most); if (part > .15 && cells.length > MOST * (less + 1) / 2) continue; try { return await open(atlas, cells, r, by, part === 1 ? undefined : (lon, lat) => far(lon, lat) < most, false, { places, less }, less === 2 ? WAYS : LOOPS); } catch (e) { if (!(e instanceof TooMany)) throw e; } } throw new TooMany();
 }

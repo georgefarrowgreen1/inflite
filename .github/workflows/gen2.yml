@@ -71,6 +71,9 @@ jobs:
         working-directory: gen2
       - run: npm run docs -- --check
         working-directory: gen2
+      - name: Get the road map that goes with the route planner
+        working-directory: gen2
+        run: node tools/roads.mjs
       - name: Build every one, for staging and for live, without sending them
         working-directory: gen2
         run: |
