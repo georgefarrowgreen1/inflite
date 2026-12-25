@@ -31,7 +31,7 @@ const asMaya = (d: Device, who = maya) => d.context.addCookies([{ name: '__Host-
 test('its address is the weather, signed out, and nothing of the rest of InFlite is there', { timeout: 60_000 }, () => someone(async (p, d) => {
   const asked: string[] = []; d.context.on('request', (r) => asked.push(new URL(r.url()).pathname)); await p.goto('/'); await p.getByText('Where do you want the weather for?').waitFor();
   assert.equal(new URL(p.url()).pathname, '/weather'); assert.equal(await p.title(), 'Weather'); await p.goto('/weather?lat=51.45&lon=-0.97&label=Reading'); await seen(p); assert.equal(await p.title(), 'Weather in Reading · Weather'); assert.equal(await p.locator('.i-dock').count(), 0); assert.ok(await link(p, 'Open InFlite').first().isVisible());
-  assert.equal(await link(p, 'Open InFlite').first().getAttribute('href'), `${a.own}/`); for (const x of ['Today', 'People', 'Library', 'Ask']) assert.equal(await link(p, x).count(), 0, x);
+  assert.equal(await link(p, 'Open InFlite').first().getAttribute('href'), `${a.own}/`); for (const x of ['People', 'Library', 'Ask']) assert.equal(await link(p, x).count(), 0, x); assert.equal(await p.locator('a[href="/"], a[href="/day"]').count(), 0, 'Today');
   assert.deepEqual(asked.filter((x) => /^\/v2\/(chat|mail|spaces|day|items)/.test(x)), []); await shot(p, 'out-phone');
 }, PHONE));
 test('an address people had for the older Weather still means what it did', { timeout: 60_000 }, () => someone(async (p) => {

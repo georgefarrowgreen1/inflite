@@ -48,7 +48,7 @@ async function unsent(n: number, o: Partial<World> = {}) {
 }
 
 test('nothing waiting: the same page there, signed in or not, and nobody’s sent anywhere else', { timeout: 120_000 }, async () => {
-  for (const [path, who] of [['/library?kind=note', true], ['/day/2026-12-25', true], ['/signin', false], ['/join#abcdefgh', false], ['/qr/abcdefgh', false]] as [string, boolean][]) { const d = await device({ path, in: who }); await d.gone(HOME + path); assert.deepEqual(d.errors, []); await d.shut(); }
+  for (const [path, who] of [['/library?kind=note', true], ['/day/2026-01-05', true], ['/signin', false], ['/join#abcdefgh', false], ['/qr/abcdefgh', false]] as [string, boolean][]) { const d = await device({ path, in: who }); await d.gone(HOME + path); assert.deepEqual(d.errors, []); await d.shut(); }
   for (const lives of [null, 'https://evil.example', 'https://2.inflite.ai']) { const d = await device({ lives }); await d.waitForFunction(() => globalThis.going?.state() === 'in'); await d.here(); assert.equal(await d.sheet().count(), 0); await d.shut(); }
   const d = await device({ site: HOME }); await d.waitForFunction(() => globalThis.going?.state() === 'in'); await d.here(); assert.ok(!d.asked.includes('GET /v2/health'), 'at home nothing’s asked'); await d.shut();
 });

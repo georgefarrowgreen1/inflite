@@ -26,7 +26,7 @@ export function useStay(): (e: MouseEvent) => void {
   return (e) => { pressed.current = (e.target as Element).closest<HTMLElement>('a'); };
 }
 export function Turning(t: Turns) {
-  useKeys(t); return <WeekTurn title={t.title} end={t.today && <Button href={t.today}>Today</Button>}><RoundButton glyph="back" label={`The ${t.what} before`} href={t.before} /><RoundButton glyph="next" label={`The ${t.what} after`} href={t.after} /></WeekTurn>;
+  useKeys(t); return <WeekTurn title={t.title} end={t.today && <Button href={t.today} label={`Today’s ${t.what}`}>Today</Button>}><RoundButton glyph="back" label={`The ${t.what} before`} href={t.before} /><RoundButton glyph="next" label={`The ${t.what} after`} href={t.after} /></WeekTurn>;
 }
 /** "Add something", with the day it would be on. */
 export function AddThere({ day }: { day: string }) { const [open, set] = useState(false); return <><Button onClick={() => set(true)}>Add something</Button>{open && <AddSheet over={{ day }} onClose={() => set(false)} />}</>; }

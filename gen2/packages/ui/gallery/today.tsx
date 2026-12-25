@@ -20,7 +20,7 @@ function Whole() {
 export const views: Views = {
   screen: Whole,
   screenOver: () => <Page wide><TodayCols over hero={<Hero src={NIGHT} alt="A lake at night" at="night" title="That’s everything today" detail="Tomorrow starts at 09:15 with Dentist."><Button href="#t">See tomorrow</Button></Hero>} side={<TodayRows items={early} />} rest={<ComingDays title="Coming up" items={days} end={week} />} /></Page>,
-  screenWaiting: () => <Page wide><HeroWait label="Opening your day" /></Page>,
+  screenWaiting: () => <Page wide><HeroWait label="Not here yet" /></Page>,
   heroRain: () => <Hero src={NIGHT} alt="A lake in the rain" rain chip={{ glyph: 'rain', text: '9°', label: 'Weather, 9°', href: '#w' }} title="Dinner at Tom’s" detail="Leave by 18:35. It’s raining, so take a coat."><Button kind="go" onClick={nothing}>Directions</Button><Button onClick={nothing}>Message Tom</Button></Hero>,
   heroBare: () => <Hero alt="" title={LONG} detail={LONG} />,
   tileDry: () => <TodayTiles><RainTile title="Dry all day" detail="High 17°." bars={[]} hours={hours} label="Dry all day" href="#w" /></TodayTiles>,

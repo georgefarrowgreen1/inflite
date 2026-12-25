@@ -13,12 +13,12 @@ export const viewsOf = (on: Way, day: string, today: string): MenuItem[] => { co
 /** Which of them an address is in, whatever's open beside it. */
 export const wayOf = (under: string): Way | null => /^\/(week|month)(?=[/?]|$)/.exec(under)?.[1] as Way | undefined ?? (/^\/(day(?=[/?]|$)|\?|$)/.test(under) ? 'day' : null);
 
-const NAME = 'day.view'; let whose: string | undefined, last: Way | undefined, here: Way | null = null, from: Way | null = null, n = -1, back = false;
+const NAME = 'day.view'; let whose: string | undefined, last: Way | undefined, here: Way | null = null, from: Way | null = null, n = -1, back = false, same = false;
 const keep = (w: Way) => { const who = me.peek()?.account; if (last === w && whose === who) return; whose = who; last = w; void kept.set(NAME, w).catch(() => {}); };
 effect(() => {
-  const under = at.value.under, now = wayOf(under), was = n; n = (history.state as { n?: number } | null)?.n ?? 0; if (now !== here) { from = here; here = now; back = n < was; }
-  // (a day opened from a week is still looking at weeks. Choosing Day isn't)
-  if (now === 'week' || now === 'month' || now === 'day' && under === '/' && (from === 'week' || from === 'month')) keep(now);
+  const under = at.value.under, now = wayOf(under), was = n; n = (history.state as { n?: number } | null)?.n ?? 0; if (now !== here) { from = here; here = now; back = n < was; same = false; } else if (n === was && under === '/') same = true;
+  // (a day opened from a week is still looking at weeks, today too, whose address is put right once it's there. Choosing Day isn't)
+  if (now === 'week' || now === 'month' || now === 'day' && under === '/' && !same && (from === 'week' || from === 'month')) keep(now);
 });
 /** For Day: true while it's on its way to whichever was used last, or finding out. Going Back is always to what was there. */
 export function useLastWay(): boolean {

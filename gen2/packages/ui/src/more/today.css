@@ -18,6 +18,7 @@
 .i-today-cols { display: grid; gap: var(--s4); grid-template-columns: minmax(0, 1fr); align-items: start; } .i-today-cols > div { display: grid; gap: var(--s4); grid-template-columns: minmax(0, 1fr); align-content: start; } .i-today-cols > div:empty { display: none; }
 @media (min-width: 1080px) {
   .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols { grid-template: "hero side" auto "rest side" 1fr / minmax(0, 3fr) minmax(0, 2fr); gap: var(--s5) var(--s6); }
+  .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols[data-one] { grid-template: "hero" auto "rest" auto / minmax(0, 1fr); }
   .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > div { gap: 18px; } .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > [data-part="hero"] { grid-area: hero; }
   .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > [data-part="side"] { grid-area: side; } .i-frame[data-wide]:not(:has(> .i-pane[data-open])) .i-today-cols > [data-part="rest"] { grid-area: rest; }
   .i-frame[data-wide] .i-today-hero { min-height: 364px; } .i-frame[data-wide] .i-today-hero > img:not([data-at]) { top: 0; height: 100%; object-position: 50% 62%; }

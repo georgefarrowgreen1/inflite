@@ -23,8 +23,9 @@ export const HeroWait = ({ label }: { label: string }) => <div class="i-today-he
 
 /* ---- how it's laid out ---- */
 /** One column, in this order; or two, with `side` to the right of the others. `over`: the day is, so what's to come goes before what's left of it. */
+const some = (x: ComponentChildren): boolean => Array.isArray(x) ? x.some(some) : !!x;
 export const TodayCols = ({ hero, side, rest, over }: { hero: ComponentChildren; side: ComponentChildren; rest: ComponentChildren; over?: boolean }) => {
-  const a = <div key="side" data-part="side">{side}</div>, b = <div key="rest" data-part="rest">{rest}</div>; return <div class="i-today-cols"><div key="hero" data-part="hero">{hero}</div>{over ? [b, a] : [a, b]}</div>;
+  const a = <div key="side" data-part="side">{side}</div>, b = <div key="rest" data-part="rest">{rest}</div>; return <div class="i-today-cols" data-one={!some(side) || undefined}><div key="hero" data-part="hero">{hero}</div>{over ? [b, a] : [a, b]}</div>;
 };
 const Head = ({ id, title, end }: { id?: string; title: string; end?: ComponentChildren }) => <div class="i-today-head"><h2 id={id}>{title}</h2>{end}</div>;
 

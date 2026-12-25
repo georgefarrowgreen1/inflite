@@ -89,7 +89,7 @@ function Does({ of: is, clock, today, write, onAdd }: { of: Now; clock: number; 
   const to = (x: Do) => { switch (x.does) { case 'ride': return `/astra/ride?session=${m!.item}`; case 'record': return `/fitness/record?session=${m!.item}`; case 'open': return hrefOf(m!); case 'tomorrow': return `/day/${addDays(today, 1)}`; case 'connect': return '/settings/connections'; case 'message': return write(m!.with!.find((p) => x.label.endsWith(p.name))!.id); } };
   const run = async (a: Action, x: Do, el: HTMLElement) => { if (busy) return; from.current = el.closest<HTMLElement>('#main'); set(x.label); await act(a, m!.title); set(''); };
   const draw = (x: Do | undefined, main: boolean) => {
-    if (!x) return null; const kind = main ? 'go' as const : undefined, a = act_(x), href = to(x);
+    if (!x) return null; const kind = main && !at.value.pane ? 'go' as const : undefined /* (what's open beside it has the one that stands out) */, a = act_(x), href = to(x);
     if (x.does === 'add') return <Button key={x.label} kind={kind} onClick={onAdd}>{x.label}</Button>; if (x.does === 'way' || x.does === 'join') return <Out key={x.label} kind={kind} href={x.does === 'join' ? joinAt(m!)! : wayTo(m!.where!)}>{x.label}</Out>;
     return href ? <Button key={x.label} kind={kind} href={href}>{x.label}</Button> : a ? <Button key={x.label} kind={kind} onClick={(e) => { void run(a, x, e.currentTarget); }}>{x.label}</Button> : null;
   };
