@@ -1,7 +1,7 @@
 // Joining, signing in and getting back in. The shell shows this at any address when nobody's signed in, so where someone
 // was going is kept until they're in. There are no receipts here (they belong to the frame): what goes wrong is said in place.
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { Banner, Button, Field, Lakeside, Loud, Option, Options, QrCode, Row, Rows, Sheet, Stack, Text, Waiting, Welcome, say } from '@inflite/ui';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { Banner, Button, Field, Lakeside, Loud, Option, Options, QrCode, Row, Rows, Sheet, Stack, Text, Typed, Waiting, Welcome, say } from '@inflite/ui';
 import { ALONE, HOME } from '../alone.ts';
 import { CallFailed, answer, call, failed, load, me, online, refresh, signedIn, state, useRoute } from '../data.ts';
 import { go, type ScreenProps } from '../router.ts';
@@ -16,10 +16,11 @@ import { Connect } from '../parts/connect.tsx';
 import { Trouble, cut, useDoing } from '../parts/doing.tsx';
 import { Elsewhere } from '../parts/locked.tsx';
 import { connected, inviteCode, kindOfWay, left, whoseSaid } from '../parts/getting-in.ts';
+import { hellos, hourAt } from '../parts/hellos.ts';
 import { inApp } from '../parts/in-app.ts';
 import { lakeOf, lightOf } from '../parts/lake.ts';
 import { Invited, type Landing } from '../parts/invited.tsx';
-import { useNow } from '../parts/now.ts';
+import { nowHere, useNow } from '../parts/now.ts';
 import { dayAt } from '../parts/words.ts';
 import { fromSaid } from '../parts/help-asked.tsx';
 import { PlacePick } from '../parts/pick.tsx';
@@ -132,8 +133,10 @@ function SignIn({ way, onStart, wanted, invited, signedIn }: { way: Way; onStart
   const one = !!Rebuilt && found.value && !!known, onward = <Button kind="go" wide disabled={!!doing.busy} onClick={can && there?.passkey && !unusable ? enter : carryOn}>{doing.busy ? 'Signing you in' : 'Continue'}</Button>;
   const wrong = <>{wanted.startsWith('/?share=') && <Text>What you shared wasn’t kept. Sign in, then share it again.</Text>}{known && !Rebuilt && <Text>{`You’re signed in to the older InFlite as ${known}, so you can carry on from there.`}</Text>}{!can && <Banner>This browser can’t use passkeys. Use a device that’s signed in, or open InFlite in Safari, Chrome, Edge or Firefox.</Banner>}
     <Trouble of={bad} />{unusable && one ? <Text>Press Continue again to carry on without your passkey.</Text> : unusable && site && !there?.shut && <Text>{`If your passkey was made at georgefarrowgreen.com, it can’t sign you in here. Use ${Rebuilt && found.value && !again ? 'Sign in as I did before' : 'Carry on from the older InFlite'}, and you’ll make a new one.`}</Text>}{again && site && !there?.shut && <Stack gap={3}><Text>Sign in to the older InFlite once, then come back, and you’ll carry on here.</Text><Button wide disabled={!!doing.busy} onClick={() => { openThere(site); set(true); }}>Sign in to the older InFlite</Button></Stack>}{!online.value && <Text tone="mut" live>Signing in needs a connection.</Text>}</>;
-  if (Rebuilt === undefined) return <Opening />; if (Rebuilt && found.value) { const way = passkey('Continue with a passkey') || phone; return <Rebuilt can={can} known={known} actions={known ? onward : way} next={again && carry || undefined} last={<>{known && <Button kind="plain" disabled={!!doing.busy} onClick={() => { doing.clear(); other(true); }}>Not you?</Button>}{stuck}</>}>{wrong}</Rebuilt>; }
-  return <Page orb front title="Sign in to InFlite" lead={wanted.startsWith('/qr/') ? 'Sign in here first. Then you can let the other device in.' : wanted.startsWith('/apps/') ? 'Sign in first. Then you can choose what the app may do.' : invited ? 'Sign in first. Then you can use your invitation.' : 'Your face, your fingerprint or your device’s PIN signs you in.'}
+  // (those for the hour it was opened at. They start again only if it's somebody else)
+  const whose = Rebuilt && found.value ? known : null, lines = useMemo(() => { const { now, zone } = nowHere(); return hellos(hourAt(now, zone), whose); }, [whose]), hello = <Typed lines={lines} />;
+  if (Rebuilt === undefined) return <Opening />; if (Rebuilt && found.value) { const way = passkey('Continue with a passkey') || phone; return <Rebuilt can={can} known={known} hello={hello} actions={known ? onward : way} next={again && carry || undefined} last={<>{known && <Button kind="plain" disabled={!!doing.busy} onClick={() => { doing.clear(); other(true); }}>Not you?</Button>}{stuck}</>}>{wrong}</Rebuilt>; }
+  return <Page orb front hello={hello} title="Sign in to InFlite" lead={wanted.startsWith('/qr/') ? 'Sign in here first. Then you can let the other device in.' : wanted.startsWith('/apps/') ? 'Sign in first. Then you can choose what the app may do.' : invited ? 'Sign in first. Then you can use your invitation.' : 'Your face, your fingerprint or your device’s PIN signs you in.'}
     actions={<>{passkey('Sign in with a passkey')}{phone}{carry}</>} links={<>{stuck}<Button kind="plain" href="/join">{invited ? 'Back to your invitation' : 'I have an invitation'}</Button></>}>{ALONE && <Text size={2} tone="mut">Only used the older InFlite? Carry on from it: you’ll make a passkey at InFlite, then come back here and sign in with it.</Text>}{wrong}</Page>;
 }
 /** A code for a device that's signed in, and the number that shows both people mean the same one. */
