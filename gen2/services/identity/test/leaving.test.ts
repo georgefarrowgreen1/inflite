@@ -98,6 +98,11 @@ test('someone the version before marked while they were waiting is let back in, 
 test('now means now: everything’s gone, and this browser’s signed out', async (t) => {
   clock(t); const w = world(), p = await join(w), a = await who(w, p); await asks(w, p); const r = await w.t.call(a, 'me.delete', { body: { ...SURE, now: true } }); assert.deepEqual(r.ok && r.body, { ok: true, leaves: null }); assert.match(r.ok ? r.cookie![0]! : '', /Max-Age=0/); assert.equal(await w.row('SELECT 1 FROM accounts WHERE id = ?', p.id), null); assert.equal(await resolved(w, p), null); assert.equal(await refused(w.t.call(system(p.id), 'identity.reach')), 'not_found');
 });
+test('once somebody’s gone, the owner’s list of what was done says nothing of who they were', async () => {
+  const w = world(), p = await join(w), tom = await join(w, 'Tom'), log = (say: string, about: string) => w.db.prepare('INSERT INTO owner_log (at, say, about) VALUES (?, ?, ?)').bind(Date.now(), say, about).run(), said = async () => (await w.db.prepare('SELECT say FROM owner_log ORDER BY id').all<{ say: string }>()).results.map((r) => r.say), { name } = (await w.row<{ name: string }>('SELECT name FROM accounts WHERE id = ?', p.id))!;
+  await log(`Made ${name} a guest`, p.id); await log('Signed Margaret out everywhere', p.id); await log('Made Tom a guest', tom.id); await w.t.ok(system(p.id), 'identity.remove');
+  assert.deepEqual(await said(), ['Made somebody who’s left a guest', 'Something about somebody who’s left', 'Made Tom a guest']);
+});
 test('someone from the first generation who’s asked to go can come back by it to stay', async (t) => {
   clock(t); const w = world(), g = w.gen1.add({ authAt: Date.now() }), { cookie } = await carryOn(w, g), a: Actor = { ...await who(w, { cookie }), fresh: true }; assert.equal((await w.t.ok(a, 'me.delete', { body: SURE })).post!.to, 'maya@home.example', 'the first generation proved that one'); const next = await carryOn(w, g); assert.ok(cookieOf(next.r)); await w.t.ok(await who(w, next), 'me.keep'); assert.equal((await who(w, { cookie })).leaving, undefined);
 });

@@ -38,7 +38,9 @@ async function remove(c: C<'me.delete'> | C<'identity.remove'>) {
   await db.batch([
     ...(a.gen1 && !a.gen1_made ? [leftHere(db, a, c.now.getTime())] : []),
     ...(a.gen1 ? [owe(db, a.gen1, a.gen1_made ? 'remove' : 'end')] : []), db.prepare("DELETE FROM wraps WHERE kind = 'trusted' AND whose = ?").bind(id),
-    db.prepare('UPDATE invites SET used_by = NULL WHERE used_by = ?').bind(id), db.prepare('DELETE FROM ceremonies WHERE account = ?').bind(id), db.prepare('DELETE FROM once WHERE account = ?').bind(id), db.prepare(`DELETE FROM settings WHERE k = ${TIPS}`).bind(id), db.prepare('DELETE FROM accounts WHERE id = ?').bind(id),
+    db.prepare('UPDATE invites SET used_by = NULL WHERE used_by = ?').bind(id), db.prepare('DELETE FROM ceremonies WHERE account = ?').bind(id), db.prepare('DELETE FROM once WHERE account = ?').bind(id), db.prepare(`DELETE FROM settings WHERE k = ${TIPS}`).bind(id),
+    // (what the owner did about them stays in the owner's list, without their name. One they had before isn't known here, so a line with that in it says nothing at all)
+    db.prepare("UPDATE owner_log SET say = CASE WHEN instr(say, ' ' || ?2) THEN replace(say, ' ' || ?2, ' somebody who’s left') ELSE 'Something about somebody who’s left' END, about = NULL WHERE about = ?1").bind(id, a.name), db.prepare('DELETE FROM accounts WHERE id = ?').bind(id),
   ]);
   for (const x of results) { c.tell({ account: x.account, title: `${a.name} can’t help you back in any more`, body: 'They’ve left InFlite. Choose someone else you trust.', url: '/settings/access', tag: 'trusted', kind: 'account' }); c.touch(x.account, 'account'); }
   if (a.gen1) c.later(payOwed(c.env, a.gen1)); return { ok: true as const };
