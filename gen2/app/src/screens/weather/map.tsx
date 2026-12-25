@@ -26,7 +26,7 @@ export function TheMap({ query }: ScreenProps) {
   useEffect(() => { if (on) tell(on); }); useEffect(() => () => tell(null), []); useEffect(() => { if (open === 'warnings' && !here.length) show(null); }, [open, here.length]);
   if (!online.value) return <Detail title="Rain map"><Empty title="You’re offline">The map needs a connection.</Empty></Detail>; if (!f || !on) return of.error && !of.waiting ? <Failed error={of.error} what="The map" onRetry={() => { void of.refresh(); }} /> : <Waiting lines={3} label="Opening the map" />;
   // (what's falling now is the radar's to say, and the page this came from says so when the forecast thinks otherwise. The map's drawn for one set of units)
-  return <Detail title="Rain map" lead={`Around ${f.place}.`} from="Radar from RainViewer, then Open-Meteo’s forecast. Map © OpenStreetMap contributors.">
+  return <Detail title="Rain map">
     <RainMap key={`${u.temp}${u.speed}${u.distance}`} start={(card, light) => rainMap(card, on, light, { moved, credits: () => show('made') })} over={here[0] && <WarningChip of={here[0].level} onClick={() => show('warnings')}>{hereSays(here, f.zone, now)}</WarningChip>} />
     {about && !about.covered ? <Text size={2} tone="mut">InFlite doesn’t read official warnings for this part of the map.</Text> : (lost || own?.checked === false) && <Text size={2} tone="mut">{uncheckedSaid(lost ? undefined : own?.unread, here.length > 0)}</Text>}
     {open === 'warnings' && here.length > 0 && <WarningsHere all={here} f={f} now={now} onClose={() => show(null)} />}{open === 'made' && <WhoMadeIt onClose={() => show(null)} />}</Detail>;

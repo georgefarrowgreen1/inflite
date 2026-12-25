@@ -40,7 +40,7 @@
 .i-weather-map { --hd-h: 0px; --tabs-h: 0px; --ifl-surface: var(--surface); --ifl-surface-2: var(--quiet); --ifl-raised: var(--surface); --ifl-text: var(--ink); --ifl-muted: var(--mut); --ifl-line: var(--line); --ifl-press: var(--quiet); --ifl-press-icon: .94; --ifl-press-scale: .98; --acc: var(--link);
   --ifl-glass: var(--surface); --ifl-glass-strong: var(--surface); --ifl-glass-line: var(--line); --ifl-glass-highlight: transparent; --ifl-glass-blur: none; --ifl-shadow-card: var(--lift); --ifl-shadow-control: var(--lift); --ifl-radius-card: var(--r-card); --ifl-radius-group: var(--r-card); --ifl-radius-row: var(--r-field);
   --ifl-motion-fast: var(--quick); --ifl-motion-press: var(--quick); --ifl-motion-release: var(--calm); --ifl-motion-spring: var(--calm); --ease-out: var(--ease); --ease-spring: var(--ease); --ease-glide: var(--ease); --dur-base: var(--calm);
-  position: relative; contain: layout paint; height: max(24rem, 100dvh - 13rem); border-radius: var(--r-card); overflow: hidden; background: var(--sunk); }
+  position: relative; contain: layout paint; height: max(24rem, 100dvh - 7rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); container-type: inline-size; border-radius: var(--r-card); overflow: hidden; background: var(--sunk); }
 .i-weather-map[hidden] { display: none; }
 .i-weather-map > [class~="wx-radar"]:not([data-rain="here"]) :is([class~="radar-dock"], [class~="radar-legend"], [class~="radar-status"]) { display: none; }
 .i-weather-wait { position: absolute; z-index: 5; inset: auto var(--s3) var(--s3); }
