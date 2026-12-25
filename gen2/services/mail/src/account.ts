@@ -1,6 +1,7 @@
 // Everything mail holds about someone: written out for them, or gone for good.
 import { Refused } from '@inflite/contract';
 import { b64u, iso } from '@inflite/server';
+import { siteOf } from '../reader/parcels.js';
 import { nameHash, remembered, worksAt } from './names.ts';
 import { filesOf, rethread } from './store.ts';
 import { binned, bodyOf, broke, domainOf, keyOf, parsed, type Chip, type Env, type FileRow, type Row, type Who } from './env.ts';
@@ -68,11 +69,18 @@ const boxOf = (x: string, id: string) => `coalesce((SELECT 'inflite' FROM addres
 const rehomed = (db: D1Database, account: string, mailbox: string) => { const all = "(SELECT -1 AS n, m.came AS a UNION ALL SELECT key, value FROM json_each(coalesce(m.also, '[]')))"; return db.prepare(`WITH named AS (SELECT m.id, m.came AS a, -1 AS n FROM messages m WHERE m.account = ?1 AND m.mailbox = ?2 AND m.state = 'received' AND m.came IS NOT NULL UNION ALL SELECT m.id, j.value, j.key FROM messages m, json_each(m.also) j WHERE m.account = ?1 AND m.mailbox = ?2 AND m.state = 'received'),
   to_be AS (SELECT id, a, box, min(n) FROM (SELECT id, a, n, ${boxOf('named.a', 'named.id')} AS box FROM named) WHERE box IS NOT NULL GROUP BY id)
   UPDATE messages AS m SET mailbox = t.box, uid = NULL, came = t.a, also = (SELECT CASE WHEN count(*) THEN json_group_array(a) END FROM (SELECT o.a FROM ${all} o WHERE o.a <> t.a AND (o.a NOT IN (SELECT address FROM mailboxes WHERE account = ?1 AND id = ?2) OR ${boxOf('o.a', 'm.id')} IS NOT NULL) ORDER BY o.n)) FROM to_be t WHERE m.account = ?1 AND m.id = t.id`).bind(account, mailbox); };
+/** What a mailbox's bills came to, which goes with them unless one that stays came to the same on the same day. */
+async function billsPaid(db: D1Database, account: string, mailbox: string): Promise<D1PreparedStatement> {
+  const { results } = await db.prepare("SELECT sender, due, amount, kind, message IN (SELECT id FROM messages WHERE account = ?1 AND mailbox = ?2) AS goes FROM bills WHERE account = ?1").bind(account, mailbox).all<{ sender: string; due: number; amount: number; kind: string; goes: number }>();
+  const keyed = (goes: number) => results.filter((b) => b.goes === goes && b.kind !== 'trial').map((b) => JSON.stringify([siteOf(b.sender), b.due, b.amount])), stay = new Set(keyed(0)), gone = [...new Set(keyed(1))].filter((k) => !stay.has(k));
+  return db.prepare("DELETE FROM paid WHERE account = ?1 AND (payee, at, pence) IN (SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(?2))").bind(account, `[${gone.join()}]`);
+}
 /** A connected mailbox, and what came by it alone. What was being written stays, to be sent from another address. */
 export async function unboxed(env: Env, account: string, mailbox: string): Promise<void> {
   const db = env.DB; if (mailbox === 'inflite' || mailbox === 'gen1') throw new Refused('not_found');
   // (how its address was treated goes too, unless that address is also theirs here)
-  await db.batch([rehomed(db, account, mailbox), db.prepare('DELETE FROM manners WHERE account = ?1 AND address IN (SELECT address FROM mailboxes WHERE account = ?1 AND id = ?2) AND address NOT IN (SELECT address FROM mailboxes WHERE account = ?1 AND id <> ?2 UNION SELECT address FROM addresses WHERE account = ?1 UNION SELECT address FROM home_addresses WHERE account = ?1)').bind(account, mailbox),
+  await rehomed(db, account, mailbox).run(); const paid = await billsPaid(db, account, mailbox);
+  await db.batch([paid, db.prepare('DELETE FROM manners WHERE account = ?1 AND address IN (SELECT address FROM mailboxes WHERE account = ?1 AND id = ?2) AND address NOT IN (SELECT address FROM mailboxes WHERE account = ?1 AND id <> ?2 UNION SELECT address FROM addresses WHERE account = ?1 UNION SELECT address FROM home_addresses WHERE account = ?1)').bind(account, mailbox),
     db.prepare('DELETE FROM marks WHERE account = ?1 AND mailbox = ?2').bind(account, mailbox), db.prepare('DELETE FROM mailboxes WHERE account = ?1 AND id = ?2').bind(account, mailbox), ...orphans(db, account, mailbox), db.prepare("UPDATE messages SET state = 'failed', problem = 'That mailbox isn’t connected any more.', leaves = NULL WHERE account = ?1 AND mailbox = ?2 AND state = 'sending'").bind(account, mailbox), db.prepare("UPDATE messages SET mailbox = '', from_address = '' WHERE account = ?1 AND mailbox = ?2 AND state IN ('draft', 'failed')").bind(account, mailbox)]);
   await dropped(env, account, 'mailbox = ?2', mailbox);
 }
