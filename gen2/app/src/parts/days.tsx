@@ -59,7 +59,9 @@ function Today({ of: d, next }: { of: View; next?: string }) {
 }
 /** What there is to do that day at no time in particular, each ticked where it is. A bill's ticked when it's paid, and anything else is opened. */
 function ToDos({ of: all, within, title = 'To do', most = fewOf(all.length), id }: { of: Moment[]; within?: string; title?: string; /** how many show before the rest are asked for */ most?: number; /** what it's kept by as opened, on Day */ id?: string }) {
-  const { today } = useNow(), folds = useFolds(today), [here, open] = useState(false), every = id ? !!folds.is(id) : here, show = (on: boolean) => { if (id) folds.set(id, on); else open(on); }, [ticked, tick] = useState<string[]>([]), few = every ? all.length : most, from = useRef<{ box: Element; list: Element; at: number } | null>(null);
+  const { today } = useNow(), folds = useFolds(today), [here, open] = useState(false), every = id ? !!folds.is(id) : here, show = (on: boolean) => { if (id) folds.set(id, on); else open(on); }, [ticked, tick] = useState<string[]>([]), few = every ? all.length : most, hides = !!id && !every && opened(all.slice(most)), path = at.value.path, from = useRef<{ box: Element; list: Element; at: number } | null>(null);
+  // (the one that's open is never among those not shown)
+  useLayoutEffect(() => { if (hides && folds.ready) show(true); }, [hides, path, folds.ready]);
   // (a line that's been ticked leaves the list, some time after, and would take the cursor with it: it goes to the one that comes up in its place, unless
   //  it's been taken somewhere else since. Where a finger doesn't move the cursor there's nothing to put back)
   const kept = () => requestAnimationFrame(() => { const at = document.activeElement, was = from.current; if (!was || at === was.box) return; from.current = null; if (was.box.isConnected || (at && at !== document.body)) return; const left = was.list.isConnected ? [...was.list.querySelectorAll('input')] : []; (left[Math.min(was.at, left.length - 1)] ?? document.querySelector<HTMLElement>('#main'))?.focus({ preventScroll: true }); });

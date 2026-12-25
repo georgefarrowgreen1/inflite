@@ -29,7 +29,7 @@ const stepOf = ({ id, title, detail, href }: Left): Step => ({ id, title, detail
 /** Whether it's been put away for good. (What this device kept from before 2.1 doesn't say) */
 export const putAway = () => !!(me.value as Partial<Me> | null)?.setup?.shut;
 
-/** `on`: a card at the top of Day, or a row at the top of Settings. On a day with something in it, only what mustn't wait is a card, and the rest is a row after today (`foot`). Nothing left, or not known yet: nothing. */
+/** `on`: a card at the top of Day, or a row at the top of Settings. On a day with something in it, only what mustn't wait is a card, with the rest behind it. With nothing like that, it's a row after today (`foot`). Nothing left, or not known yet: nothing. */
 export function Setup({ on, busy }: { on: 'day' | 'foot' | 'settings'; busy?: boolean }) {
   const all = useLeft(), who = me.value, { now } = useNow(), [open, set] = useState(false), shut = putAway(), until = here.value.until ?? 0, told = shut || !online.value;
   // (put away for good is for InFlite to know, so that it's so on every device. With no connection, it hears once there is one)
@@ -44,6 +44,6 @@ export function Setup({ on, busy }: { on: 'day' | 'foot' | 'settings'; busy?: bo
   };
   const sheet = open && <Sheet title="Finish setting up" onClose={() => set(false)} footer={on === 'foot' ? <Button onClick={() => { set(false); away(); }}>Not now</Button> : undefined}><Rows>{all.map((x) => <Row key={x.id} wrap title={x.title} detail={x.detail} onOpen={() => { set(false); go(x.href); }} />)}</Rows></Sheet>;
   if (on === 'settings') return <><Rows><Row title="Finish setting up" detail={`${count(all.length, 'thing')} left`} onOpen={() => set(true)} /></Rows>{sheet}</>;
-  if (!show.length) return null; if (on === 'foot') return must ? null : <><Rows><Row title="Finish setting up" detail={`${count(show.length, 'thing')} left`} onOpen={() => set(true)} /></Rows>{sheet}</>; if (busy && !must) return null;
-  return <><Checklist title="Finish setting up" detail={`${count(show.length, 'thing')} left`} left={show.length} items={show.slice(0, FEW).map(stepOf)} action={<><Button kind="plain" onClick={away}>Not now</Button>{show.length > FEW && <Button kind="plain" onClick={() => set(true)}>{`${show.length - FEW} more`}</Button>}</>} />{sheet}</>;
+  if (!show.length) return null; if (on === 'foot') return must ? null : <><Rows><Row title="Finish setting up" detail={`${count(show.length, 'thing')} left`} onOpen={() => set(true)} /></Rows>{sheet}</>; if (busy && !must) return null; const first = busy ? show.filter((x) => x.must) : show.slice(0, FEW);
+  return <><Checklist title="Finish setting up" detail={`${count(show.length, 'thing')} left`} left={show.length} items={first.map(stepOf)} action={<><Button kind="plain" onClick={away}>Not now</Button>{show.length > first.length && <Button kind="plain" onClick={() => set(true)}>{`${show.length - first.length} more`}</Button>}</>} />{sheet}</>;
 }
