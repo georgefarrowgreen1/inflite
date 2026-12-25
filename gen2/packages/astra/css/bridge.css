@@ -173,3 +173,17 @@ dialog.as-friend-countdown button { background: var(--btn); border-color: transp
 .rr.as-studio .rr-body .as-nav, .rr.as-studio .ag-views { display: flex; flex-wrap: wrap; } .rr.as-studio :is(.as-nav, .ag-views) button { flex: 1 1 0; min-width: min-content; }
 .rr.as-studio .al-volume { flex-wrap: wrap; } .rr.as-studio .al-volume input { min-width: 6rem; } @media (max-width: 550px) { .rr.as-studio .ag-builds { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); } }
 .rr.as-studio .as-route-row { flex-wrap: wrap; } .rr.as-studio .as-route-row > span { min-width: min-content; } .rr.as-studio .rr-body .as-route-row .as-route-change { margin-inline-start: auto; }
+/* (what's set side by side is put on a second row once the words have no room there: a choice is never cut off that could be under its name, and no word breaks in the middle) */
+.rr.as-studio .rr-body .as-choice.rr-field { display: flex; flex-wrap: wrap; } .rr.as-studio .rr-body .as-choice.rr-field > span { flex: 0 0 auto; max-width: 100%; } .rr.as-studio .rr-body .as-basics label.rr-field.as-choice select { flex: 1 1 8rem; min-width: 0; }
+.rr.as-studio .ag-data, .rr.as-studio .al-measures { grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.75rem), 1fr)); } .rr.as-studio .al-measures { align-items: end; }
+.rr.as-studio .ag-shop .al-rack { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); }
+.rr.as-studio .ax-graphics > .rr-field { display: flex; flex-wrap: wrap; } .rr.as-studio .ax-graphics > .rr-field > span { flex: 999 1 0; min-width: min-content; } .rr.as-studio .ax-graphics > .rr-field select { flex: 1 1 58%; min-width: min(100%, 8.5rem); }
+.rr.as-studio :is(.ag-shop .rr-field, .as-ready summary, .as-ready dl > div) { overflow-wrap: break-word; } .rr.as-studio .as-ready summary { flex-wrap: wrap; } .rr.as-studio .as-links { flex-wrap: wrap; } .rr.as-studio .as-links button { min-width: min-content; padding-inline: var(--s3); }
+.as-studio .al-garage .ag-builds button small { white-space: normal; }
+.rr.as-studio .rr-body .rr-sensor > span { overflow-wrap: break-word; }
+@media (max-width: 550px) { .rr.as-studio .rr-body .rr-button-row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); } }
+:where(.as-studio) :where(.rr-sensor small, .rr-sensor > b, .rr-sensor > .as-disconnect, .rr-button-row b, .rr-button-head span, .al-course > small) { font-size: var(--t1) !important; } :where(.as-studio) :where(.rr-buttons > button, .rr-buttons button) { font-size: var(--t2) !important; } :where(.as-studio) :where(.rr-body .rr-sensor) { font-size: var(--t3) !important; }
+.rr.as-studio .ag-data { overflow: hidden; } .rr.as-studio .ag-data div { border-inline-start: 1px solid var(--line); margin-inline-start: -1px; } .rr.as-studio .al-map-tools button { white-space: nowrap; }
+.rr.as-studio .al-survey > div:first-child { flex-wrap: wrap; line-height: 1.4; } .rr.as-studio .al-survey > div:first-child > :is(b, span) { max-width: 100%; }
+/* (the map's own buttons and its scale were white, on a strip that's white by day) */
+.rr.as-studio .al-route-atlas .al-map-tools button { background: var(--btn); color: var(--ink); } .rr.as-studio .al-route-atlas .al-map-tools button:hover { background: var(--quiet); } .rr.as-studio .al-route-atlas .al-distance-scale { color: var(--mut); } .rr.as-studio .al-route-atlas .al-map-tools button:is(:first-of-type, :last-of-type) { font-size: min(var(--t5), 26px) !important; line-height: 1; padding-block: 0; }

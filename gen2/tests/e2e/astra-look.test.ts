@@ -4,7 +4,8 @@ import { build } from 'esbuild'; import type { Browser, Page } from 'playwright'
 import type { Handle, Options, Paused, openAstra } from '@inflite/astra'; import { TODAY, fitness, made, never, no, open as fit, usual, type Made } from './fit-pretend.ts'; import type { PretendHost } from '../../packages/astra/test/pretend.js';
 
 const root = resolve(import.meta.dirname, '../..'), OLDER = resolve(process.env.GF_ROOT ?? resolve(root, '../../georgefarrowgreen'), 'fitness'), skip = existsSync(join(OLDER, 'ride-recorder.js')) ? false : 'the first generation isn’t beside this one';
-type Which = 'older' | 'new'; const BOTH: Which[] = ['older', 'new'];
+/** `ours` is the new one with InFlite's own styles round it, as it's sent, for what goes by the size of somebody's letters. */
+type Which = 'older' | 'new' | 'ours'; const BOTH: Which[] = ['older', 'new'];
 type There = typeof globalThis & { host: PretendHost; ride: Handle & { destroy?(): void } | null; failed: string; watts: number; quiet?: boolean; trainer(n: number): number[]; started: number; files: object };
 declare const here: There; let b: Browser, server: Server, at: string, dir: string;
 const TYPES: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.html': 'text/html' };
@@ -13,7 +14,7 @@ const CSP = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), 'astra-look-')); const files = await astra({ out: dir, quick: true }), pretend = (await build({ entryPoints: [join(root, 'packages/astra/test/pretend.js')], bundle: true, format: 'esm', target: 'es2022', write: false })).outputFiles[0]!.text;
   const page = (css: string[]) => `<!doctype html><html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Astra</title>${css.map((x) => `<link rel="stylesheet" href="${x}">`).join('')}<body><main><h1>InFlite</h1></main>`;
-  const ours: Record<string, string> = { '/new': page([]), '/older': page(['/fitness/interface.css']), '/pretend.js': pretend, '/files.js': `export default ${JSON.stringify(files)}` };
+  const ours: Record<string, string> = { '/new': page([]), '/ours': page(['/tokens.css', '/ui.css']), '/tokens.css': readFileSync(join(root, 'packages/ui/src/tokens.css'), 'utf8'), '/ui.css': readFileSync(join(root, 'packages/ui/src/ui.css'), 'utf8'), '/older': page(['/fitness/interface.css']), '/pretend.js': pretend, '/files.js': `export default ${JSON.stringify(files)}` };
   server = createServer((q, r) => { const path = q.url!.split('?')[0]!, text = ours[path], file = path.startsWith('/fitness/') ? join(OLDER, path.slice(9)) : join(dir, path); if (text === undefined && (path.includes('..') || !extname(path) || !existsSync(file))) return void r.writeHead(404).end();
     r.writeHead(200, { 'content-type': TYPES[extname(path) || '.html']!, 'content-security-policy': CSP }).end(text ?? readFileSync(file)); }).listen(0, '127.0.0.1');
   await new Promise((ok) => server.once('listening', ok)); at = `http://localhost:${(server.address() as AddressInfo).port}`; b = await launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -44,7 +45,7 @@ async function open(which: Which, o: Options = {}, size = { width: 1180, height:
     const past = [{ id: 'itm_loop', start: Date.parse('2026-06-01T09:00:00Z'), name: 'River loop', sport: 'ride', indoor: false, sum: { distance: 30000, moving: 4000 } }];
     const { pretendHost } = await import('/pretend.js' as string) as typeof import('../../packages/astra/test/pretend.js'), files = (await import('/files.js' as string)).default as PretendHost['files'] & { entry: string }; here.host = pretendHost({ files, rides: async () => past, routes: async () => [{ id: 'itm_downs', title: 'Over the downs', distance: 24000 }] }); here.ride = null; here.failed = '';
     const opened = async (): Promise<Handle> => {
-      if (which === 'new') return (await import(files.entry) as { openAstra: typeof openAstra }).openAstra(here.host, o);
+      if (which !== 'older') return (await import(files.entry) as { openAstra: typeof openAstra }).openAstra(here.host, o);
       const { openRecorder } = await import('/fitness/ride-recorder.js' as string), { summarise } = await import('/fitness/load.js' as string), h = here.host, none = () => ({});
       return openRecorder({ owner: h.owner, current: h.current, storage: h.store, metric: true, astra: true, loadWorld: () => import('/fitness/alpine.js' as string), summary: (a: object) => summarise(a, { ftp: h.profile.ftp }), profile: h.profile, ftp: h.profile.ftp, lthr: null, best5: 0, saveNumbers() {}, mine: [], planned: null, history: past, activities: past, loadActivity: none, astraRoute: o.route && { route: o.route.id, dir: o.route.dir },
         save: (a: never) => h.save(a, new Uint8Array()), toast: h.toast, open: h.open, done: h.done, download: none });
@@ -167,6 +168,23 @@ test('nothing in it is faint, cut off or too small to press, on a computer or a 
   const [over, right, foot] = await note.evaluate((e) => [e.scrollWidth - e.clientWidth, Math.max(...[...e.children].map((y) => y.getBoundingClientRect().right)), document.querySelector('.al-hud .al-map')!.getBoundingClientRect().top - e.closest('.rh-pulse')!.getBoundingClientRect().bottom]);
   assert.ok(over! <= 0 && right! <= 320 && foot! >= 0, `cut off by ${over}px, as far as ${right}, and ${foot}px over the map’s button`); await p.setViewportSize({ width: 1366, height: 860 });
   await wake(p); await tapIn(p)(/^(Toggle route|Close) map$/); await see('paused', () => stop(x)); await see('finish', async () => { await press('Finish'); await openAll(p); }); await see('discard', () => press('Discard ride')); await x.close(); assert.deepEqual(wrong, []);
+});
+/** Every choice whose words don't fit in it, every word that's broken over two lines with no hyphen of its own, and whatever sticks out. */
+const whole = (p: Page) => p.evaluate(() => {
+  const top = [...document.querySelectorAll('dialog[open]')].at(-1)!, out: string[] = [], shown = (e: HTMLElement) => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 1, pen = document.createElement('canvas').getContext('2d')!;
+  for (const e of top.querySelectorAll<HTMLElement>('select')) if (shown(e) && e.checkVisibility({ opacityProperty: true })) { const s = e as unknown as HTMLSelectElement & HTMLElement; const c = getComputedStyle(e), room = e.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), said = s.selectedOptions[0]?.text ?? ''; pen.font = c.font; const wide = pen.measureText(said).width; /* (as wide as all it's in, there's no more to be done for it: a browser never puts a choice on two lines) */ const by = e.closest('.rr-panel, .al-list, details')?.getBoundingClientRect(), all = by && e.getBoundingClientRect().width > by.width * .75; if (wide > room + 1 && !all) out.push(`“${said}” is cut off, ${Math.round(wide)} wide in ${Math.round(room)}`); }
+  const walk = document.createTreeWalker(top, NodeFilter.SHOW_TEXT); for (let n = walk.nextNode(); n; n = walk.nextNode()) { const e = n.parentElement!; if (!shown(e) || e.closest('select, option, script, style, svg, .rh-sr, [aria-hidden=true]')) continue; for (const m of n.nodeValue!.matchAll(/[\p{L}\p{N}’]+/gu)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); const lines = new Set([...r.getClientRects()].filter((y) => y.width > 1).map((y) => Math.round(y.top / 4))); if (lines.size > 1) out.push(`“${m[0]}” is broken, in “${n.nodeValue!.trim().slice(0, 40)}”`); } }
+  const b = top.querySelector('.rr-body') ?? top; if (b.scrollWidth > b.clientWidth + 1) out.push(`it’s ${b.scrollWidth} wide in ${b.clientWidth}`); return out;
+});
+/** A picture of all of it, however long. */
+const tall = async (p: Page, path: string) => { const size = p.viewportSize()!, h = await p.evaluate(() => { const b = [...document.querySelectorAll('dialog[open]')].at(-1)!.querySelector('.rr-body'); return (b?.scrollHeight ?? 0) + 400; }); await p.setViewportSize({ width: size.width, height: Math.min(Math.max(h, size.height), 12_000) }); await p.waitForTimeout(150); await p.screenshot({ path }); await p.setViewportSize(size); await p.waitForTimeout(100); };
+test('with words at twice their size on a phone, each part of setting up has them all whole: no choice is cut off, and no word breaks in the middle', { timeout: 240_000 }, async () => {
+  const x = await open('ours', { route: { id: 'riviera', dir: 1 } }, { width: 390, height: 844 }), { p } = x, press = pressIn(p), wrong: string[] = []; await p.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+  const see = async (n: string, f: () => Promise<unknown>) => { await f(); await openAll(p); for (const width of [390, 320]) { await p.setViewportSize({ width, height: 844 }); await p.waitForTimeout(150); if (process.env.SHOTS) { await p.screenshot({ path: join(process.env.SHOTS, `astra-top-${n}-${width}.png`) }); await tall(p, join(process.env.SHOTS, `astra-big-${n}-${width}.png`)); } wrong.push(...(await whole(p)).map((y) => `${n}, ${width}: ${y}`)); } await p.setViewportSize({ width: 390, height: 844 }); };
+  for (const part of ['Ride', 'Garage', 'Rider setup', 'Devices', 'Display']) await see(part, part === 'Ride' ? async () => {} : () => press(part));
+  // (the map's buttons were white on a white strip by day)
+  for (const colorScheme of ['light', 'dark'] as const) { await p.emulateMedia({ colorScheme }); const [ink, on] = await p.locator('.al-map-tools').evaluate((e) => [getComputedStyle(e.querySelector('button')!).color, getComputedStyle(e).backgroundColor]); assert.notEqual(ink, on, colorScheme); }
+  await x.close(); assert.deepEqual([...new Set(wrong)], []);
 });
 test('on a phone the sheet of ride controls is as tall as what’s in it, and leaves the rider in view: it still opens out, and Riders has the room it needs', { timeout: 120_000 }, async () => {
   const x = await open('new', { route: { id: 'riviera', dir: 1 } }), { p } = x; await p.setViewportSize({ width: 390, height: 800 }); await setOff(x); const sheet = p.locator('.al-sheet.al-sheet-open'); if (!await sheet.count()) await tapIn(p)('Ride controls'); await sheet.waitFor();
