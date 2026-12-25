@@ -140,9 +140,11 @@ export const households: Pick<Core, 'spaces.list' | 'spaces.make' | 'spaces.chan
     const { results } = await c.env.DB.prepare('SELECT account FROM members WHERE space = ?1').bind(id).all<{ account: string }>(); return { accounts: results.map((r) => r.account) };
   },
   async 'spaces.enter'(c) {
-    const db = c.env.DB, { id } = c.params, { account, name, role } = c.body;
+    const db = c.env.DB, { id } = c.params, { account, name, role, again = false } = c.body;
     // (the caller is whoever invited them, who may have left since)
     await shared(c, id, 'owner');
+    // (asked again, as the first time may have stopped before this. If it didn't, and they aren't in now, they left or were taken out)
+    if (again && await db.prepare("SELECT 1 FROM journal WHERE space = ?1 AND account = ?2 AND did = 'said' AND item IS NULL AND say = who || ' joined' AND at > ?3").bind(id, account, +c.now - 36e5).first()) return { ok: true };
     const r = await db.prepare('INSERT INTO members (space, account, name, role, joined) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (space, account) DO NOTHING RETURNING account').bind(id, account, name, role, +c.now).first();
     if (r) { await together(db, [db.prepare('UPDATE spaces SET version = version + 1 WHERE id = ?1').bind(id), ...journalled(db, [{ ...said(c, id, `${name} joined`, 'you', name), account }])]); c.touch(id); c.touch(account); }
     // (one that lets them do more than they could counts, and nobody's lowered by one)

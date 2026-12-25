@@ -25,6 +25,12 @@ test('a space: made, renamed, joined by invitation, and only its owner says whoâ
   assert.deepEqual((await core.ok(background(tom, 'system'), 'spaces.accounts', { params: { id } })).accounts.sort(), ['acc_ada', 'acc_maya']); assert.equal(await code(core.ok(ada, 'spaces.leave', { params: { id: 'me', account: ada.account } })), 'cannot');
   await core.ok({ ...ada, name: 'Ada L' }, 'spaces.list'); assert.equal((await core.ok(maya, 'spaces.list')).spaces[1]!.members[0]!.name, 'Ada L');
 });
+test('somebody taken out of a space isnâ€™t put back by the invitation that let them in, only by another', async () => {
+  const { core } = stage(), { space: { id } } = await core.ok(ada, 'spaces.make', { body: { name: 'Household', kind: 'household' } }), enter = (who: Actor, again?: boolean) => core.ok(background(ada, 'system'), 'spaces.enter', { params: { id }, body: { account: who.account, name: who.name, role: 'edit', ...(again ? { again } : {}) } });
+  const there = async () => (await core.ok(ada, 'spaces.list')).spaces.find((s) => s.id === id)!.members.map((m) => m.name), out = (by: Actor, who: Actor) => core.ok(by, 'spaces.leave', { params: { id, account: who.account } });
+  await enter(tom, true); assert.deepEqual(await there(), ['Ada', 'Tom'], 'the first time never got this far'); await enter(tom, true); await out(ada, tom); await enter(tom, true); assert.deepEqual(await there(), ['Ada']);
+  await enter(maya); await out(maya, maya); await enter(maya, true); assert.deepEqual(await there(), ['Ada'], 'nor if they left'); await enter(tom); assert.deepEqual(await there(), ['Ada', 'Tom']);
+});
 test('someone who goes takes what came from their own calendar, sees nothing more, and leaves the rest', async () => {
   const { env, core, make, list, db } = stage(); await shared(env, 'spc_home', 'Household', [[ada, 'owner'], [maya, 'edit'], [tom, 'view']]);
   await core.ok(background(ada, 'connector'), 'item.apply', { body: { connector: 'google', items: [{ type: 'event', ref: 'g1', title: 'Dentist', starts: '2026-12-23T09:00:00Z', data: {} }, { type: 'event', ref: 'g2', title: 'Gym', starts: '2026-12-23T09:00:00Z', data: {} }] } });

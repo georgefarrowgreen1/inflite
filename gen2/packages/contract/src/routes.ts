@@ -395,7 +395,7 @@ export const routes = {
   'core.stands': route({ method: 'POST', path: '/internal/core/stands', service: 'core', access: 'internal', summary: 'Of these people, whose things live here now, part by part. Whoever isn’t in the answer is still there', body: O({ accounts: z.array(Id).max(500) }), output: O({ rows: z.array(Standing) }) }),
   'core.health': route({ method: 'GET', path: '/internal/core/health', service: 'core', access: 'internal', summary: 'How core is', output: O(health) }),
   'spaces.accounts': route({ method: 'GET', path: '/internal/spaces/{id}/accounts', service: 'core', access: 'internal', summary: 'Who’s in a space', params: O({ id: S() }), output: O({ accounts: z.array(Id) }) }),
-  'spaces.enter': route({ method: 'POST', path: '/internal/spaces/{id}/enter', service: 'core', access: 'internal', summary: 'An invitation accepted', params: O({ id: SpaceId }), body: O({ account: Id, name: S(), role: z.enum(['edit', 'view']) }), output: none }),
+  'spaces.enter': route({ method: 'POST', path: '/internal/spaces/{id}/enter', service: 'core', access: 'internal', summary: 'An invitation accepted', params: O({ id: SpaceId }), body: O({ account: Id, name: S(), role: z.enum(['edit', 'view']), again: z.boolean().optional().describe('it was accepted before: whoever has been in since, and isn’t now, stays out') }), output: none }),
   'core.export': route({ method: 'GET', path: '/internal/core/export', service: 'core', access: 'internal', summary: 'Everything core holds about an account', output: z.unknown() }),
   'core.remove': route({ method: 'POST', path: '/internal/core/remove', service: 'core', access: 'internal', summary: 'Delete it all', output: none }),
 

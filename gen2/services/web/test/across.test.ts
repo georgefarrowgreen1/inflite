@@ -73,7 +73,7 @@ test('an invitation taken by someone already here puts them in the space as them
   const e = s.asked.find((a) => a.name === 'spaces.enter')!.call; assert.equal(e.actor!.account, 'acc_maya'); assert.deepEqual([e.params, e.body], [{ id: 'spc_home' }, { account: 'acc_test1', name: 'Tom', role: 'edit' }]);
   // (identity asks for it again for a few minutes, in case the first time stopped before they were let in)
   const again = (members: object[]) => { s.answers['spaces.list'] = () => ({ spaces: [space({ members })] }); s.answers['invite.accept'] = () => ({ space: { name: 'Home', kind: 'household' }, already: true, enter: { space: 'spc_home', role: 'edit', by: 'acc_maya' } }); return accept(); };
-  await again([]); assert.ok(s.names().includes('spaces.enter'), 'taken twice, and not in yet'); await again([{ account: 'acc_test1', name: 'Tom', role: 'view' }]); assert.ok(!s.names().includes('spaces.enter'), 'in already, and may only look since then');
+  await again([]); assert.deepEqual(s.asked.find((a) => a.name === 'spaces.enter')!.call.body, { account: 'acc_test1', name: 'Tom', role: 'edit', again: true }, 'taken twice, and not in yet: core knows if they were'); await again([{ account: 'acc_test1', name: 'Tom', role: 'view' }]); assert.ok(!s.names().includes('spaces.enter'), 'in already, and may only look since then');
   s.answers['invite.accept'] = () => ({ space: null, already: true }); await accept(); assert.deepEqual(s.names(), ['invite.accept']);
 });
 test('opening an invitation answers the same, and as soon, when a letter goes to whoever it was for', () => quiet(async () => {

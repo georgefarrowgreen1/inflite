@@ -29,7 +29,7 @@ async function enter(w: World, who: { account: string; name: string }, to: { spa
   const by = asSystem(actor); let into; try { into = await runs(w, by, to.space); } catch (e) { if (e instanceof Refused && ['not_found', 'not_allowed'].includes(e.code)) return; throw e; }
   // (taken a second time by someone who's in: what they may do there may have been changed since the first)
   if (again && into.members.some((m) => m.account === who.account)) return;
-  await send(w, 'spaces.enter', by, { params: { id: to.space }, body: { account: who.account, name: who.name, role: to.role } });
+  await send(w, 'spaces.enter', by, { params: { id: to.space }, body: { account: who.account, name: who.name, role: to.role, ...(again ? { again } : {}) } });
 }
 
 /* ---- chat ---- */
