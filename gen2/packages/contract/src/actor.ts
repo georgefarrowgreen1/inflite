@@ -21,6 +21,10 @@ export interface Actor {
   fresh: boolean;
   zone: string;
   home?: { label: string; lat: number; lon: number };
+  /** for an app or a token that was only given some shared spaces: their ids. Its person's own is always in. Left out when it was given them all */
+  spaces?: string[];
+  /** the app's name, as it gave it */
+  app?: string;
   /** the units they read, once they've chosen */
   units?: UnitsKept;
   /** they've asked for the account to be deleted, and it hasn't been yet */
