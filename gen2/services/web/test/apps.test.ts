@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto';
-import { DIRECT, ScopeName, routes, type Actor, type Call, type Reach, type RouteName, type RouteSpec, type Scope } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
+import { Area, DIRECT, Refused, ScopeName, routes, type Actor, type Call, type Reach, type RouteName, type RouteSpec, type Scope } from '@inflite/contract'; import { testActor } from '@inflite/server/testing.ts';
 import { OWN, codeOf, names, requestFor, stage, type Stage } from './fake.ts'; import { ranOut } from '../src/apps.ts'; import { SOCKETS, forgetLimits, fromOutside, gate } from '../src/guard.ts'; import { KNOWN, knownAs } from '../src/known.ts'; import { world } from '../src/router.ts';
 const BACK = 'https://assistant.example/back', verifier = 'v'.repeat(50), challenge = createHash('sha256').update(verifier).digest('base64url');
 const NEW = 'https://inflite.ai', json = (o: unknown, h: Record<string, string> = {}, origin = OWN) => ({ method: 'POST', headers: { origin, 'content-type': 'application/json', ...h }, body: JSON.stringify(o) });
@@ -29,7 +29,7 @@ test('an assistant finds its own way in: 401, the resource, the server, register
   const g = s.asked.find((a) => a.name === 'app.grant')!.call.body as unknown as { grant: string; reach: Reach }; assert.match(g.grant, /^if2g_/); assert.deepEqual(g.reach.scopes, ['day:read'], 'only what was agreed to');
   const code = back.searchParams.get('code')!; assert.equal((await swap(client, code, { code_verifier: 'x'.repeat(50) })).status, 400, 'a code alone is no use');
   const again = new URL((await (await allow(q, ['day:read'])).json() as { url: string }).url).searchParams.get('code')!, t = await (await swap(client, again)).json() as { access_token: string; scope: string }; assert.equal(t.scope, 'day:read');
-  const list = await (await rpc(s, t.access_token, call('tools/list'))).json() as { result: { tools: { name: string }[] } }; assert.deepEqual(list.result.tools.map((x) => x.name), ['read_day', 'find_free_time']);
+  const list = await (await rpc(s, t.access_token, call('tools/list'))).json() as { result: { tools: { name: string }[] } }; assert.deepEqual(list.result.tools.map((x) => x.name), ['read_day', 'find_free_time', 'ask_for_more']);
   assert.equal((await swap(client, again)).status, 400, 'a code works once');
 });
 test('an app’s name is asked about as it’ll be listed: one line, with nothing unseen in it, and inside its quotes', async () => {
@@ -239,7 +239,7 @@ const uses = (s: Stage) => s.asked.filter((a) => a.name === 'access.used').map((
 test('what’s used is counted by route and holds no words', async () => {
   const { s, whole } = app(), t = await whole(), api = await whole({ resource: `${OWN}/v2` }), h = { headers: { authorization: `Bearer ${api.access_token}` } }; s.people['if2_tok12345'] = testActor({ account: 'acc_tom', via: 'token', access: 'tok_1', scopes: ['notes:read'], fresh: false }); await s.settle(); s.asked.length = 0;
   await rpc(s, t.access_token, call('tools/call', { name: 'search', arguments: { q: 'Private words' } })); await s.go('/v2/day?from=2026-12-21', h); await s.go('/v2/room', { headers: { authorization: 'Bearer if2_tok12345' } }); await s.settle();
-  assert.deepEqual(uses(s).map((c) => [c.actor!.account, c.actor!.via, c.body]), [['acc_maya', 'system', { access: 'app_1', route: 'search' }], ['acc_maya', 'system', { access: 'app_2', route: 'day.get' }], ['acc_tom', 'system', { access: 'tok_1', route: 'files.room' }]]); assert.doesNotMatch(JSON.stringify(uses(s)), /Private|2026/);
+  assert.deepEqual(uses(s).map((c) => [c.actor!.account, c.actor!.via, c.body]), [['acc_maya', 'system', { access: 'app_1', route: 'search', about: { ids: [], n: 0 } }], ['acc_maya', 'system', { access: 'app_2', route: 'day.get', about: { ids: [], from: '2026-12-21', to: '2026-12-21', n: 0 } }], ['acc_tom', 'system', { access: 'tok_1', route: 'files.room' }]]); assert.doesNotMatch(JSON.stringify(uses(s)), /Private/); // (which day it was of is kept, and nothing that was typed)
   // (bytes too, once they're on their way)
   const file = { headers: { authorization: 'Bearer if2_tok12345' } }; s.asked.length = 0; s.answers['file.get'] = () => ({ ok: false, error: { code: 'not_found', message: 'No.' } }); await s.go('/v2/files/itm_1', file); await s.settle(); assert.deepEqual(uses(s), []);
   s.answers['file.get'] = () => new Response('hello'); assert.equal(await (await s.go('/v2/files/itm_1', file)).text(), 'hello'); await s.settle(); assert.deepEqual(uses(s).map((c) => c.body), [{ access: 'tok_1', route: 'file.get' }]);
@@ -287,7 +287,7 @@ test('a whole conversation: hello, what can you do, do it', async () => {
   const tools = (await say(call('tools/list'), { 'mcp-protocol-version': '2025-06-18' })).body!.result!.tools as { name: string; inputSchema: { type: string; properties: object; required?: string[] }; annotations: { readOnlyHint: boolean } }[];
   assert.ok(tools.some((t) => t.name === 'read_day') && tools.some((t) => t.name === 'propose_plan'), tools.map((t) => t.name).join()); assert.ok(!tools.some((t) => /money|mail/.test(t.name)), 'nothing it isn’t allowed'); for (const t of tools) assert.equal(t.inputSchema.type, 'object', t.name);
   assert.deepEqual(tools.find((t) => t.name === 'read_day')!.inputSchema.required, ['from']);
-  const got = (await say(call('tools/call', { name: 'read_day', arguments: { from: '2026-12-21' } }))).body!.result as { structuredContent: { days: unknown[] }; content: { text: string }[]; isError?: boolean }; assert.equal(got.isError, undefined); assert.deepEqual(JSON.parse(got.content[0]!.text), got.structuredContent); assert.ok(Array.isArray(got.structuredContent.days));
+  const got = (await say(call('tools/call', { name: 'read_day', arguments: { from: '2026-12-21' } }))).body!.result as { structuredContent: { days: unknown[] }; content: { text: string }[]; isError?: boolean }; assert.equal(got.isError, undefined); assert.deepEqual(JSON.parse(got.content.at(-1)!.text), got.structuredContent); // (what others may have written comes after a line that says so: lean.test.ts) assert.ok(Array.isArray(got.structuredContent.days));
   assert.deepEqual(s.asked.find((a) => a.name === 'day.get')!.call.query, { from: '2026-12-21' });
 });
 test('a tool that can’t says why; a mistake in the protocol is told apart', async () => {
@@ -350,3 +350,25 @@ test('only a person asks it, and only of an app of their own', async () => {
   assert.equal(asked().length, 0); assert.ok(!s.names().includes('access.used'), 'and it’s no use of the app’s');
 });
 test('when core isn’t answering, that isn’t said to be a day with nothing in it', async () => { const { s, see } = seeing(); s.answers['day.get'] = () => ({ ok: false, error: { code: 'busy', message: 'Try again in a moment.' } }); assert.equal(await codeOf(await see()), 'busy'); });
+
+/* ---- asking for more ---- */
+const MORE = 'ask_for_more', asksFor = (what?: unknown) => call('tools/call', { name: MORE, arguments: what === undefined ? {} : { what } }), saidBy = (b: { result?: Record<string, unknown> } | null) => (b!.result!.content as { text: string }[]).map((x) => x.text).join('\n');
+test('an assistant can ask to see more, and gets a link to give its person, and nothing else', async () => {
+  const { s, say } = talker({ via: 'app', access: 'app_1' }), open = `${OWN}/ask/more/app_1`; s.answers['access.want'] = () => ({ open }); const list = (await say(call('tools/list'))).body!.result!.tools as { name: string; inputSchema: { properties: { what: { enum: string[] } } } }[], tool = list.find((x) => x.name === MORE)!;
+  assert.deepEqual(tool.inputSchema.properties.what.enum, Area.options); const r = (await say(asksFor('shared'))).body!; assert.equal(saidBy(r), `${open}\n\nGive this link to the person. They decide in InFlite.`); assert.ok(!r.result!.isError); assert.doesNotMatch(JSON.stringify(r), /spc_|Home/, 'it’s told of no space');
+  // (which app it is comes from its key, and never from what it says)
+  const asked = s.asked.filter((x) => x.name === 'access.want'); assert.deepEqual(asked.map((x) => [x.service, x.call.actor!.via, x.call.actor!.access, x.call.body]), [['identity', 'system', 'app_1', { what: 'shared' }]]); await s.settle(); assert.ok(s.asked.some((x) => x.name === 'access.used' && (x.call.body as unknown as { route: string }).route === 'access.want'));
+  assert.ok(!s.names().some((n) => n === 'spaces.list'), 'nor is anyone asked');
+});
+test('what can’t be asked for is said, with no link', async () => {
+  const { s, say } = talker({ via: 'app', access: 'app_1' }); s.answers['access.want'] = () => { throw new Refused('cannot', 'It never asked for that.'); }; const no = (await say(asksFor('money'))).body!; assert.equal(no.result!.isError, true); assert.equal(saidBy(no), 'It never asked for that.');
+  s.asked.length = 0; for (const x of [undefined, 'everything', 7, ['mail']]) assert.equal((await say(asksFor(x))).body!.result!.isError, true); assert.ok(!s.asked.some((x) => x.name === 'access.want'), 'nor is it passed on');
+});
+test('only an app asks: not a token, one that’s been stopped, or for someone who’s going', async () => {
+  const t = talker(); assert.ok(!((await t.say(call('tools/list'))).body!.result!.tools as { name: string }[]).some((x) => x.name === MORE)); assert.equal((await t.say(asksFor('mail'))).body!.error!.code, -32602);
+  for (const o of [{ held: true }, { leaving: true }] as Partial<Actor>[]) { const { s, say } = talker({ via: 'app', access: 'app_1', ...o }), r = await say(asksFor('mail')); assert.ok(r.status !== 200 || r.body!.result!.isError, JSON.stringify(o)); assert.ok(!s.asked.some((x) => x.name === 'access.want')); }
+});
+test('no app answers its own question by the API', async () => {
+  const { s, whole } = app(), t = await whole({ resource: `${OWN}/v2` }), h = { authorization: `Bearer ${t.access_token}`, 'content-type': 'application/json' }; await s.settle(); s.asked.length = 0;
+  assert.equal((await s.go('/v2/access/app_1/wanted', { headers: h })).status, 403); assert.equal((await s.go('/v2/access/app_1/more', { method: 'POST', headers: h, body: JSON.stringify({ yes: true, what: 'mail', hour: true }) })).status, 403); assert.ok(!s.asked.some((x) => ['access.wanted', 'access.more'].includes(x.name)));
+});

@@ -90,6 +90,7 @@ What several screens need, so that they say it and do it the same way. `.ts` fil
 | `map/kept.ts` | Maps kept on this device: `openMaps(account)`, `mapsFor(account)`, `forgetMaps()`. They're only ever for whoever kept them. |
 | `map/here.ts` | The maps kept on this device, joined to this page: `keepMap(id, title, line)`, `keptFor(id)` for `MapView`'s `kept`, `keptMaps` (the ids of routes whose map is here), `maps`, and `canKeepMaps`. |
 | `map/poi.ts` | `placesBy(way, { piece, told?, signal? })`: places to stop within 300 m of a route, read out of the map's own squares. `missed` when some of the way wasn't looked at, `lost` when some of it didn't come. |
+| `done-by.tsx` | `<DoneBy id name />`: what an app has opened and changed in the last thirty days, a visit at a time, with Undo on each change and Undo all on a visit. `id` is its access. `visits.ts` has the sorting, and `undoVisit`. |
 | `state.tsx` | `<Ready of={useRoute(…)} what="Your mail" empty none>{(data) => …}</Ready>`: waiting, failed, offline, older and empty, in one go. By themselves: `Failed`, `Gone`, `Older`, `NoMatch`, `MissingSources`, `More`, `NeedsConnection`. |
 
 Worth knowing:
