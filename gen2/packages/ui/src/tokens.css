@@ -47,6 +47,8 @@
   --stars: radial-gradient(circle at 44% 9%, #ffffff99 .8px, transparent 1.4px), radial-gradient(circle at 74% 15%, #ffffffe5 .8px, transparent 1.4px), radial-gradient(circle at 69% 7%, #ffffff7f .8px, transparent 1.4px), radial-gradient(circle at 76% 24%, #ffffffb2 .8px, transparent 1.4px), radial-gradient(circle at 84% 12%, #ffffffcc .8px, transparent 1.4px), radial-gradient(circle at 93% 20%, #ffffff7f .8px, transparent 1.4px), radial-gradient(circle at 63% 29%, #ffffff66 .8px, transparent 1.4px), radial-gradient(circle at 90% 34%, #ffffff7f .8px, transparent 1.4px), radial-gradient(circle at 52% 31%, #ffffff4c .8px, transparent 1.4px);
   /* on the lake an answer's day is drawn on: before its picture's here, the sun (which navy stands on), the moon, and rain */
   --light-night: #161d4c; --light-sun: #ffd894; --light-moon: #f4ecd6; --light-crest: #d4eeff;
+  /* time away, along a season, under it, and in a list */
+  --away: #7fd4ff; --away-deep: #0c4a6bd9; --on-away-deep: #d5f1ff; --away-tint: #cfeaf8; --on-away-tint: #0c4a6b;
   /* the water in a place files are kept, from its top: InFlite's, which white reads on under its first inch, and the other's at dusk, which that navy does */
   --water-1: #6fb3e6; --water-2: #2f70bb; --water-3: #1f4f98; --dusk-1: #ffd894; --dusk-2: #f2a066; --dusk-3: #d17d69;
   --scrim: #0a0c1899;
@@ -91,6 +93,13 @@
 [data-sky="day"] { --sky-1: #1f5ca8; --sky-2: #2f70bb; --sky-3: #79b0de; --sky-4: #cfe5f2; --hill-far: #86a9d2; --hill-near: #4f88ab; --hill-near-foot: #3d7492; --earth: #46b268; --earth-foot: #0b4a40; --lake: #3f8ac6; --lake-foot: #0f3f78; --sun: #fff6d6; }
 [data-sky="dusk"] { --sky-1: #171c44; --sky-2: #2f3270; --sky-3: #7f4d86; --sky-4: #f2a066; --hill-far: #594583; --hill-near: #3a3f78; --hill-near-foot: #2c3568; --earth: #2c8a63; --earth-foot: #0b3b40; --lake: #6a4a7e; --lake-foot: #141c4a; --sun: #ffd49a; }
 [data-sky="night"] { --sky-1: #0a0f2c; --sky-2: #141b49; --sky-3: #28387a; --sky-4: #4d68a8; --hill-far: #2a3869; --hill-near: #1d2a58; --hill-near-foot: #16214a; --earth: #23655f; --earth-foot: #072a33; --lake: #29457c; --lake-foot: #0b1436; --sun: #f3f0dc; }
+/* training as ground (more/season.css): under the same skies, the foot of the land, which the buttons stand on; the year's twelve months along it, from
+   winter's blue through spring and high summer to autumn; and time away. A season is at first light, or at dusk with the stars out in the dark theme */
+:is([data-sky="season"], [data-sky="dawn"], [data-sky="day"], [data-sky="dusk"], [data-sky="night"]) { --land-foot: #101c40; --star: #ffffff; --month-1: #6a79b0; --month-2: #5e84a8; --month-3: #4b9089; --month-4: #3f9b76; --month-5: #47a263; --month-6: #7da254; --month-7: #c09d49; --month-8: #cd923f; --month-9: #c66f40; --month-10: #aa6259; --month-11: #855a79; --month-12: #5f6096; }
+[data-sky="season"] { --sky-1: light-dark(#26346b, #171c44); --sky-2: light-dark(#52569a, #2f3270); --sky-3: light-dark(#b8779b, #7f4d86); --sky-4: light-dark(#f6bd8c, #f2a066); --hill-far: light-dark(#7a6a9c, #594583); --hill-near: light-dark(#4a5a8c, #3a3f78); --earth: light-dark(#3c9a72, #2c8a63); --sun: #fff0cf; --land-foot: light-dark(#101c40, #0d1638); --star: light-dark(#ffffff00, #ffffff); }
+[data-sky="day"] { --land-foot: #0b2f45; --month-1: #7896be; --month-2: #6295ab; --month-3: #4c9d8b; --month-4: #40a476; --month-5: #4aae64; --month-6: #82ae57; --month-7: #c2aa49; --month-8: #d79c41; --month-9: #ce7540; --month-10: #b0685c; --month-11: #8c627f; --month-12: #6a6c9f; }
+[data-sky="dusk"] { --land-foot: #0d1638; }
+[data-sky="night"] { --land-foot: #070d26; --month-1: #3c528a; --month-2: #356083; --month-3: #2a6a6d; --month-4: #25715d; --month-5: #2b7853; --month-6: #51774a; --month-7: #807240; --month-8: #89683e; --month-9: #874f3e; --month-10: #73464f; --month-11: #59415f; --month-12: #3e4375; }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 /* iOS: the reader's own text size */
