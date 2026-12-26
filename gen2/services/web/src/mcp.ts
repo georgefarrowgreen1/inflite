@@ -7,6 +7,7 @@ import { Outcome, assist, assisted, atOnce, propose } from './assist.ts';
 import { asSystem, perform, refused, send } from './calls.ts';
 import type { World } from './env.ts';
 import { readUpTo, staying, stopped } from './guard.ts';
+import { BY_OTHERS, MOST, OTHERS, TOO_MUCH, about, lean } from './lean.ts';
 import { RELEASE, built, schema } from './openapi.ts';
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
@@ -47,12 +48,14 @@ async function use(w: World, a: Actor, params: Record<string, unknown>) {
   const name = String(params.name), t = tools.get(name), own = changes.get(name); if (!t && !own) return null;
   const args = params.arguments && typeof params.arguments === 'object' ? params.arguments as Record<string, unknown> : {};
   const pick = (s: Shape) => Object.fromEntries(Object.keys(s).filter((k) => args[k] !== undefined).map((k) => [k, args[k]]));
-  const answered = (body: unknown, more: object = {}) => ({ content: [{ type: 'text', text: JSON.stringify(body) }], structuredContent: body, ...more });
+  const answered = (body: unknown, more: object = {}, first: string[] = []) => ({ content: [...first, JSON.stringify(body)].map((text) => ({ type: 'text', text })), structuredContent: body, ...more });
   try {
-    if (!t) { const { out, wrong } = await assisted(w, a, name, args); if (own!.t.steps || name === 'undo_change') await used(w, a, 'plans.make'); return answered(out, wrong ? { isError: true } : {}); }
-    if (t.name === 'plans.make') { const { out, plan } = await propose(w, a, pick(t.parts.body)); await used(w, a, t.name); return answered({ ...out, plan }); }
-    const body = await perform(w, t.name, a, { params: pick(t.parts.params), query: pick(t.parts.query), body: t.spec.body ? pick(t.parts.body) : undefined }); await used(w, a, t.name);
-    return answered(body);
+    if (!t) { const { out, wrong } = await assisted(w, a, name, args); if (own!.t.steps) await used(w, a, 'plans.make', { ids: [out.change] }); else if (name === 'undo_change' && !wrong) await used(w, a, 'journal.undo', { ids: [out.change] }); return answered(out, wrong ? { isError: true } : {}); }
+    if (t.name === 'plans.make') { const { out, plan } = await propose(w, a, pick(t.parts.body)); await used(w, a, t.name, { ids: [out.change] }); return answered({ ...out, plan }); }
+    const params = pick(t.parts.params), query = pick(t.parts.query), whole = await perform(w, t.name, a, { params, query, body: t.spec.body ? pick(t.parts.body) : undefined }), body = lean(t.name, whole);
+    // (what it isn't sent, it hasn't opened)
+    if (JSON.stringify(body).length > MOST) throw new Refused('too_big', TOO_MUCH);
+    await used(w, a, t.name, about(t.name, { ...params, ...query }, whole)); return answered(body, {}, BY_OTHERS.has(t.name) ? [OTHERS] : []);
   } catch (e) { const r = refused(e, w); return { content: [{ type: 'text', text: r.extra.field ? `${r.message} Check “${r.extra.field}”.` : r.message }], isError: true }; }
 }
 /** What an app may be let see, a part at a time, in the words the person knows each by. */

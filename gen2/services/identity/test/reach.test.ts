@@ -113,6 +113,9 @@ test('and so does the 601st thing of any sort, changes and all', async (t) => {
   const s = await counted(t); await s.many('day.get', 299); await s.many('access.want', 1); await s.many('plans.make', 5); await s.many('search', 295); assert.equal(await s.use('items.get'), true); assert.equal(s.told[0]!.body, 'It asked for 600 things in an hour. Let it go on, or end it.'); const x = await s.listed(); assert.deepEqual([x.paused!.why, x.paused!.changed], ['much', true]);
 });
 test('a change that was on its way when it was paused is still said', async (t) => { const s = await counted(t); await s.many('mail.thread', 60); await s.use('mail.thread'); await s.use('access.want'); assert.equal((await s.listed()).paused!.changed, false, 'asking to see more changes nothing'); await s.use('plans.make'); assert.equal((await s.listed()).paused!.changed, true); });
+test('what it was refused isn’t kept as something it was given, and what it changed is', async (t) => {
+  const s = await counted(t), kept = async (route: string) => (await s.w.row<{ n: number; d: number }>('SELECT TOTAL(n) AS n, (SELECT COUNT(*) FROM did WHERE route = ?1) AS d FROM uses WHERE route = ?1', route))!; await s.many('mail.thread', 60); for (let i = 0; i < 3; i++) await s.use('mail.thread'); await s.use('plans.make'); assert.deepEqual([await kept('mail.thread'), await kept('plans.make')], [{ n: 60, d: 60 }, { n: 1, d: 1 }]);
+});
 test('of many at the same moment each is counted, and one of them pauses it', async (t) => {
   const s = await counted(t), held = await Promise.all(Array.from({ length: 80 }, () => s.use('mail.thread'))); assert.equal(held.filter((x) => !x).length, 60); assert.equal(s.told.length, 1);
 });

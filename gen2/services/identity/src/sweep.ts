@@ -3,7 +3,7 @@
 // who asks for it here is removed, or somebody who never came here and has gone from there, by the front door, from every service (`identity.gone`, then each service's own remove).
 import { Refused } from '@inflite/contract';
 import { chunks, iso, together } from '@inflite/server';
-import { DAY, HOUR, type Env } from './env.ts';
+import { DAY, HOUR, KEPT, type Env } from './env.ts';
 import { goneSince } from './first.ts';
 import { aliveOf, connected, ownWay, payOwed } from './gen1.ts';
 import { dayIn, goingOf, haveCome } from './store.ts';
@@ -28,13 +28,15 @@ export async function sweep(env: Env, now = Date.now()): Promise<Swept> {
     db.prepare('DELETE FROM backs WHERE expires < ? AND NOT EXISTS (SELECT 1 FROM sessions s WHERE s.id = backs.session)').bind(now - DAY), db.prepare('DELETE FROM old_keys WHERE until < ?').bind(now),
     // (what somebody locked to an earlier key goes with it, as nothing can open it now, and the version before 2.5 would take it for a way in. `shut`: which key)
     db.prepare(`INSERT INTO events (account, at, say) SELECT w.account, ?1, h.name || ' can’t help you back in any more' FROM wraps w JOIN accounts h ON h.id = w.whose WHERE ${LOST}`).bind(now), db.prepare(`DELETE FROM wraps AS w WHERE ${LOST}`), db.prepare('DELETE FROM uses WHERE day < ?').bind(day(now - 30 * DAY)),
+    // (one that ran out by itself takes what it did with it)
+    db.prepare('DELETE FROM did WHERE at < ? OR access NOT IN (SELECT id FROM apps UNION ALL SELECT id FROM tokens)').bind(now - 30 * DAY), db.prepare('DELETE FROM did WHERE id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY access ORDER BY at DESC, id DESC) AS nth FROM did) WHERE nth > ?)').bind(KEPT),
     db.prepare('DELETE FROM letters WHERE at < ?').bind(now - 365 * DAY), db.prepare('DELETE FROM owner_log WHERE at < ?').bind(now - 365 * DAY),
     db.prepare('DELETE FROM paces WHERE minute < ?').bind(Math.floor((now - DAY) / 60e3)),
     db.prepare('DELETE FROM senders WHERE day < ?').bind(day(now)), db.prepare("DELETE FROM settings WHERE k = 'salt' AND at < ?").bind(Date.parse(day(now))),
   ]);
   // (anyone going who didn't ask to, or not until later, was marked by the version before 2.1, for an older account that had gone. They're let back
   //  in, whether or not the first generation answers, and it's looked at afresh. Whoever did ask is signed out)
-  const [back] = await db.batch([db.prepare(`UPDATE accounts SET gone = NULL, gone_seen = ? WHERE gone IS NOT NULL AND ${GOES} IS NOT TRUE`).bind(now), ...['sessions', 'tokens', 'apps'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account IN (SELECT id FROM accounts WHERE gone IS NOT NULL AND leaves IS NOT NULL)`))]);
+  const [back] = await db.batch([db.prepare(`UPDATE accounts SET gone = NULL, gone_seen = ? WHERE gone IS NOT NULL AND ${GOES} IS NOT TRUE`).bind(now), ...['sessions', 'tokens', 'apps', 'did'].map((t) => db.prepare(`DELETE FROM ${t} WHERE account IN (SELECT id FROM accounts WHERE gone IS NOT NULL AND leaves IS NOT NULL)`))]);
   const out: Swept = { tidied: r.reduce((n, x) => n + x.meta.changes, 0), back: back!.meta.changes, owed: 0, asked: 0, missing: 0, marked: 0, held: false, late: await putOff(db, now) };
   if (!connected(env)) return out;
   // (one that's failing says nothing about the rest)

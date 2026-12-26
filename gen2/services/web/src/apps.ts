@@ -7,6 +7,7 @@ import { asSystem, itself, say, send, within } from './calls.ts';
 import type { Env, Special, World } from './env.ts';
 import { FORWARD, readUpTo, specOf, stopped } from './guard.ts';
 import { knownAs } from './known.ts';
+import type { About } from './lean.ts';
 
 export const ALLOW = '/apps/allow', TOKEN = '/oauth/token', REGISTER = '/oauth/register', DAY = 86400;
 interface Props { grant: string }
@@ -65,12 +66,12 @@ export async function appActor(w: World, token: string, resources: string[]): Pr
   return null;
 }
 
-/** An app or a token is about to be given what it asked for. Which route it was is counted, so that whoever let it in can see what it's used for: never what was in it. For an app that's
+/** An app or a token is about to be given what it asked for. Which route it was is counted, with which things those were, so that whoever let it in can see what it's used for: never what was in it. For an app that's
  *  before it's handed over, as identity stops one that's reading far too much, and it isn't given the one that was too many, nor any that came at the same moment: so wait for this first,
  *  and what it throws is the answer. If it can't be counted it isn't handed over either. What's changed is changed, though, and it's always told of that. Nothing waits for a token, which is never stopped. */
-export async function used(w: World, a: Actor | null, route: RouteName): Promise<void> {
+export async function used(w: World, a: Actor | null, route: RouteName, what: About = {}): Promise<void> {
   if (a?.via !== 'app' && a?.via !== 'token') return;
-  const count = send(w, 'access.used', asSystem(a), { body: { access: a.access, route } }), lost = (e: unknown) => say('a use wasn’t counted', { request: w.request, code: (e as Refused).code }); w.wait(count.catch(lost)); if (a.via === 'token') return;
+  const count = send(w, 'access.used', asSystem(a), { body: { access: a.access, route, ...(Object.keys(what).length ? { about: what } : {}) } }), lost = (e: unknown) => say('a use wasn’t counted', { request: w.request, code: (e as Refused).code }); w.wait(count.catch(lost)); if (a.via === 'token') return;
   let held = false; try { held = (await within(count, 10e3)).held === true; } catch { if (specOf(route).method === 'GET') throw new Refused('busy', undefined, { retry: 5 }); }
   // (held from now on, if it is: it's here that the front door first knows)
   if (held && specOf(route).method === 'GET') throw new Refused('not_allowed', stopped({ ...a, held: 'person' }));
