@@ -266,7 +266,7 @@ function keep(c, change, all, t) {
   }), { first: true, wait: 'Keeping…', no: !n, yes: true });
 }
 const never = (c, one) => act('no', one ? 'Not this' : 'Not these', () => press('no', 'card_no', { change: c.change }, { doubt: one ? 'this is still waiting' : 'these are still waiting', judge: (a) => a.state === 'waiting' ? 'It’s still waiting. Try again, or open InFlite.' : '' }), { wait: 'One moment…' });
-const byMail = (c, n) => c.already ? `${n === 1 ? 'This changes something you have already, so it’s' : 'These change something you have already, so they’re'} approved in InFlite` : c.mail ? `${cut(c.app, 40)} can read Mail, so ${n === 1 ? 'this is' : 'these are'} approved in InFlite` : `${n === 1 ? 'This is' : 'These are'} approved in InFlite`;
+const byMail = (c, n) => c.long ? `There’s too much to show all of it here, so ${n === 1 ? 'this is' : 'these are'} approved in InFlite` : c.already ? `${n === 1 ? 'This changes something you have already, so it’s' : 'These change something you have already, so they’re'} approved in InFlite` : c.mail ? `${cut(c.app, 40)} can read Mail, so ${n === 1 ? 'this is' : 'these are'} approved in InFlite` : `${n === 1 ? 'This is' : 'These are'} approved in InFlite`;
 
 /** When a step is, in words: “On your list, for Friday”, “Sunday, 16:00 to 17:00”. */
 const MOST = 240, stepped = (s) => s.about ? cut(s.about, full ? 1000 : MOST) : s.kind === 'task' ? `On your list${s.due ? `, for ${named(s.due)}` : ''}` : s.kind === 'note' ? 'A note' : s.at ? `${start(named(dayOf(s.at)))}, ${span(s.at, s.until)}` : s.day ? `${start(named(s.day))}, all day` : '';
